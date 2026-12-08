@@ -1,0 +1,208 @@
+import { DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
+import {
+  type CommandContext,
+  type Id,
+  type Project,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
+import {
+  addOpening,
+  addWalls,
+  createAssembly,
+  placeDevice,
+  saveCatalogItems,
+  updateWall,
+} from '@ed/geometry';
+import { describe, expect, it } from 'vitest';
+import { billOfMaterials } from './bom';
+import { defaultHeightMm, proposeDevicePlacement } from './placement';
+
+const item = (code: string): CatalogItem => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code)!;
+
+function setup() {
+  const ids = createSeededIdGenerator(31);
+  const user: CommandContext = { ids, actor: 'user' };
+  let p = createProject({ name: 'T' }, ids);
+  p = execute(p, addFloor({ name: '1.NP', clearHeightMm: 2750 }), user).state;
+  const floorId = p.floorOrder[0]!;
+  const run = (cmd: Parameters<typeof execute>[1]) => (p = execute(p, cmd, user).state);
+  run(
+    addWalls({
+      floorId,
+      points: [
+        { x: 0, y: 0 },
+        { x: 4000, y: 0 },
+        { x: 4000, y: 3000 },
+        { x: 0, y: 3000 },
+      ],
+      closed: true,
+      thicknessMm: 200,
+      type: 'exterior',
+    }),
+  );
+  const top = Object.values(p.walls).find(
+    (w) => p.wallNodes[w.startNode]!.y === 0 && p.wallNodes[w.endNode]!.y === 0,
+  )!;
+  run(
+    addOpening({
+      wallId: top.id,
+      kind: 'window',
+      offsetMm: 2500,
+      widthMm: 1000,
+      sillMm: 900,
+      heightMm: 1500,
+    }),
+  );
+  return {
+    get p(): Project {
+      return p;
+    },
+    floorId,
+    run,
+    top,
+  };
+}
+
+const place = (s: ReturnType<typeof setup>, code: string, x: number, y: number) => {
+  const prop = proposeDevicePlacement(s.p, s.floorId, item(code), { x, y }, 300);
+  if (!prop.ok) throw new Error(prop.reason);
+  s.run(
+    placeDevice({
+      floorId: s.floorId,
+      catalogCode: code,
+      placement: prop.placement,
+      mounting: prop.mounting,
+      heightMm: prop.heightMm,
+    }),
+  );
+  return Object.keys(s.p.devices).at(-1) as Id;
+};
+
+describe('vložení prvku z katalogu (C3, C4, C6)', () => {
+  it('zásuvka na líc s výškou 300, spínač 1 200, ostatní bez výšky (TODO)', () => {
+    const s = setup();
+    const r = proposeDevicePlacement(s.p, s.floorId, item('SU-ZAS-1'), { x: 1000, y: 250 }, 300);
+    expect(r).toMatchObject({
+      ok: true,
+      mounting: 'wall',
+      heightMm: 300,
+      placement: { kind: 'wall', wallId: s.top.id, side: 'right' },
+    });
+    expect(defaultHeightMm(s.p, item('SU-VYP-1'))).toBe(1200);
+    expect(defaultHeightMm(s.p, item('MDT-KNX-TEP'))).toBeNull();
+    expect(defaultHeightMm(s.p, item('GEN-SV-STROP'))).toBeNull();
+  });
+
+  it('nástěnný prvek daleko od stěny se odmítne, stropní padne volně', () => {
+    const s = setup();
+    expect(
+      proposeDevicePlacement(s.p, s.floorId, item('SU-ZAS-1'), { x: 2000, y: 1500 }, 300),
+    ).toEqual({ ok: false, reason: 'noWall' });
+    expect(
+      proposeDevicePlacement(s.p, s.floorId, item('GEN-SV-STROP'), { x: 2000, y: 1500 }, 300),
+    ).toMatchObject({ ok: true, mounting: 'ceiling', placement: { kind: 'free', x: 2000 } });
+  });
+
+  it('žaluzie a kontakt u okna se navážou na okno; motor nad oknem', () => {
+    const s = setup();
+    const blind = proposeDevicePlacement(
+      s.p,
+      s.floorId,
+      item('GEN-ZAL-MOTOR'),
+      { x: 2600, y: 200 },
+      300,
+    );
+    expect(blind).toMatchObject({ ok: true, heightMm: 2400, placement: { kind: 'opening' } });
+    const contact = proposeDevicePlacement(
+      s.p,
+      s.floorId,
+      item('GEN-OKNO-KONTAKT'),
+      { x: 2900, y: 200 },
+      300,
+    );
+    expect(contact).toMatchObject({ ok: true, heightMm: null, placement: { kind: 'opening' } });
+    // mimo okno: obyčejně na stěnu
+    const away = proposeDevicePlacement(
+      s.p,
+      s.floorId,
+      item('GEN-OKNO-KONTAKT'),
+      { x: 800, y: 200 },
+      300,
+    );
+    expect(away).toMatchObject({ ok: true, placement: { kind: 'wall' } });
+  });
+});
+
+describe('C8: soupis prvků', () => {
+  it('počty položek, rámečky a krabice (SDK stěna má krabici do SDK)', () => {
+    const s = setup();
+    const a = place(s, 'SU-ZAS-1', 1000, 200);
+    const b = place(s, 'SU-ZAS-1', 1100, 200);
+    place(s, 'SU-VYP-1', 500, 200);
+    place(s, 'GEN-SV-STROP', 2000, 1500);
+    s.run(createAssembly({ deviceIds: [a, b], orientation: 'horizontal', pitchMm: 71 }));
+    // levá stěna je SDK
+    const left = Object.values(s.p.walls).find(
+      (w) => s.p.wallNodes[w.startNode]!.x === 0 && s.p.wallNodes[w.endNode]!.x === 0,
+    )!;
+    s.run(updateWall({ id: left.id, type: 'drywall' }));
+    place(s, 'LG-ZAS-1', 200, 1500);
+    // vlastní položka z CSV a neznámý kód
+    s.run(
+      saveCatalogItems({
+        items: [{ ...item('SU-ZAS-1'), code: 'X-1', name: 'Vlastní zásuvka', orderCode: 'ABC' }],
+      }),
+    );
+    place(s, 'SU-ZAS-1', 3000, 2900);
+    s.run(
+      placeDevice({
+        floorId: s.floorId,
+        catalogCode: 'X-1',
+        placement: { kind: 'wall', wallId: s.top.id, offsetMm: 3500, side: 'right' },
+        mounting: 'wall',
+        heightMm: 300,
+      }),
+    );
+    s.run(
+      placeDevice({
+        floorId: s.floorId,
+        catalogCode: 'NEZNAMY',
+        placement: { kind: 'free', x: 100, y: 100, rotationDeg: 0 },
+        mounting: 'floor',
+        heightMm: null,
+      }),
+    );
+
+    const bom = billOfMaterials(s.p, DEFAULT_CATALOG_CZ);
+    expect(bom.devices.map((r) => [r.code, r.count, r.item?.orderCode ?? null])).toEqual([
+      ['X-1', 1, 'ABC'],
+      ['LG-ZAS-1', 1, null],
+      ['SU-ZAS-1', 3, null],
+      ['SU-VYP-1', 1, null],
+      ['GEN-SV-STROP', 1, null],
+      ['NEZNAMY', 1, null],
+    ]);
+    expect(bom.devices.at(-1)!.item).toBeNull();
+    expect(bom.frames).toEqual([
+      {
+        slots: 2,
+        orientation: 'horizontal',
+        manufacturer: 'Schneider Electric',
+        series: 'Nová Unica',
+        count: 1,
+      },
+    ]);
+    expect(bom.boxes).toEqual([
+      { boxType: 'KU 68-190', count: 5 },
+      { boxType: 'KUL 68-45/LD', count: 1 },
+    ]);
+    expect(billOfMaterials(s.p, DEFAULT_CATALOG_CZ, ['01KBM8Z0090000000000000000' as Id])).toEqual({
+      devices: [],
+      frames: [],
+      boxes: [],
+    });
+  });
+});
