@@ -24,3 +24,30 @@ export const ALLPLAN_PROJEKCE_A: ImportProfile = {
 };
 
 export const DEFAULT_PROFILES: readonly ImportProfile[] = [ALLPLAN_PROJEKCE_A];
+
+export const isBuiltInProfile = (id: string) => DEFAULT_PROFILES.some((p) => p.id === id);
+
+/**
+ * Profil, do kterého se zapisují úpravy: výchozí profil se nemění, úprava vytvoří jeho kopii
+ * s novým id a názvem. Vlastní profil se vrací beze změny.
+ */
+export function forkProfile(
+  profile: ImportProfile,
+  as: { id: string; name: string },
+): ImportProfile {
+  if (!isBuiltInProfile(profile.id)) return profile;
+  return { ...structuredClone(profile), id: as.id, name: as.name };
+}
+
+/**
+ * Profily k nabídnutí: kopie z projektu, knihovna prohlížeče, výchozí profily. Záznam s id
+ * výchozího profilu z projektu či knihovny se ignoruje (výchozí profil je vždy původní).
+ */
+export function knownProfiles(
+  fromProject: readonly ImportProfile[],
+  fromLibrary: readonly ImportProfile[],
+): ImportProfile[] {
+  const own = [...fromProject, ...fromLibrary].filter((p) => !isBuiltInProfile(p.id));
+  const unique = own.filter((p, i) => own.findIndex((q) => q.id === p.id) === i);
+  return [...unique, ...DEFAULT_PROFILES];
+}
