@@ -6,6 +6,7 @@ dist/
 
 # soukromé výkresy vlastního domu – NIKDY necommitovat
 fixtures/dum-01/
+fixtures/rastr-local/
 coverage/
 playwright-report/
 test-results/
