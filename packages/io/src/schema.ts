@@ -101,6 +101,14 @@ export const importProfileSchema = z.strictObject({
   styleRules: z.array(z.strictObject({ key: z.string(), class: z.enum(IMPORT_STYLE_CLASSES) })),
   wallThicknessesMm: z.array(z.number().positive()),
   scaleHint: z.number().positive().optional(),
+  roomTableHeaders: z
+    .strictObject({
+      number: z.array(z.string()),
+      name: z.array(z.string()),
+      height: z.array(z.string()),
+      area: z.array(z.string()),
+    })
+    .optional(),
 });
 
 export const roomSchema = z.strictObject({

@@ -203,6 +203,8 @@ export interface ImportProfile {
   wallThicknessesMm: number[];
   /** Měřítko, když ho výkres v textu nemá. */
   scaleHint?: number;
+  /** Slovník hlaviček tabulky místností (jiný CAD program, jiný jazyk); bez něj výchozí. */
+  roomTableHeaders?: { number: string[]; name: string[]; height: string[]; area: string[] };
 }
 
 export interface NewProjectOptions {

@@ -281,6 +281,11 @@ describe('schéma v2 (půdorys)', () => {
       wallThicknessesMm: [125, 440],
     };
     expect(importProfileSchema.parse(profile)).toEqual(profile);
+    const withHeaders = {
+      ...profile,
+      roomTableHeaders: { number: ['ROOM'], name: ['NAME'], height: [], area: ['AREA'] },
+    };
+    expect(importProfileSchema.parse(withHeaders)).toEqual(withHeaders);
     expect(
       importProfileSchema.safeParse({ ...profile, styleRules: [{ key: 'x', class: 'door' }] })
         .success,

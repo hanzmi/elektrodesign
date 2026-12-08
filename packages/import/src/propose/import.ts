@@ -50,7 +50,10 @@ export function proposeImport(
     all.push({ kind: 'wallsRejected', count: walls.rejected.length, thicknessesMm });
   }
   for (const c of walls.unclosedCorners) all.push({ kind: 'openCorner', ...c });
-  const rooms = proposeRooms(page.texts, walls, opts);
+  const rooms = proposeRooms(page.texts, walls, {
+    ...opts,
+    ...(profile.roomTableHeaders ? { headers: profile.roomTableHeaders } : {}),
+  });
   all.push(...rooms.warnings);
   return { walls, openings, rooms: rooms.rooms, warnings: all };
 }

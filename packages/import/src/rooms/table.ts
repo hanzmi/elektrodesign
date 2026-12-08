@@ -1,15 +1,11 @@
+import type { ImportProfile } from '@ed/core';
 import type { PdfText } from '../pdf/types';
 
 /**
  * Slovník hlaviček tabulky místností (M1c §4.3). Porovnává se text hlavičky velkými písmeny
  * bez mezer za tečkou: celý, nebo jeho první slova. Jednotka „m“ s horním indexem „2“ je m².
  */
-export interface RoomTableHeaders {
-  number: string[];
-  name: string[];
-  height: string[];
-  area: string[];
-}
+export type RoomTableHeaders = NonNullable<ImportProfile['roomTableHeaders']>;
 
 export const DEFAULT_ROOM_TABLE_HEADERS: RoomTableHeaders = {
   number: ['OZN.', 'OZN', 'Č.', 'Č', 'ČÍSLO', 'Č.M.'],
