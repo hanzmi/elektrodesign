@@ -30,6 +30,7 @@ describe('rastr: maska stěn', () => {
   it('maska stěn bytu: stěny zůstanou, nábytek, rámy oken, oblouk a text zmizí', () => {
     const img = flatImage();
     fillRect(img, 200, 300, 208, 330); // nožka patkového písma: tlustší než jádro, ale krátká
+    fillRect(img, 530, 330, 560, 360); // samostatný sloup 30 × 30 px
     const r = wallMask(img);
     expect(r.kernelPx).toBeGreaterThanOrEqual(5);
     expect(r.kernelPx).toBeLessThan(12);
@@ -42,6 +43,7 @@ describe('rastr: maska stěn', () => {
     expect(at(m, 151, 305)).toBe(0); // text
     expect(at(m, 470, 290)).toBe(0); // křídlo dveří
     expect(at(m, 204, 320)).toBe(0); // nožka písma
+    expect(at(m, 545, 345)).toBe(1); // sloup u terasy: krátký, ale tlustý v obou směrech
   });
 
   it('jádro ze vzorové stěny: 60 % tloušťky, aspoň 3 px', () => {

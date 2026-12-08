@@ -102,6 +102,8 @@ export const kernelForWallPx = (wallPx: number) => Math.max(3, Math.round(KERNEL
  * (nožky patkového písma, kusy nábytku; sonda hero-floorplan: nožky 30 px při stěně 8 px).
  */
 const MIN_LENGTH_WALLS = 5;
+/** Krátký zbytek se ponechá jako sloup, je-li i jeho kratší strana aspoň tolik tlouštěk stěny. */
+const MIN_PILLAR_WALLS = 2;
 
 export function wallMask(img: GrayImage, opts: { kernelPx?: number } = {}): WallMask {
   const threshold = otsuThreshold(img);
@@ -114,7 +116,12 @@ export function wallMask(img: GrayImage, opts: { kernelPx?: number } = {}): Wall
   const { labels, stats } = maskComponents(opened);
   const wallPx = opts.kernelPx !== undefined || !thinnest ? kernelPx / KERNEL_SHARE : thinnest;
   const minLength = MIN_LENGTH_WALLS * wallPx;
-  const keep = stats.map((s) => Math.max(s.x1 - s.x0, s.y1 - s.y0) >= minLength);
+  // dlouhé zbytky jsou stěny; krátké jen tehdy, když jsou tlusté v obou směrech (sloup, pilíř)
+  const keep = stats.map(
+    (s) =>
+      Math.max(s.x1 - s.x0, s.y1 - s.y0) >= minLength ||
+      Math.min(s.x1 - s.x0, s.y1 - s.y0) >= MIN_PILLAR_WALLS * wallPx,
+  );
   const data = new Uint8Array(opened.data.length);
   for (let i = 0; i < data.length; i++) if (labels[i] && keep[labels[i]! - 1]) data[i] = 1;
   return {

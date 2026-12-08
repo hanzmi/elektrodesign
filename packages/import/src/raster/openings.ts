@@ -25,6 +25,13 @@ const ARC_FROM_DEG = 15;
 const ARC_TO_DEG = 75;
 const ARC_SAMPLES = 24;
 /** Křídlo bývá užší než stavební otvor (zárubeň, ostění): zkouší se poloměry jako podíl mezery. */
+/**
+ * Užší mezera nebývá dvoukřídlé dveře ani prosklená stěna se závěsem mimo líc (malé oblouky
+ * by našly i obrys WC či umyvadla).
+ */
+const MIN_DOUBLE_DOOR_MM = 1100;
+/** O kolik víc musí být pokrytý oblouk se závěsem mimo líc (prosklená stěna v tlusté ose). */
+const INNER_HINGE_PENALTY = 0.2;
 const ARC_RADII = [0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05];
 /** Jak daleko za lícem se zkouší, zda je strana stěny venku (mm). */
 const OUTSIDE_PROBE_MM = 250;
@@ -66,9 +73,32 @@ function inkNear(ink: Mask, p: Vec2, mmPerPx: number): boolean {
   return false;
 }
 
+/** Podíl vzorků čtvrtkruhu na inkoustu: závěs `h` na ose, křídlo směrem `toward`, poloměr r. */
+function arcCoverage(
+  ink: Mask,
+  f: WallFrame,
+  h: number,
+  toward: 1 | -1,
+  side: Swing['side'],
+  r: number,
+  mmPerPx: number,
+  face: number,
+): number {
+  const sgn = side === 'right' ? 1 : -1;
+  let hits = 0;
+  for (let k = 0; k < ARC_SAMPLES; k++) {
+    const deg = ARC_FROM_DEG + ((ARC_TO_DEG - ARC_FROM_DEG) * k) / (ARC_SAMPLES - 1);
+    const rad = (deg * Math.PI) / 180;
+    const p = at(f, h + toward * r * Math.cos(rad), sgn * (face + r * Math.sin(rad)));
+    if (inkNear(ink, p, mmPerPx)) hits++;
+  }
+  return hits / ARC_SAMPLES;
+}
+
 /**
- * Nejlépe pokrytý čtvrtkruh (závěs na začátku/konci mezery, strana, poloměr podle ARC_RADII):
- * střed v závěsu na líci, od zavřeného křídla k otevřenému.
+ * Nejlépe pokrytý oblouk dveří: jednokřídlé (závěs na začátku/konci mezery, poloměr podle
+ * ARC_RADII × šířka) i dvoukřídlé (dva oblouky od obou konců, poloměr poloviční). Střed oblouku
+ * je v závěsu na líci (nebo blíž k ose), oblouk vede od zavřeného křídla k otevřenému.
  */
 function findSwing(
   ink: Mask,
@@ -76,24 +106,37 @@ function findSwing(
   from: number,
   to: number,
   mmPerPx: number,
-): { swing: Swing; coverage: number } | null {
-  let best: { swing: Swing; coverage: number } | null = null;
-  for (const share of ARC_RADII) {
-    const r = (to - from) * share;
-    for (const hinge of ['start', 'end'] as const) {
+): { swing: Swing; coverage: number; double: boolean } | null {
+  let best: { swing: Swing; coverage: number; double: boolean } | null = null;
+  // `penalty`: závěs mimo líc je méně jistý, oblouk tam musí být pokrytý víc
+  let penalty = 0;
+  const consider = (swing: Swing, raw: number, double: boolean) => {
+    const coverage = raw - penalty;
+    if (!best || coverage > best.coverage) best = { swing, coverage, double };
+  };
+  const w = to - from;
+  // závěs na líci stěny; v tenčí výplni (prosklená stěna v tlusté ose) blíž k ose
+  for (const [face, pen] of [
+    [f.t / 2, 0],
+    [f.t / 4, INNER_HINGE_PENALTY],
+    [0, INNER_HINGE_PENALTY],
+  ] as const) {
+    if (pen > 0 && w < MIN_DOUBLE_DOOR_MM) continue;
+    penalty = pen;
+    const cov = (h: number, toward: 1 | -1, side: Swing['side'], r: number) =>
+      arcCoverage(ink, f, h, toward, side, r, mmPerPx, face);
+    for (const share of ARC_RADII) {
       for (const side of ['right', 'left'] as const) {
-        const sgn = side === 'right' ? 1 : -1;
-        const h = hinge === 'start' ? from : to;
-        const toward = hinge === 'start' ? 1 : -1;
-        let hits = 0;
-        for (let k = 0; k < ARC_SAMPLES; k++) {
-          const deg = ARC_FROM_DEG + ((ARC_TO_DEG - ARC_FROM_DEG) * k) / (ARC_SAMPLES - 1);
-          const rad = (deg * Math.PI) / 180;
-          const p = at(f, h + toward * r * Math.cos(rad), sgn * (f.t / 2 + r * Math.sin(rad)));
-          if (inkNear(ink, p, mmPerPx)) hits++;
-        }
-        const coverage = hits / ARC_SAMPLES;
-        if (!best || coverage > best.coverage) best = { swing: { hinge, side }, coverage };
+        consider({ hinge: 'start', side }, cov(from, 1, side, w * share), false);
+        consider({ hinge: 'end', side }, cov(to, -1, side, w * share), false);
+        // dvoukřídlé (jen široké otvory): obě křídla musí mít oblouk, rozhoduje slabší
+        if (w < MIN_DOUBLE_DOOR_MM) continue;
+        const r = (w / 2) * share;
+        consider(
+          { hinge: 'start', side },
+          Math.min(cov(from, 1, side, r), cov(to, -1, side, r)),
+          true,
+        );
       }
     }
   }
@@ -131,7 +174,13 @@ export function proposeRasterOpenings(
     const base = { wall: g.wall, offsetMm, widthMm, code: null, blindCode: null };
     const arc = findSwing(ink, f, g.fromMm, g.toMm, mmPerPx);
     if (arc && arc.coverage >= ARC_COVERAGE) {
-      openings.push({ ...base, kind: 'door', swing: arc.swing, confidence: 0.7 });
+      // dvoukřídlé dveře model zatím nemá: směr podle prvního křídla, nižší jistota
+      openings.push({
+        ...base,
+        kind: 'door',
+        swing: arc.swing,
+        confidence: arc.double ? 0.6 : 0.7,
+      });
       continue;
     }
     const probe = f.t / 2 + OUTSIDE_PROBE_MM;

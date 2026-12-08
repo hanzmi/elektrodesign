@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { proposeRasterImport } from './openings';
-import { blank, fillRect, flatImage } from './synthetic';
+import { arc, blank, fillRect, flatImage } from './synthetic';
 
 describe('rastr: otvory z mezer a místnosti', () => {
   const r = proposeRasterImport(flatImage(), { mmPerPx: 10 });
@@ -53,6 +53,19 @@ describe('rastr: otvory z mezer a místnosti', () => {
     expect(q.warnings).toContainEqual(
       expect.objectContaining({ kind: 'doorWithoutSwing', wall: door.wall }),
     );
+  });
+
+  it('dvoukřídlé dveře: dva menší oblouky od obou konců mezery', () => {
+    const img = flatImage();
+    fillRect(img, 407, 100, 500, 300, 255); // pryč jednokřídlé dveře (příčka zůstane)
+    arc(img, 406, 200, 45, 0, 90);
+    arc(img, 406, 290, 45, -90, 0);
+    // 20 mm/px: mezera 90 px = 1 800 mm (dvoukřídlé dveře jen u širokých otvorů)
+    const q = proposeRasterImport(img, { mmPerPx: 20 });
+    const door = q.openings.find((o) => o.widthMm === 1800)!;
+    expect(door.kind).toBe('door');
+    expect(door.swing).not.toBeNull();
+    expect(q.warnings.filter((w) => w.kind === 'doorWithoutSwing')).toEqual([]);
   });
 
   it('prázdný obrázek: žádné stěny, nic nespadne', () => {

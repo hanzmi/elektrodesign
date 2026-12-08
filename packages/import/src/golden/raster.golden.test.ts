@@ -70,8 +70,8 @@ describe.skipIf(!existsSync(BUNGALOV))('golden B1: BUNGALOV_97 (rastr, lokálně
     const r = get();
     const count = (kind: string, swing: boolean) =>
       r.openings.filter((o) => o.kind === kind && (o.swing !== null) === swing).length;
-    // 9 dveří (8 s obloukem), 10 oken + instalační blok jako falešné okno (ke kontrole)
-    expect(count('door', true)).toBeGreaterThanOrEqual(8);
+    // 10 dveří s obloukem (i vstupní) a 10 oken
+    expect(count('door', true)).toBeGreaterThanOrEqual(9);
     expect(count('window', false)).toBeGreaterThanOrEqual(10);
     expect(r.openings.every((o) => o.code === null)).toBe(true);
     // žádný otvor nepřesahuje konec své stěny (jinak by ho plán vynechal)
