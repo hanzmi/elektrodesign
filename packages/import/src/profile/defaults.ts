@@ -2,7 +2,7 @@ import type { ImportProfile } from './styles';
 
 /**
  * Výchozí profil pro výkresy z Allplanu v projekci A (rozhodnutí Q1 v docs/plan/M1b.md):
- * jen styly čar a skladby stěn, žádná data z výkresu. Styly otvorů doplní krok „otvory“.
+ * jen styly čar a skladby stěn, žádná data z výkresu.
  */
 export const ALLPLAN_PROJEKCE_A: ImportProfile = {
   id: 'default-allplan-projekce-a',
@@ -10,6 +10,8 @@ export const ALLPLAN_PROJEKCE_A: ImportProfile = {
   generator: 'ALLPLAN',
   styleRules: [
     { key: '1.42|#000000|-|-|', class: 'wall' },
+    // dveřní oblouky, rámy oken, obrys zateplení
+    { key: '0.51|#000000|-|-|', class: 'opening' },
     { key: '0.37|#000000|-|-|Kóty obecně', class: 'dimension' },
     { key: '0.37|#ff00ff|-|-|Kóty obecně', class: 'dimension' },
     { key: '0.00|-|#ffffff|-|Kóty obecně', class: 'dimension' },
