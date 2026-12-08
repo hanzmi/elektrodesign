@@ -10,3 +10,5 @@ export * from './pdf/types';
 export { extractPdfPage, pdfPageCount, type ExtractOptions } from './pdf/extract';
 export { makePdf } from './pdf/make-pdf';
 export * from './pdf/scale';
+export * from './profile/styles';
+export * from './profile/defaults';

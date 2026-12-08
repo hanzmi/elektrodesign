@@ -31,6 +31,7 @@ describe('extrakce stránky PDF', () => {
     const page = await extractPdfPage(pdf);
     expect(page.widthPt).toBe(200);
     expect(page.heightPt).toBe(100);
+    expect(page.generator).toBeNull();
   });
 
   it('cesty se stylem, vrstvou a souřadnicemi s osou y dolů', async () => {

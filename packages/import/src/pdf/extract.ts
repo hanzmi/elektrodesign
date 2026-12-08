@@ -241,7 +241,17 @@ export async function extractPdfPage(
       texts.push({ str: item.str, at, angleDeg, sizePt });
     }
 
-    return { widthPt: round(viewport.width), heightPt: round(viewport.height), paths, texts };
+    const { info } = (await doc.getMetadata()) as { info?: Record<string, unknown> };
+    const pick = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    const generator = pick(info?.Creator) ?? pick(info?.Producer);
+
+    return {
+      widthPt: round(viewport.width),
+      heightPt: round(viewport.height),
+      generator,
+      paths,
+      texts,
+    };
   } finally {
     await task.destroy();
   }

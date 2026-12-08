@@ -46,6 +46,8 @@ export interface PdfText {
 export interface PdfPage {
   widthPt: number;
   heightPt: number;
+  /** Program, který PDF vytvořil (metadata Creator, jinak Producer). */
+  generator: string | null;
   paths: PdfPath[];
   texts: PdfText[];
 }

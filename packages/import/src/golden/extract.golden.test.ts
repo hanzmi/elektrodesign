@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { extractPdfPage } from '../pdf/extract';
 import { detectScale } from '../pdf/scale';
+import { ALLPLAN_PROJEKCE_A, DEFAULT_PROFILES } from '../profile/defaults';
+import { classifyPage, groupStyles, pickProfile } from '../profile/styles';
 import { hasDum01, readDum01 } from './dum01';
 
 /** Počty podle sondy nad d.1_04_pudorys.pdf (docs/plan/M1b.md, sekce 2). */
@@ -31,5 +33,17 @@ describe.skipIf(!hasDum01)('golden: měřítko dum-01', () => {
   it('z razítka 1 : 50', async () => {
     const page = await extractPdfPage(readDum01());
     expect(detectScale(page.texts)).toMatchObject({ denominator: 50, labelled: true });
+  });
+});
+
+describe.skipIf(!hasDum01)('golden: třídění stylů dum-01', () => {
+  it('výchozí profil Allplan se nabídne sám a najde stěny bez rámečku', async () => {
+    const page = await extractPdfPage(readDum01());
+    expect(page.generator).toMatch(/^ALLPLAN/);
+    const groups = groupStyles(page);
+    expect(pickProfile(DEFAULT_PROFILES, groups, page.generator)).toBe(ALLPLAN_PROJEKCE_A);
+    const r = classifyPage(page, ALLPLAN_PROJEKCE_A);
+    expect(r.frames).toHaveLength(4);
+    expect(r.byClass.wall).toHaveLength(43);
   });
 });
