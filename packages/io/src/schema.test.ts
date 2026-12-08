@@ -1,0 +1,177 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  type Id,
+  type Project,
+  SCHEMA_VERSION,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
+import { strToU8, zipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+import { loadEdc, saveEdc } from './edc';
+import { projectSchema } from './schema';
+
+const savedAt = '2026-12-08T10:00:00.000Z';
+
+function planProject(): Project {
+  const ids = createSeededIdGenerator(3);
+  let p = createProject({ name: 'Půdorys' }, ids);
+  p = execute(p, addFloor({ name: '1.NP' }), { ids, actor: 'user' }).state;
+  const floorId = p.floorOrder[0]!;
+  const n = (x: number, y: number) => ({
+    id: ids.next(),
+    origin: 'manual' as const,
+    locked: false,
+    floorId,
+    x,
+    y,
+  });
+  const a = n(0, 0);
+  const b = n(5000, 0);
+  const wallId = ids.next();
+  const openingId = ids.next();
+  const roomId = ids.next();
+  return {
+    ...p,
+    wallNodes: { [a.id]: a, [b.id]: b },
+    walls: {
+      [wallId]: {
+        id: wallId,
+        origin: 'manual',
+        locked: false,
+        floorId,
+        startNode: a.id,
+        endNode: b.id,
+        thicknessMm: 440,
+        heightMm: 2750,
+        type: 'exterior',
+        confidence: 0.9,
+        reason: 'test',
+        layers: [
+          { material: 'zdivo', thicknessMm: 300 },
+          { material: 'zateplení', thicknessMm: 140 },
+        ],
+      },
+    },
+    openings: {
+      [openingId]: {
+        id: openingId,
+        origin: 'auto',
+        locked: false,
+        wallId,
+        kind: 'door',
+        offsetMm: 1000,
+        widthMm: 900,
+        heightMm: 2020,
+        sillMm: 0,
+        swing: { hinge: 'start', side: 'left' },
+        code: 'd.02',
+        blindCode: null,
+        confidence: null,
+        reason: null,
+      },
+    },
+    rooms: {
+      [roomId]: {
+        id: roomId,
+        origin: 'auto',
+        locked: false,
+        floorId,
+        boundary: { kind: 'auto', seed: { x: 100, y: 100 } },
+        number: '101',
+        name: 'Zádveří',
+        type: 'hall',
+        clearHeightMm: 2750,
+        areaTableM2: 12.6,
+      },
+    },
+    floors: {
+      ...p.floors,
+      [floorId]: {
+        ...p.floors[floorId]!,
+        underlay: {
+          assetId: 'plan.png',
+          kind: 'image',
+          page: 1,
+          crop: null,
+          mmPerUnit: 12.5,
+          rotationDeg: 0,
+          offsetMm: { x: 0, y: 0 },
+          opacity: 0.5,
+          locked: true,
+          visible: true,
+        },
+      },
+    },
+  };
+}
+
+describe('schéma v2 (půdorys)', () => {
+  it('projekt se stěnou, otvorem, místností a podkladem projde round-tripem', () => {
+    const p = planProject();
+    expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  });
+
+  it.each([
+    [
+      'stěna na neexistující uzel',
+      (p: Project) => {
+        const w = Object.values(p.walls)[0]!;
+        return { ...p, walls: { [w.id]: { ...w, endNode: 'X' as Id } } };
+      },
+    ],
+    [
+      'stěna se stejnými uzly',
+      (p: Project) => {
+        const w = Object.values(p.walls)[0]!;
+        return { ...p, walls: { [w.id]: { ...w, endNode: w.startNode } } };
+      },
+    ],
+    ['otvor bez stěny', (p: Project) => ({ ...p, walls: {} })],
+    [
+      'místnost na neexistujícím podlaží',
+      (p: Project) => {
+        const r = Object.values(p.rooms)[0]!;
+        return { ...p, rooms: { [r.id]: { ...r, floorId: '01KBM8Z0090000000000000000' as Id } } };
+      },
+    ],
+    [
+      'klíč neodpovídá ID',
+      (p: Project) => {
+        const r = Object.values(p.rooms)[0]!;
+        return { ...p, rooms: { '01KBM8Z0090000000000000000': r } };
+      },
+    ],
+    ['uzel na neexistujícím podlaží', (p: Project) => ({ ...p, floors: {}, floorOrder: [] })],
+  ])('odmítne: %s', (_name, broken) => {
+    expect(projectSchema.safeParse(broken(planProject())).success).toBe(false);
+  });
+
+  it('migruje projekt verze 1 na verzi 2', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v1-one-floor.project.json', import.meta.url),
+    );
+    const v1 = JSON.parse(readFileSync(path, 'utf8'));
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 1,
+      appVersion: 't',
+      savedAt,
+    };
+    const bytes = zipSync({
+      'manifest.json': strToU8(JSON.stringify(manifest)),
+      'project.json': strToU8(JSON.stringify(v1)),
+    });
+    const loaded = loadEdc(bytes);
+    expect(loaded.migratedFrom).toBe(1);
+    expect(loaded.project.schemaVersion).toBe(SCHEMA_VERSION);
+    const floor = Object.values(loaded.project.floors)[0]!;
+    expect(floor.underlay).toBeNull();
+    expect(floor.placement).toEqual({ offsetMm: { x: 0, y: 0 }, rotationDeg: 0 });
+    expect(loaded.project.walls).toEqual({});
+  });
+});

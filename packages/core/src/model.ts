@@ -2,10 +2,39 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Podklad podlaží (PDF stránka nebo obrázek). Bajty jsou v podkladech projektu pod assetId. */
+export interface Underlay {
+  assetId: string;
+  kind: 'pdf' | 'image';
+  /** Stránka PDF (od 1); u obrázku 1. */
+  page: number;
+  /** Výřez ve zdrojových jednotkách (px u obrázku, pt u PDF); null = celý zdroj. */
+  crop: { x: number; y: number; width: number; height: number } | null;
+  /** Kolik mm odpovídá jedné zdrojové jednotce; null = zatím nekalibrováno. */
+  mmPerUnit: number | null;
+  rotationDeg: number;
+  /** Poloha levého horního rohu výřezu v souřadnicích podlaží, mm. */
+  offsetMm: Point;
+  opacity: number;
+  locked: boolean;
+  visible: boolean;
+}
+
+/** Umístění podlaží vůči projektu (zarovnání podlaží přes dva referenční body). */
+export interface FloorPlacement {
+  offsetMm: Point;
+  rotationDeg: number;
+}
 
 export interface Floor extends EntityBase {
   name: string;
@@ -13,6 +42,85 @@ export interface Floor extends EntityBase {
   elevationMm: number;
   /** Světlá výška podlaží, mm. */
   clearHeightMm: number;
+  underlay: Underlay | null;
+  placement: FloorPlacement;
+}
+
+/** Míra jistoty a důvod u návrhů z importu („obrys stylu Stěna, tloušťka 125 mm“). */
+export interface Provenance {
+  confidence: number | null;
+  reason: string | null;
+}
+
+export interface WallNode extends EntityBase {
+  floorId: Id;
+  x: number;
+  y: number;
+}
+
+export type WallType = 'exterior' | 'loadBearing' | 'partition' | 'drywall';
+
+export interface WallLayer {
+  material: string;
+  thicknessMm: number;
+}
+
+export interface Wall extends EntityBase, Provenance {
+  floorId: Id;
+  startNode: Id;
+  endNode: Id;
+  thicknessMm: number;
+  heightMm: number;
+  type: WallType;
+  /** Vrstvy od vnitřního líce ven; součet = thicknessMm. Prázdné = homogenní stěna. */
+  layers: WallLayer[];
+}
+
+export type OpeningKind = 'window' | 'door' | 'gate' | 'passage';
+
+export interface Opening extends EntityBase, Provenance {
+  wallId: Id;
+  kind: OpeningKind;
+  /** Vzdálenost středu otvoru od počátečního uzlu stěny po ose, mm. */
+  offsetMm: number;
+  widthMm: number;
+  heightMm: number;
+  sillMm: number;
+  /** Dveře: strana závěsu a strana otevírání vůči ose stěny (left = vlevo při pohledu od startu). */
+  swing: { hinge: 'start' | 'end'; side: 'left' | 'right' } | null;
+  /** Kód z výpisu prvků (d.02, o.03, v.01). */
+  code: string | null;
+  /** Kód žaluzie / rolety (r.02). */
+  blindCode: string | null;
+}
+
+export type RoomType =
+  | 'room'
+  | 'living-kitchen'
+  | 'kitchen'
+  | 'bedroom'
+  | 'bathroom'
+  | 'wc'
+  | 'hall'
+  | 'storage'
+  | 'technical'
+  | 'garage'
+  | 'outdoor'
+  | 'other';
+
+export type RoomBoundary =
+  /** Polygon se dopočítá ze stěn: oblast, která obsahuje bod seed. */
+  { kind: 'auto'; seed: Point } | { kind: 'manual'; polygon: Point[] };
+
+export interface Room extends EntityBase {
+  floorId: Id;
+  boundary: RoomBoundary;
+  number: string;
+  name: string;
+  type: RoomType;
+  clearHeightMm: number;
+  /** Plocha z tabulky místností výkresu (pro porovnání), m². */
+  areaTableM2: number | null;
 }
 
 /**
@@ -32,6 +140,11 @@ export interface Project {
   mainBreakerA: number | null;
   floors: Record<Id, Floor>;
   floorOrder: Id[];
+  /** Entity půdorysu jsou ploché mapy podle ID s odkazem na podlaží (stabilní patche, synchronizace). */
+  wallNodes: Record<Id, WallNode>;
+  walls: Record<Id, Wall>;
+  openings: Record<Id, Opening>;
+  rooms: Record<Id, Room>;
 }
 
 export interface NewProjectOptions {
@@ -52,5 +165,9 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     mainBreakerA: null,
     floors: {},
     floorOrder: [],
+    wallNodes: {},
+    walls: {},
+    openings: {},
+    rooms: {},
   };
 }

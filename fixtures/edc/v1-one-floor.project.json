@@ -1,0 +1,20 @@
+{
+  "floorOrder": ["01KBM8Z0010000000000000000"],
+  "floors": {
+    "01KBM8Z0010000000000000000": {
+      "clearHeightMm": 2750,
+      "elevationMm": 0,
+      "id": "01KBM8Z0010000000000000000",
+      "locked": false,
+      "name": "1.NP",
+      "origin": "manual"
+    }
+  },
+  "id": "01KBM8Z0000000000000000000",
+  "mainBreakerA": null,
+  "name": "Projekt v1",
+  "network": "TN-C-S",
+  "rulesProfile": "CZ-2026-12",
+  "schemaVersion": 1,
+  "voltageV": 230
+}

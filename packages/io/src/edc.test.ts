@@ -134,7 +134,10 @@ describe('.edc', () => {
         ),
       'unsupported-version',
     );
-    expectCode(() => migrateProject({ schemaVersion: 0 }, 2), 'unsupported-version');
+    expectCode(
+      () => migrateProject({ schemaVersion: 0 }, SCHEMA_VERSION + 1),
+      'unsupported-version',
+    );
   });
 
   it.each([
