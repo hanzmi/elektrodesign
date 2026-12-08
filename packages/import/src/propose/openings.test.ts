@@ -23,6 +23,7 @@ const walls = (reversed = false): WallsFromOutlines => ({
       confidence: 0.9,
     },
   ],
+  rejected: [],
   gaps: reversed
     ? [
         { wall: 0, fromMm: 4100, toMm: 5000 },

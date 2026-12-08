@@ -4,11 +4,21 @@ import type { ImportProfile } from '../profile/styles';
 import { type OpeningProposal, type OpeningWarning, proposeOpeningsFromPage } from './openings';
 import { type ProposeWallsOptions, proposeWalls } from './walls';
 
+/** Dvojice líců vyřazené, protože jejich tloušťka nesedí na žádnou skladbu profilu. */
+export interface WallsRejectedWarning {
+  kind: 'wallsRejected';
+  count: number;
+  /** Zaokrouhlené tloušťky (mm), vzestupně, bez opakování. */
+  thicknessesMm: number[];
+}
+
+export type ImportWarning = OpeningWarning | WallsRejectedWarning;
+
 /** Návrh importu jednoho půdorysu: stěny, otvory a varování (vše v mm listu). */
 export interface ImportProposal {
   walls: WallsFromOutlines;
   openings: OpeningProposal[];
-  warnings: OpeningWarning[];
+  warnings: ImportWarning[];
 }
 
 export function proposeImport(
@@ -18,5 +28,12 @@ export function proposeImport(
 ): ImportProposal {
   const walls = proposeWalls(page, profile, opts);
   const { openings, warnings } = proposeOpeningsFromPage(page, profile, opts, walls);
-  return { walls, openings, warnings };
+  const all: ImportWarning[] = [...warnings];
+  if (walls.rejected.length > 0) {
+    const thicknessesMm = [...new Set(walls.rejected.map((r) => Math.round(r.thicknessMm)))].sort(
+      (a, b) => a - b,
+    );
+    all.push({ kind: 'wallsRejected', count: walls.rejected.length, thicknessesMm });
+  }
+  return { walls, openings, warnings: all };
 }

@@ -97,6 +97,26 @@ describe('stěny z obrysů (líce zdiva → osy, tloušťky, uzly)', () => {
     expect(r2.walls[0]!.confidence).toBeLessThan(r.walls[0]!.confidence);
   });
 
+  it('přísný režim: stěny jen v tloušťkách profilu, ostatní dvojice (šrafy) se vrátí zvlášť', () => {
+    // dvě rovnoběžky 141 mm (šrafa) a stěna 250 mm
+    const segs = [
+      seg(0, 0, 2000, 0),
+      seg(0, 141, 2000, 141),
+      seg(0, 1000, 2000, 1000),
+      seg(0, 1250, 2000, 1250),
+    ];
+    const loose = wallsFromOutlines(segs, OPTS);
+    expect(loose.walls).toHaveLength(2);
+    const strict = wallsFromOutlines(segs, { ...OPTS, strictThickness: true });
+    expect(strict.walls).toHaveLength(1);
+    expect(strict.walls[0]!.thicknessMm).toBe(250);
+    expect(strict.rejected).toEqual([{ thicknessMm: 141, lengthMm: 2000 }]);
+    // bez skladeb v profilu není podle čeho třídit: přísný režim nic nevyřadí
+    expect(
+      wallsFromOutlines(segs, { thicknessesMm: [], strictThickness: true }).walls,
+    ).toHaveLength(2);
+  });
+
   it('pilíř mezi dvěma okny nevytvoří kolmou stěnu; okna jsou dvě mezery', () => {
     // stěna 300 podél x, okna x 1000–1600 a 1850–2450 (pilíř 250 mm)
     const r = wallsFromOutlines(

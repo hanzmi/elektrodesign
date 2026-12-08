@@ -94,5 +94,7 @@ export function proposeWalls(
 ): WallsFromOutlines {
   return wallsFromOutlines(wallSegmentsMm(page, profile, opts), {
     thicknessesMm: profile.wallThicknessesMm,
+    // se skladbami v profilu nevznikne stěna z dvojice jiné tloušťky (šrafy, zábradlí)
+    strictThickness: true,
   });
 }

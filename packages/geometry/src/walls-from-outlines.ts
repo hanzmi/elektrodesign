@@ -30,6 +30,11 @@ export interface WallsFromOutlinesOptions {
   maxGapMm?: number;
   /** Tolerance přichycení tloušťky na skladbu profilu. */
   snapToleranceMm?: number;
+  /**
+   * Přísný režim: stěna vznikne jen z dvojice líců, jejíž tloušťka sedí na skladbu profilu.
+   * Ostatní dvojice (typicky šrafy) se vrátí v `rejected`. Bez skladeb v profilu se neuplatní.
+   */
+  strictThickness?: boolean;
 }
 
 export interface WallProposal {
@@ -54,6 +59,8 @@ export interface WallsFromOutlines {
   nodes: Vec2[];
   walls: WallProposal[];
   gaps: WallGap[];
+  /** Dvojice líců vyřazené přísným režimem (tloušťka mimo skladby profilu). */
+  rejected: { thicknessMm: number; lengthMm: number }[];
 }
 
 const PARALLEL_SIN = Math.sin((1 * Math.PI) / 180);
@@ -160,6 +167,16 @@ export function wallsFromOutlines(
       ),
   );
 
+  // přísný režim: jen tloušťky ze skladeb profilu
+  const rejected: WallsFromOutlines['rejected'] = [];
+  if (options.strictThickness && options.thicknessesMm.length > 0) {
+    walls = walls.filter((w) => {
+      if (snapThickness(w.t, options.thicknessesMm, snapTol).snapped) return true;
+      rejected.push({ thicknessMm: round1(w.t), lengthMm: round1(distance(w.a, w.b)) });
+      return false;
+    });
+  }
+
   // mezera, do které ústí jiná stěna, je T-styk, ne otvor
   for (const w of walls) {
     w.gaps = w.gaps.filter(
@@ -217,7 +234,7 @@ export function wallsFromOutlines(
     return nodes.length - 1;
   };
 
-  const result: WallsFromOutlines = { nodes, walls: [], gaps: [] };
+  const result: WallsFromOutlines = { nodes, walls: [], gaps: [], rejected };
   walls.forEach((w, wi) => {
     const wu = unit(sub(w.b, w.a));
     const at = (p: Vec2) => dot(sub(p, w.a), wu);
