@@ -1,7 +1,11 @@
-/** Import PDF a obrázků (Web Worker, pdf.js, OpenCV.js) přibude v M1 a M6. */
+/** Import PDF (M1b) a obrázků (M6). */
 export const SUPPORTED_IMPORT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const;
 export type ImportMimeType = (typeof SUPPORTED_IMPORT_TYPES)[number];
 
 export function isSupportedImport(mime: string): mime is ImportMimeType {
   return (SUPPORTED_IMPORT_TYPES as readonly string[]).includes(mime);
 }
+
+export * from './pdf/types';
+export { extractPdfPage, pdfPageCount, type ExtractOptions } from './pdf/extract';
+export { makePdf } from './pdf/make-pdf';
