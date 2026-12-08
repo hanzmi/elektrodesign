@@ -1,6 +1,6 @@
 import type { CatalogItem } from '@ed/catalog';
-import type { Device, Id, Point, Project } from '@ed/core';
-import { type Pose, resolveDevice } from '@ed/geometry';
+import type { Assembly, Device, Id, Point, Project } from '@ed/core';
+import { type FrameSlot, type Pose, alongOf, resolveDevice, resolvePlacement } from '@ed/geometry';
 import type Konva from 'konva';
 import { Arc, Circle, Group, Line, Rect, Text } from 'react-konva';
 
@@ -120,12 +120,21 @@ export function DeviceSymbol(props: {
 
 export interface DeviceView {
   device: Device;
+  /** Poloha značky v půdorysu (u členů rámečku rozestoupená, aby se značky nepřekrývaly). */
   pose: Pose;
   heightMm: number | null;
   item: CatalogItem | null;
+  /** Člen rámečku: rámeček, pořadí, směr rostoucího pořadí. */
+  frame: { assembly: Assembly; index: number; axis: Point } | null;
 }
 
-/** Prvky podlaží s dopočtenou polohou. */
+/** Rozestup značek v rámečku na výkrese: skutečná rozteč, aspoň šířka značky. */
+const displayPitch = (a: Assembly) => Math.max(a.pitchMm, SYMBOL_MM);
+
+/**
+ * Prvky podlaží s dopočtenou polohou. Členové vodorovného rámečku se kreslí vedle sebe podél
+ * stěny, svislého nad sebou směrem do místnosti (první nejblíž stěně).
+ */
 export function floorDeviceViews(
   project: Project,
   floorId: Id,
@@ -133,19 +142,122 @@ export function floorDeviceViews(
 ): DeviceView[] {
   return Object.values(project.devices)
     .filter((d) => d.floorId === floorId)
-    .flatMap((device) => {
+    .flatMap((device): DeviceView[] => {
       const r = resolveDevice(project, device);
-      return r
-        ? [
-            {
-              device,
-              pose: r.pose,
-              heightMm: r.heightMm,
-              item: byCode.get(device.catalogCode) ?? null,
-            },
-          ]
-        : [];
+      if (!r) return [];
+      const item = byCode.get(device.catalogCode) ?? null;
+      const pl = device.placement;
+      const a = pl.kind === 'assembly' ? project.assemblies[pl.assemblyId] : undefined;
+      if (!a) return [{ device, pose: r.pose, heightMm: r.heightMm, item, frame: null }];
+      const base = resolvePlacement(project, a.placement)!;
+      const index = a.members.indexOf(device.id);
+      const rad = (base.rotationDeg * Math.PI) / 180;
+      const facing = { x: Math.cos(rad), y: Math.sin(rad) };
+      const along = alongOf(base.rotationDeg);
+      const dp = displayPitch(a);
+      const axis = a.orientation === 'horizontal' ? along : facing;
+      const k = a.orientation === 'horizontal' ? index - (a.members.length - 1) / 2 : index;
+      const pose = { ...base, x: base.x + axis.x * k * dp, y: base.y + axis.y * k * dp };
+      return [{ device, pose, heightMm: r.heightMm, item, frame: { assembly: a, index, axis } }];
     });
+}
+
+/** Místa pro slučování přetažením: prvky na líci stěny `wallId` hledící směrem `rotationDeg`. */
+export function frameSlots(
+  views: readonly DeviceView[],
+  wallId: Id,
+  rotationDeg: number,
+): FrameSlot[] {
+  const sameFace = (r: number) => Math.abs(((r - rotationDeg + 540) % 360) - 180) < 1;
+  return views.flatMap((v) => {
+    if (v.pose.wallId !== wallId || !sameFace(v.pose.rotationDeg)) return [];
+    if (!v.frame && v.device.placement.kind !== 'wall') return [];
+    return [
+      {
+        deviceId: v.device.id,
+        assemblyId: v.frame?.assembly.id ?? null,
+        index: v.frame?.index ?? 0,
+        center: { x: v.pose.x, y: v.pose.y },
+        axis: v.frame?.axis ?? alongOf(v.pose.rotationDeg),
+      },
+    ];
+  });
+}
+
+/**
+ * Obrys rámečku kolem jeho členů s počtem míst („3×“). Tažením za obrys se posouvá celý
+ * rámeček, klikem se vybere.
+ */
+export function AssemblyFrame(props: {
+  assembly: Assembly;
+  base: Pose;
+  selected: boolean;
+  draggable: boolean;
+  px: (n: number) => number;
+  /** Popisek rámečku (počet míst, u vodorovného i výška). */
+  label: string;
+  onClick: (e: Konva.KonvaEventObject<MouseEvent>) => void;
+  onDragEnd: (local: Point) => void;
+  ghost?: boolean;
+}) {
+  const { assembly: a, base } = props;
+  const S = SYMBOL_MM;
+  const pad = S * 0.18;
+  const n = a.members.length;
+  const dp = displayPitch(a);
+  // lokální rámec skupiny: +x do místnosti, +y = −(zleva doprava)
+  const horizontal = a.orientation === 'horizontal';
+  const halfAlong = horizontal ? ((n - 1) / 2) * dp + S / 2 : S / 2;
+  const depth = horizontal ? S : (n - 1) * dp + S;
+  const color = props.selected ? SELECTED : '#667085';
+  // popisek za obrysem ve směru do místnosti, nenatočený (čitelný i na svislé stěně)
+  const rad = (base.rotationDeg * Math.PI) / 180;
+  const lx = depth + pad + S * 0.45;
+  const ly = 0;
+  const tip = {
+    x: lx * Math.cos(rad) - ly * Math.sin(rad),
+    y: lx * Math.sin(rad) + ly * Math.cos(rad),
+  };
+  return (
+    <Group
+      x={base.x}
+      y={base.y}
+      opacity={props.ghost ? 0.5 : 1}
+      listening={!props.ghost}
+      draggable={props.draggable}
+      onClick={props.onClick}
+      onDragEnd={(e) => {
+        const node = e.target;
+        props.onDragEnd({ x: node.x(), y: node.y() });
+        node.position({ x: base.x, y: base.y });
+      }}
+      data-testid="assembly-frame"
+    >
+      <Group rotation={base.rotationDeg}>
+        <Rect
+          x={-pad * 0.5}
+          y={-halfAlong - pad}
+          width={depth + pad * 1.5}
+          height={2 * (halfAlong + pad)}
+          cornerRadius={pad}
+          stroke={color}
+          strokeWidth={Math.max(props.px(1.5), 12)}
+          dash={[pad * 0.6, pad * 0.4]}
+          fill={props.selected ? 'rgba(23,92,211,0.06)' : 'rgba(255,255,255,0.01)'}
+        />
+      </Group>
+      <Text
+        x={tip.x - S * 1.5}
+        y={tip.y - S * 0.2}
+        width={S * 3}
+        align="center"
+        text={props.label}
+        fontSize={Math.max(props.px(11), 90)}
+        fill={color}
+        listening={false}
+      />
+    </Group>
+  );
 }
 
 export function DeviceShape(props: {
@@ -156,7 +268,8 @@ export function DeviceShape(props: {
   heightText: string | null;
   draggable: boolean;
   onClick: (e: Konva.KonvaEventObject<MouseEvent>) => void;
-  onDragEnd: (local: Point) => void;
+  /** Konec tažení; altKey = bez slučování do rámečku. */
+  onDragEnd: (local: Point, altKey: boolean) => void;
   ghost?: boolean;
 }) {
   const { device, pose, item } = props.view;
@@ -164,6 +277,14 @@ export function DeviceShape(props: {
   const color = props.selected ? SELECTED : device.review === 'pending' ? PENDING : INK;
   const S = SYMBOL_MM;
   const rad = (pose.rotationDeg * Math.PI) / 180;
+  // popisek za značkou ve směru do místnosti; u svislého rámečku vedle (tam pokračují značky)
+  const frame = props.view.frame;
+  const side = frame?.assembly.orientation === 'vertical' ? alongOf(pose.rotationDeg) : null;
+  const labelAt = centered
+    ? { x: 0, y: S * 0.75 }
+    : side
+      ? { x: Math.cos(rad) * S * 0.5 + side.x * S, y: Math.sin(rad) * S * 0.5 + side.y * S }
+      : { x: Math.cos(rad) * S * 1.25, y: Math.sin(rad) * S * 1.25 };
   return (
     <Group
       x={pose.x}
@@ -174,7 +295,7 @@ export function DeviceShape(props: {
       onClick={props.onClick}
       onDragEnd={(e) => {
         const node = e.target;
-        props.onDragEnd({ x: node.x(), y: node.y() });
+        props.onDragEnd({ x: node.x(), y: node.y() }, e.evt.altKey);
         // poloha se vrátí z modelu (příkaz ji přepočte, nebo zůstane při odmítnutí)
         node.position({ x: pose.x, y: pose.y });
       }}
@@ -198,9 +319,8 @@ export function DeviceShape(props: {
       </Group>
       {props.showLabel && props.heightText && (
         <Text
-          // popisek za značkou ve směru do místnosti (u volných prvků pod ní)
-          x={centered ? -S * 0.5 : Math.cos(rad) * S * 1.25 - S * 0.5}
-          y={centered ? S * 0.55 : Math.sin(rad) * S * 1.25 - S * 0.2}
+          x={labelAt.x - S * 0.5}
+          y={labelAt.y - S * 0.2}
           width={S}
           align="center"
           text={props.heightText}

@@ -1,4 +1,12 @@
-import { type Id, type Point, type Project, execute } from '@ed/core';
+import {
+  type AnchorPlacement,
+  type Assembly,
+  type CommandContext,
+  type Id,
+  type Point,
+  type Project,
+  execute,
+} from '@ed/core';
 import {
   type PolylinePoint,
   type SnapResult,
@@ -6,8 +14,10 @@ import {
   addRoom,
   addWalls,
   distance,
+  findFrameJoin,
   floorWalls,
   interiorPoint,
+  joinFrame,
   lerp,
   moveAssembly,
   moveDevice,
@@ -29,6 +39,7 @@ import {
   resizeOpeningEdge,
   STANDARD_OPENING_WIDTHS_MM,
   resolveFloorRooms,
+  resolvePlacement,
   resizeFaceSpan,
   type SpanSide,
   roomAt,
@@ -54,10 +65,18 @@ import {
   Stage,
   Text,
 } from 'react-konva';
-import { proposeDevicePlacement } from '@ed/electrical';
+import type { CatalogItem } from '@ed/catalog';
+import { frameJoinRule, proposeDevicePlacement } from '@ed/electrical';
 import { DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
 import { useProjectStore, userCtx } from '../store';
-import { type DeviceView, DeviceShape, floorDeviceViews } from './DeviceLayer';
+import {
+  type DeviceView,
+  AssemblyFrame,
+  DeviceShape,
+  SYMBOL_MM,
+  floorDeviceViews,
+  frameSlots,
+} from './DeviceLayer';
 import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
 import { usePdfPage } from '../import/pdf-lazy';
 import { useImageFromBytes } from './useImage';
@@ -73,6 +92,9 @@ import {
 } from './view';
 
 const SNAP_PX = 10;
+/** Náhled sloučení do rámečku nad kopií modelu: pevné id nového rámečku. */
+const GHOST_CTX: CommandContext = { ids: { next: () => 'ghost-frame' as Id }, actor: 'user' };
+const GHOST_ID = 'ghost' as Id;
 /** Měřítko podkladu před kalibrací: 10 mm na pixel obrázku. */
 export const DEFAULT_MM_PER_UNIT = 10;
 
@@ -107,10 +129,10 @@ export function Editor(props: {
     multi,
     toggleMulti,
   } = useProjectStore();
-  const { byCode } = useCatalog();
+  const { catalog, byCode } = useCatalog();
   const setCommandError = (message: string) => useProjectStore.setState({ commandError: message });
-  /** Náhled prvku pod kurzorem s nástrojem Prvek. */
-  const [ghost, setGhost] = useState<DeviceView | null>(null);
+  /** Náhled prvku pod kurzorem s nástrojem Prvek (při sloučení celý budoucí rámeček). */
+  const [ghost, setGhost] = useState<DeviceView[] | null>(null);
   /** Rozpracovaný posun stěny tažením (kolmo k ose, mm). */
   const [dragWall, setDragWall] = useState<{ id: Id; start: Point; offsetMm: number } | null>(null);
   // náhled posunu: stejný příkaz nad kopií modelu (bez zápisu do historie)
@@ -203,8 +225,49 @@ export function Editor(props: {
   /** Dosah přichycení prvku ke stěně: aspoň 400 mm, při oddálení víc. */
   const deviceTolMm = Math.max(400, 3 * tolMm);
 
+  const deviceViews = useMemo(
+    () => (floorId ? floorDeviceViews(project, floorId, byCode) : []),
+    [project, floorId, byCode],
+  );
+
+  /**
+   * Sloučení do rámečku: padne-li prvek na líci stěny na značku jiného prvku nebo vedle ní,
+   * přidá se do jeho rámečku (před ni nebo za ni podle strany). Alt sloučení vypne.
+   */
+  const frameJoinAt = (item: CatalogItem, placement: AnchorPlacement, exclude?: Id) => {
+    if (placement.kind !== 'wall') return null;
+    const at = resolvePlacement(project, placement);
+    if (!at) return null;
+    const slots = frameSlots(deviceViews, placement.wallId, at.rotationDeg);
+    const hit = findFrameJoin(slots, at, SYMBOL_MM * 1.25, exclude);
+    if (!hit) return null;
+    const asm = project.assemblies[hit.targetId];
+    const memberIds = asm ? asm.members.filter((m) => m !== exclude) : [hit.targetId];
+    const members = memberIds.flatMap((m) => {
+      const it = byCode.get(project.devices[m]?.catalogCode ?? '');
+      return it ? [it] : [];
+    });
+    if (members.length !== memberIds.length) return null;
+    return { ...hit, rule: frameJoinRule(catalog, item, members) };
+  };
+  type FrameJoin = NonNullable<ReturnType<typeof frameJoinAt>>;
+  const joinCommand = (deviceId: Id, j: FrameJoin & { rule: { ok: true } }) =>
+    joinFrame({
+      deviceId,
+      targetId: j.targetId,
+      index: j.index,
+      pitchMm: j.rule.pitchMm,
+      maxSlots: j.rule.maxSlots,
+    });
+  const isOk = (j: FrameJoin | null): j is FrameJoin & { rule: { ok: true } } =>
+    j !== null && j.rule.ok;
+  /** Jiná řada než rámeček: prvek se položí samostatně a uživatel se dozví proč. */
+  const noteSeries = (j: FrameJoin | null) => {
+    if (j && !j.rule.ok && j.rule.reason === 'series') setCommandError(t('frame.series'));
+  };
+
   /** Vloží položku katalogu na bod (souřadnice podlaží) – klik nebo přetažení (C3). */
-  const placeAt = (local: Point, code: string | null) => {
+  const placeAt = (local: Point, code: string | null, noJoin = false) => {
     const item = code ? byCode.get(code) : undefined;
     if (!floorId || !item) return;
     const prop = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
@@ -212,31 +275,70 @@ export function Editor(props: {
       setCommandError(t(`device.${prop.reason}`));
       return;
     }
-    dispatch(
-      placeDevice({
-        floorId,
-        catalogCode: item.code,
-        placement: prop.placement,
-        mounting: prop.mounting,
-        heightMm: prop.heightMm,
-      }),
-    );
+    const place = {
+      floorId,
+      catalogCode: item.code,
+      placement: prop.placement,
+      mounting: prop.mounting,
+      heightMm: prop.heightMm,
+    };
+    const join = noJoin ? null : frameJoinAt(item, prop.placement);
+    if (isOk(join)) {
+      const id = userCtx.ids.next();
+      batch([placeDevice({ ...place, id }), joinCommand(id, join)], t('frame.undoJoin'));
+      return;
+    }
+    dispatch(placeDevice(place));
+    noteSeries(join);
   };
 
-  /** Prvek (nebo jeho rámeček) přetažený v plánu: nová poloha podle stejných pravidel. */
-  const moveDeviceTo = (v: DeviceView, local: Point) => {
-    if (!floorId) return;
-    const asmId = v.device.placement.kind === 'assembly' ? v.device.placement.assemblyId : null;
-    const item = v.item;
-    if (!item) return;
+  /**
+   * Prvek přetažený v plánu: na značku jiného prvku se přidá do jeho rámečku, jinak se
+   * přesune (člen rámečku z něj vypadne, ostatní zůstanou na místě).
+   */
+  const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false) => {
+    if (!floorId || !v.item) return;
+    const prop = proposeDevicePlacement(project, floorId, v.item, local, deviceTolMm);
+    if (!prop.ok) {
+      setCommandError(t(`device.${prop.reason}`));
+      return;
+    }
+    const join = noJoin ? null : frameJoinAt(v.item, prop.placement, v.device.id);
+    if (isOk(join)) {
+      dispatch(joinCommand(v.device.id, join));
+      return;
+    }
+    dispatch(moveDevice({ id: v.device.id, placement: prop.placement }));
+    noteSeries(join);
+  };
+
+  /** Rámeček přetažený za obrys: nová poloha podle pravidel prvního člena. */
+  const moveAssemblyTo = (assemblyId: Id, local: Point) => {
+    const a = project.assemblies[assemblyId];
+    const item = a ? byCode.get(project.devices[a.members[0]!]?.catalogCode ?? '') : undefined;
+    if (!floorId || !a || !item) return;
     const prop = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
     if (!prop.ok) {
       setCommandError(t(`device.${prop.reason}`));
       return;
     }
-    if (asmId) dispatch(moveAssembly({ id: asmId, placement: prop.placement }));
-    else dispatch(moveDevice({ id: v.device.id, placement: prop.placement }));
+    dispatch(moveAssembly({ id: a.id, placement: prop.placement }));
   };
+
+  const frameLabel = (a: Assembly) =>
+    a.orientation === 'horizontal' && settings.showDeviceLabels
+      ? t('frame.labelHeight', { count: a.members.length, height: a.heightMm ?? '?' })
+      : t('frame.label', { count: a.members.length });
+
+  /** Rámečky podlaží s polohou kotvy (pro obrysy). */
+  const floorAssemblies = useMemo(() => {
+    const seen = new Map<Id, DeviceView>();
+    for (const v of deviceViews) if (v.frame) seen.set(v.frame.assembly.id, v);
+    return [...seen.values()].flatMap((v) => {
+      const base = resolvePlacement(project, v.frame!.assembly.placement);
+      return base ? [{ assembly: v.frame!.assembly, base }] : [];
+    });
+  }, [deviceViews, project]);
 
   /** Stěny, u kterých kreslíme vnitřní a venkovní kóty (jedna stěna za každý přímý běh). */
   const dimensionWalls = useMemo(() => {
@@ -393,7 +495,7 @@ export function Editor(props: {
         : null;
       if (item && prop?.ok) {
         const device = {
-          id: 'ghost' as Id,
+          id: GHOST_ID,
           origin: 'manual' as const,
           locked: false,
           floorId,
@@ -406,12 +508,21 @@ export function Editor(props: {
           reason: null,
           review: null,
         };
-        const v = floorDeviceViews(
-          { ...project, devices: { ['ghost' as Id]: device } },
-          floorId,
-          byCode,
-        )[0];
-        setGhost(v ?? null);
+        let pv: Project = { ...project, devices: { ...project.devices, [GHOST_ID]: device } };
+        const join = e?.evt.altKey ? null : frameJoinAt(item, prop.placement);
+        if (isOk(join)) {
+          try {
+            pv = execute(pv, joinCommand(GHOST_ID, join), GHOST_CTX).state;
+          } catch {
+            // plný rámeček: náhled samostatného prvku, chybu ukáže až vložení
+          }
+        }
+        const views = floorDeviceViews(pv, floorId, byCode);
+        const g = views.find((v) => v.device.id === GHOST_ID);
+        const frameId = g?.frame?.assembly.id;
+        setGhost(
+          g ? (frameId ? views.filter((v) => v.frame?.assembly.id === frameId) : [g]) : null,
+        );
       } else setGhost(null);
     } else if (ghost) setGhost(null);
   };
@@ -499,7 +610,7 @@ export function Editor(props: {
         return;
       }
       case 'device':
-        placeAt(ptr.local, settings.deviceCode);
+        placeAt(ptr.local, settings.deviceCode, e.evt.altKey);
         return;
       case 'calibrate':
       case 'align':
@@ -561,7 +672,7 @@ export function Editor(props: {
         e.preventDefault();
         stageRef.current?.setPointersPositions(e.nativeEvent);
         const ptr = pointer();
-        if (ptr) placeAt(ptr.local, code);
+        if (ptr) placeAt(ptr.local, code, e.altKey);
       }}
     >
       <Stage
@@ -752,9 +863,26 @@ export function Editor(props: {
 
             {/* prvky (M2): značky na líci stěny, u okna, v rámečku nebo volně */}
             {floorId &&
-              floorDeviceViews(project, floorId, byCode).map((v) => {
-                const asmId =
-                  v.device.placement.kind === 'assembly' ? v.device.placement.assemblyId : null;
+              floorAssemblies.map(({ assembly: a, base }) => (
+                <AssemblyFrame
+                  key={a.id}
+                  assembly={a}
+                  base={base}
+                  selected={selection?.kind === 'assembly' && selection.id === a.id}
+                  draggable={selectable && !a.locked}
+                  px={px}
+                  label={frameLabel(a)}
+                  onClick={(e) => {
+                    if (!selectable) return;
+                    e.cancelBubble = true;
+                    select({ kind: 'assembly', id: a.id });
+                  }}
+                  onDragEnd={(local) => moveAssemblyTo(a.id, local)}
+                />
+              ))}
+            {floorId &&
+              deviceViews.map((v) => {
+                const asmId = v.frame?.assembly.id ?? null;
                 const sel =
                   (selection?.kind === 'device' && selection.id === v.device.id) ||
                   (selection?.kind === 'assembly' && selection.id === asmId) ||
@@ -767,7 +895,8 @@ export function Editor(props: {
                     px={px}
                     showLabel={settings.showDeviceLabels}
                     heightText={
-                      v.device.mounting === 'wall'
+                      // vodorovný rámeček má jednu výšku v popisku obrysu
+                      v.device.mounting === 'wall' && v.frame?.assembly.orientation !== 'horizontal'
                         ? t('device.heightLabel', { height: v.heightMm ?? '?' })
                         : null
                     }
@@ -786,23 +915,44 @@ export function Editor(props: {
                       }
                       select({ kind: 'device', id: v.device.id });
                     }}
-                    onDragEnd={(local) => moveDeviceTo(v, local)}
+                    onDragEnd={(local, altKey) => moveDeviceTo(v, local, altKey)}
                   />
                 );
               })}
-            {tool === 'device' && ghost && (
-              <DeviceShape
-                view={ghost}
-                selected={false}
-                px={px}
-                showLabel={false}
-                heightText={null}
-                draggable={false}
-                ghost
-                onClick={() => undefined}
-                onDragEnd={() => undefined}
-              />
-            )}
+            {tool === 'device' &&
+              ghost?.map((g) => (
+                <DeviceShape
+                  key={g.device.id}
+                  view={g}
+                  selected={false}
+                  px={px}
+                  showLabel={false}
+                  heightText={null}
+                  draggable={false}
+                  ghost
+                  onClick={() => undefined}
+                  onDragEnd={() => undefined}
+                />
+              ))}
+            {tool === 'device' &&
+              ghost?.[0]?.frame &&
+              (() => {
+                const a = ghost[0].frame.assembly;
+                const base = resolvePlacement(project, a.placement);
+                return base ? (
+                  <AssemblyFrame
+                    assembly={a}
+                    base={base}
+                    selected={false}
+                    draggable={false}
+                    px={px}
+                    label=""
+                    ghost
+                    onClick={() => undefined}
+                    onDragEnd={() => undefined}
+                  />
+                ) : null;
+              })()}
 
             {/* úchyty na krajích otvorů pro změnu šířky (jen ve výběru) */}
             {selectable &&

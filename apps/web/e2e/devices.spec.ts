@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject } from './helpers';
+import { clickMm, drawPolyline, newProject, screen } from './helpers';
 
 const room = (page: Page) =>
   drawPolyline(
@@ -66,6 +66,56 @@ test.describe('prvky z katalogu (M2)', () => {
     await expect(page.getByText('Prvků v rámečku')).toHaveCount(0);
     await page.keyboard.press('Control+z');
     await expect(stats(page)).toContainText('Prvky: 2');
+  });
+
+  test('rámeček přetažením: položením vedle se sloučí, jiná řada ne, tažením ven vypadne', async ({
+    page,
+  }) => {
+    const bound = page.getByTestId('device-bound');
+    await pickItem(page, 'SU-ZAS-1');
+    await clickMm(page, 1000, 300);
+    // vypínač téže řady těsně vpravo od zásuvky → 2× rámeček
+    await pickItem(page, 'SU-VYP-1');
+    await clickMm(page, 1200, 300);
+    await expect(stats(page)).toContainText('Prvky: 2');
+    // a další zásuvka vpravo od vypínače (značky se v rámečku kreslí vedle sebe po 240 mm)
+    await pickItem(page, 'SU-ZAS-2');
+    await clickMm(page, 1350, 300);
+    // jiná řada vedle rámečku: vloží se samostatně s vysvětlením
+    await pickItem(page, 'LG-VYP-1');
+    await clickMm(page, 1500, 300);
+    await expect(page.getByRole('alert')).toContainText('jiné řady');
+    await expect(stats(page)).toContainText('Prvky: 4');
+
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    // rámeček 3×: zásuvka 1000, vypínač 1071, zásuvka 1142 mm; na výkrese po 240 mm kolem středu
+    await clickMm(page, 1071, 200);
+    await expect(bound).toHaveText('V rámečku');
+    await page.getByRole('button', { name: 'Vybrat rámeček' }).click();
+    await expect(page.getByTestId('properties')).toContainText('Prvků v rámečku: 3');
+    await clickMm(page, 1500, 200);
+    await expect(bound).toHaveText('Na líci stěny');
+
+    // první zásuvku vytáhneme z rámečku dál po stěně
+    const from = await screen(page, 831, 200);
+    const to = await screen(page, 2500, 200);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    await clickMm(page, 2500, 200);
+    await expect(bound).toHaveText('Na líci stěny');
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 1106, 200);
+    await expect(bound).toHaveText('V rámečku');
+    await page.getByRole('button', { name: 'Vybrat rámeček' }).click();
+    await expect(page.getByTestId('properties')).toContainText('Prvků v rámečku: 2');
+
+    // jedno zpět vrátí zásuvku do rámečku
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+z');
+    await clickMm(page, 831, 200);
+    await expect(bound).toHaveText('V rámečku');
   });
 
   test('C6: okenní kontakt u okna; po smazání okna zůstane na stěně', async ({ page }) => {

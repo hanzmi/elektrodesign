@@ -93,7 +93,7 @@
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší.",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
     "select": "Vyberte stěnu, otvor, místnost nebo uzel. Stěny, uzly a otvory lze přetahovat (stěna se posouvá kolmo a rohy zůstanou pravoúhlé); u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty); šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
-    "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Shift + klik přidá prvek do výběru pro rámeček."
+    "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Položíte-li zásuvku či vypínač na jiný nebo těsně vedle něj, přidá se do jeho rámečku (Alt = bez slučování); tažením ven z rámečku vypadne, celý rámeček posunete za obrys."
   },
   "wall": {
     "moveLabel": "posun {{offset}} mm",
@@ -425,5 +425,11 @@
     "unknown": "(neznámá položka)",
     "note": "Návrh – ověřit projektantem a revizním technikem",
     "empty": "V projektu nejsou žádné prvky."
+  },
+  "frame": {
+    "series": "Prvek je z jiné řady než rámeček – vložen samostatně.",
+    "undoJoin": "Vložit prvek do rámečku",
+    "label": "{{count}}×",
+    "labelHeight": "{{count}}× · h {{height}}"
   }
 }
