@@ -1,15 +1,130 @@
 import { z } from 'zod';
 
-/** Katalogová položka – základ; elektrické, KNX a portové atributy doplní M2. */
+/**
+ * Kategorie prvků (SPEC Modul 2, tabulka kategorií). Kategorie řídí výchozí výšku z nastavení
+ * projektu, značku a později přiřazení do obvodu (M3).
+ */
+export const CATALOG_CATEGORIES = [
+  'socket',
+  'socket400',
+  'fixedOutlet',
+  'switch',
+  'knxPushbutton',
+  'luminaire',
+  'blind',
+  'windowContact',
+  'knxSensor',
+  'other',
+] as const;
+export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
+
+export const MOUNTINGS = ['wall', 'ceiling', 'floor', 'din'] as const;
+export type Mounting = (typeof MOUNTINGS)[number];
+
+/** Druh obvodu, který prvek požaduje (SPEC Doménový model: Circuit.druh). */
+export const CIRCUIT_KINDS = ['socket', 'lighting', 'fixed', 'blind', 'threePhase'] as const;
+export type CircuitKind = (typeof CIRCUIT_KINDS)[number];
+
+export const PORT_TYPES = ['power', 'knx', 'signal'] as const;
+
+const nullableNumber = z.number().nullable();
+
+/** Přípojné místo prvku (obecný pojem jádra: prvek s přípojnými místy). */
+export const portSchema = z.object({
+  type: z.enum(PORT_TYPES),
+  /** Počet žil; null = neuvedeno. */
+  cores: z.number().int().positive().nullable(),
+  /** Povolené typy kabelů (např. CYKY-J 3×2,5); prázdné = libovolný. */
+  cableTypes: z.array(z.string()),
+});
+export type Port = z.infer<typeof portSchema>;
+
+/**
+ * Katalogová položka (SPEC Modul 2, Atributy katalogové položky). Hodnoty, které katalog nezná
+ * (objednací kód, cena, příkon, odběr KNX), jsou null – nic se nevymýšlí (M2 Q2).
+ */
 export const catalogItemSchema = z.object({
   code: z.string().min(1),
-  category: z.string().min(1),
+  category: z.enum(CATALOG_CATEGORIES),
   manufacturer: z.string().min(1),
-  series: z.string().optional(),
+  series: z.string().nullable().default(null),
   name: z.string().min(1),
-  orderCode: z.string().optional(),
-  mounting: z.enum(['wall', 'ceiling', 'floor', 'din']),
-  defaultHeightMm: z.number().nullable(),
+  orderCode: z.string().nullable().default(null),
+  priceCzk: nullableNumber.default(null),
+  /** Id 2D značky (vlastní SVG podle IEC 60617, M2 Q3); null = značka podle kategorie. */
+  symbol: z.string().nullable().default(null),
+  mounting: z.enum(MOUNTINGS),
+  /** Výška osy nad podlahou, mm; null = výchozí výška kategorie z nastavení projektu. */
+  defaultHeightMm: nullableNumber.default(null),
+  /** Kolik míst rámečku prvek zabere. */
+  frameSlots: z.number().int().positive().default(1),
+  /** Typ krabice; null = podle nastavení projektu. */
+  boxType: z.string().nullable().default(null),
+  electrical: z
+    .object({
+      powerW: nullableNumber,
+      phases: z.union([z.literal(1), z.literal(3)]).nullable(),
+      circuitKind: z.enum(CIRCUIT_KINDS).nullable(),
+      ownCircuit: z.boolean().nullable(),
+      rcdRequired: z.boolean().nullable(),
+    })
+    .nullable()
+    .default(null),
+  knx: z
+    .object({
+      busCurrentMa: nullableNumber,
+      channels: z.number().int().positive().nullable(),
+    })
+    .nullable()
+    .default(null),
+  ports: z.array(portSchema).default([]),
+  /** Výchozí kabel (editovatelný), např. CYKY-J 3×2,5. */
+  defaultCable: z.string().nullable().default(null),
+  datasheetUrl: z.string().nullable().default(null),
 });
 
 export type CatalogItem = z.infer<typeof catalogItemSchema>;
+export type CatalogItemInput = z.input<typeof catalogItemSchema>;
+
+/** Řada koncových prvků: rozteč rámečku (M2 Q6). */
+export const seriesSchema = z.object({
+  manufacturer: z.string().min(1),
+  name: z.string().min(1),
+  /** Rozteč středů ve vícenásobném rámečku, mm. */
+  framePitchMm: z.number().positive(),
+  /** Nejvíc míst v rámečku. */
+  maxFrameSlots: z.number().int().positive(),
+});
+export type Series = z.infer<typeof seriesSchema>;
+
+/** Katalog trhu: soubor JSON (SPEC: katalog je data, ne kód). */
+export const catalogSchema = z
+  .object({
+    market: z.string().min(2),
+    version: z.string().min(1),
+    series: z.array(seriesSchema),
+    items: z.array(catalogItemSchema),
+  })
+  .superRefine((c, ctx) => {
+    const seen = new Set<string>();
+    c.items.forEach((item, i) => {
+      if (seen.has(item.code)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items', i, 'code'],
+          message: `Kód ${item.code} je v katalogu dvakrát.`,
+        });
+      }
+      seen.add(item.code);
+    });
+  });
+export type Catalog = z.infer<typeof catalogSchema>;
+
+/** Rozteč rámečku pro položku: z její řady, jinak běžných 71 mm (M2 Q6). */
+export const DEFAULT_FRAME_PITCH_MM = 71;
+export function framePitchMm(catalog: Pick<Catalog, 'series'>, item: CatalogItem): number {
+  const s = catalog.series.find(
+    (x) => x.manufacturer === item.manufacturer && x.name === item.series,
+  );
+  return s?.framePitchMm ?? DEFAULT_FRAME_PITCH_MM;
+}

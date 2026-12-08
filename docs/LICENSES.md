@@ -32,11 +32,13 @@ Používáme jen licence, které dovolují komerční použití (SPEC: Rozhodnut
 
 ## Datasety a testovací data
 
-| Zdroj                                      | Licence                                      | Ve verzování      | Použití                   |
-| ------------------------------------------ | -------------------------------------------- | ----------------- | ------------------------- |
-| `fixtures/dum-01` (výkresy vlastního domu) | soukromé                                     | ne (`.gitignore`) | golden testy jen lokálně  |
-| `fixtures/dum-01-expected`                 | vlastní, anonymizované                       | ano               | očekávané výstupy         |
-| `fixtures/rastr/*`                         | TODO: ověřit původ a licenci každého obrázku | ano               | testy importu rastru (M6) |
+| Zdroj                                                | Licence                                            | Ve verzování      | Použití                    |
+| ---------------------------------------------------- | -------------------------------------------------- | ----------------- | -------------------------- |
+| `fixtures/dum-01` (výkresy vlastního domu)           | soukromé                                           | ne (`.gitignore`) | golden testy jen lokálně   |
+| `fixtures/dum-01-expected`                           | vlastní, anonymizované                             | ano               | očekávané výstupy          |
+| `packages/catalog/data/cz.json` (výchozí katalog CZ) | vlastní, typové položky bez objednacích kódů a cen | ano               | výchozí katalog prvků (M2) |
+| `fixtures/catalog/*.csv`                             | vlastní, smyšlené položky                          | ano               | testy importu CSV (M2)     |
+| `fixtures/rastr/*`                                   | TODO: ověřit původ a licenci každého obrázku       | ano               | testy importu rastru (M6)  |
 
 ## Modely
 

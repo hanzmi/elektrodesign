@@ -1,0 +1,7 @@
+﻿Kód;Kategorie;Výrobce;Řada;Název;Objednací kód;Cena;Montáž;Výška;Příkon;Fáze;Druh obvodu;Vlastní obvod;Kabel
+X-ZAS-1;zásuvka;Výrobce A;Řada 1;"Zásuvka; s víčkem";ABC-123;"1 234,50";stěna;;;1;socket;ne;CYKY-J 3×2,5
+X-SPOR;socket400;Výrobce A;;Přívod sporáku;;;wall;;7500;3;fixed;ano;CYKY-J 5×2,5
+X-BAD;letadlo;Výrobce A;;Neznámá kategorie;;;wall;;;;;;
+X-SV;svítidlo;Výrobce B;;Svítidlo;;;strop;;12,5;;lighting;;
+X-ZAS-1;socket;Výrobce A;;Duplicitní kód;;;wall;;;;;;
+X-FAZE;socket;Výrobce A;;Špatné fáze;;;wall;;;2;;;
