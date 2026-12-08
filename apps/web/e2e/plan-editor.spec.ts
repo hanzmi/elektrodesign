@@ -476,6 +476,11 @@ test.describe('editor půdorysu', () => {
     await expect(page.getByLabel('Typ dílce 1')).toHaveValue('end');
     await expect(page.getByLabel('Typ dílce 2')).toHaveValue('fixed');
 
+    // HST nemá závěs ani stranu otevírání dveří, jen stranu posuvné roviny
+    await expect(page.getByRole('button', { name: 'Otočit závěs' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Posuvné dílce na druhou stranu stěny' }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
     // směr posunu otočit; nesmyslná šířka se vrátí
     await page.getByRole('button', { name: 'Otočit směr posunu' }).click();
     await expect(page.getByLabel('Typ dílce 1')).toHaveValue('start');

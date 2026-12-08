@@ -24,6 +24,8 @@ export function SlidingPanelsEditor(props: {
   widthMm: number;
   panels: SlidingPanel[];
   onChange: (panels: SlidingPanel[]) => void;
+  /** Přesune posuvnou rovinu na druhou stranu stěny (fixní dílce na opačnou). */
+  onFlipSide: () => void;
 }) {
   const { t } = useTranslation();
   const { widthMm, panels, onChange } = props;
@@ -92,6 +94,7 @@ export function SlidingPanelsEditor(props: {
           <button onClick={() => onChange(flipSlideDirection(panels))}>{t('panels.flip')}</button>
         )}
       </div>
+      <button onClick={props.onFlipSide}>{t('panels.flipSide')}</button>
       <p className="meta">{t('panels.hint')}</p>
     </fieldset>
   );

@@ -11,6 +11,7 @@ import {
 import {
   detectFloorRooms,
   distance,
+  isSlidingKind,
   mmPerUnitFromReference,
   offsetForClearance,
   openingClearance,
@@ -475,7 +476,7 @@ export function PropertiesPanel() {
           value={o.blindCode ?? ''}
           onCommit={(v) => dispatch(updateOpening({ id, blindCode: v || null }))}
         />
-        {o.swing && (
+        {o.swing && !isSlidingKind(o.kind) && (
           <div className="row">
             <button
               onClick={() =>
@@ -510,6 +511,17 @@ export function PropertiesPanel() {
             widthMm={o.widthMm}
             panels={o.panels}
             onChange={(panels) => dispatch(updateOpening({ id, panels }))}
+            onFlipSide={() =>
+              dispatch(
+                updateOpening({
+                  id,
+                  swing: {
+                    hinge: o.swing?.hinge ?? 'start',
+                    side: (o.swing?.side ?? 'left') === 'left' ? 'right' : 'left',
+                  },
+                }),
+              )
+            }
           />
         )}
       </>

@@ -1060,8 +1060,10 @@ function OpeningShape(props: {
             const x0 = startMm - half;
             const x1 = endMm - half;
             const lap = Math.min(o.widthMm * 0.05, (x1 - x0) * 0.25);
-            const y = panel.slide ? -th / 6 : th / 6;
-            const ay = -th / 2 - props.px(6);
+            // posuvná rovina na straně swing.side (left = záporné y), fixní na druhé straně
+            const sign = (o.swing?.side ?? 'left') === 'left' ? -1 : 1;
+            const y = panel.slide ? (sign * th) / 6 : (-sign * th) / 6;
+            const ay = sign * (th / 2 + props.px(6));
             const inset = (x1 - x0) * 0.2;
             return (
               <Group key={i}>
