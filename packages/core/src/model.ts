@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -197,6 +197,78 @@ export interface Assembly extends EntityBase {
   boxType: string | null;
 }
 
+// ---------------------------------------------------------------- rozvaděče a propojení (M3)
+
+/** Rozvaděč (rozdělovač): značka v půdorysu + přístroje. */
+export interface Panel extends EntityBase {
+  /** Prvek v půdorysu, který rozvaděč zobrazuje (kategorie katalogu `panel`). */
+  deviceId: Id;
+  /** Označení (RP, RG, RE). */
+  label: string;
+  /** Nadřazený rozvaděč, ze kterého je napájen; null = přívod / zatím nezadáno. */
+  fedFrom: Id | null;
+}
+
+export const PANEL_DEVICE_KINDS = ['rcd', 'breaker', 'rcbo', 'knxActuator'] as const;
+export type PanelDeviceKind = (typeof PANEL_DEVICE_KINDS)[number];
+
+/** Druh kanálu KNX aktoru (spínací, stmívací, žaluziový, LED CV, DALI brána). */
+export const ACTUATOR_CHANNEL_TYPES = ['switch', 'dimmer', 'blind', 'ledCv', 'dali'] as const;
+export type ActuatorChannelType = (typeof ACTUATOR_CHANNEL_TYPES)[number];
+
+/**
+ * Přístroj v rozvaděči. Hodnoty zadává uživatel; chybějící = null (nic se nevymýšlí).
+ * Jistič a RCBO mají jeden vývod (1), aktor kanály 1…channels (A, B, …), chránič žádný.
+ */
+export interface PanelDevice extends EntityBase {
+  panelId: Id;
+  /** Označení (FA20, FI02, AK1). */
+  label: string;
+  kind: PanelDeviceKind;
+  /** Vypínací charakteristika jističe (B, C, D). */
+  characteristic: string | null;
+  ratedCurrentA: number | null;
+  poles: number | null;
+  /** Chránič a RCBO: jmenovitý reziduální proud, mA. */
+  residualMa: number | null;
+  /** Chránič a RCBO: typ (AC, A, F, B). */
+  rcdType: string | null;
+  /** Chránič, pod kterým přístroj je. */
+  rcdId: Id | null;
+  /** Aktor: druh a počet kanálů. */
+  channelType: ActuatorChannelType | null;
+  channels: number | null;
+  /** Aktor: jistič, ze kterého je napájen. */
+  supplyId: Id | null;
+}
+
+/** Kam vede připojení prvku (uplink): vývod/kanál přístroje, nebo předchozí prvek obvodu. */
+export type ConnectionTarget =
+  | { kind: 'panelDevice'; panelDeviceId: Id; channel: number }
+  | { kind: 'device'; deviceId: Id };
+
+/** Připojení prvku (nejvýš jedno na prvek). Obvod se z grafu připojení odvozuje. */
+export interface Connection extends EntityBase {
+  deviceId: Id;
+  to: ConnectionTarget;
+}
+
+export const CONTROL_FUNCTIONS = ['switch', 'dim', 'blind', 'scene'] as const;
+export type ControlFunction = (typeof CONTROL_FUNCTIONS)[number];
+
+/** Co ovladač ovládá: prvek (klasický spínač → svítidlo), nebo kanál aktoru (KNX). */
+export type ControlTarget =
+  | { kind: 'device'; deviceId: Id }
+  | { kind: 'channel'; panelDeviceId: Id; channel: number };
+
+/** Ovládací vazba ovladač → ovládaný. Skupinová adresa až v M3b. */
+export interface ControlLink extends EntityBase {
+  controllerId: Id;
+  target: ControlTarget;
+  function: ControlFunction;
+  groupAddress: string | null;
+}
+
 /**
  * Kopie katalogové položky v projektu (vlastní položky, aby byl projekt soběstačný – M2 Q4).
  * Jádro zná jen kód; strukturu ověřuje balíček katalogu.
@@ -246,6 +318,11 @@ export interface Project {
   rooms: Record<Id, Room>;
   devices: Record<Id, Device>;
   assemblies: Record<Id, Assembly>;
+  panels: Record<Id, Panel>;
+  panelDevices: Record<Id, PanelDevice>;
+  /** Připojení prvků podle ID připojení; na jeden prvek nejvýš jedno. */
+  connections: Record<Id, Connection>;
+  controlLinks: Record<Id, ControlLink>;
   /** Vlastní katalogové položky použité v projektu. */
   catalogItems: CatalogItemSnapshot[];
   placementDefaults: PlacementDefaults;
@@ -310,6 +387,10 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     importProfiles: [],
     devices: {},
     assemblies: {},
+    panels: {},
+    panelDevices: {},
+    connections: {},
+    controlLinks: {},
     catalogItems: [],
     placementDefaults: structuredClone(DEFAULT_PLACEMENT),
   };

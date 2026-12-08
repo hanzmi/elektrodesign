@@ -409,4 +409,26 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       drywallBoxType: 'KUL 68-45/LD',
     });
   });
+
+  it('migruje projekt verze 6 na verzi 7: prázdné rozvaděče, přístroje a připojení', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v6-device.project.json', import.meta.url),
+    );
+    const v6 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v6.schemaVersion).toBe(6);
+    const manifest = { format: 'edc', formatVersion: 1, schemaVersion: 6, appVersion: 't', savedAt };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v6)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(6);
+    expect(loaded.project.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(Object.keys(loaded.project.devices)).toHaveLength(1);
+    expect(loaded.project.panels).toEqual({});
+    expect(loaded.project.panelDevices).toEqual({});
+    expect(loaded.project.connections).toEqual({});
+    expect(loaded.project.controlLinks).toEqual({});
+  });
 });

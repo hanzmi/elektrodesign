@@ -60,7 +60,8 @@ const CATEGORY_ORDER: Record<CatalogItem['category'], number> = {
   blind: 6,
   windowContact: 7,
   knxSensor: 8,
-  other: 9,
+  panel: 9,
+  other: 10,
 };
 
 /**

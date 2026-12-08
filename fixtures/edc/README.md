@@ -11,3 +11,5 @@
   (stav kontroly návrhu `review`, původ místností, M1c).
 - `v5-room.project.json` – týž projekt ve verzi 5; migrace v5 → v6 (prvky, rámečky, vlastní
   katalogové položky a výchozí montážní hodnoty, M2).
+- `v6-device.project.json` – týž projekt ve verzi 6 s jednou zásuvkou; migrace v6 → v7 (rozvaděče,
+  přístroje, připojení a ovládací vazby, M3).

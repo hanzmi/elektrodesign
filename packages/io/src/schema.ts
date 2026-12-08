@@ -1,4 +1,12 @@
-import { IMPORT_STYLE_CLASSES, type Project, REVIEW_STATES, isId } from '@ed/core';
+import {
+  ACTUATOR_CHANNEL_TYPES,
+  CONTROL_FUNCTIONS,
+  IMPORT_STYLE_CLASSES,
+  PANEL_DEVICE_KINDS,
+  type Project,
+  REVIEW_STATES,
+  isId,
+} from '@ed/core';
 import { z } from 'zod';
 
 const id = z.string().refine(isId, { message: 'Neplatné ID (ULID).' });
@@ -176,6 +184,53 @@ export const assemblySchema = z.strictObject({
   boxType: z.string().nullable(),
 });
 
+export const panelSchema = z.strictObject({
+  ...entity,
+  deviceId: id,
+  label: z.string(),
+  fedFrom: id.nullable(),
+});
+
+const positive = z.number().positive().nullable();
+
+export const panelDeviceSchema = z.strictObject({
+  ...entity,
+  panelId: id,
+  label: z.string(),
+  kind: z.enum(PANEL_DEVICE_KINDS),
+  characteristic: z.string().nullable(),
+  ratedCurrentA: positive,
+  poles: z.number().int().positive().nullable(),
+  residualMa: positive,
+  rcdType: z.string().nullable(),
+  rcdId: id.nullable(),
+  channelType: z.enum(ACTUATOR_CHANNEL_TYPES).nullable(),
+  channels: z.number().int().positive().nullable(),
+  supplyId: id.nullable(),
+});
+
+const channel = z.number().int().positive();
+
+export const connectionSchema = z.strictObject({
+  ...entity,
+  deviceId: id,
+  to: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('panelDevice'), panelDeviceId: id, channel }),
+    z.strictObject({ kind: z.literal('device'), deviceId: id }),
+  ]),
+});
+
+export const controlLinkSchema = z.strictObject({
+  ...entity,
+  controllerId: id,
+  target: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('device'), deviceId: id }),
+    z.strictObject({ kind: z.literal('channel'), panelDeviceId: id, channel }),
+  ]),
+  function: z.enum(CONTROL_FUNCTIONS),
+  groupAddress: z.string().nullable(),
+});
+
 /** Kopie katalogové položky: jádro zná jen kód, strukturu ověřuje @ed/catalog. */
 const catalogItemSnapshotSchema = z.looseObject({ code: z.string().min(1) });
 
@@ -204,6 +259,10 @@ export const projectSchema = z
     importProfiles: z.array(importProfileSchema),
     devices: z.record(z.string(), deviceSchema),
     assemblies: z.record(z.string(), assemblySchema),
+    panels: z.record(z.string(), panelSchema),
+    panelDevices: z.record(z.string(), panelDeviceSchema),
+    connections: z.record(z.string(), connectionSchema),
+    controlLinks: z.record(z.string(), controlLinkSchema),
     catalogItems: z.array(catalogItemSnapshotSchema),
     placementDefaults: placementDefaultsSchema,
   })
@@ -220,6 +279,10 @@ export const projectSchema = z
       'rooms',
       'devices',
       'assemblies',
+      'panels',
+      'panelDevices',
+      'connections',
+      'controlLinks',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
@@ -302,6 +365,61 @@ export const projectSchema = z
           'Člen rámečku neodkazuje zpět na rámeček.',
         );
       }
+    }
+    for (const pn of Object.values(p.panels)) {
+      ref(pn.deviceId in p.devices, ['panels', pn.id, 'deviceId'], 'Rozvaděč nemá prvek.');
+      ref(
+        pn.fedFrom === null || pn.fedFrom in p.panels,
+        ['panels', pn.id, 'fedFrom'],
+        'Rozvaděč je napájen z neexistujícího rozvaděče.',
+      );
+    }
+    for (const pd of Object.values(p.panelDevices)) {
+      ref(pd.panelId in p.panels, ['panelDevices', pd.id, 'panelId'], 'Přístroj nemá rozvaděč.');
+      for (const k of ['rcdId', 'supplyId'] as const) {
+        const r = pd[k];
+        ref(
+          r === null || r in p.panelDevices,
+          ['panelDevices', pd.id, k],
+          'Přístroj odkazuje na neexistující přístroj.',
+        );
+      }
+    }
+    const channelOk = (pdId: string, ch: number) => {
+      const pd = p.panelDevices[pdId];
+      if (!pd) return false;
+      if (pd.kind === 'knxActuator') return pd.channels === null || ch <= pd.channels;
+      return pd.kind !== 'rcd' && ch === 1;
+    };
+    const connected = new Set<string>();
+    for (const c of Object.values(p.connections)) {
+      const path = ['connections', c.id];
+      ref(c.deviceId in p.devices, path, 'Připojení odkazuje na neexistující prvek.');
+      ref(!connected.has(c.deviceId), path, 'Prvek má víc než jedno připojení.');
+      connected.add(c.deviceId);
+      if (c.to.kind === 'device')
+        ref(
+          c.to.deviceId in p.devices && c.to.deviceId !== c.deviceId,
+          [...path, 'to'],
+          'Připojení vede na neexistující prvek.',
+        );
+      else
+        ref(
+          channelOk(c.to.panelDeviceId, c.to.channel),
+          [...path, 'to'],
+          'Připojení vede na neexistující vývod nebo kanál.',
+        );
+    }
+    for (const l of Object.values(p.controlLinks)) {
+      const path = ['controlLinks', l.id];
+      ref(l.controllerId in p.devices, path, 'Vazba nemá ovladač.');
+      ref(
+        l.target.kind === 'device'
+          ? l.target.deviceId in p.devices
+          : channelOk(l.target.panelDeviceId, l.target.channel),
+        [...path, 'target'],
+        'Vazba ovládá neexistující prvek nebo kanál.',
+      );
     }
     if (p.floorOrder.length !== keys.length || !p.floorOrder.every((f) => f in p.floors)) {
       ctx.addIssue({

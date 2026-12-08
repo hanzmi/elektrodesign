@@ -14,6 +14,7 @@ export const CATALOG_CATEGORIES = [
   'blind',
   'windowContact',
   'knxSensor',
+  'panel',
   'other',
 ] as const;
 export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];

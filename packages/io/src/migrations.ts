@@ -117,6 +117,15 @@ export const migrations: Readonly<Record<number, Migration>> = {
     catalogItems: [],
     placementDefaults: structuredClone(DEFAULT_PLACEMENT),
   }),
+  /** v6 → v7 (M3): rozvaděče, přístroje, připojení prvků a ovládací vazby. */
+  6: (raw) => ({
+    ...raw,
+    schemaVersion: 7,
+    panels: {},
+    panelDevices: {},
+    connections: {},
+    controlLinks: {},
+  }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

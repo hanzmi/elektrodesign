@@ -11,6 +11,7 @@ import {
   type ReviewState,
   CommandError,
   defineCommand,
+  removeDeviceLinks,
 } from '@ed/core';
 import type { Draft } from 'immer';
 import { alongOf, memberPose, resolveDevice, resolvePlacement, sideNormal } from './devices';
@@ -133,6 +134,7 @@ export const updateDevice = defineCommand<{
 /** Smazání prvku; rámeček s jediným zbylým členem se rozpustí. */
 export const removeDevice = defineCommand<{ id: Id }>('device.remove', (d, { id }) => {
   detachMember(d, deviceOf(d, id));
+  removeDeviceLinks(d, id);
   delete d.devices[id];
 });
 
