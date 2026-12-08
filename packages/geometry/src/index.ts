@@ -13,3 +13,4 @@ export * from './opening';
 export * from './wall-move';
 export * from './wall-dims';
 export * from './sliding';
+export * from './walls-from-outlines';
