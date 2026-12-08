@@ -379,6 +379,127 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     expect(projectSchema.safeParse(broken(withDevices())).success).toBe(false);
   });
 
+  /** Projekt s rozvaděčem na prvku d1, jističem pod chráničem, aktorem a připojením d2 (M3). */
+  function withLinks(): Project {
+    const p = withDevices();
+    const [d1, d2, d3] = Object.keys(p.devices) as Id[];
+    const [pn, fi, fa, ak, c1, l1] = [
+      '01KBM8Z00C0000000000000001',
+      '01KBM8Z00D0000000000000001',
+      '01KBM8Z00D0000000000000002',
+      '01KBM8Z00D0000000000000003',
+      '01KBM8Z00E0000000000000001',
+      '01KBM8Z00F0000000000000001',
+    ] as Id[];
+    const base = { origin: 'manual' as const, locked: false };
+    const pd = {
+      ...base,
+      panelId: pn!,
+      characteristic: null,
+      ratedCurrentA: null,
+      poles: null,
+      residualMa: null,
+      rcdType: null,
+      rcdId: null,
+      channelType: null,
+      channels: null,
+      supplyId: null,
+    };
+    return {
+      ...p,
+      panels: { [pn!]: { ...base, id: pn!, deviceId: d1!, label: 'RP', fedFrom: null } },
+      panelDevices: {
+        [fi!]: { ...pd, id: fi!, label: 'FI01', kind: 'rcd', residualMa: 30, rcdType: 'A' },
+        [fa!]: {
+          ...pd,
+          id: fa!,
+          label: 'FA01',
+          kind: 'breaker',
+          characteristic: 'B',
+          ratedCurrentA: 16,
+          rcdId: fi!,
+        },
+        [ak!]: {
+          ...pd,
+          id: ak!,
+          label: 'AK1',
+          kind: 'knxActuator',
+          channelType: 'switch',
+          channels: 4,
+          supplyId: fa!,
+        },
+      },
+      connections: {
+        [c1!]: {
+          ...base,
+          id: c1!,
+          deviceId: d2!,
+          to: { kind: 'panelDevice', panelDeviceId: fa!, channel: 1 },
+        },
+      },
+      controlLinks: {
+        [l1!]: {
+          ...base,
+          id: l1!,
+          controllerId: d3!,
+          target: { kind: 'channel', panelDeviceId: ak!, channel: 4 },
+          function: 'switch',
+          groupAddress: null,
+        },
+      },
+    };
+  }
+
+  it('projekt s rozvaděčem, přístroji, připojením a vazbou projde round-tripem', () => {
+    const p = withLinks();
+    expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  });
+
+  it.each([
+    [
+      'rozvaděč bez prvku',
+      (p: Project) => {
+        const x = Object.values(p.panels)[0]!;
+        return { ...p, panels: { [x.id]: { ...x, deviceId: '01KBM8Z00Z0000000000000009' as Id } } };
+      },
+    ],
+    ['přístroj bez rozvaděče', (p: Project) => ({ ...p, panels: {} })],
+    [
+      'připojení na chránič',
+      (p: Project) => {
+        const c = Object.values(p.connections)[0]!;
+        const fi = Object.values(p.panelDevices).find((d) => d.kind === 'rcd')!;
+        return {
+          ...p,
+          connections: {
+            [c.id]: {
+              ...c,
+              to: { kind: 'panelDevice' as const, panelDeviceId: fi.id, channel: 1 },
+            },
+          },
+        };
+      },
+    ],
+    [
+      'vazba na neexistující kanál',
+      (p: Project) => {
+        const l = Object.values(p.controlLinks)[0]!;
+        return { ...p, controlLinks: { [l.id]: { ...l, target: { ...l.target, channel: 5 } } } };
+      },
+    ],
+    [
+      'dvě připojení jednoho prvku',
+      (p: Project) => {
+        const c = Object.values(p.connections)[0]!;
+        const id = '01KBM8Z00E0000000000000002' as Id;
+        return { ...p, connections: { ...p.connections, [id]: { ...c, id } } };
+      },
+    ],
+  ])('odmítne: %s', (_name, broken) => {
+    expect(projectSchema.safeParse(withLinks()).success).toBe(true);
+    expect(projectSchema.safeParse(broken(withLinks())).success).toBe(false);
+  });
+
   it('migruje projekt verze 5 na verzi 6: prázdné prvky a výchozí montážní hodnoty', () => {
     const path = fileURLToPath(
       new URL('../../../fixtures/edc/v5-room.project.json', import.meta.url),
