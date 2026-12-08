@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION } from '@ed/core';
+import { DEFAULT_PLACEMENT, SCHEMA_VERSION } from '@ed/core';
 import { EdcError } from './errors';
 
 type Raw = Record<string, unknown>;
@@ -108,6 +108,15 @@ export const migrations: Readonly<Record<number, Migration>> = {
       rooms: withReview(raw['rooms'], { confidence: null, reason: null }),
     };
   },
+  /** v5 → v6: prvky, rámečky, vlastní katalogové položky a výchozí montážní hodnoty (M2). */
+  5: (raw) => ({
+    ...raw,
+    schemaVersion: 6,
+    devices: {},
+    assemblies: {},
+    catalogItems: [],
+    placementDefaults: structuredClone(DEFAULT_PLACEMENT),
+  }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

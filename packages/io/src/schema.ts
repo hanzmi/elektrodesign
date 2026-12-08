@@ -139,6 +139,52 @@ export const roomSchema = z.strictObject({
   areaTableM2: z.number().positive().nullable(),
 });
 
+const side = z.enum(['left', 'right']);
+const anchorPlacement = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('free'),
+    x: z.number(),
+    y: z.number(),
+    rotationDeg: z.number(),
+  }),
+  z.strictObject({ kind: z.literal('wall'), wallId: id, offsetMm: z.number(), side }),
+  z.strictObject({ kind: z.literal('opening'), openingId: id, alongMm: z.number(), side }),
+]);
+
+export const deviceSchema = z.strictObject({
+  ...entity,
+  ...provenance,
+  floorId: id,
+  catalogCode: z.string().min(1),
+  placement: z.union([
+    anchorPlacement,
+    z.strictObject({ kind: z.literal('assembly'), assemblyId: id }),
+  ]),
+  mounting: z.enum(['wall', 'ceiling', 'floor']),
+  heightMm: z.number().nullable(),
+  label: z.string(),
+});
+
+export const assemblySchema = z.strictObject({
+  ...entity,
+  floorId: id,
+  placement: anchorPlacement,
+  orientation: z.enum(['horizontal', 'vertical']),
+  members: z.array(id).min(1),
+  heightMm: z.number().nullable(),
+  pitchMm: z.number().positive(),
+  boxType: z.string().nullable(),
+});
+
+/** Kopie katalogové položky: jádro zná jen kód, strukturu ověřuje @ed/catalog. */
+const catalogItemSnapshotSchema = z.looseObject({ code: z.string().min(1) });
+
+export const placementDefaultsSchema = z.strictObject({
+  heightsMm: z.record(z.string(), z.number().nullable()),
+  boxType: z.string().nullable(),
+  drywallBoxType: z.string().nullable(),
+});
+
 /** Schéma projektu ve verzi SCHEMA_VERSION. Při změně modelu přidej migraci v migrations.ts. */
 export const projectSchema = z
   .strictObject({
@@ -156,13 +202,25 @@ export const projectSchema = z
     openings: z.record(z.string(), openingSchema),
     rooms: z.record(z.string(), roomSchema),
     importProfiles: z.array(importProfileSchema),
+    devices: z.record(z.string(), deviceSchema),
+    assemblies: z.record(z.string(), assemblySchema),
+    catalogItems: z.array(catalogItemSnapshotSchema),
+    placementDefaults: placementDefaultsSchema,
   })
   .superRefine((p, ctx) => {
     const keys = Object.keys(p.floors);
     const ref = (ok: boolean, path: (string | number)[], message: string) => {
       if (!ok) ctx.addIssue({ code: 'custom', path, message });
     };
-    for (const coll of ['floors', 'wallNodes', 'walls', 'openings', 'rooms'] as const) {
+    for (const coll of [
+      'floors',
+      'wallNodes',
+      'walls',
+      'openings',
+      'rooms',
+      'devices',
+      'assemblies',
+    ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
       }
@@ -203,6 +261,47 @@ export const projectSchema = z
         ['rooms', r.id, 'floorId'],
         'Místnost odkazuje na neexistující podlaží.',
       );
+    }
+    const placementRef = (
+      pl: z.infer<typeof anchorPlacement> | { kind: 'assembly'; assemblyId: string },
+      path: (string | number)[],
+    ) => {
+      if (pl.kind === 'wall')
+        ref(pl.wallId in p.walls, path, 'Prvek odkazuje na neexistující stěnu.');
+      if (pl.kind === 'opening')
+        ref(pl.openingId in p.openings, path, 'Prvek odkazuje na neexistující otvor.');
+      if (pl.kind === 'assembly')
+        ref(
+          (p.assemblies[pl.assemblyId]?.members as string[] | undefined)?.includes(
+            path[1] as string,
+          ) ?? false,
+          path,
+          'Prvek odkazuje na rámeček, který ho neobsahuje.',
+        );
+    };
+    for (const d of Object.values(p.devices)) {
+      ref(
+        d.floorId in p.floors,
+        ['devices', d.id, 'floorId'],
+        'Prvek odkazuje na neexistující podlaží.',
+      );
+      placementRef(d.placement, ['devices', d.id, 'placement']);
+    }
+    for (const a of Object.values(p.assemblies)) {
+      ref(
+        a.floorId in p.floors,
+        ['assemblies', a.id, 'floorId'],
+        'Rámeček odkazuje na neexistující podlaží.',
+      );
+      placementRef(a.placement, ['assemblies', a.id, 'placement']);
+      for (const m of a.members) {
+        const d = p.devices[m];
+        ref(
+          d?.placement.kind === 'assembly' && d.placement.assemblyId === a.id,
+          ['assemblies', a.id, 'members'],
+          'Člen rámečku neodkazuje zpět na rámeček.',
+        );
+      }
     }
     if (p.floorOrder.length !== keys.length || !p.floorOrder.every((f) => f in p.floors)) {
       ctx.addIssue({

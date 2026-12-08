@@ -292,3 +292,121 @@ describe('schéma v2 (půdorys)', () => {
     ).toBe(false);
   });
 });
+
+describe('prvky a rámečky (schéma 6, M2)', () => {
+  function withDevices(): Project {
+    const p = planProject();
+    const floorId = p.floorOrder[0]!;
+    const wallId = Object.keys(p.walls)[0] as Id;
+    const openingId = Object.keys(p.openings)[0] as Id;
+    const [d1, d2, d3, d4, a1] = [
+      '01KBM8Z00A0000000000000001',
+      '01KBM8Z00A0000000000000002',
+      '01KBM8Z00A0000000000000003',
+      '01KBM8Z00A0000000000000004',
+      '01KBM8Z00B0000000000000001',
+    ] as Id[];
+    const dev = (id: Id, placement: Project['devices'][Id]['placement']) => ({
+      id,
+      origin: 'manual' as const,
+      locked: false,
+      confidence: null,
+      reason: null,
+      review: null,
+      floorId,
+      catalogCode: 'SU-ZAS-1',
+      placement,
+      mounting: 'wall' as const,
+      heightMm: 300,
+      label: '',
+    });
+    return {
+      ...p,
+      devices: {
+        [d1!]: dev(d1!, { kind: 'wall', wallId, offsetMm: 1200, side: 'left' }),
+        [d2!]: dev(d2!, { kind: 'opening', openingId, alongMm: 300, side: 'right' }),
+        [d3!]: dev(d3!, { kind: 'assembly', assemblyId: a1! }),
+        [d4!]: dev(d4!, { kind: 'assembly', assemblyId: a1! }),
+      },
+      assemblies: {
+        [a1!]: {
+          id: a1!,
+          origin: 'manual',
+          locked: false,
+          floorId,
+          placement: { kind: 'free', x: 100, y: 200, rotationDeg: 90 },
+          orientation: 'horizontal',
+          members: [d3!, d4!],
+          heightMm: 1200,
+          pitchMm: 71,
+          boxType: 'KU 68-190',
+        },
+      },
+      catalogItems: [{ code: 'X-1', category: 'socket', name: 'Vlastní' }],
+    };
+  }
+
+  it('projekt s prvky, rámečkem a vlastní položkou projde round-tripem', () => {
+    const p = withDevices();
+    expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  });
+
+  it.each([
+    ['prvek bez stěny', (p: Project) => ({ ...p, openings: {}, walls: {} })],
+    [
+      'člen rámečku, který rámeček neobsahuje',
+      (p: Project) => {
+        const a = Object.values(p.assemblies)[0]!;
+        return { ...p, assemblies: { [a.id]: { ...a, members: [a.members[0]!] } } };
+      },
+    ],
+    [
+      'rámeček s prvkem, který na něj neodkazuje',
+      (p: Project) => {
+        const d = Object.values(p.devices)[0]!;
+        const a = Object.values(p.assemblies)[0]!;
+        return { ...p, assemblies: { [a.id]: { ...a, members: [...a.members, d.id] } } };
+      },
+    ],
+    [
+      'kód položky prázdný',
+      (p: Project) => {
+        const d = Object.values(p.devices)[0]!;
+        return { ...p, devices: { ...p.devices, [d.id]: { ...d, catalogCode: '' } } };
+      },
+    ],
+  ])('odmítne: %s', (_name, broken) => {
+    expect(projectSchema.safeParse(broken(withDevices())).success).toBe(false);
+  });
+
+  it('migruje projekt verze 5 na verzi 6: prázdné prvky a výchozí montážní hodnoty', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v5-room.project.json', import.meta.url),
+    );
+    const v5 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v5.schemaVersion).toBe(5);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 5,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v5)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(5);
+    expect(loaded.project.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(loaded.project.devices).toEqual({});
+    expect(loaded.project.assemblies).toEqual({});
+    expect(loaded.project.catalogItems).toEqual([]);
+    expect(loaded.project.placementDefaults).toEqual({
+      heightsMm: { socket: 300, switch: 1200 },
+      boxType: 'KU 68-190',
+      drywallBoxType: 'KUL 68-45/LD',
+    });
+  });
+});

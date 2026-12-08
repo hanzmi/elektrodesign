@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -149,6 +149,79 @@ export interface Room extends EntityBase, Provenance {
   areaTableM2: number | null;
 }
 
+/** Strana stěny při pohledu od počátečního uzlu ke koncovému (jako u otvorů). */
+export type WallSide = 'left' | 'right';
+
+/**
+ * Poloha prvku nebo rámečku (M2 §6). Na stěně a u okna se souřadnice dopočítají ze stěny/otvoru,
+ * takže posun stěny nebo okna prvek posune bez dalšího kroku.
+ */
+export type DevicePlacement =
+  /** Volně (strop, podlaha): střed a natočení v souřadnicích podlaží. */
+  | { kind: 'free'; x: number; y: number; rotationDeg: number }
+  /** Na líci stěny: vzdálenost od počátečního uzlu po ose, mm. */
+  | { kind: 'wall'; wallId: Id; offsetMm: number; side: WallSide }
+  /** Vazba na okno (okenní kontakt, žaluzie): posun od středu otvoru podél stěny, mm. */
+  | { kind: 'opening'; openingId: Id; alongMm: number; side: WallSide }
+  /** Člen rámečku: poloha z rámečku a pořadí v něm. */
+  | { kind: 'assembly'; assemblyId: Id };
+
+export type AnchorPlacement = Exclude<DevicePlacement, { kind: 'assembly' }>;
+
+export type DeviceMounting = 'wall' | 'ceiling' | 'floor';
+
+/** Prvek s přípojnými místy (obecný pojem jádra); vlastnosti nese katalogová položka. */
+export interface Device extends EntityBase, Provenance {
+  floorId: Id;
+  /** Kód položky katalogu (katalog trhu nebo vlastní položka v `catalogItems`). */
+  catalogCode: string;
+  placement: DevicePlacement;
+  mounting: DeviceMounting;
+  /** Výška osy nad podlahou, mm; null = zatím nezadaná (výchozí výška kategorie chybí). */
+  heightMm: number | null;
+  /** Označení / číslo prvku (číslování M2b). */
+  label: string;
+}
+
+/** Vícenásobný rámeček: prvky v jedné sestavě, pohybují se spolu. */
+export interface Assembly extends EntityBase {
+  floorId: Id;
+  placement: AnchorPlacement;
+  orientation: 'horizontal' | 'vertical';
+  /** Členové v pořadí (zleva doprava, shora dolů). */
+  members: Id[];
+  /** Výška osy rámečku (u svislého středu), mm. */
+  heightMm: number | null;
+  /** Rozteč středů, mm (z řady v katalogu). */
+  pitchMm: number;
+  boxType: string | null;
+}
+
+/**
+ * Kopie katalogové položky v projektu (vlastní položky, aby byl projekt soběstačný – M2 Q4).
+ * Jádro zná jen kód; strukturu ověřuje balíček katalogu.
+ */
+export interface CatalogItemSnapshot {
+  code: string;
+  [key: string]: unknown;
+}
+
+/** Výchozí montážní hodnoty projektu (nastavení, ne pravidla; SPEC Modul 2). */
+export interface PlacementDefaults {
+  /** Výška osy podle kategorie katalogu, mm; chybějící kategorie = null (TODO, zadá uživatel). */
+  heightsMm: Record<string, number | null>;
+  boxType: string | null;
+  /** Krabice do sádrokartonu. */
+  drywallBoxType: string | null;
+}
+
+/** Výchozí hodnoty z poznámek projektu domu (M2 Q5): zásuvky 0,3 m, spínače 1,2 m. */
+export const DEFAULT_PLACEMENT: PlacementDefaults = {
+  heightsMm: { socket: 300, switch: 1200 },
+  boxType: 'KU 68-190',
+  drywallBoxType: 'KUL 68-45/LD',
+};
+
 /**
  * Projekt. Kolekce entit jsou mapy podle ID (stabilní patche, příprava na synchronizaci),
  * pořadí drží samostatné pole ID.
@@ -171,6 +244,11 @@ export interface Project {
   walls: Record<Id, Wall>;
   openings: Record<Id, Opening>;
   rooms: Record<Id, Room>;
+  devices: Record<Id, Device>;
+  assemblies: Record<Id, Assembly>;
+  /** Vlastní katalogové položky použité v projektu. */
+  catalogItems: CatalogItemSnapshot[];
+  placementDefaults: PlacementDefaults;
   /** Kopie importních profilů použitých v projektu, aby šel import opakovat jinde (M1b Q3). */
   importProfiles: ImportProfile[];
 }
@@ -230,5 +308,9 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     openings: {},
     rooms: {},
     importProfiles: [],
+    devices: {},
+    assemblies: {},
+    catalogItems: [],
+    placementDefaults: structuredClone(DEFAULT_PLACEMENT),
   };
 }

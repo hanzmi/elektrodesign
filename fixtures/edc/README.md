@@ -9,3 +9,5 @@
 - `v3-hst-door.project.json` – týž projekt ve verzi 3; migrace v3 → v4 (kopie importních profilů, M1b).
 - `v4-room.project.json` – projekt verze 4 se stěnou, otvory a místností; migrace v4 → v5
   (stav kontroly návrhu `review`, původ místností, M1c).
+- `v5-room.project.json` – týž projekt ve verzi 5; migrace v5 → v6 (prvky, rámečky, vlastní
+  katalogové položky a výchozí montážní hodnoty, M2).
