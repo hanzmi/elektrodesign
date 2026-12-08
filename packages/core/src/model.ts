@@ -76,7 +76,12 @@ export interface Wall extends EntityBase, Provenance {
   layers: WallLayer[];
 }
 
-export type OpeningKind = 'window' | 'door' | 'gate' | 'passage';
+/**
+ * Druh otvoru. frenchDoor = francouzské dveře (dvoukřídlé prosklené), liftSlide = HST
+ * (zdvižně-posuvné), tiltSlide = PSK portál (posuvně-sklopný).
+ */
+export type OpeningKind =
+  'window' | 'door' | 'frenchDoor' | 'liftSlide' | 'tiltSlide' | 'gate' | 'passage';
 
 export interface Opening extends EntityBase, Provenance {
   wallId: Id;

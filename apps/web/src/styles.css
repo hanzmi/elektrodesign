@@ -142,3 +142,21 @@ footer {
   color: #5b6470;
   border-top: 1px solid #d9dde3;
 }
+.dimension-input {
+  position: absolute;
+  width: 5.5rem;
+  transform: translate(-50%, -130%);
+  padding: 0.15rem 0.3rem;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  color: #d92d20;
+  border: 1px solid #d92d20;
+  border-radius: 3px;
+  background: #fff;
+  z-index: 2;
+}
+.editor-error {
+  color: #d92d20;
+  font-weight: 600;
+}

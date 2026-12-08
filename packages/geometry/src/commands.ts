@@ -22,6 +22,7 @@ import { floorWalls } from './plan';
 import { pointInPolygon } from './polygon';
 import { detectRooms, roomAt } from './rooms';
 import { interiorPoint } from './interior';
+import { occupiedOnWall, overlapsOccupied } from './opening';
 import { cross, distance, lerp, normalize, sub } from './vec2';
 
 /** Příkazy půdorysu. Ruční úprava (actor=user) entitu přepne na origin=manual (M1 Q7). */
@@ -250,13 +251,38 @@ const OPENING_DEFAULTS: Record<OpeningKind, { widthMm: number; heightMm: number;
     window: { widthMm: 1200, heightMm: 1500, sillMm: 900 },
     gate: { widthMm: 2500, heightMm: 2250, sillMm: 0 },
     passage: { widthMm: 900, heightMm: 2020, sillMm: 0 },
+    // výchozí rozměry pro kreslení (ne z normy); uživatel je upraví ve vlastnostech
+    frenchDoor: { widthMm: 1600, heightMm: 2200, sillMm: 0 },
+    liftSlide: { widthMm: 3000, heightMm: 2200, sillMm: 0 },
+    tiltSlide: { widthMm: 1800, heightMm: 2200, sillMm: 0 },
   };
 
-function checkOpeningFits(d: D, wallId: Id, offsetMm: number, widthMm: number): void {
+const DEFAULT_SWING = { hinge: 'start', side: 'left' } as const;
+
+/** Druhy otvorů s otočným křídlem (kreslí se oblouk otevírání). */
+export function hasSwing(kind: OpeningKind): boolean {
+  return kind === 'door' || kind === 'frenchDoor';
+}
+
+/** Výchozí rozměry nového otvoru daného druhu. */
+export function openingDefaults(kind: OpeningKind): {
+  widthMm: number;
+  heightMm: number;
+  sillMm: number;
+} {
+  return OPENING_DEFAULTS[kind];
+}
+
+function checkOpeningFits(d: D, wallId: Id, offsetMm: number, widthMm: number, selfId?: Id): void {
   const len = wallLength(d, wallOf(d, wallId));
   if (!(widthMm > 0)) throw new CommandError('Šířka otvoru musí být kladná.');
-  if (offsetMm - widthMm / 2 < -0.5 || offsetMm + widthMm / 2 > len + 0.5) {
+  const a = offsetMm - widthMm / 2;
+  const b = offsetMm + widthMm / 2;
+  if (a < -0.5 || b > len + 0.5) {
     throw new CommandError('Otvor přesahuje délku stěny.');
+  }
+  if (overlapsOccupied(a, b, occupiedOnWall(d as Project, wallId, selfId))) {
+    throw new CommandError('Otvor se překrývá s jiným otvorem na stěně.');
   }
 }
 
@@ -291,7 +317,7 @@ export const addOpening = defineCommand<AddOpeningPayload>('opening.add', (d, p,
     widthMm,
     heightMm: p.heightMm ?? def.heightMm,
     sillMm: p.sillMm ?? def.sillMm,
-    swing: p.swing ?? (p.kind === 'door' ? { hinge: 'start', side: 'left' } : null),
+    swing: p.swing ?? (hasSwing(p.kind) ? { ...DEFAULT_SWING } : null),
     code: p.code ?? null,
     blindCode: p.blindCode ?? null,
     confidence: p.confidence ?? null,
@@ -303,14 +329,33 @@ export const updateOpening = defineCommand<
   { id: Id } & Partial<
     Pick<
       Opening,
-      'kind' | 'offsetMm' | 'widthMm' | 'heightMm' | 'sillMm' | 'swing' | 'code' | 'blindCode'
+      | 'wallId'
+      | 'kind'
+      | 'offsetMm'
+      | 'widthMm'
+      | 'heightMm'
+      | 'sillMm'
+      | 'swing'
+      | 'code'
+      | 'blindCode'
     >
   >
 >('opening.update', (d, { id, ...c }, ctx) => {
   const o = d.openings[id];
   if (!o) throw new CommandError(`Otvor ${id} neexistuje.`);
+  if (c.wallId && c.wallId !== o.wallId) {
+    // přesun na jinou stěnu: jen v rámci stejného podlaží
+    if (wallOf(d, c.wallId).floorId !== wallOf(d, o.wallId).floorId) {
+      throw new CommandError('Otvor lze přesunout jen na stěnu stejného podlaží.');
+    }
+  }
   Object.assign(o, c);
-  checkOpeningFits(d, o.wallId, o.offsetMm, o.widthMm);
+  // otočné křídlo mají jen otočné dveře; při změně druhu ho doplníme nebo odebereme
+  if (c.kind && c.swing === undefined) {
+    if (!hasSwing(c.kind)) o.swing = null;
+    else if (!o.swing) o.swing = { ...DEFAULT_SWING };
+  }
+  checkOpeningFits(d, o.wallId, o.offsetMm, o.widthMm, o.id);
   touch(o, ctx);
 });
 

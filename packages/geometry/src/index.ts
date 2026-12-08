@@ -9,3 +9,4 @@ export * from './snap';
 export * from './interior';
 export * from './resolve';
 export * from './commands';
+export * from './opening';

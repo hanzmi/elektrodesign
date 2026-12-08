@@ -12,6 +12,8 @@ import {
   detectFloorRooms,
   distance,
   mmPerUnitFromReference,
+  offsetForClearance,
+  openingClearance,
   placementFromTwoPairs,
   removeOpening,
   removeRoom,
@@ -329,7 +331,15 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
 }
 
 const WALL_TYPES: WallType[] = ['exterior', 'loadBearing', 'partition', 'drywall'];
-const OPENING_KINDS: OpeningKind[] = ['door', 'window', 'gate', 'passage'];
+const OPENING_KINDS: OpeningKind[] = [
+  'door',
+  'frenchDoor',
+  'window',
+  'liftSlide',
+  'tiltSlide',
+  'gate',
+  'passage',
+];
 const ROOM_TYPES: RoomType[] = [
   'room',
   'living-kitchen',
@@ -400,6 +410,16 @@ export function PropertiesPanel() {
     );
   } else if (selection.kind === 'opening') {
     const o = project.openings[id]!;
+    const clearance = openingClearance(project, id);
+    const setClearance = (side: 'before' | 'after', valueMm: number) => {
+      if (!clearance) return;
+      dispatch(
+        updateOpening({
+          id,
+          offsetMm: offsetForClearance({ ...clearance, widthMm: o.widthMm, side, valueMm }),
+        }),
+      );
+    };
     lock = { collection: 'openings', locked: o.locked, origin: o.origin };
     body = (
       <>
@@ -429,6 +449,20 @@ export function PropertiesPanel() {
           value={o.offsetMm}
           onCommit={(v) => dispatch(updateOpening({ id, offsetMm: v }))}
         />
+        {clearance && (
+          <>
+            <NumberField
+              label={t('opening.clearanceBefore')}
+              value={Math.round(clearance.beforeMm)}
+              onCommit={(v) => setClearance('before', v)}
+            />
+            <NumberField
+              label={t('opening.clearanceAfter')}
+              value={Math.round(clearance.afterMm)}
+              onCommit={(v) => setClearance('after', v)}
+            />
+          </>
+        )}
         <TextField
           label={t('opening.code')}
           value={o.code ?? ''}
@@ -560,7 +594,8 @@ function NumberField(props: {
   const commit = () => {
     const n = Number(v.replace(',', '.'));
     if (Number.isFinite(n) && n !== props.value) props.onCommit(n);
-    else setV(String(props.value));
+    // odmítnutou hodnotu vrátíme; přijatou přepíše efekt podle nové hodnoty modelu
+    setV(String(props.value));
   };
   return (
     <label>

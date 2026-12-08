@@ -10,11 +10,20 @@ import {
   interiorPoint,
   lerp,
   moveWallNode,
+  occupiedOnWall,
+  offsetForClearance,
+  openingDefaults,
+  openingClearance,
+  openingEdges,
+  placeOpeningOnWalls,
   pointInPolygon,
   projectOnSegment,
+  resizeOpeningEdge,
+  STANDARD_OPENING_WIDTHS_MM,
   resolveFloorRooms,
   roomAt,
   snapPoint,
+  updateOpening,
   wallJoints,
   wallOutlines,
 } from '@ed/geometry';
@@ -22,8 +31,20 @@ import type Konva from 'konva';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Arc, Circle, Group, Image as KImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
+import {
+  Arc,
+  Arrow,
+  Circle,
+  Group,
+  Image as KImage,
+  Layer,
+  Line,
+  Rect,
+  Stage,
+  Text,
+} from 'react-konva';
 import { useProjectStore } from '../store';
+import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
 import { useImageFromBytes } from './useImage';
 import { type View, INITIAL_VIEW, localToWorld, toWorld, worldToLocal, zoomAt } from './view';
 
@@ -48,7 +69,7 @@ export function Editor(props: {
   height: number;
 }) {
   const { t } = useTranslation();
-  const { project, floorId, tool, selection, settings, assets, dispatch, select } =
+  const { project, floorId, tool, selection, settings, assets, dispatch, select, commandError } =
     useProjectStore();
   const [view, setView] = useState<View>(INITIAL_VIEW);
   const [cursor, setCursor] = useState<Point | null>(null);
@@ -56,6 +77,18 @@ export function Editor(props: {
   const [draft, setDraft] = useState<DraftPoint[]>([]);
   const [roomDraft, setRoomDraft] = useState<Point[]>([]);
   const [dragNode, setDragNode] = useState<{ id: Id; pos: Point } | null>(null);
+  const [dragOpening, setDragOpening] = useState<{
+    id: Id;
+    wallId: Id;
+    offsetMm: number;
+    widthMm: number;
+  } | null>(null);
+  const [editDim, setEditDim] = useState<{
+    openingId: Id;
+    side: ClearanceSide;
+    screen: Point;
+    value: string;
+  } | null>(null);
   const panning = useRef<{ start: Point; view: View } | null>(null);
   const stageRef = useRef<Konva.Stage>(null);
 
@@ -111,6 +144,23 @@ export function Editor(props: {
       );
     }
     setDraft([]);
+  };
+
+  /** Zapíše hodnotu kóty: posune otvor tak, aby měl zadaný odstup od líce stěny. */
+  const commitDimension = () => {
+    if (!editDim) return;
+    setEditDim(null);
+    const value = Number(editDim.value.replace(',', '.'));
+    const o = project.openings[editDim.openingId];
+    const c = openingClearance(project, editDim.openingId);
+    if (!o || !c || !Number.isFinite(value)) return;
+    const offsetMm = offsetForClearance({
+      ...c,
+      widthMm: o.widthMm,
+      side: editDim.side,
+      valueMm: value,
+    });
+    if (offsetMm !== o.offsetMm) dispatch(updateOpening({ id: o.id, offsetMm }));
   };
 
   const finishRoom = () => {
@@ -192,14 +242,13 @@ export function Editor(props: {
         return;
       }
       case 'opening': {
-        const hit = nearestWall(plan, ptr.local, tolMm);
-        if (!hit) return;
-        const width = defaultOpeningWidth(settings.openingKind);
-        const offset = Math.min(Math.max(hit.t * hit.len, width / 2), hit.len - width / 2);
-        if (hit.len < width) return;
-        dispatch(
-          addOpening({ wallId: hit.id, kind: settings.openingKind, offsetMm: Math.round(offset) }),
+        // nový otvor na nejbližší stěnu, do nejbližší volné mezery mezi ostatními otvory
+        const width = openingDefaults(settings.openingKind).widthMm;
+        const place = placeOpeningOnWalls(plan.walls, ptr.local, width, tolMm, (wid) =>
+          occupiedOnWall(project, wid),
         );
+        if (!place) return;
+        dispatch(addOpening({ ...place, kind: settings.openingKind }));
         return;
       }
       case 'room': {
@@ -386,8 +435,110 @@ export function Editor(props: {
                 listening={selectable}
                 onSelect={() => select({ kind: 'opening', id: o.id })}
                 px={px}
+                override={dragOpening?.id === o.id ? dragOpening : null}
+                dragTo={(p) => {
+                  // nejbližší stěna v dosahu (i jiná než současná), mimo ostatní otvory
+                  const place = placeOpeningOnWalls(plan.walls, p, o.widthMm, tolMm, (wid) =>
+                    occupiedOnWall(project, wid, o.id),
+                  );
+                  if (!place) return null;
+                  setDragOpening({ id: o.id, widthMm: o.widthMm, ...place });
+                  const w = project.walls[place.wallId]!;
+                  const a = project.wallNodes[w.startNode]!;
+                  const b = project.wallNodes[w.endNode]!;
+                  return lerp(a, b, place.offsetMm / distance(a, b));
+                }}
+                onMoveEnd={() => {
+                  if (
+                    dragOpening?.id === o.id &&
+                    (dragOpening.offsetMm !== o.offsetMm || dragOpening.wallId !== o.wallId)
+                  ) {
+                    dispatch(
+                      updateOpening({
+                        id: o.id,
+                        wallId: dragOpening.wallId,
+                        offsetMm: dragOpening.offsetMm,
+                      }),
+                    );
+                  }
+                  setDragOpening(null);
+                }}
               />
             ))}
+
+            {/* úchyty na krajích otvorů pro změnu šířky (jen ve výběru) */}
+            {selectable &&
+              plan.openings.flatMap((o) => {
+                const w = project.walls[o.wallId]!;
+                const a = project.wallNodes[w.startNode]!;
+                const b = project.wallNodes[w.endNode]!;
+                const len = distance(a, b);
+                // při přetahování na jinou stěnu úchyty skryjeme
+                if (len === 0 || (dragOpening?.id === o.id && dragOpening.wallId !== o.wallId))
+                  return [];
+                const span =
+                  dragOpening?.id === o.id
+                    ? { wallLengthMm: len, ...dragOpening }
+                    : { wallLengthMm: len, offsetMm: o.offsetMm, widthMm: o.widthMm };
+                const edges = openingEdges(span);
+                return (['start', 'end'] as const).map((edge) => {
+                  const pos = lerp(a, b, (edge === 'start' ? edges.startMm : edges.endMm) / len);
+                  return (
+                    <Rect
+                      key={`${o.id}-${edge}`}
+                      name={`opening-handle-${edge}`}
+                      x={pos.x}
+                      y={pos.y}
+                      offsetX={px(4)}
+                      offsetY={px(4)}
+                      width={px(8)}
+                      height={px(8)}
+                      fill="#fff"
+                      stroke="#f79009"
+                      strokeWidth={px(1.5)}
+                      draggable
+                      onDragMove={(e) => {
+                        const pr = projectOnSegment({ x: e.target.x(), y: e.target.y() }, a, b);
+                        const next = resizeOpeningEdge({
+                          wallLengthMm: len,
+                          offsetMm: o.offsetMm,
+                          widthMm: o.widthMm,
+                          edge,
+                          positionMm: pr.t * len,
+                          occupied: occupiedOnWall(project, o.wallId, o.id),
+                          // drobný odpor u standardních šířek dveří: ~10 px na obrazovce
+                          ...(settings.snapping &&
+                            o.kind === 'door' && {
+                              snapWidthsMm: STANDARD_OPENING_WIDTHS_MM,
+                              snapTolMm: px(10),
+                            }),
+                        });
+                        const e2 = openingEdges({ wallLengthMm: len, ...next });
+                        e.target.position(
+                          lerp(a, b, (edge === 'start' ? e2.startMm : e2.endMm) / len),
+                        );
+                        setDragOpening({ id: o.id, wallId: o.wallId, ...next });
+                      }}
+                      onDragEnd={() => {
+                        if (
+                          dragOpening &&
+                          (dragOpening.widthMm !== o.widthMm || dragOpening.offsetMm !== o.offsetMm)
+                        ) {
+                          dispatch(
+                            updateOpening({
+                              id: o.id,
+                              offsetMm: dragOpening.offsetMm,
+                              widthMm: dragOpening.widthMm,
+                            }),
+                          );
+                        }
+                        setDragOpening(null);
+                        select({ kind: 'opening', id: o.id });
+                      }}
+                    />
+                  );
+                });
+              })}
 
             {/* uzly pro posun (jen ve výběru) */}
             {selectable &&
@@ -421,6 +572,53 @@ export function Editor(props: {
                   />
                 );
               })}
+
+            {/* kóty odstupů vybraného / taženého otvoru */}
+            {(() => {
+              const id =
+                dragOpening?.id ??
+                (selectable && selection?.kind === 'opening' ? selection.id : null);
+              if (!id || !project.openings[id]) return null;
+              return (
+                <OpeningDimensions
+                  project={project}
+                  openingId={id}
+                  override={dragOpening?.id === id ? dragOpening : null}
+                  px={px}
+                  onEdit={(side, at, valueMm) => {
+                    const w = localToWorld(at, placement);
+                    setEditDim({
+                      openingId: id,
+                      side,
+                      screen: { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale },
+                      value: String(Math.round(valueMm)),
+                    });
+                  }}
+                />
+              );
+            })()}
+
+            {/* šířka otvoru během tažení úchytu */}
+            {dragOpening &&
+              (() => {
+                const w = project.walls[dragOpening.wallId]!;
+                const a = project.wallNodes[w.startNode]!;
+                const b = project.wallNodes[w.endNode]!;
+                const len = distance(a, b);
+                const c = lerp(a, b, dragOpening.offsetMm / len);
+                return (
+                  <Text
+                    x={c.x}
+                    y={c.y - w.thicknessMm / 2 - px(22)}
+                    text={t('opening.widthLabel', { width: Math.round(dragOpening.widthMm) })}
+                    fontSize={px(13)}
+                    fill="#f79009"
+                    fontStyle="bold"
+                    listening={false}
+                    data-testid="opening-width-label"
+                  />
+                );
+              })()}
 
             {/* rozpracovaná stěna / místnost */}
             {tool === 'wall' && draft.length > 0 && cursor && (
@@ -467,10 +665,35 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
+      {editDim && (
+        <input
+          className="dimension-input"
+          data-testid="dimension-input"
+          aria-label={t('opening.clearanceEdit')}
+          autoFocus
+          inputMode="decimal"
+          style={{ left: editDim.screen.x, top: editDim.screen.y }}
+          value={editDim.value}
+          onChange={(e) => setEditDim({ ...editDim, value: e.target.value })}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitDimension();
+            if (e.key === 'Escape') setEditDim(null);
+            e.stopPropagation();
+          }}
+          onBlur={commitDimension}
+        />
+      )}
       <div className="editor-status" data-testid="plan-stats">
         {status}
         {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
         {snap && snap.kind !== 'none' && ` · ${t(`snap.${snap.kind}`)}`}
+        {commandError && (
+          <span className="editor-error" role="alert">
+            {' · '}
+            {t('editor.commandRejected', { message: commandError })}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -515,21 +738,6 @@ function toPolylinePoint(s: SnapResult): PolylinePoint {
   return { x: Math.round(s.point.x), y: Math.round(s.point.y) };
 }
 
-function nearestWall(plan: ReturnType<typeof compute>, p: Point, tolMm: number) {
-  let best: { id: Id; t: number; len: number; d: number } | null = null;
-  for (const w of plan.walls) {
-    const pr = projectOnSegment(p, w.a, w.b);
-    const d = pr.distance - w.thicknessMm / 2;
-    if (d <= tolMm && (!best || d < best.d))
-      best = { id: w.id, t: pr.t, len: distance(w.a, w.b), d };
-  }
-  return best;
-}
-
-function defaultOpeningWidth(kind: string): number {
-  return kind === 'window' ? 1200 : kind === 'gate' ? 2500 : 900;
-}
-
 function mimeOf(name?: string): string {
   return name && /\.jpe?g$/i.test(name) ? 'image/jpeg' : 'image/png';
 }
@@ -550,8 +758,13 @@ function OpeningShape(props: {
   listening: boolean;
   onSelect: () => void;
   px: (n: number) => number;
+  /** Rozpracovaná stěna, šířka a poloha během tažení. */
+  override: { wallId?: Id; offsetMm: number; widthMm: number } | null;
+  /** Tažení otvoru: vrátí nový střed (na stěně), nebo null, když otvor nemá kam. */
+  dragTo: (p: Point) => Point | null;
+  onMoveEnd: () => void;
 }) {
-  const o = props.project.openings[props.openingId]!;
+  const o = { ...props.project.openings[props.openingId]!, ...props.override };
   const w = props.project.walls[o.wallId]!;
   const a = props.project.wallNodes[w.startNode]!;
   const b = props.project.wallNodes[w.endNode]!;
@@ -563,7 +776,21 @@ function OpeningShape(props: {
   const th = w.thicknessMm;
   const color = props.selected ? '#175cd3' : '#1d2939';
   return (
-    <Group x={c.x} y={c.y} rotation={angle} listening={props.listening} onClick={props.onSelect}>
+    <Group
+      name="opening"
+      x={c.x}
+      y={c.y}
+      rotation={angle}
+      listening={props.listening}
+      onClick={props.onSelect}
+      draggable={props.listening}
+      onDragStart={props.onSelect}
+      onDragMove={(e) => {
+        const to = props.dragTo({ x: e.target.x(), y: e.target.y() });
+        e.target.position(to ?? c);
+      }}
+      onDragEnd={props.onMoveEnd}
+    >
       <Rect
         x={-half}
         y={-th / 2}
@@ -590,6 +817,49 @@ function OpeningShape(props: {
           stroke={color}
           strokeWidth={props.px(1)}
         />
+      )}
+      {o.kind === 'frenchDoor' && o.swing && (
+        <>
+          {/* dvě křídla po polovině šířky, prosklení naznačené tenkou čarou v ose */}
+          <Line points={[-half, 0, half, 0]} stroke={color} strokeWidth={props.px(0.5)} />
+          {(['start', 'end'] as const).map((hinge) => (
+            <Arc
+              key={hinge}
+              x={hinge === 'start' ? -half : half}
+              y={o.swing!.side === 'left' ? -th / 2 : th / 2}
+              innerRadius={0}
+              outerRadius={half}
+              angle={90}
+              rotation={doorArcRotation({ hinge, side: o.swing!.side })}
+              stroke={color}
+              strokeWidth={props.px(1)}
+            />
+          ))}
+        </>
+      )}
+      {(o.kind === 'liftSlide' || o.kind === 'tiltSlide') && (
+        <>
+          {/* pevné a posuvné křídlo v různých rovinách, šipka ukazuje směr posunu */}
+          <Line
+            points={[0 - o.widthMm * 0.05, th / 6, half, th / 6]}
+            stroke={color}
+            strokeWidth={props.px(1.5)}
+          />
+          <Line
+            points={[-half, -th / 6, o.widthMm * 0.05, -th / 6]}
+            stroke={color}
+            strokeWidth={props.px(1.5)}
+            dash={o.kind === 'tiltSlide' ? [props.px(5), props.px(3)] : []}
+          />
+          <Arrow
+            points={[-half * 0.7, -th / 6 - props.px(6), half * 0.4, -th / 6 - props.px(6)]}
+            stroke={color}
+            fill={color}
+            strokeWidth={props.px(1)}
+            pointerLength={props.px(6)}
+            pointerWidth={props.px(5)}
+          />
+        </>
       )}
       {o.kind === 'gate' && (
         <Line

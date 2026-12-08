@@ -1,7 +1,9 @@
 import {
   type Command,
   type CommandContext,
+  CommandError,
   type Id,
+  type OpeningKind,
   type Project,
   History,
   addFloor,
@@ -22,7 +24,7 @@ export type Selection = { kind: 'wall' | 'opening' | 'room' | 'wallNode'; id: Id
 export interface ToolSettings {
   wallThicknessMm: number;
   wallType: 'exterior' | 'loadBearing' | 'partition' | 'drywall';
-  openingKind: 'door' | 'window' | 'gate' | 'passage';
+  openingKind: OpeningKind;
   gridMm: number;
   snapping: boolean;
 }
@@ -41,6 +43,8 @@ interface ProjectStore {
   tool: Tool;
   selection: Selection;
   settings: ToolSettings;
+  /** Poslední odmítnutý příkaz (např. překryv otvorů); zobrazí se ve stavovém řádku. */
+  commandError: string | null;
   dispatch: (command: Command, ctx?: CommandContext) => void;
   batch: (commands: Command[], label: string, ctx?: CommandContext) => void;
   undo: () => void;
@@ -81,6 +85,16 @@ export function newProject(name: string, floorName: string): Project {
 export const useProjectStore = create<ProjectStore>((set, get) => {
   const history = new History(createProject({ name: '' }, ids));
   history.subscribe(() => set((s) => snapshot(history, s.floorId, s.selection)));
+  /** Doménou odmítnutý příkaz nezmění model; jen ukážeme důvod uživateli. */
+  const guarded = (run: () => void) => {
+    try {
+      run();
+      if (get().commandError) set({ commandError: null });
+    } catch (e) {
+      if (!(e instanceof CommandError)) throw e;
+      set({ commandError: e.message });
+    }
+  };
   return {
     history,
     ...snapshot(history, null, null),
@@ -93,11 +107,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       gridMm: 50,
       snapping: true,
     },
+    commandError: null,
     dispatch: (command, ctx = userCtx) => {
-      get().history.execute(command, ctx);
+      guarded(() => get().history.execute(command, ctx));
     },
     batch: (commands, label, ctx = userCtx) => {
-      get().history.executeBatch(commands, ctx, label);
+      guarded(() => get().history.executeBatch(commands, ctx, label));
     },
     undo: () => get().history.undo(),
     redo: () => get().history.redo(),

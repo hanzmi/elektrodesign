@@ -85,6 +85,171 @@ test.describe('editor půdorysu', () => {
     await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
   });
 
+  test('tažení úchytu na kraji otvoru mění jeho šířku', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [5000, 0],
+      ],
+      false,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('window');
+    await clickMm(page, 2500, 0);
+    await page.getByRole('button', { name: 'Výběr' }).click();
+
+    // okno 1200 mm se středem 2500 → koncový kraj v 3100; táhneme ho na 3500
+    const from = await screen(page, 3100, 0);
+    const to = await screen(page, 3500, 150);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1600');
+
+    // počáteční kraj z 1900 na 2300; koncový zůstane v 3500
+    const from2 = await screen(page, 1900, 0);
+    const to2 = await screen(page, 2300, 0);
+    await page.mouse.move(from2.x, from2.y);
+    await page.mouse.down();
+    await page.mouse.move(to2.x, to2.y, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1200');
+
+    await page.keyboard.press('Control+z');
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1600');
+
+    // kraje 1900–3500; táhneme konec na 2833 (933 mm)
+    const dragEndTo2833 = async () => {
+      const from3 = await screen(page, 3500, 0);
+      const to3 = await screen(page, 2833, 0);
+      await page.mouse.move(from3.x, from3.y);
+      await page.mouse.down();
+      await page.mouse.move(to3.x, to3.y, { steps: 5 });
+      await page.mouse.up();
+    };
+    // okno nezapadává, jen se zaokrouhlí na 10 mm
+    await dragEndTo2833();
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('930');
+    await page.keyboard.press('Control+z');
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1600');
+
+    // dveře zapadnou na standardních 900 mm
+    await page.getByLabel('Druh otvoru').selectOption('door');
+    await dragEndTo2833();
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('900');
+  });
+
+  test('kóty odstupů otvoru: zápis do kóty, posun tažením a pole ve vlastnostech', async ({
+    page,
+  }) => {
+    // obdélník 5000 × 3000 se stěnami 200 mm → líce rohových stěn v 100 a 4900 mm
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [5000, 0],
+        [5000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('door');
+    await clickMm(page, 2500, 0);
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 2500, 0);
+
+    // dveře 900 mm se středem 2500 → odstupy 2050 − 100 = 1950 a 4900 − 2950 = 1950
+    const before = page.getByLabel('Odstup od stěny – začátek (mm)');
+    const after = page.getByLabel('Odstup od stěny – konec (mm)');
+    await expect(before).toHaveValue('1950');
+    await expect(after).toHaveValue('1950');
+
+    // klik na kótu „začátek“ (nad kótovací čarou 22 px od líce stěny) a zápis hodnoty
+    const scale = Number(await page.getByTestId('editor').getAttribute('data-scale'));
+    await clickMm(page, (100 + 2050) / 2, 100 + 12 / scale);
+    const input = page.getByTestId('dimension-input');
+    await expect(input).toHaveValue('1950');
+    await input.fill('500');
+    await input.press('Enter');
+    await expect(input).toBeHidden();
+    await expect(before).toHaveValue('500');
+    await expect(after).toHaveValue('3400');
+
+    // posun otvoru tažením o 1000 mm
+    const from = await screen(page, 1050, 0);
+    const to = await screen(page, 2050, 80);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(before).toHaveValue('1500');
+
+    // pole ve vlastnostech: odstup od konce
+    await after.fill('1000');
+    await after.press('Enter');
+    await expect(before).toHaveValue('2900');
+
+    // zkratky se v textových polích nezpracovávají, proto nejdřív opustíme pole
+    await after.blur();
+    await page.keyboard.press('Control+z');
+    await expect(before).toHaveValue('1500');
+  });
+
+  test('přetažení otvoru na jinou stěnu; otvory se nepřekrývají', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [5000, 0],
+        [5000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('door');
+    await clickMm(page, 2500, 0);
+    await clickMm(page, 1000, 0); // druhé dveře 550–1450
+    // klik do obsazeného místa vloží dveře do nejbližší volné mezery (1450–2050 je málo → 2950–3850)
+    await clickMm(page, 2600, 0);
+    await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 3');
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    const offset = page.getByLabel('Poloha středu od začátku stěny (mm)');
+    await clickMm(page, 3400, 0);
+    await expect(offset).toHaveValue('3400');
+
+    const drag = async (from: [number, number], to: [number, number]) => {
+      const a = await screen(page, ...from);
+      const b = await screen(page, ...to);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y, { steps: 8 });
+      await page.mouse.up();
+    };
+
+    // dveře ze spodní stěny na pravou (vede z 5000,0 do 5000,3000)
+    await drag([2500, 0], [5000, 1500]);
+    await expect(offset).toHaveValue('1500');
+    await clickMm(page, 2500, 0);
+    await expect(page.getByTestId('properties')).not.toContainText('Dveře');
+    await clickMm(page, 5000, 1500);
+    await expect(offset).toHaveValue('1500');
+
+    // zpět na spodní stěnu přes souseda 550–1450 → zapadne vedle něj (1450–2350)
+    await drag([5000, 1500], [1300, 0]);
+    await expect(offset).toHaveValue('1900');
+
+    // šířka, která by zasáhla do souseda, se odmítne s hláškou
+    const width = page.getByLabel('Šířka (mm)');
+    await width.fill('2000');
+    await width.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('překrývá');
+    await expect(width).toHaveValue('900');
+  });
+
   test('posun uzlu tažením pohne napojenými stěnami a změní plochu', async ({ page }) => {
     await drawPolyline(
       page,

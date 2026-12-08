@@ -362,11 +362,99 @@ describe('otvory', () => {
     expect(() =>
       s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 1000, widthMm: 0 })),
     ).toThrow(/kladná/);
-    s.run(addOpening({ wallId: w.id, kind: 'gate', offsetMm: 1500, widthMm: 1000 }));
+    s.run(addOpening({ wallId: w.id, kind: 'gate', offsetMm: 2500, widthMm: 1000 }));
     s.run(removeOpening({ id: o.id }));
     expect(Object.keys(s.p.openings)).toHaveLength(1);
     expect(() => s.run(removeOpening({ id: o.id }))).toThrow(/neexistuje/);
     expect(() => s.run(updateOpening({ id: o.id }))).toThrow(/neexistuje/);
+  });
+
+  it('otvory se nesmí překrývat; dotyk krajů je dovolený', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 5000, y: 0 },
+        ],
+        thicknessMm: 200,
+      }),
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(addOpening({ wallId: w.id, kind: 'door', offsetMm: 1000 })); // 550–1450
+    const first = Object.values(s.p.openings)[0]!;
+    expect(() => s.run(addOpening({ wallId: w.id, kind: 'door', offsetMm: 1800 }))).toThrow(
+      /překrývá/,
+    );
+    s.run(addOpening({ wallId: w.id, kind: 'door', offsetMm: 1900 })); // 1450–2350, dotyk
+    const second = Object.values(s.p.openings).find((o) => o.id !== first.id)!;
+    expect(() => s.run(updateOpening({ id: first.id, widthMm: 1000 }))).toThrow(/překrývá/);
+    expect(() => s.run(updateOpening({ id: second.id, offsetMm: 1500 }))).toThrow(/překrývá/);
+    expect(s.p.openings[second.id]!.offsetMm).toBe(1900);
+  });
+
+  it('přesun otvoru na jinou stěnu stejného podlaží', () => {
+    const s = setup();
+    s.run(rect(s.floorId, 5000, 3000));
+    const walls = Object.values(s.p.walls);
+    const [w1, w2] = walls;
+    s.run(addOpening({ wallId: w1!.id, kind: 'window', offsetMm: 1000 }));
+    const o = Object.values(s.p.openings)[0]!;
+    s.run(updateOpening({ id: o.id, wallId: w2!.id, offsetMm: 1500 }));
+    expect(s.p.openings[o.id]).toMatchObject({ wallId: w2!.id, offsetMm: 1500, origin: 'manual' });
+
+    // na stěnu jiného podlaží ani mimo její délku ho přesunout nejde
+    s.run(addFloor({ name: '2.NP', clearHeightMm: 2600 }));
+    const f2 = s.p.floorOrder[1]!;
+    s.run(
+      addWalls({
+        floorId: f2,
+        points: [
+          { x: 0, y: 0 },
+          { x: 5000, y: 0 },
+        ],
+        thicknessMm: 200,
+      }),
+    );
+    const other = Object.values(s.p.walls).find((w) => w.floorId === f2)!;
+    expect(() => s.run(updateOpening({ id: o.id, wallId: other.id }))).toThrow(/podlaží/);
+    expect(() => s.run(updateOpening({ id: o.id, wallId: w1!.id, offsetMm: 4900 }))).toThrow(
+      /přesahuje/,
+    );
+    expect(() => s.run(updateOpening({ id: o.id, wallId: 'neni' as Id }))).toThrow(/neexistuje/);
+  });
+
+  it('nové druhy: francouzské dveře, HST a PSK mají výchozí rozměry; změna druhu upraví křídlo', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 8000, y: 0 },
+        ],
+        thicknessMm: 300,
+      }),
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(addOpening({ wallId: w.id, kind: 'frenchDoor', offsetMm: 1000 }));
+    s.run(addOpening({ wallId: w.id, kind: 'liftSlide', offsetMm: 4000 }));
+    s.run(addOpening({ wallId: w.id, kind: 'tiltSlide', offsetMm: 7000 }));
+    const [fd, hst, psk] = Object.values(s.p.openings);
+    expect(fd).toMatchObject({ widthMm: 1600, swing: { hinge: 'start', side: 'left' } });
+    expect(hst).toMatchObject({ widthMm: 3000, swing: null });
+    expect(psk).toMatchObject({ widthMm: 1800, swing: null });
+
+    // posuvný druh křídlo nemá; otočné dveře dostanou výchozí, otočené zůstane zachované
+    s.run(updateOpening({ id: fd!.id, kind: 'liftSlide' }));
+    expect(s.p.openings[fd!.id]!.swing).toBeNull();
+    s.run(updateOpening({ id: hst!.id, kind: 'door', widthMm: 900 }));
+    expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'start', side: 'left' });
+    s.run(
+      updateOpening({ id: hst!.id, kind: 'frenchDoor', swing: { hinge: 'end', side: 'right' } }),
+    );
+    expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'end', side: 'right' });
   });
 });
 
