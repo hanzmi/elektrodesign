@@ -14,6 +14,7 @@ import {
   normalize,
   perpLeft,
   occupiedOnWall,
+  openingSpanLayout,
   offsetForClearance,
   openingDefaults,
   openingClearance,
@@ -343,12 +344,19 @@ export function Editor(props: {
       }
       case 'opening': {
         // nový otvor na nejbližší stěnu, do nejbližší volné mezery mezi ostatními otvory
-        const width = openingDefaults(settings.openingKind).widthMm;
-        const place = placeOpeningOnWalls(plan.walls, ptr.local, width, tolMm, (wid) =>
+        const kind = settings.openingKind;
+        const width = openingDefaults(kind).widthMm;
+        // i s případným pouzdrem (výchozí strana začátek, jako u nových dveří)
+        const span = openingSpanLayout({
+          kind,
+          widthMm: width,
+          swing: { hinge: 'start', side: 'left' },
+        });
+        const place = placeOpeningOnWalls(plan.walls, ptr.local, span.spanWidthMm, tolMm, (wid) =>
           occupiedOnWall(project, wid),
         );
         if (!place) return;
-        dispatch(addOpening({ ...place, kind: settings.openingKind }));
+        dispatch(addOpening({ ...place, offsetMm: place.offsetMm + span.centerShiftMm, kind }));
         return;
       }
       case 'room': {
@@ -569,10 +577,12 @@ export function Editor(props: {
                 override={dragOpening?.id === o.id ? dragOpening : null}
                 dragTo={(p) => {
                   // nejbližší stěna v dosahu (i jiná než současná), mimo ostatní otvory
-                  const place = placeOpeningOnWalls(plan.walls, p, o.widthMm, tolMm, (wid) =>
+                  const span = openingSpanLayout(o);
+                  const fit = placeOpeningOnWalls(plan.walls, p, span.spanWidthMm, tolMm, (wid) =>
                     occupiedOnWall(project, wid, o.id),
                   );
-                  if (!place) return null;
+                  if (!fit) return null;
+                  const place = { ...fit, offsetMm: fit.offsetMm + span.centerShiftMm };
                   setDragOpening({ id: o.id, widthMm: o.widthMm, ...place });
                   const w = project.walls[place.wallId]!;
                   const a = project.wallNodes[w.startNode]!;
@@ -639,7 +649,7 @@ export function Editor(props: {
                           occupied: occupiedOnWall(project, o.wallId, o.id),
                           // drobný odpor u standardních šířek dveří: ~10 px na obrazovce
                           ...(settings.snapping &&
-                            o.kind === 'door' && {
+                            (o.kind === 'door' || o.kind === 'pocketDoor') && {
                               snapWidthsMm: STANDARD_OPENING_WIDTHS_MM,
                               snapTolMm: px(10),
                             }),
@@ -1057,6 +1067,42 @@ function OpeningShape(props: {
           />
           <Arrow
             points={[-half * 0.7, -th / 6 - props.px(6), half * 0.4, -th / 6 - props.px(6)]}
+            stroke={color}
+            fill={color}
+            strokeWidth={props.px(1)}
+            pointerLength={props.px(6)}
+            pointerWidth={props.px(5)}
+          />
+        </>
+      )}
+      {o.kind === 'pocketDoor' && o.swing && (
+        <>
+          {/* pouzdro ve stěně vedle otvoru (čárkovaně), křídlo zajeté zčásti do pouzdra a šipka posunu */}
+          <Rect
+            x={o.swing.hinge === 'start' ? -half - o.widthMm : half}
+            y={-th / 4}
+            width={o.widthMm}
+            height={th / 2}
+            fill="#fff"
+            stroke={color}
+            strokeWidth={props.px(0.75)}
+            dash={[props.px(4), props.px(3)]}
+          />
+          <Line
+            points={
+              o.swing.hinge === 'start'
+                ? [-half - o.widthMm * 0.9, 0, -half + o.widthMm * 0.2, 0]
+                : [half - o.widthMm * 0.2, 0, half + o.widthMm * 0.9, 0]
+            }
+            stroke={color}
+            strokeWidth={props.px(2.5)}
+          />
+          <Arrow
+            points={
+              o.swing.hinge === 'start'
+                ? [half * 0.6, -th / 2 - props.px(6), -half * 0.6, -th / 2 - props.px(6)]
+                : [-half * 0.6, -th / 2 - props.px(6), half * 0.6, -th / 2 - props.px(6)]
+            }
             stroke={color}
             fill={color}
             strokeWidth={props.px(1)}

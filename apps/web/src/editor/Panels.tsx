@@ -334,6 +334,7 @@ const WALL_TYPES: WallType[] = ['exterior', 'loadBearing', 'partition', 'drywall
 const OPENING_KINDS: OpeningKind[] = [
   'door',
   'frenchDoor',
+  'pocketDoor',
   'window',
   'liftSlide',
   'tiltSlide',
@@ -485,20 +486,22 @@ export function PropertiesPanel() {
                 )
               }
             >
-              {t('opening.flipHinge')}
+              {t(o.kind === 'pocketDoor' ? 'opening.flipPocket' : 'opening.flipHinge')}
             </button>
-            <button
-              onClick={() =>
-                dispatch(
-                  updateOpening({
-                    id,
-                    swing: { ...o.swing!, side: o.swing!.side === 'left' ? 'right' : 'left' },
-                  }),
-                )
-              }
-            >
-              {t('opening.flipSide')}
-            </button>
+            {o.kind !== 'pocketDoor' && (
+              <button
+                onClick={() =>
+                  dispatch(
+                    updateOpening({
+                      id,
+                      swing: { ...o.swing!, side: o.swing!.side === 'left' ? 'right' : 'left' },
+                    }),
+                  )
+                }
+              >
+                {t('opening.flipSide')}
+              </button>
+            )}
           </div>
         )}
       </>

@@ -357,6 +357,34 @@ test.describe('editor půdorysu', () => {
     await expect(width).toHaveValue('900');
   });
 
+  test('posuvné dveře do pouzdra: pouzdro se vejde na stěnu a jde otočit', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+      ],
+      false,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('pocketDoor');
+    // klik u začátku stěny: dveře 800 mm se odsunou, aby se pouzdro vešlo (0–800 pouzdro)
+    await clickMm(page, 300, 0);
+    await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 1200, 0);
+    const offset = page.getByLabel('Poloha středu od začátku stěny (mm)');
+    await expect(offset).toHaveValue('1200');
+    await expect(page.getByRole('button', { name: 'Otočit stranu otevírání' })).toHaveCount(0);
+
+    // pouzdro na druhou stranu; posun ke konci stěny, kam by se pouzdro nevešlo, se odmítne
+    await page.getByRole('button', { name: 'Pouzdro na druhou stranu' }).click();
+    await offset.fill('3500');
+    await offset.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('pouzdrem přesahuje');
+    await expect(offset).toHaveValue('1200');
+  });
+
   test('posun uzlu tažením pohne napojenými stěnami a změní plochu', async ({ page }) => {
     await drawPolyline(
       page,

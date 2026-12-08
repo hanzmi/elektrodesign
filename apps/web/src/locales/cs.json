@@ -97,7 +97,8 @@
     "code": "Kód (např. d.02)",
     "blindCode": "Kód žaluzie (např. r.02)",
     "flipHinge": "Otočit závěs",
-    "flipSide": "Otočit stranu otevírání"
+    "flipSide": "Otočit stranu otevírání",
+    "flipPocket": "Pouzdro na druhou stranu"
   },
   "openingKind": {
     "door": "Dveře",
@@ -105,6 +106,7 @@
     "gate": "Vrata",
     "passage": "Průchod",
     "frenchDoor": "Francouzské dveře",
+    "pocketDoor": "Posuvné dveře do pouzdra",
     "liftSlide": "HST (zdvižně-posuvné dveře)",
     "tiltSlide": "PSK portál (posuvně-sklopný)"
   },
