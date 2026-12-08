@@ -1,0 +1,154 @@
+import { expect, test } from '@playwright/test';
+import { clickMm, drawPolyline, drawTwoRooms, newProject } from './helpers';
+
+test.describe('editor půdorysu', () => {
+  test.beforeEach(async ({ page }) => newProject(page));
+
+  test('stěny s přichycením, T-styk a automatické místnosti s plochou', async ({ page }) => {
+    await drawTwoRooms(page);
+    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+    await expect(page.getByTestId('plan-stats')).toContainText('Místnosti: 2');
+
+    // výběr místnosti a plocha: světlé rozměry (2000 − 200) × (3000 − 200) mm
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 1000, 1500);
+    await expect(page.getByTestId('room-area')).toHaveText('5,04 m²');
+    await page.getByLabel('Název', { exact: true }).fill('Zádveří');
+    await page.getByLabel('Název', { exact: true }).press('Enter');
+    await expect(page.getByTestId('properties')).toContainText('Upraveno ručně');
+
+    // zpět vrátí přejmenování, vpřed ho obnoví
+    await page.keyboard.press('Control+z');
+    await expect(page.getByLabel('Název', { exact: true })).toHaveValue('');
+    await page.keyboard.press('Control+y');
+    await expect(page.getByLabel('Název', { exact: true })).toHaveValue('Zádveří');
+  });
+
+  test('ruční místnost jako polygon', async ({ page }) => {
+    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    for (const [x, y] of [
+      [0, 0],
+      [2000, 0],
+      [2000, 1000],
+      [0, 1000],
+    ] as const)
+      await clickMm(page, x, y);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('plan-stats')).toContainText('Místnosti: 1');
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 1000, 500);
+    await expect(page.getByTestId('room-area')).toHaveText('2,00 m²');
+    await expect(page.getByTestId('properties')).toContainText('Ručně nakreslený polygon');
+  });
+
+  test('otvor na stěně, úprava a smazání; oprava jednoho objektu dvěma akcemi', async ({
+    page,
+  }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [5000, 0],
+      ],
+      false,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('window');
+    await clickMm(page, 2500, 0);
+    await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
+
+    // akce 1: klik na otvor, akce 2: Delete
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 2500, 0);
+    await expect(page.getByTestId('properties')).toContainText('Otvor');
+    await page.keyboard.press('Delete');
+    await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 0');
+
+    await page.keyboard.press('Control+z');
+    await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
+  });
+
+  test('posun uzlu tažením pohne napojenými stěnami a změní plochu', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await clickMm(page, 2000, 1500);
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 2000, 1500);
+    await expect(page.getByTestId('room-area')).toHaveText('10,64 m²'); // 3,8 × 2,8
+
+    const { screen } = await import('./helpers');
+    const from = await screen(page, 4000, 3000);
+    const to = await screen(page, 5000, 3000);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+    await clickMm(page, 2000, 1500);
+    await expect(page.getByTestId('room-area')).not.toHaveText('10,64 m²');
+  });
+
+  test('více podlaží a zarovnání přes dva body', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+      ],
+      false,
+    );
+    await page.getByRole('button', { name: 'Přidat podlaží' }).click();
+    await page.getByRole('button', { name: '2. podlaží' }).click();
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
+    await drawPolyline(
+      page,
+      [
+        [1000, 1000],
+        [5000, 1000],
+      ],
+      false,
+    );
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 1');
+
+    await page.getByRole('button', { name: 'Zarovnat podlaží' }).click();
+    await clickMm(page, 1000, 1000);
+    await clickMm(page, 5000, 1000);
+    await clickMm(page, 0, 0);
+    await clickMm(page, 4000, 0);
+    await expect(page.getByRole('status')).toHaveText('Podlaží zarovnáno.');
+
+    await page.getByRole('button', { name: '1. podlaží' }).click();
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 1');
+  });
+
+  test('automatické uložení obnoví projekt po znovunačtení stránky', async ({ page }) => {
+    await drawTwoRooms(page);
+    await page.waitForTimeout(800); // debounce autosave
+    await page.reload();
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 7');
+    await expect(page.getByRole('status')).toHaveText('Obnoven automaticky uložený projekt.');
+  });
+});
+
+test('podklad z obrázku s kalibrací měřítka', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('underlay-input').setInputFiles('../../fixtures/rastr/hero-floorplan.png');
+  await expect(page.getByText('Měřítko zatím nekalibrováno')).toBeVisible();
+  // bez kalibrace 10 mm/px; dva body 2 000 mm od sebe = 200 px obrázku
+  await clickMm(page, 0, 0);
+  await clickMm(page, 2000, 0);
+  await expect(page.getByText('Naměřeno v současném měřítku: 2000 mm')).toBeVisible();
+  await page.getByTestId('calibrate-length').fill('5000');
+  await page.getByTestId('calibrate-length').press('Enter');
+  await page.getByRole('button', { name: 'Použít měřítko' }).click();
+  await expect(page.getByText('Měřítko: 25.000 mm/px')).toBeVisible();
+});

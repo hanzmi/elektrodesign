@@ -1,23 +1,62 @@
-import { type Id, addFloor, renameProject } from '@ed/core';
+import { type Id, type Point, renameProject } from '@ed/core';
+import { removeOpening, removeRoom, removeWall } from '@ed/geometry';
 import { EdcError, loadEdc, saveEdc } from '@ed/io';
-import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { debounce, loadAutosave, writeAutosave } from './autosave';
+import { Editor } from './editor/Editor';
+import { FloorPanel, PropertiesPanel, ToolPanel } from './editor/Panels';
 import { downloadBytes, projectFileName } from './file';
 import { newProject, useProjectStore } from './store';
 
+const saveLater = debounce(writeAutosave, 400);
+
 export function App() {
   const { t } = useTranslation();
-  const { project, canUndo, canRedo, dispatch, undo, redo, replace } = useProjectStore();
+  const store = useProjectStore();
+  const {
+    project,
+    canUndo,
+    canRedo,
+    dispatch,
+    undo,
+    redo,
+    replace,
+    assets,
+    tool,
+    setTool,
+    selection,
+  } = store;
   const [nameDraft, setNameDraft] = useState(project.name);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [ready, setReady] = useState(false);
+  const [picks, setPicks] = useState<Point[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const canvasBox = useRef<HTMLDivElement>(null);
+  const size = useSize(canvasBox);
 
-  // První spuštění: přeložený výchozí název projektu.
+  const fresh = useCallback(
+    () => newProject(t('project.defaultName'), t('floor.defaultName', { n: 1 })),
+    [t],
+  );
+
+  // start: obnova z automatického uložení, jinak nový projekt
   useEffect(() => {
-    if (project.name === '') replace(newProject(t('project.defaultName')));
-  }, [project.name, replace, t]);
+    void loadAutosave().then((saved) => {
+      if (saved) {
+        replace(saved.project, saved.assets);
+        setMessage({ kind: 'info', text: t('autosave.restored') });
+      } else replace(fresh());
+      setReady(true);
+    });
+  }, [replace, fresh, t]);
+
+  useEffect(() => {
+    if (ready) saveLater(project, assets);
+  }, [project, assets, ready]);
 
   useEffect(() => setNameDraft(project.name), [project.name]);
+  useEffect(() => setPicks([]), [tool]);
 
   const run = (fn: () => void) => {
     try {
@@ -28,8 +67,48 @@ export function App() {
     }
   };
 
+  // klávesové zkratky ve stylu CAD
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest('input, select, textarea')) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && k === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (k === 'delete' || k === 'backspace') {
+        if (!selection) return;
+        const id = selection.id as Id;
+        run(() => {
+          if (selection.kind === 'wall') dispatch(removeWall({ id }));
+          if (selection.kind === 'opening') dispatch(removeOpening({ id }));
+          if (selection.kind === 'room') dispatch(removeRoom({ id }));
+        });
+        return;
+      }
+      const map: Record<string, typeof tool> = {
+        v: 'select',
+        w: 'wall',
+        o: 'opening',
+        r: 'room',
+        escape: 'select',
+      };
+      if (map[k] && !(k === 'escape' && tool === 'wall')) setTool(map[k]!);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const commitName = () => {
-    if (nameDraft.trim() !== project.name) run(() => dispatch(renameProject({ name: nameDraft })));
+    if (nameDraft.trim() !== project.name) run(() => dispatch(renameProjectCmd(nameDraft)));
     else setNameDraft(project.name);
   };
 
@@ -39,7 +118,7 @@ export function App() {
     if (!file) return;
     try {
       const loaded = loadEdc(new Uint8Array(await file.arrayBuffer()));
-      replace(loaded.project);
+      replace(loaded.project, loaded.assets);
       setMessage(
         loaded.migratedFrom === null
           ? null
@@ -51,15 +130,20 @@ export function App() {
     }
   };
 
-  const floors = project.floorOrder.map((id: Id) => project.floors[id]!);
+  // podklady, na které projekt odkazuje (ostatní se do souboru neukládají)
+  const usedAssets = () =>
+    Object.fromEntries(
+      Object.values(project.floors)
+        .map((f) => f.underlay?.assetId)
+        .filter((a): a is string => !!a && !!assets[a])
+        .map((a) => [a, assets[a]!]),
+    );
 
   return (
     <div className="app">
       <header className="toolbar">
         <strong>{t('app.title')}</strong>
-        <button onClick={() => replace(newProject(t('project.defaultName')))}>
-          {t('action.new')}
-        </button>
+        <button onClick={() => replace(fresh())}>{t('action.new')}</button>
         <button onClick={() => fileInput.current?.click()}>{t('action.open')}</button>
         <input
           ref={fileInput}
@@ -70,59 +154,80 @@ export function App() {
           onChange={(e) => void onOpen(e)}
         />
         <button
-          onClick={() => run(() => downloadBytes(saveEdc(project), projectFileName(project.name)))}
+          onClick={() =>
+            run(() =>
+              downloadBytes(
+                saveEdc(project, { assets: usedAssets() }),
+                projectFileName(project.name),
+              ),
+            )
+          }
         >
           {t('action.save')}
         </button>
+        <input
+          className="project-name"
+          aria-label={t('project.name')}
+          value={nameDraft}
+          onChange={(e) => setNameDraft(e.target.value)}
+          onBlur={commitName}
+          onKeyDown={(e) => e.key === 'Enter' && commitName()}
+        />
         <span className="sep" />
-        <button onClick={undo} disabled={!canUndo}>
+        <button onClick={undo} disabled={!canUndo} aria-keyshortcuts="Control+Z">
           {t('action.undo')}
         </button>
-        <button onClick={redo} disabled={!canRedo}>
+        <button onClick={redo} disabled={!canRedo} aria-keyshortcuts="Control+Y">
           {t('action.redo')}
         </button>
       </header>
 
-      <main>
-        <label>
-          {t('project.name')}
-          <input
-            value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            onBlur={commitName}
-            onKeyDown={(e) => e.key === 'Enter' && commitName()}
-          />
-        </label>
-        <p className="meta">
-          {t('project.schemaVersion', { version: project.schemaVersion })} ·{' '}
-          {t('project.rulesProfile', { profile: project.rulesProfile })} ·{' '}
-          <span data-testid="floor-count">{t('project.floors', { count: floors.length })}</span>
-        </p>
-
-        <h2>{t('floor.list')}</h2>
-        <ul data-testid="floors">
-          {floors.map((f) => (
-            <li key={f.id}>{f.name}</li>
-          ))}
-        </ul>
-        <button
-          onClick={() =>
-            run(() =>
-              dispatch(addFloor({ name: t('floor.defaultName', { n: floors.length + 1 }) })),
-            )
-          }
-        >
-          {t('action.addFloor')}
-        </button>
-
-        {message && (
-          <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind}>
-            {message.text}
+      <div className="workspace">
+        <aside className="sidebar">
+          <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
+          <ToolPanel />
+        </aside>
+        <div className="canvas" ref={canvasBox}>
+          {ready && size && (
+            <Editor
+              width={size.width}
+              height={size.height}
+              picks={picks}
+              onPick={(p) => setPicks((ps) => [...ps, p])}
+            />
+          )}
+        </div>
+        <aside className="sidebar right">
+          <PropertiesPanel />
+          {message && (
+            <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind}>
+              {message.text}
+            </p>
+          )}
+          <p className="meta">
+            {t('project.schemaVersion', { version: project.schemaVersion })} ·{' '}
+            {t('project.rulesProfile', { profile: project.rulesProfile })}
           </p>
-        )}
-      </main>
+        </aside>
+      </div>
 
       <footer>{t('app.legalNote')}</footer>
     </div>
   );
+}
+
+const renameProjectCmd = (name: string) => renameProject({ name });
+
+function useSize(ref: React.RefObject<HTMLDivElement | null>) {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return size;
 }

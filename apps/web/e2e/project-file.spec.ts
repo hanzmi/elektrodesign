@@ -9,13 +9,19 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
   await name.fill('Rodinný dům');
   await name.press('Enter');
   await page.getByRole('button', { name: 'Přidat podlaží' }).click();
-  await expect(page.getByTestId('floors')).toContainText('1. podlaží');
+  await expect(page.getByTestId('floors')).toContainText('2. podlaží');
 
   // zpět/vpřed přes příkazy jádra
   await page.getByRole('button', { name: 'Zpět' }).click();
-  await expect(page.getByTestId('floors')).not.toContainText('1. podlaží');
+  await expect(page.getByTestId('floors')).not.toContainText('2. podlaží');
   await page.getByRole('button', { name: 'Vpřed' }).click();
-  await expect(page.getByTestId('floors')).toContainText('1. podlaží');
+  await expect(page.getByTestId('floors')).toContainText('2. podlaží');
+
+  // podklad se uloží do souboru projektu
+  await page
+    .getByTestId('underlay-input')
+    .setInputFiles('../../fixtures/rastr/two-bedroom-kotovany.jpg');
+  await expect(page.getByText('Měřítko zatím nekalibrováno')).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
@@ -25,7 +31,7 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
 
   await page.getByRole('button', { name: 'Nový projekt' }).click();
   await expect(name).toHaveValue('Nový projekt');
-  await expect(page.getByTestId('floors')).toBeEmpty();
+  await expect(page.getByTestId('floors')).not.toContainText('2. podlaží');
 
   await page.getByTestId('open-input').setInputFiles({
     name: 'Rodinny-dum.edc',
@@ -33,7 +39,9 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
     buffer: bytes,
   });
   await expect(name).toHaveValue('Rodinný dům');
-  await expect(page.getByTestId('floors')).toContainText('1. podlaží');
+  await expect(page.getByTestId('floors')).toContainText('2. podlaží');
+  await expect(page.getByText('Měřítko zatím nekalibrováno')).toBeVisible();
+  await expect(page.getByText('chybí soubor podkladu')).toHaveCount(0);
 });
 
 test('poškozený soubor ukáže srozumitelnou chybu', async ({ page }) => {

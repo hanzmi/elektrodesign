@@ -7,7 +7,7 @@ body {
   margin: 0;
 }
 .app {
-  min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
 }
@@ -22,27 +22,113 @@ body {
 .toolbar .sep {
   flex: 1;
 }
-main {
+.project-name {
+  min-width: 16rem;
+}
+.workspace {
   flex: 1;
-  padding: 1rem;
-  max-width: 48rem;
+  display: flex;
+  min-height: 0;
+}
+.sidebar {
+  width: 17rem;
+  overflow-y: auto;
+  background: #fff;
+  border-right: 1px solid #d9dde3;
+  padding: 0.5rem 0.75rem;
+}
+.sidebar.right {
+  border-right: none;
+  border-left: 1px solid #d9dde3;
+}
+.canvas {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: #fcfcfd;
+}
+.editor {
+  position: absolute;
+  inset: 0;
+}
+.editor-status {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  padding: 0.2rem 0.5rem;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #d9dde3;
+  border-radius: 4px;
+  font-size: 0.8rem;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #eaecf0;
+  margin-bottom: 0.75rem;
+}
+.panel h3,
+.panel h4 {
+  margin: 0.25rem 0;
+}
+.tools,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+button[aria-pressed='true'] {
+  background: #175cd3;
+  color: #fff;
+}
+.floors {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.floors button {
+  width: 100%;
+  text-align: left;
 }
 label {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.2rem;
+  font-size: 0.85rem;
   font-weight: 600;
 }
-input {
+label.check {
+  flex-direction: row;
+  align-items: center;
+  font-weight: 400;
+}
+input,
+select {
   font: inherit;
-  padding: 0.35rem 0.5rem;
+  padding: 0.3rem 0.45rem;
 }
 button {
   font: inherit;
-  padding: 0.35rem 0.75rem;
+  padding: 0.3rem 0.65rem;
 }
+.hint,
 .meta {
   color: #5b6470;
+  font-size: 0.85rem;
+  margin: 0;
+}
+.callout {
+  background: #eff8ff;
+  border: 1px solid #b2ddff;
+  padding: 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
 }
 .error {
   color: #b42318;
@@ -51,8 +137,8 @@ button {
   color: #175cd3;
 }
 footer {
-  padding: 0.5rem 1rem;
-  font-size: 0.85rem;
+  padding: 0.35rem 1rem;
+  font-size: 0.8rem;
   color: #5b6470;
   border-top: 1px solid #d9dde3;
 }
