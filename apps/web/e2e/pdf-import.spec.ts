@@ -6,7 +6,7 @@ import { newProject } from './helpers';
  * Syntetický výkres (žádná soukromá data): dům 6 × 4 m se zdivem 300 mm v měřítku 1 : 50
  * (17 pt), dveře 900 mm (51 pt) s obloukem a kódem d.01, druhý výskyt kódu ve „výpisu prvků“.
  */
-function housePdf(opts: { hatch?: boolean; noScale?: boolean } = {}): Buffer {
+function housePdf(opts: { hatch?: boolean; noScale?: boolean; dims?: string } = {}): Buffer {
   const content = [
     // šrafa uvnitř domu: dvě rovnoběžky 8 pt (≈ 141 mm) jiným stylem
     ...(opts.hatch
@@ -21,7 +21,20 @@ function housePdf(opts: { hatch?: boolean; noScale?: boolean } = {}): Buffer {
     '0.51 w 200 168 m 228.2 168 251 145.2 251 117 c S',
     'BT /F1 8 Tf 215 190 Td (d.01) Tj ET',
     'BT /F1 8 Tf 700 500 Td (d.01) Tj ET',
-    ...(opts.noScale ? [] : ['BT /F1 8 Tf 700 60 Td (1 : 50) Tj ET']),
+    ...(opts.noScale ? [] : [`BT /F1 8 Tf 700 60 Td (${opts.dims ?? '1 : 50'}) Tj ET`]),
+    // kótovací řada pod domem (pero 0,37): body x 100, 200, 251, 440 → na 1 : 50 kóty
+    // 1764, 900 a 3334 mm; šikmé tečky 45° a text nad čarou
+    ...(opts.dims
+      ? [
+          '0.37 w 0 0 0 RG 100 80 m 440 80 l S',
+          ...[100, 200, 251, 440].map((x) => `${x - 2.1} 77.9 m ${x + 2.1} 82.1 l S`),
+          ...[
+            [150, '1764'],
+            [225.5, '900'],
+            [345.5, '3334'],
+          ].map(([x, s]) => `BT /F1 8 Tf ${Number(x) - 2.4 * String(s).length} 83 Td (${s}) Tj ET`),
+        ]
+      : []),
   ].join('\n');
   return Buffer.from(makePdf({ widthPt: 842, heightPt: 595, content }));
 }
@@ -114,6 +127,27 @@ test.describe('import půdorysu z PDF', () => {
     await expect(dialog.getByTestId('import-profile-name')).toHaveValue('Allplan – projekce A');
     await expect(dialog.getByTestId('import-forked')).toBeHidden();
     await expect(dialog.getByLabel('Třída stylu 0.25|#a1d2cb|-|-|')).toHaveValue('');
+  });
+
+  test('kóty nesedí na měřítko z razítka: varování a použití měřítka podle kót', async ({
+    page,
+  }) => {
+    await page.getByTestId('import-open').click();
+    const dialog = page.getByTestId('import-dialog');
+    await dialog.getByTestId('import-file').setInputFiles({
+      name: 'dum-koty.pdf',
+      mimeType: 'application/pdf',
+      buffer: housePdf({ dims: '1 : 100' }),
+    });
+    await expect(dialog.getByTestId('import-scale')).toHaveValue('100');
+    await dialog.getByTestId('import-advanced').locator('summary').click();
+    await dialog.getByLabel('Třída stylu 0.37|#000000|-|-|').selectOption('dimension');
+    await expect(dialog.getByTestId('import-warning-scaleMismatch')).toContainText(
+      'Kóty (3) odpovídají měřítku 1 : 50, ne 1 : 100.',
+    );
+    await dialog.getByTestId('import-scale-from-dims').click();
+    await expect(dialog.getByTestId('import-scale')).toHaveValue('50');
+    await expect(dialog.getByTestId('import-warning-scaleMismatch')).toBeHidden();
   });
 
   test('měřítko čarou: PDF bez měřítka v razítku', async ({ page }) => {

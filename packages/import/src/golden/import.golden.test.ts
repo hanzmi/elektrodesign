@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { extractPdfPage } from '../pdf/extract';
-import { detectScale } from '../pdf/scale';
+import { checkScaleByDimensions } from '../pdf/dimensions';
+import { detectScale, mmPerPtForScale } from '../pdf/scale';
 import { ALLPLAN_PROJEKCE_A } from '../profile/defaults';
 import { type ImportProfile, groupStyles, pickProfile } from '../profile/styles';
 import { profileFromSuggestion, suggestStyles } from '../profile/suggest';
@@ -81,6 +82,23 @@ describe.skipIf(!hasDum01)('golden: import půdorysu dum-01', () => {
         expected.tolerances.roomAreaPct / 100,
       );
     }
+  });
+
+  it('A9: kóty sedí na 1 : 50; při chybném 1 : 100 se navrhne 1 : 50', async () => {
+    const page = await extractPdfPage(readDum01());
+    const crop = suggestCrop(page, ALLPLAN_PROJEKCE_A)!;
+    const ok = checkScaleByDimensions(page, ALLPLAN_PROJEKCE_A, {
+      mmPerPt: mmPerPtForScale(50),
+      crop,
+    });
+    expect(ok.matched).toBeGreaterThanOrEqual(20);
+    expect(ok.ratio).toBeCloseTo(1, 2);
+    expect(ok.suggestedDenominator).toBeNull();
+    const wrong = checkScaleByDimensions(page, ALLPLAN_PROJEKCE_A, {
+      mmPerPt: mmPerPtForScale(100),
+      crop,
+    });
+    expect(wrong.suggestedDenominator).toBe(50);
   });
 
   it('A4: uložený profil (JSON) se nabídne sám a dá stejný výsledek', async () => {

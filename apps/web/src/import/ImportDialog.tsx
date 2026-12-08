@@ -749,7 +749,22 @@ export function ImportDialog(props: { onClose: () => void }) {
                   )}
                   <ul className="import-warnings">
                     {proposal.warnings.map((w, i) => (
-                      <li key={i}>{warningText(t, w)}</li>
+                      <li key={i} data-testid={`import-warning-${w.kind}`}>
+                        {warningText(t, w)}
+                        {w.kind === 'scaleMismatch' && (
+                          <>
+                            {' '}
+                            <button
+                              data-testid="import-scale-from-dims"
+                              onClick={() => applyScale(mmPerPtForScale(w.suggestedDenominator))}
+                            >
+                              {t('import.useDimScale', {
+                                n: w.suggestedDenominator.toLocaleString('cs-CZ'),
+                              })}
+                            </button>
+                          </>
+                        )}
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -792,6 +807,12 @@ function warningText(t: TFunction, w: ImportWarning): string {
       return t('import.warn.gapWithoutCode', { offset: Math.round(w.offsetMm) });
     case 'doorWithoutSwing':
       return t('import.warn.doorWithoutSwing', { code: w.code ?? t('import.noCode') });
+    case 'scaleMismatch':
+      return t('import.warn.scaleMismatch', {
+        suggested: w.suggestedDenominator.toLocaleString('cs-CZ'),
+        current: w.currentDenominator.toLocaleString('cs-CZ'),
+        count: w.matched,
+      });
     case 'roomArea':
       return t('import.warn.roomArea', {
         number: w.number,

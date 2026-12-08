@@ -271,6 +271,7 @@
       "ignore": "Ignorovat"
     },
     "result": "Návrh",
+    "useDimScale": "Použít 1 : {{n}} podle kót",
     "summary": "Stěn: {{walls}}, otvorů: {{openings}}, místností: {{rooms}}",
     "needScaleAndWalls": "Pro návrh je potřeba měřítko a aspoň jeden styl přiřazený stěnám.",
     "newFloorNote": "Aktuální podlaží není prázdné – import založí nové podlaží.",
@@ -292,6 +293,7 @@
       "codeCount": "Kód {{code}}: podle výpisu prvků {{expected}}×, nalezeno {{found}}×.",
       "gapWithoutCode": "Otvor ve vzdálenosti {{offset}} mm od začátku stěny nemá kód.",
       "doorWithoutSwing": "Dveře {{code}}: ve výkresu chybí oblouk i pouzdro – otevírání je výchozí, zkontrolujte ho.",
+      "scaleMismatch": "Kóty ({{count}}) odpovídají měřítku 1 : {{suggested}}, ne 1 : {{current}}.",
       "roomArea": "Místnost {{number}}: plocha {{area}} m² se liší od tabulky ({{table}} m²) o víc než 3 %.",
       "roomMissing": "Místnost {{number}} {{name}} z tabulky se v půdorysu nenašla – chybí stěna nebo není uzavřená.",
       "roomWithoutNumber": "Uzavřená oblast {{area}} m² nemá číslo místnosti.",
