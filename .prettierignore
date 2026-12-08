@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+coverage
+dist
+fixtures/dum-01
+fixtures/rastr
+docs/SPEC.md
+docs/FINDINGS.md
+docs/PRVNI-PROMPT.md
+prototypes
