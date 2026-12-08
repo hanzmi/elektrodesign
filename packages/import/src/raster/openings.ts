@@ -32,6 +32,10 @@ const ARC_SAMPLES = 24;
 const MIN_DOUBLE_DOOR_MM = 1100;
 /** O kolik víc musí být pokrytý oblouk se závěsem mimo líc (prosklená stěna v tlusté ose). */
 const INNER_HINGE_PENALTY = 0.2;
+/** Pootevřené křídlo dvoukřídlých dveří: zkoušené úhly (°), vzorky čáry, začátek oblouku. */
+const LEAF_ANGLES_DEG = [30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80];
+const LEAF_SAMPLES = 12;
+const LEAF_ARC_FROM_DEG = 8;
 const ARC_RADII = [0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05];
 /** Jak daleko za lícem se zkouší, zda je strana stěny venku (mm). */
 const OUTSIDE_PROBE_MM = 250;
@@ -83,16 +87,65 @@ function arcCoverage(
   r: number,
   mmPerPx: number,
   face: number,
+  fromDeg = ARC_FROM_DEG,
+  toDeg = ARC_TO_DEG,
 ): number {
   const sgn = side === 'right' ? 1 : -1;
   let hits = 0;
   for (let k = 0; k < ARC_SAMPLES; k++) {
-    const deg = ARC_FROM_DEG + ((ARC_TO_DEG - ARC_FROM_DEG) * k) / (ARC_SAMPLES - 1);
+    const deg = fromDeg + ((toDeg - fromDeg) * k) / (ARC_SAMPLES - 1);
     const rad = (deg * Math.PI) / 180;
     const p = at(f, h + toward * r * Math.cos(rad), sgn * (face + r * Math.sin(rad)));
     if (inkNear(ink, p, mmPerPx)) hits++;
   }
   return hits / ARC_SAMPLES;
+}
+
+/** Podíl vzorků čáry křídla otevřeného o úhel `deg` na inkoustu (bez okolí závěsu a konce). */
+function leafLineCoverage(
+  ink: Mask,
+  f: WallFrame,
+  h: number,
+  toward: 1 | -1,
+  side: Swing['side'],
+  r: number,
+  mmPerPx: number,
+  face: number,
+  deg: number,
+): number {
+  const sgn = side === 'right' ? 1 : -1;
+  const rad = (deg * Math.PI) / 180;
+  let hits = 0;
+  for (let k = 0; k < LEAF_SAMPLES; k++) {
+    const s = r * (0.25 + (0.6 * k) / (LEAF_SAMPLES - 1));
+    const p = at(f, h + toward * s * Math.cos(rad), sgn * (face + s * Math.sin(rad)));
+    if (inkNear(ink, p, mmPerPx)) hits++;
+  }
+  return hits / LEAF_SAMPLES;
+}
+
+/**
+ * Křídlo dvoukřídlých dveří: buď oblouk přes celý čtvrtkruh, nebo pootevřené křídlo (čára
+ * křídla v úhlu θ a oblouk od zavřené polohy po θ), rozhoduje slabší z obou.
+ */
+function leafCoverage(
+  ink: Mask,
+  f: WallFrame,
+  h: number,
+  toward: 1 | -1,
+  side: Swing['side'],
+  r: number,
+  mmPerPx: number,
+  face: number,
+): number {
+  let best = arcCoverage(ink, f, h, toward, side, r, mmPerPx, face);
+  for (const deg of LEAF_ANGLES_DEG) {
+    const line = leafLineCoverage(ink, f, h, toward, side, r, mmPerPx, face, deg);
+    if (line <= best) continue;
+    const arc = arcCoverage(ink, f, h, toward, side, r, mmPerPx, face, LEAF_ARC_FROM_DEG, deg - 5);
+    best = Math.max(best, Math.min(line, arc));
+  }
+  return best;
 }
 
 /**
@@ -134,7 +187,10 @@ function findSwing(
         const r = (w / 2) * share;
         consider(
           { hinge: 'start', side },
-          Math.min(cov(from, 1, side, r), cov(to, -1, side, r)),
+          Math.min(
+            leafCoverage(ink, f, from, 1, side, r, mmPerPx, face),
+            leafCoverage(ink, f, to, -1, side, r, mmPerPx, face),
+          ),
           true,
         );
       }
