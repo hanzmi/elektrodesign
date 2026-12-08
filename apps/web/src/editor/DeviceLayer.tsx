@@ -2,7 +2,8 @@ import type { CatalogItem } from '@ed/catalog';
 import type { Assembly, Device, Id, Point, Project } from '@ed/core';
 import { type FrameSlot, type Pose, alongOf, resolveDevice, resolvePlacement } from '@ed/geometry';
 import type Konva from 'konva';
-import { Arc, Circle, Group, Line, Rect, Text } from 'react-konva';
+import { Circle, Group, Rect, Text } from 'react-konva';
+import { CzechSymbol, symbolDepthMm, symbolOf } from './symbols';
 
 /** Velikost značky v mm (značky se kreslí v měřítku půdorysu). */
 export const SYMBOL_MM = 240;
@@ -15,7 +16,8 @@ const SELECTED = '#175cd3';
  * Lokální rámec: +x míří od líce do místnosti, (0,0) je na líci; volné prvky se kreslí kolem středu.
  */
 export function DeviceSymbol(props: {
-  category: CatalogItem['category'] | null;
+  item: CatalogItem | null;
+  rotationDeg: number;
   centered: boolean;
   color: string;
   strokeWidth: number;
@@ -23,35 +25,21 @@ export function DeviceSymbol(props: {
   const S = SYMBOL_MM;
   const c = props.centered ? 0 : S * 0.45;
   const stroke = { stroke: props.color, strokeWidth: props.strokeWidth, listening: false };
-  switch (props.category) {
-    case 'socket':
-    case 'socket400':
-      return (
-        <>
-          <Line points={[0, 0, c - S * 0.3, 0]} {...stroke} />
-          <Line points={[c - S * 0.3, -S * 0.3, c - S * 0.3, S * 0.3]} {...stroke} />
-          <Arc
-            x={c - S * 0.3}
-            y={0}
-            innerRadius={S * 0.3}
-            outerRadius={S * 0.3}
-            angle={180}
-            rotation={-90}
-            {...stroke}
-          />
-          {props.category === 'socket400' &&
-            [-0.15, 0, 0.15].map((k) => (
-              <Line key={k} points={[c, S * k, c + S * 0.12, S * k]} {...stroke} />
-            ))}
-        </>
-      );
-    case 'switch':
-      return (
-        <>
-          <Circle x={c} y={0} radius={S * 0.15} {...stroke} />
-          <Line points={[c + S * 0.1, -S * 0.1, c + S * 0.45, -S * 0.4]} {...stroke} />
-        </>
-      );
+  // české značky z legendy výkresu; ostatní (KNX, okenní kontakt…) zjednodušeně podle kategorie
+  const czech = symbolOf(props.item);
+  if (czech) {
+    return (
+      <CzechSymbol
+        id={czech}
+        rotationDeg={props.rotationDeg}
+        size={S}
+        centered={props.centered}
+        color={props.color}
+        strokeWidth={props.strokeWidth}
+      />
+    );
+  }
+  switch (props.item?.category ?? null) {
     case 'knxPushbutton':
       return (
         <>
@@ -63,28 +51,6 @@ export function DeviceSymbol(props: {
             fontSize={S * 0.2}
             fill={props.color}
             listening={false}
-          />
-        </>
-      );
-    case 'luminaire':
-      return (
-        <>
-          <Circle x={c} y={0} radius={S * 0.35} {...stroke} />
-          <Line points={[c - S * 0.25, -S * 0.25, c + S * 0.25, S * 0.25]} {...stroke} />
-          <Line points={[c - S * 0.25, S * 0.25, c + S * 0.25, -S * 0.25]} {...stroke} />
-        </>
-      );
-    case 'blind':
-      return (
-        <>
-          <Rect x={c - S * 0.25} y={-S * 0.35} width={S * 0.5} height={S * 0.7} {...stroke} />
-          <Line
-            points={[c - S * 0.12, -S * 0.05, c, -S * 0.22, c + S * 0.12, -S * 0.05]}
-            {...stroke}
-          />
-          <Line
-            points={[c - S * 0.12, S * 0.05, c, S * 0.22, c + S * 0.12, S * 0.05]}
-            {...stroke}
           />
         </>
       );
@@ -104,13 +70,6 @@ export function DeviceSymbol(props: {
         <>
           <Circle x={c} y={0} radius={S * 0.3} {...stroke} />
           <Circle x={c} y={0} radius={S * 0.08} fill={props.color} listening={false} />
-        </>
-      );
-    case 'fixedOutlet':
-      return (
-        <>
-          <Line points={[0, 0, c, 0]} {...stroke} />
-          <Line points={[c, -S * 0.25, c + S * 0.3, 0, c, S * 0.25]} closed {...stroke} />
         </>
       );
     default:
@@ -280,11 +239,14 @@ export function DeviceShape(props: {
   // popisek za značkou ve směru do místnosti; u svislého rámečku vedle (tam pokračují značky)
   const frame = props.view.frame;
   const side = frame?.assembly.orientation === 'vertical' ? alongOf(pose.rotationDeg) : null;
+  // za značkou podle její skutečné hloubky (spínač s rameny ke stěně je hlubší)
+  const sym = symbolOf(item);
+  const depth = sym ? symbolDepthMm(sym, S) : S;
   const labelAt = centered
-    ? { x: 0, y: S * 0.75 }
+    ? { x: 0, y: depth / 2 + S * 0.3 }
     : side
       ? { x: Math.cos(rad) * S * 0.5 + side.x * S, y: Math.sin(rad) * S * 0.5 + side.y * S }
-      : { x: Math.cos(rad) * S * 1.25, y: Math.sin(rad) * S * 1.25 };
+      : { x: Math.cos(rad) * (depth + S * 0.35), y: Math.sin(rad) * (depth + S * 0.35) };
   return (
     <Group
       x={pose.x}
@@ -311,7 +273,8 @@ export function DeviceShape(props: {
           fill={props.selected ? 'rgba(23,92,211,0.12)' : 'transparent'}
         />
         <DeviceSymbol
-          category={item?.category ?? null}
+          item={item}
+          rotationDeg={pose.rotationDeg}
           centered={centered}
           color={color}
           strokeWidth={Math.max(props.px(1.5), 15)}
@@ -319,9 +282,9 @@ export function DeviceShape(props: {
       </Group>
       {props.showLabel && props.heightText && (
         <Text
-          x={labelAt.x - S * 0.5}
+          x={labelAt.x - S * 1.5}
           y={labelAt.y - S * 0.2}
-          width={S}
+          width={S * 3}
           align="center"
           text={props.heightText}
           fontSize={Math.max(props.px(11), 90)}

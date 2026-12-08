@@ -66,7 +66,7 @@ export function DeviceProperties(props: { id: Id }) {
       <h3>{t('panel.selected.device')}</h3>
       <p className="meta" data-testid="device-item">
         {item
-          ? [item.name, item.series ?? item.manufacturer].join(' · ')
+          ? [item.name, item.series ?? item.manufacturer].filter(Boolean).join(' · ')
           : t('device.unknownItem', { code: d.catalogCode })}
       </p>
       {d.mounting === 'wall' && pl.kind !== 'assembly' && (

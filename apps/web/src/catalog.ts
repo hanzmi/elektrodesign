@@ -1,4 +1,10 @@
-import { type Catalog, type CatalogItem, DEFAULT_CATALOG_CZ, mergeCatalog } from '@ed/catalog';
+import {
+  type Catalog,
+  type CatalogItem,
+  DEFAULT_CATALOG_CZ,
+  LEGACY_CATALOG_CODES,
+  mergeCatalog,
+} from '@ed/catalog';
 import { projectCatalogItems } from '@ed/electrical';
 import { useMemo } from 'react';
 import { useProjectStore } from './store';
@@ -10,7 +16,9 @@ export function useCatalog(): { catalog: Catalog; byCode: Map<string, CatalogIte
   return useMemo(() => {
     const base = mergeCatalog(DEFAULT_CATALOG_CZ, library);
     const byCode = projectCatalogItems(project, base);
-    return { catalog: { ...base, items: [...byCode.values()] }, byCode };
+    // staré kódy jen pro zobrazení uložených prvků, v nabídce katalogu nejsou
+    const items = [...byCode.values()].filter((i) => !(i.code in LEGACY_CATALOG_CODES));
+    return { catalog: { ...base, items }, byCode };
   }, [library, project]);
 }
 

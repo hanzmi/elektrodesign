@@ -27,8 +27,8 @@ test.describe('prvky z katalogu (M2)', () => {
   });
 
   test('C3/C4/C5/C9: zásuvky na líc, světlo na strop, rámeček a zpět', async ({ page }) => {
-    await page.getByTestId('catalog-search').fill('zásuvka jedno');
-    await pickItem(page, 'SU-ZAS-1');
+    await page.getByTestId('catalog-search').fill('jednonásobná');
+    await pickItem(page, 'GEN-ZAS-1');
     await expect(page.getByRole('button', { name: 'Prvek', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -49,7 +49,7 @@ test.describe('prvky z katalogu (M2)', () => {
     // výběr zásuvky: položka a výchozí výška 300 mm
     await page.getByRole('button', { name: 'Výběr' }).click();
     await clickMm(page, 1000, 200);
-    await expect(page.getByTestId('device-item')).toHaveText('Zásuvka jednoduchá · Nová Unica');
+    await expect(page.getByTestId('device-item')).toHaveText('Zásuvka 230 V 16 A jednonásobná');
     await expect(page.getByTestId('device-height')).toHaveValue('300');
     await expect(page.getByTestId('device-bound')).toHaveText('Na líci stěny');
 
@@ -72,17 +72,22 @@ test.describe('prvky z katalogu (M2)', () => {
     page,
   }) => {
     const bound = page.getByTestId('device-bound');
-    await pickItem(page, 'SU-ZAS-1');
+    await pickItem(page, 'GEN-ZAS-1');
     await clickMm(page, 1000, 300);
-    // vypínač téže řady těsně vpravo od zásuvky → 2× rámeček
-    await pickItem(page, 'SU-VYP-1');
+    // spínač těsně vpravo od zásuvky → 2× rámeček
+    await pickItem(page, 'GEN-SP-1');
     await clickMm(page, 1200, 300);
     await expect(stats(page)).toContainText('Prvky: 2');
     // a další zásuvka vpravo od vypínače (značky se v rámečku kreslí vedle sebe po 240 mm)
-    await pickItem(page, 'SU-ZAS-2');
+    await pickItem(page, 'GEN-ZAS-2');
     await clickMm(page, 1350, 300);
-    // jiná řada vedle rámečku: vloží se samostatně s vysvětlením
-    await pickItem(page, 'LG-VYP-1');
+    // vlastní položka z jiné řady (CSV) vedle rámečku: vloží se samostatně s vysvětlením
+    await page
+      .getByTestId('catalog-csv-input')
+      .setInputFiles(
+        fileURLToPath(new URL('../../../fixtures/catalog/vlastni-polozky.csv', import.meta.url)),
+      );
+    await pickItem(page, 'X-ZAS-1');
     await clickMm(page, 1500, 300);
     await expect(page.getByRole('alert')).toContainText('jiné řady');
     await expect(stats(page)).toContainText('Prvky: 4');
@@ -165,7 +170,7 @@ test.describe('prvky z katalogu (M2)', () => {
     );
     await pickItem(page, 'X-ZAS-1');
     await clickMm(page, 1000, 300);
-    await pickItem(page, 'SU-ZAS-1');
+    await pickItem(page, 'GEN-ZAS-1');
     await clickMm(page, 3000, 300);
     await expect(stats(page)).toContainText('Prvky: 2');
 

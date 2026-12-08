@@ -33,7 +33,7 @@ export function CatalogPanel() {
       (i) =>
         (category === '' || i.category === category) &&
         (q === '' ||
-          [i.name, i.manufacturer, i.series ?? '', i.code, i.orderCode ?? '']
+          [i.name, i.manufacturer ?? '', i.series ?? '', i.code, i.orderCode ?? '']
             .join(' ')
             .toLocaleLowerCase('cs')
             .includes(q)),
@@ -134,6 +134,7 @@ export function CatalogPanel() {
               <span className="catalog-name">{i.name}</span>
               <span className="catalog-meta">
                 {[i.series ?? i.manufacturer, t(`catalog.mounting.${i.mounting}`)]
+                  .filter(Boolean)
                   .concat(own.has(i.code) ? [t('catalog.own')] : [])
                   .join(' · ')}
               </span>
