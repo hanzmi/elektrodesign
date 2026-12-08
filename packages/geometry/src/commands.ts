@@ -308,9 +308,12 @@ export function hasSwing(kind: OpeningKind): boolean {
   return kind === 'door' || kind === 'frenchDoor';
 }
 
-/** Druhy otvorů, které mají stranu křídla (`swing`): otočné dveře a dveře do pouzdra. */
+/**
+ * Druhy otvorů se stranou křídla (`swing`): otočné dveře, dveře do pouzdra (strana pouzdra)
+ * a HST / PSK (`swing.side` = strana stěny, kde je posuvná rovina).
+ */
 export function hasLeafSide(kind: OpeningKind): boolean {
-  return hasSwing(kind) || kind === 'pocketDoor';
+  return hasSwing(kind) || kind === 'pocketDoor' || isSlidingKind(kind);
 }
 
 /** Výchozí rozměry nového otvoru daného druhu. */

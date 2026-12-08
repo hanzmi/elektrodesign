@@ -103,6 +103,7 @@ export interface Opening extends EntityBase, Provenance {
   /**
    * Dveře: strana závěsu a strana otevírání vůči ose stěny (left = vlevo při pohledu od startu).
    * Dveře do pouzdra: `hinge` je strana, na které je pouzdro (křídlo do něj zajíždí); `side` se nepoužije.
+   * HST a PSK: `side` je strana stěny s posuvnou rovinou (fixní dílce jsou na druhé); `hinge` se nepoužije.
    */
   swing: { hinge: 'start' | 'end'; side: 'left' | 'right' } | null;
   /** Dělení posuvné stěny na dílce (jen HST a PSK, jinak null). */

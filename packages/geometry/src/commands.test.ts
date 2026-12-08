@@ -444,14 +444,16 @@ describe('otvory', () => {
     s.run(addOpening({ wallId: w.id, kind: 'tiltSlide', offsetMm: 7000 }));
     const [fd, hst, psk] = Object.values(s.p.openings);
     expect(fd).toMatchObject({ widthMm: 1600, swing: { hinge: 'start', side: 'left' } });
-    expect(hst).toMatchObject({ widthMm: 3000, swing: null });
-    expect(psk).toMatchObject({ widthMm: 1800, swing: null });
+    // u HST a PSK určuje swing.side stranu stěny, kde je posuvná rovina
+    expect(hst).toMatchObject({ widthMm: 3000, swing: { side: 'left' } });
+    expect(psk).toMatchObject({ widthMm: 1800, swing: { side: 'left' } });
 
-    // posuvný druh křídlo nemá; otočné dveře dostanou výchozí, otočené zůstane zachované
-    s.run(updateOpening({ id: fd!.id, kind: 'liftSlide' }));
+    // okno stranu křídla nemá; dveře dostanou výchozí, otočená zůstane zachovaná
+    s.run(updateOpening({ id: fd!.id, kind: 'window', widthMm: 1200 }));
     expect(s.p.openings[fd!.id]!.swing).toBeNull();
+    s.run(updateOpening({ id: hst!.id, swing: { hinge: 'start', side: 'right' } }));
     s.run(updateOpening({ id: hst!.id, kind: 'door', widthMm: 900 }));
-    expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'start', side: 'left' });
+    expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'start', side: 'right' });
     s.run(
       updateOpening({ id: hst!.id, kind: 'frenchDoor', swing: { hinge: 'end', side: 'right' } }),
     );

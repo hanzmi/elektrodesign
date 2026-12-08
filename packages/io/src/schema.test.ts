@@ -198,6 +198,7 @@ describe('schéma v2 (půdorys)', () => {
     const [hst, door] = Object.values(loaded.project.openings);
     expect(hst).toMatchObject({
       kind: 'liftSlide',
+      swing: { hinge: 'start', side: 'left' },
       panels: [
         { share: 0.5, slide: 'end' },
         { share: 0.5, slide: null },
