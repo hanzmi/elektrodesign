@@ -314,7 +314,7 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       reason: null,
       review: null,
       floorId,
-      catalogCode: 'SU-ZAS-1',
+      catalogCode: 'GEN-ZAS-1',
       placement,
       mounting: 'wall' as const,
       heightMm: 300,

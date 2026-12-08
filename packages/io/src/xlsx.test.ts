@@ -9,7 +9,7 @@ describe('C8: zápis XLSX', () => {
         name: 'Prvky',
         rows: [
           ['Kód', 'Název', 'Počet'],
-          ['SU-ZAS-1', 'Zásuvka <dvojitá> & "víčko"', 3],
+          ['GEN-ZAS-1', 'Zásuvka <dvojitá> & "víčko"', 3],
           ['X', null, 1.5],
         ],
         columnWidths: [12, 40, 8],

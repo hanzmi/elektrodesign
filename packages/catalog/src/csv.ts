@@ -119,7 +119,7 @@ const HEADERS: Record<Field, string[]> = {
   datasheetUrl: ['datasheeturl', 'datasheet', 'katalogový list'],
 };
 
-const REQUIRED: Field[] = ['code', 'category', 'manufacturer', 'name', 'mounting'];
+const REQUIRED: Field[] = ['code', 'category', 'name', 'mounting'];
 
 const CATEGORY_ALIASES: Record<string, (typeof CATALOG_CATEGORIES)[number]> = {
   zásuvka: 'socket',
@@ -229,7 +229,7 @@ export function importCatalogCsv(text: string): CsvImportResult {
       const input: CatalogItemInput = {
         code: get('code'),
         category: read('category', (v) => oneOf(v, CATALOG_CATEGORIES, CATEGORY_ALIASES)),
-        manufacturer: get('manufacturer'),
+        manufacturer: text('manufacturer'),
         series: text('series'),
         name: get('name'),
         orderCode: text('orderCode'),

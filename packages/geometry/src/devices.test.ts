@@ -100,7 +100,7 @@ function socketOnTop(
   s.run(
     placeDevice({
       floorId: s.floorId,
-      catalogCode: 'SU-ZAS-1',
+      catalogCode: 'GEN-ZAS-1',
       placement: { kind: 'wall', wallId: s.top().id, offsetMm, side },
       mounting: 'wall',
       heightMm: 300,
@@ -133,7 +133,7 @@ describe('C3: přichycení ke stěně', () => {
     expect(s.p.devices[id]).toMatchObject({
       origin: 'manual',
       review: null,
-      catalogCode: 'SU-ZAS-1',
+      catalogCode: 'GEN-ZAS-1',
     });
     expect(() => socketOnTop(s, 4500)).toThrow(CommandError);
   });
@@ -584,7 +584,7 @@ describe('C9: zpět a vpřed', () => {
     const p1 = h.execute(
       placeDevice({
         floorId: s.floorId,
-        catalogCode: 'SU-ZAS-1',
+        catalogCode: 'GEN-ZAS-1',
         placement: { kind: 'wall', wallId: s.top().id, offsetMm: 1000, side: 'right' },
         mounting: 'wall',
         heightMm: 300,
@@ -595,7 +595,7 @@ describe('C9: zpět a vpřed', () => {
     const p2 = h.execute(
       placeDevice({
         floorId: s.floorId,
-        catalogCode: 'SU-ZAS-1',
+        catalogCode: 'GEN-ZAS-1',
         placement: { kind: 'wall', wallId: s.top().id, offsetMm: 1100, side: 'right' },
         mounting: 'wall',
         heightMm: 300,

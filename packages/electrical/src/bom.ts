@@ -1,4 +1,9 @@
-import { type Catalog, type CatalogItem, catalogItemSchema } from '@ed/catalog';
+import {
+  type Catalog,
+  type CatalogItem,
+  LEGACY_CATALOG_CODES,
+  catalogItemSchema,
+} from '@ed/catalog';
 import type { Id, Project } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
 
@@ -33,6 +38,11 @@ export interface BillOfMaterials {
 /** Katalog trhu + vlastní položky projektu (vlastní mají přednost). */
 export function projectCatalogItems(project: Project, base: Catalog): Map<string, CatalogItem> {
   const map = new Map(base.items.map((i) => [i.code, i]));
+  // staré kódy (katalog podle výrobců) ukazují na obecnou položku
+  for (const [old, code] of Object.entries(LEGACY_CATALOG_CODES)) {
+    const item = map.get(code);
+    if (item && !map.has(old)) map.set(old, { ...item, code: old });
+  }
   for (const raw of project.catalogItems) {
     const parsed = catalogItemSchema.safeParse(raw);
     if (parsed.success) map.set(parsed.data.code, parsed.data);

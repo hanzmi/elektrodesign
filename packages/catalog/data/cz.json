@@ -1,24 +1,17 @@
 {
   "market": "CZ",
-  "version": "2026.12-m2",
-  "series": [
-    {
-      "manufacturer": "Schneider Electric",
-      "name": "Nová Unica",
-      "framePitchMm": 71,
-      "maxFrameSlots": 5
-    }
-  ],
+  "version": "2026.12-m2b",
+  "series": [],
   "items": [
     {
-      "code": "SU-ZAS-1",
+      "code": "GEN-ZAS-1",
       "category": "socket",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Zásuvka jednoduchá",
+      "manufacturer": null,
+      "series": null,
+      "name": "Zásuvka 230 V 16 A jednonásobná",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "socket",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -35,21 +28,23 @@
         {
           "type": "power",
           "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
+          "cableTypes": [
+            "CYKY-J 3×2,5"
+          ]
         }
       ],
       "defaultCable": "CYKY-J 3×2,5",
       "datasheetUrl": null
     },
     {
-      "code": "SU-ZAS-2",
+      "code": "GEN-ZAS-2",
       "category": "socket",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Zásuvka dvojitá",
+      "manufacturer": null,
+      "series": null,
+      "name": "Zásuvka 230 V 16 A dvojnásobná",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "socket2",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -66,21 +61,23 @@
         {
           "type": "power",
           "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
+          "cableTypes": [
+            "CYKY-J 3×2,5"
+          ]
         }
       ],
       "defaultCable": "CYKY-J 3×2,5",
       "datasheetUrl": null
     },
     {
-      "code": "SU-ZAS-USB",
+      "code": "GEN-ZAS-IP44",
       "category": "socket",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Zásuvka s USB",
+      "manufacturer": null,
+      "series": null,
+      "name": "Zásuvka 230 V 16 A jednonásobná IP44",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "socketIp44",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -97,21 +94,23 @@
         {
           "type": "power",
           "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
+          "cableTypes": [
+            "CYKY-J 3×2,5"
+          ]
         }
       ],
       "defaultCable": "CYKY-J 3×2,5",
       "datasheetUrl": null
     },
     {
-      "code": "SU-ZAS-IP44",
+      "code": "GEN-ZAS-USB",
       "category": "socket",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Zásuvka venkovní IP44",
+      "manufacturer": null,
+      "series": null,
+      "name": "Zásuvka 230 V 16 A s USB",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "socket",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -128,21 +127,23 @@
         {
           "type": "power",
           "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
+          "cableTypes": [
+            "CYKY-J 3×2,5"
+          ]
         }
       ],
       "defaultCable": "CYKY-J 3×2,5",
       "datasheetUrl": null
     },
     {
-      "code": "SU-ZAS-SP",
+      "code": "GEN-ZAS-SP",
       "category": "socket",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Zásuvka spínaná",
+      "manufacturer": null,
+      "series": null,
+      "name": "Zásuvka 230 V 16 A spínaná",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "socket",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -159,610 +160,23 @@
         {
           "type": "power",
           "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
+          "cableTypes": [
+            "CYKY-J 3×2,5"
+          ]
         }
       ],
       "defaultCable": "CYKY-J 3×2,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "SU-VYP-1",
-      "category": "switch",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Vypínač řazení 1",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "SU-VYP-5",
-      "category": "switch",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Přepínač řazení 5 (sériový)",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 4×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 4×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "SU-VYP-6",
-      "category": "switch",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Přepínač řazení 6 (střídavý)",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 4×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 4×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "SU-VYP-7",
-      "category": "switch",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Přepínač řazení 7 (křížový)",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 4×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 4×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "SU-TL",
-      "category": "switch",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Tlačítko",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "SU-STM",
-      "category": "switch",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Stmívač",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "SU-ZAL",
-      "category": "switch",
-      "manufacturer": "Schneider Electric",
-      "series": "Nová Unica",
-      "name": "Žaluziový vypínač",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "blind",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 4×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 4×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-ZAS-1",
-      "category": "socket",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Zásuvka jednoduchá",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "socket",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×2,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-ZAS-2",
-      "category": "socket",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Zásuvka dvojitá",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "socket",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×2,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-ZAS-USB",
-      "category": "socket",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Zásuvka s USB",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "socket",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×2,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-ZAS-IP44",
-      "category": "socket",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Zásuvka venkovní IP44",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "socket",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×2,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-ZAS-SP",
-      "category": "socket",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Zásuvka spínaná",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "socket",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×2,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×2,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-VYP-1",
-      "category": "switch",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Vypínač řazení 1",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-VYP-5",
-      "category": "switch",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Přepínač řazení 5 (sériový)",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 4×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 4×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-VYP-6",
-      "category": "switch",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Přepínač řazení 6 (střídavý)",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 4×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 4×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-VYP-7",
-      "category": "switch",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Přepínač řazení 7 (křížový)",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 4×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 4×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-TL",
-      "category": "switch",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Tlačítko",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-STM",
-      "category": "switch",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Stmívač",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "LG-ZAL",
-      "category": "switch",
-      "manufacturer": "Legrand",
-      "series": null,
-      "name": "Žaluziový vypínač",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "blind",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 4×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 4×1,5",
       "datasheetUrl": null
     },
     {
       "code": "GEN-ZAS400-16",
       "category": "socket400",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
-      "name": "Zásuvka 400 V 16 A, 5pólová",
+      "name": "Zásuvka 400 V 16 A IP44",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "socket400",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -779,7 +193,9 @@
         {
           "type": "power",
           "cores": null,
-          "cableTypes": ["CYKY-J 5×2,5"]
+          "cableTypes": [
+            "CYKY-J 5×2,5"
+          ]
         }
       ],
       "defaultCable": "CYKY-J 5×2,5",
@@ -788,12 +204,12 @@
     {
       "code": "GEN-ZAS400-32",
       "category": "socket400",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
-      "name": "Zásuvka 400 V 32 A, 5pólová",
+      "name": "Zásuvka 400 V 32 A IP44",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "socket400",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -810,21 +226,485 @@
         {
           "type": "power",
           "cores": null,
-          "cableTypes": ["CYKY-J 5×6"]
+          "cableTypes": [
+            "CYKY-J 5×6"
+          ]
         }
       ],
       "defaultCable": "CYKY-J 5×6",
       "datasheetUrl": null
     },
     {
-      "code": "GEN-PP-SPOR",
-      "category": "fixedOutlet",
-      "manufacturer": "Obecný",
+      "code": "GEN-SP-1",
+      "category": "switch",
+      "manufacturer": null,
       "series": null,
-      "name": "Přívod sporák / varná deska 400 V",
+      "name": "Spínač řazení 1",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "switch1",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 3×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SP-5",
+      "category": "switch",
+      "manufacturer": null,
+      "series": null,
+      "name": "Spínač řazení 5 (sériový)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "switch5",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 4×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 4×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SP-6",
+      "category": "switch",
+      "manufacturer": null,
+      "series": null,
+      "name": "Spínač řazení 6 (střídavý)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "switch6",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 4×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 4×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SP-7",
+      "category": "switch",
+      "manufacturer": null,
+      "series": null,
+      "name": "Spínač řazení 7 (křížový)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "switch7",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 4×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 4×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SP-6-IP44",
+      "category": "switch",
+      "manufacturer": null,
+      "series": null,
+      "name": "Spínač řazení 6 IP44",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "switch6Ip44",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 4×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 4×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-OVL",
+      "category": "switch",
+      "manufacturer": null,
+      "series": null,
+      "name": "Spínač (ovladač) 0/1",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "button",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 3×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-STM",
+      "category": "switch",
+      "manufacturer": null,
+      "series": null,
+      "name": "Stmívač",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "switch1",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 3×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SP-ZAL",
+      "category": "switch",
+      "manufacturer": null,
+      "series": null,
+      "name": "Žaluziový spínač",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "switch5",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "blind",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 4×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 4×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SV-STROP",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "Vývod pro svítidlo CYKY-J 3×1,5 (strop)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "lightOutlet3",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 3×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SV-STROP5",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "Vývod pro svítidlo CYKY-J 5×1,5 (strop)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "lightOutlet5",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 5×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 5×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SV-STENA",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "Vývod pro svítidlo na stěně CYKY-J 3×1,5",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "lightOutlet3",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 3×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SV-LED",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "Vývod pro LED pásek",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "cableOutlet",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 3×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-SV-DALI",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "Vývod pro svítidlo DALI CYKY-J 5×1,5",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "lightOutlet5",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 5×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 5×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-PIR",
+      "category": "other",
+      "manufacturer": null,
+      "series": null,
+      "name": "Stropní PIR čidlo pohybu 360°",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "pir",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": [
+            "CYKY-J 3×1,5"
+          ]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-PP-SPOR",
+      "category": "fixedOutlet",
+      "manufacturer": null,
+      "series": null,
+      "name": "Vývod sporák / varná deska 400 V",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "cableOutlet",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -850,12 +730,12 @@
     {
       "code": "GEN-PP-TROUBA",
       "category": "fixedOutlet",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
-      "name": "Přívod trouba",
+      "name": "Vývod trouba",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "cableOutlet",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -881,12 +761,12 @@
     {
       "code": "GEN-PP-MYCKA",
       "category": "fixedOutlet",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
-      "name": "Přívod myčka",
+      "name": "Vývod myčka",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "cableOutlet",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -912,12 +792,12 @@
     {
       "code": "GEN-PP-BOJLER",
       "category": "fixedOutlet",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
-      "name": "Přívod bojler",
+      "name": "Vývod bojler",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "cableOutlet",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -943,12 +823,12 @@
     {
       "code": "GEN-PP-TC",
       "category": "fixedOutlet",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
-      "name": "Přívod tepelné čerpadlo",
+      "name": "Vývod tepelné čerpadlo",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "cableOutlet",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -974,12 +854,12 @@
     {
       "code": "GEN-PP-WALLBOX",
       "category": "fixedOutlet",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
-      "name": "Přívod wallbox",
+      "name": "Vývod wallbox",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "cableOutlet",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -1003,54 +883,23 @@
       "datasheetUrl": null
     },
     {
-      "code": "GEN-SV-STROP",
-      "category": "luminaire",
-      "manufacturer": "Obecný",
+      "code": "GEN-VYVOD",
+      "category": "fixedOutlet",
+      "manufacturer": null,
       "series": null,
-      "name": "Svítidlo stropní",
+      "name": "Kabelový vývod, kabelový prostup",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
-      "mounting": "ceiling",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "GEN-SV-STENA",
-      "category": "luminaire",
-      "manufacturer": "Obecný",
-      "series": null,
-      "name": "Svítidlo nástěnné",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
+      "symbol": "cableOutlet",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
       "boxType": null,
       "electrical": {
         "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
+        "phases": null,
+        "circuitKind": "fixed",
+        "ownCircuit": null,
         "rcdRequired": null
       },
       "knx": null,
@@ -1058,83 +907,21 @@
         {
           "type": "power",
           "cores": null,
-          "cableTypes": ["CYKY-J 3×1,5"]
+          "cableTypes": []
         }
       ],
-      "defaultCable": "CYKY-J 3×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "GEN-SV-LED",
-      "category": "luminaire",
-      "manufacturer": "Obecný",
-      "series": null,
-      "name": "LED pásek + zdroj",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "ceiling",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 3×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 3×1,5",
-      "datasheetUrl": null
-    },
-    {
-      "code": "GEN-SV-DALI",
-      "category": "luminaire",
-      "manufacturer": "Obecný",
-      "series": null,
-      "name": "Svítidlo DALI",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "ceiling",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": {
-        "powerW": null,
-        "phases": 1,
-        "circuitKind": "lighting",
-        "ownCircuit": false,
-        "rcdRequired": null
-      },
-      "knx": null,
-      "ports": [
-        {
-          "type": "power",
-          "cores": null,
-          "cableTypes": ["CYKY-J 5×1,5"]
-        }
-      ],
-      "defaultCable": "CYKY-J 5×1,5",
+      "defaultCable": null,
       "datasheetUrl": null
     },
     {
       "code": "GEN-ZAL-MOTOR",
       "category": "blind",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
       "name": "Motor žaluzie / rolety 230 V",
       "orderCode": null,
       "priceCzk": null,
-      "symbol": null,
+      "symbol": "motor",
       "mounting": "wall",
       "defaultHeightMm": null,
       "frameSlots": 1,
@@ -1151,7 +938,9 @@
         {
           "type": "power",
           "cores": null,
-          "cableTypes": ["CYKY-J 4×1,5"]
+          "cableTypes": [
+            "CYKY-J 4×1,5"
+          ]
         }
       ],
       "defaultCable": "CYKY-J 4×1,5",
@@ -1160,7 +949,7 @@
     {
       "code": "GEN-OKNO-KONTAKT",
       "category": "windowContact",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
       "name": "Okenní magnetický kontakt",
       "orderCode": null,
@@ -1183,9 +972,66 @@
       "datasheetUrl": null
     },
     {
+      "code": "GEN-RZV",
+      "category": "other",
+      "manufacturer": null,
+      "series": null,
+      "name": "Rozvaděč pod omítku",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "board",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "ports": [],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-MET",
+      "category": "other",
+      "manufacturer": null,
+      "series": null,
+      "name": "Svorkovnice ochranného pospojování MET (HOP)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "met",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "ports": [],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-POSP",
+      "category": "other",
+      "manufacturer": null,
+      "series": null,
+      "name": "Vývod pro ochranné pospojování CYA 6",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "bonding",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "ports": [],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
       "code": "GEN-ZVONEK",
       "category": "other",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
       "name": "Zvonek",
       "orderCode": null,
@@ -1204,7 +1050,7 @@
     {
       "code": "GEN-KOUR",
       "category": "other",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
       "name": "Kouřový hlásič",
       "orderCode": null,
@@ -1223,7 +1069,7 @@
     {
       "code": "GEN-KRAB-ODB",
       "category": "other",
-      "manufacturer": "Obecný",
+      "manufacturer": null,
       "series": null,
       "name": "Odbočná krabice",
       "orderCode": null,
@@ -1240,9 +1086,9 @@
       "datasheetUrl": null
     },
     {
-      "code": "JUNG-KNX-TL1",
+      "code": "GEN-KNX-TL1",
       "category": "knxPushbutton",
-      "manufacturer": "Jung",
+      "manufacturer": null,
       "series": null,
       "name": "KNX tlačítko 1násobné",
       "orderCode": null,
@@ -1261,16 +1107,18 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "JUNG-KNX-TL2",
+      "code": "GEN-KNX-TL2",
       "category": "knxPushbutton",
-      "manufacturer": "Jung",
+      "manufacturer": null,
       "series": null,
       "name": "KNX tlačítko 2násobné",
       "orderCode": null,
@@ -1289,16 +1137,18 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "JUNG-KNX-TL4",
+      "code": "GEN-KNX-TL4",
       "category": "knxPushbutton",
-      "manufacturer": "Jung",
+      "manufacturer": null,
       "series": null,
       "name": "KNX tlačítko 4násobné",
       "orderCode": null,
@@ -1317,16 +1167,18 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "JUNG-KNX-TL8",
+      "code": "GEN-KNX-TL8",
       "category": "knxPushbutton",
-      "manufacturer": "Jung",
+      "manufacturer": null,
       "series": null,
       "name": "KNX tlačítko 8násobné",
       "orderCode": null,
@@ -1345,18 +1197,20 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "JUNG-KNX-TERM",
+      "code": "GEN-KNX-TERM",
       "category": "knxPushbutton",
-      "manufacturer": "Jung",
+      "manufacturer": null,
       "series": null,
-      "name": "KNX termostat",
+      "name": "KNX tlačítko s termostatem",
       "orderCode": null,
       "priceCzk": null,
       "symbol": null,
@@ -1373,44 +1227,18 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "MDT-KNX-TL4",
+      "code": "GEN-KNX-DISP",
       "category": "knxPushbutton",
-      "manufacturer": "MDT",
-      "series": null,
-      "name": "KNX tlačítko 4násobné",
-      "orderCode": null,
-      "priceCzk": null,
-      "symbol": null,
-      "mounting": "wall",
-      "defaultHeightMm": null,
-      "frameSlots": 1,
-      "boxType": null,
-      "electrical": null,
-      "knx": {
-        "busCurrentMa": null,
-        "channels": 4
-      },
-      "ports": [
-        {
-          "type": "knx",
-          "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
-        }
-      ],
-      "defaultCable": "J-Y(St)Y 2×2×0,8",
-      "datasheetUrl": null
-    },
-    {
-      "code": "MDT-KNX-DISP",
-      "category": "knxPushbutton",
-      "manufacturer": "MDT",
+      "manufacturer": null,
       "series": null,
       "name": "KNX dotykový panel s displejem",
       "orderCode": null,
@@ -1429,16 +1257,18 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "MDT-KNX-PIR",
+      "code": "GEN-KNX-PIR",
       "category": "knxSensor",
-      "manufacturer": "MDT",
+      "manufacturer": null,
       "series": null,
       "name": "KNX detektor pohybu (PIR)",
       "orderCode": null,
@@ -1457,16 +1287,18 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "MDT-KNX-PRIT",
+      "code": "GEN-KNX-PRIT",
       "category": "knxSensor",
-      "manufacturer": "MDT",
+      "manufacturer": null,
       "series": null,
       "name": "KNX detektor přítomnosti",
       "orderCode": null,
@@ -1485,16 +1317,18 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "MDT-KNX-TEP",
+      "code": "GEN-KNX-TEP",
       "category": "knxSensor",
-      "manufacturer": "MDT",
+      "manufacturer": null,
       "series": null,
       "name": "KNX čidlo teploty",
       "orderCode": null,
@@ -1513,16 +1347,18 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "MDT-KNX-CO2",
+      "code": "GEN-KNX-CO2",
       "category": "knxSensor",
-      "manufacturer": "MDT",
+      "manufacturer": null,
       "series": null,
       "name": "KNX čidlo CO2 a vlhkosti",
       "orderCode": null,
@@ -1541,16 +1377,18 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
     },
     {
-      "code": "MDT-KNX-METEO",
+      "code": "GEN-KNX-METEO",
       "category": "knxSensor",
-      "manufacturer": "MDT",
+      "manufacturer": null,
       "series": null,
       "name": "KNX meteostanice",
       "orderCode": null,
@@ -1569,7 +1407,9 @@
         {
           "type": "knx",
           "cores": 4,
-          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+          "cableTypes": [
+            "J-Y(St)Y 2×2×0,8"
+          ]
         }
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CATALOG_CZ, mergeCatalog } from './default';
+import { DEFAULT_CATALOG_CZ, LEGACY_CATALOG_CODES, mergeCatalog } from './default';
 import { CATALOG_CATEGORIES, catalogItemSchema, catalogSchema, framePitchMm } from './schema';
 import { detectDelimiter, importCatalogCsv, parseCsv } from './csv';
 
@@ -41,8 +41,37 @@ describe('C1: výchozí katalog CZ', () => {
     expect(DEFAULT_CATALOG_CZ.market).toBe('CZ');
     const cats = new Set(DEFAULT_CATALOG_CZ.items.map((i) => i.category));
     for (const c of CATALOG_CATEGORIES) expect(cats, c).toContain(c);
-    const makers = new Set(DEFAULT_CATALOG_CZ.items.map((i) => i.manufacturer));
-    for (const m of ['Schneider Electric', 'Legrand', 'Jung', 'MDT']) expect(makers).toContain(m);
+    // jen obecné typy prvků: bez výrobců a řad
+    for (const i of DEFAULT_CATALOG_CZ.items) {
+      expect(i.manufacturer, i.code).toBeNull();
+      expect(i.series, i.code).toBeNull();
+    }
+    expect(DEFAULT_CATALOG_CZ.series).toEqual([]);
+  });
+
+  it('značky z legendy výkresu u zásuvek, spínačů a vývodů', () => {
+    const sym = (code: string) => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code)!.symbol;
+    expect(sym('GEN-ZAS-1')).toBe('socket');
+    expect(sym('GEN-ZAS-2')).toBe('socket2');
+    expect(sym('GEN-ZAS-IP44')).toBe('socketIp44');
+    expect(sym('GEN-ZAS400-16')).toBe('socket400');
+    expect(['GEN-SP-1', 'GEN-SP-5', 'GEN-SP-6', 'GEN-SP-7'].map(sym)).toEqual([
+      'switch1',
+      'switch5',
+      'switch6',
+      'switch7',
+    ]);
+    expect(sym('GEN-SV-STROP')).toBe('lightOutlet3');
+    expect(sym('GEN-PP-WALLBOX')).toBe('cableOutlet');
+  });
+
+  it('staré kódy podle výrobců ukazují na existující obecnou položku', () => {
+    const codes = new Set(DEFAULT_CATALOG_CZ.items.map((i) => i.code));
+    for (const [old, code] of Object.entries(LEGACY_CATALOG_CODES)) {
+      expect(codes.has(code), `${old} → ${code}`).toBe(true);
+      expect(codes.has(old), old).toBe(false);
+    }
+    expect(LEGACY_CATALOG_CODES['SU-ZAS-1']).toBe('GEN-ZAS-1');
   });
 
   it('objednací kódy a ceny nevymýšlí (null, doplní CSV)', () => {
@@ -55,19 +84,20 @@ describe('C1: výchozí katalog CZ', () => {
   it('výchozí kabely podle tabulky Modulu 2', () => {
     const cable = (code: string) =>
       DEFAULT_CATALOG_CZ.items.find((i) => i.code === code)!.defaultCable;
-    expect(cable('SU-ZAS-1')).toBe('CYKY-J 3×2,5');
+    expect(cable('GEN-ZAS-1')).toBe('CYKY-J 3×2,5');
     expect(cable('GEN-ZAS400-32')).toBe('CYKY-J 5×6');
     expect(cable('GEN-ZAL-MOTOR')).toBe('CYKY-J 4×1,5');
-    expect(cable('MDT-KNX-PIR')).toBe('J-Y(St)Y 2×2×0,8');
+    expect(cable('GEN-KNX-PIR')).toBe('J-Y(St)Y 2×2×0,8');
   });
 
   it('rozteč rámečku z řady, jinak 71 mm; vlastní položka nahradí položku trhu', () => {
-    const unica = DEFAULT_CATALOG_CZ.items.find((i) => i.code === 'SU-ZAS-1')!;
-    const legrand = DEFAULT_CATALOG_CZ.items.find((i) => i.code === 'LG-ZAS-1')!;
-    expect(framePitchMm(DEFAULT_CATALOG_CZ, unica)).toBe(71);
-    expect(framePitchMm({ series: [] }, legrand)).toBe(71);
-    const merged = mergeCatalog(DEFAULT_CATALOG_CZ, [{ ...unica, orderCode: 'MGU3.037.18' }]);
-    expect(merged.items.find((i) => i.code === 'SU-ZAS-1')!.orderCode).toBe('MGU3.037.18');
+    const zas = DEFAULT_CATALOG_CZ.items.find((i) => i.code === 'GEN-ZAS-1')!;
+    expect(framePitchMm(DEFAULT_CATALOG_CZ, zas)).toBe(71);
+    const own = { ...zas, manufacturer: 'V', series: 'R', code: 'V-1' };
+    const series = [{ manufacturer: 'V', name: 'R', framePitchMm: 80, maxFrameSlots: 4 }];
+    expect(framePitchMm({ series }, own)).toBe(80);
+    const merged = mergeCatalog(DEFAULT_CATALOG_CZ, [{ ...zas, orderCode: 'MGU3.037.18' }]);
+    expect(merged.items.find((i) => i.code === 'GEN-ZAS-1')!.orderCode).toBe('MGU3.037.18');
     expect(merged.items).toHaveLength(DEFAULT_CATALOG_CZ.items.length);
   });
 });
@@ -113,7 +143,6 @@ describe('C2: import CSV', () => {
   it('chybějící povinný sloupec a prázdný soubor', () => {
     expect(importCatalogCsv('code,name\nA,B').errors).toEqual([
       { line: 1, column: 'category', message: 'Chybí povinný sloupec.' },
-      { line: 1, column: 'manufacturer', message: 'Chybí povinný sloupec.' },
       { line: 1, column: 'mounting', message: 'Chybí povinný sloupec.' },
     ]);
     expect(importCatalogCsv('').errors).toHaveLength(1);

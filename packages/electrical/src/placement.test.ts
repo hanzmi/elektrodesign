@@ -17,7 +17,7 @@ import {
   updateWall,
 } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
-import { billOfMaterials } from './bom';
+import { billOfMaterials, projectCatalogItems } from './bom';
 import { defaultHeightMm, frameJoinRule, proposeDevicePlacement } from './placement';
 
 const item = (code: string): CatalogItem => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code)!;
@@ -84,22 +84,22 @@ const place = (s: ReturnType<typeof setup>, code: string, x: number, y: number) 
 describe('vložení prvku z katalogu (C3, C4, C6)', () => {
   it('zásuvka na líc s výškou 300, spínač 1 200, ostatní bez výšky (TODO)', () => {
     const s = setup();
-    const r = proposeDevicePlacement(s.p, s.floorId, item('SU-ZAS-1'), { x: 1000, y: 250 }, 300);
+    const r = proposeDevicePlacement(s.p, s.floorId, item('GEN-ZAS-1'), { x: 1000, y: 250 }, 300);
     expect(r).toMatchObject({
       ok: true,
       mounting: 'wall',
       heightMm: 300,
       placement: { kind: 'wall', wallId: s.top.id, side: 'right' },
     });
-    expect(defaultHeightMm(s.p, item('SU-VYP-1'))).toBe(1200);
-    expect(defaultHeightMm(s.p, item('MDT-KNX-TEP'))).toBeNull();
+    expect(defaultHeightMm(s.p, item('GEN-SP-1'))).toBe(1200);
+    expect(defaultHeightMm(s.p, item('GEN-KNX-TEP'))).toBeNull();
     expect(defaultHeightMm(s.p, item('GEN-SV-STROP'))).toBeNull();
   });
 
   it('nástěnný prvek daleko od stěny se odmítne, stropní padne volně', () => {
     const s = setup();
     expect(
-      proposeDevicePlacement(s.p, s.floorId, item('SU-ZAS-1'), { x: 2000, y: 1500 }, 300),
+      proposeDevicePlacement(s.p, s.floorId, item('GEN-ZAS-1'), { x: 2000, y: 1500 }, 300),
     ).toEqual({ ok: false, reason: 'noWall' });
     expect(
       proposeDevicePlacement(s.p, s.floorId, item('GEN-SV-STROP'), { x: 2000, y: 1500 }, 300),
@@ -139,9 +139,9 @@ describe('vložení prvku z katalogu (C3, C4, C6)', () => {
 describe('C8: soupis prvků', () => {
   it('počty položek, rámečky a krabice (SDK stěna má krabici do SDK)', () => {
     const s = setup();
-    const a = place(s, 'SU-ZAS-1', 1000, 200);
-    const b = place(s, 'SU-ZAS-1', 1100, 200);
-    place(s, 'SU-VYP-1', 500, 200);
+    const a = place(s, 'GEN-ZAS-1', 1000, 200);
+    const b = place(s, 'GEN-ZAS-1', 1100, 200);
+    place(s, 'GEN-SP-1', 500, 200);
     place(s, 'GEN-SV-STROP', 2000, 1500);
     s.run(createAssembly({ deviceIds: [a, b], orientation: 'horizontal', pitchMm: 71 }));
     // levá stěna je SDK
@@ -149,14 +149,14 @@ describe('C8: soupis prvků', () => {
       (w) => s.p.wallNodes[w.startNode]!.x === 0 && s.p.wallNodes[w.endNode]!.x === 0,
     )!;
     s.run(updateWall({ id: left.id, type: 'drywall' }));
-    place(s, 'LG-ZAS-1', 200, 1500);
+    place(s, 'GEN-ZAS-2', 200, 1500);
     // vlastní položka z CSV a neznámý kód
     s.run(
       saveCatalogItems({
-        items: [{ ...item('SU-ZAS-1'), code: 'X-1', name: 'Vlastní zásuvka', orderCode: 'ABC' }],
+        items: [{ ...item('GEN-ZAS-1'), code: 'X-1', name: 'Vlastní zásuvka', orderCode: 'ABC' }],
       }),
     );
-    place(s, 'SU-ZAS-1', 3000, 2900);
+    place(s, 'GEN-ZAS-1', 3000, 2900);
     s.run(
       placeDevice({
         floorId: s.floorId,
@@ -179,9 +179,9 @@ describe('C8: soupis prvků', () => {
     const bom = billOfMaterials(s.p, DEFAULT_CATALOG_CZ);
     expect(bom.devices.map((r) => [r.code, r.count, r.item?.orderCode ?? null])).toEqual([
       ['X-1', 1, 'ABC'],
-      ['LG-ZAS-1', 1, null],
-      ['SU-ZAS-1', 3, null],
-      ['SU-VYP-1', 1, null],
+      ['GEN-ZAS-2', 1, null],
+      ['GEN-ZAS-1', 3, null],
+      ['GEN-SP-1', 1, null],
       ['GEN-SV-STROP', 1, null],
       ['NEZNAMY', 1, null],
     ]);
@@ -190,8 +190,8 @@ describe('C8: soupis prvků', () => {
       {
         slots: 2,
         orientation: 'horizontal',
-        manufacturer: 'Schneider Electric',
-        series: 'Nová Unica',
+        manufacturer: null,
+        series: null,
         count: 1,
       },
     ]);
@@ -209,32 +209,50 @@ describe('C8: soupis prvků', () => {
 
 describe('slučování do rámečku: co se smí spojit', () => {
   const cat = DEFAULT_CATALOG_CZ;
-  it('zásuvka a vypínač stejné řady: rozteč a počet míst z řady', () => {
-    expect(frameJoinRule(cat, item('SU-VYP-1'), [item('SU-ZAS-1')])).toEqual({
+  const own = (code: string, series: string) => ({
+    ...item(code),
+    code: `V-${code}`,
+    manufacturer: 'V',
+    series,
+  });
+
+  it('obecná zásuvka a spínač: výchozí rozteč 71 mm a 5 míst; vlastní řada z katalogu', () => {
+    expect(frameJoinRule(cat, item('GEN-SP-1'), [item('GEN-ZAS-1'), item('GEN-OVL')])).toEqual({
       ok: true,
       pitchMm: 71,
       maxSlots: 5,
     });
-    // bez řady v katalogu: výchozí hodnoty
-    expect(frameJoinRule(cat, item('LG-VYP-1'), [item('LG-ZAS-2'), item('LG-TL')])).toMatchObject({
+    const series = [{ manufacturer: 'V', name: 'R', framePitchMm: 80, maxFrameSlots: 4 }];
+    expect(frameJoinRule({ series }, own('GEN-SP-1', 'R'), [own('GEN-ZAS-1', 'R')])).toEqual({
       ok: true,
-      maxSlots: 5,
+      pitchMm: 80,
+      maxSlots: 4,
     });
   });
 
   it('jiná řada nebo výrobce, svítidlo, přívod či strop se odmítne', () => {
-    expect(frameJoinRule(cat, item('LG-VYP-1'), [item('SU-ZAS-1')])).toEqual({
+    expect(frameJoinRule(cat, own('GEN-SP-1', 'R'), [item('GEN-ZAS-1')])).toEqual({
       ok: false,
       reason: 'series',
     });
-    expect(frameJoinRule(cat, item('MDT-KNX-TL4'), [item('JUNG-KNX-TL1')])).toMatchObject({
+    expect(frameJoinRule(cat, own('GEN-SP-1', 'R'), [own('GEN-ZAS-1', 'Q')])).toMatchObject({
       reason: 'series',
     });
-    for (const code of ['GEN-SV-STENA', 'GEN-PP-SPOR', 'GEN-ZAS400-16', 'MDT-KNX-PIR']) {
-      expect(frameJoinRule(cat, item(code), [item('SU-ZAS-1')]), code).toMatchObject({
+    for (const code of ['GEN-SV-STENA', 'GEN-PP-SPOR', 'GEN-ZAS400-16', 'GEN-KNX-PIR', 'GEN-RZV']) {
+      expect(frameJoinRule(cat, item(code), [item('GEN-ZAS-1')]), code).toMatchObject({
         reason: 'category',
       });
     }
-    expect(frameJoinRule(cat, item('SU-ZAS-1'), [])).toMatchObject({ ok: false });
+    expect(frameJoinRule(cat, item('GEN-ZAS-1'), [])).toMatchObject({ ok: false });
+  });
+});
+
+describe('projekt se starými kódy katalogu (podle výrobců)', () => {
+  it('starý kód se zobrazí jako obecná položka, v katalogu se ale nenabízí', () => {
+    const s = setup();
+    const map = projectCatalogItems(s.p, DEFAULT_CATALOG_CZ);
+    expect(map.get('SU-ZAS-1')).toMatchObject({ code: 'SU-ZAS-1', symbol: 'socket' });
+    expect(map.get('LG-VYP-6')).toMatchObject({ symbol: 'switch6', category: 'switch' });
+    expect(DEFAULT_CATALOG_CZ.items.some((i) => i.code === 'SU-ZAS-1')).toBe(false);
   });
 });

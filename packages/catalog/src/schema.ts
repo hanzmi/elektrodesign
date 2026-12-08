@@ -46,12 +46,13 @@ export type Port = z.infer<typeof portSchema>;
 export const catalogItemSchema = z.object({
   code: z.string().min(1),
   category: z.enum(CATALOG_CATEGORIES),
-  manufacturer: z.string().min(1),
+  /** Výrobce; výchozí katalog má jen obecné typy prvků bez výrobce (null). */
+  manufacturer: z.string().min(1).nullable().default(null),
   series: z.string().nullable().default(null),
   name: z.string().min(1),
   orderCode: z.string().nullable().default(null),
   priceCzk: nullableNumber.default(null),
-  /** Id 2D značky (vlastní SVG podle IEC 60617, M2 Q3); null = značka podle kategorie. */
+  /** Id 2D značky (česká výkresová praxe, viz DeviceLayer); null = značka podle kategorie. */
   symbol: z.string().nullable().default(null),
   mounting: z.enum(MOUNTINGS),
   /** Výška osy nad podlahou, mm; null = výchozí výška kategorie z nastavení projektu. */
