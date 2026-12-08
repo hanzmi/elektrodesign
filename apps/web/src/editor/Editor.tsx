@@ -153,6 +153,24 @@ export function Editor(props: {
     setView(fitView(pts, props.width, props.height));
     // jen na novou žádost, ne při každé změně plátna
   }, [fitRequest]);
+
+  // přiblížení na místo (kontrola návrhu): okolí bodů s rezervou, aby byl vidět i kontext
+  const focusRequest = useProjectStore((s) => s.focusRequest);
+  useEffect(() => {
+    if (!focusRequest || focusRequest.points.length === 0) return;
+    const pad = FOCUS_PAD_MM;
+    const pts = focusRequest.points.flatMap((p) => [
+      { x: p.x - pad, y: p.y - pad },
+      { x: p.x + pad, y: p.y + pad },
+    ]);
+    setView(
+      fitView(
+        pts.map((p) => localToWorld(p, placement)),
+        props.width,
+        props.height,
+      ),
+    );
+  }, [focusRequest]);
   const reference = useMemo(() => {
     if (tool !== 'align' || !floorId) return null;
     const other = project.floorOrder.find((f) => f !== floorId);
@@ -503,6 +521,7 @@ export function Editor(props: {
               const room = project.rooms[r.id]!;
               if (!r.polygon) return null;
               const sel = selection?.kind === 'room' && selection.id === r.id;
+              const pending = room.review === 'pending';
               const label = interiorPoint(r.polygon);
               return (
                 <Group key={r.id}>
@@ -510,8 +529,9 @@ export function Editor(props: {
                     points={r.polygon.flatMap((p) => [p.x, p.y])}
                     closed
                     fill={sel ? 'rgba(23,92,211,0.18)' : 'rgba(23,92,211,0.07)'}
-                    stroke={sel ? '#175cd3' : 'rgba(0,0,0,0)'}
+                    stroke={sel ? '#175cd3' : pending ? PENDING_COLOR : 'rgba(0,0,0,0)'}
                     strokeWidth={px(1.5)}
+                    dash={pending && !sel ? [px(6), px(4)] : []}
                     listening={selectable}
                     onClick={() => select({ kind: 'room', id: r.id })}
                   />
@@ -546,14 +566,16 @@ export function Editor(props: {
               if (!outline) return null;
               const sel = selection?.kind === 'wall' && selection.id === w.id;
               const auto = project.walls[w.id]!.origin === 'auto';
+              const pending = project.walls[w.id]!.review === 'pending';
               return (
                 <Line
                   key={w.id}
                   points={outline.flatMap((p) => [p.x, p.y])}
                   closed
                   fill={sel ? '#175cd3' : auto ? '#98a2b3' : '#475467'}
-                  stroke="#1d2939"
-                  strokeWidth={px(0.75)}
+                  stroke={pending && !sel ? PENDING_COLOR : '#1d2939'}
+                  strokeWidth={pending && !sel ? px(1.5) : px(0.75)}
+                  dash={pending && !sel ? [px(6), px(4)] : []}
                   listening={selectable}
                   onClick={() => select({ kind: 'wall', id: w.id })}
                   draggable={selectable}
@@ -992,6 +1014,11 @@ function roomLabel(room: Project['rooms'][Id], areaM2: number | null, t: TFuncti
   return head + area;
 }
 
+/** Návrh čekající na kontrolu (stěna, otvor, místnost z importu). */
+const PENDING_COLOR = '#dc6803';
+/** Rezerva kolem entity při přiblížení z kontroly návrhu (mm). */
+const FOCUS_PAD_MM = 1500;
+
 function OpeningShape(props: {
   project: Project;
   openingId: Id;
@@ -1015,7 +1042,8 @@ function OpeningShape(props: {
   const c = lerp(a, b, o.offsetMm / len);
   const half = o.widthMm / 2;
   const th = w.thicknessMm;
-  const color = props.selected ? '#175cd3' : '#1d2939';
+  const pending = props.project.openings[props.openingId]!.review === 'pending';
+  const color = props.selected ? '#175cd3' : pending ? PENDING_COLOR : '#1d2939';
   return (
     <Group
       name="opening"

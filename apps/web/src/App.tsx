@@ -13,6 +13,7 @@ import {
 } from './autosave';
 import { Editor } from './editor/Editor';
 import { FloorPanel, PropertiesPanel, ToolPanel } from './editor/Panels';
+import { ReviewPanel } from './editor/ReviewPanel';
 import { downloadBytes, projectFileName } from './file';
 import { newProject, useProjectStore } from './store';
 
@@ -216,6 +217,7 @@ export function App() {
           )}
         </div>
         <aside className="sidebar right">
+          <ReviewPanel />
           <PropertiesPanel />
           {message && (
             <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind}>

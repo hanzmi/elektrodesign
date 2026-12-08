@@ -420,6 +420,11 @@ export function ImportDialog(props: { onClose: () => void }) {
     );
     void saveProfileToLibrary(saved);
     setFloor(targetId);
+    // návrh čeká na kontrolu: panel se otevře sám i s varováními importu
+    useProjectStore.getState().openReview(
+      targetId,
+      proposal.warnings.map((w) => warningText(t, w)),
+    );
     // nové podlaží se vykreslí až po přepnutí; žádost o přizpůsobení pohledu pošleme potom
     setTimeout(requestFit, 0);
     props.onClose();

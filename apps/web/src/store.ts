@@ -4,6 +4,7 @@ import {
   CommandError,
   type Id,
   type OpeningKind,
+  type Point,
   type Project,
   History,
   addFloor,
@@ -48,6 +49,13 @@ interface ProjectStore {
   /** Žádost editoru o zobrazení celého půdorysu podlaží (např. po importu). */
   fitRequest: number;
   requestFit: () => void;
+  /** Žádost editoru o přiblížení na místo (body v souřadnicích podlaží), např. z kontroly návrhu. */
+  focusRequest: { n: number; points: Point[] } | null;
+  requestFocus: (points: Point[]) => void;
+  /** Panel „Ke kontrole“ a varování posledního importu (jen po dobu sezení). */
+  review: { open: boolean; floorId: Id | null; notes: string[] };
+  openReview: (floorId: Id, notes: string[]) => void;
+  setReviewOpen: (open: boolean) => void;
   dispatch: (command: Command, ctx?: CommandContext) => void;
   batch: (commands: Command[], label: string, ctx?: CommandContext) => void;
   undo: () => void;
@@ -113,6 +121,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     commandError: null,
     fitRequest: 0,
     requestFit: () => set((s) => ({ fitRequest: s.fitRequest + 1 })),
+    focusRequest: null,
+    requestFocus: (points) =>
+      set((s) => ({ focusRequest: { n: (s.focusRequest?.n ?? 0) + 1, points } })),
+    review: { open: false, floorId: null, notes: [] },
+    openReview: (floorId, notes) => set({ review: { open: true, floorId, notes } }),
+    setReviewOpen: (open) => set((s) => ({ review: { ...s.review, open } })),
     dispatch: (command, ctx = userCtx) => {
       guarded(() => get().history.execute(command, ctx));
     },
@@ -122,7 +136,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     undo: () => get().history.undo(),
     redo: () => get().history.redo(),
     replace: (project, assets = {}) => {
-      set({ assets, selection: null, floorId: project.floorOrder[0] ?? null, tool: 'select' });
+      set({
+        assets,
+        selection: null,
+        floorId: project.floorOrder[0] ?? null,
+        tool: 'select',
+        review: { open: false, floorId: null, notes: [] },
+      });
       get().history.reset(project);
     },
     addAsset: (name, bytes) => set((s) => ({ assets: { ...s.assets, [name]: bytes } })),

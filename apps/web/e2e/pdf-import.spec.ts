@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { makePdf } from '../../../packages/import/src/pdf/make-pdf';
-import { newProject } from './helpers';
+import { clickMm, newProject } from './helpers';
 
 /**
  * Syntetický výkres (žádná soukromá data): dům 6 × 4 m se zdivem 300 mm v měřítku 1 : 50
@@ -127,6 +127,61 @@ test.describe('import půdorysu z PDF', () => {
     await expect(dialog.getByTestId('import-profile-name')).toHaveValue('Allplan – projekce A');
     await expect(dialog.getByTestId('import-forked')).toBeHidden();
     await expect(dialog.getByLabel('Třída stylu 0.25|#a1d2cb|-|-|')).toHaveValue('');
+  });
+
+  test('kontrola návrhu po importu: seznam, přijetí a oprava do dvou akcí (A5)', async ({
+    page,
+  }) => {
+    await page.getByTestId('import-open').click();
+    const dialog = page.getByTestId('import-dialog');
+    await dialog.getByTestId('import-file').setInputFiles({
+      name: 'dum-test.pdf',
+      mimeType: 'application/pdf',
+      buffer: housePdf(),
+    });
+    await expect(dialog.getByTestId('import-summary')).toContainText(
+      'Stěn: 4, otvorů: 1, místností: 1',
+    );
+    await dialog.getByTestId('import-apply').click();
+
+    // panel se otevře sám: 4 stěny, dveře a místnost bez čísla (nejméně jistá nahoře)
+    const panel = page.getByTestId('review-panel');
+    await expect(panel).toContainText('Ke kontrole (6)');
+    const items = panel.getByTestId('review-item');
+    await expect(items).toHaveCount(6);
+    await expect(items.first()).toHaveAttribute('data-kind', 'room');
+    await expect(items.first()).toContainText('Místnost bez čísla');
+
+    // přijetí jedné položky (nezamyká, jen potvrdí)
+    await items.first().getByTestId('review-accept').click();
+    await expect(items).toHaveCount(5);
+
+    // špatný druh otvoru: akce 1 = klik na položku (vybere a přiblíží), akce 2 = volba druhu
+    await items.filter({ hasText: 'Dveře' }).locator('.review-pick').click();
+    await expect(page.getByTestId('properties')).toContainText('Otvor');
+    await page.getByTestId('properties').getByLabel('Druh otvoru').selectOption('window');
+    // ruční úprava návrh přijme
+    await expect(items).toHaveCount(4);
+
+    // položka stěny vybere stěnu
+    await items.first().locator('.review-pick').click();
+    await expect(page.getByTestId('properties')).toContainText('Stěna');
+
+    // chybná stěna: akce 1 = klik na stěnu v plánu (levá, osa x ≈ 680 mm), akce 2 = Delete
+    await clickMm(page, 680, 2530);
+    await expect(page.getByTestId('properties')).toContainText('Stěna');
+    await page.keyboard.press('Delete');
+    await expect(items).toHaveCount(3);
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3 · Otvory: 1');
+
+    // chybějící otvor: akce 1 = nástroj Otvor, akce 2 = klik na stěnu (horní, osa y ≈ 680 mm)
+    await page.getByRole('button', { name: 'Otvor', exact: true }).click();
+    await clickMm(page, 3500, 680);
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3 · Otvory: 2');
+
+    // zbytek přijmout naráz; panel zmizí, entity zůstanou automatické
+    await panel.getByTestId('review-accept-all').click();
+    await expect(panel).toBeHidden();
   });
 
   test('kóty nesedí na měřítko z razítka: varování a použití měřítka podle kót', async ({

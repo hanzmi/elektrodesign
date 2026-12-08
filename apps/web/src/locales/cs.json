@@ -52,6 +52,20 @@
     "setAsideDiscard": "Zahodit",
     "setAsideRestored": "Odložený projekt obnoven."
   },
+  "review": {
+    "title": "Ke kontrole ({{count}})",
+    "open": "Ke kontrole: {{count}}",
+    "hide": "Skrýt kontrolu návrhu",
+    "acceptAll": "Přijmout vše",
+    "confidence": "jistota {{pct}} %",
+    "accept": "Přijmout",
+    "wall": "Stěna {{thickness}} mm, {{type}}",
+    "opening": "{{kind}} {{code}}",
+    "room": "Místnost {{number}} {{name}}",
+    "roomUnnumbered": "Místnost bez čísla",
+    "hint": "Klik na položku ji vybere a přiblíží; chybný návrh smažete klávesou Delete, upravený se přijme sám.",
+    "done": "Vše přijato. Zbývají jen varování importu."
+  },
   "panel": {
     "tools": "Nástroje",
     "properties": "Vlastnosti",
