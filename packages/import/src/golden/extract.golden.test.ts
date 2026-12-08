@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractPdfPage } from '../pdf/extract';
+import { detectScale } from '../pdf/scale';
 import { hasDum01, readDum01 } from './dum01';
 
 /** Počty podle sondy nad d.1_04_pudorys.pdf (docs/plan/M1b.md, sekce 2). */
@@ -23,5 +24,12 @@ describe.skipIf(!hasDum01)('golden: extrakce půdorysu dum-01', () => {
     expect(new Set(page.paths.map((p) => p.style.layer).filter(Boolean)).size).toBe(9);
     expect(page.texts.length).toBeGreaterThanOrEqual(636);
     expect(ms).toBeLessThan(3000);
+  });
+});
+
+describe.skipIf(!hasDum01)('golden: měřítko dum-01', () => {
+  it('z razítka 1 : 50', async () => {
+    const page = await extractPdfPage(readDum01());
+    expect(detectScale(page.texts)).toMatchObject({ denominator: 50, labelled: true });
   });
 });
