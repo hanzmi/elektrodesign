@@ -366,6 +366,16 @@ describe('C7: návrh žaluzií z kódů r.xx', () => {
       placement: { kind: 'opening', openingId: w1, alongMm: 0, side: 'right' },
     });
     expect(JSON.parse(devs[0]!.reason!)).toEqual({ entity: 'blind', blindCode: 'r.02' });
+    s.run(
+      proposeBlinds({
+        floorId: s.floorId,
+        catalogCode: 'JINY',
+        reasons: { 'r.02': 'Žaluzie r.02 u okna' },
+      }),
+      s.auto,
+    );
+    expect(Object.values(s.p.devices).at(-1)!.reason).toBe('Žaluzie r.02 u okna');
+    s.run(removeDevice({ id: Object.keys(s.p.devices).at(-1) as Id }));
     expect(pose(s.p, devs[0]!.id)).toMatchObject({ x: 1000, y: 100 });
     // opakovaný návrh nic nezdvojí
     s.run(proposeBlinds({ floorId: s.floorId, catalogCode: 'GEN-ZAL-MOTOR' }), s.auto);

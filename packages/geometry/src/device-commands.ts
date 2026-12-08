@@ -320,45 +320,48 @@ function interiorSide(project: Project, wallId: Id, offsetMm: number): 'left' | 
  * líci, výška nad oknem (parapet + výška okna), ke kontrole. Okno, u kterého už prvek s tímto
  * kódem katalogu je, se přeskočí – opakovaný návrh nic nezdvojí ani nepřepíše.
  */
-export const proposeBlinds = defineCommand<{ floorId: Id; catalogCode: string }>(
-  'device.proposeBlinds',
-  (d, { floorId, catalogCode }, ctx) => {
-    if (!d.floors[floorId]) throw new CommandError(`Podlaží ${floorId} neexistuje.`);
-    const has = new Set(
-      Object.values(d.devices).flatMap((v) =>
-        v.catalogCode === catalogCode && v.placement.kind === 'opening'
-          ? [v.placement.openingId]
-          : [],
-      ),
-    );
-    const openings = Object.values(d.openings)
-      .filter((o) => o.blindCode && d.walls[o.wallId]?.floorId === floorId && !has.has(o.id))
-      .sort((p, q) => (p.id < q.id ? -1 : 1));
-    for (const o of openings) {
-      insertDevice(
-        d,
-        {
-          floorId,
-          catalogCode,
-          placement: {
-            kind: 'opening',
-            openingId: o.id,
-            alongMm: 0,
-            side: interiorSide(d as Project, o.wallId, o.offsetMm),
-          },
-          mounting: 'wall',
-          heightMm: o.sillMm + o.heightMm,
-          label: o.blindCode!,
-          origin: 'auto',
-          confidence: 0.9,
-          reason: JSON.stringify({ entity: 'blind', blindCode: o.blindCode }),
-          review: 'pending',
+export const proposeBlinds = defineCommand<{
+  floorId: Id;
+  catalogCode: string;
+  /** Text důvodu podle kódu žaluzie (UI ho dodá přeložený); bez něj JSON s kódem. */
+  reasons?: Record<string, string>;
+}>('device.proposeBlinds', (d, { floorId, catalogCode, reasons }, ctx) => {
+  if (!d.floors[floorId]) throw new CommandError(`Podlaží ${floorId} neexistuje.`);
+  const has = new Set(
+    Object.values(d.devices).flatMap((v) =>
+      v.catalogCode === catalogCode && v.placement.kind === 'opening'
+        ? [v.placement.openingId]
+        : [],
+    ),
+  );
+  const openings = Object.values(d.openings)
+    .filter((o) => o.blindCode && d.walls[o.wallId]?.floorId === floorId && !has.has(o.id))
+    .sort((p, q) => (p.id < q.id ? -1 : 1));
+  for (const o of openings) {
+    insertDevice(
+      d,
+      {
+        floorId,
+        catalogCode,
+        placement: {
+          kind: 'opening',
+          openingId: o.id,
+          alongMm: 0,
+          side: interiorSide(d as Project, o.wallId, o.offsetMm),
         },
-        ctx,
-      );
-    }
-  },
-);
+        mounting: 'wall',
+        heightMm: o.sillMm + o.heightMm,
+        label: o.blindCode!,
+        origin: 'auto',
+        confidence: 0.9,
+        reason:
+          reasons?.[o.blindCode!] ?? JSON.stringify({ entity: 'blind', blindCode: o.blindCode }),
+        review: 'pending',
+      },
+      ctx,
+    );
+  }
+});
 
 // ---------------------------------------------------------------- vlastní položky katalogu
 
