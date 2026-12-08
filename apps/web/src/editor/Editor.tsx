@@ -154,6 +154,12 @@ export function Editor(props: {
   };
 
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    // pravé tlačítko během kreslení stěn ukončí lomenou čáru (zadané úseky zůstanou)
+    if (e.evt.button === 2 && tool === 'wall' && draft.length > 0) {
+      e.evt.preventDefault();
+      finishWalls(false);
+      return;
+    }
     // posun pohledu: prostřední / pravé tlačítko, nebo mezerník + levé
     if (e.evt.button === 1 || e.evt.button === 2) {
       e.evt.preventDefault();

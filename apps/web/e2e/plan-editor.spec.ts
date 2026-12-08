@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, drawTwoRooms, newProject } from './helpers';
+import { clickMm, drawPolyline, drawTwoRooms, newProject, screen } from './helpers';
 
 test.describe('editor půdorysu', () => {
   test.beforeEach(async ({ page }) => newProject(page));
@@ -23,6 +23,22 @@ test.describe('editor půdorysu', () => {
     await expect(page.getByLabel('Název', { exact: true })).toHaveValue('');
     await page.keyboard.press('Control+y');
     await expect(page.getByLabel('Název', { exact: true })).toHaveValue('Zádveří');
+  });
+
+  test('pravé tlačítko ukončí kreslení stěn a zadané úseky zůstanou', async ({ page }) => {
+    await page.getByRole('button', { name: 'Stěna', exact: true }).click();
+    await clickMm(page, 0, 0);
+    await clickMm(page, 3000, 0);
+    await clickMm(page, 3000, 2000);
+    const p = await screen(page, 2000, 3000);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 2');
+    // další levý klik začne novou lomenou čáru, ne pokračování té předchozí
+    await clickMm(page, 0, 3000);
+    await clickMm(page, 1000, 3000);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3');
   });
 
   test('ruční místnost jako polygon', async ({ page }) => {
