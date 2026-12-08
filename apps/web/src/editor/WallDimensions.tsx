@@ -1,5 +1,5 @@
 import type { Id, Point, Project } from '@ed/core';
-import { add, normalize, scale, sub, wallFaceDimensions } from '@ed/geometry';
+import { type FaceSpan, add, normalize, scale, sub, wallFaceDimensions } from '@ed/geometry';
 import { Group, Line, Text } from 'react-konva';
 
 const COLORS = { interior: '#175cd3', exterior: '#344054' };
@@ -14,13 +14,16 @@ export function WallDimensions(props: {
   wallId: Id;
   isInside: (p: Point) => boolean;
   px: (n: number) => number;
+  /** Kóty jde přepsat kliknutím na hodnotu (ne během tažení). */
+  editable: boolean;
+  onEdit: (span: FaceSpan, at: Point) => void;
 }) {
   const { px } = props;
   const dims = wallFaceDimensions(props.project, props.floorId, props.wallId, props.isInside);
   if (!dims) return null;
   const flat = (...ps: Point[]) => ps.flatMap((p) => [p.x, p.y]);
   return (
-    <Group listening={false}>
+    <Group listening={props.editable}>
       {dims.sides.flatMap((side) =>
         side.spans
           .filter((s) => s.lengthMm > 0.5)
@@ -47,15 +50,17 @@ export function WallDimensions(props: {
                     points={flat(p, add(p, scale(side.normal, px(side.interior ? 20 : 30))))}
                     stroke={color}
                     strokeWidth={px(0.6)}
+                    listening={false}
                   />
                 ))}
-                <Line points={flat(p1, p2)} stroke={color} strokeWidth={px(1)} />
+                <Line points={flat(p1, p2)} stroke={color} strokeWidth={px(1)} listening={false} />
                 {[p1, p2].map((p, k) => (
                   <Line
                     key={`t${k}`}
                     points={flat(sub(p, tick), add(p, tick))}
                     stroke={color}
                     strokeWidth={px(1.5)}
+                    listening={false}
                   />
                 ))}
                 <Text
@@ -70,6 +75,18 @@ export function WallDimensions(props: {
                   fontSize={px(12)}
                   fontStyle="bold"
                   fill={color}
+                  onMouseEnter={(e) => {
+                    const st = e.target.getStage();
+                    if (st) st.container().style.cursor = 'text';
+                  }}
+                  onMouseLeave={(e) => {
+                    const st = e.target.getStage();
+                    if (st) st.container().style.cursor = '';
+                  }}
+                  onClick={(e) => {
+                    e.cancelBubble = true;
+                    props.onEdit(s, textAt);
+                  }}
                 />
               </Group>
             );

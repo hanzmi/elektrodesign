@@ -24,6 +24,7 @@ import {
   resizeOpeningEdge,
   STANDARD_OPENING_WIDTHS_MM,
   resolveFloorRooms,
+  resizeFaceSpan,
   roomAt,
   straightRun,
   snapPoint,
@@ -111,11 +112,11 @@ export function Editor(props: {
     offsetMm: number;
     widthMm: number;
   } | null>(null);
+  /** Rozpracovaný zápis do kóty: pole nad plátnem a co se s hodnotou stane. */
   const [editDim, setEditDim] = useState<{
-    openingId: Id;
-    side: ClearanceSide;
     screen: Point;
     value: string;
+    apply: (valueMm: number) => void;
   } | null>(null);
   const panning = useRef<{ start: Point; view: View } | null>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -210,15 +211,25 @@ export function Editor(props: {
     if (!editDim) return;
     setEditDim(null);
     const value = Number(editDim.value.replace(',', '.'));
-    const o = project.openings[editDim.openingId];
-    const c = openingClearance(project, editDim.openingId);
-    if (!o || !c || !Number.isFinite(value)) return;
-    const offsetMm = offsetForClearance({
-      ...c,
-      widthMm: o.widthMm,
-      side: editDim.side,
-      valueMm: value,
+    if (Number.isFinite(value)) editDim.apply(value);
+  };
+
+  /** Otevře pole pro zápis kóty na místě `at` (souřadnice podlaží). */
+  const openDimensionEdit = (at: Point, valueMm: number, apply: (v: number) => void) => {
+    const w = localToWorld(at, placement);
+    setEditDim({
+      screen: { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale },
+      value: String(Math.round(valueMm)),
+      apply,
     });
+  };
+
+  /** Zadaný odstup otvoru od líce stěny: posune otvor. */
+  const applyClearance = (openingId: Id, side: ClearanceSide, value: number) => {
+    const o = project.openings[openingId];
+    const c = openingClearance(project, openingId);
+    if (!o || !c) return;
+    const offsetMm = offsetForClearance({ ...c, widthMm: o.widthMm, side, valueMm: value });
     if (offsetMm !== o.offsetMm) dispatch(updateOpening({ id: o.id, offsetMm }));
   };
 
@@ -678,6 +689,13 @@ export function Editor(props: {
                     plan.rooms.detected.some((r) => pointInPolygon(p, r.axisPolygon))
                   }
                   px={px}
+                  editable={!dragWall}
+                  onEdit={(span, at) =>
+                    openDimensionEdit(at, span.lengthMm, (v) => {
+                      const cmd = resizeFaceSpan(project, id, span, v);
+                      if (cmd) dispatch(cmd);
+                    })
+                  }
                 />
               ))}
 
@@ -693,15 +711,9 @@ export function Editor(props: {
                   openingId={id}
                   override={dragOpening?.id === id ? dragOpening : null}
                   px={px}
-                  onEdit={(side, at, valueMm) => {
-                    const w = localToWorld(at, placement);
-                    setEditDim({
-                      openingId: id,
-                      side,
-                      screen: { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale },
-                      value: String(Math.round(valueMm)),
-                    });
-                  }}
+                  onEdit={(side, at, valueMm) =>
+                    openDimensionEdit(at, valueMm, (v) => applyClearance(id, side, v))
+                  }
                 />
               );
             })()}

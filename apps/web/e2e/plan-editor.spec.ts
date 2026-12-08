@@ -95,6 +95,41 @@ test.describe('editor půdorysu', () => {
     await expect(page.getByTestId('room-area')).toHaveText('10,64 m²');
   });
 
+  test('vnitřní a venkovní kóta stěny jde přepsat', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 1000],
+        [4000, 1000],
+        [4000, 4000],
+        [0, 4000],
+      ],
+      true,
+    );
+    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 2000, 1000);
+    const scale = Number(await page.getByTestId('editor').getAttribute('data-scale'));
+    const input = page.getByTestId('dimension-input');
+
+    // venkovní kóta je nad stěnou (35 px od líce), vnitřní pod ní (25 px)
+    await clickMm(page, 2000, 1000 - 100 - 35 / scale);
+    await expect(input).toHaveValue('4200');
+    await input.fill('4700');
+    await input.press('Enter');
+
+    await clickMm(page, 2000, 1000);
+    await clickMm(page, 2000, 1000 + 100 + 25 / scale);
+    await expect(input).toHaveValue('4300');
+    await input.fill('4000');
+    await input.press('Enter');
+
+    await clickMm(page, 1500, 2500);
+    // (4200 − 200) × (3000 − 200)
+    await expect(page.getByTestId('room-area')).toHaveText('11,20 m²');
+  });
+
   test('ruční místnost jako polygon', async ({ page }) => {
     await page.getByRole('button', { name: 'Místnost', exact: true }).click();
     for (const [x, y] of [
