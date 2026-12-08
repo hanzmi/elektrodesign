@@ -180,6 +180,16 @@
   "plan": {
     "stats": "Stěny: {{walls}} · Otvory: {{openings}} · Místnosti: {{rooms}}"
   },
+  "dimension": {
+    "moveSide": "Kterou stěnu posunout",
+    "side": {
+      "left": "◀ levou",
+      "right": "pravou ▶",
+      "top": "▲ horní",
+      "bottom": "dolní ▼",
+      "both": "◀ obě ▶"
+    }
+  },
   "editor": {
     "commandRejected": "Nelze provést: {{message}}"
   }

@@ -25,6 +25,7 @@ import {
   STANDARD_OPENING_WIDTHS_MM,
   resolveFloorRooms,
   resizeFaceSpan,
+  type SpanSide,
   roomAt,
   straightRun,
   snapPoint,
@@ -83,6 +84,7 @@ export function Editor(props: {
     settings,
     assets,
     dispatch,
+    batch,
     select,
     commandError,
   } = useProjectStore();
@@ -100,6 +102,8 @@ export function Editor(props: {
   }, [model, dragWall]);
   const project = preview.project;
   const wallGrab = useRef<Point | null>(null);
+  /** Naposledy zvolená strana posunu při přepisu kóty (pamatuje se mezi úpravami). */
+  const lastSpanSide = useRef<SpanSide>('end');
   const [view, setView] = useState<View>(INITIAL_VIEW);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [snap, setSnap] = useState<SnapResult | null>(null);
@@ -116,7 +120,9 @@ export function Editor(props: {
   const [editDim, setEditDim] = useState<{
     screen: Point;
     value: string;
-    apply: (valueMm: number) => void;
+    /** U kót stěn: kterou stranu posunout a jak se strany jmenují na obrazovce. */
+    sides?: { start: string; end: string; value: SpanSide };
+    apply: (valueMm: number, side: SpanSide) => void;
   } | null>(null);
   const panning = useRef<{ start: Point; view: View } | null>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -211,17 +217,37 @@ export function Editor(props: {
     if (!editDim) return;
     setEditDim(null);
     const value = Number(editDim.value.replace(',', '.'));
-    if (Number.isFinite(value)) editDim.apply(value);
+    if (Number.isFinite(value)) editDim.apply(value, editDim.sides?.value ?? 'end');
   };
 
   /** Otevře pole pro zápis kóty na místě `at` (souřadnice podlaží). */
-  const openDimensionEdit = (at: Point, valueMm: number, apply: (v: number) => void) => {
+  const openDimensionEdit = (
+    at: Point,
+    valueMm: number,
+    apply: (v: number, side: SpanSide) => void,
+    sides?: { start: string; end: string; value: SpanSide },
+  ) => {
     const w = localToWorld(at, placement);
     setEditDim({
       screen: { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale },
       value: String(Math.round(valueMm)),
       apply,
+      ...(sides && { sides }),
     });
+  };
+
+  /** Názvy konců úseku podle jeho směru na obrazovce (levá/pravá, horní/dolní stěna). */
+  const spanSideLabels = (a: Point, b: Point) => {
+    const wa = localToWorld(a, placement);
+    const wb = localToWorld(b, placement);
+    const dx = wb.x - wa.x;
+    const dy = wb.y - wa.y;
+    const [first, second] = Math.abs(dx) >= Math.abs(dy) ? ['left', 'right'] : ['top', 'bottom'];
+    const startIsFirst = Math.abs(dx) >= Math.abs(dy) ? dx > 0 : dy > 0;
+    return {
+      start: t(`dimension.side.${startIsFirst ? first : second}`),
+      end: t(`dimension.side.${startIsFirst ? second : first}`),
+    };
   };
 
   /** Zadaný odstup otvoru od líce stěny: posune otvor. */
@@ -691,10 +717,16 @@ export function Editor(props: {
                   px={px}
                   editable={!dragWall}
                   onEdit={(span, at) =>
-                    openDimensionEdit(at, span.lengthMm, (v) => {
-                      const cmd = resizeFaceSpan(project, id, span, v);
-                      if (cmd) dispatch(cmd);
-                    })
+                    openDimensionEdit(
+                      at,
+                      span.lengthMm,
+                      (v, side) => {
+                        const cmds = resizeFaceSpan(project, id, span, v, side);
+                        if (cmds.length === 1) dispatch(cmds[0]!);
+                        else if (cmds.length > 1) batch(cmds, 'wall.resizeSpan');
+                      },
+                      { ...spanSideLabels(span.a, span.b), value: lastSpanSide.current },
+                    )
                   }
                 />
               ))}
@@ -808,6 +840,30 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
+      {editDim?.sides && (
+        <div
+          className="dimension-sides"
+          role="radiogroup"
+          aria-label={t('dimension.moveSide')}
+          style={{ left: editDim.screen.x, top: editDim.screen.y }}
+        >
+          {(['start', 'both', 'end'] as const).map((side) => (
+            <button
+              key={side}
+              role="radio"
+              aria-checked={editDim.sides!.value === side}
+              // nepřebírat fokus z pole, jinak by se hodnota hned zapsala
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                lastSpanSide.current = side;
+                setEditDim({ ...editDim, sides: { ...editDim.sides!, value: side } });
+              }}
+            >
+              {side === 'both' ? t('dimension.side.both') : editDim.sides![side]}
+            </button>
+          ))}
+        </div>
+      )}
       {editDim && (
         <input
           className="dimension-input"

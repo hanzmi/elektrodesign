@@ -128,6 +128,21 @@ test.describe('editor půdorysu', () => {
     await clickMm(page, 1500, 2500);
     // (4200 − 200) × (3000 − 200)
     await expect(page.getByTestId('room-area')).toHaveText('11,20 m²');
+
+    // volba strany: venkovní kóta 4400 → 4900 posunem levé stěny
+    await clickMm(page, 2100, 1000);
+    await clickMm(page, 2100, 1000 - 100 - 35 / scale);
+    await expect(input).toHaveValue('4400');
+    await page.getByRole('radio', { name: '◀ levou' }).click();
+    await expect(page.getByRole('radio', { name: '◀ levou' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await input.fill('4900');
+    await input.press('Enter');
+    await clickMm(page, 1500, 2500);
+    // (4700 − 200) × 2800
+    await expect(page.getByTestId('room-area')).toHaveText('12,60 m²');
   });
 
   test('ruční místnost jako polygon', async ({ page }) => {
