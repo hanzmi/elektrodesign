@@ -15,6 +15,7 @@ import {
   perpLeft,
   occupiedOnWall,
   openingSpanLayout,
+  panelSpansMm,
   offsetForClearance,
   openingDefaults,
   openingClearance,
@@ -1051,28 +1052,54 @@ function OpeningShape(props: {
           ))}
         </>
       )}
-      {(o.kind === 'liftSlide' || o.kind === 'tiltSlide') && (
+      {(o.kind === 'liftSlide' || o.kind === 'tiltSlide') && o.panels && (
         <>
-          {/* pevné a posuvné křídlo v různých rovinách, šipka ukazuje směr posunu */}
-          <Line
-            points={[0 - o.widthMm * 0.05, th / 6, half, th / 6]}
-            stroke={color}
-            strokeWidth={props.px(1.5)}
-          />
-          <Line
-            points={[-half, -th / 6, o.widthMm * 0.05, -th / 6]}
-            stroke={color}
-            strokeWidth={props.px(1.5)}
-            dash={o.kind === 'tiltSlide' ? [props.px(5), props.px(3)] : []}
-          />
-          <Arrow
-            points={[-half * 0.7, -th / 6 - props.px(6), half * 0.4, -th / 6 - props.px(6)]}
-            stroke={color}
-            fill={color}
-            strokeWidth={props.px(1)}
-            pointerLength={props.px(6)}
-            pointerWidth={props.px(5)}
-          />
+          {/* dílce od začátku otvoru: fixní v jedné rovině, posuvné v druhé s přesahem
+              na souseda ve směru posunu; šipka ukazuje směr posunu, čárkovaně PSK */}
+          {panelSpansMm(o.widthMm, o.panels).map(({ startMm, endMm, panel }, i) => {
+            const x0 = startMm - half;
+            const x1 = endMm - half;
+            const lap = Math.min(o.widthMm * 0.05, (x1 - x0) * 0.25);
+            const y = panel.slide ? -th / 6 : th / 6;
+            const ay = -th / 2 - props.px(6);
+            const inset = (x1 - x0) * 0.2;
+            return (
+              <Group key={i}>
+                {i > 0 && (
+                  <Line
+                    points={[x0, -th / 3, x0, th / 3]}
+                    stroke={color}
+                    strokeWidth={props.px(0.75)}
+                  />
+                )}
+                <Line
+                  points={[
+                    panel.slide === 'start' ? x0 - lap : x0,
+                    y,
+                    panel.slide === 'end' ? x1 + lap : x1,
+                    y,
+                  ]}
+                  stroke={color}
+                  strokeWidth={props.px(1.5)}
+                  dash={panel.slide && o.kind === 'tiltSlide' ? [props.px(5), props.px(3)] : []}
+                />
+                {panel.slide && (
+                  <Arrow
+                    points={
+                      panel.slide === 'end'
+                        ? [x0 + inset, ay, x1 - inset, ay]
+                        : [x1 - inset, ay, x0 + inset, ay]
+                    }
+                    stroke={color}
+                    fill={color}
+                    strokeWidth={props.px(1)}
+                    pointerLength={props.px(6)}
+                    pointerWidth={props.px(5)}
+                  />
+                )}
+              </Group>
+            );
+          })}
         </>
       )}
       {o.kind === 'pocketDoor' && o.swing && (

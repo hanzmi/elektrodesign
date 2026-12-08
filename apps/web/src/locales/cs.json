@@ -194,5 +194,19 @@
   },
   "editor": {
     "commandRejected": "Nelze provést: {{message}}"
+  },
+  "panels": {
+    "title": "Dělení na dílce",
+    "count": "Počet dílců",
+    "panel": "{{n}}.",
+    "widthOf": "Šířka dílce {{n}} (mm)",
+    "typeOf": "Typ dílce {{n}}",
+    "removeOf": "Odebrat dílec {{n}}",
+    "fixed": "Fix",
+    "slideStart": "Posuvný – k začátku stěny",
+    "slideEnd": "Posuvný – ke konci stěny",
+    "add": "Přidat dílec",
+    "flip": "Otočit směr posunu",
+    "hint": "Dílce se počítají od začátku stěny. Šířku zadáte v mm, zlomkem (1/3) nebo v procentech (25 %); ostatní dílce se dopočítají."
   }
 }

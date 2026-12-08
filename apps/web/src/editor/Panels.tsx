@@ -31,6 +31,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Tool, autoCtx, useProjectStore } from '../store';
 import { DEFAULT_MM_PER_UNIT } from './Editor';
+import { SlidingPanelsEditor } from './SlidingPanels';
 import { worldToLocal } from './view';
 
 const TOOLS: { tool: Tool; key: string }[] = [
@@ -503,6 +504,13 @@ export function PropertiesPanel() {
               </button>
             )}
           </div>
+        )}
+        {o.panels && (
+          <SlidingPanelsEditor
+            widthMm={o.widthMm}
+            panels={o.panels}
+            onChange={(panels) => dispatch(updateOpening({ id, panels }))}
+          />
         )}
       </>
     );
