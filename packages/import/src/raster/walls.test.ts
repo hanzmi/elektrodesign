@@ -40,6 +40,12 @@ describe('rastr: obrys masky → líce stěn', () => {
     ]);
   });
 
+  it('skladby zadané uživatelem: tloušťka se přichytí na ně', () => {
+    const r = proposeRasterWalls(flatImage(), { mmPerPx: 10, thicknessesMm: [125, 290] });
+    expect(r.thicknessesMm).toEqual([125, 290]);
+    expect([...new Set(r.walls.walls.map((w) => w.thicknessMm))].sort()).toEqual([125, 290]);
+  });
+
   it('byt: obvod 300 mm, příčka 120 mm s T-styky, mezery okna a dveří', () => {
     const r = proposeRasterWalls(flatImage(), { mmPerPx: 10 });
     expect(r.thicknessesMm).toEqual([120, 300]);

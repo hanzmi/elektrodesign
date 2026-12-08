@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inkMask, type Mask } from './image';
-import { maskComponents, openMask, wallMask } from './mask';
+import { kernelForWallPx, maskComponents, openMask, wallMask } from './mask';
 import { blank, fillRect, flatImage, line } from './synthetic';
 
 const count = (m: Mask) => m.data.reduce((s, v) => s + v, 0);
@@ -42,6 +42,10 @@ describe('rastr: maska stěn', () => {
     expect(at(m, 151, 305)).toBe(0); // text
     expect(at(m, 470, 290)).toBe(0); // křídlo dveří
     expect(at(m, 204, 320)).toBe(0); // nožka písma
+  });
+
+  it('jádro ze vzorové stěny: 60 % tloušťky, aspoň 3 px', () => {
+    expect([kernelForWallPx(12), kernelForWallPx(30), kernelForWallPx(3)]).toEqual([7, 18, 3]);
   });
 
   it('pevné jádro (vzorová stěna) přepíše odhad', () => {

@@ -150,3 +150,38 @@ export function strokeWidths(mask: Mask): StrokeWidths {
   }
   return { linePx, wallsPx };
 }
+
+/**
+ * Tloušťka tahu v bodě (vzorová stěna, M6.md §4.6): nejkratší běh inkoustu přes bod ve
+ * čtyřech směrech. Mimo inkoust se vezme nejbližší pixel inkoustu do `reach` px; jinak null.
+ */
+export function strokeWidthAt(mask: Mask, x: number, y: number, reach = 3): number | null {
+  const { width: w, height: h, data } = mask;
+  const ink = (px: number, py: number) =>
+    px >= 0 && py >= 0 && px < w && py < h && data[py * w + px] === 1;
+  let p: [number, number] | null = null;
+  let bestD = Infinity;
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      const d = dx * dx + dy * dy;
+      if (d < bestD && ink(x + dx, y + dy)) {
+        bestD = d;
+        p = [x + dx, y + dy];
+      }
+    }
+  }
+  if (!p) return null;
+  let min = Infinity;
+  for (const [dx, dy] of [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [1, -1],
+  ] as const) {
+    let n = 1;
+    for (let k = 1; ink(p[0] + k * dx, p[1] + k * dy); k++) n++;
+    for (let k = 1; ink(p[0] - k * dx, p[1] - k * dy); k++) n++;
+    min = Math.min(min, n);
+  }
+  return min;
+}

@@ -122,10 +122,17 @@ const round5 = (mm: number) => Math.round(mm / 5) * 5;
 
 export function proposeRasterWalls(
   img: GrayImage,
-  opts: { mmPerPx: number; kernelPx?: number },
+  opts: {
+    mmPerPx: number;
+    kernelPx?: number;
+    /** Skladby zadané uživatelem (Q5); jinak tloušťky změřené v obrázku. */
+    thicknessesMm?: readonly number[];
+  },
 ): RasterWalls {
   const wm = wallMask(img, opts.kernelPx !== undefined ? { kernelPx: opts.kernelPx } : {});
-  const thicknessesMm = [...new Set(wm.wallsPx.map((t) => round5(t * opts.mmPerPx)))];
+  const thicknessesMm = opts.thicknessesMm?.length
+    ? [...opts.thicknessesMm]
+    : [...new Set(wm.wallsPx.map((t) => round5(t * opts.mmPerPx)))];
   const segments = maskOutline(wm.mask, opts.mmPerPx, { minLengthPx: Math.max(2, wm.kernelPx) });
   const walls = wallsFromOutlines(segments, {
     thicknessesMm,

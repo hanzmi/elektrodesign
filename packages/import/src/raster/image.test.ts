@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inkMask, otsuThreshold, strokeWidths, toGray } from './image';
+import { inkMask, otsuThreshold, strokeWidthAt, strokeWidths, toGray } from './image';
 import { flatImage } from './synthetic';
 
 describe('rastr: šedotón, práh, tloušťky tahů', () => {
@@ -24,5 +24,13 @@ describe('rastr: šedotón, práh, tloušťky tahů', () => {
     const s = strokeWidths(inkMask(img, otsuThreshold(img)));
     expect(s.linePx).toBeLessThanOrEqual(2);
     expect(s.wallsPx).toEqual([12, 30]);
+  });
+
+  it('tloušťka tahu v bodě: stěna 30 px, příčka 12 px, kousek vedle čáry, mimo nic', () => {
+    const m = inkMask(flatImage());
+    expect(strokeWidthAt(m, 60, 200)).toBe(30);
+    expect(strokeWidthAt(m, 400, 150)).toBe(12);
+    expect(strokeWidthAt(m, 408, 150)).toBe(12);
+    expect(strokeWidthAt(m, 300, 250)).toBeNull();
   });
 });

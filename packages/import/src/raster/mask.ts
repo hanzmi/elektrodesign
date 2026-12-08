@@ -12,7 +12,9 @@ function pass(m: Mask, before: number, after: number, horizontal: boolean, erode
   const out = new Uint8Array(w * h);
   const lines = horizontal ? h : w;
   const len = horizontal ? w : h;
-  const idx = horizontal ? (l: number, i: number) => l * w + i : (l: number, i: number) => i * w + l;
+  const idx = horizontal
+    ? (l: number, i: number) => l * w + i
+    : (l: number, i: number) => i * w + l;
   const size = before + after + 1;
   for (let l = 0; l < lines; l++) {
     // součet inkoustu v okně, okraj obrázku je papír
@@ -92,6 +94,9 @@ export interface WallMask {
 
 /** Jádro jako podíl nejtenčí stěny: dost malé, aby stěna přežila, dost velké na čáry. */
 const KERNEL_SHARE = 0.6;
+
+/** Jádro otevření pro nejtenčí stěnu dané tloušťky (px), např. ze vzorové stěny. */
+export const kernelForWallPx = (wallPx: number) => Math.max(3, Math.round(KERNEL_SHARE * wallPx));
 /**
  * Zbytek se zahodí, je-li jeho delší strana kratší než tolik tlouštěk nejtenčí stěny
  * (nožky patkového písma, kusy nábytku; sonda hero-floorplan: nožky 30 px při stěně 8 px).
@@ -104,8 +109,7 @@ export function wallMask(img: GrayImage, opts: { kernelPx?: number } = {}): Wall
   const widths = strokeWidths(ink);
   const thinnest = widths.wallsPx[0];
   const kernelPx =
-    opts.kernelPx ??
-    Math.max(3, thinnest ? Math.round(KERNEL_SHARE * thinnest) : 2 * widths.linePx + 1);
+    opts.kernelPx ?? (thinnest ? kernelForWallPx(thinnest) : Math.max(3, 2 * widths.linePx + 1));
   const opened = openMask(ink, kernelPx);
   const { labels, stats } = maskComponents(opened);
   const wallPx = opts.kernelPx !== undefined || !thinnest ? kernelPx / KERNEL_SHARE : thinnest;

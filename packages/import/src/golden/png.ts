@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import type { GrayImage } from '../raster/image';
 import { toGray } from '../raster/image';
 
@@ -8,7 +8,10 @@ import { toGray } from '../raster/image';
  * šedotón s alfou, bez prokládání. V prohlížeči obrázek dekóduje canvas.
  */
 export function readPngGray(path: string): GrayImage {
-  const buf = readFileSync(path);
+  return decodePngGray(readFileSync(path));
+}
+
+export function decodePngGray(buf: Buffer): GrayImage {
   let pos = 8;
   let width = 0;
   let height = 0;
@@ -67,4 +70,32 @@ export function readPngGray(path: string): GrayImage {
     rgba.set([r, g, b, al], i * 4);
   }
   return toGray(rgba, width, height);
+}
+
+/** Zápis šedotónového PNG (8 bitů, filtr 0) pro testy – syntetický obrázek do e2e. */
+export function writePngGray(img: GrayImage): Buffer {
+  const chunk = (type: string, body: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length, 0);
+    head.write(type, 4, 'ascii');
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), body])), 0);
+    return Buffer.concat([head, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(img.width, 0);
+  ihdr.writeUInt32BE(img.height, 4);
+  ihdr[8] = 8; // bitů na kanál
+  ihdr[9] = 0; // šedotón
+  const raw = Buffer.alloc((img.width + 1) * img.height);
+  for (let y = 0; y < img.height; y++) {
+    raw[y * (img.width + 1)] = 0;
+    raw.set(img.data.subarray(y * img.width, (y + 1) * img.width), y * (img.width + 1) + 1);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }

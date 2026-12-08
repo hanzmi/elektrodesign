@@ -1,6 +1,8 @@
+import type { Id } from '@ed/core';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { buildImportPlan } from '../propose/plan';
 import { proposeRasterImport } from '../raster/openings';
 import { readPngGray } from './png';
 
@@ -72,6 +74,13 @@ describe.skipIf(!existsSync(BUNGALOV))('golden B1: BUNGALOV_97 (rastr, lokálně
     expect(count('door', true)).toBeGreaterThanOrEqual(8);
     expect(count('window', false)).toBeGreaterThanOrEqual(10);
     expect(r.openings.every((o) => o.code === null)).toBe(true);
+    // žádný otvor nepřesahuje konec své stěny (jinak by ho plán vynechal)
+    const { skipped } = buildImportPlan(r, {
+      floorId: 'F' as Id,
+      originMm: { x: 0, y: 0 },
+      reason: () => '',
+    });
+    expect(skipped).toEqual([]);
   });
 
   it('B6: zpracování pod 1 s', () => {

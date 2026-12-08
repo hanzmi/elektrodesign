@@ -123,8 +123,11 @@ export function proposeRasterOpenings(
     if (width < MIN_OPENING_WIDTH_MM) continue;
     const f = frameOf(walls, g.wall);
     const mid = (g.fromMm + g.toMm) / 2;
-    const offsetMm = Math.round(mid);
-    const widthMm = Math.round(width);
+    // konce zaokrouhlené dovnitř, ať otvor nepřesáhne konec stěny
+    const lo = Math.ceil(g.fromMm);
+    const hi = Math.floor(g.toMm);
+    const offsetMm = (lo + hi) / 2;
+    const widthMm = hi - lo;
     const base = { wall: g.wall, offsetMm, widthMm, code: null, blindCode: null };
     const arc = findSwing(ink, f, g.fromMm, g.toMm, mmPerPx);
     if (arc && arc.coverage >= ARC_COVERAGE) {
@@ -146,7 +149,7 @@ export function proposeRasterOpenings(
 /** Celý návrh z obrázku: stěny, otvory, místnosti bez čísel (M6a, bez OCR). */
 export function proposeRasterImport(
   img: GrayImage,
-  opts: { mmPerPx: number; kernelPx?: number },
+  opts: Parameters<typeof proposeRasterWalls>[1],
 ): ImportProposal & { raster: Omit<RasterWalls, 'walls'> } {
   const rw = proposeRasterWalls(img, opts);
   const { openings, warnings } = proposeRasterOpenings(rw, opts.mmPerPx);
