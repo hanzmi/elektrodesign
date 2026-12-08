@@ -12,3 +12,4 @@ export { makePdf } from './pdf/make-pdf';
 export * from './pdf/scale';
 export * from './profile/styles';
 export * from './profile/defaults';
+export * from './propose/walls';

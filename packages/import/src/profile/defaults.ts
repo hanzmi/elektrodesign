@@ -16,8 +16,9 @@ export const ALLPLAN_PROJEKCE_A: ImportProfile = {
     { key: '0.00|-|#000000|-|Text obecně', class: 'ignore' },
     { key: '0.37|#000000|-|-|Text obecně', class: 'ignore' },
   ],
-  // 125 a 200 příčky, 250 nosná vnitřní, 440 = 300 zdivo + 140 zateplení
-  wallThicknessesMm: [125, 200, 250, 440],
+  // tloušťky z legendy materiálů: 125 a 200 příčky, 250 nosná vnitřní, 300 zdivo bez
+  // zateplení (garáž), 440 = 300 zdivo + 140 zateplení
+  wallThicknessesMm: [125, 200, 250, 300, 440],
 };
 
 export const DEFAULT_PROFILES: readonly ImportProfile[] = [ALLPLAN_PROJEKCE_A];
