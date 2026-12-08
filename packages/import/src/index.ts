@@ -15,3 +15,4 @@ export * from './profile/defaults';
 export * from './propose/walls';
 export * from './propose/openings';
 export * from './propose/import';
+export * from './propose/plan';

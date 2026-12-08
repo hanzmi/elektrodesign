@@ -2,6 +2,7 @@ import {
   type CommandContext,
   type Floor,
   type Id,
+  type ImportProfile,
   type Opening,
   type OpeningKind,
   type Origin,
@@ -364,6 +365,10 @@ export interface AddOpeningPayload {
 }
 
 export const addOpening = defineCommand<AddOpeningPayload>('opening.add', (d, p, ctx) => {
+  insertOpening(d, p, ctx);
+});
+
+function insertOpening(d: D, p: AddOpeningPayload, ctx: CommandContext): Id {
   const def = OPENING_DEFAULTS[p.kind];
   const widthMm = p.widthMm ?? def.widthMm;
   const swing = p.swing ?? (hasLeafSide(p.kind) ? { ...DEFAULT_SWING } : null);
@@ -389,7 +394,8 @@ export const addOpening = defineCommand<AddOpeningPayload>('opening.add', (d, p,
     confidence: p.confidence ?? null,
     reason: p.reason ?? null,
   };
-});
+  return id;
+}
 
 export const updateOpening = defineCommand<
   { id: Id } & Partial<
@@ -572,3 +578,73 @@ export const setPlanEntityFlags = defineCommand<{
   if (locked !== undefined) e.locked = locked;
   if (origin !== undefined) e.origin = origin;
 });
+
+/** Návrh půdorysu z importu: indexy místo ID, vše v mm souřadnic podlaží. */
+export interface ImportPlanPayload {
+  floorId: Id;
+  nodes: Point[];
+  walls: {
+    start: number;
+    end: number;
+    thicknessMm: number;
+    type: WallType;
+    confidence: number | null;
+    reason: string | null;
+  }[];
+  openings: (Omit<AddOpeningPayload, 'wallId' | 'origin' | 'id'> & { wall: number })[];
+}
+
+/**
+ * Vloží návrh importu jako jeden krok (jedno zpět). Jen do prázdného podlaží (M1b Q2);
+ * všechny entity mají origin=auto, aby je šlo odlišit od ruční práce.
+ */
+export const importPlan = defineCommand<ImportPlanPayload>('plan.import', (d, p, ctx) => {
+  const floor = floorOf(d, p.floorId);
+  const onFloor = (e: { floorId: Id }) => e.floorId === p.floorId;
+  if (
+    Object.values(d.wallNodes).some(onFloor) ||
+    Object.values(d.walls).some(onFloor) ||
+    Object.values(d.rooms).some(onFloor)
+  ) {
+    throw new CommandError('Import je možný jen do prázdného podlaží.');
+  }
+  const nodeIds = p.nodes.map((pt) => addNode(d, ctx, p.floorId, pt, 'auto'));
+  const wallIds = p.walls.map((w) => {
+    const s = nodeIds[w.start];
+    const e = nodeIds[w.end];
+    if (!s || !e || s === e) throw new CommandError('Stěna z importu odkazuje na neplatný uzel.');
+    if (!(w.thicknessMm > 0)) throw new CommandError('Tloušťka stěny musí být kladná.');
+    const id = ctx.ids.next();
+    d.walls[id] = {
+      id,
+      origin: 'auto',
+      locked: false,
+      floorId: p.floorId,
+      startNode: s,
+      endNode: e,
+      thicknessMm: w.thicknessMm,
+      heightMm: floor.clearHeightMm,
+      type: w.type,
+      layers: [],
+      confidence: w.confidence,
+      reason: w.reason,
+    };
+    return id;
+  });
+  for (const { wall, ...o } of p.openings) {
+    const wallId = wallIds[wall];
+    if (!wallId) throw new CommandError('Otvor z importu odkazuje na neplatnou stěnu.');
+    insertOpening(d, { ...o, wallId, origin: 'auto' }, ctx);
+  }
+});
+
+/** Uloží (nebo nahradí podle id) kopii importního profilu v projektu. */
+export const saveImportProfile = defineCommand<{ profile: ImportProfile }>(
+  'importProfile.save',
+  (d, { profile }) => {
+    const copy = structuredClone(profile);
+    const i = d.importProfiles.findIndex((x) => x.id === profile.id);
+    if (i >= 0) d.importProfiles[i] = copy;
+    else d.importProfiles.push(copy);
+  },
+);
