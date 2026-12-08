@@ -1,4 +1,4 @@
-import { IMPORT_STYLE_CLASSES, type Project, isId } from '@ed/core';
+import { IMPORT_STYLE_CLASSES, type Project, REVIEW_STATES, isId } from '@ed/core';
 import { z } from 'zod';
 
 const id = z.string().refine(isId, { message: 'Neplatné ID (ULID).' });
@@ -8,6 +8,7 @@ const point = z.strictObject({ x: z.number(), y: z.number() });
 const provenance = {
   confidence: z.number().min(0).max(1).nullable(),
   reason: z.string().nullable(),
+  review: z.enum(REVIEW_STATES).nullable(),
 };
 
 export const underlaySchema = z.strictObject({
@@ -104,6 +105,7 @@ export const importProfileSchema = z.strictObject({
 
 export const roomSchema = z.strictObject({
   ...entity,
+  ...provenance,
   floorId: id,
   boundary: z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('auto'), seed: point }),

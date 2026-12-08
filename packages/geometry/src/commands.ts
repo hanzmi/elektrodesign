@@ -10,6 +10,7 @@ import {
   type Project,
   type Room,
   type RoomBoundary,
+  type ReviewState,
   type RoomType,
   type Underlay,
   type Wall,
@@ -35,8 +36,11 @@ type D = Draft<Project>;
 const originFor = (ctx: CommandContext, explicit?: Origin): Origin =>
   explicit ?? (ctx.actor === 'automation' ? 'auto' : 'manual');
 
-const touch = (entity: { origin: Origin }, ctx: CommandContext) => {
-  if (ctx.actor === 'user') entity.origin = 'manual';
+/** Ruční úprava: entita je ruční práce a návrh, který čekal na kontrolu, je tím přijatý. */
+const touch = (entity: { origin: Origin; review?: ReviewState | null }, ctx: CommandContext) => {
+  if (ctx.actor !== 'user') return;
+  entity.origin = 'manual';
+  if (entity.review === 'pending') entity.review = 'accepted';
 };
 
 function floorOf(d: D, floorId: Id): Draft<Floor> {
@@ -113,6 +117,7 @@ export interface AddWallsPayload {
   origin?: Origin;
   confidence?: number | null;
   reason?: string | null;
+  review?: ReviewState | null;
 }
 
 export const addWalls = defineCommand<AddWallsPayload>('wall.addPolyline', (d, p, ctx) => {
@@ -163,6 +168,7 @@ export const addWalls = defineCommand<AddWallsPayload>('wall.addPolyline', (d, p
       layers: structuredClone(layers),
       confidence: p.confidence ?? null,
       reason: p.reason ?? null,
+      review: p.review ?? null,
     };
   }
 });
@@ -361,6 +367,7 @@ export interface AddOpeningPayload {
   origin?: Origin;
   confidence?: number | null;
   reason?: string | null;
+  review?: ReviewState | null;
   id?: Id;
 }
 
@@ -393,6 +400,7 @@ function insertOpening(d: D, p: AddOpeningPayload, ctx: CommandContext): Id {
     blindCode: p.blindCode ?? null,
     confidence: p.confidence ?? null,
     reason: p.reason ?? null,
+    review: p.review ?? null,
   };
   return id;
 }
@@ -455,6 +463,9 @@ export interface AddRoomPayload {
   clearHeightMm?: number;
   areaTableM2?: number | null;
   origin?: Origin;
+  confidence?: number | null;
+  reason?: string | null;
+  review?: ReviewState | null;
 }
 
 export const addRoom = defineCommand<AddRoomPayload>('room.add', (d, p, ctx) => {
@@ -474,6 +485,9 @@ export const addRoom = defineCommand<AddRoomPayload>('room.add', (d, p, ctx) => 
     type: p.type ?? 'room',
     clearHeightMm: p.clearHeightMm ?? floor.clearHeightMm,
     areaTableM2: p.areaTableM2 ?? null,
+    confidence: p.confidence ?? null,
+    reason: p.reason ?? null,
+    review: p.review ?? null,
   };
 });
 
@@ -527,6 +541,9 @@ export const detectFloorRooms = defineCommand<{ floorId: Id }>(
         type: 'room',
         clearHeightMm: d.floors[floorId]!.clearHeightMm,
         areaTableM2: null,
+        confidence: null,
+        reason: null,
+        review: null,
       };
     });
   },
@@ -591,7 +608,11 @@ export interface ImportPlanPayload {
     confidence: number | null;
     reason: string | null;
   }[];
-  openings: (Omit<AddOpeningPayload, 'wallId' | 'origin' | 'id'> & { wall: number })[];
+  openings: (Omit<AddOpeningPayload, 'wallId' | 'origin' | 'id' | 'review'> & { wall: number })[];
+  /** Místnosti: semínko uvnitř oblasti (číslo místnosti v půdorysu) a údaje z tabulky. */
+  rooms?: (Omit<AddRoomPayload, 'floorId' | 'boundary' | 'origin' | 'review'> & {
+    seed: Point;
+  })[];
 }
 
 /**
@@ -628,15 +649,57 @@ export const importPlan = defineCommand<ImportPlanPayload>('plan.import', (d, p,
       layers: [],
       confidence: w.confidence,
       reason: w.reason,
+      review: 'pending',
     };
     return id;
   });
   for (const { wall, ...o } of p.openings) {
     const wallId = wallIds[wall];
     if (!wallId) throw new CommandError('Otvor z importu odkazuje na neplatnou stěnu.');
-    insertOpening(d, { ...o, wallId, origin: 'auto' }, ctx);
+    insertOpening(d, { ...o, wallId, origin: 'auto', review: 'pending' }, ctx);
+  }
+  for (const { seed, ...r } of p.rooms ?? []) {
+    const id = ctx.ids.next();
+    d.rooms[id] = {
+      id,
+      origin: 'auto',
+      locked: false,
+      floorId: p.floorId,
+      boundary: { kind: 'auto', seed: { x: seed.x, y: seed.y } },
+      number: r.number ?? '',
+      name: r.name ?? '',
+      type: r.type ?? 'room',
+      clearHeightMm: r.clearHeightMm ?? floor.clearHeightMm,
+      areaTableM2: r.areaTableM2 ?? null,
+      confidence: r.confidence ?? null,
+      reason: r.reason ?? null,
+      review: 'pending',
+    };
   }
 });
+
+/**
+ * Přijetí návrhů z importu (kontrolní seznam M1c). Bez `ids` přijme vše čekající na podlaží.
+ * Přijetí nezamyká a původ (auto) nemění (M1 Q7) – je to potvrzení, ne ruční úprava.
+ */
+export const acceptReview = defineCommand<{ ids?: Id[]; floorId?: Id }>(
+  'review.accept',
+  (d, { ids, floorId }) => {
+    const wanted = ids ? new Set<string>(ids) : null;
+    const wallFloor = (wallId: Id) => d.walls[wallId]?.floorId;
+    const pick = (id: Id, floor: Id | undefined) =>
+      wanted ? wanted.has(id) : floorId !== undefined && floor === floorId;
+    for (const w of Object.values(d.walls)) {
+      if (w.review === 'pending' && pick(w.id, w.floorId)) w.review = 'accepted';
+    }
+    for (const o of Object.values(d.openings)) {
+      if (o.review === 'pending' && pick(o.id, wallFloor(o.wallId))) o.review = 'accepted';
+    }
+    for (const r of Object.values(d.rooms)) {
+      if (r.review === 'pending' && pick(r.id, r.floorId)) r.review = 'accepted';
+    }
+  },
+);
 
 /** Uloží (nebo nahradí podle id) kopii importního profilu v projektu. */
 export const saveImportProfile = defineCommand<{ profile: ImportProfile }>(

@@ -50,6 +50,7 @@ function planProject(): Project {
         type: 'exterior',
         confidence: 0.9,
         reason: 'test',
+        review: 'pending',
         layers: [
           { material: 'zdivo', thicknessMm: 300 },
           { material: 'zateplení', thicknessMm: 140 },
@@ -73,6 +74,7 @@ function planProject(): Project {
         blindCode: null,
         confidence: null,
         reason: null,
+        review: null,
       },
     },
     rooms: {
@@ -87,6 +89,9 @@ function planProject(): Project {
         type: 'hall',
         clearHeightMm: 2750,
         areaTableM2: 12.6,
+        confidence: 0.9,
+        reason: 'číslo 101 v půdorysu',
+        review: 'accepted',
       },
     },
     floors: {
@@ -229,6 +234,42 @@ describe('schéma v2 (půdorys)', () => {
     expect(loaded.migratedFrom).toBe(3);
     expect(loaded.project.importProfiles).toEqual([]);
     expect(Object.keys(loaded.project.openings)).toHaveLength(2);
+  });
+
+  it('migruje projekt verze 4 na verzi 5: stav kontroly a původ místností', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v4-room.project.json', import.meta.url),
+    );
+    const v4 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v4.schemaVersion).toBe(4);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 4,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v4)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(4);
+    for (const e of [
+      ...Object.values(loaded.project.walls),
+      ...Object.values(loaded.project.openings),
+    ]) {
+      expect(e.review).toBeNull();
+    }
+    const [room] = Object.values(loaded.project.rooms);
+    expect(room).toMatchObject({
+      number: '101',
+      name: 'Zádveří',
+      confidence: null,
+      reason: null,
+      review: null,
+    });
   });
 
   it('importní profil v projektu projde round-tripem; neznámá třída stylu neprojde', () => {

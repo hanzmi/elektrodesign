@@ -7,3 +7,5 @@
 - `v2-hst-door.project.json` – projekt verze 2 se stěnou, HST a dveřmi; migrace v2 → v3
   (dělení HST a PSK na dílce).
 - `v3-hst-door.project.json` – týž projekt ve verzi 3; migrace v3 → v4 (kopie importních profilů, M1b).
+- `v4-room.project.json` – projekt verze 4 se stěnou, otvory a místností; migrace v4 → v5
+  (stav kontroly návrhu `review`, původ místností, M1c).

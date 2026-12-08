@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -46,10 +46,16 @@ export interface Floor extends EntityBase {
   placement: FloorPlacement;
 }
 
+/** Stav kontroly návrhu z importu: čeká na kontrolu, nebo ho uživatel přijal. */
+export const REVIEW_STATES = ['pending', 'accepted'] as const;
+export type ReviewState = (typeof REVIEW_STATES)[number];
+
 /** Míra jistoty a důvod u návrhů z importu („obrys stylu Stěna, tloušťka 125 mm“). */
 export interface Provenance {
   confidence: number | null;
   reason: string | null;
+  /** Kontrola návrhu; null = entita nevznikla návrhem (kreslená ručně). Přijetí nezamyká. */
+  review: ReviewState | null;
 }
 
 export interface WallNode extends EntityBase {
@@ -132,7 +138,7 @@ export type RoomBoundary =
   /** Polygon se dopočítá ze stěn: oblast, která obsahuje bod seed. */
   { kind: 'auto'; seed: Point } | { kind: 'manual'; polygon: Point[] };
 
-export interface Room extends EntityBase {
+export interface Room extends EntityBase, Provenance {
   floorId: Id;
   boundary: RoomBoundary;
   number: string;

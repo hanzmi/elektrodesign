@@ -88,6 +88,26 @@ export const migrations: Readonly<Record<number, Migration>> = {
   },
   /** v3 → v4: projekt dostane kopie importních profilů (M1b). */
   3: (raw) => ({ ...raw, schemaVersion: 4, importProfiles: [] }),
+  /**
+   * v4 → v5 (M1c): stav kontroly návrhu (`review`) u stěn, otvorů a místností; místnosti
+   * dostanou i jistotu a důvod. Starší entity nevznikly kontrolovaným návrhem → `review: null`.
+   */
+  4: (raw) => {
+    const withReview = (coll: unknown, extra: Record<string, unknown> = {}) =>
+      Object.fromEntries(
+        Object.entries((coll ?? {}) as Record<string, Record<string, unknown>>).map(([k, e]) => [
+          k,
+          { ...extra, ...e, review: null },
+        ]),
+      );
+    return {
+      ...raw,
+      schemaVersion: 5,
+      walls: withReview(raw['walls']),
+      openings: withReview(raw['openings']),
+      rooms: withReview(raw['rooms'], { confidence: null, reason: null }),
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

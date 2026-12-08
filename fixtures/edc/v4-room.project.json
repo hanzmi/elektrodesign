@@ -1,0 +1,134 @@
+{
+  "id": "01KBM8Z0000000000000000000",
+  "schemaVersion": 4,
+  "name": "Projekt v4",
+  "rulesProfile": "CZ-2026-12",
+  "network": "TN-C-S",
+  "voltageV": 230,
+  "mainBreakerA": null,
+  "floors": {
+    "01KBM8Z0010000000000000000": {
+      "id": "01KBM8Z0010000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "name": "1.NP",
+      "elevationMm": 0,
+      "clearHeightMm": 2750,
+      "underlay": null,
+      "placement": {
+        "offsetMm": {
+          "x": 0,
+          "y": 0
+        },
+        "rotationDeg": 0
+      }
+    }
+  },
+  "floorOrder": ["01KBM8Z0010000000000000000"],
+  "wallNodes": {
+    "01KBM8Z0020000000000000000": {
+      "id": "01KBM8Z0020000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 0,
+      "y": 0
+    },
+    "01KBM8Z0030000000000000000": {
+      "id": "01KBM8Z0030000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 8000,
+      "y": 0
+    }
+  },
+  "walls": {
+    "01KBM8Z0040000000000000000": {
+      "id": "01KBM8Z0040000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "floorId": "01KBM8Z0010000000000000000",
+      "startNode": "01KBM8Z0020000000000000000",
+      "endNode": "01KBM8Z0030000000000000000",
+      "thicknessMm": 300,
+      "heightMm": 2750,
+      "type": "exterior",
+      "layers": []
+    }
+  },
+  "openings": {
+    "01KBM8Z0050000000000000000": {
+      "id": "01KBM8Z0050000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "wallId": "01KBM8Z0040000000000000000",
+      "kind": "liftSlide",
+      "offsetMm": 3000,
+      "widthMm": 4400,
+      "heightMm": 2200,
+      "sillMm": 0,
+      "swing": {
+        "hinge": "start",
+        "side": "left"
+      },
+      "code": null,
+      "blindCode": null,
+      "panels": [
+        {
+          "share": 0.5,
+          "slide": "end"
+        },
+        {
+          "share": 0.5,
+          "slide": null
+        }
+      ]
+    },
+    "01KBM8Z0060000000000000000": {
+      "id": "01KBM8Z0060000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "wallId": "01KBM8Z0040000000000000000",
+      "kind": "door",
+      "offsetMm": 6500,
+      "widthMm": 900,
+      "heightMm": 2200,
+      "sillMm": 0,
+      "swing": {
+        "hinge": "start",
+        "side": "left"
+      },
+      "code": null,
+      "blindCode": null,
+      "panels": null
+    }
+  },
+  "rooms": {
+    "01KBM8Z0090000000000000000": {
+      "id": "01KBM8Z0090000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "floorId": "01KBM8Z0010000000000000000",
+      "boundary": {
+        "kind": "auto",
+        "seed": {
+          "x": 4000,
+          "y": 2000
+        }
+      },
+      "number": "101",
+      "name": "Zádveří",
+      "type": "hall",
+      "clearHeightMm": 2750,
+      "areaTableM2": 12.6
+    }
+  },
+  "importProfiles": []
+}
