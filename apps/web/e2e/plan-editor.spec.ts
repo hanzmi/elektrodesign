@@ -120,13 +120,24 @@ test.describe('editor půdorysu', () => {
     await page.keyboard.press('Control+z');
     await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1600');
 
-    // zapadnutí: kraje 1900–3500, táhneme konec na 2815 (915 mm) → standardních 900 mm
-    const from3 = await screen(page, 3500, 0);
-    const to3 = await screen(page, 2815, 0);
-    await page.mouse.move(from3.x, from3.y);
-    await page.mouse.down();
-    await page.mouse.move(to3.x, to3.y, { steps: 5 });
-    await page.mouse.up();
+    // kraje 1900–3500; táhneme konec na 2833 (933 mm)
+    const dragEndTo2833 = async () => {
+      const from3 = await screen(page, 3500, 0);
+      const to3 = await screen(page, 2833, 0);
+      await page.mouse.move(from3.x, from3.y);
+      await page.mouse.down();
+      await page.mouse.move(to3.x, to3.y, { steps: 5 });
+      await page.mouse.up();
+    };
+    // okno nezapadává, jen se zaokrouhlí na 10 mm
+    await dragEndTo2833();
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('930');
+    await page.keyboard.press('Control+z');
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1600');
+
+    // dveře zapadnou na standardních 900 mm
+    await page.getByLabel('Druh otvoru').selectOption('door');
+    await dragEndTo2833();
     await expect(page.getByLabel('Šířka (mm)')).toHaveValue('900');
   });
 

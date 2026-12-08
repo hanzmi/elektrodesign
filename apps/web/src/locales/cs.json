@@ -101,7 +101,10 @@
     "door": "Dveře",
     "window": "Okno",
     "gate": "Vrata",
-    "passage": "Průchod"
+    "passage": "Průchod",
+    "frenchDoor": "Francouzské dveře",
+    "liftSlide": "HST (zdvižně-posuvné dveře)",
+    "tiltSlide": "PSK portál (posuvně-sklopný)"
   },
   "room": {
     "number": "Číslo",

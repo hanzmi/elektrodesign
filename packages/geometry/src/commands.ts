@@ -250,7 +250,27 @@ const OPENING_DEFAULTS: Record<OpeningKind, { widthMm: number; heightMm: number;
     window: { widthMm: 1200, heightMm: 1500, sillMm: 900 },
     gate: { widthMm: 2500, heightMm: 2250, sillMm: 0 },
     passage: { widthMm: 900, heightMm: 2020, sillMm: 0 },
+    // výchozí rozměry pro kreslení (ne z normy); uživatel je upraví ve vlastnostech
+    frenchDoor: { widthMm: 1600, heightMm: 2200, sillMm: 0 },
+    liftSlide: { widthMm: 3000, heightMm: 2200, sillMm: 0 },
+    tiltSlide: { widthMm: 1800, heightMm: 2200, sillMm: 0 },
   };
+
+const DEFAULT_SWING = { hinge: 'start', side: 'left' } as const;
+
+/** Druhy otvorů s otočným křídlem (kreslí se oblouk otevírání). */
+export function hasSwing(kind: OpeningKind): boolean {
+  return kind === 'door' || kind === 'frenchDoor';
+}
+
+/** Výchozí rozměry nového otvoru daného druhu. */
+export function openingDefaults(kind: OpeningKind): {
+  widthMm: number;
+  heightMm: number;
+  sillMm: number;
+} {
+  return OPENING_DEFAULTS[kind];
+}
 
 function checkOpeningFits(d: D, wallId: Id, offsetMm: number, widthMm: number): void {
   const len = wallLength(d, wallOf(d, wallId));
@@ -291,7 +311,7 @@ export const addOpening = defineCommand<AddOpeningPayload>('opening.add', (d, p,
     widthMm,
     heightMm: p.heightMm ?? def.heightMm,
     sillMm: p.sillMm ?? def.sillMm,
-    swing: p.swing ?? (p.kind === 'door' ? { hinge: 'start', side: 'left' } : null),
+    swing: p.swing ?? (hasSwing(p.kind) ? { ...DEFAULT_SWING } : null),
     code: p.code ?? null,
     blindCode: p.blindCode ?? null,
     confidence: p.confidence ?? null,
@@ -310,6 +330,11 @@ export const updateOpening = defineCommand<
   const o = d.openings[id];
   if (!o) throw new CommandError(`Otvor ${id} neexistuje.`);
   Object.assign(o, c);
+  // otočné křídlo mají jen otočné dveře; při změně druhu ho doplníme nebo odebereme
+  if (c.kind && c.swing === undefined) {
+    if (!hasSwing(c.kind)) o.swing = null;
+    else if (!o.swing) o.swing = { ...DEFAULT_SWING };
+  }
   checkOpeningFits(d, o.wallId, o.offsetMm, o.widthMm);
   touch(o, ctx);
 });

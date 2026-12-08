@@ -193,7 +193,15 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "enum": ["window", "door", "gate", "passage"]
+                "enum": [
+                  "window",
+                  "door",
+                  "frenchDoor",
+                  "liftSlide",
+                  "tiltSlide",
+                  "gate",
+                  "passage"
+                ]
               },
               "count": {
                 "type": "integer",

@@ -12,6 +12,7 @@ import {
   moveOpeningAlongWall,
   moveWallNode,
   offsetForClearance,
+  openingDefaults,
   openingClearance,
   openingEdges,
   pointInPolygon,
@@ -29,7 +30,18 @@ import type Konva from 'konva';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Arc, Circle, Group, Image as KImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
+import {
+  Arc,
+  Arrow,
+  Circle,
+  Group,
+  Image as KImage,
+  Layer,
+  Line,
+  Rect,
+  Stage,
+  Text,
+} from 'react-konva';
 import { useProjectStore } from '../store';
 import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
 import { useImageFromBytes } from './useImage';
@@ -230,7 +242,7 @@ export function Editor(props: {
       case 'opening': {
         const hit = nearestWall(plan, ptr.local, tolMm);
         if (!hit) return;
-        const width = defaultOpeningWidth(settings.openingKind);
+        const width = openingDefaults(settings.openingKind).widthMm;
         const offset = Math.min(Math.max(hit.t * hit.len, width / 2), hit.len - width / 2);
         if (hit.len < width) return;
         dispatch(
@@ -470,11 +482,12 @@ export function Editor(props: {
                           widthMm: o.widthMm,
                           edge,
                           positionMm: pr.t * len,
-                          // drobný odpor u standardních šířek: ~10 px na obrazovce
-                          ...(settings.snapping && {
-                            snapWidthsMm: STANDARD_OPENING_WIDTHS_MM,
-                            snapTolMm: px(10),
-                          }),
+                          // drobný odpor u standardních šířek dveří: ~10 px na obrazovce
+                          ...(settings.snapping &&
+                            o.kind === 'door' && {
+                              snapWidthsMm: STANDARD_OPENING_WIDTHS_MM,
+                              snapTolMm: px(10),
+                            }),
                         });
                         const e2 = openingEdges({ wallLengthMm: len, ...next });
                         e.target.position(
@@ -706,10 +719,6 @@ function nearestWall(plan: ReturnType<typeof compute>, p: Point, tolMm: number) 
   return best;
 }
 
-function defaultOpeningWidth(kind: string): number {
-  return kind === 'window' ? 1200 : kind === 'gate' ? 2500 : 900;
-}
-
 function mimeOf(name?: string): string {
   return name && /\.jpe?g$/i.test(name) ? 'image/jpeg' : 'image/png';
 }
@@ -795,6 +804,49 @@ function OpeningShape(props: {
           stroke={color}
           strokeWidth={props.px(1)}
         />
+      )}
+      {o.kind === 'frenchDoor' && o.swing && (
+        <>
+          {/* dvě křídla po polovině šířky, prosklení naznačené tenkou čarou v ose */}
+          <Line points={[-half, 0, half, 0]} stroke={color} strokeWidth={props.px(0.5)} />
+          {(['start', 'end'] as const).map((hinge) => (
+            <Arc
+              key={hinge}
+              x={hinge === 'start' ? -half : half}
+              y={o.swing!.side === 'left' ? -th / 2 : th / 2}
+              innerRadius={0}
+              outerRadius={half}
+              angle={90}
+              rotation={doorArcRotation({ hinge, side: o.swing!.side })}
+              stroke={color}
+              strokeWidth={props.px(1)}
+            />
+          ))}
+        </>
+      )}
+      {(o.kind === 'liftSlide' || o.kind === 'tiltSlide') && (
+        <>
+          {/* pevné a posuvné křídlo v různých rovinách, šipka ukazuje směr posunu */}
+          <Line
+            points={[0 - o.widthMm * 0.05, th / 6, half, th / 6]}
+            stroke={color}
+            strokeWidth={props.px(1.5)}
+          />
+          <Line
+            points={[-half, -th / 6, o.widthMm * 0.05, -th / 6]}
+            stroke={color}
+            strokeWidth={props.px(1.5)}
+            dash={o.kind === 'tiltSlide' ? [props.px(5), props.px(3)] : []}
+          />
+          <Arrow
+            points={[-half * 0.7, -th / 6 - props.px(6), half * 0.4, -th / 6 - props.px(6)]}
+            stroke={color}
+            fill={color}
+            strokeWidth={props.px(1)}
+            pointerLength={props.px(6)}
+            pointerWidth={props.px(5)}
+          />
+        </>
       )}
       {o.kind === 'gate' && (
         <Line

@@ -368,6 +368,38 @@ describe('otvory', () => {
     expect(() => s.run(removeOpening({ id: o.id }))).toThrow(/neexistuje/);
     expect(() => s.run(updateOpening({ id: o.id }))).toThrow(/neexistuje/);
   });
+
+  it('nové druhy: francouzské dveře, HST a PSK mají výchozí rozměry; změna druhu upraví křídlo', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 8000, y: 0 },
+        ],
+        thicknessMm: 300,
+      }),
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(addOpening({ wallId: w.id, kind: 'frenchDoor', offsetMm: 1000 }));
+    s.run(addOpening({ wallId: w.id, kind: 'liftSlide', offsetMm: 4000 }));
+    s.run(addOpening({ wallId: w.id, kind: 'tiltSlide', offsetMm: 7000 }));
+    const [fd, hst, psk] = Object.values(s.p.openings);
+    expect(fd).toMatchObject({ widthMm: 1600, swing: { hinge: 'start', side: 'left' } });
+    expect(hst).toMatchObject({ widthMm: 3000, swing: null });
+    expect(psk).toMatchObject({ widthMm: 1800, swing: null });
+
+    // posuvný druh křídlo nemá; otočné dveře dostanou výchozí, otočené zůstane zachované
+    s.run(updateOpening({ id: fd!.id, kind: 'liftSlide' }));
+    expect(s.p.openings[fd!.id]!.swing).toBeNull();
+    s.run(updateOpening({ id: hst!.id, kind: 'door', widthMm: 900 }));
+    expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'start', side: 'left' });
+    s.run(
+      updateOpening({ id: hst!.id, kind: 'frenchDoor', swing: { hinge: 'end', side: 'right' } }),
+    );
+    expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'end', side: 'right' });
+  });
 });
 
 describe('místnosti', () => {

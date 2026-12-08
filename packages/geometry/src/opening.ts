@@ -5,7 +5,8 @@ import { type Vec2, cross, distance, normalize, sub } from './vec2';
 export const MIN_OPENING_WIDTH_MM = 100;
 
 /**
- * Standardní šířky, na které otvor při tažení úchytu „zapadne“ (požadavek uživatele, ne hodnota z normy).
+ * Standardní šířky dveří, na které křídlo při tažení úchytu „zapadne“
+ * (požadavek uživatele, ne hodnota z normy). Editor je používá jen pro druh `door`.
  */
 export const STANDARD_OPENING_WIDTHS_MM: readonly number[] = [600, 700, 800, 900, 1000];
 

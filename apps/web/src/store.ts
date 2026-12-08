@@ -2,6 +2,7 @@ import {
   type Command,
   type CommandContext,
   type Id,
+  type OpeningKind,
   type Project,
   History,
   addFloor,
@@ -22,7 +23,7 @@ export type Selection = { kind: 'wall' | 'opening' | 'room' | 'wallNode'; id: Id
 export interface ToolSettings {
   wallThicknessMm: number;
   wallType: 'exterior' | 'loadBearing' | 'partition' | 'drywall';
-  openingKind: 'door' | 'window' | 'gate' | 'passage';
+  openingKind: OpeningKind;
   gridMm: number;
   snapping: boolean;
 }

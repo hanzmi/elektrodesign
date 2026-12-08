@@ -331,7 +331,15 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
 }
 
 const WALL_TYPES: WallType[] = ['exterior', 'loadBearing', 'partition', 'drywall'];
-const OPENING_KINDS: OpeningKind[] = ['door', 'window', 'gate', 'passage'];
+const OPENING_KINDS: OpeningKind[] = [
+  'door',
+  'frenchDoor',
+  'window',
+  'liftSlide',
+  'tiltSlide',
+  'gate',
+  'passage',
+];
 const ROOM_TYPES: RoomType[] = [
   'room',
   'living-kitchen',
