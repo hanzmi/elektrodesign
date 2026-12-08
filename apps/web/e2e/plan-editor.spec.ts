@@ -133,13 +133,16 @@ test.describe('editor půdorysu', () => {
     await clickMm(page, 2100, 1000);
     await clickMm(page, 2100, 1000 - 100 - 35 / scale);
     await expect(input).toHaveValue('4400');
-    await page.getByRole('radio', { name: '◀ levou' }).click();
-    await expect(page.getByRole('radio', { name: '◀ levou' })).toHaveAttribute(
+    // tlačítka v pořadí podle obrazovky, zvýrazněná je výchozí strana
+    await expect(page.getByRole('radio')).toHaveText(['◀ levou', '◀ obě ▶', 'pravou ▶']);
+    await expect(page.getByRole('radio', { name: 'pravou ▶' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
+    // klik na stranu hodnotu rovnou zapíše
     await input.fill('4900');
-    await input.press('Enter');
+    await page.getByRole('radio', { name: '◀ levou' }).click();
+    await expect(input).toBeHidden();
     await clickMm(page, 1500, 2500);
     // (4700 − 200) × 2800
     await expect(page.getByTestId('room-area')).toHaveText('12,60 m²');

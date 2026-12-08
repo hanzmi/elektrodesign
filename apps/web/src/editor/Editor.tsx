@@ -121,7 +121,7 @@ export function Editor(props: {
     screen: Point;
     value: string;
     /** U kót stěn: kterou stranu posunout a jak se strany jmenují na obrazovce. */
-    sides?: { start: string; end: string; value: SpanSide };
+    sides?: { start: string; end: string; startFirst: boolean; value: SpanSide };
     apply: (valueMm: number, side: SpanSide) => void;
   } | null>(null);
   const panning = useRef<{ start: Point; view: View } | null>(null);
@@ -213,11 +213,11 @@ export function Editor(props: {
   };
 
   /** Zapíše hodnotu kóty: posune otvor tak, aby měl zadaný odstup od líce stěny. */
-  const commitDimension = () => {
+  const commitDimension = (side?: SpanSide) => {
     if (!editDim) return;
     setEditDim(null);
     const value = Number(editDim.value.replace(',', '.'));
-    if (Number.isFinite(value)) editDim.apply(value, editDim.sides?.value ?? 'end');
+    if (Number.isFinite(value)) editDim.apply(value, side ?? editDim.sides?.value ?? 'end');
   };
 
   /** Otevře pole pro zápis kóty na místě `at` (souřadnice podlaží). */
@@ -225,7 +225,7 @@ export function Editor(props: {
     at: Point,
     valueMm: number,
     apply: (v: number, side: SpanSide) => void,
-    sides?: { start: string; end: string; value: SpanSide },
+    sides?: { start: string; end: string; startFirst: boolean; value: SpanSide },
   ) => {
     const w = localToWorld(at, placement);
     setEditDim({
@@ -247,6 +247,7 @@ export function Editor(props: {
     return {
       start: t(`dimension.side.${startIsFirst ? first : second}`),
       end: t(`dimension.side.${startIsFirst ? second : first}`),
+      startFirst: startIsFirst,
     };
   };
 
@@ -847,16 +848,20 @@ export function Editor(props: {
           aria-label={t('dimension.moveSide')}
           style={{ left: editDim.screen.x, top: editDim.screen.y }}
         >
-          {(['start', 'both', 'end'] as const).map((side) => (
+          {(editDim.sides.startFirst
+            ? (['start', 'both', 'end'] as const)
+            : (['end', 'both', 'start'] as const)
+          ).map((side) => (
             <button
               key={side}
               role="radio"
               aria-checked={editDim.sides!.value === side}
-              // nepřebírat fokus z pole, jinak by se hodnota hned zapsala
+              // nepřebírat fokus z pole, jinak by se hodnota zapsala dřív, než se zvolí strana
               onMouseDown={(e) => e.preventDefault()}
+              // klik na stranu zadanou hodnotu rovnou zapíše posunem té strany
               onClick={() => {
                 lastSpanSide.current = side;
-                setEditDim({ ...editDim, sides: { ...editDim.sides!, value: side } });
+                commitDimension(side);
               }}
             >
               {side === 'both' ? t('dimension.side.both') : editDim.sides![side]}
@@ -880,7 +885,7 @@ export function Editor(props: {
             if (e.key === 'Escape') setEditDim(null);
             e.stopPropagation();
           }}
-          onBlur={commitDimension}
+          onBlur={() => commitDimension()}
         />
       )}
       <div className="editor-status" data-testid="plan-stats">
