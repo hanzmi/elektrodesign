@@ -1,0 +1,8 @@
+# lokální data mimo git (licence neumožňují sdílení)
+fixtures/external/
+node_modules/
+dist/
+.DS_Store
+
+# soukromé výkresy vlastního domu – NIKDY necommitovat
+fixtures/dum-01/
