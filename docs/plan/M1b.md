@@ -128,3 +128,29 @@ Clipper2 zatím nepotřebuji (M1a vystačil bez něj); přidám ho jen, kdyby p�
 | Q3  | Profil v knihovně prohlížeče i jako kopie v projektu.                                                      |
 | Q4  | Druh otvoru se odvodí z výpisu prvků; očekávané druhy v `floorplan.expected.json` doplní uživatel později. |
 | Q5  | Jeden půdorys na list, jeden obdélníkový výřez.                                                            |
+
+## 9. Stav po implementaci (větev `feat/m1b`)
+
+| Cíl | Výsledek                                                                                                                                                                         |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A0  | PDF jako podklad podlaží, měřítko z razítka (1 : 50 → 17,639 mm/bod), jinak kalibrace. e2e nad syntetickým PDF.                                                                  |
+| A2  | Golden dum-01: všechny kódy d.01–d.04, o.01–o.05, v.01 a r.01–r.04 sedí na výpis prvků kromě **o.03 / r.03 v pravém dolním rohu** (viz níže); import to hlásí varováním o počtu. |
+| A3  | Obvod domu 19 380 × 9 630 mm ± 20 mm (golden), tloušťky 125 / 200 / 250 / 300 / 440 přichyceny na profil.                                                                        |
+| A4  | Profil uložený jako JSON se u stejného výkresu nabídne sám a dá stejný výsledek (golden + e2e druhý import).                                                                     |
+| Čas | Extrakce + návrh nad dum-01 ≈ 0,6 s v Node (limit 3 s).                                                                                                                          |
+
+Odchylky a zjištění:
+
+- **Obvodová stěna je v PDF kreslená celá (440 mm)** – červený obrys 1,42 pt zahrnuje i zateplení; profil proto
+  přichytává na 440. Garáž má zdivo 300 mm bez zateplení – doplněno do výchozího profilu (tloušťky z legendy).
+- **Zesílené zdivo v rohu (~690 mm)** u okna o.03 vpravo dole se nespáruje jako stěna, takže tam chybí stěna i otvor.
+  Řeší kontrola návrhu v M1c (doplnění 1–2 akcemi); golden test tuto odchylku jmenuje.
+- **Garáž je na listu s domem** a importuje se s ním (RG = rozvaděč garáže, patří do projektu elektro).
+- **Web Worker:** rozbor PDF běží ve workeru pdf.js; vlastní extrakce a návrh trvají na hlavním vlákně ~0,2 s,
+  proto zatím bez vlastního workeru a průběhu. Přidám ho, až to začne být znát (větší výkresy, M6 rastr).
+- **Kontrola měřítka kótou** (text kóty vs. délka kótovací čáry) zatím není – přesunuto do M1c spolu s kontrolním seznamem.
+- Druh stěny se odhaduje z tloušťky (≥ 300 obvodová, 250 nosná, jinak příčka); druh otvoru z prefixu kódu
+  a oblouku. Přesnější druhy z výpisu prvků (HST, pouzdro) doplní `floorplan.expected.json` (Q4).
+- Schéma v4: `Project.importProfiles` (kopie profilů, Q3), migrace v3 → v4 s fixture.
+- Odložený nečitelný projekt nabídne aplikace k obnovení jedním klikem, jakmile ho umí načíst (vzniklo při
+  přechodu na v4, kdy se stránka během úprav načetla v mezistavu bez migrace).
