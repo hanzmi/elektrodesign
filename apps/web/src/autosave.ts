@@ -1,5 +1,5 @@
-import type { Project } from '@ed/core';
-import { migrateProject, parseProject } from '@ed/io';
+import type { ImportProfile, Project } from '@ed/core';
+import { importProfileSchema, migrateProject, parseProject } from '@ed/io';
 import Dexie, { type Table } from 'dexie';
 
 /** Automatické ukládání do IndexedDB (SPEC: obnovení po pádu prohlížeče). Nic neodchází mimo prohlížeč. */
@@ -13,9 +13,12 @@ interface AutosaveRow {
 
 class EdDb extends Dexie {
   autosave!: Table<AutosaveRow, string>;
+  /** Knihovna importních profilů prohlížeče (M1b Q3). */
+  importProfiles!: Table<ImportProfile, string>;
   constructor() {
     super('elektrodesign');
     this.version(1).stores({ autosave: 'key' });
+    this.version(2).stores({ autosave: 'key', importProfiles: 'id' });
   }
 }
 
@@ -50,6 +53,59 @@ export async function loadAutosave(): Promise<{
   }
 }
 
+export interface SetAsideProject {
+  project: Project;
+  assets: Record<string, Uint8Array>;
+  savedAt: string;
+}
+
+/**
+ * Odložený projekt (dříve nečitelný), pokud ho aktuální verze aplikace už umí načíst,
+ * např. po doplnění migrace. Uživatel ho pak může obnovit jedním klikem.
+ */
+export async function loadSetAside(): Promise<SetAsideProject | null> {
+  try {
+    const row = await getDb()?.autosave.get('unreadable');
+    if (!row) return null;
+    const raw = row.project as unknown as Record<string, unknown>;
+    return { project: parseProject(migrateProject(raw)), assets: row.assets, savedAt: row.savedAt };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Po obnovení odloženého projektu: dosavadní projekt se odloží na jeho místo, aby se nic
+ * neztratilo (prázdný projekt se neodkládá); bez `previous` se odložený projekt zahodí.
+ */
+export async function settleSetAside(previous?: {
+  project: Project;
+  assets: Record<string, Uint8Array>;
+}): Promise<void> {
+  try {
+    const db = getDb();
+    if (!db) return;
+    const p = previous?.project;
+    const hasContent =
+      !!p &&
+      (Object.keys(p.wallNodes).length > 0 ||
+        Object.keys(p.rooms).length > 0 ||
+        p.floorOrder.length > 1);
+    if (previous && hasContent) {
+      await db.autosave.put({
+        key: 'unreadable',
+        project: previous.project,
+        assets: previous.assets,
+        savedAt: new Date().toISOString(),
+      });
+    } else {
+      await db.autosave.delete('unreadable');
+    }
+  } catch {
+    // nedostupné úložiště: odložený projekt prostě zůstane
+  }
+}
+
 export async function writeAutosave(
   project: Project,
   assets: Record<string, Uint8Array>,
@@ -75,4 +131,25 @@ export function debounce<A extends unknown[]>(
     clearTimeout(t);
     t = setTimeout(() => fn(...args), ms);
   };
+}
+
+/** Profily z knihovny prohlížeče; neplatné záznamy se přeskočí. */
+export async function loadProfileLibrary(): Promise<ImportProfile[]> {
+  try {
+    const rows = (await getDb()?.importProfiles.toArray()) ?? [];
+    return rows.flatMap((r) => {
+      const parsed = importProfileSchema.safeParse(r);
+      return parsed.success ? [parsed.data as ImportProfile] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function saveProfileToLibrary(profile: ImportProfile): Promise<void> {
+  try {
+    await getDb()?.importProfiles.put(structuredClone(profile));
+  } catch {
+    // knihovna je jen pohodlí; kopie profilu zůstává v projektu
+  }
 }

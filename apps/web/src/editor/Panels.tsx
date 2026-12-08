@@ -28,10 +28,15 @@ import {
   updateUnderlay,
   updateWall,
 } from '@ed/geometry';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, Suspense, lazy, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Tool, autoCtx, useProjectStore } from '../store';
+import { isPdf, loadPdfTools } from '../import/pdf-lazy';
 import { DEFAULT_MM_PER_UNIT } from './Editor';
+
+const ImportDialog = lazy(() =>
+  import('../import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
+);
 import { SlidingPanelsEditor } from './SlidingPanels';
 import { worldToLocal } from './view';
 
@@ -119,21 +124,38 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
   const floor = floorId ? project.floors[floorId] : undefined;
   const [lengthMm, setLengthMm] = useState(1000);
   const [message, setMessage] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const onUnderlay = async (file: File | undefined) => {
     if (!file || !floorId) return;
     const bytes = new Uint8Array(await file.arrayBuffer());
     const assetId = `underlay-${floorId}-${file.name}`;
+    const pdf = isPdf(bytes);
+    // u PDF se měřítko zkusí najít v razítku; jinak kalibrace dvěma body
+    let mmPerUnit: number | null = null;
+    if (pdf) {
+      try {
+        const { detectScale, extractPdfPage } = await loadPdfTools();
+        const scale = detectScale((await extractPdfPage(bytes)).texts);
+        if (scale) {
+          mmPerUnit = scale.mmPerPt;
+          setMessage(t('underlay.pdfScale', { ratio: scale.denominator }));
+        }
+      } catch {
+        setMessage(t('import.error.read'));
+        return;
+      }
+    }
     addAsset(assetId, bytes);
     dispatch(
       setUnderlay({
         floorId,
         underlay: {
           assetId,
-          kind: 'image',
+          kind: pdf ? 'pdf' : 'image',
           page: 1,
           crop: null,
-          mmPerUnit: null,
+          mmPerUnit,
           rotationDeg: 0,
           offsetMm: { x: 0, y: 0 },
           opacity: 0.6,
@@ -142,7 +164,7 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
         },
       }),
     );
-    setTool('calibrate');
+    if (!mmPerUnit) setTool('calibrate');
   };
 
   // zarovnání: 2 body na tomto podlaží + 2 cílové body
@@ -224,12 +246,21 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
             value={floor.clearHeightMm}
             onCommit={(v) => dispatch(updateFloor({ id: floor.id, clearHeightMm: v }))}
           />
+          <h4>{t('import.section')}</h4>
+          <button data-testid="import-open" onClick={() => setImportOpen(true)}>
+            {t('import.open')}
+          </button>
+          {importOpen && (
+            <Suspense fallback={<p className="meta">{t('import.reading')}</p>}>
+              <ImportDialog onClose={() => setImportOpen(false)} />
+            </Suspense>
+          )}
           <h4>{t('underlay.title')}</h4>
           <label className="file">
             {t('underlay.load')}
             <input
               type="file"
-              accept="image/png,image/jpeg"
+              accept="image/png,image/jpeg,application/pdf"
               data-testid="underlay-input"
               onChange={(e) => void onUnderlay(e.target.files?.[0])}
             />
@@ -238,7 +269,9 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
             <>
               <p className="meta">
                 {floor.underlay.mmPerUnit
-                  ? t('underlay.scale', { mm: floor.underlay.mmPerUnit.toFixed(3) })
+                  ? t(floor.underlay.kind === 'pdf' ? 'underlay.scalePdf' : 'underlay.scale', {
+                      mm: floor.underlay.mmPerUnit.toFixed(3),
+                    })
                   : t('underlay.uncalibrated')}
                 {!assets[floor.underlay.assetId] && ` · ${t('underlay.missing')}`}
               </p>

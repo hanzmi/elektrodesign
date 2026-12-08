@@ -15,7 +15,7 @@ Používáme jen licence, které dovolují komerční použití (SPEC: Rozhodnut
 | i18next, react-i18next | 27.2 / 18.0  | MIT        | web                | překlady UI (texty přes klíče)                       |
 | konva, react-konva     | 10.13 / 19.3 | MIT        | web                | 2D editor půdorysu (plátno, vrstvy, hit-testing)     |
 | dexie                  | 4.4          | Apache-2.0 | web                | IndexedDB – automatické ukládání a obnovení po pádu  |
-| pdfjs-dist             | 6.5          | Apache-2.0 | import             | čtení PDF (cesty, styly, texty), vykreslení podkladu |
+| pdfjs-dist             | 6.5          | Apache-2.0 | import, web        | čtení PDF (cesty, styly, texty), vykreslení podkladu |
 
 ## Vývojové nástroje (nejsou v distribuci aplikace)
 

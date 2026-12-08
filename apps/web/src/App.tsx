@@ -3,7 +3,14 @@ import { removeOpening, removeRoom, removeWall } from '@ed/geometry';
 import { EdcError, loadEdc, saveEdc } from '@ed/io';
 import { type ChangeEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { debounce, loadAutosave, writeAutosave } from './autosave';
+import {
+  type SetAsideProject,
+  debounce,
+  loadAutosave,
+  loadSetAside,
+  settleSetAside,
+  writeAutosave,
+} from './autosave';
 import { Editor } from './editor/Editor';
 import { FloorPanel, PropertiesPanel, ToolPanel } from './editor/Panels';
 import { downloadBytes, projectFileName } from './file';
@@ -30,6 +37,7 @@ export function App() {
   const [nameDraft, setNameDraft] = useState(project.name);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const [ready, setReady] = useState(false);
+  const [setAside, setSetAside] = useState<SetAsideProject | null>(null);
   const [picks, setPicks] = useState<Point[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
@@ -48,6 +56,7 @@ export function App() {
         setMessage({ kind: 'info', text: t('autosave.restored') });
       } else replace(fresh());
       setReady(true);
+      void loadSetAside().then(setSetAside);
     });
   }, [replace, fresh, t]);
 
@@ -56,6 +65,15 @@ export function App() {
   }, [project, assets, ready]);
 
   useEffect(() => setNameDraft(project.name), [project.name]);
+
+  const restoreSetAside = () => {
+    if (!setAside) return;
+    const previous = { project, assets };
+    replace(setAside.project, setAside.assets);
+    void settleSetAside(previous);
+    setSetAside(null);
+    setMessage({ kind: 'info', text: t('autosave.setAsideRestored') });
+  };
   useEffect(() => setPicks([]), [tool]);
 
   const run = (fn: () => void) => {
@@ -211,6 +229,25 @@ export function App() {
         </aside>
       </div>
 
+      {setAside && (
+        <div className="set-aside" aria-live="polite" data-testid="set-aside">
+          {t('autosave.setAside', {
+            name: setAside.project.name,
+            savedAt: new Date(setAside.savedAt).toLocaleString('cs-CZ'),
+          })}{' '}
+          <button className="primary" onClick={restoreSetAside}>
+            {t('autosave.setAsideRestore')}
+          </button>{' '}
+          <button
+            onClick={() => {
+              void settleSetAside();
+              setSetAside(null);
+            }}
+          >
+            {t('autosave.setAsideDiscard')}
+          </button>
+        </div>
+      )}
       <footer>{t('app.legalNote')}</footer>
     </div>
   );

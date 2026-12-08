@@ -45,6 +45,9 @@ interface ProjectStore {
   settings: ToolSettings;
   /** Poslední odmítnutý příkaz (např. překryv otvorů); zobrazí se ve stavovém řádku. */
   commandError: string | null;
+  /** Žádost editoru o zobrazení celého půdorysu podlaží (např. po importu). */
+  fitRequest: number;
+  requestFit: () => void;
   dispatch: (command: Command, ctx?: CommandContext) => void;
   batch: (commands: Command[], label: string, ctx?: CommandContext) => void;
   undo: () => void;
@@ -108,6 +111,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       snapping: true,
     },
     commandError: null,
+    fitRequest: 0,
+    requestFit: () => set((s) => ({ fitRequest: s.fitRequest + 1 })),
     dispatch: (command, ctx = userCtx) => {
       guarded(() => get().history.execute(command, ctx));
     },

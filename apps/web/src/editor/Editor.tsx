@@ -53,9 +53,18 @@ import {
 } from 'react-konva';
 import { useProjectStore, userCtx } from '../store';
 import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
+import { usePdfPage } from '../import/pdf-lazy';
 import { useImageFromBytes } from './useImage';
 import { WallDimensions } from './WallDimensions';
-import { type View, INITIAL_VIEW, localToWorld, toWorld, worldToLocal, zoomAt } from './view';
+import {
+  type View,
+  INITIAL_VIEW,
+  fitView,
+  localToWorld,
+  toWorld,
+  worldToLocal,
+  zoomAt,
+} from './view';
 
 const SNAP_PX = 10;
 /** Měřítko podkladu před kalibrací: 10 mm na pixel obrázku. */
@@ -133,6 +142,17 @@ export function Editor(props: {
   const placement = floor?.placement ?? { offsetMm: { x: 0, y: 0 }, rotationDeg: 0 };
 
   const plan = usePlan(project, floorId);
+
+  // po importu (nebo jiné žádosti) zobrazit celý půdorys podlaží
+  const fitRequest = useProjectStore((s) => s.fitRequest);
+  useEffect(() => {
+    if (!fitRequest || !floorId) return;
+    const pts = Object.values(useProjectStore.getState().project.wallNodes)
+      .filter((n) => n.floorId === floorId)
+      .map((n) => localToWorld(n, placement));
+    setView(fitView(pts, props.width, props.height));
+    // jen na novou žádost, ne při každé změně plátna
+  }, [fitRequest]);
   const reference = useMemo(() => {
     if (tool !== 'align' || !floorId) return null;
     const other = project.floorOrder.find((f) => f !== floorId);
@@ -404,10 +424,16 @@ export function Editor(props: {
   };
 
   const underlay = floor?.underlay;
-  const img = useImageFromBytes(
-    underlay ? assets[underlay.assetId] : undefined,
+  const underlayBytes = underlay ? assets[underlay.assetId] : undefined;
+  const isPdfUnderlay = underlay?.kind === 'pdf';
+  const bitmap = useImageFromBytes(
+    isPdfUnderlay ? undefined : underlayBytes,
     mimeOf(underlay?.assetId),
   );
+  const pdfPage = usePdfPage(underlayBytes, underlay?.page ?? 1, isPdfUnderlay);
+  // PDF se vykreslí do plátna s pxPerPt pixely na bod; jednotkou podkladu je bod
+  const img = isPdfUnderlay ? (pdfPage?.canvas ?? null) : bitmap;
+  const pxPerUnit = isPdfUnderlay ? (pdfPage?.pxPerPt ?? 1) : 1;
   const selectable = tool === 'select';
   const px = (n: number) => n / view.scale; // velikost v mm pro n pixelů
 
@@ -452,8 +478,8 @@ export function Editor(props: {
                 image={img}
                 x={underlay.offsetMm.x}
                 y={underlay.offsetMm.y}
-                scaleX={underlay.mmPerUnit ?? DEFAULT_MM_PER_UNIT}
-                scaleY={underlay.mmPerUnit ?? DEFAULT_MM_PER_UNIT}
+                scaleX={(underlay.mmPerUnit ?? DEFAULT_MM_PER_UNIT) / pxPerUnit}
+                scaleY={(underlay.mmPerUnit ?? DEFAULT_MM_PER_UNIT) / pxPerUnit}
                 rotation={underlay.rotationDeg}
                 opacity={underlay.opacity}
               />

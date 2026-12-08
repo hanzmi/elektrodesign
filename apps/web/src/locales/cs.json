@@ -46,7 +46,11 @@
     "command": "Akci nelze provést: {{message}}"
   },
   "autosave": {
-    "restored": "Obnoven automaticky uložený projekt."
+    "restored": "Obnoven automaticky uložený projekt.",
+    "setAside": "Nalezen odložený projekt „{{name}}“ (uložen {{savedAt}}), který dřív nešel načíst. Teď ho lze obnovit; současný projekt se odloží na jeho místo.",
+    "setAsideRestore": "Obnovit odložený projekt",
+    "setAsideDiscard": "Zahodit",
+    "setAsideRestored": "Odložený projekt obnoven."
   },
   "panel": {
     "tools": "Nástroje",
@@ -147,13 +151,15 @@
   },
   "underlay": {
     "title": "Podklad",
-    "load": "Nahrát obrázek podkladu",
+    "load": "Nahrát podklad (obrázek nebo PDF)",
     "scale": "Měřítko: {{mm}} mm/px",
     "uncalibrated": "Měřítko zatím nekalibrováno",
     "missing": "chybí soubor podkladu",
     "opacity": "Průhlednost",
     "visible": "Zobrazit podklad",
-    "remove": "Odebrat podklad"
+    "remove": "Odebrat podklad",
+    "scalePdf": "Měřítko: {{mm}} mm/bod",
+    "pdfScale": "Měřítko 1 : {{ratio}} převzato z razítka výkresu."
   },
   "calibrate": {
     "hint": "Klikněte na dva body známé vzdálenosti (zadáno {{n}} z 2).",
@@ -209,5 +215,58 @@
     "flip": "Otočit směr posunu",
     "hint": "Dílce se počítají od začátku stěny. Šířku zadáte v mm, zlomkem (1/3) nebo v procentech (25 %); ostatní dílce se dopočítají. Posuvné dílce jsou v rovině na straně šipky, fixní na druhé straně stěny.",
     "flipSide": "Posuvné dílce na druhou stranu stěny"
+  },
+  "import": {
+    "section": "Import výkresu",
+    "open": "Importovat půdorys z PDF…",
+    "title": "Import půdorysu z PDF",
+    "close": "Zavřít",
+    "chooseFile": "Vybrat PDF výkres",
+    "page": "Stránka",
+    "reading": "Načítám výkres…",
+    "newProfile": "Nový profil",
+    "cropHint": "Výřez půdorysu změníte tažením myši v náhledu. Zeleně navržené stěny, fialově otvory.",
+    "cropSuggest": "Navrhnout výřez",
+    "cropWhole": "Celý list",
+    "scale": "Měřítko výkresu",
+    "scaleMissing": "Měřítko se v razítku nenašlo, zadejte ho.",
+    "profile": "Importní profil",
+    "profileName": "Název profilu",
+    "thicknesses": "Tloušťky stěn (mm)",
+    "styles": "Styly čar",
+    "styleName": "{{width}} pt · {{layer}}",
+    "noLayer": "bez vrstvy",
+    "classOf": "Třída stylu {{key}}",
+    "class": {
+      "none": "— nepřiřazeno —",
+      "wall": "Stěna",
+      "opening": "Otvor",
+      "dimension": "Kóta",
+      "hatch": "Šrafa",
+      "furniture": "Nábytek",
+      "ignore": "Ignorovat"
+    },
+    "result": "Návrh",
+    "summary": "Stěn: {{walls}}, otvorů: {{openings}}",
+    "needScaleAndWalls": "Pro návrh je potřeba měřítko a aspoň jeden styl přiřazený stěnám.",
+    "newFloorNote": "Aktuální podlaží není prázdné – import založí nové podlaží.",
+    "floorName": "{{n}}. podlaží (import)",
+    "apply": "Importovat",
+    "cancel": "Zrušit",
+    "undoLabel": "Import půdorysu z PDF",
+    "noCode": "bez kódu",
+    "reason": {
+      "wall": "obrys stěny, tloušťka {{thickness}} mm (změřeno {{measured}} mm)",
+      "wallMeasured": "obrys stěny, tloušťka {{thickness}} mm mimo skladby profilu",
+      "opening": "{{kind}}, {{code}}{{arc}}",
+      "arc": ", podle oblouku"
+    },
+    "warn": {
+      "codeCount": "Kód {{code}}: podle výpisu prvků {{expected}}×, nalezeno {{found}}×.",
+      "gapWithoutCode": "Otvor ve vzdálenosti {{offset}} mm od začátku stěny nemá kód."
+    },
+    "error": {
+      "read": "PDF se nepodařilo přečíst."
+    }
   }
 }

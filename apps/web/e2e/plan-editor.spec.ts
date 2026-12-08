@@ -550,6 +550,47 @@ test.describe('editor půdorysu', () => {
     expect(kept).toEqual({ schemaVersion: 2, broken: true });
   });
 
+  test('odložený projekt, který už jde načíst, obnoví uživatel jedním klikem', async ({ page }) => {
+    const v2 = JSON.parse(
+      readFileSync(
+        fileURLToPath(new URL('../../../fixtures/edc/v2-hst-door.project.json', import.meta.url)),
+        'utf8',
+      ),
+    );
+    await page.evaluate(
+      (project) =>
+        new Promise<void>((resolve, reject) => {
+          const q = indexedDB.open('elektrodesign');
+          q.onsuccess = () => {
+            const tx = q.result.transaction('autosave', 'readwrite');
+            tx.objectStore('autosave').put({
+              key: 'unreadable',
+              project,
+              assets: {},
+              savedAt: '2026-01-01T00:00:00Z',
+            });
+            tx.oncomplete = () => {
+              q.result.close();
+              resolve();
+            };
+            tx.onerror = () => reject(tx.error);
+          };
+        }),
+      v2,
+    );
+    await page.reload();
+    const banner = page.getByTestId('set-aside');
+    await expect(banner).toContainText('Projekt v2');
+    await banner.getByRole('button', { name: 'Obnovit odložený projekt' }).click();
+    await expect(banner).toBeHidden();
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 1 · Otvory: 2');
+    // prázdný dosavadní projekt se neodkládá → po znovunačtení už nic nenabízí
+    await page.waitForTimeout(800);
+    await page.reload();
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 1 · Otvory: 2');
+    await expect(page.getByTestId('set-aside')).toBeHidden();
+  });
+
   test('automatické uložení obnoví projekt po znovunačtení stránky', async ({ page }) => {
     await drawTwoRooms(page);
     await page.waitForTimeout(800); // debounce autosave

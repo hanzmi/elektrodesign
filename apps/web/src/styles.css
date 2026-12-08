@@ -208,3 +208,87 @@ footer {
 .sliding-panel button {
   flex: none;
 }
+
+/* průvodce importem PDF */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 35%);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+}
+.modal {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 25%);
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 12px 16px;
+}
+.modal > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.import-dialog {
+  width: 1100px;
+}
+.import-body {
+  display: grid;
+  grid-template-columns: 660px minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 8px;
+}
+.import-canvas {
+  border: 1px solid #ccc;
+  cursor: crosshair;
+  max-width: 100%;
+}
+.import-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.import-side input[type='number'] {
+  width: 6em;
+}
+.import-styles {
+  border-collapse: collapse;
+  font-size: 12px;
+  display: block;
+  max-height: 260px;
+  overflow: auto;
+}
+.import-styles td {
+  padding: 2px 4px;
+  border-bottom: 1px solid #eee;
+}
+.import-styles td.num {
+  text-align: right;
+}
+.import-styles tr:hover {
+  background: #fff4e5;
+}
+.import-warnings {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: #9a3412;
+}
+
+.set-aside {
+  position: fixed;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  max-width: 720px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  border-radius: 6px;
+  padding: 8px 12px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+  z-index: 40;
+}

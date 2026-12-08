@@ -31,3 +31,26 @@ export function worldToLocal(p: Point, pl: FloorPlacement): Point {
   );
   return { x: r.x, y: r.y };
 }
+
+/** Pohled, ve kterém se body (mm projektu) vejdou do plátna s okrajem. */
+export function fitView(
+  points: readonly Point[],
+  width: number,
+  height: number,
+  marginPx = 40,
+): View {
+  if (points.length === 0 || width <= 2 * marginPx || height <= 2 * marginPx) return INITIAL_VIEW;
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const scale = Math.min(
+    5,
+    (width - 2 * marginPx) / Math.max(1, x1 - x0),
+    (height - 2 * marginPx) / Math.max(1, y1 - y0),
+  );
+  return {
+    scale,
+    x: width / 2 - ((x0 + x1) / 2) * scale,
+    y: height / 2 - ((y0 + y1) / 2) * scale,
+  };
+}
