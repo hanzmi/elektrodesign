@@ -67,11 +67,13 @@
     "align": "Zarovnat podlaží"
   },
   "hint": {
-    "wall": "Klikáním zadávejte body. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší.",
+    "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší.",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
-    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Uzly a otvory lze přetahovat; šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny."
+    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Stěny, uzly a otvory lze přetahovat (stěna se posouvá kolmo a rohy zůstanou pravoúhlé); u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě); šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny."
   },
   "wall": {
+    "moveLabel": "posun {{offset}} mm",
+    "moveBlocked": "posun {{offset}} mm nelze (otvor by se nevešel)",
     "thickness": "Tloušťka (mm)",
     "height": "Výška (mm)",
     "type": "Typ stěny"
@@ -170,6 +172,7 @@
     "node": "uzel",
     "midpoint": "střed stěny",
     "perpendicular": "kolmice",
+    "ortho": "pravý úhel",
     "onWall": "na stěně",
     "angle": "úhel",
     "grid_": "mřížka"

@@ -41,6 +41,60 @@ test.describe('editor půdorysu', () => {
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3');
   });
 
+  test('stěny se přitahují na pravý úhel i při nepřesném klikání', async ({ page }) => {
+    // nepřesné body; magnet je srovná na obdélník 4000 × 3000
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 200],
+        [4180, 3000],
+        [20, 3150],
+      ],
+      true,
+    );
+    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 2000, 1500);
+    // světlá plocha (4000 − 200) × (3000 − 200)
+    await expect(page.getByTestId('room-area')).toHaveText('10,64 m²');
+  });
+
+  test('posun stěny tažením protáhne sousední stěny a rohy zůstanou pravoúhlé', async ({
+    page,
+  }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+    await page.getByRole('button', { name: 'Výběr' }).click();
+
+    // horní (y = 0) stěnu táhneme o 500 mm ven, trochu i do strany
+    const from = await screen(page, 2000, 0);
+    const to = await screen(page, 2300, -500);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+
+    await clickMm(page, 2000, 1500);
+    // (4000 − 200) × (3500 − 200)
+    await expect(page.getByTestId('room-area')).toHaveText('12,54 m²');
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 4');
+
+    await page.keyboard.press('Control+z');
+    await expect(page.getByTestId('room-area')).toHaveText('10,64 m²');
+  });
+
   test('ruční místnost jako polygon', async ({ page }) => {
     await page.getByRole('button', { name: 'Místnost', exact: true }).click();
     for (const [x, y] of [
