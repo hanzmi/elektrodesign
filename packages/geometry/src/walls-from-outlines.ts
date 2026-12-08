@@ -286,6 +286,31 @@ export function wallsFromOutlines(
   // 6. uzavření rohu
   const unclosedCorners = closeCorners(walls, lines, maxGap);
 
+  // 6b. konec stěny (i v rohu s jinou stěnou) těsně před kolmou stěnou, jejíž konec je těsně za průsečíkem os:
+  // obě se protáhnou do průsečíku (stěna mění tloušťku s jedním lícem v rovině – osy se
+  // o půl rozdílu tlouštěk minou a krok 5 je o tolerance nespojí)
+  walls.forEach((w) => {
+    for (const end of ['a', 'b'] as const) {
+      const p = w[end];
+      const out = end === 'a' ? unit(sub(w.a, w.b)) : unit(sub(w.b, w.a));
+      for (const o of walls) {
+        if (o === w) continue;
+        const ou = unit(sub(o.b, o.a));
+        if (Math.abs(cross(out, ou)) < Math.cos((10 * Math.PI) / 180)) continue;
+        const hit = lineIntersection(p, out, o.a, ou);
+        const reach = o.t / 2 + JOIN_TOL + faceTol;
+        if (!hit || hit.s < 0 || hit.s > reach) continue;
+        const len = distance(o.a, o.b);
+        const beyond = hit.u < 0 ? -hit.u : hit.u - len;
+        if (beyond <= 0 || beyond > Math.max(o.t, w.t) / 2 + JOIN_TOL + faceTol) continue;
+        w[end] = hit.point;
+        if (hit.u < 0) o.a = hit.point;
+        else o.b = hit.point;
+        break;
+      }
+    }
+  });
+
   // 7. T-styk přes otvor (jen se zapnutým `tJoinGapMm`): volný konec mířící kolmo na stěnu
   // do té vzdálenosti od jejího líce se protáhne na její osu, úsek je mezera (dveře u styku)
   const tJoinGap = options.tJoinGapMm ?? 0;

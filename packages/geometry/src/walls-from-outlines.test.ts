@@ -356,6 +356,28 @@ describe('stěny z obrysů (líce zdiva → osy, tloušťky, uzly)', () => {
     expect(hasNode(r, 1800, 150)).toBe(true);
   });
 
+  it('stěna končící u rohového bloku s lícem v jedné rovině se s ním spojí (rastr)', () => {
+    // chodba 200 (y 0..200) končí u bloku; blok 460: svislá noha x 0..460 a vodorovná
+    // stěna y 0..460 doprava; horní líc y = 0 průběžný
+    const segs = [
+      seg(-3000, 0, 3000, 0),
+      seg(-3000, 200, 0, 200),
+      seg(0, 200, 0, 3000),
+      seg(460, 460, 460, 3000),
+      seg(460, 460, 3000, 460),
+    ];
+    const r = wallsFromOutlines(segs, {
+      thicknessesMm: [200, 460],
+      faceToleranceMm: 36,
+      nearestByOverlap: true,
+    });
+    // osa chodby (y 100) i svislá noha (x 230) se potkají v jednom uzlu
+    expect(hasNode(r, 230, 100)).toBe(true);
+    const at = r.nodes.findIndex((n) => Math.abs(n.x - 230) < 1 && Math.abs(n.y - 100) < 1);
+    const touching = r.walls.filter((w) => w.start === at || w.end === at);
+    expect(touching.map((w) => w.thicknessMm).sort()).toEqual([200, 460]);
+  });
+
   it('křížení dvou stěn rozdělí obě v průsečíku', () => {
     // dvě příčky 125 se kříží v (2000, 2000); líce přerušené křížením
     const h = 62.5;
