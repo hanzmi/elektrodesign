@@ -1,0 +1,69 @@
+import { SCHEMA_VERSION } from '@ed/core';
+import { EdcError } from './errors';
+
+type Raw = Record<string, unknown>;
+type Migration = (raw: Raw) => Raw;
+
+/**
+ * Migrace mezi verzemi schématu: klíč = výchozí verze, výsledek je o jednu vyšší.
+ * Každá migrace musí mít test s fixture v /fixtures/edc.
+ */
+export const migrations: Readonly<Record<number, Migration>> = {
+  /**
+   * v0 (prototypová verze): `version`, `title`, podlaží jako pole bez origin/locked.
+   * v1: `schemaVersion`, `name`, podlaží jako mapa podle ID + `floorOrder`, nastavení sítě.
+   */
+  0: (raw) => {
+    const floors = Array.isArray(raw['floors']) ? (raw['floors'] as Raw[]) : [];
+    return {
+      id: raw['id'],
+      schemaVersion: 1,
+      name: raw['title'] ?? '',
+      rulesProfile: 'CZ-2026-12',
+      network: 'TN-C-S',
+      voltageV: 230,
+      mainBreakerA: null,
+      floors: Object.fromEntries(
+        floors.map((f) => [
+          f['id'],
+          {
+            id: f['id'],
+            origin: 'manual',
+            locked: false,
+            name: f['name'] ?? '',
+            elevationMm: f['elevationMm'] ?? 0,
+            clearHeightMm: f['clearHeightMm'] ?? 2600,
+          },
+        ]),
+      ),
+      floorOrder: floors.map((f) => f['id']),
+    };
+  },
+};
+
+export function schemaVersionOf(raw: Raw): number {
+  const v = raw['schemaVersion'] ?? raw['version'];
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+    throw new EdcError('invalid-project', 'Projekt nemá platnou verzi schématu.');
+  }
+  return v;
+}
+
+/** Převede surový projekt libovolné podporované verze na aktuální verzi. */
+export function migrateProject(raw: Raw, target = SCHEMA_VERSION): Raw {
+  let version = schemaVersionOf(raw);
+  if (version > target) {
+    throw new EdcError(
+      'unsupported-version',
+      `Projekt má novější verzi schématu (${version}) než aplikace (${target}).`,
+    );
+  }
+  let current = raw;
+  while (version < target) {
+    const step = migrations[version];
+    if (!step) throw new EdcError('unsupported-version', `Chybí migrace z verze ${version}.`);
+    current = step(current);
+    version += 1;
+  }
+  return current;
+}
