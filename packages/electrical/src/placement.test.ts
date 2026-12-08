@@ -18,7 +18,7 @@ import {
 } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import { billOfMaterials } from './bom';
-import { defaultHeightMm, proposeDevicePlacement } from './placement';
+import { defaultHeightMm, frameJoinRule, proposeDevicePlacement } from './placement';
 
 const item = (code: string): CatalogItem => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code)!;
 
@@ -204,5 +204,37 @@ describe('C8: soupis prvků', () => {
       frames: [],
       boxes: [],
     });
+  });
+});
+
+describe('slučování do rámečku: co se smí spojit', () => {
+  const cat = DEFAULT_CATALOG_CZ;
+  it('zásuvka a vypínač stejné řady: rozteč a počet míst z řady', () => {
+    expect(frameJoinRule(cat, item('SU-VYP-1'), [item('SU-ZAS-1')])).toEqual({
+      ok: true,
+      pitchMm: 71,
+      maxSlots: 5,
+    });
+    // bez řady v katalogu: výchozí hodnoty
+    expect(frameJoinRule(cat, item('LG-VYP-1'), [item('LG-ZAS-2'), item('LG-TL')])).toMatchObject({
+      ok: true,
+      maxSlots: 5,
+    });
+  });
+
+  it('jiná řada nebo výrobce, svítidlo, přívod či strop se odmítne', () => {
+    expect(frameJoinRule(cat, item('LG-VYP-1'), [item('SU-ZAS-1')])).toEqual({
+      ok: false,
+      reason: 'series',
+    });
+    expect(frameJoinRule(cat, item('MDT-KNX-TL4'), [item('JUNG-KNX-TL1')])).toMatchObject({
+      reason: 'series',
+    });
+    for (const code of ['GEN-SV-STENA', 'GEN-PP-SPOR', 'GEN-ZAS400-16', 'MDT-KNX-PIR']) {
+      expect(frameJoinRule(cat, item(code), [item('SU-ZAS-1')]), code).toMatchObject({
+        reason: 'category',
+      });
+    }
+    expect(frameJoinRule(cat, item('SU-ZAS-1'), [])).toMatchObject({ ok: false });
   });
 });

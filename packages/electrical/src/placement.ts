@@ -1,4 +1,4 @@
-import type { CatalogItem } from '@ed/catalog';
+import { type Catalog, type CatalogItem, framePitchMm } from '@ed/catalog';
 import type { AnchorPlacement, DeviceMounting, Id, Point, Project } from '@ed/core';
 import { snapToOpening, snapToWallFace } from '@ed/geometry';
 
@@ -68,3 +68,46 @@ export function proposeDevicePlacement(
     heightMm: defaultHeightMm(project, item),
   };
 }
+
+/** Kategorie, které se dávají do vícenásobných rámečků (zásuvky, vypínače, KNX na stěnu). */
+export const FRAME_CATEGORIES: readonly CatalogItem['category'][] = [
+  'socket',
+  'switch',
+  'knxPushbutton',
+  'knxSensor',
+];
+
+export type FrameJoinRule =
+  | { ok: true; pitchMm: number; maxSlots: number }
+  /** category: prvek do rámečku nepatří; series: jiný výrobce nebo řada než rámeček. */
+  | { ok: false; reason: 'category' | 'series' };
+
+/**
+ * Smí se prvek `item` přidat do rámečku s prvky `members` (slučování přetažením)? Jen nástěnné
+ * prvky rámečkových kategorií a jen stejného výrobce a řady; rozteč a počet míst z řady
+ * v katalogu (bez řady 71 mm a 5 míst – M2 Q6).
+ */
+export function frameJoinRule(
+  catalog: Pick<Catalog, 'series'>,
+  item: CatalogItem,
+  members: readonly CatalogItem[],
+): FrameJoinRule {
+  const fits = (i: CatalogItem) => i.mounting === 'wall' && FRAME_CATEGORIES.includes(i.category);
+  if (!fits(item) || members.length === 0 || !members.every(fits)) {
+    return { ok: false, reason: 'category' };
+  }
+  const same = (i: CatalogItem) =>
+    i.manufacturer === item.manufacturer && (i.series ?? null) === (item.series ?? null);
+  if (!members.every(same)) return { ok: false, reason: 'series' };
+  const series = catalog.series.find(
+    (s) => s.manufacturer === item.manufacturer && s.name === item.series,
+  );
+  return {
+    ok: true,
+    pitchMm: framePitchMm(catalog, members[0]!),
+    maxSlots: series?.maxFrameSlots ?? DEFAULT_MAX_FRAME_SLOTS,
+  };
+}
+
+/** Nejvíc míst v rámečku, když řada v katalogu chybí. */
+export const DEFAULT_MAX_FRAME_SLOTS = 5;
