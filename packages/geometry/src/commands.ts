@@ -28,6 +28,7 @@ import { occupiedOnWall, openingWallSpan, overlapsOccupied } from './opening';
 import { defaultPanels, isSlidingKind, validatePanels } from './sliding';
 import { planWallMove } from './wall-move';
 import { cross, distance, lerp, normalize, sub } from './vec2';
+import { anchorOwners, releaseOpeningAnchors, releaseWallAnchors } from './device-anchors';
 
 /** Příkazy půdorysu. Ruční úprava (actor=user) entitu přepne na origin=manual (M1 Q7). */
 
@@ -88,6 +89,11 @@ function splitWallAt(d: D, ctx: CommandContext, wallId: Id, t: number): Id {
     if (o.wallId !== wallId || o.offsetMm <= cut) continue;
     o.wallId = newId;
     o.offsetMm -= cut;
+  }
+  for (const { placement: pl } of anchorOwners(d)) {
+    if (pl.kind !== 'wall' || pl.wallId !== wallId || pl.offsetMm <= cut) continue;
+    pl.wallId = newId;
+    pl.offsetMm -= cut;
   }
   return nodeId;
 }
@@ -210,6 +216,7 @@ export const updateWall = defineCommand<{
 
 export const removeWall = defineCommand<{ id: Id }>('wall.remove', (d, { id }) => {
   const w = wallOf(d, id);
+  releaseWallAnchors(d, id);
   for (const o of Object.values(d.openings)) if (o.wallId === id) delete d.openings[o.id];
   delete d.walls[id];
   removeOrphanNodes(d, [w.startNode, w.endNode]);
@@ -238,6 +245,14 @@ export const moveWall = defineCommand<{ id: Id; offsetMm: number }>(
         const b = d.wallNodes[w.endNode]!;
         return { o, c: lerp(a, b, o.offsetMm / distance(a, b)) };
       });
+    // světové polohy prvků na dotčených stěnách před posunem
+    const anchored = anchorOwners(d).flatMap(({ placement: pl }) => {
+      if (pl.kind !== 'wall' || !affectedIds.has(pl.wallId)) return [];
+      const w = d.walls[pl.wallId]!;
+      const a = d.wallNodes[w.startNode]!;
+      const b = d.wallNodes[w.endNode]!;
+      return [{ pl, c: lerp(a, b, pl.offsetMm / distance(a, b)) }];
+    });
     for (const m of moves) {
       const n = d.wallNodes[m.nodeId]!;
       n.x = m.x;
@@ -251,6 +266,13 @@ export const moveWall = defineCommand<{ id: Id; offsetMm: number }>(
       const b = d.wallNodes[w.endNode]!;
       const len = distance(a, b);
       o.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
+    }
+    for (const { pl, c } of anchored) {
+      const w = d.walls[pl.wallId]!;
+      const a = d.wallNodes[w.startNode]!;
+      const b = d.wallNodes[w.endNode]!;
+      const len = distance(a, b);
+      pl.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
     }
     for (const { o } of centers) checkOpeningFits(d, o, o.id);
   },
@@ -284,6 +306,20 @@ export const joinWalls = defineCommand<{ nodeId: Id }>('wall.join', (d, { nodeId
     if (o.wallId === b.id) {
       o.offsetMm = lenA + (b.startNode === nodeId ? o.offsetMm : distance(n, pb) - o.offsetMm);
       o.wallId = a.id;
+    }
+  }
+  // prvky: stejný přepočet; obrácený směr stěny prohodí i stranu líce
+  const flipSide = (side: 'left' | 'right') => (side === 'left' ? 'right' : 'left');
+  for (const { placement: pl } of anchorOwners(d)) {
+    if (pl.kind !== 'wall') continue;
+    if (pl.wallId === a.id && !aStartsAtFar) {
+      pl.offsetMm = lenA - pl.offsetMm;
+      pl.side = flipSide(pl.side);
+    } else if (pl.wallId === b.id) {
+      const same = b.startNode === nodeId;
+      pl.offsetMm = lenA + (same ? pl.offsetMm : distance(n, pb) - pl.offsetMm);
+      if (!same) pl.side = flipSide(pl.side);
+      pl.wallId = a.id;
     }
   }
   a.startNode = farA;
@@ -449,6 +485,7 @@ export const updateOpening = defineCommand<
 
 export const removeOpening = defineCommand<{ id: Id }>('opening.remove', (d, { id }) => {
   if (!d.openings[id]) throw new CommandError(`Otvor ${id} neexistuje.`);
+  releaseOpeningAnchors(d, id);
   delete d.openings[id];
 });
 
@@ -697,6 +734,9 @@ export const acceptReview = defineCommand<{ ids?: Id[]; floorId?: Id }>(
     }
     for (const r of Object.values(d.rooms)) {
       if (r.review === 'pending' && pick(r.id, r.floorId)) r.review = 'accepted';
+    }
+    for (const v of Object.values(d.devices)) {
+      if (v.review === 'pending' && pick(v.id, v.floorId)) v.review = 'accepted';
     }
   },
 );
