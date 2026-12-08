@@ -232,6 +232,14 @@
     "scaleMissing": "Měřítko se v razítku nenašlo, zadejte ho.",
     "profile": "Importní profil",
     "profileName": "Název profilu",
+    "sourceKnown": "Rozpoznaný profil: {{name}}. Zkontrolujte náhled – zeleně stěny, fialově otvory.",
+    "sourceSuggested": "Styly a tloušťky stěn jsou navržené z výkresu. Zkontrolujte náhled – zeleně stěny, fialově otvory.",
+    "pick": {
+      "wall": "Čáry stěn",
+      "opening": "Čáry dveří a oken"
+    },
+    "styleOption": "{{width}} pt · {{layer}} · {{count}}×",
+    "advanced": "Podrobné nastavení (profil a všechny styly)",
     "forkedName": "{{name}} (upraveno)",
     "forkedNote": "Výchozí profil zůstává beze změny, úpravy se uloží jako nový profil.",
     "profileReset": "Vrátit výchozí profil",
@@ -268,6 +276,7 @@
     "warn": {
       "codeCount": "Kód {{code}}: podle výpisu prvků {{expected}}×, nalezeno {{found}}×.",
       "gapWithoutCode": "Otvor ve vzdálenosti {{offset}} mm od začátku stěny nemá kód.",
+      "doorWithoutSwing": "Dveře {{code}}: ve výkresu chybí oblouk i pouzdro – otevírání je výchozí, zkontrolujte ho.",
       "wallsRejected": "Nevloženo {{count}} dvojic rovnoběžných čar s tloušťkou mimo skladby profilu ({{thicknesses}} mm) – nejspíš šrafy. Jde-li o stěny, doplňte tloušťku do skladeb."
     },
     "error": {

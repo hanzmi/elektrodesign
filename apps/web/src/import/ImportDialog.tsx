@@ -20,6 +20,8 @@ import {
   groupStyles,
   isBuiltInProfile,
   knownProfiles,
+  profileFromSuggestion,
+  suggestStyles,
   mmPerPtForScale,
   pdfPageCount,
   pickProfile,
@@ -39,6 +41,8 @@ import { type RenderedPage, renderPdfPage } from './pdf';
 const PREVIEW_W = 640;
 /** Kolik nejčastějších stylů průvodce ukáže k třídění. */
 const MAX_STYLES = 40;
+/** Měřítko pro návrh stylů, když se v razítku nenajde (nejčastější u půdorysů RD). */
+const DEFAULT_SCALE = 50;
 /** Rozměr miniatury stylu v px. */
 const THUMB_W = 72;
 const THUMB_H = 40;
@@ -82,6 +86,8 @@ export function ImportDialog(props: { onClose: () => void }) {
   const [before, setBefore] = useState<{ walls: number; openings: number } | null>(null);
   /** Zvýší se při načtení nebo výběru profilu: jen tehdy se tabulka stylů přeřadí. */
   const [orderSeed, setOrderSeed] = useState(0);
+  /** Jak profil vznikl: rozpoznaný uložený profil, nebo návrh z výkresu. */
+  const [source, setSource] = useState<'known' | 'suggested'>('known');
 
   useEffect(() => {
     void loadProfileLibrary().then(setLibrary);
@@ -116,6 +122,24 @@ export function ImportDialog(props: { onClose: () => void }) {
     }
   };
 
+  /** Zapamatuje počty návrhu před změnou tříd (pro řádek s rozdílem). */
+  const markBefore = () =>
+    setBefore(
+      proposal ? { walls: proposal.walls.walls.length, openings: proposal.openings.length } : null,
+    );
+
+  /** Jednoduchá volba: jediný styl pro stěny (či otvory); dosavadní styl té třídy se uvolní. */
+  const pickClass = (cls: 'wall' | 'opening', key: string) => {
+    markBefore();
+    edit((p) => {
+      let next = p;
+      for (const r of p.styleRules) {
+        if (r.class === cls && r.key !== key) next = setStyleClass(next, r.key, null);
+      }
+      return key ? setStyleClass(next, key, cls) : next;
+    });
+  };
+
   const open = async (bytes: Uint8Array, fileName: string, pageIndex: number) => {
     setBusy(true);
     setError(null);
@@ -127,15 +151,23 @@ export function ImportDialog(props: { onClose: () => void }) {
       ]);
       const groups = groupStyles(page);
       const picked = pickProfile(known, groups, page.generator);
-      const working: ImportProfile = picked ?? {
-        id: crypto.randomUUID(),
-        name: page.generator ?? t('import.newProfile'),
-        ...(page.generator ? { generator: page.generator.split(/\s/)[0]! } : {}),
-        styleRules: [],
-        wallThicknessesMm: [],
-      };
+      const detected = detectScale(page.texts)?.denominator ?? null;
+      // neznámý výkres: styly stěn a otvorů i tloušťky se navrhnou z výkresu
+      const working: ImportProfile =
+        picked ??
+        profileFromSuggestion(
+          {
+            id: crypto.randomUUID(),
+            name: page.generator ?? t('import.newProfile'),
+            ...(page.generator ? { generator: page.generator.split(/\s/)[0]! } : {}),
+            styleRules: [],
+            wallThicknessesMm: [],
+          },
+          suggestStyles(page, { mmPerPt: mmPerPtForScale(detected ?? DEFAULT_SCALE) }),
+        );
       choose(working);
-      setScale(detectScale(page.texts)?.denominator ?? working.scaleHint ?? null);
+      setSource(picked ? 'known' : 'suggested');
+      setScale(detected ?? working.scaleHint ?? null);
       setCrop(suggestCrop(page, working));
       setLoaded({ bytes, fileName, pages, pageIndex, page, rendered });
     } catch {
@@ -326,50 +358,46 @@ export function ImportDialog(props: { onClose: () => void }) {
               </label>
               {!scale && <p className="error">{t('import.scaleMissing')}</p>}
 
-              <label>
-                {t('import.profile')}{' '}
-                <select
-                  value={known.some((p) => p.id === profile.id) ? profile.id : ''}
-                  onChange={(e) => {
-                    const p = known.find((x) => x.id === e.target.value);
-                    if (p) choose(p);
-                  }}
-                >
-                  {!known.some((p) => p.id === profile.id) && (
-                    <option value="">{profile.name}</option>
-                  )}
-                  {known.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t('import.profileName')}{' '}
-                <input
-                  value={profile.name}
-                  data-testid="import-profile-name"
-                  onChange={(e) => {
-                    const name = e.target.value;
-                    edit((p) => ({ ...p, name }));
-                  }}
-                />
-              </label>
-              {forkedFrom && (
-                <p className="meta" data-testid="import-forked">
-                  {t('import.forkedNote')}{' '}
-                  <button
-                    data-testid="import-profile-reset"
-                    onClick={() => {
-                      const original = DEFAULT_PROFILES.find((p) => p.id === forkedFrom);
-                      if (original) choose(original);
-                    }}
+              <p className="meta" data-testid="import-profile-source">
+                {source === 'suggested' && !forkedFrom
+                  ? t('import.sourceSuggested')
+                  : t('import.sourceKnown', { name: profile.name })}
+              </p>
+              {(['wall', 'opening'] as const).map((cls) => {
+                const current = profile.styleRules.find((r) => r.class === cls)?.key ?? '';
+                return (
+                  <div
+                    key={cls}
+                    className="import-pick"
+                    onMouseEnter={() => setHoverKey(current || null)}
+                    onMouseLeave={() => setHoverKey(null)}
                   >
-                    {t('import.profileReset')}
-                  </button>
-                </p>
-              )}
+                    <StyleThumb paths={pathsByKey.get(current) ?? []} crop={crop} />
+                    <label>
+                      {t(`import.pick.${cls}`)}
+                      <select
+                        data-testid={`import-pick-${cls}`}
+                        value={current}
+                        onChange={(e) => pickClass(cls, e.target.value)}
+                      >
+                        <option value="">{t('import.class.none')}</option>
+                        {groups
+                          .filter((g) => g.style.stroke)
+                          .slice(0, MAX_STYLES)
+                          .map((g) => (
+                            <option key={g.key} value={g.key}>
+                              {t('import.styleOption', {
+                                width: g.style.widthPt.toFixed(2),
+                                layer: g.style.layer ?? t('import.noLayer'),
+                                count: g.count,
+                              })}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  </div>
+                );
+              })}
               <label>
                 {t('import.thicknesses')}{' '}
                 <input
@@ -387,58 +415,98 @@ export function ImportDialog(props: { onClose: () => void }) {
                 />
               </label>
 
-              <h4>{t('import.styles')}</h4>
-              <table className="import-styles" data-testid="import-styles">
-                <tbody>
-                  {shown.map((g) => {
-                    const cls = profile.styleRules.find((r) => r.key === g.key)?.class ?? '';
-                    return (
-                      <tr
-                        key={g.key}
-                        onMouseEnter={() => setHoverKey(g.key)}
-                        onMouseLeave={() => setHoverKey(null)}
-                        data-key={g.key}
-                      >
-                        <td>
-                          <StyleThumb paths={pathsByKey.get(g.key) ?? []} crop={crop} />
-                        </td>
-                        <td className="style-name">
-                          {t('import.styleName', {
-                            width: g.style.widthPt.toFixed(2),
-                            layer: g.style.layer ?? t('import.noLayer'),
-                          })}
-                        </td>
-                        <td className="num">{g.count}</td>
-                        <td>
-                          <select
-                            aria-label={t('import.classOf', { key: g.key })}
-                            value={cls}
-                            onChange={(e) => {
-                              const c = (e.target.value || null) as ImportStyleClass | null;
-                              setBefore(
-                                proposal
-                                  ? {
-                                      walls: proposal.walls.walls.length,
-                                      openings: proposal.openings.length,
-                                    }
-                                  : null,
-                              );
-                              edit((p) => setStyleClass(p, g.key, c));
-                            }}
-                          >
-                            <option value="">{t('import.class.none')}</option>
-                            {IMPORT_STYLE_CLASSES.map((c) => (
-                              <option key={c} value={c}>
-                                {t(`import.class.${c}`)}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              {forkedFrom && (
+                <p className="meta" data-testid="import-forked">
+                  {t('import.forkedNote')}{' '}
+                  <button
+                    data-testid="import-profile-reset"
+                    onClick={() => {
+                      const original = DEFAULT_PROFILES.find((p) => p.id === forkedFrom);
+                      if (original) choose(original);
+                    }}
+                  >
+                    {t('import.profileReset')}
+                  </button>
+                </p>
+              )}
+              <details className="import-advanced" data-testid="import-advanced">
+                <summary>{t('import.advanced')}</summary>
+                <label>
+                  {t('import.profile')}{' '}
+                  <select
+                    value={known.some((p) => p.id === profile.id) ? profile.id : ''}
+                    onChange={(e) => {
+                      const p = known.find((x) => x.id === e.target.value);
+                      if (p) choose(p);
+                    }}
+                  >
+                    {!known.some((p) => p.id === profile.id) && (
+                      <option value="">{profile.name}</option>
+                    )}
+                    {known.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t('import.profileName')}{' '}
+                  <input
+                    value={profile.name}
+                    data-testid="import-profile-name"
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      edit((p) => ({ ...p, name }));
+                    }}
+                  />
+                </label>
+                <h4>{t('import.styles')}</h4>
+                <table className="import-styles" data-testid="import-styles">
+                  <tbody>
+                    {shown.map((g) => {
+                      const cls = profile.styleRules.find((r) => r.key === g.key)?.class ?? '';
+                      return (
+                        <tr
+                          key={g.key}
+                          onMouseEnter={() => setHoverKey(g.key)}
+                          onMouseLeave={() => setHoverKey(null)}
+                          data-key={g.key}
+                        >
+                          <td>
+                            <StyleThumb paths={pathsByKey.get(g.key) ?? []} crop={crop} />
+                          </td>
+                          <td className="style-name">
+                            {t('import.styleName', {
+                              width: g.style.widthPt.toFixed(2),
+                              layer: g.style.layer ?? t('import.noLayer'),
+                            })}
+                          </td>
+                          <td className="num">{g.count}</td>
+                          <td>
+                            <select
+                              aria-label={t('import.classOf', { key: g.key })}
+                              value={cls}
+                              onChange={(e) => {
+                                const c = (e.target.value || null) as ImportStyleClass | null;
+                                markBefore();
+                                edit((p) => setStyleClass(p, g.key, c));
+                              }}
+                            >
+                              <option value="">{t('import.class.none')}</option>
+                              {IMPORT_STYLE_CLASSES.map((c) => (
+                                <option key={c} value={c}>
+                                  {t(`import.class.${c}`)}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </details>
 
               <h4>{t('import.result')}</h4>
               {proposal ? (
@@ -492,6 +560,8 @@ function warningText(t: TFunction, w: ImportWarning): string {
       return t('import.warn.codeCount', { code: w.code, expected: w.expected, found: w.found });
     case 'gapWithoutCode':
       return t('import.warn.gapWithoutCode', { offset: Math.round(w.offsetMm) });
+    case 'doorWithoutSwing':
+      return t('import.warn.doorWithoutSwing', { code: w.code ?? t('import.noCode') });
     case 'wallsRejected': {
       const list = w.thicknessesMm.slice(0, 6).join(', ');
       return t('import.warn.wallsRejected', {

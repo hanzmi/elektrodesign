@@ -269,6 +269,19 @@ footer {
 .import-styles td.num {
   text-align: right;
 }
+.import-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+.import-pick label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.import-pick .style-thumb,
 .import-styles .style-thumb {
   display: block;
   background: #fff;

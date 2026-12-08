@@ -29,7 +29,9 @@ function housePdf(opts: { hatch?: boolean } = {}): Buffer {
 test.describe('import půdorysu z PDF', () => {
   test.beforeEach(async ({ page }) => newProject(page));
 
-  test('třídění stylů, náhled, import jedním krokem a profil příště sám', async ({ page }) => {
+  test('styly navržené z výkresu, náhled, import jedním krokem a profil příště sám', async ({
+    page,
+  }) => {
     await page.getByTestId('import-open').click();
     const dialog = page.getByTestId('import-dialog');
     await dialog.getByTestId('import-file').setInputFiles({
@@ -39,11 +41,13 @@ test.describe('import půdorysu z PDF', () => {
     });
     // měřítko z textu výkresu
     await expect(dialog.getByTestId('import-scale')).toHaveValue('50');
-    // neznámý výkres: styly se roztřídí ručně
-    await dialog.getByLabel('Třída stylu 1.42|#000000|-|-|').selectOption('wall');
-    await dialog.getByLabel('Třída stylu 0.51|#000000|-|-|').selectOption('opening');
-    await dialog.getByTestId('import-thicknesses').fill('300');
-    await dialog.getByTestId('import-thicknesses').blur();
+    // neznámý výkres: styly stěn a otvorů i tloušťka se navrhnou z výkresu, nic se netřídí ručně
+    await expect(dialog.getByTestId('import-profile-source')).toContainText('navržené z výkresu');
+    await expect(dialog.getByTestId('import-pick-wall')).toHaveValue('1.42|#000000|-|-|');
+    await expect(dialog.getByTestId('import-pick-opening')).toHaveValue('0.51|#000000|-|-|');
+    await expect(dialog.getByTestId('import-thicknesses')).toHaveValue('300');
+    // podrobné nastavení je schované; název profilu se dá změnit tam
+    await dialog.getByTestId('import-advanced').locator('summary').click();
     await dialog.getByTestId('import-profile-name').fill('Testovací projektant');
     await expect(dialog.getByTestId('import-summary')).toContainText('Stěn: 4, otvorů: 1');
     await expect(dialog.getByTestId('import-summary')).not.toContainText('Kód');
@@ -87,6 +91,7 @@ test.describe('import půdorysu z PDF', () => {
       mimeType: 'application/pdf',
       buffer: housePdf({ hatch: true }),
     });
+    await dialog.getByTestId('import-advanced').locator('summary').click();
     await dialog.getByLabel('Importní profil').selectOption({ label: 'Allplan – projekce A' });
     await expect(dialog.getByTestId('import-summary')).toContainText('Stěn: 4, otvorů: 1');
     // přiřazené styly jsou nahoře
