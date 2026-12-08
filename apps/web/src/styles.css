@@ -41,6 +41,57 @@ body {
   border-right: none;
   border-left: 1px solid #d9dde3;
 }
+.main-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.view-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0.25rem 0.5rem 0;
+  background: #f2f4f7;
+  border-bottom: 1px solid #d9dde3;
+}
+.view-tabs button {
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  padding: 0.25rem 0.9rem;
+}
+.view-tabs button.active {
+  background: #fcfcfd;
+  border-color: #d9dde3;
+  font-weight: 600;
+}
+.canvas[hidden] {
+  display: none;
+}
+.topology {
+  flex: 1;
+  overflow: auto;
+  padding: 0.75rem 1rem;
+  background: #fcfcfd;
+}
+.topo-tree,
+.topo-tree ul {
+  list-style: none;
+  margin: 0;
+  padding-left: 1.1rem;
+  border-left: 1px dashed #d0d5dd;
+}
+.topo-tree {
+  padding-left: 0;
+  border-left: 0;
+}
+.topo-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.1rem 0;
+}
 .canvas {
   flex: 1;
   position: relative;

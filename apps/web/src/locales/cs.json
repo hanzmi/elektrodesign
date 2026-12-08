@@ -425,7 +425,12 @@
     "box": "Krabice",
     "unknown": "(neznámá položka)",
     "note": "Návrh – ověřit projektantem a revizním technikem",
-    "empty": "V projektu nejsou žádné prvky."
+    "empty": "V projektu nejsou žádné prvky.",
+    "sheetPanel": "Rozvaděče",
+    "pdKind": "Přístroj",
+    "pdRated": "In (A)",
+    "pdResidual": "IΔn (mA)",
+    "pdLabels": "Označení"
   },
   "frame": {
     "series": "Prvek je z jiné řady než rámeček – vložen samostatně.",
@@ -526,5 +531,14 @@
     "channelTypeLabel": "Druh kanálů",
     "channels": "Počet kanálů",
     "supply": "Napájen z jističe"
+  },
+  "view": {
+    "plan": "Půdorys",
+    "topology": "Topologie"
+  },
+  "topology": {
+    "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",
+    "panel": "Rozvaděč {{label}}",
+    "loose": "Nepřipojené prvky ({{count}})"
   }
 }

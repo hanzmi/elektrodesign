@@ -4,7 +4,7 @@ import {
   LEGACY_CATALOG_CODES,
   catalogItemSchema,
 } from '@ed/catalog';
-import type { Id, Project } from '@ed/core';
+import type { ActuatorChannelType, Id, PanelDeviceKind, Project } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
 
 /** Řádek soupisu prvků (C8). `item` null = kód, který katalog ani projekt nezná. */
@@ -29,10 +29,60 @@ export interface BomBoxRow {
   count: number;
 }
 
+/** Přístroje rozvaděčů se stejnými parametry (M3a); označení pro dohledání v rozvaděči. */
+export interface BomPanelDeviceRow {
+  kind: PanelDeviceKind;
+  characteristic: string | null;
+  ratedCurrentA: number | null;
+  poles: number | null;
+  residualMa: number | null;
+  rcdType: string | null;
+  channelType: ActuatorChannelType | null;
+  channels: number | null;
+  /** RP/FA01, RP/FA02… */
+  labels: string[];
+  count: number;
+}
+
 export interface BillOfMaterials {
   devices: BomDeviceRow[];
   frames: BomFrameRow[];
   boxes: BomBoxRow[];
+  panelDevices: BomPanelDeviceRow[];
+}
+
+const KIND_ORDER: Record<PanelDeviceKind, number> = { rcd: 0, rcbo: 1, breaker: 2, knxActuator: 3 };
+
+function panelDeviceRows(project: Project, onFloor: (floorId: Id) => boolean): BomPanelDeviceRow[] {
+  const rows = new Map<string, BomPanelDeviceRow>();
+  for (const pd of Object.values(project.panelDevices)) {
+    const panel = project.panels[pd.panelId];
+    const floorId = panel ? project.devices[panel.deviceId]?.floorId : undefined;
+    if (!panel || !floorId || !onFloor(floorId)) continue;
+    const params = {
+      kind: pd.kind,
+      characteristic: pd.characteristic,
+      ratedCurrentA: pd.ratedCurrentA,
+      poles: pd.poles,
+      residualMa: pd.residualMa,
+      rcdType: pd.rcdType,
+      channelType: pd.channelType,
+      channels: pd.channels,
+    };
+    const key = JSON.stringify(params);
+    const row = rows.get(key) ?? { ...params, labels: [], count: 0 };
+    row.labels.push(`${panel.label}/${pd.label}`);
+    row.count += 1;
+    rows.set(key, row);
+  }
+  for (const r of rows.values())
+    r.labels.sort((a, b) => a.localeCompare(b, 'cs', { numeric: true }));
+  return [...rows.values()].sort(
+    (a, b) =>
+      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+      (a.ratedCurrentA ?? 0) - (b.ratedCurrentA ?? 0) ||
+      a.labels[0]!.localeCompare(b.labels[0]!, 'cs', { numeric: true }),
+  );
 }
 
 /** Katalog trhu + vlastní položky projektu (vlastní mají přednost). */
@@ -135,5 +185,6 @@ export function billOfMaterials(
       (a, b) => a.slots - b.slots || a.orientation.localeCompare(b.orientation),
     ),
     boxes: [...boxes].map(([boxType, count]) => ({ boxType, count })),
+    panelDevices: panelDeviceRows(project, onFloor),
   };
 }

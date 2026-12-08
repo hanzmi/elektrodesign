@@ -87,6 +87,14 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await page.getByTestId('panel-device').filter({ hasText: 'FA01' }).locator('.pd-head').click();
     await expect(page.getByTestId('pd-outputs').locator('.linklike')).toHaveCount(4);
 
+    // topologie: rozvaděč → chránič → jistič → řetěz; klik vrátí do půdorysu s výběrem
+    await page.getByTestId('view-topology').click();
+    await expect(page.getByTestId('topology')).toContainText('Rozvaděč RP');
+    await expect(page.getByTestId('topology-device')).toHaveCount(4);
+    await page.getByTestId('topology-device').filter({ hasText: 'RP/FA01.3.A' }).click();
+    await expect(page.getByTestId('editor')).toBeVisible();
+    await expect(linkStatus(page)).toHaveText('Připojeno: RP/FA01 · RP/FA01.3.A');
+
     // zpět: svítidlo ztratí připojení i vazbu jedním krokem
     await page.keyboard.press('Control+z');
     await clickMm(page, 1500, 1500);

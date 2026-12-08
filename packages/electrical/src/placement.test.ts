@@ -203,6 +203,7 @@ describe('C8: soupis prvků', () => {
       devices: [],
       frames: [],
       boxes: [],
+      panelDevices: [],
     });
   });
 });

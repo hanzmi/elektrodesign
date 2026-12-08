@@ -13,6 +13,7 @@ import {
   removeFloor,
 } from '@ed/core';
 import { placeDevice, removeDevice } from '@ed/geometry';
+import { billOfMaterials } from './bom';
 import { describe, expect, it } from 'vitest';
 import {
   addControlLink,
@@ -464,5 +465,23 @@ describe('pravidla vhodnosti cíle', () => {
 
   it('kanály se jmenují A, B, … Z, AA', () => {
     expect([1, 2, 26, 27].map(channelName)).toEqual(['A', 'B', 'Z', 'AA']);
+  });
+});
+
+describe('soupis přístrojů rozvaděče', () => {
+  it('seskupí přístroje se stejnými parametry a uvede označení', () => {
+    const s = setup();
+    const fi = s.pd('FI01', 'rcd', { residualMa: 30, rcdType: 'A', poles: 4, ratedCurrentA: 40 });
+    s.pd('FA02', 'breaker', { characteristic: 'B', ratedCurrentA: 16, poles: 1, rcdId: fi });
+    s.pd('FA01', 'breaker', { characteristic: 'B', ratedCurrentA: 16, poles: 1, rcdId: fi });
+    s.pd('FA03', 'breaker', { characteristic: 'B', ratedCurrentA: 10, poles: 1 });
+    s.pd('AK1', 'knxActuator', { channelType: 'switch', channels: 8 });
+    const rows = billOfMaterials(s.p, DEFAULT_CATALOG_CZ).panelDevices;
+    expect(rows.map((r) => [r.kind, r.ratedCurrentA, r.labels, r.count])).toEqual([
+      ['rcd', 40, ['RP/FI01'], 1],
+      ['breaker', 10, ['RP/FA03'], 1],
+      ['breaker', 16, ['RP/FA01', 'RP/FA02'], 2],
+      ['knxActuator', null, ['RP/AK1'], 1],
+    ]);
   });
 });

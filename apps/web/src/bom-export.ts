@@ -5,7 +5,7 @@ import { type XlsxSheet, writeXlsx } from '@ed/io';
 import type { TFunction } from 'i18next';
 
 /**
- * Soupis prvků jako sešit XLSX (C8): list prvků, rámečků a krabic; hlavičky přes i18n,
+ * Soupis prvků jako sešit XLSX (C8): list prvků, rámečků, krabic a přístrojů rozvaděčů; hlavičky přes i18n,
  * poslední řádek s právní poznámkou (SPEC: každý výstup ji nese).
  */
 export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): Uint8Array | null {
@@ -65,5 +65,37 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
     columnWidths: [20, 8],
     rows: [[t('bom.box'), t('bom.count')], ...bom.boxes.map((r) => [r.boxType ?? '—', r.count])],
   };
-  return writeXlsx([devices, frames, boxes]);
+  const panel: XlsxSheet = {
+    name: t('bom.sheetPanel'),
+    columnWidths: [20, 10, 8, 6, 10, 8, 16, 30, 8],
+    rows: [
+      [
+        t('bom.pdKind'),
+        t('panelDevice.characteristic'),
+        t('bom.pdRated'),
+        t('panelDevice.poles'),
+        t('bom.pdResidual'),
+        t('panelDevice.rcdType'),
+        t('panelDevice.channels'),
+        t('bom.pdLabels'),
+        t('bom.count'),
+      ],
+      ...bom.panelDevices.map((r) => [
+        t(`panelDevice.kind.${r.kind}`),
+        r.characteristic,
+        r.ratedCurrentA,
+        r.poles,
+        r.residualMa,
+        r.rcdType,
+        r.channels === null && r.channelType === null
+          ? null
+          : `${r.channels ?? '?'}× ${r.channelType ? t(`panelDevice.channelType.${r.channelType}`) : ''}`.trim(),
+        r.labels.join(', '),
+        r.count,
+      ]),
+    ],
+  };
+  return writeXlsx(
+    bom.panelDevices.length > 0 ? [devices, frames, boxes, panel] : [devices, frames, boxes],
+  );
 }

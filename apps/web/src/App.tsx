@@ -18,6 +18,7 @@ import { CatalogPanel } from './editor/CatalogPanel';
 import { Editor } from './editor/Editor';
 import { FloorPanel, PropertiesPanel, ToolPanel } from './editor/Panels';
 import { ReviewPanel } from './editor/ReviewPanel';
+import { Topology } from './editor/Topology';
 import { downloadBytes, projectFileName } from './file';
 import { newProject, useProjectStore } from './store';
 
@@ -50,6 +51,8 @@ export function App() {
   const { catalog } = useCatalog();
   const setLibrary = useProjectStore((s) => s.setLibrary);
   const multi = useProjectStore((s) => s.multi);
+  const mainView = useProjectStore((s) => s.mainView);
+  const setMainView = useProjectStore((s) => s.setMainView);
   useEffect(() => {
     void loadCatalogLibrary().then(setLibrary);
   }, [setLibrary]);
@@ -241,15 +244,32 @@ export function App() {
           <ToolPanel />
           <CatalogPanel />
         </aside>
-        <div className="canvas" ref={canvasBox}>
-          {ready && size && (
-            <Editor
-              width={size.width}
-              height={size.height}
-              picks={picks}
-              onPick={(p) => setPicks((ps) => [...ps, p])}
-            />
-          )}
+        <div className="main-area">
+          <div className="view-tabs" role="tablist">
+            {(['plan', 'topology'] as const).map((v) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={mainView === v}
+                className={mainView === v ? 'active' : ''}
+                data-testid={`view-${v}`}
+                onClick={() => setMainView(v)}
+              >
+                {t(`view.${v}`)}
+              </button>
+            ))}
+          </div>
+          {mainView === 'topology' && <Topology />}
+          <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
+            {ready && size && (
+              <Editor
+                width={size.width}
+                height={size.height}
+                picks={picks}
+                onPick={(p) => setPicks((ps) => [...ps, p])}
+              />
+            )}
+          </div>
         </div>
         <aside className="sidebar right">
           <ReviewPanel />
@@ -299,7 +319,9 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const update = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    // skryté plátno (záložka Topologie) si nechá poslední rozměr, editor zůstane připojený
+    const update = () =>
+      el.clientWidth > 0 && setSize({ width: el.clientWidth, height: el.clientHeight });
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);

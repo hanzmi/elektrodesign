@@ -92,6 +92,9 @@ interface ProjectStore {
   setConnectFor: (id: Id | null) => void;
   pick: Pick;
   setPick: (pick: Pick) => void;
+  /** Hlavní pohled: půdorys, nebo topologie propojení (M3a). */
+  mainView: 'plan' | 'topology';
+  setMainView: (v: 'plan' | 'topology') => void;
 }
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {
@@ -165,6 +168,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     setConnectFor: (connectFor) => set({ connectFor }),
     pick: null,
     setPick: (pick) => set({ pick }),
+    mainView: 'plan',
+    setMainView: (mainView) => set({ mainView, pick: null }),
     multi: [],
     toggleMulti: (id) =>
       set((s) => ({
