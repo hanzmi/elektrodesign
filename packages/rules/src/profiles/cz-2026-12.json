@@ -1,0 +1,24 @@
+{
+  "profile": "CZ-2026-12",
+  "country": "CZ",
+  "language": "cs",
+  "defaults": { "network": "TN-C-S", "voltageV": 230 },
+  "rules": [
+    {
+      "id": "RCD.SOCKETS",
+      "title": {
+        "cs": "Zásuvkový obvod chráněný proudovým chráničem",
+        "en": "Socket circuit protected by RCD"
+      },
+      "source": { "standard": "ČSN 33 2000-4-41 ed. 3", "clause": null },
+      "appliesTo": { "entity": "Circuit", "kind": "socket" },
+      "params": { "maxResidualCurrent_mA": 30, "maxSocketRating_A": null },
+      "severity": "error",
+      "enabled": true,
+      "todo": [
+        "Doplnit článek normy (source.clause) z textu ČSN 33 2000-4-41 ed. 3.",
+        "Doplnit maxSocketRating_A z textu normy."
+      ]
+    }
+  ]
+}

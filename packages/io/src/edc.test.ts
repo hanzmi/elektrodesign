@@ -1,0 +1,183 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  SCHEMA_VERSION,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
+import { strToU8, zipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+import { EdcError } from './errors';
+import { loadEdc, saveEdc } from './edc';
+import { migrateProject, schemaVersionOf } from './migrations';
+import { stableStringify } from './stable-json';
+
+const fixturePath = (name: string) =>
+  fileURLToPath(new URL(`../../../fixtures/edc/${name}`, import.meta.url));
+
+function newProject() {
+  const ids = createSeededIdGenerator(7);
+  const empty = createProject({ name: 'Rodinný dům' }, ids);
+  const withFloor = execute(empty, addFloor({ name: '1.NP', clearHeightMm: 2750 }), {
+    ids,
+    actor: 'user',
+  }).state;
+  return { empty, withFloor };
+}
+
+const savedAt = '2026-12-08T10:00:00.000Z';
+
+function zip(files: Record<string, unknown>): Uint8Array {
+  return zipSync(
+    Object.fromEntries(
+      Object.entries(files).map(([k, v]) => [
+        k,
+        strToU8(typeof v === 'string' ? v : JSON.stringify(v)),
+      ]),
+    ),
+  );
+}
+
+const manifest = {
+  format: 'edc',
+  formatVersion: 1,
+  schemaVersion: SCHEMA_VERSION,
+  appVersion: 't',
+  savedAt,
+};
+
+function expectCode(fn: () => unknown, code: string) {
+  try {
+    fn();
+    expect.unreachable(`čekala se chyba ${code}`);
+  } catch (e) {
+    expect(e).toBeInstanceOf(EdcError);
+    expect((e as EdcError).code).toBe(code);
+  }
+}
+
+describe('.edc', () => {
+  it('prázdný projekt jde uložit a znovu otevřít beze změny', () => {
+    const { empty } = newProject();
+    const loaded = loadEdc(saveEdc(empty, { savedAt }));
+    expect(loaded.project).toEqual(empty);
+    expect(loaded.migratedFrom).toBeNull();
+    expect(loaded.manifest).toMatchObject({
+      format: 'edc',
+      schemaVersion: SCHEMA_VERSION,
+      savedAt,
+    });
+  });
+
+  it('projekt s podlažím a podklady projde round-tripem', () => {
+    const { withFloor } = newProject();
+    const pdf = new Uint8Array([37, 80, 68, 70]);
+    const loaded = loadEdc(saveEdc(withFloor, { savedAt, assets: { 'pudorys.pdf': pdf } }));
+    expect(loaded.project).toEqual(withFloor);
+    expect(loaded.assets['pudorys.pdf']).toEqual(pdf);
+  });
+
+  it('stejný projekt dá stejné bajty (determinismus)', () => {
+    const { withFloor } = newProject();
+    expect(saveEdc(withFloor, { savedAt })).toEqual(saveEdc(withFloor, { savedAt }));
+  });
+
+  it('výchozí čas uložení je aktuální ISO čas', () => {
+    const loaded = loadEdc(saveEdc(newProject().empty));
+    expect(Date.parse(loaded.manifest.savedAt)).not.toBeNaN();
+  });
+
+  it('odmítne podklad s cestou mimo assets/', () => {
+    expectCode(
+      () => saveEdc(newProject().empty, { assets: { '../x': new Uint8Array() } }),
+      'invalid-project',
+    );
+  });
+
+  it('migruje projekt verze 0 na aktuální verzi', () => {
+    const v0 = JSON.parse(readFileSync(fixturePath('v0-minimal.project.json'), 'utf8'));
+    const loaded = loadEdc(
+      zip({ 'manifest.json': { ...manifest, schemaVersion: 0 }, 'project.json': v0 }),
+    );
+    expect(loaded.migratedFrom).toBe(0);
+    expect(loaded.project.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(loaded.project.name).toBe('Prototyp v0');
+    expect(loaded.project.floorOrder).toEqual(v0.floors.map((f: { id: string }) => f.id));
+    const [first, second] = loaded.project.floorOrder.map((id) => loaded.project.floors[id]);
+    expect(first).toMatchObject({
+      name: '1.NP',
+      clearHeightMm: 2750,
+      origin: 'manual',
+      locked: false,
+    });
+    expect(second).toMatchObject({ name: 'Podkroví', elevationMm: 0, clearHeightMm: 2600 });
+    // migrovaný projekt jde uložit v nové verzi a znovu otevřít bez migrace
+    expect(loadEdc(saveEdc(loaded.project, { savedAt })).migratedFrom).toBeNull();
+  });
+
+  it('migrace v0 snese chybějící pole', () => {
+    const out = migrateProject({ version: 0, id: 'x' });
+    expect(out).toMatchObject({ name: '', floors: {}, floorOrder: [] });
+  });
+
+  it('novější verze schématu → unsupported-version', () => {
+    const { empty } = newProject();
+    expectCode(
+      () =>
+        loadEdc(
+          zip({
+            'manifest.json': manifest,
+            'project.json': { ...empty, schemaVersion: SCHEMA_VERSION + 1 },
+          }),
+        ),
+      'unsupported-version',
+    );
+    expectCode(() => migrateProject({ schemaVersion: 0 }, 2), 'unsupported-version');
+  });
+
+  it.each([
+    ['not-zip', () => new Uint8Array([1, 2, 3])],
+    ['missing-manifest', () => zip({ 'project.json': {} })],
+    ['invalid-json', () => zip({ 'manifest.json': '{nope' })],
+    ['invalid-manifest', () => zip({ 'manifest.json': { format: 'jiny' } })],
+    ['missing-project', () => zip({ 'manifest.json': manifest })],
+    ['invalid-project', () => zip({ 'manifest.json': manifest, 'project.json': [1] })],
+    [
+      'invalid-project',
+      () => zip({ 'manifest.json': manifest, 'project.json': { schemaVersion: 'x' } }),
+    ],
+    [
+      'invalid-project',
+      () =>
+        zip({
+          'manifest.json': manifest,
+          'project.json': { schemaVersion: SCHEMA_VERSION, name: 1 },
+        }),
+    ],
+  ])('poškozený soubor → %s', (code, make) => {
+    expectCode(() => loadEdc(make()), code);
+  });
+
+  it('nesoulad klíčů a pořadí podlaží je chyba schématu', () => {
+    const { withFloor } = newProject();
+    const id = withFloor.floorOrder[0]!;
+    const bad = { ...withFloor, floors: { WRONG: withFloor.floors[id] }, floorOrder: [] };
+    expectCode(
+      () => loadEdc(zip({ 'manifest.json': manifest, 'project.json': bad })),
+      'invalid-project',
+    );
+  });
+
+  it('schemaVersionOf čte i starý klíč version', () => {
+    expect(schemaVersionOf({ version: 0 })).toBe(0);
+    expect(schemaVersionOf({ schemaVersion: 3 })).toBe(3);
+  });
+
+  it('stableStringify řadí klíče rekurzivně', () => {
+    expect(stableStringify({ b: 1, a: [{ d: 1, c: 2 }] })).toBe(
+      '{\n  "a": [\n    {\n      "c": 2,\n      "d": 1\n    }\n  ],\n  "b": 1\n}\n',
+    );
+  });
+});

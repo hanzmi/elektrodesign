@@ -1,0 +1,12 @@
+{
+  "$schema": "../schemas/links.expected.schema.json",
+  "fixture": "dum-01",
+  "verified": false,
+  "source": {
+    "file": "d.2_ZSE_02_Elektroinstalace_1.NP.pdf",
+    "sha256": "342769c938edc5e1857ad83484cd85d0584ee3c4f1afe45df5bc54486d5ce333",
+    "page": 1
+  },
+  "labels": { "total": 150, "byPanel": { "RP": 130, "RG": 20 } },
+  "unmatched": { "match": "exact", "items": [{ "panel": "RG", "designation": "FA11" }] }
+}

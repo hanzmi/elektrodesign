@@ -1,0 +1,43 @@
+{
+  "app": {
+    "title": "ElektroDesign",
+    "legalNote": "Návrh – ověřit projektantem a revizním technikem."
+  },
+  "project": {
+    "name": "Název projektu",
+    "defaultName": "Nový projekt",
+    "schemaVersion": "Verze schématu: {{version}}",
+    "rulesProfile": "Profil pravidel: {{profile}}",
+    "floors_one": "{{count}} podlaží",
+    "floors_few": "{{count}} podlaží",
+    "floors_other": "{{count}} podlaží",
+    "migrated": "Projekt byl převeden z verze schématu {{from}}."
+  },
+  "floor": {
+    "defaultName": "{{n}}. podlaží",
+    "list": "Podlaží"
+  },
+  "action": {
+    "new": "Nový projekt",
+    "open": "Otevřít .edc",
+    "save": "Uložit .edc",
+    "undo": "Zpět",
+    "redo": "Vpřed",
+    "addFloor": "Přidat podlaží"
+  },
+  "io": {
+    "error": {
+      "not-zip": "Soubor není platný projekt .edc.",
+      "missing-manifest": "V souboru chybí manifest projektu.",
+      "invalid-manifest": "Manifest projektu je poškozený.",
+      "missing-project": "V souboru chybí data projektu.",
+      "invalid-json": "Data projektu nejsou čitelná.",
+      "unsupported-version": "Projekt je z novější verze aplikace, nebo jeho verzi nelze převést.",
+      "invalid-project": "Data projektu neodpovídají schématu.",
+      "unknown": "Soubor se nepodařilo otevřít."
+    }
+  },
+  "error": {
+    "command": "Akci nelze provést: {{message}}"
+  }
+}

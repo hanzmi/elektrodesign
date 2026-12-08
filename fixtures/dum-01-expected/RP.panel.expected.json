@@ -1,0 +1,153 @@
+{
+  "$schema": "../schemas/panel.expected.schema.json",
+  "fixture": "dum-01",
+  "verified": false,
+  "todo": [
+    "Doplnit všechny vývody 1–45 s jističi a kabely a přiřazení vývodů pod FI1–FI04 (zatím jen kontrolní podmnožina, match=contains).",
+    "Doplnit rozměry, krytí a max. proud skříně z poznámek výkresu.",
+    "Ověřit popisy vývodů FARG a FAFVE (popisky ve výkresu leží mezi sloupci, strojově nejednoznačné)."
+  ],
+  "source": {
+    "file": "d.2_ZSE_05_Rozvadec_RP.pdf",
+    "sha256": "befb9730630706cc5882d0891820ba8d88987c20f35a65fe86cc31cca96ae36f",
+    "page": 1
+  },
+  "panel": {
+    "designation": "RP",
+    "fedFrom": {
+      "panel": "RE",
+      "output": null,
+      "cable": "CYKY-J 5x10"
+    },
+    "network": null,
+    "enclosure": {
+      "manufacturer": "Hager",
+      "type": "FW736FT",
+      "mounting": "flush",
+      "modulesMin": 252,
+      "modulesExtra": null,
+      "dimensionsMm": [1220, 766, 110],
+      "ip": null,
+      "maxCurrentA": null,
+      "reserveNotes": ["Prostorová rezerva pro systém Loxone min. 150 TE"]
+    },
+    "mainSwitch": {
+      "designation": "QA1",
+      "poles": 3,
+      "ratedA": 63
+    },
+    "spd": null
+  },
+  "rcds": {
+    "match": "contains",
+    "items": [
+      {
+        "designation": "FI1",
+        "ratedA": 25,
+        "poles": 4,
+        "residualMa": 30,
+        "type": "B",
+        "outputs": []
+      },
+      {
+        "designation": "FI02",
+        "ratedA": 40,
+        "poles": 4,
+        "residualMa": 30,
+        "type": "A",
+        "outputs": []
+      },
+      {
+        "designation": "FI03",
+        "ratedA": 40,
+        "poles": 4,
+        "residualMa": 30,
+        "type": "A",
+        "outputs": []
+      },
+      {
+        "designation": "FI04",
+        "ratedA": 40,
+        "poles": 4,
+        "residualMa": 30,
+        "type": "A",
+        "outputs": []
+      }
+    ]
+  },
+  "outputs": {
+    "match": "contains",
+    "items": [
+      {
+        "number": null,
+        "designation": "FARG",
+        "description": null,
+        "kind": "feeder",
+        "breaker": {
+          "curve": "B",
+          "ratedA": 25,
+          "poles": "3",
+          "breakingKa": 6
+        },
+        "rcd": null,
+        "cable": {
+          "type": "CYKY-J",
+          "cores": 5,
+          "crossSectionMm2": 6
+        }
+      },
+      {
+        "number": null,
+        "designation": "FAFVE",
+        "description": null,
+        "kind": "feeder",
+        "breaker": {
+          "curve": "B",
+          "ratedA": 20,
+          "poles": "3",
+          "breakingKa": 6
+        },
+        "rcd": null,
+        "cable": {
+          "type": "CYKY-J",
+          "cores": 5,
+          "crossSectionMm2": 4
+        }
+      },
+      {
+        "number": "40",
+        "designation": "FA40",
+        "description": "NAPÁJENÍ LOXONE",
+        "breaker": {
+          "curve": "B",
+          "ratedA": 16,
+          "poles": "1",
+          "breakingKa": 6
+        },
+        "rcd": null,
+        "cable": {
+          "type": "CYKY-J",
+          "cores": 3,
+          "crossSectionMm2": 2.5
+        }
+      },
+      {
+        "number": "45",
+        "designation": "FA45",
+        "description": "REZERVA",
+        "kind": "reserve",
+        "breaker": {
+          "curve": "B",
+          "ratedA": 10,
+          "poles": "1+N"
+        },
+        "rcd": {
+          "integrated": true,
+          "residualMa": 30,
+          "type": "A"
+        },
+        "cable": null
+      }
+    ]
+  }
+}

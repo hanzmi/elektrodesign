@@ -1,0 +1,9 @@
+{
+  "version": 0,
+  "id": "01KBM8Z0000000000000000000",
+  "title": "Prototyp v0",
+  "floors": [
+    { "id": "01KBM8Z0010000000000000000", "name": "1.NP", "elevationMm": 0, "clearHeightMm": 2750 },
+    { "id": "01KBM8Z0020000000000000000", "name": "Podkroví" }
+  ]
+}

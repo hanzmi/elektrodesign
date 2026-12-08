@@ -1,0 +1,40 @@
+# Licence knihoven, datasetů a modelů
+
+Každá přidaná závislost, dataset nebo model sem patří ve stejném commitu, ve kterém přibyl.
+Používáme jen licence, které dovolují komerční použití (SPEC: Rozhodnutí – předplatné později).
+
+## Runtime (součást aplikace v prohlížeči)
+
+| Knihovna               | Verze       | Licence | Balíček            | Použití                                        |
+| ---------------------- | ----------- | ------- | ------------------ | ---------------------------------------------- |
+| immer                  | 11.2        | MIT     | core               | neměnný stav, patche pro zpět/vpřed            |
+| zod                    | 4.6         | MIT     | io, rules, catalog | validace projektu, profilů pravidel a katalogu |
+| fflate                 | 0.8         | MIT     | io                 | ZIP kontejner souboru .edc                     |
+| react, react-dom       | 19.3        | MIT     | web                | UI                                             |
+| zustand                | 5.1         | MIT     | web                | obal nad historií jádra pro překreslení UI     |
+| i18next, react-i18next | 27.2 / 18.0 | MIT     | web                | překlady UI (texty přes klíče)                 |
+
+## Vývojové nástroje (nejsou v distribuci aplikace)
+
+| Nástroj                                        | Verze                       | Licence    | Použití                                                                |
+| ---------------------------------------------- | --------------------------- | ---------- | ---------------------------------------------------------------------- |
+| typescript                                     | 6.0                         | Apache-2.0 | překladač a typová kontrola (TS 7 zatím nepodporuje typescript-eslint) |
+| vite, @vitejs/plugin-react                     | 8.4 / 6.3                   | MIT        | build a dev server                                                     |
+| vitest, @vitest/coverage-v8                    | 5.1                         | MIT        | unit testy a pokrytí                                                   |
+| @playwright/test                               | 1.65                        | Apache-2.0 | e2e testy v Chromiu                                                    |
+| eslint, @eslint/js, typescript-eslint, globals | 10.16 / 10.0 / 8.75 / 17.15 | MIT        | lint, hranice balíčků                                                  |
+| prettier                                       | 3.10                        | MIT        | formátování                                                            |
+| simple-git-hooks                               | 2.14                        | MIT        | pre-commit hook (lint, typecheck, test)                                |
+| @types/node, @types/react, @types/react-dom    | –                           | MIT        | typy                                                                   |
+
+## Datasety a testovací data
+
+| Zdroj                                      | Licence                                      | Ve verzování      | Použití                   |
+| ------------------------------------------ | -------------------------------------------- | ----------------- | ------------------------- |
+| `fixtures/dum-01` (výkresy vlastního domu) | soukromé                                     | ne (`.gitignore`) | golden testy jen lokálně  |
+| `fixtures/dum-01-expected`                 | vlastní, anonymizované                       | ano               | očekávané výstupy         |
+| `fixtures/rastr/*`                         | TODO: ověřit původ a licenci každého obrázku | ano               | testy importu rastru (M6) |
+
+## Modely
+
+Žádné (v1 bez AI).

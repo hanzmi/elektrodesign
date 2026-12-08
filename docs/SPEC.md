@@ -89,7 +89,7 @@ Editory mění model jen přes příkazy jádra. Import vrací návrhy geometrie
 | Routing | vlastní graf + Dijkstra/A\* | váhy podle typu trasy a zón |
 | Import PDF | pdf.js ve Web Workeru | cesty se stylem (tloušťka, barva, čárkování, výplň, vrstva) a text s polohou a natočením |
 | Import obrázků | OpenCV.js (WASM) ve Web Workeru | klasické zpracování obrazu, žádný naučený model |
-| Text z obrázků (volitelně) | Tesseract.js lokálně | jen pokud se schválí, viz Rozhodnutí |
+| Text z obrázků (volitelně) | Tesseract.js lokálně | schváleno: jen obrázky, jen jako návrh ke kontrole, za přepínačem v nastavení |
 | Úložiště | IndexedDB (Dexie) + soubor projektu | .edc = ZIP s JSON a podklady, verze schématu + migrace |
 | Účty a synchronizace | volitelný backend, až s předplatným | v1 nic neodesílá; ID entit a migrace už teď připravené na synchronizaci |
 | Testy | Vitest, Playwright | golden testy nad výkresy domu |

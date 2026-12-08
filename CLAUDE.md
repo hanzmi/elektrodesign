@@ -12,6 +12,7 @@
 - UI texty česky přes i18n klíče, ne natvrdo.
 
 ## Podklady v tomto balíčku
+
 - docs/SPEC.md – úplná specifikace (zdroj pravdy)
 - docs/FINDINGS.md – co jsme ověřili na reálných výkresech a jak
 - fixtures/dum-01 – výkresy vlastního domu (soukromé, NIKDY necommitovat do veřejného repa)

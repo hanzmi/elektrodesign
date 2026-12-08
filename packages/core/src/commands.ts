@@ -1,0 +1,82 @@
+import { CommandError, defineCommand } from './command';
+import type { Origin } from './entity';
+import type { Id } from './ids';
+import type { NetworkType } from './model';
+
+/** Základní příkazy nad projektem a podlažími. */
+
+export const renameProject = defineCommand<{ name: string }>(
+  'project.rename',
+  (draft, { name }) => {
+    const trimmed = name.trim();
+    if (trimmed === '') throw new CommandError('Název projektu nesmí být prázdný.');
+    draft.name = trimmed;
+  },
+);
+
+export const updateProjectSettings = defineCommand<{
+  rulesProfile?: string;
+  network?: NetworkType;
+  voltageV?: number;
+  mainBreakerA?: number | null;
+}>('project.updateSettings', (draft, patch) => {
+  if (patch.rulesProfile !== undefined) draft.rulesProfile = patch.rulesProfile;
+  if (patch.network !== undefined) draft.network = patch.network;
+  if (patch.voltageV !== undefined) draft.voltageV = patch.voltageV;
+  if (patch.mainBreakerA !== undefined) draft.mainBreakerA = patch.mainBreakerA;
+});
+
+export interface AddFloorPayload {
+  name: string;
+  elevationMm?: number;
+  clearHeightMm?: number;
+  /** Výchozí: user → manual, automation → auto. */
+  origin?: Origin;
+  /** Volitelně předem vygenerované ID (např. při importu). */
+  id?: Id;
+}
+
+export const addFloor = defineCommand<AddFloorPayload>('floor.add', (draft, payload, ctx) => {
+  const id = payload.id ?? ctx.ids.next();
+  if (draft.floors[id]) throw new CommandError(`Podlaží ${id} už existuje.`);
+  draft.floors[id] = {
+    id,
+    origin: payload.origin ?? (ctx.actor === 'automation' ? 'auto' : 'manual'),
+    locked: false,
+    name: payload.name,
+    elevationMm: payload.elevationMm ?? 0,
+    clearHeightMm: payload.clearHeightMm ?? 2600,
+  };
+  draft.floorOrder.push(id);
+});
+
+export const updateFloor = defineCommand<{
+  id: Id;
+  name?: string;
+  elevationMm?: number;
+  clearHeightMm?: number;
+}>('floor.update', (draft, { id, ...changes }) => {
+  const floor = draft.floors[id];
+  if (!floor) throw new CommandError(`Podlaží ${id} neexistuje.`);
+  if (changes.name !== undefined) floor.name = changes.name;
+  if (changes.elevationMm !== undefined) floor.elevationMm = changes.elevationMm;
+  if (changes.clearHeightMm !== undefined) floor.clearHeightMm = changes.clearHeightMm;
+});
+
+export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { id }) => {
+  if (!draft.floors[id]) throw new CommandError(`Podlaží ${id} neexistuje.`);
+  delete draft.floors[id];
+  draft.floorOrder = draft.floorOrder.filter((f) => f !== id);
+});
+
+/** Zamknutí / odemknutí a změna původu – jen pro uživatele, ne pro automatiku. */
+export const setFloorFlags = defineCommand<{ id: Id; locked?: boolean; origin?: Origin }>(
+  'floor.setFlags',
+  (draft, { id, locked, origin }, ctx) => {
+    if (ctx.actor !== 'user') throw new CommandError('Zámek a původ mění jen uživatel.');
+    const floor = draft.floors[id];
+    if (!floor) throw new CommandError(`Podlaží ${id} neexistuje.`);
+    if (locked !== undefined) floor.locked = locked;
+    if (origin !== undefined) floor.origin = origin;
+  },
+);

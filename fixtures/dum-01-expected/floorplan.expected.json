@@ -1,0 +1,97 @@
+{
+  "$schema": "../schemas/floorplan.expected.schema.json",
+  "fixture": "dum-01",
+  "verified": false,
+  "todo": [
+    "Ověřit názvy, typy a plochy místností proti tabulce ve výkresu (vytaženo strojově z textu PDF)."
+  ],
+  "source": {
+    "file": "d.1_04_pudorys.pdf",
+    "sha256": "0828ecabf866e2a54217e5a9393848cbddb54e907dc47d3f62dc21b78c651834",
+    "page": 1
+  },
+  "scale": { "ratio": 50, "sheetMm": [1050, 594] },
+  "tolerances": { "roomAreaPct": 3, "outlineMm": 20, "wallThicknessMm": 5 },
+  "outline": { "widthMm": 19380, "depthMm": 9630 },
+  "wallTypes": [
+    { "thicknessMm": 125 },
+    { "thicknessMm": 200 },
+    { "thicknessMm": 250 },
+    {
+      "thicknessMm": 440,
+      "layers": [
+        { "material": "zdivo", "mm": 300 },
+        { "material": "zateplení", "mm": 140 }
+      ]
+    }
+  ],
+  "rooms": {
+    "match": "exact",
+    "items": [
+      { "number": "101", "name": "Zádveří", "type": "hall", "clearHeightMm": 2750, "areaM2": 12.6 },
+      {
+        "number": "102",
+        "name": "Tech. místnost",
+        "type": "technical",
+        "clearHeightMm": 2750,
+        "areaM2": 10.8
+      },
+      {
+        "number": "103",
+        "name": "Obývací pokoj s KK",
+        "type": "living-kitchen",
+        "clearHeightMm": 2750,
+        "areaM2": 49.0
+      },
+      { "number": "104", "name": "Spíž", "type": "storage", "clearHeightMm": 2750, "areaM2": 3.1 },
+      { "number": "105", "name": "Chodba", "type": "hall", "clearHeightMm": 2750, "areaM2": 7.4 },
+      { "number": "106", "name": "Pokoj", "type": "room", "clearHeightMm": 2750, "areaM2": 11.7 },
+      { "number": "107", "name": "Pokoj", "type": "room", "clearHeightMm": 2750, "areaM2": 11.7 },
+      {
+        "number": "108",
+        "name": "Ložnice",
+        "type": "bedroom",
+        "clearHeightMm": 2750,
+        "areaM2": 18.4
+      },
+      {
+        "number": "109",
+        "name": "Koupelna s WC",
+        "type": "bathroom",
+        "clearHeightMm": 2750,
+        "areaM2": 7.5
+      },
+      {
+        "number": "110",
+        "name": "Pracovna",
+        "type": "room",
+        "clearHeightMm": 2750,
+        "areaM2": 11.9
+      },
+      {
+        "number": "111",
+        "name": "Koupelna s WC",
+        "type": "bathroom",
+        "clearHeightMm": 2750,
+        "areaM2": 8.5
+      },
+      { "number": "112", "name": "Garáž", "type": "garage", "clearHeightMm": 2750, "areaM2": 41.3 }
+    ]
+  },
+  "openings": {
+    "match": "exact",
+    "byCode": {
+      "o.01": { "kind": "window", "count": 1 },
+      "o.02": { "kind": "window", "count": 4 },
+      "o.03": { "kind": "window", "count": 4 },
+      "o.04": { "kind": "window", "count": 1 },
+      "o.05": { "kind": "window", "count": 1 },
+      "d.01": { "kind": "door", "count": 1 },
+      "d.02": { "kind": "door", "count": 8 },
+      "d.03": { "kind": "door", "count": 2 },
+      "d.04": { "kind": "door", "count": 1 },
+      "v.01": { "kind": "gate", "count": 1 }
+    }
+  },
+  "blinds": { "match": "exact", "byCode": { "r.01": 1, "r.02": 4, "r.03": 4, "r.04": 1 } }
+}

@@ -1,0 +1,58 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1d232a;
+  background: #f6f7f9;
+}
+body {
+  margin: 0;
+}
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.toolbar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  background: #fff;
+  border-bottom: 1px solid #d9dde3;
+}
+.toolbar .sep {
+  flex: 1;
+}
+main {
+  flex: 1;
+  padding: 1rem;
+  max-width: 48rem;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+input {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+}
+button {
+  font: inherit;
+  padding: 0.35rem 0.75rem;
+}
+.meta {
+  color: #5b6470;
+}
+.error {
+  color: #b42318;
+}
+.info {
+  color: #175cd3;
+}
+footer {
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  color: #5b6470;
+  border-top: 1px solid #d9dde3;
+}

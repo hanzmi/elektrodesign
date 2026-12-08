@@ -6,3 +6,7 @@ dist/
 
 # soukromé výkresy vlastního domu – NIKDY necommitovat
 fixtures/dum-01/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
