@@ -10,7 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { addWalls } from './commands';
 import { pointInPolygon } from './polygon';
-import { wallFaceDimensions } from './wall-dims';
+import { resizeFaceSpan, wallFaceDimensions } from './wall-dims';
 
 function setup() {
   const ids = createSeededIdGenerator(21);
@@ -127,5 +127,86 @@ describe('vnitřní a venkovní kóta stěny', () => {
   it('neexistující stěna vrátí null', () => {
     const s = setup();
     expect(wallFaceDimensions(s.p, s.floorId, 'neni' as Id, () => false)).toBeNull();
+  });
+});
+
+describe('přepsání kóty stěny', () => {
+  const xs = (p: Project) =>
+    [...new Set(Object.values(p.wallNodes).map((n) => n.x))].sort((a, b) => a - b);
+  const spanOf = (p: Project, floorId: Id, wallId: Id, interior: boolean, i = 0) =>
+    wallFaceDimensions(p, floorId, wallId, inside)!.sides.find((x) => x.interior === interior)!
+      .spans[i]!;
+
+  it('venkovní kóta: posune koncovou stěnu', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    const bottom = wallBetween(s.p, [0, 0], [4000, 0]);
+    const span = spanOf(s.p, s.floorId, bottom, false);
+    s.run(resizeFaceSpan(s.p, bottom, span, 4700)!);
+    expect(spanOf(s.p, s.floorId, bottom, false).lengthMm).toBeCloseTo(4700);
+    expect(spanOf(s.p, s.floorId, bottom, true).lengthMm).toBeCloseTo(4300);
+  });
+
+  it('vnitřní kóta místnosti: posune příčku, venkovní kóta zůstane', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    const bottom = wallBetween(s.p, [0, 0], [4000, 0]);
+    const top = wallBetween(s.p, [4000, 3000], [0, 3000]);
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { wallId: bottom, t: 0.5 },
+          { wallId: top, t: 0.5 },
+        ],
+        closed: false,
+        thicknessMm: 100,
+      }),
+    );
+    const half = wallBetween(s.p, [0, 0], [2000, 0]);
+    const dims = wallFaceDimensions(s.p, s.floorId, half, inside)!;
+    const inner = dims.sides.find((x) => x.interior)!.spans;
+    // první úsek ve směru kótování; jeho konec je u příčky
+    const first = inner[0]!;
+    s.run(resizeFaceSpan(s.p, half, first, first.lengthMm + 500)!);
+    const after = wallFaceDimensions(s.p, s.floorId, half, inside)!;
+    expect(after.sides.find((x) => !x.interior)!.spans.map((x) => Math.round(x.lengthMm))).toEqual([
+      4200,
+    ]);
+    expect(
+      after.sides
+        .find((x) => x.interior)!
+        .spans.map((x) => Math.round(x.lengthMm))
+        .sort(),
+    ).toEqual([1350, 2350]);
+    expect(xs(s.p)).toHaveLength(3);
+  });
+
+  it('volný konec: stěnu prodlouží', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 3000, y: 0 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+      }),
+    );
+    const w = Object.keys(s.p.walls)[0] as Id;
+    const span = spanOf(s.p, s.floorId, w, false);
+    s.run(resizeFaceSpan(s.p, w, span, 3500)!);
+    expect(xs(s.p)).toEqual([0, 3500]);
+  });
+
+  it('beze změny nebo s nesmyslnou délkou nic', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    const bottom = wallBetween(s.p, [0, 0], [4000, 0]);
+    const span = spanOf(s.p, s.floorId, bottom, false);
+    expect(resizeFaceSpan(s.p, bottom, span, span.lengthMm)).toBeNull();
+    expect(resizeFaceSpan(s.p, bottom, span, -5)).toBeNull();
   });
 });
