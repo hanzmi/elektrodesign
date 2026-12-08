@@ -1,10 +1,11 @@
 import type { Project } from '@ed/core';
-import { parseProject } from '@ed/io';
+import { migrateProject, parseProject } from '@ed/io';
 import Dexie, { type Table } from 'dexie';
 
 /** Automatické ukládání do IndexedDB (SPEC: obnovení po pádu prohlížeče). Nic neodchází mimo prohlížeč. */
 interface AutosaveRow {
-  key: 'current';
+  /** current = poslední stav; unreadable = odložený projekt, který se nepodařilo načíst. */
+  key: 'current' | 'unreadable';
   project: Project;
   assets: Record<string, Uint8Array>;
   savedAt: string;
@@ -32,12 +33,19 @@ export async function loadAutosave(): Promise<{
   project: Project;
   assets: Record<string, Uint8Array>;
 } | null> {
+  let row: AutosaveRow | undefined;
   try {
-    const row = await getDb()?.autosave.get('current');
+    row = await getDb()?.autosave.get('current');
     if (!row) return null;
-    // projekt uložený starší verzí aplikace se znovu ověří; při chybě se ignoruje
-    return { project: parseProject(row.project), assets: row.assets };
+    // projekt uložený starší verzí aplikace se převede na aktuální schéma a znovu ověří
+    const raw = row.project as unknown as Record<string, unknown>;
+    return { project: parseProject(migrateProject(raw)), assets: row.assets };
   } catch {
+    // nečitelný projekt nesmí přepsat nový prázdný projekt: odložíme ho stranou
+    if (row)
+      await getDb()
+        ?.autosave.put({ ...row, key: 'unreadable' })
+        .catch(() => undefined);
     return null;
   }
 }

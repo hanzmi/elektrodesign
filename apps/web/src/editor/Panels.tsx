@@ -11,6 +11,7 @@ import {
 import {
   detectFloorRooms,
   distance,
+  isSlidingKind,
   mmPerUnitFromReference,
   offsetForClearance,
   openingClearance,
@@ -31,6 +32,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Tool, autoCtx, useProjectStore } from '../store';
 import { DEFAULT_MM_PER_UNIT } from './Editor';
+import { SlidingPanelsEditor } from './SlidingPanels';
 import { worldToLocal } from './view';
 
 const TOOLS: { tool: Tool; key: string }[] = [
@@ -334,6 +336,7 @@ const WALL_TYPES: WallType[] = ['exterior', 'loadBearing', 'partition', 'drywall
 const OPENING_KINDS: OpeningKind[] = [
   'door',
   'frenchDoor',
+  'pocketDoor',
   'window',
   'liftSlide',
   'tiltSlide',
@@ -473,7 +476,7 @@ export function PropertiesPanel() {
           value={o.blindCode ?? ''}
           onCommit={(v) => dispatch(updateOpening({ id, blindCode: v || null }))}
         />
-        {o.swing && (
+        {o.swing && !isSlidingKind(o.kind) && (
           <div className="row">
             <button
               onClick={() =>
@@ -485,21 +488,41 @@ export function PropertiesPanel() {
                 )
               }
             >
-              {t('opening.flipHinge')}
+              {t(o.kind === 'pocketDoor' ? 'opening.flipPocket' : 'opening.flipHinge')}
             </button>
-            <button
-              onClick={() =>
-                dispatch(
-                  updateOpening({
-                    id,
-                    swing: { ...o.swing!, side: o.swing!.side === 'left' ? 'right' : 'left' },
-                  }),
-                )
-              }
-            >
-              {t('opening.flipSide')}
-            </button>
+            {o.kind !== 'pocketDoor' && (
+              <button
+                onClick={() =>
+                  dispatch(
+                    updateOpening({
+                      id,
+                      swing: { ...o.swing!, side: o.swing!.side === 'left' ? 'right' : 'left' },
+                    }),
+                  )
+                }
+              >
+                {t('opening.flipSide')}
+              </button>
+            )}
           </div>
+        )}
+        {o.panels && (
+          <SlidingPanelsEditor
+            widthMm={o.widthMm}
+            panels={o.panels}
+            onChange={(panels) => dispatch(updateOpening({ id, panels }))}
+            onFlipSide={() =>
+              dispatch(
+                updateOpening({
+                  id,
+                  swing: {
+                    hinge: o.swing?.hinge ?? 'start',
+                    side: (o.swing?.side ?? 'left') === 'left' ? 'right' : 'left',
+                  },
+                }),
+              )
+            }
+          />
         )}
       </>
     );

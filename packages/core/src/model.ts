@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -78,10 +78,19 @@ export interface Wall extends EntityBase, Provenance {
 
 /**
  * Druh otvoru. frenchDoor = francouzské dveře (dvoukřídlé prosklené), liftSlide = HST
- * (zdvižně-posuvné), tiltSlide = PSK portál (posuvně-sklopný).
+ * (zdvižně-posuvné), tiltSlide = PSK portál (posuvně-sklopný), pocketDoor = interiérové
+ * posuvné dveře do stavebního pouzdra ve stěně.
  */
 export type OpeningKind =
-  'window' | 'door' | 'frenchDoor' | 'liftSlide' | 'tiltSlide' | 'gate' | 'passage';
+  'window' | 'door' | 'frenchDoor' | 'pocketDoor' | 'liftSlide' | 'tiltSlide' | 'gate' | 'passage';
+
+/** Dílec posuvné stěny (HST, PSK), počítáno od začátku otvoru ve směru stěny. */
+export interface SlidingPanel {
+  /** Šířka dílce jako podíl šířky otvoru; součet všech dílců je 1. */
+  share: number;
+  /** Posuvný dílec: směr posunu k začátku / ke konci stěny. null = fixní dílec. */
+  slide: 'start' | 'end' | null;
+}
 
 export interface Opening extends EntityBase, Provenance {
   wallId: Id;
@@ -91,8 +100,14 @@ export interface Opening extends EntityBase, Provenance {
   widthMm: number;
   heightMm: number;
   sillMm: number;
-  /** Dveře: strana závěsu a strana otevírání vůči ose stěny (left = vlevo při pohledu od startu). */
+  /**
+   * Dveře: strana závěsu a strana otevírání vůči ose stěny (left = vlevo při pohledu od startu).
+   * Dveře do pouzdra: `hinge` je strana, na které je pouzdro (křídlo do něj zajíždí); `side` se nepoužije.
+   * HST a PSK: `side` je strana stěny s posuvnou rovinou (fixní dílce jsou na druhé); `hinge` se nepoužije.
+   */
   swing: { hinge: 'start' | 'end'; side: 'left' | 'right' } | null;
+  /** Dělení posuvné stěny na dílce (jen HST a PSK, jinak null). */
+  panels: SlidingPanel[] | null;
   /** Kód z výpisu prvků (d.02, o.03, v.01). */
   code: string | null;
   /** Kód žaluzie / rolety (r.02). */

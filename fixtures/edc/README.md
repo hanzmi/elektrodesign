@@ -4,3 +4,5 @@
   Test v `packages/io` ho zabalí do .edc a ověří migraci na aktuální verzi.
   Při každé nové verzi schématu sem přibude fixture předchozí verze.
 - `v1-one-floor.project.json` – projekt verze 1 (M0) s jedním podlažím; migrace v1 → v2 (M1).
+- `v2-hst-door.project.json` – projekt verze 2 se stěnou, HST a dveřmi; migrace v2 → v3
+  (dělení HST a PSK na dílce).

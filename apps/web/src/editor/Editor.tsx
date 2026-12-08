@@ -14,6 +14,8 @@ import {
   normalize,
   perpLeft,
   occupiedOnWall,
+  openingSpanLayout,
+  panelSpansMm,
   offsetForClearance,
   openingDefaults,
   openingClearance,
@@ -343,12 +345,19 @@ export function Editor(props: {
       }
       case 'opening': {
         // nový otvor na nejbližší stěnu, do nejbližší volné mezery mezi ostatními otvory
-        const width = openingDefaults(settings.openingKind).widthMm;
-        const place = placeOpeningOnWalls(plan.walls, ptr.local, width, tolMm, (wid) =>
+        const kind = settings.openingKind;
+        const width = openingDefaults(kind).widthMm;
+        // i s případným pouzdrem (výchozí strana začátek, jako u nových dveří)
+        const span = openingSpanLayout({
+          kind,
+          widthMm: width,
+          swing: { hinge: 'start', side: 'left' },
+        });
+        const place = placeOpeningOnWalls(plan.walls, ptr.local, span.spanWidthMm, tolMm, (wid) =>
           occupiedOnWall(project, wid),
         );
         if (!place) return;
-        dispatch(addOpening({ ...place, kind: settings.openingKind }));
+        dispatch(addOpening({ ...place, offsetMm: place.offsetMm + span.centerShiftMm, kind }));
         return;
       }
       case 'room': {
@@ -569,10 +578,12 @@ export function Editor(props: {
                 override={dragOpening?.id === o.id ? dragOpening : null}
                 dragTo={(p) => {
                   // nejbližší stěna v dosahu (i jiná než současná), mimo ostatní otvory
-                  const place = placeOpeningOnWalls(plan.walls, p, o.widthMm, tolMm, (wid) =>
+                  const span = openingSpanLayout(o);
+                  const fit = placeOpeningOnWalls(plan.walls, p, span.spanWidthMm, tolMm, (wid) =>
                     occupiedOnWall(project, wid, o.id),
                   );
-                  if (!place) return null;
+                  if (!fit) return null;
+                  const place = { ...fit, offsetMm: fit.offsetMm + span.centerShiftMm };
                   setDragOpening({ id: o.id, widthMm: o.widthMm, ...place });
                   const w = project.walls[place.wallId]!;
                   const a = project.wallNodes[w.startNode]!;
@@ -639,7 +650,7 @@ export function Editor(props: {
                           occupied: occupiedOnWall(project, o.wallId, o.id),
                           // drobný odpor u standardních šířek dveří: ~10 px na obrazovce
                           ...(settings.snapping &&
-                            o.kind === 'door' && {
+                            (o.kind === 'door' || o.kind === 'pocketDoor') && {
                               snapWidthsMm: STANDARD_OPENING_WIDTHS_MM,
                               snapTolMm: px(10),
                             }),
@@ -1041,22 +1052,86 @@ function OpeningShape(props: {
           ))}
         </>
       )}
-      {(o.kind === 'liftSlide' || o.kind === 'tiltSlide') && (
+      {(o.kind === 'liftSlide' || o.kind === 'tiltSlide') && o.panels && (
         <>
-          {/* pevné a posuvné křídlo v různých rovinách, šipka ukazuje směr posunu */}
-          <Line
-            points={[0 - o.widthMm * 0.05, th / 6, half, th / 6]}
+          {/* dílce od začátku otvoru: fixní v jedné rovině, posuvné v druhé s přesahem
+              na souseda ve směru posunu; šipka ukazuje směr posunu, čárkovaně PSK */}
+          {panelSpansMm(o.widthMm, o.panels).map(({ startMm, endMm, panel }, i) => {
+            const x0 = startMm - half;
+            const x1 = endMm - half;
+            const lap = Math.min(o.widthMm * 0.05, (x1 - x0) * 0.25);
+            // posuvná rovina na straně swing.side (left = záporné y), fixní na druhé straně
+            const sign = (o.swing?.side ?? 'left') === 'left' ? -1 : 1;
+            const y = panel.slide ? (sign * th) / 6 : (-sign * th) / 6;
+            const ay = sign * (th / 2 + props.px(6));
+            const inset = (x1 - x0) * 0.2;
+            return (
+              <Group key={i}>
+                {i > 0 && (
+                  <Line
+                    points={[x0, -th / 3, x0, th / 3]}
+                    stroke={color}
+                    strokeWidth={props.px(0.75)}
+                  />
+                )}
+                <Line
+                  points={[
+                    panel.slide === 'start' ? x0 - lap : x0,
+                    y,
+                    panel.slide === 'end' ? x1 + lap : x1,
+                    y,
+                  ]}
+                  stroke={color}
+                  strokeWidth={props.px(1.5)}
+                  dash={panel.slide && o.kind === 'tiltSlide' ? [props.px(5), props.px(3)] : []}
+                />
+                {panel.slide && (
+                  <Arrow
+                    points={
+                      panel.slide === 'end'
+                        ? [x0 + inset, ay, x1 - inset, ay]
+                        : [x1 - inset, ay, x0 + inset, ay]
+                    }
+                    stroke={color}
+                    fill={color}
+                    strokeWidth={props.px(1)}
+                    pointerLength={props.px(6)}
+                    pointerWidth={props.px(5)}
+                  />
+                )}
+              </Group>
+            );
+          })}
+        </>
+      )}
+      {o.kind === 'pocketDoor' && o.swing && (
+        <>
+          {/* pouzdro ve stěně vedle otvoru (čárkovaně), křídlo zajeté zčásti do pouzdra a šipka posunu */}
+          <Rect
+            x={o.swing.hinge === 'start' ? -half - o.widthMm : half}
+            y={-th / 4}
+            width={o.widthMm}
+            height={th / 2}
+            fill="#fff"
             stroke={color}
-            strokeWidth={props.px(1.5)}
+            strokeWidth={props.px(0.75)}
+            dash={[props.px(4), props.px(3)]}
           />
           <Line
-            points={[-half, -th / 6, o.widthMm * 0.05, -th / 6]}
+            points={
+              o.swing.hinge === 'start'
+                ? [-half - o.widthMm * 0.9, 0, -half + o.widthMm * 0.2, 0]
+                : [half - o.widthMm * 0.2, 0, half + o.widthMm * 0.9, 0]
+            }
             stroke={color}
-            strokeWidth={props.px(1.5)}
-            dash={o.kind === 'tiltSlide' ? [props.px(5), props.px(3)] : []}
+            strokeWidth={props.px(2.5)}
           />
           <Arrow
-            points={[-half * 0.7, -th / 6 - props.px(6), half * 0.4, -th / 6 - props.px(6)]}
+            points={
+              o.swing.hinge === 'start'
+                ? [half * 0.6, -th / 2 - props.px(6), -half * 0.6, -th / 2 - props.px(6)]
+                : [-half * 0.6, -th / 2 - props.px(6), half * 0.6, -th / 2 - props.px(6)]
+            }
             stroke={color}
             fill={color}
             strokeWidth={props.px(1)}

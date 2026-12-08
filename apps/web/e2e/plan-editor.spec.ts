@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { clickMm, drawPolyline, drawTwoRooms, newProject, screen } from './helpers';
 
@@ -357,6 +359,34 @@ test.describe('editor půdorysu', () => {
     await expect(width).toHaveValue('900');
   });
 
+  test('posuvné dveře do pouzdra: pouzdro se vejde na stěnu a jde otočit', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+      ],
+      false,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('pocketDoor');
+    // klik u začátku stěny: dveře 800 mm se odsunou, aby se pouzdro vešlo (0–800 pouzdro)
+    await clickMm(page, 300, 0);
+    await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 1200, 0);
+    const offset = page.getByLabel('Poloha středu od začátku stěny (mm)');
+    await expect(offset).toHaveValue('1200');
+    await expect(page.getByRole('button', { name: 'Otočit stranu otevírání' })).toHaveCount(0);
+
+    // pouzdro na druhou stranu; posun ke konci stěny, kam by se pouzdro nevešlo, se odmítne
+    await page.getByRole('button', { name: 'Pouzdro na druhou stranu' }).click();
+    await offset.fill('3500');
+    await offset.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('pouzdrem přesahuje');
+    await expect(offset).toHaveValue('1200');
+  });
+
   test('posun uzlu tažením pohne napojenými stěnami a změní plochu', async ({ page }) => {
     await drawPolyline(
       page,
@@ -416,6 +446,108 @@ test.describe('editor půdorysu', () => {
 
     await page.getByRole('button', { name: '1. podlaží' }).click();
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 1');
+  });
+
+  test('HST: dělení na dílce zlomkem, typ a směr posunu', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [6000, 0],
+      ],
+      false,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('liftSlide');
+    await clickMm(page, 3000, 0);
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 3000, 0);
+    const width = page.getByLabel('Šířka (mm)');
+    await width.fill('4400');
+    await width.press('Enter');
+
+    // výchozí: posuvný + fix napůl; 1/3 posuvná, 2/3 fix
+    const first = page.getByLabel('Šířka dílce 1 (mm)');
+    await expect(first).toHaveValue('2200');
+    await first.fill('1/3');
+    await first.press('Enter');
+    await expect(first).toHaveValue('1467');
+    await expect(page.getByLabel('Šířka dílce 2 (mm)')).toHaveValue('2933');
+    await expect(page.getByLabel('Typ dílce 1')).toHaveValue('end');
+    await expect(page.getByLabel('Typ dílce 2')).toHaveValue('fixed');
+
+    // HST nemá závěs ani stranu otevírání dveří, jen stranu posuvné roviny
+    await expect(page.getByRole('button', { name: 'Otočit závěs' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Posuvné dílce na druhou stranu stěny' }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    // směr posunu otočit; nesmyslná šířka se vrátí
+    await page.getByRole('button', { name: 'Otočit směr posunu' }).click();
+    await expect(page.getByLabel('Typ dílce 1')).toHaveValue('start');
+    await first.fill('5000');
+    await first.press('Enter');
+    await expect(first).toHaveValue('1467');
+
+    // tři dílce: prostřední posuvný, krajní fix
+    await page.getByLabel('Počet dílců').selectOption('3');
+    await page.getByLabel('Typ dílce 1').selectOption('fixed');
+    await page.getByLabel('Typ dílce 2').selectOption('start');
+    await expect(page.getByLabel('Šířka dílce 3 (mm)')).toHaveValue('1467');
+    // zpět jedním krokem
+    await page.getByRole('button', { name: 'Zpět' }).click();
+    await expect(page.getByLabel('Typ dílce 2')).toHaveValue('fixed');
+  });
+
+  test('starší automatické uložení se převede na novou verzi; nečitelné se odloží', async ({
+    page,
+  }) => {
+    const v2 = JSON.parse(
+      readFileSync(
+        fileURLToPath(new URL('../../../fixtures/edc/v2-hst-door.project.json', import.meta.url)),
+        'utf8',
+      ),
+    );
+    const put = (project: unknown) =>
+      page.evaluate(
+        (project) =>
+          new Promise<void>((resolve, reject) => {
+            const q = indexedDB.open('elektrodesign');
+            q.onsuccess = () => {
+              const tx = q.result.transaction('autosave', 'readwrite');
+              tx.objectStore('autosave').put({
+                key: 'current',
+                project,
+                assets: {},
+                savedAt: '2026-01-01T00:00:00Z',
+              });
+              tx.oncomplete = () => {
+                q.result.close();
+                resolve();
+              };
+              tx.onerror = () => reject(tx.error);
+            };
+          }),
+        project,
+      );
+    await put(v2);
+    await page.reload();
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 1');
+    await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 2');
+
+    await put({ schemaVersion: 2, broken: true });
+    await page.reload();
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
+    const kept = await page.evaluate(
+      () =>
+        new Promise<unknown>((resolve) => {
+          const q = indexedDB.open('elektrodesign');
+          q.onsuccess = () => {
+            const g = q.result.transaction('autosave').objectStore('autosave').get('unreadable');
+            g.onsuccess = () => resolve(g.result?.project);
+          };
+        }),
+    );
+    expect(kept).toEqual({ schemaVersion: 2, broken: true });
   });
 
   test('automatické uložení obnoví projekt po znovunačtení stránky', async ({ page }) => {

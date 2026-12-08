@@ -57,6 +57,35 @@ export const migrations: Readonly<Record<number, Migration>> = {
       rooms: {},
     };
   },
+  /**
+   * v2 → v3: otvory dostanou dělení na dílce; HST a PSK výchozí posuvný + fixní dílec napůl
+   * a stranu posuvné roviny (`swing.side`, výchozí vlevo od osy stěny).
+   */
+  2: (raw) => {
+    const openings = (raw['openings'] ?? {}) as Record<string, Raw>;
+    const sliding = (kind: unknown) => kind === 'liftSlide' || kind === 'tiltSlide';
+    return {
+      ...raw,
+      schemaVersion: 3,
+      openings: Object.fromEntries(
+        Object.entries(openings).map(([key, o]) => [
+          key,
+          {
+            ...o,
+            swing: sliding(o['kind'])
+              ? (o['swing'] ?? { hinge: 'start', side: 'left' })
+              : o['swing'],
+            panels: sliding(o['kind'])
+              ? [
+                  { share: 0.5, slide: 'end' },
+                  { share: 0.5, slide: null },
+                ]
+              : null,
+          },
+        ]),
+      ),
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

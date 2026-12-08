@@ -31,6 +31,7 @@ import {
   updateWall,
 } from './commands';
 import { floorWalls } from './plan';
+import { occupiedOnWall } from './opening';
 import { resolveFloorRooms } from './resolve';
 import { interiorPoint } from './interior';
 
@@ -443,18 +444,101 @@ describe('otvory', () => {
     s.run(addOpening({ wallId: w.id, kind: 'tiltSlide', offsetMm: 7000 }));
     const [fd, hst, psk] = Object.values(s.p.openings);
     expect(fd).toMatchObject({ widthMm: 1600, swing: { hinge: 'start', side: 'left' } });
-    expect(hst).toMatchObject({ widthMm: 3000, swing: null });
-    expect(psk).toMatchObject({ widthMm: 1800, swing: null });
+    // u HST a PSK určuje swing.side stranu stěny, kde je posuvná rovina
+    expect(hst).toMatchObject({ widthMm: 3000, swing: { side: 'left' } });
+    expect(psk).toMatchObject({ widthMm: 1800, swing: { side: 'left' } });
 
-    // posuvný druh křídlo nemá; otočné dveře dostanou výchozí, otočené zůstane zachované
-    s.run(updateOpening({ id: fd!.id, kind: 'liftSlide' }));
+    // okno stranu křídla nemá; dveře dostanou výchozí, otočená zůstane zachovaná
+    s.run(updateOpening({ id: fd!.id, kind: 'window', widthMm: 1200 }));
     expect(s.p.openings[fd!.id]!.swing).toBeNull();
+    s.run(updateOpening({ id: hst!.id, swing: { hinge: 'start', side: 'right' } }));
     s.run(updateOpening({ id: hst!.id, kind: 'door', widthMm: 900 }));
-    expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'start', side: 'left' });
+    expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'start', side: 'right' });
     s.run(
       updateOpening({ id: hst!.id, kind: 'frenchDoor', swing: { hinge: 'end', side: 'right' } }),
     );
     expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'end', side: 'right' });
+  });
+
+  it('HST a PSK: dělení na dílce, úprava, kontrola a reset při změně druhu', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 8000, y: 0 },
+        ],
+        thicknessMm: 300,
+      }),
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(addOpening({ wallId: w.id, kind: 'liftSlide', offsetMm: 3000, widthMm: 4400 }));
+    s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 6500 }));
+    const [hst, win] = Object.values(s.p.openings);
+    expect(hst!.panels).toEqual([
+      { share: 0.5, slide: 'end' },
+      { share: 0.5, slide: null },
+    ]);
+    expect(win!.panels).toBeNull();
+
+    const third = [
+      { share: 1 / 3, slide: 'start' as const },
+      { share: 2 / 3, slide: null },
+    ];
+    s.run(updateOpening({ id: hst!.id, panels: third }));
+    expect(s.p.openings[hst!.id]!.panels).toEqual(third);
+    expect(() =>
+      s.run(updateOpening({ id: hst!.id, panels: [{ share: 0.5, slide: null }] })),
+    ).toThrow(/celou šířku/);
+    expect(() => s.run(updateOpening({ id: win!.id, panels: third }))).toThrow(/jen HST a PSK/);
+
+    // PSK si dělení ponechá, okno ho ztratí, nové HST dostane výchozí
+    s.run(updateOpening({ id: hst!.id, kind: 'tiltSlide' }));
+    expect(s.p.openings[hst!.id]!.panels).toEqual(third);
+    s.run(updateOpening({ id: hst!.id, kind: 'window', widthMm: 1200 }));
+    expect(s.p.openings[hst!.id]!.panels).toBeNull();
+    s.run(updateOpening({ id: win!.id, kind: 'liftSlide' }));
+    expect(s.p.openings[win!.id]!.panels).toHaveLength(2);
+  });
+
+  it('dveře do pouzdra: pouzdro zabírá stěnu vedle otvoru a nesmí přesahovat ani se překrývat', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 4000, y: 0 },
+        ],
+        thicknessMm: 150,
+      }),
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    // pouzdro je na straně `hinge` (výchozí start): otvor 1600–2400, pouzdro 800–1600
+    s.run(addOpening({ wallId: w.id, kind: 'pocketDoor', offsetMm: 2000 }));
+    const pd = Object.values(s.p.openings)[0]!;
+    expect(pd).toMatchObject({ widthMm: 800, swing: { hinge: 'start', side: 'left' } });
+    expect(occupiedOnWall(s.p, w.id)).toEqual([{ startMm: 800, endMm: 2400 }]);
+
+    // do pouzdra nejde vložit jiný otvor; za ním ano
+    expect(() =>
+      s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 1000, widthMm: 400 })),
+    ).toThrow(/překrývá/);
+    s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 600, widthMm: 400 })); // 400–800
+
+    // pouzdro nesmí vyjet za konec stěny
+    expect(() => s.run(updateOpening({ id: pd.id, offsetMm: 3700 }))).toThrow(/přesahuje/);
+    // otočení pouzdra na druhou stranu: 2400–3200
+    s.run(updateOpening({ id: pd.id, swing: { hinge: 'end', side: 'left' } }));
+    expect(occupiedOnWall(s.p, w.id, Object.values(s.p.openings)[1]!.id)).toEqual([
+      { startMm: 1600, endMm: 3200 },
+    ]);
+    expect(() => s.run(updateOpening({ id: pd.id, offsetMm: 3300 }))).toThrow(/přesahuje/);
+
+    // změna druhu na otočné dveře pouzdro zruší a stranu ponechá
+    s.run(updateOpening({ id: pd.id, kind: 'door' }));
+    expect(occupiedOnWall(s.p, w.id)[1]).toEqual({ startMm: 1600, endMm: 2400 });
   });
 });
 

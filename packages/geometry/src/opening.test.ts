@@ -4,6 +4,7 @@ import {
   STANDARD_OPENING_WIDTHS_MM,
   moveOpeningAlongWall,
   openingEdges,
+  openingSpanLayout,
   resizeOpeningEdge,
 } from './opening';
 
@@ -137,5 +138,23 @@ describe('úchyty a posun se zastaví o sousední otvor', () => {
     // mezera 4400–5000 je na 800 mm úzká → zůstane v mezeře 1400–3600
     expect(moveOpeningAlongWall({ ...span, positionMm: 4100 })).toBe(3200);
     expect(moveOpeningAlongWall({ ...span, widthMm: 1000, positionMm: 500 })).toBe(1900);
+  });
+});
+
+describe('rozvržení otvoru s pouzdrem', () => {
+  it('pouzdro zdvojí obsazený úsek a posune střed otvoru od pouzdra', () => {
+    const swing = (hinge: 'start' | 'end') => ({ hinge, side: 'left' as const });
+    expect(openingSpanLayout({ kind: 'door', widthMm: 800, swing: swing('start') })).toEqual({
+      spanWidthMm: 800,
+      centerShiftMm: 0,
+    });
+    expect(openingSpanLayout({ kind: 'pocketDoor', widthMm: 800, swing: swing('start') })).toEqual({
+      spanWidthMm: 1600,
+      centerShiftMm: 400,
+    });
+    expect(openingSpanLayout({ kind: 'pocketDoor', widthMm: 800, swing: swing('end') })).toEqual({
+      spanWidthMm: 1600,
+      centerShiftMm: -400,
+    });
   });
 });

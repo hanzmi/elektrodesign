@@ -62,13 +62,31 @@ export const openingSchema = z.strictObject({
   ...entity,
   ...provenance,
   wallId: id,
-  kind: z.enum(['window', 'door', 'frenchDoor', 'liftSlide', 'tiltSlide', 'gate', 'passage']),
+  kind: z.enum([
+    'window',
+    'door',
+    'frenchDoor',
+    'pocketDoor',
+    'liftSlide',
+    'tiltSlide',
+    'gate',
+    'passage',
+  ]),
   offsetMm: z.number(),
   widthMm: z.number().positive(),
   heightMm: z.number().positive(),
   sillMm: z.number().nonnegative(),
   swing: z
     .strictObject({ hinge: z.enum(['start', 'end']), side: z.enum(['left', 'right']) })
+    .nullable(),
+  panels: z
+    .array(
+      z.strictObject({
+        share: z.number().positive().max(1),
+        slide: z.enum(['start', 'end']).nullable(),
+      }),
+    )
+    .min(1)
     .nullable(),
   code: z.string().nullable(),
   blindCode: z.string().nullable(),
