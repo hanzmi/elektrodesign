@@ -244,8 +244,7 @@ export interface PanelDevice extends EntityBase {
 
 /** Kam vede připojení prvku (uplink): vývod/kanál přístroje, nebo předchozí prvek obvodu. */
 export type ConnectionTarget =
-  | { kind: 'panelDevice'; panelDeviceId: Id; channel: number }
-  | { kind: 'device'; deviceId: Id };
+  { kind: 'panelDevice'; panelDeviceId: Id; channel: number } | { kind: 'device'; deviceId: Id };
 
 /** Připojení prvku (nejvýš jedno na prvek). Obvod se z grafu připojení odvozuje. */
 export interface Connection extends EntityBase {
@@ -258,8 +257,7 @@ export type ControlFunction = (typeof CONTROL_FUNCTIONS)[number];
 
 /** Co ovladač ovládá: prvek (klasický spínač → svítidlo), nebo kanál aktoru (KNX). */
 export type ControlTarget =
-  | { kind: 'device'; deviceId: Id }
-  | { kind: 'channel'; panelDeviceId: Id; channel: number };
+  { kind: 'device'; deviceId: Id } | { kind: 'channel'; panelDeviceId: Id; channel: number };
 
 /** Ovládací vazba ovladač → ovládaný. Skupinová adresa až v M3b. */
 export interface ControlLink extends EntityBase {

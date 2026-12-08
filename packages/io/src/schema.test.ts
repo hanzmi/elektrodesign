@@ -416,7 +416,13 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     );
     const v6 = JSON.parse(readFileSync(path, 'utf8'));
     expect(v6.schemaVersion).toBe(6);
-    const manifest = { format: 'edc', formatVersion: 1, schemaVersion: 6, appVersion: 't', savedAt };
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 6,
+      appVersion: 't',
+      savedAt,
+    };
     const loaded = loadEdc(
       zipSync({
         'manifest.json': strToU8(JSON.stringify(manifest)),
