@@ -772,6 +772,8 @@ function warningText(t: TFunction, w: ImportWarning): string {
       return t('import.warn.gapWithoutCode', { offset: Math.round(w.offsetMm) });
     case 'doorWithoutSwing':
       return t('import.warn.doorWithoutSwing', { code: w.code ?? t('import.noCode') });
+    case 'openCorner':
+      return t('import.warn.openCorner', { gap: Math.round(w.gapMm) });
     case 'wallsRejected': {
       const list = w.thicknessesMm.slice(0, 6).join(', ');
       return t('import.warn.wallsRejected', {

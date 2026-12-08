@@ -24,6 +24,7 @@ const walls = (reversed = false): WallsFromOutlines => ({
     },
   ],
   rejected: [],
+  unclosedCorners: [],
   gaps: reversed
     ? [
         { wall: 0, fromMm: 4100, toMm: 5000 },

@@ -127,13 +127,14 @@ Import z M1b + dnešní hledání místností (`detectRooms`) nad dum-01, bez ja
 
 ## 8. Rozhodnutí (schváleno 8. 12. 2026 s navrženými odpověďmi)
 
-| #   | Rozhodnutí                                                                                                                      |
-| --- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Q1  | Tabulka místností a druhy podle Q1 platí; `floorplan.expected.json` je ověřený (`verified: true`).                              |
-| Q2  | Stav kontroly se ukládá do projektu (schéma v5).                                                                                |
-| Q3  | Názvy se převedou z VELKÝCH PÍSMEN (první písmeno velké, zkratky jako KK a WC zůstanou).                                        |
-| Q4  | Import sám uzavře roh do 1 000 mm u přibližně kolmých stěn; větší mezery jdou do kontroly.                                      |
-| Q5  | Nesoulad měřítka a kót = varování s tlačítkem „Použít 1 : n podle kót“.                                                         |
-| Q6  | Další údaje z tabulky (povrchy, obvod) až později.                                                                              |
-| Q7  | Do kontroly jde vše z importu jako `pending`, nejisté nahoře, „Přijmout vše“.                                                   |
-| PR  | PR #6 zatím nesloučený (slučuje se jen na výslovný pokyn): `feat/m1c` vychází z `feat/m1b`, po sloučení se přepojí na `master`. |
+| #   | Rozhodnutí                                                                                                                                                                                                                                     |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Tabulka místností a druhy podle Q1 platí; `floorplan.expected.json` je ověřený (`verified: true`).                                                                                                                                             |
+| Q2  | Stav kontroly se ukládá do projektu (schéma v5).                                                                                                                                                                                               |
+| Q3  | Názvy se převedou z VELKÝCH PÍSMEN (první písmeno velké, zkratky jako KK a WC zůstanou).                                                                                                                                                       |
+| Q4  | Import sám uzavře roh do 1 000 mm u přibližně kolmých stěn; větší mezery jdou do kontroly.                                                                                                                                                     |
+| Q5  | Nesoulad měřítka a kót = varování s tlačítkem „Použít 1 : n podle kót“.                                                                                                                                                                        |
+| Q6  | Další údaje z tabulky (povrchy, obvod) až později.                                                                                                                                                                                             |
+| Q7  | Do kontroly jde vše z importu jako `pending`, nejisté nahoře, „Přijmout vše“.                                                                                                                                                                  |
+| Q4+ | Upřesnění při implementaci: když se vnější líce obou stěn ve výkresu potkají v rohu, roh se uzavře i přes delší mezeru os (dum-01: 2 470 mm, z toho okno 970 mm); úsek bez líce je otvor. Limit 1 000 mm platí pro rohy bez nakreslených líců. |
+| PR  | PR #6 zatím nesloučený (slučuje se jen na výslovný pokyn): `feat/m1c` vychází z `feat/m1b`, po sloučení se přepojí na `master`.                                                                                                                |

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PdfPage, PdfPath, PdfStyle } from '../pdf/types';
 import { styleKey, type ImportProfile } from '../profile/styles';
+import { proposeImport } from './import';
 import { proposeWalls, suggestCrop } from './walls';
 
 const WALL: PdfStyle = { widthPt: 1.42, stroke: '#000000', fill: null, dash: [], layer: null };
@@ -61,5 +62,23 @@ describe('návrh stěn ze stránky', () => {
   it('bez výřezu vezme i tabulku (proto výřez)', () => {
     const r = proposeWalls(page, profile, { mmPerPt: 10 });
     expect(r.walls.length).toBeGreaterThan(4);
+  });
+});
+
+describe('neuzavřený roh', () => {
+  it('kolmé stěny s konci dál než 1 m od rohu dají varování ke kontrole', () => {
+    // 1 pt = 10 mm: stěny 250 mm, konce 150 mm (15 pt) před průsečíkem os
+    const corner: PdfPage = {
+      ...page,
+      paths: [
+        poly(100, 100, 250, 100),
+        poly(100, 125, 250, 125),
+        poly(387.5, 262.5, 387.5, 500),
+        poly(412.5, 262.5, 412.5, 500),
+      ],
+    };
+    const r = proposeImport(corner, profile, { mmPerPt: 10 });
+    expect(r.walls.walls).toHaveLength(2);
+    expect(r.warnings).toEqual([{ kind: 'openCorner', x: 4000, y: 1125, gapMm: 1500 }]);
   });
 });

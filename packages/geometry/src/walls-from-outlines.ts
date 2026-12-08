@@ -9,7 +9,9 @@ import { type Vec2, add, cross, distance, dot, length, perpLeft, scale, sub } fr
  * 2. z každé dvojice úsek osy s tloušťkou = vzdálenost líců,
  * 3. spojení souosých úseků stejné tloušťky; mezery mezi nimi jsou otvory nebo T-styky,
  * 4. vyřazení úseků ležících uvnitř jiné stěny (pilíře, ostění),
- * 5. protažení konců os do rohů a T-styků, rozdělení stěn v uzlech a křížení.
+ * 5. protažení konců os do rohů a T-styků,
+ * 6. uzavření rohu, kde se osy kolmých stěn nepotkají (zesílené zdivo, M1c Q4),
+ * 7. rozdělení stěn v uzlech a křížení.
  *
  * Tolerance jsou geometrické, ne normové; ladí se proti golden testu dum-01.
  */
@@ -61,6 +63,8 @@ export interface WallsFromOutlines {
   gaps: WallGap[];
   /** Dvojice líců vyřazené přísným režimem (tloušťka mimo skladby profilu). */
   rejected: { thicknessMm: number; lengthMm: number }[];
+  /** Rohy, které se samy neuzavřely (konce dál než CORNER_CLOSE_MM): průsečík os a delší mezera. */
+  unclosedCorners: { x: number; y: number; gapMm: number }[];
 }
 
 const PARALLEL_SIN = Math.sin((1 * Math.PI) / 180);
@@ -70,6 +74,11 @@ const COLLINEAR_TOL = 5;
 /** Sloučení uzlů a dosah konců os (mm). */
 const NODE_TOL = 10;
 const JOIN_TOL = 20;
+/** Roh se uzavře sám, když oba konce leží nejvýše tak daleko od průsečíku os (M1c Q4). */
+const CORNER_CLOSE_MM = 1000;
+/** Větší mezera v rohu se jen nahlásí ke kontrole, pokud nepřesáhne tuto vzdálenost. */
+const CORNER_REPORT_MM = 3000;
+const NEAR_PERPENDICULAR_COS = Math.sin((10 * Math.PI) / 180);
 
 interface Line {
   a: Vec2;
@@ -209,6 +218,9 @@ export function wallsFromOutlines(
   });
   walls = moved;
 
+  // 6. uzavření rohu
+  const unclosedCorners = closeCorners(walls, lines, maxGap);
+
   // rozdělení stěn v T-stycích a kříženích
   const cuts: Vec2[][] = walls.map(() => []);
   walls.forEach((w, wi) => {
@@ -234,7 +246,7 @@ export function wallsFromOutlines(
     return nodes.length - 1;
   };
 
-  const result: WallsFromOutlines = { nodes, walls: [], gaps: [], rejected };
+  const result: WallsFromOutlines = { nodes, walls: [], gaps: [], rejected, unclosedCorners };
   walls.forEach((w, wi) => {
     const wu = unit(sub(w.b, w.a));
     const at = (p: Vec2) => dot(sub(p, w.a), wu);
@@ -273,6 +285,143 @@ export function wallsFromOutlines(
     }
   });
   return result;
+}
+
+/**
+ * Volné konce kolmých stěn, jejichž osy se protnou za oběma konci, se protáhnou do průsečíku:
+ * - konce nejvýše CORNER_CLOSE_MM od průsečíku (posunuté konce os), nebo
+ * - vnější líce obou stěn se ve výkresu potkají v rohu (zesílené zdivo v rohu – vnitřní líc
+ *   je odsazený, takže dvojice líců a tím ani osa do rohu nedojde).
+ * Úsek vnějšího líce, který při protažení chybí mezi koncem a rohem, je mezera (otvor u rohu).
+ * Ostatní dvojice volných konců do CORNER_REPORT_MM se vrátí ke kontrole.
+ */
+function closeCorners(walls: Axis[], lines: readonly Line[], maxGap: number) {
+  type End = { wi: number; end: 'a' | 'b' };
+  const isFree = ({ wi, end }: End) =>
+    !walls.some((o, oi) => oi !== wi && insideBand(walls[wi]![end], o));
+  const ends: End[] = walls
+    .flatMap((_, wi) => [
+      { wi, end: 'a' as const },
+      { wi, end: 'b' as const },
+    ])
+    .filter(isFree);
+  const outOf = ({ wi, end }: End) => {
+    const w = walls[wi]!;
+    return end === 'a' ? unit(sub(w.a, w.b)) : unit(sub(w.b, w.a));
+  };
+
+  interface Pair {
+    e: End;
+    f: End;
+    x: Vec2;
+    s: number;
+    u: number;
+    gapE: [number, number] | null;
+    gapF: [number, number] | null;
+    closable: boolean;
+  }
+  const pairs: Pair[] = [];
+  for (let i = 0; i < ends.length; i++) {
+    for (let j = i + 1; j < ends.length; j++) {
+      const e = ends[i]!;
+      const f = ends[j]!;
+      if (e.wi === f.wi) continue;
+      const ue = outOf(e);
+      const uf = outOf(f);
+      if (Math.abs(dot(ue, uf)) > NEAR_PERPENDICULAR_COS) continue;
+      const we = walls[e.wi]!;
+      const wf = walls[f.wi]!;
+      const hit = lineIntersection(we[e.end], ue, wf[f.end], uf);
+      if (!hit || hit.s < -JOIN_TOL || hit.u < -JOIN_TOL) continue;
+      const near = hit.s <= CORNER_CLOSE_MM && hit.u <= CORNER_CLOSE_MM;
+      // vnější roh: líc stěny e na straně, kam pokračuje f, a naopak
+      const corner = add(add(hit.point, scale(uf, we.t / 2)), scale(ue, wf.t / 2));
+      const faceE = faceCoverage(lines, corner, scale(ue, -1));
+      const faceF = faceCoverage(lines, corner, scale(uf, -1));
+      // délka vnějšího líce od rohu zpět ke konci osy
+      const spanE = hit.s + wf.t / 2;
+      const spanF = hit.u + we.t / 2;
+      // líc musí z rohu vést aspoň přes tloušťku druhé stěny
+      const outer =
+        faceE !== null &&
+        faceF !== null &&
+        hit.s <= maxGap &&
+        hit.u <= maxGap &&
+        faceE > wf.t / 2 + JOIN_TOL &&
+        faceF > we.t / 2 + JOIN_TOL;
+      if (!near && !outer && Math.max(hit.s, hit.u) > CORNER_REPORT_MM) continue;
+      // úsek líce mezi koncem osy a začátkem souvislého líce od rohu = otvor u rohu
+      const gapOf = (face: number | null, span: number): [number, number] | null =>
+        outer && face! < span - JOIN_TOL ? [0, span - face!] : null;
+      pairs.push({
+        e,
+        f,
+        x: hit.point,
+        s: hit.s,
+        u: hit.u,
+        gapE: gapOf(faceE, spanE),
+        gapF: gapOf(faceF, spanF),
+        closable: near || outer,
+      });
+    }
+  }
+
+  // každý konec nejvýše jednou, nejbližší rohy napřed
+  pairs.sort((p, q) => Math.max(p.s, p.u) - Math.max(q.s, q.u));
+  const used = new Set<string>();
+  const key = ({ wi, end }: End) => `${wi}${end}`;
+  const unclosed: { x: number; y: number; gapMm: number }[] = [];
+  for (const p of pairs) {
+    if (used.has(key(p.e)) || used.has(key(p.f))) continue;
+    used.add(key(p.e));
+    used.add(key(p.f));
+    if (!p.closable) {
+      unclosed.push({
+        x: round1(p.x.x),
+        y: round1(p.x.y),
+        gapMm: round1(Math.max(p.s, p.u)),
+      });
+      continue;
+    }
+    for (const [end, gap] of [
+      [p.e, p.gapE],
+      [p.f, p.gapF],
+    ] as const) {
+      const w = walls[end.wi]!;
+      const old = w[end.end];
+      const out = outOf(end);
+      if (gap) w.gaps.push([add(old, scale(out, gap[0])), add(old, scale(out, gap[1]))]);
+      w[end.end] = p.x;
+    }
+  }
+  return unclosed;
+}
+
+/**
+ * Souvislá délka líce (úseček výkresu) od bodu `from` ve směru `dir`; null, když tam líc není.
+ * Úsečky na sebe musí navazovat do JOIN_TOL.
+ */
+function faceCoverage(lines: readonly Line[], from: Vec2, dir: Vec2): number | null {
+  const intervals = lines
+    .filter(
+      (l) =>
+        Math.abs(cross(l.u, dir)) <= PARALLEL_SIN &&
+        Math.abs(cross(dir, sub(l.a, from))) <= COLLINEAR_TOL,
+    )
+    .map((l) => {
+      const s0 = dot(sub(l.a, from), dir);
+      const s1 = s0 + dot(l.u, dir) * l.len;
+      return { lo: Math.min(s0, s1), hi: Math.max(s0, s1) };
+    })
+    .sort((m, n) => m.lo - n.lo);
+  let reach: number | null = null;
+  for (const iv of intervals) {
+    if (reach === null) {
+      if (iv.lo > JOIN_TOL || iv.hi < 0) continue;
+      reach = iv.hi;
+    } else if (iv.lo <= reach + JOIN_TOL) reach = Math.max(reach, iv.hi);
+  }
+  return reach;
 }
 
 const unit = (v: Vec2): Vec2 => scale(v, 1 / (length(v) || 1));

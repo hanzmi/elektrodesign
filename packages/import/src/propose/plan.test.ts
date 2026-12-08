@@ -30,6 +30,7 @@ const proposal: ImportProposal = {
     ],
     gaps: [],
     rejected: [],
+    unclosedCorners: [],
   },
   openings: [
     {

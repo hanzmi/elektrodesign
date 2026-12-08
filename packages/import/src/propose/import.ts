@@ -12,7 +12,19 @@ export interface WallsRejectedWarning {
   thicknessesMm: number[];
 }
 
-export type ImportWarning = OpeningWarning | WallsRejectedWarning;
+/**
+ * Konce kolmých stěn, které se k sobě blíží, ale jsou od průsečíku os dál, než import
+ * sám uzavře (1 m, M1c Q4). Uživatel roh zkontroluje a případně dokreslí.
+ */
+export interface OpenCornerWarning {
+  kind: 'openCorner';
+  /** Průsečík os (mm listu). */
+  x: number;
+  y: number;
+  gapMm: number;
+}
+
+export type ImportWarning = OpeningWarning | WallsRejectedWarning | OpenCornerWarning;
 
 /** Návrh importu jednoho půdorysu: stěny, otvory a varování (vše v mm listu). */
 export interface ImportProposal {
@@ -35,5 +47,6 @@ export function proposeImport(
     );
     all.push({ kind: 'wallsRejected', count: walls.rejected.length, thicknessesMm });
   }
+  for (const c of walls.unclosedCorners) all.push({ kind: 'openCorner', ...c });
   return { walls, openings, warnings: all };
 }

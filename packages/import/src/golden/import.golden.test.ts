@@ -19,13 +19,6 @@ const expected = JSON.parse(
   blinds: { byCode: Record<string, number> };
 };
 
-/**
- * Známá odchylka: okno o.03 (s žaluzií r.03) v pravém dolním rohu sousedí se zesíleným
- * zdivem (~690 mm), takže tam stěna ani mezera nevznikne. Import to hlásí varováním
- * o počtu; uživatel otvor doplní v kontrole návrhu (M1c).
- */
-const KNOWN_MISSING: Record<string, number> = { 'o.03': 1, 'r.03': 1 };
-
 async function run(profile: ImportProfile) {
   const page = await extractPdfPage(readDum01());
   const scale = detectScale(page.texts)!;
@@ -42,18 +35,19 @@ describe.skipIf(!hasDum01)('golden: import půdorysu dum-01', () => {
     const count = (code: string) =>
       result.openings.filter((o) => o.code === code || o.blindCode === code).length;
     for (const [code, e] of Object.entries(expected.openings.byCode)) {
-      expect(count(code), code).toBe(e.count - (KNOWN_MISSING[code] ?? 0));
+      expect(count(code), code).toBe(e.count);
       const kinds = new Set(result.openings.filter((o) => o.code === code).map((o) => o.kind));
       expect([...kinds], code).toEqual([e.kind]);
     }
     for (const [code, n] of Object.entries(expected.blinds.byCode)) {
-      expect(count(code), code).toBe(n - (KNOWN_MISSING[code] ?? 0));
+      expect(count(code), code).toBe(n);
     }
-    // jediná varování jsou ta o známé odchylce
-    expect(result.warnings).toEqual([
-      { kind: 'codeCount', code: 'o.03', expected: 4, found: 3 },
-      { kind: 'codeCount', code: 'r.03', expected: 4, found: 3 },
-    ]);
+    // roh se zesíleným zdivem (o.03 u rohu) se uzavře sám, varování nejsou (M1c)
+    expect(result.warnings).toEqual([]);
+    expect(result.walls.unclosedCorners).toEqual([]);
+    // okno u zesíleného rohu má šířku jako ostatní o.03
+    const o03 = result.openings.filter((o) => o.code === 'o.03').map((o) => o.widthMm);
+    expect(Math.max(...o03) - Math.min(...o03)).toBeLessThanOrEqual(60);
     // dveře s obloukem mají směr otevírání
     const swung = result.openings.filter((o) => o.kind === 'door' && o.swing);
     expect(swung.length).toBeGreaterThanOrEqual(10);

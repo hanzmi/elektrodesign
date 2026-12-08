@@ -289,6 +289,7 @@
       "codeCount": "Kód {{code}}: podle výpisu prvků {{expected}}×, nalezeno {{found}}×.",
       "gapWithoutCode": "Otvor ve vzdálenosti {{offset}} mm od začátku stěny nemá kód.",
       "doorWithoutSwing": "Dveře {{code}}: ve výkresu chybí oblouk i pouzdro – otevírání je výchozí, zkontrolujte ho.",
+      "openCorner": "Roh dvou stěn zůstal otevřený (mezera {{gap}} mm) – zkontrolujte ho a případně stěny protáhněte.",
       "wallsRejected": "Nevloženo {{count}} dvojic rovnoběžných čar s tloušťkou mimo skladby profilu ({{thicknesses}} mm) – nejspíš šrafy. Jde-li o stěny, doplňte tloušťku do skladeb."
     },
     "error": {

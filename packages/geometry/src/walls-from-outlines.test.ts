@@ -85,6 +85,71 @@ describe('stěny z obrysů (líce zdiva → osy, tloušťky, uzly)', () => {
     expect(r.nodes).toHaveLength(3);
   });
 
+  describe('uzavření rohu (M1c Q4)', () => {
+    const corner = JSON.parse(
+      readFileSync(new URL('../../../fixtures/import/thick-corner.json', import.meta.url), 'utf8'),
+    ) as {
+      segments: [number, number, number, number][];
+      expected: { axes: string[]; gap: { fromX: number; toX: number; y: number } };
+    };
+
+    it('zesílený roh: vnější líce se potkají, osy se protáhnou do rohu a okno u rohu je mezera', () => {
+      const r = wallsFromOutlines(
+        corner.segments.map(([a, b, c, d]) => seg(a, b, c, d)),
+        { thicknessesMm: [440], strictThickness: true },
+      );
+      expect(axes(r)).toEqual(corner.expected.axes);
+      expect(r.nodes).toHaveLength(3);
+      expect(r.unclosedCorners).toEqual([]);
+      expect(r.gaps).toHaveLength(1);
+      const g = r.gaps[0]!;
+      const w = r.walls[g.wall]!;
+      const s = r.nodes[w.start]!;
+      const e = r.nodes[w.end]!;
+      const dir = Math.sign(e.x - s.x);
+      const xs = [s.x + dir * g.fromMm, s.x + dir * g.toMm].sort((m, n) => m - n);
+      expect(xs[0]).toBeCloseTo(corner.expected.gap.fromX, 0);
+      expect(xs[1]).toBeCloseTo(corner.expected.gap.toX, 0);
+      expect(s.y).toBeCloseTo(corner.expected.gap.y, 0);
+    });
+
+    /** Dvě stěny 250 mm, konce kousek před společným rohem (osy se protnou v 2875,125). */
+    const shortL = (stop: number) => [
+      seg(0, 0, 2875 - stop, 0),
+      seg(0, 250, 2875 - stop, 250),
+      seg(2750, 125 + stop, 2750, 3000),
+      seg(3000, 125 + stop, 3000, 3000),
+    ];
+
+    it('konce do 1 000 mm od průsečíku os se spojí do rohu; mezera bez líců není otvor', () => {
+      const r = wallsFromOutlines(shortL(800), OPTS);
+      expect(axes(r)).toEqual(['0,125 → 2875,125 / 250', '2875,125 → 2875,3000 / 250']);
+      expect(r.gaps).toEqual([]);
+      expect(r.unclosedCorners).toEqual([]);
+    });
+
+    it('dál než 1 000 mm se roh neuzavře, jen se nahlásí ke kontrole', () => {
+      const r = wallsFromOutlines(shortL(1500), OPTS);
+      expect(axes(r)).toEqual(['0,125 → 1375,125 / 250', '2875,1625 → 2875,3000 / 250']);
+      expect(r.unclosedCorners).toEqual([{ x: 2875, y: 125, gapMm: 1500 }]);
+    });
+
+    it('rovnoběžné ani protilehlé volné konce se rohem nespojí', () => {
+      // dvě souběžné stěny vedle sebe (konce proti sobě nejsou kolmé)
+      const r = wallsFromOutlines(
+        [
+          seg(0, 0, 2000, 0),
+          seg(0, 250, 2000, 250),
+          seg(0, 1000, 2000, 1000),
+          seg(0, 1250, 2000, 1250),
+        ],
+        OPTS,
+      );
+      expect(r.walls).toHaveLength(2);
+      expect(r.unclosedCorners).toEqual([]);
+    });
+  });
+
   it('tloušťka se přichytí na skladbu profilu; mimo toleranci zůstane změřená', () => {
     const r = wallsFromOutlines([seg(0, 0, 2000, 0), seg(0, 248, 2000, 248)], OPTS);
     expect(r.walls[0]).toMatchObject({ thicknessMm: 250, measuredThicknessMm: 248, snapped: true });
