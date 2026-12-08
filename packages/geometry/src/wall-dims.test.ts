@@ -142,7 +142,7 @@ describe('přepsání kóty stěny', () => {
     s.run(rect(s.floorId));
     const bottom = wallBetween(s.p, [0, 0], [4000, 0]);
     const span = spanOf(s.p, s.floorId, bottom, false);
-    s.run(resizeFaceSpan(s.p, bottom, span, 4700)!);
+    resizeFaceSpan(s.p, bottom, span, 4700).forEach((c) => s.run(c));
     expect(spanOf(s.p, s.floorId, bottom, false).lengthMm).toBeCloseTo(4700);
     expect(spanOf(s.p, s.floorId, bottom, true).lengthMm).toBeCloseTo(4300);
   });
@@ -168,7 +168,7 @@ describe('přepsání kóty stěny', () => {
     const inner = dims.sides.find((x) => x.interior)!.spans;
     // první úsek ve směru kótování; jeho konec je u příčky
     const first = inner[0]!;
-    s.run(resizeFaceSpan(s.p, half, first, first.lengthMm + 500)!);
+    resizeFaceSpan(s.p, half, first, first.lengthMm + 500).forEach((c) => s.run(c));
     const after = wallFaceDimensions(s.p, s.floorId, half, inside)!;
     expect(after.sides.find((x) => !x.interior)!.spans.map((x) => Math.round(x.lengthMm))).toEqual([
       4200,
@@ -197,7 +197,7 @@ describe('přepsání kóty stěny', () => {
     );
     const w = Object.keys(s.p.walls)[0] as Id;
     const span = spanOf(s.p, s.floorId, w, false);
-    s.run(resizeFaceSpan(s.p, w, span, 3500)!);
+    resizeFaceSpan(s.p, w, span, 3500).forEach((c) => s.run(c));
     expect(xs(s.p)).toEqual([0, 3500]);
   });
 
@@ -206,7 +206,22 @@ describe('přepsání kóty stěny', () => {
     s.run(rect(s.floorId));
     const bottom = wallBetween(s.p, [0, 0], [4000, 0]);
     const span = spanOf(s.p, s.floorId, bottom, false);
-    expect(resizeFaceSpan(s.p, bottom, span, span.lengthMm)).toBeNull();
-    expect(resizeFaceSpan(s.p, bottom, span, -5)).toBeNull();
+    expect(resizeFaceSpan(s.p, bottom, span, span.lengthMm)).toEqual([]);
+    expect(resizeFaceSpan(s.p, bottom, span, -5)).toEqual([]);
+  });
+
+  it('volba strany: začátek, konec nebo obě symetricky', () => {
+    const run = (side: 'start' | 'end' | 'both') => {
+      const s = setup();
+      s.run(rect(s.floorId));
+      const bottom = wallBetween(s.p, [0, 0], [4000, 0]);
+      const span = spanOf(s.p, s.floorId, bottom, false);
+      resizeFaceSpan(s.p, bottom, span, 5200, side).forEach((c) => s.run(c));
+      return xs(s.p);
+    };
+    // směr kótování u spodní stěny vede od x = 0 k x = 4000
+    expect(run('end')).toEqual([0, 5000]);
+    expect(run('start')).toEqual([-1000, 4000]);
+    expect(run('both')).toEqual([-500, 4500]);
   });
 });

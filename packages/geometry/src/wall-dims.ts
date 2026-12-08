@@ -10,7 +10,9 @@ export interface FaceSpan {
   a: Vec2;
   b: Vec2;
   lengthMm: number;
-  /** Uzel osy na konci úseku (ve směru kótování); jeho stěna se posune při přepsání kóty. */
+  /** Uzel osy na začátku úseku (ve směru kótování). */
+  startNode: Id;
+  /** Uzel osy na konci úseku; jeho stěna se standardně posune při přepsání kóty. */
   endNode: Id;
 }
 
@@ -50,7 +52,7 @@ export function wallFaceDimensions(
   const sides: FaceSide[] = [];
   for (const side of ['left', 'right'] as const) {
     // hrany líce všech stěn běhu, převedené na interval podél směru u
-    const edges: { s0: number; s1: number; p0: Vec2; p1: Vec2; endNode: Id }[] = [];
+    const edges: { s0: number; s1: number; p0: Vec2; p1: Vec2; startNode: Id; endNode: Id }[] = [];
     for (const w of walls) {
       if (!run.walls.has(w.id)) continue;
       const o = outlines.get(w.id)!;
@@ -59,8 +61,10 @@ export function wallFaceDimensions(
       const useLeft = (side === 'left') === sameDir;
       const [p, q] = useLeft ? [o[0], o[1]] : [o[3], o[2]];
       const [p0, p1] = along(p) <= along(q) ? [p, q] : [q, p];
-      const endNode = along(w.b) >= along(w.a) ? w.endNode : w.startNode;
-      edges.push({ s0: along(p0), s1: along(p1), p0, p1, endNode });
+      const forward = along(w.b) >= along(w.a);
+      const endNode = forward ? w.endNode : w.startNode;
+      const startNode = forward ? w.startNode : w.endNode;
+      edges.push({ s0: along(p0), s1: along(p1), p0, p1, startNode, endNode });
     }
     edges.sort((x, y) => x.s0 - y.s0);
     const spans: FaceSpan[] = [];
@@ -71,7 +75,13 @@ export function wallFaceDimensions(
         last.lengthMm = along(last.b) - along(last.a);
         last.endNode = e.endNode;
       } else {
-        spans.push({ a: e.p0, b: e.p1, lengthMm: e.s1 - e.s0, endNode: e.endNode });
+        spans.push({
+          a: e.p0,
+          b: e.p1,
+          lengthMm: e.s1 - e.s0,
+          startNode: e.startNode,
+          endNode: e.endNode,
+        });
       }
     }
     const normal = side === 'left' ? nLeft : scale(nLeft, -1);
@@ -81,37 +91,50 @@ export function wallFaceDimensions(
   return { sides };
 }
 
+/** Který konec kótovaného úseku se při přepsání kóty posune. */
+export type SpanSide = 'start' | 'end' | 'both';
+
 /**
- * Příkaz, který změní délku kótovaného úseku na `newLengthMm`: posune stěnu napojenou na konci
- * úseku (příčku nebo koncovou stěnu) ve směru kótování. Na volném konci stěnu prodlouží.
- * Vrací null, když se nic nemění.
+ * Příkazy, které změní délku kótovaného úseku na `newLengthMm`. Posune se stěna napojená na
+ * zvoleném konci úseku (příčka nebo koncová stěna), u `both` obě o polovinu. Na volném konci
+ * se stěna prodlouží/zkrátí. Prázdné pole, když se nic nemění.
  */
 export function resizeFaceSpan(
   project: Project,
   wallId: Id,
-  span: Pick<FaceSpan, 'lengthMm' | 'endNode'>,
+  span: Pick<FaceSpan, 'lengthMm' | 'startNode' | 'endNode'>,
   newLengthMm: number,
-): Command | null {
+  side: SpanSide = 'end',
+): Command[] {
   const run = straightRun(project, wallId);
-  const node = project.wallNodes[span.endNode];
-  if (!run || !node || !(newLengthMm > 0)) return null;
+  if (!run || !(newLengthMm > 0)) return [];
   const delta = newLengthMm - span.lengthMm;
-  if (Math.abs(delta) < 0.5) return null;
+  if (Math.abs(delta) < 0.5) return [];
   const u = run.dir;
-  // nerovnoběžná stěna napojená v koncovém uzlu
-  const end = Object.values(project.walls).find((w) => {
-    if (run.walls.has(w.id) || (w.startNode !== span.endNode && w.endNode !== span.endNode)) {
-      return false;
-    }
-    const a = project.wallNodes[w.startNode]!;
-    const b = project.wallNodes[w.endNode]!;
-    return Math.abs(cross(normalize(sub(b, a)), u)) > 1e-3;
-  });
-  if (!end) {
-    return moveWallNode({ id: span.endNode, x: node.x + u.x * delta, y: node.y + u.y * delta });
-  }
-  const a = project.wallNodes[end.startNode]!;
-  const b = project.wallNodes[end.endNode]!;
-  const k = dot(perpLeft(normalize(sub(b, a))), u);
-  return moveWall({ id: end.id, offsetMm: delta / k });
+
+  /** Posun konce úseku v uzlu `nodeId` o `shift` mm ve směru kótování. */
+  const moveEnd = (nodeId: Id, shift: number): Command | null => {
+    const node = project.wallNodes[nodeId];
+    if (!node) return null;
+    // nerovnoběžná stěna napojená v uzlu
+    const end = Object.values(project.walls).find((w) => {
+      if (run.walls.has(w.id) || (w.startNode !== nodeId && w.endNode !== nodeId)) return false;
+      const a = project.wallNodes[w.startNode]!;
+      const b = project.wallNodes[w.endNode]!;
+      return Math.abs(cross(normalize(sub(b, a)), u)) > 1e-3;
+    });
+    if (!end) return moveWallNode({ id: nodeId, x: node.x + u.x * shift, y: node.y + u.y * shift });
+    const a = project.wallNodes[end.startNode]!;
+    const b = project.wallNodes[end.endNode]!;
+    const k = dot(perpLeft(normalize(sub(b, a))), u);
+    return moveWall({ id: end.id, offsetMm: shift / k });
+  };
+
+  const cmds =
+    side === 'end'
+      ? [moveEnd(span.endNode, delta)]
+      : side === 'start'
+        ? [moveEnd(span.startNode, -delta)]
+        : [moveEnd(span.endNode, delta / 2), moveEnd(span.startNode, -delta / 2)];
+  return cmds.filter((c): c is Command => c !== null);
 }
