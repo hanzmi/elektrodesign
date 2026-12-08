@@ -211,6 +211,22 @@ describe('odstupy otvoru od líc stěn', () => {
     const c = openingClearance(s.p, id, { offsetMm: 2500, widthMm: 1000 })!;
     expect(c.beforeMm).toBeCloseTo(2000);
     expect(c.afterMm).toBeCloseTo(2000);
+
+    // během přetahování na jinou stěnu se měří na té nové
+    s.run(
+      poly(
+        s.floorId,
+        [
+          [0, 1000],
+          [3000, 1000],
+        ],
+        200,
+      ),
+    );
+    const other = wallBetween(s.p, [0, 1000], [3000, 1000]);
+    const c2 = openingClearance(s.p, id, { wallId: other, offsetMm: 1000, widthMm: 800 })!;
+    expect(c2.wallLengthMm).toBe(3000);
+    expect(c2.beforeMm + c2.afterMm).toBeCloseTo(3000 - 800);
   });
 
   it('neexistující otvor vrátí null', () => {

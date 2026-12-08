@@ -198,6 +198,58 @@ test.describe('editor půdorysu', () => {
     await expect(before).toHaveValue('1500');
   });
 
+  test('přetažení otvoru na jinou stěnu; otvory se nepřekrývají', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [5000, 0],
+        [5000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('door');
+    await clickMm(page, 2500, 0);
+    await clickMm(page, 1000, 0); // druhé dveře 550–1450
+    // klik do obsazeného místa vloží dveře do nejbližší volné mezery (1450–2050 je málo → 2950–3850)
+    await clickMm(page, 2600, 0);
+    await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 3');
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    const offset = page.getByLabel('Poloha středu od začátku stěny (mm)');
+    await clickMm(page, 3400, 0);
+    await expect(offset).toHaveValue('3400');
+
+    const drag = async (from: [number, number], to: [number, number]) => {
+      const a = await screen(page, ...from);
+      const b = await screen(page, ...to);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y, { steps: 8 });
+      await page.mouse.up();
+    };
+
+    // dveře ze spodní stěny na pravou (vede z 5000,0 do 5000,3000)
+    await drag([2500, 0], [5000, 1500]);
+    await expect(offset).toHaveValue('1500');
+    await clickMm(page, 2500, 0);
+    await expect(page.getByTestId('properties')).not.toContainText('Dveře');
+    await clickMm(page, 5000, 1500);
+    await expect(offset).toHaveValue('1500');
+
+    // zpět na spodní stěnu přes souseda 550–1450 → zapadne vedle něj (1450–2350)
+    await drag([5000, 1500], [1300, 0]);
+    await expect(offset).toHaveValue('1900');
+
+    // šířka, která by zasáhla do souseda, se odmítne s hláškou
+    const width = page.getByLabel('Šířka (mm)');
+    await width.fill('2000');
+    await width.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('překrývá');
+    await expect(width).toHaveValue('900');
+  });
+
   test('posun uzlu tažením pohne napojenými stěnami a změní plochu', async ({ page }) => {
     await drawPolyline(
       page,

@@ -594,7 +594,8 @@ function NumberField(props: {
   const commit = () => {
     const n = Number(v.replace(',', '.'));
     if (Number.isFinite(n) && n !== props.value) props.onCommit(n);
-    else setV(String(props.value));
+    // odmítnutou hodnotu vrátíme; přijatou přepíše efekt podle nové hodnoty modelu
+    setV(String(props.value));
   };
   return (
     <label>

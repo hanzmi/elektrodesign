@@ -11,7 +11,7 @@ export type ClearanceSide = 'before' | 'after';
 export function OpeningDimensions(props: {
   project: Project;
   openingId: Id;
-  override: { offsetMm: number; widthMm: number } | null;
+  override: { wallId?: Id; offsetMm: number; widthMm: number } | null;
   px: (n: number) => number;
   onEdit: (side: ClearanceSide, at: Point, valueMm: number) => void;
 }) {

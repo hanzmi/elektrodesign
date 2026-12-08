@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MIN_OPENING_WIDTH_MM,
   STANDARD_OPENING_WIDTHS_MM,
+  moveOpeningAlongWall,
   openingEdges,
   resizeOpeningEdge,
 } from './opening';
@@ -92,5 +93,49 @@ describe('úchyty otvoru', () => {
       offsetMm: 3100 - MIN_OPENING_WIDTH_MM / 2,
       widthMm: MIN_OPENING_WIDTH_MM,
     });
+  });
+});
+
+describe('úchyty a posun se zastaví o sousední otvor', () => {
+  const occupied = [
+    { startMm: 500, endMm: 1400 },
+    { startMm: 3600, endMm: 4400 },
+  ];
+
+  it('koncový kraj nepřejede začátek souseda', () => {
+    expect(resizeOpeningEdge({ ...base, occupied, edge: 'end', positionMm: 4000 })).toEqual({
+      offsetMm: 2750,
+      widthMm: 1700,
+    });
+  });
+
+  it('počáteční kraj nepřejede konec souseda', () => {
+    expect(resizeOpeningEdge({ ...base, occupied, edge: 'start', positionMm: 900 })).toEqual({
+      offsetMm: 2250,
+      widthMm: 1700,
+    });
+  });
+
+  it('zapadnutí na standardní šířku se neuplatní, pokud by zasáhlo do souseda', () => {
+    const door = { wallLengthMm: 5000, offsetMm: 1000, widthMm: 600 }; // 700–1300
+    const near = [{ startMm: 1690, endMm: 2500 }];
+    expect(
+      resizeOpeningEdge({
+        ...door,
+        occupied: near,
+        snapWidthsMm: STANDARD_OPENING_WIDTHS_MM,
+        snapTolMm: 30,
+        edge: 'end',
+        positionMm: 1680,
+      }),
+    ).toEqual({ offsetMm: 1190, widthMm: 980 });
+  });
+
+  it('posun podél stěny skočí do nejbližší volné mezery', () => {
+    const span = { wallLengthMm: 5000, widthMm: 800, occupied };
+    expect(moveOpeningAlongWall({ ...span, positionMm: 1500 })).toBe(1800);
+    // mezera 4400–5000 je na 800 mm úzká → zůstane v mezeře 1400–3600
+    expect(moveOpeningAlongWall({ ...span, positionMm: 4100 })).toBe(3200);
+    expect(moveOpeningAlongWall({ ...span, widthMm: 1000, positionMm: 500 })).toBe(1900);
   });
 });

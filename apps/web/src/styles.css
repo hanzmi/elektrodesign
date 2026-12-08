@@ -156,3 +156,7 @@ footer {
   background: #fff;
   z-index: 2;
 }
+.editor-error {
+  color: #d92d20;
+  font-weight: 600;
+}

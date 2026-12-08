@@ -176,5 +176,8 @@
   },
   "plan": {
     "stats": "Stěny: {{walls}} · Otvory: {{openings}} · Místnosti: {{rooms}}"
+  },
+  "editor": {
+    "commandRejected": "Nelze provést: {{message}}"
   }
 }

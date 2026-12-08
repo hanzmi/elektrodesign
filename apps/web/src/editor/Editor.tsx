@@ -9,12 +9,13 @@ import {
   floorWalls,
   interiorPoint,
   lerp,
-  moveOpeningAlongWall,
   moveWallNode,
+  occupiedOnWall,
   offsetForClearance,
   openingDefaults,
   openingClearance,
   openingEdges,
+  placeOpeningOnWalls,
   pointInPolygon,
   projectOnSegment,
   resizeOpeningEdge,
@@ -68,7 +69,7 @@ export function Editor(props: {
   height: number;
 }) {
   const { t } = useTranslation();
-  const { project, floorId, tool, selection, settings, assets, dispatch, select } =
+  const { project, floorId, tool, selection, settings, assets, dispatch, select, commandError } =
     useProjectStore();
   const [view, setView] = useState<View>(INITIAL_VIEW);
   const [cursor, setCursor] = useState<Point | null>(null);
@@ -78,6 +79,7 @@ export function Editor(props: {
   const [dragNode, setDragNode] = useState<{ id: Id; pos: Point } | null>(null);
   const [dragOpening, setDragOpening] = useState<{
     id: Id;
+    wallId: Id;
     offsetMm: number;
     widthMm: number;
   } | null>(null);
@@ -240,14 +242,13 @@ export function Editor(props: {
         return;
       }
       case 'opening': {
-        const hit = nearestWall(plan, ptr.local, tolMm);
-        if (!hit) return;
+        // nový otvor na nejbližší stěnu, do nejbližší volné mezery mezi ostatními otvory
         const width = openingDefaults(settings.openingKind).widthMm;
-        const offset = Math.min(Math.max(hit.t * hit.len, width / 2), hit.len - width / 2);
-        if (hit.len < width) return;
-        dispatch(
-          addOpening({ wallId: hit.id, kind: settings.openingKind, offsetMm: Math.round(offset) }),
+        const place = placeOpeningOnWalls(plan.walls, ptr.local, width, tolMm, (wid) =>
+          occupiedOnWall(project, wid),
         );
+        if (!place) return;
+        dispatch(addOpening({ ...place, kind: settings.openingKind }));
         return;
       }
       case 'room': {
@@ -435,10 +436,30 @@ export function Editor(props: {
                 onSelect={() => select({ kind: 'opening', id: o.id })}
                 px={px}
                 override={dragOpening?.id === o.id ? dragOpening : null}
-                onMove={(offsetMm) => setDragOpening({ id: o.id, offsetMm, widthMm: o.widthMm })}
+                dragTo={(p) => {
+                  // nejbližší stěna v dosahu (i jiná než současná), mimo ostatní otvory
+                  const place = placeOpeningOnWalls(plan.walls, p, o.widthMm, tolMm, (wid) =>
+                    occupiedOnWall(project, wid, o.id),
+                  );
+                  if (!place) return null;
+                  setDragOpening({ id: o.id, widthMm: o.widthMm, ...place });
+                  const w = project.walls[place.wallId]!;
+                  const a = project.wallNodes[w.startNode]!;
+                  const b = project.wallNodes[w.endNode]!;
+                  return lerp(a, b, place.offsetMm / distance(a, b));
+                }}
                 onMoveEnd={() => {
-                  if (dragOpening?.id === o.id && dragOpening.offsetMm !== o.offsetMm) {
-                    dispatch(updateOpening({ id: o.id, offsetMm: dragOpening.offsetMm }));
+                  if (
+                    dragOpening?.id === o.id &&
+                    (dragOpening.offsetMm !== o.offsetMm || dragOpening.wallId !== o.wallId)
+                  ) {
+                    dispatch(
+                      updateOpening({
+                        id: o.id,
+                        wallId: dragOpening.wallId,
+                        offsetMm: dragOpening.offsetMm,
+                      }),
+                    );
                   }
                   setDragOpening(null);
                 }}
@@ -452,7 +473,9 @@ export function Editor(props: {
                 const a = project.wallNodes[w.startNode]!;
                 const b = project.wallNodes[w.endNode]!;
                 const len = distance(a, b);
-                if (len === 0) return [];
+                // při přetahování na jinou stěnu úchyty skryjeme
+                if (len === 0 || (dragOpening?.id === o.id && dragOpening.wallId !== o.wallId))
+                  return [];
                 const span =
                   dragOpening?.id === o.id
                     ? { wallLengthMm: len, ...dragOpening }
@@ -482,6 +505,7 @@ export function Editor(props: {
                           widthMm: o.widthMm,
                           edge,
                           positionMm: pr.t * len,
+                          occupied: occupiedOnWall(project, o.wallId, o.id),
                           // drobný odpor u standardních šířek dveří: ~10 px na obrazovce
                           ...(settings.snapping &&
                             o.kind === 'door' && {
@@ -493,7 +517,7 @@ export function Editor(props: {
                         e.target.position(
                           lerp(a, b, (edge === 'start' ? e2.startMm : e2.endMm) / len),
                         );
-                        setDragOpening({ id: o.id, ...next });
+                        setDragOpening({ id: o.id, wallId: o.wallId, ...next });
                       }}
                       onDragEnd={() => {
                         if (
@@ -577,7 +601,7 @@ export function Editor(props: {
             {/* šířka otvoru během tažení úchytu */}
             {dragOpening &&
               (() => {
-                const w = project.walls[project.openings[dragOpening.id]!.wallId]!;
+                const w = project.walls[dragOpening.wallId]!;
                 const a = project.wallNodes[w.startNode]!;
                 const b = project.wallNodes[w.endNode]!;
                 const len = distance(a, b);
@@ -664,6 +688,12 @@ export function Editor(props: {
         {status}
         {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
         {snap && snap.kind !== 'none' && ` · ${t(`snap.${snap.kind}`)}`}
+        {commandError && (
+          <span className="editor-error" role="alert">
+            {' · '}
+            {t('editor.commandRejected', { message: commandError })}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -708,17 +738,6 @@ function toPolylinePoint(s: SnapResult): PolylinePoint {
   return { x: Math.round(s.point.x), y: Math.round(s.point.y) };
 }
 
-function nearestWall(plan: ReturnType<typeof compute>, p: Point, tolMm: number) {
-  let best: { id: Id; t: number; len: number; d: number } | null = null;
-  for (const w of plan.walls) {
-    const pr = projectOnSegment(p, w.a, w.b);
-    const d = pr.distance - w.thicknessMm / 2;
-    if (d <= tolMm && (!best || d < best.d))
-      best = { id: w.id, t: pr.t, len: distance(w.a, w.b), d };
-  }
-  return best;
-}
-
 function mimeOf(name?: string): string {
   return name && /\.jpe?g$/i.test(name) ? 'image/jpeg' : 'image/png';
 }
@@ -739,10 +758,10 @@ function OpeningShape(props: {
   listening: boolean;
   onSelect: () => void;
   px: (n: number) => number;
-  /** Rozpracovaná šířka a poloha během tažení úchytu. */
-  override: { offsetMm: number; widthMm: number } | null;
-  /** Posun otvoru tažením podél stěny (jen ve výběru). */
-  onMove: (offsetMm: number) => void;
+  /** Rozpracovaná stěna, šířka a poloha během tažení. */
+  override: { wallId?: Id; offsetMm: number; widthMm: number } | null;
+  /** Tažení otvoru: vrátí nový střed (na stěně), nebo null, když otvor nemá kam. */
+  dragTo: (p: Point) => Point | null;
   onMoveEnd: () => void;
 }) {
   const o = { ...props.project.openings[props.openingId]!, ...props.override };
@@ -767,14 +786,8 @@ function OpeningShape(props: {
       draggable={props.listening}
       onDragStart={props.onSelect}
       onDragMove={(e) => {
-        const pr = projectOnSegment({ x: e.target.x(), y: e.target.y() }, a, b);
-        const offset = moveOpeningAlongWall({
-          wallLengthMm: len,
-          widthMm: o.widthMm,
-          positionMm: pr.t * len,
-        });
-        e.target.position(lerp(a, b, offset / len));
-        props.onMove(offset);
+        const to = props.dragTo({ x: e.target.x(), y: e.target.y() });
+        e.target.position(to ?? c);
       }}
       onDragEnd={props.onMoveEnd}
     >
