@@ -1,10 +1,8 @@
 {
   "$schema": "../schemas/floorplan.expected.schema.json",
   "fixture": "dum-01",
-  "verified": false,
-  "todo": [
-    "Ověřit názvy, typy a plochy místností proti tabulce ve výkresu (vytaženo strojově z textu PDF)."
-  ],
+  "verified": true,
+  "todo": [],
   "source": {
     "file": "d.1_04_pudorys.pdf",
     "sha256": "0828ecabf866e2a54217e5a9393848cbddb54e907dc47d3f62dc21b78c651834",
