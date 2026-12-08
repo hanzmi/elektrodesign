@@ -1,0 +1,47 @@
+import { type Vec2, angle, distance, rotate, sub } from './vec2';
+
+/** Měřítko podkladu: kolik mm odpovídá jedné jednotce zdroje (px, pt), z úsečky známé délky. */
+export function mmPerUnitFromReference(a: Vec2, b: Vec2, realMm: number): number {
+  const d = distance(a, b);
+  if (d === 0) throw new RangeError('Body kalibrace nesmí splývat.');
+  if (!(realMm > 0)) throw new RangeError('Skutečná délka musí být kladná.');
+  return realMm / d;
+}
+
+/** Měřítko z měřítka výkresu (1 : n) pro PDF: jednotka = typografický bod (1/72 palce). */
+export function mmPerPointForScale(ratio: number): number {
+  return (25.4 / 72) * ratio;
+}
+
+export interface Placement {
+  offsetMm: Vec2;
+  rotationDeg: number;
+  /** Poměr délek cíl / zdroj; má být 1, jinak podlaží nemají stejné měřítko. */
+  scaleRatio: number;
+}
+
+/**
+ * Umístění (otočení + posun), které převede body src1, src2 na dst1, dst2.
+ * Používá se pro zarovnání podlaží přes dva referenční body.
+ */
+export function placementFromTwoPairs(src1: Vec2, src2: Vec2, dst1: Vec2, dst2: Vec2): Placement {
+  const s = sub(src2, src1);
+  const d = sub(dst2, dst1);
+  const ls = Math.hypot(s.x, s.y);
+  if (ls === 0) throw new RangeError('Referenční body nesmí splývat.');
+  const rot = angle(d) - angle(s);
+  const r1 = rotate(src1, rot);
+  return {
+    offsetMm: { x: dst1.x - r1.x, y: dst1.y - r1.y },
+    rotationDeg: (rot * 180) / Math.PI,
+    scaleRatio: Math.hypot(d.x, d.y) / ls,
+  };
+}
+
+export function applyPlacement(
+  p: Vec2,
+  placement: Pick<Placement, 'offsetMm' | 'rotationDeg'>,
+): Vec2 {
+  const r = rotate(p, (placement.rotationDeg * Math.PI) / 180);
+  return { x: r.x + placement.offsetMm.x, y: r.y + placement.offsetMm.y };
+}
