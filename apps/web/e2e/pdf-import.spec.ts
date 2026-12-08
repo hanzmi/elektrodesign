@@ -6,8 +6,12 @@ import { newProject } from './helpers';
  * Syntetický výkres (žádná soukromá data): dům 6 × 4 m se zdivem 300 mm v měřítku 1 : 50
  * (17 pt), dveře 900 mm (51 pt) s obloukem a kódem d.01, druhý výskyt kódu ve „výpisu prvků“.
  */
-function housePdf(): Buffer {
+function housePdf(opts: { hatch?: boolean } = {}): Buffer {
   const content = [
+    // šrafa uvnitř domu: dvě rovnoběžky 8 pt (≈ 141 mm) jiným stylem
+    ...(opts.hatch
+      ? ['0.25 w 0.631 0.824 0.796 RG 150 200 m 350 200 l S 150 208 m 350 208 l S']
+      : []),
     // líce zdiva 1,42 pt, mezera po dveřích x 200–251 na spodní (v PDF) stěně
     '1.42 w 0 0 0 RG',
     '200 100 m 100 100 l 100 327 l 440 327 l 440 100 l 251 100 l S',
@@ -73,5 +77,37 @@ test.describe('import půdorysu z PDF', () => {
     await dialog.getByTestId('import-apply').click();
     await expect(page.getByTestId('floors').getByRole('button')).toHaveCount(2);
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 4 · Otvory: 1');
+  });
+
+  test('úprava výchozího profilu vytvoří nový profil; šrafa stěnu nevytvoří', async ({ page }) => {
+    await page.getByTestId('import-open').click();
+    const dialog = page.getByTestId('import-dialog');
+    await dialog.getByTestId('import-file').setInputFiles({
+      name: 'dum-test.pdf',
+      mimeType: 'application/pdf',
+      buffer: housePdf({ hatch: true }),
+    });
+    await dialog.getByLabel('Importní profil').selectOption({ label: 'Allplan – projekce A' });
+    await expect(dialog.getByTestId('import-summary')).toContainText('Stěn: 4, otvorů: 1');
+    // přiřazené styly jsou nahoře
+    const rows = dialog.getByTestId('import-styles').locator('tr');
+    await expect(rows.first()).toHaveAttribute('data-key', '1.42|#000000|-|-|');
+
+    // šrafu omylem označí jako stěnu: výchozí profil se nezmění, vznikne kopie
+    await dialog.getByLabel('Třída stylu 0.25|#a1d2cb|-|-|').selectOption('wall');
+    await expect(dialog.getByTestId('import-profile-name')).toHaveValue(
+      'Allplan – projekce A (upraveno)',
+    );
+    await expect(dialog.getByTestId('import-forked')).toBeVisible();
+    // tloušťka 141 mm není ve skladbách: stěna nevznikne, jen varování
+    await expect(dialog.getByTestId('import-summary')).toContainText('Stěn: 4, otvorů: 1');
+    await expect(dialog.getByTestId('import-delta')).toContainText('stěn: 4 → 4, otvorů: 1 → 1');
+    await expect(dialog.getByTestId('import-summary')).toContainText('Nevloženo 1 dvojic');
+
+    // návrat k výchozímu profilu
+    await dialog.getByTestId('import-profile-reset').click();
+    await expect(dialog.getByTestId('import-profile-name')).toHaveValue('Allplan – projekce A');
+    await expect(dialog.getByTestId('import-forked')).toBeHidden();
+    await expect(dialog.getByLabel('Třída stylu 0.25|#a1d2cb|-|-|')).toHaveValue('');
   });
 });

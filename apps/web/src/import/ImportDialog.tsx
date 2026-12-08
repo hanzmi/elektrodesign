@@ -9,13 +9,17 @@ import { importPlan, saveImportProfile, setUnderlay } from '@ed/geometry';
 import {
   type CropPt,
   type ImportReason,
-  type OpeningWarning,
+  type ImportWarning,
   type PdfPage,
+  type PdfPath,
   DEFAULT_PROFILES,
   buildImportPlan,
   detectScale,
   extractPdfPage,
+  forkProfile,
   groupStyles,
+  isBuiltInProfile,
+  knownProfiles,
   mmPerPtForScale,
   pdfPageCount,
   pickProfile,
@@ -35,6 +39,18 @@ import { type RenderedPage, renderPdfPage } from './pdf';
 const PREVIEW_W = 640;
 /** Kolik nejčastějších stylů průvodce ukáže k třídění. */
 const MAX_STYLES = 40;
+/** Rozměr miniatury stylu v px. */
+const THUMB_W = 72;
+const THUMB_H = 40;
+/** Pořadí tříd v tabulce stylů: přiřazené nahoře, nejdřív ty, ze kterých vzniká návrh. */
+const CLASS_ORDER: Record<ImportStyleClass, number> = {
+  wall: 0,
+  opening: 1,
+  dimension: 2,
+  hatch: 3,
+  furniture: 4,
+  ignore: 5,
+};
 
 interface Loaded {
   bytes: Uint8Array;
@@ -60,16 +76,45 @@ export function ImportDialog(props: { onClose: () => void }) {
   const [scale, setScale] = useState<number | null>(null);
   const [crop, setCrop] = useState<CropPt | null>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
+  /** Výchozí profil, ze kterého vznikl upravovaný profil (pro návrat k původnímu). */
+  const [forkedFrom, setForkedFrom] = useState<string | null>(null);
+  /** Počty návrhu před poslední změnou třídy stylu (pro zobrazení rozdílu). */
+  const [before, setBefore] = useState<{ walls: number; openings: number } | null>(null);
+  /** Zvýší se při načtení nebo výběru profilu: jen tehdy se tabulka stylů přeřadí. */
+  const [orderSeed, setOrderSeed] = useState(0);
 
   useEffect(() => {
     void loadProfileLibrary().then(setLibrary);
   }, []);
 
-  const known = useMemo(() => {
-    // pořadí: kopie v projektu, knihovna prohlížeče, výchozí profily; první výskyt id vyhrává
-    const all = [...project.importProfiles, ...library, ...DEFAULT_PROFILES];
-    return all.filter((p, i) => all.findIndex((q) => q.id === p.id) === i);
-  }, [project.importProfiles, library]);
+  // výchozí profily vždy v původní podobě, i kdyby starší verze uložila jejich úpravu
+  const known = useMemo(
+    () => knownProfiles(project.importProfiles, library),
+    [project.importProfiles, library],
+  );
+
+  /** Vybere profil celý (načtení PDF, výběr ze seznamu, návrat k výchozímu). */
+  const choose = (p: ImportProfile) => {
+    setProfile(p);
+    setForkedFrom(null);
+    setBefore(null);
+    setOrderSeed((n) => n + 1);
+  };
+
+  /** Úprava profilu; výchozí profil se nemění – první úprava z něj udělá nový profil. */
+  const edit = (change: (p: ImportProfile) => ImportProfile) => {
+    if (!profile) return;
+    if (isBuiltInProfile(profile.id)) {
+      const fork = forkProfile(profile, {
+        id: crypto.randomUUID(),
+        name: t('import.forkedName', { name: profile.name }),
+      });
+      setForkedFrom(profile.id);
+      setProfile(change(fork));
+    } else {
+      setProfile(change(profile));
+    }
+  };
 
   const open = async (bytes: Uint8Array, fileName: string, pageIndex: number) => {
     setBusy(true);
@@ -89,7 +134,7 @@ export function ImportDialog(props: { onClose: () => void }) {
         styleRules: [],
         wallThicknessesMm: [],
       };
-      setProfile(working);
+      choose(working);
       setScale(detectScale(page.texts)?.denominator ?? working.scaleHint ?? null);
       setCrop(suggestCrop(page, working));
       setLoaded({ bytes, fileName, pages, pageIndex, page, rendered });
@@ -101,6 +146,27 @@ export function ImportDialog(props: { onClose: () => void }) {
   };
 
   const groups = useMemo(() => (loaded ? groupStyles(loaded.page) : []), [loaded]);
+  const pathsByKey = useMemo(() => {
+    const m = new Map<string, PdfPath[]>();
+    for (const p of loaded?.page.paths ?? []) {
+      const k = styleKey(p.style);
+      m.set(k, [...(m.get(k) ?? []), p]);
+    }
+    return m;
+  }, [loaded]);
+  // přeřazení jen při načtení či výběru profilu, ne při každé změně třídy (řádek by uskočil)
+  const shown = useMemo(() => {
+    const classOf = (key: string) => profile?.styleRules.find((r) => r.key === key)?.class;
+    const rank = (key: string) => {
+      const c = classOf(key);
+      return c ? CLASS_ORDER[c] : 99;
+    };
+    return groups
+      .slice(0, MAX_STYLES)
+      .map((g, i) => ({ g, i }))
+      .sort((a, b) => rank(a.g.key) - rank(b.g.key) || a.i - b.i)
+      .map(({ g }) => g);
+  }, [groups, orderSeed]);
   const mmPerPt = scale ? mmPerPtForScale(scale) : null;
   const proposal = useMemo(() => {
     if (!loaded || !profile || !mmPerPt) return null;
@@ -266,7 +332,7 @@ export function ImportDialog(props: { onClose: () => void }) {
                   value={known.some((p) => p.id === profile.id) ? profile.id : ''}
                   onChange={(e) => {
                     const p = known.find((x) => x.id === e.target.value);
-                    if (p) setProfile(p);
+                    if (p) choose(p);
                   }}
                 >
                   {!known.some((p) => p.id === profile.id) && (
@@ -284,31 +350,47 @@ export function ImportDialog(props: { onClose: () => void }) {
                 <input
                   value={profile.name}
                   data-testid="import-profile-name"
-                  onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                  onChange={(e) => {
+                    const name = e.target.value;
+                    edit((p) => ({ ...p, name }));
+                  }}
                 />
               </label>
+              {forkedFrom && (
+                <p className="meta" data-testid="import-forked">
+                  {t('import.forkedNote')}{' '}
+                  <button
+                    data-testid="import-profile-reset"
+                    onClick={() => {
+                      const original = DEFAULT_PROFILES.find((p) => p.id === forkedFrom);
+                      if (original) choose(original);
+                    }}
+                  >
+                    {t('import.profileReset')}
+                  </button>
+                </p>
+              )}
               <label>
                 {t('import.thicknesses')}{' '}
                 <input
                   data-testid="import-thicknesses"
                   defaultValue={profile.wallThicknessesMm.join(', ')}
                   key={profile.id}
-                  onBlur={(e) =>
-                    setProfile({
-                      ...profile,
-                      wallThicknessesMm: e.target.value
-                        .split(/[,;\s]+/)
-                        .map(Number)
-                        .filter((n) => n > 0),
-                    })
-                  }
+                  onBlur={(e) => {
+                    const next = e.target.value
+                      .split(/[,;\s]+/)
+                      .map(Number)
+                      .filter((n) => n > 0);
+                    if (next.join(',') === profile.wallThicknessesMm.join(',')) return;
+                    edit((p) => ({ ...p, wallThicknessesMm: next }));
+                  }}
                 />
               </label>
 
               <h4>{t('import.styles')}</h4>
               <table className="import-styles" data-testid="import-styles">
                 <tbody>
-                  {groups.slice(0, MAX_STYLES).map((g) => {
+                  {shown.map((g) => {
                     const cls = profile.styleRules.find((r) => r.key === g.key)?.class ?? '';
                     return (
                       <tr
@@ -318,7 +400,7 @@ export function ImportDialog(props: { onClose: () => void }) {
                         data-key={g.key}
                       >
                         <td>
-                          <StyleSwatch style={g.style} />
+                          <StyleThumb paths={pathsByKey.get(g.key) ?? []} crop={crop} />
                         </td>
                         <td className="style-name">
                           {t('import.styleName', {
@@ -331,15 +413,18 @@ export function ImportDialog(props: { onClose: () => void }) {
                           <select
                             aria-label={t('import.classOf', { key: g.key })}
                             value={cls}
-                            onChange={(e) =>
-                              setProfile(
-                                setStyleClass(
-                                  profile,
-                                  g.key,
-                                  (e.target.value || null) as ImportStyleClass | null,
-                                ),
-                              )
-                            }
+                            onChange={(e) => {
+                              const c = (e.target.value || null) as ImportStyleClass | null;
+                              setBefore(
+                                proposal
+                                  ? {
+                                      walls: proposal.walls.walls.length,
+                                      openings: proposal.openings.length,
+                                    }
+                                  : null,
+                              );
+                              edit((p) => setStyleClass(p, g.key, c));
+                            }}
                           >
                             <option value="">{t('import.class.none')}</option>
                             {IMPORT_STYLE_CLASSES.map((c) => (
@@ -364,6 +449,14 @@ export function ImportDialog(props: { onClose: () => void }) {
                       openings: proposal.openings.length,
                     })}
                   </p>
+                  {before && (
+                    <p className="meta" data-testid="import-delta">
+                      {t('import.delta', {
+                        walls: `${before.walls} → ${proposal.walls.walls.length}`,
+                        openings: `${before.openings} → ${proposal.openings.length}`,
+                      })}
+                    </p>
+                  )}
                   <ul className="import-warnings">
                     {proposal.warnings.map((w, i) => (
                       <li key={i}>{warningText(t, w)}</li>
@@ -393,30 +486,85 @@ export function ImportDialog(props: { onClose: () => void }) {
   );
 }
 
-function warningText(t: TFunction, w: OpeningWarning): string {
-  return w.kind === 'codeCount'
-    ? t('import.warn.codeCount', { code: w.code, expected: w.expected, found: w.found })
-    : t('import.warn.gapWithoutCode', { offset: Math.round(w.offsetMm) });
+function warningText(t: TFunction, w: ImportWarning): string {
+  switch (w.kind) {
+    case 'codeCount':
+      return t('import.warn.codeCount', { code: w.code, expected: w.expected, found: w.found });
+    case 'gapWithoutCode':
+      return t('import.warn.gapWithoutCode', { offset: Math.round(w.offsetMm) });
+    case 'wallsRejected': {
+      const list = w.thicknessesMm.slice(0, 6).join(', ');
+      return t('import.warn.wallsRejected', {
+        count: w.count,
+        thicknesses: w.thicknessesMm.length > 6 ? `${list}, …` : list,
+      });
+    }
+  }
 }
 
-function StyleSwatch({ style }: { style: PdfPage['paths'][number]['style'] }) {
-  const color = style.stroke ?? style.fill ?? '#000000';
+/** Miniatura stylu: jeho cesty ve výřezu (nebo na celém listu), přizpůsobené rámečku. */
+function StyleThumb({ paths, crop }: { paths: PdfPath[]; crop: CropPt | null }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, THUMB_W, THUMB_H);
+    const inside = (p: PdfPath) =>
+      !crop ||
+      p.segments.some(
+        (s) => s.a.x >= crop.x0 && s.a.x <= crop.x1 && s.a.y >= crop.y0 && s.a.y <= crop.y1,
+      );
+    const visible = paths.filter(inside);
+    if (visible.length === 0) return;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const p of visible)
+      for (const s of p.segments)
+        for (const q of [s.a, s.b]) {
+          x0 = Math.min(x0, q.x);
+          y0 = Math.min(y0, q.y);
+          x1 = Math.max(x1, q.x);
+          y1 = Math.max(y1, q.y);
+        }
+    // rámeček miniatury nesahá za výřez (styl se může opakovat v legendě či tabulce)
+    if (crop) {
+      x0 = Math.max(x0, crop.x0);
+      y0 = Math.max(y0, crop.y0);
+      x1 = Math.min(x1, crop.x1);
+      y1 = Math.min(y1, crop.y1);
+    }
+    const pad = 2;
+    const k = Math.min((THUMB_W - 2 * pad) / (x1 - x0 || 1), (THUMB_H - 2 * pad) / (y1 - y0 || 1));
+    const ox = pad + (THUMB_W - 2 * pad - (x1 - x0) * k) / 2;
+    const oy = pad + (THUMB_H - 2 * pad - (y1 - y0) * k) / 2;
+    const X = (x: number) => ox + (x - x0) * k;
+    const Y = (y: number) => oy + (y - y0) * k;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, THUMB_W, THUMB_H);
+    ctx.clip();
+    ctx.lineWidth = 0.75;
+    for (const p of visible) {
+      ctx.beginPath();
+      for (const s of p.segments) {
+        ctx.moveTo(X(s.a.x), Y(s.a.y));
+        if (s.kind === 'curve')
+          ctx.bezierCurveTo(X(s.c1.x), Y(s.c1.y), X(s.c2.x), Y(s.c2.y), X(s.b.x), Y(s.b.y));
+        else ctx.lineTo(X(s.b.x), Y(s.b.y));
+      }
+      if (p.style.fill && !p.style.stroke) {
+        ctx.fillStyle = p.style.fill;
+        ctx.fill();
+      }
+      ctx.strokeStyle = p.style.stroke ?? p.style.fill ?? '#000000';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }, [paths, crop]);
   return (
-    <svg width="36" height="12" aria-hidden="true">
-      {style.stroke ? (
-        <line
-          x1="2"
-          y1="6"
-          x2="34"
-          y2="6"
-          stroke={color}
-          strokeWidth={Math.max(0.5, style.widthPt * 2)}
-          strokeDasharray={style.dash.length ? style.dash.join(' ') : undefined}
-        />
-      ) : (
-        <rect x="2" y="2" width="32" height="8" fill={color} stroke="#999" strokeWidth="0.5" />
-      )}
-    </svg>
+    <canvas ref={ref} width={THUMB_W} height={THUMB_H} className="style-thumb" aria-hidden="true" />
   );
 }
 

@@ -269,6 +269,11 @@ footer {
 .import-styles td.num {
   text-align: right;
 }
+.import-styles .style-thumb {
+  display: block;
+  background: #fff;
+  border: 1px solid #ddd;
+}
 .import-styles tr:hover {
   background: #fff4e5;
 }

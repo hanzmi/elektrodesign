@@ -232,6 +232,10 @@
     "scaleMissing": "Měřítko se v razítku nenašlo, zadejte ho.",
     "profile": "Importní profil",
     "profileName": "Název profilu",
+    "forkedName": "{{name}} (upraveno)",
+    "forkedNote": "Výchozí profil zůstává beze změny, úpravy se uloží jako nový profil.",
+    "profileReset": "Vrátit výchozí profil",
+    "delta": "Po změně třídy – stěn: {{walls}}, otvorů: {{openings}}",
     "thicknesses": "Tloušťky stěn (mm)",
     "styles": "Styly čar",
     "styleName": "{{width}} pt · {{layer}}",
@@ -263,7 +267,8 @@
     },
     "warn": {
       "codeCount": "Kód {{code}}: podle výpisu prvků {{expected}}×, nalezeno {{found}}×.",
-      "gapWithoutCode": "Otvor ve vzdálenosti {{offset}} mm od začátku stěny nemá kód."
+      "gapWithoutCode": "Otvor ve vzdálenosti {{offset}} mm od začátku stěny nemá kód.",
+      "wallsRejected": "Nevloženo {{count}} dvojic rovnoběžných čar s tloušťkou mimo skladby profilu ({{thicknesses}} mm) – nejspíš šrafy. Jde-li o stěny, doplňte tloušťku do skladeb."
     },
     "error": {
       "read": "PDF se nepodařilo přečíst."
