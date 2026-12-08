@@ -19,6 +19,7 @@ import {
   extractPdfPage,
   forkProfile,
   groupStyles,
+  hasVectorDrawing,
   isBuiltInProfile,
   knownProfiles,
   profileFromSuggestion,
@@ -71,6 +72,8 @@ interface Segment {
 interface Loaded {
   /** PDF: vektory pro návrh stěn; obrázek: jen podklad s kalibrovaným měřítkem. */
   kind: 'pdf' | 'image';
+  /** Druh podkladu: obrázek, nebo PDF (i PDF jen s obrázkem – sken, tisk obrázku do PDF). */
+  underlay: 'pdf' | 'image';
   bytes: Uint8Array;
   fileName: string;
   pages: number;
@@ -174,6 +177,23 @@ export function ImportDialog(props: { onClose: () => void }) {
     }
   };
 
+  /** Jen podklad (obrázek či PDF bez vektorů): měřítko čarou, bez návrhu stěn. */
+  const openRaster = (loadedRaster: Omit<Loaded, 'kind'>) => {
+    choose({
+      id: crypto.randomUUID(),
+      name: loadedRaster.fileName,
+      styleRules: [],
+      wallThicknessesMm: [],
+    });
+    setSource('image');
+    setMmPerPt(null);
+    setCrop(null);
+    setMeasure(null);
+    // obrázek nemá měřítko: rovnou se nabídne měřicí čára
+    setMode('measure');
+    setLoaded({ kind: 'image', ...loadedRaster });
+  };
+
   const openImage = async (bytes: Uint8Array, fileName: string) => {
     const bmp = await createImageBitmap(new Blob([bytes.slice()]));
     const canvas = document.createElement('canvas');
@@ -187,15 +207,8 @@ export function ImportDialog(props: { onClose: () => void }) {
       paths: [],
       texts: [],
     };
-    choose({ id: crypto.randomUUID(), name: fileName, styleRules: [], wallThicknessesMm: [] });
-    setSource('image');
-    setMmPerPt(null);
-    setCrop(null);
-    setMeasure(null);
-    // obrázek nemá měřítko: rovnou se nabídne měřicí čára
-    setMode('measure');
-    setLoaded({
-      kind: 'image',
+    openRaster({
+      underlay: 'image',
       bytes,
       fileName,
       pages: 1,
@@ -218,6 +231,11 @@ export function ImportDialog(props: { onClose: () => void }) {
         extractPdfPage(bytes, { pageIndex }),
         renderPdfPage(bytes, pageIndex + 1, 2048),
       ]);
+      // sken / obrázek vytištěný do PDF: žádné čáry, jen podklad
+      if (!hasVectorDrawing(page)) {
+        openRaster({ underlay: 'pdf', bytes, fileName, pages, pageIndex, page, rendered });
+        return;
+      }
       const groups = groupStyles(page);
       const picked = pickProfile(known, groups, page.generator);
       const detected = detectScale(page.texts)?.mmPerPt ?? null;
@@ -241,7 +259,16 @@ export function ImportDialog(props: { onClose: () => void }) {
       setMode((detected ?? hint) ? 'crop' : 'measure');
       setMeasure(null);
       setCrop(suggestCrop(page, working));
-      setLoaded({ kind: 'pdf', bytes, fileName, pages, pageIndex, page, rendered });
+      setLoaded({
+        kind: 'pdf',
+        underlay: 'pdf',
+        bytes,
+        fileName,
+        pages,
+        pageIndex,
+        page,
+        rendered,
+      });
     } catch {
       setError(t('import.error.read'));
     } finally {
@@ -313,8 +340,8 @@ export function ImportDialog(props: { onClose: () => void }) {
           floorId: targetId,
           underlay: {
             assetId,
-            kind: 'image',
-            page: 1,
+            kind: loaded.underlay,
+            page: loaded.pageIndex + 1,
             crop: null,
             mmPerUnit: mmPerPt,
             rotationDeg: 0,
@@ -466,7 +493,7 @@ export function ImportDialog(props: { onClose: () => void }) {
 
             <div className="import-side">
               <div className="import-measure">
-                {loaded.kind === 'pdf' && (
+                {loaded.underlay === 'pdf' && (
                   <label>
                     {t('import.scale')}{' '}
                     <span className="scale-input">
@@ -485,7 +512,7 @@ export function ImportDialog(props: { onClose: () => void }) {
                     </span>
                   </label>
                 )}
-                {loaded.kind === 'image' && (
+                {loaded.underlay === 'image' && (
                   <p data-testid="import-image-scale">
                     {mmPerPt
                       ? t('import.measure.imageScale', { mm: mmPerPt.toFixed(2) })
@@ -528,7 +555,11 @@ export function ImportDialog(props: { onClose: () => void }) {
                 {!mmPerPt && <p className="error">{t('import.scaleMissing')}</p>}
               </div>
 
-              {loaded.kind === 'image' && <p className="meta">{t('import.imageNote')}</p>}
+              {loaded.kind === 'image' && (
+                <p className="meta" data-testid="import-raster-note">
+                  {loaded.underlay === 'pdf' ? t('import.rasterPdf') : t('import.imageNote')}
+                </p>
+              )}
               {loaded.kind === 'pdf' && (
                 <>
                   <p className="meta" data-testid="import-profile-source">

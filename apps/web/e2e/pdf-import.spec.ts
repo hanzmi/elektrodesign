@@ -188,4 +188,42 @@ test.describe('import půdorysu z PDF', () => {
     await page.getByRole('button', { name: 'Zpět' }).click();
     await expect(page.getByText(/mm\/px/)).toBeHidden();
   });
+
+  test('PDF jen s obrázkem (sken): řekne to a vloží ho jako podklad s měřítkem', async ({
+    page,
+  }) => {
+    await page.getByTestId('import-open').click();
+    const dialog = page.getByTestId('import-dialog');
+    await dialog.getByTestId('import-file').setInputFiles({
+      name: 'sken.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(
+        makePdf({ widthPt: 842, heightPt: 595, content: '1 1 1 rg 0 0 842 595 re f' }),
+      ),
+    });
+    await expect(dialog.getByTestId('import-raster-note')).toContainText('jen obrázek');
+    await expect(dialog.getByTestId('import-pick-wall')).toHaveCount(0);
+    const canvas = dialog.getByTestId('import-preview');
+    await expect(canvas).toHaveAttribute('data-mode', 'measure');
+    const box = (await canvas.boundingBox())!;
+    const at = (x: number, y: number) => ({
+      x: box.x + (x * box.width) / 842,
+      y: box.y + (y * box.height) / 595,
+    });
+    // 300 bodů vodorovně = 5 292 mm → 1 : 50
+    const a = at(100, 300);
+    const b = at(400, 302);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.keyboard.down('Shift');
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    await dialog.getByTestId('import-measure-mm').fill('5292');
+    await dialog.getByTestId('import-measure-apply').click();
+    await expect(dialog.getByTestId('import-scale')).toHaveValue(/^(49\.\d|50(\.\d)?)$/);
+    await dialog.getByTestId('import-apply').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(/Měřítko: 17\.\d+ mm\/bod/)).toBeVisible();
+  });
 });

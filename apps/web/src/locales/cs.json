@@ -238,6 +238,7 @@
       "imageScale": "Měřítko obrázku: {{mm}} mm na pixel",
       "imageNeeds": "Obrázek nemá měřítko – změřte ho čarou."
     },
+    "rasterPdf": "Toto PDF obsahuje jen obrázek (sken nebo tisk obrázku do PDF), žádné čáry – stěny a otvory z něj zatím nevzniknou. Vloží se jako podklad s měřítkem a stěny obkreslíte nástrojem Stěna.",
     "imageNote": "Z obrázku se stěny zatím nenavrhují; vloží se jako podklad s měřítkem a stěny obkreslíte nástrojem Stěna.",
     "applyUnderlay": "Vložit jako podklad",
     "undoLabelImage": "Podklad z obrázku",
