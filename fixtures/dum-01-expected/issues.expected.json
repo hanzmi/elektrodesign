@@ -1,0 +1,22 @@
+{
+  "$schema": "../schemas/issues.expected.schema.json",
+  "fixture": "dum-01",
+  "verified": false,
+  "todo": ["ID pravidel jsou návrh; po založení pravidel v profilu CZ-2026-12 je sjednotit."],
+  "profile": "CZ-2026-12",
+  "match": "contains",
+  "items": [
+    {
+      "ruleId": "PANEL.DUPLICATE_DESIGNATION",
+      "severity": "error",
+      "subject": { "panel": "RG", "designation": "FA10", "outputs": ["10", "11"] }
+    },
+    {
+      "ruleId": "LINK.LABEL_WITHOUT_DEVICE",
+      "severity": "error",
+      "subject": { "label": "RG/FA11.*" },
+      "relatedTo": [{ "ruleId": "PANEL.DUPLICATE_DESIGNATION", "designation": "FA10" }]
+    }
+  ],
+  "mustNotContain": [{ "ruleId": "LINK.LABEL_WITHOUT_DEVICE", "subject": { "panel": "RP" } }]
+}

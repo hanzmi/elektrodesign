@@ -1,0 +1,151 @@
+{
+  "$schema": "../schemas/panel.expected.schema.json",
+  "fixture": "dum-01",
+  "verified": false,
+  "todo": ["Ověřit proti výkresu; vytaženo z textové vrstvy PDF."],
+  "source": {
+    "file": "d.2_ZSE_06_Rozvadec_RG.pdf",
+    "sha256": "718d512a578da4cdb8b5d932e8e4e928e6d6796c3c46e26dfba6a8afc54e0fb3",
+    "page": 1
+  },
+  "panel": {
+    "designation": "RG",
+    "fedFrom": { "panel": "RP", "output": "FARG", "cable": "CYKY-J 5x6" },
+    "network": "TN-S",
+    "enclosure": {
+      "manufacturer": "Hager",
+      "type": "VU48NE",
+      "mounting": "flush",
+      "modulesMin": 48,
+      "modulesExtra": 8,
+      "dimensionsMm": [755, 348, 95],
+      "ip": "IP30/20B",
+      "maxCurrentA": 63,
+      "reserveNotes": []
+    },
+    "mainSwitch": { "designation": "QA1", "poles": 3, "ratedA": 40 },
+    "spd": { "type": "II" }
+  },
+  "rcds": {
+    "match": "exact",
+    "items": [
+      {
+        "designation": "FI01",
+        "ratedA": 40,
+        "poles": 4,
+        "residualMa": 30,
+        "type": "A",
+        "outputs": ["4", "5", "6", "7", "8", "9"]
+      }
+    ]
+  },
+  "outputs": {
+    "match": "exact",
+    "items": [
+      {
+        "number": "1",
+        "designation": "FA1",
+        "description": "WALL BOX (VÝVOD)",
+        "kind": "feeder",
+        "breaker": { "curve": "B", "ratedA": 16, "poles": "3", "breakingKa": 6 },
+        "rcd": null,
+        "cable": { "type": "CYKY-J", "cores": 5, "crossSectionMm2": 4 },
+        "note": "Jištění bude provedeno dle požadavku výrobce zařízení."
+      },
+      {
+        "number": "2",
+        "designation": "FA2",
+        "description": "WALL BOX (VÝVOD)",
+        "kind": "feeder",
+        "breaker": { "curve": "B", "ratedA": 16, "poles": "3", "breakingKa": 6 },
+        "rcd": null,
+        "cable": { "type": "CYKY-J", "cores": 5, "crossSectionMm2": 4 },
+        "note": "Jištění bude provedeno dle požadavku výrobce zařízení."
+      },
+      {
+        "number": "3",
+        "designation": "FA3",
+        "description": "ZÁSUVKA 230V 16A - TUV",
+        "breaker": { "curve": "B", "ratedA": 16, "poles": "1+N" },
+        "rcd": { "integrated": true, "residualMa": 30, "type": "A" },
+        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 2.5 },
+        "note": "Jištění bude provedeno dle požadavku výrobce zařízení."
+      },
+      {
+        "number": "4",
+        "designation": "FA4",
+        "description": "POHON VJEZDOVÉ BRÁNY",
+        "breaker": { "curve": "B", "ratedA": 16, "poles": "1", "breakingKa": 6 },
+        "rcd": "FI01",
+        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 2.5 }
+      },
+      {
+        "number": "5",
+        "designation": "FA5",
+        "description": "ZÁSUVKY 230V 16A VENKOVNÍ",
+        "breaker": { "curve": "B", "ratedA": 16, "poles": "1", "breakingKa": 6 },
+        "rcd": "FI01",
+        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 2.5 }
+      },
+      {
+        "number": "6",
+        "designation": "FA6",
+        "description": "ZÁSUVKY 230V 16A GARÁŽ",
+        "breaker": { "curve": "B", "ratedA": 16, "poles": "1", "breakingKa": 6 },
+        "rcd": "FI01",
+        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 2.5 }
+      },
+      {
+        "number": "7",
+        "designation": "FA7",
+        "description": "ZÁSUVKY 230V 16A GARÁŽ PONK",
+        "breaker": { "curve": "B", "ratedA": 16, "poles": "1", "breakingKa": 6 },
+        "rcd": "FI01",
+        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 2.5 }
+      },
+      {
+        "number": "8",
+        "designation": "FA8",
+        "description": "ZÁSUVKA 230V 16A VJEZDOVÁ VRATA",
+        "breaker": { "curve": "B", "ratedA": 16, "poles": "1", "breakingKa": 6 },
+        "rcd": "FI01",
+        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 2.5 }
+      },
+      {
+        "number": "9",
+        "designation": "FA9",
+        "description": "REZERVA",
+        "kind": "reserve",
+        "breaker": { "curve": "B", "ratedA": 16, "poles": "1", "breakingKa": 6 },
+        "rcd": "FI01",
+        "cable": null
+      },
+      {
+        "number": "10",
+        "designation": "FA10",
+        "description": "OSVĚTLENÍ GARÁŽ",
+        "breaker": { "curve": "B", "ratedA": 10, "poles": "1+N" },
+        "rcd": { "integrated": true, "residualMa": 30, "type": "A" },
+        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 1.5 }
+      },
+      {
+        "number": "11",
+        "designation": "FA10",
+        "description": "OSVĚTLENÍ GARÁŽ VENKOVNÍ",
+        "breaker": { "curve": "B", "ratedA": 10, "poles": "1+N" },
+        "rcd": { "integrated": true, "residualMa": 30, "type": "A" },
+        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 1.5 },
+        "note": "Ve výkresu chybně označeno FA10 (duplicita); výkres 1.NP odkazuje na RG/FA11."
+      },
+      {
+        "number": null,
+        "designation": "FARB",
+        "description": "ROZVADĚČ BAZÉN (VÝVOD)",
+        "kind": "feeder",
+        "breaker": { "curve": "B", "ratedA": 20, "poles": "3", "breakingKa": 6 },
+        "rcd": null,
+        "cable": { "type": "CYKY-J", "cores": 5, "crossSectionMm2": 6 }
+      }
+    ]
+  }
+}
