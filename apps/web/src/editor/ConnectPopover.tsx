@@ -1,0 +1,415 @@
+import type { CatalogItem } from '@ed/catalog';
+import {
+  type ControlFunction,
+  type Id,
+  type PanelDevice,
+  type Project,
+  connectionOfDevice,
+} from '@ed/core';
+import {
+  addControlLink,
+  connectDevice,
+  connectToPanelDeviceRule,
+  disconnectDevice,
+  isPowered,
+  linkStatus,
+  outputUsage,
+  panelByDevice,
+  panelOccupancy,
+  removeControlLink,
+  terminalLabel,
+  traceToPanel,
+} from '@ed/electrical';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCatalog } from '../catalog';
+import { useProjectStore } from '../store';
+
+/** Kategorie, které ovládají jiné prvky (spínač, KNX tlačítko a čidla, PIR). */
+export const CONTROLLER_CATEGORIES: readonly CatalogItem['category'][] = [
+  'switch',
+  'knxPushbutton',
+  'knxSensor',
+];
+
+export function isController(item: CatalogItem | null | undefined): boolean {
+  return !!item && (CONTROLLER_CATEGORIES.includes(item.category) || item.code === 'GEN-PIR');
+}
+
+/** Výchozí funkce vazby podle ovládaného (žaluzie, stmívání, spínání). */
+export function controlFunctionFor(
+  target: CatalogItem | null | undefined,
+  pd?: Pick<PanelDevice, 'channelType'> | null,
+): ControlFunction {
+  if (target?.category === 'blind' || pd?.channelType === 'blind') return 'blind';
+  if (pd?.channelType === 'dimmer' || pd?.channelType === 'ledCv' || pd?.channelType === 'dali')
+    return 'dim';
+  return 'switch';
+}
+
+/** Krátký popis prvku: štítek obvodu / označení / název položky. */
+export function deviceCaption(
+  p: Project,
+  id: Id,
+  byCode: Map<string, CatalogItem>,
+  labels: Map<Id, string>,
+): string {
+  const d = p.devices[id];
+  if (!d) return '?';
+  const name = byCode.get(d.catalogCode)?.name ?? d.catalogCode;
+  const panel = panelByDevice(p, id);
+  const tag = panel?.label || labels.get(id) || d.label;
+  return tag ? `${tag} · ${name}` : name;
+}
+
+const sortByLabel = <T extends { label: string }>(xs: T[]) =>
+  [...xs].sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
+
+/**
+ * Plovoucí okno „Připojit k“ u vybraného prvku (vzor UniFi Design Center: Connect To):
+ * kam prvek vede (rozvaděč → přístroj → vývod/kanál, nebo předchozí prvek obvodu),
+ * a u ovladačů co ovládají. Změny jdou přes příkazy (undo/redo).
+ */
+export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch, setConnectFor, pick, setPick, select } = useProjectStore();
+  const { byCode } = useCatalog();
+  const d = p.devices[props.deviceId];
+  const item = d ? (byCode.get(d.catalogCode) ?? null) : null;
+  const conn = d ? connectionOfDevice(p, d.id) : undefined;
+
+  const initial = () => {
+    if (conn?.to.kind === 'panelDevice') {
+      const pd = p.panelDevices[conn.to.panelDeviceId];
+      return {
+        mode: 'panel' as const,
+        panelId: pd?.panelId ?? null,
+        panelDeviceId: conn.to.panelDeviceId as Id | null,
+        channel: conn.to.channel,
+      };
+    }
+    const first = sortByLabel(Object.values(p.panels))[0];
+    return {
+      mode: conn?.to.kind === 'device' ? ('device' as const) : ('panel' as const),
+      panelId: first?.id ?? null,
+      panelDeviceId: null as Id | null,
+      channel: 1,
+    };
+  };
+  const [form, setForm] = useState(initial);
+  // jiný prvek nebo změna připojení zvenku (zpět, výběr v půdorysu) → načíst znovu
+  const connKey = conn ? JSON.stringify(conn.to) : '';
+  useEffect(() => setForm(initial()), [connKey]);
+
+  if (!d) return null;
+  const panel = panelByDevice(p, d.id);
+  const close = () => {
+    setPick(null);
+    setConnectFor(null);
+  };
+  const title = deviceCaption(p, d.id, byCode, props.labels);
+
+  // ---- rozvaděč: přehled místo připojení
+  if (panel) {
+    const occ = panelOccupancy(p, panel.id);
+    return (
+      <div className="connect-popover" data-testid="connect-popover" role="dialog">
+        <header>
+          <strong>{t('link.panelTitle', { label: panel.label || '?' })}</strong>
+          <button className="icon" aria-label={t('link.close')} onClick={close}>
+            ×
+          </button>
+        </header>
+        <p className="meta" data-testid="panel-occupancy">
+          {t('link.occupancy', { used: occ.used, total: occ.total })}
+        </p>
+        <p className="hint">{t('link.panelHint')}</p>
+      </div>
+    );
+  }
+
+  const powered = isPowered(item);
+  const controller = isController(item);
+  const status = linkStatus(p, d.id);
+  const trace = traceToPanel(p, d.id);
+  const panels = sortByLabel(Object.values(p.panels));
+  const panelDevices = sortByLabel(
+    Object.values(p.panelDevices).filter((x) => x.panelId === form.panelId && x.kind !== 'rcd'),
+  );
+  const chosen = form.panelDeviceId ? p.panelDevices[form.panelDeviceId] : undefined;
+  const usage = chosen ? outputUsage(p, chosen.id) : [];
+  const upstream = conn?.to.kind === 'device' ? conn.to.deviceId : null;
+
+  const save = () => {
+    if (form.mode !== 'panel' || !form.panelDeviceId) return;
+    dispatch(
+      connectDevice({
+        deviceId: d.id,
+        to: { kind: 'panelDevice', panelDeviceId: form.panelDeviceId, channel: form.channel },
+      }),
+    );
+  };
+
+  const statusText =
+    status === 'connected' && trace.terminal
+      ? t('link.status.connected', {
+          target: terminalLabel(p, trace.terminal),
+          order: props.labels.get(d.id) ?? '',
+        })
+      : t(`link.status.${status}`);
+
+  // ovládání: co prvek ovládá a odkud je ovládán
+  const controls = Object.values(p.controlLinks).filter((l) => l.controllerId === d.id);
+  const terminal = trace.terminal;
+  const controlledBy = Object.values(p.controlLinks).filter(
+    (l) =>
+      (l.target.kind === 'device' && l.target.deviceId === d.id) ||
+      (l.target.kind === 'channel' &&
+        terminal &&
+        l.target.panelDeviceId === terminal.panelDeviceId &&
+        l.target.channel === terminal.channel &&
+        conn?.to.kind === 'panelDevice'),
+  );
+  const describeTarget = (l: (typeof controls)[number]) =>
+    l.target.kind === 'device'
+      ? deviceCaption(p, l.target.deviceId, byCode, props.labels)
+      : terminalLabel(p, { panelDeviceId: l.target.panelDeviceId, channel: l.target.channel });
+  const actuators = sortByLabel(
+    Object.values(p.panelDevices).filter((x) => x.kind === 'knxActuator'),
+  );
+
+  return (
+    <div className="connect-popover" data-testid="connect-popover" role="dialog">
+      <header>
+        <strong>{title}</strong>
+        <button className="icon" aria-label={t('link.close')} onClick={close}>
+          ×
+        </button>
+      </header>
+
+      {powered && (
+        <>
+          <p className={`link-status ${status}`} data-testid="link-status">
+            {statusText}
+          </p>
+          <div className="segmented" role="tablist">
+            <button
+              className={form.mode === 'panel' ? 'active' : ''}
+              onClick={() => setForm({ ...form, mode: 'panel' })}
+              data-testid="connect-mode-panel"
+            >
+              {t('link.toPanel')}
+            </button>
+            <button
+              className={form.mode === 'device' ? 'active' : ''}
+              onClick={() => setForm({ ...form, mode: 'device' })}
+              data-testid="connect-mode-device"
+            >
+              {t('link.toDevice')}
+            </button>
+          </div>
+
+          {form.mode === 'panel' && panels.length === 0 && (
+            <p className="hint">{t('link.noPanel')}</p>
+          )}
+          {form.mode === 'panel' && panels.length > 0 && (
+            <>
+              <label>
+                {t('link.panel')}
+                <select
+                  data-testid="connect-panel"
+                  value={form.panelId ?? ''}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      panelId: e.target.value as Id,
+                      panelDeviceId: null,
+                      channel: 1,
+                    })
+                  }
+                >
+                  {panels.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.label || '?'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('link.panelDevice')}
+                <select
+                  data-testid="connect-device"
+                  value={form.panelDeviceId ?? ''}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      panelDeviceId: (e.target.value || null) as Id | null,
+                      channel: 1,
+                    })
+                  }
+                >
+                  <option value="">{t('link.choose')}</option>
+                  {panelDevices.map((x) => {
+                    const rule = connectToPanelDeviceRule(item, x);
+                    return (
+                      <option key={x.id} value={x.id} disabled={!rule.ok}>
+                        {x.label || '?'} · {t(`panelDevice.kind.${x.kind}`)}
+                        {x.channelType ? ` ${t(`panelDevice.channelType.${x.channelType}`)}` : ''}
+                        {!rule.ok ? ` – ${t(`link.refusal.${rule.reason}`)}` : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              {chosen && usage.length > 1 && (
+                <label>
+                  {t('link.channel')}
+                  <select
+                    data-testid="connect-channel"
+                    value={form.channel}
+                    onChange={(e) => setForm({ ...form, channel: Number(e.target.value) })}
+                  >
+                    {usage.map((u) => (
+                      <option key={u.channel} value={u.channel}>
+                        {u.name} –{' '}
+                        {u.direct.length === 0
+                          ? t('link.free')
+                          : t('link.used', { count: u.devices.length })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {chosen && usage.length === 0 && <p className="hint">{t('link.noChannels')}</p>}
+            </>
+          )}
+
+          {form.mode === 'device' && (
+            <>
+              <p className="meta" data-testid="connect-upstream">
+                {upstream
+                  ? t('link.after', { device: deviceCaption(p, upstream, byCode, props.labels) })
+                  : t('link.afterNone')}
+              </p>
+              <button
+                data-testid="connect-pick"
+                className={pick?.mode === 'connect' ? 'active' : ''}
+                onClick={() =>
+                  setPick(pick?.mode === 'connect' ? null : { mode: 'connect', deviceId: d.id })
+                }
+              >
+                {pick?.mode === 'connect' ? t('link.picking') : t('link.pick')}
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {!powered && !controller && <p className="hint">{t('link.notPowered')}</p>}
+
+      {controller && (
+        <div className="link-controls">
+          <h4>{t('link.controls')}</h4>
+          {controls.length === 0 && <p className="meta">{t('link.none')}</p>}
+          <ul data-testid="control-list">
+            {controls.map((l) => (
+              <li key={l.id}>
+                <span>
+                  {t(`link.function.${l.function}`)} → {describeTarget(l)}
+                </span>
+                <button
+                  className="icon"
+                  aria-label={t('action.delete')}
+                  onClick={() => dispatch(removeControlLink({ id: l.id }))}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="row">
+            <button
+              data-testid="control-pick"
+              className={pick?.mode === 'control' ? 'active' : ''}
+              onClick={() =>
+                setPick(pick?.mode === 'control' ? null : { mode: 'control', deviceId: d.id })
+              }
+            >
+              {pick?.mode === 'control' ? t('link.picking') : t('link.addControlled')}
+            </button>
+            {actuators.length > 0 && (
+              <select
+                data-testid="control-channel"
+                value=""
+                onChange={(e) => {
+                  const [pdId, ch] = e.target.value.split('#');
+                  const pd = p.panelDevices[pdId as Id];
+                  if (!pd) return;
+                  dispatch(
+                    addControlLink({
+                      controllerId: d.id,
+                      target: { kind: 'channel', panelDeviceId: pd.id, channel: Number(ch) },
+                      function: controlFunctionFor(null, pd),
+                    }),
+                  );
+                }}
+              >
+                <option value="">{t('link.addChannel')}</option>
+                {actuators.flatMap((a) =>
+                  outputUsage(p, a.id).map((u) => (
+                    <option key={`${a.id}#${u.channel}`} value={`${a.id}#${u.channel}`}>
+                      {terminalLabel(p, { panelDeviceId: a.id, channel: u.channel })}
+                      {u.devices[0]
+                        ? ` → ${deviceCaption(p, u.devices[0], byCode, props.labels)}`
+                        : ''}
+                    </option>
+                  )),
+                )}
+              </select>
+            )}
+          </div>
+        </div>
+      )}
+
+      {controlledBy.length > 0 && (
+        <div className="link-controls">
+          <h4>{t('link.controlledBy')}</h4>
+          <ul data-testid="controlled-by">
+            {controlledBy.map((l) => (
+              <li key={l.id}>
+                <button
+                  className="linklike"
+                  onClick={() => select({ kind: 'device', id: l.controllerId })}
+                >
+                  {deviceCaption(p, l.controllerId, byCode, props.labels)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <footer>
+        {powered && conn && (
+          <button
+            data-testid="connect-disconnect"
+            onClick={() => dispatch(disconnectDevice({ deviceId: d.id }))}
+          >
+            {t('link.disconnect')}
+          </button>
+        )}
+        <span className="spacer" />
+        <button onClick={close}>{t('link.cancel')}</button>
+        {powered && form.mode === 'panel' && (
+          <button
+            className="primary"
+            data-testid="connect-save"
+            disabled={!form.panelDeviceId}
+            onClick={save}
+          >
+            {t('link.save')}
+          </button>
+        )}
+      </footer>
+    </div>
+  );
+}

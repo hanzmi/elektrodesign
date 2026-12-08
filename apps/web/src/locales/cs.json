@@ -432,5 +432,99 @@
     "undoJoin": "Vložit prvek do rámečku",
     "label": "{{count}}×",
     "labelHeight": "{{count}}× · h {{height}}"
+  },
+  "link": {
+    "open": "Připojit k…",
+    "close": "Zavřít",
+    "cancel": "Zrušit",
+    "save": "Uložit",
+    "panelTitle": "Rozvaděč {{label}}",
+    "occupancy": "Obsazeno vývodů a kanálů: {{used}}/{{total}}",
+    "panelHint": "Přístroje a vývody upravíš v panelu vlastností vpravo.",
+    "status": {
+      "connected": "Připojeno: {{target}} · {{order}}",
+      "open": "Řetěz nekončí v rozvaděči",
+      "none": "Nepřipojeno"
+    },
+    "toPanel": "Do rozvaděče",
+    "toDevice": "Za prvek",
+    "noPanel": "V projektu zatím není rozvaděč – vlož prvek Rozvaděč z katalogu.",
+    "panel": "Rozvaděč",
+    "panelDevice": "Přístroj",
+    "choose": "— vyber —",
+    "channel": "Vývod / kanál",
+    "refusal": {
+      "notPowered": "prvek nemá silové připojení",
+      "noOutput": "chránič nemá vývod",
+      "channelType": "jiný druh kanálu",
+      "targetNotPowered": "cíl nemá silové připojení",
+      "cycle": "vznikla by smyčka"
+    },
+    "free": "volný",
+    "used": "prvků v obvodu: {{count}}",
+    "noChannels": "Aktor nemá zadaný počet kanálů.",
+    "after": "Za prvkem: {{device}}",
+    "afterNone": "Zatím za žádným prvkem.",
+    "pick": "Vybrat předchozí prvek v půdorysu",
+    "picking": "Klepni na prvek v půdorysu…",
+    "notPowered": "Prvek nemá silové připojení (sběrnice KNX až v M3b).",
+    "controls": "Ovládá",
+    "none": "nic",
+    "controlledBy": "Ovládáno z",
+    "function": {
+      "switch": "spínání",
+      "dim": "stmívání",
+      "blind": "žaluzie",
+      "scene": "scéna"
+    },
+    "addControlled": "+ ovládaný prvek",
+    "addChannel": "+ kanál aktoru…",
+    "disconnect": "Odpojit",
+    "pickPanel": "K rozvaděči se připojuje přes přístroj – přepni na „Do rozvaděče“.",
+    "pickConnect": "Klepni na prvek, za který se má připojit (Esc zruší).",
+    "pickControl": "Klepni na prvek, který má ovládat (Esc zruší).",
+    "undoConnect": "Připojit prvek",
+    "layer": {
+      "title": "Vrstva propojení",
+      "power": "Silnoproud",
+      "knx": "KNX",
+      "all": "Vše",
+      "off": "Vypnuto"
+    }
+  },
+  "panelBoard": {
+    "notPanel": "Prvek zatím není rozvaděčem.",
+    "create": "Vytvořit rozvaděč",
+    "title": "Rozvaděč {{label}}",
+    "label": "Označení rozvaděče",
+    "fedFrom": "Napájen z",
+    "fedFromNone": "— přívod / nezadáno —",
+    "undoPlace": "Vložit rozvaděč"
+  },
+  "panelDevice": {
+    "kind": {
+      "rcd": "Chránič",
+      "breaker": "Jistič",
+      "rcbo": "Jistič s chráničem",
+      "knxActuator": "KNX aktor"
+    },
+    "channelType": {
+      "switch": "spínací",
+      "dimmer": "stmívací",
+      "blind": "žaluziový",
+      "ledCv": "LED CV",
+      "dali": "DALI"
+    },
+    "label": "Označení",
+    "kindLabel": "Druh (nahradit)",
+    "characteristic": "Charakteristika",
+    "ratedCurrent": "Jmenovitý proud In (A)",
+    "poles": "Póly",
+    "residual": "Reziduální proud IΔn (mA)",
+    "rcdType": "Typ chrániče",
+    "rcd": "Pod chráničem",
+    "channelTypeLabel": "Druh kanálů",
+    "channels": "Počet kanálů",
+    "supply": "Napájen z jističe"
   }
 }

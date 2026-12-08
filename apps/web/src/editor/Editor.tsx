@@ -1,6 +1,7 @@
 import {
   type AnchorPlacement,
   type Assembly,
+  type Command,
   type CommandContext,
   type Id,
   type Point,
@@ -66,7 +67,18 @@ import {
   Text,
 } from 'react-konva';
 import type { CatalogItem } from '@ed/catalog';
-import { frameJoinRule, proposeDevicePlacement } from '@ed/electrical';
+import {
+  addControlLink,
+  connectDevice,
+  connectToDeviceRule,
+  createPanel,
+  frameJoinRule,
+  proposeDevicePlacement,
+} from '@ed/electrical';
+import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
+import { useCircuitLabels } from './circuit-labels';
+import { LinkLayer } from './LinkLayer';
+import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
 import { useProjectStore, userCtx } from '../store';
 import {
@@ -128,7 +140,12 @@ export function Editor(props: {
     commandError,
     multi,
     toggleMulti,
+    pick,
+    setPick,
+    connectFor,
+    updateSettings,
   } = useProjectStore();
+  const circuitLabelMap = useCircuitLabels();
   const { catalog, byCode } = useCatalog();
   const setCommandError = (message: string) => useProjectStore.setState({ commandError: message });
   /** Náhled prvku pod kurzorem s nástrojem Prvek (při sloučení celý budoucí rámeček). */
@@ -288,8 +305,70 @@ export function Editor(props: {
       batch([placeDevice({ ...place, id }), joinCommand(id, join)], t('frame.undoJoin'));
       return;
     }
+    if (item.category === 'panel') {
+      // rozvaděč: prvek v půdorysu + rozvaděč pro přístroje v jednom kroku zpět
+      const id = userCtx.ids.next();
+      batch(
+        [
+          placeDevice({ ...place, id }),
+          createPanel({ deviceId: id, label: nextPanelLabel(project) }),
+        ],
+        t('panelBoard.undoPlace'),
+      );
+      return;
+    }
     dispatch(placeDevice(place));
     noteSeries(join);
+  };
+
+  /**
+   * Výběr cíle v půdorysu pro okno „Připojit k“: připojení za klepnutý prvek (u svítidla za
+   * spínač rovnou i ovládací vazba – klasické světlo), nebo nová ovládací vazba.
+   */
+  const pickTarget = (targetId: Id) => {
+    if (!pick || targetId === pick.deviceId) return;
+    const src = project.devices[pick.deviceId];
+    const dst = project.devices[targetId];
+    if (!src || !dst) return;
+    const srcItem = byCode.get(src.catalogCode) ?? null;
+    const dstItem = byCode.get(dst.catalogCode) ?? null;
+    if (pick.mode === 'connect') {
+      const panel = Object.values(project.panels).find((x) => x.deviceId === targetId);
+      if (panel) {
+        setCommandError(t('link.pickPanel'));
+        return;
+      }
+      const rule = connectToDeviceRule(srcItem, dstItem);
+      if (!rule.ok) {
+        setCommandError(t(`link.refusal.${rule.reason}`));
+        return;
+      }
+      const cmds: Command[] = [
+        connectDevice({ deviceId: src.id, to: { kind: 'device', deviceId: targetId } }),
+      ];
+      const linked = Object.values(project.controlLinks).some(
+        (l) =>
+          l.controllerId === targetId && l.target.kind === 'device' && l.target.deviceId === src.id,
+      );
+      if (dstItem?.category === 'switch' && srcItem?.category === 'luminaire' && !linked)
+        cmds.push(
+          addControlLink({
+            controllerId: targetId,
+            target: { kind: 'device', deviceId: src.id },
+            function: 'switch',
+          }),
+        );
+      batch(cmds, t('link.undoConnect'));
+    } else {
+      dispatch(
+        addControlLink({
+          controllerId: src.id,
+          target: { kind: 'device', deviceId: targetId },
+          function: controlFunctionFor(dstItem),
+        }),
+      );
+    }
+    setPick(null);
   };
 
   /**
@@ -469,6 +548,8 @@ export function Editor(props: {
       if (e.key === 'Escape') {
         setDraft([]);
         setRoomDraft([]);
+        if (pick) setPick(null);
+        else if (connectFor) useProjectStore.getState().setConnectFor(null);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -645,6 +726,10 @@ export function Editor(props: {
   const pxPerUnit = isPdfUnderlay ? (pdfPage?.pxPerPt ?? 1) : 1;
   const selectable = tool === 'select';
   const px = (n: number) => n / view.scale; // velikost v mm pro n pixelů
+
+  // okno „Připojit k“ v rohu plátna, aby nezakrývalo prvky, na které se v něm klepe
+  const showPopover =
+    tool === 'select' && !!connectFor && deviceViews.some((x) => x.device.id === connectFor);
 
   const status = `${t('plan.stats', {
     walls: plan.walls.length,
@@ -861,6 +946,19 @@ export function Editor(props: {
               />
             ))}
 
+            {/* propojení (M3): čáry k rozvaděči, ovládací vazby, stav a štítky obvodů */}
+            {floorId && (
+              <LinkLayer
+                project={project}
+                views={deviceViews}
+                layer={settings.linkLayer}
+                selectedId={selection?.kind === 'device' ? selection.id : null}
+                labels={circuitLabelMap}
+                showLabels={settings.showDeviceLabels}
+                px={px}
+              />
+            )}
+
             {/* prvky (M2): značky na líci stěny, u okna, v rámečku nebo volně */}
             {floorId &&
               floorAssemblies.map(({ assembly: a, base }) => (
@@ -904,6 +1002,10 @@ export function Editor(props: {
                     onClick={(e) => {
                       if (!selectable) return;
                       e.cancelBubble = true;
+                      if (pick) {
+                        pickTarget(v.device.id);
+                        return;
+                      }
                       if (e.evt.shiftKey) {
                         // přidání do výběru pro rámeček (i dosud vybraný prvek)
                         const cur = selection?.kind === 'device' ? selection.id : null;
@@ -1244,6 +1346,27 @@ export function Editor(props: {
           }}
           onBlur={() => commitDimension()}
         />
+      )}
+      <div className="layer-toggle" role="group" aria-label={t('link.layer.title')}>
+        {(['power', 'knx', 'all', 'off'] as const).map((l) => (
+          <button
+            key={l}
+            className={settings.linkLayer === l ? 'active' : ''}
+            data-testid={`layer-${l}`}
+            onClick={() => updateSettings({ linkLayer: l })}
+          >
+            {t(`link.layer.${l}`)}
+          </button>
+        ))}
+      </div>
+      {showPopover && connectFor && (
+        <ConnectPopover key={connectFor} deviceId={connectFor} labels={circuitLabelMap} />
+      )}
+      {pick && (
+        <div className="pick-banner" data-testid="pick-banner">
+          {t(pick.mode === 'connect' ? 'link.pickConnect' : 'link.pickControl')}
+          <button onClick={() => setPick(null)}>{t('link.cancel')}</button>
+        </div>
       )}
       <div className="editor-status" data-testid="plan-stats">
         {status}

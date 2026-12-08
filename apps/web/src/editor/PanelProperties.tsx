@@ -1,0 +1,317 @@
+import {
+  ACTUATOR_CHANNEL_TYPES,
+  type ActuatorChannelType,
+  type Id,
+  PANEL_DEVICE_KINDS,
+  type PanelDevice,
+  type PanelDeviceKind,
+  type Project,
+} from '@ed/core';
+import {
+  addPanelDevice,
+  createPanel,
+  occupancy,
+  outputUsage,
+  panelOccupancy,
+  panelTree,
+  removePanelDevice,
+  replacePanelDevice,
+  updatePanel,
+  updatePanelDevice,
+} from '@ed/electrical';
+import type { TFunction } from 'i18next';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCatalog } from '../catalog';
+import { useCircuitLabels } from './circuit-labels';
+import { useProjectStore } from '../store';
+import { deviceCaption } from './ConnectPopover';
+import { OptionalNumberField, SelectField, TextField } from './fields';
+
+const PREFIX: Record<PanelDeviceKind, string> = {
+  rcd: 'FI',
+  breaker: 'FA',
+  rcbo: 'FA',
+  knxActuator: 'AK',
+};
+
+/** Další volné označení s předponou (FA01, FA02…, AK1…), aby šel přístroj hned rozlišit. */
+export function nextPanelDeviceLabel(p: Project, panelId: Id, kind: PanelDeviceKind): string {
+  const prefix = PREFIX[kind];
+  const used = new Set(
+    Object.values(p.panelDevices)
+      .filter((d) => d.panelId === panelId)
+      .map((d) => d.label),
+  );
+  const width = kind === 'knxActuator' ? 1 : 2;
+  for (let n = 1; ; n++) {
+    const label = `${prefix}${String(n).padStart(width, '0')}`;
+    if (!used.has(label)) return label;
+  }
+}
+
+/** Výchozí označení nového rozvaděče: RP, pak R2, R3… (uživatel přepíše). */
+export function nextPanelLabel(p: Project): string {
+  const used = new Set(Object.values(p.panels).map((x) => x.label));
+  if (!used.has('RP')) return 'RP';
+  for (let n = 2; ; n++) if (!used.has(`R${n}`)) return `R${n}`;
+}
+
+/** Vlastnosti rozvaděče („Port view“): přístroje pod chrániči, vývody a připojené prvky. */
+export function PanelProperties(props: { deviceId: Id }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const panel = Object.values(p.panels).find((x) => x.deviceId === props.deviceId);
+  const [open, setOpen] = useState<Id | null>(null);
+
+  if (!panel)
+    return (
+      <div className="panel-devices" data-testid="panel-create">
+        <p className="hint">{t('panelBoard.notPanel')}</p>
+        <button
+          onClick={() =>
+            dispatch(createPanel({ deviceId: props.deviceId, label: nextPanelLabel(p) }))
+          }
+        >
+          {t('panelBoard.create')}
+        </button>
+      </div>
+    );
+
+  const occ = panelOccupancy(p, panel.id);
+  const others = Object.values(p.panels).filter((x) => x.id !== panel.id);
+  const add = (kind: PanelDeviceKind) =>
+    dispatch(
+      addPanelDevice({ panelId: panel.id, kind, label: nextPanelDeviceLabel(p, panel.id, kind) }),
+    );
+  return (
+    <div className="panel-devices" data-testid="panel-board">
+      <h4>{t('panelBoard.title', { label: panel.label || '?' })}</h4>
+      <TextField
+        label={t('panelBoard.label')}
+        value={panel.label}
+        testId="panel-label"
+        onCommit={(v) => dispatch(updatePanel({ id: panel.id, label: v }))}
+      />
+      <SelectField
+        label={t('panelBoard.fedFrom')}
+        value={panel.fedFrom ?? ''}
+        options={[
+          ['', t('panelBoard.fedFromNone')],
+          ...others.map((x) => [x.id, x.label] as [string, string]),
+        ]}
+        onChange={(v) => dispatch(updatePanel({ id: panel.id, fedFrom: (v || null) as Id | null }))}
+      />
+      <p className="meta" data-testid="panel-occupancy">
+        {t('link.occupancy', { used: occ.used, total: occ.total })}
+      </p>
+      <div className="row">
+        {PANEL_DEVICE_KINDS.map((k) => (
+          <button key={k} data-testid={`panel-add-${k}`} onClick={() => add(k)}>
+            + {t(`panelDevice.kind.${k}`)}
+          </button>
+        ))}
+      </div>
+      {panelTree(p, panel.id).map((g, gi) => (
+        <div key={g.rcd?.id ?? `rest-${gi}`} className="pd-group">
+          {g.rcd && <PanelDeviceRow pd={g.rcd} open={open === g.rcd.id} onToggle={setOpen} />}
+          <div className={g.rcd ? 'pd-children' : ''}>
+            {g.devices.map((pd) => (
+              <PanelDeviceRow key={pd.id} pd={pd} open={open === pd.id} onToggle={setOpen} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function summary(t: TFunction, pd: PanelDevice): string {
+  const parts: string[] = [];
+  if (pd.characteristic || pd.ratedCurrentA)
+    parts.push(`${pd.characteristic ?? ''}${pd.ratedCurrentA ?? '?'}`);
+  if (pd.poles) parts.push(`${pd.poles}P`);
+  if (pd.residualMa) parts.push(`${pd.residualMa} mA${pd.rcdType ? ` ${pd.rcdType}` : ''}`);
+  if (pd.kind === 'knxActuator')
+    parts.push(
+      `${pd.channels ?? '?'}× ${pd.channelType ? t(`panelDevice.channelType.${pd.channelType}`) : ''}`.trim(),
+    );
+  return parts.join(' · ');
+}
+
+function PanelDeviceRow(props: {
+  pd: PanelDevice;
+  open: boolean;
+  onToggle: (id: Id | null) => void;
+}) {
+  const { t } = useTranslation();
+  const { project: p, dispatch, select } = useProjectStore();
+  const { byCode } = useCatalog();
+  const labels = useCircuitLabels();
+  const { pd } = props;
+  const occ = occupancy(p, pd.id);
+  const upd = (f: Parameters<typeof updatePanelDevice>[0]) => dispatch(updatePanelDevice(f));
+  const rcds = Object.values(p.panelDevices).filter(
+    (x) => x.panelId === pd.panelId && x.kind === 'rcd' && x.id !== pd.id,
+  );
+  const breakers = Object.values(p.panelDevices).filter(
+    (x) => x.panelId === pd.panelId && (x.kind === 'breaker' || x.kind === 'rcbo'),
+  );
+  const usage = outputUsage(p, pd.id);
+  return (
+    <div className={`pd-row ${props.open ? 'open' : ''}`} data-testid="panel-device">
+      <button className="pd-head" onClick={() => props.onToggle(props.open ? null : pd.id)}>
+        <strong>{pd.label || '?'}</strong>
+        <span>{t(`panelDevice.kind.${pd.kind}`)}</span>
+        <span className="meta">{summary(t, pd)}</span>
+        {occ.total > 0 && (
+          <span className="pd-occ" data-testid="pd-occupancy">
+            {occ.used}/{occ.total}
+          </span>
+        )}
+      </button>
+      {!props.open && usage.length === 1 && usage[0]!.devices.length > 0 && (
+        <p className="meta pd-circuit">
+          {usage[0]!.devices.length} · {deviceCaption(p, usage[0]!.devices[0]!, byCode, labels)}
+        </p>
+      )}
+      {props.open && (
+        <div className="pd-body">
+          <TextField
+            label={t('panelDevice.label')}
+            value={pd.label}
+            testId="pd-label"
+            onCommit={(v) => upd({ id: pd.id, label: v })}
+          />
+          <SelectField
+            label={t('panelDevice.kindLabel')}
+            value={pd.kind}
+            options={PANEL_DEVICE_KINDS.map((k) => [k, t(`panelDevice.kind.${k}`)])}
+            onChange={(v) =>
+              dispatch(replacePanelDevice({ id: pd.id, kind: v as PanelDeviceKind }))
+            }
+          />
+          {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
+            <SelectField
+              label={t('panelDevice.characteristic')}
+              value={pd.characteristic ?? ''}
+              options={[
+                ['', '—'],
+                ['B', 'B'],
+                ['C', 'C'],
+                ['D', 'D'],
+              ]}
+              onChange={(v) => upd({ id: pd.id, characteristic: v || null })}
+            />
+          )}
+          {pd.kind !== 'knxActuator' && (
+            <OptionalNumberField
+              label={t('panelDevice.ratedCurrent')}
+              value={pd.ratedCurrentA}
+              testId="pd-rated"
+              onCommit={(v) => upd({ id: pd.id, ratedCurrentA: v })}
+            />
+          )}
+          {pd.kind !== 'knxActuator' && (
+            <OptionalNumberField
+              label={t('panelDevice.poles')}
+              value={pd.poles}
+              onCommit={(v) => upd({ id: pd.id, poles: v })}
+            />
+          )}
+          {(pd.kind === 'rcd' || pd.kind === 'rcbo') && (
+            <>
+              <OptionalNumberField
+                label={t('panelDevice.residual')}
+                value={pd.residualMa}
+                onCommit={(v) => upd({ id: pd.id, residualMa: v })}
+              />
+              <SelectField
+                label={t('panelDevice.rcdType')}
+                value={pd.rcdType ?? ''}
+                options={[
+                  ['', '—'],
+                  ['AC', 'AC'],
+                  ['A', 'A'],
+                  ['F', 'F'],
+                  ['B', 'B'],
+                ]}
+                onChange={(v) => upd({ id: pd.id, rcdType: v || null })}
+              />
+            </>
+          )}
+          {pd.kind !== 'rcd' && pd.kind !== 'rcbo' && rcds.length > 0 && (
+            <SelectField
+              label={t('panelDevice.rcd')}
+              value={pd.rcdId ?? ''}
+              options={[['', '—'], ...rcds.map((x) => [x.id, x.label] as [string, string])]}
+              onChange={(v) => upd({ id: pd.id, rcdId: (v || null) as Id | null })}
+            />
+          )}
+          {pd.kind === 'knxActuator' && (
+            <>
+              <SelectField
+                label={t('panelDevice.channelTypeLabel')}
+                value={pd.channelType ?? ''}
+                options={[
+                  ['', '—'],
+                  ...ACTUATOR_CHANNEL_TYPES.map(
+                    (c) => [c, t(`panelDevice.channelType.${c}`)] as [string, string],
+                  ),
+                ]}
+                onChange={(v) =>
+                  upd({ id: pd.id, channelType: (v || null) as ActuatorChannelType | null })
+                }
+              />
+              <OptionalNumberField
+                label={t('panelDevice.channels')}
+                value={pd.channels}
+                testId="pd-channels"
+                onCommit={(v) => upd({ id: pd.id, channels: v })}
+              />
+              <SelectField
+                label={t('panelDevice.supply')}
+                value={pd.supplyId ?? ''}
+                options={[['', '—'], ...breakers.map((x) => [x.id, x.label] as [string, string])]}
+                onChange={(v) => upd({ id: pd.id, supplyId: (v || null) as Id | null })}
+              />
+            </>
+          )}
+          {usage.length > 0 && (
+            <ul className="pd-outputs" data-testid="pd-outputs">
+              {usage.map((u) => (
+                <li key={u.channel}>
+                  <span className="pd-port">{u.name}</span>
+                  {u.devices.length === 0 && u.controllers.length === 0 && (
+                    <span className="meta">{t('link.free')}</span>
+                  )}
+                  {u.devices.map((id) => (
+                    <button
+                      key={id}
+                      className="linklike"
+                      onClick={() => select({ kind: 'device', id })}
+                    >
+                      {deviceCaption(p, id, byCode, labels)}
+                    </button>
+                  ))}
+                  {u.controllers.map((id) => (
+                    <button
+                      key={id}
+                      className="linklike ctl"
+                      onClick={() => select({ kind: 'device', id })}
+                    >
+                      ⇠ {deviceCaption(p, id, byCode, labels)}
+                    </button>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
+          <button onClick={() => dispatch(removePanelDevice({ id: pd.id }))}>
+            {t('action.delete')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -61,6 +61,8 @@ body {
   border: 1px solid #d9dde3;
   border-radius: 4px;
   font-size: 0.8rem;
+  /* vpravo dole je přepínač vrstev propojení */
+  max-width: calc(100% - 22rem);
 }
 .panel {
   display: flex;
@@ -416,4 +418,199 @@ footer {
   margin: 4px 0;
   padding-left: 18px;
   font-size: 12px;
+}
+
+/* ---- propojení (M3): přepínač vrstev, okno „Připojit k“, rozvaděč ---- */
+.layer-toggle {
+  position: absolute;
+  bottom: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #d9dde3;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
+}
+.layer-toggle button {
+  border: 0;
+  background: transparent;
+  padding: 0.25rem 0.7rem;
+  border-radius: 6px;
+}
+.layer-toggle button.active,
+.segmented button.active {
+  background: #175cd3;
+  color: #fff;
+}
+.connect-popover {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 290px;
+  max-height: calc(100% - 4rem);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: #fff;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18);
+  font-size: 0.9rem;
+  z-index: 5;
+}
+.connect-popover header,
+.connect-popover footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.connect-popover header strong {
+  flex: 1;
+}
+.connect-popover label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.connect-popover h4 {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+}
+.connect-popover ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.connect-popover li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+.connect-popover .spacer {
+  flex: 1;
+}
+.connect-popover button.primary {
+  background: #175cd3;
+  color: #fff;
+  border-color: #175cd3;
+}
+.connect-popover button.primary:disabled {
+  opacity: 0.5;
+}
+button.icon {
+  border: 0;
+  background: transparent;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0 0.25rem;
+}
+button.linklike {
+  border: 0;
+  background: transparent;
+  color: #175cd3;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+button.linklike.ctl {
+  color: #0e9384;
+}
+.segmented {
+  display: flex;
+  gap: 2px;
+}
+.segmented button {
+  flex: 1;
+}
+.link-status {
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.link-status.connected {
+  background: #ecfdf3;
+  color: #067647;
+}
+.link-status.open {
+  background: #fffaeb;
+  color: #b54708;
+}
+.link-status.none {
+  background: #f2f4f7;
+  color: #475467;
+}
+.pick-banner {
+  position: absolute;
+  bottom: 3rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.6rem;
+  background: #175cd3;
+  color: #fff;
+  border-radius: 6px;
+}
+.panel-devices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.pd-children {
+  margin-left: 0.75rem;
+  padding-left: 0.5rem;
+  border-left: 2px solid #d0d5dd;
+}
+.pd-row {
+  border: 1px solid #eaecf0;
+  border-radius: 6px;
+  margin-bottom: 0.25rem;
+}
+.pd-head {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0.3rem 0.4rem;
+}
+.pd-head .meta {
+  flex: 1;
+}
+.pd-occ {
+  font-variant-numeric: tabular-nums;
+  color: #067647;
+}
+.pd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.4rem;
+  border-top: 1px solid #eaecf0;
+}
+.pd-circuit {
+  padding: 0 0.4rem 0.3rem;
+}
+.pd-outputs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pd-outputs li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+.pd-port {
+  min-width: 1.5rem;
+  font-weight: 600;
 }

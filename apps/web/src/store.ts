@@ -36,7 +36,14 @@ export interface ToolSettings {
   deviceCode: string | null;
   /** Popisky výšky u prvků. */
   showDeviceLabels: boolean;
+  /** Vrstva propojení (M3): silové připojení, KNX/ovládání, obojí, nic. */
+  linkLayer: LinkLayer;
 }
+
+export type LinkLayer = 'power' | 'knx' | 'all' | 'off';
+
+/** Výběr cíle v půdorysu pro okno „Připojit k“: předchozí prvek obvodu, nebo ovládaný prvek. */
+export type Pick = { mode: 'connect' | 'control'; deviceId: Id } | null;
 
 /**
  * Tenký obal nad History z jádra. UI mění model jen přes příkazy (dispatch);
@@ -80,6 +87,11 @@ interface ProjectStore {
   library: CatalogItem[];
   setLibrary: (items: CatalogItem[]) => void;
   updateSettings: (s: Partial<ToolSettings>) => void;
+  /** Prvek, u kterého je otevřené okno „Připojit k“. */
+  connectFor: Id | null;
+  setConnectFor: (id: Id | null) => void;
+  pick: Pick;
+  setPick: (pick: Pick) => void;
 }
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {
@@ -121,6 +133,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     set((s) => ({
       ...snapshot(history, s.floorId, s.selection),
       multi: s.multi.filter((id) => history.state.devices[id]),
+      connectFor: s.connectFor && history.state.devices[s.connectFor] ? s.connectFor : null,
     })),
   );
   /** Doménou odmítnutý příkaz nezmění model; jen ukážeme důvod uživateli. */
@@ -146,7 +159,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       snapping: true,
       deviceCode: null,
       showDeviceLabels: true,
+      linkLayer: 'power',
     },
+    connectFor: null,
+    setConnectFor: (connectFor) => set({ connectFor }),
+    pick: null,
+    setPick: (pick) => set({ pick }),
     multi: [],
     toggleMulti: (id) =>
       set((s) => ({
@@ -178,14 +196,23 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         floorId: project.floorOrder[0] ?? null,
         tool: 'select',
         multi: [],
+        connectFor: null,
+        pick: null,
         review: { open: false, floorId: null, notes: [] },
       });
       get().history.reset(project);
     },
     addAsset: (name, bytes) => set((s) => ({ assets: { ...s.assets, [name]: bytes } })),
-    setFloor: (id) => set({ floorId: id, selection: null, multi: [] }),
+    setFloor: (id) =>
+      set({ floorId: id, selection: null, multi: [], connectFor: null, pick: null }),
     setTool: (tool) => set({ tool }),
-    select: (selection) => set({ selection, multi: [] }),
+    select: (selection) =>
+      set({
+        selection,
+        multi: [],
+        pick: null,
+        connectFor: selection?.kind === 'device' ? selection.id : null,
+      }),
     updateSettings: (s) => set((st) => ({ settings: { ...st.settings, ...s } })),
   };
 });

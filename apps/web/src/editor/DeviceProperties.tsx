@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { NumberField, SelectField, TextField } from './fields';
+import { PanelProperties } from './PanelProperties';
 
 /** Dosah hledání okna pro navázání prvku (mm). */
 const BIND_REACH_MM = 600;
@@ -22,7 +23,7 @@ const BIND_REACH_MM = 600;
 /** Vlastnosti vybraného prvku (M2): položka, výška, označení, vazba na okno, rámeček, zámek. */
 export function DeviceProperties(props: { id: Id }) {
   const { t } = useTranslation();
-  const { project, dispatch, select } = useProjectStore();
+  const { project, dispatch, select, setConnectFor } = useProjectStore();
   const { byCode } = useCatalog();
   const d = project.devices[props.id];
   if (!d) return null;
@@ -97,6 +98,12 @@ export function DeviceProperties(props: { id: Id }) {
       {pl.kind === 'assembly' && (
         <button onClick={() => select({ kind: 'assembly', id: pl.assemblyId })}>
           {t('device.selectAssembly')}
+        </button>
+      )}
+      {item?.category === 'panel' && <PanelProperties deviceId={d.id} />}
+      {item?.category !== 'panel' && (
+        <button data-testid="device-connect" onClick={() => setConnectFor(d.id)}>
+          {t('link.open')}
         </button>
       )}
       {d.reason && <p className="meta">{d.reason}</p>}

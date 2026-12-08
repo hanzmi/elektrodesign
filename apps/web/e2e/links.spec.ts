@@ -1,0 +1,141 @@
+import { type Page, expect, test } from '@playwright/test';
+import { clickMm, drawPolyline, newProject } from './helpers';
+
+const pickItem = (page: Page, code: string) =>
+  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
+
+const popover = (page: Page) => page.getByTestId('connect-popover');
+const linkStatus = (page: Page) => page.getByTestId('link-status');
+
+async function setup(page: Page) {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  // rozvaděč na horní stěně, dvě zásuvky, spínač a stropní svítidlo
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 600, 300);
+  await clickMm(page, 1600, 300);
+  await pickItem(page, 'GEN-SP-1');
+  await clickMm(page, 800, 2700);
+  await pickItem(page, 'GEN-SV-STROP');
+  await clickMm(page, 1500, 1500);
+  await expect(page.getByTestId('plan-stats')).toContainText('Prvky: 5');
+  await page.getByRole('button', { name: 'Výběr' }).click();
+}
+
+test.describe('propojení prvků jako v UniFi (M3a)', () => {
+  test('rozvaděč, Připojit k, průběžný obvod, klasické světlo, zpět', async ({ page }) => {
+    await setup(page);
+
+    // rozvaděč vznikl s prvkem; přidat chránič a jistič
+    await clickMm(page, 3200, 150);
+    await expect(page.getByTestId('panel-board')).toContainText('Rozvaděč RP');
+    await expect(popover(page)).toContainText('Rozvaděč RP');
+    await page.getByTestId('panel-add-rcd').click();
+    await page.getByTestId('panel-add-breaker').click();
+    await expect(page.getByTestId('panel-device')).toHaveCount(2);
+    await expect(page.getByTestId('panel-occupancy')).toHaveText([
+      'Obsazeno vývodů a kanálů: 0/1',
+      'Obsazeno vývodů a kanálů: 0/1',
+    ]);
+
+    // první zásuvka: Připojit k → RP / FA01
+    await clickMm(page, 600, 150);
+    await expect(linkStatus(page)).toHaveText('Nepřipojeno');
+    await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
+    await page.getByTestId('connect-save').click();
+    await expect(linkStatus(page)).toHaveText('Připojeno: RP/FA01 · RP/FA01.1');
+
+    // druhá zásuvka za první (výběr v půdorysu)
+    await clickMm(page, 1600, 150);
+    await page.getByTestId('connect-mode-device').click();
+    await page.getByTestId('connect-pick').click();
+    await expect(page.getByTestId('pick-banner')).toBeVisible();
+    await clickMm(page, 600, 150);
+    await expect(page.getByTestId('pick-banner')).toHaveCount(0);
+    await expect(linkStatus(page)).toHaveText('Připojeno: RP/FA01 · RP/FA01.2');
+
+    // spínač za druhou zásuvkou, svítidlo za spínačem → ovládací vazba sama (klasické světlo)
+    await clickMm(page, 800, 2850);
+    await page.getByTestId('connect-mode-device').click();
+    await page.getByTestId('connect-pick').click();
+    await clickMm(page, 1600, 150);
+    await expect(linkStatus(page)).toHaveText('Připojeno: RP/FA01 · RP/FA01.3');
+    await clickMm(page, 1500, 1500);
+    await page.getByTestId('connect-mode-device').click();
+    await page.getByTestId('connect-pick').click();
+    await clickMm(page, 800, 2850);
+    await expect(linkStatus(page)).toHaveText('Připojeno: RP/FA01 · RP/FA01.3.A');
+    await expect(page.getByTestId('controlled-by')).toContainText('RP/FA01.3');
+
+    // spínač ukazuje, co ovládá
+    await clickMm(page, 800, 2850);
+    await expect(page.getByTestId('control-list')).toContainText('spínání → RP/FA01.3.A');
+
+    // přehled rozvaděče: jistič má obvod se 4 prvky
+    await clickMm(page, 3200, 150);
+    await page.getByTestId('panel-device').filter({ hasText: 'FA01' }).locator('.pd-head').click();
+    await expect(page.getByTestId('pd-outputs').locator('.linklike')).toHaveCount(4);
+
+    // zpět: svítidlo ztratí připojení i vazbu jedním krokem
+    await page.keyboard.press('Control+z');
+    await clickMm(page, 1500, 1500);
+    await expect(linkStatus(page)).toHaveText('Nepřipojeno');
+    await expect(page.getByTestId('controlled-by')).toHaveCount(0);
+
+    // přepínač vrstev a zavření okna
+    await page.getByTestId('layer-off').click();
+    await expect(page.getByTestId('layer-off')).toHaveClass(/active/);
+    await popover(page).getByRole('button', { name: 'Zrušit' }).click();
+    await expect(popover(page)).toHaveCount(0);
+    if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
+  });
+
+  test('KNX: LED pásek na kanálu LED stmívače, tlačítko ovládá kanál', async ({ page }) => {
+    await setup(page);
+    await pickItem(page, 'GEN-SV-LED');
+    await clickMm(page, 2500, 1500);
+    await pickItem(page, 'GEN-KNX-TL2');
+    await clickMm(page, 300, 1500);
+    await page.getByRole('button', { name: 'Výběr' }).click();
+
+    await clickMm(page, 3200, 150);
+    await page.getByTestId('panel-add-knxActuator').click();
+    await page.getByTestId('panel-device').filter({ hasText: 'AK1' }).locator('.pd-head').click();
+    await page.getByLabel('Druh kanálů').selectOption({ label: 'LED CV' });
+    await page.getByTestId('pd-channels').fill('4');
+    await page.getByTestId('pd-channels').press('Enter');
+    await expect(page.getByTestId('pd-occupancy')).toHaveText('0/4');
+
+    // zásuvka na LED kanál nejde (jiný druh kanálu)
+    await clickMm(page, 600, 150);
+    await expect(
+      page.getByTestId('connect-device').locator('option', { hasText: 'AK1' }),
+    ).toBeDisabled();
+
+    // LED pásek → AK1 kanál B
+    await clickMm(page, 2500, 1500);
+    await page.getByTestId('connect-device').selectOption({ index: 1 });
+    await page.getByTestId('connect-channel').selectOption({ index: 1 });
+    await page.getByTestId('connect-save').click();
+    await expect(linkStatus(page)).toHaveText('Připojeno: RP/AK1.B · RP/AK1.B.1');
+
+    // KNX tlačítko → kanál AK1.B
+    await clickMm(page, 150, 1500);
+    await page.getByTestId('control-channel').selectOption({ index: 2 });
+    await expect(page.getByTestId('control-list')).toContainText('stmívání → RP/AK1.B');
+    await clickMm(page, 2500, 1500);
+    await expect(page.getByTestId('controlled-by')).toBeVisible();
+    if (process.env['ZZ_SHOT2']) await page.screenshot({ path: process.env['ZZ_SHOT2'] });
+  });
+});

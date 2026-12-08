@@ -29,7 +29,12 @@ export function NumberField(props: {
   );
 }
 
-export function TextField(props: { label: string; value: string; onCommit: (v: string) => void }) {
+export function TextField(props: {
+  label: string;
+  value: string;
+  onCommit: (v: string) => void;
+  testId?: string;
+}) {
   const [v, setV] = useState(props.value);
   useEffect(() => setV(props.value), [props.value]);
   const commit = () => v !== props.value && props.onCommit(v);
@@ -38,6 +43,7 @@ export function TextField(props: { label: string; value: string; onCommit: (v: s
       {props.label}
       <input
         value={v}
+        data-testid={props.testId}
         onChange={(e) => setV(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
@@ -62,6 +68,40 @@ export function SelectField(props: {
           </option>
         ))}
       </select>
+    </label>
+  );
+}
+
+/** Číslo, které smí chybět: prázdné pole = null (hodnota zatím nezadaná, nic se nevymýšlí). */
+export function OptionalNumberField(props: {
+  label: string;
+  value: number | null;
+  onCommit: (v: number | null) => void;
+  testId?: string;
+}) {
+  const text = props.value === null ? '' : String(props.value);
+  const [v, setV] = useState(text);
+  useEffect(() => setV(text), [text]);
+  const commit = () => {
+    const trimmed = v.trim();
+    const n = trimmed === '' ? null : Number(trimmed.replace(',', '.'));
+    if (n === null || Number.isFinite(n)) {
+      if (n !== props.value) props.onCommit(n);
+    }
+    setV(text);
+  };
+  return (
+    <label>
+      {props.label}
+      <input
+        inputMode="decimal"
+        value={v}
+        placeholder="—"
+        data-testid={props.testId}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
     </label>
   );
 }

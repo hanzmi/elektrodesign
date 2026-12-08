@@ -87,6 +87,32 @@ export interface DeviceView {
   frame: { assembly: Assembly; index: number; axis: Point } | null;
 }
 
+/**
+ * Místo popisku prvku relativně k jeho poloze: za značkou ve směru do místnosti (podle skutečné
+ * hloubky značky); u svislého rámečku vedle, protože tam pokračují značky.
+ */
+export function labelAnchor(view: DeviceView): Point {
+  const { pose, item } = view;
+  const S = SYMBOL_MM;
+  const rad = (pose.rotationDeg * Math.PI) / 180;
+  const side = view.frame?.assembly.orientation === 'vertical' ? alongOf(pose.rotationDeg) : null;
+  const sym = symbolOf(item);
+  const depth = sym ? symbolDepthMm(sym, S) : S;
+  if (pose.wallId === null) return { x: 0, y: depth / 2 + S * 0.3 };
+  if (side)
+    return { x: Math.cos(rad) * S * 0.5 + side.x * S, y: Math.sin(rad) * S * 0.5 + side.y * S };
+  return { x: Math.cos(rad) * (depth + S * 0.35), y: Math.sin(rad) * (depth + S * 0.35) };
+}
+
+/** Střed značky v souřadnicích podlaží (konec čáry propojení). */
+export function symbolCenter(view: DeviceView): Point {
+  const { pose } = view;
+  if (pose.wallId === null) return { x: pose.x, y: pose.y };
+  const rad = (pose.rotationDeg * Math.PI) / 180;
+  const k = SYMBOL_MM * 0.45;
+  return { x: pose.x + Math.cos(rad) * k, y: pose.y + Math.sin(rad) * k };
+}
+
 /** Rozestup značek v rámečku na výkrese: skutečná rozteč, aspoň šířka značky. */
 const displayPitch = (a: Assembly) => Math.max(a.pitchMm, SYMBOL_MM);
 
@@ -235,18 +261,7 @@ export function DeviceShape(props: {
   const centered = pose.wallId === null;
   const color = props.selected ? SELECTED : device.review === 'pending' ? PENDING : INK;
   const S = SYMBOL_MM;
-  const rad = (pose.rotationDeg * Math.PI) / 180;
-  // popisek za značkou ve směru do místnosti; u svislého rámečku vedle (tam pokračují značky)
-  const frame = props.view.frame;
-  const side = frame?.assembly.orientation === 'vertical' ? alongOf(pose.rotationDeg) : null;
-  // za značkou podle její skutečné hloubky (spínač s rameny ke stěně je hlubší)
-  const sym = symbolOf(item);
-  const depth = sym ? symbolDepthMm(sym, S) : S;
-  const labelAt = centered
-    ? { x: 0, y: depth / 2 + S * 0.3 }
-    : side
-      ? { x: Math.cos(rad) * S * 0.5 + side.x * S, y: Math.sin(rad) * S * 0.5 + side.y * S }
-      : { x: Math.cos(rad) * (depth + S * 0.35), y: Math.sin(rad) * (depth + S * 0.35) };
+  const labelAt = labelAnchor(props.view);
   return (
     <Group
       x={pose.x}

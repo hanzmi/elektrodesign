@@ -1,0 +1,158 @@
+import type { Id, Point, Project } from '@ed/core';
+import {
+  type LinkStatus,
+  circuitDevices,
+  isPowered,
+  linkStatus,
+  panelByDevice,
+  traceToPanel,
+} from '@ed/electrical';
+import { Circle, Group, Line, Text } from 'react-konva';
+import type { LinkLayer as Layer } from '../store';
+import { type DeviceView, SYMBOL_MM, labelAnchor, symbolCenter } from './DeviceLayer';
+
+const POWER = '#e8710a';
+const CONTROL = '#0e9384';
+const HIGHLIGHT = '#175cd3';
+const STATUS: Record<LinkStatus, string> = {
+  connected: '#12b76a',
+  open: '#f79009',
+  none: '#98a2b3',
+};
+
+/**
+ * Propojení v půdorysu (M3a): přímé úsečky prvek → předchozí prvek → rozvaděč (trasy až M4),
+ * ovládací vazby čárkovaně, ikona stavu u prvku a štítek obvodu. Vybraný řetěz se zvýrazní.
+ */
+export function LinkLayer(props: {
+  project: Project;
+  views: DeviceView[];
+  layer: Layer;
+  selectedId: Id | null;
+  labels: Map<Id, string>;
+  showLabels: boolean;
+  px: (n: number) => number;
+}) {
+  const { project: p, views, layer, selectedId, px } = props;
+  if (layer === 'off') return null;
+  const byId = new Map(views.map((v) => [v.device.id, v]));
+  const centerOf = (id: Id): Point | null => {
+    const v = byId.get(id);
+    return v ? symbolCenter(v) : null;
+  };
+  /** Bod přístroje = značka rozvaděče, pokud je na tomto podlaží. */
+  const panelDevicePoint = (panelDeviceId: Id): Point | null => {
+    const pd = p.panelDevices[panelDeviceId];
+    const panel = pd ? p.panels[pd.panelId] : undefined;
+    return panel ? centerOf(panel.deviceId) : null;
+  };
+
+  // zvýraznění: cesta k rozvaděči + celý obvod vybraného prvku (u rozvaděče všechny jeho obvody)
+  const hot = new Set<Id>();
+  if (selectedId) {
+    const panel = panelByDevice(p, selectedId);
+    if (panel) {
+      for (const c of Object.values(p.connections))
+        if (c.to.kind === 'panelDevice' && p.panelDevices[c.to.panelDeviceId]?.panelId === panel.id)
+          for (const d of [c.deviceId, ...circuitDevices(p, c.to)]) hot.add(d);
+    } else {
+      const tr = traceToPanel(p, selectedId);
+      for (const d of tr.path) hot.add(d);
+      if (tr.terminal) for (const d of circuitDevices(p, tr.terminal)) hot.add(d);
+    }
+    for (const l of Object.values(p.controlLinks)) {
+      if (l.controllerId === selectedId && l.target.kind === 'device') hot.add(l.target.deviceId);
+      if (l.target.kind === 'device' && l.target.deviceId === selectedId) hot.add(l.controllerId);
+    }
+  }
+  const dim = selectedId !== null && hot.size > 0;
+  const showPower = layer === 'power' || layer === 'all';
+  const showControl = layer === 'knx' || layer === 'all';
+  const w = Math.max(px(2), 18);
+
+  const lines: React.ReactNode[] = [];
+  if (showPower)
+    for (const c of Object.values(p.connections)) {
+      const a = centerOf(c.deviceId);
+      const b =
+        c.to.kind === 'device' ? centerOf(c.to.deviceId) : panelDevicePoint(c.to.panelDeviceId);
+      if (!a || !b) continue;
+      const isHot = hot.has(c.deviceId);
+      lines.push(
+        <Line
+          key={c.id}
+          points={[a.x, a.y, b.x, b.y]}
+          stroke={isHot ? HIGHLIGHT : POWER}
+          strokeWidth={isHot ? w * 1.8 : w}
+          opacity={dim && !isHot ? 0.3 : 0.9}
+          listening={false}
+          data-testid="link-line"
+        />,
+      );
+    }
+  if (showControl)
+    for (const l of Object.values(p.controlLinks)) {
+      const a = centerOf(l.controllerId);
+      const b =
+        l.target.kind === 'device'
+          ? centerOf(l.target.deviceId)
+          : panelDevicePoint(l.target.panelDeviceId);
+      if (!a || !b) continue;
+      const isHot =
+        selectedId === l.controllerId ||
+        (l.target.kind === 'device' && l.target.deviceId === selectedId);
+      lines.push(
+        <Line
+          key={l.id}
+          points={[a.x, a.y, b.x, b.y]}
+          stroke={isHot ? HIGHLIGHT : CONTROL}
+          strokeWidth={isHot ? w * 1.5 : w}
+          dash={[w * 4, w * 3]}
+          opacity={dim && !isHot ? 0.3 : 0.9}
+          listening={false}
+        />,
+      );
+    }
+
+  const S = SYMBOL_MM;
+  const r = Math.max(px(4), S * 0.12);
+  return (
+    <Group listening={false}>
+      {lines}
+      {showPower &&
+        views.map((v) => {
+          if (!isPowered(v.item)) return null;
+          const st = linkStatus(p, v.device.id);
+          const c = symbolCenter(v);
+          const label = props.labels.get(v.device.id);
+          const at = labelAnchor(v);
+          return (
+            <Group key={v.device.id}>
+              <Circle
+                x={c.x + S * 0.42}
+                y={c.y - S * 0.42}
+                radius={r}
+                fill={STATUS[st]}
+                stroke="#fff"
+                strokeWidth={r * 0.35}
+                data-testid={`link-status-${st}`}
+              />
+              {props.showLabels && label && (
+                <Text
+                  x={v.pose.x + at.x - S * 2}
+                  y={v.pose.y + at.y + S * 0.3}
+                  width={S * 4}
+                  align="center"
+                  text={label}
+                  fontSize={Math.max(px(10), 80)}
+                  fontStyle="bold"
+                  fill={hot.has(v.device.id) ? HIGHLIGHT : '#b54708'}
+                  data-testid="circuit-label"
+                />
+              )}
+            </Group>
+          );
+        })}
+    </Group>
+  );
+}
