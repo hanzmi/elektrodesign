@@ -15,7 +15,9 @@
   },
   "floor": {
     "defaultName": "{{n}}. podlaží",
-    "list": "Podlaží"
+    "list": "Podlaží",
+    "name": "Název podlaží",
+    "clearHeight": "Světlá výška (mm)"
   },
   "action": {
     "new": "Nový projekt",
@@ -23,7 +25,10 @@
     "save": "Uložit .edc",
     "undo": "Zpět",
     "redo": "Vpřed",
-    "addFloor": "Přidat podlaží"
+    "addFloor": "Přidat podlaží",
+    "removeFloor": "Odebrat podlaží",
+    "detectRooms": "Najít všechny místnosti",
+    "delete": "Smazat"
   },
   "io": {
     "error": {
@@ -39,5 +44,130 @@
   },
   "error": {
     "command": "Akci nelze provést: {{message}}"
+  },
+  "autosave": {
+    "restored": "Obnoven automaticky uložený projekt."
+  },
+  "panel": {
+    "tools": "Nástroje",
+    "properties": "Vlastnosti",
+    "selected": {
+      "wall": "Stěna",
+      "opening": "Otvor",
+      "room": "Místnost",
+      "wallNode": "Uzel stěny"
+    }
+  },
+  "tool": {
+    "select": "Výběr",
+    "wall": "Stěna",
+    "opening": "Otvor",
+    "room": "Místnost",
+    "calibrate": "Kalibrovat měřítko",
+    "align": "Zarovnat podlaží"
+  },
+  "hint": {
+    "wall": "Klikáním zadávejte body. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší.",
+    "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
+    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Uzly lze přetahovat."
+  },
+  "wall": {
+    "thickness": "Tloušťka (mm)",
+    "height": "Výška (mm)",
+    "type": "Typ stěny"
+  },
+  "wallType": {
+    "exterior": "Obvodová",
+    "loadBearing": "Nosná",
+    "partition": "Příčka",
+    "drywall": "SDK"
+  },
+  "opening": {
+    "kind": "Druh otvoru",
+    "width": "Šířka (mm)",
+    "height": "Výška (mm)",
+    "sill": "Parapet (mm)",
+    "offset": "Poloha středu od začátku stěny (mm)",
+    "code": "Kód (např. d.02)",
+    "blindCode": "Kód žaluzie (např. r.02)",
+    "flipHinge": "Otočit závěs",
+    "flipSide": "Otočit stranu otevírání"
+  },
+  "openingKind": {
+    "door": "Dveře",
+    "window": "Okno",
+    "gate": "Vrata",
+    "passage": "Průchod"
+  },
+  "room": {
+    "number": "Číslo",
+    "name": "Název",
+    "type": "Typ místnosti",
+    "clearHeight": "Světlá výška (mm)",
+    "area": "{{area}} m²",
+    "noArea": "Plochu nelze spočítat – oblast není uzavřená.",
+    "tableDiff": "odchylka od tabulky {{pct}} %",
+    "unnamed": "Místnost",
+    "boundary": {
+      "auto": "Hranice ze stěn",
+      "manual": "Ručně nakreslený polygon"
+    }
+  },
+  "roomType": {
+    "room": "Pokoj",
+    "living-kitchen": "Obývací pokoj s kuchyní",
+    "kitchen": "Kuchyň",
+    "bedroom": "Ložnice",
+    "bathroom": "Koupelna",
+    "wc": "WC",
+    "hall": "Chodba / zádveří",
+    "storage": "Sklad / spíž",
+    "technical": "Technická místnost",
+    "garage": "Garáž",
+    "outdoor": "Venkovní prostor",
+    "other": "Jiné"
+  },
+  "entity": {
+    "locked": "Zamknout (automatika nezmění)",
+    "origin": {
+      "auto": "Vytvořeno automaticky",
+      "manual": "Upraveno ručně"
+    }
+  },
+  "underlay": {
+    "title": "Podklad",
+    "load": "Nahrát obrázek podkladu",
+    "scale": "Měřítko: {{mm}} mm/px",
+    "uncalibrated": "Měřítko zatím nekalibrováno",
+    "missing": "chybí soubor podkladu",
+    "opacity": "Průhlednost",
+    "visible": "Zobrazit podklad",
+    "remove": "Odebrat podklad"
+  },
+  "calibrate": {
+    "hint": "Klikněte na dva body známé vzdálenosti (zadáno {{n}} z 2).",
+    "measured": "Naměřeno v současném měřítku: {{mm}} mm",
+    "length": "Skutečná délka (mm)",
+    "apply": "Použít měřítko",
+    "done": "Měřítko nastaveno: {{mm}} mm/px."
+  },
+  "align": {
+    "title": "Zarovnání podlaží",
+    "hint": "Klikněte na dva body tohoto podlaží a pak na dvě místa, kam mají padnout na referenčním podlaží (zadáno {{n}} ze 4).",
+    "done": "Podlaží zarovnáno.",
+    "scaleWarning": "Podlaží zarovnáno, ale vzdálenosti se liší o {{pct}} % – zkontrolujte měřítko podkladů."
+  },
+  "snap": {
+    "enabled": "Přichytávání",
+    "grid": "Mřížka (mm)",
+    "node": "uzel",
+    "midpoint": "střed stěny",
+    "perpendicular": "kolmice",
+    "onWall": "na stěně",
+    "angle": "úhel",
+    "grid_": "mřížka"
+  },
+  "plan": {
+    "stats": "Stěny: {{walls}} · Otvory: {{openings}} · Místnosti: {{rooms}}"
   }
 }

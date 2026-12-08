@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@ed/core": "workspace:^"
+    "@ed/core": "workspace:^",
+    "immer": "^11.2.14"
   }
 }

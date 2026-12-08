@@ -1,0 +1,556 @@
+import {
+  type CommandContext,
+  type Id,
+  type Project,
+  AutomationGuardError,
+  CommandError,
+  History,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
+import { describe, expect, it } from 'vitest';
+import {
+  addOpening,
+  addRoom,
+  addWalls,
+  detectFloorRooms,
+  joinWalls,
+  moveWallNode,
+  removeOpening,
+  removeRoom,
+  removeWall,
+  setFloorPlacement,
+  setPlanEntityFlags,
+  setUnderlay,
+  splitWall,
+  updateOpening,
+  updateRoom,
+  updateUnderlay,
+  updateWall,
+} from './commands';
+import { floorWalls } from './plan';
+import { resolveFloorRooms } from './resolve';
+import { interiorPoint } from './interior';
+
+function setup() {
+  const ids = createSeededIdGenerator(11);
+  const user: CommandContext = { ids, actor: 'user' };
+  const auto: CommandContext = { ids, actor: 'automation' };
+  let p = createProject({ name: 'T' }, ids);
+  p = execute(p, addFloor({ name: '1.NP', clearHeightMm: 2750 }), user).state;
+  const floorId = p.floorOrder[0]!;
+  const run = (cmd: Parameters<typeof execute>[1], ctx = user) => (p = execute(p, cmd, ctx).state);
+  return {
+    get p(): Project {
+      return p;
+    },
+    floorId,
+    user,
+    auto,
+    run,
+  };
+}
+
+const rect = (floorId: Id, w = 4000, h = 3000, t = 200) =>
+  addWalls({
+    floorId,
+    points: [
+      { x: 0, y: 0 },
+      { x: w, y: 0 },
+      { x: w, y: h },
+      { x: 0, y: h },
+    ],
+    closed: true,
+    thicknessMm: t,
+    type: 'exterior',
+  });
+
+describe('stěny', () => {
+  it('uzavřená lomená čára vytvoří 4 stěny a 4 sdílené uzly', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    expect(Object.keys(s.p.walls)).toHaveLength(4);
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(4);
+    const w = Object.values(s.p.walls)[0]!;
+    expect(w).toMatchObject({
+      origin: 'manual',
+      heightMm: 2750,
+      type: 'exterior',
+      thicknessMm: 200,
+    });
+  });
+
+  it('posun uzlu pohne oběma napojenými stěnami', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    const corner = Object.values(s.p.wallNodes).find((n) => n.x === 4000 && n.y === 0)!;
+    s.run(moveWallNode({ id: corner.id, x: 5000, y: 0 }));
+    const axes = floorWalls(s.p, s.floorId).filter(
+      (w) => w.startNode === corner.id || w.endNode === corner.id,
+    );
+    expect(axes).toHaveLength(2);
+    axes.forEach((w) => expect([w.a.x, w.b.x]).toContain(5000));
+  });
+
+  it('bod na stěně vytvoří T-styk a rozdělí stěnu; otvor zůstane na správné části', () => {
+    const s = setup();
+    s.run(rect(s.floorId, 6000, 3000));
+    const bottom = Object.values(s.p.walls).find(
+      (w) => s.p.wallNodes[w.startNode]!.y === 0 && s.p.wallNodes[w.endNode]!.y === 0,
+    )!;
+    s.run(addOpening({ wallId: bottom.id, kind: 'window', offsetMm: 4500, widthMm: 1000 }));
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { wallId: bottom.id, t: 1 / 3 },
+          { x: 2000, y: 3000 },
+        ],
+        thicknessMm: 125,
+      }),
+    );
+    expect(Object.keys(s.p.walls)).toHaveLength(6);
+    const opening = Object.values(s.p.openings)[0]!;
+    expect(opening.wallId).not.toBe(bottom.id);
+    expect(opening.offsetMm).toBeCloseTo(2500);
+    const { detected } = resolveFloorRooms(s.p, s.floorId);
+    expect(detected).toHaveLength(2);
+  });
+
+  it('existující uzel, krajní parametry a chyby lomené čáry', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [{ nodeId: w.startNode }, { wallId: w.id, t: 1 }],
+        thicknessMm: 100,
+      }),
+    );
+    expect(Object.keys(s.p.walls)).toHaveLength(4); // duplicitní stěna mezi stejnými uzly se nepřidá
+  });
+
+  it('validace vstupů', () => {
+    const s = setup();
+    expect(() =>
+      s.run(addWalls({ floorId: s.floorId, points: [{ x: 0, y: 0 }], thicknessMm: 100 })),
+    ).toThrow(CommandError);
+    expect(() =>
+      s.run(
+        addWalls({
+          floorId: s.floorId,
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+          ],
+          thicknessMm: 0,
+        }),
+      ),
+    ).toThrow(/kladná/);
+    expect(() =>
+      s.run(
+        addWalls({
+          floorId: 'X' as Id,
+          points: [
+            { x: 0, y: 0 },
+            { x: 1000, y: 0 },
+          ],
+          thicknessMm: 100,
+        }),
+      ),
+    ).toThrow(/neexistuje/);
+    expect(() =>
+      s.run(
+        addWalls({
+          floorId: s.floorId,
+          points: [
+            { x: 0, y: 0 },
+            { x: 1000, y: 0 },
+          ],
+          thicknessMm: 440,
+          layers: [{ material: 'a', thicknessMm: 300 }],
+        }),
+      ),
+    ).toThrow(/vrstev/);
+    expect(() =>
+      s.run(
+        addWalls({
+          floorId: s.floorId,
+          points: [{ nodeId: 'X' as Id }, { x: 1, y: 1 }],
+          thicknessMm: 100,
+        }),
+      ),
+    ).toThrow();
+  });
+
+  it('úprava stěny přepne auto stěnu na manual', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 5000, y: 0 },
+        ],
+        thicknessMm: 440,
+        type: 'exterior',
+      }),
+      s.auto,
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    expect(w.origin).toBe('auto');
+    s.run(
+      updateWall({
+        id: w.id,
+        layers: [
+          { material: 'zdivo', thicknessMm: 300 },
+          { material: 'zateplení', thicknessMm: 140 },
+        ],
+        heightMm: 3000,
+        type: 'loadBearing',
+      }),
+    );
+    expect(s.p.walls[w.id]).toMatchObject({
+      origin: 'manual',
+      heightMm: 3000,
+      type: 'loadBearing',
+    });
+    expect(() => s.run(updateWall({ id: w.id, thicknessMm: 0 }))).toThrow(CommandError);
+    expect(() => s.run(updateWall({ id: w.id, thicknessMm: 300 }))).toThrow(/vrstev/);
+    expect(() => s.run(updateWall({ id: 'X' as Id }))).toThrow(/neexistuje/);
+  });
+
+  it('odebrání stěny smaže její otvory a osiřelé uzly', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 5000, y: 0 },
+          { x: 5000, y: 3000 },
+        ],
+        thicknessMm: 200,
+      }),
+    );
+    const first = Object.values(s.p.walls).find((w) => s.p.wallNodes[w.startNode]!.x === 0)!;
+    s.run(addOpening({ wallId: first.id, kind: 'door', offsetMm: 1000 }));
+    s.run(removeWall({ id: first.id }));
+    expect(Object.keys(s.p.openings)).toHaveLength(0);
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(2);
+  });
+
+  it('rozdělení a spojení stěny vrátí jednu stěnu s otvory na stejném místě', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 6000, y: 0 },
+        ],
+        thicknessMm: 200,
+      }),
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 1000, widthMm: 800 }));
+    s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 5000, widthMm: 800 }));
+    s.run(splitWall({ id: w.id, t: 0.5 }));
+    expect(Object.keys(s.p.walls)).toHaveLength(2);
+    const mid = Object.values(s.p.wallNodes).find((n) => n.x === 3000)!;
+    s.run(joinWalls({ nodeId: mid.id }));
+    expect(Object.keys(s.p.walls)).toHaveLength(1);
+    expect(
+      Object.values(s.p.openings)
+        .map((o) => o.offsetMm)
+        .sort((a, b) => a - b),
+    ).toEqual([1000, 5000]);
+    expect(() => s.run(splitWall({ id: w.id, t: 1 }))).toThrow(/uvnitř/);
+  });
+
+  it('spojení stěn v opačném směru přepočte otvory', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 3000, y: 0 },
+          { x: 0, y: 0 },
+        ],
+        thicknessMm: 200,
+      }),
+    );
+    const a = Object.values(s.p.walls)[0]!;
+    s.run(addOpening({ wallId: a.id, kind: 'window', offsetMm: 500, widthMm: 400 })); // x = 2500
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [{ x: 6000, y: 0 }, { nodeId: a.startNode }],
+        thicknessMm: 200,
+      }),
+    );
+    const b = Object.values(s.p.walls).find((w) => w.id !== a.id)!;
+    s.run(addOpening({ wallId: b.id, kind: 'window', offsetMm: 1000, widthMm: 400 })); // x = 5000
+    s.run(joinWalls({ nodeId: a.startNode }));
+    const [wall] = Object.values(s.p.walls);
+    const start = s.p.wallNodes[wall!.startNode]!;
+    const xs = Object.values(s.p.openings).map((o) =>
+      Math.abs(start.x - o.offsetMm * Math.sign(3000 - start.x || 1)),
+    );
+    expect(xs.sort((p, q) => p - q)).toEqual([2500, 5000]);
+  });
+
+  it('spojení odmítne nevhodné stěny', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 3000, y: 0 },
+          { x: 3000, y: 3000 },
+        ],
+        thicknessMm: 200,
+      }),
+    );
+    const corner = Object.values(s.p.wallNodes).find((n) => n.x === 3000 && n.y === 0)!;
+    expect(() => s.run(joinWalls({ nodeId: corner.id }))).toThrow(/přímce/);
+    const end = Object.values(s.p.wallNodes).find((n) => n.x === 0)!;
+    expect(() => s.run(joinWalls({ nodeId: end.id }))).toThrow(/dvě stěny/);
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(updateWall({ id: w.id, thicknessMm: 100 }));
+    expect(() => s.run(joinWalls({ nodeId: corner.id }))).toThrow(/tloušťku/);
+  });
+});
+
+describe('otvory', () => {
+  it('výchozí rozměry, úprava, odebrání a kontrola délky', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 3000, y: 0 },
+        ],
+        thicknessMm: 200,
+      }),
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(addOpening({ wallId: w.id, kind: 'door', offsetMm: 1000, code: 'd.02' }), s.auto);
+    const o = Object.values(s.p.openings)[0]!;
+    expect(o).toMatchObject({
+      widthMm: 900,
+      heightMm: 2020,
+      sillMm: 0,
+      swing: { hinge: 'start', side: 'left' },
+      origin: 'auto',
+    });
+    s.run(updateOpening({ id: o.id, offsetMm: 1500, blindCode: 'r.02' }));
+    expect(s.p.openings[o.id]).toMatchObject({
+      offsetMm: 1500,
+      blindCode: 'r.02',
+      origin: 'manual',
+    });
+    expect(() => s.run(updateOpening({ id: o.id, offsetMm: 2900 }))).toThrow(/přesahuje/);
+    expect(() => s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 100 }))).toThrow(
+      /přesahuje/,
+    );
+    expect(() =>
+      s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 1000, widthMm: 0 })),
+    ).toThrow(/kladná/);
+    s.run(addOpening({ wallId: w.id, kind: 'gate', offsetMm: 1500, widthMm: 1000 }));
+    s.run(removeOpening({ id: o.id }));
+    expect(Object.keys(s.p.openings)).toHaveLength(1);
+    expect(() => s.run(removeOpening({ id: o.id }))).toThrow(/neexistuje/);
+    expect(() => s.run(updateOpening({ id: o.id }))).toThrow(/neexistuje/);
+  });
+});
+
+describe('místnosti', () => {
+  it('automatická detekce založí místnosti a plochu spočítá ze stěn', () => {
+    const s = setup();
+    s.run(rect(s.floorId, 6000, 3000, 300));
+    const bottom = Object.values(s.p.walls).find(
+      (w) => s.p.wallNodes[w.startNode]!.y === 0 && s.p.wallNodes[w.endNode]!.y === 0,
+    )!;
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { wallId: bottom.id, t: 1 / 3 },
+          { x: 2000, y: 3000 },
+        ],
+        thicknessMm: 125,
+      }),
+    );
+    s.run(detectFloorRooms({ floorId: s.floorId }), s.auto);
+    const { rooms } = resolveFloorRooms(s.p, s.floorId);
+    expect(rooms).toHaveLength(2);
+    expect(rooms.map((r) => r.areaM2!).sort((a, b) => a - b)).toEqual([
+      expect.closeTo((1787.5 * 2700) / 1e6, 6),
+      expect.closeTo((3787.5 * 2700) / 1e6, 6),
+    ]);
+    // opakované spuštění nic nemění
+    const before = JSON.stringify(s.p.rooms);
+    s.run(detectFloorRooms({ floorId: s.floorId }), s.auto);
+    expect(JSON.stringify(s.p.rooms)).toBe(before);
+  });
+
+  it('opakovaná detekce nepřepíše ruční ani zamčené místnosti a smaže zaniklé automatické', () => {
+    const s = setup();
+    s.run(rect(s.floorId, 6000, 3000, 300));
+    const bottom = Object.values(s.p.walls).find(
+      (w) => s.p.wallNodes[w.startNode]!.y === 0 && s.p.wallNodes[w.endNode]!.y === 0,
+    )!;
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { wallId: bottom.id, t: 1 / 3 },
+          { x: 2000, y: 3000 },
+        ],
+        thicknessMm: 125,
+      }),
+    );
+    s.run(detectFloorRooms({ floorId: s.floorId }), s.auto);
+    const [r1, r2] = Object.values(s.p.rooms);
+    s.run(updateRoom({ id: r1!.id, name: 'Zádveří', number: '101', type: 'hall' }));
+    s.run(setPlanEntityFlags({ collection: 'rooms', id: r2!.id, locked: true }));
+    const snapshot = JSON.stringify([s.p.rooms[r1!.id], s.p.rooms[r2!.id]]);
+    // příčku smažeme → obě oblasti zaniknou, vznikne jedna velká
+    const partition = Object.values(s.p.walls).find((w) => w.thicknessMm === 125)!;
+    s.run(removeWall({ id: partition.id }));
+    s.run(detectFloorRooms({ floorId: s.floorId }), s.auto);
+    expect(JSON.stringify([s.p.rooms[r1!.id], s.p.rooms[r2!.id]])).toBe(snapshot);
+    // automatika nesmí ručně upravenou místnost změnit
+    expect(() => s.run(updateRoom({ id: r1!.id, name: 'x' }), s.auto)).toThrow(
+      AutomationGuardError,
+    );
+  });
+
+  it('ruční místnost jako polygon, úprava a odebrání', () => {
+    const s = setup();
+    const polygon = [
+      { x: 0, y: 0 },
+      { x: 2000, y: 0 },
+      { x: 2000, y: 1000 },
+    ];
+    s.run(
+      addRoom({
+        floorId: s.floorId,
+        boundary: { kind: 'manual', polygon },
+        name: 'Terasa',
+        type: 'outdoor',
+      }),
+    );
+    const r = Object.values(s.p.rooms)[0]!;
+    expect(resolveFloorRooms(s.p, s.floorId).rooms[0]!.areaM2).toBe(1);
+    s.run(updateRoom({ id: r.id, areaTableM2: 1.02 }));
+    expect(s.p.rooms[r.id]!.areaTableM2).toBe(1.02);
+    s.run(detectFloorRooms({ floorId: s.floorId }), s.auto);
+    expect(Object.keys(s.p.rooms)).toHaveLength(1);
+    s.run(removeRoom({ id: r.id }));
+    expect(() => s.run(removeRoom({ id: r.id }))).toThrow(/neexistuje/);
+    expect(() => s.run(updateRoom({ id: r.id }))).toThrow(/neexistuje/);
+    expect(() =>
+      s.run(
+        addRoom({ floorId: s.floorId, boundary: { kind: 'manual', polygon: polygon.slice(0, 2) } }),
+      ),
+    ).toThrow(/tři body/);
+  });
+
+  it('automatická místnost bez oblasti nemá polygon', () => {
+    const s = setup();
+    s.run(addRoom({ floorId: s.floorId, boundary: { kind: 'auto', seed: { x: 1, y: 1 } } }));
+    expect(resolveFloorRooms(s.p, s.floorId).rooms[0]).toMatchObject({
+      polygon: null,
+      areaM2: null,
+    });
+  });
+
+  it('interiorPoint najde bod uvnitř tvaru L', () => {
+    const L = [
+      { x: 0, y: 0 },
+      { x: 4000, y: 0 },
+      { x: 4000, y: 500 },
+      { x: 500, y: 500 },
+      { x: 500, y: 4000 },
+      { x: 0, y: 4000 },
+    ];
+    const p = interiorPoint(L)!;
+    expect(p.x < 500 || p.y < 500).toBe(true);
+    expect(interiorPoint(L.slice(0, 2))).toBeNull();
+  });
+});
+
+describe('podklad, umístění a zámky', () => {
+  it('nastavení a úprava podkladu, umístění podlaží', () => {
+    const s = setup();
+    expect(() => s.run(updateUnderlay({ floorId: s.floorId, opacity: 0.3 }))).toThrow(
+      /nemá podklad/,
+    );
+    s.run(
+      setUnderlay({
+        floorId: s.floorId,
+        underlay: {
+          assetId: 'a.png',
+          kind: 'image',
+          page: 1,
+          crop: null,
+          mmPerUnit: null,
+          rotationDeg: 0,
+          offsetMm: { x: 0, y: 0 },
+          opacity: 0.5,
+          locked: false,
+          visible: true,
+        },
+      }),
+    );
+    s.run(updateUnderlay({ floorId: s.floorId, mmPerUnit: 12.5, locked: true }));
+    expect(s.p.floors[s.floorId]!.underlay).toMatchObject({ mmPerUnit: 12.5, locked: true });
+    s.run(setFloorPlacement({ floorId: s.floorId, offsetMm: { x: 10, y: 20 }, rotationDeg: 90 }));
+    expect(s.p.floors[s.floorId]!.placement.rotationDeg).toBe(90);
+    s.run(setUnderlay({ floorId: s.floorId, underlay: null }));
+    expect(s.p.floors[s.floorId]!.underlay).toBeNull();
+    expect(() => s.run(setUnderlay({ floorId: 'X' as Id, underlay: null }))).toThrow(/neexistuje/);
+  });
+
+  it('zámek mění jen uživatel', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    const w = Object.values(s.p.walls)[0]!;
+    expect(() =>
+      s.run(setPlanEntityFlags({ collection: 'walls', id: w.id, locked: true }), s.auto),
+    ).toThrow(/jen uživatel/);
+    expect(() => s.run(setPlanEntityFlags({ collection: 'walls', id: 'X' as Id }))).toThrow(
+      /neexistuje/,
+    );
+    s.run(setPlanEntityFlags({ collection: 'walls', id: w.id, locked: true, origin: 'auto' }));
+    expect(s.p.walls[w.id]).toMatchObject({ locked: true, origin: 'auto' });
+    expect(() => s.run(updateWall({ id: w.id, heightMm: 1 }), s.auto)).toThrow(
+      AutomationGuardError,
+    );
+  });
+
+  it('smazání podlaží smaže jeho půdorys; undo ho vrátí', async () => {
+    const { removeFloor } = await import('@ed/core');
+    const s = setup();
+    s.run(rect(s.floorId));
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 1000 }));
+    s.run(detectFloorRooms({ floorId: s.floorId }), s.auto);
+    const h = new History(s.p);
+    h.execute(removeFloor({ id: s.floorId }), s.user);
+    expect(
+      [h.state.walls, h.state.wallNodes, h.state.openings, h.state.rooms].map(
+        (c) => Object.keys(c).length,
+      ),
+    ).toEqual([0, 0, 0, 0]);
+    h.undo();
+    expect(h.state).toEqual(s.p);
+  });
+});

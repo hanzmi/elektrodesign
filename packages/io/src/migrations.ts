@@ -39,6 +39,24 @@ export const migrations: Readonly<Record<number, Migration>> = {
       floorOrder: floors.map((f) => f['id']),
     };
   },
+  /** v1 → v2: podlaží dostanou podklad a umístění, projekt kolekce půdorysu (M1). */
+  1: (raw) => {
+    const floors = (raw['floors'] ?? {}) as Record<string, Raw>;
+    return {
+      ...raw,
+      schemaVersion: 2,
+      floors: Object.fromEntries(
+        Object.entries(floors).map(([key, f]) => [
+          key,
+          { ...f, underlay: null, placement: { offsetMm: { x: 0, y: 0 }, rotationDeg: 0 } },
+        ]),
+      ),
+      wallNodes: {},
+      walls: {},
+      openings: {},
+      rooms: {},
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

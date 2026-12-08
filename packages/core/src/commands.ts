@@ -46,6 +46,8 @@ export const addFloor = defineCommand<AddFloorPayload>('floor.add', (draft, payl
     name: payload.name,
     elevationMm: payload.elevationMm ?? 0,
     clearHeightMm: payload.clearHeightMm ?? 2600,
+    underlay: null,
+    placement: { offsetMm: { x: 0, y: 0 }, rotationDeg: 0 },
   };
   draft.floorOrder.push(id);
 });
@@ -67,6 +69,15 @@ export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { i
   if (!draft.floors[id]) throw new CommandError(`Podlaží ${id} neexistuje.`);
   delete draft.floors[id];
   draft.floorOrder = draft.floorOrder.filter((f) => f !== id);
+  // kaskáda: entity půdorysu na podlaží
+  const wallIds = new Set<string>();
+  for (const w of Object.values(draft.walls)) if (w.floorId === id) wallIds.add(w.id);
+  for (const o of Object.values(draft.openings))
+    if (wallIds.has(o.wallId)) delete draft.openings[o.id];
+  for (const w of wallIds) delete draft.walls[w as Id];
+  for (const n of Object.values(draft.wallNodes))
+    if (n.floorId === id) delete draft.wallNodes[n.id];
+  for (const r of Object.values(draft.rooms)) if (r.floorId === id) delete draft.rooms[r.id];
 });
 
 /** Zamknutí / odemknutí a změna původu – jen pro uživatele, ne pro automatiku. */
