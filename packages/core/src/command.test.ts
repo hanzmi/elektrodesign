@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AutomationGuardError,
+  CommandError,
+  applyPatches,
+  defineCommand,
+  execute,
+  isCommandRegistered,
+} from './command';
+import {
+  addFloor,
+  removeFloor,
+  renameProject,
+  setFloorFlags,
+  updateFloor,
+  updateProjectSettings,
+} from './commands';
+import { canAutomationModify } from './entity';
+import type { Id } from './ids';
+import { SCHEMA_VERSION } from './model';
+import { fixture } from './testing';
+
+describe('příkazy', () => {
+  it('nový projekt má aktuální verzi schématu a výchozí profil', () => {
+    const { project } = fixture();
+    expect(project.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(project.rulesProfile).toBe('CZ-2026-12');
+    expect(project.mainBreakerA).toBeNull();
+  });
+
+  it('příkaz vrátí nový stav a patche; inverzní patche vrátí původní stav', () => {
+    const { project, user } = fixture();
+    const r = execute(project, renameProject({ name: '  Dům  ' }), user);
+    expect(r.state.name).toBe('Dům');
+    expect(project.name).toBe('Test');
+    expect(r.patches).toEqual([{ op: 'replace', path: ['name'], value: 'Dům' }]);
+    expect(applyPatches(r.state, r.inversePatches)).toEqual(project);
+  });
+
+  it('neplatný vstup vyhodí CommandError a stav nemění', () => {
+    const { project, user } = fixture();
+    expect(() => execute(project, renameProject({ name: ' ' }), user)).toThrow(CommandError);
+    expect(() => execute(project, { type: 'nic', payload: null }, user)).toThrow(/Neznámý/);
+  });
+
+  it('nelze zaregistrovat stejný typ dvakrát', () => {
+    expect(isCommandRegistered('project.rename')).toBe(true);
+    expect(() => defineCommand('project.rename', () => {})).toThrow(/už zaregistrovaný/);
+  });
+
+  it('podlaží: přidání, úprava, odebrání', () => {
+    const { project, user } = fixture();
+    let s = execute(project, addFloor({ name: '1.NP', clearHeightMm: 2750 }), user).state;
+    const id = s.floorOrder[0] as Id;
+    expect(s.floors[id]).toMatchObject({
+      name: '1.NP',
+      origin: 'manual',
+      locked: false,
+      clearHeightMm: 2750,
+    });
+    s = execute(
+      s,
+      updateFloor({ id, name: 'Přízemí', elevationMm: 0, clearHeightMm: 2800 }),
+      user,
+    ).state;
+    expect(s.floors[id]?.name).toBe('Přízemí');
+    s = execute(s, removeFloor({ id }), user).state;
+    expect(s.floorOrder).toEqual([]);
+    expect(() => execute(s, updateFloor({ id }), user)).toThrow(CommandError);
+    expect(() => execute(s, removeFloor({ id }), user)).toThrow(CommandError);
+  });
+
+  it('podlaží s existujícím ID nejde přidat znovu', () => {
+    const { project, user } = fixture();
+    const s = execute(project, addFloor({ name: 'A' }), user).state;
+    const id = s.floorOrder[0] as Id;
+    expect(() => execute(s, addFloor({ name: 'B', id }), user)).toThrow(/už existuje/);
+  });
+
+  it('nastavení projektu', () => {
+    const { project, user } = fixture();
+    const s = execute(
+      project,
+      updateProjectSettings({
+        network: 'TN-S',
+        mainBreakerA: 25,
+        voltageV: 230,
+        rulesProfile: 'CZ-2026-12',
+      }),
+      user,
+    ).state;
+    expect(s).toMatchObject({ network: 'TN-S', mainBreakerA: 25 });
+  });
+});
+
+describe('ochrana ručních a zamčených entit před automatikou', () => {
+  const setup = () => {
+    const f = fixture();
+    let s = execute(f.project, addFloor({ name: 'auto', origin: 'auto' }), f.auto).state;
+    s = execute(s, addFloor({ name: 'ruční' }), f.user).state;
+    s = execute(s, addFloor({ name: 'zamčené', origin: 'auto' }), f.user).state;
+    const [autoId, manualId, lockedId] = s.floorOrder as [Id, Id, Id];
+    s = execute(s, setFloorFlags({ id: lockedId }), f.user).state;
+    s = execute(s, setFloorFlags({ id: lockedId, locked: true }), f.user).state;
+    return { ...f, s, autoId, manualId, lockedId };
+  };
+
+  it('canAutomationModify', () => {
+    expect(canAutomationModify({ origin: 'auto', locked: false })).toBe(true);
+    expect(canAutomationModify({ origin: 'manual', locked: false })).toBe(false);
+    expect(canAutomationModify({ origin: 'auto', locked: true })).toBe(false);
+  });
+
+  it('automatika vytváří entity s origin=auto a smí měnit auto entity', () => {
+    const { s, auto, autoId } = setup();
+    expect(s.floors[autoId]?.origin).toBe('auto');
+    const r = execute(s, updateFloor({ id: autoId, name: 'přepočteno' }), auto);
+    expect(r.state.floors[autoId]?.name).toBe('přepočteno');
+  });
+
+  it.each(['manualId', 'lockedId'] as const)('automatika nezmění ani nesmaže %s', (key) => {
+    const ctx = setup();
+    const id = ctx[key];
+    expect(() => execute(ctx.s, updateFloor({ id, name: 'x' }), ctx.auto)).toThrow(
+      AutomationGuardError,
+    );
+    expect(() => execute(ctx.s, removeFloor({ id }), ctx.auto)).toThrow(AutomationGuardError);
+  });
+
+  it('automatika neobejde ochranu nahrazením celé kolekce', () => {
+    const { s, auto, manualId } = setup();
+    const wipe = defineCommand<null>('test.wipeFloors', (draft) => {
+      draft.floors = {};
+      draft.floorOrder = [];
+    });
+    try {
+      execute(s, wipe(null), auto);
+      expect.unreachable();
+    } catch (e) {
+      expect(e).toBeInstanceOf(AutomationGuardError);
+      expect([manualId, s.floorOrder[2]]).toContain((e as AutomationGuardError).entityId);
+    }
+  });
+
+  it('automatika smí přidávat nové entity vedle chráněných a chráněné zůstanou bajtově stejné', () => {
+    const { s, auto, manualId, lockedId } = setup();
+    const r = execute(s, addFloor({ name: 'nové' }), auto);
+    expect(JSON.stringify(r.state.floors[manualId])).toBe(JSON.stringify(s.floors[manualId]));
+    expect(JSON.stringify(r.state.floors[lockedId])).toBe(JSON.stringify(s.floors[lockedId]));
+  });
+
+  it('zámek a původ mění jen uživatel', () => {
+    const { s, auto, autoId } = setup();
+    expect(() => execute(s, setFloorFlags({ id: autoId, locked: true }), auto)).toThrow(
+      /jen uživatel/,
+    );
+    expect(() => execute(s, setFloorFlags({ id: 'X' as Id }), setup().user)).toThrow(/neexistuje/);
+  });
+
+  it('uživatel smí měnit cokoli', () => {
+    const { s, user, lockedId } = setup();
+    expect(
+      execute(s, setFloorFlags({ id: lockedId, origin: 'manual', locked: false }), user).state
+        .floors[lockedId],
+    ).toMatchObject({ origin: 'manual', locked: false });
+  });
+});
