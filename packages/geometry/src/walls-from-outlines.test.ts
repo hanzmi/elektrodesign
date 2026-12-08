@@ -240,6 +240,98 @@ describe('stěny z obrysů (líce zdiva → osy, tloušťky, uzly)', () => {
     ]);
   });
 
+  it('tolerance souososti: úseky lišící se o 1 px rastru (15 mm) se spojí přes mezeru dveří', () => {
+    // stěna 0..2000 tloušťky 165 a 2900..5000 tloušťky 180 (rastr 15 mm/px), dveře mezi nimi
+    const segs = [
+      seg(0, 0, 2000, 0),
+      seg(0, 165, 2000, 165),
+      seg(2900, -7.5, 5000, -7.5),
+      seg(2900, 172.5, 5000, 172.5),
+    ];
+    expect(wallsFromOutlines(segs, { thicknessesMm: [] }).walls).toHaveLength(2);
+    const r = wallsFromOutlines(segs, { thicknessesMm: [], faceToleranceMm: 22.5 });
+    expect(r.walls).toHaveLength(1);
+    expect(r.gaps.map((g) => [Math.round(g.fromMm), Math.round(g.toMm)])).toEqual([[2000, 2900]]);
+  });
+
+  it('okno těsně u T-styku: mezera se zkrátí o pás příčky, nezahodí se', () => {
+    // obvodová stěna 300 (y 0..300), okno 1000..2000, příčka 120 (x 2000..2120) hned za oknem
+    const segs = [
+      seg(0, 0, 1000, 0),
+      seg(2000, 0, 5000, 0),
+      seg(0, 300, 1000, 300),
+      seg(2120, 300, 5000, 300),
+      seg(2000, 300, 2000, 3000),
+      seg(2120, 300, 2120, 3000),
+    ];
+    const r = wallsFromOutlines(segs, { thicknessesMm: [120, 300] });
+    const host = r.walls.findIndex((w) => w.thicknessMm === 300 && r.nodes[w.start]!.x < 100);
+    const g = r.gaps.filter((x) => x.wall === host);
+    expect(g.map((x) => [Math.round(x.fromMm), Math.round(x.toMm)])).toEqual([[1000, 2000]]);
+  });
+
+  it('strana inkoustu (rastr): mezera mezi dvěma blízkými stěnami není stěna', () => {
+    // stěny 100 mm (y 0..100 a 300..400), mezi nimi 200 mm vzduchu
+    const faces = (ink: boolean): OutlineSegment[] =>
+      (
+        [
+          [0, 1],
+          [100, -1],
+          [300, 1],
+          [400, -1],
+        ] as const
+      ).map(([y, side]) => ({ ...seg(0, y, 3000, y), ...(ink ? { ink: side } : {}) }));
+    const t = (r: WallsFromOutlines) => r.walls.map((w) => Math.round(w.measuredThicknessMm));
+    expect(t(wallsFromOutlines(faces(false), { thicknessesMm: [] }))).toContain(200);
+    expect(t(wallsFromOutlines(faces(true), { thicknessesMm: [] }))).toEqual([100, 100]);
+  });
+
+  it('T-styk přes dveře (rastr): volný konec příčky do 1,5 m od stěny se protáhne, úsek je mezera', () => {
+    // obvodová stěna 300 (y 0..300), příčka 120 (x 2440..2560) začíná až na y 1200: dveře 900
+    const segs = [
+      seg(0, 0, 5000, 0),
+      seg(0, 300, 5000, 300),
+      seg(2440, 1200, 2440, 4000),
+      seg(2560, 1200, 2560, 4000),
+    ];
+    // bez volby (PDF) zůstane konec volný jako průchod
+    expect(hasNode(wallsFromOutlines(segs, { thicknessesMm: [120, 300] }), 2500, 150)).toBe(false);
+    const r = wallsFromOutlines(segs, { thicknessesMm: [120, 300], tJoinGapMm: 1500 });
+    expect(hasNode(r, 2500, 150)).toBe(true);
+    const part = r.walls.findIndex((w) => w.thicknessMm === 120);
+    const g = r.gaps.filter((x) => x.wall === part);
+    const p0 = r.nodes[r.walls[part]!.start]!;
+    // mezera od líce stěny (y 300) po konec příčky (y 1200), měřeno od počátečního uzlu
+    const ys = g.map((x) =>
+      [x.fromMm, x.toMm]
+        .map((d) => Math.round(p0.y + (p0.y < 1000 ? d : -d)))
+        .sort((a, b) => a - b),
+    );
+    expect(ys).toEqual([[300, 1200]]);
+  });
+
+  it('volný konec dál než 1,5 m od stěny zůstane volný', () => {
+    const segs = [
+      seg(0, 0, 5000, 0),
+      seg(0, 300, 5000, 300),
+      seg(2440, 2000, 2440, 4000),
+      seg(2560, 2000, 2560, 4000),
+    ];
+    const r = wallsFromOutlines(segs, { thicknessesMm: [120, 300], tJoinGapMm: 1500 });
+    expect(hasNode(r, 2500, 150)).toBe(false);
+  });
+
+  it('nejbližší líc podle překryvu (rastr): stěna měnící tloušťku dá oba úseky', () => {
+    // pravý líc x = 120 celý; levý líc x = 0 v y 0..1000 (120 mm) a x = 45 v y 1000..3000 (75 mm)
+    const segs = [seg(120, 0, 120, 3000), seg(0, 0, 0, 1000), seg(45, 1000, 45, 3000)];
+    const t = (r: WallsFromOutlines) =>
+      r.walls.map((w) => Math.round(w.measuredThicknessMm)).sort();
+    expect(t(wallsFromOutlines(segs, { thicknessesMm: [] }))).toEqual([75]);
+    expect(t(wallsFromOutlines(segs, { thicknessesMm: [], nearestByOverlap: true }))).toEqual([
+      120, 75,
+    ]);
+  });
+
   it('křížení dvou stěn rozdělí obě v průsečíku', () => {
     // dvě příčky 125 se kříží v (2000, 2000); líce přerušené křížením
     const h = 62.5;

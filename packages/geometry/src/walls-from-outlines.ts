@@ -19,6 +19,11 @@ import { type Vec2, add, cross, distance, dot, length, perpLeft, scale, sub } fr
 export interface OutlineSegment {
   a: Vec2;
   b: Vec2;
+  /**
+   * Na které straně líce je zdivo: 1 = vlevo od směru a → b (`perpLeft`), -1 = vpravo.
+   * Zná ho jen rastr; s ním se nespárují líce přes vzduch mezi dvěma blízkými stěnami.
+   */
+  ink?: 1 | -1;
 }
 
 export interface WallsFromOutlinesOptions {
@@ -37,6 +42,23 @@ export interface WallsFromOutlinesOptions {
    * Ostatní dvojice (typicky šrafy) se vrátí v `rejected`. Bez skladeb v profilu se neuplatní.
    */
   strictThickness?: boolean;
+  /**
+   * Nejistota polohy líců (mm). Rastr zadá ~1,5 px: tloušťka tahu kolísá o celý pixel.
+   * Zvětší toleranci nejbližšího líce (výchozí 1 mm) i souososti a shody tlouštěk
+   * při spojování úseků (výchozí 5 mm).
+   */
+  faceToleranceMm?: number;
+  /**
+   * T-styk přes otvor (rastr): volný konec stěny mířící kolmo na jinou stěnu nejvýše tak
+   * daleko od jejího líce se protáhne na její osu a úsek se stane mezerou (dveře u styku).
+   * Výchozí 0 = vypnuto; u PDF zůstává průchod před stěnou volný (M1c).
+   */
+  tJoinGapMm?: number;
+  /**
+   * Vzájemně nejbližší líc posuzovat jen mezi kandidáty, kteří se podél líce překrývají
+   * (rastr: stěna měnící tloušťku). Výchozí false = nejbližší přes celý líc (PDF, M1b).
+   */
+  nearestByOverlap?: boolean;
 }
 
 export interface WallProposal {
@@ -84,11 +106,13 @@ interface Line {
   a: Vec2;
   u: Vec2;
   len: number;
+  ink?: 1 | -1;
 }
 
-const lineOf = (a: Vec2, b: Vec2): Line | null => {
+const lineOf = (a: Vec2, b: Vec2, ink?: 1 | -1): Line | null => {
   const len = distance(a, b);
-  return len < 1e-6 ? null : { a, u: scale(sub(b, a), 1 / len), len };
+  if (len < 1e-6) return null;
+  return { a, u: scale(sub(b, a), 1 / len), len, ...(ink ? { ink } : {}) };
 };
 
 /** Úsek osy (stěna) s tloušťkou; `t` = změřená tloušťka. */
@@ -109,8 +133,10 @@ export function wallsFromOutlines(
   const minOverlap = options.minOverlapMm ?? 100;
   const maxGap = options.maxGapMm ?? 6000;
   const snapTol = options.snapToleranceMm ?? 15;
+  const faceTol = options.faceToleranceMm ?? 0;
+  const nearTol = Math.max(1, faceTol);
 
-  const lines = segments.map((s) => lineOf(s.a, s.b)).filter((l): l is Line => l !== null);
+  const lines = segments.map((s) => lineOf(s.a, s.b, s.ink)).filter((l): l is Line => l !== null);
 
   // 1. kandidáti: rovnoběžné líce ve vzdálenosti tloušťky stěny s dostatečným překryvem
   interface Candidate {
@@ -127,6 +153,12 @@ export function wallsFromOutlines(
       const ob = add(o.a, scale(o.u, o.len));
       const d = dot(sub(o.a, s.a), n);
       if (Math.abs(d) < minT || Math.abs(d) > maxT) return;
+      // se stranou zdiva: obě strany musí ležet mezi líci (jinak je mezi nimi vzduch)
+      if (s.ink && o.ink) {
+        const toward = Math.sign(d);
+        if (s.ink !== toward) return;
+        if (o.ink * Math.sign(dot(perpLeft(o.u), n)) !== -toward) return;
+      }
       const p0 = dot(sub(o.a, s.a), s.u);
       const p1 = dot(sub(ob, s.a), s.u);
       const t0 = Math.max(0, Math.min(p0, p1));
@@ -135,12 +167,16 @@ export function wallsFromOutlines(
     });
     return out;
   });
-  const nearest = candidates.map((cs) => ({
-    pos: Math.min(Infinity, ...cs.filter((c) => c.d > 0).map((c) => c.d)),
-    neg: Math.min(Infinity, ...cs.filter((c) => c.d < 0).map((c) => -c.d)),
-  }));
-  const isNearest = (i: number, d: number) =>
-    d > 0 ? d <= nearest[i]!.pos + 1 : -d <= nearest[i]!.neg + 1;
+  // nejbližší líc na téže straně; s `nearestByOverlap` jen mezi kandidáty s protínajícím se
+  // překryvem (dlouhý líc proti stěně, která mění tloušťku, se spáruje s oběma úseky)
+  const byOverlap = options.nearestByOverlap ?? false;
+  const isNearest = (i: number, c: Candidate) =>
+    !candidates[i]!.some(
+      (o) =>
+        Math.sign(o.d) === Math.sign(c.d) &&
+        Math.abs(o.d) < Math.abs(c.d) - nearTol &&
+        (!byOverlap || Math.min(o.t1, c.t1) - Math.max(o.t0, c.t0) > 0),
+    );
 
   // 2. vzájemně nejbližší dvojice → úseky os
   const pieces: Axis[] = [];
@@ -148,9 +184,9 @@ export function wallsFromOutlines(
     const s = lines[i]!;
     const n = perpLeft(s.u);
     for (const c of cs) {
-      if (c.j < i || !isNearest(i, c.d)) continue;
+      if (c.j < i || !isNearest(i, c)) continue;
       const back = candidates[c.j]!.find((b) => b.j === i);
-      if (!back || !isNearest(c.j, back.d)) continue;
+      if (!back || !isNearest(c.j, back)) continue;
       const mid = scale(n, c.d / 2);
       pieces.push({
         a: add(add(s.a, scale(s.u, c.t0)), mid),
@@ -162,7 +198,7 @@ export function wallsFromOutlines(
   });
 
   // 3. souosé úseky stejné tloušťky → jedna stěna, mezery zapamatovat
-  let walls = mergeCollinear(pieces, maxGap);
+  let walls = mergeCollinear(pieces, maxGap, Math.max(COLLINEAR_TOL, faceTol));
 
   // 4. úseky uvnitř delší stěny (pilíř, ostění) nejsou stěny
   walls = walls.filter(
@@ -186,11 +222,36 @@ export function wallsFromOutlines(
     });
   }
 
-  // mezera, do které ústí jiná stěna, je T-styk, ne otvor
+  // mezera, do které ústí jiná stěna, je T-styk, ne otvor: odečte se pás té stěny;
+  // zbytek aspoň minOverlap dlouhý je otvor těsně u styku (okno hned vedle příčky)
   for (const w of walls) {
-    w.gaps = w.gaps.filter(
-      ([g0, g1]) => !walls.some((o) => o !== w && [o.a, o.b].some((p) => inGap(p, w, g0, g1))),
-    );
+    const u = unit(sub(w.b, w.a));
+    const along = (p: Vec2) => dot(sub(p, w.a), u);
+    w.gaps = w.gaps.flatMap(([g0, g1]) => {
+      const [s0, s1] = [along(g0), along(g1)].sort((m, n) => m - n) as [number, number];
+      let parts: [number, number][] = [[s0, s1]];
+      let joined = false;
+      for (const o of walls) {
+        if (o === w) continue;
+        for (const p of [o.a, o.b]) {
+          if (!inGap(p, w, g0, g1)) continue;
+          joined = true;
+          const lo = along(p) - o.t / 2;
+          const hi = along(p) + o.t / 2;
+          parts = parts.flatMap(
+            ([a, b]): [number, number][] =>
+              [
+                [a, Math.min(b, lo)],
+                [Math.max(a, hi), b],
+              ].filter(([x, y]) => y! > x!) as [number, number][],
+          );
+        }
+      }
+      if (!joined) return [[g0, g1] as [Vec2, Vec2]];
+      return parts
+        .filter(([a, b]) => b - a >= minOverlap)
+        .map(([a, b]) => [add(w.a, scale(u, a)), add(w.a, scale(u, b))] as [Vec2, Vec2]);
+    });
   }
 
   // 5. protažení konců do rohů a T-styků
@@ -220,6 +281,35 @@ export function wallsFromOutlines(
 
   // 6. uzavření rohu
   const unclosedCorners = closeCorners(walls, lines, maxGap);
+
+  // 7. T-styk přes otvor (jen se zapnutým `tJoinGapMm`): volný konec mířící kolmo na stěnu
+  // do té vzdálenosti od jejího líce se protáhne na její osu, úsek je mezera (dveře u styku)
+  const tJoinGap = options.tJoinGapMm ?? 0;
+  if (tJoinGap > 0)
+    walls.forEach((w, wi) => {
+      for (const end of ['a', 'b'] as const) {
+        const p = w[end];
+        if (walls.some((o, oi) => oi !== wi && insideBand(p, o))) continue;
+        const out = end === 'a' ? unit(sub(w.a, w.b)) : unit(sub(w.b, w.a));
+        let best: { s: number; x: Vec2; face: number } | null = null;
+        walls.forEach((o, oi) => {
+          if (oi === wi) return;
+          const ou = unit(sub(o.b, o.a));
+          if (Math.abs(cross(out, ou)) < Math.cos((10 * Math.PI) / 180)) return;
+          const hit = lineIntersection(p, out, o.a, ou);
+          if (!hit) return;
+          const face = hit.s - o.t / 2;
+          if (face <= 0 || face > tJoinGap) return;
+          const along = dot(sub(hit.point, o.a), ou);
+          if (along < 0 || along > distance(o.a, o.b)) return;
+          if (!best || hit.s < best.s) best = { s: hit.s, x: hit.point, face };
+        });
+        if (!best) continue;
+        const b = best as { s: number; x: Vec2; face: number };
+        w.gaps.push([p, add(p, scale(out, b.face))]);
+        w[end] = b.x;
+      }
+    });
 
   // rozdělení stěn v T-stycích a kříženích
   const cuts: Vec2[][] = walls.map(() => []);
@@ -479,7 +569,7 @@ function inGap(p: Vec2, w: Axis, g0: Vec2, g1: Vec2): boolean {
 }
 
 /** Spojí souosé úseky stejné tloušťky; mezery do `maxGap` zapamatuje jako body na ose. */
-function mergeCollinear(pieces: readonly Axis[], maxGap: number): Axis[] {
+function mergeCollinear(pieces: readonly Axis[], maxGap: number, tol: number): Axis[] {
   const used = new Set<number>();
   const out: Axis[] = [];
   pieces.forEach((p, i) => {
@@ -490,10 +580,10 @@ function mergeCollinear(pieces: readonly Axis[], maxGap: number): Axis[] {
       .filter(
         ({ q, j }) =>
           !used.has(j) &&
-          Math.abs(q.t - p.t) <= COLLINEAR_TOL &&
+          Math.abs(q.t - p.t) <= tol &&
           Math.abs(cross(u, unit(sub(q.b, q.a)))) <= PARALLEL_SIN &&
-          Math.abs(cross(u, sub(q.a, p.a))) <= COLLINEAR_TOL &&
-          Math.abs(cross(u, sub(q.b, p.a))) <= COLLINEAR_TOL,
+          Math.abs(cross(u, sub(q.a, p.a))) <= tol &&
+          Math.abs(cross(u, sub(q.b, p.a))) <= tol,
       );
     const intervals = group
       .map(({ q }) => {
