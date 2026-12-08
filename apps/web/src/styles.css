@@ -160,3 +160,21 @@ footer {
   color: #d92d20;
   font-weight: 600;
 }
+.dimension-sides {
+  position: absolute;
+  transform: translate(-50%, 15%);
+  display: flex;
+  gap: 2px;
+  z-index: 2;
+}
+.dimension-sides button {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dimension-sides button[aria-checked='true'] {
+  background: #175cd3;
+  border-color: #175cd3;
+  color: #fff;
+}

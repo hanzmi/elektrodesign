@@ -10,3 +10,5 @@ export * from './interior';
 export * from './resolve';
 export * from './commands';
 export * from './opening';
+export * from './wall-move';
+export * from './wall-dims';

@@ -1,9 +1,10 @@
 import type { Id } from '@ed/core';
 import { lerp } from './vec2';
-import { projectOnSegment } from './segment';
+import { lineIntersection, projectOnSegment } from './segment';
 import { type Vec2, add, distance, normalize, rotate, scale, sub, dot } from './vec2';
 
-export type SnapKind = 'node' | 'midpoint' | 'perpendicular' | 'onWall' | 'angle' | 'grid' | 'none';
+export type SnapKind =
+  'node' | 'midpoint' | 'perpendicular' | 'ortho' | 'onWall' | 'angle' | 'grid' | 'none';
 
 export interface SnapTarget {
   nodes: readonly { id: Id; x: number; y: number }[];
@@ -19,6 +20,15 @@ export interface SnapOptions {
   gridMm?: number | undefined;
   /** Vypnuté druhy přichycení. */
   disabled?: ReadonlySet<SnapKind> | undefined;
+  /**
+   * Směr předchozího úseku; pravý úhel se pak hledá i vůči němu (šikmé budovy).
+   * Vodorovná a svislá osa platí vždy.
+   */
+  referenceDir?: Vec2 | undefined;
+  /** Úhlová tolerance magnetu na pravý úhel ve stupních (výchozí 8°). */
+  orthoToleranceDeg?: number | undefined;
+  /** Vynucený pravý úhel (Shift): vždy nejbližší pravoúhlý směr bez ohledu na odchylku. */
+  forceOrtho?: boolean | undefined;
   /** Entity, které se nemají brát v úvahu (např. právě posouvaný uzel). */
   ignoreIds?: ReadonlySet<Id> | undefined;
 }
@@ -33,6 +43,29 @@ export interface SnapResult {
 }
 
 const ANGLES = [0, 45, 90, 135, 180, 225, 270, 315].map((d) => (d * Math.PI) / 180);
+const DEFAULT_ORTHO_TOL_DEG = 8;
+
+/** Pravoúhlé směry: osy x/y a navíc rovnoběžka a kolmice k předchozímu úseku. */
+function orthoDirs(reference: Vec2 | undefined): Vec2[] {
+  const base = [{ x: 1, y: 0 }];
+  if (reference && (reference.x !== 0 || reference.y !== 0)) base.push(normalize(reference));
+  // přesné otočení o 90° (bez zaokrouhlovací chyby sin/cos)
+  return base.flatMap((d) => [d, { x: -d.y, y: d.x }, { x: -d.x, y: -d.y }, { x: d.y, y: -d.x }]);
+}
+
+/** Nejbližší pravoúhlý směr od kotvy k bodu a jeho úhlová odchylka (rad). */
+function nearestOrtho(anchor: Vec2, p: Vec2, reference: Vec2 | undefined) {
+  const v = sub(p, anchor);
+  const len = Math.hypot(v.x, v.y);
+  let best: { dir: Vec2; along: number; dev: number } | null = null;
+  for (const dir of orthoDirs(reference)) {
+    const along = dot(v, dir);
+    if (along <= 0) continue;
+    const dev = Math.acos(Math.min(1, along / len));
+    if (!best || dev < best.dev) best = { dir, along, dev };
+  }
+  return best;
+}
 
 /**
  * Přichytí bod podle priority: uzel → střed stěny → kolmice z kotvy → na stěnu → úhel 45° → mřížka.
@@ -74,6 +107,25 @@ export function snapPoint(p: Vec2, target: SnapTarget, opts: SnapOptions): SnapR
     }
   }
 
+  // pravoúhlá osa z kotvy: nejdřív její průsečík se stěnou (T-styk), pak samotná osa
+  const ortho =
+    on('ortho') && opts.anchor && distance(p, opts.anchor) > tol
+      ? nearestOrtho(opts.anchor, p, opts.referenceDir)
+      : null;
+  const orthoTol = ((opts.orthoToleranceDeg ?? DEFAULT_ORTHO_TOL_DEG) * Math.PI) / 180;
+  const orthoOk = ortho && (opts.forceOrtho || ortho.dev <= orthoTol) ? ortho : null;
+
+  if (orthoOk && opts.anchor) {
+    for (const w of walls) {
+      const x = lineIntersection(opts.anchor, orthoOk.dir, w.a, sub(w.b, w.a));
+      if (!x || x.s <= 0 || x.u <= 0 || x.u >= 1) continue;
+      // kurzor u stěny a směr zhruba pravoúhlý → konec přesně v průsečíku osy se stěnou
+      if (projectOnSegment(p, w.a, w.b).distance <= tol) {
+        return { point: x.point, kind: 'ortho', refId: w.id, t: x.u };
+      }
+    }
+  }
+
   if (on('onWall')) {
     let best: SnapResult | null = null;
     let bestD = tol;
@@ -85,6 +137,17 @@ export function snapPoint(p: Vec2, target: SnapTarget, opts: SnapOptions): SnapR
       }
     }
     if (best) return best;
+  }
+
+  if (orthoOk && opts.anchor) {
+    const q = add(opts.anchor, scale(orthoOk.dir, orthoOk.along));
+    return {
+      point:
+        on('grid') && opts.gridMm
+          ? snapAlong(opts.anchor, orthoOk.dir, orthoOk.along, opts.gridMm)
+          : q,
+      kind: 'ortho',
+    };
   }
 
   if (on('angle') && opts.anchor && distance(p, opts.anchor) > tol) {

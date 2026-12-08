@@ -23,6 +23,7 @@ import { pointInPolygon } from './polygon';
 import { detectRooms, roomAt } from './rooms';
 import { interiorPoint } from './interior';
 import { occupiedOnWall, overlapsOccupied } from './opening';
+import { planWallMove } from './wall-move';
 import { cross, distance, lerp, normalize, sub } from './vec2';
 
 /** Příkazy půdorysu. Ruční úprava (actor=user) entitu přepne na origin=manual (M1 Q7). */
@@ -205,6 +206,47 @@ export const removeWall = defineCommand<{ id: Id }>('wall.remove', (d, { id }) =
   delete d.walls[id];
   removeOrphanNodes(d, [w.startNode, w.endNode]);
 });
+
+/**
+ * Posun stěny kolmo o `offsetMm` (viz planWallMove). Otvory na dotčených stěnách zůstanou
+ * na svém místě v prostoru; když by se pak na zkrácenou stěnu nevešly, příkaz se odmítne.
+ */
+export const moveWall = defineCommand<{ id: Id; offsetMm: number }>(
+  'wall.move',
+  (d, { id, offsetMm }, ctx) => {
+    wallOf(d, id);
+    const moves = planWallMove(d as Project, id, offsetMm)!;
+    const moved = new Set(moves.map((m) => m.nodeId));
+    const affected = Object.values(d.walls).filter(
+      (w) => moved.has(w.startNode) || moved.has(w.endNode),
+    );
+    const affectedIds = new Set(affected.map((w) => w.id));
+    // světové středy otvorů před posunem
+    const centers = Object.values(d.openings)
+      .filter((o) => affectedIds.has(o.wallId))
+      .map((o) => {
+        const w = d.walls[o.wallId]!;
+        const a = d.wallNodes[w.startNode]!;
+        const b = d.wallNodes[w.endNode]!;
+        return { o, c: lerp(a, b, o.offsetMm / distance(a, b)) };
+      });
+    for (const m of moves) {
+      const n = d.wallNodes[m.nodeId]!;
+      n.x = m.x;
+      n.y = m.y;
+      touch(n, ctx);
+    }
+    for (const w of affected) touch(w, ctx);
+    for (const { o, c } of centers) {
+      const w = d.walls[o.wallId]!;
+      const a = d.wallNodes[w.startNode]!;
+      const b = d.wallNodes[w.endNode]!;
+      const len = distance(a, b);
+      o.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
+    }
+    for (const { o } of centers) checkOpeningFits(d, o.wallId, o.offsetMm, o.widthMm, o.id);
+  },
+);
 
 export const splitWall = defineCommand<{ id: Id; t: number }>('wall.split', (d, { id, t }, ctx) => {
   splitWallAt(d, ctx, id, t);

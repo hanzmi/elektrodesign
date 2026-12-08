@@ -1,4 +1,4 @@
-import type { Id, Point, Project } from '@ed/core';
+import { type Id, type Point, type Project, execute } from '@ed/core';
 import {
   type PolylinePoint,
   type SnapResult,
@@ -9,7 +9,10 @@ import {
   floorWalls,
   interiorPoint,
   lerp,
+  moveWall,
   moveWallNode,
+  normalize,
+  perpLeft,
   occupiedOnWall,
   offsetForClearance,
   openingDefaults,
@@ -21,7 +24,10 @@ import {
   resizeOpeningEdge,
   STANDARD_OPENING_WIDTHS_MM,
   resolveFloorRooms,
+  resizeFaceSpan,
+  type SpanSide,
   roomAt,
+  straightRun,
   snapPoint,
   updateOpening,
   wallJoints,
@@ -43,9 +49,10 @@ import {
   Stage,
   Text,
 } from 'react-konva';
-import { useProjectStore } from '../store';
+import { useProjectStore, userCtx } from '../store';
 import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
 import { useImageFromBytes } from './useImage';
+import { WallDimensions } from './WallDimensions';
 import { type View, INITIAL_VIEW, localToWorld, toWorld, worldToLocal, zoomAt } from './view';
 
 const SNAP_PX = 10;
@@ -69,8 +76,34 @@ export function Editor(props: {
   height: number;
 }) {
   const { t } = useTranslation();
-  const { project, floorId, tool, selection, settings, assets, dispatch, select, commandError } =
-    useProjectStore();
+  const {
+    project: model,
+    floorId,
+    tool,
+    selection,
+    settings,
+    assets,
+    dispatch,
+    batch,
+    select,
+    commandError,
+  } = useProjectStore();
+  /** Rozpracovaný posun stěny tažením (kolmo k ose, mm). */
+  const [dragWall, setDragWall] = useState<{ id: Id; start: Point; offsetMm: number } | null>(null);
+  // náhled posunu: stejný příkaz nad kopií modelu (bez zápisu do historie)
+  const preview = useMemo(() => {
+    if (!dragWall || dragWall.offsetMm === 0) return { project: model, ok: true };
+    try {
+      const cmd = moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm });
+      return { project: execute(model, cmd, userCtx).state, ok: true };
+    } catch {
+      return { project: model, ok: false };
+    }
+  }, [model, dragWall]);
+  const project = preview.project;
+  const wallGrab = useRef<Point | null>(null);
+  /** Naposledy zvolená strana posunu při přepisu kóty (pamatuje se mezi úpravami). */
+  const lastSpanSide = useRef<SpanSide>('end');
   const [view, setView] = useState<View>(INITIAL_VIEW);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [snap, setSnap] = useState<SnapResult | null>(null);
@@ -83,11 +116,13 @@ export function Editor(props: {
     offsetMm: number;
     widthMm: number;
   } | null>(null);
+  /** Rozpracovaný zápis do kóty: pole nad plátnem a co se s hodnotou stane. */
   const [editDim, setEditDim] = useState<{
-    openingId: Id;
-    side: ClearanceSide;
     screen: Point;
     value: string;
+    /** U kót stěn: kterou stranu posunout a jak se strany jmenují na obrazovce. */
+    sides?: { start: string; end: string; startFirst: boolean; value: SpanSide };
+    apply: (valueMm: number, side: SpanSide) => void;
   } | null>(null);
   const panning = useRef<{ start: Point; view: View } | null>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -114,11 +149,42 @@ export function Editor(props: {
 
   const tolMm = SNAP_PX / view.scale;
 
-  const snapAt = (local: Point, anchor?: Point, ignore?: Set<Id>): SnapResult => {
+  /** Stěny, u kterých kreslíme vnitřní a venkovní kóty (jedna stěna za každý přímý běh). */
+  const dimensionWalls = useMemo(() => {
+    if (tool !== 'select') return [];
+    if (!dragWall)
+      return selection?.kind === 'wall' && project.walls[selection.id] ? [selection.id] : [];
+    const own = straightRun(project, dragWall.id);
+    if (!own) return [];
+    const out: Id[] = [dragWall.id];
+    const seen = new Set(own.walls);
+    for (const w of Object.values(project.walls)) {
+      if (seen.has(w.id) || !(own.nodes.has(w.startNode) || own.nodes.has(w.endNode))) continue;
+      const run = straightRun(project, w.id);
+      run?.walls.forEach((id) => seen.add(id));
+      out.push(w.id);
+    }
+    return out;
+  }, [tool, dragWall, selection, project]);
+
+  /**
+   * Přichycení bodu. `chain` jsou dosud zadané body kreslení: poslední je kotva, předposlední
+   * určuje směr předchozího úseku pro magnet na pravý úhel. Shift vynutí pravý úhel.
+   */
+  const snapAt = (
+    local: Point,
+    chain: readonly Point[] = [],
+    ignore?: Set<Id>,
+    shift = false,
+  ): SnapResult => {
     if (!settings.snapping) return { point: local, kind: 'none' };
+    const anchor = chain.at(-1);
+    const prev = chain.at(-2);
     return snapPoint(local, plan.snapTarget, {
       toleranceMm: tolMm,
       anchor,
+      referenceDir: anchor && prev ? { x: anchor.x - prev.x, y: anchor.y - prev.y } : undefined,
+      forceOrtho: shift,
       gridMm: settings.gridMm,
       ignoreIds: ignore,
     });
@@ -147,19 +213,50 @@ export function Editor(props: {
   };
 
   /** Zapíše hodnotu kóty: posune otvor tak, aby měl zadaný odstup od líce stěny. */
-  const commitDimension = () => {
+  const commitDimension = (side?: SpanSide) => {
     if (!editDim) return;
     setEditDim(null);
     const value = Number(editDim.value.replace(',', '.'));
-    const o = project.openings[editDim.openingId];
-    const c = openingClearance(project, editDim.openingId);
-    if (!o || !c || !Number.isFinite(value)) return;
-    const offsetMm = offsetForClearance({
-      ...c,
-      widthMm: o.widthMm,
-      side: editDim.side,
-      valueMm: value,
+    if (Number.isFinite(value)) editDim.apply(value, side ?? editDim.sides?.value ?? 'end');
+  };
+
+  /** Otevře pole pro zápis kóty na místě `at` (souřadnice podlaží). */
+  const openDimensionEdit = (
+    at: Point,
+    valueMm: number,
+    apply: (v: number, side: SpanSide) => void,
+    sides?: { start: string; end: string; startFirst: boolean; value: SpanSide },
+  ) => {
+    const w = localToWorld(at, placement);
+    setEditDim({
+      screen: { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale },
+      value: String(Math.round(valueMm)),
+      apply,
+      ...(sides && { sides }),
     });
+  };
+
+  /** Názvy konců úseku podle jeho směru na obrazovce (levá/pravá, horní/dolní stěna). */
+  const spanSideLabels = (a: Point, b: Point) => {
+    const wa = localToWorld(a, placement);
+    const wb = localToWorld(b, placement);
+    const dx = wb.x - wa.x;
+    const dy = wb.y - wa.y;
+    const [first, second] = Math.abs(dx) >= Math.abs(dy) ? ['left', 'right'] : ['top', 'bottom'];
+    const startIsFirst = Math.abs(dx) >= Math.abs(dy) ? dx > 0 : dy > 0;
+    return {
+      start: t(`dimension.side.${startIsFirst ? first : second}`),
+      end: t(`dimension.side.${startIsFirst ? second : first}`),
+      startFirst: startIsFirst,
+    };
+  };
+
+  /** Zadaný odstup otvoru od líce stěny: posune otvor. */
+  const applyClearance = (openingId: Id, side: ClearanceSide, value: number) => {
+    const o = project.openings[openingId];
+    const c = openingClearance(project, openingId);
+    if (!o || !c) return;
+    const offsetMm = offsetForClearance({ ...c, widthMm: o.widthMm, side, valueMm: value });
     if (offsetMm !== o.offsetMm) dispatch(updateOpening({ id: o.id, offsetMm }));
   };
 
@@ -187,7 +284,7 @@ export function Editor(props: {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const onMove = () => {
+  const onMove = (e?: Konva.KonvaEventObject<MouseEvent>) => {
     const ptr = pointer();
     if (!ptr) return;
     if (panning.current) {
@@ -196,9 +293,8 @@ export function Editor(props: {
       setView({ ...v0, x: v0.x + px.x - start.x, y: v0.y + px.y - start.y });
       return;
     }
-    const anchor =
-      tool === 'wall' ? draft.at(-1)?.pos : tool === 'room' ? roomDraft.at(-1) : undefined;
-    const s = snapAt(ptr.local, anchor);
+    const chain = tool === 'wall' ? draft.map((d) => d.pos) : tool === 'room' ? roomDraft : [];
+    const s = snapAt(ptr.local, chain, undefined, e?.evt.shiftKey ?? false);
     setSnap(s);
     setCursor(s.point);
   };
@@ -227,8 +323,12 @@ export function Editor(props: {
     if (!ptr) return;
     switch (tool) {
       case 'wall': {
-        const anchor = draft.at(-1)?.pos;
-        const s = snapAt(ptr.local, anchor);
+        const s = snapAt(
+          ptr.local,
+          draft.map((d) => d.pos),
+          undefined,
+          e.evt.shiftKey,
+        );
         // klik na první bod uzavře obrys
         if (draft.length >= 3 && distance(s.point, draft[0]!.pos) <= tolMm) {
           finishWalls(true);
@@ -252,7 +352,7 @@ export function Editor(props: {
         return;
       }
       case 'room': {
-        const s = snapAt(ptr.local, roomDraft.at(-1));
+        const s = snapAt(ptr.local, roomDraft, undefined, e.evt.shiftKey);
         if (roomDraft.length === 0) {
           const area = roomAt(plan.rooms.detected, ptr.local);
           const taken =
@@ -421,6 +521,37 @@ export function Editor(props: {
                   strokeWidth={px(0.75)}
                   listening={selectable}
                   onClick={() => select({ kind: 'wall', id: w.id })}
+                  draggable={selectable}
+                  onMouseDown={() => {
+                    // místo uchopení: dragstart přijde až po pár pixelech pohybu
+                    wallGrab.current = pointer()?.local ?? null;
+                  }}
+                  onDragStart={() => {
+                    select({ kind: 'wall', id: w.id });
+                    const start = wallGrab.current ?? pointer()?.local;
+                    if (start) setDragWall({ id: w.id, start, offsetMm: 0 });
+                  }}
+                  onDragMove={(e) => {
+                    // tvar kreslíme z náhledu modelu, Konva ho nesmí posouvat sama
+                    e.target.position({ x: 0, y: 0 });
+                    const ptr = pointer();
+                    const mw = model.walls[w.id]!;
+                    const a = model.wallNodes[mw.startNode]!;
+                    const b = model.wallNodes[mw.endNode]!;
+                    if (!ptr || !dragWall) return;
+                    const n = perpLeft(normalize({ x: b.x - a.x, y: b.y - a.y }));
+                    const along =
+                      (ptr.local.x - dragWall.start.x) * n.x +
+                      (ptr.local.y - dragWall.start.y) * n.y;
+                    setDragWall({ ...dragWall, offsetMm: Math.round(along / 10) * 10 });
+                  }}
+                  onDragEnd={(e) => {
+                    e.target.position({ x: 0, y: 0 });
+                    if (dragWall && dragWall.offsetMm !== 0) {
+                      dispatch(moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm }));
+                    }
+                    setDragWall(null);
+                  }}
                   data-testid="wall"
                 />
               );
@@ -573,6 +704,34 @@ export function Editor(props: {
                 );
               })}
 
+            {/* vnitřní a venkovní kóty: vybraná stěna, při tažení stěny i ty, které mění délku */}
+            {floorId &&
+              dimensionWalls.map((id) => (
+                <WallDimensions
+                  key={id}
+                  project={project}
+                  floorId={floorId}
+                  wallId={id}
+                  isInside={(p) =>
+                    plan.rooms.detected.some((r) => pointInPolygon(p, r.axisPolygon))
+                  }
+                  px={px}
+                  editable={!dragWall}
+                  onEdit={(span, at) =>
+                    openDimensionEdit(
+                      at,
+                      span.lengthMm,
+                      (v, side) => {
+                        const cmds = resizeFaceSpan(project, id, span, v, side);
+                        if (cmds.length === 1) dispatch(cmds[0]!);
+                        else if (cmds.length > 1) batch(cmds, 'wall.resizeSpan');
+                      },
+                      { ...spanSideLabels(span.a, span.b), value: lastSpanSide.current },
+                    )
+                  }
+                />
+              ))}
+
             {/* kóty odstupů vybraného / taženého otvoru */}
             {(() => {
               const id =
@@ -585,18 +744,35 @@ export function Editor(props: {
                   openingId={id}
                   override={dragOpening?.id === id ? dragOpening : null}
                   px={px}
-                  onEdit={(side, at, valueMm) => {
-                    const w = localToWorld(at, placement);
-                    setEditDim({
-                      openingId: id,
-                      side,
-                      screen: { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale },
-                      value: String(Math.round(valueMm)),
-                    });
-                  }}
+                  onEdit={(side, at, valueMm) =>
+                    openDimensionEdit(at, valueMm, (v) => applyClearance(id, side, v))
+                  }
                 />
               );
             })()}
+
+            {/* velikost posunu stěny během tažení */}
+            {dragWall &&
+              dragWall.offsetMm !== 0 &&
+              (() => {
+                const w = project.walls[dragWall.id]!;
+                const a = project.wallNodes[w.startNode]!;
+                const b = project.wallNodes[w.endNode]!;
+                const c = lerp(a, b, 0.5);
+                return (
+                  <Text
+                    x={c.x}
+                    y={c.y - w.thicknessMm / 2 - px(22)}
+                    text={t(preview.ok ? 'wall.moveLabel' : 'wall.moveBlocked', {
+                      offset: Math.abs(dragWall.offsetMm),
+                    })}
+                    fontSize={px(13)}
+                    fill={preview.ok ? '#f79009' : '#d92d20'}
+                    fontStyle="bold"
+                    listening={false}
+                  />
+                );
+              })()}
 
             {/* šířka otvoru během tažení úchytu */}
             {dragOpening &&
@@ -665,6 +841,34 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
+      {editDim?.sides && (
+        <div
+          className="dimension-sides"
+          role="radiogroup"
+          aria-label={t('dimension.moveSide')}
+          style={{ left: editDim.screen.x, top: editDim.screen.y }}
+        >
+          {(editDim.sides.startFirst
+            ? (['start', 'both', 'end'] as const)
+            : (['end', 'both', 'start'] as const)
+          ).map((side) => (
+            <button
+              key={side}
+              role="radio"
+              aria-checked={editDim.sides!.value === side}
+              // nepřebírat fokus z pole, jinak by se hodnota zapsala dřív, než se zvolí strana
+              onMouseDown={(e) => e.preventDefault()}
+              // klik na stranu zadanou hodnotu rovnou zapíše posunem té strany
+              onClick={() => {
+                lastSpanSide.current = side;
+                commitDimension(side);
+              }}
+            >
+              {side === 'both' ? t('dimension.side.both') : editDim.sides![side]}
+            </button>
+          ))}
+        </div>
+      )}
       {editDim && (
         <input
           className="dimension-input"
@@ -681,7 +885,7 @@ export function Editor(props: {
             if (e.key === 'Escape') setEditDim(null);
             e.stopPropagation();
           }}
-          onBlur={commitDimension}
+          onBlur={() => commitDimension()}
         />
       )}
       <div className="editor-status" data-testid="plan-stats">
