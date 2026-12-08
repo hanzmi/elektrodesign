@@ -1,6 +1,6 @@
 # M1c Místnosti z importu a kontrola návrhu – plán a otázky
 
-Stav: schváleno 8. 12. 2026 s navrženými odpověďmi (sekce 8). Navazuje na `docs/plan/M1.md` (sekce 1 a 5) a `docs/plan/M1b.md` (sekce 9).
+Stav: schváleno 8. 12. 2026 s navrženými odpověďmi (sekce 8), implementováno ve větvi `feat/m1c` (sekce 9). Navazuje na `docs/plan/M1.md` (sekce 1 a 5) a `docs/plan/M1b.md` (sekce 9).
 Zdroj: SPEC Modul 1 (postup importu, body 2, 6 a 8), sonda nad `d.1_04_pudorys.pdf` (sekce 2).
 
 Rozpoznání stěn z obrázku nebo skenu sem nepatří; podle SPEC je to M6. V M1 jde obrázek jen jako podklad
@@ -138,3 +138,36 @@ Import z M1b + dnešní hledání místností (`detectRooms`) nad dum-01, bez ja
 | Q7  | Do kontroly jde vše z importu jako `pending`, nejisté nahoře, „Přijmout vše“.                                                                                                                                                                  |
 | Q4+ | Upřesnění při implementaci: když se vnější líce obou stěn ve výkresu potkají v rohu, roh se uzavře i přes delší mezeru os (dum-01: 2 470 mm, z toho okno 970 mm); úsek bez líce je otvor. Limit 1 000 mm platí pro rohy bez nakreslených líců. |
 | PR  | PR #6 zatím nesloučený (slučuje se jen na výslovný pokyn): `feat/m1c` vychází z `feat/m1b`, po sloučení se přepojí na `master`.                                                                                                                |
+
+## 9. Výsledek a ověření (8. 12. 2026)
+
+| #   | Kritérium                                     | Ověření                                                                                                 | Stav |
+| --- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---- |
+| A1  | 12 místností, název, druh, výška, plocha ±3 % | golden `import.golden.test.ts` (lokálně nad dum-01): všech 12, plochy do 0,7 %                          | ✔    |
+| A2  | otvory a žaluzie podle výpisu, bez odchylky   | golden: o.03 / r.03 4×, žádná varování, `KNOWN_MISSING` zrušen                                          | ✔    |
+| A3  | obvod 19 380 × 9 630 mm ± 20 mm               | golden `extract.golden.test.ts`                                                                         | ✔    |
+| A4  | uložený profil bez ručního třídění            | golden A4 + e2e                                                                                         | ✔    |
+| A5  | oprava objektu nejvýše 2 akcemi               | e2e `pdf-import.spec.ts` (kontrola návrhu: druh otvoru, smazání stěny, doplnění otvoru) a `plan-editor` | ✔    |
+| A6  | ruční kreslení s přichytáváním                | unit + e2e `plan-editor.spec.ts`                                                                        | ✔    |
+| A7  | podklad z obrázku s ručním měřítkem           | e2e `plan-editor.spec.ts` (hero-floorplan.png) a `pdf-import.spec.ts` (obrázek, sken)                   | ✔    |
+| A8  | více podlaží, zarovnání přes 2 body           | unit + e2e                                                                                              | ✔    |
+| A9  | nesoulad kót a měřítka → návrh měřítka        | unit `dimensions.test.ts`, golden A9 (1 : 100 → návrh 1 : 50), e2e tlačítko „Použít 1 : n podle kót“    | ✔    |
+
+Testy: 284 unit/golden, 27 e2e.
+
+### Co přibylo
+
+- Schéma v5: `review` (`pending` / `accepted` / `null`) u stěn, otvorů a místností, místnosti s `confidence`
+  a `reason`; migrace v4 → v5 (`fixtures/edc/v4-room.project.json`); příkaz `review.accept`.
+- Geometrie: uzavření rohu (Q4 + upřesnění Q4+) a T-styk se zesíleným koncem příčky (líc pokračuje
+  ke stěně, dum-01 mezi 109–111); vzdálenější rohy jako varování `openCorner`.
+- Import: tabulka místností (`rooms/table.ts`, slovník hlaviček v profilu `roomTableHeaders`), názvy a druhy
+  (`rooms/names.ts`), místnosti z oblastí s číslem (`rooms/propose.ts`), ověření měřítka kótami
+  (`pdf/dimensions.ts`).
+- Web: místnosti v importní dávce, panel „Ke kontrole“, zvýraznění návrhů, tlačítko měřítka podle kót.
+
+### Odchylky a poznámky
+
+- Druh místnosti a název se odvozují slovníkem klíčových slov; neznámý název dá `room` s nižší jistotou.
+- Oblasti bez čísla pod 1 m² (šachty, dutiny) se nenabízejí; bez tabulky místností se nevaruje.
+- Varování importu jsou v panelu jen po dobu sezení; stav `pending` se ukládá do projektu.
