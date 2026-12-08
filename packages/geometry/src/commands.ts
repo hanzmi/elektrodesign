@@ -23,6 +23,7 @@ import { pointInPolygon } from './polygon';
 import { detectRooms, roomAt } from './rooms';
 import { interiorPoint } from './interior';
 import { occupiedOnWall, openingWallSpan, overlapsOccupied } from './opening';
+import { defaultPanels, isSlidingKind, validatePanels } from './sliding';
 import { planWallMove } from './wall-move';
 import { cross, distance, lerp, normalize, sub } from './vec2';
 
@@ -350,6 +351,7 @@ export interface AddOpeningPayload {
   heightMm?: number;
   sillMm?: number;
   swing?: Opening['swing'];
+  panels?: Opening['panels'];
   code?: string | null;
   blindCode?: string | null;
   origin?: Origin;
@@ -363,6 +365,9 @@ export const addOpening = defineCommand<AddOpeningPayload>('opening.add', (d, p,
   const widthMm = p.widthMm ?? def.widthMm;
   const swing = p.swing ?? (hasLeafSide(p.kind) ? { ...DEFAULT_SWING } : null);
   checkOpeningFits(d, { wallId: p.wallId, kind: p.kind, offsetMm: p.offsetMm, widthMm, swing });
+  const panels = p.panels === undefined ? defaultPanels(p.kind) : p.panels;
+  const panelError = validatePanels(p.kind, panels);
+  if (panelError) throw new CommandError(panelError);
   const id = p.id ?? ctx.ids.next();
   d.openings[id] = {
     id,
@@ -375,6 +380,7 @@ export const addOpening = defineCommand<AddOpeningPayload>('opening.add', (d, p,
     heightMm: p.heightMm ?? def.heightMm,
     sillMm: p.sillMm ?? def.sillMm,
     swing,
+    panels,
     code: p.code ?? null,
     blindCode: p.blindCode ?? null,
     confidence: p.confidence ?? null,
@@ -393,6 +399,7 @@ export const updateOpening = defineCommand<
       | 'heightMm'
       | 'sillMm'
       | 'swing'
+      | 'panels'
       | 'code'
       | 'blindCode'
     >
@@ -412,6 +419,13 @@ export const updateOpening = defineCommand<
     if (!hasLeafSide(c.kind)) o.swing = null;
     else if (!o.swing) o.swing = { ...DEFAULT_SWING };
   }
+  // dělení na dílce mají jen HST a PSK; mezi nimi se zachová
+  if (c.kind && c.panels === undefined) {
+    if (!isSlidingKind(c.kind)) o.panels = null;
+    else if (!o.panels) o.panels = defaultPanels(c.kind);
+  }
+  const panelError = validatePanels(o.kind, o.panels);
+  if (panelError) throw new CommandError(panelError);
   checkOpeningFits(d, o, o.id);
   touch(o, ctx);
 });

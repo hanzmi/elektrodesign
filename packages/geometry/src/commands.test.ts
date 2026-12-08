@@ -458,6 +458,48 @@ describe('otvory', () => {
     expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'end', side: 'right' });
   });
 
+  it('HST a PSK: dělení na dílce, úprava, kontrola a reset při změně druhu', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 8000, y: 0 },
+        ],
+        thicknessMm: 300,
+      }),
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    s.run(addOpening({ wallId: w.id, kind: 'liftSlide', offsetMm: 3000, widthMm: 4400 }));
+    s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 6500 }));
+    const [hst, win] = Object.values(s.p.openings);
+    expect(hst!.panels).toEqual([
+      { share: 0.5, slide: 'end' },
+      { share: 0.5, slide: null },
+    ]);
+    expect(win!.panels).toBeNull();
+
+    const third = [
+      { share: 1 / 3, slide: 'start' as const },
+      { share: 2 / 3, slide: null },
+    ];
+    s.run(updateOpening({ id: hst!.id, panels: third }));
+    expect(s.p.openings[hst!.id]!.panels).toEqual(third);
+    expect(() =>
+      s.run(updateOpening({ id: hst!.id, panels: [{ share: 0.5, slide: null }] })),
+    ).toThrow(/celou šířku/);
+    expect(() => s.run(updateOpening({ id: win!.id, panels: third }))).toThrow(/jen HST a PSK/);
+
+    // PSK si dělení ponechá, okno ho ztratí, nové HST dostane výchozí
+    s.run(updateOpening({ id: hst!.id, kind: 'tiltSlide' }));
+    expect(s.p.openings[hst!.id]!.panels).toEqual(third);
+    s.run(updateOpening({ id: hst!.id, kind: 'window', widthMm: 1200 }));
+    expect(s.p.openings[hst!.id]!.panels).toBeNull();
+    s.run(updateOpening({ id: win!.id, kind: 'liftSlide' }));
+    expect(s.p.openings[win!.id]!.panels).toHaveLength(2);
+  });
+
   it('dveře do pouzdra: pouzdro zabírá stěnu vedle otvoru a nesmí přesahovat ani se překrývat', () => {
     const s = setup();
     s.run(

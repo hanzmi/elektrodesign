@@ -79,6 +79,15 @@ export const openingSchema = z.strictObject({
   swing: z
     .strictObject({ hinge: z.enum(['start', 'end']), side: z.enum(['left', 'right']) })
     .nullable(),
+  panels: z
+    .array(
+      z.strictObject({
+        share: z.number().positive().max(1),
+        slide: z.enum(['start', 'end']).nullable(),
+      }),
+    )
+    .min(1)
+    .nullable(),
   code: z.string().nullable(),
   blindCode: z.string().nullable(),
 });

@@ -68,6 +68,7 @@ function planProject(): Project {
         heightMm: 2020,
         sillMm: 0,
         swing: { hinge: 'start', side: 'left' },
+        panels: null,
         code: 'd.02',
         blindCode: null,
         confidence: null,
@@ -173,5 +174,35 @@ describe('schéma v2 (půdorys)', () => {
     expect(floor.underlay).toBeNull();
     expect(floor.placement).toEqual({ offsetMm: { x: 0, y: 0 }, rotationDeg: 0 });
     expect(loaded.project.walls).toEqual({});
+  });
+
+  it('migruje projekt verze 2 na verzi 3: HST dostane výchozí dělení, dveře žádné', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v2-hst-door.project.json', import.meta.url),
+    );
+    const v2 = JSON.parse(readFileSync(path, 'utf8'));
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 2,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v2)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(2);
+    const [hst, door] = Object.values(loaded.project.openings);
+    expect(hst).toMatchObject({
+      kind: 'liftSlide',
+      panels: [
+        { share: 0.5, slide: 'end' },
+        { share: 0.5, slide: null },
+      ],
+    });
+    expect(door).toMatchObject({ kind: 'door', panels: null });
   });
 });
