@@ -8,6 +8,7 @@ import {
 import { importPlan, saveImportProfile, setUnderlay } from '@ed/geometry';
 import {
   type CropPt,
+  type ImportProposal,
   type ImportReason,
   type ImportWarning,
   type PdfPage,
@@ -34,6 +35,7 @@ import {
   styleKey,
   suggestCrop,
 } from '@ed/import';
+import { inkMask, kernelForWallPx, otsuThreshold, strokeWidthAt, toGray } from '@ed/import/raster';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +43,7 @@ import { loadProfileLibrary, saveProfileToLibrary } from '../autosave';
 import { useProjectStore, userCtx } from '../store';
 import { type RenderedPage, renderPdfPage } from './pdf';
 import { isPdf } from './pdf-lazy';
+import { type RasterInfo, analyzeRaster, isLatestRaster } from './raster';
 
 /** Šířka náhledu listu v px (výška podle poměru stran; na obrazovce se přizpůsobí sloupci). */
 const PREVIEW_W = 900;
@@ -67,6 +70,17 @@ const CLASS_ORDER: Record<ImportStyleClass, number> = {
 interface Segment {
   a: { x: number; y: number };
   b: { x: number; y: number };
+}
+
+type PreviewMode = 'crop' | 'measure' | 'sample';
+
+/** Výsledek rozpoznání obrázku: maska stěn (px obrázku), údaje a návrh (mm, s měřítkem). */
+interface RasterResult {
+  mask: Uint8Array;
+  width: number;
+  height: number;
+  info: RasterInfo;
+  proposal: ImportProposal | null;
 }
 
 interface Loaded {
@@ -96,8 +110,8 @@ export function ImportDialog(props: { onClose: () => void }) {
   const [profile, setProfile] = useState<ImportProfile | null>(null);
   /** mm na jednotku výkresu (bod listu PDF, u obrázku pixel). */
   const [mmPerPt, setMmPerPt] = useState<number | null>(null);
-  /** Režim myši v náhledu: tažením výřez, nebo měřicí čára pro kalibraci měřítka. */
-  const [mode, setMode] = useState<'crop' | 'measure'>('crop');
+  /** Režim myši v náhledu: výřez, měřicí čára, nebo klik na vzorovou stěnu (obrázek). */
+  const [mode, setMode] = useState<PreviewMode>('crop');
   const [measure, setMeasure] = useState<Segment | null>(null);
   const [realMm, setRealMm] = useState(1000);
   const [crop, setCrop] = useState<CropPt | null>(null);
@@ -110,6 +124,15 @@ export function ImportDialog(props: { onClose: () => void }) {
   const [orderSeed, setOrderSeed] = useState(0);
   /** Jak profil vznikl: rozpoznaný uložený profil, nebo návrh z výkresu. */
   const [source, setSource] = useState<'known' | 'suggested' | 'image'>('known');
+  /** Rozpoznání z obrázku (M6): maska stěn, údaje a návrh (s měřítkem). */
+  const [raster, setRaster] = useState<RasterResult | null>(null);
+  const [rasterBusy, setRasterBusy] = useState(false);
+  const [rasterError, setRasterError] = useState(false);
+  /** Jádro zadané uživatelem nebo vzorovou stěnou; null = odhad z obrázku. */
+  const [kernelPx, setKernelPx] = useState<number | null>(null);
+  /** Skladby zadané uživatelem (Q5); null = tloušťky změřené v obrázku. */
+  const [rasterThicknesses, setRasterThicknesses] = useState<number[] | null>(null);
+  const [sampleMiss, setSampleMiss] = useState(false);
 
   useEffect(() => {
     void loadProfileLibrary().then(setLibrary);
@@ -189,6 +212,10 @@ export function ImportDialog(props: { onClose: () => void }) {
     setMmPerPt(null);
     setCrop(null);
     setMeasure(null);
+    setRaster(null);
+    setKernelPx(null);
+    setRasterThicknesses(null);
+    setSampleMiss(false);
     // obrázek nemá měřítko: rovnou se nabídne měřicí čára
     setMode('measure');
     setLoaded({ kind: 'image', ...loadedRaster });
@@ -303,6 +330,65 @@ export function ImportDialog(props: { onClose: () => void }) {
     return proposeImport(loaded.page, profile, { mmPerPt, ...(crop ? { crop } : {}) });
   }, [loaded, profile, mmPerPt, crop]);
 
+  // obrázek: rozpoznání ve Web Workeru; bez měřítka jen náhled masky (Q6)
+  const imageCanvas = loaded?.kind === 'image' ? loaded.rendered.canvas : null;
+  const pxPerPt = loaded?.rendered.pxPerPt ?? 1;
+  const mmPerPx = mmPerPt ? mmPerPt / pxPerPt : null;
+  useEffect(() => {
+    if (!imageCanvas) return;
+    let alive = true;
+    setRasterBusy(true);
+    setRasterError(false);
+    void analyzeRaster(imageCanvas, {
+      mmPerPx,
+      ...(kernelPx ? { kernelPx } : {}),
+      ...(rasterThicknesses ? { thicknessesMm: rasterThicknesses } : {}),
+    }).then((res) => {
+      if (!alive || !isLatestRaster(res.id)) return;
+      setRasterBusy(false);
+      if ('error' in res) {
+        setRasterError(true);
+        setRaster(null);
+        return;
+      }
+      setRaster({
+        mask: res.mask,
+        width: imageCanvas.width,
+        height: imageCanvas.height,
+        info: res.info,
+        proposal: res.proposal,
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [imageCanvas, mmPerPx, kernelPx, rasterThicknesses]);
+  const rasterProposal = raster?.proposal ?? null;
+  const rasterWalls = rasterProposal?.walls.walls.length ?? 0;
+  /** Návrh v souhrnu a náhledu: z PDF, nebo z obrázku. */
+  const summary = loaded?.kind === 'image' ? rasterProposal : proposal;
+
+  /** Inkoust obrázku pro klik na vzorovou stěnu (spočítá se jednou na obrázek). */
+  const inkOfImage = useMemo(() => {
+    if (!imageCanvas) return null;
+    const ctx = imageCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    const { data } = ctx.getImageData(0, 0, imageCanvas.width, imageCanvas.height);
+    const gray = toGray(data, imageCanvas.width, imageCanvas.height);
+    return inkMask(gray, otsuThreshold(gray));
+  }, [imageCanvas]);
+
+  /** Klik na vzorovou stěnu: tloušťka tahu v bodě → jádro pro další průchod. */
+  const sampleWall = (p: { x: number; y: number }) => {
+    if (!inkOfImage) return;
+    const w = strokeWidthAt(inkOfImage, Math.round(p.x * pxPerPt), Math.round(p.y * pxPerPt));
+    setSampleMiss(w === null);
+    if (w === null) return;
+    setRasterThicknesses(null);
+    setKernelPx(kernelForWallPx(w));
+    setMode('crop');
+  };
+
   const floor = floorId ? project.floors[floorId] : undefined;
   const floorEmpty =
     !!floor &&
@@ -312,6 +398,12 @@ export function ImportDialog(props: { onClose: () => void }) {
   const reasonText = (r: ImportReason) => {
     switch (r.entity) {
       case 'wall':
+        if (loaded?.kind === 'image' && mmPerPx) {
+          return t('import.reason.wallRaster', {
+            thickness: r.thicknessMm,
+            px: Math.round(r.measuredMm / mmPerPx),
+          });
+        }
         return r.snapped
           ? t('import.reason.wall', { thickness: r.thicknessMm, measured: r.measuredMm })
           : t('import.reason.wallMeasured', { thickness: r.thicknessMm });
@@ -374,8 +466,58 @@ export function ImportDialog(props: { onClose: () => void }) {
     props.onClose();
   };
 
+  /** Obrázek s rozpoznanými stěnami: podklad + návrh ke kontrole v jednom kroku zpět. */
+  const importRaster = () => {
+    if (!loaded || !mmPerPt || !rasterProposal) return;
+    const targetId = (floorEmpty ? floor!.id : userCtx.ids.next()) as Id;
+    const { payload } = buildImportPlan(rasterProposal, {
+      floorId: targetId,
+      originMm: { x: 0, y: 0 },
+      reason: reasonText,
+    });
+    const assetId = `underlay-${targetId}-${loaded.fileName}`;
+    addAsset(assetId, loaded.bytes);
+    batch(
+      [
+        ...(floorEmpty
+          ? []
+          : [
+              addFloor({
+                id: targetId,
+                name: t('import.floorName', { n: project.floorOrder.length + 1 }),
+                clearHeightMm: floor?.clearHeightMm ?? 2600,
+              }),
+            ]),
+        setUnderlay({
+          floorId: targetId,
+          underlay: {
+            assetId,
+            kind: loaded.underlay,
+            page: loaded.pageIndex + 1,
+            crop: null,
+            mmPerUnit: mmPerPt,
+            rotationDeg: 0,
+            offsetMm: { x: 0, y: 0 },
+            opacity: 0.5,
+            locked: true,
+            visible: true,
+          },
+        }),
+        importPlan(payload),
+      ],
+      t('import.undoLabelRaster'),
+    );
+    setFloor(targetId);
+    useProjectStore.getState().openReview(
+      targetId,
+      rasterProposal.warnings.map((w) => warningText(t, w)),
+    );
+    setTimeout(requestFit, 0);
+    props.onClose();
+  };
+
   const doImport = () => {
-    if (loaded?.kind === 'image') return importImage();
+    if (loaded?.kind === 'image') return rasterWalls > 0 ? importRaster() : importImage();
     if (!loaded || !profile || !proposal || !mmPerPt) return;
     const origin = crop ? { x: crop.x0 * mmPerPt, y: crop.y0 * mmPerPt } : { x: 0, y: 0 };
     const targetId = (floorEmpty ? floor!.id : userCtx.ids.next()) as Id;
@@ -486,9 +628,11 @@ export function ImportDialog(props: { onClose: () => void }) {
                 crop={crop}
                 onCrop={setCrop}
                 highlightKey={hoverKey}
-                proposal={proposal}
+                proposal={summary}
+                mask={raster}
                 mmPerPt={mmPerPt}
                 mode={mode}
+                onSample={sampleWall}
                 measure={measure}
                 onMeasure={(m) => {
                   setMeasure(m);
@@ -499,7 +643,11 @@ export function ImportDialog(props: { onClose: () => void }) {
                 }}
               />
               <p className="meta">
-                {mode === 'measure' ? t('import.measure.hint') : t('import.cropHint')}
+                {mode === 'measure'
+                  ? t('import.measure.hint')
+                  : mode === 'sample'
+                    ? t('import.raster.sampleHint')
+                    : t('import.cropHint')}
               </p>
               {loaded.kind === 'pdf' && (
                 <div className="row">
@@ -576,9 +724,64 @@ export function ImportDialog(props: { onClose: () => void }) {
               </div>
 
               {loaded.kind === 'image' && (
-                <p className="meta" data-testid="import-raster-note">
-                  {loaded.underlay === 'pdf' ? t('import.rasterPdf') : t('import.imageNote')}
-                </p>
+                <>
+                  <p className="meta" data-testid="import-raster-note">
+                    {loaded.underlay === 'pdf' ? t('import.rasterPdf') : t('import.imageNote')}
+                  </p>
+                  <h4>{t('import.raster.title')}</h4>
+                  {rasterBusy && (
+                    <p className="meta" data-testid="import-raster-busy">
+                      {t('import.raster.busy')}
+                    </p>
+                  )}
+                  {rasterError && <p className="error">{t('import.raster.error')}</p>}
+                  {raster && !rasterProposal && (
+                    <p className="meta">{t('import.raster.needScale')}</p>
+                  )}
+                  <div className="row">
+                    <label title={t('import.raster.kernelHint')}>
+                      {t('import.raster.kernel')}{' '}
+                      <input
+                        type="number"
+                        min={3}
+                        max={60}
+                        data-testid="import-raster-kernel"
+                        value={kernelPx ?? raster?.info.kernelPx ?? ''}
+                        onChange={(e) => {
+                          const n = Math.round(Number(e.target.value));
+                          setKernelPx(n >= 3 ? n : null);
+                        }}
+                      />
+                    </label>
+                    <button
+                      data-testid="import-raster-sample"
+                      aria-pressed={mode === 'sample'}
+                      onClick={() => setMode(mode === 'sample' ? 'crop' : 'sample')}
+                    >
+                      {t('import.raster.sample')}
+                    </button>
+                  </div>
+                  {mode === 'sample' && <p className="meta">{t('import.raster.sampleHint')}</p>}
+                  {sampleMiss && <p className="error">{t('import.raster.sampleMiss')}</p>}
+                  {rasterProposal && (
+                    <label>
+                      {t('import.thicknesses')}{' '}
+                      <input
+                        data-testid="import-thicknesses"
+                        key={raster?.info.thicknessesMm.join(',')}
+                        defaultValue={raster?.info.thicknessesMm.join(', ')}
+                        onBlur={(e) => {
+                          const next = e.target.value
+                            .split(/[,;\s]+/)
+                            .map(Number)
+                            .filter((n) => n > 0);
+                          if (next.join(',') === raster?.info.thicknessesMm.join(',')) return;
+                          setRasterThicknesses(next.length ? next : null);
+                        }}
+                      />
+                    </label>
+                  )}
+                </>
               )}
               {loaded.kind === 'pdf' && (
                 <>
@@ -735,25 +938,30 @@ export function ImportDialog(props: { onClose: () => void }) {
               )}
 
               {loaded.kind === 'pdf' && <h4>{t('import.result')}</h4>}
-              {loaded.kind === 'image' ? null : proposal ? (
+              {loaded.kind === 'image' && rasterProposal && rasterWalls === 0 && (
+                <p className="meta" data-testid="import-raster-nowalls">
+                  {t('import.raster.noWalls')}
+                </p>
+              )}
+              {loaded.kind === 'image' && rasterWalls === 0 ? null : summary ? (
                 <div data-testid="import-summary">
                   <p>
                     {t('import.summary', {
-                      walls: proposal.walls.walls.length,
-                      openings: proposal.openings.length,
-                      rooms: proposal.rooms.length,
+                      walls: summary.walls.walls.length,
+                      openings: summary.openings.length,
+                      rooms: summary.rooms.length,
                     })}
                   </p>
                   {before && (
                     <p className="meta" data-testid="import-delta">
                       {t('import.delta', {
-                        walls: `${before.walls} → ${proposal.walls.walls.length}`,
-                        openings: `${before.openings} → ${proposal.openings.length}`,
+                        walls: `${before.walls} → ${summary.walls.walls.length}`,
+                        openings: `${before.openings} → ${summary.openings.length}`,
                       })}
                     </p>
                   )}
                   <ul className="import-warnings">
-                    {proposal.warnings.map((w, i) => (
+                    {summary.warnings.map((w, i) => (
                       <li key={i} data-testid={`import-warning-${w.kind}`}>
                         {warningText(t, w)}
                         {w.kind === 'scaleMismatch' && (
@@ -788,8 +996,19 @@ export function ImportDialog(props: { onClose: () => void }) {
                   }
                   onClick={doImport}
                 >
-                  {loaded.kind === 'image' ? t('import.applyUnderlay') : t('import.apply')}
+                  {loaded.kind === 'image' && rasterWalls === 0
+                    ? t('import.applyUnderlay')
+                    : t('import.apply')}
                 </button>
+                {loaded.kind === 'image' && (
+                  <button
+                    data-testid="import-apply-underlay"
+                    disabled={!mmPerPt}
+                    onClick={importImage}
+                  >
+                    {t('import.applyUnderlayOnly')}
+                  </button>
+                )}
                 <button onClick={props.onClose}>{t('import.cancel')}</button>
               </div>
             </div>
@@ -912,11 +1131,14 @@ function Preview(props: {
   crop: CropPt | null;
   onCrop: (c: CropPt) => void;
   highlightKey: string | null;
-  proposal: ReturnType<typeof proposeImport> | null;
+  proposal: ImportProposal | null;
+  /** Maska stěn z obrázku (náhled rozpoznání, oranžově). */
+  mask: RasterResult | null;
   mmPerPt: number | null;
-  mode: 'crop' | 'measure';
+  mode: PreviewMode;
   measure: Segment | null;
   onMeasure: (m: Segment) => void;
+  onSample: (p: { x: number; y: number }) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
@@ -925,6 +1147,26 @@ function Preview(props: {
   const { page, rendered } = props.loaded;
   const k = PREVIEW_W / page.widthPt; // px náhledu na bod
   const height = Math.round(page.heightPt * k);
+  /** Maska jako průsvitný obrázek (oranžové stěny), překreslí se jen s novou maskou. */
+  const maskImage = useMemo(() => {
+    const m = props.mask;
+    if (!m) return null;
+    const c = document.createElement('canvas');
+    c.width = m.width;
+    c.height = m.height;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    const img = ctx.createImageData(m.width, m.height);
+    for (let i = 0; i < m.mask.length; i++) {
+      if (!m.mask[i]) continue;
+      img.data[i * 4] = 255;
+      img.data[i * 4 + 1] = 122;
+      img.data[i * 4 + 2] = 0;
+      img.data[i * 4 + 3] = 110;
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }, [props.mask]);
 
   useEffect(() => {
     const c = ref.current;
@@ -932,6 +1174,7 @@ function Preview(props: {
     if (!c || !ctx) return;
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.drawImage(rendered.canvas, 0, 0, c.width, c.height);
+    if (maskImage) ctx.drawImage(maskImage, 0, 0, c.width, c.height);
     if (props.highlightKey) {
       ctx.strokeStyle = '#ff7a00';
       ctx.lineWidth = 2;
@@ -999,7 +1242,7 @@ function Preview(props: {
         ctx.fill();
       }
     }
-  }, [rendered, page, k, props, live, liveLine]);
+  }, [rendered, page, k, props, live, liveLine, maskImage]);
 
   const toPt = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1035,7 +1278,10 @@ function Preview(props: {
       data-testid="import-preview"
       className="import-canvas"
       data-mode={props.mode}
-      onMouseDown={(e) => setDrag(props.mode === 'measure' ? measurePt(e) : toPt(e))}
+      onMouseDown={(e) => {
+        if (props.mode === 'sample') return props.onSample(toPt(e));
+        setDrag(props.mode === 'measure' ? measurePt(e) : toPt(e));
+      }}
       onMouseMove={(e) => {
         if (!drag) return;
         if (props.mode === 'measure') setLiveLine({ a: drag, b: measurePt(e, drag) });

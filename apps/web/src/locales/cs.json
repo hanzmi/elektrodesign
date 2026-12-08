@@ -232,8 +232,8 @@
   },
   "import": {
     "section": "Import výkresu",
-    "open": "Importovat půdorys z PDF…",
-    "title": "Import půdorysu z PDF",
+    "open": "Importovat půdorys (PDF, obrázek)…",
+    "title": "Import půdorysu (PDF nebo obrázek)",
     "close": "Zavřít",
     "chooseFile": "Vybrat výkres (PDF nebo obrázek)",
     "page": "Stránka",
@@ -252,9 +252,22 @@
       "imageScale": "Měřítko obrázku: {{mm}} mm na pixel",
       "imageNeeds": "Obrázek nemá měřítko – změřte ho čarou."
     },
-    "rasterPdf": "Toto PDF obsahuje jen obrázek (sken nebo tisk obrázku do PDF), žádné čáry – stěny a otvory z něj zatím nevzniknou. Vloží se jako podklad s měřítkem a stěny obkreslíte nástrojem Stěna.",
-    "imageNote": "Z obrázku se stěny zatím nenavrhují; vloží se jako podklad s měřítkem a stěny obkreslíte nástrojem Stěna.",
+    "rasterPdf": "Toto PDF obsahuje jen obrázek (sken nebo tisk obrázku do PDF), žádné čáry. Po nastavení měřítka se z obrázku navrhnou stěny, otvory a místnosti ke kontrole; co se nerozpozná, obkreslíte nástrojem Stěna.",
+    "imageNote": "Po nastavení měřítka se z obrázku navrhnou stěny, otvory a místnosti ke kontrole; co se nerozpozná, obkreslíte nástrojem Stěna. Ruční skicu vložte jen jako podklad.",
+    "raster": {
+      "title": "Rozpoznání z obrázku",
+      "busy": "Rozpoznávám stěny…",
+      "needScale": "Oranžově je náhled stěn v pixelech. Návrh stěn, otvorů a místností vznikne po nastavení měřítka.",
+      "kernel": "Jádro (px)",
+      "kernelHint": "Menší jádro najde i tenčí příčky, větší odfiltruje víc čar a textu.",
+      "sample": "Kliknout na vzorovou stěnu",
+      "sampleHint": "Klikněte do nejtenčí stěny, kterou chcete najít.",
+      "sampleMiss": "V místě kliknutí není stěna – klikněte přímo do ní.",
+      "error": "Rozpoznání obrázku selhalo; vložte ho jako podklad.",
+      "noWalls": "Stěny se nenašly (ruční skica, fotka) – vložte obrázek jako podklad a stěny obkreslete."
+    },
     "applyUnderlay": "Vložit jako podklad",
+    "applyUnderlayOnly": "Jen podklad",
     "undoLabelImage": "Podklad z obrázku",
     "profile": "Importní profil",
     "profileName": "Název profilu",
@@ -301,7 +314,8 @@
       "arc": ", podle oblouku",
       "room": "číslo {{number}} v půdorysu, plocha {{area}} m²{{table}}",
       "roomTable": " (tabulka {{table}} m²)",
-      "roomUnnumbered": "uzavřená oblast bez čísla místnosti, plocha {{area}} m²"
+      "roomUnnumbered": "uzavřená oblast bez čísla místnosti, plocha {{area}} m²",
+      "wallRaster": "stěna z obrázku, tloušťka {{px}} px ≈ {{thickness}} mm"
     },
     "warn": {
       "codeCount": "Kód {{code}}: podle výpisu prvků {{expected}}×, nalezeno {{found}}×.",
@@ -316,6 +330,7 @@
     },
     "error": {
       "read": "PDF se nepodařilo přečíst."
-    }
+    },
+    "undoLabelRaster": "Import půdorysu z obrázku"
   }
 }
