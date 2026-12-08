@@ -18,6 +18,12 @@ export interface ArcMm {
   b: Pt;
 }
 
+/** Úsečka ve stylu otvorů (mm) – křídlo posuvných dveří v pouzdře. */
+export interface LineMm {
+  a: Pt;
+  b: Pt;
+}
+
 /** Text kódu prvku (d.02, o.03, v.01, r.02); `at` = střed textu v mm. */
 export interface CodeMark {
   str: string;
@@ -38,7 +44,9 @@ export interface OpeningProposal {
 
 export type OpeningWarning =
   | { kind: 'gapWithoutCode'; wall: number; offsetMm: number }
-  | { kind: 'codeCount'; code: string; expected: number; found: number };
+  | { kind: 'codeCount'; code: string; expected: number; found: number }
+  /** Dveře bez oblouku i pouzdra: strana otevírání se nevymýšlí, doplní ji uživatel. */
+  | { kind: 'doorWithoutSwing'; code: string | null; wall: number; offsetMm: number };
 
 export interface OpeningsResult {
   openings: OpeningProposal[];
@@ -100,6 +108,57 @@ function swingOf(arc: ArcMm, g: GapGeom): OpeningProposal['swing'] {
   return { hinge, side: offsetOf(tip!, g) > 0 ? 'right' : 'left' };
 }
 
+/**
+ * Rozsah křídel podél stěny: od závěsu (průmět špičky otevřeného křídla na osu) po zavřený
+ * konec oblouku. Stavební otvor bývá o zárubeň širší než dveře (900 vs. 800 mm), proto se
+ * šířka a poloha dveří berou z křídel. Mimo mezeru (chybný oblouk) vrátí null.
+ */
+function leafSpan(arcs: readonly ArcMm[], g: GapGeom): { from: number; to: number } | null {
+  let from = Infinity;
+  let to = -Infinity;
+  for (const arc of arcs) {
+    for (const p of [arc.a, arc.b]) {
+      const along = alongOf(p, g);
+      from = Math.min(from, along);
+      to = Math.max(to, along);
+    }
+  }
+  if (from < g.from - ARC_SLACK_MM / 2 || to > g.to + ARC_SLACK_MM / 2 || to - from < 300) {
+    return null;
+  }
+  return { from, to };
+}
+
+/**
+ * Pouzdro posuvných dveří: čáry rovnoběžné se stěnou uvnitř zdiva (ne líce), které
+ * překrývají otvor a vybíhají za jeho jeden okraj aspoň o třetinu šířky. Vrací stranu pouzdra.
+ */
+function pocketSide(lines: readonly LineMm[], g: GapGeom): 'start' | 'end' | null {
+  const w = g.to - g.from;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const l of lines) {
+    const d = sub(l.b, l.a);
+    const len = Math.hypot(d.x, d.y);
+    if (len < 100) continue;
+    // rovnoběžná se stěnou (do ~3°)
+    if (Math.abs(dot(d, { x: -g.u.y, y: g.u.x })) / len > 0.05) continue;
+    const off = offsetOf(l.a, g);
+    if (Math.abs(off) > g.t / 2 - 10) continue;
+    const a = alongOf(l.a, g);
+    const b = alongOf(l.b, g);
+    const from = Math.min(a, b);
+    const to = Math.max(a, b);
+    if (to < g.from || from > g.to) continue;
+    lo = Math.min(lo, from);
+    hi = Math.max(hi, to);
+  }
+  const before = g.from - lo >= w / 3;
+  const after = hi - g.to >= w / 3;
+  if (before === after) return null;
+  return before ? 'start' : 'end';
+}
+
 /** Přiřazení kódů mezerám: globálně nejbližší dvojice, každá mezera a každý text nejvýš jednou. */
 function assignCodes(gaps: readonly GapGeom[], marks: readonly CodeMark[]): Map<number, string> {
   const pairs: { gi: number; mi: number; d: number }[] = [];
@@ -124,6 +183,8 @@ export function proposeOpenings(input: {
   walls: WallsFromOutlines;
   arcs: readonly ArcMm[];
   codes: readonly CodeMark[];
+  /** Úsečky ve stylu otvorů (pro posuvné dveře do pouzdra). */
+  leafLines?: readonly LineMm[];
 }): OpeningsResult {
   const { nodes, walls } = input.walls;
   const gaps: GapGeom[] = input.walls.gaps
@@ -163,9 +224,10 @@ export function proposeOpenings(input: {
     const prefix = code?.[0] ?? null;
     let kind: OpeningKind;
     let confidence: number;
+    const pocket = arcs.length === 0 ? pocketSide(input.leafLines ?? [], g) : null;
     if (prefix === 'd') {
-      kind = arcs.length >= 2 ? 'frenchDoor' : 'door';
-      confidence = arcs.length ? 0.9 : 0.7;
+      kind = arcs.length >= 2 ? 'frenchDoor' : pocket ? 'pocketDoor' : 'door';
+      confidence = arcs.length || pocket ? 0.9 : 0.6;
     } else if (prefix === 'o') {
       kind = 'window';
       confidence = arcs.length ? 0.7 : 0.9;
@@ -179,19 +241,28 @@ export function proposeOpenings(input: {
       kind = 'passage';
       confidence = 0.3;
     }
-    const offsetMm = Math.round(((g.from + g.to) / 2) * 10) / 10;
     const isDoor = kind === 'door' || kind === 'frenchDoor';
+    const span = (isDoor && arcs.length && leafSpan(arcs, g)) || g;
+    const offsetMm = Math.round(((span.from + span.to) / 2) * 10) / 10;
     openings.push({
       wall: g.wall,
       kind,
       offsetMm,
-      widthMm: Math.round((g.to - g.from) * 10) / 10,
-      swing: isDoor && arcs[0] ? swingOf(arcs[0], g) : null,
+      widthMm: Math.round(span.to - span.from),
+      swing:
+        kind === 'pocketDoor' && pocket
+          ? { hinge: pocket, side: 'left' }
+          : isDoor && arcs[0]
+            ? swingOf(arcs[0], g)
+            : null,
       code,
       blindCode: blindCodes.get(gi) ?? null,
       confidence,
     });
     if (!code) warnings.push({ kind: 'gapWithoutCode', wall: g.wall, offsetMm });
+    if (kind === 'door' && arcs.length === 0) {
+      warnings.push({ kind: 'doorWithoutSwing', code, wall: g.wall, offsetMm });
+    }
   });
 
   // výskyt kódu v textu = počet otvorů + 1 řádek ve výpisu prvků (FINDINGS §1)
@@ -239,8 +310,12 @@ export function proposeOpeningsFromPage(
       const c = s as Extract<PdfSegment, { kind: 'curve' }>;
       return { a: mm(c.a), c1: mm(c.c1), c2: mm(c.c2), b: mm(c.b) };
     });
+  const leafLines: LineMm[] = classifyPage(page, profile)
+    .byClass.opening.flatMap((p) => p.segments)
+    .filter((s) => s.kind === 'line' && inside(s.a) && inside(s.b))
+    .map((s) => ({ a: mm(s.a), b: mm(s.b) }));
   const codes: CodeMark[] = page.texts
     .filter((t) => CODE_RE.test(t.str.trim()))
     .map((t) => ({ str: t.str.trim(), at: mm(textCenterPt(t)) }));
-  return proposeOpenings({ walls, arcs, codes });
+  return proposeOpenings({ walls, arcs, codes, leafLines });
 }

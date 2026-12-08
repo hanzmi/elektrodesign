@@ -57,6 +57,82 @@ const codes: CodeMark[] = [
 ];
 
 describe('otvory z mezer, oblouků a kódů', () => {
+  it('posuvné dveře do pouzdra: křídlo v ose stěny vybíhá za otvor na straně pouzdra', () => {
+    const pocketCodes: CodeMark[] = [mark('d.03', 1500, 1500), mark('d.03', 90000, 90000)];
+    // křídlo 2 čáry v ose stěny od 1000 do 2750 (pouzdro směrem ke konci stěny)
+    const leaf = [
+      { a: { x: 1000, y: -20 }, b: { x: 2750, y: -20 } },
+      { a: { x: 1000, y: 20 }, b: { x: 2750, y: 20 } },
+      // ostění: krátké čáry kolmo, ty se nepočítají
+      { a: { x: 1000, y: -150 }, b: { x: 1000, y: 150 } },
+    ];
+    const r = proposeOpenings({ walls: walls(), arcs: [], codes: pocketCodes, leafLines: leaf });
+    expect(r.openings[0]).toMatchObject({
+      kind: 'pocketDoor',
+      offsetMm: 1450,
+      widthMm: 900,
+      code: 'd.03',
+      swing: { hinge: 'end', side: 'left' },
+    });
+    expect(r.warnings.filter((w) => w.kind === 'doorWithoutSwing')).toEqual([]);
+    // obrácená stěna: pouzdro ke začátku
+    const rev = proposeOpenings({
+      walls: walls(true),
+      arcs: [],
+      codes: pocketCodes,
+      leafLines: leaf,
+    });
+    expect(rev.openings.find((o) => o.code === 'd.03')).toMatchObject({
+      kind: 'pocketDoor',
+      swing: { hinge: 'start', side: 'left' },
+    });
+  });
+
+  it('dveře bez oblouku i pouzdra: otevírání se nevymýšlí, jen varování', () => {
+    const r = proposeOpenings({
+      walls: walls(),
+      arcs: [],
+      codes: [mark('d.02', 1500, 1500), mark('d.02', 90000, 90000)],
+    });
+    expect(r.openings[0]).toMatchObject({ kind: 'door', swing: null, code: 'd.02' });
+    expect(r.warnings).toContainEqual({
+      kind: 'doorWithoutSwing',
+      code: 'd.02',
+      wall: 0,
+      offsetMm: 1450,
+    });
+  });
+
+  it('šířka a poloha dveří podle křídla (oblouku), ne podle stavebního otvoru', () => {
+    // stavební otvor 900 mm (1000–1900), křídlo 800 mm uprostřed: závěs 1050, zavřené u 1850
+    const leaf800: ArcMm = {
+      a: { x: 1050, y: 950 },
+      c1: { x: 1492, y: 950 },
+      c2: { x: 1850, y: 592 },
+      b: { x: 1850, y: 150 },
+    };
+    const r = proposeOpenings({ walls: walls(), arcs: [leaf800], codes });
+    expect(r.openings[0]).toMatchObject({
+      kind: 'door',
+      widthMm: 800,
+      offsetMm: 1450,
+      swing: { hinge: 'start', side: 'right' },
+    });
+    // křídlo u ostění se závěsem: střed otvoru se posune k závěsu
+    const atJamb: ArcMm = {
+      a: { x: 1900, y: 950 },
+      c1: { x: 1458, y: 950 },
+      c2: { x: 1100, y: 592 },
+      b: { x: 1100, y: 150 },
+    };
+    const r2 = proposeOpenings({ walls: walls(), arcs: [atJamb], codes });
+    expect(r2.openings[0]).toMatchObject({
+      widthMm: 800,
+      offsetMm: 1500,
+      swing: { hinge: 'end', side: 'right' },
+    });
+  });
+
   it('dveře s obloukem, okno s žaluzií a neoznačená mezera', () => {
     const r = proposeOpenings({ walls: walls(), arcs: [doorArc], codes });
     expect(r.openings).toHaveLength(3);

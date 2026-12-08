@@ -88,7 +88,7 @@
       "o.05": { "kind": "window", "count": 1 },
       "d.01": { "kind": "door", "count": 1 },
       "d.02": { "kind": "door", "count": 8 },
-      "d.03": { "kind": "door", "count": 2 },
+      "d.03": { "kind": "pocketDoor", "count": 2 },
       "d.04": { "kind": "door", "count": 1 },
       "v.01": { "kind": "gate", "count": 1 }
     }
