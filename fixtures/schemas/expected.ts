@@ -58,7 +58,16 @@ export const floorplanExpected = z.strictObject({
     byCode: z.record(
       z.string().regex(/^[a-z]\.\d{2}$/),
       z.strictObject({
-        kind: z.enum(['window', 'door', 'frenchDoor', 'liftSlide', 'tiltSlide', 'gate', 'passage']),
+        kind: z.enum([
+          'window',
+          'door',
+          'frenchDoor',
+          'pocketDoor',
+          'liftSlide',
+          'tiltSlide',
+          'gate',
+          'passage',
+        ]),
         count: z.number().int().positive(),
       }),
     ),

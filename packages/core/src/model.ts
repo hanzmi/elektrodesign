@@ -78,10 +78,11 @@ export interface Wall extends EntityBase, Provenance {
 
 /**
  * Druh otvoru. frenchDoor = francouzské dveře (dvoukřídlé prosklené), liftSlide = HST
- * (zdvižně-posuvné), tiltSlide = PSK portál (posuvně-sklopný).
+ * (zdvižně-posuvné), tiltSlide = PSK portál (posuvně-sklopný), pocketDoor = interiérové
+ * posuvné dveře do stavebního pouzdra ve stěně.
  */
 export type OpeningKind =
-  'window' | 'door' | 'frenchDoor' | 'liftSlide' | 'tiltSlide' | 'gate' | 'passage';
+  'window' | 'door' | 'frenchDoor' | 'pocketDoor' | 'liftSlide' | 'tiltSlide' | 'gate' | 'passage';
 
 export interface Opening extends EntityBase, Provenance {
   wallId: Id;
@@ -91,7 +92,10 @@ export interface Opening extends EntityBase, Provenance {
   widthMm: number;
   heightMm: number;
   sillMm: number;
-  /** Dveře: strana závěsu a strana otevírání vůči ose stěny (left = vlevo při pohledu od startu). */
+  /**
+   * Dveře: strana závěsu a strana otevírání vůči ose stěny (left = vlevo při pohledu od startu).
+   * Dveře do pouzdra: `hinge` je strana, na které je pouzdro (křídlo do něj zajíždí); `side` se nepoužije.
+   */
   swing: { hinge: 'start' | 'end'; side: 'left' | 'right' } | null;
   /** Kód z výpisu prvků (d.02, o.03, v.01). */
   code: string | null;

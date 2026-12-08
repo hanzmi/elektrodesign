@@ -22,7 +22,7 @@ import { floorWalls } from './plan';
 import { pointInPolygon } from './polygon';
 import { detectRooms, roomAt } from './rooms';
 import { interiorPoint } from './interior';
-import { occupiedOnWall, overlapsOccupied } from './opening';
+import { occupiedOnWall, openingWallSpan, overlapsOccupied } from './opening';
 import { planWallMove } from './wall-move';
 import { cross, distance, lerp, normalize, sub } from './vec2';
 
@@ -244,7 +244,7 @@ export const moveWall = defineCommand<{ id: Id; offsetMm: number }>(
       const len = distance(a, b);
       o.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
     }
-    for (const { o } of centers) checkOpeningFits(d, o.wallId, o.offsetMm, o.widthMm, o.id);
+    for (const { o } of centers) checkOpeningFits(d, o, o.id);
   },
 );
 
@@ -295,6 +295,7 @@ const OPENING_DEFAULTS: Record<OpeningKind, { widthMm: number; heightMm: number;
     passage: { widthMm: 900, heightMm: 2020, sillMm: 0 },
     // výchozí rozměry pro kreslení (ne z normy); uživatel je upraví ve vlastnostech
     frenchDoor: { widthMm: 1600, heightMm: 2200, sillMm: 0 },
+    pocketDoor: { widthMm: 800, heightMm: 1970, sillMm: 0 },
     liftSlide: { widthMm: 3000, heightMm: 2200, sillMm: 0 },
     tiltSlide: { widthMm: 1800, heightMm: 2200, sillMm: 0 },
   };
@@ -306,6 +307,11 @@ export function hasSwing(kind: OpeningKind): boolean {
   return kind === 'door' || kind === 'frenchDoor';
 }
 
+/** Druhy otvorů, které mají stranu křídla (`swing`): otočné dveře a dveře do pouzdra. */
+export function hasLeafSide(kind: OpeningKind): boolean {
+  return hasSwing(kind) || kind === 'pocketDoor';
+}
+
 /** Výchozí rozměry nového otvoru daného druhu. */
 export function openingDefaults(kind: OpeningKind): {
   widthMm: number;
@@ -315,13 +321,21 @@ export function openingDefaults(kind: OpeningKind): {
   return OPENING_DEFAULTS[kind];
 }
 
-function checkOpeningFits(d: D, wallId: Id, offsetMm: number, widthMm: number, selfId?: Id): void {
+function checkOpeningFits(
+  d: D,
+  o: Pick<Opening, 'wallId' | 'kind' | 'offsetMm' | 'widthMm' | 'swing'>,
+  selfId?: Id,
+): void {
+  const wallId = o.wallId;
   const len = wallLength(d, wallOf(d, wallId));
-  if (!(widthMm > 0)) throw new CommandError('Šířka otvoru musí být kladná.');
-  const a = offsetMm - widthMm / 2;
-  const b = offsetMm + widthMm / 2;
+  if (!(o.widthMm > 0)) throw new CommandError('Šířka otvoru musí být kladná.');
+  const { startMm: a, endMm: b } = openingWallSpan(o);
   if (a < -0.5 || b > len + 0.5) {
-    throw new CommandError('Otvor přesahuje délku stěny.');
+    throw new CommandError(
+      o.kind === 'pocketDoor'
+        ? 'Otvor s pouzdrem přesahuje délku stěny.'
+        : 'Otvor přesahuje délku stěny.',
+    );
   }
   if (overlapsOccupied(a, b, occupiedOnWall(d as Project, wallId, selfId))) {
     throw new CommandError('Otvor se překrývá s jiným otvorem na stěně.');
@@ -347,7 +361,8 @@ export interface AddOpeningPayload {
 export const addOpening = defineCommand<AddOpeningPayload>('opening.add', (d, p, ctx) => {
   const def = OPENING_DEFAULTS[p.kind];
   const widthMm = p.widthMm ?? def.widthMm;
-  checkOpeningFits(d, p.wallId, p.offsetMm, widthMm);
+  const swing = p.swing ?? (hasLeafSide(p.kind) ? { ...DEFAULT_SWING } : null);
+  checkOpeningFits(d, { wallId: p.wallId, kind: p.kind, offsetMm: p.offsetMm, widthMm, swing });
   const id = p.id ?? ctx.ids.next();
   d.openings[id] = {
     id,
@@ -359,7 +374,7 @@ export const addOpening = defineCommand<AddOpeningPayload>('opening.add', (d, p,
     widthMm,
     heightMm: p.heightMm ?? def.heightMm,
     sillMm: p.sillMm ?? def.sillMm,
-    swing: p.swing ?? (hasSwing(p.kind) ? { ...DEFAULT_SWING } : null),
+    swing,
     code: p.code ?? null,
     blindCode: p.blindCode ?? null,
     confidence: p.confidence ?? null,
@@ -392,12 +407,12 @@ export const updateOpening = defineCommand<
     }
   }
   Object.assign(o, c);
-  // otočné křídlo mají jen otočné dveře; při změně druhu ho doplníme nebo odebereme
+  // stranu křídla mají jen dveře; při změně druhu ji doplníme nebo odebereme
   if (c.kind && c.swing === undefined) {
-    if (!hasSwing(c.kind)) o.swing = null;
+    if (!hasLeafSide(c.kind)) o.swing = null;
     else if (!o.swing) o.swing = { ...DEFAULT_SWING };
   }
-  checkOpeningFits(d, o.wallId, o.offsetMm, o.widthMm, o.id);
+  checkOpeningFits(d, o, o.id);
   touch(o, ctx);
 });
 

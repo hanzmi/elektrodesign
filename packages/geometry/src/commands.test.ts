@@ -31,6 +31,7 @@ import {
   updateWall,
 } from './commands';
 import { floorWalls } from './plan';
+import { occupiedOnWall } from './opening';
 import { resolveFloorRooms } from './resolve';
 import { interiorPoint } from './interior';
 
@@ -455,6 +456,45 @@ describe('otvory', () => {
       updateOpening({ id: hst!.id, kind: 'frenchDoor', swing: { hinge: 'end', side: 'right' } }),
     );
     expect(s.p.openings[hst!.id]!.swing).toEqual({ hinge: 'end', side: 'right' });
+  });
+
+  it('dveře do pouzdra: pouzdro zabírá stěnu vedle otvoru a nesmí přesahovat ani se překrývat', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 4000, y: 0 },
+        ],
+        thicknessMm: 150,
+      }),
+    );
+    const w = Object.values(s.p.walls)[0]!;
+    // pouzdro je na straně `hinge` (výchozí start): otvor 1600–2400, pouzdro 800–1600
+    s.run(addOpening({ wallId: w.id, kind: 'pocketDoor', offsetMm: 2000 }));
+    const pd = Object.values(s.p.openings)[0]!;
+    expect(pd).toMatchObject({ widthMm: 800, swing: { hinge: 'start', side: 'left' } });
+    expect(occupiedOnWall(s.p, w.id)).toEqual([{ startMm: 800, endMm: 2400 }]);
+
+    // do pouzdra nejde vložit jiný otvor; za ním ano
+    expect(() =>
+      s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 1000, widthMm: 400 })),
+    ).toThrow(/překrývá/);
+    s.run(addOpening({ wallId: w.id, kind: 'window', offsetMm: 600, widthMm: 400 })); // 400–800
+
+    // pouzdro nesmí vyjet za konec stěny
+    expect(() => s.run(updateOpening({ id: pd.id, offsetMm: 3700 }))).toThrow(/přesahuje/);
+    // otočení pouzdra na druhou stranu: 2400–3200
+    s.run(updateOpening({ id: pd.id, swing: { hinge: 'end', side: 'left' } }));
+    expect(occupiedOnWall(s.p, w.id, Object.values(s.p.openings)[1]!.id)).toEqual([
+      { startMm: 1600, endMm: 3200 },
+    ]);
+    expect(() => s.run(updateOpening({ id: pd.id, offsetMm: 3300 }))).toThrow(/přesahuje/);
+
+    // změna druhu na otočné dveře pouzdro zruší a stranu ponechá
+    s.run(updateOpening({ id: pd.id, kind: 'door' }));
+    expect(occupiedOnWall(s.p, w.id)[1]).toEqual({ startMm: 1600, endMm: 2400 });
   });
 });
 

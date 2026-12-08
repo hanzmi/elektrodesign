@@ -1,4 +1,4 @@
-import type { Id, Project } from '@ed/core';
+import type { Id, Opening, Project } from '@ed/core';
 import { type Vec2, cross, distance, normalize, sub } from './vec2';
 import type { WallAxis } from './plan';
 import { projectOnSegment } from './segment';
@@ -8,7 +8,7 @@ export const MIN_OPENING_WIDTH_MM = 100;
 
 /**
  * Standardní šířky dveří, na které křídlo při tažení úchytu „zapadne“
- * (požadavek uživatele, ne hodnota z normy). Editor je používá jen pro druh `door`.
+ * (požadavek uživatele, ne hodnota z normy). Editor je používá jen pro dveře (otočné a do pouzdra).
  */
 export const STANDARD_OPENING_WIDTHS_MM: readonly number[] = [600, 700, 800, 900, 1000];
 
@@ -33,11 +33,39 @@ export interface OccupiedSpan {
 /** Tolerance dotyku dvou otvorů (zaokrouhlení), dotyk krajů je dovolený. */
 const TOUCH_EPS_MM = 0.5;
 
+/**
+ * Úsek stěny, který otvor obsadí. Dveře do pouzdra navíc zabírají pouzdro vedle otvoru
+ * na straně `swing.hinge`; jeho délka je šířka křídla (zjednodušení, ne údaj výrobce).
+ */
+export function openingWallSpan(
+  o: Pick<Opening, 'kind' | 'offsetMm' | 'widthMm' | 'swing'>,
+): OccupiedSpan {
+  const startMm = o.offsetMm - o.widthMm / 2;
+  const endMm = o.offsetMm + o.widthMm / 2;
+  if (o.kind !== 'pocketDoor') return { startMm, endMm };
+  return o.swing?.hinge === 'end'
+    ? { startMm, endMm: endMm + o.widthMm }
+    : { startMm: startMm - o.widthMm, endMm };
+}
+
+/**
+ * Šířka úseku, který otvor i s pouzdrem obsadí, a posun středu otvoru proti středu toho úseku.
+ * Editor s nimi umísťuje otvor tak, aby se na stěnu vešlo i pouzdro.
+ */
+export function openingSpanLayout(o: Pick<Opening, 'kind' | 'widthMm' | 'swing'>): {
+  spanWidthMm: number;
+  centerShiftMm: number;
+} {
+  const s = openingWallSpan({ ...o, offsetMm: 0 });
+  const mid = (s.startMm + s.endMm) / 2;
+  return { spanWidthMm: s.endMm - s.startMm, centerShiftMm: mid === 0 ? 0 : -mid };
+}
+
 /** Úseky stěny obsazené ostatními otvory (bez otvoru `exceptId`), seřazené podél stěny. */
 export function occupiedOnWall(project: Project, wallId: Id, exceptId?: Id): OccupiedSpan[] {
   return Object.values(project.openings)
     .filter((o) => o.wallId === wallId && o.id !== exceptId)
-    .map((o) => ({ startMm: o.offsetMm - o.widthMm / 2, endMm: o.offsetMm + o.widthMm / 2 }))
+    .map(openingWallSpan)
     .sort((x, y) => x.startMm - y.startMm);
 }
 
