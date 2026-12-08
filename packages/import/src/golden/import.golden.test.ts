@@ -4,6 +4,7 @@ import { extractPdfPage } from '../pdf/extract';
 import { detectScale } from '../pdf/scale';
 import { ALLPLAN_PROJEKCE_A } from '../profile/defaults';
 import { type ImportProfile, groupStyles, pickProfile } from '../profile/styles';
+import { profileFromSuggestion, suggestStyles } from '../profile/suggest';
 import { proposeImport } from '../propose/import';
 import { suggestCrop } from '../propose/walls';
 import { hasDum01, readDum01 } from './dum01';
@@ -64,5 +65,25 @@ describe.skipIf(!hasDum01)('golden: import půdorysu dum-01', () => {
     expect(pickProfile([saved], groupStyles(page), page.generator)).toEqual(saved);
     const again = await run(saved);
     expect(again.result).toEqual(result);
+  });
+
+  it('neznámý výkres: návrh stylů a tlouštěk bez profilu dá stejné stěny a otvory', async () => {
+    const page = await extractPdfPage(readDum01());
+    const scale = detectScale(page.texts)!;
+    const t0 = performance.now();
+    const s = suggestStyles(page, { mmPerPt: scale.mmPerPt });
+    expect(performance.now() - t0).toBeLessThan(3000);
+    expect(s.wallKey).toBe('1.42|#000000|-|-|');
+    expect(s.openingKey).toBe('0.51|#000000|-|-|');
+    // tloušťky z výkresu: skladby z výpisu (125, 200, 250, 440) a garáž 300
+    for (const t of [125, 200, 250, 300, 440]) expect(s.wallThicknessesMm, String(t)).toContain(t);
+
+    const blank: ImportProfile = { id: 'x', name: 'x', styleRules: [], wallThicknessesMm: [] };
+    const { result } = await run(profileFromSuggestion(blank, s));
+    const { result: reference } = await run(ALLPLAN_PROJEKCE_A);
+    expect(result.walls.walls.length).toBe(reference.walls.walls.length);
+    expect(result.openings.map((o) => o.code).sort()).toEqual(
+      reference.openings.map((o) => o.code).sort(),
+    );
   });
 });
