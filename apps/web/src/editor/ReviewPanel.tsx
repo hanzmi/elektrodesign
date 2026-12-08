@@ -1,5 +1,5 @@
 import type { Id, Point, Project } from '@ed/core';
-import { acceptReview, resolveFloorRooms } from '@ed/geometry';
+import { acceptReview, resolveDevice, resolveFloorRooms } from '@ed/geometry';
 import { useMemo } from 'react';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +78,19 @@ function pendingItems(project: Project, floorId: Id, t: TFunction): ReviewItem[]
       });
     }
   }
-  const order = { room: 0, wall: 1, opening: 2, wallNode: 3 };
+  for (const d of Object.values(project.devices)) {
+    if (d.floorId !== floorId || d.review !== 'pending') continue;
+    const pose = resolveDevice(project, d)?.pose;
+    items.push({
+      kind: 'device',
+      id: d.id,
+      label: t('review.device', { label: d.label || d.catalogCode }),
+      reason: d.reason,
+      confidence: d.confidence,
+      points: pose ? [pose] : [],
+    });
+  }
+  const order = { room: 0, wall: 1, opening: 2, wallNode: 3, device: 4, assembly: 5 };
   return items.sort(
     (p, q) => (p.confidence ?? 0) - (q.confidence ?? 0) || order[p.kind] - order[q.kind],
   );

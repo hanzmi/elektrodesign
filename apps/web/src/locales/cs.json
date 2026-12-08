@@ -28,7 +28,8 @@
     "addFloor": "Přidat podlaží",
     "removeFloor": "Odebrat podlaží",
     "detectRooms": "Najít všechny místnosti",
-    "delete": "Smazat"
+    "delete": "Smazat",
+    "exportBom": "Soupis prvků (XLSX)"
   },
   "io": {
     "error": {
@@ -64,7 +65,8 @@
     "room": "Místnost {{number}} {{name}}",
     "roomUnnumbered": "Místnost bez čísla",
     "hint": "Klik na položku ji vybere a přiblíží; chybný návrh smažete klávesou Delete, upravený se přijme sám.",
-    "done": "Vše přijato. Zbývají jen varování importu."
+    "done": "Vše přijato. Zbývají jen varování importu.",
+    "device": "Prvek {{label}}"
   },
   "panel": {
     "tools": "Nástroje",
@@ -73,7 +75,9 @@
       "wall": "Stěna",
       "opening": "Otvor",
       "room": "Místnost",
-      "wallNode": "Uzel stěny"
+      "wallNode": "Uzel stěny",
+      "device": "Prvek",
+      "assembly": "Rámeček"
     }
   },
   "tool": {
@@ -82,12 +86,14 @@
     "opening": "Otvor",
     "room": "Místnost",
     "calibrate": "Kalibrovat měřítko",
-    "align": "Zarovnat podlaží"
+    "align": "Zarovnat podlaží",
+    "device": "Prvek"
   },
   "hint": {
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší.",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
-    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Stěny, uzly a otvory lze přetahovat (stěna se posouvá kolmo a rohy zůstanou pravoúhlé); u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty); šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny."
+    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Stěny, uzly a otvory lze přetahovat (stěna se posouvá kolmo a rohy zůstanou pravoúhlé); u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty); šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
+    "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Shift + klik přidá prvek do výběru pro rámeček."
   },
   "wall": {
     "moveLabel": "posun {{offset}} mm",
@@ -200,7 +206,7 @@
     "grid_": "mřížka"
   },
   "plan": {
-    "stats": "Stěny: {{walls}} · Otvory: {{openings}} · Místnosti: {{rooms}}"
+    "stats": "Stěny: {{walls}} · Otvory: {{openings}} · Místnosti: {{rooms}} · Prvky: {{devices}}"
   },
   "dimension": {
     "moveSide": "Kterou stěnu posunout",
@@ -332,5 +338,92 @@
       "read": "PDF se nepodařilo přečíst."
     },
     "undoLabelRaster": "Import půdorysu z obrázku"
+  },
+  "catalog": {
+    "title": "Katalog",
+    "search": "Hledat",
+    "allCategories": "Všechny kategorie",
+    "category": {
+      "socket": "Zásuvka 230 V",
+      "socket400": "Zásuvka 400 V",
+      "fixedOutlet": "Pevný přívod",
+      "switch": "Vypínač",
+      "knxPushbutton": "KNX tlačítko / panel",
+      "luminaire": "Svítidlo",
+      "blind": "Žaluzie / roleta",
+      "windowContact": "Okenní kontakt",
+      "knxSensor": "Senzor KNX",
+      "other": "Ostatní"
+    },
+    "mounting": {
+      "wall": "na stěnu",
+      "ceiling": "na strop",
+      "floor": "do podlahy",
+      "din": "na DIN lištu"
+    },
+    "importCsv": "Přidat z CSV",
+    "imported": "Přidáno {{count}} položek z CSV.",
+    "importErrors": "{{count}} řádků se nepodařilo načíst:",
+    "importError": "Řádek {{line}}{{column}}: {{message}}",
+    "own": "vlastní",
+    "proposeBlinds": "Navrhnout žaluzie z oken",
+    "blindReason": "Kód žaluzie {{code}} u okna – motor nad oknem",
+    "noBlinds": "Žádné okno s kódem žaluzie bez motoru.",
+    "empty": "Nic nenalezeno."
+  },
+  "device": {
+    "item": "Položka",
+    "unknownItem": "Neznámá položka {{code}}",
+    "height": "Výška osy (mm)",
+    "heightMissing": "Výška není zadaná – výchozí výšku kategorie doplňte v nastavení projektu.",
+    "heightLabel": "h {{height}}",
+    "label": "Označení",
+    "bound": {
+      "wall": "Na líci stěny",
+      "opening": "Navázáno na okno",
+      "free": "Volně",
+      "assembly": "V rámečku"
+    },
+    "bindOpening": "Navázat na nejbližší okno",
+    "unbindOpening": "Uvolnit od okna",
+    "noWindowNear": "U prvku není žádné okno.",
+    "selectAssembly": "Vybrat rámeček",
+    "noWall": "Nástěnný prvek umístěte k líci stěny.",
+    "din": "Přístroj na DIN lištu patří do rozvaděče (M5).",
+    "showLabels": "Popisky výšky u prvků",
+    "multi": "Vybráno prvků: {{count}}",
+    "toFrameH": "Do rámečku vodorovně",
+    "toFrameV": "Do rámečku svisle"
+  },
+  "assembly": {
+    "orientation": "Orientace",
+    "horizontal": "vodorovně",
+    "vertical": "svisle",
+    "height": "Výška osy (mm)",
+    "pitch": "Rozteč (mm)",
+    "members": "Prvků v rámečku: {{count}}",
+    "split": "Rozložit rámeček",
+    "box": "Krabice"
+  },
+  "bom": {
+    "fileName": "soupis-prvku",
+    "sheetDevices": "Prvky",
+    "sheetFrames": "Rámečky",
+    "sheetBoxes": "Krabice",
+    "code": "Kód",
+    "category": "Kategorie",
+    "manufacturer": "Výrobce",
+    "series": "Řada",
+    "name": "Název",
+    "orderCode": "Objednací kód",
+    "price": "Cena Kč",
+    "count": "Počet",
+    "unit": "ks",
+    "slots": "Míst",
+    "orientation": "Orientace",
+    "box": "Krabice",
+    "unknown": "(neznámá položka)",
+    "note": "Návrh – ověřit projektantem a revizním technikem",
+    "empty": "V projektu nejsou žádné prvky."
   }
 }

@@ -11,7 +11,9 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@ed/catalog": "workspace:^",
     "@ed/core": "workspace:^",
+    "@ed/electrical": "workspace:^",
     "@ed/geometry": "workspace:^",
     "@ed/import": "workspace:^",
     "@ed/io": "workspace:^",

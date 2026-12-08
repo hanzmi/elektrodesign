@@ -12,15 +12,19 @@ import {
   createUlidGenerator,
   execute,
 } from '@ed/core';
+import type { CatalogItem } from '@ed/catalog';
 import { create } from 'zustand';
 
 const ids = createUlidGenerator();
 export const userCtx: CommandContext = { ids, actor: 'user' };
 export const autoCtx: CommandContext = { ids, actor: 'automation' };
 
-export type Tool = 'select' | 'wall' | 'opening' | 'room' | 'calibrate' | 'align';
+export type Tool = 'select' | 'wall' | 'opening' | 'room' | 'device' | 'calibrate' | 'align';
 
-export type Selection = { kind: 'wall' | 'opening' | 'room' | 'wallNode'; id: Id } | null;
+export type Selection = {
+  kind: 'wall' | 'opening' | 'room' | 'wallNode' | 'device' | 'assembly';
+  id: Id;
+} | null;
 
 export interface ToolSettings {
   wallThicknessMm: number;
@@ -28,6 +32,10 @@ export interface ToolSettings {
   openingKind: OpeningKind;
   gridMm: number;
   snapping: boolean;
+  /** Položka katalogu, kterou nástroj Prvek vkládá. */
+  deviceCode: string | null;
+  /** Popisky výšky u prvků. */
+  showDeviceLabels: boolean;
 }
 
 /**
@@ -65,6 +73,12 @@ interface ProjectStore {
   setFloor: (id: Id) => void;
   setTool: (tool: Tool) => void;
   select: (s: Selection) => void;
+  /** Prvky vybrané se Shiftem (pro složení do rámečku). */
+  multi: Id[];
+  toggleMulti: (id: Id) => void;
+  /** Vlastní katalogové položky z knihovny prohlížeče (M2 Q4). */
+  library: CatalogItem[];
+  setLibrary: (items: CatalogItem[]) => void;
   updateSettings: (s: Partial<ToolSettings>) => void;
 }
 
@@ -72,6 +86,7 @@ function snapshot(history: History, floorId: Id | null, selection: Selection) {
   const p = history.state;
   const floor = floorId && p.floors[floorId] ? floorId : (p.floorOrder[0] ?? null);
   const sel = selection && p[selectionCollection(selection.kind)][selection.id] ? selection : null;
+  // prvky vybrané se Shiftem, které mezitím zmizely (zpět, smazání), vypadnou
   return {
     project: p,
     canUndo: history.canUndo,
@@ -82,9 +97,16 @@ function snapshot(history: History, floorId: Id | null, selection: Selection) {
 }
 
 function selectionCollection(kind: NonNullable<Selection>['kind']) {
-  return ({ wall: 'walls', opening: 'openings', room: 'rooms', wallNode: 'wallNodes' } as const)[
-    kind
-  ];
+  return (
+    {
+      wall: 'walls',
+      opening: 'openings',
+      room: 'rooms',
+      wallNode: 'wallNodes',
+      device: 'devices',
+      assembly: 'assemblies',
+    } as const
+  )[kind];
 }
 
 /** Nový projekt vždy s jedním podlažím, aby šlo hned kreslit. */
@@ -95,7 +117,12 @@ export function newProject(name: string, floorName: string): Project {
 
 export const useProjectStore = create<ProjectStore>((set, get) => {
   const history = new History(createProject({ name: '' }, ids));
-  history.subscribe(() => set((s) => snapshot(history, s.floorId, s.selection)));
+  history.subscribe(() =>
+    set((s) => ({
+      ...snapshot(history, s.floorId, s.selection),
+      multi: s.multi.filter((id) => history.state.devices[id]),
+    })),
+  );
   /** Doménou odmítnutý příkaz nezmění model; jen ukážeme důvod uživateli. */
   const guarded = (run: () => void) => {
     try {
@@ -117,7 +144,16 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       openingKind: 'door',
       gridMm: 50,
       snapping: true,
+      deviceCode: null,
+      showDeviceLabels: true,
     },
+    multi: [],
+    toggleMulti: (id) =>
+      set((s) => ({
+        multi: s.multi.includes(id) ? s.multi.filter((m) => m !== id) : [...s.multi, id],
+      })),
+    library: [],
+    setLibrary: (library) => set({ library }),
     commandError: null,
     fitRequest: 0,
     requestFit: () => set((s) => ({ fitRequest: s.fitRequest + 1 })),
@@ -141,14 +177,15 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         selection: null,
         floorId: project.floorOrder[0] ?? null,
         tool: 'select',
+        multi: [],
         review: { open: false, floorId: null, notes: [] },
       });
       get().history.reset(project);
     },
     addAsset: (name, bytes) => set((s) => ({ assets: { ...s.assets, [name]: bytes } })),
-    setFloor: (id) => set({ floorId: id, selection: null }),
+    setFloor: (id) => set({ floorId: id, selection: null, multi: [] }),
     setTool: (tool) => set({ tool }),
-    select: (selection) => set({ selection }),
+    select: (selection) => set({ selection, multi: [] }),
     updateSettings: (s) => set((st) => ({ settings: { ...st.settings, ...s } })),
   };
 });

@@ -44,9 +44,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@ed/catalog':
+        specifier: workspace:^
+        version: link:../../packages/catalog
       '@ed/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@ed/electrical':
+        specifier: workspace:^
+        version: link:../../packages/electrical
       '@ed/geometry':
         specifier: workspace:^
         version: link:../../packages/geometry

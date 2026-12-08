@@ -38,6 +38,8 @@ const ImportDialog = lazy(() =>
   import('../import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
 );
 import { SlidingPanelsEditor } from './SlidingPanels';
+import { AssemblyProperties, DeviceProperties, MultiDeviceProperties } from './DeviceProperties';
+import { NumberField, SelectField, TextField } from './fields';
 import { worldToLocal } from './view';
 
 const TOOLS: { tool: Tool; key: string }[] = [
@@ -45,6 +47,7 @@ const TOOLS: { tool: Tool; key: string }[] = [
   { tool: 'wall', key: 'W' },
   { tool: 'opening', key: 'O' },
   { tool: 'room', key: 'R' },
+  { tool: 'device', key: 'P' },
 ];
 
 export function ToolPanel() {
@@ -89,6 +92,7 @@ export function ToolPanel() {
           onChange={(v) => updateSettings({ openingKind: v as OpeningKind })}
         />
       )}
+      {tool === 'device' && <p className="hint">{t('hint.device')}</p>}
       {tool === 'room' && (
         <>
           <p className="hint">{t('hint.room')}</p>
@@ -107,6 +111,14 @@ export function ToolPanel() {
           onChange={(e) => updateSettings({ snapping: e.target.checked })}
         />
         {t('snap.enabled')}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={settings.showDeviceLabels}
+          onChange={(e) => updateSettings({ showDeviceLabels: e.target.checked })}
+        />
+        {t('device.showLabels')}
       </label>
       <NumberField
         label={t('snap.grid')}
@@ -393,7 +405,10 @@ const ROOM_TYPES: RoomType[] = [
 
 export function PropertiesPanel() {
   const { t } = useTranslation();
-  const { project, selection, dispatch, floorId } = useProjectStore();
+  const { project, selection, dispatch, floorId, multi } = useProjectStore();
+  if (multi.length > 0) return <MultiDeviceProperties />;
+  if (selection?.kind === 'device') return <DeviceProperties id={selection.id} />;
+  if (selection?.kind === 'assembly') return <AssemblyProperties id={selection.id} />;
   if (!selection) {
     return (
       <section className="panel">
@@ -636,71 +651,5 @@ export function PropertiesPanel() {
       }
       {selection.kind !== 'wallNode' && <button onClick={remove}>{t('action.delete')}</button>}
     </section>
-  );
-}
-
-function NumberField(props: {
-  label: string;
-  value: number;
-  onCommit: (v: number) => void;
-  testId?: string;
-}) {
-  const [v, setV] = useState(String(props.value));
-  useEffect(() => setV(String(props.value)), [props.value]);
-  const commit = () => {
-    const n = Number(v.replace(',', '.'));
-    if (Number.isFinite(n) && n !== props.value) props.onCommit(n);
-    // odmítnutou hodnotu vrátíme; přijatou přepíše efekt podle nové hodnoty modelu
-    setV(String(props.value));
-  };
-  return (
-    <label>
-      {props.label}
-      <input
-        inputMode="decimal"
-        value={v}
-        data-testid={props.testId}
-        onChange={(e) => setV(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && commit()}
-      />
-    </label>
-  );
-}
-
-function TextField(props: { label: string; value: string; onCommit: (v: string) => void }) {
-  const [v, setV] = useState(props.value);
-  useEffect(() => setV(props.value), [props.value]);
-  const commit = () => v !== props.value && props.onCommit(v);
-  return (
-    <label>
-      {props.label}
-      <input
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && commit()}
-      />
-    </label>
-  );
-}
-
-function SelectField(props: {
-  label: string;
-  value: string;
-  options: [string, string][];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <label>
-      {props.label}
-      <select value={props.value} onChange={(e) => props.onChange(e.target.value)}>
-        {props.options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }

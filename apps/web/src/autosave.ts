@@ -1,5 +1,6 @@
 import type { ImportProfile, Project } from '@ed/core';
 import { importProfileSchema, migrateProject, parseProject } from '@ed/io';
+import { type CatalogItem, catalogItemSchema } from '@ed/catalog';
 import Dexie, { type Table } from 'dexie';
 
 /** Automatické ukládání do IndexedDB (SPEC: obnovení po pádu prohlížeče). Nic neodchází mimo prohlížeč. */
@@ -15,10 +16,13 @@ class EdDb extends Dexie {
   autosave!: Table<AutosaveRow, string>;
   /** Knihovna importních profilů prohlížeče (M1b Q3). */
   importProfiles!: Table<ImportProfile, string>;
+  /** Knihovna vlastních katalogových položek prohlížeče (M2 Q4). */
+  catalogItems!: Table<CatalogItem, string>;
   constructor() {
     super('elektrodesign');
     this.version(1).stores({ autosave: 'key' });
     this.version(2).stores({ autosave: 'key', importProfiles: 'id' });
+    this.version(3).stores({ autosave: 'key', importProfiles: 'id', catalogItems: 'code' });
   }
 }
 
@@ -151,5 +155,26 @@ export async function saveProfileToLibrary(profile: ImportProfile): Promise<void
     await getDb()?.importProfiles.put(structuredClone(profile));
   } catch {
     // knihovna je jen pohodlí; kopie profilu zůstává v projektu
+  }
+}
+
+/** Vlastní katalogové položky z knihovny prohlížeče; neplatné se přeskočí. */
+export async function loadCatalogLibrary(): Promise<CatalogItem[]> {
+  try {
+    const rows = (await getDb()?.catalogItems.toArray()) ?? [];
+    return rows.flatMap((r) => {
+      const parsed = catalogItemSchema.safeParse(r);
+      return parsed.success ? [parsed.data] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCatalogLibrary(items: readonly CatalogItem[]): Promise<void> {
+  try {
+    await getDb()?.catalogItems.bulkPut(items.map((i) => structuredClone(i)));
+  } catch {
+    // knihovna je pohodlí navíc; položky zůstávají i v projektu
   }
 }

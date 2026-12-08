@@ -1,5 +1,5 @@
 import { type Id, type Point, renameProject } from '@ed/core';
-import { removeOpening, removeRoom, removeWall } from '@ed/geometry';
+import { removeDevice, removeOpening, removeRoom, removeWall, splitAssembly } from '@ed/geometry';
 import { EdcError, loadEdc, saveEdc } from '@ed/io';
 import { type ChangeEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,10 +7,14 @@ import {
   type SetAsideProject,
   debounce,
   loadAutosave,
+  loadCatalogLibrary,
   loadSetAside,
   settleSetAside,
   writeAutosave,
 } from './autosave';
+import { bomWorkbook } from './bom-export';
+import { useCatalog } from './catalog';
+import { CatalogPanel } from './editor/CatalogPanel';
 import { Editor } from './editor/Editor';
 import { FloorPanel, PropertiesPanel, ToolPanel } from './editor/Panels';
 import { ReviewPanel } from './editor/ReviewPanel';
@@ -43,6 +47,12 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
   const size = useSize(canvasBox);
+  const { catalog } = useCatalog();
+  const setLibrary = useProjectStore((s) => s.setLibrary);
+  const multi = useProjectStore((s) => s.multi);
+  useEffect(() => {
+    void loadCatalogLibrary().then(setLibrary);
+  }, [setLibrary]);
 
   const fresh = useCallback(
     () => newProject(t('project.defaultName'), t('floor.defaultName', { n: 1 })),
@@ -104,9 +114,20 @@ export function App() {
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (k === 'delete' || k === 'backspace') {
+        if (multi.length > 0) {
+          run(() =>
+            store.batch(
+              multi.map((id) => removeDevice({ id })),
+              'device.remove',
+            ),
+          );
+          return;
+        }
         if (!selection) return;
         const id = selection.id as Id;
         run(() => {
+          if (selection.kind === 'device') dispatch(removeDevice({ id }));
+          if (selection.kind === 'assembly') dispatch(splitAssembly({ id }));
           if (selection.kind === 'wall') dispatch(removeWall({ id }));
           if (selection.kind === 'opening') dispatch(removeOpening({ id }));
           if (selection.kind === 'room') dispatch(removeRoom({ id }));
@@ -118,6 +139,7 @@ export function App() {
         w: 'wall',
         o: 'opening',
         r: 'room',
+        p: 'device',
         escape: 'select',
       };
       if (map[k] && !(k === 'escape' && tool === 'wall')) setTool(map[k]!);
@@ -192,6 +214,18 @@ export function App() {
           onBlur={commitName}
           onKeyDown={(e) => e.key === 'Enter' && commitName()}
         />
+        <button
+          data-testid="export-bom"
+          onClick={() =>
+            run(() => {
+              const bytes = bomWorkbook(project, catalog, t);
+              if (!bytes) setMessage({ kind: 'info', text: t('bom.empty') });
+              else downloadBytes(bytes, `${t('bom.fileName')}.xlsx`, XLSX_MIME);
+            })
+          }
+        >
+          {t('action.exportBom')}
+        </button>
         <span className="sep" />
         <button onClick={undo} disabled={!canUndo} aria-keyshortcuts="Control+Z">
           {t('action.undo')}
@@ -205,6 +239,7 @@ export function App() {
         <aside className="sidebar">
           <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
           <ToolPanel />
+          <CatalogPanel />
         </aside>
         <div className="canvas" ref={canvasBox}>
           {ready && size && (
@@ -254,6 +289,8 @@ export function App() {
     </div>
   );
 }
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const renameProjectCmd = (name: string) => renameProject({ name });
 

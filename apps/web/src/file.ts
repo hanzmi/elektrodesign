@@ -1,6 +1,6 @@
 /** Stáhne bajty jako soubor (uložení projektu bez serveru). */
-export function downloadBytes(bytes: Uint8Array, fileName: string): void {
-  const blob = new Blob([bytes as BlobPart], { type: 'application/zip' });
+export function downloadBytes(bytes: Uint8Array, fileName: string, mime = 'application/zip'): void {
+  const blob = new Blob([bytes as BlobPart], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

@@ -1,0 +1,201 @@
+import { framePitchMm } from '@ed/catalog';
+import type { Id } from '@ed/core';
+import {
+  createAssembly,
+  removeDevice,
+  resolveDevice,
+  setDeviceFlags,
+  snapToOpening,
+  splitAssembly,
+  updateAssembly,
+  updateDevice,
+  moveDevice,
+} from '@ed/geometry';
+import { useTranslation } from 'react-i18next';
+import { useCatalog } from '../catalog';
+import { useProjectStore } from '../store';
+import { NumberField, SelectField, TextField } from './fields';
+
+/** Dosah hledání okna pro navázání prvku (mm). */
+const BIND_REACH_MM = 600;
+
+/** Vlastnosti vybraného prvku (M2): položka, výška, označení, vazba na okno, rámeček, zámek. */
+export function DeviceProperties(props: { id: Id }) {
+  const { t } = useTranslation();
+  const { project, dispatch, select } = useProjectStore();
+  const { byCode } = useCatalog();
+  const d = project.devices[props.id];
+  if (!d) return null;
+  const item = byCode.get(d.catalogCode);
+  const pl = d.placement;
+  const pose = resolveDevice(project, d)?.pose;
+
+  const bind = () => {
+    if (!pose || pl.kind !== 'wall') return;
+    const w = snapToOpening(project, d.floorId, pose, BIND_REACH_MM);
+    if (!w) {
+      useProjectStore.setState({ commandError: t('device.noWindowNear') });
+      return;
+    }
+    dispatch(
+      moveDevice({
+        id: d.id,
+        placement: { kind: 'opening', openingId: w.openingId, alongMm: w.alongMm, side: pl.side },
+      }),
+    );
+  };
+  const unbind = () => {
+    if (pl.kind !== 'opening') return;
+    const o = project.openings[pl.openingId];
+    if (!o) return;
+    dispatch(
+      moveDevice({
+        id: d.id,
+        placement: {
+          kind: 'wall',
+          wallId: o.wallId,
+          offsetMm: o.offsetMm + pl.alongMm,
+          side: pl.side,
+        },
+      }),
+    );
+  };
+
+  return (
+    <section className="panel" data-testid="properties">
+      <h3>{t('panel.selected.device')}</h3>
+      <p className="meta" data-testid="device-item">
+        {item
+          ? [item.name, item.series ?? item.manufacturer].join(' · ')
+          : t('device.unknownItem', { code: d.catalogCode })}
+      </p>
+      {d.mounting === 'wall' && pl.kind !== 'assembly' && (
+        <>
+          <NumberField
+            label={t('device.height')}
+            value={d.heightMm ?? 0}
+            testId="device-height"
+            onCommit={(v) => dispatch(updateDevice({ id: d.id, heightMm: v }))}
+          />
+          {d.heightMm === null && <p className="hint">{t('device.heightMissing')}</p>}
+        </>
+      )}
+      <TextField
+        label={t('device.label')}
+        value={d.label}
+        onCommit={(v) => dispatch(updateDevice({ id: d.id, label: v }))}
+      />
+      <p className="meta" data-testid="device-bound">
+        {t(`device.bound.${pl.kind}`)}
+      </p>
+      {pl.kind === 'wall' && (
+        <button data-testid="device-bind-opening" onClick={bind}>
+          {t('device.bindOpening')}
+        </button>
+      )}
+      {pl.kind === 'opening' && <button onClick={unbind}>{t('device.unbindOpening')}</button>}
+      {pl.kind === 'assembly' && (
+        <button onClick={() => select({ kind: 'assembly', id: pl.assemblyId })}>
+          {t('device.selectAssembly')}
+        </button>
+      )}
+      {d.reason && <p className="meta">{d.reason}</p>}
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={d.locked}
+          onChange={(e) => dispatch(setDeviceFlags({ id: d.id, locked: e.target.checked }))}
+        />
+        {t('entity.locked')}
+      </label>
+      <p className="meta">{t(`entity.origin.${d.origin}`)}</p>
+      <button onClick={() => dispatch(removeDevice({ id: d.id }))}>{t('action.delete')}</button>
+    </section>
+  );
+}
+
+/** Vlastnosti rámečku: orientace, výška, rozteč, rozložení. */
+export function AssemblyProperties(props: { id: Id }) {
+  const { t } = useTranslation();
+  const { project, dispatch } = useProjectStore();
+  const a = project.assemblies[props.id];
+  if (!a) return null;
+  return (
+    <section className="panel" data-testid="properties">
+      <h3>{t('panel.selected.assembly')}</h3>
+      <p className="meta">{t('assembly.members', { count: a.members.length })}</p>
+      <SelectField
+        label={t('assembly.orientation')}
+        value={a.orientation}
+        options={[
+          ['horizontal', t('assembly.horizontal')],
+          ['vertical', t('assembly.vertical')],
+        ]}
+        onChange={(v) =>
+          dispatch(updateAssembly({ id: a.id, orientation: v as 'horizontal' | 'vertical' }))
+        }
+      />
+      <NumberField
+        label={t('assembly.height')}
+        value={a.heightMm ?? 0}
+        testId="assembly-height"
+        onCommit={(v) => dispatch(updateAssembly({ id: a.id, heightMm: v }))}
+      />
+      <NumberField
+        label={t('assembly.pitch')}
+        value={a.pitchMm}
+        onCommit={(v) => dispatch(updateAssembly({ id: a.id, pitchMm: v }))}
+      />
+      <TextField
+        label={t('assembly.box')}
+        value={a.boxType ?? ''}
+        onCommit={(v) => dispatch(updateAssembly({ id: a.id, boxType: v || null }))}
+      />
+      <button data-testid="assembly-split" onClick={() => dispatch(splitAssembly({ id: a.id }))}>
+        {t('assembly.split')}
+      </button>
+    </section>
+  );
+}
+
+/** Výběr více prvků (Shift + klik): složení do rámečku (C5). */
+export function MultiDeviceProperties() {
+  const { t } = useTranslation();
+  const { project, dispatch, multi, select } = useProjectStore();
+  const { catalog, byCode } = useCatalog();
+  const first = project.devices[multi[0]!];
+  const item = first ? byCode.get(first.catalogCode) : undefined;
+  const series =
+    item &&
+    catalog.series.find((s) => s.manufacturer === item.manufacturer && s.name === item.series);
+  const frame = (orientation: 'horizontal' | 'vertical') => {
+    dispatch(
+      createAssembly({
+        deviceIds: multi,
+        orientation,
+        pitchMm: item ? framePitchMm(catalog, item) : 71,
+        ...(series ? { maxSlots: series.maxFrameSlots } : {}),
+        boxType: project.placementDefaults.boxType,
+      }),
+    );
+    const asm = Object.values(useProjectStore.getState().project.assemblies).find((a) =>
+      a.members.includes(multi[0]!),
+    );
+    if (asm) select({ kind: 'assembly', id: asm.id });
+  };
+  return (
+    <section className="panel" data-testid="multi">
+      <h3>{t('device.multi', { count: multi.length })}</h3>
+      <button
+        data-testid="frame-horizontal"
+        disabled={multi.length < 2}
+        onClick={() => frame('horizontal')}
+      >
+        {t('device.toFrameH')}
+      </button>
+      <button disabled={multi.length < 2} onClick={() => frame('vertical')}>
+        {t('device.toFrameV')}
+      </button>
+    </section>
+  );
+}

@@ -9,8 +9,11 @@ import {
   floorWalls,
   interiorPoint,
   lerp,
+  moveAssembly,
+  moveDevice,
   moveWall,
   moveWallNode,
+  placeDevice,
   normalize,
   perpLeft,
   occupiedOnWall,
@@ -51,7 +54,10 @@ import {
   Stage,
   Text,
 } from 'react-konva';
+import { proposeDevicePlacement } from '@ed/electrical';
+import { DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
 import { useProjectStore, userCtx } from '../store';
+import { type DeviceView, DeviceShape, floorDeviceViews } from './DeviceLayer';
 import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
 import { usePdfPage } from '../import/pdf-lazy';
 import { useImageFromBytes } from './useImage';
@@ -98,7 +104,13 @@ export function Editor(props: {
     batch,
     select,
     commandError,
+    multi,
+    toggleMulti,
   } = useProjectStore();
+  const { byCode } = useCatalog();
+  const setCommandError = (message: string) => useProjectStore.setState({ commandError: message });
+  /** Náhled prvku pod kurzorem s nástrojem Prvek. */
+  const [ghost, setGhost] = useState<DeviceView | null>(null);
   /** Rozpracovaný posun stěny tažením (kolmo k ose, mm). */
   const [dragWall, setDragWall] = useState<{ id: Id; start: Point; offsetMm: number } | null>(null);
   // náhled posunu: stejný příkaz nad kopií modelu (bez zápisu do historie)
@@ -188,6 +200,43 @@ export function Editor(props: {
   }, [tool, floorId]);
 
   const tolMm = SNAP_PX / view.scale;
+  /** Dosah přichycení prvku ke stěně: aspoň 400 mm, při oddálení víc. */
+  const deviceTolMm = Math.max(400, 3 * tolMm);
+
+  /** Vloží položku katalogu na bod (souřadnice podlaží) – klik nebo přetažení (C3). */
+  const placeAt = (local: Point, code: string | null) => {
+    const item = code ? byCode.get(code) : undefined;
+    if (!floorId || !item) return;
+    const prop = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
+    if (!prop.ok) {
+      setCommandError(t(`device.${prop.reason}`));
+      return;
+    }
+    dispatch(
+      placeDevice({
+        floorId,
+        catalogCode: item.code,
+        placement: prop.placement,
+        mounting: prop.mounting,
+        heightMm: prop.heightMm,
+      }),
+    );
+  };
+
+  /** Prvek (nebo jeho rámeček) přetažený v plánu: nová poloha podle stejných pravidel. */
+  const moveDeviceTo = (v: DeviceView, local: Point) => {
+    if (!floorId) return;
+    const asmId = v.device.placement.kind === 'assembly' ? v.device.placement.assemblyId : null;
+    const item = v.item;
+    if (!item) return;
+    const prop = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
+    if (!prop.ok) {
+      setCommandError(t(`device.${prop.reason}`));
+      return;
+    }
+    if (asmId) dispatch(moveAssembly({ id: asmId, placement: prop.placement }));
+    else dispatch(moveDevice({ id: v.device.id, placement: prop.placement }));
+  };
 
   /** Stěny, u kterých kreslíme vnitřní a venkovní kóty (jedna stěna za každý přímý běh). */
   const dimensionWalls = useMemo(() => {
@@ -337,6 +386,34 @@ export function Editor(props: {
     const s = snapAt(ptr.local, chain, undefined, e?.evt.shiftKey ?? false);
     setSnap(s);
     setCursor(s.point);
+    if (tool === 'device' && floorId) {
+      const item = settings.deviceCode ? byCode.get(settings.deviceCode) : undefined;
+      const prop = item
+        ? proposeDevicePlacement(project, floorId, item, ptr.local, deviceTolMm)
+        : null;
+      if (item && prop?.ok) {
+        const device = {
+          id: 'ghost' as Id,
+          origin: 'manual' as const,
+          locked: false,
+          floorId,
+          catalogCode: item.code,
+          placement: prop.placement,
+          mounting: prop.mounting,
+          heightMm: prop.heightMm,
+          label: '',
+          confidence: null,
+          reason: null,
+          review: null,
+        };
+        const v = floorDeviceViews(
+          { ...project, devices: { ['ghost' as Id]: device } },
+          floorId,
+          byCode,
+        )[0];
+        setGhost(v ?? null);
+      } else setGhost(null);
+    } else if (ghost) setGhost(null);
   };
 
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -421,6 +498,9 @@ export function Editor(props: {
         setRoomDraft([...roomDraft, s.point]);
         return;
       }
+      case 'device':
+        placeAt(ptr.local, settings.deviceCode);
+        return;
       case 'calibrate':
       case 'align':
         props.onPick(
@@ -459,6 +539,9 @@ export function Editor(props: {
     walls: plan.walls.length,
     openings: plan.openings.length,
     rooms: plan.rooms.rooms.length,
+    devices: floorId
+      ? Object.values(project.devices).filter((d) => d.floorId === floorId).length
+      : 0,
   })}`;
 
   return (
@@ -469,6 +552,17 @@ export function Editor(props: {
       data-ox={view.x}
       data-oy={view.y}
       onContextMenu={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const code = e.dataTransfer.getData(DEVICE_DRAG_TYPE);
+        if (!code) return;
+        e.preventDefault();
+        stageRef.current?.setPointersPositions(e.nativeEvent);
+        const ptr = pointer();
+        if (ptr) placeAt(ptr.local, code);
+      }}
     >
       <Stage
         ref={stageRef}
@@ -655,6 +749,60 @@ export function Editor(props: {
                 }}
               />
             ))}
+
+            {/* prvky (M2): značky na líci stěny, u okna, v rámečku nebo volně */}
+            {floorId &&
+              floorDeviceViews(project, floorId, byCode).map((v) => {
+                const asmId =
+                  v.device.placement.kind === 'assembly' ? v.device.placement.assemblyId : null;
+                const sel =
+                  (selection?.kind === 'device' && selection.id === v.device.id) ||
+                  (selection?.kind === 'assembly' && selection.id === asmId) ||
+                  multi.includes(v.device.id);
+                return (
+                  <DeviceShape
+                    key={v.device.id}
+                    view={v}
+                    selected={sel}
+                    px={px}
+                    showLabel={settings.showDeviceLabels}
+                    heightText={
+                      v.device.mounting === 'wall'
+                        ? t('device.heightLabel', { height: v.heightMm ?? '?' })
+                        : null
+                    }
+                    draggable={selectable && !v.device.locked}
+                    onClick={(e) => {
+                      if (!selectable) return;
+                      e.cancelBubble = true;
+                      if (e.evt.shiftKey) {
+                        // přidání do výběru pro rámeček (i dosud vybraný prvek)
+                        const cur = selection?.kind === 'device' ? selection.id : null;
+                        if (cur && multi.length === 0 && cur !== v.device.id) {
+                          toggleMulti(cur);
+                        }
+                        toggleMulti(v.device.id);
+                        return;
+                      }
+                      select({ kind: 'device', id: v.device.id });
+                    }}
+                    onDragEnd={(local) => moveDeviceTo(v, local)}
+                  />
+                );
+              })}
+            {tool === 'device' && ghost && (
+              <DeviceShape
+                view={ghost}
+                selected={false}
+                px={px}
+                showLabel={false}
+                heightText={null}
+                draggable={false}
+                ghost
+                onClick={() => undefined}
+                onDragEnd={() => undefined}
+              />
+            )}
 
             {/* úchyty na krajích otvorů pro změnu šířky (jen ve výběru) */}
             {selectable &&
