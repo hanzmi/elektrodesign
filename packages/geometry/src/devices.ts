@@ -169,3 +169,42 @@ export function freezePlacement(project: Project, pl: AnchorPlacement): AnchorPl
   const pose = resolvePlacement(project, pl);
   return pose ? { kind: 'free', x: pose.x, y: pose.y, rotationDeg: pose.rotationDeg } : null;
 }
+
+/** Místo v rámečku (nebo samostatný prvek) pro slučování přetažením. */
+export interface FrameSlot {
+  deviceId: Id;
+  /** Rámeček, jehož je prvek členem; null = samostatný prvek. */
+  assemblyId: Id | null;
+  /** Pořadí v rámečku (u samostatného 0). */
+  index: number;
+  /** Střed značky v půdorysu. */
+  center: Vec2;
+  /** Směr rostoucího pořadí (jednotkový). */
+  axis: Vec2;
+}
+
+/**
+ * Kam se přetažený prvek přidá: nejbližší místo v dosahu, před něj nebo za něj podle strany
+ * na ose rámečku. `index` je pořadí v rámečku bez taženého prvku (`exclude`).
+ */
+export function findFrameJoin(
+  slots: readonly FrameSlot[],
+  p: Vec2,
+  radiusMm: number,
+  exclude?: Id,
+): { targetId: Id; index: number } | null {
+  const own = slots.find((s) => s.deviceId === exclude);
+  let best: { s: FrameSlot; d: number } | null = null;
+  for (const s of slots) {
+    if (s.deviceId === exclude) continue;
+    const d = distance(p, s.center);
+    if (d <= radiusMm && (!best || d < best.d)) best = { s, d };
+  }
+  if (!best) return null;
+  const { s } = best;
+  let index = s.index + (dot(sub(p, s.center), s.axis) > 0 ? 1 : 0);
+  if (own && own.assemblyId !== null && own.assemblyId === s.assemblyId && own.index < index) {
+    index -= 1;
+  }
+  return { targetId: s.assemblyId ?? s.deviceId, index };
+}

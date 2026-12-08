@@ -13,7 +13,7 @@ import {
   defineCommand,
 } from '@ed/core';
 import type { Draft } from 'immer';
-import { memberPose, resolveDevice, resolvePlacement, sideNormal } from './devices';
+import { alongOf, memberPose, resolveDevice, resolvePlacement, sideNormal } from './devices';
 import { floorWalls } from './plan';
 import { pointInPolygon } from './polygon';
 import { detectRooms } from './rooms';
@@ -107,10 +107,9 @@ export const moveDevice = defineCommand<{ id: Id; placement: AnchorPlacement }>(
   'device.move',
   (d, { id, placement }, ctx) => {
     const v = deviceOf(d, id);
-    if (v.placement.kind === 'assembly') {
-      throw new CommandError('Prvek je v rámečku – posuňte rámeček nebo ho z rámečku vyjměte.');
-    }
     checkAnchor(d, v.floorId, placement);
+    // člen rámečku se posunem z rámečku vyjme (ostatní zůstanou na místě)
+    detachMember(d, v);
     v.placement = structuredClone(placement);
     touch(v, ctx);
   },
@@ -133,13 +132,7 @@ export const updateDevice = defineCommand<{
 
 /** Smazání prvku; rámeček s jediným zbylým členem se rozpustí. */
 export const removeDevice = defineCommand<{ id: Id }>('device.remove', (d, { id }) => {
-  const v = deviceOf(d, id);
-  if (v.placement.kind === 'assembly') {
-    const a = assemblyOf(d, v.placement.assemblyId);
-    // poslední zbylý člen zůstane tam, kde byl; jinak se rámeček zkrátí kolem středu
-    if (a.members.length <= 2) dissolve(d, a);
-    else a.members = a.members.filter((m) => m !== id);
-  }
+  detachMember(d, deviceOf(d, id));
   delete d.devices[id];
 });
 
@@ -173,16 +166,71 @@ function memberAnchor(d: D, a: Draft<Assembly>, index: number): AnchorPlacement 
   return { kind: 'free', x: pose.x, y: pose.y, rotationDeg: pose.rotationDeg };
 }
 
+function memberHeight(a: Draft<Assembly>, index: number): number | null {
+  if (a.orientation !== 'vertical' || a.heightMm === null) return a.heightMm;
+  return a.heightMm - (index - (a.members.length - 1) / 2) * a.pitchMm;
+}
+
 function dissolve(d: D, a: Draft<Assembly>): void {
   a.members.forEach((m, i) => {
     const v = d.devices[m];
     if (!v) return;
     v.placement = memberAnchor(d, a, i);
-    if (a.orientation === 'vertical' && a.heightMm !== null) {
-      v.heightMm = a.heightMm - (i - (a.members.length - 1) / 2) * a.pitchMm;
-    } else v.heightMm = a.heightMm;
+    v.heightMm = memberHeight(a, i);
   });
   delete d.assemblies[a.id];
+}
+
+/** Poloha a výška člena jako samostatného prvku (pro udržení na místě při změně rámečku). */
+type MemberState = { pl: AnchorPlacement; h: number | null };
+const memberState = (d: D, a: Draft<Assembly>, index: number): MemberState => ({
+  pl: memberAnchor(d, a, index),
+  h: memberHeight(a, index),
+});
+
+/** Nastaví kotvu (a výšku) rámečku tak, aby člen na pozici `index` byl ve stavu `st`. */
+function reanchor(d: D, a: Draft<Assembly>, index: number, st: MemberState): void {
+  const k = index - (a.members.length - 1) / 2;
+  if (a.orientation === 'vertical') {
+    a.placement = { ...st.pl };
+    a.heightMm = st.h === null ? null : st.h + k * a.pitchMm;
+    return;
+  }
+  a.heightMm = st.h;
+  const shift = k * a.pitchMm;
+  const pl = st.pl;
+  if (pl.kind === 'wall' || pl.kind === 'opening') {
+    const sign = pl.side === 'left' ? -1 : 1;
+    a.placement =
+      pl.kind === 'wall'
+        ? { ...pl, offsetMm: pl.offsetMm - sign * shift }
+        : { ...pl, alongMm: pl.alongMm - sign * shift };
+    return;
+  }
+  const c = sub(pl, scale(alongOf(pl.rotationDeg), shift));
+  a.placement = { kind: 'free', x: c.x, y: c.y, rotationDeg: pl.rotationDeg };
+}
+
+/**
+ * Vyjme prvek z rámečku a nechá ho na jeho místě. Zbylí členové zůstanou na místě (první
+ * zbylý drží polohu, za vyjmutým se mezera zavře); s jediným zbylým se rámeček rozpustí.
+ */
+function detachMember(d: D, v: Draft<Device>): void {
+  if (v.placement.kind !== 'assembly') return;
+  const a = assemblyOf(d, v.placement.assemblyId);
+  if (a.members.length <= 2) {
+    dissolve(d, a);
+    return;
+  }
+  const i = a.members.indexOf(v.id);
+  const ref = i === 0 ? 1 : 0;
+  const refId = a.members[ref]!;
+  const st = memberState(d, a, ref);
+  const own = memberState(d, a, i);
+  a.members = a.members.filter((m) => m !== v.id);
+  reanchor(d, a, a.members.indexOf(refId), st);
+  v.placement = own.pl;
+  v.heightMm = own.h;
 }
 
 export interface CreateAssemblyPayload {
@@ -295,6 +343,80 @@ export const updateAssembly = defineCommand<{
 /** Rozloží rámeček: prvky zůstanou na svých místech jako samostatné. */
 export const splitAssembly = defineCommand<{ id: Id }>('assembly.split', (d, { id }) => {
   dissolve(d, assemblyOf(d, id));
+});
+
+/**
+ * Přidá prvek do rámečku přetažením (jako v plánovačích výrobců): cílem je samostatný prvek na
+ * stěně (vznikne 2× rámeček) nebo rámeček či jeho člen. `index` je pořadí v cílovém rámečku
+ * bez přidávaného prvku (0 = před první). Stávající prvky zůstanou na místě; prvek z jiného
+ * rámečku se z něj vyjme, v rámci stejného rámečku se jen přeřadí.
+ */
+export const joinFrame = defineCommand<{
+  deviceId: Id;
+  targetId: Id;
+  index: number;
+  /** Rozteč nového rámečku (u existujícího se nemění). */
+  pitchMm: number;
+  /** Orientace nového rámečku (výchozí vodorovně). */
+  orientation?: Assembly['orientation'];
+  maxSlots?: number;
+}>('assembly.join', (d, p, ctx) => {
+  const v = deviceOf(d, p.deviceId);
+  const target = d.assemblies[p.targetId];
+  const tDev = target ? null : deviceOf(d, p.targetId);
+  const a =
+    target ??
+    (tDev!.placement.kind === 'assembly' ? assemblyOf(d, tDev!.placement.assemblyId) : null);
+  if (tDev?.id === v.id) throw new CommandError('Prvek nelze přidat sám k sobě.');
+  const floorId = a ? a.floorId : tDev!.floorId;
+  if (floorId !== v.floorId) throw new CommandError('Rámeček musí být na jednom podlaží.');
+  const max = p.maxSlots ?? 5;
+
+  if (a) {
+    if (v.placement.kind === 'assembly' && v.placement.assemblyId === a.id) {
+      // přeřazení: počet ani kotva se nemění
+      const rest = a.members.filter((m) => m !== v.id);
+      rest.splice(Math.max(0, Math.min(p.index, rest.length)), 0, v.id);
+      a.members = rest;
+    } else {
+      if (a.members.length + 1 > max) throw new CommandError('Do rámečku se tolik prvků nevejde.');
+      detachMember(d, v);
+      const refId = a.members[0]!;
+      const st = memberState(d, a, 0);
+      a.members.splice(Math.max(0, Math.min(p.index, a.members.length)), 0, v.id);
+      reanchor(d, a, a.members.indexOf(refId), st);
+      v.placement = { kind: 'assembly', assemblyId: a.id };
+    }
+    if (ctx.actor === 'user') a.origin = 'manual';
+    touch(v, ctx);
+    return;
+  }
+
+  const t = tDev!;
+  if (t.placement.kind !== 'wall') throw new CommandError('Rámeček lze složit jen na stěně.');
+  if (max < 2) throw new CommandError('Do rámečku se tolik prvků nevejde.');
+  if (!(p.pitchMm > 0)) throw new CommandError('Rozteč rámečku musí být kladná.');
+  detachMember(d, v);
+  const st: MemberState = { pl: { ...t.placement }, h: t.heightMm };
+  const id = ctx.ids.next();
+  const asm: Draft<Assembly> = {
+    id,
+    origin: originFor(ctx),
+    locked: false,
+    floorId,
+    placement: st.pl,
+    orientation: p.orientation ?? 'horizontal',
+    members: p.index <= 0 ? [v.id, t.id] : [t.id, v.id],
+    heightMm: t.heightMm,
+    pitchMm: p.pitchMm,
+    boxType: null,
+  };
+  d.assemblies[id] = asm;
+  reanchor(d, d.assemblies[id]!, p.index <= 0 ? 1 : 0, st);
+  for (const m of [t, v]) {
+    m.placement = { kind: 'assembly', assemblyId: id };
+    touch(m, ctx);
+  }
 });
 
 // ---------------------------------------------------------------- žaluzie z oken

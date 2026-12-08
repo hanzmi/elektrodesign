@@ -26,6 +26,7 @@ import {
 } from './commands';
 import {
   createAssembly,
+  joinFrame,
   moveAssembly,
   moveDevice,
   placeDevice,
@@ -35,7 +36,7 @@ import {
   splitAssembly,
   updateAssembly,
 } from './device-commands';
-import { resolveDevice, snapToOpening, snapToWallFace } from './devices';
+import { findFrameJoin, resolveDevice, snapToOpening, snapToWallFace } from './devices';
 
 function setup() {
   const ids = createSeededIdGenerator(21);
@@ -266,7 +267,7 @@ describe('C5: rámečky', () => {
     expect(pose(s.p, a)).toMatchObject({ x: 1086, y: 100, h: 300 });
   });
 
-  it('rámeček se posouvá jako celek; člen sám posunout nejde', () => {
+  it('rámeček se posouvá jako celek', () => {
     const s = setup();
     const a = socketOnTop(s, 1000);
     const b = socketOnTop(s, 1100);
@@ -279,9 +280,6 @@ describe('C5: rámečky', () => {
       }),
     );
     expect(pose(s.p, a).x).toBe(1965);
-    expect(() =>
-      s.run(moveDevice({ id: a, placement: { kind: 'free', x: 0, y: 0, rotationDeg: 0 } })),
-    ).toThrow(CommandError);
   });
 
   it('svislý rámeček: stejné místo, výšky shora dolů', () => {
@@ -303,13 +301,14 @@ describe('C5: rámečky', () => {
     const before = ids.map((id) => pose(s.p, id));
     s.run(removeDevice({ id: ids[1]! }));
     expect(before.map((b) => b.x)).toEqual([1029, 1100, 1171]);
-    // dva zbylí členové: rámeček se zkrátí kolem středu
+    // dva zbylí členové: první zůstane na místě, další se přisune
     expect(s.p.assemblies[asmId]!.members).toEqual([ids[0], ids[2]]);
-    expect(pose(s.p, ids[0]!).x).toBe(1065);
+    expect(pose(s.p, ids[0]!).x).toBe(1029);
+    expect(pose(s.p, ids[2]!).x).toBe(1100);
     s.run(splitAssembly({ id: asmId }));
     expect(s.p.assemblies).toEqual({});
-    expect(pose(s.p, ids[0]!)).toMatchObject({ x: 1065, y: 100 });
-    expect(pose(s.p, ids[2]!)).toMatchObject({ x: 1136, y: 100 });
+    expect(pose(s.p, ids[0]!)).toMatchObject({ x: 1029, y: 100 });
+    expect(pose(s.p, ids[2]!)).toMatchObject({ x: 1100, y: 100 });
 
     const many = [1, 2, 3, 4, 5, 6].map((k) => socketOnTop(s, 500 + k * 10));
     expect(() =>
@@ -331,6 +330,170 @@ describe('C5: rámečky', () => {
     s.run(removeDevice({ id: a }));
     expect(s.p.assemblies).toEqual({});
     expect(s.p.devices[b]!.placement).toMatchObject({ kind: 'wall', offsetMm: 1085.5 });
+  });
+});
+
+describe('slučování do rámečku přetažením', () => {
+  const asmOf = (p: Project, id: Id) => {
+    const pl = p.devices[id]!.placement;
+    return pl.kind === 'assembly' ? p.assemblies[pl.assemblyId]! : null;
+  };
+
+  it('prvek vpravo od samostatné zásuvky: vznikne 2× rámeček, zásuvka zůstane na místě', () => {
+    const s = setup();
+    const a = socketOnTop(s, 1000);
+    const b = socketOnTop(s, 2000);
+    s.run(joinFrame({ deviceId: b, targetId: a, index: 1, pitchMm: 71 }));
+    const asm = asmOf(s.p, a)!;
+    expect(asm).toMatchObject({ members: [a, b], orientation: 'horizontal', heightMm: 300 });
+    expect(asmOf(s.p, b)).toBe(asm);
+    expect(pose(s.p, a)).toMatchObject({ x: 1000, y: 100, h: 300 });
+    expect(pose(s.p, b)).toMatchObject({ x: 1071, y: 100, h: 300 });
+    expect(s.p.devices[b]).toMatchObject({ origin: 'manual' });
+  });
+
+  it('vlevo od zásuvky (index 0) se nový prvek přidá před ni', () => {
+    const s = setup();
+    const a = socketOnTop(s, 1000);
+    const b = socketOnTop(s, 2000);
+    s.run(joinFrame({ deviceId: b, targetId: a, index: 0, pitchMm: 71 }));
+    expect(asmOf(s.p, a)!.members).toEqual([b, a]);
+    expect(pose(s.p, a).x).toBe(1000);
+    expect(pose(s.p, b).x).toBe(929);
+  });
+
+  it('do existujícího rámečku doprostřed; stávající první člen zůstane na místě', () => {
+    const s = setup();
+    const a = socketOnTop(s, 1000);
+    const b = socketOnTop(s, 2000);
+    const c = socketOnTop(s, 3000);
+    s.run(joinFrame({ deviceId: b, targetId: a, index: 1, pitchMm: 71 }));
+    const asmId = asmOf(s.p, a)!.id;
+    // cílem může být rámeček i jeho člen
+    s.run(joinFrame({ deviceId: c, targetId: b, index: 1, pitchMm: 71 }));
+    expect(s.p.assemblies[asmId]!.members).toEqual([a, c, b]);
+    expect([a, c, b].map((id) => pose(s.p, id).x)).toEqual([1000, 1071, 1142]);
+  });
+
+  it('přeřazení uvnitř rámečku nemění jeho polohu', () => {
+    const s = setup();
+    const ids = [1000, 2000, 3000].map((o) => socketOnTop(s, o));
+    s.run(joinFrame({ deviceId: ids[1]!, targetId: ids[0]!, index: 1, pitchMm: 71 }));
+    s.run(joinFrame({ deviceId: ids[2]!, targetId: ids[0]!, index: 2, pitchMm: 71 }));
+    const asmId = asmOf(s.p, ids[0]!)!.id;
+    const xs = ids.map((id) => pose(s.p, id).x);
+    // poslední člen na začátek (index v pořadí bez něj)
+    s.run(joinFrame({ deviceId: ids[2]!, targetId: asmId, index: 0, pitchMm: 71 }));
+    expect(s.p.assemblies[asmId]!.members).toEqual([ids[2], ids[0], ids[1]]);
+    expect([ids[2], ids[0], ids[1]].map((id) => pose(s.p, id!).x)).toEqual(xs);
+  });
+
+  it('prvek z jiného rámečku: starý se zkrátí nebo rozpustí, jeho prvky zůstanou na místě', () => {
+    const s = setup();
+    const a = socketOnTop(s, 1000);
+    const b = socketOnTop(s, 1500);
+    const c = socketOnTop(s, 3000);
+    s.run(joinFrame({ deviceId: b, targetId: a, index: 1, pitchMm: 71 }));
+    const xa = pose(s.p, a).x;
+    s.run(joinFrame({ deviceId: b, targetId: c, index: 1, pitchMm: 71 }));
+    expect(Object.keys(s.p.assemblies)).toHaveLength(1);
+    expect(s.p.devices[a]!.placement).toMatchObject({ kind: 'wall' });
+    expect(pose(s.p, a).x).toBe(xa);
+    expect(asmOf(s.p, c)!.members).toEqual([c, b]);
+    expect(pose(s.p, c).x).toBe(3000);
+  });
+
+  it('vytažení člena ven (posun) ho z rámečku vyjme, ostatní zůstanou', () => {
+    const s = setup();
+    const ids = [1000, 2000, 3000].map((o) => socketOnTop(s, o));
+    s.run(joinFrame({ deviceId: ids[1]!, targetId: ids[0]!, index: 1, pitchMm: 71 }));
+    s.run(joinFrame({ deviceId: ids[2]!, targetId: ids[0]!, index: 2, pitchMm: 71 }));
+    const asmId = asmOf(s.p, ids[0]!)!.id;
+    const wall = { kind: 'wall' as const, wallId: s.top().id, side: 'right' as const };
+    s.run(moveDevice({ id: ids[0]!, placement: { ...wall, offsetMm: 2500 } }));
+    expect(s.p.assemblies[asmId]!.members).toEqual([ids[1], ids[2]]);
+    expect(pose(s.p, ids[0]!)).toMatchObject({ x: 2500, h: 300 });
+    expect(pose(s.p, ids[1]!).x).toBe(1071);
+    expect(pose(s.p, ids[2]!).x).toBe(1142);
+    // poslední dvojice: rámeček se rozpustí, zbylý prvek zůstane
+    s.run(moveDevice({ id: ids[2]!, placement: { ...wall, offsetMm: 3500 } }));
+    expect(s.p.assemblies).toEqual({});
+    expect(pose(s.p, ids[1]!)).toMatchObject({ x: 1071, h: 300 });
+    expect(pose(s.p, ids[2]!).x).toBe(3500);
+  });
+
+  it('svislý rámeček: přidaný prvek nepohne výškami stávajících', () => {
+    const s = setup();
+    const a = socketOnTop(s, 1000);
+    const b = socketOnTop(s, 2000);
+    const c = socketOnTop(s, 3000);
+    s.run(joinFrame({ deviceId: b, targetId: a, index: 1, pitchMm: 71, orientation: 'vertical' }));
+    expect(pose(s.p, a)).toMatchObject({ x: 1000, h: 300 });
+    expect(pose(s.p, b)).toMatchObject({ x: 1000, h: 229 });
+    s.run(joinFrame({ deviceId: c, targetId: a, index: 0, pitchMm: 71 }));
+    expect(asmOf(s.p, a)!.orientation).toBe('vertical');
+    expect([c, a, b].map((id) => pose(s.p, id).h)).toEqual([371, 300, 229]);
+  });
+
+  it('plný rámeček, prvek mimo stěnu, jiné podlaží nebo sám na sebe se odmítne', () => {
+    const s = setup();
+    const ids = [1000, 1500, 2000].map((o) => socketOnTop(s, o));
+    s.run(joinFrame({ deviceId: ids[1]!, targetId: ids[0]!, index: 1, pitchMm: 71 }));
+    expect(() =>
+      s.run(
+        joinFrame({ deviceId: ids[2]!, targetId: ids[0]!, index: 2, pitchMm: 71, maxSlots: 2 }),
+      ),
+    ).toThrow('nevejde');
+    expect(() =>
+      s.run(joinFrame({ deviceId: ids[2]!, targetId: ids[2]!, index: 0, pitchMm: 71 })),
+    ).toThrow(CommandError);
+    s.run(
+      placeDevice({
+        floorId: s.floorId,
+        catalogCode: 'SV-1',
+        placement: { kind: 'free', x: 2000, y: 1500, rotationDeg: 0 },
+        mounting: 'ceiling',
+        heightMm: null,
+      }),
+    );
+    const lamp = lastId(s.p, 'devices');
+    expect(() =>
+      s.run(joinFrame({ deviceId: ids[2]!, targetId: lamp, index: 1, pitchMm: 71 })),
+    ).toThrow('stěn');
+    expect(s.p.devices[ids[2]!]!.placement.kind).toBe('wall');
+  });
+
+  it('jedno zpět vrátí sloučení', () => {
+    const s = setup();
+    const a = socketOnTop(s, 1000);
+    const b = socketOnTop(s, 2000);
+    const h = new History(s.p);
+    h.execute(joinFrame({ deviceId: b, targetId: a, index: 1, pitchMm: 71 }), s.user);
+    const back = h.undo()!;
+    expect(back.assemblies).toEqual({});
+    expect(back.devices[b]!.placement).toMatchObject({ kind: 'wall', offsetMm: 2000 });
+  });
+
+  it('findFrameJoin: nejbližší místo v dosahu, strana podle osy, bez taženého prvku', () => {
+    const axis = { x: 1, y: 0 };
+    const slots = [
+      { deviceId: 'a' as Id, assemblyId: 'F' as Id, index: 0, center: { x: 0, y: 0 }, axis },
+      { deviceId: 'b' as Id, assemblyId: 'F' as Id, index: 1, center: { x: 240, y: 0 }, axis },
+      { deviceId: 'c' as Id, assemblyId: null, index: 0, center: { x: 2000, y: 0 }, axis },
+    ];
+    expect(findFrameJoin(slots, { x: 260, y: 30 }, 200)).toEqual({ targetId: 'F', index: 2 });
+    expect(findFrameJoin(slots, { x: 200, y: 0 }, 200)).toEqual({ targetId: 'F', index: 1 });
+    expect(findFrameJoin(slots, { x: 1950, y: 0 }, 200)).toEqual({ targetId: 'c', index: 0 });
+    expect(findFrameJoin(slots, { x: 1000, y: 0 }, 200)).toBeNull();
+    // tažený člen se nepočítá a indexy za ním se posunou
+    expect(findFrameJoin(slots, { x: 260, y: 0 }, 200, 'a' as Id)).toEqual({
+      targetId: 'F',
+      index: 1,
+    });
+    expect(findFrameJoin(slots, { x: 10, y: 0 }, 250, 'a' as Id)).toEqual({
+      targetId: 'F',
+      index: 0,
+    });
   });
 });
 
