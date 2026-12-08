@@ -1,0 +1,455 @@
+import {
+  type CommandContext,
+  type Floor,
+  type Id,
+  type Opening,
+  type OpeningKind,
+  type Origin,
+  type Point,
+  type Project,
+  type Room,
+  type RoomBoundary,
+  type RoomType,
+  type Underlay,
+  type Wall,
+  type WallLayer,
+  type WallType,
+  CommandError,
+  defineCommand,
+} from '@ed/core';
+import { type Draft, current } from 'immer';
+import { floorWalls } from './plan';
+import { pointInPolygon } from './polygon';
+import { detectRooms, roomAt } from './rooms';
+import { interiorPoint } from './interior';
+import { cross, distance, lerp, normalize, sub } from './vec2';
+
+/** Příkazy půdorysu. Ruční úprava (actor=user) entitu přepne na origin=manual (M1 Q7). */
+
+type D = Draft<Project>;
+
+const originFor = (ctx: CommandContext, explicit?: Origin): Origin =>
+  explicit ?? (ctx.actor === 'automation' ? 'auto' : 'manual');
+
+const touch = (entity: { origin: Origin }, ctx: CommandContext) => {
+  if (ctx.actor === 'user') entity.origin = 'manual';
+};
+
+function floorOf(d: D, floorId: Id): Draft<Floor> {
+  const f = d.floors[floorId];
+  if (!f) throw new CommandError(`Podlaží ${floorId} neexistuje.`);
+  return f;
+}
+
+function wallOf(d: D, id: Id): Draft<Wall> {
+  const w = d.walls[id];
+  if (!w) throw new CommandError(`Stěna ${id} neexistuje.`);
+  return w;
+}
+
+function wallLength(d: D, w: Draft<Wall>): number {
+  const a = d.wallNodes[w.startNode]!;
+  const b = d.wallNodes[w.endNode]!;
+  return distance(a, b);
+}
+
+function addNode(d: D, ctx: CommandContext, floorId: Id, p: Point, origin?: Origin): Id {
+  const id = ctx.ids.next();
+  d.wallNodes[id] = { id, origin: originFor(ctx, origin), locked: false, floorId, x: p.x, y: p.y };
+  return id;
+}
+
+/** Rozdělí stěnu v parametru t (0..1); otvory přejdou na tu část, kam padne jejich střed. */
+function splitWallAt(d: D, ctx: CommandContext, wallId: Id, t: number): Id {
+  const w = wallOf(d, wallId);
+  if (!(t > 0 && t < 1)) throw new CommandError('Stěnu lze rozdělit jen uvnitř její délky.');
+  const a = d.wallNodes[w.startNode]!;
+  const b = d.wallNodes[w.endNode]!;
+  const len = distance(a, b);
+  const nodeId = addNode(d, ctx, w.floorId, lerp(a, b, t), w.origin);
+  const newId = ctx.ids.next();
+  const cut = len * t;
+  d.walls[newId] = {
+    ...structuredClone(current(w)),
+    id: newId,
+    startNode: nodeId,
+    endNode: w.endNode,
+  };
+  w.endNode = nodeId;
+  for (const o of Object.values(d.openings)) {
+    if (o.wallId !== wallId || o.offsetMm <= cut) continue;
+    o.wallId = newId;
+    o.offsetMm -= cut;
+  }
+  return nodeId;
+}
+
+function removeOrphanNodes(d: D, candidates: Iterable<Id>): void {
+  const used = new Set<Id>();
+  for (const w of Object.values(d.walls)) {
+    used.add(w.startNode);
+    used.add(w.endNode);
+  }
+  for (const n of candidates) if (!used.has(n)) delete d.wallNodes[n];
+}
+
+// ---------------------------------------------------------------- stěny
+
+/** Bod lomené čáry: nový bod, existující uzel, nebo místo na stěně (vznikne T-styk). */
+export type PolylinePoint = Point | { nodeId: Id } | { wallId: Id; t: number };
+
+export interface AddWallsPayload {
+  floorId: Id;
+  points: PolylinePoint[];
+  closed?: boolean;
+  thicknessMm: number;
+  heightMm?: number;
+  type?: WallType;
+  layers?: WallLayer[];
+  origin?: Origin;
+  confidence?: number | null;
+  reason?: string | null;
+}
+
+export const addWalls = defineCommand<AddWallsPayload>('wall.addPolyline', (d, p, ctx) => {
+  const floor = floorOf(d, p.floorId);
+  if (p.points.length < 2) throw new CommandError('Stěna potřebuje aspoň dva body.');
+  if (!(p.thicknessMm > 0)) throw new CommandError('Tloušťka stěny musí být kladná.');
+  const nodes = p.points.map((pt): Id => {
+    if ('nodeId' in pt) {
+      if (d.wallNodes[pt.nodeId]?.floorId !== p.floorId)
+        throw new CommandError(`Uzel ${pt.nodeId} není na podlaží.`);
+      return pt.nodeId;
+    }
+    if ('wallId' in pt) {
+      const w = wallOf(d, pt.wallId);
+      if (w.floorId !== p.floorId) throw new CommandError(`Stěna ${pt.wallId} není na podlaží.`);
+      if (pt.t <= 0) return w.startNode;
+      if (pt.t >= 1) return w.endNode;
+      return splitWallAt(d, ctx, pt.wallId, pt.t);
+    }
+    return addNode(d, ctx, p.floorId, pt, p.origin);
+  });
+  if (p.closed && nodes.length > 2) nodes.push(nodes[0]!);
+  const layers = p.layers ?? [];
+  if (
+    layers.length &&
+    Math.abs(layers.reduce((s, l) => s + l.thicknessMm, 0) - p.thicknessMm) > 0.5
+  ) {
+    throw new CommandError('Součet vrstev neodpovídá tloušťce stěny.');
+  }
+  for (let i = 0; i + 1 < nodes.length; i++) {
+    const [s, e] = [nodes[i]!, nodes[i + 1]!];
+    if (s === e || distance(d.wallNodes[s]!, d.wallNodes[e]!) < 1) continue;
+    const duplicate = Object.values(d.walls).some(
+      (w) => (w.startNode === s && w.endNode === e) || (w.startNode === e && w.endNode === s),
+    );
+    if (duplicate) continue;
+    const id = ctx.ids.next();
+    d.walls[id] = {
+      id,
+      origin: originFor(ctx, p.origin),
+      locked: false,
+      floorId: p.floorId,
+      startNode: s,
+      endNode: e,
+      thicknessMm: p.thicknessMm,
+      heightMm: p.heightMm ?? floor.clearHeightMm,
+      type: p.type ?? 'partition',
+      layers: structuredClone(layers),
+      confidence: p.confidence ?? null,
+      reason: p.reason ?? null,
+    };
+  }
+});
+
+export const moveWallNode = defineCommand<{ id: Id; x: number; y: number }>(
+  'wallNode.move',
+  (d, { id, x, y }, ctx) => {
+    const n = d.wallNodes[id];
+    if (!n) throw new CommandError(`Uzel ${id} neexistuje.`);
+    n.x = x;
+    n.y = y;
+    touch(n, ctx);
+  },
+);
+
+export const updateWall = defineCommand<{
+  id: Id;
+  thicknessMm?: number;
+  heightMm?: number;
+  type?: WallType;
+  layers?: WallLayer[];
+}>('wall.update', (d, { id, ...c }, ctx) => {
+  const w = wallOf(d, id);
+  if (c.thicknessMm !== undefined) {
+    if (!(c.thicknessMm > 0)) throw new CommandError('Tloušťka stěny musí být kladná.');
+    w.thicknessMm = c.thicknessMm;
+  }
+  if (c.heightMm !== undefined) w.heightMm = c.heightMm;
+  if (c.type !== undefined) w.type = c.type;
+  if (c.layers !== undefined) w.layers = structuredClone(c.layers);
+  if (
+    w.layers.length &&
+    Math.abs(w.layers.reduce((s, l) => s + l.thicknessMm, 0) - w.thicknessMm) > 0.5
+  ) {
+    throw new CommandError('Součet vrstev neodpovídá tloušťce stěny.');
+  }
+  touch(w, ctx);
+});
+
+export const removeWall = defineCommand<{ id: Id }>('wall.remove', (d, { id }) => {
+  const w = wallOf(d, id);
+  for (const o of Object.values(d.openings)) if (o.wallId === id) delete d.openings[o.id];
+  delete d.walls[id];
+  removeOrphanNodes(d, [w.startNode, w.endNode]);
+});
+
+export const splitWall = defineCommand<{ id: Id; t: number }>('wall.split', (d, { id, t }, ctx) => {
+  splitWallAt(d, ctx, id, t);
+});
+
+/** Spojí dvě navazující stěny ve stejném směru a se stejnými vlastnostmi přes uzel stupně 2. */
+export const joinWalls = defineCommand<{ nodeId: Id }>('wall.join', (d, { nodeId }, ctx) => {
+  const ws = Object.values(d.walls).filter((w) => w.startNode === nodeId || w.endNode === nodeId);
+  if (ws.length !== 2) throw new CommandError('Spojit lze jen dvě stěny v uzlu.');
+  const [a, b] = ws as [Draft<Wall>, Draft<Wall>];
+  if (a.thicknessMm !== b.thicknessMm || a.type !== b.type)
+    throw new CommandError('Stěny mají různou tloušťku nebo typ.');
+  const farA = a.startNode === nodeId ? a.endNode : a.startNode;
+  const farB = b.startNode === nodeId ? b.endNode : b.startNode;
+  const n = d.wallNodes[nodeId]!;
+  const pa = d.wallNodes[farA]!;
+  const pb = d.wallNodes[farB]!;
+  if (Math.abs(cross(normalize(sub(n, pa)), normalize(sub(pb, n)))) > 1e-6) {
+    throw new CommandError('Stěny neleží v jedné přímce.');
+  }
+  // a: farA → nodeId, prodloužit na farB; otvory z b přepočítat
+  const lenA = distance(pa, n);
+  const aStartsAtFar = a.startNode === farA;
+  const flipA = (o: Draft<Opening>) => (aStartsAtFar ? o.offsetMm : lenA - o.offsetMm);
+  for (const o of Object.values(d.openings)) {
+    if (o.wallId === a.id) o.offsetMm = flipA(o);
+    if (o.wallId === b.id) {
+      o.offsetMm = lenA + (b.startNode === nodeId ? o.offsetMm : distance(n, pb) - o.offsetMm);
+      o.wallId = a.id;
+    }
+  }
+  a.startNode = farA;
+  a.endNode = farB;
+  delete d.walls[b.id];
+  delete d.wallNodes[nodeId];
+  touch(a, ctx);
+});
+
+// ---------------------------------------------------------------- otvory
+
+const OPENING_DEFAULTS: Record<OpeningKind, { widthMm: number; heightMm: number; sillMm: number }> =
+  {
+    door: { widthMm: 900, heightMm: 2020, sillMm: 0 },
+    window: { widthMm: 1200, heightMm: 1500, sillMm: 900 },
+    gate: { widthMm: 2500, heightMm: 2250, sillMm: 0 },
+    passage: { widthMm: 900, heightMm: 2020, sillMm: 0 },
+  };
+
+function checkOpeningFits(d: D, wallId: Id, offsetMm: number, widthMm: number): void {
+  const len = wallLength(d, wallOf(d, wallId));
+  if (!(widthMm > 0)) throw new CommandError('Šířka otvoru musí být kladná.');
+  if (offsetMm - widthMm / 2 < -0.5 || offsetMm + widthMm / 2 > len + 0.5) {
+    throw new CommandError('Otvor přesahuje délku stěny.');
+  }
+}
+
+export interface AddOpeningPayload {
+  wallId: Id;
+  kind: OpeningKind;
+  offsetMm: number;
+  widthMm?: number;
+  heightMm?: number;
+  sillMm?: number;
+  swing?: Opening['swing'];
+  code?: string | null;
+  blindCode?: string | null;
+  origin?: Origin;
+  confidence?: number | null;
+  reason?: string | null;
+  id?: Id;
+}
+
+export const addOpening = defineCommand<AddOpeningPayload>('opening.add', (d, p, ctx) => {
+  const def = OPENING_DEFAULTS[p.kind];
+  const widthMm = p.widthMm ?? def.widthMm;
+  checkOpeningFits(d, p.wallId, p.offsetMm, widthMm);
+  const id = p.id ?? ctx.ids.next();
+  d.openings[id] = {
+    id,
+    origin: originFor(ctx, p.origin),
+    locked: false,
+    wallId: p.wallId,
+    kind: p.kind,
+    offsetMm: p.offsetMm,
+    widthMm,
+    heightMm: p.heightMm ?? def.heightMm,
+    sillMm: p.sillMm ?? def.sillMm,
+    swing: p.swing ?? (p.kind === 'door' ? { hinge: 'start', side: 'left' } : null),
+    code: p.code ?? null,
+    blindCode: p.blindCode ?? null,
+    confidence: p.confidence ?? null,
+    reason: p.reason ?? null,
+  };
+});
+
+export const updateOpening = defineCommand<
+  { id: Id } & Partial<
+    Pick<
+      Opening,
+      'kind' | 'offsetMm' | 'widthMm' | 'heightMm' | 'sillMm' | 'swing' | 'code' | 'blindCode'
+    >
+  >
+>('opening.update', (d, { id, ...c }, ctx) => {
+  const o = d.openings[id];
+  if (!o) throw new CommandError(`Otvor ${id} neexistuje.`);
+  Object.assign(o, c);
+  checkOpeningFits(d, o.wallId, o.offsetMm, o.widthMm);
+  touch(o, ctx);
+});
+
+export const removeOpening = defineCommand<{ id: Id }>('opening.remove', (d, { id }) => {
+  if (!d.openings[id]) throw new CommandError(`Otvor ${id} neexistuje.`);
+  delete d.openings[id];
+});
+
+// ---------------------------------------------------------------- místnosti
+
+export interface AddRoomPayload {
+  floorId: Id;
+  boundary: RoomBoundary;
+  number?: string;
+  name?: string;
+  type?: RoomType;
+  clearHeightMm?: number;
+  areaTableM2?: number | null;
+  origin?: Origin;
+}
+
+export const addRoom = defineCommand<AddRoomPayload>('room.add', (d, p, ctx) => {
+  const floor = floorOf(d, p.floorId);
+  if (p.boundary.kind === 'manual' && p.boundary.polygon.length < 3) {
+    throw new CommandError('Místnost potřebuje aspoň tři body.');
+  }
+  const id = ctx.ids.next();
+  d.rooms[id] = {
+    id,
+    origin: originFor(ctx, p.origin),
+    locked: false,
+    floorId: p.floorId,
+    boundary: structuredClone(p.boundary),
+    number: p.number ?? '',
+    name: p.name ?? '',
+    type: p.type ?? 'room',
+    clearHeightMm: p.clearHeightMm ?? floor.clearHeightMm,
+    areaTableM2: p.areaTableM2 ?? null,
+  };
+});
+
+export const updateRoom = defineCommand<
+  { id: Id } & Partial<
+    Pick<Room, 'number' | 'name' | 'type' | 'clearHeightMm' | 'areaTableM2' | 'boundary'>
+  >
+>('room.update', (d, { id, ...c }, ctx) => {
+  const r = d.rooms[id];
+  if (!r) throw new CommandError(`Místnost ${id} neexistuje.`);
+  Object.assign(r, structuredClone(c));
+  touch(r, ctx);
+});
+
+export const removeRoom = defineCommand<{ id: Id }>('room.remove', (d, { id }) => {
+  if (!d.rooms[id]) throw new CommandError(`Místnost ${id} neexistuje.`);
+  delete d.rooms[id];
+});
+
+/**
+ * Automatika: založí místnost pro každou uzavřenou oblast bez místnosti a odebere
+ * automatické nezamčené místnosti, jejichž oblast zanikla. Ruční a zamčené nemění.
+ */
+export const detectFloorRooms = defineCommand<{ floorId: Id }>(
+  'room.detectAll',
+  (d, { floorId }, ctx) => {
+    floorOf(d, floorId);
+    const detected = detectRooms(floorWalls(d as Project, floorId)).rooms;
+    const existing = Object.values(d.rooms).filter((r) => r.floorId === floorId);
+    const covered = new Set<number>();
+    for (const r of existing) {
+      const probe =
+        r.boundary.kind === 'auto' ? r.boundary.seed : interiorPoint(r.boundary.polygon);
+      const hit = probe ? roomAt(detected, probe) : undefined;
+      if (hit) covered.add(detected.indexOf(hit));
+      else if (r.origin === 'auto' && !r.locked && r.boundary.kind === 'auto') delete d.rooms[r.id];
+    }
+    detected.forEach((room, i) => {
+      if (covered.has(i)) return;
+      const seed = interiorPoint(room.clearPolygon);
+      if (!seed || !pointInPolygon(seed, room.axisPolygon)) return;
+      const id = ctx.ids.next();
+      d.rooms[id] = {
+        id,
+        origin: originFor(ctx),
+        locked: false,
+        floorId,
+        boundary: { kind: 'auto', seed },
+        number: '',
+        name: '',
+        type: 'room',
+        clearHeightMm: d.floors[floorId]!.clearHeightMm,
+        areaTableM2: null,
+      };
+    });
+  },
+);
+
+// ---------------------------------------------------------------- podklad a umístění podlaží
+
+export const setUnderlay = defineCommand<{ floorId: Id; underlay: Underlay | null }>(
+  'floor.setUnderlay',
+  (d, { floorId, underlay }, ctx) => {
+    const f = floorOf(d, floorId);
+    f.underlay = underlay ? structuredClone(underlay) : null;
+    touch(f, ctx);
+  },
+);
+
+export const updateUnderlay = defineCommand<
+  { floorId: Id } & Partial<Omit<Underlay, 'assetId' | 'kind'>>
+>('floor.updateUnderlay', (d, { floorId, ...c }, ctx) => {
+  const f = floorOf(d, floorId);
+  if (!f.underlay) throw new CommandError('Podlaží nemá podklad.');
+  Object.assign(f.underlay, structuredClone(c));
+  touch(f, ctx);
+});
+
+export const setFloorPlacement = defineCommand<{
+  floorId: Id;
+  offsetMm: Point;
+  rotationDeg: number;
+}>('floor.setPlacement', (d, { floorId, offsetMm, rotationDeg }, ctx) => {
+  const f = floorOf(d, floorId);
+  f.placement = { offsetMm: { ...offsetMm }, rotationDeg };
+  touch(f, ctx);
+});
+
+// ---------------------------------------------------------------- zámek
+
+export type PlanCollection = 'walls' | 'wallNodes' | 'openings' | 'rooms';
+
+export const setPlanEntityFlags = defineCommand<{
+  collection: PlanCollection;
+  id: Id;
+  locked?: boolean;
+  origin?: Origin;
+}>('plan.setFlags', (d, { collection, id, locked, origin }, ctx) => {
+  if (ctx.actor !== 'user') throw new CommandError('Zámek a původ mění jen uživatel.');
+  const e = (d[collection] as Record<Id, { origin: Origin; locked: boolean }>)[id];
+  if (!e) throw new CommandError(`Entita ${id} neexistuje.`);
+  if (locked !== undefined) e.locked = locked;
+  if (origin !== undefined) e.origin = origin;
+});
