@@ -65,6 +65,28 @@ const proposal: ImportProposal = {
       confidence: 0.3,
     },
   ],
+  rooms: [
+    {
+      seed: { x: 12000, y: 21000 },
+      number: '101',
+      name: 'Zádveří',
+      type: 'hall',
+      clearHeightMm: 2750,
+      areaM2: 12.58,
+      areaTableM2: 12.6,
+      confidence: 0.9,
+    },
+    {
+      seed: { x: 15000, y: 22000 },
+      number: '',
+      name: '',
+      type: 'room',
+      clearHeightMm: null,
+      areaM2: 3.2,
+      areaTableM2: null,
+      confidence: 0.3,
+    },
+  ],
   warnings: [],
 };
 
@@ -106,6 +128,35 @@ describe('návrh importu → příkaz plan.import', () => {
       arc: false,
     });
     expect(skipped).toEqual([proposal.openings[2]]);
+  });
+
+  it('místnosti: semínko posunuté k počátku, údaje z tabulky a důvod', () => {
+    const { payload } = buildImportPlan(proposal, {
+      floorId: 'F' as Id,
+      originMm: { x: 10000, y: 20000 },
+      reason,
+    });
+    expect(payload.rooms).toEqual([
+      {
+        seed: { x: 2000, y: 1000 },
+        number: '101',
+        name: 'Zádveří',
+        type: 'hall',
+        clearHeightMm: 2750,
+        areaTableM2: 12.6,
+        confidence: 0.9,
+        reason: reason({ entity: 'room', number: '101', areaM2: 12.58, tableM2: 12.6 }),
+      },
+      {
+        seed: { x: 5000, y: 2000 },
+        number: '',
+        name: '',
+        type: 'room',
+        areaTableM2: null,
+        confidence: 0.3,
+        reason: reason({ entity: 'room', number: null, areaM2: 3.2, tableM2: null }),
+      },
+    ]);
   });
 
   it('druh stěny podle tloušťky: ≥ 300 obvodová, ≥ 250 nosná, jinak příčka', () => {

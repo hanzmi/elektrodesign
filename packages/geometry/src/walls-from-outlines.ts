@@ -394,6 +394,32 @@ function closeCorners(walls: Axis[], lines: readonly Line[], maxGap: number) {
       w[end.end] = p.x;
     }
   }
+
+  // T-styk se zesíleným koncem: líc stěny ve výkresu pokračuje od konce osy až k líci kolmé
+  // stěny (osa nedojde, protože konec je tlustší – předstěna, pilíř). Průchod mezi koncem
+  // příčky a stěnou žádný líc nemá, takže se nezavře.
+  for (const e of ends) {
+    if (used.has(key(e))) continue;
+    const w = walls[e.wi]!;
+    const p = w[e.end];
+    const out = outOf(e);
+    const n = perpLeft(out);
+    let best: { s: number; x: Vec2 } | null = null;
+    walls.forEach((o, oi) => {
+      if (oi === e.wi) return;
+      const ou = unit(sub(o.b, o.a));
+      if (Math.abs(dot(out, ou)) > NEAR_PERPENDICULAR_COS) return;
+      const hit = lineIntersection(p, out, o.a, ou);
+      if (!hit || hit.s <= JOIN_TOL || hit.s > CORNER_REPORT_MM) return;
+      if (hit.u < 0 || hit.u > distance(o.a, o.b)) return;
+      const need = hit.s - o.t / 2 - JOIN_TOL;
+      const faced = [1, -1].some(
+        (side) => (faceCoverage(lines, add(p, scale(n, (side * w.t) / 2)), out) ?? 0) >= need,
+      );
+      if (faced && (!best || hit.s < best.s)) best = { s: hit.s, x: hit.point };
+    });
+    if (best) w[e.end] = (best as { x: Vec2 }).x;
+  }
   return unclosed;
 }
 

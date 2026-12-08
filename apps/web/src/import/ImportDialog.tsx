@@ -309,16 +309,31 @@ export function ImportDialog(props: { onClose: () => void }) {
     !Object.values(project.wallNodes).some((n) => n.floorId === floor.id) &&
     !Object.values(project.rooms).some((r) => r.floorId === floor.id);
 
-  const reasonText = (r: ImportReason) =>
-    r.entity === 'wall'
-      ? r.snapped
-        ? t('import.reason.wall', { thickness: r.thicknessMm, measured: r.measuredMm })
-        : t('import.reason.wallMeasured', { thickness: r.thicknessMm })
-      : t('import.reason.opening', {
+  const reasonText = (r: ImportReason) => {
+    switch (r.entity) {
+      case 'wall':
+        return r.snapped
+          ? t('import.reason.wall', { thickness: r.thicknessMm, measured: r.measuredMm })
+          : t('import.reason.wallMeasured', { thickness: r.thicknessMm });
+      case 'opening':
+        return t('import.reason.opening', {
           kind: t(`openingKind.${r.kind}`),
           code: r.code ?? t('import.noCode'),
           arc: r.arc ? t('import.reason.arc') : '',
         });
+      case 'room':
+        return r.number === null
+          ? t('import.reason.roomUnnumbered', { area: formatM2(r.areaM2) })
+          : t('import.reason.room', {
+              number: r.number,
+              area: formatM2(r.areaM2),
+              table:
+                r.tableM2 === null
+                  ? ''
+                  : t('import.reason.roomTable', { table: formatM2(r.tableM2) }),
+            });
+    }
+  };
 
   const importImage = () => {
     if (!loaded || !mmPerPt) return;
@@ -721,6 +736,7 @@ export function ImportDialog(props: { onClose: () => void }) {
                     {t('import.summary', {
                       walls: proposal.walls.walls.length,
                       openings: proposal.openings.length,
+                      rooms: proposal.rooms.length,
                     })}
                   </p>
                   {before && (
@@ -764,6 +780,10 @@ export function ImportDialog(props: { onClose: () => void }) {
   );
 }
 
+/** Plocha v m² česky (desetinná čárka, dvě místa). */
+const formatM2 = (m2: number) =>
+  m2.toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 function warningText(t: TFunction, w: ImportWarning): string {
   switch (w.kind) {
     case 'codeCount':
@@ -772,6 +792,16 @@ function warningText(t: TFunction, w: ImportWarning): string {
       return t('import.warn.gapWithoutCode', { offset: Math.round(w.offsetMm) });
     case 'doorWithoutSwing':
       return t('import.warn.doorWithoutSwing', { code: w.code ?? t('import.noCode') });
+    case 'roomArea':
+      return t('import.warn.roomArea', {
+        number: w.number,
+        area: formatM2(w.areaM2),
+        table: formatM2(w.tableM2),
+      });
+    case 'roomMissing':
+      return t('import.warn.roomMissing', { number: w.number, name: w.name });
+    case 'roomWithoutNumber':
+      return t('import.warn.roomWithoutNumber', { area: formatM2(w.areaM2) });
     case 'openCorner':
       return t('import.warn.openCorner', { gap: Math.round(w.gapMm) });
     case 'wallsRejected': {

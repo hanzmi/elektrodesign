@@ -15,6 +15,16 @@ const expected = JSON.parse(
     'utf8',
   ),
 ) as {
+  rooms: {
+    items: {
+      number: string;
+      name: string;
+      type: string;
+      clearHeightMm: number;
+      areaM2: number;
+    }[];
+  };
+  tolerances: { roomAreaPct: number };
   openings: { byCode: Record<string, { kind: string; count: number }> };
   blinds: { byCode: Record<string, number> };
 };
@@ -51,6 +61,26 @@ describe.skipIf(!hasDum01)('golden: import půdorysu dum-01', () => {
     // dveře s obloukem mají směr otevírání
     const swung = result.openings.filter((o) => o.kind === 'door' && o.swing);
     expect(swung.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('A1: 12 místností s číslem, názvem, druhem, výškou a plochou ±3 % proti tabulce', async () => {
+    const { result } = await run(ALLPLAN_PROJEKCE_A);
+    const numbered = result.rooms.filter((r) => r.number !== '');
+    expect(
+      numbered.map((r) => ({
+        number: r.number,
+        name: r.name,
+        type: r.type,
+        clearHeightMm: r.clearHeightMm,
+        areaM2: r.areaTableM2,
+      })),
+    ).toEqual(expected.rooms.items);
+    for (const r of numbered) {
+      const e = expected.rooms.items.find((x) => x.number === r.number)!;
+      expect(Math.abs(r.areaM2 - e.areaM2) / e.areaM2, r.number).toBeLessThanOrEqual(
+        expected.tolerances.roomAreaPct / 100,
+      );
+    }
   });
 
   it('A4: uložený profil (JSON) se nabídne sám a dá stejný výsledek', async () => {

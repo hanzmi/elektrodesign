@@ -271,7 +271,7 @@
       "ignore": "Ignorovat"
     },
     "result": "Návrh",
-    "summary": "Stěn: {{walls}}, otvorů: {{openings}}",
+    "summary": "Stěn: {{walls}}, otvorů: {{openings}}, místností: {{rooms}}",
     "needScaleAndWalls": "Pro návrh je potřeba měřítko a aspoň jeden styl přiřazený stěnám.",
     "newFloorNote": "Aktuální podlaží není prázdné – import založí nové podlaží.",
     "floorName": "{{n}}. podlaží (import)",
@@ -283,12 +283,18 @@
       "wall": "obrys stěny, tloušťka {{thickness}} mm (změřeno {{measured}} mm)",
       "wallMeasured": "obrys stěny, tloušťka {{thickness}} mm mimo skladby profilu",
       "opening": "{{kind}}, {{code}}{{arc}}",
-      "arc": ", podle oblouku"
+      "arc": ", podle oblouku",
+      "room": "číslo {{number}} v půdorysu, plocha {{area}} m²{{table}}",
+      "roomTable": " (tabulka {{table}} m²)",
+      "roomUnnumbered": "uzavřená oblast bez čísla místnosti, plocha {{area}} m²"
     },
     "warn": {
       "codeCount": "Kód {{code}}: podle výpisu prvků {{expected}}×, nalezeno {{found}}×.",
       "gapWithoutCode": "Otvor ve vzdálenosti {{offset}} mm od začátku stěny nemá kód.",
       "doorWithoutSwing": "Dveře {{code}}: ve výkresu chybí oblouk i pouzdro – otevírání je výchozí, zkontrolujte ho.",
+      "roomArea": "Místnost {{number}}: plocha {{area}} m² se liší od tabulky ({{table}} m²) o víc než 3 %.",
+      "roomMissing": "Místnost {{number}} {{name}} z tabulky se v půdorysu nenašla – chybí stěna nebo není uzavřená.",
+      "roomWithoutNumber": "Uzavřená oblast {{area}} m² nemá číslo místnosti.",
       "openCorner": "Roh dvou stěn zůstal otevřený (mezera {{gap}} mm) – zkontrolujte ho a případně stěny protáhněte.",
       "wallsRejected": "Nevloženo {{count}} dvojic rovnoběžných čar s tloušťkou mimo skladby profilu ({{thicknesses}} mm) – nejspíš šrafy. Jde-li o stěny, doplňte tloušťku do skladeb."
     },

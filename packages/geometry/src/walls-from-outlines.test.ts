@@ -134,6 +134,40 @@ describe('stěny z obrysů (líce zdiva → osy, tloušťky, uzly)', () => {
       expect(r.unclosedCorners).toEqual([{ x: 2875, y: 125, gapMm: 1500 }]);
     });
 
+    it('T-styk: příčka, jejíž líc pokračuje až ke stěně (zesílený konec), se do stěny protáhne', () => {
+      // stěna 250 (y 0..250), příčka 125 (x 1937,5..2062,5) od y 850; konec y 250..850 je
+      // zesílený předstěnou do x 2212,5, levý líc příčky vede až ke stěně
+      const r = wallsFromOutlines(
+        [
+          seg(0, 0, 4000, 0),
+          seg(0, 250, 4000, 250),
+          seg(1937.5, 250, 1937.5, 3000),
+          seg(2062.5, 3000, 2062.5, 850),
+          seg(2062.5, 850, 2212.5, 850),
+          seg(2212.5, 850, 2212.5, 250),
+        ],
+        { ...OPTS, strictThickness: true },
+      );
+      expect(axes(r)).toEqual([
+        '0,125 → 2000,125 / 250',
+        '2000,125 → 2000,3000 / 125',
+        '2000,125 → 4000,125 / 250',
+      ]);
+    });
+
+    it('příčka končící před stěnou bez pokračujícího líce (průchod) se neprotáhne', () => {
+      const r = wallsFromOutlines(
+        [
+          seg(0, 0, 4000, 0),
+          seg(0, 250, 4000, 250),
+          seg(1937.5, 850, 1937.5, 3000),
+          seg(2062.5, 3000, 2062.5, 850),
+        ],
+        OPTS,
+      );
+      expect(axes(r)).toEqual(['0,125 → 4000,125 / 250', '2000,850 → 2000,3000 / 125']);
+    });
+
     it('rovnoběžné ani protilehlé volné konce se rohem nespojí', () => {
       // dvě souběžné stěny vedle sebe (konce proti sobě nejsou kolmé)
       const r = wallsFromOutlines(

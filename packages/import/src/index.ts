@@ -19,3 +19,6 @@ export * from './propose/walls';
 export * from './propose/openings';
 export * from './propose/import';
 export * from './propose/plan';
+export * from './rooms/table';
+export * from './rooms/names';
+export * from './rooms/propose';

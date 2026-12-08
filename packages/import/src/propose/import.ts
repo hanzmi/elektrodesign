@@ -1,5 +1,6 @@
 import type { WallsFromOutlines } from '@ed/geometry';
 import type { PdfPage } from '../pdf/types';
+import { type RoomProposal, type RoomWarning, proposeRooms } from '../rooms/propose';
 import type { ImportProfile } from '../profile/styles';
 import { type OpeningProposal, type OpeningWarning, proposeOpeningsFromPage } from './openings';
 import { type ProposeWallsOptions, proposeWalls } from './walls';
@@ -24,12 +25,13 @@ export interface OpenCornerWarning {
   gapMm: number;
 }
 
-export type ImportWarning = OpeningWarning | WallsRejectedWarning | OpenCornerWarning;
+export type ImportWarning = OpeningWarning | WallsRejectedWarning | OpenCornerWarning | RoomWarning;
 
-/** Návrh importu jednoho půdorysu: stěny, otvory a varování (vše v mm listu). */
+/** Návrh importu jednoho půdorysu: stěny, otvory, místnosti a varování (vše v mm listu). */
 export interface ImportProposal {
   walls: WallsFromOutlines;
   openings: OpeningProposal[];
+  rooms: RoomProposal[];
   warnings: ImportWarning[];
 }
 
@@ -48,5 +50,7 @@ export function proposeImport(
     all.push({ kind: 'wallsRejected', count: walls.rejected.length, thicknessesMm });
   }
   for (const c of walls.unclosedCorners) all.push({ kind: 'openCorner', ...c });
-  return { walls, openings, warnings: all };
+  const rooms = proposeRooms(page.texts, walls, opts);
+  all.push(...rooms.warnings);
+  return { walls, openings, rooms: rooms.rooms, warnings: all };
 }

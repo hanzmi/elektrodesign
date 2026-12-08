@@ -6,7 +6,8 @@ import type { OpeningProposal } from './openings';
 /** Strukturovaný důvod návrhu; text z něj skládá UI přes i18n. */
 export type ImportReason =
   | { entity: 'wall'; thicknessMm: number; measuredMm: number; snapped: boolean }
-  | { entity: 'opening'; kind: OpeningKind; code: string | null; arc: boolean };
+  | { entity: 'opening'; kind: OpeningKind; code: string | null; arc: boolean }
+  | { entity: 'room'; number: string | null; areaM2: number; tableM2: number | null };
 
 /**
  * Druh stěny odhadnutý z tloušťky (uživatel ho v kontrole návrhu může změnit):
@@ -74,6 +75,22 @@ export function buildImportPlan(
         }),
       })),
       openings,
+      rooms: proposal.rooms.map((r) => ({
+        seed: { x: r.seed.x - opts.originMm.x, y: r.seed.y - opts.originMm.y },
+        number: r.number,
+        name: r.name,
+        type: r.type,
+        // bez výšky z tabulky převezme místnost výšku podlaží
+        ...(r.clearHeightMm !== null ? { clearHeightMm: r.clearHeightMm } : {}),
+        areaTableM2: r.areaTableM2,
+        confidence: r.confidence,
+        reason: opts.reason({
+          entity: 'room',
+          number: r.number || null,
+          areaM2: r.areaM2,
+          tableM2: r.areaTableM2,
+        }),
+      })),
     },
     skipped,
   };
