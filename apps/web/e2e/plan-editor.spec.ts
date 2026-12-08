@@ -119,6 +119,15 @@ test.describe('editor půdorysu', () => {
 
     await page.keyboard.press('Control+z');
     await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1600');
+
+    // zapadnutí: kraje 1900–3500, táhneme konec na 2815 (915 mm) → standardních 900 mm
+    const from3 = await screen(page, 3500, 0);
+    const to3 = await screen(page, 2815, 0);
+    await page.mouse.move(from3.x, from3.y);
+    await page.mouse.down();
+    await page.mouse.move(to3.x, to3.y, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('900');
   });
 
   test('posun uzlu tažením pohne napojenými stěnami a změní plochu', async ({ page }) => {

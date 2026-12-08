@@ -14,6 +14,7 @@ import {
   pointInPolygon,
   projectOnSegment,
   resizeOpeningEdge,
+  STANDARD_OPENING_WIDTHS_MM,
   resolveFloorRooms,
   roomAt,
   snapPoint,
@@ -435,6 +436,11 @@ export function Editor(props: {
                           widthMm: o.widthMm,
                           edge,
                           positionMm: pr.t * len,
+                          // drobný odpor u standardních šířek: ~10 px na obrazovce
+                          ...(settings.snapping && {
+                            snapWidthsMm: STANDARD_OPENING_WIDTHS_MM,
+                            snapTolMm: px(10),
+                          }),
                         });
                         const e2 = openingEdges({ wallLengthMm: len, ...next });
                         e.target.position(
@@ -495,6 +501,28 @@ export function Editor(props: {
                   />
                 );
               })}
+
+            {/* šířka otvoru během tažení úchytu */}
+            {dragOpening &&
+              (() => {
+                const w = project.walls[project.openings[dragOpening.id]!.wallId]!;
+                const a = project.wallNodes[w.startNode]!;
+                const b = project.wallNodes[w.endNode]!;
+                const len = distance(a, b);
+                const c = lerp(a, b, dragOpening.offsetMm / len);
+                return (
+                  <Text
+                    x={c.x}
+                    y={c.y - w.thicknessMm / 2 - px(22)}
+                    text={t('opening.widthLabel', { width: Math.round(dragOpening.widthMm) })}
+                    fontSize={px(13)}
+                    fill="#f79009"
+                    fontStyle="bold"
+                    listening={false}
+                    data-testid="opening-width-label"
+                  />
+                );
+              })()}
 
             {/* rozpracovaná stěna / místnost */}
             {tool === 'wall' && draft.length > 0 && cursor && (

@@ -85,6 +85,7 @@
   "opening": {
     "kind": "Druh otvoru",
     "width": "Šířka (mm)",
+    "widthLabel": "{{width}} mm",
     "height": "Výška (mm)",
     "sill": "Parapet (mm)",
     "offset": "Poloha středu od začátku stěny (mm)",

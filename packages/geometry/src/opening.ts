@@ -1,6 +1,11 @@
 /** Nejmenší šířka otvoru při úpravě tažením (omezení editoru, ne hodnota z normy). */
 export const MIN_OPENING_WIDTH_MM = 100;
 
+/**
+ * Standardní šířky, na které otvor při tažení úchytu „zapadne“ (požadavek uživatele, ne hodnota z normy).
+ */
+export const STANDARD_OPENING_WIDTHS_MM: readonly number[] = [600, 700, 800, 900, 1000];
+
 export interface OpeningSpan {
   wallLengthMm: number;
   /** Střed otvoru měřený od počátečního uzlu stěny. */
@@ -19,6 +24,9 @@ export interface ResizeOpeningEdge extends OpeningSpan {
   positionMm: number;
   /** Krok zaokrouhlení kraje, výchozí 10 mm. */
   stepMm?: number;
+  /** Šířky, na které otvor zapadne, když je výsledná šířka blíž než snapTolMm. */
+  snapWidthsMm?: readonly number[];
+  snapTolMm?: number;
 }
 
 /**
@@ -33,5 +41,16 @@ export function resizeOpeningEdge(p: ResizeOpeningEdge): { offsetMm: number; wid
   let b = endMm;
   if (p.edge === 'end') b = Math.min(Math.max(pos, a + MIN_OPENING_WIDTH_MM), p.wallLengthMm);
   else a = Math.max(Math.min(pos, b - MIN_OPENING_WIDTH_MM), 0);
+  const tol = p.snapTolMm ?? 0;
+  let best: number | null = null;
+  for (const w of p.snapWidthsMm ?? []) {
+    const fits = p.edge === 'end' ? a + w <= p.wallLengthMm : b - w >= 0;
+    const d = Math.abs(b - a - w);
+    if (fits && d <= tol && (best === null || d < Math.abs(b - a - best))) best = w;
+  }
+  if (best !== null) {
+    if (p.edge === 'end') b = a + best;
+    else a = b - best;
+  }
   return { offsetMm: (a + b) / 2, widthMm: b - a };
 }

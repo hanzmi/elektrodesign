@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_OPENING_WIDTH_MM, openingEdges, resizeOpeningEdge } from './opening';
+import {
+  MIN_OPENING_WIDTH_MM,
+  STANDARD_OPENING_WIDTHS_MM,
+  openingEdges,
+  resizeOpeningEdge,
+} from './opening';
 
 // stěna 5000 mm, okno 1200 mm se středem 2500 mm → kraje 1900 a 3100
 const base = { wallLengthMm: 5000, offsetMm: 2500, widthMm: 1200 };
@@ -43,6 +48,39 @@ describe('úchyty otvoru', () => {
       offsetMm: 1550,
       widthMm: 3100,
     });
+  });
+
+  it('zapadne do standardní šířky v toleranci, protější kraj zůstává', () => {
+    const door = { wallLengthMm: 5000, offsetMm: 1000, widthMm: 800 }; // kraje 600–1400
+    const snap = { snapWidthsMm: STANDARD_OPENING_WIDTHS_MM, snapTolMm: 30 };
+    // 1400 → 1515 dává 915 mm, zapadne na 900
+    expect(resizeOpeningEdge({ ...door, ...snap, edge: 'end', positionMm: 1515 })).toEqual({
+      offsetMm: 1050,
+      widthMm: 900,
+    });
+    // počáteční kraj na 375 dává 1025 mm, zapadne na 1000 (kraj na 400)
+    expect(resizeOpeningEdge({ ...door, ...snap, edge: 'start', positionMm: 375 })).toEqual({
+      offsetMm: 900,
+      widthMm: 1000,
+    });
+    // 950 mm je mimo toleranci → zůstane
+    expect(resizeOpeningEdge({ ...door, ...snap, edge: 'end', positionMm: 1550 })).toEqual({
+      offsetMm: 1075,
+      widthMm: 950,
+    });
+  });
+
+  it('standardní šířku nepoužije, když by přesáhla stěnu', () => {
+    const door = { wallLengthMm: 990, offsetMm: 400, widthMm: 800 }; // kraje 0–800
+    expect(
+      resizeOpeningEdge({
+        ...door,
+        snapWidthsMm: STANDARD_OPENING_WIDTHS_MM,
+        snapTolMm: 30,
+        edge: 'end',
+        positionMm: 980,
+      }),
+    ).toEqual({ offsetMm: 490, widthMm: 980 });
   });
 
   it('nepůjde zúžit pod minimum ani přetáhnout přes protější kraj', () => {
