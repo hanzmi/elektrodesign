@@ -332,6 +332,30 @@ describe('stěny z obrysů (líce zdiva → osy, tloušťky, uzly)', () => {
     ]);
   });
 
+  it('mezera přes uzel rozdělení se ořízne na úsek stěny (nepřesáhne jeho konec)', () => {
+    // okno 1000..2000 v obvodové stěně; příčka x 1740..1860 začíná až 300 mm pod lícem
+    // a T-styk přes otvor ji protáhne do osy → uzel x 1800 leží v mezeře
+    const segs = [
+      seg(0, 0, 1000, 0),
+      seg(2000, 0, 5000, 0),
+      seg(0, 300, 1000, 300),
+      seg(2000, 300, 5000, 300),
+      seg(1740, 600, 1740, 3000),
+      seg(1860, 600, 1860, 3000),
+    ];
+    const r = wallsFromOutlines(segs, { thicknessesMm: [120, 300], tJoinGapMm: 1500 });
+    for (const g of r.gaps) {
+      const w = r.walls[g.wall]!;
+      const len = Math.hypot(
+        r.nodes[w.end]!.x - r.nodes[w.start]!.x,
+        r.nodes[w.end]!.y - r.nodes[w.start]!.y,
+      );
+      expect(g.fromMm).toBeGreaterThanOrEqual(0);
+      expect(g.toMm).toBeLessThanOrEqual(len + 0.1);
+    }
+    expect(hasNode(r, 1800, 150)).toBe(true);
+  });
+
   it('křížení dvou stěn rozdělí obě v průsečíku', () => {
     // dvě příčky 125 se kříží v (2000, 2000); líce přerušené křížením
     const h = 62.5;

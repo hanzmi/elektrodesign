@@ -231,21 +231,25 @@ export function wallsFromOutlines(
       const [s0, s1] = [along(g0), along(g1)].sort((m, n) => m - n) as [number, number];
       let parts: [number, number][] = [[s0, s1]];
       let joined = false;
+      const cut = (c: number, t: number) => {
+        joined = true;
+        parts = parts.flatMap(
+          ([a, b]): [number, number][] =>
+            [
+              [a, Math.min(b, c - t / 2)],
+              [Math.max(a, c + t / 2), b],
+            ].filter(([x, y]) => y! > x!) as [number, number][],
+        );
+      };
       for (const o of walls) {
         if (o === w) continue;
-        for (const p of [o.a, o.b]) {
-          if (!inGap(p, w, g0, g1)) continue;
-          joined = true;
-          const lo = along(p) - o.t / 2;
-          const hi = along(p) + o.t / 2;
-          parts = parts.flatMap(
-            ([a, b]): [number, number][] =>
-              [
-                [a, Math.min(b, lo)],
-                [Math.max(a, hi), b],
-              ].filter(([x, y]) => y! > x!) as [number, number][],
-          );
-        }
+        for (const p of [o.a, o.b]) if (inGap(p, w, g0, g1)) cut(along(p), o.t);
+        // stěna, která mezerou prochází (křížení), ji také přerušuje
+        const ou = unit(sub(o.b, o.a));
+        if (Math.abs(cross(u, ou)) < PERPENDICULAR_SIN) continue;
+        const hit = lineIntersection(w.a, u, o.a, ou);
+        if (!hit || hit.u <= JOIN_TOL || hit.u >= distance(o.a, o.b) - JOIN_TOL) continue;
+        if (hit.s >= s0 - JOIN_TOL && hit.s <= s1 + JOIN_TOL) cut(hit.s, o.t);
       }
       if (!joined) return [[g0, g1] as [Vec2, Vec2]];
       return parts
@@ -361,16 +365,16 @@ export function wallsFromOutlines(
       const s = nodes[start]!;
       const len = distance(nodes[start]!, nodes[end]!);
       const du = unit(sub(nodes[end]!, s));
+      // mezera přes uzel rozdělení se ořízne na každý úsek, kterého se týká
       for (const [g0, g1] of w.gaps) {
-        const m = dot(sub(scale(add(g0, g1), 0.5), s), du);
-        if (m <= 0 || m >= len) continue;
         const f = dot(sub(g0, s), du);
         const t = dot(sub(g1, s), du);
-        result.gaps.push({
-          wall: index,
-          fromMm: round1(Math.min(f, t)),
-          toMm: round1(Math.max(f, t)),
-        });
+        const lo = Math.max(0, Math.min(f, t));
+        const hi = Math.min(len, Math.max(f, t));
+        if (hi - lo <= NODE_TOL) continue;
+        // zaokrouhlení nesmí konec mezery posunout za konec stěny
+        const toMm = Math.min(round1(hi), Math.floor(len * 10) / 10);
+        result.gaps.push({ wall: index, fromMm: round1(lo), toMm });
       }
     }
   });
