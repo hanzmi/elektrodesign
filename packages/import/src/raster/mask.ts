@@ -30,7 +30,7 @@ function pass(m: Mask, before: number, after: number, horizontal: boolean, erode
 }
 
 /** Morfologické otevření čtvercem k × k (eroze, pak dilatace zrcadleným oknem). */
-export function open(m: Mask, k: number): Mask {
+export function openMask(m: Mask, k: number): Mask {
   const a = (k - 1) >> 1;
   const b = k - 1 - a;
   const eroded = pass(pass(m, a, b, true, true), a, b, false, true);
@@ -47,7 +47,7 @@ export interface ComponentStats {
 }
 
 /** Souvislé oblasti (4-sousedství): štítek každého pixelu (0 = papír, i + 1 = komponenta i). */
-export function components(m: Mask): { labels: Int32Array; stats: ComponentStats[] } {
+export function maskComponents(m: Mask): { labels: Int32Array; stats: ComponentStats[] } {
   const { width: w, height: h, data } = m;
   const labels = new Int32Array(w * h);
   const stats: ComponentStats[] = [];
@@ -86,6 +86,8 @@ export interface WallMask {
   /** Tloušťky stěn naměřené v obrázku (px). */
   wallsPx: number[];
   threshold: number;
+  /** Veškerý inkoust po prahu (tenké čáry včetně oblouků dveří). */
+  ink: Mask;
 }
 
 /** Jádro jako podíl nejtenčí stěny: dost malé, aby stěna přežila, dost velké na čáry. */
@@ -104,8 +106,8 @@ export function wallMask(img: GrayImage, opts: { kernelPx?: number } = {}): Wall
   const kernelPx =
     opts.kernelPx ??
     Math.max(3, thinnest ? Math.round(KERNEL_SHARE * thinnest) : 2 * widths.linePx + 1);
-  const opened = open(ink, kernelPx);
-  const { labels, stats } = components(opened);
+  const opened = openMask(ink, kernelPx);
+  const { labels, stats } = maskComponents(opened);
   const wallPx = opts.kernelPx !== undefined || !thinnest ? kernelPx / KERNEL_SHARE : thinnest;
   const minLength = MIN_LENGTH_WALLS * wallPx;
   const keep = stats.map((s) => Math.max(s.x1 - s.x0, s.y1 - s.y0) >= minLength);
@@ -116,5 +118,6 @@ export function wallMask(img: GrayImage, opts: { kernelPx?: number } = {}): Wall
     kernelPx,
     wallsPx: widths.wallsPx,
     threshold,
+    ink,
   };
 }

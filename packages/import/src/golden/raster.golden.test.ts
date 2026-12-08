@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { proposeRasterWalls } from '../raster/walls';
-import { proposeRooms } from '../rooms/propose';
+import { proposeRasterImport } from '../raster/openings';
 import { readPngGray } from './png';
 
 const fixture = (rel: string) =>
@@ -14,9 +13,8 @@ const HERO = fixture('rastr/hero-floorplan.png');
 function analyze(path: string, mmPerPx: number) {
   const img = readPngGray(path);
   const t0 = performance.now();
-  const r = proposeRasterWalls(img, { mmPerPx });
-  const rooms = proposeRooms([], r.walls, { mmPerPt: 1 });
-  return { ...r, rooms: rooms.rooms, ms: performance.now() - t0 };
+  const r = proposeRasterImport(img, { mmPerPx });
+  return { ...r, ...r.raster, ms: performance.now() - t0 };
 }
 
 /** Zpracuje se až v prvním testu (přeskočená sada bez obrázku tak nic nečte). */
@@ -66,9 +64,14 @@ describe.skipIf(!existsSync(BUNGALOV))('golden B1: BUNGALOV_97 (rastr, lokálně
     });
   });
 
-  it('okna a dveře jako mezery ve stěnách', () => {
+  it('okna v obvodových stěnách, dveře s obloukem a směrem otevírání', () => {
     const r = get();
-    expect(r.walls.gaps.length).toBeGreaterThanOrEqual(18);
+    const count = (kind: string, swing: boolean) =>
+      r.openings.filter((o) => o.kind === kind && (o.swing !== null) === swing).length;
+    // 9 dveří (8 s obloukem), 10 oken + instalační blok jako falešné okno (ke kontrole)
+    expect(count('door', true)).toBeGreaterThanOrEqual(8);
+    expect(count('window', false)).toBeGreaterThanOrEqual(10);
+    expect(r.openings.every((o) => o.code === null)).toBe(true);
   });
 
   it('B6: zpracování pod 1 s', () => {
@@ -93,6 +96,8 @@ describe('golden B2: hero-floorplan (rastr)', () => {
     expect(r.walls.walls.length).toBeGreaterThanOrEqual(25);
     expect(r.walls.rejected).toEqual([]);
     expect(r.rooms.length).toBeGreaterThanOrEqual(6);
+    // vstupy (oranžové čárkované oblouky) i čárkované oblouky vnitřních dveří
+    expect(r.openings.filter((o) => o.kind === 'door' && o.swing).length).toBeGreaterThanOrEqual(4);
     expect(r.ms).toBeLessThan(1000);
   });
 });

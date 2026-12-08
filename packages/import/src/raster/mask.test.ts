@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inkMask, type Mask } from './image';
-import { components, open, wallMask } from './mask';
+import { maskComponents, openMask, wallMask } from './mask';
 import { blank, fillRect, flatImage, line } from './synthetic';
 
 const count = (m: Mask) => m.data.reduce((s, v) => s + v, 0);
@@ -11,7 +11,7 @@ describe('rastr: maska stěn', () => {
     const img = blank(100, 60);
     fillRect(img, 10, 10, 50, 30);
     line(img, 10, 45, 90, 45, 2);
-    const m = open(inkMask(img), 7);
+    const m = openMask(inkMask(img), 7);
     expect(count(m)).toBe(40 * 20);
     expect(at(m, 60, 45)).toBe(0);
   });
@@ -20,7 +20,7 @@ describe('rastr: maska stěn', () => {
     const img = blank(100, 60);
     fillRect(img, 10, 10, 20, 20);
     fillRect(img, 50, 5, 90, 15);
-    const cs = components(inkMask(img));
+    const cs = maskComponents(inkMask(img));
     expect(cs.stats.map((c) => [c.area, c.x0, c.y0, c.x1, c.y1])).toEqual([
       [400, 50, 5, 90, 15],
       [100, 10, 10, 20, 20],

@@ -22,3 +22,8 @@ export * from './propose/plan';
 export * from './rooms/table';
 export * from './rooms/names';
 export * from './rooms/propose';
+export * from './raster/image';
+export * from './raster/mask';
+export * from './raster/walls';
+export * from './raster/openings';
+export { flatImage as syntheticFlatImage } from './raster/synthetic';

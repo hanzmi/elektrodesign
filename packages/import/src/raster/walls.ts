@@ -112,6 +112,8 @@ export interface RasterWalls {
   /** Tloušťky stěn z obrázku: px × měřítko, zaokrouhleno na 5 mm (Q5). */
   thicknessesMm: number[];
   mask: Mask;
+  /** Veškerý inkoust (pro oblouky dveří). */
+  ink: Mask;
   kernelPx: number;
   wallsPx: number[];
 }
@@ -134,5 +136,12 @@ export function proposeRasterWalls(
     tJoinGapMm: 1500,
     nearestByOverlap: true,
   });
-  return { walls, thicknessesMm, mask: wm.mask, kernelPx: wm.kernelPx, wallsPx: wm.wallsPx };
+  return {
+    walls,
+    thicknessesMm,
+    mask: wm.mask,
+    ink: wm.ink,
+    kernelPx: wm.kernelPx,
+    wallsPx: wm.wallsPx,
+  };
 }
