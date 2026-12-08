@@ -69,7 +69,7 @@
   "hint": {
     "wall": "Klikáním zadávejte body. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší.",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
-    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Uzly lze přetahovat."
+    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Uzly lze přetahovat, šířku otvoru změníte tažením oranžových úchytů na jeho krajích."
   },
   "wall": {
     "thickness": "Tloušťka (mm)",

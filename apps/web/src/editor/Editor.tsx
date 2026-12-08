@@ -10,11 +10,14 @@ import {
   interiorPoint,
   lerp,
   moveWallNode,
+  openingEdges,
   pointInPolygon,
   projectOnSegment,
+  resizeOpeningEdge,
   resolveFloorRooms,
   roomAt,
   snapPoint,
+  updateOpening,
   wallJoints,
   wallOutlines,
 } from '@ed/geometry';
@@ -56,6 +59,11 @@ export function Editor(props: {
   const [draft, setDraft] = useState<DraftPoint[]>([]);
   const [roomDraft, setRoomDraft] = useState<Point[]>([]);
   const [dragNode, setDragNode] = useState<{ id: Id; pos: Point } | null>(null);
+  const [dragOpening, setDragOpening] = useState<{
+    id: Id;
+    offsetMm: number;
+    widthMm: number;
+  } | null>(null);
   const panning = useRef<{ start: Point; view: View } | null>(null);
   const stageRef = useRef<Konva.Stage>(null);
 
@@ -386,8 +394,74 @@ export function Editor(props: {
                 listening={selectable}
                 onSelect={() => select({ kind: 'opening', id: o.id })}
                 px={px}
+                override={dragOpening?.id === o.id ? dragOpening : null}
               />
             ))}
+
+            {/* úchyty na krajích otvorů pro změnu šířky (jen ve výběru) */}
+            {selectable &&
+              plan.openings.flatMap((o) => {
+                const w = project.walls[o.wallId]!;
+                const a = project.wallNodes[w.startNode]!;
+                const b = project.wallNodes[w.endNode]!;
+                const len = distance(a, b);
+                if (len === 0) return [];
+                const span =
+                  dragOpening?.id === o.id
+                    ? { wallLengthMm: len, ...dragOpening }
+                    : { wallLengthMm: len, offsetMm: o.offsetMm, widthMm: o.widthMm };
+                const edges = openingEdges(span);
+                return (['start', 'end'] as const).map((edge) => {
+                  const pos = lerp(a, b, (edge === 'start' ? edges.startMm : edges.endMm) / len);
+                  return (
+                    <Rect
+                      key={`${o.id}-${edge}`}
+                      name={`opening-handle-${edge}`}
+                      x={pos.x}
+                      y={pos.y}
+                      offsetX={px(4)}
+                      offsetY={px(4)}
+                      width={px(8)}
+                      height={px(8)}
+                      fill="#fff"
+                      stroke="#f79009"
+                      strokeWidth={px(1.5)}
+                      draggable
+                      onDragMove={(e) => {
+                        const pr = projectOnSegment({ x: e.target.x(), y: e.target.y() }, a, b);
+                        const next = resizeOpeningEdge({
+                          wallLengthMm: len,
+                          offsetMm: o.offsetMm,
+                          widthMm: o.widthMm,
+                          edge,
+                          positionMm: pr.t * len,
+                        });
+                        const e2 = openingEdges({ wallLengthMm: len, ...next });
+                        e.target.position(
+                          lerp(a, b, (edge === 'start' ? e2.startMm : e2.endMm) / len),
+                        );
+                        setDragOpening({ id: o.id, ...next });
+                      }}
+                      onDragEnd={() => {
+                        if (
+                          dragOpening &&
+                          (dragOpening.widthMm !== o.widthMm || dragOpening.offsetMm !== o.offsetMm)
+                        ) {
+                          dispatch(
+                            updateOpening({
+                              id: o.id,
+                              offsetMm: dragOpening.offsetMm,
+                              widthMm: dragOpening.widthMm,
+                            }),
+                          );
+                        }
+                        setDragOpening(null);
+                        select({ kind: 'opening', id: o.id });
+                      }}
+                    />
+                  );
+                });
+              })}
 
             {/* uzly pro posun (jen ve výběru) */}
             {selectable &&
@@ -550,8 +624,10 @@ function OpeningShape(props: {
   listening: boolean;
   onSelect: () => void;
   px: (n: number) => number;
+  /** Rozpracovaná šířka a poloha během tažení úchytu. */
+  override: { offsetMm: number; widthMm: number } | null;
 }) {
-  const o = props.project.openings[props.openingId]!;
+  const o = { ...props.project.openings[props.openingId]!, ...props.override };
   const w = props.project.walls[o.wallId]!;
   const a = props.project.wallNodes[w.startNode]!;
   const b = props.project.wallNodes[w.endNode]!;

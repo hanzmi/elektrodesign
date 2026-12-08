@@ -85,6 +85,42 @@ test.describe('editor půdorysu', () => {
     await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
   });
 
+  test('tažení úchytu na kraji otvoru mění jeho šířku', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [5000, 0],
+      ],
+      false,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('window');
+    await clickMm(page, 2500, 0);
+    await page.getByRole('button', { name: 'Výběr' }).click();
+
+    // okno 1200 mm se středem 2500 → koncový kraj v 3100; táhneme ho na 3500
+    const from = await screen(page, 3100, 0);
+    const to = await screen(page, 3500, 150);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1600');
+
+    // počáteční kraj z 1900 na 2300; koncový zůstane v 3500
+    const from2 = await screen(page, 1900, 0);
+    const to2 = await screen(page, 2300, 0);
+    await page.mouse.move(from2.x, from2.y);
+    await page.mouse.down();
+    await page.mouse.move(to2.x, to2.y, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1200');
+
+    await page.keyboard.press('Control+z');
+    await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1600');
+  });
+
   test('posun uzlu tažením pohne napojenými stěnami a změní plochu', async ({ page }) => {
     await drawPolyline(
       page,
