@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -165,6 +165,38 @@ export interface Project {
   walls: Record<Id, Wall>;
   openings: Record<Id, Opening>;
   rooms: Record<Id, Room>;
+  /** Kopie importních profilů použitých v projektu, aby šel import opakovat jinde (M1b Q3). */
+  importProfiles: ImportProfile[];
+}
+
+/** Třída stylu čar výkresu při importu (SPEC Modul 1, krok 3). */
+export const IMPORT_STYLE_CLASSES = [
+  'wall',
+  'opening',
+  'dimension',
+  'hatch',
+  'furniture',
+  'ignore',
+] as const;
+export type ImportStyleClass = (typeof IMPORT_STYLE_CLASSES)[number];
+
+export interface ImportStyleRule {
+  /** Stylový klíč: tloušťka (0,01 pt) | obrys | výplň | čárkování | vrstva. */
+  key: string;
+  class: ImportStyleClass;
+}
+
+/** Importní profil: třídění stylů a skladby stěn pro výkresy jednoho projektanta / programu. */
+export interface ImportProfile {
+  id: string;
+  name: string;
+  /** Program, ze kterého výkres pochází (z metadat PDF), pro nabídnutí profilu. */
+  generator?: string;
+  styleRules: ImportStyleRule[];
+  /** Skladby tlouštěk stěn, na které se přichytí změřená tloušťka (mm). */
+  wallThicknessesMm: number[];
+  /** Měřítko, když ho výkres v textu nemá. */
+  scaleHint?: number;
 }
 
 export interface NewProjectOptions {
@@ -189,5 +221,6 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     walls: {},
     openings: {},
     rooms: {},
+    importProfiles: [],
   };
 }

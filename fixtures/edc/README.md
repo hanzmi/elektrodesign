@@ -6,3 +6,4 @@
 - `v1-one-floor.project.json` – projekt verze 1 (M0) s jedním podlažím; migrace v1 → v2 (M1).
 - `v2-hst-door.project.json` – projekt verze 2 se stěnou, HST a dveřmi; migrace v2 → v3
   (dělení HST a PSK na dílce).
+- `v3-hst-door.project.json` – týž projekt ve verzi 3; migrace v3 → v4 (kopie importních profilů, M1b).

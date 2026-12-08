@@ -86,6 +86,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ),
     };
   },
+  /** v3 → v4: projekt dostane kopie importních profilů (M1b). */
+  3: (raw) => ({ ...raw, schemaVersion: 4, importProfiles: [] }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

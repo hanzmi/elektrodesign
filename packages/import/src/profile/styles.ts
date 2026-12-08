@@ -1,3 +1,9 @@
+import {
+  IMPORT_STYLE_CLASSES,
+  type ImportProfile,
+  type ImportStyleClass,
+  type ImportStyleRule,
+} from '@ed/core';
 import type { PdfPage, PdfPath, PdfStyle } from '../pdf/types';
 
 /**
@@ -5,32 +11,10 @@ import type { PdfPage, PdfPath, PdfStyle } from '../pdf/types';
  * třídění pamatuje pro další výkresy téhož projektanta / programu.
  */
 
-export const STYLE_CLASSES = [
-  'wall',
-  'opening',
-  'dimension',
-  'hatch',
-  'furniture',
-  'ignore',
-] as const;
-export type StyleClass = (typeof STYLE_CLASSES)[number];
-
-export interface StyleRule {
-  key: string;
-  class: StyleClass;
-}
-
-export interface ImportProfile {
-  id: string;
-  name: string;
-  /** Program, ze kterého výkres pochází (z metadat PDF), pro nabídnutí profilu. */
-  generator?: string;
-  styleRules: StyleRule[];
-  /** Skladby tlouštěk stěn, na které se přichytí změřená tloušťka (mm). */
-  wallThicknessesMm: number[];
-  /** Měřítko, když ho výkres v textu nemá. */
-  scaleHint?: number;
-}
+export const STYLE_CLASSES = IMPORT_STYLE_CLASSES;
+export type StyleClass = ImportStyleClass;
+export type StyleRule = ImportStyleRule;
+export type { ImportProfile };
 
 export interface StyleGroup {
   key: string;

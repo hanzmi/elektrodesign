@@ -12,7 +12,7 @@ import {
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { loadEdc, saveEdc } from './edc';
-import { projectSchema } from './schema';
+import { importProfileSchema, projectSchema } from './schema';
 
 const savedAt = '2026-12-08T10:00:00.000Z';
 
@@ -205,5 +205,44 @@ describe('schéma v2 (půdorys)', () => {
       ],
     });
     expect(door).toMatchObject({ kind: 'door', panels: null });
+  });
+
+  it('migruje projekt verze 3 na verzi 4: prázdný seznam importních profilů', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v3-hst-door.project.json', import.meta.url),
+    );
+    const v3 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v3.schemaVersion).toBe(3);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 3,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v3)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(3);
+    expect(loaded.project.importProfiles).toEqual([]);
+    expect(Object.keys(loaded.project.openings)).toHaveLength(2);
+  });
+
+  it('importní profil v projektu projde round-tripem; neznámá třída stylu neprojde', () => {
+    const profile = {
+      id: 'default-allplan-projekce-a',
+      name: 'Allplan – projekce A',
+      generator: 'ALLPLAN',
+      styleRules: [{ key: '1.42|#000000|-|-|', class: 'wall' as const }],
+      wallThicknessesMm: [125, 440],
+    };
+    expect(importProfileSchema.parse(profile)).toEqual(profile);
+    expect(
+      importProfileSchema.safeParse({ ...profile, styleRules: [{ key: 'x', class: 'door' }] })
+        .success,
+    ).toBe(false);
   });
 });

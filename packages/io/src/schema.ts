@@ -1,4 +1,4 @@
-import { type Project, isId } from '@ed/core';
+import { IMPORT_STYLE_CLASSES, type Project, isId } from '@ed/core';
 import { z } from 'zod';
 
 const id = z.string().refine(isId, { message: 'Neplatné ID (ULID).' });
@@ -92,6 +92,16 @@ export const openingSchema = z.strictObject({
   blindCode: z.string().nullable(),
 });
 
+/** Importní profil (kopie v projektu i export/import JSON z knihovny prohlížeče). */
+export const importProfileSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string(),
+  generator: z.string().optional(),
+  styleRules: z.array(z.strictObject({ key: z.string(), class: z.enum(IMPORT_STYLE_CLASSES) })),
+  wallThicknessesMm: z.array(z.number().positive()),
+  scaleHint: z.number().positive().optional(),
+});
+
 export const roomSchema = z.strictObject({
   ...entity,
   floorId: id,
@@ -135,6 +145,7 @@ export const projectSchema = z
     walls: z.record(z.string(), wallSchema),
     openings: z.record(z.string(), openingSchema),
     rooms: z.record(z.string(), roomSchema),
+    importProfiles: z.array(importProfileSchema),
   })
   .superRefine((p, ctx) => {
     const keys = Object.keys(p.floors);
