@@ -6,7 +6,7 @@ import { newProject } from './helpers';
  * Syntetický výkres (žádná soukromá data): dům 6 × 4 m se zdivem 300 mm v měřítku 1 : 50
  * (17 pt), dveře 900 mm (51 pt) s obloukem a kódem d.01, druhý výskyt kódu ve „výpisu prvků“.
  */
-function housePdf(opts: { hatch?: boolean } = {}): Buffer {
+function housePdf(opts: { hatch?: boolean; noScale?: boolean } = {}): Buffer {
   const content = [
     // šrafa uvnitř domu: dvě rovnoběžky 8 pt (≈ 141 mm) jiným stylem
     ...(opts.hatch
@@ -21,7 +21,7 @@ function housePdf(opts: { hatch?: boolean } = {}): Buffer {
     '0.51 w 200 168 m 228.2 168 251 145.2 251 117 c S',
     'BT /F1 8 Tf 215 190 Td (d.01) Tj ET',
     'BT /F1 8 Tf 700 500 Td (d.01) Tj ET',
-    'BT /F1 8 Tf 700 60 Td (1 : 50) Tj ET',
+    ...(opts.noScale ? [] : ['BT /F1 8 Tf 700 60 Td (1 : 50) Tj ET']),
   ].join('\n');
   return Buffer.from(makePdf({ widthPt: 842, heightPt: 595, content }));
 }
@@ -114,5 +114,78 @@ test.describe('import půdorysu z PDF', () => {
     await expect(dialog.getByTestId('import-profile-name')).toHaveValue('Allplan – projekce A');
     await expect(dialog.getByTestId('import-forked')).toBeHidden();
     await expect(dialog.getByLabel('Třída stylu 0.25|#a1d2cb|-|-|')).toHaveValue('');
+  });
+
+  test('měřítko čarou: PDF bez měřítka v razítku', async ({ page }) => {
+    await page.getByTestId('import-open').click();
+    const dialog = page.getByTestId('import-dialog');
+    await dialog.getByTestId('import-file').setInputFiles({
+      name: 'dum-bez-meritka.pdf',
+      mimeType: 'application/pdf',
+      buffer: housePdf({ noScale: true }),
+    });
+    await expect(dialog.getByTestId('import-scale')).toHaveValue('');
+    // bez měřítka se rovnou nabídne měřicí čára
+    const canvas = dialog.getByTestId('import-preview');
+    await expect(canvas).toHaveAttribute('data-mode', 'measure');
+    const box = (await canvas.boundingBox())!;
+    const at = (x: number, y: number) => ({
+      x: box.x + (x * box.width) / 842,
+      y: box.y + (y * box.height) / 595,
+    });
+    // vnější líc spodní stěny v PDF: y = 100 (list y dolů = 495), x 100–440; konce se přichytí
+    const a = at(101, 494);
+    const b = at(439, 496);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await page.mouse.up();
+    // 340 bodů = 5 997 mm v 1 : 50
+    await dialog.getByTestId('import-measure-mm').fill('5997');
+    await dialog.getByTestId('import-measure-apply').click();
+    await expect(dialog.getByTestId('import-scale')).toHaveValue('50');
+    await expect(canvas).toHaveAttribute('data-mode', 'crop');
+    await expect(dialog.getByTestId('import-summary')).toContainText('Stěn: 4, otvorů: 1');
+    await expect(dialog.getByTestId('import-thicknesses')).toHaveValue('300');
+  });
+
+  test('obrázek: změřit čarou a vložit jako podklad', async ({ page }) => {
+    // libovolný PNG 400 × 300 px (snímek stránky)
+    const png = await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: 300 } });
+    await page.getByTestId('import-open').click();
+    const dialog = page.getByTestId('import-dialog');
+    await dialog.getByTestId('import-file').setInputFiles({
+      name: 'plan.png',
+      mimeType: 'image/png',
+      buffer: png,
+    });
+    await expect(dialog.getByTestId('import-image-scale')).toContainText('nemá měřítko');
+    await expect(dialog.getByTestId('import-apply')).toBeDisabled();
+    const canvas = dialog.getByTestId('import-preview');
+    const box = (await canvas.boundingBox())!;
+    const at = (x: number, y: number) => ({
+      x: box.x + (x * box.width) / 400,
+      y: box.y + (y * box.height) / 300,
+    });
+    // 300 px se Shiftem vodorovně = 3 m → 10 mm na pixel
+    const a = at(50, 100);
+    const b = at(350, 103);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.keyboard.down('Shift');
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    await dialog.getByTestId('import-measure-mm').fill('3000');
+    await dialog.getByTestId('import-measure-apply').click();
+    await expect(dialog.getByTestId('import-image-scale')).toContainText(
+      /(9\.9\d|10\.0\d) mm na pixel/,
+    );
+    await dialog.getByTestId('import-apply').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(/Měřítko: (9\.9\d\d|10\.0\d\d) mm\/px/)).toBeVisible();
+    // vložení podkladu je jeden krok zpět
+    await page.getByRole('button', { name: 'Zpět' }).click();
+    await expect(page.getByText(/mm\/px/)).toBeHidden();
   });
 });

@@ -244,6 +244,7 @@ footer {
 .import-canvas {
   border: 1px solid #ccc;
   cursor: crosshair;
+  width: 100%;
   max-width: 100%;
 }
 .import-side {
@@ -309,4 +310,16 @@ footer {
   padding: 8px 12px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
   z-index: 40;
+}
+.import-measure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.import-measure input[type='number'] {
+  width: 7em;
+}
+.import-canvas[data-mode='measure'] {
+  outline: 2px solid #dc2626;
 }

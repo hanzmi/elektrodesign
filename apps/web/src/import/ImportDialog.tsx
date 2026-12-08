@@ -14,6 +14,7 @@ import {
   type PdfPath,
   DEFAULT_PROFILES,
   buildImportPlan,
+  calibrateFromLine,
   detectScale,
   extractPdfPage,
   forkProfile,
@@ -23,9 +24,11 @@ import {
   profileFromSuggestion,
   suggestStyles,
   mmPerPtForScale,
+  nearestVertex,
   pdfPageCount,
   pickProfile,
   proposeImport,
+  scaleDenominator,
   setStyleClass,
   styleKey,
   suggestCrop,
@@ -36,9 +39,12 @@ import { useTranslation } from 'react-i18next';
 import { loadProfileLibrary, saveProfileToLibrary } from '../autosave';
 import { useProjectStore, userCtx } from '../store';
 import { type RenderedPage, renderPdfPage } from './pdf';
+import { isPdf } from './pdf-lazy';
 
-/** Šířka náhledu listu v px (výška podle poměru stran). */
-const PREVIEW_W = 640;
+/** Šířka náhledu listu v px (výška podle poměru stran; na obrazovce se přizpůsobí sloupci). */
+const PREVIEW_W = 900;
+/** Dosah přichycení konce měřicí čáry ke koncům čar výkresu (px náhledu). */
+const SNAP_PX = 8;
 /** Kolik nejčastějších stylů průvodce ukáže k třídění. */
 const MAX_STYLES = 40;
 /** Měřítko pro návrh stylů, když se v razítku nenajde (nejčastější u půdorysů RD). */
@@ -56,7 +62,15 @@ const CLASS_ORDER: Record<ImportStyleClass, number> = {
   ignore: 5,
 };
 
+/** Úsečka v jednotkách výkresu (bod listu PDF, u obrázku pixel). */
+interface Segment {
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+}
+
 interface Loaded {
+  /** PDF: vektory pro návrh stěn; obrázek: jen podklad s kalibrovaným měřítkem. */
+  kind: 'pdf' | 'image';
   bytes: Uint8Array;
   fileName: string;
   pages: number;
@@ -77,7 +91,12 @@ export function ImportDialog(props: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [library, setLibrary] = useState<ImportProfile[]>([]);
   const [profile, setProfile] = useState<ImportProfile | null>(null);
-  const [scale, setScale] = useState<number | null>(null);
+  /** mm na jednotku výkresu (bod listu PDF, u obrázku pixel). */
+  const [mmPerPt, setMmPerPt] = useState<number | null>(null);
+  /** Režim myši v náhledu: tažením výřez, nebo měřicí čára pro kalibraci měřítka. */
+  const [mode, setMode] = useState<'crop' | 'measure'>('crop');
+  const [measure, setMeasure] = useState<Segment | null>(null);
+  const [realMm, setRealMm] = useState(1000);
   const [crop, setCrop] = useState<CropPt | null>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   /** Výchozí profil, ze kterého vznikl upravovaný profil (pro návrat k původnímu). */
@@ -87,7 +106,7 @@ export function ImportDialog(props: { onClose: () => void }) {
   /** Zvýší se při načtení nebo výběru profilu: jen tehdy se tabulka stylů přeřadí. */
   const [orderSeed, setOrderSeed] = useState(0);
   /** Jak profil vznikl: rozpoznaný uložený profil, nebo návrh z výkresu. */
-  const [source, setSource] = useState<'known' | 'suggested'>('known');
+  const [source, setSource] = useState<'known' | 'suggested' | 'image'>('known');
 
   useEffect(() => {
     void loadProfileLibrary().then(setLibrary);
@@ -140,10 +159,60 @@ export function ImportDialog(props: { onClose: () => void }) {
     });
   };
 
+  /** Návrh stylů a tlouštěk z výkresu pro dané měřítko (tloušťky na měřítku závisí). */
+  const suggestFor = (page: PdfPage, base: ImportProfile, mm: number): ImportProfile =>
+    profileFromSuggestion(
+      { ...base, styleRules: [], wallThicknessesMm: [] },
+      suggestStyles(page, { mmPerPt: mm }),
+    );
+
+  /** Nové měřítko; profil navržený z výkresu se pro něj navrhne znovu. */
+  const applyScale = (mm: number | null) => {
+    setMmPerPt(mm);
+    if (mm && loaded?.kind === 'pdf' && profile && source === 'suggested' && !forkedFrom) {
+      choose(suggestFor(loaded.page, profile, mm));
+    }
+  };
+
+  const openImage = async (bytes: Uint8Array, fileName: string) => {
+    const bmp = await createImageBitmap(new Blob([bytes.slice()]));
+    const canvas = document.createElement('canvas');
+    canvas.width = bmp.width;
+    canvas.height = bmp.height;
+    canvas.getContext('2d')?.drawImage(bmp, 0, 0);
+    const page: PdfPage = {
+      widthPt: bmp.width,
+      heightPt: bmp.height,
+      generator: null,
+      paths: [],
+      texts: [],
+    };
+    choose({ id: crypto.randomUUID(), name: fileName, styleRules: [], wallThicknessesMm: [] });
+    setSource('image');
+    setMmPerPt(null);
+    setCrop(null);
+    setMeasure(null);
+    // obrázek nemá měřítko: rovnou se nabídne měřicí čára
+    setMode('measure');
+    setLoaded({
+      kind: 'image',
+      bytes,
+      fileName,
+      pages: 1,
+      pageIndex: 0,
+      page,
+      rendered: { canvas, pxPerPt: 1, widthPt: bmp.width, heightPt: bmp.height },
+    });
+  };
+
   const open = async (bytes: Uint8Array, fileName: string, pageIndex: number) => {
     setBusy(true);
     setError(null);
     try {
+      if (!isPdf(bytes)) {
+        await openImage(bytes, fileName);
+        return;
+      }
       const [pages, page, rendered] = await Promise.all([
         pdfPageCount(bytes),
         extractPdfPage(bytes, { pageIndex }),
@@ -151,7 +220,8 @@ export function ImportDialog(props: { onClose: () => void }) {
       ]);
       const groups = groupStyles(page);
       const picked = pickProfile(known, groups, page.generator);
-      const detected = detectScale(page.texts)?.denominator ?? null;
+      const detected = detectScale(page.texts)?.mmPerPt ?? null;
+      const hint = picked?.scaleHint ? mmPerPtForScale(picked.scaleHint) : null;
       // neznámý výkres: styly stěn a otvorů i tloušťky se navrhnou z výkresu
       const working: ImportProfile =
         picked ??
@@ -163,13 +233,15 @@ export function ImportDialog(props: { onClose: () => void }) {
             styleRules: [],
             wallThicknessesMm: [],
           },
-          suggestStyles(page, { mmPerPt: mmPerPtForScale(detected ?? DEFAULT_SCALE) }),
+          suggestStyles(page, { mmPerPt: detected ?? mmPerPtForScale(DEFAULT_SCALE) }),
         );
       choose(working);
       setSource(picked ? 'known' : 'suggested');
-      setScale(detected ?? working.scaleHint ?? null);
+      setMmPerPt(detected ?? hint);
+      setMode((detected ?? hint) ? 'crop' : 'measure');
+      setMeasure(null);
       setCrop(suggestCrop(page, working));
-      setLoaded({ bytes, fileName, pages, pageIndex, page, rendered });
+      setLoaded({ kind: 'pdf', bytes, fileName, pages, pageIndex, page, rendered });
     } catch {
       setError(t('import.error.read'));
     } finally {
@@ -199,9 +271,8 @@ export function ImportDialog(props: { onClose: () => void }) {
       .sort((a, b) => rank(a.g.key) - rank(b.g.key) || a.i - b.i)
       .map(({ g }) => g);
   }, [groups, orderSeed]);
-  const mmPerPt = scale ? mmPerPtForScale(scale) : null;
   const proposal = useMemo(() => {
-    if (!loaded || !profile || !mmPerPt) return null;
+    if (!loaded || loaded.kind !== 'pdf' || !profile || !mmPerPt) return null;
     return proposeImport(loaded.page, profile, { mmPerPt, ...(crop ? { crop } : {}) });
   }, [loaded, profile, mmPerPt, crop]);
 
@@ -222,7 +293,47 @@ export function ImportDialog(props: { onClose: () => void }) {
           arc: r.arc ? t('import.reason.arc') : '',
         });
 
+  const importImage = () => {
+    if (!loaded || !mmPerPt) return;
+    const targetId = (floorEmpty ? floor!.id : userCtx.ids.next()) as Id;
+    const assetId = `underlay-${targetId}-${loaded.fileName}`;
+    addAsset(assetId, loaded.bytes);
+    batch(
+      [
+        ...(floorEmpty
+          ? []
+          : [
+              addFloor({
+                id: targetId,
+                name: t('import.floorName', { n: project.floorOrder.length + 1 }),
+                clearHeightMm: floor?.clearHeightMm ?? 2600,
+              }),
+            ]),
+        setUnderlay({
+          floorId: targetId,
+          underlay: {
+            assetId,
+            kind: 'image',
+            page: 1,
+            crop: null,
+            mmPerUnit: mmPerPt,
+            rotationDeg: 0,
+            offsetMm: { x: 0, y: 0 },
+            opacity: 0.6,
+            locked: true,
+            visible: true,
+          },
+        }),
+      ],
+      t('import.undoLabelImage'),
+    );
+    setFloor(targetId);
+    setTimeout(requestFit, 0);
+    props.onClose();
+  };
+
   const doImport = () => {
+    if (loaded?.kind === 'image') return importImage();
     if (!loaded || !profile || !proposal || !mmPerPt) return;
     const origin = crop ? { x: crop.x0 * mmPerPt, y: crop.y0 * mmPerPt } : { x: 0, y: 0 };
     const targetId = (floorEmpty ? floor!.id : userCtx.ids.next()) as Id;
@@ -233,7 +344,7 @@ export function ImportDialog(props: { onClose: () => void }) {
     });
     const assetId = `underlay-${targetId}-${loaded.fileName}`;
     addAsset(assetId, loaded.bytes);
-    const saved: ImportProfile = { ...profile, ...(scale ? { scaleHint: scale } : {}) };
+    const saved: ImportProfile = { ...profile, scaleHint: scaleDenominator(mmPerPt) };
     batch(
       [
         ...(floorEmpty
@@ -293,7 +404,7 @@ export function ImportDialog(props: { onClose: () => void }) {
             {t('import.chooseFile')}
             <input
               type="file"
-              accept="application/pdf"
+              accept="application/pdf,image/png,image/jpeg"
               data-testid="import-file"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
@@ -330,186 +441,250 @@ export function ImportDialog(props: { onClose: () => void }) {
                 highlightKey={hoverKey}
                 proposal={proposal}
                 mmPerPt={mmPerPt}
+                mode={mode}
+                measure={measure}
+                onMeasure={(m) => {
+                  setMeasure(m);
+                  // předvyplní délku podle dosavadního měřítka, ať stačí opravit číslo
+                  if (mmPerPt) {
+                    setRealMm(Math.round(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y) * mmPerPt));
+                  }
+                }}
               />
-              <p className="meta">{t('import.cropHint')}</p>
-              <div className="row">
-                <button onClick={() => setCrop(suggestCrop(loaded.page, profile))}>
-                  {t('import.cropSuggest')}
-                </button>
-                <button onClick={() => setCrop(null)}>{t('import.cropWhole')}</button>
-              </div>
+              <p className="meta">
+                {mode === 'measure' ? t('import.measure.hint') : t('import.cropHint')}
+              </p>
+              {loaded.kind === 'pdf' && (
+                <div className="row">
+                  <button onClick={() => setCrop(suggestCrop(loaded.page, profile))}>
+                    {t('import.cropSuggest')}
+                  </button>
+                  <button onClick={() => setCrop(null)}>{t('import.cropWhole')}</button>
+                </div>
+              )}
             </div>
 
             <div className="import-side">
-              <label>
-                {t('import.scale')}{' '}
-                <span className="scale-input">
-                  1 :{' '}
-                  <input
-                    type="number"
-                    min={1}
-                    data-testid="import-scale"
-                    value={scale ?? ''}
-                    onChange={(e) =>
-                      setScale(Number(e.target.value) > 0 ? Number(e.target.value) : null)
-                    }
-                  />
-                </span>
-              </label>
-              {!scale && <p className="error">{t('import.scaleMissing')}</p>}
-
-              <p className="meta" data-testid="import-profile-source">
-                {source === 'suggested' && !forkedFrom
-                  ? t('import.sourceSuggested')
-                  : t('import.sourceKnown', { name: profile.name })}
-              </p>
-              {(['wall', 'opening'] as const).map((cls) => {
-                const current = profile.styleRules.find((r) => r.class === cls)?.key ?? '';
-                return (
-                  <div
-                    key={cls}
-                    className="import-pick"
-                    onMouseEnter={() => setHoverKey(current || null)}
-                    onMouseLeave={() => setHoverKey(null)}
-                  >
-                    <StyleThumb paths={pathsByKey.get(current) ?? []} crop={crop} />
+              <div className="import-measure">
+                {loaded.kind === 'pdf' && (
+                  <label>
+                    {t('import.scale')}{' '}
+                    <span className="scale-input">
+                      1 :{' '}
+                      <input
+                        type="number"
+                        min={1}
+                        step="any"
+                        data-testid="import-scale"
+                        value={mmPerPt ? scaleDenominator(mmPerPt) : ''}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          applyScale(n > 0 ? mmPerPtForScale(n) : null);
+                        }}
+                      />
+                    </span>
+                  </label>
+                )}
+                {loaded.kind === 'image' && (
+                  <p data-testid="import-image-scale">
+                    {mmPerPt
+                      ? t('import.measure.imageScale', { mm: mmPerPt.toFixed(2) })
+                      : t('import.measure.imageNeeds')}
+                  </p>
+                )}
+                <button
+                  data-testid="import-measure"
+                  aria-pressed={mode === 'measure'}
+                  onClick={() => setMode(mode === 'measure' ? 'crop' : 'measure')}
+                >
+                  {t('import.measure.start')}
+                </button>
+                {measure && (
+                  <div className="row">
                     <label>
-                      {t(`import.pick.${cls}`)}
-                      <select
-                        data-testid={`import-pick-${cls}`}
-                        value={current}
-                        onChange={(e) => pickClass(cls, e.target.value)}
-                      >
-                        <option value="">{t('import.class.none')}</option>
-                        {groups
-                          .filter((g) => g.style.stroke)
-                          .slice(0, MAX_STYLES)
-                          .map((g) => (
-                            <option key={g.key} value={g.key}>
-                              {t('import.styleOption', {
-                                width: g.style.widthPt.toFixed(2),
-                                layer: g.style.layer ?? t('import.noLayer'),
-                                count: g.count,
-                              })}
-                            </option>
-                          ))}
-                      </select>
+                      {t('import.measure.real')}{' '}
+                      <input
+                        type="number"
+                        min={1}
+                        data-testid="import-measure-mm"
+                        value={realMm}
+                        onChange={(e) => setRealMm(Number(e.target.value))}
+                      />
                     </label>
+                    <button
+                      className="primary"
+                      data-testid="import-measure-apply"
+                      onClick={() => {
+                        const m = calibrateFromLine(measure.a, measure.b, realMm);
+                        if (!m) return;
+                        applyScale(m);
+                        setMode('crop');
+                      }}
+                    >
+                      {t('import.measure.apply')}
+                    </button>
                   </div>
-                );
-              })}
-              <label>
-                {t('import.thicknesses')}{' '}
-                <input
-                  data-testid="import-thicknesses"
-                  defaultValue={profile.wallThicknessesMm.join(', ')}
-                  key={profile.id}
-                  onBlur={(e) => {
-                    const next = e.target.value
-                      .split(/[,;\s]+/)
-                      .map(Number)
-                      .filter((n) => n > 0);
-                    if (next.join(',') === profile.wallThicknessesMm.join(',')) return;
-                    edit((p) => ({ ...p, wallThicknessesMm: next }));
-                  }}
-                />
-              </label>
+                )}
+                {!mmPerPt && <p className="error">{t('import.scaleMissing')}</p>}
+              </div>
 
-              {forkedFrom && (
-                <p className="meta" data-testid="import-forked">
-                  {t('import.forkedNote')}{' '}
-                  <button
-                    data-testid="import-profile-reset"
-                    onClick={() => {
-                      const original = DEFAULT_PROFILES.find((p) => p.id === forkedFrom);
-                      if (original) choose(original);
-                    }}
-                  >
-                    {t('import.profileReset')}
-                  </button>
-                </p>
-              )}
-              <details className="import-advanced" data-testid="import-advanced">
-                <summary>{t('import.advanced')}</summary>
-                <label>
-                  {t('import.profile')}{' '}
-                  <select
-                    value={known.some((p) => p.id === profile.id) ? profile.id : ''}
-                    onChange={(e) => {
-                      const p = known.find((x) => x.id === e.target.value);
-                      if (p) choose(p);
-                    }}
-                  >
-                    {!known.some((p) => p.id === profile.id) && (
-                      <option value="">{profile.name}</option>
-                    )}
-                    {known.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t('import.profileName')}{' '}
-                  <input
-                    value={profile.name}
-                    data-testid="import-profile-name"
-                    onChange={(e) => {
-                      const name = e.target.value;
-                      edit((p) => ({ ...p, name }));
-                    }}
-                  />
-                </label>
-                <h4>{t('import.styles')}</h4>
-                <table className="import-styles" data-testid="import-styles">
-                  <tbody>
-                    {shown.map((g) => {
-                      const cls = profile.styleRules.find((r) => r.key === g.key)?.class ?? '';
-                      return (
-                        <tr
-                          key={g.key}
-                          onMouseEnter={() => setHoverKey(g.key)}
-                          onMouseLeave={() => setHoverKey(null)}
-                          data-key={g.key}
-                        >
-                          <td>
-                            <StyleThumb paths={pathsByKey.get(g.key) ?? []} crop={crop} />
-                          </td>
-                          <td className="style-name">
-                            {t('import.styleName', {
-                              width: g.style.widthPt.toFixed(2),
-                              layer: g.style.layer ?? t('import.noLayer'),
-                            })}
-                          </td>
-                          <td className="num">{g.count}</td>
-                          <td>
-                            <select
-                              aria-label={t('import.classOf', { key: g.key })}
-                              value={cls}
-                              onChange={(e) => {
-                                const c = (e.target.value || null) as ImportStyleClass | null;
-                                markBefore();
-                                edit((p) => setStyleClass(p, g.key, c));
-                              }}
-                            >
-                              <option value="">{t('import.class.none')}</option>
-                              {IMPORT_STYLE_CLASSES.map((c) => (
-                                <option key={c} value={c}>
-                                  {t(`import.class.${c}`)}
+              {loaded.kind === 'image' && <p className="meta">{t('import.imageNote')}</p>}
+              {loaded.kind === 'pdf' && (
+                <>
+                  <p className="meta" data-testid="import-profile-source">
+                    {source === 'suggested' && !forkedFrom
+                      ? t('import.sourceSuggested')
+                      : t('import.sourceKnown', { name: profile.name })}
+                  </p>
+                  {(['wall', 'opening'] as const).map((cls) => {
+                    const current = profile.styleRules.find((r) => r.class === cls)?.key ?? '';
+                    return (
+                      <div
+                        key={cls}
+                        className="import-pick"
+                        onMouseEnter={() => setHoverKey(current || null)}
+                        onMouseLeave={() => setHoverKey(null)}
+                      >
+                        <StyleThumb paths={pathsByKey.get(current) ?? []} crop={crop} />
+                        <label>
+                          {t(`import.pick.${cls}`)}
+                          <select
+                            data-testid={`import-pick-${cls}`}
+                            value={current}
+                            onChange={(e) => pickClass(cls, e.target.value)}
+                          >
+                            <option value="">{t('import.class.none')}</option>
+                            {groups
+                              .filter((g) => g.style.stroke)
+                              .slice(0, MAX_STYLES)
+                              .map((g) => (
+                                <option key={g.key} value={g.key}>
+                                  {t('import.styleOption', {
+                                    width: g.style.widthPt.toFixed(2),
+                                    layer: g.style.layer ?? t('import.noLayer'),
+                                    count: g.count,
+                                  })}
                                 </option>
                               ))}
-                            </select>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </details>
+                          </select>
+                        </label>
+                      </div>
+                    );
+                  })}
+                  <label>
+                    {t('import.thicknesses')}{' '}
+                    <input
+                      data-testid="import-thicknesses"
+                      defaultValue={profile.wallThicknessesMm.join(', ')}
+                      key={profile.id}
+                      onBlur={(e) => {
+                        const next = e.target.value
+                          .split(/[,;\s]+/)
+                          .map(Number)
+                          .filter((n) => n > 0);
+                        if (next.join(',') === profile.wallThicknessesMm.join(',')) return;
+                        edit((p) => ({ ...p, wallThicknessesMm: next }));
+                      }}
+                    />
+                  </label>
 
-              <h4>{t('import.result')}</h4>
-              {proposal ? (
+                  {forkedFrom && (
+                    <p className="meta" data-testid="import-forked">
+                      {t('import.forkedNote')}{' '}
+                      <button
+                        data-testid="import-profile-reset"
+                        onClick={() => {
+                          const original = DEFAULT_PROFILES.find((p) => p.id === forkedFrom);
+                          if (original) choose(original);
+                        }}
+                      >
+                        {t('import.profileReset')}
+                      </button>
+                    </p>
+                  )}
+                  <details className="import-advanced" data-testid="import-advanced">
+                    <summary>{t('import.advanced')}</summary>
+                    <label>
+                      {t('import.profile')}{' '}
+                      <select
+                        value={known.some((p) => p.id === profile.id) ? profile.id : ''}
+                        onChange={(e) => {
+                          const p = known.find((x) => x.id === e.target.value);
+                          if (p) choose(p);
+                        }}
+                      >
+                        {!known.some((p) => p.id === profile.id) && (
+                          <option value="">{profile.name}</option>
+                        )}
+                        {known.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {t('import.profileName')}{' '}
+                      <input
+                        value={profile.name}
+                        data-testid="import-profile-name"
+                        onChange={(e) => {
+                          const name = e.target.value;
+                          edit((p) => ({ ...p, name }));
+                        }}
+                      />
+                    </label>
+                    <h4>{t('import.styles')}</h4>
+                    <table className="import-styles" data-testid="import-styles">
+                      <tbody>
+                        {shown.map((g) => {
+                          const cls = profile.styleRules.find((r) => r.key === g.key)?.class ?? '';
+                          return (
+                            <tr
+                              key={g.key}
+                              onMouseEnter={() => setHoverKey(g.key)}
+                              onMouseLeave={() => setHoverKey(null)}
+                              data-key={g.key}
+                            >
+                              <td>
+                                <StyleThumb paths={pathsByKey.get(g.key) ?? []} crop={crop} />
+                              </td>
+                              <td className="style-name">
+                                {t('import.styleName', {
+                                  width: g.style.widthPt.toFixed(2),
+                                  layer: g.style.layer ?? t('import.noLayer'),
+                                })}
+                              </td>
+                              <td className="num">{g.count}</td>
+                              <td>
+                                <select
+                                  aria-label={t('import.classOf', { key: g.key })}
+                                  value={cls}
+                                  onChange={(e) => {
+                                    const c = (e.target.value || null) as ImportStyleClass | null;
+                                    markBefore();
+                                    edit((p) => setStyleClass(p, g.key, c));
+                                  }}
+                                >
+                                  <option value="">{t('import.class.none')}</option>
+                                  {IMPORT_STYLE_CLASSES.map((c) => (
+                                    <option key={c} value={c}>
+                                      {t(`import.class.${c}`)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </details>
+                </>
+              )}
+
+              {loaded.kind === 'pdf' && <h4>{t('import.result')}</h4>}
+              {loaded.kind === 'image' ? null : proposal ? (
                 <div data-testid="import-summary">
                   <p>
                     {t('import.summary', {
@@ -539,10 +714,14 @@ export function ImportDialog(props: { onClose: () => void }) {
                 <button
                   className="primary"
                   data-testid="import-apply"
-                  disabled={!proposal || proposal.walls.walls.length === 0}
+                  disabled={
+                    loaded.kind === 'image'
+                      ? !mmPerPt
+                      : !proposal || proposal.walls.walls.length === 0
+                  }
                   onClick={doImport}
                 >
-                  {t('import.apply')}
+                  {loaded.kind === 'image' ? t('import.applyUnderlay') : t('import.apply')}
                 </button>
                 <button onClick={props.onClose}>{t('import.cancel')}</button>
               </div>
@@ -646,10 +825,14 @@ function Preview(props: {
   highlightKey: string | null;
   proposal: ReturnType<typeof proposeImport> | null;
   mmPerPt: number | null;
+  mode: 'crop' | 'measure';
+  measure: Segment | null;
+  onMeasure: (m: Segment) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const [live, setLive] = useState<CropPt | null>(null);
+  const [liveLine, setLiveLine] = useState<Segment | null>(null);
   const { page, rendered } = props.loaded;
   const k = PREVIEW_W / page.widthPt; // px náhledu na bod
   const height = Math.round(page.heightPt * k);
@@ -712,7 +895,22 @@ function Preview(props: {
       ctx.strokeRect(crop.x0 * k, crop.y0 * k, (crop.x1 - crop.x0) * k, (crop.y1 - crop.y0) * k);
       ctx.setLineDash([]);
     }
-  }, [rendered, page, k, props, live]);
+    const line = liveLine ?? props.measure;
+    if (line) {
+      ctx.strokeStyle = '#dc2626';
+      ctx.fillStyle = '#dc2626';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(line.a.x * k, line.a.y * k);
+      ctx.lineTo(line.b.x * k, line.b.y * k);
+      ctx.stroke();
+      for (const q of [line.a, line.b]) {
+        ctx.beginPath();
+        ctx.arc(q.x * k, q.y * k, 3.5, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+  }, [rendered, page, k, props, live, liveLine]);
 
   const toPt = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -720,6 +918,18 @@ function Preview(props: {
       x: ((e.clientX - r.left) / r.width) * page.widthPt,
       y: ((e.clientY - r.top) / r.height) * page.heightPt,
     };
+  };
+  /** Bod měřicí čáry: přichycení ke koncům čar výkresu, se Shiftem vodorovně či svisle. */
+  const measurePt = (e: React.MouseEvent<HTMLCanvasElement>, from?: { x: number; y: number }) => {
+    const p = toPt(e);
+    const r = e.currentTarget.getBoundingClientRect();
+    const reach = SNAP_PX / (r.width / page.widthPt);
+    if (from && e.shiftKey) {
+      return Math.abs(p.x - from.x) >= Math.abs(p.y - from.y)
+        ? { x: p.x, y: from.y }
+        : { x: from.x, y: p.y };
+    }
+    return nearestVertex(page, p, reach) ?? p;
   };
   const rect = (a: { x: number; y: number }, b: { x: number; y: number }): CropPt => ({
     x0: Math.min(a.x, b.x),
@@ -735,10 +945,25 @@ function Preview(props: {
       height={height}
       data-testid="import-preview"
       className="import-canvas"
-      onMouseDown={(e) => setDrag(toPt(e))}
-      onMouseMove={(e) => drag && setLive(rect(drag, toPt(e)))}
+      data-mode={props.mode}
+      onMouseDown={(e) => setDrag(props.mode === 'measure' ? measurePt(e) : toPt(e))}
+      onMouseMove={(e) => {
+        if (!drag) return;
+        if (props.mode === 'measure') setLiveLine({ a: drag, b: measurePt(e, drag) });
+        else setLive(rect(drag, toPt(e)));
+      }}
       onMouseUp={(e) => {
         if (!drag) return;
+        if (props.mode === 'measure') {
+          const line = { a: drag, b: measurePt(e, drag) };
+          setDrag(null);
+          setLiveLine(null);
+          const r = e.currentTarget.getBoundingClientRect();
+          // krátké kliknutí čáru nevytvoří
+          if (Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y) * (r.width / page.widthPt) > 5)
+            props.onMeasure(line);
+          return;
+        }
         const c = rect(drag, toPt(e));
         setDrag(null);
         setLive(null);
