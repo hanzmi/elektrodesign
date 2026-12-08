@@ -12,6 +12,8 @@ import {
   detectFloorRooms,
   distance,
   mmPerUnitFromReference,
+  offsetForClearance,
+  openingClearance,
   placementFromTwoPairs,
   removeOpening,
   removeRoom,
@@ -400,6 +402,16 @@ export function PropertiesPanel() {
     );
   } else if (selection.kind === 'opening') {
     const o = project.openings[id]!;
+    const clearance = openingClearance(project, id);
+    const setClearance = (side: 'before' | 'after', valueMm: number) => {
+      if (!clearance) return;
+      dispatch(
+        updateOpening({
+          id,
+          offsetMm: offsetForClearance({ ...clearance, widthMm: o.widthMm, side, valueMm }),
+        }),
+      );
+    };
     lock = { collection: 'openings', locked: o.locked, origin: o.origin };
     body = (
       <>
@@ -429,6 +441,20 @@ export function PropertiesPanel() {
           value={o.offsetMm}
           onCommit={(v) => dispatch(updateOpening({ id, offsetMm: v }))}
         />
+        {clearance && (
+          <>
+            <NumberField
+              label={t('opening.clearanceBefore')}
+              value={Math.round(clearance.beforeMm)}
+              onCommit={(v) => setClearance('before', v)}
+            />
+            <NumberField
+              label={t('opening.clearanceAfter')}
+              value={Math.round(clearance.afterMm)}
+              onCommit={(v) => setClearance('after', v)}
+            />
+          </>
+        )}
         <TextField
           label={t('opening.code')}
           value={o.code ?? ''}

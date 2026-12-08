@@ -69,7 +69,7 @@
   "hint": {
     "wall": "Klikáním zadávejte body. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší.",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
-    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Uzly lze přetahovat, šířku otvoru změníte tažením oranžových úchytů na jeho krajích."
+    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Uzly a otvory lze přetahovat; šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny."
   },
   "wall": {
     "thickness": "Tloušťka (mm)",
@@ -86,6 +86,9 @@
     "kind": "Druh otvoru",
     "width": "Šířka (mm)",
     "widthLabel": "{{width}} mm",
+    "clearanceBefore": "Odstup od stěny – začátek (mm)",
+    "clearanceAfter": "Odstup od stěny – konec (mm)",
+    "clearanceEdit": "Odstup od stěny (mm)",
     "height": "Výška (mm)",
     "sill": "Parapet (mm)",
     "offset": "Poloha středu od začátku stěny (mm)",

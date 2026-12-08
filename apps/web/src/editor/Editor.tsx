@@ -9,7 +9,10 @@ import {
   floorWalls,
   interiorPoint,
   lerp,
+  moveOpeningAlongWall,
   moveWallNode,
+  offsetForClearance,
+  openingClearance,
   openingEdges,
   pointInPolygon,
   projectOnSegment,
@@ -28,6 +31,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Arc, Circle, Group, Image as KImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
 import { useProjectStore } from '../store';
+import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
 import { useImageFromBytes } from './useImage';
 import { type View, INITIAL_VIEW, localToWorld, toWorld, worldToLocal, zoomAt } from './view';
 
@@ -64,6 +68,12 @@ export function Editor(props: {
     id: Id;
     offsetMm: number;
     widthMm: number;
+  } | null>(null);
+  const [editDim, setEditDim] = useState<{
+    openingId: Id;
+    side: ClearanceSide;
+    screen: Point;
+    value: string;
   } | null>(null);
   const panning = useRef<{ start: Point; view: View } | null>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -120,6 +130,23 @@ export function Editor(props: {
       );
     }
     setDraft([]);
+  };
+
+  /** Zapíše hodnotu kóty: posune otvor tak, aby měl zadaný odstup od líce stěny. */
+  const commitDimension = () => {
+    if (!editDim) return;
+    setEditDim(null);
+    const value = Number(editDim.value.replace(',', '.'));
+    const o = project.openings[editDim.openingId];
+    const c = openingClearance(project, editDim.openingId);
+    if (!o || !c || !Number.isFinite(value)) return;
+    const offsetMm = offsetForClearance({
+      ...c,
+      widthMm: o.widthMm,
+      side: editDim.side,
+      valueMm: value,
+    });
+    if (offsetMm !== o.offsetMm) dispatch(updateOpening({ id: o.id, offsetMm }));
   };
 
   const finishRoom = () => {
@@ -396,6 +423,13 @@ export function Editor(props: {
                 onSelect={() => select({ kind: 'opening', id: o.id })}
                 px={px}
                 override={dragOpening?.id === o.id ? dragOpening : null}
+                onMove={(offsetMm) => setDragOpening({ id: o.id, offsetMm, widthMm: o.widthMm })}
+                onMoveEnd={() => {
+                  if (dragOpening?.id === o.id && dragOpening.offsetMm !== o.offsetMm) {
+                    dispatch(updateOpening({ id: o.id, offsetMm: dragOpening.offsetMm }));
+                  }
+                  setDragOpening(null);
+                }}
               />
             ))}
 
@@ -502,6 +536,31 @@ export function Editor(props: {
                 );
               })}
 
+            {/* kóty odstupů vybraného / taženého otvoru */}
+            {(() => {
+              const id =
+                dragOpening?.id ??
+                (selectable && selection?.kind === 'opening' ? selection.id : null);
+              if (!id || !project.openings[id]) return null;
+              return (
+                <OpeningDimensions
+                  project={project}
+                  openingId={id}
+                  override={dragOpening?.id === id ? dragOpening : null}
+                  px={px}
+                  onEdit={(side, at, valueMm) => {
+                    const w = localToWorld(at, placement);
+                    setEditDim({
+                      openingId: id,
+                      side,
+                      screen: { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale },
+                      value: String(Math.round(valueMm)),
+                    });
+                  }}
+                />
+              );
+            })()}
+
             {/* šířka otvoru během tažení úchytu */}
             {dragOpening &&
               (() => {
@@ -569,6 +628,25 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
+      {editDim && (
+        <input
+          className="dimension-input"
+          data-testid="dimension-input"
+          aria-label={t('opening.clearanceEdit')}
+          autoFocus
+          inputMode="decimal"
+          style={{ left: editDim.screen.x, top: editDim.screen.y }}
+          value={editDim.value}
+          onChange={(e) => setEditDim({ ...editDim, value: e.target.value })}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitDimension();
+            if (e.key === 'Escape') setEditDim(null);
+            e.stopPropagation();
+          }}
+          onBlur={commitDimension}
+        />
+      )}
       <div className="editor-status" data-testid="plan-stats">
         {status}
         {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
@@ -654,6 +732,9 @@ function OpeningShape(props: {
   px: (n: number) => number;
   /** Rozpracovaná šířka a poloha během tažení úchytu. */
   override: { offsetMm: number; widthMm: number } | null;
+  /** Posun otvoru tažením podél stěny (jen ve výběru). */
+  onMove: (offsetMm: number) => void;
+  onMoveEnd: () => void;
 }) {
   const o = { ...props.project.openings[props.openingId]!, ...props.override };
   const w = props.project.walls[o.wallId]!;
@@ -667,7 +748,27 @@ function OpeningShape(props: {
   const th = w.thicknessMm;
   const color = props.selected ? '#175cd3' : '#1d2939';
   return (
-    <Group x={c.x} y={c.y} rotation={angle} listening={props.listening} onClick={props.onSelect}>
+    <Group
+      name="opening"
+      x={c.x}
+      y={c.y}
+      rotation={angle}
+      listening={props.listening}
+      onClick={props.onSelect}
+      draggable={props.listening}
+      onDragStart={props.onSelect}
+      onDragMove={(e) => {
+        const pr = projectOnSegment({ x: e.target.x(), y: e.target.y() }, a, b);
+        const offset = moveOpeningAlongWall({
+          wallLengthMm: len,
+          widthMm: o.widthMm,
+          positionMm: pr.t * len,
+        });
+        e.target.position(lerp(a, b, offset / len));
+        props.onMove(offset);
+      }}
+      onDragEnd={props.onMoveEnd}
+    >
       <Rect
         x={-half}
         y={-th / 2}

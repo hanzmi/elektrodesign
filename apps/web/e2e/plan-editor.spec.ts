@@ -130,6 +130,63 @@ test.describe('editor půdorysu', () => {
     await expect(page.getByLabel('Šířka (mm)')).toHaveValue('900');
   });
 
+  test('kóty odstupů otvoru: zápis do kóty, posun tažením a pole ve vlastnostech', async ({
+    page,
+  }) => {
+    // obdélník 5000 × 3000 se stěnami 200 mm → líce rohových stěn v 100 a 4900 mm
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [5000, 0],
+        [5000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await page.getByRole('button', { name: 'Otvor' }).click();
+    await page.getByLabel('Druh otvoru').selectOption('door');
+    await clickMm(page, 2500, 0);
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 2500, 0);
+
+    // dveře 900 mm se středem 2500 → odstupy 2050 − 100 = 1950 a 4900 − 2950 = 1950
+    const before = page.getByLabel('Odstup od stěny – začátek (mm)');
+    const after = page.getByLabel('Odstup od stěny – konec (mm)');
+    await expect(before).toHaveValue('1950');
+    await expect(after).toHaveValue('1950');
+
+    // klik na kótu „začátek“ (nad kótovací čarou 22 px od líce stěny) a zápis hodnoty
+    const scale = Number(await page.getByTestId('editor').getAttribute('data-scale'));
+    await clickMm(page, (100 + 2050) / 2, 100 + 12 / scale);
+    const input = page.getByTestId('dimension-input');
+    await expect(input).toHaveValue('1950');
+    await input.fill('500');
+    await input.press('Enter');
+    await expect(input).toBeHidden();
+    await expect(before).toHaveValue('500');
+    await expect(after).toHaveValue('3400');
+
+    // posun otvoru tažením o 1000 mm
+    const from = await screen(page, 1050, 0);
+    const to = await screen(page, 2050, 80);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(before).toHaveValue('1500');
+
+    // pole ve vlastnostech: odstup od konce
+    await after.fill('1000');
+    await after.press('Enter');
+    await expect(before).toHaveValue('2900');
+
+    // zkratky se v textových polích nezpracovávají, proto nejdřív opustíme pole
+    await after.blur();
+    await page.keyboard.press('Control+z');
+    await expect(before).toHaveValue('1500');
+  });
+
   test('posun uzlu tažením pohne napojenými stěnami a změní plochu', async ({ page }) => {
     await drawPolyline(
       page,
