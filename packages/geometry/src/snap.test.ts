@@ -46,7 +46,8 @@ describe('přichytávání', () => {
       gridMm: 100,
       disabled: new Set(['onWall']),
     });
-    expect(r).toMatchObject({ kind: 'angle', point: { x: 1200, y: 1000 } });
+    // vodorovně chytí magnet na pravý úhel
+    expect(r).toMatchObject({ kind: 'ortho', point: { x: 1200, y: 1000 } });
     const d = snapPoint({ x: 1010, y: 2000 }, target, {
       toleranceMm: 50,
       anchor,
@@ -72,6 +73,75 @@ describe('přichytávání', () => {
       toleranceMm: 50,
       disabled: new Set(['node']),
       ignoreIds: new Set(['W' as Id]),
+    });
+    expect(r.kind).toBe('none');
+  });
+});
+
+describe('magnet na pravý úhel', () => {
+  // stěny daleko, aby nerušily
+  const far = {
+    nodes: [],
+    walls: [{ id: 'W' as Id, a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } }],
+  };
+  const anchor = { x: 0, y: 5000 };
+
+  it('přitáhne vodorovně i daleko od kotvy (úhlová tolerance, ne jen boční)', () => {
+    // 300 mm stranou na 5 m délky = 3,4°; boční tolerance 50 mm by nestačila
+    const r = snapPoint({ x: 5000, y: 5300 }, far, { toleranceMm: 50, anchor, gridMm: 100 });
+    expect(r).toMatchObject({ kind: 'ortho', point: { x: 5000, y: 5000 } });
+  });
+
+  it('svisle s délkou po mřížce', () => {
+    const r = snapPoint({ x: 180, y: 7234 }, far, { toleranceMm: 50, anchor, gridMm: 100 });
+    expect(r).toMatchObject({ kind: 'ortho', point: { x: 0, y: 7200 } });
+  });
+
+  it('mimo úhlovou toleranci nepřitáhne', () => {
+    const r = snapPoint({ x: 5000, y: 6000 }, far, { toleranceMm: 50, anchor });
+    expect(r.kind).toBe('none');
+  });
+
+  it('pravý úhel k předchozímu úseku (šikmý dům)', () => {
+    const ref = { x: Math.SQRT1_2, y: Math.SQRT1_2 }; // předchozí stěna pod 45°
+    // kolmo na ni je směr (−1, 1); bod je od něj odchýlený o pár stupňů
+    const p = { x: anchor.x - 2000 + 150, y: anchor.y + 2000 };
+    const r = snapPoint(p, far, { toleranceMm: 50, anchor, referenceDir: ref });
+    expect(r.kind).toBe('ortho');
+    expect(r.point.x - anchor.x).toBeCloseTo(-(r.point.y - anchor.y));
+  });
+
+  it('pravoúhlá osa protnutá se stěnou dá bod na stěně pro T-styk', () => {
+    const r = snapPoint({ x: 1150, y: 40 }, far, {
+      toleranceMm: 50,
+      anchor: { x: 1000, y: 2000 },
+    });
+    expect(r).toMatchObject({ kind: 'ortho', point: { x: 1000, y: 0 }, refId: 'W' });
+    expect(r.t).toBeCloseTo(0.25);
+  });
+
+  it('se Shiftem vždy nejbližší pravý úhel', () => {
+    const r = snapPoint({ x: 3000, y: 7000 }, far, {
+      toleranceMm: 50,
+      anchor,
+      forceOrtho: true,
+      gridMm: 100,
+    });
+    expect(r).toMatchObject({ kind: 'ortho', point: { x: 3000, y: 5000 } });
+  });
+
+  it('uzel má pořád přednost', () => {
+    const t2 = { ...far, nodes: [{ id: 'N' as Id, x: 5000, y: 5280 }] };
+    expect(snapPoint({ x: 5000, y: 5300 }, t2, { toleranceMm: 50, anchor })).toMatchObject({
+      kind: 'node',
+    });
+  });
+
+  it('jde vypnout', () => {
+    const r = snapPoint({ x: 5000, y: 5300 }, far, {
+      toleranceMm: 50,
+      anchor,
+      disabled: new Set(['ortho']),
     });
     expect(r.kind).toBe('none');
   });
