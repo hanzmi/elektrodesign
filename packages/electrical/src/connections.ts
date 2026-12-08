@@ -1,0 +1,314 @@
+import type { CatalogItem } from '@ed/catalog';
+import {
+  type ActuatorChannelType,
+  type Connection,
+  type Id,
+  type Panel,
+  type PanelDevice,
+  type Project,
+  connectionOfDevice,
+} from '@ed/core';
+import { outputCount } from './connection-commands';
+
+/**
+ * Graf připojení (M3a): z každého prvku vede nejvýš jedno připojení k předchozímu prvku nebo
+ * k vývodu/kanálu přístroje v rozvaděči. Obvod = strom prvků pod jedním vývodem.
+ */
+
+export interface Terminal {
+  panelDeviceId: Id;
+  channel: number;
+}
+
+export interface Trace {
+  /** Prvky od daného prvku směrem k rozvaděči (včetně něj). */
+  path: Id[];
+  /** Vývod/kanál, kde řetěz končí; null = nekončí v rozvaděči. */
+  terminal: Terminal | null;
+  cycle: boolean;
+}
+
+/** Stav připojení prvku jako ikona v UniFi: až do rozvaděče / nedokončený řetěz / nic. */
+export type LinkStatus = 'connected' | 'open' | 'none';
+
+export function traceToPanel(p: Project, deviceId: Id): Trace {
+  const path: Id[] = [];
+  const seen = new Set<Id>();
+  let cur: Id | null = deviceId;
+  while (cur) {
+    if (seen.has(cur)) return { path, terminal: null, cycle: true };
+    seen.add(cur);
+    path.push(cur);
+    const c: Connection | undefined = connectionOfDevice(p, cur);
+    if (!c) return { path, terminal: null, cycle: false };
+    if (c.to.kind === 'panelDevice')
+      return {
+        path,
+        terminal: { panelDeviceId: c.to.panelDeviceId, channel: c.to.channel },
+        cycle: false,
+      };
+    cur = c.to.deviceId;
+  }
+  return { path, terminal: null, cycle: false };
+}
+
+export function linkStatus(p: Project, deviceId: Id): LinkStatus {
+  if (!connectionOfDevice(p, deviceId)) return 'none';
+  return traceToPanel(p, deviceId).terminal ? 'connected' : 'open';
+}
+
+/** Klíč uzlu grafu: prvek, nebo vývod přístroje. */
+const terminalKey = (t: Terminal) => `${t.panelDeviceId}#${t.channel}`;
+
+/** Děti každého uzlu v pořadí vzniku připojení. */
+export function childrenIndex(p: Project): Map<string, Id[]> {
+  const out = new Map<string, Id[]>();
+  for (const c of Object.values(p.connections)) {
+    const key =
+      c.to.kind === 'device'
+        ? c.to.deviceId
+        : terminalKey({ panelDeviceId: c.to.panelDeviceId, channel: c.to.channel });
+    const list = out.get(key) ?? [];
+    list.push(c.deviceId);
+    out.set(key, list);
+  }
+  return out;
+}
+
+/** Prvky obvodu pod vývodem/kanálem v pořadí průchodu do hloubky (pořadí na výkrese). */
+export function circuitDevices(p: Project, t: Terminal, index = childrenIndex(p)): Id[] {
+  const out: Id[] = [];
+  const seen = new Set<Id>();
+  const walk = (key: string) => {
+    for (const child of index.get(key) ?? []) {
+      if (seen.has(child)) continue;
+      seen.add(child);
+      out.push(child);
+      walk(child);
+    }
+  };
+  walk(terminalKey(t));
+  return out;
+}
+
+/** Kanál 1 → A, 2 → B … (jako na štítcích aktorů). */
+export function channelName(channel: number): string {
+  let n = channel;
+  let s = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+/** Označení vývodu: `RP/FA20`, u aktoru `RP/AK1.A`. */
+export function terminalLabel(p: Project, t: Terminal): string {
+  const pd = p.panelDevices[t.panelDeviceId];
+  if (!pd) return '?';
+  const panel = p.panels[pd.panelId];
+  const base = `${panel?.label || '?'}/${pd.label || '?'}`;
+  return pd.kind === 'knxActuator' ? `${base}.${channelName(t.channel)}` : base;
+}
+
+/**
+ * Štítky prvků podle výkresu: `RP/FA20.1`, `RP/FA20.2` v pořadí obvodu; prvky za spínačem
+ * (svítidla ovládaná spínačem) dostanou písmeno: `RP/FA20.2.A`, `RP/FA20.2.B`.
+ * Prvky bez dokončeného řetězu štítek nemají.
+ */
+export function circuitLabels(
+  p: Project,
+  categoryOf: (deviceId: Id) => CatalogItem['category'] | null,
+): Map<Id, string> {
+  const labels = new Map<Id, string>();
+  const index = childrenIndex(p);
+  for (const pd of Object.values(p.panelDevices)) {
+    const n = outputCount(pd) || 0;
+    const channels = new Set<number>();
+    for (let ch = 1; ch <= n; ch++) channels.add(ch);
+    // aktor bez zadaného počtu kanálů: použité kanály
+    for (const c of Object.values(p.connections))
+      if (c.to.kind === 'panelDevice' && c.to.panelDeviceId === pd.id) channels.add(c.to.channel);
+    for (const ch of [...channels].sort((a, b) => a - b)) {
+      const base = terminalLabel(p, { panelDeviceId: pd.id, channel: ch });
+      let counter = 0;
+      const seen = new Set<Id>();
+      const walk = (key: string, switchLabel: string | null, letter: { n: number }) => {
+        for (const child of index.get(key) ?? []) {
+          if (seen.has(child)) continue;
+          seen.add(child);
+          if (switchLabel !== null) {
+            letter.n += 1;
+            labels.set(child, `${switchLabel}.${channelName(letter.n)}`);
+            walk(child, switchLabel, letter);
+            continue;
+          }
+          counter += 1;
+          const own = `${base}.${counter}`;
+          labels.set(child, own);
+          if (categoryOf(child) === 'switch') walk(child, own, { n: 0 });
+          else walk(child, null, { n: 0 });
+        }
+      };
+      walk(terminalKey({ panelDeviceId: pd.id, channel: ch }), null, { n: 0 });
+    }
+  }
+  return labels;
+}
+
+export interface OutputUse {
+  channel: number;
+  name: string;
+  /** Prvky připojené přímo na vývod. */
+  direct: Id[];
+  /** Všechny prvky obvodu. */
+  devices: Id[];
+  /** Ovladače napojené na kanál (KNX vazby). */
+  controllers: Id[];
+}
+
+/** Obsazenost vývodů a kanálů přístroje („Port view“). */
+export function outputUsage(p: Project, panelDeviceId: Id): OutputUse[] {
+  const pd = p.panelDevices[panelDeviceId];
+  if (!pd) return [];
+  const index = childrenIndex(p);
+  const n = outputCount(pd);
+  const out: OutputUse[] = [];
+  for (let ch = 1; ch <= n; ch++) {
+    const t = { panelDeviceId, channel: ch };
+    out.push({
+      channel: ch,
+      name: pd.kind === 'knxActuator' ? channelName(ch) : String(ch),
+      direct: index.get(terminalKey(t)) ?? [],
+      devices: circuitDevices(p, t, index),
+      controllers: Object.values(p.controlLinks)
+        .filter(
+          (l) =>
+            l.target.kind === 'channel' &&
+            l.target.panelDeviceId === panelDeviceId &&
+            l.target.channel === ch,
+        )
+        .map((l) => l.controllerId),
+    });
+  }
+  return out;
+}
+
+/** Počet obsazených vývodů / kanálů ze všech („3/8“). */
+export function occupancy(p: Project, panelDeviceId: Id): { used: number; total: number } {
+  const usage = outputUsage(p, panelDeviceId);
+  return {
+    used: usage.filter((u) => u.direct.length > 0 || u.controllers.length > 0).length,
+    total: usage.length,
+  };
+}
+
+/** Obsazenost celého rozvaděče přes všechny přístroje s vývody. */
+export function panelOccupancy(p: Project, panelId: Id): { used: number; total: number } {
+  let used = 0;
+  let total = 0;
+  for (const pd of Object.values(p.panelDevices)) {
+    if (pd.panelId !== panelId) continue;
+    const o = occupancy(p, pd.id);
+    used += o.used;
+    total += o.total;
+  }
+  return { used, total };
+}
+
+/** Rozvaděč, do kterého prvek vede (nebo null). */
+export function panelOfDevice(p: Project, deviceId: Id): Panel | null {
+  const t = traceToPanel(p, deviceId).terminal;
+  const pd = t ? p.panelDevices[t.panelDeviceId] : undefined;
+  return pd ? (p.panels[pd.panelId] ?? null) : null;
+}
+
+/** Rozvaděč zobrazený daným prvkem v půdorysu. */
+export function panelByDevice(p: Project, deviceId: Id): Panel | null {
+  return Object.values(p.panels).find((x) => x.deviceId === deviceId) ?? null;
+}
+
+/** Přístroje rozvaděče: chrániče a pod každým jeho přístroje, pak ostatní (seřazeno podle označení). */
+export function panelTree(
+  p: Project,
+  panelId: Id,
+): { rcd: PanelDevice | null; devices: PanelDevice[] }[] {
+  const all = Object.values(p.panelDevices)
+    .filter((d) => d.panelId === panelId)
+    .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
+  const groups = all
+    .filter((d) => d.kind === 'rcd')
+    .map((rcd) => ({ rcd, devices: all.filter((d) => d.rcdId === rcd.id) }));
+  const rest = all.filter(
+    (d) => d.kind !== 'rcd' && (d.rcdId === null || !p.panelDevices[d.rcdId]),
+  );
+  return rest.length > 0 || groups.length === 0
+    ? [...groups, { rcd: null, devices: rest }]
+    : groups;
+}
+
+// ---------------------------------------------------------------- vhodnost cíle
+
+export type ConnectRefusal =
+  /** prvek nemá silové připojení (KNX sběrnice, rozvaděč) */
+  | 'notPowered'
+  /** chránič nemá vývod */
+  | 'noOutput'
+  /** druh kanálu aktoru neodpovídá prvku (motor žaluzie jen na žaluziový kanál…) */
+  | 'channelType'
+  /** cílový prvek nemá silové připojení */
+  | 'targetNotPowered'
+  /** cyklus */
+  | 'cycle';
+
+/** Má položka silové přípojné místo? */
+export function isPowered(item: CatalogItem | null): boolean {
+  if (!item || item.category === 'panel') return false;
+  return item.ports.some((port) => port.type === 'power');
+}
+
+/** Které druhy kanálů aktoru prvek snese (spínání zásuvek, stmívání svítidel, žaluzie…). */
+export function suitableChannelTypes(item: CatalogItem): ActuatorChannelType[] {
+  switch (item.category) {
+    case 'blind':
+      return ['blind'];
+    case 'luminaire':
+      return item.code === 'GEN-SV-LED'
+        ? ['ledCv', 'switch', 'dimmer']
+        : item.code === 'GEN-SV-DALI'
+          ? ['dali', 'switch']
+          : ['switch', 'dimmer'];
+    case 'socket':
+    case 'fixedOutlet':
+    case 'other':
+      return ['switch'];
+    default:
+      return [];
+  }
+}
+
+/** Smí se prvek připojit na přístroj (vývod / kanál)? Pravidlo pro okno „Připojit k“ i automatiku. */
+export function connectToPanelDeviceRule(
+  item: CatalogItem | null,
+  pd: Pick<PanelDevice, 'kind' | 'channelType'>,
+): { ok: true } | { ok: false; reason: ConnectRefusal } {
+  if (!isPowered(item)) return { ok: false, reason: 'notPowered' };
+  if (pd.kind === 'rcd') return { ok: false, reason: 'noOutput' };
+  if (pd.kind === 'knxActuator') {
+    if (pd.channelType === null) return { ok: true };
+    if (!suitableChannelTypes(item!).includes(pd.channelType))
+      return { ok: false, reason: 'channelType' };
+  }
+  return { ok: true };
+}
+
+/** Smí se prvek připojit za jiný prvek (průběžný obvod)? */
+export function connectToDeviceRule(
+  item: CatalogItem | null,
+  target: CatalogItem | null,
+): { ok: true } | { ok: false; reason: ConnectRefusal } {
+  if (!isPowered(item)) return { ok: false, reason: 'notPowered' };
+  if (!isPowered(target)) return { ok: false, reason: 'targetNotPowered' };
+  return { ok: true };
+}

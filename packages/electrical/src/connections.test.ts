@@ -1,0 +1,468 @@
+import { DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
+import {
+  AutomationGuardError,
+  type Command,
+  type CommandContext,
+  type Id,
+  type Project,
+  addFloor,
+  applyPatches,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+  removeFloor,
+} from '@ed/core';
+import { placeDevice, removeDevice } from '@ed/geometry';
+import { describe, expect, it } from 'vitest';
+import {
+  addControlLink,
+  addPanelDevice,
+  connectDevice,
+  createPanel,
+  disconnectDevice,
+  removePanel,
+  removePanelDevice,
+  replacePanelDevice,
+  setConnectionLocked,
+  updatePanel,
+  updatePanelDevice,
+  wouldCreateCycle,
+} from './connection-commands';
+import {
+  channelName,
+  circuitDevices,
+  circuitLabels,
+  connectToDeviceRule,
+  connectToPanelDeviceRule,
+  linkStatus,
+  occupancy,
+  outputUsage,
+  panelOccupancy,
+  panelTree,
+  traceToPanel,
+} from './connections';
+
+const item = (code: string): CatalogItem => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code)!;
+
+function setup() {
+  const ids = createSeededIdGenerator(77);
+  const user: CommandContext = { ids, actor: 'user' };
+  const auto: CommandContext = { ids, actor: 'automation' };
+  let p: Project = createProject({ name: 'T' }, ids);
+  p = execute(p, addFloor({ name: '1.NP' }), user).state;
+  const floorId = p.floorOrder[0]!;
+  const run = (cmd: Command, ctx = user) => (p = execute(p, cmd, ctx).state);
+  const place = (code: string, x = 0): Id => {
+    const id = ids.next();
+    run(
+      placeDevice({
+        id,
+        floorId,
+        catalogCode: code,
+        placement: { kind: 'free', x, y: 0, rotationDeg: 0 },
+        mounting: 'wall',
+        heightMm: null,
+      }),
+    );
+    return id;
+  };
+  const rzv = place('GEN-RZV');
+  const panelId = ids.next();
+  run(createPanel({ id: panelId, deviceId: rzv, label: 'RP' }));
+  const pd = (label: string, kind: 'rcd' | 'breaker' | 'rcbo' | 'knxActuator', extra = {}) => {
+    const id = ids.next();
+    run(addPanelDevice({ id, panelId, kind, label, ...extra }));
+    return id;
+  };
+  const codes = new Map<Id, string>();
+  const placeC = (code: string, x = 0) => {
+    const id = place(code, x);
+    codes.set(id, code);
+    return id;
+  };
+  const categoryOf = (id: Id) => {
+    const c = codes.get(id);
+    return c ? item(c).category : null;
+  };
+  return {
+    get p() {
+      return p;
+    },
+    run,
+    user,
+    auto,
+    rzv,
+    panelId,
+    pd,
+    place: placeC,
+    categoryOf,
+    floorId,
+  };
+}
+
+describe('rozvaděč a přístroje', () => {
+  it('vytvoří rozvaděč nad prvkem a odmítne druhý nad stejným prvkem', () => {
+    const s = setup();
+    expect(s.p.panels[s.panelId]).toMatchObject({ label: 'RP', deviceId: s.rzv, origin: 'manual' });
+    expect(() => s.run(createPanel({ deviceId: s.rzv, label: 'RG' }))).toThrow(/už je rozvaděčem/);
+  });
+
+  it('přístroj má hodnoty null, dokud je uživatel nezadá (nic se nevymýšlí)', () => {
+    const s = setup();
+    const fa = s.pd('FA20', 'breaker');
+    expect(s.p.panelDevices[fa]).toMatchObject({
+      label: 'FA20',
+      kind: 'breaker',
+      characteristic: null,
+      ratedCurrentA: null,
+      poles: null,
+    });
+    s.run(updatePanelDevice({ id: fa, characteristic: 'B', ratedCurrentA: 16, poles: 1 }));
+    expect(s.p.panelDevices[fa]).toMatchObject({ characteristic: 'B', ratedCurrentA: 16 });
+    expect(() => s.run(updatePanelDevice({ id: fa, ratedCurrentA: -1 }))).toThrow(/kladné/);
+  });
+
+  it('jistič pod chráničem; odkaz na nechránič se odmítne', () => {
+    const s = setup();
+    const fi = s.pd('FI02', 'rcd', { residualMa: 30, rcdType: 'A' });
+    const fa = s.pd('FA20', 'breaker', { rcdId: fi });
+    const fb = s.pd('FA21', 'breaker');
+    expect(s.p.panelDevices[fa]!.rcdId).toBe(fi);
+    expect(() => s.run(updatePanelDevice({ id: fb, rcdId: fa }))).toThrow(/není proudový chránič/);
+    const tree = panelTree(s.p, s.panelId);
+    expect(tree[0]!.rcd!.id).toBe(fi);
+    expect(tree[0]!.devices.map((d) => d.id)).toEqual([fa]);
+    expect(tree[1]!.devices.map((d) => d.id)).toEqual([fb]);
+  });
+
+  it('nadřazený rozvaděč: cyklus napájení se odmítne', () => {
+    const s = setup();
+    const rg = s.place('GEN-RZV', 2000);
+    const rgId = createSeededIdGenerator(5).next();
+    s.run(createPanel({ id: rgId, deviceId: rg, label: 'RG', fedFrom: s.panelId }));
+    expect(() => s.run(updatePanel({ id: s.panelId, fedFrom: rgId }))).toThrow(/sám ze sebe/);
+  });
+});
+
+describe('připojení prvků (Připojit k)', () => {
+  it('zásuvka na jistič: cesta, stav, štítek RP/FA20.1', () => {
+    const s = setup();
+    const fa = s.pd('FA20', 'breaker');
+    const z = s.place('GEN-ZAS-1');
+    expect(linkStatus(s.p, z)).toBe('none');
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    expect(traceToPanel(s.p, z)).toEqual({
+      path: [z],
+      terminal: { panelDeviceId: fa, channel: 1 },
+      cycle: false,
+    });
+    expect(linkStatus(s.p, z)).toBe('connected');
+    expect(circuitLabels(s.p, s.categoryOf).get(z)).toBe('RP/FA20.1');
+    expect(Object.values(s.p.connections)[0]).toMatchObject({ origin: 'manual', locked: false });
+  });
+
+  it('průběžný obvod: zásuvky v řetězu se číslují od rozvaděče', () => {
+    const s = setup();
+    const fa = s.pd('FA20', 'breaker');
+    const [a, b, c] = [s.place('GEN-ZAS-1'), s.place('GEN-ZAS-2'), s.place('GEN-ZAS-1')];
+    s.run(
+      connectDevice({ deviceId: a, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    s.run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a } }));
+    s.run(connectDevice({ deviceId: c, to: { kind: 'device', deviceId: b } }));
+    expect(traceToPanel(s.p, c).path).toEqual([c, b, a]);
+    expect(circuitDevices(s.p, { panelDeviceId: fa, channel: 1 })).toEqual([a, b, c]);
+    const labels = circuitLabels(s.p, s.categoryOf);
+    expect([labels.get(a), labels.get(b), labels.get(c)]).toEqual([
+      'RP/FA20.1',
+      'RP/FA20.2',
+      'RP/FA20.3',
+    ]);
+  });
+
+  it('nedokončený řetěz je „open“ a nemá štítek', () => {
+    const s = setup();
+    const [a, b] = [s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1')];
+    s.run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a } }));
+    expect(linkStatus(s.p, b)).toBe('open');
+    expect(circuitLabels(s.p, s.categoryOf).has(b)).toBe(false);
+  });
+
+  it('cyklus se odmítne', () => {
+    const s = setup();
+    const [a, b] = [s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1')];
+    s.run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a } }));
+    expect(wouldCreateCycle(s.p, a, { kind: 'device', deviceId: b })).toBe(true);
+    expect(() =>
+      s.run(connectDevice({ deviceId: a, to: { kind: 'device', deviceId: b } })),
+    ).toThrow(/smyčku/);
+    expect(() =>
+      s.run(connectDevice({ deviceId: a, to: { kind: 'device', deviceId: a } })),
+    ).toThrow(/sám na sebe/);
+  });
+
+  it('přepojení nahradí jediné připojení prvku; odpojení ho smaže', () => {
+    const s = setup();
+    const fa = s.pd('FA20', 'breaker');
+    const fb = s.pd('FA21', 'breaker');
+    const z = s.place('GEN-ZAS-1');
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: fb, channel: 1 } }),
+    );
+    expect(Object.values(s.p.connections)).toHaveLength(1);
+    expect(circuitLabels(s.p, s.categoryOf).get(z)).toBe('RP/FA21.1');
+    s.run(disconnectDevice({ deviceId: z }));
+    expect(s.p.connections).toEqual({});
+  });
+
+  it('chránič nemá vývod, jistič má jen vývod 1, aktor kanály 1…n', () => {
+    const s = setup();
+    const fi = s.pd('FI02', 'rcd');
+    const fa = s.pd('FA20', 'breaker');
+    const ak = s.pd('AK1', 'knxActuator', { channelType: 'switch', channels: 4 });
+    const z = s.place('GEN-ZAS-1');
+    const to = (panelDeviceId: Id, channel: number) =>
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId, channel } });
+    expect(() => s.run(to(fi, 1))).toThrow(/Chránič nemá vývod/);
+    expect(() => s.run(to(fa, 2))).toThrow(/nemá vývod 2/);
+    expect(() => s.run(to(ak, 5))).toThrow(/nemá kanál 5/);
+    s.run(to(ak, 3));
+    expect(circuitLabels(s.p, s.categoryOf).get(z)).toBe('RP/AK1.C.1');
+    expect(occupancy(s.p, ak)).toEqual({ used: 1, total: 4 });
+    expect(() => s.run(updatePanelDevice({ id: ak, channels: 2 }))).toThrow(/obsazený/);
+  });
+
+  it('rozvaděč se nepřipojuje a nelze na něj připojit prvek přímo', () => {
+    const s = setup();
+    const z = s.place('GEN-ZAS-1');
+    expect(() =>
+      s.run(connectDevice({ deviceId: s.rzv, to: { kind: 'device', deviceId: z } })),
+    ).toThrow(/Rozvaděč se nepřipojuje/);
+    expect(() =>
+      s.run(connectDevice({ deviceId: z, to: { kind: 'device', deviceId: s.rzv } })),
+    ).toThrow(/přes jeho přístroj/);
+  });
+
+  it('klasické světlo: jistič → spínač → svítidla s písmeny (44.4.A)', () => {
+    const s = setup();
+    const fa = s.pd('FA44', 'breaker');
+    const z = s.place('GEN-ZAS-1');
+    const sp = s.place('GEN-SP-1');
+    const [l1, l2] = [s.place('GEN-SV-STROP'), s.place('GEN-SV-STROP')];
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    s.run(connectDevice({ deviceId: sp, to: { kind: 'device', deviceId: z } }));
+    s.run(connectDevice({ deviceId: l1, to: { kind: 'device', deviceId: sp } }));
+    s.run(connectDevice({ deviceId: l2, to: { kind: 'device', deviceId: l1 } }));
+    s.run(
+      addControlLink({
+        controllerId: sp,
+        target: { kind: 'device', deviceId: l1 },
+        function: 'switch',
+      }),
+    );
+    const labels = circuitLabels(s.p, s.categoryOf);
+    expect(labels.get(sp)).toBe('RP/FA44.2');
+    expect(labels.get(l1)).toBe('RP/FA44.2.A');
+    expect(labels.get(l2)).toBe('RP/FA44.2.B');
+    expect(() =>
+      s.run(
+        addControlLink({
+          controllerId: sp,
+          target: { kind: 'device', deviceId: l1 },
+          function: 'switch',
+        }),
+      ),
+    ).toThrow(/už existuje/);
+  });
+
+  it('KNX: tlačítko ovládá kanál aktoru, LED pásek visí na kanálu LED stmívače', () => {
+    const s = setup();
+    const ak = s.pd('AK3', 'knxActuator', { channelType: 'ledCv', channels: 4 });
+    const led = s.place('GEN-SV-LED');
+    const tl = s.place('GEN-KNX-TL2');
+    s.run(
+      connectDevice({ deviceId: led, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 2 } }),
+    );
+    s.run(
+      addControlLink({
+        controllerId: tl,
+        target: { kind: 'channel', panelDeviceId: ak, channel: 2 },
+        function: 'dim',
+      }),
+    );
+    const u = outputUsage(s.p, ak)[1]!;
+    expect(u).toMatchObject({
+      channel: 2,
+      name: 'B',
+      direct: [led],
+      devices: [led],
+      controllers: [tl],
+    });
+    expect(panelOccupancy(s.p, s.panelId)).toEqual({ used: 1, total: 4 });
+  });
+});
+
+describe('úklid a undo', () => {
+  it('smazání prvku uprostřed řetězu přepojí následující na předchozí bod; undo vrátí vše', () => {
+    const s = setup();
+    const fa = s.pd('FA20', 'breaker');
+    const [a, b, c] = [s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1')];
+    s.run(
+      connectDevice({ deviceId: a, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    s.run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a } }));
+    s.run(connectDevice({ deviceId: c, to: { kind: 'device', deviceId: b } }));
+    const before = s.p;
+    const r = execute(s.p, removeDevice({ id: b }), s.user);
+    expect(traceToPanel(r.state, c).path).toEqual([c, a]);
+    expect(applyPatches(r.state, r.inversePatches)).toEqual(before);
+    // smazání prvního: další visí přímo na jističi
+    const r2 = execute(s.p, removeDevice({ id: a }), s.user);
+    expect(traceToPanel(r2.state, b).terminal).toEqual({ panelDeviceId: fa, channel: 1 });
+  });
+
+  it('smazání prvku smaže jeho ovládací vazby; smazání rozvaděče smaže přístroje a připojení', () => {
+    const s = setup();
+    const fa = s.pd('FA20', 'breaker');
+    const sp = s.place('GEN-SP-1');
+    const l = s.place('GEN-SV-STROP');
+    s.run(
+      connectDevice({ deviceId: sp, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    s.run(
+      addControlLink({
+        controllerId: sp,
+        target: { kind: 'device', deviceId: l },
+        function: 'switch',
+      }),
+    );
+    s.run(removeDevice({ id: l }));
+    expect(s.p.controlLinks).toEqual({});
+    s.run(removeDevice({ id: s.rzv }));
+    expect(s.p.panels).toEqual({});
+    expect(s.p.panelDevices).toEqual({});
+    expect(s.p.connections).toEqual({});
+  });
+
+  it('odebrání přístroje odpojí jeho prvky a zruší odkazy na chránič', () => {
+    const s = setup();
+    const fi = s.pd('FI02', 'rcd');
+    const fa = s.pd('FA20', 'breaker', { rcdId: fi });
+    const z = s.place('GEN-ZAS-1');
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    s.run(removePanelDevice({ id: fi }));
+    expect(s.p.panelDevices[fa]!.rcdId).toBeNull();
+    s.run(removePanelDevice({ id: fa }));
+    expect(s.p.connections).toEqual({});
+    s.run(removePanel({ id: s.panelId }));
+    expect(s.p.panels).toEqual({});
+  });
+
+  it('smazání podlaží uklidí rozvaděče a připojení', () => {
+    const s = setup();
+    const fa = s.pd('FA20', 'breaker');
+    const z = s.place('GEN-ZAS-1');
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    s.run(removeFloor({ id: s.floorId }));
+    expect([s.p.panels, s.p.panelDevices, s.p.connections]).toEqual([{}, {}, {}]);
+  });
+
+  it('výměna přístroje zachová připojení, když se vejdou; jinak odmítne', () => {
+    const s = setup();
+    const ak = s.pd('AK1', 'knxActuator', { channelType: 'switch', channels: 8 });
+    const z = s.place('GEN-ZAS-1');
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 5 } }),
+    );
+    expect(() => s.run(replacePanelDevice({ id: ak, kind: 'breaker' }))).toThrow(/dost vývodů/);
+    s.run(replacePanelDevice({ id: ak, kind: 'knxActuator', channels: 6 }));
+    expect(linkStatus(s.p, z)).toBe('connected');
+  });
+});
+
+describe('ochrana ručních připojení (CLAUDE.md)', () => {
+  it('automatika nepřepíše ruční ani zamčené připojení', () => {
+    const s = setup();
+    const fa = s.pd('FA20', 'breaker');
+    const fb = s.pd('FA21', 'breaker');
+    const z = s.place('GEN-ZAS-1');
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    const move = connectDevice({
+      deviceId: z,
+      to: { kind: 'panelDevice', panelDeviceId: fb, channel: 1 },
+    });
+    expect(() => execute(s.p, move, s.auto)).toThrow(AutomationGuardError);
+    expect(() => execute(s.p, disconnectDevice({ deviceId: z }), s.auto)).toThrow(
+      AutomationGuardError,
+    );
+    // automatické připojení automatika měnit smí, dokud ho uživatel nezamkne
+    const y = s.place('GEN-ZAS-1');
+    s.run(
+      connectDevice({ deviceId: y, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+      s.auto,
+    );
+    expect(Object.values(s.p.connections).find((c) => c.deviceId === y)!.origin).toBe('auto');
+    s.run(
+      connectDevice({ deviceId: y, to: { kind: 'panelDevice', panelDeviceId: fb, channel: 1 } }),
+      s.auto,
+    );
+    s.run(setConnectionLocked({ deviceId: y, locked: true }));
+    expect(() =>
+      execute(
+        s.p,
+        connectDevice({ deviceId: y, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+        s.auto,
+      ),
+    ).toThrow(AutomationGuardError);
+  });
+});
+
+describe('pravidla vhodnosti cíle', () => {
+  const fa = { kind: 'breaker' as const, channelType: null };
+  const act = (channelType: 'switch' | 'dimmer' | 'blind' | 'ledCv' | 'dali') => ({
+    kind: 'knxActuator' as const,
+    channelType,
+  });
+
+  it.each([
+    ['GEN-ZAS-1', fa, true],
+    ['GEN-ZAS-1', { kind: 'rcd' as const, channelType: null }, false],
+    ['GEN-ZAS-1', act('switch'), true],
+    ['GEN-ZAS-1', act('dimmer'), false],
+    ['GEN-SV-LED', act('ledCv'), true],
+    ['GEN-SV-STROP', act('dimmer'), true],
+    ['GEN-SV-STROP', act('blind'), false],
+    ['GEN-ZAL-MOTOR', act('blind'), true],
+    ['GEN-ZAL-MOTOR', act('switch'), false],
+    ['GEN-KNX-TL2', fa, false],
+    ['GEN-RZV', fa, false],
+  ])('%s na %o → %s', (code, pd, ok) => {
+    expect(connectToPanelDeviceRule(item(code), pd).ok).toBe(ok);
+  });
+
+  it('za prvek jen silový prvek za silový', () => {
+    expect(connectToDeviceRule(item('GEN-ZAS-1'), item('GEN-ZAS-2')).ok).toBe(true);
+    expect(connectToDeviceRule(item('GEN-SV-STROP'), item('GEN-SP-1')).ok).toBe(true);
+    expect(connectToDeviceRule(item('GEN-ZAS-1'), item('GEN-KNX-TL2'))).toEqual({
+      ok: false,
+      reason: 'targetNotPowered',
+    });
+  });
+
+  it('kanály se jmenují A, B, … Z, AA', () => {
+    expect([1, 2, 26, 27].map(channelName)).toEqual(['A', 'B', 'Z', 'AA']);
+  });
+});

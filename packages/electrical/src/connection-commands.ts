@@ -1,0 +1,362 @@
+import {
+  type ActuatorChannelType,
+  type CommandContext,
+  type ConnectionTarget,
+  type ControlFunction,
+  type ControlTarget,
+  type Id,
+  type Origin,
+  type PanelDevice,
+  type PanelDeviceKind,
+  type Project,
+  CommandError,
+  connectionOfDevice,
+  defineCommand,
+  removePanelCascade,
+  removePanelDeviceCascade,
+} from '@ed/core';
+import type { Draft } from 'immer';
+
+/**
+ * Příkazy rozvaděčů a propojení (M3a). Kontrolují strukturu (existence, cykly, rozsah kanálů);
+ * vhodnost cíle podle druhu prvku je pravidlo `connectRule`, které volá UI i automatika.
+ */
+
+type D = Draft<Project>;
+
+const originFor = (ctx: CommandContext, origin?: Origin): Origin =>
+  origin ?? (ctx.actor === 'automation' ? 'auto' : 'manual');
+
+function panelOf(d: D, id: Id) {
+  const p = d.panels[id];
+  if (!p) throw new CommandError(`Rozvaděč ${id} neexistuje.`);
+  return p;
+}
+
+function panelDeviceOf(d: D, id: Id) {
+  const pd = d.panelDevices[id];
+  if (!pd) throw new CommandError(`Přístroj ${id} neexistuje.`);
+  return pd;
+}
+
+/** Počet vývodů / kanálů přístroje: chránič 0, jistič a RCBO 1, aktor podle kanálů. */
+export function outputCount(pd: Pick<PanelDevice, 'kind' | 'channels'>): number {
+  if (pd.kind === 'rcd') return 0;
+  if (pd.kind === 'knxActuator') return pd.channels ?? 0;
+  return 1;
+}
+
+/** Nadřazený bod připojení prvku (nebo null). */
+function upstreamDevice(p: Project | D, deviceId: Id): Id | null {
+  const c = connectionOfDevice(p, deviceId);
+  return c?.to.kind === 'device' ? c.to.deviceId : null;
+}
+
+/** Vznikl by připojením prvku na cíl cyklus (cíl leží za prvkem v řetězu)? */
+export function wouldCreateCycle(p: Project, deviceId: Id, to: ConnectionTarget): boolean {
+  if (to.kind !== 'device') return false;
+  const seen = new Set<Id>();
+  let cur: Id | null = to.deviceId;
+  while (cur && !seen.has(cur)) {
+    if (cur === deviceId) return true;
+    seen.add(cur);
+    cur = upstreamDevice(p, cur);
+  }
+  return false;
+}
+
+function checkTarget(d: D, deviceId: Id, to: ConnectionTarget | ControlTarget): void {
+  if (to.kind === 'device') {
+    if (!d.devices[to.deviceId]) throw new CommandError(`Prvek ${to.deviceId} neexistuje.`);
+    if (to.deviceId === deviceId) throw new CommandError('Prvek nelze připojit sám na sebe.');
+    return;
+  }
+  const pd = panelDeviceOf(d, to.panelDeviceId);
+  const n = outputCount(pd);
+  if (n === 0 && pd.kind === 'rcd')
+    throw new CommandError('Chránič nemá vývod – připoj prvek k jističi pod ním.');
+  if (
+    !Number.isInteger(to.channel) ||
+    to.channel < 1 ||
+    (pd.kind !== 'knxActuator' && to.channel > n)
+  )
+    throw new CommandError(`Přístroj ${pd.label} nemá vývod ${to.channel}.`);
+  if (pd.kind === 'knxActuator' && pd.channels !== null && to.channel > pd.channels)
+    throw new CommandError(`Aktor ${pd.label} nemá kanál ${to.channel}.`);
+}
+
+// ---------------------------------------------------------------- rozvaděč
+
+export const createPanel = defineCommand<{
+  deviceId: Id;
+  label: string;
+  fedFrom?: Id | null;
+  id?: Id;
+  origin?: Origin;
+}>('panel.create', (d, p, ctx) => {
+  if (!d.devices[p.deviceId]) throw new CommandError(`Prvek ${p.deviceId} neexistuje.`);
+  if (Object.values(d.panels).some((x) => x.deviceId === p.deviceId))
+    throw new CommandError('Prvek už je rozvaděčem.');
+  if (connectionOfDevice(d, p.deviceId))
+    throw new CommandError('Připojený prvek nemůže být rozvaděčem.');
+  const id = p.id ?? ctx.ids.next();
+  if (d.panels[id]) throw new CommandError(`Rozvaděč ${id} už existuje.`);
+  if (p.fedFrom) panelOf(d, p.fedFrom);
+  d.panels[id] = {
+    id,
+    origin: originFor(ctx, p.origin),
+    locked: false,
+    deviceId: p.deviceId,
+    label: p.label.trim(),
+    fedFrom: p.fedFrom ?? null,
+  };
+});
+
+/** Je `ancestor` nad `panelId` v řetězu napájení rozvaděčů? */
+function feedsInto(d: D, ancestor: Id, panelId: Id): boolean {
+  const seen = new Set<Id>();
+  let cur: Id | null = ancestor;
+  while (cur && !seen.has(cur)) {
+    if (cur === panelId) return true;
+    seen.add(cur);
+    cur = d.panels[cur]?.fedFrom ?? null;
+  }
+  return false;
+}
+
+export const updatePanel = defineCommand<{ id: Id; label?: string; fedFrom?: Id | null }>(
+  'panel.update',
+  (d, { id, label, fedFrom }) => {
+    const p = panelOf(d, id);
+    if (label !== undefined) p.label = label.trim();
+    if (fedFrom !== undefined) {
+      if (fedFrom !== null) {
+        panelOf(d, fedFrom);
+        if (feedsInto(d, fedFrom, id))
+          throw new CommandError('Rozvaděč nemůže být napájen sám ze sebe.');
+      }
+      p.fedFrom = fedFrom;
+    }
+  },
+);
+
+export const removePanel = defineCommand<{ id: Id }>('panel.remove', (d, { id }) => {
+  panelOf(d, id);
+  removePanelCascade(d, id);
+});
+
+// ---------------------------------------------------------------- přístroje
+
+export interface PanelDeviceFields {
+  label?: string;
+  characteristic?: string | null;
+  ratedCurrentA?: number | null;
+  poles?: number | null;
+  residualMa?: number | null;
+  rcdType?: string | null;
+  rcdId?: Id | null;
+  channelType?: ActuatorChannelType | null;
+  channels?: number | null;
+  supplyId?: Id | null;
+}
+
+function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void {
+  const ref = pd[key];
+  if (ref === null) return;
+  const t = panelDeviceOf(d, ref);
+  if (ref === pd.id) throw new CommandError('Přístroj nemůže odkazovat sám na sebe.');
+  if (key === 'rcdId' && t.kind !== 'rcd')
+    throw new CommandError(`${t.label} není proudový chránič.`);
+  if (key === 'supplyId' && t.kind !== 'breaker' && t.kind !== 'rcbo')
+    throw new CommandError(`${t.label} není jistič.`);
+}
+
+function applyFields(d: D, pd: Draft<PanelDevice>, f: PanelDeviceFields): void {
+  const nn = (v: number | null | undefined, name: string) => {
+    if (v !== undefined && v !== null && !(v > 0))
+      throw new CommandError(`${name} musí být kladné číslo.`);
+  };
+  nn(f.ratedCurrentA, 'Jmenovitý proud');
+  nn(f.residualMa, 'Reziduální proud');
+  if (f.poles !== undefined && f.poles !== null && !(Number.isInteger(f.poles) && f.poles > 0))
+    throw new CommandError('Počet pólů musí být kladné celé číslo.');
+  if (f.channels !== undefined && f.channels !== null) {
+    if (!(Number.isInteger(f.channels) && f.channels > 0))
+      throw new CommandError('Počet kanálů musí být kladné celé číslo.');
+    const used = usedChannels(d, pd.id);
+    if (used.some((c) => c > f.channels!))
+      throw new CommandError(`Kanál ${Math.max(...used)} je obsazený – nelze snížit počet kanálů.`);
+  }
+  for (const [k, v] of Object.entries(f))
+    if (v !== undefined) (pd as Record<string, unknown>)[k] = v;
+  if (f.label !== undefined) pd.label = f.label.trim();
+  checkRef(d, pd, 'rcdId');
+  checkRef(d, pd, 'supplyId');
+}
+
+function usedChannels(d: D | Project, panelDeviceId: Id): number[] {
+  const out: number[] = [];
+  for (const c of Object.values(d.connections))
+    if (c.to.kind === 'panelDevice' && c.to.panelDeviceId === panelDeviceId) out.push(c.to.channel);
+  for (const l of Object.values(d.controlLinks))
+    if (l.target.kind === 'channel' && l.target.panelDeviceId === panelDeviceId)
+      out.push(l.target.channel);
+  return out;
+}
+
+export const addPanelDevice = defineCommand<
+  PanelDeviceFields & { panelId: Id; kind: PanelDeviceKind; id?: Id; origin?: Origin }
+>('panelDevice.add', (d, { panelId, kind, id: given, origin, ...fields }, ctx) => {
+  panelOf(d, panelId);
+  const id = given ?? ctx.ids.next();
+  if (d.panelDevices[id]) throw new CommandError(`Přístroj ${id} už existuje.`);
+  d.panelDevices[id] = {
+    id,
+    origin: originFor(ctx, origin),
+    locked: false,
+    panelId,
+    label: '',
+    kind,
+    characteristic: null,
+    ratedCurrentA: null,
+    poles: null,
+    residualMa: null,
+    rcdType: null,
+    rcdId: null,
+    channelType: null,
+    channels: null,
+    supplyId: null,
+  };
+  applyFields(d, d.panelDevices[id]!, fields);
+});
+
+export const updatePanelDevice = defineCommand<PanelDeviceFields & { id: Id }>(
+  'panelDevice.update',
+  (d, { id, ...fields }) => applyFields(d, panelDeviceOf(d, id), fields),
+);
+
+/**
+ * Výměna druhu přístroje („Nahradit…“): připojené prvky zůstanou, pokud se na nový druh
+ * vejdou; jinak příkaz odmítne.
+ */
+export const replacePanelDevice = defineCommand<
+  PanelDeviceFields & { id: Id; kind: PanelDeviceKind }
+>('panelDevice.replace', (d, { id, kind, ...fields }) => {
+  const pd = panelDeviceOf(d, id);
+  const next = { kind, channels: fields.channels !== undefined ? fields.channels : pd.channels };
+  const used = usedChannels(d, id);
+  const n = kind === 'knxActuator' && next.channels === null ? Infinity : outputCount(next);
+  if (used.some((c) => c > n))
+    throw new CommandError('Nový přístroj nemá dost vývodů pro připojené prvky.');
+  pd.kind = kind;
+  if (kind !== 'knxActuator') {
+    pd.channelType = null;
+    pd.channels = null;
+    pd.supplyId = null;
+  }
+  if (kind !== 'rcd' && kind !== 'rcbo') {
+    pd.residualMa = null;
+    pd.rcdType = null;
+  }
+  if (kind === 'rcd' || kind === 'knxActuator') pd.characteristic = null;
+  applyFields(d, pd, fields);
+  if (kind !== 'rcd')
+    for (const o of Object.values(d.panelDevices)) if (o.rcdId === id) o.rcdId = null;
+});
+
+export const removePanelDevice = defineCommand<{ id: Id }>('panelDevice.remove', (d, { id }) => {
+  panelDeviceOf(d, id);
+  removePanelDeviceCascade(d, id);
+});
+
+// ---------------------------------------------------------------- připojení
+
+/**
+ * Připojí prvek k vývodu/kanálu přístroje nebo k předchozímu prvku obvodu. Existující připojení
+ * nahradí (automatika ruční nebo zamčené nepřepíše – hlídá `execute`).
+ */
+export const connectDevice = defineCommand<{
+  deviceId: Id;
+  to: ConnectionTarget;
+  id?: Id;
+  origin?: Origin;
+}>('connection.set', (d, { deviceId, to, id: given, origin }, ctx) => {
+  if (!d.devices[deviceId]) throw new CommandError(`Prvek ${deviceId} neexistuje.`);
+  if (Object.values(d.panels).some((p) => p.deviceId === deviceId))
+    throw new CommandError('Rozvaděč se nepřipojuje – nastav, odkud je napájen.');
+  checkTarget(d, deviceId, to);
+  if (to.kind === 'device' && Object.values(d.panels).some((p) => p.deviceId === to.deviceId))
+    throw new CommandError('K rozvaděči se připojuje přes jeho přístroj.');
+  if (wouldCreateCycle(d as Project, deviceId, to))
+    throw new CommandError('Připojení by vytvořilo smyčku v obvodu.');
+  const existing = connectionOfDevice(d, deviceId);
+  if (existing) {
+    existing.to = { ...to };
+    existing.origin = originFor(ctx, origin);
+    return;
+  }
+  const id = given ?? ctx.ids.next();
+  if (d.connections[id]) throw new CommandError(`Připojení ${id} už existuje.`);
+  d.connections[id] = {
+    id,
+    origin: originFor(ctx, origin),
+    locked: false,
+    deviceId,
+    to: { ...to },
+  };
+});
+
+export const disconnectDevice = defineCommand<{ deviceId: Id }>(
+  'connection.remove',
+  (d, { deviceId }) => {
+    const c = connectionOfDevice(d, deviceId);
+    if (!c) throw new CommandError('Prvek není připojený.');
+    delete d.connections[c.id];
+  },
+);
+
+/** Zámek připojení mění jen uživatel. */
+export const setConnectionLocked = defineCommand<{ deviceId: Id; locked: boolean }>(
+  'connection.setLocked',
+  (d, { deviceId, locked }, ctx) => {
+    if (ctx.actor !== 'user') throw new CommandError('Zámek mění jen uživatel.');
+    const c = connectionOfDevice(d, deviceId);
+    if (!c) throw new CommandError('Prvek není připojený.');
+    c.locked = locked;
+  },
+);
+
+// ---------------------------------------------------------------- ovládání
+
+export const addControlLink = defineCommand<{
+  controllerId: Id;
+  target: ControlTarget;
+  function: ControlFunction;
+  id?: Id;
+  origin?: Origin;
+}>('controlLink.add', (d, p, ctx) => {
+  if (!d.devices[p.controllerId]) throw new CommandError(`Prvek ${p.controllerId} neexistuje.`);
+  if (p.target.kind === 'device' && p.target.deviceId === p.controllerId)
+    throw new CommandError('Ovladač nemůže ovládat sám sebe.');
+  checkTarget(d, p.controllerId, p.target);
+  const same = Object.values(d.controlLinks).some(
+    (l) =>
+      l.controllerId === p.controllerId && JSON.stringify(l.target) === JSON.stringify(p.target),
+  );
+  if (same) throw new CommandError('Tato ovládací vazba už existuje.');
+  const id = p.id ?? ctx.ids.next();
+  d.controlLinks[id] = {
+    id,
+    origin: originFor(ctx, p.origin),
+    locked: false,
+    controllerId: p.controllerId,
+    target: { ...p.target },
+    function: p.function,
+    groupAddress: null,
+  };
+});
+
+export const removeControlLink = defineCommand<{ id: Id }>('controlLink.remove', (d, { id }) => {
+  if (!d.controlLinks[id]) throw new CommandError(`Vazba ${id} neexistuje.`);
+  delete d.controlLinks[id];
+});
