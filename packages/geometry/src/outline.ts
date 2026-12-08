@@ -87,3 +87,35 @@ function setCorner(
   } else if (sideFromNode === 'left') c.endR = point;
   else c.endL = point;
 }
+
+/**
+ * Výplň styku v uzlu se třemi a více stěnami (T-styk, křížení) nebo se změnou směru:
+ * hvězdicový polygon z rohů všech konců stěn kolem uzlu. Zakryje mezery mezi obrysy.
+ */
+export function wallJoints(
+  walls: readonly WallAxis[],
+  outlines: ReadonlyMap<Id, WallOutline>,
+): Vec2[][] {
+  const byNode = new Map<Id, { node: Vec2; points: Vec2[] }>();
+  const add = (id: Id, node: Vec2, pts: Vec2[]) => {
+    const entry = byNode.get(id) ?? { node, points: [] };
+    entry.points.push(...pts);
+    byNode.set(id, entry);
+  };
+  for (const w of walls) {
+    const o = outlines.get(w.id);
+    if (!o) continue;
+    add(w.startNode, w.a, [o[0], o[3]]);
+    add(w.endNode, w.b, [o[1], o[2]]);
+  }
+  const out: Vec2[][] = [];
+  for (const { node, points } of byNode.values()) {
+    if (points.length < 4) continue;
+    const sorted = points
+      .map((p) => ({ p, a: angle(sub(p, node)) }))
+      .sort((x, y) => x.a - y.a)
+      .map((x) => x.p);
+    out.push(sorted);
+  }
+  return out;
+}

@@ -124,3 +124,17 @@ describe('obrysy stěn', () => {
     expect(Math.round(oa[1].x)).toBeLessThanOrEqual(4600);
   });
 });
+
+describe('výplň styků', () => {
+  it('T-styk dá jeden polygon se šesti rohy, volné konce nic', async () => {
+    const { wallJoints } = await import('./outline');
+    const walls = [
+      wall(0, 0, 2000, 0, 200),
+      wall(2000, 0, 4000, 0, 200),
+      wall(2000, 0, 2000, 2000, 200),
+    ];
+    const joints = wallJoints(walls, wallOutlines(walls));
+    expect(joints).toHaveLength(1);
+    expect(joints[0]).toHaveLength(6);
+  });
+});
