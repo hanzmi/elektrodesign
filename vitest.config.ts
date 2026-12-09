@@ -10,7 +10,12 @@ const perfScale = process.argv.some((a) => a.startsWith('--coverage')) ? '5' : '
 
 export default defineConfig({
   test: {
-    include: ['packages/*/src/**/*.test.ts', 'fixtures/**/*.test.ts', 'tools/**/*.test.ts'],
+    include: [
+      'packages/*/src/**/*.test.ts',
+      'fixtures/**/*.test.ts',
+      'tools/**/*.test.ts',
+      'worker/**/*.test.ts',
+    ],
     environment: 'node',
     env: { ED_PERF_SCALE: perfScale },
     testTimeout: 5000 * Number(perfScale),

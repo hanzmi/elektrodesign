@@ -1,11 +1,17 @@
-// Nasazení webové aplikace na Cloudflare Workers (statické soubory, bez serverového kódu).
+// Nasazení webové aplikace na Cloudflare Workers: statické soubory + /api/bug-report (worker/index.ts).
 // Build: `pnpm run build` → apps/web/dist; deploy: `npx wrangler deploy` z kořene repozitáře.
 // `name` musí odpovídat názvu Workeru v Cloudflare (Workers Builds napojené na GitHub).
 {
   "name": "elektrodesign",
   "compatibility_date": "2026-12-01",
+  "main": "./worker/index.ts",
+  // repo, do kterého hlášení chyb zakládají issue; token je secret GITHUB_TOKEN (nastaví se v Cloudflare)
+  "vars": { "GITHUB_REPO": "hanzmi/elektrodesign" },
   "assets": {
     "directory": "./apps/web/dist",
+    "binding": "ASSETS",
+    // /api/* obslouží worker, zbytek jsou statické soubory
+    "run_worker_first": ["/api/*"],
     // jednostránková aplikace: neznámé cesty vrátí index.html
     "not_found_handling": "single-page-application",
   },

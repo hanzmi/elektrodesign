@@ -1674,3 +1674,48 @@ button.linklike.ctl {
   font-weight: 600;
   box-shadow: var(--shadow2);
 }
+
+/* hlášení chyby: zmražený snímek okna s výběrem oblasti */
+.bug-select {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  cursor: crosshair;
+  background-size: 100% 100%;
+  user-select: none;
+  touch-action: none;
+}
+.bug-shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+.bug-rect {
+  position: absolute;
+  outline: 2px solid var(--colorBrandStroke1);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+}
+.bug-hint {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackgroundInverted);
+  color: var(--colorNeutralForegroundInverted);
+  font-size: 13px;
+  pointer-events: none;
+}
+.bug-dialog {
+  max-width: 640px;
+}
+.bug-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 0 auto 12px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  object-fit: contain;
+}
