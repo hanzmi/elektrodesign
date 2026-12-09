@@ -741,4 +741,133 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     expect(loaded.project.groupAddresses).toEqual({});
     expect(Object.values(loaded.project.devices)[0]!.installMode).toBeNull();
   });
+
+  /** Projekt M4: dvě podlaží, trasa po stěně, stoupačka a zamčený kabel. */
+  function withRoutes(): Project {
+    const p = withBus();
+    const f1 = p.floorOrder[0]!;
+    const f2 = '01KBM8Z00Q0000000000000001' as Id;
+    const [n1, n2, n3, e1, e2, cb] = [
+      '01KBM8Z00M0000000000000001',
+      '01KBM8Z00M0000000000000002',
+      '01KBM8Z00M0000000000000003',
+      '01KBM8Z00N0000000000000001',
+      '01KBM8Z00N0000000000000002',
+      '01KBM8Z00P0000000000000001',
+    ] as Id[];
+    const wall = Object.keys(p.walls)[0] as Id;
+    const dev = Object.keys(p.devices)[1] as Id;
+    const base = { origin: 'manual' as const, locked: false };
+    return {
+      ...p,
+      floors: { ...p.floors, [f2]: { ...p.floors[f1]!, id: f2, name: '2.NP', elevationMm: 3000 } },
+      floorOrder: [f1, f2],
+      routeNodes: {
+        [n1!]: { ...base, id: n1!, floorId: f1, x: 0, y: 0, zMm: 2400 },
+        [n2!]: { ...base, id: n2!, floorId: f1, x: 3000, y: 0, zMm: 2400 },
+        [n3!]: { ...base, id: n3!, floorId: f2, x: 3000, y: 0, zMm: 300 },
+      },
+      routeEdges: {
+        [e1!]: {
+          ...base,
+          id: e1!,
+          a: n1!,
+          b: n2!,
+          laying: 'wallChase',
+          wallId: wall,
+          maxCables: 6,
+        },
+        [e2!]: { ...base, id: e2!, a: n2!, b: n3!, laying: 'riser', wallId: null, maxCables: null },
+      },
+      cables: {
+        [cb!]: {
+          ...base,
+          id: cb!,
+          locked: true,
+          deviceId: dev,
+          kind: 'power',
+          cableType: 'CYKY-J 3×1,5',
+          waypoints: [n2!],
+          free: false,
+          frozen: {
+            points: [
+              { floorId: f1, x: 0, y: 0, zMm: 300 },
+              { floorId: f1, x: 3000, y: 0, zMm: 2400 },
+            ],
+            edgeIds: [e1!],
+            lengthMm: 5100,
+          },
+        },
+      },
+      cableReserves: { boxMm: 300, panelMm: 1000 },
+      routingWeights: { wallCrossingMm: 1500 },
+    };
+  }
+
+  it('projekt s trasami, stoupačkou a zamčeným kabelem projde round-tripem (schéma 9)', () => {
+    const p = withRoutes();
+    expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  });
+
+  it.each([
+    [
+      'hrana na neexistující uzel',
+      (p: Project) => {
+        const e = Object.values(p.routeEdges)[0]!;
+        return { ...p, routeEdges: { [e.id]: { ...e, b: '01KBM8Z00Z0000000000000009' as Id } } };
+      },
+    ],
+    [
+      'stoupačka v jednom podlaží',
+      (p: Project) => {
+        const e = Object.values(p.routeEdges)[0]!;
+        return { ...p, routeEdges: { [e.id]: { ...e, laying: 'riser' as const } } };
+      },
+    ],
+    [
+      'zamčený kabel bez uložené cesty',
+      (p: Project) => {
+        const c = Object.values(p.cables)[0]!;
+        return { ...p, cables: { [c.id]: { ...c, frozen: null } } };
+      },
+    ],
+    [
+      'průchozí bod mimo trasy',
+      (p: Project) => {
+        const c = Object.values(p.cables)[0]!;
+        return {
+          ...p,
+          cables: { [c.id]: { ...c, waypoints: ['01KBM8Z00Z0000000000000009' as Id] } },
+        };
+      },
+    ],
+  ])('odmítne: %s', (_name, broken) => {
+    expect(projectSchema.safeParse(withRoutes()).success).toBe(true);
+    expect(projectSchema.safeParse(broken(withRoutes())).success).toBe(false);
+  });
+
+  it('migruje fixture verze 8 na verzi 9: prázdné trasy a kabely, rezervy nezadané', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v8-device.project.json', import.meta.url),
+    );
+    const v8 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v8.schemaVersion).toBe(8);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 8,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v8)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(8);
+    expect(loaded.project.routeNodes).toEqual({});
+    expect(loaded.project.cables).toEqual({});
+    expect(loaded.project.cableReserves).toEqual({ boxMm: null, panelMm: null });
+  });
 });

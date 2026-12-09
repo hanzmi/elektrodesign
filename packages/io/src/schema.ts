@@ -1,5 +1,6 @@
 import {
   ACTUATOR_CHANNEL_TYPES,
+  CABLE_KINDS,
   CONTROL_FUNCTIONS,
   GROUP_ADDRESS_SCHEMES,
   IMPORT_STYLE_CLASSES,
@@ -8,6 +9,7 @@ import {
   PHASES,
   type Project,
   REVIEW_STATES,
+  ROUTE_LAYINGS,
   isId,
 } from '@ed/core';
 import { z } from 'zod';
@@ -271,6 +273,41 @@ export const groupAddressSchema = z.strictObject({
   name: z.string(),
 });
 
+export const routeNodeSchema = z.strictObject({
+  ...entity,
+  floorId: id,
+  x: z.number(),
+  y: z.number(),
+  zMm: z.number(),
+});
+
+export const routeEdgeSchema = z.strictObject({
+  ...entity,
+  a: id,
+  b: id,
+  laying: z.enum(ROUTE_LAYINGS),
+  wallId: id.nullable(),
+  maxCables: z.number().int().positive().nullable(),
+});
+
+const pathPoint = z.strictObject({ floorId: id, x: z.number(), y: z.number(), zMm: z.number() });
+
+export const cableSchema = z.strictObject({
+  ...entity,
+  deviceId: id,
+  kind: z.enum(CABLE_KINDS),
+  cableType: z.string().min(1).nullable(),
+  waypoints: z.array(id),
+  free: z.boolean(),
+  frozen: z
+    .strictObject({
+      points: z.array(pathPoint),
+      edgeIds: z.array(id),
+      lengthMm: z.number().nonnegative(),
+    })
+    .nullable(),
+});
+
 /** Kopie katalogové položky: jádro zná jen kód, strukturu ověřuje @ed/catalog. */
 const catalogItemSnapshotSchema = z.looseObject({ code: z.string().min(1) });
 
@@ -313,6 +350,14 @@ export const projectSchema = z
     busLines: z.record(z.string(), busLineSchema),
     busMembers: z.record(z.string(), busMemberSchema),
     groupAddresses: z.record(z.string(), groupAddressSchema),
+    routeNodes: z.record(z.string(), routeNodeSchema),
+    routeEdges: z.record(z.string(), routeEdgeSchema),
+    cables: z.record(z.string(), cableSchema),
+    cableReserves: z.strictObject({
+      boxMm: z.number().nonnegative().nullable(),
+      panelMm: z.number().nonnegative().nullable(),
+    }),
+    routingWeights: z.record(z.string(), z.number()),
     catalogItems: z.array(catalogItemSnapshotSchema),
     placementDefaults: placementDefaultsSchema,
   })
@@ -337,6 +382,9 @@ export const projectSchema = z
       'busLines',
       'busMembers',
       'groupAddresses',
+      'routeNodes',
+      'routeEdges',
+      'cables',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
@@ -534,6 +582,43 @@ export const projectSchema = z
       const key = `${JSON.stringify(g.target)}#${g.function}`;
       ref(!gaSeen.has(key), path, 'Cíl a funkce mají víc skupinových adres.');
       gaSeen.add(key);
+    }
+    for (const n of Object.values(p.routeNodes))
+      ref(
+        n.floorId in p.floors,
+        ['routeNodes', n.id],
+        'Uzel trasy odkazuje na neexistující podlaží.',
+      );
+    for (const e of Object.values(p.routeEdges)) {
+      const path = ['routeEdges', e.id];
+      const a = p.routeNodes[e.a];
+      const b = p.routeNodes[e.b];
+      ref(!!a && !!b && e.a !== e.b, path, 'Hrana trasy potřebuje dva různé existující uzly.');
+      ref(
+        e.wallId === null || e.wallId in p.walls,
+        [...path, 'wallId'],
+        'Hrana trasy odkazuje na neexistující stěnu.',
+      );
+      if (a && b)
+        ref(
+          (a.floorId === b.floorId) === (e.laying !== 'riser'),
+          path,
+          'Stoupačka spojuje dvě podlaží, ostatní hrany jedno.',
+        );
+    }
+    const cableSeen = new Set<string>();
+    for (const c of Object.values(p.cables)) {
+      const path = ['cables', c.id];
+      ref(c.deviceId in p.devices, path, 'Kabel patří neexistujícímu prvku.');
+      ref(
+        c.waypoints.every((w) => w in p.routeNodes),
+        [...path, 'waypoints'],
+        'Průchozí bod kabelu neexistuje.',
+      );
+      ref(!c.locked || c.frozen !== null, path, 'Zamčený kabel musí mít uloženou cestu.');
+      const key = `${c.deviceId}#${c.kind}`;
+      ref(!cableSeen.has(key), path, 'Prvek má dva kabely stejného druhu.');
+      cableSeen.add(key);
     }
     if (p.floorOrder.length !== keys.length || !p.floorOrder.every((f) => f in p.floors)) {
       ctx.addIssue({

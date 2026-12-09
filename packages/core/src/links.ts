@@ -70,5 +70,23 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
     if (m.member.kind === 'device' && m.member.deviceId === deviceId) delete d.busMembers[m.id];
   for (const g of Object.values(d.groupAddresses))
     if (g.target.kind === 'device' && g.target.deviceId === deviceId) delete d.groupAddresses[g.id];
+  for (const c of Object.values(d.cables)) if (c.deviceId === deviceId) delete d.cables[c.id];
   for (const p of Object.values(d.panels)) if (p.deviceId === deviceId) removePanelCascade(d, p.id);
+}
+
+/** Smaže hranu trasy; nezamčené kabely ji přestanou používat samy (cesta se počítá živě). */
+export function removeRouteEdgeCascade(d: D, edgeId: Id): void {
+  delete d.routeEdges[edgeId];
+}
+
+/**
+ * Smaže uzel trasy, jeho hrany a průchozí body kabelů přes něj. Zmrazená cesta zamčeného kabelu
+ * zůstává (nález „trasa zamčeného kabelu už neexistuje“, M4 §2).
+ */
+export function removeRouteNodeCascade(d: D, nodeId: Id): void {
+  for (const e of Object.values(d.routeEdges))
+    if (e.a === nodeId || e.b === nodeId) removeRouteEdgeCascade(d, e.id);
+  for (const c of Object.values(d.cables))
+    if (c.waypoints.includes(nodeId)) c.waypoints = c.waypoints.filter((w) => w !== nodeId);
+  delete d.routeNodes[nodeId];
 }

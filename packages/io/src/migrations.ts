@@ -151,6 +151,16 @@ export const migrations: Readonly<Record<number, Migration>> = {
       groupAddresses: {},
     };
   },
+  /** v8 → v9 (M4): kabelové trasy, stoupačky, rozhodnutí o kabelech, rezervy a váhy vedení. */
+  8: (raw) => ({
+    ...raw,
+    schemaVersion: 9,
+    routeNodes: {},
+    routeEdges: {},
+    cables: {},
+    cableReserves: { boxMm: null, panelMm: null },
+    routingWeights: {},
+  }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

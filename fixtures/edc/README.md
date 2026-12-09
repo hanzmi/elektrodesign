@@ -15,3 +15,5 @@
   přístroje, připojení a ovládací vazby, M3).
 - `v7-device.project.json` – týž projekt ve verzi 7 (prázdné rozvaděče a připojení); migrace
   v7 → v8 (instalační režim, obvody s fází, KNX linie a skupinové adresy, M3b).
+- `v8-device.project.json` – týž projekt ve verzi 8 (klasika, bez linií); migrace v8 → v9 (kabelové
+  trasy, stoupačky, kabely, rezervy, M4).

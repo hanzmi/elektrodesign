@@ -1,6 +1,6 @@
 import { CommandError, defineCommand } from './command';
 import type { Origin } from './entity';
-import { removeDeviceLinks } from './links';
+import { removeDeviceLinks, removeRouteNodeCascade } from './links';
 import type { Id } from './ids';
 import type { NetworkType } from './model';
 
@@ -86,6 +86,8 @@ export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { i
     }
   for (const a of Object.values(draft.assemblies))
     if (a.floorId === id) delete draft.assemblies[a.id];
+  for (const n of Object.values(draft.routeNodes))
+    if (n.floorId === id) removeRouteNodeCascade(draft, n.id);
   for (const pn of Object.values(draft.panels))
     if (pn.floorIds?.includes(id)) pn.floorIds = pn.floorIds.filter((f) => f !== id);
 });

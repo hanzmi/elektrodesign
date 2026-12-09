@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -324,6 +324,82 @@ export interface GroupAddress extends EntityBase {
   name: string;
 }
 
+// ---------------------------------------------------------------- trasy a vedení (M4)
+
+/** Typ uložení hrany trasy (SPEC Modul 4); `riser` = stoupačka mezi podlažími. */
+export const ROUTE_LAYINGS = [
+  'wallChase',
+  'floorConduit',
+  'ceilingConduit',
+  'trunking',
+  'tray',
+  'drywall',
+  'riser',
+] as const;
+export type RouteLaying = (typeof ROUTE_LAYINGS)[number];
+
+/** Uzel trasy: poloha v podlaží a výška nad podlahou podlaží (strop = světlá výška). */
+export interface RouteNode extends EntityBase {
+  floorId: Id;
+  x: number;
+  y: number;
+  zMm: number;
+}
+
+/** Hrana trasy mezi dvěma uzly; stoupačka spojuje uzly dvou podlaží (M4 Q20). */
+export interface RouteEdge extends EntityBase {
+  a: Id;
+  b: Id;
+  laying: RouteLaying;
+  /** Hrana nakreslená po stěně (instalační zóny, svislé napojení prvků). */
+  wallId: Id | null;
+  /** Kapacita jako počet kabelů (M4 Q22); null = nezadaná. */
+  maxCables: number | null;
+}
+
+/** Bod uložené (zmrazené) cesty kabelu. */
+export interface PathPoint {
+  floorId: Id;
+  x: number;
+  y: number;
+  zMm: number;
+}
+
+/** Cesta zamčeného kabelu: body, hrany a délka v okamžiku zamčení (M4 Q19). */
+export interface FrozenPath {
+  points: PathPoint[];
+  edgeIds: Id[];
+  lengthMm: number;
+}
+
+export const CABLE_KINDS = ['power', 'bus'] as const;
+export type CableKind = (typeof CABLE_KINDS)[number];
+
+/**
+ * Rozhodnutí uživatele o kabelu, který napájí prvek (silový: z jeho připojení; sběrnicový: od
+ * předchozího účastníka linie). Kabel bez rozhodnutí entitu nemá, cesta se počítá živě.
+ */
+export interface Cable extends EntityBase {
+  deviceId: Id;
+  kind: CableKind;
+  /** Typ kabelu; null = výchozí kabel z katalogu prvku. */
+  cableType: string | null;
+  /** Uzly trasy, kterými musí kabel projít, v pořadí od prvku. */
+  waypoints: Id[];
+  /** Vedení volně (přímá čára mimo trasy) – vyvolá upozornění. */
+  free: boolean;
+  /** Zamčený kabel: uložená cesta, přepočet ji nemění. */
+  frozen: FrozenPath | null;
+}
+
+/** Rezervy délky kabelu (parametry projektu, M4 Q21); null = nezadáno. */
+export interface CableReserves {
+  /** Rezerva v krabici u každého konce na prvku, mm. */
+  boxMm: number | null;
+  /** Rezerva v rozvaděči, mm. */
+  panelMm: number | null;
+}
+
 /** Hodnota parametru pravidla zadaná v projektu (přepis profilu). */
 export type RuleParamValue = number | string | boolean | null;
 
@@ -391,6 +467,12 @@ export interface Project {
   busLines: Record<Id, BusLine>;
   busMembers: Record<Id, BusMember>;
   groupAddresses: Record<Id, GroupAddress>;
+  routeNodes: Record<Id, RouteNode>;
+  routeEdges: Record<Id, RouteEdge>;
+  cables: Record<Id, Cable>;
+  cableReserves: CableReserves;
+  /** Přepisy vah vedení (heuristika, M4 Q23); chybějící = výchozí hodnota v kódu. */
+  routingWeights: Record<string, number>;
   /** Vlastní katalogové položky použité v projektu. */
   catalogItems: CatalogItemSnapshot[];
   placementDefaults: PlacementDefaults;
@@ -466,6 +548,11 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     busLines: {},
     busMembers: {},
     groupAddresses: {},
+    routeNodes: {},
+    routeEdges: {},
+    cables: {},
+    cableReserves: { boxMm: null, panelMm: null },
+    routingWeights: {},
     catalogItems: [],
     placementDefaults: structuredClone(DEFAULT_PLACEMENT),
   };
