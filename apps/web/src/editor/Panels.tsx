@@ -31,14 +31,11 @@ import {
   updateUnderlay,
   updateWall,
 } from '@ed/geometry';
-import { type ReactNode, Suspense, lazy, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Tool, autoCtx, useProjectStore } from '../store';
 import { DEFAULT_MM_PER_UNIT } from './Editor';
 
-const ImportDialog = lazy(() =>
-  import('../import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
-);
 import { SlidingPanelsEditor } from './SlidingPanels';
 import { AssemblyProperties, DeviceProperties, MultiDeviceProperties } from './DeviceProperties';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
@@ -50,34 +47,20 @@ import { useCatalog } from '../catalog';
 import { worldToLocal } from './view';
 
 /** Kreslicí nástroje; bez aktivního nástroje se vybírá (V nebo Esc, opětovný klik nástroj vypne). */
-const TOOLS: { tool: Tool; key: string }[] = [
-  { tool: 'wall', key: 'W' },
-  { tool: 'opening', key: 'O' },
-  { tool: 'room', key: 'R' },
-  { tool: 'device', key: 'P' },
-  { tool: 'route', key: 'T' },
-  { tool: 'riser', key: 'S' },
-];
+const TOOLS: Tool[] = ['wall', 'opening', 'room', 'device', 'route', 'riser'];
 
-export function ToolPanel() {
+/**
+ * Možnosti zapnutého kreslicího nástroje (v pravém panelu, nad vlastnostmi). Tlačítka nástrojů
+ * jsou v ribbonu, přepínače zobrazení v jeho záložce Zobrazení.
+ */
+export function ToolOptions() {
   const { t } = useTranslation();
-  const { tool, setTool, settings, updateSettings, floorId, dispatch, project } = useProjectStore();
+  const { tool, settings, updateSettings, floorId, dispatch, project } = useProjectStore();
+  if (!TOOLS.includes(tool)) return null;
   return (
-    <section className="panel">
-      <h3>{t('panel.tools')}</h3>
-      <div className="tools" role="toolbar">
-        {TOOLS.map(({ tool: id, key }) => (
-          <button
-            key={id}
-            aria-pressed={tool === id}
-            onClick={() => setTool(tool === id ? 'select' : id)}
-            aria-keyshortcuts={key}
-          >
-            {t(`tool.${id}`)}
-          </button>
-        ))}
-      </div>
-      {TOOLS.some((x) => x.tool === tool) && (
+    <section className="panel" data-testid="tool-options">
+      <h3>{t('panel.toolOptions', { tool: t(`tool.${tool}`) })}</h3>
+      {TOOLS.includes(tool) && (
         <p className="hint" data-testid="tool-pick-hint">
           {t('hint.toolPick')}
         </p>
@@ -175,45 +158,6 @@ export function ToolPanel() {
           </button>
         </>
       )}
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={settings.snapping}
-          onChange={(e) => updateSettings({ snapping: e.target.checked })}
-        />
-        {t('snap.enabled')}
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={settings.showDeviceLabels}
-          onChange={(e) => updateSettings({ showDeviceLabels: e.target.checked })}
-        />
-        {t('device.showLabels')}
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          data-testid="show-routes"
-          checked={settings.showRoutes}
-          onChange={(e) => updateSettings({ showRoutes: e.target.checked })}
-        />
-        {t('route.showRoutes')}
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          data-testid="show-zones"
-          checked={settings.showZones}
-          onChange={(e) => updateSettings({ showZones: e.target.checked })}
-        />
-        {t('route.showZones')}
-      </label>
-      <NumberField
-        label={t('snap.grid')}
-        value={settings.gridMm}
-        onCommit={(v) => updateSettings({ gridMm: v })}
-      />
     </section>
   );
 }
@@ -224,7 +168,6 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
   const floor = floorId ? project.floors[floorId] : undefined;
   const [lengthMm, setLengthMm] = useState(1000);
   const [message, setMessage] = useState<string | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
 
   // zarovnání: 2 body na tomto podlaží + 2 cílové body
   useEffect(() => {
@@ -305,15 +248,6 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
             value={floor.clearHeightMm}
             onCommit={(v) => dispatch(updateFloor({ id: floor.id, clearHeightMm: v }))}
           />
-          <h4>{t('import.section')}</h4>
-          <button data-testid="import-open" onClick={() => setImportOpen(true)}>
-            {t('import.open')}
-          </button>
-          {importOpen && (
-            <Suspense fallback={<p className="meta">{t('import.reading')}</p>}>
-              <ImportDialog onClose={() => setImportOpen(false)} />
-            </Suspense>
-          )}
           {/* podklad vzniká importem půdorysu; tady jen jeho zobrazení, kalibrace a odebrání */}
           {floor.underlay && (
             <>

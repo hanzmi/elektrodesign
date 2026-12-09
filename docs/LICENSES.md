@@ -5,17 +5,18 @@ Používáme jen licence, které dovolují komerční použití (SPEC: Rozhodnut
 
 ## Runtime (součást aplikace v prohlížeči)
 
-| Knihovna               | Verze        | Licence    | Balíček            | Použití                                              |
-| ---------------------- | ------------ | ---------- | ------------------ | ---------------------------------------------------- |
-| immer                  | 11.2         | MIT        | core               | neměnný stav, patche pro zpět/vpřed                  |
-| zod                    | 4.6          | MIT        | io, rules, catalog | validace projektu, profilů pravidel a katalogu       |
-| fflate                 | 0.8          | MIT        | io                 | ZIP kontejner souboru .edc                           |
-| react, react-dom       | 19.3         | MIT        | web                | UI                                                   |
-| zustand                | 5.1          | MIT        | web                | obal nad historií jádra pro překreslení UI           |
-| i18next, react-i18next | 27.2 / 18.0  | MIT        | web                | překlady UI (texty přes klíče)                       |
-| konva, react-konva     | 10.13 / 19.3 | MIT        | web                | 2D editor půdorysu (plátno, vrstvy, hit-testing)     |
-| dexie                  | 4.4          | Apache-2.0 | web                | IndexedDB – automatické ukládání a obnovení po pádu  |
-| pdfjs-dist             | 6.5          | Apache-2.0 | import, web        | čtení PDF (cesty, styly, texty), vykreslení podkladu |
+| Knihovna                                          | Verze        | Licence    | Balíček            | Použití                                               |
+| ------------------------------------------------- | ------------ | ---------- | ------------------ | ----------------------------------------------------- |
+| immer                                             | 11.2         | MIT        | core               | neměnný stav, patche pro zpět/vpřed                   |
+| zod                                               | 4.6          | MIT        | io, rules, catalog | validace projektu, profilů pravidel a katalogu        |
+| fflate                                            | 0.8          | MIT        | io                 | ZIP kontejner souboru .edc                            |
+| react, react-dom                                  | 19.3         | MIT        | web                | UI                                                    |
+| zustand                                           | 5.1          | MIT        | web                | obal nad historií jádra pro překreslení UI            |
+| i18next, react-i18next                            | 27.2 / 18.0  | MIT        | web                | překlady UI (texty přes klíče)                        |
+| konva, react-konva                                | 10.13 / 19.3 | MIT        | web                | 2D editor půdorysu (plátno, vrstvy, hit-testing)      |
+| dexie                                             | 4.4          | Apache-2.0 | web                | IndexedDB – automatické ukládání a obnovení po pádu   |
+| pdfjs-dist                                        | 6.5          | Apache-2.0 | import, web        | čtení PDF (cesty, styly, texty), vykreslení podkladu  |
+| @fluentui/react-components, @fluentui/react-icons | 9.75 / 2.0   | MIT        | web                | vzhled M365 (Fluent 2): ribbon, ovládací prvky, ikony |
 
 ## Vývojové nástroje (nejsou v distribuci aplikace)
 

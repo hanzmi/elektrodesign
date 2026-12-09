@@ -9,7 +9,18 @@ import {
   splitAssembly,
 } from '@ed/geometry';
 import { EdcError, loadEdc, saveEdc } from '@ed/io';
-import { type ChangeEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Button, FluentProvider, Tooltip, webLightTheme } from '@fluentui/react-components';
+import { ArrowRedoRegular, ArrowUndoRegular, FlashRegular } from '@fluentui/react-icons';
+import {
+  type ChangeEvent,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type SetAsideProject,
@@ -24,7 +35,8 @@ import { bomWorkbook } from './bom-export';
 import { useCatalog } from './catalog';
 import { CatalogPanel } from './editor/CatalogPanel';
 import { Editor } from './editor/Editor';
-import { FloorPanel, PropertiesPanel, ToolPanel } from './editor/Panels';
+import { FloorPanel, PropertiesPanel, ToolOptions } from './editor/Panels';
+import { Ribbon } from './Ribbon';
 import { ReviewPanel } from './editor/ReviewPanel';
 import { KnxView } from './editor/KnxView';
 import { CablesView } from './editor/CablesView';
@@ -34,6 +46,10 @@ import { downloadBytes, projectFileName } from './file';
 import { newProject, useProjectStore } from './store';
 
 const saveLater = debounce(writeAutosave, 400);
+
+const ImportDialog = lazy(() =>
+  import('./import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
+);
 
 export function App() {
   const { t } = useTranslation();
@@ -64,7 +80,8 @@ export function App() {
   const multi = useProjectStore((s) => s.multi);
   const mainView = useProjectStore((s) => s.mainView);
   const proposalOpen = useProjectStore((s) => s.proposalOpen);
-  const setProposalOpen = useProjectStore((s) => s.setProposalOpen);
+  const importOpen = useProjectStore((s) => s.importOpen);
+  const setImportOpen = useProjectStore((s) => s.setImportOpen);
   const setMainView = useProjectStore((s) => s.setMainView);
   useEffect(() => {
     void loadCatalogLibrary().then(setLibrary);
@@ -201,11 +218,45 @@ export function App() {
     );
 
   return (
-    <div className="app">
-      <header className="toolbar">
-        <strong>{t('app.title')}</strong>
-        <button onClick={() => replace(fresh())}>{t('action.new')}</button>
-        <button onClick={() => fileInput.current?.click()}>{t('action.open')}</button>
+    <FluentProvider theme={webLightTheme}>
+      {/* třída rozvržení jen na vlastním obalu – FluentProvider ji předává i vrstvám tooltipů */}
+      <div className="app">
+        <header className="titlebar">
+          <span className="brand">
+            <FlashRegular aria-hidden /> {t('app.title')}
+          </span>
+          <input
+            className="project-name"
+            aria-label={t('project.name')}
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => e.key === 'Enter' && commitName()}
+          />
+          <span className="sep" />
+          <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
+            <Button
+              appearance="transparent"
+              className="titlebar-btn"
+              icon={<ArrowUndoRegular />}
+              onClick={undo}
+              disabled={!canUndo}
+              aria-keyshortcuts="Control+Z"
+              aria-label={t('action.undo')}
+            />
+          </Tooltip>
+          <Tooltip content={`${t('action.redo')} (Ctrl+Y)`} relationship="description">
+            <Button
+              appearance="transparent"
+              className="titlebar-btn"
+              icon={<ArrowRedoRegular />}
+              onClick={redo}
+              disabled={!canRedo}
+              aria-keyshortcuts="Control+Y"
+              aria-label={t('action.redo')}
+            />
+          </Tooltip>
+        </header>
         <input
           ref={fileInput}
           type="file"
@@ -214,126 +265,104 @@ export function App() {
           data-testid="open-input"
           onChange={(e) => void onOpen(e)}
         />
-        <button
-          onClick={() =>
-            run(() =>
-              downloadBytes(
-                saveEdc(project, { assets: usedAssets() }),
-                projectFileName(project.name),
+        <Ribbon
+          file={{
+            onNew: () => replace(fresh()),
+            onOpen: () => fileInput.current?.click(),
+            onSave: () =>
+              run(() =>
+                downloadBytes(
+                  saveEdc(project, { assets: usedAssets() }),
+                  projectFileName(project.name),
+                ),
               ),
-            )
-          }
-        >
-          {t('action.save')}
-        </button>
-        <input
-          className="project-name"
-          aria-label={t('project.name')}
-          value={nameDraft}
-          onChange={(e) => setNameDraft(e.target.value)}
-          onBlur={commitName}
-          onKeyDown={(e) => e.key === 'Enter' && commitName()}
+            onBom: () =>
+              run(() => {
+                const bytes = bomWorkbook(project, catalog, t);
+                if (!bytes) setMessage({ kind: 'info', text: t('bom.empty') });
+                else downloadBytes(bytes, `${t('bom.fileName')}.xlsx`, XLSX_MIME);
+              }),
+          }}
         />
-        <button
-          data-testid="export-bom"
-          onClick={() =>
-            run(() => {
-              const bytes = bomWorkbook(project, catalog, t);
-              if (!bytes) setMessage({ kind: 'info', text: t('bom.empty') });
-              else downloadBytes(bytes, `${t('bom.fileName')}.xlsx`, XLSX_MIME);
-            })
-          }
-        >
-          {t('action.exportBom')}
-        </button>
-        <span className="sep" />
-        <button onClick={undo} disabled={!canUndo} aria-keyshortcuts="Control+Z">
-          {t('action.undo')}
-        </button>
-        <button onClick={redo} disabled={!canRedo} aria-keyshortcuts="Control+Y">
-          {t('action.redo')}
-        </button>
-      </header>
+        {importOpen && (
+          <Suspense fallback={null}>
+            <ImportDialog onClose={() => setImportOpen(false)} />
+          </Suspense>
+        )}
 
-      <div className="workspace">
-        <aside className="sidebar">
-          <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
-          <ToolPanel />
-          <CatalogPanel />
-        </aside>
-        <div className="main-area">
-          <div className="view-tabs" role="tablist">
-            {(['plan', 'topology', 'knx', 'cables'] as const).map((v) => (
-              <button
-                key={v}
-                role="tab"
-                aria-selected={mainView === v}
-                className={mainView === v ? 'active' : ''}
-                data-testid={`view-${v}`}
-                onClick={() => setMainView(v)}
-              >
-                {t(`view.${v}`)}
-              </button>
-            ))}
+        <div className="workspace">
+          <aside className="sidebar">
+            <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
+            <CatalogPanel />
+          </aside>
+          <div className="main-area">
+            <div className="view-tabs" role="tablist">
+              {(['plan', 'topology', 'knx', 'cables'] as const).map((v) => (
+                <button
+                  key={v}
+                  role="tab"
+                  aria-selected={mainView === v}
+                  className={mainView === v ? 'active' : ''}
+                  data-testid={`view-${v}`}
+                  onClick={() => setMainView(v)}
+                >
+                  {t(`view.${v}`)}
+                </button>
+              ))}
+            </div>
+            {mainView === 'topology' && <Topology />}
+            {mainView === 'knx' && <KnxView />}
+            {mainView === 'cables' && <CablesView />}
+            {proposalOpen && <ProposalPanel />}
+            <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
+              {ready && size && (
+                <Editor
+                  width={size.width}
+                  height={size.height}
+                  picks={picks}
+                  onPick={(p) => setPicks((ps) => [...ps, p])}
+                />
+              )}
+            </div>
+          </div>
+          <aside className="sidebar right">
+            <ReviewPanel />
+            <ToolOptions />
+            <PropertiesPanel />
+            {message && (
+              <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind}>
+                {message.text}
+              </p>
+            )}
+            <p className="meta">
+              {t('project.schemaVersion', { version: project.schemaVersion })} ·{' '}
+              {t('project.rulesProfile', { profile: project.rulesProfile })}
+            </p>
+          </aside>
+        </div>
+
+        {setAside && (
+          <div className="set-aside" aria-live="polite" data-testid="set-aside">
+            {t('autosave.setAside', {
+              name: setAside.project.name,
+              savedAt: new Date(setAside.savedAt).toLocaleString('cs-CZ'),
+            })}{' '}
+            <button className="primary" onClick={restoreSetAside}>
+              {t('autosave.setAsideRestore')}
+            </button>{' '}
             <button
-              className={`propose${proposalOpen ? ' active' : ''}`}
-              data-testid="proposal-open"
-              onClick={() => setProposalOpen(!proposalOpen)}
+              onClick={() => {
+                void settleSetAside();
+                setSetAside(null);
+              }}
             >
-              {t('proposal.open')}
+              {t('autosave.setAsideDiscard')}
             </button>
           </div>
-          {mainView === 'topology' && <Topology />}
-          {mainView === 'knx' && <KnxView />}
-          {mainView === 'cables' && <CablesView />}
-          {proposalOpen && <ProposalPanel />}
-          <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
-            {ready && size && (
-              <Editor
-                width={size.width}
-                height={size.height}
-                picks={picks}
-                onPick={(p) => setPicks((ps) => [...ps, p])}
-              />
-            )}
-          </div>
-        </div>
-        <aside className="sidebar right">
-          <ReviewPanel />
-          <PropertiesPanel />
-          {message && (
-            <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind}>
-              {message.text}
-            </p>
-          )}
-          <p className="meta">
-            {t('project.schemaVersion', { version: project.schemaVersion })} ·{' '}
-            {t('project.rulesProfile', { profile: project.rulesProfile })}
-          </p>
-        </aside>
+        )}
+        <footer>{t('app.legalNote')}</footer>
       </div>
-
-      {setAside && (
-        <div className="set-aside" aria-live="polite" data-testid="set-aside">
-          {t('autosave.setAside', {
-            name: setAside.project.name,
-            savedAt: new Date(setAside.savedAt).toLocaleString('cs-CZ'),
-          })}{' '}
-          <button className="primary" onClick={restoreSetAside}>
-            {t('autosave.setAsideRestore')}
-          </button>{' '}
-          <button
-            onClick={() => {
-              void settleSetAside();
-              setSetAside(null);
-            }}
-          >
-            {t('autosave.setAsideDiscard')}
-          </button>
-        </div>
-      )}
-      <footer>{t('app.legalNote')}</footer>
-    </div>
+    </FluentProvider>
   );
 }
 

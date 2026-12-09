@@ -131,6 +131,9 @@ interface ProjectStore {
   /** Panel návrhu je otevřený (návrh se po každé změně projektu přepočítá). */
   proposalOpen: boolean;
   setProposalOpen: (open: boolean) => void;
+  /** Dialog importu půdorysu je otevřený (tlačítko v ribbonu). */
+  importOpen: boolean;
+  setImportOpen: (open: boolean) => void;
 }
 
 export type MainView = 'plan' | 'topology' | 'knx' | 'cables';
@@ -224,6 +227,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     proposal: null,
     setProposal: (proposal) => set({ proposal }),
     proposalOpen: false,
+    importOpen: false,
+    setImportOpen: (importOpen) => set({ importOpen }),
     setProposalOpen: (proposalOpen) => set({ proposalOpen, proposal: null }),
     multi: [],
     toggleMulti: (id) =>
