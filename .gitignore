@@ -12,3 +12,6 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 .claude/settings.local.json
+
+# tajné proměnné Workeru pro lokální vývoj (GITHUB_TOKEN pro hlášení chyb)
+.dev.vars

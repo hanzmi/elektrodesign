@@ -169,7 +169,12 @@
     "close": "Zavřít",
     "sent": "Děkujeme, hlášení je založené jako issue #{{number}}.",
     "open": "Otevřít na GitHubu",
-    "failed": "Odeslání se nepovedlo. Zkuste to prosím znovu."
+    "offline": "Odeslání se nepovedlo – server neodpovídá. Zkuste to prosím znovu.",
+    "noServer": "Server pro hlášení tady neběží (lokální náhled bez Workeru).",
+    "noToken": "Hlášení zatím není nastavené: chybí GitHub token (GITHUB_TOKEN).",
+    "github": "GitHub hlášení nepřijal (krok {{step}}, kód {{status}}) – zkontrolujte oprávnění tokenu.",
+    "failedStatus": "Odeslání se nepovedlo (kód {{status}}).",
+    "download": "Stáhnout výřez"
   },
   "openingKindShort": {
     "door": "Dveře",

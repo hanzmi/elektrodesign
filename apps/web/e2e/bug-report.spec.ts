@@ -64,7 +64,11 @@ test.describe('hlášení chyby', () => {
     await page.getByTestId('bug-select').click({ position: { x: 300, y: 300 } });
     await page.getByTestId('bug-text').fill('Něco');
     await page.getByTestId('bug-send').click();
-    await expect(page.getByRole('alert')).toContainText('Odeslání se nepovedlo');
+    await expect(page.getByRole('alert')).toContainText('chybí GitHub token');
+    await expect(page.getByTestId('bug-download')).toHaveAttribute(
+      'href',
+      /^data:image\/png;base64,/,
+    );
     await expect(page.getByTestId('bug-send')).toBeEnabled();
   });
 });

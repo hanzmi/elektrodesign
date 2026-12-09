@@ -86,6 +86,15 @@ export function BugReport() {
     setText('');
   };
 
+  /** Srozumitelný důvod, proč se hlášení neodeslalo. */
+  const errorText = (status: number, data: { error?: string; status?: number }) => {
+    if (status === 404) return t('bug.noServer');
+    if (status === 503 && data.error === 'not-configured') return t('bug.noToken');
+    if (status === 502)
+      return t('bug.github', { step: data.error ?? '?', status: data.status ?? '?' });
+    return t('bug.failedStatus', { status });
+  };
+
   const send = async (image: string) => {
     setPhase({ kind: 'sending', image });
     const s = useProjectStore.getState();
@@ -112,12 +121,20 @@ export function BugReport() {
           },
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { url?: string; number?: number };
-      if (!res.ok || !data.url) throw new Error(String(res.status));
+      const data = (await res.json().catch(() => ({}))) as {
+        url?: string;
+        number?: number;
+        error?: string;
+        status?: number;
+      };
+      if (!res.ok || !data.url) {
+        setPhase({ kind: 'error', image, message: errorText(res.status, data) });
+        return;
+      }
       setPhase({ kind: 'done', url: data.url, number: data.number ?? 0 });
       setText('');
     } catch {
-      setPhase({ kind: 'error', image, message: t('bug.failed') });
+      setPhase({ kind: 'error', image, message: t('bug.offline') });
     }
   };
 
@@ -176,7 +193,14 @@ export function BugReport() {
                   </Field>
                   {phase.kind === 'error' && (
                     <p role="alert" className="error">
-                      {phase.message}
+                      {phase.message}{' '}
+                      <Link
+                        href={phase.image}
+                        download={`hlaseni-chyby-${new Date().toISOString().slice(0, 10)}.png`}
+                        data-testid="bug-download"
+                      >
+                        {t('bug.download')}
+                      </Link>
                     </p>
                   )}
                 </>
