@@ -723,7 +723,8 @@
       "frozenEdgeMissing": "Trasa zamčeného kabelu už neexistuje.",
       "heightUnknown": "Prvek nemá výšku – počítá se 0.",
       "outsideZone": "Svislý úsek mimo instalační zónu.",
-      "typeUnknown": "Typ kabelu není zadaný."
+      "typeUnknown": "Typ kabelu není zadaný.",
+      "overfull": "Trasa je přeplněná – vede jí víc kabelů, než je její kapacita."
     },
     "via": "Vedení přes trasy",
     "viaAuto": "automaticky (nejvýhodnější cesta)",

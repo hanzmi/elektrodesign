@@ -21,6 +21,7 @@ import {
   placeDevice,
   removeRouteEdge,
   snapToWallFace,
+  updateRouteEdge,
 } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
@@ -31,6 +32,8 @@ import { addBusLine, setBusMember, setRuleOverride } from '../wiring-commands';
 import {
   busLineLengths,
   cableTable,
+  edgeOccupancy,
+  overfullEdges,
   defaultCableType,
   inVerticalZone,
   routeAll,
@@ -482,6 +485,32 @@ describe('kabelová tabulka a soupis (M4 C10)', () => {
     expect(table.totals.find((t) => t.cableType === 'CYKY-J 3×2,5')!.lengthMm).toBe(sum);
     const bom = billOfMaterials(s.p, DEFAULT_CATALOG_CZ, undefined, table);
     expect(bom.cables).toEqual(table.totals);
+  });
+});
+
+describe('kapacita tras (M4b C8)', () => {
+  it('obsazenost hran a nález přeplnění u kabelů, které přeplněnou hranou vedou', () => {
+    const s = build();
+    const all = routeAll(s.p, opts);
+    const occ = edgeOccupancy(all);
+    // nejvytíženější hrana
+    const [edgeId, used] = [...occ].sort((a, b) => b[1] - a[1])[0]!;
+    expect(used).toBeGreaterThan(1);
+    expect(overfullEdges(s.p, all).size).toBe(0);
+    expect(cableTable(s.p, opts).rows.some((r) => r.findings.includes('overfull'))).toBe(false);
+
+    s.run(updateRouteEdge({ id: edgeId, maxCables: used - 1 }));
+    expect([...overfullEdges(s.p, routeAll(s.p, opts))]).toEqual([edgeId]);
+    const rows = cableTable(s.p, opts).rows;
+    const through = all.filter((c) => c.edgeIds.includes(edgeId)).map((c) => c.deviceId);
+    expect(
+      [
+        ...new Set(rows.filter((r) => r.findings.includes('overfull')).map((r) => r.deviceId)),
+      ].sort(),
+    ).toEqual([...new Set(through)].sort());
+    // přesně na kapacitě je v pořádku
+    s.run(updateRouteEdge({ id: edgeId, maxCables: used }));
+    expect(overfullEdges(s.p, routeAll(s.p, opts)).size).toBe(0);
   });
 });
 

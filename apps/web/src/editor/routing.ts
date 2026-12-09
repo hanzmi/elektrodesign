@@ -1,5 +1,7 @@
 import type { Id } from '@ed/core';
 import { type CableTable, type RoutedCable, cableTable, routeAll } from '@ed/electrical';
+
+export { edgeOccupancy } from '@ed/electrical';
 import { loadBuiltinProfile } from '@ed/rules';
 import { useMemo } from 'react';
 import { useCatalog } from '../catalog';
@@ -35,13 +37,6 @@ export function useCableTable(): CableTable {
   const p = useProjectStore((s) => s.project);
   const opts = useRoutingOptions();
   return useMemo(() => cableTable(p, opts), [p, opts]);
-}
-
-/** Kolik kabelů vede každou hranou (i částečně). */
-export function edgeOccupancy(list: readonly RoutedCable[]): Map<Id, number> {
-  const out = new Map<Id, number>();
-  for (const c of list) for (const e of new Set(c.edgeIds)) out.set(e, (out.get(e) ?? 0) + 1);
-  return out;
 }
 
 export const metres = (mm: number) =>

@@ -84,6 +84,9 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await page.getByTestId('route-capacity').fill('1');
     await page.getByTestId('route-capacity').press('Enter');
     await expect(page.getByTestId('route-used')).toHaveClass(/error/);
+    await page.getByTestId('view-cables').click();
+    await expect(page.getByTestId('cables-table')).toContainText('Trasa je přeplněná');
+    await page.getByTestId('view-plan').click();
 
     // zamčený kabel: posun trasy jeho délku nezmění; zpět vrátí kapacitu
     await page.keyboard.press('Control+z');

@@ -33,7 +33,9 @@ export type CableFinding =
   | 'frozenEdgeMissing'
   | 'heightUnknown'
   | 'outsideZone'
-  | 'typeUnknown';
+  | 'typeUnknown'
+  /** Kabel vede hranou trasy, kterou vede víc kabelů, než je její kapacita (M4b). */
+  | 'overfull';
 
 export interface RoutedCable {
   deviceId: Id;
