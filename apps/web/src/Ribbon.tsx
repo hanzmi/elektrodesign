@@ -22,7 +22,7 @@ import {
   TableRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from './editor/fields';
 import { type Tool, useProjectStore } from './store';
@@ -123,9 +123,26 @@ export interface FileActions {
  * Ribbon ve stylu Microsoft 365 (Fluent 2): záložky nahoře, pod nimi skupiny velkých tlačítek
  * s ikonami. Domů = soubor, kreslení, elektro, návrh; Zobrazení = co se kreslí a přichytávání.
  */
+type RibbonTab = 'home' | 'plan' | 'electro' | 'view';
+/** Záložka, na které je tlačítko nástroje (po zapnutí nástroje se ribbon přepne na ni). */
+const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
+  wall: 'plan',
+  opening: 'plan',
+  room: 'plan',
+  device: 'electro',
+  route: 'electro',
+  riser: 'electro',
+};
+
 export function Ribbon(props: { file: FileActions }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'home' | 'view'>('home');
+  const [tab, setTab] = useState<RibbonTab>('home');
+  const tool = useProjectStore((s) => s.tool);
+  // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
+  useEffect(() => {
+    const target = TOOL_TAB[tool];
+    if (target) setTab(target);
+  }, [tool]);
   const settings = useProjectStore((s) => s.settings);
   const updateSettings = useProjectStore((s) => s.updateSettings);
   const proposalOpen = useProjectStore((s) => s.proposalOpen);
@@ -137,10 +154,12 @@ export function Ribbon(props: { file: FileActions }) {
       <TabList
         size="small"
         selectedValue={tab}
-        onTabSelect={(_, d) => setTab(d.value as 'home' | 'view')}
+        onTabSelect={(_, d) => setTab(d.value as RibbonTab)}
         className="ribbon-tabs"
       >
         <Tab value="home">{t('ribbon.home')}</Tab>
+        <Tab value="plan">{t('ribbon.draw')}</Tab>
+        <Tab value="electro">{t('ribbon.electro')}</Tab>
         <Tab value="view" data-testid="ribbon-view">
           {t('ribbon.view')}
         </Tab>
@@ -168,13 +187,28 @@ export function Ribbon(props: { file: FileActions }) {
               />
             </Group>
             <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.draw')} toolbar>
-              <ToolButton id="wall" />
-              <ToolButton id="opening" />
-              <ToolButton id="room" />
+            <Group label={t('ribbon.import')}>
+              <Big
+                icon={<DocumentArrowUpRegular />}
+                label={t('ribbon.import')}
+                hint={t('import.open')}
+                onClick={() => setImportOpen(true)}
+                disabled={!floorId}
+                testId="import-open"
+              />
             </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.electro')} toolbar>
+          </>
+        )}
+        {tab === 'plan' && (
+          <Group label={t('ribbon.draw')} toolbar>
+            <ToolButton id="wall" />
+            <ToolButton id="opening" />
+            <ToolButton id="room" />
+          </Group>
+        )}
+        {tab === 'electro' && (
+          <>
+            <Group label={t('ribbon.tools')} toolbar>
               <ToolButton id="device" />
               <ToolButton id="route" />
               <ToolButton id="riser" />
@@ -191,14 +225,6 @@ export function Ribbon(props: { file: FileActions }) {
               >
                 {t('proposal.open')}
               </ToggleButton>
-              <Big
-                icon={<DocumentArrowUpRegular />}
-                label={t('ribbon.import')}
-                hint={t('import.open')}
-                onClick={() => setImportOpen(true)}
-                disabled={!floorId}
-                testId="import-open"
-              />
             </Group>
           </>
         )}

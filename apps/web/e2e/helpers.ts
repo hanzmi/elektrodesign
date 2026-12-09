@@ -69,7 +69,29 @@ export async function selectMode(page: Page): Promise<void> {
 }
 
 /** Zapne kreslicí nástroj; je-li už zapnutý, nechá ho (opětovný klik by ho vypnul). */
+/** Přepne záložku ribbonu (Domů, Půdorys, Elektro, Zobrazení). */
+export async function ribbonTab(page: Page, name: string): Promise<void> {
+  const tab = page.locator('.ribbon-tabs').getByRole('tab', { name, exact: true });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+}
+
+const TOOL_TABS: Record<string, string> = {
+  Stěna: 'Půdorys',
+  Otvor: 'Půdorys',
+  Místnost: 'Půdorys',
+  Prvek: 'Elektro',
+  Trasa: 'Elektro',
+  Stoupačka: 'Elektro',
+};
+
+/** Otevře/zavře panel návrhu zapojení (tlačítko je na záložce Elektro). */
+export async function toggleProposal(page: Page): Promise<void> {
+  await ribbonTab(page, 'Elektro');
+  await page.getByTestId('proposal-open').click();
+}
+
 export async function useTool(page: Page, name: string): Promise<void> {
+  if (TOOL_TABS[name]) await ribbonTab(page, TOOL_TABS[name]);
   const b = page.locator('[role="toolbar"]').getByRole('button', { name, exact: true });
   if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click();
 }
@@ -86,6 +108,7 @@ export async function ctrlClickMm(page: Page, xMm: number, yMm: number): Promise
  * a zvolí „jen podklad“.
  */
 export async function importUnderlay(page: Page, file: string): Promise<void> {
+  await ribbonTab(page, 'Domů');
   await page.getByTestId('import-open').click();
   const dialog = page.getByTestId('import-dialog');
   await dialog.getByTestId('import-file').setInputFiles(file);

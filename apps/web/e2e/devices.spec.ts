@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, screen, selectMode, useTool } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  ribbonTab,
+  screen,
+  selectMode,
+  useTool,
+} from './helpers';
 
 const room = (page: Page) =>
   drawPolyline(
@@ -197,6 +205,7 @@ test.describe('prvky z katalogu (M2)', () => {
     await expect(stats(page)).toContainText('Prvky: 2');
 
     const download = page.waitForEvent('download');
+    await ribbonTab(page, 'Domů');
     await page.getByTestId('export-bom').click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('soupis-prvku.xlsx');
