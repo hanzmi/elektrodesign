@@ -29,11 +29,13 @@ export function RouteLayer(props: {
   floorId: Id;
   px: (n: number) => number;
   selection: Selection;
-  selectable: boolean;
+  /** Co jde kliknutím vybrat: úseky (a štítky tras), uzly, stoupačky. */
+  pick: { edges: boolean; nodes: boolean; risers: boolean };
+  /** Klik na věc trasy; vrátí false, když se klik má pustit dál (Ctrl+klik v nástroji kreslí). */
+  onPick: (ev: Konva.KonvaEventObject<MouseEvent>, s: NonNullable<Selection>) => boolean;
   occupancy: Map<Id, number>;
   showZones: boolean;
   profile: RulesProfile;
-  onSelect: (s: NonNullable<Selection>) => void;
   onNodeDrag: (id: Id, e: Konva.KonvaEventObject<DragEvent>) => Point | null;
   onNodeDragEnd: (id: Id, pos: Point) => void;
 }) {
@@ -100,11 +102,9 @@ export function RouteLayer(props: {
             <Group
               key={e.id}
               onClick={(ev) => {
-                if (!props.selectable) return;
-                ev.cancelBubble = true;
-                props.onSelect({ kind: 'routeEdge', id: e.id });
+                if (props.pick.risers) props.onPick(ev, { kind: 'routeEdge', id: e.id });
               }}
-              listening={props.selectable}
+              listening={props.pick.risers}
               data-testid="route-riser"
             >
               <RegularPolygon
@@ -137,11 +137,8 @@ export function RouteLayer(props: {
               opacity={inSelRoute ? 0.4 : 0.55}
               lineCap="round"
               hitStrokeWidth={Math.max(px(10), w * 2)}
-              listening={props.selectable}
-              onClick={(ev) => {
-                ev.cancelBubble = true;
-                props.onSelect({ kind: 'routeEdge', id: e.id });
-              }}
+              listening={props.pick.edges}
+              onClick={(ev) => props.onPick(ev, { kind: 'routeEdge', id: e.id })}
               data-testid="route-edge"
             />
             {used > 0 && (
@@ -171,11 +168,8 @@ export function RouteLayer(props: {
             y={(a.y + b.y) / 2 + d.x * off}
             offsetX={labelSize * 0.8}
             offsetY={labelSize * 0.6}
-            listening={props.selectable}
-            onClick={(ev) => {
-              ev.cancelBubble = true;
-              props.onSelect({ kind: 'routeEdge', id: e.id });
-            }}
+            listening={props.pick.edges}
+            onClick={(ev) => props.onPick(ev, { kind: 'routeEdge', id: e.id })}
           >
             <Tag
               fill="#fff"
@@ -204,11 +198,11 @@ export function RouteLayer(props: {
             fill={isSel ? SELECTED : '#fff'}
             stroke={SELECTED}
             strokeWidth={Math.max(px(1.5), w * 0.3)}
-            listening={props.selectable}
-            draggable={props.selectable && !n.locked}
+            // v nástroji Trasa uzel zachytí klik, aby nevybral úsek pod ním – kreslení z uzlu navazuje
+            listening={props.pick.nodes || props.pick.edges}
+            draggable={props.pick.nodes && !n.locked}
             onClick={(ev) => {
-              ev.cancelBubble = true;
-              props.onSelect({ kind: 'routeNode', id: n.id });
+              if (props.pick.nodes) props.onPick(ev, { kind: 'routeNode', id: n.id });
             }}
             onDragMove={(ev) => {
               const pos = props.onNodeDrag(n.id, ev);

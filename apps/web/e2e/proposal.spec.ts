@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject } from './helpers';
+import { clickMm, drawPolyline, newProject, selectMode, useTool } from './helpers';
 
 const pickItem = (page: Page, code: string) =>
   page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
@@ -19,7 +19,7 @@ async function setup(page: Page) {
     ],
     true,
   );
-  await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+  await useTool(page, 'Místnost');
   await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
   await expect(page.getByTestId('plan-stats')).toContainText('Místnosti: 1');
   await pickItem(page, 'GEN-RZV');
@@ -34,7 +34,7 @@ async function setup(page: Page) {
   await pickItem(page, 'GEN-KNX-TL2');
   await clickMm(page, 300, 1500);
   await expect(page.getByTestId('plan-stats')).toContainText('Prvky: 6');
-  await page.getByRole('button', { name: 'Výběr' }).click();
+  await selectMode(page);
 }
 
 test.describe('návrh zapojení (M3b)', () => {
@@ -139,7 +139,7 @@ test.describe('návrh zapojení (M3b)', () => {
     await setup(page);
     await pickItem(page, 'GEN-KNX-TL2');
     await clickMm(page, 2500, 2700);
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await page.getByTestId('proposal-open').click();
     await page.getByTestId('proposal-mode').selectOption('hybrid');
     await page.getByTestId('proposal-apply').click();

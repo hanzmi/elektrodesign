@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, screen } from './helpers';
+import { clickMm, drawPolyline, newProject, screen, selectMode, useTool } from './helpers';
 
 const pickItem = (page: Page, code: string) =>
   page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
@@ -112,7 +112,7 @@ async function setup(page: Page) {
   await pickItem(page, 'GEN-ZAS-1');
   await clickMm(page, 600, 300);
   await clickMm(page, 1600, 300);
-  await page.getByRole('button', { name: 'Výběr' }).click();
+  await selectMode(page);
   await page.getByTestId('proposal-open').click();
   await page.getByTestId('proposal-apply').click();
 }
@@ -159,11 +159,11 @@ test.describe('zalamování vodičů a tras kuličkami (M4b)', () => {
 
   test('trasa: kulička uprostřed úseku přidá uzel', async ({ page }) => {
     await setup(page);
-    await page.getByRole('button', { name: 'Trasa' }).click();
+    await useTool(page, 'Trasa');
     await clickMm(page, 300, 120);
     await clickMm(page, 3700, 120);
     await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await expect.poll(async () => (await centers(page, { testid: 'route-node' })).length).toBe(2);
 
     // vybraný uzel ukáže kuličky na svých úsecích

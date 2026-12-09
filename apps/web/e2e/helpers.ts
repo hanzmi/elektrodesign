@@ -25,8 +25,11 @@ export async function drawPolyline(
   points: [number, number][],
   close: boolean,
 ): Promise<void> {
-  await page.getByRole('button', { name: 'Stěna', exact: true }).click();
-  for (const [x, y] of points) await clickMm(page, x, y);
+  await useTool(page, 'Stěna');
+  // první bod Ctrl+klikem: začít jde i na existující stěně (T-styk), obyčejný klik by ji vybral
+  const [first, ...rest] = points;
+  await ctrlClickMm(page, first![0], first![1]);
+  for (const [x, y] of rest) await clickMm(page, x, y);
   if (close) await clickMm(page, points[0]![0], points[0]![1]);
   else await page.keyboard.press('Enter');
 }
@@ -57,4 +60,23 @@ export async function drawTwoRooms(page: Page): Promise<void> {
 export async function newProject(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByTestId('plan-stats')).toBeVisible();
+}
+
+/** Vypne aktivní kreslicí nástroj (opětovným klikem na něj) – pak se vybírá cokoli. */
+export async function selectMode(page: Page): Promise<void> {
+  const active = page.locator('[role="toolbar"] button[aria-pressed="true"]');
+  if ((await active.count()) > 0) await active.first().click();
+}
+
+/** Zapne kreslicí nástroj; je-li už zapnutý, nechá ho (opětovný klik by ho vypnul). */
+export async function useTool(page: Page, name: string): Promise<void> {
+  const b = page.locator('[role="toolbar"]').getByRole('button', { name, exact: true });
+  if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click();
+}
+
+/** Ctrl+klik: v kreslicím nástroji kreslí i přes existující věc (bez Ctrl by ji vybral). */
+export async function ctrlClickMm(page: Page, xMm: number, yMm: number): Promise<void> {
+  await page.keyboard.down('Control');
+  await clickMm(page, xMm, yMm);
+  await page.keyboard.up('Control');
 }

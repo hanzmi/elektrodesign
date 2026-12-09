@@ -91,7 +91,7 @@ import { useAssemblyBridge } from './bridges';
 import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
-import { useProjectStore, userCtx } from '../store';
+import { type Selection, type Tool, useProjectStore, userCtx } from '../store';
 import {
   type DeviceView,
   AssemblyFrame,
@@ -117,6 +117,17 @@ import {
 const SNAP_PX = 10;
 /** Náhled sloučení do rámečku nad kopií modelu: pevné id nového rámečku. */
 const GHOST_CTX: CommandContext = { ids: { next: () => 'ghost-frame' as Id }, actor: 'user' };
+/** Co jde v kterém nástroji vybrat kliknutím (bez nástroje cokoli). */
+type PickKind = 'wall' | 'opening' | 'room' | 'device' | 'assembly' | 'routeEdge' | 'riser';
+const TOOL_PICKS: Partial<Record<Tool, PickKind[]>> = {
+  wall: ['wall'],
+  opening: ['opening'],
+  room: ['room'],
+  device: ['device', 'assembly'],
+  route: ['routeEdge'],
+  riser: ['riser'],
+};
+
 const GHOST_ID = 'ghost' as Id;
 /** Měřítko podkladu před kalibrací: 10 mm na pixel obrázku. */
 export const DEFAULT_MM_PER_UNIT = 10;
@@ -155,6 +166,7 @@ export function Editor(props: {
     setPick,
     connectFor,
     updateSettings,
+    setTool,
   } = useProjectStore();
   const circuitLabelMap = useCircuitLabels();
   const proposal = useProjectStore((s) => s.proposal);
@@ -684,6 +696,8 @@ export function Editor(props: {
         if (tool === 'route') finishRoute();
       }
       if (e.key === 'Escape') {
+        // Esc bez rozkreslené věci nástroj vypne (zpět na výběr)
+        if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
         setDraft([]);
         setRoomDraft([]);
         setRouteDraft([]);
@@ -781,6 +795,8 @@ export function Editor(props: {
     if (e.evt.button !== 0 || !floorId) return;
     const ptr = pointer();
     if (!ptr) return;
+    // klik mimo existující věci v kreslicím nástroji: výběr se zruší a kreslí se nová
+    if (selection && tool !== 'select' && tool !== 'calibrate' && tool !== 'align') select(null);
     switch (tool) {
       case 'wall': {
         const s = snapAt(
@@ -890,6 +906,17 @@ export function Editor(props: {
   const img = isPdfUnderlay ? (pdfPage?.canvas ?? null) : bitmap;
   const pxPerUnit = isPdfUnderlay ? (pdfPage?.pxPerPt ?? 1) : 1;
   const selectable = tool === 'select';
+  // bez nástroje jde vybrat cokoli; kreslicí nástroj vybírá jen existující věci svého typu, a to jen
+  // když se zrovna nekreslí (klik mimo ně začne kreslit novou, Ctrl+klik kreslí vždy)
+  const idle = draft.length === 0 && roomDraft.length === 0 && routeDraft.length === 0;
+  const picks = (k: PickKind) => selectable || (idle && (TOOL_PICKS[tool] ?? []).includes(k));
+  /** Klik na existující věc: vybere ji a nepustí klik dál ke kreslení (Ctrl+klik kreslí). */
+  const pickClick = (e: Konva.KonvaEventObject<MouseEvent>, s: NonNullable<Selection>) => {
+    if (!selectable && e.evt.ctrlKey) return false;
+    e.cancelBubble = true;
+    select(s);
+    return true;
+  };
   const px = (n: number) => n / view.scale; // velikost v mm pro n pixelů
 
   // okno „Připojit k“ v rohu plátna, aby nezakrývalo prvky, na které se v něm klepe
@@ -992,8 +1019,8 @@ export function Editor(props: {
                     stroke={sel ? '#175cd3' : pending ? PENDING_COLOR : 'rgba(0,0,0,0)'}
                     strokeWidth={px(1.5)}
                     dash={pending && !sel ? [px(6), px(4)] : []}
-                    listening={selectable}
-                    onClick={() => select({ kind: 'room', id: r.id })}
+                    listening={picks('room')}
+                    onClick={(e) => pickClick(e, { kind: 'room', id: r.id })}
                   />
                   {label && (
                     <Text
@@ -1036,9 +1063,9 @@ export function Editor(props: {
                   stroke={pending && !sel ? PENDING_COLOR : '#1d2939'}
                   strokeWidth={pending && !sel ? px(1.5) : px(0.75)}
                   dash={pending && !sel ? [px(6), px(4)] : []}
-                  listening={selectable}
-                  onClick={() => select({ kind: 'wall', id: w.id })}
-                  draggable={selectable}
+                  listening={picks('wall')}
+                  onClick={(e) => pickClick(e, { kind: 'wall', id: w.id })}
+                  draggable={picks('wall')}
                   onMouseDown={() => {
                     // místo uchopení: dragstart přijde až po pár pixelech pohybu
                     wallGrab.current = pointer()?.local ?? null;
@@ -1080,8 +1107,12 @@ export function Editor(props: {
                 project={project}
                 openingId={o.id}
                 selected={selection?.kind === 'opening' && selection.id === o.id}
-                listening={selectable}
-                onSelect={() => select({ kind: 'opening', id: o.id })}
+                listening={picks('opening')}
+                onSelect={(e) =>
+                  e
+                    ? pickClick(e, { kind: 'opening', id: o.id })
+                    : select({ kind: 'opening', id: o.id })
+                }
                 px={px}
                 override={dragOpening?.id === o.id ? dragOpening : null}
                 dragTo={(p) => {
@@ -1123,11 +1154,11 @@ export function Editor(props: {
                 floorId={floorId}
                 px={px}
                 selection={selection}
-                selectable={selectable}
+                pick={{ edges: picks('routeEdge'), nodes: selectable, risers: picks('riser') }}
+                onPick={pickClick}
                 occupancy={occupancy}
                 showZones={settings.showZones}
                 profile={profile}
-                onSelect={(s) => select(s)}
                 onNodeDrag={() => {
                   const ptr = pointer();
                   if (!ptr) return null;
@@ -1178,7 +1209,7 @@ export function Editor(props: {
                 px={px}
               />
             )}
-            {floorId && selectable && !proposal && (
+            {floorId && picks('routeEdge') && !proposal && (
               <RouteBendHandles
                 project={project}
                 floorId={floorId}
@@ -1197,13 +1228,12 @@ export function Editor(props: {
                   assembly={a}
                   base={base}
                   selected={selection?.kind === 'assembly' && selection.id === a.id}
-                  draggable={selectable && !a.locked}
+                  draggable={picks('assembly') && !a.locked}
                   px={px}
                   label={frameLabel(a)}
                   onClick={(e) => {
-                    if (!selectable) return;
-                    e.cancelBubble = true;
-                    select({ kind: 'assembly', id: a.id });
+                    if (!picks('assembly')) return;
+                    pickClick(e, { kind: 'assembly', id: a.id });
                   }}
                   onDragEnd={(local) => moveAssemblyTo(a.id, local)}
                 />
@@ -1228,9 +1258,13 @@ export function Editor(props: {
                         ? t('device.heightLabel', { height: v.heightMm ?? '?' })
                         : null
                     }
-                    draggable={selectable && !v.device.locked}
+                    draggable={picks('device') && !v.device.locked}
                     onClick={(e) => {
-                      if (!selectable) return;
+                      if (!picks('device')) return;
+                      if (!selectable) {
+                        pickClick(e, { kind: 'device', id: v.device.id });
+                        return;
+                      }
                       e.cancelBubble = true;
                       if (pick) {
                         pickTarget(v.device.id);
@@ -1286,8 +1320,8 @@ export function Editor(props: {
                 ) : null;
               })()}
 
-            {/* úchyty na krajích otvorů pro změnu šířky (jen ve výběru) */}
-            {selectable &&
+            {/* úchyty na krajích otvorů pro změnu šířky (ve výběru a v nástroji Otvor) */}
+            {picks('opening') &&
               plan.openings.flatMap((o) => {
                 const w = project.walls[o.wallId]!;
                 const a = project.wallNodes[w.startNode]!;
@@ -1360,6 +1394,18 @@ export function Editor(props: {
                 });
               })}
 
+            {/* v nástroji Stěna zachytí uzly klik, aby nevybraly stěnu – kreslení z rohu na ni navazuje */}
+            {tool === 'wall' &&
+              picks('wall') &&
+              plan.nodes.map((n) => (
+                <Circle
+                  key={`anchor-${n.id}`}
+                  x={n.x}
+                  y={n.y}
+                  radius={px(8)}
+                  fill="rgba(0,0,0,0)"
+                />
+              ))}
             {/* uzly pro posun (jen ve výběru) */}
             {selectable &&
               plan.nodes.map((n) => {
@@ -1425,7 +1471,7 @@ export function Editor(props: {
             {(() => {
               const id =
                 dragOpening?.id ??
-                (selectable && selection?.kind === 'opening' ? selection.id : null);
+                (picks('opening') && selection?.kind === 'opening' ? selection.id : null);
               if (!id || !project.openings[id]) return null;
               return (
                 <OpeningDimensions
@@ -1732,7 +1778,8 @@ function OpeningShape(props: {
   openingId: Id;
   selected: boolean;
   listening: boolean;
-  onSelect: () => void;
+  /** Klik (s událostí) nebo začátek tažení (bez ní). */
+  onSelect: (e?: Konva.KonvaEventObject<MouseEvent>) => void;
   px: (n: number) => number;
   /** Rozpracovaná stěna, šířka a poloha během tažení. */
   override: { wallId?: Id; offsetMm: number; widthMm: number } | null;
@@ -1759,9 +1806,9 @@ function OpeningShape(props: {
       y={c.y}
       rotation={angle}
       listening={props.listening}
-      onClick={props.onSelect}
+      onClick={(e) => props.onSelect(e)}
       draggable={props.listening}
-      onDragStart={props.onSelect}
+      onDragStart={() => props.onSelect()}
       onDragMove={(e) => {
         const to = props.dragTo({ x: e.target.x(), y: e.target.y() });
         e.target.position(to ?? c);

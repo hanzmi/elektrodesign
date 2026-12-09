@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, screen } from './helpers';
+import { clickMm, drawPolyline, newProject, screen, selectMode, useTool } from './helpers';
 
 const room = (page: Page) =>
   drawPolyline(
@@ -47,7 +47,7 @@ test.describe('prvky z katalogu (M2)', () => {
     await expect(stats(page)).toContainText('Prvky: 3');
 
     // výběr zásuvky: položka a výchozí výška 300 mm
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 1000, 200);
     await expect(page.getByTestId('device-item')).toHaveText('Zásuvka 230 V 16 A jednonásobná');
     await expect(page.getByTestId('device-height')).toHaveValue('300');
@@ -92,7 +92,7 @@ test.describe('prvky z katalogu (M2)', () => {
     await expect(page.getByRole('alert')).toContainText('jiné řady');
     await expect(stats(page)).toContainText('Prvky: 4');
 
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     // rámeček 3×: zásuvka 1000, vypínač 1071, zásuvka 1142 mm; na výkrese po 240 mm kolem středu
     await clickMm(page, 1071, 200);
     await expect(bound).toHaveText('V rámečku');
@@ -110,7 +110,7 @@ test.describe('prvky z katalogu (M2)', () => {
     await page.mouse.up();
     await clickMm(page, 2500, 200);
     await expect(bound).toHaveText('Na líci stěny');
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 1106, 200);
     await expect(bound).toHaveText('V rámečku');
     await page.getByRole('button', { name: 'Vybrat rámeček' }).click();
@@ -124,13 +124,13 @@ test.describe('prvky z katalogu (M2)', () => {
   });
 
   test('C6: okenní kontakt u okna; po smazání okna zůstane na stěně', async ({ page }) => {
-    await page.getByRole('button', { name: 'Otvor' }).click();
+    await useTool(page, 'Otvor');
     await page.getByLabel('Druh otvoru').selectOption('window');
     await clickMm(page, 2000, 0);
     await pickItem(page, 'GEN-OKNO-KONTAKT');
     await clickMm(page, 2300, 250);
     await expect(stats(page)).toContainText('Prvky: 1');
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 2300, 150);
     await expect(page.getByTestId('device-bound')).toHaveText('Navázáno na okno');
 
@@ -142,10 +142,10 @@ test.describe('prvky z katalogu (M2)', () => {
   });
 
   test('C7: žaluzie z kódu okna jako návrh ke kontrole', async ({ page }) => {
-    await page.getByRole('button', { name: 'Otvor' }).click();
+    await useTool(page, 'Otvor');
     await page.getByLabel('Druh otvoru').selectOption('window');
     await clickMm(page, 2000, 0);
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 2000, 0);
     await page.getByLabel('Kód žaluzie (např. r.02)').fill('r.01');
     await page.getByLabel('Kód žaluzie (např. r.02)').press('Enter');

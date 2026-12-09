@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { makePdf } from '../../../packages/import/src/pdf/make-pdf';
-import { clickMm, newProject } from './helpers';
+import { clickMm, newProject, useTool } from './helpers';
 
 /**
  * Syntetický výkres (žádná soukromá data): dům 6 × 4 m se zdivem 300 mm v měřítku 1 : 50
@@ -175,7 +175,7 @@ test.describe('import půdorysu z PDF', () => {
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3 · Otvory: 1');
 
     // chybějící otvor: akce 1 = nástroj Otvor, akce 2 = klik na stěnu (horní, osa y ≈ 680 mm)
-    await page.getByRole('button', { name: 'Otvor', exact: true }).click();
+    await useTool(page, 'Otvor');
     await clickMm(page, 3500, 680);
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3 · Otvory: 2');
 

@@ -1,19 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, drawTwoRooms, newProject, screen } from './helpers';
+import {
+  clickMm,
+  ctrlClickMm,
+  drawPolyline,
+  drawTwoRooms,
+  newProject,
+  screen,
+  selectMode,
+  useTool,
+} from './helpers';
 
 test.describe('editor půdorysu', () => {
   test.beforeEach(async ({ page }) => newProject(page));
 
   test('stěny s přichycením, T-styk a automatické místnosti s plochou', async ({ page }) => {
     await drawTwoRooms(page);
-    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await useTool(page, 'Místnost');
     await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
     await expect(page.getByTestId('plan-stats')).toContainText('Místnosti: 2');
 
     // výběr místnosti a plocha: světlé rozměry (2000 − 200) × (3000 − 200) mm
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 1000, 1500);
     await expect(page.getByTestId('room-area')).toHaveText('5,04 m²');
     await page.getByLabel('Název', { exact: true }).fill('Zádveří');
@@ -28,7 +37,7 @@ test.describe('editor půdorysu', () => {
   });
 
   test('pravé tlačítko ukončí kreslení stěn a zadané úseky zůstanou', async ({ page }) => {
-    await page.getByRole('button', { name: 'Stěna', exact: true }).click();
+    await useTool(page, 'Stěna');
     await clickMm(page, 0, 0);
     await clickMm(page, 3000, 0);
     await clickMm(page, 3000, 2000);
@@ -55,9 +64,9 @@ test.describe('editor půdorysu', () => {
       ],
       true,
     );
-    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await useTool(page, 'Místnost');
     await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 2000, 1500);
     // světlá plocha (4000 − 200) × (3000 − 200)
     await expect(page.getByTestId('room-area')).toHaveText('10,64 m²');
@@ -76,9 +85,9 @@ test.describe('editor půdorysu', () => {
       ],
       true,
     );
-    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await useTool(page, 'Místnost');
     await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
 
     // horní (y = 0) stěnu táhneme o 500 mm ven, trochu i do strany
     const from = await screen(page, 2000, 0);
@@ -108,9 +117,9 @@ test.describe('editor půdorysu', () => {
       ],
       true,
     );
-    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await useTool(page, 'Místnost');
     await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 2000, 1000);
     const scale = Number(await page.getByTestId('editor').getAttribute('data-scale'));
     const input = page.getByTestId('dimension-input');
@@ -151,7 +160,7 @@ test.describe('editor půdorysu', () => {
   });
 
   test('ruční místnost jako polygon', async ({ page }) => {
-    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await useTool(page, 'Místnost');
     for (const [x, y] of [
       [0, 0],
       [2000, 0],
@@ -161,7 +170,7 @@ test.describe('editor půdorysu', () => {
       await clickMm(page, x, y);
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('plan-stats')).toContainText('Místnosti: 1');
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 1000, 500);
     await expect(page.getByTestId('room-area')).toHaveText('2,00 m²');
     await expect(page.getByTestId('properties')).toContainText('Ručně nakreslený polygon');
@@ -178,13 +187,13 @@ test.describe('editor půdorysu', () => {
       ],
       false,
     );
-    await page.getByRole('button', { name: 'Otvor' }).click();
+    await useTool(page, 'Otvor');
     await page.getByLabel('Druh otvoru').selectOption('window');
     await clickMm(page, 2500, 0);
     await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
 
     // akce 1: klik na otvor, akce 2: Delete
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 2500, 0);
     await expect(page.getByTestId('properties')).toContainText('Otvor');
     await page.keyboard.press('Delete');
@@ -203,10 +212,10 @@ test.describe('editor půdorysu', () => {
       ],
       false,
     );
-    await page.getByRole('button', { name: 'Otvor' }).click();
+    await useTool(page, 'Otvor');
     await page.getByLabel('Druh otvoru').selectOption('window');
     await clickMm(page, 2500, 0);
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
 
     // okno 1200 mm se středem 2500 → koncový kraj v 3100; táhneme ho na 3500
     const from = await screen(page, 3100, 0);
@@ -264,10 +273,10 @@ test.describe('editor půdorysu', () => {
       ],
       true,
     );
-    await page.getByRole('button', { name: 'Otvor' }).click();
+    await useTool(page, 'Otvor');
     await page.getByLabel('Druh otvoru').selectOption('door');
     await clickMm(page, 2500, 0);
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 2500, 0);
 
     // dveře 900 mm se středem 2500 → odstupy 2050 − 100 = 1950 a 4900 − 2950 = 1950
@@ -318,14 +327,14 @@ test.describe('editor půdorysu', () => {
       ],
       true,
     );
-    await page.getByRole('button', { name: 'Otvor' }).click();
+    await useTool(page, 'Otvor');
     await page.getByLabel('Druh otvoru').selectOption('door');
     await clickMm(page, 2500, 0);
     await clickMm(page, 1000, 0); // druhé dveře 550–1450
-    // klik do obsazeného místa vloží dveře do nejbližší volné mezery (1450–2050 je málo → 2950–3850)
-    await clickMm(page, 2600, 0);
+    // Ctrl+klik do obsazeného místa vloží dveře do nejbližší volné mezery (1450–2050 je málo → 2950–3850)
+    await ctrlClickMm(page, 2600, 0);
     await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 3');
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     const offset = page.getByLabel('Poloha středu od začátku stěny (mm)');
     await clickMm(page, 3400, 0);
     await expect(offset).toHaveValue('3400');
@@ -368,12 +377,12 @@ test.describe('editor půdorysu', () => {
       ],
       false,
     );
-    await page.getByRole('button', { name: 'Otvor' }).click();
+    await useTool(page, 'Otvor');
     await page.getByLabel('Druh otvoru').selectOption('pocketDoor');
     // klik u začátku stěny: dveře 800 mm se odsunou, aby se pouzdro vešlo (0–800 pouzdro)
     await clickMm(page, 300, 0);
     await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 1200, 0);
     const offset = page.getByLabel('Poloha středu od začátku stěny (mm)');
     await expect(offset).toHaveValue('1200');
@@ -398,9 +407,9 @@ test.describe('editor půdorysu', () => {
       ],
       true,
     );
-    await page.getByRole('button', { name: 'Místnost', exact: true }).click();
+    await useTool(page, 'Místnost');
     await clickMm(page, 2000, 1500);
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 2000, 1500);
     await expect(page.getByTestId('room-area')).toHaveText('10,64 m²'); // 3,8 × 2,8
 
@@ -457,10 +466,10 @@ test.describe('editor půdorysu', () => {
       ],
       false,
     );
-    await page.getByRole('button', { name: 'Otvor' }).click();
+    await useTool(page, 'Otvor');
     await page.getByLabel('Druh otvoru').selectOption('liftSlide');
     await clickMm(page, 3000, 0);
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 3000, 0);
     const width = page.getByLabel('Šířka (mm)');
     await width.fill('4400');

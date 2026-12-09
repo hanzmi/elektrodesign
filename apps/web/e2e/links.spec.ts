@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject } from './helpers';
+import { clickMm, drawPolyline, newProject, selectMode } from './helpers';
 
 const pickItem = (page: Page, code: string) =>
   page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
@@ -30,7 +30,7 @@ async function setup(page: Page) {
   await pickItem(page, 'GEN-SV-STROP');
   await clickMm(page, 1500, 1500);
   await expect(page.getByTestId('plan-stats')).toContainText('Prvky: 5');
-  await page.getByRole('button', { name: 'Výběr' }).click();
+  await selectMode(page);
 }
 
 test.describe('propojení prvků jako v UniFi (M3a)', () => {
@@ -115,7 +115,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await clickMm(page, 2500, 1500);
     await pickItem(page, 'GEN-KNX-TL2');
     await clickMm(page, 300, 1500);
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
 
     await clickMm(page, 3200, 50);
     await page.getByTestId('panel-add-knxActuator').click();
