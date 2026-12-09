@@ -1,14 +1,17 @@
 import {
   type BusMemberRef,
+  type Id,
   type ControlTarget,
   GROUP_ADDRESS_SCHEMES,
   type GroupAddressScheme,
 } from '@ed/core';
 import {
+  busLineChain,
   busLineLengths,
   busLineReport,
   groupAddressCsv,
   parseGroupAddress,
+  setBusLineOrder,
   setGroupAddress,
   setGroupAddressScheme,
   terminalLabel,
@@ -136,6 +139,7 @@ export function KnxView() {
                   </li>
                 ))}
               </ul>
+              <BusChain lineId={r.lineId} />
             </div>
           );
         })}
@@ -202,6 +206,78 @@ export function KnxView() {
           </table>
         )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * Pořadí řetězu kabelu linie od rozvaděče (M4b, Q27): šipkami se pořadí zamkne jako ruční,
+ * „Automaticky“ vrátí výpočet (nejbližší soused + 2-opt). Návrh zapojení ruční pořadí nemění.
+ */
+function BusChain(props: { lineId: Id }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const { byCode } = useCatalog();
+  const labels = useCircuitLabels();
+  const line = p.busLines[props.lineId];
+  const { chain } = busLineChain(p, props.lineId);
+  if (!line || chain.length < 2) return null;
+  const physical = new Map(
+    Object.values(p.busMembers)
+      .filter((m) => m.lineId === line.id && m.member.kind === 'device')
+      .map((m) => [
+        m.member.kind === 'device' ? m.member.deviceId : '',
+        `${line.area}.${line.line}.${m.index}`,
+      ]),
+  );
+  const move = (i: number, dir: -1 | 1) => {
+    const next = [...chain];
+    [next[i], next[i + dir]] = [next[i + dir]!, next[i]!];
+    dispatch(setBusLineOrder({ lineId: line.id, order: next }));
+  };
+  return (
+    <div className="knx-chain" data-testid="knx-chain">
+      <h5>
+        {t('knx.chain.title')} ·{' '}
+        <span data-testid="knx-chain-mode">
+          {t(line.order ? 'knx.chain.manual' : 'knx.chain.auto')}
+        </span>
+      </h5>
+      <ol>
+        {chain.map((id, i) => (
+          <li key={id} data-testid="knx-chain-item">
+            <span>
+              <code>{physical.get(id) ?? '?'}</code> {deviceCaption(p, id, byCode, labels)}
+            </span>
+            <button
+              aria-label={t('knx.chain.up')}
+              title={t('knx.chain.up')}
+              data-testid="knx-chain-up"
+              disabled={i === 0}
+              onClick={() => move(i, -1)}
+            >
+              ↑
+            </button>
+            <button
+              aria-label={t('knx.chain.down')}
+              title={t('knx.chain.down')}
+              data-testid="knx-chain-down"
+              disabled={i === chain.length - 1}
+              onClick={() => move(i, 1)}
+            >
+              ↓
+            </button>
+          </li>
+        ))}
+      </ol>
+      {line.order && (
+        <button
+          data-testid="knx-chain-auto"
+          onClick={() => dispatch(setBusLineOrder({ lineId: line.id, order: null }))}
+        >
+          {t('knx.chain.reset')}
+        </button>
+      )}
     </div>
   );
 }

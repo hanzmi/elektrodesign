@@ -132,4 +132,30 @@ test.describe('návrh zapojení (M3b)', () => {
     await page.getByTestId('proposal-open').click();
     await expect(page.getByTestId('proposal-none')).toBeVisible();
   });
+
+  test('KNX linie: ruční pořadí řetězu kabelu šipkami a návrat na automatiku (M4b)', async ({
+    page,
+  }) => {
+    await setup(page);
+    await pickItem(page, 'GEN-KNX-TL2');
+    await clickMm(page, 2500, 2700);
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await page.getByTestId('proposal-open').click();
+    await page.getByTestId('proposal-mode').selectOption('hybrid');
+    await page.getByTestId('proposal-apply').click();
+
+    await page.getByTestId('view-knx').click();
+    const items = page.getByTestId('knx-chain-item');
+    await expect(items).toHaveCount(2);
+    await expect(page.getByTestId('knx-chain-mode')).toHaveText('automaticky');
+    const first = (await items.first().locator('span').textContent())!;
+    // oba prvky musí jít rozlišit, jinak by přesun nešel ověřit
+    expect(await items.last().locator('span').textContent()).not.toBe(first);
+    await page.getByTestId('knx-chain-down').first().click();
+    await expect(page.getByTestId('knx-chain-mode')).toHaveText('ruční pořadí');
+    await expect(items.last().locator('span')).toHaveText(first);
+    await page.getByTestId('knx-chain-auto').click();
+    await expect(page.getByTestId('knx-chain-mode')).toHaveText('automaticky');
+    await expect(items.first().locator('span')).toHaveText(first);
+  });
 });

@@ -82,6 +82,19 @@ export function busChain(
   });
 }
 
+/** Řetěz kabelu linie: rozvaděč linie (je-li) a pořadí účastníků v půdorysu. */
+export function busLineChain(p: Project, lineId: Id): { start: Id | null; chain: Id[] } {
+  const line = p.busLines[lineId];
+  if (!line) return { start: null, chain: [] };
+  const members = Object.values(p.busMembers)
+    .filter((m) => m.lineId === line.id && m.member.kind === 'device')
+    .map((m) => (m.member.kind === 'device' ? m.member.deviceId : ('' as Id)))
+    .filter((id) => p.devices[id]);
+  const panel = line.panelId ? p.panels[line.panelId] : undefined;
+  const start = panel && p.devices[panel.deviceId] ? panel.deviceId : null;
+  return { start, chain: busChain(p, start, members, line.order) };
+}
+
 export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
   const out: CableSpec[] = [];
   const item = (id: Id) => {
@@ -111,13 +124,7 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
     });
   }
   for (const line of Object.values(p.busLines)) {
-    const members = Object.values(p.busMembers)
-      .filter((m) => m.lineId === line.id && m.member.kind === 'device')
-      .map((m) => (m.member.kind === 'device' ? m.member.deviceId : ('' as Id)))
-      .filter((id) => p.devices[id]);
-    const panel = line.panelId ? p.panels[line.panelId] : undefined;
-    const start = panel && p.devices[panel.deviceId] ? panel.deviceId : null;
-    const chain = busChain(p, start, members, line.order);
+    const { start, chain } = busLineChain(p, line.id);
     chain.forEach((id, i) => {
       const prev = i === 0 ? start : chain[i - 1]!;
       if (!prev) return;

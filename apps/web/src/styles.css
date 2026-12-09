@@ -985,3 +985,21 @@ button.linklike.ctl {
   font-weight: 600;
   font-size: 0.85rem;
 }
+.knx-chain h5 {
+  margin: 0.5rem 0 0.25rem;
+}
+.knx-chain ol {
+  margin: 0 0 0.4rem;
+  padding-left: 1.4rem;
+}
+.knx-chain li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.knx-chain li span {
+  flex: 1;
+}
+.knx-chain li button {
+  padding: 0 0.4rem;
+}
