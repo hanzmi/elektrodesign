@@ -713,6 +713,12 @@ export function Editor(props: {
       finishWalls(false);
       return;
     }
+    // totéž u trasy (M4): pravé tlačítko ji dokončí
+    if (e.evt.button === 2 && tool === 'route' && routeDraft.length > 0) {
+      e.evt.preventDefault();
+      finishRoute();
+      return;
+    }
     // posun pohledu: prostřední / pravé tlačítko, nebo mezerník + levé
     if (e.evt.button === 1 || e.evt.button === 2) {
       e.evt.preventDefault();

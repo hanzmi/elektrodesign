@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject } from './helpers';
+import { clickMm, drawPolyline, newProject, screen } from './helpers';
 
 const pickItem = (page: Page, code: string) =>
   page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
@@ -141,11 +141,12 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await clickMm(page, 300, 120);
     await clickMm(page, 3700, 120);
     await page.keyboard.press('Enter');
-    // T2 z levého konce T1 dolů a po spodní stěně (oklika)
+    // T2 z levého konce T1 dolů a po spodní stěně (oklika); dokončí ji pravé tlačítko
     await clickMm(page, 300, 120);
     await clickMm(page, 300, 2880);
     await clickMm(page, 3700, 2880);
-    await page.keyboard.press('Enter');
+    const end = await screen(page, 3700, 2880);
+    await page.mouse.click(end.x, end.y, { button: 'right' });
     await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 3');
     // prodloužení T1 přes volbu „Navázat na trasu“
     await page.getByTestId('route-tool-target').selectOption({ label: 'T1' });
