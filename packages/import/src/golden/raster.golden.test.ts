@@ -6,6 +6,9 @@ import { buildImportPlan } from '../propose/plan';
 import { proposeRasterImport } from '../raster/openings';
 import { readPngGray } from './png';
 
+/** Násobek časových limitů (pod měřením pokrytí je kód pomalejší, viz vitest.config.ts). */
+const PERF = Number(process.env['ED_PERF_SCALE'] ?? '1');
+
 const fixture = (rel: string) =>
   fileURLToPath(new URL(`../../../../fixtures/${rel}`, import.meta.url));
 /** Soukromý obrázek (docs/plan/M6.md Q3): jen lokálně, v repozitáři není. */
@@ -85,7 +88,7 @@ describe.skipIf(!existsSync(BUNGALOV))('golden B1: BUNGALOV_97 (rastr, lokálně
 
   it('B6: zpracování pod 1 s', () => {
     const r = get();
-    expect(r.ms).toBeLessThan(1000);
+    expect(r.ms).toBeLessThan(1000 * PERF);
   });
 });
 
@@ -107,6 +110,6 @@ describe('golden B2: hero-floorplan (rastr)', () => {
     expect(r.rooms.length).toBeGreaterThanOrEqual(6);
     // vstupy (oranžové čárkované oblouky) i čárkované oblouky vnitřních dveří
     expect(r.openings.filter((o) => o.kind === 'door' && o.swing).length).toBeGreaterThanOrEqual(4);
-    expect(r.ms).toBeLessThan(1000);
+    expect(r.ms).toBeLessThan(1000 * PERF);
   });
 });

@@ -6,6 +6,9 @@ import { classifyPage, groupStyles, pickProfile } from '../profile/styles';
 import { proposeWalls, suggestCrop } from '../propose/walls';
 import { hasDum01, readDum01 } from './dum01';
 
+/** Násobek časových limitů (pod měřením pokrytí je kód pomalejší, viz vitest.config.ts). */
+const PERF = Number(process.env['ED_PERF_SCALE'] ?? '1');
+
 /** Počty podle sondy nad d.1_04_pudorys.pdf (docs/plan/M1b.md, sekce 2). */
 describe.skipIf(!hasDum01)('golden: extrakce půdorysu dum-01', () => {
   it('list, styly, vrstvy a texty odpovídají sondě', async () => {
@@ -26,7 +29,7 @@ describe.skipIf(!hasDum01)('golden: extrakce půdorysu dum-01', () => {
     expect(arcs.length).toBeGreaterThanOrEqual(34);
     expect(new Set(page.paths.map((p) => p.style.layer).filter(Boolean)).size).toBe(9);
     expect(page.texts.length).toBeGreaterThanOrEqual(636);
-    expect(ms).toBeLessThan(3000);
+    expect(ms).toBeLessThan(3000 * PERF);
   });
 });
 
@@ -56,7 +59,7 @@ describe.skipIf(!hasDum01)('golden: stěny dum-01 (A3)', () => {
     const crop = suggestCrop(page, ALLPLAN_PROJEKCE_A)!;
     const t0 = performance.now();
     const r = proposeWalls(page, ALLPLAN_PROJEKCE_A, { mmPerPt: scale.mmPerPt, crop });
-    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(performance.now() - t0).toBeLessThan(1000 * PERF);
 
     // osa obvodové stěny 440 mm je 220 mm od vnějšího líce
     const ext = r.walls.filter((w) => w.thicknessMm === 440);

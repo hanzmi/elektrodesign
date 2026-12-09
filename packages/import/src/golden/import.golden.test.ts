@@ -10,6 +10,9 @@ import { proposeImport } from '../propose/import';
 import { suggestCrop } from '../propose/walls';
 import { hasDum01, readDum01 } from './dum01';
 
+/** Násobek časových limitů (pod měřením pokrytí je kód pomalejší, viz vitest.config.ts). */
+const PERF = Number(process.env['ED_PERF_SCALE'] ?? '1');
+
 const expected = JSON.parse(
   readFileSync(
     new URL('../../../../fixtures/dum-01-expected/floorplan.expected.json', import.meta.url),
@@ -41,7 +44,7 @@ describe.skipIf(!hasDum01)('golden: import půdorysu dum-01', () => {
   it('A2: počty otvorů a žaluzií podle výpisu prvků', async () => {
     const t0 = performance.now();
     const { result } = await run(ALLPLAN_PROJEKCE_A);
-    expect(performance.now() - t0).toBeLessThan(3000);
+    expect(performance.now() - t0).toBeLessThan(3000 * PERF);
 
     const count = (code: string) =>
       result.openings.filter((o) => o.code === code || o.blindCode === code).length;
@@ -114,7 +117,7 @@ describe.skipIf(!hasDum01)('golden: import půdorysu dum-01', () => {
     const scale = detectScale(page.texts)!;
     const t0 = performance.now();
     const s = suggestStyles(page, { mmPerPt: scale.mmPerPt });
-    expect(performance.now() - t0).toBeLessThan(3000);
+    expect(performance.now() - t0).toBeLessThan(3000 * PERF);
     expect(s.wallKey).toBe('1.42|#000000|-|-|');
     expect(s.openingKey).toBe('0.51|#000000|-|-|');
     // tloušťky z výkresu: skladby z výpisu (125, 200, 250, 440) a garáž 300

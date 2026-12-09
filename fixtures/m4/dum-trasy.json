@@ -6,15 +6,39 @@
       "elevationMm": 0,
       "clearHeightMm": 2600,
       "walls": [
-        { "points": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], "closed": true },
-        { "points": [[3000, 0], [3000, 4000]], "closed": false }
+        {
+          "points": [
+            [0, 0],
+            [6000, 0],
+            [6000, 4000],
+            [0, 4000]
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            [3000, 0],
+            [3000, 4000]
+          ],
+          "closed": false
+        }
       ]
     },
     {
       "name": "2.NP",
       "elevationMm": 3000,
       "clearHeightMm": 2600,
-      "walls": [{ "points": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], "closed": true }]
+      "walls": [
+        {
+          "points": [
+            [0, 0],
+            [6000, 0],
+            [6000, 4000],
+            [0, 4000]
+          ],
+          "closed": true
+        }
+      ]
     }
   ],
   "panel": { "key": "RP", "floor": 0, "code": "GEN-RZV", "at": [500, 150], "heightMm": 1500 },
@@ -39,8 +63,26 @@
   ],
   "bus": { "area": 1, "line": 1, "members": ["B1", "B2"] },
   "routes": [
-    { "floor": 0, "laying": "wallChase", "zMm": 2300, "points": [[5800, 100], [100, 100], [100, 3900], [2800, 3900]] },
-    { "floor": 1, "laying": "wallChase", "zMm": 300, "points": [[5800, 100], [200, 100]] }
+    {
+      "floor": 0,
+      "laying": "wallChase",
+      "zMm": 2300,
+      "points": [
+        [5800, 100],
+        [100, 100],
+        [100, 3900],
+        [2800, 3900]
+      ]
+    },
+    {
+      "floor": 1,
+      "laying": "wallChase",
+      "zMm": 300,
+      "points": [
+        [5800, 100],
+        [200, 100]
+      ]
+    }
   ],
   "risers": [{ "from": [0, 5800, 100], "toFloor": 1, "toAt": [5800, 100] }],
   "expected": {

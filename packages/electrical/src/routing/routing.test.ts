@@ -15,6 +15,7 @@ import {
 import {
   addRiser,
   addRoutePath,
+  addOpening,
   addWalls,
   moveDevice,
   placeDevice,
@@ -27,7 +28,18 @@ import { setCableFree, setCableLocked, setCableReserves, setCableRoutes } from '
 import { addPanelDevice, connectDevice, createPanel } from '../connection-commands';
 import { billOfMaterials } from '../bom';
 import { addBusLine, setBusMember } from '../wiring-commands';
-import { cableTable, routeAll, routeCable, wallZoneBands } from './index';
+import {
+  cableTable,
+  defaultCableType,
+  inVerticalZone,
+  routeAll,
+  routeCable,
+  routingWeights,
+  wallZoneBands,
+} from './index';
+
+/** Násobek časových limitů (pod měřením pokrytí je kód pomalejší, viz vitest.config.ts). */
+const PERF = Number(process.env['ED_PERF_SCALE'] ?? '1');
 
 interface Fixture {
   floors: {
@@ -441,13 +453,13 @@ describe('determinismus a výkon (M4 C12)', () => {
     const all = routeAll(s.p, opts);
     const t1 = performance.now();
     expect(all.length).toBeGreaterThan(300);
-    expect(t1 - t0).toBeLessThan(2000);
+    expect(t1 - t0).toBeLessThan(2000 * PERF);
     const d = s.p.devices[prev!]!;
     if (d.placement.kind !== 'free') throw new Error('volně');
     s.run(moveDevice({ id: d.id, placement: { ...d.placement, x: d.placement.x + 300 } }));
     const t2 = performance.now();
     routeCable(s.p, opts, prev!, 'power');
-    expect(performance.now() - t2).toBeLessThan(200);
+    expect(performance.now() - t2).toBeLessThan(200 * PERF);
   });
 });
 
@@ -493,5 +505,79 @@ describe('instalační zóny (M4 C3)', () => {
       { zFrom: 150, zTo: 450 },
     ]);
     expect(bands.vertical[0]).toEqual({ sFrom: 100, sTo: 300 });
+  });
+
+  it('pásy u otvoru, oříznutí na délku stěny a test polohy svislého úseku', () => {
+    const s = build();
+    const wallLen = (id: Id) => {
+      const w = s.p.walls[id]!;
+      const a = s.p.wallNodes[w.startNode]!;
+      const b = s.p.wallNodes[w.endNode]!;
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    };
+    const wall = Object.values(s.p.walls)
+      .filter((w) => w.floorId === s.floorOf(0))
+      .find((w) => wallLen(w.id) > 3000)!;
+    const len = wallLen(wall.id);
+    s.run(addOpening({ wallId: wall.id, kind: 'window', offsetMm: len / 2, widthMm: 1000 }));
+    const zone = {
+      topFromCeilingMm: 150,
+      topWidthMm: 300,
+      bottomFromFloorMm: 150,
+      bottomWidthMm: 300,
+      verticalFromEdgeMm: 100,
+      verticalWidthMm: 200,
+    };
+    const bands = wallZoneBands(s.p, wall.id, profile, { 'ZONE.WALL': zone })!;
+    const l = len / 2 - 500;
+    const r = len / 2 + 500;
+    expect(bands.vertical).toContainEqual({ sFrom: l - 300, sTo: l - 100 });
+    expect(bands.vertical).toContainEqual({ sFrom: r + 100, sTo: r + 300 });
+    expect(inVerticalZone(bands, l - 200)).toBe(true);
+    expect(inVerticalZone(bands, len / 2)).toBe(false);
+    expect(inVerticalZone(null, 0)).toBe(true);
+    // pás, který by přesahoval konec stěny, se ořízne; prázdný se vynechá
+    const wide = wallZoneBands(s.p, wall.id, profile, {
+      'ZONE.WALL': { ...zone, verticalFromEdgeMm: len },
+    })!;
+    for (const v of wide.vertical) {
+      expect(v.sFrom).toBeGreaterThanOrEqual(0);
+      expect(v.sTo).toBeLessThanOrEqual(len);
+      expect(v.sTo).toBeGreaterThan(v.sFrom);
+    }
+    expect(wallZoneBands(s.p, 'nope' as Id, profile, { 'ZONE.WALL': zone })).toBeNull();
+  });
+});
+
+describe('výchozí kabel a váhy', () => {
+  const item = (code: string) => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code)!;
+  it('kabel podle přípojného místa, jinak výchozí kabel položky', () => {
+    expect(defaultCableType(null, 'power')).toBeNull();
+    const powered = DEFAULT_CATALOG_CZ.items.find((i) =>
+      i.ports.some((x) => x.type === 'power' && x.cableTypes[0]),
+    )!;
+    expect(defaultCableType(item(powered.code), 'power')).toBe(
+      powered.ports.find((x) => x.type === 'power')!.cableTypes[0],
+    );
+    // silový prvek bez sběrnice nemá kabel sběrnice
+    const powerOnly = DEFAULT_CATALOG_CZ.items.find(
+      (i) => i.ports.some((x) => x.type === 'power') && !i.ports.some((x) => x.type === 'knx'),
+    )!;
+    expect(defaultCableType(powerOnly, 'bus')).toBeNull();
+    const noPorts: CatalogItem = { ...powerOnly, ports: [] };
+    expect(defaultCableType(noPorts, 'power')).toBe(powerOnly.defaultCable);
+  });
+
+  it('váhy z projektu přepíší výchozí hodnoty', () => {
+    const p = createProject({ name: 'w' }, createSeededIdGenerator(1));
+    const base = routingWeights(p);
+    const w = routingWeights({
+      ...p,
+      routingWeights: { 'laying.tray': 9, wallCrossingMm: 1234, occupancyPct: 0.5 },
+    });
+    expect(w.laying.tray).toBe(9);
+    expect(w.wallCrossingMm).toBe(1234);
+    expect(w.occupancyPct).toBe(0.5);
+    expect(w.outsideZoneFactor).toBe(base.outsideZoneFactor);
   });
 });
