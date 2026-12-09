@@ -18,6 +18,7 @@ import {
   removeRouteNode,
   renameRoute,
   setEdgeRoute,
+  splitRouteEdge,
   updateRouteEdge,
   wallAlong,
 } from './route-commands';
@@ -264,5 +265,67 @@ describe('příkazy tras (M4 C1, C2)', () => {
     expect(edges(h.state)).toHaveLength(0);
     expect(route()).toHaveLength(0);
     expect(nodes(h.state)).toHaveLength(3);
+  });
+});
+
+describe('zalomení trasy kuličkou uprostřed úseku (M4b)', () => {
+  it('rozdělí hranu novým uzlem; obě části drží trasu, uložení i kapacitu', () => {
+    const { h, floorId } = setup();
+    h.execute(
+      addRoutePath({
+        floorId,
+        laying: 'wallChase',
+        zMm: 2400,
+        maxCables: 4,
+        points: [
+          { x: 0, y: 100 },
+          { x: 4000, y: 100 },
+        ],
+      }),
+      user,
+    );
+    const [e] = edges(h.state);
+    h.execute(splitRouteEdge({ edgeId: e!.id, x: 2000, y: 1500 }), user);
+    const p = h.state;
+    expect(nodes(p)).toHaveLength(3);
+    const mid = nodes(p).find((n) => n.x === 2000)!;
+    expect(mid).toMatchObject({ y: 1500, zMm: 2400, floorId });
+    expect(edges(p)).toHaveLength(2);
+    for (const x of edges(p))
+      expect(x).toMatchObject({ routeId: e!.routeId, laying: 'wallChase', maxCables: 4 });
+    // původní hrana zůstane (vede k novému uzlu), přibude druhá část
+    expect(p.routeEdges[e!.id]).toMatchObject({ a: e!.a, b: mid.id });
+    expect(edges(p).some((x) => x.a === mid.id && x.b === e!.b)).toBe(true);
+    // úsek mimo stěnu stěnu nemá
+    expect(p.routeEdges[e!.id]!.wallId).toBeNull();
+    h.undo();
+    expect(edges(h.state)).toHaveLength(1);
+  });
+
+  it('stoupačka se nezalamuje; neplatný bod se odmítne', () => {
+    const { h, floorId } = setup();
+    h.execute(addFloor({ name: '2.NP' }), user);
+    h.execute(
+      addRoutePath({
+        floorId,
+        laying: 'wallChase',
+        zMm: 0,
+        points: [
+          { x: 0, y: 0 },
+          { x: 1000, y: 0 },
+        ],
+      }),
+      user,
+    );
+    const node = nodes(h.state)[0]!;
+    h.execute(addRiser({ nodeId: node.id, toFloorId: h.state.floorOrder[1]!, zMm: 0 }), user);
+    const riser = edges(h.state).find((e) => e.laying === 'riser')!;
+    expect(() => h.execute(splitRouteEdge({ edgeId: riser.id, x: 1, y: 1 }), user)).toThrow(
+      /Stoupačka/,
+    );
+    const flat = edges(h.state).find((e) => e.laying !== 'riser')!;
+    expect(() => h.execute(splitRouteEdge({ edgeId: flat.id, x: Number.NaN, y: 0 }), user)).toThrow(
+      /Neplatný bod/,
+    );
   });
 });
