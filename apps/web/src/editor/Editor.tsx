@@ -146,6 +146,17 @@ export function Editor(props: {
     updateSettings,
   } = useProjectStore();
   const circuitLabelMap = useCircuitLabels();
+  const proposal = useProjectStore((s) => s.proposal);
+  const proposalPreview = useMemo(() => {
+    if (!proposal) return undefined;
+    const devices = new Set<Id>();
+    const links = new Set<string>();
+    for (const c of proposal.changes) {
+      if (c.kind === 'connect') devices.add(c.deviceId);
+      if (c.kind === 'addControlLink') links.add(`${c.controllerId}|${JSON.stringify(c.target)}`);
+    }
+    return { devices, links };
+  }, [proposal]);
   const { catalog, byCode } = useCatalog();
   const setCommandError = (message: string) => useProjectStore.setState({ commandError: message });
   /** Náhled prvku pod kurzorem s nástrojem Prvek (při sloučení celý budoucí rámeček). */
@@ -949,7 +960,8 @@ export function Editor(props: {
             {/* propojení (M3): čáry k rozvaděči, ovládací vazby, stav a štítky obvodů */}
             {floorId && (
               <LinkLayer
-                project={project}
+                project={proposal?.preview ?? project}
+                preview={proposalPreview}
                 views={deviceViews}
                 layer={settings.linkLayer}
                 selectedId={selection?.kind === 'device' ? selection.id : null}

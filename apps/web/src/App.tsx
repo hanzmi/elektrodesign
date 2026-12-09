@@ -18,6 +18,8 @@ import { CatalogPanel } from './editor/CatalogPanel';
 import { Editor } from './editor/Editor';
 import { FloorPanel, PropertiesPanel, ToolPanel } from './editor/Panels';
 import { ReviewPanel } from './editor/ReviewPanel';
+import { KnxView } from './editor/KnxView';
+import { ProposalPanel } from './editor/ProposalPanel';
 import { Topology } from './editor/Topology';
 import { downloadBytes, projectFileName } from './file';
 import { newProject, useProjectStore } from './store';
@@ -52,6 +54,8 @@ export function App() {
   const setLibrary = useProjectStore((s) => s.setLibrary);
   const multi = useProjectStore((s) => s.multi);
   const mainView = useProjectStore((s) => s.mainView);
+  const proposalOpen = useProjectStore((s) => s.proposalOpen);
+  const setProposalOpen = useProjectStore((s) => s.setProposalOpen);
   const setMainView = useProjectStore((s) => s.setMainView);
   useEffect(() => {
     void loadCatalogLibrary().then(setLibrary);
@@ -246,7 +250,7 @@ export function App() {
         </aside>
         <div className="main-area">
           <div className="view-tabs" role="tablist">
-            {(['plan', 'topology'] as const).map((v) => (
+            {(['plan', 'topology', 'knx'] as const).map((v) => (
               <button
                 key={v}
                 role="tab"
@@ -258,8 +262,17 @@ export function App() {
                 {t(`view.${v}`)}
               </button>
             ))}
+            <button
+              className={`propose${proposalOpen ? ' active' : ''}`}
+              data-testid="proposal-open"
+              onClick={() => setProposalOpen(!proposalOpen)}
+            >
+              {t('proposal.open')}
+            </button>
           </div>
           {mainView === 'topology' && <Topology />}
+          {mainView === 'knx' && <KnxView />}
+          {proposalOpen && <ProposalPanel />}
           <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
             {ready && size && (
               <Editor

@@ -14,6 +14,8 @@ import { type DeviceView, SYMBOL_MM, labelAnchor, symbolCenter } from './DeviceL
 const POWER = '#e8710a';
 const CONTROL = '#0e9384';
 const HIGHLIGHT = '#175cd3';
+/** Navržená (ještě nepřijatá) čára z návrhu zapojení (M3b). */
+const PREVIEW = '#7a5af8';
 const STATUS: Record<LinkStatus, string> = {
   connected: '#12b76a',
   open: '#f79009',
@@ -32,6 +34,8 @@ export function LinkLayer(props: {
   labels: Map<Id, string>;
   showLabels: boolean;
   px: (n: number) => number;
+  /** Náhled návrhu: prvky s novým připojením a nové vazby (ovladač|cíl). */
+  preview?: { devices: Set<Id>; links: Set<string> } | undefined;
 }) {
   const { project: p, views, layer, selectedId, px } = props;
   if (layer === 'off') return null;
@@ -78,15 +82,17 @@ export function LinkLayer(props: {
         c.to.kind === 'device' ? centerOf(c.to.deviceId) : panelDevicePoint(c.to.panelDeviceId);
       if (!a || !b) continue;
       const isHot = hot.has(c.deviceId);
+      const isNew = props.preview?.devices.has(c.deviceId) ?? false;
       lines.push(
         <Line
           key={c.id}
           points={[a.x, a.y, b.x, b.y]}
-          stroke={isHot ? HIGHLIGHT : POWER}
-          strokeWidth={isHot ? w * 1.8 : w}
+          stroke={isNew ? PREVIEW : isHot ? HIGHLIGHT : POWER}
+          strokeWidth={isHot || isNew ? w * 1.8 : w}
+          {...(isNew ? { dash: [w * 3, w * 2] } : {})}
           opacity={dim && !isHot ? 0.3 : 0.9}
           listening={false}
-          data-testid="link-line"
+          data-testid={isNew ? 'link-line-preview' : 'link-line'}
         />,
       );
     }
@@ -101,11 +107,13 @@ export function LinkLayer(props: {
       const isHot =
         selectedId === l.controllerId ||
         (l.target.kind === 'device' && l.target.deviceId === selectedId);
+      const isNew =
+        props.preview?.links.has(`${l.controllerId}|${JSON.stringify(l.target)}`) ?? false;
       lines.push(
         <Line
           key={l.id}
           points={[a.x, a.y, b.x, b.y]}
-          stroke={isHot ? HIGHLIGHT : CONTROL}
+          stroke={isNew ? PREVIEW : isHot ? HIGHLIGHT : CONTROL}
           strokeWidth={isHot ? w * 1.5 : w}
           dash={[w * 4, w * 3]}
           opacity={dim && !isHot ? 0.3 : 0.9}

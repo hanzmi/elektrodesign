@@ -1,6 +1,7 @@
 import type { Id, Panel, PanelDevice } from '@ed/core';
 import {
   childrenIndex,
+  circuitAt,
   linkStatus,
   occupancy,
   outputUsage,
@@ -104,11 +105,17 @@ function PanelDeviceNode(props: { pd: PanelDevice }) {
   const index = childrenIndex(p);
   const usage = outputUsage(p, props.pd.id);
   const occ = occupancy(p, props.pd.id);
+  const phase = circuitAt(p, props.pd.id, 1)?.phase ?? null;
   return (
     <li>
       <div className="topo-row">
         <strong>{props.pd.label}</strong>
         <span className="meta">{pdSummary(t, props.pd)}</span>
+        {phase && (
+          <span className="pd-phase" title={t('topology.phase', { phase })}>
+            {phase}
+          </span>
+        )}
         {occ.total > 1 && <span className="pd-occ">{`${occ.used}/${occ.total}`}</span>}
       </div>
       <ul>

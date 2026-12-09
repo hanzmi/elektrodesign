@@ -714,4 +714,31 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     expect(loaded.migratedFrom).toBe(7);
     expect(loaded.project).toEqual({ ...p, schemaVersion: SCHEMA_VERSION });
   });
+
+  it('migruje fixture verze 7 na verzi 8: klasika, prázdné obvody, linie a adresy', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v7-device.project.json', import.meta.url),
+    );
+    const v7 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v7.schemaVersion).toBe(7);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 7,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v7)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(7);
+    expect(loaded.project.installMode).toBe('classic');
+    expect(loaded.project.circuits).toEqual({});
+    expect(loaded.project.busLines).toEqual({});
+    expect(loaded.project.groupAddresses).toEqual({});
+    expect(Object.values(loaded.project.devices)[0]!.installMode).toBeNull();
+  });
 });

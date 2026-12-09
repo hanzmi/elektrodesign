@@ -57,11 +57,16 @@ export function SelectField(props: {
   value: string;
   options: [string, string][];
   onChange: (v: string) => void;
+  testId?: string;
 }) {
   return (
     <label>
       {props.label}
-      <select value={props.value} onChange={(e) => props.onChange(e.target.value)}>
+      <select
+        value={props.value}
+        data-testid={props.testId}
+        onChange={(e) => props.onChange(e.target.value)}
+      >
         {props.options.map(([v, l]) => (
           <option key={v} value={v}>
             {l}

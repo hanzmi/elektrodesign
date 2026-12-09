@@ -13,9 +13,10 @@ import {
   execute,
 } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
+import type { Proposal } from '@ed/electrical';
 import { create } from 'zustand';
 
-const ids = createUlidGenerator();
+export const ids = createUlidGenerator();
 export const userCtx: CommandContext = { ids, actor: 'user' };
 export const autoCtx: CommandContext = { ids, actor: 'automation' };
 
@@ -92,10 +93,18 @@ interface ProjectStore {
   setConnectFor: (id: Id | null) => void;
   pick: Pick;
   setPick: (pick: Pick) => void;
-  /** Hlavní pohled: půdorys, nebo topologie propojení (M3a). */
-  mainView: 'plan' | 'topology';
-  setMainView: (v: 'plan' | 'topology') => void;
+  /** Hlavní pohled: půdorys, topologie propojení (M3a), nebo KNX linie a adresy (M3b). */
+  mainView: MainView;
+  setMainView: (v: MainView) => void;
+  /** Otevřený návrh zapojení s náhledem (M3b); změna projektu ho zahodí. */
+  proposal: Proposal | null;
+  setProposal: (p: Proposal | null) => void;
+  /** Panel návrhu je otevřený (návrh se po každé změně projektu přepočítá). */
+  proposalOpen: boolean;
+  setProposalOpen: (open: boolean) => void;
 }
+
+export type MainView = 'plan' | 'topology' | 'knx';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {
   const p = history.state;
@@ -137,6 +146,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       ...snapshot(history, s.floorId, s.selection),
       multi: s.multi.filter((id) => history.state.devices[id]),
       connectFor: s.connectFor && history.state.devices[s.connectFor] ? s.connectFor : null,
+      // náhled návrhu platí jen pro stav, ze kterého vznikl
+      proposal: null,
     })),
   );
   /** Doménou odmítnutý příkaz nezmění model; jen ukážeme důvod uživateli. */
@@ -170,6 +181,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     setPick: (pick) => set({ pick }),
     mainView: 'plan',
     setMainView: (mainView) => set({ mainView, pick: null }),
+    proposal: null,
+    setProposal: (proposal) => set({ proposal }),
+    proposalOpen: false,
+    setProposalOpen: (proposalOpen) => set({ proposalOpen, proposal: null }),
     multi: [],
     toggleMulti: (id) =>
       set((s) => ({
@@ -204,6 +219,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         connectFor: null,
         pick: null,
         review: { open: false, floorId: null, notes: [] },
+        proposalOpen: false,
+        proposal: null,
       });
       get().history.reset(project);
     },

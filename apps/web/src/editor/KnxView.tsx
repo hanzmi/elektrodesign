@@ -1,0 +1,173 @@
+import {
+  type BusMemberRef,
+  type ControlTarget,
+  GROUP_ADDRESS_SCHEMES,
+  type GroupAddressScheme,
+} from '@ed/core';
+import {
+  busLineReport,
+  groupAddressCsv,
+  parseGroupAddress,
+  setGroupAddress,
+  setGroupAddressScheme,
+  terminalLabel,
+  updateBusLine,
+} from '@ed/electrical';
+import { loadBuiltinProfile } from '@ed/rules';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCatalog } from '../catalog';
+import { downloadBytes } from '../file';
+import { useProjectStore } from '../store';
+import { deviceCaption } from './ConnectPopover';
+import { useCircuitLabels } from './circuit-labels';
+import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
+
+/**
+ * Záložka KNX (M3b): linie s kontrolou počtu zařízení a odběru, účastníci s fyzickými adresami,
+ * skupinové adresy (úprava adresu zamkne jako ruční) a export pro ETS.
+ */
+export function KnxView() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const { byCode } = useCatalog();
+  const labels = useCircuitLabels();
+  const profile = useMemo(() => loadBuiltinProfile(p.rulesProfile), [p.rulesProfile]);
+  const report = useMemo(
+    () => busLineReport(p, { itemOf: (c) => byCode.get(c) ?? null, profile }),
+    [p, byCode, profile],
+  );
+  const memberText = (ref: BusMemberRef) => {
+    if (ref.kind === 'device') return deviceCaption(p, ref.deviceId, byCode, labels);
+    const pd = p.panelDevices[ref.panelDeviceId];
+    const panel = pd ? p.panels[pd.panelId] : undefined;
+    return pd ? `${panel?.label ?? '?'}/${pd.label} · ${t('panelDevice.kind.knxActuator')}` : '?';
+  };
+  const targetText = (tg: ControlTarget) =>
+    tg.kind === 'device'
+      ? deviceCaption(p, tg.deviceId, byCode, labels)
+      : terminalLabel(p, { panelDeviceId: tg.panelDeviceId, channel: tg.channel });
+  const gas = Object.values(p.groupAddresses)
+    .map((g) => ({ g, a: parseGroupAddress(g.address) ?? [0, 0, 0] }))
+    .sort((x, y) => x.a[0] - y.a[0] || x.a[1] - y.a[1] || x.a[2] - y.a[2]);
+
+  return (
+    <div className="knx-view" data-testid="knx-view">
+      <section>
+        <h3>{t('knx.title')}</h3>
+        {report.length === 0 && <p className="hint">{t('knx.empty')}</p>}
+        {report.map((r) => {
+          const line = p.busLines[r.lineId]!;
+          return (
+            <div className="knx-line" key={r.lineId} data-testid="knx-line">
+              <h4>{t('knx.line', { address: r.address })}</h4>
+              <div className="knx-line-fields">
+                <NumberField
+                  label={t('knx.area')}
+                  value={line.area}
+                  onCommit={(v) => dispatch(updateBusLine({ id: line.id, area: v }))}
+                />
+                <NumberField
+                  label={t('knx.lineNo')}
+                  value={line.line}
+                  onCommit={(v) => dispatch(updateBusLine({ id: line.id, line: v }))}
+                />
+                <OptionalNumberField
+                  label={t('knx.supply')}
+                  value={line.supplyMa}
+                  testId="knx-supply"
+                  onCommit={(v) => dispatch(updateBusLine({ id: line.id, supplyMa: v }))}
+                />
+              </div>
+              <p className="meta" data-testid="knx-units">
+                {t('knx.units', { units: r.units, budget: r.budget ?? '?' })} ·{' '}
+                {t('knx.current', {
+                  current: r.currentMa,
+                  supply: r.supplyMa === null ? t('knx.supplyNone') : `${r.supplyMa} mA`,
+                })}
+              </p>
+              {r.issues.length > 0 && (
+                <ul className="proposal-warnings">
+                  {r.issues.map((i) => (
+                    <li key={i} data-code={i}>
+                      {t(`knx.issue.${i}`, { count: r.unknownCurrent })}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ul className="knx-members">
+                {r.members.map((m) => (
+                  <li key={m.physical}>
+                    <code>{m.physical}</code> {memberText(m.ref)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </section>
+      <section>
+        <h3>{t('knx.ga')}</h3>
+        <div className="knx-ga-tools">
+          <SelectField
+            label={t('knx.scheme')}
+            value={p.groupAddressScheme}
+            options={GROUP_ADDRESS_SCHEMES.map((s) => [s, t(`knx.schemeOpt.${s}`)])}
+            onChange={(v) => dispatch(setGroupAddressScheme({ scheme: v as GroupAddressScheme }))}
+          />
+          <button
+            data-testid="knx-export"
+            disabled={gas.length === 0}
+            onClick={() =>
+              downloadBytes(
+                new TextEncoder().encode(
+                  groupAddressCsv(p, { functionName: (f) => t(`link.function.${f}`) }),
+                ),
+                `${t('knx.fileName')}.csv`,
+                'text/csv',
+              )
+            }
+          >
+            {t('knx.export')}
+          </button>
+        </div>
+        {gas.length === 0 ? (
+          <p className="hint">{t('knx.gaEmpty')}</p>
+        ) : (
+          <table className="knx-ga" data-testid="knx-ga">
+            <thead>
+              <tr>
+                <th>{t('knx.address')}</th>
+                <th>{t('knx.name')}</th>
+                <th>{t('knx.function')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {gas.map(({ g }) => (
+                <tr key={g.id} className={g.origin === 'manual' ? 'manual' : ''}>
+                  <td>
+                    <TextField
+                      label=""
+                      value={g.address}
+                      testId="knx-ga-address"
+                      onCommit={(v) =>
+                        dispatch(
+                          setGroupAddress({ target: g.target, function: g.function, address: v }),
+                        )
+                      }
+                    />
+                  </td>
+                  <td>
+                    {g.name || targetText(g.target)}
+                    {g.origin === 'manual' && <span className="meta"> · {t('knx.manual')}</span>}
+                  </td>
+                  <td>{t(`link.function.${g.function}`)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}

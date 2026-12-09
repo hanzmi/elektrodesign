@@ -1,5 +1,6 @@
 import { framePitchMm } from '@ed/catalog';
-import type { Id } from '@ed/core';
+import { INSTALL_MODES, type Id, type InstallMode } from '@ed/core';
+import { isPowered, setDeviceInstallMode } from '@ed/electrical';
 import {
   createAssembly,
   removeDevice,
@@ -105,6 +106,22 @@ export function DeviceProperties(props: { id: Id }) {
         <button data-testid="device-connect" onClick={() => setConnectFor(d.id)}>
           {t('link.open')}
         </button>
+      )}
+      {isPowered(item ?? null) && (
+        <SelectField
+          label={t('installMode.label')}
+          value={d.installMode ?? ''}
+          testId="device-install-mode"
+          options={[
+            ['', t('installMode.inherit', { mode: t(`installMode.${project.installMode}`) })],
+            ...INSTALL_MODES.map((m) => [m, t(`installMode.${m}`)] as [string, string]),
+          ]}
+          onChange={(v) =>
+            dispatch(
+              setDeviceInstallMode({ deviceId: d.id, mode: (v || null) as InstallMode | null }),
+            )
+          }
+        />
       )}
       {d.reason && <p className="meta">{d.reason}</p>}
       <label className="check">

@@ -17,6 +17,7 @@
     "@ed/geometry": "workspace:^",
     "@ed/import": "workspace:^",
     "@ed/io": "workspace:^",
+    "@ed/rules": "workspace:^",
     "dexie": "^4.4.7",
     "i18next": "^27.2.11",
     "konva": "^10.13.0",

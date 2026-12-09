@@ -1174,7 +1174,7 @@ function groupAddressStage(
     const [main, middle] = groupOf(w);
     if (g && parsed && parsed[0] === main && parsed[1] === middle && !used.has(g.address)) {
       used.add(g.address);
-      const name = `${where(w)?.roomName || '?'} – ${caption(w)} – ${fnName(w.function)}`;
+      const name = [where(w)?.roomName, caption(w), fnName(w.function)].filter(Boolean).join(' – ');
       if (g.name !== name) {
         run(setGroupAddress({ target: w.target, function: w.function, address: g.address, name }));
         changes.push({
@@ -1196,7 +1196,7 @@ function groupAddressStage(
     while (used.has(`${main}/${middle}/${sub}`) && sub < 255) sub++;
     const address = `${main}/${middle}/${sub}`;
     used.add(address);
-    const name = `${where(w)?.roomName || '?'} – ${caption(w)} – ${fnName(w.function)}`;
+    const name = [where(w)?.roomName, caption(w), fnName(w.function)].filter(Boolean).join(' – ');
     const from = groupAddressOf(current(), w.target, w.function)?.address ?? null;
     // uvolnit adresu, kterou by kolizně držela jiná automatická adresa
     const holder = Object.values(current().groupAddresses).find(

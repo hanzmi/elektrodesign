@@ -504,7 +504,10 @@
     "label": "Označení rozvaděče",
     "fedFrom": "Napájen z",
     "fedFromNone": "— přívod / nezadáno —",
-    "undoPlace": "Vložit rozvaděč"
+    "undoPlace": "Vložit rozvaděč",
+    "floors": "Napájí podlaží",
+    "allFloors": "všechna podlaží",
+    "phaseLoad": "Obvody na fázích"
   },
   "panelDevice": {
     "kind": {
@@ -530,15 +533,110 @@
     "rcd": "Pod chráničem",
     "channelTypeLabel": "Druh kanálů",
     "channels": "Počet kanálů",
-    "supply": "Napájen z jističe"
+    "supply": "Napájen z jističe",
+    "busCurrent": "Odběr ze sběrnice (mA)"
   },
   "view": {
     "plan": "Půdorys",
-    "topology": "Topologie"
+    "topology": "Topologie",
+    "knx": "KNX"
   },
   "topology": {
     "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",
     "panel": "Rozvaděč {{label}}",
-    "loose": "Nepřipojené prvky ({{count}})"
+    "loose": "Nepřipojené prvky ({{count}})",
+    "phase": "fáze {{phase}}"
+  },
+  "proposal": {
+    "open": "Navrhnout zapojení",
+    "title": "Návrh zapojení",
+    "intro": "Nepřipojené prvky a dřívější návrh se přepočítají. Ruční a zamčené připojení, fáze a adresy zůstanou.",
+    "settings": "Nastavení návrhu",
+    "maxSocket": "Max. zásuvek na obvod",
+    "maxLighting": "Max. svítidel na obvod",
+    "ownBathroom": "Koupelna na samostatných obvodech",
+    "ownOutdoor": "Venek na samostatných obvodech",
+    "ruleHint": "Hodnoty z norem aplikace nevymýšlí – zadej je podle normy nebo svého projektu.",
+    "summary": "Připojení {{connect}} · nové přístroje {{add}} · fáze {{phase}} · KNX {{bus}} · adresy {{ga}}",
+    "none": "Návrh nic nemění – vše už je zapojené.",
+    "apply": "Použít návrh",
+    "close": "Zavřít",
+    "undoLabel": "Návrh zapojení",
+    "phaseLoad": "Obvody na fázích L1 / L2 / L3: {{l1}} / {{l2}} / {{l3}}",
+    "changes": "Změny ({{count}})",
+    "preview": "Navržené čáry jsou v půdorysu fialově.",
+    "other": "Rozvaděč a sběrnice",
+    "change": {
+      "connect": "{{device}} → {{to}}",
+      "reconnect": "{{device}}: {{from}} → {{to}}",
+      "addPanelDevice": "nový přístroj {{label}} ({{kind}})",
+      "removePanelDevice": "odebrat nepoužitý přístroj {{label}}",
+      "addControlLink": "{{controller}} ovládá {{target}}",
+      "removeControlLink": "{{controller}} už neovládá {{target}}",
+      "phase": "{{label}} na fázi {{phase}}",
+      "addBusLine": "nová KNX linie {{address}}",
+      "busMember": "{{member}} → {{address}}",
+      "groupAddress": "{{address}} {{name}}",
+      "removeGroupAddress": "odebrat adresu {{address}}"
+    },
+    "warning": {
+      "noPanel": "V projektu není rozvaděč – vlož prvek Rozvaděč z katalogu.",
+      "noPanelForFloor": "Podlaží {{floor}} nenapájí žádný rozvaděč.",
+      "maxOutletsMissing": "Chybí max. počet vývodů na obvod ({{kind}}) – návrh skupiny nedělí. Doplň hodnotu v nastavení.",
+      "powerUnknown": "{{count}} prvků nemá příkon – fáze se rozloží podle počtu obvodů.",
+      "actuatorChannelsUnknown": "Nový aktor {{label}} nemá počet kanálů – doplň ho v rozvaděči.",
+      "noRoom": "{{count}} prvků neleží v žádné místnosti.",
+      "noSwitch": "{{room}}: svítidlo nebo motor bez spínače v místnosti – připojí se přímo do obvodu."
+    },
+    "kind": {
+      "socket": "zásuvky",
+      "lighting": "světla"
+    }
+  },
+  "installMode": {
+    "label": "Instalační režim",
+    "inherit": "podle projektu ({{mode}})",
+    "classic": "klasika",
+    "knx": "KNX",
+    "hybrid": "hybrid – zásuvky klasicky, světla a žaluzie KNX"
+  },
+  "phase": {
+    "label": "Fáze",
+    "none": "–",
+    "L1": "L1",
+    "L2": "L2",
+    "L3": "L3",
+    "3f": "3f"
+  },
+  "knx": {
+    "title": "KNX linie",
+    "empty": "Zatím žádná KNX linie – založí ji návrh zapojení.",
+    "line": "Linie {{address}}",
+    "area": "Oblast",
+    "lineNo": "Linie",
+    "supply": "Zdroj (mA)",
+    "units": "Zařízení {{units}}/{{budget}} (4 × TP1-64 + TP1-256)",
+    "current": "Odběr {{current}} mA, zdroj {{supply}}",
+    "supplyNone": "nezadán",
+    "issue": {
+      "tooManyDevices": "Příliš mnoho zařízení v segmentu.",
+      "overCurrent": "Odběr přesahuje proud zdroje.",
+      "supplyUnknown": "Není zadaný proud zdroje linie.",
+      "currentUnknown": "{{count}} zařízení nemá zadaný odběr ze sběrnice.",
+      "tp1Unknown": "U některých zařízení chybí typ TP1 – počítají se jako TP1-64."
+    },
+    "ga": "Skupinové adresy",
+    "gaEmpty": "Zatím žádné – vzniknou z ovládacích vazeb KNX (návrh zapojení nebo okno Připojit k).",
+    "scheme": "Struktura adres",
+    "schemeOpt": {
+      "functionFloor": "funkce / podlaží / pořadí",
+      "floorFunction": "podlaží / funkce / pořadí"
+    },
+    "export": "Export pro ETS (CSV)",
+    "address": "Adresa",
+    "name": "Název",
+    "function": "Funkce",
+    "manual": "ručně",
+    "fileName": "skupinove-adresy"
   }
 }

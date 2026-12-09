@@ -3,7 +3,9 @@ import {
   type ActuatorChannelType,
   type Id,
   PANEL_DEVICE_KINDS,
+  PHASES,
   type PanelDevice,
+  type Phase,
   type PanelDeviceKind,
 } from '@ed/core';
 import {
@@ -16,7 +18,9 @@ import {
   panelOccupancy,
   panelTree,
   removePanelDevice,
+  circuitAt,
   replacePanelDevice,
+  setCircuitPhase,
   updatePanel,
   updatePanelDevice,
 } from '@ed/electrical';
@@ -76,9 +80,50 @@ export function PanelProperties(props: { deviceId: Id }) {
         ]}
         onChange={(v) => dispatch(updatePanel({ id: panel.id, fedFrom: (v || null) as Id | null }))}
       />
+      {p.floorOrder.length > 1 && (
+        <fieldset className="panel-floors">
+          <legend>{t('panelBoard.floors')}</legend>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={panel.floorIds === null}
+              onChange={(e) =>
+                dispatch(
+                  updatePanel({
+                    id: panel.id,
+                    floorIds: e.target.checked ? null : [...p.floorOrder],
+                  }),
+                )
+              }
+            />
+            {t('panelBoard.allFloors')}
+          </label>
+          {panel.floorIds !== null &&
+            p.floorOrder.map((f) => (
+              <label key={f} className="check">
+                <input
+                  type="checkbox"
+                  checked={panel.floorIds!.includes(f)}
+                  onChange={(e) =>
+                    dispatch(
+                      updatePanel({
+                        id: panel.id,
+                        floorIds: e.target.checked
+                          ? [...panel.floorIds!, f]
+                          : panel.floorIds!.filter((x) => x !== f),
+                      }),
+                    )
+                  }
+                />
+                {p.floors[f]?.name}
+              </label>
+            ))}
+        </fieldset>
+      )}
       <p className="meta" data-testid="panel-occupancy">
         {t('link.occupancy', { used: occ.used, total: occ.total })}
       </p>
+      <PhaseBars panelId={panel.id} />
       <div className="row">
         {PANEL_DEVICE_KINDS.map((k) => (
           <button key={k} data-testid={`panel-add-${k}`} onClick={() => add(k)}>
@@ -94,6 +139,33 @@ export function PanelProperties(props: { deviceId: Id }) {
               <PanelDeviceRow key={pd.id} pd={pd} open={open === pd.id} onToggle={setOpen} />
             ))}
           </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Počet obvodů na fázích L1–L3 (jako „PoE Power Used“ v UniFi; příkony až s katalogem). */
+function PhaseBars(props: { panelId: Id }) {
+  const { t } = useTranslation();
+  const p = useProjectStore((s) => s.project);
+  const count: Record<'L1' | 'L2' | 'L3', number> = { L1: 0, L2: 0, L3: 0 };
+  for (const c of Object.values(p.circuits)) {
+    if (p.panelDevices[c.panelDeviceId]?.panelId !== props.panelId) continue;
+    if (c.phase === '3f') for (const k of ['L1', 'L2', 'L3'] as const) count[k] += 1;
+    else if (c.phase) count[c.phase] += 1;
+  }
+  const max = Math.max(1, ...Object.values(count));
+  if (count.L1 + count.L2 + count.L3 === 0) return null;
+  return (
+    <div className="phase-bars" data-testid="phase-bars" title={t('panelBoard.phaseLoad')}>
+      {(['L1', 'L2', 'L3'] as const).map((k) => (
+        <div key={k} className="phase-bar">
+          <span>{k}</span>
+          <span className="bar">
+            <span style={{ width: `${(100 * count[k]) / max}%` }} />
+          </span>
+          <span className="meta">{count[k]}</span>
         </div>
       ))}
     </div>
@@ -132,12 +204,18 @@ function PanelDeviceRow(props: {
     (x) => x.panelId === pd.panelId && (x.kind === 'breaker' || x.kind === 'rcbo'),
   );
   const usage = outputUsage(p, pd.id);
+  const phase = circuitAt(p, pd.id, 1)?.phase ?? null;
   return (
     <div className={`pd-row ${props.open ? 'open' : ''}`} data-testid="panel-device">
       <button className="pd-head" onClick={() => props.onToggle(props.open ? null : pd.id)}>
         <strong>{pd.label || '?'}</strong>
         <span>{t(`panelDevice.kind.${pd.kind}`)}</span>
         <span className="meta">{summary(t, pd)}</span>
+        {phase && (
+          <span className="pd-phase" data-testid="pd-phase">
+            {phase}
+          </span>
+        )}
         {occ.total > 0 && (
           <span className="pd-occ" data-testid="pd-occupancy">
             {occ.used}/{occ.total}
@@ -176,6 +254,19 @@ function PanelDeviceRow(props: {
                 ['D', 'D'],
               ]}
               onChange={(v) => upd({ id: pd.id, characteristic: v || null })}
+            />
+          )}
+          {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
+            <SelectField
+              label={t('phase.label')}
+              value={phase ?? ''}
+              testId="pd-phase-select"
+              options={[['', t('phase.none')], ...PHASES.map((ph) => [ph, ph] as [string, string])]}
+              onChange={(v) =>
+                dispatch(
+                  setCircuitPhase({ panelDeviceId: pd.id, phase: (v || null) as Phase | null }),
+                )
+              }
             />
           )}
           {pd.kind !== 'knxActuator' && (
@@ -242,6 +333,11 @@ function PanelDeviceRow(props: {
                 value={pd.channels}
                 testId="pd-channels"
                 onCommit={(v) => upd({ id: pd.id, channels: v })}
+              />
+              <OptionalNumberField
+                label={t('panelDevice.busCurrent')}
+                value={pd.busCurrentMa}
+                onCommit={(v) => upd({ id: pd.id, busCurrentMa: v })}
               />
               <SelectField
                 label={t('panelDevice.supply')}

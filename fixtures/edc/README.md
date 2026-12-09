@@ -13,3 +13,5 @@
   katalogové položky a výchozí montážní hodnoty, M2).
 - `v6-device.project.json` – týž projekt ve verzi 6 s jednou zásuvkou; migrace v6 → v7 (rozvaděče,
   přístroje, připojení a ovládací vazby, M3).
+- `v7-device.project.json` – týž projekt ve verzi 7 (prázdné rozvaděče a připojení); migrace
+  v7 → v8 (instalační režim, obvody s fází, KNX linie a skupinové adresy, M3b).

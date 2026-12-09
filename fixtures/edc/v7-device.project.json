@@ -1,0 +1,175 @@
+{
+  "id": "01KBM8Z0000000000000000000",
+  "schemaVersion": 7,
+  "name": "Projekt v5",
+  "rulesProfile": "CZ-2026-12",
+  "network": "TN-C-S",
+  "voltageV": 230,
+  "mainBreakerA": null,
+  "floors": {
+    "01KBM8Z0010000000000000000": {
+      "id": "01KBM8Z0010000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "name": "1.NP",
+      "elevationMm": 0,
+      "clearHeightMm": 2750,
+      "underlay": null,
+      "placement": {
+        "offsetMm": {
+          "x": 0,
+          "y": 0
+        },
+        "rotationDeg": 0
+      }
+    }
+  },
+  "floorOrder": ["01KBM8Z0010000000000000000"],
+  "wallNodes": {
+    "01KBM8Z0020000000000000000": {
+      "id": "01KBM8Z0020000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 0,
+      "y": 0
+    },
+    "01KBM8Z0030000000000000000": {
+      "id": "01KBM8Z0030000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 8000,
+      "y": 0
+    }
+  },
+  "walls": {
+    "01KBM8Z0040000000000000000": {
+      "id": "01KBM8Z0040000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "floorId": "01KBM8Z0010000000000000000",
+      "startNode": "01KBM8Z0020000000000000000",
+      "endNode": "01KBM8Z0030000000000000000",
+      "thicknessMm": 300,
+      "heightMm": 2750,
+      "type": "exterior",
+      "layers": [],
+      "review": null
+    }
+  },
+  "openings": {
+    "01KBM8Z0050000000000000000": {
+      "id": "01KBM8Z0050000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "wallId": "01KBM8Z0040000000000000000",
+      "kind": "liftSlide",
+      "offsetMm": 3000,
+      "widthMm": 4400,
+      "heightMm": 2200,
+      "sillMm": 0,
+      "swing": {
+        "hinge": "start",
+        "side": "left"
+      },
+      "code": null,
+      "blindCode": null,
+      "panels": [
+        {
+          "share": 0.5,
+          "slide": "end"
+        },
+        {
+          "share": 0.5,
+          "slide": null
+        }
+      ],
+      "review": null
+    },
+    "01KBM8Z0060000000000000000": {
+      "id": "01KBM8Z0060000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "wallId": "01KBM8Z0040000000000000000",
+      "kind": "door",
+      "offsetMm": 6500,
+      "widthMm": 900,
+      "heightMm": 2200,
+      "sillMm": 0,
+      "swing": {
+        "hinge": "start",
+        "side": "left"
+      },
+      "code": null,
+      "blindCode": null,
+      "panels": null,
+      "review": null
+    }
+  },
+  "rooms": {
+    "01KBM8Z0090000000000000000": {
+      "id": "01KBM8Z0090000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "floorId": "01KBM8Z0010000000000000000",
+      "boundary": {
+        "kind": "auto",
+        "seed": {
+          "x": 4000,
+          "y": 2000
+        }
+      },
+      "number": "101",
+      "name": "Zádveří",
+      "type": "hall",
+      "clearHeightMm": 2750,
+      "areaTableM2": 12.6,
+      "confidence": null,
+      "reason": null,
+      "review": null
+    }
+  },
+  "importProfiles": [],
+  "devices": {
+    "01JF0000000000000000000D01": {
+      "id": "01JF0000000000000000000D01",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "review": null,
+      "floorId": "01KBM8Z0010000000000000000",
+      "catalogCode": "GEN-ZAS-1",
+      "placement": {
+        "kind": "wall",
+        "wallId": "01KBM8Z0040000000000000000",
+        "offsetMm": 500,
+        "side": "left"
+      },
+      "mounting": "wall",
+      "heightMm": 300,
+      "label": ""
+    }
+  },
+  "assemblies": {},
+  "catalogItems": [],
+  "placementDefaults": {
+    "heightsMm": {
+      "socket": 300,
+      "switch": 1200
+    },
+    "boxType": "KU 68-190",
+    "drywallBoxType": "KUL 68-45/LD"
+  },
+  "panels": {},
+  "panelDevices": {},
+  "connections": {},
+  "controlLinks": {}
+}
