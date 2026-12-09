@@ -316,6 +316,7 @@ function Front(props: {
         if (!drag) return;
         const pd = props.devices.find((d) => d.id === drag.id);
         const s = snap(drag.x, drag.y + ROW_H / 2);
+        if (pd) s.index = Math.min(s.index, Math.max(0, props.perRow - width(pd)));
         setDrag(null);
         if (pd && (s.row !== pd.slot?.row || s.index !== pd.slot?.index))
           props.onMove(drag.id, s.row, s.index);
@@ -363,10 +364,12 @@ function Front(props: {
             className={`pf-dev ${props.selected === pd.id ? 'selected' : ''} ${pd.slot!.manual ? 'manual' : ''}`}
             transform={`translate(${x} ${y})`}
             onPointerDown={(ev) => {
-              (ev.currentTarget.ownerSVGElement ?? svgRef.current)?.setPointerCapture?.(
-                ev.pointerId,
-              );
               props.onSelect(pd.id);
+              try {
+                svgRef.current?.setPointerCapture(ev.pointerId);
+              } catch {
+                // syntetická událost bez platného ukazatele – přetažení funguje i bez zachycení
+              }
               if (pd.locked) return;
               const q = toLocal(ev);
               setDrag({ id: pd.id, dx: q.x - x, dy: q.y - y, x, y });

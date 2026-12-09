@@ -294,7 +294,7 @@ export function App() {
         )}
 
         <div className="workspace">
-          {!hasRibbonGallery(tool) && (
+          {!hasRibbonGallery(tool) && mainView !== 'panel' && (
             <aside className="sidebar">
               {hasToolCatalog(tool) ? <ToolCatalog /> : <CatalogPanel />}
               <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
