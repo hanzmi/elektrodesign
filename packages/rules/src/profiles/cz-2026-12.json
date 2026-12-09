@@ -2,7 +2,10 @@
   "profile": "CZ-2026-12",
   "country": "CZ",
   "language": "cs",
-  "defaults": { "network": "TN-C-S", "voltageV": 230 },
+  "defaults": {
+    "network": "TN-C-S",
+    "voltageV": 230
+  },
   "rules": [
     {
       "id": "RCD.SOCKETS",
@@ -10,15 +13,155 @@
         "cs": "Zásuvkový obvod chráněný proudovým chráničem",
         "en": "Socket circuit protected by RCD"
       },
-      "source": { "standard": "ČSN 33 2000-4-41 ed. 3", "clause": null },
-      "appliesTo": { "entity": "Circuit", "kind": "socket" },
-      "params": { "maxResidualCurrent_mA": 30, "maxSocketRating_A": null },
+      "source": {
+        "standard": "ČSN 33 2000-4-41 ed. 3",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Circuit",
+        "kind": "socket"
+      },
+      "params": {
+        "maxResidualCurrent_mA": 30,
+        "maxSocketRating_A": null
+      },
       "severity": "error",
       "enabled": true,
       "todo": [
         "Doplnit článek normy (source.clause) z textu ČSN 33 2000-4-41 ed. 3.",
         "Doplnit maxSocketRating_A z textu normy."
       ]
+    },
+    {
+      "id": "CIRCUIT.MAX_OUTLETS_SOCKET",
+      "title": {
+        "cs": "Nejvyšší počet zásuvek na jeden zásuvkový obvod",
+        "en": "Maximum number of sockets per socket circuit"
+      },
+      "source": {
+        "standard": "ČSN 33 2130 ed. 4",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Circuit",
+        "kind": "socket"
+      },
+      "params": {
+        "maxOutlets": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit maxOutlets a článek normy z textu ČSN 33 2130 ed. 4 (nebo zadat v projektu)."
+      ]
+    },
+    {
+      "id": "CIRCUIT.MAX_OUTLETS_LIGHTING",
+      "title": {
+        "cs": "Nejvyšší počet svítidel na jeden světelný obvod",
+        "en": "Maximum number of luminaires per lighting circuit"
+      },
+      "source": {
+        "standard": "ČSN 33 2130 ed. 4",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Circuit",
+        "kind": "lighting"
+      },
+      "params": {
+        "maxOutlets": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit maxOutlets a článek normy z textu ČSN 33 2130 ed. 4 (nebo zadat v projektu)."
+      ]
+    },
+    {
+      "id": "CIRCUIT.OWN_BATHROOM",
+      "title": {
+        "cs": "Koupelna má samostatné obvody",
+        "en": "Bathroom has dedicated circuits"
+      },
+      "source": {
+        "standard": "ČSN 33 2000-7-701 ed. 3",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Circuit"
+      },
+      "params": {
+        "required": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit, zda norma nebo projekt vyžaduje samostatné obvody koupelny (required), a článek."
+      ]
+    },
+    {
+      "id": "CIRCUIT.OWN_OUTDOOR",
+      "title": {
+        "cs": "Venkovní prostory mají samostatné obvody",
+        "en": "Outdoor areas have dedicated circuits"
+      },
+      "source": {
+        "standard": "ČSN 33 2130 ed. 4",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Circuit"
+      },
+      "params": {
+        "required": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit, zda norma nebo projekt vyžaduje samostatné obvody venku (required), a článek."
+      ]
+    },
+    {
+      "id": "KNX.TP1_SEGMENT",
+      "title": {
+        "cs": "Počet zařízení v liniovém segmentu TP1 (4 × M + N < 257)",
+        "en": "Device count per TP1 line segment (4 × M + N < 257)"
+      },
+      "source": {
+        "standard": "KNX Association – TP1-256 topologie",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "BusLine"
+      },
+      "params": {
+        "budget": 256,
+        "weightTp1_64": 4
+      },
+      "severity": "error",
+      "enabled": true,
+      "todo": [
+        "Doplnit odkaz na kapitolu specifikace KNX (source.clause). Hodnoty podle SPEC: segment TP1-64 unese 64 zařízení, TP1-256 až 256; při kombinaci 4 × M + N < 257."
+      ]
+    },
+    {
+      "id": "KNX.TP1_SUPPLY",
+      "title": {
+        "cs": "Součet odběrů zařízení nepřesáhne proud zdroje linie",
+        "en": "Total bus current does not exceed the line supply"
+      },
+      "source": {
+        "standard": "KNX Association – specifikace TP1",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "BusLine"
+      },
+      "params": {},
+      "severity": "error",
+      "enabled": true,
+      "todo": ["Doplnit odkaz na kapitolu specifikace KNX (source.clause)."]
     }
   ]
 }

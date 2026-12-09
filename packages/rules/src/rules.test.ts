@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   availableProfiles,
+  effectiveRule,
   isRuleReady,
   listMissingValues,
   loadBuiltinProfile,
   parseProfile,
+  ruleParam,
 } from './index';
 
 describe('profil pravidel CZ-2026-12', () => {
@@ -20,6 +22,16 @@ describe('profil pravidel CZ-2026-12', () => {
     expect(listMissingValues(profile)).toEqual([
       { ruleId: 'RCD.SOCKETS', field: 'source.clause' },
       { ruleId: 'RCD.SOCKETS', field: 'params.maxSocketRating_A' },
+      { ruleId: 'CIRCUIT.MAX_OUTLETS_SOCKET', field: 'source.clause' },
+      { ruleId: 'CIRCUIT.MAX_OUTLETS_SOCKET', field: 'params.maxOutlets' },
+      { ruleId: 'CIRCUIT.MAX_OUTLETS_LIGHTING', field: 'source.clause' },
+      { ruleId: 'CIRCUIT.MAX_OUTLETS_LIGHTING', field: 'params.maxOutlets' },
+      { ruleId: 'CIRCUIT.OWN_BATHROOM', field: 'source.clause' },
+      { ruleId: 'CIRCUIT.OWN_BATHROOM', field: 'params.required' },
+      { ruleId: 'CIRCUIT.OWN_OUTDOOR', field: 'source.clause' },
+      { ruleId: 'CIRCUIT.OWN_OUTDOOR', field: 'params.required' },
+      { ruleId: 'KNX.TP1_SEGMENT', field: 'source.clause' },
+      { ruleId: 'KNX.TP1_SUPPLY', field: 'source.clause' },
     ]);
   });
 
@@ -43,5 +55,18 @@ describe('profil pravidel CZ-2026-12', () => {
     expect(() => parseProfile({ ...profile, rules: [rule, rule] })).toThrow(/Duplicitní/);
     expect(() => parseProfile({ ...profile, rules: [{ ...rule, id: 'spatne' }] })).toThrow();
     expect(() => parseProfile({ ...profile, rules: [{ ...rule, title: { en: 'x' } }] })).toThrow();
+  });
+
+  it('přepis z projektu doplní nevyplněný parametr, null přepis nic nemění', () => {
+    expect(ruleParam(profile, {}, 'CIRCUIT.MAX_OUTLETS_SOCKET', 'maxOutlets')).toBeNull();
+    const o = { 'CIRCUIT.MAX_OUTLETS_SOCKET': { maxOutlets: 10, neznamy: 3 } };
+    expect(ruleParam(profile, o, 'CIRCUIT.MAX_OUTLETS_SOCKET', 'maxOutlets')).toBe(10);
+    expect(effectiveRule(profile, o, 'CIRCUIT.MAX_OUTLETS_SOCKET')!.params).toEqual({
+      maxOutlets: 10,
+    });
+    expect(
+      ruleParam(profile, { 'KNX.TP1_SEGMENT': { budget: null } }, 'KNX.TP1_SEGMENT', 'budget'),
+    ).toBe(256);
+    expect(ruleParam(profile, {}, 'NEEXISTUJE.X', 'a')).toBeNull();
   });
 });
