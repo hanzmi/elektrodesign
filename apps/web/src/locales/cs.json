@@ -504,6 +504,16 @@
       "all": "Vše",
       "off": "Vypnuto"
     },
+    "colors": {
+      "title": "Barvy kabelů",
+      "kind": "Druh",
+      "type": "Typ kabelu",
+      "circuit": "Obvod",
+      "unknown": "nezadáno",
+      "highlight_one": "Zvýrazněn obvod {{label}} ({{count}} prvek)",
+      "highlight_few": "Zvýrazněn obvod {{label}} ({{count}} prvky)",
+      "highlight_other": "Zvýrazněn obvod {{label}} ({{count}} prvků)"
+    },
     "bridged": "Propojeno v rámečku se zásuvkou {{lead}}. Rámeček se připojuje jednou – připojení zde platí pro celý rámeček."
   },
   "panelBoard": {
@@ -633,8 +643,21 @@
       "overCurrent": "Odběr přesahuje proud zdroje.",
       "supplyUnknown": "Není zadaný proud zdroje linie.",
       "currentUnknown": "{{count}} zařízení nemá zadaný odběr ze sběrnice.",
-      "tp1Unknown": "U některých zařízení chybí typ TP1 – počítají se jako TP1-64."
+      "tp1Unknown": "U některých zařízení chybí typ TP1 – počítají se jako TP1-64.",
+      "segmentTooLong": "Kabel linie je delší než {{max}} m.",
+      "supplyTooFar": "Zařízení je od zdroje dál než {{max}} m kabelu.",
+      "devicesTooFar": "Dvě zařízení jsou od sebe dál než {{max}} m kabelu.",
+      "lengthUnknown": "{{count}} kabelů linie nemá trasu – délky jsou neúplné."
     },
+    "chain": {
+      "title": "Řetěz kabelu od rozvaděče",
+      "auto": "automaticky",
+      "manual": "ruční pořadí",
+      "up": "Posunout blíž k rozvaděči",
+      "down": "Posunout dál od rozvaděče",
+      "reset": "Automaticky"
+    },
+    "lengths": "Kabel linie {{total}} m (max. {{totalMax}}) · zdroj–zařízení {{supply}} m (max. {{supplyMax}}) · mezi zařízeními {{device}} m (max. {{deviceMax}})",
     "ga": "Skupinové adresy",
     "gaEmpty": "Zatím žádné – vzniknou z ovládacích vazeb KNX (návrh zapojení nebo okno Připojit k).",
     "scheme": "Struktura adres",
@@ -696,6 +719,14 @@
     "riser": "stoupačka"
   },
   "cable": {
+    "selected": "Vodič – {{what}}",
+    "selectedBus": "Sběrnice KNX – {{what}}",
+    "bendHint": "Posunutím kuličky uprostřed úseku vodič zalomíte; vznikne nový bod a další kuličky. Tažením za úsek ho posunete kolmo (vodorovný svisle, svislý vodorovně). Bod jde táhnout, dvojklik ho odebere. Magnet srovnává na pravý úhel, Alt ho vypne. Další klik na vodič vybere trasu pod ním.",
+    "bends_one": "{{count}} bod zalomení",
+    "bends_few": "{{count}} body zalomení",
+    "bends_other": "{{count}} bodů zalomení",
+    "bendsClear": "Narovnat",
+    "toRoutes": "Vést po trasách",
     "title": "Kabel",
     "titleBus": "Sběrnice KNX",
     "type": "Typ kabelu",
@@ -718,7 +749,8 @@
       "frozenEdgeMissing": "Trasa zamčeného kabelu už neexistuje.",
       "heightUnknown": "Prvek nemá výšku – počítá se 0.",
       "outsideZone": "Svislý úsek mimo instalační zónu.",
-      "typeUnknown": "Typ kabelu není zadaný."
+      "typeUnknown": "Typ kabelu není zadaný.",
+      "overfull": "Trasa je přeplněná – vede jí víc kabelů, než je její kapacita."
     },
     "via": "Vedení přes trasy",
     "viaAuto": "automaticky (nejvýhodnější cesta)",

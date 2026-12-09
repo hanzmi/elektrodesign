@@ -16,6 +16,7 @@ import {
   addRiser,
   addRoutePath,
   moveRouteNode,
+  splitRouteEdge,
   addRoom,
   addWalls,
   distance,
@@ -55,7 +56,7 @@ import {
   wallOutlines,
 } from '@ed/geometry';
 import type Konva from 'konva';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
@@ -72,8 +73,10 @@ import {
 } from 'react-konva';
 import type { CatalogItem } from '@ed/catalog';
 import {
+  type RoutedCable,
   addControlLink,
   connectDevice,
+  setCableBends,
   connectToDeviceRule,
   createPanel,
   frameJoinRule,
@@ -82,7 +85,8 @@ import {
 import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
 import { LinkLayer } from './LinkLayer';
-import { RouteLayer } from './RouteLayer';
+import { cableColorKey, cableColors, highlightedCircuit } from './cable-colors';
+import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
 import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
@@ -194,6 +198,25 @@ export function Editor(props: {
   const [routeDraft, setRouteDraft] = useState<{ pt: RoutePoint; pos: Point }[]>([]);
   const cables = useCables();
   const occupancy = useMemo(() => edgeOccupancy(cables.list), [cables]);
+  // barvy kabelů podle typu nebo obvodu (M4b C9) – jen kabely zobrazené vrstvy
+  const legend = useMemo(() => {
+    const layer = settings.linkLayer;
+    const shown = cables.list.filter((c) =>
+      c.kind === 'power'
+        ? layer === 'power' || layer === 'all'
+        : layer === 'knx' || layer === 'all',
+    );
+    return cableColors(project, shown, settings.cableColors);
+  }, [project, cables, settings.linkLayer, settings.cableColors]);
+  const colorOf = useCallback(
+    (c: RoutedCable) => {
+      const k = cableColorKey(project, c, settings.cableColors);
+      return k === null ? null : (legend.get(k) ?? null);
+    },
+    [project, settings.cableColors, legend],
+  );
+  const hotCircuit =
+    selection?.kind === 'device' ? highlightedCircuit(project, selection.id) : null;
   const { profile } = useRoutingOptions();
   const [dragNode, setDragNode] = useState<{ id: Id; pos: Point } | null>(null);
   const [dragOpening, setDragOpening] = useState<{
@@ -493,6 +516,25 @@ export function Editor(props: {
     if (!px) return null;
     const world = toWorld(view, px);
     return { world, local: worldToLocal(world, placement) };
+  };
+  /** Bod pod ukazatelem s přichycením (tažení kuliček zalomení). */
+  const snapPointer = (): Point | null => {
+    const ptr = pointer();
+    return ptr ? snapAt(ptr.local).point : null;
+  };
+  /** Hrana trasy pod ukazatelem v tomto podlaží (nejbližší v toleranci klikání). */
+  const routeEdgeAtPointer = (): Id | null => {
+    const ptr = pointer();
+    if (!ptr || !floorId) return null;
+    let best: { id: Id; d: number } | null = null;
+    for (const e of Object.values(project.routeEdges)) {
+      const a = project.routeNodes[e.a];
+      const b = project.routeNodes[e.b];
+      if (!a || !b || e.laying === 'riser' || a.floorId !== floorId) continue;
+      const d = projectOnSegment(ptr.local, a, b).distance;
+      if (d < Math.max(10 / view.scale, 60) && (!best || d < best.d)) best = { id: e.id, d };
+    }
+    return best?.id ?? null;
   };
 
   const finishWalls = (closed: boolean) => {
@@ -1103,6 +1145,29 @@ export function Editor(props: {
               <LinkLayer
                 cables={proposal ? undefined : cables.byKey}
                 floorId={floorId}
+                colorOf={proposal ? undefined : colorOf}
+                selectable={selectable && !proposal}
+                selectedCable={
+                  selection?.kind === 'cable'
+                    ? { deviceId: selection.id, kind: selection.cable }
+                    : null
+                }
+                onSelectCable={(id, kind) => {
+                  // druhý klik na vybraný vodič vybere trasu pod ním (vodič leží na trase)
+                  if (
+                    selection?.kind === 'cable' &&
+                    selection.id === id &&
+                    selection.cable === kind
+                  ) {
+                    const edge = routeEdgeAtPointer();
+                    if (edge) return select({ kind: 'routeEdge', id: edge });
+                  }
+                  select({ kind: 'cable', id, cable: kind });
+                }}
+                onBend={(c, bends) =>
+                  dispatch(setCableBends({ deviceId: c.deviceId, kind: c.kind, bends }))
+                }
+                snap={snapPointer}
                 project={proposal?.preview ?? project}
                 preview={proposalPreview}
                 views={deviceViews}
@@ -1111,6 +1176,16 @@ export function Editor(props: {
                 labels={circuitLabelMap}
                 showLabels={settings.showDeviceLabels}
                 px={px}
+              />
+            )}
+            {floorId && selectable && !proposal && (
+              <RouteBendHandles
+                project={project}
+                floorId={floorId}
+                px={px}
+                selection={selection}
+                snap={snapPointer}
+                onEdgeSplit={(edgeId, at) => dispatch(splitRouteEdge({ edgeId, ...at }))}
               />
             )}
 
@@ -1524,6 +1599,40 @@ export function Editor(props: {
           }}
           onBlur={() => commitDimension()}
         />
+      )}
+      {settings.linkLayer !== 'off' && (
+        <div className="cable-legend" data-testid="cable-legend">
+          <div className="segmented" role="group" aria-label={t('link.colors.title')}>
+            {(['kind', 'type', 'circuit'] as const).map((m) => (
+              <button
+                key={m}
+                className={settings.cableColors === m ? 'active' : ''}
+                data-testid={`cable-color-${m}`}
+                onClick={() => updateSettings({ cableColors: m })}
+              >
+                {t(`link.colors.${m}`)}
+              </button>
+            ))}
+          </div>
+          {legend.size > 0 && (
+            <ul>
+              {[...legend].map(([k, color]) => (
+                <li key={k} data-testid="cable-legend-item">
+                  <span className="swatch" style={{ background: color }} />
+                  {k === '?' ? t('link.colors.unknown') : k}
+                </li>
+              ))}
+            </ul>
+          )}
+          {hotCircuit && (
+            <p className="meta" data-testid="circuit-highlight">
+              {t('link.colors.highlight', {
+                label: hotCircuit.label,
+                count: hotCircuit.devices,
+              })}
+            </p>
+          )}
+        </div>
       )}
       <div className="layer-toggle" role="group" aria-label={t('link.layer.title')}>
         {(['power', 'knx', 'all', 'off'] as const).map((l) => (

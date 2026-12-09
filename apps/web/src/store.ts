@@ -1,4 +1,5 @@
 import {
+  type CableKind,
   type Command,
   type CommandContext,
   CommandError,
@@ -24,11 +25,22 @@ export const autoCtx: CommandContext = { ids, actor: 'automation' };
 export type Tool =
   'select' | 'wall' | 'opening' | 'room' | 'device' | 'route' | 'riser' | 'calibrate' | 'align';
 
-export type Selection = {
-  kind:
-    'wall' | 'opening' | 'room' | 'wallNode' | 'device' | 'assembly' | 'routeNode' | 'routeEdge';
-  id: Id;
-} | null;
+export type Selection =
+  | {
+      kind:
+        | 'wall'
+        | 'opening'
+        | 'room'
+        | 'wallNode'
+        | 'device'
+        | 'assembly'
+        | 'routeNode'
+        | 'routeEdge';
+      id: Id;
+    }
+  /** Vodič prvku (M4b): `id` je prvek, `cable` druh kabelu. */
+  | { kind: 'cable'; id: Id; cable: CableKind }
+  | null;
 
 export interface ToolSettings {
   wallThicknessMm: number;
@@ -42,6 +54,8 @@ export interface ToolSettings {
   showDeviceLabels: boolean;
   /** Vrstva propojení (M3): silové připojení, KNX/ovládání, obojí, nic. */
   linkLayer: LinkLayer;
+  /** Barvy kabelů (M4b): podle druhu, typu kabelu, nebo obvodu. */
+  cableColors: CableColorMode;
   /** Nástroj Trasa (M4): typ uložení a výška nových uzlů (null = pod stropem). */
   routeLaying: Exclude<RouteLaying, 'riser'>;
   routeZMm: number | null;
@@ -53,6 +67,8 @@ export interface ToolSettings {
   /** Nástroj Trasa: prodloužit existující trasu; null = nová trasa (T1, T2…). */
   routeTargetId: Id | null;
 }
+
+export type CableColorMode = 'kind' | 'type' | 'circuit';
 
 export type LinkLayer = 'power' | 'knx' | 'all' | 'off';
 
@@ -144,7 +160,9 @@ function selectionCollection(kind: NonNullable<Selection>['kind']) {
       assembly: 'assemblies',
       routeNode: 'routeNodes',
       routeEdge: 'routeEdges',
-    } as const
+      // vodič se pozná podle svého prvku
+      cable: 'devices',
+    } as const satisfies Record<NonNullable<Selection>['kind'], string>
   )[kind];
 }
 
@@ -189,6 +207,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       deviceCode: null,
       showDeviceLabels: true,
       linkLayer: 'power',
+      cableColors: 'kind',
       routeLaying: 'wallChase',
       routeZMm: null,
       showRoutes: true,

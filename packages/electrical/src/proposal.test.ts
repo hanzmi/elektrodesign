@@ -163,6 +163,15 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
     expect(circuitOf(s, 'Z8')).toEqual([s.k('Z8')]);
   });
 
+  it('řetěz zkrátí 2-opt: nejbližší soused by se v ložnici křížil (M4b)', () => {
+    const s = build();
+    const z9 = s.place('GEN-ZAS-1', [6100, 5900]);
+    const z10 = s.place('GEN-ZAS-1', [7300, 5500]);
+    s.apply();
+    // nejbližší soused: Z6, Z10, Z9, Z7 (o 1,2 m delší); 2-opt: Z6, Z9, Z10, Z7
+    expect(circuitOf(s, 'Z6')).toEqual([s.k('Z6'), z9, z10, s.k('Z7')]);
+  });
+
   it('klasické světlo: svítidla za spínačem téže místnosti a vazba spínač → svítidlo (Q15)', () => {
     const s = build();
     s.apply();

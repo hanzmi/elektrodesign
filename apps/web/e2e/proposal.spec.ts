@@ -62,6 +62,16 @@ test.describe('návrh zapojení (M3b)', () => {
     await expect(linkStatus(page)).toHaveText(/Připojeno: RP\/FA0\d · RP\/FA0\d\.1$/);
     await clickMm(page, 600, 150);
     await expect(linkStatus(page)).toHaveText(/Připojeno: RP\/FA0\d · RP\/FA0\d\.2$/);
+    // vybraný prvek zvýrazní celý obvod; barvy kabelů podle obvodu a typu s legendou
+    await expect(page.getByTestId('circuit-highlight')).toHaveText(
+      /Zvýrazněn obvod RP\/FA0\d \(\d prvk/,
+    );
+    await expect(page.getByTestId('cable-legend-item')).toHaveCount(0);
+    await page.getByTestId('cable-color-circuit').click();
+    await expect(page.getByTestId('cable-legend-item').first()).toHaveText(/^RP\/FA0\d$/);
+    await page.getByTestId('cable-color-type').click();
+    await expect(page.getByTestId('cable-legend')).toContainText('CYKY');
+    await page.getByTestId('cable-color-kind').click();
     await clickMm(page, 1500, 1500);
     await expect(linkStatus(page)).toHaveText(/RP\/FA0\d\.1\.A/);
     await expect(page.getByTestId('controlled-by')).toBeVisible();
@@ -102,6 +112,8 @@ test.describe('návrh zapojení (M3b)', () => {
     await page.getByTestId('view-knx').click();
     await expect(page.getByTestId('knx-line')).toContainText('Linie 1.1');
     await expect(page.getByTestId('knx-line')).toContainText('1.1.1');
+    await expect(page.getByTestId('knx-lengths')).toContainText('(max. 1000)');
+    await expect(page.getByTestId('knx-lengths')).toContainText('mezi zařízeními');
     await expect(page.getByTestId('knx-line')).toContainText('Není zadaný proud zdroje');
     await page.getByTestId('knx-supply').fill('640');
     await page.getByTestId('knx-supply').press('Enter');
@@ -119,5 +131,31 @@ test.describe('návrh zapojení (M3b)', () => {
 
     await page.getByTestId('proposal-open').click();
     await expect(page.getByTestId('proposal-none')).toBeVisible();
+  });
+
+  test('KNX linie: ruční pořadí řetězu kabelu šipkami a návrat na automatiku (M4b)', async ({
+    page,
+  }) => {
+    await setup(page);
+    await pickItem(page, 'GEN-KNX-TL2');
+    await clickMm(page, 2500, 2700);
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await page.getByTestId('proposal-open').click();
+    await page.getByTestId('proposal-mode').selectOption('hybrid');
+    await page.getByTestId('proposal-apply').click();
+
+    await page.getByTestId('view-knx').click();
+    const items = page.getByTestId('knx-chain-item');
+    await expect(items).toHaveCount(2);
+    await expect(page.getByTestId('knx-chain-mode')).toHaveText('automaticky');
+    const first = (await items.first().locator('span').textContent())!;
+    // oba prvky musí jít rozlišit, jinak by přesun nešel ověřit
+    expect(await items.last().locator('span').textContent()).not.toBe(first);
+    await page.getByTestId('knx-chain-down').first().click();
+    await expect(page.getByTestId('knx-chain-mode')).toHaveText('ruční pořadí');
+    await expect(items.last().locator('span')).toHaveText(first);
+    await page.getByTestId('knx-chain-auto').click();
+    await expect(page.getByTestId('knx-chain-mode')).toHaveText('automaticky');
+    await expect(items.first().locator('span')).toHaveText(first);
   });
 });

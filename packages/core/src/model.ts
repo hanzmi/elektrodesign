@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 12;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -298,6 +298,11 @@ export interface BusLine extends EntityBase {
   /** Proud zdroje linie, mA; null = nezadáno. */
   supplyMa: number | null;
   panelId: Id | null;
+  /**
+   * Ruční pořadí účastníků v řetězu kabelu linie (prvky od rozvaděče, M4b); null = automaticky
+   * (nejbližší soused + 2-opt). Účastníci, kteří v pořadí chybí, se připojí na konec automaticky.
+   */
+  order: Id[] | null;
 }
 
 /** Účastník sběrnice: prvek v půdorysu (tlačítko, čidlo), nebo aktor v rozvaděči. */
@@ -393,8 +398,13 @@ export interface Cable extends EntityBase {
   cableType: string | null;
   /** Trasy, kterými musí kabel vést (aspoň jednou hranou), v pořadí od prvku. */
   viaRoutes: Id[];
-  /** Vedení volně (přímá čára mimo trasy) – vyvolá upozornění. */
+  /** Vedení volně (mimo trasy) – vyvolá upozornění. */
   free: boolean;
+  /**
+   * Body zalomení volného vodiče v půdorysu podlaží prvku, od prvku k cíli (M4b); prázdné =
+   * přímá čára. Vodič se zalomenými body je vždy volný.
+   */
+  bends: Point[];
   /** Zamčený kabel: uložená cesta, přepočet ji nemění. */
   frozen: FrozenPath | null;
 }

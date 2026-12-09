@@ -9,6 +9,7 @@ import {
   execute,
 } from '@ed/core';
 import { placeDevice, removeDevice } from '@ed/geometry';
+import { busChain } from './routing/specs';
 import { describe, expect, it } from 'vitest';
 import {
   addControlLink,
@@ -22,6 +23,8 @@ import {
   addBusLine,
   parseGroupAddress,
   removeBusLine,
+  removeBusMember,
+  setBusLineOrder,
   setBusMember,
   setCircuitPhase,
   setDeviceInstallMode,
@@ -163,6 +166,56 @@ describe('KNX linie a účastníci', () => {
     expect(Object.values(s.p.busMembers)).toHaveLength(1);
     s.run(removeBusLine({ id: l1 }));
     expect(s.p.busMembers).toEqual({});
+  });
+});
+
+describe('ruční pořadí řetězu linie (M4b, Q27)', () => {
+  it('pořadí zadá jen uživatel, jen z účastníků linie; null vrátí automatiku', () => {
+    const s = setup();
+    const line = 'L' as Id;
+    s.run(addBusLine({ id: line, area: 1, line: 1 }));
+    expect(s.p.busLines[line]!.order).toBeNull();
+    const [a, b, c] = [s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1')];
+    [a, b, c].forEach((d, i) =>
+      s.run(setBusMember({ lineId: line, member: { kind: 'device', deviceId: d }, index: i + 1 })),
+    );
+    s.run(setBusLineOrder({ lineId: line, order: [c, a, b] }));
+    expect(s.p.busLines[line]!.order).toEqual([c, a, b]);
+    expect(busChain(s.p, null, [a, b, c], s.p.busLines[line]!.order)).toEqual([c, a, b]);
+    expect(() => s.run(setBusLineOrder({ lineId: line, order: [a] }), s.auto)).toThrow(
+      /jen uživatel/,
+    );
+    expect(() => s.run(setBusLineOrder({ lineId: line, order: [a, a] }))).toThrow(/dvakrát/);
+    const stranger = s.place('GEN-ZAS-1');
+    expect(() => s.run(setBusLineOrder({ lineId: line, order: [stranger] }))).toThrow(
+      /není účastníkem/,
+    );
+    expect(() => s.run(setBusLineOrder({ lineId: 'x' as Id, order: null }))).toThrow(/neexistuje/);
+    s.run(setBusLineOrder({ lineId: line, order: null }));
+    expect(s.p.busLines[line]!.order).toBeNull();
+  });
+
+  it('smazaný prvek nebo odebraný účastník z pořadí zmizí; chybějící se připojí na konec', () => {
+    const s = setup();
+    const line = 'L' as Id;
+    s.run(addBusLine({ id: line, area: 1, line: 1 }));
+    const [a, b, c] = [s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1')];
+    const mid = (d: Id) =>
+      Object.values(s.p.busMembers).find(
+        (m) => m.member.kind === 'device' && m.member.deviceId === d,
+      )!.id;
+    [a, b, c].forEach((d, i) =>
+      s.run(setBusMember({ lineId: line, member: { kind: 'device', deviceId: d }, index: i + 1 })),
+    );
+    s.run(setBusLineOrder({ lineId: line, order: [c, b, a] }));
+    s.run(removeDevice({ id: b }));
+    expect(s.p.busLines[line]!.order).toEqual([c, a]);
+    s.run(removeBusMember({ id: mid(a) }));
+    expect(s.p.busLines[line]!.order).toEqual([c]);
+    // účastník mimo ruční pořadí jde za něj
+    const d = s.place('GEN-ZAS-1');
+    expect(busChain(s.p, null, [c, d], [c])).toEqual([c, d]);
+    expect(busChain(s.p, null, [c, d], [d])).toEqual([d, c]);
   });
 });
 

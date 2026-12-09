@@ -251,6 +251,41 @@ export const setRouteEdgeHeight = defineCommand<{ id: Id; zMm: number }>(
   },
 );
 
+/**
+ * Zalomení trasy (M4b): nový uzel v bodě rozdělí hranu na dvě. Původní hrana vede k novému uzlu
+ * (zamčené cesty kabelů ji dál najdou), druhá část zdědí trasu, uložení a kapacitu. Výška nového
+ * uzlu je průměrem konců hrany. Stoupačka se nezalamuje.
+ */
+export const splitRouteEdge = defineCommand<{ edgeId: Id; x: number; y: number }>(
+  'route.splitEdge',
+  (d, p, ctx) => {
+    const e = edgeOf(d, p.edgeId);
+    if (e.laying === 'riser') throw new CommandError('Stoupačka se nezalamuje.');
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y))
+      throw new CommandError('Neplatný bod zalomení.');
+    const a = nodeOf(d, e.a);
+    const b = nodeOf(d, e.b);
+    const mid = addNode(d, ctx, a.floorId, { x: p.x, y: p.y }, (a.zMm + b.zMm) / 2);
+    const m = d.routeNodes[mid]!;
+    const oldB = e.b;
+    e.b = mid;
+    e.wallId = wallAlong(d as Project, a.floorId, a, m);
+    touch(e, ctx);
+    const id = ctx.ids.next();
+    d.routeEdges[id] = {
+      id,
+      origin: originFor(ctx),
+      locked: false,
+      routeId: e.routeId,
+      a: mid,
+      b: oldB,
+      laying: e.laying,
+      wallId: wallAlong(d as Project, a.floorId, m, b),
+      maxCables: e.maxCables,
+    };
+  },
+);
+
 export const removeRouteEdge = defineCommand<{ id: Id }>('route.removeEdge', (d, p) => {
   edgeOf(d, p.id);
   removeRouteEdgeCascade(d, p.id);

@@ -21,15 +21,25 @@ import {
   placeDevice,
   removeRouteEdge,
   snapToWallFace,
+  updateRouteEdge,
 } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
-import { setCableFree, setCableLocked, setCableReserves, setCableRoutes } from '../cable-commands';
+import {
+  setCableBends,
+  setCableFree,
+  setCableLocked,
+  setCableReserves,
+  setCableRoutes,
+} from '../cable-commands';
 import { addPanelDevice, connectDevice, createPanel } from '../connection-commands';
 import { billOfMaterials } from '../bom';
-import { addBusLine, setBusMember } from '../wiring-commands';
+import { addBusLine, setBusMember, setRuleOverride } from '../wiring-commands';
 import {
+  busLineLengths,
   cableTable,
+  edgeOccupancy,
+  overfullEdges,
   defaultCableType,
   inVerticalZone,
   routeAll,
@@ -262,6 +272,33 @@ describe('automatické vedení kabelů (M4 C4, C5)', () => {
     expect(Math.round(c.lengthMm!)).toBe(Math.round(Math.hypot(3000, 3800)));
   });
 
+  it('zalomený vodič vede přes body zalomení; délka po lomené čáře (M4b)', () => {
+    const s = build();
+    s.run(
+      setCableBends({
+        deviceId: s.k('S3'),
+        kind: 'power',
+        bends: [
+          { x: 4500, y: 3900 },
+          { x: 3000, y: 3900 },
+        ],
+      }),
+    );
+    const c = power(s, 'S3');
+    expect(c.status).toBe('free');
+    expect(c.findings).toContain('free');
+    expect(c.points.map((pt) => [pt.x, pt.y])).toEqual([
+      [4500, 100],
+      [4500, 3900],
+      [3000, 3900],
+      [1500, 3900],
+    ]);
+    // S3 (4500,100) → (4500,3900) → (3000,3900) → S2 (1500,3900)
+    expect(Math.round(c.pathMm)).toBe(3800 + 1500 + 1500);
+    s.run(setCableFree({ deviceId: s.k('S3'), kind: 'power', free: false }));
+    expect(power(s, 'S3').status).toBe('route');
+  });
+
   it('zvolená trasa: kabel jí vede, i když je to oklika (ruční úprava vedení, C7)', () => {
     const s = build();
     const base = power(s, 'S1');
@@ -484,6 +521,32 @@ describe('kabelová tabulka a soupis (M4 C10)', () => {
   });
 });
 
+describe('kapacita tras (M4b C8)', () => {
+  it('obsazenost hran a nález přeplnění u kabelů, které přeplněnou hranou vedou', () => {
+    const s = build();
+    const all = routeAll(s.p, opts);
+    const occ = edgeOccupancy(all);
+    // nejvytíženější hrana
+    const [edgeId, used] = [...occ].sort((a, b) => b[1] - a[1])[0]!;
+    expect(used).toBeGreaterThan(1);
+    expect(overfullEdges(s.p, all).size).toBe(0);
+    expect(cableTable(s.p, opts).rows.some((r) => r.findings.includes('overfull'))).toBe(false);
+
+    s.run(updateRouteEdge({ id: edgeId, maxCables: used - 1 }));
+    expect([...overfullEdges(s.p, routeAll(s.p, opts))]).toEqual([edgeId]);
+    const rows = cableTable(s.p, opts).rows;
+    const through = all.filter((c) => c.edgeIds.includes(edgeId)).map((c) => c.deviceId);
+    expect(
+      [
+        ...new Set(rows.filter((r) => r.findings.includes('overfull')).map((r) => r.deviceId)),
+      ].sort(),
+    ).toEqual([...new Set(through)].sort());
+    // přesně na kapacitě je v pořádku
+    s.run(updateRouteEdge({ id: edgeId, maxCables: used }));
+    expect(overfullEdges(s.p, routeAll(s.p, opts)).size).toBe(0);
+  });
+});
+
 describe('instalační zóny (M4 C3)', () => {
   it('bez hodnot z normy žádné pásy; se zadanými parametry pásy u rohů a otvorů', () => {
     const s = build();
@@ -579,5 +642,55 @@ describe('výchozí kabel a váhy', () => {
     expect(w.wallCrossingMm).toBe(1234);
     expect(w.occupancyPct).toBe(0.5);
     expect(w.outsideZoneFactor).toBe(base.outsideZoneFactor);
+  });
+});
+
+describe('délky linie KNX TP1 (M4b C11)', () => {
+  it('celková délka, od zdroje k nejvzdálenějšímu a mezi zařízeními po řetězu', () => {
+    const s = build();
+    const [r] = busLineLengths(s.p, opts);
+    const b1 = bus(s, 'B1').lengthMm!;
+    const b2 = bus(s, 'B2').lengthMm!;
+    expect(r).toMatchObject({
+      totalMm: b1 + b2,
+      supplyMaxMm: b1 + b2,
+      deviceMaxMm: b2,
+      unrouted: 0,
+      limits: { segmentMaxM: 1000, supplyToDeviceMaxM: 350, deviceToDeviceMaxM: 700 },
+      issues: [],
+    });
+  });
+
+  it('překročené limity z přepisu parametrů jsou nálezy', () => {
+    const s = build();
+    s.run(setRuleOverride({ ruleId: 'KNX.TP1_LENGTHS', key: 'segmentMaxM', value: 0.001 }));
+    s.run(setRuleOverride({ ruleId: 'KNX.TP1_LENGTHS', key: 'supplyToDeviceMaxM', value: 0.001 }));
+    s.run(setRuleOverride({ ruleId: 'KNX.TP1_LENGTHS', key: 'deviceToDeviceMaxM', value: 0.001 }));
+    expect(busLineLengths(s.p, opts)[0]!.issues).toEqual([
+      'segmentTooLong',
+      'supplyTooFar',
+      'devicesTooFar',
+    ]);
+  });
+
+  it('kabel bez trasy: délka neznámá, počítá se ze známých', () => {
+    const s = build();
+    s.run(
+      addRoutePath({
+        floorId: s.floorOf(1),
+        laying: 'floorConduit',
+        zMm: 0,
+        points: [
+          { x: 1000, y: 2000 },
+          { x: 2000, y: 2000 },
+        ],
+      }),
+    );
+    const iso = Object.values(s.p.routes).find((r) => r.label === 'T3')!;
+    s.run(setCableRoutes({ deviceId: s.k('B2'), kind: 'bus', viaRoutes: [iso.id] }));
+    expect(bus(s, 'B2').lengthMm).toBeNull();
+    const r = busLineLengths(s.p, opts)[0]!;
+    expect(r).toMatchObject({ unrouted: 1, totalMm: bus(s, 'B1').lengthMm, deviceMaxMm: null });
+    expect(r.issues).toEqual(['lengthUnknown']);
   });
 });

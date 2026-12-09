@@ -1,13 +1,17 @@
 import {
   type BusMemberRef,
+  type Id,
   type ControlTarget,
   GROUP_ADDRESS_SCHEMES,
   type GroupAddressScheme,
 } from '@ed/core';
 import {
+  busLineChain,
+  busLineLengths,
   busLineReport,
   groupAddressCsv,
   parseGroupAddress,
+  setBusLineOrder,
   setGroupAddress,
   setGroupAddressScheme,
   terminalLabel,
@@ -21,6 +25,7 @@ import { downloadBytes } from '../file';
 import { useProjectStore } from '../store';
 import { deviceCaption } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
+import { metres, useCables, useRoutingOptions } from './routing';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 
 /**
@@ -36,6 +41,12 @@ export function KnxView() {
   const report = useMemo(
     () => busLineReport(p, { itemOf: (c) => byCode.get(c) ?? null, profile }),
     [p, byCode, profile],
+  );
+  const cables = useCables();
+  const routingOpts = useRoutingOptions();
+  const lengths = useMemo(
+    () => new Map(busLineLengths(p, routingOpts, cables.list).map((l) => [l.lineId, l])),
+    [p, routingOpts, cables],
   );
   const memberText = (ref: BusMemberRef) => {
     if (ref.kind === 'device') return deviceCaption(p, ref.deviceId, byCode, labels);
@@ -58,6 +69,7 @@ export function KnxView() {
         {report.length === 0 && <p className="hint">{t('knx.empty')}</p>}
         {report.map((r) => {
           const line = p.busLines[r.lineId]!;
+          const len = lengths.get(r.lineId);
           return (
             <div className="knx-line" key={r.lineId} data-testid="knx-line">
               <h4>{t('knx.line', { address: r.address })}</h4>
@@ -86,11 +98,36 @@ export function KnxView() {
                   supply: r.supplyMa === null ? t('knx.supplyNone') : `${r.supplyMa} mA`,
                 })}
               </p>
-              {r.issues.length > 0 && (
+              {len && (
+                <p className="meta" data-testid="knx-lengths">
+                  {t('knx.lengths', {
+                    total: metres(len.totalMm),
+                    totalMax: len.limits.segmentMaxM ?? '?',
+                    supply: len.supplyMaxMm === null ? '?' : metres(len.supplyMaxMm),
+                    supplyMax: len.limits.supplyToDeviceMaxM ?? '?',
+                    device: len.deviceMaxMm === null ? '?' : metres(len.deviceMaxMm),
+                    deviceMax: len.limits.deviceToDeviceMaxM ?? '?',
+                  })}
+                </p>
+              )}
+              {r.issues.length + (len?.issues.length ?? 0) > 0 && (
                 <ul className="proposal-warnings">
                   {r.issues.map((i) => (
                     <li key={i} data-code={i}>
                       {t(`knx.issue.${i}`, { count: r.unknownCurrent })}
+                    </li>
+                  ))}
+                  {len?.issues.map((i) => (
+                    <li key={i} data-code={i}>
+                      {t(`knx.issue.${i}`, {
+                        count: len.unrouted,
+                        max:
+                          i === 'segmentTooLong'
+                            ? len.limits.segmentMaxM
+                            : i === 'supplyTooFar'
+                              ? len.limits.supplyToDeviceMaxM
+                              : len.limits.deviceToDeviceMaxM,
+                      })}
                     </li>
                   ))}
                 </ul>
@@ -102,6 +139,7 @@ export function KnxView() {
                   </li>
                 ))}
               </ul>
+              <BusChain lineId={r.lineId} />
             </div>
           );
         })}
@@ -168,6 +206,78 @@ export function KnxView() {
           </table>
         )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * Pořadí řetězu kabelu linie od rozvaděče (M4b, Q27): šipkami se pořadí zamkne jako ruční,
+ * „Automaticky“ vrátí výpočet (nejbližší soused + 2-opt). Návrh zapojení ruční pořadí nemění.
+ */
+function BusChain(props: { lineId: Id }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const { byCode } = useCatalog();
+  const labels = useCircuitLabels();
+  const line = p.busLines[props.lineId];
+  const { chain } = busLineChain(p, props.lineId);
+  if (!line || chain.length < 2) return null;
+  const physical = new Map(
+    Object.values(p.busMembers)
+      .filter((m) => m.lineId === line.id && m.member.kind === 'device')
+      .map((m) => [
+        m.member.kind === 'device' ? m.member.deviceId : '',
+        `${line.area}.${line.line}.${m.index}`,
+      ]),
+  );
+  const move = (i: number, dir: -1 | 1) => {
+    const next = [...chain];
+    [next[i], next[i + dir]] = [next[i + dir]!, next[i]!];
+    dispatch(setBusLineOrder({ lineId: line.id, order: next }));
+  };
+  return (
+    <div className="knx-chain" data-testid="knx-chain">
+      <h5>
+        {t('knx.chain.title')} ·{' '}
+        <span data-testid="knx-chain-mode">
+          {t(line.order ? 'knx.chain.manual' : 'knx.chain.auto')}
+        </span>
+      </h5>
+      <ol>
+        {chain.map((id, i) => (
+          <li key={id} data-testid="knx-chain-item">
+            <span>
+              <code>{physical.get(id) ?? '?'}</code> {deviceCaption(p, id, byCode, labels)}
+            </span>
+            <button
+              aria-label={t('knx.chain.up')}
+              title={t('knx.chain.up')}
+              data-testid="knx-chain-up"
+              disabled={i === 0}
+              onClick={() => move(i, -1)}
+            >
+              ↑
+            </button>
+            <button
+              aria-label={t('knx.chain.down')}
+              title={t('knx.chain.down')}
+              data-testid="knx-chain-down"
+              disabled={i === chain.length - 1}
+              onClick={() => move(i, 1)}
+            >
+              ↓
+            </button>
+          </li>
+        ))}
+      </ol>
+      {line.order && (
+        <button
+          data-testid="knx-chain-auto"
+          onClick={() => dispatch(setBusLineOrder({ lineId: line.id, order: null }))}
+        >
+          {t('knx.chain.reset')}
+        </button>
+      )}
     </div>
   );
 }

@@ -485,6 +485,38 @@ footer {
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
 }
+.cable-legend {
+  position: absolute;
+  bottom: 3rem;
+  right: 0.5rem;
+  max-width: 260px;
+  max-height: 40%;
+  overflow: auto;
+  padding: 0.4rem 0.5rem;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #d9dde3;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
+  font-size: 0.8rem;
+}
+.cable-legend ul {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+.cable-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.cable-legend .swatch {
+  width: 1.2rem;
+  height: 0.3rem;
+  border-radius: 2px;
+}
+.cable-legend p {
+  margin: 0.4rem 0 0;
+}
 .layer-toggle button {
   border: 0;
   background: transparent;
@@ -952,4 +984,22 @@ button.linklike.ctl {
   border-radius: 999px;
   font-weight: 600;
   font-size: 0.85rem;
+}
+.knx-chain h5 {
+  margin: 0.5rem 0 0.25rem;
+}
+.knx-chain ol {
+  margin: 0 0 0.4rem;
+  padding-left: 1.4rem;
+}
+.knx-chain li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.knx-chain li span {
+  flex: 1;
+}
+.knx-chain li button {
+  padding: 0 0.4rem;
 }

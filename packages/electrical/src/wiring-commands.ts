@@ -12,6 +12,7 @@ import {
   type RuleParamValue,
   CommandError,
   defineCommand,
+  stripBusOrder,
 } from '@ed/core';
 import type { Draft } from 'immer';
 
@@ -151,6 +152,7 @@ export const addBusLine = defineCommand<{
     line: p.line,
     supplyMa: p.supplyMa ?? null,
     panelId: p.panelId ?? null,
+    order: null,
   };
 });
 
@@ -205,6 +207,8 @@ export const setBusMember = defineCommand<{
   );
   if (clash) throw new CommandError(`Fyzická adresa už je obsazená.`);
   if (existing) {
+    if (existing.lineId !== lineId && member.kind === 'device')
+      stripBusOrder(d, member.deviceId, existing.lineId);
     existing.lineId = lineId;
     existing.index = index;
     existing.origin = originFor(ctx, origin);
@@ -222,9 +226,36 @@ export const setBusMember = defineCommand<{
 });
 
 export const removeBusMember = defineCommand<{ id: Id }>('busMember.remove', (d, { id }) => {
-  if (!d.busMembers[id]) throw new CommandError(`Účastník ${id} neexistuje.`);
+  const m = d.busMembers[id];
+  if (!m) throw new CommandError(`Účastník ${id} neexistuje.`);
+  if (m.member.kind === 'device') stripBusOrder(d, m.member.deviceId, m.lineId);
   delete d.busMembers[id];
 });
+
+/**
+ * Ruční pořadí řetězu kabelu linie (Q27): prvky účastníků od rozvaděče; null = automaticky.
+ * Mění jen uživatel – automatika (návrh) pořadí nikdy nepřepíše.
+ */
+export const setBusLineOrder = defineCommand<{ lineId: Id; order: Id[] | null }>(
+  'busLine.setOrder',
+  (d, { lineId, order }, ctx) => {
+    userOnly(ctx, 'Pořadí řetězu linie');
+    const line = d.busLines[lineId];
+    if (!line) throw new CommandError(`Linie ${lineId} neexistuje.`);
+    if (order !== null) {
+      if (new Set(order).size !== order.length)
+        throw new CommandError('Prvek je v pořadí dvakrát.');
+      const members = new Set(
+        Object.values(d.busMembers)
+          .filter((m) => m.lineId === lineId && m.member.kind === 'device')
+          .map((m) => (m.member.kind === 'device' ? m.member.deviceId : null)),
+      );
+      const bad = order.find((x) => !members.has(x));
+      if (bad) throw new CommandError(`Prvek ${bad} není účastníkem linie.`);
+    }
+    line.order = order === null ? null : [...order];
+  },
+);
 
 // ---------------------------------------------------------------- skupinové adresy
 

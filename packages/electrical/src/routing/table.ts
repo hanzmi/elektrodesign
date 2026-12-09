@@ -1,5 +1,6 @@
 import type { CableKind, Id, Project } from '@ed/core';
 import { circuitLabels, terminalLabel, traceToPanel } from '../connections';
+import { overfullEdges } from './occupancy';
 import { type CableFinding, type RoutedCable, type RoutingOptions, routeAll } from './route';
 
 /** Řádek kabelové tabulky (SPEC Výstupy: ID kabelu, typ, od–do, obvod, délka, trasa). */
@@ -41,6 +42,7 @@ const cmp = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true }
 
 export function cableTable(p: Project, opts: RoutingOptions): CableTable {
   const cables = routeAll(p, opts);
+  const overfull = overfullEdges(p, cables);
   const labels = circuitLabels(p, (id) => {
     const d = p.devices[id];
     return d ? (opts.itemOf(d.catalogCode)?.category ?? null) : null;
@@ -94,7 +96,7 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       layings,
       routes,
       status: c.status,
-      findings: c.findings,
+      findings: c.edgeIds.some((e) => overfull.has(e)) ? [...c.findings, 'overfull'] : c.findings,
       locked: entity?.locked ?? false,
     };
   });

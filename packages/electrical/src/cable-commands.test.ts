@@ -11,6 +11,7 @@ import { addRoutePath, placeDevice, removeRouteEdge } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import {
   cableOf,
+  setCableBends,
   setCableFree,
   setCableLocked,
   setCableReserves,
@@ -42,6 +43,34 @@ function setup() {
 }
 
 const frozen = { points: [], edgeIds: [], lengthMm: 1234 };
+
+describe('zalomení vodiče (M4b)', () => {
+  it('body zalomení udělají vodič volným; prázdné body nechají přímou volnou čáru', () => {
+    const s = setup();
+    const ref = { deviceId: s.id, kind: 'power' as const };
+    let p = execute(s.p, setCableBends({ ...ref, bends: [{ x: 100, y: 200 }] }), s.user).state;
+    expect(cableOf(p, s.id, 'power')).toMatchObject({ free: true, bends: [{ x: 100, y: 200 }] });
+    p = execute(p, setCableBends({ ...ref, bends: [] }), s.user).state;
+    expect(cableOf(p, s.id, 'power')).toMatchObject({ free: true, bends: [] });
+    // vedení po trasách zahodí zalomení a entita bez rozhodnutí zmizí
+    p = execute(p, setCableBends({ ...ref, bends: [{ x: 1, y: 2 }] }), s.user).state;
+    p = execute(p, setCableFree({ ...ref, free: false }), s.user).state;
+    expect(cableOf(p, s.id, 'power')).toBeUndefined();
+  });
+
+  it('neplatné body, zamčený vodič a automatika se odmítnou', () => {
+    const s = setup();
+    const ref = { deviceId: s.id, kind: 'power' as const };
+    expect(() =>
+      execute(s.p, setCableBends({ ...ref, bends: [{ x: Number.NaN, y: 0 }] }), s.user),
+    ).toThrow(/Neplatný bod/);
+    expect(() => execute(s.p, setCableBends({ ...ref, bends: [] }), s.auto)).toThrow(
+      /jen uživatel/,
+    );
+    const locked = execute(s.p, setCableLocked({ ...ref, locked: true, frozen }), s.user).state;
+    expect(() => execute(locked, setCableBends({ ...ref, bends: [] }), s.user)).toThrow(/zamčený/);
+  });
+});
 
 describe('příkazy kabelů (M4 Q19)', () => {
   it('entita kabelu vznikne jen s rozhodnutím uživatele a zmizí, když žádné nezbude', () => {

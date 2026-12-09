@@ -9,6 +9,8 @@ import {
   traceToPanel,
 } from '@ed/electrical';
 import { Circle, Group, Line, Text } from 'react-konva';
+import { shiftSegment } from '@ed/geometry';
+import { BendHandles } from './BendHandles';
 import type { LinkLayer as Layer } from '../store';
 import { type DeviceView, SYMBOL_MM, labelAnchor, symbolCenter } from './DeviceLayer';
 
@@ -43,6 +45,15 @@ export function LinkLayer(props: {
   /** Kabely po trasách (M4) podle klíče `prvek#druh`; bez trasy zůstane přímá čára. */
   cables?: Map<string, RoutedCable> | undefined;
   floorId?: Id | undefined;
+  /** Barva kabelu podle zvoleného režimu (typ, obvod); null = výchozí barva druhu. */
+  colorOf?: ((c: RoutedCable) => string | null) | undefined;
+  /** Nástroj Výběr (M4b): vodič jde vybrat kliknutím a zalomit kuličkami. */
+  selectable?: boolean | undefined;
+  selectedCable?: { deviceId: Id; kind: RoutedCable['kind'] } | null | undefined;
+  onSelectCable?: ((deviceId: Id, kind: RoutedCable['kind']) => void) | undefined;
+  /** Nové body zalomení vybraného vodiče (vnitřní body jeho čáry v tomto podlaží). */
+  onBend?: ((c: RoutedCable, bends: Point[]) => void) | undefined;
+  snap?: (() => Point | null) | undefined;
 }) {
   const { project: p, views, layer, selectedId, px } = props;
   if (layer === 'off') return null;
@@ -76,7 +87,24 @@ export function LinkLayer(props: {
       if (l.target.kind === 'device' && l.target.deviceId === selectedId) hot.add(l.controllerId);
     }
   }
-  const dim = selectedId !== null && hot.size > 0;
+  const selCable = props.selectedCable ?? null;
+  const isSelCable = (deviceId: Id, kind: RoutedCable['kind']) =>
+    selCable !== null && selCable.deviceId === deviceId && selCable.kind === kind;
+  if (selCable) hot.add(selCable.deviceId);
+  const dim = (selectedId !== null || selCable !== null) && hot.size > 0;
+  const pickable = props.selectable === true && props.onSelectCable !== undefined;
+  /** Klik na vodič ho vybere (jen v nástroji Výběr). */
+  const pick = (deviceId: Id, kind: RoutedCable['kind']) =>
+    pickable
+      ? {
+          listening: true,
+          hitStrokeWidth: Math.max(px(10), 60),
+          onClick: (ev: { cancelBubble: boolean }) => {
+            ev.cancelBubble = true;
+            props.onSelectCable!(deviceId, kind);
+          },
+        }
+      : { listening: false };
   const showPower = layer === 'power' || layer === 'all';
   const showControl = layer === 'knx' || layer === 'all';
   const w = Math.max(px(2), 18);
@@ -115,12 +143,12 @@ export function LinkLayer(props: {
             <Line
               key={`${c.id}-${i}`}
               points={pts}
-              stroke={isHot ? HIGHLIGHT : POWER}
+              stroke={isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? POWER)}
               strokeWidth={isHot ? w * 1.8 : w}
               {...(cable?.status === 'free' ? { dash: [w * 2, w * 2] } : {})}
               opacity={dim && !isHot ? 0.3 : 0.9}
               lineJoin="round"
-              listening={false}
+              {...pick(c.deviceId, 'power')}
               data-testid="cable-line"
             />,
           ),
@@ -131,11 +159,13 @@ export function LinkLayer(props: {
         <Line
           key={c.id}
           points={[a.x, a.y, b.x, b.y]}
-          stroke={isNew ? PREVIEW : isHot ? HIGHLIGHT : POWER}
+          stroke={
+            isNew ? PREVIEW : isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? POWER)
+          }
           strokeWidth={isHot || isNew ? w * 1.8 : w}
           {...(isNew ? { dash: [w * 3, w * 2] } : {})}
           opacity={dim && !isHot ? 0.3 : 0.9}
-          listening={false}
+          {...(isNew ? { listening: false } : pick(c.deviceId, 'power'))}
           data-testid={isNew ? 'link-line-preview' : 'link-line'}
         />,
       );
@@ -143,7 +173,8 @@ export function LinkLayer(props: {
   if (showControl && props.cables)
     for (const c of props.cables.values()) {
       if (c.kind !== 'bus') continue;
-      const isHot = selectedId === c.deviceId || selectedId === c.toDeviceId;
+      const isHot =
+        selectedId === c.deviceId || selectedId === c.toDeviceId || isSelCable(c.deviceId, 'bus');
       const runs = cablePoints(c) ?? [];
       if (!runs.length && c.status === 'noRoute') {
         const a = centerOf(c.deviceId);
@@ -155,12 +186,12 @@ export function LinkLayer(props: {
           <Line
             key={`bus-${c.deviceId}-${i}`}
             points={pts}
-            stroke={isHot ? HIGHLIGHT : BUS}
+            stroke={isHot ? HIGHLIGHT : (props.colorOf?.(c) ?? BUS)}
             strokeWidth={isHot ? w * 1.5 : w}
             {...(c.status === 'route' || c.status === 'frozen' ? {} : { dash: [w * 2, w * 2] })}
             opacity={dim && !isHot ? 0.3 : 0.9}
             lineJoin="round"
-            listening={false}
+            {...pick(c.deviceId, 'bus')}
             data-testid="bus-line"
           />,
         ),
@@ -194,9 +225,58 @@ export function LinkLayer(props: {
 
   const S = SYMBOL_MM;
   const r = Math.max(px(4), S * 0.12);
+  // kuličky vybraného vodiče: jen když celá jeho čára leží v tomto podlaží
+  let handles: React.ReactNode = null;
+  const sc = selCable ? props.cables?.get(`${selCable.deviceId}#${selCable.kind}`) : undefined;
+  const scLocked =
+    sc !== undefined &&
+    Object.values(p.cables).some(
+      (x) => x.deviceId === sc.deviceId && x.kind === sc.kind && x.locked,
+    );
+  if (sc && pickable && !scLocked && props.onBend) {
+    let pts: Point[] = sc.points.length >= 2 ? sc.points : [];
+    if (pts.length < 2) {
+      const a = centerOf(sc.deviceId);
+      const b = centerOf(sc.toDeviceId);
+      pts = a && b ? [a, b] : [];
+    }
+    const sameFloor = sc.points.every((pt) => pt.floorId === props.floorId);
+    if (pts.length >= 2 && sameFloor) {
+      const xy = pts.map((q) => ({ x: q.x, y: q.y }));
+      const inner = xy.slice(1, -1);
+      const onBend = props.onBend;
+      handles = (
+        <BendHandles
+          points={xy}
+          editable={() => sc.status === 'free'}
+          radius={Math.max(px(6), w * 1.2)}
+          color={HIGHLIGHT}
+          snap={props.snap ?? (() => null)}
+          name="cable-bend"
+          onClick={() => props.onSelectCable?.(sc.deviceId, sc.kind)}
+          magnet={px(10)}
+          onSplit={(i, at) => onBend(sc, [...inner.slice(0, i), at, ...inner.slice(i)])}
+          onShift={(i, by) => onBend(sc, shiftSegment(xy, i, by).slice(1, -1))}
+          onMove={(i, at) =>
+            onBend(
+              sc,
+              inner.map((q, k) => (k === i - 1 ? at : q)),
+            )
+          }
+          onRemove={(i) =>
+            onBend(
+              sc,
+              inner.filter((_, k) => k !== i - 1),
+            )
+          }
+        />
+      );
+    }
+  }
   return (
-    <Group listening={false}>
+    <Group listening={pickable}>
       {lines}
+      {handles}
       {showPower &&
         views.map((v) => {
           if (!isPowered(v.item)) return null;
@@ -205,7 +285,7 @@ export function LinkLayer(props: {
           const label = props.labels.get(v.device.id);
           const at = labelAnchor(v);
           return (
-            <Group key={v.device.id}>
+            <Group key={v.device.id} listening={false}>
               <Circle
                 x={c.x + S * 0.42}
                 y={c.y - S * 0.42}

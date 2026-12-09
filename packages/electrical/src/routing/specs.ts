@@ -1,6 +1,7 @@
 import type { CatalogItem } from '@ed/catalog';
 import { type CableKind, type Id, type Project, isAssemblyBridge } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
+import { twoOptOpenPath } from '../two-opt';
 
 /**
  * Které kabely v projektu jsou (M4 C4): silový kabel z každého připojení (prvek → předchozí prvek
@@ -44,11 +45,18 @@ const gap = (a: { x: number; y: number; z: number }, b: { x: number; y: number; 
  * Pořadí účastníků linie: nejbližší soused od rozvaděče a zlepšení 2-opt (otevřená cesta
  * s pevným začátkem). Deterministické: shody rozhoduje ID.
  */
-export function busChain(p: Project, startId: Id | null, members: Id[]): Id[] {
+export function busChain(
+  p: Project,
+  startId: Id | null,
+  members: Id[],
+  manual: readonly Id[] | null = null,
+): Id[] {
   const pos = new Map(members.map((m) => [m, planPos(p, m)]));
-  const rest = [...members].sort();
-  const order: Id[] = [];
-  let cur = startId ? planPos(p, startId) : null;
+  // ruční pořadí (Q27): jeho účastníci první, ostatní za ně nejbližším sousedem, bez 2-opt
+  const fixed = manual ? manual.filter((m) => pos.has(m)) : [];
+  const rest = members.filter((m) => !fixed.includes(m)).sort();
+  const order: Id[] = [...fixed];
+  let cur = fixed.length ? pos.get(fixed.at(-1)!)! : startId ? planPos(p, startId) : null;
   while (rest.length) {
     let bi = 0;
     if (cur) {
@@ -65,28 +73,26 @@ export function busChain(p: Project, startId: Id | null, members: Id[]): Id[] {
     order.push(m!);
     cur = pos.get(m!)!;
   }
-  // 2-opt: otočení úseku i..j, pokud zkrátí cestu (začátek je rozvaděč, konec volný)
-  const at = (i: number) => (i < 0 ? (startId ? planPos(p, startId) : null) : pos.get(order[i]!)!);
-  const len = (i: number, j: number) => {
-    const a = at(i);
-    return a ? gap(a, at(j)!) : 0;
-  };
-  let improved = true;
-  let guard = 0;
-  while (improved && guard++ < 50) {
-    improved = false;
-    for (let i = 0; i < order.length - 1; i++) {
-      for (let j = i + 1; j < order.length; j++) {
-        const before = len(i - 1, i) + (j + 1 < order.length ? len(j, j + 1) : 0);
-        const after = len(i - 1, j) + (j + 1 < order.length ? len(i, j + 1) : 0);
-        if (after < before - 1e-6) {
-          order.splice(i, j - i + 1, ...order.slice(i, j + 1).reverse());
-          improved = true;
-        }
-      }
-    }
-  }
-  return order;
+  if (fixed.length) return order;
+  // 2-opt: začátek je rozvaděč, konec volný
+  const start = startId ? planPos(p, startId) : null;
+  return twoOptOpenPath(order, (a, b) => {
+    const from = a === null ? start : pos.get(a)!;
+    return from ? gap(from, pos.get(b)!) : 0;
+  });
+}
+
+/** Řetěz kabelu linie: rozvaděč linie (je-li) a pořadí účastníků v půdorysu. */
+export function busLineChain(p: Project, lineId: Id): { start: Id | null; chain: Id[] } {
+  const line = p.busLines[lineId];
+  if (!line) return { start: null, chain: [] };
+  const members = Object.values(p.busMembers)
+    .filter((m) => m.lineId === line.id && m.member.kind === 'device')
+    .map((m) => (m.member.kind === 'device' ? m.member.deviceId : ('' as Id)))
+    .filter((id) => p.devices[id]);
+  const panel = line.panelId ? p.panels[line.panelId] : undefined;
+  const start = panel && p.devices[panel.deviceId] ? panel.deviceId : null;
+  return { start, chain: busChain(p, start, members, line.order) };
 }
 
 export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
@@ -118,13 +124,7 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
     });
   }
   for (const line of Object.values(p.busLines)) {
-    const members = Object.values(p.busMembers)
-      .filter((m) => m.lineId === line.id && m.member.kind === 'device')
-      .map((m) => (m.member.kind === 'device' ? m.member.deviceId : ('' as Id)))
-      .filter((id) => p.devices[id]);
-    const panel = line.panelId ? p.panels[line.panelId] : undefined;
-    const start = panel && p.devices[panel.deviceId] ? panel.deviceId : null;
-    const chain = busChain(p, start, members);
+    const { start, chain } = busLineChain(p, line.id);
     chain.forEach((id, i) => {
       const prev = i === 0 ? start : chain[i - 1]!;
       if (!prev) return;

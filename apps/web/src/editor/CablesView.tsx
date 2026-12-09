@@ -98,7 +98,9 @@ export function CablesView() {
                 <tr
                   key={`${r.deviceId}#${r.kind}`}
                   data-testid="cable-row"
-                  className={r.findings.includes('noRoute') ? 'warn' : ''}
+                  className={
+                    r.findings.some((f) => f === 'noRoute' || f === 'overfull') ? 'warn' : ''
+                  }
                 >
                   <td>
                     <button

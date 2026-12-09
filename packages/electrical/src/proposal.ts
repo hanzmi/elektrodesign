@@ -50,6 +50,7 @@ import {
   setCircuitPhase,
   setGroupAddress,
 } from './wiring-commands';
+import { twoOptOpenPath } from './two-opt';
 
 /**
  * Návrh zapojení (M3b, SPEC Modul 3 „Automatické přiřazení do obvodů“) – obdoba „Auto-draw
@@ -628,7 +629,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
         ruleId: kind === 'socket' ? 'CIRCUIT.MAX_OUTLETS_SOCKET' : 'CIRCUIT.MAX_OUTLETS_LIGHTING',
       });
 
-  // řetěz: od hlavy nejbližší rozvaděči, pak vždy nejbližší soused
+  // řetěz: od hlavy nejbližší rozvaděči, pak vždy nejbližší soused a zlepšení 2-opt
   const chainOf = (g: Group): Head[] => {
     const left = [...g.heads];
     const out: Head[] = [];
@@ -646,7 +647,11 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       out.push(h);
       at = infos.get(h.id)!;
     }
-    return out;
+    // zlepšení 2-opt (M4b): bez křížení řetězu, kratší kabel
+    const start = panelPos.get(g.panelId)!;
+    return twoOptOpenPath(out, (a, b) =>
+      dist(a === null ? start : infos.get(a.id)!, infos.get(b.id)!),
+    );
   };
 
   groups.sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0));

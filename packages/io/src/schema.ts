@@ -253,6 +253,7 @@ export const busLineSchema = z.strictObject({
   line: z.number().int().min(0).max(15),
   supplyMa: positive,
   panelId: id.nullable(),
+  order: z.array(id).nullable(),
 });
 
 export const busMemberSchema = z.strictObject({
@@ -305,6 +306,7 @@ export const cableSchema = z.strictObject({
   cableType: z.string().min(1).nullable(),
   viaRoutes: z.array(id),
   free: z.boolean(),
+  bends: z.array(point),
   frozen: z
     .strictObject({
       points: z.array(pathPoint),
@@ -552,6 +554,12 @@ export const projectSchema = z
         bl.panelId === null || bl.panelId in p.panels,
         path,
         'Linie odkazuje na neexistující rozvaděč.',
+      );
+      ref(
+        bl.order === null ||
+          (bl.order.every((d) => d in p.devices) && new Set(bl.order).size === bl.order.length),
+        [...path, 'order'],
+        'Pořadí řetězu linie odkazuje na neexistující prvek nebo ho má dvakrát.',
       );
       const key = `${bl.area}.${bl.line}`;
       ref(!lineAddr.has(key), path, `Linie ${key} je v projektu dvakrát.`);

@@ -20,3 +20,7 @@
 - `v9-routes.project.json` – týž projekt ve verzi 9 s druhým podlažím, dvěma navazujícími drážkami,
   stoupačkou, odděleným žlabem a kabelem s průchozím uzlem; migrace v9 → v10 (pojmenované trasy
   T1/T2/S1, volba tras u kabelu).
+- `v10-bus-line.project.json` – projekt z `v9-routes` ve verzi 10 s linií KNX 1.1 a jedním účastníkem;
+  migrace v10 → v11 (ruční pořadí řetězu linie, M4b).
+- `v11-cable.project.json` – týž projekt ve verzi 11 (linie s automatickým pořadím, vodič se zvolenou
+  trasou); migrace v11 → v12 (body zalomení volného vodiče, M4b).

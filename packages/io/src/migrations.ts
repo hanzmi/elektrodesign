@@ -218,6 +218,28 @@ export const migrations: Readonly<Record<number, Migration>> = {
     }
     return { ...raw, schemaVersion: 10, routes, routeEdges, cables };
   },
+  /** v11: ruční pořadí řetězu kabelu linie KNX (M4b); stávající linie zůstávají automaticky. */
+  10: (raw) => ({
+    ...raw,
+    schemaVersion: 11,
+    busLines: Object.fromEntries(
+      Object.entries((raw['busLines'] ?? {}) as Record<string, Raw>).map(([k, l]) => [
+        k,
+        { ...l, order: null },
+      ]),
+    ),
+  }),
+  /** v12: body zalomení volného vodiče (M4b); stávající vodiče jsou bez zalomení. */
+  11: (raw) => ({
+    ...raw,
+    schemaVersion: 12,
+    cables: Object.fromEntries(
+      Object.entries((raw['cables'] ?? {}) as Record<string, Raw>).map(([k, c]) => [
+        k,
+        { ...c, bends: [] },
+      ]),
+    ),
+  }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

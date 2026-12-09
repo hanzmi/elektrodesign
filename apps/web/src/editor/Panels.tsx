@@ -1,4 +1,5 @@
 import {
+  type CableKind,
   type Id,
   type OpeningKind,
   ROUTE_LAYINGS,
@@ -43,6 +44,10 @@ import { SlidingPanelsEditor } from './SlidingPanels';
 import { AssemblyProperties, DeviceProperties, MultiDeviceProperties } from './DeviceProperties';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { RouteProperties } from './RouteProperties';
+import { CableProperties } from './CableSection';
+import { deviceCaption } from './ConnectPopover';
+import { useCircuitLabels } from './circuit-labels';
+import { useCatalog } from '../catalog';
 import { worldToLocal } from './view';
 
 const TOOLS: { tool: Tool; key: string }[] = [
@@ -483,12 +488,29 @@ const ROOM_TYPES: RoomType[] = [
   'other',
 ];
 
+function SelectedCable(props: { id: Id; kind: CableKind }) {
+  const { t } = useTranslation();
+  const p = useProjectStore((s) => s.project);
+  const { byCode } = useCatalog();
+  const labels = useCircuitLabels();
+  const what = deviceCaption(p, props.id, byCode, labels);
+  return (
+    <CableProperties
+      deviceId={props.id}
+      kind={props.kind}
+      title={t(props.kind === 'bus' ? 'cable.selectedBus' : 'cable.selected', { what })}
+    />
+  );
+}
+
 export function PropertiesPanel() {
   const { t } = useTranslation();
   const { project, selection, dispatch, floorId, multi } = useProjectStore();
   if (multi.length > 0) return <MultiDeviceProperties />;
   if (selection?.kind === 'device') return <DeviceProperties id={selection.id} />;
   if (selection?.kind === 'assembly') return <AssemblyProperties id={selection.id} />;
+  if (selection?.kind === 'cable')
+    return <SelectedCable id={selection.id} kind={selection.cable} />;
   if (selection?.kind === 'routeNode' || selection?.kind === 'routeEdge')
     return <RouteProperties kind={selection.kind} id={selection.id} />;
   if (!selection) {
