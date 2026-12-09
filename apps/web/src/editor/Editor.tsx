@@ -118,12 +118,14 @@ const SNAP_PX = 10;
 /** Náhled sloučení do rámečku nad kopií modelu: pevné id nového rámečku. */
 const GHOST_CTX: CommandContext = { ids: { next: () => 'ghost-frame' as Id }, actor: 'user' };
 /** Co jde v kterém nástroji vybrat kliknutím (bez nástroje cokoli). */
-type PickKind = 'wall' | 'opening' | 'room' | 'device' | 'assembly' | 'routeEdge' | 'riser';
+type PickKind =
+  'wall' | 'opening' | 'room' | 'device' | 'assembly' | 'cable' | 'routeEdge' | 'riser';
 const TOOL_PICKS: Partial<Record<Tool, PickKind[]>> = {
   wall: ['wall'],
   opening: ['opening'],
   room: ['room'],
-  device: ['device', 'assembly'],
+  // s nástrojem Prvek jdou vybírat i vodiče a otevřít „Připojit k“ – prvky se tak hned propojí
+  device: ['device', 'assembly', 'cable'],
   route: ['routeEdge'],
   riser: ['riser'],
 };
@@ -862,6 +864,8 @@ export function Editor(props: {
         return;
       }
       case 'device':
+        // při výběru cíle pro „Připojit k“ klik vedle nic nevkládá
+        if (pick) return;
         placeAt(ptr.local, settings.deviceCode, e.evt.altKey);
         return;
       case 'route': {
@@ -925,7 +929,9 @@ export function Editor(props: {
 
   // okno „Připojit k“ v rohu plátna, aby nezakrývalo prvky, na které se v něm klepe
   const showPopover =
-    tool === 'select' && !!connectFor && deviceViews.some((x) => x.device.id === connectFor);
+    (tool === 'select' || tool === 'device') &&
+    !!connectFor &&
+    deviceViews.some((x) => x.device.id === connectFor);
 
   const status = `${t('plan.stats', {
     walls: plan.walls.length,
@@ -1191,7 +1197,7 @@ export function Editor(props: {
                 cables={proposal ? undefined : cables.byKey}
                 floorId={floorId}
                 colorOf={proposal ? undefined : colorOf}
-                selectable={selectable && !proposal}
+                selectable={picks('cable') && !proposal}
                 selectedCable={
                   selection?.kind === 'cable'
                     ? { deviceId: selection.id, kind: selection.cable }
@@ -1275,15 +1281,17 @@ export function Editor(props: {
                     draggable={picks('device') && !v.device.locked}
                     onClick={(e) => {
                       if (!picks('device')) return;
+                      if (pick) {
+                        // výběr cíle pro „Připojit k“ / ovládání – i se zapnutým nástrojem Prvek
+                        e.cancelBubble = true;
+                        pickTarget(v.device.id);
+                        return;
+                      }
                       if (!selectable) {
                         pickClick(e, { kind: 'device', id: v.device.id });
                         return;
                       }
                       e.cancelBubble = true;
-                      if (pick) {
-                        pickTarget(v.device.id);
-                        return;
-                      }
                       if (e.evt.shiftKey) {
                         // přidání do výběru pro rámeček (i dosud vybraný prvek)
                         const cur = selection?.kind === 'device' ? selection.id : null;
