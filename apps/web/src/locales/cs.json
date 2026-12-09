@@ -619,7 +619,29 @@
     "manual": "ručně umístěno",
     "unpin": "Vrátit automatickému rozložení",
     "open": "Otevřít v pohledu Rozvaděč",
-    "addMore": "Přidat další přístroj"
+    "addMore": "Přidat další přístroj",
+    "sub_front": "Čelní pohled",
+    "sub_schema": "Schéma",
+    "sub_circuits": "Obvody"
+  },
+  "sld": {
+    "supply": "Přívod",
+    "supplyFrom": "z {{from}}"
+  },
+  "circuits": {
+    "none": "Rozvaděč zatím nemá jistič ani KNX aktor.",
+    "circuit": "Obvod",
+    "protection": "Jištění",
+    "rcd": "Chránič",
+    "phase": "Fáze",
+    "cable": "Kabel",
+    "length": "Délka",
+    "rooms": "Místnosti",
+    "devices": "Prvků",
+    "reserve": "rezerva",
+    "power": "Příkon (W)",
+    "powerMissing": "{{n}} prvků nemá příkon v katalogu",
+    "ib": "Ib (A)"
   },
   "panelDevice": {
     "kind": {

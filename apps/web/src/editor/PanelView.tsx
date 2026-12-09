@@ -22,6 +22,10 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
+import { CircuitTableView, PanelSchema } from './PanelDiagram';
+
+type SubView = 'front' | 'schema' | 'circuits';
+const SUB_VIEWS: SubView[] = ['front', 'schema', 'circuits'];
 
 /** Měřítko čelního pohledu: px na modul (17,5 mm) a výška řady. */
 const MOD = 36;
@@ -55,6 +59,7 @@ export function PanelView() {
   );
   const panel = (panelViewId && p.panels[panelViewId]) || panels[0] || null;
   const [selected, setSelected] = useState<Id | null>(null);
+  const [sub, setSub] = useState<SubView>('front');
 
   if (!panel)
     return (
@@ -190,40 +195,67 @@ export function PanelView() {
         {sel && sel.panelId === panel.id && <DeviceDetail pd={sel} />}
       </aside>
       <section className="panel-view-main">
-        <p className="meta" data-testid="panel-usage">
-          {e.rows === null || e.modulesPerRow === null
-            ? t('panelView.usageNoEnclosure', { rows: preview.rows, perRow: preview.modulesPerRow })
-            : t('panelView.usage', { used, total: rows * perRow, free: rows * perRow - used })}
-        </p>
-        <Issues
-          issues={preview.issues}
-          panelId={panel.id}
-          labelOf={(id) => p.panelDevices[id as Id]?.label ?? '?'}
-        />
-        <Front
-          rows={rows}
-          perRow={perRow}
-          devices={placed}
-          selected={selected}
-          onSelect={setSelected}
-          onMove={(id, row, index) => dispatch(movePanelDevice({ id, row, index }))}
-        />
-        {unplaced.length > 0 && (
-          <div className="panel-unplaced" data-testid="panel-unplaced">
-            <h4>{t('panelView.unplaced')}</h4>
-            <p className="hint">{t('panelView.unplacedHint')}</p>
-            <div className="row">
-              {unplaced.map((d) => (
-                <button
-                  key={d.id}
-                  className={selected === d.id ? 'active' : ''}
-                  onClick={() => setSelected(d.id)}
-                >
-                  {d.label || '?'}
-                </button>
-              ))}
-            </div>
-          </div>
+        <div className="panel-subtabs" role="tablist">
+          {SUB_VIEWS.map((v) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={sub === v}
+              data-testid={`panel-sub-${v}`}
+              className={sub === v ? 'active' : ''}
+              onClick={() => setSub(v)}
+            >
+              {t(`panelView.sub_${v}`)}
+            </button>
+          ))}
+        </div>
+        {sub === 'schema' && (
+          <PanelSchema panelId={panel.id} selected={selected} onSelect={setSelected} />
+        )}
+        {sub === 'circuits' && (
+          <CircuitTableView panelId={panel.id} selected={selected} onSelect={setSelected} />
+        )}
+        {sub === 'front' && (
+          <>
+            <p className="meta" data-testid="panel-usage">
+              {e.rows === null || e.modulesPerRow === null
+                ? t('panelView.usageNoEnclosure', {
+                    rows: preview.rows,
+                    perRow: preview.modulesPerRow,
+                  })
+                : t('panelView.usage', { used, total: rows * perRow, free: rows * perRow - used })}
+            </p>
+            <Issues
+              issues={preview.issues}
+              panelId={panel.id}
+              labelOf={(id) => p.panelDevices[id as Id]?.label ?? '?'}
+            />
+            <Front
+              rows={rows}
+              perRow={perRow}
+              devices={placed}
+              selected={selected}
+              onSelect={setSelected}
+              onMove={(id, row, index) => dispatch(movePanelDevice({ id, row, index }))}
+            />
+            {unplaced.length > 0 && (
+              <div className="panel-unplaced" data-testid="panel-unplaced">
+                <h4>{t('panelView.unplaced')}</h4>
+                <p className="hint">{t('panelView.unplacedHint')}</p>
+                <div className="row">
+                  {unplaced.map((d) => (
+                    <button
+                      key={d.id}
+                      className={selected === d.id ? 'active' : ''}
+                      onClick={() => setSelected(d.id)}
+                    >
+                      {d.label || '?'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
     </div>

@@ -1815,3 +1815,94 @@ button.linklike.ctl {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Pohled Rozvaděč – podzáložky, schéma, obvody (M5b) */
+.panel-subtabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2, #e5e7eb);
+}
+.panel-subtabs button {
+  border: none;
+  background: none;
+  padding: 6px 12px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.panel-subtabs button.active {
+  border-bottom-color: var(--colorBrandForeground1, #0f6cbd);
+  font-weight: 600;
+}
+.panel-sld {
+  display: block;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+.sld-bus {
+  stroke: #0f172a;
+  stroke-width: 4;
+}
+.sld-wire {
+  stroke: #0f172a;
+  stroke-width: 1.5;
+  fill: none;
+}
+.sld-sym {
+  cursor: pointer;
+}
+.sld-sym path,
+.sld-sym line,
+.sld-sym rect:not(.sld-hit),
+.sld-sym ellipse,
+.sld-out path {
+  stroke: #0f172a;
+  stroke-width: 1.5;
+  fill: #fff;
+}
+.sld-sym .sld-hit {
+  fill: transparent;
+  stroke: none;
+}
+.sld-sym.selected .sld-hit {
+  fill: #dbeafe;
+  stroke: #2563eb;
+}
+.sld-label,
+.sld-meta,
+.sld-in {
+  font-size: 11px;
+  fill: #0f172a;
+}
+.sld-label {
+  font-weight: 600;
+}
+.sld-meta {
+  fill: #475569;
+}
+.sld-in {
+  text-anchor: middle;
+  font-size: 9px;
+}
+.circuit-table {
+  border-collapse: collapse;
+  font-size: 13px;
+  background: #fff;
+}
+.circuit-table th,
+.circuit-table td {
+  border: 1px solid #e2e8f0;
+  padding: 4px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+.circuit-table tbody tr {
+  cursor: pointer;
+}
+.circuit-table tbody tr:hover {
+  background: #f8fafc;
+}
+.circuit-table tr.selected {
+  background: #dbeafe;
+}
