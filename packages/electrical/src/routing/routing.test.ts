@@ -27,8 +27,9 @@ import { describe, expect, it } from 'vitest';
 import { setCableFree, setCableLocked, setCableReserves, setCableRoutes } from '../cable-commands';
 import { addPanelDevice, connectDevice, createPanel } from '../connection-commands';
 import { billOfMaterials } from '../bom';
-import { addBusLine, setBusMember } from '../wiring-commands';
+import { addBusLine, setBusMember, setRuleOverride } from '../wiring-commands';
 import {
+  busLineLengths,
   cableTable,
   defaultCableType,
   inVerticalZone,
@@ -579,5 +580,55 @@ describe('výchozí kabel a váhy', () => {
     expect(w.wallCrossingMm).toBe(1234);
     expect(w.occupancyPct).toBe(0.5);
     expect(w.outsideZoneFactor).toBe(base.outsideZoneFactor);
+  });
+});
+
+describe('délky linie KNX TP1 (M4b C11)', () => {
+  it('celková délka, od zdroje k nejvzdálenějšímu a mezi zařízeními po řetězu', () => {
+    const s = build();
+    const [r] = busLineLengths(s.p, opts);
+    const b1 = bus(s, 'B1').lengthMm!;
+    const b2 = bus(s, 'B2').lengthMm!;
+    expect(r).toMatchObject({
+      totalMm: b1 + b2,
+      supplyMaxMm: b1 + b2,
+      deviceMaxMm: b2,
+      unrouted: 0,
+      limits: { segmentMaxM: 1000, supplyToDeviceMaxM: 350, deviceToDeviceMaxM: 700 },
+      issues: [],
+    });
+  });
+
+  it('překročené limity z přepisu parametrů jsou nálezy', () => {
+    const s = build();
+    s.run(setRuleOverride({ ruleId: 'KNX.TP1_LENGTHS', key: 'segmentMaxM', value: 0.001 }));
+    s.run(setRuleOverride({ ruleId: 'KNX.TP1_LENGTHS', key: 'supplyToDeviceMaxM', value: 0.001 }));
+    s.run(setRuleOverride({ ruleId: 'KNX.TP1_LENGTHS', key: 'deviceToDeviceMaxM', value: 0.001 }));
+    expect(busLineLengths(s.p, opts)[0]!.issues).toEqual([
+      'segmentTooLong',
+      'supplyTooFar',
+      'devicesTooFar',
+    ]);
+  });
+
+  it('kabel bez trasy: délka neznámá, počítá se ze známých', () => {
+    const s = build();
+    s.run(
+      addRoutePath({
+        floorId: s.floorOf(1),
+        laying: 'floorConduit',
+        zMm: 0,
+        points: [
+          { x: 1000, y: 2000 },
+          { x: 2000, y: 2000 },
+        ],
+      }),
+    );
+    const iso = Object.values(s.p.routes).find((r) => r.label === 'T3')!;
+    s.run(setCableRoutes({ deviceId: s.k('B2'), kind: 'bus', viaRoutes: [iso.id] }));
+    expect(bus(s, 'B2').lengthMm).toBeNull();
+    const r = busLineLengths(s.p, opts)[0]!;
+    expect(r).toMatchObject({ unrouted: 1, totalMm: bus(s, 'B1').lengthMm, deviceMaxMm: null });
+    expect(r.issues).toEqual(['lengthUnknown']);
   });
 });
