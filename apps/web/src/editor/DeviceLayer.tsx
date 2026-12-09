@@ -10,6 +10,7 @@ export const SYMBOL_MM = 240;
 const INK = '#1d2939';
 const PENDING = '#dc6803';
 const SELECTED = '#175cd3';
+const INVALID = '#d92d20';
 
 /**
  * Zjednodušená značka podle kategorie (vlastní kresba ve stylu IEC 60617, M2 Q3).
@@ -257,10 +258,18 @@ export function DeviceShape(props: {
   /** Konec tažení; altKey = bez slučování do rámečku. */
   onDragEnd: (local: Point, altKey: boolean) => void;
   ghost?: boolean;
+  /** Náhled na místě, kam prvek nejde vložit (nástěnný prvek mimo stěnu). */
+  invalid?: boolean;
 }) {
   const { device, pose, item } = props.view;
   const centered = pose.wallId === null;
-  const color = props.selected ? SELECTED : device.review === 'pending' ? PENDING : INK;
+  const color = props.invalid
+    ? INVALID
+    : props.selected
+      ? SELECTED
+      : device.review === 'pending'
+        ? PENDING
+        : INK;
   const S = SYMBOL_MM;
   const labelAt = labelAnchor(props.view);
   const recessed = !centered && isRecessed(symbolOf(item));
@@ -268,7 +277,7 @@ export function DeviceShape(props: {
     <Group
       x={pose.x}
       y={pose.y}
-      opacity={props.ghost ? 0.5 : 1}
+      opacity={props.ghost ? (props.invalid ? 0.8 : 0.6) : 1}
       draggable={props.draggable}
       listening={!props.ghost}
       onClick={props.onClick}

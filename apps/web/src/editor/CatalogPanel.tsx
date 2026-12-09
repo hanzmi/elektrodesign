@@ -38,6 +38,13 @@ const CATEGORY_ICONS: Record<string, ReactElement> = {
   other: <BoxRegular />,
 };
 
+/** Průhledný obrázek tažení (1×1 px), aby nezakrýval náhled značky v půdorysu. */
+const EMPTY_DRAG_IMAGE = (() => {
+  const img = new Image();
+  img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  return img;
+})();
+
 /** Kolik chyb importu CSV ukázat (zbytek jen počtem). */
 const MAX_ERRORS_SHOWN = 5;
 
@@ -162,9 +169,8 @@ export function CatalogPanel() {
                 e.dataTransfer.setData(DEVICE_DRAG_TYPE, i.code);
                 e.dataTransfer.effectAllowed = 'copy';
                 catalogDrag.code = i.code;
-                // místo celé dlaždice táhneme jen ikonu; v půdorysu se ukáže skutečná značka
-                const icon = e.currentTarget.querySelector('.catalog-icon');
-                if (icon) e.dataTransfer.setDragImage(icon, 18, 18);
+                // prohlížeč netáhne žádný obrázek – v půdorysu je vidět skutečná značka prvku
+                e.dataTransfer.setDragImage(EMPTY_DRAG_IMAGE, 0, 0);
               }}
               onDragEnd={() => {
                 catalogDrag.code = null;

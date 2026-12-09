@@ -187,6 +187,12 @@ export function Editor(props: {
   const setCommandError = (message: string) => useProjectStore.setState({ commandError: message });
   /** Náhled prvku pod kurzorem s nástrojem Prvek (při sloučení celý budoucí rámeček). */
   const [ghost, setGhost] = useState<DeviceView[] | null>(null);
+  /** Náhled ukazuje místo, kam prvek nejde (nástěnný prvek daleko od stěny). */
+  const [ghostInvalid, setGhostInvalid] = useState(false);
+  const showGhost = (g: { views: DeviceView[]; invalid: boolean } | null) => {
+    setGhost(g?.views ?? null);
+    setGhostInvalid(g?.invalid ?? false);
+  };
   /** Rozpracovaný posun stěny tažením (kolmo k ose, mm). */
   const [dragWall, setDragWall] = useState<{ id: Id; start: Point; offsetMm: number } | null>(null);
   // náhled posunu: stejný příkaz nad kopií modelu (bez zápisu do historie)
@@ -390,11 +396,23 @@ export function Editor(props: {
    * Náhled prvku tak, jak bude ve výkresu (značka, přichycení ke stěně, rámeček) – pro nástroj
    * Prvek i pro přetahování z katalogu.
    */
-  const ghostAt = (local: Point, code: string | null, noJoin: boolean): DeviceView[] | null => {
+  const ghostAt = (
+    local: Point,
+    code: string | null,
+    noJoin: boolean,
+  ): { views: DeviceView[]; invalid: boolean } | null => {
     const item = code ? byCode.get(code) : undefined;
     if (!floorId || !item) return null;
-    const prop = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
-    if (!prop.ok) return null;
+    const found = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
+    if (!found.ok && found.reason !== 'noWall') return null;
+    // mimo stěnu: značka u kurzoru červeně – je vidět, jak bude vypadat, a že ji je třeba ke stěně
+    const prop = found.ok
+      ? found
+      : {
+          placement: { kind: 'free' as const, x: local.x, y: local.y, rotationDeg: 0 },
+          mounting: item.mounting,
+          heightMm: null,
+        };
     const device = {
       id: GHOST_ID,
       origin: 'manual' as const,
@@ -410,7 +428,7 @@ export function Editor(props: {
       review: null,
     };
     let pv: Project = { ...project, devices: { ...project.devices, [GHOST_ID]: device } };
-    const join = noJoin ? null : frameJoinAt(item, prop.placement);
+    const join = noJoin || !found.ok ? null : frameJoinAt(item, prop.placement);
     if (isOk(join)) {
       try {
         pv = execute(pv, joinCommand(GHOST_ID, join), GHOST_CTX).state;
@@ -421,7 +439,11 @@ export function Editor(props: {
     const views = floorDeviceViews(pv, floorId, byCode);
     const g = views.find((v) => v.device.id === GHOST_ID);
     const frameId = g?.frame?.assembly.id;
-    return g ? (frameId ? views.filter((v) => v.frame?.assembly.id === frameId) : [g]) : null;
+    if (!g) return null;
+    return {
+      views: frameId ? views.filter((v) => v.frame?.assembly.id === frameId) : [g],
+      invalid: !found.ok,
+    };
   };
 
   /**
@@ -769,7 +791,7 @@ export function Editor(props: {
     setSnap(s);
     setCursor(s.point);
     if (tool === 'device' && floorId) {
-      setGhost(ghostAt(ptr.local, settings.deviceCode, e?.evt.altKey ?? false));
+      showGhost(ghostAt(ptr.local, settings.deviceCode, e?.evt.altKey ?? false));
     } else if (ghost) setGhost(null);
   };
 
@@ -955,6 +977,7 @@ export function Editor(props: {
       data-ox={view.x}
       data-oy={view.y}
       data-ghost={ghost?.length ?? 0}
+      data-ghost-invalid={ghostInvalid}
       onContextMenu={(e) => e.preventDefault()}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) return;
@@ -962,7 +985,7 @@ export function Editor(props: {
         // během tažení prohlížeč data nevydá; kód drží katalog od začátku tažení
         stageRef.current?.setPointersPositions(e.nativeEvent);
         const ptr = pointer();
-        setGhost(ptr ? ghostAt(ptr.local, catalogDrag.code, e.altKey) : null);
+        showGhost(ptr ? ghostAt(ptr.local, catalogDrag.code, e.altKey) : null);
       }}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setGhost(null);
@@ -1317,6 +1340,7 @@ export function Editor(props: {
                 heightText={null}
                 draggable={false}
                 ghost
+                invalid={ghostInvalid}
                 onClick={() => undefined}
                 onDragEnd={() => undefined}
               />
