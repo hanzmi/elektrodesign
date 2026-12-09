@@ -1271,12 +1271,11 @@ button.linklike.ctl {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 52px;
+  height: 52px;
   border-radius: var(--borderRadiusMedium);
-  background: var(--colorNeutralBackground3);
-  color: var(--colorBrandForeground1);
-  font-size: 22px;
+  background: var(--colorNeutralBackground1);
+  pointer-events: none;
 }
 .app .catalog-list .catalog-name {
   font-size: 12px;

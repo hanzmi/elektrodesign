@@ -26,6 +26,28 @@ test.describe('prvky z katalogu (M2)', () => {
     await room(page);
   });
 
+  test('přetažení z katalogu: nad půdorysem je vidět značka jako ve výkresu', async ({ page }) => {
+    const tile = page.locator('[data-testid="catalog-item"][data-code="GEN-ZAS-1"]');
+    const editor = page.getByTestId('editor');
+    const p = await screen(page, 2000, 120);
+    const dt = await page.evaluateHandle(() => new DataTransfer());
+    await tile.dispatchEvent('dragstart', { dataTransfer: dt });
+    // uprostřed místnosti daleko od stěny: značka je vidět, ale červeně (sem nejde)
+    const mid = await screen(page, 2000, 1500);
+    await editor.dispatchEvent('dragover', { dataTransfer: dt, clientX: mid.x, clientY: mid.y });
+    await expect(editor).toHaveAttribute('data-ghost', '1');
+    await expect(editor).toHaveAttribute('data-ghost-invalid', 'true');
+    await editor.dispatchEvent('dragover', { dataTransfer: dt, clientX: p.x, clientY: p.y });
+    // náhled značky přichycené ke stěně, ještě nic nevloženo
+    await expect(editor).toHaveAttribute('data-ghost', '1');
+    await expect(editor).toHaveAttribute('data-ghost-invalid', 'false');
+    await expect(page.getByTestId('plan-stats')).toContainText('Prvky: 0');
+    await editor.dispatchEvent('drop', { dataTransfer: dt, clientX: p.x, clientY: p.y });
+    await tile.dispatchEvent('dragend', { dataTransfer: dt });
+    await expect(page.getByTestId('plan-stats')).toContainText('Prvky: 1');
+    await expect(editor).toHaveAttribute('data-ghost', '0');
+  });
+
   test('C3/C4/C5/C9: zásuvky na líc, světlo na strop, rámeček a zpět', async ({ page }) => {
     await page.getByTestId('catalog-search').fill('jednonásobná');
     await pickItem(page, 'GEN-ZAS-1');

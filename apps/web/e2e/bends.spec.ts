@@ -22,7 +22,7 @@ async function centers(page: Page, sel: { testid?: string; name?: string }) {
         };
       }
     ).Konva;
-    const stage = K.stages[0]!;
+    const stage = K.stages.find((st) => st.container().closest('[data-testid="editor"]'))!;
     const box = stage.container().getBoundingClientRect();
     return stage
       .find((n) => (s.testid ? n.getAttr('data-testid') === s.testid : n.hasName(s.name!)))
@@ -47,7 +47,7 @@ async function hitName(page: Page, at: { x: number; y: number }) {
           };
         }
       ).Konva;
-      const stage = K.stages[0]!;
+      const stage = K.stages.find((st) => st.container().closest('[data-testid="editor"]'))!;
       const box = stage.container().getBoundingClientRect();
       return stage.getIntersection({ x: x! - box.left, y: y! - box.top })?.name() ?? null;
     },
@@ -70,7 +70,7 @@ async function along(page: Page, name: string, t: number) {
           };
         }
       ).Konva;
-      const stage = K.stages[0]!;
+      const stage = K.stages.find((st) => st.container().closest('[data-testid="editor"]'))!;
       const box = stage.container().getBoundingClientRect();
       return stage.find(`.${n as string}`).map((l) => {
         const [x1, y1, x2, y2] = l.points() as [number, number, number, number];
@@ -155,6 +155,33 @@ test.describe('zalamování vodičů a tras kuličkami (M4b)', () => {
     await expect(page.getByTestId('cable-bends')).toHaveCount(0);
     await page.getByTestId('cable-to-routes').click();
     await expect(page.getByTestId('cable-length-power')).toContainText('bez trasy');
+  });
+
+  test('se zapnutým nástrojem Prvek jde vybrat a zalomit vodič i otevřít Připojit k', async ({
+    page,
+  }) => {
+    await setup(page);
+    // položka z katalogu zapne nástroj Prvek (jako po vkládání prvků)
+    await page.locator('[data-testid="catalog-item"][data-code="GEN-ZAS-1"]').click();
+    await expect(page.getByRole('button', { name: 'Prvek', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const lines = await centers(page, { testid: 'link-line' });
+    await expect.poll(() => hitName(page, lines[0]!)).not.toBeNull();
+    await page.mouse.click(lines[0]!.x, lines[0]!.y);
+    await expect(page.getByTestId('cable-properties')).toBeVisible();
+    const mids = await centers(page, { name: 'cable-bend-mid' });
+    await drag(page, mids[0]!, await screen(page, 1500, 2000));
+    await expect(page.getByTestId('cable-bends')).toContainText('1 bod zalomení');
+
+    // klik na prvek ho vybere a okno Připojit k je vidět (nástroj zůstává zapnutý)
+    await page.keyboard.press('Escape');
+    await page.locator('[data-testid="catalog-item"][data-code="GEN-ZAS-1"]').click();
+    await clickMm(page, 600, 150);
+    await page.getByTestId('device-connect').click();
+    await expect(page.getByTestId('connect-popover')).toBeVisible();
+    await expect(page.getByTestId('plan-stats')).toContainText('Prvky: 3');
   });
 
   test('trasa: kulička uprostřed úseku přidá uzel', async ({ page }) => {

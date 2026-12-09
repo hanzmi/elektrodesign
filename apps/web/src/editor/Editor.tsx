@@ -90,7 +90,7 @@ import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
 import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
-import { DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
+import { DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { type Selection, type Tool, useProjectStore, userCtx } from '../store';
 import {
   type DeviceView,
@@ -118,12 +118,14 @@ const SNAP_PX = 10;
 /** Náhled sloučení do rámečku nad kopií modelu: pevné id nového rámečku. */
 const GHOST_CTX: CommandContext = { ids: { next: () => 'ghost-frame' as Id }, actor: 'user' };
 /** Co jde v kterém nástroji vybrat kliknutím (bez nástroje cokoli). */
-type PickKind = 'wall' | 'opening' | 'room' | 'device' | 'assembly' | 'routeEdge' | 'riser';
+type PickKind =
+  'wall' | 'opening' | 'room' | 'device' | 'assembly' | 'cable' | 'routeEdge' | 'riser';
 const TOOL_PICKS: Partial<Record<Tool, PickKind[]>> = {
   wall: ['wall'],
   opening: ['opening'],
   room: ['room'],
-  device: ['device', 'assembly'],
+  // s nástrojem Prvek jdou vybírat i vodiče a otevřít „Připojit k“ – prvky se tak hned propojí
+  device: ['device', 'assembly', 'cable'],
   route: ['routeEdge'],
   riser: ['riser'],
 };
@@ -185,6 +187,12 @@ export function Editor(props: {
   const setCommandError = (message: string) => useProjectStore.setState({ commandError: message });
   /** Náhled prvku pod kurzorem s nástrojem Prvek (při sloučení celý budoucí rámeček). */
   const [ghost, setGhost] = useState<DeviceView[] | null>(null);
+  /** Náhled ukazuje místo, kam prvek nejde (nástěnný prvek daleko od stěny). */
+  const [ghostInvalid, setGhostInvalid] = useState(false);
+  const showGhost = (g: { views: DeviceView[]; invalid: boolean } | null) => {
+    setGhost(g?.views ?? null);
+    setGhostInvalid(g?.invalid ?? false);
+  };
   /** Rozpracovaný posun stěny tažením (kolmo k ose, mm). */
   const [dragWall, setDragWall] = useState<{ id: Id; start: Point; offsetMm: number } | null>(null);
   // náhled posunu: stejný příkaz nad kopií modelu (bez zápisu do historie)
@@ -382,6 +390,60 @@ export function Editor(props: {
     }
     dispatch(placeDevice(place));
     noteSeries(join);
+  };
+
+  /**
+   * Náhled prvku tak, jak bude ve výkresu (značka, přichycení ke stěně, rámeček) – pro nástroj
+   * Prvek i pro přetahování z katalogu.
+   */
+  const ghostAt = (
+    local: Point,
+    code: string | null,
+    noJoin: boolean,
+  ): { views: DeviceView[]; invalid: boolean } | null => {
+    const item = code ? byCode.get(code) : undefined;
+    if (!floorId || !item) return null;
+    const found = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
+    if (!found.ok && found.reason !== 'noWall') return null;
+    // mimo stěnu: značka u kurzoru červeně – je vidět, jak bude vypadat, a že ji je třeba ke stěně
+    const prop = found.ok
+      ? found
+      : {
+          placement: { kind: 'free' as const, x: local.x, y: local.y, rotationDeg: 0 },
+          mounting: item.mounting,
+          heightMm: null,
+        };
+    const device = {
+      id: GHOST_ID,
+      origin: 'manual' as const,
+      locked: false,
+      floorId,
+      catalogCode: item.code,
+      placement: prop.placement,
+      mounting: prop.mounting,
+      heightMm: prop.heightMm,
+      label: '',
+      confidence: null,
+      reason: null,
+      review: null,
+    };
+    let pv: Project = { ...project, devices: { ...project.devices, [GHOST_ID]: device } };
+    const join = noJoin || !found.ok ? null : frameJoinAt(item, prop.placement);
+    if (isOk(join)) {
+      try {
+        pv = execute(pv, joinCommand(GHOST_ID, join), GHOST_CTX).state;
+      } catch {
+        // plný rámeček: náhled samostatného prvku, chybu ukáže až vložení
+      }
+    }
+    const views = floorDeviceViews(pv, floorId, byCode);
+    const g = views.find((v) => v.device.id === GHOST_ID);
+    const frameId = g?.frame?.assembly.id;
+    if (!g) return null;
+    return {
+      views: frameId ? views.filter((v) => v.frame?.assembly.id === frameId) : [g],
+      invalid: !found.ok,
+    };
   };
 
   /**
@@ -729,41 +791,7 @@ export function Editor(props: {
     setSnap(s);
     setCursor(s.point);
     if (tool === 'device' && floorId) {
-      const item = settings.deviceCode ? byCode.get(settings.deviceCode) : undefined;
-      const prop = item
-        ? proposeDevicePlacement(project, floorId, item, ptr.local, deviceTolMm)
-        : null;
-      if (item && prop?.ok) {
-        const device = {
-          id: GHOST_ID,
-          origin: 'manual' as const,
-          locked: false,
-          floorId,
-          catalogCode: item.code,
-          placement: prop.placement,
-          mounting: prop.mounting,
-          heightMm: prop.heightMm,
-          label: '',
-          confidence: null,
-          reason: null,
-          review: null,
-        };
-        let pv: Project = { ...project, devices: { ...project.devices, [GHOST_ID]: device } };
-        const join = e?.evt.altKey ? null : frameJoinAt(item, prop.placement);
-        if (isOk(join)) {
-          try {
-            pv = execute(pv, joinCommand(GHOST_ID, join), GHOST_CTX).state;
-          } catch {
-            // plný rámeček: náhled samostatného prvku, chybu ukáže až vložení
-          }
-        }
-        const views = floorDeviceViews(pv, floorId, byCode);
-        const g = views.find((v) => v.device.id === GHOST_ID);
-        const frameId = g?.frame?.assembly.id;
-        setGhost(
-          g ? (frameId ? views.filter((v) => v.frame?.assembly.id === frameId) : [g]) : null,
-        );
-      } else setGhost(null);
+      showGhost(ghostAt(ptr.local, settings.deviceCode, e?.evt.altKey ?? false));
     } else if (ghost) setGhost(null);
   };
 
@@ -858,6 +886,8 @@ export function Editor(props: {
         return;
       }
       case 'device':
+        // při výběru cíle pro „Připojit k“ klik vedle nic nevkládá
+        if (pick) return;
         placeAt(ptr.local, settings.deviceCode, e.evt.altKey);
         return;
       case 'route': {
@@ -921,7 +951,9 @@ export function Editor(props: {
 
   // okno „Připojit k“ v rohu plátna, aby nezakrývalo prvky, na které se v něm klepe
   const showPopover =
-    tool === 'select' && !!connectFor && deviceViews.some((x) => x.device.id === connectFor);
+    (tool === 'select' || tool === 'device') &&
+    !!connectFor &&
+    deviceViews.some((x) => x.device.id === connectFor);
 
   const status = `${t('plan.stats', {
     walls: plan.walls.length,
@@ -944,12 +976,23 @@ export function Editor(props: {
       data-scale={view.scale}
       data-ox={view.x}
       data-oy={view.y}
+      data-ghost={ghost?.length ?? 0}
+      data-ghost-invalid={ghostInvalid}
       onContextMenu={(e) => e.preventDefault()}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) e.preventDefault();
+        if (!e.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) return;
+        e.preventDefault();
+        // během tažení prohlížeč data nevydá; kód drží katalog od začátku tažení
+        stageRef.current?.setPointersPositions(e.nativeEvent);
+        const ptr = pointer();
+        showGhost(ptr ? ghostAt(ptr.local, catalogDrag.code, e.altKey) : null);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setGhost(null);
       }}
       onDrop={(e) => {
         const code = e.dataTransfer.getData(DEVICE_DRAG_TYPE);
+        setGhost(null);
         if (!code) return;
         e.preventDefault();
         stageRef.current?.setPointersPositions(e.nativeEvent);
@@ -1177,7 +1220,7 @@ export function Editor(props: {
                 cables={proposal ? undefined : cables.byKey}
                 floorId={floorId}
                 colorOf={proposal ? undefined : colorOf}
-                selectable={selectable && !proposal}
+                selectable={picks('cable') && !proposal}
                 selectedCable={
                   selection?.kind === 'cable'
                     ? { deviceId: selection.id, kind: selection.cable }
@@ -1261,15 +1304,17 @@ export function Editor(props: {
                     draggable={picks('device') && !v.device.locked}
                     onClick={(e) => {
                       if (!picks('device')) return;
+                      if (pick) {
+                        // výběr cíle pro „Připojit k“ / ovládání – i se zapnutým nástrojem Prvek
+                        e.cancelBubble = true;
+                        pickTarget(v.device.id);
+                        return;
+                      }
                       if (!selectable) {
                         pickClick(e, { kind: 'device', id: v.device.id });
                         return;
                       }
                       e.cancelBubble = true;
-                      if (pick) {
-                        pickTarget(v.device.id);
-                        return;
-                      }
                       if (e.evt.shiftKey) {
                         // přidání do výběru pro rámeček (i dosud vybraný prvek)
                         const cur = selection?.kind === 'device' ? selection.id : null;
@@ -1285,23 +1330,22 @@ export function Editor(props: {
                   />
                 );
               })}
-            {tool === 'device' &&
-              ghost?.map((g) => (
-                <DeviceShape
-                  key={g.device.id}
-                  view={g}
-                  selected={false}
-                  px={px}
-                  showLabel={false}
-                  heightText={null}
-                  draggable={false}
-                  ghost
-                  onClick={() => undefined}
-                  onDragEnd={() => undefined}
-                />
-              ))}
-            {tool === 'device' &&
-              ghost?.[0]?.frame &&
+            {ghost?.map((g) => (
+              <DeviceShape
+                key={g.device.id}
+                view={g}
+                selected={false}
+                px={px}
+                showLabel={false}
+                heightText={null}
+                draggable={false}
+                ghost
+                invalid={ghostInvalid}
+                onClick={() => undefined}
+                onDragEnd={() => undefined}
+              />
+            ))}
+            {ghost?.[0]?.frame &&
               (() => {
                 const a = ghost[0].frame.assembly;
                 const base = resolvePlacement(project, a.placement);

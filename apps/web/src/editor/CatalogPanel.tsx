@@ -1,42 +1,21 @@
 import { CATALOG_CATEGORIES, type CatalogItem, importCatalogCsv } from '@ed/catalog';
 import { proposeBlinds, saveCatalogItems } from '@ed/geometry';
 import { Field, Input, Select } from '@fluentui/react-components';
-import {
-  BoxRegular,
-  FlashRegular,
-  GridRegular,
-  KeyboardRegular,
-  LightbulbRegular,
-  PlugConnectedRegular,
-  PowerRegular,
-  RadarRegular,
-  SearchRegular,
-  ServerRegular,
-  ToggleLeftRegular,
-  WindowRegular,
-  WindowShieldRegular,
-} from '@fluentui/react-icons';
-import { type ChangeEvent, type ReactElement, useMemo, useRef, useState } from 'react';
+import { SearchRegular } from '@fluentui/react-icons';
+import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveCatalogLibrary } from '../autosave';
-import { BLIND_MOTOR_CODE, DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
+import { BLIND_MOTOR_CODE, DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { autoCtx, useProjectStore } from '../store';
+import { CatalogSymbol } from './CatalogSymbol';
 import { Panel } from './Panel';
 
-/** Ikona dlaždice katalogu podle kategorie (jako náhledy v galerii). */
-const CATEGORY_ICONS: Record<string, ReactElement> = {
-  socket: <PlugConnectedRegular />,
-  socket400: <PowerRegular />,
-  fixedOutlet: <FlashRegular />,
-  switch: <ToggleLeftRegular />,
-  knxPushbutton: <KeyboardRegular />,
-  luminaire: <LightbulbRegular />,
-  blind: <WindowShieldRegular />,
-  windowContact: <WindowRegular />,
-  knxSensor: <RadarRegular />,
-  panel: <ServerRegular />,
-  other: <BoxRegular />,
-};
+/** Průhledný obrázek tažení (1×1 px), aby nezakrýval náhled značky v půdorysu. */
+const EMPTY_DRAG_IMAGE = (() => {
+  const img = new Image();
+  img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  return img;
+})();
 
 /** Kolik chyb importu CSV ukázat (zbytek jen počtem). */
 const MAX_ERRORS_SHOWN = 5;
@@ -161,12 +140,18 @@ export function CatalogPanel() {
               onDragStart={(e) => {
                 e.dataTransfer.setData(DEVICE_DRAG_TYPE, i.code);
                 e.dataTransfer.effectAllowed = 'copy';
+                catalogDrag.code = i.code;
+                // prohlížeč netáhne žádný obrázek – v půdorysu je vidět skutečná značka prvku
+                e.dataTransfer.setDragImage(EMPTY_DRAG_IMAGE, 0, 0);
+              }}
+              onDragEnd={() => {
+                catalogDrag.code = null;
               }}
               onClick={() => pick(i)}
               title={[i.manufacturer, i.series, i.orderCode].filter(Boolean).join(' · ')}
             >
               <span className="catalog-icon" aria-hidden>
-                {CATEGORY_ICONS[i.category] ?? <GridRegular />}
+                <CatalogSymbol item={i} />
               </span>
               <span className="catalog-name">{i.name}</span>
               <span className="catalog-meta">
