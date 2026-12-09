@@ -1,3 +1,5 @@
+import { Button } from '@fluentui/react-components';
+import { DismissRegular, FolderOpenRegular } from '@fluentui/react-icons';
 import {
   type Id,
   type ImportProfile,
@@ -133,6 +135,7 @@ interface Loaded {
  */
 export function ImportDialog(props: { onClose: () => void }) {
   const { t } = useTranslation();
+  const fileInput = useRef<HTMLInputElement>(null);
   const { project, floorId, batch, addAsset, setFloor, requestFit } = useProjectStore();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
@@ -614,16 +617,28 @@ export function ImportDialog(props: { onClose: () => void }) {
       >
         <header>
           <h3 id="import-title">{t('import.title')}</h3>
-          <button aria-label={t('import.close')} onClick={props.onClose}>
-            ×
-          </button>
+          <Button
+            appearance="subtle"
+            icon={<DismissRegular />}
+            aria-label={t('import.close')}
+            onClick={props.onClose}
+          />
         </header>
 
         <section className="import-step">
-          <label className="file">
-            {t('import.chooseFile')}
+          <div className="file">
+            <Button
+              appearance="primary"
+              icon={<FolderOpenRegular />}
+              onClick={() => fileInput.current?.click()}
+            >
+              {t('import.chooseFile')}
+            </Button>
+            <span className="meta">{loaded?.fileName ?? t('import.noFile')}</span>
             <input
+              ref={fileInput}
               type="file"
+              hidden
               accept="application/pdf,image/png,image/jpeg"
               data-testid="import-file"
               onChange={async (e) => {
@@ -631,7 +646,7 @@ export function ImportDialog(props: { onClose: () => void }) {
                 if (f) await open(new Uint8Array(await f.arrayBuffer()), f.name, 0);
               }}
             />
-          </label>
+          </div>
           {loaded && loaded.pages > 1 && (
             <label>
               {t('import.page')}{' '}

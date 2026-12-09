@@ -257,6 +257,7 @@
     "title": "Import půdorysu (PDF nebo obrázek)",
     "close": "Zavřít",
     "chooseFile": "Vybrat výkres (PDF nebo obrázek)",
+    "noFile": "Žádný soubor nevybrán",
     "page": "Stránka",
     "reading": "Načítám výkres…",
     "newProfile": "Nový profil",
