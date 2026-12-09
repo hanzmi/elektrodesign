@@ -50,6 +50,8 @@ export interface ToolSettings {
   showZones: boolean;
   /** Cílové podlaží nástroje Stoupačka; null = další podlaží (nad, jinak pod). */
   riserFloorId: Id | null;
+  /** Nástroj Trasa: prodloužit existující trasu; null = nová trasa (T1, T2…). */
+  routeTargetId: Id | null;
 }
 
 export type LinkLayer = 'power' | 'knx' | 'all' | 'off';
@@ -192,6 +194,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       showRoutes: true,
       showZones: false,
       riserFloorId: null,
+      routeTargetId: null,
     },
     connectFor: null,
     setConnectFor: (connectFor) => set({ connectFor }),

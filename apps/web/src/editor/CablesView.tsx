@@ -122,7 +122,11 @@ export function CablesView() {
                   <td className="num" data-testid="cable-length">
                     {r.lengthMm === null ? '—' : metres(r.lengthMm)}
                   </td>
-                  <td>{r.layings.map((l) => t(`laying.${l}`)).join(', ')}</td>
+                  <td>
+                    {[r.routes.join(' → '), r.layings.map((l) => t(`laying.${l}`)).join(', ')]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </td>
                   <td className="findings">
                     {r.findings
                       .filter((f) => f !== 'reservesMissing')

@@ -129,4 +129,63 @@ test.describe('kabelové trasy a kabely (M4)', () => {
       'Stoupačka 1. podlaží → 2. podlaží',
     );
   });
+
+  test('trasy mají označení, jdou přejmenovat a kabel jde vést zvolenou trasou', async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.getByRole('button', { name: 'Trasa' }).click();
+    await page.getByTestId('route-tool-height').fill('2300');
+    await page.getByTestId('route-tool-height').press('Enter');
+    // T1 pod stropem po horní stěně
+    await clickMm(page, 300, 120);
+    await clickMm(page, 3700, 120);
+    await page.keyboard.press('Enter');
+    // T2 z levého konce T1 dolů a po spodní stěně (oklika)
+    await clickMm(page, 300, 120);
+    await clickMm(page, 300, 2880);
+    await clickMm(page, 3700, 2880);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 3');
+    // prodloužení T1 přes volbu „Navázat na trasu“
+    await page.getByTestId('route-tool-target').selectOption({ label: 'T1' });
+    await clickMm(page, 3700, 120);
+    await clickMm(page, 3700, 1500);
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Výběr' }).click();
+
+    // hrana ukáže označení trasy; přejmenování a souhrn
+    await clickMm(page, 2400, 120);
+    await expect(page.getByTestId('route-label')).toHaveValue('T1');
+    await expect(page.getByTestId('route-summary')).toContainText('2 úseků');
+    await page.getByTestId('route-label').fill('Chodba');
+    await page.getByTestId('route-label').press('Enter');
+    await expect(page.getByTestId('route-summary')).toContainText('Trasa Chodba');
+    // stejné označení jako jiná trasa se odmítne
+    await page.getByTestId('route-label').fill('t2');
+    await page.getByTestId('route-label').press('Enter');
+    await expect(page.getByRole('alert')).toContainText('už existuje');
+
+    // kabel zásuvky: automaticky po Chodbě, ručně přes T2
+    await clickMm(page, 600, 150);
+    await expect(page.getByTestId('cable-actual-power')).toContainText('Chodba');
+    await expect(page.getByTestId('cable-actual-power')).not.toContainText('T2');
+    const auto = await page.getByTestId('cable-length-power').textContent();
+    await page.getByTestId('cable-via-add-power').selectOption({ label: 'T2' });
+    await expect(page.getByTestId('cable-via')).toHaveText(/T2/);
+    await expect(page.getByTestId('cable-actual-power')).toContainText('T2');
+    await expect(page.getByTestId('cable-length-power')).not.toHaveText(auto!);
+    if (process.env['ZZ_SHOT3']) await page.screenshot({ path: process.env['ZZ_SHOT3'] });
+
+    // tabulka kabelů ukazuje trasy po cestě
+    await page.getByTestId('view-cables').click();
+    await expect(page.getByTestId('cables-table')).toContainText('T2');
+    await page.getByTestId('view-plan').click();
+
+    // zpět na automatické vedení
+    await clickMm(page, 600, 150);
+    await page.getByTestId('cable-via-reset-power').click();
+    await expect(page.getByTestId('cable-via')).toHaveCount(0);
+    await expect(page.getByTestId('cable-length-power')).toHaveText(auto!);
+  });
 });

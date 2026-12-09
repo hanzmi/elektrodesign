@@ -1,5 +1,11 @@
 import type { Id } from '@ed/core';
-import { cableOf, setCableFree, setCableLocked, setCableType } from '@ed/electrical';
+import {
+  cableOf,
+  setCableFree,
+  setCableLocked,
+  setCableRoutes,
+  setCableType,
+} from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { TextField } from './fields';
@@ -51,6 +57,7 @@ function CableBox(props: { deviceId: Id; kind: 'power' | 'bus' }) {
           })}
         </p>
       )}
+      <CableRoutes deviceId={props.deviceId} kind={props.kind} />
       {c.findings
         .filter((f) => f !== 'reservesMissing')
         .map((f) => (
@@ -95,5 +102,83 @@ function CableBox(props: { deviceId: Id; kind: 'power' | 'bus' }) {
         {t('cable.free')}
       </label>
     </fieldset>
+  );
+}
+
+/** Ruční vedení: trasy, kterými má kabel projít (v pořadí od prvku), a kudy skutečně vede. */
+function CableRoutes(props: { deviceId: Id; kind: 'power' | 'bus' }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const cables = useCables();
+  const c = cables.byKey.get(cableKey(props.deviceId, props.kind))!;
+  const entity = cableOf(p, props.deviceId, props.kind);
+  const via = entity?.viaRoutes ?? [];
+  const ref = { deviceId: props.deviceId, kind: props.kind };
+  const label = (id: Id) => p.routes[id]?.label ?? '?';
+  const actual: string[] = [];
+  for (const e of c.edgeIds) {
+    const r = p.routeEdges[e]?.routeId;
+    const l = r ? label(r) : null;
+    if (l && actual.at(-1) !== l) actual.push(l);
+  }
+  const all = Object.values(p.routes).sort((a, b) =>
+    a.label.localeCompare(b.label, 'cs', { numeric: true }),
+  );
+  const locked = entity?.locked ?? false;
+  const set = (viaRoutes: Id[]) => dispatch(setCableRoutes({ ...ref, viaRoutes }));
+  return (
+    <div className="cable-routes" data-testid={`cable-routes-${props.kind}`}>
+      <span className="cable-routes-title">{t('cable.via')}</span>
+      {actual.length > 0 && (
+        <p className="meta" data-testid={`cable-actual-${props.kind}`}>
+          {t('cable.viaActual', { routes: actual.join(' → ') })}
+        </p>
+      )}
+      {locked ? (
+        <p className="meta">{t('cable.viaLocked')}</p>
+      ) : all.length === 0 ? (
+        <p className="meta">{t('cable.viaNone')}</p>
+      ) : (
+        <>
+          <div className="chips">
+            {via.length === 0 && <span className="meta">{t('cable.viaAuto')}</span>}
+            {via.map((r, i) => (
+              <span key={`${r}-${i}`} className="chip" data-testid="cable-via">
+                {label(r)}
+                <button
+                  className="linklike"
+                  aria-label={t('cable.viaRemove', { label: label(r) })}
+                  onClick={() => set(via.filter((_, j) => j !== i))}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="row">
+            <select
+              value=""
+              data-testid={`cable-via-add-${props.kind}`}
+              onChange={(e) => e.target.value && set([...via, e.target.value as Id])}
+            >
+              <option value="">{t('cable.viaAdd')}</option>
+              {all
+                .filter((r) => r.id !== via.at(-1))
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+            </select>
+            {via.length > 0 && (
+              <button data-testid={`cable-via-reset-${props.kind}`} onClick={() => set([])}>
+                {t('cable.viaReset')}
+              </button>
+            )}
+          </div>
+          <p className="hint">{t('cable.viaHint')}</p>
+        </>
+      )}
+    </div>
   );
 }

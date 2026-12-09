@@ -3,7 +3,7 @@ import { floorWalls, normalize } from '@ed/geometry';
 import { wallZoneBands } from '@ed/electrical';
 import type { RulesProfile } from '@ed/rules';
 import type Konva from 'konva';
-import { Circle, Group, Line, RegularPolygon, Text } from 'react-konva';
+import { Circle, Group, Label, Line, RegularPolygon, Tag, Text } from 'react-konva';
 import type { Selection } from '../store';
 
 /** Barvy uložení tras (M4): drážka, trubky, lišta, žľab, SDK, stoupačka. */
@@ -68,6 +68,18 @@ export function RouteLayer(props: {
         );
     }
   const sel = props.selection;
+  const selRoute = sel?.kind === 'routeEdge' ? p.routeEdges[sel.id]?.routeId : undefined;
+  // štítek trasy (T1…) uprostřed její nejdelší hrany na tomto podlaží
+  const longest = new Map<Id, { e: (typeof edges)[number]; len: number }>();
+  for (const e of edges) {
+    if (e.laying === 'riser') continue;
+    const a = p.routeNodes[e.a]!;
+    const b = p.routeNodes[e.b]!;
+    const len = Math.hypot(a.x - b.x, a.y - b.y);
+    const cur = longest.get(e.routeId);
+    if (!cur || len > cur.len) longest.set(e.routeId, { e, len });
+  }
+  const labelSize = Math.max(px(11), 90);
   return (
     <Group>
       {zones}
@@ -75,6 +87,7 @@ export function RouteLayer(props: {
         const a = p.routeNodes[e.a]!;
         const b = p.routeNodes[e.b]!;
         const isSel = sel?.kind === 'routeEdge' && sel.id === e.id;
+        const inSelRoute = !isSel && selRoute !== undefined && e.routeId === selRoute;
         const used = props.occupancy.get(e.id) ?? 0;
         const over = e.maxCables !== null && used > e.maxCables;
         if (e.laying === 'riser') {
@@ -105,7 +118,7 @@ export function RouteLayer(props: {
               <Text
                 x={here.x + w * 3.5}
                 y={here.y - w * 2}
-                text={`${up ? '↑' : '↓'} ${p.floors[other.floorId]?.name ?? ''}${used ? ` · ${used}` : ''}`}
+                text={`${p.routes[e.routeId]?.label ?? ''} ${up ? '↑' : '↓'} ${p.floors[other.floorId]?.name ?? ''}${used ? ` · ${used}` : ''}`}
                 fontSize={Math.max(px(11), 90)}
                 fill={LAYING_COLOR.riser}
                 listening={false}
@@ -118,9 +131,9 @@ export function RouteLayer(props: {
           <Group key={e.id}>
             <Line
               points={[a.x, a.y, b.x, b.y]}
-              stroke={isSel ? SELECTED : LAYING_COLOR[e.laying]}
-              strokeWidth={isSel ? w * 1.6 : w}
-              opacity={0.55}
+              stroke={isSel || inSelRoute ? SELECTED : LAYING_COLOR[e.laying]}
+              strokeWidth={isSel ? w * 1.6 : inSelRoute ? w * 1.3 : w}
+              opacity={inSelRoute ? 0.4 : 0.55}
               lineCap="round"
               hitStrokeWidth={Math.max(px(10), w * 2)}
               listening={props.selectable}
@@ -143,6 +156,40 @@ export function RouteLayer(props: {
               />
             )}
           </Group>
+        );
+      })}
+      {[...longest.entries()].map(([routeId, { e }]) => {
+        const a = p.routeNodes[e.a]!;
+        const b = p.routeNodes[e.b]!;
+        const d = normalize({ x: b.x - a.x, y: b.y - a.y });
+        const off = w + labelSize * 0.9;
+        return (
+          <Label
+            key={`label-${routeId}`}
+            x={(a.x + b.x) / 2 - d.y * off}
+            y={(a.y + b.y) / 2 + d.x * off}
+            offsetX={labelSize * 0.8}
+            offsetY={labelSize * 0.6}
+            listening={props.selectable}
+            onClick={(ev) => {
+              ev.cancelBubble = true;
+              props.onSelect({ kind: 'routeEdge', id: e.id });
+            }}
+          >
+            <Tag
+              fill="#fff"
+              stroke={selRoute === routeId ? SELECTED : LAYING_COLOR[e.laying]}
+              strokeWidth={Math.max(px(1), 15)}
+              cornerRadius={labelSize * 0.25}
+            />
+            <Text
+              text={p.routes[routeId]?.label ?? '?'}
+              fontSize={labelSize}
+              fontStyle="bold"
+              padding={labelSize * 0.2}
+              fill="#1d2939"
+            />
+          </Label>
         );
       })}
       {nodes.map((n) => {

@@ -583,6 +583,9 @@ export function Editor(props: {
           points: routeDraft.map((d) => d.pt),
           laying: settings.routeLaying,
           zMm: settings.routeZMm ?? floor.clearHeightMm,
+          ...(settings.routeTargetId && project.routes[settings.routeTargetId]
+            ? { routeId: settings.routeTargetId }
+            : {}),
         }),
       );
     }

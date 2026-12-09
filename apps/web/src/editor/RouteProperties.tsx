@@ -1,14 +1,17 @@
 import { type Id, ROUTE_LAYINGS, type RouteLaying } from '@ed/core';
 import {
   moveRouteNode,
+  removeRoute,
   removeRouteEdge,
+  renameRoute,
+  setEdgeRoute,
   removeRouteNode,
   setRouteEdgeHeight,
   updateRouteEdge,
 } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
-import { NumberField, OptionalNumberField, SelectField } from './fields';
+import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { edgeOccupancy, metres, useCables } from './routing';
 
 const EDITABLE = ROUTE_LAYINGS.filter((l) => l !== 'riser') as Exclude<RouteLaying, 'riser'>[];
@@ -59,6 +62,30 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
   const through = cables.list.filter((c) => c.edgeIds.includes(e.id));
   const riser = e.laying === 'riser';
   const len = Math.hypot(a.x - b.x, a.y - b.y) + Math.abs(a.zMm - b.zMm);
+  const route = p.routes[e.routeId];
+  const routeEdges = Object.values(p.routeEdges).filter((x) => x.routeId === e.routeId);
+  const routeLen = routeEdges.reduce((sum, x) => {
+    const na = p.routeNodes[x.a];
+    const nb = p.routeNodes[x.b];
+    if (!na || !nb) return sum;
+    const dz =
+      na.floorId === nb.floorId
+        ? Math.abs(na.zMm - nb.zMm)
+        : Math.abs(
+            (p.floors[na.floorId]?.elevationMm ?? 0) +
+              na.zMm -
+              (p.floors[nb.floorId]?.elevationMm ?? 0) -
+              nb.zMm,
+          );
+    return sum + Math.hypot(na.x - nb.x, na.y - nb.y) + dz;
+  }, 0);
+  const sameKind = Object.values(p.routes)
+    .filter((r) =>
+      Object.values(p.routeEdges).some(
+        (x) => x.routeId === r.id && (x.laying === 'riser') === riser,
+      ),
+    )
+    .sort((x, y) => x.label.localeCompare(y.label, 'cs', { numeric: true }));
   return (
     <section className="panel" data-testid="route-properties">
       <h3>
@@ -69,6 +96,35 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
             })
           : t('route.edge')}
       </h3>
+      {route && (
+        <>
+          <TextField
+            label={t('route.label')}
+            value={route.label}
+            testId="route-label"
+            onCommit={(v) => dispatch(renameRoute({ id: route.id, label: v }))}
+          />
+          <SelectField
+            label={t('route.routeOf')}
+            value={e.routeId}
+            testId="route-of"
+            options={[
+              ...sameKind.map((r) => [r.id, r.label] as [string, string]),
+              ['__new', t('route.newRoute')],
+            ]}
+            onChange={(v) =>
+              dispatch(setEdgeRoute({ edgeId: e.id, routeId: v === '__new' ? null : (v as Id) }))
+            }
+          />
+          <p className="meta" data-testid="route-summary">
+            {t('route.routeSummary', {
+              label: route.label,
+              edges: routeEdges.length,
+              m: metres(routeLen),
+            })}
+          </p>
+        </>
+      )}
       {!riser && (
         <>
           <SelectField
@@ -123,7 +179,14 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
           </ul>
         </>
       )}
-      <button onClick={() => dispatch(removeRouteEdge({ id: e.id }))}>{t('route.delete')}</button>
+      <div className="row">
+        <button onClick={() => dispatch(removeRouteEdge({ id: e.id }))}>{t('route.delete')}</button>
+        {route && routeEdges.length > 1 && (
+          <button onClick={() => dispatch(removeRoute({ id: route.id }))}>
+            {t('route.deleteRoute')}
+          </button>
+        )}
+      </div>
     </section>
   );
 }

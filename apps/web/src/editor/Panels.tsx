@@ -107,6 +107,27 @@ export function ToolPanel() {
             options={ROUTE_LAYINGS.filter((l) => l !== 'riser').map((l) => [l, t(`laying.${l}`)])}
             onChange={(v) => updateSettings({ routeLaying: v as Exclude<RouteLaying, 'riser'> })}
           />
+          <SelectField
+            label={t('route.extend')}
+            value={
+              settings.routeTargetId && project.routes[settings.routeTargetId]
+                ? settings.routeTargetId
+                : ''
+            }
+            testId="route-tool-target"
+            options={[
+              ['', t('route.newRoute')],
+              ...Object.values(project.routes)
+                .filter((r) =>
+                  Object.values(project.routeEdges).some(
+                    (e) => e.routeId === r.id && e.laying !== 'riser',
+                  ),
+                )
+                .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }))
+                .map((r) => [r.id, r.label] as [string, string]),
+            ]}
+            onChange={(v) => updateSettings({ routeTargetId: (v || null) as Id | null })}
+          />
           <OptionalNumberField
             label={t('route.height')}
             value={settings.routeZMm}

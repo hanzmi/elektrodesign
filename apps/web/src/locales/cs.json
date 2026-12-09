@@ -676,7 +676,14 @@
     "zoneVerticalWidth": "Šířka svislého pásu (mm)",
     "noOtherFloor": "Stoupačka potřebuje další podlaží.",
     "pickNode": "Klikněte na uzel trasy.",
-    "delete": "Smazat"
+    "delete": "Smazat",
+    "label": "Označení trasy",
+    "routeOf": "Patří k trase",
+    "newRoute": "— nová trasa —",
+    "deleteRoute": "Smazat celou trasu",
+    "routeSummary": "Trasa {{label}}: {{edges}} úseků, {{m}} m",
+    "extend": "Navázat na trasu",
+    "labels": "Označení tras"
   },
   "laying": {
     "wallChase": "drážka ve zdi",
@@ -711,7 +718,16 @@
       "heightUnknown": "Prvek nemá výšku – počítá se 0.",
       "outsideZone": "Svislý úsek mimo instalační zónu.",
       "typeUnknown": "Typ kabelu není zadaný."
-    }
+    },
+    "via": "Vedení přes trasy",
+    "viaAuto": "automaticky (nejvýhodnější cesta)",
+    "viaAdd": "+ přidat trasu…",
+    "viaRemove": "Odebrat trasu {{label}}",
+    "viaActual": "Vede po: {{routes}}",
+    "viaReset": "Automaticky",
+    "viaHint": "Kabel projde zvolenými trasami v daném pořadí od prvku.",
+    "viaNone": "V projektu zatím nejsou trasy.",
+    "viaLocked": "Zamčený kabel – vedení odemkněte."
   },
   "cables": {
     "title": "Kabelová tabulka",

@@ -925,3 +925,31 @@ button.linklike.ctl {
   margin: 0;
   padding-left: 1.1rem;
 }
+.cable-routes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  border-top: 1px dashed #eaecf0;
+  padding-top: 0.3rem;
+}
+.cable-routes-title {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0 0.15rem 0 0.45rem;
+  border: 1px solid #b2ccff;
+  background: #eff4ff;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
