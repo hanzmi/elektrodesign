@@ -25,7 +25,14 @@ import type { ReactElement, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from './editor/fields';
-import { OPENING_KINDS, WALL_TYPES, openingThumb, wallThumb } from './editor/ToolCatalog';
+import {
+  OPENING_KINDS,
+  TOOL_LAYINGS,
+  WALL_TYPES,
+  layingThumb,
+  openingThumb,
+  wallThumb,
+} from './editor/ToolCatalog';
 import { type Tool, useProjectStore } from './store';
 
 /** Skupina ribbonu: tlačítka a popisek dole (jako v Office). */
@@ -202,6 +209,33 @@ function PlanGallery() {
   return null;
 }
 
+/** Kontextová galerie na záložce Elektro: uložení trasy k nástroji Trasa. */
+function RouteGallery() {
+  const { t } = useTranslation();
+  const tool = useProjectStore((s) => s.tool);
+  const laying = useProjectStore((s) => s.settings.routeLaying);
+  const updateSettings = useProjectStore((s) => s.updateSettings);
+  if (tool !== 'route') return null;
+  return (
+    <>
+      <Divider vertical className="ribbon-sep" />
+      <Group label={t('route.laying')}>
+        {TOOL_LAYINGS.map((v) => (
+          <GalleryItem
+            key={v}
+            value={v}
+            thumb={layingThumb(v)}
+            label={t(`laying.${v}`)}
+            title={t(`laying.${v}`)}
+            pressed={laying === v}
+            onClick={() => updateSettings({ routeLaying: v })}
+          />
+        ))}
+      </Group>
+    </>
+  );
+}
+
 export interface FileActions {
   onNew: () => void;
   onOpen: () => void;
@@ -306,6 +340,7 @@ export function Ribbon(props: { file: FileActions }) {
               <ToolButton id="route" />
               <ToolButton id="riser" />
             </Group>
+            <RouteGallery />
             <Divider vertical className="ribbon-sep" />
             <Group label={t('ribbon.design')}>
               <ToggleButton

@@ -9,34 +9,6 @@ import { LAYING_COLOR } from './RouteLayer';
 const INK = '#344054';
 const WALL = '#475467';
 
-/** Dlaždice s nákresem a popiskem – stejný vzhled jako dlaždice prvků. */
-function Tile(props: {
-  label: string;
-  pressed: boolean;
-  thumb: ReactElement;
-  onClick: () => void;
-  testId: string;
-  value: string;
-}) {
-  return (
-    <li>
-      <button
-        data-testid={props.testId}
-        data-value={props.value}
-        aria-pressed={props.pressed}
-        onClick={props.onClick}
-      >
-        <span className="catalog-icon" aria-hidden>
-          <svg viewBox="0 0 52 52" width="52" height="52">
-            {props.thumb}
-          </svg>
-        </span>
-        <span className="catalog-name">{props.label}</span>
-      </button>
-    </li>
-  );
-}
-
 /** Řez stěnou v půdorysu podle typu (tloušťka a výplň jako ve výkresu). */
 export function wallThumb(type: WallType): ReactElement {
   const h = { exterior: 16, loadBearing: 13, partition: 8, drywall: 6 }[type];
@@ -133,7 +105,7 @@ export function openingThumb(kind: OpeningKind): ReactElement {
 }
 
 /** Uložení trasy: barva čáry jako v půdorysu a náznak, kde vede (stěna, podlaha, strop…). */
-function layingThumb(laying: RouteLaying): ReactElement {
+export function layingThumb(laying: RouteLaying): ReactElement {
   const c = LAYING_COLOR[laying];
   const line = { stroke: c, strokeWidth: 3, fill: 'none', strokeLinecap: 'round' as const };
   const base: Partial<Record<RouteLaying, ReactElement>> = {
@@ -190,7 +162,12 @@ export const OPENING_KINDS: OpeningKind[] = [
 ];
 
 /** Nástroje, pro které má katalog vlastní obsah (jinak se ukazují prvky). */
-export const hasToolCatalog = (tool: string) => tool === 'route' || tool === 'room';
+export const hasToolCatalog = (tool: string) => tool === 'room';
+
+/** Uložení, která kreslí nástroj Trasa (stoupačka má vlastní nástroj). */
+export const TOOL_LAYINGS = ROUTE_LAYINGS.filter(
+  (l): l is Exclude<RouteLaying, 'riser'> => l !== 'riser',
+);
 
 const centroid = (poly: readonly { x: number; y: number }[] | null) => {
   if (!poly || poly.length === 0) return { x: 0, y: 0 };
@@ -267,36 +244,19 @@ function RoomList() {
   );
 }
 
-/**
- * Katalog podle zapnutého nástroje (jako v Cedreu): Stěna = typy stěn, Otvor = druhy otvorů,
- * Trasa = způsoby uložení. Klik na dlaždici nastaví, co nástroj kreslí.
- */
+/** Levý panel s nástrojem Místnost: seznam místností podlaží (ostatní nástroje mají galerii v ribbonu). */
 export function ToolCatalog() {
   const { t } = useTranslation();
   const tool = useProjectStore((s) => s.tool);
-  const settings = useProjectStore((s) => s.settings);
-  const updateSettings = useProjectStore((s) => s.updateSettings);
   if (!hasToolCatalog(tool)) return null;
-  const title = t(`catalog.forTool.${tool}`);
   return (
-    <Panel title={title} storeKey="catalog" className="catalog-panel" testId="tool-catalog">
-      {tool === 'room' && <RoomList />}
-      <ul className="catalog-list" hidden={tool === 'room'}>
-        {tool === 'route' &&
-          ROUTE_LAYINGS.filter((l): l is Exclude<RouteLaying, 'riser'> => l !== 'riser').map(
-            (v) => (
-              <Tile
-                key={v}
-                value={v}
-                testId="tool-catalog-item"
-                label={t(`laying.${v}`)}
-                pressed={settings.routeLaying === v}
-                thumb={layingThumb(v)}
-                onClick={() => updateSettings({ routeLaying: v })}
-              />
-            ),
-          )}
-      </ul>
+    <Panel
+      title={t('catalog.forTool.room')}
+      storeKey="catalog"
+      className="catalog-panel"
+      testId="tool-catalog"
+    >
+      <RoomList />
     </Panel>
   );
 }

@@ -2,8 +2,6 @@ import {
   type CableKind,
   type Id,
   type OpeningKind,
-  ROUTE_LAYINGS,
-  type RouteLaying,
   type Point,
   type RoomType,
   type WallType,
@@ -71,13 +69,6 @@ export function ToolOptions() {
       {tool === 'device' && <p className="hint">{t('hint.device')}</p>}
       {tool === 'route' && (
         <>
-          <SelectField
-            label={t('route.laying')}
-            value={settings.routeLaying}
-            testId="route-tool-laying"
-            options={ROUTE_LAYINGS.filter((l) => l !== 'riser').map((l) => [l, t(`laying.${l}`)])}
-            onChange={(v) => updateSettings({ routeLaying: v as Exclude<RouteLaying, 'riser'> })}
-          />
           <SelectField
             label={t('route.extend')}
             value={

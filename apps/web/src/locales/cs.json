@@ -376,7 +376,6 @@
   },
   "catalog": {
     "forTool": {
-      "route": "Katalog – uložení trasy",
       "room": "Místnosti na podlaží"
     },
     "noRooms": "Na podlaží zatím nejsou místnosti – nakreslete je nebo použijte Najít všechny místnosti.",

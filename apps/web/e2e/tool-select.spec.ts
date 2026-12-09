@@ -76,9 +76,7 @@ test.describe('výběr v nástrojích', () => {
   });
 });
 
-test('Stěna a Otvor mají galerii v ribbonu, Trasa katalog uložení vlevo, jinak prvky', async ({
-  page,
-}) => {
+test('Stěna, Otvor a Trasa mají galerii v ribbonu, vlevo zůstávají prvky', async ({ page }) => {
   await newProject(page);
   const gallery = page.getByTestId('ribbon-gallery-item');
 
@@ -94,10 +92,10 @@ test('Stěna a Otvor mají galerii v ribbonu, Trasa katalog uložení vlevo, jin
   await setOpeningKind(page, 'window');
 
   await useTool(page, 'Trasa');
-  await expect(gallery).toHaveCount(0);
-  const items = page.getByTestId('tool-catalog').getByTestId('tool-catalog-item');
-  await items.filter({ hasText: 'lišta' }).click();
-  await expect(page.getByTestId('route-tool-laying')).toHaveValue('trunking');
+  await expect(page.getByTestId('tool-catalog')).toHaveCount(0);
+  await expect(gallery).toHaveCount(6);
+  await gallery.filter({ hasText: 'lišta' }).click();
+  await expect(gallery.filter({ hasText: 'lišta' })).toHaveAttribute('aria-pressed', 'true');
 
   await useTool(page, 'Prvek');
   await expect(page.getByTestId('tool-catalog')).toHaveCount(0);
