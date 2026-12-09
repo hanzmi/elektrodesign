@@ -17,7 +17,7 @@ Používáme jen licence, které dovolují komerční použití (SPEC: Rozhodnut
 | dexie                                             | 4.4          | Apache-2.0 | web                | IndexedDB – automatické ukládání a obnovení po pádu   |
 | pdfjs-dist                                        | 6.5          | Apache-2.0 | import, web        | čtení PDF (cesty, styly, texty), vykreslení podkladu  |
 | @fluentui/react-components, @fluentui/react-icons | 9.75 / 2.0   | MIT        | web                | vzhled M365 (Fluent 2): ribbon, ovládací prvky, ikony |
-| html-to-image | 1.11 | MIT | web | snímek okna pro hlášení chyby (výběr oblasti) |
+| html-to-image                                     | 1.11         | MIT        | web                | snímek okna pro hlášení chyby (výběr oblasti)         |
 
 ## Vývojové nástroje (nejsou v distribuci aplikace)
 
