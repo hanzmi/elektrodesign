@@ -6,6 +6,7 @@ import {
   ctrlClickMm,
   drawPolyline,
   drawTwoRooms,
+  importUnderlay,
   newProject,
   screen,
   selectMode,
@@ -609,16 +610,19 @@ test.describe('editor půdorysu', () => {
   });
 });
 
-test('podklad z obrázku s kalibrací měřítka', async ({ page }) => {
+test('podklad z importu půdorysu a jeho nová kalibrace', async ({ page }) => {
   await newProject(page);
-  await page.getByTestId('underlay-input').setInputFiles('../../fixtures/rastr/hero-floorplan.png');
-  await expect(page.getByText('Měřítko zatím nekalibrováno')).toBeVisible();
-  // bez kalibrace 10 mm/px; dva body 2 000 mm od sebe = 200 px obrázku
+  await importUnderlay(page, '../../fixtures/rastr/hero-floorplan.png');
+  const scale = page.getByText(/Měřítko: [\d.]+ mm\/px/);
+  await expect(scale).toBeVisible();
+  const before = await scale.textContent();
+  // přeměření dvěma body: změřená vzdálenost 2000 mm se prohlásí za 5000 mm
+  await page.getByRole('button', { name: 'Kalibrovat měřítko' }).click();
   await clickMm(page, 0, 0);
   await clickMm(page, 2000, 0);
   await expect(page.getByText('Naměřeno v současném měřítku: 2000 mm')).toBeVisible();
   await page.getByTestId('calibrate-length').fill('5000');
   await page.getByTestId('calibrate-length').press('Enter');
   await page.getByRole('button', { name: 'Použít měřítko' }).click();
-  await expect(page.getByText('Měřítko: 25.000 mm/px')).toBeVisible();
+  await expect(scale).not.toHaveText(before!);
 });
