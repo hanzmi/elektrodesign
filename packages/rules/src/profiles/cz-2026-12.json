@@ -162,6 +162,57 @@
       "severity": "error",
       "enabled": true,
       "todo": ["Doplnit odkaz na kapitolu specifikace KNX (source.clause)."]
+    },
+    {
+      "id": "ZONE.WALL",
+      "title": {
+        "cs": "Instalační zóny na stěnách (vodorovné pod stropem a nad podlahou, svislé u otvorů a rohů)",
+        "en": "Installation zones on walls"
+      },
+      "source": {
+        "standard": "ČSN 33 2130 ed. 4",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Wall"
+      },
+      "params": {
+        "topFromCeilingMm": null,
+        "topWidthMm": null,
+        "bottomFromFloorMm": null,
+        "bottomWidthMm": null,
+        "verticalFromEdgeMm": null,
+        "verticalWidthMm": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit z textu ČSN 33 2130 ed. 4 polohu a šířku vodorovných zón (vzdálenost horní hrany pásu od stropu a dolní od podlahy, šířka pásu) a svislých zón (vzdálenost od hrany otvoru nebo rohu, šířka) a článek. Dokud chybí, zóny se nekreslí a vedení je nepreferuje."
+      ]
+    },
+    {
+      "id": "KNX.TP1_LENGTHS",
+      "title": {
+        "cs": "Délky kabelu linie TP1 (segment, zdroj–zařízení, zařízení–zařízení)",
+        "en": "TP1 line cable lengths"
+      },
+      "source": {
+        "standard": "KNX Association – specifikace TP1",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "BusLine"
+      },
+      "params": {
+        "segmentMaxM": 1000,
+        "supplyToDeviceMaxM": 350,
+        "deviceToDeviceMaxM": 700
+      },
+      "severity": "error",
+      "enabled": true,
+      "todo": [
+        "Doplnit odkaz na kapitolu specifikace KNX (source.clause). Hodnoty podle SPEC Modul 3 (Beckhoff, Steinel)."
+      ]
     }
   ]
 }

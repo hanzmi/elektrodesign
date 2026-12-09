@@ -32,6 +32,14 @@ describe('profil pravidel CZ-2026-12', () => {
       { ruleId: 'CIRCUIT.OWN_OUTDOOR', field: 'params.required' },
       { ruleId: 'KNX.TP1_SEGMENT', field: 'source.clause' },
       { ruleId: 'KNX.TP1_SUPPLY', field: 'source.clause' },
+      { ruleId: 'ZONE.WALL', field: 'source.clause' },
+      { ruleId: 'ZONE.WALL', field: 'params.topFromCeilingMm' },
+      { ruleId: 'ZONE.WALL', field: 'params.topWidthMm' },
+      { ruleId: 'ZONE.WALL', field: 'params.bottomFromFloorMm' },
+      { ruleId: 'ZONE.WALL', field: 'params.bottomWidthMm' },
+      { ruleId: 'ZONE.WALL', field: 'params.verticalFromEdgeMm' },
+      { ruleId: 'ZONE.WALL', field: 'params.verticalWidthMm' },
+      { ruleId: 'KNX.TP1_LENGTHS', field: 'source.clause' },
     ]);
   });
 
