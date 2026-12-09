@@ -1,3 +1,4 @@
+import { Field, Input, Select } from '@fluentui/react-components';
 import { useEffect, useRef, useState } from 'react';
 
 /**
@@ -28,6 +29,9 @@ function useDraft(text: string) {
   };
 }
 
+/** data-testid jen když je zadané (exactOptionalPropertyTypes nepřipustí undefined). */
+const testId = (id: string | undefined) => (id ? { 'data-testid': id } : {});
+
 export function NumberField(props: {
   label: string;
   value: number;
@@ -44,17 +48,17 @@ export function NumberField(props: {
     draft.reset();
   };
   return (
-    <label>
-      {props.label}
-      <input
+    <Field label={props.label} size="small" className="field">
+      <Input
+        size="small"
         inputMode="decimal"
         value={draft.v}
-        data-testid={props.testId}
-        onChange={(e) => draft.edit(e.target.value)}
+        {...testId(props.testId)}
+        onChange={(_, d) => draft.edit(d.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
-    </label>
+    </Field>
   );
 }
 
@@ -70,16 +74,16 @@ export function TextField(props: {
     if (v !== null && v !== props.value) props.onCommit(v);
   };
   return (
-    <label>
-      {props.label}
-      <input
+    <Field label={props.label} size="small" className="field">
+      <Input
+        size="small"
         value={draft.v}
-        data-testid={props.testId}
-        onChange={(e) => draft.edit(e.target.value)}
+        {...testId(props.testId)}
+        onChange={(_, d) => draft.edit(d.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
-    </label>
+    </Field>
   );
 }
 
@@ -91,20 +95,20 @@ export function SelectField(props: {
   testId?: string;
 }) {
   return (
-    <label>
-      {props.label}
-      <select
+    <Field label={props.label} size="small" className="field">
+      <Select
+        size="small"
         value={props.value}
-        data-testid={props.testId}
-        onChange={(e) => props.onChange(e.target.value)}
+        {...testId(props.testId)}
+        onChange={(_, d) => props.onChange(d.value)}
       >
         {props.options.map(([v, l]) => (
           <option key={v} value={v}>
             {l}
           </option>
         ))}
-      </select>
-    </label>
+      </Select>
+    </Field>
   );
 }
 
@@ -126,17 +130,17 @@ export function OptionalNumberField(props: {
     draft.reset();
   };
   return (
-    <label>
-      {props.label}
-      <input
+    <Field label={props.label} size="small" className="field">
+      <Input
+        size="small"
         inputMode="decimal"
         value={draft.v}
         placeholder="—"
-        data-testid={props.testId}
-        onChange={(e) => draft.edit(e.target.value)}
+        {...testId(props.testId)}
+        onChange={(_, d) => draft.edit(d.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
-    </label>
+    </Field>
   );
 }

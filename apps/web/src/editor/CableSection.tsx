@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { TextField } from './fields';
 import { cableKey, metres, useCables } from './routing';
+import { Panel } from './Panel';
 
 /** Kabel prvku (M4 C4, C7): typ, délka, stav, zamknutí a volné vedení. */
 export function CableSection(props: { deviceId: Id }) {
@@ -196,8 +197,7 @@ export function CableProperties(props: { deviceId: Id; kind: CableKind; title: s
   const entity = cableOf(p, props.deviceId, props.kind);
   const ref = { deviceId: props.deviceId, kind: props.kind };
   return (
-    <section className="panel" data-testid="cable-properties">
-      <h3>{props.title}</h3>
+    <Panel title={props.title} testId="cable-properties">
       {c ? <CableBox deviceId={props.deviceId} kind={props.kind} /> : <p className="hint">—</p>}
       <p className="hint">{t('cable.bendHint')}</p>
       {entity && entity.bends.length > 0 && (
@@ -221,6 +221,6 @@ export function CableProperties(props: { deviceId: Id; kind: CableKind; title: s
           {t('cable.toRoutes')}
         </button>
       )}
-    </section>
+    </Panel>
   );
 }

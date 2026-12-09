@@ -45,6 +45,7 @@ import { deviceCaption } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
 import { useCatalog } from '../catalog';
 import { worldToLocal } from './view';
+import { Panel } from './Panel';
 
 /** Kreslicí nástroje; bez aktivního nástroje se vybírá (V nebo Esc, opětovný klik nástroj vypne). */
 const TOOLS: Tool[] = ['wall', 'opening', 'room', 'device', 'route', 'riser'];
@@ -58,8 +59,7 @@ export function ToolOptions() {
   const { tool, settings, updateSettings, floorId, dispatch, project } = useProjectStore();
   if (!TOOLS.includes(tool)) return null;
   return (
-    <section className="panel" data-testid="tool-options">
-      <h3>{t('panel.toolOptions', { tool: t(`tool.${tool}`) })}</h3>
+    <Panel title={t('panel.toolOptions', { tool: t(`tool.${tool}`) })} testId="tool-options">
       {TOOLS.includes(tool) && (
         <p className="hint" data-testid="tool-pick-hint">
           {t('hint.toolPick')}
@@ -158,7 +158,7 @@ export function ToolOptions() {
           </button>
         </>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -205,8 +205,7 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
   };
 
   return (
-    <section className="panel">
-      <h3>{t('floor.list')}</h3>
+    <Panel title={t('floor.list')}>
       <ul className="floors" data-testid="floors">
         {project.floorOrder.map((id) => (
           <li key={id}>
@@ -346,7 +345,7 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
           )}
         </>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -403,10 +402,9 @@ export function PropertiesPanel() {
     return <RouteProperties kind={selection.kind} id={selection.id} />;
   if (!selection) {
     return (
-      <section className="panel">
-        <h3>{t('panel.properties')}</h3>
+      <Panel title={t('panel.properties')}>
         <p className="hint">{t('hint.select')}</p>
-      </section>
+      </Panel>
     );
   }
   const id = selection.id as Id;
@@ -621,8 +619,7 @@ export function PropertiesPanel() {
   }
 
   return (
-    <section className="panel" data-testid="properties">
-      <h3>{t(`panel.selected.${selection.kind}`)}</h3>
+    <Panel title={t(`panel.selected.${selection.kind}`)} testId="properties">
       {body}
       {
         <>
@@ -642,6 +639,6 @@ export function PropertiesPanel() {
         </>
       }
       {selection.kind !== 'wallNode' && <button onClick={remove}>{t('action.delete')}</button>}
-    </section>
+    </Panel>
   );
 }

@@ -1184,3 +1184,141 @@ button.linklike.ctl {
 .knx-chain li button {
   padding: 0 0.4rem;
 }
+
+/* ---- M365 krok 2: sbalovací panely, pole Fluent, dlaždice katalogu, přepínače na plátně ---- */
+.app .panel-head {
+  margin: 0;
+}
+.app .panel-head button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--colorNeutralForeground1);
+}
+.app .panel-head button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--colorBrandForeground1);
+}
+.app .panel-head button svg {
+  flex-shrink: 0;
+  font-size: 16px;
+  color: var(--colorNeutralForeground3);
+}
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 4px;
+}
+.panel-body[hidden] {
+  display: none;
+}
+.app .field {
+  width: 100%;
+}
+.app .field label {
+  font-weight: 600;
+}
+
+/* katalog jako galerie dlaždic s ikonou (jako náhledy v ribbonu Cedrea) */
+.app .catalog-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 360px;
+  border: 0;
+  padding: 2px;
+}
+.app .catalog-list li + li {
+  border-top: 0;
+}
+.app .catalog-list li.hint {
+  grid-column: 1 / -1;
+}
+.app .catalog-list button {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  height: 100%;
+  min-height: 96px;
+  padding: 8px 6px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  font-weight: 400;
+  text-align: center;
+}
+.app .catalog-list button:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  box-shadow: var(--shadow4);
+}
+.app .catalog-list button[aria-pressed='true'] {
+  color: var(--colorNeutralForeground1);
+  background: var(--colorBrandBackground2);
+  border-color: var(--colorBrandStroke1);
+  box-shadow: none;
+}
+.catalog-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground3);
+  color: var(--colorBrandForeground1);
+  font-size: 22px;
+}
+.app .catalog-list .catalog-name {
+  font-size: 12px;
+  line-height: 1.25;
+}
+.app .catalog-list .catalog-meta {
+  font-size: 11px;
+  color: var(--colorNeutralForeground3);
+}
+
+/* přepínače vrstev a barev na plátně jako plovoucí karty Fluent */
+.app .layer-toggle,
+.app .cable-legend {
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  box-shadow: var(--shadow8);
+}
+.app .layer-toggle button,
+.app .segmented button {
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: var(--borderRadiusMedium);
+  background: transparent;
+  font-weight: 400;
+}
+.app .layer-toggle button:hover:not(:disabled),
+.app .segmented button:hover:not(:disabled) {
+  background: var(--colorNeutralBackground1Hover);
+}
+.app .layer-toggle button.active,
+.app .segmented button.active {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+  font-weight: 600;
+}
+.app .floors button[aria-pressed='true'] {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+  border-color: var(--colorBrandStroke2);
+}
+.app .segmented button {
+  white-space: nowrap;
+}
