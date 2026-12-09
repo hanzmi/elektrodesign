@@ -18,6 +18,7 @@ import { useProjectStore } from '../store';
 import { NumberField, SelectField, TextField } from './fields';
 import { PanelProperties } from './PanelProperties';
 import { CableSection } from './CableSection';
+import { useAssemblyBridge } from './bridges';
 
 /** Dosah hledání okna pro navázání prvku (mm). */
 const BIND_REACH_MM = 600;
@@ -187,7 +188,8 @@ export function AssemblyProperties(props: { id: Id }) {
 /** Výběr více prvků (Shift + klik): složení do rámečku (C5). */
 export function MultiDeviceProperties() {
   const { t } = useTranslation();
-  const { project, dispatch, multi, select } = useProjectStore();
+  const { project, batch, multi, select } = useProjectStore();
+  const bridgeOf = useAssemblyBridge();
   const { catalog, byCode } = useCatalog();
   const first = project.devices[multi[0]!];
   const item = first ? byCode.get(first.catalogCode) : undefined;
@@ -195,14 +197,18 @@ export function MultiDeviceProperties() {
     item &&
     catalog.series.find((s) => s.manufacturer === item.manufacturer && s.name === item.series);
   const frame = (orientation: 'horizontal' | 'vertical') => {
-    dispatch(
-      createAssembly({
-        deviceIds: multi,
-        orientation,
-        pitchMm: item ? framePitchMm(catalog, item) : 71,
-        ...(series ? { maxSlots: series.maxFrameSlots } : {}),
-        boxType: project.placementDefaults.boxType,
-      }),
+    batch(
+      [
+        createAssembly({
+          deviceIds: multi,
+          orientation,
+          pitchMm: item ? framePitchMm(catalog, item) : 71,
+          ...(series ? { maxSlots: series.maxFrameSlots } : {}),
+          boxType: project.placementDefaults.boxType,
+        }),
+        bridgeOf(multi[0]!),
+      ],
+      t('frame.undoJoin'),
     );
     const asm = Object.values(useProjectStore.getState().project.assemblies).find((a) =>
       a.members.includes(multi[0]!),

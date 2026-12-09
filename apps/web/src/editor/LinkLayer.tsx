@@ -1,4 +1,4 @@
-import type { Id, Point, Project } from '@ed/core';
+import { type Id, type Point, type Project, isAssemblyBridge } from '@ed/core';
 import {
   type LinkStatus,
   type RoutedCable,
@@ -99,6 +99,8 @@ export function LinkLayer(props: {
   };
   if (showPower)
     for (const c of Object.values(p.connections)) {
+      // propojka zásuvek v rámečku je uvnitř krabice – bez čáry
+      if (isAssemblyBridge(p, c)) continue;
       const a = centerOf(c.deviceId);
       const b =
         c.to.kind === 'device' ? centerOf(c.to.deviceId) : panelDevicePoint(c.to.panelDeviceId);

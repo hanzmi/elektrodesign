@@ -503,7 +503,8 @@
       "knx": "KNX",
       "all": "Vše",
       "off": "Vypnuto"
-    }
+    },
+    "bridged": "Propojeno v rámečku se zásuvkou {{lead}}. Rámeček se připojuje jednou – připojení zde platí pro celý rámeček."
   },
   "panelBoard": {
     "notPanel": "Prvek zatím není rozvaděčem.",

@@ -83,6 +83,7 @@ import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
 import { LinkLayer } from './LinkLayer';
 import { RouteLayer } from './RouteLayer';
+import { useAssemblyBridge } from './bridges';
 import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
@@ -164,6 +165,7 @@ export function Editor(props: {
     return { devices, links };
   }, [proposal]);
   const { catalog, byCode } = useCatalog();
+  const bridgeOf = useAssemblyBridge();
   const setCommandError = (message: string) => useProjectStore.setState({ commandError: message });
   /** Náhled prvku pod kurzorem s nástrojem Prvek (při sloučení celý budoucí rámeček). */
   const [ghost, setGhost] = useState<DeviceView[] | null>(null);
@@ -325,7 +327,10 @@ export function Editor(props: {
     const join = noJoin ? null : frameJoinAt(item, prop.placement);
     if (isOk(join)) {
       const id = userCtx.ids.next();
-      batch([placeDevice({ ...place, id }), joinCommand(id, join)], t('frame.undoJoin'));
+      batch(
+        [placeDevice({ ...place, id }), joinCommand(id, join), bridgeOf(id)],
+        t('frame.undoJoin'),
+      );
       return;
     }
     if (item.category === 'panel') {
@@ -407,7 +412,7 @@ export function Editor(props: {
     }
     const join = noJoin ? null : frameJoinAt(v.item, prop.placement, v.device.id);
     if (isOk(join)) {
-      dispatch(joinCommand(v.device.id, join));
+      batch([joinCommand(v.device.id, join), bridgeOf(v.device.id)], t('frame.undoJoin'));
       return;
     }
     dispatch(moveDevice({ id: v.device.id, placement: prop.placement }));

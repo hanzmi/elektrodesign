@@ -12,7 +12,7 @@ import {
 } from '@ed/core';
 import { createAssembly, placeDevice, splitAssembly } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
-import { assemblyGroups } from './assembly-bridges';
+import { assemblyGroups, bridgeCategory, syncAssemblyBridges } from './assembly-bridges';
 import {
   addPanelDevice,
   bridgeAssembly,
@@ -148,5 +148,20 @@ describe('zásuvky sloučené v rámečku se připojují jednou', () => {
         .map((c) => c.deviceId)
         .sort(),
     ).toEqual([s.z1, s.z2].sort());
+  });
+
+  it('syncAssemblyBridges po sloučení propojí zásuvky rámečku podle druhů z katalogu', () => {
+    const s = setup();
+    s.run(connectDevice({ deviceId: s.z2, to: s.toFa(s.fa1) }));
+    const categories = Object.fromEntries(
+      Object.values(s.p.devices).map((d) => [d.id, bridgeCategory(itemOf(d.catalogCode))]),
+    );
+    s.run(syncAssemblyBridges({ deviceId: s.sp, categories }));
+    expect(Object.values(s.p.connections).find((c) => c.deviceId === s.z1)!.to).toEqual({
+      kind: 'device',
+      deviceId: s.z2,
+    });
+    expect(Object.values(s.p.connections).some((c) => c.deviceId === s.sp)).toBe(false);
+    expect(assemblyGroups(s.p, itemOf)[0]!.missing).toEqual([]);
   });
 });

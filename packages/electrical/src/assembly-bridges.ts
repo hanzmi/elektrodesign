@@ -1,5 +1,6 @@
 import type { CatalogCategory, CatalogItem } from '@ed/catalog';
-import { type Id, type Project, connectionOfDevice, sameAssembly } from '@ed/core';
+import { type Id, type Project, connectionOfDevice, defineCommand, sameAssembly } from '@ed/core';
+import { applyBridge } from './connection-commands';
 import { isPowered } from './connections';
 
 /**
@@ -20,6 +21,11 @@ export interface AssemblyGroup {
 
 type ItemOf = (code: string) => CatalogItem | null;
 
+/** Druh prvku pro propojení v rámečku: kategorie zásuvky s napájením, jinak null. */
+export function bridgeCategory(item: CatalogItem | null): string | null {
+  return item && BRIDGED.has(item.category) && isPowered(item) ? item.category : null;
+}
+
 /**
  * Skupiny zásuvek v rámečcích. Vedoucí je první člen (v pořadí rámečku) připojený mimo skupinu,
  * jinak první člen. `assemblyIds` omezí výpočet na dané rámečky.
@@ -29,6 +35,21 @@ export function assemblyGroups(
   itemOf: ItemOf,
   assemblyIds?: readonly Id[],
 ): AssemblyGroup[] {
+  return groupsBy(
+    p,
+    (id) => {
+      const d = p.devices[id];
+      return bridgeCategory(d ? itemOf(d.catalogCode) : null);
+    },
+    assemblyIds,
+  );
+}
+
+function groupsBy(
+  p: Project,
+  categoryOf: (id: Id) => string | null,
+  assemblyIds?: readonly Id[],
+): AssemblyGroup[] {
   const out: AssemblyGroup[] = [];
   const asms = Object.values(p.assemblies)
     .filter((a) => !assemblyIds || assemblyIds.includes(a.id))
@@ -36,10 +57,8 @@ export function assemblyGroups(
   for (const a of asms) {
     const byCat = new Map<string, Id[]>();
     for (const m of a.members) {
-      const d = p.devices[m];
-      const item = d ? itemOf(d.catalogCode) : null;
-      if (!item || !BRIDGED.has(item.category) || !isPowered(item)) continue;
-      byCat.set(item.category, [...(byCat.get(item.category) ?? []), m]);
+      const cat = categoryOf(m);
+      if (cat) byCat.set(cat, [...(byCat.get(cat) ?? []), m]);
     }
     for (const group of byCat.values()) {
       if (group.length < 2) continue;
@@ -59,3 +78,17 @@ export function assemblyGroups(
   }
   return out;
 }
+
+/**
+ * Propojí zásuvky rámečku, ve kterém je prvek (po sloučení do rámečku). Druhy prvků dodá volající
+ * z katalogu (`bridgeCategory`); příkaz sám katalog nezná.
+ */
+export const syncAssemblyBridges = defineCommand<{
+  deviceId: Id;
+  categories: Record<string, string | null>;
+}>('connection.syncAssemblyBridges', (d, p, ctx) => {
+  const pl = d.devices[p.deviceId]?.placement;
+  if (pl?.kind !== 'assembly') return;
+  const groups = groupsBy(d as Project, (id) => p.categories[id] ?? null, [pl.assemblyId]);
+  for (const g of groups) if (g.missing.length) applyBridge(d, ctx, g.leadId, g.missing);
+});

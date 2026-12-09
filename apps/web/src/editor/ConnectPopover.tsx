@@ -4,7 +4,9 @@ import {
   type Id,
   type PanelDevice,
   type Project,
+  bridgeLead,
   connectionOfDevice,
+  isAssemblyBridge,
 } from '@ed/core';
 import {
   addControlLink,
@@ -192,6 +194,13 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
           <p className={`link-status ${status}`} data-testid="link-status">
             {statusText}
           </p>
+          {conn && isAssemblyBridge(p, conn) && (
+            <p className="hint" data-testid="link-bridged">
+              {t('link.bridged', {
+                lead: deviceCaption(p, bridgeLead(p, d.id), byCode, props.labels),
+              })}
+            </p>
+          )}
           <div className="segmented" role="tablist">
             <button
               className={form.mode === 'panel' ? 'active' : ''}

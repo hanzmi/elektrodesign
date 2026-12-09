@@ -355,41 +355,40 @@ export const setConnectionLocked = defineCommand<{ deviceId: Id; locked: boolean
  */
 export const bridgeAssembly = defineCommand<{ leadId: Id; memberIds: Id[] }>(
   'connection.bridgeAssembly',
-  (d, { leadId, memberIds }, ctx) => {
-    if (!d.devices[leadId]) throw new CommandError(`Prvek ${leadId} neexistuje.`);
-    for (const m of memberIds) {
-      if (m === leadId || !sameAssembly(d, m, leadId))
-        throw new CommandError('Propojit lze jen různé členy stejného rámečku.');
-    }
-    for (const m of memberIds) {
-      const own = connectionOfDevice(d, m);
-      if (own?.to.kind === 'device' && sameAssembly(d, m, own.to.deviceId)) continue;
-      if (
-        own &&
-        !connectionOfDevice(d, leadId) &&
-        !wouldCreateCycle(d as Project, leadId, own.to)
-      ) {
-        const id = ctx.ids.next();
-        d.connections[id] = {
-          id,
-          origin: originFor(ctx),
-          locked: false,
-          deviceId: leadId,
-          to: { ...own.to },
-        };
-      }
-      const bridge: ConnectionTarget = { kind: 'device', deviceId: leadId };
-      if (wouldCreateCycle(d as Project, m, bridge)) continue;
-      if (own) {
-        own.to = bridge;
-        own.origin = originFor(ctx);
-      } else {
-        const id = ctx.ids.next();
-        d.connections[id] = { id, origin: originFor(ctx), locked: false, deviceId: m, to: bridge };
-      }
-    }
-  },
+  (d, { leadId, memberIds }, ctx) => applyBridge(d, ctx, leadId, memberIds),
 );
+
+/** Provede propojení členů rámečku na vedoucího (pro příkazy propojení rámečku). */
+export function applyBridge(d: D, ctx: CommandContext, leadId: Id, memberIds: readonly Id[]): void {
+  if (!d.devices[leadId]) throw new CommandError(`Prvek ${leadId} neexistuje.`);
+  for (const m of memberIds) {
+    if (m === leadId || !sameAssembly(d, m, leadId))
+      throw new CommandError('Propojit lze jen různé členy stejného rámečku.');
+  }
+  for (const m of memberIds) {
+    const own = connectionOfDevice(d, m);
+    if (own?.to.kind === 'device' && sameAssembly(d, m, own.to.deviceId)) continue;
+    if (own && !connectionOfDevice(d, leadId) && !wouldCreateCycle(d as Project, leadId, own.to)) {
+      const id = ctx.ids.next();
+      d.connections[id] = {
+        id,
+        origin: originFor(ctx),
+        locked: false,
+        deviceId: leadId,
+        to: { ...own.to },
+      };
+    }
+    const bridge: ConnectionTarget = { kind: 'device', deviceId: leadId };
+    if (wouldCreateCycle(d as Project, m, bridge)) continue;
+    if (own) {
+      own.to = bridge;
+      own.origin = originFor(ctx);
+    } else {
+      const id = ctx.ids.next();
+      d.connections[id] = { id, origin: originFor(ctx), locked: false, deviceId: m, to: bridge };
+    }
+  }
+}
 
 // ---------------------------------------------------------------- ovládání
 
