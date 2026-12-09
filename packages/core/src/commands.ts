@@ -86,6 +86,8 @@ export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { i
     }
   for (const a of Object.values(draft.assemblies))
     if (a.floorId === id) delete draft.assemblies[a.id];
+  for (const pn of Object.values(draft.panels))
+    if (pn.floorIds?.includes(id)) pn.floorIds = pn.floorIds.filter((f) => f !== id);
 });
 
 /** Zamknutí / odemknutí a změna původu – jen pro uživatele, ne pro automatiku. */

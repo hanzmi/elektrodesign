@@ -22,6 +22,14 @@ export function removePanelDeviceCascade(d: D, panelDeviceId: Id): void {
   for (const l of Object.values(d.controlLinks))
     if (l.target.kind === 'channel' && l.target.panelDeviceId === panelDeviceId)
       delete d.controlLinks[l.id];
+  for (const c of Object.values(d.circuits))
+    if (c.panelDeviceId === panelDeviceId) delete d.circuits[c.id];
+  for (const m of Object.values(d.busMembers))
+    if (m.member.kind === 'panelDevice' && m.member.panelDeviceId === panelDeviceId)
+      delete d.busMembers[m.id];
+  for (const g of Object.values(d.groupAddresses))
+    if (g.target.kind === 'channel' && g.target.panelDeviceId === panelDeviceId)
+      delete d.groupAddresses[g.id];
   for (const pd of Object.values(d.panelDevices)) {
     if (pd.rcdId === panelDeviceId) pd.rcdId = null;
     if (pd.supplyId === panelDeviceId) pd.supplyId = null;
@@ -34,6 +42,7 @@ export function removePanelCascade(d: D, panelId: Id): void {
   for (const pd of Object.values(d.panelDevices))
     if (pd.panelId === panelId) removePanelDeviceCascade(d, pd.id);
   for (const p of Object.values(d.panels)) if (p.fedFrom === panelId) p.fedFrom = null;
+  for (const l of Object.values(d.busLines)) if (l.panelId === panelId) l.panelId = null;
   delete d.panels[panelId];
 }
 
@@ -57,5 +66,9 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
       (l.target.kind === 'device' && l.target.deviceId === deviceId)
     )
       delete d.controlLinks[l.id];
+  for (const m of Object.values(d.busMembers))
+    if (m.member.kind === 'device' && m.member.deviceId === deviceId) delete d.busMembers[m.id];
+  for (const g of Object.values(d.groupAddresses))
+    if (g.target.kind === 'device' && g.target.deviceId === deviceId) delete d.groupAddresses[g.id];
   for (const p of Object.values(d.panels)) if (p.deviceId === deviceId) removePanelCascade(d, p.id);
 }

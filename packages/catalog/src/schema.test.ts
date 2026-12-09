@@ -153,7 +153,15 @@ describe('C2: import CSV', () => {
       'code,category,manufacturer,name,mounting,busCurrentMa,channels\nK1,knxSensor,MDT,PIR,ceiling,"10,5",2',
     );
     expect(r.errors).toEqual([]);
-    expect(r.items[0]!.knx).toEqual({ busCurrentMa: 10.5, channels: 2 });
+    expect(r.items[0]!.knx).toEqual({ busCurrentMa: 10.5, channels: 2, tp1: null });
     expect(r.items[0]!.ports).toEqual([{ type: 'knx', cores: null, cableTypes: [] }]);
+  });
+
+  it('typ TP1 ze sloupce (64 / TP1-256), jiná hodnota je chyba', () => {
+    const r = importCatalogCsv(
+      'code,category,name,mounting,typ tp1\nK1,knxSensor,PIR,ceiling,TP1-256\nK2,knxSensor,T,wall,64\nK3,knxSensor,X,wall,128',
+    );
+    expect(r.items.map((i) => i.knx?.tp1)).toEqual(['256', '64']);
+    expect(r.errors).toEqual([{ line: 4, column: 'tp1', message: 'Typ TP1 je 64 nebo 256.' }]);
   });
 });

@@ -109,6 +109,7 @@ export const createPanel = defineCommand<{
     deviceId: p.deviceId,
     label: p.label.trim(),
     fedFrom: p.fedFrom ?? null,
+    floorIds: null,
   };
 });
 
@@ -158,6 +159,7 @@ export interface PanelDeviceFields {
   channelType?: ActuatorChannelType | null;
   channels?: number | null;
   supplyId?: Id | null;
+  busCurrentMa?: number | null;
 }
 
 function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void {
@@ -178,6 +180,7 @@ function applyFields(d: D, pd: Draft<PanelDevice>, f: PanelDeviceFields): void {
   };
   nn(f.ratedCurrentA, 'Jmenovitý proud');
   nn(f.residualMa, 'Reziduální proud');
+  nn(f.busCurrentMa, 'Odběr ze sběrnice');
   if (f.poles !== undefined && f.poles !== null && !(Number.isInteger(f.poles) && f.poles > 0))
     throw new CommandError('Počet pólů musí být kladné celé číslo.');
   if (f.channels !== undefined && f.channels !== null) {
@@ -226,6 +229,7 @@ export const addPanelDevice = defineCommand<
     channelType: null,
     channels: null,
     supplyId: null,
+    busCurrentMa: null,
   };
   applyFields(d, d.panelDevices[id]!, fields);
 });
@@ -352,7 +356,6 @@ export const addControlLink = defineCommand<{
     controllerId: p.controllerId,
     target: { ...p.target },
     function: p.function,
-    groupAddress: null,
   };
 });
 

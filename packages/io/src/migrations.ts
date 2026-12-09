@@ -126,6 +126,31 @@ export const migrations: Readonly<Record<number, Migration>> = {
     connections: {},
     controlLinks: {},
   }),
+  /**
+   * v7 → v8 (M3b): instalační režim, přepisy pravidel, obvody s fází, KNX linie a skupinové
+   * adresy. Adresa se z vazby přesouvá do `GroupAddress` (v M3a byla vždy null).
+   */
+  7: (raw) => {
+    const map = (v: unknown, f: (e: Raw) => Raw) =>
+      Object.fromEntries(
+        Object.entries((v ?? {}) as Record<string, Raw>).map(([k, e]) => [k, f(e)]),
+      );
+    return {
+      ...raw,
+      schemaVersion: 8,
+      devices: map(raw['devices'], (d) => ({ ...d, installMode: null })),
+      panels: map(raw['panels'], (p) => ({ ...p, floorIds: null })),
+      panelDevices: map(raw['panelDevices'], (p) => ({ ...p, busCurrentMa: null })),
+      controlLinks: map(raw['controlLinks'], ({ groupAddress: _ga, ...l }) => l),
+      installMode: 'classic',
+      rulesOverrides: {},
+      groupAddressScheme: 'functionFloor',
+      circuits: {},
+      busLines: {},
+      busMembers: {},
+      groupAddresses: {},
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

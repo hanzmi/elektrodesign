@@ -91,6 +91,7 @@ function insertDevice(d: D, p: PlaceDevicePayload, ctx: CommandContext): Id {
     mounting: p.mounting,
     heightMm: p.heightMm,
     label: p.label ?? '',
+    installMode: null,
     confidence: p.confidence ?? null,
     reason: p.reason ?? null,
     review: p.review ?? null,

@@ -76,6 +76,8 @@ export const catalogItemSchema = z.object({
     .object({
       busCurrentMa: nullableNumber,
       channels: z.number().int().positive().nullable(),
+      /** Typ zařízení TP1-64 / TP1-256 (kontrola počtu v linii); null = neuvedeno. */
+      tp1: z.enum(['64', '256']).nullable().default(null),
     })
     .nullable()
     .default(null),

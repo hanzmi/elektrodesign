@@ -1,8 +1,11 @@
 import {
   ACTUATOR_CHANNEL_TYPES,
   CONTROL_FUNCTIONS,
+  GROUP_ADDRESS_SCHEMES,
   IMPORT_STYLE_CLASSES,
+  INSTALL_MODES,
   PANEL_DEVICE_KINDS,
+  PHASES,
   type Project,
   REVIEW_STATES,
   isId,
@@ -171,6 +174,7 @@ export const deviceSchema = z.strictObject({
   mounting: z.enum(['wall', 'ceiling', 'floor']),
   heightMm: z.number().nullable(),
   label: z.string(),
+  installMode: z.enum(INSTALL_MODES).nullable(),
 });
 
 export const assemblySchema = z.strictObject({
@@ -189,6 +193,7 @@ export const panelSchema = z.strictObject({
   deviceId: id,
   label: z.string(),
   fedFrom: id.nullable(),
+  floorIds: z.array(id).nullable(),
 });
 
 const positive = z.number().positive().nullable();
@@ -207,6 +212,7 @@ export const panelDeviceSchema = z.strictObject({
   channelType: z.enum(ACTUATOR_CHANNEL_TYPES).nullable(),
   channels: z.number().int().positive().nullable(),
   supplyId: id.nullable(),
+  busCurrentMa: positive,
 });
 
 const channel = z.number().int().positive();
@@ -220,15 +226,49 @@ export const connectionSchema = z.strictObject({
   ]),
 });
 
+const controlTarget = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('device'), deviceId: id }),
+  z.strictObject({ kind: z.literal('channel'), panelDeviceId: id, channel }),
+]);
+
 export const controlLinkSchema = z.strictObject({
   ...entity,
   controllerId: id,
-  target: z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('device'), deviceId: id }),
-    z.strictObject({ kind: z.literal('channel'), panelDeviceId: id, channel }),
-  ]),
+  target: controlTarget,
   function: z.enum(CONTROL_FUNCTIONS),
-  groupAddress: z.string().nullable(),
+});
+
+export const circuitSchema = z.strictObject({
+  ...entity,
+  panelDeviceId: id,
+  channel,
+  phase: z.enum(PHASES).nullable(),
+});
+
+export const busLineSchema = z.strictObject({
+  ...entity,
+  area: z.number().int().min(0).max(15),
+  line: z.number().int().min(0).max(15),
+  supplyMa: positive,
+  panelId: id.nullable(),
+});
+
+export const busMemberSchema = z.strictObject({
+  ...entity,
+  lineId: id,
+  member: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('device'), deviceId: id }),
+    z.strictObject({ kind: z.literal('panelDevice'), panelDeviceId: id }),
+  ]),
+  index: z.number().int().min(0).max(255),
+});
+
+export const groupAddressSchema = z.strictObject({
+  ...entity,
+  target: controlTarget,
+  function: z.enum(CONTROL_FUNCTIONS),
+  address: z.string().regex(/^\d{1,2}\/\d\/\d{1,3}$/, 'Skupinová adresa ve tvaru H/S/P'),
+  name: z.string(),
 });
 
 /** Kopie katalogové položky: jádro zná jen kód, strukturu ověřuje @ed/catalog. */
@@ -263,6 +303,16 @@ export const projectSchema = z
     panelDevices: z.record(z.string(), panelDeviceSchema),
     connections: z.record(z.string(), connectionSchema),
     controlLinks: z.record(z.string(), controlLinkSchema),
+    installMode: z.enum(INSTALL_MODES),
+    rulesOverrides: z.record(
+      z.string(),
+      z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.null()])),
+    ),
+    groupAddressScheme: z.enum(GROUP_ADDRESS_SCHEMES),
+    circuits: z.record(z.string(), circuitSchema),
+    busLines: z.record(z.string(), busLineSchema),
+    busMembers: z.record(z.string(), busMemberSchema),
+    groupAddresses: z.record(z.string(), groupAddressSchema),
     catalogItems: z.array(catalogItemSnapshotSchema),
     placementDefaults: placementDefaultsSchema,
   })
@@ -283,6 +333,10 @@ export const projectSchema = z
       'panelDevices',
       'connections',
       'controlLinks',
+      'circuits',
+      'busLines',
+      'busMembers',
+      'groupAddresses',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
@@ -420,6 +474,66 @@ export const projectSchema = z
         [...path, 'target'],
         'Vazba ovládá neexistující prvek nebo kanál.',
       );
+    }
+    for (const pn of Object.values(p.panels))
+      ref(
+        pn.floorIds === null || pn.floorIds.every((f) => f in p.floors),
+        ['panels', pn.id, 'floorIds'],
+        'Rozvaděč napájí neexistující podlaží.',
+      );
+    const terminals = new Set<string>();
+    for (const c of Object.values(p.circuits)) {
+      const path = ['circuits', c.id];
+      ref(channelOk(c.panelDeviceId, c.channel), path, 'Obvod odkazuje na neexistující vývod.');
+      const key = `${c.panelDeviceId}#${c.channel}`;
+      ref(!terminals.has(key), path, 'Vývod má víc než jeden obvod.');
+      terminals.add(key);
+    }
+    const lineAddr = new Set<string>();
+    for (const bl of Object.values(p.busLines)) {
+      const path = ['busLines', bl.id];
+      ref(
+        bl.panelId === null || bl.panelId in p.panels,
+        path,
+        'Linie odkazuje na neexistující rozvaděč.',
+      );
+      const key = `${bl.area}.${bl.line}`;
+      ref(!lineAddr.has(key), path, `Linie ${key} je v projektu dvakrát.`);
+      lineAddr.add(key);
+    }
+    const members = new Set<string>();
+    const physical = new Set<string>();
+    for (const m of Object.values(p.busMembers)) {
+      const path = ['busMembers', m.id];
+      ref(m.lineId in p.busLines, path, 'Účastník odkazuje na neexistující linii.');
+      const refKey =
+        m.member.kind === 'device' ? `d:${m.member.deviceId}` : `p:${m.member.panelDeviceId}`;
+      ref(
+        m.member.kind === 'device'
+          ? m.member.deviceId in p.devices
+          : p.panelDevices[m.member.panelDeviceId]?.kind === 'knxActuator',
+        path,
+        'Účastník sběrnice neexistuje.',
+      );
+      ref(!members.has(refKey), path, 'Účastník je na sběrnici dvakrát.');
+      members.add(refKey);
+      const addr = `${m.lineId}#${m.index}`;
+      ref(!physical.has(addr), path, 'Fyzická adresa je v linii dvakrát.');
+      physical.add(addr);
+    }
+    const gaSeen = new Set<string>();
+    for (const g of Object.values(p.groupAddresses)) {
+      const path = ['groupAddresses', g.id];
+      ref(
+        g.target.kind === 'device'
+          ? g.target.deviceId in p.devices
+          : channelOk(g.target.panelDeviceId, g.target.channel),
+        [...path, 'target'],
+        'Skupinová adresa patří neexistujícímu cíli.',
+      );
+      const key = `${JSON.stringify(g.target)}#${g.function}`;
+      ref(!gaSeen.has(key), path, 'Cíl a funkce mají víc skupinových adres.');
+      gaSeen.add(key);
     }
     if (p.floorOrder.length !== keys.length || !p.floorOrder.every((f) => f in p.floors)) {
       ctx.addIssue({

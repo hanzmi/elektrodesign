@@ -92,6 +92,7 @@ type Field =
   | 'rcdRequired'
   | 'busCurrentMa'
   | 'channels'
+  | 'tp1'
   | 'defaultCable'
   | 'datasheetUrl';
 
@@ -115,6 +116,7 @@ const HEADERS: Record<Field, string[]> = {
   rcdRequired: ['rcdrequired', 'chránič', 'chranic'],
   busCurrentMa: ['buscurrentma', 'odběr knx', 'odber knx', 'odběr ma'],
   channels: ['channels', 'kanály', 'kanaly'],
+  tp1: ['tp1', 'typ tp1', 'tp1 typ'],
   defaultCable: ['defaultcable', 'kabel', 'výchozí kabel'],
   datasheetUrl: ['datasheeturl', 'datasheet', 'katalogový list'],
 };
@@ -217,7 +219,7 @@ export function importCatalogCsv(text: string): CsvImportResult {
         'ownCircuit',
         'rcdRequired',
       ];
-      const knxFields: Field[] = ['busCurrentMa', 'channels'];
+      const knxFields: Field[] = ['busCurrentMa', 'channels', 'tp1'];
       const phases = read('phases', num);
       if (phases !== null && phases !== 1 && phases !== 3)
         throw new CellError('Fáze jsou 1 nebo 3.');
@@ -249,7 +251,16 @@ export function importCatalogCsv(text: string): CsvImportResult {
             }
           : null,
         knx: hasKnx
-          ? { busCurrentMa: read('busCurrentMa', num), channels: read('channels', num) }
+          ? {
+              busCurrentMa: read('busCurrentMa', num),
+              channels: read('channels', num),
+              tp1: read('tp1', (v) => {
+                const t = v.replace(/^tp1-?/i, '');
+                if (t === '') return null;
+                if (t !== '64' && t !== '256') throw new CellError('Typ TP1 je 64 nebo 256.');
+                return t;
+              }),
+            }
           : null,
         ports: [
           ...(hasElectrical

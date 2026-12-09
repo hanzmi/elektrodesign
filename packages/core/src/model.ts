@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -181,6 +181,8 @@ export interface Device extends EntityBase, Provenance {
   heightMm: number | null;
   /** Označení / číslo prvku (číslování M2b). */
   label: string;
+  /** Přepis instalačního režimu projektu pro prvek a jeho obvod; null = podle projektu (M3b). */
+  installMode: InstallMode | null;
 }
 
 /** Vícenásobný rámeček: prvky v jedné sestavě, pohybují se spolu. */
@@ -207,6 +209,8 @@ export interface Panel extends EntityBase {
   label: string;
   /** Nadřazený rozvaděč, ze kterého je napájen; null = přívod / zatím nezadáno. */
   fedFrom: Id | null;
+  /** Podlaží, která rozvaděč napájí (návrh zapojení, M3b Q12); null = všechna. */
+  floorIds: Id[] | null;
 }
 
 export const PANEL_DEVICE_KINDS = ['rcd', 'breaker', 'rcbo', 'knxActuator'] as const;
@@ -240,6 +244,8 @@ export interface PanelDevice extends EntityBase {
   channels: number | null;
   /** Aktor: jistič, ze kterého je napájen. */
   supplyId: Id | null;
+  /** Aktor: odběr ze sběrnice KNX, mA (zadá uživatel; nic se nevymýšlí). */
+  busCurrentMa: number | null;
 }
 
 /** Kam vede připojení prvku (uplink): vývod/kanál přístroje, nebo předchozí prvek obvodu. */
@@ -259,13 +265,67 @@ export type ControlFunction = (typeof CONTROL_FUNCTIONS)[number];
 export type ControlTarget =
   { kind: 'device'; deviceId: Id } | { kind: 'channel'; panelDeviceId: Id; channel: number };
 
-/** Ovládací vazba ovladač → ovládaný. Skupinová adresa až v M3b. */
+/** Ovládací vazba ovladač → ovládaný. Skupinovou adresu nese `GroupAddress` (cíl + funkce). */
 export interface ControlLink extends EntityBase {
   controllerId: Id;
   target: ControlTarget;
   function: ControlFunction;
-  groupAddress: string | null;
 }
+
+// ---------------------------------------------------------------- obvody, fáze a KNX (M3b)
+
+/** Instalační režim (SPEC Modul 3): hybrid = zásuvky klasicky, světla a žaluzie přes KNX. */
+export const INSTALL_MODES = ['classic', 'knx', 'hybrid'] as const;
+export type InstallMode = (typeof INSTALL_MODES)[number];
+
+export const PHASES = ['L1', 'L2', 'L3', '3f'] as const;
+export type Phase = (typeof PHASES)[number];
+
+/**
+ * Obvod: vývod přístroje (jistič, RCBO) s uloženými údaji. Prvky obvodu se odvozují z grafu
+ * připojení; ukládá se jen to, co z grafu nevyplyne (fáze).
+ */
+export interface Circuit extends EntityBase {
+  panelDeviceId: Id;
+  channel: number;
+  phase: Phase | null;
+}
+
+/** KNX linie (SPEC: BusLine): fyzická adresa oblast.linie, zdroj, rozvaděč. */
+export interface BusLine extends EntityBase {
+  area: number;
+  line: number;
+  /** Proud zdroje linie, mA; null = nezadáno. */
+  supplyMa: number | null;
+  panelId: Id | null;
+}
+
+/** Účastník sběrnice: prvek v půdorysu (tlačítko, čidlo), nebo aktor v rozvaděči. */
+export type BusMemberRef =
+  { kind: 'device'; deviceId: Id } | { kind: 'panelDevice'; panelDeviceId: Id };
+
+/** Zařazení účastníka do linie; fyzická adresa = oblast.linie.index. */
+export interface BusMember extends EntityBase {
+  lineId: Id;
+  member: BusMemberRef;
+  index: number;
+}
+
+/** Schéma tříúrovňových skupinových adres (M3b Q16). */
+export const GROUP_ADDRESS_SCHEMES = ['functionFloor', 'floorFunction'] as const;
+export type GroupAddressScheme = (typeof GROUP_ADDRESS_SCHEMES)[number];
+
+/** Skupinová adresa funkce cíle (sdílí ji všechny ovladače téhož cíle a funkce). */
+export interface GroupAddress extends EntityBase {
+  target: ControlTarget;
+  function: ControlFunction;
+  /** Tříúrovňová adresa „hlavní/střední/pod“. */
+  address: string;
+  name: string;
+}
+
+/** Hodnota parametru pravidla zadaná v projektu (přepis profilu). */
+export type RuleParamValue = number | string | boolean | null;
 
 /**
  * Kopie katalogové položky v projektu (vlastní položky, aby byl projekt soběstačný – M2 Q4).
@@ -321,6 +381,16 @@ export interface Project {
   /** Připojení prvků podle ID připojení; na jeden prvek nejvýš jedno. */
   connections: Record<Id, Connection>;
   controlLinks: Record<Id, ControlLink>;
+  /** Instalační režim projektu (M3b). */
+  installMode: InstallMode;
+  /** Hodnoty parametrů pravidel zadané uživatelem (pravidlo → parametr → hodnota). */
+  rulesOverrides: Record<string, Record<string, RuleParamValue>>;
+  groupAddressScheme: GroupAddressScheme;
+  /** Uložené údaje obvodů (fáze) podle vývodu. */
+  circuits: Record<Id, Circuit>;
+  busLines: Record<Id, BusLine>;
+  busMembers: Record<Id, BusMember>;
+  groupAddresses: Record<Id, GroupAddress>;
   /** Vlastní katalogové položky použité v projektu. */
   catalogItems: CatalogItemSnapshot[];
   placementDefaults: PlacementDefaults;
@@ -389,6 +459,13 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     panelDevices: {},
     connections: {},
     controlLinks: {},
+    installMode: 'classic',
+    rulesOverrides: {},
+    groupAddressScheme: 'functionFloor',
+    circuits: {},
+    busLines: {},
+    busMembers: {},
+    groupAddresses: {},
     catalogItems: [],
     placementDefaults: structuredClone(DEFAULT_PLACEMENT),
   };

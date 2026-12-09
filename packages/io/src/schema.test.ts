@@ -319,6 +319,7 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       mounting: 'wall' as const,
       heightMm: 300,
       label: '',
+      installMode: null,
     });
     return {
       ...p,
@@ -404,10 +405,13 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       channelType: null,
       channels: null,
       supplyId: null,
+      busCurrentMa: null,
     };
     return {
       ...p,
-      panels: { [pn!]: { ...base, id: pn!, deviceId: d1!, label: 'RP', fedFrom: null } },
+      panels: {
+        [pn!]: { ...base, id: pn!, deviceId: d1!, label: 'RP', fedFrom: null, floorIds: null },
+      },
       panelDevices: {
         [fi!]: { ...pd, id: fi!, label: 'FI01', kind: 'rcd', residualMa: 30, rcdType: 'A' },
         [fa!]: {
@@ -444,7 +448,6 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
           controllerId: d3!,
           target: { kind: 'channel', panelDeviceId: ak!, channel: 4 },
           function: 'switch',
-          groupAddress: null,
         },
       },
     };
@@ -557,5 +560,158 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     expect(loaded.project.panelDevices).toEqual({});
     expect(loaded.project.connections).toEqual({});
     expect(loaded.project.controlLinks).toEqual({});
+  });
+
+  /** Projekt M3b: obvod s fází, KNX linie s aktorem a tlačítkem, skupinová adresa. */
+  function withBus(): Project {
+    const p = withLinks();
+    const ak = Object.values(p.panelDevices).find((d) => d.kind === 'knxActuator')!;
+    const fa = Object.values(p.panelDevices).find((d) => d.kind === 'breaker')!;
+    const pn = Object.keys(p.panels)[0] as Id;
+    const d3 = Object.keys(p.devices)[2] as Id;
+    const [ci, bl, m1, m2, ga] = [
+      '01KBM8Z00G0000000000000001',
+      '01KBM8Z00H0000000000000001',
+      '01KBM8Z00J0000000000000001',
+      '01KBM8Z00J0000000000000002',
+      '01KBM8Z00K0000000000000001',
+    ] as Id[];
+    const base = { origin: 'auto' as const, locked: false };
+    return {
+      ...p,
+      installMode: 'hybrid',
+      rulesOverrides: { 'CIRCUIT.MAX_OUTLETS_SOCKET': { maxOutlets: 10 } },
+      groupAddressScheme: 'floorFunction',
+      circuits: { [ci!]: { ...base, id: ci!, panelDeviceId: fa.id, channel: 1, phase: 'L2' } },
+      busLines: { [bl!]: { ...base, id: bl!, area: 1, line: 1, supplyMa: 640, panelId: pn } },
+      busMembers: {
+        [m1!]: {
+          ...base,
+          id: m1!,
+          lineId: bl!,
+          member: { kind: 'panelDevice', panelDeviceId: ak.id },
+          index: 1,
+        },
+        [m2!]: {
+          ...base,
+          id: m2!,
+          lineId: bl!,
+          member: { kind: 'device', deviceId: d3 },
+          index: 2,
+        },
+      },
+      groupAddresses: {
+        [ga!]: {
+          ...base,
+          id: ga!,
+          target: { kind: 'channel', panelDeviceId: ak.id, channel: 4 },
+          function: 'switch',
+          address: '1/0/1',
+          name: 'Obývák – spínání',
+        },
+      },
+    };
+  }
+
+  it('projekt s obvodem, KNX linií a skupinovou adresou projde round-tripem (schéma 8)', () => {
+    const p = withBus();
+    expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  });
+
+  it.each([
+    [
+      'obvod na neexistujícím vývodu',
+      (p: Project) => {
+        const c = Object.values(p.circuits)[0]!;
+        return { ...p, circuits: { [c.id]: { ...c, channel: 2 } } };
+      },
+    ],
+    ['účastník v neexistující linii', (p: Project) => ({ ...p, busLines: {} })],
+    [
+      'dva účastníci se stejnou fyzickou adresou',
+      (p: Project) => {
+        const [a, b] = Object.values(p.busMembers);
+        return { ...p, busMembers: { [a!.id]: a!, [b!.id]: { ...b!, index: a!.index } } };
+      },
+    ],
+    [
+      'účastník je přístroj, který není aktor',
+      (p: Project) => {
+        const fa = Object.values(p.panelDevices).find((d) => d.kind === 'breaker')!;
+        const [a, b] = Object.values(p.busMembers);
+        return {
+          ...p,
+          busMembers: {
+            [a!.id]: { ...a!, member: { kind: 'panelDevice' as const, panelDeviceId: fa.id } },
+            [b!.id]: b!,
+          },
+        };
+      },
+    ],
+    [
+      'skupinová adresa ve špatném tvaru',
+      (p: Project) => {
+        const g = Object.values(p.groupAddresses)[0]!;
+        return { ...p, groupAddresses: { [g.id]: { ...g, address: '1.0.1' } } };
+      },
+    ],
+    [
+      'rozvaděč napájí neexistující podlaží',
+      (p: Project) => {
+        const x = Object.values(p.panels)[0]!;
+        return {
+          ...p,
+          panels: { [x.id]: { ...x, floorIds: ['01KBM8Z00Z0000000000000009' as Id] } },
+        };
+      },
+    ],
+  ])('odmítne: %s', (_name, broken) => {
+    expect(projectSchema.safeParse(withBus()).success).toBe(true);
+    expect(projectSchema.safeParse(broken(withBus())).success).toBe(false);
+  });
+
+  it('migruje projekt verze 7 na verzi 8: režim classic, adresa z vazby pryč, prázdné linie', () => {
+    const p = withLinks();
+    const strip = <T extends object>(rec: Record<string, T>, key: string, extra = {}) =>
+      Object.fromEntries(
+        Object.entries(rec).map(([k, v]) => {
+          const copy = { ...v, ...extra } as Record<string, unknown>;
+          delete copy[key];
+          return [k, copy];
+        }),
+      );
+    const v7: Record<string, unknown> = {
+      ...p,
+      schemaVersion: 7,
+      devices: strip(p.devices, 'installMode'),
+      panels: strip(p.panels, 'floorIds'),
+      panelDevices: strip(p.panelDevices, 'busCurrentMa'),
+      controlLinks: strip(p.controlLinks, '', { groupAddress: null }),
+    };
+    for (const k of [
+      'installMode',
+      'rulesOverrides',
+      'groupAddressScheme',
+      'circuits',
+      'busLines',
+      'busMembers',
+      'groupAddresses',
+    ])
+      delete v7[k];
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 7,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v7)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(7);
+    expect(loaded.project).toEqual({ ...p, schemaVersion: SCHEMA_VERSION });
   });
 });
