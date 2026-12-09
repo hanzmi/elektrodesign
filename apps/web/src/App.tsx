@@ -45,6 +45,7 @@ import { CablesView } from './editor/CablesView';
 import { ProposalPanel } from './editor/ProposalPanel';
 import { Topology } from './editor/Topology';
 import { PanelView } from './editor/PanelView';
+import { FindingsPanel } from './editor/FindingsPanel';
 import { downloadBytes, projectFileName } from './file';
 import { newProject, useProjectStore } from './store';
 
@@ -305,6 +306,7 @@ export function App() {
             {mainView === 'knx' && <KnxView />}
             {mainView === 'cables' && <CablesView />}
             {mainView === 'panel' && <PanelView />}
+            <FindingsPanel />
             {proposalOpen && <ProposalPanel />}
             <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
               {ready && size && (

@@ -34,6 +34,7 @@ import {
   wallThumb,
 } from './editor/ToolCatalog';
 import { type MainView, type Tool, useProjectStore } from './store';
+import { FindingsToggle } from './editor/FindingsPanel';
 
 /** Skupina ribbonu: tlačítka a popisek dole (jako v Office). */
 function Group(props: { label: string; children: ReactNode; toolbar?: boolean }) {
@@ -341,6 +342,7 @@ export function Ribbon(props: { file: FileActions }) {
           </Tab>
         </TabList>
         <ViewSwitch />
+        <FindingsToggle />
       </div>
       <div className="ribbon-body">
         {tab === 'home' && (
