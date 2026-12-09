@@ -213,6 +213,69 @@
       "todo": [
         "Doplnit odkaz na kapitolu specifikace KNX (source.clause). Hodnoty podle SPEC Modul 3 (Beckhoff, Steinel)."
       ]
+    },
+    {
+      "id": "PANEL.SPD",
+      "title": {
+        "cs": "Přepěťová ochrana v hlavním rozvaděči",
+        "en": "Surge protection in the main panel"
+      },
+      "source": {
+        "standard": "ČSN 33 2000-4-443",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Panel"
+      },
+      "params": {},
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit článek normy (source.clause) a podmínky, kdy je přepěťová ochrana povinná, z textu ČSN 33 2000-4-443."
+      ]
+    },
+    {
+      "id": "PANEL.PHASE_BALANCE",
+      "title": {
+        "cs": "Rozložení zátěže mezi fáze",
+        "en": "Load balance between phases"
+      },
+      "source": {
+        "standard": "ČSN 33 2130 ed. 4",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Panel"
+      },
+      "params": {
+        "maxImbalancePct": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": ["Doplnit mezní rozdíl zatížení fází v % (maxImbalancePct) a článek normy."]
+    },
+    {
+      "id": "CABLE.VOLTAGE_DROP",
+      "title": {
+        "cs": "Úbytek napětí obvodu",
+        "en": "Circuit voltage drop"
+      },
+      "source": {
+        "standard": "ČSN 33 2130 ed. 4 (opr. 1), příloha A",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Circuit"
+      },
+      "params": {
+        "maxDropPct": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit mezní úbytek napětí v % (maxDropPct) a vzorec z přílohy A ČSN 33 2130 ed. 4.",
+        "Výpočet vyžaduje měrný odpor vodiče a průřez kabelu – doplnit do katalogu kabelů."
+      ]
     }
   ]
 }
