@@ -1,4 +1,4 @@
-import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { GlobalWorkerOptions, type RenderTask, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
 /**
@@ -38,4 +38,53 @@ export async function renderPdfPage(
   } finally {
     await task.destroy();
   }
+}
+
+/** Výřez stránky v bodech PDF. */
+export interface PdfRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Otevřená stránka pro opakované ostré vykreslení výřezu (přiblížený náhled importu). */
+export interface PdfRegionRenderer {
+  /** Vykreslí výřez na plátno outW × outH; předchozí rozpracované vykreslení zruší (pak null). */
+  render(region: PdfRegion, outW: number, outH: number): Promise<HTMLCanvasElement | null>;
+  destroy(): void;
+}
+
+export async function openPdfRegionRenderer(
+  bytes: Uint8Array,
+  pageNumber: number,
+): Promise<PdfRegionRenderer> {
+  const task = getDocument({ data: bytes.slice(), verbosity: 0 });
+  const doc = await task.promise;
+  const page = await doc.getPage(pageNumber);
+  let current: RenderTask | null = null;
+  return {
+    async render(r, outW, outH) {
+      current?.cancel();
+      const scale = outW / r.w;
+      const viewport = page.getViewport({ scale, offsetX: -r.x * scale, offsetY: -r.y * scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(outW);
+      canvas.height = Math.round(outH);
+      const job = page.render({ canvas, viewport, background: '#ffffff' });
+      current = job;
+      try {
+        await job.promise;
+        return canvas;
+      } catch {
+        return null; // zrušeno novějším výřezem
+      } finally {
+        if (current === job) current = null;
+      }
+    },
+    destroy() {
+      current?.cancel();
+      void task.destroy();
+    },
+  };
 }

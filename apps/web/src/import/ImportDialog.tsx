@@ -41,7 +41,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { loadProfileLibrary, saveProfileToLibrary } from '../autosave';
 import { useProjectStore, userCtx } from '../store';
-import { type RenderedPage, renderPdfPage } from './pdf';
+import { type RenderedPage, openPdfRegionRenderer, renderPdfPage } from './pdf';
 import { isPdf } from './pdf-lazy';
 import { type RasterInfo, analyzeRaster, isLatestRaster } from './raster';
 
@@ -1183,6 +1183,56 @@ function Preview(props: {
   const [view, setView] = useState<PreviewView>({ s: 1, tx: 0, ty: 0 });
   const pan = useRef<{ x: number; y: number; v: PreviewView } | null>(null);
   useEffect(() => setView({ s: 1, tx: 0, ty: 0 }), [page]);
+  // ostrý výřez PDF: po přiblížení se viditelná část vykreslí znovu v rozlišení náhledu
+  // (výřez v pixelech celého náhledu; dokud se nepřekreslí, kreslí se starý na své místo)
+  const { bytes, pageIndex, underlay } = props.loaded;
+  const [sharp, setSharp] = useState<{
+    canvas: HTMLCanvasElement;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    s: number;
+  } | null>(null);
+  const renderer = useRef<ReturnType<typeof openPdfRegionRenderer> | null>(null);
+  useEffect(() => {
+    setSharp(null);
+    if (underlay !== 'pdf') return;
+    const r = openPdfRegionRenderer(bytes, pageIndex + 1);
+    r.catch(() => undefined);
+    renderer.current = r;
+    return () => {
+      renderer.current = null;
+      void r.then((x) => x.destroy()).catch(() => undefined);
+    };
+  }, [bytes, pageIndex, underlay]);
+  useEffect(() => {
+    const r = renderer.current;
+    if (!r || view.s <= 1) return;
+    let alive = true;
+    const id = setTimeout(() => {
+      const x = -view.tx / view.s;
+      const y = -view.ty / view.s;
+      const w = PREVIEW_W / view.s;
+      const h = height / view.s;
+      void r
+        .then((pr) => pr.render({ x: x / k, y: y / k, w: w / k, h: h / k }, PREVIEW_W, height))
+        .then((canvas) => {
+          if (alive && canvas) setSharp({ canvas, x, y, w, h, s: view.s });
+        })
+        .catch(() => undefined);
+    }, 120);
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
+  }, [view, k, height]);
+  const sharpNow =
+    sharp !== null &&
+    view.s > 1 &&
+    sharp.s === view.s &&
+    Math.abs(sharp.x + view.tx / view.s) < 0.5 &&
+    Math.abs(sharp.y + view.ty / view.s) < 0.5;
   const zoomBy = (factor: number, cx = PREVIEW_W / 2, cy = height / 2) =>
     setView((v) => zoomPreview(v, factor, cx, cy, PREVIEW_W, height));
   // kolečko musí jít zastavit (preventDefault), React ho registruje pasivně
@@ -1229,8 +1279,9 @@ function Preview(props: {
     // vše se kreslí v souřadnicích celého náhledu; tloušťky čar dělí přiblížení
     const z = view.s;
     ctx.setTransform(z, 0, 0, z, view.tx, view.ty);
-    ctx.imageSmoothingEnabled = z < 4;
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(rendered.canvas, 0, 0, c.width, c.height);
+    if (sharp && z > 1) ctx.drawImage(sharp.canvas, sharp.x, sharp.y, sharp.w, sharp.h);
     if (maskImage) ctx.drawImage(maskImage, 0, 0, c.width, c.height);
     if (props.highlightKey) {
       ctx.strokeStyle = '#ff7a00';
@@ -1300,7 +1351,7 @@ function Preview(props: {
       }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-  }, [rendered, page, k, props, live, liveLine, maskImage, view]);
+  }, [rendered, page, k, props, live, liveLine, maskImage, view, sharp]);
 
   /** Bod plátna v pixelech (bez přiblížení). */
   const canvasPx = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1345,6 +1396,7 @@ function Preview(props: {
         className="import-canvas"
         data-mode={props.mode}
         data-zoom={view.s.toFixed(2)}
+        data-sharp={sharpNow ? 'true' : 'false'}
         onContextMenu={(e) => e.preventDefault()}
         onMouseDown={(e) => {
           if (e.button === 1 || e.button === 2) {
