@@ -1,42 +1,14 @@
 import { CATALOG_CATEGORIES, type CatalogItem, importCatalogCsv } from '@ed/catalog';
 import { proposeBlinds, saveCatalogItems } from '@ed/geometry';
 import { Field, Input, Select } from '@fluentui/react-components';
-import {
-  BoxRegular,
-  FlashRegular,
-  GridRegular,
-  KeyboardRegular,
-  LightbulbRegular,
-  PlugConnectedRegular,
-  PowerRegular,
-  RadarRegular,
-  SearchRegular,
-  ServerRegular,
-  ToggleLeftRegular,
-  WindowRegular,
-  WindowShieldRegular,
-} from '@fluentui/react-icons';
-import { type ChangeEvent, type ReactElement, useMemo, useRef, useState } from 'react';
+import { SearchRegular } from '@fluentui/react-icons';
+import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveCatalogLibrary } from '../autosave';
 import { BLIND_MOTOR_CODE, DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { autoCtx, useProjectStore } from '../store';
+import { CatalogSymbol } from './CatalogSymbol';
 import { Panel } from './Panel';
-
-/** Ikona dlaždice katalogu podle kategorie (jako náhledy v galerii). */
-const CATEGORY_ICONS: Record<string, ReactElement> = {
-  socket: <PlugConnectedRegular />,
-  socket400: <PowerRegular />,
-  fixedOutlet: <FlashRegular />,
-  switch: <ToggleLeftRegular />,
-  knxPushbutton: <KeyboardRegular />,
-  luminaire: <LightbulbRegular />,
-  blind: <WindowShieldRegular />,
-  windowContact: <WindowRegular />,
-  knxSensor: <RadarRegular />,
-  panel: <ServerRegular />,
-  other: <BoxRegular />,
-};
 
 /** Průhledný obrázek tažení (1×1 px), aby nezakrýval náhled značky v půdorysu. */
 const EMPTY_DRAG_IMAGE = (() => {
@@ -179,7 +151,7 @@ export function CatalogPanel() {
               title={[i.manufacturer, i.series, i.orderCode].filter(Boolean).join(' · ')}
             >
               <span className="catalog-icon" aria-hidden>
-                {CATEGORY_ICONS[i.category] ?? <GridRegular />}
+                <CatalogSymbol item={i} />
               </span>
               <span className="catalog-name">{i.name}</span>
               <span className="catalog-meta">

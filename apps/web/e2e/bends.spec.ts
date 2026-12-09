@@ -22,7 +22,7 @@ async function centers(page: Page, sel: { testid?: string; name?: string }) {
         };
       }
     ).Konva;
-    const stage = K.stages[0]!;
+    const stage = K.stages.find((st) => st.container().closest('[data-testid="editor"]'))!;
     const box = stage.container().getBoundingClientRect();
     return stage
       .find((n) => (s.testid ? n.getAttr('data-testid') === s.testid : n.hasName(s.name!)))
@@ -47,7 +47,7 @@ async function hitName(page: Page, at: { x: number; y: number }) {
           };
         }
       ).Konva;
-      const stage = K.stages[0]!;
+      const stage = K.stages.find((st) => st.container().closest('[data-testid="editor"]'))!;
       const box = stage.container().getBoundingClientRect();
       return stage.getIntersection({ x: x! - box.left, y: y! - box.top })?.name() ?? null;
     },
@@ -70,7 +70,7 @@ async function along(page: Page, name: string, t: number) {
           };
         }
       ).Konva;
-      const stage = K.stages[0]!;
+      const stage = K.stages.find((st) => st.container().closest('[data-testid="editor"]'))!;
       const box = stage.container().getBoundingClientRect();
       return stage.find(`.${n as string}`).map((l) => {
         const [x1, y1, x2, y2] = l.points() as [number, number, number, number];
