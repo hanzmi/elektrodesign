@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["fixtures/**/*.ts", "tools/**/*.ts", "vitest.config.ts"]
+  "include": ["fixtures/**/*.ts", "tools/**/*.ts", "worker/**/*.ts", "vitest.config.ts"]
 }

@@ -36,6 +36,7 @@ import { useCatalog } from './catalog';
 import { CatalogPanel } from './editor/CatalogPanel';
 import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
+import { BugReport } from './BugReport';
 import { Ribbon } from './Ribbon';
 import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
@@ -234,6 +235,7 @@ export function App() {
             onKeyDown={(e) => e.key === 'Enter' && commitName()}
           />
           <span className="sep" />
+          <BugReport />
           <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
             <Button
               appearance="transparent"

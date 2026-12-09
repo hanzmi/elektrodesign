@@ -157,6 +157,25 @@
     "liftSlide": "HST (zdvižně-posuvné dveře)",
     "tiltSlide": "PSK portál (posuvně-sklopný)"
   },
+  "bug": {
+    "button": "Nahlásit chybu",
+    "title": "Nahlásit chybu",
+    "preview": "Vybraná oblast okna",
+    "description": "Co je špatně?",
+    "placeholder": "Popište, co jste dělali, co se stalo a co jste čekali…",
+    "selectHint": "Táhnutím vyberte oblast okna · klik = celé okno · Esc zruší",
+    "send": "Odeslat",
+    "cancel": "Zrušit",
+    "close": "Zavřít",
+    "sent": "Děkujeme, hlášení je založené jako issue #{{number}}.",
+    "open": "Otevřít na GitHubu",
+    "offline": "Odeslání se nepovedlo – server neodpovídá. Zkuste to prosím znovu.",
+    "noServer": "Server pro hlášení tady neběží (lokální náhled bez Workeru).",
+    "noToken": "Hlášení zatím není nastavené: chybí GitHub token (GITHUB_TOKEN).",
+    "github": "GitHub hlášení nepřijal (krok {{step}}, kód {{status}}) – zkontrolujte oprávnění tokenu.",
+    "failedStatus": "Odeslání se nepovedlo (kód {{status}}).",
+    "download": "Stáhnout výřez"
+  },
   "openingKindShort": {
     "door": "Dveře",
     "window": "Okno",
