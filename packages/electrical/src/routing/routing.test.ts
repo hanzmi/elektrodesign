@@ -1,0 +1,441 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { type CatalogItem, DEFAULT_CATALOG_CZ } from '@ed/catalog';
+import {
+  type Command,
+  type CommandContext,
+  type Id,
+  type Project,
+  type RouteLaying,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
+import {
+  addRiser,
+  addRoutePath,
+  addWalls,
+  moveDevice,
+  placeDevice,
+  removeRouteEdge,
+  snapToWallFace,
+} from '@ed/geometry';
+import { loadBuiltinProfile } from '@ed/rules';
+import { describe, expect, it } from 'vitest';
+import {
+  setCableFree,
+  setCableLocked,
+  setCableReserves,
+  setCableWaypoints,
+} from '../cable-commands';
+import { addPanelDevice, connectDevice, createPanel } from '../connection-commands';
+import { billOfMaterials } from '../bom';
+import { addBusLine, setBusMember } from '../wiring-commands';
+import { cableTable, routeAll, routeCable, wallZoneBands } from './index';
+
+interface Fixture {
+  floors: {
+    name: string;
+    elevationMm: number;
+    clearHeightMm: number;
+    walls: { points: [number, number][]; closed: boolean }[];
+  }[];
+  panel: { key: string; floor: number; code: string; at: [number, number]; heightMm: number };
+  panelDevices: string[];
+  devices: {
+    key: string;
+    floor: number;
+    code: string;
+    at: [number, number];
+    heightMm?: number;
+    ceiling?: boolean;
+  }[];
+  connections: [string, string][];
+  bus: { area: number; line: number; members: string[] };
+  routes: { floor: number; laying: RouteLaying; zMm: number; points: [number, number][] }[];
+  risers: { from: [number, number, number]; toFloor: number; toAt: [number, number] }[];
+  expected: Record<string, { to: string; pathMm: number; stubMm: number; lengthMm: number }>;
+}
+
+const fixture: Fixture = JSON.parse(
+  readFileSync(
+    fileURLToPath(new URL('../../../../fixtures/m4/dum-trasy.json', import.meta.url)),
+    'utf8',
+  ),
+);
+const byCode = new Map(DEFAULT_CATALOG_CZ.items.map((i) => [i.code, i]));
+const itemOf = (code: string): CatalogItem | null => byCode.get(code) ?? null;
+const profile = loadBuiltinProfile('CZ-2026-12');
+const opts = { itemOf, profile };
+
+function build() {
+  const ids = createSeededIdGenerator(404);
+  const user: CommandContext = { ids, actor: 'user' };
+  let p: Project = createProject({ name: 'M4' }, ids);
+  const run = (cmd: Command, ctx = user) => (p = execute(p, cmd, ctx).state);
+  for (const f of fixture.floors) {
+    run(addFloor({ name: f.name, elevationMm: f.elevationMm, clearHeightMm: f.clearHeightMm }));
+    const floorId = p.floorOrder.at(-1)!;
+    for (const w of f.walls)
+      run(
+        addWalls({
+          floorId,
+          points: w.points.map(([x, y]) => ({ x, y })),
+          closed: w.closed,
+          thicknessMm: 200,
+        }),
+      );
+  }
+  const floorOf = (i: number) => p.floorOrder[i]!;
+  const key = new Map<string, Id>();
+  const place = (
+    k: string,
+    floor: number,
+    code: string,
+    [x, y]: [number, number],
+    heightMm: number | null,
+    ceiling = false,
+  ) => {
+    const id = ids.next();
+    const floorId = floorOf(floor);
+    const snap = ceiling ? null : snapToWallFace(p, floorId, { x, y }, 300);
+    run(
+      placeDevice({
+        id,
+        floorId,
+        catalogCode: code,
+        placement: snap
+          ? { kind: 'wall', wallId: snap.wallId, offsetMm: snap.offsetMm, side: snap.side }
+          : { kind: 'free', x, y, rotationDeg: 0 },
+        mounting: ceiling ? 'ceiling' : 'wall',
+        heightMm,
+      }),
+    );
+    key.set(k, id);
+    return id;
+  };
+  const fp = fixture.panel;
+  const rzv = place(fp.key, fp.floor, fp.code, fp.at, fp.heightMm);
+  const panelId = ids.next();
+  run(createPanel({ id: panelId, deviceId: rzv, label: fp.key }));
+  for (const label of fixture.panelDevices) {
+    const id = ids.next();
+    run(addPanelDevice({ id, panelId, kind: 'breaker', label }));
+    key.set(label, id);
+  }
+  for (const d of fixture.devices)
+    place(d.key, d.floor, d.code, d.at, d.heightMm ?? null, d.ceiling ?? false);
+  for (const [from, to] of fixture.connections) {
+    const t = key.get(to)!;
+    run(
+      connectDevice({
+        deviceId: key.get(from)!,
+        to: p.panelDevices[t]
+          ? { kind: 'panelDevice', panelDeviceId: t, channel: 1 }
+          : { kind: 'device', deviceId: t },
+      }),
+    );
+  }
+  const lineId = ids.next();
+  run(addBusLine({ id: lineId, area: fixture.bus.area, line: fixture.bus.line, panelId }));
+  fixture.bus.members.forEach((m, i) =>
+    run(setBusMember({ lineId, member: { kind: 'device', deviceId: key.get(m)! }, index: i + 1 })),
+  );
+  for (const r of fixture.routes)
+    run(
+      addRoutePath({
+        floorId: floorOf(r.floor),
+        laying: r.laying as Exclude<RouteLaying, 'riser'>,
+        zMm: r.zMm,
+        points: r.points.map(([x, y]) => ({ x, y })),
+      }),
+    );
+  const nodeAt = (floor: number, x: number, y: number) =>
+    Object.values(p.routeNodes).find((n) => n.floorId === floorOf(floor) && n.x === x && n.y === y)!
+      .id;
+  for (const r of fixture.risers)
+    run(
+      addRiser({
+        nodeId: nodeAt(r.from[0], r.from[1], r.from[2]),
+        toFloorId: floorOf(r.toFloor),
+        toNodeId: nodeAt(r.toFloor, r.toAt[0], r.toAt[1]),
+        zMm: 0,
+      }),
+    );
+  return {
+    get p() {
+      return p;
+    },
+    run,
+    k: (name: string) => key.get(name)!,
+    nodeAt,
+    floorOf,
+  };
+}
+
+type Setup = ReturnType<typeof build>;
+const power = (s: Setup, k: string) =>
+  routeAll(s.p, opts).find((c) => c.deviceId === s.k(k) && c.kind === 'power')!;
+const bus = (s: Setup, k: string) =>
+  routeAll(s.p, opts).find((c) => c.deviceId === s.k(k) && c.kind === 'bus')!;
+
+describe('automatické vedení kabelů (M4 C4, C5)', () => {
+  it('každé připojení je silový kabel, sběrnice řetěz od rozvaděče (nejbližší soused)', () => {
+    const s = build();
+    const all = routeAll(s.p, opts);
+    expect(all.filter((c) => c.kind === 'power')).toHaveLength(6);
+    expect(all.filter((c) => c.kind === 'bus')).toHaveLength(2);
+    expect(bus(s, 'B1').toDeviceId).toBe(s.k('RP'));
+    expect(bus(s, 'B2').toDeviceId).toBe(s.k('B1'));
+    expect(power(s, 'S2').toDeviceId).toBe(s.k('S1'));
+    expect(power(s, 'S1')).toMatchObject({ toDeviceId: s.k('RP'), toPanel: true });
+  });
+
+  it.each(Object.entries(fixture.expected))(
+    'kabel %s: cesta, svislé úseky a délka podle ručního výpočtu',
+    (name, exp) => {
+      const s = build();
+      const c = name.startsWith('B') ? bus(s, name) : power(s, name);
+      expect(c.toDeviceId).toBe(s.k(exp.to));
+      expect(c.status).toBe('route');
+      expect(Math.round(c.pathMm)).toBe(exp.pathMm);
+      expect(Math.round(c.stubMm)).toBe(exp.stubMm);
+      expect(Math.round(c.lengthMm!)).toBe(exp.lengthMm);
+    },
+  );
+
+  it('typ kabelu z katalogu: silový z vývodu prvku, sběrnice KNX', () => {
+    const s = build();
+    expect(power(s, 'S1').cableType).toBe('CYKY-J 3×2,5');
+    expect(power(s, 'L1').cableType).toBe('CYKY-J 3×1,5');
+    expect(bus(s, 'B2').cableType).toBe('J-Y(St)Y 2×2×0,8');
+  });
+
+  it('kabel přes stoupačku vede přes obě podlaží; body cesty nesou podlaží', () => {
+    const s = build();
+    const c = power(s, 'S4');
+    const floors = new Set(c.points.map((pt) => pt.floorId));
+    expect(floors).toEqual(new Set([s.floorOf(0), s.floorOf(1)]));
+    expect(c.edgeIds).toContain(
+      Object.values(s.p.routeEdges).find((e) => e.laying === 'riser')!.id,
+    );
+  });
+
+  it('rezervy: krabice na každém konci u prvku, rozvaděč u kabelu do rozvaděče', () => {
+    const s = build();
+    s.run(setCableReserves({ boxMm: 300, panelMm: 1000 }));
+    expect(Math.round(power(s, 'S1').lengthMm!)).toBe(3800 + 300 + 1000);
+    expect(Math.round(power(s, 'S2').lengthMm!)).toBe(10600 + 2 * 300);
+    expect(power(s, 'S1').reserveMm).toBe(1300);
+  });
+
+  it('bez rezerv je nález „rezervy nezadané“, délka bez nich', () => {
+    const s = build();
+    expect(power(s, 'S1').findings).toContain('reservesMissing');
+  });
+
+  it('bez trasy přes podlaží (smazaná stoupačka) kabel nemá délku a hlásí to', () => {
+    const s = build();
+    const riser = Object.values(s.p.routeEdges).find((e) => e.laying === 'riser')!;
+    s.run(removeRouteEdge({ id: riser.id }));
+    const c = power(s, 'S4');
+    expect(c.status).toBe('noRoute');
+    expect(c.lengthMm).toBeNull();
+    expect(c.findings).toContain('noRoute');
+  });
+
+  it('volné vedení: přímá čára s délkou a upozorněním', () => {
+    const s = build();
+    s.run(setCableFree({ deviceId: s.k('S3'), kind: 'power', free: true }));
+    const c = power(s, 'S3');
+    expect(c.status).toBe('free');
+    expect(c.findings).toContain('free');
+    // S3 (4500,100) h300 → S2 (1500,3900) h300: přímo vodorovně
+    expect(Math.round(c.lengthMm!)).toBe(Math.round(Math.hypot(3000, 3800)));
+  });
+
+  it('průchozí bod: kabel projde uzlem a cesta se prodlouží', () => {
+    const s = build();
+    const c = s.nodeAt(0, 2800, 3900);
+    s.run(setCableWaypoints({ deviceId: s.k('S1'), kind: 'power', waypoints: [c] }));
+    const r = power(s, 'S1');
+    // S1 (1500,100) → A → C → D(2800,3900) → zpět C → A → RP (500,100)
+    expect(Math.round(r.pathMm)).toBe(1400 + 3800 + 2700 + 2700 + 3800 + 400);
+  });
+
+  it('posun prvku přepočítá jeho kabel; ostatní kabely se nezmění', () => {
+    const s = build();
+    const before = routeAll(s.p, opts);
+    const d = s.p.devices[s.k('S1')]!;
+    if (d.placement.kind !== 'wall') throw new Error('S1 má být na stěně');
+    s.run(
+      moveDevice({ id: d.id, placement: { ...d.placement, offsetMm: d.placement.offsetMm + 500 } }),
+    );
+    const after = routeAll(s.p, opts);
+    const changed = after.filter((c, i) => JSON.stringify(c) !== JSON.stringify(before[i]));
+    expect(changed.map((c) => c.deviceId).sort()).toEqual([s.k('S1'), s.k('S2')].sort());
+  });
+});
+
+describe('zamčený kabel (M4 C7, povinný test)', () => {
+  it('zamčený kabel zůstane po jakémkoli přepočtu bajtově stejný', () => {
+    const s = build();
+    const live = routeCable(s.p, opts, s.k('S2'), 'power')!;
+    s.run(
+      setCableLocked({
+        deviceId: s.k('S2'),
+        kind: 'power',
+        locked: true,
+        frozen: { points: live.points, edgeIds: live.edgeIds, lengthMm: live.pathMm + live.stubMm },
+      }),
+    );
+    const snapshot = JSON.stringify(Object.values(s.p.cables));
+    const routed = JSON.stringify(power(s, 'S2'));
+    // změna tras, posun prvku, smazání hrany, kterou kabel používá
+    const d = s.p.devices[s.k('S2')]!;
+    if (d.placement.kind !== 'wall') throw new Error('S2 má být na stěně');
+    s.run(
+      moveDevice({ id: d.id, placement: { ...d.placement, offsetMm: d.placement.offsetMm + 700 } }),
+    );
+    s.run(
+      addRoutePath({
+        floorId: s.floorOf(0),
+        laying: 'ceilingConduit',
+        zMm: 2600,
+        points: [
+          { x: 1500, y: 3900 },
+          { x: 1500, y: 100 },
+        ],
+      }),
+    );
+    expect(JSON.stringify(Object.values(s.p.cables))).toBe(snapshot);
+    const again = power(s, 'S2');
+    expect(again.status).toBe('frozen');
+    expect(JSON.stringify({ ...again, findings: [] })).toBe(
+      JSON.stringify({ ...JSON.parse(routed), findings: [] }),
+    );
+    // smazaná hrana: cesta zůstane, jen nález
+    s.run(removeRouteEdge({ id: live.edgeIds[0]! }));
+    expect(JSON.stringify(Object.values(s.p.cables))).toBe(snapshot);
+    expect(power(s, 'S2').findings).toContain('frozenEdgeMissing');
+    expect(power(s, 'S2').points).toEqual(live.points);
+  });
+});
+
+describe('determinismus a výkon (M4 C12)', () => {
+  it('stejná data dávají stejné cesty', () => {
+    expect(JSON.stringify(routeAll(build().p, opts))).toBe(
+      JSON.stringify(routeAll(build().p, opts)),
+    );
+  });
+
+  it('podlaží se 300 prvky do 2 s, jeden kabel do 200 ms', () => {
+    const s = build();
+    const floorId = s.floorOf(0);
+    // mřížka tras pod stropem 13 × 9 a 300 zásuvek v řetězech po 10 od FA1
+    const xs = Array.from({ length: 13 }, (_, i) => 200 + i * 450);
+    const ys = Array.from({ length: 9 }, (_, i) => 200 + i * 450);
+    for (const y of ys)
+      s.run(
+        addRoutePath({
+          floorId,
+          laying: 'ceilingConduit',
+          zMm: 2600,
+          points: xs.map((x) => ({ x, y })),
+        }),
+      );
+    for (const x of xs)
+      s.run(
+        addRoutePath({
+          floorId,
+          laying: 'ceilingConduit',
+          zMm: 2600,
+          points: ys.map((y) => ({ x, y })),
+        }),
+      );
+    let prev: Id | null = null;
+    for (let i = 0; i < 300; i++) {
+      const id = `01KBM9Z0${String(i).padStart(4, '0')}000000000000000`.slice(0, 26) as Id;
+      s.run(
+        placeDevice({
+          id,
+          floorId,
+          catalogCode: 'GEN-ZAS-1',
+          placement: {
+            kind: 'free',
+            x: 300 + ((i * 197) % 5400),
+            y: 300 + ((i * 131) % 3400),
+            rotationDeg: 0,
+          },
+          mounting: 'floor',
+          heightMm: 0,
+        }),
+      );
+      s.run(
+        connectDevice({
+          deviceId: id,
+          to:
+            i % 10 === 0 || !prev
+              ? { kind: 'panelDevice', panelDeviceId: s.k('FA1'), channel: 1 }
+              : { kind: 'device', deviceId: prev },
+        }),
+      );
+      prev = id;
+    }
+    const t0 = performance.now();
+    const all = routeAll(s.p, opts);
+    const t1 = performance.now();
+    expect(all.length).toBeGreaterThan(300);
+    expect(t1 - t0).toBeLessThan(2000);
+    const d = s.p.devices[prev!]!;
+    if (d.placement.kind !== 'free') throw new Error('volně');
+    s.run(moveDevice({ id: d.id, placement: { ...d.placement, x: d.placement.x + 300 } }));
+    const t2 = performance.now();
+    routeCable(s.p, opts, prev!, 'power');
+    expect(performance.now() - t2).toBeLessThan(200);
+  });
+});
+
+describe('kabelová tabulka a soupis (M4 C10)', () => {
+  it('řádky s označením, od–do, typem a délkou; součet podle typu sedí se soupisem', () => {
+    const s = build();
+    s.run(setCableReserves({ boxMm: 300, panelMm: 1000 }));
+    const table = cableTable(s.p, opts);
+    const s1 = table.rows.find((r) => r.deviceId === s.k('S1'))!;
+    expect(s1).toMatchObject({ id: 'RP/FA1.1', cableType: 'CYKY-J 3×2,5', circuit: 'RP/FA1' });
+    expect(s1.lengthMm).toBe(5100);
+    const b2 = table.rows.find((r) => r.deviceId === s.k('B2'))!;
+    expect(b2.id).toBe('KNX 1.1.2');
+    const sum = table.rows
+      .filter((r) => r.cableType === 'CYKY-J 3×2,5')
+      .reduce((a, r) => a + (r.lengthMm ?? 0), 0);
+    expect(table.totals.find((t) => t.cableType === 'CYKY-J 3×2,5')!.lengthMm).toBe(sum);
+    const bom = billOfMaterials(s.p, DEFAULT_CATALOG_CZ, undefined, table);
+    expect(bom.cables).toEqual(table.totals);
+  });
+});
+
+describe('instalační zóny (M4 C3)', () => {
+  it('bez hodnot z normy žádné pásy; se zadanými parametry pásy u rohů a otvorů', () => {
+    const s = build();
+    const wall = Object.values(s.p.walls).find((w) => w.floorId === s.floorOf(0))!;
+    expect(wallZoneBands(s.p, wall.id, profile, {})).toBeNull();
+    const overrides = {
+      'ZONE.WALL': {
+        topFromCeilingMm: 150,
+        topWidthMm: 300,
+        bottomFromFloorMm: 150,
+        bottomWidthMm: 300,
+        verticalFromEdgeMm: 100,
+        verticalWidthMm: 200,
+      },
+    };
+    const bands = wallZoneBands(s.p, wall.id, profile, overrides)!;
+    expect(bands.horizontal).toEqual([
+      { zFrom: 2600 - 150 - 300, zTo: 2600 - 150 },
+      { zFrom: 150, zTo: 450 },
+    ]);
+    expect(bands.vertical[0]).toEqual({ sFrom: 100, sTo: 300 });
+  });
+});

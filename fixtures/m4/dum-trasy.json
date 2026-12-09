@@ -1,0 +1,56 @@
+{
+  "description": "Fiktivní dům pro M4 (kabelové trasy): dvě podlaží 6 × 4 m, příčka x = 3000 v 1.NP, stěny 200 mm (líc 100 mm od osy). Trasy: drážky pod stropem (z 2300) po horní, levé a dolní stěně 1.NP, stoupačka v rohu do 2.NP, drážka nad podlahou (z 300) po horní stěně 2.NP. Délky v testech jsou spočítané ručně (bez rezerv, pokud test neříká jinak).",
+  "floors": [
+    {
+      "name": "1.NP",
+      "elevationMm": 0,
+      "clearHeightMm": 2600,
+      "walls": [
+        { "points": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], "closed": true },
+        { "points": [[3000, 0], [3000, 4000]], "closed": false }
+      ]
+    },
+    {
+      "name": "2.NP",
+      "elevationMm": 3000,
+      "clearHeightMm": 2600,
+      "walls": [{ "points": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], "closed": true }]
+    }
+  ],
+  "panel": { "key": "RP", "floor": 0, "code": "GEN-RZV", "at": [500, 150], "heightMm": 1500 },
+  "panelDevices": ["FA1", "FA2", "FA3"],
+  "devices": [
+    { "key": "S1", "floor": 0, "code": "GEN-ZAS-1", "at": [1500, 150], "heightMm": 300 },
+    { "key": "S2", "floor": 0, "code": "GEN-ZAS-1", "at": [1500, 3850], "heightMm": 300 },
+    { "key": "S3", "floor": 0, "code": "GEN-ZAS-1", "at": [4500, 150], "heightMm": 300 },
+    { "key": "SW1", "floor": 0, "code": "GEN-SP-1", "at": [150, 2000], "heightMm": 1200 },
+    { "key": "L1", "floor": 0, "code": "GEN-SV-STROP", "at": [1500, 2000], "ceiling": true },
+    { "key": "B1", "floor": 0, "code": "GEN-KNX-TL2", "at": [150, 1000], "heightMm": 1200 },
+    { "key": "B2", "floor": 0, "code": "GEN-KNX-TL2", "at": [4000, 150], "heightMm": 1200 },
+    { "key": "S4", "floor": 1, "code": "GEN-ZAS-1", "at": [1000, 150], "heightMm": 300 }
+  ],
+  "connections": [
+    ["S1", "FA1"],
+    ["S2", "S1"],
+    ["S3", "S2"],
+    ["SW1", "FA2"],
+    ["L1", "SW1"],
+    ["S4", "FA3"]
+  ],
+  "bus": { "area": 1, "line": 1, "members": ["B1", "B2"] },
+  "routes": [
+    { "floor": 0, "laying": "wallChase", "zMm": 2300, "points": [[5800, 100], [100, 100], [100, 3900], [2800, 3900]] },
+    { "floor": 1, "laying": "wallChase", "zMm": 300, "points": [[5800, 100], [200, 100]] }
+  ],
+  "risers": [{ "from": [0, 5800, 100], "toFloor": 1, "toAt": [5800, 100] }],
+  "expected": {
+    "S1": { "to": "RP", "pathMm": 1000, "stubMm": 2800, "lengthMm": 3800 },
+    "S2": { "to": "S1", "pathMm": 6600, "stubMm": 4000, "lengthMm": 10600 },
+    "S3": { "to": "S2", "pathMm": 9600, "stubMm": 4000, "lengthMm": 13600 },
+    "SW1": { "to": "RP", "pathMm": 2300, "stubMm": 1900, "lengthMm": 4200 },
+    "L1": { "to": "SW1", "pathMm": 0, "stubMm": 2800, "lengthMm": 2800 },
+    "S4": { "to": "RP", "pathMm": 11100, "stubMm": 800, "lengthMm": 11900 },
+    "B1": { "to": "RP", "pathMm": 1300, "stubMm": 1900, "lengthMm": 3200 },
+    "B2": { "to": "B1", "pathMm": 4800, "stubMm": 2200, "lengthMm": 7000 }
+  }
+}

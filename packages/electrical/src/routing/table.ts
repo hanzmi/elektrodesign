@@ -1,0 +1,110 @@
+import type { CableKind, Id, Project } from '@ed/core';
+import { circuitLabels, terminalLabel, traceToPanel } from '../connections';
+import { type CableFinding, type RoutedCable, type RoutingOptions, routeAll } from './route';
+
+/** Řádek kabelové tabulky (SPEC Výstupy: ID kabelu, typ, od–do, obvod, délka, trasa). */
+export interface CableRow {
+  /** ID kabelu: označení prvku v obvodu (RP/FA1.2), u sběrnice fyzická adresa (KNX 1.1.2). */
+  id: string;
+  deviceId: Id;
+  kind: CableKind;
+  cableType: string | null;
+  from: string;
+  to: string;
+  /** Obvod (RP/FA1) nebo linie (1.1). */
+  circuit: string;
+  /** Celková délka zaokrouhlená na mm; null = bez trasy. */
+  lengthMm: number | null;
+  /** Typy uložení po cestě (drážka, žľab…), v pořadí. */
+  layings: string[];
+  status: RoutedCable['status'];
+  findings: CableFinding[];
+  locked: boolean;
+}
+
+export interface CableTotal {
+  cableType: string | null;
+  count: number;
+  lengthMm: number;
+  /** Kabely tohoto typu bez délky (bez trasy). */
+  missing: number;
+}
+
+export interface CableTable {
+  rows: CableRow[];
+  totals: CableTotal[];
+}
+
+const cmp = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true });
+
+export function cableTable(p: Project, opts: RoutingOptions): CableTable {
+  const cables = routeAll(p, opts);
+  const labels = circuitLabels(p, (id) => {
+    const d = p.devices[id];
+    return d ? (opts.itemOf(d.catalogCode)?.category ?? null) : null;
+  });
+  const name = (id: Id) => {
+    const d = p.devices[id];
+    if (!d) return '?';
+    const panel = Object.values(p.panels).find((x) => x.deviceId === id);
+    if (panel) return panel.label;
+    return labels.get(id) ?? (d.label || opts.itemOf(d.catalogCode)?.name || '?');
+  };
+  const physical = new Map<Id, string>();
+  for (const m of Object.values(p.busMembers)) {
+    const line = p.busLines[m.lineId];
+    if (line && m.member.kind === 'device')
+      physical.set(m.member.deviceId, `${line.area}.${line.line}.${m.index}`);
+  }
+  const rows = cables.map((c): CableRow => {
+    let id: string;
+    let circuit: string;
+    if (c.kind === 'power') {
+      const t = traceToPanel(p, c.deviceId).terminal;
+      circuit = t ? terminalLabel(p, t) : '–';
+      id = labels.get(c.deviceId) ?? name(c.deviceId);
+    } else {
+      const line = c.lineId ? p.busLines[c.lineId] : undefined;
+      circuit = line ? `${line.area}.${line.line}` : '–';
+      id = `KNX ${physical.get(c.deviceId) ?? '?'}`;
+    }
+    const layings: string[] = [];
+    for (const e of c.edgeIds) {
+      const l = p.routeEdges[e]?.laying;
+      if (l && layings.at(-1) !== l) layings.push(l);
+    }
+    const entity = Object.values(p.cables).find(
+      (x) => x.deviceId === c.deviceId && x.kind === c.kind,
+    );
+    return {
+      id,
+      deviceId: c.deviceId,
+      kind: c.kind,
+      cableType: c.cableType,
+      from: name(c.deviceId),
+      to: name(c.toDeviceId),
+      circuit,
+      lengthMm: c.lengthMm === null ? null : Math.round(c.lengthMm),
+      layings,
+      status: c.status,
+      findings: c.findings,
+      locked: entity?.locked ?? false,
+    };
+  });
+  rows.sort((a, b) => cmp(a.circuit, b.circuit) || cmp(a.id, b.id) || a.kind.localeCompare(b.kind));
+  const totals = new Map<string, CableTotal>();
+  for (const r of rows) {
+    const key = r.cableType ?? '';
+    const t = totals.get(key) ?? { cableType: r.cableType, count: 0, lengthMm: 0, missing: 0 };
+    t.count += 1;
+    if (r.lengthMm === null) t.missing += 1;
+    else t.lengthMm += r.lengthMm;
+    totals.set(key, t);
+  }
+  return {
+    rows,
+    totals: [...totals.values()].sort((a, b) =>
+      a.cableType === null ? 1 : b.cableType === null ? -1 : cmp(a.cableType, b.cableType),
+    ),
+  };
+}

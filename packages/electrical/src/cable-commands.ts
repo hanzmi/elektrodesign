@@ -1,0 +1,140 @@
+import {
+  type Cable,
+  type CableKind,
+  type CommandContext,
+  type FrozenPath,
+  type Id,
+  type Project,
+  CommandError,
+  defineCommand,
+} from '@ed/core';
+import type { Draft } from 'immer';
+
+/**
+ * Rozhodnutí uživatele o kabelech (M4 Q19): typ, průchozí body, volné vedení, zámek. Kabel bez
+ * rozhodnutí entitu nemá – jeho cesta se počítá živě; entita bez rozhodnutí se smaže.
+ */
+
+type D = Draft<Project>;
+
+export function cableOf(p: Project, deviceId: Id, kind: CableKind): Cable | undefined {
+  return Object.values(p.cables).find((c) => c.deviceId === deviceId && c.kind === kind);
+}
+
+function ensure(d: D, ctx: CommandContext, deviceId: Id, kind: CableKind): Draft<Cable> {
+  if (!d.devices[deviceId]) throw new CommandError(`Prvek ${deviceId} neexistuje.`);
+  const found = Object.values(d.cables).find((c) => c.deviceId === deviceId && c.kind === kind);
+  if (found) {
+    if (found.locked && ctx.actor !== 'user')
+      throw new CommandError('Zamčený kabel automatika nemění.');
+    if (ctx.actor === 'user') found.origin = 'manual';
+    return found;
+  }
+  const id = ctx.ids.next();
+  d.cables[id] = {
+    id,
+    origin: ctx.actor === 'automation' ? 'auto' : 'manual',
+    locked: false,
+    deviceId,
+    kind,
+    cableType: null,
+    waypoints: [],
+    free: false,
+    frozen: null,
+  };
+  return d.cables[id]!;
+}
+
+/** Entita bez rozhodnutí (vše výchozí) zmizí – model drží jen to, co uživatel určil. */
+function tidy(d: D, c: Draft<Cable>): void {
+  if (!c.locked && c.cableType === null && c.waypoints.length === 0 && !c.free && !c.frozen)
+    delete d.cables[c.id];
+}
+
+const lockedGuard = (c: Draft<Cable>) => {
+  if (c.locked) throw new CommandError('Kabel je zamčený – nejdřív ho odemkni.');
+};
+
+export interface CableRef {
+  deviceId: Id;
+  kind: CableKind;
+}
+
+export const setCableType = defineCommand<CableRef & { cableType: string | null }>(
+  'cable.setType',
+  (d, p, ctx) => {
+    const c = ensure(d, ctx, p.deviceId, p.kind);
+    c.cableType = p.cableType?.trim() || null;
+    tidy(d, c);
+  },
+);
+
+export const setCableWaypoints = defineCommand<CableRef & { waypoints: Id[] }>(
+  'cable.setWaypoints',
+  (d, p, ctx) => {
+    for (const w of p.waypoints)
+      if (!d.routeNodes[w]) throw new CommandError(`Uzel trasy ${w} neexistuje.`);
+    const c = ensure(d, ctx, p.deviceId, p.kind);
+    lockedGuard(c);
+    c.waypoints = [...p.waypoints];
+    if (p.waypoints.length) c.free = false;
+    tidy(d, c);
+  },
+);
+
+export const setCableFree = defineCommand<CableRef & { free: boolean }>(
+  'cable.setFree',
+  (d, p, ctx) => {
+    const c = ensure(d, ctx, p.deviceId, p.kind);
+    lockedGuard(c);
+    c.free = p.free;
+    if (p.free) c.waypoints = [];
+    tidy(d, c);
+  },
+);
+
+/**
+ * Zamknutí uloží aktuální cestu (spočítanou v UI stejnou funkcí jako zobrazení), odemknutí ji
+ * zahodí a kabel se zase počítá živě. Jen uživatel.
+ */
+export const setCableLocked = defineCommand<
+  CableRef & { locked: boolean; frozen?: FrozenPath | null }
+>('cable.setLocked', (d, p, ctx) => {
+  if (ctx.actor !== 'user') throw new CommandError('Zámek kabelu mění jen uživatel.');
+  const c = ensure(d, ctx, p.deviceId, p.kind);
+  if (p.locked) {
+    if (!p.frozen) throw new CommandError('Zamčený kabel potřebuje uloženou cestu.');
+    c.locked = true;
+    c.frozen = structuredClone(p.frozen);
+  } else {
+    c.locked = false;
+    c.frozen = null;
+  }
+  tidy(d, c);
+});
+
+export const setCableReserves = defineCommand<{ boxMm?: number | null; panelMm?: number | null }>(
+  'project.setCableReserves',
+  (d, p, ctx) => {
+    if (ctx.actor !== 'user') throw new CommandError('Rezervy zadává uživatel.');
+    for (const v of [p.boxMm, p.panelMm])
+      if (v !== undefined && v !== null && !(v >= 0))
+        throw new CommandError('Rezerva je nezáporná délka v mm.');
+    if (p.boxMm !== undefined) d.cableReserves.boxMm = p.boxMm;
+    if (p.panelMm !== undefined) d.cableReserves.panelMm = p.panelMm;
+  },
+);
+
+/** Přepis váhy vedení (heuristika, M4 Q23); null vrátí výchozí hodnotu. */
+export const setRoutingWeight = defineCommand<{ key: string; value: number | null }>(
+  'project.setRoutingWeight',
+  (d, p, ctx) => {
+    if (ctx.actor !== 'user') throw new CommandError('Váhy vedení mění uživatel.');
+    if (p.value === null) delete d.routingWeights[p.key];
+    else {
+      if (!Number.isFinite(p.value) || p.value < 0)
+        throw new CommandError('Váha je nezáporné číslo.');
+      d.routingWeights[p.key] = p.value;
+    }
+  },
+);

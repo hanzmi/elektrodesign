@@ -204,6 +204,7 @@ describe('C8: soupis prvků', () => {
       frames: [],
       boxes: [],
       panelDevices: [],
+      cables: [],
     });
   });
 });

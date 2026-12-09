@@ -6,6 +6,7 @@ import {
 } from '@ed/catalog';
 import type { ActuatorChannelType, Id, PanelDeviceKind, Project } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
+import type { CableTable, CableTotal } from './routing/table';
 
 /** Řádek soupisu prvků (C8). `item` null = kód, který katalog ani projekt nezná. */
 export interface BomDeviceRow {
@@ -49,6 +50,8 @@ export interface BillOfMaterials {
   frames: BomFrameRow[];
   boxes: BomBoxRow[];
   panelDevices: BomPanelDeviceRow[];
+  /** Kabely v metrech podle typu (z kabelové tabulky, M4 C10); prázdné bez tabulky. */
+  cables: CableTotal[];
 }
 
 const KIND_ORDER: Record<PanelDeviceKind, number> = { rcd: 0, rcbo: 1, breaker: 2, knxActuator: 3 };
@@ -123,6 +126,7 @@ export function billOfMaterials(
   project: Project,
   catalog: Catalog,
   floorIds?: readonly Id[],
+  cables?: CableTable,
 ): BillOfMaterials {
   const items = projectCatalogItems(project, catalog);
   const onFloor = (floorId: Id) => !floorIds || floorIds.includes(floorId);
@@ -186,5 +190,6 @@ export function billOfMaterials(
     ),
     boxes: [...boxes].map(([boxType, count]) => ({ boxType, count })),
     panelDevices: panelDeviceRows(project, onFloor),
+    cables: cables?.totals ?? [],
   };
 }

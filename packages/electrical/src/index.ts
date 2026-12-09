@@ -7,3 +7,5 @@ export * from './labels';
 export * from './wiring-commands';
 export * from './proposal';
 export * from './knx-export';
+export * from './cable-commands';
+export * from './routing';
