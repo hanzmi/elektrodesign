@@ -1,10 +1,22 @@
 import type { Id, PanelDeviceKind, Project } from '@ed/core';
 
+/** Předpony označení (česká praxe / písmena IEC 81346); uživatel je může přepsat. */
 const PREFIX: Record<PanelDeviceKind, string> = {
   rcd: 'FI',
   breaker: 'FA',
   rcbo: 'FA',
   knxActuator: 'AK',
+  mainSwitch: 'Q',
+  spd: 'FV',
+  contactor: 'KM',
+  relay: 'K',
+  meter: 'P',
+  knxPsu: 'G',
+  knxBinaryInput: 'BI',
+  knxIp: 'IP',
+  terminalN: 'XN',
+  terminalPe: 'XPE',
+  terminalBlock: 'X',
 };
 
 /** Další volné označení s předponou (FA01, FA02…, AK1…), aby šel přístroj hned rozlišit. */

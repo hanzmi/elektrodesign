@@ -1,0 +1,202 @@
+import {
+  AutomationGuardError,
+  type CommandContext,
+  type Id,
+  type Project,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
+import { placeDevice } from '@ed/geometry';
+import { describe, expect, it } from 'vitest';
+import {
+  addPanelDevice,
+  createPanel,
+  removePanelDevice,
+  updatePanel,
+} from '../connection-commands';
+import {
+  layoutPanel,
+  movePanelDevice,
+  previewPanelLayout,
+  setPanelFeed,
+  unpinPanelDevice,
+  updateEnclosure,
+} from './commands';
+
+function setup() {
+  const ids = createSeededIdGenerator(55);
+  const user: CommandContext = { ids, actor: 'user' };
+  const auto: CommandContext = { ids, actor: 'automation' };
+  let p: Project = createProject({ name: 'R' }, ids);
+  p = execute(p, addFloor({ name: '1.NP' }), user).state;
+  const floorId = p.floorOrder[0]!;
+  const run = (cmd: Parameters<typeof execute>[1], ctx = user) => {
+    p = execute(p, cmd, ctx).state;
+  };
+  const panel = (label: string, x: number): Id => {
+    const dev = ids.next();
+    run(
+      placeDevice({
+        id: dev,
+        floorId,
+        catalogCode: 'GEN-RZV',
+        placement: { kind: 'free', x, y: 0, rotationDeg: 0 },
+        mounting: 'wall',
+        heightMm: 1500,
+      }),
+    );
+    const id = ids.next();
+    run(createPanel({ id, deviceId: dev, label }));
+    return id;
+  };
+  const device = (
+    panelId: Id,
+    kind: Parameters<typeof addPanelDevice>[0]['kind'],
+    label: string,
+    extra = {},
+  ) => {
+    const id = ids.next();
+    run(addPanelDevice({ id, panelId, kind, label, ...extra }));
+    return id;
+  };
+  return {
+    get p() {
+      return p;
+    },
+    run,
+    panel,
+    device,
+    user,
+    auto,
+  };
+}
+
+describe('rozvaděč M5a: skříň, rozložení, přesun', () => {
+  it('nový rozvaděč má nezadanou skříň; úprava skříně a kontrola hodnot', () => {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    expect(s.p.panels[rp]!.enclosure).toEqual({
+      rows: null,
+      modulesPerRow: null,
+      mounting: null,
+      reservePct: null,
+      manufacturer: null,
+      type: null,
+    });
+    s.run(
+      updateEnclosure({
+        panelId: rp,
+        rows: 3,
+        modulesPerRow: 18,
+        mounting: 'flush',
+        reservePct: 20,
+      }),
+    );
+    expect(s.p.panels[rp]!.enclosure).toMatchObject({
+      rows: 3,
+      modulesPerRow: 18,
+      mounting: 'flush',
+      reservePct: 20,
+    });
+    expect(() => s.run(updateEnclosure({ panelId: rp, rows: 0 }))).toThrow('kladné celé');
+    expect(() => s.run(updateEnclosure({ panelId: rp, reservePct: 150 }))).toThrow('0–100');
+  });
+
+  it('rozložení doplní nezadanou skříň a rozmístí přístroje; ruční poloha zůstane', () => {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    const fi = s.device(rp, 'rcd', 'FI01', { poles: 4 });
+    const fa1 = s.device(rp, 'breaker', 'FA01', { poles: 1, rcdId: fi });
+    const fa2 = s.device(rp, 'breaker', 'FA02', { poles: 1, rcdId: fi });
+    s.run(layoutPanel({ panelId: rp }));
+    const pd = s.p.panelDevices;
+    expect(s.p.panels[rp]!.enclosure).toMatchObject({ rows: 1, modulesPerRow: 12 });
+    expect(pd[fi]!.slot).toEqual({ row: 0, index: 0, manual: false });
+    expect(pd[fa2]!.slot).toEqual({ row: 0, index: 5, manual: false });
+
+    // přetažení FA01 na konec řady: ruční poloha, další rozložení ji nezmění
+    s.run(movePanelDevice({ id: fa1, row: 0, index: 11 }));
+    expect(s.p.panelDevices[fa1]!.slot).toEqual({ row: 0, index: 11, manual: true });
+    s.run(layoutPanel({ panelId: rp }));
+    expect(s.p.panelDevices[fa1]!.slot).toEqual({ row: 0, index: 11, manual: true });
+    expect(s.p.panelDevices[fa2]!.slot).toEqual({ row: 0, index: 4, manual: false });
+
+    // zrušení ruční polohy vrátí přístroj rozložení
+    s.run(unpinPanelDevice({ id: fa1 }));
+    s.run(layoutPanel({ panelId: rp }));
+    expect(s.p.panelDevices[fa1]!.slot).toEqual({ row: 0, index: 4, manual: false });
+
+    // resetManual zahodí ruční polohy
+    s.run(movePanelDevice({ id: fa1, row: 0, index: 10 }));
+    s.run(layoutPanel({ panelId: rp, resetManual: true }));
+    expect(s.p.panelDevices[fa1]!.slot).toEqual({ row: 0, index: 4, manual: false });
+  });
+
+  it('přesun odmítne překryv, výjezd z lišty a zamčený přístroj', () => {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    s.run(updateEnclosure({ panelId: rp, rows: 1, modulesPerRow: 12 }));
+    const q = s.device(rp, 'mainSwitch', 'Q1', { poles: 3 });
+    const fa = s.device(rp, 'breaker', 'FA01', { poles: 1 });
+    s.run(layoutPanel({ panelId: rp }));
+    expect(() => s.run(movePanelDevice({ id: fa, row: 0, index: 1 }))).toThrow('Místo zabírá Q1');
+    expect(() => s.run(movePanelDevice({ id: q, row: 0, index: 10 }))).toThrow('nevejde');
+    expect(() => s.run(movePanelDevice({ id: fa, row: 1, index: 0 }))).toThrow('nevejde');
+  });
+
+  it('náhled rozložení hlásí nedostatek místa s návrhem větší skříně', () => {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    s.run(updateEnclosure({ panelId: rp, rows: 1, modulesPerRow: 12 }));
+    for (let i = 1; i <= 14; i++) s.device(rp, 'breaker', `FA${i}`, { poles: 1 });
+    const r = previewPanelLayout(s.p, rp);
+    expect(r.issues).toContainEqual({
+      kind: 'noSpace',
+      missingModules: 2,
+      suggested: { rows: 1, modulesPerRow: 18 },
+    });
+  });
+
+  it('automatika ruční přístroje nepřepíše (rozložení spouští uživatel)', () => {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    s.device(rp, 'breaker', 'FA01', { poles: 1 });
+    expect(() => s.run(layoutPanel({ panelId: rp }), s.auto)).toThrow(AutomationGuardError);
+  });
+});
+
+describe('hierarchie rozvaděčů (M5 Q34)', () => {
+  it('přívod podružného z jističe nadřazeného; cyklus a obsazený vývod se odmítnou', () => {
+    const s = setup();
+    const rh = s.panel('RH', 0);
+    const rp1 = s.panel('RP1', 1000);
+    const rp2 = s.panel('RP2', 2000);
+    const fRh = s.device(rh, 'breaker', 'FA30', { poles: 3 });
+    const fRh2 = s.device(rh, 'rcd', 'FI01');
+    const fRp1 = s.device(rp1, 'breaker', 'FA01', { poles: 3 });
+
+    s.run(setPanelFeed({ panelId: rp1, feedDeviceId: fRh }));
+    expect(s.p.panels[rp1]).toMatchObject({ fedFrom: rh, feedDeviceId: fRh });
+    s.run(setPanelFeed({ panelId: rp2, feedDeviceId: fRp1 }));
+    expect(s.p.panels[rp2]).toMatchObject({ fedFrom: rp1, feedDeviceId: fRp1 });
+
+    expect(() => s.run(setPanelFeed({ panelId: rh, feedDeviceId: fRp1 }))).toThrow('sám ze sebe');
+    expect(() => s.run(setPanelFeed({ panelId: rp2, feedDeviceId: fRh2 }))).toThrow('není jistič');
+    expect(() => s.run(setPanelFeed({ panelId: rp2, feedDeviceId: fRh }))).toThrow(
+      'už napájí rozvaděč RP1',
+    );
+
+    // změna nadřazeného rozvaděče ručně zruší vývod, který k němu nepatří
+    s.run(updatePanel({ id: rp2, fedFrom: rh }));
+    expect(s.p.panels[rp2]).toMatchObject({ fedFrom: rh, feedDeviceId: null });
+
+    // smazání vývodu: podružný zůstane pod nadřazeným bez určeného vývodu
+    s.run(removePanelDevice({ id: fRh }));
+    expect(s.p.panels[rp1]).toMatchObject({ fedFrom: rh, feedDeviceId: null });
+
+    s.run(setPanelFeed({ panelId: rp1, feedDeviceId: null }));
+    expect(s.p.panels[rp1]).toMatchObject({ fedFrom: null, feedDeviceId: null });
+  });
+});

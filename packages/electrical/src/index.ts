@@ -10,3 +10,5 @@ export * from './proposal';
 export * from './knx-export';
 export * from './cable-commands';
 export * from './routing';
+export * from './panel/layout';
+export * from './panel/commands';

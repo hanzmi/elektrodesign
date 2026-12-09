@@ -54,7 +54,24 @@ export interface BillOfMaterials {
   cables: CableTotal[];
 }
 
-const KIND_ORDER: Record<PanelDeviceKind, number> = { rcd: 0, rcbo: 1, breaker: 2, knxActuator: 3 };
+/** Pořadí v soupisu = pořadí v rozvaděči (SPEC Modul 5, automatické rozložení bod 2). */
+const KIND_ORDER: Record<PanelDeviceKind, number> = {
+  meter: 0,
+  spd: 1,
+  mainSwitch: 2,
+  rcd: 3,
+  rcbo: 4,
+  breaker: 5,
+  contactor: 6,
+  relay: 7,
+  knxPsu: 8,
+  knxIp: 9,
+  knxActuator: 10,
+  knxBinaryInput: 11,
+  terminalN: 12,
+  terminalPe: 13,
+  terminalBlock: 14,
+};
 
 function panelDeviceRows(project: Project, onFloor: (floorId: Id) => boolean): BomPanelDeviceRow[] {
   const rows = new Map<string, BomPanelDeviceRow>();

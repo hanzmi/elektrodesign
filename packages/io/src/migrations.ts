@@ -240,6 +240,34 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v13: skříň rozvaděče, přívod z vývodu nadřazeného, šířka a poloha přístrojů (M5). */
+  12: (raw) => ({
+    ...raw,
+    schemaVersion: 13,
+    panels: Object.fromEntries(
+      Object.entries((raw['panels'] ?? {}) as Record<string, Raw>).map(([k, p]) => [
+        k,
+        {
+          ...p,
+          feedDeviceId: null,
+          enclosure: {
+            rows: null,
+            modulesPerRow: null,
+            mounting: null,
+            reservePct: null,
+            manufacturer: null,
+            type: null,
+          },
+        },
+      ]),
+    ),
+    panelDevices: Object.fromEntries(
+      Object.entries((raw['panelDevices'] ?? {}) as Record<string, Raw>).map(([k, d]) => [
+        k,
+        { ...d, modules: null, slot: null },
+      ]),
+    ),
+  }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

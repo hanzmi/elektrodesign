@@ -398,6 +398,8 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       channels,
       supplyId: null,
       busCurrentMa: null,
+      modules: null,
+      slot: null,
     };
     newDevices.push(pd);
     return pd;

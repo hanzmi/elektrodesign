@@ -24,3 +24,5 @@
   migrace v10 → v11 (ruční pořadí řetězu linie, M4b).
 - `v11-cable.project.json` – týž projekt ve verzi 11 (linie s automatickým pořadím, vodič se zvolenou
   trasou); migrace v11 → v12 (body zalomení volného vodiče, M4b).
+- `v12-panel.project.json` – projekt z `v11-cable` ve verzi 12 s rozvaděčem RP, chráničem FI01 a jističem
+  FA01 pod ním; migrace v12 → v13 (skříň rozvaděče, přívod z vývodu, šířka a poloha přístrojů, M5).

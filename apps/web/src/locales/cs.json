@@ -590,7 +590,18 @@
       "rcd": "Chránič",
       "breaker": "Jistič",
       "rcbo": "Jistič s chráničem",
-      "knxActuator": "KNX aktor"
+      "knxActuator": "KNX aktor",
+      "mainSwitch": "Hlavní vypínač",
+      "spd": "Přepěťová ochrana",
+      "contactor": "Stykač",
+      "relay": "Relé",
+      "meter": "Elektroměr",
+      "knxPsu": "KNX zdroj",
+      "knxBinaryInput": "KNX binární vstup",
+      "knxIp": "KNX IP rozhraní",
+      "terminalN": "Svorkovnice N",
+      "terminalPe": "Svorkovnice PE",
+      "terminalBlock": "Řadové svorky"
     },
     "channelType": {
       "switch": "spínací",

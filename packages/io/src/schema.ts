@@ -2,6 +2,7 @@ import {
   ACTUATOR_CHANNEL_TYPES,
   CABLE_KINDS,
   CONTROL_FUNCTIONS,
+  ENCLOSURE_MOUNTINGS,
   GROUP_ADDRESS_SCHEMES,
   IMPORT_STYLE_CLASSES,
   INSTALL_MODES,
@@ -190,12 +191,23 @@ export const assemblySchema = z.strictObject({
   boxType: z.string().nullable(),
 });
 
+const count = z.number().int().positive().nullable();
+
 export const panelSchema = z.strictObject({
   ...entity,
   deviceId: id,
   label: z.string(),
   fedFrom: id.nullable(),
+  feedDeviceId: id.nullable(),
   floorIds: z.array(id).nullable(),
+  enclosure: z.strictObject({
+    rows: count,
+    modulesPerRow: count,
+    mounting: z.enum(ENCLOSURE_MOUNTINGS).nullable(),
+    reservePct: z.number().min(0).max(100).nullable(),
+    manufacturer: z.string().nullable(),
+    type: z.string().nullable(),
+  }),
 });
 
 const positive = z.number().positive().nullable();
@@ -215,6 +227,14 @@ export const panelDeviceSchema = z.strictObject({
   channels: z.number().int().positive().nullable(),
   supplyId: id.nullable(),
   busCurrentMa: positive,
+  modules: z.number().positive().nullable(),
+  slot: z
+    .strictObject({
+      row: z.number().int().min(0),
+      index: z.number().int().min(0),
+      manual: z.boolean(),
+    })
+    .nullable(),
 });
 
 const channel = z.number().int().positive();
@@ -484,6 +504,11 @@ export const projectSchema = z
         pn.fedFrom === null || pn.fedFrom in p.panels,
         ['panels', pn.id, 'fedFrom'],
         'Rozvaděč je napájen z neexistujícího rozvaděče.',
+      );
+      ref(
+        pn.feedDeviceId === null || p.panelDevices[pn.feedDeviceId]?.panelId === pn.fedFrom,
+        ['panels', pn.id, 'feedDeviceId'],
+        'Přívod rozvaděče není vývodem nadřazeného rozvaděče.',
       );
     }
     for (const pd of Object.values(p.panelDevices)) {

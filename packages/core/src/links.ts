@@ -34,6 +34,9 @@ export function removePanelDeviceCascade(d: D, panelDeviceId: Id): void {
     if (pd.rcdId === panelDeviceId) pd.rcdId = null;
     if (pd.supplyId === panelDeviceId) pd.supplyId = null;
   }
+  // podružný rozvaděč napájený z tohoto vývodu zůstane pod nadřazeným, jen bez určeného vývodu
+  for (const p of Object.values(d.panels))
+    if (p.feedDeviceId === panelDeviceId) p.feedDeviceId = null;
   delete d.panelDevices[panelDeviceId];
 }
 
@@ -41,7 +44,11 @@ export function removePanelDeviceCascade(d: D, panelDeviceId: Id): void {
 export function removePanelCascade(d: D, panelId: Id): void {
   for (const pd of Object.values(d.panelDevices))
     if (pd.panelId === panelId) removePanelDeviceCascade(d, pd.id);
-  for (const p of Object.values(d.panels)) if (p.fedFrom === panelId) p.fedFrom = null;
+  for (const p of Object.values(d.panels))
+    if (p.fedFrom === panelId) {
+      p.fedFrom = null;
+      p.feedDeviceId = null;
+    }
   for (const l of Object.values(d.busLines)) if (l.panelId === panelId) l.panelId = null;
   delete d.panels[panelId];
 }
