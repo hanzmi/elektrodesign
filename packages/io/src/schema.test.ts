@@ -583,7 +583,9 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       rulesOverrides: { 'CIRCUIT.MAX_OUTLETS_SOCKET': { maxOutlets: 10 } },
       groupAddressScheme: 'floorFunction',
       circuits: { [ci!]: { ...base, id: ci!, panelDeviceId: fa.id, channel: 1, phase: 'L2' } },
-      busLines: { [bl!]: { ...base, id: bl!, area: 1, line: 1, supplyMa: 640, panelId: pn } },
+      busLines: {
+        [bl!]: { ...base, id: bl!, area: 1, line: 1, supplyMa: 640, panelId: pn, order: null },
+      },
       busMembers: {
         [m1!]: {
           ...base,
@@ -939,5 +941,68 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     // průchozí uzel kabelu → trasa T1
     const cable = Object.values(p.cables)[0]!;
     expect(cable.viaRoutes.map((r) => p.routes[r]!.label)).toEqual(['T1']);
+  });
+
+  it('migruje fixture verze 10 na verzi 11: linie KNX dostane automatické pořadí řetězu', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v10-bus-line.project.json', import.meta.url),
+    );
+    const v10 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v10.schemaVersion).toBe(10);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 10,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v10)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(10);
+    expect(loaded.project.busLines['01JZ0000000000000000B5S001' as Id]).toMatchObject({
+      supplyMa: 640,
+      order: null,
+    });
+  });
+
+  it('pořadí řetězu linie musí odkazovat na existující prvky bez opakování', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v10-bus-line.project.json', import.meta.url),
+    );
+    const raw = JSON.parse(readFileSync(path, 'utf8'));
+    const dev = Object.keys(raw.devices)[0];
+    const at = (order: unknown) =>
+      loadEdc(
+        zipSync({
+          'manifest.json': strToU8(
+            JSON.stringify({
+              format: 'edc',
+              formatVersion: 1,
+              schemaVersion: 11,
+              appVersion: 't',
+              savedAt,
+            }),
+          ),
+          'project.json': strToU8(
+            JSON.stringify({
+              ...raw,
+              schemaVersion: 11,
+              busLines: {
+                '01JZ0000000000000000B5S001': {
+                  ...raw.busLines['01JZ0000000000000000B5S001'],
+                  order,
+                },
+              },
+            }),
+          ),
+        }),
+      );
+    expect(at([dev]).project.busLines['01JZ0000000000000000B5S001' as Id]!.order).toEqual([dev]);
+    expect(() => at(['nope'])).toThrow();
+    expect(() => at([dev, dev])).toThrow();
   });
 });

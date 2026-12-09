@@ -68,6 +68,7 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
       delete d.controlLinks[l.id];
   for (const m of Object.values(d.busMembers))
     if (m.member.kind === 'device' && m.member.deviceId === deviceId) delete d.busMembers[m.id];
+  stripBusOrder(d, deviceId);
   for (const g of Object.values(d.groupAddresses))
     if (g.target.kind === 'device' && g.target.deviceId === deviceId) delete d.groupAddresses[g.id];
   for (const c of Object.values(d.cables)) if (c.deviceId === deviceId) delete d.cables[c.id];
@@ -148,5 +149,13 @@ export function bridgeLead(p: Project | D, deviceId: Id): Id {
     if (!c || c.to.kind !== 'device' || !sameAssembly(p, cur, c.to.deviceId)) return cur;
     if (seen.has(c.to.deviceId)) return cur;
     cur = c.to.deviceId;
+  }
+}
+
+/** Odebere prvek z ručního pořadí řetězu linií (smazání prvku nebo odchod z linie). */
+export function stripBusOrder(d: Draft<Project>, deviceId: Id, lineId?: Id): void {
+  for (const l of Object.values(d.busLines)) {
+    if (!l.order || (lineId !== undefined && l.id !== lineId)) continue;
+    if (l.order.includes(deviceId)) l.order = l.order.filter((x) => x !== deviceId);
   }
 }
