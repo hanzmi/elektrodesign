@@ -107,10 +107,17 @@ const DEPTH: Record<SymbolId, number> = {
   lightOutlet5: 3.5,
   cableOutlet: 1.3,
   motor: 2.1,
-  board: 1.2,
+  board: 0,
   met: 1.3,
   bonding: 1.6,
 };
+
+/**
+ * Značky vestavěné do stěny (rozvaděč pod omítku): kreslí se od líce do stěny, ne do místnosti.
+ */
+export function isRecessed(id: SymbolId | null): boolean {
+  return id === 'board';
+}
 
 /** Hloubka značky od líce v mm (kam až do místnosti sahá) – pro umístění popisku. */
 export function symbolDepthMm(id: SymbolId, size: number): number {
@@ -137,7 +144,8 @@ export function CzechSymbol(props: {
   };
   const fill = { fill: props.color, listening: false };
   const id = props.id;
-  const x0 = props.centered ? (-DEPTH[id] * U) / 2 : 0;
+  // volně umístěná značka se kreslí na střed; vestavěná (do stěny) je o polovinu hloubky posunutá
+  const x0 = props.centered ? (isRecessed(id) ? 0.6 * U : (-DEPTH[id] * U) / 2) : 0;
   const stem = (len: number) => <Line points={[0, 0, len * U, 0]} {...st} />;
   /** Nápis se středem v (cx, cy), vždy vodorovně. */
   const label = (cx: number, cy: number, text: string, h: number) => (
@@ -284,8 +292,9 @@ export function CzechSymbol(props: {
     case 'board':
       body = (
         <>
-          <Rect x={0} y={-2.1 * U} width={1.2 * U} height={4.2 * U} {...st} />
-          <Rect x={0.35 * U} y={-1.6 * U} width={0.5 * U} height={3.2 * U} {...fill} />
+          {/* pod omítku: skříň ve stěně, líc skříně v líci stěny */}
+          <Rect x={-1.2 * U} y={-2.1 * U} width={1.2 * U} height={4.2 * U} {...st} />
+          <Rect x={-0.85 * U} y={-1.6 * U} width={0.5 * U} height={3.2 * U} {...fill} />
         </>
       );
       break;

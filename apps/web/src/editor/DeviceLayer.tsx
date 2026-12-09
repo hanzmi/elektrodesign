@@ -3,7 +3,7 @@ import type { Assembly, Device, Id, Point, Project } from '@ed/core';
 import { type FrameSlot, type Pose, alongOf, resolveDevice, resolvePlacement } from '@ed/geometry';
 import type Konva from 'konva';
 import { Circle, Group, Rect, Text } from 'react-konva';
-import { CzechSymbol, symbolDepthMm, symbolOf } from './symbols';
+import { CzechSymbol, isRecessed, symbolDepthMm, symbolOf } from './symbols';
 
 /** Velikost značky v mm (značky se kreslí v měřítku půdorysu). */
 export const SYMBOL_MM = 240;
@@ -109,7 +109,8 @@ export function symbolCenter(view: DeviceView): Point {
   const { pose } = view;
   if (pose.wallId === null) return { x: pose.x, y: pose.y };
   const rad = (pose.rotationDeg * Math.PI) / 180;
-  const k = SYMBOL_MM * 0.45;
+  // vestavěná značka (rozvaděč pod omítku) má střed ve stěně
+  const k = isRecessed(symbolOf(view.item)) ? -SYMBOL_MM * 0.23 : SYMBOL_MM * 0.45;
   return { x: pose.x + Math.cos(rad) * k, y: pose.y + Math.sin(rad) * k };
 }
 
@@ -262,6 +263,7 @@ export function DeviceShape(props: {
   const color = props.selected ? SELECTED : device.review === 'pending' ? PENDING : INK;
   const S = SYMBOL_MM;
   const labelAt = labelAnchor(props.view);
+  const recessed = !centered && isRecessed(symbolOf(item));
   return (
     <Group
       x={pose.x}
@@ -281,9 +283,9 @@ export function DeviceShape(props: {
       <Group rotation={pose.rotationDeg}>
         {/* zásah pro klik: celý obdélník značky */}
         <Rect
-          x={centered ? -S * 0.5 : -S * 0.05}
+          x={centered ? -S * 0.5 : recessed ? -S * 0.5 : -S * 0.05}
           y={-S * 0.5}
-          width={centered ? S : S * 1.05}
+          width={centered ? S : recessed ? S * 0.55 : S * 1.05}
           height={S}
           fill={props.selected ? 'rgba(23,92,211,0.12)' : 'transparent'}
         />
