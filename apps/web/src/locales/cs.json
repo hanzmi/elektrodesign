@@ -80,7 +80,8 @@
     "drawing": "Kreslení",
     "import": "Importovat půdorys",
     "tools": "Nástroje",
-    "importGroup": "Import"
+    "importGroup": "Import",
+    "wallSize": "Rozměr"
   },
   "panel": {
     "tools": "Nástroje",
@@ -153,6 +154,16 @@
     "pocketDoor": "Posuvné dveře do pouzdra",
     "liftSlide": "HST (zdvižně-posuvné dveře)",
     "tiltSlide": "PSK portál (posuvně-sklopný)"
+  },
+  "openingKindShort": {
+    "door": "Dveře",
+    "window": "Okno",
+    "gate": "Vrata",
+    "passage": "Průchod",
+    "frenchDoor": "Francouzské",
+    "pocketDoor": "Do pouzdra",
+    "liftSlide": "HST",
+    "tiltSlide": "PSK"
   },
   "room": {
     "number": "Číslo",
@@ -365,8 +376,6 @@
   },
   "catalog": {
     "forTool": {
-      "wall": "Katalog – typ stěny",
-      "opening": "Katalog – druh otvoru",
       "route": "Katalog – uložení trasy",
       "room": "Místnosti na podlaží"
     },

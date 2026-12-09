@@ -25,6 +25,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from './editor/fields';
+import { OPENING_KINDS, WALL_TYPES, openingThumb, wallThumb } from './editor/ToolCatalog';
 import { type Tool, useProjectStore } from './store';
 
 /** Skupina ribbonu: tlačítka a popisek dole (jako v Office). */
@@ -110,6 +111,95 @@ function ToolButton(props: { id: Tool }) {
       </ToggleButton>
     </Tooltip>
   );
+}
+
+/** Dlaždice galerie v ribbonu: nákres jako ve výkresu a krátký popisek (celý název v tipu). */
+function GalleryItem(props: {
+  thumb: ReactElement;
+  label: string;
+  title: string;
+  pressed: boolean;
+  value: string;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip content={props.title} relationship="description" withArrow>
+      <ToggleButton
+        appearance="subtle"
+        className="ribbon-btn ribbon-gallery-item"
+        data-testid="ribbon-gallery-item"
+        data-value={props.value}
+        checked={props.pressed}
+        onClick={props.onClick}
+        icon={
+          <svg viewBox="0 0 52 52" width="36" height="36" aria-hidden>
+            {props.thumb}
+          </svg>
+        }
+      >
+        {props.label}
+      </ToggleButton>
+    </Tooltip>
+  );
+}
+
+/** Kontextová galerie na záložce Půdorys: typy stěn ke Stěně, druhy otvorů k Otvoru. */
+function PlanGallery() {
+  const { t } = useTranslation();
+  const tool = useProjectStore((s) => s.tool);
+  const settings = useProjectStore((s) => s.settings);
+  const updateSettings = useProjectStore((s) => s.updateSettings);
+  if (tool === 'wall') {
+    return (
+      <>
+        <Divider vertical className="ribbon-sep" />
+        <Group label={t('wall.type')}>
+          {WALL_TYPES.map((v) => (
+            <GalleryItem
+              key={v}
+              value={v}
+              thumb={wallThumb(v)}
+              label={t(`wallType.${v}`)}
+              title={t(`wallType.${v}`)}
+              pressed={settings.wallType === v}
+              onClick={() => updateSettings({ wallType: v })}
+            />
+          ))}
+        </Group>
+        <Divider vertical className="ribbon-sep" />
+        <Group label={t('ribbon.wallSize')}>
+          <div className="ribbon-fields">
+            <NumberField
+              label={t('wall.thickness')}
+              value={settings.wallThicknessMm}
+              onCommit={(v) => updateSettings({ wallThicknessMm: v })}
+            />
+          </div>
+        </Group>
+      </>
+    );
+  }
+  if (tool === 'opening') {
+    return (
+      <>
+        <Divider vertical className="ribbon-sep" />
+        <Group label={t('opening.kind')}>
+          {OPENING_KINDS.map((v) => (
+            <GalleryItem
+              key={v}
+              value={v}
+              thumb={openingThumb(v)}
+              label={t(`openingKindShort.${v}`)}
+              title={t(`openingKind.${v}`)}
+              pressed={settings.openingKind === v}
+              onClick={() => updateSettings({ openingKind: v })}
+            />
+          ))}
+        </Group>
+      </>
+    );
+  }
+  return null;
 }
 
 export interface FileActions {
@@ -200,11 +290,14 @@ export function Ribbon(props: { file: FileActions }) {
           </>
         )}
         {tab === 'plan' && (
-          <Group label={t('ribbon.draw')} toolbar>
-            <ToolButton id="wall" />
-            <ToolButton id="opening" />
-            <ToolButton id="room" />
-          </Group>
+          <>
+            <Group label={t('ribbon.draw')} toolbar>
+              <ToolButton id="wall" />
+              <ToolButton id="opening" />
+              <ToolButton id="room" />
+            </Group>
+            <PlanGallery />
+          </>
         )}
         {tab === 'electro' && (
           <>

@@ -9,6 +9,7 @@ import {
   ribbonTab,
   screen,
   selectMode,
+  setOpeningKind,
   showCatalog,
   useTool,
 } from './helpers';
@@ -157,7 +158,7 @@ test.describe('prvky z katalogu (M2)', () => {
 
   test('C6: okenní kontakt u okna; po smazání okna zůstane na stěně', async ({ page }) => {
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('window');
+    await setOpeningKind(page, 'window');
     await clickMm(page, 2000, 0);
     await pickItem(page, 'GEN-OKNO-KONTAKT');
     await clickMm(page, 2300, 250);
@@ -175,7 +176,7 @@ test.describe('prvky z katalogu (M2)', () => {
 
   test('C7: žaluzie z kódu okna jako návrh ke kontrole', async ({ page }) => {
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('window');
+    await setOpeningKind(page, 'window');
     await clickMm(page, 2000, 0);
     await selectMode(page);
     await clickMm(page, 2000, 0);

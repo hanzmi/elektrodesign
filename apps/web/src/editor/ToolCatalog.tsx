@@ -38,7 +38,7 @@ function Tile(props: {
 }
 
 /** Řez stěnou v půdorysu podle typu (tloušťka a výplň jako ve výkresu). */
-function wallThumb(type: WallType): ReactElement {
+export function wallThumb(type: WallType): ReactElement {
   const h = { exterior: 16, loadBearing: 13, partition: 8, drywall: 6 }[type];
   const y = 26 - h / 2;
   if (type === 'drywall') {
@@ -66,7 +66,7 @@ function wallThumb(type: WallType): ReactElement {
 }
 
 /** Otvor ve stěně v půdorysu (dveře s obloukem, okno, posuvné…). */
-function openingThumb(kind: OpeningKind): ReactElement {
+export function openingThumb(kind: OpeningKind): ReactElement {
   const wall = (
     <>
       <rect x={2} y={30} width={10} height={8} fill={WALL} />
@@ -190,8 +190,7 @@ export const OPENING_KINDS: OpeningKind[] = [
 ];
 
 /** Nástroje, pro které má katalog vlastní obsah (jinak se ukazují prvky). */
-export const hasToolCatalog = (tool: string) =>
-  tool === 'wall' || tool === 'opening' || tool === 'route' || tool === 'room';
+export const hasToolCatalog = (tool: string) => tool === 'route' || tool === 'room';
 
 const centroid = (poly: readonly { x: number; y: number }[] | null) => {
   if (!poly || poly.length === 0) return { x: 0, y: 0 };
@@ -283,30 +282,6 @@ export function ToolCatalog() {
     <Panel title={title} storeKey="catalog" className="catalog-panel" testId="tool-catalog">
       {tool === 'room' && <RoomList />}
       <ul className="catalog-list" hidden={tool === 'room'}>
-        {tool === 'wall' &&
-          WALL_TYPES.map((v) => (
-            <Tile
-              key={v}
-              value={v}
-              testId="tool-catalog-item"
-              label={t(`wallType.${v}`)}
-              pressed={settings.wallType === v}
-              thumb={wallThumb(v)}
-              onClick={() => updateSettings({ wallType: v })}
-            />
-          ))}
-        {tool === 'opening' &&
-          OPENING_KINDS.map((v) => (
-            <Tile
-              key={v}
-              value={v}
-              testId="tool-catalog-item"
-              label={t(`openingKind.${v}`)}
-              pressed={settings.openingKind === v}
-              thumb={openingThumb(v)}
-              onClick={() => updateSettings({ openingKind: v })}
-            />
-          ))}
         {tool === 'route' &&
           ROUTE_LAYINGS.filter((l): l is Exclude<RouteLaying, 'riser'> => l !== 'riser').map(
             (v) => (

@@ -143,3 +143,14 @@ export async function pickItem(page: Page, code: string): Promise<void> {
   await showCatalog(page);
   await page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
 }
+
+/** Druh otvoru: s nástrojem Otvor dlaždice v ribbonu, jinak pole ve vlastnostech vybraného otvoru. */
+export async function setOpeningKind(page: Page, kind: string): Promise<void> {
+  const tile = page.locator(`[data-testid="ribbon-gallery-item"][data-value="${kind}"]`);
+  if ((await tile.count()) > 0) {
+    await tile.click();
+    await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  } else {
+    await page.getByTestId('properties').getByLabel('Druh otvoru').selectOption(kind);
+  }
+}

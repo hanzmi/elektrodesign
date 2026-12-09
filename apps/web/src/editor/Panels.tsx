@@ -67,30 +67,7 @@ export function ToolOptions() {
           {t('hint.toolPick')}
         </p>
       )}
-      {tool === 'wall' && (
-        <>
-          <NumberField
-            label={t('wall.thickness')}
-            value={settings.wallThicknessMm}
-            onCommit={(v) => updateSettings({ wallThicknessMm: v })}
-          />
-          <SelectField
-            label={t('wall.type')}
-            value={settings.wallType}
-            options={WALL_TYPES.map((v) => [v, t(`wallType.${v}`)])}
-            onChange={(v) => updateSettings({ wallType: v as WallType })}
-          />
-          <p className="hint">{t('hint.wall')}</p>
-        </>
-      )}
-      {tool === 'opening' && (
-        <SelectField
-          label={t('opening.kind')}
-          value={settings.openingKind}
-          options={OPENING_KINDS.map((v) => [v, t(`openingKind.${v}`)])}
-          onChange={(v) => updateSettings({ openingKind: v as OpeningKind })}
-        />
-      )}
+      {tool === 'wall' && <p className="hint">{t('hint.wall')}</p>}
       {tool === 'device' && <p className="hint">{t('hint.device')}</p>}
       {tool === 'route' && (
         <>

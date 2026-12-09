@@ -1,5 +1,13 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, ctrlClickMm, drawPolyline, newProject, screen, useTool } from './helpers';
+import {
+  clickMm,
+  ctrlClickMm,
+  drawPolyline,
+  newProject,
+  screen,
+  setOpeningKind,
+  useTool,
+} from './helpers';
 
 const stats = (page: Page) => page.getByTestId('plan-stats');
 const heading = (page: Page) => page.getByTestId('properties').getByRole('heading');
@@ -68,28 +76,31 @@ test.describe('výběr v nástrojích', () => {
   });
 });
 
-test('katalog se mění podle nástroje: stěny, otvory, trasy, jinak prvky', async ({ page }) => {
+test('Stěna a Otvor mají galerii v ribbonu, Trasa katalog uložení vlevo, jinak prvky', async ({
+  page,
+}) => {
   await newProject(page);
-  const toolCat = page.getByTestId('tool-catalog');
-  const items = toolCat.getByTestId('tool-catalog-item');
+  const gallery = page.getByTestId('ribbon-gallery-item');
 
   await useTool(page, 'Stěna');
-  await expect(page.getByTestId('catalog-panel')).toHaveCount(0);
-  await expect(items).toHaveCount(4);
-  await items.filter({ hasText: 'SDK' }).click();
-  await expect(page.getByLabel('Typ stěny')).toHaveValue('drywall');
+  await expect(page.getByTestId('catalog-panel')).toBeVisible();
+  await expect(gallery).toHaveCount(4);
+  await gallery.filter({ hasText: 'SDK' }).click();
+  await expect(gallery.filter({ hasText: 'SDK' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(gallery.filter({ hasText: 'Příčka' })).toHaveAttribute('aria-pressed', 'false');
 
   await useTool(page, 'Otvor');
-  await expect(items).toHaveCount(8);
-  await items.filter({ hasText: 'Okno' }).click();
-  await expect(page.getByLabel('Druh otvoru')).toHaveValue('window');
+  await expect(gallery).toHaveCount(8);
+  await setOpeningKind(page, 'window');
 
   await useTool(page, 'Trasa');
+  await expect(gallery).toHaveCount(0);
+  const items = page.getByTestId('tool-catalog').getByTestId('tool-catalog-item');
   await items.filter({ hasText: 'lišta' }).click();
   await expect(page.getByTestId('route-tool-laying')).toHaveValue('trunking');
 
   await useTool(page, 'Prvek');
-  await expect(toolCat).toHaveCount(0);
+  await expect(page.getByTestId('tool-catalog')).toHaveCount(0);
   await expect(page.getByTestId('catalog-panel')).toBeVisible();
 });
 

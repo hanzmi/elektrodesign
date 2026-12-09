@@ -11,6 +11,7 @@ import {
   openFloorSettings,
   screen,
   selectMode,
+  setOpeningKind,
   useTool,
 } from './helpers';
 
@@ -190,7 +191,7 @@ test.describe('editor půdorysu', () => {
       false,
     );
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('window');
+    await setOpeningKind(page, 'window');
     await clickMm(page, 2500, 0);
     await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
 
@@ -215,7 +216,7 @@ test.describe('editor půdorysu', () => {
       false,
     );
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('window');
+    await setOpeningKind(page, 'window');
     await clickMm(page, 2500, 0);
     await selectMode(page);
 
@@ -256,7 +257,7 @@ test.describe('editor půdorysu', () => {
     await expect(page.getByLabel('Šířka (mm)')).toHaveValue('1600');
 
     // dveře zapadnou na standardních 900 mm
-    await page.getByLabel('Druh otvoru').selectOption('door');
+    await setOpeningKind(page, 'door');
     await dragEndTo2833();
     await expect(page.getByLabel('Šířka (mm)')).toHaveValue('900');
   });
@@ -276,7 +277,7 @@ test.describe('editor půdorysu', () => {
       true,
     );
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('door');
+    await setOpeningKind(page, 'door');
     await clickMm(page, 2500, 0);
     await selectMode(page);
     await clickMm(page, 2500, 0);
@@ -330,7 +331,7 @@ test.describe('editor půdorysu', () => {
       true,
     );
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('door');
+    await setOpeningKind(page, 'door');
     await clickMm(page, 2500, 0);
     await clickMm(page, 1000, 0); // druhé dveře 550–1450
     // Ctrl+klik do obsazeného místa vloží dveře do nejbližší volné mezery (1450–2050 je málo → 2950–3850)
@@ -380,7 +381,7 @@ test.describe('editor půdorysu', () => {
       false,
     );
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('pocketDoor');
+    await setOpeningKind(page, 'pocketDoor');
     // klik u začátku stěny: dveře 800 mm se odsunou, aby se pouzdro vešlo (0–800 pouzdro)
     await clickMm(page, 300, 0);
     await expect(page.getByTestId('plan-stats')).toContainText('Otvory: 1');
@@ -470,7 +471,7 @@ test.describe('editor půdorysu', () => {
       false,
     );
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('liftSlide');
+    await setOpeningKind(page, 'liftSlide');
     await clickMm(page, 3000, 0);
     await selectMode(page);
     await clickMm(page, 3000, 0);

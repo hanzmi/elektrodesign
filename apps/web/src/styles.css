@@ -1646,3 +1646,22 @@ button.linklike.ctl {
   padding-top: 6px;
   border-top: 1px solid var(--colorNeutralStroke2);
 }
+
+/* kontextová galerie v ribbonu (typy stěn, druhy otvorů) */
+.ribbon .ribbon-gallery-item {
+  min-width: 60px;
+  max-width: 76px;
+}
+.ribbon .ribbon-gallery-item .fui-Button__icon {
+  width: 36px;
+  height: 36px;
+  font-size: 36px;
+  margin: -4px 0 0;
+}
+.ribbon-fields {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 120px;
+  padding-top: 4px;
+}
