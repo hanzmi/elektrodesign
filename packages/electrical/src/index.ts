@@ -6,3 +6,4 @@ export * from './connections';
 export * from './labels';
 export * from './wiring-commands';
 export * from './proposal';
+export * from './knx-export';

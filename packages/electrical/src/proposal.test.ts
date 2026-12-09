@@ -23,6 +23,7 @@ import {
   setConnectionLocked,
 } from './connection-commands';
 import { circuitDevices, linkStatus, traceToPanel } from './connections';
+import { groupAddressCsv } from './knx-export';
 import { busLineReport, proposeWiring, segmentUnits } from './proposal';
 import {
   setCircuitPhase,
@@ -420,5 +421,18 @@ describe('KNX: aktory, vazby, linie a adresy (M3b B8, B9)', () => {
       expect.arrayContaining(['supplyUnknown', 'currentUnknown', 'tp1Unknown']),
     );
     expect(r0.issues).not.toContain('tooManyDevices');
+  });
+
+  it('export skupinových adres pro ETS: tři úrovně, datové typy podle funkce', () => {
+    const s = build('hybrid');
+    s.apply();
+    const csv = groupAddressCsv(s.p);
+    expect(csv.startsWith('﻿"Group name","Address"')).toBe(true);
+    const lines = csv.trim().split('\r\n');
+    expect(lines[1]).toBe('"Spínání","1/-/-","","","","","Auto"');
+    expect(lines[2]).toBe('"1.NP","1/0/-","","","","","Auto"');
+    expect(lines[3]).toMatch(/^"Obývák – .+ – spínání","1\/0\/1","","","","DPST-1-1","Auto"$/);
+    expect(lines.filter((l) => l.includes('DPST-1-8'))).toHaveLength(1);
+    expect(lines.filter((l) => l.includes('DPST-3-7'))).toHaveLength(1);
   });
 });
