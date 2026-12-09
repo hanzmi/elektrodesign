@@ -1,5 +1,6 @@
 import { ROUTE_LAYINGS, type OpeningKind, type RouteLaying, type WallType } from '@ed/core';
-import type { ReactElement } from 'react';
+import { resolveFloorRooms } from '@ed/geometry';
+import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { Panel } from './Panel';
@@ -190,7 +191,82 @@ export const OPENING_KINDS: OpeningKind[] = [
 
 /** Nástroje, pro které má katalog vlastní obsah (jinak se ukazují prvky). */
 export const hasToolCatalog = (tool: string) =>
-  tool === 'wall' || tool === 'opening' || tool === 'route';
+  tool === 'wall' || tool === 'opening' || tool === 'route' || tool === 'room';
+
+const centroid = (poly: readonly { x: number; y: number }[] | null) => {
+  if (!poly || poly.length === 0) return { x: 0, y: 0 };
+  const n = poly.length;
+  return {
+    x: Math.round(poly.reduce((s, p) => s + p.x, 0) / n),
+    y: Math.round(poly.reduce((s, p) => s + p.y, 0) / n),
+  };
+};
+
+const m2 = (v: number) =>
+  v.toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Místnosti podlaží pod sebou (číslo, název, typ, plocha); klik místnost vybere v půdorysu. */
+function RoomList() {
+  const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
+  const floorId = useProjectStore((s) => s.floorId);
+  const selection = useProjectStore((s) => s.selection);
+  const select = useProjectStore((s) => s.select);
+  const requestFocus = useProjectStore((s) => s.requestFocus);
+  const rows = useMemo(() => {
+    if (!floorId) return [];
+    const resolved = new Map(resolveFloorRooms(project, floorId).rooms.map((r) => [r.id, r]));
+    return Object.values(project.rooms)
+      .filter((r) => r.floorId === floorId)
+      .map((r) => ({
+        room: r,
+        area: resolved.get(r.id)?.areaM2 ?? null,
+        polygon: resolved.get(r.id)?.polygon ?? null,
+      }))
+      .sort(
+        (a, b) =>
+          // očíslované napřed, bez čísla na konec
+          Number(!a.room.number) - Number(!b.room.number) ||
+          (a.room.number || a.room.name).localeCompare(b.room.number || b.room.name, 'cs', {
+            numeric: true,
+          }) ||
+          // stejné číslo/název: podle polohy v půdorysu shora zleva
+          centroid(a.polygon).y - centroid(b.polygon).y ||
+          centroid(a.polygon).x - centroid(b.polygon).x,
+      );
+  }, [project, floorId]);
+  if (rows.length === 0) return <p className="hint">{t('catalog.noRooms')}</p>;
+  const total = rows.reduce((s, r) => s + (r.area ?? 0), 0);
+  return (
+    <>
+      <ul className="room-list" data-testid="room-list">
+        {rows.map(({ room, area, polygon }) => (
+          <li key={room.id}>
+            <button
+              data-testid="room-list-item"
+              aria-pressed={selection?.kind === 'room' && selection.id === room.id}
+              onClick={() => {
+                select({ kind: 'room', id: room.id });
+                // přiblížit na místnost (s okrajem, aby byl vidět i kontext)
+                if (polygon && polygon.length > 0) requestFocus(polygon);
+              }}
+            >
+              <span className="room-no">{room.number || '—'}</span>
+              <span className="room-main">
+                <span className="room-name">{room.name || t('room.unnamed')}</span>
+                <span className="catalog-meta">{t(`roomType.${room.type}`)}</span>
+              </span>
+              <span className="room-area">{area === null ? '—' : `${m2(area)} m²`}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="meta room-total" data-testid="room-total">
+        {t('catalog.roomTotal', { count: rows.length, area: m2(total) })}
+      </p>
+    </>
+  );
+}
 
 /**
  * Katalog podle zapnutého nástroje (jako v Cedreu): Stěna = typy stěn, Otvor = druhy otvorů,
@@ -205,7 +281,8 @@ export function ToolCatalog() {
   const title = t(`catalog.forTool.${tool}`);
   return (
     <Panel title={title} storeKey="catalog" className="catalog-panel" testId="tool-catalog">
-      <ul className="catalog-list">
+      {tool === 'room' && <RoomList />}
+      <ul className="catalog-list" hidden={tool === 'room'}>
         {tool === 'wall' &&
           WALL_TYPES.map((v) => (
             <Tile

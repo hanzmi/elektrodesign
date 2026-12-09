@@ -1587,3 +1587,62 @@ button.linklike.ctl {
   font-weight: 600;
   background: var(--colorNeutralBackground1);
 }
+
+/* seznam místností v katalogu nástroje Místnost */
+.app .room-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.app .room-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--borderRadiusMedium);
+  background: transparent;
+  font-weight: 400;
+  text-align: left;
+}
+.app .room-list button:hover:not(:disabled) {
+  background: var(--colorSubtleBackgroundHover);
+  border-color: transparent;
+}
+.app .room-list button[aria-pressed='true'] {
+  background: var(--colorBrandBackground2);
+  border-color: var(--colorBrandStroke2);
+  color: var(--colorNeutralForeground1);
+}
+.room-no {
+  min-width: 2.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--colorBrandForeground1);
+}
+.room-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.room-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-area {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--colorNeutralForeground2);
+}
+.room-total {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}

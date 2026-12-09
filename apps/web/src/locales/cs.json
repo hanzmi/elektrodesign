@@ -367,8 +367,11 @@
     "forTool": {
       "wall": "Katalog – typ stěny",
       "opening": "Katalog – druh otvoru",
-      "route": "Katalog – uložení trasy"
+      "route": "Katalog – uložení trasy",
+      "room": "Místnosti na podlaží"
     },
+    "noRooms": "Na podlaží zatím nejsou místnosti – nakreslete je nebo použijte Najít všechny místnosti.",
+    "roomTotal": "{{count}} místností · celkem {{area}} m²",
     "title": "Katalog",
     "search": "Hledat",
     "allCategories": "Všechny kategorie",

@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, ctrlClickMm, drawPolyline, newProject, useTool } from './helpers';
+import { clickMm, ctrlClickMm, drawPolyline, newProject, screen, useTool } from './helpers';
 
 const stats = (page: Page) => page.getByTestId('plan-stats');
 const heading = (page: Page) => page.getByTestId('properties').getByRole('heading');
@@ -91,4 +91,48 @@ test('katalog se mění podle nástroje: stěny, otvory, trasy, jinak prvky', as
   await useTool(page, 'Prvek');
   await expect(toolCat).toHaveCount(0);
   await expect(page.getByTestId('catalog-panel')).toBeVisible();
+});
+
+test('nástroj Místnost: vlevo seznam místností podlaží, klik místnost vybere a přiblíží', async ({
+  page,
+}) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+      [6000, 4000],
+      [0, 4000],
+    ],
+    true,
+  );
+  await drawPolyline(
+    page,
+    [
+      [3000, 0],
+      [3000, 4000],
+    ],
+    false,
+  );
+  await useTool(page, 'Místnost');
+  await expect(page.getByTestId('tool-catalog')).toContainText('Na podlaží zatím nejsou místnosti');
+  await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+  const rows = page.getByTestId('room-list-item');
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId('room-total')).toContainText('2 místností');
+  const editor = page.getByTestId('editor');
+  const box = (await editor.boundingBox())!;
+  // klik na místnost na ni přiblíží: její střed bude uprostřed plátna
+  const centerOff = async (xMm: number, yMm: number) => {
+    const p = await screen(page, xMm, yMm);
+    return Math.hypot(p.x - (box.x + box.width / 2), p.y - (box.y + box.height / 2));
+  };
+  await rows.nth(1).click();
+  await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => centerOff(4500, 2000)).toBeLessThan(30);
+  await rows.first().click();
+  await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => centerOff(1500, 2000)).toBeLessThan(30);
+  await expect(page.getByTestId('properties')).toContainText('Místnost');
 });
