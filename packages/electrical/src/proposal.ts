@@ -38,6 +38,7 @@ import {
   terminalLabel,
   traceToPanel,
 } from './connections';
+import { assemblyGroups } from './assembly-bridges';
 import { nextPanelDeviceLabel } from './labels';
 import {
   addBusLine,
@@ -324,8 +325,14 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
     const c = connectionOfDevice(project, deviceId);
     return !c || canAutomationModify(c);
   };
+  // zásuvky v rámečku: připojuje se jen vedoucí člen, ostatní propojka na něj (v krabici)
+  const bridged = new Map<Id, Id>();
+  for (const g of assemblyGroups(project, opts.itemOf))
+    for (const m of g.memberIds) if (isFree(m)) bridged.set(m, g.leadId);
   const candidates = [...infos.values()]
-    .filter((i) => !panelDeviceIds.has(i.id) && isPowered(i.item) && isFree(i.id))
+    .filter(
+      (i) => !panelDeviceIds.has(i.id) && isPowered(i.item) && isFree(i.id) && !bridged.has(i.id),
+    )
     .sort(deviceOrder);
   const noRoom = candidates.filter((i) => i.roomId === null).length;
   if (noRoom > 0) warn('noRoom', { count: noRoom });
@@ -396,6 +403,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   };
 
   const desired = new Map<Id, ConnectionTarget>();
+  for (const [m, lead] of bridged) desired.set(m, { kind: 'device', deviceId: lead });
   const desiredLinks: { controllerId: Id; target: ControlTarget; function: ControlFunction }[] = [];
 
   // ---------------------------------------------------------------- 2. KNX: kanály aktorů (hvězda)

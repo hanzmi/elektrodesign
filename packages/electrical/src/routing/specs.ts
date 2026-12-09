@@ -1,5 +1,5 @@
 import type { CatalogItem } from '@ed/catalog';
-import type { CableKind, Id, Project } from '@ed/core';
+import { type CableKind, type Id, type Project, isAssemblyBridge } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
 
 /**
@@ -96,6 +96,8 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
     return d ? itemOf(d.catalogCode) : null;
   };
   for (const c of Object.values(p.connections)) {
+    // propojka zásuvek v rámečku je uvnitř krabice, vlastní kabel nemá
+    if (isAssemblyBridge(p, c)) continue;
     let toDeviceId: Id | null;
     let toPanel = false;
     if (c.to.kind === 'device') toDeviceId = c.to.deviceId;

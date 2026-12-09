@@ -1,6 +1,6 @@
 import type { Draft } from 'immer';
 import type { Id } from './ids';
-import type { Project } from './model';
+import type { Connection, Project } from './model';
 
 /**
  * Úklid vazeb (připojení, ovládání, rozvaděče) při mazání entit, aby model zůstal konzistentní.
@@ -121,4 +121,32 @@ export function nextRouteLabel(
     if (m) max = Math.max(max, Number(m[1]));
   }
   return `${prefix}${max + 1}`;
+}
+
+/** Jsou oba prvky členy stejného rámečku? */
+export function sameAssembly(p: Project | D, a: Id, b: Id): boolean {
+  const pa = p.devices[a]?.placement;
+  const pb = p.devices[b]?.placement;
+  return pa?.kind === 'assembly' && pb?.kind === 'assembly' && pa.assemblyId === pb.assemblyId;
+}
+
+/**
+ * Propojka v rámečku: připojení prvku na jiného člena téhož rámečku (zásuvky v jedné krabici
+ * propojené uvnitř, bez vlastního kabelu).
+ */
+export function isAssemblyBridge(p: Project | D, c: Pick<Connection, 'deviceId' | 'to'>): boolean {
+  return c.to.kind === 'device' && sameAssembly(p, c.deviceId, c.to.deviceId);
+}
+
+/** Člen rámečku, přes který se prvek připojuje (konec řetězu propojek); jinak prvek sám. */
+export function bridgeLead(p: Project | D, deviceId: Id): Id {
+  const seen = new Set<Id>();
+  let cur = deviceId;
+  for (;;) {
+    seen.add(cur);
+    const c = connectionOfDevice(p, cur);
+    if (!c || c.to.kind !== 'device' || !sameAssembly(p, cur, c.to.deviceId)) return cur;
+    if (seen.has(c.to.deviceId)) return cur;
+    cur = c.to.deviceId;
+  }
 }

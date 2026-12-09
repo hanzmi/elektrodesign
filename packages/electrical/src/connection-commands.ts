@@ -10,8 +10,10 @@ import {
   type PanelDeviceKind,
   type Project,
   CommandError,
+  bridgeLead,
   connectionOfDevice,
   defineCommand,
+  sameAssembly,
   removePanelCascade,
   removePanelDeviceCascade,
 } from '@ed/core';
@@ -297,8 +299,11 @@ export const connectDevice = defineCommand<{
   to: ConnectionTarget;
   id?: Id;
   origin?: Origin;
-}>('connection.set', (d, { deviceId, to, id: given, origin }, ctx) => {
-  if (!d.devices[deviceId]) throw new CommandError(`Prvek ${deviceId} neexistuje.`);
+}>('connection.set', (d, { deviceId: asked, to, id: given, origin }, ctx) => {
+  if (!d.devices[asked]) throw new CommandError(`Prvek ${asked} neexistuje.`);
+  // člen rámečku propojený uvnitř krabice se připojuje přes vedoucího člena (rámeček jednou)
+  const deviceId =
+    to.kind === 'device' && sameAssembly(d, asked, to.deviceId) ? asked : bridgeLead(d, asked);
   if (Object.values(d.panels).some((p) => p.deviceId === deviceId))
     throw new CommandError('Rozvaděč se nepřipojuje – nastav, odkud je napájen.');
   checkTarget(d, deviceId, to);
@@ -340,6 +345,49 @@ export const setConnectionLocked = defineCommand<{ deviceId: Id; locked: boolean
     const c = connectionOfDevice(d, deviceId);
     if (!c) throw new CommandError('Prvek není připojený.');
     c.locked = locked;
+  },
+);
+
+/**
+ * Propojení zásuvek v rámečku: členové se připojí na vedoucího člena (propojka v krabici, bez
+ * kabelu), rámeček se k obvodu připojuje jednou. Má-li člen vlastní připojení a vedoucí ne,
+ * vedoucí ho převezme. Člen, jehož propojení by vytvořilo smyčku, zůstane beze změny.
+ */
+export const bridgeAssembly = defineCommand<{ leadId: Id; memberIds: Id[] }>(
+  'connection.bridgeAssembly',
+  (d, { leadId, memberIds }, ctx) => {
+    if (!d.devices[leadId]) throw new CommandError(`Prvek ${leadId} neexistuje.`);
+    for (const m of memberIds) {
+      if (m === leadId || !sameAssembly(d, m, leadId))
+        throw new CommandError('Propojit lze jen různé členy stejného rámečku.');
+    }
+    for (const m of memberIds) {
+      const own = connectionOfDevice(d, m);
+      if (own?.to.kind === 'device' && sameAssembly(d, m, own.to.deviceId)) continue;
+      if (
+        own &&
+        !connectionOfDevice(d, leadId) &&
+        !wouldCreateCycle(d as Project, leadId, own.to)
+      ) {
+        const id = ctx.ids.next();
+        d.connections[id] = {
+          id,
+          origin: originFor(ctx),
+          locked: false,
+          deviceId: leadId,
+          to: { ...own.to },
+        };
+      }
+      const bridge: ConnectionTarget = { kind: 'device', deviceId: leadId };
+      if (wouldCreateCycle(d as Project, m, bridge)) continue;
+      if (own) {
+        own.to = bridge;
+        own.origin = originFor(ctx);
+      } else {
+        const id = ctx.ids.next();
+        d.connections[id] = { id, origin: originFor(ctx), locked: false, deviceId: m, to: bridge };
+      }
+    }
   },
 );
 

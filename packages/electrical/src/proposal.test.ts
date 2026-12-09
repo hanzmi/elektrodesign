@@ -13,7 +13,7 @@ import {
   createSeededIdGenerator,
   execute,
 } from '@ed/core';
-import { addRoom, placeDevice } from '@ed/geometry';
+import { addRoom, createAssembly, placeDevice } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import {
@@ -111,6 +111,7 @@ function build(mode: InstallMode = 'classic') {
     },
     run,
     k,
+    place,
     panelId,
     propose,
     apply,
@@ -255,6 +256,26 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
 });
 
 describe('opakovaný návrh (M3b B6, B7 – povinný test)', () => {
+  it('zásuvky v rámečku: připojí se jen vedoucí, druhá je na něj propojená v krabici', () => {
+    const s = build();
+    const extra = s.place('GEN-ZAS-1', [1150, 100]);
+    s.run(
+      createAssembly({ deviceIds: [s.k('Z1'), extra], orientation: 'horizontal', pitchMm: 71 }),
+    );
+    s.apply();
+    expect(upstreamOf(s, 'Z1')).not.toBe(extra);
+    const c = Object.values(s.p.connections).find((x) => x.deviceId === extra)!;
+    expect(c.to).toEqual({ kind: 'device', deviceId: s.k('Z1') });
+    expect(traceToPanel(s.p, extra).terminal).toEqual(terminalOf(s, 'Z1'));
+    // nikdo jiný se na člena rámečku nepřipojuje
+    expect(
+      Object.values(s.p.connections).filter(
+        (x) => x.to.kind === 'device' && x.to.deviceId === extra,
+      ),
+    ).toEqual([]);
+    expect(s.propose().commands).toEqual([]);
+  });
+
   it('druhý návrh po přijetí nic nemění', () => {
     const s = build('hybrid');
     s.apply();
