@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { edgeOccupancy, metres, useCables } from './routing';
+import { Panel } from './Panel';
 
 const EDITABLE = ROUTE_LAYINGS.filter((l) => l !== 'riser') as Exclude<RouteLaying, 'riser'>[];
 
@@ -25,8 +26,7 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
     const n = p.routeNodes[props.id];
     if (!n) return null;
     return (
-      <section className="panel" data-testid="route-properties">
-        <h3>{t('route.node')}</h3>
+      <Panel title={t('route.node')} testId="route-properties">
         <NumberField
           label={t('route.height')}
           value={n.zMm}
@@ -51,7 +51,7 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
             );
           })}
         <button onClick={() => dispatch(removeRouteNode({ id: n.id }))}>{t('route.delete')}</button>
-      </section>
+      </Panel>
     );
   }
   const e = p.routeEdges[props.id];
@@ -87,15 +87,19 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
     )
     .sort((x, y) => x.label.localeCompare(y.label, 'cs', { numeric: true }));
   return (
-    <section className="panel" data-testid="route-properties">
-      <h3>
-        {riser
-          ? t('route.riserEdge', {
-              from: p.floors[a.floorId]?.name ?? '',
-              to: p.floors[b.floorId]?.name ?? '',
-            })
-          : t('route.edge')}
-      </h3>
+    <Panel
+      title={
+        <>
+          {riser
+            ? t('route.riserEdge', {
+                from: p.floors[a.floorId]?.name ?? '',
+                to: p.floors[b.floorId]?.name ?? '',
+              })
+            : t('route.edge')}
+        </>
+      }
+      testId="route-properties"
+    >
       {route && (
         <>
           <TextField
@@ -187,6 +191,6 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
           </button>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }

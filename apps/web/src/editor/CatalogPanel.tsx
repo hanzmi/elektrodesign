@@ -1,10 +1,42 @@
 import { CATALOG_CATEGORIES, type CatalogItem, importCatalogCsv } from '@ed/catalog';
 import { proposeBlinds, saveCatalogItems } from '@ed/geometry';
-import { type ChangeEvent, useMemo, useRef, useState } from 'react';
+import { Field, Input, Select } from '@fluentui/react-components';
+import {
+  BoxRegular,
+  FlashRegular,
+  GridRegular,
+  KeyboardRegular,
+  LightbulbRegular,
+  PlugConnectedRegular,
+  PowerRegular,
+  RadarRegular,
+  SearchRegular,
+  ServerRegular,
+  ToggleLeftRegular,
+  WindowRegular,
+  WindowShieldRegular,
+} from '@fluentui/react-icons';
+import { type ChangeEvent, type ReactElement, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveCatalogLibrary } from '../autosave';
 import { BLIND_MOTOR_CODE, DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
 import { autoCtx, useProjectStore } from '../store';
+import { Panel } from './Panel';
+
+/** Ikona dlaždice katalogu podle kategorie (jako náhledy v galerii). */
+const CATEGORY_ICONS: Record<string, ReactElement> = {
+  socket: <PlugConnectedRegular />,
+  socket400: <PowerRegular />,
+  fixedOutlet: <FlashRegular />,
+  switch: <ToggleLeftRegular />,
+  knxPushbutton: <KeyboardRegular />,
+  luminaire: <LightbulbRegular />,
+  blind: <WindowShieldRegular />,
+  windowContact: <WindowRegular />,
+  knxSensor: <RadarRegular />,
+  panel: <ServerRegular />,
+  other: <BoxRegular />,
+};
 
 /** Kolik chyb importu CSV ukázat (zbytek jen počtem). */
 const MAX_ERRORS_SHOWN = 5;
@@ -93,21 +125,23 @@ export function CatalogPanel() {
   };
 
   return (
-    <section className="panel catalog-panel" data-testid="catalog-panel">
-      <h3>{t('catalog.title')}</h3>
-      <label>
-        {t('catalog.search')}
-        <input
+    <Panel title={t('catalog.title')} className="catalog-panel" testId="catalog-panel">
+      <Field label={t('catalog.search')} size="small" className="field">
+        <Input
+          size="small"
           type="search"
+          contentBefore={<SearchRegular />}
           value={query}
           data-testid="catalog-search"
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(_, d) => setQuery(d.value)}
         />
-      </label>
-      <select
+      </Field>
+      <Select
+        size="small"
+        className="field"
         aria-label={t('catalog.allCategories')}
         value={category}
-        onChange={(e) => setCategory(e.target.value)}
+        onChange={(_, d) => setCategory(d.value)}
       >
         <option value="">{t('catalog.allCategories')}</option>
         {CATALOG_CATEGORIES.map((c) => (
@@ -115,7 +149,7 @@ export function CatalogPanel() {
             {t(`catalog.category.${c}`)}
           </option>
         ))}
-      </select>
+      </Select>
       <ul className="catalog-list">
         {items.map((i) => (
           <li key={i.code}>
@@ -131,6 +165,9 @@ export function CatalogPanel() {
               onClick={() => pick(i)}
               title={[i.manufacturer, i.series, i.orderCode].filter(Boolean).join(' · ')}
             >
+              <span className="catalog-icon" aria-hidden>
+                {CATEGORY_ICONS[i.category] ?? <GridRegular />}
+              </span>
               <span className="catalog-name">{i.name}</span>
               <span className="catalog-meta">
                 {[i.series ?? i.manufacturer, t(`catalog.mounting.${i.mounting}`)]
@@ -173,6 +210,6 @@ export function CatalogPanel() {
           )}
         </div>
       )}
-    </section>
+    </Panel>
   );
 }

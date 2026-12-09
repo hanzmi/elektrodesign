@@ -1,0 +1,248 @@
+import {
+  Divider,
+  Switch,
+  Tab,
+  TabList,
+  ToggleButton,
+  Button,
+  Tooltip,
+} from '@fluentui/react-components';
+import {
+  ArrowRoutingRegular,
+  ArrowUploadRegular,
+  DocumentAddRegular,
+  DocumentArrowUpRegular,
+  DoorRegular,
+  DrawShapeRegular,
+  FolderOpenRegular,
+  PlugConnectedRegular,
+  RectangleLandscapeRegular,
+  SaveRegular,
+  SparkleRegular,
+  TableRegular,
+} from '@fluentui/react-icons';
+import type { ReactElement, ReactNode } from 'react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { NumberField } from './editor/fields';
+import { type Tool, useProjectStore } from './store';
+
+/** Skupina ribbonu: tlačítka a popisek dole (jako v Office). */
+function Group(props: { label: string; children: ReactNode; toolbar?: boolean }) {
+  return (
+    <div className="ribbon-group" role="group" aria-label={props.label}>
+      <div className="ribbon-items" role={props.toolbar ? 'toolbar' : undefined}>
+        {props.children}
+      </div>
+      <div className="ribbon-caption">{props.label}</div>
+    </div>
+  );
+}
+
+/** Velké tlačítko ribbonu: ikona nad popiskem. */
+function Big(props: {
+  icon: ReactElement;
+  label: string;
+  onClick: () => void;
+  hint?: string;
+  disabled?: boolean;
+  testId?: string;
+}) {
+  const b = (
+    <Button
+      appearance="subtle"
+      className="ribbon-btn"
+      icon={props.icon}
+      onClick={props.onClick}
+      disabled={props.disabled ?? false}
+      {...(props.testId ? { 'data-testid': props.testId } : {})}
+    >
+      {props.label}
+    </Button>
+  );
+  return props.hint ? (
+    <Tooltip content={props.hint} relationship="description" withArrow>
+      {b}
+    </Tooltip>
+  ) : (
+    b
+  );
+}
+
+const TOOL_ICONS: Partial<Record<Tool, ReactElement>> = {
+  wall: <DrawShapeRegular />,
+  opening: <DoorRegular />,
+  room: <RectangleLandscapeRegular />,
+  device: <PlugConnectedRegular />,
+  route: <ArrowRoutingRegular />,
+  riser: <ArrowUploadRegular />,
+};
+const TOOL_KEYS: Partial<Record<Tool, string>> = {
+  wall: 'W',
+  opening: 'O',
+  room: 'R',
+  device: 'P',
+  route: 'T',
+  riser: 'S',
+};
+
+/** Přepínač nástroje: opětovný klik ho vypne (pak se vybírá). */
+function ToolButton(props: { id: Tool }) {
+  const { t } = useTranslation();
+  const tool = useProjectStore((s) => s.tool);
+  const setTool = useProjectStore((s) => s.setTool);
+  const on = tool === props.id;
+  return (
+    <Tooltip
+      content={`${t(`tool.${props.id}`)} (${TOOL_KEYS[props.id]})`}
+      relationship="description"
+      withArrow
+    >
+      <ToggleButton
+        appearance="subtle"
+        className="ribbon-btn"
+        icon={TOOL_ICONS[props.id] ?? null}
+        checked={on}
+        aria-keyshortcuts={TOOL_KEYS[props.id] ?? ''}
+        onClick={() => setTool(on ? 'select' : props.id)}
+      >
+        {t(`tool.${props.id}`)}
+      </ToggleButton>
+    </Tooltip>
+  );
+}
+
+export interface FileActions {
+  onNew: () => void;
+  onOpen: () => void;
+  onSave: () => void;
+  onBom: () => void;
+}
+
+/**
+ * Ribbon ve stylu Microsoft 365 (Fluent 2): záložky nahoře, pod nimi skupiny velkých tlačítek
+ * s ikonami. Domů = soubor, kreslení, elektro, návrh; Zobrazení = co se kreslí a přichytávání.
+ */
+export function Ribbon(props: { file: FileActions }) {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<'home' | 'view'>('home');
+  const settings = useProjectStore((s) => s.settings);
+  const updateSettings = useProjectStore((s) => s.updateSettings);
+  const proposalOpen = useProjectStore((s) => s.proposalOpen);
+  const setProposalOpen = useProjectStore((s) => s.setProposalOpen);
+  const setImportOpen = useProjectStore((s) => s.setImportOpen);
+  const floorId = useProjectStore((s) => s.floorId);
+  return (
+    <div className="ribbon">
+      <TabList
+        size="small"
+        selectedValue={tab}
+        onTabSelect={(_, d) => setTab(d.value as 'home' | 'view')}
+        className="ribbon-tabs"
+      >
+        <Tab value="home">{t('ribbon.home')}</Tab>
+        <Tab value="view" data-testid="ribbon-view">
+          {t('ribbon.view')}
+        </Tab>
+      </TabList>
+      <div className="ribbon-body">
+        {tab === 'home' && (
+          <>
+            <Group label={t('ribbon.file')}>
+              <Big
+                icon={<DocumentAddRegular />}
+                label={t('action.new')}
+                onClick={props.file.onNew}
+              />
+              <Big
+                icon={<FolderOpenRegular />}
+                label={t('action.open')}
+                onClick={props.file.onOpen}
+              />
+              <Big icon={<SaveRegular />} label={t('action.save')} onClick={props.file.onSave} />
+              <Big
+                icon={<TableRegular />}
+                label={t('action.exportBom')}
+                onClick={props.file.onBom}
+                testId="export-bom"
+              />
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.draw')} toolbar>
+              <ToolButton id="wall" />
+              <ToolButton id="opening" />
+              <ToolButton id="room" />
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.electro')} toolbar>
+              <ToolButton id="device" />
+              <ToolButton id="route" />
+              <ToolButton id="riser" />
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.design')}>
+              <ToggleButton
+                appearance="subtle"
+                className="ribbon-btn"
+                icon={<SparkleRegular />}
+                checked={proposalOpen}
+                data-testid="proposal-open"
+                onClick={() => setProposalOpen(!proposalOpen)}
+              >
+                {t('proposal.open')}
+              </ToggleButton>
+              <Big
+                icon={<DocumentArrowUpRegular />}
+                label={t('ribbon.import')}
+                hint={t('import.open')}
+                onClick={() => setImportOpen(true)}
+                disabled={!floorId}
+                testId="import-open"
+              />
+            </Group>
+          </>
+        )}
+        {tab === 'view' && (
+          <>
+            <Group label={t('ribbon.show')}>
+              <div className="ribbon-checks">
+                <Switch
+                  label={t('device.showLabels')}
+                  checked={settings.showDeviceLabels}
+                  onChange={(_, d) => updateSettings({ showDeviceLabels: d.checked })}
+                />
+                <Switch
+                  label={t('route.showRoutes')}
+                  data-testid="show-routes"
+                  checked={settings.showRoutes}
+                  onChange={(_, d) => updateSettings({ showRoutes: d.checked })}
+                />
+                <Switch
+                  label={t('route.showZones')}
+                  data-testid="show-zones"
+                  checked={settings.showZones}
+                  onChange={(_, d) => updateSettings({ showZones: d.checked })}
+                />
+              </div>
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.drawing')}>
+              <div className="ribbon-checks">
+                <Switch
+                  label={t('snap.enabled')}
+                  checked={settings.snapping}
+                  onChange={(_, d) => updateSettings({ snapping: d.checked })}
+                />
+                <NumberField
+                  label={t('snap.grid')}
+                  value={settings.gridMm}
+                  onCommit={(v) => updateSettings({ gridMm: v })}
+                />
+              </div>
+            </Group>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

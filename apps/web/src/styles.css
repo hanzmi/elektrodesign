@@ -1,7 +1,16 @@
 :root {
-  font-family: system-ui, sans-serif;
-  color: #1d232a;
-  background: #f6f7f9;
+  /* vzhled Microsoft 365 (Fluent 2): Segoe UI, neutrální šedé plochy, modrý akcent */
+  font-family:
+    'Segoe UI',
+    'Segoe UI Web (West European)',
+    -apple-system,
+    BlinkMacSystemFont,
+    Roboto,
+    'Helvetica Neue',
+    sans-serif;
+  font-size: 14px;
+  color: #242424;
+  background: #f5f5f5;
 }
 body {
   margin: 0;
@@ -10,36 +19,147 @@ body {
   height: 100vh;
   display: flex;
   flex-direction: column;
+  background: var(--colorNeutralBackground3);
 }
-.toolbar {
+/* záhlaví aplikace (jako lišta Microsoft 365) */
+.titlebar {
   display: flex;
-  gap: 0.5rem;
   align-items: center;
-  padding: 0.5rem 1rem;
-  background: #fff;
-  border-bottom: 1px solid #d9dde3;
+  gap: 12px;
+  height: 48px;
+  padding: 0 12px 0 16px;
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  flex-shrink: 0;
 }
-.toolbar .sep {
+.titlebar .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.titlebar .brand svg {
+  font-size: 22px;
+}
+.titlebar .sep {
   flex: 1;
 }
-.project-name {
-  min-width: 16rem;
+.app .titlebar .project-name {
+  min-width: 18rem;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid transparent;
+  border-radius: var(--borderRadiusMedium);
+  color: inherit;
+  padding: 4px 10px;
 }
+.app .titlebar .project-name:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.app .titlebar .project-name:focus {
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  outline: none;
+}
+.app .titlebar .titlebar-btn {
+  color: var(--colorNeutralForegroundOnBrand);
+}
+.app .titlebar .titlebar-btn:disabled {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* ribbon: záložky a skupiny velkých tlačítek s ikonami */
+.ribbon {
+  background: var(--colorNeutralBackground1);
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  box-shadow: var(--shadow2);
+  padding: 0 8px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
+}
+.ribbon-body {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px 0 0;
+  min-height: 92px;
+  overflow-x: auto;
+}
+.ribbon-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 4px;
+}
+.ribbon-items {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  align-items: flex-start;
+}
+.ribbon-caption {
+  font-size: 12px;
+  color: var(--colorNeutralForeground3);
+  padding: 2px 0 4px;
+}
+.ribbon .ribbon-btn {
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 64px;
+  max-width: 96px;
+  min-height: 66px;
+  height: auto;
+  padding: 6px 6px 4px;
+  gap: 4px;
+  font-weight: 400;
+  line-height: 1.15;
+  white-space: normal;
+}
+.ribbon .ribbon-btn .fui-Button__icon {
+  width: 24px;
+  height: 24px;
+  font-size: 24px;
+  margin: 0;
+}
+.ribbon .ribbon-btn[aria-pressed='true'] {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+}
+.ribbon .ribbon-sep {
+  margin: 6px 4px 8px;
+  flex: 0 0 auto;
+}
+.ribbon-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-self: center;
+}
+.ribbon-checks label:not([class*='fui-']) {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.ribbon-checks label input {
+  width: 6em;
+}
+
 .workspace {
   flex: 1;
   display: flex;
   min-height: 0;
 }
 .sidebar {
-  width: 17rem;
+  width: 18rem;
   overflow-y: auto;
-  background: #fff;
-  border-right: 1px solid #d9dde3;
-  padding: 0.5rem 0.75rem;
+  background: var(--colorNeutralBackground1);
+  border-right: 1px solid var(--colorNeutralStroke2);
+  padding: 12px 16px;
 }
 .sidebar.right {
   border-right: none;
-  border-left: 1px solid #d9dde3;
+  border-left: 1px solid var(--colorNeutralStroke2);
 }
 .main-area {
   flex: 1;
@@ -50,22 +170,28 @@ body {
 }
 .view-tabs {
   display: flex;
-  gap: 2px;
-  padding: 0.25rem 0.5rem 0;
-  background: #f2f4f7;
-  border-bottom: 1px solid #d9dde3;
+  gap: 4px;
+  padding: 0 8px;
+  background: var(--colorNeutralBackground1);
+  border-bottom: 1px solid var(--colorNeutralStroke2);
 }
-.view-tabs button {
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 6px 6px 0 0;
+.app .view-tabs button:not([class*='fui-']) {
+  border: 0;
+  border-radius: 0;
   background: transparent;
-  padding: 0.25rem 0.9rem;
+  padding: 10px 12px 8px;
+  border-bottom: 2px solid transparent;
+  color: var(--colorNeutralForeground2);
 }
-.view-tabs button.active {
-  background: #fcfcfd;
-  border-color: #d9dde3;
+.app .view-tabs button:not([class*='fui-']):hover {
+  background: transparent;
+  color: var(--colorNeutralForeground1);
+  border-bottom-color: var(--colorNeutralStroke1);
+}
+.app .view-tabs button.active:not([class*='fui-']) {
+  color: var(--colorNeutralForeground1);
   font-weight: 600;
+  border-bottom-color: var(--colorBrandStroke1);
 }
 .canvas[hidden] {
   display: none;
@@ -124,9 +250,18 @@ body {
   border-bottom: 1px solid #eaecf0;
   margin-bottom: 0.75rem;
 }
-.panel h3,
+.panel {
+  border-bottom-color: var(--colorNeutralStroke2);
+}
+.panel h3 {
+  margin: 4px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
 .panel h4 {
-  margin: 0.25rem 0;
+  margin: 8px 0 2px;
+  font-size: 14px;
+  font-weight: 600;
 }
 .tools,
 .row {
@@ -134,9 +269,10 @@ body {
   flex-wrap: wrap;
   gap: 0.25rem;
 }
-button[aria-pressed='true'] {
-  background: #175cd3;
-  color: #fff;
+.app button:not([class*='fui-'])[aria-pressed='true'] {
+  background: var(--colorBrandBackground);
+  border-color: transparent;
+  color: var(--colorNeutralForegroundOnBrand);
 }
 .floors {
   list-style: none;
@@ -150,7 +286,7 @@ button[aria-pressed='true'] {
   width: 100%;
   text-align: left;
 }
-label {
+label:not([class*='fui-']) {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -162,14 +298,61 @@ label.check {
   align-items: center;
   font-weight: 400;
 }
-input,
-select {
+/* nativní ovládací prvky ve stylu Fluent 2 (komponenty Fluent mají vlastní) */
+.app
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+    [class*='fui-']
+  ),
+.app select:not([class*='fui-']) {
   font: inherit;
-  padding: 0.3rem 0.45rem;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-bottom-color: var(--colorNeutralStrokeAccessible);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
 }
-button {
+.app
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+    [class*='fui-']
+  ):focus,
+.app select:not([class*='fui-']):focus {
+  outline: none;
+  border-bottom: 2px solid var(--colorCompoundBrandStroke);
+}
+.app button:not([class*='fui-']) {
   font: inherit;
-  padding: 0.3rem 0.65rem;
+  font-weight: 600;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  cursor: pointer;
+}
+.app button:not([class*='fui-']):hover:not(:disabled) {
+  background: var(--colorNeutralBackground1Hover);
+  border-color: var(--colorNeutralStroke1Hover);
+}
+.app button:not([class*='fui-']):active:not(:disabled) {
+  background: var(--colorNeutralBackground1Pressed);
+}
+.app button:not([class*='fui-']):disabled {
+  cursor: default;
+  color: var(--colorNeutralForegroundDisabled);
+  background: var(--colorNeutralBackgroundDisabled);
+  border-color: var(--colorNeutralStrokeDisabled);
+}
+.app button.primary:not(:disabled) {
+  background: var(--colorBrandBackground);
+  border-color: transparent;
+  color: var(--colorNeutralForegroundOnBrand);
+}
+.app button.primary:not(:disabled):hover {
+  background: var(--colorBrandBackgroundHover);
 }
 .hint,
 .meta {
@@ -710,18 +893,6 @@ button.linklike.ctl {
 }
 
 /* ---------------------------------------------------------------- M3b návrh zapojení, fáze, KNX */
-.view-tabs button.propose {
-  margin-left: auto;
-  margin-bottom: 0.2rem;
-  border: 1px solid #7a5af8;
-  border-radius: 6px;
-  color: #5925dc;
-  background: #fff;
-}
-.view-tabs button.propose.active {
-  background: #7a5af8;
-  color: #fff;
-}
 .proposal-panel {
   position: absolute;
   top: 2.5rem;
@@ -1012,4 +1183,371 @@ button.linklike.ctl {
 }
 .knx-chain li button {
   padding: 0 0.4rem;
+}
+
+/* ---- M365 krok 2: sbalovací panely, pole Fluent, dlaždice katalogu, přepínače na plátně ---- */
+.app .panel-head {
+  margin: 0;
+}
+.app .panel-head button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--colorNeutralForeground1);
+}
+.app .panel-head button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--colorBrandForeground1);
+}
+.app .panel-head button svg {
+  flex-shrink: 0;
+  font-size: 16px;
+  color: var(--colorNeutralForeground3);
+}
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 4px;
+}
+.panel-body[hidden] {
+  display: none;
+}
+.app .field {
+  width: 100%;
+}
+.app .field label {
+  font-weight: 600;
+}
+
+/* katalog jako galerie dlaždic s ikonou (jako náhledy v ribbonu Cedrea) */
+.app .catalog-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 360px;
+  border: 0;
+  padding: 2px;
+}
+.app .catalog-list li + li {
+  border-top: 0;
+}
+.app .catalog-list li.hint {
+  grid-column: 1 / -1;
+}
+.app .catalog-list button {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  height: 100%;
+  min-height: 96px;
+  padding: 8px 6px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  font-weight: 400;
+  text-align: center;
+}
+.app .catalog-list button:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  box-shadow: var(--shadow4);
+}
+.app .catalog-list button[aria-pressed='true'] {
+  color: var(--colorNeutralForeground1);
+  background: var(--colorBrandBackground2);
+  border-color: var(--colorBrandStroke1);
+  box-shadow: none;
+}
+.catalog-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground3);
+  color: var(--colorBrandForeground1);
+  font-size: 22px;
+}
+.app .catalog-list .catalog-name {
+  font-size: 12px;
+  line-height: 1.25;
+}
+.app .catalog-list .catalog-meta {
+  font-size: 11px;
+  color: var(--colorNeutralForeground3);
+}
+
+/* přepínače vrstev a barev na plátně jako plovoucí karty Fluent */
+.app .layer-toggle,
+.app .cable-legend {
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  box-shadow: var(--shadow8);
+}
+.app .layer-toggle button,
+.app .segmented button {
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: var(--borderRadiusMedium);
+  background: transparent;
+  font-weight: 400;
+}
+.app .layer-toggle button:hover:not(:disabled),
+.app .segmented button:hover:not(:disabled) {
+  background: var(--colorNeutralBackground1Hover);
+}
+.app .layer-toggle button.active,
+.app .segmented button.active {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+  font-weight: 600;
+}
+.app .floors button[aria-pressed='true'] {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+  border-color: var(--colorBrandStroke2);
+}
+.app .segmented button {
+  white-space: nowrap;
+}
+
+/* ---- M365 krok 3: dialogy, plovoucí panel návrhu, pohledy, zaškrtávátka, tabulky ---- */
+.app input[type='checkbox'],
+.app input[type='radio'],
+.modal input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--colorBrandBackground);
+}
+.app input[type='range'] {
+  accent-color: var(--colorBrandBackground);
+}
+.app label.check {
+  gap: 8px;
+}
+
+/* dialog jako Fluent DialogSurface */
+.modal-backdrop {
+  background: var(--colorBackgroundOverlay);
+}
+.modal {
+  font-family: var(--fontFamilyBase);
+  color: var(--colorNeutralForeground1);
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorTransparentStroke);
+  border-radius: var(--borderRadiusXLarge);
+  box-shadow: var(--shadow64);
+  padding: 20px 24px 24px;
+}
+.modal > header {
+  margin-bottom: 8px;
+}
+.modal > header h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+.modal button:not([class*='fui-']),
+.modal input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+.modal select {
+  font: inherit;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+}
+.modal input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+.modal select {
+  border-bottom-color: var(--colorNeutralStrokeAccessible);
+}
+.modal button:not([class*='fui-']) {
+  font-weight: 600;
+  cursor: pointer;
+}
+.modal button:not([class*='fui-']):hover:not(:disabled) {
+  background: var(--colorNeutralBackground1Hover);
+}
+.modal button:not([class*='fui-']):disabled {
+  cursor: default;
+  color: var(--colorNeutralForegroundDisabled);
+  background: var(--colorNeutralBackgroundDisabled);
+  border-color: var(--colorNeutralStrokeDisabled);
+}
+.modal button.primary:not(:disabled) {
+  background: var(--colorBrandBackground);
+  border-color: transparent;
+  color: var(--colorNeutralForegroundOnBrand);
+}
+.modal button.primary:not(:disabled):hover {
+  background: var(--colorBrandBackgroundHover);
+}
+.modal button[aria-pressed='true'] {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+  border-color: var(--colorBrandStroke2);
+}
+.modal label {
+  font-weight: 600;
+}
+.modal label.check {
+  font-weight: 400;
+}
+.modal .import-canvas,
+.modal .import-preview canvas {
+  border-radius: var(--borderRadiusMedium);
+}
+.modal .import-zoom {
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  box-shadow: var(--shadow8);
+}
+.modal .import-zoom button {
+  border: 0;
+  background: transparent;
+}
+
+/* rozbalovací sekce (details) jako Fluent Accordion */
+.app details > summary,
+.modal details > summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-weight: 600;
+  color: var(--colorNeutralForeground1);
+  list-style: none;
+}
+.app details > summary::-webkit-details-marker,
+.modal details > summary::-webkit-details-marker {
+  display: none;
+}
+.app details > summary::before,
+.modal details > summary::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 10px 2px 2px;
+  border-right: 1.5px solid var(--colorNeutralForeground3);
+  border-bottom: 1.5px solid var(--colorNeutralForeground3);
+  transform: rotate(-45deg);
+  transition: transform 0.1s;
+}
+.app details[open] > summary::before,
+.modal details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+/* panel návrhu jako plovoucí karta Fluent (bez fialového pruhu) */
+.app .proposal-panel {
+  top: 3rem;
+  gap: 8px;
+  padding: 16px;
+  font-size: 14px;
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  box-shadow: var(--shadow16);
+}
+.app .proposal-panel h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.app .proposal-panel button.primary:not(:disabled) {
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+}
+.app .proposal-panel button.primary:not(:disabled):hover {
+  background: var(--colorBrandBackgroundHover);
+}
+.app .proposal-warnings,
+.app .cables-table tr.warn td {
+  background: var(--colorPaletteYellowBackground1);
+}
+.app .proposal-warnings {
+  border-color: var(--colorPaletteYellowBorder1);
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground1);
+}
+
+/* pohledy Topologie, KNX, Kabely: šedá plocha s bílými kartami */
+.app .topology,
+.app .knx-view,
+.app .cables-view {
+  padding: 16px 20px;
+  background: var(--colorNeutralBackground2);
+}
+.app .knx-line,
+.app .cables-settings fieldset,
+.app .cable-box {
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  box-shadow: var(--shadow2);
+  padding: 12px 16px;
+}
+.app .cables-settings fieldset legend,
+.app .cable-box legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.app .knx-ga,
+.app .cables-table,
+.modal .import-styles {
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  font-size: 13px;
+}
+.app .knx-ga th,
+.app .cables-table th,
+.modal .import-styles th {
+  font-weight: 600;
+  color: var(--colorNeutralForeground2);
+  background: var(--colorNeutralBackground1);
+  border-bottom: 1px solid var(--colorNeutralStroke1);
+  padding: 8px 10px;
+}
+.app .knx-ga td,
+.app .cables-table td,
+.modal .import-styles td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--colorNeutralStroke3);
+}
+.app .knx-ga tbody tr:hover td,
+.app .cables-table tbody tr:hover td {
+  background: var(--colorSubtleBackgroundHover);
+}
+.app .knx-ga tr:last-child td,
+.app .cables-table tr:last-child td {
+  border-bottom: 0;
+}
+.app .topo-tree,
+.app .topo-tree ul {
+  border-left-color: var(--colorNeutralStroke2);
+}
+
+.modal .import-step .file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }

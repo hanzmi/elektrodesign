@@ -68,8 +68,20 @@
     "done": "Vše přijato. Zbývají jen varování importu.",
     "device": "Prvek {{label}}"
   },
+  "ribbon": {
+    "home": "Domů",
+    "view": "Zobrazení",
+    "file": "Soubor",
+    "draw": "Půdorys",
+    "electro": "Elektro",
+    "design": "Návrh",
+    "show": "Zobrazit",
+    "drawing": "Kreslení",
+    "import": "Importovat půdorys"
+  },
   "panel": {
     "tools": "Nástroje",
+    "toolOptions": "Nástroj: {{tool}}",
     "properties": "Vlastnosti",
     "selected": {
       "wall": "Stěna",
@@ -245,6 +257,7 @@
     "title": "Import půdorysu (PDF nebo obrázek)",
     "close": "Zavřít",
     "chooseFile": "Vybrat výkres (PDF nebo obrázek)",
+    "noFile": "Žádný soubor nevybrán",
     "page": "Stránka",
     "reading": "Načítám výkres…",
     "newProfile": "Nový profil",

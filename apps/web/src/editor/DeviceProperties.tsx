@@ -19,6 +19,7 @@ import { NumberField, SelectField, TextField } from './fields';
 import { PanelProperties } from './PanelProperties';
 import { CableSection } from './CableSection';
 import { useAssemblyBridge } from './bridges';
+import { Panel } from './Panel';
 
 /** Dosah hledání okna pro navázání prvku (mm). */
 const BIND_REACH_MM = 600;
@@ -66,8 +67,7 @@ export function DeviceProperties(props: { id: Id }) {
   };
 
   return (
-    <section className="panel" data-testid="properties">
-      <h3>{t('panel.selected.device')}</h3>
+    <Panel title={t('panel.selected.device')} testId="properties">
       <p className="meta" data-testid="device-item">
         {item
           ? [item.name, item.series ?? item.manufacturer].filter(Boolean).join(' · ')
@@ -137,7 +137,7 @@ export function DeviceProperties(props: { id: Id }) {
       </label>
       <p className="meta">{t(`entity.origin.${d.origin}`)}</p>
       <button onClick={() => dispatch(removeDevice({ id: d.id }))}>{t('action.delete')}</button>
-    </section>
+    </Panel>
   );
 }
 
@@ -148,8 +148,7 @@ export function AssemblyProperties(props: { id: Id }) {
   const a = project.assemblies[props.id];
   if (!a) return null;
   return (
-    <section className="panel" data-testid="properties">
-      <h3>{t('panel.selected.assembly')}</h3>
+    <Panel title={t('panel.selected.assembly')} testId="properties">
       <p className="meta">{t('assembly.members', { count: a.members.length })}</p>
       <SelectField
         label={t('assembly.orientation')}
@@ -181,7 +180,7 @@ export function AssemblyProperties(props: { id: Id }) {
       <button data-testid="assembly-split" onClick={() => dispatch(splitAssembly({ id: a.id }))}>
         {t('assembly.split')}
       </button>
-    </section>
+    </Panel>
   );
 }
 
@@ -216,8 +215,7 @@ export function MultiDeviceProperties() {
     if (asm) select({ kind: 'assembly', id: asm.id });
   };
   return (
-    <section className="panel" data-testid="multi">
-      <h3>{t('device.multi', { count: multi.length })}</h3>
+    <Panel title={t('device.multi', { count: multi.length })} testId="multi">
       <button
         data-testid="frame-horizontal"
         disabled={multi.length < 2}
@@ -228,6 +226,6 @@ export function MultiDeviceProperties() {
       <button disabled={multi.length < 2} onClick={() => frame('vertical')}>
         {t('device.toFrameV')}
       </button>
-    </section>
+    </Panel>
   );
 }
