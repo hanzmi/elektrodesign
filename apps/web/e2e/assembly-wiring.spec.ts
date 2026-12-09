@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject } from './helpers';
+import { clickMm, drawPolyline, newProject, selectMode } from './helpers';
 
 const pickItem = (page: Page, code: string) =>
   page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
@@ -23,7 +23,7 @@ test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi
   await pickItem(page, 'GEN-ZAS-1');
   await clickMm(page, 1000, 300);
   await clickMm(page, 1500, 300);
-  await page.getByRole('button', { name: 'Výběr' }).click();
+  await selectMode(page);
   await clickMm(page, 1000, 200);
   await page.keyboard.down('Shift');
   await clickMm(page, 1500, 200);

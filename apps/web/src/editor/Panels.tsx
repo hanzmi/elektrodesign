@@ -50,8 +50,8 @@ import { useCircuitLabels } from './circuit-labels';
 import { useCatalog } from '../catalog';
 import { worldToLocal } from './view';
 
+/** Kreslicí nástroje; bez aktivního nástroje se vybírá (V nebo Esc, opětovný klik nástroj vypne). */
 const TOOLS: { tool: Tool; key: string }[] = [
-  { tool: 'select', key: 'V' },
   { tool: 'wall', key: 'W' },
   { tool: 'opening', key: 'O' },
   { tool: 'room', key: 'R' },
@@ -71,13 +71,18 @@ export function ToolPanel() {
           <button
             key={id}
             aria-pressed={tool === id}
-            onClick={() => setTool(id)}
+            onClick={() => setTool(tool === id ? 'select' : id)}
             aria-keyshortcuts={key}
           >
             {t(`tool.${id}`)}
           </button>
         ))}
       </div>
+      {TOOLS.some((x) => x.tool === tool) && (
+        <p className="hint" data-testid="tool-pick-hint">
+          {t('hint.toolPick')}
+        </p>
+      )}
       {tool === 'wall' && (
         <>
           <NumberField

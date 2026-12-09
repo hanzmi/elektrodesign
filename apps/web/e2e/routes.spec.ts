@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, screen } from './helpers';
+import { clickMm, drawPolyline, newProject, screen, selectMode, useTool } from './helpers';
 
 const pickItem = (page: Page, code: string) =>
   page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
@@ -22,7 +22,7 @@ async function setup(page: Page) {
   await pickItem(page, 'GEN-ZAS-1');
   await clickMm(page, 600, 300);
   await clickMm(page, 1600, 300);
-  await page.getByRole('button', { name: 'Výběr' }).click();
+  await selectMode(page);
   await page.getByTestId('proposal-open').click();
   await page.getByTestId('proposal-apply').click();
 }
@@ -41,14 +41,14 @@ test.describe('kabelové trasy a kabely (M4)', () => {
 
     // trasa pod stropem po horní stěně
     await page.getByTestId('view-plan').click();
-    await page.getByRole('button', { name: 'Trasa' }).click();
+    await useTool(page, 'Trasa');
     await page.getByTestId('route-tool-height').fill('2300');
     await page.getByTestId('route-tool-height').press('Enter');
     await clickMm(page, 300, 120);
     await clickMm(page, 3700, 120);
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 1');
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
 
     // rezervy a tabulka s délkami
     await page.getByTestId('view-cables').click();
@@ -112,22 +112,22 @@ test.describe('kabelové trasy a kabely (M4)', () => {
       ],
       true,
     );
-    await page.getByRole('button', { name: 'Trasa' }).click();
+    await useTool(page, 'Trasa');
     await clickMm(page, 300, 120);
     await clickMm(page, 3700, 120);
     await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Stoupačka' }).click();
+    await useTool(page, 'Stoupačka');
     await clickMm(page, 3700, 120);
     await expect(page.getByText('Stoupačka potřebuje další podlaží.')).toBeVisible();
     await page.getByRole('button', { name: 'Přidat podlaží' }).click();
     await page.getByTestId('floors').getByRole('button').first().click();
-    await page.getByRole('button', { name: 'Stoupačka' }).click();
+    await useTool(page, 'Stoupačka');
     await clickMm(page, 3700, 120);
     await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 2');
     await page.getByTestId('floors').getByRole('button').nth(1).click();
     await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 1');
     // klik na značku stoupačky ukáže její vlastnosti
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
     await clickMm(page, 3700, 120);
     await page.getByTestId('route-riser-link').click();
     await expect(page.getByTestId('route-properties')).toContainText(
@@ -139,7 +139,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     page,
   }) => {
     await setup(page);
-    await page.getByRole('button', { name: 'Trasa' }).click();
+    await useTool(page, 'Trasa');
     await page.getByTestId('route-tool-height').fill('2300');
     await page.getByTestId('route-tool-height').press('Enter');
     // T1 pod stropem po horní stěně
@@ -158,7 +158,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await clickMm(page, 3700, 120);
     await clickMm(page, 3700, 1500);
     await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Výběr' }).click();
+    await selectMode(page);
 
     // hrana ukáže označení trasy; přejmenování a souhrn (první klik vybere vodič na trase)
     await clickMm(page, 2400, 120);

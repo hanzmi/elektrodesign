@@ -94,10 +94,11 @@
   "hint": {
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší.",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
-    "select": "Vyberte stěnu, otvor, místnost nebo uzel. Stěny, uzly a otvory lze přetahovat (stěna se posouvá kolmo a rohy zůstanou pravoúhlé); u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty); šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
-    "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Položíte-li zásuvku či vypínač na jiný nebo těsně vedle něj, přidá se do jeho rámečku (Alt = bez slučování); tažením ven z rámečku vypadne, celý rámeček posunete za obrys.",
+    "select": "Není zapnutý žádný nástroj – klikem vyberete cokoli: stěnu, otvor, místnost, uzel, prvek, trasu nebo vodič. Stěny, uzly a otvory lze přetahovat (stěna se posouvá kolmo a rohy zůstanou pravoúhlé); u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty); šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
+    "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Položíte-li zásuvku či vypínač těsně vedle jiného (nebo na něj Ctrl+klikem), přidá se do jeho rámečku (Alt = bez slučování); obyčejný klik na existující prvek ho vybere; tažením ven z rámečku vypadne, celý rámeček posunete za obrys.",
     "route": "Klikáním zadávejte body trasy (přichytí se k uzlům tras, stěnám a mřížce). Úsek podél stěny se pozná sám. Enter nebo dvojklik ukončí, Esc zruší.",
-    "riser": "Klikněte na uzel trasy – vznikne stoupačka do zvoleného podlaží (nový uzel ve stejném místě)."
+    "riser": "Klikněte na uzel trasy – vznikne stoupačka do zvoleného podlaží (nový uzel ve stejném místě).",
+    "toolPick": "Klik na existující věc tohoto typu ji vybere, klik jinam kreslí novou (Ctrl+klik kreslí vždy). Nástroj vypnete opětovným klikem na něj nebo Esc – pak jde vybrat cokoli."
   },
   "wall": {
     "moveLabel": "posun {{offset}} mm",
