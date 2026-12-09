@@ -1,6 +1,7 @@
-import type { Id } from '@ed/core';
+import type { CableKind, Id } from '@ed/core';
 import {
   cableOf,
+  setCableBends,
   setCableFree,
   setCableLocked,
   setCableRoutes,
@@ -24,7 +25,7 @@ export function CableSection(props: { deviceId: Id }) {
   );
 }
 
-function CableBox(props: { deviceId: Id; kind: 'power' | 'bus' }) {
+export function CableBox(props: { deviceId: Id; kind: 'power' | 'bus' }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const cables = useCables();
@@ -180,5 +181,46 @@ function CableRoutes(props: { deviceId: Id; kind: 'power' | 'bus' }) {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Vybraný vodič (M4b): jeho kabel a nápověda k zalamování. Kuličkou uprostřed úseku vodič zalomíte
+ * (stane se volným s vlastním tvarem), dvojklik na bod ho odebere, „Vést po trasách“ vrátí výpočet.
+ */
+export function CableProperties(props: { deviceId: Id; kind: CableKind; title: string }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const cables = useCables();
+  const c = cables.byKey.get(cableKey(props.deviceId, props.kind));
+  const entity = cableOf(p, props.deviceId, props.kind);
+  const ref = { deviceId: props.deviceId, kind: props.kind };
+  return (
+    <section className="panel" data-testid="cable-properties">
+      <h3>{props.title}</h3>
+      {c ? <CableBox deviceId={props.deviceId} kind={props.kind} /> : <p className="hint">—</p>}
+      <p className="hint">{t('cable.bendHint')}</p>
+      {entity && entity.bends.length > 0 && (
+        <p className="meta" data-testid="cable-bends">
+          {t('cable.bends', { count: entity.bends.length })}{' '}
+          <button
+            data-testid="cable-bends-clear"
+            disabled={entity.locked}
+            onClick={() => dispatch(setCableBends({ ...ref, bends: [] }))}
+          >
+            {t('cable.bendsClear')}
+          </button>
+        </p>
+      )}
+      {entity?.free && (
+        <button
+          data-testid="cable-to-routes"
+          disabled={entity.locked}
+          onClick={() => dispatch(setCableFree({ ...ref, free: false }))}
+        >
+          {t('cable.toRoutes')}
+        </button>
+      )}
+    </section>
   );
 }

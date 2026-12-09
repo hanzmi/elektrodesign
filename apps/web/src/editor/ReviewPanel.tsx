@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { type Selection, useProjectStore } from '../store';
 
 interface ReviewItem {
-  kind: NonNullable<Selection>['kind'];
+  kind: Exclude<NonNullable<Selection>['kind'], 'cable'>;
   id: Id;
   label: string;
   reason: string | null;

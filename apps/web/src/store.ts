@@ -1,4 +1,5 @@
 import {
+  type CableKind,
   type Command,
   type CommandContext,
   CommandError,
@@ -24,11 +25,22 @@ export const autoCtx: CommandContext = { ids, actor: 'automation' };
 export type Tool =
   'select' | 'wall' | 'opening' | 'room' | 'device' | 'route' | 'riser' | 'calibrate' | 'align';
 
-export type Selection = {
-  kind:
-    'wall' | 'opening' | 'room' | 'wallNode' | 'device' | 'assembly' | 'routeNode' | 'routeEdge';
-  id: Id;
-} | null;
+export type Selection =
+  | {
+      kind:
+        | 'wall'
+        | 'opening'
+        | 'room'
+        | 'wallNode'
+        | 'device'
+        | 'assembly'
+        | 'routeNode'
+        | 'routeEdge';
+      id: Id;
+    }
+  /** Vodič prvku (M4b): `id` je prvek, `cable` druh kabelu. */
+  | { kind: 'cable'; id: Id; cable: CableKind }
+  | null;
 
 export interface ToolSettings {
   wallThicknessMm: number;
@@ -148,7 +160,9 @@ function selectionCollection(kind: NonNullable<Selection>['kind']) {
       assembly: 'assemblies',
       routeNode: 'routeNodes',
       routeEdge: 'routeEdges',
-    } as const
+      // vodič se pozná podle svého prvku
+      cable: 'devices',
+    } as const satisfies Record<NonNullable<Selection>['kind'], string>
   )[kind];
 }
 

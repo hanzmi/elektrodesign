@@ -78,7 +78,9 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await expect(page.getByTestId('cable-free-power')).toBeDisabled();
     if (process.env['ZZ_SHOT2']) await page.screenshot({ path: process.env['ZZ_SHOT2'] });
 
-    // hrana trasy: obsazenost a kapacita
+    // hrana trasy: po ní vede vodič – první klik vybere vodič, druhý trasu pod ním
+    await clickMm(page, 2400, 120);
+    await expect(page.getByTestId('cable-properties')).toBeVisible();
     await clickMm(page, 2400, 120);
     await expect(page.getByTestId('route-properties')).toBeVisible();
     await page.getByTestId('route-capacity').fill('1');
@@ -158,7 +160,8 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Výběr' }).click();
 
-    // hrana ukáže označení trasy; přejmenování a souhrn
+    // hrana ukáže označení trasy; přejmenování a souhrn (první klik vybere vodič na trase)
+    await clickMm(page, 2400, 120);
     await clickMm(page, 2400, 120);
     await expect(page.getByTestId('route-label')).toHaveValue('T1');
     await expect(page.getByTestId('route-summary')).toContainText('2 úseků');

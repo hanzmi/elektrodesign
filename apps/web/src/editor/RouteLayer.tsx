@@ -5,6 +5,7 @@ import type { RulesProfile } from '@ed/rules';
 import type Konva from 'konva';
 import { Circle, Group, Label, Line, RegularPolygon, Tag, Text } from 'react-konva';
 import type { Selection } from '../store';
+import { BendHandles } from './BendHandles';
 
 /** Barvy uložení tras (M4): drážka, trubky, lišta, žľab, SDK, stoupačka. */
 export const LAYING_COLOR: Record<RouteLaying, string> = {
@@ -218,6 +219,58 @@ export function RouteLayer(props: {
           />
         );
       })}
+    </Group>
+  );
+}
+
+/**
+ * Kuličky zalomení tras (M4b) – kreslí se nad vodiči, které po trasách vedou. Vybraná hrana je
+ * ukáže na celé své trase, vybraný uzel na svých úsecích; posunutí kuličky přidá uzel.
+ */
+export function RouteBendHandles(props: {
+  project: Project;
+  floorId: Id;
+  px: (n: number) => number;
+  selection: Selection;
+  onEdgeSplit: (edgeId: Id, at: Point) => void;
+  snap: () => Point | null;
+}) {
+  const { project: p, floorId, px } = props;
+  const sel = props.selection;
+  const selRoute = sel?.kind === 'routeEdge' ? p.routeEdges[sel.id]?.routeId : undefined;
+  if (selRoute === undefined && sel?.kind !== 'routeNode') return null;
+  const w = Math.max(px(3), 25);
+  return (
+    <Group>
+      {Object.values(p.routeEdges)
+        .filter((e) => {
+          const a = p.routeNodes[e.a];
+          const b = p.routeNodes[e.b];
+          if (!a || !b || e.laying === 'riser' || a.floorId !== floorId) return false;
+          return (
+            (selRoute !== undefined && e.routeId === selRoute) ||
+            (sel?.kind === 'routeNode' && (e.a === sel.id || e.b === sel.id))
+          );
+        })
+        .map((e) => {
+          const a = p.routeNodes[e.a]!;
+          const b = p.routeNodes[e.b]!;
+          return (
+            <BendHandles
+              key={`split-${e.id}`}
+              points={[
+                { x: a.x, y: a.y },
+                { x: b.x, y: b.y },
+              ]}
+              editable={() => false}
+              radius={Math.max(px(6), w * 1.1)}
+              color={SELECTED}
+              snap={props.snap}
+              name="route-bend"
+              onSplit={(_, at) => props.onEdgeSplit(e.id, at)}
+            />
+          );
+        })}
     </Group>
   );
 }

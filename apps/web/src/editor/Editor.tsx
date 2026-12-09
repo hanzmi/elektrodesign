@@ -16,6 +16,7 @@ import {
   addRiser,
   addRoutePath,
   moveRouteNode,
+  splitRouteEdge,
   addRoom,
   addWalls,
   distance,
@@ -75,6 +76,7 @@ import {
   type RoutedCable,
   addControlLink,
   connectDevice,
+  setCableBends,
   connectToDeviceRule,
   createPanel,
   frameJoinRule,
@@ -84,7 +86,7 @@ import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
 import { LinkLayer } from './LinkLayer';
 import { cableColorKey, cableColors, highlightedCircuit } from './cable-colors';
-import { RouteLayer } from './RouteLayer';
+import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
 import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
@@ -514,6 +516,25 @@ export function Editor(props: {
     if (!px) return null;
     const world = toWorld(view, px);
     return { world, local: worldToLocal(world, placement) };
+  };
+  /** Bod pod ukazatelem s přichycením (tažení kuliček zalomení). */
+  const snapPointer = (): Point | null => {
+    const ptr = pointer();
+    return ptr ? snapAt(ptr.local).point : null;
+  };
+  /** Hrana trasy pod ukazatelem v tomto podlaží (nejbližší v toleranci klikání). */
+  const routeEdgeAtPointer = (): Id | null => {
+    const ptr = pointer();
+    if (!ptr || !floorId) return null;
+    let best: { id: Id; d: number } | null = null;
+    for (const e of Object.values(project.routeEdges)) {
+      const a = project.routeNodes[e.a];
+      const b = project.routeNodes[e.b];
+      if (!a || !b || e.laying === 'riser' || a.floorId !== floorId) continue;
+      const d = projectOnSegment(ptr.local, a, b).distance;
+      if (d < Math.max(10 / view.scale, 60) && (!best || d < best.d)) best = { id: e.id, d };
+    }
+    return best?.id ?? null;
   };
 
   const finishWalls = (closed: boolean) => {
@@ -1125,6 +1146,28 @@ export function Editor(props: {
                 cables={proposal ? undefined : cables.byKey}
                 floorId={floorId}
                 colorOf={proposal ? undefined : colorOf}
+                selectable={selectable && !proposal}
+                selectedCable={
+                  selection?.kind === 'cable'
+                    ? { deviceId: selection.id, kind: selection.cable }
+                    : null
+                }
+                onSelectCable={(id, kind) => {
+                  // druhý klik na vybraný vodič vybere trasu pod ním (vodič leží na trase)
+                  if (
+                    selection?.kind === 'cable' &&
+                    selection.id === id &&
+                    selection.cable === kind
+                  ) {
+                    const edge = routeEdgeAtPointer();
+                    if (edge) return select({ kind: 'routeEdge', id: edge });
+                  }
+                  select({ kind: 'cable', id, cable: kind });
+                }}
+                onBend={(c, bends) =>
+                  dispatch(setCableBends({ deviceId: c.deviceId, kind: c.kind, bends }))
+                }
+                snap={snapPointer}
                 project={proposal?.preview ?? project}
                 preview={proposalPreview}
                 views={deviceViews}
@@ -1133,6 +1176,16 @@ export function Editor(props: {
                 labels={circuitLabelMap}
                 showLabels={settings.showDeviceLabels}
                 px={px}
+              />
+            )}
+            {floorId && selectable && !proposal && (
+              <RouteBendHandles
+                project={project}
+                floorId={floorId}
+                px={px}
+                selection={selection}
+                snap={snapPointer}
+                onEdgeSplit={(edgeId, at) => dispatch(splitRouteEdge({ edgeId, ...at }))}
               />
             )}
 
