@@ -1,6 +1,6 @@
 # M3b Návrh zapojení, fáze a KNX sběrnice – plán a otázky
 
-Stav: **návrh, čeká na schválení**. Větev `feat/m3b` vychází z `feat/m3` (PR #9), PR se skládají
+Stav: schváleno s navrženými odpověďmi Q11–Q18 (9. 12. 2026); hotovo, viz sekce 7. Větev `feat/m3b` vychází z `feat/m3` (PR #9), PR se skládají
 na sebe. Navazuje na [M3.md](M3.md); M3a (ruční propojení jako v UniFi) je hotové.
 
 Zdroje: SPEC Modul 3 (automatické přiřazení, KNX sběrnice), Doménový model (Circuit, BusLine,
@@ -121,3 +121,55 @@ proposeWiring(project, profile, catalog) → Proposal { changes[], warnings[] }
 4. Fáze a bilance, KNX linie a kontroly, skupinové adresy + export CSV (test-first).
 5. UI: tlačítko a náhled, fáze v rozvaděči, okno linie, tabulka adres, režim.
 6. e2e, výsledky sem, PR.
+
+## 7. Výsledky M3b (9. 12. 2026)
+
+| #   | Stav   | Kde                                                                                                                                                                                |
+| --- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | hotovo | režim projektu v panelu návrhu, přepis u prvku ve vlastnostech (`setInstallMode`, `setDeviceInstallMode`)                                                                          |
+| B2  | hotovo | `proposeWiring` v `packages/electrical/src/proposal.ts`: skupiny podle druhu obvodu a místnosti, max. vývodů z profilu/projektu, koupelna a venek zvlášť, vlastní obvody           |
+| B3  | hotovo | řetěz nejbližší soused od rozvaděče; svítidla a motory za nejbližším spínačem téže místnosti + vazba spínač → svítidlo                                                             |
+| B4  | hotovo | volné vývody existujících přístrojů první, pak nové FA/AK s parametry `null`; aktor dostane počet kanálů podle vzoru, jinak `null` + upozornění                                    |
+| B5  | hotovo | fáze jako entita `Circuit` u jističe; rozložení podle součtu příkonů (neznámý = 0 W + upozornění), 3f pro třífázové; výběr fáze a pruhy L1–L3 v panelu rozvaděče, fáze v topologii |
+| B6  | hotovo | panel „Navrhnout zapojení“: souhrn, upozornění, změny, navržené čáry fialově v půdorysu; „Použít“ = jeden krok zpět                                                                |
+| B7  | hotovo | povinný test: ruční/zamčené připojení, ruční fáze a ruční adresa přežijí opakovaný návrh; přijetí běží jako automatika, takže `AutomationGuardError` hlídá i chybu algoritmu       |
+| B8  | hotovo | KNX linie 1.1 u rozvaděče, aktory první; `busLineReport`: 4 × M + N ≤ 256 (pravidlo `KNX.TP1_SEGMENT`), odběr proti zdroji; záložka KNX s úpravou adresy linie a zdroje            |
+| B9  | hotovo | skupinové adresy funkce/podlaží/pořadí (nebo podlaží/funkce/pořadí) z KNX vazeb; ruční adresa se zamkne; export CSV pro ETS (`groupAddressCsv`)                                    |
+| B10 | hotovo | topologie s fázemi, záložka KNX (linie, účastníci s fyzickými adresami, adresy)                                                                                                    |
+
+Ověření: 451 unit testů (návrh test-first nad `fixtures/m3b/dum-navrh.json` v
+`packages/electrical/src/proposal.test.ts`, příkazy ve `wiring-commands.test.ts`, migrace 7 → 8 a
+fixture `fixtures/edc/v7-device.project.json` v io), e2e `apps/web/e2e/proposal.spec.ts`
+(klasika: náhled, použití, fáze, opakování, zpět; hybrid: aktor, linie, adresy, export) – celkem
+39 e2e.
+
+Rozhodnutí při implementaci:
+
+- Fáze, účastníci sběrnice a skupinové adresy jsou samostatné entity (`Circuit`, `BusMember`,
+  `GroupAddress`), ne pole na přístroji nebo prvku. Ručně založený jistič je `origin: manual`, takže
+  by ho automatika podle pravidla z CLAUDE.md nesměla měnit; samostatná entita to řeší čistě a
+  ruční změna zamyká jen tu jednu hodnotu.
+- Skupinová adresa patří cíli a funkci (ne vazbě): víc tlačítek ovládajících stejný kanál sdílí
+  jednu adresu, jak je v KNX obvyklé. Pole `groupAddress` z vazby zmizelo (migrace 7 → 8).
+- Ruční úprava navrženého přístroje (In, kanály…) ho převezme jako ruční; opakovaný návrh ho pak
+  nesmaže.
+- Opakovaný návrh je stabilní: stávající automatické přiřazení (jistič skupiny, kanál, fyzická
+  adresa, skupinová adresa) se drží, dokud platí. Druhý návrh po přijetí nic nemění (test).
+- Profil CZ-2026-12 má nová pravidla `CIRCUIT.MAX_OUTLETS_SOCKET`, `CIRCUIT.MAX_OUTLETS_LIGHTING`,
+  `CIRCUIT.OWN_BATHROOM`, `CIRCUIT.OWN_OUTDOOR` s `null` + TODO; hodnoty jde zadat v projektu
+  (`rulesOverrides`). Dokud chybí, návrh skupiny nedělí (jeden obvod na místnost a druh) a upozorní.
+- `KNX.TP1_SEGMENT` má hodnoty ze SPEC (256 a váha 4 podle KNX Association); článek specifikace
+  zůstává `null` + TODO.
+- Katalog dostal typ TP1 (`knx.tp1`: 64 / 256); výchozí položky ho nemají, proto kontrola linie
+  hlásí „chybí typ TP1“ a počítá je konzervativně jako TP1-64.
+- Datové typy v exportu pro ETS: spínání 1.001, stmívání 3.007, žaluzie 1.008, scéna 17.001.
+  Formát CSV odpovídá exportu skupinových adres z ETS (tři úrovně); import do ETS je potřeba ověřit
+  na skutečném projektu.
+
+Otevřené:
+
+- Q11: hodnoty max. počtu zásuvek a svítidel na obvod a samostatné obvody koupelny a venku zatím
+  nejsou zadané – doplní uživatel (v panelu návrhu, nebo do profilu s článkem normy).
+- Schodišťové zapojení (víc spínačů na jedno svítidlo), stmívání s více adresami (spínání + hodnota),
+  scény a výběr změn po místnostech přijdou později.
+- Délky TP1 (1 000 / 350 / 700 m) až s trasami v M4.
