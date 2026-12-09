@@ -67,7 +67,7 @@ test.describe('návrh zapojení (M3b)', () => {
     await expect(page.getByTestId('controlled-by')).toBeVisible();
 
     // rozvaděč: dva nové jističe s fázemi L1 a L2
-    await clickMm(page, 3200, 150);
+    await clickMm(page, 3200, 50);
     await expect(page.getByTestId('panel-device')).toHaveCount(2);
     await expect(page.getByTestId('pd-phase')).toHaveText(['L1', 'L2']);
     await expect(page.getByTestId('phase-bars')).toBeVisible();
@@ -83,7 +83,7 @@ test.describe('návrh zapojení (M3b)', () => {
     await page.keyboard.press('Control+z');
     await clickMm(page, 600, 150);
     await expect(linkStatus(page)).toHaveText('Nepřipojeno');
-    await clickMm(page, 3200, 150);
+    await clickMm(page, 3200, 50);
     await expect(page.getByTestId('panel-device')).toHaveCount(0);
   });
 

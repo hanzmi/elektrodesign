@@ -38,7 +38,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await setup(page);
 
     // rozvaděč vznikl s prvkem; přidat chránič a jistič
-    await clickMm(page, 3200, 150);
+    await clickMm(page, 3200, 50);
     await expect(page.getByTestId('panel-board')).toContainText('Rozvaděč RP');
     await expect(popover(page)).toContainText('Rozvaděč RP');
     await page.getByTestId('panel-add-rcd').click();
@@ -83,7 +83,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await expect(page.getByTestId('control-list')).toContainText('spínání → RP/FA01.3.A');
 
     // přehled rozvaděče: jistič má obvod se 4 prvky
-    await clickMm(page, 3200, 150);
+    await clickMm(page, 3200, 50);
     await page.getByTestId('panel-device').filter({ hasText: 'FA01' }).locator('.pd-head').click();
     await expect(page.getByTestId('pd-outputs').locator('.linklike')).toHaveCount(4);
 
@@ -117,7 +117,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await clickMm(page, 300, 1500);
     await page.getByRole('button', { name: 'Výběr' }).click();
 
-    await clickMm(page, 3200, 150);
+    await clickMm(page, 3200, 50);
     await page.getByTestId('panel-add-knxActuator').click();
     await page.getByTestId('panel-device').filter({ hasText: 'AK1' }).locator('.pd-head').click();
     await page.getByLabel('Druh kanálů').selectOption({ label: 'LED CV' });
