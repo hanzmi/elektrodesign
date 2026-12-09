@@ -229,6 +229,17 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v12: body zalomení volného vodiče (M4b); stávající vodiče jsou bez zalomení. */
+  11: (raw) => ({
+    ...raw,
+    schemaVersion: 12,
+    cables: Object.fromEntries(
+      Object.entries((raw['cables'] ?? {}) as Record<string, Raw>).map(([k, c]) => [
+        k,
+        { ...c, bends: [] },
+      ]),
+    ),
+  }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

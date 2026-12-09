@@ -4,6 +4,7 @@ import {
   type CommandContext,
   type FrozenPath,
   type Id,
+  type Point,
   type Project,
   CommandError,
   defineCommand,
@@ -40,6 +41,7 @@ function ensure(d: D, ctx: CommandContext, deviceId: Id, kind: CableKind): Draft
     cableType: null,
     viaRoutes: [],
     free: false,
+    bends: [],
     frozen: null,
   };
   return d.cables[id]!;
@@ -92,7 +94,26 @@ export const setCableFree = defineCommand<CableRef & { free: boolean }>(
     lockedGuard(c);
     c.free = p.free;
     if (p.free) c.viaRoutes = [];
+    else c.bends = [];
     tidy(d, c);
+  },
+);
+
+/**
+ * Tvar volného vodiče (M4b): body zalomení od prvku k cíli v půdorysu podlaží prvku. Vodič se tím
+ * stane volným (mimo trasy); zpět na trasy ho vrátí `setCableFree(false)`. Jen uživatel.
+ */
+export const setCableBends = defineCommand<CableRef & { bends: Point[] }>(
+  'cable.setBends',
+  (d, p, ctx) => {
+    if (ctx.actor !== 'user') throw new CommandError('Tvar vodiče mění jen uživatel.');
+    if (p.bends.some((b) => !Number.isFinite(b.x) || !Number.isFinite(b.y)))
+      throw new CommandError('Neplatný bod zalomení.');
+    const c = ensure(d, ctx, p.deviceId, p.kind);
+    lockedGuard(c);
+    c.free = true;
+    c.viaRoutes = [];
+    c.bends = p.bends.map((b) => ({ x: b.x, y: b.y }));
   },
 );
 

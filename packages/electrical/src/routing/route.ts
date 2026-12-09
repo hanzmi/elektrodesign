@@ -541,11 +541,21 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
   ];
   if (entity?.free) {
     findings.push('free');
-    const pathMm = Math.hypot(from.x - to.x, from.y - to.y) + Math.abs(from.absZ - to.absZ);
+    // zalomení leží v půdorysu podlaží prvku (ve výšce prvku), délka po lomené čáře
+    const bends = (entity.bends ?? []).map((b) => ({
+      floorId: from.floorId,
+      x: b.x,
+      y: b.y,
+      zMm: from.z,
+    }));
+    const points = [straight[0]!, ...bends, straight[1]!];
+    let pathMm = Math.abs(from.absZ - to.absZ);
+    for (let i = 1; i < points.length; i++)
+      pathMm += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
     return {
       ...base,
       status: 'free',
-      points: straight,
+      points,
       edgeIds: [],
       pathMm,
       stubMm: 0,

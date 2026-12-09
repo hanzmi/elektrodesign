@@ -806,6 +806,7 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
           cableType: 'CYKY-J 3×1,5',
           viaRoutes: [r1!],
           free: false,
+          bends: [],
           frozen: {
             points: [
               { floorId: f1, x: 0, y: 0, zMm: 300 },
@@ -1004,5 +1005,30 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     expect(at([dev]).project.busLines['01JZ0000000000000000B5S001' as Id]!.order).toEqual([dev]);
     expect(() => at(['nope'])).toThrow();
     expect(() => at([dev, dev])).toThrow();
+  });
+
+  it('migruje fixture verze 11 na verzi 12: vodiče dostanou prázdné body zalomení', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v11-cable.project.json', import.meta.url),
+    );
+    const v11 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v11.schemaVersion).toBe(11);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 11,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v11)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(11);
+    const cables = Object.values(loaded.project.cables);
+    expect(cables).toHaveLength(1);
+    expect(cables[0]).toMatchObject({ free: false, bends: [] });
   });
 });

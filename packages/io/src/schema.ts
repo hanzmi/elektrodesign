@@ -306,6 +306,7 @@ export const cableSchema = z.strictObject({
   cableType: z.string().min(1).nullable(),
   viaRoutes: z.array(id),
   free: z.boolean(),
+  bends: z.array(point),
   frozen: z
     .strictObject({
       points: z.array(pathPoint),

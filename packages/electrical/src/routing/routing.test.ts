@@ -25,7 +25,13 @@ import {
 } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
-import { setCableFree, setCableLocked, setCableReserves, setCableRoutes } from '../cable-commands';
+import {
+  setCableBends,
+  setCableFree,
+  setCableLocked,
+  setCableReserves,
+  setCableRoutes,
+} from '../cable-commands';
 import { addPanelDevice, connectDevice, createPanel } from '../connection-commands';
 import { billOfMaterials } from '../bom';
 import { addBusLine, setBusMember, setRuleOverride } from '../wiring-commands';
@@ -264,6 +270,33 @@ describe('automatické vedení kabelů (M4 C4, C5)', () => {
     expect(c.findings).toContain('free');
     // S3 (4500,100) h300 → S2 (1500,3900) h300: přímo vodorovně
     expect(Math.round(c.lengthMm!)).toBe(Math.round(Math.hypot(3000, 3800)));
+  });
+
+  it('zalomený vodič vede přes body zalomení; délka po lomené čáře (M4b)', () => {
+    const s = build();
+    s.run(
+      setCableBends({
+        deviceId: s.k('S3'),
+        kind: 'power',
+        bends: [
+          { x: 4500, y: 3900 },
+          { x: 3000, y: 3900 },
+        ],
+      }),
+    );
+    const c = power(s, 'S3');
+    expect(c.status).toBe('free');
+    expect(c.findings).toContain('free');
+    expect(c.points.map((pt) => [pt.x, pt.y])).toEqual([
+      [4500, 100],
+      [4500, 3900],
+      [3000, 3900],
+      [1500, 3900],
+    ]);
+    // S3 (4500,100) → (4500,3900) → (3000,3900) → S2 (1500,3900)
+    expect(Math.round(c.pathMm)).toBe(3800 + 1500 + 1500);
+    s.run(setCableFree({ deviceId: s.k('S3'), kind: 'power', free: false }));
+    expect(power(s, 'S3').status).toBe('route');
   });
 
   it('zvolená trasa: kabel jí vede, i když je to oklika (ruční úprava vedení, C7)', () => {
