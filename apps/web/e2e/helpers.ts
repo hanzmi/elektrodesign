@@ -69,7 +69,39 @@ export async function selectMode(page: Page): Promise<void> {
 }
 
 /** Zapne kreslicí nástroj; je-li už zapnutý, nechá ho (opětovný klik by ho vypnul). */
+/** Přepne záložku ribbonu (Domů, Půdorys, Elektro, Zobrazení). */
+export async function ribbonTab(page: Page, name: string): Promise<void> {
+  const tab = page.locator('.ribbon-tabs').getByRole('tab', { name, exact: true });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+}
+
+const TOOL_TABS: Record<string, string> = {
+  Stěna: 'Půdorys',
+  Otvor: 'Půdorys',
+  Místnost: 'Půdorys',
+  Prvek: 'Elektro',
+  Trasa: 'Elektro',
+  Stoupačka: 'Elektro',
+};
+
+/** Otevře/zavře panel návrhu zapojení (tlačítko je na záložce Elektro). */
+export async function toggleProposal(page: Page): Promise<void> {
+  await ribbonTab(page, 'Elektro');
+  // tlačítko je v podmenu Trasy: dočasně zapnout Trasu a pak zase vybírat
+  if ((await page.getByTestId('proposal-open').count()) === 0) {
+    await useTool(page, 'Trasa');
+    await page.getByTestId('proposal-open').click();
+    await selectMode(page);
+  } else {
+    await page.getByTestId('proposal-open').click();
+  }
+}
+
 export async function useTool(page: Page, name: string): Promise<void> {
+  if (TOOL_TABS[name]) await ribbonTab(page, TOOL_TABS[name]);
+  // Stoupačka je v podmenu Trasy
+  if (name === 'Stoupačka' && (await page.getByRole('button', { name, exact: true }).count()) === 0)
+    await useTool(page, 'Trasa');
   const b = page.locator('[role="toolbar"]').getByRole('button', { name, exact: true });
   if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click();
 }
@@ -86,6 +118,7 @@ export async function ctrlClickMm(page: Page, xMm: number, yMm: number): Promise
  * a zvolí „jen podklad“.
  */
 export async function importUnderlay(page: Page, file: string): Promise<void> {
+  await ribbonTab(page, 'Domů');
   await page.getByTestId('import-open').click();
   const dialog = page.getByTestId('import-dialog');
   await dialog.getByTestId('import-file').setInputFiles(file);
@@ -100,4 +133,36 @@ export async function importUnderlay(page: Page, file: string): Promise<void> {
   await expect(dialog.getByTestId('import-raster-busy')).toHaveCount(0);
   await dialog.getByTestId('import-apply-underlay').click();
   await expect(dialog).toBeHidden();
+}
+
+/** Rozbalí sbalený panel Nastavení podlaží (název, výška, podklad, kalibrace, zarovnání). */
+export async function openFloorSettings(page: Page): Promise<void> {
+  // s galerií v ribbonu (Stěna, Otvor, Trasa) je levý panel skrytý
+  if ((await page.getByTestId('floor-settings').count()) === 0) await selectMode(page);
+  const head = page
+    .getByTestId('floor-settings')
+    .getByRole('button', { name: 'Nastavení podlaží' });
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+}
+
+/** Ukáže katalog prvků: ve Stěně, Otvoru a Trase je místo něj katalog nástroje → zapne Prvek. */
+export async function showCatalog(page: Page): Promise<void> {
+  if ((await page.getByTestId('catalog-panel').count()) === 0) await useTool(page, 'Prvek');
+}
+
+/** Vybere položku katalogu prvků (zapne nástroj Prvek). */
+export async function pickItem(page: Page, code: string): Promise<void> {
+  await showCatalog(page);
+  await page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
+}
+
+/** Druh otvoru: s nástrojem Otvor dlaždice v ribbonu, jinak pole ve vlastnostech vybraného otvoru. */
+export async function setOpeningKind(page: Page, kind: string): Promise<void> {
+  const tile = page.locator(`[data-testid="ribbon-gallery-item"][data-value="${kind}"]`);
+  if ((await tile.count()) > 0) {
+    await tile.click();
+    await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  } else {
+    await page.getByTestId('properties').getByLabel('Druh otvoru').selectOption(kind);
+  }
 }

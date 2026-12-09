@@ -1,8 +1,14 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, selectMode, useTool } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  selectMode,
+  toggleProposal,
+  useTool,
+} from './helpers';
 
-const pickItem = (page: Page, code: string) =>
-  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
 const linkStatus = (page: Page) => page.getByTestId('link-status');
 const panel = (page: Page) => page.getByTestId('proposal-panel');
 
@@ -42,7 +48,7 @@ test.describe('návrh zapojení (M3b)', () => {
     page,
   }) => {
     await setup(page);
-    await page.getByTestId('proposal-open').click();
+    await toggleProposal(page);
     await expect(panel(page)).toBeVisible();
     // bez hodnoty z normy návrh skupiny nedělí a řekne to
     await expect(page.getByTestId('proposal-warnings')).toContainText('Chybí max. počet vývodů');
@@ -84,10 +90,10 @@ test.describe('návrh zapojení (M3b)', () => {
     if (process.env['ZZ_SHOT2']) await page.screenshot({ path: process.env['ZZ_SHOT2'] });
 
     // druhý návrh nic nemění
-    await page.getByTestId('proposal-open').click();
+    await toggleProposal(page);
     await expect(page.getByTestId('proposal-none')).toBeVisible();
     await expect(page.getByTestId('proposal-apply')).toBeDisabled();
-    await page.getByTestId('proposal-open').click();
+    await toggleProposal(page);
 
     // zpět vrátí celý návrh jedním krokem
     await page.keyboard.press('Control+z');
@@ -101,7 +107,7 @@ test.describe('návrh zapojení (M3b)', () => {
     page,
   }) => {
     await setup(page);
-    await page.getByTestId('proposal-open').click();
+    await toggleProposal(page);
     await page.getByTestId('proposal-mode').selectOption('hybrid');
     await expect(page.getByTestId('proposal-warnings')).toContainText('nemá počet kanálů');
     await page.getByTestId('proposal-apply').click();
@@ -129,7 +135,7 @@ test.describe('návrh zapojení (M3b)', () => {
     expect((await download).suggestedFilename()).toBe('skupinove-adresy.csv');
     if (process.env['ZZ_SHOT3']) await page.screenshot({ path: process.env['ZZ_SHOT3'] });
 
-    await page.getByTestId('proposal-open').click();
+    await toggleProposal(page);
     await expect(page.getByTestId('proposal-none')).toBeVisible();
   });
 
@@ -140,7 +146,7 @@ test.describe('návrh zapojení (M3b)', () => {
     await pickItem(page, 'GEN-KNX-TL2');
     await clickMm(page, 2500, 2700);
     await selectMode(page);
-    await page.getByTestId('proposal-open').click();
+    await toggleProposal(page);
     await page.getByTestId('proposal-mode').selectOption('hybrid');
     await page.getByTestId('proposal-apply').click();
 

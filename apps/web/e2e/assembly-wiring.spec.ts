@@ -1,8 +1,5 @@
-import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, selectMode } from './helpers';
-
-const pickItem = (page: Page, code: string) =>
-  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
+import { expect, test } from '@playwright/test';
+import { clickMm, drawPolyline, newProject, pickItem, selectMode, toggleProposal } from './helpers';
 
 test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi sebou', async ({
   page,
@@ -32,7 +29,7 @@ test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi
   await expect(page.getByTestId('properties')).toContainText('Prvků v rámečku: 2');
 
   // návrh zapojení připojí rámeček jednou
-  await page.getByTestId('proposal-open').click();
+  await toggleProposal(page);
   await page.getByTestId('proposal-apply').click();
   await page.getByTestId('view-cables').click();
   await expect(page.getByTestId('cable-row')).toHaveCount(1);

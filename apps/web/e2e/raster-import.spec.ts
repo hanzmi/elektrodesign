@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { type Page, expect, test } from '@playwright/test';
 import { writePngGray } from '../../../packages/import/src/golden/png';
 import { fillRect, flatImage } from '../../../packages/import/src/raster/synthetic';
-import { clickMm, newProject } from './helpers';
+import { clickMm, newProject, openFloorSettings, ribbonTab } from './helpers';
 
 /**
  * Import obrázku s rozpoznáním stěn (M6a). Syntetický byt 700 × 460 px (žádná cizí data):
@@ -40,6 +40,7 @@ async function scaleByOuterWall(page: Page, mm: number) {
 }
 
 async function openImage(page: Page, name: string, buffer: Buffer, mimeType = 'image/png') {
+  await ribbonTab(page, 'Domů');
   await page.getByTestId('import-open').click();
   const dialog = page.getByTestId('import-dialog');
   await dialog.getByTestId('import-file').setInputFiles({ name, mimeType, buffer });
@@ -134,6 +135,7 @@ test.describe('import obrázku s rozpoznáním stěn (M6a)', () => {
     await expect(dialog.getByTestId('import-raster-busy')).toHaveCount(0);
     await dialog.getByTestId('import-apply-underlay').click();
     await expect(dialog).toBeHidden();
+    await openFloorSettings(page);
     await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
   });
 

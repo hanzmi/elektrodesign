@@ -1,7 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, screen, selectMode, useTool } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  ribbonTab,
+  screen,
+  selectMode,
+  setOpeningKind,
+  showCatalog,
+  useTool,
+} from './helpers';
 
 const room = (page: Page) =>
   drawPolyline(
@@ -15,9 +26,6 @@ const room = (page: Page) =>
     true,
   );
 
-const pickItem = (page: Page, code: string) =>
-  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
-
 const stats = (page: Page) => page.getByTestId('plan-stats');
 
 test.describe('prvky z katalogu (M2)', () => {
@@ -27,6 +35,7 @@ test.describe('prvky z katalogu (M2)', () => {
   });
 
   test('přetažení z katalogu: nad půdorysem je vidět značka jako ve výkresu', async ({ page }) => {
+    await showCatalog(page);
     const tile = page.locator('[data-testid="catalog-item"][data-code="GEN-ZAS-1"]');
     const editor = page.getByTestId('editor');
     const p = await screen(page, 2000, 120);
@@ -49,6 +58,7 @@ test.describe('prvky z katalogu (M2)', () => {
   });
 
   test('C3/C4/C5/C9: zásuvky na líc, světlo na strop, rámeček a zpět', async ({ page }) => {
+    await showCatalog(page);
     await page.getByTestId('catalog-search').fill('jednonásobná');
     await pickItem(page, 'GEN-ZAS-1');
     await expect(page.getByRole('button', { name: 'Prvek', exact: true })).toHaveAttribute(
@@ -63,6 +73,7 @@ test.describe('prvky z katalogu (M2)', () => {
     await expect(page.getByRole('alert')).toContainText('Nástěnný prvek umístěte k líci stěny');
     await expect(stats(page)).toContainText('Prvky: 2');
 
+    await showCatalog(page);
     await page.getByTestId('catalog-search').fill('');
     await pickItem(page, 'GEN-SV-STROP');
     await clickMm(page, 2000, 1500);
@@ -147,7 +158,7 @@ test.describe('prvky z katalogu (M2)', () => {
 
   test('C6: okenní kontakt u okna; po smazání okna zůstane na stěně', async ({ page }) => {
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('window');
+    await setOpeningKind(page, 'window');
     await clickMm(page, 2000, 0);
     await pickItem(page, 'GEN-OKNO-KONTAKT');
     await clickMm(page, 2300, 250);
@@ -165,17 +176,19 @@ test.describe('prvky z katalogu (M2)', () => {
 
   test('C7: žaluzie z kódu okna jako návrh ke kontrole', async ({ page }) => {
     await useTool(page, 'Otvor');
-    await page.getByLabel('Druh otvoru').selectOption('window');
+    await setOpeningKind(page, 'window');
     await clickMm(page, 2000, 0);
     await selectMode(page);
     await clickMm(page, 2000, 0);
     await page.getByLabel('Kód žaluzie (např. r.02)').fill('r.01');
     await page.getByLabel('Kód žaluzie (např. r.02)').press('Enter');
+    await showCatalog(page);
     await page.getByTestId('propose-blinds').click();
     await expect(stats(page)).toContainText('Prvky: 1');
     await expect(page.getByTestId('review-panel')).toContainText('Prvek r.01');
     await expect(page.getByTestId('review-panel')).toContainText('Kód žaluzie r.01 u okna');
     // druhý návrh nic nezdvojí
+    await showCatalog(page);
     await page.getByTestId('propose-blinds').click();
     await expect(page.getByTestId('catalog-report')).toContainText('Žádné okno');
     await expect(stats(page)).toContainText('Prvky: 1');
@@ -185,6 +198,7 @@ test.describe('prvky z katalogu (M2)', () => {
     const csv = fileURLToPath(
       new URL('../../../fixtures/catalog/vlastni-polozky.csv', import.meta.url),
     );
+    await showCatalog(page);
     await page.getByTestId('catalog-csv-input').setInputFiles(csv);
     await expect(page.getByTestId('catalog-report')).toContainText('Přidáno 3 položek z CSV.');
     await expect(page.getByTestId('catalog-report')).toContainText(
@@ -197,6 +211,7 @@ test.describe('prvky z katalogu (M2)', () => {
     await expect(stats(page)).toContainText('Prvky: 2');
 
     const download = page.waitForEvent('download');
+    await ribbonTab(page, 'Domů');
     await page.getByTestId('export-bom').click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('soupis-prvku.xlsx');

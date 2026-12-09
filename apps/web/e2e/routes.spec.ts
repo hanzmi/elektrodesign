@@ -1,8 +1,14 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, screen, selectMode, useTool } from './helpers';
-
-const pickItem = (page: Page, code: string) =>
-  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  screen,
+  selectMode,
+  toggleProposal,
+  useTool,
+} from './helpers';
 
 /** Místnost 4 × 3 m: rozvaděč a dvě zásuvky na horní stěně, zapojené návrhem. */
 async function setup(page: Page) {
@@ -23,7 +29,7 @@ async function setup(page: Page) {
   await clickMm(page, 600, 300);
   await clickMm(page, 1600, 300);
   await selectMode(page);
-  await page.getByTestId('proposal-open').click();
+  await toggleProposal(page);
   await page.getByTestId('proposal-apply').click();
 }
 

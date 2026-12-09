@@ -16,6 +16,7 @@
   "floor": {
     "defaultName": "{{n}}. podlaží",
     "list": "Podlaží",
+    "settings": "Nastavení podlaží",
     "name": "Název podlaží",
     "clearHeight": "Světlá výška (mm)"
   },
@@ -77,7 +78,12 @@
     "design": "Návrh",
     "show": "Zobrazit",
     "drawing": "Kreslení",
-    "import": "Importovat půdorys"
+    "import": "Importovat půdorys",
+    "tools": "Nástroje",
+    "importGroup": "Import",
+    "wallSize": "Rozměr",
+    "routeMore": "Trasa",
+    "views": "Pohled"
   },
   "panel": {
     "tools": "Nástroje",
@@ -150,6 +156,16 @@
     "pocketDoor": "Posuvné dveře do pouzdra",
     "liftSlide": "HST (zdvižně-posuvné dveře)",
     "tiltSlide": "PSK portál (posuvně-sklopný)"
+  },
+  "openingKindShort": {
+    "door": "Dveře",
+    "window": "Okno",
+    "gate": "Vrata",
+    "passage": "Průchod",
+    "frenchDoor": "Francouzské",
+    "pocketDoor": "Do pouzdra",
+    "liftSlide": "HST",
+    "tiltSlide": "PSK"
   },
   "room": {
     "number": "Číslo",
@@ -361,6 +377,11 @@
     "undoLabelRaster": "Import půdorysu z obrázku"
   },
   "catalog": {
+    "forTool": {
+      "room": "Místnosti na podlaží"
+    },
+    "noRooms": "Na podlaží zatím nejsou místnosti – nakreslete je nebo použijte Najít všechny místnosti.",
+    "roomTotal": "{{count}} místností · celkem {{area}} m²",
     "title": "Katalog",
     "search": "Hledat",
     "allCategories": "Všechny kategorie",
@@ -573,7 +594,7 @@
     "busCurrent": "Odběr ze sběrnice (mA)"
   },
   "view": {
-    "plan": "Půdorys",
+    "plan": "Výkres",
     "topology": "Topologie",
     "knx": "KNX",
     "cables": "Kabely"
@@ -731,7 +752,7 @@
     "floorConduit": "trubka v podlaze",
     "ceilingConduit": "trubka ve stropě",
     "trunking": "lišta",
-    "tray": "žľab",
+    "tray": "žlab",
     "drywall": "SDK",
     "riser": "stoupačka"
   },

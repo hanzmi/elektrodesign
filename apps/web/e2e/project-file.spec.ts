@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { importUnderlay } from './helpers';
+import { importUnderlay, openFloorSettings } from './helpers';
 
 test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ page }) => {
   await page.goto('/');
@@ -20,6 +20,7 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
 
   // podklad se uloží do souboru projektu
   await importUnderlay(page, '../../fixtures/rastr/two-bedroom-kotovany.jpg');
+  await openFloorSettings(page);
   await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
@@ -39,6 +40,7 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
   });
   await expect(name).toHaveValue('Rodinný dům');
   await expect(page.getByTestId('floors')).toContainText('2. podlaží');
+  await openFloorSettings(page);
   await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
   await expect(page.getByText('chybí soubor podkladu')).toHaveCount(0);
 });

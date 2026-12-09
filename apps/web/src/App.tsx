@@ -35,8 +35,9 @@ import { bomWorkbook } from './bom-export';
 import { useCatalog } from './catalog';
 import { CatalogPanel } from './editor/CatalogPanel';
 import { Editor } from './editor/Editor';
-import { FloorPanel, PropertiesPanel, ToolOptions } from './editor/Panels';
+import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
 import { Ribbon } from './Ribbon';
+import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
 import { KnxView } from './editor/KnxView';
 import { CablesView } from './editor/CablesView';
@@ -82,7 +83,6 @@ export function App() {
   const proposalOpen = useProjectStore((s) => s.proposalOpen);
   const importOpen = useProjectStore((s) => s.importOpen);
   const setImportOpen = useProjectStore((s) => s.setImportOpen);
-  const setMainView = useProjectStore((s) => s.setMainView);
   useEffect(() => {
     void loadCatalogLibrary().then(setLibrary);
   }, [setLibrary]);
@@ -291,25 +291,13 @@ export function App() {
         )}
 
         <div className="workspace">
-          <aside className="sidebar">
-            <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
-            <CatalogPanel />
-          </aside>
+          {!hasRibbonGallery(tool) && (
+            <aside className="sidebar">
+              {hasToolCatalog(tool) ? <ToolCatalog /> : <CatalogPanel />}
+              <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
+            </aside>
+          )}
           <div className="main-area">
-            <div className="view-tabs" role="tablist">
-              {(['plan', 'topology', 'knx', 'cables'] as const).map((v) => (
-                <button
-                  key={v}
-                  role="tab"
-                  aria-selected={mainView === v}
-                  className={mainView === v ? 'active' : ''}
-                  data-testid={`view-${v}`}
-                  onClick={() => setMainView(v)}
-                >
-                  {t(`view.${v}`)}
-                </button>
-              ))}
-            </div>
             {mainView === 'topology' && <Topology />}
             {mainView === 'knx' && <KnxView />}
             {mainView === 'cables' && <CablesView />}
@@ -324,6 +312,7 @@ export function App() {
                 />
               )}
             </div>
+            {mainView === 'plan' && <FloorTabs />}
           </div>
           <aside className="sidebar right">
             <ReviewPanel />

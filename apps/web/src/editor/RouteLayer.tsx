@@ -7,7 +7,7 @@ import { Circle, Group, Label, Line, RegularPolygon, Tag, Text } from 'react-kon
 import type { Selection } from '../store';
 import { BendHandles } from './BendHandles';
 
-/** Barvy uložení tras (M4): drážka, trubky, lišta, žľab, SDK, stoupačka. */
+/** Barvy uložení tras (M4): drážka, trubky, lišta, žlab, SDK, stoupačka. */
 export const LAYING_COLOR: Record<RouteLaying, string> = {
   wallChase: '#667085',
   floorConduit: '#b54708',
