@@ -42,6 +42,8 @@ export interface ToolSettings {
   showDeviceLabels: boolean;
   /** Vrstva propojení (M3): silové připojení, KNX/ovládání, obojí, nic. */
   linkLayer: LinkLayer;
+  /** Barvy kabelů (M4b): podle druhu, typu kabelu, nebo obvodu. */
+  cableColors: CableColorMode;
   /** Nástroj Trasa (M4): typ uložení a výška nových uzlů (null = pod stropem). */
   routeLaying: Exclude<RouteLaying, 'riser'>;
   routeZMm: number | null;
@@ -53,6 +55,8 @@ export interface ToolSettings {
   /** Nástroj Trasa: prodloužit existující trasu; null = nová trasa (T1, T2…). */
   routeTargetId: Id | null;
 }
+
+export type CableColorMode = 'kind' | 'type' | 'circuit';
 
 export type LinkLayer = 'power' | 'knx' | 'all' | 'off';
 
@@ -189,6 +193,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       deviceCode: null,
       showDeviceLabels: true,
       linkLayer: 'power',
+      cableColors: 'kind',
       routeLaying: 'wallChase',
       routeZMm: null,
       showRoutes: true,

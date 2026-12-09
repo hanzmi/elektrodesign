@@ -43,6 +43,8 @@ export function LinkLayer(props: {
   /** Kabely po trasách (M4) podle klíče `prvek#druh`; bez trasy zůstane přímá čára. */
   cables?: Map<string, RoutedCable> | undefined;
   floorId?: Id | undefined;
+  /** Barva kabelu podle zvoleného režimu (typ, obvod); null = výchozí barva druhu. */
+  colorOf?: ((c: RoutedCable) => string | null) | undefined;
 }) {
   const { project: p, views, layer, selectedId, px } = props;
   if (layer === 'off') return null;
@@ -115,7 +117,7 @@ export function LinkLayer(props: {
             <Line
               key={`${c.id}-${i}`}
               points={pts}
-              stroke={isHot ? HIGHLIGHT : POWER}
+              stroke={isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? POWER)}
               strokeWidth={isHot ? w * 1.8 : w}
               {...(cable?.status === 'free' ? { dash: [w * 2, w * 2] } : {})}
               opacity={dim && !isHot ? 0.3 : 0.9}
@@ -131,7 +133,9 @@ export function LinkLayer(props: {
         <Line
           key={c.id}
           points={[a.x, a.y, b.x, b.y]}
-          stroke={isNew ? PREVIEW : isHot ? HIGHLIGHT : POWER}
+          stroke={
+            isNew ? PREVIEW : isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? POWER)
+          }
           strokeWidth={isHot || isNew ? w * 1.8 : w}
           {...(isNew ? { dash: [w * 3, w * 2] } : {})}
           opacity={dim && !isHot ? 0.3 : 0.9}
@@ -155,7 +159,7 @@ export function LinkLayer(props: {
           <Line
             key={`bus-${c.deviceId}-${i}`}
             points={pts}
-            stroke={isHot ? HIGHLIGHT : BUS}
+            stroke={isHot ? HIGHLIGHT : (props.colorOf?.(c) ?? BUS)}
             strokeWidth={isHot ? w * 1.5 : w}
             {...(c.status === 'route' || c.status === 'frozen' ? {} : { dash: [w * 2, w * 2] })}
             opacity={dim && !isHot ? 0.3 : 0.9}

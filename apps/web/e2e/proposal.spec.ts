@@ -62,6 +62,16 @@ test.describe('návrh zapojení (M3b)', () => {
     await expect(linkStatus(page)).toHaveText(/Připojeno: RP\/FA0\d · RP\/FA0\d\.1$/);
     await clickMm(page, 600, 150);
     await expect(linkStatus(page)).toHaveText(/Připojeno: RP\/FA0\d · RP\/FA0\d\.2$/);
+    // vybraný prvek zvýrazní celý obvod; barvy kabelů podle obvodu a typu s legendou
+    await expect(page.getByTestId('circuit-highlight')).toHaveText(
+      /Zvýrazněn obvod RP\/FA0\d \(\d prvk/,
+    );
+    await expect(page.getByTestId('cable-legend-item')).toHaveCount(0);
+    await page.getByTestId('cable-color-circuit').click();
+    await expect(page.getByTestId('cable-legend-item').first()).toHaveText(/^RP\/FA0\d$/);
+    await page.getByTestId('cable-color-type').click();
+    await expect(page.getByTestId('cable-legend')).toContainText('CYKY');
+    await page.getByTestId('cable-color-kind').click();
     await clickMm(page, 1500, 1500);
     await expect(linkStatus(page)).toHaveText(/RP\/FA0\d\.1\.A/);
     await expect(page.getByTestId('controlled-by')).toBeVisible();

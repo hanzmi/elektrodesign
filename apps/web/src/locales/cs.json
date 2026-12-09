@@ -504,6 +504,16 @@
       "all": "Vše",
       "off": "Vypnuto"
     },
+    "colors": {
+      "title": "Barvy kabelů",
+      "kind": "Druh",
+      "type": "Typ kabelu",
+      "circuit": "Obvod",
+      "unknown": "nezadáno",
+      "highlight_one": "Zvýrazněn obvod {{label}} ({{count}} prvek)",
+      "highlight_few": "Zvýrazněn obvod {{label}} ({{count}} prvky)",
+      "highlight_other": "Zvýrazněn obvod {{label}} ({{count}} prvků)"
+    },
     "bridged": "Propojeno v rámečku se zásuvkou {{lead}}. Rámeček se připojuje jednou – připojení zde platí pro celý rámeček."
   },
   "panelBoard": {
