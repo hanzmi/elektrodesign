@@ -1,6 +1,7 @@
 import type { Id, Point, Project } from '@ed/core';
 import {
   type LinkStatus,
+  type RoutedCable,
   circuitDevices,
   isPowered,
   linkStatus,
@@ -14,6 +15,8 @@ import { type DeviceView, SYMBOL_MM, labelAnchor, symbolCenter } from './DeviceL
 const POWER = '#e8710a';
 const CONTROL = '#0e9384';
 const HIGHLIGHT = '#175cd3';
+/** Sběrnicový kabel KNX vedený po trasách (M4). */
+const BUS = '#099250';
 /** Navržená (ještě nepřijatá) čára z návrhu zapojení (M3b). */
 const PREVIEW = '#7a5af8';
 const STATUS: Record<LinkStatus, string> = {
@@ -23,7 +26,8 @@ const STATUS: Record<LinkStatus, string> = {
 };
 
 /**
- * Propojení v půdorysu (M3a): přímé úsečky prvek → předchozí prvek → rozvaděč (trasy až M4),
+ * Propojení v půdorysu (M3a): prvek → předchozí prvek → rozvaděč; s trasami (M4) kabel po trase,
+ * bez trasy přímá úsečka,
  * ovládací vazby čárkovaně, ikona stavu u prvku a štítek obvodu. Vybraný řetěz se zvýrazní.
  */
 export function LinkLayer(props: {
@@ -36,6 +40,9 @@ export function LinkLayer(props: {
   px: (n: number) => number;
   /** Náhled návrhu: prvky s novým připojením a nové vazby (ovladač|cíl). */
   preview?: { devices: Set<Id>; links: Set<string> } | undefined;
+  /** Kabely po trasách (M4) podle klíče `prvek#druh`; bez trasy zůstane přímá čára. */
+  cables?: Map<string, RoutedCable> | undefined;
+  floorId?: Id | undefined;
 }) {
   const { project: p, views, layer, selectedId, px } = props;
   if (layer === 'off') return null;
@@ -75,6 +82,21 @@ export function LinkLayer(props: {
   const w = Math.max(px(2), 18);
 
   const lines: React.ReactNode[] = [];
+  /** Lomená čára kabelu na tomto podlaží (úseky mezi body téhož podlaží). */
+  const cablePoints = (c: RoutedCable | undefined): number[][] | null => {
+    if (!c || c.status === 'noRoute' || c.points.length < 2 || !props.floorId) return null;
+    const runs: number[][] = [];
+    let cur: number[] = [];
+    for (const pt of c.points) {
+      if (pt.floorId === props.floorId) cur.push(pt.x, pt.y);
+      else {
+        if (cur.length >= 4) runs.push(cur);
+        cur = [];
+      }
+    }
+    if (cur.length >= 4) runs.push(cur);
+    return runs;
+  };
   if (showPower)
     for (const c of Object.values(p.connections)) {
       const a = centerOf(c.deviceId);
@@ -83,6 +105,26 @@ export function LinkLayer(props: {
       if (!a || !b) continue;
       const isHot = hot.has(c.deviceId);
       const isNew = props.preview?.devices.has(c.deviceId) ?? false;
+      const cable = props.cables?.get(`${c.deviceId}#power`);
+      const runs = isNew ? null : cablePoints(cable);
+      if (runs) {
+        runs.forEach((pts, i) =>
+          lines.push(
+            <Line
+              key={`${c.id}-${i}`}
+              points={pts}
+              stroke={isHot ? HIGHLIGHT : POWER}
+              strokeWidth={isHot ? w * 1.8 : w}
+              {...(cable?.status === 'free' ? { dash: [w * 2, w * 2] } : {})}
+              opacity={dim && !isHot ? 0.3 : 0.9}
+              lineJoin="round"
+              listening={false}
+              data-testid="cable-line"
+            />,
+          ),
+        );
+        continue;
+      }
       lines.push(
         <Line
           key={c.id}
@@ -94,6 +136,32 @@ export function LinkLayer(props: {
           listening={false}
           data-testid={isNew ? 'link-line-preview' : 'link-line'}
         />,
+      );
+    }
+  if (showControl && props.cables)
+    for (const c of props.cables.values()) {
+      if (c.kind !== 'bus') continue;
+      const isHot = selectedId === c.deviceId || selectedId === c.toDeviceId;
+      const runs = cablePoints(c) ?? [];
+      if (!runs.length && c.status === 'noRoute') {
+        const a = centerOf(c.deviceId);
+        const b = centerOf(c.toDeviceId);
+        if (a && b) runs.push([a.x, a.y, b.x, b.y]);
+      }
+      runs.forEach((pts, i) =>
+        lines.push(
+          <Line
+            key={`bus-${c.deviceId}-${i}`}
+            points={pts}
+            stroke={isHot ? HIGHLIGHT : BUS}
+            strokeWidth={isHot ? w * 1.5 : w}
+            {...(c.status === 'route' || c.status === 'frozen' ? {} : { dash: [w * 2, w * 2] })}
+            opacity={dim && !isHot ? 0.3 : 0.9}
+            lineJoin="round"
+            listening={false}
+            data-testid="bus-line"
+          />,
+        ),
       );
     }
   if (showControl)

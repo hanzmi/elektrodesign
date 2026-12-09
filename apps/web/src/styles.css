@@ -838,3 +838,90 @@ button.linklike.ctl {
 .knx-ga tr.manual td:first-child input {
   border-color: #175cd3;
 }
+
+/* ---------------------------------------------------------------- M4 trasy a kabely */
+.cables-view {
+  flex: 1;
+  overflow: auto;
+  padding: 0.75rem 1rem;
+  background: #fcfcfd;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.cables-settings {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.cables-settings fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(10rem, 1fr));
+  gap: 0.3rem 0.75rem;
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  background: #fff;
+}
+.cables-settings fieldset label {
+  display: flex;
+  flex-direction: column;
+}
+.cables-settings fieldset .hint {
+  grid-column: 1 / -1;
+  max-width: 36rem;
+}
+.cables-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.cables-head h3 {
+  margin: 0;
+}
+.cables-table {
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+.cables-table th,
+.cables-table td {
+  text-align: left;
+  padding: 0.2rem 0.5rem;
+  border-bottom: 1px solid #eaecf0;
+  vertical-align: top;
+}
+.cables-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cables-table tr.warn td {
+  background: #fffaeb;
+}
+.cables-table .findings {
+  color: #93370d;
+  font-size: 0.8rem;
+  max-width: 22rem;
+}
+.cable-box {
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  padding: 0.3rem 0.6rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.cable-box legend {
+  font-weight: 600;
+}
+.cable-length {
+  margin: 0;
+  font-weight: 600;
+}
+.hint.warn {
+  color: #93370d;
+}
+.route-cables {
+  margin: 0;
+  padding-left: 1.1rem;
+}

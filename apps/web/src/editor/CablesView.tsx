@@ -1,0 +1,172 @@
+import { setCableReserves, setRuleOverride } from '@ed/electrical';
+import { ruleParam } from '@ed/rules';
+import { useTranslation } from 'react-i18next';
+import { cableWorkbook } from '../bom-export';
+import { useCatalog } from '../catalog';
+import { downloadBytes } from '../file';
+import { useProjectStore } from '../store';
+import { OptionalNumberField } from './fields';
+import { metres, useCableTable, useRoutingOptions } from './routing';
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const ZONE_KEYS = [
+  ['topFromCeilingMm', 'zoneTop'],
+  ['topWidthMm', 'zoneTopWidth'],
+  ['bottomFromFloorMm', 'zoneBottom'],
+  ['bottomWidthMm', 'zoneBottomWidth'],
+  ['verticalFromEdgeMm', 'zoneVertical'],
+  ['verticalWidthMm', 'zoneVerticalWidth'],
+] as const;
+
+/** Záložka Kabely (M4 C10): rezervy, instalační zóny, kabelová tabulka, součty a export. */
+export function CablesView() {
+  const { t } = useTranslation();
+  const { project: p, dispatch, select, setFloor, setMainView } = useProjectStore();
+  const { catalog } = useCatalog();
+  const { profile } = useRoutingOptions();
+  const table = useCableTable();
+  const zone = (k: string) => {
+    const v = ruleParam(profile, p.rulesOverrides, 'ZONE.WALL', k);
+    return typeof v === 'number' ? v : null;
+  };
+  const zonesMissing = ZONE_KEYS.some(([k]) => zone(k) === null);
+  return (
+    <div className="cables-view" data-testid="cables-view">
+      <section className="cables-settings">
+        <fieldset>
+          <legend>{t('cables.reserves')}</legend>
+          <OptionalNumberField
+            label={t('cables.reserveBox')}
+            value={p.cableReserves.boxMm}
+            testId="reserve-box"
+            onCommit={(v) => dispatch(setCableReserves({ boxMm: v }))}
+          />
+          <OptionalNumberField
+            label={t('cables.reservePanel')}
+            value={p.cableReserves.panelMm}
+            testId="reserve-panel"
+            onCommit={(v) => dispatch(setCableReserves({ panelMm: v }))}
+          />
+        </fieldset>
+        <fieldset>
+          <legend>{t('route.zoneParams')}</legend>
+          {ZONE_KEYS.map(([k, label]) => (
+            <OptionalNumberField
+              key={k}
+              label={t(`route.${label}`)}
+              value={zone(k)}
+              onCommit={(v) => dispatch(setRuleOverride({ ruleId: 'ZONE.WALL', key: k, value: v }))}
+            />
+          ))}
+          {zonesMissing && <p className="hint">{t('route.zonesMissing')}</p>}
+        </fieldset>
+      </section>
+
+      <section>
+        <div className="cables-head">
+          <h3>{t('cables.title')}</h3>
+          <button
+            data-testid="cables-export"
+            disabled={table.rows.length === 0}
+            onClick={() => {
+              const bytes = cableWorkbook(p, catalog, t);
+              if (bytes) downloadBytes(bytes, 'kabelova-tabulka.xlsx', XLSX_MIME);
+            }}
+          >
+            {t('cables.export')}
+          </button>
+        </div>
+        {table.rows.length === 0 ? (
+          <p className="hint">{t('cables.none')}</p>
+        ) : (
+          <table className="cables-table" data-testid="cables-table">
+            <thead>
+              <tr>
+                <th>{t('cables.id')}</th>
+                <th>{t('cables.type')}</th>
+                <th>{t('cables.from')}</th>
+                <th>{t('cables.to')}</th>
+                <th>{t('cables.circuit')}</th>
+                <th className="num">{t('cables.length')}</th>
+                <th>{t('cables.route')}</th>
+                <th>{t('cables.findings')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {table.rows.map((r) => (
+                <tr
+                  key={`${r.deviceId}#${r.kind}`}
+                  data-testid="cable-row"
+                  className={r.findings.includes('noRoute') ? 'warn' : ''}
+                >
+                  <td>
+                    <button
+                      className="linklike"
+                      onClick={() => {
+                        const d = p.devices[r.deviceId];
+                        if (!d) return;
+                        setFloor(d.floorId);
+                        setMainView('plan');
+                        select({ kind: 'device', id: d.id });
+                      }}
+                    >
+                      {r.id}
+                    </button>
+                    {r.locked && <span className="meta"> · {t('cables.locked')}</span>}
+                  </td>
+                  <td>{r.cableType ?? <em>{t('cables.unknownType')}</em>}</td>
+                  <td>{r.from}</td>
+                  <td>{r.to}</td>
+                  <td>{r.circuit}</td>
+                  <td className="num" data-testid="cable-length">
+                    {r.lengthMm === null ? '—' : metres(r.lengthMm)}
+                  </td>
+                  <td>{r.layings.map((l) => t(`laying.${l}`)).join(', ')}</td>
+                  <td className="findings">
+                    {r.findings
+                      .filter((f) => f !== 'reservesMissing')
+                      .map((f) => t(`cable.finding.${f}`))
+                      .join(' ')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {table.rows.some((r) => r.findings.includes('reservesMissing')) && (
+          <p className="hint">{t('cable.finding.reservesMissing')}</p>
+        )}
+      </section>
+
+      {table.totals.length > 0 && (
+        <section>
+          <h3>{t('cables.totals')}</h3>
+          <table className="cables-table" data-testid="cables-totals">
+            <thead>
+              <tr>
+                <th>{t('cables.type')}</th>
+                <th className="num">{t('cables.count')}</th>
+                <th className="num">{t('cables.sum')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {table.totals.map((r) => (
+                <tr key={r.cableType ?? ''}>
+                  <td>{r.cableType ?? <em>{t('cables.unknownType')}</em>}</td>
+                  <td className="num">{r.count}</td>
+                  <td className="num">
+                    {metres(r.lengthMm)}
+                    {r.missing > 0 && (
+                      <span className="meta"> ({t('cables.missing', { n: r.missing })})</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </div>
+  );
+}

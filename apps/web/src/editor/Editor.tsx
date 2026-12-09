@@ -10,8 +10,12 @@ import {
 } from '@ed/core';
 import {
   type PolylinePoint,
+  type RoutePoint,
   type SnapResult,
   addOpening,
+  addRiser,
+  addRoutePath,
+  moveRouteNode,
   addRoom,
   addWalls,
   distance,
@@ -78,6 +82,8 @@ import {
 import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
 import { LinkLayer } from './LinkLayer';
+import { RouteLayer } from './RouteLayer';
+import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
 import { useProjectStore, userCtx } from '../store';
@@ -182,6 +188,11 @@ export function Editor(props: {
   const [snap, setSnap] = useState<SnapResult | null>(null);
   const [draft, setDraft] = useState<DraftPoint[]>([]);
   const [roomDraft, setRoomDraft] = useState<Point[]>([]);
+  /** Rozpracovaná trasa (M4): body nové nebo existující uzly. */
+  const [routeDraft, setRouteDraft] = useState<{ pt: RoutePoint; pos: Point }[]>([]);
+  const cables = useCables();
+  const occupancy = useMemo(() => edgeOccupancy(cables.list), [cables]);
+  const { profile } = useRoutingOptions();
   const [dragNode, setDragNode] = useState<{ id: Id; pos: Point } | null>(null);
   const [dragOpening, setDragOpening] = useState<{
     id: Id;
@@ -247,6 +258,7 @@ export function Editor(props: {
   useEffect(() => {
     setDraft([]);
     setRoomDraft([]);
+    setRouteDraft([]);
   }, [tool, floorId]);
 
   const tolMm = SNAP_PX / view.scale;
@@ -541,6 +553,70 @@ export function Editor(props: {
     if (offsetMm !== o.offsetMm) dispatch(updateOpening({ id: o.id, offsetMm }));
   };
 
+  /** Uzel trasy podlaží pod kurzorem (přichycení konců trasy a výběr pro stoupačku). */
+  const routeNodeAt = (local: Point) => {
+    let best: { id: Id; d: number } | null = null;
+    for (const n of Object.values(project.routeNodes)) {
+      if (n.floorId !== floorId) continue;
+      const d = distance(n, local);
+      if (d <= Math.max(tolMm * 1.5, 150) && (!best || d < best.d)) best = { id: n.id, d };
+    }
+    return best ? project.routeNodes[best.id]! : null;
+  };
+  const snapRoute = (local: Point, shift: boolean): { pt: RoutePoint; pos: Point } => {
+    const node = routeNodeAt(local);
+    if (node) return { pt: { nodeId: node.id }, pos: { x: node.x, y: node.y } };
+    const s = snapAt(
+      local,
+      routeDraft.map((d) => d.pos),
+      undefined,
+      shift,
+    );
+    const pos = { x: Math.round(s.point.x), y: Math.round(s.point.y) };
+    return { pt: pos, pos };
+  };
+  const finishRoute = () => {
+    if (floorId && floor && routeDraft.length >= 2) {
+      dispatch(
+        addRoutePath({
+          floorId,
+          points: routeDraft.map((d) => d.pt),
+          laying: settings.routeLaying,
+          zMm: settings.routeZMm ?? floor.clearHeightMm,
+        }),
+      );
+    }
+    setRouteDraft([]);
+  };
+  /** Stoupačka z uzlu do zvoleného (jinak dalšího) podlaží: nahoru k podlaze, dolů pod strop. */
+  const riserFrom = (local: Point) => {
+    const node = routeNodeAt(local);
+    if (!node || !floorId) {
+      setCommandError(t('route.pickNode'));
+      return;
+    }
+    const order = project.floorOrder;
+    const i = order.indexOf(floorId);
+    const target =
+      settings.riserFloorId &&
+      settings.riserFloorId !== floorId &&
+      project.floors[settings.riserFloorId]
+        ? settings.riserFloorId
+        : (order[i + 1] ?? order[i - 1] ?? null);
+    if (!target) {
+      setCommandError(t('route.noOtherFloor'));
+      return;
+    }
+    const up = (project.floors[target]!.elevationMm ?? 0) > (floor?.elevationMm ?? 0);
+    dispatch(
+      addRiser({
+        nodeId: node.id,
+        toFloorId: target,
+        zMm: up ? 0 : project.floors[target]!.clearHeightMm,
+      }),
+    );
+  };
+
   const finishRoom = () => {
     if (floorId && roomDraft.length >= 3) {
       dispatch(addRoom({ floorId, boundary: { kind: 'manual', polygon: roomDraft } }));
@@ -555,10 +631,12 @@ export function Editor(props: {
       if (e.key === 'Enter') {
         if (tool === 'wall') finishWalls(false);
         if (tool === 'room') finishRoom();
+        if (tool === 'route') finishRoute();
       }
       if (e.key === 'Escape') {
         setDraft([]);
         setRoomDraft([]);
+        setRouteDraft([]);
         if (pick) setPick(null);
         else if (connectFor) useProjectStore.getState().setConnectFor(null);
       }
@@ -574,6 +652,12 @@ export function Editor(props: {
       const px = stageRef.current!.getPointerPosition()!;
       const { start, view: v0 } = panning.current;
       setView({ ...v0, x: v0.x + px.x - start.x, y: v0.y + px.y - start.y });
+      return;
+    }
+    if (tool === 'route' || tool === 'riser') {
+      const r = snapRoute(ptr.local, e?.evt.shiftKey ?? false);
+      setSnap(null);
+      setCursor(r.pos);
       return;
     }
     const chain = tool === 'wall' ? draft.map((d) => d.pos) : tool === 'room' ? roomDraft : [];
@@ -704,6 +788,20 @@ export function Editor(props: {
       case 'device':
         placeAt(ptr.local, settings.deviceCode, e.evt.altKey);
         return;
+      case 'route': {
+        if (e.evt.detail >= 2) {
+          finishRoute();
+          return;
+        }
+        const r = snapRoute(ptr.local, e.evt.shiftKey);
+        const last = routeDraft.at(-1);
+        if (last && distance(last.pos, r.pos) < 1) return;
+        setRouteDraft([...routeDraft, r]);
+        return;
+      }
+      case 'riser':
+        riserFrom(ptr.local);
+        return;
       case 'calibrate':
       case 'align':
         props.onPick(
@@ -749,6 +847,11 @@ export function Editor(props: {
     devices: floorId
       ? Object.values(project.devices).filter((d) => d.floorId === floorId).length
       : 0,
+    routes: Object.values(project.routeEdges).filter(
+      (e) =>
+        project.routeNodes[e.a]?.floorId === floorId ||
+        project.routeNodes[e.b]?.floorId === floorId,
+    ).length,
   })}`;
 
   return (
@@ -957,9 +1060,35 @@ export function Editor(props: {
               />
             ))}
 
+            {/* kabelové trasy, stoupačky a instalační zóny (M4) */}
+            {floorId && (settings.showRoutes || tool === 'route' || tool === 'riser') && (
+              <RouteLayer
+                project={project}
+                floorId={floorId}
+                px={px}
+                selection={selection}
+                selectable={selectable}
+                occupancy={occupancy}
+                showZones={settings.showZones}
+                profile={profile}
+                onSelect={(s) => select(s)}
+                onNodeDrag={() => {
+                  const ptr = pointer();
+                  if (!ptr) return null;
+                  const s = snapAt(ptr.local);
+                  return s.point;
+                }}
+                onNodeDragEnd={(id, pos) =>
+                  dispatch(moveRouteNode({ id, x: Math.round(pos.x), y: Math.round(pos.y) }))
+                }
+              />
+            )}
+
             {/* propojení (M3): čáry k rozvaděči, ovládací vazby, stav a štítky obvodů */}
             {floorId && (
               <LinkLayer
+                cables={proposal ? undefined : cables.byKey}
+                floorId={floorId}
                 project={proposal?.preview ?? project}
                 preview={proposalPreview}
                 views={deviceViews}
@@ -1266,6 +1395,29 @@ export function Editor(props: {
                   />
                 );
               })()}
+
+            {/* rozpracovaná trasa (M4) */}
+            {tool === 'route' && routeDraft.length > 0 && cursor && (
+              <Line
+                points={[...routeDraft.map((d) => d.pos), cursor].flatMap((p) => [p.x, p.y])}
+                stroke="#1570ef"
+                strokeWidth={Math.max(px(3), 25)}
+                opacity={0.6}
+                dash={[px(8), px(5)]}
+                listening={false}
+                data-testid="route-draft"
+              />
+            )}
+            {(tool === 'route' || tool === 'riser') && cursor && (
+              <Circle
+                x={cursor.x}
+                y={cursor.y}
+                radius={px(5)}
+                stroke="#1570ef"
+                strokeWidth={px(1.5)}
+                listening={false}
+              />
+            )}
 
             {/* rozpracovaná stěna / místnost */}
             {tool === 'wall' && draft.length > 0 && cursor && (

@@ -1,0 +1,132 @@
+import { type Page, expect, test } from '@playwright/test';
+import { clickMm, drawPolyline, newProject } from './helpers';
+
+const pickItem = (page: Page, code: string) =>
+  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
+
+/** Místnost 4 × 3 m: rozvaděč a dvě zásuvky na horní stěně, zapojené návrhem. */
+async function setup(page: Page) {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 600, 300);
+  await clickMm(page, 1600, 300);
+  await page.getByRole('button', { name: 'Výběr' }).click();
+  await page.getByTestId('proposal-open').click();
+  await page.getByTestId('proposal-apply').click();
+}
+
+test.describe('kabelové trasy a kabely (M4)', () => {
+  test('bez trasy kabel délku nemá; nakreslená trasa ji dopočítá, zámek, export', async ({
+    page,
+  }) => {
+    await setup(page);
+
+    // bez tras: tabulka kabelů hlásí chybějící trasu
+    await page.getByTestId('view-cables').click();
+    await expect(page.getByTestId('cable-row')).toHaveCount(2);
+    await expect(page.getByTestId('cable-length').first()).toHaveText('—');
+    await expect(page.getByTestId('cables-table')).toContainText('Kabel nemá trasu');
+
+    // trasa pod stropem po horní stěně
+    await page.getByTestId('view-plan').click();
+    await page.getByRole('button', { name: 'Trasa' }).click();
+    await page.getByTestId('route-tool-height').fill('2300');
+    await page.getByTestId('route-tool-height').press('Enter');
+    await clickMm(page, 300, 120);
+    await clickMm(page, 3700, 120);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 1');
+    await page.getByRole('button', { name: 'Výběr' }).click();
+
+    // rezervy a tabulka s délkami
+    await page.getByTestId('view-cables').click();
+    await page.getByTestId('reserve-box').fill('300');
+    await page.getByTestId('reserve-box').press('Enter');
+    await page.getByTestId('reserve-panel').fill('1000');
+    await page.getByTestId('reserve-panel').press('Enter');
+    await expect(page.getByTestId('reserve-box')).toHaveValue('300');
+    await expect(page.getByTestId('reserve-panel')).toHaveValue('1000');
+    await expect(page.getByTestId('cables-view')).not.toContainText('Rezervy nejsou zadané');
+    await expect(page.getByTestId('cable-length').first()).not.toHaveText('—');
+    await expect(page.getByTestId('cables-table')).toContainText('drážka ve zdi');
+    await expect(page.getByTestId('cables-table')).not.toContainText('Kabel nemá trasu');
+    await expect(page.getByTestId('cables-totals')).toContainText('CYKY-J 3×2,5');
+    const download = page.waitForEvent('download');
+    await page.getByTestId('cables-export').click();
+    expect((await download).suggestedFilename()).toBe('kabelova-tabulka.xlsx');
+    if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
+
+    // v půdorysu kabel po trase, u prvku délka a zámek
+    await page.getByTestId('view-plan').click();
+    await clickMm(page, 600, 150);
+    const length = page.getByTestId('cable-length-power');
+    await expect(length).toContainText('m');
+    const before = (await length.textContent())!.split('·')[0]!.trim();
+    await page.getByTestId('cable-lock-power').check();
+    await expect(page.getByTestId('cable-free-power')).toBeDisabled();
+    if (process.env['ZZ_SHOT2']) await page.screenshot({ path: process.env['ZZ_SHOT2'] });
+
+    // hrana trasy: obsazenost a kapacita
+    await clickMm(page, 2400, 120);
+    await expect(page.getByTestId('route-properties')).toBeVisible();
+    await page.getByTestId('route-capacity').fill('1');
+    await page.getByTestId('route-capacity').press('Enter');
+    await expect(page.getByTestId('route-used')).toHaveClass(/error/);
+
+    // zamčený kabel: posun trasy jeho délku nezmění; zpět vrátí kapacitu
+    await page.keyboard.press('Control+z');
+    await clickMm(page, 600, 150);
+    await expect(page.getByTestId('cable-length-power')).toContainText(before);
+    await expect(page.getByTestId('cable-length-power')).toContainText('zamčený');
+    await page.getByTestId('cable-lock-power').uncheck();
+    await page.getByTestId('cable-free-power').check();
+    await expect(page.getByTestId('cable-power')).toContainText('volně');
+  });
+
+  test('stoupačka do druhého podlaží', async ({ page }) => {
+    await newProject(page);
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await page.getByRole('button', { name: 'Trasa' }).click();
+    await clickMm(page, 300, 120);
+    await clickMm(page, 3700, 120);
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Stoupačka' }).click();
+    await clickMm(page, 3700, 120);
+    await expect(page.getByText('Stoupačka potřebuje další podlaží.')).toBeVisible();
+    await page.getByRole('button', { name: 'Přidat podlaží' }).click();
+    await page.getByTestId('floors').getByRole('button').first().click();
+    await page.getByRole('button', { name: 'Stoupačka' }).click();
+    await clickMm(page, 3700, 120);
+    await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 2');
+    await page.getByTestId('floors').getByRole('button').nth(1).click();
+    await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 1');
+    // klik na značku stoupačky ukáže její vlastnosti
+    await page.getByRole('button', { name: 'Výběr' }).click();
+    await clickMm(page, 3700, 120);
+    await page.getByTestId('route-riser-link').click();
+    await expect(page.getByTestId('route-properties')).toContainText(
+      'Stoupačka 1. podlaží → 2. podlaží',
+    );
+  });
+});

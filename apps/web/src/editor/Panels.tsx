@@ -1,6 +1,8 @@
 import {
   type Id,
   type OpeningKind,
+  ROUTE_LAYINGS,
+  type RouteLaying,
   type Point,
   type RoomType,
   type WallType,
@@ -39,7 +41,8 @@ const ImportDialog = lazy(() =>
 );
 import { SlidingPanelsEditor } from './SlidingPanels';
 import { AssemblyProperties, DeviceProperties, MultiDeviceProperties } from './DeviceProperties';
-import { NumberField, SelectField, TextField } from './fields';
+import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
+import { RouteProperties } from './RouteProperties';
 import { worldToLocal } from './view';
 
 const TOOLS: { tool: Tool; key: string }[] = [
@@ -48,11 +51,13 @@ const TOOLS: { tool: Tool; key: string }[] = [
   { tool: 'opening', key: 'O' },
   { tool: 'room', key: 'R' },
   { tool: 'device', key: 'P' },
+  { tool: 'route', key: 'T' },
+  { tool: 'riser', key: 'S' },
 ];
 
 export function ToolPanel() {
   const { t } = useTranslation();
-  const { tool, setTool, settings, updateSettings, floorId, dispatch } = useProjectStore();
+  const { tool, setTool, settings, updateSettings, floorId, dispatch, project } = useProjectStore();
   return (
     <section className="panel">
       <h3>{t('panel.tools')}</h3>
@@ -93,6 +98,42 @@ export function ToolPanel() {
         />
       )}
       {tool === 'device' && <p className="hint">{t('hint.device')}</p>}
+      {tool === 'route' && (
+        <>
+          <SelectField
+            label={t('route.laying')}
+            value={settings.routeLaying}
+            testId="route-tool-laying"
+            options={ROUTE_LAYINGS.filter((l) => l !== 'riser').map((l) => [l, t(`laying.${l}`)])}
+            onChange={(v) => updateSettings({ routeLaying: v as Exclude<RouteLaying, 'riser'> })}
+          />
+          <OptionalNumberField
+            label={t('route.height')}
+            value={settings.routeZMm}
+            testId="route-tool-height"
+            onCommit={(v) => updateSettings({ routeZMm: v })}
+          />
+          <p className="hint">
+            {t('route.heightHint')} {t('hint.route')}
+          </p>
+        </>
+      )}
+      {tool === 'riser' && (
+        <>
+          <SelectField
+            label={t('route.riserTo')}
+            value={settings.riserFloorId ?? ''}
+            options={[
+              ['', '—'],
+              ...project.floorOrder
+                .filter((f) => f !== floorId)
+                .map((f) => [f, project.floors[f]?.name ?? f] as [string, string]),
+            ]}
+            onChange={(v) => updateSettings({ riserFloorId: (v || null) as Id | null })}
+          />
+          <p className="hint">{t('hint.riser')}</p>
+        </>
+      )}
       {tool === 'room' && (
         <>
           <p className="hint">{t('hint.room')}</p>
@@ -119,6 +160,24 @@ export function ToolPanel() {
           onChange={(e) => updateSettings({ showDeviceLabels: e.target.checked })}
         />
         {t('device.showLabels')}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="show-routes"
+          checked={settings.showRoutes}
+          onChange={(e) => updateSettings({ showRoutes: e.target.checked })}
+        />
+        {t('route.showRoutes')}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="show-zones"
+          checked={settings.showZones}
+          onChange={(e) => updateSettings({ showZones: e.target.checked })}
+        />
+        {t('route.showZones')}
       </label>
       <NumberField
         label={t('snap.grid')}
@@ -409,6 +468,8 @@ export function PropertiesPanel() {
   if (multi.length > 0) return <MultiDeviceProperties />;
   if (selection?.kind === 'device') return <DeviceProperties id={selection.id} />;
   if (selection?.kind === 'assembly') return <AssemblyProperties id={selection.id} />;
+  if (selection?.kind === 'routeNode' || selection?.kind === 'routeEdge')
+    return <RouteProperties kind={selection.kind} id={selection.id} />;
   if (!selection) {
     return (
       <section className="panel">

@@ -87,13 +87,17 @@
     "room": "Místnost",
     "calibrate": "Kalibrovat měřítko",
     "align": "Zarovnat podlaží",
-    "device": "Prvek"
+    "device": "Prvek",
+    "route": "Trasa",
+    "riser": "Stoupačka"
   },
   "hint": {
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší.",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
     "select": "Vyberte stěnu, otvor, místnost nebo uzel. Stěny, uzly a otvory lze přetahovat (stěna se posouvá kolmo a rohy zůstanou pravoúhlé); u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty); šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
-    "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Položíte-li zásuvku či vypínač na jiný nebo těsně vedle něj, přidá se do jeho rámečku (Alt = bez slučování); tažením ven z rámečku vypadne, celý rámeček posunete za obrys."
+    "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Položíte-li zásuvku či vypínač na jiný nebo těsně vedle něj, přidá se do jeho rámečku (Alt = bez slučování); tažením ven z rámečku vypadne, celý rámeček posunete za obrys.",
+    "route": "Klikáním zadávejte body trasy (přichytí se k uzlům tras, stěnám a mřížce). Úsek podél stěny se pozná sám. Enter nebo dvojklik ukončí, Esc zruší.",
+    "riser": "Klikněte na uzel trasy – vznikne stoupačka do zvoleného podlaží (nový uzel ve stejném místě)."
   },
   "wall": {
     "moveLabel": "posun {{offset}} mm",
@@ -206,7 +210,7 @@
     "grid_": "mřížka"
   },
   "plan": {
-    "stats": "Stěny: {{walls}} · Otvory: {{openings}} · Místnosti: {{rooms}} · Prvky: {{devices}}"
+    "stats": "Stěny: {{walls}} · Otvory: {{openings}} · Místnosti: {{rooms}} · Prvky: {{devices}} · Trasy: {{routes}}"
   },
   "dimension": {
     "moveSide": "Kterou stěnu posunout",
@@ -430,7 +434,11 @@
     "pdKind": "Přístroj",
     "pdRated": "In (A)",
     "pdResidual": "IΔn (mA)",
-    "pdLabels": "Označení"
+    "pdLabels": "Označení",
+    "sheetCables": "Kabely",
+    "cableType": "Typ kabelu",
+    "meters": "Metrů",
+    "cableMissing": "Bez trasy (ks)"
   },
   "frame": {
     "series": "Prvek je z jiné řady než rámeček – vložen samostatně.",
@@ -539,7 +547,8 @@
   "view": {
     "plan": "Půdorys",
     "topology": "Topologie",
-    "knx": "KNX"
+    "knx": "KNX",
+    "cables": "Kabely"
   },
   "topology": {
     "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",
@@ -638,5 +647,99 @@
     "function": "Funkce",
     "manual": "ručně",
     "fileName": "skupinove-adresy"
+  },
+  "route": {
+    "laying": "Uložení",
+    "height": "Výška nad podlahou (mm)",
+    "heightCeiling": "Výška: pod stropem",
+    "heightHint": "Prázdné = pod stropem podlaží.",
+    "capacity": "Kapacita (kabelů)",
+    "occupancy": "Obsazenost: {{used}} / {{max}}",
+    "occupancyNoMax": "Kabelů na hraně: {{used}}",
+    "cables": "Kabely na hraně",
+    "edge": "Hrana trasy",
+    "node": "Uzel trasy",
+    "riserTo": "Do podlaží",
+    "riserEdge": "Stoupačka {{from}} → {{to}}",
+    "length": "Délka: {{m}} m",
+    "wall": "Po stěně",
+    "free": "Volně",
+    "showRoutes": "Trasy",
+    "showZones": "Instalační zóny",
+    "zonesMissing": "Rozměry instalačních zón z ČSN 33 2130 ed. 4 nejsou zadané – zóny se nekreslí a vedení je nepreferuje.",
+    "zoneParams": "Instalační zóny (ČSN 33 2130 ed. 4)",
+    "zoneTop": "Horní pás od stropu (mm)",
+    "zoneTopWidth": "Šířka horního pásu (mm)",
+    "zoneBottom": "Dolní pás od podlahy (mm)",
+    "zoneBottomWidth": "Šířka dolního pásu (mm)",
+    "zoneVertical": "Svislý pás od hrany (mm)",
+    "zoneVerticalWidth": "Šířka svislého pásu (mm)",
+    "noOtherFloor": "Stoupačka potřebuje další podlaží.",
+    "pickNode": "Klikněte na uzel trasy.",
+    "delete": "Smazat"
+  },
+  "laying": {
+    "wallChase": "drážka ve zdi",
+    "floorConduit": "trubka v podlaze",
+    "ceilingConduit": "trubka ve stropě",
+    "trunking": "lišta",
+    "tray": "žľab",
+    "drywall": "SDK",
+    "riser": "stoupačka"
+  },
+  "cable": {
+    "title": "Kabel",
+    "titleBus": "Sběrnice KNX",
+    "type": "Typ kabelu",
+    "typeDefault": "podle katalogu ({{type}})",
+    "length": "Délka {{m}} m",
+    "lengthNone": "Délka: bez trasy",
+    "detail": "po trase {{path}} m + k trase {{stub}} m + rezervy {{reserve}} m",
+    "lock": "Zamknout kabel (cesta se uloží a přepočet ji nezmění)",
+    "free": "Vést volně (mimo trasy)",
+    "status": {
+      "route": "po trasách",
+      "free": "volně",
+      "frozen": "zamčený",
+      "noRoute": "bez trasy"
+    },
+    "finding": {
+      "noRoute": "Kabel nemá trasu – nakreslete trasu nebo stoupačku.",
+      "free": "Kabel vede mimo trasy (ručně).",
+      "reservesMissing": "Rezervy nejsou zadané – délka je bez nich.",
+      "frozenEdgeMissing": "Trasa zamčeného kabelu už neexistuje.",
+      "heightUnknown": "Prvek nemá výšku – počítá se 0.",
+      "outsideZone": "Svislý úsek mimo instalační zónu.",
+      "typeUnknown": "Typ kabelu není zadaný."
+    }
+  },
+  "cables": {
+    "title": "Kabelová tabulka",
+    "reserves": "Rezervy (parametry projektu)",
+    "reserveBox": "V krabici u prvku (mm)",
+    "reservePanel": "V rozvaděči (mm)",
+    "id": "ID kabelu",
+    "type": "Typ",
+    "from": "Od",
+    "to": "Do",
+    "circuit": "Obvod / linie",
+    "length": "Délka (m)",
+    "route": "Trasa",
+    "findings": "Upozornění",
+    "totals": "Součty podle typu",
+    "count": "Kusů",
+    "sum": "Metrů",
+    "missing": "bez trasy: {{n}}",
+    "none": "Projekt zatím nemá žádné připojené prvky.",
+    "export": "Export kabelové tabulky (XLSX)",
+    "sheet": "Kabely",
+    "sheetTotals": "Součty",
+    "unknownType": "nezadaný typ",
+    "locked": "zamčený",
+    "kind": {
+      "power": "silový",
+      "bus": "KNX"
+    },
+    "kindCol": "Druh"
   }
 }

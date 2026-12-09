@@ -90,7 +90,16 @@ function pendingItems(project: Project, floorId: Id, t: TFunction): ReviewItem[]
       points: pose ? [pose] : [],
     });
   }
-  const order = { room: 0, wall: 1, opening: 2, wallNode: 3, device: 4, assembly: 5 };
+  const order = {
+    room: 0,
+    wall: 1,
+    opening: 2,
+    wallNode: 3,
+    device: 4,
+    assembly: 5,
+    routeNode: 6,
+    routeEdge: 7,
+  };
   return items.sort(
     (p, q) => (p.confidence ?? 0) - (q.confidence ?? 0) || order[p.kind] - order[q.kind],
   );

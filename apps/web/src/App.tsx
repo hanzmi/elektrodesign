@@ -1,5 +1,13 @@
 import { type Id, type Point, renameProject } from '@ed/core';
-import { removeDevice, removeOpening, removeRoom, removeWall, splitAssembly } from '@ed/geometry';
+import {
+  removeDevice,
+  removeOpening,
+  removeRoom,
+  removeRouteEdge,
+  removeRouteNode,
+  removeWall,
+  splitAssembly,
+} from '@ed/geometry';
 import { EdcError, loadEdc, saveEdc } from '@ed/io';
 import { type ChangeEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +27,7 @@ import { Editor } from './editor/Editor';
 import { FloorPanel, PropertiesPanel, ToolPanel } from './editor/Panels';
 import { ReviewPanel } from './editor/ReviewPanel';
 import { KnxView } from './editor/KnxView';
+import { CablesView } from './editor/CablesView';
 import { ProposalPanel } from './editor/ProposalPanel';
 import { Topology } from './editor/Topology';
 import { downloadBytes, projectFileName } from './file';
@@ -138,6 +147,8 @@ export function App() {
           if (selection.kind === 'wall') dispatch(removeWall({ id }));
           if (selection.kind === 'opening') dispatch(removeOpening({ id }));
           if (selection.kind === 'room') dispatch(removeRoom({ id }));
+          if (selection.kind === 'routeNode') dispatch(removeRouteNode({ id }));
+          if (selection.kind === 'routeEdge') dispatch(removeRouteEdge({ id }));
         });
         return;
       }
@@ -147,9 +158,11 @@ export function App() {
         o: 'opening',
         r: 'room',
         p: 'device',
+        t: 'route',
+        s: 'riser',
         escape: 'select',
       };
-      if (map[k] && !(k === 'escape' && tool === 'wall')) setTool(map[k]!);
+      if (map[k] && !(k === 'escape' && (tool === 'wall' || tool === 'route'))) setTool(map[k]!);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -250,7 +263,7 @@ export function App() {
         </aside>
         <div className="main-area">
           <div className="view-tabs" role="tablist">
-            {(['plan', 'topology', 'knx'] as const).map((v) => (
+            {(['plan', 'topology', 'knx', 'cables'] as const).map((v) => (
               <button
                 key={v}
                 role="tab"
@@ -272,6 +285,7 @@ export function App() {
           </div>
           {mainView === 'topology' && <Topology />}
           {mainView === 'knx' && <KnxView />}
+          {mainView === 'cables' && <CablesView />}
           {proposalOpen && <ProposalPanel />}
           <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
             {ready && size && (

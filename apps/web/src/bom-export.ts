@@ -1,6 +1,7 @@
 import type { Catalog } from '@ed/catalog';
 import type { Project } from '@ed/core';
-import { billOfMaterials } from '@ed/electrical';
+import { type CableTable, billOfMaterials, cableTable, projectCatalogItems } from '@ed/electrical';
+import { loadBuiltinProfile } from '@ed/rules';
 import { type XlsxSheet, writeXlsx } from '@ed/io';
 import type { TFunction } from 'i18next';
 
@@ -8,8 +9,71 @@ import type { TFunction } from 'i18next';
  * Soupis prvků jako sešit XLSX (C8): list prvků, rámečků, krabic a přístrojů rozvaděčů; hlavičky přes i18n,
  * poslední řádek s právní poznámkou (SPEC: každý výstup ji nese).
  */
+export function projectCableTable(project: Project, catalog: Catalog): CableTable {
+  const items = projectCatalogItems(project, catalog);
+  return cableTable(project, {
+    itemOf: (c) => items.get(c) ?? null,
+    profile: loadBuiltinProfile(project.rulesProfile),
+  });
+}
+
+/** List součtů kabelů podle typu (soupis i kabelová tabulka). */
+function cableTotalsSheet(table: CableTable, t: TFunction, name: string): XlsxSheet {
+  return {
+    name,
+    columnWidths: [24, 8, 10, 14],
+    rows: [
+      [t('bom.cableType'), t('bom.count'), t('bom.meters'), t('bom.cableMissing')],
+      ...table.totals.map((r) => [
+        r.cableType ?? t('cables.unknownType'),
+        r.count,
+        Math.round(r.lengthMm / 100) / 10,
+        r.missing,
+      ]),
+    ],
+  };
+}
+
+/** Kabelová tabulka (SPEC Výstupy): ID, typ, od–do, obvod, délka, trasa; list součtů. */
+export function cableWorkbook(project: Project, catalog: Catalog, t: TFunction): Uint8Array | null {
+  const table = projectCableTable(project, catalog);
+  if (table.rows.length === 0) return null;
+  const rows: XlsxSheet = {
+    name: t('cables.sheet'),
+    columnWidths: [16, 8, 22, 22, 22, 12, 10, 30, 40],
+    rows: [
+      [
+        t('cables.id'),
+        t('cables.kindCol'),
+        t('cables.type'),
+        t('cables.from'),
+        t('cables.to'),
+        t('cables.circuit'),
+        t('cables.length'),
+        t('cables.route'),
+        t('cables.findings'),
+      ],
+      ...table.rows.map((r) => [
+        r.id,
+        t(`cables.kind.${r.kind}`),
+        r.cableType ?? t('cables.unknownType'),
+        r.from,
+        r.to,
+        r.circuit,
+        r.lengthMm === null ? null : Math.round(r.lengthMm / 100) / 10,
+        r.layings.map((l) => t(`laying.${l}`)).join(', '),
+        r.findings.map((f) => t(`cable.finding.${f}`)).join(' '),
+      ]),
+      [],
+      [t('bom.note')],
+    ],
+  };
+  return writeXlsx([rows, cableTotalsSheet(table, t, t('cables.sheetTotals'))]);
+}
+
 export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): Uint8Array | null {
-  const bom = billOfMaterials(project, catalog);
+  const cables = projectCableTable(project, catalog);
+  const bom = billOfMaterials(project, catalog, undefined, cables);
   if (bom.devices.length === 0) return null;
   const note = [t('bom.note')];
   const devices: XlsxSheet = {
@@ -95,7 +159,8 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
       ]),
     ],
   };
-  return writeXlsx(
-    bom.panelDevices.length > 0 ? [devices, frames, boxes, panel] : [devices, frames, boxes],
-  );
+  const sheets = [devices, frames, boxes];
+  if (bom.panelDevices.length > 0) sheets.push(panel);
+  if (bom.cables.length > 0) sheets.push(cableTotalsSheet(cables, t, t('bom.sheetCables')));
+  return writeXlsx(sheets);
 }

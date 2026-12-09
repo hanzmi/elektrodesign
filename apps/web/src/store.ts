@@ -6,6 +6,7 @@ import {
   type OpeningKind,
   type Point,
   type Project,
+  type RouteLaying,
   History,
   addFloor,
   createProject,
@@ -20,10 +21,12 @@ export const ids = createUlidGenerator();
 export const userCtx: CommandContext = { ids, actor: 'user' };
 export const autoCtx: CommandContext = { ids, actor: 'automation' };
 
-export type Tool = 'select' | 'wall' | 'opening' | 'room' | 'device' | 'calibrate' | 'align';
+export type Tool =
+  'select' | 'wall' | 'opening' | 'room' | 'device' | 'route' | 'riser' | 'calibrate' | 'align';
 
 export type Selection = {
-  kind: 'wall' | 'opening' | 'room' | 'wallNode' | 'device' | 'assembly';
+  kind:
+    'wall' | 'opening' | 'room' | 'wallNode' | 'device' | 'assembly' | 'routeNode' | 'routeEdge';
   id: Id;
 } | null;
 
@@ -39,6 +42,14 @@ export interface ToolSettings {
   showDeviceLabels: boolean;
   /** Vrstva propojení (M3): silové připojení, KNX/ovládání, obojí, nic. */
   linkLayer: LinkLayer;
+  /** Nástroj Trasa (M4): typ uložení a výška nových uzlů (null = pod stropem). */
+  routeLaying: Exclude<RouteLaying, 'riser'>;
+  routeZMm: number | null;
+  /** Vrstvy tras a instalačních zón. */
+  showRoutes: boolean;
+  showZones: boolean;
+  /** Cílové podlaží nástroje Stoupačka; null = další podlaží (nad, jinak pod). */
+  riserFloorId: Id | null;
 }
 
 export type LinkLayer = 'power' | 'knx' | 'all' | 'off';
@@ -104,7 +115,7 @@ interface ProjectStore {
   setProposalOpen: (open: boolean) => void;
 }
 
-export type MainView = 'plan' | 'topology' | 'knx';
+export type MainView = 'plan' | 'topology' | 'knx' | 'cables';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {
   const p = history.state;
@@ -129,6 +140,8 @@ function selectionCollection(kind: NonNullable<Selection>['kind']) {
       wallNode: 'wallNodes',
       device: 'devices',
       assembly: 'assemblies',
+      routeNode: 'routeNodes',
+      routeEdge: 'routeEdges',
     } as const
   )[kind];
 }
@@ -174,6 +187,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       deviceCode: null,
       showDeviceLabels: true,
       linkLayer: 'power',
+      routeLaying: 'wallChase',
+      routeZMm: null,
+      showRoutes: true,
+      showZones: false,
+      riserFloorId: null,
     },
     connectFor: null,
     setConnectFor: (connectFor) => set({ connectFor }),

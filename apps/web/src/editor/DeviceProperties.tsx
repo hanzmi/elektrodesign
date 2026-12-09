@@ -17,6 +17,7 @@ import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { NumberField, SelectField, TextField } from './fields';
 import { PanelProperties } from './PanelProperties';
+import { CableSection } from './CableSection';
 
 /** Dosah hledání okna pro navázání prvku (mm). */
 const BIND_REACH_MM = 600;
@@ -123,6 +124,7 @@ export function DeviceProperties(props: { id: Id }) {
           }
         />
       )}
+      {item?.category !== 'panel' && <CableSection deviceId={d.id} />}
       {d.reason && <p className="meta">{d.reason}</p>}
       <label className="check">
         <input
