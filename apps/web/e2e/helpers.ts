@@ -101,3 +101,11 @@ export async function importUnderlay(page: Page, file: string): Promise<void> {
   await dialog.getByTestId('import-apply-underlay').click();
   await expect(dialog).toBeHidden();
 }
+
+/** Rozbalí sbalený panel Nastavení podlaží (název, výška, podklad, kalibrace, zarovnání). */
+export async function openFloorSettings(page: Page): Promise<void> {
+  const head = page
+    .getByTestId('floor-settings')
+    .getByRole('button', { name: 'Nastavení podlaží' });
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+}

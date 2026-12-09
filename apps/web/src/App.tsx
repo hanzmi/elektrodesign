@@ -35,7 +35,7 @@ import { bomWorkbook } from './bom-export';
 import { useCatalog } from './catalog';
 import { CatalogPanel } from './editor/CatalogPanel';
 import { Editor } from './editor/Editor';
-import { FloorPanel, PropertiesPanel, ToolOptions } from './editor/Panels';
+import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
 import { Ribbon } from './Ribbon';
 import { ReviewPanel } from './editor/ReviewPanel';
 import { KnxView } from './editor/KnxView';
@@ -292,8 +292,8 @@ export function App() {
 
         <div className="workspace">
           <aside className="sidebar">
-            <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
             <CatalogPanel />
+            <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
           </aside>
           <div className="main-area">
             <div className="view-tabs" role="tablist">
@@ -324,6 +324,7 @@ export function App() {
                 />
               )}
             </div>
+            {mainView === 'plan' && <FloorTabs />}
           </div>
           <aside className="sidebar right">
             <ReviewPanel />

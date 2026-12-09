@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { makePdf } from '../../../packages/import/src/pdf/make-pdf';
-import { clickMm, newProject, useTool } from './helpers';
+import { clickMm, newProject, openFloorSettings, useTool } from './helpers';
 
 /**
  * Syntetický výkres (žádná soukromá data): dům 6 × 4 m se zdivem 300 mm v měřítku 1 : 50
@@ -69,6 +69,7 @@ test.describe('import půdorysu z PDF', () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 4 · Otvory: 1');
     // podklad z PDF s měřítkem z razítka
+    await openFloorSettings(page);
     await expect(page.getByText('Měřítko: 17.639 mm/bod')).toBeVisible();
     // pohled se přizpůsobí importovanému půdorysu (6 × 4 m se vejde do plátna)
     await expect
@@ -272,6 +273,7 @@ test.describe('import půdorysu z PDF', () => {
     );
     await dialog.getByTestId('import-apply').click();
     await expect(dialog).toBeHidden();
+    await openFloorSettings(page);
     await expect(page.getByText(/Měřítko: (9\.9\d\d|10\.0\d\d) mm\/px/)).toBeVisible();
     // vložení podkladu je jeden krok zpět
     await page.getByRole('button', { name: 'Zpět' }).click();
@@ -313,6 +315,7 @@ test.describe('import půdorysu z PDF', () => {
     await expect(dialog.getByTestId('import-scale')).toHaveValue(/^(49\.\d|50(\.\d)?)$/);
     await dialog.getByTestId('import-apply').click();
     await expect(dialog).toBeHidden();
+    await openFloorSettings(page);
     await expect(page.getByText(/Měřítko: 17\.\d+ mm\/bod/)).toBeVisible();
   });
 

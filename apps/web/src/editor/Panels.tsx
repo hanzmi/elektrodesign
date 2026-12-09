@@ -31,6 +31,8 @@ import {
   updateUnderlay,
   updateWall,
 } from '@ed/geometry';
+import { Button } from '@fluentui/react-components';
+import { AddRegular } from '@fluentui/react-icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Tool, autoCtx, useProjectStore } from '../store';
@@ -162,9 +164,47 @@ export function ToolOptions() {
   );
 }
 
+/**
+ * Podlaží jako záložky pod plátnem (jako listy v Excelu): přepnutí klikem, „+“ přidá podlaží.
+ * Nastavení podlaží (název, výška, podklad, zarovnání) je ve sbaleném panelu vlevo dole.
+ */
+export function FloorTabs() {
+  const { t } = useTranslation();
+  const { project, floorId, setFloor, dispatch } = useProjectStore();
+  return (
+    <nav className="floor-tabs" aria-label={t('floor.list')}>
+      <ul className="floors" data-testid="floors">
+        {project.floorOrder.map((id) => (
+          <li key={id}>
+            <button aria-pressed={id === floorId} onClick={() => setFloor(id)}>
+              {project.floors[id]!.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Button
+        appearance="subtle"
+        size="small"
+        icon={<AddRegular />}
+        aria-label={t('action.addFloor')}
+        title={t('action.addFloor')}
+        onClick={() =>
+          dispatch(
+            addFloor({
+              name: t('floor.defaultName', { n: project.floorOrder.length + 1 }),
+              clearHeightMm: 2600,
+              elevationMm: project.floorOrder.length * 3000,
+            }),
+          )
+        }
+      />
+    </nav>
+  );
+}
+
 export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
   const { t } = useTranslation();
-  const { project, floorId, setFloor, dispatch, assets, tool, setTool } = useProjectStore();
+  const { project, floorId, dispatch, assets, tool, setTool } = useProjectStore();
   const floor = floorId ? project.floors[floorId] : undefined;
   const [lengthMm, setLengthMm] = useState(1000);
   const [message, setMessage] = useState<string | null>(null);
@@ -205,36 +245,12 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
   };
 
   return (
-    <Panel title={t('floor.list')}>
-      <ul className="floors" data-testid="floors">
-        {project.floorOrder.map((id) => (
-          <li key={id}>
-            <button aria-pressed={id === floorId} onClick={() => setFloor(id)}>
-              {project.floors[id]!.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="row">
-        <button
-          onClick={() =>
-            dispatch(
-              addFloor({
-                name: t('floor.defaultName', { n: project.floorOrder.length + 1 }),
-                clearHeightMm: 2600,
-                elevationMm: project.floorOrder.length * 3000,
-              }),
-            )
-          }
-        >
-          {t('action.addFloor')}
-        </button>
-        {floor && project.floorOrder.length > 1 && (
-          <button onClick={() => dispatch(removeFloor({ id: floor.id }))}>
-            {t('action.removeFloor')}
-          </button>
-        )}
-      </div>
+    <Panel
+      title={t('floor.settings')}
+      testId="floor-settings"
+      defaultClosed
+      forceOpen={tool === 'calibrate' || tool === 'align'}
+    >
       {floor && (
         <>
           <TextField
@@ -247,6 +263,11 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
             value={floor.clearHeightMm}
             onCommit={(v) => dispatch(updateFloor({ id: floor.id, clearHeightMm: v }))}
           />
+          {project.floorOrder.length > 1 && (
+            <button onClick={() => dispatch(removeFloor({ id: floor.id }))}>
+              {t('action.removeFloor')}
+            </button>
+          )}
           {/* podklad vzniká importem půdorysu; tady jen jeho zobrazení, kalibrace a odebrání */}
           {floor.underlay && (
             <>

@@ -16,6 +16,7 @@
   "floor": {
     "defaultName": "{{n}}. podlaží",
     "list": "Podlaží",
+    "settings": "Nastavení podlaží",
     "name": "Název podlaží",
     "clearHeight": "Světlá výška (mm)"
   },

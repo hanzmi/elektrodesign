@@ -8,6 +8,7 @@ import {
   drawTwoRooms,
   importUnderlay,
   newProject,
+  openFloorSettings,
   screen,
   selectMode,
   useTool,
@@ -447,6 +448,7 @@ test.describe('editor půdorysu', () => {
     );
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 1');
 
+    await openFloorSettings(page);
     await page.getByRole('button', { name: 'Zarovnat podlaží' }).click();
     await clickMm(page, 1000, 1000);
     await clickMm(page, 5000, 1000);
@@ -613,6 +615,7 @@ test.describe('editor půdorysu', () => {
 test('podklad z importu půdorysu a jeho nová kalibrace', async ({ page }) => {
   await newProject(page);
   await importUnderlay(page, '../../fixtures/rastr/hero-floorplan.png');
+  await openFloorSettings(page);
   const scale = page.getByText(/Měřítko: [\d.]+ mm\/px/);
   await expect(scale).toBeVisible();
   const before = await scale.textContent();

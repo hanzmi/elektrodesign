@@ -1550,3 +1550,40 @@ button.linklike.ctl {
   align-items: center;
   gap: 12px;
 }
+
+/* podlaží jako záložky pod plátnem (jako listy v Excelu) */
+.floor-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 8px;
+  background: var(--colorNeutralBackground1);
+  border-top: 1px solid var(--colorNeutralStroke2);
+  flex-shrink: 0;
+}
+.app .floor-tabs .floors {
+  flex-direction: row;
+  gap: 2px;
+}
+.app .floor-tabs .floors button,
+.app .floor-tabs .floors button[aria-pressed='true'] {
+  width: auto;
+  min-height: 28px;
+  padding: 2px 14px;
+  border: 0;
+  border-radius: 0;
+  border-top: 2px solid transparent;
+  background: transparent;
+  color: var(--colorNeutralForeground2);
+  font-weight: 400;
+}
+.app .floor-tabs .floors button:hover:not(:disabled) {
+  background: var(--colorSubtleBackgroundHover);
+}
+.app .floor-tabs .floors button[aria-pressed='true'] {
+  border-top-color: var(--colorBrandStroke1);
+  color: var(--colorBrandForeground1);
+  font-weight: 600;
+  background: var(--colorNeutralBackground1);
+}
