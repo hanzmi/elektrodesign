@@ -1,18 +1,20 @@
 import {
   type CommandContext,
+  type Id,
   type Project,
   addFloor,
   createProject,
   createSeededIdGenerator,
   execute,
 } from '@ed/core';
-import { placeDevice } from '@ed/geometry';
+import { addRoutePath, placeDevice, removeRouteEdge } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import {
   cableOf,
   setCableFree,
   setCableLocked,
   setCableReserves,
+  setCableRoutes,
   setCableType,
   setRoutingWeight,
 } from './cable-commands';
@@ -92,5 +94,39 @@ describe('příkazy kabelů (M4 Q19)', () => {
     expect(p.routingWeights).toEqual({ wallCrossingMm: 500 });
     p = execute(p, setRoutingWeight({ key: 'wallCrossingMm', value: null }), s.user).state;
     expect(p.routingWeights).toEqual({});
+  });
+
+  it('zvolené trasy kabelu: existující, bez opakování za sebou; smazaná trasa z volby zmizí', () => {
+    const s = setup();
+    let p = s.p;
+    const line = (y: number) =>
+      (p = execute(
+        p,
+        addRoutePath({
+          floorId: p.floorOrder[0]!,
+          laying: 'floorConduit',
+          zMm: 0,
+          points: [
+            { x: 0, y },
+            { x: 1000, y },
+          ],
+        }),
+        s.user,
+      ).state);
+    line(1000);
+    line(2000);
+    const [t1, t2] = Object.values(p.routes).sort((a, b) => a.label.localeCompare(b.label));
+    const ref = { deviceId: s.id, kind: 'power' as const };
+    expect(() =>
+      execute(p, setCableRoutes({ ...ref, viaRoutes: ['nope' as Id] }), s.user),
+    ).toThrow();
+    p = execute(p, setCableFree({ ...ref, free: true }), s.user).state;
+    p = execute(p, setCableRoutes({ ...ref, viaRoutes: [t1!.id, t1!.id, t2!.id] }), s.user).state;
+    expect(cableOf(p, s.id, 'power')).toMatchObject({ viaRoutes: [t1!.id, t2!.id], free: false });
+    const e2 = Object.values(p.routeEdges).find((e) => e.routeId === t2!.id)!;
+    p = execute(p, removeRouteEdge({ id: e2.id }), s.user).state;
+    expect(cableOf(p, s.id, 'power')!.viaRoutes).toEqual([t1!.id]);
+    p = execute(p, setCableRoutes({ ...ref, viaRoutes: [] }), s.user).state;
+    expect(Object.keys(p.cables)).toHaveLength(0);
   });
 });

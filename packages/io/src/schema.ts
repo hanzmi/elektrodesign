@@ -281,8 +281,14 @@ export const routeNodeSchema = z.strictObject({
   zMm: z.number(),
 });
 
+export const routeSchema = z.strictObject({
+  ...entity,
+  label: z.string().trim().min(1),
+});
+
 export const routeEdgeSchema = z.strictObject({
   ...entity,
+  routeId: id,
   a: id,
   b: id,
   laying: z.enum(ROUTE_LAYINGS),
@@ -297,7 +303,7 @@ export const cableSchema = z.strictObject({
   deviceId: id,
   kind: z.enum(CABLE_KINDS),
   cableType: z.string().min(1).nullable(),
-  waypoints: z.array(id),
+  viaRoutes: z.array(id),
   free: z.boolean(),
   frozen: z
     .strictObject({
@@ -350,6 +356,7 @@ export const projectSchema = z
     busLines: z.record(z.string(), busLineSchema),
     busMembers: z.record(z.string(), busMemberSchema),
     groupAddresses: z.record(z.string(), groupAddressSchema),
+    routes: z.record(z.string(), routeSchema),
     routeNodes: z.record(z.string(), routeNodeSchema),
     routeEdges: z.record(z.string(), routeEdgeSchema),
     cables: z.record(z.string(), cableSchema),
@@ -382,6 +389,7 @@ export const projectSchema = z
       'busLines',
       'busMembers',
       'groupAddresses',
+      'routes',
       'routeNodes',
       'routeEdges',
       'cables',
@@ -594,6 +602,7 @@ export const projectSchema = z
       const a = p.routeNodes[e.a];
       const b = p.routeNodes[e.b];
       ref(!!a && !!b && e.a !== e.b, path, 'Hrana trasy potřebuje dva různé existující uzly.');
+      ref(e.routeId in p.routes, [...path, 'routeId'], 'Hrana patří neexistující trase.');
       ref(
         e.wallId === null || e.wallId in p.walls,
         [...path, 'wallId'],
@@ -611,9 +620,9 @@ export const projectSchema = z
       const path = ['cables', c.id];
       ref(c.deviceId in p.devices, path, 'Kabel patří neexistujícímu prvku.');
       ref(
-        c.waypoints.every((w) => w in p.routeNodes),
-        [...path, 'waypoints'],
-        'Průchozí bod kabelu neexistuje.',
+        c.viaRoutes.every((r) => r in p.routes),
+        [...path, 'viaRoutes'],
+        'Zvolená trasa kabelu neexistuje.',
       );
       ref(!c.locked || c.frozen !== null, path, 'Zamčený kabel musí mít uloženou cestu.');
       const key = `${c.deviceId}#${c.kind}`;

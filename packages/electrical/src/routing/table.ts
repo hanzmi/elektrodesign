@@ -15,8 +15,10 @@ export interface CableRow {
   circuit: string;
   /** Celková délka zaokrouhlená na mm; null = bez trasy. */
   lengthMm: number | null;
-  /** Typy uložení po cestě (drážka, žľab…), v pořadí. */
+  /** Typy uložení po cestě (drážka, žlab…), v pořadí. */
   layings: string[];
+  /** Označení tras po cestě (T1, S1…), v pořadí. */
+  routes: string[];
   status: RoutedCable['status'];
   findings: CableFinding[];
   locked: boolean;
@@ -69,9 +71,13 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       id = `KNX ${physical.get(c.deviceId) ?? '?'}`;
     }
     const layings: string[] = [];
+    const routes: string[] = [];
     for (const e of c.edgeIds) {
-      const l = p.routeEdges[e]?.laying;
+      const edge = p.routeEdges[e];
+      const l = edge?.laying;
       if (l && layings.at(-1) !== l) layings.push(l);
+      const r = edge ? p.routes[edge.routeId]?.label : undefined;
+      if (r && routes.at(-1) !== r) routes.push(r);
     }
     const entity = Object.values(p.cables).find(
       (x) => x.deviceId === c.deviceId && x.kind === c.kind,
@@ -86,6 +92,7 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       circuit,
       lengthMm: c.lengthMm === null ? null : Math.round(c.lengthMm),
       layings,
+      routes,
       status: c.status,
       findings: c.findings,
       locked: entity?.locked ?? false,

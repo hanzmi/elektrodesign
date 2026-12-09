@@ -161,6 +161,63 @@ export const migrations: Readonly<Record<number, Migration>> = {
     cableReserves: { boxMm: null, panelMm: null },
     routingWeights: {},
   }),
+  /**
+   * v10: pojmenované trasy (T1, S1…). Hrany stejného uložení spojené uzly tvoří jednu trasu
+   * (ID trasy = nejmenší ID její hrany), každá stoupačka svou; průchozí uzly kabelů se převedou na
+   * trasu nejmenší hrany v uzlu.
+   */
+  9: (raw) => {
+    type E = { id: string; a: string; b: string; laying: string; origin: string } & Raw;
+    const edges = Object.values((raw['routeEdges'] ?? {}) as Record<string, E>).sort((x, y) =>
+      x.id < y.id ? -1 : x.id > y.id ? 1 : 0,
+    );
+    const parent = new Map<string, string>(edges.map((e) => [e.id, e.id]));
+    const find = (x: string): string => {
+      const p = parent.get(x)!;
+      if (p === x) return x;
+      const r = find(p);
+      parent.set(x, r);
+      return r;
+    };
+    const atNode = new Map<string, E[]>();
+    for (const e of edges) for (const n of [e.a, e.b]) atNode.set(n, [...(atNode.get(n) ?? []), e]);
+    for (const list of atNode.values())
+      for (const e of list)
+        for (const f of list) {
+          if (e === f || e.laying === 'riser' || e.laying !== f.laying) continue;
+          const [x, y] = [find(e.id), find(f.id)];
+          if (x !== y) parent.set(x < y ? y : x, x < y ? x : y);
+        }
+    const routes: Record<string, Raw> = {};
+    const count = { T: 0, S: 0 };
+    const routeEdges: Record<string, Raw> = {};
+    for (const e of edges) {
+      const rid = find(e.id);
+      if (!routes[rid]) {
+        const prefix = e.laying === 'riser' ? 'S' : 'T';
+        count[prefix] += 1;
+        routes[rid] = {
+          id: rid,
+          origin: e.origin,
+          locked: false,
+          label: `${prefix}${count[prefix]}`,
+        };
+      }
+      routeEdges[e.id] = { ...e, routeId: rid };
+    }
+    const cables: Record<string, Raw> = {};
+    for (const [k, c] of Object.entries((raw['cables'] ?? {}) as Record<string, Raw>)) {
+      const { waypoints, ...rest } = c as Raw & { waypoints?: string[] };
+      const via: string[] = [];
+      for (const w of waypoints ?? []) {
+        const e = atNode.get(w)?.[0];
+        const r = e ? find(e.id) : null;
+        if (r && via.at(-1) !== r) via.push(r);
+      }
+      cables[k] = { ...rest, viaRoutes: via };
+    }
+    return { ...raw, schemaVersion: 10, routes, routeEdges, cables };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

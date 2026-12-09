@@ -23,12 +23,7 @@ import {
 } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
-import {
-  setCableFree,
-  setCableLocked,
-  setCableReserves,
-  setCableWaypoints,
-} from '../cable-commands';
+import { setCableFree, setCableLocked, setCableReserves, setCableRoutes } from '../cable-commands';
 import { addPanelDevice, connectDevice, createPanel } from '../connection-commands';
 import { billOfMaterials } from '../bom';
 import { addBusLine, setBusMember } from '../wiring-commands';
@@ -255,13 +250,72 @@ describe('automatické vedení kabelů (M4 C4, C5)', () => {
     expect(Math.round(c.lengthMm!)).toBe(Math.round(Math.hypot(3000, 3800)));
   });
 
-  it('průchozí bod: kabel projde uzlem a cesta se prodlouží', () => {
+  it('zvolená trasa: kabel jí vede, i když je to oklika (ruční úprava vedení, C7)', () => {
     const s = build();
-    const c = s.nodeAt(0, 2800, 3900);
-    s.run(setCableWaypoints({ deviceId: s.k('S1'), kind: 'power', waypoints: [c] }));
-    const r = power(s, 'S1');
-    // S1 (1500,100) → A → C → D(2800,3900) → zpět C → A → RP (500,100)
-    expect(Math.round(r.pathMm)).toBe(1400 + 3800 + 2700 + 2700 + 3800 + 400);
+    const base = power(s, 'S1');
+    // T3: odbočka pod stropem z rohu C (100, 3900) do místnosti
+    s.run(
+      addRoutePath({
+        floorId: s.floorOf(0),
+        laying: 'ceilingConduit',
+        zMm: 2300,
+        points: [{ nodeId: s.nodeAt(0, 100, 3900) }, { x: 1500, y: 2000 }],
+      }),
+    );
+    const t3 = Object.values(s.p.routes).find((r) => r.label === 'T3')!;
+    const t3Edges = Object.values(s.p.routeEdges)
+      .filter((e) => e.routeId === t3.id)
+      .map((e) => e.id);
+    expect(power(s, 'S1').edgeIds.some((e) => t3Edges.includes(e))).toBe(false);
+    s.run(setCableRoutes({ deviceId: s.k('S1'), kind: 'power', viaRoutes: [t3.id] }));
+    const via = power(s, 'S1');
+    expect(via.status).toBe('route');
+    expect(via.edgeIds.some((e) => t3Edges.includes(e))).toBe(true);
+    expect(via.lengthMm!).toBeGreaterThan(base.lengthMm! + 1000);
+    // body cesty navazují (žádný skok mimo trasu)
+    expect(via.points[0]).toMatchObject({ x: base.points[0]!.x, y: base.points[0]!.y });
+
+    // smazáním trasy zmizí i volba u kabelu a vedení je zase automatické
+    for (const e of t3Edges) s.run(removeRouteEdge({ id: e }));
+    expect(s.p.routes[t3.id]).toBeUndefined();
+    expect(Object.values(s.p.cables)).toHaveLength(0);
+    expect(power(s, 'S1')).toEqual(base);
+  });
+
+  it('zvolená trasa, na kterou se kabel nedostane: kabel nemá trasu a hlásí to', () => {
+    const s = build();
+    // samostatná trasa v 2. podlaží bez spojení se zbytkem
+    s.run(
+      addRoutePath({
+        floorId: s.floorOf(1),
+        laying: 'floorConduit',
+        zMm: 0,
+        points: [
+          { x: 1000, y: 2000 },
+          { x: 2000, y: 2000 },
+        ],
+      }),
+    );
+    const iso = Object.values(s.p.routes).find((r) => r.label === 'T3')!;
+    s.run(setCableRoutes({ deviceId: s.k('S1'), kind: 'power', viaRoutes: [iso.id] }));
+    expect(power(s, 'S1')).toMatchObject({ status: 'noRoute', lengthMm: null });
+    expect(power(s, 'S1').findings).toContain('noRoute');
+  });
+
+  it('dvě zvolené trasy v pořadí: kabel projde obě; jedna trasa = žádná oklika', () => {
+    const s = build();
+    const label = (l: string) => Object.values(s.p.routes).find((r) => r.label === l)!.id;
+    const base = power(s, 'S4');
+    // S4 v 2. podlaží vede přes T2, stoupačku S1 a T1 – zvolené trasy cestu nezmění
+    s.run(
+      setCableRoutes({
+        deviceId: s.k('S4'),
+        kind: 'power',
+        viaRoutes: [label('T2'), label('S1'), label('T1')],
+      }),
+    );
+    expect(power(s, 'S4').edgeIds).toEqual(base.edgeIds);
+    expect(power(s, 'S4').lengthMm).toBe(base.lengthMm);
   });
 
   it('posun prvku přepočítá jeho kabel; ostatní kabely se nezmění', () => {
@@ -407,6 +461,8 @@ describe('kabelová tabulka a soupis (M4 C10)', () => {
     expect(s1.lengthMm).toBe(5100);
     const b2 = table.rows.find((r) => r.deviceId === s.k('B2'))!;
     expect(b2.id).toBe('KNX 1.1.2');
+    // trasy po cestě: S4 ve 2. podlaží jde T2 → stoupačka S1 → T1
+    expect(table.rows.find((r) => r.deviceId === s.k('S4'))!.routes).toEqual(['T2', 'S1', 'T1']);
     const sum = table.rows
       .filter((r) => r.cableType === 'CYKY-J 3×2,5')
       .reduce((a, r) => a + (r.lengthMm ?? 0), 0);

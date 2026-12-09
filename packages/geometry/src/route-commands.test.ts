@@ -1,6 +1,7 @@
 import {
   AutomationGuardError,
   History,
+  type Id,
   type Project,
   addFloor,
   createProject,
@@ -12,8 +13,11 @@ import {
   addRiser,
   addRoutePath,
   moveRouteNode,
+  removeRoute,
   removeRouteEdge,
   removeRouteNode,
+  renameRoute,
+  setEdgeRoute,
   updateRouteEdge,
   wallAlong,
 } from './route-commands';
@@ -176,5 +180,89 @@ describe('příkazy tras (M4 C1, C2)', () => {
     expect(() => h.execute(moveRouteNode({ id: n.id, x: 5, y: 5 }), auto)).toThrow(
       AutomationGuardError,
     );
+  });
+
+  it('trasa má označení T1, T2…, stoupačka S1; prodloužení drží označení', () => {
+    const { h, floorId } = setup();
+    const line = (y: number, routeId?: Id) =>
+      addRoutePath({
+        floorId,
+        laying: 'floorConduit',
+        zMm: 0,
+        points: [
+          { x: 0, y },
+          { x: 1000, y },
+        ],
+        ...(routeId ? { routeId } : {}),
+      });
+    h.execute(line(1000), user);
+    h.execute(line(2000), user);
+    const labels = () =>
+      Object.values(h.state.routes)
+        .map((r) => r.label)
+        .sort();
+    expect(labels()).toEqual(['T1', 'T2']);
+    const t1 = Object.values(h.state.routes).find((r) => r.label === 'T1')!;
+    expect(edges(h.state).filter((e) => e.routeId === t1.id)).toHaveLength(1);
+    h.execute(line(3000, t1.id), user);
+    expect(labels()).toEqual(['T1', 'T2']);
+    expect(edges(h.state).filter((e) => e.routeId === t1.id)).toHaveLength(2);
+    h.execute(addFloor({ name: '2.NP', elevationMm: 3000 }), user);
+    const n = nodes(h.state).find((x) => x.y === 1000)!;
+    h.execute(addRiser({ nodeId: n.id, toFloorId: h.state.floorOrder[1]!, zMm: 0 }), user);
+    expect(labels()).toEqual(['S1', 'T1', 'T2']);
+    // duplicitní hrana (po stejných uzlech) nevytvoří prázdnou trasu
+    const e = edges(h.state).find((x) => x.routeId === t1.id)!;
+    h.execute(
+      addRoutePath({
+        floorId,
+        laying: 'floorConduit',
+        zMm: 0,
+        points: [{ nodeId: e.a }, { nodeId: e.b }],
+      }),
+      user,
+    );
+    expect(labels()).toEqual(['S1', 'T1', 'T2']);
+  });
+
+  it('přejmenování: neprázdné a jedinečné; přeřazení hrany spojí nebo rozdělí trasy', () => {
+    const { h, floorId } = setup();
+    h.execute(
+      addRoutePath({
+        floorId,
+        laying: 'floorConduit',
+        zMm: 0,
+        points: [
+          { x: 0, y: 1000 },
+          { x: 1000, y: 1000 },
+          { x: 2000, y: 1000 },
+        ],
+      }),
+      user,
+    );
+    const route = () => Object.values(h.state.routes);
+    const t1 = route()[0]!;
+    h.execute(renameRoute({ id: t1.id, label: '  Chodba ' }), user);
+    expect(h.state.routes[t1.id]!.label).toBe('Chodba');
+    expect(() => h.execute(renameRoute({ id: t1.id, label: ' ' }), user)).toThrow();
+    const [e1, e2] = edges(h.state);
+    // rozdělení: druhá hrana do nové trasy
+    h.execute(setEdgeRoute({ edgeId: e2!.id, routeId: null }), user);
+    expect(
+      route()
+        .map((r) => r.label)
+        .sort(),
+    ).toEqual(['Chodba', 'T1']);
+    const other = route().find((r) => r.label === 'T1')!;
+    expect(() => h.execute(renameRoute({ id: other.id, label: 'chodba' }), user)).toThrow(
+      /už existuje/,
+    );
+    // spojení: první hrana do T1, prázdná trasa Chodba zmizí
+    h.execute(setEdgeRoute({ edgeId: e1!.id, routeId: other.id }), user);
+    expect(route().map((r) => r.label)).toEqual(['T1']);
+    h.execute(removeRoute({ id: other.id }), user);
+    expect(edges(h.state)).toHaveLength(0);
+    expect(route()).toHaveLength(0);
+    expect(nodes(h.state)).toHaveLength(3);
   });
 });

@@ -747,6 +747,7 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     const p = withBus();
     const f1 = p.floorOrder[0]!;
     const f2 = '01KBM8Z00Q0000000000000001' as Id;
+    const [r1, r2] = ['01KBM8Z00R0000000000000001', '01KBM8Z00R0000000000000002'] as Id[];
     const [n1, n2, n3, e1, e2, cb] = [
       '01KBM8Z00M0000000000000001',
       '01KBM8Z00M0000000000000002',
@@ -762,6 +763,10 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       ...p,
       floors: { ...p.floors, [f2]: { ...p.floors[f1]!, id: f2, name: '2.NP', elevationMm: 3000 } },
       floorOrder: [f1, f2],
+      routes: {
+        [r1!]: { ...base, id: r1!, label: 'T1' },
+        [r2!]: { ...base, id: r2!, label: 'S1' },
+      },
       routeNodes: {
         [n1!]: { ...base, id: n1!, floorId: f1, x: 0, y: 0, zMm: 2400 },
         [n2!]: { ...base, id: n2!, floorId: f1, x: 3000, y: 0, zMm: 2400 },
@@ -771,13 +776,23 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
         [e1!]: {
           ...base,
           id: e1!,
+          routeId: r1!,
           a: n1!,
           b: n2!,
           laying: 'wallChase',
           wallId: wall,
           maxCables: 6,
         },
-        [e2!]: { ...base, id: e2!, a: n2!, b: n3!, laying: 'riser', wallId: null, maxCables: null },
+        [e2!]: {
+          ...base,
+          id: e2!,
+          routeId: r2!,
+          a: n2!,
+          b: n3!,
+          laying: 'riser',
+          wallId: null,
+          maxCables: null,
+        },
       },
       cables: {
         [cb!]: {
@@ -787,7 +802,7 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
           deviceId: dev,
           kind: 'power',
           cableType: 'CYKY-J 3×1,5',
-          waypoints: [n2!],
+          viaRoutes: [r1!],
           free: false,
           frozen: {
             points: [
@@ -804,7 +819,7 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     };
   }
 
-  it('projekt s trasami, stoupačkou a zamčeným kabelem projde round-tripem (schéma 9)', () => {
+  it('projekt s trasami, stoupačkou a zamčeným kabelem projde round-tripem (schéma 10)', () => {
     const p = withRoutes();
     expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
   });
@@ -832,13 +847,33 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       },
     ],
     [
-      'průchozí bod mimo trasy',
+      'zvolená trasa kabelu neexistuje',
       (p: Project) => {
         const c = Object.values(p.cables)[0]!;
         return {
           ...p,
-          cables: { [c.id]: { ...c, waypoints: ['01KBM8Z00Z0000000000000009' as Id] } },
+          cables: { [c.id]: { ...c, viaRoutes: ['01KBM8Z00Z0000000000000009' as Id] } },
         };
+      },
+    ],
+    [
+      'hrana patří neexistující trase',
+      (p: Project) => {
+        const e = Object.values(p.routeEdges)[0]!;
+        return {
+          ...p,
+          routeEdges: {
+            ...p.routeEdges,
+            [e.id]: { ...e, routeId: '01KBM8Z00Z0000000000000009' as Id },
+          },
+        };
+      },
+    ],
+    [
+      'prázdné označení trasy',
+      (p: Project) => {
+        const r = Object.values(p.routes)[0]!;
+        return { ...p, routes: { ...p.routes, [r.id]: { ...r, label: '  ' } } };
       },
     ],
   ])('odmítne: %s', (_name, broken) => {
@@ -869,5 +904,40 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     expect(loaded.project.routeNodes).toEqual({});
     expect(loaded.project.cables).toEqual({});
     expect(loaded.project.cableReserves).toEqual({ boxMm: null, panelMm: null });
+  });
+
+  it('migruje fixture verze 9 na verzi 10: trasy podle uložení a souvislosti, stoupačka zvlášť', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v9-routes.project.json', import.meta.url),
+    );
+    const v9 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v9.schemaVersion).toBe(9);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 9,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v9)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(9);
+    const p = loaded.project;
+    const label = (edgeId: string) => p.routes[p.routeEdges[edgeId as Id]!.routeId]!.label;
+    // dvě navazující drážky = T1, oddělený žlab = T2, stoupačka S1
+    expect(
+      Object.values(p.routes)
+        .map((r) => r.label)
+        .sort(),
+    ).toEqual(['S1', 'T1', 'T2']);
+    const edges = Object.values(p.routeEdges).sort((a, b) => a.id.localeCompare(b.id));
+    expect(edges.map((e) => label(e.id))).toEqual(['T1', 'T1', 'S1', 'T2']);
+    // průchozí uzel kabelu → trasa T1
+    const cable = Object.values(p.cables)[0]!;
+    expect(cable.viaRoutes.map((r) => p.routes[r]!.label)).toEqual(['T1']);
   });
 });

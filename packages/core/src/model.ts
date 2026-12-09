@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -346,8 +346,15 @@ export interface RouteNode extends EntityBase {
   zMm: number;
 }
 
+/** Pojmenovaná trasa (T1, S1…): skupina hran nakreslená naráz; uživatel ji přejmenuje a vybírá u kabelu. */
+export interface Route extends EntityBase {
+  label: string;
+}
+
 /** Hrana trasy mezi dvěma uzly; stoupačka spojuje uzly dvou podlaží (M4 Q20). */
 export interface RouteEdge extends EntityBase {
+  /** Trasa, ke které hrana patří. */
+  routeId: Id;
   a: Id;
   b: Id;
   laying: RouteLaying;
@@ -384,8 +391,8 @@ export interface Cable extends EntityBase {
   kind: CableKind;
   /** Typ kabelu; null = výchozí kabel z katalogu prvku. */
   cableType: string | null;
-  /** Uzly trasy, kterými musí kabel projít, v pořadí od prvku. */
-  waypoints: Id[];
+  /** Trasy, kterými musí kabel vést (aspoň jednou hranou), v pořadí od prvku. */
+  viaRoutes: Id[];
   /** Vedení volně (přímá čára mimo trasy) – vyvolá upozornění. */
   free: boolean;
   /** Zamčený kabel: uložená cesta, přepočet ji nemění. */
@@ -467,6 +474,7 @@ export interface Project {
   busLines: Record<Id, BusLine>;
   busMembers: Record<Id, BusMember>;
   groupAddresses: Record<Id, GroupAddress>;
+  routes: Record<Id, Route>;
   routeNodes: Record<Id, RouteNode>;
   routeEdges: Record<Id, RouteEdge>;
   cables: Record<Id, Cable>;
@@ -548,6 +556,7 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     busLines: {},
     busMembers: {},
     groupAddresses: {},
+    routes: {},
     routeNodes: {},
     routeEdges: {},
     cables: {},

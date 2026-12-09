@@ -17,3 +17,6 @@
   v7 → v8 (instalační režim, obvody s fází, KNX linie a skupinové adresy, M3b).
 - `v8-device.project.json` – týž projekt ve verzi 8 (klasika, bez linií); migrace v8 → v9 (kabelové
   trasy, stoupačky, kabely, rezervy, M4).
+- `v9-routes.project.json` – týž projekt ve verzi 9 s druhým podlažím, dvěma navazujícími drážkami,
+  stoupačkou, odděleným žlabem a kabelem s průchozím uzlem; migrace v9 → v10 (pojmenované trasy
+  T1/T2/S1, volba tras u kabelu).

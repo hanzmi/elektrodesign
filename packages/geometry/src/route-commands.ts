@@ -8,6 +8,8 @@ import {
   type RouteNode,
   CommandError,
   defineCommand,
+  nextRouteLabel,
+  removeRouteCascade,
   removeRouteEdgeCascade,
   removeRouteNodeCascade,
 } from '@ed/core';
@@ -85,6 +87,26 @@ export interface AddRoutePathPayload {
   zMm: number;
   maxCables?: number | null;
   origin?: Origin;
+  /** Prodloužit existující trasu; jinak vznikne nová s dalším označením T1, T2… */
+  routeId?: Id;
+}
+
+/** Nová trasa s dalším volným označením. */
+function addRoute(d: D, ctx: CommandContext, prefix: string, origin?: Origin): Id {
+  const id = ctx.ids.next();
+  d.routes[id] = {
+    id,
+    origin: originFor(ctx, origin),
+    locked: false,
+    label: nextRouteLabel(d as Project, prefix),
+  };
+  return id;
+}
+
+function routeOf(d: D, id: Id) {
+  const r = d.routes[id];
+  if (!r) throw new CommandError(`Trasa ${id} neexistuje.`);
+  return r;
 }
 
 function addNode(
@@ -111,6 +133,8 @@ function addNode(
 /** Lomená čára trasy: uzly a hrany jedním krokem; hrana po stěně dostane `wallId`. */
 export const addRoutePath = defineCommand<AddRoutePathPayload>('route.addPath', (d, p, ctx) => {
   if (!d.floors[p.floorId]) throw new CommandError(`Podlaží ${p.floorId} neexistuje.`);
+  if (p.routeId !== undefined) routeOf(d, p.routeId);
+  let routeId = p.routeId ?? null;
   if (p.points.length < 2) throw new CommandError('Trasa potřebuje aspoň dva body.');
   const nodes = p.points.map((pt) => {
     if ('nodeId' in pt) {
@@ -130,11 +154,13 @@ export const addRoutePath = defineCommand<AddRoutePathPayload>('route.addPath', 
       (e) => (e.a === a && e.b === b) || (e.a === b && e.b === a),
     );
     if (dup) continue;
+    routeId ??= addRoute(d, ctx, 'T', p.origin);
     const id = ctx.ids.next();
     d.routeEdges[id] = {
       id,
       origin: originFor(ctx, p.origin),
       locked: false,
+      routeId,
       a,
       b,
       laying: p.laying,
@@ -160,11 +186,13 @@ export const addRiser = defineCommand<{
       throw new CommandError('Cílový uzel není na cílovém podlaží.');
     to = p.toNodeId;
   } else to = addNode(d, ctx, p.toFloorId, from, p.zMm);
+  const routeId = addRoute(d, ctx, 'S');
   const id = ctx.ids.next();
   d.routeEdges[id] = {
     id,
     origin: originFor(ctx),
     locked: false,
+    routeId,
     a: p.nodeId,
     b: to,
     laying: 'riser',
@@ -232,4 +260,41 @@ export const removeRouteEdge = defineCommand<{ id: Id }>('route.removeEdge', (d,
 export const removeRouteNode = defineCommand<{ id: Id }>('route.removeNode', (d, p) => {
   nodeOf(d, p.id);
   removeRouteNodeCascade(d, p.id);
+});
+
+/** Přejmenování trasy; označení musí být neprázdné a v projektu jedinečné. */
+export const renameRoute = defineCommand<{ id: Id; label: string }>('route.rename', (d, p, ctx) => {
+  const r = routeOf(d, p.id);
+  const label = p.label.trim();
+  if (!label) throw new CommandError('Označení trasy nesmí být prázdné.');
+  const clash = Object.values(d.routes).find(
+    (x) =>
+      x.id !== p.id && x.label.trim().toLocaleLowerCase('cs') === label.toLocaleLowerCase('cs'),
+  );
+  if (clash) throw new CommandError(`Označení trasy ${label} už existuje.`);
+  r.label = label;
+  touch(r, ctx);
+});
+
+/**
+ * Přeřazení hrany do jiné trasy (spojení tras), nebo do nové (`routeId: null`, rozdělení).
+ * Trasa, které nezůstane žádná hrana, zmizí i s volbou u kabelů.
+ */
+export const setEdgeRoute = defineCommand<{ edgeId: Id; routeId: Id | null }>(
+  'route.setEdgeRoute',
+  (d, p, ctx) => {
+    const e = edgeOf(d, p.edgeId);
+    if (p.routeId !== null) routeOf(d, p.routeId);
+    if (p.routeId === e.routeId) return;
+    const old = e.routeId;
+    e.routeId = p.routeId ?? addRoute(d, ctx, e.laying === 'riser' ? 'S' : 'T');
+    touch(e, ctx);
+    if (!Object.values(d.routeEdges).some((x) => x.routeId === old)) removeRouteCascade(d, old);
+  },
+);
+
+/** Smaže celou trasu (všechny její hrany; osamocené uzly zůstanou pro další kreslení). */
+export const removeRoute = defineCommand<{ id: Id }>('route.remove', (d, p) => {
+  routeOf(d, p.id);
+  removeRouteCascade(d, p.id);
 });

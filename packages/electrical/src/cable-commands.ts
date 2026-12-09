@@ -38,7 +38,7 @@ function ensure(d: D, ctx: CommandContext, deviceId: Id, kind: CableKind): Draft
     deviceId,
     kind,
     cableType: null,
-    waypoints: [],
+    viaRoutes: [],
     free: false,
     frozen: null,
   };
@@ -47,7 +47,7 @@ function ensure(d: D, ctx: CommandContext, deviceId: Id, kind: CableKind): Draft
 
 /** Entita bez rozhodnutí (vše výchozí) zmizí – model drží jen to, co uživatel určil. */
 function tidy(d: D, c: Draft<Cable>): void {
-  if (!c.locked && c.cableType === null && c.waypoints.length === 0 && !c.free && !c.frozen)
+  if (!c.locked && c.cableType === null && c.viaRoutes.length === 0 && !c.free && !c.frozen)
     delete d.cables[c.id];
 }
 
@@ -69,15 +69,18 @@ export const setCableType = defineCommand<CableRef & { cableType: string | null 
   },
 );
 
-export const setCableWaypoints = defineCommand<CableRef & { waypoints: Id[] }>(
-  'cable.setWaypoints',
+/**
+ * Trasy, kterými má kabel vést, v pořadí od prvku (ruční úprava vedení, M4 C7). Stejná trasa
+ * dvakrát za sebou se sloučí; prázdný seznam vrátí automatické vedení.
+ */
+export const setCableRoutes = defineCommand<CableRef & { viaRoutes: Id[] }>(
+  'cable.setRoutes',
   (d, p, ctx) => {
-    for (const w of p.waypoints)
-      if (!d.routeNodes[w]) throw new CommandError(`Uzel trasy ${w} neexistuje.`);
+    for (const r of p.viaRoutes) if (!d.routes[r]) throw new CommandError(`Trasa ${r} neexistuje.`);
     const c = ensure(d, ctx, p.deviceId, p.kind);
     lockedGuard(c);
-    c.waypoints = [...p.waypoints];
-    if (p.waypoints.length) c.free = false;
+    c.viaRoutes = p.viaRoutes.filter((r, i) => r !== p.viaRoutes[i - 1]);
+    if (c.viaRoutes.length) c.free = false;
     tidy(d, c);
   },
 );
@@ -88,7 +91,7 @@ export const setCableFree = defineCommand<CableRef & { free: boolean }>(
     const c = ensure(d, ctx, p.deviceId, p.kind);
     lockedGuard(c);
     c.free = p.free;
-    if (p.free) c.waypoints = [];
+    if (p.free) c.viaRoutes = [];
     tidy(d, c);
   },
 );

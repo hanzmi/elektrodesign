@@ -71,6 +71,7 @@ interface GNode {
 
 interface GEdge {
   id: Id;
+  routeId: Id;
   a: Id;
   b: Id;
   /** null = stoupačka. */
@@ -161,6 +162,7 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
       cross * weights.wallCrossingMm;
     const g: GEdge = {
       id: e.id,
+      routeId: e.routeId,
       a: e.a,
       b: e.b,
       floorId: riser ? null : a.floorId,
@@ -282,18 +284,6 @@ function attaches(g: Graph, end: End): Attach[] {
   return best.sort(byCost).slice(0, ATTACH_CANDIDATES);
 }
 
-/** Začátek nebo konec úseku hledání: bod napojení na hraně, nebo uzel trasy (průchozí bod). */
-type Terminus = { kind: 'attach'; list: Attach[] } | { kind: 'node'; id: Id };
-
-interface Leg {
-  cost: number;
-  /** Body od začátku k cíli (bez koncového prvku). */
-  points: PathPoint[];
-  edgeIds: Id[];
-  pathMm: number;
-  stubMm: number;
-}
-
 interface PathResult {
   points: PathPoint[];
   edgeIds: Id[];
@@ -302,11 +292,11 @@ interface PathResult {
 }
 
 class Heap {
-  private items: { node: Id; cost: number }[] = [];
+  private items: { node: string; cost: number }[] = [];
   get size() {
     return this.items.length;
   }
-  push(node: Id, cost: number) {
+  push(node: string, cost: number) {
     const a = this.items;
     a.push({ node, cost });
     let i = a.length - 1;
@@ -317,7 +307,7 @@ class Heap {
       i = j;
     }
   }
-  pop(): { node: Id; cost: number } {
+  pop(): { node: string; cost: number } {
     const a = this.items;
     const top = a[0]!;
     const last = a.pop()!;
@@ -343,104 +333,119 @@ class Heap {
 
 const nodePoint = (n: GNode): PathPoint => ({ floorId: n.floorId, x: n.x, y: n.y, zMm: n.z });
 
-/** Vstupy do grafu: uzel, cena a jak se k němu došlo ze začátku. */
+/** Vstup do grafu z bodu napojení: uzel, cena a část hrany od bodu napojení k uzlu. */
 interface Entry {
   node: Id;
   cost: number;
   pathMm: number;
   stubMm: number;
-  head: PathPoint[];
+  head: PathPoint;
   edgeIds: Id[];
+  /** Trasa projeté části hrany; null = bod napojení leží v uzlu. */
+  route: Id | null;
 }
 
-function entries(g: Graph, t: Terminus, reverse: boolean): Entry[] {
-  if (t.kind === 'node')
-    return [{ node: t.id, cost: 0, pathMm: 0, stubMm: 0, head: [], edgeIds: [] }];
+function entries(list: Attach[]): Entry[] {
   const out: Entry[] = [];
-  for (const c of t.list) {
+  for (const c of list) {
     for (const [node, frac] of [
       [c.edge.a, c.t],
       [c.edge.b, 1 - c.t],
     ] as const) {
-      const partial = frac * c.edge.len;
+      const used = frac > 1e-9;
       out.push({
         node,
         cost: c.stubCost + frac * c.edge.cost,
-        pathMm: partial,
+        pathMm: frac * c.edge.len,
         stubMm: c.stubLen,
-        head: reverse ? [c.q] : [c.q],
-        edgeIds: frac > 1e-9 ? [c.edge.id] : [],
+        head: c.q,
+        edgeIds: used ? [c.edge.id] : [],
+        route: used ? c.edge.routeId : null,
       });
     }
   }
   return out;
 }
 
-function leg(g: Graph, from: Terminus, to: Terminus): Leg | null {
-  const starts = entries(g, from, false);
-  const ends = entries(g, to, true);
+/**
+ * Stav hledání: uzel a kolik zvolených tras (v pořadí) už kabel projel. Projetí hranou trasy
+ * `via[k]` posune stav na k + 1; cíl platí jen po projetí všech zvolených tras (M4 C7).
+ */
+const advance = (via: readonly Id[], k: number, route: Id | null): number =>
+  k < via.length && route !== null && via[k] === route ? k + 1 : k;
+
+const endKey = (e: End) => [e.floorId, e.x.toFixed(2), e.y.toFixed(2), e.z, e.zoneOk].join(',');
+
+function search(g: Graph, from: End, to: End, via: readonly Id[]): PathResult | null {
+  const startA = attaches(g, from);
+  const endA = attaches(g, to);
+  if (!startA.length || !endA.length) return null;
+  const n = via.length;
+  let best: (PathResult & { cost: number }) | null = null;
+  // oba konce na stejné hraně: přímo po ní
+  for (const a of startA)
+    for (const b of endA) {
+      if (a.edge.id !== b.edge.id) continue;
+      const frac = Math.abs(a.t - b.t);
+      if (advance(via, 0, frac > 1e-9 ? a.edge.routeId : null) !== n) continue;
+      const cost = a.stubCost + b.stubCost + frac * a.edge.cost;
+      if (!best || cost < best.cost - 1e-9)
+        best = {
+          cost,
+          points: [a.q, b.q],
+          edgeIds: frac > 1e-9 ? [a.edge.id] : [],
+          pathMm: frac * a.edge.len,
+          stubMm: a.stubLen + b.stubLen,
+        };
+    }
+  const ends = entries(endA);
   const endBy = new Map<Id, Entry[]>();
   for (const e of ends) endBy.set(e.node, [...(endBy.get(e.node) ?? []), e]);
-  let best: Leg | null = null;
-  // oba konce na stejné hraně: přímo po ní
-  if (from.kind === 'attach' && to.kind === 'attach') {
-    for (const a of from.list)
-      for (const b of to.list) {
-        if (a.edge.id !== b.edge.id) continue;
-        const frac = Math.abs(a.t - b.t);
-        const cost = a.stubCost + b.stubCost + frac * a.edge.cost;
-        if (!best || cost < best.cost - 1e-9)
-          best = {
-            cost,
-            points: [a.q, b.q],
-            edgeIds: frac > 1e-9 ? [a.edge.id] : [],
-            pathMm: frac * a.edge.len,
-            stubMm: a.stubLen + b.stubLen,
-          };
-      }
-  }
-  const dist = new Map<Id, number>();
-  const prev = new Map<Id, { from: Id | null; edge: GEdge | null; start: Entry | null }>();
+  type Prev = { from: string | null; edge: GEdge | null; start: Entry | null };
+  const key = (node: Id, k: number) => `${k}|${node}`;
+  const dist = new Map<string, number>();
+  const prev = new Map<string, Prev>();
+  const at = new Map<string, { node: Id; k: number }>();
   const heap = new Heap();
-  for (const s of starts) {
-    if (!g.nodes.has(s.node)) continue;
-    if (s.cost < (dist.get(s.node) ?? Infinity) - 1e-9) {
-      dist.set(s.node, s.cost);
-      prev.set(s.node, { from: null, edge: null, start: s });
-      heap.push(s.node, s.cost);
-    }
-  }
-  let bestEnd: { node: Id; end: Entry } | null = null;
+  const push = (node: Id, k: number, cost: number, pr: Prev) => {
+    const s = key(node, k);
+    if (cost >= (dist.get(s) ?? Infinity) - 1e-9) return;
+    dist.set(s, cost);
+    prev.set(s, pr);
+    at.set(s, { node, k });
+    heap.push(s, cost);
+  };
+  for (const st of entries(startA))
+    if (g.nodes.has(st.node))
+      push(st.node, advance(via, 0, st.route), st.cost, { from: null, edge: null, start: st });
+  let bestEnd: { state: string; end: Entry } | null = null;
   let bestCost = best?.cost ?? Infinity;
   while (heap.size) {
-    const { node, cost } = heap.pop();
-    if (cost > (dist.get(node) ?? Infinity) + 1e-9) continue;
+    const { node: state, cost } = heap.pop();
+    if (cost > (dist.get(state) ?? Infinity) + 1e-9) continue;
     if (cost >= bestCost) break;
+    const { node, k } = at.get(state)!;
     for (const e of endBy.get(node) ?? []) {
+      if (advance(via, k, e.route) !== n) continue;
       if (cost + e.cost < bestCost - 1e-9) {
         bestCost = cost + e.cost;
-        bestEnd = { node, end: e };
+        bestEnd = { state, end: e };
       }
     }
     for (const e of g.adj.get(node) ?? []) {
       const other = e.a === node ? e.b : e.a;
-      const nc = cost + e.cost;
-      if (nc < (dist.get(other) ?? Infinity) - 1e-9) {
-        dist.set(other, nc);
-        prev.set(other, { from: node, edge: e, start: null });
-        heap.push(other, nc);
-      }
+      push(other, advance(via, k, e.routeId), cost + e.cost, { from: state, edge: e, start: null });
     }
   }
   if (!bestEnd) return best;
   // rekonstrukce
   const nodesRev: Id[] = [];
   const edgesRev: GEdge[] = [];
-  let cur: Id | null = bestEnd.node;
+  let cur: string | null = bestEnd.state;
   let start: Entry | null = null;
   while (cur) {
-    nodesRev.push(cur);
-    const pr: { from: Id | null; edge: GEdge | null; start: Entry | null } = prev.get(cur)!;
+    nodesRev.push(at.get(cur)!.node);
+    const pr: Prev = prev.get(cur)!;
     if (pr.edge) edgesRev.push(pr.edge);
     if (pr.start) start = pr.start;
     cur = pr.from;
@@ -448,48 +453,28 @@ function leg(g: Graph, from: Terminus, to: Terminus): Leg | null {
   const nodes = nodesRev.reverse();
   const viaEdges = edgesRev.reverse();
   const end = bestEnd.end;
-  const points = [...start!.head, ...nodes.map((n) => nodePoint(g.nodes.get(n)!)), ...end.head];
   return {
-    cost: bestCost,
-    points,
+    points: [start!.head, ...nodes.map((x) => nodePoint(g.nodes.get(x)!)), end.head],
     edgeIds: [...start!.edgeIds, ...viaEdges.map((e) => e.id), ...end.edgeIds],
-    pathMm: start!.pathMm + viaEdges.reduce((s, e) => s + e.len, 0) + end.pathMm,
+    pathMm: start!.pathMm + viaEdges.reduce((sum, e) => sum + e.len, 0) + end.pathMm,
     stubMm: start!.stubMm + end.stubMm,
   };
 }
 
-const endKey = (e: End) => [e.floorId, e.x.toFixed(2), e.y.toFixed(2), e.z, e.zoneOk].join(',');
-
-function findPath(g: Graph, from: End, to: End, waypoints: Id[]): PathResult | null {
-  const key = `${endKey(from)}|${endKey(to)}|${waypoints.join(',')}`;
+function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult | null {
+  const key = `${endKey(from)}|${endKey(to)}|${via.join(',')}`;
   if (g.paths.has(key)) return g.paths.get(key)!;
-  const stops: Terminus[] = [
-    { kind: 'attach', list: attaches(g, from) },
-    ...waypoints.filter((w) => g.nodes.has(w)).map((id): Terminus => ({ kind: 'node', id })),
-    { kind: 'attach', list: attaches(g, to) },
-  ];
-  const result: PathResult = { points: [], edgeIds: [], pathMm: 0, stubMm: 0 };
-  let ok = stops.every((s) => s.kind === 'node' || s.list.length > 0);
-  for (let i = 0; ok && i + 1 < stops.length; i++) {
-    const l = leg(g, stops[i]!, stops[i + 1]!);
-    if (!l) {
-      ok = false;
-      break;
-    }
-    const pts = i > 0 && l.points.length && result.points.length ? l.points.slice(1) : l.points;
-    result.points.push(...pts);
-    result.edgeIds.push(...l.edgeIds);
-    result.pathMm += l.pathMm;
-    result.stubMm += l.stubMm;
-  }
-  const out = ok
+  const r = search(g, from, to, via);
+  const out = r
     ? {
-        ...result,
         points: [
           { floorId: from.floorId, x: from.x, y: from.y, zMm: from.z },
-          ...result.points,
+          ...r.points,
           { floorId: to.floorId, x: to.x, y: to.y, zMm: to.z },
         ],
+        edgeIds: r.edgeIds,
+        pathMm: r.pathMm,
+        stubMm: r.stubMm,
       }
     : null;
   g.paths.set(key, out);
@@ -567,7 +552,7 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
       findings,
     };
   }
-  const path = findPath(g, from, to, entity?.waypoints ?? []);
+  const path = findPath(g, from, to, entity?.viaRoutes ?? []);
   if (!path) {
     findings.push('noRoute');
     return {

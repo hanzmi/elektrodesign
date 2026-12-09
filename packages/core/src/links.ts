@@ -74,19 +74,51 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
   for (const p of Object.values(d.panels)) if (p.deviceId === deviceId) removePanelCascade(d, p.id);
 }
 
-/** Smaže hranu trasy; nezamčené kabely ji přestanou používat samy (cesta se počítá živě). */
-export function removeRouteEdgeCascade(d: D, edgeId: Id): void {
-  delete d.routeEdges[edgeId];
+/** Smaže trasu, její hrany a volbu trasy u kabelů. */
+export function removeRouteCascade(d: D, routeId: Id): void {
+  for (const e of Object.values(d.routeEdges)) if (e.routeId === routeId) delete d.routeEdges[e.id];
+  for (const c of Object.values(d.cables)) {
+    if (!c.viaRoutes.includes(routeId)) continue;
+    const rest = c.viaRoutes.filter((r) => r !== routeId);
+    c.viaRoutes = rest.filter((r, i) => r !== rest[i - 1]);
+    // kabel bez dalšího rozhodnutí uživatele entitu nepotřebuje (vedení je zase automatické)
+    if (!c.locked && c.cableType === null && !c.viaRoutes.length && !c.free && !c.frozen)
+      delete d.cables[c.id];
+  }
+  delete d.routes[routeId];
 }
 
 /**
- * Smaže uzel trasy, jeho hrany a průchozí body kabelů přes něj. Zmrazená cesta zamčeného kabelu
- * zůstává (nález „trasa zamčeného kabelu už neexistuje“, M4 §2).
+ * Smaže hranu trasy; nezamčené kabely ji přestanou používat samy (cesta se počítá živě). Trasa bez
+ * hran zmizí i s volbou u kabelů.
+ */
+export function removeRouteEdgeCascade(d: D, edgeId: Id): void {
+  const routeId = d.routeEdges[edgeId]?.routeId;
+  delete d.routeEdges[edgeId];
+  if (routeId && !Object.values(d.routeEdges).some((e) => e.routeId === routeId))
+    removeRouteCascade(d, routeId);
+}
+
+/**
+ * Smaže uzel trasy a jeho hrany. Zmrazená cesta zamčeného kabelu zůstává (nález „trasa zamčeného
+ * kabelu už neexistuje“, M4 §2).
  */
 export function removeRouteNodeCascade(d: D, nodeId: Id): void {
   for (const e of Object.values(d.routeEdges))
     if (e.a === nodeId || e.b === nodeId) removeRouteEdgeCascade(d, e.id);
-  for (const c of Object.values(d.cables))
-    if (c.waypoints.includes(nodeId)) c.waypoints = c.waypoints.filter((w) => w !== nodeId);
   delete d.routeNodes[nodeId];
+}
+
+/** Další volné označení trasy s předponou (T → T3, když existují T1 a T2). */
+export function nextRouteLabel(
+  p: { routes: Record<Id, { label: string }> },
+  prefix: string,
+): string {
+  let max = 0;
+  const re = new RegExp(`^${prefix}([0-9]+)$`);
+  for (const r of Object.values(p.routes)) {
+    const m = re.exec(r.label.trim());
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${prefix}${max + 1}`;
 }
