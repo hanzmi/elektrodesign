@@ -176,15 +176,13 @@
   },
   "underlay": {
     "title": "Podklad",
-    "load": "Nahrát podklad (obrázek nebo PDF)",
     "scale": "Měřítko: {{mm}} mm/px",
     "uncalibrated": "Měřítko zatím nekalibrováno",
     "missing": "chybí soubor podkladu",
     "opacity": "Průhlednost",
     "visible": "Zobrazit podklad",
     "remove": "Odebrat podklad",
-    "scalePdf": "Měřítko: {{mm}} mm/bod",
-    "pdfScale": "Měřítko 1 : {{ratio}} převzato z razítka výkresu."
+    "scalePdf": "Měřítko: {{mm}} mm/bod"
   },
   "calibrate": {
     "hint": "Klikněte na dva body známé vzdálenosti (zadáno {{n}} z 2).",
@@ -250,6 +248,11 @@
     "page": "Stránka",
     "reading": "Načítám výkres…",
     "newProfile": "Nový profil",
+    "zoom": {
+      "label": "Přiblížení náhledu",
+      "fit": "Celý výkres",
+      "hint": "Kolečko myši přibližuje u kurzoru, prostředním či pravým tlačítkem posunete."
+    },
     "cropHint": "Výřez půdorysu změníte tažením myši v náhledu. Zeleně navržené stěny, fialově otvory.",
     "cropSuggest": "Navrhnout výřez",
     "cropWhole": "Celý list",

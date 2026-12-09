@@ -136,4 +136,57 @@ test.describe('import obrázku s rozpoznáním stěn (M6a)', () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
   });
+
+  test('náhled jde přiblížit kolečkem i tlačítky; měření počítá s přiblížením', async ({
+    page,
+  }) => {
+    const dialog = await openImage(page, 'byt.png', flatPng());
+    const canvas = dialog.getByTestId('import-preview');
+    const level = dialog.getByTestId('import-zoom-level');
+    await expect(level).toHaveText('100 %');
+    await expect(dialog.getByTestId('import-zoom-fit')).toBeDisabled();
+
+    // změření 200 px čáry jako 1 m bez přiblížení
+    const line = async () => {
+      const box = (await canvas.boundingBox())!;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(box.x + box.width / 2 - 100, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 100, y, { steps: 5 });
+      await page.mouse.up();
+    };
+    await line();
+    await dialog.getByTestId('import-measure-mm').fill('1000');
+    await dialog.getByTestId('import-measure-apply').click();
+
+    // tlačítka a kolečko
+    await dialog.getByTestId('import-zoom-in').click();
+    await expect(level).toHaveText('150 %');
+    await dialog.getByTestId('import-zoom-out').click();
+    await expect(level).toHaveText('100 %');
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -100);
+    await page.mouse.wheel(0, -100);
+    await expect(level).toHaveText('156 %');
+    await dialog.getByTestId('import-zoom-fit').click();
+    await dialog.getByTestId('import-zoom-in').click();
+    await dialog.getByTestId('import-zoom-in').click();
+    await dialog.getByTestId('import-zoom-in').click();
+    await expect(level).toHaveText('338 %');
+
+    // stejná čára na obrazovce je při 3,375× přiblížení jen 1000 / 3,375 ≈ 296 mm
+    await dialog.getByTestId('import-measure').click();
+    await line();
+    const mm = Number(await dialog.getByTestId('import-measure-mm').inputValue());
+    expect(mm).toBeGreaterThan(280);
+    expect(mm).toBeLessThan(312);
+
+    // posun pravým tlačítkem nepřiblížení nezmění
+    await page.mouse.move(box.x + 200, box.y + 200);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(box.x + 100, box.y + 150, { steps: 4 });
+    await page.mouse.up({ button: 'right' });
+    await expect(level).toHaveText('338 %');
+  });
 });

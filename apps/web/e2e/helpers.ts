@@ -80,3 +80,24 @@ export async function ctrlClickMm(page: Page, xMm: number, yMm: number): Promise
   await clickMm(page, xMm, yMm);
   await page.keyboard.up('Control');
 }
+
+/**
+ * Vloží obrázek jako podklad přes „Importovat půdorys“: v náhledu změří 200 px čáru jako 1 m
+ * a zvolí „jen podklad“.
+ */
+export async function importUnderlay(page: Page, file: string): Promise<void> {
+  await page.getByTestId('import-open').click();
+  const dialog = page.getByTestId('import-dialog');
+  await dialog.getByTestId('import-file').setInputFiles(file);
+  await expect(dialog.getByTestId('import-raster-kernel')).not.toHaveValue('');
+  const box = (await dialog.getByTestId('import-preview').boundingBox())!;
+  await page.mouse.move(box.x + 50, box.y + 50);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 250, box.y + 50, { steps: 5 });
+  await page.mouse.up();
+  await dialog.getByTestId('import-measure-mm').fill('1000');
+  await dialog.getByTestId('import-measure-apply').click();
+  await expect(dialog.getByTestId('import-raster-busy')).toHaveCount(0);
+  await dialog.getByTestId('import-apply-underlay').click();
+  await expect(dialog).toBeHidden();
+}

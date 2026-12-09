@@ -315,4 +315,30 @@ test.describe('import půdorysu z PDF', () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText(/Měřítko: 17\.\d+ mm\/bod/)).toBeVisible();
   });
+
+  test('přiblížený náhled PDF se znovu vykreslí ostře', async ({ page }) => {
+    await page.getByTestId('import-open').click();
+    const dialog = page.getByTestId('import-dialog');
+    await dialog.getByTestId('import-file').setInputFiles({
+      name: 'dum-test.pdf',
+      mimeType: 'application/pdf',
+      buffer: housePdf(),
+    });
+    const canvas = dialog.getByTestId('import-preview');
+    await expect(canvas).toHaveAttribute('data-sharp', 'false');
+    for (let i = 0; i < 5; i++) await dialog.getByTestId('import-zoom-in').click();
+    await expect(dialog.getByTestId('import-zoom-level')).toHaveText('759 %');
+    // po chvíli se viditelný výřez vykreslí v plném rozlišení náhledu
+    await expect(canvas).toHaveAttribute('data-sharp', 'true');
+    if (process.env['ZZ_SHOT']) await canvas.screenshot({ path: process.env['ZZ_SHOT'] });
+    // posun: ostrý výřez se překreslí pro nové místo
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + 300, box.y + 200);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(box.x + 250, box.y + 150, { steps: 3 });
+    await page.mouse.up({ button: 'right' });
+    await expect(canvas).toHaveAttribute('data-sharp', 'true');
+    await dialog.getByTestId('import-zoom-fit').click();
+    await expect(canvas).toHaveAttribute('data-sharp', 'false');
+  });
 });

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { importUnderlay } from './helpers';
 
 test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ page }) => {
   await page.goto('/');
@@ -18,10 +19,8 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
   await expect(page.getByTestId('floors')).toContainText('2. podlaží');
 
   // podklad se uloží do souboru projektu
-  await page
-    .getByTestId('underlay-input')
-    .setInputFiles('../../fixtures/rastr/two-bedroom-kotovany.jpg');
-  await expect(page.getByText('Měřítko zatím nekalibrováno')).toBeVisible();
+  await importUnderlay(page, '../../fixtures/rastr/two-bedroom-kotovany.jpg');
+  await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
@@ -40,7 +39,7 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
   });
   await expect(name).toHaveValue('Rodinný dům');
   await expect(page.getByTestId('floors')).toContainText('2. podlaží');
-  await expect(page.getByText('Měřítko zatím nekalibrováno')).toBeVisible();
+  await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
   await expect(page.getByText('chybí soubor podkladu')).toHaveCount(0);
 });
 
