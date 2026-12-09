@@ -1,6 +1,7 @@
 import type { CatalogItem } from '@ed/catalog';
 import { type CableKind, type Id, type Project, isAssemblyBridge } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
+import { twoOptOpenPath } from '../two-opt';
 
 /**
  * Které kabely v projektu jsou (M4 C4): silový kabel z každého připojení (prvek → předchozí prvek
@@ -65,28 +66,12 @@ export function busChain(p: Project, startId: Id | null, members: Id[]): Id[] {
     order.push(m!);
     cur = pos.get(m!)!;
   }
-  // 2-opt: otočení úseku i..j, pokud zkrátí cestu (začátek je rozvaděč, konec volný)
-  const at = (i: number) => (i < 0 ? (startId ? planPos(p, startId) : null) : pos.get(order[i]!)!);
-  const len = (i: number, j: number) => {
-    const a = at(i);
-    return a ? gap(a, at(j)!) : 0;
-  };
-  let improved = true;
-  let guard = 0;
-  while (improved && guard++ < 50) {
-    improved = false;
-    for (let i = 0; i < order.length - 1; i++) {
-      for (let j = i + 1; j < order.length; j++) {
-        const before = len(i - 1, i) + (j + 1 < order.length ? len(j, j + 1) : 0);
-        const after = len(i - 1, j) + (j + 1 < order.length ? len(i, j + 1) : 0);
-        if (after < before - 1e-6) {
-          order.splice(i, j - i + 1, ...order.slice(i, j + 1).reverse());
-          improved = true;
-        }
-      }
-    }
-  }
-  return order;
+  // 2-opt: začátek je rozvaděč, konec volný
+  const start = startId ? planPos(p, startId) : null;
+  return twoOptOpenPath(order, (a, b) => {
+    const from = a === null ? start : pos.get(a)!;
+    return from ? gap(from, pos.get(b)!) : 0;
+  });
 }
 
 export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
