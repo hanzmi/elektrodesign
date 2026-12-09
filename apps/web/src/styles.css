@@ -301,6 +301,16 @@ footer {
   width: 100%;
   max-width: 100%;
 }
+.import-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+.import-zoom button {
+  min-width: 2.2em;
+}
 .import-side {
   display: flex;
   flex-direction: column;

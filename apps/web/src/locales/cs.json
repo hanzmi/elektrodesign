@@ -248,6 +248,11 @@
     "page": "Stránka",
     "reading": "Načítám výkres…",
     "newProfile": "Nový profil",
+    "zoom": {
+      "label": "Přiblížení náhledu",
+      "fit": "Celý výkres",
+      "hint": "Kolečko myši přibližuje u kurzoru, prostředním či pravým tlačítkem posunete."
+    },
     "cropHint": "Výřez půdorysu změníte tažením myši v náhledu. Zeleně navržené stěny, fialově otvory.",
     "cropSuggest": "Navrhnout výřez",
     "cropWhole": "Celý list",

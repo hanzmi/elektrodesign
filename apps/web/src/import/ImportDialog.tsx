@@ -49,6 +49,37 @@ import { type RasterInfo, analyzeRaster, isLatestRaster } from './raster';
 const PREVIEW_W = 900;
 /** Dosah přichycení konce měřicí čáry ke koncům čar výkresu (px náhledu). */
 const SNAP_PX = 8;
+/** Největší přiblížení náhledu importu. */
+const MAX_ZOOM = 40;
+
+/** Pohled náhledu: přiblížení s a posun (tx, ty) v pixelech plátna. */
+interface PreviewView {
+  s: number;
+  tx: number;
+  ty: number;
+}
+
+/** Přiblížení kolem bodu (cx, cy) plátna; obsah nesmí odjet mimo plátno. */
+export function zoomPreview(
+  v: PreviewView,
+  factor: number,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+): PreviewView {
+  const s = Math.min(MAX_ZOOM, Math.max(1, v.s * factor));
+  const f = s / v.s;
+  return clampPreview({ s, tx: cx - (cx - v.tx) * f, ty: cy - (cy - v.ty) * f }, w, h);
+}
+
+export function clampPreview(v: PreviewView, w: number, h: number): PreviewView {
+  return {
+    s: v.s,
+    tx: Math.min(0, Math.max(w * (1 - v.s), v.tx)),
+    ty: Math.min(0, Math.max(h * (1 - v.s), v.ty)),
+  };
+}
 /** Kolik nejčastějších stylů průvodce ukáže k třídění. */
 const MAX_STYLES = 40;
 /** Měřítko pro návrh stylů, když se v razítku nenajde (nejčastější u půdorysů RD). */
@@ -1144,9 +1175,30 @@ function Preview(props: {
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const [live, setLive] = useState<CropPt | null>(null);
   const [liveLine, setLiveLine] = useState<Segment | null>(null);
+  const { t } = useTranslation();
   const { page, rendered } = props.loaded;
   const k = PREVIEW_W / page.widthPt; // px náhledu na bod
   const height = Math.round(page.heightPt * k);
+  // přiblížení kolečkem, posun prostředním či pravým tlačítkem
+  const [view, setView] = useState<PreviewView>({ s: 1, tx: 0, ty: 0 });
+  const pan = useRef<{ x: number; y: number; v: PreviewView } | null>(null);
+  useEffect(() => setView({ s: 1, tx: 0, ty: 0 }), [page]);
+  const zoomBy = (factor: number, cx = PREVIEW_W / 2, cy = height / 2) =>
+    setView((v) => zoomPreview(v, factor, cx, cy, PREVIEW_W, height));
+  // kolečko musí jít zastavit (preventDefault), React ho registruje pasivně
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = c.getBoundingClientRect();
+      const cx = ((e.clientX - r.left) / r.width) * c.width;
+      const cy = ((e.clientY - r.top) / r.height) * c.height;
+      setView((v) => zoomPreview(v, e.deltaY < 0 ? 1.25 : 1 / 1.25, cx, cy, c.width, c.height));
+    };
+    c.addEventListener('wheel', onWheel, { passive: false });
+    return () => c.removeEventListener('wheel', onWheel);
+  }, []);
   /** Maska jako průsvitný obrázek (oranžové stěny), překreslí se jen s novou maskou. */
   const maskImage = useMemo(() => {
     const m = props.mask;
@@ -1172,12 +1224,17 @@ function Preview(props: {
     const c = ref.current;
     const ctx = c?.getContext('2d');
     if (!c || !ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, c.width, c.height);
+    // vše se kreslí v souřadnicích celého náhledu; tloušťky čar dělí přiblížení
+    const z = view.s;
+    ctx.setTransform(z, 0, 0, z, view.tx, view.ty);
+    ctx.imageSmoothingEnabled = z < 4;
     ctx.drawImage(rendered.canvas, 0, 0, c.width, c.height);
     if (maskImage) ctx.drawImage(maskImage, 0, 0, c.width, c.height);
     if (props.highlightKey) {
       ctx.strokeStyle = '#ff7a00';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2 / z;
       for (const p of page.paths) {
         if (styleKey(p.style) !== props.highlightKey) continue;
         ctx.beginPath();
@@ -1193,7 +1250,7 @@ function Preview(props: {
       const toPx = (p: { x: number; y: number }) =>
         [(p.x / mmPerPt) * k, (p.y / mmPerPt) * k] as const;
       ctx.strokeStyle = '#12a150';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2 / z;
       for (const w of proposal.walls.walls) {
         const [ax, ay] = toPx(proposal.walls.nodes[w.start]!);
         const [bx, by] = toPx(proposal.walls.nodes[w.end]!);
@@ -1203,7 +1260,7 @@ function Preview(props: {
         ctx.stroke();
       }
       ctx.strokeStyle = '#c026d3';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4 / z;
       for (const o of proposal.openings) {
         const w = proposal.walls.walls[o.wall]!;
         const s = proposal.walls.nodes[w.start]!;
@@ -1222,8 +1279,8 @@ function Preview(props: {
     const crop = live ?? props.crop;
     if (crop) {
       ctx.strokeStyle = '#2563eb';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 1.5 / z;
+      ctx.setLineDash([6 / z, 4 / z]);
       ctx.strokeRect(crop.x0 * k, crop.y0 * k, (crop.x1 - crop.x0) * k, (crop.y1 - crop.y0) * k);
       ctx.setLineDash([]);
     }
@@ -1231,31 +1288,39 @@ function Preview(props: {
     if (line) {
       ctx.strokeStyle = '#dc2626';
       ctx.fillStyle = '#dc2626';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2 / z;
       ctx.beginPath();
       ctx.moveTo(line.a.x * k, line.a.y * k);
       ctx.lineTo(line.b.x * k, line.b.y * k);
       ctx.stroke();
       for (const q of [line.a, line.b]) {
         ctx.beginPath();
-        ctx.arc(q.x * k, q.y * k, 3.5, 0, 2 * Math.PI);
+        ctx.arc(q.x * k, q.y * k, 3.5 / z, 0, 2 * Math.PI);
         ctx.fill();
       }
     }
-  }, [rendered, page, k, props, live, liveLine, maskImage]);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }, [rendered, page, k, props, live, liveLine, maskImage, view]);
 
-  const toPt = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  /** Bod plátna v pixelech (bez přiblížení). */
+  const canvasPx = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     return {
-      x: ((e.clientX - r.left) / r.width) * page.widthPt,
-      y: ((e.clientY - r.top) / r.height) * page.heightPt,
+      x: ((e.clientX - r.left) / r.width) * PREVIEW_W,
+      y: ((e.clientY - r.top) / r.height) * height,
     };
   };
+  const toPt = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const c = canvasPx(e);
+    return { x: (c.x - view.tx) / view.s / k, y: (c.y - view.ty) / view.s / k };
+  };
+  /** Kolik pixelů obrazovky připadá na bod výkresu (s přiblížením). */
+  const screenPerPt = (e: React.MouseEvent<HTMLCanvasElement>) =>
+    (e.currentTarget.getBoundingClientRect().width / page.widthPt) * view.s;
   /** Bod měřicí čáry: přichycení ke koncům čar výkresu, se Shiftem vodorovně či svisle. */
   const measurePt = (e: React.MouseEvent<HTMLCanvasElement>, from?: { x: number; y: number }) => {
     const p = toPt(e);
-    const r = e.currentTarget.getBoundingClientRect();
-    const reach = SNAP_PX / (r.width / page.widthPt);
+    const reach = SNAP_PX / screenPerPt(e);
     if (from && e.shiftKey) {
       return Math.abs(p.x - from.x) >= Math.abs(p.y - from.y)
         ? { x: p.x, y: from.y }
@@ -1271,40 +1336,84 @@ function Preview(props: {
   });
 
   return (
-    <canvas
-      ref={ref}
-      width={PREVIEW_W}
-      height={height}
-      data-testid="import-preview"
-      className="import-canvas"
-      data-mode={props.mode}
-      onMouseDown={(e) => {
-        if (props.mode === 'sample') return props.onSample(toPt(e));
-        setDrag(props.mode === 'measure' ? measurePt(e) : toPt(e));
-      }}
-      onMouseMove={(e) => {
-        if (!drag) return;
-        if (props.mode === 'measure') setLiveLine({ a: drag, b: measurePt(e, drag) });
-        else setLive(rect(drag, toPt(e)));
-      }}
-      onMouseUp={(e) => {
-        if (!drag) return;
-        if (props.mode === 'measure') {
-          const line = { a: drag, b: measurePt(e, drag) };
+    <>
+      <canvas
+        ref={ref}
+        width={PREVIEW_W}
+        height={height}
+        data-testid="import-preview"
+        className="import-canvas"
+        data-mode={props.mode}
+        data-zoom={view.s.toFixed(2)}
+        onContextMenu={(e) => e.preventDefault()}
+        onMouseDown={(e) => {
+          if (e.button === 1 || e.button === 2) {
+            e.preventDefault();
+            pan.current = { ...canvasPx(e), v: view };
+            return;
+          }
+          if (e.button !== 0) return;
+          if (props.mode === 'sample') return props.onSample(toPt(e));
+          setDrag(props.mode === 'measure' ? measurePt(e) : toPt(e));
+        }}
+        onMouseMove={(e) => {
+          if (pan.current) {
+            const c = canvasPx(e);
+            const { x, y, v } = pan.current;
+            setView(
+              clampPreview({ s: v.s, tx: v.tx + c.x - x, ty: v.ty + c.y - y }, PREVIEW_W, height),
+            );
+            return;
+          }
+          if (!drag) return;
+          if (props.mode === 'measure') setLiveLine({ a: drag, b: measurePt(e, drag) });
+          else setLive(rect(drag, toPt(e)));
+        }}
+        onMouseUp={(e) => {
+          if (pan.current) {
+            pan.current = null;
+            return;
+          }
+          if (!drag) return;
+          if (props.mode === 'measure') {
+            const line = { a: drag, b: measurePt(e, drag) };
+            setDrag(null);
+            setLiveLine(null);
+            // krátké kliknutí čáru nevytvoří
+            if (Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y) * screenPerPt(e) > 5)
+              props.onMeasure(line);
+            return;
+          }
+          const c = rect(drag, toPt(e));
           setDrag(null);
-          setLiveLine(null);
-          const r = e.currentTarget.getBoundingClientRect();
-          // krátké kliknutí čáru nevytvoří
-          if (Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y) * (r.width / page.widthPt) > 5)
-            props.onMeasure(line);
-          return;
-        }
-        const c = rect(drag, toPt(e));
-        setDrag(null);
-        setLive(null);
-        // kliknutí bez tažení výřez nemění
-        if (c.x1 - c.x0 > 5 && c.y1 - c.y0 > 5) props.onCrop(c);
-      }}
-    />
+          setLive(null);
+          // kliknutí bez tažení výřez nemění
+          if (c.x1 - c.x0 > 5 && c.y1 - c.y0 > 5) props.onCrop(c);
+        }}
+        onMouseLeave={() => {
+          pan.current = null;
+        }}
+      />
+      <div className="import-zoom" role="group" aria-label={t('import.zoom.label')}>
+        <button type="button" data-testid="import-zoom-in" onClick={() => zoomBy(1.5)}>
+          +
+        </button>
+        <button type="button" data-testid="import-zoom-out" onClick={() => zoomBy(1 / 1.5)}>
+          −
+        </button>
+        <button
+          type="button"
+          data-testid="import-zoom-fit"
+          disabled={view.s === 1}
+          onClick={() => setView({ s: 1, tx: 0, ty: 0 })}
+        >
+          {t('import.zoom.fit')}
+        </button>
+        <span className="meta" data-testid="import-zoom-level">
+          {Math.round(view.s * 100)} %
+        </span>
+        <span className="meta">{t('import.zoom.hint')}</span>
+      </div>
+    </>
   );
 }
