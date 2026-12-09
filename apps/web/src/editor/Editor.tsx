@@ -90,7 +90,7 @@ import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
 import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
-import { DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
+import { DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { type Selection, type Tool, useProjectStore, userCtx } from '../store';
 import {
   type DeviceView,
@@ -382,6 +382,44 @@ export function Editor(props: {
     }
     dispatch(placeDevice(place));
     noteSeries(join);
+  };
+
+  /**
+   * Náhled prvku tak, jak bude ve výkresu (značka, přichycení ke stěně, rámeček) – pro nástroj
+   * Prvek i pro přetahování z katalogu.
+   */
+  const ghostAt = (local: Point, code: string | null, noJoin: boolean): DeviceView[] | null => {
+    const item = code ? byCode.get(code) : undefined;
+    if (!floorId || !item) return null;
+    const prop = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
+    if (!prop.ok) return null;
+    const device = {
+      id: GHOST_ID,
+      origin: 'manual' as const,
+      locked: false,
+      floorId,
+      catalogCode: item.code,
+      placement: prop.placement,
+      mounting: prop.mounting,
+      heightMm: prop.heightMm,
+      label: '',
+      confidence: null,
+      reason: null,
+      review: null,
+    };
+    let pv: Project = { ...project, devices: { ...project.devices, [GHOST_ID]: device } };
+    const join = noJoin ? null : frameJoinAt(item, prop.placement);
+    if (isOk(join)) {
+      try {
+        pv = execute(pv, joinCommand(GHOST_ID, join), GHOST_CTX).state;
+      } catch {
+        // plný rámeček: náhled samostatného prvku, chybu ukáže až vložení
+      }
+    }
+    const views = floorDeviceViews(pv, floorId, byCode);
+    const g = views.find((v) => v.device.id === GHOST_ID);
+    const frameId = g?.frame?.assembly.id;
+    return g ? (frameId ? views.filter((v) => v.frame?.assembly.id === frameId) : [g]) : null;
   };
 
   /**
@@ -729,41 +767,7 @@ export function Editor(props: {
     setSnap(s);
     setCursor(s.point);
     if (tool === 'device' && floorId) {
-      const item = settings.deviceCode ? byCode.get(settings.deviceCode) : undefined;
-      const prop = item
-        ? proposeDevicePlacement(project, floorId, item, ptr.local, deviceTolMm)
-        : null;
-      if (item && prop?.ok) {
-        const device = {
-          id: GHOST_ID,
-          origin: 'manual' as const,
-          locked: false,
-          floorId,
-          catalogCode: item.code,
-          placement: prop.placement,
-          mounting: prop.mounting,
-          heightMm: prop.heightMm,
-          label: '',
-          confidence: null,
-          reason: null,
-          review: null,
-        };
-        let pv: Project = { ...project, devices: { ...project.devices, [GHOST_ID]: device } };
-        const join = e?.evt.altKey ? null : frameJoinAt(item, prop.placement);
-        if (isOk(join)) {
-          try {
-            pv = execute(pv, joinCommand(GHOST_ID, join), GHOST_CTX).state;
-          } catch {
-            // plný rámeček: náhled samostatného prvku, chybu ukáže až vložení
-          }
-        }
-        const views = floorDeviceViews(pv, floorId, byCode);
-        const g = views.find((v) => v.device.id === GHOST_ID);
-        const frameId = g?.frame?.assembly.id;
-        setGhost(
-          g ? (frameId ? views.filter((v) => v.frame?.assembly.id === frameId) : [g]) : null,
-        );
-      } else setGhost(null);
+      setGhost(ghostAt(ptr.local, settings.deviceCode, e?.evt.altKey ?? false));
     } else if (ghost) setGhost(null);
   };
 
@@ -944,12 +948,22 @@ export function Editor(props: {
       data-scale={view.scale}
       data-ox={view.x}
       data-oy={view.y}
+      data-ghost={ghost?.length ?? 0}
       onContextMenu={(e) => e.preventDefault()}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) e.preventDefault();
+        if (!e.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) return;
+        e.preventDefault();
+        // během tažení prohlížeč data nevydá; kód drží katalog od začátku tažení
+        stageRef.current?.setPointersPositions(e.nativeEvent);
+        const ptr = pointer();
+        setGhost(ptr ? ghostAt(ptr.local, catalogDrag.code, e.altKey) : null);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setGhost(null);
       }}
       onDrop={(e) => {
         const code = e.dataTransfer.getData(DEVICE_DRAG_TYPE);
+        setGhost(null);
         if (!code) return;
         e.preventDefault();
         stageRef.current?.setPointersPositions(e.nativeEvent);
@@ -1285,23 +1299,21 @@ export function Editor(props: {
                   />
                 );
               })}
-            {tool === 'device' &&
-              ghost?.map((g) => (
-                <DeviceShape
-                  key={g.device.id}
-                  view={g}
-                  selected={false}
-                  px={px}
-                  showLabel={false}
-                  heightText={null}
-                  draggable={false}
-                  ghost
-                  onClick={() => undefined}
-                  onDragEnd={() => undefined}
-                />
-              ))}
-            {tool === 'device' &&
-              ghost?.[0]?.frame &&
+            {ghost?.map((g) => (
+              <DeviceShape
+                key={g.device.id}
+                view={g}
+                selected={false}
+                px={px}
+                showLabel={false}
+                heightText={null}
+                draggable={false}
+                ghost
+                onClick={() => undefined}
+                onDragEnd={() => undefined}
+              />
+            ))}
+            {ghost?.[0]?.frame &&
               (() => {
                 const a = ghost[0].frame.assembly;
                 const base = resolvePlacement(project, a.placement);

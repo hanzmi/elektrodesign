@@ -19,7 +19,7 @@ import {
 import { type ChangeEvent, type ReactElement, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveCatalogLibrary } from '../autosave';
-import { BLIND_MOTOR_CODE, DEVICE_DRAG_TYPE, useCatalog } from '../catalog';
+import { BLIND_MOTOR_CODE, DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { autoCtx, useProjectStore } from '../store';
 import { Panel } from './Panel';
 
@@ -161,6 +161,13 @@ export function CatalogPanel() {
               onDragStart={(e) => {
                 e.dataTransfer.setData(DEVICE_DRAG_TYPE, i.code);
                 e.dataTransfer.effectAllowed = 'copy';
+                catalogDrag.code = i.code;
+                // místo celé dlaždice táhneme jen ikonu; v půdorysu se ukáže skutečná značka
+                const icon = e.currentTarget.querySelector('.catalog-icon');
+                if (icon) e.dataTransfer.setDragImage(icon, 18, 18);
+              }}
+              onDragEnd={() => {
+                catalogDrag.code = null;
               }}
               onClick={() => pick(i)}
               title={[i.manufacturer, i.series, i.orderCode].filter(Boolean).join(' · ')}

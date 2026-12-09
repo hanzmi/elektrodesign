@@ -27,3 +27,6 @@ export const BLIND_MOTOR_CODE = 'GEN-ZAL-MOTOR';
 
 /** Typ dat při přetažení položky katalogu do půdorysu. */
 export const DEVICE_DRAG_TYPE = 'application/x-ed-catalog-code';
+
+/** Kód položky, která se právě táhne z katalogu (dataTransfer ho během tažení neprozradí). */
+export const catalogDrag: { code: string | null } = { code: null };
