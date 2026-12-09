@@ -721,7 +721,7 @@
   "cable": {
     "selected": "Vodič – {{what}}",
     "selectedBus": "Sběrnice KNX – {{what}}",
-    "bendHint": "Posunutím kuličky uprostřed úseku vodič zalomíte; vznikne nový bod a další kuličky. Bod jde táhnout, dvojklik ho odebere. Další klik na vodič vybere trasu pod ním.",
+    "bendHint": "Posunutím kuličky uprostřed úseku vodič zalomíte; vznikne nový bod a další kuličky. Tažením za úsek ho posunete kolmo (vodorovný svisle, svislý vodorovně). Bod jde táhnout, dvojklik ho odebere. Magnet srovnává na pravý úhel, Alt ho vypne. Další klik na vodič vybere trasu pod ním.",
     "bends_one": "{{count}} bod zalomení",
     "bends_few": "{{count}} body zalomení",
     "bends_other": "{{count}} bodů zalomení",

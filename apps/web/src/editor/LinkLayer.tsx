@@ -9,6 +9,7 @@ import {
   traceToPanel,
 } from '@ed/electrical';
 import { Circle, Group, Line, Text } from 'react-konva';
+import { shiftSegment } from '@ed/geometry';
 import { BendHandles } from './BendHandles';
 import type { LinkLayer as Layer } from '../store';
 import { type DeviceView, SYMBOL_MM, labelAnchor, symbolCenter } from './DeviceLayer';
@@ -241,18 +242,21 @@ export function LinkLayer(props: {
     }
     const sameFloor = sc.points.every((pt) => pt.floorId === props.floorId);
     if (pts.length >= 2 && sameFloor) {
-      const inner = pts.slice(1, -1).map((q) => ({ x: q.x, y: q.y }));
+      const xy = pts.map((q) => ({ x: q.x, y: q.y }));
+      const inner = xy.slice(1, -1);
       const onBend = props.onBend;
       handles = (
         <BendHandles
-          points={pts.map((q) => ({ x: q.x, y: q.y }))}
+          points={xy}
           editable={() => sc.status === 'free'}
           radius={Math.max(px(6), w * 1.2)}
           color={HIGHLIGHT}
           snap={props.snap ?? (() => null)}
           name="cable-bend"
           onClick={() => props.onSelectCable?.(sc.deviceId, sc.kind)}
+          magnet={px(10)}
           onSplit={(i, at) => onBend(sc, [...inner.slice(0, i), at, ...inner.slice(i)])}
+          onShift={(i, by) => onBend(sc, shiftSegment(xy, i, by).slice(1, -1))}
           onMove={(i, at) =>
             onBend(
               sc,

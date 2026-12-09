@@ -267,6 +267,7 @@ export function RouteBendHandles(props: {
               color={SELECTED}
               snap={props.snap}
               name="route-bend"
+              magnet={px(10)}
               onSplit={(_, at) => props.onEdgeSplit(e.id, at)}
             />
           );
