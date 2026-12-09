@@ -102,6 +102,8 @@ test.describe('návrh zapojení (M3b)', () => {
     await page.getByTestId('view-knx').click();
     await expect(page.getByTestId('knx-line')).toContainText('Linie 1.1');
     await expect(page.getByTestId('knx-line')).toContainText('1.1.1');
+    await expect(page.getByTestId('knx-lengths')).toContainText('(max. 1000)');
+    await expect(page.getByTestId('knx-lengths')).toContainText('mezi zařízeními');
     await expect(page.getByTestId('knx-line')).toContainText('Není zadaný proud zdroje');
     await page.getByTestId('knx-supply').fill('640');
     await page.getByTestId('knx-supply').press('Enter');

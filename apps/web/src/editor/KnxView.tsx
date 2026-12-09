@@ -5,6 +5,7 @@ import {
   type GroupAddressScheme,
 } from '@ed/core';
 import {
+  busLineLengths,
   busLineReport,
   groupAddressCsv,
   parseGroupAddress,
@@ -21,6 +22,7 @@ import { downloadBytes } from '../file';
 import { useProjectStore } from '../store';
 import { deviceCaption } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
+import { metres, useCables, useRoutingOptions } from './routing';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 
 /**
@@ -36,6 +38,12 @@ export function KnxView() {
   const report = useMemo(
     () => busLineReport(p, { itemOf: (c) => byCode.get(c) ?? null, profile }),
     [p, byCode, profile],
+  );
+  const cables = useCables();
+  const routingOpts = useRoutingOptions();
+  const lengths = useMemo(
+    () => new Map(busLineLengths(p, routingOpts, cables.list).map((l) => [l.lineId, l])),
+    [p, routingOpts, cables],
   );
   const memberText = (ref: BusMemberRef) => {
     if (ref.kind === 'device') return deviceCaption(p, ref.deviceId, byCode, labels);
@@ -58,6 +66,7 @@ export function KnxView() {
         {report.length === 0 && <p className="hint">{t('knx.empty')}</p>}
         {report.map((r) => {
           const line = p.busLines[r.lineId]!;
+          const len = lengths.get(r.lineId);
           return (
             <div className="knx-line" key={r.lineId} data-testid="knx-line">
               <h4>{t('knx.line', { address: r.address })}</h4>
@@ -86,11 +95,36 @@ export function KnxView() {
                   supply: r.supplyMa === null ? t('knx.supplyNone') : `${r.supplyMa} mA`,
                 })}
               </p>
-              {r.issues.length > 0 && (
+              {len && (
+                <p className="meta" data-testid="knx-lengths">
+                  {t('knx.lengths', {
+                    total: metres(len.totalMm),
+                    totalMax: len.limits.segmentMaxM ?? '?',
+                    supply: len.supplyMaxMm === null ? '?' : metres(len.supplyMaxMm),
+                    supplyMax: len.limits.supplyToDeviceMaxM ?? '?',
+                    device: len.deviceMaxMm === null ? '?' : metres(len.deviceMaxMm),
+                    deviceMax: len.limits.deviceToDeviceMaxM ?? '?',
+                  })}
+                </p>
+              )}
+              {r.issues.length + (len?.issues.length ?? 0) > 0 && (
                 <ul className="proposal-warnings">
                   {r.issues.map((i) => (
                     <li key={i} data-code={i}>
                       {t(`knx.issue.${i}`, { count: r.unknownCurrent })}
+                    </li>
+                  ))}
+                  {len?.issues.map((i) => (
+                    <li key={i} data-code={i}>
+                      {t(`knx.issue.${i}`, {
+                        count: len.unrouted,
+                        max:
+                          i === 'segmentTooLong'
+                            ? len.limits.segmentMaxM
+                            : i === 'supplyTooFar'
+                              ? len.limits.supplyToDeviceMaxM
+                              : len.limits.deviceToDeviceMaxM,
+                      })}
                     </li>
                   ))}
                 </ul>
