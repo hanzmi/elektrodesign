@@ -124,6 +124,9 @@ interface ProjectStore {
   setPick: (pick: Pick) => void;
   /** Hlavní pohled: půdorys, topologie propojení (M3a), nebo KNX linie a adresy (M3b). */
   mainView: MainView;
+  /** Rozvaděč zobrazený v pohledu Rozvaděč (M5). */
+  panelViewId: Id | null;
+  setPanelViewId: (id: Id | null) => void;
   setMainView: (v: MainView) => void;
   /** Otevřený návrh zapojení s náhledem (M3b); změna projektu ho zahodí. */
   proposal: Proposal | null;
@@ -136,7 +139,7 @@ interface ProjectStore {
   setImportOpen: (open: boolean) => void;
 }
 
-export type MainView = 'plan' | 'topology' | 'knx' | 'cables';
+export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {
   const p = history.state;
@@ -223,6 +226,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     pick: null,
     setPick: (pick) => set({ pick }),
     mainView: 'plan',
+    panelViewId: null,
+    setPanelViewId: (panelViewId) => set({ panelViewId }),
     setMainView: (mainView) => set({ mainView, pick: null }),
     proposal: null,
     setProposal: (proposal) => set({ proposal }),

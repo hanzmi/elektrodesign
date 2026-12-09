@@ -185,6 +185,8 @@ export interface PanelDeviceFields {
   channels?: number | null;
   supplyId?: Id | null;
   busCurrentMa?: number | null;
+  /** Šířka v modulech (TE); null = výchozí podle druhu a pólů. */
+  modules?: number | null;
 }
 
 function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void {
@@ -206,6 +208,7 @@ function applyFields(d: D, pd: Draft<PanelDevice>, f: PanelDeviceFields): void {
   nn(f.ratedCurrentA, 'Jmenovitý proud');
   nn(f.residualMa, 'Reziduální proud');
   nn(f.busCurrentMa, 'Odběr ze sběrnice');
+  nn(f.modules, 'Šířka v modulech');
   if (f.poles !== undefined && f.poles !== null && !(Number.isInteger(f.poles) && f.poles > 0))
     throw new CommandError('Počet pólů musí být kladné celé číslo.');
   if (f.channels !== undefined && f.channels !== null) {

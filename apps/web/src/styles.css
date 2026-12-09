@@ -1719,3 +1719,99 @@ button.linklike.ctl {
   border-radius: var(--borderRadiusMedium);
   object-fit: contain;
 }
+
+/* Pohled Rozvaděč (M5a) */
+.panel-view {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  background: var(--colorNeutralBackground2, #fcfcfd);
+}
+.panel-view > .hint {
+  padding: 16px 20px;
+}
+.panel-view-side {
+  width: 280px;
+  flex-shrink: 0;
+  overflow: auto;
+  padding: 12px 14px;
+  border-right: 1px solid var(--colorNeutralStroke2, #e5e7eb);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--colorNeutralBackground1, #fff);
+}
+.panel-view-side fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.panel-view-main {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 20px;
+}
+.panel-issues {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  color: #b45309;
+}
+.panel-front {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  user-select: none;
+  touch-action: none;
+}
+.pf-box {
+  fill: #fff;
+  stroke: #94a3b8;
+  stroke-width: 2;
+}
+.pf-rail {
+  fill: #cbd5e1;
+}
+.pf-free {
+  fill: transparent;
+  stroke: #e2e8f0;
+  stroke-dasharray: 3 3;
+  cursor: pointer;
+}
+.pf-free:hover {
+  fill: #f1f5f9;
+}
+.pf-dev {
+  cursor: grab;
+}
+.pf-dev > rect:first-child {
+  stroke: #64748b;
+  stroke-width: 1;
+}
+.pf-dev.manual > rect:first-child {
+  stroke-dasharray: 4 2;
+}
+.pf-dev.selected > rect:first-child {
+  stroke: #2563eb;
+  stroke-width: 2.5;
+}
+.pf-face {
+  fill: rgba(255, 255, 255, 0.7);
+  stroke: #94a3b8;
+}
+.pf-label,
+.pf-meta {
+  text-anchor: middle;
+  font-size: 11px;
+  fill: #0f172a;
+  pointer-events: none;
+}
+.pf-label {
+  font-weight: 600;
+}
+.pf-meta {
+  fill: #475569;
+}
+.panel-unplaced .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}

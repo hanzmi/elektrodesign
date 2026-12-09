@@ -585,6 +585,42 @@
     "allFloors": "všechna podlaží",
     "phaseLoad": "Obvody na fázích"
   },
+  "panelView": {
+    "none": "V projektu zatím není rozvaděč. Vložte z katalogu prvek Rozvaděč a ve vlastnostech ho vytvořte.",
+    "panel": "Rozvaděč",
+    "layout": "Rozložit automaticky",
+    "layoutReset": "Rozložit znovu i ručně umístěné",
+    "enclosure": "Skříň",
+    "rows": "Počet řad",
+    "modulesPerRow": "Modulů na řadu (TE)",
+    "mounting": "Montáž",
+    "mountingNone": "—",
+    "mounting_flush": "zapuštěná",
+    "mounting_surface": "na omítku",
+    "reservePct": "Rezerva modulů (%)",
+    "manufacturer": "Výrobce",
+    "type": "Typ skříně",
+    "feed": "Napájen z vývodu",
+    "feedNone": "— hlavní rozvaděč (bez přívodu) —",
+    "usage": "Obsazeno {{used}} z {{total}} TE · volno {{free}}",
+    "usageNoEnclosure": "Skříň není zadaná – „Rozložit automaticky“ navrhne nejmenší typickou ({{rows}} × {{perRow}} TE).",
+    "unplaced": "Nerozmístěné přístroje",
+    "unplacedHint": "Vyberte přístroj a klikněte na volné místo na liště, nebo použijte Rozložit automaticky.",
+    "issue_noSpace": "Nevejde se {{missing}} TE.",
+    "issue_noSpaceSuggest": "Nevejde se {{missing}} TE – navrhuji skříň {{rows}} × {{perRow}} TE.",
+    "useSuggested": "Použít navrženou skříň",
+    "issue_groupSplit": "Skupina {{label}} je delší než řada a je rozdělená.",
+    "issue_pinnedOutside": "{{label}} je ručně umístěný mimo skříň nebo přes jiný přístroj.",
+    "issue_reserveShort": "Volných modulů je {{free}}, požadovaná rezerva {{required}}.",
+    "device": "Přístroj {{label}}",
+    "modules": "Šířka (TE)",
+    "modulesDefault": "výchozí {{n}}",
+    "position": "Řada {{row}}, modul {{index}}",
+    "manual": "ručně umístěno",
+    "unpin": "Vrátit automatickému rozložení",
+    "open": "Otevřít v pohledu Rozvaděč",
+    "addMore": "Přidat další přístroj"
+  },
   "panelDevice": {
     "kind": {
       "rcd": "Chránič",
@@ -627,7 +663,8 @@
     "plan": "Výkres",
     "topology": "Topologie",
     "knx": "KNX",
-    "cables": "Kabely"
+    "cables": "Kabely",
+    "panel": "Rozvaděč"
   },
   "topology": {
     "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",

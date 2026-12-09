@@ -259,7 +259,7 @@ function RouteGallery() {
   );
 }
 
-const MAIN_VIEWS: MainView[] = ['plan', 'topology', 'knx', 'cables'];
+const MAIN_VIEWS: MainView[] = ['plan', 'topology', 'knx', 'cables', 'panel'];
 
 /** Přepínač pohledu (výkres, topologie, KNX, kabely) vpravo v řádku záložek ribbonu. */
 function ViewSwitch() {

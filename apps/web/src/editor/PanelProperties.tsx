@@ -38,7 +38,7 @@ export { nextPanelDeviceLabel, nextPanelLabel };
 /** Vlastnosti rozvaděče („Port view“): přístroje pod chrániči, vývody a připojené prvky. */
 export function PanelProperties(props: { deviceId: Id }) {
   const { t } = useTranslation();
-  const { project: p, dispatch } = useProjectStore();
+  const { project: p, dispatch, setPanelViewId, setMainView } = useProjectStore();
   const panel = Object.values(p.panels).find((x) => x.deviceId === props.deviceId);
   const [open, setOpen] = useState<Id | null>(null);
 
@@ -65,6 +65,15 @@ export function PanelProperties(props: { deviceId: Id }) {
   return (
     <div className="panel-devices" data-testid="panel-board">
       <h4>{t('panelBoard.title', { label: panel.label || '?' })}</h4>
+      <button
+        data-testid="panel-open-view"
+        onClick={() => {
+          setPanelViewId(panel.id);
+          setMainView('panel');
+        }}
+      >
+        {t('panelView.open')}
+      </button>
       <TextField
         label={t('panelBoard.label')}
         value={panel.label}
