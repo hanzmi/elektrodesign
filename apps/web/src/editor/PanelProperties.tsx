@@ -5,11 +5,12 @@ import {
   PANEL_DEVICE_KINDS,
   type PanelDevice,
   type PanelDeviceKind,
-  type Project,
 } from '@ed/core';
 import {
   addPanelDevice,
   createPanel,
+  nextPanelDeviceLabel,
+  nextPanelLabel,
   occupancy,
   outputUsage,
   panelOccupancy,
@@ -28,34 +29,7 @@ import { useProjectStore } from '../store';
 import { deviceCaption } from './ConnectPopover';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 
-const PREFIX: Record<PanelDeviceKind, string> = {
-  rcd: 'FI',
-  breaker: 'FA',
-  rcbo: 'FA',
-  knxActuator: 'AK',
-};
-
-/** Další volné označení s předponou (FA01, FA02…, AK1…), aby šel přístroj hned rozlišit. */
-export function nextPanelDeviceLabel(p: Project, panelId: Id, kind: PanelDeviceKind): string {
-  const prefix = PREFIX[kind];
-  const used = new Set(
-    Object.values(p.panelDevices)
-      .filter((d) => d.panelId === panelId)
-      .map((d) => d.label),
-  );
-  const width = kind === 'knxActuator' ? 1 : 2;
-  for (let n = 1; ; n++) {
-    const label = `${prefix}${String(n).padStart(width, '0')}`;
-    if (!used.has(label)) return label;
-  }
-}
-
-/** Výchozí označení nového rozvaděče: RP, pak R2, R3… (uživatel přepíše). */
-export function nextPanelLabel(p: Project): string {
-  const used = new Set(Object.values(p.panels).map((x) => x.label));
-  if (!used.has('RP')) return 'RP';
-  for (let n = 2; ; n++) if (!used.has(`R${n}`)) return `R${n}`;
-}
+export { nextPanelDeviceLabel, nextPanelLabel };
 
 /** Vlastnosti rozvaděče („Port view“): přístroje pod chrániči, vývody a připojené prvky. */
 export function PanelProperties(props: { deviceId: Id }) {

@@ -1,0 +1,35 @@
+{
+  "description": "Smyšlený přízemní dům pro test návrhu zapojení (M3b): 4 místnosti, rozvaděč RP v obýváku, zásuvky, světla se spínači, žaluzie, sporák 400 V, KNX tlačítko a čidlo. Souřadnice v mm, obdélníky [x1, y1, x2, y2].",
+  "rooms": [
+    { "number": "101", "name": "Obývák", "type": "living-kitchen", "rect": [0, 0, 6000, 5000] },
+    { "number": "102", "name": "Koupelna", "type": "bathroom", "rect": [6000, 0, 9000, 3000] },
+    { "number": "103", "name": "Ložnice", "type": "bedroom", "rect": [6000, 3000, 9000, 6000] },
+    { "number": "104", "name": "Terasa", "type": "outdoor", "rect": [0, 5000, 6000, 8000] }
+  ],
+  "panel": { "label": "RP", "at": [200, 200] },
+  "devices": [
+    { "key": "Z1", "code": "GEN-ZAS-1", "at": [1000, 100] },
+    { "key": "Z2", "code": "GEN-ZAS-2", "at": [3000, 100] },
+    { "key": "Z3", "code": "GEN-ZAS-1", "at": [5800, 2500] },
+    { "key": "Z4", "code": "GEN-ZAS-1", "at": [3000, 4900] },
+    { "key": "S1", "code": "GEN-SP-1", "at": [500, 4800] },
+    { "key": "L1", "code": "GEN-SV-STROP", "at": [2000, 2000] },
+    { "key": "L2", "code": "GEN-SV-STROP", "at": [4000, 2000] },
+    { "key": "LED1", "code": "GEN-SV-LED", "at": [3000, 3000] },
+    { "key": "SZ1", "code": "GEN-SP-ZAL", "at": [5700, 4800] },
+    { "key": "M1", "code": "GEN-ZAL-MOTOR", "at": [5900, 1000] },
+    { "key": "PP1", "code": "GEN-PP-SPOR", "at": [100, 3000] },
+    { "key": "T1", "code": "GEN-KNX-TL2", "at": [600, 4700] },
+    { "key": "Z5", "code": "GEN-ZAS-IP44", "at": [7000, 100] },
+    { "key": "S2", "code": "GEN-SP-1", "at": [6100, 2900] },
+    { "key": "L3", "code": "GEN-SV-STROP", "at": [7500, 1500] },
+    { "key": "S3", "code": "GEN-SP-1", "at": [6100, 3100] },
+    { "key": "Z6", "code": "GEN-ZAS-1", "at": [6100, 3500] },
+    { "key": "Z7", "code": "GEN-ZAS-1", "at": [8900, 5000] },
+    { "key": "L4", "code": "GEN-SV-STROP", "at": [7500, 4500] },
+    { "key": "PIR1", "code": "GEN-KNX-PIR", "at": [7500, 4400] },
+    { "key": "S4", "code": "GEN-SP-1", "at": [100, 5100] },
+    { "key": "L5", "code": "GEN-SV-STENA", "at": [3000, 6500] },
+    { "key": "Z8", "code": "GEN-ZAS-IP44", "at": [3000, 7900] }
+  ]
+}

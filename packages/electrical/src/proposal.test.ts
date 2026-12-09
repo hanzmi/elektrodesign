@@ -1,0 +1,424 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
+import {
+  type Command,
+  type CommandContext,
+  type Id,
+  type InstallMode,
+  type Project,
+  type RoomType,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
+import { addRoom, placeDevice } from '@ed/geometry';
+import { loadBuiltinProfile } from '@ed/rules';
+import { describe, expect, it } from 'vitest';
+import {
+  addPanelDevice,
+  connectDevice,
+  createPanel,
+  setConnectionLocked,
+} from './connection-commands';
+import { circuitDevices, linkStatus, traceToPanel } from './connections';
+import { busLineReport, proposeWiring, segmentUnits } from './proposal';
+import {
+  setCircuitPhase,
+  setGroupAddress,
+  setGroupAddressScheme,
+  setInstallMode,
+  setRuleOverride,
+} from './wiring-commands';
+
+interface Fixture {
+  rooms: { number: string; name: string; type: RoomType; rect: [number, number, number, number] }[];
+  panel: { label: string; at: [number, number] };
+  devices: { key: string; code: string; at: [number, number] }[];
+}
+
+const fixture: Fixture = JSON.parse(
+  readFileSync(
+    fileURLToPath(new URL('../../../fixtures/m3b/dum-navrh.json', import.meta.url)),
+    'utf8',
+  ),
+);
+const byCode = new Map(DEFAULT_CATALOG_CZ.items.map((i) => [i.code, i]));
+const itemOf = (code: string): CatalogItem | null => byCode.get(code) ?? null;
+const profile = loadBuiltinProfile('CZ-2026-12');
+
+/** Projekt z fixture: místnosti s ručním obrysem, rozvaděč RP a prvky volně v půdorysu. */
+function build(mode: InstallMode = 'classic') {
+  const ids = createSeededIdGenerator(303);
+  const user: CommandContext = { ids, actor: 'user' };
+  const auto: CommandContext = { ids, actor: 'automation' };
+  let p: Project = createProject({ name: 'M3b' }, ids);
+  const run = (cmd: Command, ctx = user) => (p = execute(p, cmd, ctx).state);
+  run(addFloor({ name: '1.NP' }));
+  const floorId = p.floorOrder[0]!;
+  for (const r of fixture.rooms) {
+    const [x1, y1, x2, y2] = r.rect;
+    run(
+      addRoom({
+        floorId,
+        number: r.number,
+        name: r.name,
+        type: r.type,
+        boundary: {
+          kind: 'manual',
+          polygon: [
+            { x: x1, y: y1 },
+            { x: x2, y: y1 },
+            { x: x2, y: y2 },
+            { x: x1, y: y2 },
+          ],
+        },
+      }),
+    );
+  }
+  const place = (code: string, [x, y]: [number, number]) => {
+    const id = ids.next();
+    run(
+      placeDevice({
+        id,
+        floorId,
+        catalogCode: code,
+        placement: { kind: 'free', x, y, rotationDeg: 0 },
+        mounting: 'wall',
+        heightMm: null,
+      }),
+    );
+    return id;
+  };
+  const rzv = place('GEN-RZV', fixture.panel.at);
+  const panelId = ids.next();
+  run(createPanel({ id: panelId, deviceId: rzv, label: fixture.panel.label }));
+  const key = new Map<string, Id>();
+  for (const d of fixture.devices) key.set(d.key, place(d.code, d.at));
+  if (mode !== 'classic') run(setInstallMode({ mode }));
+  const k = (name: string) => key.get(name)!;
+  const propose = () => proposeWiring(p, { itemOf, profile, ids });
+  /** Použije návrh jako automatika (stejně jako jeden dávkový krok v aplikaci). */
+  const apply = (proposal = propose()) => {
+    for (const cmd of proposal.commands) run(cmd, auto);
+    return proposal;
+  };
+  return {
+    get p() {
+      return p;
+    },
+    run,
+    k,
+    panelId,
+    propose,
+    apply,
+    floorId,
+  };
+}
+
+type Setup = ReturnType<typeof build>;
+
+const upstreamOf = (s: Setup, key: string) => {
+  const c = Object.values(s.p.connections).find((x) => x.deviceId === s.k(key));
+  return c?.to.kind === 'device' ? c.to.deviceId : c ? `pd:${c.to.panelDeviceId}` : null;
+};
+const terminalOf = (s: Setup, key: string) => traceToPanel(s.p, s.k(key)).terminal;
+const labelOfPd = (s: Setup, id: Id) => s.p.panelDevices[id]!.label;
+const breakers = (s: Setup) =>
+  Object.values(s.p.panelDevices)
+    .filter((d) => d.kind === 'breaker')
+    .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
+const circuitOf = (s: Setup, key: string) => circuitDevices(s.p, terminalOf(s, key)!);
+
+describe('návrh zapojení – klasika (M3b B2–B4)', () => {
+  it('bez rozvaděče nic nenavrhne a upozorní', () => {
+    const ids = createSeededIdGenerator(1);
+    let p = createProject({ name: 'x' }, ids);
+    p = execute(p, addFloor({ name: '1.NP' }), { ids, actor: 'user' }).state;
+    const r = proposeWiring(p, { itemOf, profile, ids });
+    expect(r.commands).toEqual([]);
+    expect(r.warnings.map((w) => w.code)).toContain('noPanel');
+  });
+
+  it('připojí všechny silové prvky až do rozvaděče, KNX prvky silově ne', () => {
+    const s = build();
+    s.apply();
+    for (const d of fixture.devices) {
+      const knx = d.code.startsWith('GEN-KNX');
+      expect(linkStatus(s.p, s.k(d.key)), d.key).toBe(knx ? 'none' : 'connected');
+    }
+  });
+
+  it('zásuvky: jeden obvod na místnost, řetěz od zásuvky nejbližší rozvaděči', () => {
+    const s = build();
+    s.apply();
+    expect(upstreamOf(s, 'Z1')).toMatch(/^pd:/);
+    expect(upstreamOf(s, 'Z2')).toBe(s.k('Z1'));
+    expect(circuitOf(s, 'Z1')).toEqual([s.k('Z1'), s.k('Z2'), s.k('Z3'), s.k('Z4')]);
+    expect(circuitOf(s, 'Z6')).toEqual([s.k('Z6'), s.k('Z7')]);
+    expect(circuitOf(s, 'Z5')).toEqual([s.k('Z5')]);
+    expect(circuitOf(s, 'Z8')).toEqual([s.k('Z8')]);
+  });
+
+  it('klasické světlo: svítidla za spínačem téže místnosti a vazba spínač → svítidlo (Q15)', () => {
+    const s = build();
+    s.apply();
+    for (const [lum, sw] of [
+      ['L1', 'S1'],
+      ['L2', 'S1'],
+      ['LED1', 'S1'],
+      ['L3', 'S2'],
+      ['L4', 'S3'],
+      ['L5', 'S4'],
+    ] as const) {
+      expect(upstreamOf(s, lum), lum).toBe(s.k(sw));
+      const link = Object.values(s.p.controlLinks).find(
+        (l) =>
+          l.controllerId === s.k(sw) &&
+          l.target.kind === 'device' &&
+          l.target.deviceId === s.k(lum),
+      );
+      expect(link, `${sw} → ${lum}`).toMatchObject({ function: 'switch', origin: 'auto' });
+    }
+    expect(upstreamOf(s, 'S1')).toMatch(/^pd:/);
+  });
+
+  it('žaluzie: motor za žaluziovým spínačem, sporák 400 V na vlastním jističi', () => {
+    const s = build();
+    s.apply();
+    expect(upstreamOf(s, 'M1')).toBe(s.k('SZ1'));
+    expect(circuitOf(s, 'PP1')).toEqual([s.k('PP1')]);
+  });
+
+  it('chybí-li jistič, přidá nové FA01… s parametry null; volné existující použije dřív', () => {
+    const s = build();
+    const fa = 'FA01';
+    s.run(addPanelDevice({ panelId: s.panelId, kind: 'breaker', label: fa, ratedCurrentA: 16 }));
+    const r = s.apply();
+    const list = breakers(s);
+    // zásuvky 4 místností + světla 4 místností + žaluzie + sporák
+    expect(list).toHaveLength(10);
+    expect(list.map((b) => b.label)).toEqual([
+      'FA01',
+      'FA02',
+      'FA03',
+      'FA04',
+      'FA05',
+      'FA06',
+      'FA07',
+      'FA08',
+      'FA09',
+      'FA10',
+    ]);
+    expect(list[0]).toMatchObject({ origin: 'manual', ratedCurrentA: 16 });
+    expect(list.slice(1).every((b) => b.origin === 'auto' && b.ratedCurrentA === null)).toBe(true);
+    expect(r.changes.filter((c) => c.kind === 'addPanelDevice')).toHaveLength(9);
+    // první obvod (nejblíž rozvaděči) jde na existující FA01
+    expect(
+      Object.values(s.p.connections).some(
+        (c) => c.to.kind === 'panelDevice' && labelOfPd(s, c.to.panelDeviceId) === fa,
+      ),
+    ).toBe(true);
+  });
+
+  it('bez max. počtu vývodů v profilu skupiny nedělí a upozorní (hodnotu nevymýšlí)', () => {
+    const s = build();
+    const r = s.propose();
+    const codes = r.warnings.map((w) => w.code);
+    expect(codes).toContain('maxOutletsMissing');
+    expect(r.warnings.find((w) => w.code === 'maxOutletsMissing')?.params).toMatchObject({
+      kind: 'socket',
+    });
+  });
+
+  it('max. počet zásuvek z projektu rozdělí a sloučí místnosti; koupelna a venek zvlášť', () => {
+    const s = build();
+    s.run(setRuleOverride({ ruleId: 'CIRCUIT.MAX_OUTLETS_SOCKET', key: 'maxOutlets', value: 3 }));
+    s.run(setRuleOverride({ ruleId: 'CIRCUIT.OWN_BATHROOM', key: 'required', value: true }));
+    s.run(setRuleOverride({ ruleId: 'CIRCUIT.OWN_OUTDOOR', key: 'required', value: true }));
+    s.apply();
+    const sockets = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7', 'Z8'];
+    const circuits = new Map<string, string[]>();
+    for (const z of sockets) {
+      const t = terminalOf(s, z)!;
+      const key = `${t.panelDeviceId}#${t.channel}`;
+      circuits.set(key, [...(circuits.get(key) ?? []), z]);
+    }
+    for (const list of circuits.values()) expect(list.length).toBeLessThanOrEqual(3);
+    expect([...circuits.values()]).toContainEqual(['Z5']);
+    expect([...circuits.values()]).toContainEqual(['Z8']);
+    // obývák 4 zásuvky → 3 + 1, zbytek se sloučí s ložnicí (1 + 2)
+    expect(circuits.size).toBe(4);
+  });
+});
+
+describe('opakovaný návrh (M3b B6, B7 – povinný test)', () => {
+  it('druhý návrh po přijetí nic nemění', () => {
+    const s = build('hybrid');
+    s.apply();
+    const again = s.propose();
+    expect(again.changes).toEqual([]);
+    expect(again.commands).toEqual([]);
+  });
+
+  it('ruční a zamčené připojení, ruční fáze a ruční adresa přežijí opakovaný přepočet', () => {
+    const s = build('hybrid');
+    s.apply();
+    // ruční přepojení Z4 za Z1 a zamčení Z6
+    s.run(connectDevice({ deviceId: s.k('Z4'), to: { kind: 'device', deviceId: s.k('Z1') } }));
+    s.run(setConnectionLocked({ deviceId: s.k('Z6'), locked: true }));
+    const z6Before = structuredClone(
+      Object.values(s.p.connections).find((c) => c.deviceId === s.k('Z6')),
+    );
+    const fa = breakers(s)[1]!;
+    s.run(setCircuitPhase({ panelDeviceId: fa.id, phase: 'L3' }));
+    const ga = Object.values(s.p.groupAddresses)[0]!;
+    s.run(setGroupAddress({ target: ga.target, function: ga.function, address: '9/7/200' }));
+
+    const r = s.propose();
+    // apply běží jako automatika: kdyby návrh sahal na ruční/zamčené, execute vyhodí AutomationGuardError
+    expect(() => s.apply(r)).not.toThrow();
+    expect(upstreamOf(s, 'Z4')).toBe(s.k('Z1'));
+    expect(Object.values(s.p.connections).find((c) => c.deviceId === s.k('Z6'))).toEqual(z6Before);
+    expect(Object.values(s.p.circuits).find((c) => c.panelDeviceId === fa.id)).toMatchObject({
+      phase: 'L3',
+      origin: 'manual',
+    });
+    expect(Object.values(s.p.groupAddresses).find((g) => g.id === ga.id)?.address).toBe('9/7/200');
+    expect(s.propose().commands).toEqual([]);
+  });
+});
+
+describe('fáze (M3b B5)', () => {
+  it('sporák 3f, ostatní obvody rozložené rovnoměrně na L1–L3', () => {
+    const s = build();
+    s.apply();
+    const phaseOf = (id: Id) =>
+      Object.values(s.p.circuits).find((c) => c.panelDeviceId === id)?.phase;
+    const t = terminalOf(s, 'PP1')!;
+    expect(phaseOf(t.panelDeviceId)).toBe('3f');
+    const counts = { L1: 0, L2: 0, L3: 0 };
+    for (const b of breakers(s)) {
+      const ph = phaseOf(b.id);
+      if (ph && ph !== '3f') counts[ph] += 1;
+    }
+    expect(counts.L1 + counts.L2 + counts.L3).toBe(9);
+    expect(
+      Math.max(...Object.values(counts)) - Math.min(...Object.values(counts)),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it('upozorní na prvky bez příkonu (počítá se 0 W, nic se nedosazuje)', () => {
+    const s = build();
+    expect(s.propose().warnings.map((w) => w.code)).toContain('powerUnknown');
+  });
+});
+
+describe('KNX: aktory, vazby, linie a adresy (M3b B8, B9)', () => {
+  it('hybrid: svítidla a žaluzie na kanály aktorů, zásuvky klasicky', () => {
+    const s = build('hybrid');
+    s.run(
+      addPanelDevice({
+        panelId: s.panelId,
+        kind: 'knxActuator',
+        label: 'AK1',
+        channelType: 'switch',
+        channels: 4,
+      }),
+    );
+    const r = s.apply();
+    const pdOf = (key: string) => s.p.panelDevices[terminalOf(s, key)!.panelDeviceId]!;
+    for (const lum of ['L1', 'L2', 'L3', 'L4', 'L5']) {
+      expect(pdOf(lum).kind, lum).toBe('knxActuator');
+      expect(pdOf(lum).channelType).toBe('switch');
+      expect(upstreamOf(s, lum)).toMatch(/^pd:/);
+    }
+    expect(pdOf('LED1').channelType).toBe('ledCv');
+    expect(pdOf('M1').channelType).toBe('blind');
+    expect(pdOf('Z1').kind).toBe('breaker');
+    // AK1 má 4 kanály; páté svítidlo na nový aktor se stejným počtem kanálů (Q14)
+    const switchAks = Object.values(s.p.panelDevices).filter(
+      (d) => d.kind === 'knxActuator' && d.channelType === 'switch',
+    );
+    expect(switchAks.map((a) => a.channels)).toEqual([4, 4]);
+    expect(switchAks[0]!.label).toBe('AK1');
+    expect(new Set(Object.values(s.p.panelDevices).map((d) => d.label)).size).toBe(
+      Object.values(s.p.panelDevices).length,
+    );
+    // aktory LED a žaluzií bez vzoru: počet kanálů null + upozornění
+    expect(r.warnings.map((w) => w.code)).toContain('actuatorChannelsUnknown');
+  });
+
+  it('KNX tlačítko ovládá kanály KNX prvků své místnosti (funkce podle kanálu)', () => {
+    const s = build('hybrid');
+    s.apply();
+    const links = Object.values(s.p.controlLinks).filter((l) => l.controllerId === s.k('T1'));
+    const fnOf = (key: string) => {
+      const t = terminalOf(s, key)!;
+      return links.find(
+        (l) =>
+          l.target.kind === 'channel' &&
+          l.target.panelDeviceId === t.panelDeviceId &&
+          l.target.channel === t.channel,
+      )?.function;
+    };
+    expect(fnOf('L1')).toBe('switch');
+    expect(fnOf('L2')).toBe('switch');
+    expect(fnOf('LED1')).toBe('dim');
+    expect(fnOf('M1')).toBe('blind');
+    expect(links).toHaveLength(4);
+  });
+
+  it('linie 1.1 u rozvaděče: aktory první, pak tlačítka a čidla', () => {
+    const s = build('hybrid');
+    s.apply();
+    const lines = Object.values(s.p.busLines);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ area: 1, line: 1, panelId: s.panelId, supplyMa: null });
+    const members = Object.values(s.p.busMembers).sort((a, b) => a.index - b.index);
+    const aks = Object.values(s.p.panelDevices).filter((d) => d.kind === 'knxActuator');
+    expect(members.slice(0, aks.length).every((m) => m.member.kind === 'panelDevice')).toBe(true);
+    expect(members.map((m) => m.index)).toEqual(members.map((_, i) => i + 1));
+    expect(
+      members.slice(aks.length).map((m) => (m.member.kind === 'device' ? m.member.deviceId : null)),
+    ).toEqual([s.k('T1'), s.k('PIR1')]);
+  });
+
+  it('skupinové adresy funkce/podlaží/pořadí; schéma podlaží/funkce na přání', () => {
+    const s = build('hybrid');
+    s.apply();
+    const addr = () =>
+      Object.values(s.p.groupAddresses)
+        .map((g) => `${g.function} ${g.address}`)
+        .sort();
+    expect(addr()).toEqual(['blind 3/0/1', 'dim 2/0/1', 'switch 1/0/1', 'switch 1/0/2']);
+    const named = Object.values(s.p.groupAddresses).find((g) => g.function === 'blind')!;
+    expect(named.name).toContain('Obývák');
+    s.run(setGroupAddressScheme({ scheme: 'floorFunction' }));
+    s.apply();
+    expect(addr()).toEqual(['blind 0/3/1', 'dim 0/2/1', 'switch 0/1/1', 'switch 0/1/2']);
+  });
+
+  it('klasické vazby spínač → svítidlo skupinovou adresu nedostanou', () => {
+    const s = build('classic');
+    s.apply();
+    expect(Object.values(s.p.groupAddresses)).toEqual([]);
+  });
+
+  it('kontrola linie: 4 × M + N ≤ 256, neznámý typ TP1 počítá jako TP1-64, odběr a zdroj', () => {
+    expect(segmentUnits({ tp64: 64, tp256: 0, unknown: 0 }, 4)).toBe(256);
+    expect(segmentUnits({ tp64: 10, tp256: 100, unknown: 2 }, 4)).toBe(148);
+    const s = build('hybrid');
+    s.apply();
+    const rep = busLineReport(s.p, { itemOf, profile });
+    expect(rep).toHaveLength(1);
+    const r0 = rep[0]!;
+    expect(r0.address).toBe('1.1');
+    expect(r0.budget).toBe(256);
+    expect(r0.issues).toEqual(
+      expect.arrayContaining(['supplyUnknown', 'currentUnknown', 'tp1Unknown']),
+    );
+    expect(r0.issues).not.toContain('tooManyDevices');
+  });
+});

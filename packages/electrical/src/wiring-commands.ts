@@ -1,0 +1,289 @@
+import {
+  type BusMemberRef,
+  type CommandContext,
+  type ControlFunction,
+  type ControlTarget,
+  type GroupAddressScheme,
+  type Id,
+  type InstallMode,
+  type Origin,
+  type Phase,
+  type Project,
+  type RuleParamValue,
+  CommandError,
+  defineCommand,
+} from '@ed/core';
+import type { Draft } from 'immer';
+
+/**
+ * Příkazy M3b: instalační režim, přepisy parametrů pravidel, fáze obvodů, KNX linie,
+ * účastníci sběrnice a skupinové adresy. Uživatelská změna nastaví `origin: manual`, takže ji
+ * opakovaný návrh nepřepíše.
+ */
+
+type D = Draft<Project>;
+
+const originFor = (ctx: CommandContext, origin?: Origin): Origin =>
+  origin ?? (ctx.actor === 'automation' ? 'auto' : 'manual');
+
+const userOnly = (ctx: CommandContext, what: string) => {
+  if (ctx.actor !== 'user') throw new CommandError(`${what} mění jen uživatel.`);
+};
+
+// ---------------------------------------------------------------- nastavení projektu
+
+export const setInstallMode = defineCommand<{ mode: InstallMode }>(
+  'project.setInstallMode',
+  (d, { mode }, ctx) => {
+    userOnly(ctx, 'Instalační režim');
+    d.installMode = mode;
+  },
+);
+
+export const setDeviceInstallMode = defineCommand<{ deviceId: Id; mode: InstallMode | null }>(
+  'device.setInstallMode',
+  (d, { deviceId, mode }, ctx) => {
+    userOnly(ctx, 'Instalační režim');
+    const dev = d.devices[deviceId];
+    if (!dev) throw new CommandError(`Prvek ${deviceId} neexistuje.`);
+    dev.installMode = mode;
+  },
+);
+
+/** Hodnota parametru pravidla v projektu; null přepis zruší. */
+export const setRuleOverride = defineCommand<{
+  ruleId: string;
+  key: string;
+  value: RuleParamValue;
+}>('project.setRuleOverride', (d, { ruleId, key, value }, ctx) => {
+  userOnly(ctx, 'Parametry pravidel');
+  if (typeof value === 'number' && !Number.isFinite(value))
+    throw new CommandError('Hodnota musí být číslo.');
+  if (value === null) {
+    const own = d.rulesOverrides[ruleId];
+    if (!own) return;
+    delete own[key];
+    if (Object.keys(own).length === 0) delete d.rulesOverrides[ruleId];
+    return;
+  }
+  (d.rulesOverrides[ruleId] ??= {})[key] = value;
+});
+
+export const setGroupAddressScheme = defineCommand<{ scheme: GroupAddressScheme }>(
+  'project.setGroupAddressScheme',
+  (d, { scheme }, ctx) => {
+    userOnly(ctx, 'Schéma skupinových adres');
+    d.groupAddressScheme = scheme;
+  },
+);
+
+// ---------------------------------------------------------------- obvody a fáze
+
+/** Obvod (uložené údaje) na vývodu přístroje, nebo undefined. */
+export function circuitAt(p: Project | D, panelDeviceId: Id, channel: number) {
+  return Object.values(p.circuits).find(
+    (c) => c.panelDeviceId === panelDeviceId && c.channel === channel,
+  );
+}
+
+/** Nastaví fázi obvodu na vývodu jističe / RCBO (obvod založí, když ještě není). */
+export const setCircuitPhase = defineCommand<{
+  panelDeviceId: Id;
+  channel?: number;
+  phase: Phase | null;
+  id?: Id;
+  origin?: Origin;
+}>('circuit.setPhase', (d, { panelDeviceId, channel = 1, phase, id, origin }, ctx) => {
+  const pd = d.panelDevices[panelDeviceId];
+  if (!pd) throw new CommandError(`Přístroj ${panelDeviceId} neexistuje.`);
+  if (pd.kind !== 'breaker' && pd.kind !== 'rcbo')
+    throw new CommandError(`${pd.label}: fáze se zadává u jističe.`);
+  if (channel !== 1) throw new CommandError(`${pd.label} nemá vývod ${channel}.`);
+  const existing = circuitAt(d, panelDeviceId, channel);
+  if (existing) {
+    existing.phase = phase;
+    existing.origin = originFor(ctx, origin);
+    return;
+  }
+  const cid = id ?? ctx.ids.next();
+  if (d.circuits[cid]) throw new CommandError(`Obvod ${cid} už existuje.`);
+  d.circuits[cid] = {
+    id: cid,
+    origin: originFor(ctx, origin),
+    locked: false,
+    panelDeviceId,
+    channel,
+    phase,
+  };
+});
+
+// ---------------------------------------------------------------- KNX linie
+
+function checkLineAddress(d: D, area: number, line: number, self: Id | null): void {
+  for (const n of [area, line])
+    if (!(Number.isInteger(n) && n >= 0 && n <= 15))
+      throw new CommandError('Oblast a linie jsou celá čísla 0–15.');
+  const clash = Object.values(d.busLines).find(
+    (l) => l.area === area && l.line === line && l.id !== self,
+  );
+  if (clash) throw new CommandError(`Linie ${area}.${line} už existuje.`);
+}
+
+export const addBusLine = defineCommand<{
+  area: number;
+  line: number;
+  supplyMa?: number | null;
+  panelId?: Id | null;
+  id?: Id;
+  origin?: Origin;
+}>('busLine.add', (d, p, ctx) => {
+  checkLineAddress(d, p.area, p.line, null);
+  if (p.panelId && !d.panels[p.panelId]) throw new CommandError('Rozvaděč neexistuje.');
+  if (p.supplyMa != null && !(p.supplyMa > 0))
+    throw new CommandError('Proud zdroje musí být kladný.');
+  const id = p.id ?? ctx.ids.next();
+  if (d.busLines[id]) throw new CommandError(`Linie ${id} už existuje.`);
+  d.busLines[id] = {
+    id,
+    origin: originFor(ctx, p.origin),
+    locked: false,
+    area: p.area,
+    line: p.line,
+    supplyMa: p.supplyMa ?? null,
+    panelId: p.panelId ?? null,
+  };
+});
+
+export const updateBusLine = defineCommand<{
+  id: Id;
+  area?: number;
+  line?: number;
+  supplyMa?: number | null;
+  panelId?: Id | null;
+}>('busLine.update', (d, p, ctx) => {
+  const l = d.busLines[p.id];
+  if (!l) throw new CommandError(`Linie ${p.id} neexistuje.`);
+  checkLineAddress(d, p.area ?? l.area, p.line ?? l.line, l.id);
+  if (p.supplyMa != null && !(p.supplyMa > 0))
+    throw new CommandError('Proud zdroje musí být kladný.');
+  if (p.panelId && !d.panels[p.panelId]) throw new CommandError('Rozvaděč neexistuje.');
+  if (p.area !== undefined) l.area = p.area;
+  if (p.line !== undefined) l.line = p.line;
+  if (p.supplyMa !== undefined) l.supplyMa = p.supplyMa;
+  if (p.panelId !== undefined) l.panelId = p.panelId;
+  l.origin = originFor(ctx);
+});
+
+export const removeBusLine = defineCommand<{ id: Id }>('busLine.remove', (d, { id }) => {
+  if (!d.busLines[id]) throw new CommandError(`Linie ${id} neexistuje.`);
+  for (const m of Object.values(d.busMembers)) if (m.lineId === id) delete d.busMembers[m.id];
+  delete d.busLines[id];
+});
+
+const memberKey = (m: BusMemberRef) =>
+  m.kind === 'device' ? `d:${m.deviceId}` : `p:${m.panelDeviceId}`;
+
+/** Zařazení účastníka do linie (nebo změna jeho fyzické adresy). */
+export const setBusMember = defineCommand<{
+  member: BusMemberRef;
+  lineId: Id;
+  index: number;
+  id?: Id;
+  origin?: Origin;
+}>('busMember.set', (d, { member, lineId, index, id, origin }, ctx) => {
+  if (!d.busLines[lineId]) throw new CommandError(`Linie ${lineId} neexistuje.`);
+  if (member.kind === 'device' && !d.devices[member.deviceId])
+    throw new CommandError(`Prvek ${member.deviceId} neexistuje.`);
+  if (member.kind === 'panelDevice' && d.panelDevices[member.panelDeviceId]?.kind !== 'knxActuator')
+    throw new CommandError('Na sběrnici jde jen KNX aktor.');
+  if (!(Number.isInteger(index) && index >= 0 && index <= 255))
+    throw new CommandError('Index účastníka je celé číslo 0–255.');
+  const key = memberKey(member);
+  const existing = Object.values(d.busMembers).find((m) => memberKey(m.member) === key);
+  const clash = Object.values(d.busMembers).find(
+    (m) => m.lineId === lineId && m.index === index && m !== existing,
+  );
+  if (clash) throw new CommandError(`Fyzická adresa už je obsazená.`);
+  if (existing) {
+    existing.lineId = lineId;
+    existing.index = index;
+    existing.origin = originFor(ctx, origin);
+    return;
+  }
+  const mid = id ?? ctx.ids.next();
+  d.busMembers[mid] = {
+    id: mid,
+    origin: originFor(ctx, origin),
+    locked: false,
+    lineId,
+    member: { ...member },
+    index,
+  };
+});
+
+export const removeBusMember = defineCommand<{ id: Id }>('busMember.remove', (d, { id }) => {
+  if (!d.busMembers[id]) throw new CommandError(`Účastník ${id} neexistuje.`);
+  delete d.busMembers[id];
+});
+
+// ---------------------------------------------------------------- skupinové adresy
+
+/** Tvar „hlavní/střední/pod“ s rozsahy 0–31 / 0–7 / 0–255. */
+export function parseGroupAddress(s: string): [number, number, number] | null {
+  const m = /^(\d{1,2})\/(\d)\/(\d{1,3})$/.exec(s.trim());
+  if (!m) return null;
+  const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (a > 31 || b > 7 || c > 255) return null;
+  return [a, b, c];
+}
+
+const targetKey = (t: ControlTarget, f: ControlFunction) => `${JSON.stringify(t)}#${f}`;
+
+export function groupAddressOf(p: Project | D, target: ControlTarget, fn: ControlFunction) {
+  const key = targetKey(target, fn);
+  return Object.values(p.groupAddresses).find((g) => targetKey(g.target, g.function) === key);
+}
+
+/** Nastaví skupinovou adresu cíle a funkce (založí ji, když ještě není). */
+export const setGroupAddress = defineCommand<{
+  target: ControlTarget;
+  function: ControlFunction;
+  address: string;
+  name?: string;
+  id?: Id;
+  origin?: Origin;
+}>('groupAddress.set', (d, p, ctx) => {
+  const parsed = parseGroupAddress(p.address);
+  if (!parsed) throw new CommandError('Skupinová adresa má tvar H/S/P (0–31/0–7/0–255).');
+  const address = parsed.join('/');
+  if (p.target.kind === 'device' && !d.devices[p.target.deviceId])
+    throw new CommandError('Cíl adresy neexistuje.');
+  if (p.target.kind === 'channel' && d.panelDevices[p.target.panelDeviceId]?.kind !== 'knxActuator')
+    throw new CommandError('Cíl adresy neexistuje.');
+  const existing = groupAddressOf(d, p.target, p.function);
+  const clash = Object.values(d.groupAddresses).find(
+    (g) => g.address === address && g !== existing,
+  );
+  if (clash) throw new CommandError(`Adresa ${address} už patří jiné funkci.`);
+  if (existing) {
+    existing.address = address;
+    if (p.name !== undefined) existing.name = p.name;
+    existing.origin = originFor(ctx, p.origin);
+    return;
+  }
+  const id = p.id ?? ctx.ids.next();
+  d.groupAddresses[id] = {
+    id,
+    origin: originFor(ctx, p.origin),
+    locked: false,
+    target: { ...p.target },
+    function: p.function,
+    address,
+    name: p.name ?? '',
+  };
+});
+
+export const removeGroupAddress = defineCommand<{ id: Id }>('groupAddress.remove', (d, { id }) => {
+  if (!d.groupAddresses[id]) throw new CommandError(`Adresa ${id} neexistuje.`);
+  delete d.groupAddresses[id];
+});

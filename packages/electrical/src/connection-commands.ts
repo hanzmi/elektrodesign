@@ -125,21 +125,28 @@ function feedsInto(d: D, ancestor: Id, panelId: Id): boolean {
   return false;
 }
 
-export const updatePanel = defineCommand<{ id: Id; label?: string; fedFrom?: Id | null }>(
-  'panel.update',
-  (d, { id, label, fedFrom }) => {
-    const p = panelOf(d, id);
-    if (label !== undefined) p.label = label.trim();
-    if (fedFrom !== undefined) {
-      if (fedFrom !== null) {
-        panelOf(d, fedFrom);
-        if (feedsInto(d, fedFrom, id))
-          throw new CommandError('Rozvaděč nemůže být napájen sám ze sebe.');
-      }
-      p.fedFrom = fedFrom;
+export const updatePanel = defineCommand<{
+  id: Id;
+  label?: string;
+  fedFrom?: Id | null;
+  floorIds?: Id[] | null;
+}>('panel.update', (d, { id, label, fedFrom, floorIds }) => {
+  const p = panelOf(d, id);
+  if (floorIds !== undefined) {
+    if (floorIds !== null && floorIds.some((f) => !d.floors[f]))
+      throw new CommandError('Podlaží neexistuje.');
+    p.floorIds = floorIds === null ? null : [...new Set(floorIds)];
+  }
+  if (label !== undefined) p.label = label.trim();
+  if (fedFrom !== undefined) {
+    if (fedFrom !== null) {
+      panelOf(d, fedFrom);
+      if (feedsInto(d, fedFrom, id))
+        throw new CommandError('Rozvaděč nemůže být napájen sám ze sebe.');
     }
-  },
-);
+    p.fedFrom = fedFrom;
+  }
+});
 
 export const removePanel = defineCommand<{ id: Id }>('panel.remove', (d, { id }) => {
   panelOf(d, id);
@@ -236,7 +243,12 @@ export const addPanelDevice = defineCommand<
 
 export const updatePanelDevice = defineCommand<PanelDeviceFields & { id: Id }>(
   'panelDevice.update',
-  (d, { id, ...fields }) => applyFields(d, panelDeviceOf(d, id), fields),
+  (d, { id, ...fields }, ctx) => {
+    const pd = panelDeviceOf(d, id);
+    applyFields(d, pd, fields);
+    // ruční úprava navrženého přístroje ho převezme (opakovaný návrh ho už nesmaže)
+    if (ctx.actor === 'user') pd.origin = 'manual';
+  },
 );
 
 /**
@@ -245,8 +257,9 @@ export const updatePanelDevice = defineCommand<PanelDeviceFields & { id: Id }>(
  */
 export const replacePanelDevice = defineCommand<
   PanelDeviceFields & { id: Id; kind: PanelDeviceKind }
->('panelDevice.replace', (d, { id, kind, ...fields }) => {
+>('panelDevice.replace', (d, { id, kind, ...fields }, ctx) => {
   const pd = panelDeviceOf(d, id);
+  if (ctx.actor === 'user') pd.origin = 'manual';
   const next = { kind, channels: fields.channels !== undefined ? fields.channels : pd.channels };
   const used = usedChannels(d, id);
   const n = kind === 'knxActuator' && next.channels === null ? Infinity : outputCount(next);
