@@ -1,8 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, selectMode } from './helpers';
-
-const pickItem = (page: Page, code: string) =>
-  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
+import { clickMm, drawPolyline, newProject, pickItem, selectMode } from './helpers';
 
 const popover = (page: Page) => page.getByTestId('connect-popover');
 const linkStatus = (page: Page) => page.getByTestId('link-status');

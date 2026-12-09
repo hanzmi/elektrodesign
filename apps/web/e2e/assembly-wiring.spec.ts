@@ -1,8 +1,5 @@
-import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, selectMode, toggleProposal } from './helpers';
-
-const pickItem = (page: Page, code: string) =>
-  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
+import { expect, test } from '@playwright/test';
+import { clickMm, drawPolyline, newProject, pickItem, selectMode, toggleProposal } from './helpers';
 
 test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi sebou', async ({
   page,

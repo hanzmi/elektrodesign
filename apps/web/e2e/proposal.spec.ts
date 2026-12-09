@@ -1,8 +1,14 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, selectMode, toggleProposal, useTool } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  selectMode,
+  toggleProposal,
+  useTool,
+} from './helpers';
 
-const pickItem = (page: Page, code: string) =>
-  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
 const linkStatus = (page: Page) => page.getByTestId('link-status');
 const panel = (page: Page) => page.getByTestId('proposal-panel');
 

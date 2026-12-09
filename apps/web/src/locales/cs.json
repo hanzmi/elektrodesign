@@ -79,7 +79,8 @@
     "show": "Zobrazit",
     "drawing": "Kreslení",
     "import": "Importovat půdorys",
-    "tools": "Nástroje"
+    "tools": "Nástroje",
+    "importGroup": "Import"
   },
   "panel": {
     "tools": "Nástroje",
@@ -363,6 +364,11 @@
     "undoLabelRaster": "Import půdorysu z obrázku"
   },
   "catalog": {
+    "forTool": {
+      "wall": "Katalog – typ stěny",
+      "opening": "Katalog – druh otvoru",
+      "route": "Katalog – uložení trasy"
+    },
     "title": "Katalog",
     "search": "Hledat",
     "allCategories": "Všechny kategorie",
@@ -733,7 +739,7 @@
     "floorConduit": "trubka v podlaze",
     "ceilingConduit": "trubka ve stropě",
     "trunking": "lišta",
-    "tray": "žľab",
+    "tray": "žlab",
     "drywall": "SDK",
     "riser": "stoupačka"
   },

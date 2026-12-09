@@ -37,6 +37,7 @@ import { CatalogPanel } from './editor/CatalogPanel';
 import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
 import { Ribbon } from './Ribbon';
+import { ToolCatalog, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
 import { KnxView } from './editor/KnxView';
 import { CablesView } from './editor/CablesView';
@@ -292,7 +293,7 @@ export function App() {
 
         <div className="workspace">
           <aside className="sidebar">
-            <CatalogPanel />
+            {hasToolCatalog(tool) ? <ToolCatalog /> : <CatalogPanel />}
             <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
           </aside>
           <div className="main-area">

@@ -3,14 +3,12 @@ import {
   clickMm,
   drawPolyline,
   newProject,
+  pickItem,
   screen,
   selectMode,
   toggleProposal,
   useTool,
 } from './helpers';
-
-const pickItem = (page: Page, code: string) =>
-  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
 
 /** Středy tvarů na plátně (podle data-testid nebo jména Konva) v souřadnicích stránky. */
 async function centers(page: Page, sel: { testid?: string; name?: string }) {
@@ -170,7 +168,7 @@ test.describe('zalamování vodičů a tras kuličkami (M4b)', () => {
   }) => {
     await setup(page);
     // položka z katalogu zapne nástroj Prvek (jako po vkládání prvků)
-    await page.locator('[data-testid="catalog-item"][data-code="GEN-ZAS-1"]').click();
+    await pickItem(page, 'GEN-ZAS-1');
     await expect(page.getByRole('button', { name: 'Prvek', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -185,7 +183,7 @@ test.describe('zalamování vodičů a tras kuličkami (M4b)', () => {
 
     // klik na prvek ho vybere a okno Připojit k je vidět (nástroj zůstává zapnutý)
     await page.keyboard.press('Escape');
-    await page.locator('[data-testid="catalog-item"][data-code="GEN-ZAS-1"]').click();
+    await pickItem(page, 'GEN-ZAS-1');
     await clickMm(page, 600, 150);
     await page.getByTestId('device-connect').click();
     await expect(page.getByTestId('connect-popover')).toBeVisible();

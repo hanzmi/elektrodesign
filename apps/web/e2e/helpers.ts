@@ -132,3 +132,14 @@ export async function openFloorSettings(page: Page): Promise<void> {
     .getByRole('button', { name: 'Nastavení podlaží' });
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 }
+
+/** Ukáže katalog prvků: ve Stěně, Otvoru a Trase je místo něj katalog nástroje → zapne Prvek. */
+export async function showCatalog(page: Page): Promise<void> {
+  if ((await page.getByTestId('catalog-panel').count()) === 0) await useTool(page, 'Prvek');
+}
+
+/** Vybere položku katalogu prvků (zapne nástroj Prvek). */
+export async function pickItem(page: Page, code: string): Promise<void> {
+  await showCatalog(page);
+  await page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
+}

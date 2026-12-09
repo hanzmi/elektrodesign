@@ -3,14 +3,12 @@ import {
   clickMm,
   drawPolyline,
   newProject,
+  pickItem,
   screen,
   selectMode,
   toggleProposal,
   useTool,
 } from './helpers';
-
-const pickItem = (page: Page, code: string) =>
-  page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
 
 /** Místnost 4 × 3 m: rozvaděč a dvě zásuvky na horní stěně, zapojené návrhem. */
 async function setup(page: Page) {

@@ -67,3 +67,28 @@ test.describe('výběr v nástrojích', () => {
     await expect(wallTool).toHaveAttribute('aria-pressed', 'false');
   });
 });
+
+test('katalog se mění podle nástroje: stěny, otvory, trasy, jinak prvky', async ({ page }) => {
+  await newProject(page);
+  const toolCat = page.getByTestId('tool-catalog');
+  const items = toolCat.getByTestId('tool-catalog-item');
+
+  await useTool(page, 'Stěna');
+  await expect(page.getByTestId('catalog-panel')).toHaveCount(0);
+  await expect(items).toHaveCount(4);
+  await items.filter({ hasText: 'SDK' }).click();
+  await expect(page.getByLabel('Typ stěny')).toHaveValue('drywall');
+
+  await useTool(page, 'Otvor');
+  await expect(items).toHaveCount(8);
+  await items.filter({ hasText: 'Okno' }).click();
+  await expect(page.getByLabel('Druh otvoru')).toHaveValue('window');
+
+  await useTool(page, 'Trasa');
+  await items.filter({ hasText: 'lišta' }).click();
+  await expect(page.getByTestId('route-tool-laying')).toHaveValue('trunking');
+
+  await useTool(page, 'Prvek');
+  await expect(toolCat).toHaveCount(0);
+  await expect(page.getByTestId('catalog-panel')).toBeVisible();
+});

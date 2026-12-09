@@ -187,7 +187,7 @@ export function Ribbon(props: { file: FileActions }) {
               />
             </Group>
             <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.import')}>
+            <Group label={t('ribbon.importGroup')}>
               <Big
                 icon={<DocumentArrowUpRegular />}
                 label={t('ribbon.import')}
