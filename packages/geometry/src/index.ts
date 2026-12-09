@@ -17,3 +17,4 @@ export * from './walls-from-outlines';
 export * from './devices';
 export * from './device-commands';
 export * from './device-anchors';
+export * from './route-commands';

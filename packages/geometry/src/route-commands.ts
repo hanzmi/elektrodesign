@@ -1,0 +1,235 @@
+import {
+  type CommandContext,
+  type Id,
+  type Origin,
+  type Project,
+  type RouteEdge,
+  type RouteLaying,
+  type RouteNode,
+  CommandError,
+  defineCommand,
+  removeRouteEdgeCascade,
+  removeRouteNodeCascade,
+} from '@ed/core';
+import type { Draft } from 'immer';
+import { floorWalls } from './plan';
+import { type Vec2, distance, dot, normalize, sub } from './vec2';
+
+/** Příkazy kabelových tras a stoupaček (M4 C1, C2). */
+
+type D = Draft<Project>;
+
+const originFor = (ctx: CommandContext, explicit?: Origin): Origin =>
+  explicit ?? (ctx.actor === 'automation' ? 'auto' : 'manual');
+
+const touch = (e: { origin: Origin }, ctx: CommandContext) => {
+  if (ctx.actor === 'user') e.origin = 'manual';
+};
+
+function nodeOf(d: D, id: Id): Draft<RouteNode> {
+  const n = d.routeNodes[id];
+  if (!n) throw new CommandError(`Uzel trasy ${id} neexistuje.`);
+  return n;
+}
+
+function edgeOf(d: D, id: Id): Draft<RouteEdge> {
+  const e = d.routeEdges[id];
+  if (!e) throw new CommandError(`Hrana trasy ${id} neexistuje.`);
+  return e;
+}
+
+/**
+ * Stěna, podél které úsek vede (oba konce do půl tloušťky + tolerance od osy, úsek rovnoběžný
+ * s osou a v její délce). Slouží pro instalační zóny a svislé napojení prvků.
+ */
+export function wallAlong(
+  project: Project,
+  floorId: Id,
+  a: Vec2,
+  b: Vec2,
+  toleranceMm = 50,
+): Id | null {
+  const len = distance(a, b);
+  if (len < 1) return null;
+  const dir = normalize(sub(b, a));
+  let best: { id: Id; d: number } | null = null;
+  for (const w of floorWalls(project, floorId)) {
+    const wl = distance(w.a, w.b);
+    if (wl < 1) continue;
+    const u = normalize(sub(w.b, w.a));
+    if (Math.abs(dot(u, dir)) < 0.999) continue;
+    const n = { x: -u.y, y: u.x };
+    const reach = w.thicknessMm / 2 + toleranceMm;
+    let worst = 0;
+    let inside = true;
+    for (const p of [a, b]) {
+      const rel = sub(p, w.a);
+      const s = dot(rel, u);
+      if (s < -toleranceMm || s > wl + toleranceMm) inside = false;
+      worst = Math.max(worst, Math.abs(dot(rel, n)));
+    }
+    if (!inside || worst > reach) continue;
+    if (!best || worst < best.d) best = { id: w.id, d: worst };
+  }
+  return best?.id ?? null;
+}
+
+/** Bod lomené čáry trasy: nový bod, nebo existující uzel. */
+export type RoutePoint = Vec2 | { nodeId: Id };
+
+export interface AddRoutePathPayload {
+  floorId: Id;
+  points: RoutePoint[];
+  laying: Exclude<RouteLaying, 'riser'>;
+  /** Výška nových uzlů nad podlahou, mm. */
+  zMm: number;
+  maxCables?: number | null;
+  origin?: Origin;
+}
+
+function addNode(
+  d: D,
+  ctx: CommandContext,
+  floorId: Id,
+  p: Vec2,
+  zMm: number,
+  origin?: Origin,
+): Id {
+  const id = ctx.ids.next();
+  d.routeNodes[id] = {
+    id,
+    origin: originFor(ctx, origin),
+    locked: false,
+    floorId,
+    x: p.x,
+    y: p.y,
+    zMm,
+  };
+  return id;
+}
+
+/** Lomená čára trasy: uzly a hrany jedním krokem; hrana po stěně dostane `wallId`. */
+export const addRoutePath = defineCommand<AddRoutePathPayload>('route.addPath', (d, p, ctx) => {
+  if (!d.floors[p.floorId]) throw new CommandError(`Podlaží ${p.floorId} neexistuje.`);
+  if (p.points.length < 2) throw new CommandError('Trasa potřebuje aspoň dva body.');
+  const nodes = p.points.map((pt) => {
+    if ('nodeId' in pt) {
+      if (nodeOf(d, pt.nodeId).floorId !== p.floorId)
+        throw new CommandError(`Uzel ${pt.nodeId} není na podlaží.`);
+      return pt.nodeId;
+    }
+    return addNode(d, ctx, p.floorId, pt, p.zMm, p.origin);
+  });
+  for (let i = 0; i + 1 < nodes.length; i++) {
+    const [a, b] = [nodes[i]!, nodes[i + 1]!];
+    if (a === b) continue;
+    const na = d.routeNodes[a]!;
+    const nb = d.routeNodes[b]!;
+    if (distance(na, nb) < 1 && na.zMm === nb.zMm) continue;
+    const dup = Object.values(d.routeEdges).some(
+      (e) => (e.a === a && e.b === b) || (e.a === b && e.b === a),
+    );
+    if (dup) continue;
+    const id = ctx.ids.next();
+    d.routeEdges[id] = {
+      id,
+      origin: originFor(ctx, p.origin),
+      locked: false,
+      a,
+      b,
+      laying: p.laying,
+      wallId: wallAlong(d as Project, p.floorId, na, nb),
+      maxCables: p.maxCables ?? null,
+    };
+  }
+});
+
+/** Stoupačka: z uzlu svisle do jiného podlaží; nahoře vznikne nový uzel (nebo se použije daný). */
+export const addRiser = defineCommand<{
+  nodeId: Id;
+  toFloorId: Id;
+  zMm: number;
+  toNodeId?: Id;
+}>('route.addRiser', (d, p, ctx) => {
+  const from = nodeOf(d, p.nodeId);
+  if (!d.floors[p.toFloorId]) throw new CommandError(`Podlaží ${p.toFloorId} neexistuje.`);
+  if (p.toFloorId === from.floorId) throw new CommandError('Stoupačka spojuje dvě různá podlaží.');
+  let to: Id;
+  if (p.toNodeId) {
+    if (nodeOf(d, p.toNodeId).floorId !== p.toFloorId)
+      throw new CommandError('Cílový uzel není na cílovém podlaží.');
+    to = p.toNodeId;
+  } else to = addNode(d, ctx, p.toFloorId, from, p.zMm);
+  const id = ctx.ids.next();
+  d.routeEdges[id] = {
+    id,
+    origin: originFor(ctx),
+    locked: false,
+    a: p.nodeId,
+    b: to,
+    laying: 'riser',
+    wallId: null,
+    maxCables: null,
+  };
+});
+
+export const moveRouteNode = defineCommand<{ id: Id; x: number; y: number; zMm?: number }>(
+  'route.moveNode',
+  (d, p, ctx) => {
+    const n = nodeOf(d, p.id);
+    n.x = p.x;
+    n.y = p.y;
+    if (p.zMm !== undefined) n.zMm = p.zMm;
+    touch(n, ctx);
+    // hrany po stěně si stěnu přepočítají
+    for (const e of Object.values(d.routeEdges)) {
+      if (e.laying === 'riser' || (e.a !== p.id && e.b !== p.id)) continue;
+      const a = d.routeNodes[e.a]!;
+      const b = d.routeNodes[e.b]!;
+      const w = wallAlong(d as Project, a.floorId, a, b);
+      if (w !== e.wallId) e.wallId = w;
+    }
+  },
+);
+
+export const updateRouteEdge = defineCommand<{
+  id: Id;
+  laying?: Exclude<RouteLaying, 'riser'>;
+  maxCables?: number | null;
+}>('route.updateEdge', (d, p, ctx) => {
+  const e = edgeOf(d, p.id);
+  if (p.laying !== undefined) {
+    if (e.laying === 'riser') throw new CommandError('Stoupačka typ uložení nemění.');
+    e.laying = p.laying;
+  }
+  if (p.maxCables !== undefined) {
+    if (p.maxCables !== null && !(Number.isInteger(p.maxCables) && p.maxCables > 0))
+      throw new CommandError('Kapacita je kladný počet kabelů.');
+    e.maxCables = p.maxCables;
+  }
+  touch(e, ctx);
+});
+
+/** Výška všech uzlů hrany (např. trasa pod stropem posunutá níž). */
+export const setRouteEdgeHeight = defineCommand<{ id: Id; zMm: number }>(
+  'route.setEdgeHeight',
+  (d, p, ctx) => {
+    const e = edgeOf(d, p.id);
+    if (e.laying === 'riser') throw new CommandError('Stoupačka výšku nemá.');
+    for (const n of [nodeOf(d, e.a), nodeOf(d, e.b)]) {
+      n.zMm = p.zMm;
+      touch(n, ctx);
+    }
+  },
+);
+
+export const removeRouteEdge = defineCommand<{ id: Id }>('route.removeEdge', (d, p) => {
+  edgeOf(d, p.id);
+  removeRouteEdgeCascade(d, p.id);
+  // osamocené uzly zmizí s hranou
+});
+
+export const removeRouteNode = defineCommand<{ id: Id }>('route.removeNode', (d, p) => {
+  nodeOf(d, p.id);
+  removeRouteNodeCascade(d, p.id);
+});
