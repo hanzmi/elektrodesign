@@ -81,7 +81,9 @@
     "import": "Importovat půdorys",
     "tools": "Nástroje",
     "importGroup": "Import",
-    "wallSize": "Rozměr"
+    "wallSize": "Rozměr",
+    "routeMore": "Trasa",
+    "views": "Pohled"
   },
   "panel": {
     "tools": "Nástroje",
@@ -592,7 +594,7 @@
     "busCurrent": "Odběr ze sběrnice (mA)"
   },
   "view": {
-    "plan": "Půdorys",
+    "plan": "Výkres",
     "topology": "Topologie",
     "knx": "KNX",
     "cables": "Kabely"

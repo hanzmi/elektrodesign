@@ -56,7 +56,7 @@ import {
   wallOutlines,
 } from '@ed/geometry';
 import type Konva from 'konva';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
@@ -210,6 +210,18 @@ export function Editor(props: {
   /** Naposledy zvolená strana posunu při přepisu kóty (pamatuje se mezi úpravami). */
   const lastSpanSide = useRef<SpanSide>('end');
   const [view, setView] = useState<View>(INITIAL_VIEW);
+  // levý panel se u některých nástrojů skryje a plátno se posune: výkres zůstane na obrazovce na místě
+  const rootRef = useRef<HTMLDivElement>(null);
+  const lastPos = useRef<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const r = rootRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const prev = lastPos.current;
+    lastPos.current = { left: r.left, top: r.top };
+    if (prev && (prev.left !== r.left || prev.top !== r.top)) {
+      setView((v) => ({ ...v, x: v.x + prev.left - r.left, y: v.y + prev.top - r.top }));
+    }
+  }, [props.width, props.height]);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [snap, setSnap] = useState<SnapResult | null>(null);
   const [draft, setDraft] = useState<DraftPoint[]>([]);
@@ -971,6 +983,7 @@ export function Editor(props: {
 
   return (
     <div
+      ref={rootRef}
       className="editor"
       data-testid="editor"
       data-scale={view.scale}

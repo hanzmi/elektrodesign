@@ -87,11 +87,21 @@ const TOOL_TABS: Record<string, string> = {
 /** Otevře/zavře panel návrhu zapojení (tlačítko je na záložce Elektro). */
 export async function toggleProposal(page: Page): Promise<void> {
   await ribbonTab(page, 'Elektro');
-  await page.getByTestId('proposal-open').click();
+  // tlačítko je v podmenu Trasy: dočasně zapnout Trasu a pak zase vybírat
+  if ((await page.getByTestId('proposal-open').count()) === 0) {
+    await useTool(page, 'Trasa');
+    await page.getByTestId('proposal-open').click();
+    await selectMode(page);
+  } else {
+    await page.getByTestId('proposal-open').click();
+  }
 }
 
 export async function useTool(page: Page, name: string): Promise<void> {
   if (TOOL_TABS[name]) await ribbonTab(page, TOOL_TABS[name]);
+  // Stoupačka je v podmenu Trasy
+  if (name === 'Stoupačka' && (await page.getByRole('button', { name, exact: true }).count()) === 0)
+    await useTool(page, 'Trasa');
   const b = page.locator('[role="toolbar"]').getByRole('button', { name, exact: true });
   if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click();
 }
@@ -127,6 +137,8 @@ export async function importUnderlay(page: Page, file: string): Promise<void> {
 
 /** Rozbalí sbalený panel Nastavení podlaží (název, výška, podklad, kalibrace, zarovnání). */
 export async function openFloorSettings(page: Page): Promise<void> {
+  // s galerií v ribbonu (Stěna, Otvor, Trasa) je levý panel skrytý
+  if ((await page.getByTestId('floor-settings').count()) === 0) await selectMode(page);
   const head = page
     .getByTestId('floor-settings')
     .getByRole('button', { name: 'Nastavení podlaží' });

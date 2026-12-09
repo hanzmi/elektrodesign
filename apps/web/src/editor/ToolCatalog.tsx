@@ -164,6 +164,10 @@ export const OPENING_KINDS: OpeningKind[] = [
 /** Nástroje, pro které má katalog vlastní obsah (jinak se ukazují prvky). */
 export const hasToolCatalog = (tool: string) => tool === 'room';
 
+/** Nástroje s galerií v ribbonu – levý panel se u nich skryje, ať má plátno víc místa. */
+export const hasRibbonGallery = (tool: string) =>
+  tool === 'wall' || tool === 'opening' || tool === 'route' || tool === 'riser';
+
 /** Uložení, která kreslí nástroj Trasa (stoupačka má vlastní nástroj). */
 export const TOOL_LAYINGS = ROUTE_LAYINGS.filter(
   (l): l is Exclude<RouteLaying, 'riser'> => l !== 'riser',

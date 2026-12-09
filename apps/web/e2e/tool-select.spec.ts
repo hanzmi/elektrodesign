@@ -76,13 +76,20 @@ test.describe('výběr v nástrojích', () => {
   });
 });
 
-test('Stěna, Otvor a Trasa mají galerii v ribbonu, vlevo zůstávají prvky', async ({ page }) => {
+test('Stěna, Otvor a Trasa mají galerii v ribbonu a skryjí levý panel, jinak vlevo prvky', async ({
+  page,
+}) => {
   await newProject(page);
   const gallery = page.getByTestId('ribbon-gallery-item');
 
+  const before = await screen(page, 1000, 1000);
   await useTool(page, 'Stěna');
-  await expect(page.getByTestId('catalog-panel')).toBeVisible();
+  // s galerií v ribbonu je levý panel skrytý a výkres zůstane na obrazovce na místě
+  await expect(page.getByTestId('catalog-panel')).toHaveCount(0);
   await expect(gallery).toHaveCount(4);
+  const after = await screen(page, 1000, 1000);
+  expect(Math.abs(after.x - before.x)).toBeLessThan(2);
+  expect(Math.abs(after.y - before.y)).toBeLessThan(2);
   await gallery.filter({ hasText: 'SDK' }).click();
   await expect(gallery.filter({ hasText: 'SDK' })).toHaveAttribute('aria-pressed', 'true');
   await expect(gallery.filter({ hasText: 'Příčka' })).toHaveAttribute('aria-pressed', 'false');

@@ -33,7 +33,7 @@ import {
   openingThumb,
   wallThumb,
 } from './editor/ToolCatalog';
-import { type Tool, useProjectStore } from './store';
+import { type MainView, type Tool, useProjectStore } from './store';
 
 /** Skupina ribbonu: tlačítka a popisek dole (jako v Office). */
 function Group(props: { label: string; children: ReactNode; toolbar?: boolean }) {
@@ -95,11 +95,11 @@ const TOOL_KEYS: Partial<Record<Tool, string>> = {
 };
 
 /** Přepínač nástroje: opětovný klik ho vypne (pak se vybírá). */
-function ToolButton(props: { id: Tool }) {
+function ToolButton(props: { id: Tool; alsoOn?: Tool[] }) {
   const { t } = useTranslation();
   const tool = useProjectStore((s) => s.tool);
   const setTool = useProjectStore((s) => s.setTool);
-  const on = tool === props.id;
+  const on = tool === props.id || (props.alsoOn?.includes(tool) ?? false);
   return (
     <Tooltip
       content={`${t(`tool.${props.id}`)} (${TOOL_KEYS[props.id]})`}
@@ -209,13 +209,19 @@ function PlanGallery() {
   return null;
 }
 
-/** Kontextová galerie na záložce Elektro: uložení trasy k nástroji Trasa. */
+/**
+ * Podmenu Trasy na záložce Elektro: uložení trasy, Stoupačka a Navrhnout zapojení.
+ * Zůstane vidět i se zapnutou Stoupačkou nebo otevřeným návrhem, aby šly vypnout.
+ */
 function RouteGallery() {
   const { t } = useTranslation();
   const tool = useProjectStore((s) => s.tool);
   const laying = useProjectStore((s) => s.settings.routeLaying);
   const updateSettings = useProjectStore((s) => s.updateSettings);
-  if (tool !== 'route') return null;
+  const setTool = useProjectStore((s) => s.setTool);
+  const proposalOpen = useProjectStore((s) => s.proposalOpen);
+  const setProposalOpen = useProjectStore((s) => s.setProposalOpen);
+  if (tool !== 'route' && tool !== 'riser' && !proposalOpen) return null;
   return (
     <>
       <Divider vertical className="ribbon-sep" />
@@ -227,12 +233,53 @@ function RouteGallery() {
             thumb={layingThumb(v)}
             label={t(`laying.${v}`)}
             title={t(`laying.${v}`)}
-            pressed={laying === v}
-            onClick={() => updateSettings({ routeLaying: v })}
+            pressed={tool === 'route' && laying === v}
+            onClick={() => {
+              updateSettings({ routeLaying: v });
+              if (tool !== 'route') setTool('route');
+            }}
           />
         ))}
       </Group>
+      <Divider vertical className="ribbon-sep" />
+      <Group label={t('ribbon.routeMore')} toolbar>
+        <ToolButton id="riser" />
+        <ToggleButton
+          appearance="subtle"
+          className="ribbon-btn"
+          icon={<SparkleRegular />}
+          checked={proposalOpen}
+          data-testid="proposal-open"
+          onClick={() => setProposalOpen(!proposalOpen)}
+        >
+          {t('proposal.open')}
+        </ToggleButton>
+      </Group>
     </>
+  );
+}
+
+const MAIN_VIEWS: MainView[] = ['plan', 'topology', 'knx', 'cables'];
+
+/** Přepínač pohledu (výkres, topologie, KNX, kabely) vpravo v řádku záložek ribbonu. */
+function ViewSwitch() {
+  const { t } = useTranslation();
+  const mainView = useProjectStore((s) => s.mainView);
+  const setMainView = useProjectStore((s) => s.setMainView);
+  return (
+    <div className="ribbon-views" role="tablist" aria-label={t('ribbon.views')}>
+      {MAIN_VIEWS.map((v) => (
+        <button
+          key={v}
+          role="tab"
+          aria-selected={mainView === v}
+          data-testid={`view-${v}`}
+          onClick={() => setMainView(v)}
+        >
+          {t(`view.${v}`)}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -269,25 +316,32 @@ export function Ribbon(props: { file: FileActions }) {
   }, [tool]);
   const settings = useProjectStore((s) => s.settings);
   const updateSettings = useProjectStore((s) => s.updateSettings);
-  const proposalOpen = useProjectStore((s) => s.proposalOpen);
-  const setProposalOpen = useProjectStore((s) => s.setProposalOpen);
   const setImportOpen = useProjectStore((s) => s.setImportOpen);
   const floorId = useProjectStore((s) => s.floorId);
+  const setMainView = useProjectStore((s) => s.setMainView);
   return (
     <div className="ribbon">
-      <TabList
-        size="small"
-        selectedValue={tab}
-        onTabSelect={(_, d) => setTab(d.value as RibbonTab)}
-        className="ribbon-tabs"
-      >
-        <Tab value="home">{t('ribbon.home')}</Tab>
-        <Tab value="plan">{t('ribbon.draw')}</Tab>
-        <Tab value="electro">{t('ribbon.electro')}</Tab>
-        <Tab value="view" data-testid="ribbon-view">
-          {t('ribbon.view')}
-        </Tab>
-      </TabList>
+      <div className="ribbon-head">
+        <TabList
+          size="small"
+          selectedValue={tab}
+          onTabSelect={(_, d) => {
+            const v = d.value as RibbonTab;
+            setTab(v);
+            // kreslicí záložky patří k výkresu
+            if (v === 'plan' || v === 'electro') setMainView('plan');
+          }}
+          className="ribbon-tabs"
+        >
+          <Tab value="home">{t('ribbon.home')}</Tab>
+          <Tab value="plan">{t('ribbon.draw')}</Tab>
+          <Tab value="electro">{t('ribbon.electro')}</Tab>
+          <Tab value="view" data-testid="ribbon-view">
+            {t('ribbon.view')}
+          </Tab>
+        </TabList>
+        <ViewSwitch />
+      </div>
       <div className="ribbon-body">
         {tab === 'home' && (
           <>
@@ -337,23 +391,9 @@ export function Ribbon(props: { file: FileActions }) {
           <>
             <Group label={t('ribbon.tools')} toolbar>
               <ToolButton id="device" />
-              <ToolButton id="route" />
-              <ToolButton id="riser" />
+              <ToolButton id="route" alsoOn={['riser']} />
             </Group>
             <RouteGallery />
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.design')}>
-              <ToggleButton
-                appearance="subtle"
-                className="ribbon-btn"
-                icon={<SparkleRegular />}
-                checked={proposalOpen}
-                data-testid="proposal-open"
-                onClick={() => setProposalOpen(!proposalOpen)}
-              >
-                {t('proposal.open')}
-              </ToggleButton>
-            </Group>
           </>
         )}
         {tab === 'view' && (
