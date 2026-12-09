@@ -12,3 +12,5 @@ export * from './cable-commands';
 export * from './routing';
 export * from './panel/layout';
 export * from './panel/commands';
+export * from './panel/circuits';
+export * from './panel/single-line';
