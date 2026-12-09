@@ -1,0 +1,263 @@
+{
+  "description": "Typický rozvaděč rodinného domu: přepěťová ochrana, hlavní vypínač, dva chrániče se skupinami jističů, dva 400 V vývody, KNX řada a svorkovnice. Skříň nezadaná, rezerva 20 %.",
+  "enclosure": {
+    "rows": null,
+    "modulesPerRow": null,
+    "reservePct": 20
+  },
+  "devices": [
+    {
+      "id": "FV1",
+      "kind": "spd",
+      "label": "FV1",
+      "poles": 4
+    },
+    {
+      "id": "Q1",
+      "kind": "mainSwitch",
+      "label": "Q1",
+      "poles": 3
+    },
+    {
+      "id": "FI01",
+      "kind": "rcd",
+      "label": "FI01",
+      "poles": 4
+    },
+    {
+      "id": "FA01",
+      "kind": "breaker",
+      "label": "FA01",
+      "poles": 1,
+      "rcdId": "FI01"
+    },
+    {
+      "id": "FA02",
+      "kind": "breaker",
+      "label": "FA02",
+      "poles": 1,
+      "rcdId": "FI01"
+    },
+    {
+      "id": "FA03",
+      "kind": "breaker",
+      "label": "FA03",
+      "poles": 1,
+      "rcdId": "FI01"
+    },
+    {
+      "id": "FA04",
+      "kind": "breaker",
+      "label": "FA04",
+      "poles": 1,
+      "rcdId": "FI01"
+    },
+    {
+      "id": "FA05",
+      "kind": "breaker",
+      "label": "FA05",
+      "poles": 1,
+      "rcdId": "FI01"
+    },
+    {
+      "id": "FA06",
+      "kind": "breaker",
+      "label": "FA06",
+      "poles": 1,
+      "rcdId": "FI01"
+    },
+    {
+      "id": "FI02",
+      "kind": "rcd",
+      "label": "FI02",
+      "poles": 4
+    },
+    {
+      "id": "FA07",
+      "kind": "breaker",
+      "label": "FA07",
+      "poles": 1,
+      "rcdId": "FI02"
+    },
+    {
+      "id": "FA08",
+      "kind": "breaker",
+      "label": "FA08",
+      "poles": 1,
+      "rcdId": "FI02"
+    },
+    {
+      "id": "FA09",
+      "kind": "breaker",
+      "label": "FA09",
+      "poles": 1,
+      "rcdId": "FI02"
+    },
+    {
+      "id": "FA10",
+      "kind": "breaker",
+      "label": "FA10",
+      "poles": 1,
+      "rcdId": "FI02"
+    },
+    {
+      "id": "FA11",
+      "kind": "breaker",
+      "label": "FA11",
+      "poles": 1,
+      "rcdId": "FI02"
+    },
+    {
+      "id": "FA20",
+      "kind": "breaker",
+      "label": "FA20",
+      "poles": 3
+    },
+    {
+      "id": "FA21",
+      "kind": "breaker",
+      "label": "FA21",
+      "poles": 3
+    },
+    {
+      "id": "G1",
+      "kind": "knxPsu",
+      "label": "G1"
+    },
+    {
+      "id": "IP1",
+      "kind": "knxIp",
+      "label": "IP1"
+    },
+    {
+      "id": "AK1",
+      "kind": "knxActuator",
+      "label": "AK1",
+      "channels": 8
+    },
+    {
+      "id": "AK2",
+      "kind": "knxActuator",
+      "label": "AK2",
+      "channels": 4
+    },
+    {
+      "id": "BI1",
+      "kind": "knxBinaryInput",
+      "label": "BI1"
+    },
+    {
+      "id": "XN",
+      "kind": "terminalN",
+      "label": "XN"
+    },
+    {
+      "id": "XPE",
+      "kind": "terminalPe",
+      "label": "XPE"
+    }
+  ],
+  "expected": {
+    "rows": 4,
+    "modulesPerRow": 18,
+    "slots": {
+      "FV1": {
+        "row": 0,
+        "index": 0
+      },
+      "Q1": {
+        "row": 0,
+        "index": 4
+      },
+      "FI01": {
+        "row": 0,
+        "index": 7
+      },
+      "FA01": {
+        "row": 0,
+        "index": 11
+      },
+      "FA02": {
+        "row": 0,
+        "index": 12
+      },
+      "FA03": {
+        "row": 0,
+        "index": 13
+      },
+      "FA04": {
+        "row": 0,
+        "index": 14
+      },
+      "FA05": {
+        "row": 0,
+        "index": 15
+      },
+      "FA06": {
+        "row": 0,
+        "index": 16
+      },
+      "FI02": {
+        "row": 1,
+        "index": 0
+      },
+      "FA07": {
+        "row": 1,
+        "index": 4
+      },
+      "FA08": {
+        "row": 1,
+        "index": 5
+      },
+      "FA09": {
+        "row": 1,
+        "index": 6
+      },
+      "FA10": {
+        "row": 1,
+        "index": 7
+      },
+      "FA11": {
+        "row": 1,
+        "index": 8
+      },
+      "FA20": {
+        "row": 1,
+        "index": 9
+      },
+      "FA21": {
+        "row": 1,
+        "index": 12
+      },
+      "G1": {
+        "row": 2,
+        "index": 0
+      },
+      "IP1": {
+        "row": 2,
+        "index": 4
+      },
+      "AK1": {
+        "row": 2,
+        "index": 6
+      },
+      "AK2": {
+        "row": 2,
+        "index": 10
+      },
+      "BI1": {
+        "row": 2,
+        "index": 14
+      },
+      "XN": {
+        "row": 3,
+        "index": 0
+      },
+      "XPE": {
+        "row": 3,
+        "index": 3
+      }
+    }
+  },
+  "note": "Ověřeno ručně: 3×24 (72 TE) nestačí, protože KNX a svorky začínají na nové řadě (4 řady); 4×18 = 72 TE, obsazeno 54, volno 18 ≥ 20 % (15)."
+}

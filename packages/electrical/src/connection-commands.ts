@@ -8,6 +8,7 @@ import {
   type Origin,
   type PanelDevice,
   type PanelDeviceKind,
+  type PanelEnclosure,
   type Project,
   CommandError,
   bridgeLead,
@@ -89,6 +90,16 @@ function checkTarget(d: D, deviceId: Id, to: ConnectionTarget | ControlTarget): 
 
 // ---------------------------------------------------------------- rozvaděč
 
+/** Skříň bez zadaných hodnot (M5 Q30). */
+export const EMPTY_ENCLOSURE: PanelEnclosure = {
+  rows: null,
+  modulesPerRow: null,
+  mounting: null,
+  reservePct: null,
+  manufacturer: null,
+  type: null,
+};
+
 export const createPanel = defineCommand<{
   deviceId: Id;
   label: string;
@@ -111,7 +122,9 @@ export const createPanel = defineCommand<{
     deviceId: p.deviceId,
     label: p.label.trim(),
     fedFrom: p.fedFrom ?? null,
+    feedDeviceId: null,
     floorIds: null,
+    enclosure: { ...EMPTY_ENCLOSURE },
   };
 });
 
@@ -147,6 +160,9 @@ export const updatePanel = defineCommand<{
         throw new CommandError('Rozvaděč nemůže být napájen sám ze sebe.');
     }
     p.fedFrom = fedFrom;
+    // zvolený vývod musí patřit novému nadřazenému rozvaděči
+    if (p.feedDeviceId && d.panelDevices[p.feedDeviceId]?.panelId !== fedFrom)
+      p.feedDeviceId = null;
   }
 });
 
@@ -169,6 +185,8 @@ export interface PanelDeviceFields {
   channels?: number | null;
   supplyId?: Id | null;
   busCurrentMa?: number | null;
+  /** Šířka v modulech (TE); null = výchozí podle druhu a pólů. */
+  modules?: number | null;
 }
 
 function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void {
@@ -190,6 +208,7 @@ function applyFields(d: D, pd: Draft<PanelDevice>, f: PanelDeviceFields): void {
   nn(f.ratedCurrentA, 'Jmenovitý proud');
   nn(f.residualMa, 'Reziduální proud');
   nn(f.busCurrentMa, 'Odběr ze sběrnice');
+  nn(f.modules, 'Šířka v modulech');
   if (f.poles !== undefined && f.poles !== null && !(Number.isInteger(f.poles) && f.poles > 0))
     throw new CommandError('Počet pólů musí být kladné celé číslo.');
   if (f.channels !== undefined && f.channels !== null) {
@@ -239,6 +258,8 @@ export const addPanelDevice = defineCommand<
     channels: null,
     supplyId: null,
     busCurrentMa: null,
+    modules: null,
+    slot: null,
   };
   applyFields(d, d.panelDevices[id]!, fields);
 });

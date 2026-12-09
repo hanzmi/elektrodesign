@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -201,6 +201,25 @@ export interface Assembly extends EntityBase {
 
 // ---------------------------------------------------------------- rozvaděče a propojení (M3)
 
+/** Montáž skříně rozvaděče. */
+export const ENCLOSURE_MOUNTINGS = ['flush', 'surface'] as const;
+export type EnclosureMounting = (typeof ENCLOSURE_MOUNTINGS)[number];
+
+/**
+ * Skříň rozvaděče (M5). Nezadané hodnoty jsou null: automatické rozložení pak navrhne nejmenší
+ * typickou skříň, do které se přístroje vejdou (M5 Q30).
+ */
+export interface PanelEnclosure {
+  rows: number | null;
+  /** Moduly (TE) na řadu; 1 modul = 17,5 mm. */
+  modulesPerRow: number | null;
+  mounting: EnclosureMounting | null;
+  /** Požadovaná rezerva modulů v %. */
+  reservePct: number | null;
+  manufacturer: string | null;
+  type: string | null;
+}
+
 /** Rozvaděč (rozdělovač): značka v půdorysu + přístroje. */
 export interface Panel extends EntityBase {
   /** Prvek v půdorysu, který rozvaděč zobrazuje (kategorie katalogu `panel`). */
@@ -209,11 +228,34 @@ export interface Panel extends EntityBase {
   label: string;
   /** Nadřazený rozvaděč, ze kterého je napájen; null = přívod / zatím nezadáno. */
   fedFrom: Id | null;
+  /**
+   * Vývod (jistič, RCBO) nadřazeného rozvaděče, ze kterého je tento napájen (M5 Q34); null =
+   * nezadáno. Je-li zadán, `fedFrom` je rozvaděč toho vývodu.
+   */
+  feedDeviceId: Id | null;
   /** Podlaží, která rozvaděč napájí (návrh zapojení, M3b Q12); null = všechna. */
   floorIds: Id[] | null;
+  enclosure: PanelEnclosure;
 }
 
-export const PANEL_DEVICE_KINDS = ['rcd', 'breaker', 'rcbo', 'knxActuator'] as const;
+export const PANEL_DEVICE_KINDS = [
+  'rcd',
+  'breaker',
+  'rcbo',
+  'knxActuator',
+  // M5: další přístroje rozvaděče
+  'mainSwitch',
+  'spd',
+  'contactor',
+  'relay',
+  'meter',
+  'knxPsu',
+  'knxBinaryInput',
+  'knxIp',
+  'terminalN',
+  'terminalPe',
+  'terminalBlock',
+] as const;
 export type PanelDeviceKind = (typeof PANEL_DEVICE_KINDS)[number];
 
 /** Druh kanálu KNX aktoru (spínací, stmívací, žaluziový, LED CV, DALI brána). */
@@ -246,6 +288,18 @@ export interface PanelDevice extends EntityBase {
   supplyId: Id | null;
   /** Aktor: odběr ze sběrnice KNX, mA (zadá uživatel; nic se nevymýšlí). */
   busCurrentMa: number | null;
+  /** Šířka v modulech (TE); null = výchozí šířka podle druhu a pólů (M5 Q29). */
+  modules: number | null;
+  /** Poloha na DIN liště (řada od 0, modul od 0 zleva); null = zatím nerozmístěno. */
+  slot: PanelSlot | null;
+}
+
+/** Poloha přístroje v rozvaděči: řada (shora, od 0) a první modul zleva (od 0). */
+export interface PanelSlot {
+  row: number;
+  index: number;
+  /** Poloha zadaná uživatelem (přetažením); automatické rozložení ji nemění. */
+  manual: boolean;
 }
 
 /** Kam vede připojení prvku (uplink): vývod/kanál přístroje, nebo předchozí prvek obvodu. */

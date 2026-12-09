@@ -44,6 +44,7 @@ import { KnxView } from './editor/KnxView';
 import { CablesView } from './editor/CablesView';
 import { ProposalPanel } from './editor/ProposalPanel';
 import { Topology } from './editor/Topology';
+import { PanelView } from './editor/PanelView';
 import { downloadBytes, projectFileName } from './file';
 import { newProject, useProjectStore } from './store';
 
@@ -293,7 +294,7 @@ export function App() {
         )}
 
         <div className="workspace">
-          {!hasRibbonGallery(tool) && (
+          {!hasRibbonGallery(tool) && mainView !== 'panel' && (
             <aside className="sidebar">
               {hasToolCatalog(tool) ? <ToolCatalog /> : <CatalogPanel />}
               <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
@@ -303,6 +304,7 @@ export function App() {
             {mainView === 'topology' && <Topology />}
             {mainView === 'knx' && <KnxView />}
             {mainView === 'cables' && <CablesView />}
+            {mainView === 'panel' && <PanelView />}
             {proposalOpen && <ProposalPanel />}
             <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
               {ready && size && (

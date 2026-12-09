@@ -406,11 +406,29 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       channels: null,
       supplyId: null,
       busCurrentMa: null,
+      modules: null,
+      slot: null,
     };
     return {
       ...p,
       panels: {
-        [pn!]: { ...base, id: pn!, deviceId: d1!, label: 'RP', fedFrom: null, floorIds: null },
+        [pn!]: {
+          ...base,
+          id: pn!,
+          deviceId: d1!,
+          label: 'RP',
+          fedFrom: null,
+          feedDeviceId: null,
+          floorIds: null,
+          enclosure: {
+            rows: null,
+            modulesPerRow: null,
+            mounting: null,
+            reservePct: null,
+            manufacturer: null,
+            type: null,
+          },
+        },
       },
       panelDevices: {
         [fi!]: { ...pd, id: fi!, label: 'FI01', kind: 'rcd', residualMa: 30, rcdType: 'A' },
@@ -1030,5 +1048,48 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     const cables = Object.values(loaded.project.cables);
     expect(cables).toHaveLength(1);
     expect(cables[0]).toMatchObject({ free: false, bends: [] });
+  });
+
+  it('migruje fixture verze 12 na verzi 13: rozvaděč dostane prázdnou skříň, přístroje šířku a polohu', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v12-panel.project.json', import.meta.url),
+    );
+    const v12 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v12.schemaVersion).toBe(12);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 12,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v12)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(12);
+    const [panel] = Object.values(loaded.project.panels);
+    expect(panel).toMatchObject({
+      label: 'RP',
+      feedDeviceId: null,
+      enclosure: {
+        rows: null,
+        modulesPerRow: null,
+        mounting: null,
+        reservePct: null,
+        manufacturer: null,
+        type: null,
+      },
+    });
+    const devices = Object.values(loaded.project.panelDevices);
+    expect(devices).toHaveLength(2);
+    for (const d of devices) expect(d).toMatchObject({ modules: null, slot: null });
+    // údaje přístrojů zůstanou
+    expect(devices.find((d) => d.kind === 'breaker')).toMatchObject({
+      label: 'FA01',
+      ratedCurrentA: 16,
+    });
   });
 });
