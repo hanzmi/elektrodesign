@@ -58,3 +58,46 @@ test.describe('pohled Rozvaděč (M5a)', () => {
     await expect(page.getByTestId('panel-issues')).toHaveCount(0);
   });
 });
+
+test.describe('schéma a obvody rozvaděče (M5b)', () => {
+  test('jednopólové schéma, tabulka obvodů a společný výběr', async ({ page }) => {
+    await newProject(page);
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await pickItem(page, 'GEN-RZV');
+    await clickMm(page, 3200, 300);
+    await selectMode(page);
+    await clickMm(page, 3200, 50);
+    for (const k of ['mainSwitch', 'spd', 'rcd', 'breaker', 'breaker'])
+      await page.getByTestId(`panel-add-${k}`).click();
+    await page.getByTestId('panel-open-view').click();
+
+    await page.getByTestId('panel-sub-schema').click();
+    const sld = page.getByTestId('panel-sld');
+    await expect(sld).toBeVisible();
+    await expect(sld.locator('[data-testid="sld-symbol"]')).toHaveCount(6);
+    await expect(sld.locator('[data-kind="supply"]')).toContainText('Přívod');
+    await expect(page.getByTestId('sld-output')).toHaveCount(2);
+    await sld.locator('[data-label="FA02"]').click();
+    await expect(sld.locator('[data-label="FA02"]')).toHaveClass(/selected/);
+
+    await page.getByTestId('panel-sub-circuits').click();
+    const rows = page.getByTestId('circuit-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('RP/FA01');
+    await expect(rows.nth(0)).toContainText('rezerva');
+    await expect(rows.nth(1)).toHaveClass(/selected/);
+
+    await rows.nth(0).click();
+    await page.getByTestId('panel-sub-front').click();
+    await expect(page.getByTestId('panel-view-device')).toContainText('FA01');
+  });
+});

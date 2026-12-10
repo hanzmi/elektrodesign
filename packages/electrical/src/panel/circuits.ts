@@ -1,0 +1,152 @@
+import type { CatalogItem } from '@ed/catalog';
+import type { Id, PanelDevice, Phase, Project } from '@ed/core';
+import { pointInPolygon, resolveDevice, resolveFloorRooms } from '@ed/geometry';
+import { circuitAt } from '../wiring-commands';
+import { outputUsage, terminalLabel } from '../connections';
+import type { CableRow } from '../routing/table';
+
+/** Řádek tabulky obvodů (M5b R7): jeden vývod jističe / RCBO nebo kanál KNX aktoru. */
+export interface CircuitRow {
+  /** Označení obvodu jako v kabelové tabulce: `RP/FA01`, `RP/AK1.A`. */
+  circuit: string;
+  panelDeviceId: Id;
+  channel: number;
+  /** Jištění: `B16`; u kanálu aktoru napájecí jistič `FA10 · B10`; null = nezadáno. */
+  protection: string | null;
+  poles: number | null;
+  /** Označení chrániče, `RCBO` u jističe s chráničem, null = bez chrániče. */
+  rcd: string | null;
+  phase: Phase | null;
+  deviceIds: Id[];
+  /** Místnosti s prvky obvodu (`1.01 Obývák`), seřazené. */
+  rooms: string[];
+  cableTypes: string[];
+  /** Součet délek silových kabelů obvodu, mm; null = žádný kabel s délkou. */
+  lengthMm: number | null;
+  /** Součet známých příkonů prvků z katalogu, W; null = žádný neznámý. */
+  powerW: number | null;
+  /** Počet prvků bez příkonu v katalogu. */
+  powerMissing: number;
+  /**
+   * Provozní proud Ib = P / U (1f), P / (3·U) (3f, souměrná zátěž); U je fázové napětí z profilu.
+   * Null, chybí-li příkon některého prvku nebo napětí (M5 Q33).
+   */
+  ibA: number | null;
+}
+
+export interface CircuitTableOptions {
+  itemOf: (code: string) => CatalogItem | null;
+  /** Fázové napětí z profilu (`defaults.voltageV`); null = Ib se nepočítá. */
+  voltageV: number | null;
+  /** Řádky kabelové tabulky (délky a typy kabelů). */
+  cables: readonly CableRow[];
+}
+
+const cmp = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true });
+
+function rating(pd: PanelDevice): string | null {
+  if (!pd.characteristic && pd.ratedCurrentA === null) return null;
+  return `${pd.characteristic ?? ''}${pd.ratedCurrentA ?? '?'}`;
+}
+
+/** Místnost prvku podle polohy na podlaží (nejmenší polygon, který bod obsahuje). */
+function roomFinder(p: Project): (deviceId: Id) => string | null {
+  const byFloor = new Map<
+    Id,
+    { label: string; polygon: { x: number; y: number }[]; area: number }[]
+  >();
+  const roomsOf = (floorId: Id) => {
+    let list = byFloor.get(floorId);
+    if (!list) {
+      list = resolveFloorRooms(p, floorId)
+        .rooms.filter((r) => r.polygon)
+        .map((r) => {
+          const room = p.rooms[r.id]!;
+          return {
+            label: `${room.number} ${room.name}`.trim() || '?',
+            polygon: r.polygon!,
+            area: r.areaM2 ?? Infinity,
+          };
+        })
+        .sort((a, b) => a.area - b.area);
+      byFloor.set(floorId, list);
+    }
+    return list;
+  };
+  return (deviceId) => {
+    const d = p.devices[deviceId];
+    if (!d) return null;
+    const pose = resolveDevice(p, d)?.pose;
+    if (!pose) return null;
+    return roomsOf(d.floorId).find((r) => pointInPolygon(pose, r.polygon))?.label ?? null;
+  };
+}
+
+/** Tabulka obvodů rozvaděče, seřazená podle označení obvodu. */
+export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions): CircuitRow[] {
+  const roomOf = roomFinder(p);
+  const rows: CircuitRow[] = [];
+  const outgoing = Object.values(p.panelDevices).filter(
+    (pd) =>
+      pd.panelId === panelId &&
+      (pd.kind === 'breaker' || pd.kind === 'rcbo' || pd.kind === 'knxActuator'),
+  );
+  for (const pd of outgoing) {
+    const supply =
+      pd.kind === 'knxActuator' && pd.supplyId ? (p.panelDevices[pd.supplyId] ?? null) : null;
+    const guard = supply ?? pd;
+    const rcd =
+      guard.kind === 'rcbo'
+        ? 'RCBO'
+        : guard.rcdId
+          ? (p.panelDevices[guard.rcdId]?.label ?? null)
+          : null;
+    const protection =
+      pd.kind === 'knxActuator'
+        ? supply
+          ? [supply.label, rating(supply)].filter(Boolean).join(' · ')
+          : null
+        : rating(pd);
+    for (const use of outputUsage(p, pd.id)) {
+      const circuit = terminalLabel(p, { panelDeviceId: pd.id, channel: use.channel });
+      const cables = opts.cables.filter((c) => c.kind === 'power' && c.circuit === circuit);
+      const lengths = cables.map((c) => c.lengthMm).filter((l): l is number => l !== null);
+      let powerW: number | null = null;
+      let powerMissing = 0;
+      for (const id of use.devices) {
+        const d = p.devices[id];
+        const w = d ? opts.itemOf(d.catalogCode)?.electrical?.powerW : null;
+        if (typeof w === 'number') powerW = (powerW ?? 0) + w;
+        else powerMissing += 1;
+      }
+      const phase =
+        circuitAt(p, pd.id, use.channel)?.phase ??
+        (supply ? (circuitAt(p, supply.id, 1)?.phase ?? null) : null);
+      const ibA =
+        powerW !== null && powerMissing === 0 && opts.voltageV
+          ? powerW / ((phase === '3f' ? 3 : 1) * opts.voltageV)
+          : null;
+      rows.push({
+        circuit,
+        panelDeviceId: pd.id,
+        channel: use.channel,
+        protection,
+        poles: pd.kind === 'knxActuator' ? (supply?.poles ?? null) : pd.poles,
+        rcd,
+        phase,
+        deviceIds: [...use.devices],
+        rooms: [...new Set(use.devices.map(roomOf).filter((r): r is string => r !== null))].sort(
+          cmp,
+        ),
+        cableTypes: [
+          ...new Set(cables.map((c) => c.cableType).filter((t): t is string => t !== null)),
+        ].sort(cmp),
+        lengthMm: lengths.length ? lengths.reduce((a, b) => a + b, 0) : null,
+        powerW,
+        powerMissing,
+        ibA,
+      });
+    }
+  }
+  return rows.sort((a, b) => cmp(a.circuit, b.circuit) || a.channel - b.channel);
+}
