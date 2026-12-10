@@ -406,6 +406,7 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       channels: null,
       supplyId: null,
       busCurrentMa: null,
+      phases: null,
       modules: null,
       slot: null,
     };

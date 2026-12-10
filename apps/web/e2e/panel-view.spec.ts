@@ -219,6 +219,24 @@ test.describe('zapojení v čelním pohledu', () => {
     await group.locator('rect.pf-term').first().click();
     await expect(page.getByTestId('panel-view-device')).toContainText('FA01');
 
+    // fáze: chránič 2F na L1+L3, jistič 1F na L2 → nesoulad v Kontrolách
+    await page.locator('[data-testid="panel-front-device"][data-label="FI01"]').click();
+    await page.getByTestId('pd-phase-count').selectOption('2');
+    await page.getByTestId('pd-phases').selectOption('L1,L3');
+    await expect(
+      page.locator(
+        '[data-testid="panel-front-device"][data-label="FI01"] [data-testid="pf-phase"]',
+      ),
+    ).toHaveText('L1+L3');
+    await page.locator('[data-testid="panel-front-device"][data-label="FA01"]').click();
+    await page.getByTestId('pd-phase-count').selectOption('1');
+    await page.getByTestId('pd-phases').selectOption('L2');
+    await page.getByTestId('findings-toggle').click();
+    await expect(page.getByTestId('findings-panel')).toContainText('chránič FI01 vede jen L1, L3');
+    await page.getByTestId('pd-phases').selectOption('L3');
+    await expect(page.getByTestId('findings-panel')).not.toContainText('vede jen');
+    await page.getByTestId('findings-toggle').click();
+
     await page.getByTestId('panel-wiring-toggle').uncheck();
     await expect(page.getByTestId('panel-terminals')).toHaveCount(0);
   });

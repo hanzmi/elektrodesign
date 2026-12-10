@@ -398,6 +398,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       channels,
       supplyId: null,
       busCurrentMa: null,
+      phases: null,
       modules: null,
       slot: null,
     };

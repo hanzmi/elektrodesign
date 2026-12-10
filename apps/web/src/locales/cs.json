@@ -628,6 +628,9 @@
     "penSplit": "Rozdělení PEN: PEN připojen na PE přípojnici, z ní propojka na N (ČSN 33 2000-5-54)",
     "bridgeCount": "Přípojnice {{c}}: připojeno {{n}} vodičů z vývodů",
     "fedBy": "Napájen z",
+    "phaseCount": "Počet fází",
+    "phaseUnset": "— nezadáno —",
+    "phases": "Fáze",
     "fedByMain": "přívod / hlavní vypínač",
     "fedByNone": "— nezadáno —",
     "cableUnknown": "typ kabelu neznámý – svorky podle fází",
@@ -659,6 +662,7 @@
     "pinnedOutside": "Rozvaděč {{panel}}: {{label}} je ručně umístěný mimo skříň nebo přes jiný přístroj.",
     "duplicateLabel": "Rozvaděč {{panel}}: označení {{label}} je použité víckrát.",
     "noPhase": "Obvod {{circuit}} nemá přiřazenou fázi.",
+    "phaseMismatch": "{{label}} je na fázích {{phases}}, ale chránič {{rcd}} vede jen {{rcdPhases}}.",
     "noRating": "Jistič {{label}} napájí prvky, ale nemá zadaný jmenovitý proud.",
     "noSupply": "KNX aktor {{label}} nemá napájecí jistič."
   },

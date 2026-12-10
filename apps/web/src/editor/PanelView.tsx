@@ -2,6 +2,7 @@ import {
   ENCLOSURE_MOUNTINGS,
   type Id,
   PANEL_DEVICE_KINDS,
+  type LinePhase,
   type PanelDevice,
   type PanelDeviceKind,
 } from '@ed/core';
@@ -497,7 +498,10 @@ function Front(props: {
       // z přívodních svorek (střed fázových svorek) pod svorkovnici a k přístroji
       const inc = terms.items[0]!;
       const phases = inc.g.conductors.filter((c) => /^L/.test(c)).length || 1;
-      const xIn = inc.x + (phases * TERM_W) / 2 - 1;
+      // jednofázový přístroj: z jeho fázové svorky, jinak ze středu fázových svorek
+      const k = to.phases?.length === 1 ? inc.g.conductors.indexOf(to.phases[0]!) : -1;
+      const xIn =
+        k >= 0 ? inc.x + k * TERM_W + (TERM_W - 2) / 2 : inc.x + (phases * TERM_W) / 2 - 1;
       const yIn = 24 + inc.row * TERM_ROW_H + 54;
       const band = 24 + terms.rows * TERM_ROW_H + 20 + (lane % 4) * 3;
       return to.slot!.row === 0 && drag?.id !== to.id
@@ -636,6 +640,11 @@ function Front(props: {
             <text x={(w * MOD - 2) / 2} y={16} className="pf-label">
               {pd.label || '?'}
             </text>
+            {pd.phases && (
+              <text x={(w * MOD - 2) / 2} y={30} className="pf-phase" data-testid="pf-phase">
+                {phaseText(pd.phases)}
+              </text>
+            )}
             <text x={(w * MOD - 2) / 2} y={g.devH - 8} className="pf-meta">
               {meta(pd)}
             </text>
@@ -903,6 +912,55 @@ function Front(props: {
   );
 }
 
+/** Krátký popis fází přístroje: `L2`, `L1+L3`, `3F`. */
+function phaseText(ph: LinePhase[]): string {
+  return ph.length === 3 ? '3F' : ph.join('+');
+}
+
+const PHASE_CHOICES: Record<number, LinePhase[][]> = {
+  1: [['L1'], ['L2'], ['L3']],
+  2: [
+    ['L1', 'L2'],
+    ['L2', 'L3'],
+    ['L1', 'L3'],
+  ],
+  3: [['L1', 'L2', 'L3']],
+};
+
+/** Volba počtu fází (1F/2F/3F) a u 1F/2F konkrétních fází. */
+function PhaseFields(props: { pd: PanelDevice }) {
+  const { t } = useTranslation();
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const { pd } = props;
+  const n = pd.phases?.length ?? 0;
+  const set = (phases: LinePhase[] | null) => dispatch(updatePanelDevice({ id: pd.id, phases }));
+  return (
+    <>
+      <SelectField
+        label={t('panelView.phaseCount')}
+        value={n ? String(n) : ''}
+        testId="pd-phase-count"
+        options={[
+          ['', t('panelView.phaseUnset')],
+          ['1', '1F'],
+          ['2', '2F'],
+          ['3', '3F'],
+        ]}
+        onChange={(v) => set(v ? PHASE_CHOICES[Number(v)]![0]! : null)}
+      />
+      {(n === 1 || n === 2) && (
+        <SelectField
+          label={t('panelView.phases')}
+          value={pd.phases!.join(',')}
+          testId="pd-phases"
+          options={PHASE_CHOICES[n]!.map((c) => [c.join(','), phaseText(c)] as [string, string])}
+          onChange={(v) => set(v.split(',') as LinePhase[])}
+        />
+      )}
+    </>
+  );
+}
+
 function meta(pd: PanelDevice): string {
   if (pd.kind === 'breaker' || pd.kind === 'rcbo')
     return `${pd.characteristic ?? ''}${pd.ratedCurrentA ?? ''}`;
@@ -925,6 +983,9 @@ function DeviceDetail(props: { pd: PanelDevice }) {
     <fieldset data-testid="panel-view-device">
       <legend>{t('panelView.device', { label: pd.label || '?' })}</legend>
       <p className="meta">{t(`panelDevice.kind.${pd.kind}`)}</p>
+      {(pd.kind === 'rcd' || pd.kind === 'breaker' || pd.kind === 'rcbo') && (
+        <PhaseFields pd={pd} />
+      )}
       {pd.kind === 'breaker' && (
         <SelectField
           label={t('panelView.fedBy')}

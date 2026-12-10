@@ -126,7 +126,8 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
       }
       const phase =
         circuitAt(p, pd.id, use.channel)?.phase ??
-        (supply ? (circuitAt(p, supply.id, 1)?.phase ?? null) : null);
+        (supply ? circuitAt(p, supply.id, 1)?.phase : undefined) ??
+        devicePhase(p, supply ?? pd);
       const ibA =
         powerW !== null && powerMissing === 0 && opts.voltageV
           ? powerW / ((phase === '3f' ? 3 : 1) * opts.voltageV)
@@ -157,4 +158,16 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
     }
   }
   return rows.sort((a, b) => cmp(a.circuit, b.circuit) || a.channel - b.channel);
+}
+
+/**
+ * Fáze obvodu podle fází přístroje: jedna fáze → ta fáze, tři → 3f; bez zadání z jednofázového
+ * chrániče, pod kterým přístroj je. Dvě fáze (2F) nemají fázi obvodu → null.
+ */
+export function devicePhase(p: Project, pd: PanelDevice): Phase | null {
+  const own = pd.phases;
+  const rcd = pd.rcdId ? p.panelDevices[pd.rcdId] : undefined;
+  const ph = own ?? (rcd?.phases?.length === 1 ? rcd.phases : null);
+  if (!ph) return null;
+  return ph.length === 1 ? ph[0]! : ph.length === 3 ? '3f' : null;
 }

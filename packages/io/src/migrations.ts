@@ -240,6 +240,17 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v14: fáze přístroje v rozvaděči (nezadané). */
+  13: (raw) => ({
+    ...raw,
+    schemaVersion: 14,
+    panelDevices: Object.fromEntries(
+      Object.entries((raw['panelDevices'] ?? {}) as Record<string, Raw>).map(([k, d]) => [
+        k,
+        { ...d, phases: null },
+      ]),
+    ),
+  }),
   /** v13: skříň rozvaděče, přívod z vývodu nadřazeného, šířka a poloha přístrojů (M5). */
   12: (raw) => ({
     ...raw,

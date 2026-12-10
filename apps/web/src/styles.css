@@ -2183,3 +2183,10 @@ button.linklike.ctl {
   stroke-width: 1.5;
   opacity: 0.6;
 }
+.pf-phase {
+  text-anchor: middle;
+  font-size: 9px;
+  font-weight: 600;
+  fill: #7c2d12;
+  pointer-events: none;
+}

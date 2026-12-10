@@ -15,6 +15,7 @@ import {
   createPanel,
   removePanelDevice,
   updatePanel,
+  updatePanelDevice,
 } from '../connection-commands';
 import {
   layoutPanel,
@@ -198,5 +199,17 @@ describe('hierarchie rozvaděčů (M5 Q34)', () => {
 
     s.run(setPanelFeed({ panelId: rp1, feedDeviceId: null }));
     expect(s.p.panels[rp1]).toMatchObject({ fedFrom: null, feedDeviceId: null });
+  });
+
+  it('fáze přístroje: zadání, seřazení, kontrola hodnot', () => {
+    const s = setup();
+    const rh = s.panel('RH', 0);
+    const fa = s.device(rh, 'breaker', 'FA01', { phases: ['L3', 'L1'] });
+    expect(s.p.panelDevices[fa]!.phases).toEqual(['L1', 'L3']);
+    s.run(updatePanelDevice({ id: fa, phases: null }));
+    expect(s.p.panelDevices[fa]!.phases).toBeNull();
+    expect(() => s.run(updatePanelDevice({ id: fa, phases: ['L1', 'L1'] }))).toThrow(/fáze/i);
+    expect(() => s.run(updatePanelDevice({ id: fa, phases: [] }))).toThrow(/fáze/i);
+    expect(() => s.run(updatePanelDevice({ id: fa, phases: ['L4' as 'L1'] }))).toThrow(/fáze/i);
   });
 });

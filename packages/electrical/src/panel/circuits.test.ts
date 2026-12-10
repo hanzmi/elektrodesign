@@ -213,4 +213,16 @@ describe('tabulka obvodů (M5b R7)', () => {
       rcd: 'FI01',
     });
   });
+
+  it('fáze obvodu z jističe (1F → fáze, 3F → 3f), jinak z jednofázového chrániče', () => {
+    const s = setup();
+    const fi = s.pd('rcd', 'FI01', { phases: ['L2'] });
+    const a = s.pd('breaker', 'FA01', { phases: ['L3'] });
+    const b = s.pd('breaker', 'FA02', { phases: ['L1', 'L2', 'L3'] });
+    const c = s.pd('breaker', 'FA03', { rcdId: fi });
+    const d = s.pd('breaker', 'FA04', { phases: ['L1', 'L2'] });
+    const rows = circuitTable(s.p, s.panelId, { itemOf, voltageV: 230, cables: [] });
+    const ph = (id: Id) => rows.find((r) => r.panelDeviceId === id)?.phase;
+    expect([ph(a), ph(b), ph(c), ph(d)]).toEqual(['L3', '3f', 'L2', null]);
+  });
 });
