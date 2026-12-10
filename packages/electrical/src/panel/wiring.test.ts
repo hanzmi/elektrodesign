@@ -189,3 +189,15 @@ describe('svorky vývodů podle kabelu', () => {
     ]);
   });
 });
+
+describe('přívodní svorky', () => {
+  it('podle pólů přívodního jističe, jinak hlavního vypínače; bez údaje třífázově', () => {
+    const s = setup();
+    expect(panelWiring(s.p, s.panelId, []).incoming).toEqual({
+      source: null,
+      conductors: ['L1', 'L2', 'L3', 'N', 'PE'],
+    });
+    s.pd('mainSwitch', 'Q1', { poles: 2 });
+    expect(panelWiring(s.p, s.panelId, []).incoming.conductors).toEqual(['L', 'N', 'PE']);
+  });
+});

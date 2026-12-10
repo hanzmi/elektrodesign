@@ -60,6 +60,11 @@ export function cableConductors(cableType: string | null, threePhase: boolean): 
 }
 
 export interface PanelWiring {
+  /**
+   * Přívodní svorky: `source` = vývod nadřazeného rozvaděče (`RH/FA30`), null = přívod zvenku.
+   * Žíly podle pólů přívodního jističe, hlavního vypínače nebo elektroměru; bez údaje L1–L3, N, PE.
+   */
+  incoming: { source: string | null; conductors: string[] };
   links: PanelLink[];
   /** Svorkovnice vývodů zleva doprava podle polohy přístrojů na liště. */
   terminals: TerminalGroup[];
@@ -145,5 +150,15 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
         conductors: cableConductors(cable, threePhase),
       }));
     });
-  return { links, terminals, outputs };
+  const panel = p.panels[panelId];
+  const feed = panel?.feedDeviceId ? p.panelDevices[panel.feedDeviceId] : undefined;
+  const poles =
+    feed?.poles ??
+    [...of('mainSwitch'), ...of('meter')].find((d) => d.poles !== null)?.poles ??
+    null;
+  const incoming = {
+    source: feed ? `${p.panels[feed.panelId]?.label ?? '?'}/${feed.label}` : null,
+    conductors: cableConductors(null, poles === null || poles >= 3),
+  };
+  return { incoming, links, terminals, outputs };
 }

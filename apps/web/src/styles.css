@@ -2117,3 +2117,11 @@ button.linklike.ctl {
 .pf-term-title {
   font-weight: 600;
 }
+
+.pf-term-group.incoming {
+  cursor: default;
+}
+.pf-term-group.incoming .pf-term {
+  stroke: #7c2d12;
+  stroke-width: 1.5;
+}

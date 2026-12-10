@@ -183,6 +183,10 @@ test.describe('zapojení v čelním pohledu', () => {
     await expect(group).toHaveAttribute('data-conductors', 'L,N,PE');
     await expect(page.locator('[data-testid="panel-busbar"][data-from="FI01"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="panel-wire"][data-to="FI01"]')).toHaveCount(1);
+    await expect(page.getByTestId('panel-incoming')).toHaveAttribute(
+      'data-conductors',
+      'L1,L2,L3,N,PE',
+    );
 
     // klik na svorky vybere jistič
     await group.locator('rect.pf-term').first().click();

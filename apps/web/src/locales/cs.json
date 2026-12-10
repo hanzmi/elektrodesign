@@ -622,6 +622,7 @@
     "addMore": "Přidat další přístroj",
     "showWiring": "Zobrazit zapojení a svorkovnici vývodů",
     "terminals": "Svorkovnice vývodů",
+    "incomingFrom": "Přívod z {{from}}",
     "cableUnknown": "typ kabelu neznámý – svorky podle fází",
     "link_wire": "Vodič {{from}} → {{to}}",
     "link_supply": "Napájení {{to}} z {{from}}",

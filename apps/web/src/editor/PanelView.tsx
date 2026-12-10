@@ -339,6 +339,8 @@ function frontGeometry(wiring: boolean, bandH: number) {
 const TERM_W = 22;
 const TERM_ROW_H = 78;
 const TERM_GAP = 10;
+/** Zástupné id přívodních svorek ve svorkovnici. */
+const INCOMING = '__incoming__' as Id;
 
 /** Rozmístění skupin svorek do řad svorkovnice (zalomí se podle šířky skříně). */
 function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number) {
@@ -375,9 +377,22 @@ function Front(props: {
     null,
   );
   const W0 = 48 * 2 + props.perRow * MOD;
-  const terms = props.wiring
-    ? layoutTerminals(props.wiring.terminals, 48, props.perRow * MOD)
-    : { items: [], rows: 0 };
+  const incoming: TerminalGroup | null = props.wiring
+    ? {
+        panelDeviceId: INCOMING,
+        channel: 0,
+        circuit: '',
+        label: props.wiring.incoming.source
+          ? t('panelView.incomingFrom', { from: props.wiring.incoming.source })
+          : t('sld.supply'),
+        cable: null,
+        conductors: props.wiring.incoming.conductors,
+      }
+    : null;
+  const terms =
+    props.wiring && incoming
+      ? layoutTerminals([incoming, ...props.wiring.terminals], 48, props.perRow * MOD)
+      : { items: [], rows: 0 };
   const g = frontGeometry(props.wiring !== null, terms.rows * TERM_ROW_H);
   const W = props.wiring ? W0 : g.padX * 2 + props.perRow * MOD;
   const H = g.padT + props.rows * g.rowH + (props.wiring ? 8 : g.padT);
@@ -406,7 +421,17 @@ function Front(props: {
     const laneY = (pd: PanelDevice | null, y: number) => (pd ? y - 16 - (lane % 4) * 6 : y);
     const toLane = laneY(to, t0.y);
     const gutter = 10 + (lane % 4) * 6;
-    if (!from) return `M${gutter} 2 V${toLane} H${xTo} V${t0.y}`;
+    if (!from) {
+      // z přívodních svorek (střed fázových svorek) pod svorkovnici a k přístroji
+      const inc = terms.items[0]!;
+      const phases = inc.g.conductors.filter((c) => /^L/.test(c)).length || 1;
+      const xIn = inc.x + (phases * TERM_W) / 2 - 1;
+      const yIn = 24 + inc.row * TERM_ROW_H + 54;
+      const band = 24 + terms.rows * TERM_ROW_H + 20 + (lane % 4) * 3;
+      return to.slot!.row === 0 && drag?.id !== to.id
+        ? `M${xIn} ${yIn} V${band} H${xTo} V${t0.y}`
+        : `M${xIn} ${yIn} V${band} H${gutter} V${toLane} H${xTo} V${t0.y}`;
+    }
     const f = pos(from);
     const xFrom = f.x + (width(from) * MOD) / 2 + (lane % 3) * 3 - 3;
     const fromLane = laneY(from, f.y);
@@ -589,11 +614,13 @@ function Front(props: {
               return (
                 <g
                   key={`${tg.label}-${k}`}
-                  data-testid="panel-terminal-group"
+                  data-testid={
+                    tg.panelDeviceId === INCOMING ? 'panel-incoming' : 'panel-terminal-group'
+                  }
                   data-label={tg.label}
                   data-conductors={tg.conductors.join(',')}
-                  className={`pf-term-group ${active ? 'active' : ''}`}
-                  onClick={() => props.onSelect(tg.panelDeviceId)}
+                  className={`pf-term-group ${active ? 'active' : ''} ${tg.panelDeviceId === INCOMING ? 'incoming' : ''}`}
+                  onClick={() => tg.panelDeviceId !== INCOMING && props.onSelect(tg.panelDeviceId)}
                 >
                   {wire && <path d={wire} className="pf-out-wire" />}
                   <text x={x + w / 2} y={ty + 11} className="pf-term-label">
