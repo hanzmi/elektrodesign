@@ -17,12 +17,15 @@ import {
   unpinPanelDevice,
   updateEnclosure,
   updatePanelDevice,
+  type PanelWiring,
+  type TerminalGroup,
+  panelWiring,
 } from '@ed/electrical';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PanelSub, useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
-import { CircuitTableView, PanelSchema } from './PanelDiagram';
+import { CircuitTableView, PanelSchema, useCircuitRows } from './PanelDiagram';
 
 const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits'];
 
@@ -60,6 +63,12 @@ export function PanelView() {
   const selected = useProjectStore((s) => s.panelSelection);
   const setSelected = useProjectStore((s) => s.setPanelSelection);
   const sub = useProjectStore((s) => s.panelSub);
+  const [showWiring, setShowWiring] = useState(true);
+  const circuitRows = useCircuitRows(panel?.id ?? null);
+  const wiring = useMemo(
+    () => (panel ? panelWiring(p, panel.id, circuitRows) : null),
+    [p, panel, circuitRows],
+  );
   const setSub = useProjectStore((s) => s.setPanelSub);
 
   if (!panel)
@@ -218,6 +227,15 @@ export function PanelView() {
         )}
         {sub === 'front' && (
           <>
+            <label className="check panel-wiring-toggle">
+              <input
+                type="checkbox"
+                data-testid="panel-wiring-toggle"
+                checked={showWiring}
+                onChange={(e) => setShowWiring(e.target.checked)}
+              />
+              {t('panelView.showWiring')}
+            </label>
             <p className="meta" data-testid="panel-usage">
               {e.rows === null || e.modulesPerRow === null
                 ? t('panelView.usageNoEnclosure', {
@@ -238,6 +256,7 @@ export function PanelView() {
               selected={selected}
               onSelect={setSelected}
               onMove={(id, row, index) => dispatch(movePanelDevice({ id, row, index }))}
+              wiring={showWiring ? wiring : null}
             />
             {unplaced.length > 0 && (
               <div className="panel-unplaced" data-testid="panel-unplaced">
@@ -309,6 +328,37 @@ function Issues(props: { issues: LayoutIssue[]; panelId: Id; labelOf: (id: strin
   );
 }
 
+/** Rozměry čelního pohledu podle toho, zda se kreslí zapojení (místo na vodiče a popisky vývodů). */
+function frontGeometry(wiring: boolean, bandH: number) {
+  return wiring
+    ? { padX: 48, padT: 24 + bandH + 24, top: 44, rowH: 164, devH: 100 }
+    : { padX: PAD, padT: PAD, top: 10, rowH: ROW_H, devH: ROW_H - 20 };
+}
+
+/** Šířka svorky a výška řady svorkovnice vývodů. */
+const TERM_W = 22;
+const TERM_ROW_H = 78;
+const TERM_GAP = 10;
+
+/** Rozmístění skupin svorek do řad svorkovnice (zalomí se podle šířky skříně). */
+function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number) {
+  const out: { g: TerminalGroup; x: number; row: number; w: number }[] = [];
+  let x = 0;
+  let row = 0;
+  for (const g of groups) {
+    const w = Math.max(g.conductors.length * TERM_W, 30);
+    if (x > 0 && x + w > maxWidth) {
+      row += 1;
+      x = 0;
+    }
+    out.push({ g, x: left + x, row, w });
+    x += w + TERM_GAP;
+  }
+  return { items: out, rows: groups.length ? row + 1 : 0 };
+}
+
+const TERM_CLASS = (c: string) => (c === 'N' ? 'n' : c === 'PE' ? 'pe' : /^L/.test(c) ? 'l' : 'x');
+
 /** Čelní pohled: řady DIN lišt, přístroje jako obdélníky, přetažení přichytí na modul. */
 function Front(props: {
   rows: number;
@@ -317,21 +367,54 @@ function Front(props: {
   selected: Id | null;
   onSelect: (id: Id | null) => void;
   onMove: (id: Id, row: number, index: number) => void;
+  wiring: PanelWiring | null;
 }) {
+  const { t } = useTranslation();
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ id: Id; dx: number; dy: number; x: number; y: number } | null>(
     null,
   );
-  const W = PAD * 2 + props.perRow * MOD;
-  const H = PAD * 2 + props.rows * ROW_H;
+  const W0 = 48 * 2 + props.perRow * MOD;
+  const terms = props.wiring
+    ? layoutTerminals(props.wiring.terminals, 48, props.perRow * MOD)
+    : { items: [], rows: 0 };
+  const g = frontGeometry(props.wiring !== null, terms.rows * TERM_ROW_H);
+  const W = props.wiring ? W0 : g.padX * 2 + props.perRow * MOD;
+  const H = g.padT + props.rows * g.rowH + (props.wiring ? 8 : g.padT);
+  const rowTop = (r: number) => g.padT + r * g.rowH;
   const toLocal = (ev: React.PointerEvent) => {
     const r = svgRef.current!.getBoundingClientRect();
     return { x: ((ev.clientX - r.left) * W) / r.width, y: ((ev.clientY - r.top) * H) / r.height };
   };
-  const snap = (x: number, y: number) => ({
-    row: Math.max(0, Math.min(props.rows - 1, Math.floor((y - PAD) / ROW_H))),
-    index: Math.max(0, Math.round((x - PAD) / MOD)),
+  const snap = (x: number, yCenter: number) => ({
+    row: Math.max(0, Math.min(props.rows - 1, Math.floor((yCenter - g.padT) / g.rowH))),
+    index: Math.max(0, Math.round((x - g.padX) / MOD)),
   });
+  const pos = (pd: PanelDevice) => {
+    const dragging = drag?.id === pd.id;
+    return {
+      x: dragging ? drag.x : g.padX + pd.slot!.index * MOD,
+      y: dragging ? drag.y : rowTop(pd.slot!.row) + g.top,
+    };
+  };
+  const byId = new Map(props.devices.map((d) => [d.id, d]));
+
+  /** Vodič: z horní hrany zdroje nahoru do pruhu nad řadou, případně levým okrajem do jiné řady. */
+  const wirePath = (from: PanelDevice | null, to: PanelDevice, lane: number): string => {
+    const t0 = pos(to);
+    const xTo = t0.x + (width(to) * MOD) / 2 + (lane % 3) * 3 - 3;
+    const laneY = (pd: PanelDevice | null, y: number) => (pd ? y - 16 - (lane % 4) * 6 : y);
+    const toLane = laneY(to, t0.y);
+    const gutter = 10 + (lane % 4) * 6;
+    if (!from) return `M${gutter} 2 V${toLane} H${xTo} V${t0.y}`;
+    const f = pos(from);
+    const xFrom = f.x + (width(from) * MOD) / 2 + (lane % 3) * 3 - 3;
+    const fromLane = laneY(from, f.y);
+    if (from.slot!.row === to.slot!.row && drag?.id !== from.id && drag?.id !== to.id)
+      return `M${xFrom} ${f.y} V${fromLane} H${xTo} V${t0.y}`;
+    return `M${xFrom} ${f.y} V${fromLane} H${gutter} V${toLane} H${xTo} V${t0.y}`;
+  };
+
   return (
     <svg
       ref={svgRef}
@@ -348,7 +431,7 @@ function Front(props: {
       onPointerUp={() => {
         if (!drag) return;
         const pd = props.devices.find((d) => d.id === drag.id);
-        const s = snap(drag.x, drag.y + ROW_H / 2);
+        const s = snap(drag.x, drag.y + g.devH / 2);
         if (pd) s.index = Math.min(s.index, Math.max(0, props.perRow - width(pd)));
         setDrag(null);
         if (pd && (s.row !== pd.slot?.row || s.index !== pd.slot?.index))
@@ -360,8 +443,8 @@ function Front(props: {
       {Array.from({ length: props.rows }, (_, r) => (
         <g key={r}>
           <rect
-            x={PAD - 6}
-            y={PAD + r * ROW_H + ROW_H / 2 - 9}
+            x={g.padX - 6}
+            y={rowTop(r) + g.top + g.devH / 2 - 9}
             width={props.perRow * MOD + 12}
             height={18}
             className="pf-rail"
@@ -373,20 +456,45 @@ function Front(props: {
               data-row={r}
               data-index={i}
               onClick={() => props.selected && props.onMove(props.selected, r, i)}
-              x={PAD + i * MOD + 2}
-              y={PAD + r * ROW_H + 14}
+              x={g.padX + i * MOD + 2}
+              y={rowTop(r) + g.top + 4}
               width={MOD - 4}
-              height={ROW_H - 28}
+              height={g.devH - 8}
               className="pf-free"
             />
           ))}
         </g>
       ))}
+      {props.wiring && (
+        <g className="pf-wiring" data-testid="panel-wiring">
+          {props.wiring.links.map((l, i) => {
+            const to = byId.get(l.to);
+            const from = l.from ? byId.get(l.from) : null;
+            if (!to || from === undefined || l.kind === 'busbar') return null;
+            return (
+              <path
+                key={i}
+                data-testid="panel-wire"
+                data-from={from?.label ?? ''}
+                data-to={to.label}
+                data-kind={l.kind}
+                className={`pf-wire ${l.kind}`}
+                d={wirePath(from, to, i)}
+              >
+                <title>
+                  {t(`panelView.link_${l.kind}`, {
+                    from: from?.label ?? t('sld.supply'),
+                    to: to.label,
+                  })}
+                </title>
+              </path>
+            );
+          })}
+        </g>
+      )}
       {props.devices.map((pd) => {
         const w = width(pd);
-        const dragging = drag?.id === pd.id;
-        const x = dragging ? drag.x : PAD + pd.slot!.index * MOD;
-        const y = dragging ? drag.y : PAD + pd.slot!.row * ROW_H + 10;
+        const { x, y } = pos(pd);
         return (
           <g
             key={pd.id}
@@ -410,26 +518,114 @@ function Front(props: {
           >
             <rect
               width={w * MOD - 2}
-              height={ROW_H - 20}
+              height={g.devH}
               rx={3}
               style={{ fill: KIND_COLOR[pd.kind] ?? '#f8fafc' }}
             />
-            <rect
-              x={4}
-              y={(ROW_H - 20) / 2 - 10}
-              width={w * MOD - 10}
-              height={20}
-              className="pf-face"
-            />
+            <rect x={4} y={g.devH / 2 - 10} width={w * MOD - 10} height={20} className="pf-face" />
             <text x={(w * MOD - 2) / 2} y={16} className="pf-label">
               {pd.label || '?'}
             </text>
-            <text x={(w * MOD - 2) / 2} y={ROW_H - 28} className="pf-meta">
+            <text x={(w * MOD - 2) / 2} y={g.devH - 8} className="pf-meta">
               {meta(pd)}
             </text>
           </g>
         );
       })}
+      {props.wiring && (
+        <g className="pf-wiring">
+          {/* hřebenové propojky chráničů: lišta přes horní svorky skupiny */}
+          {props.devices
+            .filter((rcd) =>
+              props.wiring!.links.some((l) => l.from === rcd.id && l.kind === 'busbar'),
+            )
+            .map((rcd) => {
+              const members = props
+                .wiring!.links.filter((l) => l.from === rcd.id && l.kind === 'busbar')
+                .map((l) => byId.get(l.to))
+                .filter((d): d is PanelDevice => d !== undefined);
+              const r = pos(rcd);
+              const xs = [rcd, ...members].map((d) => pos(d).x + (width(d) * MOD) / 2 - 1);
+              const y = r.y - 7;
+              return (
+                <g key={rcd.id} data-testid="panel-busbar" data-from={rcd.label}>
+                  <line
+                    x1={Math.min(...xs)}
+                    y1={y}
+                    x2={Math.max(...xs)}
+                    y2={y}
+                    className="pf-busbar"
+                  />
+                  {xs.map((x, i) => (
+                    <line key={i} x1={x} y1={y} x2={x} y2={y + 7} className="pf-busbar-tooth" />
+                  ))}
+                  <title>{t('panelView.link_busbar', { from: rcd.label })}</title>
+                </g>
+              );
+            })}
+          {/* svorkovnice vývodů nahoře ve skříni: kabely končí na svorkách podle svých žil */}
+          <g data-testid="panel-terminals">
+            <text x={12} y={18} className="pf-term-title">
+              {t('panelView.terminals')}
+            </text>
+            {terms.items.map(({ g: tg, x, row, w }, k) => {
+              const ty = 24 + row * TERM_ROW_H;
+              const dev = byId.get(tg.panelDeviceId);
+              const active = props.selected === tg.panelDeviceId;
+              // vodič od horní svorky přístroje k L svorce skupiny
+              let wire: string | null = null;
+              if (dev?.slot) {
+                const d = pos(dev);
+                const xd = d.x + (width(dev) * MOD) / 2 + 4;
+                const laneY = d.y - 20 - (k % 4) * 4;
+                const bandBottom = 24 + terms.rows * TERM_ROW_H + 4 + (k % 5) * 3;
+                const xt = x + TERM_W / 2;
+                const yt = ty + 54;
+                wire =
+                  dev.slot.row === 0 && drag?.id !== dev.id
+                    ? `M${xd} ${d.y} V${bandBottom} H${xt} V${yt}`
+                    : `M${xd} ${d.y} V${laneY} H${W - 14 - (k % 4) * 5} V${bandBottom} H${xt} V${yt}`;
+              }
+              return (
+                <g
+                  key={`${tg.label}-${k}`}
+                  data-testid="panel-terminal-group"
+                  data-label={tg.label}
+                  data-conductors={tg.conductors.join(',')}
+                  className={`pf-term-group ${active ? 'active' : ''}`}
+                  onClick={() => props.onSelect(tg.panelDeviceId)}
+                >
+                  {wire && <path d={wire} className="pf-out-wire" />}
+                  <text x={x + w / 2} y={ty + 11} className="pf-term-label">
+                    {tg.label}
+                  </text>
+                  {tg.conductors.map((c, i) => (
+                    <g key={i} transform={`translate(${x + i * TERM_W} ${ty + 14})`}>
+                      <rect
+                        width={TERM_W - 2}
+                        height={40}
+                        rx={2}
+                        className={`pf-term ${TERM_CLASS(c)}`}
+                      />
+                      <circle cx={(TERM_W - 2) / 2} cy={9} r={4} className="pf-term-screw" />
+                      <text x={(TERM_W - 2) / 2} y={32} className="pf-term-c">
+                        {c}
+                      </text>
+                    </g>
+                  ))}
+                  <title>
+                    {[
+                      tg.circuit,
+                      tg.cable ?? t('panelView.cableUnknown'),
+                      tg.conductors.join(', '),
+                    ].join('\n')}
+                  </title>
+                </g>
+              );
+            })}
+          </g>
+        </g>
+      )}
     </svg>
   );
 }

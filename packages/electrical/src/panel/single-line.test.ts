@@ -69,6 +69,7 @@ const row = (circuit: string, panelDeviceId: Id, extra: Partial<CircuitRow> = {}
   deviceIds: [],
   rooms: [],
   cableTypes: [],
+  feederCables: [],
   lengthMm: null,
   powerW: null,
   powerMissing: 0,

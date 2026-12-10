@@ -6,17 +6,19 @@ import { useProjectStore } from '../store';
 import { metres, useCableTable, useRoutingOptions } from './routing';
 
 /** Řádky tabulky obvodů rozvaděče (délky a typy kabelů z kabelové tabulky, napětí z profilu). */
-export function useCircuitRows(panelId: Id): CircuitRow[] {
+export function useCircuitRows(panelId: Id | null): CircuitRow[] {
   const p = useProjectStore((s) => s.project);
   const opts = useRoutingOptions();
   const cables = useCableTable();
   return useMemo(
     () =>
-      circuitTable(p, panelId, {
-        itemOf: opts.itemOf,
-        voltageV: opts.profile.defaults.voltageV,
-        cables: cables.rows,
-      }),
+      panelId === null
+        ? []
+        : circuitTable(p, panelId, {
+            itemOf: opts.itemOf,
+            voltageV: opts.profile.defaults.voltageV,
+            cables: cables.rows,
+          }),
     [p, panelId, opts, cables],
   );
 }

@@ -143,3 +143,52 @@ test.describe('kontroly a nálezy (M5c)', () => {
     await expect(panel.locator('[data-code="noSpd"]')).toHaveCount(0);
   });
 });
+
+test.describe('zapojení v čelním pohledu', () => {
+  test('svorkovnice vývodů podle kabelu, propojka chrániče, vypnutí zobrazení', async ({
+    page,
+  }) => {
+    await newProject(page);
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await pickItem(page, 'GEN-RZV');
+    await clickMm(page, 3200, 300);
+    await pickItem(page, 'GEN-ZAS-1');
+    await clickMm(page, 600, 300);
+    await selectMode(page);
+    await clickMm(page, 3200, 50);
+    await page.getByTestId('panel-add-rcd').click();
+    await page.getByTestId('panel-add-breaker').click();
+    const fa = page
+      .getByTestId('panel-device')
+      .filter({ has: page.locator('.pd-head strong', { hasText: 'FA01' }) });
+    await fa.locator('.pd-head').click();
+    await fa.getByLabel('Pod chráničem').selectOption({ label: 'FI01' });
+    await clickMm(page, 600, 150);
+    await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
+    await page.getByTestId('connect-save').click();
+    await clickMm(page, 3200, 50);
+    await page.getByTestId('panel-open-view').click();
+    await page.getByTestId('panel-layout').click();
+
+    const group = page.locator('[data-testid="panel-terminal-group"][data-label="FA01"]');
+    await expect(group).toHaveAttribute('data-conductors', 'L,N,PE');
+    await expect(page.locator('[data-testid="panel-busbar"][data-from="FI01"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="panel-wire"][data-to="FI01"]')).toHaveCount(1);
+
+    // klik na svorky vybere jistič
+    await group.locator('rect.pf-term').first().click();
+    await expect(page.getByTestId('panel-view-device')).toContainText('FA01');
+
+    await page.getByTestId('panel-wiring-toggle').uncheck();
+    await expect(page.getByTestId('panel-terminals')).toHaveCount(0);
+  });
+});

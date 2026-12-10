@@ -150,6 +150,7 @@ describe('tabulka obvodů (M5b R7)', () => {
       deviceIds: [z1, z2],
       rooms: ['1.01 Obývák', '1.02 Kuchyň'],
       cableTypes: ['CYKY-J 3×2,5'],
+      feederCables: ['CYKY-J 3×2,5'],
       lengthMm: 9300,
       powerW: 400,
       powerMissing: 0,

@@ -21,6 +21,11 @@ export interface CircuitRow {
   /** Místnosti s prvky obvodu (`1.01 Obývák`), seřazené. */
   rooms: string[];
   cableTypes: string[];
+  /**
+   * Kabely, které z rozvaděče odcházejí (jeden na každý prvek připojený přímo na vývod), v pořadí
+   * obvodu; null = typ neznámý nebo kabel není v kabelové tabulce.
+   */
+  feederCables: (string | null)[];
   /** Součet délek silových kabelů obvodu, mm; null = žádný kabel s délkou. */
   lengthMm: number | null;
   /** Součet známých příkonů prvků z katalogu, W; null = žádný neznámý. */
@@ -137,6 +142,9 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
         deviceIds: [...use.devices],
         rooms: [...new Set(use.devices.map(roomOf).filter((r): r is string => r !== null))].sort(
           cmp,
+        ),
+        feederCables: use.direct.map(
+          (id) => cables.find((c) => c.deviceId === id)?.cableType ?? null,
         ),
         cableTypes: [
           ...new Set(cables.map((c) => c.cableType).filter((t): t is string => t !== null)),

@@ -620,6 +620,13 @@
     "unpin": "Vrátit automatickému rozložení",
     "open": "Otevřít v pohledu Rozvaděč",
     "addMore": "Přidat další přístroj",
+    "showWiring": "Zobrazit zapojení a svorkovnici vývodů",
+    "terminals": "Svorkovnice vývodů",
+    "cableUnknown": "typ kabelu neznámý – svorky podle fází",
+    "link_wire": "Vodič {{from}} → {{to}}",
+    "link_supply": "Napájení {{to}} z {{from}}",
+    "link_busbar": "Propojovací lišta chrániče {{from}}",
+    "outputDevices": "{{n}} prvků",
     "sub_front": "Čelní pohled",
     "sub_schema": "Schéma",
     "sub_circuits": "Obvody"
