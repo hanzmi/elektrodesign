@@ -2,6 +2,7 @@ import {
   ENCLOSURE_MOUNTINGS,
   type Id,
   PANEL_DEVICE_KINDS,
+  type LinePhase,
   type PanelDevice,
   type PanelDeviceKind,
 } from '@ed/core';
@@ -17,12 +18,15 @@ import {
   unpinPanelDevice,
   updateEnclosure,
   updatePanelDevice,
+  type PanelWiring,
+  type TerminalGroup,
+  panelWiring,
 } from '@ed/electrical';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PanelSub, useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
-import { CircuitTableView, PanelSchema } from './PanelDiagram';
+import { CircuitTableView, PanelSchema, useCircuitRows } from './PanelDiagram';
 
 const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits'];
 
@@ -60,6 +64,12 @@ export function PanelView() {
   const selected = useProjectStore((s) => s.panelSelection);
   const setSelected = useProjectStore((s) => s.setPanelSelection);
   const sub = useProjectStore((s) => s.panelSub);
+  const [showWiring, setShowWiring] = useState(true);
+  const circuitRows = useCircuitRows(panel?.id ?? null);
+  const wiring = useMemo(
+    () => (panel ? panelWiring(p, panel.id, circuitRows) : null),
+    [p, panel, circuitRows],
+  );
   const setSub = useProjectStore((s) => s.setPanelSub);
 
   if (!panel)
@@ -109,6 +119,7 @@ export function PanelView() {
             {t('panelView.layoutReset')}
           </button>
         </div>
+        {sel && sel.panelId === panel.id && <DeviceDetail pd={sel} />}
         <fieldset>
           <legend>{t('panelView.enclosure')}</legend>
           <OptionalNumberField
@@ -193,7 +204,6 @@ export function PanelView() {
             );
           }}
         />
-        {sel && sel.panelId === panel.id && <DeviceDetail pd={sel} />}
       </aside>
       <section className="panel-view-main">
         <div className="panel-subtabs" role="tablist">
@@ -218,6 +228,15 @@ export function PanelView() {
         )}
         {sub === 'front' && (
           <>
+            <label className="check panel-wiring-toggle">
+              <input
+                type="checkbox"
+                data-testid="panel-wiring-toggle"
+                checked={showWiring}
+                onChange={(e) => setShowWiring(e.target.checked)}
+              />
+              {t('panelView.showWiring')}
+            </label>
             <p className="meta" data-testid="panel-usage">
               {e.rows === null || e.modulesPerRow === null
                 ? t('panelView.usageNoEnclosure', {
@@ -238,6 +257,7 @@ export function PanelView() {
               selected={selected}
               onSelect={setSelected}
               onMove={(id, row, index) => dispatch(movePanelDevice({ id, row, index }))}
+              wiring={showWiring ? wiring : null}
             />
             {unplaced.length > 0 && (
               <div className="panel-unplaced" data-testid="panel-unplaced">
@@ -309,6 +329,67 @@ function Issues(props: { issues: LayoutIssue[]; panelId: Id; labelOf: (id: strin
   );
 }
 
+/** Rozměry čelního pohledu podle toho, zda se kreslí zapojení (místo na vodiče a popisky vývodů). */
+function frontGeometry(wiring: boolean, bandH: number) {
+  return wiring
+    ? { padX: 48, padT: 24 + bandH + 24, top: 44, rowH: 176, devH: 100 }
+    : { padX: PAD, padT: PAD, top: 10, rowH: ROW_H, devH: ROW_H - 20 };
+}
+
+/** Šířka svorky a výška řady svorkovnice vývodů. */
+const TERM_W = 22;
+const TERM_ROW_H = 78;
+const TERM_GAP = 10;
+/** Zástupné id přívodních svorek ve svorkovnici. */
+const INCOMING = '__incoming__' as Id;
+/** Zástupná id přípojnic PE, N (hlavní a za chrániči) a MET ve svorkovnici. */
+const BRIDGE_PE = '__bridge_pe__' as Id;
+const BRIDGE_MET = '__met__' as Id;
+const nBridgeId = (bar: Id | 'main') => `__bridge_n_${bar}` as Id;
+const isBridge = (id: Id) => id.startsWith('__bridge_') || id === BRIDGE_MET;
+
+/**
+ * Svorky skupiny, které se kreslí: u vývodů jen fázové a další žíly – N a PE končí na společných
+ * můstcích, kde se ukazuje jen počet připojených vodičů.
+ */
+const shownConductors = (g: TerminalGroup) =>
+  g.panelDeviceId === INCOMING || isBridge(g.panelDeviceId)
+    ? g.conductors
+    : g.conductors.filter((c) => c !== 'N' && c !== 'PE');
+
+/** Rozmístění skupin svorek do řad svorkovnice (zalomí se podle šířky skříně). */
+function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number) {
+  const out: { g: TerminalGroup; x: number; row: number; w: number }[] = [];
+  let x = 0;
+  let row = 0;
+  for (const g of groups) {
+    const w = isBridge(g.panelDeviceId)
+      ? TERM_W * 2
+      : Math.max(shownConductors(g).length * TERM_W, 30);
+    if (x > 0 && x + w > maxWidth) {
+      row += 1;
+      x = 0;
+    }
+    out.push({ g, x: left + x, row, w });
+    x += w + TERM_GAP;
+  }
+  return { items: out, rows: groups.length ? row + 1 : 0 };
+}
+
+/** Barvy žil podle ČSN EN 60445: L/L1 hnědá, L2 černá, L3 šedá, N modrá, PE zelenožlutá. */
+const TERM_CLASS = (c: string) =>
+  c === 'N'
+    ? 'n'
+    : c === 'PE' || c === 'PEN' || c === 'MET'
+      ? 'pe'
+      : c === 'L2'
+        ? 'l2'
+        : c === 'L3'
+          ? 'l3'
+          : /^L/.test(c)
+            ? 'l1'
+            : 'x';
+
 /** Čelní pohled: řady DIN lišt, přístroje jako obdélníky, přetažení přichytí na modul. */
 function Front(props: {
   rows: number;
@@ -317,21 +398,139 @@ function Front(props: {
   selected: Id | null;
   onSelect: (id: Id | null) => void;
   onMove: (id: Id, row: number, index: number) => void;
+  wiring: PanelWiring | null;
 }) {
+  const { t } = useTranslation();
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ id: Id; dx: number; dy: number; x: number; y: number } | null>(
     null,
   );
-  const W = PAD * 2 + props.perRow * MOD;
-  const H = PAD * 2 + props.rows * ROW_H;
+  const W0 = 48 * 2 + props.perRow * MOD;
+  const incoming: TerminalGroup | null = props.wiring
+    ? {
+        panelDeviceId: INCOMING,
+        channel: 0,
+        circuit: '',
+        label: props.wiring.incoming.source
+          ? t('panelView.incomingFrom', { from: props.wiring.incoming.source })
+          : t('sld.supply'),
+        cable: null,
+        conductors: props.wiring.incoming.conductors,
+        block: 'feedThrough',
+        nBar: 'main',
+      }
+    : null;
+  const terms =
+    props.wiring && incoming
+      ? layoutTerminals(
+          [
+            incoming,
+            // PEN se připojuje na PE přípojnici (ČSN 33 2000-5-54), z ní propojka na N
+            {
+              panelDeviceId: BRIDGE_PE,
+              channel: 0,
+              circuit: '',
+              label: 'PE',
+              cable: null,
+              conductors: ['PE'],
+              block: 'feedThrough',
+              nBar: 'main',
+            },
+            ...props.wiring.nBars.map((b): TerminalGroup => ({
+              panelDeviceId: nBridgeId(b.id),
+              channel: 0,
+              circuit: '',
+              label: b.label,
+              cable: null,
+              conductors: ['N'],
+              block: 'feedThrough',
+              nBar: 'main',
+            })),
+            ...(props.wiring.incoming.met
+              ? [
+                  {
+                    panelDeviceId: BRIDGE_MET,
+                    channel: 0,
+                    circuit: '',
+                    label: 'MET',
+                    cable: null,
+                    conductors: ['MET'],
+                    block: 'feedThrough' as const,
+                    nBar: 'main' as const,
+                  },
+                ]
+              : []),
+            ...props.wiring.terminals,
+          ],
+          48,
+          props.perRow * MOD,
+        )
+      : { items: [], rows: 0 };
+  const g = frontGeometry(props.wiring !== null, terms.rows * TERM_ROW_H);
+  const W = props.wiring ? W0 : g.padX * 2 + props.perRow * MOD;
+  const H = g.padT + props.rows * g.rowH + (props.wiring ? 8 : g.padT);
+  const rowTop = (r: number) => g.padT + r * g.rowH;
   const toLocal = (ev: React.PointerEvent) => {
     const r = svgRef.current!.getBoundingClientRect();
     return { x: ((ev.clientX - r.left) * W) / r.width, y: ((ev.clientY - r.top) * H) / r.height };
   };
-  const snap = (x: number, y: number) => ({
-    row: Math.max(0, Math.min(props.rows - 1, Math.floor((y - PAD) / ROW_H))),
-    index: Math.max(0, Math.round((x - PAD) / MOD)),
+  const snap = (x: number, yCenter: number) => ({
+    row: Math.max(0, Math.min(props.rows - 1, Math.floor((yCenter - g.padT) / g.rowH))),
+    index: Math.max(0, Math.round((x - g.padX) / MOD)),
   });
+  const pos = (pd: PanelDevice) => {
+    const dragging = drag?.id === pd.id;
+    return {
+      x: dragging ? drag.x : g.padX + pd.slot!.index * MOD,
+      y: dragging ? drag.y : rowTop(pd.slot!.row) + g.top,
+    };
+  };
+  const byId = new Map(props.devices.map((d) => [d.id, d]));
+
+  /** Vodič: z horní hrany zdroje nahoru do pruhu nad řadou, případně levým okrajem do jiné řady. */
+  /**
+   * Vstupy a výstupy přístrojů: chránič, hlavní vypínač, elektroměr a ostatní jsou napájené shora
+   * a výstup mají dole; jističe a RCBO jsou napájené zespodu (z propojovací lišty pod nimi)
+   * a vývod mají nahoře ke svorkám. Proud tak viditelně prochází každým přístrojem.
+   */
+  const inBottom = (pd: PanelDevice) => pd.kind === 'breaker' || pd.kind === 'rcbo';
+  const outBottom = (pd: PanelDevice) => !inBottom(pd);
+  const port = (pd: PanelDevice, bottom: boolean, lane: number) => {
+    const d = pos(pd);
+    return {
+      x: d.x + (width(pd) * MOD) / 2 + (lane % 3) * 3 - 3,
+      y: bottom ? d.y + g.devH : d.y,
+      lane: bottom ? d.y + g.devH + 12 + (lane % 3) * 3 : d.y - 16 - (lane % 4) * 6,
+      bottom,
+    };
+  };
+  const wirePath = (from: PanelDevice | null, to: PanelDevice, lane: number): string => {
+    const tp = port(to, inBottom(to), lane);
+    const gutter = 10 + (lane % 4) * 6;
+    if (!from) {
+      // z přívodních svorek (fázová svorka přístroje, jinak střed fázových svorek)
+      const inc = terms.items[0]!;
+      const phases = inc.g.conductors.filter((c) => /^L/.test(c)).length || 1;
+      const k = to.phases?.length === 1 ? inc.g.conductors.indexOf(to.phases[0]!) : -1;
+      const xIn =
+        k >= 0 ? inc.x + k * TERM_W + (TERM_W - 2) / 2 : inc.x + (phases * TERM_W) / 2 - 1;
+      const yIn = 24 + inc.row * TERM_ROW_H + 54;
+      const band = 24 + terms.rows * TERM_ROW_H + 20 + (lane % 4) * 3;
+      return to.slot!.row === 0 && !tp.bottom && drag?.id !== to.id
+        ? `M${xIn} ${yIn} V${band} H${tp.x} V${tp.y}`
+        : `M${xIn} ${yIn} V${band} H${gutter} V${tp.lane} H${tp.x} V${tp.y}`;
+    }
+    const fp = port(from, outBottom(from), lane);
+    if (
+      from.slot!.row === to.slot!.row &&
+      fp.bottom === tp.bottom &&
+      drag?.id !== from.id &&
+      drag?.id !== to.id
+    )
+      return `M${fp.x} ${fp.y} V${fp.lane} H${tp.x} V${tp.y}`;
+    return `M${fp.x} ${fp.y} V${fp.lane} H${gutter} V${tp.lane} H${tp.x} V${tp.y}`;
+  };
+
   return (
     <svg
       ref={svgRef}
@@ -348,7 +547,7 @@ function Front(props: {
       onPointerUp={() => {
         if (!drag) return;
         const pd = props.devices.find((d) => d.id === drag.id);
-        const s = snap(drag.x, drag.y + ROW_H / 2);
+        const s = snap(drag.x, drag.y + g.devH / 2);
         if (pd) s.index = Math.min(s.index, Math.max(0, props.perRow - width(pd)));
         setDrag(null);
         if (pd && (s.row !== pd.slot?.row || s.index !== pd.slot?.index))
@@ -356,12 +555,25 @@ function Front(props: {
       }}
       onPointerLeave={() => setDrag(null)}
     >
+      <defs>
+        {/* zelenožlutý ochranný vodič */}
+        <pattern
+          id="pf-pe-stripes"
+          width="8"
+          height="8"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect width="8" height="8" fill="#16a34a" />
+          <rect width="4" height="8" fill="#facc15" />
+        </pattern>
+      </defs>
       <rect x={1} y={1} width={W - 2} height={H - 2} rx={8} className="pf-box" />
       {Array.from({ length: props.rows }, (_, r) => (
         <g key={r}>
           <rect
-            x={PAD - 6}
-            y={PAD + r * ROW_H + ROW_H / 2 - 9}
+            x={g.padX - 6}
+            y={rowTop(r) + g.top + g.devH / 2 - 9}
             width={props.perRow * MOD + 12}
             height={18}
             className="pf-rail"
@@ -373,20 +585,45 @@ function Front(props: {
               data-row={r}
               data-index={i}
               onClick={() => props.selected && props.onMove(props.selected, r, i)}
-              x={PAD + i * MOD + 2}
-              y={PAD + r * ROW_H + 14}
+              x={g.padX + i * MOD + 2}
+              y={rowTop(r) + g.top + 4}
               width={MOD - 4}
-              height={ROW_H - 28}
+              height={g.devH - 8}
               className="pf-free"
             />
           ))}
         </g>
       ))}
+      {props.wiring && (
+        <g className="pf-wiring" data-testid="panel-wiring">
+          {props.wiring.links.map((l, i) => {
+            const to = byId.get(l.to);
+            const from = l.from ? byId.get(l.from) : null;
+            if (!to || from === undefined || l.kind === 'busbar') return null;
+            return (
+              <path
+                key={i}
+                data-testid="panel-wire"
+                data-from={from?.label ?? ''}
+                data-to={to.label}
+                data-kind={l.kind}
+                className={`pf-wire ${l.kind}`}
+                d={wirePath(from, to, i)}
+              >
+                <title>
+                  {t(`panelView.link_${l.kind}`, {
+                    from: from?.label ?? t('sld.supply'),
+                    to: to.label,
+                  })}
+                </title>
+              </path>
+            );
+          })}
+        </g>
+      )}
       {props.devices.map((pd) => {
         const w = width(pd);
-        const dragging = drag?.id === pd.id;
-        const x = dragging ? drag.x : PAD + pd.slot!.index * MOD;
-        const y = dragging ? drag.y : PAD + pd.slot!.row * ROW_H + 10;
+        const { x, y } = pos(pd);
         return (
           <g
             key={pd.id}
@@ -410,27 +647,363 @@ function Front(props: {
           >
             <rect
               width={w * MOD - 2}
-              height={ROW_H - 20}
+              height={g.devH}
               rx={3}
               style={{ fill: KIND_COLOR[pd.kind] ?? '#f8fafc' }}
             />
-            <rect
-              x={4}
-              y={(ROW_H - 20) / 2 - 10}
-              width={w * MOD - 10}
-              height={20}
-              className="pf-face"
-            />
+            <rect x={4} y={g.devH / 2 - 10} width={w * MOD - 10} height={20} className="pf-face" />
             <text x={(w * MOD - 2) / 2} y={16} className="pf-label">
               {pd.label || '?'}
             </text>
-            <text x={(w * MOD - 2) / 2} y={ROW_H - 28} className="pf-meta">
+            {pd.phases && (
+              <text x={(w * MOD - 2) / 2} y={30} className="pf-phase" data-testid="pf-phase">
+                {phaseText(pd.phases)}
+              </text>
+            )}
+            <text x={(w * MOD - 2) / 2} y={g.devH - 8} className="pf-meta">
               {meta(pd)}
             </text>
           </g>
         );
       })}
+      {props.wiring && (
+        <g className="pf-wiring">
+          {/* hřebenové propojky chráničů: lišta pod přístroji z výstupu chrániče do vstupů jističů */}
+          {props.devices
+            .filter((rcd) =>
+              props.wiring!.links.some((l) => l.from === rcd.id && l.kind === 'busbar'),
+            )
+            .map((rcd) => {
+              const members = props
+                .wiring!.links.filter((l) => l.from === rcd.id && l.kind === 'busbar')
+                .map((l) => byId.get(l.to))
+                .filter((d): d is PanelDevice => d !== undefined);
+              const r = pos(rcd);
+              const xs = [rcd, ...members].map((d) => pos(d).x + (width(d) * MOD) / 2 - 1);
+              const y = r.y + g.devH + 7;
+              return (
+                <g key={rcd.id} data-testid="panel-busbar" data-from={rcd.label}>
+                  <line
+                    x1={Math.min(...xs)}
+                    y1={y}
+                    x2={Math.max(...xs)}
+                    y2={y}
+                    className="pf-busbar"
+                  />
+                  {xs.map((x, i) => (
+                    <line key={i} x1={x} y1={y - 7} x2={x} y2={y} className="pf-busbar-tooth" />
+                  ))}
+                  <title>{t('panelView.link_busbar', { from: rcd.label })}</title>
+                </g>
+              );
+            })}
+          {/* svorkovnice vývodů nahoře ve skříni: kabely končí na svorkách podle svých žil */}
+          <g data-testid="panel-terminals">
+            {/* řadové svorky jsou ve skutečnosti na vlastní DIN liště nahoře ve skříni */}
+            {Array.from({ length: terms.rows }, (_, r) => (
+              <rect
+                key={`rail-${r}`}
+                data-testid="panel-terminal-rail"
+                x={g.padX - 6}
+                y={24 + r * TERM_ROW_H + 14 + 20 - 9}
+                width={props.perRow * MOD + 12}
+                height={18}
+                className="pf-rail"
+              />
+            ))}
+            {/* kabelový žlab mezi svorkami a přístroji */}
+            <rect
+              x={g.padX - 6}
+              y={24 + terms.rows * TERM_ROW_H - 2}
+              width={props.perRow * MOD + 12}
+              height={g.padT - (24 + terms.rows * TERM_ROW_H) - 4}
+              className="pf-duct"
+            />
+            <text
+              x={g.padX + (props.perRow * MOD) / 2}
+              y={24 + terms.rows * TERM_ROW_H + 13}
+              className="pf-duct-label"
+            >
+              {t('panelView.duct')}
+            </text>
+            <text x={12} y={18} className="pf-term-title">
+              {t('panelView.terminals')}
+              <tspan className="pf-term-count" data-testid="panel-terminal-blocks">
+                {' · '}
+                {t('panelView.blocks', {
+                  lnpe: props.wiring.blocks.lnpe,
+                  ft: props.wiring.blocks.feedThrough,
+                })}
+              </tspan>
+            </text>
+            {terms.items.map(({ g: tg, x, row, w }, k) => {
+              const ty = 24 + row * TERM_ROW_H;
+              if (isBridge(tg.panelDeviceId)) {
+                const c = tg.conductors[0]!;
+                const n =
+                  c === 'MET'
+                    ? null
+                    : c === 'N'
+                      ? (props.wiring!.nBars.find((b) => nBridgeId(b.id) === tg.panelDeviceId)
+                          ?.count ?? 0)
+                      : props.wiring!.peCount;
+                return (
+                  <g
+                    key={tg.panelDeviceId}
+                    data-testid={c === 'MET' ? 'panel-met' : 'panel-bridge'}
+                    data-kind={c}
+                    data-label={tg.label}
+                    data-count={n ?? undefined}
+                    className="pf-term-group incoming"
+                  >
+                    <text x={x + w / 2} y={ty + 11} className="pf-term-label">
+                      {tg.label}
+                    </text>
+                    <rect
+                      x={x}
+                      y={ty + 14}
+                      width={w - 2}
+                      height={40}
+                      rx={3}
+                      className={`pf-term pf-bridge ${TERM_CLASS(c)}`}
+                    />
+                    <text x={x + (w - 2) / 2} y={ty + 39} className="pf-bridge-count">
+                      {n ?? 'MET'}
+                    </text>
+                    <title>
+                      {c === 'MET'
+                        ? t('panelView.met')
+                        : t('panelView.bridgeCount', { c: tg.label, n })}
+                    </title>
+                  </g>
+                );
+              }
+              const dev = byId.get(tg.panelDeviceId);
+              const active = props.selected === tg.panelDeviceId;
+              // vodič od horní svorky přístroje k L svorce skupiny
+              let wire: string | null = null;
+              if (dev?.slot) {
+                const d = pos(dev);
+                const xd = d.x + (width(dev) * MOD) / 2 + 4;
+                const laneY = d.y - 20 - (k % 4) * 4;
+                const bandBottom = 24 + terms.rows * TERM_ROW_H + 4 + (k % 5) * 3;
+                const xt = x + TERM_W / 2;
+                const yt = ty + 54;
+                wire =
+                  dev.slot.row === 0 && drag?.id !== dev.id
+                    ? `M${xd} ${d.y} V${bandBottom} H${xt} V${yt}`
+                    : `M${xd} ${d.y} V${laneY} H${W - 14 - (k % 4) * 5} V${bandBottom} H${xt} V${yt}`;
+              }
+              return (
+                <g
+                  key={`${tg.label}-${k}`}
+                  data-testid={
+                    tg.panelDeviceId === INCOMING ? 'panel-incoming' : 'panel-terminal-group'
+                  }
+                  data-label={tg.label}
+                  data-conductors={tg.conductors.join(',')}
+                  className={`pf-term-group ${active ? 'active' : ''} ${tg.panelDeviceId === INCOMING ? 'incoming' : ''}`}
+                  onClick={() => tg.panelDeviceId !== INCOMING && props.onSelect(tg.panelDeviceId)}
+                >
+                  {wire && <path d={wire} className="pf-out-wire" />}
+                  <text x={x + w / 2} y={ty + 11} className="pf-term-label">
+                    {tg.label}
+                  </text>
+                  {tg.block === 'lnpe' && (
+                    <g data-testid="panel-lnpe">
+                      <rect
+                        x={x - 2}
+                        y={ty + 12}
+                        width={w + 2}
+                        height={44}
+                        rx={3}
+                        className="pf-lnpe"
+                      />
+                      <rect
+                        x={x + TERM_W - 1}
+                        y={ty + 16}
+                        width={4}
+                        height={36}
+                        className="pf-lnpe-tier n"
+                      />
+                      <rect
+                        x={x + TERM_W + 3}
+                        y={ty + 16}
+                        width={4}
+                        height={36}
+                        className="pf-lnpe-tier pe"
+                      />
+                    </g>
+                  )}
+                  {shownConductors(tg).map((c, i) => (
+                    <g key={i} transform={`translate(${x + i * TERM_W} ${ty + 14})`}>
+                      <rect
+                        width={TERM_W - 2}
+                        height={40}
+                        rx={2}
+                        className={`pf-term ${TERM_CLASS(c)}`}
+                      />
+                      {c === 'PEN' && (
+                        <>
+                          <rect width={TERM_W - 2} height={5} className="pf-pen-end" />
+                          <rect y={35} width={TERM_W - 2} height={5} className="pf-pen-end" />
+                        </>
+                      )}
+                      <circle cx={(TERM_W - 2) / 2} cy={9} r={4} className="pf-term-screw" />
+                      <text x={(TERM_W - 2) / 2} y={32} className="pf-term-c">
+                        {c}
+                      </text>
+                    </g>
+                  ))}
+                  <title>
+                    {[
+                      tg.circuit,
+                      tg.cable ?? t('panelView.cableUnknown'),
+                      tg.conductors.join(', '),
+                    ].join('\n')}
+                  </title>
+                </g>
+              );
+            })}
+            {(() => {
+              // PEN → PE přípojnice → propojka na hlavní N (rozdělení PEN); N/PE přívodu TN-S, TT;
+              // PE → MET; N za chráničem: z výstupu chrániče na jeho N svorkovnici
+              const at = (id: Id) => terms.items.find((it) => it.g.panelDeviceId === id);
+              const inc = terms.items[0];
+              const bn = at(nBridgeId('main'));
+              const bpe = at(BRIDGE_PE);
+              const met = at(BRIDGE_MET);
+              if (!inc || !bn || !bpe) return null;
+              const yb = (row: number) => 24 + row * TERM_ROW_H + 54;
+              const cx = (it: { x: number; w: number }) => it.x + (it.w - 2) / 2;
+              const xc = (c: string) => {
+                const k = inc.g.conductors.indexOf(c);
+                return k < 0 ? null : inc.x + k * TERM_W + (TERM_W - 2) / 2;
+              };
+              const y0 = yb(inc.row);
+              const paths: { d: string; cls: string; testId?: string; rcd?: string }[] = [];
+              const xPen = xc('PEN');
+              if (xPen !== null) {
+                paths.push({
+                  d: `M${xPen} ${y0} V${y0 + 8} H${cx(bpe)} V${yb(bpe.row)}`,
+                  cls: 'pf-link pe',
+                  testId: 'panel-pen-to-pe',
+                });
+                paths.push({
+                  d: `M${cx(bpe) + 4} ${yb(bpe.row)} V${y0 + 14} H${cx(bn)} V${yb(bn.row)}`,
+                  cls: 'pf-link n',
+                  testId: 'panel-pen-split',
+                });
+              }
+              const xN = xc('N');
+              if (xN !== null)
+                paths.push({
+                  d: `M${xN} ${y0} V${y0 + 14} H${cx(bn)} V${yb(bn.row)}`,
+                  cls: 'pf-link n',
+                });
+              const xPe = xc('PE');
+              if (xPe !== null)
+                paths.push({
+                  d: `M${xPe} ${y0} V${y0 + 8} H${cx(bpe)} V${yb(bpe.row)}`,
+                  cls: 'pf-link pe',
+                });
+              if (met)
+                paths.push({
+                  d: `M${cx(bpe) - 4} ${yb(bpe.row)} V${y0 + 20} H${cx(met)} V${yb(met.row)}`,
+                  cls: 'pf-link pe',
+                  testId: 'panel-met-link',
+                });
+              for (const b of props.wiring!.nBars) {
+                if (b.id === 'main') continue;
+                const bar = at(nBridgeId(b.id));
+                const rcd = byId.get(b.id);
+                if (!bar || !rcd?.slot) continue;
+                const r = pos(rcd);
+                // N z výstupu chrániče (dole) pravým okrajem nahoru na N svorkovnici chrániče
+                const xr = r.x + (width(rcd) * MOD) / 2 - 8;
+                const yo = r.y + g.devH;
+                const k = props.wiring!.nBars.indexOf(b);
+                const right = W - 14 - (k % 4) * 5;
+                const band = 24 + terms.rows * TERM_ROW_H + 10;
+                paths.push({
+                  d: `M${xr} ${yo} V${yo + 20 - (k % 3) * 2} H${right} V${band} H${cx(bar)} V${yb(bar.row)}`,
+                  cls: 'pf-link n rcd',
+                  testId: 'panel-rcd-n',
+                  rcd: rcd.label,
+                });
+              }
+              return (
+                <g>
+                  {paths.map((q, k) => (
+                    <path
+                      key={k}
+                      d={q.d}
+                      className={q.cls}
+                      data-testid={q.testId}
+                      data-rcd={q.rcd}
+                    />
+                  ))}
+                  {xPen !== null && (
+                    <circle cx={cx(bpe) + 4} cy={yb(bpe.row)} r={3} className="pf-split-dot">
+                      <title>{t('panelView.penSplit')}</title>
+                    </circle>
+                  )}
+                </g>
+              );
+            })()}
+          </g>
+        </g>
+      )}
     </svg>
+  );
+}
+
+/** Krátký popis fází přístroje: `L2`, `L1+L3`, `3F`. */
+function phaseText(ph: LinePhase[]): string {
+  return ph.length === 3 ? '3F' : ph.join('+');
+}
+
+const PHASE_CHOICES: Record<number, LinePhase[][]> = {
+  1: [['L1'], ['L2'], ['L3']],
+  2: [
+    ['L1', 'L2'],
+    ['L2', 'L3'],
+    ['L1', 'L3'],
+  ],
+  3: [['L1', 'L2', 'L3']],
+};
+
+/** Volba počtu fází (1F/2F/3F) a u 1F/2F konkrétních fází. */
+function PhaseFields(props: { pd: PanelDevice }) {
+  const { t } = useTranslation();
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const { pd } = props;
+  const n = pd.phases?.length ?? 0;
+  const set = (phases: LinePhase[] | null) => dispatch(updatePanelDevice({ id: pd.id, phases }));
+  return (
+    <>
+      <SelectField
+        label={t('panelView.phaseCount')}
+        value={n ? String(n) : ''}
+        testId="pd-phase-count"
+        options={[
+          ['', t('panelView.phaseUnset')],
+          ['1', '1F'],
+          ['2', '2F'],
+          ['3', '3F'],
+        ]}
+        onChange={(v) => set(v ? PHASE_CHOICES[Number(v)]![0]! : null)}
+      />
+      {(n === 1 || n === 2) && (
+        <SelectField
+          label={t('panelView.phases')}
+          value={pd.phases!.join(',')}
+          testId="pd-phases"
+          options={PHASE_CHOICES[n]!.map((c) => [c.join(','), phaseText(c)] as [string, string])}
+          onChange={(v) => set(v.split(',') as LinePhase[])}
+        />
+      )}
+    </>
   );
 }
 
@@ -445,11 +1018,52 @@ function meta(pd: PanelDevice): string {
 function DeviceDetail(props: { pd: PanelDevice }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
+  const p = useProjectStore((s) => s.project);
   const { pd } = props;
+  const siblings = Object.values(p.panelDevices)
+    .filter((x) => x.panelId === pd.panelId && x.id !== pd.id)
+    .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
+  const rcds = siblings.filter((x) => x.kind === 'rcd');
+  const breakers = siblings.filter((x) => x.kind === 'breaker' || x.kind === 'rcbo');
   return (
     <fieldset data-testid="panel-view-device">
       <legend>{t('panelView.device', { label: pd.label || '?' })}</legend>
       <p className="meta">{t(`panelDevice.kind.${pd.kind}`)}</p>
+      {(pd.kind === 'rcd' || pd.kind === 'breaker' || pd.kind === 'rcbo') && (
+        <PhaseFields pd={pd} />
+      )}
+      {pd.kind === 'breaker' && (
+        <SelectField
+          label={t('panelView.fedBy')}
+          value={pd.rcdId ?? ''}
+          testId="pd-fed-from"
+          options={[
+            ['', t('panelView.fedByMain')],
+            ...rcds.map(
+              (x) => [x.id, `${x.label} · ${t('panelDevice.kind.rcd')}`] as [string, string],
+            ),
+          ]}
+          onChange={(v) =>
+            dispatch(updatePanelDevice({ id: pd.id, rcdId: (v || null) as Id | null }))
+          }
+        />
+      )}
+      {pd.kind === 'knxActuator' && (
+        <SelectField
+          label={t('panelView.fedBy')}
+          value={pd.supplyId ?? ''}
+          testId="pd-fed-from"
+          options={[
+            ['', t('panelView.fedByNone')],
+            ...breakers.map(
+              (x) => [x.id, `${x.label} · ${t(`panelDevice.kind.${x.kind}`)}`] as [string, string],
+            ),
+          ]}
+          onChange={(v) =>
+            dispatch(updatePanelDevice({ id: pd.id, supplyId: (v || null) as Id | null }))
+          }
+        />
+      )}
       <OptionalNumberField
         label={`${t('panelView.modules')} (${t('panelView.modulesDefault', { n: defaultModules({ ...pd, modules: null }) })})`}
         value={pd.modules}

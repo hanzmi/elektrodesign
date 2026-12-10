@@ -6,11 +6,13 @@ import {
   type ControlTarget,
   type Id,
   type Origin,
+  type LinePhase,
   type PanelDevice,
   type PanelDeviceKind,
   type PanelEnclosure,
   type Project,
   CommandError,
+  LINE_PHASES,
   bridgeLead,
   connectionOfDevice,
   defineCommand,
@@ -178,6 +180,7 @@ export interface PanelDeviceFields {
   characteristic?: string | null;
   ratedCurrentA?: number | null;
   poles?: number | null;
+  phases?: LinePhase[] | null;
   residualMa?: number | null;
   rcdType?: string | null;
   rcdId?: Id | null;
@@ -200,7 +203,8 @@ function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void
     throw new CommandError(`${t.label} není jistič.`);
 }
 
-function applyFields(d: D, pd: Draft<PanelDevice>, f: PanelDeviceFields): void {
+function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields): void {
+  let f = f0;
   const nn = (v: number | null | undefined, name: string) => {
     if (v !== undefined && v !== null && !(v > 0))
       throw new CommandError(`${name} musí být kladné číslo.`);
@@ -211,6 +215,14 @@ function applyFields(d: D, pd: Draft<PanelDevice>, f: PanelDeviceFields): void {
   nn(f.modules, 'Šířka v modulech');
   if (f.poles !== undefined && f.poles !== null && !(Number.isInteger(f.poles) && f.poles > 0))
     throw new CommandError('Počet pólů musí být kladné celé číslo.');
+  if (f.phases !== undefined && f.phases !== null) {
+    const ok =
+      f.phases.length >= 1 &&
+      f.phases.every((x) => (LINE_PHASES as readonly string[]).includes(x)) &&
+      new Set(f.phases).size === f.phases.length;
+    if (!ok) throw new CommandError('Fáze přístroje musí být 1 až 3 různé z L1, L2, L3.');
+    f = { ...f, phases: [...f.phases].sort() };
+  }
   if (f.channels !== undefined && f.channels !== null) {
     if (!(Number.isInteger(f.channels) && f.channels > 0))
       throw new CommandError('Počet kanálů musí být kladné celé číslo.');
@@ -251,6 +263,7 @@ export const addPanelDevice = defineCommand<
     characteristic: null,
     ratedCurrentA: null,
     poles: null,
+    phases: null,
     residualMa: null,
     rcdType: null,
     rcdId: null,

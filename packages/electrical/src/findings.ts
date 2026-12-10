@@ -155,6 +155,21 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
           'error',
         );
       else if (label) seen.set(label, pd.id);
+      // přístroj pod chráničem musí být na fázích, které chránič vede
+      const rcd = pd.rcdId ? p.panelDevices[pd.rcdId] : undefined;
+      if (pd.phases && rcd?.phases && pd.phases.some((x) => !rcd.phases!.includes(x)))
+        add(
+          'PANEL.CONSISTENCY',
+          'phaseMismatch',
+          {
+            label: pd.label,
+            phases: pd.phases.join(', '),
+            rcd: rcd.label,
+            rcdPhases: rcd.phases.join(', '),
+          },
+          { kind: 'panelDevice', id: pd.id },
+          'error',
+        );
       const used = rows.some((r) => r.panelDeviceId === pd.id && r.deviceIds.length > 0);
       if ((pd.kind === 'breaker' || pd.kind === 'rcbo') && used && pd.ratedCurrentA === null)
         add(

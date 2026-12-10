@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -275,6 +275,11 @@ export interface PanelDevice extends EntityBase {
   characteristic: string | null;
   ratedCurrentA: number | null;
   poles: number | null;
+  /**
+   * Fáze, na kterých přístroj je (seřazené, 1–3); null = nezadáno. U jističe určuje fázi obvodu,
+   * pokud ji obvod nemá zadanou.
+   */
+  phases: LinePhase[] | null;
   /** Chránič a RCBO: jmenovitý reziduální proud, mA. */
   residualMa: number | null;
   /** Chránič a RCBO: typ (AC, A, F, B). */
@@ -334,6 +339,8 @@ export type InstallMode = (typeof INSTALL_MODES)[number];
 
 export const PHASES = ['L1', 'L2', 'L3', '3f'] as const;
 export type Phase = (typeof PHASES)[number];
+export const LINE_PHASES = ['L1', 'L2', 'L3'] as const;
+export type LinePhase = (typeof LINE_PHASES)[number];
 
 /**
  * Obvod: vývod přístroje (jistič, RCBO) s uloženými údaji. Prvky obvodu se odvozují z grafu

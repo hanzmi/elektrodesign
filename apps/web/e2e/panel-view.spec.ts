@@ -143,3 +143,105 @@ test.describe('kontroly a nálezy (M5c)', () => {
     await expect(panel.locator('[data-code="noSpd"]')).toHaveCount(0);
   });
 });
+
+test.describe('zapojení v čelním pohledu', () => {
+  test('svorkovnice vývodů podle kabelu, propojka chrániče, vypnutí zobrazení', async ({
+    page,
+  }) => {
+    await newProject(page);
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await pickItem(page, 'GEN-RZV');
+    await clickMm(page, 3200, 300);
+    await pickItem(page, 'GEN-ZAS-1');
+    await clickMm(page, 600, 300);
+    await selectMode(page);
+    await clickMm(page, 3200, 50);
+    await page.getByTestId('panel-add-rcd').click();
+    await page.getByTestId('panel-add-breaker').click();
+    await clickMm(page, 600, 150);
+    await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
+    await page.getByTestId('connect-save').click();
+    await clickMm(page, 3200, 50);
+    await page.getByTestId('panel-open-view').click();
+    await page.getByTestId('panel-layout').click();
+
+    // FA01 zatím není pod chráničem: napájí ho vodič z přívodu
+    await expect(page.locator('[data-testid="panel-wire"][data-to="FA01"]')).toHaveCount(1);
+    await expect(page.getByTestId('panel-busbar')).toHaveCount(0);
+    // přiřazení pod chránič přímo v pohledu Rozvaděč
+    await page.locator('[data-testid="panel-front-device"][data-label="FA01"]').click();
+    await page.getByTestId('pd-fed-from').selectOption({ label: 'FI01 · Chránič' });
+    await expect(page.locator('[data-testid="panel-wire"][data-to="FA01"]')).toHaveCount(0);
+
+    const group = page.locator('[data-testid="panel-terminal-group"][data-label="FA01"]');
+    await expect(group).toHaveAttribute('data-conductors', 'L,N,PE');
+    // N a PE vývodů na společných můstcích, kreslí se jen počet
+    await expect(group.locator('rect.pf-term')).toHaveCount(1);
+    // N obvodu pod chráničem na N svorkovnici chrániče, PE na společné PE přípojnici
+    await expect(page.locator('[data-testid="panel-bridge"][data-label="N FI01"]')).toHaveAttribute(
+      'data-count',
+      '1',
+    );
+    await expect(page.locator('[data-testid="panel-bridge"][data-label="N"]')).toHaveAttribute(
+      'data-count',
+      '0',
+    );
+    await expect(page.locator('[data-testid="panel-bridge"][data-label="PE"]')).toHaveAttribute(
+      'data-count',
+      '1',
+    );
+    await expect(page.locator('[data-testid="panel-rcd-n"][data-rcd="FI01"]')).toHaveCount(1);
+    await expect(page.getByTestId('panel-pen-to-pe')).toHaveCount(1);
+    await expect(page.getByTestId('panel-terminal-rail')).toHaveCount(1);
+    await expect(page.locator('[data-testid="panel-busbar"][data-from="FI01"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="panel-wire"][data-to="FI01"]')).toHaveCount(1);
+    await expect(page.getByTestId('panel-feed').locator('option').first()).toHaveText(
+      'Přívod (přípojka ze sítě – hlavní rozvaděč)',
+    );
+    await expect(page.getByTestId('panel-incoming')).toHaveAttribute(
+      'data-conductors',
+      'L1,L2,L3,PEN',
+    );
+    await expect(page.getByTestId('panel-pen-split')).toHaveCount(1);
+    await expect(page.getByTestId('panel-met')).toHaveCount(1);
+    // automatický výběr svorek: kabel L/N/PE → jedna patrová svorka
+    await expect(group.getByTestId('panel-lnpe')).toHaveCount(1);
+    await expect(page.getByTestId('panel-terminal-blocks')).toContainText(
+      'L/N/PE (AITB 2,5): 1 ks',
+    );
+
+    // klik na svorky vybere jistič
+    await group.locator('rect.pf-term').first().click();
+    await expect(page.getByTestId('panel-view-device')).toContainText('FA01');
+
+    // fáze: chránič 2F na L1+L3, jistič 1F na L2 → nesoulad v Kontrolách
+    await page.locator('[data-testid="panel-front-device"][data-label="FI01"]').click();
+    await page.getByTestId('pd-phase-count').selectOption('2');
+    await page.getByTestId('pd-phases').selectOption('L1,L3');
+    await expect(
+      page.locator(
+        '[data-testid="panel-front-device"][data-label="FI01"] [data-testid="pf-phase"]',
+      ),
+    ).toHaveText('L1+L3');
+    await page.locator('[data-testid="panel-front-device"][data-label="FA01"]').click();
+    await page.getByTestId('pd-phase-count').selectOption('1');
+    await page.getByTestId('pd-phases').selectOption('L2');
+    await page.getByTestId('findings-toggle').click();
+    await expect(page.getByTestId('findings-panel')).toContainText('chránič FI01 vede jen L1, L3');
+    await page.getByTestId('pd-phases').selectOption('L3');
+    await expect(page.getByTestId('findings-panel')).not.toContainText('vede jen');
+    await page.getByTestId('findings-toggle').click();
+
+    await page.getByTestId('panel-wiring-toggle').uncheck();
+    await expect(page.getByTestId('panel-terminals')).toHaveCount(0);
+  });
+});

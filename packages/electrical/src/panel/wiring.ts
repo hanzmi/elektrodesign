@@ -1,0 +1,268 @@
+import type { Id, PanelDevice, Project } from '@ed/core';
+import type { CircuitRow } from './circuits';
+import { defaultModules } from './layout';
+
+/**
+ * Zapojení přístrojů v rozvaděči pro čelní pohled: kdo koho napájí a kam vedou vývody.
+ * Logické vazby; geometrii (vodiče, propojky) kreslí UI podle poloh na liště.
+ */
+
+export type PanelLinkKind =
+  /** Hřebenová propojka: jistič leží hned za svým chráničem na téže liště. */
+  | 'busbar'
+  /** Vodič mezi přístroji. */
+  | 'wire'
+  /** Napájení KNX aktoru z jističe. */
+  | 'supply';
+
+export interface PanelLink {
+  /** null = přívod do rozvaděče. */
+  from: Id | null;
+  to: Id;
+  kind: PanelLinkKind;
+}
+
+export interface PanelOutput {
+  panelDeviceId: Id;
+  circuit: string;
+  devices: number;
+  rooms: string[];
+  cable: string | null;
+}
+
+/** Skupina svorek, na které končí jeden odcházející kabel (svorkovnice nahoře ve skříni). */
+export interface TerminalGroup {
+  panelDeviceId: Id;
+  channel: number;
+  circuit: string;
+  /** Popisek skupiny: `FA01`, při více kabelech z vývodu `FA01.1`, `FA01.2`. */
+  label: string;
+  cable: string | null;
+  /** Svorky v pořadí L/L1–L3, N, další žíly, PE. */
+  conductors: string[];
+  /** Zvolený druh svorky – viz `terminalBlock`. */
+  block: TerminalBlockKind;
+  /**
+   * Kam vede N vývodu: `main` = hlavní N přípojnice, id chrániče = N svorkovnice za tímto
+   * chráničem (N musí procházet chráničem, který obvod chrání), `device` = N svorka přístroje
+   * (jistič s chráničem).
+   */
+  nBar: NBarRef;
+}
+
+export type NBarRef = Id | 'main' | 'device';
+
+/** N přípojnice v rozvaděči a počet N vodičů vývodů na ní. */
+export interface NBar {
+  id: Id | 'main';
+  label: string;
+  count: number;
+}
+
+/**
+ * `lnpe` = patrová instalační svorka L/N/PE s propojením N a PE (např. Weidmüller AITB 2,5 BB
+ * NL-PE), jedna na kabel; `feedThrough` = průchozí svorka na každou fázovou a další žílu,
+ * N a PE na můstky.
+ */
+export type TerminalBlockKind = 'lnpe' | 'feedThrough';
+
+/** Největší průřez žíly patrové svorky L/N/PE (AITB 2,5: 4 mm² dle údaje výrobce). */
+export const LNPE_MAX_MM2 = 4;
+
+/** Průřez žíly z označení kabelu (`CYKY-J 3×2,5` → 2.5), null = neznámý. */
+export function cableCrossSection(cableType: string | null): number | null {
+  const m = cableType?.match(/\d+\s*[×x]\s*(\d+(?:[,.]\d+)?)/);
+  return m ? Number(m[1]!.replace(',', '.')) : null;
+}
+
+/** Automatický výběr svorky pro kabel: L/N/PE do `LNPE_MAX_MM2` → patrová svorka. */
+export function terminalBlock(conductors: string[], cableType: string | null): TerminalBlockKind {
+  const mm2 = cableCrossSection(cableType);
+  return conductors.join(',') === 'L,N,PE' && (mm2 === null || mm2 <= LNPE_MAX_MM2)
+    ? 'lnpe'
+    : 'feedThrough';
+}
+
+/**
+ * Žíly kabelu podle označení (`CYKY-J 3×2,5`: počet žil, J = s ochranným vodičem, O = bez)
+ * a podle toho, zda je obvod třífázový. Neznámý typ → L, N, PE (L1–L3, N, PE u 3f).
+ */
+export function cableConductors(cableType: string | null, threePhase: boolean): string[] {
+  const phases = threePhase ? ['L1', 'L2', 'L3'] : ['L'];
+  const m = cableType?.match(/-([JO])\s*(\d+)\s*[×x]/i);
+  const pe = m ? m[1]!.toUpperCase() === 'J' : true;
+  const cores = m ? Number(m[2]) : phases.length + 2;
+  const rest = cores - phases.length - (pe ? 1 : 0);
+  const out = [...phases];
+  if (rest >= 1) out.push('N');
+  for (let i = 1; i < rest; i++) out.push(String(i));
+  if (pe) out.push('PE');
+  return out;
+}
+
+export interface PanelWiring {
+  /**
+   * Přívodní svorky: `source` = vývod nadřazeného rozvaděče (`RH/FA30`), null = přívod zvenku.
+   * Žíly podle pólů přívodního jističe, hlavního vypínače nebo elektroměru; bez údaje L1–L3, N, PE.
+   */
+  incoming: {
+    source: string | null;
+    conductors: string[];
+    /** PEN přívodu se v rozvaděči dělí na N a PE (hlavní rozvaděč v síti TN-C / TN-C-S). */
+    penSplit: boolean;
+    /** V rozvaděči je hlavní ochranná přípojnice (MET) – hlavní rozvaděč. */
+    met: boolean;
+  };
+  links: PanelLink[];
+  /** Počet kusů svorek podle druhu (`feedThrough` = počet průchozích svorek). */
+  blocks: Record<TerminalBlockKind, number>;
+  /** N přípojnice: hlavní a za každým chráničem, s počtem N vodičů vývodů. */
+  nBars: NBar[];
+  /** Počet ochranných vodičů vývodů na společné PE přípojnici. */
+  peCount: number;
+  /** Svorkovnice vývodů zleva doprava podle polohy přístrojů na liště. */
+  terminals: TerminalGroup[];
+  /** Obsazené vývody (obvody s prvky), v pořadí tabulky obvodů. */
+  outputs: PanelOutput[];
+}
+
+const byLabel = (a: PanelDevice, b: PanelDevice) =>
+  a.label.localeCompare(b.label, 'cs', { numeric: true }) || (a.id < b.id ? -1 : 1);
+const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
+
+export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]): PanelWiring {
+  const all = Object.values(p.panelDevices)
+    .filter((d) => d.panelId === panelId)
+    .sort(byLabel);
+  const of = (kind: PanelDevice['kind']) => all.filter((d) => d.kind === kind);
+  const links: PanelLink[] = [];
+
+  // vstupní řetěz v sérii: přívod → elektroměr → hlavní vypínač
+  let head: Id | null = null;
+  for (const pd of [...of('meter'), ...of('mainSwitch')]) {
+    links.push({ from: head, to: pd.id, kind: 'wire' });
+    head = pd.id;
+  }
+
+  // větve z hlavního vypínače (nebo přímo z přívodu)
+  const rcdIds = new Set(of('rcd').map((d) => d.id));
+  const standalone = of('breaker').filter((b) => !b.rcdId || !rcdIds.has(b.rcdId));
+  for (const pd of [...of('spd'), ...of('rcd'), ...of('rcbo'), ...standalone])
+    links.push({ from: head, to: pd.id, kind: 'wire' });
+
+  // jističe pod chráničem: propojkou, pokud leží souvisle hned za ním na téže liště
+  for (const rcd of of('rcd')) {
+    const group = of('breaker').filter((b) => b.rcdId === rcd.id);
+    const bridged = new Set<Id>();
+    if (rcd.slot) {
+      let cursor = rcd.slot.index + width(rcd);
+      const sameRow = group
+        .filter((b) => b.slot && b.slot.row === rcd.slot!.row)
+        .sort((a, b) => a.slot!.index - b.slot!.index);
+      for (const b of sameRow) {
+        if (b.slot!.index !== cursor) break;
+        bridged.add(b.id);
+        cursor += width(b);
+      }
+    }
+    for (const b of group)
+      links.push({ from: rcd.id, to: b.id, kind: bridged.has(b.id) ? 'busbar' : 'wire' });
+  }
+
+  // napájení KNX aktorů
+  for (const ak of of('knxActuator'))
+    if (ak.supplyId && p.panelDevices[ak.supplyId]?.panelId === panelId)
+      links.push({ from: ak.supplyId, to: ak.id, kind: 'supply' });
+
+  const outputs = rows
+    .filter((r) => r.deviceIds.length > 0)
+    .map((r) => ({
+      panelDeviceId: r.panelDeviceId,
+      circuit: r.circuit,
+      devices: r.deviceIds.length,
+      rooms: [...r.rooms],
+      cable: r.cableTypes.length ? r.cableTypes.join(', ') : null,
+    }));
+  const rcdSet = new Set(of('rcd').map((d) => d.id));
+  const nBarOf = (id: Id): NBarRef => {
+    const pd = p.panelDevices[id];
+    if (pd?.kind === 'rcbo') return 'device';
+    return pd?.rcdId && rcdSet.has(pd.rcdId) ? pd.rcdId : 'main';
+  };
+  const slotKey = (id: Id) => {
+    const s = p.panelDevices[id]?.slot;
+    return s ? s.row * 10000 + s.index : Number.MAX_SAFE_INTEGER;
+  };
+  const terminals: TerminalGroup[] = rows
+    .filter((r) => r.deviceIds.length > 0)
+    .sort((a, b) => slotKey(a.panelDeviceId) - slotKey(b.panelDeviceId) || a.channel - b.channel)
+    .flatMap((r) => {
+      const pd = p.panelDevices[r.panelDeviceId];
+      const threePhase = r.phase === '3f' || (r.poles ?? pd?.poles ?? 1) >= 3;
+      const feeders = r.feederCables.length ? r.feederCables : [null];
+      const short = r.circuit.split('/').pop() ?? r.circuit;
+      return feeders
+        .map((cable, i) => ({
+          panelDeviceId: r.panelDeviceId,
+          channel: r.channel,
+          circuit: r.circuit,
+          label: feeders.length > 1 ? `${short}.${i + 1}` : short,
+          cable,
+          conductors: cableConductors(cable, threePhase),
+        }))
+        .map((g) => ({
+          ...g,
+          block: terminalBlock(g.conductors, g.cable),
+          nBar: nBarOf(g.panelDeviceId),
+        }));
+    });
+  const panel = p.panels[panelId];
+  const feed = panel?.feedDeviceId ? p.panelDevices[panel.feedDeviceId] : undefined;
+  const poles =
+    feed?.poles ??
+    [...of('mainSwitch'), ...of('meter')].find((d) => d.poles !== null)?.poles ??
+    null;
+  const threePhase = poles === null || poles >= 3;
+  const phases = cableConductors(null, threePhase).filter((c) => /^L/.test(c));
+  // podružný rozvaděč dostává z vývodu N i PE; hlavní podle typu sítě
+  const main = !feed;
+  const penSplit = main && (p.network === 'TN-C-S' || p.network === 'TN-C');
+  const conductors = !main
+    ? [...phases, 'N', 'PE']
+    : penSplit
+      ? [...phases, 'PEN']
+      : p.network === 'TN-S'
+        ? [...phases, 'N', 'PE']
+        : [...phases, 'N']; // TT, IT: ochranný vodič z uzemnění přes MET
+  const incoming = {
+    source: feed ? `${p.panels[feed.panelId]?.label ?? '?'}/${feed.label}` : null,
+    conductors,
+    penSplit,
+    met: main,
+  };
+  const nCount = (bar: NBarRef) =>
+    terminals
+      .filter((g) => g.nBar === bar)
+      .reduce((n, g) => n + g.conductors.filter((x) => x === 'N').length, 0);
+  const count = (c: string) =>
+    terminals.reduce((n, g) => n + g.conductors.filter((x) => x === c).length, 0);
+  const blocks = { lnpe: 0, feedThrough: 0 };
+  for (const g of terminals) {
+    if (g.block === 'lnpe') blocks.lnpe += 1;
+    else blocks.feedThrough += g.conductors.filter((c) => c !== 'N' && c !== 'PE').length;
+  }
+  return {
+    incoming,
+    blocks,
+    links,
+    nBars: [
+      { id: 'main' as const, label: 'N', count: nCount('main') },
+      ...of('rcd')
+        .sort(byLabel)
+        .map((r) => ({ id: r.id, label: `N ${r.label}`, count: nCount(r.id) })),
+    ],
+    peCount: count('PE'),
+    terminals,
+    outputs,
+  };
+}

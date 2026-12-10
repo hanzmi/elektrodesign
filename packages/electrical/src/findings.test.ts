@@ -251,4 +251,24 @@ describe('nálezy kontrol (M5c R8)', () => {
     // závažnější první
     expect(f[0]!.severity).toBe('error');
   });
+
+  it('fáze přístroje: obvod přebírá fázi jističe, jistič mimo fáze svého chrániče je chyba', () => {
+    const s = setup();
+    const rh = s.panel('RH', 0);
+    const fi = s.pd(rh, 'rcd', 'FI01', { phases: ['L1', 'L2'] });
+    const fa1 = s.pd(rh, 'breaker', 'FA01', { rcdId: fi, phases: ['L2'], ratedCurrentA: 16 });
+    const fa2 = s.pd(rh, 'breaker', 'FA02', { rcdId: fi, phases: ['L3'], ratedCurrentA: 16 });
+    s.connect(s.place('GEN-ZAS-1', 1000), fa1);
+    s.connect(s.place('GEN-ZAS-1', 2000), fa2);
+    const f = s.findings();
+    expect(codes(f)).not.toContain('PANEL.CONSISTENCY:noPhase');
+    expect(f).toContainEqual({
+      ruleId: 'PANEL.CONSISTENCY',
+      severity: 'error',
+      code: 'phaseMismatch',
+      params: { label: 'FA02', phases: 'L3', rcd: 'FI01', rcdPhases: 'L1, L2' },
+      entity: { kind: 'panelDevice', id: fa2 },
+    });
+    expect(f.filter((x) => x.code === 'phaseMismatch')).toHaveLength(1);
+  });
 });
