@@ -66,6 +66,8 @@ export interface PanelWiring {
    */
   incoming: { source: string | null; conductors: string[] };
   links: PanelLink[];
+  /** Počet vodičů N a PE z vývodů připojených na společné můstky N a PE. */
+  bridges: { n: number; pe: number };
   /** Svorkovnice vývodů zleva doprava podle polohy přístrojů na liště. */
   terminals: TerminalGroup[];
   /** Obsazené vývody (obvody s prvky), v pořadí tabulky obvodů. */
@@ -160,5 +162,7 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     source: feed ? `${p.panels[feed.panelId]?.label ?? '?'}/${feed.label}` : null,
     conductors: cableConductors(null, poles === null || poles >= 3),
   };
-  return { incoming, links, terminals, outputs };
+  const count = (c: string) =>
+    terminals.reduce((n, g) => n + g.conductors.filter((x) => x === c).length, 0);
+  return { incoming, links, bridges: { n: count('N'), pe: count('PE') }, terminals, outputs };
 }

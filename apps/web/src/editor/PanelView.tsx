@@ -118,6 +118,7 @@ export function PanelView() {
             {t('panelView.layoutReset')}
           </button>
         </div>
+        {sel && sel.panelId === panel.id && <DeviceDetail pd={sel} />}
         <fieldset>
           <legend>{t('panelView.enclosure')}</legend>
           <OptionalNumberField
@@ -202,7 +203,6 @@ export function PanelView() {
             );
           }}
         />
-        {sel && sel.panelId === panel.id && <DeviceDetail pd={sel} />}
       </aside>
       <section className="panel-view-main">
         <div className="panel-subtabs" role="tablist">
@@ -341,6 +341,19 @@ const TERM_ROW_H = 78;
 const TERM_GAP = 10;
 /** Zástupné id přívodních svorek ve svorkovnici. */
 const INCOMING = '__incoming__' as Id;
+/** Zástupná id můstků N a PE ve svorkovnici. */
+const BRIDGE_N = '__bridge_n__' as Id;
+const BRIDGE_PE = '__bridge_pe__' as Id;
+const isBridge = (id: Id) => id === BRIDGE_N || id === BRIDGE_PE;
+
+/**
+ * Svorky skupiny, které se kreslí: u vývodů jen fázové a další žíly – N a PE končí na společných
+ * můstcích, kde se ukazuje jen počet připojených vodičů.
+ */
+const shownConductors = (g: TerminalGroup) =>
+  g.panelDeviceId === INCOMING || isBridge(g.panelDeviceId)
+    ? g.conductors
+    : g.conductors.filter((c) => c !== 'N' && c !== 'PE');
 
 /** Rozmístění skupin svorek do řad svorkovnice (zalomí se podle šířky skříně). */
 function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number) {
@@ -348,7 +361,9 @@ function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number
   let x = 0;
   let row = 0;
   for (const g of groups) {
-    const w = Math.max(g.conductors.length * TERM_W, 30);
+    const w = isBridge(g.panelDeviceId)
+      ? TERM_W * 2
+      : Math.max(shownConductors(g).length * TERM_W, 30);
     if (x > 0 && x + w > maxWidth) {
       row += 1;
       x = 0;
@@ -359,7 +374,19 @@ function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number
   return { items: out, rows: groups.length ? row + 1 : 0 };
 }
 
-const TERM_CLASS = (c: string) => (c === 'N' ? 'n' : c === 'PE' ? 'pe' : /^L/.test(c) ? 'l' : 'x');
+/** Barvy žil podle ČSN EN 60445: L/L1 hnědá, L2 černá, L3 šedá, N modrá, PE zelenožlutá. */
+const TERM_CLASS = (c: string) =>
+  c === 'N'
+    ? 'n'
+    : c === 'PE'
+      ? 'pe'
+      : c === 'L2'
+        ? 'l2'
+        : c === 'L3'
+          ? 'l3'
+          : /^L/.test(c)
+            ? 'l1'
+            : 'x';
 
 /** Čelní pohled: řady DIN lišt, přístroje jako obdélníky, přetažení přichytí na modul. */
 function Front(props: {
@@ -391,7 +418,22 @@ function Front(props: {
     : null;
   const terms =
     props.wiring && incoming
-      ? layoutTerminals([incoming, ...props.wiring.terminals], 48, props.perRow * MOD)
+      ? layoutTerminals(
+          [
+            incoming,
+            ...(['N', 'PE'] as const).map((c): TerminalGroup => ({
+              panelDeviceId: c === 'N' ? BRIDGE_N : BRIDGE_PE,
+              channel: 0,
+              circuit: '',
+              label: c,
+              cable: null,
+              conductors: [c],
+            })),
+            ...props.wiring.terminals,
+          ],
+          48,
+          props.perRow * MOD,
+        )
       : { items: [], rows: 0 };
   const g = frontGeometry(props.wiring !== null, terms.rows * TERM_ROW_H);
   const W = props.wiring ? W0 : g.padX * 2 + props.perRow * MOD;
@@ -464,6 +506,19 @@ function Front(props: {
       }}
       onPointerLeave={() => setDrag(null)}
     >
+      <defs>
+        {/* zelenožlutý ochranný vodič */}
+        <pattern
+          id="pf-pe-stripes"
+          width="8"
+          height="8"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect width="8" height="8" fill="#16a34a" />
+          <rect width="4" height="8" fill="#facc15" />
+        </pattern>
+      </defs>
       <rect x={1} y={1} width={W - 2} height={H - 2} rx={8} className="pf-box" />
       {Array.from({ length: props.rows }, (_, r) => (
         <g key={r}>
@@ -595,6 +650,35 @@ function Front(props: {
             </text>
             {terms.items.map(({ g: tg, x, row, w }, k) => {
               const ty = 24 + row * TERM_ROW_H;
+              if (isBridge(tg.panelDeviceId)) {
+                const c = tg.conductors[0]!;
+                const n = c === 'N' ? props.wiring!.bridges.n : props.wiring!.bridges.pe;
+                return (
+                  <g
+                    key={tg.panelDeviceId}
+                    data-testid="panel-bridge"
+                    data-kind={c}
+                    data-count={n}
+                    className="pf-term-group incoming"
+                  >
+                    <text x={x + w / 2} y={ty + 11} className="pf-term-label">
+                      {c}
+                    </text>
+                    <rect
+                      x={x}
+                      y={ty + 14}
+                      width={w - 2}
+                      height={40}
+                      rx={3}
+                      className={`pf-term pf-bridge ${TERM_CLASS(c)}`}
+                    />
+                    <text x={x + (w - 2) / 2} y={ty + 39} className="pf-bridge-count">
+                      {n}
+                    </text>
+                    <title>{t('panelView.bridgeCount', { c, n })}</title>
+                  </g>
+                );
+              }
               const dev = byId.get(tg.panelDeviceId);
               const active = props.selected === tg.panelDeviceId;
               // vodič od horní svorky přístroje k L svorce skupiny
@@ -626,7 +710,7 @@ function Front(props: {
                   <text x={x + w / 2} y={ty + 11} className="pf-term-label">
                     {tg.label}
                   </text>
-                  {tg.conductors.map((c, i) => (
+                  {shownConductors(tg).map((c, i) => (
                     <g key={i} transform={`translate(${x + i * TERM_W} ${ty + 14})`}>
                       <rect
                         width={TERM_W - 2}
@@ -668,11 +752,49 @@ function meta(pd: PanelDevice): string {
 function DeviceDetail(props: { pd: PanelDevice }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
+  const p = useProjectStore((s) => s.project);
   const { pd } = props;
+  const siblings = Object.values(p.panelDevices)
+    .filter((x) => x.panelId === pd.panelId && x.id !== pd.id)
+    .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
+  const rcds = siblings.filter((x) => x.kind === 'rcd');
+  const breakers = siblings.filter((x) => x.kind === 'breaker' || x.kind === 'rcbo');
   return (
     <fieldset data-testid="panel-view-device">
       <legend>{t('panelView.device', { label: pd.label || '?' })}</legend>
       <p className="meta">{t(`panelDevice.kind.${pd.kind}`)}</p>
+      {pd.kind === 'breaker' && (
+        <SelectField
+          label={t('panelView.fedBy')}
+          value={pd.rcdId ?? ''}
+          testId="pd-fed-from"
+          options={[
+            ['', t('panelView.fedByMain')],
+            ...rcds.map(
+              (x) => [x.id, `${x.label} · ${t('panelDevice.kind.rcd')}`] as [string, string],
+            ),
+          ]}
+          onChange={(v) =>
+            dispatch(updatePanelDevice({ id: pd.id, rcdId: (v || null) as Id | null }))
+          }
+        />
+      )}
+      {pd.kind === 'knxActuator' && (
+        <SelectField
+          label={t('panelView.fedBy')}
+          value={pd.supplyId ?? ''}
+          testId="pd-fed-from"
+          options={[
+            ['', t('panelView.fedByNone')],
+            ...breakers.map(
+              (x) => [x.id, `${x.label} · ${t(`panelDevice.kind.${x.kind}`)}`] as [string, string],
+            ),
+          ]}
+          onChange={(v) =>
+            dispatch(updatePanelDevice({ id: pd.id, supplyId: (v || null) as Id | null }))
+          }
+        />
+      )}
       <OptionalNumberField
         label={`${t('panelView.modules')} (${t('panelView.modulesDefault', { n: defaultModules({ ...pd, modules: null }) })})`}
         value={pd.modules}

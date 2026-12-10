@@ -2082,14 +2082,21 @@ button.linklike.ctl {
   stroke: #64748b;
   stroke-width: 1;
 }
-.pf-term.l {
-  fill: #e7d3c1;
+/* barvy žil podle ČSN EN 60445 */
+.pf-term.l1 {
+  fill: #8b4513;
+}
+.pf-term.l2 {
+  fill: #1f2937;
+}
+.pf-term.l3 {
+  fill: #9ca3af;
 }
 .pf-term.n {
-  fill: #bfdbfe;
+  fill: #2563eb;
 }
 .pf-term.pe {
-  fill: #d9f99d;
+  fill: url(#pf-pe-stripes);
 }
 .pf-term.x {
   fill: #e5e7eb;
@@ -2124,4 +2131,19 @@ button.linklike.ctl {
 .pf-term-group.incoming .pf-term {
   stroke: #7c2d12;
   stroke-width: 1.5;
+}
+.pf-term-c {
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 2.5px;
+}
+.pf-bridge-count {
+  text-anchor: middle;
+  font-size: 14px;
+  font-weight: 700;
+  fill: #0f172a;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+  pointer-events: none;
 }

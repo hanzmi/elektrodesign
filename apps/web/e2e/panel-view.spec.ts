@@ -167,11 +167,6 @@ test.describe('zapojení v čelním pohledu', () => {
     await clickMm(page, 3200, 50);
     await page.getByTestId('panel-add-rcd').click();
     await page.getByTestId('panel-add-breaker').click();
-    const fa = page
-      .getByTestId('panel-device')
-      .filter({ has: page.locator('.pd-head strong', { hasText: 'FA01' }) });
-    await fa.locator('.pd-head').click();
-    await fa.getByLabel('Pod chráničem').selectOption({ label: 'FI01' });
     await clickMm(page, 600, 150);
     await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
     await page.getByTestId('connect-save').click();
@@ -179,8 +174,26 @@ test.describe('zapojení v čelním pohledu', () => {
     await page.getByTestId('panel-open-view').click();
     await page.getByTestId('panel-layout').click();
 
+    // FA01 zatím není pod chráničem: napájí ho vodič z přívodu
+    await expect(page.locator('[data-testid="panel-wire"][data-to="FA01"]')).toHaveCount(1);
+    await expect(page.getByTestId('panel-busbar')).toHaveCount(0);
+    // přiřazení pod chránič přímo v pohledu Rozvaděč
+    await page.locator('[data-testid="panel-front-device"][data-label="FA01"]').click();
+    await page.getByTestId('pd-fed-from').selectOption({ label: 'FI01 · Chránič' });
+    await expect(page.locator('[data-testid="panel-wire"][data-to="FA01"]')).toHaveCount(0);
+
     const group = page.locator('[data-testid="panel-terminal-group"][data-label="FA01"]');
     await expect(group).toHaveAttribute('data-conductors', 'L,N,PE');
+    // N a PE vývodů na společných můstcích, kreslí se jen počet
+    await expect(group.locator('rect.pf-term')).toHaveCount(1);
+    await expect(page.locator('[data-testid="panel-bridge"][data-kind="N"]')).toHaveAttribute(
+      'data-count',
+      '1',
+    );
+    await expect(page.locator('[data-testid="panel-bridge"][data-kind="PE"]')).toHaveAttribute(
+      'data-count',
+      '1',
+    );
     await expect(page.locator('[data-testid="panel-busbar"][data-from="FI01"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="panel-wire"][data-to="FI01"]')).toHaveCount(1);
     await expect(page.getByTestId('panel-incoming')).toHaveAttribute(

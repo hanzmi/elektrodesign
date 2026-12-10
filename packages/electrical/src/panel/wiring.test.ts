@@ -187,6 +187,8 @@ describe('svorky vývodů podle kabelu', () => {
         conductors: ['L1', 'L2', 'L3', 'N', 'PE'],
       },
     ]);
+    // N a PE vývodů končí na společných můstcích; počet připojených vodičů
+    expect(w.bridges).toEqual({ n: 3, pe: 3 });
   });
 });
 
