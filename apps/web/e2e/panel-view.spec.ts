@@ -201,6 +201,7 @@ test.describe('zapojení v čelním pohledu', () => {
     );
     await expect(page.locator('[data-testid="panel-rcd-n"][data-rcd="FI01"]')).toHaveCount(1);
     await expect(page.getByTestId('panel-pen-to-pe')).toHaveCount(1);
+    await expect(page.getByTestId('panel-terminal-rail')).toHaveCount(1);
     await expect(page.locator('[data-testid="panel-busbar"][data-from="FI01"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="panel-wire"][data-to="FI01"]')).toHaveCount(1);
     await expect(page.getByTestId('panel-feed').locator('option').first()).toHaveText(

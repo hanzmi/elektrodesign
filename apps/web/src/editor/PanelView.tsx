@@ -684,6 +684,33 @@ function Front(props: {
             })}
           {/* svorkovnice vývodů nahoře ve skříni: kabely končí na svorkách podle svých žil */}
           <g data-testid="panel-terminals">
+            {/* řadové svorky jsou ve skutečnosti na vlastní DIN liště nahoře ve skříni */}
+            {Array.from({ length: terms.rows }, (_, r) => (
+              <rect
+                key={`rail-${r}`}
+                data-testid="panel-terminal-rail"
+                x={g.padX - 6}
+                y={24 + r * TERM_ROW_H + 14 + 20 - 9}
+                width={props.perRow * MOD + 12}
+                height={18}
+                className="pf-rail"
+              />
+            ))}
+            {/* kabelový žlab mezi svorkami a přístroji */}
+            <rect
+              x={g.padX - 6}
+              y={24 + terms.rows * TERM_ROW_H - 2}
+              width={props.perRow * MOD + 12}
+              height={g.padT - (24 + terms.rows * TERM_ROW_H) - 4}
+              className="pf-duct"
+            />
+            <text
+              x={g.padX + (props.perRow * MOD) / 2}
+              y={24 + terms.rows * TERM_ROW_H + 13}
+              className="pf-duct-label"
+            >
+              {t('panelView.duct')}
+            </text>
             <text x={12} y={18} className="pf-term-title">
               {t('panelView.terminals')}
               <tspan className="pf-term-count" data-testid="panel-terminal-blocks">
