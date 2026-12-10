@@ -40,6 +40,32 @@ export interface TerminalGroup {
   cable: string | null;
   /** Svorky v pořadí L/L1–L3, N, další žíly, PE. */
   conductors: string[];
+  /** Zvolený druh svorky – viz `terminalBlock`. */
+  block: TerminalBlockKind;
+}
+
+/**
+ * `lnpe` = patrová instalační svorka L/N/PE s propojením N a PE (např. Weidmüller AITB 2,5 BB
+ * NL-PE), jedna na kabel; `feedThrough` = průchozí svorka na každou fázovou a další žílu,
+ * N a PE na můstky.
+ */
+export type TerminalBlockKind = 'lnpe' | 'feedThrough';
+
+/** Největší průřez žíly patrové svorky L/N/PE (AITB 2,5: 4 mm² dle údaje výrobce). */
+export const LNPE_MAX_MM2 = 4;
+
+/** Průřez žíly z označení kabelu (`CYKY-J 3×2,5` → 2.5), null = neznámý. */
+export function cableCrossSection(cableType: string | null): number | null {
+  const m = cableType?.match(/\d+\s*[×x]\s*(\d+(?:[,.]\d+)?)/);
+  return m ? Number(m[1]!.replace(',', '.')) : null;
+}
+
+/** Automatický výběr svorky pro kabel: L/N/PE do `LNPE_MAX_MM2` → patrová svorka. */
+export function terminalBlock(conductors: string[], cableType: string | null): TerminalBlockKind {
+  const mm2 = cableCrossSection(cableType);
+  return conductors.join(',') === 'L,N,PE' && (mm2 === null || mm2 <= LNPE_MAX_MM2)
+    ? 'lnpe'
+    : 'feedThrough';
 }
 
 /**
@@ -64,8 +90,17 @@ export interface PanelWiring {
    * Přívodní svorky: `source` = vývod nadřazeného rozvaděče (`RH/FA30`), null = přívod zvenku.
    * Žíly podle pólů přívodního jističe, hlavního vypínače nebo elektroměru; bez údaje L1–L3, N, PE.
    */
-  incoming: { source: string | null; conductors: string[] };
+  incoming: {
+    source: string | null;
+    conductors: string[];
+    /** PEN přívodu se v rozvaděči dělí na N a PE (hlavní rozvaděč v síti TN-C / TN-C-S). */
+    penSplit: boolean;
+    /** V rozvaděči je hlavní ochranná přípojnice (MET) – hlavní rozvaděč. */
+    met: boolean;
+  };
   links: PanelLink[];
+  /** Počet kusů svorek podle druhu (`feedThrough` = počet průchozích svorek). */
+  blocks: Record<TerminalBlockKind, number>;
   /** Počet vodičů N a PE z vývodů připojených na společné můstky N a PE. */
   bridges: { n: number; pe: number };
   /** Svorkovnice vývodů zleva doprava podle polohy přístrojů na liště. */
@@ -143,14 +178,16 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
       const threePhase = r.phase === '3f' || (r.poles ?? pd?.poles ?? 1) >= 3;
       const feeders = r.feederCables.length ? r.feederCables : [null];
       const short = r.circuit.split('/').pop() ?? r.circuit;
-      return feeders.map((cable, i) => ({
-        panelDeviceId: r.panelDeviceId,
-        channel: r.channel,
-        circuit: r.circuit,
-        label: feeders.length > 1 ? `${short}.${i + 1}` : short,
-        cable,
-        conductors: cableConductors(cable, threePhase),
-      }));
+      return feeders
+        .map((cable, i) => ({
+          panelDeviceId: r.panelDeviceId,
+          channel: r.channel,
+          circuit: r.circuit,
+          label: feeders.length > 1 ? `${short}.${i + 1}` : short,
+          cable,
+          conductors: cableConductors(cable, threePhase),
+        }))
+        .map((g) => ({ ...g, block: terminalBlock(g.conductors, g.cable) }));
     });
   const panel = p.panels[panelId];
   const feed = panel?.feedDeviceId ? p.panelDevices[panel.feedDeviceId] : undefined;
@@ -158,11 +195,37 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     feed?.poles ??
     [...of('mainSwitch'), ...of('meter')].find((d) => d.poles !== null)?.poles ??
     null;
+  const threePhase = poles === null || poles >= 3;
+  const phases = cableConductors(null, threePhase).filter((c) => /^L/.test(c));
+  // podružný rozvaděč dostává z vývodu N i PE; hlavní podle typu sítě
+  const main = !feed;
+  const penSplit = main && (p.network === 'TN-C-S' || p.network === 'TN-C');
+  const conductors = !main
+    ? [...phases, 'N', 'PE']
+    : penSplit
+      ? [...phases, 'PEN']
+      : p.network === 'TN-S'
+        ? [...phases, 'N', 'PE']
+        : [...phases, 'N']; // TT, IT: ochranný vodič z uzemnění přes MET
   const incoming = {
     source: feed ? `${p.panels[feed.panelId]?.label ?? '?'}/${feed.label}` : null,
-    conductors: cableConductors(null, poles === null || poles >= 3),
+    conductors,
+    penSplit,
+    met: main,
   };
   const count = (c: string) =>
     terminals.reduce((n, g) => n + g.conductors.filter((x) => x === c).length, 0);
-  return { incoming, links, bridges: { n: count('N'), pe: count('PE') }, terminals, outputs };
+  const blocks = { lnpe: 0, feedThrough: 0 };
+  for (const g of terminals) {
+    if (g.block === 'lnpe') blocks.lnpe += 1;
+    else blocks.feedThrough += g.conductors.filter((c) => c !== 'N' && c !== 'PE').length;
+  }
+  return {
+    incoming,
+    blocks,
+    links,
+    bridges: { n: count('N'), pe: count('PE') },
+    terminals,
+    outputs,
+  };
 }

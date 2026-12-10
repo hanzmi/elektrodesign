@@ -198,7 +198,14 @@ test.describe('zapojení v čelním pohledu', () => {
     await expect(page.locator('[data-testid="panel-wire"][data-to="FI01"]')).toHaveCount(1);
     await expect(page.getByTestId('panel-incoming')).toHaveAttribute(
       'data-conductors',
-      'L1,L2,L3,N,PE',
+      'L1,L2,L3,PEN',
+    );
+    await expect(page.getByTestId('panel-pen-split')).toHaveCount(1);
+    await expect(page.getByTestId('panel-met')).toHaveCount(1);
+    // automatický výběr svorek: kabel L/N/PE → jedna patrová svorka
+    await expect(group.getByTestId('panel-lnpe')).toHaveCount(1);
+    await expect(page.getByTestId('panel-terminal-blocks')).toContainText(
+      'L/N/PE (AITB 2,5): 1 ks',
     );
 
     // klik na svorky vybere jistič

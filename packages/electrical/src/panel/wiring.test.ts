@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { addPanelDevice, createPanel } from '../connection-commands';
 import type { CircuitRow } from './circuits';
 import { layoutPanel, movePanelDevice, updateEnclosure } from './commands';
-import { cableConductors, panelWiring } from './wiring';
+import { cableConductors, panelWiring, terminalBlock } from './wiring';
 
 function setup() {
   const ids = createSeededIdGenerator(13);
@@ -146,6 +146,9 @@ describe('svorky vývodů podle kabelu', () => {
     expect(cableConductors(null, false)).toEqual(['L', 'N', 'PE']);
     expect(cableConductors(null, true)).toEqual(['L1', 'L2', 'L3', 'N', 'PE']);
     expect(cableConductors('neznámý', false)).toEqual(['L', 'N', 'PE']);
+    expect(terminalBlock(['L', 'N', 'PE'], 'CYKY-J 3×6')).toBe('feedThrough');
+    expect(terminalBlock(['L', 'N', 'PE'], 'CYKY-J 3×4')).toBe('lnpe');
+    expect(terminalBlock(['L', 'N'], 'CYKY-O 2×1,5')).toBe('feedThrough');
   });
 
   it('svorkovnice: skupina na každý odcházející kabel, zleva podle polohy přístroje', () => {
@@ -169,6 +172,7 @@ describe('svorky vývodů podle kabelu', () => {
         label: 'FA01.1',
         cable: 'CYKY-J 3×2,5',
         conductors: ['L', 'N', 'PE'],
+        block: 'lnpe',
       },
       {
         panelDeviceId: fa1,
@@ -177,6 +181,7 @@ describe('svorky vývodů podle kabelu', () => {
         label: 'FA01.2',
         cable: null,
         conductors: ['L', 'N', 'PE'],
+        block: 'lnpe',
       },
       {
         panelDeviceId: fa3,
@@ -185,21 +190,56 @@ describe('svorky vývodů podle kabelu', () => {
         label: 'FA03',
         cable: 'CYKY-J 5×4',
         conductors: ['L1', 'L2', 'L3', 'N', 'PE'],
+        block: 'feedThrough',
       },
     ]);
+    // automatický výběr svorek: L/N/PE kabel do 4 mm² → jedna patrová svorka, jinak průchozí
+    expect(w.blocks).toEqual({ lnpe: 2, feedThrough: 3 });
     // N a PE vývodů končí na společných můstcích; počet připojených vodičů
     expect(w.bridges).toEqual({ n: 3, pe: 3 });
   });
 });
 
 describe('přívodní svorky', () => {
-  it('podle pólů přívodního jističe, jinak hlavního vypínače; bez údaje třífázově', () => {
+  it('hlavní rozvaděč v TN-C-S: L1–L3 a PEN, rozdělení na N a PE, MET', () => {
     const s = setup();
     expect(panelWiring(s.p, s.panelId, []).incoming).toEqual({
       source: null,
-      conductors: ['L1', 'L2', 'L3', 'N', 'PE'],
+      conductors: ['L1', 'L2', 'L3', 'PEN'],
+      penSplit: true,
+      met: true,
     });
     s.pd('mainSwitch', 'Q1', { poles: 2 });
-    expect(panelWiring(s.p, s.panelId, []).incoming.conductors).toEqual(['L', 'N', 'PE']);
+    expect(panelWiring(s.p, s.panelId, []).incoming.conductors).toEqual(['L', 'PEN']);
+  });
+
+  it('TT: L a N, PE z uzemnění přes MET; TN-S: L, N, PE', () => {
+    const s = setup();
+    expect(panelWiring({ ...s.p, network: 'TT' }, s.panelId, []).incoming).toMatchObject({
+      conductors: ['L1', 'L2', 'L3', 'N'],
+      penSplit: false,
+      met: true,
+    });
+    expect(panelWiring({ ...s.p, network: 'TN-S' }, s.panelId, []).incoming.conductors).toEqual([
+      'L1',
+      'L2',
+      'L3',
+      'N',
+      'PE',
+    ]);
+  });
+
+  it('podružný rozvaděč: přívod s N a PE z vývodu, bez rozdělení a MET', () => {
+    const s = setup();
+    const fa = s.pd('breaker', 'FA30', { poles: 3 });
+    const p = {
+      ...s.p,
+      panels: { ...s.p.panels, [s.panelId]: { ...s.p.panels[s.panelId]!, feedDeviceId: fa } },
+    };
+    expect(panelWiring(p, s.panelId, []).incoming).toMatchObject({
+      conductors: ['L1', 'L2', 'L3', 'N', 'PE'],
+      penSplit: false,
+      met: false,
+    });
   });
 });

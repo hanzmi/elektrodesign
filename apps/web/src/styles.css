@@ -2147,3 +2147,32 @@ button.linklike.ctl {
   stroke-width: 3px;
   pointer-events: none;
 }
+.pf-link {
+  fill: none;
+  stroke-width: 2.5;
+}
+.pf-link.n {
+  stroke: #2563eb;
+}
+.pf-link.pe {
+  stroke: #16a34a;
+}
+.pf-split-dot {
+  fill: #16a34a;
+  stroke: #facc15;
+  stroke-width: 1.5;
+}
+.pf-lnpe {
+  fill: #d6c7a8;
+  stroke: #8c7a55;
+  stroke-width: 1;
+}
+.pf-term-count {
+  font-weight: 400;
+}
+.pf-lnpe-tier.n {
+  fill: #2563eb;
+}
+.pf-lnpe-tier.pe {
+  fill: url(#pf-pe-stripes);
+}
