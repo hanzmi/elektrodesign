@@ -126,6 +126,14 @@ interface ProjectStore {
   mainView: MainView;
   /** Rozvaděč zobrazený v pohledu Rozvaděč (M5). */
   panelViewId: Id | null;
+  /** Přístroj vybraný v pohledu Rozvaděč a jeho podzáložka (M5). */
+  panelSelection: Id | null;
+  setPanelSelection: (id: Id | null) => void;
+  panelSub: PanelSub;
+  setPanelSub: (v: PanelSub) => void;
+  /** Otevřený panel Kontroly (M5c). */
+  findingsOpen: boolean;
+  setFindingsOpen: (open: boolean) => void;
   setPanelViewId: (id: Id | null) => void;
   setMainView: (v: MainView) => void;
   /** Otevřený návrh zapojení s náhledem (M3b); změna projektu ho zahodí. */
@@ -140,6 +148,7 @@ interface ProjectStore {
 }
 
 export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel';
+export type PanelSub = 'front' | 'schema' | 'circuits';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {
   const p = history.state;
@@ -227,6 +236,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     setPick: (pick) => set({ pick }),
     mainView: 'plan',
     panelViewId: null,
+    panelSelection: null,
+    setPanelSelection: (panelSelection) => set({ panelSelection }),
+    panelSub: 'front',
+    setPanelSub: (panelSub) => set({ panelSub }),
+    findingsOpen: false,
+    setFindingsOpen: (findingsOpen) => set({ findingsOpen }),
     setPanelViewId: (panelViewId) => set({ panelViewId }),
     setMainView: (mainView) => set({ mainView, pick: null }),
     proposal: null,
@@ -261,6 +276,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     redo: () => get().history.redo(),
     replace: (project, assets = {}) => {
       set({
+        panelViewId: null,
+        panelSelection: null,
         assets,
         selection: null,
         floorId: project.floorOrder[0] ?? null,

@@ -1,0 +1,250 @@
+import type { CatalogItem } from '@ed/catalog';
+import type { Id, PanelDevice, Project } from '@ed/core';
+import {
+  type Finding,
+  type FindingSeverity,
+  type RulesProfile,
+  effectiveRule,
+  sortFindings,
+} from '@ed/rules';
+import { type CircuitRow, circuitTable } from './panel/circuits';
+import { previewPanelLayout } from './panel/commands';
+
+/**
+ * Kontroly projektu jako nálezy (M5c R8). Hodnoty z norem bere jen z profilu a z přepisů projektu;
+ * chybí-li, pravidlo se přeskočí a vznikne nález „doplňte hodnotu“ (nic se nedosazuje).
+ */
+
+export interface FindingsOptions {
+  itemOf: (code: string) => CatalogItem | null;
+  profile: RulesProfile;
+}
+
+/** Pravidla z profilu, která kontroly používají, a jejich parametry. */
+const PROFILE_RULES: Record<string, string[]> = {
+  'RCD.SOCKETS': ['maxResidualCurrent_mA'],
+  'CIRCUIT.MAX_OUTLETS_SOCKET': ['maxOutlets'],
+  'CIRCUIT.MAX_OUTLETS_LIGHTING': ['maxOutlets'],
+  'PANEL.SPD': [],
+  'PANEL.PHASE_BALANCE': ['maxImbalancePct'],
+  'CABLE.VOLTAGE_DROP': ['maxDropPct'],
+};
+
+export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
+  const panels = Object.values(p.panels);
+  if (!panels.length) return [];
+  const out: Finding[] = [];
+
+  /** Parametry pravidla, nebo null (vypnuté / chybí hodnota → nález). */
+  const params = (ruleId: string): Record<string, number> | null => {
+    const rule = effectiveRule(opts.profile, p.rulesOverrides, ruleId);
+    if (!rule || !rule.enabled) return null;
+    const values: Record<string, number> = {};
+    let missing = false;
+    for (const key of PROFILE_RULES[ruleId] ?? []) {
+      const v = rule.params[key];
+      if (typeof v === 'number') values[key] = v;
+      else {
+        missing = true;
+        out.push({
+          ruleId,
+          severity: 'info',
+          code: 'missingValue',
+          params: { param: key },
+          entity: { kind: 'rule', ruleId },
+        });
+      }
+    }
+    return missing ? null : values;
+  };
+  const severityOf = (ruleId: string, fallback: FindingSeverity): FindingSeverity =>
+    opts.profile.rules.find((r) => r.id === ruleId)?.severity ?? fallback;
+  const add = (
+    ruleId: string,
+    code: string,
+    params: Finding['params'],
+    entity: Finding['entity'],
+    severity: FindingSeverity = severityOf(ruleId, 'warning'),
+  ) => out.push({ ruleId, severity, code, params, entity });
+
+  const kindOf = (deviceId: Id) => {
+    const d = p.devices[deviceId];
+    return d ? (opts.itemOf(d.catalogCode)?.electrical?.circuitKind ?? null) : null;
+  };
+  const circuitEntity = (r: CircuitRow): Finding['entity'] => ({
+    kind: 'circuit',
+    panelDeviceId: r.panelDeviceId,
+    channel: r.channel,
+  });
+
+  const rcdParams = params('RCD.SOCKETS');
+  const socketMax = params('CIRCUIT.MAX_OUTLETS_SOCKET');
+  const lightMax = params('CIRCUIT.MAX_OUTLETS_LIGHTING');
+  const spdRule = params('PANEL.SPD');
+  const balance = params('PANEL.PHASE_BALANCE');
+  params('CABLE.VOLTAGE_DROP');
+
+  for (const panel of panels) {
+    const devices = Object.values(p.panelDevices).filter((d) => d.panelId === panel.id);
+    const rows = circuitTable(p, panel.id, { itemOf: opts.itemOf, voltageV: null, cables: [] });
+    const supplyOf = (pd: PanelDevice): PanelDevice =>
+      pd.kind === 'knxActuator' && pd.supplyId ? (p.panelDevices[pd.supplyId] ?? pd) : pd;
+
+    for (const r of rows) {
+      if (!r.deviceIds.length) continue;
+      const pd = p.panelDevices[r.panelDeviceId]!;
+      const kinds = r.deviceIds.map(kindOf);
+      const sockets = kinds.filter((k) => k === 'socket').length;
+      const lights = kinds.filter((k) => k === 'lighting').length;
+
+      // RCD.SOCKETS: zásuvkový obvod pod chráničem s IΔn ≤ limit
+      if (rcdParams && sockets > 0) {
+        const guard = supplyOf(pd);
+        const rcd =
+          guard.kind === 'rcbo' ? guard : guard.rcdId ? p.panelDevices[guard.rcdId] : undefined;
+        const maxMa = rcdParams['maxResidualCurrent_mA']!;
+        if (!rcd) add('RCD.SOCKETS', 'socketNoRcd', { circuit: r.circuit }, circuitEntity(r));
+        else if (rcd.residualMa === null)
+          add(
+            'RCD.SOCKETS',
+            'rcdResidualUnknown',
+            { circuit: r.circuit, rcd: rcd.label },
+            { kind: 'panelDevice', id: rcd.id },
+            'info',
+          );
+        else if (rcd.residualMa > maxMa)
+          add(
+            'RCD.SOCKETS',
+            'socketRcdResidual',
+            { circuit: r.circuit, rcd: rcd.label, residualMa: rcd.residualMa, maxMa },
+            circuitEntity(r),
+          );
+      }
+
+      // počet vývodů na obvod
+      if (socketMax && sockets > socketMax['maxOutlets']!)
+        add(
+          'CIRCUIT.MAX_OUTLETS_SOCKET',
+          'tooManyOutlets',
+          { circuit: r.circuit, count: sockets, max: socketMax['maxOutlets']! },
+          circuitEntity(r),
+        );
+      if (lightMax && lights > lightMax['maxOutlets']!)
+        add(
+          'CIRCUIT.MAX_OUTLETS_LIGHTING',
+          'tooManyOutlets',
+          { circuit: r.circuit, count: lights, max: lightMax['maxOutlets']! },
+          circuitEntity(r),
+        );
+
+      // soudržnost: obvod bez fáze
+      if (r.phase === null && pd.kind !== 'knxActuator')
+        add('PANEL.CONSISTENCY', 'noPhase', { circuit: r.circuit }, circuitEntity(r), 'warning');
+    }
+
+    // soudržnost přístrojů
+    const seen = new Map<string, Id>();
+    for (const pd of [...devices].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      const label = pd.label.trim();
+      if (label && seen.has(label))
+        add(
+          'PANEL.CONSISTENCY',
+          'duplicateLabel',
+          { panel: panel.label, label },
+          { kind: 'panelDevice', id: pd.id },
+          'error',
+        );
+      else if (label) seen.set(label, pd.id);
+      const used = rows.some((r) => r.panelDeviceId === pd.id && r.deviceIds.length > 0);
+      if ((pd.kind === 'breaker' || pd.kind === 'rcbo') && used && pd.ratedCurrentA === null)
+        add(
+          'PANEL.CONSISTENCY',
+          'noRating',
+          { label: pd.label },
+          { kind: 'panelDevice', id: pd.id },
+          'warning',
+        );
+      if (pd.kind === 'knxActuator' && !pd.supplyId)
+        add(
+          'PANEL.CONSISTENCY',
+          'noSupply',
+          { label: pd.label },
+          { kind: 'panelDevice', id: pd.id },
+          'warning',
+        );
+    }
+
+    // PANEL.SPD: hlavní rozvaděč (bez přívodu z jiného) s přístroji a bez přepěťové ochrany
+    if (
+      spdRule &&
+      panel.fedFrom === null &&
+      devices.length > 0 &&
+      !devices.some((d) => d.kind === 'spd')
+    )
+      add('PANEL.SPD', 'noSpd', { panel: panel.label }, { kind: 'panel', id: panel.id });
+
+    // PANEL.PHASE_BALANCE: rozdíl příkonů fází vůči nejzatíženější
+    if (balance) {
+      const load = { L1: 0, L2: 0, L3: 0 };
+      for (const r of rows) {
+        if (r.powerW === null || !r.phase) continue;
+        if (r.phase === '3f') for (const k of ['L1', 'L2', 'L3'] as const) load[k] += r.powerW / 3;
+        else load[r.phase] += r.powerW;
+      }
+      const max = Math.max(load.L1, load.L2, load.L3);
+      const min = Math.min(load.L1, load.L2, load.L3);
+      const pct = max > 0 ? Math.round(((max - min) / max) * 100) : 0;
+      if (pct > balance['maxImbalancePct']!)
+        add(
+          'PANEL.PHASE_BALANCE',
+          'phaseImbalance',
+          {
+            panel: panel.label,
+            l1: Math.round(load.L1),
+            l2: Math.round(load.L2),
+            l3: Math.round(load.L3),
+            pct,
+            max: balance['maxImbalancePct']!,
+          },
+          { kind: 'panel', id: panel.id },
+        );
+    }
+
+    // PANEL.SPACE: obsazení skříně (data projektu, ne norma); jen se zadanou skříní
+    if (panel.enclosure.rows !== null && panel.enclosure.modulesPerRow !== null) {
+      const layout = previewPanelLayout(p, panel.id);
+      const label = (id: string) => p.panelDevices[id as Id]?.label ?? '?';
+      for (const i of layout.issues) {
+        if (i.kind === 'noSpace')
+          add(
+            'PANEL.SPACE',
+            'noSpace',
+            {
+              panel: panel.label,
+              missing: i.missingModules,
+              ...(i.suggested ? { rows: i.suggested.rows, perRow: i.suggested.modulesPerRow } : {}),
+            },
+            { kind: 'panel', id: panel.id },
+            'error',
+          );
+        else if (i.kind === 'reserveShort')
+          add(
+            'PANEL.SPACE',
+            'reserveShort',
+            { panel: panel.label, free: i.freeModules, required: i.requiredModules },
+            { kind: 'panel', id: panel.id },
+            'warning',
+          );
+        else
+          add(
+            'PANEL.SPACE',
+            i.kind,
+            { panel: panel.label, label: label(i.deviceId) },
+            { kind: 'panelDevice', id: i.deviceId as Id },
+            'warning',
+          );
+      }
+    }
+  }
+  return sortFindings(out);
+}

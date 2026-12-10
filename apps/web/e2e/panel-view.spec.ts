@@ -101,3 +101,45 @@ test.describe('schéma a obvody rozvaděče (M5b)', () => {
     await expect(page.getByTestId('panel-view-device')).toContainText('FA01');
   });
 });
+
+test.describe('kontroly a nálezy (M5c)', () => {
+  test('nález u zásuvky bez chrániče, proklik do tabulky obvodů, náprava', async ({ page }) => {
+    await newProject(page);
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await pickItem(page, 'GEN-RZV');
+    await clickMm(page, 3200, 300);
+    await pickItem(page, 'GEN-ZAS-1');
+    await clickMm(page, 600, 300);
+    await selectMode(page);
+    await clickMm(page, 3200, 50);
+    await page.getByTestId('panel-add-breaker').click();
+    await clickMm(page, 600, 150);
+    await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
+    await page.getByTestId('connect-save').click();
+
+    await page.getByTestId('findings-toggle').click();
+    const panel = page.getByTestId('findings-panel');
+    await expect(panel).toBeVisible();
+    const noRcd = panel.locator('[data-code="socketNoRcd"]');
+    await expect(noRcd).toContainText('Zásuvkový obvod RP/FA01 není pod proudovým chráničem.');
+    await expect(panel.locator('[data-code="noSpd"]')).toBeVisible();
+    await expect(panel.locator('[data-code="missingValue"]').first()).toBeDisabled();
+
+    await noRcd.click();
+    await expect(page.getByTestId('panel-view')).toBeVisible();
+    await expect(page.getByTestId('circuit-row').first()).toHaveClass(/selected/);
+
+    // náprava: přepěťová ochrana do rozvaděče → nález zmizí
+    await page.getByTestId('panel-view-add').selectOption({ label: 'Přepěťová ochrana' });
+    await expect(panel.locator('[data-code="noSpd"]')).toHaveCount(0);
+  });
+});

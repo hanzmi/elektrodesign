@@ -40,6 +40,11 @@ describe('profil pravidel CZ-2026-12', () => {
       { ruleId: 'ZONE.WALL', field: 'params.verticalFromEdgeMm' },
       { ruleId: 'ZONE.WALL', field: 'params.verticalWidthMm' },
       { ruleId: 'KNX.TP1_LENGTHS', field: 'source.clause' },
+      { ruleId: 'PANEL.SPD', field: 'source.clause' },
+      { ruleId: 'PANEL.PHASE_BALANCE', field: 'source.clause' },
+      { ruleId: 'PANEL.PHASE_BALANCE', field: 'params.maxImbalancePct' },
+      { ruleId: 'CABLE.VOLTAGE_DROP', field: 'source.clause' },
+      { ruleId: 'CABLE.VOLTAGE_DROP', field: 'params.maxDropPct' },
     ]);
   });
 

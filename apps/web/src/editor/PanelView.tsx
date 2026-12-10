@@ -20,12 +20,11 @@ import {
 } from '@ed/electrical';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useProjectStore } from '../store';
+import { type PanelSub, useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { CircuitTableView, PanelSchema } from './PanelDiagram';
 
-type SubView = 'front' | 'schema' | 'circuits';
-const SUB_VIEWS: SubView[] = ['front', 'schema', 'circuits'];
+const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits'];
 
 /** Měřítko čelního pohledu: px na modul (17,5 mm) a výška řady. */
 const MOD = 36;
@@ -58,8 +57,10 @@ export function PanelView() {
     a.label.localeCompare(b.label, 'cs', { numeric: true }),
   );
   const panel = (panelViewId && p.panels[panelViewId]) || panels[0] || null;
-  const [selected, setSelected] = useState<Id | null>(null);
-  const [sub, setSub] = useState<SubView>('front');
+  const selected = useProjectStore((s) => s.panelSelection);
+  const setSelected = useProjectStore((s) => s.setPanelSelection);
+  const sub = useProjectStore((s) => s.panelSub);
+  const setSub = useProjectStore((s) => s.setPanelSub);
 
   if (!panel)
     return (
