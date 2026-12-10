@@ -42,6 +42,21 @@ export interface TerminalGroup {
   conductors: string[];
   /** Zvolený druh svorky – viz `terminalBlock`. */
   block: TerminalBlockKind;
+  /**
+   * Kam vede N vývodu: `main` = hlavní N přípojnice, id chrániče = N svorkovnice za tímto
+   * chráničem (N musí procházet chráničem, který obvod chrání), `device` = N svorka přístroje
+   * (jistič s chráničem).
+   */
+  nBar: NBarRef;
+}
+
+export type NBarRef = Id | 'main' | 'device';
+
+/** N přípojnice v rozvaděči a počet N vodičů vývodů na ní. */
+export interface NBar {
+  id: Id | 'main';
+  label: string;
+  count: number;
 }
 
 /**
@@ -101,8 +116,10 @@ export interface PanelWiring {
   links: PanelLink[];
   /** Počet kusů svorek podle druhu (`feedThrough` = počet průchozích svorek). */
   blocks: Record<TerminalBlockKind, number>;
-  /** Počet vodičů N a PE z vývodů připojených na společné můstky N a PE. */
-  bridges: { n: number; pe: number };
+  /** N přípojnice: hlavní a za každým chráničem, s počtem N vodičů vývodů. */
+  nBars: NBar[];
+  /** Počet ochranných vodičů vývodů na společné PE přípojnici. */
+  peCount: number;
   /** Svorkovnice vývodů zleva doprava podle polohy přístrojů na liště. */
   terminals: TerminalGroup[];
   /** Obsazené vývody (obvody s prvky), v pořadí tabulky obvodů. */
@@ -166,6 +183,12 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
       rooms: [...r.rooms],
       cable: r.cableTypes.length ? r.cableTypes.join(', ') : null,
     }));
+  const rcdSet = new Set(of('rcd').map((d) => d.id));
+  const nBarOf = (id: Id): NBarRef => {
+    const pd = p.panelDevices[id];
+    if (pd?.kind === 'rcbo') return 'device';
+    return pd?.rcdId && rcdSet.has(pd.rcdId) ? pd.rcdId : 'main';
+  };
   const slotKey = (id: Id) => {
     const s = p.panelDevices[id]?.slot;
     return s ? s.row * 10000 + s.index : Number.MAX_SAFE_INTEGER;
@@ -187,7 +210,11 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
           cable,
           conductors: cableConductors(cable, threePhase),
         }))
-        .map((g) => ({ ...g, block: terminalBlock(g.conductors, g.cable) }));
+        .map((g) => ({
+          ...g,
+          block: terminalBlock(g.conductors, g.cable),
+          nBar: nBarOf(g.panelDeviceId),
+        }));
     });
   const panel = p.panels[panelId];
   const feed = panel?.feedDeviceId ? p.panelDevices[panel.feedDeviceId] : undefined;
@@ -213,6 +240,10 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     penSplit,
     met: main,
   };
+  const nCount = (bar: NBarRef) =>
+    terminals
+      .filter((g) => g.nBar === bar)
+      .reduce((n, g) => n + g.conductors.filter((x) => x === 'N').length, 0);
   const count = (c: string) =>
     terminals.reduce((n, g) => n + g.conductors.filter((x) => x === c).length, 0);
   const blocks = { lnpe: 0, feedThrough: 0 };
@@ -224,7 +255,13 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     incoming,
     blocks,
     links,
-    bridges: { n: count('N'), pe: count('PE') },
+    nBars: [
+      { id: 'main' as const, label: 'N', count: nCount('main') },
+      ...of('rcd')
+        .sort(byLabel)
+        .map((r) => ({ id: r.id, label: `N ${r.label}`, count: nCount(r.id) })),
+    ],
+    peCount: count('PE'),
     terminals,
     outputs,
   };

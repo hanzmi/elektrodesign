@@ -186,14 +186,21 @@ test.describe('zapojení v čelním pohledu', () => {
     await expect(group).toHaveAttribute('data-conductors', 'L,N,PE');
     // N a PE vývodů na společných můstcích, kreslí se jen počet
     await expect(group.locator('rect.pf-term')).toHaveCount(1);
-    await expect(page.locator('[data-testid="panel-bridge"][data-kind="N"]')).toHaveAttribute(
+    // N obvodu pod chráničem na N svorkovnici chrániče, PE na společné PE přípojnici
+    await expect(page.locator('[data-testid="panel-bridge"][data-label="N FI01"]')).toHaveAttribute(
       'data-count',
       '1',
     );
-    await expect(page.locator('[data-testid="panel-bridge"][data-kind="PE"]')).toHaveAttribute(
+    await expect(page.locator('[data-testid="panel-bridge"][data-label="N"]')).toHaveAttribute(
+      'data-count',
+      '0',
+    );
+    await expect(page.locator('[data-testid="panel-bridge"][data-label="PE"]')).toHaveAttribute(
       'data-count',
       '1',
     );
+    await expect(page.locator('[data-testid="panel-rcd-n"][data-rcd="FI01"]')).toHaveCount(1);
+    await expect(page.getByTestId('panel-pen-to-pe')).toHaveCount(1);
     await expect(page.locator('[data-testid="panel-busbar"][data-from="FI01"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="panel-wire"][data-to="FI01"]')).toHaveCount(1);
     await expect(page.getByTestId('panel-incoming')).toHaveAttribute(

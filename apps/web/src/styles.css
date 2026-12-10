@@ -2176,3 +2176,10 @@ button.linklike.ctl {
 .pf-lnpe-tier.pe {
   fill: url(#pf-pe-stripes);
 }
+.pf-pen-end {
+  fill: #2563eb;
+}
+.pf-link.rcd {
+  stroke-width: 1.5;
+  opacity: 0.6;
+}

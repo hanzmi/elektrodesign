@@ -173,6 +173,7 @@ describe('svorky vývodů podle kabelu', () => {
         cable: 'CYKY-J 3×2,5',
         conductors: ['L', 'N', 'PE'],
         block: 'lnpe',
+        nBar: 'main',
       },
       {
         panelDeviceId: fa1,
@@ -182,6 +183,7 @@ describe('svorky vývodů podle kabelu', () => {
         cable: null,
         conductors: ['L', 'N', 'PE'],
         block: 'lnpe',
+        nBar: 'main',
       },
       {
         panelDeviceId: fa3,
@@ -191,12 +193,14 @@ describe('svorky vývodů podle kabelu', () => {
         cable: 'CYKY-J 5×4',
         conductors: ['L1', 'L2', 'L3', 'N', 'PE'],
         block: 'feedThrough',
+        nBar: 'main',
       },
     ]);
     // automatický výběr svorek: L/N/PE kabel do 4 mm² → jedna patrová svorka, jinak průchozí
     expect(w.blocks).toEqual({ lnpe: 2, feedThrough: 3 });
-    // N a PE vývodů končí na společných můstcích; počet připojených vodičů
-    expect(w.bridges).toEqual({ n: 3, pe: 3 });
+    // PE všech vývodů na společné PE přípojnici, N bez chrániče na hlavní N přípojnici
+    expect(w.peCount).toBe(3);
+    expect(w.nBars).toEqual([{ id: 'main', label: 'N', count: 3 }]);
   });
 });
 
@@ -241,5 +245,31 @@ describe('přívodní svorky', () => {
       penSplit: false,
       met: false,
     });
+  });
+});
+
+describe('N přípojnice podle chráničů', () => {
+  it('N obvodů pod chráničem na N svorkovnici chrániče, RCBO přímo z přístroje', () => {
+    const s = setup();
+    const fi = s.pd('rcd', 'FI01');
+    const fa1 = s.pd('breaker', 'FA01', { rcdId: fi });
+    const fa2 = s.pd('breaker', 'FA02');
+    const fa3 = s.pd('rcbo', 'FA03');
+    const w = panelWiring(s.p, s.panelId, [
+      row('RP/FA01', fa1, { deviceIds: ['a' as Id, 'b' as Id], feederCables: [null, null] }),
+      row('RP/FA02', fa2, { deviceIds: ['c' as Id] }),
+      row('RP/FA03', fa3, { deviceIds: ['d' as Id] }),
+    ]);
+    expect(w.terminals.map((g) => [g.label, g.nBar])).toEqual([
+      ['FA01.1', fi],
+      ['FA01.2', fi],
+      ['FA02', 'main'],
+      ['FA03', 'device'],
+    ]);
+    expect(w.nBars).toEqual([
+      { id: 'main', label: 'N', count: 1 },
+      { id: fi, label: 'N FI01', count: 2 },
+    ]);
+    expect(w.peCount).toBe(4);
   });
 });
