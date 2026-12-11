@@ -50,6 +50,7 @@ import {
   type SpanSide,
   roomAt,
   straightRun,
+  snapNodeMove,
   snapPoint,
   updateOpening,
   wallJoints,
@@ -169,6 +170,8 @@ export function Editor(props: {
     connectFor,
     updateSettings,
     setTool,
+    wallDrawing,
+    setWallDrawing,
   } = useProjectStore();
   const circuitLabelMap = useCircuitLabels();
   const proposal = useProjectStore((s) => s.proposal);
@@ -585,6 +588,21 @@ export function Editor(props: {
    * Přichycení bodu. `chain` jsou dosud zadané body kreslení: poslední je kotva, předposlední
    * určuje směr předchozího úseku pro magnet na pravý úhel. Shift vynutí pravý úhel.
    */
+  /** Posun uzlu: přichycení k uzlům a magnet na pravý úhel k sousedním rohům (Shift vynutí). */
+  const snapNode = (nodeId: Id, local: Point, shift: boolean): SnapResult => {
+    if (!settings.snapping) return { point: local, kind: 'none' };
+    const own = Object.values(model.walls).filter(
+      (w) => w.startNode === nodeId || w.endNode === nodeId,
+    );
+    const neighbors = own
+      .map((w) => model.wallNodes[w.startNode === nodeId ? w.endNode : w.startNode])
+      .filter((x): x is NonNullable<typeof x> => !!x);
+    return snapNodeMove(local, neighbors, plan.snapTarget, {
+      toleranceMm: tolMm,
+      forceOrtho: shift,
+      ignoreIds: new Set<Id>([nodeId, ...own.map((w) => w.id)]),
+    });
+  };
   const snapAt = (
     local: Point,
     chain: readonly Point[] = [],
@@ -777,8 +795,9 @@ export function Editor(props: {
         if (tool === 'route') finishRoute();
       }
       if (e.key === 'Escape') {
-        // Esc bez rozkreslené věci nástroj vypne (zpět na výběr)
-        if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
+        // Esc bez rozkreslené věci: kreslení stěn → úpravy stěn, jinak nástroj vypne
+        if (idle && !pick && !connectFor && tool === 'wall' && wallDrawing) setWallDrawing(false);
+        else if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
         setDraft([]);
         setRoomDraft([]);
         setRouteDraft([]);
@@ -821,6 +840,12 @@ export function Editor(props: {
       finishWalls(false);
       return;
     }
+    // pravé tlačítko bez rozkreslené stěny kreslení vypne (zpět na úpravy stěn)
+    if (e.evt.button === 2 && tool === 'wall' && wallDrawing) {
+      e.evt.preventDefault();
+      setWallDrawing(false);
+      return;
+    }
     // totéž u trasy (M4): pravé tlačítko ji dokončí
     if (e.evt.button === 2 && tool === 'route' && routeDraft.length > 0) {
       e.evt.preventDefault();
@@ -846,6 +871,8 @@ export function Editor(props: {
     if (selection && tool !== 'select' && tool !== 'calibrate' && tool !== 'align') select(null);
     switch (tool) {
       case 'wall': {
+        // úpravy stěn: klik vedle jen zruší výběr, nové stěny až po volbě typu stěny
+        if (!wallDrawing) return;
         const s = snapAt(
           ptr.local,
           draft.map((d) => d.pos),
@@ -958,7 +985,10 @@ export function Editor(props: {
   // bez nástroje jde vybrat cokoli; kreslicí nástroj vybírá jen existující věci svého typu, a to jen
   // když se zrovna nekreslí (klik mimo ně začne kreslit novou, Ctrl+klik kreslí vždy)
   const idle = draft.length === 0 && roomDraft.length === 0 && routeDraft.length === 0;
-  const picks = (k: PickKind) => selectable || (idle && (TOOL_PICKS[tool] ?? []).includes(k));
+  const picks = (k: PickKind) =>
+    selectable ||
+    // nástroj Stěna: v úpravách jdou vybírat a posouvat stěny, při kreslení klik vždy kreslí
+    (tool === 'wall' ? !wallDrawing && k === 'wall' : idle && (TOOL_PICKS[tool] ?? []).includes(k));
   /** Klik na existující věc: vybere ji a nepustí klik dál ke kreslení (Ctrl+klik kreslí). */
   const pickClick = (e: Konva.KonvaEventObject<MouseEvent>, s: NonNullable<Selection>) => {
     if (!selectable && e.evt.ctrlKey) return false;
@@ -998,6 +1028,8 @@ export function Editor(props: {
       data-oy={view.y}
       data-ghost={ghost?.length ?? 0}
       data-ghost-invalid={ghostInvalid}
+      data-wall-drawing={tool === 'wall' && wallDrawing}
+      style={tool === 'wall' && wallDrawing ? { cursor: 'crosshair' } : undefined}
       onContextMenu={(e) => e.preventDefault()}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) return;
@@ -1471,7 +1503,7 @@ export function Editor(props: {
                 />
               ))}
             {/* uzly pro posun: ve výběru a v nástroji Stěna (klik v něm dál navazuje kreslení) */}
-            {(selectable || (tool === 'wall' && picks('wall'))) &&
+            {(selectable || (tool === 'wall' && !wallDrawing)) &&
               plan.nodes.map((n) => {
                 const pos = dragNode?.id === n.id ? dragNode.pos : n;
                 return (
@@ -1485,20 +1517,20 @@ export function Editor(props: {
                     strokeWidth={px(1.5)}
                     draggable
                     onDragMove={(e) => {
-                      const s = snapAt(
+                      const s = snapNode(
+                        n.id,
                         { x: e.target.x(), y: e.target.y() },
-                        undefined,
-                        new Set([n.id]),
+                        e.evt.shiftKey,
                       );
                       e.target.position(s.point);
                       setDragNode({ id: n.id, pos: s.point });
                     }}
                     onDragEnd={(e) => {
                       // poloha z tvaru, ne ze stavu – poslední dragmove se nemusel stihnout vykreslit
-                      const s = snapAt(
+                      const s = snapNode(
+                        n.id,
                         { x: e.target.x(), y: e.target.y() },
-                        undefined,
-                        new Set([n.id]),
+                        e.evt.shiftKey,
                       );
                       setDragNode(null);
                       const orig = model.wallNodes[n.id];
@@ -1763,6 +1795,18 @@ export function Editor(props: {
           </button>
         ))}
       </div>
+      {tool === 'wall' && wallDrawing && (
+        <button
+          className="wall-draw-exit"
+          data-testid="wall-draw-exit"
+          onClick={() => {
+            setDraft([]);
+            setWallDrawing(false);
+          }}
+        >
+          {t('wall.backToEdit')}
+        </button>
+      )}
       {showPopover && connectFor && (
         <ConnectPopover key={connectFor} deviceId={connectFor} labels={circuitLabelMap} />
       )}

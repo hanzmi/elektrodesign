@@ -129,6 +129,8 @@ function GalleryItem(props: {
   title: string;
   pressed: boolean;
   value: string;
+  /** Výchozí volba (např. typ stěny pro kreslení), i když není stisknutá. */
+  current?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -138,6 +140,7 @@ function GalleryItem(props: {
         className="ribbon-btn ribbon-gallery-item"
         data-testid="ribbon-gallery-item"
         data-value={props.value}
+        data-current={props.current ?? false}
         checked={props.pressed}
         onClick={props.onClick}
         icon={
@@ -158,6 +161,8 @@ function PlanGallery() {
   const tool = useProjectStore((s) => s.tool);
   const settings = useProjectStore((s) => s.settings);
   const updateSettings = useProjectStore((s) => s.updateSettings);
+  const wallDrawing = useProjectStore((s) => s.wallDrawing);
+  const setWallDrawing = useProjectStore((s) => s.setWallDrawing);
   if (tool === 'wall') {
     return (
       <>
@@ -170,21 +175,30 @@ function PlanGallery() {
               thumb={wallThumb(v)}
               label={t(`wallType.${v}`)}
               title={t(`wallType.${v}`)}
-              pressed={settings.wallType === v}
-              onClick={() => updateSettings({ wallType: v })}
+              // stisknutý jen při kreslení; klik na typ stěny teprve zapne kreslení
+              pressed={wallDrawing && settings.wallType === v}
+              current={settings.wallType === v}
+              onClick={() => {
+                updateSettings({ wallType: v });
+                setWallDrawing(true);
+              }}
             />
           ))}
         </Group>
-        <Divider vertical className="ribbon-sep" />
-        <Group label={t('ribbon.wallSize')}>
-          <div className="ribbon-fields">
-            <NumberField
-              label={t('wall.thickness')}
-              value={settings.wallThicknessMm}
-              onCommit={(v) => updateSettings({ wallThicknessMm: v })}
-            />
-          </div>
-        </Group>
+        {wallDrawing && (
+          <>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.wallSize')}>
+              <div className="ribbon-fields">
+                <NumberField
+                  label={t('wall.defaultThickness')}
+                  value={settings.wallThicknessMm}
+                  onCommit={(v) => updateSettings({ wallThicknessMm: v })}
+                />
+              </div>
+            </Group>
+          </>
+        )}
       </>
     );
   }

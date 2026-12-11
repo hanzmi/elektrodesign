@@ -56,16 +56,21 @@ const TOOLS: Tool[] = ['wall', 'opening', 'room', 'device', 'route', 'riser'];
  */
 export function ToolOptions() {
   const { t } = useTranslation();
-  const { tool, settings, updateSettings, floorId, dispatch, project } = useProjectStore();
+  const { tool, settings, updateSettings, floorId, dispatch, project, wallDrawing } =
+    useProjectStore();
   if (!TOOLS.includes(tool)) return null;
   return (
     <Panel title={t('panel.toolOptions', { tool: t(`tool.${tool}`) })} testId="tool-options">
-      {TOOLS.includes(tool) && (
+      {TOOLS.includes(tool) && tool !== 'wall' && (
         <p className="hint" data-testid="tool-pick-hint">
           {t('hint.toolPick')}
         </p>
       )}
-      {tool === 'wall' && <p className="hint">{t('hint.wall')}</p>}
+      {tool === 'wall' && (
+        <p className="hint" data-testid="wall-hint">
+          {t(wallDrawing ? 'hint.wall' : 'hint.wallEdit')}
+        </p>
+      )}
       {tool === 'device' && <p className="hint">{t('hint.device')}</p>}
       {tool === 'route' && (
         <>

@@ -40,7 +40,8 @@ test.describe('editor půdorysu', () => {
   });
 
   test('pravé tlačítko ukončí kreslení stěn a zadané úseky zůstanou', async ({ page }) => {
-    await useTool(page, 'Stěna');
+    const { startWalls } = await import('./helpers');
+    await startWalls(page);
     await clickMm(page, 0, 0);
     await clickMm(page, 3000, 0);
     await clickMm(page, 3000, 2000);
@@ -51,6 +52,13 @@ test.describe('editor půdorysu', () => {
     // další levý klik začne novou lomenou čáru, ne pokračování té předchozí
     await clickMm(page, 0, 3000);
     await clickMm(page, 1000, 3000);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3');
+    // pravé tlačítko bez rozkreslené stěny kreslení vypne; klik pak nic nekreslí
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    await expect(page.getByTestId('wall-draw-exit')).toHaveCount(0);
+    await clickMm(page, 0, 5000);
+    await clickMm(page, 2000, 5000);
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3');
   });
