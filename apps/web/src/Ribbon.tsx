@@ -8,7 +8,21 @@ import {
   Tooltip,
 } from '@fluentui/react-components';
 import {
+  ArrowRepeatAllRegular,
   ArrowRoutingRegular,
+  BatteryChargeRegular,
+  DeveloperBoardRegular,
+  DividerTallRegular,
+  FlashRegular,
+  GaugeRegular,
+  GridRegular,
+  LineHorizontal3Regular,
+  PowerRegular,
+  RouterRegular,
+  ShieldCheckmarkRegular,
+  ShieldRegular,
+  ToggleLeftRegular,
+  WeatherThunderstormRegular,
   ArrowUploadRegular,
   DocumentAddRegular,
   DocumentArrowUpRegular,
@@ -22,7 +36,7 @@ import {
   TableRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from './editor/fields';
 import {
@@ -34,6 +48,8 @@ import {
   wallThumb,
 } from './editor/ToolCatalog';
 import { type MainView, type Tool, useProjectStore } from './store';
+import { addPanelDevice, nextPanelDeviceLabel } from '@ed/electrical';
+import type { PanelDeviceKind } from '@ed/core';
 import { FindingsToggle } from './editor/FindingsPanel';
 import { HelpToggle } from './editor/HelpPanel';
 
@@ -275,6 +291,91 @@ function RouteGallery() {
   );
 }
 
+/** Přístroje rozvaděče po skupinách pro ribbon pohledu Rozvaděč (dříve výběr „Přidat další přístroj“). */
+const PANEL_TOOLS: { group: string; items: [PanelDeviceKind, ReactElement][] }[] = [
+  {
+    group: 'panelProtection',
+    items: [
+      ['mainSwitch', <PowerRegular key="i" />],
+      ['rcd', <ShieldRegular key="i" />],
+      ['breaker', <FlashRegular key="i" />],
+      ['rcbo', <ShieldCheckmarkRegular key="i" />],
+      ['spd', <WeatherThunderstormRegular key="i" />],
+    ],
+  },
+  {
+    group: 'panelSwitching',
+    items: [
+      ['contactor', <ToggleLeftRegular key="i" />],
+      ['relay', <ArrowRepeatAllRegular key="i" />],
+      ['meter', <GaugeRegular key="i" />],
+    ],
+  },
+  {
+    group: 'panelKnx',
+    items: [
+      ['knxActuator', <DeveloperBoardRegular key="i" />],
+      ['knxPsu', <BatteryChargeRegular key="i" />],
+      ['knxBinaryInput', <PlugConnectedRegular key="i" />],
+      ['knxIp', <RouterRegular key="i" />],
+    ],
+  },
+  {
+    group: 'panelTerminals',
+    items: [
+      ['terminalN', <LineHorizontal3Regular key="i" />],
+      ['terminalPe', <GridRegular key="i" />],
+      ['terminalBlock', <DividerTallRegular key="i" />],
+    ],
+  },
+];
+
+/** Ribbon pohledu Rozvaděč: jen přístroje, které jde přidat do zobrazeného rozvaděče. */
+function PanelRibbon() {
+  const { t } = useTranslation();
+  const p = useProjectStore((s) => s.project);
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const panelViewId = useProjectStore((s) => s.panelViewId);
+  // stejný rozvaděč jako v pohledu (bez výběru první podle označení)
+  const panel =
+    (panelViewId && p.panels[panelViewId]) ||
+    Object.values(p.panels).sort((a, b) =>
+      a.label.localeCompare(b.label, 'cs', { numeric: true }),
+    )[0] ||
+    null;
+  return (
+    <>
+      {PANEL_TOOLS.map((g, gi) => (
+        <Fragment key={g.group}>
+          {gi > 0 && <Divider vertical className="ribbon-sep" />}
+          <Group label={t(`ribbon.${g.group}`)}>
+            {g.items.map(([kind, icon]) => (
+              <Big
+                key={kind}
+                icon={icon}
+                label={t(`panelDevice.kind.${kind}`)}
+                disabled={!panel}
+                testId={`ribbon-panel-add-${kind}`}
+                onClick={() =>
+                  panel &&
+                  dispatch(
+                    addPanelDevice({
+                      panelId: panel.id,
+                      kind,
+                      label: nextPanelDeviceLabel(p, panel.id, kind),
+                      place: true,
+                    }),
+                  )
+                }
+              />
+            ))}
+          </Group>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 const MAIN_VIEWS: MainView[] = ['plan', 'topology', 'knx', 'cables', 'panel'];
 
 /** Přepínač pohledu (výkres, topologie, KNX, kabely) vpravo v řádku záložek ribbonu. */
@@ -335,12 +436,14 @@ export function Ribbon(props: { file: FileActions }) {
   const setImportOpen = useProjectStore((s) => s.setImportOpen);
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
+  // pohled Rozvaděč má vlastní ribbon jen s přístroji rozvaděče
+  const panelMode = useProjectStore((s) => s.mainView) === 'panel';
   return (
     <div className="ribbon">
       <div className="ribbon-head">
         <TabList
           size="small"
-          selectedValue={tab}
+          selectedValue={panelMode ? 'panel' : tab}
           onTabSelect={(_, d) => {
             const v = d.value as RibbonTab;
             setTab(v);
@@ -349,19 +452,34 @@ export function Ribbon(props: { file: FileActions }) {
           }}
           className="ribbon-tabs"
         >
-          <Tab value="home">{t('ribbon.home')}</Tab>
-          <Tab value="plan">{t('ribbon.draw')}</Tab>
-          <Tab value="electro">{t('ribbon.electro')}</Tab>
-          <Tab value="view" data-testid="ribbon-view">
-            {t('ribbon.view')}
-          </Tab>
+          {panelMode ? (
+            <Tab value="panel" data-testid="ribbon-panel">
+              {t('ribbon.panel')}
+            </Tab>
+          ) : (
+            [
+              <Tab key="home" value="home">
+                {t('ribbon.home')}
+              </Tab>,
+              <Tab key="plan" value="plan">
+                {t('ribbon.draw')}
+              </Tab>,
+              <Tab key="electro" value="electro">
+                {t('ribbon.electro')}
+              </Tab>,
+              <Tab key="view" value="view" data-testid="ribbon-view">
+                {t('ribbon.view')}
+              </Tab>,
+            ]
+          )}
         </TabList>
         <ViewSwitch />
         <FindingsToggle />
         <HelpToggle />
       </div>
       <div className="ribbon-body">
-        {tab === 'home' && (
+        {panelMode && <PanelRibbon />}
+        {!panelMode && tab === 'home' && (
           <>
             <Group label={t('ribbon.file')}>
               <Big
@@ -395,7 +513,7 @@ export function Ribbon(props: { file: FileActions }) {
             </Group>
           </>
         )}
-        {tab === 'plan' && (
+        {!panelMode && tab === 'plan' && (
           <>
             <Group label={t('ribbon.draw')} toolbar>
               <ToolButton id="wall" />
@@ -405,7 +523,7 @@ export function Ribbon(props: { file: FileActions }) {
             <PlanGallery />
           </>
         )}
-        {tab === 'electro' && (
+        {!panelMode && tab === 'electro' && (
           <>
             <Group label={t('ribbon.tools')} toolbar>
               <ToolButton id="device" />
@@ -414,7 +532,7 @@ export function Ribbon(props: { file: FileActions }) {
             <RouteGallery />
           </>
         )}
-        {tab === 'view' && (
+        {!panelMode && tab === 'view' && (
           <>
             <Group label={t('ribbon.show')}>
               <div className="ribbon-checks">

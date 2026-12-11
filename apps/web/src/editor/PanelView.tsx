@@ -1,7 +1,6 @@
 import {
   ENCLOSURE_MOUNTINGS,
   type Id,
-  PANEL_DEVICE_KINDS,
   type LinePhase,
   type PanelDevice,
   type PanelDeviceKind,
@@ -11,11 +10,9 @@ import {
 import {
   type LayoutIssue,
   acceptPanelReview,
-  addPanelDevice,
   defaultModules,
   layoutPanel,
   movePanelDevice,
-  nextPanelDeviceLabel,
   previewPanelLayout,
   setPanelFeed,
   unpinPanelDevice,
@@ -237,27 +234,6 @@ export function PanelView() {
           onChange={(v) =>
             dispatch(setPanelFeed({ panelId: panel.id, feedDeviceId: (v || null) as Id | null }))
           }
-        />
-        <SelectField
-          label={t('panelView.addMore')}
-          value=""
-          testId="panel-view-add"
-          options={[
-            ['', '+'],
-            ...PANEL_DEVICE_KINDS.map((k) => [k, t(`panelDevice.kind.${k}`)] as [string, string]),
-          ]}
-          onChange={(v) => {
-            if (!v) return;
-            const kind = v as PanelDeviceKind;
-            dispatch(
-              addPanelDevice({
-                panelId: panel.id,
-                kind,
-                label: nextPanelDeviceLabel(p, panel.id, kind),
-                place: true,
-              }),
-            );
-          }}
         />
       </aside>
       <section className="panel-view-main">

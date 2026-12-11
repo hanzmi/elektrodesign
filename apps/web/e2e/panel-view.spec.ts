@@ -139,11 +139,14 @@ test.describe('kontroly a nálezy (M5c)', () => {
     await expect(page.getByTestId('circuit-row').first()).toHaveClass(/selected/);
 
     // náprava: přepěťová ochrana do rozvaděče → nález zmizí
-    await page.getByTestId('panel-view-add').selectOption({ label: 'Přepěťová ochrana' });
+    // pohled Rozvaděč má vlastní ribbon jen s přístroji
+    await expect(page.getByTestId('ribbon-panel')).toBeVisible();
+    await expect(page.locator('.ribbon-tabs').getByRole('tab')).toHaveCount(1);
+    await page.getByTestId('ribbon-panel-add-spd').click();
     await expect(panel.locator('[data-code="noSpd"]')).toHaveCount(0);
 
     // přidaný přístroj se umístí rovnou na první volné místo lišty
-    await page.getByTestId('panel-view-add').selectOption({ label: 'Jistič' });
+    await page.getByTestId('ribbon-panel-add-breaker').click();
     await page.getByTestId('panel-sub-front').click();
     await expect(
       page.locator('[data-testid="panel-front-device"][data-label="FA02"]'),
