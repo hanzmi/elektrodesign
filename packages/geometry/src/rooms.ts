@@ -55,8 +55,34 @@ export function detectRooms(walls: readonly WallAxis[]): FloorRooms {
     { t: 0, p: w.a },
     { t: 1, p: w.b },
   ]);
+  // Konzervativní obálky: přesné geometrické výpočty mají význam jen u blízkých stěn.
+  const bounds = walls.map((wall) => {
+    const { a, b } = wall;
+    // 1 mm pro T-styky, plus rezerva na relativní toleranci segmentIntersection.
+    const pad =
+      EPS +
+      Math.max(0, wall.thicknessMm / 2) +
+      1e-8 * Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    return {
+      minX: Math.min(a.x, b.x) - pad,
+      maxX: Math.max(a.x, b.x) + pad,
+      minY: Math.min(a.y, b.y) - pad,
+      maxY: Math.max(a.y, b.y) + pad,
+    };
+  });
+
   for (let i = 0; i < walls.length; i++) {
+    const box = bounds[i]!;
     for (let j = i + 1; j < walls.length; j++) {
+      const other = bounds[j]!;
+      if (
+        box.maxX < other.minX ||
+        other.maxX < box.minX ||
+        box.maxY < other.minY ||
+        other.maxY < box.minY
+      ) {
+        continue;
+      }
       const a = walls[i]!;
       const b = walls[j]!;
       const hit = segmentIntersection(a.a, a.b, b.a, b.b);
@@ -73,6 +99,10 @@ export function detectRooms(walls: readonly WallAxis[]): FloorRooms {
     for (const end of [w.a, w.b]) {
       walls.forEach((o, j) => {
         if (i === j) return;
+        const box = bounds[j]!;
+        if (end.x < box.minX || end.x > box.maxX || end.y < box.minY || end.y > box.maxY) {
+          return;
+        }
         const pr = projectOnSegment(end, o.a, o.b);
         if (pr.distance <= EPS) {
           cuts[j]!.push({ t: pr.t, p: pr.point });
