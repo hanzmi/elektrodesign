@@ -64,12 +64,14 @@ test.describe('výběr v nástrojích', () => {
     await clickMm(page, 0, 1500);
     await expect(stats(page)).toContainText('Otvory: 2');
 
-    // opětovný klik nástroj vypne – pak jde vybrat cokoli
+    // opětovný klik nástroj vypne – pak jde vybrat cokoli kromě stěn (ty jen v nástroji Stěna)
     const openingTool = page.locator('[role="toolbar"]').getByRole('button', { name: 'Otvor' });
     await openingTool.click();
     await expect(openingTool).toHaveAttribute('aria-pressed', 'false');
+    await clickMm(page, 3000, 0);
+    await expect(heading(page)).toHaveText('Otvor');
     await clickMm(page, 2000, 0);
-    await expect(heading(page)).toHaveText('Stěna');
+    await expect(page.getByTestId('properties')).toHaveCount(0);
     // Esc bez rozkreslené stěny nástroj vypne
     await useTool(page, 'Stěna');
     await page.mouse.move(10, 10);

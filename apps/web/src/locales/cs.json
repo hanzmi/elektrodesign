@@ -111,9 +111,9 @@
   },
   "hint": {
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší. Pravé tlačítko bez rozkreslené stěny, Esc nebo „Zpět na výběr“ kreslení vypne.",
-    "wallEdit": "Úpravy stěn: stěny a jejich rohy přetáhnete myší, klik stěnu vybere. Novou stěnu nakreslíte po volbě typu stěny v ribbonu (Obvodová, Nosná, Příčka, SDK).",
+    "wallEdit": "Úpravy stěn: stěny a jejich rohy přetáhnete myší, klik stěnu vybere; u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty). Novou stěnu nakreslíte po volbě typu stěny v ribbonu (Obvodová, Nosná, Příčka, SDK).",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
-    "select": "Není zapnutý žádný nástroj – klikem vyberete cokoli: stěnu, otvor, místnost, uzel, prvek, trasu nebo vodič. Stěny, uzly a otvory lze přetahovat (stěna se posouvá kolmo a rohy zůstanou pravoúhlé); u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty); šířku otvoru změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
+    "select": "Není zapnutý žádný nástroj – klikem vyberete cokoli: stěnu, otvor, místnost, uzel, prvek, trasu nebo vodič. Stěny a rohy posunete a kóty přepíšete v nástroji Stěna (Půdorys → Stěna); otvory lze přetahovat a jejich šířku změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
     "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Položíte-li zásuvku či vypínač těsně vedle jiného (nebo na něj Ctrl+klikem), přidá se do jeho rámečku (Alt = bez slučování); obyčejný klik na existující prvek ho vybere; tažením ven z rámečku vypadne, celý rámeček posunete za obrys.",
     "route": "Klikáním zadávejte body trasy (přichytí se k uzlům tras, stěnám a mřížce). Úsek podél stěny se pozná sám. Enter nebo dvojklik ukončí, Esc zruší.",
     "riser": "Klikněte na uzel trasy – vznikne stoupačka do zvoleného podlaží (nový uzel ve stejném místě).",

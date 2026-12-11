@@ -98,7 +98,8 @@ test.describe('editor půdorysu', () => {
     );
     await useTool(page, 'Místnost');
     await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
-    await selectMode(page);
+    // posun stěn jen v úpravách stěn (nástroj Stěna)
+    await useTool(page, 'Stěna');
 
     // horní (y = 0) stěnu táhneme o 500 mm ven, trochu i do strany
     const from = await screen(page, 2000, 0);
@@ -108,6 +109,7 @@ test.describe('editor půdorysu', () => {
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await page.mouse.up();
 
+    await selectMode(page);
     await clickMm(page, 2000, 1500);
     // (4000 − 200) × (3500 − 200)
     await expect(page.getByTestId('room-area')).toHaveText('12,54 m²');
@@ -130,7 +132,14 @@ test.describe('editor půdorysu', () => {
     );
     await useTool(page, 'Místnost');
     await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
-    await selectMode(page);
+    // kóty jdou přepsat jen v úpravách stěn; plochu místnosti čteme ve výběru
+    const roomArea = async (text: string) => {
+      await selectMode(page);
+      await clickMm(page, 1500, 2500);
+      await expect(page.getByTestId('room-area')).toHaveText(text);
+      await useTool(page, 'Stěna');
+    };
+    await useTool(page, 'Stěna');
     await clickMm(page, 2000, 1000);
     const scale = Number(await page.getByTestId('editor').getAttribute('data-scale'));
     const input = page.getByTestId('dimension-input');
@@ -147,9 +156,8 @@ test.describe('editor půdorysu', () => {
     await input.fill('4000');
     await input.press('Enter');
 
-    await clickMm(page, 1500, 2500);
     // (4200 − 200) × (3000 − 200)
-    await expect(page.getByTestId('room-area')).toHaveText('11,20 m²');
+    await roomArea('11,20 m²');
 
     // volba strany: venkovní kóta 4400 → 4900 posunem levé stěny
     await clickMm(page, 2100, 1000);
@@ -165,9 +173,8 @@ test.describe('editor půdorysu', () => {
     await input.fill('4900');
     await page.getByRole('radio', { name: '◀ levou' }).click();
     await expect(input).toBeHidden();
-    await clickMm(page, 1500, 2500);
     // (4700 − 200) × 2800
-    await expect(page.getByTestId('room-area')).toHaveText('12,60 m²');
+    await roomArea('12,60 m²');
   });
 
   test('ruční místnost jako polygon', async ({ page }) => {
@@ -363,7 +370,7 @@ test.describe('editor půdorysu', () => {
     await drag([2500, 0], [5000, 1500]);
     await expect(offset).toHaveValue('1500');
     await clickMm(page, 2500, 0);
-    await expect(page.getByTestId('properties')).not.toContainText('Dveře');
+    await expect(offset).toHaveCount(0);
     await clickMm(page, 5000, 1500);
     await expect(offset).toHaveValue('1500');
 
@@ -424,6 +431,7 @@ test.describe('editor půdorysu', () => {
     await clickMm(page, 2000, 1500);
     await expect(page.getByTestId('room-area')).toHaveText('10,64 m²'); // 3,8 × 2,8
 
+    await useTool(page, 'Stěna');
     const { screen } = await import('./helpers');
     const from = await screen(page, 4000, 3000);
     const to = await screen(page, 5000, 3000);
@@ -431,6 +439,7 @@ test.describe('editor půdorysu', () => {
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 5 });
     await page.mouse.up();
+    await selectMode(page);
     await clickMm(page, 2000, 1500);
     await expect(page.getByTestId('room-area')).not.toHaveText('10,64 m²');
   });
@@ -484,7 +493,7 @@ test.describe('editor půdorysu', () => {
       ],
       false,
     );
-    await selectMode(page);
+    await page.getByTestId('wall-draw-exit').click();
     const stats = page.getByTestId('plan-stats');
     await expect(stats).toContainText('Stěny: 2');
     const { screen } = await import('./helpers');
@@ -516,7 +525,8 @@ test.describe('editor půdorysu', () => {
       ],
       false,
     );
-    await selectMode(page);
+    // úpravy stěn: ruka nad stěnou
+    await page.getByTestId('wall-draw-exit').click();
     const cursor = () =>
       page
         .getByTestId('editor')

@@ -1031,10 +1031,13 @@ export function Editor(props: {
   // bez nástroje jde vybrat cokoli; kreslicí nástroj vybírá jen existující věci svého typu, a to jen
   // když se zrovna nekreslí (klik mimo ně začne kreslit novou, Ctrl+klik kreslí vždy)
   const idle = draft.length === 0 && roomDraft.length === 0 && routeDraft.length === 0;
+  /** Úpravy stěn (posun stěn a rohů, přepis kót) jen v nástroji Stěna bez kreslení. */
+  const wallEdit = tool === 'wall' && !wallDrawing;
   const picks = (k: PickKind) =>
-    selectable ||
-    // nástroj Stěna: v úpravách jdou vybírat a posouvat stěny, při kreslení klik vždy kreslí
-    (tool === 'wall' ? !wallDrawing && k === 'wall' : idle && (TOOL_PICKS[tool] ?? []).includes(k));
+    // stěny jde vybrat jen v úpravách stěn (nástroj Stěna bez kreslení), jinde vůbec
+    k === 'wall'
+      ? wallEdit
+      : selectable || (tool !== 'wall' && idle && (TOOL_PICKS[tool] ?? []).includes(k));
   /** Klik na existující věc: vybere ji a nepustí klik dál ke kreslení (Ctrl+klik kreslí). */
   const pickClick = (e: Konva.KonvaEventObject<MouseEvent>, s: NonNullable<Selection>) => {
     if (!selectable && e.evt.ctrlKey) return false;
@@ -1206,7 +1209,7 @@ export function Editor(props: {
                   dash={pending && !sel ? [px(6), px(4)] : []}
                   listening={picks('wall')}
                   onClick={(e) => pickClick(e, { kind: 'wall', id: w.id })}
-                  draggable={picks('wall')}
+                  draggable={wallEdit}
                   onMouseDown={() => {
                     // místo uchopení: dragstart přijde až po pár pixelech pohybu
                     wallGrab.current = pointer()?.local ?? null;
@@ -1549,7 +1552,7 @@ export function Editor(props: {
                 />
               ))}
             {/* uzly pro posun: ve výběru a v nástroji Stěna (klik v něm dál navazuje kreslení) */}
-            {(selectable || (tool === 'wall' && !wallDrawing)) &&
+            {wallEdit &&
               plan.nodes.map((n) => {
                 const pos = dragNode?.id === n.id ? dragNode.pos : n;
                 return (
@@ -1600,7 +1603,7 @@ export function Editor(props: {
                     plan.rooms.detected.some((r) => pointInPolygon(p, r.axisPolygon))
                   }
                   px={px}
-                  editable={!dragWall}
+                  editable={wallEdit && !dragWall}
                   onEdit={(span, at) =>
                     openDimensionEdit(
                       at,
