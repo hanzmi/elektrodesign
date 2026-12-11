@@ -1,12 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import {
-  clickMm,
-  drawPolyline,
-  newProject,
-  screen,
-  setOpeningKind,
-  useTool,
-} from './helpers';
+import { clickMm, drawPolyline, newProject, screen, setOpeningKind, useTool } from './helpers';
 
 const stats = (page: Page) => page.getByTestId('plan-stats');
 const heading = (page: Page) => page.getByTestId('properties').getByRole('heading');

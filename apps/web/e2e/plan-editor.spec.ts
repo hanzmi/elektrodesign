@@ -452,7 +452,7 @@ test.describe('editor půdorysu', () => {
     const { screen } = await import('./helpers');
     const from = await screen(page, 4000, 3000);
     const to = await screen(page, 5000, 3000);
-    const canvas = page.locator('.konvajs-content canvas').first();
+    const canvas = page.getByTestId('editor').locator('.konvajs-content canvas').first();
     const before = await canvas.screenshot();
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -463,6 +463,31 @@ test.describe('editor půdorysu', () => {
     await page.mouse.up();
     // po puštění zůstane stěna v nové poloze
     await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
+  });
+
+  test('kurzor: ruka nad stěnou a rohem, jinde šipka', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+      ],
+      false,
+    );
+    await selectMode(page);
+    const cursor = () =>
+      page
+        .getByTestId('editor')
+        .locator('.konvajs-content')
+        .evaluate((el) => (el.parentElement as HTMLElement).style.cursor);
+    const { screen } = await import('./helpers');
+    const wall = await screen(page, 2000, 0);
+    await page.mouse.move(wall.x, wall.y);
+    await expect.poll(cursor).toBe('pointer');
+    const empty = await screen(page, 2000, 2000);
+    await page.mouse.move(empty.x, empty.y);
+    await expect.poll(cursor).toBe('');
   });
 
   test('více podlaží a zarovnání přes dva body', async ({ page }) => {

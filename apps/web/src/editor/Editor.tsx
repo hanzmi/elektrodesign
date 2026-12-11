@@ -815,7 +815,21 @@ export function Editor(props: {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  /** Kurzor: ruka nad věcí, kterou jde vybrat nebo táhnout; křížek při kreslení stěn. */
+  const updateCursor = (target: Konva.Node | undefined) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const editable =
+      !!target &&
+      target !== stage &&
+      target.listening() &&
+      (target.draggable() || (target.eventListeners['click']?.length ?? 0) > 0);
+    const c = tool === 'wall' && wallDrawing ? 'crosshair' : editable ? 'pointer' : '';
+    if (stage.container().style.cursor !== c) stage.container().style.cursor = c;
+  };
+
   const onMove = (e?: Konva.KonvaEventObject<MouseEvent>) => {
+    updateCursor(e?.target);
     const ptr = pointer();
     if (!ptr) return;
     if (panning.current) {
