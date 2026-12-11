@@ -37,7 +37,7 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
   const labels = Object.values(p.circuitLabels);
   const out: Finding[] = [];
   for (const z of Object.values(p.protectionZones)) {
-    const { devices, edges } = zoneConflicts(p, z);
+    const { devices, edges } = zoneConflicts(p, z, (c) => opts.itemOf(c)?.category ?? '');
     const params = { zone: z.name, floor: p.floors[z.floorId]!.name };
     for (const d of devices)
       out.push({

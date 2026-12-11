@@ -6,11 +6,29 @@
     "widthMm": "Šířka (mm)",
     "heightMm": "Hloubka (mm)",
     "show": "Přiblížit",
-    "hint": "Klikněte na dva protilehlé rohy. Esc zruší rozkreslenou zónu. Červená oblast v celé výšce podlaží je vyloučena z automatického návrhu. Jde o vlastní omezení projektu, nikoli výpočet ochranných zón podle ČSN.",
+    "hint": "Esc zruší kreslení. Prázdné výšky znamenají celé podlaží. Vlastní omezení nenahrazuje kontrolu podle ČSN.",
     "default": "Zóna {{n}}",
     "invalid": "Zvolte protilehlý roh tak, aby oba rozměry byly alespoň 1 mm.",
     "conflicts": "Prvky a úseky tras v zóně ({{n}}) zkontrolujte ručně.",
-    "blocked": "Navržená trasa zasahuje do ochranné zóny. Vložte pouze prvky a trasu zakreslete ručně."
+    "blocked": "Navržená trasa zasahuje do ochranné zóny. Vložte pouze prvky a trasu zakreslete ručně.",
+    "shape": "Tvar nové zóny",
+    "rect": "Obdélník",
+    "circle": "Kruh",
+    "polygon": "Polygon",
+    "draw": {
+      "rect": "Klikněte na dva protilehlé rohy.",
+      "circle": "Klikněte na střed a poté na okraj kruhu.",
+      "polygon": "Vyznačte alespoň tři vrcholy a klikněte znovu na první."
+    },
+    "diameter": "Průměr (mm)",
+    "fromMm": "Od podlahy (mm)",
+    "toMm": "Horní mez nad podlahou (mm)",
+    "targets": "Zakázat v zóně",
+    "socket": "Zásuvky",
+    "lighting": "Svítidla a vypínače",
+    "other": "Ostatní prvky",
+    "power": "Silové kabely",
+    "bus": "Sběrnice KNX"
   },
   "assist": {
     "title": "Navrhnout prvky a trasu",
@@ -788,7 +806,10 @@
     "practice": "Co řeší v praxi",
     "verify": "Kde ověřit platnost",
     "checklist": "Při ověřování sledujte:",
-    "tab": { "norms": "Přehled norem", "compliance": "Soulad s normami" },
+    "tab": {
+      "norms": "Přehled norem",
+      "compliance": "Soulad s normami"
+    },
     "compliance": {
       "intro": "Matice: norma → kontroly aplikace → stav v tomto projektu. U norem jsou jen veřejně dostupné údaje (vydání, účinnost, shrnutí vlastními slovy) se zdroji, ne text norem. Kontroly aplikace nenahrazují projektanta ani revizi.",
       "showAll": "Zobrazit i normy, které aplikace nekontroluje",

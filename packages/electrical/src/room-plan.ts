@@ -1,5 +1,7 @@
 import type { Id, Project, Point, RoomType, ProtectionZone } from '@ed/core';
 import {
+  applies,
+  groupFor,
   hitsZone,
   distance,
   interiorPoint,
@@ -152,7 +154,21 @@ export function roomPlan(p: Project, id: Id, opts: RoutingOptions) {
         if (!result.ok) continue;
         const pl = result.placement;
         const point = resolvePlacement(p, pl);
-        if (!point || !inside(point) || zones.some((z) => hitsZone(z, point))) continue;
+        if (
+          !point ||
+          !inside(point) ||
+          zones.some(
+            (z) =>
+              applies(z, groupFor(item.category)) &&
+              hitsZone(
+                z,
+                point,
+                point,
+                item.mounting === 'ceiling' ? p.floors[floorId]?.clearHeightMm : result.heightMm,
+              ),
+          )
+        )
+          continue;
         let door = Infinity;
         if (pl.kind === 'wall') {
           const onWall = openings.filter((o) => o.wallId === pl.wallId);

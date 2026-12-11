@@ -1,4 +1,5 @@
 import {
+  ZONE_TARGETS,
   ACTUATOR_CHANNEL_TYPES,
   CABLE_KINDS,
   CONTROL_FUNCTIONS,
@@ -396,15 +397,30 @@ export const projectSchema = z
     controlLinks: z.record(z.string(), controlLinkSchema),
     protectionZones: z.record(
       z.string(),
-      z.strictObject({
-        ...entity,
-        floorId: id,
-        name: z.string().trim().min(1),
-        x: z.number(),
-        y: z.number(),
-        widthMm: z.number().positive(),
-        heightMm: z.number().positive(),
-      }),
+      z
+        .strictObject({
+          ...entity,
+          floorId: id,
+          shape: z.enum(['rect', 'circle', 'polygon']).optional(),
+          vertices: z
+            .array(z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }))
+            .min(3)
+            .optional(),
+          fromMm: z.number().nonnegative().optional(),
+          toMm: z.number().positive().optional(),
+          targets: z.array(z.enum(ZONE_TARGETS)).min(1).optional(),
+          name: z.string().trim().min(1),
+          x: z.number(),
+          y: z.number(),
+          widthMm: z.number().positive(),
+          heightMm: z.number().positive(),
+        })
+        .refine(
+          (v) =>
+            (v.shape !== 'polygon' || v.vertices) &&
+            (v.shape !== 'circle' || v.widthMm === v.heightMm) &&
+            (v.fromMm ?? 0) < (v.toMm ?? Infinity),
+        ),
     ),
     circuitLabels: z.record(z.string(), circuitLabelSchema),
     installMode: z.enum(INSTALL_MODES),

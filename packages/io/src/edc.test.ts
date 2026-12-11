@@ -199,6 +199,26 @@ it('uloží ochrannou zónu a načte starší projekt bez zón', () => {
     widthMm: 400,
     heightMm: 700,
   };
+  const polygon = {
+    ...zone,
+    shape: 'polygon' as const,
+    vertices: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ],
+    fromMm: 200,
+    toMm: 1200,
+    targets: ['socket' as const, 'bus' as const],
+  };
+  expect(
+    loadEdc(saveEdc({ ...withFloor, protectionZones: { [id]: polygon } })).project.protectionZones[
+      id
+    ],
+  ).toEqual(polygon);
+  expect(
+    migrateProject({ ...withFloor, schemaVersion: 17, protectionZones: { [id]: zone } }),
+  ).toMatchObject({ schemaVersion: SCHEMA_VERSION, protectionZones: { [id]: zone } });
   const { protectionZones, ...old } = withFloor;
   expect(migrateProject({ ...old, schemaVersion: 16 })).toMatchObject({ protectionZones });
   expect(

@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -549,7 +549,15 @@ export const DEFAULT_PLACEMENT: PlacementDefaults = {
  * Projekt. Kolekce entit jsou mapy podle ID (stabilní patche, příprava na synchronizaci),
  * pořadí drží samostatné pole ID.
  */
+export const ZONE_TARGETS = ['socket', 'lighting', 'other', 'power', 'bus'] as const;
+export type ZoneTarget = (typeof ZONE_TARGETS)[number];
 export interface ProtectionZone extends EntityBase {
+  shape?: 'rect' | 'circle' | 'polygon';
+  vertices?: Point[];
+  fromMm?: number;
+  toMm?: number;
+  targets?: ZoneTarget[];
+
   floorId: Id;
   name: string;
   x: number;

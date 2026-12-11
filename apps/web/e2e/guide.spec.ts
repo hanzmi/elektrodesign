@@ -103,7 +103,7 @@ test('ochranná zóna se zadá dvěma rohy a omezí návrh', async ({ page }) =>
   await expect(z).toHaveCount(1);
   await z.getByLabel('Název zóny').fill('Sprcha');
   await z.getByLabel('Název zóny').press('Enter');
-  await expect(z.locator('legend')).toHaveText('Sprcha');
+  await expect(z.locator('legend')).toHaveText('Sprcha · Obdélník');
   await selectMode(page);
   await page.getByTestId('guide-rooms').click();
   await page.getByTestId('room-design').click();
@@ -142,4 +142,31 @@ test('Kontroly najdou střety i bez rozvaděče a přejdou na prvek i trasu', as
   await page.keyboard.press('Control+z');
   await page.getByTestId('findings-toggle').click();
   await expect(page.locator('[data-rule="PROJECT.PROTECTION"]')).toHaveCount(0);
+});
+
+test('kruh, rozsah výšek, omezení a uzavření polygonu', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Ochranná zóna', exact: true }).click();
+  const shape = page.getByTestId('zone-shape');
+  await shape.selectOption('circle');
+  await clickMm(page, 1500, 1500);
+  await clickMm(page, 2200, 1500);
+  const first = page.getByTestId('protected-area').first();
+  await expect(first.getByLabel('Průměr (mm)')).toBeVisible();
+  const height = first.getByLabel('Horní mez nad podlahou (mm)');
+  await height.fill('1100');
+  await height.press('Enter');
+  await first.getByLabel('Silové kabely').uncheck();
+  await shape.selectOption('polygon');
+  for (const x of [
+    [3000, 500],
+    [3800, 500],
+    [3000, 2200],
+    [3000, 500],
+  ] as const)
+    await clickMm(page, x[0], x[1]);
+  await expect(page.getByTestId('protected-area')).toHaveCount(2);
+  await expect(height).toHaveValue('1100');
+  await expect(first.getByLabel('Silové kabely')).not.toBeChecked();
 });

@@ -1,6 +1,7 @@
 import {
   CommandError,
   defineCommand,
+  type ZoneTarget,
   type ProtectionZone,
   type Id,
   type Point,
@@ -8,7 +9,23 @@ import {
 } from '@ed/core';
 import { resolveDevice } from './devices';
 
-type ZoneData = Pick<ProtectionZone, 'name' | 'floorId' | 'x' | 'y' | 'widthMm' | 'heightMm'>;
+import { lerp } from './vec2';
+import { pointInPolygon, area } from './polygon';
+import { projectOnSegment, segmentIntersection } from './segment';
+type ZoneData = Pick<
+  ProtectionZone,
+  | 'shape'
+  | 'vertices'
+  | 'targets'
+  | 'fromMm'
+  | 'toMm'
+  | 'name'
+  | 'floorId'
+  | 'x'
+  | 'y'
+  | 'widthMm'
+  | 'heightMm'
+>;
 export const saveProtection = defineCommand<ZoneData & { id?: Id }>(
   'protection.save',
   (d, p, ctx) => {
@@ -16,6 +33,22 @@ export const saveProtection = defineCommand<ZoneData & { id?: Id }>(
     if (
       !d.floors[p.floorId] ||
       (p.id && (!old || old.locked || old.floorId !== p.floorId)) ||
+      (p.shape === 'polygon' &&
+        (!p.vertices ||
+          p.vertices.length < 3 ||
+          !area(p.vertices) ||
+          p.vertices.some((a, i, v) =>
+            v.some(
+              (b, j) =>
+                j > i + 1 &&
+                !(i === 0 && j === v.length - 1) &&
+                segmentIntersection(a, v[(i + 1) % v.length]!, b, v[(j + 1) % v.length]!),
+            ),
+          ))) ||
+      (p.shape === 'circle' && p.widthMm !== p.heightMm) ||
+      (p.fromMm ?? 0) < 0 ||
+      (p.fromMm ?? 0) >= (p.toMm ?? Infinity) ||
+      p.targets?.length === 0 ||
       !p.name.trim() ||
       ![p.x, p.y, p.widthMm, p.heightMm].every(Number.isFinite) ||
       p.widthMm <= 0 ||
@@ -32,8 +65,54 @@ export const removeProtection = defineCommand<{ id: Id }>('protection.remove', (
   delete d.protectionZones[id];
 });
 
-/** Uzavřený obdélník včetně dotyku hran. Omezení platí pro celou výšku podlaží. */
-export function hitsZone(z: ZoneData, a: Point, b: Point = a) {
+export function vertices(z: ZoneData) {
+  return (z.vertices ?? []).map((v) => ({ x: z.x + v.x * z.widthMm, y: z.y + v.y * z.heightMm }));
+}
+export function applies(z: ZoneData, target: ZoneTarget) {
+  return !z.targets || z.targets.includes(target);
+}
+export function groupFor(category: string): ZoneTarget {
+  return category === 'socket'
+    ? 'socket'
+    : category === 'luminaire' || category === 'switch'
+      ? 'lighting'
+      : 'other';
+}
+/** Oříznutí úseku podle výšky před půdorysným testem. Neznámá výška se posoudí konzervativně. */
+export function hitsZone(z: ZoneData, a: Point, b: Point = a, h?: number | null, k = h) {
+  if (h != null && k != null) {
+    const lo = z.fromMm ?? 0,
+      hi = z.toMm ?? Infinity;
+    if (Math.max(h, k) < lo || Math.min(h, k) > hi) return false;
+    if (h !== k) {
+      const u = (lo - h) / (k - h),
+        v = (hi - h) / (k - h);
+      const start = lerp(a, b, Math.max(0, Math.min(u, v)));
+      b = lerp(a, b, Math.min(1, Math.max(u, v)));
+      a = start;
+    }
+  }
+  if (z.shape === 'circle') {
+    const r = z.widthMm / 2;
+    return projectOnSegment({ x: z.x + r, y: z.y + r }, a, b).distance <= r;
+  }
+  if (z.shape === 'polygon') {
+    const vs = vertices(z);
+    return (
+      pointInPolygon(a, vs) ||
+      pointInPolygon(b, vs) ||
+      vs.some((p, i) => {
+        const q = vs[(i + 1) % vs.length]!;
+        return (
+          !!segmentIntersection(a, b, p, q) ||
+          projectOnSegment(a, p, q).distance < 1e-6 ||
+          projectOnSegment(b, p, q).distance < 1e-6 ||
+          projectOnSegment(p, a, b).distance < 1e-6
+        );
+      })
+    );
+  }
+
   let low = 0,
     high = 1;
   for (const key of ['x', 'y'] as const) {
@@ -50,16 +129,35 @@ export function hitsZone(z: ZoneData, a: Point, b: Point = a) {
   }
   return true;
 }
-export function zoneConflicts(p: Project, z: ProtectionZone) {
+export function zoneConflicts(
+  p: Project,
+  z: ProtectionZone,
+  category: (c: string) => string = () => '',
+) {
   const devices = Object.values(p.devices).filter((d) => {
     if (d.floorId !== z.floorId) return false;
-    const pt = resolveDevice(p, d)?.pose;
-    return pt && hitsZone(z, pt);
+    const pt = resolveDevice(p, d);
+    const height =
+      d.mounting === 'ceiling'
+        ? p.floors[d.floorId]?.clearHeightMm
+        : d.mounting === 'floor'
+          ? 0
+          : pt?.heightMm;
+    return (
+      pt && applies(z, groupFor(category(d.catalogCode))) && hitsZone(z, pt.pose, pt.pose, height)
+    );
   });
   const edges = Object.values(p.routeEdges).filter((e) => {
     const a = p.routeNodes[e.a],
       b = p.routeNodes[e.b];
-    return a && b && (a.floorId === z.floorId || b.floorId === z.floorId) && hitsZone(z, a, b);
+    return (
+      a &&
+      b &&
+      (a.floorId === z.floorId || b.floorId === z.floorId) &&
+      applies(z, 'power') &&
+      applies(z, 'bus') &&
+      hitsZone(z, a, b, a.floorId === b.floorId ? a.zMm : null, b.zMm)
+    );
   });
   return { devices, edges, count: devices.length + edges.length };
 }

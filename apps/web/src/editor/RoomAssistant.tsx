@@ -1,6 +1,6 @@
 import type { Command, Id, Point } from '@ed/core';
 import { roomPlan, perimeterPath } from '@ed/electrical';
-import { addRoutePath, bbox, placeDevice } from '@ed/geometry';
+import { vertices, applies, addRoutePath, bbox, placeDevice } from '@ed/geometry';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { autoCtx, useProjectStore } from '../store';
@@ -46,10 +46,13 @@ export function RoomAssistant({ id }: { id: Id }) {
       </div>
     );
   const selected = plan.devices.filter((_, i) => !skip.includes(i));
+  const height = laying === 'floorConduit' ? 0 : room.clearHeightMm;
   const path = perimeterPath(
     plan.polygon,
     [...plan.existing, ...selected.map((d) => d.point)],
-    plan.zones,
+    plan.zones.filter(
+      (z) => applies(z, 'power') && height >= (z.fromMm ?? 0) && height <= (z.toMm ?? Infinity),
+    ),
   );
   const blocked = path.blocked;
   const canRoute = !blocked && !plan.hasRoute && path.points.length >= 2;
@@ -93,18 +96,30 @@ export function RoomAssistant({ id }: { id: Id }) {
           stroke="#a8bacd"
           strokeWidth={unit * 0.4}
         />
-        {plan.zones.map((z) => (
-          <rect
-            key={z.id}
-            x={z.x}
-            y={z.y}
-            width={z.widthMm}
-            height={z.heightMm}
-            fill="#fb718566"
-            stroke="#be123c"
-            strokeWidth={unit * 0.12}
-          />
-        ))}
+        {plan.zones.map((z) =>
+          z.shape === 'polygon' ? (
+            <polygon key={z.id} points={coords(vertices(z))} fill="#fb718566" />
+          ) : z.shape === 'circle' ? (
+            <circle
+              key={z.id}
+              cx={z.x + z.widthMm / 2}
+              cy={z.y + z.widthMm / 2}
+              r={z.widthMm / 2}
+              fill="#fb718566"
+            />
+          ) : (
+            <rect
+              key={z.id}
+              x={z.x}
+              y={z.y}
+              width={z.widthMm}
+              height={z.heightMm}
+              fill="#fb718566"
+              stroke="#be123c"
+              strokeWidth={unit * 0.12}
+            />
+          ),
+        )}
         {route && (
           <polyline
             points={coords(path.points)}
@@ -148,7 +163,7 @@ export function RoomAssistant({ id }: { id: Id }) {
       ))}
       {!plan.devices.length && <p>{t('assist.none')}</p>}
       {plan.missing > 0 && <p>{t('assist.missing', { n: plan.missing })}</p>}
-      {canRoute ? (
+      {canRoute || (blocked && !plan.hasRoute) ? (
         <>
           <label>
             {t('assist.route')}
@@ -164,6 +179,7 @@ export function RoomAssistant({ id }: { id: Id }) {
               ))}
             </select>
           </label>
+          {blocked && laying !== 'off' && <p>{t('protect.blocked')}</p>}
           {route && (
             <p>
               {t('assist.length', {

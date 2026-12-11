@@ -100,6 +100,8 @@ interface ProjectStore {
    * Nástroj Stěna: false = úpravy (stěny a rohy jde posouvat, klik nekreslí), true = kreslení
    * nových stěn po volbě typu stěny v ribbonu.
    */
+  zoneShape: 'rect' | 'circle' | 'polygon';
+  setZoneShape: (shape: 'rect' | 'circle' | 'polygon') => void;
   wallDrawing: boolean;
   setWallDrawing: (on: boolean) => void;
   selection: Selection;
@@ -231,6 +233,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',
+    zoneShape: 'rect',
+    setZoneShape: (zoneShape) => set({ zoneShape }),
     wallDrawing: false,
     settings: {
       wallThicknessMm: 200,

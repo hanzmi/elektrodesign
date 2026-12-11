@@ -396,3 +396,33 @@ it('obejde zónu po delší straně a při úplném zablokování trasu nenabíd
   );
   expect(path()).toMatchObject({ blocked: true, points: [] });
 });
+
+it('rozliší obrys, dotyk a průnik v omezené výšce', () => {
+  const s = setup();
+  const circle = {
+    floorId: s.floorId,
+    name: 'Kruh',
+    shape: 'circle' as const,
+    x: 0,
+    y: 0,
+    widthMm: 1000,
+    heightMm: 1000,
+    fromMm: 200,
+    toMm: 800,
+  };
+  expect(hitsZone(circle, { x: 0, y: 0 })).toBe(false);
+  expect(hitsZone(circle, { x: 500, y: 0 }, { x: 500, y: 0 }, 800)).toBe(true);
+  expect(hitsZone(circle, { x: 500, y: 500 }, { x: 500, y: 500 }, 900)).toBe(false);
+  expect(hitsZone(circle, { x: 500, y: 500 }, { x: 500, y: 500 }, 0, 1000)).toBe(true);
+  const triangle = {
+    ...circle,
+    shape: 'polygon' as const,
+    vertices: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ],
+  };
+  expect(hitsZone(triangle, { x: 900, y: 900 })).toBe(false);
+  expect(hitsZone(triangle, { x: -100, y: 300 }, { x: 1300, y: 300 }, 400)).toBe(true);
+});

@@ -3,6 +3,7 @@ import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
   type Vec2,
   type WallAxis,
+  applies,
   hitsZone,
   floorWalls,
   projectOnSegment,
@@ -105,7 +106,7 @@ interface GraphEntry {
   graph: Graph;
 }
 
-const graphCache = new WeakMap<object, GraphEntry>();
+const caches = { power: new WeakMap<object, GraphEntry>(), bus: new WeakMap<object, GraphEntry>() };
 
 const depsOf = (p: Project, profile: RulesProfile) => [
   p.protectionZones,
@@ -129,10 +130,14 @@ function crossings(walls: readonly WallAxis[], a: Vec2, b: Vec2, own: Id | null)
   return n;
 }
 
-function graphOf(p: Project, profile: RulesProfile): Graph {
+function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
+  const graphCache = caches[kind];
   const deps = depsOf(p, profile);
   const hit = graphCache.get(p.routeEdges);
   if (hit && hit.deps.every((d, i) => d === deps[i])) return hit.graph;
+  const protectedAreas = Object.fromEntries(
+    Object.entries(p.protectionZones).filter(([, z]) => applies(z, kind)),
+  ) as Project['protectionZones'];
   const weights = routingWeights(p);
   const nodes = new Map<Id, GNode>();
   for (const n of Object.values(p.routeNodes)) {
@@ -165,8 +170,10 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
     const b = nodes.get(e.b);
     if (!a || !b) continue;
     if (
-      Object.values(p.protectionZones).some(
-        (z) => (z.floorId === a.floorId || z.floorId === b.floorId) && hitsZone(z, a, b),
+      Object.values(protectedAreas).some(
+        (z) =>
+          (z.floorId === a.floorId || z.floorId === b.floorId) &&
+          hitsZone(z, a, b, a.floorId === b.floorId ? a.z : null, b.z),
       )
     )
       continue;
@@ -212,7 +219,7 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
     }
   }
   const graph: Graph = {
-    protectedAreas: p.protectionZones,
+    protectedAreas,
     nodes,
     edges,
     adj,
@@ -294,13 +301,17 @@ function attaches(g: Graph, end: End): Attach[] {
     const a = g.nodes.get(e.a)!;
     const b = g.nodes.get(e.b)!;
     const pr = projectOnSegment(end, a, b);
+    const zq = a.z + pr.t * (b.z - a.z);
     if (
       Object.values(g.protectedAreas).some(
-        (z) => z.floorId === end.floorId && hitsZone(z, end, pr.point),
+        (z) =>
+          z.floorId === end.floorId &&
+          (hitsZone(z, end, end, end.heightUnknown ? null : end.z, zq) ||
+            hitsZone(z, end, pr.point, zq)),
       )
     )
       continue;
-    const zq = a.z + pr.t * (b.z - a.z);
+
     const vert = Math.abs(end.z - zq);
     const stubLen = vert + pr.distance;
     const stubCost =
@@ -531,7 +542,9 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
     cable.points.some((pt, i) => {
       const next = cable.points[i + 1] ?? pt;
       return Object.values(g.protectedAreas).some(
-        (z) => (z.floorId === pt.floorId || z.floorId === next.floorId) && hitsZone(z, pt, next),
+        (z) =>
+          (z.floorId === pt.floorId || z.floorId === next.floorId) &&
+          hitsZone(z, pt, next, pt.floorId === next.floorId ? pt.zMm : null, next.zMm),
       );
     })
   )
@@ -649,8 +662,10 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
 
 /** Všechny kabely projektu v pevném pořadí (druh, prvek). */
 export function routeAll(p: Project, opts: RoutingOptions): RoutedCable[] {
-  const g = graphOf(p, opts.profile);
-  return cableSpecs(p, opts.itemOf).map((s) => routeSpec(p, g, s, opts));
+  const graphs: Partial<Record<CableKind, Graph>> = {};
+  return cableSpecs(p, opts.itemOf).map((s) =>
+    routeSpec(p, (graphs[s.kind] ??= graphOf(p, opts.profile, s.kind)), s, opts),
+  );
 }
 
 /** Kabel jednoho prvku (silový nebo sběrnicový); null = prvek takový kabel nemá. */
@@ -661,5 +676,5 @@ export function routeCable(
   kind: CableKind,
 ): RoutedCable | null {
   const spec = cableSpecs(p, opts.itemOf).find((s) => s.deviceId === deviceId && s.kind === kind);
-  return spec ? routeSpec(p, graphOf(p, opts.profile), spec, opts) : null;
+  return spec ? routeSpec(p, graphOf(p, opts.profile, kind), spec, opts) : null;
 }

@@ -17,6 +17,8 @@ import {
   addRoutePath,
   moveRouteNode,
   splitRouteEdge,
+  vertices,
+  bbox,
   saveProtection,
   addRoom,
   addWalls,
@@ -173,6 +175,7 @@ export function Editor(props: {
     connectFor,
     updateSettings,
     setTool,
+    zoneShape,
     wallDrawing,
     setWallDrawing,
   } = useProjectStore();
@@ -338,7 +341,7 @@ export function Editor(props: {
     setDraft([]);
     setRoomDraft([]);
     setRouteDraft([]);
-  }, [tool, floorId]);
+  }, [tool, floorId, zoneShape]);
 
   const tolMm = SNAP_PX / view.scale;
   /** Náhled napojení při tažení: kde po puštění vznikne roh, T-styk nebo křížení. */
@@ -1030,8 +1033,16 @@ export function Editor(props: {
           setRoomDraft([pt]);
           return;
         }
-        const widthMm = Math.abs(pt.x - a.x),
-          heightMm = Math.abs(pt.y - a.y);
+        if (zoneShape === 'polygon' && (roomDraft.length < 3 || distance(pt, a) > tolMm)) {
+          if (distance(pt, roomDraft.at(-1)!) >= 1) setRoomDraft([...roomDraft, pt]);
+          return;
+        }
+        const r = distance(a, pt);
+        const box = bbox(zoneShape === 'polygon' ? roomDraft : [a, pt]);
+        const x = zoneShape === 'circle' ? a.x - r : box.minX,
+          y = zoneShape === 'circle' ? a.y - r : box.minY;
+        const widthMm = zoneShape === 'circle' ? 2 * r : box.maxX - x,
+          heightMm = zoneShape === 'circle' ? 2 * r : box.maxY - y;
         if (widthMm < 1 || heightMm < 1) {
           setCommandError(t('protect.invalid'));
           return;
@@ -1043,8 +1054,17 @@ export function Editor(props: {
           saveProtection({
             floorId,
             name: t('protect.default', { n }),
-            x: Math.min(a.x, pt.x),
-            y: Math.min(a.y, pt.y),
+            x,
+            y,
+            shape: zoneShape,
+            ...(zoneShape === 'polygon'
+              ? {
+                  vertices: roomDraft.map((v) => ({
+                    x: (v.x - x) / widthMm,
+                    y: (v.y - y) / heightMm,
+                  })),
+                }
+              : {}),
             widthMm,
             heightMm,
           }),
@@ -1285,11 +1305,22 @@ export function Editor(props: {
               .filter((z) => z.floorId === floorId)
               .map((z) => (
                 <Group key={z.id} listening={false}>
-                  <Rect
-                    x={z.x}
-                    y={z.y}
-                    width={z.widthMm}
-                    height={z.heightMm}
+                  <Line
+                    closed
+                    points={(z.shape === 'polygon'
+                      ? vertices(z)
+                      : z.shape === 'circle'
+                        ? Array.from({ length: 96 }, (_, i) => ({
+                            x: z.x + (z.widthMm * (1 + Math.cos((i * Math.PI) / 48))) / 2,
+                            y: z.y + (z.heightMm * (1 + Math.sin((i * Math.PI) / 48))) / 2,
+                          }))
+                        : [
+                            z,
+                            { x: z.x + z.widthMm, y: z.y },
+                            { x: z.x + z.widthMm, y: z.y + z.heightMm },
+                            { x: z.x, y: z.y + z.heightMm },
+                          ]
+                    ).flatMap((pt) => [pt.x, pt.y])}
                     stroke="#b91c38"
                     strokeWidth={px(1.5)}
                     fill="#f43f5e29"
@@ -1872,18 +1903,39 @@ export function Editor(props: {
                 listening={false}
               />
             )}
-            {tool === 'protect' && roomDraft[0] && cursor && (
-              <Rect
-                x={roomDraft[0].x}
-                y={roomDraft[0].y}
-                width={cursor.x - roomDraft[0].x}
-                height={cursor.y - roomDraft[0].y}
-                fill="#f43f5e33"
-                stroke="#b91c38"
-                strokeWidth={px(1.5)}
-                listening={false}
-              />
-            )}
+            {tool === 'protect' &&
+              roomDraft[0] &&
+              cursor &&
+              (zoneShape === 'circle' ? (
+                <Circle
+                  x={roomDraft[0].x}
+                  y={roomDraft[0].y}
+                  radius={distance(roomDraft[0], cursor)}
+                  stroke="#b91c38"
+                  strokeWidth={px(1.5)}
+                  listening={false}
+                />
+              ) : zoneShape === 'polygon' ? (
+                <Line
+                  closed
+                  points={[...roomDraft, cursor].flatMap((p) => [p.x, p.y])}
+                  stroke="#b91c38"
+                  strokeWidth={px(1.5)}
+                  fill="#f43f5e33"
+                  listening={false}
+                />
+              ) : (
+                <Rect
+                  x={roomDraft[0].x}
+                  y={roomDraft[0].y}
+                  width={cursor.x - roomDraft[0].x}
+                  height={cursor.y - roomDraft[0].y}
+                  fill="#f43f5e33"
+                  stroke="#b91c38"
+                  strokeWidth={px(1.5)}
+                  listening={false}
+                />
+              ))}
             {tool === 'room' && roomDraft.length > 0 && cursor && (
               <Line
                 points={[...roomDraft, cursor].flatMap((p) => [p.x, p.y])}

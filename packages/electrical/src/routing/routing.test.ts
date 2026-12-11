@@ -734,3 +734,20 @@ it('ochranná zóna blokuje automatické vedení i po předchozím výpočtu', (
   );
   expect(power(s, 'S1').status).toBe('noRoute');
 });
+
+it('omezení KNX nemění trasu silového kabelu', () => {
+  const s = build();
+  s.run(
+    saveProtection({
+      floorId: s.floorOf(0),
+      x: -1,
+      y: -1,
+      widthMm: 7000,
+      heightMm: 5000,
+      name: 'KNX',
+      targets: ['bus'],
+    }),
+  );
+  expect(power(s, 'S1').status).toBe('route');
+  expect(bus(s, 'B1').status).toBe('noRoute');
+});
