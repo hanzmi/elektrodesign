@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -218,6 +218,16 @@ export interface PanelEnclosure {
   reservePct: number | null;
   manufacturer: string | null;
   type: string | null;
+  /** v15: rozměry skříně podle výkresu nebo katalogu (šířka, výška, hloubka), mm. */
+  dimensionsMm: [number, number, number] | null;
+  /** v15: krytí („IP40/20B“), jak ho uvádí výkres. */
+  ip: string | null;
+  /** v15: největší proud skříně, A (z výkresu; nic se nevymýšlí). */
+  maxCurrentA: number | null;
+  /** v15: moduly (TE) navíc mimo DIN lišty přístrojů (např. pro komunikační techniku). */
+  modulesExtra: number | null;
+  /** v15: poznámky k rezervě doslovně z výkresu. */
+  reserveNotes: string[];
 }
 
 /** Rozvaděč (rozdělovač): značka v půdorysu + přístroje. */
@@ -266,7 +276,7 @@ export type ActuatorChannelType = (typeof ACTUATOR_CHANNEL_TYPES)[number];
  * Přístroj v rozvaděči. Hodnoty zadává uživatel; chybějící = null (nic se nevymýšlí).
  * Jistič a RCBO mají jeden vývod (1), aktor kanály 1…channels (A, B, …), chránič žádný.
  */
-export interface PanelDevice extends EntityBase {
+export interface PanelDevice extends EntityBase, Provenance {
   panelId: Id;
   /** Označení (FA20, FI02, AK1). */
   label: string;
@@ -297,6 +307,17 @@ export interface PanelDevice extends EntityBase {
   modules: number | null;
   /** Poloha na DIN liště (řada od 0, modul od 0 zleva); null = zatím nerozmístěno. */
   slot: PanelSlot | null;
+  /** v15: popis vývodu („WALL BOX (VÝVOD)“). */
+  description: string | null;
+  /** v15: vypínací schopnost jističe, kA. */
+  breakingKa: number | null;
+  /**
+   * v15: kabel vývodu podle výkresu („CYKY-J 5x4“); použije se, když obvod nemá trasu
+   * v půdorysu.
+   */
+  feederCable: string | null;
+  /** v15: poznámka k přístroji. */
+  note: string | null;
 }
 
 /** Poloha přístroje v rozvaděči: řada (shora, od 0) a první modul zleva (od 0). */

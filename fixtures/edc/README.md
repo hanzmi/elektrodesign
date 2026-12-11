@@ -26,3 +26,6 @@
   trasou); migrace v11 → v12 (body zalomení volného vodiče, M4b).
 - `v12-panel.project.json` – projekt z `v11-cable` ve verzi 12 s rozvaděčem RP, chráničem FI01 a jističem
   FA01 pod ním; migrace v12 → v13 (skříň rozvaděče, přívod z vývodu, šířka a poloha přístrojů, M5).
+- `v14-panel.project.json` – projekt z `v12-panel` ve verzi 14 (skříň s rezervou 20 %, přístroje bez
+  polohy a fází); migrace v14 → v15 (údaje z výkresu rozvaděče: popis, vypínací schopnost, kabel
+  a poznámka přístroje, stav kontroly; rozměry, krytí, max. proud a rezerva skříně, M7a).

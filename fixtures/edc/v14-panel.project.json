@@ -1,0 +1,445 @@
+{
+  "id": "01KBM8Z0000000000000000000",
+  "schemaVersion": 14,
+  "name": "Projekt v5",
+  "rulesProfile": "CZ-2026-12",
+  "network": "TN-C-S",
+  "voltageV": 230,
+  "mainBreakerA": null,
+  "floors": {
+    "01KBM8Z0010000000000000000": {
+      "id": "01KBM8Z0010000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "name": "1.NP",
+      "elevationMm": 0,
+      "clearHeightMm": 2750,
+      "underlay": null,
+      "placement": {
+        "offsetMm": {
+          "x": 0,
+          "y": 0
+        },
+        "rotationDeg": 0
+      }
+    },
+    "01KBM8Z00Q0000000000000001": {
+      "id": "01KBM8Z00Q0000000000000001",
+      "origin": "manual",
+      "locked": false,
+      "name": "2.NP",
+      "elevationMm": 3000,
+      "clearHeightMm": 2750,
+      "underlay": null,
+      "placement": {
+        "offsetMm": {
+          "x": 0,
+          "y": 0
+        },
+        "rotationDeg": 0
+      }
+    }
+  },
+  "floorOrder": ["01KBM8Z0010000000000000000", "01KBM8Z00Q0000000000000001"],
+  "wallNodes": {
+    "01KBM8Z0020000000000000000": {
+      "id": "01KBM8Z0020000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 0,
+      "y": 0
+    },
+    "01KBM8Z0030000000000000000": {
+      "id": "01KBM8Z0030000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 8000,
+      "y": 0
+    }
+  },
+  "walls": {
+    "01KBM8Z0040000000000000000": {
+      "id": "01KBM8Z0040000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "floorId": "01KBM8Z0010000000000000000",
+      "startNode": "01KBM8Z0020000000000000000",
+      "endNode": "01KBM8Z0030000000000000000",
+      "thicknessMm": 300,
+      "heightMm": 2750,
+      "type": "exterior",
+      "layers": [],
+      "review": null
+    }
+  },
+  "openings": {
+    "01KBM8Z0050000000000000000": {
+      "id": "01KBM8Z0050000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "wallId": "01KBM8Z0040000000000000000",
+      "kind": "liftSlide",
+      "offsetMm": 3000,
+      "widthMm": 4400,
+      "heightMm": 2200,
+      "sillMm": 0,
+      "swing": {
+        "hinge": "start",
+        "side": "left"
+      },
+      "code": null,
+      "blindCode": null,
+      "panels": [
+        {
+          "share": 0.5,
+          "slide": "end"
+        },
+        {
+          "share": 0.5,
+          "slide": null
+        }
+      ],
+      "review": null
+    },
+    "01KBM8Z0060000000000000000": {
+      "id": "01KBM8Z0060000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "wallId": "01KBM8Z0040000000000000000",
+      "kind": "door",
+      "offsetMm": 6500,
+      "widthMm": 900,
+      "heightMm": 2200,
+      "sillMm": 0,
+      "swing": {
+        "hinge": "start",
+        "side": "left"
+      },
+      "code": null,
+      "blindCode": null,
+      "panels": null,
+      "review": null
+    }
+  },
+  "rooms": {
+    "01KBM8Z0090000000000000000": {
+      "id": "01KBM8Z0090000000000000000",
+      "origin": "manual",
+      "locked": false,
+      "floorId": "01KBM8Z0010000000000000000",
+      "boundary": {
+        "kind": "auto",
+        "seed": {
+          "x": 4000,
+          "y": 2000
+        }
+      },
+      "number": "101",
+      "name": "Zádveří",
+      "type": "hall",
+      "clearHeightMm": 2750,
+      "areaTableM2": 12.6,
+      "confidence": null,
+      "reason": null,
+      "review": null
+    }
+  },
+  "importProfiles": [],
+  "devices": {
+    "01JF0000000000000000000D01": {
+      "id": "01JF0000000000000000000D01",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "review": null,
+      "floorId": "01KBM8Z0010000000000000000",
+      "catalogCode": "GEN-ZAS-1",
+      "placement": {
+        "kind": "wall",
+        "wallId": "01KBM8Z0040000000000000000",
+        "offsetMm": 500,
+        "side": "left"
+      },
+      "mounting": "wall",
+      "heightMm": 300,
+      "label": "",
+      "installMode": null
+    },
+    "01JF0000000000000000000D02": {
+      "id": "01JF0000000000000000000D02",
+      "origin": "manual",
+      "locked": false,
+      "confidence": null,
+      "reason": null,
+      "review": null,
+      "floorId": "01KBM8Z0010000000000000000",
+      "catalogCode": "GEN-RZV",
+      "placement": {
+        "kind": "free",
+        "x": 1000,
+        "y": 1000,
+        "rotationDeg": 0
+      },
+      "mounting": "wall",
+      "heightMm": 1500,
+      "label": "",
+      "installMode": null
+    }
+  },
+  "assemblies": {},
+  "catalogItems": [],
+  "placementDefaults": {
+    "heightsMm": {
+      "socket": 300,
+      "switch": 1200
+    },
+    "boxType": "KU 68-190",
+    "drywallBoxType": "KUL 68-45/LD"
+  },
+  "panels": {
+    "01JF0000000000000000000P01": {
+      "id": "01JF0000000000000000000P01",
+      "origin": "manual",
+      "locked": false,
+      "deviceId": "01JF0000000000000000000D02",
+      "label": "RP",
+      "fedFrom": null,
+      "floorIds": null,
+      "feedDeviceId": null,
+      "enclosure": {
+        "rows": null,
+        "modulesPerRow": null,
+        "mounting": null,
+        "reservePct": 20,
+        "manufacturer": null,
+        "type": null
+      }
+    }
+  },
+  "panelDevices": {
+    "01JF0000000000000000000E01": {
+      "origin": "manual",
+      "locked": false,
+      "panelId": "01JF0000000000000000000P01",
+      "characteristic": null,
+      "ratedCurrentA": 40,
+      "poles": 4,
+      "residualMa": 30,
+      "rcdType": "A",
+      "rcdId": null,
+      "channelType": null,
+      "channels": null,
+      "supplyId": null,
+      "busCurrentMa": null,
+      "id": "01JF0000000000000000000E01",
+      "label": "FI01",
+      "kind": "rcd",
+      "modules": null,
+      "slot": null,
+      "phases": null
+    },
+    "01JF0000000000000000000E02": {
+      "origin": "manual",
+      "locked": false,
+      "panelId": "01JF0000000000000000000P01",
+      "characteristic": "B",
+      "ratedCurrentA": 16,
+      "poles": 1,
+      "residualMa": null,
+      "rcdType": null,
+      "rcdId": "01JF0000000000000000000E01",
+      "channelType": null,
+      "channels": null,
+      "supplyId": null,
+      "busCurrentMa": null,
+      "id": "01JF0000000000000000000E02",
+      "label": "FA01",
+      "kind": "breaker",
+      "modules": null,
+      "slot": null,
+      "phases": null
+    }
+  },
+  "connections": {},
+  "controlLinks": {},
+  "installMode": "classic",
+  "rulesOverrides": {},
+  "groupAddressScheme": "functionFloor",
+  "circuits": {},
+  "busLines": {
+    "01JZ0000000000000000B5S001": {
+      "id": "01JZ0000000000000000B5S001",
+      "origin": "manual",
+      "locked": false,
+      "area": 1,
+      "line": 1,
+      "supplyMa": 640,
+      "panelId": null,
+      "order": null
+    }
+  },
+  "busMembers": {
+    "01JZ0000000000000000B5S002": {
+      "id": "01JZ0000000000000000B5S002",
+      "origin": "manual",
+      "locked": false,
+      "lineId": "01JZ0000000000000000B5S001",
+      "member": {
+        "kind": "device",
+        "deviceId": "01JF0000000000000000000D01"
+      },
+      "index": 1
+    }
+  },
+  "groupAddresses": {},
+  "routeNodes": {
+    "01KBM8Z00M0000000000000001": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00M0000000000000001",
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 0,
+      "y": 0,
+      "zMm": 2400
+    },
+    "01KBM8Z00M0000000000000002": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00M0000000000000002",
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 3000,
+      "y": 0,
+      "zMm": 2400
+    },
+    "01KBM8Z00M0000000000000003": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00M0000000000000003",
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 3000,
+      "y": 2000,
+      "zMm": 2400
+    },
+    "01KBM8Z00M0000000000000004": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00M0000000000000004",
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 500,
+      "y": 1000,
+      "zMm": 2400
+    },
+    "01KBM8Z00M0000000000000005": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00M0000000000000005",
+      "floorId": "01KBM8Z0010000000000000000",
+      "x": 1500,
+      "y": 1000,
+      "zMm": 2400
+    },
+    "01KBM8Z00M0000000000000006": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00M0000000000000006",
+      "floorId": "01KBM8Z00Q0000000000000001",
+      "x": 3000,
+      "y": 0,
+      "zMm": 300
+    }
+  },
+  "routeEdges": {
+    "01KBM8Z00N0000000000000001": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00N0000000000000001",
+      "a": "01KBM8Z00M0000000000000001",
+      "b": "01KBM8Z00M0000000000000002",
+      "laying": "wallChase",
+      "wallId": null,
+      "maxCables": null,
+      "routeId": "01KBM8Z00N0000000000000001"
+    },
+    "01KBM8Z00N0000000000000002": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00N0000000000000002",
+      "a": "01KBM8Z00M0000000000000002",
+      "b": "01KBM8Z00M0000000000000003",
+      "laying": "wallChase",
+      "wallId": null,
+      "maxCables": null,
+      "routeId": "01KBM8Z00N0000000000000001"
+    },
+    "01KBM8Z00N0000000000000003": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00N0000000000000003",
+      "a": "01KBM8Z00M0000000000000002",
+      "b": "01KBM8Z00M0000000000000006",
+      "laying": "riser",
+      "wallId": null,
+      "maxCables": null,
+      "routeId": "01KBM8Z00N0000000000000003"
+    },
+    "01KBM8Z00N0000000000000004": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00N0000000000000004",
+      "a": "01KBM8Z00M0000000000000004",
+      "b": "01KBM8Z00M0000000000000005",
+      "laying": "trunking",
+      "wallId": null,
+      "maxCables": null,
+      "routeId": "01KBM8Z00N0000000000000004"
+    }
+  },
+  "cables": {
+    "01KBM8Z00P0000000000000001": {
+      "origin": "manual",
+      "locked": false,
+      "id": "01KBM8Z00P0000000000000001",
+      "deviceId": "01JF0000000000000000000D01",
+      "kind": "power",
+      "cableType": null,
+      "free": false,
+      "frozen": null,
+      "viaRoutes": ["01KBM8Z00N0000000000000001"],
+      "bends": []
+    }
+  },
+  "cableReserves": {
+    "boxMm": null,
+    "panelMm": null
+  },
+  "routingWeights": {},
+  "routes": {
+    "01KBM8Z00N0000000000000001": {
+      "id": "01KBM8Z00N0000000000000001",
+      "origin": "manual",
+      "locked": false,
+      "label": "T1"
+    },
+    "01KBM8Z00N0000000000000003": {
+      "id": "01KBM8Z00N0000000000000003",
+      "origin": "manual",
+      "locked": false,
+      "label": "S1"
+    },
+    "01KBM8Z00N0000000000000004": {
+      "id": "01KBM8Z00N0000000000000004",
+      "origin": "manual",
+      "locked": false,
+      "label": "T2"
+    }
+  }
+}

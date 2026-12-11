@@ -251,6 +251,45 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /**
+   * v15: údaje z výkresu rozvaděče (M7a) – popis, vypínací schopnost, kabel a poznámka přístroje,
+   * stav kontroly importu; rozměry, krytí, max. proud, moduly navíc a poznámky k rezervě skříně.
+   */
+  14: (raw) => ({
+    ...raw,
+    schemaVersion: 15,
+    panels: Object.fromEntries(
+      Object.entries((raw['panels'] ?? {}) as Record<string, Raw>).map(([k, p]) => [
+        k,
+        {
+          ...p,
+          enclosure: {
+            ...(p['enclosure'] as Raw),
+            dimensionsMm: null,
+            ip: null,
+            maxCurrentA: null,
+            modulesExtra: null,
+            reserveNotes: [],
+          },
+        },
+      ]),
+    ),
+    panelDevices: Object.fromEntries(
+      Object.entries((raw['panelDevices'] ?? {}) as Record<string, Raw>).map(([k, d]) => [
+        k,
+        {
+          ...d,
+          description: null,
+          breakingKa: null,
+          feederCable: null,
+          note: null,
+          confidence: null,
+          reason: null,
+          review: null,
+        },
+      ]),
+    ),
+  }),
   /** v13: skříň rozvaděče, přívod z vývodu nadřazeného, šířka a poloha přístrojů (M5). */
   12: (raw) => ({
     ...raw,
