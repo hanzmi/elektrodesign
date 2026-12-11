@@ -11,7 +11,8 @@ async function restrictedImports(filePath: string, code: string): Promise<string
     .map((m) => m.message);
 }
 
-describe('hranice balíčků', () => {
+// první lintování načítá typovou konfiguraci – pod zátěží celé sady trvá přes výchozích 5 s
+describe('hranice balíčků', { timeout: 30_000 }, () => {
   it.each([
     ['packages/core/src/x.ts', "import { electricalModule } from '@ed/electrical';"],
     ['packages/core/src/x.ts', "import { parseProfile } from '@ed/rules';"],
@@ -19,6 +20,7 @@ describe('hranice balíčků', () => {
     ['packages/io/src/x.ts', "import { useState } from 'react';"],
     ['packages/geometry/src/x.ts', "import { create } from 'zustand';"],
     ['packages/electrical/src/x.ts', "import { App } from '@ed/web';"],
+    ['packages/electrical/src/x.ts', "import { parsePanelPage } from '@ed/import';"],
   ])('%s: zakázaný import „%s“', async (file, code) => {
     expect(await restrictedImports(file, `${code}\nexport {};\n`)).not.toEqual([]);
   });
@@ -26,6 +28,7 @@ describe('hranice balíčků', () => {
   it.each([
     ['packages/electrical/src/x.ts', "import { History } from '@ed/core';"],
     ['packages/io/src/x.ts', "import { createProject } from '@ed/core';"],
+    ['packages/import/src/x.ts', "import { importPanel } from '@ed/electrical';"],
   ])('%s: povolený import „%s“', async (file, code) => {
     expect(await restrictedImports(file, `${code}\nexport {};\n`)).toEqual([]);
   });

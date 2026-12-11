@@ -85,6 +85,11 @@ describe('rozvaděč M5a: skříň, rozložení, přesun', () => {
       reservePct: null,
       manufacturer: null,
       type: null,
+      dimensionsMm: null,
+      ip: null,
+      maxCurrentA: null,
+      modulesExtra: null,
+      reserveNotes: [],
     });
     s.run(
       updateEnclosure({

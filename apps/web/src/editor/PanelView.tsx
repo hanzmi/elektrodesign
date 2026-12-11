@@ -10,6 +10,7 @@ import {
 } from '@ed/core';
 import {
   type LayoutIssue,
+  acceptPanelReview,
   addPanelDevice,
   defaultModules,
   layoutPanel,
@@ -24,13 +25,18 @@ import {
   type TerminalGroup,
   panelWiring,
 } from '@ed/electrical';
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PanelSub, useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { CircuitTableView, PanelSchema, useCircuitRows } from './PanelDiagram';
 
 const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits'];
+
+/** Průvodce importem z PDF se načítá líně (pdf.js až při otevření). */
+const PanelImportDialog = lazy(() =>
+  import('../import/PanelImportDialog').then((m) => ({ default: m.PanelImportDialog })),
+);
 
 /** Měřítko čelního pohledu: px na modul (17,5 mm) a výška řady. */
 const MOD = 36;
@@ -73,6 +79,7 @@ export function PanelView() {
     [p, panel, circuitRows],
   );
   const setSub = useProjectStore((s) => s.setPanelSub);
+  const [importOpen, setImportOpen] = useState(false);
 
   if (!panel)
     return (
@@ -93,6 +100,7 @@ export function PanelView() {
     (d) => d.panelId !== panel.id && (d.kind === 'breaker' || d.kind === 'rcbo'),
   );
   const sel = selected ? p.panelDevices[selected] : undefined;
+  const pending = devices.filter((d) => d.review === 'pending');
 
   return (
     <div className="panel-view" data-testid="panel-view">
@@ -121,6 +129,25 @@ export function PanelView() {
             {t('panelView.layoutReset')}
           </button>
         </div>
+        <button data-testid="panel-import-open" onClick={() => setImportOpen(true)}>
+          {t('panelImport.open')}
+        </button>
+        {importOpen && (
+          <Suspense fallback={null}>
+            <PanelImportDialog panelId={panel.id} onClose={() => setImportOpen(false)} />
+          </Suspense>
+        )}
+        {pending.length > 0 && (
+          <div className="panel-review" data-testid="panel-review">
+            <span>{t('panelImport.pending', { count: pending.length })}</span>
+            <button
+              data-testid="panel-review-accept-all"
+              onClick={() => dispatch(acceptPanelReview({ panelId: panel.id }))}
+            >
+              {t('panelImport.acceptAll')}
+            </button>
+          </div>
+        )}
         {sel && sel.panelId === panel.id && <DeviceDetail pd={sel} />}
         {selected === INCOMING && (
           <fieldset data-testid="incoming-detail">
@@ -661,7 +688,8 @@ function Front(props: {
             data-label={pd.label}
             data-row={pd.slot!.row}
             data-index={pd.slot!.index}
-            className={`pf-dev ${props.selected === pd.id ? 'selected' : ''} ${pd.slot!.manual ? 'manual' : ''}`}
+            data-review={pd.review ?? undefined}
+            className={`pf-dev ${props.selected === pd.id ? 'selected' : ''} ${pd.slot!.manual ? 'manual' : ''} ${pd.review === 'pending' ? 'pending' : ''}`}
             transform={`translate(${x} ${y})`}
             onPointerDown={(ev) => {
               props.onSelect(pd.id);
@@ -1110,6 +1138,48 @@ function DeviceDetail(props: { pd: PanelDevice }) {
         <button data-testid="pd-unpin" onClick={() => dispatch(unpinPanelDevice({ id: pd.id }))}>
           {t('panelView.unpin')}
         </button>
+      )}
+      <TextField
+        label={t('panelView.description')}
+        value={pd.description ?? ''}
+        testId="pd-description"
+        onCommit={(v) => dispatch(updatePanelDevice({ id: pd.id, description: v.trim() || null }))}
+      />
+      {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
+        <>
+          <OptionalNumberField
+            label={t('panelView.breakingKa')}
+            value={pd.breakingKa}
+            onCommit={(v) => dispatch(updatePanelDevice({ id: pd.id, breakingKa: v }))}
+          />
+          <TextField
+            label={t('panelView.feederCable')}
+            value={pd.feederCable ?? ''}
+            testId="pd-feeder-cable"
+            onCommit={(v) =>
+              dispatch(updatePanelDevice({ id: pd.id, feederCable: v.trim() || null }))
+            }
+          />
+        </>
+      )}
+      <TextField
+        label={t('panelView.note')}
+        value={pd.note ?? ''}
+        onCommit={(v) => dispatch(updatePanelDevice({ id: pd.id, note: v.trim() || null }))}
+      />
+      {pd.review === 'pending' && (
+        <div className="panel-review" data-testid="pd-review">
+          <span className="meta">
+            {t('panelImport.fromDrawing')}
+            {pd.reason && ` · ${pd.reason}`}
+          </span>
+          <button
+            data-testid="pd-review-accept"
+            onClick={() => dispatch(acceptPanelReview({ panelId: pd.panelId, ids: [pd.id] }))}
+          >
+            {t('panelImport.accept')}
+          </button>
+        </div>
       )}
     </fieldset>
   );

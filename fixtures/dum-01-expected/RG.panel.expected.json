@@ -2,7 +2,10 @@
   "$schema": "../schemas/panel.expected.schema.json",
   "fixture": "dum-01",
   "verified": false,
-  "todo": ["Ověřit proti výkresu; vytaženo z textové vrstvy PDF."],
+  "todo": [
+    "Ověřit proti výkresu; vytaženo z textové vrstvy PDF.",
+    "Vývod 11 je ve výkresu chybně označen FA10 (duplicita, výkres 1.NP odkazuje na RG/FA11); hlásí to issues.expected.json, ve výkresu taková poznámka není."
+  ],
   "source": {
     "file": "d.2_ZSE_06_Rozvadec_RG.pdf",
     "sha256": "718d512a578da4cdb8b5d932e8e4e928e6d6796c3c46e26dfba6a8afc54e0fb3",
@@ -134,8 +137,7 @@
         "description": "OSVĚTLENÍ GARÁŽ VENKOVNÍ",
         "breaker": { "curve": "B", "ratedA": 10, "poles": "1+N" },
         "rcd": { "integrated": true, "residualMa": 30, "type": "A" },
-        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 1.5 },
-        "note": "Ve výkresu chybně označeno FA10 (duplicita); výkres 1.NP odkazuje na RG/FA11."
+        "cable": { "type": "CYKY-J", "cores": 3, "crossSectionMm2": 1.5 }
       },
       {
         "number": null,

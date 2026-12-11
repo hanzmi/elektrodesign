@@ -3,9 +3,11 @@
   "fixture": "dum-01",
   "verified": false,
   "todo": [
-    "Doplnit všechny vývody 1–45 s jističi a kabely a přiřazení vývodů pod FI1–FI04 (zatím jen kontrolní podmnožina, match=contains).",
-    "Doplnit rozměry, krytí a max. proud skříně z poznámek výkresu.",
-    "Ověřit popisy vývodů FARG a FAFVE (popisky ve výkresu leží mezi sloupci, strojově nejednoznačné)."
+    "Doplnit všechny vývody 1–45 s jističi a kabely (zatím jen kontrolní podmnožina, match=contains).",
+    "Síť: výkres uvádí „3+NPE~50Hz, 230/400V, TN-C-S (TN-S)“ – přívod TN-C-S, za rozdělením PEN TN-S.",
+    "FI1 (typ B) je v sérii s vývodem 2 (tepelné čerpadlo), bez vlastní sběrnice.",
+    "Rezerva Loxone: řádek v poznámkách skříně + „min. 150 TE MOD“ velkým písmem ve výkresu skříně.",
+    "Popisy FARG a FAFVE: svislý popis vlevo u sloupce vývodu (stejně jako u číslovaných vývodů)."
   ],
   "source": {
     "file": "d.2_ZSE_05_Rozvadec_RP.pdf",
@@ -19,7 +21,7 @@
       "output": null,
       "cable": "CYKY-J 5x10"
     },
-    "network": null,
+    "network": "TN-C-S",
     "enclosure": {
       "manufacturer": "Hager",
       "type": "FW736FT",
@@ -27,16 +29,16 @@
       "modulesMin": 252,
       "modulesExtra": null,
       "dimensionsMm": [1220, 766, 110],
-      "ip": null,
-      "maxCurrentA": null,
-      "reserveNotes": ["Prostorová rezerva pro systém Loxone min. 150 TE"]
+      "ip": "IP40/20B",
+      "maxCurrentA": 63,
+      "reserveNotes": ["PROSTOROVÁ REZERVA PRO SYSTÉM LOXONE min. 150 TE"]
     },
     "mainSwitch": {
       "designation": "QA1",
       "poles": 3,
       "ratedA": 63
     },
-    "spd": null
+    "spd": { "type": "I+II" }
   },
   "rcds": {
     "match": "contains",
@@ -47,7 +49,7 @@
         "poles": 4,
         "residualMa": 30,
         "type": "B",
-        "outputs": []
+        "outputs": ["2"]
       },
       {
         "designation": "FI02",
@@ -55,7 +57,7 @@
         "poles": 4,
         "residualMa": 30,
         "type": "A",
-        "outputs": []
+        "outputs": ["20", "21", "22", "23", "24", "25"]
       },
       {
         "designation": "FI03",
@@ -63,7 +65,7 @@
         "poles": 4,
         "residualMa": 30,
         "type": "A",
-        "outputs": []
+        "outputs": ["26", "27", "28", "29", "30", "31"]
       },
       {
         "designation": "FI04",
@@ -71,7 +73,7 @@
         "poles": 4,
         "residualMa": 30,
         "type": "A",
-        "outputs": []
+        "outputs": ["32", "33", "34", "35", "36", "37"]
       }
     ]
   },
@@ -81,7 +83,7 @@
       {
         "number": null,
         "designation": "FARG",
-        "description": null,
+        "description": "ROZVADĚČ GARÁŽ",
         "kind": "feeder",
         "breaker": {
           "curve": "B",
@@ -99,7 +101,7 @@
       {
         "number": null,
         "designation": "FAFVE",
-        "description": null,
+        "description": "ROZVADĚČ FVE",
         "kind": "feeder",
         "breaker": {
           "curve": "B",

@@ -102,6 +102,11 @@ export const EMPTY_ENCLOSURE: PanelEnclosure = {
   reservePct: null,
   manufacturer: null,
   type: null,
+  dimensionsMm: null,
+  ip: null,
+  maxCurrentA: null,
+  modulesExtra: null,
+  reserveNotes: [],
 };
 
 export const createPanel = defineCommand<{
@@ -192,6 +197,10 @@ export interface PanelDeviceFields {
   busCurrentMa?: number | null;
   /** Šířka v modulech (TE); null = výchozí podle druhu a pólů. */
   modules?: number | null;
+  description?: string | null;
+  breakingKa?: number | null;
+  feederCable?: string | null;
+  note?: string | null;
 }
 
 function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void {
@@ -205,7 +214,7 @@ function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void
     throw new CommandError(`${t.label} není jistič.`);
 }
 
-function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields): void {
+export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields): void {
   let f = f0;
   const nn = (v: number | null | undefined, name: string) => {
     if (v !== undefined && v !== null && !(v > 0))
@@ -215,6 +224,7 @@ function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields): void 
   nn(f.residualMa, 'Reziduální proud');
   nn(f.busCurrentMa, 'Odběr ze sběrnice');
   nn(f.modules, 'Šířka v modulech');
+  nn(f.breakingKa, 'Vypínací schopnost');
   if (f.poles !== undefined && f.poles !== null && !(Number.isInteger(f.poles) && f.poles > 0))
     throw new CommandError('Počet pólů musí být kladné celé číslo.');
   if (f.phases !== undefined && f.phases !== null) {
@@ -282,13 +292,20 @@ export const addPanelDevice = defineCommand<
     busCurrentMa: null,
     modules: null,
     slot: null,
+    description: null,
+    breakingKa: null,
+    feederCable: null,
+    note: null,
+    confidence: null,
+    reason: null,
+    review: null,
   };
   applyFields(d, d.panelDevices[id]!, fields);
   if (place) placeOnFreeSlot(d, id);
 });
 
 /** Poloha nového přístroje: první volné místo ve skříni (nezadaná → náhledová velikost). */
-function placeOnFreeSlot(d: Draft<Project>, id: Id) {
+export function placeOnFreeSlot(d: Draft<Project>, id: Id) {
   const pd = d.panelDevices[id]!;
   const e = d.panels[pd.panelId]!.enclosure;
   const preview =

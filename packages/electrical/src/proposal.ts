@@ -401,6 +401,13 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       phases: null,
       modules: null,
       slot: null,
+      description: null,
+      breakingKa: null,
+      feederCable: null,
+      note: null,
+      confidence: null,
+      reason: null,
+      review: null,
     };
     newDevices.push(pd);
     return pd;

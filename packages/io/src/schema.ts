@@ -208,6 +208,13 @@ export const panelSchema = z.strictObject({
     reservePct: z.number().min(0).max(100).nullable(),
     manufacturer: z.string().nullable(),
     type: z.string().nullable(),
+    dimensionsMm: z
+      .tuple([z.number().positive(), z.number().positive(), z.number().positive()])
+      .nullable(),
+    ip: z.string().nullable(),
+    maxCurrentA: z.number().positive().nullable(),
+    modulesExtra: count,
+    reserveNotes: z.array(z.string()),
   }),
 });
 
@@ -215,6 +222,7 @@ const positive = z.number().positive().nullable();
 
 export const panelDeviceSchema = z.strictObject({
   ...entity,
+  ...provenance,
   panelId: id,
   label: z.string(),
   kind: z.enum(PANEL_DEVICE_KINDS),
@@ -237,6 +245,10 @@ export const panelDeviceSchema = z.strictObject({
       manual: z.boolean(),
     })
     .nullable(),
+  description: z.string().nullable(),
+  breakingKa: positive,
+  feederCable: z.string().nullable(),
+  note: z.string().nullable(),
 });
 
 const channel = z.number().int().positive();

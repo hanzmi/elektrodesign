@@ -409,6 +409,13 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       phases: null,
       modules: null,
       slot: null,
+      description: null,
+      breakingKa: null,
+      feederCable: null,
+      note: null,
+      confidence: null,
+      reason: null,
+      review: null,
     };
     return {
       ...p,
@@ -428,6 +435,11 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
             reservePct: null,
             manufacturer: null,
             type: null,
+            dimensionsMm: null,
+            ip: null,
+            maxCurrentA: null,
+            modulesExtra: null,
+            reserveNotes: [],
           },
         },
       },
@@ -1088,6 +1100,57 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     expect(devices).toHaveLength(2);
     for (const d of devices) expect(d).toMatchObject({ modules: null, slot: null });
     // údaje přístrojů zůstanou
+    expect(devices.find((d) => d.kind === 'breaker')).toMatchObject({
+      label: 'FA01',
+      ratedCurrentA: 16,
+    });
+  });
+  it('migruje fixture verze 14 na verzi 15: přístroje dostanou údaje z výkresu, skříň rozměry a krytí', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v14-panel.project.json', import.meta.url),
+    );
+    const v14 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v14.schemaVersion).toBe(14);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 14,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v14)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(14);
+    const [panel] = Object.values(loaded.project.panels);
+    expect(panel!.enclosure).toEqual({
+      rows: null,
+      modulesPerRow: null,
+      mounting: null,
+      reservePct: 20,
+      manufacturer: null,
+      type: null,
+      dimensionsMm: null,
+      ip: null,
+      maxCurrentA: null,
+      modulesExtra: null,
+      reserveNotes: [],
+    });
+    const devices = Object.values(loaded.project.panelDevices);
+    expect(devices).toHaveLength(2);
+    for (const d of devices)
+      expect(d).toMatchObject({
+        description: null,
+        breakingKa: null,
+        feederCable: null,
+        note: null,
+        confidence: null,
+        reason: null,
+        review: null,
+      });
     expect(devices.find((d) => d.kind === 'breaker')).toMatchObject({
       label: 'FA01',
       ratedCurrentA: 16,
