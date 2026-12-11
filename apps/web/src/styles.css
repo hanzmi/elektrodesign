@@ -1842,56 +1842,40 @@ button.linklike.ctl {
   border-bottom-color: var(--colorBrandForeground1, #0f6cbd);
   font-weight: 600;
 }
+.panel-sld-actions {
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
 .panel-sld {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+}
+.panel-sld svg {
   display: block;
-  background: #fff;
+  max-width: 100%;
+  height: auto;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
 }
-.sld-bus {
-  stroke: #0f172a;
-  stroke-width: 4;
+.panel-sld .sld-column {
+  fill: transparent;
+  pointer-events: none;
 }
-.sld-wire {
-  stroke: #0f172a;
-  stroke-width: 1.5;
-  fill: none;
-}
-.sld-sym {
-  cursor: pointer;
-}
-.sld-sym path,
-.sld-sym line,
-.sld-sym rect:not(.sld-hit),
-.sld-sym ellipse,
-.sld-out path {
-  stroke: #0f172a;
-  stroke-width: 1.5;
-  fill: #fff;
-}
-.sld-sym .sld-hit {
+.panel-sld .sld-hit {
   fill: transparent;
   stroke: none;
+  cursor: pointer;
 }
-.sld-sym.selected .sld-hit {
-  fill: #dbeafe;
+.panel-sld .sld-hit:hover {
+  fill: rgba(37, 99, 235, 0.08);
+}
+.panel-sld .sld-hit.selected {
+  fill: rgba(37, 99, 235, 0.16);
   stroke: #2563eb;
-}
-.sld-label,
-.sld-meta,
-.sld-in {
-  font-size: 11px;
-  fill: #0f172a;
-}
-.sld-label {
-  font-weight: 600;
-}
-.sld-meta {
-  fill: #475569;
-}
-.sld-in {
-  text-anchor: middle;
-  font-size: 9px;
+  stroke-width: 0.3;
 }
 .circuit-table {
   border-collapse: collapse;

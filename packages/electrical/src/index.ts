@@ -14,7 +14,7 @@ export * from './panel/layout';
 export * from './panel/commands';
 export * from './panel/import';
 export * from './panel/circuits';
-export * from './panel/single-line';
+export * from './panel/drawing';
 export * from './findings';
 export * from './circuit-labels';
 export * from './panel/wiring';

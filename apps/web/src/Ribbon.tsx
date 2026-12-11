@@ -12,6 +12,7 @@ import {
   ArrowUploadRegular,
   DocumentAddRegular,
   DocumentArrowUpRegular,
+  DocumentPdfRegular,
   DoorRegular,
   DrawShapeRegular,
   FolderOpenRegular,
@@ -309,6 +310,7 @@ export interface FileActions {
   onOpen: () => void;
   onSave: () => void;
   onBom: () => void;
+  onSchemas: () => void;
 }
 
 /**
@@ -386,6 +388,12 @@ export function Ribbon(props: { file: FileActions }) {
                 label={t('action.exportBom')}
                 onClick={props.file.onBom}
                 testId="export-bom"
+              />
+              <Big
+                icon={<DocumentPdfRegular />}
+                label={t('panelDrawing.exportAll')}
+                onClick={props.file.onSchemas}
+                testId="export-schemas"
               />
             </Group>
             <Divider vertical className="ribbon-sep" />
