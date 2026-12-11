@@ -643,6 +643,18 @@
     "sub_schema": "Schéma",
     "sub_circuits": "Obvody"
   },
+  "help": {
+    "title": "Nápověda",
+    "normsTitle": "Normy pro elektro rozvody",
+    "close": "Zavřít nápovědu",
+    "search": "Hledat normu, oblast nebo téma (např. koupelny, KNX, souběh)",
+    "priority": "Nejdůležitější normy pro rodinný dům",
+    "noMatch": "Nic nenalezeno.",
+    "rules": "Kontroly v aplikaci:",
+    "practice": "Co řeší v praxi",
+    "verify": "Kde ověřit platnost",
+    "checklist": "Při ověřování sledujte:"
+  },
   "findings": {
     "title": "Kontroly",
     "close": "Zavřít kontroly",

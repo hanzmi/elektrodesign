@@ -1,0 +1,720 @@
+{
+  "title": "Přehled českých norem pro elektroinstalace, slaboproud, Ethernet a KNX",
+  "disclaimer": "Přehled hlavních a souvisejících norem pro rodinný dům, nikoli právně garantovaný úplný seznam platných ČSN. Některé normy mají desítky částí. Před použitím ověřte označení, edici, účinnost, změny a opravy v katalogu ČAS. ČSN nejsou automaticky právně závazné; závaznost může plynout z právních předpisů, smlouvy nebo okolností.",
+  "verifyAt": [
+    {
+      "label": "ČSN online (ČAS)",
+      "url": "https://csnonline.agentura-cas.cz/"
+    },
+    {
+      "label": "Seznam ČSN (ČAS)",
+      "url": "https://seznamcsn.agentura-cas.cz/"
+    }
+  ],
+  "checklist": [
+    "Přesné označení normy",
+    "Číslo edice",
+    "Datum účinnosti",
+    "Datum ukončení platnosti",
+    "Vydané změny a opravy",
+    "Souběžné období s novější edicí"
+  ],
+  "groups": [
+    {
+      "id": "power",
+      "title": "Silnoproudé elektroinstalace 230/400 V",
+      "norms": [
+        {
+          "code": "ČSN 33 2130 ed. 4",
+          "area": "Vnitřní elektrické rozvody",
+          "scope": "Návrh a provedení rozvodů v budovách, zásuvky, osvětlení, obvody"
+        },
+        {
+          "code": "ČSN 33 2000-1",
+          "area": "Základní hlediska",
+          "scope": "Základní principy návrhu elektrických instalací"
+        },
+        {
+          "code": "ČSN 33 2000-4-41 ed. 3",
+          "area": "Ochrana před úrazem",
+          "scope": "Ochrana před úrazem elektrickým proudem"
+        },
+        {
+          "code": "ČSN 33 2000-4-42",
+          "area": "Tepelné účinky",
+          "scope": "Ochrana před požárem a tepelnými účinky"
+        },
+        {
+          "code": "ČSN 33 2000-4-43",
+          "area": "Nadproudy",
+          "scope": "Ochrana vedení před přetížením a zkratem"
+        },
+        {
+          "code": "ČSN 33 2000-4-44",
+          "area": "Přepětí a rušení",
+          "scope": "Ochrana před napěťovým a elektromagnetickým rušením"
+        },
+        {
+          "code": "ČSN 33 2000-5-51",
+          "area": "Výběr zařízení",
+          "scope": "Volba elektrických zařízení podle vnějších vlivů"
+        },
+        {
+          "code": "ČSN 33 2000-5-52",
+          "area": "Elektrická vedení",
+          "scope": "Návrh a instalace kabelových vedení"
+        },
+        {
+          "code": "ČSN 33 2000-5-53",
+          "area": "Spínací a řídicí přístroje",
+          "scope": "Jištění, spínání a řízení"
+        },
+        {
+          "code": "ČSN 33 2000-5-54",
+          "area": "Uzemnění",
+          "scope": "Ochranné vodiče, pospojování a uzemnění"
+        },
+        {
+          "code": "ČSN 33 2000-5-56",
+          "area": "Bezpečnostní zařízení",
+          "scope": "Napájení bezpečnostních zařízení"
+        },
+        {
+          "code": "ČSN 33 2000-6",
+          "area": "Revize",
+          "scope": "Výchozí a pravidelné revize"
+        }
+      ],
+      "notes": [
+        "ČSN 33 2130 ed. 4 platí od 1. 1. 2025 a nahradila edici 3; řeší i rozvody elektronických komunikací, obnovitelné zdroje a přípravu pro elektromobilitu. V dubnu 2025 vyšla oprava 1."
+      ]
+    },
+    {
+      "id": "special",
+      "title": "Specifické prostory a zařízení",
+      "norms": [
+        {
+          "code": "ČSN 33 2000-7-701",
+          "area": "Koupelny a prostory se sprchou"
+        },
+        {
+          "code": "ČSN 33 2000-7-702",
+          "area": "Bazény a fontány"
+        },
+        {
+          "code": "ČSN 33 2000-7-703",
+          "area": "Sauny"
+        },
+        {
+          "code": "ČSN 33 2000-7-704",
+          "area": "Staveniště"
+        },
+        {
+          "code": "ČSN 33 2000-7-705",
+          "area": "Zemědělské a zahradnické provozy"
+        },
+        {
+          "code": "ČSN 33 2000-7-706",
+          "area": "Omezené vodivé prostory"
+        },
+        {
+          "code": "ČSN 33 2000-7-708",
+          "area": "Kempy a karavany"
+        },
+        {
+          "code": "ČSN 33 2000-7-712",
+          "area": "Fotovoltaické systémy"
+        },
+        {
+          "code": "ČSN 33 2000-7-722",
+          "area": "Napájení elektrických vozidel"
+        },
+        {
+          "code": "ČSN 33 2000-7-753",
+          "area": "Elektrické vytápění podlah a stropů"
+        }
+      ],
+      "notes": [
+        "Pro rodinný dům jsou podstatné hlavně 7-701 (koupelny), 7-712 (fotovoltaika), 7-722 (wallbox) a 7-753 (elektrické podlahové vytápění)."
+      ]
+    },
+    {
+      "id": "routes",
+      "title": "Kabelové trasy a ukládání vedení",
+      "norms": [
+        {
+          "code": "ČSN 33 2000-5-52",
+          "area": "Výběr a stavba elektrických vedení",
+          "scope": "Způsoby uložení, dimenzování a ochrana vedení"
+        },
+        {
+          "code": "ČSN 33 2130 ed. 4",
+          "area": "Vnitřní rozvody",
+          "scope": "Instalační zóny a vedení v budovách"
+        },
+        {
+          "code": "ČSN EN 50174-2",
+          "area": "Instalace datové kabeláže",
+          "scope": "Souběhy a oddělení datových a silových kabelů"
+        },
+        {
+          "code": "ČSN EN 50174-3",
+          "area": "Venkovní kabelové trasy",
+          "scope": "Vedení mimo budovy"
+        },
+        {
+          "code": "ČSN EN 61386",
+          "area": "Trubkové systémy",
+          "scope": "Požadavky na elektroinstalační trubky"
+        },
+        {
+          "code": "ČSN EN 50085",
+          "area": "Elektroinstalační kanály",
+          "scope": "Kabelové kanály a lišty"
+        },
+        {
+          "code": "ČSN EN 61537",
+          "area": "Kabelové žlaby a rošty",
+          "scope": "Nosné systémy pro kabelová vedení"
+        },
+        {
+          "code": "ČSN EN 50575",
+          "area": "Kabely ve stavbách",
+          "scope": "Reakce kabelů na oheň"
+        }
+      ],
+      "practice": [
+        "Souběh silových a datových kabelů (CYKY a UTP)",
+        "Souběh silových kabelů a KNX TP",
+        "Společné instalační kanály",
+        "Křížení kabelů",
+        "Kabelové prostupy stěnami",
+        "Požární vlastnosti kabelů",
+        "Vedení kabelů v podlahách a stropech",
+        "Ochrana kabelů před mechanickým poškozením"
+      ],
+      "notes": [
+        "Nelze obecně tvrdit pevnou vzdálenost mezi silnoproudem a Ethernetem (např. 20 cm). Požadované oddělení závisí na provedení kabelů, stínění, typu trasy, přepážkách a dalších podmínkách (ČSN EN 50174-2 ed. 3)."
+      ]
+    },
+    {
+      "id": "ethernet",
+      "title": "Ethernet a strukturovaná kabeláž",
+      "norms": [
+        {
+          "code": "ČSN EN 50173-1",
+          "area": "Obecné požadavky na strukturovanou kabeláž"
+        },
+        {
+          "code": "ČSN EN 50173-2",
+          "area": "Kancelářské prostory"
+        },
+        {
+          "code": "ČSN EN 50173-3",
+          "area": "Průmyslové prostory"
+        },
+        {
+          "code": "ČSN EN 50173-4",
+          "area": "Obytné prostory",
+          "scope": "Struktura a požadavky na kabeláž obytných budov – nejdůležitější pro rodinný dům"
+        },
+        {
+          "code": "ČSN EN 50173-5",
+          "area": "Datová centra"
+        },
+        {
+          "code": "ČSN EN 50173-6",
+          "area": "Distribuované služby v budovách"
+        },
+        {
+          "code": "ČSN EN 50173-20",
+          "area": "Alternativní kabelážní konfigurace"
+        },
+        {
+          "code": "ČSN EN 50174-1",
+          "area": "Specifikace instalace a zabezpečení kvality"
+        },
+        {
+          "code": "ČSN EN 50174-2",
+          "area": "Instalace kabeláže uvnitř budov"
+        },
+        {
+          "code": "ČSN EN 50174-3",
+          "area": "Instalace kabeláže mimo budovy"
+        },
+        {
+          "code": "ČSN EN 50346",
+          "area": "Zkoušení instalovaných kabelových rozvodů"
+        },
+        {
+          "code": "ČSN EN 50310",
+          "area": "Pospojování telekomunikačních systémů"
+        },
+        {
+          "code": "ČSN EN 61935-1",
+          "area": "Zkoušení symetrické komunikační kabeláže"
+        },
+        {
+          "code": "ČSN EN 50288",
+          "area": "Víceprvkové metalické komunikační kabely"
+        },
+        {
+          "code": "ČSN EN 61156",
+          "area": "Vícežilové a symetrické párové kabely pro digitální komunikaci"
+        },
+        {
+          "code": "ČSN EN 60603-7",
+          "area": "Konektory používané v datových sítích"
+        },
+        {
+          "code": "ČSN EN IEC 61280-4-1",
+          "area": "Měření mnohovidových optických tras"
+        },
+        {
+          "code": "ČSN EN 61280-4-2",
+          "area": "Měření jednovidových optických tras"
+        }
+      ],
+      "practice": [
+        "Kabely Cat6 a Cat6A",
+        "Datové zásuvky a patch panely",
+        "Datové rozvaděče",
+        "Wi-Fi přístupové body",
+        "IP kamery a PoE zařízení",
+        "Optické kabely"
+      ]
+    },
+    {
+      "id": "knx",
+      "title": "KNX a automatizace budov (HBES)",
+      "norms": [
+        {
+          "code": "ČSN EN 50090-2",
+          "area": "Přehled systému"
+        },
+        {
+          "code": "ČSN EN 50090-3",
+          "area": "Aplikační aspekty"
+        },
+        {
+          "code": "ČSN EN 50090-4",
+          "area": "Komunikační vrstvy"
+        },
+        {
+          "code": "ČSN EN 50090-5",
+          "area": "Přenosová média"
+        },
+        {
+          "code": "ČSN EN 50090-6",
+          "area": "Rozhraní"
+        },
+        {
+          "code": "ČSN EN 50090-7",
+          "area": "Správa systému"
+        },
+        {
+          "code": "ČSN EN 50090-8",
+          "area": "Posuzování shody"
+        },
+        {
+          "code": "ČSN EN 50090-9",
+          "area": "Instalační požadavky"
+        },
+        {
+          "code": "ČSN EN 50491-1",
+          "area": "Obecné požadavky"
+        },
+        {
+          "code": "ČSN EN 50491-2",
+          "area": "Podmínky prostředí"
+        },
+        {
+          "code": "ČSN EN 50491-3",
+          "area": "Elektrická bezpečnost"
+        },
+        {
+          "code": "ČSN EN 50491-5",
+          "area": "Elektromagnetická kompatibilita"
+        },
+        {
+          "code": "ČSN EN 50491-6-1",
+          "area": "Instalace a plánování HBES",
+          "scope": "Přímo řeší plánování a instalaci systémů automatizace budov"
+        },
+        {
+          "code": "ČSN EN 50491-12",
+          "area": "Energetické řízení a inteligentní sítě"
+        },
+        {
+          "code": "ČSN EN IEC 63044",
+          "area": "Bezpečnost a další požadavky na automatizaci",
+          "scope": "Část požadavků přesunuta sem, např. ČSN EN 50491-4-1 nahrazena ČSN EN IEC 63044-4"
+        }
+      ],
+      "practice": [
+        "Vedení KNX TP kabelu",
+        "Souběh KNX s kabely 230 V",
+        "Oddělení obvodů SELV a síťového napětí",
+        "Instalace KNX aktorů v rozvaděči",
+        "Topologie sběrnice",
+        "Napájení jednotlivých KNX linií",
+        "Elektromagnetická kompatibilita",
+        "Bezpečnost zařízení a instalace"
+      ],
+      "notes": [
+        "Části souboru ČSN EN 50090 jsou tematický přehled – ne všechny historické části musí platit; ověřte konkrétní platnou část.",
+        "Vedle ČSN je nutné respektovat instalační dokumentaci konkrétních KNX zařízení."
+      ]
+    },
+    {
+      "id": "lowvoltage",
+      "title": "Slaboproudé systémy",
+      "norms": [
+        {
+          "code": "ČSN EN 62676-1",
+          "area": "Kamerové systémy – obecné požadavky"
+        },
+        {
+          "code": "ČSN EN 62676-2",
+          "area": "Kamerové systémy – protokoly přenosu obrazu"
+        },
+        {
+          "code": "ČSN EN 62676-3",
+          "area": "Kamerové systémy – analogové a digitální video rozhraní"
+        },
+        {
+          "code": "ČSN EN 62676-4",
+          "area": "Kamerové systémy – pokyny pro aplikaci"
+        },
+        {
+          "code": "ČSN EN 60839-11-1",
+          "area": "Přístupové systémy – systémové požadavky"
+        },
+        {
+          "code": "ČSN EN 60839-11-2",
+          "area": "Přístupové systémy – pokyny pro aplikaci"
+        },
+        {
+          "code": "ČSN EN 50131-1",
+          "area": "Zabezpečovací systémy – systémové požadavky"
+        },
+        {
+          "code": "ČSN EN 50131-2",
+          "area": "Zabezpečovací systémy – detektory"
+        },
+        {
+          "code": "ČSN EN 50131-3",
+          "area": "Zabezpečovací systémy – ústředny a signalizační zařízení"
+        },
+        {
+          "code": "ČSN EN 50131-4",
+          "area": "Zabezpečovací systémy – výstražná zařízení"
+        },
+        {
+          "code": "ČSN EN 50131-5-3",
+          "area": "Zabezpečovací systémy – bezdrátové propojení"
+        },
+        {
+          "code": "ČSN EN 50131-6",
+          "area": "Zabezpečovací systémy – napájecí zdroje"
+        },
+        {
+          "code": "ČSN EN 50136",
+          "area": "Poplachové přenosové systémy"
+        },
+        {
+          "code": "ČSN CLC/TS 50131-7",
+          "area": "Zabezpečovací systémy – pokyny pro aplikaci"
+        },
+        {
+          "code": "ČSN EN 54",
+          "area": "Elektrická požární signalizace"
+        },
+        {
+          "code": "ČSN 34 2710",
+          "area": "Elektrická požární signalizace – projektování, montáž a údržba"
+        }
+      ],
+      "notes": [
+        "U IP kamer se zároveň uplatňují normy pro strukturovanou kabeláž a napájení.",
+        "Požadavky na požární signalizaci závisí na charakteru objektu a požárně bezpečnostním řešení."
+      ]
+    },
+    {
+      "id": "panels",
+      "title": "Rozvaděče, racky a napájecí zdroje",
+      "norms": [
+        {
+          "code": "ČSN EN IEC 61439-1",
+          "area": "Rozvaděče nn – obecná pravidla"
+        },
+        {
+          "code": "ČSN EN IEC 61439-2",
+          "area": "Výkonové rozvaděče"
+        },
+        {
+          "code": "ČSN EN 61439-3",
+          "area": "Rozvodnice určené k obsluze laiky"
+        },
+        {
+          "code": "ČSN EN 61439-4",
+          "area": "Staveništní rozvaděče"
+        },
+        {
+          "code": "ČSN EN 61439-6",
+          "area": "Přípojnicové rozvody"
+        },
+        {
+          "code": "ČSN EN 60670",
+          "area": "Krabice a kryty pro elektrická příslušenství"
+        },
+        {
+          "code": "ČSN EN 60529",
+          "area": "Stupně ochrany krytem (IP)"
+        },
+        {
+          "code": "ČSN EN 50174",
+          "area": "Instalace kabeláže (datové rozvaděče)"
+        },
+        {
+          "code": "ČSN EN 50310",
+          "area": "Uzemnění a pospojování telekomunikačních systémů"
+        },
+        {
+          "code": "ČSN EN 60297",
+          "area": "Mechanické konstrukce řady 482,6 mm (19\")"
+        },
+        {
+          "code": "ČSN EN IEC 62368-1",
+          "area": "Bezpečnost audio/video a ICT zařízení"
+        },
+        {
+          "code": "ČSN EN IEC 61558",
+          "area": "Bezpečnost transformátorů a napájecích zdrojů"
+        },
+        {
+          "code": "ČSN EN IEC 62040",
+          "area": "Systémy nepřerušovaného napájení (UPS)"
+        }
+      ]
+    },
+    {
+      "id": "earthing",
+      "title": "Uzemnění, přepětí a ochrana před bleskem",
+      "norms": [
+        {
+          "code": "ČSN 33 2000-5-54",
+          "area": "Uzemnění a ochranné vodiče"
+        },
+        {
+          "code": "ČSN 33 2000-4-443",
+          "area": "Ochrana před přechodným přepětím"
+        },
+        {
+          "code": "ČSN 33 2000-5-534",
+          "area": "Výběr a instalace přepěťových ochran"
+        },
+        {
+          "code": "ČSN EN 61643-11",
+          "area": "Přepěťové ochrany pro nízkonapěťové systémy"
+        },
+        {
+          "code": "ČSN EN 61643-21",
+          "area": "Přepěťové ochrany pro telekomunikační a signalizační sítě"
+        },
+        {
+          "code": "ČSN EN IEC 62305-1",
+          "area": "Ochrana před bleskem – obecné principy"
+        },
+        {
+          "code": "ČSN EN IEC 62305-2",
+          "area": "Ochrana před bleskem – management rizik"
+        },
+        {
+          "code": "ČSN EN 62305-3",
+          "area": "Ochrana stavby a osob"
+        },
+        {
+          "code": "ČSN EN 62305-4",
+          "area": "Ochrana elektrických a elektronických systémů"
+        }
+      ],
+      "notes": [
+        "V roce 2025 vyšla ČSN EN IEC 62305-1 ed. 3; edice 2 se smí používat souběžně do 31. 10. 2027.",
+        "Kromě přepěťové ochrany silového přívodu řešte podle návrhu i ochranu datových a signalizačních vedení (Ethernet, kamery, KNX)."
+      ]
+    },
+    {
+      "id": "led",
+      "title": "LED osvětlení a rozvody 24 V",
+      "norms": [
+        {
+          "code": "ČSN EN IEC 60598-1",
+          "area": "Svítidla – obecné požadavky"
+        },
+        {
+          "code": "ČSN EN IEC 60598-2",
+          "area": "Svítidla – zvláštní požadavky"
+        },
+        {
+          "code": "ČSN EN IEC 61347",
+          "area": "Ovládací zařízení světelných zdrojů"
+        },
+        {
+          "code": "ČSN EN IEC 62384",
+          "area": "Elektronická ovládací zařízení pro LED"
+        },
+        {
+          "code": "ČSN EN IEC 62031",
+          "area": "LED moduly pro všeobecné osvětlení"
+        },
+        {
+          "code": "ČSN EN 12464-1",
+          "area": "Osvětlení vnitřních pracovních prostorů"
+        },
+        {
+          "code": "ČSN 33 2000-4-41",
+          "area": "Elektrická bezpečnost včetně SELV a PELV"
+        },
+        {
+          "code": "ČSN 33 2000-5-52",
+          "area": "Dimenzování a ukládání vedení"
+        }
+      ],
+      "practice": [
+        "Průřezy kabelů",
+        "Úbytky napětí",
+        "Jištění jednotlivých větví",
+        "Umístění napájecích zdrojů",
+        "Tepelné podmínky instalace",
+        "Oddělení od rozvodů 230 V"
+      ]
+    },
+    {
+      "id": "tech",
+      "title": "Další technologie domu",
+      "norms": [
+        {
+          "code": "ČSN EN 378",
+          "area": "Tepelné čerpadlo"
+        },
+        {
+          "code": "ČSN EN IEC 60335-2-40",
+          "area": "Tepelné čerpadlo"
+        },
+        {
+          "code": "ČSN 33 2000-7-712",
+          "area": "Fotovoltaika"
+        },
+        {
+          "code": "ČSN EN IEC 62446-1",
+          "area": "Fotovoltaika"
+        },
+        {
+          "code": "ČSN 33 2000-7-722",
+          "area": "Nabíjení elektromobilů"
+        },
+        {
+          "code": "ČSN EN IEC 61851",
+          "area": "Nabíjení elektromobilů"
+        },
+        {
+          "code": "ČSN 33 2000-7-753",
+          "area": "Elektrické podlahové vytápění"
+        },
+        {
+          "code": "ČSN EN 1838",
+          "area": "Nouzové osvětlení"
+        },
+        {
+          "code": "ČSN EN 50172",
+          "area": "Nouzové osvětlení"
+        },
+        {
+          "code": "ČSN EN IEC 62305",
+          "area": "Hromosvod"
+        }
+      ],
+      "notes": [
+        "Venkovní osvětlení: ČSN 33 2000 a příslušné části ČSN EN 60598. Kabely uložené v zemi: ČSN 33 2000-5-52 a související předpisy pro venkovní vedení."
+      ]
+    }
+  ],
+  "priority": [
+    {
+      "priority": 1,
+      "code": "ČSN 33 2130 ed. 4",
+      "why": "Základní návrh rozvodů v domě"
+    },
+    {
+      "priority": 1,
+      "code": "ČSN 33 2000-5-52",
+      "why": "Kabelové trasy a ukládání vedení"
+    },
+    {
+      "priority": 1,
+      "code": "ČSN 33 2000-4-41",
+      "why": "Elektrická bezpečnost"
+    },
+    {
+      "priority": 1,
+      "code": "ČSN EN 50174-2",
+      "why": "Souběhy Ethernetu a silnoproudu"
+    },
+    {
+      "priority": 1,
+      "code": "ČSN EN 50173-4",
+      "why": "Strukturovaná kabeláž v rodinném domě"
+    },
+    {
+      "priority": 1,
+      "code": "ČSN EN 50491-6-1",
+      "why": "Instalace automatizace KNX"
+    },
+    {
+      "priority": 1,
+      "code": "ČSN 33 2000-5-54",
+      "why": "Uzemnění a pospojování"
+    },
+    {
+      "priority": 1,
+      "code": "ČSN EN IEC 61439",
+      "why": "Návrh a provedení rozvaděčů"
+    },
+    {
+      "priority": 2,
+      "code": "ČSN EN 50090",
+      "why": "Technické požadavky na KNX/HBES"
+    },
+    {
+      "priority": 2,
+      "code": "ČSN EN IEC 63044",
+      "why": "Bezpečnost a další požadavky na automatizaci"
+    },
+    {
+      "priority": 2,
+      "code": "ČSN EN 50310",
+      "why": "Pospojování datových systémů"
+    },
+    {
+      "priority": 2,
+      "code": "ČSN EN 62676",
+      "why": "Kamerový systém"
+    },
+    {
+      "priority": 2,
+      "code": "ČSN EN 60839-11",
+      "why": "Přístupový systém"
+    },
+    {
+      "priority": 2,
+      "code": "ČSN EN IEC 62305",
+      "why": "Ochrana před bleskem"
+    },
+    {
+      "priority": 2,
+      "code": "ČSN EN 50575",
+      "why": "Požární klasifikace kabelů"
+    }
+  ]
+}
