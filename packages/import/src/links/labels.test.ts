@@ -24,6 +24,13 @@ describe('popisky obvodů z výkresu elektroinstalace', () => {
       order: null,
     });
     expect(parseCircuitLabel('RG/FARB')).toMatchObject({ panel: 'RG', device: 'FARB' });
+    // jiná přípona než číslo (tlačítko u vývodu FA41): popisek platí, pořadí není
+    expect(parseCircuitLabel('RP/FA41.TL')).toEqual({
+      text: 'RP/FA41.TL',
+      panel: 'RP',
+      device: 'FA41',
+      order: null,
+    });
     expect(parseCircuitLabel('R2/FI01.12')).toMatchObject({
       panel: 'R2',
       device: 'FI01',

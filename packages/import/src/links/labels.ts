@@ -21,13 +21,20 @@ export interface CircuitLabel extends CircuitLabelText {
   angleDeg: number;
 }
 
-const LABEL_RE = /^(R[A-Z0-9]{0,5})\/([A-Z]{1,4}[A-Z0-9]{0,6})(?:\.(\d{1,3}))?$/;
+/** Za tečkou pořadí (`.1`) nebo jiná přípona z výkresu (`.TL`); pořadí jen u čísla. */
+const LABEL_RE = /^(R[A-Z0-9]{0,5})\/([A-Z]{1,4}[A-Z0-9]{0,6})(?:\.([A-Z0-9]{1,4}))?$/;
 
 export function parseCircuitLabel(str: string): CircuitLabelText | null {
   const text = str.trim();
   const m = LABEL_RE.exec(text);
   if (!m) return null;
-  return { text, panel: m[1]!, device: m[2]!, order: m[3] ? Number(m[3]) : null };
+  const suffix = m[3];
+  return {
+    text,
+    panel: m[1]!,
+    device: m[2]!,
+    order: suffix && /^\d+$/.test(suffix) ? Number(suffix) : null,
+  };
 }
 
 export function parseCircuitLabels(page: PdfPage): CircuitLabel[] {

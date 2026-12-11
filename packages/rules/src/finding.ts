@@ -9,6 +9,8 @@ export type FindingEntity =
   | { kind: 'panelDevice'; id: string }
   | { kind: 'device'; id: string }
   | { kind: 'circuit'; panelDeviceId: string; channel: number }
+  /** Popisek obvodu z výkresu (M7b). */
+  | { kind: 'circuitLabel'; id: string }
   /** Nález k profilu pravidel (chybí hodnota z normy). */
   | { kind: 'rule'; ruleId: string };
 
