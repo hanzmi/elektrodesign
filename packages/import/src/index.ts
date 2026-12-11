@@ -20,6 +20,7 @@ export * from './propose/openings';
 export * from './propose/import';
 export * from './panel/values';
 export * from './panel/parse';
+export * from './panel/to-command';
 export * from './propose/plan';
 export * from './rooms/table';
 export * from './rooms/names';

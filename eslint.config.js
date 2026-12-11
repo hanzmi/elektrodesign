@@ -16,7 +16,7 @@ const allowed = {
   rules: ['core'],
   catalog: ['core'],
   electrical: ['core', 'geometry', 'rules', 'catalog'],
-  import: ['core', 'geometry'],
+  import: ['core', 'geometry', 'electrical'],
   io: ['core'],
 };
 

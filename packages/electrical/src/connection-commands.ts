@@ -214,7 +214,7 @@ function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void
     throw new CommandError(`${t.label} není jistič.`);
 }
 
-function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields): void {
+export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields): void {
   let f = f0;
   const nn = (v: number | null | undefined, name: string) => {
     if (v !== undefined && v !== null && !(v > 0))
@@ -305,7 +305,7 @@ export const addPanelDevice = defineCommand<
 });
 
 /** Poloha nového přístroje: první volné místo ve skříni (nezadaná → náhledová velikost). */
-function placeOnFreeSlot(d: Draft<Project>, id: Id) {
+export function placeOnFreeSlot(d: Draft<Project>, id: Id) {
   const pd = d.panelDevices[id]!;
   const e = d.panels[pd.panelId]!.enclosure;
   const preview =

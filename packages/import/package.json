@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ed/core": "workspace:^",
+    "@ed/electrical": "workspace:^",
     "@ed/geometry": "workspace:^",
     "pdfjs-dist": "^6.5.438"
   }

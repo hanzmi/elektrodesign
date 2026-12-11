@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { extractPdfPage } from '../pdf/extract';
 import { type PanelImport, parsePanelPage, resolveFeeds } from '../panel/parse';
+import type { Id } from '@ed/core';
+import { panelImportToPayload } from '../panel/to-command';
 import { readDum01File, readExpected } from './dum01';
 
 interface Expected {
@@ -74,5 +76,9 @@ describe.skipIf(!rgPdf || !rpPdf)('golden M7a: import rozvaděčů RG a RP z PDF
       '10',
       '11',
     ]);
+    // pro příkaz importPanel zůstanou oba FA10 jako dva přístroje (duplicitu ukáže kontrola)
+    const rgDevices = panelImportToPayload(rg, 'RG' as Id).devices;
+    expect(rgDevices.filter((d) => d.label === 'FA10')).toHaveLength(2);
+    expect(rgDevices.filter((d) => d.kind === 'rcd').length).toBe(rg.rcds.length);
   }, 30000);
 });
