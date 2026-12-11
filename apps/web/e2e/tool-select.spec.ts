@@ -1,13 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import {
-  clickMm,
-  ctrlClickMm,
-  drawPolyline,
-  newProject,
-  screen,
-  setOpeningKind,
-  useTool,
-} from './helpers';
+import { clickMm, drawPolyline, newProject, screen, setOpeningKind, useTool } from './helpers';
 
 const stats = (page: Page) => page.getByTestId('plan-stats');
 const heading = (page: Page) => page.getByTestId('properties').getByRole('heading');
@@ -33,23 +25,33 @@ test.describe('výběr v nástrojích', () => {
     await expect(stats(page)).toContainText('Stěny: 4');
     const wallTool = page.locator('[role="toolbar"]').getByRole('button', { name: 'Stěna' });
     await expect(wallTool).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('tool-pick-hint')).toBeVisible();
+    await expect(page.getByTestId('wall-hint')).toContainText('Klikáním zadávejte body');
 
-    // nástroj Stěna: klik na stěnu ji vybere, nic nenakreslí
+    // „Zpět na výběr“: úpravy stěn – klik na stěnu ji vybere, klik vedle nic nekreslí
+    await page.getByTestId('wall-draw-exit').click();
+    await expect(page.getByTestId('wall-hint')).toContainText('Úpravy stěn');
+    await expect(
+      page.locator('[data-testid="ribbon-gallery-item"][aria-pressed="true"]'),
+    ).toHaveCount(0);
     await clickMm(page, 2000, 0);
     await expect(heading(page)).toHaveText('Stěna');
-    await expect(stats(page)).toContainText('Stěny: 4');
-    // klik do místnosti (mimo stěny) začne kreslit a výběr zruší
     await clickMm(page, 2000, 1000);
-    await expect(page.getByTestId('properties')).toHaveCount(0);
     await clickMm(page, 2000, 2000);
     await page.keyboard.press('Enter');
-    await expect(stats(page)).toContainText('Stěny: 5');
-    // Ctrl+klik začne kreslit i na stěně (T-styk)
-    await ctrlClickMm(page, 1000, 3000);
+    await expect(stats(page)).toContainText('Stěny: 4');
+    // volba typu stěny zapne kreslení s křížovým kurzorem; klik na stěnu teď kreslí (T-styk)
+    await page.locator('[data-testid="ribbon-gallery-item"][data-current="true"]').click();
+    await expect(page.getByTestId('editor')).toHaveCSS('cursor', 'crosshair');
+    await clickMm(page, 1000, 3000);
     await clickMm(page, 1000, 2000);
     await page.keyboard.press('Enter');
-    await expect(stats(page)).not.toContainText('Stěny: 5');
+    await expect(stats(page)).not.toContainText('Stěny: 4');
+    // Esc bez rozkreslené stěny vrátí úpravy stěn, druhé Esc nástroj vypne
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('wall-draw-exit')).toHaveCount(0);
+    await expect(wallTool).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(wallTool).toHaveAttribute('aria-pressed', 'false');
 
     // nástroj Otvor: klik na stěnu vloží otvor, klik na otvor ho vybere
     await useTool(page, 'Otvor');
@@ -62,12 +64,14 @@ test.describe('výběr v nástrojích', () => {
     await clickMm(page, 0, 1500);
     await expect(stats(page)).toContainText('Otvory: 2');
 
-    // opětovný klik nástroj vypne – pak jde vybrat cokoli
+    // opětovný klik nástroj vypne – pak jde vybrat cokoli kromě stěn (ty jen v nástroji Stěna)
     const openingTool = page.locator('[role="toolbar"]').getByRole('button', { name: 'Otvor' });
     await openingTool.click();
     await expect(openingTool).toHaveAttribute('aria-pressed', 'false');
+    await clickMm(page, 3000, 0);
+    await expect(heading(page)).toHaveText('Otvor');
     await clickMm(page, 2000, 0);
-    await expect(heading(page)).toHaveText('Stěna');
+    await expect(page.getByTestId('properties')).toHaveCount(0);
     // Esc bez rozkreslené stěny nástroj vypne
     await useTool(page, 'Stěna');
     await page.mouse.move(10, 10);

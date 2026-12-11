@@ -5,6 +5,8 @@ import {
   type LinePhase,
   type PanelDevice,
   type PanelDeviceKind,
+  type NetworkType,
+  updateProjectSettings,
 } from '@ed/core';
 import {
   type LayoutIssue,
@@ -120,6 +122,31 @@ export function PanelView() {
           </button>
         </div>
         {sel && sel.panelId === panel.id && <DeviceDetail pd={sel} />}
+        {selected === INCOMING && (
+          <fieldset data-testid="incoming-detail">
+            <legend>{t('panelView.incoming')}</legend>
+            {panel.feedDeviceId === null ? (
+              <SelectField
+                label={t('panelView.network')}
+                value={p.network}
+                testId="incoming-network"
+                options={INCOMING_NETWORKS.map(
+                  (n) => [n, t(`panelView.network_${n}`)] as [string, string],
+                )}
+                onChange={(v) => dispatch(updateProjectSettings({ network: v as NetworkType }))}
+              />
+            ) : (
+              <p className="hint">
+                {t('panelView.incomingSub', {
+                  from: (() => {
+                    const f = p.panelDevices[panel.feedDeviceId];
+                    return f ? `${p.panels[f.panelId]?.label ?? '?'}/${f.label}` : '?';
+                  })(),
+                })}
+              </p>
+            )}
+          </fieldset>
+        )}
         <fieldset>
           <legend>{t('panelView.enclosure')}</legend>
           <OptionalNumberField
@@ -200,6 +227,7 @@ export function PanelView() {
                 panelId: panel.id,
                 kind,
                 label: nextPanelDeviceLabel(p, panel.id, kind),
+                place: true,
               }),
             );
           }}
@@ -342,6 +370,8 @@ const TERM_ROW_H = 78;
 const TERM_GAP = 10;
 /** Zástupné id přívodních svorek ve svorkovnici. */
 const INCOMING = '__incoming__' as Id;
+/** Sítě, které umí kreslení přívodu hlavního rozvaděče (panelWiring). */
+const INCOMING_NETWORKS: NetworkType[] = ['TN-C-S', 'TN-S', 'TT'];
 /** Zástupná id přípojnic PE, N (hlavní a za chrániči) a MET ve svorkovnici. */
 const BRIDGE_PE = '__bridge_pe__' as Id;
 const BRIDGE_MET = '__met__' as Id;
@@ -803,7 +833,7 @@ function Front(props: {
                   data-label={tg.label}
                   data-conductors={tg.conductors.join(',')}
                   className={`pf-term-group ${active ? 'active' : ''} ${tg.panelDeviceId === INCOMING ? 'incoming' : ''}`}
-                  onClick={() => tg.panelDeviceId !== INCOMING && props.onSelect(tg.panelDeviceId)}
+                  onClick={() => props.onSelect(tg.panelDeviceId)}
                 >
                   {wire && <path d={wire} className="pf-out-wire" />}
                   <text x={x + w / 2} y={ty + 11} className="pf-term-label">

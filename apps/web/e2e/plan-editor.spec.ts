@@ -40,7 +40,8 @@ test.describe('editor půdorysu', () => {
   });
 
   test('pravé tlačítko ukončí kreslení stěn a zadané úseky zůstanou', async ({ page }) => {
-    await useTool(page, 'Stěna');
+    const { startWalls } = await import('./helpers');
+    await startWalls(page);
     await clickMm(page, 0, 0);
     await clickMm(page, 3000, 0);
     await clickMm(page, 3000, 2000);
@@ -51,6 +52,13 @@ test.describe('editor půdorysu', () => {
     // další levý klik začne novou lomenou čáru, ne pokračování té předchozí
     await clickMm(page, 0, 3000);
     await clickMm(page, 1000, 3000);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3');
+    // pravé tlačítko bez rozkreslené stěny kreslení vypne; klik pak nic nekreslí
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    await expect(page.getByTestId('wall-draw-exit')).toHaveCount(0);
+    await clickMm(page, 0, 5000);
+    await clickMm(page, 2000, 5000);
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 3');
   });
@@ -90,7 +98,8 @@ test.describe('editor půdorysu', () => {
     );
     await useTool(page, 'Místnost');
     await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
-    await selectMode(page);
+    // posun stěn jen v úpravách stěn (nástroj Stěna)
+    await useTool(page, 'Stěna');
 
     // horní (y = 0) stěnu táhneme o 500 mm ven, trochu i do strany
     const from = await screen(page, 2000, 0);
@@ -100,6 +109,7 @@ test.describe('editor půdorysu', () => {
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await page.mouse.up();
 
+    await selectMode(page);
     await clickMm(page, 2000, 1500);
     // (4000 − 200) × (3500 − 200)
     await expect(page.getByTestId('room-area')).toHaveText('12,54 m²');
@@ -122,7 +132,14 @@ test.describe('editor půdorysu', () => {
     );
     await useTool(page, 'Místnost');
     await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
-    await selectMode(page);
+    // kóty jdou přepsat jen v úpravách stěn; plochu místnosti čteme ve výběru
+    const roomArea = async (text: string) => {
+      await selectMode(page);
+      await clickMm(page, 1500, 2500);
+      await expect(page.getByTestId('room-area')).toHaveText(text);
+      await useTool(page, 'Stěna');
+    };
+    await useTool(page, 'Stěna');
     await clickMm(page, 2000, 1000);
     const scale = Number(await page.getByTestId('editor').getAttribute('data-scale'));
     const input = page.getByTestId('dimension-input');
@@ -139,9 +156,8 @@ test.describe('editor půdorysu', () => {
     await input.fill('4000');
     await input.press('Enter');
 
-    await clickMm(page, 1500, 2500);
     // (4200 − 200) × (3000 − 200)
-    await expect(page.getByTestId('room-area')).toHaveText('11,20 m²');
+    await roomArea('11,20 m²');
 
     // volba strany: venkovní kóta 4400 → 4900 posunem levé stěny
     await clickMm(page, 2100, 1000);
@@ -157,9 +173,8 @@ test.describe('editor půdorysu', () => {
     await input.fill('4900');
     await page.getByRole('radio', { name: '◀ levou' }).click();
     await expect(input).toBeHidden();
-    await clickMm(page, 1500, 2500);
     // (4700 − 200) × 2800
-    await expect(page.getByTestId('room-area')).toHaveText('12,60 m²');
+    await roomArea('12,60 m²');
   });
 
   test('ruční místnost jako polygon', async ({ page }) => {
@@ -355,7 +370,7 @@ test.describe('editor půdorysu', () => {
     await drag([2500, 0], [5000, 1500]);
     await expect(offset).toHaveValue('1500');
     await clickMm(page, 2500, 0);
-    await expect(page.getByTestId('properties')).not.toContainText('Dveře');
+    await expect(offset).toHaveCount(0);
     await clickMm(page, 5000, 1500);
     await expect(offset).toHaveValue('1500');
 
@@ -416,6 +431,7 @@ test.describe('editor půdorysu', () => {
     await clickMm(page, 2000, 1500);
     await expect(page.getByTestId('room-area')).toHaveText('10,64 m²'); // 3,8 × 2,8
 
+    await useTool(page, 'Stěna');
     const { screen } = await import('./helpers');
     const from = await screen(page, 4000, 3000);
     const to = await screen(page, 5000, 3000);
@@ -423,8 +439,164 @@ test.describe('editor půdorysu', () => {
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 5 });
     await page.mouse.up();
+    await selectMode(page);
     await clickMm(page, 2000, 1500);
     await expect(page.getByTestId('room-area')).not.toHaveText('10,64 m²');
+  });
+
+  test('v nástroji Stěna jde roh přetáhnout; napojené stěny se hýbou už během tažení', async ({
+    page,
+  }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await useTool(page, 'Stěna');
+    const { screen } = await import('./helpers');
+    const from = await screen(page, 4000, 3000);
+    const to = await screen(page, 5000, 3000);
+    const canvas = page.getByTestId('editor').locator('.konvajs-content canvas').first();
+    const before = await canvas.screenshot();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    // ještě před puštěním je stěna jinde než na začátku
+    const during = await canvas.screenshot();
+    expect(during.equals(before)).toBe(false);
+    await page.mouse.up();
+    // po puštění zůstane stěna v nové poloze
+    await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
+  });
+
+  test('roh puštěný na stěnu se napojí (T-styk); odtažený zpět před puštěním zůstane volný', async ({
+    page,
+  }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+      ],
+      false,
+    );
+    await drawPolyline(
+      page,
+      [
+        [2000, 2000],
+        [2000, 1000],
+      ],
+      false,
+    );
+    await page.getByTestId('wall-draw-exit').click();
+    const stats = page.getByTestId('plan-stats');
+    await expect(stats).toContainText('Stěny: 2');
+    const { screen } = await import('./helpers');
+    const from = await screen(page, 2000, 1000);
+    const onWall = await screen(page, 2000, 0);
+    const away = await screen(page, 2600, 600);
+    // přes stěnu a zase pryč: nic se nespojí
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(onWall.x, onWall.y, { steps: 6 });
+    await page.mouse.move(away.x, away.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(stats).toContainText('Stěny: 2');
+    // puštěný na stěně: stěna se rozdělí
+    await page.mouse.move(away.x, away.y);
+    await page.mouse.down();
+    await page.mouse.move(onWall.x, onWall.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(stats).toContainText('Stěny: 3');
+  });
+
+  test('stěna dotažená k volným koncům dopočítá rohy; přetažená přes stěnu ji překříží', async ({
+    page,
+  }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      false,
+    );
+    await drawPolyline(
+      page,
+      [
+        [-800, 100],
+        [-800, 2900],
+      ],
+      false,
+    );
+    await page.getByTestId('wall-draw-exit').click();
+    const stats = page.getByTestId('plan-stats');
+    await expect(stats).toContainText('Stěny: 4');
+    const { screen } = await import('./helpers');
+    const drag = async (from: [number, number], to: [number, number]) => {
+      const a = await screen(page, ...from);
+      const b = await screen(page, ...to);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y, { steps: 8 });
+      await page.mouse.up();
+    };
+    // levou stěnu posunout k volným koncům U (mezera 100 mm na obou koncích) → rohy se dopočítají
+    await drag([-800, 1500], [0, 1500]);
+    await expect(stats).toContainText('Stěny: 4');
+    await useTool(page, 'Místnost');
+    await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+    await expect(stats).toContainText('Místnosti: 1');
+    await selectMode(page);
+    await clickMm(page, 2000, 1500);
+    await expect(page.getByTestId('room-area')).toHaveText('10,64 m²');
+
+    // nová stěna, její roh přetažený přes horní stěnu → křížení (obě se rozdělí)
+    await drawPolyline(
+      page,
+      [
+        [2000, 1500],
+        [2000, 1000],
+      ],
+      false,
+    );
+    await page.getByTestId('wall-draw-exit').click();
+    await expect(stats).toContainText('Stěny: 5');
+    await drag([2000, 1000], [2000, -1000]);
+    await expect(stats).toContainText('Stěny: 7');
+  });
+
+  test('kurzor: ruka nad stěnou a rohem, jinde šipka', async ({ page }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+      ],
+      false,
+    );
+    // úpravy stěn: ruka nad stěnou
+    await page.getByTestId('wall-draw-exit').click();
+    const cursor = () =>
+      page
+        .getByTestId('editor')
+        .locator('.konvajs-content')
+        .evaluate((el) => (el.parentElement as HTMLElement).style.cursor);
+    const { screen } = await import('./helpers');
+    const wall = await screen(page, 2000, 0);
+    await page.mouse.move(wall.x, wall.y);
+    await expect.poll(cursor).toBe('pointer');
+    const empty = await screen(page, 2000, 2000);
+    await page.mouse.move(empty.x, empty.y);
+    await expect.poll(cursor).toBe('');
   });
 
   test('více podlaží a zarovnání přes dva body', async ({ page }) => {

@@ -179,3 +179,34 @@ export function snapPoint(p: Vec2, target: SnapTarget, opts: SnapOptions): SnapR
 function snapAlong(anchor: Vec2, dir: Vec2, along: number, step: number): Vec2 {
   return add(anchor, scale(dir, Math.round(along / step) * step));
 }
+
+/**
+ * Posun uzlu (rohu) tažením: přichycení na jiný uzel, jinak magnet na pravý úhel ke každému
+ * sousednímu uzlu (napojené stěny zůstanou vodorovné/svislé), jinak běžné přichycení.
+ * Se dvěma sousedy vznikne přesný pravoúhlý roh.
+ */
+export function snapNodeMove(
+  p: Vec2,
+  neighbors: readonly Vec2[],
+  target: SnapTarget,
+  opts: SnapOptions,
+): SnapResult {
+  const base = snapPoint(p, target, { ...opts, anchor: undefined, disabled: new Set(['grid']) });
+  if (base.kind === 'node') return base;
+  if (opts.disabled?.has('ortho')) return snapPoint(p, target, { ...opts, anchor: undefined });
+  const tol = ((opts.orthoToleranceDeg ?? DEFAULT_ORTHO_TOL_DEG) * Math.PI) / 180;
+  let x: number | null = null;
+  let y: number | null = null;
+  for (const nb of neighbors) {
+    const dx = p.x - nb.x;
+    const dy = p.y - nb.y;
+    if (Math.hypot(dx, dy) <= opts.toleranceMm) continue;
+    // odchylka od vodorovné / svislé osy
+    const devH = Math.atan2(Math.abs(dy), Math.abs(dx));
+    const devV = Math.PI / 2 - devH;
+    if (devH <= devV ? opts.forceOrtho || devH <= tol : false) y ??= nb.y;
+    else if (opts.forceOrtho || devV <= tol) x ??= nb.x;
+  }
+  if (x === null && y === null) return snapPoint(p, target, { ...opts, anchor: undefined });
+  return { point: { x: x ?? p.x, y: y ?? p.y }, kind: 'ortho' };
+}

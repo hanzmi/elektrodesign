@@ -21,6 +21,8 @@ import {
   removePanelDeviceCascade,
 } from '@ed/core';
 import type { Draft } from 'immer';
+import { previewPanelLayout } from './panel/commands';
+import { defaultModules, firstFreeSlot } from './panel/layout';
 
 /**
  * Příkazy rozvaděčů a propojení (M3a). Kontrolují strukturu (existence, cykly, rozsah kanálů);
@@ -248,8 +250,15 @@ function usedChannels(d: D | Project, panelDeviceId: Id): number[] {
 }
 
 export const addPanelDevice = defineCommand<
-  PanelDeviceFields & { panelId: Id; kind: PanelDeviceKind; id?: Id; origin?: Origin }
->('panelDevice.add', (d, { panelId, kind, id: given, origin, ...fields }, ctx) => {
+  PanelDeviceFields & {
+    panelId: Id;
+    kind: PanelDeviceKind;
+    id?: Id;
+    origin?: Origin;
+    /** Umístit rovnou na první volné místo lišty (bez přesunu ostatních přístrojů). */
+    place?: boolean;
+  }
+>('panelDevice.add', (d, { panelId, kind, id: given, origin, place, ...fields }, ctx) => {
   panelOf(d, panelId);
   const id = given ?? ctx.ids.next();
   if (d.panelDevices[id]) throw new CommandError(`Přístroj ${id} už existuje.`);
@@ -275,7 +284,26 @@ export const addPanelDevice = defineCommand<
     slot: null,
   };
   applyFields(d, d.panelDevices[id]!, fields);
+  if (place) placeOnFreeSlot(d, id);
 });
+
+/** Poloha nového přístroje: první volné místo ve skříni (nezadaná → náhledová velikost). */
+function placeOnFreeSlot(d: Draft<Project>, id: Id) {
+  const pd = d.panelDevices[id]!;
+  const e = d.panels[pd.panelId]!.enclosure;
+  const preview =
+    e.rows === null || e.modulesPerRow === null
+      ? previewPanelLayout(d as Project, pd.panelId)
+      : null;
+  const rows = e.rows ?? preview?.rows ?? 1;
+  const perRow = e.modulesPerRow ?? preview?.modulesPerRow ?? 12;
+  const width = (x: typeof pd) => Math.max(1, Math.ceil(defaultModules(x)));
+  const occupied = Object.values(d.panelDevices)
+    .filter((o) => o.id !== id && o.panelId === pd.panelId && o.slot)
+    .map((o) => ({ row: o.slot!.row, index: o.slot!.index, w: width(o) }));
+  const at = firstFreeSlot(occupied, rows, perRow, width(pd));
+  pd.slot = at ? { ...at, manual: false } : null;
+}
 
 export const updatePanelDevice = defineCommand<PanelDeviceFields & { id: Id }>(
   'panelDevice.update',
