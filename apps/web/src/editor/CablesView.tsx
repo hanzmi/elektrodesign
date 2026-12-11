@@ -1,4 +1,5 @@
 import { zoneParams, legacyWallZones, setCableReserves, setRuleOverride } from '@ed/electrical';
+import { resolveDevice } from '@ed/geometry';
 import { ruleParam } from '@ed/rules';
 import { useTranslation } from 'react-i18next';
 import { cableWorkbook } from '../bom-export';
@@ -22,7 +23,17 @@ const ZONE_KEYS = [
 /** Záložka Kabely (M4 C10): rezervy, instalační zóny, kabelová tabulka, součty a export. */
 export function CablesView() {
   const { t } = useTranslation();
-  const { project: p, batch, dispatch, select, setFloor, setMainView } = useProjectStore();
+  const {
+    project: p,
+    batch,
+    dispatch,
+    select,
+    setFloor,
+    setMainView,
+    setTool,
+    requestFocus,
+    updateSettings,
+  } = useProjectStore();
   const { catalog } = useCatalog();
   const { profile } = useRoutingOptions();
   const table = useCableTable();
@@ -33,52 +44,6 @@ export function CablesView() {
   const zonesMissing = !zoneParams(profile, p.rulesOverrides);
   return (
     <div className="cables-view" data-testid="cables-view">
-      <section className="cables-settings">
-        <fieldset>
-          <legend>{t('cables.reserves')}</legend>
-          <OptionalNumberField
-            label={t('cables.reserveBox')}
-            value={p.cableReserves.boxMm}
-            testId="reserve-box"
-            onCommit={(v) => dispatch(setCableReserves({ boxMm: v }))}
-          />
-          <OptionalNumberField
-            label={t('cables.reservePanel')}
-            value={p.cableReserves.panelMm}
-            testId="reserve-panel"
-            onCommit={(v) => dispatch(setCableReserves({ panelMm: v }))}
-          />
-        </fieldset>
-        <fieldset>
-          <legend>{t('route.zoneParams')}</legend>
-          {ZONE_KEYS.map(([k, label]) => (
-            <OptionalNumberField
-              key={k}
-              label={t(`route.${label}`)}
-              value={zone(k)}
-              onCommit={(v) => dispatch(setRuleOverride({ ruleId: 'ZONE.WALL', key: k, value: v }))}
-            />
-          ))}
-          <p className="hint">{t('route.zoneScope')}</p>
-          {ZONE_KEYS.every(([k]) => zone(k) === null) && (
-            <button
-              type="button"
-              onClick={() =>
-                batch(
-                  ZONE_KEYS.map(([key]) =>
-                    setRuleOverride({ ruleId: 'ZONE.WALL', key, value: legacyWallZones[key] }),
-                  ),
-                  t('route.legacyZones'),
-                )
-              }
-            >
-              {t('route.legacyZones')}
-            </button>
-          )}
-          {zonesMissing && <p className="hint">{t('route.zonesMissing')}</p>}
-        </fieldset>
-      </section>
-
       <section>
         <div className="cables-head">
           <h3>{t('cables.title')}</h3>
@@ -150,6 +115,23 @@ export function CablesView() {
                       .filter((f) => f !== 'reservesMissing')
                       .map((f) => t(`cable.finding.${f}`))
                       .join(' ')}
+                    {r.findings.includes('noRoute') && (
+                      <button
+                        className="guide-route"
+                        onClick={() => {
+                          const d = p.devices[r.deviceId];
+                          if (!d) return;
+                          setFloor(d.floorId);
+                          setMainView('plan');
+                          updateSettings({ routeTargetId: null });
+                          setTool('route');
+                          const pos = resolveDevice(p, d)?.pose;
+                          if (pos) requestFocus([{ x: pos.x, y: pos.y }]);
+                        }}
+                      >
+                        {t('guide.route')}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -189,6 +171,51 @@ export function CablesView() {
           </table>
         </section>
       )}
+      <section className="cables-settings">
+        <fieldset>
+          <legend>{t('cables.reserves')}</legend>
+          <OptionalNumberField
+            label={t('cables.reserveBox')}
+            value={p.cableReserves.boxMm}
+            testId="reserve-box"
+            onCommit={(v) => dispatch(setCableReserves({ boxMm: v }))}
+          />
+          <OptionalNumberField
+            label={t('cables.reservePanel')}
+            value={p.cableReserves.panelMm}
+            testId="reserve-panel"
+            onCommit={(v) => dispatch(setCableReserves({ panelMm: v }))}
+          />
+        </fieldset>
+        <fieldset>
+          <legend>{t('route.zoneParams')}</legend>
+          {ZONE_KEYS.map(([k, label]) => (
+            <OptionalNumberField
+              key={k}
+              label={t(`route.${label}`)}
+              value={zone(k)}
+              onCommit={(v) => dispatch(setRuleOverride({ ruleId: 'ZONE.WALL', key: k, value: v }))}
+            />
+          ))}
+          <p className="hint">{t('route.zoneScope')}</p>
+          {ZONE_KEYS.every(([k]) => zone(k) === null) && (
+            <button
+              type="button"
+              onClick={() =>
+                batch(
+                  ZONE_KEYS.map(([key]) =>
+                    setRuleOverride({ ruleId: 'ZONE.WALL', key, value: legacyWallZones[key] }),
+                  ),
+                  t('route.legacyZones'),
+                )
+              }
+            >
+              {t('route.legacyZones')}
+            </button>
+          )}
+          {zonesMissing && <p className="hint">{t('route.zonesMissing')}</p>}
+        </fieldset>
+      </section>
     </div>
   );
 }

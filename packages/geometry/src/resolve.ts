@@ -1,6 +1,7 @@
+import { interiorPoint } from './interior';
 import type { Id, Project } from '@ed/core';
 import { floorWalls } from './plan';
-import { areaM2 } from './polygon';
+import { areaM2, pointInPolygon } from './polygon';
 import { type DetectedRoom, detectRooms, roomAt } from './rooms';
 import type { Vec2 } from './vec2';
 
@@ -26,4 +27,15 @@ export function resolveFloorRooms(
       return { id: r.id, polygon: hit?.clearPolygon ?? null, areaM2: hit?.areaM2 ?? null };
     });
   return { rooms, detected, outlines };
+}
+
+/** Uzavřené plochy bez místnosti. Stejné pravidlo jako při vložení kliknutím. */
+export function roomCandidates(p: Project, floorId: Id) {
+  const { rooms, detected } = resolveFloorRooms(p, floorId);
+  const taken = rooms.flatMap((r) => (r.polygon ? (interiorPoint(r.polygon) ?? []) : []));
+  return detected.flatMap((area) => {
+    const seed = interiorPoint(area.clearPolygon);
+    if (!seed || taken.some((pt) => pointInPolygon(pt, area.axisPolygon))) return [];
+    return [{ seed, area: area.areaM2 }];
+  });
 }

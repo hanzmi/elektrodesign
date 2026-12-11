@@ -1,0 +1,140 @@
+import { EditRegular, DocumentArrowUpRegular, FolderOpenRegular } from '@fluentui/react-icons';
+import { addRoom, roomCandidates } from '@ed/geometry';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useProjectStore, type Tool } from '../store';
+
+export function ProjectGuide() {
+  const { t } = useTranslation();
+  const {
+    project: p,
+    floorId,
+    tool,
+    selection,
+    multi,
+    setTool,
+    setWallDrawing,
+    setProposalOpen,
+    setMainView,
+    setFindingsOpen,
+    batch,
+    select,
+  } = useProjectStore();
+  const visible = !selection && !multi.length && ['select', 'wall', 'room'].includes(tool);
+  const candidates = useMemo(() => {
+    if (!floorId || !visible) return [];
+    return roomCandidates(p, floorId);
+  }, [p, floorId, visible]);
+  if (!floorId || !visible) return null;
+  const draw = (next: Tool) => {
+    select(null);
+    setTool(next);
+    if (next === 'wall') setWallDrawing(true);
+  };
+  return (
+    <>
+      {candidates.length > 0 && (
+        <section className="start-guide" data-testid="room-offer">
+          <span>{t('guide.detected')}</span>
+          <h3>
+            {candidates.length === 1
+              ? t('guide.single', {
+                  area: candidates[0]!.area.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }),
+                })
+              : t('guide.multiple', { n: candidates.length })}
+          </h3>
+          <p>{t('guide.roomHint')}</p>
+          <button
+            className="primary"
+            data-testid="guide-rooms"
+            onClick={() => {
+              const label =
+                candidates.length === 1
+                  ? t('guide.createOne')
+                  : t('guide.create', { n: candidates.length });
+              batch(
+                candidates.map(({ seed }) =>
+                  addRoom({ floorId, boundary: { kind: 'auto', seed } }),
+                ),
+                label,
+              );
+              const created = Object.values(useProjectStore.getState().project.rooms).find(
+                (r) => !p.rooms[r.id],
+              );
+              if (created) {
+                draw('select');
+                select({ kind: 'room', id: created.id });
+              }
+            }}
+          >
+            {candidates.length === 1
+              ? t('guide.createOne')
+              : t('guide.create', { n: candidates.length })}
+          </button>
+        </section>
+      )}
+      {tool === 'select' && (
+        <section className="steps">
+          <h3>{t('guide.steps')}</h3>
+          {(
+            [
+              ['walls', Object.keys(p.walls).length, () => draw('wall')],
+              ['rooms', Object.keys(p.rooms).length, () => draw('room')],
+              ['devices', Object.keys(p.devices).length, () => draw('device')],
+              ['wire', Object.keys(p.connections).length, () => setProposalOpen(true)],
+              ['routes', Object.keys(p.routes).length, () => draw('route')],
+              ['panel', Object.keys(p.panels).length, () => setMainView('panel')],
+              ['check', null, () => setFindingsOpen(true)],
+            ] as const
+          ).map(([key, n, go], i) => (
+            <button key={key} onClick={go}>
+              <span>{i + 1}</span>
+              {t('guide.' + key)}
+              <b>{n ?? '→'}</b>
+            </button>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+export function Welcome({ onOpen }: { onOpen: () => void }) {
+  const { t } = useTranslation();
+  const { project: p, tool, selection, setImportOpen, setTool, setWallDrawing } = useProjectStore();
+  if (
+    tool !== 'select' ||
+    selection ||
+    p.floorOrder.length !== 1 ||
+    p.floors[p.floorOrder[0]!]?.underlay ||
+    [p.walls, p.devices, p.rooms, p.routeNodes, p.panels, p.wallNodes].some(
+      (items) => Object.keys(items).length,
+    )
+  )
+    return null;
+  return (
+    <section className="start-guide welcome" data-testid="start-guide">
+      <span>{t('guide.start')}</span>
+      <h2>{t('guide.how')}</h2>
+      <button
+        className="primary"
+        data-testid="guide-draw"
+        onClick={() => {
+          setTool('wall');
+          setWallDrawing(true);
+        }}
+      >
+        <EditRegular />
+        {t('guide.draw')}
+      </button>
+      <button onClick={() => setImportOpen(true)}>
+        <DocumentArrowUpRegular />
+        {t('guide.import')}
+      </button>
+      <button onClick={onOpen}>
+        <FolderOpenRegular />
+        {t('guide.open')}
+      </button>
+    </section>
+  );
+}

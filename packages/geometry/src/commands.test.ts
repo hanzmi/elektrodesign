@@ -33,7 +33,7 @@ import {
 } from './commands';
 import { floorWalls } from './plan';
 import { occupiedOnWall } from './opening';
-import { resolveFloorRooms } from './resolve';
+import { resolveFloorRooms, roomCandidates } from './resolve';
 import { interiorPoint } from './interior';
 
 function setup() {
@@ -223,6 +223,15 @@ describe('stěny', () => {
     expect(opening.offsetMm).toBeCloseTo(2500);
     const { detected } = resolveFloorRooms(s.p, s.floorId);
     expect(detected).toHaveLength(2);
+  });
+
+  it('průvodce nenabídne tutéž místnost podruhé', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    const candidates = roomCandidates(s.p, s.floorId);
+    expect(candidates).toHaveLength(1);
+    s.run(addRoom({ floorId: s.floorId, boundary: { kind: 'auto', seed: candidates[0]!.seed } }));
+    expect(roomCandidates(s.p, s.floorId)).toEqual([]);
   });
 
   it('existující uzel, krajní parametry a chyby lomené čáry', () => {
