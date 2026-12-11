@@ -2202,3 +2202,188 @@ button.linklike.ctl {
   fill: #94a3b8;
   pointer-events: none;
 }
+
+/* Nápověda – přehled norem */
+.app .help-toggle {
+  margin-left: 6px;
+}
+.help-panel {
+  width: 560px;
+}
+.help-body {
+  overflow: auto;
+  padding: 8px 12px 16px;
+  font-size: 13px;
+}
+.help-disclaimer {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fef9c3;
+  color: #713f12;
+  font-size: 12px;
+}
+.help-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font: inherit;
+}
+.help-body h4 {
+  margin: 10px 0 6px;
+  font-size: 13px;
+}
+.help-body h5 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: #475569;
+}
+.help-body details {
+  border-top: 1px solid #e5e7eb;
+  padding: 6px 0;
+}
+.help-body summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.help-count {
+  color: #64748b;
+  font-weight: 400;
+}
+.help-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 4px;
+}
+.help-table td {
+  vertical-align: top;
+  padding: 3px 6px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.help-code {
+  white-space: nowrap;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+.help-prio {
+  width: 18px;
+  text-align: center;
+  font-weight: 700;
+  border-radius: 4px;
+}
+.help-prio.p1 {
+  background: #dbeafe;
+}
+.help-prio.p2 {
+  background: #f1f5f9;
+}
+.help-scope {
+  color: #475569;
+  font-size: 12px;
+}
+.help-rules {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #166534;
+}
+.help-rule {
+  display: inline-block;
+  margin: 1px 4px 1px 0;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #dcfce7;
+}
+.help-list {
+  margin: 2px 0 4px;
+  padding-left: 18px;
+}
+.help-note {
+  margin: 4px 0;
+  padding: 6px 8px;
+  border-left: 3px solid #f59e0b;
+  background: #fffbeb;
+  font-size: 12px;
+}
+.help-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 12px 0;
+  border-bottom: 1px solid #ddd;
+}
+.help-tabs button {
+  border: 1px solid #ccc;
+  border-bottom: none;
+  background: #f4f4f4;
+  padding: 4px 10px;
+  cursor: pointer;
+  border-radius: 4px 4px 0 0;
+}
+.help-tabs button[aria-selected='true'] {
+  background: #fff;
+  font-weight: 600;
+}
+.compliance-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.compliance-badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #eee;
+  color: #333;
+  white-space: nowrap;
+}
+.compliance-badge.s-violated {
+  background: #fde7e9;
+  color: #a4262c;
+}
+.compliance-badge.s-incomplete {
+  background: #fff4ce;
+  color: #8a6100;
+}
+.compliance-badge.s-ok {
+  background: #dff6dd;
+  color: #107c10;
+}
+.compliance-badge.s-applied {
+  background: #deecf9;
+  color: #005a9e;
+}
+.compliance-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+.compliance-row {
+  border-top: 1px solid #eee;
+  padding: 4px 0;
+}
+.compliance-row summary {
+  cursor: pointer;
+}
+.compliance-rule-status {
+  white-space: nowrap;
+  color: #555;
+}
+.compliance-info dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 8px;
+  margin: 4px 0;
+  font-size: 12px;
+}
+.compliance-info dt {
+  color: #666;
+}
+.compliance-info dd {
+  margin: 0;
+}

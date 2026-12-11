@@ -643,6 +643,52 @@
     "sub_schema": "Schéma",
     "sub_circuits": "Obvody"
   },
+  "help": {
+    "title": "Nápověda",
+    "normsTitle": "Normy pro elektro rozvody",
+    "close": "Zavřít nápovědu",
+    "search": "Hledat normu, oblast nebo téma (např. koupelny, KNX, souběh)",
+    "priority": "Nejdůležitější normy pro rodinný dům",
+    "noMatch": "Nic nenalezeno.",
+    "rules": "Kontroly v aplikaci:",
+    "practice": "Co řeší v praxi",
+    "verify": "Kde ověřit platnost",
+    "checklist": "Při ověřování sledujte:",
+    "tab": { "norms": "Přehled norem", "compliance": "Soulad s normami" },
+    "compliance": {
+      "intro": "Matice: norma → kontroly aplikace → stav v tomto projektu. U norem jsou jen veřejně dostupné údaje (vydání, účinnost, shrnutí vlastními slovy) se zdroji, ne text norem. Kontroly aplikace nenahrazují projektanta ani revizi.",
+      "showAll": "Zobrazit i normy, které aplikace nekontroluje",
+      "norm": {
+        "violated": "Nález",
+        "incomplete": "Chybí hodnota",
+        "ok": "Splněno",
+        "applied": "Uplatněno v návrhu",
+        "other": "Nevyhodnoceno",
+        "notChecked": "Nekontroluje se"
+      },
+      "rule": {
+        "ok": "bez nálezu",
+        "violated": "nález",
+        "missingValue": "v profilu chybí hodnota",
+        "applied": "uplatní se při návrhu a vedení tras",
+        "disabled": "vypnuto v profilu",
+        "noData": "projekt nemá rozvaděč",
+        "notImplemented": "zatím se nevyhodnocuje"
+      },
+      "noRules": "Aplikace tuto normu nekontroluje – ověření je na projektantovi.",
+      "public": "Veřejné údaje",
+      "edition": "Vydání",
+      "effective": "Účinnost",
+      "replaces": "Nahrazuje",
+      "sources": "Zdroje:",
+      "confidence": {
+        "primary": "zdroj: vydavatel / anotace normy",
+        "secondary": "zdroj: odborné články – ověřte v plném znění"
+      },
+      "checkedAt": "dohledáno {{date}}",
+      "noPublic": "Veřejné údaje zatím nedohledány."
+    }
+  },
   "findings": {
     "title": "Kontroly",
     "close": "Zavřít kontroly",

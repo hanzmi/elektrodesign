@@ -134,6 +134,9 @@ interface ProjectStore {
   /** Otevřený panel Kontroly (M5c). */
   findingsOpen: boolean;
   setFindingsOpen: (open: boolean) => void;
+  /** Panel Nápověda (přehled norem); s panelem Kontroly se střídá. */
+  helpOpen: boolean;
+  setHelpOpen: (open: boolean) => void;
   setPanelViewId: (id: Id | null) => void;
   setMainView: (v: MainView) => void;
   /** Otevřený návrh zapojení s náhledem (M3b); změna projektu ho zahodí. */
@@ -241,7 +244,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     panelSub: 'front',
     setPanelSub: (panelSub) => set({ panelSub }),
     findingsOpen: false,
-    setFindingsOpen: (findingsOpen) => set({ findingsOpen }),
+    setFindingsOpen: (findingsOpen) =>
+      set(findingsOpen ? { findingsOpen, helpOpen: false } : { findingsOpen }),
+    helpOpen: false,
+    setHelpOpen: (helpOpen) => set(helpOpen ? { helpOpen, findingsOpen: false } : { helpOpen }),
     setPanelViewId: (panelViewId) => set({ panelViewId }),
     setMainView: (mainView) => set({ mainView, pick: null }),
     proposal: null,
