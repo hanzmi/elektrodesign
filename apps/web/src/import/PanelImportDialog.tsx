@@ -217,6 +217,7 @@ export function PanelImportDialog(props: { panelId: Id; onClose: () => void }) {
                   <th>{t('panelImport.col.label')}</th>
                   <th>{t('panelImport.col.kind')}</th>
                   <th>{t('panelImport.col.rating')}</th>
+                  <th>{t('panelImport.col.phase')}</th>
                   <th>{t('panelImport.col.rcd')}</th>
                   <th>{t('panelImport.col.description')}</th>
                   <th>{t('panelImport.col.cable')}</th>
@@ -236,12 +237,22 @@ export function PanelImportDialog(props: { panelId: Id; onClose: () => void }) {
                           d.characteristic && d.ratedCurrentA
                             ? `${d.characteristic}${d.ratedCurrentA}`
                             : d.ratedCurrentA && `${d.ratedCurrentA} A`,
-                          d.poles && `${d.poles}p`,
                           d.residualMa && `${d.residualMa} mA${d.rcdType ? ` ${d.rcdType}` : ''}`,
                           d.breakingKa && `${d.breakingKa} kA`,
                         ]
                           .filter(Boolean)
                           .join(' · ')}
+                      </td>
+                      <td data-testid="panel-import-phase">
+                        {d.phases
+                          ? `${d.phases.length}F${d.phases.length < 3 ? ` · ${d.phases.join('+')}` : ''}`
+                          : ''}
+                        {d.reason?.includes('fáze navržena') && (
+                          <span className="meta" title={t('panelImport.phaseProposedHint')}>
+                            {' '}
+                            {t('panelImport.phaseProposed')}
+                          </span>
+                        )}
                       </td>
                       <td>{d.rcdLabel ?? ''}</td>
                       <td>{d.description ?? d.note ?? ''}</td>

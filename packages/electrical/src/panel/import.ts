@@ -2,6 +2,7 @@ import {
   CommandError,
   type EnclosureMounting,
   type Id,
+  type LinePhase,
   type PanelDevice,
   type PanelDeviceKind,
   type PanelEnclosure,
@@ -27,6 +28,8 @@ export interface ImportedDeviceData {
   characteristic?: string | null;
   ratedCurrentA?: number | null;
   poles?: number | null;
+  /** Fáze přístroje (seřazené); 3F = L1–L3. */
+  phases?: LinePhase[] | null;
   residualMa?: number | null;
   rcdType?: string | null;
   description?: string | null;
@@ -62,6 +65,7 @@ const DEVICE_FIELDS = [
   'characteristic',
   'ratedCurrentA',
   'poles',
+  'phases',
   'residualMa',
   'rcdType',
   'description',

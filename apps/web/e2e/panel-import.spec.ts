@@ -48,6 +48,13 @@ test.describe('import rozvaděče z výkresu (M7a)', () => {
     );
     await expect(rows.filter({ hasText: 'FA1' })).toContainText('CYKY-J 5x4');
     await expect(rows.filter({ hasText: 'FA2' })).toContainText('FI01');
+    // fáze: 3P = 3F; jednofázové rozdělené na L1–L3 jako návrh (výkres fázi neuvádí)
+    await expect(rows.filter({ hasText: 'FA1' }).getByTestId('panel-import-phase')).toHaveText(
+      '3F',
+    );
+    await expect(rows.filter({ hasText: 'FA2' }).getByTestId('panel-import-phase')).toContainText(
+      /^1F · L[123] \(návrh\)$/,
+    );
 
     await dialog.getByTestId('panel-import-confirm').click();
     await expect(dialog).toHaveCount(0);
@@ -77,6 +84,7 @@ test.describe('import rozvaděče z výkresu (M7a)', () => {
     await page.locator('[data-testid="panel-front-device"][data-label="FA1"]').click();
     const detail = page.getByTestId('panel-view-device');
     await expect(detail.getByTestId('pd-feeder-cable')).toHaveValue('CYKY-J 5x4');
+    await expect(detail.getByTestId('pd-phase-count')).toHaveValue('3');
     await expect(detail.getByTestId('pd-review')).toContainText('vývod 1 z výkresu');
     await detail.getByTestId('pd-review-accept').click();
     await expect(detail.getByTestId('pd-review')).toHaveCount(0);

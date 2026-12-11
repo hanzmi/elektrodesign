@@ -126,6 +126,51 @@ describe('výsledek rozpoznání rozvaděče → příkaz importPanel', () => {
     expect(p.enclosure).toMatchObject({ manufacturer: 'Hager', ip: 'IP30', mounting: 'flush' });
   });
 
+  it('fáze z počtu pólů: 3F = L1–L3, 1F rozdělené rovnoměrně v pořadí vývodů (výkres konkrétní fázi neuvádí)', () => {
+    const d = panelImportToPayload(imp, 'P1' as Id).devices;
+    const ph = (i: number) => d[i]!.phases;
+    expect(ph(0)).toEqual(['L1', 'L2', 'L3']); // QA1 3P
+    expect(ph(1)).toBeUndefined(); // SPD: póly výkres neuvádí
+    expect(ph(2)).toEqual(['L1', 'L2', 'L3']); // FI01 4P
+    expect(ph(3)).toEqual(['L1', 'L2', 'L3']); // FA1 /3
+    expect(ph(4)).toEqual(['L1']); // FA2 /1
+    expect(ph(5)).toEqual(['L2']); // FA2 /1+N
+    expect(ph(6)).toEqual(['L3']); // FA4 RCBO /1+N
+    // navržená fáze je v důvodu, ať je jasné, že ji výkres neuvádí
+    expect(d[4]!.reason).toContain('fáze navržena');
+    expect(d[3]!.reason).not.toContain('fáze navržena');
+  });
+
+  it('přístroje pod jednofázovým chráničem mají jeho fázi; /2 je 2F', () => {
+    const one: PanelImport = {
+      ...imp,
+      rcds: [{ ...imp.rcds[0]!, designation: 'FI02', poles: 2, outputs: ['FA7', 'FA8'] }],
+      outputs: [
+        { ...imp.outputs[1]!, designation: 'FA6', rcd: null },
+        { ...imp.outputs[1]!, designation: 'FA7', rcd: 'FI02' },
+        { ...imp.outputs[2]!, designation: 'FA8', rcd: 'FI02' },
+        {
+          ...imp.outputs[1]!,
+          designation: 'FA9',
+          rcd: null,
+          breaker: { curve: 'B', ratedA: 16, poles: '2' },
+        },
+        { ...imp.outputs[1]!, designation: 'FA10', rcd: null },
+      ],
+    };
+    const by = Object.fromEntries(
+      panelImportToPayload(one, 'P1' as Id).devices.map((x) => [x.label, x.phases]),
+    );
+    expect(by).toMatchObject({
+      FI02: ['L1'],
+      FA6: ['L2'],
+      FA7: ['L1'],
+      FA8: ['L1'],
+      FA9: ['L1', 'L3'],
+      FA10: ['L2'],
+    });
+  });
+
   it('import do rozvaděče: dvojí označení z výkresu zůstane jako dva přístroje, zpět jedním krokem', () => {
     const ids = createSeededIdGenerator(3);
     const user = { ids, actor: 'user' as const };

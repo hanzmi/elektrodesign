@@ -673,10 +673,13 @@
     "enclosure": "Skříň: {{text}}.",
     "enclosureKept": "Zadané údaje skříně zůstanou ({{fields}}).",
     "duplicates": "Výkres má stejné označení u více vývodů: {{labels}}. Importují se jako samostatné přístroje a kontrola je ukáže jako duplicitu.",
+    "phaseProposed": "(návrh)",
+    "phaseProposedHint": "Výkres konkrétní fázi neuvádí – jednofázové přístroje se rozdělí rovnoměrně na L1, L2, L3 v pořadí výkresu. Upravte v detailu přístroje.",
     "col": {
       "label": "Označení",
       "kind": "Druh",
       "rating": "Hodnoty",
+      "phase": "Fáze",
       "rcd": "Pod chráničem",
       "description": "Popis",
       "cable": "Kabel",
