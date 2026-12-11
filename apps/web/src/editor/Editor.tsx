@@ -330,6 +330,44 @@ export function Editor(props: {
   }, [tool, floorId]);
 
   const tolMm = SNAP_PX / view.scale;
+  /** Náhled napojení při tažení: kde po puštění vznikne roh, T-styk nebo křížení. */
+  const joinMarks = useMemo((): Point[] => {
+    if (!preview.ok || !settings.snapping) return [];
+    const thick = (ids: Id[]) =>
+      Math.max(tolMm, ...ids.map((id) => model.walls[id]?.thicknessMm ?? 0));
+    const cmd =
+      dragWall && dragWall.offsetMm !== 0
+        ? moveWall({
+            id: dragWall.id,
+            offsetMm: dragWall.offsetMm,
+            joinTolMm: thick([dragWall.id]),
+          })
+        : dragNode
+          ? moveWallNode({
+              id: dragNode.id,
+              x: dragNode.pos.x,
+              y: dragNode.pos.y,
+              joinTolMm: thick(
+                Object.values(model.walls)
+                  .filter((w) => w.startNode === dragNode.id || w.endNode === dragNode.id)
+                  .map((w) => w.id),
+              ),
+            })
+          : null;
+    if (!cmd) return [];
+    try {
+      const joined = execute(model, cmd, userCtx).state;
+      const before = preview.project.wallNodes;
+      return Object.values(joined.wallNodes)
+        .filter((n) => {
+          const b = before[n.id];
+          return !b || Math.hypot(b.x - n.x, b.y - n.y) > 0.5;
+        })
+        .map((n) => ({ x: n.x, y: n.y }));
+    } catch {
+      return [];
+    }
+  }, [model, preview, dragWall, dragNode, settings.snapping, tolMm, userCtx]);
   /** Dosah přichycení prvku ke stěně: aspoň 400 mm, při oddálení víc. */
   const deviceTolMm = Math.max(400, 3 * tolMm);
 
@@ -680,6 +718,9 @@ export function Editor(props: {
     return best?.id ?? null;
   };
 
+  /** Tolerance napojení stěn při puštění: tloušťka stěny, aspoň tolerance přichycení. */
+  const joinTol = (thicknessMm: number) => (settings.snapping ? Math.max(tolMm, thicknessMm) : 0);
+
   const finishWalls = (closed: boolean) => {
     if (floorId && draft.length >= 2) {
       dispatch(
@@ -689,6 +730,9 @@ export function Editor(props: {
           closed,
           thicknessMm: settings.wallThicknessMm,
           type: settings.wallType,
+          ...(settings.snapping
+            ? { autoJoin: { tolMm: Math.max(tolMm, settings.wallThicknessMm) } }
+            : {}),
         }),
       );
     }
@@ -1236,7 +1280,13 @@ export function Editor(props: {
                   onDragEnd={(e) => {
                     e.target.position({ x: 0, y: 0 });
                     if (dragWall && dragWall.offsetMm !== 0) {
-                      dispatch(moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm }));
+                      dispatch(
+                        moveWall({
+                          id: dragWall.id,
+                          offsetMm: dragWall.offsetMm,
+                          joinTolMm: joinTol(model.walls[dragWall.id]?.thicknessMm ?? 0),
+                        }),
+                      );
                     }
                     setDragWall(null);
                   }}
@@ -1584,7 +1634,21 @@ export function Editor(props: {
                       setDragNode(null);
                       const orig = model.wallNodes[n.id];
                       if (orig && (s.point.x !== orig.x || s.point.y !== orig.y))
-                        dispatch(moveWallNode({ id: n.id, x: s.point.x, y: s.point.y }));
+                        dispatch(
+                          moveWallNode({
+                            id: n.id,
+                            x: s.point.x,
+                            y: s.point.y,
+                            joinTolMm: joinTol(
+                              Math.max(
+                                0,
+                                ...Object.values(model.walls)
+                                  .filter((w) => w.startNode === n.id || w.endNode === n.id)
+                                  .map((w) => w.thicknessMm),
+                              ),
+                            ),
+                          }),
+                        );
                     }}
                     onClick={() => selectable && select({ kind: 'wallNode', id: n.id })}
                   />
@@ -1725,6 +1789,19 @@ export function Editor(props: {
                 listening={false}
               />
             )}
+            {joinMarks.map((m, i) => (
+              <Circle
+                key={`join-${i}`}
+                x={m.x}
+                y={m.y}
+                radius={px(9)}
+                stroke="#0f766e"
+                strokeWidth={px(1.5)}
+                dash={[px(3), px(2)]}
+                listening={false}
+                data-testid="join-mark"
+              />
+            ))}
             {/* značka přichycení jen při kreslení */}
             {((tool === 'wall' && wallDrawing) || tool === 'room') &&
               cursor &&

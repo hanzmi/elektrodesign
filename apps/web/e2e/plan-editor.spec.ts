@@ -515,6 +515,64 @@ test.describe('editor půdorysu', () => {
     await expect(stats).toContainText('Stěny: 3');
   });
 
+  test('stěna dotažená k volným koncům dopočítá rohy; přetažená přes stěnu ji překříží', async ({
+    page,
+  }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      false,
+    );
+    await drawPolyline(
+      page,
+      [
+        [-800, 100],
+        [-800, 2900],
+      ],
+      false,
+    );
+    await page.getByTestId('wall-draw-exit').click();
+    const stats = page.getByTestId('plan-stats');
+    await expect(stats).toContainText('Stěny: 4');
+    const { screen } = await import('./helpers');
+    const drag = async (from: [number, number], to: [number, number]) => {
+      const a = await screen(page, ...from);
+      const b = await screen(page, ...to);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y, { steps: 8 });
+      await page.mouse.up();
+    };
+    // levou stěnu posunout k volným koncům U (mezera 100 mm na obou koncích) → rohy se dopočítají
+    await drag([-800, 1500], [0, 1500]);
+    await expect(stats).toContainText('Stěny: 4');
+    await useTool(page, 'Místnost');
+    await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+    await expect(stats).toContainText('Místnosti: 1');
+    await selectMode(page);
+    await clickMm(page, 2000, 1500);
+    await expect(page.getByTestId('room-area')).toHaveText('10,64 m²');
+
+    // nová stěna, její roh přetažený přes horní stěnu → křížení (obě se rozdělí)
+    await drawPolyline(
+      page,
+      [
+        [2000, 1500],
+        [2000, 1000],
+      ],
+      false,
+    );
+    await page.getByTestId('wall-draw-exit').click();
+    await expect(stats).toContainText('Stěny: 5');
+    await drag([2000, 1000], [2000, -1000]);
+    await expect(stats).toContainText('Stěny: 7');
+  });
+
   test('kurzor: ruka nad stěnou a rohem, jinde šipka', async ({ page }) => {
     await drawPolyline(
       page,

@@ -831,3 +831,93 @@ describe('podklad, umístění a zámky', () => {
     expect(h.state).toEqual(s.p);
   });
 });
+
+describe('automatické spojení stěn (roh, T-styk, křížení)', () => {
+  const line = (floorId: Id, a: [number, number], b: [number, number], autoJoin?: number) =>
+    addWalls({
+      floorId,
+      points: [
+        { x: a[0], y: a[1] },
+        { x: b[0], y: b[1] },
+      ],
+      closed: false,
+      thicknessMm: 200,
+      ...(autoJoin ? { autoJoin: { tolMm: autoJoin } } : {}),
+    });
+  const node = (p: Project, x: number, y: number) =>
+    Object.values(p.wallNodes).find((n) => Math.abs(n.x - x) < 0.5 && Math.abs(n.y - y) < 0.5);
+  const degree = (p: Project, id: Id) =>
+    Object.values(p.walls).filter((w) => w.startNode === id || w.endNode === id).length;
+
+  it('roh (L): konce vedle sebe i přes sebe → průsečík os a jeden uzel', () => {
+    const s = setup();
+    s.run(line(s.floorId, [0, 0], [3900, 0]));
+    s.run(line(s.floorId, [4000, 100], [4000, 3000]));
+    const end = node(s.p, 3900, 0)!;
+    s.run(moveWallNode({ id: end.id, x: 3950, y: 0, joinTolMm: 200 }));
+    const corner = node(s.p, 4000, 0)!;
+    expect(corner).toBeDefined();
+    expect(degree(s.p, corner.id)).toBe(2);
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(3);
+    // přes sebe: konec přejede o 120 mm
+    const t = setup();
+    t.run(line(t.floorId, [0, 0], [4120, 0]));
+    t.run(line(t.floorId, [4000, -80], [4000, 3000]));
+    const e2 = node(t.p, 4120, 0)!;
+    t.run(moveWallNode({ id: e2.id, x: 4110, y: 0, joinTolMm: 200 }));
+    expect(degree(t.p, node(t.p, 4000, 0)!.id)).toBe(2);
+    expect(Object.keys(t.p.wallNodes)).toHaveLength(3);
+  });
+
+  it('T-styk: konec nedojede i přejede bok stěny → zarovná se na osu a stěna se rozdělí', () => {
+    for (const endY of [-150, 130]) {
+      const s = setup();
+      s.run(line(s.floorId, [0, 0], [4000, 0]));
+      s.run(line(s.floorId, [2000, 2000], [2000, endY + 10]));
+      const e = node(s.p, 2000, endY + 10)!;
+      s.run(moveWallNode({ id: e.id, x: 2000, y: endY, joinTolMm: 200 }));
+      expect(Object.keys(s.p.walls)).toHaveLength(3);
+      expect(degree(s.p, node(s.p, 2000, 0)!.id)).toBe(3);
+    }
+  });
+
+  it('křížení (X): stěna přetažená přes jinou se v průsečíku rozdělí a propojí', () => {
+    const s = setup();
+    s.run(line(s.floorId, [0, 0], [4000, 0]));
+    s.run(line(s.floorId, [2000, 1000], [2000, 900]));
+    const e = node(s.p, 2000, 900)!;
+    s.run(moveWallNode({ id: e.id, x: 2000, y: -1000, joinTolMm: 200 }));
+    expect(Object.keys(s.p.walls)).toHaveLength(4);
+    expect(degree(s.p, node(s.p, 2000, 0)!.id)).toBe(4);
+  });
+
+  it('rovnoběžné stěny ani zamčená stěna se nespojí; výchozí tolerance = jen přesná shoda', () => {
+    const s = setup();
+    s.run(line(s.floorId, [0, 0], [3000, 0]));
+    s.run(line(s.floorId, [0, 150], [2900, 150]));
+    const e = node(s.p, 2900, 150)!;
+    s.run(moveWallNode({ id: e.id, x: 3000, y: 150, joinTolMm: 200 }));
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(4);
+    const t = setup();
+    t.run(line(t.floorId, [0, 0], [4000, 0]));
+    const locked = Object.values(t.p.walls)[0]!;
+    t.run(setPlanEntityFlags({ collection: 'walls', id: locked.id, locked: true }));
+    t.run(line(t.floorId, [2000, 2000], [2000, 100]));
+    const e2 = node(t.p, 2000, 100)!;
+    t.run(moveWallNode({ id: e2.id, x: 2000, y: 60, joinTolMm: 200 }));
+    expect(Object.keys(t.p.walls)).toHaveLength(2);
+    const u = setup();
+    u.run(line(u.floorId, [0, 0], [3900, 0]));
+    u.run(line(u.floorId, [4000, 100], [4000, 3000]));
+    u.run(moveWallNode({ id: node(u.p, 3900, 0)!.id, x: 3950, y: 0 }));
+    expect(Object.keys(u.p.wallNodes)).toHaveLength(4);
+  });
+
+  it('kreslení: konec nové stěny u rohu jiné stěny dopočítá roh (autoJoin)', () => {
+    const s = setup();
+    s.run(line(s.floorId, [4000, 100], [4000, 3000]));
+    s.run(line(s.floorId, [0, 0], [3920, 0], 200));
+    expect(degree(s.p, node(s.p, 4000, 0)!.id)).toBe(2);
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(3);
+  });
+});
