@@ -1,7 +1,11 @@
 import type { Id } from '@ed/core';
-import { type CircuitRow, type SldSymbol, circuitTable, singleLineDiagram } from '@ed/electrical';
-import { useMemo } from 'react';
+import { Button } from '@fluentui/react-components';
+import { ArrowDownloadRegular } from '@fluentui/react-icons';
+import { type CircuitRow, type DrawingItem, type PanelDrawing, circuitTable } from '@ed/electrical';
+import { VECTOR_FONT, VECTOR_STROKES } from '@ed/io';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { drawingOf, exportSchemaPdf, exportSchemaSvg } from '../export/panel-drawing';
 import { useProjectStore } from '../store';
 import { metres, useCableTable, useRoutingOptions } from './routing';
 
@@ -23,66 +27,38 @@ export function useCircuitRows(panelId: Id | null): CircuitRow[] {
   );
 }
 
-const S = 22; // poloviční velikost symbolu
-
-/** Jednoduché značky ve stylu IEC 60617 vlastními tvary (M5 Q35: jen zobrazení v aplikaci). */
-function Symbol(props: { s: SldSymbol; selected: boolean; onClick: () => void }) {
-  const { t } = useTranslation();
-  const { s } = props;
-  const label = s.kind === 'supply' ? t('sld.supply') : s.label;
-  const text = s.kind === 'supply' && s.text ? t('sld.supplyFrom', { from: s.text }) : s.text;
-  return (
-    <g
-      data-testid="sld-symbol"
-      data-label={s.label}
-      data-kind={s.kind}
-      className={`sld-sym ${props.selected ? 'selected' : ''}`}
-      transform={`translate(${s.x} ${s.y})`}
-      onClick={props.onClick}
-    >
-      <rect x={-S} y={-S} width={2 * S} height={2 * S} className="sld-hit" />
-      {s.kind === 'supply' && <path d={`M${-S} ${-S / 2} L0 ${S / 2} L${S} ${-S / 2} Z`} />}
-      {s.kind === 'meter' && (
-        <>
-          <rect x={-S * 0.8} y={-S * 0.6} width={S * 1.6} height={S * 1.2} />
-          <text y={5} className="sld-in">
-            kWh
-          </text>
-        </>
-      )}
-      {(s.kind === 'mainSwitch' ||
-        s.kind === 'breaker' ||
-        s.kind === 'rcbo' ||
-        s.kind === 'rcd') && (
-        <>
-          <line x1={0} y1={-S} x2={0} y2={-S / 2} />
-          <line x1={0} y1={-S / 2} x2={-S * 0.6} y2={S / 2} />
-          <line x1={0} y1={S / 2} x2={0} y2={S} />
-          {(s.kind === 'breaker' || s.kind === 'rcbo') && (
-            <path d={`M-4 ${-S / 2 - 4} l8 8 M4 ${-S / 2 - 4} l-8 8`} />
-          )}
-          {(s.kind === 'rcd' || s.kind === 'rcbo') && (
-            <ellipse cx={-S * 0.3} cy={S * 0.55} rx={S * 0.55} ry={S * 0.22} />
-          )}
-        </>
-      )}
-      {s.kind === 'spd' && (
-        <>
-          <rect x={-S / 3} y={-S * 0.7} width={(S * 2) / 3} height={S * 1.4} />
-          <path d={`M0 ${-S * 0.4} l-4 8 h8 l-4 8`} />
-          <line x1={-S / 2} y1={S} x2={S / 2} y2={S} />
-        </>
-      )}
-      <text x={S + 6} y={-4} className="sld-label">
-        {label}
+function Item(props: { i: DrawingItem }) {
+  const { i } = props;
+  if (i.kind === 'text')
+    return (
+      <text
+        x={i.x}
+        y={i.y}
+        fontSize={i.size}
+        fontWeight={i.bold ? 700 : undefined}
+        textAnchor={i.anchor === 'start' ? undefined : i.anchor}
+        transform={i.angle ? `rotate(${i.angle} ${i.x} ${i.y})` : undefined}
+      >
+        {i.text}
       </text>
-      {text && (
-        <text x={S + 6} y={11} className="sld-meta">
-          {text}
-        </text>
-      )}
-    </g>
-  );
+    );
+  const s = VECTOR_STROKES[i.stroke];
+  const style = { stroke: s.color, strokeWidth: s.width, strokeDasharray: s.dash?.join(' ') };
+  if (i.kind === 'line')
+    return (
+      <polyline points={i.pts.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" {...style} />
+    );
+  if (i.kind === 'circle')
+    return <circle cx={i.x} cy={i.y} r={i.r} fill={i.fill ? s.color : 'none'} {...style} />;
+  return <rect x={i.x} y={i.y} width={i.w} height={i.h} fill="none" {...style} />;
+}
+
+/** Výkres schématu rozvaděče (M8a) – stejná geometrie jako export PDF/SVG. */
+export function useDrawing(panelId: Id): PanelDrawing {
+  const { t } = useTranslation();
+  const p = useProjectStore((s) => s.project);
+  const rows = useCircuitRows(panelId);
+  return useMemo(() => drawingOf(p, panelId, rows, t), [p, panelId, rows, t]);
 }
 
 export function PanelSchema(props: {
@@ -90,58 +66,87 @@ export function PanelSchema(props: {
   selected: Id | null;
   onSelect: (id: Id | null) => void;
 }) {
+  const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
-  const rows = useCircuitRows(props.panelId);
-  const d = useMemo(() => singleLineDiagram(p, props.panelId, rows), [p, props.panelId, rows]);
+  const d = useDrawing(props.panelId);
+  const label = p.panels[props.panelId]?.label ?? '';
+  const title = t('panelDrawing.drawingTitle', { label });
+  const [busy, setBusy] = useState(false);
+  const labelOf = (id: Id) => p.panelDevices[id]?.label ?? '';
+  const kindOf = (id: Id) => p.panelDevices[id]?.kind ?? '';
   return (
-    <svg
-      className="panel-sld"
-      data-testid="panel-sld"
-      viewBox={`0 0 ${d.width + 120} ${d.height}`}
-      width={d.width + 120}
-      height={d.height}
-    >
-      {d.busbars.map((b, i) => (
-        <line key={i} x1={b.x1 - 10} y1={b.y} x2={b.x2 + 10} y2={b.y} className="sld-bus" />
-      ))}
-      {d.lines.map((l, i) => (
-        <polyline
-          key={i}
-          points={l.points.map((q) => `${q.x},${q.y}`).join(' ')}
-          className="sld-wire"
-        />
-      ))}
-      {d.symbols.map((s, i) => (
-        <Symbol
-          key={i}
-          s={s}
-          selected={s.panelDeviceId !== null && s.panelDeviceId === props.selected}
-          onClick={() => props.onSelect(s.panelDeviceId)}
-        />
-      ))}
-      {d.outputs.map((o) => (
-        <g
-          key={o.circuit}
-          data-testid="sld-output"
-          transform={`translate(${o.x} ${o.y})`}
-          className="sld-out"
+    <div className="panel-sld-wrap">
+      <div className="row panel-sld-actions">
+        <Button
+          size="small"
+          icon={<ArrowDownloadRegular />}
+          data-testid="panel-export-svg"
+          onClick={() => exportSchemaSvg(d, title, title)}
         >
-          <path d="M-5 -8 L0 0 L5 -8" />
-          <text transform="translate(4 8) rotate(90)" className="sld-label">
-            {o.circuit}
-          </text>
-          {o.lines.map((line, i) => (
-            <text
-              key={i}
-              transform={`translate(${-10 - i * 12} 8) rotate(90)`}
-              className="sld-meta"
-            >
-              {line}
-            </text>
-          ))}
-        </g>
-      ))}
-    </svg>
+          {t('panelDrawing.exportSvg')}
+        </Button>
+        <Button
+          size="small"
+          icon={<ArrowDownloadRegular />}
+          data-testid="panel-export-pdf"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void exportSchemaPdf([d], title, title).finally(() => setBusy(false));
+          }}
+        >
+          {t('panelDrawing.exportPdf')}
+        </Button>
+        <span className="meta">{t('panelDrawing.sheets', { count: d.sheets.length })}</span>
+      </div>
+      <div className="panel-sld" data-testid="panel-sld">
+        {d.sheets.map((sheet, si) => (
+          <svg
+            key={si}
+            data-testid="sld-sheet"
+            viewBox={`0 0 ${sheet.width} ${sheet.height}`}
+            width={sheet.width * 3}
+            height={sheet.height * 3}
+            fontFamily={VECTOR_FONT}
+            fill="#101828"
+          >
+            <rect width={sheet.width} height={sheet.height} fill="#fff" />
+            {sheet.items.map((i, k) => (
+              <Item key={k} i={i} />
+            ))}
+            {d.columns
+              .filter((c) => c.sheet === si && c.panelDeviceId)
+              .map((c, k) => (
+                <rect
+                  key={`c${k}`}
+                  data-testid="sld-column"
+                  data-label={c.label}
+                  x={c.x - 8}
+                  y={30}
+                  width={16}
+                  height={172}
+                  className="sld-column"
+                />
+              ))}
+            {sheet.hits.map((h, k) => (
+              <rect
+                key={`h${k}`}
+                data-testid="sld-symbol"
+                data-label={labelOf(h.panelDeviceId)}
+                data-kind={kindOf(h.panelDeviceId)}
+                x={h.x}
+                y={h.y}
+                width={h.w}
+                height={h.h}
+                rx={1}
+                className={`sld-hit ${h.panelDeviceId === props.selected ? 'selected' : ''}`}
+                onClick={() => props.onSelect(h.panelDeviceId)}
+              />
+            ))}
+          </svg>
+        ))}
+      </div>
+    </div>
   );
 }
 

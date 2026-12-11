@@ -48,6 +48,8 @@ import { PanelView } from './editor/PanelView';
 import { FindingsPanel } from './editor/FindingsPanel';
 import { HelpPanel } from './editor/HelpPanel';
 import { downloadBytes, projectFileName } from './file';
+import { allPanelDrawings, exportSchemaPdf } from './export/panel-drawing';
+import { useRoutingOptions } from './editor/routing';
 import { newProject, useProjectStore } from './store';
 
 const saveLater = debounce(writeAutosave, 400);
@@ -124,6 +126,7 @@ export function App() {
   };
   useEffect(() => setPicks([]), [tool]);
 
+  const routingOpts = useRoutingOptions();
   const run = (fn: () => void) => {
     try {
       setMessage(null);
@@ -287,6 +290,18 @@ export function App() {
                 if (!bytes) setMessage({ kind: 'info', text: t('bom.empty') });
                 else downloadBytes(bytes, `${t('bom.fileName')}.xlsx`, XLSX_MIME);
               }),
+            onSchemas: () => {
+              setMessage(null);
+              if (!Object.keys(project.panels).length) {
+                setMessage({ kind: 'info', text: t('panelDrawing.noPanels') });
+                return;
+              }
+              const name = t('panelDrawing.allFileName');
+              void exportSchemaPdf(allPanelDrawings(project, routingOpts, t), name, name).catch(
+                (e: Error) =>
+                  setMessage({ kind: 'error', text: t('error.command', { message: e.message }) }),
+              );
+            },
           }}
         />
         {importOpen && (

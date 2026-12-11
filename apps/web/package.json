@@ -18,6 +18,7 @@
     "@ed/import": "workspace:^",
     "@ed/io": "workspace:^",
     "@ed/rules": "workspace:^",
+    "@expo-google-fonts/noto-sans": "0.4.2",
     "@fluentui/react-components": "^9.75.3",
     "@fluentui/react-icons": "^2.0.347",
     "dexie": "^4.4.7",

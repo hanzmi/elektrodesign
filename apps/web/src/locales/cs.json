@@ -767,8 +767,38 @@
     "noSupply": "KNX aktor {{label}} nemá napájecí jistič."
   },
   "sld": {
+    "supply": "Přívod"
+  },
+  "panelDrawing": {
+    "title": "ROZVADĚČ – {{label}}",
+    "drawingTitle": "Jednopólové schéma rozvaděče {{label}}",
     "supply": "Přívod",
-    "supplyFrom": "z {{from}}"
+    "supplyFrom": "Přívod z {{source}}",
+    "reserve": "rezerva",
+    "continuedTo": "pokračování na listu {{n}} →",
+    "continuedFrom": "← z listu {{n}}",
+    "enclosure": "Rozvodnice {{name}}",
+    "mounting": {
+      "flush": "Zapuštěná montáž",
+      "surface": "Montáž na omítku"
+    },
+    "modules": "min. {{modules}} + {{extra}} TE",
+    "dimensions": "Rozměry {{w}} × {{h}} × {{d}} mm",
+    "ip": "Krytí {{ip}}",
+    "maxCurrent": "Max. proud {{a}} A",
+    "date": "Datum: {{date}}",
+    "profile": "Profil pravidel: {{profile}}",
+    "format": "Formát dat projektu: v{{version}}",
+    "sheet": "List {{n}}/{{count}}",
+    "legalNote": "Návrh – ověřit projektantem a revizním technikem.",
+    "exportSvg": "Export SVG",
+    "exportPdf": "Export PDF",
+    "exportAll": "Schémata rozvaděčů (PDF)",
+    "allFileName": "Schémata rozvaděčů",
+    "noPanels": "Projekt nemá žádný rozvaděč.",
+    "sheets_one": "{{count}} list A3",
+    "sheets_few": "{{count}} listy A3",
+    "sheets_other": "{{count}} listů A3"
   },
   "circuits": {
     "none": "Rozvaděč zatím nemá jistič ani KNX aktor.",
