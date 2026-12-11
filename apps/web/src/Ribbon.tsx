@@ -482,9 +482,13 @@ export function Ribbon(props: { file: FileActions }) {
             ]
           )}
         </TabList>
-        <ViewSwitch />
-        <FindingsToggle />
-        <HelpToggle />
+        <div className="ribbon-nav">
+          <ViewSwitch />
+          <div className="ribbon-utility">
+            <FindingsToggle />
+            <HelpToggle />
+          </div>
+        </div>
       </div>
       <div className="ribbon-body">
         {panelMode && <PanelRibbon />}

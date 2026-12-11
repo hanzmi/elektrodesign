@@ -1681,13 +1681,25 @@ button.linklike.ctl {
 .ribbon-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   overflow-x: auto;
   white-space: nowrap;
 }
-.ribbon-head > * {
+.ribbon-head .ribbon-tabs,
+.ribbon-views {
   flex-shrink: 0;
+}
+.ribbon-nav,
+.ribbon-utility {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ribbon-nav {
+  flex: 1;
+}
+.ribbon-utility {
+  margin-inline-start: auto;
 }
 .ribbon-views {
   display: flex;
@@ -2649,6 +2661,18 @@ button.linklike.ctl {
 @media (max-width: 720px) {
   .app {
     height: 100dvh;
+  }
+  .ribbon-head {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ribbon-head .ribbon-tabs,
+  .ribbon-nav {
+    overflow-x: auto;
+  }
+  .app .ribbon-views button {
+    padding-inline: 8px;
   }
   .titlebar {
     gap: 4px;
