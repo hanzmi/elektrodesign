@@ -1,4 +1,4 @@
-import { normsOverview, rulesForNorm, searchNorms } from '@ed/rules';
+import { normUrl, normsOverview, rulesForNorm, searchNorms } from '@ed/rules';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
@@ -57,7 +57,16 @@ export function HelpPanel() {
                 {o.priority.map((p) => (
                   <tr key={p.code}>
                     <td className={`help-prio p${p.priority}`}>{p.priority}</td>
-                    <td className="help-code">{p.code}</td>
+                    <td className="help-code">
+                      <a
+                        href={normUrl({ code: p.code, area: p.why })}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        title={t('help.openNorm')}
+                      >
+                        {p.code}
+                      </a>
+                    </td>
                     <td>{p.why}</td>
                   </tr>
                 ))}
@@ -77,7 +86,17 @@ export function HelpPanel() {
                   const rules = rulesForNorm(n.code, profile);
                   return (
                     <tr key={n.code} data-testid="help-norm" data-code={n.code}>
-                      <td className="help-code">{n.code}</td>
+                      <td className="help-code">
+                        <a
+                          href={normUrl(n)}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          data-testid="help-norm-link"
+                          title={t('help.openNorm')}
+                        >
+                          {n.code}
+                        </a>
+                      </td>
                       <td>
                         <strong>{n.area}</strong>
                         {n.scope && <div className="help-scope">{n.scope}</div>}
