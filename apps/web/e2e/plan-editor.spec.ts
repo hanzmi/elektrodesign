@@ -427,6 +427,36 @@ test.describe('editor půdorysu', () => {
     await expect(page.getByTestId('room-area')).not.toHaveText('10,64 m²');
   });
 
+  test('v nástroji Stěna jde roh přetáhnout; napojené stěny se hýbou už během tažení', async ({
+    page,
+  }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    await useTool(page, 'Stěna');
+    const { screen } = await import('./helpers');
+    const from = await screen(page, 4000, 3000);
+    const to = await screen(page, 5000, 3000);
+    const canvas = page.locator('.konvajs-content canvas').first();
+    const before = await canvas.screenshot();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    // ještě před puštěním je stěna jinde než na začátku
+    const during = await canvas.screenshot();
+    expect(during.equals(before)).toBe(false);
+    await page.mouse.up();
+    // po puštění zůstane stěna v nové poloze
+    await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
+  });
+
   test('více podlaží a zarovnání přes dva body', async ({ page }) => {
     await drawPolyline(
       page,

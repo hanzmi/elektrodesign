@@ -195,16 +195,24 @@ export function Editor(props: {
   };
   /** Rozpracovaný posun stěny tažením (kolmo k ose, mm). */
   const [dragWall, setDragWall] = useState<{ id: Id; start: Point; offsetMm: number } | null>(null);
-  // náhled posunu: stejný příkaz nad kopií modelu (bez zápisu do historie)
+  /** Rozpracovaný posun uzlu (rohu) tažením. */
+  const [dragNode, setDragNode] = useState<{ id: Id; pos: Point } | null>(null);
+  // náhled posunu stěny nebo uzlu: stejný příkaz nad kopií modelu (bez zápisu do historie),
+  // aby se napojené stěny překreslovaly už během tažení
   const preview = useMemo(() => {
-    if (!dragWall || dragWall.offsetMm === 0) return { project: model, ok: true };
+    const cmd =
+      dragWall && dragWall.offsetMm !== 0
+        ? moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm })
+        : dragNode
+          ? moveWallNode({ id: dragNode.id, x: dragNode.pos.x, y: dragNode.pos.y })
+          : null;
+    if (!cmd) return { project: model, ok: true };
     try {
-      const cmd = moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm });
       return { project: execute(model, cmd, userCtx).state, ok: true };
     } catch {
       return { project: model, ok: false };
     }
-  }, [model, dragWall]);
+  }, [model, dragWall, dragNode]);
   const project = preview.project;
   const wallGrab = useRef<Point | null>(null);
   /** Naposledy zvolená strana posunu při přepisu kóty (pamatuje se mezi úpravami). */
@@ -250,7 +258,6 @@ export function Editor(props: {
   const hotCircuit =
     selection?.kind === 'device' ? highlightedCircuit(project, selection.id) : null;
   const { profile } = useRoutingOptions();
-  const [dragNode, setDragNode] = useState<{ id: Id; pos: Point } | null>(null);
   const [dragOpening, setDragOpening] = useState<{
     id: Id;
     wallId: Id;
@@ -1463,8 +1470,8 @@ export function Editor(props: {
                   fill="rgba(0,0,0,0)"
                 />
               ))}
-            {/* uzly pro posun (jen ve výběru) */}
-            {selectable &&
+            {/* uzly pro posun: ve výběru a v nástroji Stěna (klik v něm dál navazuje kreslení) */}
+            {(selectable || (tool === 'wall' && picks('wall'))) &&
               plan.nodes.map((n) => {
                 const pos = dragNode?.id === n.id ? dragNode.pos : n;
                 return (
@@ -1486,12 +1493,19 @@ export function Editor(props: {
                       e.target.position(s.point);
                       setDragNode({ id: n.id, pos: s.point });
                     }}
-                    onDragEnd={() => {
-                      if (dragNode)
-                        dispatch(moveWallNode({ id: n.id, x: dragNode.pos.x, y: dragNode.pos.y }));
+                    onDragEnd={(e) => {
+                      // poloha z tvaru, ne ze stavu – poslední dragmove se nemusel stihnout vykreslit
+                      const s = snapAt(
+                        { x: e.target.x(), y: e.target.y() },
+                        undefined,
+                        new Set([n.id]),
+                      );
                       setDragNode(null);
+                      const orig = model.wallNodes[n.id];
+                      if (orig && (s.point.x !== orig.x || s.point.y !== orig.y))
+                        dispatch(moveWallNode({ id: n.id, x: s.point.x, y: s.point.y }));
                     }}
-                    onClick={() => select({ kind: 'wallNode', id: n.id })}
+                    onClick={() => selectable && select({ kind: 'wallNode', id: n.id })}
                   />
                 );
               })}
