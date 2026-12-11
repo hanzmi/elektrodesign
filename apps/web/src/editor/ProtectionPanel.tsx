@@ -11,7 +11,7 @@ export function ProtectionPanel() {
     <section className="protection-panel">
       <p>{t('protect.hint')}</p>
       {zones.map((z) => {
-        const n = zoneConflicts(project, z);
+        const n = zoneConflicts(project, z).count;
         return (
           <fieldset key={z.id} data-testid="protected-area">
             <legend>{z.name}</legend>

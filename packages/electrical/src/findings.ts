@@ -1,3 +1,4 @@
+import { zoneConflicts } from '@ed/geometry';
 import type { CatalogItem } from '@ed/catalog';
 import type { Id, PanelDevice, Project } from '@ed/core';
 import {
@@ -34,8 +35,31 @@ export const PROFILE_RULES: Record<string, string[]> = {
 export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
   const panels = Object.values(p.panels);
   const labels = Object.values(p.circuitLabels);
-  if (!panels.length && !labels.length) return [];
   const out: Finding[] = [];
+  for (const z of Object.values(p.protectionZones)) {
+    const { devices, edges } = zoneConflicts(p, z);
+    const params = { zone: z.name, floor: p.floors[z.floorId]!.name };
+    for (const d of devices)
+      out.push({
+        severity: 'warning',
+        ruleId: 'PROJECT.PROTECTION',
+        code: 'zoneDevice',
+        entity: { kind: 'device', id: d.id },
+        params: {
+          ...params,
+          item: d.label.trim() || opts.itemOf(d.catalogCode)?.name || d.catalogCode,
+        },
+      });
+    for (const edge of edges)
+      out.push({
+        severity: 'warning',
+        ruleId: 'PROJECT.PROTECTION',
+        code: 'zoneEdge',
+        entity: { kind: 'routeEdge', id: edge.id, floorId: z.floorId },
+        params: { ...params, route: p.routes[edge.routeId]!.label },
+      });
+  }
+  if (!panels.length && !labels.length) return sortFindings(out);
 
   /** Parametry pravidla, nebo null (vypnuté / chybí hodnota → nález). */
   const params = (ruleId: string): Record<string, number> | null => {

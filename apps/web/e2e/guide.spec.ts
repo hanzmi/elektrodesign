@@ -109,3 +109,37 @@ test('ochranná zóna se zadá dvěma rohy a omezí návrh', async ({ page }) =>
   await page.getByTestId('room-design').click();
   await expect(page.getByTestId('room-apply')).toBeDisabled();
 });
+
+test('Kontroly najdou střety i bez rozvaděče a přejdou na prvek i trasu', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.getByTestId('guide-rooms').click();
+  await page.getByTestId('room-design').click();
+  await page.getByTestId('room-apply').click();
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Ochranná zóna', exact: true }).click();
+  await clickMm(page, 0, 0);
+  await clickMm(page, 4000, 3000);
+  for (const [code, target] of [
+    ['zoneDevice', 'device-item'],
+    ['zoneEdge', 'route-properties'],
+  ] as const) {
+    await page.getByTestId('findings-toggle').click();
+    const hit = page.locator('[data-code="' + code + '"]').first();
+    await expect(hit).toContainText('Zóna 1');
+    await hit.click();
+    await expect(page.getByTestId(target)).toBeVisible();
+  }
+  await page.keyboard.press('Control+z');
+  await page.getByTestId('findings-toggle').click();
+  await expect(page.locator('[data-rule="PROJECT.PROTECTION"]')).toHaveCount(0);
+});

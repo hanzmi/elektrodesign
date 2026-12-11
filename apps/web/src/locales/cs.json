@@ -824,6 +824,8 @@
     }
   },
   "findings": {
+    "zoneDevice": "{{floor}} · {{zone}} — {{item}} leží v ochranné zóně. Zobrazit prvek.",
+    "zoneEdge": "{{floor}} · {{zone}} — úsek trasy {{route}} zasahuje do ochranné zóny. Zobrazit úsek.",
     "title": "Kontroly",
     "close": "Zavřít kontroly",
     "none": "Bez nálezů.",

@@ -61,5 +61,5 @@ export function zoneConflicts(p: Project, z: ProtectionZone) {
       b = p.routeNodes[e.b];
     return a && b && (a.floorId === z.floorId || b.floorId === z.floorId) && hitsZone(z, a, b);
   });
-  return devices.length + edges.length;
+  return { devices, edges, count: devices.length + edges.length };
 }
