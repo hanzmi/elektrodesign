@@ -28,6 +28,7 @@ import { occupiedOnWall, openingWallSpan, overlapsOccupied } from './opening';
 import { defaultPanels, isSlidingKind, validatePanels } from './sliding';
 import { planWallMove } from './wall-move';
 import { cross, distance, lerp, normalize, sub } from './vec2';
+import { projectOnSegment } from './segment';
 import { anchorOwners, releaseOpeningAnchors, releaseWallAnchors } from './device-anchors';
 
 /** Příkazy půdorysu. Ruční úprava (actor=user) entitu přepne na origin=manual (M1 Q7). */
@@ -187,8 +188,56 @@ export const moveWallNode = defineCommand<{ id: Id; x: number; y: number }>(
     n.x = x;
     n.y = y;
     touch(n, ctx);
+    joinAtNode(d, ctx, id);
   },
 );
+
+/** Vzdálenost, pod kterou se uzel po posunu napojí na jiný uzel nebo stěnu (mm). */
+const JOIN_TOL_MM = 1;
+
+/**
+ * Po posunu uzlu: leží-li na jiném uzlu stejného podlaží, sloučí se s ním; leží-li na stěně,
+ * která ho nepoužívá, stěna se rozdělí (T-styk) a uzel se napojí do místa rozdělení.
+ */
+function joinAtNode(d: D, ctx: CommandContext, id: Id): void {
+  const n = d.wallNodes[id]!;
+  const other = Object.values(d.wallNodes).find(
+    (o) => o.id !== id && o.floorId === n.floorId && distance(o, n) < JOIN_TOL_MM,
+  );
+  if (other) {
+    mergeNodeInto(d, id, other.id);
+    return;
+  }
+  for (const w of Object.values(d.walls)) {
+    if (w.floorId !== n.floorId || w.startNode === id || w.endNode === id) continue;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    const pr = projectOnSegment(n, a, b);
+    if (pr.distance < JOIN_TOL_MM && pr.t > 0 && pr.t < 1) {
+      const at = splitWallAt(d, ctx, w.id, pr.t);
+      mergeNodeInto(d, id, at);
+      return;
+    }
+  }
+}
+
+/** Přepojí stěny z uzlu `from` na `to`; stěny nulové délky a duplicitní stěny zruší. */
+function mergeNodeInto(d: D, from: Id, to: Id): void {
+  for (const w of Object.values(d.walls)) {
+    if (w.startNode === from) w.startNode = to;
+    if (w.endNode === from) w.endNode = to;
+  }
+  const seen = new Set<string>();
+  for (const w of Object.values(d.walls)) {
+    const key = [w.startNode, w.endNode].sort().join('|');
+    if (w.startNode === w.endNode || seen.has(key)) {
+      releaseWallAnchors(d, w.id);
+      for (const o of Object.values(d.openings)) if (o.wallId === w.id) delete d.openings[o.id];
+      delete d.walls[w.id];
+    } else seen.add(key);
+  }
+  delete d.wallNodes[from];
+}
 
 export const updateWall = defineCommand<{
   id: Id;

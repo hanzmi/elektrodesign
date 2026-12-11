@@ -568,7 +568,13 @@ export function Editor(props: {
 
   /** Stěny, u kterých kreslíme vnitřní a venkovní kóty (jedna stěna za každý přímý běh). */
   const dimensionWalls = useMemo(() => {
-    if (tool !== 'select') return [];
+    // kóty ve výběru a v úpravách stěn (nástroj Stěna bez kreslení)
+    if (tool !== 'select' && !(tool === 'wall' && !wallDrawing)) return [];
+    // posun rohu: kóty stěn napojených na posouvaný roh
+    if (dragNode)
+      return Object.values(project.walls)
+        .filter((w) => w.startNode === dragNode.id || w.endNode === dragNode.id)
+        .map((w) => w.id);
     if (!dragWall)
       return selection?.kind === 'wall' && project.walls[selection.id] ? [selection.id] : [];
     const own = straightRun(project, dragWall.id);
@@ -582,7 +588,7 @@ export function Editor(props: {
       out.push(w.id);
     }
     return out;
-  }, [tool, dragWall, selection, project]);
+  }, [tool, wallDrawing, dragWall, dragNode, selection, project]);
 
   /**
    * Přichycení bodu. `chain` jsou dosud zadané body kreslení: poslední je kotva, předposlední
@@ -1589,9 +1595,10 @@ export function Editor(props: {
               );
             })()}
 
-            {/* velikost posunu stěny během tažení */}
+            {/* během tažení se ukazují kóty dotčených stěn; štítek jen když posun nejde */}
             {dragWall &&
               dragWall.offsetMm !== 0 &&
+              !preview.ok &&
               (() => {
                 const w = project.walls[dragWall.id]!;
                 const a = project.wallNodes[w.startNode]!;
@@ -1601,11 +1608,9 @@ export function Editor(props: {
                   <Text
                     x={c.x}
                     y={c.y - w.thicknessMm / 2 - px(22)}
-                    text={t(preview.ok ? 'wall.moveLabel' : 'wall.moveBlocked', {
-                      offset: Math.abs(dragWall.offsetMm),
-                    })}
+                    text={t('wall.moveBlocked', { offset: Math.abs(dragWall.offsetMm) })}
                     fontSize={px(13)}
-                    fill={preview.ok ? '#f79009' : '#d92d20'}
+                    fill="#d92d20"
                     fontStyle="bold"
                     listening={false}
                   />

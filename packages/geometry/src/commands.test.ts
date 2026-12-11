@@ -95,6 +95,67 @@ describe('stěny', () => {
     axes.forEach((w) => expect([w.a.x, w.b.x]).toContain(5000));
   });
 
+  it('posun rohu na jiný roh uzly sloučí (stěny se spojí, žádný dvojitý uzel)', () => {
+    const s = setup();
+    // otevřená lomená čára ⊓ a samostatná svislá stěna vpravo vedle
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 3000 },
+          { x: 0, y: 0 },
+          { x: 4000, y: 0 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+      }),
+    );
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 4100, y: 100 },
+          { x: 4100, y: 3000 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+      }),
+    );
+    const end = Object.values(s.p.wallNodes).find((n) => n.x === 4000 && n.y === 0)!;
+    const top = Object.values(s.p.wallNodes).find((n) => n.x === 4100 && n.y === 100)!;
+    s.run(moveWallNode({ id: end.id, x: 4100, y: 100 }));
+    expect(s.p.wallNodes[end.id]).toBeUndefined();
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(4);
+    expect(
+      Object.values(s.p.walls).filter((w) => w.startNode === top.id || w.endNode === top.id),
+    ).toHaveLength(2);
+  });
+
+  it('posun rohu na stěnu ji rozdělí (T-styk); roh na sousední roh vlastní stěny ji zruší', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 2000, y: 1000 },
+          { x: 2000, y: 2000 },
+        ],
+        closed: false,
+        thicknessMm: 100,
+      }),
+    );
+    const free = Object.values(s.p.wallNodes).find((n) => n.x === 2000 && n.y === 2000)!;
+    s.run(moveWallNode({ id: free.id, x: 2000, y: 3000 }));
+    expect(Object.keys(s.p.walls)).toHaveLength(6); // dolní stěna rozdělena
+    expect(s.p.wallNodes[free.id]).toBeUndefined();
+    // roh obdélníku na sousední roh: stěna mezi nimi zmizí (nulová délka), uzel se sloučí
+    const c = Object.values(s.p.wallNodes).find((n) => n.x === 4000 && n.y === 0)!;
+    s.run(moveWallNode({ id: c.id, x: 0, y: 0 }));
+    expect(s.p.wallNodes[c.id]).toBeUndefined();
+    expect(Object.values(s.p.walls).some((w) => w.startNode === w.endNode)).toBe(false);
+  });
+
   it('bod na stěně vytvoří T-styk a rozdělí stěnu; otvor zůstane na správné části', () => {
     const s = setup();
     s.run(rect(s.floorId, 6000, 3000));
