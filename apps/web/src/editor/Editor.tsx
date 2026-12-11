@@ -416,7 +416,14 @@ export function Editor(props: {
   const placeAt = (local: Point, code: string | null, noJoin = false) => {
     const item = code ? byCode.get(code) : undefined;
     if (!floorId || !item) return;
-    const prop = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
+    const prop = proposeDevicePlacement(
+      project,
+      floorId,
+      item,
+      local,
+      deviceTolMm,
+      noJoin ? undefined : { profile, snapMm: tolMm },
+    );
     if (!prop.ok) {
       setCommandError(t(`device.${prop.reason}`));
       return;
@@ -464,7 +471,14 @@ export function Editor(props: {
   ): { views: DeviceView[]; invalid: boolean } | null => {
     const item = code ? byCode.get(code) : undefined;
     if (!floorId || !item) return null;
-    const found = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
+    const found = proposeDevicePlacement(
+      project,
+      floorId,
+      item,
+      local,
+      deviceTolMm,
+      noJoin ? undefined : { profile, snapMm: tolMm },
+    );
     if (!found.ok && found.reason !== 'noWall') return null;
     // mimo stěnu: značka u kurzoru červeně – je vidět, jak bude vypadat, a že ji je třeba ke stěně
     const prop = found.ok

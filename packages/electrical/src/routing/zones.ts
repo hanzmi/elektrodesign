@@ -25,7 +25,8 @@ export function zoneParams(
   const out = {} as Record<(typeof KEYS)[number], number>;
   for (const k of KEYS) {
     const v = ruleParam(profile, overrides, 'ZONE.WALL', k);
-    if (typeof v !== 'number') return null;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || (k.endsWith('WidthMm') && v === 0))
+      return null;
     out[k] = v;
   }
   return out;
@@ -81,3 +82,15 @@ export function inVerticalZone(bands: WallZoneBands | null, s: number): boolean 
   if (!bands) return true;
   return bands.vertical.some((v) => s >= v.sFrom - 0.5 && s <= v.sTo + 0.5);
 }
+
+/** Historická předvolba pro ruční volbu, nikoliv výchozí hodnoty ed. 4.
+ * https://www.elektroprumysl.cz/elektroinstalace/zony-umisteni-vedeni-elektrickych-rozvodu-dle-csn-33-2130-ed-3
+ */
+export const legacyWallZones = {
+  topFromCeilingMm: 150,
+  topWidthMm: 300,
+  bottomFromFloorMm: 150,
+  bottomWidthMm: 300,
+  verticalFromEdgeMm: 100,
+  verticalWidthMm: 200,
+} as const;

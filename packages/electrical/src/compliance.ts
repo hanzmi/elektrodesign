@@ -10,6 +10,7 @@ import {
   publicInfoFor,
   rulesForNorm,
 } from '@ed/rules';
+import { zoneParams } from './routing/zones';
 import { PROFILE_RULES } from './findings';
 
 /**
@@ -79,6 +80,7 @@ function ruleStatus(
 ): RuleComplianceStatus {
   const rule = effectiveRule(profile, p.rulesOverrides, ruleId);
   if (!rule || !rule.enabled) return 'disabled';
+  if (ruleId === 'ZONE.WALL' && !zoneParams(profile, p.rulesOverrides)) return 'missingValue';
   if (APPLIED_IN_DESIGN.has(ruleId)) return 'applied';
   if (!(ruleId in PROFILE_RULES)) return 'notImplemented';
   if (own.some((f) => f.code === 'missingValue')) return 'missingValue';

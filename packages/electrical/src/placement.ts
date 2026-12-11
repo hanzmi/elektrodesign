@@ -1,4 +1,6 @@
 import { type Catalog, type CatalogItem, framePitchMm } from '@ed/catalog';
+import type { RulesProfile } from '@ed/rules';
+import { wallZoneBands } from './routing/zones';
 import type { AnchorPlacement, DeviceMounting, Id, Point, Project } from '@ed/core';
 import { snapToOpening, snapToWallFace } from '@ed/geometry';
 
@@ -35,6 +37,7 @@ export function proposeDevicePlacement(
   item: CatalogItem,
   at: Point,
   toleranceMm: number,
+  zones?: { profile: RulesProfile; snapMm: number },
 ): PlacementProposal {
   if (item.mounting === 'din') return { ok: false, reason: 'din' };
   if (item.mounting !== 'wall') {
@@ -61,9 +64,27 @@ export function proposeDevicePlacement(
   }
   const face = snapToWallFace(project, floorId, at, toleranceMm);
   if (!face) return { ok: false, reason: 'noWall' };
+  let offsetMm = face.offsetMm;
+  if (zones && FRAME_CATEGORIES.includes(item.category)) {
+    const bands = wallZoneBands(project, face.wallId, zones.profile, project.rulesOverrides);
+    let best = zones.snapMm;
+    for (const { sFrom, sTo } of bands?.vertical ?? []) {
+      const candidate = Math.max(sFrom, Math.min(sTo, face.offsetMm));
+      const delta = Math.abs(candidate - face.offsetMm);
+      if (delta > best) continue;
+      if (
+        Object.values(project.openings).some(
+          (o) => o.wallId === face.wallId && Math.abs(o.offsetMm - candidate) <= o.widthMm / 2,
+        )
+      )
+        continue;
+      offsetMm = candidate;
+      best = delta;
+    }
+  }
   return {
     ok: true,
-    placement: { kind: 'wall', wallId: face.wallId, offsetMm: face.offsetMm, side: face.side },
+    placement: { kind: 'wall', wallId: face.wallId, offsetMm, side: face.side },
     mounting: 'wall',
     heightMm: defaultHeightMm(project, item),
   };

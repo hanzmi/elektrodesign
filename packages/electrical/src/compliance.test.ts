@@ -77,3 +77,9 @@ describe('soulad s normami (matice norma → kontroly → stav projektu)', () =>
     );
   });
 });
+
+it('neoznačuje nevyplněné zóny za použité', () => {
+  expect(rule(complianceMatrix(base, profile, []), 'ČSN 33 2130 ed. 4', 'ZONE.WALL').status).toBe(
+    'missingValue',
+  );
+});
