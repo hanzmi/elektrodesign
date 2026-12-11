@@ -17,13 +17,6 @@ test('nápověda: přehled norem, hledání, vazba na kontroly, střídání s p
     page.locator('[data-testid="help-norm"][data-code="ČSN 33 2000-4-41 ed. 3"]'),
   ).toContainText('Zásuvkový obvod chráněný proudovým chráničem');
 
-  // klik na normu otevře detail v novém okně prohlížeče
-  const link = page
-    .locator('[data-testid="help-norm"][data-code="ČSN 33 2000-4-41 ed. 3"]')
-    .getByTestId('help-norm-link');
-  await expect(link).toHaveAttribute('target', '_blank');
-  await expect(link).toHaveAttribute('href', /%C4%8CSN%2033%202000-4-41%20ed\.%203/);
-
   // hledání bez diakritiky
   await page.getByTestId('help-search').fill('koupelny');
   await expect(

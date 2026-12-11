@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadBuiltinProfile } from '../profiles/index';
-import { normBase, normUrl, normsOverview, rulesForNorm, searchNorms } from './index';
+import { normBase, normsOverview, rulesForNorm, searchNorms } from './index';
 
 const profile = loadBuiltinProfile('CZ-2026-12');
 
@@ -45,14 +45,5 @@ describe('přehled norem (nápověda)', () => {
     ]);
     expect(searchNorms(normsOverview, '')).toHaveLength(normsOverview.groups.length);
     expect(searchNorms(normsOverview, 'zzzz')).toEqual([]);
-  });
-
-  it('odkaz na detail normy: přímý z dat, jinak hledání přesného označení', () => {
-    expect(normUrl({ code: 'ČSN 33 2130 ed. 4', area: 'x', url: 'https://example.org/n' })).toBe(
-      'https://example.org/n',
-    );
-    const u = new URL(normUrl({ code: 'ČSN 33 2000-4-41 ed. 3', area: 'x' }));
-    expect(u.protocol).toBe('https:');
-    expect(u.searchParams.get('q')).toBe('"ČSN 33 2000-4-41 ed. 3"');
   });
 });

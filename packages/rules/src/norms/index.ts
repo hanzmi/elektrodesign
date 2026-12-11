@@ -6,8 +6,6 @@ export interface NormEntry {
   code: string;
   area: string;
   scope?: string;
-  /** Přímý odkaz na detail normy (ověřený); bez něj se otevře hledání přesného označení. */
-  url?: string;
 }
 
 export interface NormGroup {
@@ -79,12 +77,4 @@ export function searchNorms(overview: NormsOverview, query: string): NormGroup[]
     if (norms.length) out.push({ ...g, norms });
   }
   return out;
-}
-
-/**
- * Odkaz na detail normy. Katalog ČAS neumožňuje odkaz z označení (hledání i detail jen přes
- * formulář), proto bez přímého odkazu v datech hledání přesného označení na webu.
- */
-export function normUrl(n: NormEntry): string {
-  return n.url ?? `https://www.google.com/search?q=${encodeURIComponent(`"${n.code}"`)}`;
 }
