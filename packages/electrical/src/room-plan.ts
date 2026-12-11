@@ -103,6 +103,7 @@ export function roomPlan(p: Project, id: Id, opts: RoutingOptions) {
   const edges = sides(polygon);
   const inside = (pt: Point) =>
     pointInPolygon(pt, polygon) || edges.some((e) => projectOnSegment(pt, e.a, e.b).distance < 1);
+  const equipment = Object.values(p.equipment).filter((e) => e.floorId === floorId);
   const zones = Object.values(p.protectionZones).filter((z) => z.floorId === floorId);
   const existing: Point[] = [];
   const categories: string[] = [];
@@ -157,6 +158,14 @@ export function roomPlan(p: Project, id: Id, opts: RoutingOptions) {
         if (
           !point ||
           !inside(point) ||
+          (item.mounting === 'wall' &&
+            equipment.some(
+              (e) =>
+                point.x >= e.x &&
+                point.x <= e.x + e.widthMm &&
+                point.y >= e.y &&
+                point.y <= e.y + e.heightMm,
+            )) ||
           zones.some(
             (z) =>
               applies(z, groupFor(item.category)) &&

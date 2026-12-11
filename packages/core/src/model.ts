@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -565,7 +565,27 @@ export interface ProtectionZone extends EntityBase {
   widthMm: number;
   heightMm: number;
 }
+export const EQUIPMENT_TYPES = [
+  'bath',
+  'shower',
+  'basin',
+  'kitchen',
+  'cabinet',
+  'bed',
+  'sofa',
+  'table',
+] as const;
+export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
+export interface Equipment extends EntityBase {
+  floorId: Id;
+  kind: EquipmentType;
+  x: number;
+  y: number;
+  widthMm: number;
+  heightMm: number;
+}
 export interface Project {
+  equipment: Record<Id, Equipment>;
   protectionZones: Record<Id, ProtectionZone>;
   readonly id: Id;
   schemaVersion: number;
@@ -690,6 +710,7 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     routeEdges: {},
     cables: {},
     circuitLabels: {},
+    equipment: {},
     protectionZones: {},
     cableReserves: { boxMm: null, panelMm: null },
     routingWeights: {},

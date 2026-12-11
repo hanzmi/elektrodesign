@@ -3,6 +3,7 @@ import {
   type Command,
   type CommandContext,
   CommandError,
+  type EquipmentType,
   type Id,
   type OpeningKind,
   type Point,
@@ -24,6 +25,7 @@ export const autoCtx: CommandContext = { ids, actor: 'automation' };
 
 export type Tool =
   | 'select'
+  | 'equipment'
   | 'protect'
   | 'wall'
   | 'opening'
@@ -100,6 +102,8 @@ interface ProjectStore {
    * Nástroj Stěna: false = úpravy (stěny a rohy jde posouvat, klik nekreslí), true = kreslení
    * nových stěn po volbě typu stěny v ribbonu.
    */
+  equipmentKind: EquipmentType;
+  setEquipmentKind: (equipmentKind: EquipmentType) => void;
   zoneShape: 'rect' | 'circle' | 'polygon';
   setZoneShape: (shape: 'rect' | 'circle' | 'polygon') => void;
   wallDrawing: boolean;
@@ -233,6 +237,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',
+    equipmentKind: 'bath',
+    setEquipmentKind: (equipmentKind) => set({ equipmentKind }),
     zoneShape: 'rect',
     setZoneShape: (zoneShape) => set({ zoneShape }),
     wallDrawing: false,

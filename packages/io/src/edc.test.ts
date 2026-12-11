@@ -225,3 +225,22 @@ it('uloží ochrannou zónu a načte starší projekt bez zón', () => {
     loadEdc(saveEdc({ ...withFloor, protectionZones: { [id]: zone } })).project.protectionZones[id],
   ).toEqual(zone);
 });
+
+it('zachová vybavení i jeho rozměry při uložení a načtení', () => {
+  const { withFloor } = newProject();
+  const id = createSeededIdGenerator(845).next();
+  const item = {
+    id,
+    origin: 'manual' as const,
+    locked: false,
+    kind: 'bath' as const,
+    x: 100,
+    y: 100,
+    widthMm: 1700,
+    heightMm: 750,
+    floorId: withFloor.floorOrder[0]!,
+  };
+  expect(
+    loadEdc(saveEdc({ ...withFloor, equipment: { [id]: item } })).project.equipment[id],
+  ).toEqual(item);
+});

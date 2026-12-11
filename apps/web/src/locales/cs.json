@@ -185,7 +185,8 @@
     "align": "Zarovnat podlaží",
     "device": "Prvek",
     "route": "Trasa",
-    "riser": "Stoupačka"
+    "riser": "Stoupačka",
+    "equipment": "Vybavení"
   },
   "hint": {
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší. Pravé tlačítko bez rozkreslené stěny, Esc nebo „Zpět na výběr“ kreslení vypne.",
@@ -1198,5 +1199,20 @@
       "bus": "KNX"
     },
     "kindCol": "Druh"
+  },
+  "equipment": {
+    "bath": "Vana",
+    "shower": "Sprcha",
+    "basin": "Umyvadlo",
+    "kitchen": "Kuchyňská linka",
+    "cabinet": "Skříň",
+    "bed": "Postel",
+    "sofa": "Pohovka",
+    "table": "Stůl",
+    "rotate": "Otočit o 90°",
+    "gap": "Odstup po všech stranách (mm)",
+    "note": "Zóna je samostatná. Při přesunu nebo smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
+    "zone": "Vytvořit ochrannou zónu",
+    "hint": "Kliknutím do výkresu umístíte střed. Přetažením vybavení přesunete. Rozbalte položku a upravte rozměry v mm nebo vytvořte zónu."
   }
 }

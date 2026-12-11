@@ -1,4 +1,5 @@
 import {
+  EQUIPMENT_TYPES,
   ZONE_TARGETS,
   ACTUATOR_CHANNEL_TYPES,
   CABLE_KINDS,
@@ -395,6 +396,18 @@ export const projectSchema = z
     panelDevices: z.record(z.string(), panelDeviceSchema),
     connections: z.record(z.string(), connectionSchema),
     controlLinks: z.record(z.string(), controlLinkSchema),
+    equipment: z.record(
+      z.string(),
+      z.strictObject({
+        ...entity,
+        floorId: id,
+        kind: z.enum(EQUIPMENT_TYPES),
+        x: z.number(),
+        y: z.number(),
+        widthMm: z.number().positive(),
+        heightMm: z.number().positive(),
+      }),
+    ),
     protectionZones: z.record(
       z.string(),
       z
@@ -462,6 +475,7 @@ export const projectSchema = z
       'panelDevices',
       'connections',
       'controlLinks',
+      'equipment',
       'protectionZones',
       'circuitLabels',
       'circuits',
@@ -477,6 +491,8 @@ export const projectSchema = z
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
       }
     }
+    for (const e of Object.values(p.equipment))
+      ref(e.floorId in p.floors, ['equipment', e.id, 'floorId'], 'Podlaží neexistuje.');
     for (const z of Object.values(p.protectionZones))
       ref(z.floorId in p.floors, ['protectionZones', z.id, 'floorId'], 'Podlaží neexistuje.');
     for (const l of Object.values(p.circuitLabels))

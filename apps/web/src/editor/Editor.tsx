@@ -19,6 +19,8 @@ import {
   splitRouteEdge,
   vertices,
   bbox,
+  footprint,
+  saveEquipment,
   saveProtection,
   addRoom,
   addWalls,
@@ -175,6 +177,7 @@ export function Editor(props: {
     connectFor,
     updateSettings,
     setTool,
+    equipmentKind,
     zoneShape,
     wallDrawing,
     setWallDrawing,
@@ -1026,6 +1029,11 @@ export function Editor(props: {
         dispatch(addOpening({ ...place, offsetMm: place.offsetMm + span.centerShiftMm, kind }));
         return;
       }
+      case 'equipment': {
+        const pt = snapAt(ptr.local, [], undefined, e.evt.shiftKey).point;
+        dispatch(saveEquipment({ floorId, ...footprint(equipmentKind, pt) }));
+        return;
+      }
       case 'protect': {
         const pt = snapAt(ptr.local, [], undefined, e.evt.shiftKey).point;
         const a = roomDraft[0];
@@ -1301,6 +1309,68 @@ export function Editor(props: {
               );
             })}
 
+            {Object.values(project.equipment)
+              .filter((e) => e.floorId === floorId)
+              .map((e) => (
+                <Group
+                  key={e.id}
+                  x={e.x}
+                  y={e.y}
+                  listening={tool === 'equipment'}
+                  draggable={tool === 'equipment' && !e.locked}
+                  onClick={(ev) => {
+                    ev.cancelBubble = true;
+                  }}
+                  onDragEnd={(ev) => {
+                    ev.cancelBubble = true;
+                    dispatch(
+                      saveEquipment({
+                        ...e,
+                        x: Math.round(ev.target.x()),
+                        y: Math.round(ev.target.y()),
+                      }),
+                    );
+                  }}
+                >
+                  <Rect
+                    width={e.widthMm}
+                    height={e.heightMm}
+                    fill="#e1ebef"
+                    stroke="#587589"
+                    strokeWidth={px(1.3)}
+                    cornerRadius={e.kind === 'bath' ? Math.min(e.widthMm, e.heightMm) / 4 : 0}
+                  />
+                  {e.kind === 'shower' && (
+                    <Line
+                      points={[0, 0, e.widthMm, e.heightMm, e.widthMm, 0, 0, e.heightMm]}
+                      stroke="#89a8bd"
+                      strokeWidth={px(1)}
+                    />
+                  )}
+                  <Text
+                    text={t('equipment.' + e.kind)}
+                    width={e.widthMm}
+                    height={e.heightMm}
+                    align="center"
+                    verticalAlign="middle"
+                    fill="#18455e"
+                    fontSize={px(11)}
+                  />
+                </Group>
+              ))}
+            {tool === 'equipment' && cursor && (
+              <Rect
+                x={footprint(equipmentKind, cursor).x}
+                y={footprint(equipmentKind, cursor).y}
+                width={footprint(equipmentKind, cursor).widthMm}
+                height={footprint(equipmentKind, cursor).heightMm}
+                listening={false}
+                fill="#0b72c31a"
+                stroke="#15649e"
+                strokeWidth={px(1)}
+                dash={[px(4), px(3)]}
+              />
+            )}
             {Object.values(project.protectionZones)
               .filter((z) => z.floorId === floorId)
               .map((z) => (

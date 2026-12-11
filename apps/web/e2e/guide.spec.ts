@@ -170,3 +170,24 @@ test('kruh, rozsah výšek, omezení a uzavření polygonu', async ({ page }) =>
   await expect(height).toHaveValue('1100');
   await expect(first.getByLabel('Silové kabely')).not.toBeChecked();
 });
+
+test('vybavení lze otočit a převést na samostatnou ochrannou zónu', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-bath').click();
+  await clickMm(page, 2000, 1500);
+  const item = page.getByTestId('equipment-item');
+  await item.locator('summary').click();
+  await item.getByRole('button', { name: 'Otočit o 90°' }).click();
+  await expect(item.locator('summary')).toContainText('750 × 1700');
+  const gap = item.getByLabel('Odstup po všech stranách (mm)');
+  await gap.fill('150');
+  await gap.press('Enter');
+  await page.getByTestId('equipment-zone').click();
+  const zone = page.getByTestId('protected-area');
+  await expect(zone.getByLabel('Šířka (mm)')).toHaveValue('1050');
+  await expect(zone.getByLabel('Hloubka (mm)')).toHaveValue('2000');
+  await page.keyboard.press('Control+z');
+  await expect(zone).toHaveCount(0);
+});

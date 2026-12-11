@@ -2760,3 +2760,35 @@ button.linklike.ctl {
 .protection-panel button {
   margin: 8px 6px 0 0;
 }
+.furnish > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.app .furnish > div button {
+  background: white;
+  border: 1px solid #ccd6e2;
+  border-radius: 6px;
+  padding: 7px;
+  cursor: pointer;
+}
+.app .furnish button[aria-pressed='true'] {
+  border-color: #0967ae;
+  background: #e6f2fe;
+  color: #075b9c;
+}
+.furnish small {
+  display: block;
+  color: #546678;
+}
+.furnish details {
+  padding: 9px 0;
+  border-top: 1px solid #d5e0eb;
+}
+.furnish summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.furnish p {
+  font-size: 12px;
+}

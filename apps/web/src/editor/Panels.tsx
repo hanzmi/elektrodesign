@@ -1,3 +1,4 @@
+import { EquipmentPanel } from './EquipmentPanel';
 import { ProtectionPanel } from './ProtectionPanel';
 import { RoomAssistant } from './RoomAssistant';
 import {
@@ -50,7 +51,16 @@ import { worldToLocal } from './view';
 import { Panel } from './Panel';
 
 /** Kreslicí nástroje; bez aktivního nástroje se vybírá (V nebo Esc, opětovný klik nástroj vypne). */
-const TOOLS: Tool[] = ['protect', 'wall', 'opening', 'room', 'device', 'route', 'riser'];
+const TOOLS: Tool[] = [
+  'equipment',
+  'protect',
+  'wall',
+  'opening',
+  'room',
+  'device',
+  'route',
+  'riser',
+];
 
 /**
  * Možnosti zapnutého kreslicího nástroje (v pravém panelu, nad vlastnostmi). Tlačítka nástrojů
@@ -63,8 +73,9 @@ export function ToolOptions() {
   if (!TOOLS.includes(tool)) return null;
   return (
     <Panel title={t('panel.toolOptions', { tool: t(`tool.${tool}`) })} testId="tool-options">
+      {tool === 'equipment' && <EquipmentPanel />}
       {tool === 'protect' && <ProtectionPanel />}
-      {TOOLS.includes(tool) && tool !== 'protect' && tool !== 'wall' && (
+      {TOOLS.includes(tool) && tool !== 'equipment' && tool !== 'protect' && tool !== 'wall' && (
         <p className="hint" data-testid="tool-pick-hint">
           {t('hint.toolPick')}
         </p>
