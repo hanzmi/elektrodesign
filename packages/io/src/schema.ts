@@ -251,6 +251,18 @@ export const panelDeviceSchema = z.strictObject({
   note: z.string().nullable(),
 });
 
+export const circuitLabelSchema = z.strictObject({
+  ...entity,
+  ...provenance,
+  floorId: id,
+  text: z.string(),
+  panelLabel: z.string().min(1),
+  deviceLabel: z.string().min(1),
+  order: z.number().int().positive().nullable(),
+  x: z.number().nullable(),
+  y: z.number().nullable(),
+});
+
 const channel = z.number().int().positive();
 
 export const connectionSchema = z.strictObject({
@@ -382,6 +394,7 @@ export const projectSchema = z
     panelDevices: z.record(z.string(), panelDeviceSchema),
     connections: z.record(z.string(), connectionSchema),
     controlLinks: z.record(z.string(), controlLinkSchema),
+    circuitLabels: z.record(z.string(), circuitLabelSchema),
     installMode: z.enum(INSTALL_MODES),
     rulesOverrides: z.record(
       z.string(),
@@ -421,6 +434,7 @@ export const projectSchema = z
       'panelDevices',
       'connections',
       'controlLinks',
+      'circuitLabels',
       'circuits',
       'busLines',
       'busMembers',
@@ -434,6 +448,8 @@ export const projectSchema = z
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
       }
     }
+    for (const l of Object.values(p.circuitLabels))
+      ref(l.floorId in p.floors, ['circuitLabels', l.id, 'floorId'], 'Podlaží neexistuje.');
     for (const n of Object.values(p.wallNodes)) {
       ref(
         n.floorId in p.floors,

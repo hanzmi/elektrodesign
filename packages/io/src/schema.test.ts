@@ -1156,4 +1156,28 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       ratedCurrentA: 16,
     });
   });
+
+  it('migruje fixture verze 15 na verzi 16: prázdné popisky obvodů, ostatní zůstane', () => {
+    const path = fileURLToPath(
+      new URL('../../../fixtures/edc/v15-panel.project.json', import.meta.url),
+    );
+    const v15 = JSON.parse(readFileSync(path, 'utf8'));
+    expect(v15.schemaVersion).toBe(15);
+    const manifest = {
+      format: 'edc',
+      formatVersion: 1,
+      schemaVersion: 15,
+      appVersion: 't',
+      savedAt,
+    };
+    const loaded = loadEdc(
+      zipSync({
+        'manifest.json': strToU8(JSON.stringify(manifest)),
+        'project.json': strToU8(JSON.stringify(v15)),
+      }),
+    );
+    expect(loaded.migratedFrom).toBe(15);
+    expect(loaded.project.circuitLabels).toEqual({});
+    expect(Object.values(loaded.project.panelDevices)).toHaveLength(2);
+  });
 });

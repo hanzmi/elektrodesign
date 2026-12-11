@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -328,6 +328,24 @@ export interface PanelSlot {
   manual: boolean;
 }
 
+/**
+ * Popisek obvodu z výkresu elektroinstalace podlaží (M7b): „RP/FA20.1“ = rozvaděč RP, vývod FA20,
+ * první prvek na vývodu. Páruje se s přístroji podle označení; bez protějšku je to nález.
+ */
+export interface CircuitLabel extends EntityBase, Provenance {
+  floorId: Id;
+  text: string;
+  /** Označení rozvaděče (RP). */
+  panelLabel: string;
+  /** Označení přístroje v rozvaděči (FA20). */
+  deviceLabel: string;
+  /** Pořadí prvku na vývodu; null = popisek ho nemá. */
+  order: number | null;
+  /** Poloha v souřadnicích podlaží, mm; null = výkres není podkladem podlaží (poloha neznámá). */
+  x: number | null;
+  y: number | null;
+}
+
 /** Kam vede připojení prvku (uplink): vývod/kanál přístroje, nebo předchozí prvek obvodu. */
 export type ConnectionTarget =
   { kind: 'panelDevice'; panelDeviceId: Id; channel: number } | { kind: 'device'; deviceId: Id };
@@ -556,6 +574,8 @@ export interface Project {
   /** Připojení prvků podle ID připojení; na jeden prvek nejvýš jedno. */
   connections: Record<Id, Connection>;
   controlLinks: Record<Id, ControlLink>;
+  /** v16: popisky obvodů z výkresu elektroinstalace (M7b). */
+  circuitLabels: Record<Id, CircuitLabel>;
   /** Instalační režim projektu (M3b). */
   installMode: InstallMode;
   /** Hodnoty parametrů pravidel zadané uživatelem (pravidlo → parametr → hodnota). */
@@ -652,6 +672,7 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     routeNodes: {},
     routeEdges: {},
     cables: {},
+    circuitLabels: {},
     cableReserves: { boxMm: null, panelMm: null },
     routingWeights: {},
     catalogItems: [],

@@ -251,6 +251,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v16: popisky obvodů z výkresu elektroinstalace (M7b); zatím žádné. */
+  15: (raw) => ({ ...raw, schemaVersion: 16, circuitLabels: {} }),
   /**
    * v15: údaje z výkresu rozvaděče (M7a) – popis, vypínací schopnost, kabel a poznámka přístroje,
    * stav kontroly importu; rozměry, krytí, max. proud, moduly navíc a poznámky k rezervě skříně.
