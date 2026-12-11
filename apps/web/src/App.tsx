@@ -51,6 +51,7 @@ import { HelpPanel } from './editor/HelpPanel';
 import { downloadBytes, projectFileName } from './file';
 import { allPanelDrawings, exportSchemaPdf } from './export/panel-drawing';
 import { useRoutingOptions } from './editor/routing';
+import { ignoresProjectShortcuts, isPlanShortcutTarget } from './shortcuts';
 import { newProject, useProjectStore } from './store';
 
 const saveLater = debounce(writeAutosave, 400);
@@ -140,7 +141,7 @@ export function App() {
   // klávesové zkratky ve stylu CAD
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest('input, select, textarea')) return;
+      if (importOpen || ignoresProjectShortcuts(e) || e.altKey) return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') {
         e.preventDefault();
@@ -153,8 +154,10 @@ export function App() {
         redo();
         return;
       }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || mainView !== 'plan' || !isPlanShortcutTarget(e)) return;
       if (k === 'delete' || k === 'backspace') {
+        if (e.repeat || (multi.length === 0 && !selection)) return;
+        e.preventDefault();
         if (multi.length > 0) {
           run(() =>
             store.batch(
@@ -185,9 +188,12 @@ export function App() {
         p: 'device',
         t: 'route',
         s: 'riser',
-        escape: 'select',
       };
-      if (map[k] && !(k === 'escape' && (tool === 'wall' || tool === 'route'))) setTool(map[k]!);
+      const next = Object.hasOwn(map, k) ? map[k] : undefined;
+      if (next) {
+        e.preventDefault();
+        setTool(next);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

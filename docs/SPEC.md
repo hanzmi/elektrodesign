@@ -415,7 +415,7 @@ Každý tiskový výstup nese datum, verzi projektu, verzi profilu pravidel a pr
 - **Determinismus:** stejná data dávají stejný automatický návrh; žádná náhoda bez pevného seedu.
 - **Soukromí:** projekt i importované výkresy zůstávají v prohlížeči; v1 nic neodesílá na server ani do cloudových služeb.
 - **Jazyk a jednotky:** UI česky, připravené na další jazyky; metrické jednotky; české formáty čísel.
-- **Ovládání:** klávesové zkratky ve stylu CAD, myš i touchpad; tablet jen pro prohlížení ve v1.
+- **Ovládání:** klávesové zkratky ve stylu CAD, myš i touchpad; tablet jen pro prohlížení ve v1. Jednopísmenné zkratky (V, W, O, R, P, T, S), dokončení přes Enter a mazání působí jen při fokusu půdorysu. Fokus získáte klávesou Tab nebo kliknutím na plátno.
 - **Kvalita kódu:** TypeScript strict, ESLint, Prettier; pokrytí testů balíčků `core`, `geometry`, `electrical` a `rules` alespoň 80 %.
 - **Licence:** každá knihovna, dataset a model má v `docs/LICENSES.md` uvedenou licenci a způsob použití.
 

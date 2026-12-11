@@ -94,6 +94,7 @@ import { useAssemblyBridge } from './bridges';
 import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
+import { ignoresProjectShortcuts, isPlanShortcutTarget } from '../shortcuts';
 import { type Selection, type Tool, useProjectStore, userCtx } from '../store';
 import {
   type DeviceView,
@@ -888,8 +889,17 @@ export function Editor(props: {
   // klávesy: Enter dokončí, Esc zruší
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest('input, select, textarea')) return;
-      if (e.key === 'Enter') {
+      const { importOpen, mainView } = useProjectStore.getState();
+      if (
+        mainView !== 'plan' ||
+        importOpen ||
+        ignoresProjectShortcuts(e) ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      )
+        return;
+      if (e.key === 'Enter' && isPlanShortcutTarget(e)) {
         if (tool === 'wall') finishWalls(false);
         if (tool === 'room') finishRoom();
         if (tool === 'route') finishRoute();
@@ -1140,6 +1150,13 @@ export function Editor(props: {
       ref={rootRef}
       className="editor"
       data-testid="editor"
+      data-plan-shortcuts
+      tabIndex={0}
+      role="region"
+      aria-label={t('ribbon.draw')}
+      onPointerDownCapture={(e) => {
+        if (e.target instanceof HTMLCanvasElement) e.currentTarget.focus({ preventScroll: true });
+      }}
       data-scale={view.scale}
       data-ox={view.x}
       data-oy={view.y}
