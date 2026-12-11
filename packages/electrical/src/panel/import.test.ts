@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { addPanelDevice, createPanel, updatePanelDevice } from '../connection-commands';
 import { collectFindings } from '../findings';
 import { updateEnclosure } from './commands';
-import { type ImportPanelPayload, importPanel, planPanelImport } from './import';
+import { type ImportPanelPayload, acceptPanelReview, importPanel, planPanelImport } from './import';
 
 function setup() {
   const ids = createSeededIdGenerator(77);
@@ -197,8 +197,19 @@ describe('import rozvaděče z výkresu (M7a, Q39)', () => {
     );
     expect(plan.kept).toEqual(
       expect.arrayContaining([
-        { id: fa1.id, label: 'FA1', reason: 'manual', fields: ['ratedCurrentA'] },
-        { id: fa20.id, label: 'FA20', reason: 'locked', fields: ['ratedCurrentA'] },
+        expect.objectContaining({
+          id: fa1.id,
+          label: 'FA1',
+          reason: 'manual',
+          fields: ['ratedCurrentA'],
+        }),
+        expect.objectContaining({
+          id: fa20.id,
+          index: 4,
+          label: 'FA20',
+          reason: 'locked',
+          fields: ['ratedCurrentA'],
+        }),
       ]),
     );
 
@@ -269,5 +280,20 @@ describe('import rozvaděče z výkresu (M7a, Q39)', () => {
         params: { panel: 'RG', label: 'FA10' },
       }),
     );
+  });
+
+  it('přijetí návrhu: vybrané nebo všechny přístroje rozvaděče, bez zamčení a bez změny původu', () => {
+    const s = setup();
+    s.run(importPanel(payload(s.panelId)));
+    const [first, ...rest] = devicesOf(s.p, s.panelId);
+    s.run(acceptPanelReview({ panelId: s.panelId, ids: [first!.id] }));
+    expect(s.p.panelDevices[first!.id]).toMatchObject({
+      review: 'accepted',
+      origin: 'auto',
+      locked: false,
+    });
+    for (const d of rest) expect(s.p.panelDevices[d.id]!.review).toBe('pending');
+    s.run(acceptPanelReview({ panelId: s.panelId }));
+    for (const d of devicesOf(s.p, s.panelId)) expect(d.review).toBe('accepted');
   });
 });

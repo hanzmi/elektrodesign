@@ -76,7 +76,7 @@ export interface PanelImportPlan {
   /** Navržené přístroje, které import aktualizuje. */
   update: { id: Id; index: number }[];
   /** Ruční nebo zamčené přístroje, které import nezmění; `fields` = údaje, které se liší. */
-  kept: { id: Id; label: string; reason: 'manual' | 'locked'; fields: string[] }[];
+  kept: { id: Id; index: number; label: string; reason: 'manual' | 'locked'; fields: string[] }[];
   /** Zadané údaje skříně, které se liší od výkresu a zůstanou. */
   enclosureKept: string[];
 }
@@ -104,7 +104,13 @@ export function planPanelImport(p: Project, payload: ImportPanelPayload): PanelI
     if (d.origin === 'auto' && !d.locked) return void plan.update.push({ id: d.id, index });
     const x = payload.devices[index]!;
     const fields = DEVICE_FIELDS.filter((k) => x[k] !== undefined && !same(x[k], d[k]));
-    plan.kept.push({ id: d.id, label: d.label, reason: d.locked ? 'locked' : 'manual', fields });
+    plan.kept.push({
+      id: d.id,
+      index,
+      label: d.label,
+      reason: d.locked ? 'locked' : 'manual',
+      fields,
+    });
   });
   for (const [k, v] of Object.entries(payload.enclosure ?? {})) {
     const cur = panel.enclosure[k as keyof PanelEnclosure];
@@ -213,3 +219,15 @@ export const importPanel = defineCommand<ImportPanelPayload>('panel.import', (d,
     for (const index of plan.create) placeOnFreeSlot(d, ids[index]!);
   }
 });
+
+/** Přijetí importovaných přístrojů po kontrole (vybrané, jinak všechny v rozvaděči). Nezamyká. */
+export const acceptPanelReview = defineCommand<{ panelId: Id; ids?: Id[] }>(
+  'panel.acceptReview',
+  (d, { panelId, ids }) => {
+    if (!d.panels[panelId]) throw new CommandError(`Rozvaděč ${panelId} neexistuje.`);
+    const only = ids ? new Set(ids) : null;
+    for (const pd of Object.values(d.panelDevices))
+      if (pd.panelId === panelId && pd.review === 'pending' && (!only || only.has(pd.id)))
+        pd.review = 'accepted';
+  },
+);

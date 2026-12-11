@@ -288,7 +288,7 @@ export function parsePanelPage(page: PdfPage): PanelImport {
 
   // hlavička rozvaděče
   const all = texts.map((t) => clean(t.str));
-  const titleM = all.map((s) => /^ROZVADĚČ\s*-\s*([A-Z0-9.]+)$/i.exec(s)).find(Boolean);
+  const titleM = all.map((s) => /^ROZVAD[ĚE][ČC]\s*-\s*([A-Z0-9.]+)$/i.exec(s)).find(Boolean);
   const netM = all.map((s) => /\b(TN-C-S|TN-S|TN-C|TT|IT)\b/.exec(s)).find(Boolean);
   const qa = texts.find((t) => isHorizontal(t) && /^QA\d+$/.test(t.str.trim()));
   let mainSwitch: PanelImport['panel']['mainSwitch'] = null;
