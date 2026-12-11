@@ -1,3 +1,4 @@
+import { resolveDevice } from '@ed/geometry';
 import type { Id } from '@ed/core';
 import { collectFindings } from '@ed/electrical';
 import type { Finding } from '@ed/rules';
@@ -69,7 +70,11 @@ export function FindingsPanel() {
       if (d) {
         store.setMainView('plan');
         store.setFloor(d.floorId);
+        store.setTool('select');
+        store.setProposalOpen(false);
         store.select({ kind: 'device', id: d.id });
+        const pos = resolveDevice(p, d)?.pose;
+        if (pos) store.requestFocus([{ x: pos.x, y: pos.y }]);
       }
     }
   };

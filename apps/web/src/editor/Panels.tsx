@@ -386,7 +386,7 @@ function SelectedCable(props: { id: Id; kind: CableKind }) {
 
 export function PropertiesPanel() {
   const { t } = useTranslation();
-  const { project, selection, dispatch, floorId, multi } = useProjectStore();
+  const { project, selection, dispatch, floorId, multi, tool, mainView } = useProjectStore();
   if (multi.length > 0) return <MultiDeviceProperties />;
   if (selection?.kind === 'device') return <DeviceProperties id={selection.id} />;
   if (selection?.kind === 'assembly') return <AssemblyProperties id={selection.id} />;
@@ -394,6 +394,7 @@ export function PropertiesPanel() {
     return <SelectedCable id={selection.id} kind={selection.cable} />;
   if (selection?.kind === 'routeNode' || selection?.kind === 'routeEdge')
     return <RouteProperties kind={selection.kind} id={selection.id} />;
+  if (!selection && (tool !== 'select' || mainView === 'plan')) return null;
   if (!selection) {
     return (
       <Panel title={t('panel.properties')}>

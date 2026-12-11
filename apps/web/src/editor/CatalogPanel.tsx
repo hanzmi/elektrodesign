@@ -20,6 +20,35 @@ const EMPTY_DRAG_IMAGE = (() => {
 /** Kolik chyb importu CSV ukázat (zbytek jen počtem). */
 const MAX_ERRORS_SHOWN = 5;
 
+function normalize(text: string) {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/(\d)\s+v\b/g, '$1v');
+}
+function useCodes(key: string) {
+  const [codes, setCodes] = useState<string[]>(() => {
+    try {
+      const data: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+      if (Array.isArray(data)) return data.filter((v): v is string => typeof v === 'string');
+    } catch {
+      /* Úložiště nemusí být dostupné. */
+    }
+    return [];
+  });
+  return [
+    codes,
+    (next: string[]) => {
+      setCodes(next);
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        /* Výběr zůstane v paměti. */
+      }
+    },
+  ] as const;
+}
 /**
  * Panel katalogu (M2): kategorie, hledání, výběr položky pro nástroj Prvek nebo přetažení do
  * půdorysu, import vlastních položek z CSV a návrh žaluzií z kódů oken.
@@ -29,6 +58,8 @@ export function CatalogPanel() {
   const { catalog } = useCatalog();
   const { project, floorId, settings, updateSettings, setTool, dispatch, library, setLibrary } =
     useProjectStore();
+  const [favorites, saveFavorites] = useCodes('ed.catalog.favorites');
+  const [recent, saveRecent] = useCodes('ed.catalog.recent');
   const [category, setCategory] = useState<string>('');
   const [query, setQuery] = useState('');
   const [report, setReport] = useState<{ ok: string | null; errors: string[] } | null>(null);
@@ -39,19 +70,33 @@ export function CatalogPanel() {
   );
 
   const items = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase('cs');
-    return catalog.items.filter(
+    const terms = normalize(query.trim()).split(/\s+/);
+    const filtered = catalog.items.filter(
       (i) =>
-        (category === '' || i.category === category) &&
-        (q === '' ||
-          [i.name, i.manufacturer ?? '', i.series ?? '', i.code, i.orderCode ?? '']
-            .join(' ')
-            .toLocaleLowerCase('cs')
-            .includes(q)),
+        (category === '' ||
+          i.category === category ||
+          (category === 'star' && favorites.includes(i.code)) ||
+          (category === 'recent' && recent.includes(i.code))) &&
+        terms.every((term) =>
+          normalize(
+            [
+              i.name,
+              i.manufacturer,
+              i.series,
+              i.code,
+              i.orderCode,
+              t('catalog.category.' + i.category),
+            ].join(' '),
+          ).includes(term),
+        ),
     );
-  }, [catalog, category, query]);
+    return category === 'recent'
+      ? filtered.sort((a, b) => recent.indexOf(a.code) - recent.indexOf(b.code))
+      : filtered;
+  }, [catalog, category, query, favorites, recent, t]);
 
   const pick = (item: CatalogItem) => {
+    saveRecent([item.code, ...recent.filter((c) => c !== item.code)].slice(0, 12));
     updateSettings({ deviceCode: item.code });
     setTool('device');
   };
@@ -123,6 +168,10 @@ export function CatalogPanel() {
         onChange={(_, d) => setCategory(d.value)}
       >
         <option value="">{t('catalog.allCategories')}</option>
+        <option value="star">
+          ★ {t('guide.star')} ({favorites.length})
+        </option>
+        <option value="recent">{t('guide.recent')}</option>
         {CATALOG_CATEGORIES.map((c) => (
           <option key={c} value={c}>
             {t(`catalog.category.${c}`)}
@@ -161,9 +210,37 @@ export function CatalogPanel() {
                   .join(' · ')}
               </span>
             </button>
+            <button
+              type="button"
+              className="catalog-star"
+              aria-label={t('guide.favorite', { name: i.name })}
+              aria-pressed={favorites.includes(i.code)}
+              onClick={() =>
+                saveFavorites(
+                  favorites.includes(i.code)
+                    ? favorites.filter((c) => c !== i.code)
+                    : [...favorites, i.code],
+                )
+              }
+            >
+              {favorites.includes(i.code) ? '★' : '☆'}
+            </button>
           </li>
         ))}
-        {items.length === 0 && <li className="hint">{t('catalog.empty')}</li>}
+        {items.length === 0 && (
+          <li className="hint">
+            {t('catalog.empty')}{' '}
+            <button
+              className="linklike"
+              onClick={() => {
+                setCategory('');
+                setQuery('');
+              }}
+            >
+              {t('guide.reset')}
+            </button>
+          </li>
+        )}
       </ul>
       <div className="row">
         <button onClick={() => fileInput.current?.click()}>{t('catalog.importCsv')}</button>

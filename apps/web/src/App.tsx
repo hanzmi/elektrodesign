@@ -34,6 +34,7 @@ import {
 import { bomWorkbook } from './bom-export';
 import { useCatalog } from './catalog';
 import { CatalogPanel } from './editor/CatalogPanel';
+import { ProjectGuide, Welcome } from './editor/ProjectGuide';
 import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
 import { BugReport } from './BugReport';
@@ -311,7 +312,7 @@ export function App() {
         )}
 
         <div className="workspace">
-          {!hasRibbonGallery(tool) && mainView !== 'panel' && (
+          {!hasRibbonGallery(tool) && mainView === 'plan' && (
             <aside className="sidebar">
               {hasToolCatalog(tool) ? <ToolCatalog /> : <CatalogPanel />}
               <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
@@ -324,7 +325,7 @@ export function App() {
             {mainView === 'panel' && <PanelView />}
             <FindingsPanel />
             <HelpPanel />
-            {proposalOpen && <ProposalPanel />}
+
             <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
               {ready && size && (
                 <Editor
@@ -334,13 +335,23 @@ export function App() {
                   onPick={(p) => setPicks((ps) => [...ps, p])}
                 />
               )}
+              {ready && mainView === 'plan' && !proposalOpen && (
+                <Welcome onOpen={() => fileInput.current?.click()} />
+              )}
             </div>
             {mainView === 'plan' && <FloorTabs />}
           </div>
-          <aside className="sidebar right">
-            <ReviewPanel />
-            <ToolOptions />
-            <PropertiesPanel />
+          <aside className="sidebar right" hidden={mainView === 'cables' && !message}>
+            {proposalOpen && mainView === 'plan' ? (
+              <ProposalPanel />
+            ) : (
+              <>
+                {mainView === 'plan' && ready && <ProjectGuide />}
+                <ReviewPanel />
+                {mainView === 'plan' && <ToolOptions />}
+                <PropertiesPanel />
+              </>
+            )}
             {message && (
               <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind}>
                 {message.text}

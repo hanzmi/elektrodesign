@@ -285,6 +285,15 @@ export function Editor(props: {
 
   const plan = usePlan(project, floorId);
 
+  // Po přechodu na telefon nenechat půdorys mimo viditelnou část plátna.
+  const compact = props.width <= 460;
+  useEffect(() => {
+    if (!compact || !floorId) return;
+    const points = Object.values(project.wallNodes)
+      .filter((node) => node.floorId === floorId)
+      .map((node) => localToWorld(node, placement));
+    if (points.length > 1) setView(fitView(points, props.width, props.height - 78, 28));
+  }, [compact, floorId]);
   // po importu (nebo jiné žádosti) zobrazit celý půdorys podlaží
   const fitRequest = useProjectStore((s) => s.fitRequest);
   useEffect(() => {

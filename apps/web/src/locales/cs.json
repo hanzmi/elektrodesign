@@ -1,4 +1,30 @@
 {
+  "guide": {
+    "createOne": "Vytvořit místnost",
+    "start": "První kroky",
+    "how": "Jak chcete začít?",
+    "draw": "Nakreslit půdorys",
+    "open": "Otevřít projekt .edc",
+    "import": "Importovat PDF nebo obrázek",
+    "detected": "Rozpoznáno na podlaží",
+    "single": "Místnost · {{area}} m²",
+    "multiple": "Nové místnosti ({{n}})",
+    "roomHint": "Po vytvoření můžete upravit název a typ každé místnosti.",
+    "create": "Vytvořit místnosti ({{n}})",
+    "steps": "Postup projektu",
+    "walls": "Stěny",
+    "rooms": "Místnosti",
+    "devices": "Prvky",
+    "wire": "Navrhnout zapojení",
+    "routes": "Trasy",
+    "panel": "Rozvaděče",
+    "check": "Zkontrolovat projekt",
+    "route": "Nakreslit trasu",
+    "star": "Oblíbené",
+    "recent": "Naposledy vybrané",
+    "favorite": "Oblíbená položka – {{name}}",
+    "reset": "Zrušit filtry"
+  },
   "app": {
     "title": "ElektroDesign",
     "legalNote": "Návrh – ověřit projektantem a revizním technikem."

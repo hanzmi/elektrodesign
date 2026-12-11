@@ -256,13 +256,23 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     helpOpen: false,
     setHelpOpen: (helpOpen) => set(helpOpen ? { helpOpen, findingsOpen: false } : { helpOpen }),
     setPanelViewId: (panelViewId) => set({ panelViewId }),
-    setMainView: (mainView) => set({ mainView, pick: null }),
+    setMainView: (mainView) =>
+      set({
+        mainView,
+        pick: null,
+        ...(mainView !== 'plan' ? { proposalOpen: false, proposal: null } : {}),
+      }),
     proposal: null,
     setProposal: (proposal) => set({ proposal }),
     proposalOpen: false,
     importOpen: false,
     setImportOpen: (importOpen) => set({ importOpen }),
-    setProposalOpen: (proposalOpen) => set({ proposalOpen, proposal: null }),
+    setProposalOpen: (proposalOpen) =>
+      set({
+        proposalOpen,
+        proposal: null,
+        ...(proposalOpen ? { mainView: 'plan' as const, pick: null } : {}),
+      }),
     multi: [],
     toggleMulti: (id) =>
       set((s) => ({

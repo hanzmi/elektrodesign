@@ -202,3 +202,12 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await expect(page.getByTestId('cable-length-power')).toHaveText(auto!);
   });
 });
+
+test('chybějící trasu lze začít kreslit přímo z kabelové tabulky', async ({ page }) => {
+  await setup(page);
+  await page.getByTestId('view-cables').click();
+  await expect(page.getByTestId('catalog-panel')).not.toBeVisible();
+  await page.getByRole('button', { name: 'Nakreslit trasu' }).first().click();
+  await expect(page.getByTestId('route-tool-height')).toBeVisible();
+  await expect(page.getByTestId('editor')).toBeVisible();
+});

@@ -2436,3 +2436,256 @@ button.linklike.ctl {
   padding: 4px 8px;
   margin: 6px 0;
 }
+
+/* Průvodce výkresem a kontextové akce */
+.start-guide,
+.steps {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 16px;
+}
+.start-guide {
+  padding: 16px;
+  border: 1px solid #c8dff3;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #edf6ff, white);
+}
+.start-guide > span {
+  color: #075b9c;
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.start-guide :is(h2, h3, p),
+.steps h3 {
+  margin: 0 0 5px;
+}
+.start-guide h2 {
+  font-size: 20px;
+  line-height: 1.28;
+}
+.start-guide p {
+  font-size: 13px;
+  color: #425466;
+}
+.app .start-guide button,
+.app .steps button,
+.app .guide-route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  font-size: 13px;
+  padding: 9px 10px;
+  background: white;
+  color: #15476e;
+  border: 1px solid #cedcea;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.app .guide-route {
+  margin-top: 5px;
+  padding: 4px 8px;
+}
+.app .start-guide .primary {
+  background: #0967ae;
+  color: white;
+  border-color: #0967ae;
+}
+.app .steps button {
+  border-color: transparent;
+  padding: 6px;
+}
+.steps button span {
+  display: grid;
+  place-items: center;
+  background: #e6f2fe;
+  color: #075b9c;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+}
+.steps b {
+  margin-left: auto;
+  font-weight: 500;
+  color: #52667c;
+}
+.app :is(.steps, .start-guide) button:hover,
+.app .guide-route:hover {
+  border-color: #0967ae;
+  box-shadow: var(--shadow4);
+}
+.app .start-guide .primary:hover {
+  background: #07518e;
+}
+.app .sidebar.right .proposal-panel {
+  position: static;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  box-shadow: none;
+  border: 0;
+}
+.sidebar.right:has(.proposal-panel) {
+  width: 21rem;
+}
+.app .proposal-panel .buttons {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 10px 0;
+  border-top: 1px solid #dfe7ef;
+}
+.app .catalog-list li {
+  position: relative;
+}
+.app .catalog-list button.catalog-star {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-height: 0;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  border: 0;
+  color: #52667c;
+  background: transparent;
+}
+.app .catalog-list button.catalog-star[aria-pressed='true'] {
+  color: #965700;
+  background: #fff2cf;
+}
+.app .catalog-list button.catalog-star:hover {
+  background: #edf4fc;
+}
+.app .catalog-list button[data-code] {
+  padding-top: 17px;
+}
+.canvas:has(.welcome) {
+  background:
+    radial-gradient(#dbe4ed 1px, transparent 1px) 0 0/18px 18px,
+    #f8fbfe;
+}
+.welcome {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  width: min(310px, calc(100% - 60px));
+  padding: 22px;
+  box-shadow: 0 10px 32px #164c8012;
+}
+.welcome button svg {
+  font-size: 21px;
+}
+.app .welcome button {
+  font-size: 14px;
+  gap: 12px;
+}
+.welcome h2 {
+  font-size: 24px;
+  margin: 2px 0 10px;
+}
+@media (max-width: 950px) {
+  .ribbon-head {
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .app .sidebar {
+    width: 13rem;
+    padding: 8px;
+  }
+  .app .catalog-list {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .app {
+    height: 100dvh;
+  }
+  .titlebar {
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .titlebar .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .app .titlebar .project-name {
+    min-width: 0;
+    flex: 1;
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .workspace .main-area {
+    grid-row: 1;
+    grid-column: 1/-1;
+  }
+  .app .workspace .sidebar {
+    width: auto;
+    max-height: 23dvh;
+    grid-row: 2;
+    border-top: 1px solid #dfe7ef;
+  }
+  .workspace .sidebar.right:first-of-type {
+    grid-column: 1/-1;
+  }
+  .workspace .sidebar.right:has(.proposal-panel) {
+    grid-column: 1/-1;
+  }
+  .workspace:has(.proposal-panel) .sidebar:not(.right) {
+    display: none;
+  }
+  .app .welcome {
+    padding: 12px;
+    gap: 4px;
+    top: 41%;
+    max-height: 66%;
+    overflow: auto;
+  }
+  .welcome h2 {
+    font-size: 18px;
+    margin: 0;
+  }
+  .app .welcome button {
+    padding: 6px;
+  }
+  .editor-status {
+    max-width: 45%;
+    font-size: 10px;
+  }
+  .app .cables-settings fieldset {
+    grid-template-columns: 1fr;
+    min-width: 0;
+  }
+}
+@media (max-width: 720px) {
+  .app .editor-status {
+    top: 2px;
+    bottom: auto;
+    left: 2px;
+    max-width: calc(100% - 24px);
+    pointer-events: none;
+  }
+  .canvas:has(.welcome) :is(.editor-status, .layer-toggle, .cable-legend) {
+    display: none;
+  }
+  .app .welcome {
+    top: 50%;
+    max-height: 80%;
+  }
+  .app .steps button {
+    padding: 4px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
