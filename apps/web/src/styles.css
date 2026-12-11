@@ -2126,7 +2126,11 @@ button.linklike.ctl {
 }
 
 .pf-term-group.incoming {
-  cursor: default;
+  cursor: pointer;
+}
+.pf-term-group.incoming.active .pf-term {
+  stroke: #2563eb;
+  stroke-width: 2.5;
 }
 .pf-term-group.incoming .pf-term {
   stroke: #7c2d12;

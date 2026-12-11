@@ -141,6 +141,14 @@ test.describe('kontroly a nálezy (M5c)', () => {
     // náprava: přepěťová ochrana do rozvaděče → nález zmizí
     await page.getByTestId('panel-view-add').selectOption({ label: 'Přepěťová ochrana' });
     await expect(panel.locator('[data-code="noSpd"]')).toHaveCount(0);
+
+    // přidaný přístroj se umístí rovnou na první volné místo lišty
+    await page.getByTestId('panel-view-add').selectOption({ label: 'Jistič' });
+    await page.getByTestId('panel-sub-front').click();
+    await expect(
+      page.locator('[data-testid="panel-front-device"][data-label="FA02"]'),
+    ).toBeVisible();
+    await expect(page.getByTestId('panel-unplaced')).not.toContainText('FA02');
   });
 });
 
@@ -213,6 +221,17 @@ test.describe('zapojení v čelním pohledu', () => {
     );
     await expect(page.getByTestId('panel-pen-split')).toHaveCount(1);
     await expect(page.getByTestId('panel-met')).toHaveCount(1);
+    // klik na přívod: volba sítě projektu
+    await page.getByTestId('panel-incoming').locator('rect.pf-term').first().click();
+    await expect(page.getByTestId('incoming-detail')).toBeVisible();
+    await page.getByTestId('incoming-network').selectOption('TN-S');
+    await expect(page.getByTestId('panel-incoming')).toHaveAttribute(
+      'data-conductors',
+      'L1,L2,L3,N,PE',
+    );
+    await expect(page.getByTestId('panel-pen-split')).toHaveCount(0);
+    await page.getByTestId('incoming-network').selectOption('TN-C-S');
+    await expect(page.getByTestId('panel-pen-split')).toHaveCount(1);
     // automatický výběr svorek: kabel L/N/PE → jedna patrová svorka
     await expect(group.getByTestId('panel-lnpe')).toHaveCount(1);
     await expect(page.getByTestId('panel-terminal-blocks')).toContainText(
