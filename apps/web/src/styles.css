@@ -1790,6 +1790,11 @@ button.linklike.ctl {
 .pf-dev.manual > rect:first-child {
   stroke-dasharray: 4 2;
 }
+.pf-dev.pending > rect:first-child {
+  stroke: #ea580c;
+  stroke-dasharray: 5 3;
+  stroke-width: 1.5;
+}
 .pf-dev.selected > rect:first-child {
   stroke: #2563eb;
   stroke-width: 2.5;
@@ -2407,4 +2412,43 @@ button.linklike.ctl {
 }
 .editor .wall-draw-exit:hover {
   background: #0b7d6e;
+}
+
+/* import rozvaděče z výkresu (M7a) */
+.panel-import-dialog {
+  width: 1000px;
+}
+.panel-import-dialog .file,
+.panel-import-dialog > .row,
+.panel-import-dialog > footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.panel-import-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.panel-import-table th,
+.panel-import-table td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 3px 6px;
+  text-align: left;
+}
+.panel-import-table tr[data-status='manual'] td,
+.panel-import-table tr[data-status='locked'] td {
+  color: #64748b;
+}
+.panel-review {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  border-radius: 4px;
+  padding: 4px 8px;
+  margin: 6px 0;
 }

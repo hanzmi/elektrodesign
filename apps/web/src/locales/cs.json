@@ -650,7 +650,51 @@
     "outputDevices": "{{n}} prvků",
     "sub_front": "Čelní pohled",
     "sub_schema": "Schéma",
-    "sub_circuits": "Obvody"
+    "sub_circuits": "Obvody",
+    "description": "Popis vývodu",
+    "breakingKa": "Vypínací schopnost (kA)",
+    "feederCable": "Kabel vývodu (podle výkresu)",
+    "note": "Poznámka"
+  },
+  "panelImport": {
+    "open": "Importovat z výkresu (PDF)…",
+    "title": "Import rozvaděče z výkresu",
+    "close": "Zavřít",
+    "intro": "Vyberte PDF se schématem rozvaděče. Přístroje se rozpoznají z textů výkresu a vloží se jako návrh ke kontrole; ručně upravené a zamčené přístroje se nezmění. Import jde vrátit jedním krokem zpět.",
+    "chooseFile": "Vybrat PDF…",
+    "noFile": "Soubor nevybrán",
+    "reading": "Čtu výkres…",
+    "page": "Stránka",
+    "readError": "Soubor se nepodařilo přečíst jako PDF.",
+    "nothing": "Na stránce jsem nenašel žádné vývody rozvaděče (jistič pod označením FA…). Zkuste jinou stránku.",
+    "target": "Importovat do rozvaděče",
+    "summary": "Výkres: rozvaděč {{designation}} · {{outputs}} vývodů · {{rcds}} chráničů",
+    "mismatch": "Výkres je pro rozvaděč {{drawing}}, importujete do {{target}}.",
+    "enclosure": "Skříň: {{text}}.",
+    "enclosureKept": "Zadané údaje skříně zůstanou ({{fields}}).",
+    "duplicates": "Výkres má stejné označení u více vývodů: {{labels}}. Importují se jako samostatné přístroje a kontrola je ukáže jako duplicitu.",
+    "col": {
+      "label": "Označení",
+      "kind": "Druh",
+      "rating": "Hodnoty",
+      "rcd": "Pod chráničem",
+      "description": "Popis",
+      "cable": "Kabel",
+      "status": "Při importu"
+    },
+    "status": {
+      "new": "nový",
+      "update": "aktualizuje se (návrh)",
+      "manual": "ponechá se (ručně upravený)",
+      "locked": "ponechá se (zamčený)"
+    },
+    "differs": "liší se: {{fields}}",
+    "confirm": "Importovat ({{create}} nových, {{update}} aktualizovaných)",
+    "cancel": "Zrušit",
+    "pending": "Ke kontrole z importu: {{count}}",
+    "acceptAll": "Přijmout vše",
+    "accept": "Přijmout",
+    "fromDrawing": "Návrh z výkresu"
   },
   "help": {
     "title": "Nápověda",
