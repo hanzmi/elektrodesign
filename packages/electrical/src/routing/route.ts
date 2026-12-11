@@ -33,6 +33,7 @@ export type CableFinding =
   | 'frozenEdgeMissing'
   | 'heightUnknown'
   | 'outsideZone'
+  | 'outsideHorizontalZone'
   | 'typeUnknown'
   /** Kabel vede hranou trasy, kterou vede víc kabelů, než je její kapacita (M4b). */
   | 'overfull';
@@ -81,6 +82,7 @@ interface GEdge {
   laying: RouteLaying;
   wallId: Id | null;
   len: number;
+  outsideHorizontalZone: boolean;
   cost: number;
 }
 
@@ -147,6 +149,9 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
   const occupancy = new Map<Id, number>();
   for (const c of Object.values(p.cables))
     for (const e of new Set(c.frozen?.edgeIds ?? [])) occupancy.set(e, (occupancy.get(e) ?? 0) + 1);
+  const zones = new Map<Id, WallZoneBands | null>();
+  for (const w of Object.keys(p.walls) as Id[])
+    zones.set(w, wallZoneBands(p, w, profile, p.rulesOverrides));
   const edges = new Map<Id, GEdge>();
   const adj = new Map<Id, GEdge[]>();
   const byFloor = new Map<Id, GEdge[]>();
@@ -159,8 +164,18 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
     const horizontal = Math.hypot(a.x - b.x, a.y - b.y);
     const len = horizontal + Math.abs(a.absZ - b.absZ);
     const cross = riser ? 0 : crossings(walls.get(a.floorId) ?? [], a, b, e.wallId);
+    const bands = e.wallId ? zones.get(e.wallId) : null;
+    const outsideHorizontalZone =
+      e.laying === 'wallChase' &&
+      horizontal > 0 &&
+      a.z === b.z &&
+      !!bands &&
+      !bands.horizontal.some(({ zFrom, zTo }) => a.z >= zFrom && a.z <= zTo);
     const cost =
-      len * weights.laying[e.laying] * (1 + (occupancy.get(e.id) ?? 0) * weights.occupancyPct) +
+      len *
+        (outsideHorizontalZone ? weights.outsideZoneFactor : 1) *
+        weights.laying[e.laying] *
+        (1 + (occupancy.get(e.id) ?? 0) * weights.occupancyPct) +
       cross * weights.wallCrossingMm;
     const g: GEdge = {
       id: e.id,
@@ -171,6 +186,7 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
       laying: e.laying,
       wallId: e.wallId,
       len,
+      outsideHorizontalZone,
       cost,
     };
     edges.set(e.id, g);
@@ -185,9 +201,6 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
       byFloor.set(g.floorId, list);
     }
   }
-  const zones = new Map<Id, WallZoneBands | null>();
-  for (const w of Object.keys(p.walls) as Id[])
-    zones.set(w, wallZoneBands(p, w, profile, p.rulesOverrides));
   const graph: Graph = { nodes, edges, adj, byFloor, walls, zones, weights, paths: new Map() };
   graphCache.set(p.routeEdges, { deps, graph });
   return graph;
@@ -579,6 +592,8 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
       findings,
     };
   }
+  if (path.edgeIds.some((id) => g.edges.get(id)?.outsideHorizontalZone))
+    findings.push('outsideHorizontalZone');
   return {
     ...base,
     status: 'route',

@@ -1,3 +1,4 @@
+import { loadBuiltinProfile } from '@ed/rules';
 import { DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
 import {
   type CommandContext,
@@ -257,4 +258,28 @@ describe('projekt se starými kódy katalogu (podle výrobců)', () => {
     expect(map.get('LG-VYP-6')).toMatchObject({ symbol: 'switch6', category: 'switch' });
     expect(DEFAULT_CATALOG_CZ.items.some((i) => i.code === 'SU-ZAS-1')).toBe(false);
   });
+});
+
+it('přichytí novou zásuvku pouze v dosahu svislého pásu', () => {
+  const { p, floorId } = setup();
+  const project = {
+    ...p,
+    rulesOverrides: {
+      'ZONE.WALL': {
+        topFromCeilingMm: 150,
+        topWidthMm: 300,
+        bottomFromFloorMm: 150,
+        bottomWidthMm: 300,
+        verticalFromEdgeMm: 100,
+        verticalWidthMm: 200,
+      },
+    },
+  };
+  const propose = (x: number) =>
+    proposeDevicePlacement(project, floorId, item('GEN-ZAS-1'), { x, y: 100 }, 300, {
+      profile: loadBuiltinProfile('CZ-2026-12'),
+      snapMm: 30,
+    });
+  expect(propose(320)).toMatchObject({ placement: { offsetMm: 300 } });
+  expect(propose(335)).toMatchObject({ placement: { offsetMm: 335 } });
 });

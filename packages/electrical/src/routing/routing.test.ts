@@ -694,3 +694,26 @@ describe('délky linie KNX TP1 (M4b C11)', () => {
     expect(r.issues).toEqual(['lengthUnknown']);
   });
 });
+
+it('rozpozná vodorovnou drážku mimo pás a respektuje hranice pásu', () => {
+  const { p } = build();
+  const check = (topFromCeilingMm: number) =>
+    routeAll(
+      {
+        ...p,
+        rulesOverrides: {
+          'ZONE.WALL': {
+            topFromCeilingMm,
+            topWidthMm: 100,
+            bottomFromFloorMm: 150,
+            bottomWidthMm: 300,
+            verticalFromEdgeMm: 100,
+            verticalWidthMm: 200,
+          },
+        },
+      },
+      opts,
+    ).some((c) => c.findings.includes('outsideHorizontalZone'));
+  expect(check(300)).toBe(false);
+  expect(check(301)).toBe(true);
+});
