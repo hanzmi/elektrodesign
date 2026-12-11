@@ -27,6 +27,9 @@
   },
   "app": {
     "title": "ElektroDesign",
+    "skipWorkspace": "Přejít na hlavní pracovní plochu",
+    "toolsSidebar": "Nástroje a podlaží",
+    "propertiesSidebar": "Vlastnosti a návrh",
     "legalNote": "Návrh – ověřit projektantem a revizním technikem."
   },
   "project": {
@@ -96,6 +99,7 @@
     "device": "Prvek {{label}}"
   },
   "ribbon": {
+    "commands": "Příkazy projektu",
     "home": "Domů",
     "view": "Zobrazení",
     "file": "Soubor",

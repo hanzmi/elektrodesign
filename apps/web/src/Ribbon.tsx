@@ -390,12 +390,12 @@ function ViewSwitch() {
   const mainView = useProjectStore((s) => s.mainView);
   const setMainView = useProjectStore((s) => s.setMainView);
   return (
-    <div className="ribbon-views" role="tablist" aria-label={t('ribbon.views')}>
+    <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
       {MAIN_VIEWS.map((v) => (
         <button
           key={v}
-          role="tab"
-          aria-selected={mainView === v}
+          type="button"
+          aria-pressed={mainView === v}
           data-testid={`view-${v}`}
           onClick={() => setMainView(v)}
         >
@@ -451,6 +451,7 @@ export function Ribbon(props: { file: FileActions }) {
       <div className="ribbon-head">
         <TabList
           size="small"
+          aria-label={t('ribbon.commands')}
           selectedValue={panelMode ? 'panel' : tab}
           onTabSelect={(_, d) => {
             const v = d.value as RibbonTab;

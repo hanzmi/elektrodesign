@@ -229,6 +229,9 @@ export function App() {
     <FluentProvider theme={webLightTheme}>
       {/* třída rozvržení jen na vlastním obalu – FluentProvider ji předává i vrstvám tooltipů */}
       <div className="app">
+        <a className="skip-workspace" href="#project-workspace">
+          {t('app.skipWorkspace')}
+        </a>
         <header className="titlebar">
           <span className="brand">
             <FlashRegular aria-hidden /> {t('app.title')}
@@ -313,12 +316,12 @@ export function App() {
 
         <div className="workspace">
           {!hasRibbonGallery(tool) && mainView === 'plan' && (
-            <aside className="sidebar">
+            <aside className="sidebar" aria-label={t('app.toolsSidebar')}>
               {hasToolCatalog(tool) ? <ToolCatalog /> : <CatalogPanel />}
               <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
             </aside>
           )}
-          <div className="main-area">
+          <main className="main-area" id="project-workspace" tabIndex={-1}>
             {mainView === 'topology' && <Topology />}
             {mainView === 'knx' && <KnxView />}
             {mainView === 'cables' && <CablesView />}
@@ -340,8 +343,12 @@ export function App() {
               )}
             </div>
             {mainView === 'plan' && <FloorTabs />}
-          </div>
-          <aside className="sidebar right" hidden={mainView === 'cables' && !message}>
+          </main>
+          <aside
+            className="sidebar right"
+            aria-label={t('app.propertiesSidebar')}
+            hidden={mainView === 'cables' && !message}
+          >
             {proposalOpen && mainView === 'plan' ? (
               <ProposalPanel />
             ) : (
