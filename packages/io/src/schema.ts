@@ -394,6 +394,18 @@ export const projectSchema = z
     panelDevices: z.record(z.string(), panelDeviceSchema),
     connections: z.record(z.string(), connectionSchema),
     controlLinks: z.record(z.string(), controlLinkSchema),
+    protectionZones: z.record(
+      z.string(),
+      z.strictObject({
+        ...entity,
+        floorId: id,
+        name: z.string().trim().min(1),
+        x: z.number(),
+        y: z.number(),
+        widthMm: z.number().positive(),
+        heightMm: z.number().positive(),
+      }),
+    ),
     circuitLabels: z.record(z.string(), circuitLabelSchema),
     installMode: z.enum(INSTALL_MODES),
     rulesOverrides: z.record(
@@ -434,6 +446,7 @@ export const projectSchema = z
       'panelDevices',
       'connections',
       'controlLinks',
+      'protectionZones',
       'circuitLabels',
       'circuits',
       'busLines',
@@ -448,6 +461,8 @@ export const projectSchema = z
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
       }
     }
+    for (const z of Object.values(p.protectionZones))
+      ref(z.floorId in p.floors, ['protectionZones', z.id, 'floorId'], 'Podlaží neexistuje.');
     for (const l of Object.values(p.circuitLabels))
       ref(l.floorId in p.floors, ['circuitLabels', l.id, 'floorId'], 'Podlaží neexistuje.');
     for (const n of Object.values(p.wallNodes)) {

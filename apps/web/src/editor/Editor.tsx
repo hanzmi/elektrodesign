@@ -17,6 +17,7 @@ import {
   addRoutePath,
   moveRouteNode,
   splitRouteEdge,
+  saveProtection,
   addRoom,
   addWalls,
   distance,
@@ -1022,6 +1023,35 @@ export function Editor(props: {
         dispatch(addOpening({ ...place, offsetMm: place.offsetMm + span.centerShiftMm, kind }));
         return;
       }
+      case 'protect': {
+        const pt = snapAt(ptr.local, [], undefined, e.evt.shiftKey).point;
+        const a = roomDraft[0];
+        if (!a) {
+          setRoomDraft([pt]);
+          return;
+        }
+        const widthMm = Math.abs(pt.x - a.x),
+          heightMm = Math.abs(pt.y - a.y);
+        if (widthMm < 1 || heightMm < 1) {
+          setCommandError(t('protect.invalid'));
+          return;
+        }
+        const names = new Set(Object.values(project.protectionZones).map((z) => z.name));
+        let n = 1;
+        while (names.has(t('protect.default', { n }))) n++;
+        dispatch(
+          saveProtection({
+            floorId,
+            name: t('protect.default', { n }),
+            x: Math.min(a.x, pt.x),
+            y: Math.min(a.y, pt.y),
+            widthMm,
+            heightMm,
+          }),
+        );
+        setRoomDraft([]);
+        return;
+      }
       case 'room': {
         const s = snapAt(ptr.local, roomDraft, undefined, e.evt.shiftKey);
         if (roomDraft.length === 0) {
@@ -1251,6 +1281,29 @@ export function Editor(props: {
               );
             })}
 
+            {Object.values(project.protectionZones)
+              .filter((z) => z.floorId === floorId)
+              .map((z) => (
+                <Group key={z.id} listening={false}>
+                  <Rect
+                    x={z.x}
+                    y={z.y}
+                    width={z.widthMm}
+                    height={z.heightMm}
+                    stroke="#b91c38"
+                    strokeWidth={px(1.5)}
+                    fill="#f43f5e29"
+                    dash={[px(6), px(3)]}
+                  />
+                  <Text
+                    x={z.x + px(3)}
+                    y={z.y + px(3)}
+                    text={z.name}
+                    fontSize={px(12)}
+                    fill="#97132c"
+                  />
+                </Group>
+              ))}
             {/* popisky obvodů z výkresu elektroinstalace (M7b); bez přístroje červeně */}
             {Object.values(project.circuitLabels)
               .filter((l) => l.floorId === floorId && l.x !== null && l.y !== null)
@@ -1816,6 +1869,18 @@ export function Editor(props: {
                 strokeWidth={settings.wallThicknessMm}
                 opacity={0.35}
                 lineCap="square"
+                listening={false}
+              />
+            )}
+            {tool === 'protect' && roomDraft[0] && cursor && (
+              <Rect
+                x={roomDraft[0].x}
+                y={roomDraft[0].y}
+                width={cursor.x - roomDraft[0].x}
+                height={cursor.y - roomDraft[0].y}
+                fill="#f43f5e33"
+                stroke="#b91c38"
+                strokeWidth={px(1.5)}
                 listening={false}
               />
             )}

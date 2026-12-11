@@ -1,4 +1,32 @@
 {
+  "protect": {
+    "name": "Název zóny",
+    "x": "X (mm)",
+    "y": "Y (mm)",
+    "widthMm": "Šířka (mm)",
+    "heightMm": "Hloubka (mm)",
+    "show": "Přiblížit",
+    "hint": "Klikněte na dva protilehlé rohy. Esc zruší rozkreslenou zónu. Červená oblast v celé výšce podlaží je vyloučena z automatického návrhu. Jde o vlastní omezení projektu, nikoli výpočet ochranných zón podle ČSN.",
+    "default": "Zóna {{n}}",
+    "invalid": "Zvolte protilehlý roh tak, aby oba rozměry byly alespoň 1 mm.",
+    "conflicts": "Prvky a úseky tras v zóně ({{n}}) zkontrolujte ručně.",
+    "blocked": "Navržená trasa zasahuje do ochranné zóny. Vložte pouze prvky a trasu zakreslete ručně."
+  },
+  "assist": {
+    "title": "Navrhnout prvky a trasu",
+    "preview": "Náhled místnosti",
+    "close": "Zavřít",
+    "unavailable": "Vyberte odemčenou místnost rozpoznanou ze stěn. Koupelnu, WC a venkovní prostory navrhněte ručně.",
+    "disclaimer": "Orientační návrh bez ověření norem a vybavení místnosti. Šedé body jsou stávající prvky. Zkontrolujte umístění i výšky.",
+    "none": "Žádné další prvky k vložení.",
+    "missing": "Prvky bez vhodného umístění nebo položky katalogu ({{n}}) doplňte ručně.",
+    "route": "Trasa",
+    "off": "Bez trasy",
+    "length": "Zelená trasa po obvodu měří {{m}} m. Napojení na další místnosti a rozvaděč zkontrolujte samostatně.",
+    "exists": "Místností už prochází trasa. Stávající vedení zůstane beze změny.",
+    "short": "Trasa potřebuje alespoň dva různé body na obvodu.",
+    "apply": "Vložit vybrané ({{n}})"
+  },
   "guide": {
     "createOne": "Vytvořit místnost",
     "start": "První kroky",
@@ -130,6 +158,7 @@
     }
   },
   "tool": {
+    "protect": "Ochranná zóna",
     "select": "Výběr",
     "wall": "Stěna",
     "opening": "Otvor",
@@ -1102,6 +1131,7 @@
       "reservesMissing": "Rezervy nejsou zadané – délka je bez nich.",
       "frozenEdgeMissing": "Trasa zamčeného kabelu už neexistuje.",
       "heightUnknown": "Prvek nemá výšku – počítá se 0.",
+      "protectedArea": "Kabel zasahuje do ochranné zóny. Zkontrolujte ruční nebo zamčené vedení.",
       "outsideHorizontalZone": "Vodorovná drážka mimo horní a dolní pás projektu. Ověřte další povolené zóny.",
       "outsideZone": "Svislý úsek mimo instalační zónu.",
       "typeUnknown": "Typ kabelu není zadaný.",

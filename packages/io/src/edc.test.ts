@@ -184,3 +184,24 @@ describe('.edc', () => {
     );
   });
 });
+
+it('uloží ochrannou zónu a načte starší projekt bez zón', () => {
+  const { withFloor } = newProject();
+  const id = createSeededIdGenerator(845).next();
+  const zone = {
+    id,
+    origin: 'manual' as const,
+    locked: false,
+    name: 'Sprcha',
+    floorId: withFloor.floorOrder[0]!,
+    x: -200,
+    y: 40,
+    widthMm: 400,
+    heightMm: 700,
+  };
+  const { protectionZones, ...old } = withFloor;
+  expect(migrateProject({ ...old, schemaVersion: 16 })).toMatchObject({ protectionZones });
+  expect(
+    loadEdc(saveEdc({ ...withFloor, protectionZones: { [id]: zone } })).project.protectionZones[id],
+  ).toEqual(zone);
+});

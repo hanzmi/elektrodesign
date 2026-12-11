@@ -104,6 +104,7 @@ function Big(props: {
 const TOOL_ICONS: Partial<Record<Tool, ReactElement>> = {
   wall: <DrawShapeRegular />,
   opening: <DoorRegular />,
+  protect: <ShieldRegular />,
   room: <RectangleLandscapeRegular />,
   device: <PlugConnectedRegular />,
   route: <ArrowRoutingRegular />,
@@ -423,6 +424,7 @@ type RibbonTab = 'home' | 'plan' | 'electro' | 'view';
 const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
   wall: 'plan',
   opening: 'plan',
+  protect: 'plan',
   room: 'plan',
   device: 'electro',
   route: 'electro',
@@ -533,6 +535,7 @@ export function Ribbon(props: { file: FileActions }) {
               <ToolButton id="wall" />
               <ToolButton id="opening" />
               <ToolButton id="room" />
+              <ToolButton id="protect" />
             </Group>
             <PlanGallery />
           </>

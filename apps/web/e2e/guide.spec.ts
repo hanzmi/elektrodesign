@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { newProject, drawPolyline, selectMode, screen } from './helpers';
+import { clickMm, ribbonTab, newProject, drawPolyline, selectMode, screen } from './helpers';
 test('průvodce nabídne uzavřenou místnost a nevytváří duplicity', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('guide-draw').click();
@@ -51,4 +51,61 @@ test('na úzké obrazovce zůstane půdorys v záběru', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.body.scrollWidth)).toBe(390);
   await expect.poll(async () => (await screen(page, 4000, 3000)).x).toBeLessThan(390);
+});
+
+test('návrh místnosti respektuje výběr, trasu i společné zpět', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.getByTestId('guide-rooms').click();
+  await page.getByTestId('room-design').click();
+  const preview = page.getByTestId('room-preview');
+  await expect(preview.locator('input')).toHaveCount(4);
+  const stats = page.getByTestId('plan-stats');
+  await expect(stats).toContainText('Prvky: 0');
+  await preview.locator('input').first().uncheck();
+  await page.getByTestId('room-laying').selectOption('off');
+  await expect(preview.locator('polyline')).toHaveCount(0);
+  await page.getByTestId('room-laying').selectOption('floorConduit');
+  await expect(preview.locator('polyline')).toHaveCount(1);
+  await page.getByTestId('room-apply').click();
+  await expect(stats).toContainText('Prvky: 3');
+  await expect(stats).toContainText(/Trasy: [1-9]/);
+  await page.keyboard.press('Control+z');
+  await expect(stats).toContainText('Prvky: 0');
+  await expect(stats).toContainText('Trasy: 0');
+});
+test('ochranná zóna se zadá dvěma rohy a omezí návrh', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Ochranná zóna', exact: true }).click();
+  await clickMm(page, 4000, 3000);
+  await clickMm(page, 0, 0);
+  const z = page.getByTestId('protected-area');
+  await expect(z).toHaveCount(1);
+  await z.getByLabel('Název zóny').fill('Sprcha');
+  await z.getByLabel('Název zóny').press('Enter');
+  await expect(z.locator('legend')).toHaveText('Sprcha');
+  await selectMode(page);
+  await page.getByTestId('guide-rooms').click();
+  await page.getByTestId('room-design').click();
+  await expect(page.getByTestId('room-apply')).toBeDisabled();
 });

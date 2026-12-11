@@ -23,7 +23,16 @@ export const userCtx: CommandContext = { ids, actor: 'user' };
 export const autoCtx: CommandContext = { ids, actor: 'automation' };
 
 export type Tool =
-  'select' | 'wall' | 'opening' | 'room' | 'device' | 'route' | 'riser' | 'calibrate' | 'align';
+  | 'select'
+  | 'protect'
+  | 'wall'
+  | 'opening'
+  | 'room'
+  | 'device'
+  | 'route'
+  | 'riser'
+  | 'calibrate'
+  | 'align';
 
 export type Selection =
   | {

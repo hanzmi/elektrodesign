@@ -1,3 +1,5 @@
+import { ProtectionPanel } from './ProtectionPanel';
+import { RoomAssistant } from './RoomAssistant';
 import {
   type CableKind,
   type Id,
@@ -48,7 +50,7 @@ import { worldToLocal } from './view';
 import { Panel } from './Panel';
 
 /** Kreslicí nástroje; bez aktivního nástroje se vybírá (V nebo Esc, opětovný klik nástroj vypne). */
-const TOOLS: Tool[] = ['wall', 'opening', 'room', 'device', 'route', 'riser'];
+const TOOLS: Tool[] = ['protect', 'wall', 'opening', 'room', 'device', 'route', 'riser'];
 
 /**
  * Možnosti zapnutého kreslicího nástroje (v pravém panelu, nad vlastnostmi). Tlačítka nástrojů
@@ -61,7 +63,8 @@ export function ToolOptions() {
   if (!TOOLS.includes(tool)) return null;
   return (
     <Panel title={t('panel.toolOptions', { tool: t(`tool.${tool}`) })} testId="tool-options">
-      {TOOLS.includes(tool) && tool !== 'wall' && (
+      {tool === 'protect' && <ProtectionPanel />}
+      {TOOLS.includes(tool) && tool !== 'protect' && tool !== 'wall' && (
         <p className="hint" data-testid="tool-pick-hint">
           {t('hint.toolPick')}
         </p>
@@ -589,6 +592,7 @@ export function PropertiesPanel() {
           value={r.clearHeightMm}
           onCommit={(v) => dispatch(updateRoom({ id, clearHeightMm: v }))}
         />
+        <RoomAssistant key={id + r.type} id={id} />
         <p className="meta" data-testid="room-area">
           {area == null
             ? t('room.noArea')

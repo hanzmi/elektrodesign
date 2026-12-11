@@ -3,6 +3,7 @@ import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
   type Vec2,
   type WallAxis,
+  hitsZone,
   floorWalls,
   projectOnSegment,
   resolveDevice,
@@ -33,6 +34,7 @@ export type CableFinding =
   | 'frozenEdgeMissing'
   | 'heightUnknown'
   | 'outsideZone'
+  | 'protectedArea'
   | 'outsideHorizontalZone'
   | 'typeUnknown'
   /** Kabel vede hranou trasy, kterou vede víc kabelů, než je její kapacita (M4b). */
@@ -92,6 +94,7 @@ interface Graph {
   adj: Map<Id, GEdge[]>;
   byFloor: Map<Id, GEdge[]>;
   walls: Map<Id, WallAxis[]>;
+  protectedAreas: Project['protectionZones'];
   zones: Map<Id, WallZoneBands | null>;
   weights: RoutingWeights;
   paths: Map<string, PathResult | null>;
@@ -105,6 +108,7 @@ interface GraphEntry {
 const graphCache = new WeakMap<object, GraphEntry>();
 
 const depsOf = (p: Project, profile: RulesProfile) => [
+  p.protectionZones,
   p.routeNodes,
   p.walls,
   p.wallNodes,
@@ -160,6 +164,12 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
     const a = nodes.get(e.a);
     const b = nodes.get(e.b);
     if (!a || !b) continue;
+    if (
+      Object.values(p.protectionZones).some(
+        (z) => (z.floorId === a.floorId || z.floorId === b.floorId) && hitsZone(z, a, b),
+      )
+    )
+      continue;
     const riser = e.laying === 'riser';
     const horizontal = Math.hypot(a.x - b.x, a.y - b.y);
     const len = horizontal + Math.abs(a.absZ - b.absZ);
@@ -201,7 +211,17 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
       byFloor.set(g.floorId, list);
     }
   }
-  const graph: Graph = { nodes, edges, adj, byFloor, walls, zones, weights, paths: new Map() };
+  const graph: Graph = {
+    protectedAreas: p.protectionZones,
+    nodes,
+    edges,
+    adj,
+    byFloor,
+    walls,
+    zones,
+    weights,
+    paths: new Map(),
+  };
   graphCache.set(p.routeEdges, { deps, graph });
   return graph;
 }
@@ -274,6 +294,12 @@ function attaches(g: Graph, end: End): Attach[] {
     const a = g.nodes.get(e.a)!;
     const b = g.nodes.get(e.b)!;
     const pr = projectOnSegment(end, a, b);
+    if (
+      Object.values(g.protectedAreas).some(
+        (z) => z.floorId === end.floorId && hitsZone(z, end, pr.point),
+      )
+    )
+      continue;
     const zq = a.z + pr.t * (b.z - a.z);
     const vert = Math.abs(end.z - zq);
     const stubLen = vert + pr.distance;
@@ -499,6 +525,20 @@ function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult 
 // ---------------------------------------------------------------- kabely
 
 function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
+  const cable = computeCable(p, g, spec, opts);
+  if (
+    cable.status !== 'noRoute' &&
+    cable.points.some((pt, i) => {
+      const next = cable.points[i + 1] ?? pt;
+      return Object.values(g.protectedAreas).some(
+        (z) => (z.floorId === pt.floorId || z.floorId === next.floorId) && hitsZone(z, pt, next),
+      );
+    })
+  )
+    cable.findings.push('protectedArea');
+  return cable;
+}
+function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const entity = Object.values(p.cables).find(
     (c) => c.deviceId === spec.deviceId && c.kind === spec.kind,
   );
