@@ -82,6 +82,7 @@ import {
   connectToDeviceRule,
   createPanel,
   frameJoinRule,
+  labelTarget,
   proposeDevicePlacement,
 } from '@ed/electrical';
 import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
@@ -1240,6 +1241,21 @@ export function Editor(props: {
                 </Group>
               );
             })}
+
+            {/* popisky obvodů z výkresu elektroinstalace (M7b); bez přístroje červeně */}
+            {Object.values(project.circuitLabels)
+              .filter((l) => l.floorId === floorId && l.x !== null && l.y !== null)
+              .map((l) => (
+                <Text
+                  key={l.id}
+                  x={l.x!}
+                  y={l.y!}
+                  text={l.text}
+                  fontSize={px(10)}
+                  fill={labelTarget(project, l) ? '#0f766e' : '#dc2626'}
+                  listening={false}
+                />
+              ))}
 
             {plan.joints.map((j, i) => (
               <Line

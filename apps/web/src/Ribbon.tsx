@@ -22,7 +22,7 @@ import {
   TableRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from './editor/fields';
 import {
@@ -36,6 +36,11 @@ import {
 import { type MainView, type Tool, useProjectStore } from './store';
 import { FindingsToggle } from './editor/FindingsPanel';
 import { HelpToggle } from './editor/HelpPanel';
+
+/** Import popisků obvodů z PDF se načítá líně (pdf.js až při otevření). */
+const LabelsImportDialog = lazy(() =>
+  import('./import/LabelsImportDialog').then((m) => ({ default: m.LabelsImportDialog })),
+);
 
 /** Skupina ribbonu: tlačítka a popisek dole (jako v Office). */
 function Group(props: { label: string; children: ReactNode; toolbar?: boolean }) {
@@ -324,6 +329,7 @@ const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
 export function Ribbon(props: { file: FileActions }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<RibbonTab>('home');
+  const [labelsOpen, setLabelsOpen] = useState(false);
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
   useEffect(() => {
@@ -412,6 +418,22 @@ export function Ribbon(props: { file: FileActions }) {
               <ToolButton id="route" alsoOn={['riser']} />
             </Group>
             <RouteGallery />
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.importGroup')}>
+              <Big
+                icon={<DocumentArrowUpRegular />}
+                label={t('labelsImport.open')}
+                hint={t('labelsImport.hint')}
+                onClick={() => setLabelsOpen(true)}
+                disabled={!floorId}
+                testId="labels-import-open"
+              />
+            </Group>
+            {labelsOpen && (
+              <Suspense fallback={null}>
+                <LabelsImportDialog onClose={() => setLabelsOpen(false)} />
+              </Suspense>
+            )}
           </>
         )}
         {tab === 'view' && (

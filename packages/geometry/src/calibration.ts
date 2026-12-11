@@ -45,3 +45,26 @@ export function applyPlacement(
   const r = rotate(p, (placement.rotationDeg * Math.PI) / 180);
   return { x: r.x + placement.offsetMm.x, y: r.y + placement.offsetMm.y };
 }
+
+/**
+ * Bod zdroje podkladu (pt u PDF, px u obrázku) → souřadnice podlaží, mm. Stejně jako vykreslení
+ * podkladu: výřez od svého levého horního rohu, měřítko, otočení kolem rohu a posun. Null, když
+ * podklad není zkalibrovaný.
+ */
+export function underlayToFloor(
+  u: {
+    crop: { x: number; y: number } | null;
+    mmPerUnit: number | null;
+    rotationDeg: number;
+    offsetMm: Vec2;
+  },
+  p: Vec2,
+): Vec2 | null {
+  if (u.mmPerUnit === null) return null;
+  const local = {
+    x: (p.x - (u.crop?.x ?? 0)) * u.mmPerUnit,
+    y: (p.y - (u.crop?.y ?? 0)) * u.mmPerUnit,
+  };
+  const r = rotate(local, (u.rotationDeg * Math.PI) / 180);
+  return { x: r.x + u.offsetMm.x, y: r.y + u.offsetMm.y };
+}

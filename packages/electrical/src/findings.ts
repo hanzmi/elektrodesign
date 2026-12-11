@@ -7,6 +7,7 @@ import {
   effectiveRule,
   sortFindings,
 } from '@ed/rules';
+import { labelTarget } from './circuit-labels';
 import { type CircuitRow, circuitTable } from './panel/circuits';
 import { previewPanelLayout } from './panel/commands';
 
@@ -32,7 +33,8 @@ export const PROFILE_RULES: Record<string, string[]> = {
 
 export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
   const panels = Object.values(p.panels);
-  if (!panels.length) return [];
+  const labels = Object.values(p.circuitLabels);
+  if (!panels.length && !labels.length) return [];
   const out: Finding[] = [];
 
   /** Parametry pravidla, nebo null (vypnuté / chybí hodnota → nález). */
@@ -76,6 +78,17 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
     panelDeviceId: r.panelDeviceId,
     channel: r.channel,
   });
+
+  // popisky obvodů z výkresu bez přístroje v rozvaděči (M7b; kontrola soudržnosti, ne norma)
+  for (const l of labels)
+    if (!labelTarget(p, l))
+      add(
+        'LINK.LABEL_WITHOUT_DEVICE',
+        'labelWithoutDevice',
+        { label: l.text, panel: l.panelLabel, device: l.deviceLabel },
+        { kind: 'circuitLabel', id: l.id },
+        'error',
+      );
 
   const rcdParams = params('RCD.SOCKETS');
   const socketMax = params('CIRCUIT.MAX_OUTLETS_SOCKET');
