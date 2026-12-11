@@ -20,12 +20,19 @@ export async function clickMm(page: Page, xMm: number, yMm: number): Promise<voi
   await page.mouse.click(p.x, p.y);
 }
 
+/** Nástroj Stěna a kreslení: zapne se až volbou typu stěny (jinak nástroj stěny jen upravuje). */
+export async function startWalls(page: Page): Promise<void> {
+  await useTool(page, 'Stěna');
+  if ((await page.getByTestId('wall-draw-exit').count()) === 0)
+    await page.locator('[data-testid="ribbon-gallery-item"][data-current="true"]').click();
+}
+
 export async function drawPolyline(
   page: Page,
   points: [number, number][],
   close: boolean,
 ): Promise<void> {
-  await useTool(page, 'Stěna');
+  await startWalls(page);
   // první bod Ctrl+klikem: začít jde i na existující stěně (T-styk), obyčejný klik by ji vybral
   const [first, ...rest] = points;
   await ctrlClickMm(page, first![0], first![1]);

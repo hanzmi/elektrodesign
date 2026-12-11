@@ -32,6 +32,7 @@ import {
   placeDevice,
   normalize,
   perpLeft,
+  planWallMove,
   occupiedOnWall,
   openingSpanLayout,
   panelSpansMm,
@@ -50,6 +51,7 @@ import {
   type SpanSide,
   roomAt,
   straightRun,
+  snapNodeMove,
   snapPoint,
   updateOpening,
   wallJoints,
@@ -169,6 +171,8 @@ export function Editor(props: {
     connectFor,
     updateSettings,
     setTool,
+    wallDrawing,
+    setWallDrawing,
   } = useProjectStore();
   const circuitLabelMap = useCircuitLabels();
   const proposal = useProjectStore((s) => s.proposal);
@@ -195,16 +199,24 @@ export function Editor(props: {
   };
   /** Rozpracovaný posun stěny tažením (kolmo k ose, mm). */
   const [dragWall, setDragWall] = useState<{ id: Id; start: Point; offsetMm: number } | null>(null);
-  // náhled posunu: stejný příkaz nad kopií modelu (bez zápisu do historie)
+  /** Rozpracovaný posun uzlu (rohu) tažením. */
+  const [dragNode, setDragNode] = useState<{ id: Id; pos: Point } | null>(null);
+  // náhled posunu stěny nebo uzlu: stejný příkaz nad kopií modelu (bez zápisu do historie),
+  // aby se napojené stěny překreslovaly už během tažení
   const preview = useMemo(() => {
-    if (!dragWall || dragWall.offsetMm === 0) return { project: model, ok: true };
+    const cmd =
+      dragWall && dragWall.offsetMm !== 0
+        ? moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm, join: false })
+        : dragNode
+          ? moveWallNode({ id: dragNode.id, x: dragNode.pos.x, y: dragNode.pos.y, join: false })
+          : null;
+    if (!cmd) return { project: model, ok: true };
     try {
-      const cmd = moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm });
       return { project: execute(model, cmd, userCtx).state, ok: true };
     } catch {
       return { project: model, ok: false };
     }
-  }, [model, dragWall]);
+  }, [model, dragWall, dragNode]);
   const project = preview.project;
   const wallGrab = useRef<Point | null>(null);
   /** Naposledy zvolená strana posunu při přepisu kóty (pamatuje se mezi úpravami). */
@@ -250,7 +262,6 @@ export function Editor(props: {
   const hotCircuit =
     selection?.kind === 'device' ? highlightedCircuit(project, selection.id) : null;
   const { profile } = useRoutingOptions();
-  const [dragNode, setDragNode] = useState<{ id: Id; pos: Point } | null>(null);
   const [dragOpening, setDragOpening] = useState<{
     id: Id;
     wallId: Id;
@@ -319,6 +330,44 @@ export function Editor(props: {
   }, [tool, floorId]);
 
   const tolMm = SNAP_PX / view.scale;
+  /** Náhled napojení při tažení: kde po puštění vznikne roh, T-styk nebo křížení. */
+  const joinMarks = useMemo((): Point[] => {
+    if (!preview.ok || !settings.snapping) return [];
+    const thick = (ids: Id[]) =>
+      Math.max(tolMm, ...ids.map((id) => model.walls[id]?.thicknessMm ?? 0));
+    const cmd =
+      dragWall && dragWall.offsetMm !== 0
+        ? moveWall({
+            id: dragWall.id,
+            offsetMm: dragWall.offsetMm,
+            joinTolMm: thick([dragWall.id]),
+          })
+        : dragNode
+          ? moveWallNode({
+              id: dragNode.id,
+              x: dragNode.pos.x,
+              y: dragNode.pos.y,
+              joinTolMm: thick(
+                Object.values(model.walls)
+                  .filter((w) => w.startNode === dragNode.id || w.endNode === dragNode.id)
+                  .map((w) => w.id),
+              ),
+            })
+          : null;
+    if (!cmd) return [];
+    try {
+      const joined = execute(model, cmd, userCtx).state;
+      const before = preview.project.wallNodes;
+      return Object.values(joined.wallNodes)
+        .filter((n) => {
+          const b = before[n.id];
+          return !b || Math.hypot(b.x - n.x, b.y - n.y) > 0.5;
+        })
+        .map((n) => ({ x: n.x, y: n.y }));
+    } catch {
+      return [];
+    }
+  }, [model, preview, dragWall, dragNode, settings.snapping, tolMm, userCtx]);
   /** Dosah přichycení prvku ke stěně: aspoň 400 mm, při oddálení víc. */
   const deviceTolMm = Math.max(400, 3 * tolMm);
 
@@ -558,7 +607,13 @@ export function Editor(props: {
 
   /** Stěny, u kterých kreslíme vnitřní a venkovní kóty (jedna stěna za každý přímý běh). */
   const dimensionWalls = useMemo(() => {
-    if (tool !== 'select') return [];
+    // kóty ve výběru a v úpravách stěn (nástroj Stěna bez kreslení)
+    if (tool !== 'select' && !(tool === 'wall' && !wallDrawing)) return [];
+    // posun rohu: kóty stěn napojených na posouvaný roh
+    if (dragNode)
+      return Object.values(project.walls)
+        .filter((w) => w.startNode === dragNode.id || w.endNode === dragNode.id)
+        .map((w) => w.id);
     if (!dragWall)
       return selection?.kind === 'wall' && project.walls[selection.id] ? [selection.id] : [];
     const own = straightRun(project, dragWall.id);
@@ -572,12 +627,52 @@ export function Editor(props: {
       out.push(w.id);
     }
     return out;
-  }, [tool, dragWall, selection, project]);
+  }, [tool, wallDrawing, dragWall, dragNode, selection, project]);
 
   /**
    * Přichycení bodu. `chain` jsou dosud zadané body kreslení: poslední je kotva, předposlední
    * určuje směr předchozího úseku pro magnet na pravý úhel. Shift vynutí pravý úhel.
    */
+  /**
+   * Posun stěny tažením: krok 10 mm; dojede-li posunutý konec k cizímu uzlu (v toleranci),
+   * posun se dorovná přesně na něj, aby se konce při puštění napojily.
+   */
+  const snapWallOffset = (wallId: Id, along: number): number => {
+    const raw = Math.round(along / 10) * 10;
+    if (!settings.snapping) return raw;
+    const moves = planWallMove(model, wallId, along);
+    const mw = model.walls[wallId];
+    if (!moves || !mw) return raw;
+    const a = model.wallNodes[mw.startNode]!;
+    const b = model.wallNodes[mw.endNode]!;
+    const nrm = perpLeft(normalize({ x: b.x - a.x, y: b.y - a.y }));
+    const moved = new Set(moves.map((m) => m.nodeId));
+    let best: { d: number; offset: number } | null = null;
+    for (const m of moves)
+      for (const o of plan.nodes) {
+        if (moved.has(o.id)) continue;
+        const d = Math.hypot(o.x - m.x, o.y - m.y);
+        if (d <= tolMm && (!best || d < best.d))
+          best = { d, offset: along + (o.x - m.x) * nrm.x + (o.y - m.y) * nrm.y };
+      }
+    return best ? Math.round(best.offset) : raw;
+  };
+
+  /** Posun uzlu: přichycení k uzlům a magnet na pravý úhel k sousedním rohům (Shift vynutí). */
+  const snapNode = (nodeId: Id, local: Point, shift: boolean): SnapResult => {
+    if (!settings.snapping) return { point: local, kind: 'none' };
+    const own = Object.values(model.walls).filter(
+      (w) => w.startNode === nodeId || w.endNode === nodeId,
+    );
+    const neighbors = own
+      .map((w) => model.wallNodes[w.startNode === nodeId ? w.endNode : w.startNode])
+      .filter((x): x is NonNullable<typeof x> => !!x);
+    return snapNodeMove(local, neighbors, plan.snapTarget, {
+      toleranceMm: tolMm,
+      forceOrtho: shift,
+      ignoreIds: new Set<Id>([nodeId, ...own.map((w) => w.id)]),
+    });
+  };
   const snapAt = (
     local: Point,
     chain: readonly Point[] = [],
@@ -623,6 +718,9 @@ export function Editor(props: {
     return best?.id ?? null;
   };
 
+  /** Tolerance napojení stěn při puštění: tloušťka stěny, aspoň tolerance přichycení. */
+  const joinTol = (thicknessMm: number) => (settings.snapping ? Math.max(tolMm, thicknessMm) : 0);
+
   const finishWalls = (closed: boolean) => {
     if (floorId && draft.length >= 2) {
       dispatch(
@@ -632,6 +730,9 @@ export function Editor(props: {
           closed,
           thicknessMm: settings.wallThicknessMm,
           type: settings.wallType,
+          ...(settings.snapping
+            ? { autoJoin: { tolMm: Math.max(tolMm, settings.wallThicknessMm) } }
+            : {}),
         }),
       );
     }
@@ -770,8 +871,9 @@ export function Editor(props: {
         if (tool === 'route') finishRoute();
       }
       if (e.key === 'Escape') {
-        // Esc bez rozkreslené věci nástroj vypne (zpět na výběr)
-        if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
+        // Esc bez rozkreslené věci: kreslení stěn → úpravy stěn, jinak nástroj vypne
+        if (idle && !pick && !connectFor && tool === 'wall' && wallDrawing) setWallDrawing(false);
+        else if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
         setDraft([]);
         setRoomDraft([]);
         setRouteDraft([]);
@@ -783,7 +885,21 @@ export function Editor(props: {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  /** Kurzor: ruka nad věcí, kterou jde vybrat nebo táhnout; křížek při kreslení stěn. */
+  const updateCursor = (target: Konva.Node | undefined) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const editable =
+      !!target &&
+      target !== stage &&
+      target.listening() &&
+      (target.draggable() || (target.eventListeners['click']?.length ?? 0) > 0);
+    const c = tool === 'wall' && wallDrawing ? 'crosshair' : editable ? 'pointer' : '';
+    if (stage.container().style.cursor !== c) stage.container().style.cursor = c;
+  };
+
   const onMove = (e?: Konva.KonvaEventObject<MouseEvent>) => {
+    updateCursor(e?.target);
     const ptr = pointer();
     if (!ptr) return;
     if (panning.current) {
@@ -814,6 +930,12 @@ export function Editor(props: {
       finishWalls(false);
       return;
     }
+    // pravé tlačítko bez rozkreslené stěny kreslení vypne (zpět na úpravy stěn)
+    if (e.evt.button === 2 && tool === 'wall' && wallDrawing) {
+      e.evt.preventDefault();
+      setWallDrawing(false);
+      return;
+    }
     // totéž u trasy (M4): pravé tlačítko ji dokončí
     if (e.evt.button === 2 && tool === 'route' && routeDraft.length > 0) {
       e.evt.preventDefault();
@@ -839,6 +961,8 @@ export function Editor(props: {
     if (selection && tool !== 'select' && tool !== 'calibrate' && tool !== 'align') select(null);
     switch (tool) {
       case 'wall': {
+        // úpravy stěn: klik vedle jen zruší výběr, nové stěny až po volbě typu stěny
+        if (!wallDrawing) return;
         const s = snapAt(
           ptr.local,
           draft.map((d) => d.pos),
@@ -951,7 +1075,13 @@ export function Editor(props: {
   // bez nástroje jde vybrat cokoli; kreslicí nástroj vybírá jen existující věci svého typu, a to jen
   // když se zrovna nekreslí (klik mimo ně začne kreslit novou, Ctrl+klik kreslí vždy)
   const idle = draft.length === 0 && roomDraft.length === 0 && routeDraft.length === 0;
-  const picks = (k: PickKind) => selectable || (idle && (TOOL_PICKS[tool] ?? []).includes(k));
+  /** Úpravy stěn (posun stěn a rohů, přepis kót) jen v nástroji Stěna bez kreslení. */
+  const wallEdit = tool === 'wall' && !wallDrawing;
+  const picks = (k: PickKind) =>
+    // stěny jde vybrat jen v úpravách stěn (nástroj Stěna bez kreslení), jinde vůbec
+    k === 'wall'
+      ? wallEdit
+      : selectable || (tool !== 'wall' && idle && (TOOL_PICKS[tool] ?? []).includes(k));
   /** Klik na existující věc: vybere ji a nepustí klik dál ke kreslení (Ctrl+klik kreslí). */
   const pickClick = (e: Konva.KonvaEventObject<MouseEvent>, s: NonNullable<Selection>) => {
     if (!selectable && e.evt.ctrlKey) return false;
@@ -991,6 +1121,8 @@ export function Editor(props: {
       data-oy={view.y}
       data-ghost={ghost?.length ?? 0}
       data-ghost-invalid={ghostInvalid}
+      data-wall-drawing={tool === 'wall' && wallDrawing}
+      style={tool === 'wall' && wallDrawing ? { cursor: 'crosshair' } : undefined}
       onContextMenu={(e) => e.preventDefault()}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) return;
@@ -1121,7 +1253,7 @@ export function Editor(props: {
                   dash={pending && !sel ? [px(6), px(4)] : []}
                   listening={picks('wall')}
                   onClick={(e) => pickClick(e, { kind: 'wall', id: w.id })}
-                  draggable={picks('wall')}
+                  draggable={wallEdit}
                   onMouseDown={() => {
                     // místo uchopení: dragstart přijde až po pár pixelech pohybu
                     wallGrab.current = pointer()?.local ?? null;
@@ -1143,12 +1275,18 @@ export function Editor(props: {
                     const along =
                       (ptr.local.x - dragWall.start.x) * n.x +
                       (ptr.local.y - dragWall.start.y) * n.y;
-                    setDragWall({ ...dragWall, offsetMm: Math.round(along / 10) * 10 });
+                    setDragWall({ ...dragWall, offsetMm: snapWallOffset(w.id, along) });
                   }}
                   onDragEnd={(e) => {
                     e.target.position({ x: 0, y: 0 });
                     if (dragWall && dragWall.offsetMm !== 0) {
-                      dispatch(moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm }));
+                      dispatch(
+                        moveWall({
+                          id: dragWall.id,
+                          offsetMm: dragWall.offsetMm,
+                          joinTolMm: joinTol(model.walls[dragWall.id]?.thicknessMm ?? 0),
+                        }),
+                      );
                     }
                     setDragWall(null);
                   }}
@@ -1463,8 +1601,8 @@ export function Editor(props: {
                   fill="rgba(0,0,0,0)"
                 />
               ))}
-            {/* uzly pro posun (jen ve výběru) */}
-            {selectable &&
+            {/* uzly pro posun: ve výběru a v nástroji Stěna (klik v něm dál navazuje kreslení) */}
+            {wallEdit &&
               plan.nodes.map((n) => {
                 const pos = dragNode?.id === n.id ? dragNode.pos : n;
                 return (
@@ -1478,20 +1616,41 @@ export function Editor(props: {
                     strokeWidth={px(1.5)}
                     draggable
                     onDragMove={(e) => {
-                      const s = snapAt(
+                      const s = snapNode(
+                        n.id,
                         { x: e.target.x(), y: e.target.y() },
-                        undefined,
-                        new Set([n.id]),
+                        e.evt.shiftKey,
                       );
                       e.target.position(s.point);
                       setDragNode({ id: n.id, pos: s.point });
                     }}
-                    onDragEnd={() => {
-                      if (dragNode)
-                        dispatch(moveWallNode({ id: n.id, x: dragNode.pos.x, y: dragNode.pos.y }));
+                    onDragEnd={(e) => {
+                      // poloha z tvaru, ne ze stavu – poslední dragmove se nemusel stihnout vykreslit
+                      const s = snapNode(
+                        n.id,
+                        { x: e.target.x(), y: e.target.y() },
+                        e.evt.shiftKey,
+                      );
                       setDragNode(null);
+                      const orig = model.wallNodes[n.id];
+                      if (orig && (s.point.x !== orig.x || s.point.y !== orig.y))
+                        dispatch(
+                          moveWallNode({
+                            id: n.id,
+                            x: s.point.x,
+                            y: s.point.y,
+                            joinTolMm: joinTol(
+                              Math.max(
+                                0,
+                                ...Object.values(model.walls)
+                                  .filter((w) => w.startNode === n.id || w.endNode === n.id)
+                                  .map((w) => w.thicknessMm),
+                              ),
+                            ),
+                          }),
+                        );
                     }}
-                    onClick={() => select({ kind: 'wallNode', id: n.id })}
+                    onClick={() => selectable && select({ kind: 'wallNode', id: n.id })}
                   />
                 );
               })}
@@ -1508,7 +1667,7 @@ export function Editor(props: {
                     plan.rooms.detected.some((r) => pointInPolygon(p, r.axisPolygon))
                   }
                   px={px}
-                  editable={!dragWall}
+                  editable={wallEdit && !dragWall}
                   onEdit={(span, at) =>
                     openDimensionEdit(
                       at,
@@ -1543,9 +1702,10 @@ export function Editor(props: {
               );
             })()}
 
-            {/* velikost posunu stěny během tažení */}
+            {/* během tažení se ukazují kóty dotčených stěn; štítek jen když posun nejde */}
             {dragWall &&
               dragWall.offsetMm !== 0 &&
+              !preview.ok &&
               (() => {
                 const w = project.walls[dragWall.id]!;
                 const a = project.wallNodes[w.startNode]!;
@@ -1555,11 +1715,9 @@ export function Editor(props: {
                   <Text
                     x={c.x}
                     y={c.y - w.thicknessMm / 2 - px(22)}
-                    text={t(preview.ok ? 'wall.moveLabel' : 'wall.moveBlocked', {
-                      offset: Math.abs(dragWall.offsetMm),
-                    })}
+                    text={t('wall.moveBlocked', { offset: Math.abs(dragWall.offsetMm) })}
                     fontSize={px(13)}
-                    fill={preview.ok ? '#f79009' : '#d92d20'}
+                    fill="#d92d20"
                     fontStyle="bold"
                     listening={false}
                   />
@@ -1631,7 +1789,21 @@ export function Editor(props: {
                 listening={false}
               />
             )}
-            {(tool === 'wall' || tool === 'room' || tool === 'opening') &&
+            {joinMarks.map((m, i) => (
+              <Circle
+                key={`join-${i}`}
+                x={m.x}
+                y={m.y}
+                radius={px(9)}
+                stroke="#0f766e"
+                strokeWidth={px(1.5)}
+                dash={[px(3), px(2)]}
+                listening={false}
+                data-testid="join-mark"
+              />
+            ))}
+            {/* značka přichycení jen při kreslení */}
+            {((tool === 'wall' && wallDrawing) || tool === 'room') &&
               cursor &&
               snap &&
               snap.kind !== 'none' && (
@@ -1749,6 +1921,18 @@ export function Editor(props: {
           </button>
         ))}
       </div>
+      {tool === 'wall' && wallDrawing && (
+        <button
+          className="wall-draw-exit"
+          data-testid="wall-draw-exit"
+          onClick={() => {
+            setDraft([]);
+            setWallDrawing(false);
+          }}
+        >
+          {t('wall.backToEdit')}
+        </button>
+      )}
       {showPopover && connectFor && (
         <ConnectPopover key={connectFor} deviceId={connectFor} labels={circuitLabelMap} />
       )}

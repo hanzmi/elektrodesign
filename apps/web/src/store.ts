@@ -87,6 +87,12 @@ interface ProjectStore {
   assets: Record<string, Uint8Array>;
   floorId: Id | null;
   tool: Tool;
+  /**
+   * Nástroj Stěna: false = úpravy (stěny a rohy jde posouvat, klik nekreslí), true = kreslení
+   * nových stěn po volbě typu stěny v ribbonu.
+   */
+  wallDrawing: boolean;
+  setWallDrawing: (on: boolean) => void;
   selection: Selection;
   settings: ToolSettings;
   /** Poslední odmítnutý příkaz (např. překryv otvorů); zobrazí se ve stavovém řádku. */
@@ -216,6 +222,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',
+    wallDrawing: false,
     settings: {
       wallThicknessMm: 200,
       wallType: 'partition',
@@ -300,7 +307,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     addAsset: (name, bytes) => set((s) => ({ assets: { ...s.assets, [name]: bytes } })),
     setFloor: (id) =>
       set({ floorId: id, selection: null, multi: [], connectFor: null, pick: null }),
-    setTool: (tool) => set({ tool }),
+    setTool: (tool) => set({ tool, wallDrawing: false }),
+    setWallDrawing: (on) => set({ wallDrawing: on }),
     select: (selection) =>
       set({
         selection,

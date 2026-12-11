@@ -300,3 +300,17 @@ export function planPanelLayout(devices: LayoutDevice[], enclosure: LayoutEnclos
     issues.push({ kind: 'reserveShort', freeModules: r.freeModules, requiredModules: need });
   return { ...r, issues, chosenEnclosure: null };
 }
+
+/** První volné místo šířky `w` (TE) na liště, řada po řadě zleva; null = nevejde se. */
+export function firstFreeSlot(
+  occupied: { row: number; index: number; w: number }[],
+  rows: number,
+  perRow: number,
+  w: number,
+): { row: number; index: number } | null {
+  for (let row = 0; row < rows; row++)
+    for (let index = 0; index + w <= perRow; index++)
+      if (!occupied.some((o) => o.row === row && index < o.index + o.w && o.index < index + w))
+        return { row, index };
+  return null;
+}

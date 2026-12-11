@@ -28,6 +28,7 @@ import { occupiedOnWall, openingWallSpan, overlapsOccupied } from './opening';
 import { defaultPanels, isSlidingKind, validatePanels } from './sliding';
 import { planWallMove } from './wall-move';
 import { cross, distance, lerp, normalize, sub } from './vec2';
+import { lineIntersection, projectOnSegment, segmentIntersection } from './segment';
 import { anchorOwners, releaseOpeningAnchors, releaseWallAnchors } from './device-anchors';
 
 /** Příkazy půdorysu. Ruční úprava (actor=user) entitu přepne na origin=manual (M1 Q7). */
@@ -124,6 +125,8 @@ export interface AddWallsPayload {
   confidence?: number | null;
   reason?: string | null;
   review?: ReviewState | null;
+  /** Konce otevřené lomené čáry napojit na blízké stěny (roh, T-styk, křížení). */
+  autoJoin?: { tolMm: number };
 }
 
 export const addWalls = defineCommand<AddWallsPayload>('wall.addPolyline', (d, p, ctx) => {
@@ -177,18 +180,199 @@ export const addWalls = defineCommand<AddWallsPayload>('wall.addPolyline', (d, p
       review: p.review ?? null,
     };
   }
+  if (p.autoJoin && !p.closed) {
+    const ends = [0, p.points.length - 1].filter((k) => 'x' in p.points[k]!).map((k) => nodes[k]!);
+    for (const n of new Set(ends)) autoJoinEnd(d, ctx, n, p.autoJoin.tolMm);
+  }
 });
 
-export const moveWallNode = defineCommand<{ id: Id; x: number; y: number }>(
-  'wallNode.move',
-  (d, { id, x, y }, ctx) => {
-    const n = d.wallNodes[id];
-    if (!n) throw new CommandError(`Uzel ${id} neexistuje.`);
-    n.x = x;
-    n.y = y;
-    touch(n, ctx);
-  },
-);
+export const moveWallNode = defineCommand<{
+  id: Id;
+  x: number;
+  y: number;
+  /** Napojit na uzel/stěnu v novém místě (výchozí ano; náhled tažení ne). */
+  join?: boolean;
+  /** Tolerance napojení (roh, T-styk, křížení); výchozí jen přesná shoda. */
+  joinTolMm?: number;
+}>('wallNode.move', (d, { id, x, y, join = true, joinTolMm = JOIN_TOL_MM }, ctx) => {
+  const n = d.wallNodes[id];
+  if (!n) throw new CommandError(`Uzel ${id} neexistuje.`);
+  n.x = x;
+  n.y = y;
+  touch(n, ctx);
+  if (join) autoJoinEnd(d, ctx, id, joinTolMm);
+});
+
+/** Vzdálenost, pod kterou se uzel po posunu napojí na jiný uzel nebo stěnu (mm). */
+const JOIN_TOL_MM = 1;
+
+/**
+ * Po posunu uzlu: leží-li na jiném uzlu stejného podlaží, sloučí se s ním; leží-li na stěně,
+ * která ho nepoužívá, stěna se rozdělí (T-styk) a uzel se napojí do místa rozdělení.
+ */
+function joinAtNode(d: D, ctx: CommandContext, id: Id): boolean {
+  const n = d.wallNodes[id]!;
+  const other = Object.values(d.wallNodes).find(
+    (o) => o.id !== id && o.floorId === n.floorId && distance(o, n) < JOIN_TOL_MM,
+  );
+  if (other) {
+    mergeNodeInto(d, id, other.id);
+    return true;
+  }
+  for (const w of Object.values(d.walls)) {
+    if (w.floorId !== n.floorId || w.startNode === id || w.endNode === id) continue;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    const pr = projectOnSegment(n, a, b);
+    if (pr.distance < JOIN_TOL_MM && pr.t > 0 && pr.t < 1) {
+      const at = splitWallAt(d, ctx, w.id, pr.t);
+      mergeNodeInto(d, id, at);
+      return true;
+    }
+  }
+  return false;
+}
+
+const wallsAt = (d: D, id: Id) =>
+  Object.values(d.walls).filter((w) => w.startNode === id || w.endNode === id);
+const otherEnd = (w: Draft<Wall>, id: Id) => (w.startNode === id ? w.endNode : w.startNode);
+
+/**
+ * Napojení konce stěny po posunu nebo nakreslení (tolerance `tolMm`, typicky tloušťka stěny):
+ * 1. přesná shoda s uzlem/stěnou → sloučit / T-styk;
+ * 2. roh (L): volný konec u volného konce jiné stěny → oba do průsečíku os a sloučit;
+ * 3. T-styk: volný konec před bokem stěny nebo kousek za ním → na osu stěny, stěnu rozdělit;
+ * 4. křížení (X): stěny napojené na uzel protínají cizí stěnu → obě rozdělit a propojit.
+ * Zamčené cizí stěny se nemění.
+ */
+function autoJoinEnd(d: D, ctx: CommandContext, id: Id, tolMm: number): void {
+  if (!d.wallNodes[id] || joinAtNode(d, ctx, id) || tolMm <= JOIN_TOL_MM) return;
+  const n = d.wallNodes[id]!;
+  const own = wallsAt(d, id);
+  const touched = new Set<Id>(own.map((w) => w.id));
+  if (own.length === 1) {
+    const A = own[0]!;
+    const P = d.wallNodes[otherEnd(A, id)]!;
+    // 2. roh
+    let corner: { e: Id; x: { x: number; y: number }; dist: number } | null = null;
+    for (const E of Object.values(d.wallNodes)) {
+      if (E.id === id || E.floorId !== n.floorId || distance(E, n) > tolMm) continue;
+      const eWalls = wallsAt(d, E.id);
+      if (eWalls.length !== 1) continue;
+      const B = eWalls[0]!;
+      if (B.id === A.id || B.locked) continue;
+      const Q = d.wallNodes[otherEnd(B, E.id)]!;
+      const hit = lineIntersection(P, sub(n, P), Q, sub(E, Q));
+      if (!hit) continue;
+      if (distance(hit.point, n) > tolMm + B.thicknessMm / 2) continue;
+      if (distance(hit.point, E) > tolMm + A.thicknessMm / 2) continue;
+      const dist = distance(E, n);
+      if (!corner || dist < corner.dist) corner = { e: E.id, x: hit.point, dist };
+    }
+    if (corner) {
+      const E = d.wallNodes[corner.e]!;
+      for (const w of wallsAt(d, corner.e)) touched.add(w.id);
+      n.x = E.x = corner.x.x;
+      n.y = E.y = corner.x.y;
+      touch(E, ctx);
+      mergeNodeInto(d, corner.e, id);
+      fitTouched(d, touched);
+      return;
+    }
+    // 3. T-styk
+    let tee: { wall: Id; u: number; x: { x: number; y: number }; dist: number } | null = null;
+    for (const B of Object.values(d.walls)) {
+      if (B.id === A.id || B.floorId !== n.floorId || B.locked) continue;
+      if (B.startNode === id || B.endNode === id) continue;
+      const a = d.wallNodes[B.startNode]!;
+      const b = d.wallNodes[B.endNode]!;
+      const hit = lineIntersection(P, sub(n, P), a, sub(b, a));
+      if (!hit || hit.s <= 0 || hit.u < 0 || hit.u > 1) continue;
+      const dist = distance(hit.point, n);
+      if (dist > tolMm + B.thicknessMm / 2) continue;
+      if (!tee || dist < tee.dist) tee = { wall: B.id, u: hit.u, x: hit.point, dist };
+    }
+    if (tee) {
+      const B = d.walls[tee.wall]!;
+      const len = distance(d.wallNodes[B.startNode]!, d.wallNodes[B.endNode]!);
+      touched.add(B.id);
+      // průsečík u konce stěny B → napojit do jejího uzlu
+      const nearEnd =
+        tee.u * len <= tolMm ? B.startNode : (1 - tee.u) * len <= tolMm ? B.endNode : null;
+      if (nearEnd) {
+        const m = d.wallNodes[nearEnd]!;
+        n.x = m.x;
+        n.y = m.y;
+        mergeNodeInto(d, id, nearEnd);
+      } else {
+        n.x = tee.x.x;
+        n.y = tee.x.y;
+        const at = splitWallAt(d, ctx, B.id, tee.u);
+        mergeNodeInto(d, id, at);
+      }
+      fitTouched(d, touched);
+      return;
+    }
+  }
+  // 4. křížení
+  crossJoin(d, ctx, new Set(own.map((w) => w.id)), touched);
+  fitTouched(d, touched);
+}
+
+/** Stěny z `mine` protínající uvnitř cizí stěnu: obě se v průsečíku rozdělí a propojí. */
+function crossJoin(d: D, ctx: CommandContext, mine: Set<Id>, touched: Set<Id>): void {
+  const inside = (t: number, l: number) => t * l > JOIN_TOL_MM && (1 - t) * l > JOIN_TOL_MM;
+  for (let guard = 0; guard < 50; guard++) {
+    let found: { a: Id; t: number; b: Id; u: number } | null = null;
+    for (const aId of mine) {
+      const A = d.walls[aId];
+      if (!A || found) continue;
+      const p1 = d.wallNodes[A.startNode]!;
+      const p2 = d.wallNodes[A.endNode]!;
+      for (const B of Object.values(d.walls)) {
+        if (B.id === A.id || B.floorId !== A.floorId || B.locked) continue;
+        if ([B.startNode, B.endNode].some((x) => x === A.startNode || x === A.endNode)) continue;
+        const q1 = d.wallNodes[B.startNode]!;
+        const q2 = d.wallNodes[B.endNode]!;
+        const hit = segmentIntersection(p1, p2, q1, q2);
+        if (!hit || !inside(hit.t, distance(p1, p2)) || !inside(hit.u, distance(q1, q2))) continue;
+        found = { a: A.id, t: hit.t, b: B.id, u: hit.u };
+        break;
+      }
+    }
+    if (!found) return;
+    const nb = splitWallAt(d, ctx, found.b, found.u);
+    const na = splitWallAt(d, ctx, found.a, found.t);
+    for (const w of [...wallsAt(d, nb), ...wallsAt(d, na)]) touched.add(w.id);
+    for (const w of wallsAt(d, na)) mine.add(w.id);
+    mergeNodeInto(d, na, nb);
+  }
+}
+
+/** Otvory na stěnách změněných napojením se musí vejít (jinak se příkaz odmítne). */
+function fitTouched(d: D, touched: Set<Id>): void {
+  for (const o of Object.values(d.openings)) {
+    if (touched.has(o.wallId) && d.walls[o.wallId]) checkOpeningFits(d, o, o.id);
+  }
+}
+
+/** Přepojí stěny z uzlu `from` na `to`; stěny nulové délky a duplicitní stěny zruší. */
+function mergeNodeInto(d: D, from: Id, to: Id): void {
+  for (const w of Object.values(d.walls)) {
+    if (w.startNode === from) w.startNode = to;
+    if (w.endNode === from) w.endNode = to;
+  }
+  const seen = new Set<string>();
+  for (const w of Object.values(d.walls)) {
+    const key = [w.startNode, w.endNode].sort().join('|');
+    if (w.startNode === w.endNode || seen.has(key)) {
+      releaseWallAnchors(d, w.id);
+      for (const o of Object.values(d.openings)) if (o.wallId === w.id) delete d.openings[o.id];
+      delete d.walls[w.id];
+    } else seen.add(key);
+  }
+  delete d.wallNodes[from];
+}
 
 export const updateWall = defineCommand<{
   id: Id;
@@ -226,57 +410,63 @@ export const removeWall = defineCommand<{ id: Id }>('wall.remove', (d, { id }) =
  * Posun stěny kolmo o `offsetMm` (viz planWallMove). Otvory na dotčených stěnách zůstanou
  * na svém místě v prostoru; když by se pak na zkrácenou stěnu nevešly, příkaz se odmítne.
  */
-export const moveWall = defineCommand<{ id: Id; offsetMm: number }>(
-  'wall.move',
-  (d, { id, offsetMm }, ctx) => {
-    wallOf(d, id);
-    const moves = planWallMove(d as Project, id, offsetMm)!;
-    const moved = new Set(moves.map((m) => m.nodeId));
-    const affected = Object.values(d.walls).filter(
-      (w) => moved.has(w.startNode) || moved.has(w.endNode),
-    );
-    const affectedIds = new Set(affected.map((w) => w.id));
-    // světové středy otvorů před posunem
-    const centers = Object.values(d.openings)
-      .filter((o) => affectedIds.has(o.wallId))
-      .map((o) => {
-        const w = d.walls[o.wallId]!;
-        const a = d.wallNodes[w.startNode]!;
-        const b = d.wallNodes[w.endNode]!;
-        return { o, c: lerp(a, b, o.offsetMm / distance(a, b)) };
-      });
-    // světové polohy prvků na dotčených stěnách před posunem
-    const anchored = anchorOwners(d).flatMap(({ placement: pl }) => {
-      if (pl.kind !== 'wall' || !affectedIds.has(pl.wallId)) return [];
-      const w = d.walls[pl.wallId]!;
-      const a = d.wallNodes[w.startNode]!;
-      const b = d.wallNodes[w.endNode]!;
-      return [{ pl, c: lerp(a, b, pl.offsetMm / distance(a, b)) }];
-    });
-    for (const m of moves) {
-      const n = d.wallNodes[m.nodeId]!;
-      n.x = m.x;
-      n.y = m.y;
-      touch(n, ctx);
-    }
-    for (const w of affected) touch(w, ctx);
-    for (const { o, c } of centers) {
+export const moveWall = defineCommand<{
+  id: Id;
+  offsetMm: number;
+  /** Napojit posunuté konce na uzel/stěnu v novém místě (výchozí ano; náhled tažení ne). */
+  join?: boolean;
+  /** Tolerance napojení (roh, T-styk, křížení); výchozí jen přesná shoda. */
+  joinTolMm?: number;
+}>('wall.move', (d, { id, offsetMm, join = true, joinTolMm = JOIN_TOL_MM }, ctx) => {
+  wallOf(d, id);
+  const moves = planWallMove(d as Project, id, offsetMm)!;
+  const moved = new Set(moves.map((m) => m.nodeId));
+  const affected = Object.values(d.walls).filter(
+    (w) => moved.has(w.startNode) || moved.has(w.endNode),
+  );
+  const affectedIds = new Set(affected.map((w) => w.id));
+  // světové středy otvorů před posunem
+  const centers = Object.values(d.openings)
+    .filter((o) => affectedIds.has(o.wallId))
+    .map((o) => {
       const w = d.walls[o.wallId]!;
       const a = d.wallNodes[w.startNode]!;
       const b = d.wallNodes[w.endNode]!;
-      const len = distance(a, b);
-      o.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
-    }
-    for (const { pl, c } of anchored) {
-      const w = d.walls[pl.wallId]!;
-      const a = d.wallNodes[w.startNode]!;
-      const b = d.wallNodes[w.endNode]!;
-      const len = distance(a, b);
-      pl.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
-    }
-    for (const { o } of centers) checkOpeningFits(d, o, o.id);
-  },
-);
+      return { o, c: lerp(a, b, o.offsetMm / distance(a, b)) };
+    });
+  // světové polohy prvků na dotčených stěnách před posunem
+  const anchored = anchorOwners(d).flatMap(({ placement: pl }) => {
+    if (pl.kind !== 'wall' || !affectedIds.has(pl.wallId)) return [];
+    const w = d.walls[pl.wallId]!;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    return [{ pl, c: lerp(a, b, pl.offsetMm / distance(a, b)) }];
+  });
+  for (const m of moves) {
+    const n = d.wallNodes[m.nodeId]!;
+    n.x = m.x;
+    n.y = m.y;
+    touch(n, ctx);
+  }
+  for (const w of affected) touch(w, ctx);
+  for (const { o, c } of centers) {
+    const w = d.walls[o.wallId]!;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    const len = distance(a, b);
+    o.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
+  }
+  for (const { pl, c } of anchored) {
+    const w = d.walls[pl.wallId]!;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    const len = distance(a, b);
+    pl.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
+  }
+  for (const { o } of centers) checkOpeningFits(d, o, o.id);
+  if (join)
+    for (const nodeId of moved) if (d.wallNodes[nodeId]) autoJoinEnd(d, ctx, nodeId, joinTolMm);
+});
 
 export const splitWall = defineCommand<{ id: Id; t: number }>('wall.split', (d, { id, t }, ctx) => {
   splitWallAt(d, ctx, id, t);

@@ -1,6 +1,6 @@
 import type { Id } from '@ed/core';
 import { describe, expect, it } from 'vitest';
-import { snapPoint } from './snap';
+import { snapNodeMove, snapPoint } from './snap';
 
 const target = {
   nodes: [
@@ -144,5 +144,48 @@ describe('magnet na pravý úhel', () => {
       disabled: new Set(['ortho']),
     });
     expect(r.kind).toBe('none');
+  });
+});
+
+describe('posun uzlu: magnet na pravý úhel k sousedním uzlům', () => {
+  const empty = { nodes: [], walls: [] };
+  it('srovná roh do osy se sousedy (oba sousedé → přesný pravoúhlý roh)', () => {
+    const r = snapNodeMove(
+      { x: 4030, y: 2950 },
+      [
+        { x: 4000, y: 0 },
+        { x: 0, y: 3000 },
+      ],
+      empty,
+      {
+        toleranceMm: 50,
+      },
+    );
+    expect(r.kind).toBe('ortho');
+    expect(r.point).toEqual({ x: 4000, y: 3000 });
+  });
+  it('jen jeden soused v toleranci úhlu; velká odchylka nechá bod beze změny', () => {
+    const one = snapNodeMove({ x: 5000, y: 3100 }, [{ x: 0, y: 3000 }], empty, {
+      toleranceMm: 50,
+    });
+    expect(one.point).toEqual({ x: 5000, y: 3000 });
+    const none = snapNodeMove({ x: 5000, y: 4500 }, [{ x: 0, y: 3000 }], empty, {
+      toleranceMm: 50,
+    });
+    expect(none).toMatchObject({ kind: 'none', point: { x: 5000, y: 4500 } });
+  });
+  it('uzel má přednost; Shift vynutí pravý úhel i při velké odchylce', () => {
+    const node = snapNodeMove(
+      { x: 4010, y: 2990 },
+      [{ x: 4000, y: 0 }],
+      { nodes: [{ id: 'n9' as never, x: 4005, y: 2995 }], walls: [] },
+      { toleranceMm: 50 },
+    );
+    expect(node.kind).toBe('node');
+    const forced = snapNodeMove({ x: 5000, y: 4500 }, [{ x: 0, y: 3000 }], empty, {
+      toleranceMm: 50,
+      forceOrtho: true,
+    });
+    expect(forced.point).toEqual({ x: 5000, y: 3000 });
   });
 });

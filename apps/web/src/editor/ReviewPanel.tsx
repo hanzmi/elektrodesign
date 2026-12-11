@@ -166,6 +166,9 @@ export function ReviewPanel() {
                   <button
                     className="review-pick"
                     onClick={() => {
+                      // stěny se upravují (a vybírají) jen v nástroji Stěna
+                      if (it.kind === 'wall' && useProjectStore.getState().tool !== 'wall')
+                        useProjectStore.getState().setTool('wall');
                       select({ kind: it.kind, id: it.id });
                       requestFocus(it.points);
                     }}

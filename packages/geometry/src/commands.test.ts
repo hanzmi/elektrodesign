@@ -17,6 +17,7 @@ import {
   addWalls,
   detectFloorRooms,
   joinWalls,
+  moveWall,
   moveWallNode,
   removeOpening,
   removeRoom,
@@ -93,6 +94,110 @@ describe('stěny', () => {
     );
     expect(axes).toHaveLength(2);
     axes.forEach((w) => expect([w.a.x, w.b.x]).toContain(5000));
+  });
+
+  it('posun rohu na jiný roh uzly sloučí (stěny se spojí, žádný dvojitý uzel)', () => {
+    const s = setup();
+    // otevřená lomená čára ⊓ a samostatná svislá stěna vpravo vedle
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 3000 },
+          { x: 0, y: 0 },
+          { x: 4000, y: 0 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+      }),
+    );
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 4100, y: 100 },
+          { x: 4100, y: 3000 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+      }),
+    );
+    const end = Object.values(s.p.wallNodes).find((n) => n.x === 4000 && n.y === 0)!;
+    const top = Object.values(s.p.wallNodes).find((n) => n.x === 4100 && n.y === 100)!;
+    s.run(moveWallNode({ id: end.id, x: 4100, y: 100 }));
+    expect(s.p.wallNodes[end.id]).toBeUndefined();
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(4);
+    expect(
+      Object.values(s.p.walls).filter((w) => w.startNode === top.id || w.endNode === top.id),
+    ).toHaveLength(2);
+  });
+
+  it('náhled tažení (join: false) uzly neslučuje; posun stěny ke konci jiné stěny je napojí', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 4000, y: 0 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+      }),
+    );
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 4000, y: 100 },
+          { x: 4000, y: 3000 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+      }),
+    );
+    const end = Object.values(s.p.wallNodes).find((n) => n.x === 4000 && n.y === 0)!;
+    const preview = execute(
+      s.p,
+      moveWallNode({ id: end.id, x: 4000, y: 100, join: false }),
+      s.user,
+    );
+    expect(Object.keys(preview.state.wallNodes)).toHaveLength(4);
+    // vodorovnou stěnu posunout o 100 mm dolů: její konec dojede na začátek svislé
+    const top = Object.values(s.p.walls).find(
+      (w) => w.startNode === end.id || w.endNode === end.id,
+    )!;
+    const a = s.p.wallNodes[top.startNode]!;
+    const b = s.p.wallNodes[top.endNode]!;
+    // kladný posun = doleva od směru a→b; směr a→b je +x, doleva je −y v souřadnicích editoru
+    const sign = b.x > a.x ? -1 : 1;
+    s.run(moveWall({ id: top.id, offsetMm: sign * -100 }));
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(3);
+  });
+
+  it('posun rohu na stěnu ji rozdělí (T-styk); roh na sousední roh vlastní stěny ji zruší', () => {
+    const s = setup();
+    s.run(rect(s.floorId));
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 2000, y: 1000 },
+          { x: 2000, y: 2000 },
+        ],
+        closed: false,
+        thicknessMm: 100,
+      }),
+    );
+    const free = Object.values(s.p.wallNodes).find((n) => n.x === 2000 && n.y === 2000)!;
+    s.run(moveWallNode({ id: free.id, x: 2000, y: 3000 }));
+    expect(Object.keys(s.p.walls)).toHaveLength(6); // dolní stěna rozdělena
+    expect(s.p.wallNodes[free.id]).toBeUndefined();
+    // roh obdélníku na sousední roh: stěna mezi nimi zmizí (nulová délka), uzel se sloučí
+    const c = Object.values(s.p.wallNodes).find((n) => n.x === 4000 && n.y === 0)!;
+    s.run(moveWallNode({ id: c.id, x: 0, y: 0 }));
+    expect(s.p.wallNodes[c.id]).toBeUndefined();
+    expect(Object.values(s.p.walls).some((w) => w.startNode === w.endNode)).toBe(false);
   });
 
   it('bod na stěně vytvoří T-styk a rozdělí stěnu; otvor zůstane na správné části', () => {
@@ -724,5 +829,95 @@ describe('podklad, umístění a zámky', () => {
     ).toEqual([0, 0, 0, 0]);
     h.undo();
     expect(h.state).toEqual(s.p);
+  });
+});
+
+describe('automatické spojení stěn (roh, T-styk, křížení)', () => {
+  const line = (floorId: Id, a: [number, number], b: [number, number], autoJoin?: number) =>
+    addWalls({
+      floorId,
+      points: [
+        { x: a[0], y: a[1] },
+        { x: b[0], y: b[1] },
+      ],
+      closed: false,
+      thicknessMm: 200,
+      ...(autoJoin ? { autoJoin: { tolMm: autoJoin } } : {}),
+    });
+  const node = (p: Project, x: number, y: number) =>
+    Object.values(p.wallNodes).find((n) => Math.abs(n.x - x) < 0.5 && Math.abs(n.y - y) < 0.5);
+  const degree = (p: Project, id: Id) =>
+    Object.values(p.walls).filter((w) => w.startNode === id || w.endNode === id).length;
+
+  it('roh (L): konce vedle sebe i přes sebe → průsečík os a jeden uzel', () => {
+    const s = setup();
+    s.run(line(s.floorId, [0, 0], [3900, 0]));
+    s.run(line(s.floorId, [4000, 100], [4000, 3000]));
+    const end = node(s.p, 3900, 0)!;
+    s.run(moveWallNode({ id: end.id, x: 3950, y: 0, joinTolMm: 200 }));
+    const corner = node(s.p, 4000, 0)!;
+    expect(corner).toBeDefined();
+    expect(degree(s.p, corner.id)).toBe(2);
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(3);
+    // přes sebe: konec přejede o 120 mm
+    const t = setup();
+    t.run(line(t.floorId, [0, 0], [4120, 0]));
+    t.run(line(t.floorId, [4000, -80], [4000, 3000]));
+    const e2 = node(t.p, 4120, 0)!;
+    t.run(moveWallNode({ id: e2.id, x: 4110, y: 0, joinTolMm: 200 }));
+    expect(degree(t.p, node(t.p, 4000, 0)!.id)).toBe(2);
+    expect(Object.keys(t.p.wallNodes)).toHaveLength(3);
+  });
+
+  it('T-styk: konec nedojede i přejede bok stěny → zarovná se na osu a stěna se rozdělí', () => {
+    for (const endY of [-150, 130]) {
+      const s = setup();
+      s.run(line(s.floorId, [0, 0], [4000, 0]));
+      s.run(line(s.floorId, [2000, 2000], [2000, endY + 10]));
+      const e = node(s.p, 2000, endY + 10)!;
+      s.run(moveWallNode({ id: e.id, x: 2000, y: endY, joinTolMm: 200 }));
+      expect(Object.keys(s.p.walls)).toHaveLength(3);
+      expect(degree(s.p, node(s.p, 2000, 0)!.id)).toBe(3);
+    }
+  });
+
+  it('křížení (X): stěna přetažená přes jinou se v průsečíku rozdělí a propojí', () => {
+    const s = setup();
+    s.run(line(s.floorId, [0, 0], [4000, 0]));
+    s.run(line(s.floorId, [2000, 1000], [2000, 900]));
+    const e = node(s.p, 2000, 900)!;
+    s.run(moveWallNode({ id: e.id, x: 2000, y: -1000, joinTolMm: 200 }));
+    expect(Object.keys(s.p.walls)).toHaveLength(4);
+    expect(degree(s.p, node(s.p, 2000, 0)!.id)).toBe(4);
+  });
+
+  it('rovnoběžné stěny ani zamčená stěna se nespojí; výchozí tolerance = jen přesná shoda', () => {
+    const s = setup();
+    s.run(line(s.floorId, [0, 0], [3000, 0]));
+    s.run(line(s.floorId, [0, 150], [2900, 150]));
+    const e = node(s.p, 2900, 150)!;
+    s.run(moveWallNode({ id: e.id, x: 3000, y: 150, joinTolMm: 200 }));
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(4);
+    const t = setup();
+    t.run(line(t.floorId, [0, 0], [4000, 0]));
+    const locked = Object.values(t.p.walls)[0]!;
+    t.run(setPlanEntityFlags({ collection: 'walls', id: locked.id, locked: true }));
+    t.run(line(t.floorId, [2000, 2000], [2000, 100]));
+    const e2 = node(t.p, 2000, 100)!;
+    t.run(moveWallNode({ id: e2.id, x: 2000, y: 60, joinTolMm: 200 }));
+    expect(Object.keys(t.p.walls)).toHaveLength(2);
+    const u = setup();
+    u.run(line(u.floorId, [0, 0], [3900, 0]));
+    u.run(line(u.floorId, [4000, 100], [4000, 3000]));
+    u.run(moveWallNode({ id: node(u.p, 3900, 0)!.id, x: 3950, y: 0 }));
+    expect(Object.keys(u.p.wallNodes)).toHaveLength(4);
+  });
+
+  it('kreslení: konec nové stěny u rohu jiné stěny dopočítá roh (autoJoin)', () => {
+    const s = setup();
+    s.run(line(s.floorId, [4000, 100], [4000, 3000]));
+    s.run(line(s.floorId, [0, 0], [3920, 0], 200));
+    expect(degree(s.p, node(s.p, 4000, 0)!.id)).toBe(2);
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(3);
   });
 });

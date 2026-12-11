@@ -213,3 +213,27 @@ describe('hierarchie rozvaděčů (M5 Q34)', () => {
     expect(() => s.run(updatePanelDevice({ id: fa, phases: ['L4' as 'L1'] }))).toThrow(/fáze/i);
   });
 });
+
+describe('přidání přístroje rovnou na lištu (place)', () => {
+  it('první volné místo za ručně umístěným; bez skříně v náhledové velikosti; plno → nerozmístěný', () => {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    const fa1 = s.device(rp, 'breaker', 'FA01');
+    s.run(updateEnclosure({ panelId: rp, rows: 1, modulesPerRow: 4 }));
+    s.run(movePanelDevice({ id: fa1, row: 0, index: 1 }));
+    const add = (kind: Parameters<typeof addPanelDevice>[0]['kind'], label: string) => {
+      const id = s.device(rp, kind, label, { place: true });
+      return s.p.panelDevices[id]!.slot;
+    };
+    // jistič (1 TE) do mezery před FA01, ručně umístěný FA01 se nehne
+    expect(add('breaker', 'FA02')).toEqual({ row: 0, index: 0, manual: false });
+    expect(s.p.panelDevices[fa1]!.slot).toEqual({ row: 0, index: 1, manual: true });
+    // chránič 4P (4 TE) se už nevejde → zůstane nerozmístěný
+    expect(add('rcd', 'FI01')).toBeNull();
+    // skříň nezadaná: místo podle náhledové velikosti, skříň se nemění
+    const rg = s.panel('RG', 5000);
+    const id = s.device(rg, 'breaker', 'FA01', { place: true });
+    expect(s.p.panelDevices[id]!.slot).toEqual({ row: 0, index: 0, manual: false });
+    expect(s.p.panels[rg]!.enclosure.rows).toBeNull();
+  });
+});

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { type Page, expect, test } from '@playwright/test';
 import { writePngGray } from '../../../packages/import/src/golden/png';
 import { fillRect, flatImage } from '../../../packages/import/src/raster/synthetic';
-import { clickMm, newProject, openFloorSettings, ribbonTab } from './helpers';
+import { clickMm, newProject, openFloorSettings, ribbonTab, useTool } from './helpers';
 
 /**
  * Import obrázku s rozpoznáním stěn (M6a). Syntetický byt 700 × 460 px (žádná cizí data):
@@ -83,7 +83,9 @@ test.describe('import obrázku s rozpoznáním stěn (M6a)', () => {
     await page.getByTestId('properties').getByLabel('Druh otvoru').selectOption('door');
     await expect(items).toHaveCount(total - 1);
 
-    // B5: chybná stěna – akce 1 = klik na příčku (osa x 4 000 mm), akce 2 = Delete
+    // B5: chybná stěna – klik na příčku (osa x 4 000 mm) v nástroji Stěna, pak Delete
+    // (stěny jdou vybrat jen v nástroji Stěna)
+    await useTool(page, 'Stěna');
     await clickMm(page, 4000, 1200);
     await expect(page.getByTestId('properties')).toContainText('Stěna');
     await page.keyboard.press('Delete');
