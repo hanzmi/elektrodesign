@@ -46,6 +46,8 @@ test.describe('schéma rozvaděče jako výkres – export (M8a)', () => {
         .toString(),
     ).toBe('%PDF-');
 
+    // pohled Rozvaděč má vlastní ribbon; export všech schémat je na Domů u výkresu
+    await page.getByTestId('view-plan').click();
     await ribbonTab(page, 'Domů');
     const [all] = await Promise.all([
       page.waitForEvent('download'),
