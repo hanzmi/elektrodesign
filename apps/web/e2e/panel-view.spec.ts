@@ -83,11 +83,16 @@ test.describe('schéma a obvody rozvaděče (M5b)', () => {
     await page.getByTestId('panel-sub-schema').click();
     const sld = page.getByTestId('panel-sld');
     await expect(sld).toBeVisible();
-    await expect(sld.locator('[data-testid="sld-symbol"]')).toHaveCount(6);
-    await expect(sld.locator('[data-kind="supply"]')).toContainText('Přívod');
-    await expect(page.getByTestId('sld-output')).toHaveCount(2);
-    await sld.locator('[data-label="FA02"]').click();
-    await expect(sld.locator('[data-label="FA02"]')).toHaveClass(/selected/);
+    // výkres A3 (M8a): značky hlavního vypínače, SPD, chrániče a dvou jističů; sloupec na vývod
+    await expect(sld.locator('[data-testid="sld-sheet"]')).toHaveCount(1);
+    await expect(sld.locator('[data-testid="sld-symbol"]')).toHaveCount(5);
+    await expect(sld.locator('[data-testid="sld-column"]')).toHaveCount(4);
+    await expect(sld).toContainText('ROZVADĚČ – RP');
+    await expect(sld).toContainText('Návrh – ověřit projektantem a revizním technikem.');
+    await sld.locator('[data-testid="sld-symbol"][data-label="FA02"]').click();
+    await expect(sld.locator('[data-testid="sld-symbol"][data-label="FA02"]')).toHaveClass(
+      /selected/,
+    );
 
     await page.getByTestId('panel-sub-circuits').click();
     const rows = page.getByTestId('circuit-row');

@@ -1,4 +1,4 @@
-import { setCableReserves, setRuleOverride } from '@ed/electrical';
+import { zoneParams, legacyWallZones, setCableReserves, setRuleOverride } from '@ed/electrical';
 import { ruleParam } from '@ed/rules';
 import { useTranslation } from 'react-i18next';
 import { cableWorkbook } from '../bom-export';
@@ -22,7 +22,7 @@ const ZONE_KEYS = [
 /** Záložka Kabely (M4 C10): rezervy, instalační zóny, kabelová tabulka, součty a export. */
 export function CablesView() {
   const { t } = useTranslation();
-  const { project: p, dispatch, select, setFloor, setMainView } = useProjectStore();
+  const { project: p, batch, dispatch, select, setFloor, setMainView } = useProjectStore();
   const { catalog } = useCatalog();
   const { profile } = useRoutingOptions();
   const table = useCableTable();
@@ -30,7 +30,7 @@ export function CablesView() {
     const v = ruleParam(profile, p.rulesOverrides, 'ZONE.WALL', k);
     return typeof v === 'number' ? v : null;
   };
-  const zonesMissing = ZONE_KEYS.some(([k]) => zone(k) === null);
+  const zonesMissing = !zoneParams(profile, p.rulesOverrides);
   return (
     <div className="cables-view" data-testid="cables-view">
       <section className="cables-settings">
@@ -59,6 +59,22 @@ export function CablesView() {
               onCommit={(v) => dispatch(setRuleOverride({ ruleId: 'ZONE.WALL', key: k, value: v }))}
             />
           ))}
+          <p className="hint">{t('route.zoneScope')}</p>
+          {ZONE_KEYS.every(([k]) => zone(k) === null) && (
+            <button
+              type="button"
+              onClick={() =>
+                batch(
+                  ZONE_KEYS.map(([key]) =>
+                    setRuleOverride({ ruleId: 'ZONE.WALL', key, value: legacyWallZones[key] }),
+                  ),
+                  t('route.legacyZones'),
+                )
+              }
+            >
+              {t('route.legacyZones')}
+            </button>
+          )}
           {zonesMissing && <p className="hint">{t('route.zonesMissing')}</p>}
         </fieldset>
       </section>

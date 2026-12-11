@@ -29,3 +29,5 @@
 - `v14-panel.project.json` – projekt z `v12-panel` ve verzi 14 (skříň s rezervou 20 %, přístroje bez
   polohy a fází); migrace v14 → v15 (údaje z výkresu rozvaděče: popis, vypínací schopnost, kabel
   a poznámka přístroje, stav kontroly; rozměry, krytí, max. proud a rezerva skříně, M7a).
+- `v15-panel.project.json` – týž projekt ve verzi 15; migrace v15 → v16 (popisky obvodů z výkresu
+  elektroinstalace, M7b).

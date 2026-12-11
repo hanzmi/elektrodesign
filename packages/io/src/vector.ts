@@ -1,0 +1,172 @@
+import fontkit from '@pdf-lib/fontkit';
+import { LineCapStyle, PDFDocument, type PDFFont, type PDFPage, degrees, rgb } from 'pdf-lib';
+import { VECTOR_FONT, VECTOR_STROKES, type VectorStroke } from './vector-style';
+
+export * from './vector-style';
+
+/**
+ * Vektorové listy výkresů (mm, y dolů) a jejich zápis do SVG a PDF (M8a). Tvar odpovídá
+ * geometrii výkresů z doménových balíčků (např. jednopólové schéma rozvaděče); io na nich
+ * nezávisí – stačí shodná struktura.
+ */
+
+export type VectorItem =
+  | { kind: 'line'; pts: [number, number][]; stroke: VectorStroke }
+  | { kind: 'circle'; x: number; y: number; r: number; stroke: VectorStroke; fill?: boolean }
+  | { kind: 'rect'; x: number; y: number; w: number; h: number; stroke: VectorStroke }
+  | {
+      kind: 'text';
+      x: number;
+      y: number;
+      text: string;
+      size: number;
+      angle: 0 | -90;
+      anchor: 'start' | 'middle' | 'end';
+      bold?: boolean;
+    };
+
+export interface VectorSheet {
+  width: number;
+  height: number;
+  items: readonly VectorItem[];
+}
+
+const esc = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const n = (v: number) => String(Math.round(v * 1000) / 1000);
+
+function svgItem(i: VectorItem): string {
+  if (i.kind === 'text') {
+    const anchor = i.anchor === 'start' ? '' : ` text-anchor="${i.anchor}"`;
+    const rot = i.angle ? ` transform="rotate(${i.angle} ${n(i.x)} ${n(i.y)})"` : '';
+    const bold = i.bold ? ' font-weight="700"' : '';
+    return `<text x="${n(i.x)}" y="${n(i.y)}" font-size="${n(i.size)}"${anchor}${bold}${rot}>${esc(i.text)}</text>`;
+  }
+  const s = VECTOR_STROKES[i.stroke];
+  const style =
+    `stroke="${s.color}" stroke-width="${n(s.width)}"` +
+    (s.dash ? ` stroke-dasharray="${s.dash.join(' ')}"` : '');
+  if (i.kind === 'line')
+    return `<polyline points="${i.pts.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}" fill="none" ${style}/>`;
+  if (i.kind === 'circle')
+    return `<circle cx="${n(i.x)}" cy="${n(i.y)}" r="${n(i.r)}" fill="${i.fill ? s.color : 'none'}" ${style}/>`;
+  return `<rect x="${n(i.x)}" y="${n(i.y)}" width="${n(i.w)}" height="${n(i.h)}" fill="none" ${style}/>`;
+}
+
+/** Listy pod sebou v jednom SVG (rozměry v mm). */
+export function sheetsToSvg(sheets: readonly VectorSheet[], title: string): string {
+  const gap = 10;
+  const w = Math.max(...sheets.map((s) => s.width));
+  const h = sheets.reduce((a, s) => a + s.height, 0) + gap * (sheets.length - 1);
+  let y = 0;
+  const body = sheets
+    .map((s) => {
+      const g =
+        `<g transform="translate(0 ${n(y)})"><rect width="${n(s.width)}" height="${n(s.height)}" fill="#fff"/>` +
+        s.items.map(svgItem).join('') +
+        '</g>';
+      y += s.height + gap;
+      return g;
+    })
+    .join('');
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(w)}mm" height="${n(h)}mm" viewBox="0 0 ${n(w)} ${n(h)}" font-family="${esc(VECTOR_FONT)}" fill="#101828">` +
+    `<title>${esc(title)}</title>${body}</svg>\n`
+  );
+}
+
+export interface PdfFonts {
+  regular: Uint8Array;
+  bold: Uint8Array;
+}
+
+const PT = 72 / 25.4;
+const color = (hex: string) =>
+  rgb(
+    parseInt(hex.slice(1, 3), 16) / 255,
+    parseInt(hex.slice(3, 5), 16) / 255,
+    parseInt(hex.slice(5, 7), 16) / 255,
+  );
+
+function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b: PDFFont }) {
+  const X = (x: number) => x * PT;
+  const Y = (y: number) => (h - y) * PT;
+  if (i.kind === 'text') {
+    const font = i.bold ? fonts.b : fonts.r;
+    const size = i.size * PT;
+    const w = font.widthOfTextAtSize(i.text, size);
+    const shift = i.anchor === 'start' ? 0 : i.anchor === 'middle' ? w / 2 : w;
+    // svislý text (−90° v SVG) čte se zdola nahoru: v PDF otočení o +90°
+    const [dx, dy] = i.angle ? [0, -shift] : [-shift, 0];
+    page.drawText(i.text, {
+      x: X(i.x) + dx,
+      y: Y(i.y) + dy,
+      size,
+      font,
+      color: color('#101828'),
+      ...(i.angle ? { rotate: degrees(90) } : {}),
+    });
+    return;
+  }
+  const s = VECTOR_STROKES[i.stroke];
+  const stroke = {
+    borderColor: color(s.color),
+    borderWidth: s.width * PT,
+    ...(s.dash ? { borderDashArray: s.dash.map((d) => d * PT) } : {}),
+  };
+  if (i.kind === 'line') {
+    for (let k = 1; k < i.pts.length; k++) {
+      const [x1, y1] = i.pts[k - 1]!;
+      const [x2, y2] = i.pts[k]!;
+      page.drawLine({
+        start: { x: X(x1), y: Y(y1) },
+        end: { x: X(x2), y: Y(y2) },
+        thickness: s.width * PT,
+        color: color(s.color),
+        lineCap: LineCapStyle.Round,
+        ...(s.dash ? { dashArray: s.dash.map((d) => d * PT) } : {}),
+      });
+    }
+  } else if (i.kind === 'circle') {
+    page.drawCircle({
+      x: X(i.x),
+      y: Y(i.y),
+      size: i.r * PT,
+      ...stroke,
+      ...(i.fill ? { color: color(s.color) } : {}),
+    });
+  } else {
+    page.drawRectangle({
+      x: X(i.x),
+      y: Y(i.y + i.h),
+      width: i.w * PT,
+      height: i.h * PT,
+      ...stroke,
+    });
+  }
+}
+
+/** Listy jako stránky PDF (vektorově, s vloženou podmnožinou písma kvůli češtině). */
+export async function sheetsToPdf(
+  sheets: readonly VectorSheet[],
+  fonts: PdfFonts,
+  info: { title: string; date?: Date },
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const r = await doc.embedFont(fonts.regular, { subset: true });
+  const b = await doc.embedFont(fonts.bold, { subset: true });
+  doc.setTitle(info.title);
+  doc.setCreator('ElektroDesign');
+  doc.setProducer('ElektroDesign');
+  if (info.date) {
+    doc.setCreationDate(info.date);
+    doc.setModificationDate(info.date);
+  }
+  for (const s of sheets) {
+    const page = doc.addPage([s.width * PT, s.height * PT]);
+    for (const i of s.items) pdfItem(page, s.height, i, { r, b });
+  }
+  return doc.save();
+}

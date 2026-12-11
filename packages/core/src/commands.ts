@@ -79,6 +79,8 @@ export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { i
   for (const n of Object.values(draft.wallNodes))
     if (n.floorId === id) delete draft.wallNodes[n.id];
   for (const r of Object.values(draft.rooms)) if (r.floorId === id) delete draft.rooms[r.id];
+  for (const l of Object.values(draft.circuitLabels))
+    if (l.floorId === id) delete draft.circuitLabels[l.id];
   for (const d of Object.values(draft.devices))
     if (d.floorId === id) {
       removeDeviceLinks(draft, d.id);

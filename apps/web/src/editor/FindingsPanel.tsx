@@ -57,6 +57,13 @@ export function FindingsPanel() {
     } else if (e.kind === 'circuit') {
       const pd = p.panelDevices[e.panelDeviceId as Id];
       if (pd) openPanel(pd.panelId, pd.id, 'circuits');
+    } else if (e.kind === 'circuitLabel') {
+      const l = p.circuitLabels[e.id as Id];
+      if (l) {
+        store.setMainView('plan');
+        store.setFloor(l.floorId);
+        if (l.x !== null && l.y !== null) store.requestFocus([{ x: l.x, y: l.y }]);
+      }
     } else if (e.kind === 'device') {
       const d = p.devices[e.id as Id];
       if (d) {

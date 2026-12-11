@@ -660,6 +660,25 @@
     "feederCable": "Kabel vývodu (podle výkresu)",
     "note": "Poznámka"
   },
+  "labelsImport": {
+    "open": "Popisky obvodů",
+    "hint": "Import popisků obvodů (RP/FA20.1) z výkresu elektroinstalace podlaží",
+    "title": "Popisky obvodů z výkresu",
+    "close": "Zavřít",
+    "intro": "Vyberte PDF výkresu elektroinstalace podlaží {{floor}}. Popisky ve tvaru RP/FA20.1 se spárují s přístroji rozvaděčů; popisek bez přístroje se ukáže v Kontrolách. Opakovaný import nahradí dříve importované popisky podlaží.",
+    "chooseFile": "Vybrat PDF…",
+    "noFile": "Soubor nevybrán",
+    "reading": "Čtu výkres…",
+    "page": "Stránka",
+    "readError": "Soubor se nepodařilo přečíst jako PDF.",
+    "nothing": "Na stránce nejsou popisky obvodů ve tvaru RP/FA20.1. Zkuste jinou stránku.",
+    "summary": "{{total}} popisků ({{byPanel}}) · spárováno {{matched}}, bez přístroje {{unmatched}}",
+    "unmatched": "Bez přístroje v rozvaděči: {{labels}}",
+    "connect": "Připojit prvky u popisků (nejbližší do 1 m, jen dosud nepřipojené): {{count}} připojení",
+    "noPosition": "Výkres není zkalibrovaným podkladem tohoto podlaží – popisky se uloží bez polohy a prvky se nepřipojí. Pro připojení naimportujte výkres jako podklad podlaží.",
+    "confirm": "Importovat {{count}} popisků",
+    "cancel": "Zrušit"
+  },
   "panelImport": {
     "open": "Importovat z výkresu (PDF)…",
     "title": "Import rozvaděče z výkresu",
@@ -768,11 +787,42 @@
     "noPhase": "Obvod {{circuit}} nemá přiřazenou fázi.",
     "phaseMismatch": "{{label}} je na fázích {{phases}}, ale chránič {{rcd}} vede jen {{rcdPhases}}.",
     "noRating": "Jistič {{label}} napájí prvky, ale nemá zadaný jmenovitý proud.",
-    "noSupply": "KNX aktor {{label}} nemá napájecí jistič."
+    "noSupply": "KNX aktor {{label}} nemá napájecí jistič.",
+    "labelWithoutDevice": "Popisek {{label}} z výkresu: rozvaděč {{panel}} nemá přístroj {{device}}."
   },
   "sld": {
+    "supply": "Přívod"
+  },
+  "panelDrawing": {
+    "title": "ROZVADĚČ – {{label}}",
+    "drawingTitle": "Jednopólové schéma rozvaděče {{label}}",
     "supply": "Přívod",
-    "supplyFrom": "z {{from}}"
+    "supplyFrom": "Přívod z {{source}}",
+    "reserve": "rezerva",
+    "continuedTo": "pokračování na listu {{n}} →",
+    "continuedFrom": "← z listu {{n}}",
+    "enclosure": "Rozvodnice {{name}}",
+    "mounting": {
+      "flush": "Zapuštěná montáž",
+      "surface": "Montáž na omítku"
+    },
+    "modules": "min. {{modules}} + {{extra}} TE",
+    "dimensions": "Rozměry {{w}} × {{h}} × {{d}} mm",
+    "ip": "Krytí {{ip}}",
+    "maxCurrent": "Max. proud {{a}} A",
+    "date": "Datum: {{date}}",
+    "profile": "Profil pravidel: {{profile}}",
+    "format": "Formát dat projektu: v{{version}}",
+    "sheet": "List {{n}}/{{count}}",
+    "legalNote": "Návrh – ověřit projektantem a revizním technikem.",
+    "exportSvg": "Export SVG",
+    "exportPdf": "Export PDF",
+    "exportAll": "Schémata rozvaděčů (PDF)",
+    "allFileName": "Schémata rozvaděčů",
+    "noPanels": "Projekt nemá žádný rozvaděč.",
+    "sheets_one": "{{count}} list A3",
+    "sheets_few": "{{count}} listy A3",
+    "sheets_other": "{{count}} listů A3"
   },
   "circuits": {
     "none": "Rozvaděč zatím nemá jistič ani KNX aktor.",
@@ -963,8 +1013,10 @@
     "free": "Volně",
     "showRoutes": "Trasy",
     "showZones": "Instalační zóny",
-    "zonesMissing": "Rozměry instalačních zón z ČSN 33 2130 ed. 4 nejsou zadané – zóny se nekreslí a vedení je nepreferuje.",
-    "zoneParams": "Instalační zóny (ČSN 33 2130 ed. 4)",
+    "legacyZones": "Použít orientační pásy ze starší edice 3",
+    "zoneScope": "Projektové hodnoty nejsou ověřené podle ČSN 33 2130 ed. 4. Návrh zohledňuje horní a dolní pás a svislé pásy u konců stěn a po obou stranách otvorů. Střední pás, stranu zámku dveří a výjimky ověřte samostatně.",
+    "zonesMissing": "Rozměry zón chybí nebo jsou neplatné – zóny se nekreslí a vedení je nepreferuje.",
+    "zoneParams": "Instalační zóny projektu",
     "zoneTop": "Horní pás od stropu (mm)",
     "zoneTopWidth": "Šířka horního pásu (mm)",
     "zoneBottom": "Dolní pás od podlahy (mm)",
@@ -1021,6 +1073,7 @@
       "reservesMissing": "Rezervy nejsou zadané – délka je bez nich.",
       "frozenEdgeMissing": "Trasa zamčeného kabelu už neexistuje.",
       "heightUnknown": "Prvek nemá výšku – počítá se 0.",
+      "outsideHorizontalZone": "Vodorovná drážka mimo horní a dolní pás projektu. Ověřte další povolené zóny.",
       "outsideZone": "Svislý úsek mimo instalační zónu.",
       "typeUnknown": "Typ kabelu není zadaný.",
       "overfull": "Trasa je přeplněná – vede jí víc kabelů, než je její kapacita."

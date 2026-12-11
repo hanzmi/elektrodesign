@@ -41,7 +41,7 @@ test('nápověda: přehled norem, hledání, vazba na kontroly, střídání s p
   await row.locator('summary').click();
   await expect(
     row.locator('[data-testid="compliance-rule"][data-rule="ZONE.WALL"]'),
-  ).toHaveAttribute('data-status', 'applied');
+  ).toHaveAttribute('data-status', 'missingValue');
   await expect(row.getByTestId('compliance-info')).toContainText('2025-01-01');
   await expect(
     page.locator('[data-testid="compliance-row"][data-code="KNX Association – specifikace TP1"]'),
@@ -49,4 +49,15 @@ test('nápověda: přehled norem, hledání, vazba na kontroly, střídání s p
   const before = await page.getByTestId('compliance-row').count();
   await page.getByTestId('compliance-all').check();
   expect(await page.getByTestId('compliance-row').count()).toBeGreaterThan(before);
+});
+
+test('orientační zóny jsou volitelné a vracejí se jedním krokem', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('view-cables').click();
+  const preset = page.getByRole('button', { name: /starší edice 3/ });
+  await preset.click();
+  await expect(preset).toHaveCount(0);
+  await expect(page.getByTestId('cables-view')).not.toContainText('Rozměry zón chybí');
+  await page.keyboard.press('Control+z');
+  await expect(preset).toBeVisible();
 });
