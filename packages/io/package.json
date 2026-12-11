@@ -4,16 +4,20 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./vector": "./src/vector.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@ed/core": "workspace:^",
+    "@pdf-lib/fontkit": "1.1.1",
+    "pdf-lib": "1.17.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@expo-google-fonts/noto-sans": "0.4.2",
     "fflate": "^0.8.4"
   }
 }
