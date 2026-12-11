@@ -2307,3 +2307,83 @@ button.linklike.ctl {
   background: #fffbeb;
   font-size: 12px;
 }
+.help-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 12px 0;
+  border-bottom: 1px solid #ddd;
+}
+.help-tabs button {
+  border: 1px solid #ccc;
+  border-bottom: none;
+  background: #f4f4f4;
+  padding: 4px 10px;
+  cursor: pointer;
+  border-radius: 4px 4px 0 0;
+}
+.help-tabs button[aria-selected='true'] {
+  background: #fff;
+  font-weight: 600;
+}
+.compliance-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.compliance-badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #eee;
+  color: #333;
+  white-space: nowrap;
+}
+.compliance-badge.s-violated {
+  background: #fde7e9;
+  color: #a4262c;
+}
+.compliance-badge.s-incomplete {
+  background: #fff4ce;
+  color: #8a6100;
+}
+.compliance-badge.s-ok {
+  background: #dff6dd;
+  color: #107c10;
+}
+.compliance-badge.s-applied {
+  background: #deecf9;
+  color: #005a9e;
+}
+.compliance-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+.compliance-row {
+  border-top: 1px solid #eee;
+  padding: 4px 0;
+}
+.compliance-row summary {
+  cursor: pointer;
+}
+.compliance-rule-status {
+  white-space: nowrap;
+  color: #555;
+}
+.compliance-info dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 8px;
+  margin: 4px 0;
+  font-size: 12px;
+}
+.compliance-info dt {
+  color: #666;
+}
+.compliance-info dd {
+  margin: 0;
+}

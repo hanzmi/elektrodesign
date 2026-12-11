@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadBuiltinProfile } from '../profiles/index';
-import { normBase, normsOverview, rulesForNorm, searchNorms } from './index';
+import { normBase, normsOverview, publicInfoFor, rulesForNorm, searchNorms } from './index';
 
 const profile = loadBuiltinProfile('CZ-2026-12');
 
@@ -45,5 +45,17 @@ describe('přehled norem (nápověda)', () => {
     ]);
     expect(searchNorms(normsOverview, '')).toHaveLength(normsOverview.groups.length);
     expect(searchNorms(normsOverview, 'zzzz')).toEqual([]);
+  });
+
+  it('veřejné údaje: podle označení bez edice, vždy se zdrojem a datem dohledání', () => {
+    const i = publicInfoFor(normsOverview, 'ČSN 33 2130 ed. 4');
+    expect(i).toMatchObject({ edition: 'ed. 4', effective: '2025-01-01' });
+    expect(publicInfoFor(normsOverview, 'ČSN EN 50575')).toBeNull();
+    for (const info of Object.values(normsOverview.publicInfo)) {
+      expect(info.sources.length).toBeGreaterThan(0);
+      expect(info.sources.every((x) => x.url.startsWith('http'))).toBe(true);
+      expect(info.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(info.summary.length).toBeGreaterThan(0);
+    }
   });
 });

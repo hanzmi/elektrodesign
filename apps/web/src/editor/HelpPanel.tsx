@@ -2,6 +2,7 @@ import { normsOverview, rulesForNorm, searchNorms } from '@ed/rules';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { ComplianceView } from './ComplianceView';
 import { useRoutingOptions } from './routing';
 
 /** Tlačítko „Nápověda“ v hlavičce ribbonu. */
@@ -28,6 +29,7 @@ export function HelpPanel() {
   const setOpen = useProjectStore((s) => s.setHelpOpen);
   const { profile } = useRoutingOptions();
   const [q, setQ] = useState('');
+  const [tab, setTab] = useState<'norms' | 'compliance'>('norms');
   const groups = useMemo(() => searchNorms(normsOverview, q), [q]);
   if (!open) return null;
   const o = normsOverview;
@@ -39,100 +41,120 @@ export function HelpPanel() {
           ×
         </button>
       </header>
-      <div className="help-body">
-        <p className="help-disclaimer">{o.disclaimer}</p>
-        <input
-          type="search"
-          className="help-search"
-          data-testid="help-search"
-          placeholder={t('help.search')}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        {!q && (
-          <section data-testid="help-priority">
-            <h4>{t('help.priority')}</h4>
-            <table className="help-table">
-              <tbody>
-                {o.priority.map((p) => (
-                  <tr key={p.code}>
-                    <td className={`help-prio p${p.priority}`}>{p.priority}</td>
-                    <td className="help-code">{p.code}</td>
-                    <td>{p.why}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        )}
-        {groups.length === 0 && <p className="hint">{t('help.noMatch')}</p>}
-        {groups.map((g) => (
-          <details key={g.id} open={q !== ''} data-testid="help-group" data-group={g.id}>
-            <summary>
-              {g.title} <span className="help-count">{g.norms.length}</span>
-            </summary>
-            <table className="help-table">
-              <tbody>
-                {g.norms.map((n) => {
-                  const rules = rulesForNorm(n.code, profile);
-                  return (
-                    <tr key={n.code} data-testid="help-norm" data-code={n.code}>
-                      <td className="help-code">{n.code}</td>
-                      <td>
-                        <strong>{n.area}</strong>
-                        {n.scope && <div className="help-scope">{n.scope}</div>}
-                        {rules.length > 0 && (
-                          <div className="help-rules" data-testid="help-norm-rules">
-                            {t('help.rules')}{' '}
-                            {rules.map((r) => (
-                              <span key={r.id} className="help-rule" title={r.id}>
-                                {r.title.cs}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {g.practice && (
-              <>
-                <h5>{t('help.practice')}</h5>
-                <ul className="help-list">
-                  {g.practice.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {g.notes?.map((x) => (
-              <p key={x} className="help-note">
-                {x}
-              </p>
-            ))}
-          </details>
+      <div className="help-tabs" role="tablist">
+        {(['norms', 'compliance'] as const).map((k) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            data-testid={`help-tab-${k}`}
+            onClick={() => setTab(k)}
+          >
+            {t(`help.tab.${k}`)}
+          </button>
         ))}
-        <section className="help-verify">
-          <h4>{t('help.verify')}</h4>
-          <ul className="help-list">
-            {o.verifyAt.map((v) => (
-              <li key={v.url}>
-                <a href={v.url} target="_blank" rel="noreferrer noopener">
-                  {v.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="help-scope">{t('help.checklist')}</p>
-          <ul className="help-list">
-            {o.checklist.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ul>
-        </section>
       </div>
+      {tab === 'compliance' && (
+        <div className="help-body">
+          <ComplianceView />
+        </div>
+      )}
+      {tab === 'norms' && (
+        <div className="help-body">
+          <p className="help-disclaimer">{o.disclaimer}</p>
+          <input
+            type="search"
+            className="help-search"
+            data-testid="help-search"
+            placeholder={t('help.search')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {!q && (
+            <section data-testid="help-priority">
+              <h4>{t('help.priority')}</h4>
+              <table className="help-table">
+                <tbody>
+                  {o.priority.map((p) => (
+                    <tr key={p.code}>
+                      <td className={`help-prio p${p.priority}`}>{p.priority}</td>
+                      <td className="help-code">{p.code}</td>
+                      <td>{p.why}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+          {groups.length === 0 && <p className="hint">{t('help.noMatch')}</p>}
+          {groups.map((g) => (
+            <details key={g.id} open={q !== ''} data-testid="help-group" data-group={g.id}>
+              <summary>
+                {g.title} <span className="help-count">{g.norms.length}</span>
+              </summary>
+              <table className="help-table">
+                <tbody>
+                  {g.norms.map((n) => {
+                    const rules = rulesForNorm(n.code, profile);
+                    return (
+                      <tr key={n.code} data-testid="help-norm" data-code={n.code}>
+                        <td className="help-code">{n.code}</td>
+                        <td>
+                          <strong>{n.area}</strong>
+                          {n.scope && <div className="help-scope">{n.scope}</div>}
+                          {rules.length > 0 && (
+                            <div className="help-rules" data-testid="help-norm-rules">
+                              {t('help.rules')}{' '}
+                              {rules.map((r) => (
+                                <span key={r.id} className="help-rule" title={r.id}>
+                                  {r.title.cs}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {g.practice && (
+                <>
+                  <h5>{t('help.practice')}</h5>
+                  <ul className="help-list">
+                    {g.practice.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {g.notes?.map((x) => (
+                <p key={x} className="help-note">
+                  {x}
+                </p>
+              ))}
+            </details>
+          ))}
+          <section className="help-verify">
+            <h4>{t('help.verify')}</h4>
+            <ul className="help-list">
+              {o.verifyAt.map((v) => (
+                <li key={v.url}>
+                  <a href={v.url} target="_blank" rel="noreferrer noopener">
+                    {v.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="help-scope">{t('help.checklist')}</p>
+            <ul className="help-list">
+              {o.checklist.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
     </aside>
   );
 }

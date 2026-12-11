@@ -34,14 +34,14 @@ Používáme jen licence, které dovolují komerční použití (SPEC: Rozhodnut
 
 ## Datasety a testovací data
 
-| Zdroj                                                                 | Licence                                                                          | Ve verzování      | Použití                              |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------- | ------------------------------------ |
-| `fixtures/dum-01` (výkresy vlastního domu)                            | soukromé                                                                         | ne (`.gitignore`) | golden testy jen lokálně             |
-| `fixtures/dum-01-expected`                                            | vlastní, anonymizované                                                           | ano               | očekávané výstupy                    |
-| `packages/catalog/data/cz.json` (výchozí katalog CZ)                  | vlastní, typové položky bez objednacích kódů a cen                               | ano               | výchozí katalog prvků (M2)           |
-| `fixtures/catalog/*.csv`                                              | vlastní, smyšlené položky                                                        | ano               | testy importu CSV (M2)               |
-| `packages/rules/src/norms/cz-norms.json` (přehled norem pro nápovědu) | vlastní (podklad dodal uživatel); jen označení a názvy oblastí, žádný text norem | ano               | nápověda „Normy pro elektro rozvody“ |
-| `fixtures/rastr/*`                                                    | TODO: ověřit původ a licenci každého obrázku                                     | ano               | testy importu rastru (M6)            |
+| Zdroj                                                                 | Licence                                                                                                                                                                      | Ve verzování      | Použití                                                   |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------- |
+| `fixtures/dum-01` (výkresy vlastního domu)                            | soukromé                                                                                                                                                                     | ne (`.gitignore`) | golden testy jen lokálně                                  |
+| `fixtures/dum-01-expected`                                            | vlastní, anonymizované                                                                                                                                                       | ano               | očekávané výstupy                                         |
+| `packages/catalog/data/cz.json` (výchozí katalog CZ)                  | vlastní, typové položky bez objednacích kódů a cen                                                                                                                           | ano               | výchozí katalog prvků (M2)                                |
+| `fixtures/catalog/*.csv`                                              | vlastní, smyšlené položky                                                                                                                                                    | ano               | testy importu CSV (M2)                                    |
+| `packages/rules/src/norms/cz-norms.json` (přehled norem pro nápovědu) | vlastní (podklad dodal uživatel); označení, názvy oblastí a veřejné údaje (vydání, účinnost, shrnutí vlastními slovy) s odkazem na zdroj u každého záznamu; žádný text norem | ano               | nápověda „Normy pro elektro rozvody“ a „Soulad s normami“ |
+| `fixtures/rastr/*`                                                    | TODO: ověřit původ a licenci každého obrázku                                                                                                                                 | ano               | testy importu rastru (M6)                                 |
 
 ## Modely
 

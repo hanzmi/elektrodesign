@@ -33,4 +33,20 @@ test('nápověda: přehled norem, hledání, vazba na kontroly, střídání s p
   await page.getByTestId('help-toggle').click();
   await expect(page.getByTestId('findings-panel')).toHaveCount(0);
   await expect(page.getByTestId('help-panel')).toBeVisible();
+
+  // soulad s normami: matice norma → kontroly → stav projektu, veřejné údaje se zdroji
+  await page.getByTestId('help-tab-compliance').click();
+  await expect(page.getByTestId('compliance-summary')).toBeVisible();
+  const row = page.locator('[data-testid="compliance-row"][data-code="ČSN 33 2130 ed. 4"]');
+  await row.locator('summary').click();
+  await expect(
+    row.locator('[data-testid="compliance-rule"][data-rule="ZONE.WALL"]'),
+  ).toHaveAttribute('data-status', 'applied');
+  await expect(row.getByTestId('compliance-info')).toContainText('2025-01-01');
+  await expect(
+    page.locator('[data-testid="compliance-row"][data-code="KNX Association – specifikace TP1"]'),
+  ).toBeVisible();
+  const before = await page.getByTestId('compliance-row').count();
+  await page.getByTestId('compliance-all').check();
+  expect(await page.getByTestId('compliance-row').count()).toBeGreaterThan(before);
 });

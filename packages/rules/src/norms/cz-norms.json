@@ -716,5 +716,174 @@
       "code": "ČSN EN 50575",
       "why": "Požární klasifikace kabelů"
     }
-  ]
+  ],
+  "publicInfo": {
+    "ČSN 33 2130": {
+      "edition": "ed. 4",
+      "issued": "2024-12",
+      "effective": "2025-01-01",
+      "replaces": "ČSN 33 2130 ed. 3 (2014-12), zrušena k 1. 1. 2025",
+      "summary": [
+        "Zásadně přepracované vydání pro vnitřní elektrické rozvody v budovách; reaguje na nové technologie a obnovitelné zdroje.",
+        "Oprava 1 účinná od 1. 4. 2025 nahrazuje přílohy A a E (vzorce pro úbytek napětí) a doplňuje poznámku k tabulce 11."
+      ],
+      "sources": [
+        {
+          "label": "ČAS – tisková zpráva k ČSN 33 2130",
+          "url": "https://agenturacas.gov.cz/wp-content/uploads/TZ_CSN_33_2130.pdf"
+        },
+        {
+          "label": "TZB-info – anotace normy",
+          "url": "https://www.tzb-info.cz/normy/csn-33-2130-ed-4-2024-12"
+        },
+        {
+          "label": "mystandards.biz – Oprava 1",
+          "url": "https://www.mystandards.biz/standard/csn-332130-ed-4-2024-oprava1-1.4.2025.html"
+        }
+      ],
+      "confidence": "primary",
+      "checkedAt": "2026-12-11"
+    },
+    "ČSN 33 2000-4-41": {
+      "edition": "ed. 3",
+      "issued": "2018-01",
+      "summary": [
+        "Ochrana před úrazem elektrickým proudem.",
+        "Veřejně uváděno: proudový chránič na všech zásuvkových obvodech; poslední edice rozšířila použití chráničů i na světelné obvody v domácnostech."
+      ],
+      "sources": [
+        {
+          "label": "TZB-info – anotace normy",
+          "url": "https://www.tzb-info.cz/normy/csn-33-2000-4-41-ed-3-2018-01"
+        },
+        {
+          "label": "Schneider Electric – tisková zpráva o proudových chráničích",
+          "url": "https://www.se.com/cz/cs/about-us/newsroom/news/press-releases/proudov%C3%A9-chr%C3%A1ni%C4%8De-634975ff7bb43f4a620b1a47"
+        }
+      ],
+      "confidence": "secondary",
+      "checkedAt": "2026-12-11"
+    },
+    "ČSN 33 2000-7-701": {
+      "edition": "ed. 3",
+      "issued": "2025-06",
+      "replaces": "předchozí vydání lze podle TZB-info používat souběžně do 6. 12. 2027",
+      "summary": [
+        "Koupelny a prostory se sprchou; zavádí HD 60364-7-701:2024.",
+        "Veřejně uváděno: obvody v koupelně chráněné proudovým chráničem do 30 mA a ochranné pospojování; přesné hranice zón jen z plného znění."
+      ],
+      "sources": [
+        {
+          "label": "TZB-info – anotace normy",
+          "url": "https://www.tzb-info.cz/normy/csn-33-2000-7-701-ed-3-2025-06"
+        },
+        {
+          "label": "arecenze.cz – článek o zásuvkách v koupelně",
+          "url": "https://www.arecenze.cz/clanky/60-centimetru-od-vany-bliz-zasuvku-v-koupelne-mit-nesmite-pravidla-se-v-cervnu-2025-zprisnila/"
+        }
+      ],
+      "confidence": "secondary",
+      "checkedAt": "2026-12-11"
+    },
+    "ČSN 33 2000-4-443": {
+      "edition": "ed. 3",
+      "issued": "2016-11",
+      "replaces": "předchozí vydání nahrazeno s účinností od 14. 12. 2018",
+      "summary": [
+        "Ochrana před atmosférickým nebo spínacím přepětím (kapitola 443).",
+        "Výběr a instalace přepěťových ochran podle ČSN 33 2000-5-534; analýza rizika podle ČSN EN 62305-2."
+      ],
+      "sources": [
+        {
+          "label": "TZB-info – anotace normy",
+          "url": "https://www.tzb-info.cz/normy/csn-33-2000-4-443-ed-3-2016-11"
+        },
+        {
+          "label": "DEHN – Bulletin 2023",
+          "url": "https://dehn-international.com/sites/default/files/media/files/Bulletin%202023.pdf"
+        }
+      ],
+      "confidence": "secondary",
+      "checkedAt": "2026-12-11"
+    },
+    "ČSN 33 2000-5-54": {
+      "edition": "ed. 3",
+      "issued": "2012",
+      "summary": [
+        "Výběr a stavba elektrických zařízení – uzemnění a ochranné vodiče.",
+        "Podle odborných článků: v místě rozdělení PEN samostatné svorky nebo přípojnice N a PE, PEN na svorku PE, za rozdělením se N a PE znovu nespojují."
+      ],
+      "sources": [
+        {
+          "label": "DEHN – Bulletin 2023 (seznam norem)",
+          "url": "https://dehn-international.com/sites/default/files/media/files/Bulletin%202023.pdf"
+        },
+        {
+          "label": "Odborné časopisy – rozvaděč v elektrické instalaci",
+          "url": "http://www.odbornecasopisy.cz/elektro/casopis/tema/rozvadec-jeho-uloha-v-elektricke-instalaci-3-cast-dokonceni--10250"
+        }
+      ],
+      "confidence": "secondary",
+      "checkedAt": "2026-12-11"
+    },
+    "ČSN EN IEC 61439-1": {
+      "edition": "ed. 3",
+      "issued": "2022-07",
+      "summary": ["Rozváděče nízkého napětí – obecná ustanovení."],
+      "sources": [
+        {
+          "label": "TZB-info – anotace normy",
+          "url": "https://www.tzb-info.cz/normy/csn-en-iec-61439-1-ed-3-2022-07"
+        }
+      ],
+      "confidence": "primary",
+      "checkedAt": "2026-12-11"
+    },
+    "ČSN EN IEC 61439-2": {
+      "edition": "ed. 3",
+      "issued": "2021-12",
+      "replaces": "ČSN EN 61439-2 ed. 2 (2012-05), souběžně platná do 21. 5. 2024",
+      "summary": ["Rozváděče nízkého napětí – výkonové rozváděče."],
+      "sources": [
+        {
+          "label": "TZB-info – anotace normy",
+          "url": "https://www.tzb-info.cz/normy/csn-en-iec-61439-2-ed-3-2021-12"
+        }
+      ],
+      "confidence": "primary",
+      "checkedAt": "2026-12-11"
+    },
+    "ČSN EN 61439-3": {
+      "summary": [
+        "Rozvodnice určené k obsluze laiky (DBO); platí pro všechny DBO.",
+        "Mezinárodně vyšlo IEC 61439-3:2024 (2. vydání), na Slovensku jako STN EN IEC 61439-3:2025; české vydání a účinnost nepotvrzeny."
+      ],
+      "sources": [
+        {
+          "label": "ÚNMS SR – STN EN IEC 61439-3:2025",
+          "url": "https://normy.normoff.gov.sk/norma/140124/?lang=en"
+        },
+        {
+          "label": "technickenormy.cz – IEC 61439-3:2024",
+          "url": "https://technickenormy.cz/iec-61439-3-2024-low-voltage-switchgear-and-controlgear-assemblies-part-3-distribution-boards-intended-to-be-operated-by-ordinary-persons-dbo"
+        }
+      ],
+      "confidence": "secondary",
+      "checkedAt": "2026-12-11"
+    },
+    "ČSN EN 50174-2": {
+      "summary": [
+        "Plánování a provádění instalace informační kabeláže uvnitř budov.",
+        "Evropské vydání EN 50174-2:2018 nahradilo EN 50174-2:2009; české označení vydání nepotvrzeno. Požadavky na oddělení silových a datových kabelů jen z plného znění."
+      ],
+      "sources": [
+        {
+          "label": "ÚNMS SR – STN EN 50174-2",
+          "url": "https://normy.normoff.gov.sk/norma/109393/?lang=en"
+        }
+      ],
+      "confidence": "secondary",
+      "checkedAt": "2026-12-11"
+    }
+  }
 }

@@ -18,6 +18,19 @@ export interface NormGroup {
   notes?: string[];
 }
 
+/** Veřejně dostupné údaje o normě (ne text normy), vždy se zdroji a datem dohledání. */
+export interface NormPublicInfo {
+  edition?: string;
+  issued?: string;
+  effective?: string;
+  replaces?: string;
+  summary: string[];
+  sources: { label: string; url: string }[];
+  /** primary = katalog/vydavatel nebo anotace normy; secondary = odborné články a výrobci. */
+  confidence: 'primary' | 'secondary';
+  checkedAt: string;
+}
+
 export interface NormsOverview {
   title: string;
   disclaimer: string;
@@ -25,13 +38,15 @@ export interface NormsOverview {
   checklist: string[];
   groups: NormGroup[];
   priority: { priority: number; code: string; why: string }[];
+  /** Veřejné údaje podle označení bez edice. */
+  publicInfo: Record<string, NormPublicInfo>;
 }
 
 /**
  * Přehled norem dotýkajících se elektro rozvodů rodinného domu (nápověda). Jen orientační
  * seznam označení a oblastí – žádné hodnoty z norem; platnost ověřit v katalogu ČAS.
  */
-export const normsOverview: NormsOverview = data;
+export const normsOverview: NormsOverview = data as NormsOverview;
 
 /** Označení normy bez edice: `ČSN 33 2130 ed. 4` → `ČSN 33 2130`. */
 export function normBase(code: string): string {
@@ -77,4 +92,9 @@ export function searchNorms(overview: NormsOverview, query: string): NormGroup[]
     if (norms.length) out.push({ ...g, norms });
   }
   return out;
+}
+
+/** Veřejné údaje o normě (podle označení bez edice), nebo null – zatím nedohledáno. */
+export function publicInfoFor(overview: NormsOverview, code: string): NormPublicInfo | null {
+  return overview.publicInfo[normBase(code)] ?? null;
 }
