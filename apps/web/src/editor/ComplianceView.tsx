@@ -8,7 +8,7 @@ import { useRoutingOptions } from './routing';
 const ORDER: NormComplianceStatus[] = [
   'violated',
   'incomplete',
-  'ok',
+  'unverified',
   'applied',
   'other',
   'notChecked',
@@ -70,7 +70,16 @@ export function ComplianceView() {
                       data-rule={x.id}
                       data-status={x.status}
                     >
-                      <td>{x.title}</td>
+                      <td>
+                        {x.title}
+                        <div className="help-scope" data-testid="compliance-source">
+                          {x.source.standard} ·{' '}
+                          {x.source.clause
+                            ? t('help.compliance.sourceClause', { clause: x.source.clause })
+                            : t('help.compliance.sourceClauseMissing')}
+                          {x.hasProjectOverrides && ` · ${t('help.compliance.projectOverride')}`}
+                        </div>
+                      </td>
                       <td className="compliance-rule-status">
                         {t(`help.compliance.rule.${x.status}`)}
                         {x.findings > 0 && ` (${x.findings})`}

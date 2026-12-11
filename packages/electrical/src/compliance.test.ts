@@ -6,7 +6,7 @@ import { complianceMatrix } from './compliance';
 const profile = loadBuiltinProfile('CZ-2026-12');
 const ids: IdGenerator = createSeededIdGenerator(5);
 const base = createProject({ name: 'C' }, ids);
-/** Projekt s rozvaděčem – kontroly rozvaděče a obvodů proběhly. */
+/** Samotná existence rozvaděče není důkaz, že proběhly všechny kontroly. */
 const withPanel = { ...base, panels: { p1: {} as never } };
 
 const row = (m: ReturnType<typeof complianceMatrix>, code: string) =>
@@ -15,7 +15,7 @@ const rule = (m: ReturnType<typeof complianceMatrix>, code: string, id: string) 
   row(m, code).rules.find((r) => r.id === id)!;
 
 describe('soulad s normami (matice norma → kontroly → stav projektu)', () => {
-  it('kontrola bez nálezu, nález, chybějící hodnota; norma bez kontroly; uplatněno jen při návrhu', () => {
+  it('nedoložený soulad, nález, chybějící hodnota a norma bez kontroly', () => {
     const findings: Finding[] = [
       {
         ruleId: 'RCD.SOCKETS',
@@ -40,11 +40,11 @@ describe('soulad s normami (matice norma → kontroly → stav projektu)', () =>
     expect(row(m, 'ČSN 33 2000-4-41 ed. 3').status).toBe('violated');
     expect(rule(m, 'ČSN 33 2130 ed. 4', 'PANEL.PHASE_BALANCE').status).toBe('missingValue');
     expect(row(m, 'ČSN 33 2130 ed. 4').status).toBe('incomplete');
-    expect(rule(m, 'ČSN 33 2000-4-443', 'PANEL.SPD').status).toBe('ok');
-    expect(row(m, 'ČSN 33 2000-4-443').status).toBe('ok');
-    // vlastní obvod koupelny se uplatní při návrhu zapojení, projekt se nekontroluje
-    expect(rule(m, 'ČSN 33 2000-7-701', 'CIRCUIT.OWN_BATHROOM').status).toBe('applied');
-    expect(row(m, 'ČSN 33 2000-7-701').status).toBe('applied');
+    expect(rule(m, 'ČSN 33 2000-4-443', 'PANEL.SPD').status).toBe('unverified');
+    expect(row(m, 'ČSN 33 2000-4-443').status).toBe('unverified');
+    // Nevyplněný parametr se při návrhu nepoužije.
+    expect(rule(m, 'ČSN 33 2000-7-701', 'CIRCUIT.OWN_BATHROOM').status).toBe('missingValue');
+    expect(row(m, 'ČSN 33 2000-7-701').status).toBe('incomplete');
     // norma bez kontroly v aplikaci
     expect(row(m, 'ČSN EN 50575')).toMatchObject({ status: 'notChecked', rules: [] });
     // veřejné údaje u normy
@@ -72,7 +72,7 @@ describe('soulad s normami (matice norma → kontroly → stav projektu)', () =>
     ).toBe('disabled');
     const s = complianceMatrix(withPanel, profile, []).summary;
     expect(s.notChecked).toBeGreaterThan(50);
-    expect(s.ok + s.violated + s.incomplete + s.applied + s.notChecked + s.other).toBe(
+    expect(s.unverified + s.violated + s.incomplete + s.applied + s.notChecked + s.other).toBe(
       complianceMatrix(withPanel, profile, []).rows.length,
     );
   });
@@ -82,4 +82,40 @@ it('neoznačuje nevyplněné zóny za použité', () => {
   expect(rule(complianceMatrix(base, profile, []), 'ČSN 33 2130 ed. 4', 'ZONE.WALL').status).toBe(
     'missingValue',
   );
+});
+
+it('nepotvrdí ochranu chráničem, pokud chybí vybavovací proud', () => {
+  const unknown: Finding = {
+    ruleId: 'RCD.SOCKETS',
+    severity: 'info',
+    code: 'rcdResidualUnknown',
+    params: {},
+    entity: { kind: 'panelDevice', id: 'x' },
+  };
+  const m = complianceMatrix(withPanel, profile, [unknown]);
+  expect(rule(m, 'ČSN 33 2000-4-41 ed. 3', 'RCD.SOCKETS')).toMatchObject({
+    status: 'noData',
+    source: { standard: 'ČSN 33 2000-4-41 ed. 3', clause: null },
+    hasProjectOverrides: false,
+  });
+});
+
+it('vlastní hodnota není doklad normy ani implementace úbytku napětí', () => {
+  const p = {
+    ...withPanel,
+    rulesOverrides: {
+      'CABLE.VOLTAGE_DROP': { maxDropPct: 1 },
+      'CIRCUIT.OWN_BATHROOM': { required: true },
+    },
+  };
+  const m = complianceMatrix(p, profile, []);
+  expect(rule(m, 'ČSN 33 2130 ed. 4', 'CABLE.VOLTAGE_DROP')).toMatchObject({
+    status: 'notImplemented',
+    hasProjectOverrides: true,
+  });
+  expect(rule(m, 'ČSN 33 2000-7-701', 'CIRCUIT.OWN_BATHROOM')).toMatchObject({
+    status: 'applied',
+    hasProjectOverrides: true,
+    source: { standard: 'ČSN 33 2000-7-701 ed. 3', clause: null },
+  });
 });
