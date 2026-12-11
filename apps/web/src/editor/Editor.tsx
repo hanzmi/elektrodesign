@@ -32,6 +32,7 @@ import {
   placeDevice,
   normalize,
   perpLeft,
+  planWallMove,
   occupiedOnWall,
   openingSpanLayout,
   panelSpansMm,
@@ -205,9 +206,9 @@ export function Editor(props: {
   const preview = useMemo(() => {
     const cmd =
       dragWall && dragWall.offsetMm !== 0
-        ? moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm })
+        ? moveWall({ id: dragWall.id, offsetMm: dragWall.offsetMm, join: false })
         : dragNode
-          ? moveWallNode({ id: dragNode.id, x: dragNode.pos.x, y: dragNode.pos.y })
+          ? moveWallNode({ id: dragNode.id, x: dragNode.pos.x, y: dragNode.pos.y, join: false })
           : null;
     if (!cmd) return { project: model, ok: true };
     try {
@@ -594,6 +595,31 @@ export function Editor(props: {
    * Přichycení bodu. `chain` jsou dosud zadané body kreslení: poslední je kotva, předposlední
    * určuje směr předchozího úseku pro magnet na pravý úhel. Shift vynutí pravý úhel.
    */
+  /**
+   * Posun stěny tažením: krok 10 mm; dojede-li posunutý konec k cizímu uzlu (v toleranci),
+   * posun se dorovná přesně na něj, aby se konce při puštění napojily.
+   */
+  const snapWallOffset = (wallId: Id, along: number): number => {
+    const raw = Math.round(along / 10) * 10;
+    if (!settings.snapping) return raw;
+    const moves = planWallMove(model, wallId, along);
+    const mw = model.walls[wallId];
+    if (!moves || !mw) return raw;
+    const a = model.wallNodes[mw.startNode]!;
+    const b = model.wallNodes[mw.endNode]!;
+    const nrm = perpLeft(normalize({ x: b.x - a.x, y: b.y - a.y }));
+    const moved = new Set(moves.map((m) => m.nodeId));
+    let best: { d: number; offset: number } | null = null;
+    for (const m of moves)
+      for (const o of plan.nodes) {
+        if (moved.has(o.id)) continue;
+        const d = Math.hypot(o.x - m.x, o.y - m.y);
+        if (d <= tolMm && (!best || d < best.d))
+          best = { d, offset: along + (o.x - m.x) * nrm.x + (o.y - m.y) * nrm.y };
+      }
+    return best ? Math.round(best.offset) : raw;
+  };
+
   /** Posun uzlu: přichycení k uzlům a magnet na pravý úhel k sousedním rohům (Shift vynutí). */
   const snapNode = (nodeId: Id, local: Point, shift: boolean): SnapResult => {
     if (!settings.snapping) return { point: local, kind: 'none' };
@@ -1202,7 +1228,7 @@ export function Editor(props: {
                     const along =
                       (ptr.local.x - dragWall.start.x) * n.x +
                       (ptr.local.y - dragWall.start.y) * n.y;
-                    setDragWall({ ...dragWall, offsetMm: Math.round(along / 10) * 10 });
+                    setDragWall({ ...dragWall, offsetMm: snapWallOffset(w.id, along) });
                   }}
                   onDragEnd={(e) => {
                     e.target.position({ x: 0, y: 0 });
@@ -1696,7 +1722,8 @@ export function Editor(props: {
                 listening={false}
               />
             )}
-            {(tool === 'wall' || tool === 'room' || tool === 'opening') &&
+            {/* značka přichycení jen při kreslení */}
+            {((tool === 'wall' && wallDrawing) || tool === 'room') &&
               cursor &&
               snap &&
               snap.kind !== 'none' && (

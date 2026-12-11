@@ -465,6 +465,47 @@ test.describe('editor půdorysu', () => {
     await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
   });
 
+  test('roh puštěný na stěnu se napojí (T-styk); odtažený zpět před puštěním zůstane volný', async ({
+    page,
+  }) => {
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [4000, 0],
+      ],
+      false,
+    );
+    await drawPolyline(
+      page,
+      [
+        [2000, 2000],
+        [2000, 1000],
+      ],
+      false,
+    );
+    await selectMode(page);
+    const stats = page.getByTestId('plan-stats');
+    await expect(stats).toContainText('Stěny: 2');
+    const { screen } = await import('./helpers');
+    const from = await screen(page, 2000, 1000);
+    const onWall = await screen(page, 2000, 0);
+    const away = await screen(page, 2600, 600);
+    // přes stěnu a zase pryč: nic se nespojí
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(onWall.x, onWall.y, { steps: 6 });
+    await page.mouse.move(away.x, away.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(stats).toContainText('Stěny: 2');
+    // puštěný na stěně: stěna se rozdělí
+    await page.mouse.move(away.x, away.y);
+    await page.mouse.down();
+    await page.mouse.move(onWall.x, onWall.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(stats).toContainText('Stěny: 3');
+  });
+
   test('kurzor: ruka nad stěnou a rohem, jinde šipka', async ({ page }) => {
     await drawPolyline(
       page,

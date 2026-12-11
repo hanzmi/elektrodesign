@@ -17,6 +17,7 @@ import {
   addWalls,
   detectFloorRooms,
   joinWalls,
+  moveWall,
   moveWallNode,
   removeOpening,
   removeRoom,
@@ -129,6 +130,49 @@ describe('stěny', () => {
     expect(
       Object.values(s.p.walls).filter((w) => w.startNode === top.id || w.endNode === top.id),
     ).toHaveLength(2);
+  });
+
+  it('náhled tažení (join: false) uzly neslučuje; posun stěny ke konci jiné stěny je napojí', () => {
+    const s = setup();
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 4000, y: 0 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+      }),
+    );
+    s.run(
+      addWalls({
+        floorId: s.floorId,
+        points: [
+          { x: 4000, y: 100 },
+          { x: 4000, y: 3000 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+      }),
+    );
+    const end = Object.values(s.p.wallNodes).find((n) => n.x === 4000 && n.y === 0)!;
+    const preview = execute(
+      s.p,
+      moveWallNode({ id: end.id, x: 4000, y: 100, join: false }),
+      s.user,
+    );
+    expect(Object.keys(preview.state.wallNodes)).toHaveLength(4);
+    // vodorovnou stěnu posunout o 100 mm dolů: její konec dojede na začátek svislé
+    const top = Object.values(s.p.walls).find(
+      (w) => w.startNode === end.id || w.endNode === end.id,
+    )!;
+    const a = s.p.wallNodes[top.startNode]!;
+    const b = s.p.wallNodes[top.endNode]!;
+    // kladný posun = doleva od směru a→b; směr a→b je +x, doleva je −y v souřadnicích editoru
+    const sign = b.x > a.x ? -1 : 1;
+    s.run(moveWall({ id: top.id, offsetMm: sign * -100 }));
+    expect(Object.keys(s.p.wallNodes)).toHaveLength(3);
   });
 
   it('posun rohu na stěnu ji rozdělí (T-styk); roh na sousední roh vlastní stěny ji zruší', () => {

@@ -180,17 +180,20 @@ export const addWalls = defineCommand<AddWallsPayload>('wall.addPolyline', (d, p
   }
 });
 
-export const moveWallNode = defineCommand<{ id: Id; x: number; y: number }>(
-  'wallNode.move',
-  (d, { id, x, y }, ctx) => {
-    const n = d.wallNodes[id];
-    if (!n) throw new CommandError(`Uzel ${id} neexistuje.`);
-    n.x = x;
-    n.y = y;
-    touch(n, ctx);
-    joinAtNode(d, ctx, id);
-  },
-);
+export const moveWallNode = defineCommand<{
+  id: Id;
+  x: number;
+  y: number;
+  /** Napojit na uzel/stěnu v novém místě (výchozí ano; náhled tažení ne). */
+  join?: boolean;
+}>('wallNode.move', (d, { id, x, y, join = true }, ctx) => {
+  const n = d.wallNodes[id];
+  if (!n) throw new CommandError(`Uzel ${id} neexistuje.`);
+  n.x = x;
+  n.y = y;
+  touch(n, ctx);
+  if (join) joinAtNode(d, ctx, id);
+});
 
 /** Vzdálenost, pod kterou se uzel po posunu napojí na jiný uzel nebo stěnu (mm). */
 const JOIN_TOL_MM = 1;
@@ -275,57 +278,60 @@ export const removeWall = defineCommand<{ id: Id }>('wall.remove', (d, { id }) =
  * Posun stěny kolmo o `offsetMm` (viz planWallMove). Otvory na dotčených stěnách zůstanou
  * na svém místě v prostoru; když by se pak na zkrácenou stěnu nevešly, příkaz se odmítne.
  */
-export const moveWall = defineCommand<{ id: Id; offsetMm: number }>(
-  'wall.move',
-  (d, { id, offsetMm }, ctx) => {
-    wallOf(d, id);
-    const moves = planWallMove(d as Project, id, offsetMm)!;
-    const moved = new Set(moves.map((m) => m.nodeId));
-    const affected = Object.values(d.walls).filter(
-      (w) => moved.has(w.startNode) || moved.has(w.endNode),
-    );
-    const affectedIds = new Set(affected.map((w) => w.id));
-    // světové středy otvorů před posunem
-    const centers = Object.values(d.openings)
-      .filter((o) => affectedIds.has(o.wallId))
-      .map((o) => {
-        const w = d.walls[o.wallId]!;
-        const a = d.wallNodes[w.startNode]!;
-        const b = d.wallNodes[w.endNode]!;
-        return { o, c: lerp(a, b, o.offsetMm / distance(a, b)) };
-      });
-    // světové polohy prvků na dotčených stěnách před posunem
-    const anchored = anchorOwners(d).flatMap(({ placement: pl }) => {
-      if (pl.kind !== 'wall' || !affectedIds.has(pl.wallId)) return [];
-      const w = d.walls[pl.wallId]!;
-      const a = d.wallNodes[w.startNode]!;
-      const b = d.wallNodes[w.endNode]!;
-      return [{ pl, c: lerp(a, b, pl.offsetMm / distance(a, b)) }];
-    });
-    for (const m of moves) {
-      const n = d.wallNodes[m.nodeId]!;
-      n.x = m.x;
-      n.y = m.y;
-      touch(n, ctx);
-    }
-    for (const w of affected) touch(w, ctx);
-    for (const { o, c } of centers) {
+export const moveWall = defineCommand<{
+  id: Id;
+  offsetMm: number;
+  /** Napojit posunuté konce na uzel/stěnu v novém místě (výchozí ano; náhled tažení ne). */
+  join?: boolean;
+}>('wall.move', (d, { id, offsetMm, join = true }, ctx) => {
+  wallOf(d, id);
+  const moves = planWallMove(d as Project, id, offsetMm)!;
+  const moved = new Set(moves.map((m) => m.nodeId));
+  const affected = Object.values(d.walls).filter(
+    (w) => moved.has(w.startNode) || moved.has(w.endNode),
+  );
+  const affectedIds = new Set(affected.map((w) => w.id));
+  // světové středy otvorů před posunem
+  const centers = Object.values(d.openings)
+    .filter((o) => affectedIds.has(o.wallId))
+    .map((o) => {
       const w = d.walls[o.wallId]!;
       const a = d.wallNodes[w.startNode]!;
       const b = d.wallNodes[w.endNode]!;
-      const len = distance(a, b);
-      o.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
-    }
-    for (const { pl, c } of anchored) {
-      const w = d.walls[pl.wallId]!;
-      const a = d.wallNodes[w.startNode]!;
-      const b = d.wallNodes[w.endNode]!;
-      const len = distance(a, b);
-      pl.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
-    }
-    for (const { o } of centers) checkOpeningFits(d, o, o.id);
-  },
-);
+      return { o, c: lerp(a, b, o.offsetMm / distance(a, b)) };
+    });
+  // světové polohy prvků na dotčených stěnách před posunem
+  const anchored = anchorOwners(d).flatMap(({ placement: pl }) => {
+    if (pl.kind !== 'wall' || !affectedIds.has(pl.wallId)) return [];
+    const w = d.walls[pl.wallId]!;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    return [{ pl, c: lerp(a, b, pl.offsetMm / distance(a, b)) }];
+  });
+  for (const m of moves) {
+    const n = d.wallNodes[m.nodeId]!;
+    n.x = m.x;
+    n.y = m.y;
+    touch(n, ctx);
+  }
+  for (const w of affected) touch(w, ctx);
+  for (const { o, c } of centers) {
+    const w = d.walls[o.wallId]!;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    const len = distance(a, b);
+    o.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
+  }
+  for (const { pl, c } of anchored) {
+    const w = d.walls[pl.wallId]!;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    const len = distance(a, b);
+    pl.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
+  }
+  for (const { o } of centers) checkOpeningFits(d, o, o.id);
+  if (join) for (const nodeId of moved) if (d.wallNodes[nodeId]) joinAtNode(d, ctx, nodeId);
+});
 
 export const splitWall = defineCommand<{ id: Id; t: number }>('wall.split', (d, { id, t }, ctx) => {
   splitWallAt(d, ctx, id, t);
