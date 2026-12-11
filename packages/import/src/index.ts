@@ -18,6 +18,8 @@ export * from './profile/suggest';
 export * from './propose/walls';
 export * from './propose/openings';
 export * from './propose/import';
+export * from './panel/values';
+export * from './panel/parse';
 export * from './propose/plan';
 export * from './rooms/table';
 export * from './rooms/names';
