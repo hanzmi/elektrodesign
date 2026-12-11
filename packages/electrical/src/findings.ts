@@ -21,7 +21,7 @@ export interface FindingsOptions {
 }
 
 /** Pravidla z profilu, která kontroly používají, a jejich parametry. */
-const PROFILE_RULES: Record<string, string[]> = {
+export const PROFILE_RULES: Record<string, string[]> = {
   'RCD.SOCKETS': ['maxResidualCurrent_mA'],
   'CIRCUIT.MAX_OUTLETS_SOCKET': ['maxOutlets'],
   'CIRCUIT.MAX_OUTLETS_LIGHTING': ['maxOutlets'],
