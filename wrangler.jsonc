@@ -7,6 +7,11 @@
   "main": "./worker/index.ts",
   // repo, do kterého hlášení chyb zakládají issue; token je secret GITHUB_TOKEN (nastaví se v Cloudflare)
   "vars": { "GITHUB_REPO": "hanzmi/elektrodesign" },
+  // náhledy větví z Workers Builds (`npx wrangler preview`) vyžadují vlastní blok; secret GITHUB_TOKEN
+  // náhled nemá, takže /api/bug-report tam vrátí 503 not-configured a issue nezaloží
+  "previews": {
+    "vars": { "GITHUB_REPO": "hanzmi/elektrodesign" },
+  },
   "assets": {
     "directory": "./apps/web/dist",
     "binding": "ASSETS",
