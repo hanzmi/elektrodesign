@@ -70,6 +70,27 @@ describe('detekce místností', () => {
     expect(detectRooms(walls).rooms).toHaveLength(2);
   });
 
+  it('oddělené části velkého půdorysu zachovají místní T-styky i jejich pořadí', () => {
+    const makeSection = (i: number) => {
+      const x = (i % 8) * 9500 - 20_000;
+      const y = Math.floor(i / 8) * 6000 - 12_000;
+      return [
+        ...rect(x, y, 6000, 3000, 300),
+        // Konce příčky leží na líci obvodové stěny, nikoli na její ose.
+        wall(x + 2000, y + 150, x + 2000, y + 2850, 125),
+      ];
+    };
+    const sections = Array.from({ length: 32 }, (_, i) => makeSection(i));
+    const individual = sections.map((walls) => detectRooms(walls));
+    const expectedRooms = individual
+      .flatMap(({ rooms }) => rooms)
+      .sort((a, b) => b.areaM2 - a.areaM2);
+    const combined = detectRooms(sections.flat());
+    expect(combined.rooms).toHaveLength(64);
+    expect(combined.rooms).toEqual(expectedRooms);
+    expect(combined.outlines).toEqual(individual.flatMap(({ outlines }) => outlines));
+  });
+
   it('volně stojící stěna nic neuzavírá a plochu nemění', () => {
     const walls = [...rect(0, 0, 4000, 3000), wall(1000, 1000, 2000, 1000, 100)];
     const { rooms } = detectRooms(walls);
