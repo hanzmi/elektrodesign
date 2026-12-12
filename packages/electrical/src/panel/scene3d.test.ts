@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { addPanelDevice, createPanel } from '../connection-commands';
 import { movePanelDevice, updateEnclosure } from './commands';
 import { ILLUSTRATIVE_3D, MODULE_MM, panelScene, sectionX } from './scene3d';
+import type { PanelWiring, TerminalGroup } from './wiring';
 
 function setup() {
   const ids = createSeededIdGenerator(5);
@@ -143,5 +144,146 @@ describe('panelScene – 3D scéna rozvaděče (M7c)', () => {
   it('neznámý rozvaděč vyhodí chybu', () => {
     const s = setup();
     expect(() => panelScene(s.p, 'nope' as Id)).toThrow();
+  });
+});
+
+const group = (panelDeviceId: Id, label: string, conductors = ['L', 'N', 'PE']): TerminalGroup => ({
+  panelDeviceId,
+  channel: 1,
+  circuit: `RP/${label}`,
+  label,
+  cable: null,
+  conductors,
+  block: 'lnpe',
+  nBar: 'main',
+});
+
+function wiring(extra: Partial<PanelWiring>): PanelWiring {
+  return {
+    incoming: {
+      source: null,
+      conductors: ['L1', 'L2', 'L3', 'N', 'PE'],
+      penSplit: false,
+      met: false,
+    },
+    links: [],
+    blocks: { lnpe: 0, feedThrough: 0 },
+    nBars: [{ id: 'main', label: 'N', count: 0 }],
+    peCount: 0,
+    terminals: [],
+    outputs: [],
+    ...extra,
+  };
+}
+
+/** Každý úsek trasy je rovnoběžný s jednou osou (vodiče vedou pravoúhle). */
+function orthogonal(points: [number, number, number][]) {
+  return points.slice(1).every((q, i) => {
+    const p0 = points[i]!;
+    return [0, 1, 2].filter((k) => Math.abs(q[k]! - p0[k]!) > 1e-6).length <= 1;
+  });
+}
+
+describe('panelScene – vodiče ve 3D', () => {
+  function wired() {
+    const s = setup();
+    s.run(updateEnclosure({ panelId: s.panelId, rows: 2, modulesPerRow: 12 }));
+    const q = s.pd('mainSwitch', 'Q1', { poles: 3 });
+    const fi = s.pd('rcd', 'FI01', { poles: 4 });
+    const fa1 = s.pd('breaker', 'FA01', { rcdId: fi });
+    const fa2 = s.pd('breaker', 'FA02', { rcdId: fi });
+    const fa3 = s.pd('breaker', 'FA03', { poles: 1 });
+    s.run(movePanelDevice({ id: fa3, row: 1, index: 0 }));
+    const w = wiring({
+      links: [
+        { from: null, to: q, kind: 'wire' },
+        { from: q, to: fi, kind: 'wire' },
+        { from: q, to: fa3, kind: 'wire' },
+        { from: fi, to: fa1, kind: 'busbar' },
+        { from: fi, to: fa2, kind: 'busbar' },
+      ],
+      terminals: [group(fa1, 'FA01'), group(fa3, 'FA03')],
+    });
+    return { s, q, fi, fa1, fa2, fa3, w };
+  }
+
+  it('bez zapojení nejsou vodiče ani svorkovnice', () => {
+    const { s } = wired();
+    const sc = panelScene(s.p, s.panelId);
+    expect(sc.wires).toEqual([]);
+    expect(sc.terminals).toEqual([]);
+    expect(sc.busbars).toEqual([]);
+  });
+
+  it('svorkovnice nad řadami přístrojů zvětší odvozenou skříň', () => {
+    const { s, w } = wired();
+    const bare = panelScene(s.p, s.panelId);
+    const sc = panelScene(s.p, s.panelId, w);
+    expect(sc.terminalRails.length).toBeGreaterThanOrEqual(1);
+    expect(sc.enclosure.h).toBeCloseTo(bare.enclosure.h + sc.terminalRails.length * C.rowPitchMm);
+    // svorkovnice je nad horní řadou přístrojů
+    expect(sc.terminalRails[0]!.y).toBeGreaterThan(sc.rails[0]!.y);
+    // přívod (5 žil), PE, N a dvě skupiny po třech
+    const labels = [...new Set(sc.terminals.map((t) => t.group))];
+    expect(labels).toEqual(['incoming', 'PE', 'N', 'FA01', 'FA03']);
+    expect(sc.terminals.filter((t) => t.group === 'incoming').map((t) => t.conductor)).toEqual([
+      'L1',
+      'L2',
+      'L3',
+      'N',
+      'PE',
+    ]);
+  });
+
+  it('vodič mezi přístroji, z přívodu a vývod ke svorkám; propojka zvlášť', () => {
+    const { s, q, fi, fa1, fa3, w } = wired();
+    const sc = panelScene(s.p, s.panelId, w);
+    const kinds = sc.wires.map((x) => `${x.kind}:${x.from ?? 'in'}>${x.to}`);
+    expect(kinds).toEqual([
+      `incoming:in>${q}`,
+      `wire:${q}>${fi}`,
+      `wire:${q}>${fa3}`,
+      `output:${fa1}>FA01`,
+      `output:${fa3}>FA03`,
+    ]);
+    expect(sc.busbars).toHaveLength(1);
+    expect(sc.busbars[0]).toMatchObject({ from: fi, to: [fa1, expect.any(String)] });
+    for (const x of sc.wires) {
+      expect(x.points.length).toBeGreaterThanOrEqual(2);
+      expect(orthogonal(x.points), x.kind).toBe(true);
+    }
+  });
+
+  it('vodič začíná a končí na přístroji: vstup jističe dole, výstup vypínače dole', () => {
+    const { s, q, fa3, w } = wired();
+    const sc = panelScene(s.p, s.panelId, w);
+    const dq = sc.devices.find((d) => d.id === q)!;
+    const df = sc.devices.find((d) => d.id === fa3)!;
+    const wire = sc.wires.find((x) => x.from === q && x.to === fa3)!;
+    const [a, b] = [wire.points[0]!, wire.points.at(-1)!];
+    expect(a[1]).toBeCloseTo(dq.y); // spodní hrana vypínače
+    expect(a[0]).toBeGreaterThan(dq.x);
+    expect(a[0]).toBeLessThan(dq.x + dq.w);
+    expect(b[1]).toBeCloseTo(df.y); // jistič napájený zespodu
+    expect(b[0]).toBeGreaterThan(df.x);
+    expect(b[0]).toBeLessThan(df.x + df.w);
+    // trasa mezi řadami nevede skrz přístroje: svislé úseky jsou mimo pole nebo v portech
+    const out = sc.wires.find((x) => x.kind === 'output' && x.from === fa3)!;
+    const term = sc.terminals.find((t) => t.group === 'FA03' && t.conductor === 'L')!;
+    const end = out.points.at(-1)!;
+    expect(end[0]).toBeCloseTo(term.x + term.w / 2);
+    expect(end[1]).toBeCloseTo(term.y);
+  });
+
+  it('svorky se zalomí do dalších řad, když se nevejdou na šířku', () => {
+    const { s, fa1, w } = wired();
+    const many = Array.from({ length: 30 }, (_, i) => group(fa1, `FA01.${i + 1}`));
+    const sc = panelScene(s.p, s.panelId, { ...w, terminals: many });
+    expect(sc.terminalRails.length).toBeGreaterThan(1);
+    const field = sc.rails[0]!;
+    for (const t of sc.terminals) {
+      expect(t.x).toBeGreaterThanOrEqual(field.x - 1e-6);
+      expect(t.x + t.w).toBeLessThanOrEqual(field.x + field.length + 1e-6);
+    }
   });
 });
