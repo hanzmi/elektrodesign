@@ -25,7 +25,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PanelSub, useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
-import { CircuitTableView, PanelSchema, useCircuitRows } from './PanelDiagram';
+import { CircuitTableView, PanelFrontExports, PanelSchema, useCircuitRows } from './PanelDiagram';
 import { KIND_COLOR } from './panel-colors';
 
 const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits', '3d'];
@@ -256,6 +256,7 @@ export function PanelView() {
         )}
         {sub === 'front' && (
           <>
+            <PanelFrontExports panelId={panel.id} />
             <label className="check panel-wiring-toggle">
               <input
                 type="checkbox"

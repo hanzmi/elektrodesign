@@ -419,6 +419,7 @@ export interface FileActions {
   onSave: () => void;
   onBom: () => void;
   onSchemas: () => void;
+  onPanelDocs: () => void;
 }
 
 /**
@@ -527,6 +528,13 @@ export function Ribbon(props: { file: FileActions }) {
                 label={t('panelDrawing.exportAll')}
                 onClick={props.file.onSchemas}
                 testId="export-schemas"
+              />
+              <Big
+                icon={<DocumentPdfRegular />}
+                label={t('panelDocs.exportAll')}
+                hint={t('panelDocs.hint')}
+                onClick={props.file.onPanelDocs}
+                testId="export-panel-docs"
               />
               <Big
                 icon={<DocumentPdfRegular />}

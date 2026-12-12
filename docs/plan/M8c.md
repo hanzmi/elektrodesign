@@ -82,3 +82,15 @@ Mimo M8c:
 - **Q52:** Štítek má dva řádky: označení a zkrácený popis vývodu (když popis chybí, místnosti). Pásek je vysoký 12 mm.
 - **Q53:** Tabulka obvodů v PDF je na A4 na šířku. Na dalších listech pokračuje s opakovaným záhlavím.
 - **Q54:** Na Domů přibude „Dokumentace rozvaděčů“: jedno PDF, které pro každý rozvaděč obsahuje schéma, čelní pohled, tabulku obvodů a štítky.
+
+## Upřesnění při realizaci
+
+- **Čelní pohled:**
+  - V přístroji je svisle jeho označení a jištění (`FA01`, `B16`, chránič `40/0,03`).
+  - Popis vývodu se do čelního pohledu nevejde (v 1:5 má 1 TE na papíře 3,5 mm). Je na štítcích a v tabulce obvodů.
+  - Volné moduly jsou čárkovaně, nerozmístěné přístroje jsou vypsané pod nadpisem.
+  - Rozměry bez `dimensionsMm` jsou orientační, podle konstant z M7c.
+- **Štítky:**
+  - Řady bez přístrojů a volné moduly za posledním přístrojem se netisknou. Volné moduly mezi přístroji zůstávají jako prázdné buňky.
+  - Řada delší než 180 mm se rozdělí na rovnoměrné části na hranicích buněk.
+- **Tabulka obvodů:** XLSX i PDF mají stejné buňky (`circuitTableCells`). Délka je v metrech, v XLSX jako číslo.
