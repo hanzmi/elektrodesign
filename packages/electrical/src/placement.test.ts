@@ -1,3 +1,4 @@
+import { socketRow, type SocketRowOptions } from './socket-row';
 import { saveProtection, hitsZone } from '@ed/geometry';
 import { roomPlan, perimeterPath } from './room-plan';
 import { addRoom, addRoutePath, updateRoom, distance } from '@ed/geometry';
@@ -425,4 +426,42 @@ it('rozliší obrys, dotyk a průnik v omezené výšce', () => {
   };
   expect(hitsZone(triangle, { x: 900, y: 900 })).toBe(false);
   expect(hitsZone(triangle, { x: -100, y: 300 }, { x: 1300, y: 300 }, 400)).toBe(true);
+});
+
+it('řada zásuvek respektuje líc, výšku zóny, otvor a kraj stěny', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 1000, 200);
+  const opts = { spacing: 500, count: 1, height: 450, direction: 1 as const };
+  const row = (changes: Partial<SocketRowOptions> = {}) =>
+    socketRow(s.p, s.p.devices[id]!, { ...opts, ...changes });
+  expect(row().slots[0]).toMatchObject({
+    point: { x: 1500, y: 100 },
+    issue: null,
+    payload: { heightMm: 450, catalogCode: 'GEN-ZAS-1' },
+  });
+  expect(row({ direction: -1 }).slots[0]?.point.x).toBe(500);
+  expect(row({ count: 2 }).slots[1]?.issue).toBe('opening');
+  expect(row({ direction: -1, count: 2 }).slots[1]?.issue).toBe('corner');
+  expect(row({ direction: -1, count: 3 }).error).toBe('length');
+  expect(row({ count: 1.5 }).error).toBe('count');
+  expect(row({ spacing: 199 }).error).toBe('spacing');
+  expect(row({ height: 3000 }).error).toBe('height');
+  s.run(
+    saveProtection({
+      floorId: s.floorId,
+      name: 'Z',
+      shape: 'rect',
+      targets: ['socket'],
+      x: 1400,
+      y: 0,
+      widthMm: 200,
+      heightMm: 200,
+      fromMm: 400,
+      toMm: 600,
+    }),
+  );
+  expect(row().slots[0]?.issue).toBe('zone');
+  expect(row({ height: 350 }).slots[0]?.issue).toBeNull();
+  place(s, 'GEN-ZAS-1', 1500, 200);
+  expect(row({ height: 350 }).slots[0]?.issue).toBe('occupied');
 });

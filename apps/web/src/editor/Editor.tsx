@@ -187,6 +187,7 @@ export function Editor(props: {
     connectFor,
     updateSettings,
     setTool,
+    socketPreview,
     repeatDevice,
     equipmentKind,
     placingEquipment,
@@ -1962,6 +1963,26 @@ export function Editor(props: {
                   />
                 );
               })}
+            {socketPreview.map(({ point, issue }, i) => (
+              <Group key={i} x={point.x} y={point.y} listening={false}>
+                <Circle
+                  radius={px(12)}
+                  stroke="white"
+                  strokeWidth={px(2)}
+                  fill={issue ? '#bc2727' : '#087560'}
+                />
+                <Text
+                  x={-px(12)}
+                  y={-px(6)}
+                  width={px(24)}
+                  align="center"
+                  fontSize={px(12)}
+                  fontStyle="bold"
+                  fill="white"
+                  text={String(i + 1)}
+                />
+              </Group>
+            ))}
             {ghost?.map((g) => (
               <DeviceShape
                 key={g.device.id}

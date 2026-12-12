@@ -1,4 +1,26 @@
 {
+  "row": {
+    "title": "Řada zásuvek",
+    "count": "Počet nových zásuvek (1–50)",
+    "height": "Výška nových zásuvek (mm)",
+    "spacing": "Rozteč os (mm)",
+    "reverse": "Obrátit směr",
+    "insert": "Vložit řadu",
+    "preview": "Nové zásuvky {{count}} · délka řady {{length}} mm",
+    "note": "Výchozí zásuvka zůstane beze změny. Nové zásuvky budou bez zapojení. Odstupy jsou návrhové, soulad s ČSN ověřte samostatně.",
+    "error": {
+      "corner": "Na konci stěny nebo v navazující stěně.",
+      "wall": "Vyberte samostatnou zásuvku na stěně.",
+      "count": "Zadejte celé číslo od 1 do 50.",
+      "height": "Zadejte kladnou výšku v mezích stěny a podlaží.",
+      "spacing": "Pro samostatné zásuvky zadejte rozteč alespoň 200 mm.",
+      "length": "Řada přesahuje stěnu. Obraťte směr nebo zkraťte řadu.",
+      "opening": "Otvor nebo vzdálenost pod 100 mm od otvoru.",
+      "occupied": "Jiný prvek je blíže než 200 mm.",
+      "zone": "Střet s ochrannou zónou.",
+      "equipment": "Střet s vybavením."
+    }
+  },
   "deviceTools": {
     "repeat": "Vložit stejný typ",
     "hide": "Skrýt připojení",

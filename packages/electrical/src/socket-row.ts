@@ -1,0 +1,95 @@
+import type { Device, Project, Point } from '@ed/core';
+import {
+  projectOnSegment,
+  applies,
+  hitsZone,
+  distance,
+  resolveDevice,
+  resolvePlacement,
+  type PlaceDevicePayload,
+} from '@ed/geometry';
+
+export type SocketRowOptions = {
+  count: number;
+  spacing: number;
+  height: number;
+  direction: 1 | -1;
+};
+export interface SocketSlot {
+  point: Point;
+  payload: PlaceDevicePayload;
+  issue: 'corner' | 'opening' | 'zone' | 'occupied' | 'equipment' | null;
+}
+
+// Stejné návrhové odstupy jako u návrhu místnosti. Nejde o ověření ČSN.
+export function socketRow(p: Project, source: Device, o: SocketRowOptions) {
+  const pl = source.placement;
+  const slots: SocketSlot[] = [];
+  if (pl.kind !== 'wall' || source.mounting !== 'wall') return { slots, error: 'wall' };
+  const wall = p.walls[pl.wallId];
+  const floor = p.floors[source.floorId];
+  if (!wall || !floor || wall.floorId !== source.floorId) return { slots, error: 'wall' };
+  if (!Number.isInteger(o.count) || o.count < 1 || o.count > 50) return { slots, error: 'count' };
+  if (!Number.isFinite(o.spacing) || o.spacing < 200) return { slots, error: 'spacing' };
+  if (
+    !Number.isFinite(o.height) ||
+    o.height <= 0 ||
+    o.height > Math.min(floor.clearHeightMm, wall.heightMm)
+  )
+    return { slots, error: 'height' };
+  const length = distance(p.wallNodes[wall.startNode]!, p.wallNodes[wall.endNode]!);
+  const available = o.direction === 1 ? length - pl.offsetMm : pl.offsetMm;
+  if (o.spacing * o.count > available) return { slots, error: 'length' };
+  const existing = Object.values(p.devices)
+    .filter((d) => d.floorId === source.floorId)
+    .map((d) => resolveDevice(p, d)?.pose);
+  const zones = Object.values(p.protectionZones).filter(
+    (z) => z.floorId === source.floorId && applies(z, 'socket'),
+  );
+  const furniture = Object.values(p.equipment).filter((e) => e.floorId === source.floorId);
+  const neighbors = Object.values(p.walls).filter(
+    (w) => w.floorId === source.floorId && w.id !== wall.id,
+  );
+  const openings = Object.values(p.openings).filter((op) => op.wallId === pl.wallId);
+  for (let i = 1; i <= o.count; i++) {
+    const offsetMm = pl.offsetMm + i * o.spacing * o.direction;
+    const placement = { ...pl, offsetMm };
+    const point = resolvePlacement(p, placement)!;
+    const issue =
+      offsetMm <= 0 ||
+      offsetMm >= length ||
+      neighbors.some(
+        (w) =>
+          projectOnSegment(point, p.wallNodes[w.startNode]!, p.wallNodes[w.endNode]!).distance <=
+          w.thicknessMm / 2,
+      )
+        ? 'corner'
+        : openings.some((op) => Math.abs(op.offsetMm - offsetMm) < op.widthMm / 2 + 100)
+          ? 'opening'
+          : zones.some((z) => hitsZone(z, point, point, o.height))
+            ? 'zone'
+            : existing.some((at) => at && distance(at, point) < 200 - 1e-6)
+              ? 'occupied'
+              : furniture.some(
+                    (e) =>
+                      point.x >= e.x &&
+                      point.x <= e.x + e.widthMm &&
+                      point.y >= e.y &&
+                      point.y <= e.y + e.heightMm,
+                  )
+                ? 'equipment'
+                : null;
+    slots.push({
+      point,
+      issue,
+      payload: {
+        floorId: source.floorId,
+        catalogCode: source.catalogCode,
+        placement,
+        mounting: 'wall',
+        heightMm: o.height,
+      },
+    });
+  }
+  return { slots, error: null };
+}
