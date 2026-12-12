@@ -1,3 +1,4 @@
+import { equipmentClearances } from '@ed/geometry';
 import type { Equipment, Point, Project, Id } from '@ed/core';
 import { Circle, Group, Line, Text } from 'react-konva';
 import { useRef } from 'react';
@@ -148,33 +149,15 @@ export function Clearances({
   px: (n: number) => number;
 }) {
   const { x, y, widthMm: w, heightMm: h } = item;
-  const cx = x + w / 2,
-    cy = y + h / 2;
-  let left = -Infinity,
-    right = Infinity,
-    top = -Infinity,
-    bottom = Infinity;
-  for (const wall of Object.values(project.walls)) {
-    if (wall.floorId !== item.floorId) continue;
-    const a = project.wallNodes[wall.startNode],
-      b = project.wallNodes[wall.endNode];
-    if (!a || !b) continue;
-    const r = wall.thicknessMm / 2;
-    if (a.x === b.x && cy >= Math.min(a.y, b.y) && cy <= Math.max(a.y, b.y)) {
-      if (a.x + r <= x) left = Math.max(left, a.x + r);
-      if (a.x - r >= x + w) right = Math.min(right, a.x - r);
-    }
-    if (a.y === b.y && cx >= Math.min(a.x, b.x) && cx <= Math.max(a.x, b.x)) {
-      if (a.y + r <= y) top = Math.max(top, a.y + r);
-      if (a.y - r >= y + h) bottom = Math.min(bottom, a.y - r);
-    }
-  }
-  const spans = [
-    [left, cy, x, cy],
-    [x + w, cy, right, cy],
-    [cx, top, cx, y],
-    [cx, y + h, cx, bottom],
-  ] as const;
+  const { left, right, top, bottom, spans } = equipmentClearances(
+    item,
+    Object.values(project.walls).flatMap((wall) => {
+      if (wall.floorId !== item.floorId) return [];
+      const a = project.wallNodes[wall.startNode],
+        b = project.wallNodes[wall.endNode];
+      return a && b ? [{ a, b, thicknessMm: wall.thicknessMm }] : [];
+    }),
+  );
   return (
     <Group listening={!item.locked}>
       {spans.map(([a, b, c, d], i) => {

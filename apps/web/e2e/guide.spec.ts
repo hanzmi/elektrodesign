@@ -332,3 +332,50 @@ test('kóta posune vybavení i propojenou zónu jako jeden krok', async ({ page 
   await zone.getByRole('button', { name: 'Odpojit od vybavení' }).click();
   await expect(zone.getByLabel('X (mm)', { exact: true })).toHaveValue('350');
 });
+
+test('krátká příčka omezuje odstup i mimo střed postele', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('guide-draw').click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await drawPolyline(
+    page,
+    [
+      [700, 0],
+      [700, 900],
+    ],
+    false,
+  );
+  await page.keyboard.press('Escape');
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-bed').click();
+  await clickMm(page, 2000, 1500);
+
+  await clickMm(page, 2000, 1500);
+
+  await expect(page.getByRole('button', { name: /Zpět do katalogu/ })).toBeVisible();
+  const left = await screen(page, 1000, 700);
+  await page.mouse.click(left.x, left.y - 11);
+  const input = page.getByTestId('dimension-input');
+  await expect(input).toHaveValue('400');
+  await input.fill('0');
+  await input.press('Enter');
+  const x = page.getByTestId('equipment-item').getByLabel('X (mm)', { exact: true });
+  await expect(x).toHaveValue('800');
+  const right = await screen(page, 3150, 1500);
+  await page.mouse.click(right.x, right.y - 11);
+  await expect(input).toHaveValue('1500');
+  await input.fill('1600');
+  await input.press('Enter');
+  await expect(page.getByText(/Zadejte nezáporný odstup/)).toBeVisible();
+  await expect(x).toHaveValue('800');
+});

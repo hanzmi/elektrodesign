@@ -63,3 +63,60 @@ export function equipmentZone(e: Equipment, name: string, gap: number, linked = 
     shape: 'rect',
   });
 }
+
+/** Volný prostor pro posun podél osy. Dotyk hran nebrání posunu rovnoběžně se stěnou. */
+export function equipmentClearances(
+  box: Point & Pick<Equipment, 'widthMm' | 'heightMm'>,
+  walls: Iterable<{ a: Point; b: Point; thicknessMm: number }>,
+) {
+  const { x, y, widthMm: w, heightMm: h } = box;
+  const cx = x + w / 2,
+    cy = y + h / 2;
+  let left = -Infinity,
+    right = Infinity,
+    top = -Infinity,
+    bottom = Infinity;
+  let leftY = cy,
+    rightY = cy,
+    topX = cx,
+    bottomX = cx;
+  for (const { a, b, thicknessMm } of walls) {
+    const vertical = a.x === b.x;
+    if (vertical === (a.y === b.y)) continue;
+    const r = thicknessMm / 2;
+    const x0 = Math.min(a.x, b.x) - (vertical ? r : 0),
+      x1 = Math.max(a.x, b.x) + (vertical ? r : 0);
+    const y0 = Math.min(a.y, b.y) - (vertical ? 0 : r),
+      y1 = Math.max(a.y, b.y) + (vertical ? 0 : r);
+    // Kótu vedeme středem společného úseku hrany vybavení a líce nebo čela příčky.
+    if (y0 < y + h && y1 > y) {
+      const anchor = (Math.max(y, y0) + Math.min(y + h, y1)) / 2;
+      if (x1 <= x && x1 > left) {
+        left = x1;
+        leftY = anchor;
+      }
+      if (x0 >= x + w && x0 < right) {
+        right = x0;
+        rightY = anchor;
+      }
+    }
+    if (x0 < x + w && x1 > x) {
+      const anchor = (Math.max(x, x0) + Math.min(x + w, x1)) / 2;
+      if (y1 <= y && y1 > top) {
+        top = y1;
+        topX = anchor;
+      }
+      if (y0 >= y + h && y0 < bottom) {
+        bottom = y0;
+        bottomX = anchor;
+      }
+    }
+  }
+  const spans = [
+    [left, leftY, x, leftY],
+    [x + w, rightY, right, rightY],
+    [topX, top, topX, y],
+    [bottomX, y + h, bottomX, bottom],
+  ] as const;
+  return { left, right, top, bottom, spans };
+}

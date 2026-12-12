@@ -1,6 +1,12 @@
 import { addFloor, applyPatches, createProject, createSeededIdGenerator, execute } from '@ed/core';
 import { it, expect } from 'vitest';
-import { equipmentZone, saveEquipment, removeEquipment, footprint } from './equipment';
+import {
+  equipmentClearances,
+  equipmentZone,
+  saveEquipment,
+  removeEquipment,
+  footprint,
+} from './equipment';
 
 it('propojená zóna sleduje vybavení, po smazání zůstane a zpět obnoví vazbu', () => {
   const ids = createSeededIdGenerator(312);
@@ -36,4 +42,35 @@ it('propojená zóna sleduje vybavení, po smazání zůstane a zpět obnoví va
   expect(removed.state.protectionZones[a!.id]).toMatchObject({ x: 150, y: 250 });
   expect(removed.state.protectionZones[a!.id]?.link).toBeUndefined();
   expect(applyPatches(removed.state, removed.inversePatches)).toEqual(moved.state);
+});
+
+it('měří k bližší krátké příčce i mimo střed vybavení a respektuje čelo stěny', () => {
+  const box = { x: 1200, y: 500, widthMm: 1600, heightMm: 2000 };
+  const wall = (x: number, y: number, u: number, v: number) => ({
+    a: { x, y },
+    b: { x: u, y: v },
+    thicknessMm: 200,
+  });
+  const walls = [
+    wall(0, 0, 0, 3000),
+    wall(700, 900, 700, 0),
+    wall(3900, 2200, 3200, 2200),
+    wall(2700, 200, 3000, 200),
+    wall(1400, 2700, 1400, 3200),
+  ];
+  const result = equipmentClearances(box, walls);
+  expect(result.spans).toEqual([
+    [800, 700, 1200, 700],
+    [2800, 2200, 3200, 2200],
+    [2750, 300, 2750, 500],
+    [1400, 2500, 1400, 2700],
+  ]);
+  expect(equipmentClearances(box, walls.reverse())).toEqual(result);
+  expect(
+    equipmentClearances(box, [
+      wall(800, 0, 800, 500),
+      wall(0, 0, 200, 100),
+      wall(800, 700, 800, 700),
+    ]).left,
+  ).toBe(-Infinity);
 });
