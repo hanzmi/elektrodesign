@@ -14,6 +14,7 @@ import type { RulesProfile } from '@ed/rules';
 import { type CableSpec, cableSpecs } from './specs';
 import { type RoutingWeights, routingWeights } from './weights';
 import { type WallZoneBands, inVerticalZone, wallZoneBands } from './zones';
+import { categoryHeightMm } from '../placement';
 
 /**
  * Automatické vedení kabelů po trasách (SPEC Modul 4, M4 §3). Čisté funkce nad modelem: cesty
@@ -256,7 +257,7 @@ function endOf(p: Project, g: Graph, deviceId: Id, opts: RoutingOptions): End | 
   else if (d.mounting === 'floor') z = res.heightMm ?? 0;
   else {
     const cat = opts.itemOf(d.catalogCode)?.category;
-    z = res.heightMm ?? (cat ? (p.placementDefaults.heightsMm[cat] ?? null) : null);
+    z = res.heightMm ?? (cat ? categoryHeightMm(p, cat) : null);
   }
   let zoneOk = true;
   const wallId = res.pose.wallId;

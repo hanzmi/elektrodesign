@@ -23,8 +23,10 @@ import {
   setConnectionLocked,
 } from './connection-commands';
 import { circuitDevices, linkStatus, traceToPanel } from './connections';
+import { collectFindings } from './findings';
 import { groupAddressCsv } from './knx-export';
 import { busLineReport, proposeWiring, segmentUnits } from './proposal';
+import { cableTable } from './routing/table';
 import {
   setCircuitPhase,
   setGroupAddress,
@@ -464,5 +466,29 @@ describe('KNX: aktory, vazby, linie a adresy (M3b B8, B9)', () => {
     expect(lines[3]).toMatch(/^"Obývák – .+ – spínání","1\/0\/1","","","","DPST-1-1","Auto"$/);
     expect(lines.filter((l) => l.includes('DPST-1-8'))).toHaveLength(1);
     expect(lines.filter((l) => l.includes('DPST-3-7'))).toHaveLength(1);
+  });
+});
+
+describe('slaboproud mimo elektro automatiku (v2 S1 A6)', () => {
+  it('návrh zapojení, kabelová tabulka ani nálezy slaboproudé prvky nezahrnou', () => {
+    const s = build();
+    const lv = ['GEN-DZ-2', 'GEN-TV', 'GEN-AP', 'GEN-KAM', 'GEN-EZS-PIR', 'GEN-EZS-MK'].map(
+      (c, i) => s.place(c, [800 + i * 400, 100]),
+    );
+    const proposal = s.apply();
+    expect(Object.keys(s.p.connections).length).toBeGreaterThan(0);
+    for (const id of lv) {
+      expect(Object.values(s.p.connections).some((c) => c.deviceId === id)).toBe(false);
+      expect(proposal.changes.some((ch) => ch.kind === 'connect' && ch.deviceId === id)).toBe(
+        false,
+      );
+    }
+    const rows = cableTable(s.p, { itemOf, profile }).rows;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.some((r) => lv.includes(r.deviceId))).toBe(false);
+    const findings = collectFindings(s.p, { itemOf, profile });
+    expect(findings.some((f) => f.entity.kind === 'device' && lv.includes(f.entity.id as Id))).toBe(
+      false,
+    );
   });
 });

@@ -39,4 +39,13 @@ describe('značky prvků', () => {
     expect(symbolOf({ category: 'luminaire' } as never)).toBe('lightOutlet3');
     expect(symbolOf(null)).toBeNull();
   });
+
+  it('slaboproud: značky z @ed/lowvoltage podle kategorie i položky (v2 S1)', () => {
+    expect(symbolOf({ category: 'dataOutlet' } as never)).toBe('dataOutlet');
+    expect(symbolOf({ symbol: 'dataOutlet2', category: 'dataOutlet' })).toBe('dataOutlet2');
+    expect(symbolOf({ category: 'ezsDetector' } as never)).toBe('ezsPir');
+    const shapes = symbolShapes('tvOutlet', 2.6, false);
+    expect(shapes.some((x) => x.kind === 'text' && x.text === 'TV')).toBe(true);
+    expect(symbolDepthMm('tvOutlet', 2.6)).toBeGreaterThan(2);
+  });
 });
