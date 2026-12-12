@@ -356,7 +356,16 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         connectFor: null,
         pick: null,
       }),
-    setTool: (tool) => set({ tool, equipmentIds: [], placingEquipment: false, wallDrawing: false }),
+    setTool: (tool) =>
+      set({
+        tool,
+        equipmentIds: [],
+        placingEquipment: false,
+        wallDrawing: false,
+        ...(tool === 'equipment'
+          ? { selection: null, multi: [], connectFor: null, pick: null }
+          : {}),
+      }),
     setWallDrawing: (on) => set({ wallDrawing: on }),
     select: (selection) =>
       set({

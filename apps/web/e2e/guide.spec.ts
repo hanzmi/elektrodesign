@@ -515,3 +515,39 @@ test('vybavení se vloží jednou, opakování vyžaduje Ctrl a výběr nevklád
   await clickMm(page, 3200, 1000);
   await expect(items).toHaveCount(3);
 });
+
+test('Delete smaže jen vybrané vybavení, respektuje pole a skupinu obnoví jedním Ctrl+Z', async ({
+  page,
+}) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 1000, 1000);
+  await ctrlClickMm(page, 2100, 1000);
+  await ctrlClickMm(page, 3200, 1000);
+  await selectMode(page);
+  await clickMm(page, 1000, 1000);
+  const items = page.getByTestId('equipment-item');
+  const width = items.getByLabel('Šířka (mm)');
+  await width.focus();
+  await width.press('Delete');
+  await expect(width).toBeVisible();
+  await width.press('Escape');
+  await width.blur();
+  await page.keyboard.press('Delete');
+  await expect(items).toHaveCount(2);
+  await page.keyboard.press('Delete');
+  await expect(items).toHaveCount(2);
+  await page.keyboard.press('Control+z');
+  await expect(items).toHaveCount(3);
+  await clickMm(page, 1000, 1000);
+  await ctrlClickMm(page, 2100, 1000);
+  await expect(page.getByTestId('equipment-count')).toContainText('2');
+  await page.keyboard.press('Delete');
+  await expect(items).toHaveCount(1);
+  await items.locator('summary').click();
+  await expect(items.getByLabel('X (mm)', { exact: true })).toHaveValue('2900');
+  await page.keyboard.press('Control+z');
+  await expect(items).toHaveCount(3);
+});

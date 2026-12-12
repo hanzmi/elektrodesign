@@ -2,6 +2,7 @@ import { EquipmentCatalog } from './editor/EquipmentPanel';
 import { type Id, type Point, renameProject } from '@ed/core';
 import {
   removeDevice,
+  removeEquipment,
   removeOpening,
   removeRoom,
   removeRouteEdge,
@@ -141,7 +142,13 @@ export function App() {
   // klávesové zkratky ve stylu CAD
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest('input, select, textarea')) return;
+      if (
+        e.defaultPrevented ||
+        (e.target as HTMLElement | null)?.closest(
+          'input, select, textarea, [contenteditable], [role="textbox"]',
+        )
+      )
+        return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') {
         e.preventDefault();
@@ -156,6 +163,25 @@ export function App() {
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (k === 'delete' || k === 'backspace') {
+        if (
+          e.repeat ||
+          mainView !== 'plan' ||
+          proposalOpen ||
+          importOpen ||
+          document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')
+        )
+          return;
+        if (tool === 'equipment') {
+          if (!store.equipmentIds.length) return;
+          e.preventDefault();
+          run(() =>
+            store.batch(
+              store.equipmentIds.map((id) => removeEquipment({ id })),
+              'equipment.remove',
+            ),
+          );
+          return;
+        }
         if (multi.length > 0) {
           run(() =>
             store.batch(

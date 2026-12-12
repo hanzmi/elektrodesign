@@ -1364,10 +1364,12 @@ export function Editor(props: {
                   key={e.id}
                   x={movingGroup?.find((o) => o.id === e.id)?.x ?? e.x}
                   y={movingGroup?.find((o) => o.id === e.id)?.y ?? e.y}
-                  listening={tool === 'equipment'}
+                  listening={tool === 'equipment' || (selectable && !pick)}
                   draggable={tool === 'equipment' && !e.locked}
                   onClick={(ev) => {
                     ev.cancelBubble = true;
+                    if (ev.evt.button !== 0) return;
+                    if (selectable) setTool('equipment');
                     const toggle = ev.evt.ctrlKey || ev.evt.metaKey;
                     useProjectStore.setState({
                       placingEquipment: false,
