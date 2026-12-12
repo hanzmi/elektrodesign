@@ -16,6 +16,15 @@ export const CATALOG_CATEGORIES = [
   'knxSensor',
   'panel',
   'other',
+  // slaboproud (v2 S1)
+  'dataOutlet',
+  'tvOutlet',
+  'wifiAp',
+  'camera',
+  'ezsDetector',
+  'ezsContact',
+  'ezsKeypad',
+  'ezsSiren',
 ] as const;
 export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
 
@@ -26,7 +35,7 @@ export type Mounting = (typeof MOUNTINGS)[number];
 export const CIRCUIT_KINDS = ['socket', 'lighting', 'fixed', 'blind', 'threePhase'] as const;
 export type CircuitKind = (typeof CIRCUIT_KINDS)[number];
 
-export const PORT_TYPES = ['power', 'knx', 'signal'] as const;
+export const PORT_TYPES = ['power', 'knx', 'signal', 'data', 'coax', 'alarm'] as const;
 
 const nullableNumber = z.number().nullable();
 
@@ -78,6 +87,18 @@ export const catalogItemSchema = z.object({
       channels: z.number().int().positive().nullable(),
       /** Typ zařízení TP1-64 / TP1-256 (kontrola počtu v linii); null = neuvedeno. */
       tp1: z.enum(['64', '256']).nullable().default(null),
+    })
+    .nullable()
+    .default(null),
+  /** Slaboproud (v2 S1): porty, odběr PoE, sběrnice EZS; neznámé = null. */
+  lowVoltage: z
+    .object({
+      dataPorts: z.number().int().nonnegative().nullable(),
+      coaxPorts: z.number().int().nonnegative().nullable(),
+      /** Odběr z PoE, W (kamera, AP). */
+      poeW: nullableNumber,
+      /** Prvek EZS na sběrnici ústředny (true) nebo na smyčce / vstupu (false). */
+      ezsBus: z.boolean().nullable(),
     })
     .nullable()
     .default(null),

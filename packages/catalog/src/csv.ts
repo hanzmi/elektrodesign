@@ -93,6 +93,10 @@ type Field =
   | 'busCurrentMa'
   | 'channels'
   | 'tp1'
+  | 'dataPorts'
+  | 'coaxPorts'
+  | 'poeW'
+  | 'ezsBus'
   | 'defaultCable'
   | 'datasheetUrl';
 
@@ -117,6 +121,10 @@ const HEADERS: Record<Field, string[]> = {
   busCurrentMa: ['buscurrentma', 'odběr knx', 'odber knx', 'odběr ma'],
   channels: ['channels', 'kanály', 'kanaly'],
   tp1: ['tp1', 'typ tp1', 'tp1 typ'],
+  dataPorts: ['dataports', 'datové porty', 'datove porty', 'rj45'],
+  coaxPorts: ['coaxports', 'koaxiální porty', 'koaxialni porty', 'koax'],
+  poeW: ['poew', 'poe', 'odběr poe', 'odber poe', 'poe w'],
+  ezsBus: ['ezsbus', 'sběrnice ezs', 'sbernice ezs'],
   defaultCable: ['defaultcable', 'kabel', 'výchozí kabel'],
   datasheetUrl: ['datasheeturl', 'datasheet', 'katalogový list'],
 };
@@ -135,6 +143,16 @@ const CATEGORY_ALIASES: Record<string, (typeof CATALOG_CATEGORIES)[number]> = {
   'senzor knx': 'knxSensor',
   rozvaděč: 'panel',
   ostatní: 'other',
+  'datová zásuvka': 'dataOutlet',
+  'tv zásuvka': 'tvOutlet',
+  'wi-fi ap': 'wifiAp',
+  'přístupový bod': 'wifiAp',
+  kamera: 'camera',
+  'ezs detektor': 'ezsDetector',
+  'pohybové čidlo ezs': 'ezsDetector',
+  'magnetický kontakt': 'ezsContact',
+  'klávesnice ezs': 'ezsKeypad',
+  siréna: 'ezsSiren',
 };
 const MOUNTING_ALIASES: Record<string, (typeof MOUNTINGS)[number]> = {
   stěna: 'wall',
@@ -229,6 +247,11 @@ export function importCatalogCsv(text: string): CsvImportResult {
       const defaultCable = text('defaultCable');
       const hasElectrical = electricalFields.some((f) => get(f) !== '');
       const hasKnx = knxFields.some((f) => get(f) !== '');
+      const lvFields: Field[] = ['dataPorts', 'coaxPorts', 'poeW', 'ezsBus'];
+      const hasLv = lvFields.some((f) => get(f) !== '');
+      const dataPorts = read('dataPorts', num);
+      const coaxPorts = read('coaxPorts', num);
+      const ezsBus = read('ezsBus', bool);
       const input: CatalogItemInput = {
         code: get('code'),
         category: read('category', (v) => oneOf(v, CATALOG_CATEGORIES, CATEGORY_ALIASES)),
@@ -262,6 +285,7 @@ export function importCatalogCsv(text: string): CsvImportResult {
               }),
             }
           : null,
+        lowVoltage: hasLv ? { dataPorts, coaxPorts, poeW: read('poeW', num), ezsBus } : null,
         ports: [
           ...(hasElectrical
             ? [
@@ -273,6 +297,17 @@ export function importCatalogCsv(text: string): CsvImportResult {
               ]
             : []),
           ...(hasKnx ? [{ type: 'knx' as const, cores: null, cableTypes: [] }] : []),
+          ...Array.from({ length: dataPorts ?? 0 }, () => ({
+            type: 'data' as const,
+            cores: null,
+            cableTypes: [],
+          })),
+          ...Array.from({ length: coaxPorts ?? 0 }, () => ({
+            type: 'coax' as const,
+            cores: null,
+            cableTypes: [],
+          })),
+          ...(ezsBus !== null ? [{ type: 'alarm' as const, cores: null, cableTypes: [] }] : []),
         ],
         defaultCable,
         datasheetUrl: text('datasheetUrl'),
