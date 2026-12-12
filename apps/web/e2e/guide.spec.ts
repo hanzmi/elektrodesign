@@ -407,3 +407,30 @@ test('přetažení na jiný kus zvýrazní kolizi a vrátí vybavení bez kroku 
   await expect(page.getByTestId('equipment-item')).toHaveCount(1);
   await expect(page.getByTestId('equipment-item')).toContainText('Sprcha');
 });
+
+test('přesun zarovná středy vybavení a Shift zachová volnou polohu', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-shower').click();
+  await clickMm(page, 3000, 1500);
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 1000, 800);
+  const from = await screen(page, 1000, 800),
+    to = await screen(page, 1200, 1540);
+  const move = async () => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await page.mouse.up();
+  };
+  await move();
+  const input = page.getByTestId('equipment-item').getByLabel('Y (mm)', { exact: true });
+  await expect(input).toHaveValue('1275');
+  await page.keyboard.press('Control+z');
+  await expect(input).toHaveValue('575');
+  await page.keyboard.down('Shift');
+  await move();
+  await page.keyboard.up('Shift');
+  await expect(input).toHaveValue('1315');
+});

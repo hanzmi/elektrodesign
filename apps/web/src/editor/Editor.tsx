@@ -23,6 +23,7 @@ import {
   vertices,
   bbox,
   footprint,
+  alignEquipment,
   equipmentCollisions,
   saveEquipment,
   saveProtection,
@@ -352,6 +353,7 @@ export function Editor(props: {
   }, [tool, floorId, zoneShape]);
 
   const tolMm = SNAP_PX / view.scale;
+  const [guides, setGuides] = useState<number[][]>([]);
   const [movingItem, setMovingItem] = useState<Equipment | null>(null);
   const collision =
     tool === 'equipment' && movingItem && movingItem.floorId === floorId
@@ -361,7 +363,7 @@ export function Editor(props: {
   function alignBox(box: Point & Pick<Equipment, 'widthMm' | 'heightMm'>, shift: boolean) {
     return settings.snapping && !shift
       ? alignEdges(box, project, floorId, Math.min(150, tolMm))
-      : { x: box.x, y: box.y };
+      : { x: box.x, y: box.y, lockX: false, lockY: false };
   }
   function equipmentCenter(pt: Point, shift: boolean) {
     const box = footprint(equipmentKind, pt);
@@ -1363,11 +1365,23 @@ export function Editor(props: {
                       { ...e, x: Math.round(ev.target.x()), y: Math.round(ev.target.y()) },
                       ev.evt.shiftKey,
                     );
-                    ev.target.position(pos);
-                    setMovingItem({ ...e, ...pos });
+                    const aligned =
+                      settings.snapping && !ev.evt.shiftKey
+                        ? alignEquipment(
+                            project,
+                            { ...e, x: pos.x, y: pos.y },
+                            Math.min(100, tolMm * 0.7),
+                            pos,
+                          )
+                        : { x: pos.x, y: pos.y, guides: [] };
+                    const { x, y } = aligned;
+                    ev.target.position({ x, y });
+                    setGuides(aligned.guides);
+                    setMovingItem({ ...e, x, y });
                   }}
                   onDragEnd={(ev) => {
                     setMovingItem(null);
+                    setGuides([]);
                     ev.cancelBubble = true;
                     const next = { ...e, ...ev.target.position() };
                     if (equipmentCollisions(project, next).blocked) {
@@ -2122,6 +2136,31 @@ export function Editor(props: {
                   px={px}
                 />
               )}
+            {movingItem &&
+              collision &&
+              !collision.blocked &&
+              guides.map((points, i) => (
+                <Group key={i} listening={false}>
+                  <Line points={points} stroke="#ffffff" strokeWidth={px(3)} opacity={0.85} />
+                  <Line
+                    points={points}
+                    stroke="#8b28ba"
+                    strokeWidth={px(1.6)}
+                    dash={[px(6), px(3)]}
+                  />
+                  {[0, 2].map((j) => (
+                    <Circle
+                      key={j}
+                      x={points[j]!}
+                      y={points[j + 1]!}
+                      radius={px(3)}
+                      fill="#8b28ba"
+                      stroke="white"
+                      strokeWidth={px(1)}
+                    />
+                  ))}
+                </Group>
+              ))}
             {movingItem && collision?.blocked && (
               <Group listening={false}>
                 {collision.walls.map((wall) => (

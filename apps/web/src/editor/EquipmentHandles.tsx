@@ -29,6 +29,8 @@ export function alignEdges(
     }
   }
   return {
+    lockX: Math.abs(dx) <= tolerance,
+    lockY: Math.abs(dy) <= tolerance,
     x: x + (Math.abs(dx) <= tolerance ? dx : 0),
     y: y + (Math.abs(dy) <= tolerance ? dy : 0),
   };

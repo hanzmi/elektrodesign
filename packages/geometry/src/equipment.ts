@@ -174,3 +174,64 @@ export function equipmentCollisions(project: Project, item: Equipment) {
   }
   return { equipment, walls, blocked: equipment.length + walls.length > 0 };
 }
+
+/** Při tažení přichytí hrany k hranám a středy ke středům. Líc stěny má přednost. */
+export function alignEquipment(
+  project: Project,
+  item: Equipment,
+  tolerance: number,
+  wall: { lockX: boolean; lockY: boolean },
+) {
+  const others = Object.values(project.equipment).filter(
+    (e) => e.floorId === item.floorId && e.id !== item.id,
+  );
+  function nearest(axis: 'x' | 'y', locked: boolean) {
+    const size = axis === 'x' ? 'widthMm' : 'heightMm';
+    const cross = axis === 'x' ? 'y' : 'x';
+    let best: { delta: number; at: number; other: Equipment; distance: number } | undefined;
+    for (const other of others) {
+      const distance = Math.abs(item[cross] - other[cross]);
+      for (const [from, to] of [
+        [0, 0],
+        [1, 1],
+        [0.5, 0.5],
+        [1, 0],
+        [0, 1],
+      ] as const) {
+        const at = other[axis] + other[size] * to;
+        const delta = at - (item[axis] + item[size] * from);
+        if (Math.abs(delta) > (locked ? 0 : tolerance)) continue;
+        if (
+          !best ||
+          Math.abs(delta) < Math.abs(best.delta) ||
+          (Math.abs(delta) === Math.abs(best.delta) && distance < best.distance)
+        ) {
+          best = { delta, at, other, distance };
+        }
+      }
+    }
+    return best;
+  }
+  const gx = nearest('x', wall.lockX),
+    gy = nearest('y', wall.lockY);
+  const x = item.x + (gx?.delta ?? 0),
+    y = item.y + (gy?.delta ?? 0);
+  const guides: number[][] = [];
+  if ((x !== item.x || y !== item.y) && equipmentCollisions(project, { ...item, x, y }).blocked)
+    return { x: item.x, y: item.y, guides };
+  if (gx)
+    guides.push([
+      gx.at,
+      Math.min(y, gx.other.y),
+      gx.at,
+      Math.max(y + item.heightMm, gx.other.y + gx.other.heightMm),
+    ]);
+  if (gy)
+    guides.push([
+      Math.min(x, gy.other.x),
+      gy.at,
+      Math.max(x + item.widthMm, gy.other.x + gy.other.widthMm),
+      gy.at,
+    ]);
+  return { x, y, guides };
+}

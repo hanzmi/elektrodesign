@@ -3,6 +3,7 @@ import { addFloor, applyPatches, createProject, createSeededIdGenerator, execute
 import { it, expect } from 'vitest';
 import {
   equipmentClearances,
+  alignEquipment,
   equipmentCollisions,
   equipmentZone,
   saveEquipment,
@@ -118,4 +119,37 @@ it('rozliší dotyk, přesah, jiné podlaží a šikmou stěnu včetně její tl
   const neighbor = { ...e, id: ids.next(), x: e.x + 900 };
   expect(equipmentCollisions(p, neighbor).blocked).toBe(false);
   expect(equipmentCollisions(p, { ...neighbor, x: neighbor.x - 1 }).equipment).toEqual([e]);
+});
+
+it('zarovná středy i sousední hrany a respektuje stěnu, podlaží a kolize', () => {
+  const ids = createSeededIdGenerator(83);
+  const project = createProject({ name: 'Test' }, ids);
+  const ref = {
+    id: ids.next(),
+    floorId: ids.next(),
+    origin: 'manual' as const,
+    locked: false,
+    ...footprint('shower', { x: 3000, y: 1500 }),
+  };
+  const moving = { ...ref, id: ids.next(), ...footprint('basin', { x: 1940, y: 1540 }) };
+  const p = { ...project, equipment: { [ref.id]: ref, [moving.id]: moving } };
+  const free = { lockX: false, lockY: false };
+  expect(alignEquipment(p, moving, 50, free)).toEqual({
+    x: 1640,
+    y: 1275,
+    guides: [[1640, 1500, 3450, 1500]],
+  });
+  expect(alignEquipment(p, moving, 50, { ...free, lockY: true }).guides).toEqual([]);
+  expect(alignEquipment(p, { ...moving, x: 1960 }, 50, free)).toMatchObject({ x: 1950, y: 1275 });
+  expect(alignEquipment(p, { ...moving, floorId: ids.next() }, 50, free).guides).toEqual([]);
+  const blocker = { ...ref, id: ids.next(), x: 1500, y: 390 };
+  expect(
+    alignEquipment({ ...p, equipment: { ...p.equipment, [blocker.id]: blocker } }, moving, 50, free)
+      .y,
+  ).toBe(1290);
+  expect(alignEquipment(p, { ...moving, x: 2700 }, 50, free)).toEqual({
+    x: 2700,
+    y: 1315,
+    guides: [],
+  });
 });

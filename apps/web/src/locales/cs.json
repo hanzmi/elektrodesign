@@ -1208,7 +1208,7 @@
     "detach": "Odpojit od vybavení",
     "linked": "Propojeno s vybavením",
     "invalidDistance": "Zadejte nezáporný odstup, který se vejde mezi stěny.",
-    "handles": "Kliknutím na podtrženou kótu upravíte odstup od stěny v mm. Tažením za roh změníte velikost. Modrým kolečkem otočíte po 90°. Při přesunu podržte Shift pro vypnutí přichycení ke stěně.",
+    "handles": "Kliknutím na podtrženou kótu upravíte odstup od stěny v mm. Tažením za roh změníte velikost. Modrým kolečkem otočíte po 90°. Fialové čáry při přesunu ukazují zarovnání hran nebo středů vybavení. Přichycení vypnete podržením Shift.",
     "catalog": "Zpět do katalogu",
     "all": "Vše",
     "bathroom": "Koupelna",
