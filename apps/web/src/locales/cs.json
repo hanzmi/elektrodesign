@@ -1,4 +1,9 @@
 {
+  "deviceTools": {
+    "repeat": "Vložit stejný typ",
+    "hide": "Skrýt připojení",
+    "hint": "Klikněte na místo pro nový prvek bez zapojení. Esc zruší vložení."
+  },
   "protect": {
     "name": "Název zóny",
     "x": "X (mm)",

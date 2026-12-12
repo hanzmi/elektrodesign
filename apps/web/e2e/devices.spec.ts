@@ -221,3 +221,28 @@ test.describe('prvky z katalogu (M2)', () => {
     expect(bytes.includes(Buffer.from('xl/worksheets/sheet1.xml'))).toBe(true);
   });
 });
+
+test('nabídka elektroprvku vloží stejný typ jednou a smaže cílový prvek', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await selectMode(page);
+  const at = await screen(page, 1000, 200);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  const menu = page.getByTestId('device-menu');
+  await menu.getByRole('button', { name: 'Vložit stejný typ' }).click();
+  await expect(page.getByTestId('device-repeat')).toBeVisible();
+  await clickMm(page, 2400, 300);
+  await expect(stats(page)).toContainText('Prvky: 2');
+  await expect(page.getByTestId('device-repeat')).toHaveCount(0);
+  await clickMm(page, 3400, 300);
+  await expect(stats(page)).toContainText('Prvky: 2');
+  await clickMm(page, 2400, 200);
+  const bar = page.getByTestId('device-toolbar');
+  await bar.getByRole('button', { name: 'Skrýt připojení' }).click();
+  await bar.getByRole('button', { name: 'Smazat' }).click();
+  await expect(stats(page)).toContainText('Prvky: 1');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 2');
+});

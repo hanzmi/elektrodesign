@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  LinkRegular,
+  ZoomInRegular,
   CopyRegular,
   DeleteRegular,
   SquareMultipleRegular,
@@ -17,7 +19,9 @@ export function EquipmentTools({
   height,
   menu,
   close,
+  device,
 }: {
+  device?: { single: boolean; canRepeat: boolean; connected: boolean; run: (key: string) => void };
   points: Point[];
   width: number;
   height: number;
@@ -48,15 +52,32 @@ export function EquipmentTools({
       window.removeEventListener('wheel', outside, true);
     };
   }, [menu, close]);
-  const commands = [
-    { key: 'rotate', label: t('equipment.rotate'), icon: ArrowRotateClockwiseRegular },
-    { key: 'c', label: t('equipment.copy'), icon: CopyRegular },
-    { key: 'v', label: t('equipment.paste'), icon: ClipboardPasteRegular },
-    { key: 'd', label: t('equipment.duplicate'), icon: SquareMultipleRegular },
-    { key: 'delete', label: t('action.delete'), icon: DeleteRegular },
-  ].filter(
-    (cmd) => (cmd.key !== 'rotate' || equipmentIds.length === 1) && (cmd.key !== 'v' || menu),
-  );
+  const commands = device
+    ? [
+        ...(device.single && device.canRepeat
+          ? [{ key: 'repeat', label: t('deviceTools.repeat'), icon: CopyRegular }]
+          : []),
+        ...(device.single
+          ? [
+              {
+                key: 'connect',
+                label: t(device.connected ? 'deviceTools.hide' : 'link.open'),
+                icon: LinkRegular,
+              },
+            ]
+          : []),
+        { key: 'zoom', label: t('protect.show'), icon: ZoomInRegular },
+        { key: 'delete', label: t('action.delete'), icon: DeleteRegular },
+      ]
+    : [
+        { key: 'rotate', label: t('equipment.rotate'), icon: ArrowRotateClockwiseRegular },
+        { key: 'c', label: t('equipment.copy'), icon: CopyRegular },
+        { key: 'v', label: t('equipment.paste'), icon: ClipboardPasteRegular },
+        { key: 'd', label: t('equipment.duplicate'), icon: SquareMultipleRegular },
+        { key: 'delete', label: t('action.delete'), icon: DeleteRegular },
+      ].filter(
+        (cmd) => (cmd.key !== 'rotate' || equipmentIds.length === 1) && (cmd.key !== 'v' || menu),
+      );
   const xs = points.map((p) => p.x),
     ys = points.map((p) => p.y);
   const left = Math.min(...xs),
@@ -73,8 +94,8 @@ export function EquipmentTools({
       ref={ref}
       className={'equipment-tools' + (menu ? ' context' : '')}
       role={menu ? 'group' : 'toolbar'}
-      aria-label={t('tool.equipment')}
-      data-testid={menu ? 'equipment-menu' : 'equipment-toolbar'}
+      aria-label={t(device ? 'tool.device' : 'tool.equipment')}
+      data-testid={(device ? 'device' : 'equipment') + (menu ? '-menu' : '-toolbar')}
       style={{
         left: Math.max(5, Math.min(x, width - w - 5)),
         top: Math.max(5, Math.min(y, height - h - 5)),
@@ -89,7 +110,8 @@ export function EquipmentTools({
           disabled={key === 'v' && !equipmentClipboard}
           onClick={() => {
             close();
-            equipmentAction(key);
+            if (device) device.run(key);
+            else equipmentAction(key);
           }}
         >
           <Icon fontSize={19} />

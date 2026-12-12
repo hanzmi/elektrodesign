@@ -104,6 +104,7 @@ interface ProjectStore {
    * nových stěn po volbě typu stěny v ribbonu.
    */
   equipmentIds: Id[];
+  repeatDevice: boolean;
   placingEquipment: boolean;
   equipmentClipboard: EquipmentClipboard | null;
   equipmentKind: EquipmentType;
@@ -243,6 +244,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     assets: {},
     tool: 'select',
     equipmentIds: [],
+    repeatDevice: false,
     placingEquipment: false,
     equipmentClipboard: null,
     equipmentKind: 'bath',
@@ -331,6 +333,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         panelSelection: null,
         assets,
         equipmentIds: [],
+        repeatDevice: false,
         placingEquipment: false,
         equipmentClipboard: null,
         selection: null,
@@ -350,6 +353,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       set({
         floorId: id,
         equipmentIds: [],
+        repeatDevice: false,
         placingEquipment: false,
         selection: null,
         multi: [],
@@ -360,6 +364,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       set({
         tool,
         equipmentIds: [],
+        repeatDevice: false,
         placingEquipment: false,
         wallDrawing: false,
         ...(tool === 'equipment'

@@ -39,6 +39,7 @@ import {
   joinFrame,
   lerp,
   moveAssembly,
+  removeDevice,
   moveDevice,
   moveWall,
   moveWallNode,
@@ -185,6 +186,7 @@ export function Editor(props: {
     connectFor,
     updateSettings,
     setTool,
+    repeatDevice,
     equipmentKind,
     placingEquipment,
     equipmentIds,
@@ -382,6 +384,11 @@ export function Editor(props: {
   const tolMm = SNAP_PX / view.scale;
   const [guides, setGuides] = useState<number[][]>([]);
   const [movingItem, setMovingItem] = useState<Equipment | null>(null);
+  const [deviceMenu, setDeviceMenu] = useState<Point | null>(null);
+  useEffect(() => {
+    setDeviceMenu(null);
+    showGhost(null);
+  }, [tool, floorId]);
   const [equipmentMenu, setEquipmentMenu] = useState<Point | null>(null);
   useEffect(() => {
     if (tool !== 'equipment') setEquipmentMenu(null);
@@ -1020,7 +1027,7 @@ export function Editor(props: {
     setSnap(s);
     setCursor(tool === 'equipment' ? equipmentCenter(s.point, e?.evt.shiftKey ?? false) : s.point);
     if (tool === 'device' && floorId) {
-      showGhost(ghostAt(ptr.local, settings.deviceCode, e?.evt.altKey ?? false));
+      showGhost(ghostAt(ptr.local, settings.deviceCode, repeatDevice || (e?.evt.altKey ?? false)));
     } else if (ghost) setGhost(null);
   };
 
@@ -1216,6 +1223,15 @@ export function Editor(props: {
       case 'device':
         // při výběru cíle pro „Připojit k“ klik vedle nic nevkládá
         if (pick) return;
+        if (repeatDevice) {
+          const before = useProjectStore.getState().project;
+          placeAt(ptr.local, settings.deviceCode, true);
+          if (useProjectStore.getState().project !== before) {
+            setTool('select');
+            showGhost(null);
+          }
+          return;
+        }
         placeAt(ptr.local, settings.deviceCode, e.evt.altKey);
         return;
       case 'route': {
@@ -1289,6 +1305,41 @@ export function Editor(props: {
     !!connectFor &&
     deviceViews.some((x) => x.device.id === connectFor);
 
+  const selectedViews =
+    (tool === 'select' || tool === 'device') && !pick && !repeatDevice
+      ? deviceViews.filter((v) =>
+          multi.length
+            ? multi.includes(v.device.id)
+            : selection?.kind === 'device' && selection.id === v.device.id,
+        )
+      : [];
+  const single = selectedViews.length === 1 ? selectedViews[0] : undefined;
+  function deviceCommand(key: string) {
+    const store = useProjectStore.getState();
+    if (key === 'delete') {
+      batch(
+        selectedViews.map((v) => removeDevice({ id: v.device.id })),
+        'device.remove',
+      );
+      return;
+    }
+    if (key === 'zoom') {
+      store.setConnectFor(null);
+      store.requestFocus(selectedViews.map((v) => v.pose));
+      return;
+    }
+    if (!single) return;
+    if (key === 'connect') {
+      store.setConnectFor(connectFor === single.device.id ? null : single.device.id);
+      return;
+    }
+    if (key === 'repeat') {
+      select(null);
+      setTool('device');
+      updateSettings({ deviceCode: single.device.catalogCode });
+      useProjectStore.setState({ repeatDevice: true, commandError: null });
+    }
+  }
   const status = `${t('plan.stats', {
     walls: plan.walls.length,
     openings: plan.openings.length,
@@ -1835,6 +1886,22 @@ export function Editor(props: {
                 return (
                   <DeviceShape
                     key={v.device.id}
+                    {...(picks('device') && !pick && !repeatDevice
+                      ? {
+                          context: (ev: Konva.KonvaEventObject<MouseEvent>) => {
+                            ev.cancelBubble = true;
+                            ev.evt.preventDefault();
+                            if (!multi.includes(v.device.id))
+                              select({ kind: 'device', id: v.device.id });
+                            useProjectStore.getState().setConnectFor(null);
+                            const rect = rootRef.current!.getBoundingClientRect();
+                            setDeviceMenu({
+                              x: ev.evt.clientX - rect.left,
+                              y: ev.evt.clientY - rect.top,
+                            });
+                          },
+                        }
+                      : {})}
                     view={v}
                     selected={sel}
                     px={px}
@@ -1847,7 +1914,11 @@ export function Editor(props: {
                     }
                     draggable={picks('device') && !v.device.locked}
                     onClick={(e) => {
-                      if (!picks('device')) return;
+                      if (!picks('device') || e.evt.button !== 0) return;
+                      if (repeatDevice) {
+                        e.cancelBubble = true;
+                        return;
+                      }
                       if (pick) {
                         // výběr cíle pro „Připojit k“ / ovládání – i se zapnutým nástrojem Prvek
                         e.cancelBubble = true;
@@ -2351,6 +2422,30 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
+      {repeatDevice && tool === 'device' && (
+        <div className="pick-banner" data-testid="device-repeat">
+          {t('deviceTools.hint')}
+          <button onClick={() => setTool('select')}>{t('link.cancel')}</button>
+        </div>
+      )}
+      {selectedViews.length > 0 && !editDim && (
+        <EquipmentTools
+          width={showPopover ? Math.max(150, props.width - 310) : props.width}
+          height={props.height}
+          device={{
+            single: !!single,
+            canRepeat: !!single?.item,
+            connected: !!connectFor,
+            run: deviceCommand,
+          }}
+          menu={deviceMenu}
+          close={() => setDeviceMenu(null)}
+          points={selectedViews.map((v) => {
+            const world = localToWorld(v.pose, placement);
+            return { x: view.x + world.x * view.scale, y: view.y + world.y * view.scale };
+          })}
+        />
+      )}
       {tool === 'equipment' &&
         selectedEquipment &&
         !movingItem &&
