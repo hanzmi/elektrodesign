@@ -1,7 +1,9 @@
 {
   "row": {
     "title": "Řada zásuvek",
-    "drag": "Číslované značky můžete táhnout podél stěny. Změna parametrů zruší ruční posuny.",
+    "dimension": "Upravit vzdálenost zásuvky č. {{number}} (mm)",
+    "invalidGap": "Zkontrolujte odstupy a rozteč.",
+    "drag": "Kliknutím na kótu zadáte vzdálenost v mm. Enter potvrdí, Esc zruší. Číslované značky můžete táhnout podél stěny. Změna parametrů zruší ruční posuny.",
     "reset": "Obnovit vypočtené polohy",
     "avoid": "Automaticky se vyhnout překážkám",
     "adjusted": "Upravené polohy od začátku stěny (mm) – {{positions}}",

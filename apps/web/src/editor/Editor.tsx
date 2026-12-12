@@ -1,3 +1,4 @@
+import { SocketDimensions } from './SocketDimensions';
 import { EquipmentTools } from './EquipmentTools';
 import { Clearances, EquipmentHandles, alignEdges } from './EquipmentHandles';
 import type { Equipment } from '@ed/core';
@@ -2487,6 +2488,16 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
+      {single && socketPreview.length > 0 && (
+        <SocketDimensions
+          key={single.device.id}
+          source={single.device}
+          screen={(point) => {
+            const w = localToWorld(point, placement);
+            return { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale };
+          }}
+        />
+      )}
       {repeatDevice && tool === 'device' && (
         <div className="pick-banner" data-testid="device-repeat">
           {t('deviceTools.hint')}

@@ -42,7 +42,7 @@ export function SocketRow({ source }: { source: Device }) {
     );
     useProjectStore.setState({
       socketPreview: plan.slots,
-      dragSocket: (index, offset, length) => {
+      dragSocket: (index, offset, length, exact) => {
         const sign = even || !reverse ? 1 : -1;
         const left = offsets[index - sign];
         const right = offsets[index + sign];
@@ -56,7 +56,9 @@ export function SocketRow({ source }: { source: Device }) {
               : reverse
                 ? pl.offsetMm
                 : length;
-        const next = Math.max(min, Math.min(max, Math.round(offset)));
+        if (exact && (!Number.isFinite(offset) || offset < min - 1e-6 || offset > max + 1e-6))
+          return NaN;
+        const next = exact ? offset : Math.max(min, Math.min(max, Math.round(offset)));
         setManual(offsets.map((x, i) => (i === index ? next : x)));
         return next;
       },

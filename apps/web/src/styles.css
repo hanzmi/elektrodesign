@@ -3030,3 +3030,41 @@ button.linklike.ctl {
   opacity: 0.5;
   cursor: default;
 }
+.socket-dims,
+.socket-dims svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.socket-dims :is(button, input, span) {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: white;
+  color: #076053;
+  border: 1px solid #91c6be;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font: 600 11px/16px sans-serif;
+  pointer-events: auto;
+  z-index: 1;
+}
+.socket-dims button {
+  text-decoration: underline;
+  cursor: pointer;
+}
+.socket-dims button:hover {
+  background: #d6fff5;
+}
+.socket-dims input {
+  width: 72px;
+  text-align: center;
+  z-index: 3;
+}
+.socket-dims input[aria-invalid='true'],
+.socket-dims span {
+  color: #a4262c;
+  border-color: #a4262c;
+  z-index: 4;
+}

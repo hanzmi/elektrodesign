@@ -93,7 +93,7 @@ export type Pick = { mode: 'connect' | 'control'; deviceId: Id } | null;
  */
 interface ProjectStore {
   socketPreview: SocketSlot[];
-  dragSocket: ((index: number, offset: number, length: number) => number) | null;
+  dragSocket: ((index: number, offset: number, length: number, exact?: boolean) => number) | null;
   history: History;
   project: Project;
   canUndo: boolean;
