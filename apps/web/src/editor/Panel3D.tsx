@@ -1,8 +1,15 @@
 import type { Id } from '@ed/core';
-import { type PanelScene3d, type Scene3dDevice, panelScene, sectionX } from '@ed/electrical';
+import {
+  type PanelScene3d,
+  type PanelWiring,
+  type Scene3dDevice,
+  type Scene3dWireKind,
+  panelScene,
+  sectionX,
+} from '@ed/electrical';
 // písmo popisků z balíčku (žádné stahování z CDN, česká diakritika)
 import fontUrl from '@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf?url';
-import { Edges, OrbitControls, Text } from '@react-three/drei';
+import { Edges, Line, OrbitControls, Text } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +20,16 @@ import { DEFAULT_DEVICE_COLOR, KIND_COLOR } from './panel-colors';
 const SELECTED = '#2563eb';
 const NO_RAYCAST = () => null;
 
+/** Barvy vodičů podle druhu vazby a svorek podle žíly (šedá fáze, modrá N, zelenožlutá PE). */
+const WIRE_COLOR: Record<Scene3dWireKind, string> = {
+  incoming: '#7c2d12',
+  wire: '#a16207',
+  supply: '#475569',
+  output: '#111827',
+};
+const terminalColor = (c: string) =>
+  c === 'N' ? '#3b82f6' : c === 'PE' || c === 'PEN' ? '#84cc16' : '#9ca3af';
+
 /**
  * 3D pohled rozvaděče (M7c): skříň, DIN lišty a přístroje podle čelního pohledu, dvířka a svislý
  * řez. Jen k prohlížení a výběru (Q45); výběr je společný s čelním pohledem, schématem
@@ -22,10 +39,16 @@ export function Panel3D(props: {
   panelId: Id;
   selected: Id | null;
   onSelect: (id: Id | null) => void;
+  /** Zapojení z čelního pohledu (vodiče, propojky, svorky). */
+  wiring: PanelWiring | null;
 }) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
-  const scene = useMemo(() => panelScene(project, props.panelId), [project, props.panelId]);
+  const [showWires, setShowWires] = useState(true);
+  const scene = useMemo(
+    () => panelScene(project, props.panelId, showWires ? props.wiring : null),
+    [project, props.panelId, props.wiring, showWires],
+  );
   const [doorOpen, setDoorOpen] = useState(true);
   const [cut, setCut] = useState(0);
   const [resetKey, setResetKey] = useState(0);
@@ -43,6 +66,15 @@ export function Panel3D(props: {
             onChange={(e) => setDoorOpen(e.target.checked)}
           />
           {t('panel3d.doorOpen')}
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            data-testid="panel3d-wires"
+            checked={showWires}
+            onChange={(e) => setShowWires(e.target.checked)}
+          />
+          {t('panel3d.showWires')}
         </label>
         <label className="panel-3d-cut">
           {t('panel3d.section')}
@@ -67,6 +99,9 @@ export function Panel3D(props: {
           data-testid="panel3d-canvas"
           data-ready={ready ? 'true' : 'false'}
           data-devices={scene.devices.length}
+          data-wires={scene.wires.length}
+          data-terminals={scene.terminals.length}
+          data-busbars={scene.busbars.length}
           data-door={doorOpen ? 'open' : 'closed'}
           data-section={cut.toFixed(2)}
           data-hit={hits}
@@ -201,6 +236,58 @@ function SceneContent(props: {
             labelVisible={dev.x + dev.w / 2 - w / 2 >= cutWorld}
           />
         ))}
+        {sc.terminalRails.map((r) => (
+          <Box
+            key={`t${r.row}`}
+            x={r.x}
+            y={r.y - r.height / 2}
+            z={r.z}
+            w={r.length}
+            h={r.height}
+            d={r.depth}
+            color="#9ca3af"
+            planes={planes}
+          />
+        ))}
+        {sc.terminals.map((tm, i) => (
+          <Box
+            key={`tm${i}`}
+            x={tm.x + 0.4}
+            y={tm.y}
+            z={tm.z}
+            w={tm.w - 0.8}
+            h={tm.h}
+            d={tm.d}
+            color={terminalColor(tm.conductor)}
+            planes={planes}
+          />
+        ))}
+        {sc.busbars.map((b) => (
+          <Box
+            key={`bb${b.from}`}
+            x={b.x}
+            y={b.y}
+            z={b.z}
+            w={b.w}
+            h={b.h}
+            d={b.d}
+            color="#b45309"
+            planes={planes}
+          />
+        ))}
+        {sc.wires.map((wr, i) => {
+          const active = props.selected !== null && wr.deviceIds.includes(props.selected);
+          return (
+            <Line
+              key={`w${i}`}
+              points={wr.points}
+              color={active ? SELECTED : WIRE_COLOR[wr.kind]}
+              lineWidth={active ? 3.5 : 2}
+              clippingPlanes={planes}
+              raycast={NO_RAYCAST}
+            />
+          );
+        })}
         <Door scene={sc} open={props.doorOpen} planes={planes} />
       </group>
     </>

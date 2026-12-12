@@ -243,7 +243,12 @@ export function PanelView() {
         )}
         {sub === '3d' && (
           <Suspense fallback={<p className="hint">{t('panel3d.loading')}</p>}>
-            <Panel3D panelId={panel.id} selected={selected} onSelect={setSelected} />
+            <Panel3D
+              panelId={panel.id}
+              selected={selected}
+              onSelect={setSelected}
+              wiring={wiring}
+            />
           </Suspense>
         )}
         {sub === 'circuits' && (

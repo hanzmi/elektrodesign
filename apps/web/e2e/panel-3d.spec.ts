@@ -30,6 +30,15 @@ test('3D pohled rozvaděče: přístroje, dvířka, řez a společný výběr s 
   await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
   await expect(canvas).toHaveAttribute('data-devices', '3');
   await expect(canvas.locator('canvas')).toBeVisible();
+  // vodiče a svorky podle zapojení z čelního pohledu; přepínač je skryje
+  await expect(canvas).not.toHaveAttribute('data-wires', '0');
+  await expect(canvas).not.toHaveAttribute('data-terminals', '0');
+  const wireCount = await canvas.getAttribute('data-wires');
+  await page.getByTestId('panel3d-wires').uncheck();
+  await expect(canvas).toHaveAttribute('data-wires', '0');
+  await expect(canvas).toHaveAttribute('data-terminals', '0');
+  await page.getByTestId('panel3d-wires').check();
+  await expect(canvas).toHaveAttribute('data-wires', wireCount!);
   const list = page.getByTestId('panel3d-device');
   await expect(list).toHaveCount(3);
 
