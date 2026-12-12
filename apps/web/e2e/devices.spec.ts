@@ -288,6 +288,12 @@ test('rovnoměrná řada respektuje oba odstupy a původní zásuvku', async ({ 
   await start.fill('1000');
   const insert = page.getByRole('button', { name: 'Vložit řadu' });
   await expect(insert).toBeDisabled();
+  const avoid = page.getByLabel('Automaticky se vyhnout překážkám');
+  await avoid.check();
+  await expect(page.getByText(/Upravené polohy/)).toContainText('1200');
+  await expect(insert).toBeEnabled();
+  await avoid.uncheck();
+  await expect(insert).toBeDisabled();
   await start.fill('600');
   await page.getByLabel('Odstup od konce').fill('800');
   await expect(page.getByText(/rozteč os 1300 mm/)).toBeVisible();

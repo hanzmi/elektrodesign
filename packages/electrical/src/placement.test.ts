@@ -485,3 +485,36 @@ it('rozloží nové zásuvky mezi odstupy od konců osy a zachová kolize', () =
   expect(row(2, 3500).error).toBe('margins');
   expect(row(2, NaN).error).toBe('margins');
 });
+
+it('obejde otvor a původní zásuvku, zachová pořadí a odmítne neúplný návrh', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 1000, 200);
+  const row = (count: number) =>
+    socketRow(s.p, s.p.devices[id]!, {
+      count,
+      margins: { start: 1000, end: 500 },
+      height: 450,
+      spacing: 0,
+      direction: 1,
+      avoid: true,
+    });
+  const result = row(3);
+  expect(result.offsets).toEqual([1200, 1900, 3500]);
+  expect(result.slots.every((slot) => !slot.issue)).toBe(true);
+  expect(row(12).error).toBe('blocked');
+  s.run(
+    saveProtection({
+      floorId: s.floorId,
+      name: 'Z',
+      shape: 'rect',
+      targets: ['socket'],
+      x: 1100,
+      y: 0,
+      widthMm: 300,
+      heightMm: 200,
+      fromMm: 400,
+      toMm: 600,
+    }),
+  );
+  expect(row(3).offsets?.[0]).toBeGreaterThan(1400);
+});

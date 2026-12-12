@@ -1,6 +1,8 @@
 {
   "row": {
     "title": "Řada zásuvek",
+    "avoid": "Automaticky se vyhnout překážkám",
+    "adjusted": "Upravené polohy od začátku stěny (mm) – {{positions}}",
     "even": "Rovnoměrně po celé stěně",
     "start": "Odstup od začátku (mm)",
     "end": "Odstup od konce (mm)",
@@ -16,6 +18,7 @@
     "note": "Výchozí zásuvka zůstane beze změny. Nové zásuvky budou bez zapojení. Odstupy jsou návrhové, soulad s ČSN ověřte samostatně.",
     "error": {
       "margins": "Vyplňte oba nezáporné odstupy. Jejich součet nesmí překročit délku stěny.",
+      "blocked": "Pro celou řadu se nenašlo volné místo. Zmenšete odstupy nebo počet zásuvek.",
       "dense": "Rozteč by byla pod 200 mm. Snižte počet zásuvek nebo odstupy.",
       "corner": "Na konci stěny nebo v navazující stěně.",
       "wall": "Vyberte samostatnou zásuvku na stěně.",

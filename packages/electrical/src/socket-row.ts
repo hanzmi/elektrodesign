@@ -12,6 +12,7 @@ import {
 export type SocketRowOptions = {
   count: number;
   spacing: number;
+  avoid?: boolean;
   margins?: { start: number; end: number } | undefined;
   height: number;
   direction: 1 | -1;
@@ -65,8 +66,7 @@ export function socketRow(p: Project, source: Device, o: SocketRowOptions) {
     (w) => w.floorId === source.floorId && w.id !== wall.id,
   );
   const openings = Object.values(p.openings).filter((op) => op.wallId === pl.wallId);
-  for (let i = 0; i < o.count; i++) {
-    const offsetMm = first + i * step;
+  const at = (offsetMm: number): SocketSlot => {
     const placement = { ...pl, offsetMm };
     const point = resolvePlacement(p, placement)!;
     const issue =
@@ -93,7 +93,7 @@ export function socketRow(p: Project, source: Device, o: SocketRowOptions) {
                   )
                 ? 'equipment'
                 : null;
-    slots.push({
+    return {
       point,
       issue,
       payload: {
@@ -103,7 +103,50 @@ export function socketRow(p: Project, source: Device, o: SocketRowOptions) {
         mounting: 'wall',
         heightMm: o.height,
       },
-    });
+    };
+  };
+  const targets = Array.from({ length: o.count }, (_, i) => first + i * step);
+  slots.push(...targets.map(at));
+  if (o.avoid && o.margins && slots.some((s) => s.issue)) {
+    const { start, end } = o.margins;
+    const span = length - start - end;
+    const stride = Math.max(10, Math.ceil(span / 5000));
+    const candidates = new Set([...targets, start, length - end]);
+    for (let i = 0; i < Math.ceil(span / stride); i++) candidates.add(start + i * stride);
+    const free = [...candidates].sort((a, b) => a - b).filter((x) => !at(x).issue);
+    const offsets = closestRow(targets, free);
+    if (!offsets) return { slots, error: 'blocked' };
+    return { slots: offsets.map(at), error: null, offsets };
   }
   return { slots, error: null, pitch: Math.abs(step) };
+}
+
+// Minimum součtu čtverců posunů. Pro každou pozici stačí nejlepší
+// předchozí řešení končící alespoň 200 mm před ní.
+function closestRow(targets: number[], free: number[]) {
+  let costs = free.map((x) => (x - targets[0]!) ** 2);
+  const parents: Int32Array[] = [];
+  for (const target of targets.slice(1)) {
+    const parent = new Int32Array(free.length);
+    let next = 0,
+      best = -1;
+    costs = free.map((x, j) => {
+      while (next < j && x - free[next]! >= 200) {
+        if (best < 0 || costs[next]! < costs[best]!) best = next;
+        next++;
+      }
+      parent[j] = best;
+      return best < 0 ? Infinity : costs[best]! + (x - target) ** 2;
+    });
+    parents.push(parent);
+  }
+  const min = Math.min(...costs);
+  if (!Number.isFinite(min)) return null;
+  let index = costs.indexOf(min);
+  const result = [free[index]!];
+  for (const parent of parents.reverse()) {
+    index = parent[index]!;
+    result.push(free[index]!);
+  }
+  return result.reverse();
 }

@@ -13,6 +13,7 @@ export function SocketRow({ source }: { source: Device }) {
   const [spacing, setSpacing] = useState('1000');
   const [height, setHeight] = useState(String(source.heightMm ?? ''));
   const [reverse, setReverse] = useState(false);
+  const [avoid, setAvoid] = useState(false);
   const [even, setEven] = useState(false);
   const [start, setStart] = useState('500');
   const [end, setEnd] = useState('500');
@@ -20,6 +21,7 @@ export function SocketRow({ source }: { source: Device }) {
     () =>
       open
         ? socketRow(project, source, {
+            avoid,
             margins: even ? { start: parseFloat(start), end: parseFloat(end) } : undefined,
             count: Number(count),
             spacing: Number(spacing),
@@ -27,7 +29,7 @@ export function SocketRow({ source }: { source: Device }) {
             direction: reverse ? -1 : 1,
           })
         : null,
-    [project, source, count, spacing, height, reverse, open, even, start, end],
+    [project, source, count, spacing, height, reverse, open, even, avoid, start, end],
   );
   useEffect(() => {
     if (!plan) return;
@@ -80,6 +82,10 @@ export function SocketRow({ source }: { source: Device }) {
             <input type="number" min="0" value={end} onChange={(ev) => setEnd(ev.target.value)} />
           </label>
           <small>{t('row.axis')}</small>
+          <label>
+            <input type="checkbox" checked={avoid} onChange={(ev) => setAvoid(ev.target.checked)} />
+            {t('row.avoid')}
+          </label>
         </>
       ) : (
         <label>
@@ -117,14 +123,21 @@ export function SocketRow({ source }: { source: Device }) {
       )}
       {valid && (
         <p role="status">
-          {even
-            ? plan.slots.length === 1
-              ? t('row.center')
-              : t('row.pitch', { pitch: Number(plan.pitch?.toFixed(1)), count: plan.slots.length })
-            : t('row.preview', {
-                count: plan.slots.length,
-                length: Number(count) * Number(spacing),
-              })}
+          {plan.offsets
+            ? t('row.adjusted', {
+                positions: plan.offsets.map((x) => Number(x.toFixed(1))).join(' · '),
+              })
+            : even
+              ? plan.slots.length === 1
+                ? t('row.center')
+                : t('row.pitch', {
+                    pitch: Number(plan.pitch?.toFixed(1)),
+                    count: plan.slots.length,
+                  })
+              : t('row.preview', {
+                  count: plan.slots.length,
+                  length: Number(count) * Number(spacing),
+                })}
         </p>
       )}
       <small>{t('row.note')}</small>
