@@ -102,6 +102,7 @@ interface ProjectStore {
    * Nástroj Stěna: false = úpravy (stěny a rohy jde posouvat, klik nekreslí), true = kreslení
    * nových stěn po volbě typu stěny v ribbonu.
    */
+  selectedEquipment: Id | null;
   equipmentKind: EquipmentType;
   setEquipmentKind: (equipmentKind: EquipmentType) => void;
   zoneShape: 'rect' | 'circle' | 'polygon';
@@ -237,8 +238,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',
+    selectedEquipment: null,
     equipmentKind: 'bath',
-    setEquipmentKind: (equipmentKind) => set({ equipmentKind }),
+    setEquipmentKind: (equipmentKind) => set({ equipmentKind, selectedEquipment: null }),
     zoneShape: 'rect',
     setZoneShape: (zoneShape) => set({ zoneShape }),
     wallDrawing: false,
@@ -336,7 +338,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     addAsset: (name, bytes) => set((s) => ({ assets: { ...s.assets, [name]: bytes } })),
     setFloor: (id) =>
       set({ floorId: id, selection: null, multi: [], connectFor: null, pick: null }),
-    setTool: (tool) => set({ tool, wallDrawing: false }),
+    setTool: (tool) => set({ tool, selectedEquipment: null, wallDrawing: false }),
     setWallDrawing: (on) => set({ wallDrawing: on }),
     select: (selection) =>
       set({

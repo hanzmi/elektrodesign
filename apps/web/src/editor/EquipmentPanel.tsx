@@ -1,3 +1,4 @@
+import { Thumbnail } from './Furniture';
 import { EQUIPMENT_TYPES, type Equipment } from '@ed/core';
 import { equipmentZone, removeEquipment, saveEquipment, equipmentSizes } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
@@ -5,13 +6,13 @@ import { useState } from 'react';
 import { useProjectStore } from '../store';
 import { NumberField } from './fields';
 
-function Item({ e }: { e: Equipment }) {
+function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
   const { t } = useTranslation();
   const { dispatch, requestFocus, setTool, project } = useProjectStore();
   const [gap, setGap] = useState(0);
   const name = t('equipment.' + e.kind);
   return (
-    <details data-testid="equipment-item">
+    <details open={active} data-testid="equipment-item">
       <summary>
         {name} · {e.widthMm} × {e.heightMm} mm
       </summary>
@@ -31,6 +32,7 @@ function Item({ e }: { e: Equipment }) {
           dispatch(
             saveEquipment({
               ...e,
+              turns: ((e.turns ?? 0) + 1) % 4,
               x: e.x + (e.widthMm - e.heightMm) / 2,
               y: e.y + (e.heightMm - e.widthMm) / 2,
               widthMm: e.heightMm,
@@ -66,17 +68,46 @@ function Item({ e }: { e: Equipment }) {
 }
 export function EquipmentPanel() {
   const { t } = useTranslation();
-  const { project, floorId, equipmentKind, setEquipmentKind } = useProjectStore();
+  const { project, floorId, equipmentKind, setEquipmentKind, selectedEquipment } =
+    useProjectStore();
+  const [category, setCategory] = useState('all');
+  const selected = selectedEquipment ? project.equipment[selectedEquipment] : undefined;
+  const categories = {
+    all: EQUIPMENT_TYPES,
+    bathroom: ['bath', 'basin', 'shower'],
+    living: ['bed', 'sofa', 'cabinet'],
+    dining: ['kitchen', 'table'],
+  };
+  if (selected && selected.floorId === floorId)
+    return (
+      <section className="furnish">
+        <button className="room-trigger" onClick={() => setEquipmentKind(selected.kind)}>
+          ← {t('equipment.catalog')}
+        </button>
+        <Thumbnail kind={selected.kind} />
+        <Item key={selected.id} e={selected} active />
+      </section>
+    );
   return (
     <section className="furnish">
+      <nav>
+        {Object.keys(categories).map((c) => (
+          <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>
+            {t('equipment.' + c)}
+          </button>
+        ))}
+      </nav>
       <div>
-        {EQUIPMENT_TYPES.map((k) => (
+        {EQUIPMENT_TYPES.filter((k) =>
+          categories[category as keyof typeof categories].some((v) => v === k),
+        ).map((k) => (
           <button
             key={k}
             data-testid={'equip-' + k}
             aria-pressed={equipmentKind === k}
             onClick={() => setEquipmentKind(k)}
           >
+            <Thumbnail kind={k} />
             {t('equipment.' + k)}
             <small>{equipmentSizes[k].join(' × ')}</small>
           </button>

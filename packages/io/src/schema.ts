@@ -402,6 +402,7 @@ export const projectSchema = z
         ...entity,
         floorId: id,
         kind: z.enum(EQUIPMENT_TYPES),
+        turns: z.number().int().min(0).max(3).optional(),
         x: z.number(),
         y: z.number(),
         widthMm: z.number().positive(),

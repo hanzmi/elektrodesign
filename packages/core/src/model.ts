@@ -577,6 +577,7 @@ export const EQUIPMENT_TYPES = [
 ] as const;
 export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
 export interface Equipment extends EntityBase {
+  turns?: number;
   floorId: Id;
   kind: EquipmentType;
   x: number;

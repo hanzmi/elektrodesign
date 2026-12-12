@@ -1201,6 +1201,11 @@
     "kindCol": "Druh"
   },
   "equipment": {
+    "catalog": "Zpět do katalogu",
+    "all": "Vše",
+    "bathroom": "Koupelna",
+    "living": "Pokoj",
+    "dining": "Kuchyně",
     "bath": "Vana",
     "shower": "Sprcha",
     "basin": "Umyvadlo",
@@ -1213,6 +1218,6 @@
     "gap": "Odstup po všech stranách (mm)",
     "note": "Zóna je samostatná. Při přesunu nebo smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
     "zone": "Vytvořit ochrannou zónu",
-    "hint": "Kliknutím do výkresu umístíte střed. Přetažením vybavení přesunete. Rozbalte položku a upravte rozměry v mm nebo vytvořte zónu."
+    "hint": "Kliknutím do výkresu umístíte střed. Přetažením vybavení přesunete. Kliknutím na vybavení otevřete jeho vlastnosti."
   }
 }
