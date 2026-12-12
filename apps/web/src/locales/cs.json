@@ -1,5 +1,7 @@
 {
   "bulk": {
+    "parallel": "Vyberte prvky na jedné stěně nebo na rovnoběžných stěnách.",
+    "shift": "Vybráno {{count}} · posun {{mm}} mm · Esc zruší přesun",
     "duplicate": "Duplikovat výběr bez zapojení",
     "move": "Přesunout výběr",
     "transferError": "Výběr nelze umístit. Zkontrolujte překážky a směr stěn.",

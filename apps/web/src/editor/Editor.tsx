@@ -494,7 +494,8 @@ export function Editor(props: {
   useEffect(() => {
     clip.current = null;
   }, [floorId]);
-  const [groupPreview, setGroupPreview] = useState<ReturnType<typeof transferDevices>>(null);
+  const cancelledGroup = useRef(false);
+  const [groupPreview, setGroupPreview] = useState<ReturnType<typeof transferDevices> | null>(null);
   const categoryOf = (code: string) => byCode.get(code)?.category ?? 'other';
   const selectedDevices = multi.map((id) => project.devices[id]!).filter(Boolean);
   function transferAt(v: DeviceView, point: Point) {
@@ -521,7 +522,7 @@ export function Editor(props: {
         { x: 0, y: s },
         { x: 0, y: -s },
       ]) {
-        const result = transferDevices(project, devices, delta, true, categoryOf);
+        const result = transferDevices(project, devices, delta, true, categoryOf).items;
         if (!result) continue;
         const ids = result.map(() => userCtx.ids.next());
         batch(
@@ -747,9 +748,13 @@ export function Editor(props: {
   const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false, shift = false) => {
     if (multi.length > 1 && multi.includes(v.device.id)) {
       setGroupPreview(null);
-      const result = transferAt(v, local);
+      if (cancelledGroup.current) {
+        cancelledGroup.current = false;
+        return;
+      }
+      const { items: result, error } = transferAt(v, local);
       if (!result) {
-        setCommandError(t('bulk.transferError'));
+        setCommandError(t('bulk.' + error));
         return;
       }
       if (result.some((r) => r.device.id === v.device.id && distance(r.point, v.pose) > 1e-6))
@@ -1099,6 +1104,12 @@ export function Editor(props: {
         if (tool === 'route') finishRoute();
       }
       if (e.key === 'Escape') {
+        if (groupPreview) {
+          cancelledGroup.current = true;
+          setGroupPreview(null);
+          stageRef.current?.findOne((node: Konva.Node) => node.isDragging())?.stopDrag();
+          return;
+        }
         // Esc bez rozkreslené věci: kreslení stěn → úpravy stěn, jinak nástroj vypne
         if (idle && !pick && !connectFor && tool === 'wall' && wallDrawing) setWallDrawing(false);
         else if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
@@ -2046,7 +2057,10 @@ export function Editor(props: {
             {floorId &&
               deviceViews.map((v) => {
                 const group = multi.length > 1 && multi.includes(v.device.id);
-                const previewPoint = groupPreview?.find((r) => r.device.id === v.device.id)?.point;
+                const previewPoint =
+                  group && groupPreview
+                    ? { x: v.pose.x + groupPreview.shift.x, y: v.pose.y + groupPreview.shift.y }
+                    : null;
                 const asmId = v.frame?.assembly.id ?? null;
                 const sel =
                   (selection?.kind === 'device' && selection.id === v.device.id) ||
@@ -2077,6 +2091,11 @@ export function Editor(props: {
                         : v
                     }
                     selected={sel}
+                    invalid={
+                      group &&
+                      !!groupPreview?.error &&
+                      (!groupPreview.blocked || groupPreview.blocked === v.device.id)
+                    }
                     px={px}
                     showLabel={settings.showDeviceLabels}
                     heightText={
@@ -2116,10 +2135,11 @@ export function Editor(props: {
                     }}
                     onSnap={(raw, shift) => {
                       if (!group) return alignDrag(v.device.id, v.item, raw, shift);
+                      cancelledGroup.current = false;
+                      if (commandError) useProjectStore.setState({ commandError: null });
                       const result = transferAt(v, raw);
                       setGroupPreview(result);
-                      const point = result?.find((r) => r.device.id === v.device.id)?.point;
-                      return point ?? raw;
+                      return { x: v.pose.x + result.shift.x, y: v.pose.y + result.shift.y };
                     }}
                     onDragEnd={(local, altKey, shift) => moveDeviceTo(v, local, altKey, shift)}
                   />
@@ -2676,7 +2696,7 @@ export function Editor(props: {
           <button onClick={() => setTool('select')}>{t('link.cancel')}</button>
         </div>
       )}
-      {selectedViews.length > 0 && !editDim && (
+      {selectedViews.length > 0 && !groupPreview && !editDim && (
         <EquipmentTools
           width={showPopover ? Math.max(150, props.width - 310) : props.width}
           height={props.height}
@@ -2841,11 +2861,26 @@ export function Editor(props: {
           ).join(', ')}
         </div>
       )}
+      {groupPreview && (
+        <div
+          className="pick-banner group-feedback"
+          data-testid="group-feedback"
+          role="status"
+          data-blocked={!!groupPreview.error}
+        >
+          {groupPreview.error
+            ? t('bulk.' + groupPreview.error)
+            : t('bulk.shift', {
+                count: multi.length,
+                mm: Math.round(Math.hypot(groupPreview.shift.x, groupPreview.shift.y)),
+              })}
+        </div>
+      )}
       <div className="editor-status" data-testid="plan-stats">
         {status}
         {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
         {snap && snap.kind !== 'none' && ` · ${t(`snap.${snap.kind}`)}`}
-        {commandError && (
+        {commandError && !groupPreview && (
           <span className="editor-error" role="alert">
             {' · '}
             {t('editor.commandRejected', { message: commandError })}
