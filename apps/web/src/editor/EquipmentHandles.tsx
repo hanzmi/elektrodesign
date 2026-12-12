@@ -191,8 +191,9 @@ export function Clearances({
               <Line key={j} points={[v, -px(4), v, px(4)]} stroke={color} strokeWidth={px(1.5)} />
             ))}
             <Text
-              x={length / 2 - px(38)}
-              y={-px(17)}
+              rotation={i < 2 ? 0 : -90}
+              x={length / 2 - px(i < 2 ? 38 : 6)}
+              y={-px(i < 2 ? 17 : 90)}
               width={px(76)}
               text={Math.round(length) + ' mm'}
               align="center"
