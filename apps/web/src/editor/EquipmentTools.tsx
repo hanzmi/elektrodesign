@@ -54,6 +54,9 @@ export function EquipmentTools({
   }, [menu, close]);
   const commands = device
     ? [
+        ...(!device.single
+          ? [{ key: 'duplicate', label: t('bulk.duplicate'), icon: CopyRegular }]
+          : []),
         ...(device.single && device.canRepeat
           ? [{ key: 'repeat', label: t('deviceTools.repeat'), icon: CopyRegular }]
           : []),

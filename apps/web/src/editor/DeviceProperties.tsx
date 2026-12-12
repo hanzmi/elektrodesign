@@ -1,3 +1,5 @@
+import { DeviceGroup } from './DeviceGroup';
+import { SocketRow } from './SocketRow';
 import { framePitchMm } from '@ed/catalog';
 import { INSTALL_MODES, type Id, type InstallMode } from '@ed/core';
 import { isPowered, setDeviceInstallMode } from '@ed/electrical';
@@ -73,6 +75,9 @@ export function DeviceProperties(props: { id: Id }) {
           ? [item.name, item.series ?? item.manufacturer].filter(Boolean).join(' · ')
           : t('device.unknownItem', { code: d.catalogCode })}
       </p>
+      {item?.category === 'socket' && d.mounting === 'wall' && pl.kind === 'wall' && (
+        <SocketRow key={d.id} source={d} />
+      )}
       {d.mounting === 'wall' && pl.kind !== 'assembly' && (
         <>
           <NumberField
@@ -216,6 +221,7 @@ export function MultiDeviceProperties() {
   };
   return (
     <Panel title={t('device.multi', { count: multi.length })} testId="multi">
+      <DeviceGroup key={multi.join(',')} />
       <button
         data-testid="frame-horizontal"
         disabled={multi.length < 2}

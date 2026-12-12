@@ -1,3 +1,6 @@
+import { planDeviceGroup } from './device-group';
+import { snapDevice } from './device-snap';
+import { socketRow, type SocketRowOptions } from './socket-row';
 import { saveProtection, hitsZone } from '@ed/geometry';
 import { roomPlan, perimeterPath } from './room-plan';
 import { addRoom, addRoutePath, updateRoom, distance } from '@ed/geometry';
@@ -425,4 +428,180 @@ it('rozliší obrys, dotyk a průnik v omezené výšce', () => {
   };
   expect(hitsZone(triangle, { x: 900, y: 900 })).toBe(false);
   expect(hitsZone(triangle, { x: -100, y: 300 }, { x: 1300, y: 300 }, 400)).toBe(true);
+});
+
+it('řada zásuvek respektuje líc, výšku zóny, otvor a kraj stěny', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 1000, 200);
+  const opts = { spacing: 500, count: 1, height: 450, direction: 1 as const };
+  const row = (changes: Partial<SocketRowOptions> = {}) =>
+    socketRow(s.p, s.p.devices[id]!, { ...opts, ...changes });
+  expect(row().slots[0]).toMatchObject({
+    point: { x: 1500, y: 100 },
+    issue: null,
+    payload: { heightMm: 450, catalogCode: 'GEN-ZAS-1' },
+  });
+  expect(row({ direction: -1 }).slots[0]?.point.x).toBe(500);
+  expect(row({ count: 2 }).slots[1]?.issue).toBe('opening');
+  expect(row({ direction: -1, count: 2 }).slots[1]?.issue).toBe('corner');
+  expect(row({ direction: -1, count: 3 }).error).toBe('length');
+  expect(row({ count: 1.5 }).error).toBe('count');
+  expect(row({ spacing: 199 }).error).toBe('spacing');
+  expect(row({ height: 3000 }).error).toBe('height');
+  s.run(
+    saveProtection({
+      floorId: s.floorId,
+      name: 'Z',
+      shape: 'rect',
+      targets: ['socket'],
+      x: 1400,
+      y: 0,
+      widthMm: 200,
+      heightMm: 200,
+      fromMm: 400,
+      toMm: 600,
+    }),
+  );
+  expect(row().slots[0]?.issue).toBe('zone');
+  expect(row({ height: 350 }).slots[0]?.issue).toBeNull();
+  place(s, 'GEN-ZAS-1', 1500, 200);
+  expect(row({ height: 350 }).slots[0]?.issue).toBe('occupied');
+});
+
+it('rozloží nové zásuvky mezi odstupy od konců osy a zachová kolize', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 1000, 200);
+  const row = (count: number, start = 400, end = 600) =>
+    socketRow(s.p, s.p.devices[id]!, {
+      count,
+      margins: { start, end },
+      height: 450,
+      spacing: 0,
+      direction: -1,
+    });
+  expect(row(4).slots.map((x) => x.point.x)).toEqual([400, 1400, 2400, 3400]);
+  expect(row(4).slots[2]?.issue).toBe('opening');
+  expect(row(1).slots[0]?.point.x).toBe(1900);
+  expect(row(2, 1000).slots[0]?.issue).toBe('occupied');
+  expect(row(17).error).toBe('dense');
+  expect(row(2, 3500).error).toBe('margins');
+  expect(row(2, NaN).error).toBe('margins');
+});
+
+it('obejde otvor a původní zásuvku, zachová pořadí a odmítne neúplný návrh', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 1000, 200);
+  const row = (count: number) =>
+    socketRow(s.p, s.p.devices[id]!, {
+      count,
+      margins: { start: 1000, end: 500 },
+      height: 450,
+      spacing: 0,
+      direction: 1,
+      avoid: true,
+    });
+  const result = row(3);
+  expect(result.offsets).toEqual([1200, 1900, 3500]);
+  expect(result.slots.every((slot) => !slot.issue)).toBe(true);
+  expect(row(12).error).toBe('blocked');
+  s.run(
+    saveProtection({
+      floorId: s.floorId,
+      name: 'Z',
+      shape: 'rect',
+      targets: ['socket'],
+      x: 1100,
+      y: 0,
+      widthMm: 300,
+      heightMm: 200,
+      fromMm: 400,
+      toMm: 600,
+    }),
+  );
+  expect(row(3).offsets?.[0]).toBeGreaterThan(1400);
+});
+
+it('ruční posuny dodrží opačný směr, rozteč i omezení stěny', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 1000, 200);
+  const row = (manual: number[]) =>
+    socketRow(s.p, s.p.devices[id]!, {
+      manual,
+      count: 2,
+      height: 450,
+      spacing: 300,
+      direction: -1,
+    });
+  expect(row([750, 550]).slots.map((slot) => slot.point.x)).toEqual([750, 550]);
+  expect(row([750, 551]).error).toBe('manual');
+  expect(row([550, 750]).error).toBe('manual');
+  expect(row([1250, 550]).error).toBe('manual');
+  expect(row([950, 550]).slots[0]?.issue).toBe('occupied');
+  expect(row([750]).error).toBe('manual');
+});
+
+it('magnet porovná osy, protilehlé konce a společný roh, ignoruje vlastní prvek', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 650, 200);
+  const moved = place(s, 'GEN-ZAS-1', 1450, 200);
+  const anchor = {
+    kind: 'wall' as const,
+    wallId: s.top.id,
+    side: 'right' as const,
+    offsetMm: 3320,
+  };
+  expect(snapDevice(s.p, s.floorId, moved, anchor, 40)).toMatchObject({
+    kind: 'corner',
+    placement: { offsetMm: 3350 },
+  });
+  expect(snapDevice(s.p, s.floorId, moved, anchor, 20)).toBeNull();
+  expect(snapDevice(s.p, s.floorId, id, anchor, 40)).toBeNull();
+  const left = Object.values(s.p.walls).find(
+    (w) => s.p.wallNodes[w.startNode]!.x === 0 && s.p.wallNodes[w.endNode]!.x === 0,
+  )!;
+  expect(
+    snapDevice(s.p, s.floorId, moved, { ...anchor, wallId: left.id, offsetMm: 2330 }, 40),
+  ).toMatchObject({ kind: 'corner', placement: { offsetMm: 2350 } });
+  expect(
+    snapDevice(s.p, s.floorId, moved, { kind: 'free', x: 670, y: 1300, rotationDeg: 0 }, 40)?.point,
+  ).toEqual({ x: 650, y: 1300 });
+});
+
+it('hromadné zarovnání zachová první světlo a odmítne kolizi', () => {
+  const s = setup();
+  const ids = [
+    place(s, 'GEN-SV-STROP', 500, 600),
+    place(s, 'GEN-SV-STROP', 1300, 900),
+    place(s, 'GEN-SV-STROP', 2500, 1700),
+  ];
+  const actions = planDeviceGroup(s.p, ids, 'alignY', 0, () => 'luminaire');
+  if (typeof actions === 'string') throw Error(actions);
+  expect(actions).toHaveLength(2);
+  actions.forEach((cmd) => s.run(cmd));
+  for (const id of ids) expect(s.p.devices[id]?.placement).toMatchObject({ y: 600 });
+  expect(planDeviceGroup(s.p, ids, 'alignX', 0, () => 'luminaire')).toBe('occupied');
+});
+
+it('hromadné úpravy respektují otvor, výšku i zónu', () => {
+  const s = setup();
+  const ids = [500, 1200, 3500].map((x) => place(s, 'GEN-ZAS-1', x, 200));
+  const plan = (h: number) => planDeviceGroup(s.p, ids, 'height', h, () => 'socket');
+  expect(planDeviceGroup(s.p, ids, 'spreadWall', 0, () => 'socket')).toBe('opening');
+  expect(plan(3000)).toBe('invalidHeight');
+  s.run(
+    saveProtection({
+      floorId: s.floorId,
+      name: 'Z',
+      shape: 'rect',
+      targets: ['socket'],
+      x: 1100,
+      y: 0,
+      widthMm: 300,
+      heightMm: 200,
+      fromMm: 400,
+      toMm: 600,
+    }),
+  );
+  expect(plan(450)).toBe('zone');
+  expect(plan(700)).toHaveLength(3);
 });
