@@ -511,3 +511,40 @@ test('hromadné rozložení a společná výška zásuvek zachovají krajní prv
   await clickMm(page, 1300, 200);
   await expect(page.getByTestId('device-height')).toHaveValue('300');
 });
+
+test('obdélník vybere dvě zásuvky, skupina se posune, kopíruje a smaže', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  for (const x of [600, 1400, 3200]) await clickMm(page, x, 300);
+  await selectMode(page);
+  const drag = async (x: number, y: number, u: number, v: number) => {
+    const a = await screen(page, x, y),
+      b = await screen(page, u, v);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 10 });
+    await page.mouse.up();
+  };
+  await drag(1800, 800, 250, 0);
+  await expect(page.getByTestId('multi')).toContainText('Vybráno prvků: 2');
+  await drag(600, 200, 1100, 200);
+  await page.keyboard.press('Control+d');
+  await expect(stats(page)).toContainText('Prvky: 5');
+  await page.keyboard.press('Delete');
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await drag(2300, 800, 700, 0);
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await expect(stats(page)).toContainText('Prvky: 5');
+  await page.keyboard.press('Delete');
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 5');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await clickMm(page, 1100, 200);
+  await expect(page.getByTestId('device-height')).toBeVisible();
+  await clickMm(page, 1900, 200);
+  await expect(page.locator('.socket-dims button').first()).toHaveText('800 mm');
+});

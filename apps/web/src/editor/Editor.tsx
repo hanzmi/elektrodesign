@@ -1,3 +1,4 @@
+import { transferDevices } from './deviceTransfer';
 import { SocketDimensions } from './SocketDimensions';
 import { EquipmentTools } from './EquipmentTools';
 import { Clearances, EquipmentHandles, alignEdges } from './EquipmentHandles';
@@ -115,6 +116,7 @@ import { ignoresProjectShortcuts, isPlanShortcutTarget } from '../shortcuts';
 import { type Selection, type Tool, useProjectStore, userCtx } from '../store';
 import {
   type DeviceView,
+  symbolCenter,
   AssemblyFrame,
   DeviceShape,
   SYMBOL_MM,
@@ -488,6 +490,61 @@ export function Editor(props: {
     [project, floorId, byCode],
   );
 
+  const clip = useRef<Project['devices'][Id][] | null>(null);
+  useEffect(() => {
+    clip.current = null;
+  }, [floorId]);
+  const [groupPreview, setGroupPreview] = useState<ReturnType<typeof transferDevices>>(null);
+  const categoryOf = (code: string) => byCode.get(code)?.category ?? 'other';
+  const selectedDevices = multi.map((id) => project.devices[id]!).filter(Boolean);
+  function transferAt(v: DeviceView, point: Point) {
+    return transferDevices(
+      project,
+      selectedDevices,
+      { x: point.x - v.pose.x, y: point.y - v.pose.y },
+      false,
+      categoryOf,
+    );
+  }
+  function duplicateGroup(key: string) {
+    const devices = key === 'v' ? clip.current : selectedDevices;
+    if (!devices?.length || devices.some((d) => d.floorId !== floorId)) return;
+    if (key === 'c') {
+      clip.current = devices;
+      return;
+    }
+    for (let n = 1; n <= 40; n++) {
+      const s = n * 300;
+      for (const delta of [
+        { x: s, y: 0 },
+        { x: -s, y: 0 },
+        { x: 0, y: s },
+        { x: 0, y: -s },
+      ]) {
+        const result = transferDevices(project, devices, delta, true, categoryOf);
+        if (!result) continue;
+        const ids = result.map(() => userCtx.ids.next());
+        batch(
+          result.map(({ device: d, placement }, i) =>
+            placeDevice({
+              id: ids[i]!,
+              catalogCode: d.catalogCode,
+              floorId: d.floorId,
+              mounting: d.mounting,
+              heightMm: d.heightMm,
+              placement,
+            }),
+          ),
+          t('bulk.duplicate'),
+        );
+        if (ids.every((id) => useProjectStore.getState().project.devices[id]))
+          useProjectStore.setState({ multi: ids, selection: null, connectFor: null });
+        return;
+      }
+    }
+    setCommandError(t('bulk.transferError'));
+  }
+
   /**
    * Sloučení do rámečku: padne-li prvek na líci stěny na značku jiného prvku nebo vedle ní,
    * přidá se do jeho rámečku (před ni nebo za ni podle strany). Alt sloučení vypne.
@@ -688,6 +745,20 @@ export function Editor(props: {
    * přesune (člen rámečku z něj vypadne, ostatní zůstanou na místě).
    */
   const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false, shift = false) => {
+    if (multi.length > 1 && multi.includes(v.device.id)) {
+      setGroupPreview(null);
+      const result = transferAt(v, local);
+      if (!result) {
+        setCommandError(t('bulk.transferError'));
+        return;
+      }
+      if (result.some((r) => r.device.id === v.device.id && distance(r.point, v.pose) > 1e-6))
+        batch(
+          result.map((r) => moveDevice({ id: r.device.id, placement: r.placement })),
+          t('bulk.move'),
+        );
+      return;
+    }
     if (!floorId || !v.item) return;
     const { raw, snap } = finishDrag(local, shift);
     const prop = proposeDevicePlacement(project, floorId, v.item, raw, deviceTolMm);
@@ -997,6 +1068,23 @@ export function Editor(props: {
     const onKey = (e: KeyboardEvent) => {
       const { importOpen, mainView } = useProjectStore.getState();
       if (
+        mainView === 'plan' &&
+        !importOpen &&
+        tool === 'select' &&
+        !pick &&
+        !e.altKey &&
+        (e.ctrlKey || e.metaKey) &&
+        !ignoresProjectShortcuts(e) &&
+        isPlanShortcutTarget(e)
+      ) {
+        const key = e.key.toLowerCase();
+        if ((key === 'v' && clip.current) || ((key === 'c' || key === 'd') && multi.length > 1)) {
+          e.preventDefault();
+          if (!e.repeat) duplicateGroup(key);
+          return;
+        }
+      }
+      if (
         mainView !== 'plan' ||
         importOpen ||
         ignoresProjectShortcuts(e) ||
@@ -1070,8 +1158,7 @@ export function Editor(props: {
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     skipBoxClick.current = false;
     if (
-      tool === 'equipment' &&
-      !placingEquipment &&
+      ((tool === 'select' && !pick) || (tool === 'equipment' && !placingEquipment)) &&
       e.evt.button === 0 &&
       e.target === stageRef.current
     ) {
@@ -1109,6 +1196,28 @@ export function Editor(props: {
     const end = pointer()?.local;
     const box = end && boxAt(end);
     cancelBox();
+    if (box && tool === 'select') {
+      skipBoxClick.current = true;
+      const ids = deviceViews
+        .filter((v) => {
+          const { x, y } = symbolCenter(v);
+          return (
+            !v.device.locked &&
+            !v.frame &&
+            v.device.placement.kind !== 'opening' &&
+            x >= box.x &&
+            x <= box.x + box.width &&
+            y >= box.y &&
+            y <= box.y + box.height
+          );
+        })
+        .map((v) => v.device.id);
+      const old = multi.length ? multi : selection?.kind === 'device' ? [selection.id] : [];
+      const next = e.evt.shiftKey ? [...new Set([...old, ...ids])] : ids;
+      if (next.length <= 1) select(next.length ? { kind: 'device', id: next[0]! } : null);
+      else useProjectStore.setState({ multi: next, selection: null, connectFor: null });
+      return;
+    }
     if (!box || tool !== 'equipment') return;
     skipBoxClick.current = true;
     const ids = Object.values(project.equipment)
@@ -1354,6 +1463,10 @@ export function Editor(props: {
     selection?.kind === 'assembly' ? project.assemblies[selection.id] : single?.device;
   function deviceCommand(key: string) {
     const store = useProjectStore.getState();
+    if (key === 'duplicate') {
+      duplicateGroup('d');
+      return;
+    }
     if (key === 'delete') {
       batch(
         selectedViews.map((v) => removeDevice({ id: v.device.id })),
@@ -1932,6 +2045,8 @@ export function Editor(props: {
               ))}
             {floorId &&
               deviceViews.map((v) => {
+                const group = multi.length > 1 && multi.includes(v.device.id);
+                const previewPoint = groupPreview?.find((r) => r.device.id === v.device.id)?.point;
                 const asmId = v.frame?.assembly.id ?? null;
                 const sel =
                   (selection?.kind === 'device' && selection.id === v.device.id) ||
@@ -1956,7 +2071,11 @@ export function Editor(props: {
                           },
                         }
                       : {})}
-                    view={v}
+                    view={
+                      previewPoint
+                        ? { ...v, pose: { ...v.pose, x: previewPoint.x, y: previewPoint.y } }
+                        : v
+                    }
                     selected={sel}
                     px={px}
                     showLabel={settings.showDeviceLabels}
@@ -1995,7 +2114,13 @@ export function Editor(props: {
                       }
                       select({ kind: 'device', id: v.device.id });
                     }}
-                    onSnap={(raw, shift) => alignDrag(v.device.id, v.item, raw, shift)}
+                    onSnap={(raw, shift) => {
+                      if (!group) return alignDrag(v.device.id, v.item, raw, shift);
+                      const result = transferAt(v, raw);
+                      setGroupPreview(result);
+                      const point = result?.find((r) => r.device.id === v.device.id)?.point;
+                      return point ?? raw;
+                    }}
                     onDragEnd={(local, altKey, shift) => moveDeviceTo(v, local, altKey, shift)}
                   />
                 );

@@ -49,6 +49,7 @@ export function DeviceGroup() {
   return (
     <fieldset className="socket-row">
       <legend>{t('bulk.title')}</legend>
+      <small>{t('bulk.shortcuts')}</small>
       {devices.every((d) => d?.placement.kind === 'wall' && d.mounting === 'wall') && (
         <>
           <label>

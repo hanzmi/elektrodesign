@@ -1,5 +1,9 @@
 {
   "bulk": {
+    "duplicate": "Duplikovat výběr bez zapojení",
+    "move": "Přesunout výběr",
+    "transferError": "Výběr nelze umístit. Zkontrolujte překážky a směr stěn.",
+    "shortcuts": "Přetažením přesunete výběr. Ctrl+C a Ctrl+V nebo Ctrl+D vytvoří kopii bez zapojení. Delete smaže výběr.",
     "title": "Hromadné úpravy",
     "heightLabel": "Společná montážní výška (mm)",
     "height": "Nastavit výšku všem",
