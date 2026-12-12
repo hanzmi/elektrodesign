@@ -16,11 +16,35 @@ body {
   margin: 0;
 }
 .app {
+  --app-focus-stroke: var(--colorBrandStroke1);
   height: 100vh;
   display: flex;
   flex-direction: column;
   background: var(--colorNeutralBackground3);
 }
+/* Při práci klávesnicí lze přeskočit lišty i katalog na pracovní plochu. */
+.skip-workspace {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 3;
+  padding: 8px 12px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorBrandForeground1);
+  font-weight: 600;
+  transform: translateY(calc(-100% - 16px));
+}
+.skip-workspace:focus {
+  outline: 2px solid var(--app-focus-stroke);
+  outline-offset: -2px;
+  transform: none;
+}
+.app .main-area:focus-visible {
+  outline: 2px solid var(--app-focus-stroke);
+  outline-offset: -2px;
+}
+
 /* záhlaví aplikace (jako lišta Microsoft 365) */
 .titlebar {
   display: flex;
@@ -60,6 +84,14 @@ body {
   background: var(--colorNeutralBackground1);
   color: var(--colorNeutralForeground1);
   outline: none;
+}
+.app .titlebar .project-name:focus-visible {
+  outline: 2px solid var(--app-focus-stroke);
+  outline-offset: -3px;
+}
+.app .titlebar .titlebar-btn:focus-visible {
+  outline: 2px solid var(--colorNeutralForegroundOnBrand);
+  outline-offset: -3px;
 }
 .app .titlebar .titlebar-btn {
   color: var(--colorNeutralForegroundOnBrand);
@@ -122,6 +154,10 @@ body {
   font-size: 24px;
   margin: 0;
 }
+.app .ribbon :is(button, input, select):focus-visible {
+  outline: 2px solid var(--app-focus-stroke);
+  outline-offset: -3px;
+}
 .ribbon .ribbon-btn[aria-pressed='true'] {
   background: var(--colorBrandBackground2);
   color: var(--colorBrandForeground2);
@@ -167,6 +203,9 @@ body {
   flex-direction: column;
   min-width: 0;
   position: relative;
+}
+.workspace-view-status {
+  padding: 0.75rem 1rem;
 }
 .canvas[hidden] {
   display: none;
@@ -1645,8 +1684,25 @@ button.linklike.ctl {
 .ribbon-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.ribbon-head .ribbon-tabs,
+.ribbon-views {
+  flex-shrink: 0;
+}
+.ribbon-nav,
+.ribbon-utility {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ribbon-nav {
+  flex: 1;
+}
+.ribbon-utility {
+  margin-inline-start: auto;
 }
 .ribbon-views {
   display: flex;
@@ -1656,23 +1712,27 @@ button.linklike.ctl {
   background: var(--colorNeutralBackground3);
 }
 .app .ribbon-views button {
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
-  padding: 3px 12px;
+  min-height: 28px;
+  padding: 4px 12px;
   border-radius: var(--borderRadiusSmall);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 600;
   color: var(--colorNeutralForeground2);
-  min-height: 0;
 }
 .app .ribbon-views button:hover {
   background: var(--colorSubtleBackgroundHover);
 }
-.app .ribbon-views button[aria-selected='true'] {
-  background: var(--colorNeutralBackground1);
-  color: var(--colorBrandForeground1);
-  font-weight: 600;
-  box-shadow: var(--shadow2);
+.app .ribbon-views button[aria-pressed='true'] {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+  box-shadow: inset 0 0 0 1px var(--colorBrandStroke1);
+}
+@media (forced-colors: active) {
+  .app .ribbon-views button[aria-pressed='true'] {
+    border-color: Highlight;
+  }
 }
 
 /* hlášení chyby: zmražený snímek okna s výběrem oblasti */
@@ -2593,10 +2653,6 @@ button.linklike.ctl {
   margin: 2px 0 10px;
 }
 @media (max-width: 950px) {
-  .ribbon-head {
-    overflow-x: auto;
-    white-space: nowrap;
-  }
   .app .sidebar {
     width: 13rem;
     padding: 8px;
@@ -2608,6 +2664,18 @@ button.linklike.ctl {
 @media (max-width: 720px) {
   .app {
     height: 100dvh;
+  }
+  .ribbon-head {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ribbon-head .ribbon-tabs,
+  .ribbon-nav {
+    overflow-x: auto;
+  }
+  .app .ribbon-views button {
+    padding-inline: 8px;
   }
   .titlebar {
     gap: 4px;
@@ -2688,4 +2756,244 @@ button.linklike.ctl {
     gap: 4px;
     font-size: 12px;
   }
+}
+.app .room-trigger {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 9px 5px;
+  background: #075fa5;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.app .room-trigger:hover {
+  background: #064c84;
+}
+.app .room-trigger:disabled {
+  background: #dce4ec;
+  color: #4a5664;
+  cursor: default;
+}
+.room-assist {
+  background: #f1f7fc;
+  padding: 10px;
+  border: 1px solid #c8dff3;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.room-assist header,
+.room-assist label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.room-assist header {
+  justify-content: space-between;
+}
+.room-assist svg {
+  display: block;
+  width: 100%;
+  height: 145px;
+}
+.room-assist select {
+  min-width: 0;
+  flex: 1;
+  padding: 5px;
+}
+.room-assist p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #354963;
+}
+.protection-panel fieldset {
+  min-width: 0;
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid #efb6c1;
+  border-radius: 8px;
+}
+.protection-panel legend {
+  color: #991932;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.protection-panel [role='status'] {
+  color: #991932;
+}
+.protection-panel button {
+  margin: 8px 6px 0 0;
+}
+.furnish > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.app .furnish > div button {
+  background: white;
+  border: 1px solid #ccd6e2;
+  border-radius: 6px;
+  padding: 7px;
+  cursor: pointer;
+}
+.app .furnish button[aria-pressed='true'] {
+  border-color: #0967ae;
+  background: #e6f2fe;
+  color: #075b9c;
+}
+.furnish small {
+  display: block;
+  color: #546678;
+}
+.furnish details {
+  padding: 9px 0;
+  border-top: 1px solid #d5e0eb;
+}
+.furnish summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.furnish p {
+  font-size: 12px;
+}
+.furnish img {
+  display: block;
+  width: 100%;
+  height: 88px;
+  object-fit: contain;
+  box-sizing: border-box;
+  padding: 10px;
+  filter: drop-shadow(0 3px 2px #12374720);
+}
+.furnish nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 10px 0;
+}
+.app .furnish nav button {
+  border: 1px solid #d5e0eb;
+  border-radius: 20px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.app .furnish > div button {
+  display: block;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: normal;
+  height: auto;
+}
+.app .furnish > div button:hover {
+  border-color: #087fc2;
+  box-shadow: 0 2px 6px #16355a22;
+}
+.furnish small {
+  margin-top: 3px;
+  font-weight: 400;
+}
+.equipment-collision {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px solid #ea580c;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 5;
+}
+.equipment-layout {
+  margin: 12px 0;
+  padding: 8px;
+  min-width: 0;
+  border: 1px solid #d5e0eb;
+  border-radius: 8px;
+}
+.equipment-layout legend {
+  font-weight: 600;
+  font-size: 13px;
+}
+.equipment-layout > div {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 1fr;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.app .equipment-layout button {
+  cursor: pointer;
+  background: white;
+  border: 1px solid #ccd6e2;
+  border-radius: 5px;
+  font-size: 12px;
+  padding: 5px 2px;
+  white-space: normal;
+  height: auto;
+}
+.app .equipment-layout button:last-child {
+  grid-column: 1/-1;
+}
+.app .equipment-layout button:hover:not(:disabled) {
+  background: #e6f2fe;
+  border-color: #0967ae;
+}
+.app .equipment-layout button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.equipment-tools {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 1px;
+  padding: 4px;
+  background: white;
+  border: 1px solid #cbd9e4;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px #16355a26;
+  max-width: calc(100% - 10px);
+  max-height: calc(100% - 10px);
+  overflow: auto;
+}
+.equipment-tools.context {
+  flex-direction: column;
+  width: 215px;
+}
+.app .equipment-tools button {
+  border: 0;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-width: 34px;
+  color: #23455f;
+  cursor: pointer;
+  border-radius: 6px;
+  gap: 8px;
+  font-size: 13px;
+}
+.app .equipment-tools.context button {
+  justify-content: flex-start;
+  padding: 0 9px;
+}
+.app .equipment-tools button:last-child {
+  color: #b42318;
+}
+.app .equipment-tools button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.app .equipment-tools button:hover:not(:disabled) {
+  background: #e5f3ff;
 }

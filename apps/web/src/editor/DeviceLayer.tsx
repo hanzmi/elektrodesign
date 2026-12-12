@@ -248,6 +248,7 @@ export function AssemblyFrame(props: {
 }
 
 export function DeviceShape(props: {
+  context?: (ev: Konva.KonvaEventObject<MouseEvent>) => void;
   view: DeviceView;
   selected: boolean;
   px: (n: number) => number;
@@ -281,6 +282,10 @@ export function DeviceShape(props: {
       draggable={props.draggable}
       listening={!props.ghost}
       onClick={props.onClick}
+      onMouseDown={(ev) => {
+        if (props.context && ev.evt.button === 2) ev.cancelBubble = true;
+      }}
+      onContextMenu={(ev) => props.context?.(ev)}
       onDragEnd={(e) => {
         const node = e.target;
         props.onDragEnd({ x: node.x(), y: node.y() }, e.evt.altKey);

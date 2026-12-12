@@ -1,3 +1,6 @@
+import { saveProtection, hitsZone } from '@ed/geometry';
+import { roomPlan, perimeterPath } from './room-plan';
+import { addRoom, addRoutePath, updateRoom, distance } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
 import {
@@ -282,4 +285,144 @@ it('přichytí novou zásuvku pouze v dosahu svislého pásu', () => {
     });
   expect(propose(320)).toMatchObject({ placement: { offsetMm: 300 } });
   expect(propose(335)).toMatchObject({ placement: { offsetMm: 335 } });
+});
+
+describe('návrh místnosti', () => {
+  const options = { profile: loadBuiltinProfile('CZ-2026-12'), itemOf: item };
+  function room() {
+    const s = setup();
+    s.run(
+      addRoom({
+        floorId: s.floorId,
+        type: 'bedroom',
+        boundary: { kind: 'auto', seed: { x: 1200, y: 1200 } },
+      }),
+    );
+    const id = Object.values(s.p.rooms)[0]!.id;
+    return { s, id, plan: () => roomPlan(s.p, id, options)! };
+  }
+  it('vynechá nejdelší volný úsek i přes počátek obvodu', () => {
+    const path = perimeterPath(
+      [
+        { x: 0, y: 0 },
+        { x: 500, y: 0 },
+        { x: 500, y: 500 },
+        { x: 0, y: 500 },
+      ],
+      [
+        { x: 100, y: 0 },
+        { x: 0, y: 120 },
+      ],
+    );
+    expect(path.points).toHaveLength(3);
+    expect(path.lengthMm).toBeCloseTo(220);
+  });
+  it('doplní prvky mimo otvor, opakování nevytvoří duplicity', () => {
+    const { s, plan } = room();
+    const initial = plan();
+    expect(initial.devices.filter((d) => d.code === 'GEN-ZAS-1')).toHaveLength(3);
+    for (const d of initial.devices) {
+      const pl = d.payload.placement;
+      if (pl.kind === 'wall' && pl.wallId === s.top.id)
+        expect(Math.abs(pl.offsetMm - 2500)).toBeGreaterThan(500);
+      s.run(placeDevice(d.payload));
+    }
+    expect(plan().devices).toHaveLength(0);
+    const path = perimeterPath(initial.polygon, plan().existing);
+    expect(distance(path.points[0]!, path.points.at(-1)!)).toBeGreaterThan(1);
+    s.run(
+      addRoutePath({
+        floorId: s.floorId,
+        points: path.points,
+        zMm: 2750,
+        laying: 'ceilingConduit',
+      }),
+    );
+    expect(plan().hasRoute).toBe(true);
+  });
+  it('zohlední typ místnosti a existující zásuvku', () => {
+    const { s, id, plan } = room();
+    place(s, 'GEN-ZAS-1', 800, 150);
+    expect(plan().devices.filter((d) => d.code === 'GEN-ZAS-1')).toHaveLength(2);
+    s.run(updateRoom({ id, type: 'hall' }));
+    expect(plan().devices.some((d) => d.code === 'GEN-ZAS-1')).toBe(false);
+    s.run(updateRoom({ id, type: 'bathroom' }));
+    expect(plan()).toBeNull();
+  });
+  it('neumístí prvky do zóny ani na její hranici', () => {
+    const { s, plan } = room();
+    const z = { floorId: s.floorId, name: 'Okraj', x: 0, y: 0, widthMm: 4000, heightMm: 1500 };
+    s.run(saveProtection(z));
+    expect(hitsZone(z, { x: -5, y: 1500 }, { x: 4400, y: 1500 })).toBe(true);
+    expect(hitsZone(z, { x: -5, y: 1501 }, { x: 4400, y: 1501 })).toBe(false);
+    expect(plan().devices.length).toBeGreaterThan(0);
+    expect(plan().devices.every((d) => d.point.y > 1500)).toBe(true);
+  });
+});
+
+it('obejde zónu po delší straně a při úplném zablokování trasu nenabídne', () => {
+  const s = setup();
+  s.run(
+    saveProtection({
+      floorId: s.floorId,
+      name: 'Překážka',
+      x: 200,
+      y: -50,
+      widthMm: 100,
+      heightMm: 100,
+    }),
+  );
+  const polygon = [
+    { x: 0, y: 0 },
+    { x: 500, y: 0 },
+    { x: 500, y: 500 },
+    { x: 0, y: 500 },
+  ];
+  const terminals = [
+    { x: 100, y: 0 },
+    { x: 400, y: 0 },
+  ];
+  const path = () => perimeterPath(polygon, terminals, Object.values(s.p.protectionZones));
+  expect(path().lengthMm).toBeCloseTo(1700);
+  s.run(
+    saveProtection({
+      floorId: s.floorId,
+      name: 'Překážka 2',
+      x: 200,
+      y: 450,
+      widthMm: 100,
+      heightMm: 100,
+    }),
+  );
+  expect(path()).toMatchObject({ blocked: true, points: [] });
+});
+
+it('rozliší obrys, dotyk a průnik v omezené výšce', () => {
+  const s = setup();
+  const circle = {
+    floorId: s.floorId,
+    name: 'Kruh',
+    shape: 'circle' as const,
+    x: 0,
+    y: 0,
+    widthMm: 1000,
+    heightMm: 1000,
+    fromMm: 200,
+    toMm: 800,
+  };
+  expect(hitsZone(circle, { x: 0, y: 0 })).toBe(false);
+  expect(hitsZone(circle, { x: 500, y: 0 }, { x: 500, y: 0 }, 800)).toBe(true);
+  expect(hitsZone(circle, { x: 500, y: 500 }, { x: 500, y: 500 }, 900)).toBe(false);
+  expect(hitsZone(circle, { x: 500, y: 500 }, { x: 500, y: 500 }, 0, 1000)).toBe(true);
+  const triangle = {
+    ...circle,
+    shape: 'polygon' as const,
+    vertices: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ],
+  };
+  expect(hitsZone(triangle, { x: 900, y: 900 })).toBe(false);
+  expect(hitsZone(triangle, { x: -100, y: 300 }, { x: 1300, y: 300 }, 400)).toBe(true);
 });

@@ -1,6 +1,8 @@
+import { EquipmentCatalog } from './editor/EquipmentPanel';
 import { type Id, type Point, renameProject } from '@ed/core';
 import {
   removeDevice,
+  removeEquipment,
   removeOpening,
   removeRoom,
   removeRouteEdge,
@@ -41,11 +43,8 @@ import { BugReport } from './BugReport';
 import { Ribbon } from './Ribbon';
 import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
-import { KnxView } from './editor/KnxView';
-import { CablesView } from './editor/CablesView';
 import { ProposalPanel } from './editor/ProposalPanel';
-import { Topology } from './editor/Topology';
-import { PanelView } from './editor/PanelView';
+import { CablesView, KnxView, PanelView, Topology } from './editor/SecondaryView';
 import { FindingsPanel } from './editor/FindingsPanel';
 import { HelpPanel } from './editor/HelpPanel';
 import { downloadBytes, projectFileName } from './file';
@@ -141,7 +140,7 @@ export function App() {
   // klávesové zkratky ve stylu CAD
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (importOpen || ignoresProjectShortcuts(e) || e.altKey) return;
+      if (importOpen || proposalOpen || ignoresProjectShortcuts(e) || e.altKey) return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') {
         e.preventDefault();
@@ -154,9 +153,23 @@ export function App() {
         redo();
         return;
       }
-      if (e.ctrlKey || e.metaKey || mainView !== 'plan' || !isPlanShortcutTarget(e)) return;
+      if (e.ctrlKey || e.metaKey || mainView !== 'plan') return;
+      // mazání výběru i bez fokusu (např. po opuštění pole), písmenné zkratky jen z půdorysu
+      const planTarget = isPlanShortcutTarget(e);
       if (k === 'delete' || k === 'backspace') {
-        if (e.repeat || (multi.length === 0 && !selection)) return;
+        if (e.repeat || !(planTarget || e.target === document.body)) return;
+        if (tool === 'equipment') {
+          if (!store.equipmentIds.length) return;
+          e.preventDefault();
+          run(() =>
+            store.batch(
+              store.equipmentIds.map((id) => removeEquipment({ id })),
+              'equipment.remove',
+            ),
+          );
+          return;
+        }
+        if (multi.length === 0 && !selection) return;
         e.preventDefault();
         if (multi.length > 0) {
           run(() =>
@@ -180,6 +193,7 @@ export function App() {
         });
         return;
       }
+      if (!planTarget) return;
       const map: Record<string, typeof tool> = {
         v: 'select',
         w: 'wall',
@@ -235,6 +249,9 @@ export function App() {
     <FluentProvider theme={webLightTheme}>
       {/* třída rozvržení jen na vlastním obalu – FluentProvider ji předává i vrstvám tooltipů */}
       <div className="app">
+        <a className="skip-workspace" href="#project-workspace">
+          {t('app.skipWorkspace')}
+        </a>
         <header className="titlebar">
           <span className="brand">
             <FlashRegular aria-hidden /> {t('app.title')}
@@ -319,12 +336,18 @@ export function App() {
 
         <div className="workspace">
           {!hasRibbonGallery(tool) && mainView === 'plan' && (
-            <aside className="sidebar">
-              {hasToolCatalog(tool) ? <ToolCatalog /> : <CatalogPanel />}
+            <aside className="sidebar" aria-label={t('app.toolsSidebar')}>
+              {tool === 'equipment' ? (
+                <EquipmentCatalog />
+              ) : hasToolCatalog(tool) ? (
+                <ToolCatalog />
+              ) : (
+                <CatalogPanel />
+              )}
               <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
             </aside>
           )}
-          <div className="main-area">
+          <main className="main-area" id="project-workspace" tabIndex={-1}>
             {mainView === 'topology' && <Topology />}
             {mainView === 'knx' && <KnxView />}
             {mainView === 'cables' && <CablesView />}
@@ -346,8 +369,12 @@ export function App() {
               )}
             </div>
             {mainView === 'plan' && <FloorTabs />}
-          </div>
-          <aside className="sidebar right" hidden={mainView === 'cables' && !message}>
+          </main>
+          <aside
+            className="sidebar right"
+            aria-label={t('app.propertiesSidebar')}
+            hidden={mainView === 'cables' && !message}
+          >
             {proposalOpen && mainView === 'plan' ? (
               <ProposalPanel />
             ) : (

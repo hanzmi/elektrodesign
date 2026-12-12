@@ -1,8 +1,10 @@
+import type { EquipmentClipboard } from '@ed/geometry';
 import {
   type CableKind,
   type Command,
   type CommandContext,
   CommandError,
+  type EquipmentType,
   type Id,
   type OpeningKind,
   type Point,
@@ -23,7 +25,17 @@ export const userCtx: CommandContext = { ids, actor: 'user' };
 export const autoCtx: CommandContext = { ids, actor: 'automation' };
 
 export type Tool =
-  'select' | 'wall' | 'opening' | 'room' | 'device' | 'route' | 'riser' | 'calibrate' | 'align';
+  | 'select'
+  | 'equipment'
+  | 'protect'
+  | 'wall'
+  | 'opening'
+  | 'room'
+  | 'device'
+  | 'route'
+  | 'riser'
+  | 'calibrate'
+  | 'align';
 
 export type Selection =
   | {
@@ -91,6 +103,14 @@ interface ProjectStore {
    * Nástroj Stěna: false = úpravy (stěny a rohy jde posouvat, klik nekreslí), true = kreslení
    * nových stěn po volbě typu stěny v ribbonu.
    */
+  equipmentIds: Id[];
+  repeatDevice: boolean;
+  placingEquipment: boolean;
+  equipmentClipboard: EquipmentClipboard | null;
+  equipmentKind: EquipmentType;
+  setEquipmentKind: (equipmentKind: EquipmentType) => void;
+  zoneShape: 'rect' | 'circle' | 'polygon';
+  setZoneShape: (shape: 'rect' | 'circle' | 'polygon') => void;
   wallDrawing: boolean;
   setWallDrawing: (on: boolean) => void;
   selection: Selection;
@@ -201,6 +221,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
   history.subscribe(() =>
     set((s) => ({
       ...snapshot(history, s.floorId, s.selection),
+      equipmentIds: s.equipmentIds.filter((id) => history.state.equipment[id]),
       multi: s.multi.filter((id) => history.state.devices[id]),
       connectFor: s.connectFor && history.state.devices[s.connectFor] ? s.connectFor : null,
       // náhled návrhu platí jen pro stav, ze kterého vznikl
@@ -222,6 +243,15 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',
+    equipmentIds: [],
+    repeatDevice: false,
+    placingEquipment: false,
+    equipmentClipboard: null,
+    equipmentKind: 'bath',
+    setEquipmentKind: (equipmentKind) =>
+      set({ equipmentKind, equipmentIds: [], placingEquipment: true }),
+    zoneShape: 'rect',
+    setZoneShape: (zoneShape) => set({ zoneShape }),
     wallDrawing: false,
     settings: {
       wallThicknessMm: 200,
@@ -302,6 +332,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         panelViewId: null,
         panelSelection: null,
         assets,
+        equipmentIds: [],
+        repeatDevice: false,
+        placingEquipment: false,
+        equipmentClipboard: null,
         selection: null,
         floorId: project.floorOrder[0] ?? null,
         tool: 'select',
@@ -316,8 +350,27 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     },
     addAsset: (name, bytes) => set((s) => ({ assets: { ...s.assets, [name]: bytes } })),
     setFloor: (id) =>
-      set({ floorId: id, selection: null, multi: [], connectFor: null, pick: null }),
-    setTool: (tool) => set({ tool, wallDrawing: false }),
+      set({
+        floorId: id,
+        equipmentIds: [],
+        repeatDevice: false,
+        placingEquipment: false,
+        selection: null,
+        multi: [],
+        connectFor: null,
+        pick: null,
+      }),
+    setTool: (tool) =>
+      set({
+        tool,
+        equipmentIds: [],
+        repeatDevice: false,
+        placingEquipment: false,
+        wallDrawing: false,
+        ...(tool === 'equipment'
+          ? { selection: null, multi: [], connectFor: null, pick: null }
+          : {}),
+      }),
     setWallDrawing: (on) => set({ wallDrawing: on }),
     select: (selection) =>
       set({

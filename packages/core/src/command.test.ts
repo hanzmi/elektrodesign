@@ -165,3 +165,33 @@ describe('ochrana ručních a zamčených entit před automatikou', () => {
     ).toMatchObject({ origin: 'manual', locked: false });
   });
 });
+
+it('odstraní jen vybavení a zóny mazaného podlaží a umožní obnovu', () => {
+  const { project, user } = fixture();
+  let s = project;
+  for (const name of ['A', 'B']) {
+    s = execute(s, addFloor({ name, clearHeightMm: 2700 }), user).state;
+    const floorId = s.floorOrder.at(-1)!;
+    const base = {
+      floorId,
+      origin: 'manual' as const,
+      locked: false,
+      x: 0,
+      y: 0,
+      widthMm: 900,
+      heightMm: 900,
+    };
+    const e = user.ids.next(),
+      z = user.ids.next();
+    s = {
+      ...s,
+      equipment: { ...s.equipment, [e]: { ...base, id: e, kind: 'shower' } },
+      protectionZones: { ...s.protectionZones, [z]: { ...base, id: z, name } },
+    };
+  }
+  const result = execute(s, removeFloor({ id: s.floorOrder[0]! }), user);
+  for (const items of [result.state.equipment, result.state.protectionZones]) {
+    expect(Object.values(items).map((i) => i.floorId)).toEqual([s.floorOrder[1]]);
+  }
+  expect(applyPatches(result.state, result.inversePatches)).toEqual(s);
+});

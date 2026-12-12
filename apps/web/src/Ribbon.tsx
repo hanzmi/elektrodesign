@@ -104,6 +104,8 @@ function Big(props: {
 const TOOL_ICONS: Partial<Record<Tool, ReactElement>> = {
   wall: <DrawShapeRegular />,
   opening: <DoorRegular />,
+  equipment: <GridRegular />,
+  protect: <ShieldRegular />,
   room: <RectangleLandscapeRegular />,
   device: <PlugConnectedRegular />,
   route: <ArrowRoutingRegular />,
@@ -390,12 +392,12 @@ function ViewSwitch() {
   const mainView = useProjectStore((s) => s.mainView);
   const setMainView = useProjectStore((s) => s.setMainView);
   return (
-    <div className="ribbon-views" role="tablist" aria-label={t('ribbon.views')}>
+    <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
       {MAIN_VIEWS.map((v) => (
         <button
           key={v}
-          role="tab"
-          aria-selected={mainView === v}
+          type="button"
+          aria-pressed={mainView === v}
           data-testid={`view-${v}`}
           onClick={() => setMainView(v)}
         >
@@ -423,6 +425,8 @@ type RibbonTab = 'home' | 'plan' | 'electro' | 'view';
 const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
   wall: 'plan',
   opening: 'plan',
+  equipment: 'plan',
+  protect: 'plan',
   room: 'plan',
   device: 'electro',
   route: 'electro',
@@ -451,6 +455,7 @@ export function Ribbon(props: { file: FileActions }) {
       <div className="ribbon-head">
         <TabList
           size="small"
+          aria-label={t('ribbon.commands')}
           selectedValue={panelMode ? 'panel' : tab}
           onTabSelect={(_, d) => {
             const v = d.value as RibbonTab;
@@ -481,9 +486,13 @@ export function Ribbon(props: { file: FileActions }) {
             ]
           )}
         </TabList>
-        <ViewSwitch />
-        <FindingsToggle />
-        <HelpToggle />
+        <div className="ribbon-nav">
+          <ViewSwitch />
+          <div className="ribbon-utility">
+            <FindingsToggle />
+            <HelpToggle />
+          </div>
+        </div>
       </div>
       <div className="ribbon-body">
         {panelMode && <PanelRibbon />}
@@ -533,6 +542,8 @@ export function Ribbon(props: { file: FileActions }) {
               <ToolButton id="wall" />
               <ToolButton id="opening" />
               <ToolButton id="room" />
+              <ToolButton id="equipment" />
+              <ToolButton id="protect" />
             </Group>
             <PlanGallery />
           </>

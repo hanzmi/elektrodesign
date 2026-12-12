@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 20;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -549,7 +549,57 @@ export const DEFAULT_PLACEMENT: PlacementDefaults = {
  * Projekt. Kolekce entit jsou mapy podle ID (stabilní patche, příprava na synchronizaci),
  * pořadí drží samostatné pole ID.
  */
+export const ZONE_TARGETS = ['socket', 'lighting', 'other', 'power', 'bus'] as const;
+export type ZoneTarget = (typeof ZONE_TARGETS)[number];
+export function expandedBounds(
+  e: Pick<Equipment, 'x' | 'y' | 'widthMm' | 'heightMm'>,
+  gap: number,
+) {
+  return {
+    x: e.x - gap,
+    y: e.y - gap,
+    widthMm: e.widthMm + 2 * gap,
+    heightMm: e.heightMm + 2 * gap,
+  };
+}
+export interface ProtectionZone extends EntityBase {
+  link?: { equipmentId: Id; gapMm: number };
+  shape?: 'rect' | 'circle' | 'polygon';
+  vertices?: Point[];
+  fromMm?: number;
+  toMm?: number;
+  targets?: ZoneTarget[];
+
+  floorId: Id;
+  name: string;
+  x: number;
+  y: number;
+  widthMm: number;
+  heightMm: number;
+}
+export const EQUIPMENT_TYPES = [
+  'bath',
+  'shower',
+  'basin',
+  'kitchen',
+  'cabinet',
+  'bed',
+  'sofa',
+  'table',
+] as const;
+export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
+export interface Equipment extends EntityBase {
+  turns?: number;
+  floorId: Id;
+  kind: EquipmentType;
+  x: number;
+  y: number;
+  widthMm: number;
+  heightMm: number;
+}
 export interface Project {
+  equipment: Record<Id, Equipment>;
+  protectionZones: Record<Id, ProtectionZone>;
   readonly id: Id;
   schemaVersion: number;
   name: string;
@@ -673,6 +723,8 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     routeEdges: {},
     cables: {},
     circuitLabels: {},
+    equipment: {},
+    protectionZones: {},
     cableReserves: { boxMm: null, panelMm: null },
     routingWeights: {},
     catalogItems: [],

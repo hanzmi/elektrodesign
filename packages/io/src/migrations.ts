@@ -251,6 +251,10 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  19: (raw) => ({ ...raw, schemaVersion: 20 }),
+  18: (raw) => ({ ...raw, schemaVersion: 19, equipment: {} }),
+  17: (raw) => ({ ...raw, schemaVersion: 18 }),
+  16: (raw) => ({ ...raw, schemaVersion: 17, protectionZones: {} }),
   /** v16: popisky obvodů z výkresu elektroinstalace (M7b); zatím žádné. */
   15: (raw) => ({ ...raw, schemaVersion: 16, circuitLabels: {} }),
   /**

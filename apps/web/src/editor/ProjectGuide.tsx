@@ -107,9 +107,16 @@ export function Welcome({ onOpen }: { onOpen: () => void }) {
     selection ||
     p.floorOrder.length !== 1 ||
     p.floors[p.floorOrder[0]!]?.underlay ||
-    [p.walls, p.devices, p.rooms, p.routeNodes, p.panels, p.wallNodes].some(
-      (items) => Object.keys(items).length,
-    )
+    [
+      p.equipment,
+      p.protectionZones,
+      p.walls,
+      p.devices,
+      p.rooms,
+      p.routeNodes,
+      p.panels,
+      p.wallNodes,
+    ].some((items) => Object.keys(items).length)
   )
     return null;
   return (

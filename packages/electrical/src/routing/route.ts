@@ -3,6 +3,8 @@ import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
   type Vec2,
   type WallAxis,
+  applies,
+  hitsZone,
   floorWalls,
   projectOnSegment,
   resolveDevice,
@@ -33,6 +35,7 @@ export type CableFinding =
   | 'frozenEdgeMissing'
   | 'heightUnknown'
   | 'outsideZone'
+  | 'protectedArea'
   | 'outsideHorizontalZone'
   | 'typeUnknown'
   /** Kabel vede hranou trasy, kterou vede víc kabelů, než je její kapacita (M4b). */
@@ -92,6 +95,7 @@ interface Graph {
   adj: Map<Id, GEdge[]>;
   byFloor: Map<Id, GEdge[]>;
   walls: Map<Id, WallAxis[]>;
+  protectedAreas: Project['protectionZones'];
   zones: Map<Id, WallZoneBands | null>;
   weights: RoutingWeights;
   paths: Map<string, PathResult | null>;
@@ -102,9 +106,10 @@ interface GraphEntry {
   graph: Graph;
 }
 
-const graphCache = new WeakMap<object, GraphEntry>();
+const caches = { power: new WeakMap<object, GraphEntry>(), bus: new WeakMap<object, GraphEntry>() };
 
 const depsOf = (p: Project, profile: RulesProfile) => [
+  p.protectionZones,
   p.routeNodes,
   p.walls,
   p.wallNodes,
@@ -125,10 +130,14 @@ function crossings(walls: readonly WallAxis[], a: Vec2, b: Vec2, own: Id | null)
   return n;
 }
 
-function graphOf(p: Project, profile: RulesProfile): Graph {
+function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
+  const graphCache = caches[kind];
   const deps = depsOf(p, profile);
   const hit = graphCache.get(p.routeEdges);
   if (hit && hit.deps.every((d, i) => d === deps[i])) return hit.graph;
+  const protectedAreas = Object.fromEntries(
+    Object.entries(p.protectionZones).filter(([, z]) => applies(z, kind)),
+  ) as Project['protectionZones'];
   const weights = routingWeights(p);
   const nodes = new Map<Id, GNode>();
   for (const n of Object.values(p.routeNodes)) {
@@ -160,6 +169,14 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
     const a = nodes.get(e.a);
     const b = nodes.get(e.b);
     if (!a || !b) continue;
+    if (
+      Object.values(protectedAreas).some(
+        (z) =>
+          (z.floorId === a.floorId || z.floorId === b.floorId) &&
+          hitsZone(z, a, b, a.floorId === b.floorId ? a.z : null, b.z),
+      )
+    )
+      continue;
     const riser = e.laying === 'riser';
     const horizontal = Math.hypot(a.x - b.x, a.y - b.y);
     const len = horizontal + Math.abs(a.absZ - b.absZ);
@@ -201,7 +218,17 @@ function graphOf(p: Project, profile: RulesProfile): Graph {
       byFloor.set(g.floorId, list);
     }
   }
-  const graph: Graph = { nodes, edges, adj, byFloor, walls, zones, weights, paths: new Map() };
+  const graph: Graph = {
+    protectedAreas,
+    nodes,
+    edges,
+    adj,
+    byFloor,
+    walls,
+    zones,
+    weights,
+    paths: new Map(),
+  };
   graphCache.set(p.routeEdges, { deps, graph });
   return graph;
 }
@@ -275,6 +302,16 @@ function attaches(g: Graph, end: End): Attach[] {
     const b = g.nodes.get(e.b)!;
     const pr = projectOnSegment(end, a, b);
     const zq = a.z + pr.t * (b.z - a.z);
+    if (
+      Object.values(g.protectedAreas).some(
+        (z) =>
+          z.floorId === end.floorId &&
+          (hitsZone(z, end, end, end.heightUnknown ? null : end.z, zq) ||
+            hitsZone(z, end, pr.point, zq)),
+      )
+    )
+      continue;
+
     const vert = Math.abs(end.z - zq);
     const stubLen = vert + pr.distance;
     const stubCost =
@@ -499,6 +536,22 @@ function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult 
 // ---------------------------------------------------------------- kabely
 
 function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
+  const cable = computeCable(p, g, spec, opts);
+  if (
+    cable.status !== 'noRoute' &&
+    cable.points.some((pt, i) => {
+      const next = cable.points[i + 1] ?? pt;
+      return Object.values(g.protectedAreas).some(
+        (z) =>
+          (z.floorId === pt.floorId || z.floorId === next.floorId) &&
+          hitsZone(z, pt, next, pt.floorId === next.floorId ? pt.zMm : null, next.zMm),
+      );
+    })
+  )
+    cable.findings.push('protectedArea');
+  return cable;
+}
+function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const entity = Object.values(p.cables).find(
     (c) => c.deviceId === spec.deviceId && c.kind === spec.kind,
   );
@@ -609,8 +662,10 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
 
 /** Všechny kabely projektu v pevném pořadí (druh, prvek). */
 export function routeAll(p: Project, opts: RoutingOptions): RoutedCable[] {
-  const g = graphOf(p, opts.profile);
-  return cableSpecs(p, opts.itemOf).map((s) => routeSpec(p, g, s, opts));
+  const graphs: Partial<Record<CableKind, Graph>> = {};
+  return cableSpecs(p, opts.itemOf).map((s) =>
+    routeSpec(p, (graphs[s.kind] ??= graphOf(p, opts.profile, s.kind)), s, opts),
+  );
 }
 
 /** Kabel jednoho prvku (silový nebo sběrnicový); null = prvek takový kabel nemá. */
@@ -621,5 +676,5 @@ export function routeCable(
   kind: CableKind,
 ): RoutedCable | null {
   const spec = cableSpecs(p, opts.itemOf).find((s) => s.deviceId === deviceId && s.kind === kind);
-  return spec ? routeSpec(p, graphOf(p, opts.profile), spec, opts) : null;
+  return spec ? routeSpec(p, graphOf(p, opts.profile, kind), spec, opts) : null;
 }

@@ -36,13 +36,17 @@ test('nápověda: přehled norem, hledání, vazba na kontroly, střídání s p
 
   // soulad s normami: matice norma → kontroly → stav projektu, veřejné údaje se zdroji
   await page.getByTestId('help-tab-compliance').click();
-  await expect(page.getByTestId('compliance-summary')).toBeVisible();
+  await expect(page.getByTestId('compliance-summary')).toContainText('Soulad neověřen');
+  await expect(page.getByTestId('compliance')).not.toContainText('Splněno');
   const row = page.locator('[data-testid="compliance-row"][data-code="ČSN 33 2130 ed. 4"]');
   await row.locator('summary').click();
   await expect(
     row.locator('[data-testid="compliance-rule"][data-rule="ZONE.WALL"]'),
   ).toHaveAttribute('data-status', 'missingValue');
   await expect(row.getByTestId('compliance-info')).toContainText('2025-01-01');
+  await expect(
+    row.locator('[data-rule="ZONE.WALL"]').getByTestId('compliance-source'),
+  ).toContainText('článek v profilu nedoložen');
   await expect(
     page.locator('[data-testid="compliance-row"][data-code="KNX Association – specifikace TP1"]'),
   ).toBeVisible();
