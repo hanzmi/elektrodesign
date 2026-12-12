@@ -271,10 +271,8 @@ export function panelLabelSheets(
       cells.push({ w: m * MODULE_WIDTH_MM, device: d });
       i = d.slot!.index + m;
     }
-    while (i < perRow) {
-      cells.push({ w: MODULE_WIDTH_MM, device: null });
-      i++;
-    }
+    // volné moduly za posledním přístrojem a řady bez přístrojů se netisknou
+    if (!inRow.length) continue;
     const total = cells.reduce((a, c) => a + c.w, 0);
     const target = total / Math.ceil(total / STRIP_MAX);
     const parts: LabelCell[][] = [[]];

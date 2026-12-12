@@ -26,7 +26,7 @@ const tr = (k: string, params?: Record<string, unknown>) =>
   params ? `${k}${JSON.stringify(params)}` : k;
 const META = { date: '12. 12. 2026' };
 
-function setup(perRow = 12, rowsCount = 2) {
+function setup(perRow = 12, rowsCount = 2, extra = 0) {
   const ids = createSeededIdGenerator(21);
   const user: CommandContext = { ids, actor: 'user' };
   let p: Project = createProject({ name: 'Dům' }, ids);
@@ -67,6 +67,8 @@ function setup(perRow = 12, rowsCount = 2) {
     ratedCurrentA: 10,
     rcdId: fi,
   });
+  for (let i = 0; i < extra; i++)
+    pd('breaker', `FA${10 + i}`, { poles: 1, characteristic: 'B', ratedCurrentA: 16 });
   run(
     updateEnclosure({
       panelId,
@@ -163,8 +165,10 @@ describe('štítky rozvaděče (M8c)', () => {
   });
 
   it('řada širší než A4 se rozdělí na části na hranici přístrojů', () => {
-    const { p, panelId } = setup(24, 1);
+    const { p, panelId } = setup(24, 2, 12);
     const sheets = panelLabelSheets(p, panelId, [], tr, META);
+    // 21 TE = 367,5 mm → tři části; prázdná druhá řada se netiskne
+    expect(sheets.flatMap((s) => texts(s.items)).some((x) => x.includes('"row":2'))).toBe(false);
     const t = sheets.flatMap((s) => texts(s.items));
     expect(t).toContain('panelLabels.strip{"row":1,"part":1,"parts":3}');
     for (const s of sheets)
