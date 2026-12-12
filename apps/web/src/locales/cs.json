@@ -949,7 +949,8 @@
     "reserve": "rezerva",
     "power": "Příkon (W)",
     "powerMissing": "{{n}} prvků nemá příkon v katalogu",
-    "ib": "Ib (A)"
+    "ib": "Ib (A)",
+    "lengthM": "Délka (m)"
   },
   "panelDevice": {
     "kind": {
@@ -1322,5 +1323,29 @@
       "met": "Hlavní ochranná přípojnice (MET)",
       "bonding": "Vývod pospojování"
     }
+  },
+  "panelFront": {
+    "title": "Čelní pohled rozvaděče {{label}}",
+    "scale": "Měřítko 1:{{scale}}",
+    "unplaced": "Nerozmístěné přístroje: {{labels}}",
+    "exportPdf": "Čelní pohled PDF",
+    "exportSvg": "Čelní pohled SVG"
+  },
+  "panelLabels": {
+    "title": "Štítky rozvaděče {{label}}",
+    "hint": "Tiskněte ve skutečné velikosti (100 %, bez přizpůsobení stránce) a pásky vystřihněte podle značek.",
+    "strip": "Řada {{row}} – část {{part}}/{{parts}}",
+    "export": "Štítky PDF"
+  },
+  "circuitTable": {
+    "title": "Tabulka obvodů rozvaděče {{label}}",
+    "sheet": "Obvody",
+    "exportXlsx": "Export XLSX",
+    "exportPdf": "Export PDF"
+  },
+  "panelDocs": {
+    "exportAll": "Dokumentace rozvaděčů",
+    "hint": "Jedno PDF: pro každý rozvaděč schéma, čelní pohled, tabulka obvodů a štítky.",
+    "fileName": "Dokumentace rozvaděčů"
   }
 }

@@ -6,6 +6,14 @@ import { VECTOR_FONT } from '@ed/io';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { drawingOf, exportSchemaPdf, exportSchemaSvg } from '../export/panel-drawing';
+import {
+  circuitSheetsOf,
+  exportCircuitXlsx,
+  exportSheetsPdf,
+  exportSheetsSvg,
+  frontOf,
+  labelsOf,
+} from '../export/panel-docs';
 import { VectorItemSvg } from './VectorSvg';
 import { useProjectStore } from '../store';
 import { metres, useCableTable, useRoutingOptions } from './routing';
@@ -132,54 +140,136 @@ export function CircuitTableView(props: {
 }) {
   const { t } = useTranslation();
   const rows = useCircuitRows(props.panelId);
+  const p = useProjectStore((s) => s.project);
+  const [busy, setBusy] = useState(false);
   if (!rows.length) return <p className="hint">{t('circuits.none')}</p>;
+  const title = t('circuitTable.title', { label: p.panels[props.panelId]?.label ?? '' });
   const num = (v: number | null, digits = 0) =>
     v === null ? '—' : v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
   return (
-    <table className="circuit-table" data-testid="circuit-table">
-      <thead>
-        <tr>
-          <th>{t('circuits.circuit')}</th>
-          <th>{t('circuits.protection')}</th>
-          <th>{t('circuits.rcd')}</th>
-          <th>{t('circuits.phase')}</th>
-          <th>{t('circuits.cable')}</th>
-          <th>{t('circuits.length')}</th>
-          <th>{t('circuits.rooms')}</th>
-          <th>{t('circuits.devices')}</th>
-          <th>{t('circuits.power')}</th>
-          <th>{t('circuits.ib')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr
-            key={r.circuit}
-            data-testid="circuit-row"
-            className={props.selected === r.panelDeviceId ? 'selected' : ''}
-            onClick={() => props.onSelect(r.panelDeviceId)}
-          >
-            <td>{r.circuit}</td>
-            <td>
-              {r.protection ?? '—'}
-              {r.poles ? ` · ${r.poles}P` : ''}
-            </td>
-            <td>{r.rcd ?? '—'}</td>
-            <td>{r.phase ?? '—'}</td>
-            <td>{r.cableTypes.join(', ') || '—'}</td>
-            <td>{r.lengthMm === null ? '—' : `${metres(r.lengthMm)} m`}</td>
-            <td>{r.rooms.join(', ') || '—'}</td>
-            <td>{r.deviceIds.length || t('circuits.reserve')}</td>
-            <td
-              title={r.powerMissing ? t('circuits.powerMissing', { n: r.powerMissing }) : undefined}
-            >
-              {num(r.powerW)}
-              {r.powerMissing > 0 && r.powerW !== null ? ' +?' : ''}
-            </td>
-            <td>{num(r.ibA, 1)}</td>
+    <>
+      <div className="row panel-sld-actions">
+        <Button
+          size="small"
+          icon={<ArrowDownloadRegular />}
+          data-testid="circuits-export-xlsx"
+          onClick={() => exportCircuitXlsx(rows, t, title)}
+        >
+          {t('circuitTable.exportXlsx')}
+        </Button>
+        <Button
+          size="small"
+          icon={<ArrowDownloadRegular />}
+          data-testid="circuits-export-pdf"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void exportSheetsPdf(circuitSheetsOf(p, props.panelId, rows, t), title, title).finally(
+              () => setBusy(false),
+            );
+          }}
+        >
+          {t('circuitTable.exportPdf')}
+        </Button>
+      </div>
+      <table className="circuit-table" data-testid="circuit-table">
+        <thead>
+          <tr>
+            <th>{t('circuits.circuit')}</th>
+            <th>{t('circuits.protection')}</th>
+            <th>{t('circuits.rcd')}</th>
+            <th>{t('circuits.phase')}</th>
+            <th>{t('circuits.cable')}</th>
+            <th>{t('circuits.length')}</th>
+            <th>{t('circuits.rooms')}</th>
+            <th>{t('circuits.devices')}</th>
+            <th>{t('circuits.power')}</th>
+            <th>{t('circuits.ib')}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr
+              key={r.circuit}
+              data-testid="circuit-row"
+              className={props.selected === r.panelDeviceId ? 'selected' : ''}
+              onClick={() => props.onSelect(r.panelDeviceId)}
+            >
+              <td>{r.circuit}</td>
+              <td>
+                {r.protection ?? '—'}
+                {r.poles ? ` · ${r.poles}P` : ''}
+              </td>
+              <td>{r.rcd ?? '—'}</td>
+              <td>{r.phase ?? '—'}</td>
+              <td>{r.cableTypes.join(', ') || '—'}</td>
+              <td>{r.lengthMm === null ? '—' : `${metres(r.lengthMm)} m`}</td>
+              <td>{r.rooms.join(', ') || '—'}</td>
+              <td>{r.deviceIds.length || t('circuits.reserve')}</td>
+              <td
+                title={
+                  r.powerMissing ? t('circuits.powerMissing', { n: r.powerMissing }) : undefined
+                }
+              >
+                {num(r.powerW)}
+                {r.powerMissing > 0 && r.powerW !== null ? ' +?' : ''}
+              </td>
+              <td>{num(r.ibA, 1)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** Export čelního pohledu (PDF/SVG) a štítků (PDF) rozvaděče – M8c. */
+export function PanelFrontExports(props: { panelId: Id }) {
+  const { t } = useTranslation();
+  const p = useProjectStore((s) => s.project);
+  const rows = useCircuitRows(props.panelId);
+  const [busy, setBusy] = useState(false);
+  const label = p.panels[props.panelId]?.label ?? '';
+  const frontTitle = t('panelFront.title', { label });
+  const labelsTitle = t('panelLabels.title', { label });
+  const run = (f: () => Promise<void>) => {
+    setBusy(true);
+    void f().finally(() => setBusy(false));
+  };
+  return (
+    <div className="row panel-sld-actions">
+      <Button
+        size="small"
+        icon={<ArrowDownloadRegular />}
+        data-testid="panel-front-pdf"
+        disabled={busy}
+        onClick={() =>
+          run(() => exportSheetsPdf([frontOf(p, props.panelId, t).sheet], frontTitle, frontTitle))
+        }
+      >
+        {t('panelFront.exportPdf')}
+      </Button>
+      <Button
+        size="small"
+        icon={<ArrowDownloadRegular />}
+        data-testid="panel-front-svg"
+        onClick={() =>
+          exportSheetsSvg([frontOf(p, props.panelId, t).sheet], frontTitle, frontTitle)
+        }
+      >
+        {t('panelFront.exportSvg')}
+      </Button>
+      <Button
+        size="small"
+        icon={<ArrowDownloadRegular />}
+        data-testid="panel-labels-pdf"
+        disabled={busy}
+        onClick={() =>
+          run(() => exportSheetsPdf(labelsOf(p, props.panelId, rows, t), labelsTitle, labelsTitle))
+        }
+      >
+        {t('panelLabels.export')}
+      </Button>
+    </div>
   );
 }
