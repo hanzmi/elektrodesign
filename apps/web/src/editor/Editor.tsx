@@ -1,4 +1,4 @@
-import { EquipmentHandles, alignEdges } from './EquipmentHandles';
+import { Clearances, EquipmentHandles, alignEdges } from './EquipmentHandles';
 import type { Equipment } from '@ed/core';
 import { Furniture } from './Furniture';
 import {
@@ -351,6 +351,7 @@ export function Editor(props: {
   }, [tool, floorId, zoneShape]);
 
   const tolMm = SNAP_PX / view.scale;
+  const [movingItem, setMovingItem] = useState<Equipment | null>(null);
   const [equipmentDraft, setEquipmentDraft] = useState<Equipment | null>(null);
   function alignBox(box: Point & Pick<Equipment, 'widthMm' | 'heightMm'>, shift: boolean) {
     return settings.snapping && !shift
@@ -1352,8 +1353,10 @@ export function Editor(props: {
                     ev.target.position(
                       alignBox({ ...e, ...ev.target.position() }, ev.evt.shiftKey),
                     );
+                    setMovingItem({ ...e, ...ev.target.position() });
                   }}
                   onDragEnd={(ev) => {
+                    setMovingItem(null);
                     ev.cancelBubble = true;
                     useProjectStore.setState({ selectedEquipment: e.id });
                     dispatch(
@@ -1424,6 +1427,15 @@ export function Editor(props: {
                     h={footprint(equipmentKind, cursor).heightMm}
                   />
                 </Group>
+              )}
+            {tool === 'equipment' &&
+              selectedEquipment &&
+              project.equipment[selectedEquipment]?.floorId === floorId && (
+                <Clearances
+                  project={project}
+                  item={equipmentDraft ?? movingItem ?? project.equipment[selectedEquipment]!}
+                  px={px}
+                />
               )}
             {Object.values(project.protectionZones)
               .filter((z) => z.floorId === floorId)

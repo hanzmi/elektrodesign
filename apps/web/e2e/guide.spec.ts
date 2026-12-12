@@ -257,3 +257,21 @@ test('vybavení se při přesunu přichytí na líc stěny', async ({ page }) =>
   await page.keyboard.press('Control+z');
   await expect(field).toHaveValue('1200');
 });
+
+test('propojenou zónu lze přenastavit a odpojit', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-bath').click();
+  await clickMm(page, 2000, 1500);
+  await clickMm(page, 2000, 1500);
+  await page.getByLabel('Propojit zónu s vybavením').check();
+  await page.getByTestId('equipment-zone').click();
+  const zone = page.getByTestId('protected-area');
+  const gap = zone.getByLabel('Odstup po všech stranách (mm)');
+  await gap.fill('150');
+  await gap.press('Enter');
+  await expect(zone).toContainText('2000 × 1050 mm');
+  await zone.getByRole('button', { name: 'Odpojit od vybavení' }).click();
+  await expect(zone.getByLabel('Šířka (mm)')).toHaveValue('2000');
+});

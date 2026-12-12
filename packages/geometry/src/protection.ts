@@ -1,4 +1,5 @@
 import {
+  expandedBounds,
   CommandError,
   defineCommand,
   type ZoneTarget,
@@ -14,6 +15,7 @@ import { pointInPolygon, area } from './polygon';
 import { projectOnSegment, segmentIntersection } from './segment';
 type ZoneData = Pick<
   ProtectionZone,
+  | 'link'
   | 'shape'
   | 'vertices'
   | 'targets'
@@ -29,6 +31,18 @@ type ZoneData = Pick<
 export const saveProtection = defineCommand<ZoneData & { id?: Id }>(
   'protection.save',
   (d, p, ctx) => {
+    if (p.link) {
+      const e = d.equipment[p.link.equipmentId];
+      if (
+        !e ||
+        e.floorId !== p.floorId ||
+        p.shape !== 'rect' ||
+        !Number.isFinite(p.link.gapMm) ||
+        p.link.gapMm < 0
+      )
+        throw new CommandError('Neplatné propojení s vybavením.');
+      p = { ...p, ...expandedBounds(e, p.link.gapMm) };
+    }
     const old = p.id ? d.protectionZones[p.id] : null;
     if (
       !d.floors[p.floorId] ||

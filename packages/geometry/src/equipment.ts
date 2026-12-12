@@ -1,4 +1,5 @@
 import {
+  expandedBounds,
   CommandError,
   defineCommand,
   type Equipment,
@@ -36,21 +37,29 @@ export const saveEquipment = defineCommand<
   )
     throw new CommandError('Zkontrolujte polohu a kladné rozměry vybavení.');
   const id = d.id ?? ctx.ids.next();
+  for (const z of Object.values(p.protectionZones)) {
+    if (z.link?.equipmentId !== id) continue;
+    if (z.locked) throw new CommandError('Propojená zóna je zamčená.');
+    Object.assign(z, expandedBounds(d, z.link.gapMm));
+  }
   p.equipment[id] = { ...d, id, origin: 'manual', locked: false };
 });
 export const removeEquipment = defineCommand<{ id: Id }>('equipment.remove', (p, { id }) => {
   if (!p.equipment[id] || p.equipment[id].locked) throw new CommandError('Vybavení nelze odebrat.');
+  for (const z of Object.values(p.protectionZones)) {
+    if (z.link?.equipmentId !== id) continue;
+    if (z.locked) throw new CommandError('Propojená zóna je zamčená.');
+    delete z.link;
+  }
   delete p.equipment[id];
 });
-export function equipmentZone(e: Equipment, name: string, gap: number) {
+export function equipmentZone(e: Equipment, name: string, gap: number, linked = false) {
   if (!Number.isFinite(gap) || gap < 0) throw new CommandError('Odstup musí být nezáporný.');
   return saveProtection({
     floorId: e.floorId,
     name,
-    x: e.x - gap,
-    y: e.y - gap,
-    widthMm: e.widthMm + 2 * gap,
-    heightMm: e.heightMm + 2 * gap,
+    ...expandedBounds(e, gap),
+    ...(linked ? { link: { equipmentId: e.id, gapMm: gap } } : {}),
     shape: 'rect',
   });
 }

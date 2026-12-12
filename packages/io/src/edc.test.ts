@@ -240,7 +240,23 @@ it('zachová vybavení i jeho rozměry při uložení a načtení', () => {
     heightMm: 750,
     floorId: withFloor.floorOrder[0]!,
   };
-  expect(
-    loadEdc(saveEdc({ ...withFloor, equipment: { [id]: item } })).project.equipment[id],
-  ).toEqual(item);
+  const zoneId = createSeededIdGenerator(846).next();
+  const zone = {
+    id: zoneId,
+    origin: 'manual' as const,
+    locked: false,
+    floorId: item.floorId,
+    name: 'Vana',
+    shape: 'rect' as const,
+    x: 0,
+    y: 0,
+    widthMm: 1900,
+    heightMm: 950,
+    link: { equipmentId: id, gapMm: 100 },
+  };
+  const model = { ...withFloor, equipment: { [id]: item }, protectionZones: { [zoneId]: zone } };
+  const loaded = loadEdc(saveEdc(model)).project;
+  expect(loaded.equipment[id]).toEqual(item);
+  expect(loaded.protectionZones[zoneId]).toEqual(zone);
+  expect(() => loadEdc(saveEdc({ ...model, equipment: {} }))).toThrow();
 });
