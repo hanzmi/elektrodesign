@@ -21,3 +21,4 @@ export * from './panel/wiring';
 export * from './compliance';
 export * from './room-plan';
 export * from './socket-row';
+export * from './device-snap';

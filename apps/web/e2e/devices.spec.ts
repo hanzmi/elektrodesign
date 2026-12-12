@@ -419,3 +419,34 @@ test('kóta posune celý rámeček a odmítne přesah krajního člena', async (
   await page.keyboard.press('Control+z');
   await expect(labels).toHaveText(['1071 mm', '2929 mm']);
 });
+
+test('magnet ukáže stejný odstup od rohu, Shift jej vypne', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 800, 300);
+  await pickItem(page, 'GEN-SP-1');
+  await clickMm(page, 2000, 300);
+  await selectMode(page);
+  const drag = async (shift: boolean) => {
+    const from = await screen(page, 2000, 200);
+    const to = await screen(page, 3200, 200);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    if (shift) await page.keyboard.down('Shift');
+    await page.mouse.move(to.x - 5, to.y, { steps: 10 });
+    const guide = page.locator('[data-device-snap="corner"]');
+    await expect(guide).toHaveCount(shift ? 0 : 1);
+    await page.mouse.up();
+    if (shift) await page.keyboard.up('Shift');
+    await expect(guide).toHaveCount(0);
+    await clickMm(page, 3200, 200);
+  };
+  const last = page.locator('.socket-dims button').last();
+  await drag(false);
+  await expect(last).toHaveText('800 mm');
+  await page.keyboard.press('Control+z');
+  await drag(true);
+  await expect(last).toBeVisible();
+  await expect(last).not.toHaveText('800 mm');
+});

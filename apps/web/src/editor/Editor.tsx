@@ -99,6 +99,8 @@ import {
   frameJoinRule,
   labelTarget,
   proposeDevicePlacement,
+  snapDevice,
+  type DeviceSnap,
 } from '@ed/electrical';
 import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
@@ -459,6 +461,25 @@ export function Editor(props: {
       return [];
     }
   }, [model, preview, dragWall, dragNode, settings.snapping, tolMm, userCtx]);
+  const [magnet, setMagnet] = useState<DeviceSnap | null>(null);
+  const lastDrag = useRef<{ raw: Point; snap: DeviceSnap | null } | null>(null);
+  const alignDrag = (id: Id, item: CatalogItem | null | undefined, raw: Point, shift: boolean) => {
+    const prop =
+      floorId && item && settings.snapping && !shift
+        ? proposeDevicePlacement(project, floorId, item, raw, deviceTolMm)
+        : null;
+    const snap =
+      prop?.ok && floorId ? snapDevice(project, floorId, id, prop.placement, tolMm) : null;
+    lastDrag.current = { raw, snap };
+    setMagnet(snap);
+    return snap?.point ?? raw;
+  };
+  const finishDrag = (local: Point, shift: boolean) => {
+    const last = lastDrag.current;
+    lastDrag.current = null;
+    setMagnet(null);
+    return { raw: last?.raw ?? local, snap: shift ? null : last?.snap };
+  };
   /** Dosah přichycení prvku ke stěně: aspoň 400 mm, při oddálení víc. */
   const deviceTolMm = Math.max(400, 3 * tolMm);
 
@@ -666,33 +687,36 @@ export function Editor(props: {
    * Prvek přetažený v plánu: na značku jiného prvku se přidá do jeho rámečku, jinak se
    * přesune (člen rámečku z něj vypadne, ostatní zůstanou na místě).
    */
-  const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false) => {
+  const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false, shift = false) => {
     if (!floorId || !v.item) return;
-    const prop = proposeDevicePlacement(project, floorId, v.item, local, deviceTolMm);
+    const { raw, snap } = finishDrag(local, shift);
+    const prop = proposeDevicePlacement(project, floorId, v.item, raw, deviceTolMm);
     if (!prop.ok) {
       setCommandError(t(`device.${prop.reason}`));
       return;
     }
-    const join = noJoin ? null : frameJoinAt(v.item, prop.placement, v.device.id);
+    const placement = snap?.placement ?? prop.placement;
+    const join = noJoin ? null : frameJoinAt(v.item, placement, v.device.id);
     if (isOk(join)) {
       batch([joinCommand(v.device.id, join), bridgeOf(v.device.id)], t('frame.undoJoin'));
       return;
     }
-    dispatch(moveDevice({ id: v.device.id, placement: prop.placement }));
+    dispatch(moveDevice({ id: v.device.id, placement }));
     noteSeries(join);
   };
 
   /** Rámeček přetažený za obrys: nová poloha podle pravidel prvního člena. */
-  const moveAssemblyTo = (assemblyId: Id, local: Point) => {
+  const moveAssemblyTo = (assemblyId: Id, local: Point, shift: boolean) => {
     const a = project.assemblies[assemblyId];
     const item = a ? byCode.get(project.devices[a.members[0]!]?.catalogCode ?? '') : undefined;
     if (!floorId || !a || !item) return;
-    const prop = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
+    const { raw, snap } = finishDrag(local, shift);
+    const prop = proposeDevicePlacement(project, floorId, item, raw, deviceTolMm);
     if (!prop.ok) {
       setCommandError(t(`device.${prop.reason}`));
       return;
     }
-    dispatch(moveAssembly({ id: a.id, placement: prop.placement }));
+    dispatch(moveAssembly({ id: a.id, placement: snap?.placement ?? prop.placement }));
   };
 
   const frameLabel = (a: Assembly) =>
@@ -1383,6 +1407,7 @@ export function Editor(props: {
       data-scale={view.scale}
       data-ox={view.x}
       data-oy={view.y}
+      data-device-snap={magnet?.kind}
       data-ghost={ghost?.length ?? 0}
       data-ghost-invalid={ghostInvalid}
       data-wall-drawing={tool === 'wall' && wallDrawing}
@@ -1894,7 +1919,15 @@ export function Editor(props: {
                     if (!picks('assembly')) return;
                     pickClick(e, { kind: 'assembly', id: a.id });
                   }}
-                  onDragEnd={(local) => moveAssemblyTo(a.id, local)}
+                  onSnap={(raw, shift) =>
+                    alignDrag(
+                      a.id,
+                      byCode.get(project.devices[a.members[0]!]?.catalogCode ?? ''),
+                      raw,
+                      shift,
+                    )
+                  }
+                  onDragEnd={(local, shift) => moveAssemblyTo(a.id, local, shift)}
                 />
               ))}
             {floorId &&
@@ -1962,10 +1995,21 @@ export function Editor(props: {
                       }
                       select({ kind: 'device', id: v.device.id });
                     }}
-                    onDragEnd={(local, altKey) => moveDeviceTo(v, local, altKey)}
+                    onSnap={(raw, shift) => alignDrag(v.device.id, v.item, raw, shift)}
+                    onDragEnd={(local, altKey, shift) => moveDeviceTo(v, local, altKey, shift)}
                   />
                 );
               })}
+            {magnet?.guides.map((points, i) => (
+              <Line
+                key={i}
+                points={points.flatMap((p) => [p.x, p.y])}
+                stroke="#9333ea"
+                strokeWidth={px(2)}
+                dash={[px(6), px(4)]}
+                listening={false}
+              />
+            ))}
             {socketPreview.map(({ point, issue, payload }, i) => (
               <Group
                 key={i}

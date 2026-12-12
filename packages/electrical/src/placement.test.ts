@@ -1,3 +1,4 @@
+import { snapDevice } from './device-snap';
 import { socketRow, type SocketRowOptions } from './socket-row';
 import { saveProtection, hitsZone } from '@ed/geometry';
 import { roomPlan, perimeterPath } from './room-plan';
@@ -536,4 +537,31 @@ it('ruční posuny dodrží opačný směr, rozteč i omezení stěny', () => {
   expect(row([1250, 550]).error).toBe('manual');
   expect(row([950, 550]).slots[0]?.issue).toBe('occupied');
   expect(row([750]).error).toBe('manual');
+});
+
+it('magnet porovná osy, protilehlé konce a společný roh, ignoruje vlastní prvek', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 650, 200);
+  const moved = place(s, 'GEN-ZAS-1', 1450, 200);
+  const anchor = {
+    kind: 'wall' as const,
+    wallId: s.top.id,
+    side: 'right' as const,
+    offsetMm: 3320,
+  };
+  expect(snapDevice(s.p, s.floorId, moved, anchor, 40)).toMatchObject({
+    kind: 'corner',
+    placement: { offsetMm: 3350 },
+  });
+  expect(snapDevice(s.p, s.floorId, moved, anchor, 20)).toBeNull();
+  expect(snapDevice(s.p, s.floorId, id, anchor, 40)).toBeNull();
+  const left = Object.values(s.p.walls).find(
+    (w) => s.p.wallNodes[w.startNode]!.x === 0 && s.p.wallNodes[w.endNode]!.x === 0,
+  )!;
+  expect(
+    snapDevice(s.p, s.floorId, moved, { ...anchor, wallId: left.id, offsetMm: 2330 }, 40),
+  ).toMatchObject({ kind: 'corner', placement: { offsetMm: 2350 } });
+  expect(
+    snapDevice(s.p, s.floorId, moved, { kind: 'free', x: 670, y: 1300, rotationDeg: 0 }, 40)?.point,
+  ).toEqual({ x: 650, y: 1300 });
 });
