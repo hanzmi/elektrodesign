@@ -5,34 +5,36 @@ Používáme jen licence, které dovolují komerční použití (SPEC: Rozhodnut
 
 ## Runtime (součást aplikace v prohlížeči)
 
-| Knihovna                                          | Verze        | Licence                            | Balíček            | Použití                                                               |
-| ------------------------------------------------- | ------------ | ---------------------------------- | ------------------ | --------------------------------------------------------------------- |
-| immer                                             | 11.2         | MIT                                | core               | neměnný stav, patche pro zpět/vpřed                                   |
-| zod                                               | 4.6          | MIT                                | io, rules, catalog | validace projektu, profilů pravidel a katalogu                        |
-| fflate                                            | 0.8          | MIT                                | io                 | ZIP kontejner souboru .edc                                            |
-| react, react-dom                                  | 19.3         | MIT                                | web                | UI                                                                    |
-| zustand                                           | 5.1          | MIT                                | web                | obal nad historií jádra pro překreslení UI                            |
-| i18next, react-i18next                            | 27.2 / 18.0  | MIT                                | web                | překlady UI (texty přes klíče)                                        |
-| konva, react-konva                                | 10.13 / 19.3 | MIT                                | web                | 2D editor půdorysu (plátno, vrstvy, hit-testing)                      |
-| dexie                                             | 4.4          | Apache-2.0                         | web                | IndexedDB – automatické ukládání a obnovení po pádu                   |
-| pdfjs-dist                                        | 6.5          | Apache-2.0                         | import, web        | čtení PDF (cesty, styly, texty), vykreslení podkladu                  |
-| @fluentui/react-components, @fluentui/react-icons | 9.75 / 2.0   | MIT                                | web                | vzhled M365 (Fluent 2): ribbon, ovládací prvky, ikony                 |
-| html-to-image                                     | 1.11         | MIT                                | web                | snímek okna pro hlášení chyby (výběr oblasti)                         |
-| pdf-lib, @pdf-lib/fontkit                         | 1.17 / 1.1   | MIT                                | io                 | zápis PDF (jednopólové schéma rozvaděče, M8a), vložení písma          |
-| @expo-google-fonts/noto-sans (písmo Noto Sans)    | 0.4          | MIT (balíček), SIL OFL 1.1 (písmo) | io (testy), web    | písmo PDF výkresů s českou diakritikou (vložené podmnožiny 400 a 700) |
+| Knihovna                                          | Verze        | Licence                                                       | Balíček            | Použití                                                                                                 |
+| ------------------------------------------------- | ------------ | ------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------- |
+| immer                                             | 11.2         | MIT                                                           | core               | neměnný stav, patche pro zpět/vpřed                                                                     |
+| zod                                               | 4.6          | MIT                                                           | io, rules, catalog | validace projektu, profilů pravidel a katalogu                                                          |
+| fflate                                            | 0.8          | MIT                                                           | io                 | ZIP kontejner souboru .edc                                                                              |
+| react, react-dom                                  | 19.3         | MIT                                                           | web                | UI                                                                                                      |
+| zustand                                           | 5.1          | MIT                                                           | web                | obal nad historií jádra pro překreslení UI                                                              |
+| i18next, react-i18next                            | 27.2 / 18.0  | MIT                                                           | web                | překlady UI (texty přes klíče)                                                                          |
+| konva, react-konva                                | 10.13 / 19.3 | MIT                                                           | web                | 2D editor půdorysu (plátno, vrstvy, hit-testing)                                                        |
+| dexie                                             | 4.4          | Apache-2.0                                                    | web                | IndexedDB – automatické ukládání a obnovení po pádu                                                     |
+| pdfjs-dist                                        | 6.5          | Apache-2.0                                                    | import, web        | čtení PDF (cesty, styly, texty), vykreslení podkladu                                                    |
+| @fluentui/react-components, @fluentui/react-icons | 9.75 / 2.0   | MIT                                                           | web                | vzhled M365 (Fluent 2): ribbon, ovládací prvky, ikony                                                   |
+| html-to-image                                     | 1.11         | MIT                                                           | web                | snímek okna pro hlášení chyby (výběr oblasti)                                                           |
+| pdf-lib, @pdf-lib/fontkit                         | 1.17 / 1.1   | MIT                                                           | io                 | zápis PDF (jednopólové schéma rozvaděče, M8a), vložení písma                                            |
+| @expo-google-fonts/noto-sans (písmo Noto Sans)    | 0.4          | MIT (balíček), SIL OFL 1.1 (písmo)                            | io (testy), web    | písmo PDF výkresů s českou diakritikou (vložené podmnožiny 400 a 700)                                   |
+| three                                             | 0.187        | MIT                                                           | web                | 3D pohled rozvaděče (M7c), načítaný líně                                                                |
+| @react-three/fiber, @react-three/drei             | 9.8 / 10.7   | MIT (drei: tranzitivně i Apache-2.0, ISC, BSD-3-Clause, Zlib) | web                | React nad three.js; z drei jen OrbitControls, Text, Edges (popisky písmem Noto Sans z balíčku, bez CDN) |
 
 ## Vývojové nástroje (nejsou v distribuci aplikace)
 
-| Nástroj                                        | Verze                       | Licence    | Použití                                                                |
-| ---------------------------------------------- | --------------------------- | ---------- | ---------------------------------------------------------------------- |
-| typescript                                     | 6.0                         | Apache-2.0 | překladač a typová kontrola (TS 7 zatím nepodporuje typescript-eslint) |
-| vite, @vitejs/plugin-react                     | 8.4 / 6.3                   | MIT        | build a dev server                                                     |
-| vitest, @vitest/coverage-v8                    | 5.1                         | MIT        | unit testy a pokrytí                                                   |
-| @playwright/test                               | 1.65                        | Apache-2.0 | e2e testy v Chromiu                                                    |
-| eslint, @eslint/js, typescript-eslint, globals | 10.16 / 10.0 / 8.75 / 17.15 | MIT        | lint, hranice balíčků                                                  |
-| prettier                                       | 3.10                        | MIT        | formátování                                                            |
-| simple-git-hooks                               | 2.14                        | MIT        | pre-commit hook (lint, typecheck, test)                                |
-| @types/node, @types/react, @types/react-dom    | –                           | MIT        | typy                                                                   |
+| Nástroj                                                   | Verze                       | Licence    | Použití                                                                |
+| --------------------------------------------------------- | --------------------------- | ---------- | ---------------------------------------------------------------------- |
+| typescript                                                | 6.0                         | Apache-2.0 | překladač a typová kontrola (TS 7 zatím nepodporuje typescript-eslint) |
+| vite, @vitejs/plugin-react                                | 8.4 / 6.3                   | MIT        | build a dev server                                                     |
+| vitest, @vitest/coverage-v8                               | 5.1                         | MIT        | unit testy a pokrytí                                                   |
+| @playwright/test                                          | 1.65                        | Apache-2.0 | e2e testy v Chromiu                                                    |
+| eslint, @eslint/js, typescript-eslint, globals            | 10.16 / 10.0 / 8.75 / 17.15 | MIT        | lint, hranice balíčků                                                  |
+| prettier                                                  | 3.10                        | MIT        | formátování                                                            |
+| simple-git-hooks                                          | 2.14                        | MIT        | pre-commit hook (lint, typecheck, test)                                |
+| @types/node, @types/react, @types/react-dom, @types/three | –                           | MIT        | typy                                                                   |
 
 ## Datasety a testovací data
 

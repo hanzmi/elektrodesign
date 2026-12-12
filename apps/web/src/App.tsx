@@ -47,7 +47,8 @@ import { ProposalPanel } from './editor/ProposalPanel';
 import { CablesView, KnxView, PanelView, Topology } from './editor/SecondaryView';
 import { FindingsPanel } from './editor/FindingsPanel';
 import { HelpPanel } from './editor/HelpPanel';
-import { downloadBytes, projectFileName } from './file';
+import { XLSX_MIME, downloadBytes, projectFileName } from './file';
+import { allPanelDocs, exportSheetsPdf } from './export/panel-docs';
 import { allPanelDrawings, exportSchemaPdf } from './export/panel-drawing';
 import { useRoutingOptions } from './editor/routing';
 import { ignoresProjectShortcuts, isPlanShortcutTarget } from './shortcuts';
@@ -326,6 +327,18 @@ export function App() {
                   setMessage({ kind: 'error', text: t('error.command', { message: e.message }) }),
               );
             },
+            onPanelDocs: () => {
+              setMessage(null);
+              if (!Object.keys(project.panels).length) {
+                setMessage({ kind: 'info', text: t('panelDrawing.noPanels') });
+                return;
+              }
+              const name = t('panelDocs.fileName');
+              void exportSheetsPdf(allPanelDocs(project, routingOpts, t), name, name).catch(
+                (e: Error) =>
+                  setMessage({ kind: 'error', text: t('error.command', { message: e.message }) }),
+              );
+            },
           }}
         />
         {importOpen && (
@@ -421,8 +434,6 @@ export function App() {
     </FluentProvider>
   );
 }
-
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const renameProjectCmd = (name: string) => renameProject({ name });
 

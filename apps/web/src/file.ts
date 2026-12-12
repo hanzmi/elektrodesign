@@ -18,3 +18,6 @@ export function projectFileName(name: string): string {
     .replace(/^-+|-+$/g, '');
   return `${base || 'projekt'}.edc`;
 }
+
+/** MIME typ sešitu XLSX. */
+export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

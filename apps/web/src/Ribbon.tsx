@@ -55,6 +55,11 @@ import { FindingsToggle } from './editor/FindingsPanel';
 import { HelpToggle } from './editor/HelpPanel';
 
 /** Import popisků obvodů z PDF se načítá líně (pdf.js až při otevření). */
+/** Výkres podlaží (M8b) se načítá líně. */
+const FloorDrawingDialog = lazy(() =>
+  import('./export/FloorDrawingDialog').then((m) => ({ default: m.FloorDrawingDialog })),
+);
+
 const LabelsImportDialog = lazy(() =>
   import('./import/LabelsImportDialog').then((m) => ({ default: m.LabelsImportDialog })),
 );
@@ -414,6 +419,7 @@ export interface FileActions {
   onSave: () => void;
   onBom: () => void;
   onSchemas: () => void;
+  onPanelDocs: () => void;
 }
 
 /**
@@ -437,6 +443,7 @@ export function Ribbon(props: { file: FileActions }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<RibbonTab>('home');
   const [labelsOpen, setLabelsOpen] = useState(false);
+  const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
   useEffect(() => {
@@ -522,6 +529,20 @@ export function Ribbon(props: { file: FileActions }) {
                 onClick={props.file.onSchemas}
                 testId="export-schemas"
               />
+              <Big
+                icon={<DocumentPdfRegular />}
+                label={t('panelDocs.exportAll')}
+                hint={t('panelDocs.hint')}
+                onClick={props.file.onPanelDocs}
+                testId="export-panel-docs"
+              />
+              <Big
+                icon={<DocumentPdfRegular />}
+                label={t('floorDrawing.openAll')}
+                hint={t('floorDrawing.openHint')}
+                onClick={() => setFloorDrawingOpen(true)}
+                testId="export-floors"
+              />
             </Group>
             <Divider vertical className="ribbon-sep" />
             <Group label={t('ribbon.importGroup')}>
@@ -546,7 +567,23 @@ export function Ribbon(props: { file: FileActions }) {
               <ToolButton id="protect" />
             </Group>
             <PlanGallery />
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.output')}>
+              <Big
+                icon={<DocumentPdfRegular />}
+                label={t('floorDrawing.open')}
+                hint={t('floorDrawing.openHint')}
+                onClick={() => setFloorDrawingOpen(true)}
+                disabled={!floorId}
+                testId="export-floor"
+              />
+            </Group>
           </>
+        )}
+        {floorDrawingOpen && (
+          <Suspense fallback={null}>
+            <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
+          </Suspense>
         )}
         {!panelMode && tab === 'electro' && (
           <>

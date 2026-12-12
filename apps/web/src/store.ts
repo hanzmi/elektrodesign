@@ -179,7 +179,7 @@ interface ProjectStore {
 }
 
 export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel';
-export type PanelSub = 'front' | 'schema' | 'circuits';
+export type PanelSub = 'front' | 'schema' | 'circuits' | '3d';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {
   const p = history.state;
