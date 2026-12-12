@@ -137,12 +137,14 @@ export function EquipmentHandles({
 }
 
 export function Clearances({
+  edit,
   item,
   project,
   px,
 }: {
   item: Equipment;
   project: Project;
+  edit: (at: Point, length: number, apply: (v: number) => Equipment | null) => void;
   px: (n: number) => number;
 }) {
   const { x, y, widthMm: w, heightMm: h } = item;
@@ -174,26 +176,52 @@ export function Clearances({
     [cx, y + h, cx, bottom],
   ] as const;
   return (
-    <Group listening={false}>
+    <Group listening={!item.locked}>
       {spans.map(([a, b, c, d], i) => {
         const length = c - a + d - b;
         if (!Number.isFinite(length)) return null;
         const color = '#07588c';
+        const at =
+          i < 2 ? { x: a + length / 2, y: b - px(11) } : { x: a + px(52), y: b + length / 2 };
+        const reposition = (v: number) => {
+          if (!Number.isFinite(v) || v < 0) return null;
+          const nx = i === 0 ? left + v : i === 1 ? right - w - v : x;
+          const ny = i === 2 ? top + v : i === 3 ? bottom - h - v : y;
+          if (nx < left || nx + w > right || ny < top || ny + h > bottom) return null;
+          return { ...item, x: nx, y: ny };
+        };
+
         return (
           <Group key={i} x={a} y={b} rotation={i < 2 ? 0 : 90}>
             <Line
+              listening={false}
               points={[0, 0, length, 0]}
               stroke={color}
               strokeWidth={px(1)}
               dash={[px(4), px(3)]}
             />
             {[0, length].map((v, j) => (
-              <Line key={j} points={[v, -px(4), v, px(4)]} stroke={color} strokeWidth={px(1.5)} />
+              <Line
+                listening={false}
+                key={j}
+                points={[v, -px(4), v, px(4)]}
+                stroke={color}
+                strokeWidth={px(1.5)}
+              />
             ))}
             <Text
+              onClick={(ev) => {
+                ev.cancelBubble = true;
+                edit(at, length, reposition);
+              }}
+              onTap={(ev) => {
+                ev.cancelBubble = true;
+                edit(at, length, reposition);
+              }}
+              textDecoration={item.locked ? '' : 'underline'}
               rotation={i < 2 ? 0 : -90}
               x={length / 2 - px(i < 2 ? 38 : 6)}
-              y={-px(i < 2 ? 17 : 90)}
+              y={-px(i < 2 ? 17 : 14)}
               width={px(76)}
               text={Math.round(length) + ' mm'}
               align="center"

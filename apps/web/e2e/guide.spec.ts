@@ -275,3 +275,60 @@ test('propojenou zónu lze přenastavit a odpojit', async ({ page }) => {
   await zone.getByRole('button', { name: 'Odpojit od vybavení' }).click();
   await expect(zone.getByLabel('Šířka (mm)')).toHaveValue('2000');
 });
+
+test('kóta posune vybavení i propojenou zónu jako jeden krok', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('guide-draw').click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-bed').click();
+  await clickMm(page, 2000, 1500);
+
+  await clickMm(page, 2000, 1500);
+  await page.getByLabel('Propojit zónu s vybavením').check();
+  await page.getByTestId('equipment-zone').click();
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await clickMm(page, 2000, 1500);
+  await expect(page.getByRole('button', { name: /Zpět do katalogu/ })).toBeVisible();
+  const top = await screen(page, 2000, 300);
+  const edit = page.getByTestId('dimension-input');
+  await page.mouse.click(top.x + 52, top.y);
+  await expect(edit).toHaveValue('400');
+  await edit.fill('900');
+  await edit.press('Enter');
+  await expect(page.getByText(/Zadejte nezáporný odstup/)).toBeVisible();
+  await page.mouse.click(top.x + 52, top.y);
+  await edit.fill('125,5');
+  await edit.press('Enter');
+  const y = page.getByTestId('equipment-item').getByLabel('Y (mm)', { exact: true });
+  await expect(y).toHaveValue('225.5');
+  await page.keyboard.press('Control+z');
+  await expect(y).toHaveValue('500');
+  const left = await screen(page, 650, 1500);
+  await page.mouse.click(left.x, left.y - 11);
+  const input = page.getByTestId('dimension-input');
+  await expect(input).toHaveValue('1100');
+  await input.fill('250');
+  await input.press('Enter');
+  const x = page.getByTestId('equipment-item').getByLabel('X (mm)', { exact: true });
+  await expect(x).toHaveValue('350');
+  await page.keyboard.press('Control+z');
+  await expect(x).toHaveValue('1200');
+  await page.keyboard.press('Control+y');
+  await expect(x).toHaveValue('350');
+  await page.getByRole('button', { name: 'Ochranná zóna', exact: true }).click();
+  const zone = page.getByTestId('protected-area');
+  await zone.getByRole('button', { name: 'Odpojit od vybavení' }).click();
+  await expect(zone.getByLabel('X (mm)', { exact: true })).toHaveValue('350');
+});

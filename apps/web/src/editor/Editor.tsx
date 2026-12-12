@@ -791,6 +791,7 @@ export function Editor(props: {
   const commitDimension = (side?: SpanSide) => {
     if (!editDim) return;
     setEditDim(null);
+    if (!editDim.value.trim()) return;
     const value = Number(editDim.value.replace(',', '.'));
     if (Number.isFinite(value)) editDim.apply(value, side ?? editDim.sides?.value ?? 'end');
   };
@@ -801,11 +802,12 @@ export function Editor(props: {
     valueMm: number,
     apply: (v: number, side: SpanSide) => void,
     sides?: { start: string; end: string; startFirst: boolean; value: SpanSide },
+    precise = false,
   ) => {
     const w = localToWorld(at, placement);
     setEditDim({
       screen: { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale },
-      value: String(Math.round(valueMm)),
+      value: String(precise ? valueMm : Math.round(valueMm)),
       apply,
       ...(sides && { sides }),
     });
@@ -1427,15 +1429,6 @@ export function Editor(props: {
                     h={footprint(equipmentKind, cursor).heightMm}
                   />
                 </Group>
-              )}
-            {tool === 'equipment' &&
-              selectedEquipment &&
-              project.equipment[selectedEquipment]?.floorId === floorId && (
-                <Clearances
-                  project={project}
-                  item={equipmentDraft ?? movingItem ?? project.equipment[selectedEquipment]!}
-                  px={px}
-                />
               )}
             {Object.values(project.protectionZones)
               .filter((z) => z.floorId === floorId)
@@ -2094,6 +2087,31 @@ export function Editor(props: {
                 data-testid="join-mark"
               />
             ))}
+            {tool === 'equipment' &&
+              selectedEquipment &&
+              project.equipment[selectedEquipment]?.floorId === floorId && (
+                <Clearances
+                  edit={(at, length, move) =>
+                    openDimensionEdit(
+                      at,
+                      length,
+                      (v) => {
+                        const next = move(v);
+                        if (!next) {
+                          setCommandError(t('equipment.invalidDistance'));
+                          return;
+                        }
+                        if (v !== length) dispatch(saveEquipment(next));
+                      },
+                      undefined,
+                      true,
+                    )
+                  }
+                  project={project}
+                  item={equipmentDraft ?? movingItem ?? project.equipment[selectedEquipment]!}
+                  px={px}
+                />
+              )}
             {/* značka přichycení jen při kreslení */}
             {((tool === 'wall' && wallDrawing) || tool === 'room') &&
               cursor &&
