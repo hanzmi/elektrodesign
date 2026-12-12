@@ -95,6 +95,11 @@
     "done": "Vše přijato. Zbývají jen varování importu.",
     "device": "Prvek {{label}}"
   },
+  "secondaryView": {
+    "loading": "Načítám pohled…",
+    "failed": "Pohled se nepodařilo zobrazit. Pokud problém trvá, uložte projekt a obnovte stránku.",
+    "returnToPlan": "Zpět na půdorys"
+  },
   "ribbon": {
     "home": "Domů",
     "view": "Zobrazení",
