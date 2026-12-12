@@ -1,4 +1,7 @@
 import {
+  expandedBounds,
+  EQUIPMENT_TYPES,
+  ZONE_TARGETS,
   ACTUATOR_CHANNEL_TYPES,
   CABLE_KINDS,
   CONTROL_FUNCTIONS,
@@ -394,6 +397,47 @@ export const projectSchema = z
     panelDevices: z.record(z.string(), panelDeviceSchema),
     connections: z.record(z.string(), connectionSchema),
     controlLinks: z.record(z.string(), controlLinkSchema),
+    equipment: z.record(
+      z.string(),
+      z.strictObject({
+        ...entity,
+        floorId: id,
+        kind: z.enum(EQUIPMENT_TYPES),
+        turns: z.number().int().min(0).max(3).optional(),
+        x: z.number(),
+        y: z.number(),
+        widthMm: z.number().positive(),
+        heightMm: z.number().positive(),
+      }),
+    ),
+    protectionZones: z.record(
+      z.string(),
+      z
+        .strictObject({
+          ...entity,
+          floorId: id,
+          link: z.strictObject({ equipmentId: id, gapMm: z.number().nonnegative() }).optional(),
+          shape: z.enum(['rect', 'circle', 'polygon']).optional(),
+          vertices: z
+            .array(z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }))
+            .min(3)
+            .optional(),
+          fromMm: z.number().nonnegative().optional(),
+          toMm: z.number().positive().optional(),
+          targets: z.array(z.enum(ZONE_TARGETS)).min(1).optional(),
+          name: z.string().trim().min(1),
+          x: z.number(),
+          y: z.number(),
+          widthMm: z.number().positive(),
+          heightMm: z.number().positive(),
+        })
+        .refine(
+          (v) =>
+            (v.shape !== 'polygon' || v.vertices) &&
+            (v.shape !== 'circle' || v.widthMm === v.heightMm) &&
+            (v.fromMm ?? 0) < (v.toMm ?? Infinity),
+        ),
+    ),
     circuitLabels: z.record(z.string(), circuitLabelSchema),
     installMode: z.enum(INSTALL_MODES),
     rulesOverrides: z.record(
@@ -434,6 +478,8 @@ export const projectSchema = z
       'panelDevices',
       'connections',
       'controlLinks',
+      'equipment',
+      'protectionZones',
       'circuitLabels',
       'circuits',
       'busLines',
@@ -448,6 +494,27 @@ export const projectSchema = z
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
       }
     }
+    for (const e of Object.values(p.equipment))
+      ref(e.floorId in p.floors, ['equipment', e.id, 'floorId'], 'Podlaží neexistuje.');
+    for (const zone of Object.values(p.protectionZones)) {
+      if (!zone.link) continue;
+      const e = p.equipment[zone.link.equipmentId];
+      const bounds = e && expandedBounds(e, zone.link.gapMm);
+      ref(
+        !!e &&
+          e.floorId === zone.floorId &&
+          zone.shape === 'rect' &&
+          !!bounds &&
+          bounds.x === zone.x &&
+          bounds.y === zone.y &&
+          bounds.widthMm === zone.widthMm &&
+          bounds.heightMm === zone.heightMm,
+        ['protectionZones', zone.id, 'link'],
+        'Neplatné propojení s vybavením.',
+      );
+    }
+    for (const z of Object.values(p.protectionZones))
+      ref(z.floorId in p.floors, ['protectionZones', z.id, 'floorId'], 'Podlaží neexistuje.');
     for (const l of Object.values(p.circuitLabels))
       ref(l.floorId in p.floors, ['circuitLabels', l.id, 'floorId'], 'Podlaží neexistuje.');
     for (const n of Object.values(p.wallNodes)) {

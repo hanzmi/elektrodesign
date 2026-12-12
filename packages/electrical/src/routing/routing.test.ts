@@ -1,3 +1,4 @@
+import { saveProtection } from '@ed/geometry';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type CatalogItem, DEFAULT_CATALOG_CZ } from '@ed/catalog';
@@ -716,4 +717,37 @@ it('rozpozná vodorovnou drážku mimo pás a respektuje hranice pásu', () => {
     ).some((c) => c.findings.includes('outsideHorizontalZone'));
   expect(check(300)).toBe(false);
   expect(check(301)).toBe(true);
+});
+
+it('ochranná zóna blokuje automatické vedení i po předchozím výpočtu', () => {
+  const s = build();
+  expect(power(s, 'S1').status).toBe('route');
+  s.run(
+    saveProtection({
+      floorId: s.floorOf(0),
+      x: -1,
+      y: -1,
+      widthMm: 7000,
+      heightMm: 5000,
+      name: 'Zákaz',
+    }),
+  );
+  expect(power(s, 'S1').status).toBe('noRoute');
+});
+
+it('omezení KNX nemění trasu silového kabelu', () => {
+  const s = build();
+  s.run(
+    saveProtection({
+      floorId: s.floorOf(0),
+      x: -1,
+      y: -1,
+      widthMm: 7000,
+      heightMm: 5000,
+      name: 'KNX',
+      targets: ['bus'],
+    }),
+  );
+  expect(power(s, 'S1').status).toBe('route');
+  expect(bus(s, 'B1').status).toBe('noRoute');
 });

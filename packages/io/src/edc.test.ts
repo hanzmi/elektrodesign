@@ -184,3 +184,79 @@ describe('.edc', () => {
     );
   });
 });
+
+it('uloží ochrannou zónu a načte starší projekt bez zón', () => {
+  const { withFloor } = newProject();
+  const id = createSeededIdGenerator(845).next();
+  const zone = {
+    id,
+    origin: 'manual' as const,
+    locked: false,
+    name: 'Sprcha',
+    floorId: withFloor.floorOrder[0]!,
+    x: -200,
+    y: 40,
+    widthMm: 400,
+    heightMm: 700,
+  };
+  const polygon = {
+    ...zone,
+    shape: 'polygon' as const,
+    vertices: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ],
+    fromMm: 200,
+    toMm: 1200,
+    targets: ['socket' as const, 'bus' as const],
+  };
+  expect(
+    loadEdc(saveEdc({ ...withFloor, protectionZones: { [id]: polygon } })).project.protectionZones[
+      id
+    ],
+  ).toEqual(polygon);
+  expect(
+    migrateProject({ ...withFloor, schemaVersion: 17, protectionZones: { [id]: zone } }),
+  ).toMatchObject({ schemaVersion: SCHEMA_VERSION, protectionZones: { [id]: zone } });
+  const { protectionZones, ...old } = withFloor;
+  expect(migrateProject({ ...old, schemaVersion: 16 })).toMatchObject({ protectionZones });
+  expect(
+    loadEdc(saveEdc({ ...withFloor, protectionZones: { [id]: zone } })).project.protectionZones[id],
+  ).toEqual(zone);
+});
+
+it('zachová vybavení i jeho rozměry při uložení a načtení', () => {
+  const { withFloor } = newProject();
+  const id = createSeededIdGenerator(845).next();
+  const item = {
+    id,
+    origin: 'manual' as const,
+    locked: false,
+    kind: 'bath' as const,
+    x: 100,
+    y: 100,
+    widthMm: 1700,
+    heightMm: 750,
+    floorId: withFloor.floorOrder[0]!,
+  };
+  const zoneId = createSeededIdGenerator(846).next();
+  const zone = {
+    id: zoneId,
+    origin: 'manual' as const,
+    locked: false,
+    floorId: item.floorId,
+    name: 'Vana',
+    shape: 'rect' as const,
+    x: 0,
+    y: 0,
+    widthMm: 1900,
+    heightMm: 950,
+    link: { equipmentId: id, gapMm: 100 },
+  };
+  const model = { ...withFloor, equipment: { [id]: item }, protectionZones: { [zoneId]: zone } };
+  const loaded = loadEdc(saveEdc(model)).project;
+  expect(loaded.equipment[id]).toEqual(item);
+  expect(loaded.protectionZones[zoneId]).toEqual(zone);
+  expect(() => loadEdc(saveEdc({ ...model, equipment: {} }))).toThrow();
+});

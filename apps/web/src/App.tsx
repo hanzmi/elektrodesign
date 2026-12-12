@@ -1,6 +1,8 @@
+import { EquipmentCatalog } from './editor/EquipmentPanel';
 import { type Id, type Point, renameProject } from '@ed/core';
 import {
   removeDevice,
+  removeEquipment,
   removeOpening,
   removeRoom,
   removeRouteEdge,
@@ -41,11 +43,8 @@ import { BugReport } from './BugReport';
 import { Ribbon } from './Ribbon';
 import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
-import { KnxView } from './editor/KnxView';
-import { CablesView } from './editor/CablesView';
 import { ProposalPanel } from './editor/ProposalPanel';
-import { Topology } from './editor/Topology';
-import { PanelView } from './editor/PanelView';
+import { CablesView, KnxView, PanelView, Topology } from './editor/SecondaryView';
 import { FindingsPanel } from './editor/FindingsPanel';
 import { HelpPanel } from './editor/HelpPanel';
 import { downloadBytes, projectFileName } from './file';
@@ -140,7 +139,13 @@ export function App() {
   // klávesové zkratky ve stylu CAD
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest('input, select, textarea')) return;
+      if (
+        e.defaultPrevented ||
+        (e.target as HTMLElement | null)?.closest(
+          'input, select, textarea, [contenteditable], [role="textbox"]',
+        )
+      )
+        return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') {
         e.preventDefault();
@@ -155,6 +160,25 @@ export function App() {
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (k === 'delete' || k === 'backspace') {
+        if (
+          e.repeat ||
+          mainView !== 'plan' ||
+          proposalOpen ||
+          importOpen ||
+          document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')
+        )
+          return;
+        if (tool === 'equipment') {
+          if (!store.equipmentIds.length) return;
+          e.preventDefault();
+          run(() =>
+            store.batch(
+              store.equipmentIds.map((id) => removeEquipment({ id })),
+              'equipment.remove',
+            ),
+          );
+          return;
+        }
         if (multi.length > 0) {
           run(() =>
             store.batch(
@@ -317,7 +341,13 @@ export function App() {
         <div className="workspace">
           {!hasRibbonGallery(tool) && mainView === 'plan' && (
             <aside className="sidebar" aria-label={t('app.toolsSidebar')}>
-              {hasToolCatalog(tool) ? <ToolCatalog /> : <CatalogPanel />}
+              {tool === 'equipment' ? (
+                <EquipmentCatalog />
+              ) : hasToolCatalog(tool) ? (
+                <ToolCatalog />
+              ) : (
+                <CatalogPanel />
+              )}
               <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
             </aside>
           )}

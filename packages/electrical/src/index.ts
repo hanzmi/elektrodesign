@@ -19,3 +19,4 @@ export * from './findings';
 export * from './circuit-labels';
 export * from './panel/wiring';
 export * from './compliance';
+export * from './room-plan';

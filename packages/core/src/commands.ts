@@ -69,6 +69,10 @@ export const updateFloor = defineCommand<{
 export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { id }) => {
   if (!draft.floors[id]) throw new CommandError(`Podlaží ${id} neexistuje.`);
   delete draft.floors[id];
+  for (const e of Object.values(draft.equipment))
+    if (e.floorId === id) delete draft.equipment[e.id];
+  for (const z of Object.values(draft.protectionZones))
+    if (z.floorId === id) delete draft.protectionZones[z.id];
   draft.floorOrder = draft.floorOrder.filter((f) => f !== id);
   // kaskáda: entity půdorysu na podlaží
   const wallIds = new Set<string>();
