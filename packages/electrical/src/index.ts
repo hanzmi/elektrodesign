@@ -16,6 +16,7 @@ export * from './panel/import';
 export * from './panel/circuits';
 export * from './panel/drawing';
 export * from './plan/symbols';
+export * from './plan/floor-drawing';
 export * from './findings';
 export * from './circuit-labels';
 export * from './panel/wiring';
