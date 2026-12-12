@@ -73,4 +73,47 @@ describe('vektorové listy → SVG a PDF (M8a)', () => {
     expect(height).toBeCloseTo((297 * 72) / 25.4, 1);
     expect(doc.getTitle()).toBe('Schéma');
   });
+
+  it('M8b: vyplněný mnohoúhelník a obdélník v SVG i PDF', async () => {
+    const poly: VectorSheet = {
+      width: 297,
+      height: 210,
+      items: [
+        {
+          kind: 'line',
+          pts: [
+            [10, 10],
+            [50, 10],
+            [50, 14],
+          ],
+          stroke: 'wall',
+          closed: true,
+          fill: true,
+        },
+        { kind: 'rect', x: 60, y: 10, w: 5, h: 5, stroke: 'symbol', fill: true },
+        {
+          kind: 'line',
+          pts: [
+            [70, 10],
+            [80, 20],
+          ],
+          stroke: 'route',
+        },
+      ],
+    };
+    const svg = sheetsToSvg([poly], 'Půdorys');
+    expect(svg).toContain('<polygon points="10,10 50,10 50,14" fill="#344054"');
+    expect(svg).toContain('<rect x="60" y="10" width="5" height="5" fill="#b42318"');
+    expect(svg).toContain('<polyline points="70,10 80,20" fill="none"');
+    const bytes = await sheetsToPdf(
+      [poly],
+      {
+        regular: font('400Regular/NotoSans_400Regular.ttf'),
+        bold: font('700Bold/NotoSans_700Bold.ttf'),
+      },
+      { title: 'Půdorys' },
+    );
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(1);
+  });
 });
