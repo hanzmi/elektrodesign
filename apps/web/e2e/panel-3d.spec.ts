@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { clickMm, drawPolyline, newProject, pickItem, selectMode } from './helpers';
 
@@ -76,4 +77,14 @@ test('3D pohled rozvaděče: přístroje, dvířka, řez a společný výběr s 
   await expect(canvas).toHaveAttribute('data-section', '0.40');
   await page.getByTestId('panel3d-reset').click();
   await expect(canvas).toHaveAttribute('data-ready', 'true');
+
+  // GLB rozvaděče (M8d)
+  const [glb] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('panel3d-export-glb').click(),
+  ]);
+  expect(glb.suggestedFilename()).toMatch(/^Rozvaděč .+ 3D\.glb$/);
+  const bytes = readFileSync((await glb.path())!);
+  expect(bytes.subarray(0, 4).toString('latin1')).toBe('glTF');
+  expect(bytes.length).toBeGreaterThan(2000);
 });

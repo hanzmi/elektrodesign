@@ -691,7 +691,9 @@
     "resetView": "Výchozí pohled",
     "canvasLabel": "3D model rozvaděče, přístrojů: {{count}}",
     "listLabel": "Přístroje ve 3D pohledu",
-    "hint": "Táhnutím otáčíte, pravým tlačítkem posouváte, kolečkem přibližujete. Kliknutím vyberete přístroj, jeho vodiče se zvýrazní. Výška a hloubka přístrojů i rozteč lišt jsou orientační; přístroje se přesouvají v čelním pohledu."
+    "hint": "Táhnutím otáčíte, pravým tlačítkem posouváte, kolečkem přibližujete. Kliknutím vyberete přístroj, jeho vodiče se zvýrazní. Výška a hloubka přístrojů i rozteč lišt jsou orientační; přístroje se přesouvají v čelním pohledu.",
+    "exportGlb": "Export GLB",
+    "fileName": "Rozvaděč {{label}} 3D"
   },
   "panelView": {
     "none": "V projektu zatím není rozvaděč. Vložte z katalogu prvek Rozvaděč a ve vlastnostech ho vytvořte.",
@@ -1322,7 +1324,8 @@
       "board": "Rozvaděč",
       "met": "Hlavní ochranná přípojnice (MET)",
       "bonding": "Vývod pospojování"
-    }
+    },
+    "exportDxf": "Export DXF"
   },
   "panelFront": {
     "title": "Čelní pohled rozvaděče {{label}}",

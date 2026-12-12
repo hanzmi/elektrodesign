@@ -66,3 +66,17 @@ SPEC si tu odporuje: akceptace M8 DXF chce, tabulka výstupů ho odkládá do f�
 - **Q56:** DXF je v souřadnicích modelu 1:1 v mm. Značky a texty jsou zvětšené podle měřítka, legenda a razítko leží vedle půdorysu.
 - **Q57:** Formát R12 (AC1009), české znaky se zapisují jako `\U+XXXX`.
 - **Q58:** Vrstvy mají české názvy bez diakritiky s prefixem `E-`: `E-STENY`, `E-OTVORY`, `E-MISTNOSTI`, `E-PRVKY`, `E-POPISKY`, `E-TRASY`, `E-RAZITKO`.
+
+## Upřesnění při realizaci
+
+- **DXF:**
+  - Zápis je vlastní (`@ed/io` `writeDxf`), entity jsou `LINE`, `POLYLINE` s `VERTEX`/`SEQEND`, `SOLID`, `CIRCLE` a `TEXT`.
+  - Výplně (stěny v řezu, plné značky) jsou `SOLID`: čtyřúhelník jako jeden, ostatní mnohoúhelníky vějířem z těžiště. `HATCH` R12 nezná.
+  - Čárkované čáry (trasy, N, PE, skryté) mají typ čáry `DASHED` se vzorem 2/1 mm papíru přepočteným měřítkem.
+  - Vrstva se určuje už ve `floorDrawing` (`DrawingItem.layer`). Rámeček, nadpis, grafické měřítko, legenda a razítko jsou na `E-RAZITKO`.
+  - Geometrie je ověřená vykreslením entit. Otevření v CAD (AutoCAD, LibreCAD) zbývá ověřit ručně.
+- **GLB:**
+  - `GLTFExporter` z balíčku three (MIT, už v LICENSES.md), žádná nová závislost.
+  - Model je v metrech a vycentrovaný. Obsahuje skříň bez dvířek, lišty, přístroje, svorky, propojky a vodiče jako čáry, vždy s názvy uzlů. Popisky přístrojů se nepřenášejí.
+  - Vodiče se exportují podle přepínače „Vodiče“ ve 3D pohledu.
+  - Barvy vodičů a svorek jsou společné s 3D pohledem (`panel-colors.ts`).

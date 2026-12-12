@@ -20,7 +20,7 @@ Používáme jen licence, které dovolují komerční použití (SPEC: Rozhodnut
 | html-to-image                                     | 1.11         | MIT                                                           | web                | snímek okna pro hlášení chyby (výběr oblasti)                                                           |
 | pdf-lib, @pdf-lib/fontkit                         | 1.17 / 1.1   | MIT                                                           | io                 | zápis PDF (jednopólové schéma rozvaděče, M8a), vložení písma                                            |
 | @expo-google-fonts/noto-sans (písmo Noto Sans)    | 0.4          | MIT (balíček), SIL OFL 1.1 (písmo)                            | io (testy), web    | písmo PDF výkresů s českou diakritikou (vložené podmnožiny 400 a 700)                                   |
-| three                                             | 0.187        | MIT                                                           | web                | 3D pohled rozvaděče (M7c), načítaný líně                                                                |
+| three                                             | 0.187        | MIT                                                           | web                | 3D pohled rozvaděče (M7c), export GLB přes GLTFExporter z examples (M8d), načítaný líně                 |
 | @react-three/fiber, @react-three/drei             | 9.8 / 10.7   | MIT (drei: tranzitivně i Apache-2.0, ISC, BSD-3-Clause, Zlib) | web                | React nad three.js; z drei jen OrbitControls, Text, Edges (popisky písmem Noto Sans z balíčku, bez CDN) |
 
 ## Vývojové nástroje (nejsou v distribuci aplikace)
