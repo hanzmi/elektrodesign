@@ -23,6 +23,8 @@ import {
   vertices,
   bbox,
   footprint,
+  groupCollisions,
+  translatedEquipment,
   alignEquipment,
   equipmentCollisions,
   saveEquipment,
@@ -183,7 +185,7 @@ export function Editor(props: {
     updateSettings,
     setTool,
     equipmentKind,
-    selectedEquipment,
+    equipmentIds,
     zoneShape,
     wallDrawing,
     setWallDrawing,
@@ -355,9 +357,17 @@ export function Editor(props: {
   const tolMm = SNAP_PX / view.scale;
   const [guides, setGuides] = useState<number[][]>([]);
   const [movingItem, setMovingItem] = useState<Equipment | null>(null);
+  const selectedEquipment = equipmentIds[0];
+  const group = equipmentIds.length > 1;
+  const movingGroup =
+    group && movingItem && equipmentIds.includes(movingItem.id)
+      ? translatedEquipment(project, equipmentIds, movingItem)
+      : null;
   const collision =
     tool === 'equipment' && movingItem && movingItem.floorId === floorId
-      ? equipmentCollisions(project, movingItem)
+      ? movingGroup
+        ? groupCollisions(project, movingGroup)
+        : equipmentCollisions(project, movingItem)
       : null;
   const [equipmentDraft, setEquipmentDraft] = useState<Equipment | null>(null);
   function alignBox(box: Point & Pick<Equipment, 'widthMm' | 'heightMm'>, shift: boolean) {
@@ -1057,7 +1067,7 @@ export function Editor(props: {
       }
       case 'equipment': {
         if (selectedEquipment && project.equipment[selectedEquipment]?.floorId === floorId) {
-          useProjectStore.setState({ selectedEquipment: null });
+          useProjectStore.setState({ equipmentIds: [] });
           return;
         }
         const pt = snapAt(ptr.local, [], undefined, e.evt.shiftKey).point;
@@ -1349,16 +1359,26 @@ export function Editor(props: {
               .map((e) => (
                 <Group
                   key={e.id}
-                  x={e.x}
-                  y={e.y}
+                  x={movingGroup?.find((o) => o.id === e.id)?.x ?? e.x}
+                  y={movingGroup?.find((o) => o.id === e.id)?.y ?? e.y}
                   listening={tool === 'equipment'}
                   draggable={tool === 'equipment' && !e.locked}
                   onClick={(ev) => {
                     ev.cancelBubble = true;
-                    useProjectStore.setState({ selectedEquipment: e.id });
+                    const toggle = ev.evt.ctrlKey || ev.evt.metaKey;
+                    useProjectStore.setState({
+                      equipmentIds: toggle
+                        ? equipmentIds.includes(e.id)
+                          ? equipmentIds.filter((id) => id !== e.id)
+                          : [...equipmentIds, e.id]
+                        : [e.id],
+                    });
                   }}
                   onDragStart={() =>
-                    useProjectStore.setState({ selectedEquipment: e.id, commandError: null })
+                    useProjectStore.setState({
+                      equipmentIds: equipmentIds.includes(e.id) ? equipmentIds : [e.id],
+                      commandError: null,
+                    })
                   }
                   onDragMove={(ev) => {
                     const pos = alignBox(
@@ -1366,7 +1386,7 @@ export function Editor(props: {
                       ev.evt.shiftKey,
                     );
                     const aligned =
-                      settings.snapping && !ev.evt.shiftKey
+                      !group && settings.snapping && !ev.evt.shiftKey
                         ? alignEquipment(
                             project,
                             { ...e, x: pos.x, y: pos.y },
@@ -1384,19 +1404,28 @@ export function Editor(props: {
                     setGuides([]);
                     ev.cancelBubble = true;
                     const next = { ...e, ...ev.target.position() };
-                    if (equipmentCollisions(project, next).blocked) {
+                    const items =
+                      group && equipmentIds.includes(e.id)
+                        ? translatedEquipment(project, equipmentIds, next)
+                        : [next];
+                    if (groupCollisions(project, items).blocked) {
                       ev.target.position({ x: e.x, y: e.y });
                       setCommandError(t('equipment.collisionRejected'));
                       return;
                     }
-                    dispatch(saveEquipment(next));
+                    if (items.length > 1)
+                      batch(
+                        items.map((item) => saveEquipment(item)),
+                        t('equipment.moveGroup'),
+                      );
+                    else dispatch(saveEquipment(next));
                     if (useProjectStore.getState().commandError)
                       ev.target.position({ x: e.x, y: e.y });
                   }}
                 >
                   <Rect width={e.widthMm} height={e.heightMm} fill="transparent" />
                   <Furniture kind={e.kind} w={e.widthMm} h={e.heightMm} turns={e.turns ?? 0} />
-                  {selectedEquipment === e.id && tool === 'equipment' && (
+                  {equipmentIds.includes(e.id) && tool === 'equipment' && (
                     <Rect
                       listening={false}
                       width={e.widthMm}
@@ -1406,7 +1435,7 @@ export function Editor(props: {
                       fill="#008cff12"
                     />
                   )}
-                  {selectedEquipment === e.id && tool === 'equipment' && !e.locked && (
+                  {!group && selectedEquipment === e.id && tool === 'equipment' && !e.locked && (
                     <EquipmentHandles
                       item={e}
                       px={px}
@@ -2112,6 +2141,7 @@ export function Editor(props: {
               />
             ))}
             {tool === 'equipment' &&
+              !group &&
               selectedEquipment &&
               project.equipment[selectedEquipment]?.floorId === floorId && (
                 <Clearances

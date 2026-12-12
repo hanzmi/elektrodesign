@@ -4,6 +4,7 @@ import {
   defineCommand,
   type Equipment,
   type EquipmentType,
+  type ProtectionZone,
   type Project,
   type Id,
   type Point,
@@ -234,4 +235,94 @@ export function alignEquipment(
       gy.at,
     ]);
   return { x, y, guides };
+}
+
+export type EquipmentClipboard = { items: Equipment[]; zones: ProtectionZone[] };
+
+export function copyEquipment(project: Project, ids: Id[]): EquipmentClipboard {
+  const items = Object.values(project.equipment).filter((e) => ids.includes(e.id));
+  const zones = Object.values(project.protectionZones).filter(
+    (z) => z.link && ids.includes(z.link.equipmentId),
+  );
+  return { items, zones };
+}
+
+export const pasteEquipment = defineCommand<{ clip: EquipmentClipboard; floorId: Id }>(
+  'equipment.paste',
+  (p, { clip, floorId }, ctx) => {
+    if (!p.floors[floorId] || !clip.items.length)
+      throw new CommandError('Chybí vybavení nebo cílové podlaží.');
+    const w =
+      Math.max(...clip.items.map((e) => e.x + e.widthMm)) -
+      Math.min(...clip.items.map((e) => e.x)) +
+      100;
+    const h =
+      Math.max(...clip.items.map((e) => e.y + e.heightMm)) -
+      Math.min(...clip.items.map((e) => e.y)) +
+      100;
+    const ids = new Map(clip.items.map((e) => [e.id, ctx.ids.next()]));
+    const offsets: Point[] = [];
+    if (clip.items[0]!.floorId !== floorId) offsets.push({ x: 0, y: 0 });
+    for (let i = 1; i <= 8; i++)
+      offsets.push(
+        { x: i * w, y: 0 },
+        { x: 0, y: i * h },
+        { x: -i * w, y: 0 },
+        { x: 0, y: -i * h },
+      );
+    for (const offset of offsets) {
+      const copies = clip.items.map((e) => ({
+        ...e,
+        id: ids.get(e.id)!,
+        floorId,
+        x: e.x + offset.x,
+        y: e.y + offset.y,
+        locked: false,
+        origin: 'manual' as const,
+      }));
+      if (copies.some((e) => equipmentCollisions(p, e).blocked)) continue;
+      for (const e of copies) p.equipment[e.id] = e;
+      const names = new Set(Object.values(p.protectionZones).map((z) => z.name));
+      for (const z of clip.zones) {
+        if (!z.link) continue;
+        const equipmentId = ids.get(z.link.equipmentId);
+        if (!equipmentId) continue;
+        const id = ctx.ids.next();
+        let n = 1;
+        while (names.has(z.name + ' (' + n + ')')) n++;
+        const name = z.name + ' (' + n + ')';
+        names.add(name);
+        p.protectionZones[id] = {
+          ...z,
+          id,
+          name,
+          floorId,
+          origin: 'manual',
+          locked: false,
+          link: { equipmentId, gapMm: z.link.gapMm },
+          ...expandedBounds(p.equipment[equipmentId]!, z.link.gapMm),
+        };
+      }
+      return;
+    }
+    throw new CommandError('Pro kopii se nepodařilo najít volné místo.');
+  },
+);
+
+export function translatedEquipment(project: Project, ids: Id[], target: Equipment) {
+  const source = project.equipment[target.id]!;
+  const dx = target.x - source.x,
+    dy = target.y - source.y;
+  return ids.map((id) => project.equipment[id]!).map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
+}
+export function groupCollisions(project: Project, items: Equipment[]) {
+  const equipment = { ...project.equipment };
+  for (const e of items) delete equipment[e.id];
+  const rest = { ...project, equipment };
+  const hits = items.map((e) => equipmentCollisions(rest, e));
+  return {
+    blocked: hits.some((hit) => hit.blocked),
+    equipment: hits.flatMap((hit) => hit.equipment),
+    walls: hits.flatMap((hit) => hit.walls),
+  };
 }

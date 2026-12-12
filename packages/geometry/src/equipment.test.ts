@@ -4,6 +4,10 @@ import { it, expect } from 'vitest';
 import {
   equipmentClearances,
   alignEquipment,
+  copyEquipment,
+  pasteEquipment,
+  translatedEquipment,
+  groupCollisions,
   equipmentCollisions,
   equipmentZone,
   saveEquipment,
@@ -152,4 +156,37 @@ it('zarovná středy i sousední hrany a respektuje stěnu, podlaží a kolize',
     y: 1315,
     guides: [],
   });
+});
+
+it('kopie má nezávislou zónu a kolize jednoho člena zablokuje skupinu', () => {
+  const ids = createSeededIdGenerator(517),
+    user = { ids, actor: 'user' as const };
+  let p = execute(
+    createProject({ name: 'Test' }, ids),
+    addFloor({ name: 'A', clearHeightMm: 2700 }),
+    user,
+  ).state;
+  const floorId = p.floorOrder[0]!;
+  for (const x of [1000, 2200, 4000])
+    p = execute(p, saveEquipment({ floorId, ...footprint('basin', { x, y: 1500 }) }), user).state;
+  const [one, two] = Object.values(p.equipment);
+  const selection = [one!.id, two!.id];
+  p = execute(p, equipmentZone(one!, 'A', 75, true), user).state;
+  p = execute(p, equipmentZone(two!, 'B', 100, false), user).state;
+  const move = (dx: number) => translatedEquipment(p, selection, { ...one!, x: one!.x + dx });
+  expect(groupCollisions(p, move(1200)).blocked).toBe(false);
+  expect(groupCollisions(p, move(1201)).blocked).toBe(true);
+  const clip = copyEquipment(p, selection);
+  const copied = execute(p, pasteEquipment({ clip, floorId }), user);
+  const added = Object.values(copied.state.equipment).filter((e) => !p.equipment[e.id]);
+  expect(added).toHaveLength(2);
+  expect(added[1]!.x - added[0]!.x).toBe(1200);
+  const zones = Object.values(copied.state.protectionZones).filter((z) => !p.protectionZones[z.id]);
+  expect(zones).toHaveLength(1);
+  expect(zones[0]).toMatchObject({
+    link: { equipmentId: added[0]!.id, gapMm: 75 },
+    x: added[0]!.x - 75,
+    y: added[0]!.y - 75,
+  });
+  expect(applyPatches(copied.state, copied.inversePatches)).toEqual(p);
 });

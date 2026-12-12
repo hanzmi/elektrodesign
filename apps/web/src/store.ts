@@ -1,3 +1,4 @@
+import type { EquipmentClipboard } from '@ed/geometry';
 import {
   type CableKind,
   type Command,
@@ -102,7 +103,8 @@ interface ProjectStore {
    * Nástroj Stěna: false = úpravy (stěny a rohy jde posouvat, klik nekreslí), true = kreslení
    * nových stěn po volbě typu stěny v ribbonu.
    */
-  selectedEquipment: Id | null;
+  equipmentIds: Id[];
+  equipmentClipboard: EquipmentClipboard | null;
   equipmentKind: EquipmentType;
   setEquipmentKind: (equipmentKind: EquipmentType) => void;
   zoneShape: 'rect' | 'circle' | 'polygon';
@@ -217,6 +219,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
   history.subscribe(() =>
     set((s) => ({
       ...snapshot(history, s.floorId, s.selection),
+      equipmentIds: s.equipmentIds.filter((id) => history.state.equipment[id]),
       multi: s.multi.filter((id) => history.state.devices[id]),
       connectFor: s.connectFor && history.state.devices[s.connectFor] ? s.connectFor : null,
       // náhled návrhu platí jen pro stav, ze kterého vznikl
@@ -238,9 +241,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',
-    selectedEquipment: null,
+    equipmentIds: [],
+    equipmentClipboard: null,
     equipmentKind: 'bath',
-    setEquipmentKind: (equipmentKind) => set({ equipmentKind, selectedEquipment: null }),
+    setEquipmentKind: (equipmentKind) => set({ equipmentKind, equipmentIds: [] }),
     zoneShape: 'rect',
     setZoneShape: (zoneShape) => set({ zoneShape }),
     wallDrawing: false,
@@ -323,6 +327,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         panelViewId: null,
         panelSelection: null,
         assets,
+        equipmentIds: [],
+        equipmentClipboard: null,
         selection: null,
         floorId: project.floorOrder[0] ?? null,
         tool: 'select',
@@ -337,8 +343,15 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     },
     addAsset: (name, bytes) => set((s) => ({ assets: { ...s.assets, [name]: bytes } })),
     setFloor: (id) =>
-      set({ floorId: id, selection: null, multi: [], connectFor: null, pick: null }),
-    setTool: (tool) => set({ tool, selectedEquipment: null, wallDrawing: false }),
+      set({
+        floorId: id,
+        equipmentIds: [],
+        selection: null,
+        multi: [],
+        connectFor: null,
+        pick: null,
+      }),
+    setTool: (tool) => set({ tool, equipmentIds: [], wallDrawing: false }),
     setWallDrawing: (on) => set({ wallDrawing: on }),
     select: (selection) =>
       set({

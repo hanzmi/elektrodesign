@@ -1201,6 +1201,12 @@
     "kindCol": "Druh"
   },
   "equipment": {
+    "moveGroup": "Přesun vybavení",
+    "count": "Vybráno {{count}} kusů",
+    "multiHint": "Ctrl + klik přidá nebo odebere kus. Přetažením přesunete celý výběr. Kopie zahrnuje propojené zóny.",
+    "copy": "Kopírovat · Ctrl+C",
+    "paste": "Vložit · Ctrl+V",
+    "duplicate": "Duplikovat · Ctrl+D",
     "collision": "Kolize při přesunu – překážka",
     "collisionRejected": "Vybavení zasahovalo do stěny nebo jiného kusu. Zůstalo na původním místě.",
     "link": "Propojit zónu s vybavením",

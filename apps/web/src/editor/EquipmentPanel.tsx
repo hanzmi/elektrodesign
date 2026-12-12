@@ -1,8 +1,15 @@
 import { Thumbnail } from './Furniture';
 import { EQUIPMENT_TYPES, type Equipment } from '@ed/core';
-import { equipmentZone, removeEquipment, saveEquipment, equipmentSizes } from '@ed/geometry';
+import {
+  copyEquipment,
+  pasteEquipment,
+  equipmentZone,
+  removeEquipment,
+  saveEquipment,
+  equipmentSizes,
+} from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useProjectStore } from '../store';
 import { NumberField } from './fields';
 
@@ -73,8 +80,94 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
 }
 export function EquipmentPanel() {
   const { t } = useTranslation();
-  const { project, floorId, equipmentKind, setEquipmentKind, selectedEquipment } =
-    useProjectStore();
+  const {
+    project,
+    floorId,
+    equipmentKind,
+    setEquipmentKind,
+    equipmentIds,
+    equipmentClipboard,
+    dispatch,
+    requestFocus,
+  } = useProjectStore();
+  const selectedEquipment = equipmentIds[0];
+  function action(key: string) {
+    if (!floorId) return;
+    const clip = key === 'v' ? equipmentClipboard : copyEquipment(project, equipmentIds);
+    if (!clip?.items.length) return;
+    if (key === 'c') {
+      useProjectStore.setState({ equipmentClipboard: clip });
+      return;
+    }
+    dispatch(pasteEquipment({ clip, floorId }));
+    const added = Object.values(useProjectStore.getState().project.equipment).filter(
+      (item) => !project.equipment[item.id],
+    );
+    if (!added.length) return;
+    useProjectStore.setState({ equipmentIds: added.map((item) => item.id) });
+    requestFocus(added.flatMap((e) => [e, { x: e.x + e.widthMm, y: e.y + e.heightMm }]));
+  }
+  useEffect(() => {
+    function handle(ev: KeyboardEvent) {
+      if (
+        !(ev.ctrlKey || ev.metaKey) ||
+        ev.shiftKey ||
+        ev.altKey ||
+        ev.repeat ||
+        ev.defaultPrevented
+      )
+        return;
+      if ((ev.target as HTMLElement | null)?.closest('input,textarea,select,[contenteditable]'))
+        return;
+      const key = ev.key.toLowerCase();
+      if (
+        !['c', 'v', 'd'].includes(key) ||
+        (key === 'v' ? !equipmentClipboard : !equipmentIds.length)
+      )
+        return;
+      ev.preventDefault();
+      action(key);
+    }
+    window.addEventListener('keydown', handle);
+    return () => window.removeEventListener('keydown', handle);
+  });
+  const actions = (
+    <>
+      <p>{t('equipment.multiHint')}</p>
+      <div className="equipment-actions">
+        <button disabled={!equipmentIds.length} onClick={() => action('c')}>
+          {t('equipment.copy')}
+        </button>
+        <button disabled={!equipmentClipboard} onClick={() => action('v')}>
+          {t('equipment.paste')}
+          {equipmentClipboard ? ' (' + equipmentClipboard.items.length + ')' : ''}
+        </button>
+        <button disabled={!equipmentIds.length} onClick={() => action('d')}>
+          {t('equipment.duplicate')}
+        </button>
+      </div>
+    </>
+  );
+  if (equipmentIds.length > 1)
+    return (
+      <section className="furnish">
+        <strong data-testid="equipment-count">
+          {t('equipment.count', { count: equipmentIds.length })}
+        </strong>
+        {actions}
+        <ul>
+          {equipmentIds.map((id) => (
+            <li key={id}>
+              {t('equipment.' + project.equipment[id]!.kind)} · {project.equipment[id]!.widthMm} ×{' '}
+              {project.equipment[id]!.heightMm} mm
+            </li>
+          ))}
+        </ul>
+        <button className="room-trigger" onClick={() => setEquipmentKind(equipmentKind)}>
+          {t('equipment.catalog')}
+        </button>
+      </section>
+    );
   const selected = selectedEquipment ? project.equipment[selectedEquipment] : undefined;
   if (selected && selected.floorId === floorId)
     return (
@@ -82,6 +175,7 @@ export function EquipmentPanel() {
         <button className="room-trigger" onClick={() => setEquipmentKind(selected.kind)}>
           ← {t('equipment.catalog')}
         </button>
+        {actions}
         <Thumbnail kind={selected.kind} />
         <p>{t('equipment.handles')}</p>
         <Item key={selected.id} e={selected} active />
@@ -94,6 +188,7 @@ export function EquipmentPanel() {
         {t('equipment.' + equipmentKind)} · {equipmentSizes[equipmentKind].join(' × ')} mm
       </strong>
       <p>{t('equipment.hint')}</p>
+      {actions}
       {Object.values(project.equipment)
         .filter((e) => e.floorId === floorId)
         .reverse()
