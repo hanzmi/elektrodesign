@@ -1203,7 +1203,7 @@
   "equipment": {
     "moveGroup": "Přesun vybavení",
     "count": "Vybráno {{count}} kusů",
-    "multiHint": "Ctrl + klik přidá nebo odebere kus. Přetažením přesunete celý výběr. Kopie zahrnuje propojené zóny.",
+    "multiHint": "Ctrl + klik na vybavení přidá nebo odebere kus z výběru. Přetažením přesunete celý výběr. Kopie zahrnuje propojené zóny.",
     "copy": "Kopírovat · Ctrl+C",
     "paste": "Vložit · Ctrl+V",
     "duplicate": "Duplikovat · Ctrl+D",
@@ -1232,6 +1232,6 @@
     "gap": "Odstup po všech stranách (mm)",
     "note": "Zóna je samostatná. Při přesunu nebo smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
     "zone": "Vytvořit ochrannou zónu",
-    "hint": "Kliknutím do výkresu umístíte střed. Přetažením vybavení přesunete. Kliknutím na vybavení otevřete jeho vlastnosti."
+    "hint": "Vyberte typ v katalogu a kliknutím vložte jeden kus. Další kus stejného typu vložíte jen přes Ctrl + klik na volné místo."
   }
 }

@@ -104,6 +104,7 @@ interface ProjectStore {
    * nových stěn po volbě typu stěny v ribbonu.
    */
   equipmentIds: Id[];
+  placingEquipment: boolean;
   equipmentClipboard: EquipmentClipboard | null;
   equipmentKind: EquipmentType;
   setEquipmentKind: (equipmentKind: EquipmentType) => void;
@@ -242,9 +243,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     assets: {},
     tool: 'select',
     equipmentIds: [],
+    placingEquipment: false,
     equipmentClipboard: null,
     equipmentKind: 'bath',
-    setEquipmentKind: (equipmentKind) => set({ equipmentKind, equipmentIds: [] }),
+    setEquipmentKind: (equipmentKind) =>
+      set({ equipmentKind, equipmentIds: [], placingEquipment: true }),
     zoneShape: 'rect',
     setZoneShape: (zoneShape) => set({ zoneShape }),
     wallDrawing: false,
@@ -328,6 +331,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         panelSelection: null,
         assets,
         equipmentIds: [],
+        placingEquipment: false,
         equipmentClipboard: null,
         selection: null,
         floorId: project.floorOrder[0] ?? null,
@@ -346,12 +350,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       set({
         floorId: id,
         equipmentIds: [],
+        placingEquipment: false,
         selection: null,
         multi: [],
         connectFor: null,
         pick: null,
       }),
-    setTool: (tool) => set({ tool, equipmentIds: [], wallDrawing: false }),
+    setTool: (tool) => set({ tool, equipmentIds: [], placingEquipment: false, wallDrawing: false }),
     setWallDrawing: (on) => set({ wallDrawing: on }),
     select: (selection) =>
       set({

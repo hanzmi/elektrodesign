@@ -84,7 +84,6 @@ export function EquipmentPanel() {
     project,
     floorId,
     equipmentKind,
-    setEquipmentKind,
     equipmentIds,
     equipmentClipboard,
     dispatch,
@@ -104,7 +103,10 @@ export function EquipmentPanel() {
       (item) => !project.equipment[item.id],
     );
     if (!added.length) return;
-    useProjectStore.setState({ equipmentIds: added.map((item) => item.id) });
+    useProjectStore.setState({
+      placingEquipment: false,
+      equipmentIds: added.map((item) => item.id),
+    });
     requestFocus(added.flatMap((e) => [e, { x: e.x + e.widthMm, y: e.y + e.heightMm }]));
   }
   useEffect(() => {
@@ -163,7 +165,10 @@ export function EquipmentPanel() {
             </li>
           ))}
         </ul>
-        <button className="room-trigger" onClick={() => setEquipmentKind(equipmentKind)}>
+        <button
+          className="room-trigger"
+          onClick={() => useProjectStore.setState({ equipmentIds: [], placingEquipment: false })}
+        >
           {t('equipment.catalog')}
         </button>
       </section>
@@ -172,7 +177,10 @@ export function EquipmentPanel() {
   if (selected && selected.floorId === floorId)
     return (
       <section className="furnish">
-        <button className="room-trigger" onClick={() => setEquipmentKind(selected.kind)}>
+        <button
+          className="room-trigger"
+          onClick={() => useProjectStore.setState({ equipmentIds: [], placingEquipment: false })}
+        >
           ← {t('equipment.catalog')}
         </button>
         {actions}
@@ -201,7 +209,7 @@ export function EquipmentPanel() {
 
 export function EquipmentCatalog() {
   const { t } = useTranslation();
-  const { equipmentKind, setEquipmentKind } = useProjectStore();
+  const { equipmentKind, setEquipmentKind, placingEquipment } = useProjectStore();
   const [category, setCategory] = useState('all');
   const categories = {
     all: EQUIPMENT_TYPES,
@@ -226,7 +234,7 @@ export function EquipmentCatalog() {
           <button
             key={k}
             data-testid={'equip-' + k}
-            aria-pressed={equipmentKind === k}
+            aria-pressed={placingEquipment && equipmentKind === k}
             onClick={() => setEquipmentKind(k)}
           >
             <Thumbnail kind={k} />

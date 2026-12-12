@@ -1,5 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { clickMm, ribbonTab, newProject, drawPolyline, selectMode, screen } from './helpers';
+import {
+  ctrlClickMm,
+  clickMm,
+  ribbonTab,
+  newProject,
+  drawPolyline,
+  selectMode,
+  screen,
+} from './helpers';
 test('průvodce nabídne uzavřenou místnost a nevytváří duplicity', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('guide-draw').click();
@@ -442,7 +450,7 @@ test('Ctrl+klik přesune dvojici a kopie zachová vlastní propojenou zónu', as
   await tool.click();
   await page.getByTestId('equip-basin').click();
   await clickMm(page, 1000, 1000);
-  await clickMm(page, 2200, 1000);
+  await ctrlClickMm(page, 2200, 1000);
   await clickMm(page, 1000, 1000);
   await page.getByLabel('Propojit zónu s vybavením').check();
   await page.getByTestId('equipment-zone').click();
@@ -480,4 +488,30 @@ test('Ctrl+klik přesune dvojici a kopie zachová vlastní propojenou zónu', as
   await expect(page.getByTestId('protected-area')).toHaveCount(2);
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('protected-area')).toHaveCount(1);
+});
+
+test('vybavení se vloží jednou, opakování vyžaduje Ctrl a výběr nevkládá', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  const items = page.getByTestId('equipment-item');
+  await clickMm(page, 1000, 1000);
+  await expect(items).toHaveCount(0);
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 1000, 1000);
+  await clickMm(page, 2100, 1000);
+  await clickMm(page, 3200, 1000);
+  await expect(items).toHaveCount(1);
+  await ctrlClickMm(page, 2100, 1000);
+  await clickMm(page, 3200, 1000);
+  await expect(items).toHaveCount(2);
+  await clickMm(page, 1000, 1000);
+  await ctrlClickMm(page, 2100, 1000);
+  await expect(page.getByTestId('equipment-count')).toContainText('2');
+  await clickMm(page, 3200, 1000);
+  await clickMm(page, 3200, 1000);
+  await expect(items).toHaveCount(2);
+  await page.getByTestId('equip-shower').click();
+  await clickMm(page, 3200, 1000);
+  await expect(items).toHaveCount(3);
 });

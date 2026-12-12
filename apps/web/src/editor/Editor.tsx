@@ -185,6 +185,7 @@ export function Editor(props: {
     updateSettings,
     setTool,
     equipmentKind,
+    placingEquipment,
     equipmentIds,
     zoneShape,
     wallDrawing,
@@ -1066,7 +1067,7 @@ export function Editor(props: {
         return;
       }
       case 'equipment': {
-        if (selectedEquipment && project.equipment[selectedEquipment]?.floorId === floorId) {
+        if (!placingEquipment && !e.evt.ctrlKey) {
           useProjectStore.setState({ equipmentIds: [] });
           return;
         }
@@ -1077,6 +1078,8 @@ export function Editor(props: {
             ...footprint(equipmentKind, equipmentCenter(pt, e.evt.shiftKey)),
           }),
         );
+        if (!useProjectStore.getState().commandError)
+          useProjectStore.setState({ placingEquipment: false, equipmentIds: [] });
         return;
       }
       case 'protect': {
@@ -1367,6 +1370,7 @@ export function Editor(props: {
                     ev.cancelBubble = true;
                     const toggle = ev.evt.ctrlKey || ev.evt.metaKey;
                     useProjectStore.setState({
+                      placingEquipment: false,
                       equipmentIds: toggle
                         ? equipmentIds.includes(e.id)
                           ? equipmentIds.filter((id) => id !== e.id)
@@ -1376,6 +1380,7 @@ export function Editor(props: {
                   }}
                   onDragStart={() =>
                     useProjectStore.setState({
+                      placingEquipment: false,
                       equipmentIds: equipmentIds.includes(e.id) ? equipmentIds : [e.id],
                       commandError: null,
                     })
@@ -1468,6 +1473,7 @@ export function Editor(props: {
               </Group>
             )}
             {tool === 'equipment' &&
+              placingEquipment &&
               cursor &&
               !(selectedEquipment && project.equipment[selectedEquipment]?.floorId === floorId) && (
                 <Group
