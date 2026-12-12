@@ -1,6 +1,8 @@
 import { Thumbnail } from './Furniture';
 import { EQUIPMENT_TYPES, type Equipment } from '@ed/core';
 import {
+  arrangeEquipment,
+  type EquipmentLayout,
   copyEquipment,
   pasteEquipment,
   equipmentZone,
@@ -150,12 +152,43 @@ export function EquipmentPanel() {
       </div>
     </>
   );
+  function arrange(axis: 'x' | 'y', mode: EquipmentLayout) {
+    const next = arrangeEquipment(project, equipmentIds, axis, mode);
+    if (!next) {
+      useProjectStore.setState({ commandError: t('equipment.layoutError') });
+      return;
+    }
+    useProjectStore.setState({ commandError: null });
+    if (next.length)
+      useProjectStore.getState().batch(
+        next.map((item) => saveEquipment(item)),
+        t('equipment.arrange'),
+      );
+  }
   if (equipmentIds.length > 1)
     return (
       <section className="furnish">
         <strong data-testid="equipment-count">
           {t('equipment.count', { count: equipmentIds.length })}
         </strong>
+        <fieldset className="equipment-layout">
+          <legend>{t('equipment.arrange')}</legend>
+          {(['x', 'y'] as const).map((axis) => (
+            <div key={axis}>
+              {(['start', 'center', 'end', 'space'] as const).map((mode) => (
+                <button
+                  type="button"
+                  key={mode}
+                  disabled={mode === 'space' && equipmentIds.length < 3}
+                  onClick={() => arrange(axis, mode)}
+                >
+                  {t('equipment.' + axis + '_' + mode)}
+                </button>
+              ))}
+            </div>
+          ))}
+          {equipmentIds.length < 3 && <small>{t('equipment.spaceHint')}</small>}
+        </fieldset>
         {actions}
         <ul>
           {equipmentIds.map((id) => (

@@ -580,3 +580,35 @@ test('výběrový obdélník vybere jen celé kusy a Delete je smaže společně
   await page.keyboard.up('Control');
   await expect(page.getByTestId('equipment-count')).toContainText('3');
 });
+
+test('zarovnání a stejné mezery respektují kolize a vracejí se po jednom kroku', async ({
+  page,
+}) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 800, 1000);
+  await ctrlClickMm(page, 1600, 1300);
+  await ctrlClickMm(page, 3400, 1100);
+  await clickMm(page, 800, 1000);
+  await ctrlClickMm(page, 1600, 1300);
+  const spaces = page.getByRole('button', { name: 'Stejné mezery vodorovně' });
+  await expect(spaces).toBeDisabled();
+  await ctrlClickMm(page, 3400, 1100);
+  await page.getByRole('button', { name: 'Nahoru', exact: true }).click();
+  await page.getByRole('button', { name: 'Vlevo', exact: true }).click();
+  await expect(page.getByText(/Pro toto uspořádání/)).toBeVisible();
+  await spaces.click();
+  await clickMm(page, 2100, 1000);
+  const item = page.getByTestId('equipment-item');
+  const x = item.getByLabel('X (mm)', { exact: true }),
+    y = item.getByLabel('Y (mm)', { exact: true });
+  await expect(x).toHaveValue('1800');
+  await expect(y).toHaveValue('775');
+  await page.keyboard.press('Control+z');
+  await expect(x).toHaveValue('1300');
+  await expect(y).toHaveValue('775');
+  await page.keyboard.press('Control+z');
+  await expect(y).toHaveValue('1075');
+});

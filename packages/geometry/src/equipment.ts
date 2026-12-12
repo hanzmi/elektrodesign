@@ -326,3 +326,40 @@ export function groupCollisions(project: Project, items: Equipment[]) {
     walls: hits.flatMap((hit) => hit.walls),
   };
 }
+
+export type EquipmentLayout = 'start' | 'center' | 'end' | 'space';
+
+/** Návrh poloh v rámci výběru. U stejných mezer zůstávají krajní kusy na místě. */
+export function arrangeEquipment(
+  project: Project,
+  ids: Id[],
+  axis: 'x' | 'y',
+  mode: EquipmentLayout,
+) {
+  const size = axis === 'x' ? 'widthMm' : 'heightMm';
+  const items = ids.map((id) => project.equipment[id]!).sort((a, b) => a[axis] - b[axis]);
+  if (items.length < (mode === 'space' ? 3 : 2)) return [];
+  const first = items[0]!,
+    last = items[items.length - 1]!;
+  const start = first[axis],
+    end = Math.max(...items.map((e) => e[axis] + e[size]));
+  const free = last[axis] + last[size] - start - items.reduce((sum, e) => sum + e[size], 0);
+  if (mode === 'space' && free < 0) return null;
+  let cursor = start;
+  const next = items.map((e, i) => {
+    let position = start;
+    if (mode === 'end') position = end - e[size];
+    if (mode === 'center') position = (start + end - e[size]) / 2;
+    if (mode === 'space') {
+      position = e === last ? e[axis] : cursor + (free * i) / (items.length - 1);
+      cursor += e[size];
+    }
+    return { ...e, [axis]: position };
+  });
+  // Kontrola proti novým polohám všech členů včetně vzájemných překryvů.
+  const equipment = { ...project.equipment };
+  for (const e of next) equipment[e.id] = e;
+  const changed = next.filter((e) => Math.abs(project.equipment[e.id]![axis] - e[axis]) > 1e-7);
+  if (changed.some((e) => equipmentCollisions({ ...project, equipment }, e).blocked)) return null;
+  return changed;
+}

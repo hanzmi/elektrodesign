@@ -2845,3 +2845,41 @@ button.linklike.ctl {
   pointer-events: none;
   z-index: 5;
 }
+.equipment-layout {
+  margin: 12px 0;
+  padding: 8px;
+  min-width: 0;
+  border: 1px solid #d5e0eb;
+  border-radius: 8px;
+}
+.equipment-layout legend {
+  font-weight: 600;
+  font-size: 13px;
+}
+.equipment-layout > div {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 1fr;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.app .equipment-layout button {
+  cursor: pointer;
+  background: white;
+  border: 1px solid #ccd6e2;
+  border-radius: 5px;
+  font-size: 12px;
+  padding: 5px 2px;
+  white-space: normal;
+  height: auto;
+}
+.app .equipment-layout button:last-child {
+  grid-column: 1/-1;
+}
+.app .equipment-layout button:hover:not(:disabled) {
+  background: #e6f2fe;
+  border-color: #0967ae;
+}
+.app .equipment-layout button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

@@ -4,6 +4,7 @@ import { it, expect } from 'vitest';
 import {
   equipmentClearances,
   alignEquipment,
+  arrangeEquipment,
   copyEquipment,
   pasteEquipment,
   translatedEquipment,
@@ -189,4 +190,45 @@ it('kopie má nezávislou zónu a kolize jednoho člena zablokuje skupinu', () =
     y: added[0]!.y - 75,
   });
   expect(applyPatches(copied.state, copied.inversePatches)).toEqual(p);
+});
+
+it('rozmístí různě velké kusy podle hran a zachová krajní kusy', () => {
+  const ids = createSeededIdGenerator(919),
+    floorId = ids.next();
+  const item = (x: number, y: number, widthMm: number, heightMm: number) => ({
+    id: ids.next(),
+    floorId,
+    x,
+    y,
+    widthMm,
+    heightMm,
+    origin: 'manual' as const,
+    locked: false,
+    kind: 'basin' as const,
+  });
+  const a = item(0, 0, 600, 400),
+    b = item(900, 700, 400, 300),
+    c = item(2400, 2200, 800, 700);
+  const project = {
+    ...createProject({ name: 'Test' }, ids),
+    equipment: { [a.id]: a, [b.id]: b, [c.id]: c },
+  };
+  const selection = [c.id, a.id, b.id];
+  expect(arrangeEquipment(project, selection, 'x', 'space')).toEqual([{ ...b, x: 1300 }]);
+  expect(arrangeEquipment(project, selection, 'y', 'space')).toEqual([{ ...b, y: 1150 }]);
+  expect(
+    arrangeEquipment(project, selection, 'x', 'center')?.map((e) => e.x + e.widthMm / 2),
+  ).toEqual([1600, 1600, 1600]);
+  expect(arrangeEquipment(project, selection, 'y', 'end')?.map((e) => e.y + e.heightMm)).toEqual([
+    2900, 2900,
+  ]);
+  const blocker = item(1400, 700, 100, 100);
+  expect(
+    arrangeEquipment(
+      { ...project, equipment: { ...project.equipment, [blocker.id]: blocker } },
+      selection,
+      'x',
+      'space',
+    ),
+  ).toBeNull();
 });

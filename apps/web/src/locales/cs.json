@@ -1201,6 +1201,17 @@
     "kindCol": "Druh"
   },
   "equipment": {
+    "arrange": "Zarovnat a rozmístit",
+    "x_start": "Vlevo",
+    "x_center": "Na svislou osu",
+    "x_end": "Vpravo",
+    "y_start": "Nahoru",
+    "y_center": "Na vodorovnou osu",
+    "y_end": "Dolů",
+    "x_space": "Stejné mezery vodorovně",
+    "y_space": "Stejné mezery svisle",
+    "spaceHint": "Pro stejné mezery vyberte alespoň tři kusy.",
+    "layoutError": "Pro toto uspořádání není dost místa. Zvětšete rozestupy nebo změňte výběr.",
     "moveGroup": "Přesun vybavení",
     "count": "Vybráno {{count}} kusů",
     "multiHint": "Tažením z volné plochy vyberete celé kusy uvnitř obdélníku. Ctrl + klik na vybavení přidá nebo odebere kus z výběru. Přetažením přesunete celý výběr. Delete smaže výběr a ponechá ochranné zóny na místě. Kopie zahrnuje propojené zóny.",
