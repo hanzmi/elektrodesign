@@ -1,3 +1,4 @@
+import { disciplineOf } from '@ed/lowvoltage';
 import type { Catalog } from '@ed/catalog';
 import type { Project } from '@ed/core';
 import { type CableTable, billOfMaterials, cableTable, projectCatalogItems } from '@ed/electrical';
@@ -80,10 +81,11 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
   const note = [t('bom.note')];
   const devices: XlsxSheet = {
     name: t('bom.sheetDevices'),
-    columnWidths: [16, 22, 20, 14, 40, 18, 10, 8],
+    columnWidths: [16, 12, 22, 20, 14, 40, 18, 10, 8],
     rows: [
       [
         t('bom.code'),
+        t('discipline.title'),
         t('bom.category'),
         t('bom.manufacturer'),
         t('bom.series'),
@@ -94,6 +96,7 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
       ],
       ...bom.devices.map((r) => [
         r.code,
+        r.item ? t(`discipline.${disciplineOf(r.item.category)}`) : null,
         r.item ? t(`catalog.category.${r.item.category}`) : null,
         r.item?.manufacturer ?? null,
         r.item?.series ?? null,

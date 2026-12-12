@@ -1,3 +1,4 @@
+import { disciplineOf } from '@ed/lowvoltage';
 import { EquipmentTools } from './EquipmentTools';
 import { Clearances, EquipmentHandles, alignEdges } from './EquipmentHandles';
 import type { Equipment } from '@ed/core';
@@ -464,6 +465,16 @@ export function Editor(props: {
     () => (floorId ? floorDeviceViews(project, floorId, byCode) : []),
     [project, floorId, byCode],
   );
+  /** Prvky jiné profese než ve filtru (v2 S1 Q61). */
+  const mutedIds = useMemo(() => {
+    const d = settings.discipline;
+    if (d === 'all') return new Set<Id>();
+    return new Set(
+      deviceViews
+        .filter((v) => v.item && disciplineOf(v.item.category) !== d)
+        .map((v) => v.device.id),
+    );
+  }, [deviceViews, settings.discipline]);
 
   /**
    * Sloučení do rámečku: padne-li prvek na líci stěny na značku jiného prvku nebo vedle ní,
@@ -1882,6 +1893,7 @@ export function Editor(props: {
                   key={a.id}
                   assembly={a}
                   base={base}
+                  muted={a.members.length > 0 && a.members.every((m) => mutedIds.has(m))}
                   selected={selection?.kind === 'assembly' && selection.id === a.id}
                   draggable={picks('assembly') && !a.locked}
                   px={px}
@@ -1921,6 +1933,7 @@ export function Editor(props: {
                       : {})}
                     view={v}
                     selected={sel}
+                    muted={mutedIds.has(v.device.id)}
                     px={px}
                     showLabel={settings.showDeviceLabels}
                     heightText={
