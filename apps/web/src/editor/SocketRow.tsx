@@ -17,10 +17,12 @@ export function SocketRow({ source }: { source: Device }) {
   const [even, setEven] = useState(false);
   const [start, setStart] = useState('500');
   const [end, setEnd] = useState('500');
+  const [manual, setManual] = useState<number[]>();
   const plan = useMemo(
     () =>
       open
         ? socketRow(project, source, {
+            manual,
             avoid,
             margins: even ? { start: parseFloat(start), end: parseFloat(end) } : undefined,
             count: Number(count),
@@ -29,13 +31,38 @@ export function SocketRow({ source }: { source: Device }) {
             direction: reverse ? -1 : 1,
           })
         : null,
-    [project, source, count, spacing, height, reverse, open, even, avoid, start, end],
+    [project, source, count, spacing, height, reverse, manual, open, even, avoid, start, end],
   );
   useEffect(() => {
     if (!plan) return;
-    useProjectStore.setState({ socketPreview: plan.slots });
-    return () => useProjectStore.setState({ socketPreview: [] });
-  }, [plan]);
+    const pl = source.placement;
+    if (pl.kind !== 'wall') return;
+    const offsets = plan.slots.map(({ payload }) =>
+      payload.placement.kind === 'wall' ? payload.placement.offsetMm : 0,
+    );
+    useProjectStore.setState({
+      socketPreview: plan.slots,
+      dragSocket: (index, offset, length) => {
+        const sign = even || !reverse ? 1 : -1;
+        const left = offsets[index - sign];
+        const right = offsets[index + sign];
+        const min =
+          left !== undefined ? left + 200 : even ? Number(start) : reverse ? 0 : pl.offsetMm;
+        const max =
+          right !== undefined
+            ? right - 200
+            : even
+              ? length - Number(end)
+              : reverse
+                ? pl.offsetMm
+                : length;
+        const next = Math.max(min, Math.min(max, Math.round(offset)));
+        setManual(offsets.map((x, i) => (i === index ? next : x)));
+        return next;
+      },
+    });
+    return () => useProjectStore.setState({ socketPreview: [], dragSocket: null });
+  }, [plan, source, even, reverse, start, end]);
   const valid = plan && !plan.error && plan.slots.every((s) => !s.issue);
   if (!open)
     return (
@@ -43,6 +70,7 @@ export function SocketRow({ source }: { source: Device }) {
         className="room-trigger"
         onClick={() => {
           useProjectStore.getState().setConnectFor(null);
+          setManual(undefined);
           setOpen(true);
         }}
       >
@@ -50,7 +78,7 @@ export function SocketRow({ source }: { source: Device }) {
       </button>
     );
   return (
-    <fieldset className="socket-row">
+    <fieldset className="socket-row" onChange={() => setManual(undefined)}>
       <legend>{t('row.title')}</legend>
       <label>
         {t('row.count')}
@@ -112,6 +140,8 @@ export function SocketRow({ source }: { source: Device }) {
           {t('row.reverse')}
         </label>
       )}
+      {!!plan?.slots.length && <small>{t('row.drag')}</small>}
+      {manual && <button onClick={() => setManual(undefined)}>{t('row.reset')}</button>}
       {plan?.error && <p role="alert">{t('row.error.' + plan.error)}</p>}
       {plan?.slots.map(
         (s, i) =>

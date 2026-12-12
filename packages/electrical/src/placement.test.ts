@@ -518,3 +518,22 @@ it('obejde otvor a původní zásuvku, zachová pořadí a odmítne neúplný n�
   );
   expect(row(3).offsets?.[0]).toBeGreaterThan(1400);
 });
+
+it('ruční posuny dodrží opačný směr, rozteč i omezení stěny', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 1000, 200);
+  const row = (manual: number[]) =>
+    socketRow(s.p, s.p.devices[id]!, {
+      manual,
+      count: 2,
+      height: 450,
+      spacing: 300,
+      direction: -1,
+    });
+  expect(row([750, 550]).slots.map((slot) => slot.point.x)).toEqual([750, 550]);
+  expect(row([750, 551]).error).toBe('manual');
+  expect(row([550, 750]).error).toBe('manual');
+  expect(row([1250, 550]).error).toBe('manual');
+  expect(row([950, 550]).slots[0]?.issue).toBe('occupied');
+  expect(row([750]).error).toBe('manual');
+});

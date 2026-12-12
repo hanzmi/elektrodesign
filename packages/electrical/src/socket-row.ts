@@ -13,6 +13,7 @@ export type SocketRowOptions = {
   count: number;
   spacing: number;
   avoid?: boolean;
+  manual?: number[] | undefined;
   margins?: { start: number; end: number } | undefined;
   height: number;
   direction: 1 | -1;
@@ -106,6 +107,24 @@ export function socketRow(p: Project, source: Device, o: SocketRowOptions) {
     };
   };
   const targets = Array.from({ length: o.count }, (_, i) => first + i * step);
+  if (o.manual) {
+    const offsets = o.manual;
+    const sign = o.margins ? 1 : o.direction;
+    const min = o.margins?.start ?? (sign === 1 ? pl.offsetMm : 0);
+    const max = o.margins ? length - o.margins.end : sign === 1 ? length : pl.offsetMm;
+    if (
+      offsets.length !== o.count ||
+      offsets.some(
+        (x, i) =>
+          !Number.isFinite(x) ||
+          x < min - 1e-6 ||
+          x > max + 1e-6 ||
+          (i > 0 && sign * (x - offsets[i - 1]!) < 200 - 1e-6),
+      )
+    )
+      return { slots, error: 'manual' };
+    return { slots: offsets.map(at), error: null, offsets };
+  }
   slots.push(...targets.map(at));
   if (o.avoid && o.margins && slots.some((s) => s.issue)) {
     const { start, end } = o.margins;

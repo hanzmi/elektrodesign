@@ -1,6 +1,8 @@
 {
   "row": {
     "title": "Řada zásuvek",
+    "drag": "Číslované značky můžete táhnout podél stěny. Změna parametrů zruší ruční posuny.",
+    "reset": "Obnovit vypočtené polohy",
     "avoid": "Automaticky se vyhnout překážkám",
     "adjusted": "Upravené polohy od začátku stěny (mm) – {{positions}}",
     "even": "Rovnoměrně po celé stěně",
@@ -18,6 +20,7 @@
     "note": "Výchozí zásuvka zůstane beze změny. Nové zásuvky budou bez zapojení. Odstupy jsou návrhové, soulad s ČSN ověřte samostatně.",
     "error": {
       "margins": "Vyplňte oba nezáporné odstupy. Jejich součet nesmí překročit délku stěny.",
+      "manual": "Ruční polohy už nevyhovují stěně. Obnovte vypočtené polohy.",
       "blocked": "Pro celou řadu se nenašlo volné místo. Zmenšete odstupy nebo počet zásuvek.",
       "dense": "Rozteč by byla pod 200 mm. Snižte počet zásuvek nebo odstupy.",
       "corner": "Na konci stěny nebo v navazující stěně.",

@@ -93,6 +93,7 @@ export type Pick = { mode: 'connect' | 'control'; deviceId: Id } | null;
  */
 interface ProjectStore {
   socketPreview: SocketSlot[];
+  dragSocket: ((index: number, offset: number, length: number) => number) | null;
   history: History;
   project: Project;
   canUndo: boolean;
@@ -242,6 +243,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
   return {
     history,
     socketPreview: [],
+    dragSocket: null,
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',

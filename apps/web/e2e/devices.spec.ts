@@ -302,3 +302,33 @@ test('rovnoměrná řada respektuje oba odstupy a původní zásuvku', async ({ 
   await page.keyboard.press('Control+z');
   await expect(stats(page)).toContainText('Prvky: 1');
 });
+
+test('ruční posun v náhledu řady kontroluje kolize a uloží se až potvrzením', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.getByRole('button', { name: 'Řada zásuvek' }).click();
+  const insert = page.getByRole('button', { name: 'Vložit řadu' });
+  const drag = async (x: number) => {
+    const from = await screen(page, 2000, 100);
+    const to = await screen(page, x, 400);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await page.mouse.up();
+  };
+  await drag(1100);
+  await expect(insert).toBeDisabled();
+  await page.getByRole('button', { name: 'Obnovit vypočtené polohy' }).click();
+  await drag(1550);
+  await expect(stats(page)).toContainText('Prvky: 1');
+  await insert.click();
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await clickMm(page, 1550, 100);
+  await expect(page.getByTestId('device-height')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 1');
+});

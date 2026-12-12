@@ -1963,8 +1963,35 @@ export function Editor(props: {
                   />
                 );
               })}
-            {socketPreview.map(({ point, issue }, i) => (
-              <Group key={i} x={point.x} y={point.y} listening={false}>
+            {socketPreview.map(({ point, issue, payload }, i) => (
+              <Group
+                key={i}
+                x={point.x}
+                y={point.y}
+                draggable
+                onMouseDown={(e) => {
+                  e.cancelBubble = true;
+                }}
+                onClick={(e) => {
+                  e.cancelBubble = true;
+                }}
+                onDragMove={(e) => {
+                  const pl = payload.placement;
+                  if (pl.kind !== 'wall') return;
+                  const wall = project.walls[pl.wallId]!;
+                  const a = project.wallNodes[wall.startNode]!,
+                    b = project.wallNodes[wall.endNode]!;
+                  const length = distance(a, b);
+                  const raw = projectOnSegment(e.target.position(), a, b).t * length;
+                  const next =
+                    useProjectStore.getState().dragSocket?.(i, raw, length) ?? pl.offsetMm;
+                  const delta = (next - pl.offsetMm) / length;
+                  e.target.position({
+                    x: point.x + delta * (b.x - a.x),
+                    y: point.y + delta * (b.y - a.y),
+                  });
+                }}
+              >
                 <Circle
                   radius={px(12)}
                   stroke="white"
