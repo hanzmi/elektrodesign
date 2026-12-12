@@ -187,7 +187,8 @@ export function AssemblyFrame(props: {
   /** Popisek rámečku (počet míst, u vodorovného i výška). */
   label: string;
   onClick: (e: Konva.KonvaEventObject<MouseEvent>) => void;
-  onDragEnd: (local: Point) => void;
+  onDragEnd: (local: Point, shift: boolean) => void;
+  onSnap?: (point: Point, shift: boolean) => Point;
   ghost?: boolean;
   /** Rámeček jen s prvky jiné profese než ve filtru (v2 S1 Q61): ztlumený, nejde vybrat. */
   muted?: boolean;
@@ -218,9 +219,12 @@ export function AssemblyFrame(props: {
       listening={!props.ghost && !props.muted}
       draggable={props.draggable}
       onClick={props.onClick}
+      onDragMove={(e) => {
+        if (props.onSnap) e.target.position(props.onSnap(e.target.position(), e.evt.shiftKey));
+      }}
       onDragEnd={(e) => {
         const node = e.target;
-        props.onDragEnd({ x: node.x(), y: node.y() });
+        props.onDragEnd({ x: node.x(), y: node.y() }, e.evt.shiftKey);
         node.position({ x: base.x, y: base.y });
       }}
       data-testid="assembly-frame"
@@ -262,7 +266,8 @@ export function DeviceShape(props: {
   draggable: boolean;
   onClick: (e: Konva.KonvaEventObject<MouseEvent>) => void;
   /** Konec tažení; altKey = bez slučování do rámečku. */
-  onDragEnd: (local: Point, altKey: boolean) => void;
+  onDragEnd: (local: Point, altKey: boolean, shift: boolean) => void;
+  onSnap?: (point: Point, shift: boolean) => Point;
   ghost?: boolean;
   /** Náhled na místě, kam prvek nejde vložit (nástěnný prvek mimo stěnu). */
   invalid?: boolean;
@@ -293,9 +298,12 @@ export function DeviceShape(props: {
         if (props.context && ev.evt.button === 2) ev.cancelBubble = true;
       }}
       onContextMenu={(ev) => props.context?.(ev)}
+      onDragMove={(e) => {
+        if (props.onSnap) e.target.position(props.onSnap(e.target.position(), e.evt.shiftKey));
+      }}
       onDragEnd={(e) => {
         const node = e.target;
-        props.onDragEnd({ x: node.x(), y: node.y() }, e.evt.altKey);
+        props.onDragEnd({ x: node.x(), y: node.y() }, e.evt.altKey, e.evt.shiftKey);
         // poloha se vrátí z modelu (příkaz ji přepočte, nebo zůstane při odmítnutí)
         node.position({ x: pose.x, y: pose.y });
       }}

@@ -246,3 +246,305 @@ test('nabídka elektroprvku vloží stejný typ jednou a smaže cílový prvek',
   await page.keyboard.press('Control+z');
   await expect(stats(page)).toContainText('Prvky: 2');
 });
+
+test('řada zásuvek nejprve ověří směr, vloží dvě zásuvky a vrátí je jedním krokem', async ({
+  page,
+}) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.getByRole('button', { name: 'Řada zásuvek' }).click();
+  const insert = page.getByRole('button', { name: 'Vložit řadu' });
+  await page.getByLabel('Počet nových zásuvek').fill('2');
+  await page.getByLabel('Rozteč os (mm)').fill('800');
+  await page.getByLabel('Výška nových zásuvek').fill('450');
+  await page.getByLabel('Obrátit směr').check();
+  await expect(insert).toBeDisabled();
+  await expect(stats(page)).toContainText('Prvky: 1');
+  await page.getByLabel('Obrátit směr').uncheck();
+  await expect(page.getByText(/délka řady 1600 mm/)).toBeVisible();
+  await insert.click();
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await clickMm(page, 2600, 200);
+  await expect(page.getByTestId('device-height')).toHaveValue('450');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 1');
+});
+
+test('rovnoměrná řada respektuje oba odstupy a původní zásuvku', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.getByRole('button', { name: 'Řada zásuvek' }).click();
+  await page.getByLabel('Rovnoměrně po celé stěně').check();
+  await page.getByLabel('Počet nových zásuvek').fill('3');
+  const start = page.getByLabel('Odstup od začátku');
+  await start.fill('1000');
+  const insert = page.getByRole('button', { name: 'Vložit řadu' });
+  await expect(insert).toBeDisabled();
+  const avoid = page.getByLabel('Automaticky se vyhnout překážkám');
+  await avoid.check();
+  await expect(page.getByText(/Upravené polohy/)).toContainText('1200');
+  await expect(insert).toBeEnabled();
+  await avoid.uncheck();
+  await expect(insert).toBeDisabled();
+  await start.fill('600');
+  await page.getByLabel('Odstup od konce').fill('800');
+  await expect(page.getByText(/rozteč os 1300 mm/)).toBeVisible();
+  await insert.click();
+  await expect(stats(page)).toContainText('Prvky: 4');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 1');
+});
+
+test('ruční posun v náhledu řady kontroluje kolize a uloží se až potvrzením', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.getByRole('button', { name: 'Řada zásuvek' }).click();
+  const insert = page.getByRole('button', { name: 'Vložit řadu' });
+  const drag = async (x: number) => {
+    const from = await screen(page, 2000, 100);
+    const to = await screen(page, x, 400);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await page.mouse.up();
+  };
+  await drag(1100);
+  await expect(insert).toBeDisabled();
+  await page.getByRole('button', { name: 'Obnovit vypočtené polohy' }).click();
+  await drag(1550);
+  await expect(stats(page)).toContainText('Prvky: 1');
+  await insert.click();
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await clickMm(page, 1550, 100);
+  await expect(page.getByTestId('device-height')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 1');
+});
+
+test('kóty řady upraví rozteč, odmítnou překrytí a dovolí zrušit změnu', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.getByRole('button', { name: 'Řada zásuvek' }).click();
+  const dims = page.locator('.socket-dims');
+  const input = dims.getByRole('textbox');
+  const labels = dims.getByRole('button');
+  await expect(labels).toHaveText(['1000 mm', '1000 mm', '1000 mm']);
+  await labels.nth(1).click();
+  await input.fill('150');
+  await input.press('Enter');
+  await expect(dims.getByRole('alert')).toBeVisible();
+  await input.fill('750');
+  await input.press('Enter');
+  await expect(labels).toHaveText(['1000 mm', '750 mm', '1250 mm']);
+  await labels.nth(1).click();
+  await input.fill('650');
+  await dims.getByRole('button', { name: /levou/ }).click();
+  await input.press('Enter');
+  await expect(labels).toHaveText(['1100 mm', '650 mm', '1250 mm']);
+  await labels.last().click();
+  await input.fill('600');
+  await input.press('Escape');
+  await expect(labels.last()).toHaveText('1250 mm');
+  await page.getByRole('button', { name: 'Vložit řadu' }).click();
+  await clickMm(page, 2750, 100);
+  await expect(page.getByTestId('device-height')).toBeVisible();
+});
+
+test('kóta posune vybraný vypínač vůči zásuvce a Ctrl+Z vrátí jeho polohu', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await pickItem(page, 'GEN-SP-1');
+  await clickMm(page, 2500, 300);
+  await selectMode(page);
+  await clickMm(page, 2500, 200);
+  const dims = page.locator('.socket-dims');
+  const input = dims.getByRole('textbox');
+  const labels = dims.getByRole('button');
+  await expect(labels).toHaveText(['1500 mm', '1500 mm']);
+  await labels.first().click();
+  await input.fill('80');
+  await input.press('Enter');
+  await expect(dims.getByRole('alert')).toBeVisible();
+  await input.fill('1250');
+  await input.press('Enter');
+  await expect(labels).toHaveText(['1250 mm', '1750 mm']);
+  await page.keyboard.press('Control+z');
+  await expect(labels).toHaveText(['1500 mm', '1500 mm']);
+  await clickMm(page, 1000, 200);
+  await labels.first().click();
+  await input.fill('800');
+  await input.press('Enter');
+  await expect(labels).toHaveText(['800 mm', '1700 mm']);
+  await labels.last().click();
+  await input.fill('1200');
+  await dims.getByRole('button', { name: /pravou/ }).click();
+  await input.press('Enter');
+  await expect(labels).toHaveText(['800 mm', '1200 mm']);
+  await clickMm(page, 2000, 200);
+  await expect(labels).toHaveText(['1200 mm', '2000 mm']);
+});
+
+test('kóta posune celý rámeček a odmítne přesah krajního člena', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  for (const [code, x] of [
+    ['GEN-ZAS-1', 1000],
+    ['GEN-SP-1', 1200],
+    ['GEN-ZAS-2', 1350],
+  ] as const) {
+    await pickItem(page, code);
+    await clickMm(page, x, 300);
+  }
+  await selectMode(page);
+  await clickMm(page, 1071, 200);
+  await page.getByRole('button', { name: 'Vybrat rámeček' }).click();
+  const dims = page.locator('.socket-dims');
+  const labels = dims.getByRole('button', { name: /Střed rámečku/ });
+  await expect(labels).toHaveText(['1071 mm', '2929 mm']);
+  await labels.first().click();
+  const input = dims.getByRole('textbox');
+  await input.fill('50');
+  await input.press('Enter');
+  await expect(dims.getByRole('alert')).toBeVisible();
+  await input.fill('2000');
+  await input.press('Enter');
+  await expect(labels).toHaveText(['2000 mm', '2000 mm']);
+  await expect(page.getByTestId('properties')).toContainText('Prvků v rámečku: 3');
+  await page.keyboard.press('Control+z');
+  await expect(labels).toHaveText(['1071 mm', '2929 mm']);
+});
+
+test('magnet ukáže stejný odstup od rohu, Shift jej vypne', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 800, 300);
+  await pickItem(page, 'GEN-SP-1');
+  await clickMm(page, 2000, 300);
+  await selectMode(page);
+  const drag = async (shift: boolean) => {
+    const from = await screen(page, 2000, 200);
+    const to = await screen(page, 3200, 200);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    if (shift) await page.keyboard.down('Shift');
+    await page.mouse.move(to.x - 5, to.y, { steps: 10 });
+    const guide = page.locator('[data-device-snap="corner"]');
+    await expect(guide).toHaveCount(shift ? 0 : 1);
+    await page.mouse.up();
+    if (shift) await page.keyboard.up('Shift');
+    await expect(guide).toHaveCount(0);
+    await clickMm(page, 3200, 200);
+  };
+  const last = page.locator('.socket-dims button').last();
+  await drag(false);
+  await expect(last).toHaveText('800 mm');
+  await page.keyboard.press('Control+z');
+  await drag(true);
+  await expect(last).toBeVisible();
+  await expect(last).not.toHaveText('800 mm');
+});
+
+test('svislá kóta rozliší horní a dolní prvek i při opačném směru stěny', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 300, 800);
+  await pickItem(page, 'GEN-SP-1');
+  await clickMm(page, 300, 2100);
+  await selectMode(page);
+  await clickMm(page, 200, 2100);
+  const dims = page.locator('.socket-dims');
+  const fixed = await dims.getByRole('button').first().innerText();
+  await dims.getByText('1300 mm', { exact: true }).click();
+  await dims.getByRole('textbox').fill('1100');
+  await dims.getByRole('button', { name: /horní/ }).click();
+  await dims.getByRole('textbox').press('Enter');
+  await expect(dims.getByRole('button').first()).toHaveText(fixed);
+  await clickMm(page, 200, 1000);
+  expect(
+    Math.abs(parseFloat(await dims.getByRole('button').last().innerText()) - 1000),
+  ).toBeLessThan(8);
+  await expect(dims.getByText('1100 mm', { exact: true })).toBeVisible();
+});
+
+test('hromadné rozložení a společná výška zásuvek zachovají krajní prvky', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  for (const x of [600, 1300, 3400]) await clickMm(page, x, 300);
+  await selectMode(page);
+  await clickMm(page, 600, 200);
+  await page.keyboard.down('Shift');
+  await clickMm(page, 1300, 200);
+  await clickMm(page, 3400, 200);
+  await page.keyboard.up('Shift');
+  const panel = page.getByTestId('multi');
+  await panel.getByRole('button', { name: 'Rozložit rovnoměrně po stěně' }).click();
+  await panel.getByLabel('Společná montážní výška').fill('650');
+  await panel.getByRole('button', { name: 'Nastavit výšku všem' }).click();
+  for (const x of [2000, 600, 3400]) {
+    await clickMm(page, x, 200);
+    await expect(page.getByTestId('device-height')).toHaveValue('650');
+  }
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('device-height')).toHaveValue('300');
+  await page.keyboard.press('Control+z');
+  await clickMm(page, 1300, 200);
+  await expect(page.getByTestId('device-height')).toHaveValue('300');
+});
+
+test('obdélník vybere dvě zásuvky, skupina se posune, kopíruje a smaže', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  for (const x of [600, 1400, 3200]) await clickMm(page, x, 300);
+  await selectMode(page);
+  const drag = async (x: number, y: number, u: number, v: number) => {
+    const a = await screen(page, x, y),
+      b = await screen(page, u, v);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 10 });
+    await page.mouse.up();
+  };
+  await drag(1800, 800, 250, 0);
+  await expect(page.getByTestId('multi')).toContainText('Vybráno prvků: 2');
+  await drag(600, 200, 1100, 200);
+  await page.keyboard.press('Control+d');
+  await expect(stats(page)).toContainText('Prvky: 5');
+  await page.keyboard.press('Delete');
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await drag(2300, 800, 700, 0);
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await expect(stats(page)).toContainText('Prvky: 5');
+  await page.keyboard.press('Delete');
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 5');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await clickMm(page, 1100, 200);
+  await expect(page.getByTestId('device-height')).toBeVisible();
+  await clickMm(page, 1900, 200);
+  await expect(page.locator('.socket-dims button').first()).toHaveText('800 mm');
+});

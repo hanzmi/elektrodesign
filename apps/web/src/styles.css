@@ -2997,6 +2997,102 @@ button.linklike.ctl {
 .app .equipment-tools button:hover:not(:disabled) {
   background: #e5f3ff;
 }
+.socket-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid #bdd1e3;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.socket-row legend {
+  font-weight: 600;
+}
+.socket-row input[type='number'] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 5px;
+  border: 1px solid #9aafbf;
+  border-radius: 5px;
+}
+.socket-row p {
+  margin: 0;
+  color: #087560;
+}
+.socket-row p[role='alert'] {
+  color: #a4262c;
+}
+.socket-row button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.socket-dims,
+.socket-dims svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.socket-dims :is(button, input, span) {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: white;
+  color: #076053;
+  border: 1px solid #91c6be;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font: 600 11px/16px sans-serif;
+  pointer-events: auto;
+  z-index: 1;
+}
+.socket-dims button {
+  text-decoration: underline;
+  cursor: pointer;
+}
+.socket-dims button:hover {
+  background: #d6fff5;
+}
+.socket-dims input {
+  width: 72px;
+  text-align: center;
+  z-index: 3;
+}
+.socket-dims input[aria-invalid='true'],
+.socket-dims span {
+  color: #a4262c;
+  border-color: #a4262c;
+  z-index: 4;
+}
+.socket-dims .dimension-choice {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: white;
+  border: 1px solid #91c6be;
+  border-radius: 7px;
+  box-shadow: 0 2px 6px #16355a22;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: auto;
+  z-index: 7;
+}
+.socket-dims .dimension-choice button {
+  position: static;
+  transform: none;
+  text-decoration: none;
+}
+.socket-dims .dimension-choice button[aria-pressed='true'] {
+  background: #087560;
+  color: white;
+}
 
 /* výkres podlaží (M8b) */
 .floor-drawing-dialog {

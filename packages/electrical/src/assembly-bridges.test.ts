@@ -10,7 +10,7 @@ import {
   createSeededIdGenerator,
   execute,
 } from '@ed/core';
-import { createAssembly, placeDevice, splitAssembly } from '@ed/geometry';
+import { moveAssembly, createAssembly, placeDevice, splitAssembly } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import { assemblyGroups, bridgeCategory, syncAssemblyBridges } from './assembly-bridges';
 import {
@@ -164,4 +164,20 @@ describe('zásuvky sloučené v rámečku se připojují jednou', () => {
     expect(Object.values(s.p.connections).some((c) => c.deviceId === s.sp)).toBe(false);
     expect(assemblyGroups(s.p, itemOf)[0]!.missing).toEqual([]);
   });
+});
+
+it('posun rámečku zachová pořadí členů a zapojení obou okruhů', () => {
+  const s = setup();
+  s.run(connectDevice({ deviceId: s.z1, to: s.toFa(s.fa1) }));
+  s.run(bridgeAssembly({ leadId: s.z1, memberIds: [s.z2] }));
+  s.run(connectDevice({ deviceId: s.sp, to: s.toFa(s.fa2) }));
+  s.run(
+    moveAssembly({ id: s.asmId, placement: { kind: 'free', x: 2000, y: 500, rotationDeg: 0 } }),
+  );
+  expect(s.p.assemblies[s.asmId]?.members).toEqual([s.z1, s.z2, s.sp]);
+  for (const id of [s.z1, s.z2, s.sp])
+    expect(traceToPanel(s.p, id).terminal).toEqual({
+      panelDeviceId: id === s.sp ? s.fa2 : s.fa1,
+      channel: 1,
+    });
 });
