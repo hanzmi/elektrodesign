@@ -78,6 +78,7 @@ export function EquipmentPanel() {
           ← {t('equipment.catalog')}
         </button>
         <Thumbnail kind={selected.kind} />
+        <p>{t('equipment.handles')}</p>
         <Item key={selected.id} e={selected} active />
       </section>
     );

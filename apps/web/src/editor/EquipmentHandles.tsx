@@ -1,0 +1,137 @@
+import type { Equipment, Point, Project, Id } from '@ed/core';
+import { Circle, Group, Line, Text } from 'react-konva';
+import { useRef } from 'react';
+import type Konva from 'konva';
+
+export function alignEdges(
+  box: Point & Pick<Equipment, 'widthMm' | 'heightMm'>,
+  project: Project,
+  floor: Id | null,
+  tolerance: number,
+) {
+  let dx = Infinity,
+    dy = Infinity;
+  const { x, y, widthMm: w, heightMm: h } = box;
+  for (const wall of Object.values(project.walls)) {
+    if (wall.floorId !== floor) continue;
+    const a = project.wallNodes[wall.startNode],
+      b = project.wallNodes[wall.endNode];
+    if (!a || !b) continue;
+    const r = wall.thicknessMm / 2;
+    if (a.x === b.x && y + h > Math.min(a.y, b.y) && y < Math.max(a.y, b.y)) {
+      const delta = x + w / 2 < a.x ? a.x - r - w - x : a.x + r - x;
+      if (Math.abs(delta) < Math.abs(dx)) dx = delta;
+    }
+    if (a.y === b.y && x + w > Math.min(a.x, b.x) && x < Math.max(a.x, b.x)) {
+      const delta = y + h / 2 < a.y ? a.y - r - h - y : a.y + r - y;
+      if (Math.abs(delta) < Math.abs(dy)) dy = delta;
+    }
+  }
+  return {
+    x: x + (Math.abs(dx) <= tolerance ? dx : 0),
+    y: y + (Math.abs(dy) <= tolerance ? dy : 0),
+  };
+}
+
+export function EquipmentHandles({
+  item,
+  px,
+  preview,
+  save,
+}: {
+  item: Equipment;
+  px: (n: number) => number;
+  preview: (e: Equipment | null) => void;
+  save: (e: Equipment) => void;
+}) {
+  const draft = useRef<Equipment | null>(null);
+  const { widthMm: w, heightMm: h } = item;
+  const color = '#0078be';
+  const controls = [
+    [0, 0],
+    [w, 0],
+    [0, h],
+    [w, h],
+    [w / 2, -px(32)],
+  ] as const;
+  function rotate(n: number) {
+    const swap = Math.abs(n) % 2 === 1;
+    return {
+      ...item,
+      turns: ((item.turns ?? 0) + n + 4) % 4,
+      ...(swap
+        ? { x: item.x + (w - h) / 2, y: item.y + (h - w) / 2, widthMm: h, heightMm: w }
+        : {}),
+    };
+  }
+  function change(ev: Konva.KonvaEventObject<DragEvent>, index: number) {
+    ev.cancelBubble = true;
+    const p = ev.target.getParent()?.getRelativePointerPosition();
+    if (!p) return;
+    const left = index % 2 === 0,
+      top = index < 2;
+    const widthMm = Math.max(1, Math.round(left ? w - p.x : p.x));
+    const heightMm = Math.max(1, Math.round(top ? h - p.y : p.y));
+    const next =
+      index === 4
+        ? rotate(Math.round((Math.atan2(p.x - w / 2, h / 2 - p.y) * 2) / Math.PI))
+        : {
+            ...item,
+            widthMm,
+            heightMm,
+            x: item.x + (left ? w - widthMm : 0),
+            y: item.y + (top ? h - heightMm : 0),
+          };
+    draft.current = next;
+    preview(next);
+  }
+  return (
+    <Group>
+      <Line
+        points={[w / 2, 0, w / 2, -px(32)]}
+        stroke={color}
+        strokeWidth={px(1.5)}
+        listening={false}
+      />
+      {controls.map(([x, y], i) => (
+        <Circle
+          key={i}
+          x={x}
+          y={y}
+          radius={px(i === 4 ? 11 : 5)}
+          hitStrokeWidth={px(9)}
+          fill={i === 4 ? color : 'white'}
+          stroke={color}
+          strokeWidth={px(2)}
+          draggable
+          onClick={(ev) => {
+            ev.cancelBubble = true;
+            if (i === 4) save(rotate(1));
+          }}
+          onDragStart={(ev) => {
+            ev.cancelBubble = true;
+            draft.current = null;
+          }}
+          onDragMove={(ev) => change(ev, i)}
+          onDragEnd={(ev) => {
+            ev.cancelBubble = true;
+            ev.target.position({ x, y });
+            preview(null);
+            if (draft.current) save(draft.current);
+            draft.current = null;
+          }}
+        />
+      ))}
+      <Text
+        listening={false}
+        x={w / 2 - px(10)}
+        y={-px(41)}
+        width={px(20)}
+        align="center"
+        fontSize={px(18)}
+        fill="white"
+        text="↻"
+      />
+    </Group>
+  );
+}

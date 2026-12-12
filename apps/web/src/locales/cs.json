@@ -1201,6 +1201,7 @@
     "kindCol": "Druh"
   },
   "equipment": {
+    "handles": "Tažením za roh změníte velikost. Modrým kolečkem otočíte po 90°. Při přesunu podržte Shift pro vypnutí přichycení ke stěně.",
     "catalog": "Zpět do katalogu",
     "all": "Vše",
     "bathroom": "Koupelna",

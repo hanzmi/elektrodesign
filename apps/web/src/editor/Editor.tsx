@@ -1,3 +1,5 @@
+import { EquipmentHandles, alignEdges } from './EquipmentHandles';
+import type { Equipment } from '@ed/core';
 import { Furniture } from './Furniture';
 import {
   type AnchorPlacement,
@@ -349,6 +351,18 @@ export function Editor(props: {
   }, [tool, floorId, zoneShape]);
 
   const tolMm = SNAP_PX / view.scale;
+  const [equipmentDraft, setEquipmentDraft] = useState<Equipment | null>(null);
+  function alignBox(box: Point & Pick<Equipment, 'widthMm' | 'heightMm'>, shift: boolean) {
+    return settings.snapping && !shift
+      ? alignEdges(box, project, floorId, Math.min(150, tolMm))
+      : { x: box.x, y: box.y };
+  }
+  function equipmentCenter(pt: Point, shift: boolean) {
+    const box = footprint(equipmentKind, pt);
+    const pos = alignBox(box, shift);
+    return { x: pos.x + box.widthMm / 2, y: pos.y + box.heightMm / 2 };
+  }
+
   /** Náhled napojení při tažení: kde po puštění vznikne roh, T-styk nebo křížení. */
   const joinMarks = useMemo((): Point[] => {
     if (!preview.ok || !settings.snapping) return [];
@@ -950,7 +964,7 @@ export function Editor(props: {
     const chain = tool === 'wall' ? draft.map((d) => d.pos) : tool === 'room' ? roomDraft : [];
     const s = snapAt(ptr.local, chain, undefined, e?.evt.shiftKey ?? false);
     setSnap(s);
-    setCursor(s.point);
+    setCursor(tool === 'equipment' ? equipmentCenter(s.point, e?.evt.shiftKey ?? false) : s.point);
     if (tool === 'device' && floorId) {
       showGhost(ghostAt(ptr.local, settings.deviceCode, e?.evt.altKey ?? false));
     } else if (ghost) setGhost(null);
@@ -1037,7 +1051,12 @@ export function Editor(props: {
           return;
         }
         const pt = snapAt(ptr.local, [], undefined, e.evt.shiftKey).point;
-        dispatch(saveEquipment({ floorId, ...footprint(equipmentKind, pt) }));
+        dispatch(
+          saveEquipment({
+            floorId,
+            ...footprint(equipmentKind, equipmentCenter(pt, e.evt.shiftKey)),
+          }),
+        );
         return;
       }
       case 'protect': {
@@ -1328,6 +1347,12 @@ export function Editor(props: {
                     ev.cancelBubble = true;
                     useProjectStore.setState({ selectedEquipment: e.id });
                   }}
+                  onDragStart={() => useProjectStore.setState({ selectedEquipment: e.id })}
+                  onDragMove={(ev) => {
+                    ev.target.position(
+                      alignBox({ ...e, ...ev.target.position() }, ev.evt.shiftKey),
+                    );
+                  }}
                   onDragEnd={(ev) => {
                     ev.cancelBubble = true;
                     useProjectStore.setState({ selectedEquipment: e.id });
@@ -1352,8 +1377,38 @@ export function Editor(props: {
                       fill="#008cff12"
                     />
                   )}
+                  {selectedEquipment === e.id && tool === 'equipment' && !e.locked && (
+                    <EquipmentHandles
+                      item={e}
+                      px={px}
+                      preview={setEquipmentDraft}
+                      save={(next) => dispatch(saveEquipment(next))}
+                    />
+                  )}
                 </Group>
               ))}
+            {equipmentDraft && selectedEquipment === equipmentDraft.id && tool === 'equipment' && (
+              <Group listening={false} x={equipmentDraft.x} y={equipmentDraft.y}>
+                <Furniture
+                  kind={equipmentDraft.kind}
+                  w={equipmentDraft.widthMm}
+                  h={equipmentDraft.heightMm}
+                  turns={equipmentDraft.turns ?? 0}
+                />
+                <Rect
+                  width={equipmentDraft.widthMm}
+                  height={equipmentDraft.heightMm}
+                  stroke="#0078be"
+                  strokeWidth={px(2)}
+                />
+                <Text
+                  y={equipmentDraft.heightMm + px(9)}
+                  text={equipmentDraft.widthMm + ' × ' + equipmentDraft.heightMm + ' mm'}
+                  fontSize={px(13)}
+                  fill="#07588c"
+                />
+              </Group>
+            )}
             {tool === 'equipment' &&
               cursor &&
               !(selectedEquipment && project.equipment[selectedEquipment]?.floorId === floorId) && (

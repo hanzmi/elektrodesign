@@ -204,3 +204,56 @@ test('výběr vybavení v plánu otevře vlastnosti bez přidání kopie', async
   await page.getByRole('button', { name: /Zpět do katalogu/ }).click();
   await expect(page.getByTestId('equipment-item')).toHaveCount(1);
 });
+
+test('úchyty mění velikost a otáčejí vybavení po jednom kroku historie', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-bed').click();
+  await clickMm(page, 2000, 1500);
+  await clickMm(page, 2000, 1500);
+  const item = page.getByTestId('equipment-item');
+  const corner = await screen(page, 2800, 2500);
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + 42, corner.y + 18, { steps: 8 });
+  await page.mouse.up();
+  await expect(item.locator('summary')).not.toContainText('1600 × 2000');
+  await page.keyboard.press('Control+z');
+  await expect(item.locator('summary')).toContainText('1600 × 2000');
+  const top = await screen(page, 2000, 500);
+  await page.mouse.click(top.x, top.y - 32);
+  await expect(item.locator('summary')).toContainText('2000 × 1600');
+  await page.keyboard.press('Control+z');
+  await expect(item.locator('summary')).toContainText('1600 × 2000');
+});
+
+test('vybavení se při přesunu přichytí na líc stěny', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('guide-draw').click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-bed').click();
+  await clickMm(page, 2000, 1500);
+  const center = await screen(page, 2000, 1500),
+    end = await screen(page, 930, 1500);
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  await page.mouse.up();
+  const field = page.getByTestId('equipment-item').getByLabel('X (mm)', { exact: true });
+  await expect(field).toHaveValue('100');
+  await page.keyboard.press('Control+z');
+  await expect(field).toHaveValue('1200');
+});
