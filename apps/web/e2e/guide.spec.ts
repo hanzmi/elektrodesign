@@ -379,3 +379,31 @@ test('krátká příčka omezuje odstup i mimo střed postele', async ({ page })
   await expect(page.getByText(/Zadejte nezáporný odstup/)).toBeVisible();
   await expect(x).toHaveValue('800');
 });
+
+test('přetažení na jiný kus zvýrazní kolizi a vrátí vybavení bez kroku historie', async ({
+  page,
+}) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-shower').click();
+  await clickMm(page, 3000, 1500);
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 1000, 1500);
+  const from = await screen(page, 1000, 1500),
+    to = await screen(page, 3000, 1500);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  const warning = page.getByTestId('equipment-collision');
+  await expect(warning).toContainText('Sprcha');
+  await page.mouse.up();
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByText(/Zůstalo na původním místě/)).toBeVisible();
+  await expect(
+    page.getByTestId('equipment-item').getByLabel('X (mm)', { exact: true }),
+  ).toHaveValue('700');
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('equipment-item')).toHaveCount(1);
+  await expect(page.getByTestId('equipment-item')).toContainText('Sprcha');
+});

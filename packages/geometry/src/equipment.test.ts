@@ -1,7 +1,9 @@
+import { addWalls } from './commands';
 import { addFloor, applyPatches, createProject, createSeededIdGenerator, execute } from '@ed/core';
 import { it, expect } from 'vitest';
 import {
   equipmentClearances,
+  equipmentCollisions,
   equipmentZone,
   saveEquipment,
   removeEquipment,
@@ -73,4 +75,47 @@ it('měří k bližší krátké příčce i mimo střed vybavení a respektuje 
       wall(800, 700, 800, 700),
     ]).left,
   ).toBe(-Infinity);
+});
+
+it('rozliší dotyk, přesah, jiné podlaží a šikmou stěnu včetně její tloušťky', () => {
+  const ids = createSeededIdGenerator(43),
+    user = { ids, actor: 'user' as const };
+  let p = execute(
+    createProject({ name: 'Test' }, ids),
+    addFloor({ name: 'A', clearHeightMm: 2700 }),
+    user,
+  ).state;
+  const floorId = p.floorOrder[0]!;
+  p = execute(
+    p,
+    addWalls({
+      floorId,
+      points: [
+        { x: 0, y: 0 },
+        { x: 3000, y: 3000 },
+      ],
+      closed: false,
+      type: 'exterior',
+      thicknessMm: 200,
+    }),
+    user,
+  ).state;
+  p = execute(
+    p,
+    saveEquipment({ floorId, ...footprint('shower', { x: 4500, y: 500 }) }),
+    user,
+  ).state;
+  const e = Object.values(p.equipment)[0]!;
+  const check = (x: number, y: number) => equipmentCollisions(p, { ...e, x, y });
+  expect(check(e.x, e.y).blocked).toBe(false);
+  expect(check(1000, 1000).walls).toHaveLength(1);
+  expect(check(1000, 2000).blocked).toBe(true);
+  expect(check(1000, 2100).blocked).toBe(false);
+  expect(check(3000 + Math.SQRT2 * 50, 3000 + Math.SQRT2 * 50).blocked).toBe(false);
+  expect(equipmentCollisions(p, { ...e, x: 1000, y: 1000, floorId: ids.next() }).blocked).toBe(
+    false,
+  );
+  const neighbor = { ...e, id: ids.next(), x: e.x + 900 };
+  expect(equipmentCollisions(p, neighbor).blocked).toBe(false);
+  expect(equipmentCollisions(p, { ...neighbor, x: neighbor.x - 1 }).equipment).toEqual([e]);
 });

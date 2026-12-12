@@ -1201,6 +1201,8 @@
     "kindCol": "Druh"
   },
   "equipment": {
+    "collision": "Kolize při přesunu – překážka",
+    "collisionRejected": "Vybavení zasahovalo do stěny nebo jiného kusu. Zůstalo na původním místě.",
     "link": "Propojit zónu s vybavením",
     "linkNote": "Zóna se přizpůsobí poloze a rozměrům vybavení. Po smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
     "detach": "Odpojit od vybavení",

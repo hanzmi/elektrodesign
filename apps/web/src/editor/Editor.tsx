@@ -23,6 +23,7 @@ import {
   vertices,
   bbox,
   footprint,
+  equipmentCollisions,
   saveEquipment,
   saveProtection,
   addRoom,
@@ -352,6 +353,10 @@ export function Editor(props: {
 
   const tolMm = SNAP_PX / view.scale;
   const [movingItem, setMovingItem] = useState<Equipment | null>(null);
+  const collision =
+    tool === 'equipment' && movingItem && movingItem.floorId === floorId
+      ? equipmentCollisions(project, movingItem)
+      : null;
   const [equipmentDraft, setEquipmentDraft] = useState<Equipment | null>(null);
   function alignBox(box: Point & Pick<Equipment, 'widthMm' | 'heightMm'>, shift: boolean) {
     return settings.snapping && !shift
@@ -1350,24 +1355,29 @@ export function Editor(props: {
                     ev.cancelBubble = true;
                     useProjectStore.setState({ selectedEquipment: e.id });
                   }}
-                  onDragStart={() => useProjectStore.setState({ selectedEquipment: e.id })}
+                  onDragStart={() =>
+                    useProjectStore.setState({ selectedEquipment: e.id, commandError: null })
+                  }
                   onDragMove={(ev) => {
-                    ev.target.position(
-                      alignBox({ ...e, ...ev.target.position() }, ev.evt.shiftKey),
+                    const pos = alignBox(
+                      { ...e, x: Math.round(ev.target.x()), y: Math.round(ev.target.y()) },
+                      ev.evt.shiftKey,
                     );
-                    setMovingItem({ ...e, ...ev.target.position() });
+                    ev.target.position(pos);
+                    setMovingItem({ ...e, ...pos });
                   }}
                   onDragEnd={(ev) => {
                     setMovingItem(null);
                     ev.cancelBubble = true;
-                    useProjectStore.setState({ selectedEquipment: e.id });
-                    dispatch(
-                      saveEquipment({
-                        ...e,
-                        x: Math.round(ev.target.x()),
-                        y: Math.round(ev.target.y()),
-                      }),
-                    );
+                    const next = { ...e, ...ev.target.position() };
+                    if (equipmentCollisions(project, next).blocked) {
+                      ev.target.position({ x: e.x, y: e.y });
+                      setCommandError(t('equipment.collisionRejected'));
+                      return;
+                    }
+                    dispatch(saveEquipment(next));
+                    if (useProjectStore.getState().commandError)
+                      ev.target.position({ x: e.x, y: e.y });
                   }}
                 >
                   <Rect width={e.widthMm} height={e.heightMm} fill="transparent" />
@@ -2112,6 +2122,42 @@ export function Editor(props: {
                   px={px}
                 />
               )}
+            {movingItem && collision?.blocked && (
+              <Group listening={false}>
+                {collision.walls.map((wall) => (
+                  <Line
+                    key={wall.id}
+                    closed
+                    points={wall.points}
+                    fill="#f9731677"
+                    stroke="#c2410c"
+                    strokeWidth={px(2)}
+                  />
+                ))}
+                {collision.equipment.map((other) => (
+                  <Rect
+                    key={other.id}
+                    x={other.x}
+                    y={other.y}
+                    width={other.widthMm}
+                    height={other.heightMm}
+                    stroke="#c2410c"
+                    fill="#f9731666"
+                    strokeWidth={px(2)}
+                  />
+                ))}
+                <Rect
+                  x={movingItem.x}
+                  y={movingItem.y}
+                  width={movingItem.widthMm}
+                  height={movingItem.heightMm}
+                  fill="#dc262633"
+                  stroke="#b91c1c"
+                  strokeWidth={px(3)}
+                  dash={[px(7), px(3)]}
+                />
+              </Group>
+            )}
             {/* značka přichycení jen při kreslení */}
             {((tool === 'wall' && wallDrawing) || tool === 'room') &&
               cursor &&
@@ -2250,6 +2296,17 @@ export function Editor(props: {
         <div className="pick-banner" data-testid="pick-banner">
           {t(pick.mode === 'connect' ? 'link.pickConnect' : 'link.pickControl')}
           <button onClick={() => setPick(null)}>{t('link.cancel')}</button>
+        </div>
+      )}
+      {collision?.blocked && (
+        <div role="status" data-testid="equipment-collision" className="equipment-collision">
+          {t('equipment.collision')}{' '}
+          {Array.from(
+            new Set([
+              ...(collision.walls.length ? [t('tool.wall')] : []),
+              ...collision.equipment.map((e) => t('equipment.' + e.kind)),
+            ]),
+          ).join(', ')}
         </div>
       )}
       <div className="editor-status" data-testid="plan-stats">

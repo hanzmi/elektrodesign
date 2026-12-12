@@ -4,6 +4,7 @@ import {
   defineCommand,
   type Equipment,
   type EquipmentType,
+  type Project,
   type Id,
   type Point,
 } from '@ed/core';
@@ -119,4 +120,57 @@ export function equipmentClearances(
     [bottomX, y + h, bottomX, bottom],
   ] as const;
   return { left, right, top, bottom, spans };
+}
+
+/** Průnik půdorysů. Pouhý dotyk hran je povolený i u šikmé stěny. */
+export function equipmentCollisions(project: Project, item: Equipment) {
+  const { x, y, widthMm: w, heightMm: h } = item;
+  const equipment = Object.values(project.equipment).filter(
+    (e) =>
+      e.id !== item.id &&
+      e.floorId === item.floorId &&
+      e.x < x + w &&
+      e.x + e.widthMm > x &&
+      e.y < y + h &&
+      e.y + e.heightMm > y,
+  );
+  const walls = [];
+  for (const wall of Object.values(project.walls)) {
+    if (wall.floorId !== item.floorId) continue;
+    const a = project.wallNodes[wall.startNode],
+      b = project.wallNodes[wall.endNode];
+    if (!a || !b) continue;
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      len = Math.hypot(dx, dy);
+    if (!len) continue;
+    const u = dx / len,
+      v = dy / len,
+      r = wall.thicknessMm / 2;
+    const cx = x + w / 2 - (a.x + b.x) / 2,
+      cy = y + h / 2 - (a.y + b.y) / 2;
+    // Test oddělujících os obou obdélníků, s tolerancí pro chyby zaokrouhlení.
+    const eps = 1e-7;
+    if (
+      Math.abs(cx) + eps >= w / 2 + Math.abs(dx) / 2 + Math.abs(v) * r ||
+      Math.abs(cy) + eps >= h / 2 + Math.abs(dy) / 2 + Math.abs(u) * r ||
+      Math.abs(cx * u + cy * v) + eps >= len / 2 + (w * Math.abs(u) + h * Math.abs(v)) / 2 ||
+      Math.abs(cy * u - cx * v) + eps >= r + (w * Math.abs(v) + h * Math.abs(u)) / 2
+    )
+      continue;
+    walls.push({
+      id: wall.id,
+      points: [
+        a.x - v * r,
+        a.y + u * r,
+        b.x - v * r,
+        b.y + u * r,
+        b.x + v * r,
+        b.y - u * r,
+        a.x + v * r,
+        a.y - u * r,
+      ],
+    });
+  }
+  return { equipment, walls, blocked: equipment.length + walls.length > 0 };
 }
