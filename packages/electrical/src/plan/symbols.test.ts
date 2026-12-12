@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import {
+  SYMBOL_IDS,
+  isRecessed,
+  shapesBounds,
+  symbolDepthMm,
+  symbolOf,
+  symbolShapes,
+} from './symbols';
+
+describe('značky prvků', () => {
+  it('každá značka má geometrii a sahá do místnosti na svou hloubku', () => {
+    for (const id of SYMBOL_IDS) {
+      const shapes = symbolShapes(id, 2.6, false);
+      expect(shapes.length, id).toBeGreaterThan(0);
+      const b = shapesBounds(shapes);
+      if (isRecessed(id)) {
+        expect(b.maxX, id).toBeCloseTo(0, 6);
+        expect(b.minX, id).toBeLessThan(0);
+      } else {
+        expect(b.minX, id).toBeGreaterThanOrEqual(-1e-9);
+        // nejvzdálenější bod značky odpovídá deklarované hloubce (±0,3 U kvůli háčkům a textu)
+        expect(Math.abs(b.maxX - symbolDepthMm(id, 2.6)), id).toBeLessThan(0.3);
+      }
+    }
+  });
+
+  it('velikost škáluje lineárně a vycentrovaná značka je kolem počátku', () => {
+    const a = shapesBounds(symbolShapes('socket', 2.6, false));
+    const b = shapesBounds(symbolShapes('socket', 26, false));
+    expect(b.maxX).toBeCloseTo(a.maxX * 10, 6);
+    const c = shapesBounds(symbolShapes('socket', 26, true));
+    expect(c.minX).toBeCloseTo(-c.maxX, 6);
+  });
+
+  it('značka z katalogu, jinak podle kategorie', () => {
+    expect(symbolOf({ symbol: 'switch6', category: 'switch' })).toBe('switch6');
+    expect(symbolOf({ symbol: 'neznámá', category: 'switch' })).toBe('switch1');
+    expect(symbolOf({ category: 'luminaire' } as never)).toBe('lightOutlet3');
+    expect(symbolOf(null)).toBeNull();
+  });
+});
