@@ -3,7 +3,6 @@ import {
   type Id,
   type LinePhase,
   type PanelDevice,
-  type PanelDeviceKind,
   type NetworkType,
   updateProjectSettings,
 } from '@ed/core';
@@ -27,34 +26,22 @@ import { useTranslation } from 'react-i18next';
 import { type PanelSub, useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { CircuitTableView, PanelSchema, useCircuitRows } from './PanelDiagram';
+import { KIND_COLOR } from './panel-colors';
 
-const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits'];
+const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits', '3d'];
 
 /** Průvodce importem z PDF se načítá líně (pdf.js až při otevření). */
 const PanelImportDialog = lazy(() =>
   import('../import/PanelImportDialog').then((m) => ({ default: m.PanelImportDialog })),
 );
 
+/** 3D pohled (M7c) se načítá líně – three.js až při otevření záložky. */
+const Panel3D = lazy(() => import('./Panel3D').then((m) => ({ default: m.Panel3D })));
+
 /** Měřítko čelního pohledu: px na modul (17,5 mm) a výška řady. */
 const MOD = 36;
 const ROW_H = 120;
 const PAD = 24;
-
-const KIND_COLOR: Partial<Record<PanelDeviceKind, string>> = {
-  rcd: '#dbeafe',
-  rcbo: '#e0e7ff',
-  breaker: '#f1f5f9',
-  mainSwitch: '#fee2e2',
-  spd: '#fef3c7',
-  meter: '#ecfccb',
-  knxPsu: '#dcfce7',
-  knxIp: '#dcfce7',
-  knxActuator: '#dcfce7',
-  knxBinaryInput: '#dcfce7',
-  terminalN: '#e0f2fe',
-  terminalPe: '#d9f99d',
-  terminalBlock: '#f5f5f4',
-};
 
 const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
 
@@ -253,6 +240,16 @@ export function PanelView() {
         </div>
         {sub === 'schema' && (
           <PanelSchema panelId={panel.id} selected={selected} onSelect={setSelected} />
+        )}
+        {sub === '3d' && (
+          <Suspense fallback={<p className="hint">{t('panel3d.loading')}</p>}>
+            <Panel3D
+              panelId={panel.id}
+              selected={selected}
+              onSelect={setSelected}
+              wiring={wiring}
+            />
+          </Suspense>
         )}
         {sub === 'circuits' && (
           <CircuitTableView panelId={panel.id} selected={selected} onSelect={setSelected} />

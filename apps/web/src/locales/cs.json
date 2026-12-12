@@ -681,6 +681,17 @@
     "allFloors": "všechna podlaží",
     "phaseLoad": "Obvody na fázích"
   },
+  "panel3d": {
+    "loading": "Načítám 3D pohled…",
+    "doorOpen": "Otevřená dvířka",
+    "showWires": "Vodiče a svorky",
+    "section": "Řez",
+    "sectionOff": "bez řezu",
+    "resetView": "Výchozí pohled",
+    "canvasLabel": "3D model rozvaděče, přístrojů: {{count}}",
+    "listLabel": "Přístroje ve 3D pohledu",
+    "hint": "Táhnutím otáčíte, pravým tlačítkem posouváte, kolečkem přibližujete. Kliknutím vyberete přístroj, jeho vodiče se zvýrazní. Výška a hloubka přístrojů i rozteč lišt jsou orientační; přístroje se přesouvají v čelním pohledu."
+  },
   "panelView": {
     "none": "V projektu zatím není rozvaděč. Vložte z katalogu prvek Rozvaděč a ve vlastnostech ho vytvořte.",
     "panel": "Rozvaděč",
@@ -743,6 +754,7 @@
     "sub_front": "Čelní pohled",
     "sub_schema": "Schéma",
     "sub_circuits": "Obvody",
+    "sub_3d": "3D",
     "description": "Popis vývodu",
     "breakingKa": "Vypínací schopnost (kA)",
     "feederCable": "Kabel vývodu (podle výkresu)",
