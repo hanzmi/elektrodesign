@@ -1,0 +1,229 @@
+import {
+  type CommandContext,
+  type Id,
+  type Project,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
+import { addOpening, addRoom, addRoutePath, addWalls, placeDevice } from '@ed/geometry';
+import { describe, expect, it } from 'vitest';
+import type { DrawingItem, DrawingText } from '../panel/drawing';
+import { FLOOR_SHEETS, type FloorItemInfo, floorDrawing, floorDrawingFits } from './floor-drawing';
+
+const ITEMS: Record<string, FloorItemInfo> = {
+  // zásuvka bez výšky v katalogu: výchozí výška z nastavení projektu (socket 300)
+  ZAS: { symbol: 'socket', category: 'socket', mounting: 'wall', defaultHeightMm: null },
+  VYP: { symbol: 'switch1', category: 'switch', mounting: 'wall', defaultHeightMm: 1200 },
+  SVT: { symbol: null, category: 'luminaire', mounting: 'ceiling', defaultHeightMm: null },
+  KNX: { symbol: null, category: 'knxSensor', mounting: 'wall', defaultHeightMm: 1200 },
+};
+const itemOf = (code: string) => ITEMS[code] ?? null;
+const tr = (k: string, params?: Record<string, unknown>) =>
+  params ? `${k}${JSON.stringify(params)}` : k;
+const META = { date: '12. 12. 2026' };
+
+/** Byt 4 × 3 m (osy), stěny 150 mm, dveře, okno, místnost, tři prvky a trasa. */
+function setup() {
+  const ids = createSeededIdGenerator(5);
+  const user: CommandContext = { ids, actor: 'user' };
+  let p: Project = createProject({ name: 'Byt' }, ids);
+  p = execute(p, addFloor({ name: '1.NP' }), user).state;
+  const floorId = p.floorOrder[0]!;
+  const run = (cmd: Parameters<typeof execute>[1]) => {
+    p = execute(p, cmd, user).state;
+  };
+  run(
+    addWalls({
+      floorId,
+      points: [
+        { x: 0, y: 0 },
+        { x: 4000, y: 0 },
+        { x: 4000, y: 3000 },
+        { x: 0, y: 3000 },
+      ],
+      closed: true,
+      thicknessMm: 150,
+    }),
+  );
+  const wallAt = (y: number, x: number) =>
+    Object.values(p.walls).find((w) => {
+      const a = p.wallNodes[w.startNode]!;
+      const b = p.wallNodes[w.endNode]!;
+      return a.y === y && b.y === y && Math.min(a.x, b.x) <= x && Math.max(a.x, b.x) >= x;
+    })!.id;
+  const top = wallAt(0, 2000);
+  const bottom = wallAt(3000, 2000);
+  run(
+    addOpening({
+      wallId: bottom,
+      kind: 'door',
+      offsetMm: 1000,
+      widthMm: 800,
+      swing: { hinge: 'start', side: 'left' },
+    }),
+  );
+  run(addOpening({ wallId: top, kind: 'window', offsetMm: 2000, widthMm: 1200 }));
+  run(
+    addRoom({
+      floorId,
+      boundary: { kind: 'auto', seed: { x: 2000, y: 1500 } },
+      number: '101',
+      name: 'Pokoj',
+    }),
+  );
+  const dev = (catalogCode: string, placement: never, heightMm: number | null, id: Id) =>
+    run(
+      placeDevice({
+        id,
+        floorId,
+        catalogCode,
+        placement,
+        mounting: catalogCode === 'SVT' ? 'ceiling' : 'wall',
+        heightMm,
+      }),
+    );
+  const socket = ids.next();
+  const sw = ids.next();
+  const light = ids.next();
+  dev('ZAS', { kind: 'wall', wallId: top, offsetMm: 800, side: 'right' } as never, 300, socket);
+  dev('VYP', { kind: 'wall', wallId: top, offsetMm: 3200, side: 'right' } as never, 1500, sw);
+  dev('SVT', { kind: 'free', x: 2000, y: 1500, rotationDeg: 0 } as never, null, light);
+  run(
+    addRoutePath({
+      floorId,
+      points: [
+        { x: 500, y: 300 },
+        { x: 3500, y: 300 },
+      ],
+      laying: 'ceilingConduit',
+      zMm: 2600,
+    }),
+  );
+  const labels = new Map<Id, string>([
+    [socket, 'RG/FA1.1'],
+    [sw, 'RG/FA2.1'],
+  ]);
+  return { p, floorId, labels };
+}
+
+const texts = (items: readonly DrawingItem[]) =>
+  items.filter((i): i is DrawingText => i.kind === 'text').map((i) => i.text);
+
+describe('výkres podlaží (M8b)', () => {
+  it('list A3 v měřítku 1:50: stěny vyplněné, otvory vyříznuté', () => {
+    const { p, floorId, labels } = setup();
+    const d = floorDrawing(p, floorId, { scale: 50, format: 'A3' }, itemOf, labels, tr, META);
+    expect(d.sheet.width).toBe(FLOOR_SHEETS.A3.width);
+    expect(d.sheet.height).toBe(FLOOR_SHEETS.A3.height);
+    expect(d.fits).toBe(true);
+    const walls = d.sheet.items.filter((i) => i.kind === 'line' && i.stroke === 'wall' && i.fill);
+    // 4 stěny, dveře a okno rozdělí po jedné stěně na dvě části (+ výplně styků v rozích)
+    expect(walls.length).toBeGreaterThanOrEqual(6);
+    // vnější rozměr 4150 mm při 1:50 = 83 mm na papíře
+    const xs = walls.flatMap((w) => (w.kind === 'line' ? w.pts.map((q) => q[0]) : []));
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(83, 1);
+    // dveře: křídlo a oblouk otevírání
+    expect(d.sheet.items.some((i) => i.kind === 'line' && i.stroke === 'hidden')).toBe(true);
+  });
+
+  it('místnost, štítky obvodů a výška jen u výjimky', () => {
+    const { p, floorId, labels } = setup();
+    const d = floorDrawing(p, floorId, { scale: 50, format: 'A3' }, itemOf, labels, tr, META);
+    const t = texts(d.sheet.items);
+    expect(t).toContain('101 Pokoj');
+    expect(t.some((s) => s.startsWith('floorDrawing.area'))).toBe(true);
+    expect(t).toContain('RG/FA1.1');
+    expect(t).toContain('RG/FA2.1');
+    // vypínač ve 1500 (výchozí 1200) → výška u prvku; zásuvka ve výchozí výšce → bez výšky
+    expect(t).toContain('floorDrawing.height{"height":1500}');
+    expect(t).not.toContain('floorDrawing.height{"height":300}');
+  });
+
+  it('legenda jen s použitými značkami a výchozími výškami, trasa a razítko', () => {
+    const { p, floorId, labels } = setup();
+    const d = floorDrawing(p, floorId, { scale: 50, format: 'A3' }, itemOf, labels, tr, META);
+    const t = texts(d.sheet.items);
+    expect(t).toContain('floorDrawing.legend');
+    expect(t).toContain('floorDrawing.symbol.socket');
+    expect(t).toContain('floorDrawing.symbol.switch1');
+    expect(t).toContain('floorDrawing.symbol.lightOutlet3');
+    expect(t).not.toContain('floorDrawing.symbol.socket2');
+    expect(t).not.toContain('catalog.category.knxSensor');
+    expect(t).toContain('floorDrawing.defaultHeight{"height":300}');
+    expect(t).toContain('floorDrawing.route');
+    expect(d.sheet.items.some((i) => i.kind === 'line' && i.stroke === 'route')).toBe(true);
+    expect(t).toContain('Byt');
+    expect(t).toContain('floorDrawing.title{"floor":"1.NP"}');
+    expect(t).toContain('floorDrawing.scale{"scale":50}');
+    expect(t).toContain('panelDrawing.legalNote');
+    expect(t).toContain('panelDrawing.date{"date":"12. 12. 2026"}');
+  });
+
+  it('měřítko 1:100 kreslí poloviční rozměry; značky mají na papíře stejnou velikost', () => {
+    const { p, floorId, labels } = setup();
+    const span = (scale: 50 | 100) => {
+      const d = floorDrawing(p, floorId, { scale, format: 'A3' }, itemOf, labels, tr, META);
+      const xs = d.sheet.items.flatMap((i) =>
+        i.kind === 'line' && i.stroke === 'wall' ? i.pts.map((q) => q[0]) : [],
+      );
+      const sym = d.sheet.items.filter((i) => i.kind === 'line' && i.stroke === 'symbol');
+      return { w: Math.max(...xs) - Math.min(...xs), symbols: sym.length };
+    };
+    const a = span(50);
+    const b = span(100);
+    expect(b.w).toBeCloseTo(a.w / 2, 1);
+    expect(b.symbols).toBe(a.symbols);
+  });
+
+  it('velké podlaží se na A3 v 1:50 nevejde, na A2 v 1:100 ano', () => {
+    const ids = createSeededIdGenerator(9);
+    const user: CommandContext = { ids, actor: 'user' };
+    let p: Project = createProject({ name: 'Hala' }, ids);
+    p = execute(p, addFloor({ name: 'Hala' }), user).state;
+    const floorId = p.floorOrder[0]!;
+    p = execute(
+      p,
+      addWalls({
+        floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 30000, y: 0 },
+          { x: 30000, y: 20000 },
+        ],
+        thicknessMm: 300,
+      }),
+      user,
+    ).state;
+    expect(floorDrawingFits(p, floorId, { scale: 50, format: 'A3' })).toBe(false);
+    expect(floorDrawingFits(p, floorId, { scale: 100, format: 'A2' })).toBe(true);
+    const d = floorDrawing(p, floorId, { scale: 50, format: 'A3' }, itemOf, new Map(), tr, META);
+    expect(d.fits).toBe(false);
+  });
+
+  it('prázdné podlaží: jen rámeček, razítko a měřítko', () => {
+    const ids = createSeededIdGenerator(3);
+    let p: Project = createProject({ name: 'Nový' }, ids);
+    p = execute(p, addFloor({ name: '1.NP' }), { ids, actor: 'user' }).state;
+    const d = floorDrawing(
+      p,
+      p.floorOrder[0]!,
+      { scale: 50, format: 'A3' },
+      itemOf,
+      new Map(),
+      tr,
+      META,
+    );
+    expect(d.fits).toBe(true);
+    expect(d.sheet.items.some((i) => i.kind === 'line' && i.stroke === 'wall')).toBe(false);
+    expect(texts(d.sheet.items)).toContain('panelDrawing.legalNote');
+  });
+
+  it('neznámé podlaží je chyba', () => {
+    const { p, labels } = setup();
+    expect(() =>
+      floorDrawing(p, 'nic' as Id, { scale: 50, format: 'A3' }, itemOf, labels, tr, META),
+    ).toThrow();
+  });
+});

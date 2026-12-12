@@ -15,6 +15,8 @@ export * from './panel/commands';
 export * from './panel/import';
 export * from './panel/circuits';
 export * from './panel/drawing';
+export * from './plan/symbols';
+export * from './plan/floor-drawing';
 export * from './panel/scene3d';
 export * from './findings';
 export * from './circuit-labels';

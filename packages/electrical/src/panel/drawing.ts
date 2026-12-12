@@ -28,12 +28,17 @@ const Y = {
   block: 222,
 } as const;
 
-export type DrawingStroke = 'bus' | 'wire' | 'n' | 'pe' | 'thin' | 'frame';
+export type DrawingStroke =
+  'bus' | 'wire' | 'n' | 'pe' | 'thin' | 'frame' | 'wall' | 'symbol' | 'route' | 'hidden';
 
 export interface DrawingLine {
   kind: 'line';
   pts: [number, number][];
   stroke: DrawingStroke;
+  /** Mnohoúhelník (výkres podlaží, M8b). */
+  closed?: boolean;
+  /** Výplň barvou čáry. */
+  fill?: boolean;
 }
 export interface DrawingCircle {
   kind: 'circle';
@@ -50,6 +55,7 @@ export interface DrawingRect {
   w: number;
   h: number;
   stroke: DrawingStroke;
+  fill?: boolean;
 }
 export interface DrawingText {
   kind: 'text';

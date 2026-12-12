@@ -11,9 +11,24 @@ export * from './vector-style';
  */
 
 export type VectorItem =
-  | { kind: 'line'; pts: [number, number][]; stroke: VectorStroke }
+  /** Lomená čára; `closed` = mnohoúhelník, `fill` = výplň barvou čáry (M8b). */
+  | {
+      kind: 'line';
+      pts: [number, number][];
+      stroke: VectorStroke;
+      closed?: boolean;
+      fill?: boolean;
+    }
   | { kind: 'circle'; x: number; y: number; r: number; stroke: VectorStroke; fill?: boolean }
-  | { kind: 'rect'; x: number; y: number; w: number; h: number; stroke: VectorStroke }
+  | {
+      kind: 'rect';
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      stroke: VectorStroke;
+      fill?: boolean;
+    }
   | {
       kind: 'text';
       x: number;
@@ -46,11 +61,12 @@ function svgItem(i: VectorItem): string {
   const style =
     `stroke="${s.color}" stroke-width="${n(s.width)}"` +
     (s.dash ? ` stroke-dasharray="${s.dash.join(' ')}"` : '');
+  const fill = i.fill ? s.color : 'none';
   if (i.kind === 'line')
-    return `<polyline points="${i.pts.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}" fill="none" ${style}/>`;
+    return `<${i.closed ? 'polygon' : 'polyline'} points="${i.pts.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}" fill="${fill}" stroke-linejoin="round" stroke-linecap="round" ${style}/>`;
   if (i.kind === 'circle')
-    return `<circle cx="${n(i.x)}" cy="${n(i.y)}" r="${n(i.r)}" fill="${i.fill ? s.color : 'none'}" ${style}/>`;
-  return `<rect x="${n(i.x)}" y="${n(i.y)}" width="${n(i.w)}" height="${n(i.h)}" fill="none" ${style}/>`;
+    return `<circle cx="${n(i.x)}" cy="${n(i.y)}" r="${n(i.r)}" fill="${fill}" ${style}/>`;
+  return `<rect x="${n(i.x)}" y="${n(i.y)}" width="${n(i.w)}" height="${n(i.h)}" fill="${fill}" ${style}/>`;
 }
 
 /** Listy pod sebou v jednom SVG (rozměry v mm). */
@@ -115,7 +131,18 @@ function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b
     borderWidth: s.width * PT,
     ...(s.dash ? { borderDashArray: s.dash.map((d) => d * PT) } : {}),
   };
-  if (i.kind === 'line') {
+  if (i.kind === 'line' && (i.closed || i.fill)) {
+    // mnohoúhelník jako cesta SVG (pdf-lib ji převrátí do souřadnic stránky: y nahoru)
+    const d =
+      i.pts.map(([x, y], k) => `${k ? 'L' : 'M'}${n(x * PT)} ${n(y * PT)}`).join(' ') +
+      (i.closed ? ' Z' : '');
+    page.drawSvgPath(d, {
+      x: 0,
+      y: h * PT,
+      ...stroke,
+      ...(i.fill ? { color: color(s.color) } : {}),
+    });
+  } else if (i.kind === 'line') {
     for (let k = 1; k < i.pts.length; k++) {
       const [x1, y1] = i.pts[k - 1]!;
       const [x2, y2] = i.pts[k]!;
@@ -143,6 +170,7 @@ function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b
       width: i.w * PT,
       height: i.h * PT,
       ...stroke,
+      ...(i.fill ? { color: color(s.color) } : {}),
     });
   }
 }

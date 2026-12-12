@@ -1,0 +1,74 @@
+import type { CatalogItem } from '@ed/catalog';
+import type { Id, Project } from '@ed/core';
+import {
+  type FloorDrawing,
+  type FloorDrawingOptions,
+  floorDrawing,
+  floorDrawingFits,
+} from '@ed/electrical';
+import type { TFunction } from 'i18next';
+import { downloadBytes } from '../file';
+import { loadFonts, safe } from './panel-drawing';
+
+/** Volby výkresu v pořadí, v jakém se nabízejí, když se podlaží nevejde (Q47). */
+export const FLOOR_OPTIONS: readonly FloorDrawingOptions[] = [
+  { scale: 50, format: 'A3' },
+  { scale: 50, format: 'A2' },
+  { scale: 100, format: 'A3' },
+  { scale: 100, format: 'A2' },
+];
+
+/** Výkres podlaží s českými texty (klíče `floorDrawing.*`, `panelDrawing.*`, `catalog.category.*`). */
+export function floorDrawingOf(
+  p: Project,
+  floorId: Id,
+  opts: FloorDrawingOptions,
+  byCode: ReadonlyMap<string, CatalogItem>,
+  circuitLabels: ReadonlyMap<Id, string>,
+  t: TFunction,
+  now = new Date(),
+): FloorDrawing {
+  return floorDrawing(
+    p,
+    floorId,
+    opts,
+    (code) => byCode.get(code) ?? null,
+    circuitLabels,
+    (k, params) => t(k, params ?? {}),
+    { date: now.toLocaleDateString('cs-CZ') },
+  );
+}
+
+/** První volba, se kterou se podlaží vejde; jinak ta zadaná. */
+export function fittingOptions(
+  p: Project,
+  floorId: Id,
+  preferred: FloorDrawingOptions,
+): FloorDrawingOptions {
+  if (floorDrawingFits(p, floorId, preferred)) return preferred;
+  return FLOOR_OPTIONS.find((o) => floorDrawingFits(p, floorId, o)) ?? preferred;
+}
+
+export function exportFloorSvg(d: FloorDrawing, fileBase: string, title: string): void {
+  void import('@ed/io/vector').then(({ sheetsToSvg }) =>
+    downloadBytes(
+      new TextEncoder().encode(sheetsToSvg([d.sheet], title)),
+      `${safe(fileBase)}.svg`,
+      'image/svg+xml',
+    ),
+  );
+}
+
+export async function exportFloorPdf(
+  drawings: readonly FloorDrawing[],
+  fileBase: string,
+  title: string,
+): Promise<void> {
+  const [{ sheetsToPdf }, fonts] = await Promise.all([import('@ed/io/vector'), loadFonts()]);
+  const bytes = await sheetsToPdf(
+    drawings.map((d) => d.sheet),
+    fonts,
+    { title, date: new Date() },
+  );
+  downloadBytes(bytes, `${safe(fileBase)}.pdf`, 'application/pdf');
+}
