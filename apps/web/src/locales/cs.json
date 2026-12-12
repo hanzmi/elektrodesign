@@ -1,6 +1,11 @@
 {
   "row": {
     "title": "Řada zásuvek",
+    "fromStart": "Vzdálenost od začátku stěny (mm)",
+    "fromEnd": "Vzdálenost od konce stěny (mm)",
+    "fromPrevious": "Vzdálenost od předchozího prvku (mm)",
+    "fromNext": "Vzdálenost od dalšího prvku (mm)",
+    "invalidMove": "Zkontrolujte rozsah, odstupy a ochranné zóny.",
     "dimension": "Upravit vzdálenost zásuvky č. {{number}} (mm)",
     "invalidGap": "Zkontrolujte odstupy a rozteč.",
     "drag": "Kliknutím na kótu zadáte vzdálenost v mm. Enter potvrdí, Esc zruší. Číslované značky můžete táhnout podél stěny. Změna parametrů zruší ruční posuny.",

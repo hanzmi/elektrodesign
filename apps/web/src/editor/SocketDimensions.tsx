@@ -1,22 +1,34 @@
 import type { Device, Point } from '@ed/core';
-import { distance } from '@ed/geometry';
+import {
+  distance,
+  applies,
+  groupFor,
+  hitsZone,
+  moveDevice,
+  resolveDevice,
+  resolvePlacement,
+} from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { useProjectStore } from '../store';
 
 export function SocketDimensions({
   source,
+  category,
   screen,
 }: {
   source: Device;
+  category: string;
   screen: (p: Point) => Point;
 }) {
   const { t } = useTranslation();
-  const { project, socketPreview, dragSocket } = useProjectStore();
+  const { project, socketPreview, dragSocket, dispatch } = useProjectStore();
   const [edit, setEdit] = useState<{ key: string; value: string; invalid: boolean } | null>(null);
   const pl = source.placement;
   const first = socketPreview[0];
-  if (pl.kind !== 'wall' || !first || !dragSocket) return null;
+  if (pl.kind !== 'wall' || !!first !== !!dragSocket) return null;
+  const point = first?.point ?? resolvePlacement(project, pl);
+  if (!point) return null;
   const wall = project.walls[pl.wallId]!;
   const a = project.wallNodes[wall.startNode]!,
     b = project.wallNodes[wall.endNode]!;
@@ -24,26 +36,76 @@ export function SocketDimensions({
   if (!length) return null;
   const origin = screen(a),
     end = screen(b),
-    face = screen(first.point);
+    face = screen(point);
   const dx = (end.x - origin.x) / length,
     dy = (end.y - origin.y) / length;
   const scale = Math.hypot(dx, dy);
   const sign = (face.y - origin.y) * dx - (face.x - origin.x) * dy >= 0 ? 1 : -1;
-  const base = first.payload.placement;
+  const base = first?.payload.placement ?? pl;
   if (base.kind !== 'wall') return null;
   const pos = (offset: number, h: number) => ({
     x: face.x + dx * (offset - base.offsetMm) - (sign * dy * h) / scale,
     y: face.y + dy * (offset - base.offsetMm) + (sign * dx * h) / scale,
   });
-  const marks = [
-    { x: 0, i: -2 },
-    { x: pl.offsetMm, i: -1 },
-    { x: length, i: -3 },
-    ...socketPreview.map(({ payload }, i) => ({
-      x: payload.placement.kind === 'wall' ? payload.placement.offsetMm : 0,
-      i,
-    })),
-  ].sort((l, r) => l.x - r.x);
+  const neighbors = Object.values(project.devices).flatMap((d) => {
+    const other = d.placement;
+    return d.id !== source.id &&
+      other.kind === 'wall' &&
+      other.wallId === pl.wallId &&
+      other.side === pl.side
+      ? [other.offsetMm]
+      : [];
+  });
+  const leftLimit = Math.max(0, ...neighbors.filter((x) => x < pl.offsetMm));
+  const rightLimit = Math.min(length, ...neighbors.filter((x) => x > pl.offsetMm));
+  const marks = !first
+    ? [
+        { x: leftLimit, i: -2 },
+        { x: pl.offsetMm, i: 0 },
+        { x: rightLimit, i: -3 },
+      ]
+    : [
+        { x: 0, i: -2 },
+        { x: pl.offsetMm, i: -1 },
+        { x: length, i: -3 },
+        ...socketPreview.map(({ payload }, i) => ({
+          x: payload.placement.kind === 'wall' ? payload.placement.offsetMm : 0,
+          i,
+        })),
+      ].sort((l, r) => l.x - r.x);
+  function applyOffset(index: number, offsetMm: number) {
+    if (dragSocket) return Number.isFinite(dragSocket(index, offsetMm, length, true));
+    if (pl.kind !== 'wall' || offsetMm <= leftLimit || offsetMm >= rightLimit) return false;
+    if (Math.abs(offsetMm - pl.offsetMm) < 1e-6) return true;
+    const placement = { ...pl, offsetMm };
+    const next = resolvePlacement(project, placement);
+    if (!next) return false;
+    if (
+      Object.values(project.openings).some(
+        (o) => o.wallId === pl.wallId && Math.abs(o.offsetMm - offsetMm) < o.widthMm / 2 + 100,
+      )
+    )
+      return false;
+    if (
+      Object.values(project.protectionZones).some(
+        (z) =>
+          z.floorId === source.floorId &&
+          applies(z, groupFor(category)) &&
+          hitsZone(z, next, next, source.heightMm),
+      )
+    )
+      return false;
+    if (
+      Object.values(project.devices).some((d) => {
+        if (d.id === source.id || d.floorId !== source.floorId) return false;
+        const pose = resolveDevice(project, d)?.pose;
+        return pose && distance(pose, next) < 200 - 1e-6;
+      })
+    )
+      return false;
+    dispatch(moveDevice({ id: source.id, placement }));
+    return true;
+  }
   const labels: Point[] = [];
   return (
     <div className="socket-dims">
@@ -56,7 +118,8 @@ export function SocketDimensions({
         const gap = right.x - left.x;
         const key = left.i + '/' + right.i;
         const mid = (left.x + right.x) / 2;
-        let height = 38;
+        const towardTools = (face.y > 100 ? -1 : 1) * sign * dx > 0;
+        let height = !first && towardTools ? 118 : 38;
         let center = pos(mid, height);
         while (labels.some((p) => Math.abs(p.x - center.x) < 70 && Math.abs(p.y - center.y) < 25)) {
           height += 28;
@@ -68,7 +131,17 @@ export function SocketDimensions({
         const start = pos(left.x, 14),
           finish = pos(right.x, 14);
         const style = { left: center.x, top: center.y };
-        const label = t('row.dimension', { number: target.i + 1 });
+        const label = first
+          ? t('row.dimension', { number: target.i + 1 })
+          : t(
+              direction === 1
+                ? leftLimit === 0
+                  ? 'row.fromStart'
+                  : 'row.fromPrevious'
+                : rightLimit === length
+                  ? 'row.fromEnd'
+                  : 'row.fromNext',
+            );
         const value = Number(gap.toFixed(2));
         return (
           <div key={key}>
@@ -100,7 +173,7 @@ export function SocketDimensions({
                     !edit.value.trim() ||
                     !Number.isFinite(mm) ||
                     mm < 0 ||
-                    !Number.isFinite(dragSocket(target.i, offset, length, true))
+                    !applyOffset(target.i, offset)
                   ) {
                     setEdit({ ...edit, invalid: true });
                     return;
@@ -121,7 +194,7 @@ export function SocketDimensions({
             )}
             {edit?.key === key && edit.invalid && (
               <span role="alert" style={{ ...style, top: center.y + 26 }}>
-                {t('row.invalidGap')}
+                {t(first ? 'row.invalidGap' : 'row.invalidMove')}
               </span>
             )}
           </div>

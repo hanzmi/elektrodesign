@@ -2488,9 +2488,10 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
-      {single && socketPreview.length > 0 && (
+      {single && selectable && !pick && (
         <SocketDimensions
-          key={single.device.id}
+          key={single.device.id + (socketPreview.length ? 'preview' : 'existing')}
+          category={single.item?.category ?? 'other'}
           source={single.device}
           screen={(point) => {
             const w = localToWorld(point, placement);

@@ -360,3 +360,32 @@ test('kóty řady upraví rozteč, odmítnou překrytí a dovolí zrušit změnu
   await clickMm(page, 2750, 100);
   await expect(page.getByTestId('device-height')).toBeVisible();
 });
+
+test('kóta posune vybraný vypínač vůči zásuvce a Ctrl+Z vrátí jeho polohu', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await pickItem(page, 'GEN-SP-1');
+  await clickMm(page, 2500, 300);
+  await selectMode(page);
+  await clickMm(page, 2500, 200);
+  const dims = page.locator('.socket-dims');
+  const input = dims.getByRole('textbox');
+  const labels = dims.getByRole('button');
+  await expect(labels).toHaveText(['1500 mm', '1500 mm']);
+  await labels.first().click();
+  await input.fill('80');
+  await input.press('Enter');
+  await expect(dims.getByRole('alert')).toBeVisible();
+  await input.fill('1250');
+  await input.press('Enter');
+  await expect(labels).toHaveText(['1250 mm', '1750 mm']);
+  await page.keyboard.press('Control+z');
+  await expect(labels).toHaveText(['1500 mm', '1500 mm']);
+  await clickMm(page, 1000, 200);
+  await labels.first().click();
+  await input.fill('800');
+  await input.press('Enter');
+  await expect(labels).toHaveText(['800 mm', '1700 mm']);
+});
