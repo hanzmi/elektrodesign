@@ -2830,3 +2830,102 @@ button.linklike.ctl {
   margin-top: 3px;
   font-weight: 400;
 }
+.equipment-collision {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px solid #ea580c;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 5;
+}
+.equipment-layout {
+  margin: 12px 0;
+  padding: 8px;
+  min-width: 0;
+  border: 1px solid #d5e0eb;
+  border-radius: 8px;
+}
+.equipment-layout legend {
+  font-weight: 600;
+  font-size: 13px;
+}
+.equipment-layout > div {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 1fr;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.app .equipment-layout button {
+  cursor: pointer;
+  background: white;
+  border: 1px solid #ccd6e2;
+  border-radius: 5px;
+  font-size: 12px;
+  padding: 5px 2px;
+  white-space: normal;
+  height: auto;
+}
+.app .equipment-layout button:last-child {
+  grid-column: 1/-1;
+}
+.app .equipment-layout button:hover:not(:disabled) {
+  background: #e6f2fe;
+  border-color: #0967ae;
+}
+.app .equipment-layout button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.equipment-tools {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 1px;
+  padding: 4px;
+  background: white;
+  border: 1px solid #cbd9e4;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px #16355a26;
+  max-width: calc(100% - 10px);
+  max-height: calc(100% - 10px);
+  overflow: auto;
+}
+.equipment-tools.context {
+  flex-direction: column;
+  width: 215px;
+}
+.app .equipment-tools button {
+  border: 0;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-width: 34px;
+  color: #23455f;
+  cursor: pointer;
+  border-radius: 6px;
+  gap: 8px;
+  font-size: 13px;
+}
+.app .equipment-tools.context button {
+  justify-content: flex-start;
+  padding: 0 9px;
+}
+.app .equipment-tools button:last-child {
+  color: #b42318;
+}
+.app .equipment-tools button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.app .equipment-tools button:hover:not(:disabled) {
+  background: #e5f3ff;
+}

@@ -1,3 +1,4 @@
+import { equipmentClearances } from '@ed/geometry';
 import type { Equipment, Point, Project, Id } from '@ed/core';
 import { Circle, Group, Line, Text } from 'react-konva';
 import { useRef } from 'react';
@@ -28,6 +29,8 @@ export function alignEdges(
     }
   }
   return {
+    lockX: Math.abs(dx) <= tolerance,
+    lockY: Math.abs(dy) <= tolerance,
     x: x + (Math.abs(dx) <= tolerance ? dx : 0),
     y: y + (Math.abs(dy) <= tolerance ? dy : 0),
   };
@@ -137,63 +140,73 @@ export function EquipmentHandles({
 }
 
 export function Clearances({
+  edit,
   item,
   project,
   px,
 }: {
   item: Equipment;
   project: Project;
+  edit: (at: Point, length: number, apply: (v: number) => Equipment | null) => void;
   px: (n: number) => number;
 }) {
   const { x, y, widthMm: w, heightMm: h } = item;
-  const cx = x + w / 2,
-    cy = y + h / 2;
-  let left = -Infinity,
-    right = Infinity,
-    top = -Infinity,
-    bottom = Infinity;
-  for (const wall of Object.values(project.walls)) {
-    if (wall.floorId !== item.floorId) continue;
-    const a = project.wallNodes[wall.startNode],
-      b = project.wallNodes[wall.endNode];
-    if (!a || !b) continue;
-    const r = wall.thicknessMm / 2;
-    if (a.x === b.x && cy >= Math.min(a.y, b.y) && cy <= Math.max(a.y, b.y)) {
-      if (a.x + r <= x) left = Math.max(left, a.x + r);
-      if (a.x - r >= x + w) right = Math.min(right, a.x - r);
-    }
-    if (a.y === b.y && cx >= Math.min(a.x, b.x) && cx <= Math.max(a.x, b.x)) {
-      if (a.y + r <= y) top = Math.max(top, a.y + r);
-      if (a.y - r >= y + h) bottom = Math.min(bottom, a.y - r);
-    }
-  }
-  const spans = [
-    [left, cy, x, cy],
-    [x + w, cy, right, cy],
-    [cx, top, cx, y],
-    [cx, y + h, cx, bottom],
-  ] as const;
+  const { left, right, top, bottom, spans } = equipmentClearances(
+    item,
+    Object.values(project.walls).flatMap((wall) => {
+      if (wall.floorId !== item.floorId) return [];
+      const a = project.wallNodes[wall.startNode],
+        b = project.wallNodes[wall.endNode];
+      return a && b ? [{ a, b, thicknessMm: wall.thicknessMm }] : [];
+    }),
+  );
   return (
-    <Group listening={false}>
+    <Group listening={!item.locked}>
       {spans.map(([a, b, c, d], i) => {
         const length = c - a + d - b;
         if (!Number.isFinite(length)) return null;
         const color = '#07588c';
+        const at =
+          i < 2 ? { x: a + length / 2, y: b - px(11) } : { x: a + px(52), y: b + length / 2 };
+        const reposition = (v: number) => {
+          if (!Number.isFinite(v) || v < 0) return null;
+          const nx = i === 0 ? left + v : i === 1 ? right - w - v : x;
+          const ny = i === 2 ? top + v : i === 3 ? bottom - h - v : y;
+          if (nx < left || nx + w > right || ny < top || ny + h > bottom) return null;
+          return { ...item, x: nx, y: ny };
+        };
+
         return (
           <Group key={i} x={a} y={b} rotation={i < 2 ? 0 : 90}>
             <Line
+              listening={false}
               points={[0, 0, length, 0]}
               stroke={color}
               strokeWidth={px(1)}
               dash={[px(4), px(3)]}
             />
             {[0, length].map((v, j) => (
-              <Line key={j} points={[v, -px(4), v, px(4)]} stroke={color} strokeWidth={px(1.5)} />
+              <Line
+                listening={false}
+                key={j}
+                points={[v, -px(4), v, px(4)]}
+                stroke={color}
+                strokeWidth={px(1.5)}
+              />
             ))}
             <Text
+              onClick={(ev) => {
+                ev.cancelBubble = true;
+                edit(at, length, reposition);
+              }}
+              onTap={(ev) => {
+                ev.cancelBubble = true;
+                edit(at, length, reposition);
+              }}
+              textDecoration={item.locked ? '' : 'underline'}
               rotation={i < 2 ? 0 : -90}
               x={length / 2 - px(i < 2 ? 38 : 6)}
-              y={-px(i < 2 ? 17 : 90)}
+              y={-px(i < 2 ? 17 : 14)}
               width={px(76)}
               text={Math.round(length) + ' mm'}
               align="center"

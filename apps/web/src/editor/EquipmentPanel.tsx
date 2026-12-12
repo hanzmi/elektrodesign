@@ -1,8 +1,16 @@
+import { equipmentAction, rotateItem } from './equipmentActions';
 import { Thumbnail } from './Furniture';
 import { EQUIPMENT_TYPES, type Equipment } from '@ed/core';
-import { equipmentZone, removeEquipment, saveEquipment, equipmentSizes } from '@ed/geometry';
+import {
+  arrangeEquipment,
+  type EquipmentLayout,
+  equipmentZone,
+  removeEquipment,
+  saveEquipment,
+  equipmentSizes,
+} from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useProjectStore } from '../store';
 import { NumberField } from './fields';
 
@@ -28,22 +36,7 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
       <button onClick={() => requestFocus([e, { x: e.x + e.widthMm, y: e.y + e.heightMm }])}>
         {t('protect.show')}
       </button>
-      <button
-        onClick={() =>
-          dispatch(
-            saveEquipment({
-              ...e,
-              turns: ((e.turns ?? 0) + 1) % 4,
-              x: e.x + (e.widthMm - e.heightMm) / 2,
-              y: e.y + (e.heightMm - e.widthMm) / 2,
-              widthMm: e.heightMm,
-              heightMm: e.widthMm,
-            }),
-          )
-        }
-      >
-        {t('equipment.rotate')}
-      </button>
+      <button onClick={() => rotateItem(e)}>{t('equipment.rotate')}</button>
       <button onClick={() => dispatch(removeEquipment({ id: e.id }))}>{t('action.delete')}</button>
       <NumberField
         label={t('equipment.gap')}
@@ -73,15 +66,114 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
 }
 export function EquipmentPanel() {
   const { t } = useTranslation();
-  const { project, floorId, equipmentKind, setEquipmentKind, selectedEquipment } =
-    useProjectStore();
+  const { project, floorId, equipmentKind, equipmentIds, equipmentClipboard } = useProjectStore();
+  const selectedEquipment = equipmentIds[0];
+  useEffect(() => {
+    function handle(ev: KeyboardEvent) {
+      if (
+        !(ev.ctrlKey || ev.metaKey) ||
+        ev.shiftKey ||
+        ev.altKey ||
+        ev.repeat ||
+        ev.defaultPrevented
+      )
+        return;
+      if ((ev.target as HTMLElement | null)?.closest('input,textarea,select,[contenteditable]'))
+        return;
+      const key = ev.key.toLowerCase();
+      if (
+        !['c', 'v', 'd'].includes(key) ||
+        (key === 'v' ? !equipmentClipboard : !equipmentIds.length)
+      )
+        return;
+      ev.preventDefault();
+      equipmentAction(key);
+    }
+    window.addEventListener('keydown', handle);
+    return () => window.removeEventListener('keydown', handle);
+  });
+  const actions = (
+    <>
+      <p>{t('equipment.multiHint')}</p>
+      <div className="equipment-actions">
+        <button disabled={!equipmentIds.length} onClick={() => equipmentAction('c')}>
+          {t('equipment.copy')}
+        </button>
+        <button disabled={!equipmentClipboard} onClick={() => equipmentAction('v')}>
+          {t('equipment.paste')}
+          {equipmentClipboard ? ' (' + equipmentClipboard.items.length + ')' : ''}
+        </button>
+        <button disabled={!equipmentIds.length} onClick={() => equipmentAction('d')}>
+          {t('equipment.duplicate')}
+        </button>
+      </div>
+    </>
+  );
+  function arrange(axis: 'x' | 'y', mode: EquipmentLayout) {
+    const next = arrangeEquipment(project, equipmentIds, axis, mode);
+    if (!next) {
+      useProjectStore.setState({ commandError: t('equipment.layoutError') });
+      return;
+    }
+    useProjectStore.setState({ commandError: null });
+    if (next.length)
+      useProjectStore.getState().batch(
+        next.map((item) => saveEquipment(item)),
+        t('equipment.arrange'),
+      );
+  }
+  if (equipmentIds.length > 1)
+    return (
+      <section className="furnish">
+        <strong data-testid="equipment-count">
+          {t('equipment.count', { count: equipmentIds.length })}
+        </strong>
+        <fieldset className="equipment-layout">
+          <legend>{t('equipment.arrange')}</legend>
+          {(['x', 'y'] as const).map((axis) => (
+            <div key={axis}>
+              {(['start', 'center', 'end', 'space'] as const).map((mode) => (
+                <button
+                  type="button"
+                  key={mode}
+                  disabled={mode === 'space' && equipmentIds.length < 3}
+                  onClick={() => arrange(axis, mode)}
+                >
+                  {t('equipment.' + axis + '_' + mode)}
+                </button>
+              ))}
+            </div>
+          ))}
+          {equipmentIds.length < 3 && <small>{t('equipment.spaceHint')}</small>}
+        </fieldset>
+        {actions}
+        <ul>
+          {equipmentIds.map((id) => (
+            <li key={id}>
+              {t('equipment.' + project.equipment[id]!.kind)} · {project.equipment[id]!.widthMm} ×{' '}
+              {project.equipment[id]!.heightMm} mm
+            </li>
+          ))}
+        </ul>
+        <button
+          className="room-trigger"
+          onClick={() => useProjectStore.setState({ equipmentIds: [], placingEquipment: false })}
+        >
+          {t('equipment.catalog')}
+        </button>
+      </section>
+    );
   const selected = selectedEquipment ? project.equipment[selectedEquipment] : undefined;
   if (selected && selected.floorId === floorId)
     return (
       <section className="furnish">
-        <button className="room-trigger" onClick={() => setEquipmentKind(selected.kind)}>
+        <button
+          className="room-trigger"
+          onClick={() => useProjectStore.setState({ equipmentIds: [], placingEquipment: false })}
+        >
           ← {t('equipment.catalog')}
         </button>
+        {actions}
         <Thumbnail kind={selected.kind} />
         <p>{t('equipment.handles')}</p>
         <Item key={selected.id} e={selected} active />
@@ -94,6 +186,7 @@ export function EquipmentPanel() {
         {t('equipment.' + equipmentKind)} · {equipmentSizes[equipmentKind].join(' × ')} mm
       </strong>
       <p>{t('equipment.hint')}</p>
+      {actions}
       {Object.values(project.equipment)
         .filter((e) => e.floorId === floorId)
         .reverse()
@@ -106,7 +199,7 @@ export function EquipmentPanel() {
 
 export function EquipmentCatalog() {
   const { t } = useTranslation();
-  const { equipmentKind, setEquipmentKind } = useProjectStore();
+  const { equipmentKind, setEquipmentKind, placingEquipment } = useProjectStore();
   const [category, setCategory] = useState('all');
   const categories = {
     all: EQUIPMENT_TYPES,
@@ -131,7 +224,7 @@ export function EquipmentCatalog() {
           <button
             key={k}
             data-testid={'equip-' + k}
-            aria-pressed={equipmentKind === k}
+            aria-pressed={placingEquipment && equipmentKind === k}
             onClick={() => setEquipmentKind(k)}
           >
             <Thumbnail kind={k} />

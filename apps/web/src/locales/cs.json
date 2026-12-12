@@ -1,4 +1,9 @@
 {
+  "deviceTools": {
+    "repeat": "Vložit stejný typ",
+    "hide": "Skrýt připojení",
+    "hint": "Klikněte na místo pro nový prvek bez zapojení. Esc zruší vložení."
+  },
   "protect": {
     "name": "Název zóny",
     "x": "X (mm)",
@@ -1201,11 +1206,31 @@
     "kindCol": "Druh"
   },
   "equipment": {
+    "arrange": "Zarovnat a rozmístit",
+    "x_start": "Vlevo",
+    "x_center": "Na svislou osu",
+    "x_end": "Vpravo",
+    "y_start": "Nahoru",
+    "y_center": "Na vodorovnou osu",
+    "y_end": "Dolů",
+    "x_space": "Stejné mezery vodorovně",
+    "y_space": "Stejné mezery svisle",
+    "spaceHint": "Pro stejné mezery vyberte alespoň tři kusy.",
+    "layoutError": "Pro toto uspořádání není dost místa. Zvětšete rozestupy nebo změňte výběr.",
+    "moveGroup": "Přesun vybavení",
+    "count": "Vybráno {{count}} kusů",
+    "multiHint": "Tažením z volné plochy vyberete celé kusy uvnitř obdélníku. Ctrl + klik na vybavení přidá nebo odebere kus z výběru. Přetažením přesunete celý výběr. Delete smaže výběr a ponechá ochranné zóny na místě. Kopie zahrnuje propojené zóny.",
+    "copy": "Kopírovat · Ctrl+C",
+    "paste": "Vložit · Ctrl+V",
+    "duplicate": "Duplikovat · Ctrl+D",
+    "collision": "Kolize při přesunu – překážka",
+    "collisionRejected": "Vybavení zasahovalo do stěny nebo jiného kusu. Zůstalo na původním místě.",
     "link": "Propojit zónu s vybavením",
     "linkNote": "Zóna se přizpůsobí poloze a rozměrům vybavení. Po smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
     "detach": "Odpojit od vybavení",
     "linked": "Propojeno s vybavením",
-    "handles": "Tažením za roh změníte velikost. Modrým kolečkem otočíte po 90°. Při přesunu podržte Shift pro vypnutí přichycení ke stěně.",
+    "invalidDistance": "Zadejte nezáporný odstup, který se vejde mezi stěny.",
+    "handles": "Kliknutím na podtrženou kótu upravíte odstup od stěny v mm. Tažením za roh změníte velikost. Modrým kolečkem otočíte po 90°. Fialové čáry při přesunu ukazují zarovnání hran nebo středů vybavení. Přichycení vypnete podržením Shift.",
     "catalog": "Zpět do katalogu",
     "all": "Vše",
     "bathroom": "Koupelna",
@@ -1223,6 +1248,6 @@
     "gap": "Odstup po všech stranách (mm)",
     "note": "Zóna je samostatná. Při přesunu nebo smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
     "zone": "Vytvořit ochrannou zónu",
-    "hint": "Kliknutím do výkresu umístíte střed. Přetažením vybavení přesunete. Kliknutím na vybavení otevřete jeho vlastnosti."
+    "hint": "Vyberte typ v katalogu a kliknutím vložte jeden kus. Další kus stejného typu vložíte jen přes Ctrl + klik na volné místo."
   }
 }
