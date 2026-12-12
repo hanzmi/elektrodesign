@@ -191,3 +191,16 @@ test('vybavení lze otočit a převést na samostatnou ochrannou zónu', async (
   await page.keyboard.press('Control+z');
   await expect(zone).toHaveCount(0);
 });
+
+test('výběr vybavení v plánu otevře vlastnosti bez přidání kopie', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByRole('button', { name: 'Pokoj', exact: true }).click();
+  await expect(page.getByTestId('equip-bath')).toHaveCount(0);
+  await page.getByTestId('equip-bed').click();
+  await clickMm(page, 2000, 1500);
+  await clickMm(page, 2000, 1500);
+  await page.getByRole('button', { name: /Zpět do katalogu/ }).click();
+  await expect(page.getByTestId('equipment-item')).toHaveCount(1);
+});

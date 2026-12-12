@@ -1,3 +1,4 @@
+import { EquipmentCatalog } from './editor/EquipmentPanel';
 import { type Id, type Point, renameProject } from '@ed/core';
 import {
   removeDevice,
@@ -314,7 +315,13 @@ export function App() {
         <div className="workspace">
           {!hasRibbonGallery(tool) && mainView === 'plan' && (
             <aside className="sidebar">
-              {hasToolCatalog(tool) ? <ToolCatalog /> : <CatalogPanel />}
+              {tool === 'equipment' ? (
+                <EquipmentCatalog />
+              ) : hasToolCatalog(tool) ? (
+                <ToolCatalog />
+              ) : (
+                <CatalogPanel />
+              )}
               <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
             </aside>
           )}

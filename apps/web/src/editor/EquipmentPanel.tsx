@@ -70,14 +70,7 @@ export function EquipmentPanel() {
   const { t } = useTranslation();
   const { project, floorId, equipmentKind, setEquipmentKind, selectedEquipment } =
     useProjectStore();
-  const [category, setCategory] = useState('all');
   const selected = selectedEquipment ? project.equipment[selectedEquipment] : undefined;
-  const categories = {
-    all: EQUIPMENT_TYPES,
-    bathroom: ['bath', 'basin', 'shower'],
-    living: ['bed', 'sofa', 'cabinet'],
-    dining: ['kitchen', 'table'],
-  };
   if (selected && selected.floorId === floorId)
     return (
       <section className="furnish">
@@ -90,6 +83,34 @@ export function EquipmentPanel() {
     );
   return (
     <section className="furnish">
+      <Thumbnail kind={equipmentKind} />
+      <strong>
+        {t('equipment.' + equipmentKind)} · {equipmentSizes[equipmentKind].join(' × ')} mm
+      </strong>
+      <p>{t('equipment.hint')}</p>
+      {Object.values(project.equipment)
+        .filter((e) => e.floorId === floorId)
+        .reverse()
+        .map((e) => (
+          <Item key={e.id} e={e} />
+        ))}
+    </section>
+  );
+}
+
+export function EquipmentCatalog() {
+  const { t } = useTranslation();
+  const { equipmentKind, setEquipmentKind } = useProjectStore();
+  const [category, setCategory] = useState('all');
+  const categories = {
+    all: EQUIPMENT_TYPES,
+    bathroom: ['bath', 'basin', 'shower'],
+    living: ['bed', 'sofa', 'cabinet'],
+    dining: ['kitchen', 'table'],
+  };
+  return (
+    <section className="furnish">
+      <strong>{t('tool.equipment')}</strong>{' '}
       <nav>
         {Object.keys(categories).map((c) => (
           <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>
@@ -109,17 +130,10 @@ export function EquipmentPanel() {
           >
             <Thumbnail kind={k} />
             {t('equipment.' + k)}
-            <small>{equipmentSizes[k].join(' × ')}</small>
+            <small>{equipmentSizes[k].join(' × ')} mm</small>
           </button>
         ))}
       </div>
-      <p>{t('equipment.hint')}</p>
-      {Object.values(project.equipment)
-        .filter((e) => e.floorId === floorId)
-        .reverse()
-        .map((e) => (
-          <Item key={e.id} e={e} />
-        ))}
     </section>
   );
 }
