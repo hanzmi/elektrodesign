@@ -1,3 +1,4 @@
+import { DeviceGroup } from './DeviceGroup';
 import { SocketRow } from './SocketRow';
 import { framePitchMm } from '@ed/catalog';
 import { INSTALL_MODES, type Id, type InstallMode } from '@ed/core';
@@ -220,6 +221,7 @@ export function MultiDeviceProperties() {
   };
   return (
     <Panel title={t('device.multi', { count: multi.length })} testId="multi">
+      <DeviceGroup key={multi.join(',')} />
       <button
         data-testid="frame-horizontal"
         disabled={multi.length < 2}

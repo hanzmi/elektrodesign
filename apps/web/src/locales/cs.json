@@ -1,4 +1,25 @@
 {
+  "bulk": {
+    "title": "Hromadné úpravy",
+    "heightLabel": "Společná montážní výška (mm)",
+    "height": "Nastavit výšku všem",
+    "hint": "Ostatní prvky se zarovnají podle prvního vybraného prvku v půdorysu.",
+    "alignX": "Zarovnat svisle",
+    "alignY": "Zarovnat vodorovně",
+    "spreadX": "Rozložit vodorovně",
+    "spreadY": "Rozložit svisle",
+    "spreadWall": "Rozložit rovnoměrně po stěně",
+    "fixed": "Krajní prvky zůstanou na místě.",
+    "selection": "Vyberte samostatné odemčené prvky na jednom podlaží bez vazby na otvor.",
+    "invalidHeight": "Výška musí být kladná a vejít se pod strop i na každou stěnu.",
+    "axis": "Polohu nelze nastavit bez opuštění stěny.",
+    "count": "Vyberte alespoň tři prvky.",
+    "wall": "Vyberte prvky na stejném líci stěny.",
+    "opening": "Prvek by zasáhl do otvoru nebo jeho okolí.",
+    "zone": "Prvek by zasáhl do ochranné zóny.",
+    "occupied": "Rozestup prvků by byl menší než 200 mm.",
+    "unchanged": "Výběr už odpovídá zadání."
+  },
   "row": {
     "title": "Řada zásuvek",
     "moveSide": "Posunout stranu",

@@ -485,3 +485,29 @@ test('svislá kóta rozliší horní a dolní prvek i při opačném směru stě
   ).toBeLessThan(8);
   await expect(dims.getByText('1100 mm', { exact: true })).toBeVisible();
 });
+
+test('hromadné rozložení a společná výška zásuvek zachovají krajní prvky', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  for (const x of [600, 1300, 3400]) await clickMm(page, x, 300);
+  await selectMode(page);
+  await clickMm(page, 600, 200);
+  await page.keyboard.down('Shift');
+  await clickMm(page, 1300, 200);
+  await clickMm(page, 3400, 200);
+  await page.keyboard.up('Shift');
+  const panel = page.getByTestId('multi');
+  await panel.getByRole('button', { name: 'Rozložit rovnoměrně po stěně' }).click();
+  await panel.getByLabel('Společná montážní výška').fill('650');
+  await panel.getByRole('button', { name: 'Nastavit výšku všem' }).click();
+  for (const x of [2000, 600, 3400]) {
+    await clickMm(page, x, 200);
+    await expect(page.getByTestId('device-height')).toHaveValue('650');
+  }
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('device-height')).toHaveValue('300');
+  await page.keyboard.press('Control+z');
+  await clickMm(page, 1300, 200);
+  await expect(page.getByTestId('device-height')).toHaveValue('300');
+});

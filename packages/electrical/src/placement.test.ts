@@ -1,3 +1,4 @@
+import { planDeviceGroup } from './device-group';
 import { snapDevice } from './device-snap';
 import { socketRow, type SocketRowOptions } from './socket-row';
 import { saveProtection, hitsZone } from '@ed/geometry';
@@ -564,4 +565,43 @@ it('magnet porovná osy, protilehlé konce a společný roh, ignoruje vlastní p
   expect(
     snapDevice(s.p, s.floorId, moved, { kind: 'free', x: 670, y: 1300, rotationDeg: 0 }, 40)?.point,
   ).toEqual({ x: 650, y: 1300 });
+});
+
+it('hromadné zarovnání zachová první světlo a odmítne kolizi', () => {
+  const s = setup();
+  const ids = [
+    place(s, 'GEN-SV-STROP', 500, 600),
+    place(s, 'GEN-SV-STROP', 1300, 900),
+    place(s, 'GEN-SV-STROP', 2500, 1700),
+  ];
+  const actions = planDeviceGroup(s.p, ids, 'alignY', 0, () => 'luminaire');
+  if (typeof actions === 'string') throw Error(actions);
+  expect(actions).toHaveLength(2);
+  actions.forEach((cmd) => s.run(cmd));
+  for (const id of ids) expect(s.p.devices[id]?.placement).toMatchObject({ y: 600 });
+  expect(planDeviceGroup(s.p, ids, 'alignX', 0, () => 'luminaire')).toBe('occupied');
+});
+
+it('hromadné úpravy respektují otvor, výšku i zónu', () => {
+  const s = setup();
+  const ids = [500, 1200, 3500].map((x) => place(s, 'GEN-ZAS-1', x, 200));
+  const plan = (h: number) => planDeviceGroup(s.p, ids, 'height', h, () => 'socket');
+  expect(planDeviceGroup(s.p, ids, 'spreadWall', 0, () => 'socket')).toBe('opening');
+  expect(plan(3000)).toBe('invalidHeight');
+  s.run(
+    saveProtection({
+      floorId: s.floorId,
+      name: 'Z',
+      shape: 'rect',
+      targets: ['socket'],
+      x: 1100,
+      y: 0,
+      widthMm: 300,
+      heightMm: 200,
+      fromMm: 400,
+      toMm: 600,
+    }),
+  );
+  expect(plan(450)).toBe('zone');
+  expect(plan(700)).toHaveLength(3);
 });
