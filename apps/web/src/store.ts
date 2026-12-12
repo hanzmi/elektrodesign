@@ -3,6 +3,7 @@ import {
   type Command,
   type CommandContext,
   CommandError,
+  type EquipmentType,
   type Id,
   type OpeningKind,
   type Point,
@@ -23,7 +24,17 @@ export const userCtx: CommandContext = { ids, actor: 'user' };
 export const autoCtx: CommandContext = { ids, actor: 'automation' };
 
 export type Tool =
-  'select' | 'wall' | 'opening' | 'room' | 'device' | 'route' | 'riser' | 'calibrate' | 'align';
+  | 'select'
+  | 'equipment'
+  | 'protect'
+  | 'wall'
+  | 'opening'
+  | 'room'
+  | 'device'
+  | 'route'
+  | 'riser'
+  | 'calibrate'
+  | 'align';
 
 export type Selection =
   | {
@@ -91,6 +102,11 @@ interface ProjectStore {
    * Nástroj Stěna: false = úpravy (stěny a rohy jde posouvat, klik nekreslí), true = kreslení
    * nových stěn po volbě typu stěny v ribbonu.
    */
+  selectedEquipment: Id | null;
+  equipmentKind: EquipmentType;
+  setEquipmentKind: (equipmentKind: EquipmentType) => void;
+  zoneShape: 'rect' | 'circle' | 'polygon';
+  setZoneShape: (shape: 'rect' | 'circle' | 'polygon') => void;
   wallDrawing: boolean;
   setWallDrawing: (on: boolean) => void;
   selection: Selection;
@@ -222,6 +238,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',
+    selectedEquipment: null,
+    equipmentKind: 'bath',
+    setEquipmentKind: (equipmentKind) => set({ equipmentKind, selectedEquipment: null }),
+    zoneShape: 'rect',
+    setZoneShape: (zoneShape) => set({ zoneShape }),
     wallDrawing: false,
     settings: {
       wallThicknessMm: 200,
@@ -317,7 +338,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     addAsset: (name, bytes) => set((s) => ({ assets: { ...s.assets, [name]: bytes } })),
     setFloor: (id) =>
       set({ floorId: id, selection: null, multi: [], connectFor: null, pick: null }),
-    setTool: (tool) => set({ tool, wallDrawing: false }),
+    setTool: (tool) => set({ tool, selectedEquipment: null, wallDrawing: false }),
     setWallDrawing: (on) => set({ wallDrawing: on }),
     select: (selection) =>
       set({

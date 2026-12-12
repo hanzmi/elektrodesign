@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { newProject, drawPolyline, selectMode, screen } from './helpers';
+import { clickMm, ribbonTab, newProject, drawPolyline, selectMode, screen } from './helpers';
 test('průvodce nabídne uzavřenou místnost a nevytváří duplicity', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('guide-draw').click();
@@ -51,4 +51,209 @@ test('na úzké obrazovce zůstane půdorys v záběru', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.body.scrollWidth)).toBe(390);
   await expect.poll(async () => (await screen(page, 4000, 3000)).x).toBeLessThan(390);
+});
+
+test('návrh místnosti respektuje výběr, trasu i společné zpět', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.getByTestId('guide-rooms').click();
+  await page.getByTestId('room-design').click();
+  const preview = page.getByTestId('room-preview');
+  await expect(preview.locator('input')).toHaveCount(4);
+  const stats = page.getByTestId('plan-stats');
+  await expect(stats).toContainText('Prvky: 0');
+  await preview.locator('input').first().uncheck();
+  await page.getByTestId('room-laying').selectOption('off');
+  await expect(preview.locator('polyline')).toHaveCount(0);
+  await page.getByTestId('room-laying').selectOption('floorConduit');
+  await expect(preview.locator('polyline')).toHaveCount(1);
+  await page.getByTestId('room-apply').click();
+  await expect(stats).toContainText('Prvky: 3');
+  await expect(stats).toContainText(/Trasy: [1-9]/);
+  await page.keyboard.press('Control+z');
+  await expect(stats).toContainText('Prvky: 0');
+  await expect(stats).toContainText('Trasy: 0');
+});
+test('ochranná zóna se zadá dvěma rohy a omezí návrh', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Ochranná zóna', exact: true }).click();
+  await clickMm(page, 4000, 3000);
+  await clickMm(page, 0, 0);
+  const z = page.getByTestId('protected-area');
+  await expect(z).toHaveCount(1);
+  await z.getByLabel('Název zóny').fill('Sprcha');
+  await z.getByLabel('Název zóny').press('Enter');
+  await expect(z.locator('legend')).toHaveText('Sprcha · Obdélník');
+  await selectMode(page);
+  await page.getByTestId('guide-rooms').click();
+  await page.getByTestId('room-design').click();
+  await expect(page.getByTestId('room-apply')).toBeDisabled();
+});
+
+test('Kontroly najdou střety i bez rozvaděče a přejdou na prvek i trasu', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.getByTestId('guide-rooms').click();
+  await page.getByTestId('room-design').click();
+  await page.getByTestId('room-apply').click();
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Ochranná zóna', exact: true }).click();
+  await clickMm(page, 0, 0);
+  await clickMm(page, 4000, 3000);
+  for (const [code, target] of [
+    ['zoneDevice', 'device-item'],
+    ['zoneEdge', 'route-properties'],
+  ] as const) {
+    await page.getByTestId('findings-toggle').click();
+    const hit = page.locator('[data-code="' + code + '"]').first();
+    await expect(hit).toContainText('Zóna 1');
+    await hit.click();
+    await expect(page.getByTestId(target)).toBeVisible();
+  }
+  await page.keyboard.press('Control+z');
+  await page.getByTestId('findings-toggle').click();
+  await expect(page.locator('[data-rule="PROJECT.PROTECTION"]')).toHaveCount(0);
+});
+
+test('kruh, rozsah výšek, omezení a uzavření polygonu', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Ochranná zóna', exact: true }).click();
+  const shape = page.getByTestId('zone-shape');
+  await shape.selectOption('circle');
+  await clickMm(page, 1500, 1500);
+  await clickMm(page, 2200, 1500);
+  const first = page.getByTestId('protected-area').first();
+  await expect(first.getByLabel('Průměr (mm)')).toBeVisible();
+  const height = first.getByLabel('Horní mez nad podlahou (mm)');
+  await height.fill('1100');
+  await height.press('Enter');
+  await first.getByLabel('Silové kabely').uncheck();
+  await shape.selectOption('polygon');
+  for (const x of [
+    [3000, 500],
+    [3800, 500],
+    [3000, 2200],
+    [3000, 500],
+  ] as const)
+    await clickMm(page, x[0], x[1]);
+  await expect(page.getByTestId('protected-area')).toHaveCount(2);
+  await expect(height).toHaveValue('1100');
+  await expect(first.getByLabel('Silové kabely')).not.toBeChecked();
+});
+
+test('vybavení lze otočit a převést na samostatnou ochrannou zónu', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-bath').click();
+  await clickMm(page, 2000, 1500);
+  const item = page.getByTestId('equipment-item');
+  await item.locator('summary').click();
+  await item.getByRole('button', { name: 'Otočit o 90°' }).click();
+  await expect(item.locator('summary')).toContainText('750 × 1700');
+  const gap = item.getByLabel('Odstup po všech stranách (mm)');
+  await gap.fill('150');
+  await gap.press('Enter');
+  await page.getByTestId('equipment-zone').click();
+  const zone = page.getByTestId('protected-area');
+  await expect(zone.getByLabel('Šířka (mm)')).toHaveValue('1050');
+  await expect(zone.getByLabel('Hloubka (mm)')).toHaveValue('2000');
+  await page.keyboard.press('Control+z');
+  await expect(zone).toHaveCount(0);
+});
+
+test('výběr vybavení v plánu otevře vlastnosti bez přidání kopie', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByRole('button', { name: 'Pokoj', exact: true }).click();
+  await expect(page.getByTestId('equip-bath')).toHaveCount(0);
+  await page.getByTestId('equip-bed').click();
+  await clickMm(page, 2000, 1500);
+  await clickMm(page, 2000, 1500);
+  await page.getByRole('button', { name: /Zpět do katalogu/ }).click();
+  await expect(page.getByTestId('equipment-item')).toHaveCount(1);
+});
+
+test('úchyty mění velikost a otáčejí vybavení po jednom kroku historie', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-bed').click();
+  await clickMm(page, 2000, 1500);
+  await clickMm(page, 2000, 1500);
+  const item = page.getByTestId('equipment-item');
+  const corner = await screen(page, 2800, 2500);
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + 42, corner.y + 18, { steps: 8 });
+  await page.mouse.up();
+  await expect(item.locator('summary')).not.toContainText('1600 × 2000');
+  await page.keyboard.press('Control+z');
+  await expect(item.locator('summary')).toContainText('1600 × 2000');
+  const top = await screen(page, 2000, 500);
+  await page.mouse.click(top.x, top.y - 32);
+  await expect(item.locator('summary')).toContainText('2000 × 1600');
+  await page.keyboard.press('Control+z');
+  await expect(item.locator('summary')).toContainText('1600 × 2000');
+});
+
+test('vybavení se při přesunu přichytí na líc stěny', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('guide-draw').click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-bed').click();
+  await clickMm(page, 2000, 1500);
+  const center = await screen(page, 2000, 1500),
+    end = await screen(page, 930, 1500);
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  await page.mouse.up();
+  const field = page.getByTestId('equipment-item').getByLabel('X (mm)', { exact: true });
+  await expect(field).toHaveValue('100');
+  await page.keyboard.press('Control+z');
+  await expect(field).toHaveValue('1200');
 });

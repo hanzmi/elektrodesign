@@ -1,4 +1,50 @@
 {
+  "protect": {
+    "name": "Název zóny",
+    "x": "X (mm)",
+    "y": "Y (mm)",
+    "widthMm": "Šířka (mm)",
+    "heightMm": "Hloubka (mm)",
+    "show": "Přiblížit",
+    "hint": "Esc zruší kreslení. Prázdné výšky znamenají celé podlaží. Vlastní omezení nenahrazuje kontrolu podle ČSN.",
+    "default": "Zóna {{n}}",
+    "invalid": "Zvolte protilehlý roh tak, aby oba rozměry byly alespoň 1 mm.",
+    "conflicts": "Prvky a úseky tras v zóně ({{n}}) zkontrolujte ručně.",
+    "blocked": "Navržená trasa zasahuje do ochranné zóny. Vložte pouze prvky a trasu zakreslete ručně.",
+    "shape": "Tvar nové zóny",
+    "rect": "Obdélník",
+    "circle": "Kruh",
+    "polygon": "Polygon",
+    "draw": {
+      "rect": "Klikněte na dva protilehlé rohy.",
+      "circle": "Klikněte na střed a poté na okraj kruhu.",
+      "polygon": "Vyznačte alespoň tři vrcholy a klikněte znovu na první."
+    },
+    "diameter": "Průměr (mm)",
+    "fromMm": "Od podlahy (mm)",
+    "toMm": "Horní mez nad podlahou (mm)",
+    "targets": "Zakázat v zóně",
+    "socket": "Zásuvky",
+    "lighting": "Svítidla a vypínače",
+    "other": "Ostatní prvky",
+    "power": "Silové kabely",
+    "bus": "Sběrnice KNX"
+  },
+  "assist": {
+    "title": "Navrhnout prvky a trasu",
+    "preview": "Náhled místnosti",
+    "close": "Zavřít",
+    "unavailable": "Vyberte odemčenou místnost rozpoznanou ze stěn. Koupelnu, WC a venkovní prostory navrhněte ručně.",
+    "disclaimer": "Orientační návrh bez ověření norem a vybavení místnosti. Šedé body jsou stávající prvky. Zkontrolujte umístění i výšky.",
+    "none": "Žádné další prvky k vložení.",
+    "missing": "Prvky bez vhodného umístění nebo položky katalogu ({{n}}) doplňte ručně.",
+    "route": "Trasa",
+    "off": "Bez trasy",
+    "length": "Zelená trasa po obvodu měří {{m}} m. Napojení na další místnosti a rozvaděč zkontrolujte samostatně.",
+    "exists": "Místností už prochází trasa. Stávající vedení zůstane beze změny.",
+    "short": "Trasa potřebuje alespoň dva různé body na obvodu.",
+    "apply": "Vložit vybrané ({{n}})"
+  },
   "guide": {
     "createOne": "Vytvořit místnost",
     "start": "První kroky",
@@ -130,6 +176,7 @@
     }
   },
   "tool": {
+    "protect": "Ochranná zóna",
     "select": "Výběr",
     "wall": "Stěna",
     "opening": "Otvor",
@@ -138,7 +185,8 @@
     "align": "Zarovnat podlaží",
     "device": "Prvek",
     "route": "Trasa",
-    "riser": "Stoupačka"
+    "riser": "Stoupačka",
+    "equipment": "Vybavení"
   },
   "hint": {
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší. Pravé tlačítko bez rozkreslené stěny, Esc nebo „Zpět na výběr“ kreslení vypne.",
@@ -759,7 +807,10 @@
     "practice": "Co řeší v praxi",
     "verify": "Kde ověřit platnost",
     "checklist": "Při ověřování sledujte:",
-    "tab": { "norms": "Přehled norem", "compliance": "Soulad s normami" },
+    "tab": {
+      "norms": "Přehled norem",
+      "compliance": "Soulad s normami"
+    },
     "compliance": {
       "intro": "Matice: norma → kontroly aplikace → stav v tomto projektu. U norem jsou jen veřejně dostupné údaje (vydání, účinnost, shrnutí vlastními slovy) se zdroji, ne text norem. Kontroly aplikace nenahrazují projektanta ani revizi.",
       "showAll": "Zobrazit i normy, které aplikace nekontroluje",
@@ -795,6 +846,8 @@
     }
   },
   "findings": {
+    "zoneDevice": "{{floor}} · {{zone}} — {{item}} leží v ochranné zóně. Zobrazit prvek.",
+    "zoneEdge": "{{floor}} · {{zone}} — úsek trasy {{route}} zasahuje do ochranné zóny. Zobrazit úsek.",
     "title": "Kontroly",
     "close": "Zavřít kontroly",
     "none": "Bez nálezů.",
@@ -1102,6 +1155,7 @@
       "reservesMissing": "Rezervy nejsou zadané – délka je bez nich.",
       "frozenEdgeMissing": "Trasa zamčeného kabelu už neexistuje.",
       "heightUnknown": "Prvek nemá výšku – počítá se 0.",
+      "protectedArea": "Kabel zasahuje do ochranné zóny. Zkontrolujte ruční nebo zamčené vedení.",
       "outsideHorizontalZone": "Vodorovná drážka mimo horní a dolní pás projektu. Ověřte další povolené zóny.",
       "outsideZone": "Svislý úsek mimo instalační zónu.",
       "typeUnknown": "Typ kabelu není zadaný.",
@@ -1145,5 +1199,26 @@
       "bus": "KNX"
     },
     "kindCol": "Druh"
+  },
+  "equipment": {
+    "handles": "Tažením za roh změníte velikost. Modrým kolečkem otočíte po 90°. Při přesunu podržte Shift pro vypnutí přichycení ke stěně.",
+    "catalog": "Zpět do katalogu",
+    "all": "Vše",
+    "bathroom": "Koupelna",
+    "living": "Pokoj",
+    "dining": "Kuchyně",
+    "bath": "Vana",
+    "shower": "Sprcha",
+    "basin": "Umyvadlo",
+    "kitchen": "Kuchyňská linka",
+    "cabinet": "Skříň",
+    "bed": "Postel",
+    "sofa": "Pohovka",
+    "table": "Stůl",
+    "rotate": "Otočit o 90°",
+    "gap": "Odstup po všech stranách (mm)",
+    "note": "Zóna je samostatná. Při přesunu nebo smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
+    "zone": "Vytvořit ochrannou zónu",
+    "hint": "Kliknutím do výkresu umístíte střed. Přetažením vybavení přesunete. Kliknutím na vybavení otevřete jeho vlastnosti."
   }
 }

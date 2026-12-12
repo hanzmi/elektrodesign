@@ -1,3 +1,6 @@
+import { EquipmentHandles, alignEdges } from './EquipmentHandles';
+import type { Equipment } from '@ed/core';
+import { Furniture } from './Furniture';
 import {
   type AnchorPlacement,
   type Assembly,
@@ -17,6 +20,11 @@ import {
   addRoutePath,
   moveRouteNode,
   splitRouteEdge,
+  vertices,
+  bbox,
+  footprint,
+  saveEquipment,
+  saveProtection,
   addRoom,
   addWalls,
   distance,
@@ -172,6 +180,9 @@ export function Editor(props: {
     connectFor,
     updateSettings,
     setTool,
+    equipmentKind,
+    selectedEquipment,
+    zoneShape,
     wallDrawing,
     setWallDrawing,
   } = useProjectStore();
@@ -337,9 +348,21 @@ export function Editor(props: {
     setDraft([]);
     setRoomDraft([]);
     setRouteDraft([]);
-  }, [tool, floorId]);
+  }, [tool, floorId, zoneShape]);
 
   const tolMm = SNAP_PX / view.scale;
+  const [equipmentDraft, setEquipmentDraft] = useState<Equipment | null>(null);
+  function alignBox(box: Point & Pick<Equipment, 'widthMm' | 'heightMm'>, shift: boolean) {
+    return settings.snapping && !shift
+      ? alignEdges(box, project, floorId, Math.min(150, tolMm))
+      : { x: box.x, y: box.y };
+  }
+  function equipmentCenter(pt: Point, shift: boolean) {
+    const box = footprint(equipmentKind, pt);
+    const pos = alignBox(box, shift);
+    return { x: pos.x + box.widthMm / 2, y: pos.y + box.heightMm / 2 };
+  }
+
   /** Náhled napojení při tažení: kde po puštění vznikne roh, T-styk nebo křížení. */
   const joinMarks = useMemo((): Point[] => {
     if (!preview.ok || !settings.snapping) return [];
@@ -941,7 +964,7 @@ export function Editor(props: {
     const chain = tool === 'wall' ? draft.map((d) => d.pos) : tool === 'room' ? roomDraft : [];
     const s = snapAt(ptr.local, chain, undefined, e?.evt.shiftKey ?? false);
     setSnap(s);
-    setCursor(s.point);
+    setCursor(tool === 'equipment' ? equipmentCenter(s.point, e?.evt.shiftKey ?? false) : s.point);
     if (tool === 'device' && floorId) {
       showGhost(ghostAt(ptr.local, settings.deviceCode, e?.evt.altKey ?? false));
     } else if (ghost) setGhost(null);
@@ -1020,6 +1043,66 @@ export function Editor(props: {
         );
         if (!place) return;
         dispatch(addOpening({ ...place, offsetMm: place.offsetMm + span.centerShiftMm, kind }));
+        return;
+      }
+      case 'equipment': {
+        if (selectedEquipment && project.equipment[selectedEquipment]?.floorId === floorId) {
+          useProjectStore.setState({ selectedEquipment: null });
+          return;
+        }
+        const pt = snapAt(ptr.local, [], undefined, e.evt.shiftKey).point;
+        dispatch(
+          saveEquipment({
+            floorId,
+            ...footprint(equipmentKind, equipmentCenter(pt, e.evt.shiftKey)),
+          }),
+        );
+        return;
+      }
+      case 'protect': {
+        const pt = snapAt(ptr.local, [], undefined, e.evt.shiftKey).point;
+        const a = roomDraft[0];
+        if (!a) {
+          setRoomDraft([pt]);
+          return;
+        }
+        if (zoneShape === 'polygon' && (roomDraft.length < 3 || distance(pt, a) > tolMm)) {
+          if (distance(pt, roomDraft.at(-1)!) >= 1) setRoomDraft([...roomDraft, pt]);
+          return;
+        }
+        const r = distance(a, pt);
+        const box = bbox(zoneShape === 'polygon' ? roomDraft : [a, pt]);
+        const x = zoneShape === 'circle' ? a.x - r : box.minX,
+          y = zoneShape === 'circle' ? a.y - r : box.minY;
+        const widthMm = zoneShape === 'circle' ? 2 * r : box.maxX - x,
+          heightMm = zoneShape === 'circle' ? 2 * r : box.maxY - y;
+        if (widthMm < 1 || heightMm < 1) {
+          setCommandError(t('protect.invalid'));
+          return;
+        }
+        const names = new Set(Object.values(project.protectionZones).map((z) => z.name));
+        let n = 1;
+        while (names.has(t('protect.default', { n }))) n++;
+        dispatch(
+          saveProtection({
+            floorId,
+            name: t('protect.default', { n }),
+            x,
+            y,
+            shape: zoneShape,
+            ...(zoneShape === 'polygon'
+              ? {
+                  vertices: roomDraft.map((v) => ({
+                    x: (v.x - x) / widthMm,
+                    y: (v.y - y) / heightMm,
+                  })),
+                }
+              : {}),
+            widthMm,
+            heightMm,
+          }),
+        );
+        setRoomDraft([]);
         return;
       }
       case 'room': {
@@ -1251,6 +1334,131 @@ export function Editor(props: {
               );
             })}
 
+            {Object.values(project.equipment)
+              .filter((e) => e.floorId === floorId)
+              .map((e) => (
+                <Group
+                  key={e.id}
+                  x={e.x}
+                  y={e.y}
+                  listening={tool === 'equipment'}
+                  draggable={tool === 'equipment' && !e.locked}
+                  onClick={(ev) => {
+                    ev.cancelBubble = true;
+                    useProjectStore.setState({ selectedEquipment: e.id });
+                  }}
+                  onDragStart={() => useProjectStore.setState({ selectedEquipment: e.id })}
+                  onDragMove={(ev) => {
+                    ev.target.position(
+                      alignBox({ ...e, ...ev.target.position() }, ev.evt.shiftKey),
+                    );
+                  }}
+                  onDragEnd={(ev) => {
+                    ev.cancelBubble = true;
+                    useProjectStore.setState({ selectedEquipment: e.id });
+                    dispatch(
+                      saveEquipment({
+                        ...e,
+                        x: Math.round(ev.target.x()),
+                        y: Math.round(ev.target.y()),
+                      }),
+                    );
+                  }}
+                >
+                  <Rect width={e.widthMm} height={e.heightMm} fill="transparent" />
+                  <Furniture kind={e.kind} w={e.widthMm} h={e.heightMm} turns={e.turns ?? 0} />
+                  {selectedEquipment === e.id && tool === 'equipment' && (
+                    <Rect
+                      listening={false}
+                      width={e.widthMm}
+                      height={e.heightMm}
+                      stroke="#087fc2"
+                      strokeWidth={px(2)}
+                      fill="#008cff12"
+                    />
+                  )}
+                  {selectedEquipment === e.id && tool === 'equipment' && !e.locked && (
+                    <EquipmentHandles
+                      item={e}
+                      px={px}
+                      preview={setEquipmentDraft}
+                      save={(next) => dispatch(saveEquipment(next))}
+                    />
+                  )}
+                </Group>
+              ))}
+            {equipmentDraft && selectedEquipment === equipmentDraft.id && tool === 'equipment' && (
+              <Group listening={false} x={equipmentDraft.x} y={equipmentDraft.y}>
+                <Furniture
+                  kind={equipmentDraft.kind}
+                  w={equipmentDraft.widthMm}
+                  h={equipmentDraft.heightMm}
+                  turns={equipmentDraft.turns ?? 0}
+                />
+                <Rect
+                  width={equipmentDraft.widthMm}
+                  height={equipmentDraft.heightMm}
+                  stroke="#0078be"
+                  strokeWidth={px(2)}
+                />
+                <Text
+                  y={equipmentDraft.heightMm + px(9)}
+                  text={equipmentDraft.widthMm + ' × ' + equipmentDraft.heightMm + ' mm'}
+                  fontSize={px(13)}
+                  fill="#07588c"
+                />
+              </Group>
+            )}
+            {tool === 'equipment' &&
+              cursor &&
+              !(selectedEquipment && project.equipment[selectedEquipment]?.floorId === floorId) && (
+                <Group
+                  listening={false}
+                  opacity={0.65}
+                  x={footprint(equipmentKind, cursor).x}
+                  y={footprint(equipmentKind, cursor).y}
+                >
+                  <Furniture
+                    kind={equipmentKind}
+                    w={footprint(equipmentKind, cursor).widthMm}
+                    h={footprint(equipmentKind, cursor).heightMm}
+                  />
+                </Group>
+              )}
+            {Object.values(project.protectionZones)
+              .filter((z) => z.floorId === floorId)
+              .map((z) => (
+                <Group key={z.id} listening={false}>
+                  <Line
+                    closed
+                    points={(z.shape === 'polygon'
+                      ? vertices(z)
+                      : z.shape === 'circle'
+                        ? Array.from({ length: 96 }, (_, i) => ({
+                            x: z.x + (z.widthMm * (1 + Math.cos((i * Math.PI) / 48))) / 2,
+                            y: z.y + (z.heightMm * (1 + Math.sin((i * Math.PI) / 48))) / 2,
+                          }))
+                        : [
+                            z,
+                            { x: z.x + z.widthMm, y: z.y },
+                            { x: z.x + z.widthMm, y: z.y + z.heightMm },
+                            { x: z.x, y: z.y + z.heightMm },
+                          ]
+                    ).flatMap((pt) => [pt.x, pt.y])}
+                    stroke="#b91c38"
+                    strokeWidth={px(1.5)}
+                    fill="#f43f5e29"
+                    dash={[px(6), px(3)]}
+                  />
+                  <Text
+                    x={z.x + px(3)}
+                    y={z.y + px(3)}
+                    text={z.name}
+                    fontSize={px(12)}
+                    fill="#97132c"
+                  />
+                </Group>
+              ))}
             {/* popisky obvodů z výkresu elektroinstalace (M7b); bez přístroje červeně */}
             {Object.values(project.circuitLabels)
               .filter((l) => l.floorId === floorId && l.x !== null && l.y !== null)
@@ -1819,6 +2027,39 @@ export function Editor(props: {
                 listening={false}
               />
             )}
+            {tool === 'protect' &&
+              roomDraft[0] &&
+              cursor &&
+              (zoneShape === 'circle' ? (
+                <Circle
+                  x={roomDraft[0].x}
+                  y={roomDraft[0].y}
+                  radius={distance(roomDraft[0], cursor)}
+                  stroke="#b91c38"
+                  strokeWidth={px(1.5)}
+                  listening={false}
+                />
+              ) : zoneShape === 'polygon' ? (
+                <Line
+                  closed
+                  points={[...roomDraft, cursor].flatMap((p) => [p.x, p.y])}
+                  stroke="#b91c38"
+                  strokeWidth={px(1.5)}
+                  fill="#f43f5e33"
+                  listening={false}
+                />
+              ) : (
+                <Rect
+                  x={roomDraft[0].x}
+                  y={roomDraft[0].y}
+                  width={cursor.x - roomDraft[0].x}
+                  height={cursor.y - roomDraft[0].y}
+                  fill="#f43f5e33"
+                  stroke="#b91c38"
+                  strokeWidth={px(1.5)}
+                  listening={false}
+                />
+              ))}
             {tool === 'room' && roomDraft.length > 0 && cursor && (
               <Line
                 points={[...roomDraft, cursor].flatMap((p) => [p.x, p.y])}

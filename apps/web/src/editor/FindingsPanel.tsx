@@ -65,7 +65,24 @@ export function FindingsPanel() {
         store.setFloor(l.floorId);
         if (l.x !== null && l.y !== null) store.requestFocus([{ x: l.x, y: l.y }]);
       }
+    } else if (e.kind === 'routeEdge') {
+      const edge = p.routeEdges[e.id as Id];
+      if (!edge) return;
+      const a = p.routeNodes[edge.a]!,
+        b = p.routeNodes[edge.b]!;
+      store.setMainView('plan');
+      store.setFloor(e.floorId as Id);
+      store.setTool('select');
+      store.setProposalOpen(false);
+      store.updateSettings({ showRoutes: true });
+      store.select({ kind: 'routeEdge', id: edge.id });
+      store.requestFocus([
+        { x: a.x, y: a.y },
+        { x: b.x, y: b.y },
+      ]);
+      store.setFindingsOpen(false);
     } else if (e.kind === 'device') {
+      if (f.code === 'zoneDevice') store.setFindingsOpen(false);
       const d = p.devices[e.id as Id];
       if (d) {
         store.setMainView('plan');
