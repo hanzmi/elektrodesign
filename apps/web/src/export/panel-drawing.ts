@@ -23,7 +23,7 @@ export function drawingOf(
   });
 }
 
-const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'rozvadec';
+export const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'rozvadec';
 
 export function exportSchemaSvg(d: PanelDrawing, fileBase: string, title: string): void {
   // exportní modul (s pdf-lib) se načte až při exportu, ne s aplikací
@@ -38,7 +38,7 @@ export function exportSchemaSvg(d: PanelDrawing, fileBase: string, title: string
 
 let fontsCache: Promise<{ regular: Uint8Array; bold: Uint8Array }> | null = null;
 /** Písmo Noto Sans (SIL OFL) pro PDF – načte se až při prvním exportu. */
-function loadFonts() {
+export function loadFonts() {
   fontsCache ??= Promise.all([
     import('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf?url'),
     import('@expo-google-fonts/noto-sans/700Bold/NotoSans_700Bold.ttf?url'),

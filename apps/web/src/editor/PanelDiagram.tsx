@@ -1,11 +1,12 @@
 import type { Id } from '@ed/core';
 import { Button } from '@fluentui/react-components';
 import { ArrowDownloadRegular } from '@fluentui/react-icons';
-import { type CircuitRow, type DrawingItem, type PanelDrawing, circuitTable } from '@ed/electrical';
-import { VECTOR_FONT, VECTOR_STROKES } from '@ed/io';
+import { type CircuitRow, type PanelDrawing, circuitTable } from '@ed/electrical';
+import { VECTOR_FONT } from '@ed/io';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { drawingOf, exportSchemaPdf, exportSchemaSvg } from '../export/panel-drawing';
+import { VectorItemSvg } from './VectorSvg';
 import { useProjectStore } from '../store';
 import { metres, useCableTable, useRoutingOptions } from './routing';
 
@@ -25,32 +26,6 @@ export function useCircuitRows(panelId: Id | null): CircuitRow[] {
           }),
     [p, panelId, opts, cables],
   );
-}
-
-function Item(props: { i: DrawingItem }) {
-  const { i } = props;
-  if (i.kind === 'text')
-    return (
-      <text
-        x={i.x}
-        y={i.y}
-        fontSize={i.size}
-        fontWeight={i.bold ? 700 : undefined}
-        textAnchor={i.anchor === 'start' ? undefined : i.anchor}
-        transform={i.angle ? `rotate(${i.angle} ${i.x} ${i.y})` : undefined}
-      >
-        {i.text}
-      </text>
-    );
-  const s = VECTOR_STROKES[i.stroke];
-  const style = { stroke: s.color, strokeWidth: s.width, strokeDasharray: s.dash?.join(' ') };
-  if (i.kind === 'line')
-    return (
-      <polyline points={i.pts.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" {...style} />
-    );
-  if (i.kind === 'circle')
-    return <circle cx={i.x} cy={i.y} r={i.r} fill={i.fill ? s.color : 'none'} {...style} />;
-  return <rect x={i.x} y={i.y} width={i.w} height={i.h} fill="none" {...style} />;
 }
 
 /** Výkres schématu rozvaděče (M8a) – stejná geometrie jako export PDF/SVG. */
@@ -112,7 +87,7 @@ export function PanelSchema(props: {
           >
             <rect width={sheet.width} height={sheet.height} fill="#fff" />
             {sheet.items.map((i, k) => (
-              <Item key={k} i={i} />
+              <VectorItemSvg key={k} i={i} />
             ))}
             {d.columns
               .filter((c) => c.sheet === si && c.panelDeviceId)

@@ -20,6 +20,7 @@ import {
   wallOutlines,
 } from '@ed/geometry';
 import type { DrawingItem, DrawingStroke, DrawingTranslate, DrawingMeta } from '../panel/drawing';
+import { defaultHeightMm } from '../placement';
 import { type SymbolId, type SymbolShape, symbolDepthMm, symbolOf, symbolShapes } from './symbols';
 
 /**
@@ -42,7 +43,7 @@ export const FLOOR_SHEETS: Record<FloorFormat, { width: number; height: number }
 };
 
 /** Co výkres potřebuje z položky katalogu. */
-export type FloorItemInfo = Pick<CatalogItem, 'category'> & {
+export type FloorItemInfo = Pick<CatalogItem, 'category' | 'mounting'> & {
   symbol?: string | null | undefined;
   defaultHeightMm: number | null;
 };
@@ -275,7 +276,8 @@ export function floorDrawing(
       ? `floorDrawing.symbol.${sym}`
       : `catalog.category.${item?.category ?? 'other'}`;
     const entry = legend.get(key) ?? { key, symbol: sym, heights: new Set() };
-    entry.heights.add(item?.defaultHeightMm ?? null);
+    const def = item ? defaultHeightMm(p, item) : null;
+    entry.heights.add(def);
     legend.set(key, entry);
 
     // poloha značky na papíře; členové rámečku vedle sebe (vodorovně) nebo nad sebou
@@ -303,7 +305,6 @@ export function floorDrawing(
     const lines: string[] = [];
     const lbl = circuitLabels.get(d.id);
     if (lbl) lines.push(lbl);
-    const def = item?.defaultHeightMm ?? null;
     if (d.mounting === 'wall' && r.heightMm !== def)
       lines.push(tr('floorDrawing.height', { height: r.heightMm ?? '?' }));
     if (lines.length) {

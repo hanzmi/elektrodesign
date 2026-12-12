@@ -2997,3 +2997,43 @@ button.linklike.ctl {
 .app .equipment-tools button:hover:not(:disabled) {
   background: #e5f3ff;
 }
+
+/* výkres podlaží (M8b) */
+.floor-drawing-dialog {
+  width: min(1100px, calc(100vw - 32px));
+}
+.floor-drawing-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: center;
+}
+.floor-drawing-options .meta {
+  align-self: center;
+  margin-right: 4px;
+}
+.floor-drawing-dialog .warn {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--colorPaletteDarkOrangeForeground1);
+}
+.floor-drawing-preview {
+  margin-top: 8px;
+  border: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground3);
+  padding: 8px;
+}
+.floor-drawing-preview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 300px);
+  box-shadow: var(--shadow4);
+}
+.floor-drawing-dialog footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}

@@ -82,3 +82,11 @@ Mimo M8b:
 - **Q48:** Pevná sada: stěny, otvory, místnosti, elektro prvky, trasy a štítky obvodů. Bez nábytku a importovaného podkladu.
 - **Q49:** Výška se u prvku píše jen tehdy, když se liší od výchozí výšky kategorie. Výchozí výšky jsou v legendě.
 - **Q50:** Geometrie značek se přesune do `packages/electrical`; UI ji jen vykreslí.
+
+## Upřesnění při realizaci
+
+- **Trasy:** model nerozlišuje silové a slaboproudé trasy (jen způsob uložení). Všechny trasy se proto kreslí jednou čárkovanou čarou. Stoupačka má značku kroužku s úhlopříčkou.
+- **Oblouky:** oblouky (otevírání dveří, kalichy značek) se do listu ukládají jako lomené čáry. `@ed/io` proto potřebuje jen vyplněný mnohoúhelník, ne samostatný oblouk.
+- **Výchozí výška:** bere se stejně jako v editoru (`defaultHeightMm`): z položky katalogu, jinak z nastavení projektu podle kategorie.
+- **Severka:** model sever nemá, proto se nekreslí.
+- **Prvky bez české značky** (KNX, okenní kontakt) mají na výkrese kroužek. V legendě jsou uvedené pod názvem kategorie.

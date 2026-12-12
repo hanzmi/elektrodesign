@@ -13,10 +13,11 @@ import type { DrawingItem, DrawingText } from '../panel/drawing';
 import { FLOOR_SHEETS, type FloorItemInfo, floorDrawing, floorDrawingFits } from './floor-drawing';
 
 const ITEMS: Record<string, FloorItemInfo> = {
-  ZAS: { symbol: 'socket', category: 'socket', defaultHeightMm: 300 },
-  VYP: { symbol: 'switch1', category: 'switch', defaultHeightMm: 1200 },
-  SVT: { symbol: null, category: 'luminaire', defaultHeightMm: null },
-  KNX: { symbol: null, category: 'knxSensor', defaultHeightMm: 1200 },
+  // zásuvka bez výšky v katalogu: výchozí výška z nastavení projektu (socket 300)
+  ZAS: { symbol: 'socket', category: 'socket', mounting: 'wall', defaultHeightMm: null },
+  VYP: { symbol: 'switch1', category: 'switch', mounting: 'wall', defaultHeightMm: 1200 },
+  SVT: { symbol: null, category: 'luminaire', mounting: 'ceiling', defaultHeightMm: null },
+  KNX: { symbol: null, category: 'knxSensor', mounting: 'wall', defaultHeightMm: 1200 },
 };
 const itemOf = (code: string) => ITEMS[code] ?? null;
 const tr = (k: string, params?: Record<string, unknown>) =>

@@ -174,7 +174,8 @@
     "importGroup": "Import",
     "wallSize": "Rozměr",
     "routeMore": "Trasa",
-    "views": "Pohled"
+    "views": "Pohled",
+    "output": "Výstup"
   },
   "panel": {
     "tools": "Nástroje",
@@ -1261,5 +1262,53 @@
     "note": "Zóna je samostatná. Při přesunu nebo smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
     "zone": "Vytvořit ochrannou zónu",
     "hint": "Vyberte typ v katalogu a kliknutím vložte jeden kus. Další kus stejného typu vložíte jen přes Ctrl + klik na volné místo."
+  },
+  "floorDrawing": {
+    "open": "Výkres podlaží",
+    "openAll": "Výkresy podlaží",
+    "openHint": "Výkres podlaží v měřítku jako PDF nebo SVG: stěny, otvory, prvky se značkami, štítky obvodů, trasy, legenda a razítko.",
+    "dialogTitle": "Výkres podlaží",
+    "close": "Zavřít",
+    "scaleLabel": "Měřítko",
+    "formatLabel": "Formát (na šířku)",
+    "overflow": "Podlaží se na list nevejde ani v jiném měřítku či formátu – část výkresu přesahuje okraj.",
+    "overflowTry": "Podlaží se na list nevejde. Vejde se v měřítku 1:{{scale}} na formát {{format}}.",
+    "useBetter": "Použít",
+    "noFloor": "Není vybrané podlaží.",
+    "exportPdf": "Export PDF",
+    "exportSvg": "Export SVG",
+    "exportAll_one": "Všechna podlaží – PDF ({{count}} list)",
+    "exportAll_few": "Všechna podlaží – PDF ({{count}} listy)",
+    "exportAll_other": "Všechna podlaží – PDF ({{count}} listů)",
+    "fileName": "Výkres {{floor}}",
+    "allFileName": "Výkresy podlaží",
+    "title": "Půdorys {{floor}} – elektroinstalace",
+    "scale": "Měřítko 1:{{scale}}",
+    "legend": "Legenda",
+    "area": "{{area}} m²",
+    "height": "h {{height}}",
+    "defaultHeight": "výška {{height}} mm",
+    "route": "Kabelová trasa",
+    "riser": "Stoupačka",
+    "symbol": {
+      "socket": "Zásuvka jednonásobná",
+      "socket2": "Zásuvka dvojnásobná",
+      "socketIp44": "Zásuvka v krytí IP44",
+      "socket400": "Zásuvka 400 V",
+      "switch1": "Spínač řazení 1",
+      "switch5": "Spínač řazení 5",
+      "switch6": "Spínač řazení 6",
+      "switch7": "Spínač řazení 7",
+      "switch6Ip44": "Spínač IP44",
+      "button": "Ovladač 0/1",
+      "pir": "Stropní pohybové čidlo (PIR)",
+      "lightOutlet3": "Vývod pro svítidlo 3×1,5",
+      "lightOutlet5": "Vývod pro svítidlo 5×1,5",
+      "cableOutlet": "Kabelový vývod (pevný přívod)",
+      "motor": "Motor žaluzie / rolety",
+      "board": "Rozvaděč",
+      "met": "Hlavní ochranná přípojnice (MET)",
+      "bonding": "Vývod pospojování"
+    }
   }
 }
