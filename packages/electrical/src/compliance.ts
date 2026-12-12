@@ -26,8 +26,8 @@ const APPLIED_IN_DESIGN = new Set([
 ]);
 
 export type RuleComplianceStatus =
-  /** Kontrola proběhla bez nálezu. */
-  | 'ok'
+  /** Ze seznamu nálezů nelze doložit, že kontrola skutečně proběhla a pokryla celý rozsah. */
+  | 'unverified'
   /** Kontrola našla chybu nebo varování. */
   | 'violated'
   /** V profilu chybí hodnota z normy – kontrola neproběhla. */
@@ -36,13 +36,13 @@ export type RuleComplianceStatus =
   | 'applied'
   /** Pravidlo je v profilu vypnuté. */
   | 'disabled'
-  /** Projekt nemá rozvaděč – kontroly obvodů neproběhly. */
+  /** Chybí podklady: rozvaděč nebo údaj potřebný k vyhodnocení. */
   | 'noData'
   /** Pravidlo je v profilu, ale aplikace ho zatím nevyhodnocuje. */
   | 'notImplemented';
 
 export type NormComplianceStatus =
-  | 'ok'
+  | 'unverified'
   | 'violated'
   | 'incomplete'
   | 'applied'
@@ -56,6 +56,8 @@ export interface RuleCompliance {
   title: string;
   status: RuleComplianceStatus;
   findings: number;
+  source: RulesProfile['rules'][number]['source'];
+  hasProjectOverrides: boolean;
 }
 
 export interface NormCompliance {
@@ -80,12 +82,19 @@ function ruleStatus(
 ): RuleComplianceStatus {
   const rule = effectiveRule(profile, p.rulesOverrides, ruleId);
   if (!rule || !rule.enabled) return 'disabled';
+  if (own.some((f) => f.severity !== 'info')) return 'violated';
   if (ruleId === 'ZONE.WALL' && !zoneParams(profile, p.rulesOverrides)) return 'missingValue';
-  if (APPLIED_IN_DESIGN.has(ruleId)) return 'applied';
-  if (!(ruleId in PROFILE_RULES)) return 'notImplemented';
+  if (APPLIED_IN_DESIGN.has(ruleId)) {
+    if (Object.values(rule.params).some((value) => value === null)) return 'missingValue';
+    return 'applied';
+  }
+  if (!Object.hasOwn(PROFILE_RULES, ruleId)) return 'notImplemented';
   if (own.some((f) => f.code === 'missingValue')) return 'missingValue';
-  if (!Object.keys(p.panels).length) return 'noData';
-  return own.some((f) => f.severity !== 'info') ? 'violated' : 'ok';
+  // Sběr nálezů čte parametr, ale zatím nepočítá úbytek napětí.
+  if (ruleId === 'CABLE.VOLTAGE_DROP') return 'notImplemented';
+  if (!Object.keys(p.panels).length || own.some((f) => f.code === 'rcdResidualUnknown'))
+    return 'noData';
+  return 'unverified';
 }
 
 function normStatus(rules: RuleCompliance[]): NormComplianceStatus {
@@ -93,7 +102,7 @@ function normStatus(rules: RuleCompliance[]): NormComplianceStatus {
   const has = (s: RuleComplianceStatus) => rules.some((r) => r.status === s);
   if (has('violated')) return 'violated';
   if (has('missingValue')) return 'incomplete';
-  if (has('ok')) return 'ok';
+  if (has('unverified')) return 'unverified';
   if (has('applied')) return 'applied';
   return 'other';
 }
@@ -116,6 +125,10 @@ export function complianceMatrix(
       title: r.title.cs,
       status: ruleStatus(p, profile, r.id, own),
       findings: own.filter((f) => f.code !== 'missingValue').length,
+      source: r.source,
+      hasProjectOverrides: Object.entries(p.rulesOverrides[r.id] ?? {}).some(
+        ([key, value]) => Object.hasOwn(r.params, key) && value !== null,
+      ),
     };
   };
   const rows: NormCompliance[] = [];
@@ -161,7 +174,7 @@ export function complianceMatrix(
     });
   }
   const summary: Record<NormComplianceStatus, number> = {
-    ok: 0,
+    unverified: 0,
     violated: 0,
     incomplete: 0,
     applied: 0,

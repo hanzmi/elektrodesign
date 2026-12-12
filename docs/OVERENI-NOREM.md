@@ -1,0 +1,21 @@
+# Rozsah kontrol norem v ElektroDesignu
+
+Ověřeno v katalogu ČAS 12. 12. 2026. Katalog dokládá označení, edici a existenci změn a oprav, nikoli výklad jejich požadavků. Žádné nové limity ani znění článků nebyly z katalogových údajů odvozeny.
+
+| Oblast                                    | Oficiální zdroj                                                                                                                                                                       | Co aplikace dokládá / nedokládá                                                                                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zásuvkové obvody a chrániče               | [ČSN 33 2000-4-41 ed. 3, Z1 a Z2](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=503882)                                                                                        | Dílčí kontrola evidovaných chráničů. Nález upozorňuje na problém v modelu; chybějící hodnota nebo prázdný seznam nálezů nedokládá ochranu před úrazem.                            |
+| Vnitřní rozvody, obvody a instalační zóny | [ČSN 33 2130 ed. 4, Opr. 1](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=520530)                                                                                              | Profil eviduje nevyplněné parametry. Projektové hodnoty a orientační předvolby nejsou ověřené normové hodnoty. Úbytek napětí se zatím nevyhodnocuje, ani po zadání mezní hodnoty. |
+| Prostory s vanou nebo sprchou             | [ČSN 33 2000-7-701 ed. 3, Z1 a Opr. 1](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=521575)                                                                                   | Nastavení samostatných obvodů ovlivňuje automatický návrh, neověřuje zóny, přípustnost osazení ani shodu výsledného projektu.                                                     |
+| Vedení tras a výběr kabelu                | [ČSN 33 2000-5-52 ed. 2, Z1 až Z4](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=89336)                                                                                        | Nalezení trasy či délky nedokládá správný způsob uložení ani dimenzování kabelu.                                                                                                  |
+| Ochrana před přepětím                     | [ČSN 33 2000-4-443 ed. 3](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=501145)                                                                                                | Předběžné upozornění na chybějící SPD v modelu. Pouhá přítomnost SPD nedokládá splnění normy.                                                                                     |
+| Revize                                    | [Nařízení vlády č. 190/2022 Sb.](https://e-sbirka.gov.cz/sb/2022/190), [ČSN 33 2000-6 ed. 2, oprava ČAS](https://seznamcsn.agentura-cas.cz/soubory/opravy/33/501748/Zmeny/504829.pdf) | Matice není revizní zpráva. Aplikace neprovádí měření, zkoušky ani revizi zařízení.                                                                                               |
+
+## Jak číst matici
+
+- **Nález** upozorňuje na výsledek stávající dílčí kontroly, nikoli na konečný posudek.
+- **Soulad neověřen** znamená, že z dostupných nálezů nelze prokázat provedení kontroly v celém potřebném rozsahu.
+- **Jen pro návrh** znamená, že parametr lze použít při návrhu; matice nepotvrzuje jeho použití ve stávající instalaci.
+- U každého pravidla je vidět zdroj z profilu, zda je uveden článek a zda byly zadány vlastní hodnoty projektu. Uvedený zdroj v profilu není nezávislé ověření článku.
+
+Před přidáním kladného výsledku kontroly je potřeba doložit konkrétní článek a edici z úplného znění, ověřit použitelnost a výjimky pro daný objekt, zaznamenat původ parametrů a testovat samotné kladné vyhodnocení, nejen absenci nálezu.
