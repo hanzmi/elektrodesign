@@ -612,3 +612,40 @@ test('zarovnání a stejné mezery respektují kolize a vracejí se po jednom kr
   await page.keyboard.press('Control+z');
   await expect(y).toHaveValue('1075');
 });
+
+test('plovoucí panel a pravé tlačítko pracují s výběrem a zachovají posun plátna', async ({
+  page,
+}) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 1000, 1500);
+  await ctrlClickMm(page, 2400, 1500);
+  await clickMm(page, 1000, 1500);
+  const bar = page.getByTestId('equipment-toolbar'),
+    menu = page.getByTestId('equipment-menu');
+  await bar.getByRole('button', { name: 'Otočit o 90°' }).click();
+  await expect(page.getByTestId('equipment-item').locator('summary')).toContainText('450 × 600');
+  await ctrlClickMm(page, 2400, 1500);
+  const at = await screen(page, 1000, 1500);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Otočit o 90°' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(bar).toBeVisible();
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await menu.getByRole('button', { name: 'Smazat' }).click();
+  await expect(page.getByTestId('equipment-item')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('equipment-item')).toHaveCount(2);
+  const empty = await screen(page, 3500, 2500);
+  const editor = page.getByTestId('editor');
+  const before = await editor.getAttribute('data-ox');
+  await page.mouse.move(empty.x, empty.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(empty.x - 50, empty.y, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  await expect(editor).not.toHaveAttribute('data-ox', before!);
+  await expect(menu).toHaveCount(0);
+});

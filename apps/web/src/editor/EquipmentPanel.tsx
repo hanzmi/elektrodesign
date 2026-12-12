@@ -1,10 +1,9 @@
+import { equipmentAction, rotateItem } from './equipmentActions';
 import { Thumbnail } from './Furniture';
 import { EQUIPMENT_TYPES, type Equipment } from '@ed/core';
 import {
   arrangeEquipment,
   type EquipmentLayout,
-  copyEquipment,
-  pasteEquipment,
   equipmentZone,
   removeEquipment,
   saveEquipment,
@@ -37,22 +36,7 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
       <button onClick={() => requestFocus([e, { x: e.x + e.widthMm, y: e.y + e.heightMm }])}>
         {t('protect.show')}
       </button>
-      <button
-        onClick={() =>
-          dispatch(
-            saveEquipment({
-              ...e,
-              turns: ((e.turns ?? 0) + 1) % 4,
-              x: e.x + (e.widthMm - e.heightMm) / 2,
-              y: e.y + (e.heightMm - e.widthMm) / 2,
-              widthMm: e.heightMm,
-              heightMm: e.widthMm,
-            }),
-          )
-        }
-      >
-        {t('equipment.rotate')}
-      </button>
+      <button onClick={() => rotateItem(e)}>{t('equipment.rotate')}</button>
       <button onClick={() => dispatch(removeEquipment({ id: e.id }))}>{t('action.delete')}</button>
       <NumberField
         label={t('equipment.gap')}
@@ -82,35 +66,8 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
 }
 export function EquipmentPanel() {
   const { t } = useTranslation();
-  const {
-    project,
-    floorId,
-    equipmentKind,
-    equipmentIds,
-    equipmentClipboard,
-    dispatch,
-    requestFocus,
-  } = useProjectStore();
+  const { project, floorId, equipmentKind, equipmentIds, equipmentClipboard } = useProjectStore();
   const selectedEquipment = equipmentIds[0];
-  function action(key: string) {
-    if (!floorId) return;
-    const clip = key === 'v' ? equipmentClipboard : copyEquipment(project, equipmentIds);
-    if (!clip?.items.length) return;
-    if (key === 'c') {
-      useProjectStore.setState({ equipmentClipboard: clip });
-      return;
-    }
-    dispatch(pasteEquipment({ clip, floorId }));
-    const added = Object.values(useProjectStore.getState().project.equipment).filter(
-      (item) => !project.equipment[item.id],
-    );
-    if (!added.length) return;
-    useProjectStore.setState({
-      placingEquipment: false,
-      equipmentIds: added.map((item) => item.id),
-    });
-    requestFocus(added.flatMap((e) => [e, { x: e.x + e.widthMm, y: e.y + e.heightMm }]));
-  }
   useEffect(() => {
     function handle(ev: KeyboardEvent) {
       if (
@@ -130,7 +87,7 @@ export function EquipmentPanel() {
       )
         return;
       ev.preventDefault();
-      action(key);
+      equipmentAction(key);
     }
     window.addEventListener('keydown', handle);
     return () => window.removeEventListener('keydown', handle);
@@ -139,14 +96,14 @@ export function EquipmentPanel() {
     <>
       <p>{t('equipment.multiHint')}</p>
       <div className="equipment-actions">
-        <button disabled={!equipmentIds.length} onClick={() => action('c')}>
+        <button disabled={!equipmentIds.length} onClick={() => equipmentAction('c')}>
           {t('equipment.copy')}
         </button>
-        <button disabled={!equipmentClipboard} onClick={() => action('v')}>
+        <button disabled={!equipmentClipboard} onClick={() => equipmentAction('v')}>
           {t('equipment.paste')}
           {equipmentClipboard ? ' (' + equipmentClipboard.items.length + ')' : ''}
         </button>
-        <button disabled={!equipmentIds.length} onClick={() => action('d')}>
+        <button disabled={!equipmentIds.length} onClick={() => equipmentAction('d')}>
           {t('equipment.duplicate')}
         </button>
       </div>

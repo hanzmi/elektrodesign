@@ -1,3 +1,4 @@
+import { EquipmentTools } from './EquipmentTools';
 import { Clearances, EquipmentHandles, alignEdges } from './EquipmentHandles';
 import type { Equipment } from '@ed/core';
 import { Furniture } from './Furniture';
@@ -381,6 +382,11 @@ export function Editor(props: {
   const tolMm = SNAP_PX / view.scale;
   const [guides, setGuides] = useState<number[][]>([]);
   const [movingItem, setMovingItem] = useState<Equipment | null>(null);
+  const [equipmentMenu, setEquipmentMenu] = useState<Point | null>(null);
+  useEffect(() => {
+    if (tool !== 'equipment') setEquipmentMenu(null);
+  }, [tool]);
+  useEffect(() => setEquipmentMenu(null), [floorId]);
   const selectedEquipment = equipmentIds[0];
   const group = equipmentIds.length > 1;
   const movingGroup =
@@ -1423,6 +1429,23 @@ export function Editor(props: {
                   y={movingGroup?.find((o) => o.id === e.id)?.y ?? e.y}
                   listening={tool === 'equipment' || (selectable && !pick)}
                   draggable={tool === 'equipment' && !e.locked}
+                  onMouseDown={(ev) => {
+                    if (ev.evt.button === 2) ev.cancelBubble = true;
+                  }}
+                  onContextMenu={(ev) => {
+                    ev.evt.preventDefault();
+                    ev.cancelBubble = true;
+                    if (selectable) setTool('equipment');
+                    useProjectStore.setState({
+                      placingEquipment: false,
+                      equipmentIds: equipmentIds.includes(e.id) ? equipmentIds : [e.id],
+                    });
+                    const rect = rootRef.current!.getBoundingClientRect();
+                    setEquipmentMenu({
+                      x: ev.evt.clientX - rect.left,
+                      y: ev.evt.clientY - rect.top,
+                    });
+                  }}
                   onClick={(ev) => {
                     ev.cancelBubble = true;
                     if (ev.evt.button !== 0) return;
@@ -2328,6 +2351,28 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
+      {tool === 'equipment' &&
+        selectedEquipment &&
+        !movingItem &&
+        !equipmentDraft &&
+        !editDim &&
+        !selectionBox && (
+          <EquipmentTools
+            width={props.width}
+            height={props.height}
+            menu={equipmentMenu}
+            close={() => setEquipmentMenu(null)}
+            points={equipmentIds.flatMap((id) => {
+              const item = project.equipment[id]!;
+              return [item.x, item.x + item.widthMm].flatMap((x) =>
+                [item.y, item.y + item.heightMm].map((y) => {
+                  const world = localToWorld({ x, y }, placement);
+                  return { x: view.x + world.x * view.scale, y: view.y + world.y * view.scale };
+                }),
+              );
+            })}
+          />
+        )}
       {editDim?.sides && (
         <div
           className="dimension-sides"
