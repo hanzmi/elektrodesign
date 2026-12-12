@@ -352,6 +352,11 @@ test('kóty řady upraví rozteč, odmítnou překrytí a dovolí zrušit změnu
   await input.fill('750');
   await input.press('Enter');
   await expect(labels).toHaveText(['1000 mm', '750 mm', '1250 mm']);
+  await labels.nth(1).click();
+  await input.fill('650');
+  await dims.getByRole('button', { name: /levou/ }).click();
+  await input.press('Enter');
+  await expect(labels).toHaveText(['1100 mm', '650 mm', '1250 mm']);
   await labels.last().click();
   await input.fill('600');
   await input.press('Escape');
@@ -388,6 +393,13 @@ test('kóta posune vybraný vypínač vůči zásuvce a Ctrl+Z vrátí jeho polo
   await input.fill('800');
   await input.press('Enter');
   await expect(labels).toHaveText(['800 mm', '1700 mm']);
+  await labels.last().click();
+  await input.fill('1200');
+  await dims.getByRole('button', { name: /pravou/ }).click();
+  await input.press('Enter');
+  await expect(labels).toHaveText(['800 mm', '1200 mm']);
+  await clickMm(page, 2000, 200);
+  await expect(labels).toHaveText(['1200 mm', '2000 mm']);
 });
 
 test('kóta posune celý rámeček a odmítne přesah krajního člena', async ({ page }) => {
@@ -449,4 +461,27 @@ test('magnet ukáže stejný odstup od rohu, Shift jej vypne', async ({ page }) 
   await drag(true);
   await expect(last).toBeVisible();
   await expect(last).not.toHaveText('800 mm');
+});
+
+test('svislá kóta rozliší horní a dolní prvek i při opačném směru stěny', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 300, 800);
+  await pickItem(page, 'GEN-SP-1');
+  await clickMm(page, 300, 2100);
+  await selectMode(page);
+  await clickMm(page, 200, 2100);
+  const dims = page.locator('.socket-dims');
+  const fixed = await dims.getByRole('button').first().innerText();
+  await dims.getByText('1300 mm', { exact: true }).click();
+  await dims.getByRole('textbox').fill('1100');
+  await dims.getByRole('button', { name: /horní/ }).click();
+  await dims.getByRole('textbox').press('Enter');
+  await expect(dims.getByRole('button').first()).toHaveText(fixed);
+  await clickMm(page, 200, 1000);
+  expect(
+    Math.abs(parseFloat(await dims.getByRole('button').last().innerText()) - 1000),
+  ).toBeLessThan(8);
+  await expect(dims.getByText('1100 mm', { exact: true })).toBeVisible();
 });
