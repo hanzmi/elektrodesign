@@ -1203,7 +1203,7 @@
   "equipment": {
     "moveGroup": "Přesun vybavení",
     "count": "Vybráno {{count}} kusů",
-    "multiHint": "Ctrl + klik na vybavení přidá nebo odebere kus z výběru. Přetažením přesunete celý výběr. Delete smaže výběr a ponechá ochranné zóny na místě. Kopie zahrnuje propojené zóny.",
+    "multiHint": "Tažením z volné plochy vyberete celé kusy uvnitř obdélníku. Ctrl + klik na vybavení přidá nebo odebere kus z výběru. Přetažením přesunete celý výběr. Delete smaže výběr a ponechá ochranné zóny na místě. Kopie zahrnuje propojené zóny.",
     "copy": "Kopírovat · Ctrl+C",
     "paste": "Vložit · Ctrl+V",
     "duplicate": "Duplikovat · Ctrl+D",

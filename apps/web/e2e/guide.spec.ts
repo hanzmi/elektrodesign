@@ -551,3 +551,32 @@ test('Delete smaže jen vybrané vybavení, respektuje pole a skupinu obnoví je
   await page.keyboard.press('Control+z');
   await expect(items).toHaveCount(3);
 });
+
+test('výběrový obdélník vybere jen celé kusy a Delete je smaže společně', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 1000, 1000);
+  await ctrlClickMm(page, 2100, 1000);
+  await ctrlClickMm(page, 3200, 1000);
+  const box = async (x: number, y: number, u: number, v: number) => {
+    const a = await screen(page, x, y),
+      b = await screen(page, u, v);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await page.mouse.up();
+  };
+  await box(3000, 1500, 500, 500);
+  await expect(page.getByTestId('equipment-count')).toContainText('2');
+  await page.keyboard.press('Delete');
+  await expect(page.getByTestId('equipment-item')).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('equipment-item')).toHaveCount(3);
+  await box(500, 500, 2500, 1500);
+  await page.keyboard.down('Control');
+  await box(2800, 500, 3700, 1500);
+  await page.keyboard.up('Control');
+  await expect(page.getByTestId('equipment-count')).toContainText('3');
+});

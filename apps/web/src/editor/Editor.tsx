@@ -293,6 +293,29 @@ export function Editor(props: {
     sides?: { start: string; end: string; startFirst: boolean; value: SpanSide };
     apply: (valueMm: number, side: SpanSide) => void;
   } | null>(null);
+  const boxStart = useRef<Point | null>(null);
+  const skipBoxClick = useRef(false);
+  const [selectionBox, setSelectionBox] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  function cancelBox() {
+    boxStart.current = null;
+    setSelectionBox(null);
+  }
+  useEffect(cancelBox, [tool, floorId]);
+  function boxAt(end: Point) {
+    const start = boxStart.current;
+    if (!start || Math.hypot(start.x - end.x, start.y - end.y) * view.scale < 5) return null;
+    return {
+      x: Math.min(start.x, end.x),
+      y: Math.min(start.y, end.y),
+      width: Math.abs(start.x - end.x),
+      height: Math.abs(start.y - end.y),
+    };
+  }
   const panning = useRef<{ start: Point; view: View } | null>(null);
   const stageRef = useRef<Konva.Stage>(null);
 
@@ -970,6 +993,10 @@ export function Editor(props: {
     updateCursor(e?.target);
     const ptr = pointer();
     if (!ptr) return;
+    if (boxStart.current) {
+      setSelectionBox(boxAt(ptr.local));
+      return;
+    }
     if (panning.current) {
       const px = stageRef.current!.getPointerPosition()!;
       const { start, view: v0 } = panning.current;
@@ -992,6 +1019,16 @@ export function Editor(props: {
   };
 
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    skipBoxClick.current = false;
+    if (
+      tool === 'equipment' &&
+      !placingEquipment &&
+      e.evt.button === 0 &&
+      e.target === stageRef.current
+    ) {
+      boxStart.current = pointer()?.local ?? null;
+      return;
+    }
     // pravé tlačítko během kreslení stěn ukončí lomenou čáru (zadané úseky zůstanou)
     if (e.evt.button === 2 && tool === 'wall' && draft.length > 0) {
       e.evt.preventDefault();
@@ -1017,12 +1054,31 @@ export function Editor(props: {
     }
   };
 
-  const onUp = () => {
+  const onUp = (e: Konva.KonvaEventObject<MouseEvent>) => {
     panning.current = null;
+    if (!boxStart.current) return;
+    const end = pointer()?.local;
+    const box = end && boxAt(end);
+    cancelBox();
+    if (!box || tool !== 'equipment') return;
+    skipBoxClick.current = true;
+    const ids = Object.values(project.equipment)
+      .filter(
+        (item) =>
+          item.floorId === floorId &&
+          item.x >= box.x &&
+          item.y >= box.y &&
+          item.x + item.widthMm <= box.x + box.width &&
+          item.y + item.heightMm <= box.y + box.height,
+      )
+      .map((item) => item.id);
+    useProjectStore.setState({
+      equipmentIds: e.evt.ctrlKey || e.evt.metaKey ? [...new Set([...equipmentIds, ...ids])] : ids,
+    });
   };
 
   const onClick = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (e.evt.button !== 0 || !floorId) return;
+    if (skipBoxClick.current || e.evt.button !== 0 || !floorId) return;
     const ptr = pointer();
     if (!ptr) return;
     // klik mimo existující věci v kreslicím nástroji: výběr se zruší a kreslí se nová
@@ -1286,6 +1342,7 @@ export function Editor(props: {
         onMouseMove={onMove}
         onMouseDown={onDown}
         onMouseUp={onUp}
+        onMouseLeave={cancelBox}
         onClick={onClick}
         onWheel={onWheel}
       >
@@ -2234,6 +2291,16 @@ export function Editor(props: {
                   dash={[px(7), px(3)]}
                 />
               </Group>
+            )}
+            {selectionBox && (
+              <Rect
+                {...selectionBox}
+                listening={false}
+                fill="#087fc21c"
+                stroke="#087fc2"
+                strokeWidth={px(1.5)}
+                dash={[px(6), px(3)]}
+              />
             )}
             {/* značka přichycení jen při kreslení */}
             {((tool === 'wall' && wallDrawing) || tool === 'room') &&
