@@ -2997,3 +2997,48 @@ button.linklike.ctl {
 .app .equipment-tools button:hover:not(:disabled) {
   background: #e5f3ff;
 }
+
+/* 3D pohled rozvaděče (M7c) */
+.panel-3d {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.panel-3d-actions {
+  align-items: center;
+  gap: 16px;
+}
+.panel-3d-cut {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-3d-body {
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+}
+.panel-3d-canvas {
+  flex: 1;
+  height: 520px;
+  min-width: 0;
+  border: 1px solid var(--border, #d1d5db);
+  border-radius: 4px;
+  background: #f8fafc;
+}
+.panel-3d-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 200px;
+  max-height: 520px;
+  overflow: auto;
+}
+.panel-3d-list button {
+  width: 100%;
+  text-align: left;
+}
+.panel-3d-list button.active {
+  outline: 2px solid #2563eb;
+}
