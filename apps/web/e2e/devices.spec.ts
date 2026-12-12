@@ -273,3 +273,26 @@ test('řada zásuvek nejprve ověří směr, vloží dvě zásuvky a vrátí je 
   await page.keyboard.press('Control+z');
   await expect(stats(page)).toContainText('Prvky: 1');
 });
+
+test('rovnoměrná řada respektuje oba odstupy a původní zásuvku', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.getByRole('button', { name: 'Řada zásuvek' }).click();
+  await page.getByLabel('Rovnoměrně po celé stěně').check();
+  await page.getByLabel('Počet nových zásuvek').fill('3');
+  const start = page.getByLabel('Odstup od začátku');
+  await start.fill('1000');
+  const insert = page.getByRole('button', { name: 'Vložit řadu' });
+  await expect(insert).toBeDisabled();
+  await start.fill('600');
+  await page.getByLabel('Odstup od konce').fill('800');
+  await expect(page.getByText(/rozteč os 1300 mm/)).toBeVisible();
+  await insert.click();
+  await expect(stats(page)).toContainText('Prvky: 4');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 1');
+});

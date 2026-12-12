@@ -465,3 +465,23 @@ it('řada zásuvek respektuje líc, výšku zóny, otvor a kraj stěny', () => {
   place(s, 'GEN-ZAS-1', 1500, 200);
   expect(row({ height: 350 }).slots[0]?.issue).toBe('occupied');
 });
+
+it('rozloží nové zásuvky mezi odstupy od konců osy a zachová kolize', () => {
+  const s = setup();
+  const id = place(s, 'GEN-ZAS-1', 1000, 200);
+  const row = (count: number, start = 400, end = 600) =>
+    socketRow(s.p, s.p.devices[id]!, {
+      count,
+      margins: { start, end },
+      height: 450,
+      spacing: 0,
+      direction: -1,
+    });
+  expect(row(4).slots.map((x) => x.point.x)).toEqual([400, 1400, 2400, 3400]);
+  expect(row(4).slots[2]?.issue).toBe('opening');
+  expect(row(1).slots[0]?.point.x).toBe(1900);
+  expect(row(2, 1000).slots[0]?.issue).toBe('occupied');
+  expect(row(17).error).toBe('dense');
+  expect(row(2, 3500).error).toBe('margins');
+  expect(row(2, NaN).error).toBe('margins');
+});

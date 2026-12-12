@@ -1,6 +1,12 @@
 {
   "row": {
     "title": "Řada zásuvek",
+    "even": "Rovnoměrně po celé stěně",
+    "start": "Odstup od začátku (mm)",
+    "end": "Odstup od konce (mm)",
+    "axis": "Odstupy se měří od konců osy stěny. Číslo 1 v náhledu označuje první novou zásuvku.",
+    "center": "Jedna zásuvka uprostřed vymezeného úseku",
+    "pitch": "Nové zásuvky {{count}} · rozteč os {{pitch}} mm",
     "count": "Počet nových zásuvek (1–50)",
     "height": "Výška nových zásuvek (mm)",
     "spacing": "Rozteč os (mm)",
@@ -9,6 +15,8 @@
     "preview": "Nové zásuvky {{count}} · délka řady {{length}} mm",
     "note": "Výchozí zásuvka zůstane beze změny. Nové zásuvky budou bez zapojení. Odstupy jsou návrhové, soulad s ČSN ověřte samostatně.",
     "error": {
+      "margins": "Vyplňte oba nezáporné odstupy. Jejich součet nesmí překročit délku stěny.",
+      "dense": "Rozteč by byla pod 200 mm. Snižte počet zásuvek nebo odstupy.",
       "corner": "Na konci stěny nebo v navazující stěně.",
       "wall": "Vyberte samostatnou zásuvku na stěně.",
       "count": "Zadejte celé číslo od 1 do 50.",

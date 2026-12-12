@@ -13,17 +13,21 @@ export function SocketRow({ source }: { source: Device }) {
   const [spacing, setSpacing] = useState('1000');
   const [height, setHeight] = useState(String(source.heightMm ?? ''));
   const [reverse, setReverse] = useState(false);
+  const [even, setEven] = useState(false);
+  const [start, setStart] = useState('500');
+  const [end, setEnd] = useState('500');
   const plan = useMemo(
     () =>
       open
         ? socketRow(project, source, {
+            margins: even ? { start: parseFloat(start), end: parseFloat(end) } : undefined,
             count: Number(count),
             spacing: Number(spacing),
             height: Number(height),
             direction: reverse ? -1 : 1,
           })
         : null,
-    [project, source, count, spacing, height, reverse, open],
+    [project, source, count, spacing, height, reverse, open, even, start, end],
   );
   useEffect(() => {
     if (!plan) return;
@@ -57,22 +61,51 @@ export function SocketRow({ source }: { source: Device }) {
         />
       </label>
       <label>
-        {t('row.spacing')}
-        <input
-          type="number"
-          min="200"
-          value={spacing}
-          onChange={(ev) => setSpacing(ev.target.value)}
-        />
+        <input type="checkbox" checked={even} onChange={(ev) => setEven(ev.target.checked)} />
+        {t('row.even')}
       </label>
+      {even ? (
+        <>
+          <label>
+            {t('row.start')}
+            <input
+              type="number"
+              min="0"
+              value={start}
+              onChange={(ev) => setStart(ev.target.value)}
+            />
+          </label>
+          <label>
+            {t('row.end')}
+            <input type="number" min="0" value={end} onChange={(ev) => setEnd(ev.target.value)} />
+          </label>
+          <small>{t('row.axis')}</small>
+        </>
+      ) : (
+        <label>
+          {t('row.spacing')}
+          <input
+            type="number"
+            min="200"
+            value={spacing}
+            onChange={(ev) => setSpacing(ev.target.value)}
+          />
+        </label>
+      )}{' '}
       <label>
         {t('row.height')}
         <input type="number" min="1" value={height} onChange={(ev) => setHeight(ev.target.value)} />
       </label>
-      <label>
-        <input type="checkbox" checked={reverse} onChange={(ev) => setReverse(ev.target.checked)} />
-        {t('row.reverse')}
-      </label>
+      {!even && (
+        <label>
+          <input
+            type="checkbox"
+            checked={reverse}
+            onChange={(ev) => setReverse(ev.target.checked)}
+          />
+          {t('row.reverse')}
+        </label>
+      )}
       {plan?.error && <p role="alert">{t('row.error.' + plan.error)}</p>}
       {plan?.slots.map(
         (s, i) =>
@@ -84,7 +117,14 @@ export function SocketRow({ source }: { source: Device }) {
       )}
       {valid && (
         <p role="status">
-          {t('row.preview', { count: plan.slots.length, length: Number(count) * Number(spacing) })}
+          {even
+            ? plan.slots.length === 1
+              ? t('row.center')
+              : t('row.pitch', { pitch: Number(plan.pitch?.toFixed(1)), count: plan.slots.length })
+            : t('row.preview', {
+                count: plan.slots.length,
+                length: Number(count) * Number(spacing),
+              })}
         </p>
       )}
       <small>{t('row.note')}</small>

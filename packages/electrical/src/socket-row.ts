@@ -12,6 +12,7 @@ import {
 export type SocketRowOptions = {
   count: number;
   spacing: number;
+  margins?: { start: number; end: number } | undefined;
   height: number;
   direction: 1 | -1;
 };
@@ -30,7 +31,7 @@ export function socketRow(p: Project, source: Device, o: SocketRowOptions) {
   const floor = p.floors[source.floorId];
   if (!wall || !floor || wall.floorId !== source.floorId) return { slots, error: 'wall' };
   if (!Number.isInteger(o.count) || o.count < 1 || o.count > 50) return { slots, error: 'count' };
-  if (!Number.isFinite(o.spacing) || o.spacing < 200) return { slots, error: 'spacing' };
+
   if (
     !Number.isFinite(o.height) ||
     o.height <= 0 ||
@@ -38,8 +39,21 @@ export function socketRow(p: Project, source: Device, o: SocketRowOptions) {
   )
     return { slots, error: 'height' };
   const length = distance(p.wallNodes[wall.startNode]!, p.wallNodes[wall.endNode]!);
-  const available = o.direction === 1 ? length - pl.offsetMm : pl.offsetMm;
-  if (o.spacing * o.count > available) return { slots, error: 'length' };
+  let step = o.spacing * o.direction;
+  let first = pl.offsetMm + step;
+  if (o.margins) {
+    const { start, end } = o.margins;
+    const span = length - start - end;
+    if (!Number.isFinite(span) || start < 0 || end < 0 || span < 0)
+      return { slots, error: 'margins' };
+    first = o.count === 1 ? start + span / 2 : start;
+    step = o.count === 1 ? 0 : span / (o.count - 1);
+    if (o.count > 1 && step < 200) return { slots, error: 'dense' };
+  } else {
+    if (!Number.isFinite(o.spacing) || o.spacing < 200) return { slots, error: 'spacing' };
+    const available = o.direction === 1 ? length - pl.offsetMm : pl.offsetMm;
+    if (o.spacing * o.count > available) return { slots, error: 'length' };
+  }
   const existing = Object.values(p.devices)
     .filter((d) => d.floorId === source.floorId)
     .map((d) => resolveDevice(p, d)?.pose);
@@ -51,8 +65,8 @@ export function socketRow(p: Project, source: Device, o: SocketRowOptions) {
     (w) => w.floorId === source.floorId && w.id !== wall.id,
   );
   const openings = Object.values(p.openings).filter((op) => op.wallId === pl.wallId);
-  for (let i = 1; i <= o.count; i++) {
-    const offsetMm = pl.offsetMm + i * o.spacing * o.direction;
+  for (let i = 0; i < o.count; i++) {
+    const offsetMm = first + i * step;
     const placement = { ...pl, offsetMm };
     const point = resolvePlacement(p, placement)!;
     const issue =
@@ -91,5 +105,5 @@ export function socketRow(p: Project, source: Device, o: SocketRowOptions) {
       },
     });
   }
-  return { slots, error: null };
+  return { slots, error: null, pitch: Math.abs(step) };
 }
