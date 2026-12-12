@@ -246,3 +246,30 @@ test('nabídka elektroprvku vloží stejný typ jednou a smaže cílový prvek',
   await page.keyboard.press('Control+z');
   await expect(stats(page)).toContainText('Prvky: 2');
 });
+
+test('řada zásuvek nejprve ověří směr, vloží dvě zásuvky a vrátí je jedním krokem', async ({
+  page,
+}) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.getByRole('button', { name: 'Řada zásuvek' }).click();
+  const insert = page.getByRole('button', { name: 'Vložit řadu' });
+  await page.getByLabel('Počet nových zásuvek').fill('2');
+  await page.getByLabel('Rozteč os (mm)').fill('800');
+  await page.getByLabel('Výška nových zásuvek').fill('450');
+  await page.getByLabel('Obrátit směr').check();
+  await expect(insert).toBeDisabled();
+  await expect(stats(page)).toContainText('Prvky: 1');
+  await page.getByLabel('Obrátit směr').uncheck();
+  await expect(page.getByText(/délka řady 1600 mm/)).toBeVisible();
+  await insert.click();
+  await expect(stats(page)).toContainText('Prvky: 3');
+  await clickMm(page, 2600, 200);
+  await expect(page.getByTestId('device-height')).toHaveValue('450');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 1');
+});

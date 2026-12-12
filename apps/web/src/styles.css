@@ -2929,3 +2929,36 @@ button.linklike.ctl {
 .app .equipment-tools button:hover:not(:disabled) {
   background: #e5f3ff;
 }
+.socket-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid #bdd1e3;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.socket-row legend {
+  font-weight: 600;
+}
+.socket-row input[type='number'] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 5px;
+  border: 1px solid #9aafbf;
+  border-radius: 5px;
+}
+.socket-row p {
+  margin: 0;
+  color: #087560;
+}
+.socket-row p[role='alert'] {
+  color: #a4262c;
+}
+.socket-row button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -17,7 +17,7 @@ import {
   execute,
 } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
-import type { Proposal } from '@ed/electrical';
+import type { Proposal, SocketSlot } from '@ed/electrical';
 import { create } from 'zustand';
 
 export const ids = createUlidGenerator();
@@ -92,6 +92,7 @@ export type Pick = { mode: 'connect' | 'control'; deviceId: Id } | null;
  * Zustand drží jen stav UI (nástroj, výběr, podlaží) a podklady (bajty souborů).
  */
 interface ProjectStore {
+  socketPreview: SocketSlot[];
   history: History;
   project: Project;
   canUndo: boolean;
@@ -240,6 +241,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
   };
   return {
     history,
+    socketPreview: [],
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',
