@@ -16,11 +16,35 @@ body {
   margin: 0;
 }
 .app {
+  --app-focus-stroke: var(--colorBrandStroke1);
   height: 100vh;
   display: flex;
   flex-direction: column;
   background: var(--colorNeutralBackground3);
 }
+/* Při práci klávesnicí lze přeskočit lišty i katalog na pracovní plochu. */
+.skip-workspace {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 3;
+  padding: 8px 12px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorBrandForeground1);
+  font-weight: 600;
+  transform: translateY(calc(-100% - 16px));
+}
+.skip-workspace:focus {
+  outline: 2px solid var(--app-focus-stroke);
+  outline-offset: -2px;
+  transform: none;
+}
+.app .main-area:focus-visible {
+  outline: 2px solid var(--app-focus-stroke);
+  outline-offset: -2px;
+}
+
 /* záhlaví aplikace (jako lišta Microsoft 365) */
 .titlebar {
   display: flex;
@@ -60,6 +84,14 @@ body {
   background: var(--colorNeutralBackground1);
   color: var(--colorNeutralForeground1);
   outline: none;
+}
+.app .titlebar .project-name:focus-visible {
+  outline: 2px solid var(--app-focus-stroke);
+  outline-offset: -3px;
+}
+.app .titlebar .titlebar-btn:focus-visible {
+  outline: 2px solid var(--colorNeutralForegroundOnBrand);
+  outline-offset: -3px;
 }
 .app .titlebar .titlebar-btn {
   color: var(--colorNeutralForegroundOnBrand);
@@ -121,6 +153,10 @@ body {
   height: 24px;
   font-size: 24px;
   margin: 0;
+}
+.app .ribbon :is(button, input, select):focus-visible {
+  outline: 2px solid var(--app-focus-stroke);
+  outline-offset: -3px;
 }
 .ribbon .ribbon-btn[aria-pressed='true'] {
   background: var(--colorBrandBackground2);
@@ -1648,8 +1684,25 @@ button.linklike.ctl {
 .ribbon-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.ribbon-head .ribbon-tabs,
+.ribbon-views {
+  flex-shrink: 0;
+}
+.ribbon-nav,
+.ribbon-utility {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ribbon-nav {
+  flex: 1;
+}
+.ribbon-utility {
+  margin-inline-start: auto;
 }
 .ribbon-views {
   display: flex;
@@ -1659,23 +1712,27 @@ button.linklike.ctl {
   background: var(--colorNeutralBackground3);
 }
 .app .ribbon-views button {
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
-  padding: 3px 12px;
+  min-height: 28px;
+  padding: 4px 12px;
   border-radius: var(--borderRadiusSmall);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 600;
   color: var(--colorNeutralForeground2);
-  min-height: 0;
 }
 .app .ribbon-views button:hover {
   background: var(--colorSubtleBackgroundHover);
 }
-.app .ribbon-views button[aria-selected='true'] {
-  background: var(--colorNeutralBackground1);
-  color: var(--colorBrandForeground1);
-  font-weight: 600;
-  box-shadow: var(--shadow2);
+.app .ribbon-views button[aria-pressed='true'] {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+  box-shadow: inset 0 0 0 1px var(--colorBrandStroke1);
+}
+@media (forced-colors: active) {
+  .app .ribbon-views button[aria-pressed='true'] {
+    border-color: Highlight;
+  }
 }
 
 /* hlášení chyby: zmražený snímek okna s výběrem oblasti */
@@ -2596,10 +2653,6 @@ button.linklike.ctl {
   margin: 2px 0 10px;
 }
 @media (max-width: 950px) {
-  .ribbon-head {
-    overflow-x: auto;
-    white-space: nowrap;
-  }
   .app .sidebar {
     width: 13rem;
     padding: 8px;
@@ -2611,6 +2664,18 @@ button.linklike.ctl {
 @media (max-width: 720px) {
   .app {
     height: 100dvh;
+  }
+  .ribbon-head {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ribbon-head .ribbon-tabs,
+  .ribbon-nav {
+    overflow-x: auto;
+  }
+  .app .ribbon-views button {
+    padding-inline: 8px;
   }
   .titlebar {
     gap: 4px;
