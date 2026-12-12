@@ -389,3 +389,33 @@ test('kóta posune vybraný vypínač vůči zásuvce a Ctrl+Z vrátí jeho polo
   await input.press('Enter');
   await expect(labels).toHaveText(['800 mm', '1700 mm']);
 });
+
+test('kóta posune celý rámeček a odmítne přesah krajního člena', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  for (const [code, x] of [
+    ['GEN-ZAS-1', 1000],
+    ['GEN-SP-1', 1200],
+    ['GEN-ZAS-2', 1350],
+  ] as const) {
+    await pickItem(page, code);
+    await clickMm(page, x, 300);
+  }
+  await selectMode(page);
+  await clickMm(page, 1071, 200);
+  await page.getByRole('button', { name: 'Vybrat rámeček' }).click();
+  const dims = page.locator('.socket-dims');
+  const labels = dims.getByRole('button', { name: /Střed rámečku/ });
+  await expect(labels).toHaveText(['1071 mm', '2929 mm']);
+  await labels.first().click();
+  const input = dims.getByRole('textbox');
+  await input.fill('50');
+  await input.press('Enter');
+  await expect(dims.getByRole('alert')).toBeVisible();
+  await input.fill('2000');
+  await input.press('Enter');
+  await expect(labels).toHaveText(['2000 mm', '2000 mm']);
+  await expect(page.getByTestId('properties')).toContainText('Prvků v rámečku: 3');
+  await page.keyboard.press('Control+z');
+  await expect(labels).toHaveText(['1071 mm', '2929 mm']);
+});

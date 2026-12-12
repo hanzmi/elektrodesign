@@ -1,10 +1,12 @@
-import type { Device, Point } from '@ed/core';
+import type { Assembly, Device, Point } from '@ed/core';
 import {
   distance,
   applies,
   groupFor,
   hitsZone,
   moveDevice,
+  memberPose,
+  moveAssembly,
   resolveDevice,
   resolvePlacement,
 } from '@ed/geometry';
@@ -17,13 +19,14 @@ export function SocketDimensions({
   category,
   screen,
 }: {
-  source: Device;
-  category: string;
+  source: Device | Assembly;
+  category: (code: string) => string;
   screen: (p: Point) => Point;
 }) {
   const { t } = useTranslation();
   const { project, socketPreview, dragSocket, dispatch } = useProjectStore();
   const [edit, setEdit] = useState<{ key: string; value: string; invalid: boolean } | null>(null);
+  const frame = 'members' in source ? source : null;
   const pl = source.placement;
   const first = socketPreview[0];
   if (pl.kind !== 'wall' || !!first !== !!dragSocket) return null;
@@ -47,7 +50,10 @@ export function SocketDimensions({
     x: face.x + dx * (offset - base.offsetMm) - (sign * dy * h) / scale,
     y: face.y + dy * (offset - base.offsetMm) + (sign * dx * h) / scale,
   });
-  const neighbors = Object.values(project.devices).flatMap((d) => {
+  const neighbors = [
+    ...Object.values(project.devices),
+    ...Object.values(project.assemblies),
+  ].flatMap((d) => {
     const other = d.placement;
     return d.id !== source.id &&
       other.kind === 'wall' &&
@@ -80,30 +86,38 @@ export function SocketDimensions({
     const placement = { ...pl, offsetMm };
     const next = resolvePlacement(project, placement);
     if (!next) return false;
+    const ids = frame?.members ?? [source.id];
+    const half = frame?.orientation === 'horizontal' ? ((ids.length - 1) * frame.pitchMm) / 2 : 0;
+    if (offsetMm - half <= 0 || offsetMm + half >= length) return false;
     if (
       Object.values(project.openings).some(
-        (o) => o.wallId === pl.wallId && Math.abs(o.offsetMm - offsetMm) < o.widthMm / 2 + 100,
+        (o) =>
+          o.wallId === pl.wallId && Math.abs(o.offsetMm - offsetMm) < half + o.widthMm / 2 + 100,
       )
     )
       return false;
-    if (
-      Object.values(project.protectionZones).some(
-        (z) =>
-          z.floorId === source.floorId &&
-          applies(z, groupFor(category)) &&
-          hitsZone(z, next, next, source.heightMm),
+    const others = Object.values(project.devices)
+      .filter((d) => !ids.includes(d.id) && d.floorId === source.floorId)
+      .map((d) => resolveDevice(project, d)?.pose);
+    for (const [i, id] of ids.entries()) {
+      const device = project.devices[id];
+      if (!device) return false;
+      const { pose, heightMm } = frame
+        ? memberPose(next, frame, i)
+        : { pose: next, heightMm: device.heightMm };
+      const target = groupFor(category(device.catalogCode));
+      if (
+        Object.values(project.protectionZones).some(
+          (z) =>
+            z.floorId === source.floorId && applies(z, target) && hitsZone(z, pose, pose, heightMm),
+        )
       )
-    )
-      return false;
-    if (
-      Object.values(project.devices).some((d) => {
-        if (d.id === source.id || d.floorId !== source.floorId) return false;
-        const pose = resolveDevice(project, d)?.pose;
-        return pose && distance(pose, next) < 200 - 1e-6;
-      })
-    )
-      return false;
-    dispatch(moveDevice({ id: source.id, placement }));
+        return false;
+      if (others.some((other) => other && distance(other, pose) < 200 - 1e-6)) return false;
+    }
+    dispatch(
+      frame ? moveAssembly({ id: frame.id, placement }) : moveDevice({ id: source.id, placement }),
+    );
     return true;
   }
   const labels: Point[] = [];
@@ -131,7 +145,7 @@ export function SocketDimensions({
         const start = pos(left.x, 14),
           finish = pos(right.x, 14);
         const style = { left: center.x, top: center.y };
-        const label = first
+        const gapLabel = first
           ? t('row.dimension', { number: target.i + 1 })
           : t(
               direction === 1
@@ -142,6 +156,7 @@ export function SocketDimensions({
                   ? 'row.fromEnd'
                   : 'row.fromNext',
             );
+        const label = frame ? t('row.frameCenter', { gap: gapLabel }) : gapLabel;
         const value = Number(gap.toFixed(2));
         return (
           <div key={key}>

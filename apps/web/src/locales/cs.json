@@ -1,6 +1,7 @@
 {
   "row": {
     "title": "Řada zásuvek",
+    "frameCenter": "Střed rámečku – {{gap}}",
     "fromStart": "Vzdálenost od začátku stěny (mm)",
     "fromEnd": "Vzdálenost od konce stěny (mm)",
     "fromPrevious": "Vzdálenost od předchozího prvku (mm)",

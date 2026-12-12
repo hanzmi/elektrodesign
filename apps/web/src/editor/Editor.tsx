@@ -1326,6 +1326,8 @@ export function Editor(props: {
         )
       : [];
   const single = selectedViews.length === 1 ? selectedViews[0] : undefined;
+  const dimensionSource =
+    selection?.kind === 'assembly' ? project.assemblies[selection.id] : single?.device;
   function deviceCommand(key: string) {
     const store = useProjectStore.getState();
     if (key === 'delete') {
@@ -2488,11 +2490,11 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
-      {single && selectable && !pick && (
+      {dimensionSource && selectable && !pick && (
         <SocketDimensions
-          key={single.device.id + (socketPreview.length ? 'preview' : 'existing')}
-          category={single.item?.category ?? 'other'}
-          source={single.device}
+          key={dimensionSource.id + (socketPreview.length ? 'preview' : 'existing')}
+          category={(code) => byCode.get(code)?.category ?? 'other'}
+          source={dimensionSource}
           screen={(point) => {
             const w = localToWorld(point, placement);
             return { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale };
