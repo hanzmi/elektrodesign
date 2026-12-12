@@ -1201,6 +1201,10 @@
     "kindCol": "Druh"
   },
   "equipment": {
+    "link": "Propojit zónu s vybavením",
+    "linkNote": "Zóna se přizpůsobí poloze a rozměrům vybavení. Po smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
+    "detach": "Odpojit od vybavení",
+    "linked": "Propojeno s vybavením",
     "handles": "Tažením za roh změníte velikost. Modrým kolečkem otočíte po 90°. Při přesunu podržte Shift pro vypnutí přichycení ke stěně.",
     "catalog": "Zpět do katalogu",
     "all": "Vše",

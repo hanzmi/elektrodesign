@@ -9,6 +9,7 @@ import { NumberField } from './fields';
 function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
   const { t } = useTranslation();
   const { dispatch, requestFocus, setTool, project } = useProjectStore();
+  const [linked, setLinked] = useState(false);
   const [gap, setGap] = useState(0);
   const name = t('equipment.' + e.kind);
   return (
@@ -49,7 +50,11 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
         value={gap}
         onCommit={(v) => setGap(Math.max(0, v))}
       />
-      <p>{t('equipment.note')}</p>
+      <label>
+        <input type="checkbox" checked={linked} onChange={(ev) => setLinked(ev.target.checked)} />
+        {t('equipment.link')}
+      </label>
+      <p>{t(linked ? 'equipment.linkNote' : 'equipment.note')}</p>
       <button
         data-testid="equipment-zone"
         className="room-trigger"
@@ -57,7 +62,7 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
           const names = new Set(Object.values(project.protectionZones).map((z) => z.name));
           let n = 1;
           while (names.has(name + ' ' + n)) n++;
-          dispatch(equipmentZone(e, name + ' ' + n, gap));
+          dispatch(equipmentZone(e, name + ' ' + n, gap, linked));
           if (!useProjectStore.getState().commandError) setTool('protect');
         }}
       >

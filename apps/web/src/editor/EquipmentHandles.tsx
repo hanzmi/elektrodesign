@@ -135,3 +135,73 @@ export function EquipmentHandles({
     </Group>
   );
 }
+
+export function Clearances({
+  item,
+  project,
+  px,
+}: {
+  item: Equipment;
+  project: Project;
+  px: (n: number) => number;
+}) {
+  const { x, y, widthMm: w, heightMm: h } = item;
+  const cx = x + w / 2,
+    cy = y + h / 2;
+  let left = -Infinity,
+    right = Infinity,
+    top = -Infinity,
+    bottom = Infinity;
+  for (const wall of Object.values(project.walls)) {
+    if (wall.floorId !== item.floorId) continue;
+    const a = project.wallNodes[wall.startNode],
+      b = project.wallNodes[wall.endNode];
+    if (!a || !b) continue;
+    const r = wall.thicknessMm / 2;
+    if (a.x === b.x && cy >= Math.min(a.y, b.y) && cy <= Math.max(a.y, b.y)) {
+      if (a.x + r <= x) left = Math.max(left, a.x + r);
+      if (a.x - r >= x + w) right = Math.min(right, a.x - r);
+    }
+    if (a.y === b.y && cx >= Math.min(a.x, b.x) && cx <= Math.max(a.x, b.x)) {
+      if (a.y + r <= y) top = Math.max(top, a.y + r);
+      if (a.y - r >= y + h) bottom = Math.min(bottom, a.y - r);
+    }
+  }
+  const spans = [
+    [left, cy, x, cy],
+    [x + w, cy, right, cy],
+    [cx, top, cx, y],
+    [cx, y + h, cx, bottom],
+  ] as const;
+  return (
+    <Group listening={false}>
+      {spans.map(([a, b, c, d], i) => {
+        const length = c - a + d - b;
+        if (!Number.isFinite(length)) return null;
+        const color = '#07588c';
+        return (
+          <Group key={i} x={a} y={b} rotation={i < 2 ? 0 : 90}>
+            <Line
+              points={[0, 0, length, 0]}
+              stroke={color}
+              strokeWidth={px(1)}
+              dash={[px(4), px(3)]}
+            />
+            {[0, length].map((v, j) => (
+              <Line key={j} points={[v, -px(4), v, px(4)]} stroke={color} strokeWidth={px(1.5)} />
+            ))}
+            <Text
+              x={length / 2 - px(38)}
+              y={-px(17)}
+              width={px(76)}
+              text={Math.round(length) + ' mm'}
+              align="center"
+              fontSize={px(12)}
+              fill={color}
+            />
+          </Group>
+        );
+      })}
+    </Group>
+  );
+}

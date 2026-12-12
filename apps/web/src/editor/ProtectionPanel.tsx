@@ -42,32 +42,59 @@ export function ProtectionPanel() {
               value={z.name}
               onCommit={(name) => dispatch(saveProtection({ ...z, name }))}
             />
-            {(['x', 'y', 'widthMm', 'heightMm'] as const)
-              .filter((key) => z.shape !== 'circle' || key !== 'heightMm')
-              .map((key) => (
+            {z.link ? (
+              <>
+                <p>
+                  {t('equipment.linked')} · {z.widthMm} × {z.heightMm} mm
+                </p>
                 <NumberField
-                  key={key}
-                  label={t(
-                    'protect.' + (key === 'widthMm' && z.shape === 'circle' ? 'diameter' : key),
-                  )}
-                  value={z[key]}
-                  onCommit={(v) =>
+                  label={t('equipment.gap')}
+                  value={z.link.gapMm}
+                  onCommit={(gapMm) =>
                     dispatch(
-                      saveProtection({
-                        ...z,
-                        [key]: v,
-                        ...(key === 'widthMm' && z.shape === 'circle'
-                          ? {
-                              heightMm: v,
-                              x: z.x + (z.widthMm - v) / 2,
-                              y: z.y + (z.heightMm - v) / 2,
-                            }
-                          : {}),
-                      }),
+                      saveProtection({ ...z, link: { equipmentId: z.link!.equipmentId, gapMm } }),
                     )
                   }
                 />
-              ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = { ...z };
+                    delete next.link;
+                    dispatch(saveProtection(next));
+                  }}
+                >
+                  {t('equipment.detach')}
+                </button>
+              </>
+            ) : (
+              (['x', 'y', 'widthMm', 'heightMm'] as const)
+                .filter((key) => z.shape !== 'circle' || key !== 'heightMm')
+                .map((key) => (
+                  <NumberField
+                    key={key}
+                    label={t(
+                      'protect.' + (key === 'widthMm' && z.shape === 'circle' ? 'diameter' : key),
+                    )}
+                    value={z[key]}
+                    onCommit={(v) =>
+                      dispatch(
+                        saveProtection({
+                          ...z,
+                          [key]: v,
+                          ...(key === 'widthMm' && z.shape === 'circle'
+                            ? {
+                                heightMm: v,
+                                x: z.x + (z.widthMm - v) / 2,
+                                y: z.y + (z.heightMm - v) / 2,
+                              }
+                            : {}),
+                        }),
+                      )
+                    }
+                  />
+                ))
+            )}
             {(['fromMm', 'toMm'] as const).map((key) => (
               <OptionalNumberField
                 key={key}

@@ -1,4 +1,5 @@
 import {
+  expandedBounds,
   EQUIPMENT_TYPES,
   ZONE_TARGETS,
   ACTUATOR_CHANNEL_TYPES,
@@ -415,6 +416,7 @@ export const projectSchema = z
         .strictObject({
           ...entity,
           floorId: id,
+          link: z.strictObject({ equipmentId: id, gapMm: z.number().nonnegative() }).optional(),
           shape: z.enum(['rect', 'circle', 'polygon']).optional(),
           vertices: z
             .array(z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }))
@@ -494,6 +496,23 @@ export const projectSchema = z
     }
     for (const e of Object.values(p.equipment))
       ref(e.floorId in p.floors, ['equipment', e.id, 'floorId'], 'Podlaží neexistuje.');
+    for (const zone of Object.values(p.protectionZones)) {
+      if (!zone.link) continue;
+      const e = p.equipment[zone.link.equipmentId];
+      const bounds = e && expandedBounds(e, zone.link.gapMm);
+      ref(
+        !!e &&
+          e.floorId === zone.floorId &&
+          zone.shape === 'rect' &&
+          !!bounds &&
+          bounds.x === zone.x &&
+          bounds.y === zone.y &&
+          bounds.widthMm === zone.widthMm &&
+          bounds.heightMm === zone.heightMm,
+        ['protectionZones', zone.id, 'link'],
+        'Neplatné propojení s vybavením.',
+      );
+    }
     for (const z of Object.values(p.protectionZones))
       ref(z.floorId in p.floors, ['protectionZones', z.id, 'floorId'], 'Podlaží neexistuje.');
     for (const l of Object.values(p.circuitLabels))
