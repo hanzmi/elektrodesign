@@ -50,6 +50,8 @@ export function LinkLayer(props: {
   /** Nástroj Výběr (M4b): vodič jde vybrat kliknutím a zalomit kuličkami. */
   selectable?: boolean | undefined;
   selectedCable?: { deviceId: Id; kind: RoutedCable['kind'] } | null | undefined;
+  bendIndex?: number | undefined;
+  onPointClick?: ((index: number) => void) | undefined;
   onSelectCable?: ((deviceId: Id, kind: RoutedCable['kind']) => void) | undefined;
   /** Nové body zalomení vybraného vodiče (vnitřní body jeho čáry v tomto podlaží). */
   onBend?: ((c: RoutedCable, bends: Point[]) => void) | undefined;
@@ -253,6 +255,8 @@ export function LinkLayer(props: {
           color={HIGHLIGHT}
           snap={props.snap ?? (() => null)}
           name="cable-bend"
+          activeIndex={props.bendIndex}
+          onPointClick={props.onPointClick}
           onClick={() => props.onSelectCable?.(sc.deviceId, sc.kind)}
           magnet={px(10)}
           onSplit={(i, at) => onBend(sc, [...inner.slice(0, i), at, ...inner.slice(i)])}

@@ -1,4 +1,5 @@
 import { disciplineOf } from '@ed/lowvoltage';
+import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
 import { SocketDimensions } from './SocketDimensions';
 import { EquipmentTools } from './EquipmentTools';
@@ -64,6 +65,7 @@ import {
   STANDARD_OPENING_WIDTHS_MM,
   resolveFloorRooms,
   resolvePlacement,
+  rotate,
   resizeFaceSpan,
   type SpanSide,
   roomAt,
@@ -110,7 +112,7 @@ import { LinkLayer } from './LinkLayer';
 import { cableColorKey, cableColors, highlightedCircuit } from './cable-colors';
 import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
-import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
+import { cableKey, edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { ignoresProjectShortcuts, isPlanShortcutTarget } from '../shortcuts';
@@ -505,7 +507,8 @@ export function Editor(props: {
   useEffect(() => {
     clip.current = null;
   }, [floorId]);
-  const [groupPreview, setGroupPreview] = useState<ReturnType<typeof transferDevices>>(null);
+  const cancelledGroup = useRef(false);
+  const [groupPreview, setGroupPreview] = useState<ReturnType<typeof transferDevices> | null>(null);
   const categoryOf = (code: string) => byCode.get(code)?.category ?? 'other';
   const selectedDevices = multi.map((id) => project.devices[id]!).filter(Boolean);
   function transferAt(v: DeviceView, point: Point) {
@@ -532,7 +535,7 @@ export function Editor(props: {
         { x: 0, y: s },
         { x: 0, y: -s },
       ]) {
-        const result = transferDevices(project, devices, delta, true, categoryOf);
+        const result = transferDevices(project, devices, delta, true, categoryOf).items;
         if (!result) continue;
         const ids = result.map(() => userCtx.ids.next());
         batch(
@@ -758,9 +761,13 @@ export function Editor(props: {
   const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false, shift = false) => {
     if (multi.length > 1 && multi.includes(v.device.id)) {
       setGroupPreview(null);
-      const result = transferAt(v, local);
+      if (cancelledGroup.current) {
+        cancelledGroup.current = false;
+        return;
+      }
+      const { items: result, error } = transferAt(v, local);
       if (!result) {
-        setCommandError(t('bulk.transferError'));
+        setCommandError(t('bulk.' + error));
         return;
       }
       if (result.some((r) => r.device.id === v.device.id && distance(r.point, v.pose) > 1e-6))
@@ -1074,10 +1081,137 @@ export function Editor(props: {
     setRoomDraft([]);
   };
 
+  const [step, setStep] = useState(10);
+  const [bendIndex, setBendIndex] = useState<number>();
+  const [slotIndex, setSlotIndex] = useState<number>();
+  const cable =
+    selection?.kind === 'cable'
+      ? cables.byKey.get(cableKey(selection.id, selection.cable))
+      : undefined;
+  const activeCable =
+    cable?.status === 'free' &&
+    cable.points.length > 2 &&
+    cable.points.every((p) => p.floorId === floorId) &&
+    !proposal &&
+    settings.linkLayer !== 'off'
+      ? cable
+      : null;
+  useEffect(() => {
+    setBendIndex(undefined);
+    setSlotIndex(undefined);
+  }, [selection, tool, floorId]);
+  useEffect(() => {
+    if (!socketPreview.length) setSlotIndex(undefined);
+  }, [socketPreview.length]);
+  const activeSlot =
+    slotIndex === undefined ? undefined : socketPreview[slotIndex]?.payload.placement;
+  const canNudge =
+    !!floorId &&
+    !pick &&
+    !editDim &&
+    !dragWall &&
+    !dragNode &&
+    !dragOpening &&
+    !movingItem &&
+    !groupPreview &&
+    !magnet &&
+    !selectionBox &&
+    (!socketPreview.length || !!activeSlot) &&
+    !draft.length &&
+    !roomDraft.length &&
+    !routeDraft.length &&
+    (tool === 'equipment'
+      ? equipmentIds.length > 0
+      : tool === 'protect'
+        ? selection?.kind === 'zone'
+        : tool === 'wall'
+          ? !wallDrawing && (selection?.kind === 'wall' || selection?.kind === 'wallNode')
+          : (tool === 'select' || tool === 'device') && multi.length > 0
+            ? true
+            : selection &&
+              (selection.kind !== 'cable' || !!activeCable) &&
+              (tool === 'select' ||
+                (tool === 'device' && ['device', 'assembly', 'cable'].includes(selection.kind)) ||
+                (tool === 'route' && ['routeNode', 'routeEdge'].includes(selection.kind)) ||
+                (tool === 'riser' && selection.kind === 'routeEdge') ||
+                selection.kind === tool));
   // klávesy: Enter dokončí, Esc zruší
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const { importOpen, mainView } = useProjectStore.getState();
+      const direction = arrows[e.key];
+      if (
+        direction &&
+        canNudge &&
+        floorId &&
+        mainView === 'plan' &&
+        !importOpen &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !ignoresProjectShortcuts(e) &&
+        isPlanShortcutTarget(e)
+      ) {
+        e.preventDefault();
+        const amount = e.altKey ? 1 : e.shiftKey ? 100 : step;
+        const local = rotate(direction, (-placement.rotationDeg * Math.PI) / 180);
+        if (activeSlot?.kind === 'wall' && slotIndex !== undefined) {
+          const wall = project.walls[activeSlot.wallId]!;
+          const a = project.wallNodes[wall.startNode]!,
+            b = project.wallNodes[wall.endNode]!;
+          const dot = local.x * (b.x - a.x) + local.y * (b.y - a.y);
+          if (Math.abs(dot) < 1e-6) setCommandError(t('nudge.along'));
+          else if (
+            !Number.isFinite(
+              useProjectStore
+                .getState()
+                .dragSocket?.(
+                  slotIndex,
+                  activeSlot.offsetMm + amount * Math.sign(dot),
+                  distance(a, b),
+                  true,
+                ),
+            )
+          )
+            setCommandError(t('row.invalidGap'));
+          else useProjectStore.setState({ commandError: null });
+          return;
+        }
+        if (activeCable) {
+          if (
+            Object.values(project.cables).some(
+              (c) => c.deviceId === activeCable.deviceId && c.kind === activeCable.kind && c.locked,
+            )
+          ) {
+            setCommandError(t('nudge.locked'));
+            return;
+          }
+          const bends = activeCable.points
+            .slice(1, -1)
+            .map((pt, i) =>
+              bendIndex === undefined || bendIndex === i + 1
+                ? { x: pt.x + local.x * amount, y: pt.y + local.y * amount }
+                : { x: pt.x, y: pt.y },
+            );
+          dispatch(
+            setCableBends({ deviceId: activeCable.deviceId, kind: activeCable.kind, bends }),
+          );
+          return;
+        }
+        const actions = nudge(
+          project,
+          floorId,
+          selection,
+          tool === 'select' || tool === 'device' ? multi : [],
+          tool === 'equipment' ? equipmentIds : [],
+          direction,
+          amount,
+          categoryOf,
+        );
+        if (typeof actions === 'string') setCommandError(t(actions));
+        else if (actions.length === 1) dispatch(actions[0]!);
+        else if (actions.length) batch(actions, t('nudge.move'));
+        return;
+      }
       if (
         mainView === 'plan' &&
         !importOpen &&
@@ -1110,6 +1244,12 @@ export function Editor(props: {
         if (tool === 'route') finishRoute();
       }
       if (e.key === 'Escape') {
+        if (groupPreview) {
+          cancelledGroup.current = true;
+          setGroupPreview(null);
+          stageRef.current?.findOne((node: Konva.Node) => node.isDragging())?.stopDrag();
+          return;
+        }
         // Esc bez rozkreslené věci: kreslení stěn → úpravy stěn, jinak nástroj vypne
         if (idle && !pick && !connectFor && tool === 'wall' && wallDrawing) setWallDrawing(false);
         else if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
@@ -1796,7 +1936,11 @@ export function Editor(props: {
             {Object.values(project.protectionZones)
               .filter((z) => z.floorId === floorId)
               .map((z) => (
-                <Group key={z.id} listening={false}>
+                <Group
+                  key={z.id}
+                  listening={tool === 'protect' && !roomDraft.length}
+                  onClick={(e) => pickClick(e, { kind: 'zone', id: z.id })}
+                >
                   <Line
                     closed
                     points={(z.shape === 'polygon'
@@ -1813,8 +1957,10 @@ export function Editor(props: {
                             { x: z.x, y: z.y + z.heightMm },
                           ]
                     ).flatMap((pt) => [pt.x, pt.y])}
-                    stroke="#b91c38"
-                    strokeWidth={px(1.5)}
+                    stroke={
+                      selection?.kind === 'zone' && selection.id === z.id ? '#175cd3' : '#b91c38'
+                    }
+                    strokeWidth={px(selection?.kind === 'zone' && selection.id === z.id ? 3 : 1.5)}
                     fill="#f43f5e29"
                     dash={[px(6), px(3)]}
                   />
@@ -1987,6 +2133,8 @@ export function Editor(props: {
                 floorId={floorId}
                 colorOf={proposal ? undefined : colorOf}
                 selectable={picks('cable') && !proposal}
+                bendIndex={bendIndex}
+                onPointClick={setBendIndex}
                 selectedCable={
                   selection?.kind === 'cable'
                     ? { deviceId: selection.id, kind: selection.cable }
@@ -2004,9 +2152,10 @@ export function Editor(props: {
                   }
                   select({ kind: 'cable', id, cable: kind });
                 }}
-                onBend={(c, bends) =>
-                  dispatch(setCableBends({ deviceId: c.deviceId, kind: c.kind, bends }))
-                }
+                onBend={(c, bends) => {
+                  setBendIndex(undefined);
+                  dispatch(setCableBends({ deviceId: c.deviceId, kind: c.kind, bends }));
+                }}
                 snap={snapPointer}
                 project={proposal?.preview ?? project}
                 preview={proposalPreview}
@@ -2059,7 +2208,10 @@ export function Editor(props: {
             {floorId &&
               deviceViews.map((v) => {
                 const group = multi.length > 1 && multi.includes(v.device.id);
-                const previewPoint = groupPreview?.find((r) => r.device.id === v.device.id)?.point;
+                const previewPoint =
+                  group && groupPreview
+                    ? { x: v.pose.x + groupPreview.shift.x, y: v.pose.y + groupPreview.shift.y }
+                    : null;
                 const asmId = v.frame?.assembly.id ?? null;
                 const sel =
                   (selection?.kind === 'device' && selection.id === v.device.id) ||
@@ -2091,6 +2243,11 @@ export function Editor(props: {
                     }
                     selected={sel}
                     muted={mutedIds.has(v.device.id)}
+                    invalid={
+                      group &&
+                      !!groupPreview?.error &&
+                      (!groupPreview.blocked || groupPreview.blocked === v.device.id)
+                    }
                     px={px}
                     showLabel={settings.showDeviceLabels}
                     heightText={
@@ -2130,10 +2287,11 @@ export function Editor(props: {
                     }}
                     onSnap={(raw, shift) => {
                       if (!group) return alignDrag(v.device.id, v.item, raw, shift);
+                      cancelledGroup.current = false;
+                      if (commandError) useProjectStore.setState({ commandError: null });
                       const result = transferAt(v, raw);
                       setGroupPreview(result);
-                      const point = result?.find((r) => r.device.id === v.device.id)?.point;
-                      return point ?? raw;
+                      return { x: v.pose.x + result.shift.x, y: v.pose.y + result.shift.y };
                     }}
                     onDragEnd={(local, altKey, shift) => moveDeviceTo(v, local, altKey, shift)}
                   />
@@ -2160,6 +2318,7 @@ export function Editor(props: {
                 }}
                 onClick={(e) => {
                   e.cancelBubble = true;
+                  setSlotIndex(i);
                 }}
                 onDragMove={(e) => {
                   const pl = payload.placement;
@@ -2180,7 +2339,7 @@ export function Editor(props: {
               >
                 <Circle
                   radius={px(12)}
-                  stroke="white"
+                  stroke={slotIndex === i ? '#e8710a' : 'white'}
                   strokeWidth={px(2)}
                   fill={issue ? '#bc2727' : '#087560'}
                 />
@@ -2326,7 +2485,9 @@ export function Editor(props: {
                     x={pos.x}
                     y={pos.y}
                     radius={px(4)}
-                    fill="#fff"
+                    fill={
+                      selection?.kind === 'wallNode' && selection.id === n.id ? '#175cd3' : '#fff'
+                    }
                     stroke="#175cd3"
                     strokeWidth={px(1.5)}
                     draggable
@@ -2365,7 +2526,7 @@ export function Editor(props: {
                           }),
                         );
                     }}
-                    onClick={() => selectable && select({ kind: 'wallNode', id: n.id })}
+                    onClick={(e) => pickClick(e, { kind: 'wallNode', id: n.id })}
                   />
                 );
               })}
@@ -2690,7 +2851,7 @@ export function Editor(props: {
           <button onClick={() => setTool('select')}>{t('link.cancel')}</button>
         </div>
       )}
-      {selectedViews.length > 0 && !editDim && (
+      {selectedViews.length > 0 && !groupPreview && !editDim && (
         <EquipmentTools
           width={showPopover ? Math.max(150, props.width - 310) : props.width}
           height={props.height}
@@ -2855,11 +3016,50 @@ export function Editor(props: {
           ).join(', ')}
         </div>
       )}
+      {groupPreview && (
+        <div
+          className="pick-banner group-feedback"
+          data-testid="group-feedback"
+          role="status"
+          data-blocked={!!groupPreview.error}
+        >
+          {groupPreview.error
+            ? t('bulk.' + groupPreview.error)
+            : t('bulk.shift', {
+                count: multi.length,
+                mm: Math.round(Math.hypot(groupPreview.shift.x, groupPreview.shift.y)),
+              })}
+        </div>
+      )}
+      {canNudge && (
+        <div
+          className="nudge-step"
+          role="group"
+          data-testid="nudge-step"
+          aria-label={t('nudge.step')}
+          title={t('nudge.hint')}
+        >
+          <strong>{t('nudge.step')}</strong>
+          {[1, 10, 100].map((n) => (
+            <button
+              type="button"
+              key={n}
+              aria-pressed={step === n}
+              onClick={() => {
+                setStep(n);
+                rootRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              {n} mm
+            </button>
+          ))}
+        </div>
+      )}
       <div className="editor-status" data-testid="plan-stats">
         {status}
         {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
         {snap && snap.kind !== 'none' && ` · ${t(`snap.${snap.kind}`)}`}
-        {commandError && (
+        {commandError && !groupPreview && (
           <span className="editor-error" role="alert">
             {' · '}
             {t('editor.commandRejected', { message: commandError })}

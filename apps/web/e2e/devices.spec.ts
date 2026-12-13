@@ -548,3 +548,45 @@ test('obdélník vybere dvě zásuvky, skupina se posune, kopíruje a smaže', a
   await clickMm(page, 1900, 200);
   await expect(page.locator('.socket-dims button').first()).toHaveText('800 mm');
 });
+
+test('přesun ukáže příčinu kolize před puštěním a vrátí celou skupinu', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  for (const x of [600, 1400, 3200]) await clickMm(page, x, 300);
+  await selectMode(page);
+  await clickMm(page, 600, 200);
+  await page.keyboard.down('Shift');
+  await clickMm(page, 1400, 200);
+  await page.keyboard.up('Shift');
+  const feedback = page.getByTestId('group-feedback');
+  const move = async (x: number) => {
+    const p = await screen(page, x, 200);
+    await page.mouse.move(p.x, p.y, { steps: 5 });
+  };
+  await move(600);
+  await page.mouse.down();
+  await move(1100);
+  await expect(feedback).toContainText('posun');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(feedback).toHaveCount(0);
+  await move(600);
+  await page.mouse.down();
+  await move(3500);
+  await expect(feedback).toContainText('opuštění stěny');
+  await move(2400);
+  await expect(feedback).toContainText('200 mm');
+  await page.mouse.up();
+  await expect(feedback).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('200 mm');
+  await move(600);
+  await page.mouse.down();
+  await move(1100);
+  await expect(feedback).toHaveAttribute('data-blocked', 'false');
+  await page.mouse.up();
+  await page.keyboard.press('Control+z');
+  await clickMm(page, 600, 200);
+  await expect(page.locator('.socket-dims button').first()).toHaveText('600 mm');
+  await expect(page.locator('.socket-dims button').last()).toHaveText('800 mm');
+});

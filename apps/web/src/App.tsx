@@ -3,6 +3,7 @@ import { type Id, type Point, renameProject } from '@ed/core';
 import {
   removeDevice,
   removeEquipment,
+  removeProtection,
   removeOpening,
   removeRoom,
   removeRouteEdge,
@@ -186,6 +187,7 @@ export function App() {
         run(() => {
           if (selection.kind === 'device') dispatch(removeDevice({ id }));
           if (selection.kind === 'assembly') dispatch(splitAssembly({ id }));
+          if (selection.kind === 'zone') dispatch(removeProtection({ id }));
           if (selection.kind === 'wall') dispatch(removeWall({ id }));
           if (selection.kind === 'opening') dispatch(removeOpening({ id }));
           if (selection.kind === 'room') dispatch(removeRoom({ id }));
