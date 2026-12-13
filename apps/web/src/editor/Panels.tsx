@@ -402,6 +402,7 @@ export function PropertiesPanel() {
   const { t } = useTranslation();
   const { project, selection, dispatch, floorId, multi, tool, mainView } = useProjectStore();
   if (multi.length > 0) return <MultiDeviceProperties />;
+  if (selection?.kind === 'zone') return null;
   if (selection?.kind === 'device') return <DeviceProperties id={selection.id} />;
   if (selection?.kind === 'assembly') return <AssemblyProperties id={selection.id} />;
   if (selection?.kind === 'cable')

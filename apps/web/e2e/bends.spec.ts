@@ -141,6 +141,16 @@ test.describe('zalamování vodičů a tras kuličkami (M4b)', () => {
     await expect(page.getByTestId('cable-bends')).toContainText('1 bod zalomení');
     await expect(page.getByTestId('cable-length-power')).toContainText('volně');
     await expect(page.getByTestId('cable-length-power')).toContainText('Délka');
+    const bend = (await centers(page, { name: 'cable-bend-point' }))[0]!;
+    await page.mouse.click(bend.x, bend.y);
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect
+      .poll(async () => (await centers(page, { name: 'cable-bend-point' }))[0]?.x)
+      .toBeGreaterThan(bend.x + 2);
+    await page.keyboard.press('Control+z');
+    await expect
+      .poll(async () => (await centers(page, { name: 'cable-bend-point' }))[0]?.x)
+      .toBeCloseTo(bend.x, 1);
     // dva úseky = dvě nové kuličky, bod jde dělit dál
     await expect.poll(async () => (await centers(page, { name: 'cable-bend-mid' })).length).toBe(2);
     const next = (await centers(page, { name: 'cable-bend-mid' }))[0]!;

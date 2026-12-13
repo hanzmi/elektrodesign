@@ -1,4 +1,14 @@
 {
+  "nudge": {
+    "step": "Krok šipek",
+    "hint": "Šipky posunou výběr. Alt + šipka posune o 1 mm, Shift + šipka o 100 mm.",
+    "move": "Posun šipkou",
+    "locked": "Výběr je zamčený nebo leží na jiném podlaží.",
+    "along": "Použijte šipku ve směru stěny.",
+    "normal": "Stěnu posunete šipkou kolmo na její osu.",
+    "outside": "Prvek by opustil otvor.",
+    "auto": "Hranice této místnosti určují stěny. Vyberte stěnu, kterou chcete posunout."
+  },
   "bulk": {
     "parallel": "Vyberte prvky na jedné stěně nebo na rovnoběžných stěnách.",
     "shift": "Vybráno {{count}} · posun {{mm}} mm · Esc zruší přesun",
