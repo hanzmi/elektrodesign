@@ -44,6 +44,7 @@ export type Selection =
         | 'wall'
         | 'opening'
         | 'room'
+        | 'zone'
         | 'wallNode'
         | 'device'
         | 'assembly'
@@ -204,6 +205,7 @@ function selectionCollection(kind: NonNullable<Selection>['kind']) {
       wall: 'walls',
       opening: 'openings',
       room: 'rooms',
+      zone: 'protectionZones',
       wallNode: 'wallNodes',
       device: 'devices',
       assembly: 'assemblies',

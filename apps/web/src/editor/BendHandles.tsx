@@ -28,6 +28,8 @@ export function BendHandles(props: {
   onRemove?: ((index: number) => void) | undefined;
   /** Klik na kuličku bez tažení (např. jako klik na samotnou čáru). */
   onClick?: (() => void) | undefined;
+  activeIndex?: number | undefined;
+  onPointClick?: ((index: number) => void) | undefined;
   name: string;
 }) {
   const { points: pts, radius: r, color } = props;
@@ -162,13 +164,18 @@ export function BendHandles(props: {
             x={p.x}
             y={p.y}
             radius={r}
-            fill={color}
+            fill={props.activeIndex === i ? '#e8710a' : color}
             stroke="#fff"
             strokeWidth={r * 0.3}
             draggable={props.onMove !== undefined}
             name={`${props.name}-point`}
             onMouseDown={stop}
-            onClick={click}
+            onClick={(ev) => {
+              if (props.onPointClick) {
+                stop(ev);
+                props.onPointClick(i);
+              } else click(ev);
+            }}
             onDblClick={(ev) => {
               ev.cancelBubble = true;
               props.onRemove?.(i);
