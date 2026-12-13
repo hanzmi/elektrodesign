@@ -251,6 +251,30 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /**
+   * v21 (slaboproud S2): kabely mají port (stávající 0), trasy pro obojí bez zadaného oddělení,
+   * racky, přístroje racků, propojení portů a nastavení slaboproudu.
+   */
+  20: (raw) => ({
+    ...raw,
+    schemaVersion: 21,
+    cables: Object.fromEntries(
+      Object.entries((raw['cables'] ?? {}) as Record<string, Raw>).map(([k, c]) => [
+        k,
+        { ...c, port: 0 },
+      ]),
+    ),
+    routes: Object.fromEntries(
+      Object.entries((raw['routes'] ?? {}) as Record<string, Raw>).map(([k, r]) => [
+        k,
+        { ...r, discipline: 'all', lvSeparation: null },
+      ]),
+    ),
+    racks: {},
+    rackDevices: {},
+    portLinks: {},
+    lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
+  }),
   19: (raw) => ({ ...raw, schemaVersion: 20 }),
   18: (raw) => ({ ...raw, schemaVersion: 19, equipment: {} }),
   17: (raw) => ({ ...raw, schemaVersion: 18 }),

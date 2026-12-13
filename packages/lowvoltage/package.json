@@ -12,6 +12,7 @@
   "dependencies": {
     "@ed/catalog": "workspace:^",
     "@ed/core": "workspace:^",
-    "@ed/geometry": "workspace:^"
+    "@ed/geometry": "workspace:^",
+    "immer": "^11.2.14"
   }
 }

@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -451,9 +451,23 @@ export interface RouteNode extends EntityBase {
   zMm: number;
 }
 
+/** Pro které kabely trasa je (v2 S2 Q70): obojí, jen silnoproud (silové a sběrnice), jen slaboproud. */
+export const ROUTE_DISCIPLINES = ['all', 'electrical', 'lowVoltage'] as const;
+export type RouteDiscipline = (typeof ROUTE_DISCIPLINES)[number];
+
+/**
+ * Oddělení slaboproudu od silnoproudu ve společné trase (v2 S2 Q70): vlastní trubka / chránička,
+ * přepážka ve žlabu, odstup (prohlášení projektanta; velikost podle normy v profilu).
+ */
+export const LV_SEPARATIONS = ['conduit', 'partition', 'distance'] as const;
+export type LvSeparation = (typeof LV_SEPARATIONS)[number];
+
 /** Pojmenovaná trasa (T1, S1…): skupina hran nakreslená naráz; uživatel ji přejmenuje a vybírá u kabelu. */
 export interface Route extends EntityBase {
   label: string;
+  discipline: RouteDiscipline;
+  /** Oddělení slaboproudu ve společné trase; null = nezadáno (nález, vedou-li tudy oba druhy). */
+  lvSeparation: LvSeparation | null;
 }
 
 /** Hrana trasy mezi dvěma uzly; stoupačka spojuje uzly dvou podlaží (M4 Q20). */
@@ -484,7 +498,8 @@ export interface FrozenPath {
   lengthMm: number;
 }
 
-export const CABLE_KINDS = ['power', 'bus'] as const;
+/** Druh kabelu: silový, sběrnice KNX, datový a koaxiální (slaboproud, v2 S2). */
+export const CABLE_KINDS = ['power', 'bus', 'data', 'coax'] as const;
 export type CableKind = (typeof CABLE_KINDS)[number];
 
 /**
@@ -494,6 +509,8 @@ export type CableKind = (typeof CABLE_KINDS)[number];
 export interface Cable extends EntityBase {
   deviceId: Id;
   kind: CableKind;
+  /** Pořadí portu prvku daného druhu (zásuvka 2× RJ45 má porty 0 a 1); silový a sběrnice 0. */
+  port: number;
   /** Typ kabelu; null = výchozí kabel z katalogu prvku. */
   cableType: string | null;
   /** Trasy, kterými musí kabel vést (aspoň jednou hranou), v pořadí od prvku. */
@@ -507,6 +524,71 @@ export interface Cable extends EntityBase {
   bends: Point[];
   /** Zamčený kabel: uložená cesta, přepočet ji nemění. */
   frozen: FrozenPath | null;
+}
+
+/** Přístroje datového rozvaděče (v2 S2). */
+export const RACK_DEVICE_KINDS = [
+  'patchPanel',
+  'switch',
+  'router',
+  'shelf',
+  'pdu',
+  'tvSplitter',
+] as const;
+export type RackDeviceKind = (typeof RACK_DEVICE_KINDS)[number];
+
+/** Datový rozvaděč 19″ (v2 S2 Q60): zobrazuje ho prvek v půdorysu (kategorie katalogu `rack`). */
+export interface Rack extends EntityBase {
+  deviceId: Id;
+  /** Označení (DR1…). */
+  label: string;
+  heightU: number;
+  depthMm: number | null;
+  /** Podlaží, která rack obsluhuje (přiřazení podle podlaží, Q67); null = všechna. */
+  floorIds: Id[] | null;
+}
+
+/** Přístroj v racku na pozici U (1 = nahoře). */
+export interface RackDevice extends EntityBase, Provenance {
+  rackId: Id;
+  kind: RackDeviceKind;
+  /** Označení (P1, SW1…). */
+  label: string;
+  positionU: number;
+  heightU: number;
+  /** Počet portů (patch panel, switch, rozbočovač); 0 = bez portů. */
+  ports: number;
+  /** Switch s PoE. */
+  poe: boolean;
+  /** PoE rozpočet switche, W; null = neznámý (katalog). */
+  poeBudgetW: number | null;
+}
+
+/**
+ * Propojení portu prvku (zásuvka, AP, kamera) na port patch panelu nebo rozbočovače a dál
+ * volitelně na port switche (v2 S2). Kabel vede z prvku do prvku racku.
+ */
+export interface PortLink extends EntityBase {
+  deviceId: Id;
+  /** `data` nebo `coax`; pořadí portu prvku toho druhu. */
+  kind: 'data' | 'coax';
+  port: number;
+  rackDeviceId: Id;
+  rackPort: number;
+  /** Port switche (patch kabel); null = nezapojeno. */
+  switchDeviceId: Id | null;
+  switchPort: number | null;
+  origin: 'auto' | 'manual';
+  locked: boolean;
+}
+
+/** Nastavení slaboproudu v projektu (v2 S2 Q67, Q69). */
+export interface LowVoltageSettings {
+  /** Přiřazení prvků k rackům: vše do hlavního (prvního) racku, nebo podle podlaží a vzdálenosti. */
+  rackAssignment: 'single' | 'perFloor';
+  /** Typ datového a koaxiálního kabelu; null = uživatel ještě nevybral. */
+  dataCableType: string | null;
+  coaxCableType: string | null;
 }
 
 /** Rezervy délky kabelu (parametry projektu, M4 Q21); null = nezadáno. */
@@ -640,6 +722,11 @@ export interface Project {
   routeNodes: Record<Id, RouteNode>;
   routeEdges: Record<Id, RouteEdge>;
   cables: Record<Id, Cable>;
+  /** v21: datové rozvaděče, jejich přístroje a propojení portů (slaboproud, v2 S2). */
+  racks: Record<Id, Rack>;
+  rackDevices: Record<Id, RackDevice>;
+  portLinks: Record<Id, PortLink>;
+  lowVoltage: LowVoltageSettings;
   cableReserves: CableReserves;
   /** Přepisy vah vedení (heuristika, M4 Q23); chybějící = výchozí hodnota v kódu. */
   routingWeights: Record<string, number>;
@@ -722,6 +809,10 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     routeNodes: {},
     routeEdges: {},
     cables: {},
+    racks: {},
+    rackDevices: {},
+    portLinks: {},
+    lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
     circuitLabels: {},
     equipment: {},
     protectionZones: {},

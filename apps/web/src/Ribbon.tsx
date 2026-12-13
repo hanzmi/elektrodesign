@@ -391,7 +391,7 @@ function PanelRibbon() {
   );
 }
 
-const MAIN_VIEWS: MainView[] = ['plan', 'topology', 'knx', 'cables', 'panel'];
+const MAIN_VIEWS: MainView[] = ['plan', 'topology', 'knx', 'cables', 'panel', 'rack'];
 
 /** Přepínač pohledu (výkres, topologie, KNX, kabely) vpravo v řádku záložek ribbonu. */
 function ViewSwitch() {

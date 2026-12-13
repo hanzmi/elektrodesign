@@ -1,10 +1,19 @@
-import { type Id, ROUTE_LAYINGS, type RouteLaying } from '@ed/core';
+import {
+  type Id,
+  LV_SEPARATIONS,
+  type LvSeparation,
+  ROUTE_DISCIPLINES,
+  ROUTE_LAYINGS,
+  type RouteDiscipline,
+  type RouteLaying,
+} from '@ed/core';
 import {
   moveRouteNode,
   removeRoute,
   removeRouteEdge,
   renameRoute,
   setEdgeRoute,
+  setRouteDiscipline,
   removeRouteNode,
   setRouteEdgeHeight,
   updateRouteEdge,
@@ -123,6 +132,34 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
               dispatch(setEdgeRoute({ edgeId: e.id, routeId: v === '__new' ? null : (v as Id) }))
             }
           />
+          <SelectField
+            label={t('route.discipline.title')}
+            value={route.discipline}
+            testId="route-discipline"
+            options={ROUTE_DISCIPLINES.map((d) => [d, t(`route.discipline.${d}`)])}
+            onChange={(v) =>
+              dispatch(setRouteDiscipline({ id: route.id, discipline: v as RouteDiscipline }))
+            }
+          />
+          {route.discipline === 'all' && (
+            <SelectField
+              label={t('route.separation.title')}
+              value={route.lvSeparation ?? ''}
+              testId="route-separation"
+              options={[
+                ['', t('route.separation.none')],
+                ...LV_SEPARATIONS.map((x) => [x, t(`route.separation.${x}`)] as [string, string]),
+              ]}
+              onChange={(v) =>
+                dispatch(
+                  setRouteDiscipline({
+                    id: route.id,
+                    lvSeparation: v === '' ? null : (v as LvSeparation),
+                  }),
+                )
+              }
+            />
+          )}
           <p className="meta" data-testid="route-summary">
             {t('route.routeSummary', {
               label: route.label,
@@ -173,7 +210,7 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
           <h4>{t('route.cables')}</h4>
           <ul className="route-cables">
             {through.map((c) => (
-              <li key={`${c.deviceId}#${c.kind}`}>
+              <li key={`${c.deviceId}#${c.kind}#${c.port}`}>
                 <button
                   className="linklike"
                   onClick={() => select({ kind: 'device', id: c.deviceId })}

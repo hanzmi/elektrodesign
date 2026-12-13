@@ -797,8 +797,8 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
       floors: { ...p.floors, [f2]: { ...p.floors[f1]!, id: f2, name: '2.NP', elevationMm: 3000 } },
       floorOrder: [f1, f2],
       routes: {
-        [r1!]: { ...base, id: r1!, label: 'T1' },
-        [r2!]: { ...base, id: r2!, label: 'S1' },
+        [r1!]: { ...base, id: r1!, label: 'T1', discipline: 'all', lvSeparation: null },
+        [r2!]: { ...base, id: r2!, label: 'S1', discipline: 'all', lvSeparation: null },
       },
       routeNodes: {
         [n1!]: { ...base, id: n1!, floorId: f1, x: 0, y: 0, zMm: 2400 },
@@ -832,6 +832,7 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
           ...base,
           id: cb!,
           locked: true,
+          port: 0,
           deviceId: dev,
           kind: 'power',
           cableType: 'CYKY-J 3×1,5',

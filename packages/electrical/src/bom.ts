@@ -140,6 +140,7 @@ const CATEGORY_ORDER: Record<CatalogItem['category'], number> = {
   ezsContact: 16,
   ezsKeypad: 17,
   ezsSiren: 18,
+  rack: 19,
 };
 
 /**

@@ -1632,6 +1632,31 @@
       ],
       "defaultCable": null,
       "datasheetUrl": null
+    },
+    {
+      "code": "GEN-DR",
+      "category": "rack",
+      "manufacturer": null,
+      "series": null,
+      "name": "Datový rozvaděč 19″",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "rack",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [],
+      "defaultCable": null,
+      "datasheetUrl": null
     }
   ]
 }

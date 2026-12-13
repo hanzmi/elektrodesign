@@ -18,13 +18,17 @@ import type { Draft } from 'immer';
 
 type D = Draft<Project>;
 
-export function cableOf(p: Project, deviceId: Id, kind: CableKind): Cable | undefined {
-  return Object.values(p.cables).find((c) => c.deviceId === deviceId && c.kind === kind);
+export function cableOf(p: Project, deviceId: Id, kind: CableKind, port = 0): Cable | undefined {
+  return Object.values(p.cables).find(
+    (c) => c.deviceId === deviceId && c.kind === kind && c.port === port,
+  );
 }
 
-function ensure(d: D, ctx: CommandContext, deviceId: Id, kind: CableKind): Draft<Cable> {
+function ensure(d: D, ctx: CommandContext, deviceId: Id, kind: CableKind, port = 0): Draft<Cable> {
   if (!d.devices[deviceId]) throw new CommandError(`Prvek ${deviceId} neexistuje.`);
-  const found = Object.values(d.cables).find((c) => c.deviceId === deviceId && c.kind === kind);
+  const found = Object.values(d.cables).find(
+    (c) => c.deviceId === deviceId && c.kind === kind && c.port === port,
+  );
   if (found) {
     if (found.locked && ctx.actor !== 'user')
       throw new CommandError('Zamčený kabel automatika nemění.');
@@ -38,6 +42,7 @@ function ensure(d: D, ctx: CommandContext, deviceId: Id, kind: CableKind): Draft
     locked: false,
     deviceId,
     kind,
+    port,
     cableType: null,
     viaRoutes: [],
     free: false,
@@ -60,12 +65,14 @@ const lockedGuard = (c: Draft<Cable>) => {
 export interface CableRef {
   deviceId: Id;
   kind: CableKind;
+  /** Port prvku (slaboproud: zásuvka 2× RJ45); výchozí 0. */
+  port?: number;
 }
 
 export const setCableType = defineCommand<CableRef & { cableType: string | null }>(
   'cable.setType',
   (d, p, ctx) => {
-    const c = ensure(d, ctx, p.deviceId, p.kind);
+    const c = ensure(d, ctx, p.deviceId, p.kind, p.port ?? 0);
     c.cableType = p.cableType?.trim() || null;
     tidy(d, c);
   },
@@ -79,7 +86,7 @@ export const setCableRoutes = defineCommand<CableRef & { viaRoutes: Id[] }>(
   'cable.setRoutes',
   (d, p, ctx) => {
     for (const r of p.viaRoutes) if (!d.routes[r]) throw new CommandError(`Trasa ${r} neexistuje.`);
-    const c = ensure(d, ctx, p.deviceId, p.kind);
+    const c = ensure(d, ctx, p.deviceId, p.kind, p.port ?? 0);
     lockedGuard(c);
     c.viaRoutes = p.viaRoutes.filter((r, i) => r !== p.viaRoutes[i - 1]);
     if (c.viaRoutes.length) c.free = false;
@@ -90,7 +97,7 @@ export const setCableRoutes = defineCommand<CableRef & { viaRoutes: Id[] }>(
 export const setCableFree = defineCommand<CableRef & { free: boolean }>(
   'cable.setFree',
   (d, p, ctx) => {
-    const c = ensure(d, ctx, p.deviceId, p.kind);
+    const c = ensure(d, ctx, p.deviceId, p.kind, p.port ?? 0);
     lockedGuard(c);
     c.free = p.free;
     if (p.free) c.viaRoutes = [];
@@ -109,7 +116,7 @@ export const setCableBends = defineCommand<CableRef & { bends: Point[] }>(
     if (ctx.actor !== 'user') throw new CommandError('Tvar vodiče mění jen uživatel.');
     if (p.bends.some((b) => !Number.isFinite(b.x) || !Number.isFinite(b.y)))
       throw new CommandError('Neplatný bod zalomení.');
-    const c = ensure(d, ctx, p.deviceId, p.kind);
+    const c = ensure(d, ctx, p.deviceId, p.kind, p.port ?? 0);
     lockedGuard(c);
     c.free = true;
     c.viaRoutes = [];
@@ -125,7 +132,7 @@ export const setCableLocked = defineCommand<
   CableRef & { locked: boolean; frozen?: FrozenPath | null }
 >('cable.setLocked', (d, p, ctx) => {
   if (ctx.actor !== 'user') throw new CommandError('Zámek kabelu mění jen uživatel.');
-  const c = ensure(d, ctx, p.deviceId, p.kind);
+  const c = ensure(d, ctx, p.deviceId, p.kind, p.port ?? 0);
   if (p.locked) {
     if (!p.frozen) throw new CommandError('Zamčený kabel potřebuje uloženou cestu.');
     c.locked = true;

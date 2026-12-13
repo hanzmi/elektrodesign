@@ -260,3 +260,22 @@ it('zachová vybavení i jeho rozměry při uložení a načtení', () => {
   expect(loaded.protectionZones[zoneId]).toEqual(zone);
   expect(() => loadEdc(saveEdc({ ...model, equipment: {} }))).toThrow();
 });
+
+it('migrace v20 → v21: kabely dostanou port 0, trasy pro obojí, prázdné racky (v2 S2)', () => {
+  const out = migrateProject({
+    schemaVersion: 20,
+    cables: { c1: { id: 'c1', deviceId: 'd1', kind: 'power' } },
+    routes: { r1: { id: 'r1', label: 'T1' } },
+  });
+  expect(out['schemaVersion']).toBe(SCHEMA_VERSION);
+  expect(out['cables']).toEqual({ c1: { id: 'c1', deviceId: 'd1', kind: 'power', port: 0 } });
+  expect(out['routes']).toEqual({
+    r1: { id: 'r1', label: 'T1', discipline: 'all', lvSeparation: null },
+  });
+  expect(out).toMatchObject({
+    racks: {},
+    rackDevices: {},
+    portLinks: {},
+    lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
+  });
+});
