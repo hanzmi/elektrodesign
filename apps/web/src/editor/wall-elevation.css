@@ -56,3 +56,27 @@ dialog.elevation input {
   padding: 6px;
   border-bottom: 1px solid #dde6ec;
 }
+.entry-field {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.entry-field select,
+.elevation select {
+  padding: 7px;
+  border: 1px solid #aebfca;
+  border-radius: 6px;
+  background: white;
+  color: #203f54;
+  font: inherit;
+}
+.elevation td small {
+  display: block;
+  max-width: 180px;
+  color: #974311;
+}
+dialog.elevation {
+  overflow: auto;
+}

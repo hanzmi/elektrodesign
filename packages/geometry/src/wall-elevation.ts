@@ -1,4 +1,4 @@
-import type { Project, Wall, WallSide } from '@ed/core';
+import type { PathPoint, Id, Project, Wall, WallSide } from '@ed/core';
 import { resolveDevice } from './devices';
 import { distance, normalize, sub, dot } from './vec2';
 
@@ -33,4 +33,78 @@ export function wallElevation(p: Project, w: Wall, side: WallSide) {
 
 export function sectionGaps(view: ReturnType<typeof wallElevation>, x: number) {
   return view.openings.filter((o) => Math.abs(o.x - x) < o.widthMm / 2);
+}
+
+type Connection = { deviceId: Id; toDeviceId: Id; status: string; points: readonly PathPoint[] };
+export function elevationWiring(
+  p: Project,
+  w: Wall,
+  side: WallSide,
+  view: ReturnType<typeof wallElevation>,
+  cables: readonly Connection[],
+) {
+  const start = p.wallNodes[w.startNode]!;
+  const axis = normalize(sub(p.wallNodes[w.endNode]!, start));
+  const normal = side === 'right' ? { x: -axis.y, y: axis.x } : { x: axis.y, y: -axis.x };
+  const lines: { x: number; z: number; x2: number; z2: number; planned: boolean }[] = [];
+  const visible = new Map(view.devices.map((d) => [d.id, d]));
+  const connected = new Set<Id>(),
+    missing = new Set<Id>();
+  const project = (pt: PathPoint) => {
+    const delta = sub(pt, start);
+    const offset = dot(delta, axis),
+      depth = dot(delta, normal);
+    if (
+      pt.floorId !== w.floorId ||
+      offset < 0 ||
+      offset > view.length ||
+      depth < -0.01 ||
+      depth > w.thicknessMm / 2 + 0.01
+    )
+      return null;
+    return side === 'right' ? offset : view.length - offset;
+  };
+  for (const c of cables) {
+    for (const [id, index] of [
+      [c.deviceId, 1],
+      [c.toDeviceId, -2],
+    ] as const) {
+      const device = visible.get(id);
+      if (!device) continue;
+      if (c.status === 'noRoute') {
+        missing.add(id);
+        continue;
+      }
+      connected.add(id);
+      const q = c.points.at(index);
+      if (!q || device.heightMm === null || c.status === 'free') continue;
+      if (device.heightMm !== q.zMm)
+        lines.push({ x: device.x, z: device.heightMm, x2: device.x, z2: q.zMm, planned: false });
+    }
+    if (c.status === 'noRoute') continue;
+    // Napojení na první a poslední bod trasy je svislé a pak vodorovné.
+    for (let i = 1; i < c.points.length; i++) {
+      const a = c.points[i - 1]!,
+        b = c.points[i]!;
+      const x = project(a),
+        x2 = project(b);
+      if (x === null || x2 === null) continue;
+      const automatic = c.status !== 'free';
+      const z = automatic && i === 1 ? b.zMm : a.zMm;
+      const z2 = automatic && i === c.points.length - 1 ? a.zMm : b.zMm;
+      if (x !== x2 || z !== z2) lines.push({ x, z, x2, z2, planned: false });
+    }
+  }
+  for (const d of view.devices) {
+    const entry = p.devices[d.id]?.cableEntry;
+    if (!entry || d.heightMm === null || (connected.has(d.id) && !missing.has(d.id))) continue;
+    lines.push({
+      x: d.x,
+      z: d.heightMm,
+      x2: d.x,
+      z2: entry === 'floorConduit' ? 0 : p.floors[w.floorId]!.clearHeightMm,
+      planned: true,
+    });
+  }
+  return { lines, missing, connected };
 }

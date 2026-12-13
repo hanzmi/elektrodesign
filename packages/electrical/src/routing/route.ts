@@ -263,6 +263,7 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
 // ---------------------------------------------------------------- konce kabelu
 
 interface End {
+  entry: RouteLaying | null;
   floorId: Id;
   x: number;
   y: number;
@@ -298,6 +299,7 @@ function endOf(p: Project, g: Graph, deviceId: Id, opts: RoutingOptions): End | 
     }
   }
   return {
+    entry: d.cableEntry ?? null,
     floorId: d.floorId,
     x: res.pose.x,
     y: res.pose.y,
@@ -325,6 +327,7 @@ function attaches(g: Graph, end: End): Attach[] {
   const list = g.byFloor.get(end.floorId) ?? [];
   const pre: Attach[] = [];
   for (const e of list) {
+    if (end.entry && e.laying !== end.entry) continue;
     const a = g.nodes.get(e.a)!;
     const b = g.nodes.get(e.b)!;
     const pr = projectOnSegment(end, a, b);
@@ -453,7 +456,8 @@ function entries(list: Attach[]): Entry[] {
 const advance = (via: readonly Id[], k: number, route: Id | null): number =>
   k < via.length && route !== null && via[k] === route ? k + 1 : k;
 
-const endKey = (e: End) => [e.floorId, e.x.toFixed(2), e.y.toFixed(2), e.z, e.zoneOk].join(',');
+const endKey = (e: End) =>
+  [e.floorId, e.x.toFixed(2), e.y.toFixed(2), e.z, e.zoneOk, e.entry].join(',');
 
 function search(g: Graph, from: End, to: End, via: readonly Id[]): PathResult | null {
   const startA = attaches(g, from);

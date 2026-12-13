@@ -1,4 +1,14 @@
 {
+  "entry": {
+    "title": "Vedení kabelu",
+    "auto": "Automaticky",
+    "ceilingConduit": "Stropem",
+    "floorConduit": "Podlahou",
+    "info": "Volba určuje napojení na automatickou trasu. Volné a zamčené kabely zůstávají beze změny.",
+    "legend": "Plná čára ukazuje vypočtené vedení. Čárkovaná ukazuje plánovaný směr bez napojení.",
+    "missing": "Chybí průchozí trasa. Zkontrolujte napojení a typ trasy.",
+    "none": "Bez připojeného kabelu"
+  },
   "elevation": {
     "edit": "Upravit stěnu",
     "title": "Pohled na stěnu",

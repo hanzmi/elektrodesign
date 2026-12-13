@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { addFloor, createProject, createSeededIdGenerator, execute } from '@ed/core';
 import { starterLayout } from './starter-layout';
-import { placeDevice } from './device-commands';
-import { wallElevation, sectionGaps } from './wall-elevation';
+import { placeDevice, updateDevice } from './device-commands';
+import { elevationWiring, wallElevation, sectionGaps } from './wall-elevation';
 
 function base() {
   const ids = createSeededIdGenerator(127);
@@ -37,4 +37,41 @@ it('zrcadlí otvor, rozlišuje líce a zachová chybějící výšku', () => {
   expect(sectionGaps(right, 0)).toHaveLength(0);
   expect(sectionGaps(left, left.length - window.offsetMm)[0]?.id).toBe(window.id);
   expect(sectionGaps(right, window.offsetMm)[0]?.id).toBe(window.id);
+});
+
+it('odliší plán od vypočtené svislé a vodorovné části na líci stěny', () => {
+  const { p, ctx, floor } = base();
+  const plan = starterLayout(p, ctx, { kind: 'example', names: ['A', 'B'] });
+  const w = Object.values(plan.walls).find(
+    (w) => plan.wallNodes[w.startNode]!.y === 0 && plan.wallNodes[w.endNode]!.y === 0,
+  )!;
+  const placed = execute(
+    plan,
+    placeDevice({
+      floorId: floor,
+      catalogCode: 'test',
+      mounting: 'wall',
+      heightMm: 300,
+      placement: { kind: 'wall', wallId: w.id, side: 'right', offsetMm: 750 },
+    }),
+    ctx,
+  ).state;
+  const id = Object.values(placed.devices)[0]!.id;
+  const project = execute(placed, updateDevice({ id, cableEntry: 'ceilingConduit' }), ctx).state;
+  const view = wallElevation(project, w, 'right');
+  const point = (x: number, zMm: number) => ({ floorId: floor, x, y: w.thicknessMm / 2, zMm });
+  const cable = {
+    deviceId: id,
+    toDeviceId: ctx.ids.next(),
+    status: 'route',
+    points: [point(750, 300), point(750, 2600), point(1500, 2600), point(1500, 500)],
+  };
+  const result = elevationWiring(project, w, 'right', view, [cable]);
+  expect(result.lines).toEqual([
+    { x: 750, z: 300, x2: 750, z2: 2600, planned: false },
+    { x: 750, z: 2600, x2: 1500, z2: 2600, planned: false },
+  ]);
+  const pending = elevationWiring(project, w, 'right', view, [{ ...cable, status: 'noRoute' }]);
+  expect(pending.lines).toEqual([{ x: 750, z: 300, x2: 750, z2: 2600, planned: true }]);
+  expect(pending.missing.has(id)).toBe(true);
 });

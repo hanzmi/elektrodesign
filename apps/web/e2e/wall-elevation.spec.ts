@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { newProject, clickMm } from './helpers';
+import { newProject, drawPolyline, pickItem, selectMode, useTool, clickMm } from './helpers';
 test('řez oknem zůstane při otočení na stejném místě', async ({ page }) => {
   await newProject(page);
   await page.getByText('Začít s průvodcem').click();
@@ -19,4 +19,36 @@ test('řez oknem zůstane při otočení na stejném místě', async ({ page }) 
   await expect(range).toHaveValue('2100');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+});
+
+test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 200);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  const entry = page.getByLabel('Vedení kabelu', { exact: true });
+  await entry.selectOption('ceilingConduit');
+  await useTool(page, 'Stěna');
+  await clickMm(page, 2500, 0);
+  await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
+  const line = dialog.getByTestId('planned-entry');
+  await expect(line).toHaveAttribute('y2', '0');
+  await dialog.getByLabel('Vedení kabelu').selectOption('floorConduit');
+  await expect(line).not.toHaveAttribute('y2', '0');
+  await dialog.getByText('Zavřít').click();
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await expect(entry).toHaveValue('floorConduit');
 });

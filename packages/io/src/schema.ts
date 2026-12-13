@@ -182,6 +182,7 @@ export const deviceSchema = z.strictObject({
     z.strictObject({ kind: z.literal('assembly'), assemblyId: id }),
   ]),
   mounting: z.enum(['wall', 'ceiling', 'floor']),
+  cableEntry: z.enum(['floorConduit', 'ceilingConduit']).nullable().optional(),
   heightMm: z.number().nullable(),
   label: z.string(),
   installMode: z.enum(INSTALL_MODES).nullable(),

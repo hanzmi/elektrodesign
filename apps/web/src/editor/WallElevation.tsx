@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Wall } from '@ed/core';
-import { sectionGaps, wallElevation } from '@ed/geometry';
+import { CableEntry } from './CableEntry';
+import { useCables } from './routing';
+import { elevationWiring, sectionGaps, wallElevation } from '@ed/geometry';
 import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
 import './wall-elevation.css';
@@ -40,6 +42,8 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const [reverse, flip] = useState(false);
   const side = reverse ? 'left' : 'right';
   const view = wallElevation(project, wall, side);
+  const { list } = useCables();
+  const { lines, missing, connected } = elevationWiring(project, wall, side, view, list);
   const { length, openings, devices } = view;
   const { heightMm: h, thicknessMm: d } = wall;
   const [position, setPosition] = useState(length / 2);
@@ -103,6 +107,19 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
           strokeWidth="2"
           strokeDasharray="7 4"
         />
+        {lines.map((l, i) => (
+          <line
+            key={i}
+            data-testid={l.planned ? 'planned-entry' : 'routed-entry'}
+            x1={l.x * scale}
+            x2={l.x2 * scale}
+            y1={(h - l.z) * scale}
+            y2={(h - l.z2) * scale}
+            stroke="#007864"
+            strokeWidth="3"
+            strokeDasharray={l.planned ? '6 4' : undefined}
+          />
+        ))}
         {devices.map(
           (o) =>
             o.heightMm !== null && (
@@ -163,27 +180,49 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
       </label>
       <p>{t('elevation.hint')}</p>
       {rows.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              {(['item', 'offset', 'size', 'height'] as const).map((key) => (
-                <th key={key}>{t(`elevation.${key}`)}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>
-                  <button onClick={() => move(row.x)}>{row.name}</button>
-                </td>
-                <td>{Math.round(row.x)} mm</td>
-                <td>{row.size}</td>
-                <td>{row.height === null ? t('elevation.unknown') : row.height + ' mm'}</td>
+        <>
+          {devices.length > 0 && (
+            <p>
+              {t('entry.legend')} {t('entry.info')}
+            </p>
+          )}
+          <table>
+            <thead>
+              <tr>
+                {(['item', 'offset', 'size', 'height'] as const).map((key) => (
+                  <th key={key}>{t(`elevation.${key}`)}</th>
+                ))}
+                {devices.length > 0 && <th>{t('entry.title')}</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <button onClick={() => move(row.x)}>{row.name}</button>
+                  </td>
+                  <td>{Math.round(row.x)} mm</td>
+                  <td>{row.size}</td>
+                  <td>{row.height === null ? t('elevation.unknown') : row.height + ' mm'}</td>
+                  {devices.length > 0 && (
+                    <td>
+                      {project.devices[row.id] && (
+                        <>
+                          <CableEntry device={project.devices[row.id]!} />
+                          {missing.has(row.id) ? (
+                            <small>{t('entry.missing')}</small>
+                          ) : (
+                            !connected.has(row.id) && <small>{t('entry.none')}</small>
+                          )}
+                        </>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
       {!devices.length && <p>{t('elevation.empty')}</p>}
     </>
