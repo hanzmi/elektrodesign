@@ -27,6 +27,9 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
     if (!n) return null;
     return (
       <Panel title={t('route.node')} testId="route-properties">
+        <p className="meta" data-testid="route-position">
+          x {Math.round(n.x)} mm, y {Math.round(n.y)} mm
+        </p>
         <NumberField
           label={t('route.height')}
           value={n.zMm}

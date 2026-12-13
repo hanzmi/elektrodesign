@@ -15,18 +15,22 @@ export function transferDevices(
   copy: boolean,
   category: (code: string) => string,
 ) {
-  const first = devices[0];
-  if (!first) return null;
-  const floor = first.floorId;
   let shift = delta;
+  const reject = (
+    error: 'selection' | 'axis' | 'opening' | 'occupied' | 'zone' | 'parallel',
+    device?: Device,
+  ) => ({ error, shift, blocked: device?.id, items: null });
+  const first = devices[0];
+  if (!first) return reject('selection');
+  const floor = first.floorId;
   const base = devices.find((d) => d.placement.kind === 'wall')?.placement;
   if (base?.kind === 'wall') {
     const wall = p.walls[base.wallId];
-    if (!wall) return null;
+    if (!wall) return reject('selection');
     const a = p.wallNodes[wall.startNode]!,
       b = p.wallNodes[wall.endNode]!;
     const length = distance(a, b);
-    if (!length) return null;
+    if (!length) return reject('selection');
     const factor = ((b.x - a.x) * delta.x + (b.y - a.y) * delta.y) / (length * length);
     shift = { x: (b.x - a.x) * factor, y: (b.y - a.y) * factor };
   }
@@ -38,37 +42,39 @@ export function transferDevices(
   for (const d of devices) {
     const pl = d.placement;
     if (d.floorId !== floor || d.locked || pl.kind === 'assembly' || pl.kind === 'opening')
-      return null;
+      return reject('selection');
     let placement;
     if (pl.kind === 'free') placement = { ...pl, x: pl.x + shift.x, y: pl.y + shift.y };
     else {
       const wall = p.walls[pl.wallId];
-      if (!wall) return null;
+      if (!wall) return reject('selection');
       const a = p.wallNodes[wall.startNode]!,
         b = p.wallNodes[wall.endNode]!;
       const len = distance(a, b);
-      if (!len || Math.abs(shift.x * (b.y - a.y) - shift.y * (b.x - a.x)) > 1e-5 * len) return null;
+      if (!len || Math.abs(shift.x * (b.y - a.y) - shift.y * (b.x - a.x)) > 1e-5 * len)
+        return reject('parallel', d);
       const offsetMm = pl.offsetMm + (shift.x * (b.x - a.x) + shift.y * (b.y - a.y)) / len;
+      if (offsetMm <= 0 || offsetMm >= len) return reject('axis', d);
       if (
-        offsetMm <= 0 ||
-        offsetMm >= len ||
         Object.values(p.openings).some(
           (o) => o.wallId === pl.wallId && Math.abs(o.offsetMm - offsetMm) < o.widthMm / 2 + 100,
         )
       )
-        return null;
+        return reject('opening', d);
       placement = { ...pl, offsetMm };
     }
     const point = resolvePlacement(p, placement);
-    if (!point || others.some((other) => other && distance(other, point) < 200 - 1e-6)) return null;
+    if (!point) return reject('selection', d);
+    if (others.some((other) => other && distance(other, point) < 200 - 1e-6))
+      return reject('occupied', d);
     const target = groupFor(category(d.catalogCode));
     if (
       Object.values(p.protectionZones).some(
         (z) => z.floorId === floor && applies(z, target) && hitsZone(z, point, point, d.heightMm),
       )
     )
-      return null;
+      return reject('zone', d);
     result.push({ device: d, placement, point });
   }
-  return result;
+  return { items: result, shift, error: null, blocked: undefined };
 }
