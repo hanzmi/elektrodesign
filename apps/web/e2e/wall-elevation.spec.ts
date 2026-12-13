@@ -167,10 +167,20 @@ test('sdílená výška změní jen vybranou zásuvku a posun přenese přívod'
   await edit.getByRole('spinbutton').press('Enter');
   await expect(dialog.getByTestId('dim-height')).toHaveText(['0', '300', '450']);
   const line = dialog.getByTestId('planned-entry');
+  const marker = dialog.locator('.elev-main circle').first();
+  const beforeX = (await marker.boundingBox())!.x;
   const before = Number(await line.getAttribute('x1'));
   await dialog.getByTestId('dim-left').first().click();
   await edit.getByRole('spinbutton').fill('1250');
   await edit.getByText('Přesunout', { exact: true }).click();
   await expect(dialog.getByTestId('dim-left')).toHaveText(['1250', '2000']);
   expect(Number(await line.getAttribute('x1')) / before).toBeCloseTo(1.25);
+
+  expect((await marker.boundingBox())!.x).toBeGreaterThan(beforeX);
+  await dialog.getByText('Zavřít').click();
+  await selectMode(page);
+  await clickMm(page, 1250, 200);
+  await expect(page.getByTestId('device-height')).toHaveValue('450');
+  await clickMm(page, 1000, 200);
+  await expect(page.getByTestId('device-height')).toHaveCount(0);
 });

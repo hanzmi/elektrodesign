@@ -63,6 +63,7 @@ import {
   projectOnSegment,
   resizeOpeningEdge,
   STANDARD_OPENING_WIDTHS_MM,
+  resolveDevice,
   resolveFloorRooms,
   resolvePlacement,
   rotate,
@@ -178,6 +179,7 @@ export function Editor(props: {
 }) {
   const { t } = useTranslation();
   const {
+    elevationTarget,
     project: model,
     floorId,
     tool,
@@ -495,6 +497,10 @@ export function Editor(props: {
     () => (floorId ? floorDeviceViews(project, floorId, byCode) : []),
     [project, floorId, byCode],
   );
+  const editedView =
+    selection?.kind === 'wall' && elevationTarget
+      ? deviceViews.find((v) => v.device.id === elevationTarget && v.pose.wallId === selection.id)
+      : undefined;
   /** Prvky jiné profese než ve filtru (v2 S1 Q61). */
   const mutedIds = useMemo(() => {
     const d = settings.discipline;
@@ -2316,7 +2322,11 @@ export function Editor(props: {
                   multi.includes(v.device.id);
                 return (
                   <DeviceShape
-                    key={v.device.id}
+                    key={
+                      editedView === v
+                        ? `${v.device.id}@${v.pose.x},${v.pose.y},${v.heightMm}`
+                        : v.device.id
+                    }
                     {...(picks('device') && !pick && !repeatDevice
                       ? {
                           context: (ev: Konva.KonvaEventObject<MouseEvent>) => {
@@ -2338,7 +2348,7 @@ export function Editor(props: {
                         ? { ...v, pose: { ...v.pose, x: previewPoint.x, y: previewPoint.y } }
                         : v
                     }
-                    selected={sel}
+                    selected={sel || editedView === v}
                     muted={mutedIds.has(v.device.id)}
                     invalid={
                       group &&
@@ -2457,6 +2467,44 @@ export function Editor(props: {
                 />
               </Group>
             ))}
+            {editedView &&
+              deviceViews.map((v) => {
+                const current = v === editedView;
+                if (
+                  !current &&
+                  (!editedView.frame || v.frame?.assembly.id !== editedView.frame.assembly.id)
+                )
+                  return null;
+                const real = resolveDevice(project, v.device)?.pose;
+                if (!real) return null;
+                const color = current ? '#b74409' : '#175cd3';
+                return (
+                  <Group key={v.device.id} listening={false}>
+                    <Line
+                      points={[v.pose.x, v.pose.y, real.x, real.y]}
+                      stroke={color}
+                      strokeWidth={px(1.5)}
+                    />
+                    <Circle
+                      x={real.x}
+                      y={real.y}
+                      radius={px(current ? 4 : 2.5)}
+                      fill={color}
+                      stroke="white"
+                      strokeWidth={px(1)}
+                    />
+                    {current && (
+                      <Circle
+                        x={real.x}
+                        y={real.y}
+                        radius={px(10)}
+                        stroke={color}
+                        strokeWidth={px(2)}
+                      />
+                    )}
+                  </Group>
+                );
+              })}
             {ghost?.map((g) => (
               <DeviceShape
                 key={g.device.id}

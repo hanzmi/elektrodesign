@@ -187,7 +187,14 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                 return;
               }
               dispatch(cmd);
+              if (useProjectStore.getState().commandError) {
+                setInvalid(true);
+                return;
+              }
+              useProjectStore.setState({ elevationTarget: selected.id });
+              const keepDetail = detail && Boolean(active || crossing);
               focus(selected.id, edit.axis === 'x' ? value : selected.x);
+              setDetail(keepDetail);
               editor.current?.close();
             }}
           >
