@@ -38,6 +38,18 @@ test('šipky posouvají dveře, respektují volbu kroku, fokus polí a historii'
   await expect(input).toHaveValue('1610');
   await page.keyboard.press('Control+z');
   await expect(input).toHaveValue('1609');
+  for (let i = 0; i < 3; i++) await page.keyboard.down('ArrowRight');
+  await page.keyboard.up('ArrowRight');
+  await expect(input).toHaveValue('1612');
+  await page.keyboard.press('ArrowRight');
+  await expect(input).toHaveValue('1613');
+  await page.keyboard.press('Control+z');
+  await expect(input).toHaveValue('1612');
+  await page.keyboard.press('Control+z');
+  await expect(input).toHaveValue('1609');
+  await page.keyboard.press('Control+y');
+  await expect(input).toHaveValue('1612');
+  await page.keyboard.press('Control+z');
   await input.press('ArrowRight');
   await expect(input).toHaveValue('1609');
 });

@@ -15,6 +15,7 @@ type Listener = (state: Project) => void;
  */
 export class History {
   #state: Project;
+  #group: symbol | undefined;
   #past: HistoryEntry[] = [];
   #future: HistoryEntry[] = [];
   #listeners = new Set<Listener>();
@@ -57,7 +58,12 @@ export class History {
    * Provede příkazy atomicky: selže-li kterýkoli, stav se nezmění.
    * Prázdný výsledek (žádné patche) se do historie nezapisuje.
    */
-  executeBatch(commands: readonly Command[], ctx: CommandContext, label: string): Project {
+  executeBatch(
+    commands: readonly Command[],
+    ctx: CommandContext,
+    label: string,
+    group?: symbol,
+  ): Project {
     let state = this.#state;
     const patches: Patch[] = [];
     const inverse: Patch[][] = [];
@@ -68,13 +74,24 @@ export class History {
       inverse.push(result.inversePatches);
     }
     if (patches.length === 0) return this.#state;
-    this.#past.push({ label, patches, inversePatches: inverse.reverse().flat() });
+    // Pokračování stejného gesta. Zpět musí přehrát nejnovější změny první.
+    const previous = group && group === this.#group ? this.#past.pop() : undefined;
+    this.#past.push({
+      label,
+      patches: previous ? previous.patches.concat(patches) : patches,
+      inversePatches: inverse
+        .reverse()
+        .flat()
+        .concat(previous?.inversePatches ?? []),
+    });
+    this.#group = group;
     this.#future = [];
     this.#set(state);
     return state;
   }
 
   undo(): Project {
+    this.#group = undefined;
     const entry = this.#past.pop();
     if (!entry) return this.#state;
     this.#future.push(entry);
@@ -83,6 +100,7 @@ export class History {
   }
 
   redo(): Project {
+    this.#group = undefined;
     const entry = this.#future.pop();
     if (!entry) return this.#state;
     this.#past.push(entry);
@@ -92,6 +110,7 @@ export class History {
 
   /** Nahradí stav (např. po otevření souboru) a vymaže historii. */
   reset(state: Project): void {
+    this.#group = undefined;
     this.#past = [];
     this.#future = [];
     this.#set(state);

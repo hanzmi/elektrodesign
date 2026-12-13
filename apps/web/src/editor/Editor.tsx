@@ -1094,6 +1094,23 @@ export function Editor(props: {
   }, [socketPreview.length]);
   const activeSlot =
     slotIndex === undefined ? undefined : socketPreview[slotIndex]?.payload.placement;
+  const heldArrow = useRef<{ key: string; group: symbol } | null>(null);
+  useEffect(() => {
+    const clear = () => {
+      heldArrow.current = null;
+    };
+    const release = (event: KeyboardEvent) => {
+      if (event.key === heldArrow.current?.key) clear();
+    };
+    window.addEventListener('keyup', release);
+    window.addEventListener('blur', clear);
+    window.addEventListener('pointerdown', clear, true);
+    return () => {
+      window.removeEventListener('keyup', release);
+      window.removeEventListener('blur', clear);
+      window.removeEventListener('pointerdown', clear, true);
+    };
+  }, []);
   const canNudge =
     !!floorId &&
     !pick &&
@@ -1141,6 +1158,10 @@ export function Editor(props: {
         isPlanShortcutTarget(e)
       ) {
         e.preventDefault();
+        if (!e.repeat || heldArrow.current?.key !== e.key)
+          heldArrow.current = { key: e.key, group: Symbol() };
+        const { group } = heldArrow.current;
+        const move = (commands: Command[]) => batch(commands, t('nudge.move'), userCtx, group);
         const amount = e.altKey ? 1 : e.shiftKey ? 100 : step;
         const local = rotate(direction, (-placement.rotationDeg * Math.PI) / 180);
         if (activeSlot?.kind === 'wall' && slotIndex !== undefined) {
@@ -1181,9 +1202,7 @@ export function Editor(props: {
                 ? { x: pt.x + local.x * amount, y: pt.y + local.y * amount }
                 : { x: pt.x, y: pt.y },
             );
-          dispatch(
-            setCableBends({ deviceId: activeCable.deviceId, kind: activeCable.kind, bends }),
-          );
+          move([setCableBends({ deviceId: activeCable.deviceId, kind: activeCable.kind, bends })]);
           return;
         }
         const actions = nudge(
@@ -1197,8 +1216,7 @@ export function Editor(props: {
           categoryOf,
         );
         if (typeof actions === 'string') setCommandError(t(actions));
-        else if (actions.length === 1) dispatch(actions[0]!);
-        else if (actions.length) batch(actions, t('nudge.move'));
+        else if (actions.length) move(actions);
         return;
       }
       if (
