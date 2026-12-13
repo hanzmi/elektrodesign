@@ -82,3 +82,21 @@ describe('History', () => {
     expect(fn).toHaveBeenCalledTimes(2);
   });
 });
+
+it('spojí opakované změny jednoho gesta a zachová pořadí při zpět a vpřed', () => {
+  const { project, user } = fixture();
+  const h = new History(project);
+  const group = Symbol();
+  const change = (name: string, key: symbol) =>
+    h.executeBatch([renameProject({ name })], user, 'změna', key);
+  change('A', group);
+  change('B', group);
+  change('C', Symbol());
+  expect(h.undo().name).toBe('B');
+  expect(h.undo()).toEqual(project);
+  expect(h.canUndo).toBe(false);
+  expect(h.redo().name).toBe('B');
+  change('D', group);
+  expect(h.canRedo).toBe(false);
+  expect(h.undo().name).toBe('B');
+});
