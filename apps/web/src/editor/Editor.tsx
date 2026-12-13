@@ -1095,7 +1095,8 @@ export function Editor(props: {
   const activeSlot =
     slotIndex === undefined ? undefined : socketPreview[slotIndex]?.payload.placement;
   const [travel, setTravel] = useState(0);
-  const heldArrow = useRef<{ key: string; group: symbol; mm: number } | null>(null);
+  const exactInput = useRef<HTMLInputElement>(null);
+  const heldArrow = useRef<{ exact: boolean; key: string; group: symbol; mm: number } | null>(null);
   useEffect(() => {
     let timer: number | undefined;
     const clear = () => {
@@ -1159,6 +1160,24 @@ export function Editor(props: {
     const onKey = (e: KeyboardEvent) => {
       const { importOpen, mainView } = useProjectStore.getState();
       const direction = arrows[e.key];
+      const field = exactInput.current;
+      const exact = field && e.target === field ? field : null;
+      const planTarget = !ignoresProjectShortcuts(e) && isPlanShortcutTarget(e);
+      if (
+        field &&
+        planTarget &&
+        mainView === 'plan' &&
+        !importOpen &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        /^[0-9]$/.test(e.key)
+      ) {
+        e.preventDefault();
+        field.focus({ preventScroll: true });
+        field.value = e.key;
+        return;
+      }
       if (
         direction &&
         canNudge &&
@@ -1167,15 +1186,17 @@ export function Editor(props: {
         !importOpen &&
         !e.ctrlKey &&
         !e.metaKey &&
-        !ignoresProjectShortcuts(e) &&
-        isPlanShortcutTarget(e)
+        (planTarget || (exact && !e.defaultPrevented && !e.isComposing))
       ) {
         e.preventDefault();
+        if (e.repeat && (exact || heldArrow.current?.exact)) return;
+        if (exact && !exact.reportValidity()) return;
         if (!e.repeat || heldArrow.current?.key !== e.key)
-          heldArrow.current = { key: e.key, group: Symbol(), mm: 0 };
+          heldArrow.current = { exact: !!exact, key: e.key, group: Symbol(), mm: 0 };
         const gesture = heldArrow.current;
-        const amount = e.altKey ? 1 : e.shiftKey ? 100 : step;
+        const amount = exact ? Number(exact.value) : e.altKey ? 1 : e.shiftKey ? 100 : step;
         const record = () => {
+          if (exact) rootRef.current?.focus({ preventScroll: true });
           gesture.mm += amount;
           setTravel(gesture.mm);
         };
@@ -3086,6 +3107,28 @@ export function Editor(props: {
               {n} mm
             </button>
           ))}
+          <input
+            ref={exactInput}
+            className="nudge-exact"
+            type="text"
+            inputMode="numeric"
+            aria-label={t('nudge.exact')}
+            placeholder={t('nudge.placeholder')}
+            title={t('nudge.instructions')}
+            required
+            pattern="0*[1-9][0-9]{0,5}"
+            onBlur={(event) => {
+              event.currentTarget.value = '';
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                rootRef.current?.focus({ preventScroll: true });
+              }
+            }}
+          />
+          <span className="nudge-help">{t('nudge.instructions')}</span>
         </div>
       )}
       <div className="editor-status" data-testid="plan-stats">
