@@ -1,3 +1,4 @@
+import { moveAssembly, moveDevice, updateDevice, updateAssembly } from './device-commands';
 import { projectOnSegment, segmentIntersection } from './segment';
 import type { PathPoint, Id, Project, Wall, WallSide } from '@ed/core';
 import { resolveDevice } from './devices';
@@ -266,4 +267,50 @@ export function elevationDimensions(
     return { marks, count: ends.length };
   }
   return { left: layout(horizontal, 54), above: layout(vertical, 21) };
+}
+
+// Posun měřené osy zachová vazbu na otvor i rozteče celého rámečku.
+export function elevationMove(
+  p: Project,
+  w: Wall,
+  side: WallSide,
+  id: Id,
+  axis: 'x' | 'heightMm',
+  value: number,
+) {
+  const view = wallElevation(p, w, side);
+  const target = view.devices.find((d) => d.id === id);
+  const device = p.devices[id];
+  if (!target || target.heightMm === null || !device || !Number.isFinite(value)) return null;
+  const assembly =
+    device.placement.kind === 'assembly' ? p.assemblies[device.placement.assemblyId] : undefined;
+  const anchor = assembly?.placement ?? device.placement;
+  if (anchor.kind !== 'wall' && anchor.kind !== 'opening') return null;
+  const delta = value - (axis === 'x' ? target.x : target.heightMm);
+  const group = view.devices.filter((d) =>
+    assembly ? assembly.members.includes(d.id) : d.id === id,
+  );
+  for (const member of group) {
+    if (member.heightMm === null) return null;
+    const x = member.x + (axis === 'x' ? delta : 0),
+      z = member.heightMm + (axis === 'heightMm' ? delta : 0);
+    if (x < 0 || x > view.length || z < 0 || z > w.heightMm) return null;
+    for (const o of view.openings) {
+      const dx = Math.max(0, Math.abs(x - o.x) - o.widthMm / 2);
+      const dz = Math.max(0, o.sillMm - z, z - o.sillMm - o.heightMm);
+      if (Math.hypot(dx, dz) < member.diameter / 2) return null;
+    }
+  }
+  if (axis === 'heightMm') {
+    if (!assembly) return updateDevice({ id, heightMm: value });
+    return assembly.heightMm === null
+      ? null
+      : updateAssembly({ id: assembly.id, heightMm: assembly.heightMm + delta });
+  }
+  const shift = side === 'right' ? delta : -delta;
+  const placement =
+    anchor.kind === 'wall'
+      ? { ...anchor, offsetMm: anchor.offsetMm + shift }
+      : { ...anchor, alongMm: anchor.alongMm + shift };
+  return assembly ? moveAssembly({ id: assembly.id, placement }) : moveDevice({ id, placement });
 }

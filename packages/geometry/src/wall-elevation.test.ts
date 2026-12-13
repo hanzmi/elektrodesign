@@ -5,6 +5,7 @@ import { starterLayout } from './starter-layout';
 import { placeDevice, updateDevice } from './device-commands';
 import {
   elevationDimensions,
+  elevationMove,
   oppositeChecks,
   sectionContents,
   elevationWiring,
@@ -75,6 +76,14 @@ it('odliší plán od vypočtené svislé a vodorovné části na líci stěny',
     points: [point(750, 300), point(750, 2600), point(1500, 2600), point(1500, 500)],
   };
   const result = elevationWiring(project, w, 'right', view, [cable]);
+  expect(elevationMove(project, w, 'right', id, 'x', -1)).toBeNull();
+  expect(elevationMove(project, w, 'right', id, 'heightMm', 3000)).toBeNull();
+  const raised = execute(
+    project,
+    elevationMove(project, w, 'right', id, 'heightMm', 1200)!,
+    ctx,
+  ).state;
+  expect(elevationMove(raised, w, 'right', id, 'x', 2000)).toBeNull();
   const dims = elevationDimensions(view, result.lines, 2600, 0.12);
   expect(dims.left.marks.map((m) => m.mm)).toEqual([750, 1500]);
   expect(dims.above.marks.map((m) => m.mm)).toEqual([300, 2600]);

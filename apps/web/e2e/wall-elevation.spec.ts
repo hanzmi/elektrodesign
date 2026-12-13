@@ -136,3 +136,41 @@ test('překryv protilehlých krabic po změně hloubky zmizí', async ({ page })
   await expect(alert).toHaveCount(0);
   await expect(dialog).toContainText('Mezera mezi krabicemi · 10 mm');
 });
+
+test('sdílená výška změní jen vybranou zásuvku a posun přenese přívod', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  for (const x of [1000, 2000]) {
+    await pickItem(page, 'GEN-ZAS-1');
+    await clickMm(page, x, 200);
+    await selectMode(page);
+  }
+  await useTool(page, 'Stěna');
+  await clickMm(page, 3000, 0);
+  await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
+  const edit = page.getByRole('dialog', { name: 'Upravit kótu' });
+  await dialog.getByLabel('Vedení kabelu', { exact: true }).first().selectOption('floorConduit');
+  await dialog.getByTestId('dim-height').filter({ hasText: '300' }).click();
+  await expect(edit.getByText('Přesunout', { exact: true })).toBeDisabled();
+  await edit.getByRole('combobox').selectOption({ index: 1 });
+  await edit.getByRole('spinbutton').fill('450');
+  await edit.getByRole('spinbutton').press('Enter');
+  await expect(dialog.getByTestId('dim-height')).toHaveText(['0', '300', '450']);
+  const line = dialog.getByTestId('planned-entry');
+  const before = Number(await line.getAttribute('x1'));
+  await dialog.getByTestId('dim-left').first().click();
+  await edit.getByRole('spinbutton').fill('1250');
+  await edit.getByText('Přesunout', { exact: true }).click();
+  await expect(dialog.getByTestId('dim-left')).toHaveText(['1250', '2000']);
+  expect(Number(await line.getAttribute('x1')) / before).toBeCloseTo(1.25);
+});

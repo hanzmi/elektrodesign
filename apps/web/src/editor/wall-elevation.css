@@ -168,3 +168,49 @@ dialog.elevation .horizontal-depth label {
 .horizontal-depth strong {
   color: #943b10;
 }
+.editable-dimension {
+  pointer-events: all;
+  cursor: pointer;
+  text-decoration: underline;
+  fill: #075fb1;
+}
+.editable-dimension:hover,
+.editable-dimension:focus {
+  fill: #b6440c;
+}
+.dimension-edit {
+  width: min(410px, 80vw);
+  border: 0;
+  border-radius: 12px;
+  padding: 22px;
+  color: #213e56;
+}
+.dimension-edit::backdrop {
+  background: #112e4766;
+}
+.dimension-edit form {
+  display: grid;
+  gap: 14px;
+}
+.dimension-edit select,
+dialog.elevation .dimension-edit input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 5px;
+  height: 40px;
+  padding: 6px;
+  border: 1px solid #92aabc;
+  border-radius: 6px;
+  font: inherit;
+  cursor: auto;
+}
+.dimension-edit [role='alert'] {
+  color: #a12716;
+}
+dialog.elevation .dimension-edit button[type='submit'] {
+  background: #075784;
+  color: white;
+}
+dialog.elevation .dimension-edit button:disabled {
+  opacity: 0.5;
+}

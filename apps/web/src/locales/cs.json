@@ -1,8 +1,16 @@
 {
   "wallDims": {
+    "edit": "Upravit kótu",
+    "x": "Vzdálenost zleva (mm)",
+    "heightMm": "Výška od podlahy (mm)",
+    "target": "Který prvek přesunout?",
+    "apply": "Přesunout",
+    "cancel": "Zrušit",
+    "frame": "Přesune se celý rámeček.",
+    "error": "Zkontrolujte rozměr. Osa musí zůstat na stěně a krabice nesmí zasahovat do otvoru.",
     "hide": "Skrýt kóty",
     "show": "Zobrazit kóty",
-    "note": "Kóty v mm od levého konce osy stěny a od podlahy. Měří se ke středům prvků a osám vedení."
+    "note": "Kóty v mm od levého konce osy stěny a od podlahy. Podtrženou kótu upravíte kliknutím. Kóty samotných tras jsou pouze pro čtení."
   },
   "horizontal": {
     "depth": "Hloubka vodorovného vedení (mm)",

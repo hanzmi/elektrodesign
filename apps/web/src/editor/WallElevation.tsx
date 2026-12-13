@@ -4,6 +4,7 @@ import type { Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
 import { useCables } from './routing';
 import {
+  elevationMove,
   elevationDimensions,
   setHorizontalDepth,
   oppositeChecks,
@@ -109,6 +110,39 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
     height = h * scale,
     depth = d * scale;
   const [dimensions, setDimensions] = useState(true);
+  type Axis = 'x' | 'heightMm';
+  const [edit, setEdit] = useState<{ axis: Axis; mm: number; id: string } | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const candidates = (axis: Axis, mm: number) =>
+    devices
+      .filter((d) => d.heightMm !== null && Math.round(d[axis]!) === mm)
+      .sort((a, b) => a.x - b.x);
+  const options = edit ? candidates(edit.axis, edit.mm) : [];
+  const selected = options.find((o) => o.id === edit?.id);
+  const editor = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const editProps = (axis: Axis, mm: number) => {
+    const choices = candidates(axis, mm);
+    if (!choices.length) return {};
+    const open = () => {
+      setInvalid(false);
+      setEdit({ axis, mm, id: choices.length === 1 ? choices[0]!.id : '' });
+      editor.current?.showModal();
+      requestAnimationFrame(() => field.current?.select());
+    };
+    return {
+      role: 'button',
+      tabIndex: 0,
+      className: 'editable-dimension',
+      onClick: open,
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          open();
+        }
+      },
+    };
+  };
   const dims = elevationDimensions(view, lines, h, scale);
   const showDims = dimensions && dims.left.count > 0;
   const topMargin = showDims ? 26 + dims.left.count * 22 : 34;
@@ -132,6 +166,81 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   ].sort((a, b) => a.x - b.x);
   return (
     <>
+      <dialog
+        ref={editor}
+        className="dimension-edit"
+        aria-label={t('wallDims.edit')}
+        onClose={(e) => {
+          e.stopPropagation();
+          setEdit(null);
+        }}
+      >
+        {edit && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!selected) return;
+              const value = field.current!.valueAsNumber;
+              const cmd = elevationMove(project, wall, side, selected.id, edit.axis, value);
+              if (!cmd) {
+                setInvalid(true);
+                return;
+              }
+              dispatch(cmd);
+              focus(selected.id, edit.axis === 'x' ? value : selected.x);
+              editor.current?.close();
+            }}
+          >
+            <strong>{t('wallDims.edit')}</strong>
+            <label>
+              {t('wallDims.target')}
+              <select
+                required
+                value={edit.id}
+                onChange={(e) => {
+                  setEdit({ ...edit, id: e.target.value });
+                  setInvalid(false);
+                }}
+              >
+                <option value="" disabled>
+                  —
+                </option>
+                {options.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {byCode.get(o.code)?.name ?? o.code} · {Math.round(o.x)} ×{' '}
+                    {Math.round(o.heightMm!)} mm
+                  </option>
+                ))}
+              </select>
+            </label>
+            {selected && project.devices[selected.id]?.placement.kind === 'assembly' && (
+              <small>{t('wallDims.frame')}</small>
+            )}
+            <label>
+              {t(`wallDims.${edit.axis}`)}
+              <input
+                type="number"
+                ref={field}
+                min={0}
+                max={edit.axis === 'x' ? length : h}
+                step="any"
+                required
+                defaultValue={edit.mm}
+                onChange={() => setInvalid(false)}
+              />
+            </label>
+            {invalid && <div role="alert">{t('wallDims.error')}</div>}
+            <div>
+              <button type="submit" disabled={!selected}>
+                {t('wallDims.apply')}
+              </button>{' '}
+              <button type="button" onClick={() => editor.current?.close()}>
+                {t('wallDims.cancel')}
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
       <div className="elev-head">
         <strong>{t('elevation.title')}</strong>
         {dims.left.count > 0 && (
@@ -211,6 +320,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                     <path stroke="#7295a7" strokeDasharray="3 4" d={`M0 ${reach} V${y + 8}`} />
                     <path stroke="#115876" d="M-3 -9 l6 -6" />
                     <text
+                      {...editProps('x', mm)}
                       data-testid="dim-left"
                       y={y + 4}
                       stroke="white"
@@ -229,6 +339,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                     <path stroke="#7295a7" strokeDasharray="3 4" d={`M${reach} 0 H${label + 20}`} />
                     <path stroke="#115876" d="M-15 3 l6 -6" />
                     <text
+                      {...editProps('heightMm', mm)}
                       data-testid="dim-height"
                       x={label}
                       y={5}
