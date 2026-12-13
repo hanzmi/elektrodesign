@@ -164,6 +164,49 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
       height: o.heightMm,
     })),
   ].sort((a, b) => a.x - b.x);
+  const [pdf, setPdf] = useState<'ready' | 'busy' | 'failed'>('ready');
+  async function savePdf() {
+    setPdf('busy');
+    try {
+      const { exportWallPdf } = await import('../export/wall-pdf');
+      const warnings = [
+        ...alerts.map(
+          (a) =>
+            t(a.gap === 0 ? 'opposite.touch' : 'opposite.overlap') +
+            ' · ' +
+            Math.round(a.x) +
+            ' mm',
+        ),
+        ...risks.map((v) => t('opposite.risk') + ' · ' + Math.round(v) + ' mm'),
+        ...devices.flatMap((o) => {
+          const dev = project.devices[o.id]!;
+          const notes: string[] = [];
+          if (missing.has(o.id)) notes.push(t('entry.missing'));
+          else if (missingEntry.has(o.id)) notes.push(t('entry.preview'));
+          else if (!connected.has(o.id)) notes.push(t('entry.none'));
+          if (o.heightMm === null) notes.push(t('device.heightMissing'));
+          if (o.depth > d) notes.push(t('recess.warning'));
+          if ((dev.wireDepthMm ?? schematicWireDepth(d)) > o.depth) notes.push(t('recess.deep'));
+          return notes.map((n) => Math.round(o.x) + ' mm · ' + n);
+        }),
+      ];
+      await exportWallPdf({
+        project,
+        wall,
+        side,
+        view,
+        lines,
+        cut: x,
+        opposite,
+        rows,
+        warnings,
+        t,
+      });
+      setPdf('ready');
+    } catch {
+      setPdf('failed');
+    }
+  }
   return (
     <>
       <dialog
@@ -255,9 +298,13 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
             {t(dimensions ? 'wallDims.hide' : 'wallDims.show')}
           </button>
         )}
+        <button disabled={pdf === 'busy'} onClick={() => void savePdf()}>
+          {t(pdf === 'busy' ? 'wallPdf.working' : 'wallPdf.save')}
+        </button>
         <button onClick={() => flip(!reverse)}>{t('elevation.flip')}</button>
         <button onClick={close}>{t('elevation.close')}</button>
       </div>
+      {pdf === 'failed' && <p role="alert">{t('wallPdf.error')}</p>}
       <p>
         {t(`elevation.${side}`)} · {t('elevation.axis')} {Math.round(length)} mm
       </p>

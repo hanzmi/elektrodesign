@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { newProject, drawPolyline, pickItem, selectMode, useTool, clickMm } from './helpers';
 test('řez oknem zůstane při otočení na stejném místě', async ({ page }) => {
@@ -61,6 +62,12 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   await page.mouse.click(marker!.x + marker!.width * 0.8, marker!.y + marker!.height / 2);
   const box = dialog.getByTestId('cut-box');
   await expect(box).toBeVisible();
+  const download = page.waitForEvent('download');
+  await dialog.getByText('Stáhnout PDF').click();
+  const pdf = await download;
+  const bytes = await readFile(await pdf.path());
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(pdf.suggestedFilename()).toContain('Stěna 1');
   const before = await box.getAttribute('width');
   const depth = dialog.getByRole('spinbutton', { name: /Hloubka krabice/ });
   await depth.fill('66');

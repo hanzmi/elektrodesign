@@ -1,4 +1,27 @@
 {
+  "wallPdf": {
+    "save": "Stáhnout PDF",
+    "working": "Připravuji PDF…",
+    "error": "PDF se nepodařilo vytvořit. Zkontrolujte rozměry a zkuste export znovu.",
+    "title": "Stěna {{n}}",
+    "legal": "Návrh k ověření projektantem a revizním technikem. Před montáží ověřte rozměry na stavbě.",
+    "start": "Bod označuje levý konec.",
+    "print": "Tisk ve velikosti 100 %",
+    "size": "Délka × výška × tloušťka",
+    "symbol": "Vedení kabelu",
+    "route": "Návrh přívodu",
+    "n": "Poloha řezu",
+    "reference": "Kóty v mm zleva po ose",
+    "floor": "a od podlahy ke středu.",
+    "count": "K ověření · {{count}}",
+    "z": "Od podlahy",
+    "box": "Krabice",
+    "entry": "Přívod",
+    "list": "Prvky a otvory",
+    "units": "Rozměry v mm. Výška ke středu prvku nebo spodní hraně otvoru. Krabice a přívod udávají hloubku od líce. Hvězdička označuje odhad.",
+    "horiz": "Hloubka vodorovného vedení na této straně · {{depth}} mm",
+    "review": "K ověření"
+  },
   "wallDims": {
     "edit": "Upravit kótu",
     "x": "Vzdálenost zleva (mm)",
