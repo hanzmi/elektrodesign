@@ -72,6 +72,7 @@ export interface WallLayer {
 }
 
 export interface Wall extends EntityBase, Provenance {
+  horizontalDepthMm?: Partial<Record<WallSide, number>>;
   floorId: Id;
   startNode: Id;
   endNode: Id;

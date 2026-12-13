@@ -374,6 +374,22 @@ function mergeNodeInto(d: D, from: Id, to: Id): void {
   delete d.wallNodes[from];
 }
 
+export const setHorizontalDepth = defineCommand<{
+  id: Id;
+  side: 'left' | 'right';
+  depth: number | null;
+}>('wall.horizontalDepth', (d, { id, side, depth }, ctx) => {
+  const w = wallOf(d, id);
+  if (depth === null) {
+    if (w.horizontalDepthMm) delete w.horizontalDepthMm[side];
+  } else {
+    if (!Number.isFinite(depth) || depth <= 0 || depth > w.thicknessMm)
+      throw new CommandError('Hloubka musí být kladná a nejvýše rovna tloušťce stěny.');
+    (w.horizontalDepthMm ??= {})[side] = depth;
+  }
+  touch(w, ctx);
+});
+
 export const updateWall = defineCommand<{
   id: Id;
   thicknessMm?: number;

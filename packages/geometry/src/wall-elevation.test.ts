@@ -1,3 +1,4 @@
+import { setHorizontalDepth } from './commands';
 import { expect, it } from 'vitest';
 import { addFloor, createProject, createSeededIdGenerator, execute } from '@ed/core';
 import { starterLayout } from './starter-layout';
@@ -73,6 +74,18 @@ it('odliší plán od vypočtené svislé a vodorovné části na líci stěny',
     points: [point(750, 300), point(750, 2600), point(1500, 2600), point(1500, 500)],
   };
   const result = elevationWiring(project, w, 'right', view, [cable]);
+  const edited = execute(
+    project,
+    setHorizontalDepth({ id: w.id, side: 'right', depth: 32 }),
+    ctx,
+  ).state;
+  const changed = elevationWiring(edited, edited.walls[w.id]!, 'right', view, [cable]);
+  expect(sectionContents(view, changed.lines, 950).wires[0]?.depthMm).toBe(32);
+  expect(changed.lines[0]?.depthMm).toBeUndefined();
+  expect(edited.walls[w.id]?.horizontalDepthMm?.left).toBeUndefined();
+  expect(() =>
+    execute(edited, setHorizontalDepth({ id: w.id, side: 'left', depth: 999 }), ctx),
+  ).toThrow();
   expect(sectionContents(view, result.lines, 750).frames[0]?.chord).toBe(73);
   expect(sectionContents(view, result.lines, 780).frames[0]?.chord).toBeCloseTo(
     2 * Math.sqrt(36.5 ** 2 - 30 ** 2),

@@ -4,6 +4,7 @@ import type { Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
 import { useCables } from './routing';
 import {
+  setHorizontalDepth,
   oppositeChecks,
   schematicWireDepth,
   sectionContents,
@@ -76,15 +77,29 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
     d,
   );
   const alerts = pairs.filter((p) => p.gap <= 0);
+  const horizontal = wall.horizontalDepthMm?.[side];
+  const runs = lines.filter((l) => Math.abs(l.x - l.x2) > 0.01 && Math.abs(l.z - l.z2) < 0.01);
+  const [pickedHeight, pickHeight] = useState<number | null>(null);
+  const crossings = wires.filter(
+    (l) =>
+      l.cross &&
+      Math.abs(l.x - l.x2) > 0.01 &&
+      runs.some((r) => r.x === l.x && r.x2 === l.x2 && Math.abs(r.z - l.z) < 0.01),
+  );
+  const crossing = crossings.find((l) => l.z === pickedHeight) ?? crossings[0];
   const sectionId = useId();
   const [detail, setDetail] = useState(true);
   const [focusId, setFocusId] = useState('');
   const focus = (id: string, v: number) => {
+    pickHeight(null);
     setFocusId(id);
     move(v);
     setDetail(true);
   };
-  const active = frames.find((f) => f.id === focusId) ?? frames[0];
+  const active =
+    pickedHeight !== null && crossing?.z === pickedHeight
+      ? undefined
+      : (frames.find((f) => f.id === focusId) ?? frames[0]);
   const nearest = pairs.filter((p) => p.id === active?.id).sort((a, b) => a.gap - b.gap)[0];
   const gaps = sectionGaps(view, x);
   const unit = Math.max(length / 630, h / 320, d / 110);
@@ -305,6 +320,25 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
             }}
           />
         </svg>
+        {!active && crossing && detail && (
+          <aside className="cut-detail">
+            <strong>{t('horizontal.wire')}</strong>
+            <svg
+              role="img"
+              aria-label={t('recess.detail')}
+              viewBox={`${(-d / 2 - 24) * scale} ${(h - crossing.z - 105) * scale} ${(d + 48) * scale} ${210 * scale}`}
+            >
+              <use href={`#${sectionId}`} />
+            </svg>
+            <b>
+              {t('horizontal.height')} · {Math.round(crossing.z)} mm
+            </b>
+            <div>
+              {t('horizontal.depth')} · {horizontal ?? schematicWireDepth(d)}{' '}
+              {horizontal == null && t('recess.estimate')}
+            </div>
+          </aside>
+        )}
         {active && detail && (
           <aside className="cut-detail">
             <strong>
@@ -345,7 +379,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
           </aside>
         )}
       </div>
-      {active && (
+      {(active || crossing) && (
         <button className="cut-toggle" onClick={() => setDetail(!detail)}>
           {t(detail ? 'recess.hide' : 'recess.show')}
         </button>
@@ -361,6 +395,53 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
           onChange={(e) => move(e.target.valueAsNumber)}
         />
       </label>
+      <div className="horizontal-depth">
+        <label>
+          {t('horizontal.depth')}{' '}
+          <input
+            type="number"
+            step="any"
+            min="0.1"
+            max={d}
+            className="recess"
+            key={side + horizontal}
+            defaultValue={horizontal ?? ''}
+            placeholder={String(schematicWireDepth(d))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            onBlur={(e) => {
+              const el = e.currentTarget;
+              if (!el.validity.valid) {
+                el.reportValidity();
+                el.value = String(horizontal ?? '');
+                return;
+              }
+              const depth = el.value === '' ? null : el.valueAsNumber;
+              if (depth !== (horizontal ?? null))
+                dispatch(setHorizontalDepth({ id: wall.id, side, depth }));
+            }}
+          />
+        </label>
+        {horizontal == null && <small>{t('recess.estimate')}</small>}
+        {horizontal != null && horizontal > d && (
+          <strong>{t('horizontal.invalid', { max: d })}</strong>
+        )}
+        <small>{t('horizontal.hint')}</small>
+        {runs.map((r, i) => (
+          <button
+            key={i}
+            onClick={() => {
+              pickHeight(r.z);
+              move((r.x + r.x2) / 2);
+              setDetail(true);
+            }}
+          >
+            {t('horizontal.jump')} {Math.round(Math.min(r.x, r.x2))}–
+            {Math.round(Math.max(r.x, r.x2))} mm · {t('horizontal.height')} {Math.round(r.z)} mm
+          </button>
+        ))}
+      </div>
       <p>{t('elevation.hint')}</p>
       {rows.length > 0 && (
         <>

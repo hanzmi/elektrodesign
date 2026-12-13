@@ -130,9 +130,11 @@ export function elevationWiring(
       if (x !== x2 || z !== z2) {
         const endpoint = i === 1 ? c.deviceId : i === c.points.length - 1 ? c.toDeviceId : null;
         const depthMm =
-          !automatic && endpoint && Math.abs(x - x2) < 0.01
-            ? p.devices[endpoint]?.wireDepthMm
-            : undefined;
+          Math.abs(x - x2) > 0.01 && Math.abs(z - z2) < 0.01
+            ? w.horizontalDepthMm?.[side]
+            : !automatic && endpoint && Math.abs(x - x2) < 0.01
+              ? p.devices[endpoint]?.wireDepthMm
+              : undefined;
         lines.push({ x, z, x2, z2, planned: false, depthMm });
       }
     }

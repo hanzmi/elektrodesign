@@ -69,6 +69,12 @@ export const wallNodeSchema = z.strictObject({
 });
 
 export const wallSchema = z.strictObject({
+  horizontalDepthMm: z
+    .strictObject({
+      left: z.number().positive().optional(),
+      right: z.number().positive().optional(),
+    })
+    .optional(),
   ...entity,
   ...provenance,
   floorId: id,

@@ -150,3 +150,21 @@ dialog.elevation .cut-alerts button {
   border-color: #e1a563;
   color: #873809;
 }
+.horizontal-depth {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #eef5f8;
+  border-radius: 8px;
+  padding: 8px;
+}
+dialog.elevation .horizontal-depth label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.horizontal-depth strong {
+  color: #943b10;
+}

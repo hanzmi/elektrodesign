@@ -1,4 +1,12 @@
 {
+  "horizontal": {
+    "depth": "Hloubka vodorovného vedení (mm)",
+    "hint": "Platí pro všechny vodorovné úseky na této straně stěny. Měřeno k ose kabelu.",
+    "jump": "Řez úsekem",
+    "height": "Výška",
+    "wire": "Vodorovné vedení",
+    "invalid": "Zadejte kladnou hloubku nejvýše {{max}} mm."
+  },
   "opposite": {
     "both": "Řez zobrazuje obě strany stěny. Fialová označuje protější stranu.",
     "gap": "Mezera mezi krabicemi",
