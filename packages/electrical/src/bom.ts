@@ -73,12 +73,16 @@ const KIND_ORDER: Record<PanelDeviceKind, number> = {
   terminalBlock: 14,
 };
 
-function panelDeviceRows(project: Project, onFloor: (floorId: Id) => boolean): BomPanelDeviceRow[] {
+function panelDeviceRows(
+  project: Project,
+  onFloor: (floorId: Id) => boolean,
+  scope?: ReadonlySet<Id>,
+): BomPanelDeviceRow[] {
   const rows = new Map<string, BomPanelDeviceRow>();
   for (const pd of Object.values(project.panelDevices)) {
     const panel = project.panels[pd.panelId];
     const floorId = panel ? project.devices[panel.deviceId]?.floorId : undefined;
-    if (!panel || !floorId || !onFloor(floorId)) continue;
+    if (!panel || (scope && !scope.has(panel.deviceId)) || !floorId || !onFloor(floorId)) continue;
     const params = {
       kind: pd.kind,
       characteristic: pd.characteristic,
@@ -219,7 +223,7 @@ export function billOfMaterials(
       (a, b) => a.slots - b.slots || a.orientation.localeCompare(b.orientation),
     ),
     boxes: [...boxes].map(([boxType, count]) => ({ boxType, count })),
-    panelDevices: panelDeviceRows(project, onFloor),
+    panelDevices: panelDeviceRows(project, onFloor, scope),
     cables:
       scope && cables
         ? summarizeCables(cables.rows.filter((r) => scope.has(r.deviceId))).totals

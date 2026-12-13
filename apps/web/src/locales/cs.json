@@ -1,5 +1,6 @@
 {
   "budget": {
+    "project": "Celkový soupis",
     "room": "Místnost {{n}}",
     "excel": "Stáhnout Excel",
     "measure": "Jednotka",
@@ -7,7 +8,7 @@
     "all": "Celá stavba",
     "none": "Bez místnosti",
     "scope": "Rozsah výkazu",
-    "note": "Jednotkové ceny platí pro celou stavbu. Vymazáním ceny obnovíte katalogovou hodnotu, pokud existuje. Celý kabel se počítá u výchozího prvku. Výkaz nezahrnuje práci ani vnitřní vybavení rozvaděčů.",
+    "note": "Jednotkové ceny platí pro celou stavbu. Vymazáním ceny obnovíte katalogovou hodnotu, pokud existuje. Celý kabel se počítá u výchozího prvku. Přístroje uvnitř rozvaděče patří do místnosti rozvaděče. Výkaz nezahrnuje práci.",
     "total": "Materiál celkem",
     "partial": "Součet oceněných položek",
     "missing": "Položky bez ceny: {{n}} · Kabely bez délky: {{m}}",

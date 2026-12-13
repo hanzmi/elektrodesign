@@ -9,19 +9,21 @@ import { useProjectStore } from '../store';
 import { useCableTable } from './routing';
 import './wall-elevation.css';
 
-export function RoomBudget({ id }: { id: Id }) {
+export function RoomBudget({ id, disabled }: { id?: Id; disabled?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
   return (
     <>
       <button
+        disabled={disabled}
+        className={id ? undefined : 'buildings-link'}
         onClick={() => {
           setOpen(true);
           ref.current?.showModal();
         }}
       >
-        {t('budget.title')}
+        {t(id ? 'budget.title' : 'budget.project')}
       </button>
       <dialog
         className="elevation budget"
@@ -30,30 +32,28 @@ export function RoomBudget({ id }: { id: Id }) {
         onKeyDown={(e) => e.stopPropagation()}
         onClose={() => setOpen(false)}
       >
-        {open && <Budget id={id} close={() => ref.current?.close()} />}
+        {open && <Budget id={id ?? 'all'} close={() => ref.current?.close()} />}
       </dialog>
     </>
   );
 }
 const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
-function Budget({ id, close }: { id: Id; close: () => void }) {
+function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   const { t } = useTranslation();
   const [scope, setScope] = useState<string>(id);
   const project = useProjectStore((s) => s.project);
   const { catalog, byCode } = useCatalog();
   const table = useCableTable();
-  const infos = deviceInfos(project, (c) => byCode.get(c) ?? null);
-  const ids = new Set(
-    [...infos.values()].filter((i) => (i.roomId ?? 'none') === scope).map((i) => i.id),
-  );
-  const bom = billOfMaterials(
-    project,
-    catalog,
-    undefined,
-    table,
-    scope === 'all' ? undefined : ids,
-  );
+  const ids =
+    scope === 'all'
+      ? undefined
+      : new Set(
+          [...deviceInfos(project, (c) => byCode.get(c) ?? null).values()]
+            .filter((i) => (i.roomId ?? 'none') === scope)
+            .map((i) => i.id),
+        );
+  const bom = billOfMaterials(project, catalog, undefined, table, ids);
   function row(key: string, name: string, qty: number, base: number | null = null, missing = 0) {
     const override = project.materialPricesCzk?.[key];
     const price = override ?? base;
@@ -90,6 +90,26 @@ function Budget({ id, close }: { id: Id; close: () => void }) {
         'box:' + JSON.stringify(r.boxType),
         t('bom.box') + ' ' + (r.boxType ?? t('bom.unknown')),
         r.count,
+      ),
+    ),
+    ...bom.panelDevices.map(({ labels, count, ...spec }) =>
+      row(
+        'panel:' + JSON.stringify(spec),
+        [
+          t(`panelDevice.kind.${spec.kind}`),
+          spec.characteristic,
+          spec.ratedCurrentA == null ? null : spec.ratedCurrentA + ' A',
+          spec.poles == null ? null : spec.poles + 'P',
+          spec.residualMa == null ? null : spec.residualMa + ' mA',
+          spec.rcdType,
+          spec.channels == null ? null : spec.channels + '×',
+          spec.channelType ? t(`panelDevice.channelType.${spec.channelType}`) : null,
+          '·',
+          labels.join(', '),
+        ]
+          .filter(Boolean)
+          .join(' '),
+        count,
       ),
     ),
     ...bom.cables.map((r) =>
