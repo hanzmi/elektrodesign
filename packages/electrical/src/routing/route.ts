@@ -60,9 +60,11 @@ export interface RoutedCable {
   status: CableStatus;
   /** Lomená čára kabelu od prvku k cíli (body nesou podlaží a výšku nad podlahou). */
   points: PathPoint[];
+  /** Půdorysné body bez automatických svislic pro úpravu zalomení. */
+  planPoints?: PathPoint[];
   /** Hrany tras, kterými kabel vede (i částečně). */
   edgeIds: Id[];
-  /** Délka po trasách (u volného kabelu přímá vzdálenost), mm. */
+  /** Délka po trasách (u volného kabelu včetně svislic a zalomení), mm. */
   pathMm: number;
   /** Svislé a vodorovné úseky od prvků k trase, mm. */
   stubMm: number;
@@ -552,7 +554,9 @@ function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult 
     ? {
         points: [
           { floorId: from.floorId, x: from.x, y: from.y, zMm: from.z },
+          { ...r.points[0]!, x: from.x, y: from.y },
           ...r.points,
+          { ...r.points.at(-1)!, x: to.x, y: to.y },
           { floorId: to.floorId, x: to.x, y: to.y, zMm: to.z },
         ],
         edgeIds: r.edgeIds,
@@ -662,20 +666,39 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
   ];
   if (entity?.free) {
     findings.push('free');
-    // zalomení leží v půdorysu podlaží prvku (ve výšce prvku), délka po lomené čáře
+    // Ruční ohyby určují půdorys. Pro svislé přechody mezi patry je nutná stoupačka.
+    const entry = from.floorId === to.floorId ? (from.entry ?? to.entry) : null;
+    const plane =
+      entry === 'floorConduit'
+        ? 0
+        : entry === 'ceilingConduit'
+          ? p.floors[from.floorId]!.clearHeightMm
+          : from.z;
     const bends = (entity.bends ?? []).map((b) => ({
       floorId: from.floorId,
       x: b.x,
       y: b.y,
-      zMm: from.z,
+      zMm: plane,
     }));
-    const points = [straight[0]!, ...bends, straight[1]!];
-    let pathMm = Math.abs(from.absZ - to.absZ);
+    const planPoints = [straight[0]!, ...bends, straight[1]!];
+    const points = entry
+      ? [
+          straight[0]!,
+          { ...straight[0]!, zMm: plane },
+          ...bends,
+          { ...straight[1]!, zMm: plane },
+          straight[1]!,
+        ]
+      : planPoints;
+    let pathMm = entry
+      ? Math.abs(from.z - plane) + Math.abs(to.z - plane)
+      : Math.abs(from.absZ - to.absZ);
     for (let i = 1; i < points.length; i++)
       pathMm += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
     return {
       ...base,
       status: 'free',
+      planPoints,
       points,
       edgeIds: [],
       pathMm,
@@ -706,6 +729,7 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     ...base,
     status: 'route',
     points: path.points,
+    planPoints: path.points.filter((_, i) => i !== 1 && i !== path.points.length - 2),
     edgeIds: path.edgeIds,
     pathMm: path.pathMm,
     stubMm: path.stubMm,

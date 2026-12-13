@@ -1,3 +1,4 @@
+import { CableEntry } from './CableEntry';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Canvas, useThree } from '@react-three/fiber';
@@ -335,9 +336,30 @@ function Floor({ id }: { id: Id }) {
           </group>
         </Canvas>
         {active && flags.devices && (
-          <output>
+          <div className="model-detail">
             {active.name} · {Math.round(active.pos[1])} mm
-          </output>
+            {p.devices[active.id]?.mounting === 'wall' && (
+              <label>
+                {t('entry.title')} <CableEntry device={p.devices[active.id]!} />
+              </label>
+            )}
+            {list.some(
+              (c) =>
+                (c.deviceId === active.id || c.toDeviceId === active.id) && c.status === 'frozen',
+            ) && <small>{t('entry.locked')}</small>}
+            {list.some(
+              (c) =>
+                (c.deviceId === active.id || c.toDeviceId === active.id) && c.status === 'noRoute',
+            ) && <small>{t('entry.missing')}</small>}
+            {list.some(
+              (c) =>
+                (c.deviceId === active.id || c.toDeviceId === active.id) &&
+                c.status === 'free' &&
+                p.devices[c.deviceId]?.cableEntry &&
+                p.devices[c.toDeviceId]?.cableEntry &&
+                p.devices[c.deviceId]?.cableEntry !== p.devices[c.toDeviceId]?.cableEntry,
+            ) && <small>{t('entry.conflict')}</small>}
+          </div>
         )}
       </div>
       <p>

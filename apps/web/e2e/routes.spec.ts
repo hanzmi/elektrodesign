@@ -104,6 +104,11 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await page.getByTestId('cable-lock-power').uncheck();
     await page.getByTestId('cable-free-power').check();
     await expect(page.getByTestId('cable-power')).toContainText('volně');
+    const direction = page.getByLabel('Vedení kabelu', { exact: true });
+    await direction.selectOption('floorConduit');
+    await expect(page.getByTestId('cable-length-power')).toContainText('2,2 m');
+    await direction.selectOption('ceilingConduit');
+    await expect(page.getByTestId('cable-length-power')).toContainText('6,2 m');
   });
 
   test('stoupačka do druhého podlaží', async ({ page }) => {

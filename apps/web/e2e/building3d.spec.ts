@@ -21,9 +21,9 @@ test('3D náhled zobrazí podlaží a umožní skrýt stěnu', async ({ page }) 
   await expect(canvas).toBeVisible();
   const restore = dialog.getByRole('button', { name: /Vrátit stěny/ });
   await expect(restore).toBeDisabled();
-  const size = await canvas.boundingBox();
   await expect(async () => {
-    await canvas.click({ position: { x: size!.width / 2, y: size!.height * 0.64 } });
+    const size = await canvas.boundingBox();
+    await canvas.click({ position: { x: size!.width / 2, y: size!.height * 0.73 } });
     await expect(restore).toBeEnabled({ timeout: 500 });
   }).toPass({ timeout: 8000 });
   await restore.click();

@@ -120,11 +120,13 @@
     "warning": "Přesahuje tloušťku stěny"
   },
   "entry": {
+    "locked": "Zamčený kabel zachovává uloženou cestu.",
+    "conflict": "Konce volného kabelu mají různá nastavení. Platí volba výchozího prvku.",
     "title": "Vedení kabelu",
     "auto": "Automaticky",
     "ceilingConduit": "Stropem",
     "floorConduit": "Podlahou",
-    "info": "Volba určuje napojení na automatickou trasu. Volné a zamčené kabely zůstávají beze změny.",
+    "info": "Volba určuje napojení na automatickou trasu. U volného kabelu na jednom podlaží určuje výšku vedení mezi prvky. Zamčené kabely se nemění.",
     "preview": "Zvolený směr je pouze návrh. Kabel vede jinudy.",
     "legend": "Plná čára ukazuje vedení kabelu. Čárkovaná ukazuje navržený přívod.",
     "missing": "Chybí průchozí trasa. Zkontrolujte napojení a typ trasy.",

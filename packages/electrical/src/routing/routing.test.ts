@@ -772,6 +772,8 @@ it('změna napojení přepočítá oba konce kabelů i délky bez změny grafu',
   set('floorConduit');
   const low = power(s, 'S1');
   expect(low.points[1]?.zMm).toBe(0);
+  expect(low.points[1]).toEqual({ ...low.points[0], zMm: 0 });
+  expect(low.points[2]?.zMm).toBe(0);
   expect(power(s, 'S2').points.at(-2)?.zMm).toBe(0);
   set('ceilingConduit');
   const high = power(s, 'S1');
@@ -784,4 +786,19 @@ it('bez odpovídající trasy nevykáže automatický kabel jako dokončený', (
   const s = build();
   s.run(updateDevice({ id: s.k('S1'), cableEntry: 'floorConduit' }));
   expect(power(s, 'S1')).toMatchObject({ status: 'noRoute', lengthMm: null });
+});
+
+it('volný kabel respektuje podlahu i strop a zachová půdorysné ohyby', () => {
+  const s = build();
+  s.run(setCableBends({ deviceId: s.k('S3'), kind: 'power', bends: [{ x: 4500, y: 3900 }] }));
+  s.run(updateDevice({ id: s.k('S2'), cableEntry: 'floorConduit' }));
+  const low = power(s, 'S3');
+  expect(low.points.map((p) => p.zMm)).toEqual([300, 0, 0, 0, 300]);
+  expect(low.planPoints).toHaveLength(3);
+  expect(low.pathMm).toBe(7400);
+  s.run(updateDevice({ id: s.k('S3'), cableEntry: 'ceilingConduit' }));
+  const high = power(s, 'S3');
+  const h = s.p.floors[s.floorOf(0)]!.clearHeightMm;
+  expect(high.points.map((p) => p.zMm)).toEqual([300, h, h, h, 300]);
+  expect(high.pathMm).toBe(6800 + 2 * (h - 300));
 });

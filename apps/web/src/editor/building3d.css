@@ -31,7 +31,7 @@ dialog.model3 .model-tools label {
 .model-viewport:active {
   cursor: grabbing;
 }
-.model-viewport output {
+.model-viewport .model-detail {
   position: absolute;
   bottom: 14px;
   left: 14px;
@@ -39,7 +39,10 @@ dialog.model3 .model-tools label {
   border-radius: 6px;
   background: #153b56;
   color: white;
-  pointer-events: none;
+  max-width: calc(100% - 60px);
+  cursor: auto;
+  display: grid;
+  gap: 6px;
 }
 .model3 p {
   margin-bottom: 0;
