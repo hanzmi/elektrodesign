@@ -120,6 +120,7 @@ export const moveDevice = defineCommand<{ id: Id; placement: AnchorPlacement }>(
 export const updateDevice = defineCommand<{
   id: Id;
   catalogCode?: string;
+  wireDepthMm?: number | null;
   frameDepthMm?: number | null;
   cableEntry?: Device['cableEntry'];
   mounting?: DeviceMounting;

@@ -177,6 +177,7 @@ export interface Device extends EntityBase, Provenance {
   catalogCode: string;
   placement: DevicePlacement;
   mounting: DeviceMounting;
+  wireDepthMm?: number | null;
   frameDepthMm?: number | null;
   /** Požadovaný typ napojení automaticky vedených kabelů. */
   cableEntry?: 'floorConduit' | 'ceilingConduit' | null;

@@ -49,7 +49,14 @@ export function elevationWiring(
   const start = p.wallNodes[w.startNode]!;
   const axis = normalize(sub(p.wallNodes[w.endNode]!, start));
   const normal = side === 'right' ? { x: -axis.y, y: axis.x } : { x: axis.y, y: -axis.x };
-  const lines: { x: number; z: number; x2: number; z2: number; planned: boolean }[] = [];
+  const lines: {
+    x: number;
+    z: number;
+    x2: number;
+    z2: number;
+    planned: boolean;
+    depthMm?: number | null | undefined;
+  }[] = [];
   const visible = new Map(view.devices.map((d) => [d.id, d]));
   const missingEntry = new Set<Id>();
   const shownEntry = new Set<Id>();
@@ -100,7 +107,14 @@ export function elevationWiring(
         shownEntry.add(id);
       if (c.status === 'free') continue;
       if (device.heightMm !== q.zMm)
-        lines.push({ x: device.x, z: device.heightMm, x2: device.x, z2: q.zMm, planned: false });
+        lines.push({
+          depthMm: p.devices[id]?.wireDepthMm,
+          x: device.x,
+          z: device.heightMm,
+          x2: device.x,
+          z2: q.zMm,
+          planned: false,
+        });
     }
     if (c.status === 'noRoute') continue;
     // Napojení na první a poslední bod trasy je svislé a pak vodorovné.
@@ -113,7 +127,14 @@ export function elevationWiring(
       const automatic = c.status !== 'free';
       const z = automatic && i === 1 ? b.zMm : a.zMm;
       const z2 = automatic && i === c.points.length - 1 ? a.zMm : b.zMm;
-      if (x !== x2 || z !== z2) lines.push({ x, z, x2, z2, planned: false });
+      if (x !== x2 || z !== z2) {
+        const endpoint = i === 1 ? c.deviceId : i === c.points.length - 1 ? c.toDeviceId : null;
+        const depthMm =
+          !automatic && endpoint && Math.abs(x - x2) < 0.01
+            ? p.devices[endpoint]?.wireDepthMm
+            : undefined;
+        lines.push({ x, z, x2, z2, planned: false, depthMm });
+      }
     }
   }
   for (const d of view.devices) {
@@ -126,6 +147,7 @@ export function elevationWiring(
       x2: d.x,
       z2: entry === 'floorConduit' ? 0 : p.floors[w.floorId]!.clearHeightMm,
       planned: true,
+      depthMm: p.devices[d.id]?.wireDepthMm,
     });
   }
   return { lines, missing, connected, missingEntry };
@@ -178,8 +200,9 @@ export function oppositeChecks(front: Face, back: Face, length: number, thicknes
     ] as const;
   function inspect(boxes: Face['devices'], wires: Face['lines']) {
     for (const box of boxes) {
-      if (box.heightMm === null || box.depth + wireDepth < thickness) continue;
+      if (box.heightMm === null) continue;
       for (const wire of wires) {
+        if (box.depth + (wire.depthMm ?? wireDepth) < thickness) continue;
         const hit = projectOnSegment({ x: box.x, y: box.heightMm }, ...segment(wire));
         if (hit.distance <= box.diameter / 2) risks.set(box.id, hit.point.x);
       }
@@ -187,19 +210,20 @@ export function oppositeChecks(front: Face, back: Face, length: number, thicknes
   }
   inspect(front.devices, rearLines);
   inspect(rear, front.lines);
-  if (2 * wireDepth >= thickness)
-    for (const a of front.lines)
-      for (const b of rearLines) {
-        const [p, q] = segment(a),
-          [r, s] = segment(b);
-        const hit =
-          segmentIntersection(p, q, r, s)?.point ??
-          [p, q, r, s].find(
-            (v) =>
-              projectOnSegment(v, p, q).distance < 0.001 &&
-              projectOnSegment(v, r, s).distance < 0.001,
-          );
-        if (hit) risks.set('wire' + hit.x, hit.x);
-      }
+
+  for (const a of front.lines)
+    for (const b of rearLines) {
+      if ((a.depthMm ?? wireDepth) + (b.depthMm ?? wireDepth) < thickness) continue;
+      const [p, q] = segment(a),
+        [r, s] = segment(b);
+      const hit =
+        segmentIntersection(p, q, r, s)?.point ??
+        [p, q, r, s].find(
+          (v) =>
+            projectOnSegment(v, p, q).distance < 0.001 &&
+            projectOnSegment(v, r, s).distance < 0.001,
+        );
+      if (hit) risks.set('wire' + hit.x, hit.x);
+    }
   return { pairs, risks: [...new Set(risks.values())] };
 }

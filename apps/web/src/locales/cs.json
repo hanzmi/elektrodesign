@@ -5,7 +5,7 @@
     "overlap": "Překryv protilehlých krabic",
     "touch": "Krabice se dotýkají",
     "risk": "Možný střet s protějším vedením",
-    "check": "Ověřte skutečnou hloubku vodiče. Výpočet používá {{depth}} mm od líce.",
+    "check": "Ověřte skutečnou hloubku vedení. U úseků bez údaje počítáme s {{depth}} mm od líce.",
     "at": "Řez zleva"
   },
   "recess": {
@@ -16,9 +16,11 @@
     "center": "Řez středem",
     "hide": "Skrýt detail",
     "show": "Zobrazit detail",
+    "wire": "Hloubka přívodu (mm)",
+    "deep": "Přívod je za krabicí",
     "title": "Hloubka krabice (mm)",
     "estimate": "odhad",
-    "note": "Hloubka se měří od povrchu zdi k zadní straně krabice. Řez má v obou osách stejné měřítko. Počítá s průměrem krabice 73 mm. Rozměry čela a poloha vodiče jsou schematické.",
+    "note": "Hloubka se měří od povrchu zdi k zadní straně krabice. Řez má v obou osách stejné měřítko. Počítá s průměrem krabice 73 mm. Hloubku svislého přívodu zadejte od povrchu zdi k ose kabelu. Vymazáním hodnoty obnovíte odhad. Rozměry čela jsou schematické.",
     "warning": "Přesahuje tloušťku stěny"
   },
   "entry": {

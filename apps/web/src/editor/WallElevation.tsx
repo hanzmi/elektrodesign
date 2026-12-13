@@ -92,7 +92,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const width = length * scale,
     height = h * scale,
     depth = d * scale;
-  const wireX = schematicWireDepth(d) * scale;
+  const wireX = (mm?: number | null) => (mm ?? schematicWireDepth(d)) * scale;
   const rows = [
     ...openings.map((o) => ({
       id: o.id,
@@ -231,9 +231,9 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                       l.cross ? (
                         <circle
                           key={i}
-                          cx={wireX}
+                          cx={wireX(l.depthMm)}
                           cy={(h - l.z) * scale}
-                          r={Math.min(2, wireX)}
+                          r={Math.min(2, wireX(l.depthMm))}
                           fill={index ? '#d9b8ff' : '#61f7cc'}
                           stroke="#154436"
                         />
@@ -242,8 +242,8 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                           data-testid="cut-wire"
                           vectorEffect="non-scaling-stroke"
                           key={i}
-                          x1={wireX}
-                          x2={wireX}
+                          x1={wireX(l.depthMm)}
+                          x2={wireX(l.depthMm)}
                           y1={(h - l.z) * scale}
                           y2={(h - l.z2) * scale}
                           stroke={index ? '#d9b8ff' : '#61f7cc'}
@@ -375,7 +375,12 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                 {(['item', 'offset', 'size', 'height'] as const).map((key) => (
                   <th key={key}>{t(`elevation.${key}`)}</th>
                 ))}
-                {devices.length > 0 && <th>{t('recess.title')}</th>}
+                {devices.length > 0 && (
+                  <>
+                    <th>{t('recess.title')}</th>
+                    <th>{t('recess.wire')}</th>
+                  </>
+                )}
                 {devices.length > 0 && <th>{t('entry.title')}</th>}
               </tr>
             </thead>
@@ -388,18 +393,25 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                   <td>{Math.round(row.x)} mm</td>
                   <td>{row.size}</td>
                   <td>{row.height === null ? t('elevation.unknown') : row.height + ' mm'}</td>
-                  {devices.length > 0 && (
-                    <td>
-                      {project.devices[row.id] && (
-                        <>
+                  {devices.length > 0 &&
+                    (['frameDepthMm', 'wireDepthMm'] as const).map((field) => {
+                      const device = project.devices[row.id];
+                      if (!device) return <td key={field} />;
+                      const wire = field === 'wireDepthMm';
+                      const value = device[field];
+                      const fallback = wire ? schematicWireDepth(d) : 45;
+                      return (
+                        <td key={field}>
                           <input
                             className="recess"
                             type="number"
                             min="0.1"
+                            max={wire ? d : undefined}
                             step="any"
-                            aria-label={t('recess.title')}
-                            key={project.devices[row.id]?.frameDepthMm ?? 'default'}
-                            defaultValue={project.devices[row.id]?.frameDepthMm ?? 45}
+                            aria-label={t(wire ? 'recess.wire' : 'recess.title')}
+                            key={value ?? 'default'}
+                            defaultValue={value ?? ''}
+                            placeholder={String(fallback)}
                             onFocus={() => focus(row.id, row.x)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') e.currentTarget.blur();
@@ -407,25 +419,27 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                             onBlur={(e) => {
                               const el = e.currentTarget;
                               if (!el.validity.valid) {
-                                el.value = String(project.devices[row.id]?.frameDepthMm ?? 45);
+                                el.reportValidity();
+                                el.value = value == null ? '' : String(value);
                                 return;
                               }
-                              const value = el.value === '' ? null : el.valueAsNumber;
-                              if (el.value !== el.defaultValue)
-                                dispatch(updateDevice({ id: row.id, frameDepthMm: value }));
-                              el.value = String(value ?? 45);
+                              const next = el.value === '' ? null : el.valueAsNumber;
+                              if (next !== (value ?? null))
+                                dispatch(updateDevice({ id: row.id, [field]: next }));
                             }}
                           />
-                          {project.devices[row.id]?.frameDepthMm == null && (
-                            <small>{t('recess.estimate')}</small>
-                          )}
-                          {(project.devices[row.id]?.frameDepthMm ?? 45) > d && (
+                          {value == null && <small>{t('recess.estimate')}</small>}
+                          {(value ?? fallback) > d ? (
                             <small>{t('recess.warning')}</small>
+                          ) : (
+                            wire &&
+                            (value ?? fallback) > (device.frameDepthMm ?? 45) && (
+                              <small>{t('recess.deep')}</small>
+                            )
                           )}
-                        </>
-                      )}
-                    </td>
-                  )}
+                        </td>
+                      );
+                    })}
                   {devices.length > 0 && (
                     <td>
                       {project.devices[row.id] && (

@@ -153,6 +153,12 @@ it('protilehlé krabice zohledňují zrcadlení, výšku i hloubku', () => {
   }
   const wire = { x: 3250, x2: 3250, z: 0, z2: 900, planned: true };
   const cables = { devices: [], lines: [wire] };
+  expect(
+    oppositeChecks(front, { devices: [], lines: [{ ...wire, depthMm: 35 }] }, 4000, 100).risks,
+  ).toEqual([750]);
+  expect(
+    oppositeChecks(front, { devices: [], lines: [{ ...wire, depthMm: 10 }] }, 4000, 85).risks,
+  ).toEqual([]);
   expect(oppositeChecks(front, cables, 4000, 85).risks).toEqual([750]);
   expect(oppositeChecks(cables, front, 4000, 85).risks).toEqual([3250]);
   expect(oppositeChecks(front, cables, 4000, 100).risks).toEqual([]);

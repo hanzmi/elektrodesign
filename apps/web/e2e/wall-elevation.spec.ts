@@ -48,7 +48,7 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   const box = dialog.getByTestId('cut-box');
   await expect(box).toBeVisible();
   const before = await box.getAttribute('width');
-  const depth = dialog.getByRole('spinbutton');
+  const depth = dialog.getByRole('spinbutton', { name: /Hloubka krabice/ });
   await depth.fill('66');
   await depth.press('Enter');
   await expect(box).not.toHaveAttribute('width', before!);
@@ -66,6 +66,15 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   const bounds = await box.boundingBox();
   expect(bounds!.width / bounds!.height).toBeCloseTo(66 / 73, 2);
   await expect(dialog.getByTestId('cut-wire')).toHaveAttribute('y2', '0');
+  const wire = dialog.getByRole('spinbutton', { name: /Hloubka přívodu/ });
+  const cut = dialog.getByTestId('cut-wire');
+  const start = Number(await cut.getAttribute('x1'));
+  await wire.fill('35');
+  await wire.press('Enter');
+  expect(Number(await cut.getAttribute('x1')) / start).toBeCloseTo(35 / 20);
+  await wire.fill('');
+  await wire.press('Enter');
+  expect(Number(await cut.getAttribute('x1'))).toBeCloseTo(start);
   const line = dialog.getByTestId('planned-entry');
   await expect(line).toHaveAttribute('y2', '0');
   await dialog.getByLabel('Vedení kabelu').selectOption('floorConduit');
@@ -97,7 +106,7 @@ test('překryv protilehlých krabic po změně hloubky zmizí', async ({ page })
   await clickMm(page, 2500, 0);
   await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
-  const depth = dialog.getByRole('spinbutton');
+  const depth = dialog.getByRole('spinbutton', { name: /Hloubka krabice/ });
   await depth.fill('170');
   await depth.press('Enter');
   const alert = dialog.getByRole('button', { name: /Překryv protilehlých krabic/ });
