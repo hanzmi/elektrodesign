@@ -216,3 +216,21 @@ test('chybějící trasu lze začít kreslit přímo z kabelové tabulky', async
   await expect(page.getByTestId('route-tool-height')).toBeVisible();
   await expect(page.getByTestId('editor')).toBeVisible();
 });
+
+test('3D zobrazí rozvaděč bez výšky a po jejím nastavení přepočítá přívod', async ({ page }) => {
+  await setup(page);
+  await clickMm(page, 1600, 150);
+  await page.getByTestId('cable-free-power').check();
+  await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('floorConduit');
+  const length = page.getByTestId('cable-length-power');
+  await expect(length).toContainText('1,9 m');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const pin = page.getByTestId('cabinet-pin');
+  await expect(pin).toContainText('?');
+  await pin.click();
+  await page.getByLabel('Výška středu rozvaděče').fill('1400');
+  await page.getByText('Uložit výšku').click();
+  await expect(pin).not.toContainText('?');
+  await page.getByRole('dialog', { name: '3D náhled stavby' }).getByText('Zavřít').click();
+  await expect(length).toContainText('3,3 m');
+});

@@ -1,5 +1,12 @@
 {
   "model3": {
+    "panel": "Rozvaděč",
+    "center": "Výška středu rozvaděče od podlahy (mm)",
+    "apply": "Uložit výšku",
+    "dismiss": "Skrýt detail",
+    "unset": "Výška není zadaná. Skříň je pro náhled postavená na podlaze.",
+    "size": "Rozměry skříně",
+    "estimate": "Orientační rozměry skříně",
     "open": "3D",
     "title": "3D náhled stavby",
     "loading": "Načítám model…",
