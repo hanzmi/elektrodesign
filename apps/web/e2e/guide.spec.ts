@@ -649,3 +649,42 @@ test('plovoucí panel a pravé tlačítko pracují s výběrem a zachovají posu
   await expect(editor).not.toHaveAttribute('data-ox', before!);
   await expect(menu).toHaveCount(0);
 });
+
+test('kóta skupiny posune obě umyvadla a zachová rozteč', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 1000, 1500);
+  await ctrlClickMm(page, 2500, 1500);
+  await selectMode(page);
+  await clickMm(page, 1000, 1500);
+  await ctrlClickMm(page, 2500, 1500);
+  await expect(page.getByTestId('equipment-count')).toContainText('2');
+  const edit = page.getByTestId('dimension-input');
+  const gap = async (x: number) => {
+    const at = await screen(page, x, 1500);
+    await page.mouse.click(at.x, at.y - 11);
+  };
+  await gap(400);
+  await expect(edit).toHaveValue('600');
+  await edit.fill('900');
+  await edit.press('Enter');
+  await gap(3500);
+  await expect(edit).toHaveValue('800');
+  await edit.press('Escape');
+  await page.keyboard.press('Control+z');
+  await gap(400);
+  await expect(edit).toHaveValue('600');
+});

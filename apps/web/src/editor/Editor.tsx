@@ -393,6 +393,7 @@ export function Editor(props: {
   const tolMm = SNAP_PX / view.scale;
   const [guides, setGuides] = useState<number[][]>([]);
   const [movingItem, setMovingItem] = useState<Equipment | null>(null);
+  const [dragFree, setDragFree] = useState<{ id: Id; point: Point } | null>(null);
   const [deviceMenu, setDeviceMenu] = useState<Point | null>(null);
   useEffect(() => {
     setDeviceMenu(null);
@@ -748,6 +749,7 @@ export function Editor(props: {
    * přesune (člen rámečku z něj vypadne, ostatní zůstanou na místě).
    */
   const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false, shift = false) => {
+    setDragFree(null);
     if (multi.length > 1 && multi.includes(v.device.id)) {
       setGroupPreview(null);
       if (cancelledGroup.current) {
@@ -1664,6 +1666,33 @@ export function Editor(props: {
   const single = selectedViews.length === 1 ? selectedViews[0] : undefined;
   const dimensionSource =
     selection?.kind === 'assembly' ? project.assemblies[selection.id] : single?.device;
+  const measuredDevices = dragFree
+    ? deviceViews.filter((v) => v.device.id === dragFree.id)
+    : selectedViews;
+  const measuredEquipment =
+    movingGroup ??
+    (movingItem
+      ? [movingItem]
+      : equipmentDraft
+        ? [equipmentDraft]
+        : equipmentIds.map((id) => project.equipment[id]!).filter(Boolean));
+  const editGap =
+    (apply: (delta: Point) => void) =>
+    (at: Point, length: number, move: (v: number) => Point | null) =>
+      openDimensionEdit(
+        at,
+        length,
+        (v) => {
+          const delta = move(v);
+          if (!delta) {
+            setCommandError(t('equipment.invalidDistance'));
+            return;
+          }
+          if (v !== length) apply(delta);
+        },
+        undefined,
+        true,
+      );
   function deviceCommand(key: string) {
     const store = useProjectStore.getState();
     if (key === 'duplicate') {
@@ -2335,7 +2364,12 @@ export function Editor(props: {
                       select({ kind: 'device', id: v.device.id });
                     }}
                     onSnap={(raw, shift) => {
-                      if (!group) return alignDrag(v.device.id, v.item, raw, shift);
+                      if (!group) {
+                        const point = alignDrag(v.device.id, v.item, raw, shift);
+                        if (v.device.placement.kind === 'free')
+                          setDragFree({ id: v.device.id, point });
+                        return point;
+                      }
                       cancelledGroup.current = false;
                       if (commandError) useProjectStore.setState({ commandError: null });
                       const result = transferAt(v, raw);
@@ -2760,30 +2794,65 @@ export function Editor(props: {
                 data-testid="join-mark"
               />
             ))}
-            {tool === 'equipment' &&
-              !group &&
-              selectedEquipment &&
-              project.equipment[selectedEquipment]?.floorId === floorId && (
-                <Clearances
-                  edit={(at, length, move) =>
-                    openDimensionEdit(
-                      at,
-                      length,
-                      (v) => {
-                        const next = move(v);
-                        if (!next) {
-                          setCommandError(t('equipment.invalidDistance'));
-                          return;
-                        }
-                        if (v !== length) dispatch(saveEquipment(next));
-                      },
-                      undefined,
-                      true,
-                    )
+            {tool === 'equipment' && measuredEquipment[0]?.floorId === floorId && (
+              <Clearances
+                project={project}
+                px={px}
+                items={measuredEquipment}
+                edit={editGap((delta) => {
+                  const next = measuredEquipment.map((item) => ({
+                    ...item,
+                    x: item.x + delta.x,
+                    y: item.y + delta.y,
+                  }));
+                  if (groupCollisions(project, next).blocked) {
+                    setCommandError(t('equipment.collisionRejected'));
+                    return;
                   }
+                  if (next.length === 1) dispatch(saveEquipment(next[0]!));
+                  else
+                    batch(
+                      next.map((item) => saveEquipment(item)),
+                      t('equipment.moveGroup'),
+                    );
+                })}
+              />
+            )}
+            {selectable &&
+              !pick &&
+              !socketPreview.length &&
+              measuredDevices.length > 0 &&
+              measuredDevices.every((v) => v.device.placement.kind === 'free') && (
+                <Clearances
                   project={project}
-                  item={equipmentDraft ?? movingItem ?? project.equipment[selectedEquipment]!}
                   px={px}
+                  items={measuredDevices.map((v) => ({
+                    x: dragFree?.point.x ?? v.pose.x + (groupPreview?.shift.x ?? 0),
+                    y: dragFree?.point.y ?? v.pose.y + (groupPreview?.shift.y ?? 0),
+                    widthMm: 0,
+                    heightMm: 0,
+                    floorId: v.device.floorId,
+                    locked: v.device.locked,
+                  }))}
+                  edit={editGap((delta) => {
+                    const result = transferDevices(
+                      project,
+                      measuredDevices.map((v) => v.device),
+                      delta,
+                      false,
+                      categoryOf,
+                    );
+                    if (!result.items) {
+                      setCommandError(t('bulk.' + result.error));
+                      return;
+                    }
+                    batch(
+                      result.items.map((r) =>
+                        moveDevice({ id: r.device.id, placement: r.placement }),
+                      ),
+                      t('bulk.move'),
+                    );
+                  })}
                 />
               )}
             {movingItem &&

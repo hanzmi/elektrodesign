@@ -141,27 +141,33 @@ export function EquipmentHandles({
 
 export function Clearances({
   edit,
-  item,
+  items,
   project,
   px,
 }: {
-  item: Equipment;
+  items: (Point & Pick<Equipment, 'widthMm' | 'heightMm' | 'floorId' | 'locked'>)[];
   project: Project;
-  edit: (at: Point, length: number, apply: (v: number) => Equipment | null) => void;
+  edit: (at: Point, length: number, apply: (v: number) => Point | null) => void;
   px: (n: number) => number;
 }) {
-  const { x, y, widthMm: w, heightMm: h } = item;
+  const first = items[0];
+  if (!first || items.some((item) => item.floorId !== first.floorId)) return null;
+  const locked = items.some((item) => item.locked);
+  const x = Math.min(...items.map((item) => item.x));
+  const y = Math.min(...items.map((item) => item.y));
+  const w = Math.max(...items.map((item) => item.x + item.widthMm)) - x;
+  const h = Math.max(...items.map((item) => item.y + item.heightMm)) - y;
   const { left, right, top, bottom, spans } = equipmentClearances(
-    item,
+    { x, y, widthMm: w, heightMm: h },
     Object.values(project.walls).flatMap((wall) => {
-      if (wall.floorId !== item.floorId) return [];
+      if (wall.floorId !== first.floorId) return [];
       const a = project.wallNodes[wall.startNode],
         b = project.wallNodes[wall.endNode];
       return a && b ? [{ a, b, thicknessMm: wall.thicknessMm }] : [];
     }),
   );
   return (
-    <Group listening={!item.locked}>
+    <Group listening={!locked}>
       {spans.map(([a, b, c, d], i) => {
         const length = c - a + d - b;
         if (!Number.isFinite(length)) return null;
@@ -173,7 +179,7 @@ export function Clearances({
           const nx = i === 0 ? left + v : i === 1 ? right - w - v : x;
           const ny = i === 2 ? top + v : i === 3 ? bottom - h - v : y;
           if (nx < left || nx + w > right || ny < top || ny + h > bottom) return null;
-          return { ...item, x: nx, y: ny };
+          return { x: nx - x, y: ny - y };
         };
 
         return (
@@ -203,7 +209,7 @@ export function Clearances({
                 ev.cancelBubble = true;
                 edit(at, length, reposition);
               }}
-              textDecoration={item.locked ? '' : 'underline'}
+              textDecoration={locked ? '' : 'underline'}
               rotation={i < 2 ? 0 : -90}
               x={length / 2 - px(i < 2 ? 38 : 6)}
               y={-px(i < 2 ? 17 : 14)}
