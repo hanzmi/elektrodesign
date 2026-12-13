@@ -183,8 +183,9 @@ export async function sheetsToPdf(
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const r = await doc.embedFont(fonts.regular, { subset: true });
-  const b = await doc.embedFont(fonts.bold, { subset: true });
+  // Subsetting Noto Sans with fontkit drops visible glyphs in some PDF readers.
+  const r = await doc.embedFont(fonts.regular, { subset: false });
+  const b = await doc.embedFont(fonts.bold, { subset: false });
   doc.setTitle(info.title);
   doc.setCreator('ElektroDesign');
   doc.setProducer('ElektroDesign');

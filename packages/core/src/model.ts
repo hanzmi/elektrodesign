@@ -72,6 +72,7 @@ export interface WallLayer {
 }
 
 export interface Wall extends EntityBase, Provenance {
+  horizontalDepthMm?: Partial<Record<WallSide, number>>;
   floorId: Id;
   startNode: Id;
   endNode: Id;
@@ -177,6 +178,10 @@ export interface Device extends EntityBase, Provenance {
   catalogCode: string;
   placement: DevicePlacement;
   mounting: DeviceMounting;
+  wireDepthMm?: number | null;
+  frameDepthMm?: number | null;
+  /** Požadovaný typ napojení automaticky vedených kabelů. */
+  cableEntry?: 'floorConduit' | 'ceilingConduit' | null;
   /** Výška osy nad podlahou, mm; null = zatím nezadaná (výchozí výška kategorie chybí). */
   heightMm: number | null;
   /** Označení / číslo prvku (číslování M2b). */

@@ -459,6 +459,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
   // pohled Rozvaděč má vlastní ribbon jen s přístroji rozvaděče
+  const drawing = useProjectStore((s) => s.wallDrawing);
   const panelMode = useProjectStore((s) => s.mainView) === 'panel';
   const setTool = useProjectStore((s) => s.setTool);
   const setDrawing = useProjectStore((s) => s.setWallDrawing);
@@ -472,7 +473,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
             <ToggleButton
               key={id}
               appearance="subtle"
-              checked={tool === id}
+              checked={tool === id && (id !== 'wall' || drawing)}
               className="ribbon-btn"
               icon={TOOL_ICONS[id] ?? <CursorRegular />}
               onClick={() => {
@@ -490,6 +491,19 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
                     : t('tool.' + id)}
             </ToggleButton>
           ))}
+          <ToggleButton
+            appearance="subtle"
+            className="ribbon-btn"
+            checked={tool === 'wall' && !drawing}
+            icon={<CursorRegular />}
+            onClick={() => {
+              select(null);
+              setTool('wall');
+              setDrawing(false);
+            }}
+          >
+            {t('elevation.edit')}
+          </ToggleButton>
           <Big
             icon={<DocumentPdfRegular />}
             label={t('setup.drawing')}

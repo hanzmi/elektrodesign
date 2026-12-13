@@ -1,0 +1,216 @@
+dialog.elevation {
+  width: min(1040px, 91vw);
+  max-height: 90vh;
+  padding: 20px;
+  border: 0;
+  border-radius: 14px;
+  color: #203f54;
+  font: 15px/1.45 system-ui;
+  background: white;
+}
+.elevation::backdrop {
+  background: #10283d88;
+}
+.elev-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.elev-head strong {
+  font-size: 21px;
+  margin-right: auto;
+}
+dialog.elevation button {
+  width: auto;
+  min-height: 38px;
+  padding: 7px 12px;
+  color: #075784;
+  background: #edf6fb;
+  border: 1px solid #b6d6e8;
+  border-radius: 7px;
+  cursor: pointer;
+}
+dialog.elevation button:hover {
+  background: #d7edfa;
+}
+dialog.elevation label {
+  display: block;
+  font-size: 16px;
+}
+dialog.elevation input {
+  display: block;
+  width: 100%;
+  accent-color: #c24b13;
+  cursor: pointer;
+  height: 30px;
+}
+.elevation table {
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+.elevation td,
+.elevation th {
+  padding: 6px;
+  border-bottom: 1px solid #dde6ec;
+}
+.entry-field {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.entry-field select,
+.elevation select {
+  padding: 7px;
+  border: 1px solid #aebfca;
+  border-radius: 6px;
+  background: white;
+  color: #203f54;
+  font: inherit;
+}
+.elevation td small {
+  display: block;
+  max-width: 180px;
+  color: #974311;
+}
+dialog.elevation {
+  overflow: auto;
+}
+dialog.elevation input.recess {
+  width: 76px;
+  padding: 4px 8px;
+  cursor: text;
+  border: 1px solid #9aafbf;
+  border-radius: 6px;
+  color: #203f54;
+  background: white;
+  font: inherit;
+}
+.elevation tr.in-cut {
+  background: #e8f6f4;
+}
+.elev-views {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.elev-main {
+  min-width: 0;
+  flex: 1;
+}
+.cut-detail {
+  flex: 0 0 25%;
+  background: #eef5f8;
+  border: 1px solid #d5e4ec;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.cut-detail svg {
+  display: block;
+  width: 100%;
+  height: clamp(132px, 22vh, 224px);
+  margin: 8px 0;
+  overflow: hidden;
+}
+dialog.elevation .cut-toggle {
+  float: right;
+  min-height: 26px;
+  padding: 2px 9px;
+}
+@media (max-width: 760px) {
+  .elev-views {
+    display: block;
+  }
+  .cut-detail {
+    margin: 8px 0;
+  }
+  .cut-detail svg {
+    height: 150px;
+  }
+}
+.opposite-note {
+  color: #653596;
+  margin: 6px 0;
+}
+.cut-alerts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+dialog.elevation .cut-alerts button {
+  background: #fff3e4;
+  border-color: #e1a563;
+  color: #873809;
+}
+.horizontal-depth {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #eef5f8;
+  border-radius: 8px;
+  padding: 8px;
+}
+dialog.elevation .horizontal-depth label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.horizontal-depth strong {
+  color: #943b10;
+}
+.editable-dimension {
+  pointer-events: all;
+  cursor: pointer;
+  text-decoration: underline;
+  fill: #075fb1;
+}
+.editable-dimension:hover,
+.editable-dimension:focus {
+  fill: #b6440c;
+}
+.dimension-edit {
+  width: min(410px, 80vw);
+  border: 0;
+  border-radius: 12px;
+  padding: 22px;
+  color: #213e56;
+}
+.dimension-edit::backdrop {
+  background: #112e4766;
+}
+.dimension-edit form {
+  display: grid;
+  gap: 14px;
+}
+.dimension-edit select,
+dialog.elevation .dimension-edit input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 5px;
+  height: 40px;
+  padding: 6px;
+  border: 1px solid #92aabc;
+  border-radius: 6px;
+  font: inherit;
+  cursor: auto;
+}
+.dimension-edit [role='alert'] {
+  color: #a12716;
+}
+dialog.elevation .dimension-edit button[type='submit'] {
+  background: #075784;
+  color: white;
+}
+dialog.elevation .dimension-edit button:disabled {
+  opacity: 0.5;
+}

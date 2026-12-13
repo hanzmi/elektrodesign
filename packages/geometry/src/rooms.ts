@@ -14,6 +14,8 @@ export interface DetectedRoom {
   areaM2: number;
   /** Stěny, které oblast ohraničují. */
   wallIds: Id[];
+  /** Identifikátor stěny pro každou hranu axisPolygon v pořadí obvodu. */
+  edgeWallIds: Id[];
 }
 
 export interface FloorRooms {
@@ -181,6 +183,7 @@ export function detectRooms(walls: readonly WallAxis[]): FloorRooms {
       );
       rooms.push({
         axisPolygon: axis,
+        edgeWallIds: face.map((h) => h.edge.wallId),
         clearPolygon: clear,
         areaM2: Math.abs(signedArea(clear)) / 1e6,
         wallIds: [...new Set(face.map((h) => h.edge.wallId))],

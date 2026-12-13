@@ -1,3 +1,4 @@
+import { WallElevation, RoomPdf } from './WallElevation';
 import { EquipmentPanel } from './EquipmentPanel';
 import { ProtectionPanel } from './ProtectionPanel';
 import { RoomAssistant } from './RoomAssistant';
@@ -435,6 +436,7 @@ export function PropertiesPanel() {
     lock = { collection: 'walls', locked: w.locked, origin: w.origin };
     body = (
       <>
+        <WallElevation key={id} wall={w} />
         <NumberField
           label={t('wall.thickness')}
           value={w.thicknessMm}
@@ -604,6 +606,7 @@ export function PropertiesPanel() {
           value={r.clearHeightMm}
           onCommit={(v) => dispatch(updateRoom({ id, clearHeightMm: v }))}
         />
+        <RoomPdf key={id} room={r} />
         <RoomAssistant key={id + r.type} id={id} />
         <p className="meta" data-testid="room-area">
           {area == null

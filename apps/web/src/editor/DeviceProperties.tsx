@@ -1,3 +1,4 @@
+import { CableEntry } from './CableEntry';
 import { DeviceGroup } from './DeviceGroup';
 import { SocketRow } from './SocketRow';
 import { framePitchMm } from '@ed/catalog';
@@ -89,6 +90,10 @@ export function DeviceProperties(props: { id: Id }) {
           {d.heightMm === null && <p className="hint">{t('device.heightMissing')}</p>}
         </>
       )}
+      <label className="entry-field">
+        {t('entry.title')} <CableEntry device={d} />
+      </label>
+      {d.cableEntry && <p className="hint">{t('entry.info')}</p>}
       <TextField
         label={t('device.label')}
         value={d.label}

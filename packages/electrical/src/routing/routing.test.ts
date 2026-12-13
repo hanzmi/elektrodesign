@@ -1,4 +1,4 @@
-import { saveProtection } from '@ed/geometry';
+import { saveProtection, updateDevice } from '@ed/geometry';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type CatalogItem, DEFAULT_CATALOG_CZ } from '@ed/catalog';
@@ -750,4 +750,38 @@ it('omezení KNX nemění trasu silového kabelu', () => {
   );
   expect(power(s, 'S1').status).toBe('route');
   expect(bus(s, 'B1').status).toBe('noRoute');
+});
+
+it('změna napojení přepočítá oba konce kabelů i délky bez změny grafu', () => {
+  const s = build();
+  for (const laying of ['ceilingConduit', 'floorConduit'] as const) {
+    s.run(
+      addRoutePath({
+        floorId: s.floorOf(0),
+        laying,
+        zMm: laying === 'floorConduit' ? 0 : 2600,
+        points: [
+          { x: 500, y: 160 },
+          { x: 1600, y: 160 },
+        ],
+      }),
+    );
+  }
+  const set = (cableEntry: 'floorConduit' | 'ceilingConduit' | null) =>
+    s.run(updateDevice({ id: s.k('S1'), cableEntry }));
+  set('floorConduit');
+  const low = power(s, 'S1');
+  expect(low.points[1]?.zMm).toBe(0);
+  expect(power(s, 'S2').points.at(-2)?.zMm).toBe(0);
+  set('ceilingConduit');
+  const high = power(s, 'S1');
+  expect(high.points[1]?.zMm).toBe(2600);
+  expect(high.lengthMm).not.toBe(low.lengthMm);
+  set(null);
+  expect(power(s, 'S1').status).toBe('route');
+});
+it('bez odpovídající trasy nevykáže automatický kabel jako dokončený', () => {
+  const s = build();
+  s.run(updateDevice({ id: s.k('S1'), cableEntry: 'floorConduit' }));
+  expect(power(s, 'S1')).toMatchObject({ status: 'noRoute', lengthMm: null });
 });

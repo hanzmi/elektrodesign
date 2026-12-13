@@ -96,6 +96,7 @@ export type Pick = { mode: 'connect' | 'control'; deviceId: Id } | null;
  * Zustand drží jen stav UI (nástroj, výběr, podlaží) a podklady (bajty souborů).
  */
 interface ProjectStore {
+  elevationTarget: Id | null;
   socketPreview: SocketSlot[];
   dragSocket: ((index: number, offset: number, length: number, exact?: boolean) => number) | null;
   history: History;
@@ -247,6 +248,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
   };
   return {
     history,
+    elevationTarget: null,
     socketPreview: [],
     dragSocket: null,
     ...snapshot(history, null, null),
@@ -346,6 +348,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         findingsOpen: false,
         helpOpen: false,
         commandError: null,
+        elevationTarget: null,
         socketPreview: [],
         dragSocket: null,
         panelViewId: null,
@@ -381,6 +384,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       }),
     setTool: (tool) =>
       set({
+        elevationTarget: null,
         tool,
         equipmentIds: [],
         repeatDevice: false,
@@ -393,6 +397,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     setWallDrawing: (on) => set({ wallDrawing: on }),
     select: (selection) =>
       set({
+        elevationTarget: null,
         selection,
         multi: [],
         pick: null,

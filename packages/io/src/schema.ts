@@ -69,6 +69,12 @@ export const wallNodeSchema = z.strictObject({
 });
 
 export const wallSchema = z.strictObject({
+  horizontalDepthMm: z
+    .strictObject({
+      left: z.number().positive().optional(),
+      right: z.number().positive().optional(),
+    })
+    .optional(),
   ...entity,
   ...provenance,
   floorId: id,
@@ -182,6 +188,9 @@ export const deviceSchema = z.strictObject({
     z.strictObject({ kind: z.literal('assembly'), assemblyId: id }),
   ]),
   mounting: z.enum(['wall', 'ceiling', 'floor']),
+  wireDepthMm: z.number().positive().nullable().optional(),
+  frameDepthMm: z.number().positive().nullable().optional(),
+  cableEntry: z.enum(['floorConduit', 'ceilingConduit']).nullable().optional(),
   heightMm: z.number().nullable(),
   label: z.string(),
   installMode: z.enum(INSTALL_MODES).nullable(),
