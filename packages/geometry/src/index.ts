@@ -23,3 +23,4 @@ export * from './protection';
 export * from './equipment';
 export * from './spacing';
 export * from './symbol-shape';
+export * from './starter-layout';
