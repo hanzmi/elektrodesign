@@ -1,4 +1,9 @@
 {
+  "wallDims": {
+    "hide": "Skrýt kóty",
+    "show": "Zobrazit kóty",
+    "note": "Kóty v mm od levého konce osy stěny a od podlahy. Měří se ke středům prvků a osám vedení."
+  },
   "horizontal": {
     "depth": "Hloubka vodorovného vedení (mm)",
     "hint": "Platí pro všechny vodorovné úseky na této straně stěny. Měřeno k ose kabelu.",

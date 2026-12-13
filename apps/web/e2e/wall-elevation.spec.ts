@@ -52,6 +52,11 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   await clickMm(page, 2500, 0);
   await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
+  await expect(dialog.getByTestId('dim-left')).toHaveText('1000');
+  await expect(dialog.getByTestId('dim-height')).toHaveText(['300', '2600']);
+  await dialog.getByText('Skrýt kóty').click();
+  await expect(dialog.getByTestId('wall-dimensions')).toHaveCount(0);
+  await dialog.getByText('Zobrazit kóty').click();
   const marker = await dialog.locator('.elev-main circle').first().boundingBox();
   await page.mouse.click(marker!.x + marker!.width * 0.8, marker!.y + marker!.height / 2);
   const box = dialog.getByTestId('cut-box');
@@ -122,7 +127,9 @@ test('překryv protilehlých krabic po změně hloubky zmizí', async ({ page })
   await expect(alert).toContainText('15 mm');
   await alert.click();
   await expect(dialog.getByTestId('cut-box')).toHaveCount(2);
+  await expect(dialog.getByTestId('dim-left')).toHaveText('1000');
   await dialog.getByText('Otočit pohled').click();
+  await expect(dialog.getByTestId('dim-left')).toHaveText('3000');
   await expect(alert).toContainText('15 mm');
   await depth.fill('20');
   await depth.press('Enter');

@@ -4,6 +4,7 @@ import type { Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
 import { useCables } from './routing';
 import {
+  elevationDimensions,
   setHorizontalDepth,
   oppositeChecks,
   schematicWireDepth,
@@ -107,6 +108,11 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const width = length * scale,
     height = h * scale,
     depth = d * scale;
+  const [dimensions, setDimensions] = useState(true);
+  const dims = elevationDimensions(view, lines, h, scale);
+  const showDims = dimensions && dims.left.count > 0;
+  const topMargin = showDims ? 26 + dims.left.count * 22 : 34;
+  const leftMargin = showDims ? 68 + dims.above.count * 56 : 64;
   const wireX = (mm?: number | null) => (mm ?? schematicWireDepth(d)) * scale;
   const rows = [
     ...openings.map((o) => ({
@@ -128,6 +134,11 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
     <>
       <div className="elev-head">
         <strong>{t('elevation.title')}</strong>
+        {dims.left.count > 0 && (
+          <button onClick={() => setDimensions(!dimensions)}>
+            {t(dimensions ? 'wallDims.hide' : 'wallDims.show')}
+          </button>
+        )}
         <button onClick={() => flip(!reverse)}>{t('elevation.flip')}</button>
         <button onClick={close}>{t('elevation.close')}</button>
       </div>
@@ -160,12 +171,13 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
           )}
         </div>
       )}
+      {showDims && <small>{t('wallDims.note')}</small>}
       <div className="elev-views">
         <svg
           className="elev-main"
           role="img"
           aria-label={t('elevation.title')}
-          viewBox={`-64 -34 ${width + Math.max(depth, 110) + 110} ${height + 76}`}
+          viewBox={`-${leftMargin} -${topMargin} ${leftMargin + width + Math.max(depth, 110) + 50} ${height + topMargin + 42}`}
           width="100%"
           style={{ maxHeight: '46vh' }}
         >
@@ -182,6 +194,55 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
               />
             ))}
           </g>
+          {showDims && (
+            <g
+              data-testid="wall-dimensions"
+              pointerEvents="none"
+              fill="#115876"
+              fontSize="14"
+              fontWeight="600"
+              textAnchor="middle"
+            >
+              <path stroke="#53788c" fill="none" d={`M0 -12 H${width} M-12 0 V${height}`} />
+              {dims.left.marks.map(({ mm, position, reach, lane }) => {
+                const y = -26 - lane * 22;
+                return (
+                  <g key={mm} transform={`translate(${position},0)`}>
+                    <path stroke="#7295a7" strokeDasharray="3 4" d={`M0 ${reach} V${y + 8}`} />
+                    <path stroke="#115876" d="M-3 -9 l6 -6" />
+                    <text
+                      data-testid="dim-left"
+                      y={y + 4}
+                      stroke="white"
+                      strokeWidth="4"
+                      paintOrder="stroke"
+                    >
+                      {mm}
+                    </text>
+                  </g>
+                );
+              })}
+              {dims.above.marks.map(({ mm, position, reach, lane }) => {
+                const label = -41 - lane * 56;
+                return (
+                  <g key={mm} transform={`translate(0,${height - position})`}>
+                    <path stroke="#7295a7" strokeDasharray="3 4" d={`M${reach} 0 H${label + 20}`} />
+                    <path stroke="#115876" d="M-15 3 l6 -6" />
+                    <text
+                      data-testid="dim-height"
+                      x={label}
+                      y={5}
+                      stroke="white"
+                      strokeWidth="4"
+                      paintOrder="stroke"
+                    >
+                      {mm}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          )}
           <path
             d={`M${x * scale} -12 v${height + 24}`}
             stroke="#c24b13"
@@ -215,7 +276,9 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
               ),
           )}
           <g fill="#203f54" fontSize="16" textAnchor="middle">
-            <text x={-34} y={height / 2}>
+            <text
+              transform={`translate(${showDims ? -leftMargin + 18 : -34},${height / 2}) rotate(${showDims ? -90 : 0})`}
+            >
               {h}
             </text>
             <text x={width / 2} y={height + 32}>

@@ -229,3 +229,41 @@ export function oppositeChecks(front: Face, back: Face, length: number, thicknes
     }
   return { pairs, risks: [...new Set(risks.values())] };
 }
+
+// Souřadnicové kóty od levého okraje a podlahy. Shodné hodnoty sdílejí
+// jednu vynášecí čáru až k nejvzdálenějšímu bodu.
+export function elevationDimensions(
+  view: ReturnType<typeof wallElevation>,
+  lines: Face['lines'],
+  height: number,
+  scale: number,
+) {
+  const horizontal = new Map<number, number>(),
+    vertical = new Map<number, number>();
+  function record(x: number, z: number) {
+    if (x < 0 || x > view.length || z < 0 || z > height) return;
+    const left = Math.round(x),
+      above = Math.round(z);
+    horizontal.set(left, Math.max(horizontal.get(left) ?? 0, height - z));
+    vertical.set(above, Math.max(vertical.get(above) ?? 0, x));
+  }
+  for (const d of view.devices) if (d.heightMm !== null) record(d.x, d.heightMm);
+  for (const l of lines) {
+    record(l.x, l.z);
+    record(l.x2, l.z2);
+  }
+  function layout(values: Map<number, number>, gap: number) {
+    const ends: number[] = [];
+    const marks = [...values]
+      .sort(([a], [b]) => a - b)
+      .map(([mm, reach]) => {
+        const position = mm * scale;
+        let lane = ends.findIndex((end) => end <= position);
+        if (lane === -1) lane = ends.length;
+        ends[lane] = position + gap;
+        return { mm, reach: reach * scale, position, lane };
+      });
+    return { marks, count: ends.length };
+  }
+  return { left: layout(horizontal, 54), above: layout(vertical, 21) };
+}

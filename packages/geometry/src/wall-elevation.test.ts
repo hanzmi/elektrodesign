@@ -4,6 +4,7 @@ import { addFloor, createProject, createSeededIdGenerator, execute } from '@ed/c
 import { starterLayout } from './starter-layout';
 import { placeDevice, updateDevice } from './device-commands';
 import {
+  elevationDimensions,
   oppositeChecks,
   sectionContents,
   elevationWiring,
@@ -74,6 +75,17 @@ it('odliší plán od vypočtené svislé a vodorovné části na líci stěny',
     points: [point(750, 300), point(750, 2600), point(1500, 2600), point(1500, 500)],
   };
   const result = elevationWiring(project, w, 'right', view, [cable]);
+  const dims = elevationDimensions(view, result.lines, 2600, 0.12);
+  expect(dims.left.marks.map((m) => m.mm)).toEqual([750, 1500]);
+  expect(dims.above.marks.map((m) => m.mm)).toEqual([300, 2600]);
+  const close = elevationDimensions(
+    view,
+    [{ x: 750, x2: 821, z: 300, z2: 300, planned: false }],
+    2600,
+    0.12,
+  );
+  expect(close.left.count).toBe(2);
+  expect(close.above.marks).toHaveLength(1);
   const edited = execute(
     project,
     setHorizontalDepth({ id: w.id, side: 'right', depth: 32 }),
