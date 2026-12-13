@@ -4,8 +4,10 @@ import {
   type FloorDrawing,
   type FloorDrawingOptions,
   floorDrawing,
+  floorDrawingDxf,
   floorDrawingFits,
 } from '@ed/electrical';
+import { writeDxf } from '@ed/io';
 import type { TFunction } from 'i18next';
 import { downloadBytes } from '../file';
 import { loadFonts, safe } from './panel-drawing';
@@ -71,4 +73,13 @@ export async function exportFloorPdf(
     { title, date: new Date() },
   );
   downloadBytes(bytes, `${safe(fileBase)}.pdf`, 'application/pdf');
+}
+
+/** Výkres podlaží jako DXF R12 v souřadnicích modelu (M8d). */
+export function exportFloorDxf(d: FloorDrawing, fileBase: string): void {
+  downloadBytes(
+    new TextEncoder().encode(writeDxf(floorDrawingDxf(d))),
+    `${safe(fileBase)}.dxf`,
+    'application/dxf',
+  );
 }

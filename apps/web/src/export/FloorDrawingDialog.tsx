@@ -8,7 +8,13 @@ import { useCatalog } from '../catalog';
 import { useCircuitLabels } from '../editor/circuit-labels';
 import { VectorItemSvg } from '../editor/VectorSvg';
 import { useProjectStore } from '../store';
-import { exportFloorPdf, exportFloorSvg, fittingOptions, floorDrawingOf } from './floor-drawing';
+import {
+  exportFloorDxf,
+  exportFloorPdf,
+  exportFloorSvg,
+  fittingOptions,
+  floorDrawingOf,
+} from './floor-drawing';
 
 /**
  * Výkres podlaží v měřítku (M8b): volba měřítka a formátu, náhled listu a export PDF/SVG
@@ -155,6 +161,14 @@ export function FloorDrawingDialog(props: { onClose: () => void }) {
               data-testid="floor-export-svg"
             >
               {t('floorDrawing.exportSvg')}
+            </Button>
+            <Button
+              icon={<ArrowDownloadRegular />}
+              disabled={!drawing || busy}
+              onClick={() => drawing && exportFloorDxf(drawing, title)}
+              data-testid="floor-export-dxf"
+            >
+              {t('floorDrawing.exportDxf')}
             </Button>
             <Button
               appearance="primary"

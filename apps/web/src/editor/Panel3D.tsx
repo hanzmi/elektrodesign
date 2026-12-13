@@ -3,7 +3,6 @@ import {
   type PanelScene3d,
   type PanelWiring,
   type Scene3dDevice,
-  type Scene3dWireKind,
   panelScene,
   sectionX,
 } from '@ed/electrical';
@@ -14,21 +13,14 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
+import { exportPanelGlb } from '../export/panel-glb';
 import { useProjectStore } from '../store';
-import { DEFAULT_DEVICE_COLOR, KIND_COLOR } from './panel-colors';
+import { DEFAULT_DEVICE_COLOR, KIND_COLOR, WIRE_COLOR, terminalColor } from './panel-colors';
 
 const SELECTED = '#2563eb';
 const NO_RAYCAST = () => null;
 
 /** Barvy vodičů podle druhu vazby a svorek podle žíly (šedá fáze, modrá N, zelenožlutá PE). */
-const WIRE_COLOR: Record<Scene3dWireKind, string> = {
-  incoming: '#7c2d12',
-  wire: '#a16207',
-  supply: '#475569',
-  output: '#111827',
-};
-const terminalColor = (c: string) =>
-  c === 'N' ? '#3b82f6' : c === 'PE' || c === 'PEN' ? '#84cc16' : '#9ca3af';
 
 /**
  * 3D pohled rozvaděče (M7c): skříň, DIN lišty a přístroje podle čelního pohledu, dvířka a svislý
@@ -52,6 +44,7 @@ export function Panel3D(props: {
   const [doorOpen, setDoorOpen] = useState(true);
   const [cut, setCut] = useState(0);
   const [resetKey, setResetKey] = useState(0);
+  const [exporting, setExporting] = useState(false);
   const [ready, setReady] = useState(false);
   const [hits, setHits] = useState('{}');
 
@@ -91,6 +84,22 @@ export function Panel3D(props: {
         </label>
         <button data-testid="panel3d-reset" onClick={() => setResetKey((k) => k + 1)}>
           {t('panel3d.resetView')}
+        </button>
+        <button
+          data-testid="panel3d-export-glb"
+          disabled={exporting}
+          onClick={() => {
+            setExporting(true);
+            const label = project.panels[props.panelId]?.label ?? '';
+            void exportPanelGlb(
+              project,
+              props.panelId,
+              showWires ? props.wiring : null,
+              t('panel3d.fileName', { label }),
+            ).finally(() => setExporting(false));
+          }}
+        >
+          {t('panel3d.exportGlb')}
         </button>
       </div>
       <div className="panel-3d-body">
