@@ -1,3 +1,4 @@
+import type { DisciplineId } from '@ed/lowvoltage';
 import type { EquipmentClipboard } from '@ed/geometry';
 import {
   type CableKind,
@@ -75,6 +76,8 @@ export interface ToolSettings {
   /** Vrstvy tras a instalačních zón. */
   showRoutes: boolean;
   showZones: boolean;
+  /** Filtr profese v půdorysu (v2 S1 Q61); jiná profese je ztlumená. */
+  discipline: 'all' | DisciplineId;
   /** Cílové podlaží nástroje Stoupačka; null = další podlaží (nad, jinak pod). */
   riserFloorId: Id | null;
   /** Nástroj Trasa: prodloužit existující trasu; null = nová trasa (T1, T2…). */
@@ -179,7 +182,7 @@ interface ProjectStore {
   setImportOpen: (open: boolean) => void;
 }
 
-export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel';
+export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel' | 'rack';
 export type PanelSub = 'front' | 'schema' | 'circuits' | '3d';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {
@@ -273,6 +276,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       routeZMm: null,
       showRoutes: true,
       showZones: false,
+      discipline: 'all',
       riserFloorId: null,
       routeTargetId: null,
     },
@@ -335,6 +339,15 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     redo: () => get().history.redo(),
     replace: (project, assets = {}) => {
       set({
+        wallDrawing: false,
+        focusRequest: null,
+        settings: { ...get().settings, riserFloorId: null, routeTargetId: null, deviceCode: null },
+        mainView: 'plan',
+        findingsOpen: false,
+        helpOpen: false,
+        commandError: null,
+        socketPreview: [],
+        dragSocket: null,
         panelViewId: null,
         panelSelection: null,
         assets,

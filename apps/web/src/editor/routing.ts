@@ -7,8 +7,9 @@ import { useMemo } from 'react';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 
-/** Klíč kabelu: prvek a druh (silový / sběrnice). */
-export const cableKey = (deviceId: Id, kind: RoutedCable['kind']) => `${deviceId}#${kind}`;
+/** Klíč kabelu: prvek, druh a port (slaboproud má kabel na každý port). */
+export const cableKey = (deviceId: Id, kind: RoutedCable['kind'], port = 0) =>
+  `${deviceId}#${kind}#${port}`;
 
 export function useRoutingOptions() {
   const p = useProjectStore((s) => s.project);
@@ -29,7 +30,7 @@ export function useCables(): { list: RoutedCable[]; byKey: Map<string, RoutedCab
   const opts = useRoutingOptions();
   return useMemo(() => {
     const list = routeAll(p, opts);
-    return { list, byKey: new Map(list.map((c) => [cableKey(c.deviceId, c.kind), c])) };
+    return { list, byKey: new Map(list.map((c) => [cableKey(c.deviceId, c.kind, c.port), c])) };
   }, [p, opts]);
 }
 

@@ -430,6 +430,80 @@ it('rozliší obrys, dotyk a průnik v omezené výšce', () => {
   expect(hitsZone(triangle, { x: -100, y: 300 }, { x: 1300, y: 300 }, 400)).toBe(true);
 });
 
+describe('slaboproud: rozmístění (v2 S1)', () => {
+  it('výšky: datová a TV zásuvka jako zásuvka, klávesnice jako spínač, vlastní hodnota má přednost', () => {
+    const s = setup();
+    expect(defaultHeightMm(s.p, item('GEN-DZ-1'))).toBe(300);
+    expect(defaultHeightMm(s.p, item('GEN-TV'))).toBe(300);
+    expect(defaultHeightMm(s.p, item('GEN-EZS-KL'))).toBe(1200);
+    expect(defaultHeightMm(s.p, item('GEN-EZS-PIR'))).toBeNull();
+    expect(defaultHeightMm(s.p, item('GEN-AP'))).toBeNull();
+    const p = {
+      placementDefaults: {
+        ...s.p.placementDefaults,
+        heightsMm: { ...s.p.placementDefaults.heightsMm, dataOutlet: 450 },
+      },
+    };
+    expect(defaultHeightMm(p, item('GEN-DZ-1'))).toBe(450);
+  });
+
+  it('datová a TV zásuvka jdou do rámečku se zásuvkou, kamera ani EZS ne', () => {
+    const cat = DEFAULT_CATALOG_CZ;
+    expect(frameJoinRule(cat, item('GEN-DZ-2'), [item('GEN-ZAS-2')])).toMatchObject({ ok: true });
+    expect(frameJoinRule(cat, item('GEN-TV'), [item('GEN-ZAS-1'), item('GEN-DZ-1')])).toMatchObject(
+      {
+        ok: true,
+      },
+    );
+    for (const code of ['GEN-KAM', 'GEN-EZS-PIR', 'GEN-EZS-KL'])
+      expect(frameJoinRule(cat, item(code), [item('GEN-ZAS-1')]), code).toMatchObject({
+        reason: 'category',
+      });
+  });
+
+  it('magnetický kontakt EZS se naváže na okno i dveře, výška je horní hrana otvoru', () => {
+    const s = setup();
+    const right = Object.values(s.p.walls).find(
+      (w) => s.p.wallNodes[w.startNode]!.x === 4000 && s.p.wallNodes[w.endNode]!.x === 4000,
+    )!;
+    s.run(
+      addOpening({
+        wallId: right.id,
+        kind: 'door',
+        offsetMm: 1500,
+        widthMm: 900,
+        sillMm: 0,
+        heightMm: 1970,
+      }),
+    );
+    const win = proposeDevicePlacement(
+      s.p,
+      s.floorId,
+      item('GEN-EZS-MK'),
+      { x: 2600, y: 200 },
+      300,
+    );
+    expect(win).toMatchObject({ ok: true, heightMm: 2400, placement: { kind: 'opening' } });
+    const door = proposeDevicePlacement(
+      s.p,
+      s.floorId,
+      item('GEN-EZS-MK'),
+      { x: 3800, y: 1500 },
+      300,
+    );
+    expect(door).toMatchObject({ ok: true, heightMm: 1970, placement: { kind: 'opening' } });
+    // okenní kontakt KNX dál jen k oknu
+    const knx = proposeDevicePlacement(
+      s.p,
+      s.floorId,
+      item('GEN-OKNO-KONTAKT'),
+      { x: 3800, y: 1500 },
+      300,
+    );
+    expect(knx).toMatchObject({ ok: true, placement: { kind: 'wall' } });
+  });
+});
+
 it('řada zásuvek respektuje líc, výšku zóny, otvor a kraj stěny', () => {
   const s = setup();
   const id = place(s, 'GEN-ZAS-1', 1000, 200);

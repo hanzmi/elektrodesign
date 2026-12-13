@@ -22,3 +22,4 @@ export * from './polyline-edit';
 export * from './protection';
 export * from './equipment';
 export * from './spacing';
+export * from './symbol-shape';

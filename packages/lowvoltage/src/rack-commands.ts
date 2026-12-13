@@ -1,0 +1,302 @@
+import {
+  type CommandContext,
+  type Id,
+  type LowVoltageSettings,
+  type Origin,
+  type Project,
+  type RackDevice,
+  type RackDeviceKind,
+  CommandError,
+  defineCommand,
+  removeRackCascade,
+  removeRackDeviceCascade,
+} from '@ed/core';
+import type { Draft } from 'immer';
+
+/**
+ * Příkazy datového rozvaděče (v2 S2): rack nad prvkem v půdorysu, přístroje na pozicích U,
+ * propojení portů prvků na patch panel a nastavení slaboproudu. Automatika nemění ruční ani
+ * zamčené přístroje a propojení (CLAUDE.md).
+ */
+
+type D = Draft<Project>;
+
+const originFor = (ctx: CommandContext, origin?: Origin): Origin =>
+  origin ?? (ctx.actor === 'automation' ? 'auto' : 'manual');
+
+function rackOf(d: D, id: Id) {
+  const r = d.racks[id];
+  if (!r) throw new CommandError(`Rack ${id} neexistuje.`);
+  return r;
+}
+
+function rackDeviceOf(d: D, id: Id) {
+  const rd = d.rackDevices[id];
+  if (!rd) throw new CommandError(`Přístroj racku ${id} neexistuje.`);
+  return rd;
+}
+
+/** Automatika smí měnit jen automatické a nezamčené entity. */
+function guard(ctx: CommandContext, e: { origin: Origin; locked: boolean }, what: string) {
+  if (ctx.actor === 'automation' && (e.locked || e.origin === 'manual'))
+    throw new CommandError(`${what} je ruční nebo zamčený – automatika ho nemění.`);
+}
+
+/** Obsazené pozice U racku (bez přístroje `except`). */
+function occupied(d: D | Project, rackId: Id, except?: Id): Set<number> {
+  const out = new Set<number>();
+  for (const rd of Object.values(d.rackDevices))
+    if (rd.rackId === rackId && rd.id !== except)
+      for (let u = rd.positionU; u < rd.positionU + rd.heightU; u++) out.add(u);
+  return out;
+}
+
+/** První volná pozice U shora, kam se vejde přístroj výšky `heightU`; null = rack je plný. */
+export function firstFreeU(
+  p: D | Project,
+  rackId: Id,
+  heightU: number,
+  except?: Id,
+): number | null {
+  const rack = p.racks[rackId];
+  if (!rack) return null;
+  const taken = occupied(p, rackId, except);
+  for (let u = 1; u + heightU - 1 <= rack.heightU; u++) {
+    let free = true;
+    for (let k = u; k < u + heightU; k++) if (taken.has(k)) free = false;
+    if (free) return u;
+  }
+  return null;
+}
+
+function checkFits(d: D, rackId: Id, positionU: number, heightU: number, except?: Id) {
+  const rack = rackOf(d, rackId);
+  if (positionU < 1 || positionU + heightU - 1 > rack.heightU)
+    throw new CommandError(`Přístroj se nevejde do racku (${rack.heightU} U).`);
+  const taken = occupied(d, rackId, except);
+  for (let u = positionU; u < positionU + heightU; u++)
+    if (taken.has(u)) throw new CommandError(`Pozice ${u} U je obsazená.`);
+}
+
+/** Další volné označení přístroje racku podle druhu (P1, SW1, R1, TV1…). */
+const PREFIX: Record<RackDeviceKind, string> = {
+  patchPanel: 'P',
+  switch: 'SW',
+  router: 'R',
+  shelf: 'POL',
+  pdu: 'PDU',
+  tvSplitter: 'TV',
+};
+export function nextRackDeviceLabel(p: D | Project, rackId: Id, kind: RackDeviceKind): string {
+  const used = new Set(
+    Object.values(p.rackDevices)
+      .filter((x) => x.rackId === rackId)
+      .map((x) => x.label),
+  );
+  let n = 1;
+  while (used.has(`${PREFIX[kind]}${n}`)) n++;
+  return `${PREFIX[kind]}${n}`;
+}
+
+export const createRack = defineCommand<{
+  deviceId: Id;
+  label: string;
+  heightU: number;
+  id?: Id;
+  origin?: Origin;
+}>('rack.create', (d, p, ctx) => {
+  if (!d.devices[p.deviceId]) throw new CommandError(`Prvek ${p.deviceId} neexistuje.`);
+  if (Object.values(d.racks).some((x) => x.deviceId === p.deviceId))
+    throw new CommandError('Prvek už je datovým rozvaděčem.');
+  if (!Number.isInteger(p.heightU) || p.heightU < 1)
+    throw new CommandError('Výška racku je celý počet U.');
+  const id = p.id ?? ctx.ids.next();
+  if (d.racks[id]) throw new CommandError(`Rack ${id} už existuje.`);
+  d.racks[id] = {
+    id,
+    origin: originFor(ctx, p.origin),
+    locked: false,
+    deviceId: p.deviceId,
+    label: p.label.trim(),
+    heightU: p.heightU,
+    depthMm: null,
+    floorIds: null,
+  };
+});
+
+export const updateRack = defineCommand<{
+  id: Id;
+  label?: string;
+  heightU?: number;
+  depthMm?: number | null;
+  floorIds?: Id[] | null;
+}>('rack.update', (d, p) => {
+  const r = rackOf(d, p.id);
+  if (p.label !== undefined) r.label = p.label.trim();
+  if (p.heightU !== undefined) {
+    if (!Number.isInteger(p.heightU) || p.heightU < 1)
+      throw new CommandError('Výška racku je celý počet U.');
+    const top = Math.max(
+      0,
+      ...Object.values(d.rackDevices)
+        .filter((x) => x.rackId === r.id)
+        .map((x) => x.positionU + x.heightU - 1),
+    );
+    if (top > p.heightU) throw new CommandError(`Přístroje zabírají ${top} U.`);
+    r.heightU = p.heightU;
+  }
+  if (p.depthMm !== undefined) r.depthMm = p.depthMm;
+  if (p.floorIds !== undefined) {
+    if (p.floorIds && !p.floorIds.every((f) => d.floors[f]))
+      throw new CommandError('Podlaží neexistuje.');
+    r.floorIds = p.floorIds;
+  }
+});
+
+export const removeRack = defineCommand<{ id: Id }>('rack.remove', (d, p) => {
+  rackOf(d, p.id);
+  removeRackCascade(d, p.id);
+});
+
+export type RackDeviceFields = Partial<
+  Pick<RackDevice, 'label' | 'positionU' | 'heightU' | 'ports' | 'poe' | 'poeBudgetW'>
+>;
+
+export const addRackDevice = defineCommand<
+  RackDeviceFields & { rackId: Id; kind: RackDeviceKind; id?: Id; origin?: Origin; reason?: string }
+>('rackDevice.add', (d, { rackId, kind, id: given, origin, reason, ...f }, ctx) => {
+  rackOf(d, rackId);
+  const heightU = f.heightU ?? 1;
+  const positionU = f.positionU ?? firstFreeU(d, rackId, heightU);
+  if (positionU === null) throw new CommandError('V racku není volné místo.');
+  checkFits(d, rackId, positionU, heightU);
+  const id = given ?? ctx.ids.next();
+  if (d.rackDevices[id]) throw new CommandError(`Přístroj ${id} už existuje.`);
+  d.rackDevices[id] = {
+    id,
+    origin: originFor(ctx, origin),
+    locked: false,
+    confidence: null,
+    reason: reason ?? null,
+    review: null,
+    rackId,
+    kind,
+    label: f.label?.trim() || nextRackDeviceLabel(d, rackId, kind),
+    positionU,
+    heightU,
+    ports: f.ports ?? 0,
+    poe: f.poe ?? false,
+    poeBudgetW: f.poeBudgetW ?? null,
+  };
+});
+
+export const updateRackDevice = defineCommand<RackDeviceFields & { id: Id; locked?: boolean }>(
+  'rackDevice.update',
+  (d, { id, locked, ...f }, ctx) => {
+    const rd = rackDeviceOf(d, id);
+    guard(ctx, rd, `Přístroj ${rd.label}`);
+    const heightU = f.heightU ?? rd.heightU;
+    const positionU = f.positionU ?? rd.positionU;
+    if (heightU !== rd.heightU || positionU !== rd.positionU)
+      checkFits(d, rd.rackId, positionU, heightU, rd.id);
+    if (f.ports !== undefined) {
+      const used = Object.values(d.portLinks).some(
+        (l) =>
+          (l.rackDeviceId === id && l.rackPort >= f.ports!) ||
+          (l.switchDeviceId === id && (l.switchPort ?? 0) >= f.ports!),
+      );
+      if (used) throw new CommandError('Porty nad novým počtem jsou zapojené.');
+    }
+    Object.assign(rd, { ...f, heightU, positionU });
+    if (f.label !== undefined) rd.label = f.label.trim();
+    if (locked !== undefined) rd.locked = locked;
+    if (ctx.actor === 'user') rd.origin = 'manual';
+  },
+);
+
+export const removeRackDevice = defineCommand<{ id: Id }>('rackDevice.remove', (d, p, ctx) => {
+  const rd = rackDeviceOf(d, p.id);
+  guard(ctx, rd, `Přístroj ${rd.label}`);
+  removeRackDeviceCascade(d, p.id);
+});
+
+/** Počet portů prvku daného druhu podle katalogu (počty `lowVoltage`, jinak přípojná místa). */
+export interface PortRef {
+  deviceId: Id;
+  kind: 'data' | 'coax';
+  port: number;
+}
+
+export const linkPort = defineCommand<
+  PortRef & {
+    rackDeviceId: Id;
+    rackPort: number;
+    switchDeviceId?: Id | null;
+    switchPort?: number | null;
+    id?: Id;
+    origin?: Origin;
+  }
+>('portLink.set', (d, p, ctx) => {
+  if (!d.devices[p.deviceId]) throw new CommandError(`Prvek ${p.deviceId} neexistuje.`);
+  const target = rackDeviceOf(d, p.rackDeviceId);
+  const wanted: RackDeviceKind = p.kind === 'coax' ? 'tvSplitter' : 'patchPanel';
+  if (target.kind !== wanted)
+    throw new CommandError(
+      p.kind === 'coax'
+        ? 'Koaxiální port vede na rozbočovač TV.'
+        : 'Datový port vede na patch panel.',
+    );
+  if (!Number.isInteger(p.rackPort) || p.rackPort < 0 || p.rackPort >= target.ports)
+    throw new CommandError(`Port ${p.rackPort + 1} přístroj ${target.label} nemá.`);
+  const sw = p.switchDeviceId ? rackDeviceOf(d, p.switchDeviceId) : null;
+  if (sw) {
+    if (sw.kind !== 'switch') throw new CommandError('Patch kabel vede na switch.');
+    if (sw.rackId !== target.rackId) throw new CommandError('Switch je v jiném racku.');
+    if (p.switchPort == null || p.switchPort < 0 || p.switchPort >= sw.ports)
+      throw new CommandError(`Port switche ${(p.switchPort ?? 0) + 1} neexistuje.`);
+  }
+  const existing = Object.values(d.portLinks).find(
+    (l) => l.deviceId === p.deviceId && l.kind === p.kind && l.port === p.port,
+  );
+  if (existing) guard(ctx, existing, 'Propojení portu');
+  for (const l of Object.values(d.portLinks)) {
+    if (l === existing) continue;
+    if (l.rackDeviceId === p.rackDeviceId && l.rackPort === p.rackPort)
+      throw new CommandError(`Port ${p.rackPort + 1} na ${target.label} je obsazený.`);
+    if (sw && l.switchDeviceId === sw.id && l.switchPort === p.switchPort)
+      throw new CommandError(`Port ${(p.switchPort ?? 0) + 1} na ${sw.label} je obsazený.`);
+  }
+  const id = existing?.id ?? p.id ?? ctx.ids.next();
+  const origin = originFor(ctx, p.origin);
+  d.portLinks[id] = {
+    id,
+    origin,
+    // ruční propojení se zamkne, přepočet ho nepřepíše
+    locked: origin === 'manual',
+    deviceId: p.deviceId,
+    kind: p.kind,
+    port: p.port,
+    rackDeviceId: p.rackDeviceId,
+    rackPort: p.rackPort,
+    switchDeviceId: sw?.id ?? null,
+    switchPort: sw ? (p.switchPort ?? null) : null,
+  };
+});
+
+export const unlinkPort = defineCommand<PortRef>('portLink.remove', (d, p, ctx) => {
+  const l = Object.values(d.portLinks).find(
+    (x) => x.deviceId === p.deviceId && x.kind === p.kind && x.port === p.port,
+  );
+  if (!l) return;
+  guard(ctx, l, 'Propojení portu');
+  delete d.portLinks[l.id];
+});
+
+export const setLowVoltageSettings = defineCommand<Partial<LowVoltageSettings>>(
+  'lowVoltage.settings',
+  (d, p) => {
+    if (p.rackAssignment !== undefined) d.lowVoltage.rackAssignment = p.rackAssignment;
+    if (p.dataCableType !== undefined) d.lowVoltage.dataCableType = p.dataCableType?.trim() || null;
+    if (p.coaxCableType !== undefined) d.lowVoltage.coaxCableType = p.coaxCableType?.trim() || null;
+  },
+);

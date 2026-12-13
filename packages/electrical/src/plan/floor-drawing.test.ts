@@ -10,7 +10,13 @@ import {
 import { addOpening, addRoom, addRoutePath, addWalls, placeDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import type { DrawingItem, DrawingText } from '../panel/drawing';
-import { FLOOR_SHEETS, type FloorItemInfo, floorDrawing, floorDrawingFits } from './floor-drawing';
+import {
+  FLOOR_SHEETS,
+  type FloorItemInfo,
+  floorDrawing,
+  floorDrawingDxf,
+  floorDrawingFits,
+} from './floor-drawing';
 
 const ITEMS: Record<string, FloorItemInfo> = {
   // zásuvka bez výšky v katalogu: výchozí výška z nastavení projektu (socket 300)
@@ -225,5 +231,40 @@ describe('výkres podlaží (M8b)', () => {
     expect(() =>
       floorDrawing(p, 'nic' as Id, { scale: 50, format: 'A3' }, itemOf, labels, tr, META),
     ).toThrow();
+  });
+
+  it('DXF: model 1:1 v mm s osou y nahoru, vrstvy podle druhu, texty zvětšené měřítkem', () => {
+    const { p, floorId, labels } = setup();
+    const d = floorDrawing(p, floorId, { scale: 50, format: 'A3' }, itemOf, labels, tr, META);
+    const dxf = floorDrawingDxf(d);
+    expect(dxf.layers.map((l) => l.name)).toEqual([
+      'E-STENY',
+      'E-OTVORY',
+      'E-MISTNOSTI',
+      'E-PRVKY',
+      'E-POPISKY',
+      'E-TRASY',
+      'E-RAZITKO',
+    ]);
+    const walls = dxf.entities.filter((e) => e.layer === 'E-STENY' && e.kind === 'line');
+    const xs = walls.flatMap((e) => (e.kind === 'line' ? e.pts.map((q) => q[0]) : []));
+    const ys = walls.flatMap((e) => (e.kind === 'line' ? e.pts.map((q) => q[1]) : []));
+    // osy 0…4000 × 0…3000, stěny 150 mm: obrys −75…4075; y je převrácené
+    expect(Math.min(...xs)).toBeCloseTo(-75, 0);
+    expect(Math.max(...xs)).toBeCloseTo(4075, 0);
+    expect(Math.max(...ys)).toBeCloseTo(75, 0);
+    expect(Math.min(...ys)).toBeCloseTo(-3075, 0);
+    const label = dxf.entities.find((e) => e.kind === 'text' && e.text === 'RG/FA1.1');
+    expect(label).toMatchObject({ layer: 'E-POPISKY', size: 90 });
+    expect(dxf.entities.some((e) => e.layer === 'E-TRASY' && e.kind === 'line' && e.dashed)).toBe(
+      true,
+    );
+    expect(
+      dxf.entities.some(
+        (e) => e.kind === 'text' && e.layer === 'E-RAZITKO' && e.text === 'panelDrawing.legalNote',
+      ),
+    ).toBe(true);
+    expect(dxf.entities.some((e) => e.layer === 'E-PRVKY')).toBe(true);
+    expect(dxf.dash).toEqual([100, -50]);
   });
 });

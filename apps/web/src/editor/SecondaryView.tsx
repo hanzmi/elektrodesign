@@ -8,6 +8,7 @@ const views = {
   knx: lazy(() => import('./KnxView').then((m) => ({ default: m.KnxView }))),
   cables: lazy(() => import('./CablesView').then((m) => ({ default: m.CablesView }))),
   panel: lazy(() => import('./PanelView').then((m) => ({ default: m.PanelView }))),
+  rack: lazy(() => import('./RackView').then((m) => ({ default: m.RackView }))),
 };
 
 class ViewBoundary extends Component<
@@ -56,3 +57,4 @@ export const Topology = () => <SecondaryView view="topology" />;
 export const KnxView = () => <SecondaryView view="knx" />;
 export const CablesView = () => <SecondaryView view="cables" />;
 export const PanelView = () => <SecondaryView view="panel" />;
+export const RackView = () => <SecondaryView view="rack" />;

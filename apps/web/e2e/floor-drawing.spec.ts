@@ -69,6 +69,19 @@ test.describe('výkres podlaží v měřítku (M8b)', () => {
         .subarray(0, 5)
         .toString(),
     ).toBe('%PDF-');
+
+    // DXF R12 v souřadnicích modelu s vrstvami (M8d)
+    const [dxf] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('floor-export-dxf').click(),
+    ]);
+    expect(dxf.suggestedFilename()).toMatch(/^Výkres .+\.dxf$/);
+    const dxfText = readFileSync((await dxf.path())!, 'latin1');
+    expect(dxfText).toContain('AC1009');
+    for (const layer of ['E-STENY', 'E-PRVKY', 'E-POPISKY', 'E-RAZITKO'])
+      expect(dxfText).toContain(layer);
+    expect(dxfText).toContain('RP/FA01.1');
+    expect(dxfText).toContain('M\\U+011B\\U+0159\\U+00EDtko 1:100');
     await dialog.getByRole('button', { name: 'Zavřít' }).click();
     await expect(dialog).toHaveCount(0);
 

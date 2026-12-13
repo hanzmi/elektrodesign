@@ -5,12 +5,15 @@ import { twoOptOpenPath } from '../two-opt';
 
 /**
  * Které kabely v projektu jsou (M4 C4): silový kabel z každého připojení (prvek → předchozí prvek
- * nebo rozvaděč přístroje), sběrnicový kabel mezi sousedy řetězu účastníků linie KNX.
+ * nebo rozvaděč přístroje), sběrnicový kabel mezi sousedy řetězu účastníků linie KNX a
+ * slaboproudý kabel z každého propojeného portu do racku (do hvězdy, v2 S2).
  */
 export interface CableSpec {
   /** Prvek, který kabel napájí (konec „od“). */
   deviceId: Id;
   kind: CableKind;
+  /** Port prvku (slaboproud: zásuvka 2× RJ45 má dva kabely); silový a sběrnice 0. */
+  port: number;
   /** Prvek na druhém konci (předchozí prvek, nebo značka rozvaděče). */
   toDeviceId: Id;
   toPanel: boolean;
@@ -117,6 +120,7 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
     out.push({
       deviceId: c.deviceId,
       kind: 'power',
+      port: 0,
       toDeviceId,
       toPanel,
       defaultType: defaultCableType(item(c.deviceId), 'power'),
@@ -131,6 +135,7 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
       out.push({
         deviceId: id,
         kind: 'bus',
+        port: 0,
         toDeviceId: prev,
         toPanel: i === 0,
         defaultType: defaultCableType(item(id), 'bus'),
@@ -138,5 +143,23 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
       });
     });
   }
-  return out.sort((a, b) => a.kind.localeCompare(b.kind) || a.deviceId.localeCompare(b.deviceId));
+  for (const l of Object.values(p.portLinks)) {
+    const rd = p.rackDevices[l.rackDeviceId];
+    const rack = rd ? p.racks[rd.rackId] : undefined;
+    if (!rack || !p.devices[rack.deviceId] || !p.devices[l.deviceId]) continue;
+    out.push({
+      deviceId: l.deviceId,
+      kind: l.kind,
+      port: l.port,
+      toDeviceId: rack.deviceId,
+      toPanel: true,
+      // typ volí uživatel v nastavení slaboproudu (Q69); nezvolený = nález typeUnknown
+      defaultType: l.kind === 'data' ? p.lowVoltage.dataCableType : p.lowVoltage.coaxCableType,
+      lineId: null,
+    });
+  }
+  return out.sort(
+    (a, b) =>
+      a.kind.localeCompare(b.kind) || a.deviceId.localeCompare(b.deviceId) || a.port - b.port,
+  );
 }

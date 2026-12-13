@@ -3,7 +3,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-const ALL = ['core', 'geometry', 'electrical', 'rules', 'catalog', 'import', 'io'];
+const ALL = ['core', 'geometry', 'electrical', 'lowvoltage', 'rules', 'catalog', 'import', 'io'];
 
 /**
  * Hranice balíčků: každý balíček smí importovat jen uvedené sourozence.
@@ -15,7 +15,8 @@ const allowed = {
   geometry: ['core'],
   rules: ['core'],
   catalog: ['core'],
-  electrical: ['core', 'geometry', 'rules', 'catalog'],
+  lowvoltage: ['core', 'geometry', 'catalog'],
+  electrical: ['core', 'geometry', 'rules', 'catalog', 'lowvoltage'],
   import: ['core', 'geometry', 'electrical'],
   io: ['core'],
 };

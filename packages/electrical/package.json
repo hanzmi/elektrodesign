@@ -13,6 +13,7 @@
     "@ed/catalog": "workspace:^",
     "@ed/core": "workspace:^",
     "@ed/geometry": "workspace:^",
+    "@ed/lowvoltage": "workspace:^",
     "@ed/rules": "workspace:^",
     "immer": "^11.2.14"
   }

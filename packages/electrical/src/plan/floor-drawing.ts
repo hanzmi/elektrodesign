@@ -19,7 +19,13 @@ import {
   wallJoints,
   wallOutlines,
 } from '@ed/geometry';
-import type { DrawingItem, DrawingStroke, DrawingTranslate, DrawingMeta } from '../panel/drawing';
+import type {
+  DrawingItem,
+  DrawingMeta,
+  DrawingStroke,
+  DrawingTranslate,
+  FloorLayer,
+} from '../panel/drawing';
 import { defaultHeightMm } from '../placement';
 import { type SymbolId, type SymbolShape, symbolDepthMm, symbolOf, symbolShapes } from './symbols';
 
@@ -58,6 +64,8 @@ export interface FloorDrawing {
   sheet: FloorDrawingSheet;
   /** Obsah se do kreslicí plochy vešel; jinak přetéká a UI nabídne jiné měřítko nebo formát. */
   fits: boolean;
+  /** Převod listu zpět do modelu: model = c + (papír − o) · scale (pro DXF). */
+  toModel: { ox: number; oy: number; cx: number; cy: number; scale: number };
 }
 
 const MARGIN = 10;
@@ -155,6 +163,12 @@ export function floorDrawing(
   ];
 
   const items: DrawingItem[] = [];
+  /** Položkám od indexu `from` bez vrstvy přiřadí vrstvu. */
+  let mark = 0;
+  const tag = (layer: FloorLayer) => {
+    for (let i = mark; i < items.length; i++) if (!items[i]!.layer) items[i]!.layer = layer;
+    mark = items.length;
+  };
   const line = (stroke: DrawingStroke, pts: [number, number][], extra = {}) =>
     items.push({ kind: 'line', pts, stroke, ...extra });
   const text = (
@@ -215,6 +229,7 @@ export function floorDrawing(
   for (const j of wallJoints(walls, outlines))
     if (j.length >= 3) line('wall', j.map(P), { closed: true, fill: true });
 
+  tag('walls');
   // ---- otvory
   const wallById = new Map(walls.map((w) => [w.id, w]));
   for (const op of Object.values(p.openings)) {
@@ -223,6 +238,7 @@ export function floorDrawing(
     drawOpening(op, w, line, P);
   }
 
+  tag('openings');
   // ---- místnosti
   const { rooms } = resolveFloorRooms(p, floorId);
   for (const rr of rooms) {
@@ -239,6 +255,7 @@ export function floorDrawing(
       });
   }
 
+  tag('rooms');
   // ---- trasy a stoupačky
   let hasRoute = false;
   let hasRiser = false;
@@ -263,6 +280,7 @@ export function floorDrawing(
     line('route', [P(a), P(b)]);
   }
 
+  tag('routes');
   // ---- prvky
   type Legend = { key: string; symbol: SymbolId | null; heights: Set<number | null> };
   const legend = new Map<string, Legend>();
@@ -299,7 +317,9 @@ export function floorDrawing(
     }
     const centered = r.pose.wallId === null;
     const shapes = sym ? symbolShapes(sym, SYMBOL, centered) : genericShapes(centered);
+    tag('labels'); // popisky předchozího prvku
     placeShapes(shapes, at, rot, items);
+    tag('devices');
 
     // popisky: štítek obvodu, výška jen u výjimky
     const lines: string[] = [];
@@ -320,6 +340,7 @@ export function floorDrawing(
     }
   }
 
+  tag('labels');
   // ---- rámeček, nadpis, grafické měřítko
   items.push({
     kind: 'rect',
@@ -405,7 +426,8 @@ export function floorDrawing(
   text(stx + 3, sty + 36, tr('panelDrawing.format', { version: p.schemaVersion }), 2.2);
   text(stx + 3, sty + 42, tr('panelDrawing.legalNote'), 2, { bold: true });
 
-  return { sheet: { width, height, items }, fits };
+  tag('sheet');
+  return { sheet: { width, height, items }, fits, toModel: { ox, oy, cx, cy, scale: o.scale } };
 }
 
 /** Prvek bez české značky: kroužek (podrobnosti v legendě podle kategorie). */
@@ -568,4 +590,124 @@ function drawOpening(
     case 'passage':
       break;
   }
+}
+
+// ---------------------------------------------------------------- DXF (M8d)
+
+/** Vrstvy DXF výkresu podlaží (Q58) a jejich barvy ACI. */
+export const FLOOR_DXF_LAYERS: Record<FloorLayer, { name: string; color: number }> = {
+  walls: { name: 'E-STENY', color: 8 },
+  openings: { name: 'E-OTVORY', color: 7 },
+  rooms: { name: 'E-MISTNOSTI', color: 7 },
+  devices: { name: 'E-PRVKY', color: 1 },
+  labels: { name: 'E-POPISKY', color: 7 },
+  routes: { name: 'E-TRASY', color: 1 },
+  sheet: { name: 'E-RAZITKO', color: 7 },
+};
+
+/** Styly čar, které se kreslí čárkovaně (shodně s `@ed/io` VECTOR_STROKES). */
+const DASHED = new Set<DrawingStroke>(['route', 'hidden', 'n', 'pe']);
+
+/** Entity DXF (tvar shodný s `@ed/io` DxfDocument; electrical na io nezávisí). */
+export type FloorDxfEntity =
+  | {
+      kind: 'line';
+      layer: string;
+      pts: [number, number][];
+      closed?: boolean;
+      fill?: boolean;
+      dashed?: boolean;
+    }
+  | {
+      kind: 'circle';
+      layer: string;
+      x: number;
+      y: number;
+      r: number;
+      fill?: boolean;
+      dashed?: boolean;
+    }
+  | {
+      kind: 'text';
+      layer: string;
+      x: number;
+      y: number;
+      text: string;
+      size: number;
+      angle: number;
+      anchor: 'start' | 'middle' | 'end';
+    };
+
+export interface FloorDxf {
+  layers: { name: string; color: number }[];
+  dash: number[];
+  entities: FloorDxfEntity[];
+}
+
+/**
+ * Výkres podlaží v souřadnicích modelu 1:1 v mm s osou y nahoru (Q56): půdorys v reálných
+ * rozměrech, značky, texty, legenda a razítko zvětšené měřítkem vedle půdorysu.
+ */
+export function floorDrawingDxf(d: FloorDrawing): FloorDxf {
+  const { ox, oy, cx, cy, scale } = d.toModel;
+  const X = (x: number) => r2(cx + (x - ox) * scale);
+  const Y = (y: number) => r2(-(cy + (y - oy) * scale));
+  const pt = ([x, y]: [number, number]): [number, number] => [X(x), Y(y)];
+  const layerOf = (i: DrawingItem) => FLOOR_DXF_LAYERS[i.layer ?? 'sheet'].name;
+  const entities: FloorDxfEntity[] = d.sheet.items.map((i): FloorDxfEntity => {
+    const layer = layerOf(i);
+    switch (i.kind) {
+      case 'line':
+        return {
+          kind: 'line',
+          layer,
+          pts: i.pts.map(pt),
+          ...(i.closed ? { closed: true } : {}),
+          ...(i.fill ? { fill: true } : {}),
+          ...(DASHED.has(i.stroke) ? { dashed: true } : {}),
+        };
+      case 'rect':
+        return {
+          kind: 'line',
+          layer,
+          pts: (
+            [
+              [i.x, i.y],
+              [i.x + i.w, i.y],
+              [i.x + i.w, i.y + i.h],
+              [i.x, i.y + i.h],
+            ] as [number, number][]
+          ).map(pt),
+          closed: true,
+          ...(i.fill ? { fill: true } : {}),
+        };
+      case 'circle':
+        return {
+          kind: 'circle',
+          layer,
+          x: X(i.x),
+          y: Y(i.y),
+          r: r2(i.r * scale),
+          ...(i.fill ? { fill: true } : {}),
+          ...(DASHED.has(i.stroke) ? { dashed: true } : {}),
+        };
+      case 'text':
+        return {
+          kind: 'text',
+          layer,
+          x: X(i.x),
+          y: Y(i.y),
+          text: i.text,
+          size: r2(i.size * scale),
+          angle: -i.angle,
+          anchor: i.anchor,
+        };
+    }
+  });
+  const used = new Set(entities.map((e) => e.layer));
+  return {
+    layers: Object.values(FLOOR_DXF_LAYERS).filter((l) => used.has(l.name)),
+    dash: [r2(2 * scale), r2(-1 * scale)],
+    entities,
+  };
 }

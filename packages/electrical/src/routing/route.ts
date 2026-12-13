@@ -10,10 +10,11 @@ import {
   resolveDevice,
   segmentIntersection,
 } from '@ed/geometry';
-import type { RulesProfile } from '@ed/rules';
+import { type RulesProfile, ruleParam } from '@ed/rules';
 import { type CableSpec, cableSpecs } from './specs';
 import { type RoutingWeights, routingWeights } from './weights';
 import { type WallZoneBands, inVerticalZone, wallZoneBands } from './zones';
+import { categoryHeightMm } from '../placement';
 
 /**
  * Automatické vedení kabelů po trasách (SPEC Modul 4, M4 §3). Čisté funkce nad modelem: cesty
@@ -39,11 +40,19 @@ export type CableFinding =
   | 'outsideHorizontalZone'
   | 'typeUnknown'
   /** Kabel vede hranou trasy, kterou vede víc kabelů, než je její kapacita (M4b). */
-  | 'overfull';
+  | 'overfull'
+  /**
+   * Slaboproudý kabel vede společnou trasou se silovým kabelem a trasa nemá zadané oddělení
+   * (trubka / chránička, přepážka, odstup) – LV.SEPARATION_POWER, v2 S2 Q70.
+   */
+  | 'separationMissing'
+  /** Datový kabel je delší než zadaná délka trvalého spojení (LV.PERMANENT_LINK_MAX). */
+  | 'permanentLinkTooLong';
 
 export interface RoutedCable {
   deviceId: Id;
   kind: CableKind;
+  port: number;
   toDeviceId: Id;
   toPanel: boolean;
   lineId: Id | null;
@@ -106,10 +115,25 @@ interface GraphEntry {
   graph: Graph;
 }
 
-const caches = { power: new WeakMap<object, GraphEntry>(), bus: new WeakMap<object, GraphEntry>() };
+const caches: Record<CableKind, WeakMap<object, GraphEntry>> = {
+  power: new WeakMap(),
+  bus: new WeakMap(),
+  data: new WeakMap(),
+  coax: new WeakMap(),
+};
+
+/** Slaboproudý kabel (datový, koaxiální) – v2 S2. */
+export const isLowVoltageCable = (kind: CableKind) => kind === 'data' || kind === 'coax';
+
+/** Smí kabel daného druhu vést trasou (v2 S2 Q70)? */
+export function routeAllows(p: Pick<Project, 'routes'>, routeId: Id, kind: CableKind): boolean {
+  const d = p.routes[routeId]?.discipline ?? 'all';
+  return d === 'all' || (d === 'lowVoltage') === isLowVoltageCable(kind);
+}
 
 const depsOf = (p: Project, profile: RulesProfile) => [
   p.protectionZones,
+  p.routes,
   p.routeNodes,
   p.walls,
   p.wallNodes,
@@ -136,7 +160,9 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
   const hit = graphCache.get(p.routeEdges);
   if (hit && hit.deps.every((d, i) => d === deps[i])) return hit.graph;
   const protectedAreas = Object.fromEntries(
-    Object.entries(p.protectionZones).filter(([, z]) => applies(z, kind)),
+    Object.entries(p.protectionZones).filter(([, z]) =>
+      applies(z, kind === 'power' ? 'power' : 'bus'),
+    ),
   ) as Project['protectionZones'];
   const weights = routingWeights(p);
   const nodes = new Map<Id, GNode>();
@@ -169,6 +195,7 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
     const a = nodes.get(e.a);
     const b = nodes.get(e.b);
     if (!a || !b) continue;
+    if (!routeAllows(p, e.routeId, kind)) continue;
     if (
       Object.values(protectedAreas).some(
         (z) =>
@@ -256,7 +283,7 @@ function endOf(p: Project, g: Graph, deviceId: Id, opts: RoutingOptions): End | 
   else if (d.mounting === 'floor') z = res.heightMm ?? 0;
   else {
     const cat = opts.itemOf(d.catalogCode)?.category;
-    z = res.heightMm ?? (cat ? (p.placementDefaults.heightsMm[cat] ?? null) : null);
+    z = res.heightMm ?? (cat ? categoryHeightMm(p, cat) : null);
   }
   let zoneOk = true;
   const wallId = res.pose.wallId;
@@ -549,17 +576,41 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
     })
   )
     cable.findings.push('protectedArea');
+  if (cable.kind === 'data' && cable.lengthMm !== null) {
+    const max = ruleParam(opts.profile, p.rulesOverrides, 'LV.PERMANENT_LINK_MAX', 'maxLength_m');
+    if (typeof max === 'number' && cable.lengthMm > max * 1000)
+      cable.findings.push('permanentLinkTooLong');
+  }
   return cable;
+}
+
+/**
+ * Hrany společných tras bez zadaného oddělení, kudy vede silový (nebo sběrnicový) i slaboproudý
+ * kabel (LV.SEPARATION_POWER). Velikost odstupu z normy aplikace neměří (Q70).
+ */
+export function separationEdges(p: Project, cables: readonly RoutedCable[]): Set<Id> {
+  const power = new Set<Id>();
+  const low = new Set<Id>();
+  for (const c of cables)
+    for (const e of c.edgeIds) (isLowVoltageCable(c.kind) ? low : power).add(e);
+  const out = new Set<Id>();
+  for (const e of low) {
+    if (!power.has(e)) continue;
+    const route = p.routes[p.routeEdges[e]?.routeId ?? ('' as Id)];
+    if (route && route.discipline === 'all' && route.lvSeparation === null) out.add(e);
+  }
+  return out;
 }
 function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const entity = Object.values(p.cables).find(
-    (c) => c.deviceId === spec.deviceId && c.kind === spec.kind,
+    (c) => c.deviceId === spec.deviceId && c.kind === spec.kind && c.port === spec.port,
   );
   const cableType = entity?.cableType ?? spec.defaultType;
   const findings: CableFinding[] = [];
   const base = {
     deviceId: spec.deviceId,
     kind: spec.kind,
+    port: spec.port,
     toDeviceId: spec.toDeviceId,
     toPanel: spec.toPanel,
     lineId: spec.lineId,
@@ -663,9 +714,15 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
 /** Všechny kabely projektu v pevném pořadí (druh, prvek). */
 export function routeAll(p: Project, opts: RoutingOptions): RoutedCable[] {
   const graphs: Partial<Record<CableKind, Graph>> = {};
-  return cableSpecs(p, opts.itemOf).map((s) =>
+  const all = cableSpecs(p, opts.itemOf).map((s) =>
     routeSpec(p, (graphs[s.kind] ??= graphOf(p, opts.profile, s.kind)), s, opts),
   );
+  const bad = separationEdges(p, all);
+  if (bad.size)
+    for (const c of all)
+      if (isLowVoltageCable(c.kind) && c.edgeIds.some((e) => bad.has(e)))
+        c.findings.push('separationMissing');
+  return all;
 }
 
 /** Kabel jednoho prvku (silový nebo sběrnicový); null = prvek takový kabel nemá. */
@@ -674,7 +731,10 @@ export function routeCable(
   opts: RoutingOptions,
   deviceId: Id,
   kind: CableKind,
+  port = 0,
 ): RoutedCable | null {
-  const spec = cableSpecs(p, opts.itemOf).find((s) => s.deviceId === deviceId && s.kind === kind);
+  const spec = cableSpecs(p, opts.itemOf).find(
+    (s) => s.deviceId === deviceId && s.kind === kind && s.port === port,
+  );
   return spec ? routeSpec(p, graphOf(p, opts.profile, kind), spec, opts) : null;
 }

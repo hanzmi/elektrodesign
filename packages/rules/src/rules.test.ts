@@ -45,6 +45,12 @@ describe('profil pravidel CZ-2026-12', () => {
       { ruleId: 'PANEL.PHASE_BALANCE', field: 'params.maxImbalancePct' },
       { ruleId: 'CABLE.VOLTAGE_DROP', field: 'source.clause' },
       { ruleId: 'CABLE.VOLTAGE_DROP', field: 'params.maxDropPct' },
+      { ruleId: 'LV.PERMANENT_LINK_MAX', field: 'source.clause' },
+      { ruleId: 'LV.PERMANENT_LINK_MAX', field: 'params.maxLength_m' },
+      { ruleId: 'LV.SEPARATION_POWER', field: 'source.clause' },
+      { ruleId: 'LV.SEPARATION_POWER', field: 'params.minSeparation_mm' },
+      { ruleId: 'LV.POE_BUDGET', field: 'source.clause' },
+      { ruleId: 'LV.POE_BUDGET', field: 'params.reservePct' },
     ]);
   });
 

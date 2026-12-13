@@ -1,4 +1,28 @@
 {
+  "buildings": {
+    "title": "Moje stavby",
+    "back": "Zpět do výkresu",
+    "local": "Stavby jsou uložené v tomto prohlížeči. Pro zálohu nebo přenos na jiný počítač použijte Uložit .edc.",
+    "new": "Název nové stavby",
+    "example": "Např. Rodinný dům Brno",
+    "create": "Vytvořit stavbu",
+    "import": "Otevřít soubor .edc",
+    "failed": "Stavbu se nepodařilo načíst nebo uložit. Před dalším pokusem stáhněte zálohu přes Uložit .edc.",
+    "conflict": "Jiná karta uložila změny. Uložte tuto verzi jako soubor .edc a obnovte stránku.",
+    "list": "Přehled staveb",
+    "search": "Hledat stavbu",
+    "loading": "Načítám stavby…",
+    "empty": "Tomuto názvu neodpovídá žádná stavba.",
+    "last": "Odloženo {{date}}",
+    "active": "Právě otevřeno",
+    "stats": "Podlaží {{floors}} · Prvky {{devices}}",
+    "open": "Otevřít stavbu",
+    "resume": "Pokračovat",
+    "saving": "Ukládám…",
+    "saved": "Uloženo v prohlížeči",
+    "unsaved": "Neuloženo",
+    "blank": "Prázdný výkres"
+  },
   "nudge": {
     "step": "Krok šipek",
     "exact": "Přesný posun v mm",
@@ -598,7 +622,16 @@
       "windowContact": "Okenní kontakt",
       "knxSensor": "Senzor KNX",
       "panel": "Rozvaděč",
-      "other": "Ostatní"
+      "other": "Ostatní",
+      "dataOutlet": "Datová zásuvka",
+      "tvOutlet": "Zásuvka TV/R/SAT",
+      "wifiAp": "Wi-Fi přístupový bod",
+      "camera": "Kamera",
+      "ezsDetector": "Detektor EZS",
+      "ezsContact": "Magnetický kontakt EZS",
+      "ezsKeypad": "Klávesnice EZS",
+      "ezsSiren": "Siréna EZS",
+      "rack": "Datový rozvaděč"
     },
     "mounting": {
       "wall": "na stěnu",
@@ -777,7 +810,9 @@
     "resetView": "Výchozí pohled",
     "canvasLabel": "3D model rozvaděče, přístrojů: {{count}}",
     "listLabel": "Přístroje ve 3D pohledu",
-    "hint": "Táhnutím otáčíte, pravým tlačítkem posouváte, kolečkem přibližujete. Kliknutím vyberete přístroj, jeho vodiče se zvýrazní. Výška a hloubka přístrojů i rozteč lišt jsou orientační; přístroje se přesouvají v čelním pohledu."
+    "hint": "Táhnutím otáčíte, pravým tlačítkem posouváte, kolečkem přibližujete. Kliknutím vyberete přístroj, jeho vodiče se zvýrazní. Výška a hloubka přístrojů i rozteč lišt jsou orientační; přístroje se přesouvají v čelním pohledu.",
+    "exportGlb": "Export GLB",
+    "fileName": "Rozvaděč {{label}} 3D"
   },
   "panelView": {
     "none": "V projektu zatím není rozvaděč. Vložte z katalogu prvek Rozvaděč a ve vlastnostech ho vytvořte.",
@@ -1081,7 +1116,8 @@
     "topology": "Topologie",
     "knx": "KNX",
     "cables": "Kabely",
-    "panel": "Rozvaděč"
+    "panel": "Rozvaděč",
+    "rack": "Rack"
   },
   "topology": {
     "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",
@@ -1231,7 +1267,20 @@
     "deleteRoute": "Smazat celou trasu",
     "routeSummary": "Trasa {{label}}: {{edges}} úseků, {{m}} m",
     "extend": "Navázat na trasu",
-    "labels": "Označení tras"
+    "labels": "Označení tras",
+    "discipline": {
+      "title": "Pro kabely",
+      "all": "silnoproud i slaboproud",
+      "electrical": "jen silnoproud",
+      "lowVoltage": "jen slaboproud"
+    },
+    "separation": {
+      "title": "Oddělení slaboproudu",
+      "none": "nezadáno",
+      "conduit": "vlastní trubka / chránička",
+      "partition": "přepážka ve žlabu",
+      "distance": "odstup podle normy"
+    }
   },
   "laying": {
     "wallChase": "drážka ve zdi",
@@ -1276,7 +1325,9 @@
       "outsideHorizontalZone": "Vodorovná drážka mimo horní a dolní pás projektu. Ověřte další povolené zóny.",
       "outsideZone": "Svislý úsek mimo instalační zónu.",
       "typeUnknown": "Typ kabelu není zadaný.",
-      "overfull": "Trasa je přeplněná – vede jí víc kabelů, než je její kapacita."
+      "overfull": "Trasa je přeplněná – vede jí víc kabelů, než je její kapacita.",
+      "separationMissing": "Slaboproud vede společnou trasou se silovými kabely bez zadaného oddělení (trubka / chránička, přepážka nebo odstup).",
+      "permanentLinkTooLong": "Datový kabel je delší než zadaná délka trvalého spojení."
     },
     "via": "Vedení přes trasy",
     "viaAuto": "automaticky (nejvýhodnější cesta)",
@@ -1407,8 +1458,19 @@
       "motor": "Motor žaluzie / rolety",
       "board": "Rozvaděč",
       "met": "Hlavní ochranná přípojnice (MET)",
-      "bonding": "Vývod pospojování"
-    }
+      "bonding": "Vývod pospojování",
+      "dataOutlet": "Datová zásuvka (TD – přenos dat)",
+      "dataOutlet2": "Datová zásuvka dvojnásobná (2TD)",
+      "tvOutlet": "Zásuvka TV/R/SAT (TV)",
+      "wifiAp": "Wi-Fi přístupový bod (AP)",
+      "camera": "Kamera (CC – kamerový systém)",
+      "ezsPir": "Pohybový detektor EZS, infračervený",
+      "ezsContact": "Magnetický kontakt EZS (MK)",
+      "ezsKeypad": "Klávesnice EZS (KL)",
+      "ezsSiren": "Siréna EZS",
+      "rack": "Datový rozvaděč (DR)"
+    },
+    "exportDxf": "Export DXF"
   },
   "panelFront": {
     "title": "Čelní pohled rozvaděče {{label}}",
@@ -1433,5 +1495,87 @@
     "exportAll": "Dokumentace rozvaděčů",
     "hint": "Jedno PDF: pro každý rozvaděč schéma, čelní pohled, tabulka obvodů a štítky.",
     "fileName": "Dokumentace rozvaděčů"
+  },
+  "discipline": {
+    "title": "Profese",
+    "all": "Vše",
+    "electrical": "Elektro",
+    "lowVoltage": "Slaboproud"
+  },
+  "rack": {
+    "settings": "Slaboproud – nastavení",
+    "assignment": {
+      "title": "Přiřazení prvků k rackům",
+      "perFloor": "podle podlaží (nejbližší rack)",
+      "single": "vše do hlavního racku"
+    },
+    "dataCable": "Typ datového kabelu",
+    "coaxCable": "Typ koaxiálního kabelu",
+    "notChosen": "nezvoleno",
+    "cableTypeHint": "Typ kabelu vyberte z nabídky nebo napište vlastní. Bez typu má kabelová tabulka „typ nezadaný“.",
+    "empty": "Projekt nemá datový rozvaděč. Vložte do půdorysu prvek Datový rozvaděč (DR) z palety slaboproudu.",
+    "create": "Založit rack",
+    "heightU": "{{u}} U",
+    "label": "Označení",
+    "height": "Výška (U)",
+    "floors": "Obsluhuje podlaží",
+    "floorsAll": "všechna podlaží",
+    "front": "Čelní pohled racku",
+    "addKind": "Přístroj",
+    "add": "Přidat do racku",
+    "kind": {
+      "patchPanel": "patch panel",
+      "switch": "switch",
+      "router": "router",
+      "shelf": "police",
+      "pdu": "napájecí lišta (PDU)",
+      "tvSplitter": "rozbočovač TV"
+    },
+    "auto": "navrženo",
+    "position": "Pozice (U shora)",
+    "deviceHeight": "Výška (U)",
+    "ports": "Počet portů",
+    "locked": "Zamknout (návrh nemění)",
+    "remove": "Odebrat z racku",
+    "port": "Port",
+    "portDevice": "Prvek",
+    "switchPort": "Switch",
+    "cable": "Kabel",
+    "devicePort": "zásuvka {{n}}",
+    "manual": "ručně",
+    "unlink": "Odpojit",
+    "poe": {
+      "title": "PoE rozpočet",
+      "switch": "Switch",
+      "devices": "PoE prvků",
+      "demand": "Odběr",
+      "budget": "Rozpočet",
+      "unknown": "nelze ověřit – doplňte příkon prvků a rozpočet switche",
+      "over": "rozpočet překročen",
+      "ok": "v rozpočtu",
+      "has": "PoE",
+      "budgetW": "PoE rozpočet (W)"
+    }
+  },
+  "cabling": {
+    "title": "Návrh kabeláže do hvězdy",
+    "propose": "Navrhnout kabeláž",
+    "nothing": "Kabeláž odpovídá návrhu, není co měnit.",
+    "apply": "Použít ({{count}} změn)",
+    "cancel": "Zavřít",
+    "batch": "Návrh kabeláže",
+    "change": {
+      "add": "Přidat {{label}} – {{kind}}, {{ports}} portů",
+      "poe": "{{label}}: zapnout PoE (napájí kamery / AP)",
+      "unlink": "Uvolnit port prvku {{device}}",
+      "link": "{{device}} → {{port}}"
+    },
+    "warning": {
+      "noRack": "Projekt nemá datový rozvaděč – {{ports}} portů zůstane nepropojených.",
+      "noRackForFloor": "Podlaží {{floor}} neobsluhuje žádný rack.",
+      "rackFull": "Rack {{rack}} je plný – část portů zůstala nepropojená.",
+      "dataCableTypeMissing": "Není zvolený typ datového kabelu.",
+      "coaxCableTypeMissing": "Není zvolený typ koaxiálního kabelu."
+    }
   }
 }

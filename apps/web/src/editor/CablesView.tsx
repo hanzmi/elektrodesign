@@ -33,10 +33,17 @@ export function CablesView() {
     setTool,
     requestFocus,
     updateSettings,
+    settings,
   } = useProjectStore();
   const { catalog } = useCatalog();
   const { profile } = useRoutingOptions();
-  const table = useCableTable();
+  const full = useCableTable();
+  // filtr profese z ribbonu (Elektro / Slaboproud, v2 S2)
+  const lv = (k: string) => k === 'data' || k === 'coax';
+  const rows = full.rows.filter(
+    (r) => settings.discipline === 'all' || (settings.discipline === 'lowVoltage') === lv(r.kind),
+  );
+  const table = { ...full, rows };
   const zone = (k: string) => {
     const v = ruleParam(profile, p.rulesOverrides, 'ZONE.WALL', k);
     return typeof v === 'number' ? v : null;
@@ -77,7 +84,7 @@ export function CablesView() {
             <tbody>
               {table.rows.map((r) => (
                 <tr
-                  key={`${r.deviceId}#${r.kind}`}
+                  key={`${r.deviceId}#${r.kind}#${r.port}`}
                   data-testid="cable-row"
                   className={
                     r.findings.some((f) => f === 'noRoute' || f === 'overfull') ? 'warn' : ''

@@ -276,6 +276,75 @@
         "Doplnit mezní úbytek napětí v % (maxDropPct) a vzorec z přílohy A ČSN 33 2130 ed. 4.",
         "Výpočet vyžaduje měrný odpor vodiče a průřez kabelu – doplnit do katalogu kabelů."
       ]
+    },
+    {
+      "id": "LV.PERMANENT_LINK_MAX",
+      "title": {
+        "cs": "Délka trvalého spojení datové zásuvky",
+        "en": "Permanent link length"
+      },
+      "source": {
+        "standard": "ČSN EN 50173-1 / ISO/IEC 11801-1",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Cable",
+        "kind": "data"
+      },
+      "params": {
+        "maxLength_m": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit nejvyšší délku trvalého spojení (maxLength_m) a článek z ČSN EN 50173-1 pro použitou třídu kabeláže."
+      ]
+    },
+    {
+      "id": "LV.SEPARATION_POWER",
+      "title": {
+        "cs": "Oddělení slaboproudých kabelů od silových v souběhu",
+        "en": "Separation of data and power cables"
+      },
+      "source": {
+        "standard": "ČSN EN 50174-2",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Route"
+      },
+      "params": {
+        "minSeparation_mm": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit nejmenší odstup bez přepážky (minSeparation_mm) a článek z ČSN EN 50174-2 podle druhu kabelů a vedení.",
+        "Trasa se společným vedením musí mít zadané oddělení (trubka/chránička, přepážka nebo odstup) – kontroluje se vždy."
+      ]
+    },
+    {
+      "id": "LV.POE_BUDGET",
+      "title": {
+        "cs": "PoE rozpočet switche",
+        "en": "Switch PoE budget"
+      },
+      "source": {
+        "standard": "katalog výrobce (switch, kamera, AP)",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "RackDevice",
+        "kind": "switch"
+      },
+      "params": {
+        "reservePct": null
+      },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Příkony PoE prvků a rozpočet switche doplnit z katalogu výrobce; rezervu rozpočtu (reservePct) zadat v projektu."
+      ]
     }
   ]
 }

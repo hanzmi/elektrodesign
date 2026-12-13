@@ -12,7 +12,33 @@ interface AutosaveRow {
   savedAt: string;
 }
 
+export type DocumentData = Pick<AutosaveRow, 'project' | 'assets'>;
+
+export function projectCard(project: Project, key: string, savedAt: string) {
+  const walls = Object.values(project.walls);
+  const floor = project.floorOrder.find((id) => walls.some((w) => w.floorId === id));
+  const lines = walls
+    .filter((w) => w.floorId === floor)
+    .map((w) => {
+      const a = project.wallNodes[w.startNode]!,
+        b = project.wallNodes[w.endNode]!;
+      return [a.x, a.y, b.x, b.y] as const;
+    });
+  return {
+    key,
+    savedAt,
+    name: project.name,
+    floors: project.floorOrder.length,
+    devices: Object.keys(project.devices).length,
+    lines,
+  };
+}
+export type ProjectCard = ReturnType<typeof projectCard>;
+
 class EdDb extends Dexie {
+  documents!: Table<DocumentData, string>;
+  cards!: Table<ProjectCard, string>;
+  revisions!: Table<string, string>;
   autosave!: Table<AutosaveRow, string>;
   /** Knihovna importních profilů prohlížeče (M1b Q3). */
   importProfiles!: Table<ImportProfile, string>;
@@ -23,6 +49,7 @@ class EdDb extends Dexie {
     this.version(1).stores({ autosave: 'key' });
     this.version(2).stores({ autosave: 'key', importProfiles: 'id' });
     this.version(3).stores({ autosave: 'key', importProfiles: 'id', catalogItems: 'code' });
+    this.version(4).stores({ documents: '', cards: 'key,savedAt', revisions: '' });
   }
 }
 
@@ -42,7 +69,12 @@ export async function loadAutosave(): Promise<{
 } | null> {
   let row: AutosaveRow | undefined;
   try {
-    row = await getDb()?.autosave.get('current');
+    const db = getDb();
+    if (!db) return null;
+    row = await db.transaction('r', db.autosave, db.revisions, async () => {
+      revision = await db.revisions.get('current');
+      return db.autosave.get('current');
+    });
     if (!row) return null;
     // projekt uložený starší verzí aplikace se převede na aktuální schéma a znovu ověří
     const raw = row.project as unknown as Record<string, unknown>;
@@ -110,31 +142,71 @@ export async function settleSetAside(previous?: {
   }
 }
 
-export async function writeAutosave(
-  project: Project,
-  assets: Record<string, Uint8Array>,
-): Promise<void> {
-  try {
-    await getDb()?.autosave.put({
-      key: 'current',
-      project,
-      assets,
-      savedAt: new Date().toISOString(),
-    });
-  } catch {
-    // úložiště může být nedostupné (anonymní okno); aplikace funguje dál bez autosave
-  }
+// Revize brání přepsání projektu v souběžně otevřené kartě.
+let revision: string | undefined;
+export class StaleProject extends Error {}
+export async function listProjects() {
+  const db = getDb();
+  if (!db) throw Error();
+  return db.cards.orderBy('savedAt').reverse().toArray();
 }
 
-export function debounce<A extends unknown[]>(
-  fn: (...args: A) => void,
-  ms: number,
-): (...args: A) => void {
-  let t: ReturnType<typeof setTimeout> | undefined;
-  return (...args: A) => {
-    clearTimeout(t);
-    t = setTimeout(() => fn(...args), ms);
-  };
+// Serializace zápisů i při doběhu automatického ukládání během přepnutí.
+let pending = Promise.resolve();
+export function saveDocument(
+  current: DocumentData,
+  next?: DocumentData | string,
+  keepCurrent = true,
+) {
+  const task = pending.then(async () => {
+    const db = getDb();
+    if (!db) throw Error();
+    const version = crypto.randomUUID();
+    const result = await db.transaction(
+      'rw',
+      [db.autosave, db.documents, db.cards, db.revisions],
+      async () => {
+        if ((await db.revisions.get('current')) !== revision) throw new StaleProject();
+        let active = current;
+        const savedAt = new Date().toISOString();
+        if (next) {
+          if (typeof next === 'string') {
+            const doc = await db.documents.get(next);
+            if (!doc) throw Error();
+            active = {
+              project: parseProject(
+                migrateProject(doc.project as unknown as Record<string, unknown>),
+              ),
+              assets: doc.assets,
+            };
+            await db.documents.delete(next);
+            await db.cards.delete(next);
+          } else active = next;
+          if (keepCurrent) {
+            // I dvě kopie stejného .edc se musí dát upravovat samostatně.
+            const key = crypto.randomUUID();
+            await db.documents.add(current, key);
+            await db.cards.add(projectCard(current.project, key, savedAt));
+          }
+        }
+        await db.autosave.put({
+          key: 'current',
+          project: active.project,
+          assets: active.assets,
+          savedAt,
+        });
+        await db.revisions.put(version, 'current');
+        return active;
+      },
+    );
+    revision = version;
+    return result;
+  });
+  pending = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task;
 }
 
 /** Profily z knihovny prohlížeče; neplatné záznamy se přeskočí. */

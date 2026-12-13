@@ -39,6 +39,8 @@ export interface DrawingLine {
   closed?: boolean;
   /** Výplň barvou čáry. */
   fill?: boolean;
+  /** Vrstva výkresu podlaží (DXF, M8d). */
+  layer?: FloorLayer;
 }
 export interface DrawingCircle {
   kind: 'circle';
@@ -47,6 +49,8 @@ export interface DrawingCircle {
   r: number;
   stroke: DrawingStroke;
   fill?: boolean;
+  /** Vrstva výkresu podlaží (DXF, M8d). */
+  layer?: FloorLayer;
 }
 export interface DrawingRect {
   kind: 'rect';
@@ -56,6 +60,8 @@ export interface DrawingRect {
   h: number;
   stroke: DrawingStroke;
   fill?: boolean;
+  /** Vrstva výkresu podlaží (DXF, M8d). */
+  layer?: FloorLayer;
 }
 export interface DrawingText {
   kind: 'text';
@@ -68,7 +74,11 @@ export interface DrawingText {
   angle: 0 | -90;
   anchor: 'start' | 'middle' | 'end';
   bold?: boolean;
+  /** Vrstva výkresu podlaží (DXF, M8d). */
+  layer?: FloorLayer;
 }
+/** Vrstvy výkresu podlaží (M8d): v DXF jako E-STENY, E-OTVORY… */
+export type FloorLayer = 'walls' | 'openings' | 'rooms' | 'devices' | 'labels' | 'routes' | 'sheet';
 export type DrawingItem = DrawingLine | DrawingCircle | DrawingRect | DrawingText;
 
 /** Klikací oblast přístroje (výběr ve schématu). */
