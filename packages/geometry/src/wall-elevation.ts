@@ -50,6 +50,8 @@ export function elevationWiring(
   const normal = side === 'right' ? { x: -axis.y, y: axis.x } : { x: axis.y, y: -axis.x };
   const lines: { x: number; z: number; x2: number; z2: number; planned: boolean }[] = [];
   const visible = new Map(view.devices.map((d) => [d.id, d]));
+  const missingEntry = new Set<Id>();
+  const shownEntry = new Set<Id>();
   const connected = new Set<Id>(),
     missing = new Set<Id>();
   const project = (pt: PathPoint) => {
@@ -79,7 +81,23 @@ export function elevationWiring(
       }
       connected.add(id);
       const q = c.points.at(index);
-      if (!q || device.heightMm === null || c.status === 'free') continue;
+      if (!q || device.heightMm === null) continue;
+      // Samotné propojení prvků ještě neznamená viditelný svislý přívod.
+      const entry = p.devices[id]?.cableEntry;
+      const end = c.points.at(index === 1 ? 0 : -1);
+      const vertical =
+        c.status !== 'free' ||
+        (end &&
+          project(end) !== null &&
+          project(q) !== null &&
+          Math.abs(end.x - q.x) < 0.01 &&
+          Math.abs(end.y - q.y) < 0.01);
+      if (
+        vertical &&
+        (entry === 'floorConduit' ? q.zMm < device.heightMm : q.zMm > device.heightMm)
+      )
+        shownEntry.add(id);
+      if (c.status === 'free') continue;
       if (device.heightMm !== q.zMm)
         lines.push({ x: device.x, z: device.heightMm, x2: device.x, z2: q.zMm, planned: false });
     }
@@ -99,7 +117,8 @@ export function elevationWiring(
   }
   for (const d of view.devices) {
     const entry = p.devices[d.id]?.cableEntry;
-    if (!entry || d.heightMm === null || (connected.has(d.id) && !missing.has(d.id))) continue;
+    if (!entry || d.heightMm === null || shownEntry.has(d.id)) continue;
+    if (connected.has(d.id)) missingEntry.add(d.id);
     lines.push({
       x: d.x,
       z: d.heightMm,
@@ -108,7 +127,7 @@ export function elevationWiring(
       planned: true,
     });
   }
-  return { lines, missing, connected };
+  return { lines, missing, connected, missingEntry };
 }
 
 // Mimo osu válcové krabice je výškou řezu délka tětivy.

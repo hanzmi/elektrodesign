@@ -49,7 +49,13 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const side = reverse ? 'left' : 'right';
   const view = wallElevation(project, wall, side);
   const { list } = useCables();
-  const { lines, missing, connected } = elevationWiring(project, wall, side, view, list);
+  const { lines, missing, connected, missingEntry } = elevationWiring(
+    project,
+    wall,
+    side,
+    view,
+    list,
+  );
   const { length, openings, devices } = view;
   const { heightMm: h, thicknessMm: d } = wall;
   const [position, setPosition] = useState(length / 2);
@@ -195,7 +201,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                         y1={(h - l.z) * scale}
                         y2={(h - l.z2) * scale}
                         stroke="#61f7cc"
-                        strokeWidth={Math.min(2, wireX)}
+                        strokeWidth={3}
                         strokeDasharray={l.planned ? '6 4' : undefined}
                       />
                     ),
@@ -231,7 +237,18 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
             cursor="crosshair"
             onClick={(e) => {
               const box = e.currentTarget.getBoundingClientRect();
-              move(((e.clientX - box.left) * length) / box.width);
+              const target = ((e.clientX - box.left) * length) / box.width;
+              const hit = devices
+                .filter(
+                  (d) =>
+                    d.heightMm !== null &&
+                    Math.abs(d.x - target) <= d.diameter / 2 &&
+                    Math.abs(h - d.heightMm - ((e.clientY - box.top) * h) / box.height) <=
+                      d.diameter / 2,
+                )
+                .sort((a, b) => Math.abs(a.x - target) - Math.abs(b.x - target))[0];
+              if (hit) focus(hit.id, hit.x);
+              else move(target);
             }}
           />
         </svg>
@@ -352,6 +369,8 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                           <CableEntry device={project.devices[row.id]!} />
                           {missing.has(row.id) ? (
                             <small>{t('entry.missing')}</small>
+                          ) : missingEntry.has(row.id) ? (
+                            <small>{t('entry.preview')}</small>
                           ) : (
                             !connected.has(row.id) && <small>{t('entry.none')}</small>
                           )}

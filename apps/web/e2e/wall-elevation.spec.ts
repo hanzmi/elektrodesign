@@ -43,7 +43,8 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   await clickMm(page, 2500, 0);
   await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
-  await dialog.getByRole('button', { name: /Zásuvka/ }).click();
+  const marker = await dialog.locator('.elev-main circle').first().boundingBox();
+  await page.mouse.click(marker!.x + marker!.width * 0.8, marker!.y + marker!.height / 2);
   const box = dialog.getByTestId('cut-box');
   await expect(box).toBeVisible();
   const before = await box.getAttribute('width');

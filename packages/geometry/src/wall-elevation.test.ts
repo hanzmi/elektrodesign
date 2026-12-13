@@ -83,3 +83,46 @@ it('odliší plán od vypočtené svislé a vodorovné části na líci stěny',
   expect(pending.lines).toEqual([{ x: 750, z: 300, x2: 750, z2: 2600, planned: true }]);
   expect(pending.missing.has(id)).toBe(true);
 });
+
+it('volný kabel mimo stěnu neskryje návrh přívodu podlahou u žádné zásuvky', () => {
+  const { p, ctx, floor } = base();
+  let plan = starterLayout(p, ctx, { kind: 'example', names: ['A', 'B'] });
+  const w = Object.values(plan.walls).find(
+    (w) => plan.wallNodes[w.startNode]!.y === 0 && plan.wallNodes[w.endNode]!.y === 0,
+  )!;
+  const ids = [ctx.ids.next(), ctx.ids.next()] as const;
+  for (const [i, id] of ids.entries()) {
+    plan = execute(
+      plan,
+      placeDevice({
+        id,
+        floorId: floor,
+        catalogCode: 'test',
+        mounting: 'wall',
+        heightMm: 300,
+        placement: { kind: 'wall', wallId: w.id, side: 'right', offsetMm: 1945 + i * 599 },
+      }),
+      ctx,
+    ).state;
+    plan = execute(plan, updateDevice({ id, cableEntry: 'floorConduit' }), ctx).state;
+  }
+  const view = wallElevation(plan, w, 'right');
+  const cable = {
+    deviceId: ids[0],
+    toDeviceId: ids[1],
+    status: 'free',
+    points: [
+      { x: 1945, y: 100, zMm: 300, floorId: floor },
+      { x: 2200, y: 800, zMm: 300, floorId: floor },
+      { x: 2544, y: 100, zMm: 300, floorId: floor },
+    ],
+  };
+  const { lines } = elevationWiring(plan, w, 'right', view, [cable]);
+  expect(lines.filter((l) => l.planned).map((l) => [l.x, l.z, l.z2])).toEqual([
+    [1945, 300, 0],
+    [2544, 300, 0],
+  ]);
+  expect(sectionContents(view, lines, 2156).wires).toHaveLength(0);
+  for (const x of [1945, 2544])
+    expect(sectionContents(view, lines, x).wires[0]).toMatchObject({ planned: true, z2: 0 });
+});

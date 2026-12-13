@@ -18,7 +18,8 @@
     "ceilingConduit": "Stropem",
     "floorConduit": "Podlahou",
     "info": "Volba určuje napojení na automatickou trasu. Volné a zamčené kabely zůstávají beze změny.",
-    "legend": "Plná čára ukazuje vypočtené vedení. Čárkovaná ukazuje plánovaný směr bez napojení.",
+    "preview": "Zvolený směr je pouze návrh. Kabel vede jinudy.",
+    "legend": "Plná čára ukazuje vedení kabelu. Čárkovaná ukazuje navržený přívod.",
     "missing": "Chybí průchozí trasa. Zkontrolujte napojení a typ trasy.",
     "none": "Bez připojeného kabelu"
   },
