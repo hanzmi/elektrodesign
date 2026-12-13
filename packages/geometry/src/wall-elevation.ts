@@ -23,6 +23,7 @@ export function wallElevation(p: Project, w: Wall, side: WallSide) {
       {
         id: d.id,
         code: d.catalogCode,
+        depth: d.frameDepthMm ?? 45,
         x: fromLeft(dot(sub(resolved.pose, a), axis)),
         heightMm: resolved.heightMm,
       },
@@ -107,4 +108,24 @@ export function elevationWiring(
     });
   }
   return { lines, missing, connected };
+}
+
+// Schematická šířka těla 68 mm. Tolerance řezu zahrnuje zaokrouhlení posuvníku.
+export function sectionContents(
+  view: ReturnType<typeof wallElevation>,
+  lines: ReturnType<typeof elevationWiring>['lines'],
+  x: number,
+) {
+  const frames = view.devices.flatMap((d) =>
+    d.heightMm !== null && Math.abs(d.x - x) <= 34 ? [{ ...d, z: d.heightMm }] : [],
+  );
+  const wires = lines.flatMap((l) => {
+    const dx = l.x2 - l.x;
+    if (Math.abs(dx) < 0.001) return Math.abs(x - l.x) <= 3 ? [{ ...l, cross: false }] : [];
+    const ratio = (x - l.x) / dx;
+    if (ratio < 0 || ratio > 1) return [];
+    const z = l.z + ratio * (l.z2 - l.z);
+    return [{ ...l, z, z2: z, cross: true }];
+  });
+  return { frames, wires };
 }

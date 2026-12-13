@@ -43,6 +43,15 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   await clickMm(page, 2500, 0);
   await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
+  await dialog.getByRole('button', { name: /Zásuvka/ }).click();
+  const box = dialog.getByTestId('cut-box');
+  await expect(box).toBeVisible();
+  const before = await box.getAttribute('width');
+  const depth = dialog.getByRole('spinbutton');
+  await depth.fill('60');
+  await depth.press('Enter');
+  await expect(box).not.toHaveAttribute('width', before!);
+  await expect(dialog.getByTestId('cut-wire')).toHaveAttribute('y2', '0');
   const line = dialog.getByTestId('planned-entry');
   await expect(line).toHaveAttribute('y2', '0');
   await dialog.getByLabel('Vedení kabelu').selectOption('floorConduit');

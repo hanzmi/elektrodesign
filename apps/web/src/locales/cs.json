@@ -1,4 +1,10 @@
 {
+  "recess": {
+    "title": "Hloubka rámečku (mm)",
+    "estimate": "odhad",
+    "note": "Hloubka se měří od povrchu zdi k zadní straně krabice. Řez je do šířky zvětšený. Rozměry čela a poloha vodiče jsou schematické.",
+    "warning": "Přesahuje tloušťku stěny"
+  },
   "entry": {
     "title": "Vedení kabelu",
     "auto": "Automaticky",

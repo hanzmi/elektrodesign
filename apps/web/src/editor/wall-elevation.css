@@ -1,5 +1,5 @@
 dialog.elevation {
-  width: min(850px, 91vw);
+  width: min(1040px, 91vw);
   max-height: 90vh;
   padding: 20px;
   border: 0;
@@ -79,4 +79,17 @@ dialog.elevation input {
 }
 dialog.elevation {
   overflow: auto;
+}
+dialog.elevation input.recess {
+  width: 76px;
+  padding: 4px 8px;
+  cursor: text;
+  border: 1px solid #9aafbf;
+  border-radius: 6px;
+  color: #203f54;
+  background: white;
+  font: inherit;
+}
+.elevation tr.in-cut {
+  background: #e8f6f4;
 }

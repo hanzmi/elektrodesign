@@ -3,7 +3,13 @@ import { useTranslation } from 'react-i18next';
 import type { Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
 import { useCables } from './routing';
-import { elevationWiring, sectionGaps, wallElevation } from '@ed/geometry';
+import {
+  sectionContents,
+  updateDevice,
+  elevationWiring,
+  sectionGaps,
+  wallElevation,
+} from '@ed/geometry';
 import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
 import './wall-elevation.css';
@@ -49,12 +55,14 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const [position, setPosition] = useState(length / 2);
   const x = reverse ? length - position : position;
   const move = (v: number) => setPosition(Math.max(0, Math.min(length, reverse ? length - v : v)));
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const { frames, wires } = sectionContents(view, lines, x);
   const gaps = sectionGaps(view, x);
   const unit = Math.max(length / 630, h / 320, d / 110);
   const scale = 1 / unit;
   const width = length * scale,
     height = h * scale,
-    depth = d * scale;
+    depth = 96;
   const rows = [
     ...openings.map((o) => ({
       id: o.id,
@@ -140,7 +148,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
           <text x={width / 2} y={height + 32}>
             {Math.round(length)} mm
           </text>
-          <g transform={`translate(${width + 80},0)`}>
+          <g transform={`translate(${width + 100},0)`}>
             <text y="-14">{t('elevation.cut')}</text>
             <rect x={-depth / 2} width={depth} height={height} fill="#415970" />
             {gaps.map((o) => (
@@ -153,6 +161,53 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                 fill="white"
               />
             ))}
+            <g transform={`translate(${-depth / 2},0)`}>
+              {wires.map((l, i) =>
+                l.cross ? (
+                  <circle
+                    key={i}
+                    cx={12}
+                    cy={(h - l.z) * scale}
+                    r="4"
+                    fill="#61f7cc"
+                    stroke="#154436"
+                  />
+                ) : (
+                  <line
+                    data-testid="cut-wire"
+                    key={i}
+                    x1={12}
+                    x2={12}
+                    y1={(h - l.z) * scale}
+                    y2={(h - l.z2) * scale}
+                    stroke="#61f7cc"
+                    strokeWidth="4"
+                    strokeDasharray={l.planned ? '6 4' : undefined}
+                  />
+                ),
+              )}
+              {frames.map((f) => (
+                <g key={f.id} transform={`translate(0,${(h - f.z) * scale})`}>
+                  <rect
+                    data-testid="cut-box"
+                    x={0}
+                    y={-34 * scale}
+                    height={68 * scale}
+                    width={depth * Math.min(f.depth / d, 1)}
+                    fill={f.depth > d ? '#ff8b79' : '#ffce70'}
+                    stroke="#fff"
+                  />
+                  <rect
+                    x={-5}
+                    y={-41 * scale}
+                    width={5}
+                    height={82 * scale}
+                    fill="#087eb0"
+                    stroke="white"
+                  />
+                </g>
+              ))}
+            </g>
             <text y={height + 32}>{d} mm</text>
           </g>
         </g>
@@ -183,7 +238,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
         <>
           {devices.length > 0 && (
             <p>
-              {t('entry.legend')} {t('entry.info')}
+              {t('entry.legend')} {t('entry.info')} {t('recess.note')}
             </p>
           )}
           <table>
@@ -192,18 +247,57 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                 {(['item', 'offset', 'size', 'height'] as const).map((key) => (
                   <th key={key}>{t(`elevation.${key}`)}</th>
                 ))}
+                {devices.length > 0 && <th>{t('recess.title')}</th>}
                 {devices.length > 0 && <th>{t('entry.title')}</th>}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id}>
+                <tr key={row.id} className={frames.some((f) => f.id === row.id) ? 'in-cut' : ''}>
                   <td>
                     <button onClick={() => move(row.x)}>{row.name}</button>
                   </td>
                   <td>{Math.round(row.x)} mm</td>
                   <td>{row.size}</td>
                   <td>{row.height === null ? t('elevation.unknown') : row.height + ' mm'}</td>
+                  {devices.length > 0 && (
+                    <td>
+                      {project.devices[row.id] && (
+                        <>
+                          <input
+                            className="recess"
+                            type="number"
+                            min="0.1"
+                            step="any"
+                            aria-label={t('recess.title')}
+                            key={project.devices[row.id]?.frameDepthMm ?? 'default'}
+                            defaultValue={project.devices[row.id]?.frameDepthMm ?? 45}
+                            onFocus={() => move(row.x)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.currentTarget.blur();
+                            }}
+                            onBlur={(e) => {
+                              const el = e.currentTarget;
+                              if (!el.validity.valid) {
+                                el.value = String(project.devices[row.id]?.frameDepthMm ?? 45);
+                                return;
+                              }
+                              const value = el.value === '' ? null : el.valueAsNumber;
+                              if (el.value !== el.defaultValue)
+                                dispatch(updateDevice({ id: row.id, frameDepthMm: value }));
+                              el.value = String(value ?? 45);
+                            }}
+                          />
+                          {project.devices[row.id]?.frameDepthMm == null && (
+                            <small>{t('recess.estimate')}</small>
+                          )}
+                          {(project.devices[row.id]?.frameDepthMm ?? 45) > d && (
+                            <small>{t('recess.warning')}</small>
+                          )}
+                        </>
+                      )}
+                    </td>
+                  )}
                   {devices.length > 0 && (
                     <td>
                       {project.devices[row.id] && (

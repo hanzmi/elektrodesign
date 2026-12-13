@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { addFloor, createProject, createSeededIdGenerator, execute } from '@ed/core';
 import { starterLayout } from './starter-layout';
 import { placeDevice, updateDevice } from './device-commands';
-import { elevationWiring, wallElevation, sectionGaps } from './wall-elevation';
+import { sectionContents, elevationWiring, wallElevation, sectionGaps } from './wall-elevation';
 
 function base() {
   const ids = createSeededIdGenerator(127);
@@ -67,6 +67,10 @@ it('odliší plán od vypočtené svislé a vodorovné části na líci stěny',
     points: [point(750, 300), point(750, 2600), point(1500, 2600), point(1500, 500)],
   };
   const result = elevationWiring(project, w, 'right', view, [cable]);
+  expect(sectionContents(view, result.lines, 750).frames[0]?.depth).toBe(45);
+  expect(sectionContents(view, result.lines, 751).wires.some((l) => !l.cross)).toBe(true);
+  expect(sectionContents(view, result.lines, 950).wires[0]).toMatchObject({ cross: true, z: 2600 });
+  expect(sectionContents(view, result.lines, 1600)).toEqual({ frames: [], wires: [] });
   expect(result.lines).toEqual([
     { x: 750, z: 300, x2: 750, z2: 2600, planned: false },
     { x: 750, z: 2600, x2: 1500, z2: 2600, planned: false },
