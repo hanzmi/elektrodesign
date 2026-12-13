@@ -109,3 +109,17 @@ export const setFloorFlags = defineCommand<{ id: Id; locked?: boolean; origin?: 
     if (origin !== undefined) floor.origin = origin;
   },
 );
+
+export const setMaterialPrice = defineCommand<{ key: string; price: number | null }>(
+  'project.materialPrice',
+  (draft, { key, price }) => {
+    if (
+      !/^(device|frame|box|cable):/.test(key) ||
+      (price !== null && (!Number.isFinite(price) || price < 0))
+    )
+      throw new CommandError('Neplatná cena materiálu');
+    if (price === null) {
+      if (draft.materialPricesCzk) delete draft.materialPricesCzk[key];
+    } else (draft.materialPricesCzk ??= {})[key] = price;
+  },
+);

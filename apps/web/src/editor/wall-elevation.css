@@ -214,3 +214,40 @@ dialog.elevation .dimension-edit button[type='submit'] {
 dialog.elevation .dimension-edit button:disabled {
   opacity: 0.5;
 }
+.budget-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  background: #e5f5f2;
+  padding: 16px;
+  margin: 18px 0;
+  border-radius: 8px;
+}
+.budget-total strong {
+  font-size: 18px;
+}
+.budget-total span,
+.budget [role='alert'],
+.budget td div {
+  color: #934100;
+}
+.budget td:last-child,
+.budget th:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.budget td input {
+  width: 105px;
+  font: inherit;
+  padding: 8px;
+  border: 1px solid #879ead;
+  border-radius: 5px;
+}
+.budget td small {
+  display: block;
+  color: #435e70;
+}
+.budget select {
+  max-width: 100%;
+}

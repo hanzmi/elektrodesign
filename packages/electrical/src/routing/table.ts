@@ -116,6 +116,10 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
     };
   });
   rows.sort((a, b) => cmp(a.circuit, b.circuit) || cmp(a.id, b.id) || a.kind.localeCompare(b.kind));
+  return summarizeCables(rows);
+}
+
+export function summarizeCables(rows: CableRow[]): CableTable {
   const totals = new Map<string, CableTotal>();
   for (const r of rows) {
     const key = r.cableType ?? '';

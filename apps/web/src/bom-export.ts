@@ -102,7 +102,7 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
         r.item?.series ?? null,
         r.item?.name ?? t('bom.unknown'),
         r.item?.orderCode ?? null,
-        r.item?.priceCzk ?? null,
+        project.materialPricesCzk?.[`device:${r.code}`] ?? r.item?.priceCzk ?? null,
         r.count,
       ]),
       [],

@@ -1,4 +1,27 @@
 {
+  "budget": {
+    "room": "Místnost {{n}}",
+    "excel": "Stáhnout Excel",
+    "measure": "Jednotka",
+    "title": "Materiál a rozpočet",
+    "all": "Celá stavba",
+    "none": "Bez místnosti",
+    "scope": "Rozsah výkazu",
+    "note": "Jednotkové ceny platí pro celou stavbu. Vymazáním ceny obnovíte katalogovou hodnotu, pokud existuje. Celý kabel se počítá u výchozího prvku. Výkaz nezahrnuje práci ani vnitřní vybavení rozvaděčů.",
+    "total": "Materiál celkem",
+    "partial": "Součet oceněných položek",
+    "missing": "Položky bez ceny: {{n}} · Kabely bez délky: {{m}}",
+    "unit": "Kč za ks / m",
+    "amount": "Množství",
+    "item": "Položka",
+    "cost": "Celkem",
+    "frame": "Rámeček",
+    "cable": "Kabel",
+    "empty": "V tomto výběru zatím nejsou žádné prvky.",
+    "bad": "Zadejte nezápornou cenu s nejvýše dvěma desetinnými místy.",
+    "catalog": "Katalog",
+    "own": "Vlastní cena"
+  },
   "wallPdf": {
     "room": "Stáhnout stěny místnosti v PDF",
     "empty": "Místnost nemá uzavřený obvod. Zkontrolujte napojení stěn.",

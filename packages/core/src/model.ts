@@ -685,6 +685,7 @@ export interface Equipment extends EntityBase {
   heightMm: number;
 }
 export interface Project {
+  materialPricesCzk?: Record<string, number>;
   equipment: Record<Id, Equipment>;
   protectionZones: Record<Id, ProtectionZone>;
   readonly id: Id;

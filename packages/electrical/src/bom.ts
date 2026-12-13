@@ -6,7 +6,7 @@ import {
 } from '@ed/catalog';
 import type { ActuatorChannelType, Id, PanelDeviceKind, Project } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
-import type { CableTable, CableTotal } from './routing/table';
+import { summarizeCables, type CableTable, type CableTotal } from './routing/table';
 
 /** Řádek soupisu prvků (C8). `item` null = kód, který katalog ani projekt nezná. */
 export interface BomDeviceRow {
@@ -153,10 +153,13 @@ export function billOfMaterials(
   catalog: Catalog,
   floorIds?: readonly Id[],
   cables?: CableTable,
+  scope?: ReadonlySet<Id>,
 ): BillOfMaterials {
   const items = projectCatalogItems(project, catalog);
   const onFloor = (floorId: Id) => !floorIds || floorIds.includes(floorId);
-  const devices = Object.values(project.devices).filter((d) => onFloor(d.floorId));
+  const devices = Object.values(project.devices).filter(
+    (d) => onFloor(d.floorId) && (!scope || scope.has(d.id)),
+  );
 
   const counts = new Map<string, number>();
   for (const d of devices) counts.set(d.catalogCode, (counts.get(d.catalogCode) ?? 0) + 1);
@@ -176,6 +179,7 @@ export function billOfMaterials(
   const frames = new Map<string, BomFrameRow>();
   for (const a of Object.values(project.assemblies)) {
     if (!onFloor(a.floorId)) continue;
+    if (scope && !scope.has(a.members[0]!)) continue;
     const first = project.devices[a.members[0]!];
     const item = first ? items.get(first.catalogCode) : undefined;
     const row: BomFrameRow = {
@@ -216,6 +220,9 @@ export function billOfMaterials(
     ),
     boxes: [...boxes].map(([boxType, count]) => ({ boxType, count })),
     panelDevices: panelDeviceRows(project, onFloor),
-    cables: cables?.totals ?? [],
+    cables:
+      scope && cables
+        ? summarizeCables(cables.rows.filter((r) => scope.has(r.deviceId))).totals
+        : (cables?.totals ?? []),
   };
 }

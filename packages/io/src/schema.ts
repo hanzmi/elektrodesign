@@ -504,6 +504,7 @@ export const projectSchema = z
     racks: z.record(z.string(), rackSchema),
     rackDevices: z.record(z.string(), rackDeviceSchema),
     portLinks: z.record(z.string(), portLinkSchema),
+    materialPricesCzk: z.record(z.string(), z.number().nonnegative()).optional(),
     lowVoltage: z.strictObject({
       rackAssignment: z.enum(['single', 'perFloor']),
       dataCableType: z.string().min(1).nullable(),
