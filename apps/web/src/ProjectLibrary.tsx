@@ -39,6 +39,7 @@ const normalize = (value: string) =>
   value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('cs').trim();
 
 export function ProjectLibrary({
+  wizard,
   current,
   close,
   create,
@@ -47,6 +48,7 @@ export function ProjectLibrary({
   busy,
   error,
 }: {
+  wizard: (name: string) => void;
   current: Project;
   close: () => void;
   create: (name: string) => void;
@@ -106,6 +108,9 @@ export function ProjectLibrary({
         <button className="create primary" disabled={busy || !name.trim()}>
           <AddRegular />
           {t('buildings.create')}
+        </button>
+        <button type="button" disabled={busy} onClick={() => wizard(name.trim())}>
+          {t('setup.wizard')}
         </button>
         <button type="button" disabled={busy} onClick={importFile}>
           <FolderOpenRegular />

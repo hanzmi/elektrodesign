@@ -1,10 +1,10 @@
 import { EditRegular, DocumentArrowUpRegular, FolderOpenRegular } from '@fluentui/react-icons';
-import { addRoom, roomCandidates } from '@ed/geometry';
+import { addRoom, roomCandidates, resolveFloorRooms } from '@ed/geometry';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore, type Tool } from '../store';
 
-export function ProjectGuide() {
+export function ProjectGuide({ simple }: { simple: boolean }) {
   const { t } = useTranslation();
   const {
     project: p,
@@ -73,7 +73,19 @@ export function ProjectGuide() {
           </button>
         </section>
       )}
-      {tool === 'select' && (
+      {simple &&
+        tool === 'select' &&
+        !candidates.length &&
+        Object.values(p.rooms).some((r) => r.floorId === floorId) && (
+          <section className="start-guide">
+            <h3>{t('setup.next')}</h3>
+            <p>{t('setup.ready')}</p>
+            <button className="primary" onClick={() => draw('device')}>
+              {t('setup.place')}
+            </button>
+          </section>
+        )}
+      {!simple && tool === 'select' && (
         <section className="steps">
           <h3>{t('guide.steps')}</h3>
           {(
@@ -99,7 +111,7 @@ export function ProjectGuide() {
   );
 }
 
-export function Welcome({ onOpen }: { onOpen: () => void }) {
+export function Welcome({ onOpen, wizard }: { onOpen: () => void; wizard: () => void }) {
   const { t } = useTranslation();
   const { project: p, tool, selection, setImportOpen, setTool, setWallDrawing } = useProjectStore();
   if (
@@ -123,8 +135,10 @@ export function Welcome({ onOpen }: { onOpen: () => void }) {
     <section className="start-guide welcome" data-testid="start-guide">
       <span>{t('guide.start')}</span>
       <h2>{t('guide.how')}</h2>
+      <button className="primary" onClick={wizard}>
+        {t('setup.wizard')}
+      </button>
       <button
-        className="primary"
         data-testid="guide-draw"
         onClick={() => {
           setTool('wall');
@@ -141,6 +155,46 @@ export function Welcome({ onOpen }: { onOpen: () => void }) {
       <button onClick={onOpen}>
         <FolderOpenRegular />
         {t('guide.open')}
+      </button>
+    </section>
+  );
+}
+
+export function RoomList() {
+  const { t } = useTranslation();
+  const { project, floorId, selection, select, requestFocus, requestFit } = useProjectStore();
+  const rooms = useMemo(
+    () => (floorId ? resolveFloorRooms(project, floorId).rooms : []),
+    [project, floorId],
+  );
+  if (!rooms.length) return null;
+  return (
+    <section className="room-list">
+      <h3>{t('guide.rooms')}</h3>
+      {rooms.map(({ id, polygon, areaM2 }, index) => (
+        <button
+          key={id}
+          aria-pressed={selection?.kind === 'room' && selection.id === id}
+          onClick={() => {
+            select({ kind: 'room', id });
+            if (polygon) requestFocus(polygon);
+          }}
+        >
+          <span>{project.rooms[id]?.name || t('setup.roomName') + ' ' + (index + 1)}</span>
+          <strong>
+            {areaM2 === null
+              ? '—'
+              : areaM2.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' m²'}
+          </strong>
+        </button>
+      ))}
+      <button
+        onClick={() => {
+          select(null);
+          requestFit();
+        }}
+      >
+        {t('setup.fit')}
       </button>
     </section>
   );

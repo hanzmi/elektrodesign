@@ -10,6 +10,7 @@ import {
   Tooltip,
 } from '@fluentui/react-components';
 import {
+  CursorRegular,
   ArrowRepeatAllRegular,
   ArrowRoutingRegular,
   BatteryChargeRegular,
@@ -441,7 +442,7 @@ const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
   riser: 'electro',
 };
 
-export function Ribbon(props: { file: FileActions }) {
+export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () => void }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<RibbonTab>('home');
   const [labelsOpen, setLabelsOpen] = useState(false);
@@ -459,6 +460,59 @@ export function Ribbon(props: { file: FileActions }) {
   const setMainView = useProjectStore((s) => s.setMainView);
   // pohled Rozvaděč má vlastní ribbon jen s přístroji rozvaděče
   const panelMode = useProjectStore((s) => s.mainView) === 'panel';
+  const setTool = useProjectStore((s) => s.setTool);
+  const setDrawing = useProjectStore((s) => s.setWallDrawing);
+  const select = useProjectStore((s) => s.select);
+  if (props.simple)
+    return (
+      <div className="ribbon basic-tools" data-testid="basic-tools">
+        <div className="ribbon-body">
+          <Big icon={<DocumentAddRegular />} label={t('setup.title')} onClick={props.wizard} />
+          {(['select', 'wall', 'opening', 'room', 'equipment', 'device'] as const).map((id) => (
+            <ToggleButton
+              key={id}
+              appearance="subtle"
+              checked={tool === id}
+              className="ribbon-btn"
+              icon={TOOL_ICONS[id] ?? <CursorRegular />}
+              onClick={() => {
+                select(null);
+                setTool(id);
+                if (id === 'wall') setDrawing(true);
+              }}
+            >
+              {id === 'device'
+                ? t('setup.electro')
+                : id === 'opening'
+                  ? t('setup.openings')
+                  : id === 'select'
+                    ? t('setup.select')
+                    : t('tool.' + id)}
+            </ToggleButton>
+          ))}
+          <Big
+            icon={<DocumentPdfRegular />}
+            label={t('setup.drawing')}
+            onClick={() => setFloorDrawingOpen(true)}
+            disabled={!floorId}
+          />
+          <Big icon={<TableRegular />} label={t('setup.backup')} onClick={props.file.onBom} />
+          <Big icon={<SaveRegular />} label={t('setup.save')} onClick={props.file.onSave} />
+          <FindingsToggle />
+          <HelpToggle />
+        </div>
+        {(tool === 'wall' || tool === 'opening') && (
+          <div className="ribbon-body">
+            <PlanGallery />
+          </div>
+        )}
+        {floorDrawingOpen && (
+          <Suspense fallback={null}>
+            <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
+          </Suspense>
+        )}
+      </div>
+    );
   return (
     <div className="ribbon">
       <div className="ribbon-head">

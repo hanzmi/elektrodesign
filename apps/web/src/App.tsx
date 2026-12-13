@@ -1,3 +1,4 @@
+import { StartProject } from './StartProject';
 import { EquipmentCatalog } from './editor/EquipmentPanel';
 import { type Id, type Point, renameProject } from '@ed/core';
 import {
@@ -38,7 +39,7 @@ import {
 import { bomWorkbook } from './bom-export';
 import { useCatalog } from './catalog';
 import { CatalogPanel } from './editor/CatalogPanel';
-import { ProjectGuide, Welcome } from './editor/ProjectGuide';
+import { ProjectGuide, Welcome, RoomList } from './editor/ProjectGuide';
 import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
 import { BugReport } from './BugReport';
@@ -80,6 +81,29 @@ export function App() {
   } = store;
   const [nameDraft, setNameDraft] = useState(project.name);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [wizard, setWizard] = useState(false);
+  const [simple, setSimple] = useState(() => {
+    try {
+      return localStorage.getItem('ed.simple') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const changeMode = (value: boolean) => {
+    setSimple(value);
+    if (value) store.setMainView('plan');
+    try {
+      localStorage.setItem('ed.simple', value ? '1' : '0');
+    } catch {
+      /* Volba platí pro tuto relaci. */
+    }
+  };
+  const [wizardName, setWizardName] = useState('');
+  const launch = (name = '') => {
+    setWizardName(name);
+    setShowLibrary(false);
+    setWizard(true);
+  };
   const [library, setShowLibrary] = useState(false);
   const [busy, setBusy] = useState(false);
   const switching = useRef(false);
@@ -132,6 +156,10 @@ export function App() {
       active = false;
     };
   }, [replace, fresh, t]);
+
+  useEffect(() => {
+    if (ready && simple) useProjectStore.getState().requestFit();
+  }, [ready, simple, session]);
 
   const storageError = useCallback(
     (error: unknown) => {
@@ -345,7 +373,7 @@ export function App() {
   return (
     <FluentProvider theme={webLightTheme}>
       {/* třída rozvržení jen na vlastním obalu – FluentProvider ji předává i vrstvám tooltipů */}
-      <div className="app">
+      <div className="app" data-simple={simple && mainView === 'plan'}>
         <a className="skip-workspace" href="#project-workspace">
           {t('app.skipWorkspace')}
         </a>
@@ -376,6 +404,9 @@ export function App() {
             {t('buildings.' + saveState)}
           </span>
           <span className="sep" />
+          <button className="buildings-link" onClick={() => changeMode(!simple)}>
+            {t(simple ? 'setup.full' : 'setup.basic')}
+          </button>
           <BugReport />
           <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
             <Button
@@ -408,8 +439,29 @@ export function App() {
           data-testid="open-input"
           onChange={(e) => void onOpen(e)}
         />
+        {wizard && (
+          <StartProject
+            initialName={wizardName || t('project.defaultName')}
+            close={() => setWizard(false)}
+            busy={busy}
+            error={saveError}
+            start={(project, mode, basic) => {
+              void switchTo({ project, assets: {} }).then((ok) => {
+                if (!ok) return;
+                setWizard(false);
+                changeMode(basic);
+                if (mode === 'import') setImportOpen(true);
+                else if (mode === 'draw') {
+                  setTool('wall');
+                  store.setWallDrawing(true);
+                } else if (!basic) store.requestFit();
+              });
+            }}
+          />
+        )}
         {library && (
           <ProjectLibrary
+            wizard={launch}
             current={project}
             busy={busy}
             error={saveError ?? (message?.kind === 'error' ? message.text : null)}
@@ -425,6 +477,8 @@ export function App() {
           />
         )}
         <Ribbon
+          simple={simple && mainView === 'plan'}
+          wizard={() => launch()}
           file={{
             onNew: () => void switchTo({ project: fresh(), assets: {} }),
             onOpen: () => fileInput.current?.click(),
@@ -480,6 +534,8 @@ export function App() {
                 <EquipmentCatalog />
               ) : hasToolCatalog(tool) ? (
                 <ToolCatalog />
+              ) : simple && tool !== 'device' ? (
+                <RoomList />
               ) : (
                 <CatalogPanel />
               )}
@@ -506,7 +562,7 @@ export function App() {
                 />
               )}
               {ready && mainView === 'plan' && !proposalOpen && (
-                <Welcome onOpen={() => fileInput.current?.click()} />
+                <Welcome wizard={() => launch()} onOpen={() => fileInput.current?.click()} />
               )}
             </div>
             {mainView === 'plan' && <FloorTabs />}
@@ -520,7 +576,7 @@ export function App() {
               <ProposalPanel />
             ) : (
               <>
-                {mainView === 'plan' && ready && <ProjectGuide />}
+                {mainView === 'plan' && ready && <ProjectGuide simple={simple} />}
                 <ReviewPanel />
                 {mainView === 'plan' && <ToolOptions />}
                 <PropertiesPanel />

@@ -3472,3 +3472,148 @@ button.linklike.ctl {
   color: #892f11;
   font-weight: 600;
 }
+
+dialog.buildings.setup {
+  width: min(720px, 94vw);
+  padding: 24px;
+  box-sizing: border-box;
+}
+.app .setup form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: white;
+  padding: 16px 0 0;
+  gap: 15px;
+}
+.setup fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.setup legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.setup-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.app dialog.setup .setup-options button {
+  padding: 14px;
+  text-align: left;
+  gap: 12px;
+}
+.app dialog.setup .setup-options button[aria-pressed='true'] {
+  color: #074e9e;
+  border-color: #096dcc;
+  background: #ebf5ff;
+  box-shadow: inset 0 0 0 1px #096dcc;
+}
+.setup-options svg {
+  font-size: 28px;
+  flex-shrink: 0;
+}
+.setup-options small,
+.setup-end small {
+  display: block;
+  color: #465c71;
+  font-weight: 400;
+  font-size: 14px;
+}
+.setup-size,
+.setup-end,
+.setup-mode {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.setup-size {
+  background: #edf5ff;
+  border-radius: 10px;
+  padding: 12px 16px;
+  flex-wrap: wrap;
+}
+.setup .setup-size label {
+  min-width: 135px;
+}
+.setup-size strong {
+  color: #095699;
+}
+.setup .setup-mode input {
+  width: 21px;
+  height: 21px;
+  margin: 0;
+  accent-color: #095cae;
+}
+.setup-end {
+  border-top: 1px solid #d6e0ea;
+  padding-top: 16px;
+  justify-content: space-between;
+}
+.setup-end button {
+  white-space: nowrap;
+}
+.basic-tools .ribbon-body {
+  align-items: center;
+  min-height: 76px;
+  padding: 4px 10px;
+  gap: 6px;
+}
+.basic-tools .ribbon-btn {
+  font-size: 15px;
+  min-width: 76px;
+  justify-content: center;
+}
+@media (max-width: 620px) {
+  .setup-options {
+    grid-template-columns: 1fr;
+  }
+  .setup-end {
+    flex-wrap: wrap;
+  }
+  .app .titlebar button.buildings-link {
+    font-size: 12px;
+    padding: 3px 6px;
+  }
+  .app .titlebar .project-name {
+    min-width: 48px;
+  }
+}
+.app .setup label.setup-mode {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  font-size: 16px;
+  cursor: pointer;
+}
+.app[data-simple='true'] :is(.layer-toggle, .cable-legend, .sidebar.right > .meta) {
+  display: none;
+}
+.app .room-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.room-list h3 {
+  margin: 4px 0;
+}
+.app .room-list button:not([class*='fui-']) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  text-align: left;
+  color: #164e80;
+  border-radius: 8px;
+}
+.room-list span {
+  overflow-wrap: anywhere;
+}
+.room-list strong {
+  white-space: nowrap;
+  font-size: 14px;
+}
