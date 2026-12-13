@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
@@ -57,6 +57,15 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const move = (v: number) => setPosition(Math.max(0, Math.min(length, reverse ? length - v : v)));
   const dispatch = useProjectStore((s) => s.dispatch);
   const { frames, wires } = sectionContents(view, lines, x);
+  const sectionId = useId();
+  const [detail, setDetail] = useState(true);
+  const [focusId, setFocusId] = useState('');
+  const focus = (id: string, v: number) => {
+    setFocusId(id);
+    move(v);
+    setDetail(true);
+  };
+  const active = frames.find((f) => f.id === focusId) ?? frames[0];
   const gaps = sectionGaps(view, x);
   const unit = Math.max(length / 630, h / 320, d / 110);
   const scale = 1 / unit;
@@ -90,137 +99,176 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
       <p>
         {t(`elevation.${side}`)} · {t('elevation.axis')} {Math.round(length)} mm
       </p>
-      <svg
-        role="img"
-        aria-label={t('elevation.title')}
-        viewBox={`-64 -34 ${width + Math.max(depth, 110) + 110} ${height + 76}`}
-        width="100%"
-        style={{ maxHeight: '46vh' }}
-      >
-        <g stroke="#415970" fill="#e2ebf0">
-          <rect width={width} height={height} />
-          {openings.map((o) => (
-            <rect
-              key={o.id}
-              x={(o.x - o.widthMm / 2) * scale}
-              y={(h - o.sillMm - o.heightMm) * scale}
-              width={o.widthMm * scale}
-              height={o.heightMm * scale}
-              fill="white"
-            />
-          ))}
-        </g>
-        <path
-          d={`M${x * scale} -12 v${height + 24}`}
-          stroke="#c24b13"
-          strokeWidth="2"
-          strokeDasharray="7 4"
-        />
-        {lines.map((l, i) => (
-          <line
-            key={i}
-            data-testid={l.planned ? 'planned-entry' : 'routed-entry'}
-            x1={l.x * scale}
-            x2={l.x2 * scale}
-            y1={(h - l.z) * scale}
-            y2={(h - l.z2) * scale}
-            stroke="#007864"
-            strokeWidth="3"
-            strokeDasharray={l.planned ? '6 4' : undefined}
-          />
-        ))}
-        {devices.map(
-          (o) =>
-            o.heightMm !== null && (
-              <circle
-                key={o.id}
-                cx={o.x * scale}
-                cy={(h - o.heightMm) * scale}
-                r={(o.diameter * scale) / 2}
-                fill="#006592"
-                stroke="white"
-              />
-            ),
-        )}
-        <g fill="#203f54" fontSize="16" textAnchor="middle">
-          <text x={-34} y={height / 2}>
-            {h}
-          </text>
-          <text x={width / 2} y={height + 32}>
-            {Math.round(length)} mm
-          </text>
-          <g transform={`translate(${width + 100},0)`}>
-            <text y="-14">{t('elevation.cut')}</text>
-            <rect x={-depth / 2} width={depth} height={height} fill="#415970" />
-            {gaps.map((o) => (
+      <div className="elev-views">
+        <svg
+          className="elev-main"
+          role="img"
+          aria-label={t('elevation.title')}
+          viewBox={`-64 -34 ${width + Math.max(depth, 110) + 110} ${height + 76}`}
+          width="100%"
+          style={{ maxHeight: '46vh' }}
+        >
+          <g stroke="#415970" fill="#e2ebf0">
+            <rect width={width} height={height} />
+            {openings.map((o) => (
               <rect
                 key={o.id}
-                x={-depth / 2}
+                x={(o.x - o.widthMm / 2) * scale}
                 y={(h - o.sillMm - o.heightMm) * scale}
-                width={depth}
+                width={o.widthMm * scale}
                 height={o.heightMm * scale}
                 fill="white"
               />
             ))}
-            <g transform={`translate(${-depth / 2},0)`}>
-              {wires.map((l, i) =>
-                l.cross ? (
-                  <circle
-                    key={i}
-                    cx={wireX}
-                    cy={(h - l.z) * scale}
-                    r={Math.min(2, wireX)}
-                    fill="#61f7cc"
-                    stroke="#154436"
-                  />
-                ) : (
-                  <line
-                    data-testid="cut-wire"
-                    key={i}
-                    x1={wireX}
-                    x2={wireX}
-                    y1={(h - l.z) * scale}
-                    y2={(h - l.z2) * scale}
-                    stroke="#61f7cc"
-                    strokeWidth={Math.min(2, wireX)}
-                    strokeDasharray={l.planned ? '6 4' : undefined}
-                  />
-                ),
-              )}
-              {frames.map((f) => (
-                <g key={f.id} transform={`translate(0,${(h - f.z) * scale})`}>
-                  <rect
-                    data-testid="cut-box"
-                    x={0}
-                    y={(-f.chord * scale) / 2}
-                    height={f.chord * scale}
-                    width={f.depth * scale}
-                    fill={f.depth > d ? '#ff8b79' : '#ffce70'}
-                  />
-                  <rect
-                    x={-10 * scale}
-                    y={-41 * scale}
-                    width={10 * scale}
-                    height={82 * scale}
-                    fill="#087eb0"
-                  />
-                </g>
-              ))}
-            </g>
-            <text y={height + 32}>{d} mm</text>
           </g>
-        </g>
-        <rect
-          width={width}
-          height={height}
-          fill="transparent"
-          cursor="crosshair"
-          onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            move(((e.clientX - box.left) * length) / box.width);
-          }}
-        />
-      </svg>
+          <path
+            d={`M${x * scale} -12 v${height + 24}`}
+            stroke="#c24b13"
+            strokeWidth="2"
+            strokeDasharray="7 4"
+          />
+          {lines.map((l, i) => (
+            <line
+              key={i}
+              data-testid={l.planned ? 'planned-entry' : 'routed-entry'}
+              x1={l.x * scale}
+              x2={l.x2 * scale}
+              y1={(h - l.z) * scale}
+              y2={(h - l.z2) * scale}
+              stroke="#007864"
+              strokeWidth="3"
+              strokeDasharray={l.planned ? '6 4' : undefined}
+            />
+          ))}
+          {devices.map(
+            (o) =>
+              o.heightMm !== null && (
+                <circle
+                  key={o.id}
+                  cx={o.x * scale}
+                  cy={(h - o.heightMm) * scale}
+                  r={(o.diameter * scale) / 2}
+                  fill="#006592"
+                  stroke="white"
+                />
+              ),
+          )}
+          <g fill="#203f54" fontSize="16" textAnchor="middle">
+            <text x={-34} y={height / 2}>
+              {h}
+            </text>
+            <text x={width / 2} y={height + 32}>
+              {Math.round(length)} mm
+            </text>
+            <g transform={`translate(${width + 100},0)`}>
+              <text y="-14">{t('elevation.cut')}</text>
+              <g id={sectionId}>
+                <rect x={-depth / 2} width={depth} height={height} fill="#415970" />
+                {gaps.map((o) => (
+                  <rect
+                    key={o.id}
+                    x={-depth / 2}
+                    y={(h - o.sillMm - o.heightMm) * scale}
+                    width={depth}
+                    height={o.heightMm * scale}
+                    fill="white"
+                  />
+                ))}
+                <g transform={`translate(${-depth / 2},0)`}>
+                  {wires.map((l, i) =>
+                    l.cross ? (
+                      <circle
+                        key={i}
+                        cx={wireX}
+                        cy={(h - l.z) * scale}
+                        r={Math.min(2, wireX)}
+                        fill="#61f7cc"
+                        stroke="#154436"
+                      />
+                    ) : (
+                      <line
+                        data-testid="cut-wire"
+                        vectorEffect="non-scaling-stroke"
+                        key={i}
+                        x1={wireX}
+                        x2={wireX}
+                        y1={(h - l.z) * scale}
+                        y2={(h - l.z2) * scale}
+                        stroke="#61f7cc"
+                        strokeWidth={Math.min(2, wireX)}
+                        strokeDasharray={l.planned ? '6 4' : undefined}
+                      />
+                    ),
+                  )}
+                  {frames.map((f) => (
+                    <g key={f.id} transform={`translate(0,${(h - f.z) * scale})`}>
+                      <rect
+                        data-testid="cut-box"
+                        x={0}
+                        y={(-f.chord * scale) / 2}
+                        height={f.chord * scale}
+                        width={f.depth * scale}
+                        fill={f.depth > d ? '#ff8b79' : '#ffce70'}
+                      />
+                      <rect
+                        x={-10 * scale}
+                        y={-41 * scale}
+                        width={10 * scale}
+                        height={82 * scale}
+                        fill="#087eb0"
+                      />
+                    </g>
+                  ))}
+                </g>
+              </g>
+              <text y={height + 32}>{d} mm</text>
+            </g>
+          </g>
+          <rect
+            width={width}
+            height={height}
+            fill="transparent"
+            cursor="crosshair"
+            onClick={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              move(((e.clientX - box.left) * length) / box.width);
+            }}
+          />
+        </svg>
+        {active && detail && (
+          <aside className="cut-detail">
+            <strong>
+              {t('recess.detail')} · {Math.round(x)} mm
+            </strong>
+            <svg
+              role="img"
+              aria-label={t('recess.detail')}
+              viewBox={`${(-d / 2 - 24) * scale} ${(h - active.z - 105) * scale} ${(Math.max(d, active.depth) + 48) * scale} ${210 * scale}`}
+            >
+              <use href={`#${sectionId}`} />
+            </svg>
+            <b>
+              Ø {active.diameter} × {active.depth} mm{' '}
+              {project.devices[active.id]?.frameDepthMm == null && `(${t('recess.estimate')})`}
+            </b>
+            <div>
+              {t('recess.axis')} · {active.z} mm
+            </div>
+            <div>
+              {t(active.depth > d ? 'recess.over' : 'recess.behind')} ·{' '}
+              {Number(Math.abs(d - active.depth).toFixed(2))} mm
+            </div>
+            {Math.abs(active.x - x) > 0.01 && (
+              <button onClick={() => focus(active.id, active.x)}>{t('recess.center')}</button>
+            )}
+          </aside>
+        )}
+      </div>
+      {active && (
+        <button className="cut-toggle" onClick={() => setDetail(!detail)}>
+          {t(detail ? 'recess.hide' : 'recess.show')}
+        </button>
+      )}
       <label>
         {t('elevation.position')} <b>{Math.round(x)} mm</b> ·{' '}
         {gaps.map((o) => t(`openingKind.${o.kind}`)).join(', ') || t('elevation.solid')}
@@ -254,7 +302,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
               {rows.map((row) => (
                 <tr key={row.id} className={frames.some((f) => f.id === row.id) ? 'in-cut' : ''}>
                   <td>
-                    <button onClick={() => move(row.x)}>{row.name}</button>
+                    <button onClick={() => focus(row.id, row.x)}>{row.name}</button>
                   </td>
                   <td>{Math.round(row.x)} mm</td>
                   <td>{row.size}</td>
@@ -271,7 +319,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                             aria-label={t('recess.title')}
                             key={project.devices[row.id]?.frameDepthMm ?? 'default'}
                             defaultValue={project.devices[row.id]?.frameDepthMm ?? 45}
-                            onFocus={() => move(row.x)}
+                            onFocus={() => focus(row.id, row.x)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') e.currentTarget.blur();
                             }}

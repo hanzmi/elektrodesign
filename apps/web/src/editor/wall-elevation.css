@@ -93,3 +93,44 @@ dialog.elevation input.recess {
 .elevation tr.in-cut {
   background: #e8f6f4;
 }
+.elev-views {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.elev-main {
+  min-width: 0;
+  flex: 1;
+}
+.cut-detail {
+  flex: 0 0 25%;
+  background: #eef5f8;
+  border: 1px solid #d5e4ec;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.cut-detail svg {
+  display: block;
+  width: 100%;
+  height: clamp(132px, 22vh, 224px);
+  margin: 8px 0;
+  overflow: hidden;
+}
+dialog.elevation .cut-toggle {
+  float: right;
+  min-height: 26px;
+  padding: 2px 9px;
+}
+@media (max-width: 760px) {
+  .elev-views {
+    display: block;
+  }
+  .cut-detail {
+    margin: 8px 0;
+  }
+  .cut-detail svg {
+    height: 150px;
+  }
+}

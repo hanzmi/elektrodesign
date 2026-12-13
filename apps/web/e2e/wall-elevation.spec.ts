@@ -51,6 +51,17 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   await depth.fill('66');
   await depth.press('Enter');
   await expect(box).not.toHaveAttribute('width', before!);
+  const detail = dialog.getByRole('img', { name: 'Detail řezu' });
+  await expect(detail).toBeVisible();
+  await expect(dialog).toContainText('Zbývá za krabicí · 134 mm');
+  const enlarged = await detail
+    .locator('use')
+    .evaluate((el) => (el as SVGGraphicsElement).getScreenCTM()?.a);
+  const original = await box.evaluate((el) => (el as SVGGraphicsElement).getScreenCTM()?.a);
+  expect(enlarged!).toBeGreaterThan(original!);
+  await dialog.getByText('Skrýt detail').click();
+  await expect(detail).toBeHidden();
+  await dialog.getByText('Zobrazit detail').click();
   const bounds = await box.boundingBox();
   expect(bounds!.width / bounds!.height).toBeCloseTo(66 / 73, 2);
   await expect(dialog.getByTestId('cut-wire')).toHaveAttribute('y2', '0');

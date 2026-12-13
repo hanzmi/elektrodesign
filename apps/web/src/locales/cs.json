@@ -1,5 +1,12 @@
 {
   "recess": {
+    "detail": "Detail řezu",
+    "axis": "Výška osy",
+    "behind": "Zbývá za krabicí",
+    "over": "Přesah",
+    "center": "Řez středem",
+    "hide": "Skrýt detail",
+    "show": "Zobrazit detail",
     "title": "Hloubka krabice (mm)",
     "estimate": "odhad",
     "note": "Hloubka se měří od povrchu zdi k zadní straně krabice. Řez má v obou osách stejné měřítko. Počítá s průměrem krabice 73 mm. Rozměry čela a poloha vodiče jsou schematické.",
