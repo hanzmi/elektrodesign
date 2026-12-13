@@ -5,14 +5,18 @@ import { type CableFinding, type RoutedCable, type RoutingOptions, routeAll } fr
 
 /** Řádek kabelové tabulky (SPEC Výstupy: ID kabelu, typ, od–do, obvod, délka, trasa). */
 export interface CableRow {
-  /** ID kabelu: označení prvku v obvodu (RP/FA1.2), u sběrnice fyzická adresa (KNX 1.1.2). */
+  /**
+   * ID kabelu: označení prvku v obvodu (RP/FA1.2), u sběrnice fyzická adresa (KNX 1.1.2), u
+   * slaboproudu port v racku (DR1/P1.07, DR1/TV1.02).
+   */
   id: string;
   deviceId: Id;
   kind: CableKind;
+  port: number;
   cableType: string | null;
   from: string;
   to: string;
-  /** Obvod (RP/FA1) nebo linie (1.1). */
+  /** Obvod (RP/FA1), linie (1.1), u slaboproudu rack (DR1). */
   circuit: string;
   /** Celková délka zaokrouhlená na mm; null = bez trasy. */
   lengthMm: number | null;
@@ -52,6 +56,8 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
     if (!d) return '?';
     const panel = Object.values(p.panels).find((x) => x.deviceId === id);
     if (panel) return panel.label;
+    const rack = Object.values(p.racks).find((x) => x.deviceId === id);
+    if (rack) return rack.label;
     return labels.get(id) ?? (d.label || opts.itemOf(d.catalogCode)?.name || '?');
   };
   const physical = new Map<Id, string>();
@@ -67,6 +73,14 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       const t = traceToPanel(p, c.deviceId).terminal;
       circuit = t ? terminalLabel(p, t) : '–';
       id = labels.get(c.deviceId) ?? name(c.deviceId);
+    } else if (c.kind === 'data' || c.kind === 'coax') {
+      const l = Object.values(p.portLinks).find(
+        (x) => x.deviceId === c.deviceId && x.kind === c.kind && x.port === c.port,
+      );
+      const rd = l ? p.rackDevices[l.rackDeviceId] : undefined;
+      const rack = rd ? p.racks[rd.rackId] : undefined;
+      circuit = rack?.label ?? '–';
+      id = rd && l ? `${rack!.label}/${rd.label}.${String(l.rackPort + 1).padStart(2, '0')}` : '?';
     } else {
       const line = c.lineId ? p.busLines[c.lineId] : undefined;
       circuit = line ? `${line.area}.${line.line}` : '–';
@@ -82,12 +96,13 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       if (r && routes.at(-1) !== r) routes.push(r);
     }
     const entity = Object.values(p.cables).find(
-      (x) => x.deviceId === c.deviceId && x.kind === c.kind,
+      (x) => x.deviceId === c.deviceId && x.kind === c.kind && x.port === c.port,
     );
     return {
       id,
       deviceId: c.deviceId,
       kind: c.kind,
+      port: c.port,
       cableType: c.cableType,
       from: name(c.deviceId),
       to: name(c.toDeviceId),

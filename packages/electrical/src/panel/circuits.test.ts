@@ -102,6 +102,7 @@ const cable = (
   id: '',
   deviceId,
   kind: 'power',
+  port: 0,
   cableType,
   from: '',
   to: '',

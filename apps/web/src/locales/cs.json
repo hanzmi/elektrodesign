@@ -1269,7 +1269,9 @@
       "outsideHorizontalZone": "Vodorovná drážka mimo horní a dolní pás projektu. Ověřte další povolené zóny.",
       "outsideZone": "Svislý úsek mimo instalační zónu.",
       "typeUnknown": "Typ kabelu není zadaný.",
-      "overfull": "Trasa je přeplněná – vede jí víc kabelů, než je její kapacita."
+      "overfull": "Trasa je přeplněná – vede jí víc kabelů, než je její kapacita.",
+      "separationMissing": "Slaboproud vede společnou trasou se silovými kabely bez zadaného oddělení (trubka / chránička, přepážka nebo odstup).",
+      "permanentLinkTooLong": "Datový kabel je delší než zadaná délka trvalého spojení."
     },
     "via": "Vedení přes trasy",
     "viaAuto": "automaticky (nejvýhodnější cesta)",
