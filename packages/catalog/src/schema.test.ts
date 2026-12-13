@@ -165,3 +165,60 @@ describe('C2: import CSV', () => {
     expect(r.errors).toEqual([{ line: 4, column: 'tp1', message: 'Typ TP1 je 64 nebo 256.' }]);
   });
 });
+
+describe('slaboproud v katalogu (v2 S1)', () => {
+  it('výchozí katalog CZ má položky všech kategorií slaboproudu bez silového portu', () => {
+    const lv = [
+      'dataOutlet',
+      'tvOutlet',
+      'wifiAp',
+      'camera',
+      'ezsDetector',
+      'ezsContact',
+      'ezsKeypad',
+      'ezsSiren',
+    ] as const;
+    for (const c of lv) {
+      const items = DEFAULT_CATALOG_CZ.items.filter((i) => i.category === c);
+      expect(items.length, c).toBeGreaterThan(0);
+      for (const i of items) {
+        expect(
+          i.ports.some((p) => p.type === 'power'),
+          i.code,
+        ).toBe(false);
+        expect(i.electrical, i.code).toBeNull();
+        expect(i.lowVoltage, i.code).not.toBeNull();
+      }
+    }
+    const dz2 = DEFAULT_CATALOG_CZ.items.find((i) => i.code === 'GEN-DZ-2')!;
+    expect(dz2.ports.filter((p) => p.type === 'data')).toHaveLength(2);
+    expect(dz2.lowVoltage).toMatchObject({ dataPorts: 2, poeW: null });
+  });
+
+  it('import CSV: české kategorie a sloupce slaboproudu vytvoří porty', () => {
+    const r = importCatalogCsv(
+      'kód;kategorie;název;montáž;RJ45;koax;PoE;sběrnice EZS\n' +
+        'D2;datová zásuvka;Datová 2×;stěna;2;;;\n' +
+        'TV;TV zásuvka;TV;stěna;;1;;\n' +
+        'K1;kamera;Kamera;stěna;1;;"6,5";\n' +
+        'P1;pohybové čidlo EZS;PIR;stěna;;;;ano',
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.items.map((i) => i.category)).toEqual([
+      'dataOutlet',
+      'tvOutlet',
+      'camera',
+      'ezsDetector',
+    ]);
+    expect(r.items[0]!.ports.map((p) => p.type)).toEqual(['data', 'data']);
+    expect(r.items[1]!.ports.map((p) => p.type)).toEqual(['coax']);
+    expect(r.items[2]!.lowVoltage).toEqual({
+      dataPorts: 1,
+      coaxPorts: null,
+      poeW: 6.5,
+      ezsBus: null,
+    });
+    expect(r.items[3]!.ports.map((p) => p.type)).toEqual(['alarm']);
+    expect(r.items[3]!.lowVoltage?.ezsBus).toBe(true);
+  });
+});

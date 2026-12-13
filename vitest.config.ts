@@ -28,6 +28,7 @@ export default defineConfig({
         'packages/core/src/**': threshold80,
         'packages/geometry/src/**': threshold80,
         'packages/electrical/src/**': threshold80,
+        'packages/lowvoltage/src/**': threshold80,
         'packages/rules/src/**': threshold80,
       },
     },

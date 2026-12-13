@@ -1,3 +1,4 @@
+import type { DisciplineId } from '@ed/lowvoltage';
 import type { EquipmentClipboard } from '@ed/geometry';
 import {
   type CableKind,
@@ -17,7 +18,7 @@ import {
   execute,
 } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
-import type { Proposal } from '@ed/electrical';
+import type { Proposal, SocketSlot } from '@ed/electrical';
 import { create } from 'zustand';
 
 export const ids = createUlidGenerator();
@@ -43,6 +44,7 @@ export type Selection =
         | 'wall'
         | 'opening'
         | 'room'
+        | 'zone'
         | 'wallNode'
         | 'device'
         | 'assembly'
@@ -74,6 +76,8 @@ export interface ToolSettings {
   /** Vrstvy tras a instalačních zón. */
   showRoutes: boolean;
   showZones: boolean;
+  /** Filtr profese v půdorysu (v2 S1 Q61); jiná profese je ztlumená. */
+  discipline: 'all' | DisciplineId;
   /** Cílové podlaží nástroje Stoupačka; null = další podlaží (nad, jinak pod). */
   riserFloorId: Id | null;
   /** Nástroj Trasa: prodloužit existující trasu; null = nová trasa (T1, T2…). */
@@ -92,6 +96,8 @@ export type Pick = { mode: 'connect' | 'control'; deviceId: Id } | null;
  * Zustand drží jen stav UI (nástroj, výběr, podlaží) a podklady (bajty souborů).
  */
 interface ProjectStore {
+  socketPreview: SocketSlot[];
+  dragSocket: ((index: number, offset: number, length: number, exact?: boolean) => number) | null;
   history: History;
   project: Project;
   canUndo: boolean;
@@ -176,7 +182,7 @@ interface ProjectStore {
   setImportOpen: (open: boolean) => void;
 }
 
-export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel';
+export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel' | 'rack';
 export type PanelSub = 'front' | 'schema' | 'circuits' | '3d';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {
@@ -199,6 +205,7 @@ function selectionCollection(kind: NonNullable<Selection>['kind']) {
       wall: 'walls',
       opening: 'openings',
       room: 'rooms',
+      zone: 'protectionZones',
       wallNode: 'wallNodes',
       device: 'devices',
       assembly: 'assemblies',
@@ -240,6 +247,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
   };
   return {
     history,
+    socketPreview: [],
+    dragSocket: null,
     ...snapshot(history, null, null),
     assets: {},
     tool: 'select',
@@ -267,6 +276,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       routeZMm: null,
       showRoutes: true,
       showZones: false,
+      discipline: 'all',
       riserFloorId: null,
       routeTargetId: null,
     },

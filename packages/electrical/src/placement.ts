@@ -2,13 +2,34 @@ import { type Catalog, type CatalogItem, framePitchMm } from '@ed/catalog';
 import type { RulesProfile } from '@ed/rules';
 import { wallZoneBands } from './routing/zones';
 import type { AnchorPlacement, DeviceMounting, Id, Point, Project } from '@ed/core';
-import { snapToOpening, snapToWallFace } from '@ed/geometry';
+import { WINDOW_OR_DOOR, snapToOpening, snapToWallFace } from '@ed/geometry';
 
 /** Kategorie, které se vážou na okno (C6). */
 export const WINDOW_BOUND_CATEGORIES: readonly CatalogItem['category'][] = [
   'windowContact',
   'blind',
+  'ezsContact',
 ];
+
+/**
+ * Kategorie bez vlastní výchozí výšky v nastavení projektu převezmou výšku příbuzné kategorie
+ * (v2 S1 Q64): datová a TV zásuvka jako zásuvka, klávesnice EZS jako spínač.
+ */
+const HEIGHT_FALLBACK: Partial<Record<CatalogItem['category'], CatalogItem['category']>> = {
+  dataOutlet: 'socket',
+  tvOutlet: 'socket',
+  ezsKeypad: 'switch',
+};
+
+/** Výchozí výška kategorie z nastavení projektu (s příbuznou kategorií); chybí-li, null. */
+export function categoryHeightMm(
+  project: Pick<Project, 'placementDefaults'>,
+  category: CatalogItem['category'],
+): number | null {
+  const h = project.placementDefaults.heightsMm;
+  const fb = HEIGHT_FALLBACK[category];
+  return h[category] ?? (fb ? h[fb] : null) ?? null;
+}
 
 export type PlacementProposal =
   | { ok: true; placement: AnchorPlacement; mounting: DeviceMounting; heightMm: number | null }
@@ -24,7 +45,7 @@ export function defaultHeightMm(
   item: Pick<CatalogItem, 'category' | 'defaultHeightMm' | 'mounting'>,
 ): number | null {
   if (item.mounting !== 'wall') return null;
-  return item.defaultHeightMm ?? project.placementDefaults.heightsMm[item.category] ?? null;
+  return item.defaultHeightMm ?? categoryHeightMm(project, item.category);
 }
 
 /**
@@ -49,16 +70,20 @@ export function proposeDevicePlacement(
     };
   }
   if (WINDOW_BOUND_CATEGORIES.includes(item.category)) {
-    const w = snapToOpening(project, floorId, at, toleranceMm);
+    const ezs = item.category === 'ezsContact';
+    const w = ezs
+      ? snapToOpening(project, floorId, at, toleranceMm, WINDOW_OR_DOOR)
+      : snapToOpening(project, floorId, at, toleranceMm);
     if (w) {
       const o = project.openings[w.openingId]!;
       return {
         ok: true,
         placement: { kind: 'opening', openingId: w.openingId, alongMm: w.alongMm, side: w.side },
         mounting: 'wall',
-        // motor žaluzie nad oknem (geometrie okna, ne pravidlo); kontakt podle nastavení
+        // motor žaluzie a kontakt EZS na horní hraně otvoru (geometrie, ne pravidlo); okenní
+        // kontakt KNX podle nastavení
         heightMm:
-          item.category === 'blind' ? o.sillMm + o.heightMm : defaultHeightMm(project, item),
+          item.category === 'blind' || ezs ? o.sillMm + o.heightMm : defaultHeightMm(project, item),
       };
     }
   }
@@ -93,6 +118,8 @@ export function proposeDevicePlacement(
 /** Kategorie, které se dávají do vícenásobných rámečků (zásuvky, vypínače, KNX na stěnu). */
 export const FRAME_CATEGORIES: readonly CatalogItem['category'][] = [
   'socket',
+  'dataOutlet',
+  'tvOutlet',
   'switch',
   'knxPushbutton',
   'knxSensor',

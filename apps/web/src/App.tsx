@@ -3,6 +3,7 @@ import { type Id, type Point, renameProject } from '@ed/core';
 import {
   removeDevice,
   removeEquipment,
+  removeProtection,
   removeOpening,
   removeRoom,
   removeRouteEdge,
@@ -44,7 +45,7 @@ import { Ribbon } from './Ribbon';
 import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
 import { ProposalPanel } from './editor/ProposalPanel';
-import { CablesView, KnxView, PanelView, Topology } from './editor/SecondaryView';
+import { CablesView, KnxView, PanelView, RackView, Topology } from './editor/SecondaryView';
 import { FindingsPanel } from './editor/FindingsPanel';
 import { HelpPanel } from './editor/HelpPanel';
 import { XLSX_MIME, downloadBytes, projectFileName } from './file';
@@ -186,6 +187,7 @@ export function App() {
         run(() => {
           if (selection.kind === 'device') dispatch(removeDevice({ id }));
           if (selection.kind === 'assembly') dispatch(splitAssembly({ id }));
+          if (selection.kind === 'zone') dispatch(removeProtection({ id }));
           if (selection.kind === 'wall') dispatch(removeWall({ id }));
           if (selection.kind === 'opening') dispatch(removeOpening({ id }));
           if (selection.kind === 'room') dispatch(removeRoom({ id }));
@@ -365,6 +367,7 @@ export function App() {
             {mainView === 'knx' && <KnxView />}
             {mainView === 'cables' && <CablesView />}
             {mainView === 'panel' && <PanelView />}
+            {mainView === 'rack' && <RackView />}
             <FindingsPanel />
             <HelpPanel />
 

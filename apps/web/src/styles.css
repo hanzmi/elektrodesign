@@ -2997,6 +2997,102 @@ button.linklike.ctl {
 .app .equipment-tools button:hover:not(:disabled) {
   background: #e5f3ff;
 }
+.socket-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid #bdd1e3;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.socket-row legend {
+  font-weight: 600;
+}
+.socket-row input[type='number'] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 5px;
+  border: 1px solid #9aafbf;
+  border-radius: 5px;
+}
+.socket-row p {
+  margin: 0;
+  color: #087560;
+}
+.socket-row p[role='alert'] {
+  color: #a4262c;
+}
+.socket-row button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.socket-dims,
+.socket-dims svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.socket-dims :is(button, input, span) {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: white;
+  color: #076053;
+  border: 1px solid #91c6be;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font: 600 11px/16px sans-serif;
+  pointer-events: auto;
+  z-index: 1;
+}
+.socket-dims button {
+  text-decoration: underline;
+  cursor: pointer;
+}
+.socket-dims button:hover {
+  background: #d6fff5;
+}
+.socket-dims input {
+  width: 72px;
+  text-align: center;
+  z-index: 3;
+}
+.socket-dims input[aria-invalid='true'],
+.socket-dims span {
+  color: #a4262c;
+  border-color: #a4262c;
+  z-index: 4;
+}
+.socket-dims .dimension-choice {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: white;
+  border: 1px solid #91c6be;
+  border-radius: 7px;
+  box-shadow: 0 2px 6px #16355a22;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: auto;
+  z-index: 7;
+}
+.socket-dims .dimension-choice button {
+  position: static;
+  transform: none;
+  text-decoration: none;
+}
+.socket-dims .dimension-choice button[aria-pressed='true'] {
+  background: #087560;
+  color: white;
+}
 
 /* výkres podlaží (M8b) */
 .floor-drawing-dialog {
@@ -3081,4 +3177,124 @@ button.linklike.ctl {
 }
 .panel-3d-list button.active {
   outline: 2px solid #2563eb;
+}
+
+/* pohled Rack (v2 S2): čelní pohled 19″ */
+.rack-body {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin: 0.5rem 0;
+}
+.rack-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.rack-front .rack-frame {
+  fill: #2b2f36;
+  stroke: #1b1d21;
+}
+.rack-front .rack-grid {
+  stroke: #3d434c;
+}
+.rack-front .rack-u {
+  font-size: 10px;
+  fill: var(--colorNeutralForeground3, #667085);
+}
+.rack-front .rack-dev rect:first-child {
+  fill: #d0d5dd;
+  stroke: #98a2b3;
+  cursor: pointer;
+}
+.rack-front .rack-dev-switch rect:first-child {
+  fill: #b2ddff;
+}
+.rack-front .rack-dev-tvSplitter rect:first-child {
+  fill: #fedf89;
+}
+.rack-front .rack-dev.selected rect:first-child {
+  stroke: var(--colorBrandStroke1, #0f6cbd);
+  stroke-width: 2;
+}
+.rack-front .rack-dev-label {
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.rack-front .rack-port {
+  fill: #fff;
+  stroke: #667085;
+  pointer-events: none;
+}
+.rack-front .rack-port.used {
+  fill: #12b76a;
+}
+.rack-floors {
+  border: none;
+  padding: 0;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.rack-cable-type {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+.rack-device-props {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-width: 14rem;
+}
+.rack-ports caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.25rem 0;
+}
+.rack-view .knx-line-fields label {
+  max-width: none;
+}
+.rack-cable-type input {
+  width: 11rem;
+}
+.group-feedback {
+  pointer-events: none;
+  background: #087560;
+  font-weight: 600;
+  box-shadow: 0 2px 8px #16355a30;
+}
+.group-feedback[data-blocked='true'] {
+  background: #a4262c;
+}
+.nudge-step {
+  position: absolute;
+  bottom: 2.8rem;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 2px 6px #16355a1c;
+  padding: 4px;
+  font-size: 12px;
+}
+.nudge-step strong {
+  padding: 0 6px;
+  color: #344054;
+}
+.nudge-step button {
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: none;
+  background: #f2f4f7;
+  color: #344054;
+  cursor: pointer;
+}
+.nudge-step button[aria-pressed='true'] {
+  background: #175cd3;
+  color: white;
 }

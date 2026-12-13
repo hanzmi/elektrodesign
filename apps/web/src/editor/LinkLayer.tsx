@@ -50,6 +50,8 @@ export function LinkLayer(props: {
   /** Nástroj Výběr (M4b): vodič jde vybrat kliknutím a zalomit kuličkami. */
   selectable?: boolean | undefined;
   selectedCable?: { deviceId: Id; kind: RoutedCable['kind'] } | null | undefined;
+  bendIndex?: number | undefined;
+  onPointClick?: ((index: number) => void) | undefined;
   onSelectCable?: ((deviceId: Id, kind: RoutedCable['kind']) => void) | undefined;
   /** Nové body zalomení vybraného vodiče (vnitřní body jeho čáry v tomto podlaží). */
   onBend?: ((c: RoutedCable, bends: Point[]) => void) | undefined;
@@ -135,7 +137,7 @@ export function LinkLayer(props: {
       if (!a || !b) continue;
       const isHot = hot.has(c.deviceId);
       const isNew = props.preview?.devices.has(c.deviceId) ?? false;
-      const cable = props.cables?.get(`${c.deviceId}#power`);
+      const cable = props.cables?.get(`${c.deviceId}#power#0`);
       const runs = isNew ? null : cablePoints(cable);
       if (runs) {
         runs.forEach((pts, i) =>
@@ -227,7 +229,7 @@ export function LinkLayer(props: {
   const r = Math.max(px(4), S * 0.12);
   // kuličky vybraného vodiče: jen když celá jeho čára leží v tomto podlaží
   let handles: React.ReactNode = null;
-  const sc = selCable ? props.cables?.get(`${selCable.deviceId}#${selCable.kind}`) : undefined;
+  const sc = selCable ? props.cables?.get(`${selCable.deviceId}#${selCable.kind}#0`) : undefined;
   const scLocked =
     sc !== undefined &&
     Object.values(p.cables).some(
@@ -253,6 +255,8 @@ export function LinkLayer(props: {
           color={HIGHLIGHT}
           snap={props.snap ?? (() => null)}
           name="cable-bend"
+          activeIndex={props.bendIndex}
+          onPointClick={props.onPointClick}
           onClick={() => props.onSelectCable?.(sc.deviceId, sc.kind)}
           magnet={px(10)}
           onSplit={(i, at) => onBend(sc, [...inner.slice(0, i), at, ...inner.slice(i)])}

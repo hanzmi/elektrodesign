@@ -132,6 +132,15 @@ const CATEGORY_ORDER: Record<CatalogItem['category'], number> = {
   knxSensor: 8,
   panel: 9,
   other: 10,
+  dataOutlet: 11,
+  tvOutlet: 12,
+  wifiAp: 13,
+  camera: 14,
+  ezsDetector: 15,
+  ezsContact: 16,
+  ezsKeypad: 17,
+  ezsSiren: 18,
+  rack: 19,
 };
 
 /**

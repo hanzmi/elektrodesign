@@ -1,3 +1,7 @@
+import { disciplineOf } from '@ed/lowvoltage';
+import { arrows, nudge } from './nudge';
+import { transferDevices } from './deviceTransfer';
+import { SocketDimensions } from './SocketDimensions';
 import { EquipmentTools } from './EquipmentTools';
 import { Clearances, EquipmentHandles, alignEdges } from './EquipmentHandles';
 import type { Equipment } from '@ed/core';
@@ -61,6 +65,7 @@ import {
   STANDARD_OPENING_WIDTHS_MM,
   resolveFloorRooms,
   resolvePlacement,
+  rotate,
   resizeFaceSpan,
   type SpanSide,
   roomAt,
@@ -98,6 +103,8 @@ import {
   frameJoinRule,
   labelTarget,
   proposeDevicePlacement,
+  snapDevice,
+  type DeviceSnap,
 } from '@ed/electrical';
 import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
@@ -105,13 +112,14 @@ import { LinkLayer } from './LinkLayer';
 import { cableColorKey, cableColors, highlightedCircuit } from './cable-colors';
 import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
-import { edgeOccupancy, useCables, useRoutingOptions } from './routing';
+import { cableKey, edgeOccupancy, useCables, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { ignoresProjectShortcuts, isPlanShortcutTarget } from '../shortcuts';
 import { type Selection, type Tool, useProjectStore, userCtx } from '../store';
 import {
   type DeviceView,
+  symbolCenter,
   AssemblyFrame,
   DeviceShape,
   SYMBOL_MM,
@@ -187,6 +195,7 @@ export function Editor(props: {
     connectFor,
     updateSettings,
     setTool,
+    socketPreview,
     repeatDevice,
     equipmentKind,
     placingEquipment,
@@ -457,6 +466,25 @@ export function Editor(props: {
       return [];
     }
   }, [model, preview, dragWall, dragNode, settings.snapping, tolMm, userCtx]);
+  const [magnet, setMagnet] = useState<DeviceSnap | null>(null);
+  const lastDrag = useRef<{ raw: Point; snap: DeviceSnap | null } | null>(null);
+  const alignDrag = (id: Id, item: CatalogItem | null | undefined, raw: Point, shift: boolean) => {
+    const prop =
+      floorId && item && settings.snapping && !shift
+        ? proposeDevicePlacement(project, floorId, item, raw, deviceTolMm)
+        : null;
+    const snap =
+      prop?.ok && floorId ? snapDevice(project, floorId, id, prop.placement, tolMm) : null;
+    lastDrag.current = { raw, snap };
+    setMagnet(snap);
+    return snap?.point ?? raw;
+  };
+  const finishDrag = (local: Point, shift: boolean) => {
+    const last = lastDrag.current;
+    lastDrag.current = null;
+    setMagnet(null);
+    return { raw: last?.raw ?? local, snap: shift ? null : last?.snap };
+  };
   /** Dosah přichycení prvku ke stěně: aspoň 400 mm, při oddálení víc. */
   const deviceTolMm = Math.max(400, 3 * tolMm);
 
@@ -464,6 +492,72 @@ export function Editor(props: {
     () => (floorId ? floorDeviceViews(project, floorId, byCode) : []),
     [project, floorId, byCode],
   );
+  /** Prvky jiné profese než ve filtru (v2 S1 Q61). */
+  const mutedIds = useMemo(() => {
+    const d = settings.discipline;
+    if (d === 'all') return new Set<Id>();
+    return new Set(
+      deviceViews
+        .filter((v) => v.item && disciplineOf(v.item.category) !== d)
+        .map((v) => v.device.id),
+    );
+  }, [deviceViews, settings.discipline]);
+
+  const clip = useRef<Project['devices'][Id][] | null>(null);
+  useEffect(() => {
+    clip.current = null;
+  }, [floorId]);
+  const cancelledGroup = useRef(false);
+  const [groupPreview, setGroupPreview] = useState<ReturnType<typeof transferDevices> | null>(null);
+  const categoryOf = (code: string) => byCode.get(code)?.category ?? 'other';
+  const selectedDevices = multi.map((id) => project.devices[id]!).filter(Boolean);
+  function transferAt(v: DeviceView, point: Point) {
+    return transferDevices(
+      project,
+      selectedDevices,
+      { x: point.x - v.pose.x, y: point.y - v.pose.y },
+      false,
+      categoryOf,
+    );
+  }
+  function duplicateGroup(key: string) {
+    const devices = key === 'v' ? clip.current : selectedDevices;
+    if (!devices?.length || devices.some((d) => d.floorId !== floorId)) return;
+    if (key === 'c') {
+      clip.current = devices;
+      return;
+    }
+    for (let n = 1; n <= 40; n++) {
+      const s = n * 300;
+      for (const delta of [
+        { x: s, y: 0 },
+        { x: -s, y: 0 },
+        { x: 0, y: s },
+        { x: 0, y: -s },
+      ]) {
+        const result = transferDevices(project, devices, delta, true, categoryOf).items;
+        if (!result) continue;
+        const ids = result.map(() => userCtx.ids.next());
+        batch(
+          result.map(({ device: d, placement }, i) =>
+            placeDevice({
+              id: ids[i]!,
+              catalogCode: d.catalogCode,
+              floorId: d.floorId,
+              mounting: d.mounting,
+              heightMm: d.heightMm,
+              placement,
+            }),
+          ),
+          t('bulk.duplicate'),
+        );
+        if (ids.every((id) => useProjectStore.getState().project.devices[id]))
+          useProjectStore.setState({ multi: ids, selection: null, connectFor: null });
+        return;
+      }
+    }
+    setCommandError(t('bulk.transferError'));
+  }
 
   /**
    * Sloučení do rámečku: padne-li prvek na líci stěny na značku jiného prvku nebo vedle ní,
@@ -664,33 +758,54 @@ export function Editor(props: {
    * Prvek přetažený v plánu: na značku jiného prvku se přidá do jeho rámečku, jinak se
    * přesune (člen rámečku z něj vypadne, ostatní zůstanou na místě).
    */
-  const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false) => {
+  const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false, shift = false) => {
+    if (multi.length > 1 && multi.includes(v.device.id)) {
+      setGroupPreview(null);
+      if (cancelledGroup.current) {
+        cancelledGroup.current = false;
+        return;
+      }
+      const { items: result, error } = transferAt(v, local);
+      if (!result) {
+        setCommandError(t('bulk.' + error));
+        return;
+      }
+      if (result.some((r) => r.device.id === v.device.id && distance(r.point, v.pose) > 1e-6))
+        batch(
+          result.map((r) => moveDevice({ id: r.device.id, placement: r.placement })),
+          t('bulk.move'),
+        );
+      return;
+    }
     if (!floorId || !v.item) return;
-    const prop = proposeDevicePlacement(project, floorId, v.item, local, deviceTolMm);
+    const { raw, snap } = finishDrag(local, shift);
+    const prop = proposeDevicePlacement(project, floorId, v.item, raw, deviceTolMm);
     if (!prop.ok) {
       setCommandError(t(`device.${prop.reason}`));
       return;
     }
-    const join = noJoin ? null : frameJoinAt(v.item, prop.placement, v.device.id);
+    const placement = snap?.placement ?? prop.placement;
+    const join = noJoin ? null : frameJoinAt(v.item, placement, v.device.id);
     if (isOk(join)) {
       batch([joinCommand(v.device.id, join), bridgeOf(v.device.id)], t('frame.undoJoin'));
       return;
     }
-    dispatch(moveDevice({ id: v.device.id, placement: prop.placement }));
+    dispatch(moveDevice({ id: v.device.id, placement }));
     noteSeries(join);
   };
 
   /** Rámeček přetažený za obrys: nová poloha podle pravidel prvního člena. */
-  const moveAssemblyTo = (assemblyId: Id, local: Point) => {
+  const moveAssemblyTo = (assemblyId: Id, local: Point, shift: boolean) => {
     const a = project.assemblies[assemblyId];
     const item = a ? byCode.get(project.devices[a.members[0]!]?.catalogCode ?? '') : undefined;
     if (!floorId || !a || !item) return;
-    const prop = proposeDevicePlacement(project, floorId, item, local, deviceTolMm);
+    const { raw, snap } = finishDrag(local, shift);
+    const prop = proposeDevicePlacement(project, floorId, item, raw, deviceTolMm);
     if (!prop.ok) {
       setCommandError(t(`device.${prop.reason}`));
       return;
     }
-    dispatch(moveAssembly({ id: a.id, placement: prop.placement }));
+    dispatch(moveAssembly({ id: a.id, placement: snap?.placement ?? prop.placement }));
   };
 
   const frameLabel = (a: Assembly) =>
@@ -966,10 +1081,154 @@ export function Editor(props: {
     setRoomDraft([]);
   };
 
+  const [step, setStep] = useState(10);
+  const [bendIndex, setBendIndex] = useState<number>();
+  const [slotIndex, setSlotIndex] = useState<number>();
+  const cable =
+    selection?.kind === 'cable'
+      ? cables.byKey.get(cableKey(selection.id, selection.cable))
+      : undefined;
+  const activeCable =
+    cable?.status === 'free' &&
+    cable.points.length > 2 &&
+    cable.points.every((p) => p.floorId === floorId) &&
+    !proposal &&
+    settings.linkLayer !== 'off'
+      ? cable
+      : null;
+  useEffect(() => {
+    setBendIndex(undefined);
+    setSlotIndex(undefined);
+  }, [selection, tool, floorId]);
+  useEffect(() => {
+    if (!socketPreview.length) setSlotIndex(undefined);
+  }, [socketPreview.length]);
+  const activeSlot =
+    slotIndex === undefined ? undefined : socketPreview[slotIndex]?.payload.placement;
+  const canNudge =
+    !!floorId &&
+    !pick &&
+    !editDim &&
+    !dragWall &&
+    !dragNode &&
+    !dragOpening &&
+    !movingItem &&
+    !groupPreview &&
+    !magnet &&
+    !selectionBox &&
+    (!socketPreview.length || !!activeSlot) &&
+    !draft.length &&
+    !roomDraft.length &&
+    !routeDraft.length &&
+    (tool === 'equipment'
+      ? equipmentIds.length > 0
+      : tool === 'protect'
+        ? selection?.kind === 'zone'
+        : tool === 'wall'
+          ? !wallDrawing && (selection?.kind === 'wall' || selection?.kind === 'wallNode')
+          : (tool === 'select' || tool === 'device') && multi.length > 0
+            ? true
+            : selection &&
+              (selection.kind !== 'cable' || !!activeCable) &&
+              (tool === 'select' ||
+                (tool === 'device' && ['device', 'assembly', 'cable'].includes(selection.kind)) ||
+                (tool === 'route' && ['routeNode', 'routeEdge'].includes(selection.kind)) ||
+                (tool === 'riser' && selection.kind === 'routeEdge') ||
+                selection.kind === tool));
   // klávesy: Enter dokončí, Esc zruší
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const { importOpen, mainView } = useProjectStore.getState();
+      const direction = arrows[e.key];
+      if (
+        direction &&
+        canNudge &&
+        floorId &&
+        mainView === 'plan' &&
+        !importOpen &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !ignoresProjectShortcuts(e) &&
+        isPlanShortcutTarget(e)
+      ) {
+        e.preventDefault();
+        const amount = e.altKey ? 1 : e.shiftKey ? 100 : step;
+        const local = rotate(direction, (-placement.rotationDeg * Math.PI) / 180);
+        if (activeSlot?.kind === 'wall' && slotIndex !== undefined) {
+          const wall = project.walls[activeSlot.wallId]!;
+          const a = project.wallNodes[wall.startNode]!,
+            b = project.wallNodes[wall.endNode]!;
+          const dot = local.x * (b.x - a.x) + local.y * (b.y - a.y);
+          if (Math.abs(dot) < 1e-6) setCommandError(t('nudge.along'));
+          else if (
+            !Number.isFinite(
+              useProjectStore
+                .getState()
+                .dragSocket?.(
+                  slotIndex,
+                  activeSlot.offsetMm + amount * Math.sign(dot),
+                  distance(a, b),
+                  true,
+                ),
+            )
+          )
+            setCommandError(t('row.invalidGap'));
+          else useProjectStore.setState({ commandError: null });
+          return;
+        }
+        if (activeCable) {
+          if (
+            Object.values(project.cables).some(
+              (c) => c.deviceId === activeCable.deviceId && c.kind === activeCable.kind && c.locked,
+            )
+          ) {
+            setCommandError(t('nudge.locked'));
+            return;
+          }
+          const bends = activeCable.points
+            .slice(1, -1)
+            .map((pt, i) =>
+              bendIndex === undefined || bendIndex === i + 1
+                ? { x: pt.x + local.x * amount, y: pt.y + local.y * amount }
+                : { x: pt.x, y: pt.y },
+            );
+          dispatch(
+            setCableBends({ deviceId: activeCable.deviceId, kind: activeCable.kind, bends }),
+          );
+          return;
+        }
+        const actions = nudge(
+          project,
+          floorId,
+          selection,
+          tool === 'select' || tool === 'device' ? multi : [],
+          tool === 'equipment' ? equipmentIds : [],
+          direction,
+          amount,
+          categoryOf,
+        );
+        if (typeof actions === 'string') setCommandError(t(actions));
+        else if (actions.length === 1) dispatch(actions[0]!);
+        else if (actions.length) batch(actions, t('nudge.move'));
+        return;
+      }
+      if (
+        mainView === 'plan' &&
+        !importOpen &&
+        tool === 'select' &&
+        !pick &&
+        !e.altKey &&
+        (e.ctrlKey || e.metaKey) &&
+        !ignoresProjectShortcuts(e) &&
+        isPlanShortcutTarget(e)
+      ) {
+        const key = e.key.toLowerCase();
+        if ((key === 'v' && clip.current) || ((key === 'c' || key === 'd') && multi.length > 1)) {
+          e.preventDefault();
+          if (!e.repeat) duplicateGroup(key);
+          return;
+        }
+      }
       if (
         mainView !== 'plan' ||
         importOpen ||
@@ -985,6 +1244,12 @@ export function Editor(props: {
         if (tool === 'route') finishRoute();
       }
       if (e.key === 'Escape') {
+        if (groupPreview) {
+          cancelledGroup.current = true;
+          setGroupPreview(null);
+          stageRef.current?.findOne((node: Konva.Node) => node.isDragging())?.stopDrag();
+          return;
+        }
         // Esc bez rozkreslené věci: kreslení stěn → úpravy stěn, jinak nástroj vypne
         if (idle && !pick && !connectFor && tool === 'wall' && wallDrawing) setWallDrawing(false);
         else if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
@@ -1044,8 +1309,7 @@ export function Editor(props: {
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     skipBoxClick.current = false;
     if (
-      tool === 'equipment' &&
-      !placingEquipment &&
+      ((tool === 'select' && !pick) || (tool === 'equipment' && !placingEquipment)) &&
       e.evt.button === 0 &&
       e.target === stageRef.current
     ) {
@@ -1083,6 +1347,29 @@ export function Editor(props: {
     const end = pointer()?.local;
     const box = end && boxAt(end);
     cancelBox();
+    if (box && tool === 'select') {
+      skipBoxClick.current = true;
+      const ids = deviceViews
+        .filter((v) => {
+          const { x, y } = symbolCenter(v);
+          return (
+            !v.device.locked &&
+            !mutedIds.has(v.device.id) &&
+            !v.frame &&
+            v.device.placement.kind !== 'opening' &&
+            x >= box.x &&
+            x <= box.x + box.width &&
+            y >= box.y &&
+            y <= box.y + box.height
+          );
+        })
+        .map((v) => v.device.id);
+      const old = multi.length ? multi : selection?.kind === 'device' ? [selection.id] : [];
+      const next = e.evt.shiftKey ? [...new Set([...old, ...ids])] : ids;
+      if (next.length <= 1) select(next.length ? { kind: 'device', id: next[0]! } : null);
+      else useProjectStore.setState({ multi: next, selection: null, connectFor: null });
+      return;
+    }
     if (!box || tool !== 'equipment') return;
     skipBoxClick.current = true;
     const ids = Object.values(project.equipment)
@@ -1324,8 +1611,14 @@ export function Editor(props: {
         )
       : [];
   const single = selectedViews.length === 1 ? selectedViews[0] : undefined;
+  const dimensionSource =
+    selection?.kind === 'assembly' ? project.assemblies[selection.id] : single?.device;
   function deviceCommand(key: string) {
     const store = useProjectStore.getState();
+    if (key === 'duplicate') {
+      duplicateGroup('d');
+      return;
+    }
     if (key === 'delete') {
       batch(
         selectedViews.map((v) => removeDevice({ id: v.device.id })),
@@ -1379,6 +1672,7 @@ export function Editor(props: {
       data-scale={view.scale}
       data-ox={view.x}
       data-oy={view.y}
+      data-device-snap={magnet?.kind}
       data-ghost={ghost?.length ?? 0}
       data-ghost-invalid={ghostInvalid}
       data-wall-drawing={tool === 'wall' && wallDrawing}
@@ -1642,7 +1936,11 @@ export function Editor(props: {
             {Object.values(project.protectionZones)
               .filter((z) => z.floorId === floorId)
               .map((z) => (
-                <Group key={z.id} listening={false}>
+                <Group
+                  key={z.id}
+                  listening={tool === 'protect' && !roomDraft.length}
+                  onClick={(e) => pickClick(e, { kind: 'zone', id: z.id })}
+                >
                   <Line
                     closed
                     points={(z.shape === 'polygon'
@@ -1659,8 +1957,10 @@ export function Editor(props: {
                             { x: z.x, y: z.y + z.heightMm },
                           ]
                     ).flatMap((pt) => [pt.x, pt.y])}
-                    stroke="#b91c38"
-                    strokeWidth={px(1.5)}
+                    stroke={
+                      selection?.kind === 'zone' && selection.id === z.id ? '#175cd3' : '#b91c38'
+                    }
+                    strokeWidth={px(selection?.kind === 'zone' && selection.id === z.id ? 3 : 1.5)}
                     fill="#f43f5e29"
                     dash={[px(6), px(3)]}
                   />
@@ -1833,6 +2133,8 @@ export function Editor(props: {
                 floorId={floorId}
                 colorOf={proposal ? undefined : colorOf}
                 selectable={picks('cable') && !proposal}
+                bendIndex={bendIndex}
+                onPointClick={setBendIndex}
                 selectedCable={
                   selection?.kind === 'cable'
                     ? { deviceId: selection.id, kind: selection.cable }
@@ -1850,9 +2152,10 @@ export function Editor(props: {
                   }
                   select({ kind: 'cable', id, cable: kind });
                 }}
-                onBend={(c, bends) =>
-                  dispatch(setCableBends({ deviceId: c.deviceId, kind: c.kind, bends }))
-                }
+                onBend={(c, bends) => {
+                  setBendIndex(undefined);
+                  dispatch(setCableBends({ deviceId: c.deviceId, kind: c.kind, bends }));
+                }}
                 snap={snapPointer}
                 project={proposal?.preview ?? project}
                 preview={proposalPreview}
@@ -1882,6 +2185,7 @@ export function Editor(props: {
                   key={a.id}
                   assembly={a}
                   base={base}
+                  muted={a.members.length > 0 && a.members.every((m) => mutedIds.has(m))}
                   selected={selection?.kind === 'assembly' && selection.id === a.id}
                   draggable={picks('assembly') && !a.locked}
                   px={px}
@@ -1890,11 +2194,24 @@ export function Editor(props: {
                     if (!picks('assembly')) return;
                     pickClick(e, { kind: 'assembly', id: a.id });
                   }}
-                  onDragEnd={(local) => moveAssemblyTo(a.id, local)}
+                  onSnap={(raw, shift) =>
+                    alignDrag(
+                      a.id,
+                      byCode.get(project.devices[a.members[0]!]?.catalogCode ?? ''),
+                      raw,
+                      shift,
+                    )
+                  }
+                  onDragEnd={(local, shift) => moveAssemblyTo(a.id, local, shift)}
                 />
               ))}
             {floorId &&
               deviceViews.map((v) => {
+                const group = multi.length > 1 && multi.includes(v.device.id);
+                const previewPoint =
+                  group && groupPreview
+                    ? { x: v.pose.x + groupPreview.shift.x, y: v.pose.y + groupPreview.shift.y }
+                    : null;
                 const asmId = v.frame?.assembly.id ?? null;
                 const sel =
                   (selection?.kind === 'device' && selection.id === v.device.id) ||
@@ -1919,8 +2236,18 @@ export function Editor(props: {
                           },
                         }
                       : {})}
-                    view={v}
+                    view={
+                      previewPoint
+                        ? { ...v, pose: { ...v.pose, x: previewPoint.x, y: previewPoint.y } }
+                        : v
+                    }
                     selected={sel}
+                    muted={mutedIds.has(v.device.id)}
+                    invalid={
+                      group &&
+                      !!groupPreview?.error &&
+                      (!groupPreview.blocked || groupPreview.blocked === v.device.id)
+                    }
                     px={px}
                     showLabel={settings.showDeviceLabels}
                     heightText={
@@ -1958,10 +2285,76 @@ export function Editor(props: {
                       }
                       select({ kind: 'device', id: v.device.id });
                     }}
-                    onDragEnd={(local, altKey) => moveDeviceTo(v, local, altKey)}
+                    onSnap={(raw, shift) => {
+                      if (!group) return alignDrag(v.device.id, v.item, raw, shift);
+                      cancelledGroup.current = false;
+                      if (commandError) useProjectStore.setState({ commandError: null });
+                      const result = transferAt(v, raw);
+                      setGroupPreview(result);
+                      return { x: v.pose.x + result.shift.x, y: v.pose.y + result.shift.y };
+                    }}
+                    onDragEnd={(local, altKey, shift) => moveDeviceTo(v, local, altKey, shift)}
                   />
                 );
               })}
+            {magnet?.guides.map((points, i) => (
+              <Line
+                key={i}
+                points={points.flatMap((p) => [p.x, p.y])}
+                stroke="#9333ea"
+                strokeWidth={px(2)}
+                dash={[px(6), px(4)]}
+                listening={false}
+              />
+            ))}
+            {socketPreview.map(({ point, issue, payload }, i) => (
+              <Group
+                key={i}
+                x={point.x}
+                y={point.y}
+                draggable
+                onMouseDown={(e) => {
+                  e.cancelBubble = true;
+                }}
+                onClick={(e) => {
+                  e.cancelBubble = true;
+                  setSlotIndex(i);
+                }}
+                onDragMove={(e) => {
+                  const pl = payload.placement;
+                  if (pl.kind !== 'wall') return;
+                  const wall = project.walls[pl.wallId]!;
+                  const a = project.wallNodes[wall.startNode]!,
+                    b = project.wallNodes[wall.endNode]!;
+                  const length = distance(a, b);
+                  const raw = projectOnSegment(e.target.position(), a, b).t * length;
+                  const next =
+                    useProjectStore.getState().dragSocket?.(i, raw, length) ?? pl.offsetMm;
+                  const delta = (next - pl.offsetMm) / length;
+                  e.target.position({
+                    x: point.x + delta * (b.x - a.x),
+                    y: point.y + delta * (b.y - a.y),
+                  });
+                }}
+              >
+                <Circle
+                  radius={px(12)}
+                  stroke={slotIndex === i ? '#e8710a' : 'white'}
+                  strokeWidth={px(2)}
+                  fill={issue ? '#bc2727' : '#087560'}
+                />
+                <Text
+                  x={-px(12)}
+                  y={-px(6)}
+                  width={px(24)}
+                  align="center"
+                  fontSize={px(12)}
+                  fontStyle="bold"
+                  fill="white"
+                  text={String(i + 1)}
+                />
+              </Group>
+            ))}
             {ghost?.map((g) => (
               <DeviceShape
                 key={g.device.id}
@@ -2092,7 +2485,9 @@ export function Editor(props: {
                     x={pos.x}
                     y={pos.y}
                     radius={px(4)}
-                    fill="#fff"
+                    fill={
+                      selection?.kind === 'wallNode' && selection.id === n.id ? '#175cd3' : '#fff'
+                    }
                     stroke="#175cd3"
                     strokeWidth={px(1.5)}
                     draggable
@@ -2131,7 +2526,7 @@ export function Editor(props: {
                           }),
                         );
                     }}
-                    onClick={() => selectable && select({ kind: 'wallNode', id: n.id })}
+                    onClick={(e) => pickClick(e, { kind: 'wallNode', id: n.id })}
                   />
                 );
               })}
@@ -2439,13 +2834,24 @@ export function Editor(props: {
           })}
         </Layer>
       </Stage>
+      {dimensionSource && selectable && !pick && (
+        <SocketDimensions
+          key={dimensionSource.id + (socketPreview.length ? 'preview' : 'existing')}
+          category={(code) => byCode.get(code)?.category ?? 'other'}
+          source={dimensionSource}
+          screen={(point) => {
+            const w = localToWorld(point, placement);
+            return { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale };
+          }}
+        />
+      )}
       {repeatDevice && tool === 'device' && (
         <div className="pick-banner" data-testid="device-repeat">
           {t('deviceTools.hint')}
           <button onClick={() => setTool('select')}>{t('link.cancel')}</button>
         </div>
       )}
-      {selectedViews.length > 0 && !editDim && (
+      {selectedViews.length > 0 && !groupPreview && !editDim && (
         <EquipmentTools
           width={showPopover ? Math.max(150, props.width - 310) : props.width}
           height={props.height}
@@ -2610,11 +3016,50 @@ export function Editor(props: {
           ).join(', ')}
         </div>
       )}
+      {groupPreview && (
+        <div
+          className="pick-banner group-feedback"
+          data-testid="group-feedback"
+          role="status"
+          data-blocked={!!groupPreview.error}
+        >
+          {groupPreview.error
+            ? t('bulk.' + groupPreview.error)
+            : t('bulk.shift', {
+                count: multi.length,
+                mm: Math.round(Math.hypot(groupPreview.shift.x, groupPreview.shift.y)),
+              })}
+        </div>
+      )}
+      {canNudge && (
+        <div
+          className="nudge-step"
+          role="group"
+          data-testid="nudge-step"
+          aria-label={t('nudge.step')}
+          title={t('nudge.hint')}
+        >
+          <strong>{t('nudge.step')}</strong>
+          {[1, 10, 100].map((n) => (
+            <button
+              type="button"
+              key={n}
+              aria-pressed={step === n}
+              onClick={() => {
+                setStep(n);
+                rootRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              {n} mm
+            </button>
+          ))}
+        </div>
+      )}
       <div className="editor-status" data-testid="plan-stats">
         {status}
         {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
         {snap && snap.kind !== 'none' && ` · ${t(`snap.${snap.kind}`)}`}
-        {commandError && (
+        {commandError && !groupPreview && (
           <span className="editor-error" role="alert">
             {' · '}
             {t('editor.commandRejected', { message: commandError })}

@@ -4,6 +4,8 @@ import {
   type Origin,
   type Project,
   type RouteEdge,
+  type LvSeparation,
+  type RouteDiscipline,
   type RouteLaying,
   type RouteNode,
   CommandError,
@@ -99,6 +101,8 @@ function addRoute(d: D, ctx: CommandContext, prefix: string, origin?: Origin): I
     origin: originFor(ctx, origin),
     locked: false,
     label: nextRouteLabel(d as Project, prefix),
+    discipline: 'all',
+    lvSeparation: null,
   };
   return id;
 }
@@ -308,6 +312,22 @@ export const renameRoute = defineCommand<{ id: Id; label: string }>('route.renam
   );
   if (clash) throw new CommandError(`Označení trasy ${label} už existuje.`);
   r.label = label;
+  touch(r, ctx);
+});
+
+/**
+ * Pro které kabely trasa je a jak je ve společné trase oddělený slaboproud od silnoproudu
+ * (v2 S2 Q70). Trasa jen pro jednu profesi oddělení nepotřebuje, volba se smaže.
+ */
+export const setRouteDiscipline = defineCommand<{
+  id: Id;
+  discipline?: RouteDiscipline;
+  lvSeparation?: LvSeparation | null;
+}>('route.setDiscipline', (d, p, ctx) => {
+  const r = routeOf(d, p.id);
+  if (p.discipline !== undefined) r.discipline = p.discipline;
+  if (p.lvSeparation !== undefined) r.lvSeparation = p.lvSeparation;
+  if (r.discipline !== 'all') r.lvSeparation = null;
   touch(r, ctx);
 });
 
