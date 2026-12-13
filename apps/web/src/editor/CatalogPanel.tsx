@@ -1,3 +1,4 @@
+import { disciplineOf } from '@ed/lowvoltage';
 import { CATALOG_CATEGORIES, type CatalogItem, importCatalogCsv } from '@ed/catalog';
 import { proposeBlinds, saveCatalogItems } from '@ed/geometry';
 import { Field, Input, Select } from '@fluentui/react-components';
@@ -73,6 +74,7 @@ export function CatalogPanel() {
     const terms = normalize(query.trim()).split(/\s+/);
     const filtered = catalog.items.filter(
       (i) =>
+        (settings.discipline === 'all' || disciplineOf(i.category) === settings.discipline) &&
         (category === '' ||
           i.category === category ||
           (category === 'star' && favorites.includes(i.code)) ||
@@ -93,7 +95,7 @@ export function CatalogPanel() {
     return category === 'recent'
       ? filtered.sort((a, b) => recent.indexOf(a.code) - recent.indexOf(b.code))
       : filtered;
-  }, [catalog, category, query, favorites, recent, t]);
+  }, [catalog, category, query, favorites, recent, t, settings.discipline]);
 
   const pick = (item: CatalogItem) => {
     saveRecent([item.code, ...recent.filter((c) => c !== item.code)].slice(0, 12));
@@ -172,11 +174,17 @@ export function CatalogPanel() {
           ★ {t('guide.star')} ({favorites.length})
         </option>
         <option value="recent">{t('guide.recent')}</option>
-        {CATALOG_CATEGORIES.map((c) => (
-          <option key={c} value={c}>
-            {t(`catalog.category.${c}`)}
-          </option>
-        ))}
+        {(['electrical', 'lowVoltage'] as const)
+          .filter((d) => settings.discipline === 'all' || settings.discipline === d)
+          .map((d) => (
+            <optgroup key={d} label={t(`discipline.${d}`)}>
+              {CATALOG_CATEGORIES.filter((c) => disciplineOf(c) === d).map((c) => (
+                <option key={c} value={c}>
+                  {t(`catalog.category.${c}`)}
+                </option>
+              ))}
+            </optgroup>
+          ))}
       </Select>
       <ul className="catalog-list">
         {items.map((i) => (

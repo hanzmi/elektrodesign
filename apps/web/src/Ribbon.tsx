@@ -1,5 +1,7 @@
 import {
   Divider,
+  Radio,
+  RadioGroup,
   Switch,
   Tab,
   TabList,
@@ -632,6 +634,27 @@ export function Ribbon(props: { file: FileActions }) {
                   onChange={(_, d) => updateSettings({ showZones: d.checked })}
                 />
               </div>
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('discipline.title')}>
+              <RadioGroup
+                className="ribbon-radios"
+                value={settings.discipline}
+                aria-label={t('discipline.title')}
+                data-testid="discipline-filter"
+                onChange={(_, d) =>
+                  updateSettings({ discipline: d.value as typeof settings.discipline })
+                }
+              >
+                {(['all', 'electrical', 'lowVoltage'] as const).map((v) => (
+                  <Radio
+                    key={v}
+                    value={v}
+                    label={t(`discipline.${v}`)}
+                    data-testid={`discipline-${v}`}
+                  />
+                ))}
+              </RadioGroup>
             </Group>
             <Divider vertical className="ribbon-sep" />
             <Group label={t('ribbon.drawing')}>

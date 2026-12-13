@@ -594,7 +594,15 @@
       "windowContact": "Okenní kontakt",
       "knxSensor": "Senzor KNX",
       "panel": "Rozvaděč",
-      "other": "Ostatní"
+      "other": "Ostatní",
+      "dataOutlet": "Datová zásuvka",
+      "tvOutlet": "Zásuvka TV/R/SAT",
+      "wifiAp": "Wi-Fi přístupový bod",
+      "camera": "Kamera",
+      "ezsDetector": "Detektor EZS",
+      "ezsContact": "Magnetický kontakt EZS",
+      "ezsKeypad": "Klávesnice EZS",
+      "ezsSiren": "Siréna EZS"
     },
     "mounting": {
       "wall": "na stěnu",
@@ -1403,7 +1411,16 @@
       "motor": "Motor žaluzie / rolety",
       "board": "Rozvaděč",
       "met": "Hlavní ochranná přípojnice (MET)",
-      "bonding": "Vývod pospojování"
+      "bonding": "Vývod pospojování",
+      "dataOutlet": "Datová zásuvka (TD – přenos dat)",
+      "dataOutlet2": "Datová zásuvka dvojnásobná (2TD)",
+      "tvOutlet": "Zásuvka TV/R/SAT (TV)",
+      "wifiAp": "Wi-Fi přístupový bod (AP)",
+      "camera": "Kamera (CC – kamerový systém)",
+      "ezsPir": "Pohybový detektor EZS, infračervený",
+      "ezsContact": "Magnetický kontakt EZS (MK)",
+      "ezsKeypad": "Klávesnice EZS (KL)",
+      "ezsSiren": "Siréna EZS"
     }
   },
   "panelFront": {
@@ -1429,5 +1446,11 @@
     "exportAll": "Dokumentace rozvaděčů",
     "hint": "Jedno PDF: pro každý rozvaděč schéma, čelní pohled, tabulka obvodů a štítky.",
     "fileName": "Dokumentace rozvaděčů"
+  },
+  "discipline": {
+    "title": "Profese",
+    "all": "Vše",
+    "electrical": "Elektro",
+    "lowVoltage": "Slaboproud"
   }
 }

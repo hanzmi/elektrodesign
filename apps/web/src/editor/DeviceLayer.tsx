@@ -175,6 +175,9 @@ export function frameSlots(
  * Obrys rámečku kolem jeho členů s počtem míst („3×“). Tažením za obrys se posouvá celý
  * rámeček, klikem se vybere.
  */
+/** Průhlednost prvků jiné profese ve filtru. */
+export const MUTED_OPACITY = 0.25;
+
 export function AssemblyFrame(props: {
   assembly: Assembly;
   base: Pose;
@@ -187,6 +190,8 @@ export function AssemblyFrame(props: {
   onDragEnd: (local: Point, shift: boolean) => void;
   onSnap?: (point: Point, shift: boolean) => Point;
   ghost?: boolean;
+  /** Rámeček jen s prvky jiné profese než ve filtru (v2 S1 Q61): ztlumený, nejde vybrat. */
+  muted?: boolean;
 }) {
   const { assembly: a, base } = props;
   const S = SYMBOL_MM;
@@ -210,8 +215,8 @@ export function AssemblyFrame(props: {
     <Group
       x={base.x}
       y={base.y}
-      opacity={props.ghost ? 0.5 : 1}
-      listening={!props.ghost}
+      opacity={props.ghost ? 0.5 : props.muted ? MUTED_OPACITY : 1}
+      listening={!props.ghost && !props.muted}
       draggable={props.draggable}
       onClick={props.onClick}
       onDragMove={(e) => {
@@ -266,6 +271,8 @@ export function DeviceShape(props: {
   ghost?: boolean;
   /** Náhled na místě, kam prvek nejde vložit (nástěnný prvek mimo stěnu). */
   invalid?: boolean;
+  /** Prvek jiné profese než ve filtru (v2 S1 Q61): ztlumený, nejde vybrat ani přesunout. */
+  muted?: boolean;
 }) {
   const { device, pose, item } = props.view;
   const centered = pose.wallId === null;
@@ -283,9 +290,9 @@ export function DeviceShape(props: {
     <Group
       x={pose.x}
       y={pose.y}
-      opacity={props.ghost ? (props.invalid ? 0.8 : 0.6) : 1}
-      draggable={props.draggable}
-      listening={!props.ghost}
+      opacity={props.ghost ? (props.invalid ? 0.8 : 0.6) : props.muted ? MUTED_OPACITY : 1}
+      draggable={props.draggable && !props.muted}
+      listening={!props.ghost && !props.muted}
       onClick={props.onClick}
       onMouseDown={(ev) => {
         if (props.context && ev.evt.button === 2) ev.cancelBubble = true;

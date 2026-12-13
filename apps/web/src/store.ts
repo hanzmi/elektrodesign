@@ -1,3 +1,4 @@
+import type { DisciplineId } from '@ed/lowvoltage';
 import type { EquipmentClipboard } from '@ed/geometry';
 import {
   type CableKind,
@@ -75,6 +76,8 @@ export interface ToolSettings {
   /** Vrstvy tras a instalačních zón. */
   showRoutes: boolean;
   showZones: boolean;
+  /** Filtr profese v půdorysu (v2 S1 Q61); jiná profese je ztlumená. */
+  discipline: 'all' | DisciplineId;
   /** Cílové podlaží nástroje Stoupačka; null = další podlaží (nad, jinak pod). */
   riserFloorId: Id | null;
   /** Nástroj Trasa: prodloužit existující trasu; null = nová trasa (T1, T2…). */
@@ -273,6 +276,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       routeZMm: null,
       showRoutes: true,
       showZones: false,
+      discipline: 'all',
       riserFloorId: null,
       routeTargetId: null,
     },

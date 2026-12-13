@@ -137,6 +137,17 @@ export function snapToWallFace(
 }
 
 /** Otvory, ke kterým se váže okenní kontakt a žaluzie (C6). */
+/** Okna a dveře (bez průchodu) – magnetický kontakt EZS (v2 S1 Q65). */
+export const WINDOW_OR_DOOR: readonly OpeningKind[] = [
+  'window',
+  'door',
+  'frenchDoor',
+  'pocketDoor',
+  'liftSlide',
+  'tiltSlide',
+  'gate',
+];
+
 export const WINDOW_LIKE: readonly OpeningKind[] = [
   'window',
   'frenchDoor',
@@ -150,12 +161,13 @@ export function snapToOpening(
   floorId: Id,
   p: Vec2,
   maxDistanceMm: number,
+  kinds: readonly OpeningKind[] = WINDOW_LIKE,
 ): { openingId: Id; alongMm: number; side: WallSide; pose: Pose } | null {
   const face = snapToWallFace(project, floorId, p, maxDistanceMm);
   if (!face) return null;
   let best: { o: Opening; along: number } | null = null;
   for (const o of Object.values(project.openings)) {
-    if (o.wallId !== face.wallId || !WINDOW_LIKE.includes(o.kind)) continue;
+    if (o.wallId !== face.wallId || !kinds.includes(o.kind)) continue;
     const along = face.offsetMm - o.offsetMm;
     if (Math.abs(along) > o.widthMm / 2) continue;
     if (!best || Math.abs(along) < Math.abs(best.along)) best = { o, along };

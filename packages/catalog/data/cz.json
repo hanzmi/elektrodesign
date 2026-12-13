@@ -1348,6 +1348,290 @@
       ],
       "defaultCable": "J-Y(St)Y 2×2×0,8",
       "datasheetUrl": null
+    },
+    {
+      "code": "GEN-DZ-1",
+      "category": "dataOutlet",
+      "manufacturer": null,
+      "series": null,
+      "name": "Datová zásuvka 1× RJ45",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "dataOutlet",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": 1,
+        "coaxPorts": 0,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "data",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-DZ-2",
+      "category": "dataOutlet",
+      "manufacturer": null,
+      "series": null,
+      "name": "Datová zásuvka 2× RJ45",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "dataOutlet2",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": 2,
+        "coaxPorts": 0,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "data",
+          "cores": null,
+          "cableTypes": []
+        },
+        {
+          "type": "data",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-TV",
+      "category": "tvOutlet",
+      "manufacturer": null,
+      "series": null,
+      "name": "Zásuvka TV/R/SAT",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "tvOutlet",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": 0,
+        "coaxPorts": 1,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "coax",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-AP",
+      "category": "wifiAp",
+      "manufacturer": null,
+      "series": null,
+      "name": "Wi-Fi přístupový bod (strop, PoE)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "wifiAp",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": 1,
+        "coaxPorts": 0,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "data",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-KAM",
+      "category": "camera",
+      "manufacturer": null,
+      "series": null,
+      "name": "IP kamera (PoE)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "camera",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": 1,
+        "coaxPorts": 0,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "data",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-PIR",
+      "category": "ezsDetector",
+      "manufacturer": null,
+      "series": null,
+      "name": "Pohybové čidlo EZS (PIR)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsPir",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-MK",
+      "category": "ezsContact",
+      "manufacturer": null,
+      "series": null,
+      "name": "Magnetický kontakt EZS",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsContact",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-KL",
+      "category": "ezsKeypad",
+      "manufacturer": null,
+      "series": null,
+      "name": "Klávesnice EZS",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsKeypad",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-SIR",
+      "category": "ezsSiren",
+      "manufacturer": null,
+      "series": null,
+      "name": "Siréna EZS",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsSiren",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
     }
   ]
 }

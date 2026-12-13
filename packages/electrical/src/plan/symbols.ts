@@ -1,4 +1,15 @@
 import type { CatalogItem } from '@ed/catalog';
+import { type SymbolShape, arcPoints } from '@ed/geometry';
+import {
+  LV_CATEGORY_SYMBOL,
+  LV_SYMBOL_IDS,
+  type LvSymbolId,
+  isLvSymbol,
+  lvDepthU,
+  lvSymbolShapes,
+} from '@ed/lowvoltage';
+
+export { type SymbolShape, arcPoints, shapesBounds } from '@ed/geometry';
 
 /**
  * Značky prvků podle české výkresové praxe (převzato z legendy výkresu silnoproudu, viz
@@ -7,7 +18,8 @@ import type { CatalogItem } from '@ed/catalog';
  * Rozměry v jednotce U = výška jednoduché zásuvky / 2 (legenda: 3,28 pt); velikost značky
  * `size` v mm odpovídá 2,6 U.
  */
-export type SymbolId =
+/** Značky elektro. */
+export type ElectricalSymbolId =
   | 'socket'
   | 'socket2'
   | 'socketIp44'
@@ -27,7 +39,11 @@ export type SymbolId =
   | 'met'
   | 'bonding';
 
-export const SYMBOL_IDS: readonly SymbolId[] = [
+/** Značka prvku: elektro nebo slaboproud (`@ed/lowvoltage`, v2 S1). */
+export type SymbolId = ElectricalSymbolId | LvSymbolId;
+
+/** Značky elektro (slaboproud: `LV_SYMBOL_IDS`). */
+export const SYMBOL_IDS: readonly ElectricalSymbolId[] = [
   'socket',
   'socket2',
   'socketIp44',
@@ -48,7 +64,7 @@ export const SYMBOL_IDS: readonly SymbolId[] = [
   'bonding',
 ];
 
-const KNOWN = new Set<string>(SYMBOL_IDS);
+const KNOWN = new Set<string>([...SYMBOL_IDS, ...LV_SYMBOL_IDS]);
 
 /** Značka kategorie, když položka katalogu vlastní nemá. */
 const CATEGORY_SYMBOL: Partial<Record<CatalogItem['category'], SymbolId>> = {
@@ -63,11 +79,11 @@ const CATEGORY_SYMBOL: Partial<Record<CatalogItem['category'], SymbolId>> = {
 export function symbolOf(item: Pick<CatalogItem, 'symbol' | 'category'> | null): SymbolId | null {
   if (!item) return null;
   if (item.symbol && KNOWN.has(item.symbol)) return item.symbol as SymbolId;
-  return CATEGORY_SYMBOL[item.category] ?? null;
+  return CATEGORY_SYMBOL[item.category] ?? LV_CATEGORY_SYMBOL[item.category] ?? null;
 }
 
 /** Hloubka značky od líce (v U) – pro volné prvky se značka vycentruje. */
-const DEPTH: Record<SymbolId, number> = {
+const DEPTH: Record<ElectricalSymbolId, number> = {
   socket: 2,
   socket2: 2.6,
   socketIp44: 2,
@@ -95,35 +111,10 @@ export function isRecessed(id: SymbolId | null): boolean {
 
 /** Hloubka značky od líce v mm (kam až do místnosti sahá) – pro umístění popisku. */
 export function symbolDepthMm(id: SymbolId, size: number): number {
-  return (DEPTH[id] * size) / 2.6;
+  return ((isLvSymbol(id) ? lvDepthU(id) : DEPTH[id]) * size) / 2.6;
 }
 
 type V = [number, number];
-
-/** Tvar značky v mm lokálního rámce. `stroke`/`fill` = obrys/výplň barvou značky. */
-export type SymbolShape =
-  | { kind: 'line'; pts: V[]; closed?: boolean; fill?: boolean }
-  | { kind: 'circle'; x: number; y: number; r: number; stroke: boolean; fill: boolean }
-  | { kind: 'rect'; x: number; y: number; w: number; h: number; stroke: boolean; fill: boolean }
-  /** Nápis se středem v (x, y), výška `size`; kreslí se vždy vodorovně (čitelně). */
-  | { kind: 'text'; x: number; y: number; text: string; size: number };
-
-/** Body oblouku (úhly ve stupních, rostoucí; osa y dolů). */
-export function arcPoints(
-  cx: number,
-  cy: number,
-  r: number,
-  from: number,
-  to: number,
-  n = 24,
-): V[] {
-  const pts: V[] = [];
-  for (let i = 0; i <= n; i++) {
-    const a = ((from + ((to - from) * i) / n) * Math.PI) / 180;
-    pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
-  }
-  return pts;
-}
 
 const D: V = [0.894, 0.447]; // rameno spínače do místnosti (legenda: 26,6° od osy)
 const DM: V = [0.894, -0.447]; // zrcadlové rameno
@@ -132,7 +123,7 @@ const neg = (v: V): V => [-v[0], -v[1]];
 const hookOf = (v: V): V => (v[0] * v[1] >= 0 ? [-v[1], v[0]] : [v[1], -v[0]]);
 
 /** Ramena spínačů podle řazení; `hook` = konec ramene s háčkem. */
-const SWITCH_ARMS: Partial<Record<SymbolId, { arms: V[]; hook: boolean }>> = {
+const SWITCH_ARMS: Partial<Record<ElectricalSymbolId, { arms: V[]; hook: boolean }>> = {
   switch1: { arms: [D], hook: true },
   switch5: { arms: [D, DM], hook: true },
   switch6: { arms: [D, neg(D)], hook: true },
@@ -142,7 +133,7 @@ const SWITCH_ARMS: Partial<Record<SymbolId, { arms: V[]; hook: boolean }>> = {
 };
 
 /** Tvary značky v jednotkách U, bez posunu. */
-function shapesU(id: SymbolId): SymbolShape[] {
+function shapesU(id: ElectricalSymbolId): SymbolShape[] {
   const stem = (len: number): SymbolShape => ({
     kind: 'line',
     pts: [
@@ -314,6 +305,7 @@ function shapesU(id: SymbolId): SymbolShape[] {
  * (`centered`) se kreslí na střed; vestavěná (do stěny) je posunutá o kousek do stěny.
  */
 export function symbolShapes(id: SymbolId, size: number, centered: boolean): SymbolShape[] {
+  if (isLvSymbol(id)) return lvSymbolShapes(id, size, centered);
   const U = size / 2.6;
   const x0 = centered ? (isRecessed(id) ? 0.6 * U : (-DEPTH[id] * U) / 2) : 0;
   const p = ([x, y]: V): V => [x0 + x * U, y * U];
@@ -329,34 +321,4 @@ export function symbolShapes(id: SymbolId, size: number, centered: boolean): Sym
         return { ...s, x: x0 + s.x * U, y: s.y * U, size: s.size * U };
     }
   });
-}
-
-/** Obalový obdélník tvarů (mm) – pro testy a rozložení legendy. */
-export function shapesBounds(shapes: readonly SymbolShape[]): {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-} {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  const add = (x: number, y: number) => {
-    minX = Math.min(minX, x);
-    minY = Math.min(minY, y);
-    maxX = Math.max(maxX, x);
-    maxY = Math.max(maxY, y);
-  };
-  for (const s of shapes) {
-    if (s.kind === 'line') for (const [x, y] of s.pts) add(x, y);
-    else if (s.kind === 'circle') {
-      add(s.x - s.r, s.y - s.r);
-      add(s.x + s.r, s.y + s.r);
-    } else if (s.kind === 'rect') {
-      add(s.x, s.y);
-      add(s.x + s.w, s.y + s.h);
-    } else add(s.x, s.y);
-  }
-  return { minX, minY, maxX, maxY };
 }

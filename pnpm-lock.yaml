@@ -62,6 +62,9 @@ importers:
       '@ed/io':
         specifier: workspace:^
         version: link:../../packages/io
+      '@ed/lowvoltage':
+        specifier: workspace:^
+        version: link:../../packages/lowvoltage
       '@ed/rules':
         specifier: workspace:^
         version: link:../../packages/rules
@@ -159,6 +162,9 @@ importers:
       '@ed/geometry':
         specifier: workspace:^
         version: link:../geometry
+      '@ed/lowvoltage':
+        specifier: workspace:^
+        version: link:../lowvoltage
       '@ed/rules':
         specifier: workspace:^
         version: link:../rules
@@ -211,6 +217,18 @@ importers:
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
+
+  packages/lowvoltage:
+    dependencies:
+      '@ed/catalog':
+        specifier: workspace:^
+        version: link:../catalog
+      '@ed/core':
+        specifier: workspace:^
+        version: link:../core
+      '@ed/geometry':
+        specifier: workspace:^
+        version: link:../geometry
 
   packages/rules:
     dependencies:
