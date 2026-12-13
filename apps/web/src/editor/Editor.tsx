@@ -392,8 +392,10 @@ export function Editor(props: {
   }, [tool, floorId, zoneShape]);
 
   const tolMm = SNAP_PX / view.scale;
+  const [equipmentGaps, setEquipmentGaps] = useState<DeviceSnap['gaps']>();
   const [guides, setGuides] = useState<number[][]>([]);
   const [movingItem, setMovingItem] = useState<Equipment | null>(null);
+  const [dragFree, setDragFree] = useState<{ id: Id; point: Point } | null>(null);
   const [deviceMenu, setDeviceMenu] = useState<Point | null>(null);
   useEffect(() => {
     setDeviceMenu(null);
@@ -467,6 +469,7 @@ export function Editor(props: {
     }
   }, [model, preview, dragWall, dragNode, settings.snapping, tolMm, userCtx]);
   const [magnet, setMagnet] = useState<DeviceSnap | null>(null);
+  const spacingGuides = magnet?.gaps ?? (collision?.blocked ? undefined : equipmentGaps);
   const lastDrag = useRef<{ raw: Point; snap: DeviceSnap | null } | null>(null);
   const alignDrag = (id: Id, item: CatalogItem | null | undefined, raw: Point, shift: boolean) => {
     const prop =
@@ -759,6 +762,7 @@ export function Editor(props: {
    * přesune (člen rámečku z něj vypadne, ostatní zůstanou na místě).
    */
   const moveDeviceTo = (v: DeviceView, local: Point, noJoin = false, shift = false) => {
+    setDragFree(null);
     if (multi.length > 1 && multi.includes(v.device.id)) {
       setGroupPreview(null);
       if (cancelledGroup.current) {
@@ -1105,6 +1109,37 @@ export function Editor(props: {
   }, [socketPreview.length]);
   const activeSlot =
     slotIndex === undefined ? undefined : socketPreview[slotIndex]?.payload.placement;
+  const [travel, setTravel] = useState(0);
+  const exactInput = useRef<HTMLInputElement>(null);
+  const heldArrow = useRef<{ exact: boolean; key: string; group: symbol; mm: number } | null>(null);
+  useEffect(() => {
+    let timer: number | undefined;
+    const clear = () => {
+      window.clearTimeout(timer);
+      setTravel(0);
+      heldArrow.current = null;
+    };
+    const release = (event: KeyboardEvent) => {
+      if (event.key !== heldArrow.current?.key) return;
+      heldArrow.current = null;
+      timer = window.setTimeout(clear, 1400);
+    };
+    const reset = (event: KeyboardEvent) => {
+      if (event.key === 'Alt' || event.key === 'Shift') return;
+      if (!event.repeat || event.key !== heldArrow.current?.key) clear();
+    };
+    window.addEventListener('keydown', reset, true);
+    window.addEventListener('keyup', release);
+    window.addEventListener('blur', clear);
+    window.addEventListener('pointerdown', clear, true);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', reset, true);
+      window.removeEventListener('keyup', release);
+      window.removeEventListener('blur', clear);
+      window.removeEventListener('pointerdown', clear, true);
+    };
+  }, []);
   const canNudge =
     !!floorId &&
     !pick &&
@@ -1140,6 +1175,24 @@ export function Editor(props: {
     const onKey = (e: KeyboardEvent) => {
       const { importOpen, mainView } = useProjectStore.getState();
       const direction = arrows[e.key];
+      const field = exactInput.current;
+      const exact = field && e.target === field ? field : null;
+      const planTarget = !ignoresProjectShortcuts(e) && isPlanShortcutTarget(e);
+      if (
+        field &&
+        planTarget &&
+        mainView === 'plan' &&
+        !importOpen &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        /^[0-9]$/.test(e.key)
+      ) {
+        e.preventDefault();
+        field.focus({ preventScroll: true });
+        field.value = e.key;
+        return;
+      }
       if (
         direction &&
         canNudge &&
@@ -1148,11 +1201,25 @@ export function Editor(props: {
         !importOpen &&
         !e.ctrlKey &&
         !e.metaKey &&
-        !ignoresProjectShortcuts(e) &&
-        isPlanShortcutTarget(e)
+        (planTarget || (exact && !e.defaultPrevented && !e.isComposing))
       ) {
         e.preventDefault();
-        const amount = e.altKey ? 1 : e.shiftKey ? 100 : step;
+        if (e.repeat && (exact || heldArrow.current?.exact)) return;
+        if (exact && !exact.reportValidity()) return;
+        if (!e.repeat || heldArrow.current?.key !== e.key)
+          heldArrow.current = { exact: !!exact, key: e.key, group: Symbol(), mm: 0 };
+        const gesture = heldArrow.current;
+        const amount = exact ? Number(exact.value) : e.altKey ? 1 : e.shiftKey ? 100 : step;
+        const record = () => {
+          if (exact) rootRef.current?.focus({ preventScroll: true });
+          gesture.mm += amount;
+          setTravel(gesture.mm);
+        };
+        const move = (commands: Command[]) => {
+          const before = useProjectStore.getState().project;
+          batch(commands, t('nudge.move'), userCtx, gesture.group);
+          if (useProjectStore.getState().project !== before) record();
+        };
         const local = rotate(direction, (-placement.rotationDeg * Math.PI) / 180);
         if (activeSlot?.kind === 'wall' && slotIndex !== undefined) {
           const wall = project.walls[activeSlot.wallId]!;
@@ -1173,7 +1240,10 @@ export function Editor(props: {
             )
           )
             setCommandError(t('row.invalidGap'));
-          else useProjectStore.setState({ commandError: null });
+          else {
+            useProjectStore.setState({ commandError: null });
+            record();
+          }
           return;
         }
         if (activeCable) {
@@ -1192,9 +1262,7 @@ export function Editor(props: {
                 ? { x: pt.x + local.x * amount, y: pt.y + local.y * amount }
                 : { x: pt.x, y: pt.y },
             );
-          dispatch(
-            setCableBends({ deviceId: activeCable.deviceId, kind: activeCable.kind, bends }),
-          );
+          move([setCableBends({ deviceId: activeCable.deviceId, kind: activeCable.kind, bends })]);
           return;
         }
         const actions = nudge(
@@ -1208,8 +1276,7 @@ export function Editor(props: {
           categoryOf,
         );
         if (typeof actions === 'string') setCommandError(t(actions));
-        else if (actions.length === 1) dispatch(actions[0]!);
-        else if (actions.length) batch(actions, t('nudge.move'));
+        else if (actions.length) move(actions);
         return;
       }
       if (
@@ -1613,6 +1680,33 @@ export function Editor(props: {
   const single = selectedViews.length === 1 ? selectedViews[0] : undefined;
   const dimensionSource =
     selection?.kind === 'assembly' ? project.assemblies[selection.id] : single?.device;
+  const measuredDevices = dragFree
+    ? deviceViews.filter((v) => v.device.id === dragFree.id)
+    : selectedViews;
+  const measuredEquipment =
+    movingGroup ??
+    (movingItem
+      ? [movingItem]
+      : equipmentDraft
+        ? [equipmentDraft]
+        : equipmentIds.map((id) => project.equipment[id]!).filter(Boolean));
+  const editGap =
+    (apply: (delta: Point) => void) =>
+    (at: Point, length: number, move: (v: number) => Point | null) =>
+      openDimensionEdit(
+        at,
+        length,
+        (v) => {
+          const delta = move(v);
+          if (!delta) {
+            setCommandError(t('equipment.invalidDistance'));
+            return;
+          }
+          if (v !== length) apply(delta);
+        },
+        undefined,
+        true,
+      );
   function deviceCommand(key: string) {
     const store = useProjectStore.getState();
     if (key === 'duplicate') {
@@ -1672,6 +1766,7 @@ export function Editor(props: {
       data-scale={view.scale}
       data-ox={view.x}
       data-oy={view.y}
+      data-spacing-mm={spacingGuides?.[0] && Math.round(distance(...spacingGuides[0]))}
       data-device-snap={magnet?.kind}
       data-ghost={ghost?.length ?? 0}
       data-ghost-invalid={ghostInvalid}
@@ -1845,11 +1940,13 @@ export function Editor(props: {
                         : { x: pos.x, y: pos.y, guides: [] };
                     const { x, y } = aligned;
                     ev.target.position({ x, y });
+                    setEquipmentGaps(aligned.gaps);
                     setGuides(aligned.guides);
                     setMovingItem({ ...e, x, y });
                   }}
                   onDragEnd={(ev) => {
                     setMovingItem(null);
+                    setEquipmentGaps(undefined);
                     setGuides([]);
                     ev.cancelBubble = true;
                     const next = { ...e, ...ev.target.position() };
@@ -2286,7 +2383,12 @@ export function Editor(props: {
                       select({ kind: 'device', id: v.device.id });
                     }}
                     onSnap={(raw, shift) => {
-                      if (!group) return alignDrag(v.device.id, v.item, raw, shift);
+                      if (!group) {
+                        const point = alignDrag(v.device.id, v.item, raw, shift);
+                        if (v.device.placement.kind === 'free')
+                          setDragFree({ id: v.device.id, point });
+                        return point;
+                      }
                       cancelledGroup.current = false;
                       if (commandError) useProjectStore.setState({ commandError: null });
                       const result = transferAt(v, raw);
@@ -2711,32 +2813,111 @@ export function Editor(props: {
                 data-testid="join-mark"
               />
             ))}
-            {tool === 'equipment' &&
-              !group &&
-              selectedEquipment &&
-              project.equipment[selectedEquipment]?.floorId === floorId && (
-                <Clearances
-                  edit={(at, length, move) =>
-                    openDimensionEdit(
-                      at,
-                      length,
-                      (v) => {
-                        const next = move(v);
-                        if (!next) {
-                          setCommandError(t('equipment.invalidDistance'));
-                          return;
-                        }
-                        if (v !== length) dispatch(saveEquipment(next));
-                      },
-                      undefined,
-                      true,
-                    )
+            {tool === 'equipment' && measuredEquipment[0]?.floorId === floorId && (
+              <Clearances
+                project={project}
+                px={px}
+                items={measuredEquipment}
+                edit={editGap((delta) => {
+                  const next = measuredEquipment.map((item) => ({
+                    ...item,
+                    x: item.x + delta.x,
+                    y: item.y + delta.y,
+                  }));
+                  if (groupCollisions(project, next).blocked) {
+                    setCommandError(t('equipment.collisionRejected'));
+                    return;
                   }
+                  if (next.length === 1) dispatch(saveEquipment(next[0]!));
+                  else
+                    batch(
+                      next.map((item) => saveEquipment(item)),
+                      t('equipment.moveGroup'),
+                    );
+                })}
+              />
+            )}
+            {selectable &&
+              !pick &&
+              !socketPreview.length &&
+              measuredDevices.length > 0 &&
+              measuredDevices.every((v) => v.device.placement.kind === 'free') && (
+                <Clearances
                   project={project}
-                  item={equipmentDraft ?? movingItem ?? project.equipment[selectedEquipment]!}
                   px={px}
+                  items={measuredDevices.map((v) => ({
+                    x: dragFree?.point.x ?? v.pose.x + (groupPreview?.shift.x ?? 0),
+                    y: dragFree?.point.y ?? v.pose.y + (groupPreview?.shift.y ?? 0),
+                    widthMm: 0,
+                    heightMm: 0,
+                    floorId: v.device.floorId,
+                    locked: v.device.locked,
+                  }))}
+                  edit={editGap((delta) => {
+                    const result = transferDevices(
+                      project,
+                      measuredDevices.map((v) => v.device),
+                      delta,
+                      false,
+                      categoryOf,
+                    );
+                    if (!result.items) {
+                      setCommandError(t('bulk.' + result.error));
+                      return;
+                    }
+                    batch(
+                      result.items.map((r) =>
+                        moveDevice({ id: r.device.id, placement: r.placement }),
+                      ),
+                      t('bulk.move'),
+                    );
+                  })}
                 />
               )}
+            {spacingGuides?.map(([a, b], i) => {
+              const length = distance(a, b);
+              return (
+                <Group
+                  key={'gap' + i}
+                  listening={false}
+                  x={a.x}
+                  y={a.y}
+                  rotation={(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI}
+                >
+                  <Line points={[0, 0, length, 0]} stroke="white" strokeWidth={px(4)} />
+                  <Line points={[0, 0, length, 0]} stroke="#087e70" strokeWidth={px(2)} />
+                  {[0, length].map((x) => (
+                    <Line
+                      key={x}
+                      points={[x, -px(6), x, px(6)]}
+                      stroke="#087e70"
+                      strokeWidth={px(2)}
+                    />
+                  ))}
+                  {length > px(66) && (
+                    <Group x={length / 2} rotation={b.x < a.x ? 180 : 0}>
+                      <Rect
+                        x={-px(32)}
+                        y={-px(10)}
+                        width={px(64)}
+                        height={px(20)}
+                        cornerRadius={px(5)}
+                        fill="#08685e"
+                      />
+                      <Text
+                        x={-px(32)}
+                        y={-px(6)}
+                        width={px(64)}
+                        align="center"
+                        fontSize={px(12)}
+                        fill="white"
+                        text={Math.round(length) + ' mm'}
+                      />
+                    </Group>
+                  )}
+                </Group>
+              );
+            })}
             {movingItem &&
               collision &&
               !collision.blocked &&
@@ -3039,6 +3220,11 @@ export function Editor(props: {
           aria-label={t('nudge.step')}
           title={t('nudge.hint')}
         >
+          {travel > 0 && (
+            <output className="nudge-distance" data-testid="nudge-distance">
+              {t('nudge.distance')} <b>{travel} mm</b>
+            </output>
+          )}
           <strong>{t('nudge.step')}</strong>
           {[1, 10, 100].map((n) => (
             <button
@@ -3053,6 +3239,28 @@ export function Editor(props: {
               {n} mm
             </button>
           ))}
+          <input
+            ref={exactInput}
+            className="nudge-exact"
+            type="text"
+            inputMode="numeric"
+            aria-label={t('nudge.exact')}
+            placeholder={t('nudge.placeholder')}
+            title={t('nudge.instructions')}
+            required
+            pattern="0*[1-9][0-9]{0,5}"
+            onBlur={(event) => {
+              event.currentTarget.value = '';
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                rootRef.current?.focus({ preventScroll: true });
+              }
+            }}
+          />
+          <span className="nudge-help">{t('nudge.instructions')}</span>
         </div>
       )}
       <div className="editor-status" data-testid="plan-stats">

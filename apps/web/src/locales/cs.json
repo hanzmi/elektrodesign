@@ -25,6 +25,10 @@
   },
   "nudge": {
     "step": "Krok šipek",
+    "exact": "Přesný posun v mm",
+    "placeholder": "Posun (mm)",
+    "instructions": "Zadejte 1 až 999 999 mm · Šipkou posuňte · Esc zruší",
+    "distance": "Posun",
     "hint": "Šipky posunou výběr. Alt + šipka posune o 1 mm, Shift + šipka o 100 mm.",
     "move": "Posun šipkou",
     "locked": "Výběr je zamčený nebo leží na jiném podlaží.",

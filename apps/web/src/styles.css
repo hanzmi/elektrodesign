@@ -3299,6 +3299,47 @@ button.linklike.ctl {
   color: white;
 }
 
+.nudge-distance {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: white;
+  background: #16355a;
+  border-radius: 7px;
+  padding: 6px 10px;
+  pointer-events: none;
+}
+
+.nudge-step .nudge-exact {
+  width: 92px;
+  min-width: 0;
+  padding: 5px 6px;
+  font: inherit;
+  border: 1px solid #98a2b3;
+  border-radius: 5px;
+}
+.nudge-help {
+  display: none;
+}
+.nudge-exact:focus + .nudge-help {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  display: block;
+  width: 100%;
+  color: white;
+  background: #16355a;
+  border-radius: 7px;
+  padding: 6px 10px;
+}
+.nudge-step:has(.nudge-exact:focus) .nudge-distance {
+  display: none;
+}
+
 .app .titlebar button.buildings-link {
   color: white;
   background: #ffffff20;

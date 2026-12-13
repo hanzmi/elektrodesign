@@ -649,3 +649,70 @@ test('plovoucí panel a pravé tlačítko pracují s výběrem a zachovají posu
   await expect(editor).not.toHaveAttribute('data-ox', before!);
   await expect(menu).toHaveCount(0);
 });
+
+test('kóta skupiny posune obě umyvadla a zachová rozteč', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 1000, 1500);
+  await ctrlClickMm(page, 2500, 1500);
+  await selectMode(page);
+  await clickMm(page, 1000, 1500);
+  await ctrlClickMm(page, 2500, 1500);
+  await expect(page.getByTestId('equipment-count')).toContainText('2');
+  const edit = page.getByTestId('dimension-input');
+  const gap = async (x: number) => {
+    const at = await screen(page, x, 1500);
+    await page.mouse.click(at.x, at.y - 11);
+  };
+  await gap(400);
+  await expect(edit).toHaveValue('600');
+  await edit.fill('900');
+  await edit.press('Enter');
+  await gap(3500);
+  await expect(edit).toHaveValue('800');
+  await edit.press('Escape');
+  await page.keyboard.press('Control+z');
+  await gap(400);
+  await expect(edit).toHaveValue('600');
+});
+
+test('stejné mezery mezi hranami umyvadel, Shift vypíná přichycení', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 900, 1500);
+  await ctrlClickMm(page, 3300, 1500);
+  await ctrlClickMm(page, 2100, 2600);
+  const from = await screen(page, 2100, 2600),
+    to = await screen(page, 2140, 1530);
+  const drag = async () => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+  };
+  const gap = page.locator('[data-spacing-mm="600"]');
+  await drag();
+  await expect(gap).toBeVisible();
+  await page.mouse.up();
+  await expect(gap).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.down('Shift');
+  await drag();
+  await expect(gap).toHaveCount(0);
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+});

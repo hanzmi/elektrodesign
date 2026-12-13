@@ -134,7 +134,7 @@ interface ProjectStore {
   openReview: (floorId: Id, notes: string[]) => void;
   setReviewOpen: (open: boolean) => void;
   dispatch: (command: Command, ctx?: CommandContext) => void;
-  batch: (commands: Command[], label: string, ctx?: CommandContext) => void;
+  batch: (commands: Command[], label: string, ctx?: CommandContext, group?: symbol) => void;
   undo: () => void;
   redo: () => void;
   replace: (project: Project, assets?: Record<string, Uint8Array>) => void;
@@ -332,8 +332,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     dispatch: (command, ctx = userCtx) => {
       guarded(() => get().history.execute(command, ctx));
     },
-    batch: (commands, label, ctx = userCtx) => {
-      guarded(() => get().history.executeBatch(commands, ctx, label));
+    batch: (commands, label, ctx = userCtx, group) => {
+      guarded(() => get().history.executeBatch(commands, ctx, label, group));
     },
     undo: () => get().history.undo(),
     redo: () => get().history.redo(),

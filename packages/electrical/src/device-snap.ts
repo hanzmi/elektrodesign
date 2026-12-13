@@ -1,11 +1,12 @@
 import type { AnchorPlacement, Id, Point, Project } from '@ed/core';
-import { distance, resolvePlacement } from '@ed/geometry';
+import { equalSpacing, rowSpacing, type GapGuide, distance, resolvePlacement } from '@ed/geometry';
 
 export interface DeviceSnap {
   placement: AnchorPlacement;
   point: Point;
   guides: Point[][];
-  kind: 'axis' | 'corner';
+  kind: 'axis' | 'corner' | 'spacing';
+  gaps?: GapGuide[];
 }
 
 /** Přichycení v půdorysu podlaží. Rámečky se porovnávají podle středu. */
@@ -33,6 +34,7 @@ export function snapDevice(
   if (pl.kind === 'free') {
     const point = { x: at.x, y: at.y };
     const guides: Point[][] = [];
+    const aligned = new Set<string>();
     for (const axis of ['x', 'y'] as const) {
       let best = tolerance;
       let match: Point | undefined;
@@ -44,9 +46,18 @@ export function snapDevice(
         }
       }
       if (match) {
+        aligned.add(axis);
         point[axis] = match[axis];
         guides.push([match, point]);
       }
+    }
+    const box = (p: Point) => ({ ...p, widthMm: 0, heightMm: 0 });
+    const free = refs.filter((r) => r.anchor.kind === 'free').map((r) => box(r.point));
+    for (const axis of ['x', 'y'] as const) {
+      const match = rowSpacing(box(point), free, axis, aligned.has(axis) ? 0 : tolerance);
+      if (!match || Math.abs(match.target - at[axis]) > tolerance) continue;
+      point[axis] = match.target;
+      return { point, placement: { ...pl, ...point }, guides, kind: 'spacing', gaps: match.gaps };
     }
     return guides.length ? { point, placement: { ...pl, ...point }, guides, kind: 'axis' } : null;
   }
@@ -58,7 +69,7 @@ export function snapDevice(
   const unit = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
   let best = tolerance;
   let result: DeviceSnap | null = null;
-  const consider = (offsetMm: number, ref: Point, corner?: [Point, Point]) => {
+  const consider = (offsetMm: number, ref: Point, corner?: [Point, Point], gaps?: GapGuide[]) => {
     const delta = Math.abs(offsetMm - pl.offsetMm);
     if (delta > best || offsetMm <= 0 || offsetMm >= len) return;
     if (
@@ -74,13 +85,16 @@ export function snapDevice(
     result = {
       placement,
       point,
-      kind: corner ? 'corner' : 'axis',
-      guides: corner
-        ? [
-            [ref, corner[0]],
-            [point, corner[1]],
-          ]
-        : [[ref, point]],
+      kind: gaps ? 'spacing' : corner ? 'corner' : 'axis',
+      ...(gaps && { gaps }),
+      guides: gaps
+        ? []
+        : corner
+          ? [
+              [ref, corner[0]],
+              [point, corner[1]],
+            ]
+          : [[ref, point]],
     };
   };
   for (const { point, anchor } of refs) {
@@ -102,6 +116,29 @@ export function snapDevice(
       if (other.id === wall.id ? target === node : target !== node) continue;
       consider(fromStart ? gap : len - gap, point, [nearStart ? start : end, fromStart ? a : b]);
     }
+  }
+  const row = refs.flatMap(({ anchor }) =>
+    anchor.kind === 'wall' && anchor.wallId === pl.wallId && anchor.side === pl.side
+      ? [anchor.offsetMm]
+      : [],
+  );
+  const spacing = equalSpacing(
+    pl.offsetMm,
+    0,
+    row.map((n) => [n, n]),
+    best,
+  );
+  if (spacing) {
+    const pos = (n: number) => ({
+      x: at.x + unit.x * (n - pl.offsetMm),
+      y: at.y + unit.y * (n - pl.offsetMm),
+    });
+    consider(
+      spacing.target,
+      pos(row[0]!),
+      undefined,
+      spacing.gaps.map(([a, b]) => [pos(a), pos(b)]),
+    );
   }
   return result;
 }

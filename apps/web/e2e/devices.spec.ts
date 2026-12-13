@@ -590,3 +590,80 @@ test('přesun ukáže příčinu kolize před puštěním a vrátí celou skupin
   await expect(page.locator('.socket-dims button').first()).toHaveText('600 mm');
   await expect(page.locator('.socket-dims button').last()).toHaveText('800 mm');
 });
+
+test('kóta od líce stěny posune pouze vybrané stropní světlo', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-SV-STROP');
+  await clickMm(page, 2000, 1500);
+  await selectMode(page);
+  await clickMm(page, 2000, 1500);
+  const edit = page.getByTestId('dimension-input');
+  const gap = async (x: number) => {
+    const at = await screen(page, x, 1500);
+    await page.mouse.click(at.x, at.y - 11);
+  };
+  await gap(1050);
+  await expect(edit).toHaveValue('1900');
+  await edit.fill('1400');
+  await edit.press('Enter');
+  await gap(800);
+  await expect(edit).toHaveValue('1400');
+  await edit.press('Escape');
+  await page.keyboard.press('Control+z');
+  await gap(1050);
+  await expect(edit).toHaveValue('1900');
+});
+
+test('po přetažení světla kóta posune dvojici bez změny rozteče', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-SV-STROP');
+  await clickMm(page, 1000, 1500);
+  await clickMm(page, 3000, 1500);
+  await selectMode(page);
+  await clickMm(page, 1000, 1500);
+  const a = await screen(page, 1000, 1500);
+  const b = await screen(page, 1500, 1500);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 10 });
+  await page.mouse.up();
+  await page.keyboard.down('Shift');
+  await clickMm(page, 3000, 1500);
+  await page.keyboard.up('Shift');
+  const edit = page.getByTestId('dimension-input');
+  const gap = async (x: number) => {
+    const at = await screen(page, x, 1500);
+    await page.mouse.click(at.x, at.y - 11);
+    await expect(edit).toBeVisible();
+    return Number(await edit.inputValue());
+  };
+  const left = await gap(800);
+  expect(Math.abs(left - 1400)).toBeLessThan(12);
+  await edit.fill('1000');
+  await edit.press('Enter');
+  expect(Math.abs((await gap(3250)) - (900 + left - 1000))).toBeLessThan(1);
+});
+
+test('magnet prodlouží rozteč světel a po puštění odstraní vodítka', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-SV-STROP');
+  for (const [x, y] of [
+    [800, 1200],
+    [1800, 1200],
+    [2800, 2300],
+  ] as const)
+    await clickMm(page, x, y);
+  await selectMode(page);
+  const from = await screen(page, 2800, 2300),
+    to = await screen(page, 2840, 1220);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  const gap = page.locator('[data-device-snap="spacing"]');
+  await expect(gap).toHaveAttribute('data-spacing-mm', '1000');
+  await page.mouse.up();
+  await expect(gap).toHaveCount(0);
+});
