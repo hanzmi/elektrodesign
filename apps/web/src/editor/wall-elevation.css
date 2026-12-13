@@ -134,3 +134,19 @@ dialog.elevation .cut-toggle {
     height: 150px;
   }
 }
+.opposite-note {
+  color: #653596;
+  margin: 6px 0;
+}
+.cut-alerts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+dialog.elevation .cut-alerts button {
+  background: #fff3e4;
+  border-color: #e1a563;
+  color: #873809;
+}

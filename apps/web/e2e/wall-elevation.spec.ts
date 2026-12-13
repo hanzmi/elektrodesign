@@ -75,3 +75,39 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   await clickMm(page, 1000, 200);
   await expect(entry).toHaveValue('floorConduit');
 });
+
+test('překryv protilehlých krabic po změně hloubky zmizí', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  for (const y of [180, -180]) {
+    await pickItem(page, 'GEN-ZAS-1');
+    await clickMm(page, 1000, y);
+    await selectMode(page);
+  }
+  await useTool(page, 'Stěna');
+  await clickMm(page, 2500, 0);
+  await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
+  const depth = dialog.getByRole('spinbutton');
+  await depth.fill('170');
+  await depth.press('Enter');
+  const alert = dialog.getByRole('button', { name: /Překryv protilehlých krabic/ });
+  await expect(alert).toContainText('15 mm');
+  await alert.click();
+  await expect(dialog.getByTestId('cut-box')).toHaveCount(2);
+  await dialog.getByText('Otočit pohled').click();
+  await expect(alert).toContainText('15 mm');
+  await depth.fill('20');
+  await depth.press('Enter');
+  await expect(alert).toHaveCount(0);
+  await expect(dialog).toContainText('Mezera mezi krabicemi · 10 mm');
+});

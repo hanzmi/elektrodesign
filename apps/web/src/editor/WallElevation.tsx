@@ -4,6 +4,8 @@ import type { Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
 import { useCables } from './routing';
 import {
+  oppositeChecks,
+  schematicWireDepth,
   sectionContents,
   updateDevice,
   elevationWiring,
@@ -63,6 +65,17 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const move = (v: number) => setPosition(Math.max(0, Math.min(length, reverse ? length - v : v)));
   const dispatch = useProjectStore((s) => s.dispatch);
   const { frames, wires } = sectionContents(view, lines, x);
+  const otherSide = reverse ? 'right' : 'left';
+  const back = wallElevation(project, wall, otherSide);
+  const backLines = elevationWiring(project, wall, otherSide, back, list).lines;
+  const opposite = sectionContents(back, backLines, length - x);
+  const { pairs, risks } = oppositeChecks(
+    { devices, lines },
+    { devices: back.devices, lines: backLines },
+    length,
+    d,
+  );
+  const alerts = pairs.filter((p) => p.gap <= 0);
   const sectionId = useId();
   const [detail, setDetail] = useState(true);
   const [focusId, setFocusId] = useState('');
@@ -72,13 +85,14 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
     setDetail(true);
   };
   const active = frames.find((f) => f.id === focusId) ?? frames[0];
+  const nearest = pairs.filter((p) => p.id === active?.id).sort((a, b) => a.gap - b.gap)[0];
   const gaps = sectionGaps(view, x);
   const unit = Math.max(length / 630, h / 320, d / 110);
   const scale = 1 / unit;
   const width = length * scale,
     height = h * scale,
     depth = d * scale;
-  const wireX = Math.min(20, d / 2) * scale;
+  const wireX = schematicWireDepth(d) * scale;
   const rows = [
     ...openings.map((o) => ({
       id: o.id,
@@ -105,6 +119,32 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
       <p>
         {t(`elevation.${side}`)} · {t('elevation.axis')} {Math.round(length)} mm
       </p>
+      {(back.devices.length > 0 || backLines.length > 0) && (
+        <div className="opposite-note">{t('opposite.both')}</div>
+      )}
+      {(alerts.length > 0 || risks.length > 0) && (
+        <div className="cut-alerts">
+          {alerts.map((a) => (
+            <button key={a.id + a.other} onClick={() => focus(a.id, a.x)}>
+              {a.gap === 0
+                ? t('opposite.touch')
+                : t('opposite.overlap') + ' ' + Number((-a.gap).toFixed(2)) + ' mm'}{' '}
+              · {t('opposite.at')} {Math.round(a.x)} mm{' '}
+              {(project.devices[a.id]?.frameDepthMm == null ||
+                project.devices[a.other]?.frameDepthMm == null) &&
+                '(' + t('recess.estimate') + ')'}
+            </button>
+          ))}
+          {risks.map((v) => (
+            <button key={v} onClick={() => move(v)}>
+              {t('opposite.risk')} · {t('opposite.at')} {Math.round(v)} mm
+            </button>
+          ))}
+          {risks.length > 0 && (
+            <small>{t('opposite.check', { depth: schematicWireDepth(d) })}</small>
+          )}
+        </div>
+      )}
       <div className="elev-views">
         <svg
           className="elev-main"
@@ -180,52 +220,65 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                     fill="white"
                   />
                 ))}
-                <g transform={`translate(${-depth / 2},0)`}>
-                  {wires.map((l, i) =>
-                    l.cross ? (
-                      <circle
-                        key={i}
-                        cx={wireX}
-                        cy={(h - l.z) * scale}
-                        r={Math.min(2, wireX)}
-                        fill="#61f7cc"
-                        stroke="#154436"
-                      />
-                    ) : (
-                      <line
-                        data-testid="cut-wire"
-                        vectorEffect="non-scaling-stroke"
-                        key={i}
-                        x1={wireX}
-                        x2={wireX}
-                        y1={(h - l.z) * scale}
-                        y2={(h - l.z2) * scale}
-                        stroke="#61f7cc"
-                        strokeWidth={3}
-                        strokeDasharray={l.planned ? '6 4' : undefined}
-                      />
-                    ),
-                  )}
-                  {frames.map((f) => (
-                    <g key={f.id} transform={`translate(0,${(h - f.z) * scale})`}>
-                      <rect
-                        data-testid="cut-box"
-                        x={0}
-                        y={(-f.chord * scale) / 2}
-                        height={f.chord * scale}
-                        width={f.depth * scale}
-                        fill={f.depth > d ? '#ff8b79' : '#ffce70'}
-                      />
-                      <rect
-                        x={-10 * scale}
-                        y={-41 * scale}
-                        width={10 * scale}
-                        height={82 * scale}
-                        fill="#087eb0"
-                      />
-                    </g>
-                  ))}
-                </g>
+                {[{ frames, wires }, opposite].map(({ frames, wires }, index) => (
+                  <g
+                    key={index}
+                    transform={
+                      index ? `translate(${depth / 2},0) scale(-1,1)` : `translate(${-depth / 2},0)`
+                    }
+                  >
+                    {wires.map((l, i) =>
+                      l.cross ? (
+                        <circle
+                          key={i}
+                          cx={wireX}
+                          cy={(h - l.z) * scale}
+                          r={Math.min(2, wireX)}
+                          fill={index ? '#d9b8ff' : '#61f7cc'}
+                          stroke="#154436"
+                        />
+                      ) : (
+                        <line
+                          data-testid="cut-wire"
+                          vectorEffect="non-scaling-stroke"
+                          key={i}
+                          x1={wireX}
+                          x2={wireX}
+                          y1={(h - l.z) * scale}
+                          y2={(h - l.z2) * scale}
+                          stroke={index ? '#d9b8ff' : '#61f7cc'}
+                          strokeWidth={3}
+                          strokeDasharray={l.planned ? '6 4' : undefined}
+                        />
+                      ),
+                    )}
+                    {frames.map((f) => (
+                      <g key={f.id} transform={`translate(0,${(h - f.z) * scale})`}>
+                        <rect
+                          data-testid="cut-box"
+                          x={0}
+                          y={(-f.chord * scale) / 2}
+                          height={f.chord * scale}
+                          width={f.depth * scale}
+                          fill={
+                            f.depth > d || alerts.some((a) => a.id === f.id || a.other === f.id)
+                              ? '#ff8b79'
+                              : index
+                                ? '#d9b8ff'
+                                : '#ffce70'
+                          }
+                        />
+                        <rect
+                          x={-10 * scale}
+                          y={-41 * scale}
+                          width={10 * scale}
+                          height={82 * scale}
+                          fill={index ? '#8043b5' : '#087eb0'}
+                        />
+                      </g>
+                    ))}
+                  </g>
+                ))}{' '}
               </g>
               <text y={height + 32}>{d} mm</text>
             </g>
@@ -271,10 +324,21 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
             <div>
               {t('recess.axis')} · {active.z} mm
             </div>
-            <div>
-              {t(active.depth > d ? 'recess.over' : 'recess.behind')} ·{' '}
-              {Number(Math.abs(d - active.depth).toFixed(2))} mm
-            </div>
+            {!nearest && (
+              <div>
+                {t(active.depth > d ? 'recess.over' : 'recess.behind')} ·{' '}
+                {Number(Math.abs(d - active.depth).toFixed(2))} mm
+              </div>
+            )}{' '}
+            {nearest && (
+              <div>
+                {t(nearest.gap < 0 ? 'opposite.overlap' : 'opposite.gap')} ·{' '}
+                {Number(Math.abs(nearest.gap).toFixed(2))} mm{' '}
+                {(project.devices[nearest.other]?.frameDepthMm == null ||
+                  project.devices[nearest.id]?.frameDepthMm == null) &&
+                  '(' + t('recess.estimate') + ')'}
+              </div>
+            )}
             {Math.abs(active.x - x) > 0.01 && (
               <button onClick={() => focus(active.id, active.x)}>{t('recess.center')}</button>
             )}

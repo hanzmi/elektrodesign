@@ -2,7 +2,13 @@ import { expect, it } from 'vitest';
 import { addFloor, createProject, createSeededIdGenerator, execute } from '@ed/core';
 import { starterLayout } from './starter-layout';
 import { placeDevice, updateDevice } from './device-commands';
-import { sectionContents, elevationWiring, wallElevation, sectionGaps } from './wall-elevation';
+import {
+  oppositeChecks,
+  sectionContents,
+  elevationWiring,
+  wallElevation,
+  sectionGaps,
+} from './wall-elevation';
 
 function base() {
   const ids = createSeededIdGenerator(127);
@@ -125,4 +131,32 @@ it('volný kabel mimo stěnu neskryje návrh přívodu podlahou u žádné zásu
   expect(sectionContents(view, lines, 2156).wires).toHaveLength(0);
   for (const x of [1945, 2544])
     expect(sectionContents(view, lines, x).wires[0]).toMatchObject({ planned: true, z2: 0 });
+});
+
+it('protilehlé krabice zohledňují zrcadlení, výšku i hloubku', () => {
+  const ids = createSeededIdGenerator(48);
+  const a = { id: ids.next(), code: 'A', diameter: 73, depth: 66, x: 750, heightMm: 300 };
+  const b = { ...a, id: ids.next(), x: 3250 };
+  const front = { devices: [a], lines: [] },
+    back = { devices: [b], lines: [] };
+  for (const thickness of [100, 132, 200]) {
+    expect(oppositeChecks(front, back, 4000, thickness).pairs[0]).toMatchObject({
+      gap: thickness - 132,
+      x: 750,
+    });
+    expect(oppositeChecks(back, front, 4000, thickness).pairs[0]?.x).toBe(3250);
+  }
+  for (const change of [{ heightMm: null }, { heightMm: 373 }, { x: 3305, heightMm: 350 }]) {
+    expect(
+      oppositeChecks(front, { devices: [{ ...b, ...change }], lines: [] }, 4000, 100).pairs,
+    ).toEqual([]);
+  }
+  const wire = { x: 3250, x2: 3250, z: 0, z2: 900, planned: true };
+  const cables = { devices: [], lines: [wire] };
+  expect(oppositeChecks(front, cables, 4000, 85).risks).toEqual([750]);
+  expect(oppositeChecks(cables, front, 4000, 85).risks).toEqual([3250]);
+  expect(oppositeChecks(front, cables, 4000, 100).risks).toEqual([]);
+  expect(
+    oppositeChecks({ devices: [], lines: [{ ...wire, x: 750, x2: 750 }] }, cables, 4000, 40).risks,
+  ).toEqual([750]);
 });

@@ -1,3 +1,4 @@
+import { projectOnSegment, segmentIntersection } from './segment';
 import type { PathPoint, Id, Project, Wall, WallSide } from '@ed/core';
 import { resolveDevice } from './devices';
 import { distance, normalize, sub, dot } from './vec2';
@@ -151,4 +152,54 @@ export function sectionContents(
     return [{ ...l, z, z2: z, cross: true }];
   });
   return { frames, wires };
+}
+
+export const schematicWireDepth = (thickness: number) => Math.min(20, thickness / 2);
+type Face = {
+  devices: ReturnType<typeof wallElevation>['devices'];
+  lines: ReturnType<typeof elevationWiring>['lines'];
+};
+export function oppositeChecks(front: Face, back: Face, length: number, thickness: number) {
+  const rear = back.devices.map((d) => ({ ...d, x: length - d.x }));
+  const rearLines = back.lines.map((l) => ({ ...l, x: length - l.x, x2: length - l.x2 }));
+  const pairs: { id: Id; other: Id; x: number; gap: number }[] = [];
+  for (const a of front.devices)
+    for (const b of rear) {
+      if (a.heightMm === null || b.heightMm === null) continue;
+      if (Math.hypot(a.x - b.x, a.heightMm - b.heightMm) >= (a.diameter + b.diameter) / 2) continue;
+      pairs.push({ id: a.id, other: b.id, x: (a.x + b.x) / 2, gap: thickness - a.depth - b.depth });
+    }
+  const wireDepth = schematicWireDepth(thickness);
+  const risks = new Map<string, number>();
+  const segment = (l: Face['lines'][number]) =>
+    [
+      { x: l.x, y: l.z },
+      { x: l.x2, y: l.z2 },
+    ] as const;
+  function inspect(boxes: Face['devices'], wires: Face['lines']) {
+    for (const box of boxes) {
+      if (box.heightMm === null || box.depth + wireDepth < thickness) continue;
+      for (const wire of wires) {
+        const hit = projectOnSegment({ x: box.x, y: box.heightMm }, ...segment(wire));
+        if (hit.distance <= box.diameter / 2) risks.set(box.id, hit.point.x);
+      }
+    }
+  }
+  inspect(front.devices, rearLines);
+  inspect(rear, front.lines);
+  if (2 * wireDepth >= thickness)
+    for (const a of front.lines)
+      for (const b of rearLines) {
+        const [p, q] = segment(a),
+          [r, s] = segment(b);
+        const hit =
+          segmentIntersection(p, q, r, s)?.point ??
+          [p, q, r, s].find(
+            (v) =>
+              projectOnSegment(v, p, q).distance < 0.001 &&
+              projectOnSegment(v, r, s).distance < 0.001,
+          );
+        if (hit) risks.set('wire' + hit.x, hit.x);
+      }
+  return { pairs, risks: [...new Set(risks.values())] };
 }

@@ -1,4 +1,13 @@
 {
+  "opposite": {
+    "both": "Řez zobrazuje obě strany stěny. Fialová označuje protější stranu.",
+    "gap": "Mezera mezi krabicemi",
+    "overlap": "Překryv protilehlých krabic",
+    "touch": "Krabice se dotýkají",
+    "risk": "Možný střet s protějším vedením",
+    "check": "Ověřte skutečnou hloubku vodiče. Výpočet používá {{depth}} mm od líce.",
+    "at": "Řez zleva"
+  },
   "recess": {
     "detail": "Detail řezu",
     "axis": "Výška osy",
