@@ -3217,3 +3217,18 @@ button.linklike.ctl {
   background: #175cd3;
   color: white;
 }
+
+.nudge-distance {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: white;
+  background: #16355a;
+  border-radius: 7px;
+  padding: 6px 10px;
+  pointer-events: none;
+}

@@ -1094,18 +1094,31 @@ export function Editor(props: {
   }, [socketPreview.length]);
   const activeSlot =
     slotIndex === undefined ? undefined : socketPreview[slotIndex]?.payload.placement;
-  const heldArrow = useRef<{ key: string; group: symbol } | null>(null);
+  const [travel, setTravel] = useState(0);
+  const heldArrow = useRef<{ key: string; group: symbol; mm: number } | null>(null);
   useEffect(() => {
+    let timer: number | undefined;
     const clear = () => {
+      window.clearTimeout(timer);
+      setTravel(0);
       heldArrow.current = null;
     };
     const release = (event: KeyboardEvent) => {
-      if (event.key === heldArrow.current?.key) clear();
+      if (event.key !== heldArrow.current?.key) return;
+      heldArrow.current = null;
+      timer = window.setTimeout(clear, 1400);
     };
+    const reset = (event: KeyboardEvent) => {
+      if (event.key === 'Alt' || event.key === 'Shift') return;
+      if (!event.repeat || event.key !== heldArrow.current?.key) clear();
+    };
+    window.addEventListener('keydown', reset, true);
     window.addEventListener('keyup', release);
     window.addEventListener('blur', clear);
     window.addEventListener('pointerdown', clear, true);
     return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', reset, true);
       window.removeEventListener('keyup', release);
       window.removeEventListener('blur', clear);
       window.removeEventListener('pointerdown', clear, true);
@@ -1159,10 +1172,18 @@ export function Editor(props: {
       ) {
         e.preventDefault();
         if (!e.repeat || heldArrow.current?.key !== e.key)
-          heldArrow.current = { key: e.key, group: Symbol() };
-        const { group } = heldArrow.current;
-        const move = (commands: Command[]) => batch(commands, t('nudge.move'), userCtx, group);
+          heldArrow.current = { key: e.key, group: Symbol(), mm: 0 };
+        const gesture = heldArrow.current;
         const amount = e.altKey ? 1 : e.shiftKey ? 100 : step;
+        const record = () => {
+          gesture.mm += amount;
+          setTravel(gesture.mm);
+        };
+        const move = (commands: Command[]) => {
+          const before = useProjectStore.getState().project;
+          batch(commands, t('nudge.move'), userCtx, gesture.group);
+          if (useProjectStore.getState().project !== before) record();
+        };
         const local = rotate(direction, (-placement.rotationDeg * Math.PI) / 180);
         if (activeSlot?.kind === 'wall' && slotIndex !== undefined) {
           const wall = project.walls[activeSlot.wallId]!;
@@ -1183,7 +1204,10 @@ export function Editor(props: {
             )
           )
             setCommandError(t('row.invalidGap'));
-          else useProjectStore.setState({ commandError: null });
+          else {
+            useProjectStore.setState({ commandError: null });
+            record();
+          }
           return;
         }
         if (activeCable) {
@@ -3043,6 +3067,11 @@ export function Editor(props: {
           aria-label={t('nudge.step')}
           title={t('nudge.hint')}
         >
+          {travel > 0 && (
+            <output className="nudge-distance" data-testid="nudge-distance">
+              {t('nudge.distance')} <b>{travel} mm</b>
+            </output>
+          )}
           <strong>{t('nudge.step')}</strong>
           {[1, 10, 100].map((n) => (
             <button

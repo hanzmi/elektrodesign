@@ -39,10 +39,13 @@ test('šipky posouvají dveře, respektují volbu kroku, fokus polí a historii'
   await page.keyboard.press('Control+z');
   await expect(input).toHaveValue('1609');
   for (let i = 0; i < 3; i++) await page.keyboard.down('ArrowRight');
+  const travel = page.getByTestId('nudge-distance');
+  await expect(travel).toHaveText('Posun 3 mm');
   await page.keyboard.up('ArrowRight');
   await expect(input).toHaveValue('1612');
   await page.keyboard.press('ArrowRight');
   await expect(input).toHaveValue('1613');
+  await expect(travel).toHaveText('Posun 1 mm');
   await page.keyboard.press('Control+z');
   await expect(input).toHaveValue('1612');
   await page.keyboard.press('Control+z');
@@ -120,6 +123,10 @@ test('posun stěny a samostatného koncového uzlu', async ({ page }) => {
   await useTool(page, 'Stěna');
   await clickMm(page, 2000, 500);
   await page.keyboard.press('Shift+ArrowDown');
+  const travel = page.getByTestId('nudge-distance');
+  await expect(travel).toHaveText('Posun 100 mm');
+  await page.keyboard.press('ArrowRight');
+  await expect(travel).toHaveCount(0);
   await clickMm(page, 500, 600);
   const props = page.getByTestId('properties');
   await expect(props).toContainText('x 500 mm, y 600 mm');
