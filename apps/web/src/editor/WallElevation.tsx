@@ -1,0 +1,191 @@
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Wall } from '@ed/core';
+import { sectionGaps, wallElevation } from '@ed/geometry';
+import { useProjectStore } from '../store';
+import { useCatalog } from '../catalog';
+import './wall-elevation.css';
+
+export function WallElevation({ wall }: { wall: Wall }) {
+  const { t } = useTranslation();
+  const modal = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        onClick={() => {
+          setOpen(true);
+          modal.current?.showModal();
+        }}
+      >
+        {t('elevation.title')}
+      </button>
+      <dialog
+        ref={modal}
+        className="elevation"
+        aria-label={t('elevation.title')}
+        onClose={() => setOpen(false)}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        {open && <Drawing wall={wall} close={() => modal.current?.close()} />}
+      </dialog>
+    </>
+  );
+}
+
+function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
+  const { t } = useTranslation();
+  const { byCode } = useCatalog();
+  const project = useProjectStore((s) => s.project);
+  const [reverse, flip] = useState(false);
+  const side = reverse ? 'left' : 'right';
+  const view = wallElevation(project, wall, side);
+  const { length, openings, devices } = view;
+  const { heightMm: h, thicknessMm: d } = wall;
+  const [position, setPosition] = useState(length / 2);
+  const x = reverse ? length - position : position;
+  const move = (v: number) => setPosition(Math.max(0, Math.min(length, reverse ? length - v : v)));
+  const gaps = sectionGaps(view, x);
+  const unit = Math.max(length / 630, h / 320, d / 110);
+  const scale = 1 / unit;
+  const width = length * scale,
+    height = h * scale,
+    depth = d * scale;
+  const rows = [
+    ...openings.map((o) => ({
+      id: o.id,
+      x: o.x,
+      name: t(`openingKind.${o.kind}`),
+      size: o.widthMm + ' × ' + o.heightMm,
+      height: o.sillMm,
+    })),
+    ...devices.map((o) => ({
+      id: o.id,
+      x: o.x,
+      name: byCode.get(o.code)?.name ?? o.code,
+      size: '—',
+      height: o.heightMm,
+    })),
+  ].sort((a, b) => a.x - b.x);
+  return (
+    <>
+      <div className="elev-head">
+        <strong>{t('elevation.title')}</strong>
+        <button onClick={() => flip(!reverse)}>{t('elevation.flip')}</button>
+        <button onClick={close}>{t('elevation.close')}</button>
+      </div>
+      <p>
+        {t(`elevation.${side}`)} · {t('elevation.axis')} {Math.round(length)} mm
+      </p>
+      <svg
+        role="img"
+        aria-label={t('elevation.title')}
+        viewBox={`-64 -34 ${width + Math.max(depth, 110) + 110} ${height + 76}`}
+        width="100%"
+        style={{ maxHeight: '46vh' }}
+      >
+        <g stroke="#415970" fill="#e2ebf0">
+          <rect width={width} height={height} />
+          {openings.map((o) => (
+            <rect
+              key={o.id}
+              x={(o.x - o.widthMm / 2) * scale}
+              y={(h - o.sillMm - o.heightMm) * scale}
+              width={o.widthMm * scale}
+              height={o.heightMm * scale}
+              fill="white"
+            />
+          ))}
+        </g>
+        <path
+          d={`M${x * scale} -12 v${height + 24}`}
+          stroke="#c24b13"
+          strokeWidth="2"
+          strokeDasharray="7 4"
+        />
+        {devices.map(
+          (o) =>
+            o.heightMm !== null && (
+              <circle
+                key={o.id}
+                cx={o.x * scale}
+                cy={(h - o.heightMm) * scale}
+                r="5"
+                fill="#006592"
+                stroke="white"
+              />
+            ),
+        )}
+        <g fill="#203f54" fontSize="16" textAnchor="middle">
+          <text x={-34} y={height / 2}>
+            {h}
+          </text>
+          <text x={width / 2} y={height + 32}>
+            {Math.round(length)} mm
+          </text>
+          <g transform={`translate(${width + 80},0)`}>
+            <text y="-14">{t('elevation.cut')}</text>
+            <rect x={-depth / 2} width={depth} height={height} fill="#415970" />
+            {gaps.map((o) => (
+              <rect
+                key={o.id}
+                x={-depth / 2}
+                y={(h - o.sillMm - o.heightMm) * scale}
+                width={depth}
+                height={o.heightMm * scale}
+                fill="white"
+              />
+            ))}
+            <text y={height + 32}>{d} mm</text>
+          </g>
+        </g>
+        <rect
+          width={width}
+          height={height}
+          fill="transparent"
+          cursor="crosshair"
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            move(((e.clientX - box.left) * length) / box.width);
+          }}
+        />
+      </svg>
+      <label>
+        {t('elevation.position')} <b>{Math.round(x)} mm</b> ·{' '}
+        {gaps.map((o) => t(`openingKind.${o.kind}`)).join(', ') || t('elevation.solid')}
+        <input
+          type="range"
+          min={0}
+          max={Math.round(length)}
+          value={Math.round(x)}
+          onChange={(e) => move(e.target.valueAsNumber)}
+        />
+      </label>
+      <p>{t('elevation.hint')}</p>
+      {rows.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              {(['item', 'offset', 'size', 'height'] as const).map((key) => (
+                <th key={key}>{t(`elevation.${key}`)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td>
+                  <button onClick={() => move(row.x)}>{row.name}</button>
+                </td>
+                <td>{Math.round(row.x)} mm</td>
+                <td>{row.size}</td>
+                <td>{row.height === null ? t('elevation.unknown') : row.height + ' mm'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {!devices.length && <p>{t('elevation.empty')}</p>}
+    </>
+  );
+}

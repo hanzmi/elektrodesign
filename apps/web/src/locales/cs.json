@@ -1,4 +1,23 @@
 {
+  "elevation": {
+    "edit": "Upravit stěnu",
+    "title": "Pohled na stěnu",
+    "flip": "Otočit pohled",
+    "close": "Zavřít",
+    "right": "Od začátku ke konci stěny",
+    "left": "Od konce k začátku stěny",
+    "cut": "Příčný řez",
+    "position": "Řez zleva",
+    "solid": "Plná stěna",
+    "hint": "Klikněte do výkresu nebo vyberte položku pro řez jejím středem.",
+    "offset": "Zleva",
+    "height": "Výška od podlahy",
+    "unknown": "Nezadáno",
+    "empty": "Na této straně nejsou žádné elektroprvky.",
+    "axis": "Délka v ose",
+    "size": "Šířka × výška",
+    "item": "Otvor nebo prvek"
+  },
   "setup": {
     "title": "Nová stavba",
     "fit": "Zobrazit celé podlaží",

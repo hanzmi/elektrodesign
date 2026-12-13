@@ -1,0 +1,58 @@
+dialog.elevation {
+  width: min(850px, 91vw);
+  max-height: 90vh;
+  padding: 20px;
+  border: 0;
+  border-radius: 14px;
+  color: #203f54;
+  font: 15px/1.45 system-ui;
+  background: white;
+}
+.elevation::backdrop {
+  background: #10283d88;
+}
+.elev-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.elev-head strong {
+  font-size: 21px;
+  margin-right: auto;
+}
+dialog.elevation button {
+  width: auto;
+  min-height: 38px;
+  padding: 7px 12px;
+  color: #075784;
+  background: #edf6fb;
+  border: 1px solid #b6d6e8;
+  border-radius: 7px;
+  cursor: pointer;
+}
+dialog.elevation button:hover {
+  background: #d7edfa;
+}
+dialog.elevation label {
+  display: block;
+  font-size: 16px;
+}
+dialog.elevation input {
+  display: block;
+  width: 100%;
+  accent-color: #c24b13;
+  cursor: pointer;
+  height: 30px;
+}
+.elevation table {
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+.elevation td,
+.elevation th {
+  padding: 6px;
+  border-bottom: 1px solid #dde6ec;
+}

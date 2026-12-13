@@ -1,0 +1,22 @@
+import { test, expect } from '@playwright/test';
+import { newProject, clickMm } from './helpers';
+test('řez oknem zůstane při otočení na stejném místě', async ({ page }) => {
+  await newProject(page);
+  await page.getByText('Začít s průvodcem').click();
+  await page.getByText('Vyzkoušet ukázkový byt').click();
+  await page.getByText('Vytvořit a pokračovat').click();
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 7');
+  await page.getByRole('button', { name: 'Upravit stěnu' }).click();
+  await clickMm(page, 850, 50);
+  await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
+  const range = dialog.getByRole('slider');
+  await range.press('Home');
+  await expect(dialog).toContainText('Plná stěna');
+  await dialog.getByRole('button', { name: 'Okno' }).click();
+  await expect(range).toHaveValue('2000');
+  await dialog.getByText('Otočit pohled').click();
+  await expect(range).toHaveValue('2100');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
