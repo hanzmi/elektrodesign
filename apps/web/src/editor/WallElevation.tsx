@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Wall } from '@ed/core';
+import type { Room, Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
 import { useCables } from './routing';
 import {
@@ -169,39 +169,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
     setPdf('busy');
     try {
       const { exportWallPdf } = await import('../export/wall-pdf');
-      const warnings = [
-        ...alerts.map(
-          (a) =>
-            t(a.gap === 0 ? 'opposite.touch' : 'opposite.overlap') +
-            ' · ' +
-            Math.round(a.x) +
-            ' mm',
-        ),
-        ...risks.map((v) => t('opposite.risk') + ' · ' + Math.round(v) + ' mm'),
-        ...devices.flatMap((o) => {
-          const dev = project.devices[o.id]!;
-          const notes: string[] = [];
-          if (missing.has(o.id)) notes.push(t('entry.missing'));
-          else if (missingEntry.has(o.id)) notes.push(t('entry.preview'));
-          else if (!connected.has(o.id)) notes.push(t('entry.none'));
-          if (o.heightMm === null) notes.push(t('device.heightMissing'));
-          if (o.depth > d) notes.push(t('recess.warning'));
-          if ((dev.wireDepthMm ?? schematicWireDepth(d)) > o.depth) notes.push(t('recess.deep'));
-          return notes.map((n) => Math.round(o.x) + ' mm · ' + n);
-        }),
-      ];
-      await exportWallPdf({
-        project,
-        wall,
-        side,
-        view,
-        lines,
-        cut: x,
-        opposite,
-        rows,
-        warnings,
-        t,
-      });
+      await exportWallPdf({ project, wall, side, cut: x, list, byCode, t });
       setPdf('ready');
     } catch {
       setPdf('failed');
@@ -772,6 +740,32 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
         </>
       )}
       {!devices.length && <p>{t('elevation.empty')}</p>}
+    </>
+  );
+}
+
+export function RoomPdf({ room }: { room: Room }) {
+  const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
+  const { list } = useCables();
+  const { byCode } = useCatalog();
+  const [state, set] = useState<'ready' | 'busy' | 'failed' | 'empty'>('ready');
+  async function save() {
+    set('busy');
+    try {
+      const { exportRoomPdf } = await import('../export/wall-pdf');
+      set((await exportRoomPdf({ project, list, byCode, t }, room)) ? 'ready' : 'empty');
+    } catch {
+      set('failed');
+    }
+  }
+  return (
+    <>
+      <button disabled={state === 'busy'} onClick={() => void save()}>
+        {t(state === 'busy' ? 'wallPdf.working' : 'wallPdf.room')}
+      </button>
+      {state === 'failed' && <p role="alert">{t('wallPdf.error')}</p>}
+      {state === 'empty' && <p role="alert">{t('wallPdf.empty')}</p>}
     </>
   );
 }

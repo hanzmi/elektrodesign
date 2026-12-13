@@ -1,5 +1,7 @@
 {
   "wallPdf": {
+    "room": "Stáhnout stěny místnosti v PDF",
+    "empty": "Místnost nemá uzavřený obvod. Zkontrolujte napojení stěn.",
     "save": "Stáhnout PDF",
     "working": "Připravuji PDF…",
     "error": "PDF se nepodařilo vytvořit. Zkontrolujte rozměry a zkuste export znovu.",

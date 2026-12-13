@@ -15,6 +15,11 @@ test('průvodce vytvoří pokoj podle světlých rozměrů a uchová režim', as
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 4 · Otvory: 0 · Místnosti: 1');
   await page.getByRole('button', { name: /Pokoj.*17,5/ }).click();
   await expect(page.getByTestId('room-area')).toContainText('17,5');
+  const download = page.waitForEvent('download');
+  await page.getByText('Stáhnout stěny místnosti v PDF').click();
+  const pdf = await download;
+  expect(pdf.suggestedFilename()).toContain('Pokoj pro hosty');
+  expect(await pdf.failure()).toBeNull();
   await page.getByText('Zobrazit celé podlaží').click();
   await page.getByText('Rozmístit zásuvky a světla').click();
   await expect(page.getByTestId('catalog-panel')).toBeVisible();

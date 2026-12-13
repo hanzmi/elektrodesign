@@ -1,45 +1,149 @@
-import type { Project, Wall, WallSide } from '@ed/core';
+import type { useCatalog } from '../catalog';
+import type { Room, Project, Wall, WallSide } from '@ed/core';
 import {
   elevationDimensions,
   schematicWireDepth,
   sectionContents,
-  type wallElevation,
-  type elevationWiring,
+  wallElevation,
+  elevationWiring,
+  oppositeChecks,
+  resolveFloorRooms,
+  roomAt,
+  interiorPoint,
+  projectOnSegment,
+  distance,
 } from '@ed/geometry';
 import type { VectorItem, VectorSheet, VectorStroke } from '@ed/io/vector';
 import type { TFunction } from 'i18next';
 import { downloadBytes } from '../file';
 import { loadFonts, safe } from './panel-drawing';
 
-type Input = {
+type Context = {
   project: Project;
+  t: TFunction;
+  list: Parameters<typeof elevationWiring>[4];
+  byCode: ReturnType<typeof useCatalog>['byCode'];
+};
+type Input = Context & {
   wall: Wall;
   side: WallSide;
-  view: ReturnType<typeof wallElevation>;
-  lines: ReturnType<typeof elevationWiring>['lines'];
-  cut: number;
-  opposite: ReturnType<typeof sectionContents>;
-  rows: { name: string; x: number; height: number | null; size: string; id: Wall['id'] }[];
-  warnings: string[];
-  t: TFunction;
+  cut?: number;
+  start?: number;
+  end?: number;
+  roomName?: string;
 };
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const mm = (v: number) => String(Math.round(v));
 
-export async function exportWallPdf({
-  project: p,
-  wall: w,
-  side,
-  view,
-  lines,
-  cut,
-  opposite,
-  rows,
-  warnings,
-  t,
-}: Input) {
-  const [{ sheetsToPdf }, fonts] = await Promise.all([import('@ed/io/vector'), loadFonts()]);
+export async function exportWallPdf(input: Input) {
   const sheets: VectorSheet[] = [];
+  const title = appendWall(sheets, input);
+  await download(sheets, title);
+}
+
+export async function exportRoomPdf(ctx: Context, room: Room) {
+  const { project: p } = ctx;
+  const seed =
+    room.boundary.kind === 'auto' ? room.boundary.seed : interiorPoint(room.boundary.polygon);
+  const area = seed && roomAt(resolveFloorRooms(p, room.floorId).detected, seed);
+  if (!area) return false;
+  const roomName = [room.number, room.name].filter(Boolean).join(' ');
+  const sheets: VectorSheet[] = [];
+  const edges = area.axisPolygon;
+  for (const [i, from] of edges.entries()) {
+    const wall = p.walls[area.edgeWallIds[i]!]!;
+    const a = p.wallNodes[wall.startNode]!,
+      b = p.wallNodes[wall.endNode]!;
+    const u = projectOnSegment(from, a, b).t,
+      v = projectOnSegment(edges[(i + 1) % edges.length]!, a, b).t;
+    // Ignore virtual links connecting a partition end to the adjoining wall axis.
+    if (Math.abs(u - v) * distance(a, b) < 1) continue;
+    appendWall(sheets, {
+      ...ctx,
+      roomName,
+      wall,
+      side: u < v ? 'right' : 'left',
+      start: u < v ? u : 1 - u,
+      end: u < v ? v : 1 - v,
+    });
+  }
+  if (!sheets.length) return false;
+  await download(sheets, roomName + ' · ' + p.name);
+  return true;
+}
+
+function appendWall(
+  sheets: VectorSheet[],
+  { project, wall, side, list, byCode, t, start = 0, end = 1, cut: chosen, roomName }: Input,
+) {
+  const p = project,
+    w = wall,
+    d = w.thicknessMm;
+  const full = wallElevation(p, w, side);
+  const { missing, missingEntry, connected, lines: all } = elevationWiring(p, w, side, full, list);
+  const lo = full.length * start,
+    hi = full.length * end;
+  const local = <T extends { x: number }>(items: T[]) =>
+    items.filter((o) => o.x >= lo && o.x <= hi).map((o) => ({ ...o, x: o.x - lo }));
+  const devices = local(full.devices),
+    openings = local(full.openings);
+  const view = { length: hi - lo, devices, openings };
+  const lines = all.flatMap((l) => {
+    const dx = l.x2 - l.x;
+    if (Math.max(l.x, l.x2) < lo || Math.min(l.x, l.x2) > hi) return [];
+    const x = Math.max(lo, Math.min(hi, l.x)),
+      x2 = Math.max(lo, Math.min(hi, l.x2));
+    const zAt = (v: number) => l.z + ((l.z2 - l.z) * (v - l.x)) / dx;
+    return [{ ...l, x: x - lo, x2: x2 - lo, z: dx ? zAt(x) : l.z, z2: dx ? zAt(x2) : l.z2 }];
+  });
+  const cut =
+    chosen ?? devices.find((o) => o.heightMm !== null)?.x ?? openings[0]?.x ?? view.length / 2;
+  const other = side === 'right' ? 'left' : 'right';
+  const back = wallElevation(p, w, other);
+  const rear = elevationWiring(p, w, other, back, list).lines;
+  const opposite = sectionContents(back, rear, full.length - lo - cut);
+  const checks = oppositeChecks(
+    { devices: full.devices, lines: all },
+    { devices: back.devices, lines: rear },
+    full.length,
+    d,
+  );
+  const alerts = local(checks.pairs.filter((a) => a.gap <= 0));
+  const risks = checks.risks.filter((x) => x >= lo && x <= hi).map((x) => x - lo);
+  const rows = [
+    ...openings.map((o) => ({
+      id: o.id,
+      x: o.x,
+      name: t(`openingKind.${o.kind}`),
+      size: o.widthMm + ' × ' + o.heightMm,
+      height: o.sillMm,
+    })),
+    ...devices.map((o) => ({
+      id: o.id,
+      x: o.x,
+      name: byCode.get(o.code)?.name ?? o.code,
+      size: 'Ø ' + o.diameter + ' mm',
+      height: o.heightMm,
+    })),
+  ].sort((a, b) => a.x - b.x);
+  const warnings = [
+    ...alerts.map(
+      (a) =>
+        t(a.gap === 0 ? 'opposite.touch' : 'opposite.overlap') + ' · ' + Math.round(a.x) + ' mm',
+    ),
+    ...risks.map((v) => t('opposite.risk') + ' · ' + Math.round(v) + ' mm'),
+    ...devices.flatMap((o) => {
+      const dev = project.devices[o.id]!;
+      const notes: string[] = [];
+      if (missing.has(o.id)) notes.push(t('entry.missing'));
+      else if (missingEntry.has(o.id)) notes.push(t('entry.preview'));
+      else if (!connected.has(o.id)) notes.push(t('entry.none'));
+      if (o.heightMm === null) notes.push(t('device.heightMissing'));
+      if (o.depth > d) notes.push(t('recess.warning'));
+      if ((dev.wireDepthMm ?? schematicWireDepth(d)) > o.depth) notes.push(t('recess.deep'));
+      return notes.map((n) => Math.round(o.x) + ' mm · ' + n);
+    }),
+  ];
   let items: VectorItem[] = [];
   const text = (
     x: number,
@@ -67,7 +171,11 @@ export async function exportWallPdf({
   ) => items.push({ kind: 'rect', x, y, w: width, h: height, stroke });
   const walls = Object.values(p.walls).filter((a) => a.floorId === w.floorId);
   const title = t('wallPdf.title', { n: walls.findIndex((a) => a.id === w.id) + 1 });
-  const name = [p.name, p.floors[w.floorId]?.name, title, t(`elevation.${side}`)].join(' · ');
+  const base = [p.name, p.floors[w.floorId]?.name];
+  const labels = [title, t(`elevation.${side}`)];
+  const name = (roomName ? [roomName, ...labels, ...base] : [...base, ...labels])
+    .filter(Boolean)
+    .join(' · ');
   function page(label: string) {
     items = [];
     sheets.push({ width: 297, height: 210, items });
@@ -193,8 +301,11 @@ export async function exportWallPdf({
       v = point(a.endNode);
     line(u.x, u.y, v.x, v.y);
   }
-  const a = point(w.startNode),
-    b = point(w.endNode);
+  const u = point(w.startNode),
+    v = point(w.endNode);
+  const at = (f: number) => ({ x: u.x + (v.x - u.x) * f, y: u.y + (v.y - u.y) * f });
+  const a = at(side === 'right' ? start : 1 - end),
+    b = at(side === 'right' ? end : 1 - start);
   for (const shift of [-0.3, 0, 0.3])
     line(a.x + shift, a.y - shift, b.x + shift, b.y - shift, 'symbol');
   const left = side === 'right' ? a : b;
@@ -268,6 +379,10 @@ export async function exportWallPdf({
       y += 8;
     }
   }
+  return name;
+}
+async function download(sheets: VectorSheet[], name: string) {
+  const [{ sheetsToPdf }, fonts] = await Promise.all([import('@ed/io/vector'), loadFonts()]);
   downloadBytes(
     await sheetsToPdf(sheets, fonts, { title: name, date: new Date() }),
     safe(short(name, 75)) + '.pdf',
