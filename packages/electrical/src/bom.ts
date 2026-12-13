@@ -73,10 +73,13 @@ const KIND_ORDER: Record<PanelDeviceKind, number> = {
   terminalBlock: 14,
 };
 
+type Locate = (key: string, deviceId: Id) => void;
+
 function panelDeviceRows(
   project: Project,
   onFloor: (floorId: Id) => boolean,
   scope?: ReadonlySet<Id>,
+  locate?: Locate,
 ): BomPanelDeviceRow[] {
   const rows = new Map<string, BomPanelDeviceRow>();
   for (const pd of Object.values(project.panelDevices)) {
@@ -94,6 +97,7 @@ function panelDeviceRows(
       channels: pd.channels,
     };
     const key = JSON.stringify(params);
+    locate?.('panel:' + key, panel.deviceId);
     const row = rows.get(key) ?? { ...params, labels: [], count: 0 };
     row.labels.push(`${panel.label}/${pd.label}`);
     row.count += 1;
@@ -158,6 +162,7 @@ export function billOfMaterials(
   floorIds?: readonly Id[],
   cables?: CableTable,
   scope?: ReadonlySet<Id>,
+  locate?: Locate,
 ): BillOfMaterials {
   const items = projectCatalogItems(project, catalog);
   const onFloor = (floorId: Id) => !floorIds || floorIds.includes(floorId);
@@ -166,7 +171,10 @@ export function billOfMaterials(
   );
 
   const counts = new Map<string, number>();
-  for (const d of devices) counts.set(d.catalogCode, (counts.get(d.catalogCode) ?? 0) + 1);
+  for (const d of devices) {
+    counts.set(d.catalogCode, (counts.get(d.catalogCode) ?? 0) + 1);
+    locate?.('device:' + d.catalogCode, d.id);
+  }
   const deviceRows = [...counts].map(([code, count]) => ({
     code,
     item: items.get(code) ?? null,
@@ -200,6 +208,7 @@ export function billOfMaterials(
     const prev = frames.get(key) ?? row;
     prev.count += 1;
     frames.set(key, prev);
+    if (first) locate?.('frame:' + key, first.id);
   }
 
   const boxes = new Map<string | null, number>();
@@ -214,16 +223,22 @@ export function billOfMaterials(
         ? project.placementDefaults.drywallBoxType
         : project.placementDefaults.boxType);
     const slots = item?.frameSlots ?? 1;
+    locate?.('box:' + JSON.stringify(box), d.id);
     boxes.set(box, (boxes.get(box) ?? 0) + slots);
   }
 
+  if (locate && cables)
+    for (const cable of cables.rows) {
+      if (!scope || scope.has(cable.deviceId))
+        locate('cable:' + JSON.stringify(cable.cableType), cable.deviceId);
+    }
   return {
     devices: deviceRows,
     frames: [...frames.values()].sort(
       (a, b) => a.slots - b.slots || a.orientation.localeCompare(b.orientation),
     ),
     boxes: [...boxes].map(([boxType, count]) => ({ boxType, count })),
-    panelDevices: panelDeviceRows(project, onFloor, scope),
+    panelDevices: panelDeviceRows(project, onFloor, scope, locate),
     cables:
       scope && cables
         ? summarizeCables(cables.rows.filter((r) => scope.has(r.deviceId))).totals

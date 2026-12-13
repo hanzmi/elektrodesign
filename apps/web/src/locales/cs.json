@@ -1,5 +1,13 @@
 {
   "budget": {
+    "find": "Najít ve výkresu",
+    "collapse": "Skrýt umístění",
+    "position": "X {{x}} · Y {{y}} mm",
+    "height": "výška {{n}} mm",
+    "noPosition": "Poloha není určena",
+    "source": "Ukázat výchozí prvek",
+    "panel": "Ukázat rozvaděč",
+    "show": "Ukázat v půdorysu",
     "project": "Celkový soupis",
     "room": "Místnost {{n}}",
     "excel": "Stáhnout Excel",

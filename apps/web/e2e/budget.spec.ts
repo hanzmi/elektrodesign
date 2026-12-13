@@ -65,4 +65,12 @@ test('celkový soupis otevře celou stavbu a sečte obě místnosti', async ({ p
   const first = await quantity();
   await scope.selectOption({ index: 2 });
   expect(first + (await quantity())).toBe(total);
+  await sockets.getByText('Najít ve výkresu').click();
+  await expect(sockets.getByRole('listitem')).toHaveCount(await quantity());
+  await scope.selectOption('all');
+  await sockets.getByText('Najít ve výkresu').click();
+  await expect(sockets.getByRole('listitem')).toHaveCount(total);
+  await sockets.getByText('Ukázat v půdorysu').last().click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByTestId('device-height')).toBeVisible();
 });

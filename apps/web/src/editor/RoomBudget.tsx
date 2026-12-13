@@ -1,3 +1,4 @@
+import { resolveDevice } from '@ed/geometry';
 import { writeXlsx } from '@ed/io';
 import { downloadBytes, XLSX_MIME, projectFileName } from '../file';
 import { useState, useRef } from 'react';
@@ -45,15 +46,32 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   const project = useProjectStore((s) => s.project);
   const { catalog, byCode } = useCatalog();
   const table = useCableTable();
+  const infos = deviceInfos(project, (c) => byCode.get(c) ?? null);
+  const [expanded, expand] = useState('');
   const ids =
     scope === 'all'
       ? undefined
-      : new Set(
-          [...deviceInfos(project, (c) => byCode.get(c) ?? null).values()]
-            .filter((i) => (i.roomId ?? 'none') === scope)
-            .map((i) => i.id),
-        );
-  const bom = billOfMaterials(project, catalog, undefined, table, ids);
+      : new Set([...infos.values()].filter((i) => (i.roomId ?? 'none') === scope).map((i) => i.id));
+  const locations = new Map<string, Set<Id>>();
+  const bom = billOfMaterials(project, catalog, undefined, table, ids, (key, deviceId) => {
+    const group = locations.get(key) ?? new Set<Id>();
+    group.add(deviceId);
+    locations.set(key, group);
+  });
+  function showDevice(deviceId: Id, cable: boolean) {
+    const device = project.devices[deviceId];
+    if (!device) return;
+    const pose = resolveDevice(project, device)?.pose;
+    if (!pose) return;
+    close();
+    const store = useProjectStore.getState();
+    store.setMainView('plan');
+    store.setFloor(device.floorId);
+    store.setTool('select');
+    store.select({ kind: 'device', id: deviceId });
+    if (cable) store.updateSettings({ showRoutes: true });
+    store.requestFocus([pose]);
+  }
   function row(key: string, name: string, qty: number, base: number | null = null, missing = 0) {
     const override = project.materialPricesCzk?.[key];
     const price = override ?? base;
@@ -179,7 +197,10 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
         <select
           aria-label={t('budget.scope')}
           value={scope}
-          onChange={(e) => setScope(e.target.value)}
+          onChange={(e) => {
+            expand('');
+            setScope(e.target.value);
+          }}
         >
           <option value="all">{t('budget.all')}</option>
           {rooms.map((r) => (
@@ -218,6 +239,69 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                   <tr key={r.key}>
                     <td>
                       {r.name}
+                      {locations.has(r.key) && (
+                        <div className="budget-locations">
+                          <button
+                            className="linklike"
+                            aria-expanded={expanded === r.key}
+                            onClick={() => expand(expanded === r.key ? '' : r.key)}
+                          >
+                            {t(expanded === r.key ? 'budget.collapse' : 'budget.find')}
+                          </button>
+                          {expanded === r.key && (
+                            <ol>
+                              {[...locations.get(r.key)!].map((deviceId) => {
+                                const info = infos.get(deviceId);
+                                if (!info) return null;
+                                const { device, roomId } = info;
+                                const room =
+                                  rooms.find((o) => o.id === roomId)?.label ??
+                                  [project.floors[device.floorId]?.name, t('budget.none')].join(
+                                    ' · ',
+                                  );
+                                const pos = resolveDevice(project, device);
+                                return (
+                                  <li key={deviceId}>
+                                    <button
+                                      disabled={!pos}
+                                      onClick={() =>
+                                        showDevice(deviceId, r.key.startsWith('cable:'))
+                                      }
+                                    >
+                                      <strong>{room}</strong>
+                                      <span>
+                                        {[device.label, info.item?.name ?? device.catalogCode]
+                                          .filter(Boolean)
+                                          .join(' · ')}
+                                      </span>
+                                      <span>
+                                        {pos
+                                          ? t('budget.position', {
+                                              x: Math.round(pos.pose.x),
+                                              y: Math.round(pos.pose.y),
+                                            })
+                                          : t('budget.noPosition')}
+                                        {pos?.heightMm != null &&
+                                          ' · ' +
+                                            t('budget.height', { n: Math.round(pos.heightMm) })}
+                                      </span>
+                                      <b>
+                                        {t(
+                                          r.key.startsWith('cable:')
+                                            ? 'budget.source'
+                                            : r.key.startsWith('panel:')
+                                              ? 'budget.panel'
+                                              : 'budget.show',
+                                        )}
+                                      </b>
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ol>
+                          )}
+                        </div>
+                      )}
                       {r.missing > 0 && (
                         <div>
                           {t('bom.cableMissing')} · {r.missing}
