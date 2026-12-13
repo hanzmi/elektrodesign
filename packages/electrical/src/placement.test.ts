@@ -605,3 +605,25 @@ it('hromadné úpravy respektují otvor, výšku i zónu', () => {
   expect(plan(450)).toBe('zone');
   expect(plan(700)).toHaveLength(3);
 });
+
+it('rozteč na stěně pokračuje na stejné straně a ignoruje přesouvaný prvek', () => {
+  const s = setup();
+  const first = place(s, 'GEN-ZAS-1', 600, 200);
+  place(s, 'GEN-ZAS-1', 1150, 200);
+  const moved = place(s, 'GEN-ZAS-1', 1900, 200);
+  const anchor = s.p.devices[first]!.placement;
+  if (anchor.kind !== 'wall') throw Error('wall');
+  expect(snapDevice(s.p, s.floorId, moved, { ...anchor, offsetMm: 1680 }, 40)).toMatchObject({
+    kind: 'spacing',
+    placement: { offsetMm: 1700 },
+  });
+});
+it('rozteč nesmí přichytit zásuvku do okna', () => {
+  const s = setup();
+  const first = place(s, 'GEN-ZAS-1', 600, 200);
+  place(s, 'GEN-ZAS-1', 1400, 200);
+  const moved = place(s, 'GEN-ZAS-1', 1900, 200);
+  const anchor = s.p.devices[first]!.placement;
+  if (anchor.kind !== 'wall') throw Error('wall');
+  expect(snapDevice(s.p, s.floorId, moved, { ...anchor, offsetMm: 2180 }, 40)).toBeNull();
+});

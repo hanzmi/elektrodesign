@@ -688,3 +688,31 @@ test('kóta skupiny posune obě umyvadla a zachová rozteč', async ({ page }) =
   await gap(400);
   await expect(edit).toHaveValue('600');
 });
+
+test('stejné mezery mezi hranami umyvadel, Shift vypíná přichycení', async ({ page }) => {
+  await newProject(page);
+  await ribbonTab(page, 'Půdorys');
+  await page.getByRole('button', { name: 'Vybavení', exact: true }).click();
+  await page.getByTestId('equip-basin').click();
+  await clickMm(page, 900, 1500);
+  await ctrlClickMm(page, 3300, 1500);
+  await ctrlClickMm(page, 2100, 2600);
+  const from = await screen(page, 2100, 2600),
+    to = await screen(page, 2140, 1530);
+  const drag = async () => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+  };
+  const gap = page.locator('[data-spacing-mm="600"]');
+  await drag();
+  await expect(gap).toBeVisible();
+  await page.mouse.up();
+  await expect(gap).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.down('Shift');
+  await drag();
+  await expect(gap).toHaveCount(0);
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+});

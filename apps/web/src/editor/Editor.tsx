@@ -391,6 +391,7 @@ export function Editor(props: {
   }, [tool, floorId, zoneShape]);
 
   const tolMm = SNAP_PX / view.scale;
+  const [equipmentGaps, setEquipmentGaps] = useState<DeviceSnap['gaps']>();
   const [guides, setGuides] = useState<number[][]>([]);
   const [movingItem, setMovingItem] = useState<Equipment | null>(null);
   const [dragFree, setDragFree] = useState<{ id: Id; point: Point } | null>(null);
@@ -467,6 +468,7 @@ export function Editor(props: {
     }
   }, [model, preview, dragWall, dragNode, settings.snapping, tolMm, userCtx]);
   const [magnet, setMagnet] = useState<DeviceSnap | null>(null);
+  const spacingGuides = magnet?.gaps ?? (collision?.blocked ? undefined : equipmentGaps);
   const lastDrag = useRef<{ raw: Point; snap: DeviceSnap | null } | null>(null);
   const alignDrag = (id: Id, item: CatalogItem | null | undefined, raw: Point, shift: boolean) => {
     const prop =
@@ -1752,6 +1754,7 @@ export function Editor(props: {
       data-scale={view.scale}
       data-ox={view.x}
       data-oy={view.y}
+      data-spacing-mm={spacingGuides?.[0] && Math.round(distance(...spacingGuides[0]))}
       data-device-snap={magnet?.kind}
       data-ghost={ghost?.length ?? 0}
       data-ghost-invalid={ghostInvalid}
@@ -1925,11 +1928,13 @@ export function Editor(props: {
                         : { x: pos.x, y: pos.y, guides: [] };
                     const { x, y } = aligned;
                     ev.target.position({ x, y });
+                    setEquipmentGaps(aligned.gaps);
                     setGuides(aligned.guides);
                     setMovingItem({ ...e, x, y });
                   }}
                   onDragEnd={(ev) => {
                     setMovingItem(null);
+                    setEquipmentGaps(undefined);
                     setGuides([]);
                     ev.cancelBubble = true;
                     const next = { ...e, ...ev.target.position() };
@@ -2855,6 +2860,50 @@ export function Editor(props: {
                   })}
                 />
               )}
+            {spacingGuides?.map(([a, b], i) => {
+              const length = distance(a, b);
+              return (
+                <Group
+                  key={'gap' + i}
+                  listening={false}
+                  x={a.x}
+                  y={a.y}
+                  rotation={(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI}
+                >
+                  <Line points={[0, 0, length, 0]} stroke="white" strokeWidth={px(4)} />
+                  <Line points={[0, 0, length, 0]} stroke="#087e70" strokeWidth={px(2)} />
+                  {[0, length].map((x) => (
+                    <Line
+                      key={x}
+                      points={[x, -px(6), x, px(6)]}
+                      stroke="#087e70"
+                      strokeWidth={px(2)}
+                    />
+                  ))}
+                  {length > px(66) && (
+                    <Group x={length / 2} rotation={b.x < a.x ? 180 : 0}>
+                      <Rect
+                        x={-px(32)}
+                        y={-px(10)}
+                        width={px(64)}
+                        height={px(20)}
+                        cornerRadius={px(5)}
+                        fill="#08685e"
+                      />
+                      <Text
+                        x={-px(32)}
+                        y={-px(6)}
+                        width={px(64)}
+                        align="center"
+                        fontSize={px(12)}
+                        fill="white"
+                        text={Math.round(length) + ' mm'}
+                      />
+                    </Group>
+                  )}
+                </Group>
+              );
+            })}
             {movingItem &&
               collision &&
               !collision.blocked &&

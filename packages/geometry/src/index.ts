@@ -21,3 +21,4 @@ export * from './route-commands';
 export * from './polyline-edit';
 export * from './protection';
 export * from './equipment';
+export * from './spacing';

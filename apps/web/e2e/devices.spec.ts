@@ -645,3 +645,25 @@ test('po přetažení světla kóta posune dvojici bez změny rozteče', async (
   await edit.press('Enter');
   expect(Math.abs((await gap(3250)) - (900 + left - 1000))).toBeLessThan(1);
 });
+
+test('magnet prodlouží rozteč světel a po puštění odstraní vodítka', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-SV-STROP');
+  for (const [x, y] of [
+    [800, 1200],
+    [1800, 1200],
+    [2800, 2300],
+  ] as const)
+    await clickMm(page, x, y);
+  await selectMode(page);
+  const from = await screen(page, 2800, 2300),
+    to = await screen(page, 2840, 1220);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  const gap = page.locator('[data-device-snap="spacing"]');
+  await expect(gap).toHaveAttribute('data-spacing-mm', '1000');
+  await page.mouse.up();
+  await expect(gap).toHaveCount(0);
+});

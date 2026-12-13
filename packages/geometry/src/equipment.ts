@@ -1,3 +1,4 @@
+import { rowSpacing, type GapGuide } from './spacing';
 import {
   expandedBounds,
   CommandError,
@@ -215,8 +216,18 @@ export function alignEquipment(
   }
   const gx = nearest('x', wall.lockX),
     gy = nearest('y', wall.lockY);
-  const x = item.x + (gx?.delta ?? 0),
+  let x = item.x + (gx?.delta ?? 0),
     y = item.y + (gy?.delta ?? 0);
+  let gaps: GapGuide[] | undefined;
+  const horizontal = !gx && !wall.lockX && rowSpacing({ ...item, x, y }, others, 'x', tolerance);
+  const vertical = !gy && !wall.lockY && rowSpacing({ ...item, x, y }, others, 'y', tolerance);
+  if (horizontal) {
+    x = horizontal.target;
+    gaps = horizontal.gaps;
+  } else if (vertical) {
+    y = vertical.target;
+    gaps = vertical.gaps;
+  }
   const guides: number[][] = [];
   if ((x !== item.x || y !== item.y) && equipmentCollisions(project, { ...item, x, y }).blocked)
     return { x: item.x, y: item.y, guides };
@@ -234,7 +245,7 @@ export function alignEquipment(
       Math.max(x + item.widthMm, gy.other.x + gy.other.widthMm),
       gy.at,
     ]);
-  return { x, y, guides };
+  return { x, y, guides, ...(gaps && { gaps }) };
 }
 
 export type EquipmentClipboard = { items: Equipment[]; zones: ProtectionZone[] };
