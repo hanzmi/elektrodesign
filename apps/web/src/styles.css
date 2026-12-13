@@ -3298,3 +3298,177 @@ button.linklike.ctl {
   background: #175cd3;
   color: white;
 }
+
+.app .titlebar button.buildings-link {
+  color: white;
+  background: #ffffff20;
+  border: 1px solid #ffffff80;
+  padding: 5px 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-weight: 600;
+}
+.app .titlebar button.buildings-link:hover {
+  background: #ffffff40;
+}
+.save-label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.buildings {
+  width: min(990px, 94vw);
+  max-height: 90vh;
+  padding: clamp(16px, 3vw, 34px);
+  border: 0;
+  border-radius: 18px;
+  color: #152e47;
+  background: #fff;
+  box-shadow: 0 16px 70px #112a4850;
+  font:
+    16px/1.45 'Segoe UI',
+    sans-serif;
+}
+.buildings::backdrop {
+  background: #10284493;
+}
+.buildings header,
+.buildings-toolbar,
+.buildings form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.buildings h2,
+.buildings h3 {
+  margin: 0;
+  font-weight: 650;
+}
+.buildings h2 {
+  font-size: 30px;
+}
+.buildings p {
+  color: #485e73;
+  margin: 10px 0 22px;
+}
+.buildings p[role='alert'] {
+  color: #a12716;
+  margin: 12px 0;
+}
+.buildings form {
+  background: #edf5ff;
+  border-radius: 12px;
+  padding: 20px;
+  align-items: end;
+}
+.buildings label {
+  flex: 1;
+  min-width: 180px;
+  font-weight: 600;
+}
+.app
+  dialog.buildings
+  input:not([type='file']):not([type='checkbox']):not([type='radio']):not([type='range']),
+.app dialog.buildings button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  background: white;
+  border: 1px solid #adbfd2;
+  border-radius: 8px;
+  color: #143b60;
+  padding: 8px 14px;
+  font: inherit;
+}
+.buildings label input {
+  width: 100%;
+  margin-top: 5px;
+  font-weight: 400;
+}
+.app dialog.buildings button {
+  cursor: pointer;
+  font-weight: 600;
+}
+.app dialog.buildings .create:not(:disabled) {
+  background: #075cae;
+  color: white;
+  border-color: #075cae;
+}
+.app dialog.buildings button:hover:not(:disabled) {
+  box-shadow: 0 3px 12px #164c8124;
+  border-color: #1068bc;
+}
+.app dialog.buildings button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.buildings-toolbar {
+  margin: 24px 0 16px;
+}
+.building-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(255px, 100%), 1fr));
+  gap: 16px;
+}
+.app dialog.buildings button.building {
+  padding: 0 16px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  overflow: hidden;
+  font-weight: 400;
+  font-size: 15px;
+}
+.building strong {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.building small {
+  margin-top: 6px;
+  color: #48617a;
+  font-size: 14px;
+}
+.building b {
+  margin-top: auto;
+  padding-top: 10px;
+  color: #075cae;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.building-preview {
+  height: 126px;
+  margin: 0 -16px;
+  display: grid;
+  place-items: center;
+  color: #24527e;
+  background:
+    radial-gradient(#c9daea 1px, transparent 1px) 0 0/14px 14px,
+    #f2f7fc;
+}
+.building-preview svg {
+  width: 100%;
+  height: 118px;
+}
+.building-preview svg[role='img'],
+.building-preview svg.fui-Icon {
+  height: 55px;
+  width: 55px;
+}
+@media (max-width: 900px) {
+  .titlebar .save-label {
+    display: none;
+  }
+  .app .titlebar .project-name {
+    min-width: 80px;
+  }
+}
+.storage-warning {
+  padding: 8px 16px;
+  background: #fff2df;
+  color: #892f11;
+  font-weight: 600;
+}

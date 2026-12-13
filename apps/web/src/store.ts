@@ -339,6 +339,15 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     redo: () => get().history.redo(),
     replace: (project, assets = {}) => {
       set({
+        wallDrawing: false,
+        focusRequest: null,
+        settings: { ...get().settings, riserFloorId: null, routeTargetId: null, deviceCode: null },
+        mainView: 'plan',
+        findingsOpen: false,
+        helpOpen: false,
+        commandError: null,
+        socketPreview: [],
+        dragSocket: null,
         panelViewId: null,
         panelSelection: null,
         assets,

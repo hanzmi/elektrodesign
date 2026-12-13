@@ -1,5 +1,7 @@
 # Elektro Design Center – specifikace požadavků pro Claude Code
 
+Aktuální produktové priority a kritéria pilotu shrnuje [produktový plán](PRODUCT.md).
+
 Stav k 8. 12. 2026
 
 ## Cíl a rozsah

@@ -1,4 +1,28 @@
 {
+  "buildings": {
+    "title": "Moje stavby",
+    "back": "Zpět do výkresu",
+    "local": "Stavby jsou uložené v tomto prohlížeči. Pro zálohu nebo přenos na jiný počítač použijte Uložit .edc.",
+    "new": "Název nové stavby",
+    "example": "Např. Rodinný dům Brno",
+    "create": "Vytvořit stavbu",
+    "import": "Otevřít soubor .edc",
+    "failed": "Stavbu se nepodařilo načíst nebo uložit. Před dalším pokusem stáhněte zálohu přes Uložit .edc.",
+    "conflict": "Jiná karta uložila změny. Uložte tuto verzi jako soubor .edc a obnovte stránku.",
+    "list": "Přehled staveb",
+    "search": "Hledat stavbu",
+    "loading": "Načítám stavby…",
+    "empty": "Tomuto názvu neodpovídá žádná stavba.",
+    "last": "Odloženo {{date}}",
+    "active": "Právě otevřeno",
+    "stats": "Podlaží {{floors}} · Prvky {{devices}}",
+    "open": "Otevřít stavbu",
+    "resume": "Pokračovat",
+    "saving": "Ukládám…",
+    "saved": "Uloženo v prohlížeči",
+    "unsaved": "Neuloženo",
+    "blank": "Prázdný výkres"
+  },
   "nudge": {
     "step": "Krok šipek",
     "hint": "Šipky posunou výběr. Alt + šipka posune o 1 mm, Shift + šipka o 100 mm.",

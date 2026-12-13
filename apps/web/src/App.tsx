@@ -27,12 +27,13 @@ import {
 import { useTranslation } from 'react-i18next';
 import {
   type SetAsideProject,
-  debounce,
+  type DocumentData,
+  StaleProject,
   loadAutosave,
   loadCatalogLibrary,
   loadSetAside,
   settleSetAside,
-  writeAutosave,
+  saveDocument,
 } from './autosave';
 import { bomWorkbook } from './bom-export';
 import { useCatalog } from './catalog';
@@ -55,7 +56,7 @@ import { useRoutingOptions } from './editor/routing';
 import { ignoresProjectShortcuts, isPlanShortcutTarget } from './shortcuts';
 import { newProject, useProjectStore } from './store';
 
-const saveLater = debounce(writeAutosave, 400);
+import { ProjectLibrary } from './ProjectLibrary';
 
 const ImportDialog = lazy(() =>
   import('./import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
@@ -79,6 +80,14 @@ export function App() {
   } = store;
   const [nameDraft, setNameDraft] = useState(project.name);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [library, setShowLibrary] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const switching = useRef(false);
+  const pristine = useRef<DocumentData['project'] | null>(null);
+  const lastSaved = useRef<DocumentData | null>(null);
+  const [saveState, setSaveState] = useState<'blank' | 'saving' | 'saved' | 'unsaved'>('blank');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [session, setSession] = useState(0);
   const [ready, setReady] = useState(false);
   const [setAside, setSetAside] = useState<SetAsideProject | null>(null);
   const [picks, setPicks] = useState<Point[]>([]);
@@ -103,26 +112,110 @@ export function App() {
 
   // start: obnova z automatického uložení, jinak nový projekt
   useEffect(() => {
+    let active = true;
     void loadAutosave().then((saved) => {
+      if (!active) return;
       if (saved) {
+        lastSaved.current = saved;
+        setSaveState('saved');
         replace(saved.project, saved.assets);
         setMessage({ kind: 'info', text: t('autosave.restored') });
-      } else replace(fresh());
+      } else {
+        const initial = fresh();
+        pristine.current = initial;
+        replace(initial);
+      }
       setReady(true);
       void loadSetAside().then(setSetAside);
     });
+    return () => {
+      active = false;
+    };
   }, [replace, fresh, t]);
 
+  const storageError = useCallback(
+    (error: unknown) => {
+      setSaveState('unsaved');
+      setSaveError(t(error instanceof StaleProject ? 'buildings.conflict' : 'buildings.failed'));
+    },
+    [t],
+  );
+  useLayoutEffect(() => {
+    if (!ready || busy) return;
+    if (lastSaved.current?.project === project && lastSaved.current.assets === assets) return;
+    if (pristine.current === project && !lastSaved.current && !Object.keys(assets).length) {
+      setSaveState('blank');
+      return;
+    }
+    lastSaved.current = null;
+    let active = true;
+    setSaveState('saving');
+    const timer = setTimeout(() => {
+      if (switching.current) return;
+      pristine.current = null;
+      void saveDocument({ project, assets }).then(
+        (doc) => {
+          if (!active) return;
+          lastSaved.current = doc;
+          setSaveError(null);
+          setSaveState('saved');
+        },
+        (error) => {
+          if (active) storageError(error);
+        },
+      );
+    }, 400);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [ready, busy, project, assets, storageError]);
+
   useEffect(() => {
-    if (ready) saveLater(project, assets);
-  }, [project, assets, ready]);
+    if (saveState !== 'saving' && saveState !== 'unsaved' && !busy) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [saveState, busy]);
 
-  useEffect(() => setNameDraft(project.name), [project.name]);
+  const switchTo = async (next: DocumentData | string) => {
+    if (!ready || switching.current) return false;
+    switching.current = true;
+    setBusy(true);
+    const { project, assets } = useProjectStore.getState();
+    try {
+      const doc = await saveDocument(
+        { project, assets },
+        next,
+        project !== pristine.current || Object.keys(assets).length > 0,
+      );
+      pristine.current = null;
+      lastSaved.current = doc;
+      replace(doc.project, doc.assets);
+      setSession((n) => n + 1);
+      setPicks([]);
+      setSaveState('saved');
+      setSaveError(null);
+      setMessage(null);
+      setShowLibrary(false);
+      return true;
+    } catch (error) {
+      storageError(error);
+      return false;
+    } finally {
+      switching.current = false;
+      setBusy(false);
+    }
+  };
 
-  const restoreSetAside = () => {
+  useLayoutEffect(() => setNameDraft(project.name), [project.name, session]);
+
+  const restoreSetAside = async () => {
     if (!setAside) return;
     const previous = { project, assets };
-    replace(setAside.project, setAside.assets);
+    if (!(await switchTo(setAside))) return;
     void settleSetAside(previous);
     setSetAside(null);
     setMessage({ kind: 'info', text: t('autosave.setAsideRestored') });
@@ -142,7 +235,8 @@ export function App() {
   // klávesové zkratky ve stylu CAD
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (importOpen || proposalOpen || ignoresProjectShortcuts(e) || e.altKey) return;
+      if (switching.current || importOpen || proposalOpen || ignoresProjectShortcuts(e) || e.altKey)
+        return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') {
         e.preventDefault();
@@ -227,7 +321,7 @@ export function App() {
     if (!file) return;
     try {
       const loaded = loadEdc(new Uint8Array(await file.arrayBuffer()));
-      replace(loaded.project, loaded.assets);
+      if (!(await switchTo(loaded))) return;
       setMessage(
         loaded.migratedFrom === null
           ? null
@@ -259,14 +353,28 @@ export function App() {
           <span className="brand">
             <FlashRegular aria-hidden /> {t('app.title')}
           </span>
+          <button
+            className="buildings-link"
+            disabled={!ready || busy}
+            onClick={() => {
+              setMessage(null);
+              setShowLibrary(true);
+            }}
+          >
+            {t('buildings.title')}
+          </button>
           <input
             className="project-name"
+            disabled={busy || !ready}
             aria-label={t('project.name')}
             value={nameDraft}
             onChange={(e) => setNameDraft(e.target.value)}
             onBlur={commitName}
             onKeyDown={(e) => e.key === 'Enter' && commitName()}
           />
+          <span className="save-label" data-testid="save-state">
+            {t('buildings.' + saveState)}
+          </span>
           <span className="sep" />
           <BugReport />
           <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
@@ -300,9 +408,25 @@ export function App() {
           data-testid="open-input"
           onChange={(e) => void onOpen(e)}
         />
+        {library && (
+          <ProjectLibrary
+            current={project}
+            busy={busy}
+            error={saveError ?? (message?.kind === 'error' ? message.text : null)}
+            close={() => setShowLibrary(false)}
+            open={(key) => void switchTo(key)}
+            create={(name) =>
+              void switchTo({
+                project: newProject(name, t('floor.defaultName', { n: 1 })),
+                assets: {},
+              })
+            }
+            importFile={() => fileInput.current?.click()}
+          />
+        )}
         <Ribbon
           file={{
-            onNew: () => replace(fresh()),
+            onNew: () => void switchTo({ project: fresh(), assets: {} }),
             onOpen: () => fileInput.current?.click(),
             onSave: () =>
               run(() =>
@@ -349,7 +473,7 @@ export function App() {
           </Suspense>
         )}
 
-        <div className="workspace">
+        <div className="workspace" inert={busy}>
           {!hasRibbonGallery(tool) && mainView === 'plan' && (
             <aside className="sidebar" aria-label={t('app.toolsSidebar')}>
               {tool === 'equipment' ? (
@@ -374,6 +498,7 @@ export function App() {
             <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
               {ready && size && (
                 <Editor
+                  key={session}
                   width={size.width}
                   height={size.height}
                   picks={picks}
@@ -430,6 +555,11 @@ export function App() {
             >
               {t('autosave.setAsideDiscard')}
             </button>
+          </div>
+        )}
+        {saveError && !library && (
+          <div role="alert" className="storage-warning">
+            {saveError}
           </div>
         )}
         <footer>{t('app.legalNote')}</footer>

@@ -43,6 +43,17 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
   await openFloorSettings(page);
   await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
   await expect(page.getByText('chybí soubor podkladu')).toHaveCount(0);
+  // Import stejného souboru má vlastní lokální záznam, včetně původního podkladu.
+  await name.fill('Kopie domu');
+  await name.press('Enter');
+  await page.getByRole('button', { name: 'Moje stavby' }).click();
+  await page.getByRole('button', { name: /Rodinný dům/ }).click();
+  await expect(name).toHaveValue('Rodinný dům');
+  await openFloorSettings(page);
+  await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
+  await expect(page.getByText('chybí soubor podkladu')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Moje stavby' }).click();
+  await expect(page.getByRole('button', { name: /Kopie domu/ })).toBeVisible();
 });
 
 test('poškozený soubor ukáže srozumitelnou chybu', async ({ page }) => {
@@ -53,4 +64,84 @@ test('poškozený soubor ukáže srozumitelnou chybu', async ({ page }) => {
     buffer: Buffer.from('není zip'),
   });
   await expect(page.getByRole('alert')).toHaveText('Soubor není platný projekt .edc.');
+});
+
+test('Moje stavby uloží i poslední změnu, najdou název bez diakritiky a oddělí historii', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const library = page.getByRole('button', { name: 'Moje stavby' });
+  const name = page.getByLabel('Název projektu');
+  await library.click();
+  await page.getByLabel('Název nové stavby').fill('Přízemí domu');
+  await page.getByRole('button', { name: 'Vytvořit stavbu' }).click();
+  await expect(name).toHaveValue('Přízemí domu');
+  await page.getByRole('button', { name: 'Přidat podlaží' }).click();
+  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await expect(name).toHaveValue('Nový projekt');
+  await name.fill('Chata');
+  await name.press('Enter');
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await expect(name).toHaveValue('Chata');
+  await library.click();
+  await page.getByLabel('Hledat stavbu').fill('prizemi');
+  const previous = page.getByRole('button', { name: /Přízemí domu/ });
+  await expect(previous).toContainText('Podlaží 2');
+  await previous.click();
+  await expect(name).toHaveValue('Přízemí domu');
+  await expect(page.getByTestId('floors')).toContainText('2. podlaží');
+  await page.keyboard.press('Control+z');
+  await expect(name).toHaveValue('Přízemí domu');
+  await library.click();
+  await page.getByRole('button', { name: /Chata/ }).click();
+  await expect(name).toHaveValue('Chata');
+  await expect(page.getByTestId('floors')).not.toContainText('2. podlaží');
+});
+
+test('zastaralá karta nesmí přepsat práci uloženou v jiné kartě', async ({ page, context }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('plan-stats')).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByTestId('plan-stats')).toBeVisible();
+  const name = page.getByLabel('Název projektu');
+  await name.fill('První karta');
+  await name.press('Enter');
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await other.getByRole('button', { name: 'Nový projekt' }).click();
+  await expect(other.getByText(/Jiná karta uložila/)).toBeVisible();
+  await page.reload();
+  await expect(name).toHaveValue('První karta');
+});
+
+test('chyba zápisu při přepnutí zachová výkres i dřívější stavbu', async ({ page }) => {
+  await page.goto('/');
+  const library = page.getByRole('button', { name: 'Moje stavby' });
+  const title = page.getByLabel('Název projektu');
+  await expect(page.getByTestId('plan-stats')).toBeVisible();
+  await title.fill('První dům');
+  await title.press('Enter');
+  await library.click();
+  await page.getByLabel('Název nové stavby').fill('Druhý dům');
+  await page.getByRole('button', { name: 'Vytvořit stavbu' }).click();
+  await expect(title).toHaveValue('Druhý dům');
+  await library.click();
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+      if (this.name === 'autosave') {
+        IDBObjectStore.prototype.put = put;
+        throw new DOMException('Full', 'QuotaExceededError');
+      }
+      return put.apply(this, args);
+    };
+  });
+  await page.getByRole('button', { name: /První dům/ }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(title).toHaveValue('Druhý dům');
+  await library.click();
+  await page.getByRole('button', { name: /První dům/ }).click();
+  await expect(title).toHaveValue('První dům');
 });
