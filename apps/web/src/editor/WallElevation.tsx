@@ -62,7 +62,8 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const scale = 1 / unit;
   const width = length * scale,
     height = h * scale,
-    depth = 96;
+    depth = d * scale;
+  const wireX = Math.min(20, d / 2) * scale;
   const rows = [
     ...openings.map((o) => ({
       id: o.id,
@@ -75,7 +76,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
       id: o.id,
       x: o.x,
       name: byCode.get(o.code)?.name ?? o.code,
-      size: '—',
+      size: 'Ø ' + o.diameter + ' mm',
       height: o.heightMm,
     })),
   ].sort((a, b) => a.x - b.x);
@@ -135,7 +136,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                 key={o.id}
                 cx={o.x * scale}
                 cy={(h - o.heightMm) * scale}
-                r="5"
+                r={(o.diameter * scale) / 2}
                 fill="#006592"
                 stroke="white"
               />
@@ -166,9 +167,9 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                 l.cross ? (
                   <circle
                     key={i}
-                    cx={12}
+                    cx={wireX}
                     cy={(h - l.z) * scale}
-                    r="4"
+                    r={Math.min(2, wireX)}
                     fill="#61f7cc"
                     stroke="#154436"
                   />
@@ -176,12 +177,12 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                   <line
                     data-testid="cut-wire"
                     key={i}
-                    x1={12}
-                    x2={12}
+                    x1={wireX}
+                    x2={wireX}
                     y1={(h - l.z) * scale}
                     y2={(h - l.z2) * scale}
                     stroke="#61f7cc"
-                    strokeWidth="4"
+                    strokeWidth={Math.min(2, wireX)}
                     strokeDasharray={l.planned ? '6 4' : undefined}
                   />
                 ),
@@ -191,19 +192,17 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                   <rect
                     data-testid="cut-box"
                     x={0}
-                    y={-34 * scale}
-                    height={68 * scale}
-                    width={depth * Math.min(f.depth / d, 1)}
+                    y={(-f.chord * scale) / 2}
+                    height={f.chord * scale}
+                    width={f.depth * scale}
                     fill={f.depth > d ? '#ff8b79' : '#ffce70'}
-                    stroke="#fff"
                   />
                   <rect
-                    x={-5}
+                    x={-10 * scale}
                     y={-41 * scale}
-                    width={5}
+                    width={10 * scale}
                     height={82 * scale}
                     fill="#087eb0"
-                    stroke="white"
                   />
                 </g>
               ))}

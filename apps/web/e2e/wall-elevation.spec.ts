@@ -48,9 +48,11 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   await expect(box).toBeVisible();
   const before = await box.getAttribute('width');
   const depth = dialog.getByRole('spinbutton');
-  await depth.fill('60');
+  await depth.fill('66');
   await depth.press('Enter');
   await expect(box).not.toHaveAttribute('width', before!);
+  const bounds = await box.boundingBox();
+  expect(bounds!.width / bounds!.height).toBeCloseTo(66 / 73, 2);
   await expect(dialog.getByTestId('cut-wire')).toHaveAttribute('y2', '0');
   const line = dialog.getByTestId('planned-entry');
   await expect(line).toHaveAttribute('y2', '0');

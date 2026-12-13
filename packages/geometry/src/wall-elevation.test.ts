@@ -67,6 +67,10 @@ it('odliší plán od vypočtené svislé a vodorovné části na líci stěny',
     points: [point(750, 300), point(750, 2600), point(1500, 2600), point(1500, 500)],
   };
   const result = elevationWiring(project, w, 'right', view, [cable]);
+  expect(sectionContents(view, result.lines, 750).frames[0]?.chord).toBe(73);
+  expect(sectionContents(view, result.lines, 780).frames[0]?.chord).toBeCloseTo(
+    2 * Math.sqrt(36.5 ** 2 - 30 ** 2),
+  );
   expect(sectionContents(view, result.lines, 750).frames[0]?.depth).toBe(45);
   expect(sectionContents(view, result.lines, 751).wires.some((l) => !l.cross)).toBe(true);
   expect(sectionContents(view, result.lines, 950).wires[0]).toMatchObject({ cross: true, z: 2600 });

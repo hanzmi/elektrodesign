@@ -23,6 +23,7 @@ export function wallElevation(p: Project, w: Wall, side: WallSide) {
       {
         id: d.id,
         code: d.catalogCode,
+        diameter: 73,
         depth: d.frameDepthMm ?? 45,
         x: fromLeft(dot(sub(resolved.pose, a), axis)),
         heightMm: resolved.heightMm,
@@ -110,15 +111,18 @@ export function elevationWiring(
   return { lines, missing, connected };
 }
 
-// Schematická šířka těla 68 mm. Tolerance řezu zahrnuje zaokrouhlení posuvníku.
+// Mimo osu válcové krabice je výškou řezu délka tětivy.
 export function sectionContents(
   view: ReturnType<typeof wallElevation>,
   lines: ReturnType<typeof elevationWiring>['lines'],
   x: number,
 ) {
-  const frames = view.devices.flatMap((d) =>
-    d.heightMm !== null && Math.abs(d.x - x) <= 34 ? [{ ...d, z: d.heightMm }] : [],
-  );
+  const frames = view.devices.flatMap((d) => {
+    const radius = d.diameter / 2;
+    const offset = Math.abs(d.x - x);
+    if (d.heightMm === null || offset >= radius) return [];
+    return [{ ...d, z: d.heightMm, chord: 2 * Math.sqrt(radius ** 2 - offset ** 2) }];
+  });
   const wires = lines.flatMap((l) => {
     const dx = l.x2 - l.x;
     if (Math.abs(dx) < 0.001) return Math.abs(x - l.x) <= 3 ? [{ ...l, cross: false }] : [];
