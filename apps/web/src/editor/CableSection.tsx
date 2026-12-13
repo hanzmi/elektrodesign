@@ -26,7 +26,7 @@ export function CableSection(props: { deviceId: Id }) {
   );
 }
 
-export function CableBox(props: { deviceId: Id; kind: 'power' | 'bus' }) {
+export function CableBox(props: { deviceId: Id; kind: CableKind }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const cables = useCables();
@@ -108,7 +108,7 @@ export function CableBox(props: { deviceId: Id; kind: 'power' | 'bus' }) {
 }
 
 /** Ruční vedení: trasy, kterými má kabel projít (v pořadí od prvku), a kudy skutečně vede. */
-function CableRoutes(props: { deviceId: Id; kind: 'power' | 'bus' }) {
+function CableRoutes(props: { deviceId: Id; kind: CableKind }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const cables = useCables();

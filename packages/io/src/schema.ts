@@ -4,6 +4,9 @@ import {
   ZONE_TARGETS,
   ACTUATOR_CHANNEL_TYPES,
   CABLE_KINDS,
+  LV_SEPARATIONS,
+  RACK_DEVICE_KINDS,
+  ROUTE_DISCIPLINES,
   CONTROL_FUNCTIONS,
   ENCLOSURE_MOUNTINGS,
   GROUP_ADDRESS_SCHEMES,
@@ -334,6 +337,8 @@ export const routeNodeSchema = z.strictObject({
 export const routeSchema = z.strictObject({
   ...entity,
   label: z.string().trim().min(1),
+  discipline: z.enum(ROUTE_DISCIPLINES),
+  lvSeparation: z.enum(LV_SEPARATIONS).nullable(),
 });
 
 export const routeEdgeSchema = z.strictObject({
@@ -352,6 +357,7 @@ export const cableSchema = z.strictObject({
   ...entity,
   deviceId: id,
   kind: z.enum(CABLE_KINDS),
+  port: z.number().int().nonnegative(),
   cableType: z.string().min(1).nullable(),
   viaRoutes: z.array(id),
   free: z.boolean(),
@@ -363,6 +369,39 @@ export const cableSchema = z.strictObject({
       lengthMm: z.number().nonnegative(),
     })
     .nullable(),
+});
+
+export const rackSchema = z.strictObject({
+  ...entity,
+  deviceId: id,
+  label: z.string(),
+  heightU: z.number().int().positive(),
+  depthMm: z.number().positive().nullable(),
+  floorIds: z.array(id).nullable(),
+});
+
+export const rackDeviceSchema = z.strictObject({
+  ...entity,
+  ...provenance,
+  rackId: id,
+  kind: z.enum(RACK_DEVICE_KINDS),
+  label: z.string(),
+  positionU: z.number().int().positive(),
+  heightU: z.number().int().positive(),
+  ports: z.number().int().nonnegative(),
+  poe: z.boolean(),
+  poeBudgetW: z.number().nonnegative().nullable(),
+});
+
+export const portLinkSchema = z.strictObject({
+  ...entity,
+  deviceId: id,
+  kind: z.enum(['data', 'coax']),
+  port: z.number().int().nonnegative(),
+  rackDeviceId: id,
+  rackPort: z.number().int().nonnegative(),
+  switchDeviceId: id.nullable(),
+  switchPort: z.number().int().nonnegative().nullable(),
 });
 
 /** Kopie katalogové položky: jádro zná jen kód, strukturu ověřuje @ed/catalog. */
@@ -453,6 +492,14 @@ export const projectSchema = z
     routeNodes: z.record(z.string(), routeNodeSchema),
     routeEdges: z.record(z.string(), routeEdgeSchema),
     cables: z.record(z.string(), cableSchema),
+    racks: z.record(z.string(), rackSchema),
+    rackDevices: z.record(z.string(), rackDeviceSchema),
+    portLinks: z.record(z.string(), portLinkSchema),
+    lowVoltage: z.strictObject({
+      rackAssignment: z.enum(['single', 'perFloor']),
+      dataCableType: z.string().min(1).nullable(),
+      coaxCableType: z.string().min(1).nullable(),
+    }),
     cableReserves: z.strictObject({
       boxMm: z.number().nonnegative().nullable(),
       panelMm: z.number().nonnegative().nullable(),
@@ -489,6 +536,9 @@ export const projectSchema = z
       'routeNodes',
       'routeEdges',
       'cables',
+      'racks',
+      'rackDevices',
+      'portLinks',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
@@ -607,6 +657,30 @@ export const projectSchema = z
         ['panels', pn.id, 'feedDeviceId'],
         'Přívod rozvaděče není vývodem nadřazeného rozvaděče.',
       );
+    }
+    for (const r of Object.values(p.racks)) {
+      ref(r.deviceId in p.devices, ['racks', r.id, 'deviceId'], 'Rack nemá prvek.');
+      ref(
+        r.floorIds === null || r.floorIds.every((f) => f in p.floors),
+        ['racks', r.id, 'floorIds'],
+        'Rack obsluhuje neexistující podlaží.',
+      );
+    }
+    for (const rd of Object.values(p.rackDevices))
+      ref(rd.rackId in p.racks, ['rackDevices', rd.id, 'rackId'], 'Přístroj nemá rack.');
+    const linkSeen = new Set<string>();
+    for (const l of Object.values(p.portLinks)) {
+      const path = ['portLinks', l.id];
+      ref(l.deviceId in p.devices, path, 'Propojení portu patří neexistujícímu prvku.');
+      ref(l.rackDeviceId in p.rackDevices, path, 'Propojení vede na neexistující přístroj racku.');
+      ref(
+        l.switchDeviceId === null || l.switchDeviceId in p.rackDevices,
+        path,
+        'Propojení vede na neexistující switch.',
+      );
+      const key = `${l.deviceId}#${l.kind}#${l.port}`;
+      ref(!linkSeen.has(key), path, 'Port prvku je propojený dvakrát.');
+      linkSeen.add(key);
     }
     for (const pd of Object.values(p.panelDevices)) {
       ref(pd.panelId in p.panels, ['panelDevices', pd.id, 'panelId'], 'Přístroj nemá rozvaděč.');
@@ -755,8 +829,8 @@ export const projectSchema = z
         'Zvolená trasa kabelu neexistuje.',
       );
       ref(!c.locked || c.frozen !== null, path, 'Zamčený kabel musí mít uloženou cestu.');
-      const key = `${c.deviceId}#${c.kind}`;
-      ref(!cableSeen.has(key), path, 'Prvek má dva kabely stejného druhu.');
+      const key = `${c.deviceId}#${c.kind}#${c.port}`;
+      ref(!cableSeen.has(key), path, 'Prvek má dva kabely stejného druhu na stejném portu.');
       cableSeen.add(key);
     }
     if (p.floorOrder.length !== keys.length || !p.floorOrder.every((f) => f in p.floors)) {

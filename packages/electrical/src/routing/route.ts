@@ -107,10 +107,25 @@ interface GraphEntry {
   graph: Graph;
 }
 
-const caches = { power: new WeakMap<object, GraphEntry>(), bus: new WeakMap<object, GraphEntry>() };
+const caches: Record<CableKind, WeakMap<object, GraphEntry>> = {
+  power: new WeakMap(),
+  bus: new WeakMap(),
+  data: new WeakMap(),
+  coax: new WeakMap(),
+};
+
+/** Slaboproudý kabel (datový, koaxiální) – v2 S2. */
+export const isLowVoltageCable = (kind: CableKind) => kind === 'data' || kind === 'coax';
+
+/** Smí kabel daného druhu vést trasou (v2 S2 Q70)? */
+export function routeAllows(p: Pick<Project, 'routes'>, routeId: Id, kind: CableKind): boolean {
+  const d = p.routes[routeId]?.discipline ?? 'all';
+  return d === 'all' || (d === 'lowVoltage') === isLowVoltageCable(kind);
+}
 
 const depsOf = (p: Project, profile: RulesProfile) => [
   p.protectionZones,
+  p.routes,
   p.routeNodes,
   p.walls,
   p.wallNodes,
@@ -137,7 +152,9 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
   const hit = graphCache.get(p.routeEdges);
   if (hit && hit.deps.every((d, i) => d === deps[i])) return hit.graph;
   const protectedAreas = Object.fromEntries(
-    Object.entries(p.protectionZones).filter(([, z]) => applies(z, kind)),
+    Object.entries(p.protectionZones).filter(([, z]) =>
+      applies(z, kind === 'power' ? 'power' : 'bus'),
+    ),
   ) as Project['protectionZones'];
   const weights = routingWeights(p);
   const nodes = new Map<Id, GNode>();
@@ -170,6 +187,7 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
     const a = nodes.get(e.a);
     const b = nodes.get(e.b);
     if (!a || !b) continue;
+    if (!routeAllows(p, e.routeId, kind)) continue;
     if (
       Object.values(protectedAreas).some(
         (z) =>

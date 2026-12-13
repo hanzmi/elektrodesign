@@ -99,6 +99,8 @@ function addRoute(d: D, ctx: CommandContext, prefix: string, origin?: Origin): I
     origin: originFor(ctx, origin),
     locked: false,
     label: nextRouteLabel(d as Project, prefix),
+    discipline: 'all',
+    lvSeparation: null,
   };
   return id;
 }
