@@ -1,3 +1,4 @@
+import { BuildingPreview } from './editor/BuildingPreview';
 import { RoomBudget } from './editor/RoomBudget';
 import { StartProject } from './StartProject';
 import { EquipmentCatalog } from './editor/EquipmentPanel';
@@ -405,6 +406,7 @@ export function App() {
             {t('buildings.' + saveState)}
           </span>
           <span className="sep" />
+          <BuildingPreview disabled={!ready || busy} />
           <RoomBudget disabled={!ready || busy} />
           <button className="buildings-link" onClick={() => changeMode(!simple)}>
             {t(simple ? 'setup.full' : 'setup.basic')}

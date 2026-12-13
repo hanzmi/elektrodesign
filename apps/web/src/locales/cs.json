@@ -1,4 +1,22 @@
 {
+  "model3": {
+    "open": "3D",
+    "title": "3D náhled stavby",
+    "loading": "Načítám model…",
+    "empty": "Na tomto podlaží zatím nejsou stěny ani prvky.",
+    "floor": "Podlaží",
+    "roof": "Strop",
+    "ghost": "Průhledné stěny",
+    "devices": "Prvky",
+    "wires": "Kabely",
+    "routes": "Trasy",
+    "reset": "Výchozí pohled",
+    "restore": "Vrátit stěny ({{n}})",
+    "help": "Tažením otáčíte, kolečkem přibližujete. Kliknutím skryjete stěnu nebo zobrazíte detail prvku.",
+    "plan": "Čárkovaně jsou plánované přívody. Značky prvků jsou zvětšené. Bez zadané výšky se stropní a podlahové prvky zobrazí na stropě a podlaze. Zobrazeny jsou úseky uvnitř podlaží.",
+    "missing": "Prvky bez polohy nebo výšky se nezobrazují ({{n}}).",
+    "error": "3D náhled vyžaduje WebGL 2. Zkuste v prohlížeči zapnout hardwarovou akceleraci."
+  },
   "budget": {
     "find": "Najít ve výkresu",
     "collapse": "Skrýt umístění",
