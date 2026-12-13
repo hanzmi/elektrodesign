@@ -181,7 +181,7 @@ interface ProjectStore {
   setImportOpen: (open: boolean) => void;
 }
 
-export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel';
+export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel' | 'rack';
 export type PanelSub = 'front' | 'schema' | 'circuits' | '3d';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {

@@ -135,7 +135,7 @@ export function LinkLayer(props: {
       if (!a || !b) continue;
       const isHot = hot.has(c.deviceId);
       const isNew = props.preview?.devices.has(c.deviceId) ?? false;
-      const cable = props.cables?.get(`${c.deviceId}#power`);
+      const cable = props.cables?.get(`${c.deviceId}#power#0`);
       const runs = isNew ? null : cablePoints(cable);
       if (runs) {
         runs.forEach((pts, i) =>
@@ -227,7 +227,7 @@ export function LinkLayer(props: {
   const r = Math.max(px(4), S * 0.12);
   // kuličky vybraného vodiče: jen když celá jeho čára leží v tomto podlaží
   let handles: React.ReactNode = null;
-  const sc = selCable ? props.cables?.get(`${selCable.deviceId}#${selCable.kind}`) : undefined;
+  const sc = selCable ? props.cables?.get(`${selCable.deviceId}#${selCable.kind}#0`) : undefined;
   const scLocked =
     sc !== undefined &&
     Object.values(p.cables).some(

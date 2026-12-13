@@ -1074,7 +1074,8 @@
     "topology": "Topologie",
     "knx": "KNX",
     "cables": "Kabely",
-    "panel": "Rozvaděč"
+    "panel": "Rozvaděč",
+    "rack": "Rack"
   },
   "topology": {
     "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",
@@ -1224,7 +1225,20 @@
     "deleteRoute": "Smazat celou trasu",
     "routeSummary": "Trasa {{label}}: {{edges}} úseků, {{m}} m",
     "extend": "Navázat na trasu",
-    "labels": "Označení tras"
+    "labels": "Označení tras",
+    "discipline": {
+      "title": "Pro kabely",
+      "all": "silnoproud i slaboproud",
+      "electrical": "jen silnoproud",
+      "lowVoltage": "jen slaboproud"
+    },
+    "separation": {
+      "title": "Oddělení slaboproudu",
+      "none": "nezadáno",
+      "conduit": "vlastní trubka / chránička",
+      "partition": "přepážka ve žlabu",
+      "distance": "odstup podle normy"
+    }
   },
   "laying": {
     "wallChase": "drážka ve zdi",
@@ -1444,5 +1458,81 @@
     "all": "Vše",
     "electrical": "Elektro",
     "lowVoltage": "Slaboproud"
+  },
+  "rack": {
+    "settings": "Slaboproud – nastavení",
+    "assignment": {
+      "title": "Přiřazení prvků k rackům",
+      "perFloor": "podle podlaží (nejbližší rack)",
+      "single": "vše do hlavního racku"
+    },
+    "dataCable": "Typ datového kabelu",
+    "coaxCable": "Typ koaxiálního kabelu",
+    "notChosen": "nezvoleno",
+    "cableTypeHint": "Typ kabelu vyberte z nabídky nebo napište vlastní. Bez typu má kabelová tabulka „typ nezadaný“.",
+    "empty": "Projekt nemá datový rozvaděč. Vložte do půdorysu prvek Datový rozvaděč (DR) z palety slaboproudu.",
+    "create": "Založit rack",
+    "heightU": "{{u}} U",
+    "label": "Označení",
+    "height": "Výška (U)",
+    "floors": "Obsluhuje podlaží",
+    "floorsAll": "všechna podlaží",
+    "front": "Čelní pohled racku",
+    "addKind": "Přístroj",
+    "add": "Přidat do racku",
+    "kind": {
+      "patchPanel": "patch panel",
+      "switch": "switch",
+      "router": "router",
+      "shelf": "police",
+      "pdu": "napájecí lišta (PDU)",
+      "tvSplitter": "rozbočovač TV"
+    },
+    "auto": "navrženo",
+    "position": "Pozice (U shora)",
+    "deviceHeight": "Výška (U)",
+    "ports": "Počet portů",
+    "locked": "Zamknout (návrh nemění)",
+    "remove": "Odebrat z racku",
+    "port": "Port",
+    "portDevice": "Prvek",
+    "switchPort": "Switch",
+    "cable": "Kabel",
+    "devicePort": "zásuvka {{n}}",
+    "manual": "ručně",
+    "unlink": "Odpojit",
+    "poe": {
+      "title": "PoE rozpočet",
+      "switch": "Switch",
+      "devices": "PoE prvků",
+      "demand": "Odběr",
+      "budget": "Rozpočet",
+      "unknown": "nelze ověřit – doplňte příkon prvků a rozpočet switche",
+      "over": "rozpočet překročen",
+      "ok": "v rozpočtu",
+      "has": "PoE",
+      "budgetW": "PoE rozpočet (W)"
+    }
+  },
+  "cabling": {
+    "title": "Návrh kabeláže do hvězdy",
+    "propose": "Navrhnout kabeláž",
+    "nothing": "Kabeláž odpovídá návrhu, není co měnit.",
+    "apply": "Použít ({{count}} změn)",
+    "cancel": "Zavřít",
+    "batch": "Návrh kabeláže",
+    "change": {
+      "add": "Přidat {{label}} – {{kind}}, {{ports}} portů",
+      "poe": "{{label}}: zapnout PoE (napájí kamery / AP)",
+      "unlink": "Uvolnit port prvku {{device}}",
+      "link": "{{device}} → {{port}}"
+    },
+    "warning": {
+      "noRack": "Projekt nemá datový rozvaděč – {{ports}} portů zůstane nepropojených.",
+      "noRackForFloor": "Podlaží {{floor}} neobsluhuje žádný rack.",
+      "rackFull": "Rack {{rack}} je plný – část portů zůstala nepropojená.",
+      "dataCableTypeMissing": "Není zvolený typ datového kabelu.",
+      "coaxCableTypeMissing": "Není zvolený typ koaxiálního kabelu."
+    }
   }
 }

@@ -44,7 +44,7 @@ import { Ribbon } from './Ribbon';
 import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
 import { ProposalPanel } from './editor/ProposalPanel';
-import { CablesView, KnxView, PanelView, Topology } from './editor/SecondaryView';
+import { CablesView, KnxView, PanelView, RackView, Topology } from './editor/SecondaryView';
 import { FindingsPanel } from './editor/FindingsPanel';
 import { HelpPanel } from './editor/HelpPanel';
 import { XLSX_MIME, downloadBytes, projectFileName } from './file';
@@ -365,6 +365,7 @@ export function App() {
             {mainView === 'knx' && <KnxView />}
             {mainView === 'cables' && <CablesView />}
             {mainView === 'panel' && <PanelView />}
+            {mainView === 'rack' && <RackView />}
             <FindingsPanel />
             <HelpPanel />
 
