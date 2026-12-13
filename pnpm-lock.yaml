@@ -229,6 +229,9 @@ importers:
       '@ed/geometry':
         specifier: workspace:^
         version: link:../geometry
+      immer:
+        specifier: ^11.2.14
+        version: 11.2.14
 
   packages/rules:
     dependencies:

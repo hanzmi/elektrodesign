@@ -80,6 +80,27 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
     if (g.target.kind === 'device' && g.target.deviceId === deviceId) delete d.groupAddresses[g.id];
   for (const c of Object.values(d.cables)) if (c.deviceId === deviceId) delete d.cables[c.id];
   for (const p of Object.values(d.panels)) if (p.deviceId === deviceId) removePanelCascade(d, p.id);
+  for (const l of Object.values(d.portLinks)) if (l.deviceId === deviceId) delete d.portLinks[l.id];
+  for (const r of Object.values(d.racks)) if (r.deviceId === deviceId) removeRackCascade(d, r.id);
+}
+
+/** Smaže přístroj racku a propojení portů, která na něj vedou (patch kabel ze switche se odpojí). */
+export function removeRackDeviceCascade(d: D, rackDeviceId: Id): void {
+  for (const l of Object.values(d.portLinks)) {
+    if (l.rackDeviceId === rackDeviceId) delete d.portLinks[l.id];
+    else if (l.switchDeviceId === rackDeviceId) {
+      l.switchDeviceId = null;
+      l.switchPort = null;
+    }
+  }
+  delete d.rackDevices[rackDeviceId];
+}
+
+/** Smaže rack s jeho přístroji a propojeními. */
+export function removeRackCascade(d: D, rackId: Id): void {
+  for (const rd of Object.values(d.rackDevices))
+    if (rd.rackId === rackId) removeRackDeviceCascade(d, rd.id);
+  delete d.racks[rackId];
 }
 
 /** Smaže trasu, její hrany a volbu trasy u kabelů. */

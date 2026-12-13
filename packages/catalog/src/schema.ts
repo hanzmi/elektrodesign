@@ -25,6 +25,7 @@ export const CATALOG_CATEGORIES = [
   'ezsContact',
   'ezsKeypad',
   'ezsSiren',
+  'rack',
 ] as const;
 export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
 

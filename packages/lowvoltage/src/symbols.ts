@@ -9,6 +9,7 @@ import type { SymbolShape } from '@ed/geometry';
  *   podle A00109: TD přenos dat, TV televize, CC kamerový systém; AP není v IEC (místní zvyklost).
  * - S01870 „Detektor (hlásič)“ – obdélník s pruhem; S01872 detektor pohybu infračervený (`))`, IR).
  * - S00972 „Siréna“ – trojúhelník na příčce se dvěma přívody.
+ * - Datový rozvaděč: skříň na líci s kódem DR (IEC nemá; místní zvyklost, vysvětlí legenda).
  */
 export type LvSymbolId =
   | 'dataOutlet'
@@ -19,7 +20,8 @@ export type LvSymbolId =
   | 'ezsPir'
   | 'ezsContact'
   | 'ezsKeypad'
-  | 'ezsSiren';
+  | 'ezsSiren'
+  | 'rack';
 
 export const LV_SYMBOL_IDS: readonly LvSymbolId[] = [
   'dataOutlet',
@@ -31,6 +33,7 @@ export const LV_SYMBOL_IDS: readonly LvSymbolId[] = [
   'ezsContact',
   'ezsKeypad',
   'ezsSiren',
+  'rack',
 ];
 
 const KNOWN = new Set<string>(LV_SYMBOL_IDS);
@@ -47,6 +50,7 @@ export const LV_CATEGORY_SYMBOL: Partial<Record<CatalogCategory, LvSymbolId>> = 
   ezsContact: 'ezsContact',
   ezsKeypad: 'ezsKeypad',
   ezsSiren: 'ezsSiren',
+  rack: 'rack',
 };
 
 /** Kvalifikátor sdělovací zásuvky (A00109) podle značky. */
@@ -69,6 +73,7 @@ export function lvDepthU(id: LvSymbolId): number {
   const code = OUTLET_CODE[id];
   if (code) return OUTLET_LEGS + 0.2 + textW(code, CODE_SIZE);
   if (id === 'ezsSiren') return 2.2;
+  if (id === 'rack') return 1.6;
   return DETECTOR;
 }
 
@@ -107,6 +112,13 @@ function shapesU(id: LvSymbolId): SymbolShape[] {
         ],
         closed: true,
       },
+    ];
+  }
+  if (id === 'rack') {
+    // datový rozvaděč: skříň na líci s kódem DR (místní zvyklost, v legendě)
+    return [
+      { kind: 'rect', x: 0, y: -2.1, w: 1.6, h: 4.2, stroke: true, fill: false },
+      text(0.8, 0, 'DR', 0.6),
     ];
   }
   // S01870 / S01872: obdélník detektoru, pruh u stěny

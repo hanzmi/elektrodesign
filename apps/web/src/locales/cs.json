@@ -590,7 +590,8 @@
       "ezsDetector": "Detektor EZS",
       "ezsContact": "Magnetický kontakt EZS",
       "ezsKeypad": "Klávesnice EZS",
-      "ezsSiren": "Siréna EZS"
+      "ezsSiren": "Siréna EZS",
+      "rack": "Datový rozvaděč"
     },
     "mounting": {
       "wall": "na stěnu",
@@ -1408,7 +1409,8 @@
       "ezsPir": "Pohybový detektor EZS, infračervený",
       "ezsContact": "Magnetický kontakt EZS (MK)",
       "ezsKeypad": "Klávesnice EZS (KL)",
-      "ezsSiren": "Siréna EZS"
+      "ezsSiren": "Siréna EZS",
+      "rack": "Datový rozvaděč (DR)"
     }
   },
   "panelFront": {
