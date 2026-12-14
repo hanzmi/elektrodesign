@@ -1,3 +1,4 @@
+import { outsideWallBands } from './protection';
 import { saveProtection, updateDevice } from '@ed/geometry';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -837,4 +838,52 @@ it('skladba posune vedení v obou rovinách a prodlouží oba přívody', () => 
   expect(power(s, 'S1').points[1]?.zMm).toBe(h + 50);
   s.run(setCableFree({ deviceId: s.k('S1'), kind: 'power', free: true }));
   expect(power(s, 'S1').points[1]?.zMm).toBe(h + 50);
+});
+
+it('kontroluje i mezeru mezi pásy, ale ne vedení mimo stěnu', () => {
+  const id = 'wall' as Id;
+  const wall = {
+    id,
+    startNode: id,
+    endNode: id,
+    a: { x: 0, y: 0 },
+    b: { x: 3000, y: 0 },
+    thicknessMm: 200,
+  };
+  const zones = {
+    horizontal: [{ zFrom: 150, zTo: 450 }],
+    vertical: [
+      { sFrom: 100, sTo: 300 },
+      { sFrom: 2700, sTo: 2900 },
+    ],
+  };
+  const pt = (x: number, zMm: number, y = 0) => ({ x, y, zMm, floorId: id });
+  const check = (a: ReturnType<typeof pt>, b: ReturnType<typeof pt>) =>
+    outsideWallBands(a, b, wall, 2600, zones);
+  expect(check(pt(200, 850), pt(2800, 850))).toBe(true);
+  expect(check(pt(2800, 450), pt(200, 450))).toBe(false);
+  expect(check(pt(300, 0), pt(300, 2600))).toBe(false);
+  expect(check(pt(600, -80), pt(600, 300))).toBe(true);
+  expect(check(pt(600, -80), pt(800, -80))).toBe(false);
+  expect(check(pt(600, 2600), pt(800, 2600))).toBe(false);
+  expect(check(pt(600, 300, 200), pt(600, 900, 200))).toBe(false);
+  expect(check(pt(200, 550), pt(400, 350))).toBe(false);
+});
+
+it('kontroluje ochranu při volném i zamčeném vedení bez nastavení zón', () => {
+  const s = build();
+  const deviceId = s.k('S1');
+  s.run(updateDevice({ id: deviceId, cableEntry: 'ceilingConduit' }));
+  s.run(setCableFree({ deviceId, kind: 'power', free: true }));
+  const live = power(s, 'S1');
+  expect(live.findings).toContain('legacyProtectionRequired');
+  s.run(
+    setCableLocked({
+      deviceId,
+      kind: 'power',
+      locked: true,
+      frozen: { points: live.points, edgeIds: [], lengthMm: live.pathMm },
+    }),
+  );
+  expect(power(s, 'S1').findings).toContain('legacyProtectionRequired');
 });

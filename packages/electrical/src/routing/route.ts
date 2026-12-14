@@ -14,7 +14,14 @@ import {
 import { type RulesProfile, ruleParam } from '@ed/rules';
 import { type CableSpec, cableSpecs } from './specs';
 import { type RoutingWeights, routingWeights } from './weights';
-import { type WallZoneBands, inVerticalZone, wallZoneBands } from './zones';
+import { outsideWallBands } from './protection';
+import {
+  legacyWallZones,
+  zoneParams,
+  type WallZoneBands,
+  inVerticalZone,
+  wallZoneBands,
+} from './zones';
 import { categoryHeightMm } from '../placement';
 
 /**
@@ -36,6 +43,8 @@ export type CableFinding =
   | 'reservesMissing'
   | 'frozenEdgeMissing'
   | 'heightUnknown'
+  | 'protectionRequired'
+  | 'legacyProtectionRequired'
   | 'outsideZone'
   | 'protectedArea'
   | 'outsideHorizontalZone'
@@ -108,6 +117,7 @@ interface Graph {
   byFloor: Map<Id, GEdge[]>;
   walls: Map<Id, WallAxis[]>;
   protectedAreas: Project['protectionZones'];
+  auditBands: Map<Id, WallZoneBands | null>;
   zones: Map<Id, WallZoneBands | null>;
   weights: RoutingWeights;
   paths: Map<string, PathResult | null>;
@@ -248,7 +258,17 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
       byFloor.set(g.floorId, list);
     }
   }
+  // Historická předvolba pouze pro upozornění, nemění výběr trasy.
+  const auditBands = zoneParams(profile, p.rulesOverrides)
+    ? zones
+    : new Map(
+        [...zones.keys()].map((id) => [
+          id,
+          wallZoneBands(p, id, profile, { 'ZONE.WALL': legacyWallZones }),
+        ]),
+      );
   const graph: Graph = {
+    auditBands,
     protectedAreas,
     nodes,
     edges,
@@ -573,6 +593,21 @@ function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult 
 
 function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const cable = computeCable(p, g, spec, opts);
+  if (
+    cable.status !== 'noRoute' &&
+    cable.points.some((a, i) => {
+      const b = cable.points[i + 1];
+      const floor = p.floors[a.floorId];
+      if (!b || !floor || a.floorId !== b.floorId) return false;
+      return g.walls.get(a.floorId)?.some((w) => {
+        const bands = g.auditBands.get(w.id);
+        return bands && outsideWallBands(a, b, w, floor.clearHeightMm, bands);
+      });
+    })
+  )
+    cable.findings.push(
+      g.auditBands === g.zones ? 'protectionRequired' : 'legacyProtectionRequired',
+    );
   if (
     cable.status !== 'noRoute' &&
     cable.points.some((pt, i) => {
