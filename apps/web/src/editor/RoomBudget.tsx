@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { resolveDevice } from '@ed/geometry';
 import { writeXlsx } from '@ed/io';
 import { downloadBytes, XLSX_MIME, projectFileName } from '../file';
@@ -42,6 +43,8 @@ const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
 function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   const { t } = useTranslation();
+  const [tab, setTab] = useState<'summary' | 'materials' | 'labor'>('summary');
+  const [prices, setPrices] = useState(true);
   const [scope, setScope] = useState<string>(id);
   const project = useProjectStore((s) => s.project);
   const { catalog, byCode } = useCatalog();
@@ -150,7 +153,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   const labor = [...chases, ...Array.from(jobs, ([key, job]) => row(key, job.name, job.count))];
   const metres = (key: string) =>
     key.startsWith('cable:') || key === 'work:vertical' || key === 'work:horizontal';
-  const rows = [
+  const materials = [
     ...bom.devices.map((r) =>
       row(
         'device:' + r.code,
@@ -205,8 +208,17 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
         r.missing,
       ),
     ),
-    ...labor,
   ];
+  const groups = [
+    { key: 'materials', items: materials },
+    { key: 'labor', items: labor },
+  ] as const;
+  const visible = groups.filter((g) => g.items.length && (tab === 'summary' || tab === g.key));
+  const rows = visible.flatMap((g) => g.items);
+  const subtotal = (items: typeof rows) => items.reduce((sum, r) => sum + (r.cents ?? 0), 0);
+  const title = t('budget.' + tab);
+  const includeWork = tab !== 'materials' && labor.length > 0;
+
   const n = rows.filter((r) => r.price === null).length,
     m = rows.reduce((s, r) => s + r.missing, 0);
   const rooms = Object.values(project.rooms).map((r, i) => ({
@@ -218,8 +230,16 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   }));
   const label =
     rooms.find((r) => r.id === scope)?.label ?? t(scope === 'all' ? 'budget.all' : 'budget.none');
-  const total = rows.reduce((s, r) => s + (r.cents ?? 0), 0);
-  const caption = t(n || m ? 'budget.partial' : labor.length ? 'budget.withWork' : 'budget.total');
+  const total = subtotal(rows);
+  const caption = t(
+    n || m
+      ? 'budget.partial'
+      : tab === 'labor'
+        ? 'budget.workTotal'
+        : includeWork
+          ? 'budget.withWork'
+          : 'budget.total',
+  );
   const workSummary = t('budget.workSummary', {
     amount: money(labor.reduce((v, r) => v + (r.cents ?? 0), 0)),
     missing: labor.filter((r) => r.price === null).length,
@@ -227,7 +247,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   function excel() {
     const bytes = writeXlsx([
       {
-        name: t('budget.title'),
+        name: title,
         columnWidths: [65, 14, 12, 17, 17, 23],
         rows: [
           [
@@ -250,8 +270,8 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
           [caption, null, null, null, total / 100],
           [project.name + ' · ' + label],
           [t('budget.missing', { n, m })],
-          ...(labor.length ? [[workSummary], [t('budget.jobsNote')]] : []),
-          ...(chases.length ? [[t('budget.chaseNote')]] : []),
+          ...(includeWork ? [[workSummary], [t('budget.jobsNote')]] : []),
+          ...(includeWork && chases.length ? [[t('budget.chaseNote')]] : []),
           [t('budget.note')],
           [t('bom.note')],
         ],
@@ -259,7 +279,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
     ]);
     downloadBytes(
       bytes,
-      projectFileName('rozpocet-' + label).replace(/\.edc$/, '.xlsx'),
+      projectFileName('rozpocet-' + title + '-' + label).replace(/\.edc$/, '.xlsx'),
       XLSX_MIME,
     );
   }
@@ -283,11 +303,112 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
           ))}
           <option value="none">{t('budget.none')}</option>
         </select>
+        <button disabled={!rows.length} onClick={() => window.print()}>
+          {t('budget.print')}
+        </button>
         <button disabled={!rows.length} onClick={excel}>
           {t('budget.excel')}
         </button>
         <button onClick={close}>{t('link.close')}</button>
       </div>
+      <div className="budget-tabs">
+        <div role="group" aria-label={t('budget.view')}>
+          {(['summary', 'materials', 'labor'] as const).map((key) => (
+            <button
+              key={key}
+              aria-pressed={tab === key}
+              onClick={() => {
+                setTab(key);
+                expand('');
+              }}
+            >
+              {t('budget.' + key)}
+            </button>
+          ))}
+        </div>
+        <label>
+          <input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />
+          {t('budget.printPrices')}
+        </label>
+      </div>
+      {rows.length > 0 &&
+        createPortal(
+          <article className="budget-paper">
+            <header>
+              <span>ElektroDesign · {new Date().toLocaleDateString('cs-CZ')}</span>
+              <h1>
+                {t('budget.report')} · {title}
+              </h1>
+              <p>
+                {project.name} · {label}
+              </p>
+            </header>
+            {visible.map((g) => (
+              <section key={g.key}>
+                <h2>{t('budget.' + g.key)}</h2>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t('budget.item')}</th>
+                      <th>{t('budget.amount')}</th>
+                      {prices && (
+                        <>
+                          <th>{t('budget.unit')}</th>
+                          <th>{t('budget.cost')}</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.items.map((r) => (
+                      <tr key={r.key}>
+                        <td>
+                          {r.name}
+                          {r.missing > 0 && (
+                            <div>
+                              {t('bom.cableMissing')} · {r.missing}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {r.qty.toLocaleString('cs-CZ')} {metres(r.key) ? 'm' : t('bom.unit')}
+                        </td>
+                        {prices && (
+                          <>
+                            <td>{r.price === null ? '—' : money(Math.round(r.price * 100))}</td>
+                            <td>
+                              {r.cents === null || (!r.qty && r.missing) ? '—' : money(r.cents)}
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {prices && visible.length > 1 && (
+                  <p className="paper-subtotal">
+                    {t('budget.subtotal')} · {money(subtotal(g.items))}
+                  </p>
+                )}
+              </section>
+            ))}
+            {prices && (
+              <footer>
+                <strong>
+                  {caption} · {money(total)}
+                </strong>
+                {(n > 0 || m > 0) && <p>{t('budget.missing', { n, m })}</p>}
+              </footer>
+            )}
+            {includeWork && (
+              <p>
+                {t('budget.jobsNote')} {chases.length > 0 && t('budget.chaseNote')}
+              </p>
+            )}
+            <p>{t('bom.note')}</p>
+          </article>,
+          document.body,
+        )}
       {!rows.length ? (
         <p>{t('budget.empty')}</p>
       ) : (
@@ -298,10 +419,18 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
             </strong>
             {(n > 0 || m > 0) && <span>{t('budget.missing', { n, m })}</span>}
           </div>
-          {labor.length > 0 && (
+          {includeWork && (
             <p data-testid="work-summary">
-              <strong>{workSummary}</strong> · {t('budget.jobsNote')}{' '}
-              {chases.length > 0 && t('budget.chaseNote')}
+              {tab === 'summary' && (
+                <>
+                  <strong>
+                    {t('budget.materialSubtotal', { amount: money(subtotal(materials)) })} ·{' '}
+                    {workSummary}
+                  </strong>
+                  <br />
+                </>
+              )}{' '}
+              {t('budget.jobsNote')} {chases.length > 0 && t('budget.chaseNote')}
             </p>
           )}
           <div style={{ overflowX: 'auto' }}>
