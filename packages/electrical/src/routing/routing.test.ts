@@ -1,4 +1,4 @@
-import { outsideWallBands } from './protection';
+import { outsideIntervals, sleeveSegments } from './protection';
 import { saveProtection, updateDevice } from '@ed/geometry';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -859,7 +859,15 @@ it('kontroluje i mezeru mezi pásy, ale ne vedení mimo stěnu', () => {
   };
   const pt = (x: number, zMm: number, y = 0) => ({ x, y, zMm, floorId: id });
   const check = (a: ReturnType<typeof pt>, b: ReturnType<typeof pt>) =>
-    outsideWallBands(a, b, wall, 2600, zones);
+    outsideIntervals(a, b, wall, 2600, zones).length > 0;
+  const a = pt(600, -80),
+    b = pt(600, 800);
+  const gaps = outsideIntervals(a, b, wall, 2600, zones);
+  const parts = sleeveSegments(a, b, [...gaps, ...gaps]);
+  expect(parts).toHaveLength(2);
+  expect(parts[0]?.lengthMm).toBeCloseTo(150);
+  expect(parts[1]?.lengthMm).toBeCloseTo(350);
+  expect(parts[1]?.start.zMm).toBeCloseTo(450);
   expect(check(pt(200, 850), pt(2800, 850))).toBe(true);
   expect(check(pt(2800, 450), pt(200, 450))).toBe(false);
   expect(check(pt(300, 0), pt(300, 2600))).toBe(false);
@@ -877,6 +885,10 @@ it('kontroluje ochranu při volném i zamčeném vedení bez nastavení zón', (
   s.run(setCableFree({ deviceId, kind: 'power', free: true }));
   const live = power(s, 'S1');
   expect(live.findings).toContain('legacyProtectionRequired');
+  const table = cableTable(s.p, opts);
+  const scoped = billOfMaterials(s.p, DEFAULT_CATALOG_CZ, undefined, table, new Set([deviceId]));
+  expect(scoped.sleeveMm).toBeGreaterThan(0);
+  expect(scoped.sleeveMm).toBe(Math.round(live.sleeves!.reduce((sum, v) => sum + v.lengthMm, 0)));
   s.run(
     setCableLocked({
       deviceId,

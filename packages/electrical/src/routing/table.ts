@@ -20,6 +20,7 @@ export interface CableRow {
   circuit: string;
   /** Celková délka zaokrouhlená na mm; null = bez trasy. */
   lengthMm: number | null;
+  sleeveMm?: number;
   /** Typy uložení po cestě (drážka, žlab…), v pořadí. */
   layings: string[];
   /** Označení tras po cestě (T1, S1…), v pořadí. */
@@ -107,6 +108,7 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       from: name(c.deviceId),
       to: name(c.toDeviceId),
       circuit,
+      sleeveMm: c.sleeves?.reduce((sum, v) => sum + v.lengthMm, 0) ?? 0,
       lengthMm: c.lengthMm === null ? null : Math.round(c.lengthMm),
       layings,
       routes,

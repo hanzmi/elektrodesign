@@ -142,6 +142,13 @@ export function CablesView() {
                       .join(' · ')}
                   </td>
                   <td className="findings">
+                    {!!r.sleeveMm && (
+                      <div>
+                        <strong>
+                          {t('model3.sleeves')} · {Math.round(r.sleeveMm)} mm
+                        </strong>
+                      </div>
+                    )}
                     {r.findings
                       .filter((f) => f !== 'reservesMissing')
                       .map((f) => t(`cable.finding.${f}`))

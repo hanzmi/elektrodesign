@@ -130,6 +130,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
         count,
       ),
     ),
+    ...(bom.sleeveMm > 0 ? [row('cable:sleeve', t('budget.sleeve'), bom.sleeveMm / 1000)] : []),
     ...bom.cables.map((r) =>
       row(
         'cable:' + JSON.stringify(r.cableType),

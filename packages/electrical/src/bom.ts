@@ -51,6 +51,7 @@ export interface BillOfMaterials {
   boxes: BomBoxRow[];
   panelDevices: BomPanelDeviceRow[];
   /** Kabely v metrech podle typu (z kabelové tabulky, M4 C10); prázdné bez tabulky. */
+  sleeveMm: number;
   cables: CableTotal[];
 }
 
@@ -227,12 +228,19 @@ export function billOfMaterials(
     boxes.set(box, (boxes.get(box) ?? 0) + slots);
   }
 
-  if (locate && cables)
+  let sleeveMm = 0;
+  if (cables)
     for (const cable of cables.rows) {
-      if (!scope || scope.has(cable.deviceId))
-        locate('cable:' + JSON.stringify(cable.cableType), cable.deviceId);
+      if (!scope || scope.has(cable.deviceId)) {
+        locate?.('cable:' + JSON.stringify(cable.cableType), cable.deviceId);
+        if (cable.sleeveMm) {
+          sleeveMm += cable.sleeveMm;
+          locate?.('cable:sleeve', cable.deviceId);
+        }
+      }
     }
   return {
+    sleeveMm: Math.round(sleeveMm),
     devices: deviceRows,
     frames: [...frames.values()].sort(
       (a, b) => a.slots - b.slots || a.orientation.localeCompare(b.orientation),

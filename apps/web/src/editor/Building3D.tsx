@@ -24,7 +24,7 @@ import './building3d.css';
 
 type XYZ = [number, number, number];
 const xyz = (p: PathPoint): XYZ => [p.x, p.zMm, p.y];
-const colors = { devices: '#0061b0', wires: '#df490b', routes: '#00857b' };
+const colors = { devices: '#0061b0', wires: '#df490b', routes: '#00857b', sleeves: '#8835c5' };
 function Fit({ radius }: { radius: number }) {
   const { width, height } = useThree((s) => s.size);
   const camera = useThree((s) => s.camera);
@@ -123,6 +123,7 @@ function Floor({ id }: { id: Id }) {
     devices: true,
     wires: true,
     routes: true,
+    sleeves: true,
   });
   const [pins] = useState(() => new Map<Id, HTMLButtonElement>());
   const model = useMemo(() => {
@@ -187,8 +188,8 @@ function Floor({ id }: { id: Id }) {
         },
       ];
     });
-    const lines: { points: XYZ[]; kind: 'wires' | 'routes' }[] = [];
-    function segment(a: PathPoint, b: PathPoint, kind: 'wires' | 'routes') {
+    const lines: { points: XYZ[]; kind: 'wires' | 'routes' | 'sleeves' }[] = [];
+    function segment(a: PathPoint, b: PathPoint, kind: 'wires' | 'routes' | 'sleeves') {
       if (a.floorId === id && b.floorId === id && (a.x !== b.x || a.y !== b.y || a.zMm !== b.zMm))
         lines.push({ points: [xyz(a), xyz(b)], kind });
     }
@@ -201,6 +202,8 @@ function Floor({ id }: { id: Id }) {
     for (const c of list)
       if (c.status !== 'noRoute')
         c.points.slice(1).forEach((b, i) => segment(c.points[i]!, b, 'wires'));
+    for (const c of list)
+      for (const part of c.sleeves ?? []) segment(part.start, part.end, 'sleeves');
     const points = [
       ...axes.flatMap((w) => [w.a, w.b]),
       ...devices.map((d) => ({ x: d.pos[0], y: d.pos[2] })),
@@ -262,7 +265,14 @@ function Floor({ id }: { id: Id }) {
             setReset(reset + 1);
             hide([]);
             pick(null);
-            toggle({ roof: false, ghost: true, devices: true, wires: true, routes: true });
+            toggle({
+              roof: false,
+              ghost: true,
+              devices: true,
+              wires: true,
+              routes: true,
+              sleeves: true,
+            });
           }}
         >
           {t('model3.reset')}
@@ -361,8 +371,9 @@ function Floor({ id }: { id: Id }) {
                     key={i}
                     points={points}
                     color={colors[kind]}
-                    lineWidth={kind === 'routes' ? 6 : 3}
-                    renderOrder={kind === 'routes' ? 1 : 2}
+                    lineWidth={kind === 'sleeves' ? 10 : kind === 'routes' ? 6 : 3}
+                    depthWrite={kind !== 'sleeves'}
+                    renderOrder={kind === 'sleeves' ? 0 : kind === 'routes' ? 1 : 2}
                   />
                 ),
             )}

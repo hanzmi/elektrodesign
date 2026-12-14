@@ -14,7 +14,7 @@ import {
 import { type RulesProfile, ruleParam } from '@ed/rules';
 import { type CableSpec, cableSpecs } from './specs';
 import { type RoutingWeights, routingWeights } from './weights';
-import { outsideWallBands } from './protection';
+import { outsideIntervals, sleeveSegments } from './protection';
 import {
   legacyWallZones,
   zoneParams,
@@ -82,6 +82,7 @@ export interface RoutedCable {
   reserveMm: number;
   /** Celková délka; null = kabel nemá trasu. */
   lengthMm: number | null;
+  sleeves?: ReturnType<typeof sleeveSegments>;
   findings: CableFinding[];
 }
 
@@ -593,18 +594,18 @@ function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult 
 
 function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const cable = computeCable(p, g, spec, opts);
-  if (
-    cable.status !== 'noRoute' &&
-    cable.points.some((a, i) => {
-      const b = cable.points[i + 1];
-      const floor = p.floors[a.floorId];
-      if (!b || !floor || a.floorId !== b.floorId) return false;
-      return g.walls.get(a.floorId)?.some((w) => {
+  if (cable.status !== 'noRoute')
+    cable.sleeves = cable.points.flatMap((a, i) => {
+      const b = cable.points[i + 1],
+        floor = p.floors[a.floorId];
+      if (!b || !floor || a.floorId !== b.floorId) return [];
+      const intervals = (g.walls.get(a.floorId) ?? []).flatMap((w) => {
         const bands = g.auditBands.get(w.id);
-        return bands && outsideWallBands(a, b, w, floor.clearHeightMm, bands);
+        return bands ? outsideIntervals(a, b, w, floor.clearHeightMm, bands) : [];
       });
-    })
-  )
+      return sleeveSegments(a, b, intervals);
+    });
+  if (cable.sleeves?.length)
     cable.findings.push(
       g.auditBands === g.zones ? 'protectionRequired' : 'legacyProtectionRequired',
     );
