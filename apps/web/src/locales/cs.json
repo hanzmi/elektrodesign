@@ -51,6 +51,11 @@
     "scope": "Bez středního pásu a výjimek. Neověřuje shodu s ed. 4."
   },
   "budget": {
+    "vertical": "Drážkování zdiva – svislé",
+    "horizontal": "Drážkování zdiva – vodorovné",
+    "withWork": "Materiál a práce celkem",
+    "workSummary": "Z toho oceněné drážkování {{amount}} · Chybějící sazby {{missing}}",
+    "chaseNote": "Odhad podle vypočtených tras ve zdivu. Společný úsek se počítá jednou u výchozího prvku prvního kabelu. Bez otvorů, SDK, podlahy, stropu a šikmých úseků. Proveditelnost ověřte podle konstrukce stěny.",
     "sleeve": "Chránička – návrh pro každý kabel zvlášť, bez rezervy",
     "find": "Najít ve výkresu",
     "collapse": "Skrýt umístění",
@@ -68,7 +73,7 @@
     "all": "Celá stavba",
     "none": "Bez místnosti",
     "scope": "Rozsah výkazu",
-    "note": "Jednotkové ceny platí pro celou stavbu. Vymazáním ceny obnovíte katalogovou hodnotu, pokud existuje. Celý kabel se počítá u výchozího prvku. Přístroje uvnitř rozvaděče patří do místnosti rozvaděče. Výkaz nezahrnuje práci.",
+    "note": "Jednotkové ceny platí pro celou stavbu. Vymazáním ceny obnovíte katalogovou hodnotu, pokud existuje. Celý kabel se počítá u výchozího prvku. Přístroje uvnitř rozvaděče patří do místnosti rozvaděče. Z prací se započítává pouze drážkování.",
     "total": "Materiál celkem",
     "partial": "Součet oceněných položek",
     "missing": "Položky bez ceny: {{n}} · Kabely bez délky: {{m}}",

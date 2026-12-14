@@ -302,3 +302,20 @@ test('chráničky v pohledu na stěnu sledují vypočtený kabel a přesouvají 
   await d.getByLabel('Chráničky', { exact: true }).uncheck();
   await expect(parts).toHaveCount(0);
 });
+
+test('rozpočet ocení dvě svislé drážky bez vedení v podlaze', async ({ page }) => {
+  await setup(page);
+  await clickMm(page, 600, 150);
+  await page.getByTestId('cable-free-power').check();
+  await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('floorConduit');
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  const rate = page.getByRole('textbox', { name: 'Drážkování zdiva – svislé' });
+  await expect(page.getByRole('row').filter({ has: rate })).toContainText('0,6 m');
+  await expect(page.getByText('Drážkování zdiva – vodorovné')).toHaveCount(0);
+  await rate.fill('200');
+  await rate.press('Enter');
+  await expect(page.getByTestId('work-summary')).toContainText('120,00');
+  await page.getByRole('dialog').getByText('Zavřít').click();
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await expect(rate).toHaveValue('200');
+});

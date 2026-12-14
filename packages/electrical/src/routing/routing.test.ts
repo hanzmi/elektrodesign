@@ -1,3 +1,4 @@
+import { chaseLengths } from './chases';
 import { joinFrame, wallElevation, elevationWiring } from '@ed/geometry';
 import { outsideIntervals, sleeveSegments } from './protection';
 import { saveProtection, updateDevice } from '@ed/geometry';
@@ -932,4 +933,44 @@ it('rámeček sdílí jeden přívod a vnitřní propoj vede přímo i při voln
     elevationWiring(s.p, wall, pl.side, wallElevation(s.p, wall, pl.side), cables).lines;
   expect(lines([]).filter((l) => l.planned)).toHaveLength(1);
   expect(lines([feed, other]).filter((l) => l.planned)).toHaveLength(0);
+});
+
+it('drážkování sjednotí překryvy, oddělí líce a odečte otvor', () => {
+  const s = build(),
+    floorId = s.floorOf(0);
+  const pl = s.p.devices[s.k('S1')]!.placement;
+  if (pl.kind !== 'wall') throw Error('wall');
+  const wall = s.p.walls[pl.wallId]!;
+  const a = s.p.wallNodes[wall.startNode]!,
+    b = s.p.wallNodes[wall.endNode]!;
+  const len = Math.hypot(b.x - a.x, b.y - a.y),
+    dx = (b.x - a.x) / len,
+    dy = (b.y - a.y) / len;
+  const pt = (x: number, zMm: number, d = 100) => ({
+    floorId,
+    x: a.x + x * dx - d * dy,
+    y: a.y + x * dy + d * dx,
+    zMm,
+  });
+  const wire = (...points: ReturnType<typeof pt>[]) => ({
+    status: 'free' as const,
+    points,
+    deviceId: s.k('S1'),
+    toDeviceId: s.k('S2'),
+    edgeIds: [],
+  });
+  const cables = [
+    wire(pt(500, -50), pt(500, 500)),
+    wire(pt(500, 800), pt(500, 250)),
+    wire(pt(500, 0, -100), pt(500, 500, -100)),
+    wire(pt(500, 300), pt(2500, 300)),
+    wire(pt(2000, 300), pt(500, 300)),
+  ];
+  const totals = chaseLengths(s.p, cables);
+  expect(totals.map((t) => t.vertical)).toEqual([500, 300, 500, 0, 0]);
+  expect(totals.map((t) => t.horizontal)).toEqual([0, 0, 0, 2000, 0]);
+  s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 1500, widthMm: 800 }));
+  expect(chaseLengths(s.p, cables)[3]?.horizontal).toBe(1200);
+  const sdk = { ...s.p, walls: { ...s.p.walls, [wall.id]: { ...wall, type: 'drywall' as const } } };
+  expect(chaseLengths(sdk, cables).every((t) => !t.vertical && !t.horizontal)).toBe(true);
 });

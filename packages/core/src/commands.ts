@@ -114,7 +114,7 @@ export const setMaterialPrice = defineCommand<{ key: string; price: number | nul
   'project.materialPrice',
   (draft, { key, price }) => {
     if (
-      !/^(device|frame|box|cable|panel):/.test(key) ||
+      !/^(device|frame|box|cable|panel|work):/.test(key) ||
       (price !== null && (!Number.isFinite(price) || price < 0))
     )
       throw new CommandError('Neplatná cena materiálu');
