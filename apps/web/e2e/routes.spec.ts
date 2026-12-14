@@ -319,3 +319,22 @@ test('rozpočet ocení dvě svislé drážky bez vedení v podlaze', async ({ pa
   await page.getByRole('button', { name: 'Celkový soupis' }).click();
   await expect(rate).toHaveValue('200');
 });
+
+test('výška zásuvky přijímá numerické klávesy i s otevřeným připojením', async ({ page }) => {
+  await setup(page);
+  await clickMm(page, 600, 150);
+  const input = page.getByTestId('device-height');
+  await page.getByTestId('device-connect').click();
+  await expect(page.getByTestId('connect-popover')).toBeVisible();
+  await input.click();
+  for (const key of ['Numpad6', 'Numpad0', 'Numpad0', 'NumpadEnter']) await input.press(key);
+  await expect(input).toHaveValue('600');
+  await input.blur();
+  await input.click();
+  await input.pressSequentially('450');
+  await input.press('Tab');
+  await expect(input).toHaveValue('450');
+  await clickMm(page, 1600, 150);
+  await clickMm(page, 600, 150);
+  await expect(input).toHaveValue('450');
+});

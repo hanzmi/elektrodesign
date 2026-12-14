@@ -1,5 +1,6 @@
 import { type Floor, setConduitLayers } from '@ed/core';
-import { type KeyboardEvent, useState } from 'react';
+import { keyPadInput } from './keyPadInput';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 
@@ -8,23 +9,7 @@ const millimeters = {
   pattern: '[0-9]+([.,][0-9]+)?',
   required: true,
   onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select(),
-  onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
-    if (
-      e.ctrlKey ||
-      e.altKey ||
-      e.metaKey ||
-      e.shiftKey ||
-      e.nativeEvent.isComposing ||
-      /^[0-9.,]$/.test(e.key)
-    )
-      return;
-    // Some keypads report navigation keys instead of digits.
-    const digit = /^Numpad([0-9])$/.exec(e.code)?.[1];
-    if (!digit && e.code !== 'NumpadDecimal' && e.code !== 'NumpadComma') return;
-    e.preventDefault();
-    const input = e.currentTarget;
-    input.setRangeText(digit ?? ',', input.selectionStart ?? 0, input.selectionEnd ?? 0, 'end');
-  },
+  onKeyDown: keyPadInput,
 } as const;
 
 export function ConduitLayers({ floor }: { floor: Floor }) {
