@@ -1,5 +1,6 @@
 import {
   type Id,
+  effectiveRouteNodes,
   LV_SEPARATIONS,
   type LvSeparation,
   ROUTE_DISCIPLINES,
@@ -31,8 +32,9 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
   const { t } = useTranslation();
   const { project: p, dispatch, select } = useProjectStore();
   const cables = useCables();
+  const nodes = effectiveRouteNodes(p);
   if (props.kind === 'routeNode') {
-    const n = p.routeNodes[props.id];
+    const n = nodes[props.id];
     if (!n) return null;
     return (
       <Panel title={t('route.node')} testId="route-properties">
@@ -47,7 +49,7 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
         {Object.values(p.routeEdges)
           .filter((e) => e.laying === 'riser' && (e.a === n.id || e.b === n.id))
           .map((e) => {
-            const other = p.routeNodes[e.a === n.id ? e.b : e.a];
+            const other = nodes[e.a === n.id ? e.b : e.a];
             return (
               <button
                 key={e.id}
@@ -68,8 +70,8 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
   }
   const e = p.routeEdges[props.id];
   if (!e) return null;
-  const a = p.routeNodes[e.a]!;
-  const b = p.routeNodes[e.b]!;
+  const a = nodes[e.a]!;
+  const b = nodes[e.b]!;
   const used = edgeOccupancy(cables.list).get(e.id) ?? 0;
   const through = cables.list.filter((c) => c.edgeIds.includes(e.id));
   const riser = e.laying === 'riser';
@@ -77,8 +79,8 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
   const route = p.routes[e.routeId];
   const routeEdges = Object.values(p.routeEdges).filter((x) => x.routeId === e.routeId);
   const routeLen = routeEdges.reduce((sum, x) => {
-    const na = p.routeNodes[x.a];
-    const nb = p.routeNodes[x.b];
+    const na = nodes[x.a];
+    const nb = nodes[x.b];
     if (!na || !nb) return sum;
     const dz =
       na.floorId === nb.floorId

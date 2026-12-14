@@ -9,6 +9,7 @@ import {
   type Project,
   type RouteLaying,
   addFloor,
+  setConduitLayers,
   createProject,
   createSeededIdGenerator,
   execute,
@@ -801,4 +802,39 @@ it('volný kabel respektuje podlahu i strop a zachová půdorysné ohyby', () =>
   const h = s.p.floors[s.floorOf(0)]!.clearHeightMm;
   expect(high.points.map((p) => p.zMm)).toEqual([300, h, h, h, 300]);
   expect(high.pathMm).toBe(6800 + 2 * (h - 300));
+});
+
+it('skladba posune vedení v obou rovinách a prodlouží oba přívody', () => {
+  const s = build(),
+    id = s.floorOf(0);
+  const h = s.p.floors[id]!.clearHeightMm;
+  for (const laying of ['floorConduit', 'ceilingConduit'] as const)
+    s.run(
+      addRoutePath({
+        floorId: id,
+        laying,
+        zMm: laying === 'floorConduit' ? 0 : h,
+        points: [
+          { x: 500, y: 160 },
+          { x: 1600, y: 160 },
+        ],
+      }),
+    );
+  s.run(updateDevice({ id: s.k('S1'), cableEntry: 'floorConduit' }));
+  const before = power(s, 'S1');
+  s.run(
+    setConduitLayers({
+      id,
+      floor: { thicknessMm: 150, depthMm: 80 },
+      ceiling: { thicknessMm: 200, depthMm: 50 },
+    }),
+  );
+  const low = power(s, 'S1');
+  expect(low.points[1]?.zMm).toBe(-80);
+  expect(low.points[2]?.zMm).toBe(-80);
+  expect(low.lengthMm).toBe(before.lengthMm! + 160);
+  s.run(updateDevice({ id: s.k('S1'), cableEntry: 'ceilingConduit' }));
+  expect(power(s, 'S1').points[1]?.zMm).toBe(h + 50);
+  s.run(setCableFree({ deviceId: s.k('S1'), kind: 'power', free: true }));
+  expect(power(s, 'S1').points[1]?.zMm).toBe(h + 50);
 });

@@ -1,4 +1,16 @@
 {
+  "layers": {
+    "title": "Skladba podlahy a stropu",
+    "info": "Kabel pod podlahou {{a}} mm, nad stropem {{b}} mm",
+    "floor": "Podlaha",
+    "ceiling": "Strop",
+    "thickness": "Tloušťka skladby (mm)",
+    "floorDepth": "Hloubka osy kabelu pod čistou podlahou (mm)",
+    "ceilingDepth": "Výška osy kabelu nad stropem (mm)",
+    "hint": "Platí pro vybrané podlaží. Posune volné vedení s vybraným směrem a podlahové či stropní trasy na úrovni povrchu. Vlastní výšky a zamčené kabely se nemění.",
+    "save": "Uložit skladbu",
+    "error": "Osa kabelu musí být uvnitř skladby. Zkontrolujte tloušťku a polohu kabelu."
+  },
   "model3": {
     "panel": "Rozvaděč",
     "center": "Výška středu rozvaděče od podlahy (mm)",

@@ -1,3 +1,5 @@
+import { effectiveRouteNodes } from '@ed/core';
+import { ConduitLayers } from './ConduitLayers';
 import { CableEntry } from './CableEntry';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -100,6 +102,7 @@ export default function Model({ initial }: { initial: Id }) {
             </option>
           ))}
         </select>
+        <ConduitLayers key={id} floor={p.floors[id]!} />
       </div>
       {ok ? <Floor key={id} id={id} /> : <p role="alert">{t('model3.error')}</p>}
     </>
@@ -188,9 +191,10 @@ function Floor({ id }: { id: Id }) {
       if (a.floorId === id && b.floorId === id && (a.x !== b.x || a.y !== b.y || a.zMm !== b.zMm))
         lines.push({ points: [xyz(a), xyz(b)], kind });
     }
+    const nodes = effectiveRouteNodes(p);
     for (const edge of Object.values(p.routeEdges)) {
-      const a = p.routeNodes[edge.a],
-        b = p.routeNodes[edge.b];
+      const a = nodes[edge.a],
+        b = nodes[edge.b];
       if (a && b) segment(a, b, 'routes');
     }
     for (const c of list)
@@ -208,16 +212,21 @@ function Floor({ id }: { id: Id }) {
       y = Math.min(...ys),
       dx = Math.max(...xs) - x,
       dy = Math.max(...ys) - y;
-    const h = Math.max(height, ...axes.map((w) => p.walls[w.id]!.heightMm));
+    const layers = p.floors[id]!.conduitLayers;
+    const bottom = layers?.floor.thicknessMm ?? 0,
+      top = layers?.ceiling.thicknessMm ?? 0;
+    const h = Math.max(height + top, ...axes.map((w) => p.walls[w.id]!.heightMm));
     return {
       walls,
       slabs,
+      bottom,
+      top,
       devices,
       lines,
       missing: all.length - devices.length,
       height,
-      center: [-x - dx / 2, -h / 2, -y - dy / 2] as XYZ,
-      radius: Math.hypot(dx, dy, h) / 2,
+      center: [-x - dx / 2, (bottom - h) / 2, -y - dy / 2] as XYZ,
+      radius: Math.hypot(dx, dy, h + bottom) / 2,
     };
   }, [p, id, list, byCode]);
   if (!model) return <p>{t('model3.empty')}</p>;
@@ -266,14 +275,34 @@ function Floor({ id }: { id: Id }) {
           <group position={model.center}>
             {model.slabs.map((s, i) => (
               <group key={i}>
-                <mesh rotation-x={-Math.PI / 2} position-y={-2}>
-                  <shapeGeometry args={[s]} />
-                  <meshStandardMaterial color="#e5d7c1" side={DoubleSide} />
+                <mesh rotation-x={-Math.PI / 2} position-y={model.bottom ? -model.bottom : -2}>
+                  {model.bottom ? (
+                    <extrudeGeometry args={[s, { depth: model.bottom, bevelEnabled: false }]} />
+                  ) : (
+                    <shapeGeometry args={[s]} />
+                  )}
+                  <meshStandardMaterial
+                    color="#e5d7c1"
+                    side={DoubleSide}
+                    transparent={model.bottom > 0}
+                    opacity={model.bottom ? 0.46 : 1}
+                    depthWrite={!model.bottom}
+                  />
                 </mesh>
                 {flags.roof && (
-                  <mesh rotation-x={-Math.PI / 2} position-y={model.height + 2}>
-                    <shapeGeometry args={[s]} />
-                    <meshStandardMaterial color="#edf1f5" side={DoubleSide} />
+                  <mesh rotation-x={-Math.PI / 2} position-y={model.height + (model.top ? 0 : 2)}>
+                    {model.top ? (
+                      <extrudeGeometry args={[s, { depth: model.top, bevelEnabled: false }]} />
+                    ) : (
+                      <shapeGeometry args={[s]} />
+                    )}
+                    <meshStandardMaterial
+                      color="#edf1f5"
+                      side={DoubleSide}
+                      transparent={model.top > 0}
+                      opacity={model.top ? 0.4 : 1}
+                      depthWrite={!model.top}
+                    />
                   </mesh>
                 )}
               </group>

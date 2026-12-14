@@ -52,7 +52,11 @@ export const underlaySchema = z.strictObject({
   visible: z.boolean(),
 });
 
+const conduitLayer = z
+  .strictObject({ thicknessMm: z.number().nonnegative(), depthMm: z.number().nonnegative() })
+  .refine((l) => l.depthMm <= l.thicknessMm);
 export const floorSchema = z.strictObject({
+  conduitLayers: z.strictObject({ floor: conduitLayer, ceiling: conduitLayer }).optional(),
   ...entity,
   name: z.string(),
   elevationMm: z.number(),

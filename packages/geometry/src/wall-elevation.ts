@@ -1,3 +1,4 @@
+import { conduitZ } from '@ed/core';
 import { moveAssembly, moveDevice, updateDevice, updateAssembly } from './device-commands';
 import { projectOnSegment, segmentIntersection } from './segment';
 import type { PathPoint, Id, Project, Wall, WallSide } from '@ed/core';
@@ -148,7 +149,7 @@ export function elevationWiring(
       x: d.x,
       z: d.heightMm,
       x2: d.x,
-      z2: entry === 'floorConduit' ? 0 : p.floors[w.floorId]!.clearHeightMm,
+      z2: conduitZ(p.floors[w.floorId]!, entry),
       planned: true,
       depthMm: p.devices[d.id]?.wireDepthMm,
     });

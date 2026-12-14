@@ -1,3 +1,4 @@
+import { effectiveRouteNodes, conduitZ } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
@@ -168,7 +169,7 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
   ) as Project['protectionZones'];
   const weights = routingWeights(p);
   const nodes = new Map<Id, GNode>();
-  for (const n of Object.values(p.routeNodes)) {
+  for (const n of Object.values(effectiveRouteNodes(p))) {
     const floor = p.floors[n.floorId];
     if (!floor) continue;
     nodes.set(n.id, {
@@ -669,11 +670,9 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     // Ruční ohyby určují půdorys. Pro svislé přechody mezi patry je nutná stoupačka.
     const entry = from.floorId === to.floorId ? (from.entry ?? to.entry) : null;
     const plane =
-      entry === 'floorConduit'
-        ? 0
-        : entry === 'ceilingConduit'
-          ? p.floors[from.floorId]!.clearHeightMm
-          : from.z;
+      entry === 'floorConduit' || entry === 'ceilingConduit'
+        ? conduitZ(p.floors[from.floorId]!, entry)
+        : from.z;
     const bends = (entity.bends ?? []).map((b) => ({
       floorId: from.floorId,
       x: b.x,

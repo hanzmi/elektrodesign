@@ -85,3 +85,53 @@ dialog.model3 .model-detail label {
   border: 4px solid transparent;
   border-top-color: #15436b;
 }
+.model3 .model-floor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+.conduit-layers {
+  flex: 1 1 420px;
+  background: #eff6fc;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.conduit-layers summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #104e80;
+}
+.conduit-layers form {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.conduit-layers fieldset {
+  flex: 1 1 260px;
+  min-width: 0;
+  border: 1px solid #b8cbdc;
+  border-radius: 7px;
+}
+.conduit-layers legend {
+  font-weight: bold;
+}
+dialog.model3 .conduit-layers label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+dialog.model3 .conduit-layers input {
+  width: 80px;
+  flex-shrink: 0;
+  border: 1px solid #839db4;
+  border-radius: 4px;
+  padding: 4px;
+}
+.conduit-layers strong {
+  color: #972f14;
+}
