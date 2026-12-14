@@ -51,10 +51,17 @@
     "scope": "Bez středního pásu a výjimek. Neověřuje shodu s ed. 4."
   },
   "budget": {
+    "mount": "Montáž – {{name}}",
+    "hole": "Vrtání otvoru pro krabici ve zdivu",
+    "sdkHole": "Výřez pro krabici v SDK",
+    "installBox": "Osazení instalační krabice",
+    "penetration": "Prostup stěnou",
+    "jobsNote": "Odhad podle počtu přístrojů a míst pro krabice. Prostupy se počítají z vypočtených tras přes oba líce stěny. Shodný průchod se účtuje jednou u prvního kabelu.",
+
     "vertical": "Drážkování zdiva – svislé",
     "horizontal": "Drážkování zdiva – vodorovné",
     "withWork": "Materiál a práce celkem",
-    "workSummary": "Z toho oceněné drážkování {{amount}} · Chybějící sazby {{missing}}",
+    "workSummary": "Z toho oceněné práce {{amount}} · Chybějící sazby {{missing}}",
     "chaseNote": "Odhad podle vypočtených tras ve zdivu. Společný úsek se počítá jednou u výchozího prvku prvního kabelu. Bez otvorů, SDK, podlahy, stropu a šikmých úseků. Proveditelnost ověřte podle konstrukce stěny.",
     "sleeve": "Chránička – návrh pro každý kabel zvlášť, bez rezervy",
     "find": "Najít ve výkresu",
@@ -73,7 +80,7 @@
     "all": "Celá stavba",
     "none": "Bez místnosti",
     "scope": "Rozsah výkazu",
-    "note": "Jednotkové ceny platí pro celou stavbu. Vymazáním ceny obnovíte katalogovou hodnotu, pokud existuje. Celý kabel se počítá u výchozího prvku. Přístroje uvnitř rozvaděče patří do místnosti rozvaděče. Z prací se započítává pouze drážkování.",
+    "note": "Jednotkové ceny platí pro celou stavbu. Vymazáním ceny obnovíte katalogovou hodnotu, pokud existuje. Celý kabel se počítá u výchozího prvku. Přístroje uvnitř rozvaděče patří do místnosti rozvaděče.",
     "total": "Materiál celkem",
     "partial": "Součet oceněných položek",
     "missing": "Položky bez ceny: {{n}} · Kabely bez délky: {{m}}",

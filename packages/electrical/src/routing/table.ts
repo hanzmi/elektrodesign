@@ -1,3 +1,4 @@
+import { penetrationCounts } from './penetrations';
 import { chaseLengths } from './chases';
 import type { CableKind, Id, Project } from '@ed/core';
 import { circuitLabels, terminalLabel, traceToPanel } from '../connections';
@@ -22,6 +23,7 @@ export interface CableRow {
   /** Celková délka zaokrouhlená na mm; null = bez trasy. */
   lengthMm: number | null;
   sleeveMm?: number;
+  penetrations?: number;
   chases?: { vertical: number; horizontal: number };
   /** Typy uložení po cestě (drážka, žlab…), v pořadí. */
   layings: string[];
@@ -69,6 +71,7 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
     if (line && m.member.kind === 'device')
       physical.set(m.member.deviceId, `${line.area}.${line.line}.${m.index}`);
   }
+  const penetrations = penetrationCounts(p, cables);
   const chases = chaseLengths(p, cables);
   const rows = cables.map((c, index): CableRow => {
     let id: string;
@@ -111,6 +114,7 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       from: name(c.deviceId),
       to: name(c.toDeviceId),
       circuit,
+      penetrations: penetrations[index]!,
       chases: chases[index]!,
       sleeveMm: c.sleeves?.reduce((sum, v) => sum + v.lengthMm, 0) ?? 0,
       lengthMm: c.lengthMm === null ? null : Math.round(c.lengthMm),

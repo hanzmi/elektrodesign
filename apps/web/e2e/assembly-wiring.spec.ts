@@ -28,6 +28,17 @@ test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi
   await page.getByTestId('frame-horizontal').click();
   await expect(page.getByTestId('properties')).toContainText('Prvků v rámečku: 2');
 
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  const budget = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  for (const name of [
+    'Montáž – Zásuvka 230 V',
+    'Vrtání otvoru pro krabici ve zdivu',
+    'Osazení instalační krabice',
+  ]) {
+    const price = page.getByRole('textbox', { name });
+    await expect(budget.getByRole('row').filter({ has: price })).toContainText('2 ks');
+  }
+  await budget.getByText('Zavřít').click();
   // návrh zapojení připojí rámeček jednou
   await toggleProposal(page);
   await page.getByTestId('proposal-apply').click();

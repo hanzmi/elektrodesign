@@ -1,3 +1,4 @@
+import { penetrationCounts } from './penetrations';
 import { chaseLengths } from './chases';
 import { joinFrame, wallElevation, elevationWiring } from '@ed/geometry';
 import { outsideIntervals, sleeveSegments } from './protection';
@@ -973,4 +974,35 @@ it('drážkování sjednotí překryvy, oddělí líce a odečte otvor', () => {
   expect(chaseLengths(s.p, cables)[3]?.horizontal).toBe(1200);
   const sdk = { ...s.p, walls: { ...s.p.walls, [wall.id]: { ...wall, type: 'drywall' as const } } };
   expect(chaseLengths(sdk, cables).every((t) => !t.vertical && !t.horizontal)).toBe(true);
+});
+
+it('prostup vyžaduje oba líce, respektuje otvor a sdílí stejné místo i v opačném směru', () => {
+  const s = build(),
+    floorId = s.floorOf(0);
+  const pl = s.p.devices[s.k('S1')]!.placement;
+  if (pl.kind !== 'wall') throw Error('wall');
+  const wall = s.p.walls[pl.wallId]!;
+  const a = s.p.wallNodes[wall.startNode]!,
+    b = s.p.wallNodes[wall.endNode]!;
+  const len = Math.hypot(b.x - a.x, b.y - a.y),
+    dx = (b.x - a.x) / len,
+    dy = (b.y - a.y) / len;
+  const pt = (d: number, zMm = 300) => ({
+    floorId,
+    x: a.x + 1500 * dx - d * dy,
+    y: a.y + 1500 * dy + d * dx,
+    zMm,
+  });
+  const wire = (...points: ReturnType<typeof pt>[]) => ({ status: 'free' as const, points });
+  const cables = [
+    wire(pt(-300), pt(0), pt(300)),
+    wire(pt(300), pt(-300)),
+    wire(pt(-300, 500), pt(300, 500)),
+    wire(pt(300), pt(100)),
+    wire(pt(300, -80), pt(-300, -80)),
+    wire(pt(300, 2300), pt(-300, 2300)),
+  ];
+  expect(penetrationCounts(s.p, cables)).toEqual([1, 0, 1, 0, 0, 1]);
+  s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 1500, widthMm: 800 }));
+  expect(penetrationCounts(s.p, cables)).toEqual([0, 0, 0, 0, 0, 1]);
 });

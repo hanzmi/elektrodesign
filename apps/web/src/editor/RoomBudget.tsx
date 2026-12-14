@@ -101,6 +101,55 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
     locations.set(key, devices);
     return Math.round(mm) ? [row(key, t('budget.' + axis), Math.round(mm) / 1000)] : [];
   });
+  const jobs = new Map<string, { name: string; count: number }>();
+  function addJob(kind: string, name: string, count: number, deviceId: Id) {
+    const key = 'work:' + kind;
+    const job = jobs.get(key) ?? { name, count: 0 };
+    job.count += count;
+    jobs.set(key, job);
+    const group = locations.get(key) ?? new Set<Id>();
+    group.add(deviceId);
+    locations.set(key, group);
+  }
+  for (const { item, code } of bom.devices) {
+    if (!item) continue;
+    for (const id of locations.get('device:' + code) ?? []) {
+      addJob(
+        'mount:' + item.category,
+        t('budget.mount', { name: t('catalog.category.' + item.category) }),
+        1,
+        id,
+      );
+      const d = project.devices[id]!;
+      const wallId = resolveDevice(project, d)?.pose.wallId;
+      if (
+        d.mounting !== 'wall' ||
+        !wallId ||
+        (!item.boxType &&
+          ![
+            'socket',
+            'socket400',
+            'switch',
+            'knxPushbutton',
+            'dataOutlet',
+            'tvOutlet',
+            'fixedOutlet',
+            'ezsKeypad',
+          ].includes(item.category))
+      )
+        continue;
+      const kind = project.walls[wallId]?.type === 'drywall' ? 'sdkHole' : 'hole';
+      addJob(kind, t('budget.' + kind), item.frameSlots, id);
+      addJob('installBox', t('budget.installBox'), item.frameSlots, id);
+    }
+  }
+  for (const cable of table.rows) {
+    if (cable.penetrations && (!ids || ids.has(cable.deviceId)))
+      addJob('penetration', t('budget.penetration'), cable.penetrations, cable.deviceId);
+  }
+  const labor = [...chases, ...Array.from(jobs, ([key, job]) => row(key, job.name, job.count))];
+  const metres = (key: string) =>
+    key.startsWith('cable:') || key === 'work:vertical' || key === 'work:horizontal';
   const rows = [
     ...bom.devices.map((r) =>
       row(
@@ -156,7 +205,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
         r.missing,
       ),
     ),
-    ...chases,
+    ...labor,
   ];
   const n = rows.filter((r) => r.price === null).length,
     m = rows.reduce((s, r) => s + r.missing, 0);
@@ -170,10 +219,10 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   const label =
     rooms.find((r) => r.id === scope)?.label ?? t(scope === 'all' ? 'budget.all' : 'budget.none');
   const total = rows.reduce((s, r) => s + (r.cents ?? 0), 0);
-  const caption = t(n || m ? 'budget.partial' : chases.length ? 'budget.withWork' : 'budget.total');
+  const caption = t(n || m ? 'budget.partial' : labor.length ? 'budget.withWork' : 'budget.total');
   const workSummary = t('budget.workSummary', {
-    amount: money(chases.reduce((v, r) => v + (r.cents ?? 0), 0)),
-    missing: chases.filter((r) => r.price === null).length,
+    amount: money(labor.reduce((v, r) => v + (r.cents ?? 0), 0)),
+    missing: labor.filter((r) => r.price === null).length,
   });
   function excel() {
     const bytes = writeXlsx([
@@ -192,7 +241,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
           ...rows.map((r) => [
             r.name,
             r.qty,
-            r.key.startsWith('cable:') || r.key.startsWith('work:') ? 'm' : t('bom.unit'),
+            metres(r.key) ? 'm' : t('bom.unit'),
             r.price,
             r.cents === null || (!r.qty && r.missing) ? null : r.cents / 100,
             r.missing || null,
@@ -201,7 +250,8 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
           [caption, null, null, null, total / 100],
           [project.name + ' · ' + label],
           [t('budget.missing', { n, m })],
-          ...(chases.length ? [[workSummary], [t('budget.chaseNote')]] : []),
+          ...(labor.length ? [[workSummary], [t('budget.jobsNote')]] : []),
+          ...(chases.length ? [[t('budget.chaseNote')]] : []),
           [t('budget.note')],
           [t('bom.note')],
         ],
@@ -248,9 +298,10 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
             </strong>
             {(n > 0 || m > 0) && <span>{t('budget.missing', { n, m })}</span>}
           </div>
-          {chases.length > 0 && (
+          {labor.length > 0 && (
             <p data-testid="work-summary">
-              <strong>{workSummary}</strong> · {t('budget.chaseNote')}
+              <strong>{workSummary}</strong> · {t('budget.jobsNote')}{' '}
+              {chases.length > 0 && t('budget.chaseNote')}
             </p>
           )}
           <div style={{ overflowX: 'auto' }}>
@@ -292,12 +343,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                                   <li key={deviceId}>
                                     <button
                                       disabled={!pos}
-                                      onClick={() =>
-                                        showDevice(
-                                          deviceId,
-                                          r.key.startsWith('cable:') || r.key.startsWith('work:'),
-                                        )
-                                      }
+                                      onClick={() => showDevice(deviceId, metres(r.key))}
                                     >
                                       <strong>{room}</strong>
                                       <span>
@@ -318,7 +364,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                                       </span>
                                       <b>
                                         {t(
-                                          r.key.startsWith('cable:') || r.key.startsWith('work:')
+                                          metres(r.key)
                                             ? 'budget.source'
                                             : r.key.startsWith('panel:')
                                               ? 'budget.panel'
@@ -340,10 +386,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                       )}
                     </td>
                     <td>
-                      {r.qty.toLocaleString('cs-CZ')}{' '}
-                      {r.key.startsWith('cable:') || r.key.startsWith('work:')
-                        ? 'm'
-                        : t('bom.unit')}
+                      {r.qty.toLocaleString('cs-CZ')} {metres(r.key) ? 'm' : t('bom.unit')}
                     </td>
                     <td>
                       <Price
