@@ -3673,3 +3673,37 @@ dialog.buildings.setup {
   white-space: nowrap;
   font-size: 14px;
 }
+.app .portal-height {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #fff3d8;
+  color: #694300;
+  padding: 10px;
+  border-radius: 8px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.app .portal-height label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.app .portal-height input {
+  width: 85px;
+  height: 32px;
+  border: 1px solid #aa956a;
+  border-radius: 5px;
+  padding: 4px;
+}
+.app .portal-height button {
+  background: #125489;
+  color: white;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}

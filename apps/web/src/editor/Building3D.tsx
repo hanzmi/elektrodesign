@@ -1,3 +1,4 @@
+import { PortalHeight } from './PortalHeight';
 import { effectiveRouteNodes } from '@ed/core';
 import { ConduitLayers } from './ConduitLayers';
 import { CableEntry } from './CableEntry';
@@ -234,6 +235,11 @@ function Floor({ id }: { id: Id }) {
   const active = model.devices.find((d) => d.id === selected);
   return (
     <>
+      {Object.values(p.openings)
+        .filter((o) => o.kind === 'liftSlide' && o.sillMm > 0 && p.walls[o.wallId]?.floorId === id)
+        .map((o) => (
+          <PortalHeight key={o.id} opening={o} />
+        ))}
       <div className="model-tools">
         {(Object.keys(flags) as (keyof typeof flags)[]).map((k) => (
           <label

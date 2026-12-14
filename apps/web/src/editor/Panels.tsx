@@ -1,3 +1,4 @@
+import { PortalHeight } from './PortalHeight';
 import { RoomBudget } from './RoomBudget';
 import { WallElevation, RoomPdf } from './WallElevation';
 import { EquipmentPanel } from './EquipmentPanel';
@@ -498,6 +499,7 @@ export function PropertiesPanel() {
           value={o.sillMm}
           onCommit={(v) => dispatch(updateOpening({ id, sillMm: v }))}
         />
+        <PortalHeight opening={o} />
         <NumberField
           label={t('opening.offset')}
           value={o.offsetMm}

@@ -802,3 +802,46 @@ test('podklad z importu půdorysu a jeho nová kalibrace', async ({ page }) => {
   await page.getByRole('button', { name: 'Použít měřítko' }).click();
   await expect(scale).not.toHaveText(before!);
 });
+
+test('HST po změně z okna začíná u podlahy a starší otvor lze opravit ve 3D', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+    ],
+    false,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 3000, 0);
+  await selectMode(page);
+  await clickMm(page, 3000, 0);
+  const props = page.getByTestId('properties');
+  const height = props.getByLabel('Výška (mm)', { exact: true }),
+    sill = props.getByLabel('Parapet (mm)');
+  await props.getByLabel('Druh otvoru').selectOption('liftSlide');
+  await expect(sill).toHaveValue('0');
+  await expect(height).toHaveValue('2400');
+  const width = props.getByLabel('Šířka (mm)');
+  await width.fill('4400');
+  await width.press('Enter');
+  await height.fill('1500');
+  await height.press('Enter');
+  await sill.fill('900');
+  await sill.press('Enter');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const input = dialog.getByLabel('Výška od podlahy (mm)');
+  await expect(input).toHaveValue('2400');
+  await input.fill('2450');
+  await dialog.getByText('Protáhnout k podlaze').click();
+  await expect(input).toHaveCount(0);
+  await dialog.getByText('Zavřít').click();
+  await expect(sill).toHaveValue('0');
+  await expect(width).toHaveValue('4400');
+  await expect(height).toHaveValue('2450');
+  await page.keyboard.press('Control+z');
+  await expect(sill).toHaveValue('900');
+});

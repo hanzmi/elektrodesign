@@ -547,6 +547,9 @@
     "drywall": "SDK"
   },
   "opening": {
+    "raised": "HST {{code}} · šířka {{width}} mm · parapet {{sill}} mm",
+    "portalHeight": "Výška od podlahy (mm)",
+    "lower": "Protáhnout k podlaze",
     "kind": "Druh otvoru",
     "width": "Šířka (mm)",
     "widthLabel": "{{width}} mm",

@@ -672,6 +672,11 @@ export const updateOpening = defineCommand<
       throw new CommandError('Otvor lze přesunout jen na stěnu stejného podlaží.');
     }
   }
+  // Převod na HST odstraní zděný parapet, zachová nadpraží a respektuje explicitní rozměry.
+  if (c.kind === 'liftSlide' && o.kind !== 'liftSlide' && c.sillMm === undefined) {
+    c.sillMm = 0;
+    c.heightMm ??= o.heightMm + o.sillMm;
+  }
   Object.assign(o, c);
   // stranu křídla mají jen dveře; při změně druhu ji doplníme nebo odebereme
   if (c.kind && c.swing === undefined) {
