@@ -97,3 +97,31 @@ test('celkový soupis otevře celou stavbu a sečte obě místnosti', async ({ p
   await expect(dialog).not.toBeVisible();
   await expect(page.getByTestId('device-height')).toBeVisible();
 });
+
+test('faktura s částečnou úhradou zůstane v projektu a lze ji doplatit', async ({ page }) => {
+  await newProject(page);
+  const show = async () => {
+    await page.getByRole('button', { name: 'Celkový soupis' }).click();
+    await page.getByRole('button', { name: 'Faktury', exact: true }).click();
+  };
+  await show();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Test');
+  await d.getByLabel('Číslo faktury').fill('F-01');
+  await d.getByLabel('Částka (Kč)').fill('1234,50');
+  await d.getByLabel('Zaplaceno (Kč)').fill('1500');
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.getByRole('alert')).toBeVisible();
+  await d.getByLabel('Zaplaceno (Kč)').fill('500');
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.locator('.invoice-summary')).toContainText('734,50');
+  await d.getByText('Zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await show();
+  await expect(d.getByText('F-01')).toBeVisible();
+  await d.getByText('Označit za uhrazenou').click();
+  await expect(d.locator('.invoice-summary > div').nth(3)).toContainText('0,00');
+  await expect(d.locator('.invoice-summary > div').nth(2)).toContainText('1 234,50');
+});

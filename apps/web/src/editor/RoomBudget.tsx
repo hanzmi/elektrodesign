@@ -1,3 +1,4 @@
+import { Invoices } from './Invoices';
 import { createPortal } from 'react-dom';
 import { resolveDevice } from '@ed/geometry';
 import { writeXlsx } from '@ed/io';
@@ -43,9 +44,11 @@ const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
 function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'summary' | 'materials' | 'labor'>('summary');
+  const [tab, setTab] = useState<'summary' | 'materials' | 'labor' | 'invoices'>('summary');
   const [prices, setPrices] = useState(true);
-  const [scope, setScope] = useState<string>(id);
+  const [selectedScope, setScope] = useState<string>(id);
+  const invoices = tab === 'invoices';
+  const scope = invoices ? 'all' : selectedScope;
   const project = useProjectStore((s) => s.project);
   const { catalog, byCode } = useCatalog();
   const table = useCableTable();
@@ -213,7 +216,9 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
     { key: 'materials', items: materials },
     { key: 'labor', items: labor },
   ] as const;
-  const visible = groups.filter((g) => g.items.length && (tab === 'summary' || tab === g.key));
+  const visible = groups.filter(
+    (g) => g.items.length && (invoices || tab === 'summary' || tab === g.key),
+  );
   const rows = visible.flatMap((g) => g.items);
   const subtotal = (items: typeof rows) => items.reduce((sum, r) => sum + (r.cents ?? 0), 0);
   const title = t('budget.' + tab);
@@ -288,6 +293,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
       <div className="elev-head">
         <strong>{t('budget.title')}</strong>
         <select
+          disabled={invoices}
           aria-label={t('budget.scope')}
           value={scope}
           onChange={(e) => {
@@ -303,17 +309,21 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
           ))}
           <option value="none">{t('budget.none')}</option>
         </select>
-        <button disabled={!rows.length} onClick={() => window.print()}>
-          {t('budget.print')}
-        </button>
-        <button disabled={!rows.length} onClick={excel}>
-          {t('budget.excel')}
-        </button>
+        {!invoices && (
+          <>
+            <button disabled={!rows.length} onClick={() => window.print()}>
+              {t('budget.print')}
+            </button>
+            <button disabled={!rows.length} onClick={excel}>
+              {t('budget.excel')}
+            </button>
+          </>
+        )}
         <button onClick={close}>{t('link.close')}</button>
       </div>
       <div className="budget-tabs">
         <div role="group" aria-label={t('budget.view')}>
-          {(['summary', 'materials', 'labor'] as const).map((key) => (
+          {(['summary', 'materials', 'labor', 'invoices'] as const).map((key) => (
             <button
               key={key}
               aria-pressed={tab === key}
@@ -326,44 +336,194 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
             </button>
           ))}
         </div>
-        <label>
-          <input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />
-          {t('budget.printPrices')}
-        </label>
+        {!invoices && (
+          <label>
+            <input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />
+            {t('budget.printPrices')}
+          </label>
+        )}
       </div>
-      {rows.length > 0 &&
-        createPortal(
-          <article className="budget-paper">
-            <header>
-              <span>ElektroDesign · {new Date().toLocaleDateString('cs-CZ')}</span>
-              <h1>
-                {t('budget.report')} · {title}
-              </h1>
-              <p>
-                {project.name} · {label}
-              </p>
-            </header>
-            {visible.map((g) => (
-              <section key={g.key}>
-                <h2>{t('budget.' + g.key)}</h2>
+      {invoices ? (
+        <Invoices plan={total} partial={!!(n || m || !rows.length)} />
+      ) : (
+        <>
+          {rows.length > 0 &&
+            createPortal(
+              <article className="budget-paper">
+                <header>
+                  <span>ElektroDesign · {new Date().toLocaleDateString('cs-CZ')}</span>
+                  <h1>
+                    {t('budget.report')} · {title}
+                  </h1>
+                  <p>
+                    {project.name} · {label}
+                  </p>
+                </header>
+                {visible.map((g) => (
+                  <section key={g.key}>
+                    <h2>{t('budget.' + g.key)}</h2>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>{t('budget.item')}</th>
+                          <th>{t('budget.amount')}</th>
+                          {prices && (
+                            <>
+                              <th>{t('budget.unit')}</th>
+                              <th>{t('budget.cost')}</th>
+                            </>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {g.items.map((r) => (
+                          <tr key={r.key}>
+                            <td>
+                              {r.name}
+                              {r.missing > 0 && (
+                                <div>
+                                  {t('bom.cableMissing')} · {r.missing}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              {r.qty.toLocaleString('cs-CZ')} {metres(r.key) ? 'm' : t('bom.unit')}
+                            </td>
+                            {prices && (
+                              <>
+                                <td>{r.price === null ? '—' : money(Math.round(r.price * 100))}</td>
+                                <td>
+                                  {r.cents === null || (!r.qty && r.missing) ? '—' : money(r.cents)}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {prices && visible.length > 1 && (
+                      <p className="paper-subtotal">
+                        {t('budget.subtotal')} · {money(subtotal(g.items))}
+                      </p>
+                    )}
+                  </section>
+                ))}
+                {prices && (
+                  <footer>
+                    <strong>
+                      {caption} · {money(total)}
+                    </strong>
+                    {(n > 0 || m > 0) && <p>{t('budget.missing', { n, m })}</p>}
+                  </footer>
+                )}
+                {includeWork && (
+                  <p>
+                    {t('budget.jobsNote')} {chases.length > 0 && t('budget.chaseNote')}
+                  </p>
+                )}
+                <p>{t('bom.note')}</p>
+              </article>,
+              document.body,
+            )}
+          {!rows.length ? (
+            <p>{t('budget.empty')}</p>
+          ) : (
+            <>
+              <div className="budget-total">
+                <strong>
+                  {caption} · {money(total)}
+                </strong>
+                {(n > 0 || m > 0) && <span>{t('budget.missing', { n, m })}</span>}
+              </div>
+              {includeWork && (
+                <p data-testid="work-summary">
+                  {tab === 'summary' && (
+                    <>
+                      <strong>
+                        {t('budget.materialSubtotal', { amount: money(subtotal(materials)) })} ·{' '}
+                        {workSummary}
+                      </strong>
+                      <br />
+                    </>
+                  )}{' '}
+                  {t('budget.jobsNote')} {chases.length > 0 && t('budget.chaseNote')}
+                </p>
+              )}
+              <div style={{ overflowX: 'auto' }}>
                 <table>
                   <thead>
                     <tr>
-                      <th>{t('budget.item')}</th>
-                      <th>{t('budget.amount')}</th>
-                      {prices && (
-                        <>
-                          <th>{t('budget.unit')}</th>
-                          <th>{t('budget.cost')}</th>
-                        </>
-                      )}
+                      {['item', 'amount', 'unit', 'cost'].map((k) => (
+                        <th key={k}>{t('budget.' + k)}</th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {g.items.map((r) => (
+                    {rows.map((r) => (
                       <tr key={r.key}>
                         <td>
                           {r.name}
+                          {locations.has(r.key) && (
+                            <div className="budget-locations">
+                              <button
+                                className="linklike"
+                                aria-expanded={expanded === r.key}
+                                onClick={() => expand(expanded === r.key ? '' : r.key)}
+                              >
+                                {t(expanded === r.key ? 'budget.collapse' : 'budget.find')}
+                              </button>
+                              {expanded === r.key && (
+                                <ol>
+                                  {[...locations.get(r.key)!].map((deviceId) => {
+                                    const info = infos.get(deviceId);
+                                    if (!info) return null;
+                                    const { device, roomId } = info;
+                                    const room =
+                                      rooms.find((o) => o.id === roomId)?.label ??
+                                      [project.floors[device.floorId]?.name, t('budget.none')].join(
+                                        ' · ',
+                                      );
+                                    const pos = resolveDevice(project, device);
+                                    return (
+                                      <li key={deviceId}>
+                                        <button
+                                          disabled={!pos}
+                                          onClick={() => showDevice(deviceId, metres(r.key))}
+                                        >
+                                          <strong>{room}</strong>
+                                          <span>
+                                            {[device.label, info.item?.name ?? device.catalogCode]
+                                              .filter(Boolean)
+                                              .join(' · ')}
+                                          </span>
+                                          <span>
+                                            {pos
+                                              ? t('budget.position', {
+                                                  x: Math.round(pos.pose.x),
+                                                  y: Math.round(pos.pose.y),
+                                                })
+                                              : t('budget.noPosition')}
+                                            {pos?.heightMm != null &&
+                                              ' · ' +
+                                                t('budget.height', { n: Math.round(pos.heightMm) })}
+                                          </span>
+                                          <b>
+                                            {t(
+                                              metres(r.key)
+                                                ? 'budget.source'
+                                                : r.key.startsWith('panel:')
+                                                  ? 'budget.panel'
+                                                  : 'budget.show',
+                                            )}
+                                          </b>
+                                        </button>
+                                      </li>
+                                    );
+                                  })}
+                                </ol>
+                              )}
+                            </div>
+                          )}
                           {r.missing > 0 && (
                             <div>
                               {t('bom.cableMissing')} · {r.missing}
@@ -373,168 +533,26 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                         <td>
                           {r.qty.toLocaleString('cs-CZ')} {metres(r.key) ? 'm' : t('bom.unit')}
                         </td>
-                        {prices && (
-                          <>
-                            <td>{r.price === null ? '—' : money(Math.round(r.price * 100))}</td>
-                            <td>
-                              {r.cents === null || (!r.qty && r.missing) ? '—' : money(r.cents)}
-                            </td>
-                          </>
-                        )}
+                        <td>
+                          <Price
+                            key={scope + ':' + r.price + ':' + r.own}
+                            code={r.key}
+                            name={r.name}
+                            value={r.price}
+                            own={r.own}
+                          />
+                        </td>
+                        <td>{r.cents === null || (!r.qty && r.missing) ? '—' : money(r.cents)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                {prices && visible.length > 1 && (
-                  <p className="paper-subtotal">
-                    {t('budget.subtotal')} · {money(subtotal(g.items))}
-                  </p>
-                )}
-              </section>
-            ))}
-            {prices && (
-              <footer>
-                <strong>
-                  {caption} · {money(total)}
-                </strong>
-                {(n > 0 || m > 0) && <p>{t('budget.missing', { n, m })}</p>}
-              </footer>
-            )}
-            {includeWork && (
-              <p>
-                {t('budget.jobsNote')} {chases.length > 0 && t('budget.chaseNote')}
-              </p>
-            )}
-            <p>{t('bom.note')}</p>
-          </article>,
-          document.body,
-        )}
-      {!rows.length ? (
-        <p>{t('budget.empty')}</p>
-      ) : (
-        <>
-          <div className="budget-total">
-            <strong>
-              {caption} · {money(total)}
-            </strong>
-            {(n > 0 || m > 0) && <span>{t('budget.missing', { n, m })}</span>}
-          </div>
-          {includeWork && (
-            <p data-testid="work-summary">
-              {tab === 'summary' && (
-                <>
-                  <strong>
-                    {t('budget.materialSubtotal', { amount: money(subtotal(materials)) })} ·{' '}
-                    {workSummary}
-                  </strong>
-                  <br />
-                </>
-              )}{' '}
-              {t('budget.jobsNote')} {chases.length > 0 && t('budget.chaseNote')}
-            </p>
+              </div>
+            </>
           )}
-          <div style={{ overflowX: 'auto' }}>
-            <table>
-              <thead>
-                <tr>
-                  {['item', 'amount', 'unit', 'cost'].map((k) => (
-                    <th key={k}>{t('budget.' + k)}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.key}>
-                    <td>
-                      {r.name}
-                      {locations.has(r.key) && (
-                        <div className="budget-locations">
-                          <button
-                            className="linklike"
-                            aria-expanded={expanded === r.key}
-                            onClick={() => expand(expanded === r.key ? '' : r.key)}
-                          >
-                            {t(expanded === r.key ? 'budget.collapse' : 'budget.find')}
-                          </button>
-                          {expanded === r.key && (
-                            <ol>
-                              {[...locations.get(r.key)!].map((deviceId) => {
-                                const info = infos.get(deviceId);
-                                if (!info) return null;
-                                const { device, roomId } = info;
-                                const room =
-                                  rooms.find((o) => o.id === roomId)?.label ??
-                                  [project.floors[device.floorId]?.name, t('budget.none')].join(
-                                    ' · ',
-                                  );
-                                const pos = resolveDevice(project, device);
-                                return (
-                                  <li key={deviceId}>
-                                    <button
-                                      disabled={!pos}
-                                      onClick={() => showDevice(deviceId, metres(r.key))}
-                                    >
-                                      <strong>{room}</strong>
-                                      <span>
-                                        {[device.label, info.item?.name ?? device.catalogCode]
-                                          .filter(Boolean)
-                                          .join(' · ')}
-                                      </span>
-                                      <span>
-                                        {pos
-                                          ? t('budget.position', {
-                                              x: Math.round(pos.pose.x),
-                                              y: Math.round(pos.pose.y),
-                                            })
-                                          : t('budget.noPosition')}
-                                        {pos?.heightMm != null &&
-                                          ' · ' +
-                                            t('budget.height', { n: Math.round(pos.heightMm) })}
-                                      </span>
-                                      <b>
-                                        {t(
-                                          metres(r.key)
-                                            ? 'budget.source'
-                                            : r.key.startsWith('panel:')
-                                              ? 'budget.panel'
-                                              : 'budget.show',
-                                        )}
-                                      </b>
-                                    </button>
-                                  </li>
-                                );
-                              })}
-                            </ol>
-                          )}
-                        </div>
-                      )}
-                      {r.missing > 0 && (
-                        <div>
-                          {t('bom.cableMissing')} · {r.missing}
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      {r.qty.toLocaleString('cs-CZ')} {metres(r.key) ? 'm' : t('bom.unit')}
-                    </td>
-                    <td>
-                      <Price
-                        key={scope + ':' + r.price + ':' + r.own}
-                        code={r.key}
-                        name={r.name}
-                        value={r.price}
-                        own={r.own}
-                      />
-                    </td>
-                    <td>{r.cents === null || (!r.qty && r.missing) ? '—' : money(r.cents)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <p>{t('budget.note')}</p>
         </>
       )}
-      <p>{t('budget.note')}</p>
     </>
   );
 }

@@ -689,7 +689,17 @@ export interface Equipment extends EntityBase {
   widthMm: number;
   heightMm: number;
 }
+export interface Invoice {
+  id: Id;
+  supplier: string;
+  number: string;
+  date: string;
+  /** Částky v haléřích. */
+  amount: number;
+  paid: number;
+}
 export interface Project {
+  invoices?: Invoice[];
   materialPricesCzk?: Record<string, number>;
   equipment: Record<Id, Equipment>;
   protectionZones: Record<Id, ProtectionZone>;

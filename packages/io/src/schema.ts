@@ -508,6 +508,21 @@ export const projectSchema = z
     racks: z.record(z.string(), rackSchema),
     rackDevices: z.record(z.string(), rackDeviceSchema),
     portLinks: z.record(z.string(), portLinkSchema),
+    invoices: z
+      .array(
+        z
+          .object({
+            id,
+            supplier: z.string().trim().min(1).max(150),
+            number: z.string().trim().min(1).max(80),
+            date: z.iso.date(),
+            amount: z.int().positive(),
+            paid: z.int().nonnegative(),
+          })
+          .refine((i) => i.paid <= i.amount),
+      )
+      .refine((rows) => new Set(rows.map((i) => i.id)).size === rows.length)
+      .optional(),
     materialPricesCzk: z.record(z.string(), z.number().nonnegative()).optional(),
     lowVoltage: z.strictObject({
       rackAssignment: z.enum(['single', 'perFloor']),
