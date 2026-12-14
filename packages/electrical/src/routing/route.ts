@@ -7,6 +7,7 @@ import {
   applies,
   hitsZone,
   floorWalls,
+  frameFeed,
   projectOnSegment,
   resolveDevice,
   segmentIntersection,
@@ -594,8 +595,34 @@ function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult 
 
 function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const cable = computeCable(p, g, spec, opts);
-  if (cable.status !== 'noRoute')
+  const first = frameFeed(p, spec.deviceId).id,
+    last = frameFeed(p, spec.toDeviceId).id;
+  const internal = first === last && cable.points.length === 2 && cable.status === 'route';
+  if (!internal && cable.status !== 'frozen' && cable.lengthMm !== null) {
+    for (const [id, feed, atStart] of [
+      [spec.deviceId, first, true],
+      [spec.toDeviceId, last, false],
+    ] as const) {
+      if (id === feed) continue;
+      const end = endOf(p, g, id, opts),
+        anchor = cable.points.at(atStart ? 0 : -1);
+      if (!end || !anchor) continue;
+      const point = { floorId: end.floorId, x: end.x, y: end.y, zMm: end.z };
+      const extra = Math.hypot(end.x - anchor.x, end.y - anchor.y, end.z - anchor.zMm);
+      cable.points = atStart ? [point, ...cable.points] : [...cable.points, point];
+      if (cable.status === 'free') cable.pathMm += extra;
+      else cable.stubMm += extra;
+      cable.lengthMm += extra;
+    }
+  }
+  if (!internal && cable.status !== 'noRoute')
     cable.sleeves = cable.points.flatMap((a, i) => {
+      if (
+        cable.status !== 'frozen' &&
+        ((i === 0 && first !== spec.deviceId) ||
+          (i === cable.points.length - 2 && last !== spec.toDeviceId))
+      )
+        return [];
       const b = cable.points[i + 1],
         floor = p.floors[a.floorId];
       if (!b || !floor || a.floorId !== b.floorId) return [];
@@ -679,8 +706,15 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
       findings,
     };
   }
-  const from = endOf(p, g, spec.deviceId, opts);
-  const to = endOf(p, g, spec.toDeviceId, opts);
+  const start = frameFeed(p, spec.deviceId),
+    finish = frameFeed(p, spec.toDeviceId);
+  const local =
+    start.id === finish.id &&
+    spec.deviceId !== spec.toDeviceId &&
+    !entity?.bends.length &&
+    !entity?.viaRoutes.length;
+  const from = endOf(p, g, local ? spec.deviceId : start.id, opts);
+  const to = endOf(p, g, local ? spec.toDeviceId : finish.id, opts);
   if (!from || !to) {
     findings.push('noRoute');
     return {
@@ -696,11 +730,27 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     };
   }
   if (from.heightUnknown || to.heightUnknown) findings.push('heightUnknown');
-  if (!from.zoneOk || !to.zoneOk) findings.push('outsideZone');
+  from.entry = start.entry;
+  to.entry = finish.entry;
   const straight = [
     { floorId: from.floorId, x: from.x, y: from.y, zMm: from.z },
     { floorId: to.floorId, x: to.x, y: to.y, zMm: to.z },
   ];
+  if (local) {
+    const pathMm = Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z);
+    return {
+      ...base,
+      status: 'route',
+      points: straight,
+      edgeIds: [],
+      pathMm,
+      stubMm: 0,
+      reserveMm,
+      lengthMm: pathMm + reserveMm,
+      findings,
+    };
+  }
+  if (!from.zoneOk || !to.zoneOk) findings.push('outsideZone');
   if (entity?.free) {
     findings.push('free');
     // Ruční ohyby určují půdorys. Pro svislé přechody mezi patry je nutná stoupačka.

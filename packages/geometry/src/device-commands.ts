@@ -131,6 +131,16 @@ export const updateDevice = defineCommand<{
   if (c.catalogCode !== undefined && c.catalogCode.trim() === '') {
     throw new CommandError('Prvek potřebuje kód katalogu.');
   }
+  if (c.cableEntry !== undefined && v.placement.kind === 'assembly') {
+    const frame = assemblyOf(d, v.placement.assemblyId);
+    if (frame.placement.kind === 'wall')
+      for (const member of frame.members) {
+        if (member === id) continue;
+        const other = deviceOf(d, member);
+        other.cableEntry = c.cableEntry;
+        touch(other, ctx);
+      }
+  }
   Object.assign(v, c);
   touch(v, ctx);
 });

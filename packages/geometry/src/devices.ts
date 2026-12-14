@@ -220,3 +220,14 @@ export function findFrameJoin(
   }
   return { targetId: s.assemblyId ?? s.deviceId, index };
 }
+
+/** Jedna drážka pro celý nástěnný rámeček. První člen určuje osu i při změně směru pohledu. */
+export function frameFeed(p: Project, id: Id) {
+  const pl = p.devices[id]?.placement;
+  const frame = pl?.kind === 'assembly' ? p.assemblies[pl.assemblyId] : undefined;
+  const members = frame?.placement.kind === 'wall' ? frame.members : [id];
+  return {
+    id: members[0] ?? id,
+    entry: members.map((m) => p.devices[m]?.cableEntry).find(Boolean) ?? null,
+  };
+}

@@ -1,16 +1,17 @@
 import type { Device } from '@ed/core';
-import { updateDevice } from '@ed/geometry';
+import { frameFeed, updateDevice } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 
 export function CableEntry({ device }: { device: Device }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
+  const entry = useProjectStore((s) => frameFeed(s.project, device.id).entry);
   return (
     <select
       aria-label={t('entry.title')}
       title={t('entry.info')}
-      value={device.cableEntry ?? 'auto'}
+      value={entry ?? 'auto'}
       onChange={(e) => {
         const v = e.target.value;
         dispatch(

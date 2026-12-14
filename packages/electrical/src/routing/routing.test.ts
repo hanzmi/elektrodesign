@@ -1,3 +1,4 @@
+import { joinFrame, wallElevation, elevationWiring } from '@ed/geometry';
 import { outsideIntervals, sleeveSegments } from './protection';
 import { saveProtection, updateDevice } from '@ed/geometry';
 import { readFileSync } from 'node:fs';
@@ -898,4 +899,37 @@ it('kontroluje ochranu při volném i zamčeném vedení bez nastavení zón', (
     }),
   );
   expect(power(s, 'S1').findings).toContain('legacyProtectionRequired');
+});
+
+it('rámeček sdílí jeden přívod a vnitřní propoj vede přímo i při volném vedení', () => {
+  const s = build(),
+    first = s.k('S1'),
+    second = s.k('S2');
+  const pl = s.p.devices[first]!.placement;
+  if (pl.kind !== 'wall') throw Error('wall');
+  const wall = s.p.walls[pl.wallId]!;
+  s.run(joinFrame({ deviceId: second, targetId: first, index: 1, pitchMm: 71 }));
+  const incoming = power(s, 'S1'),
+    outgoing = power(s, 'S3');
+  expect(outgoing.status).toBe('route');
+  expect(outgoing.points.at(-2)).toEqual(incoming.points[0]);
+  expect(outgoing.points.at(-3)?.x).toEqual(incoming.points[0]?.x);
+  s.run(updateDevice({ id: second, cableEntry: 'floorConduit' }));
+  expect(s.p.devices[first]?.cableEntry).toBe('floorConduit');
+  for (const deviceId of [first, s.k('S3')])
+    s.run(setCableFree({ deviceId, kind: 'power', free: true }));
+  expect(power(s, 'S2')).toBeUndefined();
+  const feed = power(s, 'S1'),
+    other = power(s, 'S3');
+  expect(other.points.at(-2)).toEqual(feed.points[0]);
+  expect(
+    Math.hypot(
+      other.points.at(-1)!.x - feed.points[0]!.x,
+      other.points.at(-1)!.y - feed.points[0]!.y,
+    ),
+  ).toBeCloseTo(71);
+  const lines = (cables: (typeof feed)[]) =>
+    elevationWiring(s.p, wall, pl.side, wallElevation(s.p, wall, pl.side), cables).lines;
+  expect(lines([]).filter((l) => l.planned)).toHaveLength(1);
+  expect(lines([feed, other]).filter((l) => l.planned)).toHaveLength(0);
 });

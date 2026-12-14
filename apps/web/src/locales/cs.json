@@ -147,7 +147,7 @@
     "auto": "Automaticky",
     "ceilingConduit": "Stropem",
     "floorConduit": "Podlahou",
-    "info": "Volba určuje napojení na automatickou trasu. U volného kabelu na jednom podlaží určuje výšku vedení mezi prvky. Zamčené kabely se nemění.",
+    "info": "Volba určuje napojení na automatickou trasu. U volného kabelu na jednom podlaží určuje výšku vedení mezi prvky. Prvky ve stejném nástěnném rámečku sdílejí přívod u prvního prvku. Zamčené kabely se nemění.",
     "preview": "Zvolený směr je pouze návrh. Kabel vede jinudy.",
     "legend": "Plná čára ukazuje vedení kabelu. Čárkovaná ukazuje navržený přívod.",
     "missing": "Chybí průchozí trasa. Zkontrolujte napojení a typ trasy.",
