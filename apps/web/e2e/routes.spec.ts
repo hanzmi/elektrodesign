@@ -282,3 +282,23 @@ test('3D skladba stropu přijímá numerickou klávesnici a desetinnou čárku',
   await expect(thickness).toHaveValue('310.5');
   await expect(depth).toHaveValue('290');
 });
+
+test('chráničky v pohledu na stěnu sledují vypočtený kabel a přesouvají řez', async ({ page }) => {
+  await setup(page);
+  await clickMm(page, 600, 150);
+  await page.getByTestId('cable-free-power').check();
+  await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('floorConduit');
+  await useTool(page, 'Stěna');
+  await clickMm(page, 2500, 0);
+  await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  const d = page.getByRole('dialog', { name: 'Pohled na stěnu' });
+  const parts = d.getByTestId('wall-sleeve');
+  await expect(parts).toHaveCount(2);
+  await expect(d.locator('.wall-sleeves summary')).toContainText('300 mm');
+  await expect(parts.first()).toHaveAttribute('stroke', '#8835c5');
+  await d.getByText(/Navržené chráničky na tomto líci/).click();
+  await d.getByTestId('sleeve-jump').first().click();
+  await expect(d.getByRole('slider')).toHaveValue('600');
+  await d.getByLabel('Chráničky', { exact: true }).uncheck();
+  await expect(parts).toHaveCount(0);
+});

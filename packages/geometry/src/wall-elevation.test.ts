@@ -75,7 +75,21 @@ it('odliší plán od vypočtené svislé a vodorovné části na líci stěny',
     status: 'route',
     points: [point(750, 300), point(750, 2600), point(1500, 2600), point(1500, 500)],
   };
-  const result = elevationWiring(project, w, 'right', view, [cable]);
+  const protectedCable = {
+    ...cable,
+    sleeves: [{ start: point(750, 450), end: point(750, 2150), lengthMm: 1700 }],
+  };
+  const result = elevationWiring(project, w, 'right', view, [protectedCable]);
+  expect(result.sleeves).toEqual([
+    { x: 750, x2: 750, z: 450, z2: 2150, lengthMm: 1700, deviceId: id },
+  ]);
+  expect(
+    elevationWiring(project, w, 'left', wallElevation(project, w, 'left'), [protectedCable])
+      .sleeves,
+  ).toEqual([]);
+  expect(
+    elevationWiring(project, w, 'right', view, [{ ...protectedCable, status: 'noRoute' }]).sleeves,
+  ).toEqual([]);
   expect(elevationMove(project, w, 'right', id, 'x', -1)).toBeNull();
   expect(elevationMove(project, w, 'right', id, 'heightMm', 3000)).toBeNull();
   const raised = execute(

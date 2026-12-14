@@ -281,3 +281,28 @@ dialog.elevation .dimension-edit button:disabled {
 .budget-locations b {
   color: #095b9c;
 }
+.wall-sleeves {
+  background: #f6f0fc;
+  border-left: 4px solid #8835c5;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+.wall-sleeves summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #66258f;
+}
+.wall-sleeves button {
+  margin: 3px;
+}
+dialog.elevation .elev-head label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+dialog.elevation .elev-head input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}

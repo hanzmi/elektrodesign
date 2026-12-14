@@ -38,6 +38,11 @@
     "missing": "Prvky bez polohy nebo výšky se nezobrazují ({{n}}).",
     "error": "3D náhled vyžaduje WebGL 2. Zkuste v prohlížeči zapnout hardwarovou akceleraci."
   },
+  "sleeveWall": {
+    "total": "Navržené chráničky na tomto líci · {{mm}} mm",
+    "hint": "Fialové úseky jsou mimo sledované instalační pásy. Každý kabel počítáme zvlášť, bez rezervy. Ochranu a krytí ověřte. Kliknutím přesunete řez do středu úseku.",
+    "part": "Úsek {{index}} · délka {{mm}} mm · střed {{x}} mm zleva a {{z}} mm nad podlahou"
+  },
   "bands": {
     "horizontal": "Vodorovné pásy",
     "vertical": "Svislé pásy",
