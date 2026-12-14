@@ -1100,7 +1100,7 @@ export function Editor(props: {
       : undefined;
   const activeCable =
     cable?.status === 'free' &&
-    cable.points.length > 2 &&
+    (cable.planPoints ?? cable.points).length > 2 &&
     cable.points.every((p) => p.floorId === floorId) &&
     !proposal &&
     settings.linkLayer !== 'off'
@@ -1261,7 +1261,7 @@ export function Editor(props: {
             setCommandError(t('nudge.locked'));
             return;
           }
-          const bends = activeCable.points
+          const bends = (activeCable.planPoints ?? activeCable.points)
             .slice(1, -1)
             .map((pt, i) =>
               bendIndex === undefined || bendIndex === i + 1

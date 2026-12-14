@@ -2,7 +2,7 @@ import { CommandError, defineCommand } from './command';
 import type { Origin } from './entity';
 import { removeDeviceLinks, removeRouteNodeCascade } from './links';
 import type { Id } from './ids';
-import type { NetworkType } from './model';
+import type { ConduitLayer, NetworkType } from './model';
 
 /** Základní příkazy nad projektem a podlažími. */
 
@@ -109,3 +109,37 @@ export const setFloorFlags = defineCommand<{ id: Id; locked?: boolean; origin?: 
     if (origin !== undefined) floor.origin = origin;
   },
 );
+
+export const setMaterialPrice = defineCommand<{ key: string; price: number | null }>(
+  'project.materialPrice',
+  (draft, { key, price }) => {
+    if (
+      !/^(device|frame|box|cable|panel):/.test(key) ||
+      (price !== null && (!Number.isFinite(price) || price < 0))
+    )
+      throw new CommandError('Neplatná cena materiálu');
+    if (price === null) {
+      if (draft.materialPricesCzk) delete draft.materialPricesCzk[key];
+    } else (draft.materialPricesCzk ??= {})[key] = price;
+  },
+);
+
+export const setConduitLayers = defineCommand<{
+  id: Id;
+  floor: ConduitLayer;
+  ceiling: ConduitLayer;
+}>('floor.conduitLayers', (draft, { id, floor, ceiling }) => {
+  const level = draft.floors[id];
+  if (
+    !level ||
+    [floor, ceiling].some(
+      (l) =>
+        !Number.isFinite(l.depthMm) ||
+        !Number.isFinite(l.thicknessMm) ||
+        l.depthMm < 0 ||
+        l.depthMm > l.thicknessMm,
+    )
+  )
+    throw new CommandError('Neplatná hloubka vedení ve skladbě.');
+  level.conduitLayers = { floor, ceiling };
+});

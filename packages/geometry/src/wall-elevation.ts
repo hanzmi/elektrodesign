@@ -1,7 +1,8 @@
+import { conduitZ } from '@ed/core';
 import { moveAssembly, moveDevice, updateDevice, updateAssembly } from './device-commands';
 import { projectOnSegment, segmentIntersection } from './segment';
 import type { PathPoint, Id, Project, Wall, WallSide } from '@ed/core';
-import { resolveDevice } from './devices';
+import { frameFeed, resolveDevice } from './devices';
 import { distance, normalize, sub, dot } from './vec2';
 
 export function wallElevation(p: Project, w: Wall, side: WallSide) {
@@ -78,6 +79,9 @@ export function elevationWiring(
     return side === 'right' ? offset : view.length - offset;
   };
   for (const c of cables) {
+    const framed = [c.deviceId, c.toDeviceId].some(
+      (id) => p.devices[id]?.placement.kind === 'assembly',
+    );
     for (const [id, index] of [
       [c.deviceId, 1],
       [c.toDeviceId, -2],
@@ -89,6 +93,32 @@ export function elevationWiring(
         continue;
       }
       connected.add(id);
+      if (framed) {
+        const feed = frameFeed(p, id),
+          anchor = visible.get(feed.id);
+        if (
+          anchor &&
+          anchor.heightMm !== null &&
+          feed.entry &&
+          c.points.some((a, i) => {
+            const b = c.points[i + 1];
+            if (!b || a.zMm === b.zMm) return false;
+            const x = project(a),
+              x2 = project(b);
+            return (
+              x !== null &&
+              x2 !== null &&
+              Math.abs(x - anchor.x) < 0.01 &&
+              Math.abs(x2 - anchor.x) < 0.01 &&
+              (feed.entry === 'floorConduit'
+                ? Math.min(a.zMm, b.zMm) < anchor.heightMm!
+                : Math.max(a.zMm, b.zMm) > anchor.heightMm!)
+            );
+          })
+        )
+          shownEntry.add(feed.id);
+        continue;
+      }
       const q = c.points.at(index);
       if (!q || device.heightMm === null) continue;
       // Samotné propojení prvků ještě neznamená viditelný svislý přívod.
@@ -125,7 +155,7 @@ export function elevationWiring(
       const x = project(a),
         x2 = project(b);
       if (x === null || x2 === null) continue;
-      const automatic = c.status !== 'free';
+      const automatic = !framed && c.status !== 'free';
       const z = automatic && i === 1 ? b.zMm : a.zMm;
       const z2 = automatic && i === c.points.length - 1 ? a.zMm : b.zMm;
       if (x !== x2 || z !== z2) {
@@ -141,14 +171,16 @@ export function elevationWiring(
     }
   }
   for (const d of view.devices) {
-    const entry = p.devices[d.id]?.cableEntry;
+    const feed = frameFeed(p, d.id);
+    if (feed.id !== d.id) continue;
+    const entry = feed.entry;
     if (!entry || d.heightMm === null || shownEntry.has(d.id)) continue;
     if (connected.has(d.id)) missingEntry.add(d.id);
     lines.push({
       x: d.x,
       z: d.heightMm,
       x2: d.x,
-      z2: entry === 'floorConduit' ? 0 : p.floors[w.floorId]!.clearHeightMm,
+      z2: conduitZ(p.floors[w.floorId]!, entry),
       planned: true,
       depthMm: p.devices[d.id]?.wireDepthMm,
     });

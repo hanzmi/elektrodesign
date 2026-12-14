@@ -1,3 +1,5 @@
+import { PortalHeight } from './PortalHeight';
+import { RoomBudget } from './RoomBudget';
 import { WallElevation, RoomPdf } from './WallElevation';
 import { EquipmentPanel } from './EquipmentPanel';
 import { ProtectionPanel } from './ProtectionPanel';
@@ -497,6 +499,7 @@ export function PropertiesPanel() {
           value={o.sillMm}
           onCommit={(v) => dispatch(updateOpening({ id, sillMm: v }))}
         />
+        <PortalHeight opening={o} />
         <NumberField
           label={t('opening.offset')}
           value={o.offsetMm}
@@ -606,6 +609,7 @@ export function PropertiesPanel() {
           value={r.clearHeightMm}
           onCommit={(v) => dispatch(updateRoom({ id, clearHeightMm: v }))}
         />
+        <RoomBudget key={'budget' + id} id={id} />
         <RoomPdf key={id} room={r} />
         <RoomAssistant key={id + r.type} id={id} />
         <p className="meta" data-testid="room-area">

@@ -9,6 +9,8 @@ import {
 } from './command';
 import {
   addFloor,
+  setMaterialPrice,
+  setConduitLayers,
   removeFloor,
   renameProject,
   setFloorFlags,
@@ -194,4 +196,30 @@ it('odstraní jen vybavení a zóny mazaného podlaží a umožní obnovu', () =
     expect(Object.values(items).map((i) => i.floorId)).toEqual([s.floorOrder[1]]);
   }
   expect(applyPatches(result.state, result.inversePatches)).toEqual(s);
+});
+
+it('cena materiálu rozlišuje nulu a zrušení ceny a odmítne chybný vstup', () => {
+  const { project, user } = fixture();
+  const price = (value: number | null, key = 'device:test') =>
+    setMaterialPrice({ key, price: value });
+  expect(execute(project, price(null), user).state).toEqual(project);
+  const priced = execute(project, price(12.5), user).state;
+  const zero = execute(priced, price(0), user).state;
+  expect(zero.materialPricesCzk?.['device:test']).toBe(0);
+  expect(execute(zero, price(null), user).state.materialPricesCzk).toEqual({});
+  for (const c of [price(-1), price(Infinity), price(1, 'unknown')])
+    expect(() => execute(project, c, user)).toThrow(CommandError);
+});
+it('skladba odmítne neplatné rozměry i chybějící podlaží', () => {
+  const { project, user } = fixture();
+  const state = execute(project, addFloor({ name: 'Patro' }), user).state;
+  const layer = (depthMm: number, thicknessMm = 100) => ({ depthMm, thicknessMm });
+  const cmd = setConduitLayers({ id: state.floorOrder[0]!, floor: layer(80), ceiling: layer(20) });
+  expect(() => execute(project, cmd, user)).toThrow(CommandError);
+  for (const floor of [layer(-1), layer(120), layer(NaN), layer(20, Infinity)])
+    expect(() => execute(state, setConduitLayers({ ...cmd.payload, floor }), user)).toThrow(
+      CommandError,
+    );
+  const result = execute(state, cmd, user);
+  expect(applyPatches(result.state, result.inversePatches)).toEqual(state);
 });

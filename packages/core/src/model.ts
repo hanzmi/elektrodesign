@@ -36,7 +36,12 @@ export interface FloorPlacement {
   rotationDeg: number;
 }
 
+export interface ConduitLayer {
+  thicknessMm: number;
+  depthMm: number;
+}
 export interface Floor extends EntityBase {
+  conduitLayers?: { floor: ConduitLayer; ceiling: ConduitLayer };
   name: string;
   /** Výška podlahy nad ±0, mm. */
   elevationMm: number;
@@ -180,7 +185,7 @@ export interface Device extends EntityBase, Provenance {
   mounting: DeviceMounting;
   wireDepthMm?: number | null;
   frameDepthMm?: number | null;
-  /** Požadovaný typ napojení automaticky vedených kabelů. */
+  /** Napojení na trasu nebo rovina volného kabelu v rámci podlaží. */
   cableEntry?: 'floorConduit' | 'ceilingConduit' | null;
   /** Výška osy nad podlahou, mm; null = zatím nezadaná (výchozí výška kategorie chybí). */
   heightMm: number | null;
@@ -685,6 +690,7 @@ export interface Equipment extends EntityBase {
   heightMm: number;
 }
 export interface Project {
+  materialPricesCzk?: Record<string, number>;
   equipment: Record<Id, Equipment>;
   protectionZones: Record<Id, ProtectionZone>;
   readonly id: Id;
@@ -826,4 +832,31 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     catalogItems: [],
     placementDefaults: structuredClone(DEFAULT_PLACEMENT),
   };
+}
+
+/** Výška osy vůči čisté podlaze. */
+export function conduitZ(floor: Floor, laying: 'floorConduit' | 'ceilingConduit') {
+  return laying === 'floorConduit'
+    ? 0 - (floor.conduitLayers?.floor.depthMm ?? 0)
+    : floor.clearHeightMm + (floor.conduitLayers?.ceiling.depthMm ?? 0);
+}
+
+/** Uzly v referenční výšce sledují skladbu. Vlastní výšky se neposouvají. */
+export function effectiveRouteNodes(p: Project) {
+  const nodes = { ...p.routeNodes };
+  for (const e of Object.values(p.routeEdges)) {
+    if (e.laying !== 'floorConduit' && e.laying !== 'ceilingConduit') continue;
+    for (const id of [e.a, e.b]) {
+      const node = p.routeNodes[id];
+      if (!node) continue;
+      const floor = p.floors[node.floorId];
+      if (
+        !floor?.conduitLayers ||
+        node.zMm !== (e.laying === 'floorConduit' ? 0 : floor.clearHeightMm)
+      )
+        continue;
+      nodes[id] = { ...node, zMm: conduitZ(floor, e.laying) };
+    }
+  }
+  return nodes;
 }

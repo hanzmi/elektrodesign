@@ -117,7 +117,7 @@ export function LinkLayer(props: {
     if (!c || c.status === 'noRoute' || c.points.length < 2 || !props.floorId) return null;
     const runs: number[][] = [];
     let cur: number[] = [];
-    for (const pt of c.points) {
+    for (const pt of c.planPoints ?? c.points) {
       if (pt.floorId === props.floorId) cur.push(pt.x, pt.y);
       else {
         if (cur.length >= 4) runs.push(cur);
@@ -236,7 +236,7 @@ export function LinkLayer(props: {
       (x) => x.deviceId === sc.deviceId && x.kind === sc.kind && x.locked,
     );
   if (sc && pickable && !scLocked && props.onBend) {
-    let pts: Point[] = sc.points.length >= 2 ? sc.points : [];
+    let pts: Point[] = sc.planPoints ?? (sc.points.length >= 2 ? sc.points : []);
     if (pts.length < 2) {
       const a = centerOf(sc.deviceId);
       const b = centerOf(sc.toDeviceId);

@@ -52,7 +52,11 @@ export const underlaySchema = z.strictObject({
   visible: z.boolean(),
 });
 
+const conduitLayer = z
+  .strictObject({ thicknessMm: z.number().nonnegative(), depthMm: z.number().nonnegative() })
+  .refine((l) => l.depthMm <= l.thicknessMm);
 export const floorSchema = z.strictObject({
+  conduitLayers: z.strictObject({ floor: conduitLayer, ceiling: conduitLayer }).optional(),
   ...entity,
   name: z.string(),
   elevationMm: z.number(),
@@ -504,6 +508,7 @@ export const projectSchema = z
     racks: z.record(z.string(), rackSchema),
     rackDevices: z.record(z.string(), rackDeviceSchema),
     portLinks: z.record(z.string(), portLinkSchema),
+    materialPricesCzk: z.record(z.string(), z.number().nonnegative()).optional(),
     lowVoltage: z.strictObject({
       rackAssignment: z.enum(['single', 'perFloor']),
       dataCableType: z.string().min(1).nullable(),

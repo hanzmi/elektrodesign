@@ -477,6 +477,14 @@ describe('soupis přístrojů rozvaděče', () => {
     s.pd('FA03', 'breaker', { characteristic: 'B', ratedCurrentA: 10, poles: 1 });
     s.pd('AK1', 'knxActuator', { channelType: 'switch', channels: 8 });
     const rows = billOfMaterials(s.p, DEFAULT_CATALOG_CZ).panelDevices;
+    const panelId = Object.values(s.p.panels)[0]!.deviceId;
+    expect(
+      billOfMaterials(s.p, DEFAULT_CATALOG_CZ, undefined, undefined, new Set([panelId]))
+        .panelDevices,
+    ).toEqual(rows);
+    expect(
+      billOfMaterials(s.p, DEFAULT_CATALOG_CZ, undefined, undefined, new Set()).panelDevices,
+    ).toEqual([]);
     expect(rows.map((r) => [r.kind, r.ratedCurrentA, r.labels, r.count])).toEqual([
       ['rcd', 40, ['RP/FI01'], 1],
       ['breaker', 10, ['RP/FA03'], 1],

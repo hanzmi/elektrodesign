@@ -65,6 +65,22 @@ export function CablesView() {
             {t('cables.export')}
           </button>
         </div>
+        {table.rows.some(
+          (r) =>
+            r.findings.includes('protectionRequired') ||
+            r.findings.includes('legacyProtectionRequired'),
+        ) && (
+          <p className="hint warn">
+            {t('route.protectionHint')}{' '}
+            <a
+              href="https://www.elektroprumysl.cz/elektroinstalace/zony-umisteni-vedeni-elektrickych-rozvodu-dle-csn-33-2130-ed-3"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('route.protectionLink')}
+            </a>
+          </p>
+        )}
         {table.rows.length === 0 ? (
           <p className="hint">{t('cables.none')}</p>
         ) : (
@@ -87,7 +103,15 @@ export function CablesView() {
                   key={`${r.deviceId}#${r.kind}#${r.port}`}
                   data-testid="cable-row"
                   className={
-                    r.findings.some((f) => f === 'noRoute' || f === 'overfull') ? 'warn' : ''
+                    r.findings.some(
+                      (f) =>
+                        f === 'noRoute' ||
+                        f === 'overfull' ||
+                        f === 'protectionRequired' ||
+                        f === 'legacyProtectionRequired',
+                    )
+                      ? 'warn'
+                      : ''
                   }
                 >
                   <td>
@@ -118,6 +142,13 @@ export function CablesView() {
                       .join(' · ')}
                   </td>
                   <td className="findings">
+                    {!!r.sleeveMm && (
+                      <div>
+                        <strong>
+                          {t('model3.sleeves')} · {Math.round(r.sleeveMm)} mm
+                        </strong>
+                      </div>
+                    )}
                     {r.findings
                       .filter((f) => f !== 'reservesMissing')
                       .map((f) => t(`cable.finding.${f}`))

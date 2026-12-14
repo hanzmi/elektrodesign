@@ -104,6 +104,11 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await page.getByTestId('cable-lock-power').uncheck();
     await page.getByTestId('cable-free-power').check();
     await expect(page.getByTestId('cable-power')).toContainText('volně');
+    const direction = page.getByLabel('Vedení kabelu', { exact: true });
+    await direction.selectOption('floorConduit');
+    await expect(page.getByTestId('cable-length-power')).toContainText('2,2 m');
+    await direction.selectOption('ceilingConduit');
+    await expect(page.getByTestId('cable-length-power')).toContainText('6,2 m');
   });
 
   test('stoupačka do druhého podlaží', async ({ page }) => {
@@ -210,4 +215,70 @@ test('chybějící trasu lze začít kreslit přímo z kabelové tabulky', async
   await page.getByRole('button', { name: 'Nakreslit trasu' }).first().click();
   await expect(page.getByTestId('route-tool-height')).toBeVisible();
   await expect(page.getByTestId('editor')).toBeVisible();
+});
+
+test('3D zobrazí rozvaděč bez výšky a po jejím nastavení přepočítá přívod', async ({ page }) => {
+  await setup(page);
+  await clickMm(page, 1600, 150);
+  await page.getByTestId('cable-free-power').check();
+  await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('floorConduit');
+  const length = page.getByTestId('cable-length-power');
+  await expect(length).toContainText('1,9 m');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const pin = page.getByTestId('cabinet-pin');
+  await expect(pin).toContainText('?');
+  await pin.click();
+  await page.getByLabel('Výška středu rozvaděče').fill('1400');
+  await page.getByText('Uložit výšku').click();
+  await expect(pin).not.toContainText('?');
+  await page.getByRole('dialog', { name: '3D náhled stavby' }).getByText('Zavřít').click();
+  await expect(length).toContainText('3,3 m');
+});
+
+test('3D skladba kontroluje hloubku a přepočítá délku kabelu', async ({ page }) => {
+  await setup(page);
+  await clickMm(page, 600, 150);
+  await page.getByTestId('cable-free-power').check();
+  await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('floorConduit');
+  const length = page.getByTestId('cable-length-power');
+  await expect(length).toContainText('1,6 m');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  await dialog.getByText(/Skladba podlahy a stropu/).click();
+  await dialog.getByLabel(/Hloubka osy kabelu/).fill('80');
+  const save = dialog.getByText('Uložit skladbu');
+  await save.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await dialog.getByLabel('Tloušťka skladby (mm)').first().fill('150');
+  await save.click();
+  await expect(dialog.getByText(/Kabel pod podlahou 80 mm/)).toBeVisible();
+  await dialog.getByText('Zavřít').click();
+  await expect(length).toContainText('1,8 m');
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await expect(page.getByTestId('plan-stats')).toContainText('Prvky: 3');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await expect(dialog.getByText(/Kabel pod podlahou 80 mm/)).toBeVisible();
+});
+
+test('3D skladba stropu přijímá numerickou klávesnici a desetinnou čárku', async ({ page }) => {
+  await newProject(page);
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const summary = page.getByText(/Skladba podlahy a stropu/);
+  await summary.click();
+  const thickness = page.getByLabel('Tloušťka skladby (mm)').last();
+  await thickness.click();
+  for (const key of ['Numpad2', 'Numpad8', 'Numpad0']) await thickness.press(key);
+  await expect(thickness).toHaveValue('280');
+  const depth = page.getByLabel(/Výška osy kabelu nad stropem/);
+  await depth.click();
+  await depth.pressSequentially('290');
+  await depth.press('NumpadEnter');
+  await expect(page.getByRole('alert')).toContainText('Strop');
+  await expect(thickness).toBeFocused();
+  await thickness.pressSequentially('310,5');
+  await thickness.press('NumpadEnter');
+  await summary.click();
+  await expect(thickness).toHaveValue('310.5');
+  await expect(depth).toHaveValue('290');
 });

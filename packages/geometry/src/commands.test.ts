@@ -614,6 +614,14 @@ describe('otvory', () => {
     expect(s.p.openings[hst!.id]!.panels).toBeNull();
     s.run(updateOpening({ id: win!.id, kind: 'liftSlide' }));
     expect(s.p.openings[win!.id]!.panels).toHaveLength(2);
+    expect(s.p.openings[win!.id]).toMatchObject({
+      sillMm: 0,
+      heightMm: 2400,
+      offsetMm: 6500,
+      widthMm: 1200,
+    });
+    s.run(updateOpening({ id: win!.id, sillMm: 25, heightMm: 2450 }));
+    expect(s.p.openings[win!.id]).toMatchObject({ sillMm: 25, heightMm: 2450 });
   });
 
   it('dveře do pouzdra: pouzdro zabírá stěnu vedle otvoru a nesmí přesahovat ani se překrývat', () => {

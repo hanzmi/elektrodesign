@@ -20,6 +20,7 @@ export function projectCableTable(project: Project, catalog: Catalog): CableTabl
 
 /** List součtů kabelů podle typu (soupis i kabelová tabulka). */
 function cableTotalsSheet(table: CableTable, t: TFunction, name: string): XlsxSheet {
+  const sleeveMm = Math.round(table.rows.reduce((sum, r) => sum + (r.sleeveMm ?? 0), 0));
   return {
     name,
     columnWidths: [24, 8, 10, 14],
@@ -31,6 +32,7 @@ function cableTotalsSheet(table: CableTable, t: TFunction, name: string): XlsxSh
         Math.round(r.lengthMm / 100) / 10,
         r.missing,
       ]),
+      ...(sleeveMm ? [[t('budget.sleeve'), null, sleeveMm / 1000, null]] : []),
     ],
   };
 }
@@ -102,7 +104,7 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
         r.item?.series ?? null,
         r.item?.name ?? t('bom.unknown'),
         r.item?.orderCode ?? null,
-        r.item?.priceCzk ?? null,
+        project.materialPricesCzk?.[`device:${r.code}`] ?? r.item?.priceCzk ?? null,
         r.count,
       ]),
       [],

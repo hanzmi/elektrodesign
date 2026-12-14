@@ -1,3 +1,4 @@
+import { effectiveRouteNodes, conduitZ } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
@@ -6,6 +7,7 @@ import {
   applies,
   hitsZone,
   floorWalls,
+  frameFeed,
   projectOnSegment,
   resolveDevice,
   segmentIntersection,
@@ -13,7 +15,14 @@ import {
 import { type RulesProfile, ruleParam } from '@ed/rules';
 import { type CableSpec, cableSpecs } from './specs';
 import { type RoutingWeights, routingWeights } from './weights';
-import { type WallZoneBands, inVerticalZone, wallZoneBands } from './zones';
+import { outsideIntervals, sleeveSegments } from './protection';
+import {
+  legacyWallZones,
+  zoneParams,
+  type WallZoneBands,
+  inVerticalZone,
+  wallZoneBands,
+} from './zones';
 import { categoryHeightMm } from '../placement';
 
 /**
@@ -35,6 +44,8 @@ export type CableFinding =
   | 'reservesMissing'
   | 'frozenEdgeMissing'
   | 'heightUnknown'
+  | 'protectionRequired'
+  | 'legacyProtectionRequired'
   | 'outsideZone'
   | 'protectedArea'
   | 'outsideHorizontalZone'
@@ -60,9 +71,11 @@ export interface RoutedCable {
   status: CableStatus;
   /** Lomená čára kabelu od prvku k cíli (body nesou podlaží a výšku nad podlahou). */
   points: PathPoint[];
+  /** Půdorysné body bez automatických svislic pro úpravu zalomení. */
+  planPoints?: PathPoint[];
   /** Hrany tras, kterými kabel vede (i částečně). */
   edgeIds: Id[];
-  /** Délka po trasách (u volného kabelu přímá vzdálenost), mm. */
+  /** Délka po trasách (u volného kabelu včetně svislic a zalomení), mm. */
   pathMm: number;
   /** Svislé a vodorovné úseky od prvků k trase, mm. */
   stubMm: number;
@@ -70,6 +83,7 @@ export interface RoutedCable {
   reserveMm: number;
   /** Celková délka; null = kabel nemá trasu. */
   lengthMm: number | null;
+  sleeves?: ReturnType<typeof sleeveSegments>;
   findings: CableFinding[];
 }
 
@@ -105,6 +119,7 @@ interface Graph {
   byFloor: Map<Id, GEdge[]>;
   walls: Map<Id, WallAxis[]>;
   protectedAreas: Project['protectionZones'];
+  auditBands: Map<Id, WallZoneBands | null>;
   zones: Map<Id, WallZoneBands | null>;
   weights: RoutingWeights;
   paths: Map<string, PathResult | null>;
@@ -166,7 +181,7 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
   ) as Project['protectionZones'];
   const weights = routingWeights(p);
   const nodes = new Map<Id, GNode>();
-  for (const n of Object.values(p.routeNodes)) {
+  for (const n of Object.values(effectiveRouteNodes(p))) {
     const floor = p.floors[n.floorId];
     if (!floor) continue;
     nodes.set(n.id, {
@@ -245,7 +260,17 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
       byFloor.set(g.floorId, list);
     }
   }
+  // Historická předvolba pouze pro upozornění, nemění výběr trasy.
+  const auditBands = zoneParams(profile, p.rulesOverrides)
+    ? zones
+    : new Map(
+        [...zones.keys()].map((id) => [
+          id,
+          wallZoneBands(p, id, profile, { 'ZONE.WALL': legacyWallZones }),
+        ]),
+      );
   const graph: Graph = {
+    auditBands,
     protectedAreas,
     nodes,
     edges,
@@ -552,7 +577,9 @@ function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult 
     ? {
         points: [
           { floorId: from.floorId, x: from.x, y: from.y, zMm: from.z },
+          { ...r.points[0]!, x: from.x, y: from.y },
           ...r.points,
+          { ...r.points.at(-1)!, x: to.x, y: to.y },
           { floorId: to.floorId, x: to.x, y: to.y, zMm: to.z },
         ],
         edgeIds: r.edgeIds,
@@ -568,6 +595,47 @@ function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult 
 
 function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const cable = computeCable(p, g, spec, opts);
+  const first = frameFeed(p, spec.deviceId).id,
+    last = frameFeed(p, spec.toDeviceId).id;
+  const internal = first === last && cable.points.length === 2 && cable.status === 'route';
+  if (!internal && cable.status !== 'frozen' && cable.lengthMm !== null) {
+    for (const [id, feed, atStart] of [
+      [spec.deviceId, first, true],
+      [spec.toDeviceId, last, false],
+    ] as const) {
+      if (id === feed) continue;
+      const end = endOf(p, g, id, opts),
+        anchor = cable.points.at(atStart ? 0 : -1);
+      if (!end || !anchor) continue;
+      const point = { floorId: end.floorId, x: end.x, y: end.y, zMm: end.z };
+      const extra = Math.hypot(end.x - anchor.x, end.y - anchor.y, end.z - anchor.zMm);
+      cable.points = atStart ? [point, ...cable.points] : [...cable.points, point];
+      if (cable.status === 'free') cable.pathMm += extra;
+      else cable.stubMm += extra;
+      cable.lengthMm += extra;
+    }
+  }
+  if (!internal && cable.status !== 'noRoute')
+    cable.sleeves = cable.points.flatMap((a, i) => {
+      if (
+        cable.status !== 'frozen' &&
+        ((i === 0 && first !== spec.deviceId) ||
+          (i === cable.points.length - 2 && last !== spec.toDeviceId))
+      )
+        return [];
+      const b = cable.points[i + 1],
+        floor = p.floors[a.floorId];
+      if (!b || !floor || a.floorId !== b.floorId) return [];
+      const intervals = (g.walls.get(a.floorId) ?? []).flatMap((w) => {
+        const bands = g.auditBands.get(w.id);
+        return bands ? outsideIntervals(a, b, w, floor.clearHeightMm, bands) : [];
+      });
+      return sleeveSegments(a, b, intervals);
+    });
+  if (cable.sleeves?.length)
+    cable.findings.push(
+      g.auditBands === g.zones ? 'protectionRequired' : 'legacyProtectionRequired',
+    );
   if (
     cable.status !== 'noRoute' &&
     cable.points.some((pt, i) => {
@@ -638,8 +706,15 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
       findings,
     };
   }
-  const from = endOf(p, g, spec.deviceId, opts);
-  const to = endOf(p, g, spec.toDeviceId, opts);
+  const start = frameFeed(p, spec.deviceId),
+    finish = frameFeed(p, spec.toDeviceId);
+  const local =
+    start.id === finish.id &&
+    spec.deviceId !== spec.toDeviceId &&
+    !entity?.bends.length &&
+    !entity?.viaRoutes.length;
+  const from = endOf(p, g, local ? spec.deviceId : start.id, opts);
+  const to = endOf(p, g, local ? spec.toDeviceId : finish.id, opts);
   if (!from || !to) {
     findings.push('noRoute');
     return {
@@ -655,27 +730,60 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     };
   }
   if (from.heightUnknown || to.heightUnknown) findings.push('heightUnknown');
-  if (!from.zoneOk || !to.zoneOk) findings.push('outsideZone');
+  from.entry = start.entry;
+  to.entry = finish.entry;
   const straight = [
     { floorId: from.floorId, x: from.x, y: from.y, zMm: from.z },
     { floorId: to.floorId, x: to.x, y: to.y, zMm: to.z },
   ];
+  if (local) {
+    const pathMm = Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z);
+    return {
+      ...base,
+      status: 'route',
+      points: straight,
+      edgeIds: [],
+      pathMm,
+      stubMm: 0,
+      reserveMm,
+      lengthMm: pathMm + reserveMm,
+      findings,
+    };
+  }
+  if (!from.zoneOk || !to.zoneOk) findings.push('outsideZone');
   if (entity?.free) {
     findings.push('free');
-    // zalomení leží v půdorysu podlaží prvku (ve výšce prvku), délka po lomené čáře
+    // Ruční ohyby určují půdorys. Pro svislé přechody mezi patry je nutná stoupačka.
+    const entry = from.floorId === to.floorId ? (from.entry ?? to.entry) : null;
+    const plane =
+      entry === 'floorConduit' || entry === 'ceilingConduit'
+        ? conduitZ(p.floors[from.floorId]!, entry)
+        : from.z;
     const bends = (entity.bends ?? []).map((b) => ({
       floorId: from.floorId,
       x: b.x,
       y: b.y,
-      zMm: from.z,
+      zMm: plane,
     }));
-    const points = [straight[0]!, ...bends, straight[1]!];
-    let pathMm = Math.abs(from.absZ - to.absZ);
+    const planPoints = [straight[0]!, ...bends, straight[1]!];
+    const points = entry
+      ? [
+          straight[0]!,
+          { ...straight[0]!, zMm: plane },
+          ...bends,
+          { ...straight[1]!, zMm: plane },
+          straight[1]!,
+        ]
+      : planPoints;
+    let pathMm = entry
+      ? Math.abs(from.z - plane) + Math.abs(to.z - plane)
+      : Math.abs(from.absZ - to.absZ);
     for (let i = 1; i < points.length; i++)
       pathMm += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
     return {
       ...base,
       status: 'free',
+      planPoints,
       points,
       edgeIds: [],
       pathMm,
@@ -706,6 +814,7 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     ...base,
     status: 'route',
     points: path.points,
+    planPoints: path.points.filter((_, i) => i !== 1 && i !== path.points.length - 2),
     edgeIds: path.edgeIds,
     pathMm: path.pathMm,
     stubMm: path.stubMm,

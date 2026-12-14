@@ -1,3 +1,5 @@
+import { joinFrame, wallElevation, elevationWiring } from '@ed/geometry';
+import { outsideIntervals, sleeveSegments } from './protection';
 import { saveProtection, updateDevice } from '@ed/geometry';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +11,7 @@ import {
   type Project,
   type RouteLaying,
   addFloor,
+  setConduitLayers,
   createProject,
   createSeededIdGenerator,
   execute,
@@ -772,6 +775,8 @@ it('změna napojení přepočítá oba konce kabelů i délky bez změny grafu',
   set('floorConduit');
   const low = power(s, 'S1');
   expect(low.points[1]?.zMm).toBe(0);
+  expect(low.points[1]).toEqual({ ...low.points[0], zMm: 0 });
+  expect(low.points[2]?.zMm).toBe(0);
   expect(power(s, 'S2').points.at(-2)?.zMm).toBe(0);
   set('ceilingConduit');
   const high = power(s, 'S1');
@@ -784,4 +789,147 @@ it('bez odpovídající trasy nevykáže automatický kabel jako dokončený', (
   const s = build();
   s.run(updateDevice({ id: s.k('S1'), cableEntry: 'floorConduit' }));
   expect(power(s, 'S1')).toMatchObject({ status: 'noRoute', lengthMm: null });
+});
+
+it('volný kabel respektuje podlahu i strop a zachová půdorysné ohyby', () => {
+  const s = build();
+  s.run(setCableBends({ deviceId: s.k('S3'), kind: 'power', bends: [{ x: 4500, y: 3900 }] }));
+  s.run(updateDevice({ id: s.k('S2'), cableEntry: 'floorConduit' }));
+  const low = power(s, 'S3');
+  expect(low.points.map((p) => p.zMm)).toEqual([300, 0, 0, 0, 300]);
+  expect(low.planPoints).toHaveLength(3);
+  expect(low.pathMm).toBe(7400);
+  s.run(updateDevice({ id: s.k('S3'), cableEntry: 'ceilingConduit' }));
+  const high = power(s, 'S3');
+  const h = s.p.floors[s.floorOf(0)]!.clearHeightMm;
+  expect(high.points.map((p) => p.zMm)).toEqual([300, h, h, h, 300]);
+  expect(high.pathMm).toBe(6800 + 2 * (h - 300));
+});
+
+it('skladba posune vedení v obou rovinách a prodlouží oba přívody', () => {
+  const s = build(),
+    id = s.floorOf(0);
+  const h = s.p.floors[id]!.clearHeightMm;
+  for (const laying of ['floorConduit', 'ceilingConduit'] as const)
+    s.run(
+      addRoutePath({
+        floorId: id,
+        laying,
+        zMm: laying === 'floorConduit' ? 0 : h,
+        points: [
+          { x: 500, y: 160 },
+          { x: 1600, y: 160 },
+        ],
+      }),
+    );
+  s.run(updateDevice({ id: s.k('S1'), cableEntry: 'floorConduit' }));
+  const before = power(s, 'S1');
+  s.run(
+    setConduitLayers({
+      id,
+      floor: { thicknessMm: 150, depthMm: 80 },
+      ceiling: { thicknessMm: 200, depthMm: 50 },
+    }),
+  );
+  const low = power(s, 'S1');
+  expect(low.points[1]?.zMm).toBe(-80);
+  expect(low.points[2]?.zMm).toBe(-80);
+  expect(low.lengthMm).toBe(before.lengthMm! + 160);
+  s.run(updateDevice({ id: s.k('S1'), cableEntry: 'ceilingConduit' }));
+  expect(power(s, 'S1').points[1]?.zMm).toBe(h + 50);
+  s.run(setCableFree({ deviceId: s.k('S1'), kind: 'power', free: true }));
+  expect(power(s, 'S1').points[1]?.zMm).toBe(h + 50);
+});
+
+it('kontroluje i mezeru mezi pásy, ale ne vedení mimo stěnu', () => {
+  const id = 'wall' as Id;
+  const wall = {
+    id,
+    startNode: id,
+    endNode: id,
+    a: { x: 0, y: 0 },
+    b: { x: 3000, y: 0 },
+    thicknessMm: 200,
+  };
+  const zones = {
+    horizontal: [{ zFrom: 150, zTo: 450 }],
+    vertical: [
+      { sFrom: 100, sTo: 300 },
+      { sFrom: 2700, sTo: 2900 },
+    ],
+  };
+  const pt = (x: number, zMm: number, y = 0) => ({ x, y, zMm, floorId: id });
+  const check = (a: ReturnType<typeof pt>, b: ReturnType<typeof pt>) =>
+    outsideIntervals(a, b, wall, 2600, zones).length > 0;
+  const a = pt(600, -80),
+    b = pt(600, 800);
+  const gaps = outsideIntervals(a, b, wall, 2600, zones);
+  const parts = sleeveSegments(a, b, [...gaps, ...gaps]);
+  expect(parts).toHaveLength(2);
+  expect(parts[0]?.lengthMm).toBeCloseTo(150);
+  expect(parts[1]?.lengthMm).toBeCloseTo(350);
+  expect(parts[1]?.start.zMm).toBeCloseTo(450);
+  expect(check(pt(200, 850), pt(2800, 850))).toBe(true);
+  expect(check(pt(2800, 450), pt(200, 450))).toBe(false);
+  expect(check(pt(300, 0), pt(300, 2600))).toBe(false);
+  expect(check(pt(600, -80), pt(600, 300))).toBe(true);
+  expect(check(pt(600, -80), pt(800, -80))).toBe(false);
+  expect(check(pt(600, 2600), pt(800, 2600))).toBe(false);
+  expect(check(pt(600, 300, 200), pt(600, 900, 200))).toBe(false);
+  expect(check(pt(200, 550), pt(400, 350))).toBe(false);
+});
+
+it('kontroluje ochranu při volném i zamčeném vedení bez nastavení zón', () => {
+  const s = build();
+  const deviceId = s.k('S1');
+  s.run(updateDevice({ id: deviceId, cableEntry: 'ceilingConduit' }));
+  s.run(setCableFree({ deviceId, kind: 'power', free: true }));
+  const live = power(s, 'S1');
+  expect(live.findings).toContain('legacyProtectionRequired');
+  const table = cableTable(s.p, opts);
+  const scoped = billOfMaterials(s.p, DEFAULT_CATALOG_CZ, undefined, table, new Set([deviceId]));
+  expect(scoped.sleeveMm).toBeGreaterThan(0);
+  expect(scoped.sleeveMm).toBe(Math.round(live.sleeves!.reduce((sum, v) => sum + v.lengthMm, 0)));
+  s.run(
+    setCableLocked({
+      deviceId,
+      kind: 'power',
+      locked: true,
+      frozen: { points: live.points, edgeIds: [], lengthMm: live.pathMm },
+    }),
+  );
+  expect(power(s, 'S1').findings).toContain('legacyProtectionRequired');
+});
+
+it('rámeček sdílí jeden přívod a vnitřní propoj vede přímo i při volném vedení', () => {
+  const s = build(),
+    first = s.k('S1'),
+    second = s.k('S2');
+  const pl = s.p.devices[first]!.placement;
+  if (pl.kind !== 'wall') throw Error('wall');
+  const wall = s.p.walls[pl.wallId]!;
+  s.run(joinFrame({ deviceId: second, targetId: first, index: 1, pitchMm: 71 }));
+  const incoming = power(s, 'S1'),
+    outgoing = power(s, 'S3');
+  expect(outgoing.status).toBe('route');
+  expect(outgoing.points.at(-2)).toEqual(incoming.points[0]);
+  expect(outgoing.points.at(-3)?.x).toEqual(incoming.points[0]?.x);
+  s.run(updateDevice({ id: second, cableEntry: 'floorConduit' }));
+  expect(s.p.devices[first]?.cableEntry).toBe('floorConduit');
+  for (const deviceId of [first, s.k('S3')])
+    s.run(setCableFree({ deviceId, kind: 'power', free: true }));
+  expect(power(s, 'S2')).toBeUndefined();
+  const feed = power(s, 'S1'),
+    other = power(s, 'S3');
+  expect(other.points.at(-2)).toEqual(feed.points[0]);
+  expect(
+    Math.hypot(
+      other.points.at(-1)!.x - feed.points[0]!.x,
+      other.points.at(-1)!.y - feed.points[0]!.y,
+    ),
+  ).toBeCloseTo(71);
+  const lines = (cables: (typeof feed)[]) =>
+    elevationWiring(s.p, wall, pl.side, wallElevation(s.p, wall, pl.side), cables).lines;
+  expect(lines([]).filter((l) => l.planned)).toHaveLength(1);
+  expect(lines([feed, other]).filter((l) => l.planned)).toHaveLength(0);
 });
