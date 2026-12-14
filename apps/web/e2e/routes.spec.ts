@@ -260,3 +260,25 @@ test('3D skladba kontroluje hloubku a přepočítá délku kabelu', async ({ pag
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await expect(dialog.getByText(/Kabel pod podlahou 80 mm/)).toBeVisible();
 });
+
+test('3D skladba stropu přijímá numerickou klávesnici a desetinnou čárku', async ({ page }) => {
+  await newProject(page);
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const summary = page.getByText(/Skladba podlahy a stropu/);
+  await summary.click();
+  const thickness = page.getByLabel('Tloušťka skladby (mm)').last();
+  await thickness.click();
+  for (const key of ['Numpad2', 'Numpad8', 'Numpad0']) await thickness.press(key);
+  await expect(thickness).toHaveValue('280');
+  const depth = page.getByLabel(/Výška osy kabelu nad stropem/);
+  await depth.click();
+  await depth.pressSequentially('290');
+  await depth.press('NumpadEnter');
+  await expect(page.getByRole('alert')).toContainText('Strop');
+  await expect(thickness).toBeFocused();
+  await thickness.pressSequentially('310,5');
+  await thickness.press('NumpadEnter');
+  await summary.click();
+  await expect(thickness).toHaveValue('310.5');
+  await expect(depth).toHaveValue('290');
+});
