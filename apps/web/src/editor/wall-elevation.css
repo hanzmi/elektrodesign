@@ -281,3 +281,133 @@ dialog.elevation .dimension-edit button:disabled {
 .budget-locations b {
   color: #095b9c;
 }
+.wall-sleeves {
+  background: #f6f0fc;
+  border-left: 4px solid #8835c5;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+.wall-sleeves summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #66258f;
+}
+.wall-sleeves button {
+  margin: 3px;
+}
+dialog.elevation .elev-head label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+dialog.elevation .elev-head input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
+.budget-tabs,
+.budget-tabs label,
+.budget-tabs [role='group'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.budget-tabs {
+  justify-content: space-between;
+  margin-top: 16px;
+}
+dialog.budget .budget-tabs label {
+  cursor: pointer;
+}
+dialog.budget .budget-tabs input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+dialog.budget .budget-tabs button {
+  font-weight: 600;
+  min-width: 105px;
+  padding: 9px 16px;
+}
+dialog.budget .budget-tabs button[aria-pressed='true'] {
+  background: #075784;
+  color: white;
+  border-color: #075784;
+}
+.budget-paper {
+  display: none;
+}
+@media print {
+  html:has(.budget-paper),
+  body:has(.budget-paper) {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    margin: 0;
+    background: white;
+  }
+  body:has(.budget-paper) > :not(.budget-paper),
+  body:has(.budget-paper) dialog,
+  body:has(.budget-paper) dialog::backdrop {
+    display: none !important;
+  }
+  .budget-paper {
+    display: block;
+    color: #19354a;
+    font: 10pt/1.4 system-ui;
+    overflow-wrap: anywhere;
+  }
+  .budget-paper header {
+    border-bottom: 2pt solid #075784;
+  }
+  .budget-paper h1 {
+    font-size: 18pt;
+    margin: 5pt 0;
+  }
+  .budget-paper header span {
+    float: right;
+    color: #456073;
+  }
+  .budget-paper h2 {
+    font-size: 13pt;
+    margin: 14pt 0 5pt;
+    break-after: avoid;
+  }
+  .budget-paper table {
+    width: 100%;
+    border-collapse: collapse;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .budget-paper tr,
+  .budget-paper footer {
+    break-inside: avoid;
+  }
+  .budget-paper th,
+  .budget-paper td {
+    padding: 5pt;
+    border-bottom: 1px solid #b0bfcb;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .budget-paper :is(th, td):first-child {
+    text-align: left;
+    white-space: normal;
+    width: 50%;
+  }
+  .budget-paper footer,
+  .paper-subtotal {
+    text-align: right;
+  }
+  .budget-paper footer {
+    border-top: 2px solid #075784;
+    margin-top: 12pt;
+    padding-top: 8pt;
+    font-size: 12pt;
+  }
+  .budget-paper p {
+    font-size: 9pt;
+  }
+}

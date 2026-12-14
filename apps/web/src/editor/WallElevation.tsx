@@ -2,7 +2,8 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Room, Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
-import { useCables } from './routing';
+import { BandLegend, installationBands } from './InstallationBands';
+import { useCables, useRoutingOptions } from './routing';
 import {
   elevationMove,
   elevationDimensions,
@@ -50,11 +51,14 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const { t } = useTranslation();
   const { byCode } = useCatalog();
   const project = useProjectStore((s) => s.project);
+  const [bands, showBands] = useState(false);
+  const { profile } = useRoutingOptions();
   const [reverse, flip] = useState(false);
   const side = reverse ? 'left' : 'right';
   const view = wallElevation(project, wall, side);
   const { list } = useCables();
-  const { lines, missing, connected, missingEntry } = elevationWiring(
+  const [showSleeves, setShowSleeves] = useState(true);
+  const { lines, missing, connected, missingEntry, sleeves } = elevationWiring(
     project,
     wall,
     side,
@@ -261,6 +265,20 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
       </dialog>
       <div className="elev-head">
         <strong>{t('elevation.title')}</strong>
+        <label>
+          <input type="checkbox" checked={bands} onChange={(e) => showBands(e.target.checked)} />{' '}
+          {t('model3.bands')}
+        </label>
+        {sleeves.length > 0 && (
+          <label style={{ color: '#7527ad' }}>
+            <input
+              type="checkbox"
+              checked={showSleeves}
+              onChange={(e) => setShowSleeves(e.target.checked)}
+            />{' '}
+            {t('model3.sleeves')}
+          </label>
+        )}
         {dims.left.count > 0 && (
           <button onClick={() => setDimensions(!dimensions)}>
             {t(dimensions ? 'wallDims.hide' : 'wallDims.show')}
@@ -272,6 +290,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
         <button onClick={() => flip(!reverse)}>{t('elevation.flip')}</button>
         <button onClick={close}>{t('elevation.close')}</button>
       </div>
+      {bands && <BandLegend project={project} profile={profile} />}
       {pdf === 'failed' && <p role="alert">{t('wallPdf.error')}</p>}
       <p>
         {t(`elevation.${side}`)} · {t('elevation.axis')} {Math.round(length)} mm
@@ -314,6 +333,20 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
         >
           <g stroke="#415970" fill="#e2ebf0">
             <rect width={width} height={height} />
+            {bands && (
+              <g data-testid="wall-bands" stroke="none" fillOpacity={0.28} pointerEvents="none">
+                {installationBands(project, wall.id, profile, length, h).map((b, i) => (
+                  <rect
+                    key={i}
+                    x={(reverse ? length - b.right : b.left) * scale}
+                    y={(h - b.top) * scale}
+                    width={(b.right - b.left) * scale}
+                    height={(b.top - b.bottom) * scale}
+                    fill={b.color}
+                  />
+                ))}
+              </g>
+            )}
             {openings.map((o) => (
               <rect
                 key={o.id}
@@ -382,6 +415,21 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
             strokeWidth="2"
             strokeDasharray="7 4"
           />
+          {showSleeves &&
+            sleeves.map((s, i) => (
+              <line
+                key={i}
+                data-testid="wall-sleeve"
+                x1={s.x * scale}
+                x2={s.x2 * scale}
+                y1={(h - s.z) * scale}
+                y2={(h - s.z2) * scale}
+                stroke="#8835c5"
+                strokeWidth="9"
+                strokeOpacity="0.76"
+                pointerEvents="none"
+              />
+            ))}
           {lines.map((l, i) => (
             <line
               key={i}
@@ -638,6 +686,33 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
           </button>
         ))}
       </div>
+      {showSleeves && sleeves.length > 0 && (
+        <details className="wall-sleeves">
+          <summary>
+            {t('sleeveWall.total', {
+              mm: Math.round(sleeves.reduce((sum, s) => sum + s.lengthMm, 0)),
+            })}
+          </summary>
+          <p>{t('sleeveWall.hint')}</p>
+          {sleeves.map((s, i) => (
+            <button
+              key={i}
+              data-testid="sleeve-jump"
+              onClick={() => {
+                focus(s.deviceId, (s.x + s.x2) / 2);
+                pickHeight((s.z + s.z2) / 2);
+              }}
+            >
+              {t('sleeveWall.part', {
+                index: i + 1,
+                mm: Math.round(s.lengthMm),
+                x: Math.round((s.x + s.x2) / 2),
+                z: Math.round((s.z + s.z2) / 2),
+              })}
+            </button>
+          ))}
+        </details>
+      )}
       <p>{t('elevation.hint')}</p>
       {rows.length > 0 && (
         <>

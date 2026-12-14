@@ -2,7 +2,7 @@ import { CommandError, defineCommand } from './command';
 import type { Origin } from './entity';
 import { removeDeviceLinks, removeRouteNodeCascade } from './links';
 import type { Id } from './ids';
-import type { ConduitLayer, NetworkType } from './model';
+import type { Invoice, ConduitLayer, NetworkType } from './model';
 
 /** Základní příkazy nad projektem a podlažími. */
 
@@ -114,7 +114,7 @@ export const setMaterialPrice = defineCommand<{ key: string; price: number | nul
   'project.materialPrice',
   (draft, { key, price }) => {
     if (
-      !/^(device|frame|box|cable|panel):/.test(key) ||
+      !/^(device|frame|box|cable|panel|work):/.test(key) ||
       (price !== null && (!Number.isFinite(price) || price < 0))
     )
       throw new CommandError('Neplatná cena materiálu');
@@ -142,4 +142,47 @@ export const setConduitLayers = defineCommand<{
   )
     throw new CommandError('Neplatná hloubka vedení ve skladbě.');
   level.conduitLayers = { floor, ceiling };
+});
+
+export const saveInvoice = defineCommand<Omit<Invoice, 'id'> & { id?: Id }>(
+  'project.saveInvoice',
+  (draft, data, ctx) => {
+    const items = (draft.invoices ??= []);
+    const supplier = data.supplier.trim(),
+      number = data.number.trim();
+    if (
+      !supplier ||
+      !number ||
+      supplier.length > 150 ||
+      number.length > 80 ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(data.date) ||
+      !Number.isFinite(Date.parse(data.date)) ||
+      new Date(data.date).toISOString().slice(0, 10) !== data.date ||
+      !Number.isSafeInteger(data.amount) ||
+      data.amount <= 0 ||
+      !Number.isSafeInteger(data.paid) ||
+      data.paid < 0 ||
+      data.paid > data.amount
+    )
+      throw new CommandError('Neplatná faktura');
+    if (
+      items.some(
+        (i) =>
+          i.id !== data.id &&
+          i.supplier.toLowerCase() === supplier.toLowerCase() &&
+          i.number.toLowerCase() === number.toLowerCase(),
+      )
+    )
+      throw new CommandError('Duplicitní faktura');
+    const row = { ...data, supplier, number, id: data.id ?? ctx.ids.next() };
+    if (!data.id) items.push(row);
+    else {
+      const index = items.findIndex((i) => i.id === data.id);
+      if (index < 0) throw new CommandError('Faktura nenalezena');
+      items[index] = row;
+    }
+  },
+);
+export const deleteInvoice = defineCommand<{ id: Id }>('project.deleteInvoice', (draft, { id }) => {
+  if (draft.invoices) draft.invoices = draft.invoices.filter((i) => i.id !== id);
 });

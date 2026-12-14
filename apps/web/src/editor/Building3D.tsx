@@ -19,7 +19,8 @@ import {
 } from '@ed/geometry';
 import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
-import { useCables } from './routing';
+import { BandLegend, installationBands } from './InstallationBands';
+import { useCables, useRoutingOptions } from './routing';
 import './building3d.css';
 
 type XYZ = [number, number, number];
@@ -113,6 +114,7 @@ function Floor({ id }: { id: Id }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const { list } = useCables();
+  const { profile } = useRoutingOptions();
   const { byCode } = useCatalog();
   const [hidden, hide] = useState<Id[]>([]);
   const [reset, setReset] = useState(0);
@@ -124,6 +126,7 @@ function Floor({ id }: { id: Id }) {
     wires: true,
     routes: true,
     sleeves: true,
+    bands: false,
   });
   const [pins] = useState(() => new Map<Id, HTMLButtonElement>());
   const model = useMemo(() => {
@@ -159,6 +162,7 @@ function Floor({ id }: { id: Id }) {
         planned,
         angle: -Math.atan2(b.y - a.y, b.x - a.x),
         blocks: blocks(length, w.heightMm, openings),
+        bands: installationBands(p, key, profile, length, w.heightMm),
       };
     });
     const all = Object.values(p.devices).filter((d) => d.floorId === id);
@@ -232,7 +236,7 @@ function Floor({ id }: { id: Id }) {
       center: [-x - dx / 2, (bottom - h) / 2, -y - dy / 2] as XYZ,
       radius: Math.hypot(dx, dy, h + bottom) / 2,
     };
-  }, [p, id, list, byCode]);
+  }, [p, id, list, byCode, profile]);
   if (!model) return <p>{t('model3.empty')}</p>;
   const { radius: r } = model;
   const active = model.devices.find((d) => d.id === selected);
@@ -272,12 +276,14 @@ function Floor({ id }: { id: Id }) {
               wires: true,
               routes: true,
               sleeves: true,
+              bands: false,
             });
           }}
         >
           {t('model3.reset')}
         </button>
       </div>
+      {flags.bands && <BandLegend project={p} profile={profile} />}
       <div className="model-viewport">
         <Canvas
           frameloop="demand"
@@ -347,6 +353,34 @@ function Floor({ id }: { id: Id }) {
                         depthWrite={!flags.ghost}
                         opacity={flags.ghost ? 0.32 : 1}
                       />
+                      {flags.bands &&
+                        w.bands.map((band, j) => {
+                          const left = Math.max(band.left - b.x, -b.w / 2),
+                            right = Math.min(band.right - b.x, b.w / 2);
+                          const bottom = Math.max(band.bottom - b.y, -b.h / 2),
+                            top = Math.min(band.top - b.y, b.h / 2);
+                          if (right <= left || top <= bottom) return null;
+                          return [-1, 1].map((side) => (
+                            <mesh
+                              key={j + '-' + side}
+                              position={[
+                                (left + right) / 2,
+                                (top + bottom) / 2,
+                                side * (w.thicknessMm / 2 + 0.5),
+                              ]}
+                              rotation-y={side < 0 ? Math.PI : 0}
+                              raycast={() => {}}
+                            >
+                              <planeGeometry args={[right - left, top - bottom]} />
+                              <meshBasicMaterial
+                                color={band.color}
+                                transparent
+                                opacity={flags.ghost ? 0.35 : 0.55}
+                                depthWrite={false}
+                              />
+                            </mesh>
+                          ));
+                        })}
                       <Edges color="#607992" transparent opacity={0.55} />
                     </mesh>
                   ))}

@@ -10,6 +10,8 @@ import {
 import {
   addFloor,
   setMaterialPrice,
+  saveInvoice,
+  deleteInvoice,
   setConduitLayers,
   removeFloor,
   renameProject,
@@ -222,4 +224,23 @@ it('skladba odmítne neplatné rozměry i chybějící podlaží', () => {
     );
   const result = execute(state, cmd, user);
   expect(applyPatches(result.state, result.inversePatches)).toEqual(state);
+});
+
+it('faktury kontrolují duplicitu, datum a přeplatek a podporují vrácení smazání', () => {
+  const { project, user } = fixture();
+  const bill = { supplier: 'Stavba', number: '1', date: '2026-12-01', amount: 15099, paid: 5000 };
+  const added = execute(project, saveInvoice(bill), user).state;
+  const id = added.invoices![0]!.id;
+  for (const invalid of [
+    { supplier: ' STAVBA ' },
+    { number: '2', paid: 15100 },
+    { number: '3', date: '2026-02-31' },
+  ]) {
+    expect(() => execute(added, saveInvoice({ ...bill, ...invalid }), user)).toThrow(CommandError);
+  }
+  const paid = execute(added, saveInvoice({ ...bill, id, paid: 15099 }), user).state;
+  expect(paid.invoices).toHaveLength(1);
+  const result = execute(paid, deleteInvoice({ id }), user);
+  expect(result.state.invoices).toEqual([]);
+  expect(applyPatches(result.state, result.inversePatches)).toEqual(paid);
 });

@@ -24,6 +24,28 @@ test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', 
   await dialog.getByRole('combobox').selectOption('all');
   await expect(first).toHaveValue('123,5');
   await expect(dialog.locator('.budget-total strong')).toContainText('247,00');
+  const rate = dialog.getByRole('textbox', { name: 'Montáž – Zásuvka 230 V' });
+  await rate.fill('150');
+  await rate.press('Enter');
+  await expect(dialog.getByTestId('work-summary')).toContainText('300,00');
+  await expect(dialog.locator('.budget-total strong')).toContainText('547,00');
+  await dialog.getByRole('button', { name: 'Materiál', exact: true }).click();
+  await expect(rate).toHaveCount(0);
+  await expect(dialog.locator('.budget-total strong')).toContainText('247,00');
+  await dialog.getByRole('button', { name: 'Práce', exact: true }).click();
+  await expect(dialog.locator('.budget-total strong')).toContainText('300,00');
+  await expect(rate).toHaveValue('150');
+  await dialog.getByLabel('Tisknout ceny').uncheck();
+  await page.emulateMedia({ media: 'print' });
+  const paper = page.locator('.budget-paper');
+  await expect(paper).toBeVisible();
+  await expect(paper).toContainText('Montáž – Zásuvka');
+  await expect(paper).not.toContainText('Kč');
+  await expect(paper).not.toContainText('GEN-ZAS');
+  await page.emulateMedia({ media: 'screen' });
+  await dialog.getByLabel('Tisknout ceny').check();
+  await dialog.getByRole('button', { name: 'Souhrn' }).click();
+  await expect(dialog.locator('.budget-total strong')).toContainText('547,00');
   const download = page.waitForEvent('download');
   await dialog.getByText('Stáhnout Excel').click();
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
@@ -35,6 +57,7 @@ test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', 
   await clickMm(page, 1000, 1200);
   await page.getByText('Materiál a rozpočet').click({ timeout: 3000 });
   await expect(first).toHaveValue('123,5');
+  await expect(rate).toHaveValue('150');
 });
 
 test('celkový soupis otevře celou stavbu a sečte obě místnosti', async ({ page }) => {
@@ -73,4 +96,32 @@ test('celkový soupis otevře celou stavbu a sečte obě místnosti', async ({ p
   await sockets.getByText('Ukázat v půdorysu').last().click();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByTestId('device-height')).toBeVisible();
+});
+
+test('faktura s částečnou úhradou zůstane v projektu a lze ji doplatit', async ({ page }) => {
+  await newProject(page);
+  const show = async () => {
+    await page.getByRole('button', { name: 'Celkový soupis' }).click();
+    await page.getByRole('button', { name: 'Faktury', exact: true }).click();
+  };
+  await show();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Test');
+  await d.getByLabel('Číslo faktury').fill('F-01');
+  await d.getByLabel('Částka (Kč)').fill('1234,50');
+  await d.getByLabel('Zaplaceno (Kč)').fill('1500');
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.getByRole('alert')).toBeVisible();
+  await d.getByLabel('Zaplaceno (Kč)').fill('500');
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.locator('.invoice-summary')).toContainText('734,50');
+  await d.getByText('Zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await show();
+  await expect(d.getByText('F-01')).toBeVisible();
+  await d.getByText('Označit za uhrazenou').click();
+  await expect(d.locator('.invoice-summary > div').nth(3)).toContainText('0,00');
+  await expect(d.locator('.invoice-summary > div').nth(2)).toContainText('1 234,50');
 });

@@ -1,3 +1,4 @@
+import { keyPadInput } from './keyPadInput';
 import { Field, Input, Select } from '@fluentui/react-components';
 import { useEffect, useRef, useState } from 'react';
 
@@ -56,7 +57,15 @@ export function NumberField(props: {
         {...testId(props.testId)}
         onChange={(_, d) => draft.edit(d.value)}
         onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && commit()}
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            commit();
+            return;
+          }
+          const next = keyPadInput(e);
+          if (next !== undefined) draft.edit(next);
+        }}
       />
     </Field>
   );
@@ -139,7 +148,15 @@ export function OptionalNumberField(props: {
         {...testId(props.testId)}
         onChange={(_, d) => draft.edit(d.value)}
         onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && commit()}
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            commit();
+            return;
+          }
+          const next = keyPadInput(e);
+          if (next !== undefined) draft.edit(next);
+        }}
       />
     </Field>
   );

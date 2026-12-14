@@ -1,0 +1,54 @@
+.invoices .invoice-summary,
+.invoices form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.invoice-summary > div,
+.invoices form {
+  background: #edf5fb;
+  padding: 14px;
+  border-radius: 8px;
+}
+.invoice-summary strong {
+  display: block;
+  font-size: 18px;
+  margin-top: 6px;
+}
+.invoice-summary > div:last-child {
+  background: #e5f5f2;
+}
+.invoice-summary > div.over:last-child {
+  background: #fff1df;
+  color: #963c00;
+}
+.invoices form > div,
+.invoices form > strong {
+  grid-column: 1/-1;
+}
+.invoices form input {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid #879ead;
+  border-radius: 5px;
+  font: inherit;
+  padding: 5px;
+  box-sizing: border-box;
+}
+dialog.budget .invoices button {
+  margin: 3px;
+  padding: 7px 10px;
+}
+dialog.budget .invoices .add-invoice {
+  color: white;
+  background: #075784;
+}
+.invoices td {
+  overflow-wrap: anywhere;
+  max-width: 180px;
+}
+dialog.budget .invoices td:last-child {
+  white-space: normal;
+  min-width: 170px;
+}

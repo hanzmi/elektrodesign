@@ -40,7 +40,13 @@ export function sectionGaps(view: ReturnType<typeof wallElevation>, x: number) {
   return view.openings.filter((o) => Math.abs(o.x - x) < o.widthMm / 2);
 }
 
-type Connection = { deviceId: Id; toDeviceId: Id; status: string; points: readonly PathPoint[] };
+type Connection = {
+  sleeves?: readonly { start: PathPoint; end: PathPoint; lengthMm: number }[];
+  deviceId: Id;
+  toDeviceId: Id;
+  status: string;
+  points: readonly PathPoint[];
+};
 export function elevationWiring(
   p: Project,
   w: Wall,
@@ -78,6 +84,26 @@ export function elevationWiring(
       return null;
     return side === 'right' ? offset : view.length - offset;
   };
+  // Používáme stejné úseky jako ve 3D a soupisu. Každý kabel se počítá samostatně.
+  const sleeves = cables.flatMap((c) =>
+    c.status === 'noRoute'
+      ? []
+      : (c.sleeves ?? []).flatMap((part) => {
+          const x = project(part.start),
+            x2 = project(part.end);
+          const z = part.start.zMm,
+            z2 = part.end.zMm;
+          if (
+            x === null ||
+            x2 === null ||
+            Math.max(z, z2) > w.heightMm + 0.01 ||
+            Math.min(z, z2) < -0.01 ||
+            Math.hypot(x - x2, z - z2) < 0.01
+          )
+            return [];
+          return [{ x, x2, z, z2, lengthMm: part.lengthMm, deviceId: c.deviceId }];
+        }),
+  );
   for (const c of cables) {
     const framed = [c.deviceId, c.toDeviceId].some(
       (id) => p.devices[id]?.placement.kind === 'assembly',
@@ -185,7 +211,7 @@ export function elevationWiring(
       depthMm: p.devices[d.id]?.wireDepthMm,
     });
   }
-  return { lines, missing, connected, missingEntry };
+  return { lines, missing, connected, missingEntry, sleeves };
 }
 
 // Mimo osu válcové krabice je výškou řezu délka tětivy.
