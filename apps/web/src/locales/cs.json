@@ -29,6 +29,7 @@
     "devices": "Prvky",
     "wires": "Kabely",
     "sleeves": "Chráničky",
+    "bands": "Instalační zóny",
     "routes": "Trasy",
     "reset": "Výchozí pohled",
     "restore": "Vrátit stěny ({{n}})",
@@ -36,6 +37,13 @@
     "plan": "Fialově jsou navržené chráničky mimo instalační zóny. Způsob ochrany a krytí ověřte. Čárkovaně jsou plánované přívody. Značky prvků jsou zvětšené. Bez zadané výšky se stropní a podlahové prvky zobrazí na stropě a podlaze. Zobrazeny jsou úseky uvnitř podlaží.",
     "missing": "Prvky bez polohy nebo výšky se nezobrazují ({{n}}).",
     "error": "3D náhled vyžaduje WebGL 2. Zkuste v prohlížeči zapnout hardwarovou akceleraci."
+  },
+  "bands": {
+    "horizontal": "Vodorovné pásy",
+    "vertical": "Svislé pásy",
+    "project": "Rozměry podle projektu",
+    "legacy": "Orientační předvolba ČSN 33 2130 ed. 3",
+    "scope": "Bez středního pásu a výjimek. Neověřuje shodu s ed. 4."
   },
   "budget": {
     "sleeve": "Chránička – návrh pro každý kabel zvlášť, bez rezervy",

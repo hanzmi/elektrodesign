@@ -2,7 +2,8 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Room, Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
-import { useCables } from './routing';
+import { BandLegend, installationBands } from './InstallationBands';
+import { useCables, useRoutingOptions } from './routing';
 import {
   elevationMove,
   elevationDimensions,
@@ -50,6 +51,8 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const { t } = useTranslation();
   const { byCode } = useCatalog();
   const project = useProjectStore((s) => s.project);
+  const [bands, showBands] = useState(false);
+  const { profile } = useRoutingOptions();
   const [reverse, flip] = useState(false);
   const side = reverse ? 'left' : 'right';
   const view = wallElevation(project, wall, side);
@@ -261,6 +264,10 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
       </dialog>
       <div className="elev-head">
         <strong>{t('elevation.title')}</strong>
+        <label>
+          <input type="checkbox" checked={bands} onChange={(e) => showBands(e.target.checked)} />{' '}
+          {t('model3.bands')}
+        </label>
         {dims.left.count > 0 && (
           <button onClick={() => setDimensions(!dimensions)}>
             {t(dimensions ? 'wallDims.hide' : 'wallDims.show')}
@@ -272,6 +279,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
         <button onClick={() => flip(!reverse)}>{t('elevation.flip')}</button>
         <button onClick={close}>{t('elevation.close')}</button>
       </div>
+      {bands && <BandLegend project={project} profile={profile} />}
       {pdf === 'failed' && <p role="alert">{t('wallPdf.error')}</p>}
       <p>
         {t(`elevation.${side}`)} · {t('elevation.axis')} {Math.round(length)} mm
@@ -314,6 +322,20 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
         >
           <g stroke="#415970" fill="#e2ebf0">
             <rect width={width} height={height} />
+            {bands && (
+              <g data-testid="wall-bands" stroke="none" fillOpacity={0.28} pointerEvents="none">
+                {installationBands(project, wall.id, profile, length, h).map((b, i) => (
+                  <rect
+                    key={i}
+                    x={(reverse ? length - b.right : b.left) * scale}
+                    y={(h - b.top) * scale}
+                    width={(b.right - b.left) * scale}
+                    height={(b.top - b.bottom) * scale}
+                    fill={b.color}
+                  />
+                ))}
+              </g>
+            )}
             {openings.map((o) => (
               <rect
                 key={o.id}

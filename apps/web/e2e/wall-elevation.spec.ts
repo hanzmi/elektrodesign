@@ -11,6 +11,11 @@ test('řez oknem zůstane při otočení na stejném místě', async ({ page }) 
   await clickMm(page, 850, 50);
   await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
+  const bands = dialog.getByLabel('Instalační zóny');
+  await bands.check();
+  await expect(dialog.getByTestId('band-legend')).toContainText('ed. 3');
+  const strips = dialog.getByTestId('wall-bands').locator('rect');
+  const before = await strips.nth(2).getAttribute('x');
   const range = dialog.getByRole('slider');
   const horizontal = dialog.getByLabel('Hloubka vodorovného vedení (mm)');
   await horizontal.fill('32');
@@ -21,6 +26,9 @@ test('řez oknem zůstane při otočení na stejném místě', async ({ page }) 
   await expect(range).toHaveValue('2000');
   await dialog.getByText('Otočit pohled').click();
   await expect(range).toHaveValue('2100');
+  await expect(strips.nth(2)).not.toHaveAttribute('x', before!);
+  await bands.uncheck();
+  await expect(strips).toHaveCount(0);
   await expect(horizontal).toHaveValue('');
   await dialog.getByText('Otočit pohled').click();
   await expect(horizontal).toHaveValue('32');
