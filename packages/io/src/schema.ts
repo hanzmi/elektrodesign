@@ -513,6 +513,15 @@ export const projectSchema = z
         z
           .object({
             id,
+            attachment: z
+              .object({
+                assetId: z.string().regex(/^invoices\/[a-f0-9-]{36}\.pdf$/),
+                name: z
+                  .string()
+                  .max(255)
+                  .regex(/^[^/\\\p{Cc}]+\.pdf$/iu),
+              })
+              .optional(),
             supplier: z.string().trim().min(1).max(150),
             number: z.string().trim().min(1).max(80),
             date: z.iso.date(),

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { newProject, drawTwoRooms, drawPolyline, selectMode, clickMm } from './helpers';
 test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', async ({ page }) => {
@@ -124,4 +125,52 @@ test('faktura s částečnou úhradou zůstane v projektu a lze ji doplatit', as
   await d.getByText('Označit za uhrazenou').click();
   await expect(d.locator('.invoice-summary > div').nth(3)).toContainText('0,00');
   await expect(d.locator('.invoice-summary > div').nth(2)).toContainText('1 234,50');
+});
+
+test('PDF faktury přežije obnovení i přenos .edc a lze jej odebrat', async ({ page }) => {
+  await newProject(page);
+  const show = async () => {
+    await page.getByRole('button', { name: 'Celkový soupis' }).click();
+    await page.getByRole('button', { name: 'Faktury', exact: true }).click();
+  };
+  const pdf = await page.pdf();
+  await show();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Test');
+  await d.getByLabel('Číslo faktury').fill('PDF-01');
+  await d.getByLabel('Částka (Kč)').fill('2800');
+  const file = d.getByLabel(/Příloha PDF/);
+  const input = { name: 'faktura.pdf', mimeType: 'application/pdf' };
+  await file.setInputFiles({ ...input, buffer: Buffer.from('chyba') });
+  await expect(d.getByRole('alert')).toBeVisible();
+  await file.setInputFiles({ ...input, buffer: pdf });
+  await expect(d.getByText('Odebrat přílohu')).toBeVisible();
+  await d.getByText('Uložit fakturu').click();
+  await d.getByText('Zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await show();
+  await expect(d.getByText('Stáhnout PDF')).toBeVisible();
+  await d.getByText('Označit za uhrazenou').click();
+  await d.getByText('Zavřít').click();
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Uložit .edc' }).click();
+  const buffer = await readFile((await (await saved).path())!);
+  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await expect(page.getByTestId('save-state')).not.toHaveText('Ukládám…');
+  await page
+    .getByTestId('open-input')
+    .setInputFiles({ name: 'doklady.edc', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await show();
+  const download = page.waitForEvent('download');
+  await d.getByText('Stáhnout PDF').click();
+  const result = await download;
+  expect(result.suggestedFilename()).toBe(input.name);
+  expect((await readFile((await result.path())!)).equals(pdf)).toBe(true);
+  await d.getByText('Upravit').click();
+  await d.getByText('Odebrat přílohu').click();
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.getByText('Stáhnout PDF')).toHaveCount(0);
 });

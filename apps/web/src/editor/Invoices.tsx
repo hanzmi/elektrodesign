@@ -1,5 +1,6 @@
 import { type Invoice, saveInvoice, deleteInvoice } from '@ed/core';
-import { useState } from 'react';
+import { downloadBytes } from '../file';
+import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { keyPadInput } from './keyPadInput';
@@ -18,11 +19,19 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
   const invoices = useProjectStore((s) => s.project.invoices) ?? [];
   const [editing, edit] = useState<Invoice | 'new' | null>(null);
   const [error, setError] = useState('');
+  const assets = useProjectStore((s) => s.assets);
+  const addAsset = useProjectStore((s) => s.addAsset);
+  const [attachment, setAttachment] = useState<Invoice['attachment']>();
+  const [reading, setReading] = useState(false);
+  const pending = useRef<Uint8Array | null>(null);
+
   const current = editing === 'new' ? null : editing;
   const billed = invoices.reduce((s, v) => s + v.amount, 0);
   const paid = invoices.reduce((s, v) => s + v.paid, 0);
   const balance = plan - billed;
   function open(item: typeof editing) {
+    pending.current = null;
+    setAttachment(item && item !== 'new' ? item.attachment : undefined);
     edit(item);
     setError('');
   }
@@ -55,6 +64,7 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
           key={current?.id ?? 'new'}
           onSubmit={(e) => {
             e.preventDefault();
+            if (reading) return;
             const data = new FormData(e.currentTarget);
             const read = (k: string) => String(data.get(k) ?? '').trim();
             const supplier = read('supplier'),
@@ -85,9 +95,11 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
               setError('duplicate');
               return;
             }
+            if (attachment && pending.current) addAsset(attachment.assetId, pending.current);
             dispatch(
               saveInvoice({
                 ...(current ? { id: current.id } : {}),
+                ...(attachment ? { attachment } : {}),
                 supplier,
                 number,
                 date,
@@ -131,12 +143,74 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
               />
             </label>
           ))}
+          <div className="invoice-file">
+            <label>
+              {t('invoice.pdf')}
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                disabled={reading}
+                onChange={async (e) => {
+                  const file = e.currentTarget.files?.[0];
+                  if (!file) return;
+                  e.currentTarget.value = '';
+                  setError('');
+                  if (file.size > 10 * 1024 * 1024) {
+                    setError('large');
+                    return;
+                  }
+                  if (!/^[^/\\\p{Cc}]+\.pdf$/iu.test(file.name) || file.name.length > 255) {
+                    setError('badPdf');
+                    return;
+                  }
+                  setReading(true);
+                  try {
+                    const bytes = new Uint8Array(await file.arrayBuffer());
+                    const decoder = new TextDecoder();
+                    if (
+                      !decoder.decode(bytes.subarray(0, 5)).startsWith('%PDF-') ||
+                      !decoder.decode(bytes.slice(-2048)).includes('%%EOF')
+                    ) {
+                      setError('badPdf');
+                      return;
+                    }
+                    pending.current = bytes;
+                    setAttachment({
+                      name: file.name,
+                      assetId: 'invoices/' + crypto.randomUUID() + '.pdf',
+                    });
+                  } catch {
+                    setError('badPdf');
+                  } finally {
+                    setReading(false);
+                  }
+                }}
+              />
+            </label>
+            {attachment && (
+              <p>
+                {attachment.name}{' '}
+                <button
+                  type="button"
+                  disabled={reading}
+                  onClick={() => {
+                    pending.current = null;
+                    setAttachment(undefined);
+                    setError('');
+                  }}
+                >
+                  {t('invoice.detach')}
+                </button>
+              </p>
+            )}
+            <small>{t('invoice.privacy')}</small>
+          </div>
           {error && <strong role="alert">{t('invoice.' + error)}</strong>}
           <div>
-            <button className="add-invoice" type="submit">
+            <button className="add-invoice" type="submit" disabled={reading}>
               {t('invoice.save')}
             </button>{' '}
-            <button type="button" onClick={() => open(null)}>
+            <button type="button" disabled={reading} onClick={() => open(null)}>
               {t('invoice.cancel')}
             </button>
           </div>
@@ -163,7 +237,32 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                   <tr key={i.id}>
                     <td>{i.date.split('-').reverse().join('.')}</td>
                     <td>{i.supplier}</td>
-                    <td>{i.number}</td>
+                    <td>
+                      <span>{i.number}</span>
+                      {i.attachment && (
+                        <div>
+                          {assets[i.attachment.assetId] ? (
+                            <button
+                              type="button"
+                              title={i.attachment.name}
+                              onClick={() => {
+                                const file = i.attachment;
+                                if (file && assets[file.assetId])
+                                  downloadBytes(
+                                    assets[file.assetId]!,
+                                    file.name,
+                                    'application/pdf',
+                                  );
+                              }}
+                            >
+                              {t('invoice.download')}
+                            </button>
+                          ) : (
+                            <small role="alert">{t('invoice.missing')}</small>
+                          )}
+                        </div>
+                      )}
+                    </td>
                     <td>{money(i.amount)}</td>
                     <td>{money(i.paid)}</td>
                     <td>{money(i.amount - i.paid)}</td>

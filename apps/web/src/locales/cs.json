@@ -51,6 +51,13 @@
     "scope": "Bez středního pásu a výjimek. Neověřuje shodu s ed. 4."
   },
   "invoice": {
+    "pdf": "Příloha PDF (do 10 MB)",
+    "privacy": "Jedna příloha na fakturu. Výběrem jiného PDF původní nahradíte po uložení. Soubor projektu .edc obsahuje také přiložené faktury.",
+    "detach": "Odebrat přílohu",
+    "badPdf": "PDF se nepodařilo načíst. Zkontrolujte formát souboru.",
+    "large": "Vyberte PDF do 10 MB.",
+    "download": "Stáhnout PDF",
+    "missing": "Příloha v projektu chybí.",
     "plan": "Plán podle rozpočtu",
     "billed": "Fakturováno",
     "paid": "Zaplaceno",
