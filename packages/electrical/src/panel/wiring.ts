@@ -38,8 +38,10 @@ export interface TerminalGroup {
   /** Popisek skupiny: `FA01`, při více kabelech z vývodu `FA01.1`, `FA01.2`. */
   label: string;
   cable: string | null;
-  /** Svorky v pořadí L/L1–L3, N, další žíly, PE. */
+  /** Svorky v pořadí L/L1–L3, N, další žíly, PE; u žaluzie BK, BN, N, PE. */
   conductors: string[];
+  /** N a PE kabelu mají vlastní řadové svorky (žaluzie), jinak končí přímo na můstcích. */
+  ownNPe: boolean;
   /** Zvolený druh svorky – viz `terminalBlock`. */
   block: TerminalBlockKind;
   /**
@@ -65,6 +67,10 @@ export interface NBar {
  * N a PE na můstky.
  */
 export type TerminalBlockKind = 'lnpe' | 'feedThrough';
+
+/** Žíly skupiny, které mají vlastní řadovou svorku (ostatní končí na můstcích N a PE). */
+export const terminalConductors = (g: Pick<TerminalGroup, 'conductors' | 'ownNPe'>): string[] =>
+  g.ownNPe ? g.conductors : g.conductors.filter((c) => c !== 'N' && c !== 'PE');
 
 /** Největší průřez žíly patrové svorky L/N/PE (AITB 2,5: 4 mm² dle údaje výrobce). */
 export const LNPE_MAX_MM2 = 4;
@@ -98,6 +104,18 @@ export function cableConductors(cableType: string | null, threePhase: boolean): 
   for (let i = 1; i < rest; i++) out.push(String(i));
   if (pe) out.push('PE');
   return out;
+}
+
+/**
+ * Žíly kabelu od žaluziového kanálu k motoru: černá a hnědá = dva spínané směry, modrá N,
+ * zelenožlutá PE (kódy barev dle ČSN EN 60445). Který směr je nahoru, určuje až motor.
+ * Kabel s jiným počtem žil než J se 4 a více žilami → null (použije se obecné pravidlo).
+ */
+export function blindConductors(cableType: string | null): string[] | null {
+  const m = cableType?.match(/-([JO])\s*(\d+)\s*[×x]/i);
+  if (m && (m[1]!.toUpperCase() !== 'J' || Number(m[2]) < 4)) return null;
+  const spare = m ? Number(m[2]) - 4 : 0;
+  return ['BK', 'BN', 'N', ...Array.from({ length: spare }, (_, i) => String(i + 1)), 'PE'];
 }
 
 export interface PanelWiring {
@@ -202,14 +220,21 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
       const feeders = r.feederCables.length ? r.feederCables : [null];
       const short = r.circuit.split('/').pop() ?? r.circuit;
       return feeders
-        .map((cable, i) => ({
-          panelDeviceId: r.panelDeviceId,
-          channel: r.channel,
-          circuit: r.circuit,
-          label: feeders.length > 1 ? `${short}.${i + 1}` : short,
-          cable,
-          conductors: cableConductors(cable, threePhase),
-        }))
+        .map((cable, i) => {
+          const blind =
+            pd?.kind === 'knxActuator' && (pd.channelType === 'blind' || r.feederBlinds[i] === true)
+              ? blindConductors(cable)
+              : null;
+          return {
+            panelDeviceId: r.panelDeviceId,
+            channel: r.channel,
+            circuit: r.circuit,
+            label: feeders.length > 1 ? `${short}.${i + 1}` : short,
+            cable,
+            conductors: blind ?? cableConductors(cable, threePhase),
+            ownNPe: blind !== null,
+          };
+        })
         .map((g) => ({
           ...g,
           block: terminalBlock(g.conductors, g.cable),
@@ -249,7 +274,7 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   const blocks = { lnpe: 0, feedThrough: 0 };
   for (const g of terminals) {
     if (g.block === 'lnpe') blocks.lnpe += 1;
-    else blocks.feedThrough += g.conductors.filter((c) => c !== 'N' && c !== 'PE').length;
+    else blocks.feedThrough += terminalConductors(g).length;
   }
   return {
     incoming,

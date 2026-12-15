@@ -30,4 +30,12 @@ export const WIRE_COLOR: Record<Scene3dWireKind, string> = {
 
 /** Barva svorky podle vodiče: N modrá, PE zelená, ostatní šedá. */
 export const terminalColor = (c: string) =>
-  c === 'N' ? '#3b82f6' : c === 'PE' || c === 'PEN' ? '#84cc16' : '#9ca3af';
+  c === 'BK'
+    ? '#1f2937'
+    : c === 'BN'
+      ? '#8b4513'
+      : c === 'N'
+        ? '#3b82f6'
+        : c === 'PE' || c === 'PEN'
+          ? '#84cc16'
+          : '#9ca3af';

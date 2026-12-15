@@ -317,6 +317,13 @@ test('KNX aktor: druh a počet kanálů i změna na binární vstup přímo v po
   await page.getByTestId('view-panel').click();
   await ak.click();
   await expect(detail.getByTestId('pd-unsuitable')).toHaveCount(0);
+  // kabel k žaluzii: svorka pro každou žílu – černá, hnědá, modrá (N), zelenožlutá (PE)
+  const blind = page.locator('[data-testid="panel-terminal-group"][data-label="AK1.A"]');
+  await expect(blind).toHaveAttribute('data-conductors', 'BK,BN,N,PE');
+  await expect(blind.locator('rect.pf-term')).toHaveCount(4);
+  await expect(blind.locator('path.pf-out-wire')).toHaveCount(2);
+  if (process.env['TERM_SHOT'])
+    await page.getByTestId('panel-front').screenshot({ path: process.env['TERM_SHOT'] });
   await detail.getByTestId('pd-channel-type').selectOption({ label: 'stmívací' });
   await expect(detail.getByTestId('pd-unsuitable')).toContainText('1 připojený prvek');
   await detail.getByTestId('pd-channel-type').selectOption({ label: 'žaluziový' });

@@ -18,6 +18,7 @@ import {
   updateEnclosure,
   updatePanelDevice,
   type PanelWiring,
+  terminalConductors,
   type TerminalGroup,
   panelWiring,
 } from '@ed/electrical';
@@ -367,10 +368,19 @@ function frontGeometry(wiring: boolean, bandH: number) {
     : { padX: PAD, padT: PAD, top: 10, rowH: ROW_H, devH: ROW_H - 20 };
 }
 
-/** Šířka svorky a výška řady svorkovnice vývodů. */
-const TERM_W = 22;
-const TERM_ROW_H = 78;
-const TERM_GAP = 10;
+/** Svorka v měřítku lišty (12 px ≈ 6 mm, modul 36 px = 17,5 mm) a výška řady svorkovnice. */
+const TERM_W = 12;
+const TERM_H = 28;
+/** Horní hrana svorky pod popiskem a její spodní hrana (odtud vedou vodiče) v řadě. */
+const TERM_TOP = 14;
+const TERM_BOTTOM = TERM_TOP + TERM_H;
+const TERM_ROW_H = 66;
+const TERM_GAP = 8;
+const BRIDGE_W = 34;
+/** Patra N a PE patrové svorky L/N/PE vedle fázové části. */
+const LNPE_TIERS = 9;
+/** Šířka znaku popisku skupiny (písmo 9 px). */
+const LABEL_CH = 5.4;
 /** Zástupné id přívodních svorek ve svorkovnici. */
 const INCOMING = '__incoming__' as Id;
 /** Sítě, které umí kreslení přívodu hlavního rozvaděče (panelWiring). */
@@ -383,27 +393,27 @@ const isBridge = (id: Id) => id.startsWith('__bridge_') || id === BRIDGE_MET;
 
 /**
  * Svorky skupiny, které se kreslí: u vývodů jen fázové a další žíly – N a PE končí na společných
- * můstcích, kde se ukazuje jen počet připojených vodičů.
+ * můstcích, kde se ukazuje jen počet připojených vodičů (žaluzie mají svorky pro všechny žíly).
  */
 const shownConductors = (g: TerminalGroup) =>
-  g.panelDeviceId === INCOMING || isBridge(g.panelDeviceId)
-    ? g.conductors
-    : g.conductors.filter((c) => c !== 'N' && c !== 'PE');
+  g.panelDeviceId === INCOMING || isBridge(g.panelDeviceId) ? g.conductors : terminalConductors(g);
 
 /** Rozmístění skupin svorek do řad svorkovnice (zalomí se podle šířky skříně). */
 function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number) {
-  const out: { g: TerminalGroup; x: number; row: number; w: number }[] = [];
+  // w = šířka skupiny i s popiskem, x a tw = poloha a šířka samotných svorek
+  const out: { g: TerminalGroup; x: number; row: number; w: number; tw: number }[] = [];
   let x = 0;
   let row = 0;
   for (const g of groups) {
-    const w = isBridge(g.panelDeviceId)
-      ? TERM_W * 2
-      : Math.max(shownConductors(g).length * TERM_W, 30);
+    const tw = isBridge(g.panelDeviceId)
+      ? BRIDGE_W
+      : shownConductors(g).length * TERM_W + (g.block === 'lnpe' ? LNPE_TIERS : 0);
+    const w = Math.max(tw, Math.ceil(g.label.length * LABEL_CH));
     if (x > 0 && x + w > maxWidth) {
       row += 1;
       x = 0;
     }
-    out.push({ g, x: left + x, row, w });
+    out.push({ g, x: left + x + (w - tw) / 2, row, w, tw });
     x += w + TERM_GAP;
   }
   return { items: out, rows: groups.length ? row + 1 : 0 };
@@ -415,11 +425,11 @@ const TERM_CLASS = (c: string) =>
     ? 'n'
     : c === 'PE' || c === 'PEN' || c === 'MET'
       ? 'pe'
-      : c === 'L2'
+      : c === 'L2' || c === 'BK'
         ? 'l2'
         : c === 'L3'
           ? 'l3'
-          : /^L/.test(c)
+          : /^L/.test(c) || c === 'BN'
             ? 'l1'
             : 'x';
 
@@ -451,6 +461,7 @@ function Front(props: {
         conductors: props.wiring.incoming.conductors,
         block: 'feedThrough',
         nBar: 'main',
+        ownNPe: true,
       }
     : null;
   const terms =
@@ -468,6 +479,7 @@ function Front(props: {
               conductors: ['PE'],
               block: 'feedThrough',
               nBar: 'main',
+              ownNPe: true,
             },
             ...props.wiring.nBars.map((b): TerminalGroup => ({
               panelDeviceId: nBridgeId(b.id),
@@ -478,6 +490,7 @@ function Front(props: {
               conductors: ['N'],
               block: 'feedThrough',
               nBar: 'main',
+              ownNPe: true,
             })),
             ...(props.wiring.incoming.met
               ? [
@@ -490,6 +503,7 @@ function Front(props: {
                     conductors: ['MET'],
                     block: 'feedThrough' as const,
                     nBar: 'main' as const,
+                    ownNPe: true,
                   },
                 ]
               : []),
@@ -547,7 +561,7 @@ function Front(props: {
       const k = to.phases?.length === 1 ? inc.g.conductors.indexOf(to.phases[0]!) : -1;
       const xIn =
         k >= 0 ? inc.x + k * TERM_W + (TERM_W - 2) / 2 : inc.x + (phases * TERM_W) / 2 - 1;
-      const yIn = 24 + inc.row * TERM_ROW_H + 54;
+      const yIn = 24 + inc.row * TERM_ROW_H + TERM_BOTTOM;
       const band = 24 + terms.rows * TERM_ROW_H + 20 + (lane % 4) * 3;
       return to.slot!.row === 0 && !tp.bottom && drag?.id !== to.id
         ? `M${xIn} ${yIn} V${band} H${tp.x} V${tp.y}`
@@ -739,7 +753,7 @@ function Front(props: {
                 key={`rail-${r}`}
                 data-testid="panel-terminal-rail"
                 x={g.padX - 6}
-                y={24 + r * TERM_ROW_H + 14 + 20 - 9}
+                y={24 + r * TERM_ROW_H + TERM_TOP + TERM_H / 2 - 9}
                 width={props.perRow * MOD + 12}
                 height={18}
                 className="pf-rail"
@@ -770,7 +784,7 @@ function Front(props: {
                 })}
               </tspan>
             </text>
-            {terms.items.map(({ g: tg, x, row, w }, k) => {
+            {terms.items.map(({ g: tg, x, row, tw }, k) => {
               const ty = 24 + row * TERM_ROW_H;
               if (isBridge(tg.panelDeviceId)) {
                 const c = tg.conductors[0]!;
@@ -790,18 +804,22 @@ function Front(props: {
                     data-count={n ?? undefined}
                     className="pf-term-group incoming"
                   >
-                    <text x={x + w / 2} y={ty + 11} className="pf-term-label">
+                    <text x={x + tw / 2} y={ty + 11} className="pf-term-label">
                       {tg.label}
                     </text>
                     <rect
                       x={x}
-                      y={ty + 14}
-                      width={w - 2}
-                      height={40}
+                      y={ty + TERM_TOP}
+                      width={tw - 2}
+                      height={TERM_H}
                       rx={3}
                       className={`pf-term pf-bridge ${TERM_CLASS(c)}`}
                     />
-                    <text x={x + (w - 2) / 2} y={ty + 39} className="pf-bridge-count">
+                    <text
+                      x={x + (tw - 2) / 2}
+                      y={ty + TERM_TOP + TERM_H / 2 + 4}
+                      className="pf-bridge-count"
+                    >
                       {n ?? 'MET'}
                     </text>
                     <title>
@@ -815,18 +833,22 @@ function Front(props: {
               const dev = byId.get(tg.panelDeviceId);
               const active = props.selected === tg.panelDeviceId;
               // vodič od horní svorky přístroje k L svorce skupiny
-              let wire: string | null = null;
-              if (dev?.slot) {
+              // (žaluzie má dva spínané směry, tedy dva vodiče)
+              const wires: { d: string; core: string }[] = [];
+              const cores = tg.conductors.filter((c) => c === 'BK' || c === 'BN');
+              for (const [j, core] of (cores.length ? cores : ['L']).entries()) {
+                if (!dev?.slot) break;
                 const d = pos(dev);
-                const xd = d.x + (width(dev) * MOD) / 2 + 4;
+                const xd = d.x + (width(dev) * MOD) / 2 + 4 + j * 4;
                 const laneY = d.y - 20 - (k % 4) * 4;
-                const bandBottom = 24 + terms.rows * TERM_ROW_H + 4 + (k % 5) * 3;
-                const xt = x + TERM_W / 2;
-                const yt = ty + 54;
-                wire =
+                const bandBottom = 24 + terms.rows * TERM_ROW_H + 4 + (k % 5) * 3 + j * 1.5;
+                const xt = x + j * TERM_W + (TERM_W - 2) / 2;
+                const yt = ty + TERM_BOTTOM;
+                const path =
                   dev.slot.row === 0 && drag?.id !== dev.id
                     ? `M${xd} ${d.y} V${bandBottom} H${xt} V${yt}`
                     : `M${xd} ${d.y} V${laneY} H${W - 14 - (k % 4) * 5} V${bandBottom} H${xt} V${yt}`;
+                wires.push({ d: path, core });
               }
               return (
                 <g
@@ -839,52 +861,60 @@ function Front(props: {
                   className={`pf-term-group ${active ? 'active' : ''} ${tg.panelDeviceId === INCOMING ? 'incoming' : ''}`}
                   onClick={() => props.onSelect(tg.panelDeviceId)}
                 >
-                  {wire && <path d={wire} className="pf-out-wire" />}
-                  <text x={x + w / 2} y={ty + 11} className="pf-term-label">
+                  {wires.map((q) => (
+                    <path key={q.core} d={q.d} className={`pf-out-wire ${q.core.toLowerCase()}`} />
+                  ))}
+                  <text x={x + tw / 2} y={ty + 11} className="pf-term-label">
                     {tg.label}
                   </text>
                   {tg.block === 'lnpe' && (
                     <g data-testid="panel-lnpe">
                       <rect
                         x={x - 2}
-                        y={ty + 12}
-                        width={w + 2}
-                        height={44}
+                        y={ty + TERM_TOP - 2}
+                        width={tw + 2}
+                        height={TERM_H + 4}
                         rx={3}
                         className="pf-lnpe"
                       />
                       <rect
                         x={x + TERM_W - 1}
-                        y={ty + 16}
+                        y={ty + TERM_TOP + 2}
                         width={4}
-                        height={36}
+                        height={TERM_H - 4}
                         className="pf-lnpe-tier n"
                       />
                       <rect
                         x={x + TERM_W + 3}
-                        y={ty + 16}
+                        y={ty + TERM_TOP + 2}
                         width={4}
-                        height={36}
+                        height={TERM_H - 4}
                         className="pf-lnpe-tier pe"
                       />
                     </g>
                   )}
                   {shownConductors(tg).map((c, i) => (
-                    <g key={i} transform={`translate(${x + i * TERM_W} ${ty + 14})`}>
+                    <g key={i} transform={`translate(${x + i * TERM_W} ${ty + TERM_TOP})`}>
                       <rect
                         width={TERM_W - 2}
-                        height={40}
-                        rx={2}
+                        height={TERM_H}
+                        rx={1.5}
+                        data-core={c}
                         className={`pf-term ${TERM_CLASS(c)}`}
                       />
                       {c === 'PEN' && (
                         <>
-                          <rect width={TERM_W - 2} height={5} className="pf-pen-end" />
-                          <rect y={35} width={TERM_W - 2} height={5} className="pf-pen-end" />
+                          <rect width={TERM_W - 2} height={4} className="pf-pen-end" />
+                          <rect
+                            y={TERM_H - 4}
+                            width={TERM_W - 2}
+                            height={4}
+                            className="pf-pen-end"
+                          />
                         </>
                       )}
-                      <circle cx={(TERM_W - 2) / 2} cy={9} r={4} className="pf-term-screw" />
-                      <text x={(TERM_W - 2) / 2} y={32} className="pf-term-c">
+                      <circle cx={(TERM_W - 2) / 2} cy={7} r={2.5} className="pf-term-screw" />
+                      <text x={(TERM_W - 2) / 2} y={21} className="pf-term-c">
                         {c}
                       </text>
                     </g>
@@ -893,7 +923,9 @@ function Front(props: {
                     {[
                       tg.circuit,
                       tg.cable ?? t('panelView.cableUnknown'),
-                      tg.conductors.join(', '),
+                      tg.conductors
+                        .map((c) => (c === 'BK' || c === 'BN' ? t(`panelView.core.${c}`) : c))
+                        .join(', '),
                     ].join('\n')}
                   </title>
                 </g>
@@ -908,8 +940,8 @@ function Front(props: {
               const bpe = at(BRIDGE_PE);
               const met = at(BRIDGE_MET);
               if (!inc || !bn || !bpe) return null;
-              const yb = (row: number) => 24 + row * TERM_ROW_H + 54;
-              const cx = (it: { x: number; w: number }) => it.x + (it.w - 2) / 2;
+              const yb = (row: number) => 24 + row * TERM_ROW_H + TERM_BOTTOM;
+              const cx = (it: { x: number; tw: number }) => it.x + (it.tw - 2) / 2;
               const xc = (c: string) => {
                 const k = inc.g.conductors.indexOf(c);
                 return k < 0 ? null : inc.x + k * TERM_W + (TERM_W - 2) / 2;

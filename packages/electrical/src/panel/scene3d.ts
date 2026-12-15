@@ -24,7 +24,7 @@ export const ILLUSTRATIVE_3D = {
   frontClearanceMm: 30,
   wallMm: 2,
   /** Svorka na liště svorkovnice (šířka × výška × hloubka). */
-  terminalWidthMm: 8,
+  terminalWidthMm: 6,
   terminalHeightMm: 45,
   terminalDepthMm: 45,
   /** Rozestup souběžných vodičů v kanálu a odstup okrajových kanálů od pole lišt. */

@@ -1144,6 +1144,7 @@
     "fileName": "Rozvaděč {{label}} 3D"
   },
   "panelView": {
+    "core": { "BK": "černá (směr 1)", "BN": "hnědá (směr 2)" },
     "none": "V projektu zatím není rozvaděč. Vložte z katalogu prvek Rozvaděč a ve vlastnostech ho vytvořte.",
     "panel": "Rozvaděč",
     "layout": "Rozložit automaticky",
