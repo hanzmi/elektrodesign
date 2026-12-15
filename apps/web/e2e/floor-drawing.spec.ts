@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, ribbonTab, selectMode } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  ribbonTab,
+  selectMode,
+  openConnect,
+} from './helpers';
 
 test.describe('výkres podlaží v měřítku (M8b)', () => {
   test('náhled, měřítko, export SVG a PDF podlaží a všech podlaží', async ({ page }) => {
@@ -27,6 +35,7 @@ test.describe('výkres podlaží v měřítku (M8b)', () => {
     await clickMm(page, 3200, 50);
     await page.getByTestId('panel-add-breaker').click();
     await clickMm(page, 600, 150);
+    await openConnect(page);
     await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
     await page.getByTestId('connect-save').click();
     await expect(page.getByTestId('link-status')).toContainText('RP/FA01.1');

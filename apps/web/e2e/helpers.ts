@@ -94,14 +94,13 @@ const TOOL_TABS: Record<string, string> = {
 /** Otevře/zavře panel návrhu zapojení (tlačítko je na záložce Elektro). */
 export async function toggleProposal(page: Page): Promise<void> {
   await ribbonTab(page, 'Elektro');
-  // tlačítko je v podmenu Trasy: dočasně zapnout Trasu a pak zase vybírat
-  if ((await page.getByTestId('proposal-open').count()) === 0) {
-    await useTool(page, 'Trasa');
-    await page.getByTestId('proposal-open').click();
-    await selectMode(page);
-  } else {
-    await page.getByTestId('proposal-open').click();
-  }
+  await page.getByTestId('proposal-open').click();
+}
+
+/** Otevře okno Připojit k vybraného prvku (výběr sám ho neotevírá). */
+export async function openConnect(page: Page): Promise<void> {
+  await page.getByTestId('device-connect').click();
+  await expect(page.getByTestId('connect-popover')).toBeVisible();
 }
 
 export async function useTool(page: Page, name: string): Promise<void> {

@@ -547,6 +547,12 @@
     "failed": "Pohled se nepodařilo zobrazit. Pokud problém trvá, uložte projekt a obnovte stránku.",
     "returnToPlan": "Zpět na půdorys"
   },
+  "zoom": {
+    "title": "Zobrazení výkresu",
+    "in": "Přiblížit",
+    "out": "Oddálit",
+    "fit": "Zobrazit vše"
+  },
   "ribbon": {
     "commands": "Příkazy projektu",
     "home": "Domů",

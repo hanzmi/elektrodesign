@@ -240,7 +240,9 @@ test('nabídka elektroprvku vloží stejný typ jednou a smaže cílový prvek',
   await expect(stats(page)).toContainText('Prvky: 2');
   await clickMm(page, 2400, 200);
   const bar = page.getByTestId('device-toolbar');
+  await bar.getByRole('button', { name: 'Připojit k' }).click();
   await bar.getByRole('button', { name: 'Skrýt připojení' }).click();
+  await expect(page.getByTestId('connect-popover')).toHaveCount(0);
   await bar.getByRole('button', { name: 'Smazat' }).click();
   await expect(stats(page)).toContainText('Prvky: 1');
   await page.keyboard.press('Control+z');

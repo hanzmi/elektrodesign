@@ -1,6 +1,7 @@
+import { ZoomFitRegular, ZoomInRegular, ZoomOutRegular } from '@fluentui/react-icons';
 import { createPortal } from 'react-dom';
 import { disciplineOf } from '@ed/lowvoltage';
-import { deviceBoxes, roomLabelAt } from './label-layout';
+import { deviceBoxes, labelRows, roomLabelAt } from './label-layout';
 import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
 import { SocketDimensions } from './SocketDimensions';
@@ -172,6 +173,9 @@ interface DraftPoint {
 export interface PickState {
   points: Point[];
 }
+
+/** Krok zoomu tlačítkem a klávesou. */
+const ZOOM_STEP = 1.25;
 
 export function Editor(props: {
   legendHost: HTMLDivElement | null;
@@ -356,9 +360,13 @@ export function Editor(props: {
   const fitRequest = useProjectStore((s) => s.fitRequest);
   useEffect(() => {
     if (!fitRequest || !floorId) return;
-    const pts = Object.values(useProjectStore.getState().project.wallNodes)
-      .filter((n) => n.floorId === floorId)
-      .map((n) => localToWorld(n, placement));
+    // i prvky mimo stěny (zahrada, fasáda)
+    const pts = [
+      ...Object.values(useProjectStore.getState().project.wallNodes).filter(
+        (n) => n.floorId === floorId,
+      ),
+      ...deviceViews.map((v) => v.pose),
+    ].map((p) => localToWorld(p, placement));
     setView(fitView(pts, props.width, props.height));
     // jen na novou žádost, ne při každé změně plátna
   }, [fitRequest]);
@@ -1315,6 +1323,11 @@ export function Editor(props: {
         e.altKey
       )
         return;
+      if (isPlanShortcutTarget(e)) {
+        if (e.key === '+') return zoomBy(ZOOM_STEP);
+        if (e.key === '-') return zoomBy(1 / ZOOM_STEP);
+        if (e.key.toLowerCase() === 'f') return useProjectStore.getState().requestFit();
+      }
       if (e.key === 'Enter' && isPlanShortcutTarget(e)) {
         if (tool === 'wall') finishWalls(false);
         if (tool === 'room') finishRoom();
@@ -1644,6 +1657,11 @@ export function Editor(props: {
         return;
     }
   };
+
+  /** Zoom tlačítkem nebo klávesou kolem středu plátna. */
+  function zoomBy(factor: number) {
+    setView((v) => zoomAt(v, { x: props.width / 2, y: props.height / 2 }, factor));
+  }
 
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
@@ -3120,6 +3138,13 @@ export function Editor(props: {
             run: deviceCommand,
           }}
           menu={deviceMenu}
+          clearance={Math.max(
+            22,
+            ...selectedViews.map((v) => {
+              const { circuit } = labelRows(v, px);
+              return (circuit.y + circuit.fontSize) * view.scale;
+            }),
+          )}
           close={() => setDeviceMenu(null)}
           points={selectedViews.map((v) => {
             const world = localToWorld(v.pose, placement);
@@ -3269,6 +3294,35 @@ export function Editor(props: {
               })}
         </div>
       )}
+      <div
+        className="zoom-tools"
+        role="group"
+        aria-label={t('zoom.title')}
+        data-testid="zoom-tools"
+      >
+        {(
+          [
+            ['in', '+', <ZoomInRegular key="i" />, () => zoomBy(ZOOM_STEP)],
+            ['out', '-', <ZoomOutRegular key="i" />, () => zoomBy(1 / ZOOM_STEP)],
+            ['fit', 'F', <ZoomFitRegular key="i" />, () => useProjectStore.getState().requestFit()],
+          ] as const
+        ).map(([key, shortcut, icon, run]) => (
+          <button
+            key={key}
+            type="button"
+            title={`${t(`zoom.${key}`)} (${shortcut})`}
+            aria-label={t(`zoom.${key}`)}
+            aria-keyshortcuts={shortcut === '+' ? 'Plus' : shortcut}
+            data-testid={`zoom-${key}`}
+            onClick={() => {
+              run();
+              rootRef.current?.focus({ preventScroll: true });
+            }}
+          >
+            {icon}
+          </button>
+        ))}
+      </div>
       <div className="editor-bottom">
         {canNudge && (
           <div

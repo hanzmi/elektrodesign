@@ -47,7 +47,7 @@ test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi
   await page.getByTestId('view-plan').click();
 
   // jedna ze zásuvek je propojená v rámečku s druhou a připojení platí pro celý rámeček
-  const bridged = page.getByTestId('link-bridged');
+  const bridged = page.getByTestId('link-status-bridged');
   await clickMm(page, 1215, 150);
   if (!(await bridged.isVisible())) await clickMm(page, 1285, 150);
   await expect(bridged).toContainText('Rámeček se připojuje jednou');
