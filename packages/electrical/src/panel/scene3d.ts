@@ -1,7 +1,7 @@
 import type { Id, LinePhase, PanelDeviceKind, Project } from '@ed/core';
 import { previewPanelLayout } from './commands';
 import { defaultModules } from './layout';
-import type { PanelWiring } from './wiring';
+import { type PanelWiring, terminalBodies } from './wiring';
 
 /** Šířka jednoho modulu (TE) na DIN liště, mm – stejná jako v čelním pohledu a modelu. */
 export const MODULE_MM = 17.5;
@@ -24,7 +24,7 @@ export const ILLUSTRATIVE_3D = {
   frontClearanceMm: 30,
   wallMm: 2,
   /** Svorka na liště svorkovnice (šířka × výška × hloubka). */
-  terminalWidthMm: 6,
+  terminalWidthMm: 5,
   terminalHeightMm: 45,
   terminalDepthMm: 45,
   /** Rozestup souběžných vodičů v kanálu a odstup okrajových kanálů od pole lišt. */
@@ -135,7 +135,8 @@ export interface PanelScene3d {
 interface TermGroupIn {
   group: string;
   deviceId: Id | null;
-  conductors: string[];
+  /** Svorky zleva doprava, v každé žíly pater odshora. */
+  bodies: string[][];
 }
 
 /** Rozložení skupin svorek do řad podle šířky pole; vrací polohy v mm od levého okraje pole. */
@@ -145,7 +146,7 @@ function wrapTerminals(groups: TermGroupIn[], fieldW: number) {
   let row = 0;
   let x = 0;
   for (const g of groups) {
-    const w = g.conductors.length * C.terminalWidthMm;
+    const w = g.bodies.length * C.terminalWidthMm;
     if (x > 0 && x + w > fieldW) {
       row++;
       x = 0;
@@ -177,13 +178,13 @@ export function panelScene(
   const fieldW = perRow * MODULE_MM;
   const groups: TermGroupIn[] = wiring
     ? [
-        { group: 'incoming', deviceId: null, conductors: wiring.incoming.conductors },
-        { group: 'PE', deviceId: null, conductors: ['PE'] },
-        ...wiring.nBars.map((b) => ({ group: b.label, deviceId: null, conductors: ['N'] })),
+        { group: 'incoming', deviceId: null, bodies: wiring.incoming.conductors.map((c) => [c]) },
+        { group: 'PE', deviceId: null, bodies: [['PE']] },
+        ...wiring.nBars.map((b) => ({ group: b.label, deviceId: null, bodies: [['N']] })),
         ...wiring.terminals.map((t) => ({
           group: t.label,
           deviceId: t.panelDeviceId,
-          conductors: t.conductors,
+          bodies: t.block === 'lnpe' ? terminalBodies(t) : t.conductors.map((c) => [c]),
         })),
       ]
     : [];
@@ -243,18 +244,21 @@ export function panelScene(
     });
   const terminals: Scene3dTerminal[] = wrapped.items.flatMap(({ g, row, x }) => {
     const tr = terminalRails[row]!;
-    return g.conductors.map((conductor, i) => ({
-      group: g.group,
-      deviceId: g.deviceId,
-      conductor,
-      row,
-      x: x0 + x + i * C.terminalWidthMm,
-      y: tr.y - C.terminalHeightMm / 2,
-      z: tr.z + tr.depth,
-      w: C.terminalWidthMm,
-      h: C.terminalHeightMm,
-      d: C.terminalDepthMm,
-    }));
+    return g.bodies.flatMap((tiers, i) => {
+      const h = C.terminalHeightMm / tiers.length;
+      return tiers.map((conductor, k) => ({
+        group: g.group,
+        deviceId: g.deviceId,
+        conductor,
+        row,
+        x: x0 + x + i * C.terminalWidthMm,
+        y: tr.y + C.terminalHeightMm / 2 - (k + 1) * h,
+        z: tr.z + tr.depth,
+        w: C.terminalWidthMm,
+        h,
+        d: C.terminalDepthMm,
+      }));
+    });
   });
   const { wires, busbars } = wiring
     ? routeWires(wiring, devices, rails, terminals, terminalRails)

@@ -202,8 +202,14 @@ test.describe('zapojení v čelním pohledu', () => {
 
     const group = page.locator('[data-testid="panel-terminal-group"][data-label="FA01"]');
     await expect(group).toHaveAttribute('data-conductors', 'L,N,PE');
-    // N a PE vývodů na společných můstcích, kreslí se jen počet
-    await expect(group.locator('rect.pf-term')).toHaveCount(1);
+    // patrová svorka: L, N a PE nad sebou, N a PE z ní vedou na přípojnice
+    await expect(group.locator('rect.pf-term')).toHaveCount(3);
+    for (const bar of ['PE', 'N FI01'])
+      await expect(page.locator(`[data-testid="panel-net"][data-bar="${bar}"]`)).toHaveAttribute(
+        'data-count',
+        '1',
+      );
+    await expect(page.locator('[data-testid="panel-net"][data-bar="N"]')).toHaveCount(0);
     // N obvodu pod chráničem na N svorkovnici chrániče, PE na společné PE přípojnici
     await expect(page.locator('[data-testid="panel-bridge"][data-label="N FI01"]')).toHaveAttribute(
       'data-count',
@@ -244,9 +250,7 @@ test.describe('zapojení v čelním pohledu', () => {
     await expect(page.getByTestId('panel-pen-split')).toHaveCount(1);
     // automatický výběr svorek: kabel L/N/PE → jedna patrová svorka
     await expect(group.getByTestId('panel-lnpe')).toHaveCount(1);
-    await expect(page.getByTestId('panel-terminal-blocks')).toContainText(
-      'L/N/PE (AITB 2,5): 1 ks',
-    );
+    await expect(page.getByTestId('panel-terminal-blocks')).toContainText('L/N/PE: 1 ks');
 
     // klik na svorky vybere jistič
     await group.locator('rect.pf-term').first().click();
@@ -269,6 +273,20 @@ test.describe('zapojení v čelním pohledu', () => {
     await page.getByTestId('pd-phases').selectOption('L3');
     await expect(page.getByTestId('findings-panel')).not.toContainText('vede jen');
     await page.getByTestId('findings-toggle').click();
+
+    // přívod chrániče vede všemi jeho fázemi v jejich barvách, propojka k jističi jeho fází
+    const feed = page.locator('[data-testid="panel-wire"][data-to="FI01"]');
+    await expect(feed).toHaveAttribute('data-phases', 'L1,L3');
+    await page.locator('[data-testid="panel-front-device"][data-label="FI01"]').click();
+    await page.getByTestId('pd-phase-count').selectOption('3');
+    await expect(feed).toHaveAttribute('data-phases', 'L1,L2,L3');
+    for (const ph of ['l1', 'l2', 'l3'])
+      await expect(feed.locator(`path.pf-wire.${ph}`)).toHaveCount(1);
+    await expect(page.locator('[data-testid="panel-busbar"][data-from="FI01"]')).toHaveAttribute(
+      'data-phases',
+      'L3',
+    );
+    await expect(group.locator('path.pf-out-wire.l3')).toHaveCount(1);
 
     await page.getByTestId('panel-wiring-toggle').uncheck();
     await expect(page.getByTestId('panel-terminals')).toHaveCount(0);
@@ -322,6 +340,11 @@ test('KNX aktor: druh a počet kanálů i změna na binární vstup přímo v po
   await expect(blind).toHaveAttribute('data-conductors', 'BK,BN,N,PE');
   await expect(blind.locator('rect.pf-term')).toHaveCount(4);
   await expect(blind.locator('path.pf-out-wire')).toHaveCount(2);
+  // průchozí svorka pro černou a patrová pro hnědou, N a PE; N a PE na přípojnicích
+  await expect(blind.getByTestId('panel-feed-through')).toHaveCount(1);
+  await expect(blind.getByTestId('panel-lnpe')).toHaveCount(1);
+  for (const bar of ['PE', 'N'])
+    await expect(page.locator(`[data-testid="panel-net"][data-bar="${bar}"]`)).toHaveCount(1);
   if (process.env['TERM_SHOT'])
     await page.getByTestId('panel-front').screenshot({ path: process.env['TERM_SHOT'] });
   await detail.getByTestId('pd-channel-type').selectOption({ label: 'stmívací' });

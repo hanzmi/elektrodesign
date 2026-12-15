@@ -2222,28 +2222,47 @@ button.linklike.ctl {
 }
 .pf-wire {
   fill: none;
-  stroke: #7c2d12;
+  stroke: #94a3b8;
   stroke-width: 1.6;
   pointer-events: stroke;
 }
 .pf-wire.supply {
-  stroke: #15803d;
   stroke-dasharray: 5 3;
 }
 .pf-busbar {
-  stroke: #b45309;
-  stroke-width: 5;
+  stroke: #94a3b8;
+  stroke-width: 2.5;
   stroke-linecap: round;
 }
 .pf-busbar-tooth {
-  stroke: #b45309;
-  stroke-width: 3;
+  stroke: #94a3b8;
+  stroke-width: 2;
 }
 .pf-out-wire {
   fill: none;
-  stroke: #475569;
+  stroke: #94a3b8;
   stroke-width: 1;
-  opacity: 0.45;
+  opacity: 0.75;
+}
+/* fázové vodiče v barvách svorek: L1 hnědá, L2 černá, L3 šedá; světlá = fáze nezadaná */
+.pf-wire.l1,
+.pf-busbar.l1,
+.pf-busbar-tooth.l1,
+.pf-out-wire.l1 {
+  stroke: #8b4513;
+}
+.pf-wire.l2,
+.pf-busbar.l2,
+.pf-busbar-tooth.l2,
+.pf-out-wire.l2,
+.pf-out-wire.bk {
+  stroke: #111827;
+}
+.pf-wire.l3,
+.pf-busbar.l3,
+.pf-busbar-tooth.l3,
+.pf-out-wire.l3 {
+  stroke: #6b7280;
 }
 .pf-out-wire.bn {
   stroke: #8b4513;
@@ -2252,13 +2271,12 @@ button.linklike.ctl {
   cursor: pointer;
 }
 .pf-term-group.active .pf-out-wire {
-  stroke: #2563eb;
   stroke-width: 2;
   opacity: 1;
 }
-.pf-term-group.active .pf-term {
+.pf-term-group.active .pf-body {
   stroke: #2563eb;
-  stroke-width: 2;
+  stroke-width: 1.5;
 }
 .pf-term {
   stroke: #64748b;
@@ -2349,19 +2367,32 @@ button.linklike.ctl {
   stroke: #facc15;
   stroke-width: 1.5;
 }
-.pf-lnpe {
-  fill: #d6c7a8;
-  stroke: #8c7a55;
-  stroke-width: 1;
-}
 .pf-term-count {
   font-weight: 400;
 }
-.pf-lnpe-tier.n {
-  fill: #2563eb;
+.pf-body {
+  fill: #c3c8cd;
+  stroke: #7b848e;
+  stroke-width: 0.6;
 }
-.pf-lnpe-tier.pe {
-  fill: url(#pf-pe-stripes);
+.pf-body ~ g .pf-term {
+  stroke-width: 0.4;
+}
+.pf-clamp {
+  fill: #374151;
+}
+.pf-net {
+  fill: none;
+  stroke-width: 1.4;
+}
+.pf-net.n {
+  stroke: #2563eb;
+}
+.pf-net.pe {
+  stroke: #16a34a;
+}
+.pf-out-wire.n {
+  stroke: #2563eb;
 }
 .pf-pen-end {
   fill: #2563eb;

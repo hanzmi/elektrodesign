@@ -1,6 +1,7 @@
 import {
   ENCLOSURE_MOUNTINGS,
   type Id,
+  LINE_PHASES,
   type LinePhase,
   type PanelDevice,
   type NetworkType,
@@ -18,7 +19,7 @@ import {
   updateEnclosure,
   updatePanelDevice,
   type PanelWiring,
-  terminalConductors,
+  terminalBodies,
   type TerminalGroup,
   panelWiring,
 } from '@ed/electrical';
@@ -368,19 +369,24 @@ function frontGeometry(wiring: boolean, bandH: number) {
     : { padX: PAD, padT: PAD, top: 10, rowH: ROW_H, devH: ROW_H - 20 };
 }
 
-/** Svorka v měřítku lišty (12 px ≈ 6 mm, modul 36 px = 17,5 mm) a výška řady svorkovnice. */
-const TERM_W = 12;
-const TERM_H = 28;
+/** Řadová svorka v měřítku lišty (9 px ≈ 4,5 mm, modul 36 px = 17,5 mm) a přívodní svorka. */
+const TERM_W = 9;
+const INC_W = 12;
+const TERM_H = 40;
 /** Horní hrana svorky pod popiskem a její spodní hrana (odtud vedou vodiče) v řadě. */
 const TERM_TOP = 14;
 const TERM_BOTTOM = TERM_TOP + TERM_H;
-const TERM_ROW_H = 66;
-const TERM_GAP = 8;
+const TERM_GAP = 7;
 const BRIDGE_W = 34;
-/** Patra N a PE patrové svorky L/N/PE vedle fázové části. */
-const LNPE_TIERS = 9;
+/** Rozteč souběžných vodičů L1–L3 u přístroje. */
+const PHASE_STEP = 4;
+/** Rozteč sběrných vodičů N a PE pod svorkami a jejich odstup (nad nimi je rozdělení PEN). */
+const NET_STEP = 3;
+const NET_TOP = TERM_BOTTOM + 24;
 /** Šířka znaku popisku skupiny (písmo 9 px). */
 const LABEL_CH = 5.4;
+/** Výška řady svorkovnice podle počtu sběrných vodičů N a PE. */
+const termRowHeight = (nets: number) => NET_TOP + nets * NET_STEP + 2;
 /** Zástupné id přívodních svorek ve svorkovnici. */
 const INCOMING = '__incoming__' as Id;
 /** Sítě, které umí kreslení přívodu hlavního rozvaděče (panelWiring). */
@@ -391,12 +397,17 @@ const BRIDGE_MET = '__met__' as Id;
 const nBridgeId = (bar: Id | 'main') => `__bridge_n_${bar}` as Id;
 const isBridge = (id: Id) => id.startsWith('__bridge_') || id === BRIDGE_MET;
 
-/**
- * Svorky skupiny, které se kreslí: u vývodů jen fázové a další žíly – N a PE končí na společných
- * můstcích, kde se ukazuje jen počet připojených vodičů (žaluzie mají svorky pro všechny žíly).
- */
-const shownConductors = (g: TerminalGroup) =>
-  g.panelDeviceId === INCOMING || isBridge(g.panelDeviceId) ? g.conductors : terminalConductors(g);
+const isIncoming = (g: TerminalGroup) => g.panelDeviceId === INCOMING;
+
+/** Vodorovná poloha vodiče žíly na spodní hraně svorek skupiny; null = žíla svorku nemá. */
+function coreX(g: TerminalGroup, x: number, core: string): number | null {
+  const bodies = terminalBodies(g);
+  const i = bodies.findIndex((b) => b.includes(core));
+  if (i < 0) return null;
+  const tiers = bodies[i]!;
+  const center = x + i * TERM_W + (TERM_W - 1) / 2;
+  return tiers.length === 1 ? center : center + (tiers.indexOf(core) - 1) * 2.5;
+}
 
 /** Rozmístění skupin svorek do řad svorkovnice (zalomí se podle šířky skříně). */
 function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number) {
@@ -407,7 +418,9 @@ function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number
   for (const g of groups) {
     const tw = isBridge(g.panelDeviceId)
       ? BRIDGE_W
-      : shownConductors(g).length * TERM_W + (g.block === 'lnpe' ? LNPE_TIERS : 0);
+      : isIncoming(g)
+        ? g.conductors.length * INC_W
+        : terminalBodies(g).length * TERM_W;
     const w = Math.max(tw, Math.ceil(g.label.length * LABEL_CH));
     if (x > 0 && x + w > maxWidth) {
       row += 1;
@@ -513,7 +526,21 @@ function Front(props: {
           props.perRow * MOD,
         )
       : { items: [], rows: 0 };
-  const g = frontGeometry(props.wiring !== null, terms.rows * TERM_ROW_H);
+  // sběrné vodiče od svorek na přípojnice: společný PE a N pro každou N přípojnici
+  const tapped = terms.items.filter(
+    (it) => !isBridge(it.g.panelDeviceId) && !isIncoming(it.g) && it.g.ownNPe,
+  );
+  const nets = [
+    { core: 'PE', bar: BRIDGE_PE, label: 'PE', taps: tapped },
+    ...(props.wiring?.nBars ?? []).map((b) => ({
+      core: 'N',
+      bar: nBridgeId(b.id),
+      label: b.label,
+      taps: tapped.filter((it) => it.g.nBar === b.id),
+    })),
+  ].filter((net) => net.taps.length > 0);
+  const termRowH = termRowHeight(nets.length);
+  const g = frontGeometry(props.wiring !== null, terms.rows * termRowH);
   const W = props.wiring ? W0 : g.padX * 2 + props.perRow * MOD;
   const H = g.padT + props.rows * g.rowH + (props.wiring ? 8 : g.padT);
   const rowTop = (r: number) => g.padT + r * g.rowH;
@@ -542,32 +569,39 @@ function Front(props: {
    */
   const inBottom = (pd: PanelDevice) => pd.kind === 'breaker' || pd.kind === 'rcbo';
   const outBottom = (pd: PanelDevice) => !inBottom(pd);
-  const port = (pd: PanelDevice, bottom: boolean, lane: number) => {
+  /** `j` = pořadí fázového vodiče v souběhu, `n` = počet vodičů souběhu. */
+  const port = (pd: PanelDevice, bottom: boolean, lane: number, j: number, n: number) => {
     const d = pos(pd);
     return {
-      x: d.x + (width(pd) * MOD) / 2 + (lane % 3) * 3 - 3,
+      x: d.x + (width(pd) * MOD) / 2 + (lane % 3) * 3 - 3 + (j - (n - 1) / 2) * PHASE_STEP,
       y: bottom ? d.y + g.devH : d.y,
-      lane: bottom ? d.y + g.devH + 12 + (lane % 3) * 3 : d.y - 16 - (lane % 4) * 6,
+      lane: bottom ? d.y + g.devH + 17 + (lane % 3) * 3 + j * 2 : d.y - 16 - (lane % 4) * 6 - j * 2,
       bottom,
     };
   };
-  const wirePath = (from: PanelDevice | null, to: PanelDevice, lane: number): string => {
-    const tp = port(to, inBottom(to), lane);
-    const gutter = 10 + (lane % 4) * 6;
+  const wirePath = (
+    from: PanelDevice | null,
+    to: PanelDevice,
+    lane: number,
+    phase: LinePhase | null,
+    j: number,
+    n: number,
+  ): string => {
+    const tp = port(to, inBottom(to), lane, j, n);
+    const gutter = 10 + (lane % 4) * 6 + j * 2;
     if (!from) {
-      // z přívodních svorek (fázová svorka přístroje, jinak střed fázových svorek)
+      // z přívodní svorky své fáze (jednofázový přívod má jen L), jinak ze středu fázových svorek
       const inc = terms.items[0]!;
-      const phases = inc.g.conductors.filter((c) => /^L/.test(c)).length || 1;
-      const k = to.phases?.length === 1 ? inc.g.conductors.indexOf(to.phases[0]!) : -1;
-      const xIn =
-        k >= 0 ? inc.x + k * TERM_W + (TERM_W - 2) / 2 : inc.x + (phases * TERM_W) / 2 - 1;
-      const yIn = 24 + inc.row * TERM_ROW_H + TERM_BOTTOM;
-      const band = 24 + terms.rows * TERM_ROW_H + 20 + (lane % 4) * 3;
+      const lines = inc.g.conductors.filter((c) => /^L/.test(c)).length || 1;
+      const k = phase ? Math.max(0, inc.g.conductors.indexOf(phase)) : -1;
+      const xIn = k >= 0 ? inc.x + k * INC_W + (INC_W - 2) / 2 : inc.x + (lines * INC_W) / 2 - 1;
+      const yIn = 24 + inc.row * termRowH + TERM_BOTTOM;
+      const band = 24 + terms.rows * termRowH + 20 + (lane % 4) * 6 + j * 2;
       return to.slot!.row === 0 && !tp.bottom && drag?.id !== to.id
         ? `M${xIn} ${yIn} V${band} H${tp.x} V${tp.y}`
         : `M${xIn} ${yIn} V${band} H${gutter} V${tp.lane} H${tp.x} V${tp.y}`;
     }
-    const fp = port(from, outBottom(from), lane);
+    const fp = port(from, outBottom(from), lane, j, n);
     if (
       from.slot!.row === to.slot!.row &&
       fp.bottom === tp.bottom &&
@@ -576,6 +610,11 @@ function Front(props: {
     )
       return `M${fp.x} ${fp.y} V${fp.lane} H${tp.x} V${tp.y}`;
     return `M${fp.x} ${fp.y} V${fp.lane} H${gutter} V${tp.lane} H${tp.x} V${tp.y}`;
+  };
+  /** Fáze přívodu přístroje pro kreslení; null = neznámá, kreslí se jeden šedý vodič. */
+  const phasesOf = (id: Id): (LinePhase | null)[] => {
+    const ph = props.wiring?.phases[id] ?? [];
+    return ph.length ? ph : [null];
   };
 
   return (
@@ -647,23 +686,33 @@ function Front(props: {
             const to = byId.get(l.to);
             const from = l.from ? byId.get(l.from) : null;
             if (!to || from === undefined || l.kind === 'busbar') return null;
+            const ph = phasesOf(l.to);
             return (
-              <path
+              <g
                 key={i}
                 data-testid="panel-wire"
                 data-from={from?.label ?? ''}
                 data-to={to.label}
                 data-kind={l.kind}
-                className={`pf-wire ${l.kind}`}
-                d={wirePath(from, to, i)}
+                data-phases={ph.filter(Boolean).join(',')}
               >
+                {ph.map((x, j) => (
+                  <path
+                    key={j}
+                    className={`pf-wire ${l.kind} ${x?.toLowerCase() ?? ''}`}
+                    d={wirePath(from, to, i, x, j, ph.length)}
+                  />
+                ))}
                 <title>
-                  {t(`panelView.link_${l.kind}`, {
-                    from: from?.label ?? t('sld.supply'),
-                    to: to.label,
-                  })}
+                  {[
+                    t(`panelView.link_${l.kind}`, {
+                      from: from?.label ?? t('sld.supply'),
+                      to: to.label,
+                    }),
+                    ph[0] ? ph.join(', ') : t('panelView.phaseUnknown'),
+                  ].join('\n')}
                 </title>
-              </path>
+              </g>
             );
           })}
         </g>
@@ -727,20 +776,46 @@ function Front(props: {
                 .map((l) => byId.get(l.to))
                 .filter((d): d is PanelDevice => d !== undefined);
               const r = pos(rcd);
-              const xs = [rcd, ...members].map((d) => pos(d).x + (width(d) * MOD) / 2 - 1);
-              const y = r.y + g.devH + 7;
+              const center = (d: PanelDevice) => pos(d).x + (width(d) * MOD) / 2 - 1;
+              // lišta pro každou fázi, kterou jističe odebírají; zub jen k jističům této fáze
+              const bars = ([...LINE_PHASES, null] as (LinePhase | null)[])
+                .map((ph, j) => ({ ph, j, to: members.filter((d) => phasesOf(d.id).includes(ph)) }))
+                .filter((b) => b.to.length > 0);
               return (
-                <g key={rcd.id} data-testid="panel-busbar" data-from={rcd.label}>
-                  <line
-                    x1={Math.min(...xs)}
-                    y1={y}
-                    x2={Math.max(...xs)}
-                    y2={y}
-                    className="pf-busbar"
-                  />
-                  {xs.map((x, i) => (
-                    <line key={i} x1={x} y1={y - 7} x2={x} y2={y} className="pf-busbar-tooth" />
-                  ))}
+                <g
+                  key={rcd.id}
+                  data-testid="panel-busbar"
+                  data-from={rcd.label}
+                  data-phases={bars.map((b) => b.ph ?? '').join(',')}
+                >
+                  {bars.map(({ ph, j, to }) => {
+                    const dx = j < 3 ? (j - 1) * PHASE_STEP : 0;
+                    const top = r.y + g.devH;
+                    const y = top + 5 + (j % 3) * 3.5;
+                    const xs = [rcd, ...to].map((d) => center(d) + dx);
+                    const cls = ph?.toLowerCase() ?? '';
+                    return (
+                      <g key={ph ?? 'x'} data-phase={ph ?? ''}>
+                        <line
+                          x1={Math.min(...xs)}
+                          y1={y}
+                          x2={Math.max(...xs)}
+                          y2={y}
+                          className={`pf-busbar ${cls}`}
+                        />
+                        {xs.map((x, i) => (
+                          <line
+                            key={i}
+                            x1={x}
+                            y1={top}
+                            x2={x}
+                            y2={y}
+                            className={`pf-busbar-tooth ${cls}`}
+                          />
+                        ))}
+                      </g>
+                    );
+                  })}
                   <title>{t('panelView.link_busbar', { from: rcd.label })}</title>
                 </g>
               );
@@ -753,7 +828,7 @@ function Front(props: {
                 key={`rail-${r}`}
                 data-testid="panel-terminal-rail"
                 x={g.padX - 6}
-                y={24 + r * TERM_ROW_H + TERM_TOP + TERM_H / 2 - 9}
+                y={24 + r * termRowH + TERM_TOP + TERM_H / 2 - 9}
                 width={props.perRow * MOD + 12}
                 height={18}
                 className="pf-rail"
@@ -762,14 +837,14 @@ function Front(props: {
             {/* kabelový žlab mezi svorkami a přístroji */}
             <rect
               x={g.padX - 6}
-              y={24 + terms.rows * TERM_ROW_H - 2}
+              y={24 + terms.rows * termRowH - 2}
               width={props.perRow * MOD + 12}
-              height={g.padT - (24 + terms.rows * TERM_ROW_H) - 4}
+              height={g.padT - (24 + terms.rows * termRowH) - 4}
               className="pf-duct"
             />
             <text
               x={g.padX + (props.perRow * MOD) / 2}
-              y={24 + terms.rows * TERM_ROW_H + 13}
+              y={24 + terms.rows * termRowH + 13}
               className="pf-duct-label"
             >
               {t('panelView.duct')}
@@ -785,7 +860,7 @@ function Front(props: {
               </tspan>
             </text>
             {terms.items.map(({ g: tg, x, row, tw }, k) => {
-              const ty = 24 + row * TERM_ROW_H;
+              const ty = 24 + row * termRowH;
               if (isBridge(tg.panelDeviceId)) {
                 const c = tg.conductors[0]!;
                 const n =
@@ -835,20 +910,36 @@ function Front(props: {
               // vodič od horní svorky přístroje k L svorce skupiny
               // (žaluzie má dva spínané směry, tedy dva vodiče)
               const wires: { d: string; core: string }[] = [];
-              const cores = tg.conductors.filter((c) => c === 'BK' || c === 'BN');
-              for (const [j, core] of (cores.length ? cores : ['L']).entries()) {
-                if (!dev?.slot) break;
-                const d = pos(dev);
-                const xd = d.x + (width(dev) * MOD) / 2 + 4 + j * 4;
+              const blind = tg.conductors.filter((c) => c === 'BK' || c === 'BN');
+              const lines = tg.conductors.filter((c) => /^L\d$/.test(c));
+              const cores = [
+                ...(isIncoming(tg)
+                  ? []
+                  : blind.length
+                    ? blind
+                    : lines.length
+                      ? lines
+                      : [terminalBodies(tg)[0]![0]!]),
+                // jistič s chráničem má vlastní svorku N
+                ...(tg.nBar === 'device' && tg.ownNPe ? ['N'] : []),
+              ];
+              for (const [j, core] of cores.entries()) {
+                // N aktoru napájeného jističem s chráničem vede ze svorky N tohoto jističe
+                const src = core === 'N' && dev?.supplyId ? byId.get(dev.supplyId) : dev;
+                if (!src?.slot) continue;
+                const d = pos(src);
+                const xd = d.x + (width(src) * MOD) / 2 + 4 + j * 4;
                 const laneY = d.y - 20 - (k % 4) * 4;
-                const bandBottom = 24 + terms.rows * TERM_ROW_H + 4 + (k % 5) * 3 + j * 1.5;
-                const xt = x + j * TERM_W + (TERM_W - 2) / 2;
+                const bandBottom = 24 + terms.rows * termRowH + 4 + (k % 5) * 3 + j * 1.5;
+                const xt = coreX(tg, x, core)!;
                 const yt = ty + TERM_BOTTOM;
                 const path =
-                  dev.slot.row === 0 && drag?.id !== dev.id
+                  src.slot.row === 0 && drag?.id !== src.id
                     ? `M${xd} ${d.y} V${bandBottom} H${xt} V${yt}`
                     : `M${xd} ${d.y} V${laneY} H${W - 14 - (k % 4) * 5} V${bandBottom} H${xt} V${yt}`;
-                wires.push({ d: path, core });
+                // jednofázový vývod má barvu fáze svého jističe
+                const ph = core === 'L' && dev ? (phasesOf(dev.id)[0] ?? '') : core;
+                wires.push({ d: path, core: ph || core });
               }
               return (
                 <g
@@ -867,58 +958,62 @@ function Front(props: {
                   <text x={x + tw / 2} y={ty + 11} className="pf-term-label">
                     {tg.label}
                   </text>
-                  {tg.block === 'lnpe' && (
-                    <g data-testid="panel-lnpe">
-                      <rect
-                        x={x - 2}
-                        y={ty + TERM_TOP - 2}
-                        width={tw + 2}
-                        height={TERM_H + 4}
-                        rx={3}
-                        className="pf-lnpe"
-                      />
-                      <rect
-                        x={x + TERM_W - 1}
-                        y={ty + TERM_TOP + 2}
-                        width={4}
-                        height={TERM_H - 4}
-                        className="pf-lnpe-tier n"
-                      />
-                      <rect
-                        x={x + TERM_W + 3}
-                        y={ty + TERM_TOP + 2}
-                        width={4}
-                        height={TERM_H - 4}
-                        className="pf-lnpe-tier pe"
-                      />
-                    </g>
-                  )}
-                  {shownConductors(tg).map((c, i) => (
-                    <g key={i} transform={`translate(${x + i * TERM_W} ${ty + TERM_TOP})`}>
-                      <rect
-                        width={TERM_W - 2}
-                        height={TERM_H}
-                        rx={1.5}
-                        data-core={c}
-                        className={`pf-term ${TERM_CLASS(c)}`}
-                      />
-                      {c === 'PEN' && (
-                        <>
-                          <rect width={TERM_W - 2} height={4} className="pf-pen-end" />
+                  {isIncoming(tg)
+                    ? tg.conductors.map((c, i) => (
+                        <g key={i} transform={`translate(${x + i * INC_W} ${ty + TERM_TOP})`}>
                           <rect
-                            y={TERM_H - 4}
-                            width={TERM_W - 2}
-                            height={4}
-                            className="pf-pen-end"
+                            width={INC_W - 2}
+                            height={TERM_H}
+                            rx={1.5}
+                            data-core={c}
+                            className={`pf-term ${TERM_CLASS(c)}`}
                           />
-                        </>
-                      )}
-                      <circle cx={(TERM_W - 2) / 2} cy={7} r={2.5} className="pf-term-screw" />
-                      <text x={(TERM_W - 2) / 2} y={21} className="pf-term-c">
-                        {c}
-                      </text>
-                    </g>
-                  ))}
+                          {c === 'PEN' && (
+                            <>
+                              <rect width={INC_W - 2} height={4} className="pf-pen-end" />
+                              <rect
+                                y={TERM_H - 4}
+                                width={INC_W - 2}
+                                height={4}
+                                className="pf-pen-end"
+                              />
+                            </>
+                          )}
+                          <circle cx={(INC_W - 2) / 2} cy={9} r={2.5} className="pf-term-screw" />
+                          <text x={(INC_W - 2) / 2} y={27} className="pf-term-c">
+                            {c}
+                          </text>
+                        </g>
+                      ))
+                    : terminalBodies(tg).map((tiers, i) => (
+                        <g
+                          key={i}
+                          data-testid={tiers.length > 1 ? 'panel-lnpe' : 'panel-feed-through'}
+                          transform={`translate(${x + i * TERM_W} ${ty + TERM_TOP})`}
+                        >
+                          {/* šedé tělo, v každém patře barevná páčka a otvor pro vodič */}
+                          <rect width={TERM_W - 1} height={TERM_H} rx={1} className="pf-body" />
+                          {tiers.map((c, k) => (
+                            <g key={c} transform={`translate(1 ${2 + k * 12.5})`}>
+                              <rect
+                                width={TERM_W - 3}
+                                height={6.5}
+                                rx={1}
+                                data-core={c}
+                                className={`pf-term ${TERM_CLASS(c)}`}
+                              />
+                              <rect
+                                x={1.5}
+                                y={7.5}
+                                width={TERM_W - 6}
+                                height={3}
+                                rx={0.5}
+                                className="pf-clamp"
+                              />
+                            </g>
+                          ))}
+                        </g>
+                      ))}
                   <title>
                     {[
                       tg.circuit,
@@ -940,14 +1035,15 @@ function Front(props: {
               const bpe = at(BRIDGE_PE);
               const met = at(BRIDGE_MET);
               if (!inc || !bn || !bpe) return null;
-              const yb = (row: number) => 24 + row * TERM_ROW_H + TERM_BOTTOM;
+              const yb = (row: number) => 24 + row * termRowH + TERM_BOTTOM;
               const cx = (it: { x: number; tw: number }) => it.x + (it.tw - 2) / 2;
               const xc = (c: string) => {
                 const k = inc.g.conductors.indexOf(c);
-                return k < 0 ? null : inc.x + k * TERM_W + (TERM_W - 2) / 2;
+                return k < 0 ? null : inc.x + k * INC_W + (INC_W - 2) / 2;
               };
               const y0 = yb(inc.row);
               const paths: { d: string; cls: string; testId?: string; rcd?: string }[] = [];
+              const netPaths: { d: string; core: string; label: string; count: number }[] = [];
               const xPen = xc('PEN');
               if (xPen !== null) {
                 paths.push({
@@ -990,16 +1086,53 @@ function Front(props: {
                 const yo = r.y + g.devH;
                 const k = props.wiring!.nBars.indexOf(b);
                 const right = W - 14 - (k % 4) * 5;
-                const band = 24 + terms.rows * TERM_ROW_H + 10;
+                const band = 24 + terms.rows * termRowH + 10;
                 paths.push({
-                  d: `M${xr} ${yo} V${yo + 20 - (k % 3) * 2} H${right} V${band} H${cx(bar)} V${yb(bar.row)}`,
+                  d: `M${xr} ${yo} V${yo + 30 - (k % 3)} H${right} V${band} H${cx(bar)} V${yb(bar.row)}`,
                   cls: 'pf-link n rcd',
                   testId: 'panel-rcd-n',
                   rcd: rcd.label,
                 });
               }
+              for (const [j, net] of nets.entries()) {
+                const bar = at(net.bar);
+                if (!bar) continue;
+                const points = [
+                  { x: bar.x + bar.tw - 7, row: bar.row },
+                  ...net.taps.map((it) => ({ x: coreX(it.g, it.x, net.core)!, row: it.row })),
+                ];
+                const rowsUsed = [...new Set(points.map((q) => q.row))].sort((u, v) => u - v);
+                const yl = (r: number) => 24 + r * termRowH + NET_TOP + j * NET_STEP;
+                const d = points.map((q) => `M${q.x} ${yb(q.row)} V${yl(q.row)}`);
+                // svorky ve více řadách spojuje svislý vodič vlevo od lišt
+                const trunk = rowsUsed.length > 1 ? [12 + j * NET_STEP] : [];
+                for (const r of rowsUsed) {
+                  const xs = [...trunk, ...points.filter((q) => q.row === r).map((q) => q.x)];
+                  d.push(`M${Math.min(...xs)} ${yl(r)} H${Math.max(...xs)}`);
+                }
+                if (trunk.length)
+                  d.push(`M${trunk[0]} ${yl(rowsUsed[0]!)} V${yl(rowsUsed.at(-1)!)}`);
+                netPaths.push({
+                  d: d.join(' '),
+                  core: net.core,
+                  label: net.label,
+                  count: net.taps.length,
+                });
+              }
               return (
                 <g>
+                  {netPaths.map((q) => (
+                    <path
+                      key={q.label}
+                      d={q.d}
+                      className={`pf-net ${q.core === 'N' ? 'n' : 'pe'}`}
+                      data-testid="panel-net"
+                      data-bar={q.label}
+                      data-count={q.count}
+                    >
+                      <title>{t('panelView.net', { bar: q.label, count: q.count })}</title>
+                    </path>
+                  ))}
                   {paths.map((q, k) => (
                     <path
                       key={k}

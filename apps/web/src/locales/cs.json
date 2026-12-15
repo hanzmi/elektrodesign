@@ -1144,6 +1144,8 @@
     "fileName": "Rozvaděč {{label}} 3D"
   },
   "panelView": {
+    "phaseUnknown": "fáze nezadaná",
+    "net": "Vodiče ze svorek na přípojnici {{bar}}: {{count}}",
     "core": { "BK": "černá (směr 1)", "BN": "hnědá (směr 2)" },
     "none": "V projektu zatím není rozvaděč. Vložte z katalogu prvek Rozvaděč a ve vlastnostech ho vytvořte.",
     "panel": "Rozvaděč",
@@ -1188,7 +1190,7 @@
     "terminals": "Řadové svorky",
     "duct": "kabelový žlab",
     "incomingFrom": "Přívod z {{from}}",
-    "blocks": "patrové svorky L/N/PE (AITB 2,5): {{lnpe}} ks · průchozí svorky: {{ft}} ks",
+    "blocks": "patrové svorky L/N/PE: {{lnpe}} ks · průchozí svorky: {{ft}} ks",
     "met": "Hlavní ochranná přípojnice (MET)",
     "penSplit": "Rozdělení PEN: PEN připojen na PE přípojnici, z ní propojka na N (ČSN 33 2000-5-54)",
     "bridgeCount": "Přípojnice {{c}}: připojeno {{n}} vodičů z vývodů",

@@ -1,4 +1,5 @@
-import type { Id, PanelDevice, Project } from '@ed/core';
+import type { Id, LinePhase, PanelDevice, Project } from '@ed/core';
+import { circuitAt } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
 import { defaultModules } from './layout';
 
@@ -40,7 +41,10 @@ export interface TerminalGroup {
   cable: string | null;
   /** Svorky v pořadí L/L1–L3, N, další žíly, PE; u žaluzie BK, BN, N, PE. */
   conductors: string[];
-  /** N a PE kabelu mají vlastní řadové svorky (žaluzie), jinak končí přímo na můstcích. */
+  /**
+   * N a PE kabelu končí na řadové svorce a na přípojnice z ní vede vodič; jinak jdou žíly kabelu
+   * přímo na přípojnice.
+   */
   ownNPe: boolean;
   /** Zvolený druh svorky – viz `terminalBlock`. */
   block: TerminalBlockKind;
@@ -68,9 +72,21 @@ export interface NBar {
  */
 export type TerminalBlockKind = 'lnpe' | 'feedThrough';
 
-/** Žíly skupiny, které mají vlastní řadovou svorku (ostatní končí na můstcích N a PE). */
-export const terminalConductors = (g: Pick<TerminalGroup, 'conductors' | 'ownNPe'>): string[] =>
-  g.ownNPe ? g.conductors : g.conductors.filter((c) => c !== 'N' && c !== 'PE');
+/**
+ * Řadové svorky skupiny zleva doprava; každá je seznam žil v jejích patrech odshora. Patrová
+ * svorka nese poslední spínanou žílu s N a PE, zbylé žíly mají průchozí svorku.
+ */
+export function terminalBodies(
+  g: Pick<TerminalGroup, 'conductors' | 'ownNPe' | 'block'>,
+): string[][] {
+  const live = g.conductors.filter((c) => c !== 'N' && c !== 'PE');
+  if (g.block === 'lnpe') {
+    // náhradní žíly (číslované) do patrové svorky nepatří
+    const main = live.filter((c) => !/^\d+$/.test(c)).at(-1)!;
+    return [...live.filter((c) => c !== main).map((c) => [c]), [main, 'N', 'PE']];
+  }
+  return (g.ownNPe ? g.conductors : live).map((c) => [c]);
+}
 
 /** Největší průřez žíly patrové svorky L/N/PE (AITB 2,5: 4 mm² dle údaje výrobce). */
 export const LNPE_MAX_MM2 = 4;
@@ -132,6 +148,8 @@ export interface PanelWiring {
     met: boolean;
   };
   links: PanelLink[];
+  /** Fáze přívodu každého přístroje rozvaděče (`supplyPhases`); prázdné = nejde určit. */
+  phases: Record<Id, LinePhase[]>;
   /** Počet kusů svorek podle druhu (`feedThrough` = počet průchozích svorek). */
   blocks: Record<TerminalBlockKind, number>;
   /** N přípojnice: hlavní a za každým chráničem, s počtem N vodičů vývodů. */
@@ -147,6 +165,25 @@ export interface PanelWiring {
 const byLabel = (a: PanelDevice, b: PanelDevice) =>
   a.label.localeCompare(b.label, 'cs', { numeric: true }) || (a.id < b.id ? -1 : 1);
 const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
+
+/**
+ * Fáze, které do přístroje vedou: zadané na přístroji, jinak fáze jeho obvodu, tři a víc pólů = celé
+ * 3F, jinak fáze jednofázového chrániče nad ním; aktor podle jističe, který ho napájí.
+ * Prázdné = nezadáno (fázi nehádáme).
+ */
+export function supplyPhases(p: Project, pd: PanelDevice): LinePhase[] {
+  if (pd.phases?.length) return [...pd.phases];
+  if (pd.kind === 'knxActuator') {
+    const supply = pd.supplyId ? p.panelDevices[pd.supplyId] : undefined;
+    return supply && supply.kind !== 'knxActuator' ? supplyPhases(p, supply) : [];
+  }
+  const circuit =
+    pd.kind === 'breaker' || pd.kind === 'rcbo' ? circuitAt(p, pd.id, 1)?.phase : null;
+  if (circuit === '3f' || (!circuit && (pd.poles ?? 0) >= 3)) return ['L1', 'L2', 'L3'];
+  if (circuit) return [circuit];
+  const rcd = pd.rcdId ? p.panelDevices[pd.rcdId] : undefined;
+  return rcd?.phases?.length === 1 ? [...rcd.phases] : [];
+}
 
 export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]): PanelWiring {
   const all = Object.values(p.panelDevices)
@@ -203,7 +240,9 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     }));
   const rcdSet = new Set(of('rcd').map((d) => d.id));
   const nBarOf = (id: Id): NBarRef => {
-    const pd = p.panelDevices[id];
+    // N vývodů aktoru patří k chrániči jističe, který aktor napájí
+    const own = p.panelDevices[id];
+    const pd = (own?.kind === 'knxActuator' && own.supplyId && p.panelDevices[own.supplyId]) || own;
     if (pd?.kind === 'rcbo') return 'device';
     return pd?.rcdId && rcdSet.has(pd.rcdId) ? pd.rcdId : 'main';
   };
@@ -237,9 +276,11 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
         })
         .map((g) => ({
           ...g,
-          block: terminalBlock(g.conductors, g.cable),
+          // žaluzie: patrová svorka pro hnědou, N a PE, vedle ní průchozí pro černou
+          block: terminalBlock(g.ownNPe ? ['L', 'N', 'PE'] : g.conductors, g.cable),
           nBar: nBarOf(g.panelDeviceId),
-        }));
+        }))
+        .map((g) => ({ ...g, ownNPe: g.ownNPe || g.block === 'lnpe' }));
     });
   const panel = p.panels[panelId];
   const feed = panel?.feedDeviceId ? p.panelDevices[panel.feedDeviceId] : undefined;
@@ -273,13 +314,16 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     terminals.reduce((n, g) => n + g.conductors.filter((x) => x === c).length, 0);
   const blocks = { lnpe: 0, feedThrough: 0 };
   for (const g of terminals) {
-    if (g.block === 'lnpe') blocks.lnpe += 1;
-    else blocks.feedThrough += terminalConductors(g).length;
+    for (const body of terminalBodies(g)) {
+      if (body.length > 1) blocks.lnpe += 1;
+      else blocks.feedThrough += 1;
+    }
   }
   return {
     incoming,
     blocks,
     links,
+    phases: Object.fromEntries(all.map((d) => [d.id, supplyPhases(p, d)])),
     nBars: [
       { id: 'main' as const, label: 'N', count: nCount('main') },
       ...of('rcd')

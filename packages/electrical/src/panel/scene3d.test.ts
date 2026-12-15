@@ -171,6 +171,7 @@ function wiring(extra: Partial<PanelWiring>): PanelWiring {
     blocks: { lnpe: 0, feedThrough: 0 },
     nBars: [{ id: 'main', label: 'N', count: 0 }],
     peCount: 0,
+    phases: {},
     terminals: [],
     outputs: [],
     ...extra,
