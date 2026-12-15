@@ -11,6 +11,8 @@ import {
   addFloor,
   setMaterialPrice,
   saveInvoice,
+  saveDiaryEntry,
+  deleteDiaryEntry,
   deleteInvoice,
   setConduitLayers,
   removeFloor,
@@ -251,4 +253,38 @@ it('faktury kontrolují duplicitu, datum a přeplatek a podporují vrácení sma
   const result = execute(paid, deleteInvoice({ id }), user);
   expect(result.state.invoices).toEqual([]);
   expect(applyPatches(result.state, result.inversePatches)).toEqual(paid);
+});
+
+it('deník kontroluje práci, datum a odkazy, smazání faktury zachová zápis', () => {
+  const { project, user } = fixture();
+  const state = execute(
+    project,
+    saveInvoice({ supplier: 'Elektro', number: '1', amount: 100, paid: 0, date: '2026-02-01' }),
+    user,
+  ).state;
+  const bill = state.invoices![0]!.id;
+  const data = {
+    date: '2026-02-02',
+    crew: 'Jan',
+    weather: '',
+    work: ' Práce ',
+    photos: [],
+    invoiceIds: [bill],
+  };
+  for (const bad of [
+    { work: ' ' },
+    { date: '2026-02-30' },
+    { photos: ['../image.jpg'] },
+    { invoiceIds: [project.id] },
+  ]) {
+    expect(() => execute(state, saveDiaryEntry({ ...data, ...bad }), user)).toThrow(CommandError);
+  }
+  const added = execute(state, saveDiaryEntry(data), user).state;
+  const entry = added.diary![0]!;
+  expect(entry.work).toBe('Práce');
+  const changed = execute(added, saveDiaryEntry({ ...entry, work: 'Hotovo' }), user).state;
+  const detached = execute(changed, deleteInvoice({ id: bill }), user);
+  expect(detached.state.diary![0]).toMatchObject({ work: 'Hotovo', invoiceIds: [] });
+  const deleted = execute(detached.state, deleteDiaryEntry({ id: entry.id }), user);
+  expect(deleted.state.diary).toEqual([]);
 });

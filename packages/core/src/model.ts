@@ -700,7 +700,17 @@ export interface Invoice {
   amount: number;
   paid: number;
 }
+export interface DiaryEntry {
+  id: Id;
+  date: string;
+  work: string;
+  crew: string;
+  weather: string;
+  photos: string[];
+  invoiceIds: Id[];
+}
 export interface Project {
+  diary?: DiaryEntry[];
   invoices?: Invoice[];
   materialPricesCzk?: Record<string, number>;
   equipment: Record<Id, Equipment>;

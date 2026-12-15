@@ -1,6 +1,8 @@
-import { jpegToPdf } from '@ed/io/vector';
-
 export async function photoPdf(file: File) {
+  const { jpegToPdf } = await import('@ed/io/vector');
+  return jpegToPdf(await photoJpeg(file));
+}
+export async function photoJpeg(file: File, maxSide = 3200, quality = 0.95) {
   const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   if (!(
     (header[0] === 255 && header[1] === 216 && header[2] === 255) ||
@@ -10,7 +12,7 @@ export async function photoPdf(file: File) {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const canvas = document.createElement('canvas');
   try {
-    const scale = Math.min(1, 3200 / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     const ctx = canvas.getContext('2d')!;
@@ -21,7 +23,7 @@ export async function photoPdf(file: File) {
     bitmap.close();
   }
   const jpg = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error('JPEG'))), 'image/jpeg', 0.95),
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error('JPEG'))), 'image/jpeg', quality),
   );
-  return jpegToPdf(new Uint8Array(await jpg.arrayBuffer()));
+  return new Uint8Array(await jpg.arrayBuffer());
 }

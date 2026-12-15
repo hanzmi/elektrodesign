@@ -2,7 +2,7 @@ import { CommandError, defineCommand } from './command';
 import type { Origin } from './entity';
 import { removeDeviceLinks, removeRouteNodeCascade } from './links';
 import type { Id } from './ids';
-import type { Invoice, ConduitLayer, NetworkType } from './model';
+import type { DiaryEntry, Invoice, ConduitLayer, NetworkType } from './model';
 
 /** Základní příkazy nad projektem a podlažími. */
 
@@ -191,4 +191,47 @@ export const saveInvoice = defineCommand<Omit<Invoice, 'id'> & { id?: Id }>(
 );
 export const deleteInvoice = defineCommand<{ id: Id }>('project.deleteInvoice', (draft, { id }) => {
   if (draft.invoices) draft.invoices = draft.invoices.filter((i) => i.id !== id);
+  for (const entry of draft.diary ?? [])
+    if (entry.invoiceIds.includes(id)) entry.invoiceIds = entry.invoiceIds.filter((v) => v !== id);
 });
+
+export const saveDiaryEntry = defineCommand<Omit<DiaryEntry, 'id'> & { id?: Id }>(
+  'project.saveDiaryEntry',
+  (draft, data, ctx) => {
+    const items = (draft.diary ??= []);
+    const work = data.work.trim();
+    if (
+      !work ||
+      work.length > 10000 ||
+      data.crew.length > 300 ||
+      data.weather.length > 120 ||
+      !/^\d{4}-\d\d-\d\d$/.test(data.date) ||
+      !Number.isFinite(Date.parse(data.date)) ||
+      new Date(data.date).toISOString().slice(0, 10) !== data.date ||
+      data.photos.some((k) => !/^diary\/[a-f0-9-]{36}\.jpg$/.test(k)) ||
+      data.invoiceIds.some((id) => !draft.invoices?.some((i) => i.id === id))
+    )
+      throw new CommandError('Neplatný zápis');
+    const entry = {
+      ...data,
+      id: data.id ?? ctx.ids.next(),
+      work,
+      crew: data.crew.trim(),
+      weather: data.weather.trim(),
+      invoiceIds: [...new Set(data.invoiceIds)],
+      photos: [...new Set(data.photos)],
+    };
+    if (!data.id) items.push(entry);
+    else {
+      const index = items.findIndex((i) => i.id === data.id);
+      if (index < 0) throw new CommandError('Zápis nenalezen');
+      items[index] = entry;
+    }
+  },
+);
+export const deleteDiaryEntry = defineCommand<{ id: Id }>(
+  'project.deleteDiaryEntry',
+  (draft, { id }) => {
+    if (draft.diary) draft.diary = draft.diary.filter((i) => i.id !== id);
+  },
+);

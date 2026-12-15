@@ -1,0 +1,135 @@
+.site-diary {
+  width: min(820px, 94vw);
+  max-height: 88vh;
+  box-sizing: border-box;
+  padding: 24px;
+  border: 0;
+  border-radius: 14px;
+  color: #183d54;
+  font: 16px/1.45 system-ui;
+  overflow-wrap: anywhere;
+}
+.site-diary::backdrop {
+  background: #122b40aa;
+}
+.site-diary h2 {
+  margin: 0;
+}
+.site-diary small {
+  color: #48677b;
+}
+.diary-bar,
+.diary-images,
+.diary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.site-diary > .diary-bar {
+  margin-bottom: 18px;
+}
+.diary-images {
+  justify-content: flex-start;
+  margin: 10px 0;
+}
+.diary-images img {
+  display: block;
+  width: 145px;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 7px;
+  margin-bottom: 4px;
+}
+.site-diary article {
+  padding: 16px;
+  background: #eef5fa;
+  border-left: 4px solid #097672;
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+.site-diary button {
+  background: #fff;
+  color: #165374;
+  border: 1px solid #96b1c2;
+  border-radius: 6px;
+  padding: 8px 13px;
+  font: inherit;
+  cursor: pointer;
+}
+.site-diary button.primary {
+  background: #075784;
+  color: white;
+  border: 0;
+}
+.site-diary button:hover {
+  filter: brightness(0.93);
+}
+.site-diary input:not([type='checkbox']),
+.site-diary textarea {
+  width: 100%;
+  display: block;
+  padding: 9px;
+  box-sizing: border-box;
+  border: 1px solid #86a2b3;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+}
+.diary-row label,
+.site-diary input[type='search'] {
+  flex: 1 1 220px;
+}
+.site-diary label {
+  display: block;
+  margin: 6px 0;
+}
+.site-diary fieldset {
+  margin: 16px 0;
+  border: 1px solid #b2c7d6;
+  border-radius: 6px;
+  max-height: 180px;
+  overflow: auto;
+  min-width: 0;
+}
+.site-diary input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+.site-diary [role='alert'] {
+  color: #a13408;
+}
+.app .site-diary fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.app .site-diary fieldset input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.diary-images img {
+  border: 1px solid #ccdce6;
+}
+@media (max-width: 1400px) {
+  .app .titlebar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 48px;
+    gap: 6px;
+    padding-block: 4px;
+    box-sizing: border-box;
+  }
+  .app .titlebar .project-name {
+    min-width: 80px;
+    max-width: 180px;
+  }
+  .app .titlebar button.buildings-link {
+    padding-inline: 7px;
+  }
+}

@@ -1,3 +1,4 @@
+import { SiteDiary } from './editor/SiteDiary';
 import { BuildingPreview } from './editor/BuildingPreview';
 import { RoomBudget } from './editor/RoomBudget';
 import { StartProject } from './StartProject';
@@ -369,6 +370,7 @@ export function App() {
       [
         ...Object.values(project.floors).map((f) => f.underlay?.assetId),
         ...(project.invoices ?? []).map((i) => i.attachment?.assetId),
+        ...(project.diary ?? []).flatMap((e) => e.photos),
       ]
         .filter((a): a is string => !!a && !!assets[a])
         .map((a) => [a, assets[a]!]),
@@ -410,6 +412,7 @@ export function App() {
           <span className="sep" />
           <BuildingPreview disabled={!ready || busy} />
           <RoomBudget disabled={!ready || busy} />
+          <SiteDiary disabled={!ready || busy} />
           <button className="buildings-link" onClick={() => changeMode(!simple)}>
             {t(simple ? 'setup.full' : 'setup.basic')}
           </button>
