@@ -1,6 +1,7 @@
 import type { CatalogItem } from '@ed/catalog';
 import {
   type ActuatorChannelType,
+  type ControlFunction,
   type Connection,
   type Id,
   type Panel,
@@ -253,7 +254,7 @@ export function panelTree(
 export type ConnectRefusal =
   /** prvek nemá silové připojení (KNX sběrnice, rozvaděč) */
   | 'notPowered'
-  /** chránič nemá vývod */
+  /** chránič ani binární vstup nemá vývod */
   | 'noOutput'
   /** druh kanálu aktoru neodpovídá prvku (motor žaluzie jen na žaluziový kanál…) */
   | 'channelType'
@@ -268,21 +269,45 @@ export function isPowered(item: CatalogItem | null): boolean {
   return item.ports.some((port) => port.type === 'power');
 }
 
+/** Kanály s relé, které jen spínají silový obvod. */
+const RELAY_CHANNELS: ActuatorChannelType[] = ['switch', 'switchCurrent', 'universal'];
+
+/** Funkce vazby podle druhu kanálu aktoru (žaluzie, stmívání, jinak spínání). */
+export function channelFunction(type: ActuatorChannelType | null | undefined): ControlFunction {
+  switch (type) {
+    case 'blind':
+    case 'blindDc':
+      return 'blind';
+    case 'dimmer':
+    case 'dim110':
+    case 'ledCv':
+    case 'ledCc':
+    case 'dali':
+      return 'dim';
+    default:
+      return 'switch';
+  }
+}
+
 /** Které druhy kanálů aktoru prvek snese (spínání zásuvek, stmívání svítidel, žaluzie…). */
 export function suitableChannelTypes(item: CatalogItem): ActuatorChannelType[] {
   switch (item.category) {
     case 'blind':
-      return ['blind'];
+      return ['blind', 'universal', 'blindDc'];
     case 'luminaire':
       return item.code === 'GEN-SV-LED'
-        ? ['ledCv', 'switch', 'dimmer']
+        ? ['ledCv', ...RELAY_CHANNELS, 'dimmer', 'dim110', 'ledCc']
         : item.code === 'GEN-SV-DALI'
-          ? ['dali', 'switch']
-          : ['switch', 'dimmer'];
-    case 'socket':
+          ? ['dali', ...RELAY_CHANNELS]
+          : [...RELAY_CHANNELS, 'dimmer', 'dim110', 'ledCc'];
     case 'fixedOutlet':
+      // kabelový vývod nemá určený spotřebič: může to být i hlavice, fan-coil nebo pohon ventilu
+      return item.code === 'GEN-VYVOD'
+        ? [...RELAY_CHANNELS, 'heating', 'fanCoil', 'analog']
+        : [...RELAY_CHANNELS];
+    case 'socket':
     case 'other':
-      return ['switch'];
+      return [...RELAY_CHANNELS];
     default:
       return [];
   }
@@ -294,7 +319,7 @@ export function connectToPanelDeviceRule(
   pd: Pick<PanelDevice, 'kind' | 'channelType'>,
 ): { ok: true } | { ok: false; reason: ConnectRefusal } {
   if (!isPowered(item)) return { ok: false, reason: 'notPowered' };
-  if (pd.kind === 'rcd') return { ok: false, reason: 'noOutput' };
+  if (pd.kind === 'rcd' || pd.kind === 'knxBinaryInput') return { ok: false, reason: 'noOutput' };
   if (pd.kind === 'knxActuator') {
     if (pd.channelType === null) return { ok: true };
     if (!suitableChannelTypes(item!).includes(pd.channelType))

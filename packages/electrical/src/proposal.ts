@@ -31,6 +31,7 @@ import {
   removePanelDevice,
 } from './connection-commands';
 import {
+  channelFunction,
   childrenIndex,
   circuitDevices,
   isPowered,
@@ -260,9 +261,7 @@ function functionForChannel(
   type: ActuatorChannelType | null,
   item: CatalogItem | null,
 ): ControlFunction {
-  if (type === 'blind' || item?.category === 'blind') return 'blind';
-  if (type === 'dimmer' || type === 'ledCv' || type === 'dali') return 'dim';
-  return 'switch';
+  return item?.category === 'blind' ? 'blind' : channelFunction(type);
 }
 
 /** Hlava řetězu: spínač se svítidly (váha = počet svítidel), nebo samostatný prvek (váha 1). */

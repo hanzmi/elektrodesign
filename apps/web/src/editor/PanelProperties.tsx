@@ -188,6 +188,8 @@ function summary(t: TFunction, pd: PanelDevice): string {
     parts.push(`${pd.characteristic ?? ''}${pd.ratedCurrentA ?? '?'}`);
   if (pd.poles) parts.push(`${pd.poles}P`);
   if (pd.residualMa) parts.push(`${pd.residualMa} mA${pd.rcdType ? ` ${pd.rcdType}` : ''}`);
+  if (pd.kind === 'knxBinaryInput')
+    return pd.channels ? t('panelDevice.inputsShort', { n: pd.channels }) : '';
   if (pd.kind === 'knxActuator')
     parts.push(
       `${pd.channels ?? '?'}× ${pd.channelType ? t(`panelDevice.channelType.${pd.channelType}`) : ''}`.trim(),
@@ -308,6 +310,9 @@ function PanelDeviceRow(props: {
   );
 }
 
+/** Volba „binární vstup“ v druhu kanálů. */
+const BINARY_INPUT = 'binaryInput';
+
 /** Parametry přístroje společné pro panel vlastností i pohled Rozvaděč (druh, kanály, jmenovité hodnoty). */
 export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
   const { t } = useTranslation();
@@ -315,6 +320,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
   const p = useProjectStore((s) => s.project);
   const { byCode } = useCatalog();
   const upd = (f: Parameters<typeof updatePanelDevice>[0]) => dispatch(updatePanelDevice(f));
+  const knxChannels = pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput';
   // změna druhu kanálů připojené prvky neodpojí, jen upozorní na nevhodné
   const unsuitable = Object.values(p.connections).filter((c) => {
     if (c.to.kind !== 'panelDevice' || c.to.panelDeviceId !== pd.id) return false;
@@ -350,21 +356,28 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
           onChange={(v) => upd({ id: pd.id, characteristic: v || null })}
         />
       )}
-      {pd.kind === 'knxActuator' && (
+      {knxChannels && (
         <>
           <SelectField
             label={t('panelDevice.channelTypeLabel')}
             testId="pd-channel-type"
-            value={pd.channelType ?? ''}
+            value={pd.kind === 'knxBinaryInput' ? BINARY_INPUT : (pd.channelType ?? '')}
             options={[
               ['', '—'],
               ...ACTUATOR_CHANNEL_TYPES.map(
                 (c) => [c, t(`panelDevice.channelType.${c}`)] as [string, string],
               ),
+              [BINARY_INPUT, t('panelDevice.binaryInput')],
             ]}
-            onChange={(v) =>
-              upd({ id: pd.id, channelType: (v || null) as ActuatorChannelType | null })
-            }
+            onChange={(v) => {
+              // binární vstup je jiný přístroj než aktor: volba vymění druh přístroje
+              const channelType = (v || null) as ActuatorChannelType | null;
+              if (v === BINARY_INPUT)
+                dispatch(replacePanelDevice({ id: pd.id, kind: 'knxBinaryInput' }));
+              else if (pd.kind === 'knxBinaryInput')
+                dispatch(replacePanelDevice({ id: pd.id, kind: 'knxActuator', channelType }));
+              else upd({ id: pd.id, channelType });
+            }}
           />
           {unsuitable > 0 && (
             <p className="hint warn" data-testid="pd-unsuitable">
@@ -372,7 +385,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
             </p>
           )}
           <OptionalNumberField
-            label={t('panelDevice.channels')}
+            label={t(pd.kind === 'knxBinaryInput' ? 'panelDevice.inputs' : 'panelDevice.channels')}
             value={pd.channels}
             testId="pd-channels"
             onCommit={(v) => upd({ id: pd.id, channels: v })}
@@ -384,7 +397,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
           />
         </>
       )}
-      {pd.kind !== 'knxActuator' && (
+      {!knxChannels && (
         <OptionalNumberField
           label={t('panelDevice.ratedCurrent')}
           value={pd.ratedCurrentA}
@@ -392,7 +405,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
           onCommit={(v) => upd({ id: pd.id, ratedCurrentA: v })}
         />
       )}
-      {pd.kind !== 'knxActuator' && (
+      {!knxChannels && (
         <OptionalNumberField
           label={t('panelDevice.poles')}
           value={pd.poles}

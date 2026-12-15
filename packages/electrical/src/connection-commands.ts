@@ -46,9 +46,9 @@ function panelDeviceOf(d: D, id: Id) {
   return pd;
 }
 
-/** Počet vývodů / kanálů přístroje: chránič 0, jistič a RCBO 1, aktor podle kanálů. */
+/** Počet vývodů / kanálů přístroje: chránič a binární vstup 0 (nic nenapájí), jistič a RCBO 1, aktor podle kanálů. */
 export function outputCount(pd: Pick<PanelDevice, 'kind' | 'channels'>): number {
-  if (pd.kind === 'rcd') return 0;
+  if (pd.kind === 'rcd' || pd.kind === 'knxBinaryInput') return 0;
   if (pd.kind === 'knxActuator') return pd.channels ?? 0;
   return 1;
 }
@@ -344,18 +344,14 @@ export const replacePanelDevice = defineCommand<
   const next = { kind, channels: fields.channels !== undefined ? fields.channels : pd.channels };
   const used = usedChannels(d, id);
   // binární vstup nic nespíná – spotřebiče z aktoru na něm zůstat nesmí
-  const n =
-    kind === 'knxBinaryInput'
-      ? 0
-      : kind === 'knxActuator' && next.channels === null
-        ? Infinity
-        : outputCount(next);
+  const n = kind === 'knxActuator' && next.channels === null ? Infinity : outputCount(next);
   if (used.some((c) => c > n))
     throw new CommandError('Nový přístroj nemá dost vývodů pro připojené prvky.');
   pd.kind = kind;
   if (kind !== 'knxActuator') {
     pd.channelType = null;
-    pd.channels = null;
+    // binární vstup má také kanály (vstupy), jejich počet zůstane
+    if (kind !== 'knxBinaryInput') pd.channels = null;
     pd.supplyId = null;
   }
   if (kind !== 'rcd' && kind !== 'rcbo') {

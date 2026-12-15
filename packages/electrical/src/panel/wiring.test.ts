@@ -15,6 +15,7 @@ import type { CircuitRow } from './circuits';
 import { layoutPanel, movePanelDevice, updateEnclosure } from './commands';
 import {
   blindConductors,
+  lowVoltageConductors,
   cableConductors,
   panelWiring,
   terminalBlock,
@@ -204,6 +205,9 @@ describe('svorky vývodů podle kabelu', () => {
     expect(cableConductors('neznámý', false)).toEqual(['L', 'N', 'PE']);
     expect(terminalBlock(['L', 'N', 'PE'], 'CYKY-J 3×6')).toBe('feedThrough');
     expect(terminalBlock(['L', 'N', 'PE'], 'CYKY-J 3×4')).toBe('lnpe');
+    expect(terminalBlock(['L1', 'L2', 'L3', 'N', 'PE'], 'CYKY-J 5×2,5')).toBe('lnpe');
+    expect(terminalBlock(['L1', 'L2', 'L3', 'N', 'PE'], 'CYKY-J 5×6')).toBe('feedThrough');
+    expect(terminalBlock(['L1', 'L2', 'L3', 'PE'], 'CYKY-J 4×2,5')).toBe('feedThrough');
     expect(terminalBlock(['L', 'N'], 'CYKY-O 2×1,5')).toBe('feedThrough');
   });
 
@@ -238,8 +242,26 @@ describe('svorky vývodů podle kabelu', () => {
     expect(terminalBodies(of('AK1.A')!)).toEqual([['BK'], ['BN', 'N', 'PE']]);
     expect(terminalBodies(of('FA01')!)).toEqual([['L'], ['1']]);
     // žaluzie 2 × (patrová + průchozí), ostatní 2 × (L a další žíla); N a PE na přípojnice
-    expect(w.blocks).toEqual({ lnpe: 2, feedThrough: 6 });
-    expect(w.peCount).toBe(4);
+    expect(w.blocks).toEqual({ lnpe: 2, ll: 0, feedThrough: 6 });
+    // PE řadových svorek jde DIN lištou, jen průchozí svorky mají PE přímo na přípojnici
+    expect([w.peCount, w.peRail]).toEqual([2, 2]);
+  });
+
+  it('malé napětí (žaluzie 24 V DC, LED): očíslované žíly bez N přípojnice', () => {
+    expect(lowVoltageConductors('CYKY-O 2×1,5')).toEqual(['1', '2']);
+    expect(lowVoltageConductors('CYKY-J 5×1,5')).toEqual(['1', '2', '3', '4', 'PE']);
+    expect(lowVoltageConductors(null)).toEqual(['1', '2']);
+    const s = setup();
+    const ak = s.pd('knxActuator', 'AK1', { channelType: 'blindDc', channels: 4 });
+    const w = panelWiring(s.p, s.panelId, [
+      row('RP/AK1.A', ak, {
+        deviceIds: ['a' as Id],
+        feederCables: ['CYKY-O 2×1,5'],
+        feederBlinds: [true],
+      }),
+    ]);
+    expect(w.terminals[0]).toMatchObject({ conductors: ['1', '2'], block: 'feedThrough' });
+    expect(w.nBars[0]!.count).toBe(0);
   });
 
   it('řadové svorky skupiny: náhradní žíla zvlášť, velký průřez bez patrových svorek', () => {
@@ -294,15 +316,19 @@ describe('svorky vývodů podle kabelu', () => {
         label: 'FA03',
         cable: 'CYKY-J 5×4',
         conductors: ['L1', 'L2', 'L3', 'N', 'PE'],
-        block: 'feedThrough',
+        block: 'lnpe',
         nBar: 'main',
-        ownNPe: false,
+        ownNPe: true,
       },
     ]);
-    // automatický výběr svorek: L/N/PE kabel do 4 mm² → jedna patrová svorka, jinak průchozí
-    expect(w.blocks).toEqual({ lnpe: 2, feedThrough: 3 });
-    // PE všech vývodů na společné PE přípojnici, N bez chrániče na hlavní N přípojnici
-    expect(w.peCount).toBe(3);
+    // L/N/PE kabel do 4 mm² → jedna patrová svorka, 3F kabel k ní navíc svorku pro L2 a L3
+    expect(terminalBodies(w.terminals[2]!)).toEqual([
+      ['L1', 'N', 'PE'],
+      ['L2', 'L3'],
+    ]);
+    expect(w.blocks).toEqual({ lnpe: 3, ll: 1, feedThrough: 0 });
+    // PE řadových svorek jde DIN lištou, jen průchozí svorky mají PE přímo na přípojnici
+    expect([w.peCount, w.peRail]).toEqual([0, 3]);
     expect(w.nBars).toEqual([{ id: 'main', label: 'N', count: 3 }]);
   });
 });
@@ -369,10 +395,14 @@ describe('N přípojnice podle chráničů', () => {
       ['FA02', 'main'],
       ['FA03', 'device'],
     ]);
+    // vstupní N dostává chránič i jistič s chráničem z hlavní N přípojnice, jistič ne
+    expect(w.neutralFeeds).toEqual([fi, fa3]);
     expect(w.nBars).toEqual([
-      { id: 'main', label: 'N', count: 1 },
+      // jeden vývod a vstupní N chrániče a RCBO
+      { id: 'main', label: 'N', count: 3 },
       { id: fi, label: 'N FI01', count: 2 },
     ]);
-    expect(w.peCount).toBe(4);
+    // PE řadových svorek jde DIN lištou, jen průchozí svorky mají PE přímo na přípojnici
+    expect([w.peCount, w.peRail]).toEqual([0, 4]);
   });
 });

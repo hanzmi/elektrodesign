@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -278,8 +278,26 @@ export const PANEL_DEVICE_KINDS = [
 ] as const;
 export type PanelDeviceKind = (typeof PANEL_DEVICE_KINDS)[number];
 
-/** Druh kanálu KNX aktoru (spínací, stmívací, žaluziový, LED CV, DALI brána). */
-export const ACTUATOR_CHANNEL_TYPES = ['switch', 'dimmer', 'blind', 'ledCv', 'dali'] as const;
+/**
+ * Druh kanálu KNX aktoru podle sortimentu výrobců: spínací (i s měřením proudu), univerzální
+ * spínací / žaluziový, žaluziový 230 V a 24 V DC, stmívací fázový a 1–10 V, LED s konstantním
+ * napětím (CV) a proudem (CC), DALI brána, topný pro termopohony, fan-coil a analogový výstup.
+ */
+export const ACTUATOR_CHANNEL_TYPES = [
+  'switch',
+  'switchCurrent',
+  'universal',
+  'blind',
+  'blindDc',
+  'dimmer',
+  'dim110',
+  'ledCv',
+  'ledCc',
+  'dali',
+  'heating',
+  'fanCoil',
+  'analog',
+] as const;
 export type ActuatorChannelType = (typeof ACTUATOR_CHANNEL_TYPES)[number];
 
 /**

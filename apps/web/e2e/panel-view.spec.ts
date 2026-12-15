@@ -204,11 +204,10 @@ test.describe('zapojení v čelním pohledu', () => {
     await expect(group).toHaveAttribute('data-conductors', 'L,N,PE');
     // patrová svorka: L, N a PE nad sebou, N a PE z ní vedou na přípojnice
     await expect(group.locator('rect.pf-term')).toHaveCount(3);
-    for (const bar of ['PE', 'N FI01'])
-      await expect(page.locator(`[data-testid="panel-net"][data-bar="${bar}"]`)).toHaveAttribute(
-        'data-count',
-        '1',
-      );
+    await expect(page.locator('[data-testid="panel-net"][data-bar="N FI01"]')).toHaveAttribute(
+      'data-count',
+      '1',
+    );
     await expect(page.locator('[data-testid="panel-net"][data-bar="N"]')).toHaveCount(0);
     // N obvodu pod chráničem na N svorkovnici chrániče, PE na společné PE přípojnici
     await expect(page.locator('[data-testid="panel-bridge"][data-label="N FI01"]')).toHaveAttribute(
@@ -217,12 +216,18 @@ test.describe('zapojení v čelním pohledu', () => {
     );
     await expect(page.locator('[data-testid="panel-bridge"][data-label="N"]')).toHaveAttribute(
       'data-count',
-      '0',
+      '1', // vstupní N chrániče
     );
-    await expect(page.locator('[data-testid="panel-bridge"][data-label="PE"]')).toHaveAttribute(
-      'data-count',
-      '1',
-    );
+    // PE řadové svorky jde DIN lištou: žádný vodič, lišta se zvýrazní po kliknutí
+    const peBar = page.locator('[data-testid="panel-bridge"][data-label="PE"]');
+    await expect(peBar).toHaveAttribute('data-count', '0');
+    await expect(peBar).toHaveAttribute('data-rail', '1');
+    await expect(page.locator('[data-testid="panel-net"][data-bar="PE"]')).toHaveCount(0);
+    await expect(page.getByTestId('panel-rail-pe')).toHaveCount(1); // FA01 je vybraný
+    await peBar.click();
+    await expect(page.getByTestId('panel-rail-pe-note')).toHaveText('PE vede DIN lištou');
+    await peBar.click();
+    await expect(page.getByTestId('panel-rail-pe')).toHaveCount(0);
     await expect(page.locator('[data-testid="panel-rcd-n"][data-rcd="FI01"]')).toHaveCount(1);
     await expect(page.getByTestId('panel-pen-to-pe')).toHaveCount(1);
     await expect(page.getByTestId('panel-terminal-rail')).toHaveCount(1);
@@ -282,11 +287,37 @@ test.describe('zapojení v čelním pohledu', () => {
     await expect(feed).toHaveAttribute('data-phases', 'L1,L2,L3');
     for (const ph of ['l1', 'l2', 'l3'])
       await expect(feed.locator(`path.pf-wire.${ph}`)).toHaveCount(1);
+    // svorky chrániče jsou od sebe na jeden modul (36 px), N vpravo
+    const ports = await page
+      .locator('[data-testid="panel-front-device"][data-label="FI01"] [data-testid="pf-port"]')
+      .evaluateAll((els) =>
+        els
+          .filter((e) => e.getAttribute('cy') === '5')
+          .map((e) => [e.getAttribute('data-pole'), Number(e.getAttribute('cx'))] as const),
+      );
+    expect(ports.map(([pole]) => pole)).toEqual(['L1', 'L2', 'L3', 'N']);
+    for (let i = 1; i < ports.length; i++)
+      expect(ports[i]![1] - ports[i - 1]![1]).toBeGreaterThan(34);
     await expect(page.locator('[data-testid="panel-busbar"][data-from="FI01"]')).toHaveAttribute(
       'data-phases',
       'L3',
     );
     await expect(group.locator('path.pf-out-wire.l3')).toHaveCount(1);
+
+    // vstupní N chrániče z hlavní N přípojnice; vodiče vybraného chrániče jsou zvýrazněné
+    const nFeed = page.locator('[data-testid="panel-n-feed"][data-rcd="FI01"]');
+    await expect(nFeed).toHaveClass(/\bhl\b/);
+    await expect(page.locator('[data-testid="panel-rcd-n"][data-rcd="FI01"]')).toHaveClass(
+      /\bhl\b/,
+    );
+    await expect(feed.locator('path.pf-wire.hl')).toHaveCount(3);
+    await expect(group.locator('path.pf-out-wire.dim')).toHaveCount(1);
+    await page.locator('[data-testid="panel-front-device"][data-label="FA01"]').click();
+    await expect(nFeed).toHaveClass(/\bdim\b/);
+    await expect(group.locator('path.pf-out-wire.hl')).toHaveCount(1);
+    // klik mimo přístroje výběr i zvýraznění zruší
+    await page.locator('rect.pf-box').click({ position: { x: 4, y: 100 } });
+    await expect(page.locator('.panel-front .dim, .panel-front .hl')).toHaveCount(0);
 
     await page.getByTestId('panel-wiring-toggle').uncheck();
     await expect(page.getByTestId('panel-terminals')).toHaveCount(0);
@@ -343,8 +374,12 @@ test('KNX aktor: druh a počet kanálů i změna na binární vstup přímo v po
   // průchozí svorka pro černou a patrová pro hnědou, N a PE; N a PE na přípojnicích
   await expect(blind.getByTestId('panel-feed-through')).toHaveCount(1);
   await expect(blind.getByTestId('panel-lnpe')).toHaveCount(1);
-  for (const bar of ['PE', 'N'])
-    await expect(page.locator(`[data-testid="panel-net"][data-bar="${bar}"]`)).toHaveCount(1);
+  await expect(page.locator('[data-testid="panel-net"][data-bar="N"]')).toHaveCount(1);
+  // další druhy kanálů: univerzální žaluzii snese, topný ne
+  await detail.getByTestId('pd-channel-type').selectOption('universal');
+  await expect(detail.getByTestId('pd-unsuitable')).toHaveCount(0);
+  await detail.getByTestId('pd-channel-type').selectOption('heating');
+  await expect(detail.getByTestId('pd-unsuitable')).toHaveCount(1);
   if (process.env['TERM_SHOT'])
     await page.getByTestId('panel-front').screenshot({ path: process.env['TERM_SHOT'] });
   await detail.getByTestId('pd-channel-type').selectOption({ label: 'stmívací' });
@@ -361,7 +396,122 @@ test('KNX aktor: druh a počet kanálů i změna na binární vstup přímo v po
   await page.getByTestId('connect-disconnect').click();
   await page.getByTestId('view-panel').click();
   await ak.click();
+  await detail.getByTestId('pd-channel-type').selectOption({ label: 'binární vstup' });
+  await expect(ak).toContainText('8× vstup');
+  await detail.getByTestId('pd-channel-type').selectOption({ label: 'spínací' });
+  await expect(detail.getByTestId('pd-kind')).toHaveValue('knxActuator');
+  await expect(ak).toContainText('8× spínací');
   await detail.getByTestId('pd-kind').selectOption({ label: 'KNX binární vstup' });
-  await expect(detail.getByTestId('pd-channel-type')).toHaveCount(0);
+  await expect(detail.getByTestId('pd-channel-type')).toHaveValue('binaryInput');
   await expect(detail.getByTestId('pd-kind')).toHaveValue('knxBinaryInput');
+});
+
+test('3F kabel s 5 žilami: svorka L1/N/PE doplněná svorkou pro L2 a L3', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await pickItem(page, 'GEN-ZAS400-16');
+  await clickMm(page, 1200, 300);
+  await selectMode(page);
+  await clickMm(page, 3200, 50);
+  await page.getByTestId('panel-add-breaker').click();
+  await page.getByTestId('panel-open-view').click();
+  await page.getByTestId('panel-layout').click();
+  await page.locator('[data-testid="panel-front-device"][data-label="FA01"]').click();
+  await page.getByTestId('pd-phase-count').selectOption('3');
+  await page.getByTestId('view-plan').click();
+  await clickMm(page, 1200, 130);
+  await openConnect(page);
+  await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
+  await page.getByTestId('connect-save').click();
+  await page.getByTestId('view-panel').click();
+  const group = page.locator('[data-testid="panel-terminal-group"][data-label="FA01"]');
+  await expect(group).toHaveAttribute('data-conductors', 'L1,L2,L3,N,PE');
+  const cores = (id: string) =>
+    group
+      .getByTestId(id)
+      .locator('rect.pf-term')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-core')));
+  expect(await cores('panel-lnpe')).toEqual(['L1', 'N', 'PE']);
+  expect(await cores('panel-ll')).toEqual(['L2', 'L3']);
+  for (const ph of ['l1', 'l2', 'l3'])
+    await expect(group.locator(`path.pf-out-wire.${ph}`)).toHaveCount(1);
+  if (process.env['LL_SHOT'])
+    await page.getByTestId('panel-front').screenshot({ path: process.env['LL_SHOT'] });
+});
+
+test('čelní pohled: přiblížení kolečkem a tlačítky, posun tažením, přesun přístroje', async ({
+  page,
+}) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await selectMode(page);
+  await clickMm(page, 3200, 50);
+  await page.getByTestId('panel-add-breaker').click();
+  await page.getByTestId('panel-open-view').click();
+  await page.getByTestId('panel-layout').click();
+  const front = page.getByTestId('panel-front');
+  const fa = page.locator('[data-testid="panel-front-device"][data-label="FA01"]');
+  const width = async () => (await front.boundingBox())!.width;
+  const before = await width();
+
+  // kolečko přibližuje u kurzoru: přístroj pod ním zůstane na místě
+  const at = (await fa.boundingBox())!;
+  const c = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+  await page.mouse.move(c.x, c.y);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -200);
+  await expect.poll(width).toBeGreaterThan(before * 2);
+  const box = (await page.getByTestId('panel-zoom-box').boundingBox())!;
+  const big = (await fa.boundingBox())!;
+  expect(big.x).toBeLessThan(Math.max(c.x, box.x + 1));
+  expect(big.x + big.width).toBeGreaterThan(c.x);
+
+  // posun tažením za volné místo nepřesune vybraný přístroj
+  await fa.click();
+  const index = await fa.getAttribute('data-index');
+  const y = box.y + box.height - 40;
+  await page.mouse.move(box.x + box.width - 60, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 260, y, { steps: 5 });
+  await page.mouse.up();
+  expect(await page.getByTestId('panel-zoom-box').evaluate((el) => el.scrollLeft)).toBeGreaterThan(
+    50,
+  );
+  await expect(fa).toHaveAttribute('data-index', index!);
+
+  // zpět na šířku, tlačítka; přesun přístroje tažením funguje i v přiblížení
+  await page.getByTestId('panel-zoom-fit').click();
+  await expect.poll(width).toBeCloseTo(before, 0);
+  await page.getByTestId('panel-zoom-in').click();
+  await expect(page.getByTestId('panel-zoom-value')).toContainText('125 %');
+  const d = (await fa.boundingBox())!;
+  const slot = (await page
+    .locator('[data-testid="panel-slot"][data-row="0"][data-index="5"]')
+    .boundingBox())!;
+  await page.mouse.move(d.x + 10, d.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(slot.x + 10, d.y + 20, { steps: 5 });
+  await page.mouse.up();
+  await expect(fa).toHaveAttribute('data-index', '5');
 });

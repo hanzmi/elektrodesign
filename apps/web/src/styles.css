@@ -1946,6 +1946,23 @@ button.linklike.ctl {
   padding-left: 18px;
   color: #b45309;
 }
+.zoom-box-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.zoom-box-bar button {
+  min-width: 32px;
+}
+.zoom-box-view {
+  overflow: auto;
+  max-height: max(360px, calc(100vh - 300px));
+  cursor: grab;
+}
+.zoom-box-view:active {
+  cursor: grabbing;
+}
 .panel-front {
   display: block;
   max-width: 100%;
@@ -2000,6 +2017,7 @@ button.linklike.ctl {
   fill: #0f172a;
   pointer-events: none;
 }
+/* popisek pod svorkami */
 .pf-label {
   font-weight: 600;
 }
@@ -2322,6 +2340,9 @@ button.linklike.ctl {
   font-size: 9px;
   font-weight: 600;
 }
+.pf-term-label.vertical {
+  text-anchor: start;
+}
 .pf-term-title {
   font-weight: 600;
 }
@@ -2388,8 +2409,24 @@ button.linklike.ctl {
 .pf-net.n {
   stroke: #2563eb;
 }
-.pf-net.pe {
+.pf-port {
+  fill: #fff;
+  stroke: #475569;
+  stroke-width: 1;
+  pointer-events: none;
+}
+.pf-port.n {
+  stroke: #2563eb;
+}
+.pf-rail-pe {
+  fill: url(#pf-pe-stripes);
   stroke: #16a34a;
+}
+.pf-rail-pe-note {
+  text-anchor: end;
+  font-size: 10px;
+  font-weight: 600;
+  fill: #15803d;
 }
 .pf-out-wire.n {
   stroke: #2563eb;
@@ -2400,6 +2437,20 @@ button.linklike.ctl {
 .pf-link.rcd {
   stroke-width: 1.5;
   opacity: 0.6;
+}
+/* vodiče vybraného přístroje a ztlumené ostatní */
+.panel-front .dim {
+  opacity: 0.22;
+}
+.panel-front .hl {
+  opacity: 1;
+  stroke-width: 3;
+}
+.panel-front .pf-busbar.hl {
+  stroke-width: 4;
+}
+.panel-front .pf-out-wire.hl {
+  stroke-width: 2;
 }
 .pf-phase {
   text-anchor: middle;
