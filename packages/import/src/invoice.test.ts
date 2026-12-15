@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { invoiceHints } from './invoice';
+import { invoiceHints, scanHints } from './invoice';
 it('čte české popisky a nepoužije datum splatnosti ani variabilní symbol', () => {
   expect(
     invoiceHints(
@@ -23,4 +23,27 @@ it('neodhaduje konfliktní cenu, měnu, doplatek po záloze ani neplatné datum'
   ])
     expect(invoiceHints(s)).toEqual({});
   expect(invoiceHints('Celkem s DPH: 1.234,56 CZK')).toEqual({ amount: '1234,56' });
+});
+it('ověří samostatnou částku skenu proti české QR platbě', () => {
+  const qr = 'SPD*1.0*AM:1234.50*CC:CZK';
+  const text = 'Faktura 2030-101\nDODAVATEL\nTest s.r.o.\n1 234,50 Kč';
+  expect(scanHints(text, qr)).toEqual({
+    supplier: 'Test s.r.o.',
+    number: '2030-101',
+    amount: '1234,50',
+  });
+  for (const code of [
+    undefined,
+    qr.replace('CZK', 'EUR'),
+    qr.replace('1234', '1235'),
+    'https://example.org',
+  ])
+    expect(scanHints(text, code).amount).toBeUndefined();
+  for (const content of [
+    'Záloha\n' + text,
+    'Celkem 50 Kč\n' + text,
+    'Cena položky 1 234,50 Kč',
+    '',
+  ])
+    expect(scanHints(content, qr).amount).toBeUndefined();
 });

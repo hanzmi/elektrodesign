@@ -44,7 +44,10 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
     setReading(true);
     try {
       const { invoiceText, invoiceHints } = await loadPdfTools();
-      const found = invoiceHints(await invoiceText(bytes));
+      const text = await invoiceText(bytes);
+      const found = text.trim()
+        ? invoiceHints(text)
+        : await (await import('../import/scan')).scanInvoice(bytes);
       for (const [name, value] of Object.entries(found)) {
         const field = form.current?.elements.namedItem(name);
         if (

@@ -64,3 +64,21 @@ export function invoiceHints(text: string): InvoiceHints {
     result.amount = amount;
   return result;
 }
+
+/** QR platba může být jen doplatek. Vyžadujeme shodu se samostatnou částkou na dokladu. */
+export function scanHints(text: string, qr?: string): InvoiceHints {
+  const hints = invoiceHints(text);
+  if (!qr?.startsWith('SPD*1.0*')) return hints;
+  const fields = qr.split('*');
+  const amounts = fields.filter((f) => f.startsWith('AM:'));
+  if (amounts.length !== 1 || !fields.includes('CC:CZK')) return hints;
+  const raw = amounts[0]!.slice(3);
+  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(raw)) return hints;
+  for (const line of text.split('\n')) {
+    const standalone = invoiceHints('Celkem: ' + line.trim()).amount;
+    if (standalone && Number(standalone.replace(',', '.')) === Number(raw)) {
+      return invoiceHints(text + '\nCelkem: ' + standalone + ' Kč');
+    }
+  }
+  return hints;
+}
