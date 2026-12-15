@@ -154,8 +154,11 @@ export async function listProjects() {
 // Historie změn drží původní PDF v paměti pro krok zpět. Na disk ukládáme pouze používané faktury.
 function storedAssets({ project, assets }: DocumentData) {
   const used = new Set(project.invoices?.map((i) => i.attachment?.assetId));
+  for (const entry of project.diary ?? []) for (const photo of entry.photos) used.add(photo);
   return Object.fromEntries(
-    Object.entries(assets).filter(([key]) => !key.startsWith('invoices/') || used.has(key)),
+    Object.entries(assets).filter(
+      ([key]) => (!key.startsWith('invoices/') && !key.startsWith('diary/')) || used.has(key),
+    ),
   );
 }
 

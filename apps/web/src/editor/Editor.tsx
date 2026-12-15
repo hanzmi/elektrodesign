@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { disciplineOf } from '@ed/lowvoltage';
 import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
@@ -172,6 +173,7 @@ export interface PickState {
 }
 
 export function Editor(props: {
+  legendHost: HTMLDivElement | null;
   picks: Point[];
   onPick: (p: Point) => void;
   width: number;
@@ -201,6 +203,7 @@ export function Editor(props: {
     repeatDevice,
     equipmentKind,
     placingEquipment,
+    placementTool,
     equipmentIds,
     zoneShape,
     wallDrawing,
@@ -391,7 +394,7 @@ export function Editor(props: {
     setDraft([]);
     setRoomDraft([]);
     setRouteDraft([]);
-  }, [tool, floorId, zoneShape]);
+  }, [tool, floorId, zoneShape, placementTool]);
 
   const tolMm = SNAP_PX / view.scale;
   const [equipmentGaps, setEquipmentGaps] = useState<DeviceSnap['gaps']>();
@@ -402,7 +405,7 @@ export function Editor(props: {
   useEffect(() => {
     setDeviceMenu(null);
     showGhost(null);
-  }, [tool, floorId]);
+  }, [tool, floorId, placementTool]);
   const [equipmentMenu, setEquipmentMenu] = useState<Point | null>(null);
   useEffect(() => {
     if (tool !== 'equipment') setEquipmentMenu(null);
@@ -1325,7 +1328,16 @@ export function Editor(props: {
         }
         // Esc bez rozkreslené věci: kreslení stěn → úpravy stěn, jinak nástroj vypne
         if (idle && !pick && !connectFor && tool === 'wall' && wallDrawing) setWallDrawing(false);
-        else if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
+        else if (
+          idle &&
+          !pick &&
+          !connectFor &&
+          placementTool &&
+          (placementTool !== 'equipment' || placingEquipment)
+        ) {
+          useProjectStore.setState({ placementTool: null, placingEquipment: false });
+          showGhost(null);
+        } else if (idle && !pick && !connectFor && tool !== 'select') setTool('select');
         setDraft([]);
         setRoomDraft([]);
         setRouteDraft([]);
@@ -1374,7 +1386,7 @@ export function Editor(props: {
     const s = snapAt(ptr.local, chain, undefined, e?.evt.shiftKey ?? false);
     setSnap(s);
     setCursor(tool === 'equipment' ? equipmentCenter(s.point, e?.evt.shiftKey ?? false) : s.point);
-    if (tool === 'device' && floorId) {
+    if (tool === 'device' && (repeatDevice || placementTool === 'device') && floorId) {
       showGhost(ghostAt(ptr.local, settings.deviceCode, repeatDevice || (e?.evt.altKey ?? false)));
     } else if (ghost) setGhost(null);
   };
@@ -1464,7 +1476,7 @@ export function Editor(props: {
     if (skipBoxClick.current || e.evt.button !== 0 || !floorId) return;
     const ptr = pointer();
     if (!ptr) return;
-    // klik mimo existující věci v kreslicím nástroji: výběr se zruší a kreslí se nová
+    // Klik mimo objekt zruší výběr. Vkládání vyžaduje aktivní položku.
     if (selection && tool !== 'select' && tool !== 'calibrate' && tool !== 'align') select(null);
     switch (tool) {
       case 'wall': {
@@ -1490,6 +1502,7 @@ export function Editor(props: {
       }
       case 'opening': {
         // nový otvor na nejbližší stěnu, do nejbližší volné mezery mezi ostatními otvory
+        if (placementTool !== 'opening') return;
         const kind = settings.openingKind;
         const width = openingDefaults(kind).widthMm;
         // i s případným pouzdrem (výchozí strana začátek, jako u nových dveří)
@@ -1506,7 +1519,7 @@ export function Editor(props: {
         return;
       }
       case 'equipment': {
-        if (!placingEquipment && !e.evt.ctrlKey) {
+        if (!placingEquipment && !(placementTool === 'equipment' && e.evt.ctrlKey)) {
           useProjectStore.setState({ equipmentIds: [] });
           return;
         }
@@ -1568,6 +1581,7 @@ export function Editor(props: {
         return;
       }
       case 'room': {
+        if (placementTool !== 'room') return;
         const s = snapAt(ptr.local, roomDraft, undefined, e.evt.shiftKey);
         if (roomDraft.length === 0) {
           const area = roomAt(plan.rooms.detected, ptr.local);
@@ -1602,7 +1616,7 @@ export function Editor(props: {
           }
           return;
         }
-        placeAt(ptr.local, settings.deviceCode, e.evt.altKey);
+        if (placementTool === 'device') placeAt(ptr.local, settings.deviceCode, e.evt.altKey);
         return;
       case 'route': {
         if (e.evt.detail >= 2) {
@@ -1651,18 +1665,22 @@ export function Editor(props: {
   const pxPerUnit = isPdfUnderlay ? (pdfPage?.pxPerPt ?? 1) : 1;
   const selectable = tool === 'select';
   // bez nástroje jde vybrat cokoli; kreslicí nástroj vybírá jen existující věci svého typu, a to jen
-  // když se zrovna nekreslí (klik mimo ně začne kreslit novou, Ctrl+klik kreslí vždy)
+  // když se zrovna nekreslí.
   const idle = draft.length === 0 && roomDraft.length === 0 && routeDraft.length === 0;
-  /** Úpravy stěn (posun stěn a rohů, přepis kót) jen v nástroji Stěna bez kreslení. */
-  const wallEdit = tool === 'wall' && !wallDrawing;
+  const wallEdit = !pick && (selectable || (tool === 'wall' && !wallDrawing));
   const picks = (k: PickKind) =>
-    // stěny jde vybrat jen v úpravách stěn (nástroj Stěna bez kreslení), jinde vůbec
     k === 'wall'
       ? wallEdit
       : selectable || (tool !== 'wall' && idle && (TOOL_PICKS[tool] ?? []).includes(k));
   /** Klik na existující věc: vybere ji a nepustí klik dál ke kreslení (Ctrl+klik kreslí). */
   const pickClick = (e: Konva.KonvaEventObject<MouseEvent>, s: NonNullable<Selection>) => {
-    if (!selectable && e.evt.ctrlKey) return false;
+    if (
+      !selectable &&
+      e.evt.ctrlKey &&
+      (placementTool === tool || tool === 'route' || tool === 'riser')
+    )
+      return false;
+    if (placementTool) useProjectStore.setState({ placementTool: null });
     e.cancelBubble = true;
     select(s);
     return true;
@@ -2117,7 +2135,7 @@ export function Editor(props: {
                   dash={pending && !sel ? [px(6), px(4)] : []}
                   listening={picks('wall')}
                   onClick={(e) => pickClick(e, { kind: 'wall', id: w.id })}
-                  draggable={wallEdit}
+                  draggable={wallEdit && (!selectable || sel)}
                   onMouseDown={() => {
                     // místo uchopení: dragstart přijde až po pár pixelech pohybu
                     wallGrab.current = pointer()?.local ?? null;
@@ -2282,133 +2300,136 @@ export function Editor(props: {
             )}
 
             {/* prvky (M2): značky na líci stěny, u okna, v rámečku nebo volně */}
-            {floorId &&
-              floorAssemblies.map(({ assembly: a, base }) => (
-                <AssemblyFrame
-                  key={a.id}
-                  assembly={a}
-                  base={base}
-                  muted={a.members.length > 0 && a.members.every((m) => mutedIds.has(m))}
-                  selected={selection?.kind === 'assembly' && selection.id === a.id}
-                  draggable={picks('assembly') && !a.locked}
-                  px={px}
-                  label={frameLabel(a)}
-                  onClick={(e) => {
-                    if (!picks('assembly')) return;
-                    pickClick(e, { kind: 'assembly', id: a.id });
-                  }}
-                  onSnap={(raw, shift) =>
-                    alignDrag(
-                      a.id,
-                      byCode.get(project.devices[a.members[0]!]?.catalogCode ?? ''),
-                      raw,
-                      shift,
-                    )
-                  }
-                  onDragEnd={(local, shift) => moveAssemblyTo(a.id, local, shift)}
-                />
-              ))}
-            {floorId &&
-              deviceViews.map((v) => {
-                const group = multi.length > 1 && multi.includes(v.device.id);
-                const previewPoint =
-                  group && groupPreview
-                    ? { x: v.pose.x + groupPreview.shift.x, y: v.pose.y + groupPreview.shift.y }
-                    : null;
-                const asmId = v.frame?.assembly.id ?? null;
-                const sel =
-                  (selection?.kind === 'device' && selection.id === v.device.id) ||
-                  (selection?.kind === 'assembly' && selection.id === asmId) ||
-                  multi.includes(v.device.id);
-                return (
-                  <DeviceShape
-                    key={
-                      editedView === v
-                        ? `${v.device.id}@${v.pose.x},${v.pose.y},${v.heightMm}`
-                        : v.device.id
-                    }
-                    {...(picks('device') && !pick && !repeatDevice
-                      ? {
-                          context: (ev: Konva.KonvaEventObject<MouseEvent>) => {
-                            ev.cancelBubble = true;
-                            ev.evt.preventDefault();
-                            if (!multi.includes(v.device.id))
-                              select({ kind: 'device', id: v.device.id });
-                            useProjectStore.getState().setConnectFor(null);
-                            const rect = rootRef.current!.getBoundingClientRect();
-                            setDeviceMenu({
-                              x: ev.evt.clientX - rect.left,
-                              y: ev.evt.clientY - rect.top,
-                            });
-                          },
-                        }
-                      : {})}
-                    view={
-                      previewPoint
-                        ? { ...v, pose: { ...v.pose, x: previewPoint.x, y: previewPoint.y } }
-                        : v
-                    }
-                    selected={sel || editedView === v}
-                    muted={mutedIds.has(v.device.id)}
-                    invalid={
-                      group &&
-                      !!groupPreview?.error &&
-                      (!groupPreview.blocked || groupPreview.blocked === v.device.id)
-                    }
+            <Group listening={picks('device')}>
+              {floorId &&
+                floorAssemblies.map(({ assembly: a, base }) => (
+                  <AssemblyFrame
+                    key={a.id}
+                    assembly={a}
+                    base={base}
+                    muted={a.members.length > 0 && a.members.every((m) => mutedIds.has(m))}
+                    selected={selection?.kind === 'assembly' && selection.id === a.id}
+                    draggable={picks('assembly') && !a.locked}
                     px={px}
-                    showLabel={settings.showDeviceLabels}
-                    heightText={
-                      // vodorovný rámeček má jednu výšku v popisku obrysu
-                      v.device.mounting === 'wall' && v.frame?.assembly.orientation !== 'horizontal'
-                        ? t('device.heightLabel', { height: v.heightMm ?? '?' })
-                        : null
-                    }
-                    draggable={picks('device') && !v.device.locked}
+                    label={frameLabel(a)}
                     onClick={(e) => {
-                      if (!picks('device') || e.evt.button !== 0) return;
-                      if (repeatDevice) {
-                        e.cancelBubble = true;
-                        return;
-                      }
-                      if (pick) {
-                        // výběr cíle pro „Připojit k“ / ovládání – i se zapnutým nástrojem Prvek
-                        e.cancelBubble = true;
-                        pickTarget(v.device.id);
-                        return;
-                      }
-                      if (!selectable) {
-                        pickClick(e, { kind: 'device', id: v.device.id });
-                        return;
-                      }
-                      e.cancelBubble = true;
-                      if (e.evt.shiftKey) {
-                        // přidání do výběru pro rámeček (i dosud vybraný prvek)
-                        const cur = selection?.kind === 'device' ? selection.id : null;
-                        if (cur && multi.length === 0 && cur !== v.device.id) {
-                          toggleMulti(cur);
-                        }
-                        toggleMulti(v.device.id);
-                        return;
-                      }
-                      select({ kind: 'device', id: v.device.id });
+                      if (!picks('assembly')) return;
+                      pickClick(e, { kind: 'assembly', id: a.id });
                     }}
-                    onSnap={(raw, shift) => {
-                      if (!group) {
-                        const point = alignDrag(v.device.id, v.item, raw, shift);
-                        if (v.device.placement.kind === 'free')
-                          setDragFree({ id: v.device.id, point });
-                        return point;
-                      }
-                      cancelledGroup.current = false;
-                      if (commandError) useProjectStore.setState({ commandError: null });
-                      const result = transferAt(v, raw);
-                      setGroupPreview(result);
-                      return { x: v.pose.x + result.shift.x, y: v.pose.y + result.shift.y };
-                    }}
-                    onDragEnd={(local, altKey, shift) => moveDeviceTo(v, local, altKey, shift)}
+                    onSnap={(raw, shift) =>
+                      alignDrag(
+                        a.id,
+                        byCode.get(project.devices[a.members[0]!]?.catalogCode ?? ''),
+                        raw,
+                        shift,
+                      )
+                    }
+                    onDragEnd={(local, shift) => moveAssemblyTo(a.id, local, shift)}
                   />
-                );
-              })}
+                ))}
+              {floorId &&
+                deviceViews.map((v) => {
+                  const group = multi.length > 1 && multi.includes(v.device.id);
+                  const previewPoint =
+                    group && groupPreview
+                      ? { x: v.pose.x + groupPreview.shift.x, y: v.pose.y + groupPreview.shift.y }
+                      : null;
+                  const asmId = v.frame?.assembly.id ?? null;
+                  const sel =
+                    (selection?.kind === 'device' && selection.id === v.device.id) ||
+                    (selection?.kind === 'assembly' && selection.id === asmId) ||
+                    multi.includes(v.device.id);
+                  return (
+                    <DeviceShape
+                      key={
+                        editedView === v
+                          ? `${v.device.id}@${v.pose.x},${v.pose.y},${v.heightMm}`
+                          : v.device.id
+                      }
+                      {...(picks('device') && !pick && !repeatDevice
+                        ? {
+                            context: (ev: Konva.KonvaEventObject<MouseEvent>) => {
+                              ev.cancelBubble = true;
+                              ev.evt.preventDefault();
+                              if (!multi.includes(v.device.id))
+                                select({ kind: 'device', id: v.device.id });
+                              useProjectStore.getState().setConnectFor(null);
+                              const rect = rootRef.current!.getBoundingClientRect();
+                              setDeviceMenu({
+                                x: ev.evt.clientX - rect.left,
+                                y: ev.evt.clientY - rect.top,
+                              });
+                            },
+                          }
+                        : {})}
+                      view={
+                        previewPoint
+                          ? { ...v, pose: { ...v.pose, x: previewPoint.x, y: previewPoint.y } }
+                          : v
+                      }
+                      selected={sel || editedView === v}
+                      muted={mutedIds.has(v.device.id)}
+                      invalid={
+                        group &&
+                        !!groupPreview?.error &&
+                        (!groupPreview.blocked || groupPreview.blocked === v.device.id)
+                      }
+                      px={px}
+                      showLabel={settings.showDeviceLabels}
+                      heightText={
+                        // vodorovný rámeček má jednu výšku v popisku obrysu
+                        v.device.mounting === 'wall' &&
+                        v.frame?.assembly.orientation !== 'horizontal'
+                          ? t('device.heightLabel', { height: v.heightMm ?? '?' })
+                          : null
+                      }
+                      draggable={picks('device') && !v.device.locked}
+                      onClick={(e) => {
+                        if (!picks('device') || e.evt.button !== 0) return;
+                        if (repeatDevice) {
+                          e.cancelBubble = true;
+                          return;
+                        }
+                        if (pick) {
+                          // výběr cíle pro „Připojit k“ / ovládání – i se zapnutým nástrojem Prvek
+                          e.cancelBubble = true;
+                          pickTarget(v.device.id);
+                          return;
+                        }
+                        if (!selectable) {
+                          pickClick(e, { kind: 'device', id: v.device.id });
+                          return;
+                        }
+                        e.cancelBubble = true;
+                        if (e.evt.shiftKey) {
+                          // přidání do výběru pro rámeček (i dosud vybraný prvek)
+                          const cur = selection?.kind === 'device' ? selection.id : null;
+                          if (cur && multi.length === 0 && cur !== v.device.id) {
+                            toggleMulti(cur);
+                          }
+                          toggleMulti(v.device.id);
+                          return;
+                        }
+                        select({ kind: 'device', id: v.device.id });
+                      }}
+                      onSnap={(raw, shift) => {
+                        if (!group) {
+                          const point = alignDrag(v.device.id, v.item, raw, shift);
+                          if (v.device.placement.kind === 'free')
+                            setDragFree({ id: v.device.id, point });
+                          return point;
+                        }
+                        cancelledGroup.current = false;
+                        if (commandError) useProjectStore.setState({ commandError: null });
+                        const result = transferAt(v, raw);
+                        setGroupPreview(result);
+                        return { x: v.pose.x + result.shift.x, y: v.pose.y + result.shift.y };
+                      }}
+                      onDragEnd={(local, altKey, shift) => moveDeviceTo(v, local, altKey, shift)}
+                    />
+                  );
+                })}
+            </Group>
             {magnet?.guides.map((points, i) => (
               <Line
                 key={i}
@@ -2627,6 +2648,7 @@ export function Editor(props: {
               ))}
             {/* uzly pro posun: ve výběru a v nástroji Stěna (klik v něm dál navazuje kreslení) */}
             {wallEdit &&
+              (!selectable || selection?.kind === 'wall' || selection?.kind === 'wallNode') &&
               plan.nodes.map((n) => {
                 const pos = dragNode?.id === n.id ? dragNode.pos : n;
                 return (
@@ -3038,7 +3060,7 @@ export function Editor(props: {
               />
             )}
             {/* značka přichycení jen při kreslení */}
-            {((tool === 'wall' && wallDrawing) || tool === 'room') &&
+            {((tool === 'wall' && wallDrawing) || placementTool === 'room') &&
               cursor &&
               snap &&
               snap.kind !== 'none' && (
@@ -3167,52 +3189,32 @@ export function Editor(props: {
           onBlur={() => commitDimension()}
         />
       )}
-      {settings.linkLayer !== 'off' && (
-        <div className="cable-legend" data-testid="cable-legend">
-          <div className="segmented" role="group" aria-label={t('link.colors.title')}>
-            {(['kind', 'type', 'circuit'] as const).map((m) => (
-              <button
-                key={m}
-                className={settings.cableColors === m ? 'active' : ''}
-                data-testid={`cable-color-${m}`}
-                onClick={() => updateSettings({ cableColors: m })}
-              >
-                {t(`link.colors.${m}`)}
-              </button>
-            ))}
-          </div>
-          {legend.size > 0 && (
-            <ul>
-              {[...legend].map(([k, color]) => (
-                <li key={k} data-testid="cable-legend-item">
-                  <span className="swatch" style={{ background: color }} />
-                  {k === '?' ? t('link.colors.unknown') : k}
-                </li>
-              ))}
-            </ul>
-          )}
-          {hotCircuit && (
-            <p className="meta" data-testid="circuit-highlight">
-              {t('link.colors.highlight', {
-                label: hotCircuit.label,
-                count: hotCircuit.devices,
-              })}
-            </p>
-          )}
-        </div>
-      )}
-      <div className="layer-toggle" role="group" aria-label={t('link.layer.title')}>
-        {(['power', 'knx', 'all', 'off'] as const).map((l) => (
-          <button
-            key={l}
-            className={settings.linkLayer === l ? 'active' : ''}
-            data-testid={`layer-${l}`}
-            onClick={() => updateSettings({ linkLayer: l })}
-          >
-            {t(`link.layer.${l}`)}
-          </button>
-        ))}
-      </div>
+      {props.legendHost &&
+        settings.linkLayer !== 'off' &&
+        (legend.size > 0 || hotCircuit) &&
+        createPortal(
+          <div className="cable-legend" data-testid="cable-legend">
+            {legend.size > 0 && (
+              <ul>
+                {[...legend].map(([k, color]) => (
+                  <li key={k} data-testid="cable-legend-item">
+                    <span className="swatch" style={{ background: color }} />
+                    {k === '?' ? t('link.colors.unknown') : k}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {hotCircuit && (
+              <p className="meta" data-testid="circuit-highlight">
+                {t('link.colors.highlight', {
+                  label: hotCircuit.label,
+                  count: hotCircuit.devices,
+                })}
+              </p>
+            )}
+          </div>,
+          props.legendHost,
+        )}
       {tool === 'wall' && wallDrawing && (
         <button
           className="wall-draw-exit"

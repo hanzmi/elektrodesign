@@ -36,7 +36,7 @@ import {
   updateWall,
 } from '@ed/geometry';
 import { Button } from '@fluentui/react-components';
-import { AddRegular } from '@fluentui/react-icons';
+import { AddRegular, SettingsRegular, DismissRegular } from '@fluentui/react-icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Tool, autoCtx, useProjectStore } from '../store';
@@ -71,7 +71,7 @@ const TOOLS: Tool[] = [
  */
 export function ToolOptions() {
   const { t } = useTranslation();
-  const { tool, settings, updateSettings, floorId, dispatch, project, wallDrawing } =
+  const { tool, settings, updateSettings, floorId, dispatch, project, placementTool, wallDrawing } =
     useProjectStore();
   if (!TOOLS.includes(tool)) return null;
   return (
@@ -80,7 +80,11 @@ export function ToolOptions() {
       {tool === 'protect' && <ProtectionPanel />}
       {TOOLS.includes(tool) && tool !== 'equipment' && tool !== 'protect' && tool !== 'wall' && (
         <p className="hint" data-testid="tool-pick-hint">
-          {t('hint.toolPick')}
+          {t(
+            !placementTool && ['opening', 'room', 'device'].includes(tool)
+              ? 'hint.pick.' + tool
+              : 'hint.toolPick',
+          )}
         </p>
       )}
       {tool === 'wall' && (
@@ -141,7 +145,7 @@ export function ToolOptions() {
       )}
       {tool === 'room' && (
         <>
-          <p className="hint">{t('hint.room')}</p>
+          {placementTool === 'room' && <p className="hint">{t('hint.room')}</p>}
           <button
             disabled={!floorId}
             onClick={() => floorId && dispatch(detectFloorRooms({ floorId }), autoCtx)}
@@ -156,9 +160,9 @@ export function ToolOptions() {
 
 /**
  * Podlaží jako záložky pod plátnem (jako listy v Excelu): přepnutí klikem, „+“ přidá podlaží.
- * Nastavení podlaží (název, výška, podklad, zarovnání) je ve sbaleném panelu vlevo dole.
+ * Nastavení podlaží (název, výška, podklad, zarovnání) otevřete u záložek podlaží.
  */
-export function FloorTabs() {
+export function FloorTabs({ expanded, toggle }: { expanded: boolean; toggle: () => void }) {
   const { t } = useTranslation();
   const { project, floorId, setFloor, dispatch } = useProjectStore();
   return (
@@ -188,17 +192,32 @@ export function FloorTabs() {
           )
         }
       />
+      <Button
+        data-testid="floor-settings-toggle"
+        className="floor-settings-toggle"
+        size="small"
+        appearance="subtle"
+        aria-expanded={expanded}
+        aria-controls={expanded ? 'floor-options' : undefined}
+        icon={<SettingsRegular />}
+        onClick={toggle}
+      >
+        {t('floor.settings')}
+      </Button>
     </nav>
   );
 }
 
-export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
+export function FloorPanel(props: { close: () => void; picks: Point[]; clearPicks: () => void }) {
   const { t } = useTranslation();
   const { project, floorId, dispatch, assets, tool, setTool } = useProjectStore();
   const floor = floorId ? project.floors[floorId] : undefined;
   const [lengthMm, setLengthMm] = useState(1000);
   const [message, setMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    document.getElementById('floor-options')?.scrollIntoView({ block: 'nearest' });
+  }, []);
   // zarovnání: 2 body na tomto podlaží + 2 cílové body
   useEffect(() => {
     if (tool !== 'align' || props.picks.length < 4 || !floorId) return;
@@ -235,128 +254,137 @@ export function FloorPanel(props: { picks: Point[]; clearPicks: () => void }) {
   };
 
   return (
-    <Panel
-      title={t('floor.settings')}
-      testId="floor-settings"
-      defaultClosed
-      forceOpen={tool === 'calibrate' || tool === 'align'}
-    >
-      {floor && (
-        <>
-          <TextField
-            label={t('floor.name')}
-            value={floor.name}
-            onCommit={(v) => dispatch(updateFloor({ id: floor.id, name: v }))}
-          />
-          <NumberField
-            label={t('floor.clearHeight')}
-            value={floor.clearHeightMm}
-            onCommit={(v) => dispatch(updateFloor({ id: floor.id, clearHeightMm: v }))}
-          />
-          {project.floorOrder.length > 1 && (
-            <button onClick={() => dispatch(removeFloor({ id: floor.id }))}>
-              {t('action.removeFloor')}
-            </button>
-          )}
-          {/* podklad vzniká importem půdorysu; tady jen jeho zobrazení, kalibrace a odebrání */}
-          {floor.underlay && (
-            <>
-              <h4>{t('underlay.title')}</h4>
-              <p className="meta">
-                {floor.underlay.mmPerUnit
-                  ? t(floor.underlay.kind === 'pdf' ? 'underlay.scalePdf' : 'underlay.scale', {
-                      mm: floor.underlay.mmPerUnit.toFixed(3),
-                    })
-                  : t('underlay.uncalibrated')}
-                {!assets[floor.underlay.assetId] && ` · ${t('underlay.missing')}`}
-              </p>
-              <label>
-                {t('underlay.opacity')}
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={floor.underlay.opacity}
-                  onChange={(e) =>
-                    dispatch(updateUnderlay({ floorId: floor.id, opacity: Number(e.target.value) }))
-                  }
-                />
-              </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={floor.underlay.visible}
-                  onChange={(e) =>
-                    dispatch(updateUnderlay({ floorId: floor.id, visible: e.target.checked }))
-                  }
-                />
-                {t('underlay.visible')}
-              </label>
-              <div className="row">
+    <section className="panel floor-options" id="floor-options" data-testid="floor-settings">
+      <h3>
+        {t('floor.settings')}
+        <Button
+          size="small"
+          appearance="subtle"
+          icon={<DismissRegular />}
+          aria-label={t('labelsImport.close')}
+          onClick={props.close}
+        />
+      </h3>
+      <div className="panel-body">
+        {floor && (
+          <>
+            <TextField
+              label={t('floor.name')}
+              value={floor.name}
+              onCommit={(v) => dispatch(updateFloor({ id: floor.id, name: v }))}
+            />
+            <NumberField
+              label={t('floor.clearHeight')}
+              value={floor.clearHeightMm}
+              onCommit={(v) => dispatch(updateFloor({ id: floor.id, clearHeightMm: v }))}
+            />
+            {project.floorOrder.length > 1 && (
+              <button onClick={() => dispatch(removeFloor({ id: floor.id }))}>
+                {t('action.removeFloor')}
+              </button>
+            )}
+            {/* podklad vzniká importem půdorysu; tady jen jeho zobrazení, kalibrace a odebrání */}
+            {floor.underlay && (
+              <>
+                <h4>{t('underlay.title')}</h4>
+                <p className="meta">
+                  {floor.underlay.mmPerUnit
+                    ? t(floor.underlay.kind === 'pdf' ? 'underlay.scalePdf' : 'underlay.scale', {
+                        mm: floor.underlay.mmPerUnit.toFixed(3),
+                      })
+                    : t('underlay.uncalibrated')}
+                  {!assets[floor.underlay.assetId] && ` · ${t('underlay.missing')}`}
+                </p>
+                <label>
+                  {t('underlay.opacity')}
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={floor.underlay.opacity}
+                    onChange={(e) =>
+                      dispatch(
+                        updateUnderlay({ floorId: floor.id, opacity: Number(e.target.value) }),
+                      )
+                    }
+                  />
+                </label>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={floor.underlay.visible}
+                    onChange={(e) =>
+                      dispatch(updateUnderlay({ floorId: floor.id, visible: e.target.checked }))
+                    }
+                  />
+                  {t('underlay.visible')}
+                </label>
+                <div className="row">
+                  <button
+                    aria-pressed={tool === 'calibrate'}
+                    onClick={() => {
+                      props.clearPicks();
+                      setTool('calibrate');
+                    }}
+                  >
+                    {t('tool.calibrate')}
+                  </button>
+                  <button
+                    onClick={() => dispatch(setUnderlay({ floorId: floor.id, underlay: null }))}
+                  >
+                    {t('underlay.remove')}
+                  </button>
+                </div>
+              </>
+            )}
+            {tool === 'calibrate' && (
+              <div className="callout">
+                <p>{t('calibrate.hint', { n: props.picks.length })}</p>
+                {props.picks.length >= 2 && (
+                  <>
+                    <p className="meta">
+                      {t('calibrate.measured', {
+                        mm: Math.round(distance(props.picks[0]!, props.picks[1]!)),
+                      })}
+                    </p>
+                    <NumberField
+                      label={t('calibrate.length')}
+                      value={lengthMm}
+                      onCommit={setLengthMm}
+                      testId="calibrate-length"
+                    />
+                    <button onClick={applyCalibration}>{t('calibrate.apply')}</button>
+                  </>
+                )}
+              </div>
+            )}
+            {project.floorOrder.length > 1 && (
+              <>
+                <h4>{t('align.title')}</h4>
                 <button
-                  aria-pressed={tool === 'calibrate'}
+                  aria-pressed={tool === 'align'}
                   onClick={() => {
                     props.clearPicks();
-                    setTool('calibrate');
+                    setTool('align');
                   }}
                 >
-                  {t('tool.calibrate')}
+                  {t('tool.align')}
                 </button>
-                <button
-                  onClick={() => dispatch(setUnderlay({ floorId: floor.id, underlay: null }))}
-                >
-                  {t('underlay.remove')}
-                </button>
-              </div>
-            </>
-          )}
-          {tool === 'calibrate' && (
-            <div className="callout">
-              <p>{t('calibrate.hint', { n: props.picks.length })}</p>
-              {props.picks.length >= 2 && (
-                <>
-                  <p className="meta">
-                    {t('calibrate.measured', {
-                      mm: Math.round(distance(props.picks[0]!, props.picks[1]!)),
-                    })}
-                  </p>
-                  <NumberField
-                    label={t('calibrate.length')}
-                    value={lengthMm}
-                    onCommit={setLengthMm}
-                    testId="calibrate-length"
-                  />
-                  <button onClick={applyCalibration}>{t('calibrate.apply')}</button>
-                </>
-              )}
-            </div>
-          )}
-          {project.floorOrder.length > 1 && (
-            <>
-              <h4>{t('align.title')}</h4>
-              <button
-                aria-pressed={tool === 'align'}
-                onClick={() => {
-                  props.clearPicks();
-                  setTool('align');
-                }}
-              >
-                {t('tool.align')}
-              </button>
-              {tool === 'align' && (
-                <p className="callout">{t('align.hint', { n: props.picks.length })}</p>
-              )}
-            </>
-          )}
-          {message && (
-            <p role="status" className="info">
-              {message}
-            </p>
-          )}
-        </>
-      )}
-    </Panel>
+                {tool === 'align' && (
+                  <p className="callout">{t('align.hint', { n: props.picks.length })}</p>
+                )}
+              </>
+            )}
+            {message && (
+              <p role="status" className="info">
+                {message}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 

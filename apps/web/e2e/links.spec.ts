@@ -99,6 +99,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await expect(page.getByTestId('controlled-by')).toHaveCount(0);
 
     // přepínač vrstev a zavření okna
+    await page.getByTestId('ribbon-view').click();
     await page.getByTestId('layer-off').click();
     await expect(page.getByTestId('layer-off')).toHaveClass(/active/);
     await popover(page).getByRole('button', { name: 'Zrušit' }).click();

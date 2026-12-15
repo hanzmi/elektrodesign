@@ -106,6 +106,8 @@ interface ProjectStore {
   assets: Record<string, Uint8Array>;
   floorId: Id | null;
   tool: Tool;
+  /** Volba kategorie sama nepovolí vložení poslední použité položky. */
+  placementTool: 'opening' | 'device' | 'room' | 'equipment' | null;
   /**
    * Nástroj Stěna: false = úpravy (stěny a rohy jde posouvat, klik nekreslí), true = kreslení
    * nových stěn po volbě typu stěny v ribbonu.
@@ -256,11 +258,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     tool: 'select',
     equipmentIds: [],
     repeatDevice: false,
+    placementTool: null,
     placingEquipment: false,
     equipmentClipboard: null,
     equipmentKind: 'bath',
     setEquipmentKind: (equipmentKind) =>
-      set({ equipmentKind, equipmentIds: [], placingEquipment: true }),
+      set({ placementTool: 'equipment', equipmentKind, equipmentIds: [], placingEquipment: true }),
     zoneShape: 'rect',
     setZoneShape: (zoneShape) => set({ zoneShape }),
     wallDrawing: false,
@@ -356,6 +359,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         assets,
         equipmentIds: [],
         repeatDevice: false,
+        placementTool: null,
         placingEquipment: false,
         equipmentClipboard: null,
         selection: null,
@@ -376,6 +380,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         floorId: id,
         equipmentIds: [],
         repeatDevice: false,
+        placementTool: null,
         placingEquipment: false,
         selection: null,
         multi: [],
@@ -388,13 +393,14 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         tool,
         equipmentIds: [],
         repeatDevice: false,
+        placementTool: null,
         placingEquipment: false,
         wallDrawing: false,
-        ...(tool === 'equipment'
+        ...(['wall', 'opening', 'room', 'device', 'equipment'].includes(tool)
           ? { selection: null, multi: [], connectFor: null, pick: null }
           : {}),
       }),
-    setWallDrawing: (on) => set({ wallDrawing: on }),
+    setWallDrawing: (on) => set({ wallDrawing: on, ...(on ? { selection: null } : {}) }),
     select: (selection) =>
       set({
         elevationTarget: null,

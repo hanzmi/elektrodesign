@@ -508,6 +508,20 @@ export const projectSchema = z
     racks: z.record(z.string(), rackSchema),
     rackDevices: z.record(z.string(), rackDeviceSchema),
     portLinks: z.record(z.string(), portLinkSchema),
+    diary: z
+      .array(
+        z.object({
+          id,
+          date: z.iso.date(),
+          work: z.string().trim().min(1).max(10000),
+          crew: z.string().max(300),
+          weather: z.string().max(120),
+          photos: z.array(z.string().regex(/^diary\/[a-f0-9-]{36}\.jpg$/)),
+          invoiceIds: z.array(id),
+        }),
+      )
+      .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
+      .optional(),
     invoices: z
       .array(
         z

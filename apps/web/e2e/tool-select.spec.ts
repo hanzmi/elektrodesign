@@ -5,7 +5,7 @@ const stats = (page: Page) => page.getByTestId('plan-stats');
 const heading = (page: Page) => page.getByTestId('properties').getByRole('heading');
 
 test.describe('výběr v nástrojích', () => {
-  test('bez tlačítka Výběr: nástroj vybírá své věci, jinde kreslí; Esc a opětovný klik ho vypnou', async ({
+  test('bez tlačítka Výběr: nástroj vybírá své věci, kreslí až po výběru typu; Esc a opětovný klik ho vypnou', async ({
     page,
   }) => {
     await newProject(page);
@@ -53,25 +53,31 @@ test.describe('výběr v nástrojích', () => {
     await page.keyboard.press('Escape');
     await expect(wallTool).toHaveAttribute('aria-pressed', 'false');
 
-    // nástroj Otvor: klik na stěnu vloží otvor, klik na otvor ho vybere
+    // Nástroj Otvor čeká na výběr typu.
     await useTool(page, 'Otvor');
+    await clickMm(page, 3000, 0);
+    await expect(stats(page)).toContainText('Otvory: 0');
+    await expect(page.getByTestId('properties')).toHaveCount(0);
+    await setOpeningKind(page, 'door');
     await clickMm(page, 3000, 0);
     await expect(stats(page)).toContainText('Otvory: 1');
     await clickMm(page, 3000, 0);
     await expect(heading(page)).toHaveText('Otvor');
     await expect(stats(page)).toContainText('Otvory: 1');
-    // stěna v nástroji Otvor vybrat nejde – klik na ni vloží další otvor
+    await clickMm(page, 0, 1500);
+    await expect(stats(page)).toContainText('Otvory: 1');
+    await setOpeningKind(page, 'door');
     await clickMm(page, 0, 1500);
     await expect(stats(page)).toContainText('Otvory: 2');
 
-    // opětovný klik nástroj vypne – pak jde vybrat cokoli kromě stěn (ty jen v nástroji Stěna)
+    // opětovný klik nástroj vypne – obecný výběr zahrnuje i stěny
     const openingTool = page.locator('[role="toolbar"]').getByRole('button', { name: 'Otvor' });
     await openingTool.click();
     await expect(openingTool).toHaveAttribute('aria-pressed', 'false');
     await clickMm(page, 3000, 0);
     await expect(heading(page)).toHaveText('Otvor');
     await clickMm(page, 2000, 0);
-    await expect(page.getByTestId('properties')).toHaveCount(0);
+    await expect(heading(page)).toHaveText('Stěna');
     // Esc bez rozkreslené stěny nástroj vypne
     await useTool(page, 'Stěna');
     await page.mouse.move(10, 10);
@@ -155,4 +161,42 @@ test('nástroj Místnost: vlevo seznam místností podlaží, klik místnost vyb
   await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => centerOff(1500, 2000)).toBeLessThan(30);
   await expect(page.getByTestId('properties')).toContainText('Místnost');
+});
+
+test('Jednoduchý režim vybírá podle nástroje a čeká na konkrétní položku', async ({ page }) => {
+  await newProject(page);
+  await page.getByText('Začít s průvodcem').click();
+  await page.getByText('Vyzkoušet ukázkový byt').click();
+  await page.getByText('Vytvořit a pokračovat').click();
+  const tools = page.getByTestId('basic-tools');
+  const choose = (name: string) => tools.getByRole('button', { name, exact: true }).click();
+  await expect(tools.getByText('Upravit stěnu')).toHaveCount(0);
+  await choose('Místnost');
+  const rows = page.getByTestId('room-list-item');
+  await expect(rows).toHaveCount(2);
+  for (const row of await rows.all()) {
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await choose('Stěna');
+  await expect(page.getByTestId('wall-draw-exit')).toHaveCount(0);
+  await clickMm(page, 850, 50);
+  await expect(heading(page)).toHaveText('Stěna');
+  await choose('Dveře a okna');
+  await expect(page.getByTestId('properties')).toHaveCount(0);
+  await expect(tools.locator('[data-testid=ribbon-gallery-item][aria-pressed=true]')).toHaveCount(
+    0,
+  );
+  await choose('Vybavení');
+  await clickMm(page, 2000, 1500);
+  await expect(page.getByTestId('equipment-item')).toHaveCount(0);
+  await choose('Elektro');
+  await clickMm(page, 850, 50);
+  await expect(stats(page)).toContainText('Prvky: 0');
+  await page.locator('[data-code="GEN-ZAS-1"]').first().click();
+  await clickMm(page, 850, 50);
+  await expect(stats(page)).toContainText('Prvky: 1');
+  await choose('Stěna');
+  await choose('Elektro');
+  await clickMm(page, 2500, 50);
+  await expect(stats(page)).toContainText('Prvky: 1');
 });

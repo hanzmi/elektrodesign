@@ -3,7 +3,7 @@ import { CATALOG_CATEGORIES, type CatalogItem, importCatalogCsv } from '@ed/cata
 import { proposeBlinds, saveCatalogItems } from '@ed/geometry';
 import { Field, Input, Select } from '@fluentui/react-components';
 import { SearchRegular } from '@fluentui/react-icons';
-import { type ChangeEvent, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, useMemo, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveCatalogLibrary } from '../autosave';
 import { BLIND_MOTOR_CODE, DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
@@ -54,17 +54,16 @@ function useCodes(key: string) {
  * Panel katalogu (M2): kategorie, hledání, výběr položky pro nástroj Prvek nebo přetažení do
  * půdorysu, import vlastních položek z CSV a návrh žaluzií z kódů oken.
  */
-export function CatalogPanel() {
+export function CatalogPanel({ onImport }: { onImport?: () => void }) {
   const { t } = useTranslation();
   const { catalog } = useCatalog();
-  const { project, floorId, settings, updateSettings, setTool, dispatch, library, setLibrary } =
+  const { project, floorId, settings, placementTool, updateSettings, setTool, dispatch, library } =
     useProjectStore();
   const [favorites, saveFavorites] = useCodes('ed.catalog.favorites');
   const [recent, saveRecent] = useCodes('ed.catalog.recent');
   const [category, setCategory] = useState<string>('');
   const [query, setQuery] = useState('');
-  const [report, setReport] = useState<{ ok: string | null; errors: string[] } | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [noBlinds, setNoBlinds] = useState(false);
   const own = useMemo(
     () => new Set([...library, ...project.catalogItems].map((i) => i.code)),
     [library, project.catalogItems],
@@ -101,30 +100,7 @@ export function CatalogPanel() {
     saveRecent([item.code, ...recent.filter((c) => c !== item.code)].slice(0, 12));
     updateSettings({ deviceCode: item.code });
     setTool('device');
-  };
-
-  const onCsv = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const result = importCatalogCsv(await file.text());
-    if (result.items.length > 0) {
-      dispatch(saveCatalogItems({ items: result.items }));
-      const merged = new Map(library.map((i) => [i.code, i]));
-      for (const i of result.items) merged.set(i.code, i);
-      setLibrary([...merged.values()]);
-      void saveCatalogLibrary(result.items);
-    }
-    setReport({
-      ok: result.items.length > 0 ? t('catalog.imported', { count: result.items.length }) : null,
-      errors: result.errors.map((er) =>
-        t('catalog.importError', {
-          line: er.line,
-          column: er.column ? ` (${er.column})` : '',
-          message: er.message,
-        }),
-      ),
-    });
+    useProjectStore.setState({ placementTool: 'device' });
   };
 
   const blinds = () => {
@@ -146,8 +122,8 @@ export function CatalogPanel() {
       autoCtx,
     );
     const after = Object.keys(useProjectStore.getState().project.devices).length;
-    if (after === before) setReport({ ok: t('catalog.noBlinds'), errors: [] });
-    else useProjectStore.getState().setReviewOpen(true);
+    setNoBlinds(after === before);
+    if (after !== before) useProjectStore.getState().setReviewOpen(true);
   };
 
   return (
@@ -192,7 +168,7 @@ export function CatalogPanel() {
             <button
               data-testid="catalog-item"
               data-code={i.code}
-              aria-pressed={settings.deviceCode === i.code}
+              aria-pressed={placementTool === 'device' && settings.deviceCode === i.code}
               draggable
               onDragStart={(e) => {
                 e.dataTransfer.setData(DEVICE_DRAG_TYPE, i.code);
@@ -251,21 +227,64 @@ export function CatalogPanel() {
         )}
       </ul>
       <div className="row">
-        <button onClick={() => fileInput.current?.click()}>{t('catalog.importCsv')}</button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".csv,text/csv"
-          hidden
-          data-testid="catalog-csv-input"
-          onChange={(e) => void onCsv(e)}
-        />
+        {onImport && <button onClick={onImport}>{t('catalog.importCsv')}</button>}
         <button data-testid="propose-blinds" disabled={!floorId} onClick={blinds}>
           {t('catalog.proposeBlinds')}
         </button>
       </div>
+      {noBlinds && (
+        <p role="status" data-testid="catalog-report">
+          {t('catalog.noBlinds')}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+export function CatalogCsv({ inputRef }: { inputRef: Ref<HTMLInputElement> }) {
+  const { t } = useTranslation();
+  const { dispatch, library, setLibrary } = useProjectStore();
+  const [report, setReport] = useState<{ ok: string | null; errors: string[] } | null>(null);
+  const onCsv = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const result = importCatalogCsv(await file.text());
+    if (result.items.length > 0) {
+      dispatch(saveCatalogItems({ items: result.items }));
+      const merged = new Map(library.map((i) => [i.code, i]));
+      for (const i of result.items) merged.set(i.code, i);
+      setLibrary([...merged.values()]);
+      void saveCatalogLibrary(result.items);
+    }
+    setReport({
+      ok: result.items.length > 0 ? t('catalog.imported', { count: result.items.length }) : null,
+      errors: result.errors.map((er) =>
+        t('catalog.importError', {
+          line: er.line,
+          column: er.column ? ` (${er.column})` : '',
+          message: er.message,
+        }),
+      ),
+    });
+  };
+
+  return (
+    <>
+      {' '}
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".csv,text/csv"
+        hidden
+        data-testid="catalog-csv-input"
+        onChange={(e) => void onCsv(e)}
+      />
       {report && (
         <div className="catalog-report" role="status" data-testid="catalog-report">
+          <button type="button" onClick={() => setReport(null)}>
+            {t('labelsImport.close')}
+          </button>
           {report.ok && <p>{report.ok}</p>}
           {report.errors.length > 0 && (
             <>
@@ -280,6 +299,6 @@ export function CatalogPanel() {
           )}
         </div>
       )}
-    </Panel>
+    </>
   );
 }
