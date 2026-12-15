@@ -394,7 +394,7 @@ function PanelRibbon() {
 
 const MAIN_VIEWS: MainView[] = ['plan', 'topology', 'knx', 'cables', 'panel', 'rack'];
 
-/** Přepínač pohledu (výkres, topologie, KNX, kabely) vpravo v řádku záložek ribbonu. */
+/** Přepínač pohledu (výkres, topologie, KNX, kabely) před nástroji v řádku záložek ribbonu. */
 function ViewSwitch() {
   const { t } = useTranslation();
   const mainView = useProjectStore((s) => s.mainView);
@@ -528,8 +528,9 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
       </div>
     );
   return (
-    <div className="ribbon">
+    <div className="ribbon" data-tab={panelMode ? 'panel' : tab}>
       <div className="ribbon-head">
+        <ViewSwitch />
         <TabList
           size="small"
           aria-label={t('ribbon.commands')}
@@ -564,7 +565,6 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
           )}
         </TabList>
         <div className="ribbon-nav">
-          <ViewSwitch />
           <div className="ribbon-utility">
             <FindingsToggle />
             <HelpToggle />
@@ -682,6 +682,42 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
         )}
         {!panelMode && tab === 'view' && (
           <>
+            <div className="cable-controls">
+              <div>
+                <span>Vedení</span>{' '}
+                <div className="segmented" role="group" aria-label={t('link.layer.title')}>
+                  {(['power', 'knx', 'all', 'off'] as const).map((l) => (
+                    <button
+                      key={l}
+                      aria-pressed={settings.linkLayer === l}
+                      className={settings.linkLayer === l ? 'active' : ''}
+                      data-testid={`layer-${l}`}
+                      onClick={() => updateSettings({ linkLayer: l })}
+                    >
+                      {t(`link.layer.${l}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span>Barvy</span>{' '}
+                <div className="segmented" role="group" aria-label={t('link.colors.title')}>
+                  {(['kind', 'type', 'circuit'] as const).map((m) => (
+                    <button
+                      key={m}
+                      disabled={settings.linkLayer === 'off'}
+                      aria-pressed={settings.cableColors === m}
+                      className={settings.cableColors === m ? 'active' : ''}
+                      data-testid={`cable-color-${m}`}
+                      onClick={() => updateSettings({ cableColors: m })}
+                    >
+                      {t(`link.colors.${m}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <Divider vertical className="ribbon-sep" />
             <Group label={t('ribbon.show')}>
               <div className="ribbon-checks">
                 <Switch

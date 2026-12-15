@@ -17,7 +17,13 @@ import {
 } from '@ed/geometry';
 import { EdcError, loadEdc, saveEdc } from '@ed/io';
 import { Button, FluentProvider, Tooltip, webLightTheme } from '@fluentui/react-components';
-import { ArrowRedoRegular, ArrowUndoRegular, FlashRegular } from '@fluentui/react-icons';
+import {
+  ArrowRedoRegular,
+  ArrowUndoRegular,
+  FlashRegular,
+  FolderRegular,
+  OptionsRegular,
+} from '@fluentui/react-icons';
 import {
   type ChangeEvent,
   Suspense,
@@ -119,6 +125,7 @@ export function App() {
   const [setAside, setSetAside] = useState<SetAsideProject | null>(null);
   const [picks, setPicks] = useState<Point[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [legendHost, setLegendHost] = useState<HTMLDivElement | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
   const size = useSize(canvasBox);
   const { catalog } = useCatalog();
@@ -395,6 +402,7 @@ export function App() {
               setShowLibrary(true);
             }}
           >
+            <FolderRegular aria-hidden />
             {t('buildings.title')}
           </button>
           <input
@@ -406,39 +414,43 @@ export function App() {
             onBlur={commitName}
             onKeyDown={(e) => e.key === 'Enter' && commitName()}
           />
-          <span className="save-label" data-testid="save-state">
+          <span className="save-label" data-state={saveState} data-testid="save-state">
             {t('buildings.' + saveState)}
           </span>
+          <div className="history-tools">
+            {' '}
+            <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
+              <Button
+                appearance="transparent"
+                className="titlebar-btn"
+                icon={<ArrowUndoRegular />}
+                onClick={undo}
+                disabled={!canUndo}
+                aria-keyshortcuts="Control+Z"
+                aria-label={t('action.undo')}
+              />
+            </Tooltip>
+            <Tooltip content={`${t('action.redo')} (Ctrl+Y)`} relationship="description">
+              <Button
+                appearance="transparent"
+                className="titlebar-btn"
+                icon={<ArrowRedoRegular />}
+                onClick={redo}
+                disabled={!canRedo}
+                aria-keyshortcuts="Control+Y"
+                aria-label={t('action.redo')}
+              />
+            </Tooltip>
+          </div>
           <span className="sep" />
           <BuildingPreview disabled={!ready || busy} />
           <RoomBudget disabled={!ready || busy} />
           <SiteDiary disabled={!ready || busy} />
           <button className="buildings-link" onClick={() => changeMode(!simple)}>
+            <OptionsRegular aria-hidden />
             {t(simple ? 'setup.full' : 'setup.basic')}
           </button>
           <BugReport />
-          <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
-            <Button
-              appearance="transparent"
-              className="titlebar-btn"
-              icon={<ArrowUndoRegular />}
-              onClick={undo}
-              disabled={!canUndo}
-              aria-keyshortcuts="Control+Z"
-              aria-label={t('action.undo')}
-            />
-          </Tooltip>
-          <Tooltip content={`${t('action.redo')} (Ctrl+Y)`} relationship="description">
-            <Button
-              appearance="transparent"
-              className="titlebar-btn"
-              icon={<ArrowRedoRegular />}
-              onClick={redo}
-              disabled={!canRedo}
-              aria-keyshortcuts="Control+Y"
-              aria-label={t('action.redo')}
-            />
-          </Tooltip>
         </header>
         <input
           ref={fileInput}
@@ -563,6 +575,7 @@ export function App() {
             <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
               {ready && size && (
                 <Editor
+                  legendHost={legendHost}
                   key={session}
                   width={size.width}
                   height={size.height}
@@ -581,6 +594,7 @@ export function App() {
             aria-label={t('app.propertiesSidebar')}
             hidden={mainView === 'cables' && !message}
           >
+            {!simple && mainView === 'plan' && <div ref={setLegendHost} />}
             {proposalOpen && mainView === 'plan' ? (
               <ProposalPanel />
             ) : (

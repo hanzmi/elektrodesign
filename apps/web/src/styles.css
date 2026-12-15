@@ -46,58 +46,147 @@ body {
 }
 
 /* záhlaví aplikace (jako lišta Microsoft 365) */
-.titlebar {
+
+.app {
+  --ink: #1d344b;
+  --muted: #526980;
+  --line: #dce5ed;
+  --soft: #f3f7fb;
+  --accent: #0868bd;
+  --tint: #e4f1ff;
+}
+.app .titlebar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 48px;
-  padding: 0 12px 0 16px;
-  background: var(--colorBrandBackground);
-  color: var(--colorNeutralForegroundOnBrand);
+  gap: 8px;
+  min-height: 56px;
+  padding: 6px 16px;
+  box-sizing: border-box;
+  background: white;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
   flex-shrink: 0;
+  flex-wrap: wrap;
 }
-.titlebar .brand {
+.titlebar .brand,
+.history-tools,
+.app .titlebar button.buildings-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 600;
+  gap: 7px;
+}
+.titlebar .brand {
+  font-weight: 700;
+  font-size: 17px;
+  margin-right: 10px;
+  letter-spacing: -0.4px;
 }
 .titlebar .brand svg {
-  font-size: 22px;
+  font-size: 21px;
+  padding: 5px;
+  border-radius: 9px;
+  color: white;
+  background: var(--accent);
 }
 .titlebar .sep {
   flex: 1;
 }
 .app .titlebar .project-name {
-  min-width: 18rem;
-  background: rgba(255, 255, 255, 0.16);
+  width: clamp(145px, 14vw, 270px);
+  min-width: 100px;
+  box-sizing: border-box;
+  height: 35px;
+  background: var(--soft);
   border: 1px solid transparent;
-  border-radius: var(--borderRadiusMedium);
-  color: inherit;
+  border-radius: 7px;
+  color: var(--ink);
   padding: 4px 10px;
+  font-weight: 600;
 }
-.app .titlebar .project-name:hover {
-  background: rgba(255, 255, 255, 0.24);
+.app .titlebar .project-name:is(:hover, :focus) {
+  background: white;
+  border-color: #94bce0;
 }
-.app .titlebar .project-name:focus {
-  background: var(--colorNeutralBackground1);
-  color: var(--colorNeutralForeground1);
-  outline: none;
+.app .titlebar .save-label {
+  color: var(--muted);
+  font-size: 12px;
 }
-.app .titlebar .project-name:focus-visible {
-  outline: 2px solid var(--app-focus-stroke);
-  outline-offset: -3px;
-}
-.app .titlebar .titlebar-btn:focus-visible {
-  outline: 2px solid var(--colorNeutralForegroundOnBrand);
-  outline-offset: -3px;
+.history-tools {
+  gap: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 6px;
 }
 .app .titlebar .titlebar-btn {
-  color: var(--colorNeutralForegroundOnBrand);
+  color: var(--muted);
 }
 .app .titlebar .titlebar-btn:disabled {
-  color: rgba(255, 255, 255, 0.45);
+  color: #93a5b7;
+}
+.app .titlebar button.buildings-link {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid transparent;
+  font-size: 14px;
+  min-height: 36px;
+  border-radius: 8px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-weight: 600;
+}
+.app .titlebar button.buildings-link svg {
+  font-size: 19px;
+  color: var(--accent);
+}
+.app .titlebar button.buildings-link:first-of-type {
+  background: var(--tint);
+  color: #075b9c;
+}
+.app .titlebar button.buildings-link:hover {
+  background: #e8f2fd;
+  color: #085ba4;
+}
+.app .titlebar :is(input, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (max-width: 1400px) {
+  .app .titlebar {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+  .app .titlebar button.buildings-link {
+    padding-inline: 7px;
+  }
+  .app .titlebar .project-name {
+    width: 145px;
+  }
+}
+@media (max-width: 1250px) {
+  .app .titlebar .save-label {
+    display: none;
+  }
+  .app .titlebar .brand {
+    margin: 0;
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 1040px) {
+  .app .titlebar button.buildings-link {
+    font-size: 13px;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .app .titlebar .sep {
+    display: none;
+  }
+  .app .titlebar .project-name {
+    flex: 1;
+  }
+  .app .titlebar button.buildings-link svg {
+    display: none;
+  }
 }
 
 /* ribbon: záložky a skupiny velkých tlačítek s ikonami */
@@ -680,32 +769,41 @@ footer {
 }
 
 /* ---- propojení (M3): přepínač vrstev, okno „Připojit k“, rozvaděč ---- */
-.layer-toggle {
-  position: absolute;
-  bottom: 0.5rem;
-  right: 0.5rem;
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #d9dde3;
-  border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
-}
 .cable-legend {
-  position: absolute;
-  bottom: 3rem;
-  right: 0.5rem;
-  max-width: 260px;
-  max-height: 40%;
-  overflow: auto;
-  padding: 0.4rem 0.5rem;
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #d9dde3;
+  background: var(--soft);
+  padding: 10px 12px;
   border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
-  font-size: 0.8rem;
+  font-size: 13px;
+  color: var(--ink);
+  margin-bottom: 10px;
+  max-height: 180px;
+  overflow: auto;
 }
+.cable-controls {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  padding: 0 12px 0 6px;
+}
+.cable-controls > div {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cable-controls .segmented {
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 3px;
+  display: flex;
+}
+.cable-controls button {
+  flex: auto;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .cable-legend ul {
   list-style: none;
   margin: 0.4rem 0 0;
@@ -724,13 +822,7 @@ footer {
 .cable-legend p {
   margin: 0.4rem 0 0;
 }
-.layer-toggle button {
-  border: 0;
-  background: transparent;
-  padding: 0.25rem 0.7rem;
-  border-radius: 6px;
-}
-.layer-toggle button.active,
+
 .segmented button.active {
   background: #175cd3;
   color: #fff;
@@ -1300,15 +1392,6 @@ button.linklike.ctl {
   color: var(--colorNeutralForeground3);
 }
 
-/* přepínače vrstev a barev na plátně jako plovoucí karty Fluent */
-.app .layer-toggle,
-.app .cable-legend {
-  background: var(--colorNeutralBackground1);
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: var(--borderRadiusLarge);
-  box-shadow: var(--shadow8);
-}
-.app .layer-toggle button,
 .app .segmented button {
   min-height: 28px;
   padding: 2px 10px;
@@ -1317,11 +1400,11 @@ button.linklike.ctl {
   background: transparent;
   font-weight: 400;
 }
-.app .layer-toggle button:hover:not(:disabled),
+
 .app .segmented button:hover:not(:disabled) {
   background: var(--colorNeutralBackground1Hover);
 }
-.app .layer-toggle button.active,
+
 .app .segmented button.active {
   background: var(--colorBrandBackground2);
   color: var(--colorBrandForeground2);
@@ -1680,7 +1763,7 @@ button.linklike.ctl {
   padding-top: 4px;
 }
 
-/* řádek záložek ribbonu: vpravo přepínač pohledu (výkres, topologie, KNX, kabely) */
+/* Pohledy, nástroje a nápověda */
 .ribbon-head {
   display: flex;
   align-items: center;
@@ -2744,7 +2827,7 @@ button.linklike.ctl {
     max-width: calc(100% - 24px);
     pointer-events: none;
   }
-  .canvas:has(.welcome) :is(.editor-status, .layer-toggle, .cable-legend) {
+  .canvas:has(.welcome) :is(.editor-status, .cable-legend) {
     display: none;
   }
   .app .welcome {
@@ -3340,19 +3423,6 @@ button.linklike.ctl {
   display: none;
 }
 
-.app .titlebar button.buildings-link {
-  color: white;
-  background: #ffffff20;
-  border: 1px solid #ffffff80;
-  padding: 5px 12px;
-  border-radius: 6px;
-  white-space: nowrap;
-  cursor: pointer;
-  font-weight: 600;
-}
-.app .titlebar button.buildings-link:hover {
-  background: #ffffff40;
-}
 .save-label {
   font-size: 13px;
   white-space: nowrap;
@@ -3644,7 +3714,7 @@ dialog.buildings.setup {
   font-size: 16px;
   cursor: pointer;
 }
-.app[data-simple='true'] :is(.layer-toggle, .cable-legend, .sidebar.right > .meta) {
+.app[data-simple='true'] :is(.sidebar.right > .meta) {
   display: none;
 }
 .app .room-list {
@@ -3706,4 +3776,186 @@ dialog.buildings.setup {
   border: none;
   border-radius: 5px;
   cursor: pointer;
+}
+
+/* Společná navigace editoru */
+.app .ribbon {
+  padding-inline: 14px;
+  box-shadow: none;
+  border-color: var(--line);
+}
+.ribbon-head {
+  min-height: 48px;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.ribbon-head .ribbon-tabs {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+  gap: 3px;
+}
+.app .ribbon-views {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 3px;
+}
+.app .ribbon-views button {
+  min-height: 31px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.app .ribbon-views button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+  box-shadow: none;
+}
+.app .ribbon-head .findings-toggle {
+  border-radius: 8px;
+  min-height: 34px;
+  background: white;
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 500;
+}
+.app .ribbon-head .findings-toggle:is(:hover, [aria-pressed='true']) {
+  background: var(--tint);
+}
+.app .ribbon-body {
+  scrollbar-width: thin;
+  min-height: 92px;
+  padding: 6px 0;
+  gap: 6px;
+}
+.app .ribbon .ribbon-btn {
+  border-radius: 9px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.app .ribbon .ribbon-btn[aria-pressed='true'] {
+  background: var(--tint);
+  color: #075b9c;
+}
+.app .ribbon .ribbon-btn:disabled {
+  opacity: 0.55;
+}
+.app .ribbon .ribbon-btn .fui-Button__icon {
+  color: #2c668f;
+}
+.app .ribbon .ribbon-caption {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0;
+}
+.app .ribbon[data-tab='home'] .ribbon-btn {
+  flex-direction: row;
+  align-items: center;
+  text-align: left;
+  max-width: 172px;
+  min-height: 50px;
+  gap: 8px;
+  padding: 5px 10px;
+}
+.app .ribbon[data-tab='home'] .ribbon-btn .fui-Button__icon {
+  flex-shrink: 0;
+}
+.app .ribbon[data-tab='home'] .ribbon-caption {
+  display: none;
+}
+.app .ribbon-items {
+  align-items: center;
+}
+.app .sidebar {
+  border-color: var(--line);
+  color: var(--ink);
+  scrollbar-width: thin;
+}
+.app .sidebar summary {
+  color: var(--ink);
+  font-weight: 600;
+}
+.app .sidebar :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, button) {
+  border-radius: 7px;
+}
+.app .sidebar .catalog-list button {
+  border-color: var(--line);
+}
+.app .sidebar .catalog-list button:hover {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.app .sidebar .catalog-list .catalog-name {
+  color: var(--ink);
+}
+.app .cable-controls .segmented button.active {
+  background: #dcecff;
+  color: #06599b;
+}
+.app .cable-controls .segmented button:disabled {
+  color: #8593a1;
+  cursor: default;
+}
+@media (max-width: 1150px) {
+  .ribbon-head {
+    gap: 6px;
+  }
+  .app .ribbon-views button {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  .ribbon-head .ribbon-tabs {
+    padding-left: 4px;
+  }
+  .app .ribbon {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 980px) {
+  .app .ribbon-head {
+    flex-wrap: wrap;
+    flex-direction: row;
+    padding: 4px 0;
+    gap: 5px;
+  }
+  .app .ribbon-views {
+    max-width: 100%;
+    overflow: auto;
+    box-sizing: border-box;
+  }
+  .ribbon-head .ribbon-tabs {
+    order: 3;
+    flex: 1 0 100%;
+    border: 0;
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+}
+@media (max-width: 720px) {
+  .app .ribbon-nav {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+  .app .ribbon-head .ribbon-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 200px;
+    order: 0;
+  }
+  .app .ribbon-views {
+    width: 100%;
+  }
+  .app .ribbon-views button {
+    flex: auto;
+  }
+}
+.app .titlebar .save-label[data-state='unsaved'] {
+  display: inline;
+  color: #a82b16;
+  font-weight: 600;
+}
+.app .ribbon input[type='number'] {
+  max-width: 100%;
+  box-sizing: border-box;
 }

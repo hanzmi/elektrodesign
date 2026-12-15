@@ -1,3 +1,4 @@
+import { CubeRegular } from '@fluentui/react-icons';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
@@ -17,6 +18,7 @@ export function BuildingPreview({ disabled }: { disabled: boolean }) {
           set(true);
         }}
       >
+        <CubeRegular aria-hidden />
         {t('model3.open')}
       </button>
       <dialog

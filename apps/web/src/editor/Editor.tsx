@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { disciplineOf } from '@ed/lowvoltage';
 import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
@@ -172,6 +173,7 @@ export interface PickState {
 }
 
 export function Editor(props: {
+  legendHost: HTMLDivElement | null;
   picks: Point[];
   onPick: (p: Point) => void;
   width: number;
@@ -3167,52 +3169,32 @@ export function Editor(props: {
           onBlur={() => commitDimension()}
         />
       )}
-      {settings.linkLayer !== 'off' && (
-        <div className="cable-legend" data-testid="cable-legend">
-          <div className="segmented" role="group" aria-label={t('link.colors.title')}>
-            {(['kind', 'type', 'circuit'] as const).map((m) => (
-              <button
-                key={m}
-                className={settings.cableColors === m ? 'active' : ''}
-                data-testid={`cable-color-${m}`}
-                onClick={() => updateSettings({ cableColors: m })}
-              >
-                {t(`link.colors.${m}`)}
-              </button>
-            ))}
-          </div>
-          {legend.size > 0 && (
-            <ul>
-              {[...legend].map(([k, color]) => (
-                <li key={k} data-testid="cable-legend-item">
-                  <span className="swatch" style={{ background: color }} />
-                  {k === '?' ? t('link.colors.unknown') : k}
-                </li>
-              ))}
-            </ul>
-          )}
-          {hotCircuit && (
-            <p className="meta" data-testid="circuit-highlight">
-              {t('link.colors.highlight', {
-                label: hotCircuit.label,
-                count: hotCircuit.devices,
-              })}
-            </p>
-          )}
-        </div>
-      )}
-      <div className="layer-toggle" role="group" aria-label={t('link.layer.title')}>
-        {(['power', 'knx', 'all', 'off'] as const).map((l) => (
-          <button
-            key={l}
-            className={settings.linkLayer === l ? 'active' : ''}
-            data-testid={`layer-${l}`}
-            onClick={() => updateSettings({ linkLayer: l })}
-          >
-            {t(`link.layer.${l}`)}
-          </button>
-        ))}
-      </div>
+      {props.legendHost &&
+        settings.linkLayer !== 'off' &&
+        (legend.size > 0 || hotCircuit) &&
+        createPortal(
+          <div className="cable-legend" data-testid="cable-legend">
+            {legend.size > 0 && (
+              <ul>
+                {[...legend].map(([k, color]) => (
+                  <li key={k} data-testid="cable-legend-item">
+                    <span className="swatch" style={{ background: color }} />
+                    {k === '?' ? t('link.colors.unknown') : k}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {hotCircuit && (
+              <p className="meta" data-testid="circuit-highlight">
+                {t('link.colors.highlight', {
+                  label: hotCircuit.label,
+                  count: hotCircuit.devices,
+                })}
+              </p>
+            )}
+          </div>,
+          props.legendHost,
+        )}
       {tool === 'wall' && wallDrawing && (
         <button
           className="wall-draw-exit"
