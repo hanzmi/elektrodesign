@@ -57,6 +57,8 @@ dialog.model3 .model-tools label {
 .model3 .model-detail form,
 dialog.model3 .model-detail label {
   display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;

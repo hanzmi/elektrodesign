@@ -4086,3 +4086,8 @@ dialog.buildings.setup {
   max-width: 100%;
   box-sizing: border-box;
 }
+
+.link-controls li > button {
+  flex: none;
+  white-space: nowrap;
+}

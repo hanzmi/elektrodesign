@@ -89,7 +89,11 @@ export type CableColorMode = 'kind' | 'type' | 'circuit';
 export type LinkLayer = 'power' | 'knx' | 'all' | 'off';
 
 /** Výběr cíle v půdorysu pro okno „Připojit k“: předchozí prvek obvodu, nebo ovládaný prvek. */
-export type Pick = { mode: 'connect' | 'control'; deviceId: Id } | null;
+export type Pick =
+  | { mode: 'connect' | 'traveller'; deviceId: Id }
+  /** `output` = výstup spínače řazení 5, na který ovládaný prvek přijde. */
+  | { mode: 'control'; deviceId: Id; output?: 1 | 2 | null }
+  | null;
 
 /**
  * Tenký obal nad History z jádra. UI mění model jen přes příkazy (dispatch);
@@ -385,7 +389,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         selection: null,
         multi: [],
         connectFor: null,
-        pick: null,
+        // výběr cíle trvá i na jiném podlaží (schodišťové spínače)
       }),
     setTool: (tool) =>
       set({

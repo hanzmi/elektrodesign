@@ -63,9 +63,11 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
   if (own) delete d.connections[own.id];
   for (const c of Object.values(d.connections)) {
     if (c.to.kind !== 'device' || c.to.deviceId !== deviceId) continue;
-    if (upstream && !(upstream.kind === 'device' && upstream.deviceId === c.deviceId))
+    if (upstream && !(upstream.kind === 'device' && upstream.deviceId === c.deviceId)) {
       c.to = { ...upstream };
-    else delete d.connections[c.id];
+      // schodišťové zapojení pokračuje, jen když i smazaný spínač byl uprostřed řetězu
+      if (!own?.traveller) delete c.traveller;
+    } else delete d.connections[c.id];
   }
   for (const l of Object.values(d.controlLinks))
     if (
@@ -111,7 +113,14 @@ export function removeRouteCascade(d: D, routeId: Id): void {
     const rest = c.viaRoutes.filter((r) => r !== routeId);
     c.viaRoutes = rest.filter((r, i) => r !== rest[i - 1]);
     // kabel bez dalšího rozhodnutí uživatele entitu nepotřebuje (vedení je zase automatické)
-    if (!c.locked && c.cableType === null && !c.viaRoutes.length && !c.free && !c.frozen)
+    if (
+      !c.locked &&
+      c.cableType === null &&
+      !c.viaRoutes.length &&
+      !c.free &&
+      !c.entry &&
+      !c.frozen
+    )
       delete d.cables[c.id];
   }
   delete d.routes[routeId];

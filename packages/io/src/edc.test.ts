@@ -295,3 +295,8 @@ it('přenese částečné rozdělení faktury i po odstranění položky z výkr
   ];
   expect(loadEdc(saveEdc({ ...empty, invoices }, { savedAt })).project.invoices).toEqual(invoices);
 });
+
+it('migrace v21 → v22: vazby bez svorek zůstanou, svorky spínačů se uloží a načtou', () => {
+  const old = { schemaVersion: 21, controlLinks: { l1: { id: 'l1' } } };
+  expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
+});

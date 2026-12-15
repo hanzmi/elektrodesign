@@ -33,6 +33,7 @@ import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import {
   setCableBends,
+  setCableEntry,
   setCableFree,
   setCableLocked,
   setCableReserves,
@@ -1005,4 +1006,131 @@ it('prostup vyžaduje oba líce, respektuje otvor a sdílí stejné místo i v o
   expect(penetrationCounts(s.p, cables)).toEqual([1, 0, 1, 0, 0, 1]);
   s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 1500, widthMm: 800 }));
   expect(penetrationCounts(s.p, cables)).toEqual([0, 0, 0, 0, 0, 1]);
+});
+
+describe('vedení ke stropnímu světlu a volba u kabelu', () => {
+  /** Spínač a stropní světlo v místnosti, kde je nakreslená jen trasa v podlaze. */
+  const room = (layings: ('floorConduit' | 'ceilingConduit')[]) => {
+    const ids = createSeededIdGenerator(9);
+    const user: CommandContext = { ids, actor: 'user' };
+    let p: Project = createProject({ name: 'S' }, ids);
+    const run = (cmd: Command) => void (p = execute(p, cmd, user).state);
+    run(addFloor({ name: '1.NP', clearHeightMm: 2600 }));
+    const floorId = p.floorOrder[0]!;
+    const corners = [
+      { x: 0, y: 0 },
+      { x: 5000, y: 0 },
+      { x: 5000, y: 4000 },
+      { x: 0, y: 4000 },
+    ];
+    run(addWalls({ floorId, points: corners, closed: true, thicknessMm: 200 }));
+    const place = (catalogCode: string, x: number, y: number, ceiling: boolean) => {
+      const id = ids.next();
+      const snap = ceiling ? null : snapToWallFace(p, floorId, { x, y }, 300);
+      run(
+        placeDevice({
+          id,
+          floorId,
+          catalogCode,
+          placement: snap
+            ? { kind: 'wall', wallId: snap.wallId, offsetMm: snap.offsetMm, side: snap.side }
+            : { kind: 'free', x, y, rotationDeg: 0 },
+          mounting: ceiling ? 'ceiling' : 'wall',
+          heightMm: ceiling ? null : 1200,
+        }),
+      );
+      return id;
+    };
+    const a = place('GEN-SP-6', 1000, 120, false);
+    const b = place('GEN-SP-6', 4000, 120, false);
+    const light = place('GEN-SV-STROP', 2500, 2000, true);
+    run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a }, traveller: true }));
+    run(connectDevice({ deviceId: light, to: { kind: 'device', deviceId: b } }));
+    for (const laying of layings)
+      run(
+        addRoutePath({
+          floorId,
+          laying,
+          zMm: laying === 'floorConduit' ? 0 : 2600,
+          points: [
+            { x: 800, y: 160 },
+            { x: 4200, y: 160 },
+          ],
+        }),
+      );
+    return {
+      run,
+      a,
+      b,
+      light,
+      cable: (id: Id) => routeCable(p, opts, id, 'power')!,
+      get p() {
+        return p;
+      },
+    };
+  };
+  const heights = (c: { points: { zMm: number }[] }) => c.points.map((q) => q.zMm);
+
+  it('ke světlu nevede podlahou, ani když jiná trasa není', () => {
+    const s = room(['floorConduit']);
+    expect(Math.min(...heights(s.cable(s.b)))).toBe(0);
+    const c = s.cable(s.light);
+    expect(c).toMatchObject({ status: 'free', edgeIds: [] });
+    expect(c.findings).toContain('directPlane');
+    expect(heights(c)).toEqual([2600, 2600, 2600, 1200]);
+    // po stropě přímo, dolů až po stěně u spínače
+    const [q, r] = c.points.slice(-2);
+    expect([q!.x, q!.y]).toEqual([r!.x, r!.y]);
+  });
+
+  it('s trasou ve stropě vede po ní', () => {
+    const s = room(['floorConduit', 'ceilingConduit']);
+    const c = s.cable(s.light);
+    expect(c.status).toBe('route');
+    expect(Math.min(...heights(c))).toBe(1200);
+  });
+
+  it('bez jakékoli trasy zůstane bez trasy', () => {
+    const s = room([]);
+    expect(s.cable(s.light).status).toBe('noRoute');
+  });
+
+  it('volba u kabelu platí jen pro něj a má přednost před prvkem', () => {
+    const s = room(['floorConduit', 'ceilingConduit']);
+    const low = s.cable(s.light);
+    s.run(updateDevice({ id: s.b, cableEntry: 'ceilingConduit' }));
+    s.run(setCableEntry({ deviceId: s.b, kind: 'power', entry: 'floorConduit' }));
+    expect(Math.min(...heights(s.cable(s.b)))).toBe(0);
+    expect(heights(s.cable(s.light))).toEqual(heights(low));
+    s.run(setCableEntry({ deviceId: s.light, kind: 'power', entry: 'floorConduit' }));
+    expect(Math.min(...heights(s.cable(s.light)))).toBe(0);
+    for (const deviceId of [s.b, s.light])
+      s.run(setCableEntry({ deviceId, kind: 'power', entry: null }));
+    expect(Object.keys(s.p.cables)).toHaveLength(0);
+  });
+
+  it('volba bez odpovídající trasy vede kabel v té rovině přímo', () => {
+    const s = room([]);
+    s.run(setCableEntry({ deviceId: s.b, kind: 'power', entry: 'ceilingConduit' }));
+    const c = s.cable(s.b);
+    expect(c.status).toBe('free');
+    expect(heights(c)).toEqual([1200, 2600, 2600, 1200]);
+    s.run(
+      setCableLocked({
+        deviceId: s.b,
+        kind: 'power',
+        locked: true,
+        frozen: { points: c.points, edgeIds: [], lengthMm: c.pathMm },
+      }),
+    );
+    expect(() => s.run(setCableEntry({ deviceId: s.b, kind: 'power', entry: null }))).toThrow();
+  });
+
+  it('ruční volné vedení ke světlu jde stropem', () => {
+    const s = room(['floorConduit']);
+    s.run(setCableBends({ deviceId: s.light, kind: 'power', bends: [{ x: 4000, y: 2000 }] }));
+    const c = s.cable(s.light);
+    expect(heights(c)).toEqual([2600, 2600, 2600, 2600, 1200]);
+    expect(c.findings).toContain('free');
+  });
 });

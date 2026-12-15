@@ -251,6 +251,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v22: svorky spínačů řazení 5, 6 a 7 (nepovinné údaje); dosavadní vazby je nemají. */
+  21: (raw) => ({ ...raw, schemaVersion: 22 }),
   /**
    * v21 (slaboproud S2): kabely mají port (stávající 0), trasy pro obojí bez zadaného oddělení,
    * racky, přístroje racků, propojení portů a nastavení slaboproudu.

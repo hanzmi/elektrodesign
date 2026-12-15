@@ -41,6 +41,8 @@ export type CableStatus = 'route' | 'free' | 'frozen' | 'noRoute';
 export type CableFinding =
   | 'noRoute'
   | 'free'
+  /** Stropem / podlahou nevede průchozí trasa, kabel jde v té rovině přímo. */
+  | 'directPlane'
   | 'reservesMissing'
   | 'frozenEdgeMissing'
   | 'heightUnknown'
@@ -289,6 +291,8 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
 
 interface End {
   entry: RouteLaying | null;
+  /** Prvek na stropě: kabel k němu nevede podlahou (svislice by šla volným prostorem). */
+  ceiling: boolean;
   floorId: Id;
   x: number;
   y: number;
@@ -325,6 +329,7 @@ function endOf(p: Project, g: Graph, deviceId: Id, opts: RoutingOptions): End | 
   }
   return {
     entry: d.cableEntry ?? null,
+    ceiling: d.mounting === 'ceiling',
     floorId: d.floorId,
     x: res.pose.x,
     y: res.pose.y,
@@ -352,7 +357,7 @@ function attaches(g: Graph, end: End): Attach[] {
   const list = g.byFloor.get(end.floorId) ?? [];
   const pre: Attach[] = [];
   for (const e of list) {
-    if (end.entry && e.laying !== end.entry) continue;
+    if (end.entry ? e.laying !== end.entry : end.ceiling && e.laying === 'floorConduit') continue;
     const a = g.nodes.get(e.a)!;
     const b = g.nodes.get(e.b)!;
     const pr = projectOnSegment(end, a, b);
@@ -482,7 +487,7 @@ const advance = (via: readonly Id[], k: number, route: Id | null): number =>
   k < via.length && route !== null && via[k] === route ? k + 1 : k;
 
 const endKey = (e: End) =>
-  [e.floorId, e.x.toFixed(2), e.y.toFixed(2), e.z, e.zoneOk, e.entry].join(',');
+  [e.floorId, e.x.toFixed(2), e.y.toFixed(2), e.z, e.zoneOk, e.entry, e.ceiling].join(',');
 
 function search(g: Graph, from: End, to: End, via: readonly Id[]): PathResult | null {
   const startA = attaches(g, from);
@@ -730,8 +735,8 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     };
   }
   if (from.heightUnknown || to.heightUnknown) findings.push('heightUnknown');
-  from.entry = start.entry;
-  to.entry = finish.entry;
+  from.entry = entity?.entry ?? start.entry;
+  to.entry = entity?.entry ?? finish.entry;
   const straight = [
     { floorId: from.floorId, x: from.x, y: from.y, zMm: from.z },
     { floorId: to.floorId, x: to.x, y: to.y, zMm: to.z },
@@ -751,20 +756,18 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     };
   }
   if (!from.zoneOk || !to.zoneOk) findings.push('outsideZone');
-  if (entity?.free) {
-    findings.push('free');
-    // Ruční ohyby určují půdorys. Pro svislé přechody mezi patry je nutná stoupačka.
-    const entry = from.floorId === to.floorId ? (from.entry ?? to.entry) : null;
+  /** Kabel mimo trasy: přes body zalomení, stropem / podlahou s přívody po stěně. */
+  const direct = (
+    entry: RouteLaying | null,
+    ends: readonly { x: number; y: number }[],
+    finding: CableFinding,
+  ): RoutedCable => {
+    findings.push(finding);
     const plane =
       entry === 'floorConduit' || entry === 'ceilingConduit'
         ? conduitZ(p.floors[from.floorId]!, entry)
         : from.z;
-    const bends = (entity.bends ?? []).map((b) => ({
-      floorId: from.floorId,
-      x: b.x,
-      y: b.y,
-      zMm: plane,
-    }));
+    const bends = ends.map((b) => ({ floorId: from.floorId, x: b.x, y: b.y, zMm: plane }));
     const planPoints = [straight[0]!, ...bends, straight[1]!];
     const points = entry
       ? [
@@ -792,8 +795,25 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
       lengthMm: pathMm + reserveMm,
       findings,
     };
-  }
+  };
+  // Ruční ohyby určují půdorys. Pro svislé přechody mezi patry je nutná stoupačka.
+  const sameFloor = from.floorId === to.floorId;
+  const onCeiling = from.ceiling || to.ceiling;
+  if (entity?.free)
+    return direct(
+      sameFloor ? (from.entry ?? to.entry ?? (onCeiling ? 'ceilingConduit' : null)) : null,
+      entity.bends,
+      'free',
+    );
   const path = findPath(g, from, to, entity?.viaRoutes ?? []);
+  if (!path && sameFloor && !entity?.viaRoutes.length) {
+    // volba u kabelu platí i bez nakreslené trasy; světlo, ke kterému vede jen podlaha, jde stropem
+    if (entity?.entry) return direct(entity.entry, [], 'directPlane');
+    const any = (e: End): End => ({ ...e, entry: null, ceiling: false });
+    const wanted = [from, to].every((e) => e.entry !== 'floorConduit');
+    if (onCeiling && wanted && findPath(g, any(from), any(to), []))
+      return direct('ceilingConduit', [], 'directPlane');
+  }
   if (!path) {
     findings.push('noRoute');
     return {
