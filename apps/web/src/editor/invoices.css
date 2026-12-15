@@ -157,3 +157,43 @@ dialog.invoice-picker {
     min-height: 50vh;
   }
 }
+.bill-split {
+  border: 1px solid #c5dbea;
+  border-radius: 8px;
+  background: white;
+  padding: 12px;
+  margin: 6px 0 16px;
+}
+.bill-split summary {
+  cursor: pointer;
+}
+.bill-split select {
+  width: 100%;
+  min-height: 38px;
+  margin: 8px 0;
+}
+.bill-part {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: 1fr 132px auto;
+  margin: 6px 0;
+}
+.bill-split .warn {
+  color: #a13408;
+}
+.bill-split span {
+  overflow-wrap: anywhere;
+}
+dialog.budget .bill-split button {
+  white-space: normal;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .bill-part {
+    grid-template-columns: 1fr auto;
+  }
+  .bill-part span {
+    grid-column: 1/-1;
+  }
+}

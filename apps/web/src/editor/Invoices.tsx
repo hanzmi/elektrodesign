@@ -1,3 +1,13 @@
+import {
+  money,
+  parse,
+  decimal,
+  Allocate,
+  Comparison,
+  breakdown,
+  type Part,
+  type BudgetLine,
+} from './InvoiceBudget';
 import { InvoicePicker } from './InvoicePicker';
 import { loadPdfTools } from '../import/pdf-lazy';
 import type { InvoiceHints } from '@ed/import';
@@ -9,18 +19,29 @@ import { useProjectStore } from '../store';
 import { keyPadInput } from './keyPadInput';
 import './invoices.css';
 
-const money = (value: number) =>
-  (value / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
-function parse(value: string) {
-  const text = value.trim().replace(/\s/g, '');
-  if (!/^\d{1,10}([,.]\d{1,2})?$/.test(text)) return NaN;
-  return Math.round(Number(text.replace(',', '.')) * 100);
-}
-export function Invoices({ plan, partial }: { plan: number; partial: boolean }) {
+export function Invoices({
+  rows,
+  plan,
+  partial,
+}: {
+  rows: BudgetLine[];
+  plan: number;
+  partial: boolean;
+}) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
   const invoices = useProjectStore((s) => s.project.invoices) ?? [];
   const [editing, edit] = useState<Invoice | 'new' | null>(null);
+  const [parts, setParts] = useState<Part[]>([]);
+  const [textSource, setTextSource] = useState('');
+  const [total, setTotal] = useState(NaN);
+  const [vendor, setVendor] = useState('');
+  function syncFields() {
+    if (!form.current) return;
+    const data = new FormData(form.current);
+    setVendor(String(data.get('supplier') ?? ''));
+    setTotal(parse(String(data.get('amount') ?? '')));
+  }
   const [error, setError] = useState('');
   const assets = useProjectStore((s) => s.assets);
   const addAsset = useProjectStore((s) => s.addAsset);
@@ -40,12 +61,15 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
     }
     auto.current.clear();
     setHints(null);
+    setTextSource('');
+    syncFields();
   }
   async function suggest(bytes: Uint8Array) {
     setReading(true);
     try {
       const { invoiceText, invoiceHints } = await loadPdfTools();
       const text = await invoiceText(bytes);
+      setTextSource(text);
       let found = invoiceHints(text);
       // Skeny mohou mít v textové vrstvě jen číslo stránky nebo vodoznak.
       if (
@@ -65,6 +89,7 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
         field.value = value;
         auto.current.set(name, value);
       }
+      syncFields();
       setHints(found);
     } catch {
       setHints({});
@@ -84,6 +109,13 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
     touched.current.clear();
     auto.current.clear();
     setHints(null);
+    const bill = item && item !== 'new' ? item : null;
+    setParts(
+      bill?.allocations?.map((a) => ({ key: a.key, name: a.name, value: decimal(a.cents) })) ?? [],
+    );
+    setTextSource('');
+    setTotal(bill?.amount ?? NaN);
+    setVendor(bill?.supplier ?? '');
     edit(item);
     setError('');
   }
@@ -116,6 +148,7 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
           ref={form}
           onInput={(e) => {
             if (e.target instanceof HTMLInputElement) touched.current.add(e.target.name);
+            syncFields();
           }}
           key={current?.id ?? 'new'}
           onSubmit={(e) => {
@@ -151,9 +184,15 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
               setError('duplicate');
               return;
             }
+            const split = breakdown(parts, amount);
+            if (split.invalid) {
+              setError('allocationError');
+              return;
+            }
             if (attachment && pending.current) addAsset(attachment.assetId, pending.current);
             dispatch(
               saveInvoice({
+                ...(parts.length ? { allocations: split.allocations } : {}),
                 ...(current ? { id: current.id } : {}),
                 ...(attachment ? { attachment } : {}),
                 supplier,
@@ -270,6 +309,7 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                     if (field instanceof HTMLInputElement) {
                       field.value = value;
                       touched.current.add(name);
+                      syncFields();
                     }
                   }
                   showPicker(undefined);
@@ -292,6 +332,7 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                             if (field instanceof HTMLInputElement) {
                               field.value = value;
                               touched.current.add(name);
+                              syncFields();
                               field.focus();
                             }
                           }}
@@ -336,7 +377,10 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                 required={key === 'amount'}
                 inputMode="decimal"
                 onKeyDown={(e) => {
-                  if (keyPadInput(e) !== undefined) touched.current.add(key);
+                  if (keyPadInput(e) !== undefined) {
+                    touched.current.add(key);
+                    syncFields();
+                  }
                 }}
                 onFocus={(e) => e.currentTarget.select()}
                 defaultValue={
@@ -345,6 +389,18 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
               />
             </label>
           ))}
+          <Allocate
+            rows={rows}
+            invoices={invoices.filter((i) => i.id !== current?.id)}
+            parts={parts}
+            setParts={(v) => {
+              setParts(v);
+              setError('');
+            }}
+            amount={total}
+            supplier={vendor}
+            text={textSource}
+          />
           {error && <strong role="alert">{t('invoice.' + error)}</strong>}
           <div>
             <button className="add-invoice" type="submit" disabled={reading}>
@@ -356,6 +412,7 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
           </div>
         </form>
       )}
+      {!editing && <Comparison rows={rows} invoices={invoices} />}
       {!invoices.length ? (
         <p>{t('invoice.empty')}</p>
       ) : (
@@ -376,7 +433,16 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                 .map((i) => (
                   <tr key={i.id}>
                     <td>{i.date.split('-').reverse().join('.')}</td>
-                    <td>{i.supplier}</td>
+                    <td>
+                      {i.supplier}
+                      {i.allocations?.map((a) => (
+                        <div key={a.key}>
+                          <small>
+                            {a.name} · {money(a.cents)}
+                          </small>
+                        </div>
+                      ))}
+                    </td>
                     <td>
                       <span>{i.number}</span>
                       {i.attachment && (

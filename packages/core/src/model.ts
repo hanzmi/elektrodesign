@@ -690,6 +690,7 @@ export interface Equipment extends EntityBase {
   heightMm: number;
 }
 export interface Invoice {
+  allocations?: { key: string; name: string; cents: number }[];
   attachment?: { assetId: string; name: string };
   id: Id;
   supplier: string;

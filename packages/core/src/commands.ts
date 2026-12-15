@@ -152,6 +152,12 @@ export const saveInvoice = defineCommand<Omit<Invoice, 'id'> & { id?: Id }>(
       number = data.number.trim();
     if (
       !supplier ||
+      (data.allocations &&
+        (data.allocations.some(
+          (a) => !a.key.trim() || !a.name.trim() || !Number.isSafeInteger(a.cents) || a.cents <= 0,
+        ) ||
+          new Set(data.allocations.map((a) => a.key)).size !== data.allocations.length ||
+          data.allocations.reduce((s, a) => s + a.cents, 0) > data.amount)) ||
       !number ||
       supplier.length > 150 ||
       number.length > 80 ||

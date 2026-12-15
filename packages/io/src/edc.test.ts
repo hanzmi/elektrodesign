@@ -279,3 +279,19 @@ it('migrace v20 → v21: kabely dostanou port 0, trasy pro obojí, prázdné rac
     lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
   });
 });
+
+it('přenese částečné rozdělení faktury i po odstranění položky z výkresu', () => {
+  const { empty } = newProject();
+  const invoices = [
+    {
+      id: empty.id,
+      supplier: 'Test',
+      number: '1',
+      date: '2026-01-01',
+      amount: 10000,
+      paid: 0,
+      allocations: [{ key: 'device:test', name: 'Zásuvka', cents: 5000 }],
+    },
+  ];
+  expect(loadEdc(saveEdc({ ...empty, invoices }, { savedAt })).project.invoices).toEqual(invoices);
+});

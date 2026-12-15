@@ -51,6 +51,7 @@
     "scope": "Bez středního pásu a výjimek. Neověřuje shodu s ed. 4."
   },
   "invoice": {
+    "allocationError": "Opravte rozdělení částky mezi položky rozpočtu.",
     "read": "Načíst údaje z PDF",
     "reading": "Čtu fakturu v prohlížeči. Rozpoznání skenu může chvíli trvat…",
     "checkPdf": "Zkontrolujte údaje z PDF. Kliknutím na návrh přepíšete příslušné pole.",

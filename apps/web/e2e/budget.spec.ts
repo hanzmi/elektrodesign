@@ -272,3 +272,61 @@ test('fotografie prodejky oddělí dodavatele a načte zaokrouhlenou úhradu', a
   await expect(d.getByLabel('Částka (Kč)')).toHaveValue('5188,00');
   await expect(d.getByLabel('Zaplaceno (Kč)')).toHaveValue('0');
 });
+test('rozdělení faktury na materiál a práci přežije obnovení', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setContent('<p>GEN-ZAS-1</p>');
+  const pdf = await page.pdf();
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.getByTestId('guide-rooms').click();
+  await page.getByTestId('room-design').click();
+  await page.getByTestId('room-apply').click();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const show = async () => {
+    await page.getByRole('button', { name: 'Celkový soupis' }).click();
+    await d.getByRole('button', { name: 'Faktury', exact: true }).click();
+  };
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  const price = d.getByRole('textbox').first();
+  await price.fill('100');
+  await price.press('Enter');
+  await d.getByRole('button', { name: 'Faktury', exact: true }).click();
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Test');
+  await d.getByLabel('Číslo faktury').fill('A5');
+  await d.getByLabel('Částka (Kč)').fill('500');
+  const select = d.getByLabel('Přidat položku rozpočtu');
+  await d
+    .getByLabel(/Příloha PDF/)
+    .setInputFiles({ name: 'kod.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await d.getByRole('button', { name: /GEN-ZAS-1/ }).click();
+  const part = d.getByLabel(/Přiřazená částka/).first();
+  await expect(part).toHaveValue('500,00');
+  await part.fill('501');
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.getByRole('alert')).toBeVisible();
+  await part.fill('250');
+  const labor = await select.locator('option[value^="work:"]').first().getAttribute('value');
+  await select.selectOption(labor!);
+  await expect(d.getByLabel(/Přiřazená částka/).last()).toHaveValue('250,00');
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.locator('details.bill-split')).toContainText('Překročeno o 50,00');
+  await d.getByText('Zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await show();
+  await expect(d.locator('details.bill-split')).toContainText('Nepřiřazeno 0,00');
+  await expect(d.locator('details.bill-split')).toContainText('Překročeno o 50,00');
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Test');
+  await expect(d.getByText('Dříve u stejného dodavatele')).toBeVisible();
+});

@@ -344,7 +344,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
         )}
       </div>
       {invoices ? (
-        <Invoices plan={total} partial={!!(n || m || !rows.length)} />
+        <Invoices rows={rows} plan={total} partial={!!(n || m || !rows.length)} />
       ) : (
         <>
           {rows.length > 0 &&

@@ -522,13 +522,28 @@ export const projectSchema = z
                   .regex(/^[^/\\\p{Cc}]+\.pdf$/iu),
               })
               .optional(),
+            allocations: z
+              .array(
+                z.object({
+                  key: z.string().trim().min(1),
+                  name: z.string().trim().min(1),
+                  cents: z.int().positive(),
+                }),
+              )
+              .optional(),
             supplier: z.string().trim().min(1).max(150),
             number: z.string().trim().min(1).max(80),
             date: z.iso.date(),
             amount: z.int().positive(),
             paid: z.int().nonnegative(),
           })
-          .refine((i) => i.paid <= i.amount),
+          .refine(
+            (i) =>
+              i.paid <= i.amount &&
+              (!i.allocations ||
+                (new Set(i.allocations.map((a) => a.key)).size === i.allocations.length &&
+                  i.allocations.reduce((s, a) => s + a.cents, 0) <= i.amount)),
+          ),
       )
       .refine((rows) => new Set(rows.map((i) => i.id)).size === rows.length)
       .optional(),
