@@ -557,6 +557,7 @@
     "fit": "Zobrazit vše"
   },
   "ribbon": {
+    "panelAddHint": "Kliknutím přidáte na první volné místo, přetažením na zvolené místo DIN lišty.",
     "commands": "Příkazy projektu",
     "home": "Domů",
     "view": "Zobrazení",

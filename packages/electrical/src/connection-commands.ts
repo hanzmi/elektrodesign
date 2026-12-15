@@ -21,7 +21,7 @@ import {
   removePanelDeviceCascade,
 } from '@ed/core';
 import type { Draft } from 'immer';
-import { previewPanelLayout } from './panel/commands';
+import { placeAtSlot, previewPanelLayout } from './panel/commands';
 import { defaultModules, firstFreeSlot } from './panel/layout';
 
 /**
@@ -267,8 +267,10 @@ export const addPanelDevice = defineCommand<
     origin?: Origin;
     /** Umístit rovnou na první volné místo lišty (bez přesunu ostatních přístrojů). */
     place?: boolean;
+    /** Umístit na dané místo lišty (přetažení); obsazené místo příkaz odmítne. */
+    slot?: { row: number; index: number };
   }
->('panelDevice.add', (d, { panelId, kind, id: given, origin, place, ...fields }, ctx) => {
+>('panelDevice.add', (d, { panelId, kind, id: given, origin, place, slot, ...fields }, ctx) => {
   panelOf(d, panelId);
   const id = given ?? ctx.ids.next();
   if (d.panelDevices[id]) throw new CommandError(`Přístroj ${id} už existuje.`);
@@ -301,7 +303,8 @@ export const addPanelDevice = defineCommand<
     review: null,
   };
   applyFields(d, d.panelDevices[id]!, fields);
-  if (place) placeOnFreeSlot(d, id);
+  if (slot) placeAtSlot(d, id, slot.row, slot.index);
+  else if (place) placeOnFreeSlot(d, id);
 });
 
 /** Poloha nového přístroje: první volné místo ve skříni (nezadaná → náhledová velikost). */

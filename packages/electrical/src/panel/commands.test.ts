@@ -220,6 +220,18 @@ describe('hierarchie rozvaděčů (M5 Q34)', () => {
 });
 
 describe('přidání přístroje rovnou na lištu (place)', () => {
+  it('přidání přetažením: na zadané místo, ručně; obsazené místo a konec lišty odmítne', () => {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    s.run(updateEnclosure({ panelId: rp, rows: 2, modulesPerRow: 12 }));
+    const fi = s.device(rp, 'rcd', 'FI01', { slot: { row: 1, index: 3 } });
+    expect(s.p.panelDevices[fi]!.slot).toEqual({ row: 1, index: 3, manual: true });
+    const before = Object.keys(s.p.panelDevices).length;
+    expect(() => s.device(rp, 'breaker', 'FA01', { slot: { row: 1, index: 5 } })).toThrow(/zabírá/);
+    expect(() => s.device(rp, 'rcd', 'FI02', { slot: { row: 0, index: 10 } })).toThrow(/nevejde/);
+    expect(Object.keys(s.p.panelDevices)).toHaveLength(before);
+  });
+
   it('první volné místo za ručně umístěným; bez skříně v náhledové velikosti; plno → nerozmístěný', () => {
     const s = setup();
     const rp = s.panel('RP', 0);

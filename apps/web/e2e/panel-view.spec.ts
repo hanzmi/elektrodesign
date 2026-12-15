@@ -212,15 +212,15 @@ test.describe('zapojení v čelním pohledu', () => {
     // N obvodu pod chráničem na N svorkovnici chrániče, PE na společné PE přípojnici
     await expect(page.locator('[data-testid="panel-bridge"][data-label="N FI01"]')).toHaveAttribute(
       'data-count',
-      '1',
+      '2', // N z chrániče a vývod FA01
     );
     await expect(page.locator('[data-testid="panel-bridge"][data-label="N"]')).toHaveAttribute(
       'data-count',
-      '1', // vstupní N chrániče
+      '2', // propojka z PE a vstupní N chrániče
     );
     // PE řadové svorky jde DIN lištou: žádný vodič, lišta se zvýrazní po kliknutí
     const peBar = page.locator('[data-testid="panel-bridge"][data-label="PE"]');
-    await expect(peBar).toHaveAttribute('data-count', '0');
+    await expect(peBar).toHaveAttribute('data-count', '3'); // PEN, propojka na N, MET
     await expect(peBar).toHaveAttribute('data-rail', '1');
     await expect(page.locator('[data-testid="panel-net"][data-bar="PE"]')).toHaveCount(0);
     await expect(page.getByTestId('panel-rail-pe')).toHaveCount(1); // FA01 je vybraný
@@ -230,6 +230,19 @@ test.describe('zapojení v čelním pohledu', () => {
     await expect(page.getByTestId('panel-rail-pe')).toHaveCount(0);
     await expect(page.locator('[data-testid="panel-rcd-n"][data-rcd="FI01"]')).toHaveCount(1);
     await expect(page.getByTestId('panel-pen-to-pe')).toHaveCount(1);
+    // klik na N přípojnici zvýrazní vše, co je na ni připojené
+    const barN = page.locator('[data-testid="panel-bridge"][data-label="N"]');
+    const barFi = page.locator('[data-testid="panel-bridge"][data-label="N FI01"]');
+    await barFi.click();
+    await expect(page.locator('[data-testid="panel-net"][data-bar="N FI01"]')).toHaveClass(/hl/);
+    await expect(page.getByTestId('panel-rcd-n')).toHaveClass(/hl/);
+    await expect(page.getByTestId('panel-n-feed')).toHaveClass(/dim/);
+    await barN.click();
+    await expect(page.getByTestId('panel-n-feed')).toHaveClass(/hl/);
+    await expect(page.getByTestId('panel-pen-split')).toHaveClass(/hl/);
+    await expect(page.getByTestId('panel-rcd-n')).toHaveClass(/dim/);
+    await barN.click();
+    await expect(page.locator('.panel-front .dim, .panel-front .hl')).toHaveCount(0);
     await expect(page.getByTestId('panel-terminal-rail')).toHaveCount(1);
     await expect(page.locator('[data-testid="panel-busbar"][data-from="FI01"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="panel-wire"][data-to="FI01"]')).toHaveCount(1);
@@ -514,4 +527,62 @@ test('čelní pohled: přiblížení kolečkem a tlačítky, posun tažením, p�
   await page.mouse.move(slot.x + 10, d.y + 20, { steps: 5 });
   await page.mouse.up();
   await expect(fa).toHaveAttribute('data-index', '5');
+});
+
+test('přístroj přetažený z horní lišty na DIN lištu', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await selectMode(page);
+  await page.getByTestId('view-panel').click();
+  const slot = (index: number) =>
+    page.locator(`[data-testid="panel-slot"][data-row="0"][data-index="${index}"]`);
+  const dev = (label: string) =>
+    page.locator(`[data-testid="panel-front-device"][data-label="${label}"]`);
+
+  // skutečné tažení myší; chránič má 4 moduly, střed pod kurzorem
+  const from = (await page.getByTestId('ribbon-panel-add-rcd').boundingBox())!;
+  const to = (await slot(5).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 40, to.y + 60, { steps: 4 });
+  await page.mouse.move(to.x + 2, to.y + 60, { steps: 4 });
+  const ghost = page.getByTestId('panel-drop-ghost');
+  await expect(ghost).toHaveAttribute('data-free', 'true');
+  if (process.env['GHOST_SHOT']) await page.screenshot({ path: process.env['GHOST_SHOT'] });
+  await page.mouse.up();
+  await expect(ghost).toHaveCount(0);
+  await expect(dev('FI01')).toHaveAttribute('data-index', '3');
+  await expect(page.getByTestId('panel-view-device')).toContainText('FI01');
+
+  // obsazené místo přístroj nepřijme, volné ano; zpět ho jedním krokem odebere
+  await page.getByTestId('ribbon-panel-add-breaker').dragTo(dev('FI01'));
+  await expect(page.getByTestId('panel-front-device')).toHaveCount(1);
+  await page.getByTestId('ribbon-panel-add-breaker').dragTo(slot(8));
+  await expect(dev('FA01')).toHaveAttribute('data-index', '8');
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('panel-front-device')).toHaveCount(1);
+
+  // Delete smaže přístroj vybraný klikem, v poli vlastností maže jen text
+  await dev('FI01').click();
+  const name = page.getByTestId('panel-view-device').getByRole('textbox').first();
+  await name.press('End');
+  await name.press('Delete');
+  await expect(page.getByTestId('panel-front-device')).toHaveCount(1);
+  await dev('FI01').click();
+  await page.keyboard.press('Delete');
+  await expect(page.getByTestId('panel-front-device')).toHaveCount(0);
+  await expect(page.getByTestId('panel-view-device')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(dev('FI01')).toHaveCount(1);
 });

@@ -40,7 +40,8 @@ import {
   TableRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
-import { Fragment, Suspense, lazy, useEffect, useState } from 'react';
+import { PANEL_DRAG_TYPE, panelDrag } from './editor/panel-drag';
+import { type DragEvent, Fragment, Suspense, lazy, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from './editor/fields';
 import {
@@ -87,7 +88,10 @@ function Big(props: {
   hint?: string;
   disabled?: boolean;
   testId?: string;
+  /** Druh přístroje rozvaděče, který jde z tlačítka přetáhnout na DIN lištu. */
+  dragKind?: PanelDeviceKind;
 }) {
+  const { dragKind } = props;
   const b = (
     <Button
       appearance="subtle"
@@ -96,6 +100,19 @@ function Big(props: {
       onClick={props.onClick}
       disabled={props.disabled ?? false}
       {...(props.testId ? { 'data-testid': props.testId } : {})}
+      {...(dragKind && !props.disabled
+        ? {
+            draggable: true,
+            onDragStart: (e: DragEvent<HTMLElement>) => {
+              e.dataTransfer.setData(PANEL_DRAG_TYPE, dragKind);
+              e.dataTransfer.effectAllowed = 'copy';
+              panelDrag.kind = dragKind;
+            },
+            onDragEnd: () => {
+              panelDrag.kind = null;
+            },
+          }
+        : {})}
     >
       {props.label}
     </Button>
@@ -411,6 +428,8 @@ function PanelRibbon() {
                 icon={icon}
                 label={t(`panelDevice.kind.${kind}`)}
                 disabled={!panel}
+                hint={t('ribbon.panelAddHint')}
+                dragKind={kind}
                 testId={`ribbon-panel-add-${kind}`}
                 onClick={() =>
                   panel &&

@@ -243,8 +243,8 @@ describe('svorky vývodů podle kabelu', () => {
     expect(terminalBodies(of('FA01')!)).toEqual([['L'], ['1']]);
     // žaluzie 2 × (patrová + průchozí), ostatní 2 × (L a další žíla); N a PE na přípojnice
     expect(w.blocks).toEqual({ lnpe: 2, ll: 0, feedThrough: 6 });
-    // PE řadových svorek jde DIN lištou, jen průchozí svorky mají PE přímo na přípojnici
-    expect([w.peCount, w.peRail]).toEqual([2, 2]);
+    // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
+    expect([w.peCount, w.peRail]).toEqual([5, 2]);
   });
 
   it('malé napětí (žaluzie 24 V DC, LED): očíslované žíly bez N přípojnice', () => {
@@ -261,7 +261,7 @@ describe('svorky vývodů podle kabelu', () => {
       }),
     ]);
     expect(w.terminals[0]).toMatchObject({ conductors: ['1', '2'], block: 'feedThrough' });
-    expect(w.nBars[0]!.count).toBe(0);
+    expect(w.nBars[0]!.count).toBe(1); // jen propojka z PE
   });
 
   it('řadové svorky skupiny: náhradní žíla zvlášť, velký průřez bez patrových svorek', () => {
@@ -327,9 +327,9 @@ describe('svorky vývodů podle kabelu', () => {
       ['L2', 'L3'],
     ]);
     expect(w.blocks).toEqual({ lnpe: 3, ll: 1, feedThrough: 0 });
-    // PE řadových svorek jde DIN lištou, jen průchozí svorky mají PE přímo na přípojnici
-    expect([w.peCount, w.peRail]).toEqual([0, 3]);
-    expect(w.nBars).toEqual([{ id: 'main', label: 'N', count: 3 }]);
+    // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
+    expect([w.peCount, w.peRail]).toEqual([3, 3]);
+    expect(w.nBars).toEqual([{ id: 'main', label: 'N', count: 4 }]);
   });
 });
 
@@ -398,11 +398,12 @@ describe('N přípojnice podle chráničů', () => {
     // vstupní N dostává chránič i jistič s chráničem z hlavní N přípojnice, jistič ne
     expect(w.neutralFeeds).toEqual([fi, fa3]);
     expect(w.nBars).toEqual([
-      // jeden vývod a vstupní N chrániče a RCBO
-      { id: 'main', label: 'N', count: 3 },
-      { id: fi, label: 'N FI01', count: 2 },
+      // propojka z PE, jeden vývod a vstupní N chrániče a RCBO
+      { id: 'main', label: 'N', count: 4 },
+      // N z chrániče a dva vývody
+      { id: fi, label: 'N FI01', count: 3 },
     ]);
-    // PE řadových svorek jde DIN lištou, jen průchozí svorky mají PE přímo na přípojnici
-    expect([w.peCount, w.peRail]).toEqual([0, 4]);
+    // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
+    expect([w.peCount, w.peRail]).toEqual([3, 4]);
   });
 });

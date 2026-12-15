@@ -102,6 +102,27 @@ export const layoutPanel = defineCommand<{ panelId: Id; resetManual?: boolean }>
   },
 );
 
+/** Ruční poloha přístroje na řadě a modulu; překryv a výjezd z lišty odmítne. */
+export function placeAtSlot(d: D, id: Id, row: number, index: number): void {
+  const pd = d.panelDevices[id]!;
+  const e = panelOf(d, pd.panelId).enclosure;
+  const w = Math.max(1, Math.ceil(defaultModules(pd)));
+  if (!Number.isInteger(row) || !Number.isInteger(index) || row < 0 || index < 0)
+    throw new CommandError('Neplatná poloha.');
+  if (
+    (e.rows !== null && row >= e.rows) ||
+    (e.modulesPerRow !== null && index + w > e.modulesPerRow)
+  )
+    throw new CommandError(`${pd.label} se sem nevejde.`);
+  for (const o of Object.values(d.panelDevices)) {
+    if (o.id === id || o.panelId !== pd.panelId || !o.slot || o.slot.row !== row) continue;
+    const ow = Math.max(1, Math.ceil(defaultModules(o)));
+    if (index < o.slot.index + ow && o.slot.index < index + w)
+      throw new CommandError(`Místo zabírá ${o.label}.`);
+  }
+  pd.slot = { row, index, manual: true };
+}
+
 /** Přesun přístroje myší na řadu a modul; poloha se stane ruční. Překryv a výjezd z lišty odmítne. */
 export const movePanelDevice = defineCommand<{ id: Id; row: number; index: number }>(
   'panelDevice.move',
@@ -109,22 +130,7 @@ export const movePanelDevice = defineCommand<{ id: Id; row: number; index: numbe
     const pd = d.panelDevices[id];
     if (!pd) throw new CommandError(`Přístroj ${id} neexistuje.`);
     if (pd.locked) throw new CommandError(`${pd.label} je zamčený.`);
-    const e = panelOf(d, pd.panelId).enclosure;
-    const w = Math.max(1, Math.ceil(defaultModules(pd)));
-    if (!Number.isInteger(row) || !Number.isInteger(index) || row < 0 || index < 0)
-      throw new CommandError('Neplatná poloha.');
-    if (
-      (e.rows !== null && row >= e.rows) ||
-      (e.modulesPerRow !== null && index + w > e.modulesPerRow)
-    )
-      throw new CommandError(`${pd.label} se sem nevejde.`);
-    for (const o of Object.values(d.panelDevices)) {
-      if (o.id === id || o.panelId !== pd.panelId || !o.slot || o.slot.row !== row) continue;
-      const ow = Math.max(1, Math.ceil(defaultModules(o)));
-      if (index < o.slot.index + ow && o.slot.index < index + w)
-        throw new CommandError(`Místo zabírá ${o.label}.`);
-    }
-    pd.slot = { row, index, manual: true };
+    placeAtSlot(d, id, row, index);
   },
 );
 

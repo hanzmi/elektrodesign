@@ -2248,13 +2248,13 @@ button.linklike.ctl {
   stroke-dasharray: 5 3;
 }
 .pf-busbar {
-  stroke: #94a3b8;
-  stroke-width: 2.5;
-  stroke-linecap: round;
+  fill: #cbd5e1;
+  stroke: #64748b;
+  stroke-width: 0.8;
 }
 .pf-busbar-tooth {
   stroke: #94a3b8;
-  stroke-width: 2;
+  stroke-width: 3;
 }
 .pf-out-wire {
   fill: none;
@@ -2264,20 +2264,17 @@ button.linklike.ctl {
 }
 /* fázové vodiče v barvách svorek: L1 hnědá, L2 černá, L3 šedá; světlá = fáze nezadaná */
 .pf-wire.l1,
-.pf-busbar.l1,
 .pf-busbar-tooth.l1,
 .pf-out-wire.l1 {
   stroke: #8b4513;
 }
 .pf-wire.l2,
-.pf-busbar.l2,
 .pf-busbar-tooth.l2,
 .pf-out-wire.l2,
 .pf-out-wire.bk {
   stroke: #111827;
 }
 .pf-wire.l3,
-.pf-busbar.l3,
 .pf-busbar-tooth.l3,
 .pf-out-wire.l3 {
   stroke: #6b7280;
@@ -2409,6 +2406,17 @@ button.linklike.ctl {
 .pf-net.n {
   stroke: #2563eb;
 }
+.pf-ghost {
+  fill: rgb(37 99 235 / 0.2);
+  stroke: #2563eb;
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
+.pf-ghost.taken {
+  fill: rgb(220 38 38 / 0.2);
+  stroke: #dc2626;
+}
 .pf-port {
   fill: #fff;
   stroke: #475569;
@@ -2447,7 +2455,28 @@ button.linklike.ctl {
   stroke-width: 3;
 }
 .panel-front .pf-busbar.hl {
-  stroke-width: 4;
+  stroke: #2563eb;
+  stroke-width: 1.5;
+}
+.pf-term-group.bar-shown .pf-bridge {
+  stroke: #1d4ed8;
+  stroke-width: 2.5;
+}
+.pf-junction {
+  fill: #94a3b8;
+  pointer-events: none;
+}
+.pf-junction.l1 {
+  fill: #8b4513;
+}
+.pf-junction.l2 {
+  fill: #111827;
+}
+.pf-junction.l3 {
+  fill: #6b7280;
+}
+.pf-junction.n {
+  fill: #2563eb;
 }
 .panel-front .pf-out-wire.hl {
   stroke-width: 2;
@@ -2464,12 +2493,6 @@ button.linklike.ctl {
   opacity: 0.55;
   stroke: #cbd5e1;
   stroke-dasharray: 4 3;
-}
-.pf-duct-label {
-  text-anchor: middle;
-  font-size: 9px;
-  fill: #94a3b8;
-  pointer-events: none;
 }
 
 /* Nápověda – přehled norem */

@@ -169,11 +169,14 @@ export interface PanelWiring {
   phases: Record<Id, LinePhase[]>;
   /** Počet kusů svorek podle druhu (`ll` = dvoupatrová pro L2 a L3, `feedThrough` = počet průchozích svorek). */
   blocks: Record<TerminalBlockKind | 'll', number>;
-  /** N přípojnice: hlavní a za každým chráničem, s počtem připojených N vodičů. */
+  /** N přípojnice: hlavní a za každým chráničem, s počtem všech připojených N vodičů včetně přívodu. */
   nBars: NBar[];
   /** Přístroje s chráničem, do kterých vede N z hlavní N přípojnice (chrániče a RCBO). */
   neutralFeeds: Id[];
-  /** Počet ochranných vodičů vývodů přímo na společné PE přípojnici. */
+  /**
+   * Počet vodičů přímo na PE přípojnici: přívod (PE nebo PEN), propojka na N (rozdělení PEN),
+   * MET a vývody, jejichž PE nejde DIN lištou.
+   */
   peCount: number;
   /** Počet ochranných vodičů na řadových svorkách, které PE předávají DIN liště. */
   peRail: number;
@@ -339,6 +342,9 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   const peOf = (has: (g: TerminalGroup) => boolean) =>
     terminals.filter((g) => has(g) && g.conductors.includes('PE')).length;
   const neutralFeeds = [...of('rcd'), ...of('rcbo')].map((d) => d.id);
+  // přívod přípojnice: N nebo propojka z PE (rozdělení PEN), PE nebo PEN
+  const inN = penSplit || conductors.includes('N') ? 1 : 0;
+  const inPe = conductors.some((c) => c === 'PE' || c === 'PEN') ? 1 : 0;
   const blocks = { lnpe: 0, ll: 0, feedThrough: 0 };
   for (const g of terminals) {
     for (const body of terminalBodies(g)) {
@@ -354,12 +360,12 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     phases: Object.fromEntries(all.map((d) => [d.id, supplyPhases(p, d)])),
     neutralFeeds,
     nBars: [
-      { id: 'main' as const, label: 'N', count: nCount('main') + neutralFeeds.length },
+      { id: 'main' as const, label: 'N', count: inN + nCount('main') + neutralFeeds.length },
       ...of('rcd')
         .sort(byLabel)
-        .map((r) => ({ id: r.id, label: `N ${r.label}`, count: nCount(r.id) })),
+        .map((r) => ({ id: r.id, label: `N ${r.label}`, count: 1 + nCount(r.id) })),
     ],
-    peCount: peOf((g) => !g.ownNPe),
+    peCount: inPe + (penSplit ? 1 : 0) + (main ? 1 : 0) + peOf((g) => !g.ownNPe),
     peRail: peOf((g) => g.ownNPe),
     terminals,
     outputs,
