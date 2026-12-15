@@ -21,11 +21,13 @@ import {
   type TerminalGroup,
   panelWiring,
 } from '@ed/electrical';
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PanelSub, useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { CircuitTableView, PanelFrontExports, PanelSchema, useCircuitRows } from './PanelDiagram';
+import { PanelDeviceParameters } from './PanelProperties';
 import { KIND_COLOR } from './panel-colors';
 
 const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits', '3d'];
@@ -693,7 +695,7 @@ function Front(props: {
               </text>
             )}
             <text x={(w * MOD - 2) / 2} y={g.devH - 8} className="pf-meta">
-              {meta(pd)}
+              {meta(t, pd)}
             </text>
           </g>
         );
@@ -1039,11 +1041,17 @@ function PhaseFields(props: { pd: PanelDevice }) {
   );
 }
 
-function meta(pd: PanelDevice): string {
+function meta(t: TFunction, pd: PanelDevice): string {
   if (pd.kind === 'breaker' || pd.kind === 'rcbo')
     return `${pd.characteristic ?? ''}${pd.ratedCurrentA ?? ''}`;
   if (pd.kind === 'rcd') return pd.ratedCurrentA ? `${pd.ratedCurrentA}A` : '';
-  if (pd.kind === 'knxActuator') return pd.channels ? `${pd.channels}×` : '';
+  if (pd.kind === 'knxActuator')
+    return [
+      pd.channels ? `${pd.channels}×` : '',
+      pd.channelType ? t(`panelDevice.channelType.${pd.channelType}`) : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   return '';
 }
 
@@ -1052,6 +1060,9 @@ function DeviceDetail(props: { pd: PanelDevice }) {
   const dispatch = useProjectStore((s) => s.dispatch);
   const p = useProjectStore((s) => s.project);
   const { pd } = props;
+  const commandError = useProjectStore((s) => s.commandError);
+  // hlášení patří k úpravě tohoto přístroje, ne k dřívějším krokům jinde
+  useEffect(() => useProjectStore.setState({ commandError: null }), [pd.id]);
   const siblings = Object.values(p.panelDevices)
     .filter((x) => x.panelId === pd.panelId && x.id !== pd.id)
     .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
@@ -1060,7 +1071,12 @@ function DeviceDetail(props: { pd: PanelDevice }) {
   return (
     <fieldset data-testid="panel-view-device">
       <legend>{t('panelView.device', { label: pd.label || '?' })}</legend>
-      <p className="meta">{t(`panelDevice.kind.${pd.kind}`)}</p>
+      <PanelDeviceParameters key={pd.id} pd={pd} />
+      {commandError && (
+        <p className="hint warn" role="alert" data-testid="panel-command-error">
+          {t('editor.commandRejected', { message: commandError })}
+        </p>
+      )}
       {(pd.kind === 'rcd' || pd.kind === 'breaker' || pd.kind === 'rcbo') && (
         <PhaseFields pd={pd} />
       )}

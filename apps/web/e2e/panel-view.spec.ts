@@ -274,3 +274,64 @@ test.describe('zapojení v čelním pohledu', () => {
     await expect(page.getByTestId('panel-terminals')).toHaveCount(0);
   });
 });
+
+test('KNX aktor: druh a počet kanálů i změna na binární vstup přímo v pohledu Rozvaděč', async ({
+  page,
+}) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await pickItem(page, 'GEN-ZAL-MOTOR');
+  await clickMm(page, 1200, 300);
+  await selectMode(page);
+  await page.getByTestId('view-panel').click();
+  await page.getByRole('button', { name: 'KNX aktor', exact: true }).click();
+  const ak = page.locator('[data-testid="panel-front-device"][data-label="AK1"]');
+  await ak.click();
+  const detail = page.getByTestId('panel-view-device');
+  await detail.getByTestId('pd-channel-type').selectOption({ label: 'žaluziový' });
+  await detail.getByTestId('pd-channels').fill('8');
+  await detail.getByTestId('pd-channels').press('Enter');
+  await expect(ak).toContainText('8× žaluziový');
+  if (process.env['AK_SHOT']) await page.screenshot({ path: process.env['AK_SHOT'] });
+  await detail.getByTestId('pd-channel-type').selectOption({ label: 'stmívací' });
+  await expect(ak).toContainText('8× stmívací');
+  await detail.getByTestId('pd-channel-type').selectOption({ label: 'žaluziový' });
+
+  // obsazený aktor na binární vstup změnit nejde a důvod je vidět
+  await page.getByTestId('view-plan').click();
+  await clickMm(page, 1200, 130);
+  await openConnect(page);
+  await page.getByTestId('connect-device').selectOption({ index: 1 });
+  await page.getByTestId('connect-save').click();
+  await page.getByTestId('view-panel').click();
+  await ak.click();
+  await expect(detail.getByTestId('pd-unsuitable')).toHaveCount(0);
+  await detail.getByTestId('pd-channel-type').selectOption({ label: 'stmívací' });
+  await expect(detail.getByTestId('pd-unsuitable')).toContainText('1 připojený prvek');
+  await detail.getByTestId('pd-channel-type').selectOption({ label: 'žaluziový' });
+  await detail.getByTestId('pd-kind').selectOption({ label: 'KNX binární vstup' });
+  await expect(page.getByTestId('panel-command-error')).toContainText('nemá dost vývodů');
+  await expect(ak).toContainText('žaluziový');
+
+  // bez připojených prvků ano
+  await page.getByTestId('view-plan').click();
+  await clickMm(page, 1200, 130);
+  await openConnect(page);
+  await page.getByTestId('connect-disconnect').click();
+  await page.getByTestId('view-panel').click();
+  await ak.click();
+  await detail.getByTestId('pd-kind').selectOption({ label: 'KNX binární vstup' });
+  await expect(detail.getByTestId('pd-channel-type')).toHaveCount(0);
+  await expect(detail.getByTestId('pd-kind')).toHaveValue('knxBinaryInput');
+});

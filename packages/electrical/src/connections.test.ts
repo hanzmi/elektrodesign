@@ -390,6 +390,20 @@ describe('úklid a undo', () => {
     s.run(replacePanelDevice({ id: ak, kind: 'knxActuator', channels: 6 }));
     expect(linkStatus(s.p, z)).toBe('connected');
   });
+
+  it('aktor s připojeným prvkem nejde vyměnit za binární vstup, volný ano', () => {
+    const s = setup();
+    const ak = s.pd('AK1', 'knxActuator', { channelType: 'switch', channels: 4 });
+    const z = s.place('GEN-ZAS-1');
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 1 } }),
+    );
+    const replace = replacePanelDevice({ id: ak, kind: 'knxBinaryInput' });
+    expect(() => s.run(replace)).toThrow(/dost vývodů/);
+    s.run(disconnectDevice({ deviceId: z }));
+    s.run(replace);
+    expect(s.p.panelDevices[ak]).toMatchObject({ kind: 'knxBinaryInput', channelType: null });
+  });
 });
 
 describe('ochrana ručních připojení (CLAUDE.md)', () => {

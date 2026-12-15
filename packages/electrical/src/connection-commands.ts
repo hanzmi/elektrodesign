@@ -343,7 +343,13 @@ export const replacePanelDevice = defineCommand<
   if (ctx.actor === 'user') pd.origin = 'manual';
   const next = { kind, channels: fields.channels !== undefined ? fields.channels : pd.channels };
   const used = usedChannels(d, id);
-  const n = kind === 'knxActuator' && next.channels === null ? Infinity : outputCount(next);
+  // binární vstup nic nespíná – spotřebiče z aktoru na něm zůstat nesmí
+  const n =
+    kind === 'knxBinaryInput'
+      ? 0
+      : kind === 'knxActuator' && next.channels === null
+        ? Infinity
+        : outputCount(next);
   if (used.some((c) => c > n))
     throw new CommandError('Nový přístroj nemá dost vývodů pro připojené prvky.');
   pd.kind = kind;

@@ -1437,6 +1437,9 @@
     "rcd": "Pod chráničem",
     "channelTypeLabel": "Druh kanálů",
     "channels": "Počet kanálů",
+    "unsuitable_one": "{{count}} připojený prvek se na tento druh kanálů nehodí – přepojte ho.",
+    "unsuitable_few": "{{count}} připojené prvky se na tento druh kanálů nehodí – přepojte je.",
+    "unsuitable_other": "{{count}} připojených prvků se na tento druh kanálů nehodí – přepojte je.",
     "supply": "Napájen z jističe",
     "busCurrent": "Odběr ze sběrnice (mA)"
   },
