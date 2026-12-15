@@ -113,7 +113,14 @@ export function removeRouteCascade(d: D, routeId: Id): void {
     const rest = c.viaRoutes.filter((r) => r !== routeId);
     c.viaRoutes = rest.filter((r, i) => r !== rest[i - 1]);
     // kabel bez dalšího rozhodnutí uživatele entitu nepotřebuje (vedení je zase automatické)
-    if (!c.locked && c.cableType === null && !c.viaRoutes.length && !c.free && !c.frozen)
+    if (
+      !c.locked &&
+      c.cableType === null &&
+      !c.viaRoutes.length &&
+      !c.free &&
+      !c.entry &&
+      !c.frozen
+    )
       delete d.cables[c.id];
   }
   delete d.routes[routeId];

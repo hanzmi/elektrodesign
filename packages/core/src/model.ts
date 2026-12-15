@@ -531,6 +531,8 @@ export interface Cable extends EntityBase {
   viaRoutes: Id[];
   /** Vedení volně (mimo trasy) – vyvolá upozornění. */
   free: boolean;
+  /** Vedení jen tohoto kabelu stropem / podlahou; chybí = podle prvků na koncích. */
+  entry?: 'floorConduit' | 'ceilingConduit';
   /**
    * Body zalomení volného vodiče v půdorysu podlaží prvku, od prvku k cíli (M4b); prázdné =
    * přímá čára. Vodič se zalomenými body je vždy volný.

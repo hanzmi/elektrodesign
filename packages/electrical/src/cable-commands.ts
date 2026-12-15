@@ -54,7 +54,14 @@ function ensure(d: D, ctx: CommandContext, deviceId: Id, kind: CableKind, port =
 
 /** Entita bez rozhodnutí (vše výchozí) zmizí – model drží jen to, co uživatel určil. */
 function tidy(d: D, c: Draft<Cable>): void {
-  if (!c.locked && c.cableType === null && c.viaRoutes.length === 0 && !c.free && !c.frozen)
+  if (
+    !c.locked &&
+    c.cableType === null &&
+    c.viaRoutes.length === 0 &&
+    !c.free &&
+    !c.entry &&
+    !c.frozen
+  )
     delete d.cables[c.id];
 }
 
@@ -93,6 +100,17 @@ export const setCableRoutes = defineCommand<CableRef & { viaRoutes: Id[] }>(
     tidy(d, c);
   },
 );
+
+/** Vedení jednoho kabelu stropem nebo podlahou; null = podle prvků na koncích. */
+export const setCableEntry = defineCommand<
+  CableRef & { entry: NonNullable<Cable['entry']> | null }
+>('cable.setEntry', (d, p, ctx) => {
+  const c = ensure(d, ctx, p.deviceId, p.kind, p.port ?? 0);
+  lockedGuard(c);
+  if (p.entry) c.entry = p.entry;
+  else delete c.entry;
+  tidy(d, c);
+});
 
 export const setCableFree = defineCommand<CableRef & { free: boolean }>(
   'cable.setFree',

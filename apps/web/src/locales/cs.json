@@ -223,6 +223,9 @@
     "info": "Volba určuje napojení na automatickou trasu. U volného kabelu na jednom podlaží určuje výšku vedení mezi prvky. Prvky ve stejném nástěnném rámečku sdílejí přívod u prvního prvku. Zamčené kabely se nemění.",
     "preview": "Zvolený směr je pouze návrh. Kabel vede jinudy.",
     "legend": "Plná čára ukazuje vedení kabelu. Čárkovaná ukazuje navržený přívod.",
+    "cable": "Vedení tohoto kabelu",
+    "cableTo": "Kabel {{from}} → {{to}}",
+    "cableHint": "Platí jen pro tento kabel. Automaticky = podle prvků na koncích; ke stropnímu světlu nevede podlahou. Bez nakreslené trasy jde kabel stropem nebo podlahou přímo.",
     "missing": "Chybí průchozí trasa. Zkontrolujte napojení a typ trasy.",
     "none": "Bez připojeného kabelu"
   },
@@ -1646,6 +1649,7 @@
     "finding": {
       "noRoute": "Kabel nemá trasu – nakreslete trasu nebo stoupačku.",
       "free": "Kabel vede mimo trasy (ručně).",
+      "directPlane": "Stropem / podlahou nevede průchozí trasa – kabel jde přímo. Přesnou cestu určíte zalomením nebo nakreslenou trasou.",
       "reservesMissing": "Rezervy nejsou zadané – délka je bez nich.",
       "frozenEdgeMissing": "Trasa zamčeného kabelu už neexistuje.",
       "heightUnknown": "Prvek nemá výšku – počítá se 0.",

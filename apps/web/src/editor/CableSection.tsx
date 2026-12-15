@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { TextField } from './fields';
 import { cableKey, metres, useCables } from './routing';
+import { CableEntrySelect } from './CableEntry';
 import { Panel } from './Panel';
 
 /** Kabel prvku (M4 C4, C7): typ, délka, stav, zamknutí a volné vedení. */
@@ -59,6 +60,9 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
           })}
         </p>
       )}
+      <label className="entry-field">
+        {t('entry.cable')} <CableEntrySelect deviceId={props.deviceId} kind={props.kind} />
+      </label>
       <CableRoutes deviceId={props.deviceId} kind={props.kind} />
       {c.findings
         .filter((f) => f !== 'reservesMissing')

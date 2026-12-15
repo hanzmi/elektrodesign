@@ -376,6 +376,7 @@ export const cableSchema = z.strictObject({
   cableType: z.string().min(1).nullable(),
   viaRoutes: z.array(id),
   free: z.boolean(),
+  entry: z.enum(['floorConduit', 'ceilingConduit']).optional(),
   bends: z.array(point),
   frozen: z
     .strictObject({

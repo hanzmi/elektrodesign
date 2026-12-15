@@ -1,7 +1,7 @@
 import { PortalHeight } from './PortalHeight';
 import { effectiveRouteNodes } from '@ed/core';
 import { ConduitLayers } from './ConduitLayers';
-import { CableEntry } from './CableEntry';
+import { CableEntry, CableEntrySelect } from './CableEntry';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -116,6 +116,11 @@ function Floor({ id }: { id: Id }) {
   const { list } = useCables();
   const { profile } = useRoutingOptions();
   const { byCode } = useCatalog();
+  const nameOf = (deviceId: Id) => {
+    const d = p.devices[deviceId];
+    const panel = Object.values(p.panels).find((x) => x.deviceId === deviceId);
+    return panel?.label || d?.label || (d ? (byCode.get(d.catalogCode)?.name ?? '?') : '?');
+  };
   const [hidden, hide] = useState<Id[]>([]);
   const [reset, setReset] = useState(0);
   const [selected, pick] = useState<Id | null>(null);
@@ -518,6 +523,18 @@ function Floor({ id }: { id: Id }) {
               {t('entry.title')} <CableEntry device={p.devices[active.id]!} />
             </label>
           )}
+          {list
+            .filter(
+              (c) =>
+                (c.kind === 'power' || c.kind === 'bus') &&
+                (c.deviceId === active.id || c.toDeviceId === active.id),
+            )
+            .map((c) => (
+              <label key={`${c.deviceId}-${c.kind}`} data-testid="model-cable">
+                {t('entry.cableTo', { from: nameOf(c.deviceId), to: nameOf(c.toDeviceId) })}{' '}
+                <CableEntrySelect deviceId={c.deviceId} kind={c.kind} />
+              </label>
+            ))}
           {list.some(
             (c) =>
               (c.deviceId === active.id || c.toDeviceId === active.id) && c.status === 'frozen',
