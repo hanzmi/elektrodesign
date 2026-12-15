@@ -291,6 +291,7 @@ export const connectionSchema = z.strictObject({
     z.strictObject({ kind: z.literal('panelDevice'), panelDeviceId: id, channel }),
     z.strictObject({ kind: z.literal('device'), deviceId: id }),
   ]),
+  traveller: z.literal(true).optional(),
 });
 
 const controlTarget = z.discriminatedUnion('kind', [
@@ -303,6 +304,7 @@ export const controlLinkSchema = z.strictObject({
   controllerId: id,
   target: controlTarget,
   function: z.enum(CONTROL_FUNCTIONS),
+  output: z.union([z.literal(1), z.literal(2)]).optional(),
 });
 
 export const circuitSchema = z.strictObject({

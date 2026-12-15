@@ -1044,7 +1044,31 @@
       "noOutput": "chránič nemá vývod",
       "channelType": "jiný druh kanálu",
       "targetNotPowered": "cíl nemá silové připojení",
-      "cycle": "vznikla by smyčka"
+      "cycle": "vznikla by smyčka",
+      "notStaircase": "Svorky vedou jen mezi spínači řazení 6 a 7.",
+      "travellerFull": "Svorky jednoho ze spínačů už jsou obsazené.",
+      "travellerExists": "Tyto spínače už jsou svorkami propojené.",
+      "bothConnected": "Oba spínače mají vlastní přívod – jeden nejdřív odpojte.",
+      "linkExists": "Spínač tento prvek už ovládá."
+    },
+    "terminals": {
+      "title": "Svorky spínače",
+      "output": "výstup {{n}}",
+      "series": {
+        "output1": "Výstup 1",
+        "output2": "Výstup 2"
+      },
+      "staircase": {
+        "travellerA": "Svorky 1, 2"
+      },
+      "cross": {
+        "travellerA": "Svorky 1, 2",
+        "travellerB": "Svorky 3, 4"
+      },
+      "add": {
+        "output": "+ svítidlo",
+        "traveller": "+ spínač 6 nebo 7"
+      }
     },
     "free": "volný",
     "used": "prvků v obvodu: {{count}}",
@@ -1069,7 +1093,9 @@
     "pickPanel": "K rozvaděči se připojuje přes přístroj – přepni na „Do rozvaděče“.",
     "pickConnect": "Klepni na prvek, za který se má připojit (Esc zruší).",
     "pickControl": "Klepni na prvek, který má ovládat (Esc zruší).",
+    "pickTraveller": "Klepni na spínač řazení 6 nebo 7, i na jiném podlaží (Esc zruší).",
     "undoConnect": "Připojit prvek",
+    "undoControl": "Přidat ovládaný prvek",
     "layer": {
       "title": "Vrstva propojení",
       "power": "Silnoproud",

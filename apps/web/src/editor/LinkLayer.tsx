@@ -5,6 +5,7 @@ import {
   type RoutedCable,
   circuitDevices,
   isPowered,
+  isWiredToController,
   linkStatus,
   panelByDevice,
   traceToPanel,
@@ -13,6 +14,7 @@ import { Circle, Group, Line, Text } from 'react-konva';
 import { shiftSegment } from '@ed/geometry';
 import { BendHandles } from './BendHandles';
 import type { LinkLayer as Layer } from '../store';
+import { outputPoint, statusPoint, travellerWires } from './SwitchTerminals';
 import { type DeviceView, SYMBOL_MM, symbolCenter } from './DeviceLayer';
 
 const POWER = '#e8710a';
@@ -158,19 +160,28 @@ export function LinkLayer(props: {
         );
         continue;
       }
-      lines.push(
-        <Line
-          key={c.id}
-          points={[a.x, a.y, b.x, b.y]}
-          stroke={
-            isNew ? PREVIEW : isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? POWER)
-          }
-          strokeWidth={isHot || isNew ? w * 1.8 : w}
-          {...(isNew ? { dash: [w * 3, w * 2] } : {})}
-          opacity={dim && !isHot ? 0.3 : 0.9}
-          {...(isNew ? { listening: false } : pick(c.deviceId, 'power'))}
-          data-testid={isNew ? 'link-line-preview' : 'link-line'}
-        />,
+      // svorky spínačů: světlo vede z výstupu řazení 5, schodišťové zapojení dvěma vodiči
+      const from = c.to.kind === 'device' ? byId.get(c.to.deviceId) : undefined;
+      const own = byId.get(c.deviceId);
+      const wires =
+        c.traveller && from && own
+          ? travellerWires(p, own, from)
+          : [[a, (from && outputPoint(p, from, c.deviceId)) ?? b] as const];
+      wires.forEach(([q, s], i) =>
+        lines.push(
+          <Line
+            key={i === 0 ? c.id : `${c.id}-${i}`}
+            points={[q.x, q.y, s.x, s.y]}
+            stroke={
+              isNew ? PREVIEW : isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? POWER)
+            }
+            strokeWidth={isHot || isNew ? w * 1.8 : w}
+            {...(isNew ? { dash: [w * 3, w * 2] } : {})}
+            opacity={dim && !isHot ? 0.3 : 0.9}
+            {...(isNew ? { listening: false } : pick(c.deviceId, 'power'))}
+            data-testid={isNew ? 'link-line-preview' : 'link-line'}
+          />,
+        ),
       );
     }
   if (showControl && props.cables)
@@ -200,9 +211,20 @@ export function LinkLayer(props: {
         ),
       );
     }
-  if (showControl)
+  if (showControl || showPower)
     for (const l of Object.values(p.controlLinks)) {
-      const a = centerOf(l.controllerId);
+      const ctrl = byId.get(l.controllerId);
+      // v silnoproudu jen klasické ovladače, a jen kde vodič ke světlu nekreslí už připojení
+      if (
+        !showControl &&
+        (l.target.kind !== 'device' ||
+          !isPowered(ctrl?.item ?? null) ||
+          isWiredToController(p, l.controllerId, l.target.deviceId))
+      )
+        continue;
+      const a =
+        (ctrl && l.target.kind === 'device' && outputPoint(p, ctrl, l.target.deviceId)) ||
+        centerOf(l.controllerId);
       const b =
         l.target.kind === 'device'
           ? centerOf(l.target.deviceId)
@@ -286,14 +308,14 @@ export function LinkLayer(props: {
         views.map((v) => {
           if (!isPowered(v.item)) return null;
           const st = linkStatus(p, v.device.id);
-          const c = symbolCenter(v);
+          const c = statusPoint(v);
           const label = props.labels.get(v.device.id);
           const rows = labelRows(v, px);
           return (
             <Group key={v.device.id} listening={false}>
               <Circle
-                x={c.x + S * 0.42}
-                y={c.y - S * 0.42}
+                x={c.x}
+                y={c.y}
                 radius={r}
                 fill={STATUS[st]}
                 stroke="#fff"

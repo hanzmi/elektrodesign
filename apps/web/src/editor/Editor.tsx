@@ -99,10 +99,10 @@ import {
 import type { CatalogItem } from '@ed/catalog';
 import {
   type RoutedCable,
-  addControlLink,
-  connectDevice,
+  planConnectBehind,
+  planControl,
+  planTraveller,
   setCableBends,
-  connectToDeviceRule,
   createPanel,
   frameJoinRule,
   labelTarget,
@@ -113,6 +113,7 @@ import {
 import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
 import { LinkLayer } from './LinkLayer';
+import { SwitchTerminals } from './SwitchTerminals';
 import { cableColorKey, cableColors, highlightedCircuit } from './cable-colors';
 import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
@@ -734,7 +735,6 @@ export function Editor(props: {
     const src = project.devices[pick.deviceId];
     const dst = project.devices[targetId];
     if (!src || !dst) return;
-    const srcItem = byCode.get(src.catalogCode) ?? null;
     const dstItem = byCode.get(dst.catalogCode) ?? null;
     if (pick.mode === 'connect') {
       const panel = Object.values(project.panels).find((x) => x.deviceId === targetId);
@@ -742,36 +742,19 @@ export function Editor(props: {
         setCommandError(t('link.pickPanel'));
         return;
       }
-      const rule = connectToDeviceRule(srcItem, dstItem);
-      if (!rule.ok) {
-        setCommandError(t(`link.refusal.${rule.reason}`));
-        return;
-      }
-      const cmds: Command[] = [
-        connectDevice({ deviceId: src.id, to: { kind: 'device', deviceId: targetId } }),
-      ];
-      const linked = Object.values(project.controlLinks).some(
-        (l) =>
-          l.controllerId === targetId && l.target.kind === 'device' && l.target.deviceId === src.id,
-      );
-      if (dstItem?.category === 'switch' && srcItem?.category === 'luminaire' && !linked)
-        cmds.push(
-          addControlLink({
-            controllerId: targetId,
-            target: { kind: 'device', deviceId: src.id },
-            function: 'switch',
-          }),
-        );
-      batch(cmds, t('link.undoConnect'));
-    } else {
-      dispatch(
-        addControlLink({
-          controllerId: src.id,
-          target: { kind: 'device', deviceId: targetId },
-          function: controlFunctionFor(dstItem),
-        }),
-      );
     }
+    const itemOf = (code: string) => byCode.get(code) ?? null;
+    const plan =
+      pick.mode === 'control'
+        ? planControl(project, itemOf, src.id, targetId, controlFunctionFor(dstItem), pick.output)
+        : pick.mode === 'traveller'
+          ? planTraveller(project, itemOf, src.id, targetId)
+          : planConnectBehind(project, itemOf, src.id, targetId);
+    if (!plan.ok) {
+      setCommandError(t(`link.refusal.${plan.reason}`));
+      return;
+    }
+    batch(plan.commands, t(pick.mode === 'control' ? 'link.undoControl' : 'link.undoConnect'));
     setPick(null);
   };
 
@@ -2512,6 +2495,25 @@ export function Editor(props: {
                 />
               </Group>
             ))}
+            {settings.linkLayer !== 'off' && settings.linkLayer !== 'knx' && (
+              <SwitchTerminals
+                project={project}
+                views={deviceViews}
+                px={px}
+                activeId={
+                  (tool === 'select' || tool === 'device') && selection?.kind === 'device'
+                    ? selection.id
+                    : null
+                }
+                picking={!!pick}
+                onPick={(id, terminal) => {
+                  if (pick) pickTarget(id);
+                  else if (terminal.kind === 'traveller')
+                    setPick({ mode: 'traveller', deviceId: id });
+                  else setPick({ mode: 'control', deviceId: id, output: terminal.output });
+                }}
+              />
+            )}
             {editedView &&
               deviceViews.map((v) => {
                 const current = v === editedView;
@@ -3264,7 +3266,13 @@ export function Editor(props: {
       )}
       {pick && (
         <div className="pick-banner" data-testid="pick-banner">
-          {t(pick.mode === 'connect' ? 'link.pickConnect' : 'link.pickControl')}
+          {t(
+            {
+              connect: 'link.pickConnect',
+              traveller: 'link.pickTraveller',
+              control: 'link.pickControl',
+            }[pick.mode],
+          )}
           <button onClick={() => setPick(null)}>{t('link.cancel')}</button>
         </div>
       )}

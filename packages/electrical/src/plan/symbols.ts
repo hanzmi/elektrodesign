@@ -132,6 +132,21 @@ const SWITCH_ARMS: Partial<Record<ElectricalSymbolId, { arms: V[]; hook: boolean
   button: { arms: [D], hook: false },
 };
 
+/** Poloměr kroužku a délka ramene spínače; střed kroužku (s rameny i ke stěně je odsazený). */
+const SWITCH_R = 0.7;
+const SWITCH_ARM = 2.49;
+const switchCx = (arms: V[]) => (arms.some((a) => a[0] < 0) ? 2.3 : SWITCH_R);
+
+/** Konce ramen spínače v mm lokálního rámce (svorky řazení 5, 6 a 7), jinak prázdné. */
+export function switchArmEnds(id: SymbolId | null, size: number, centered: boolean): V[] {
+  const sw = id && !isLvSymbol(id) ? SWITCH_ARMS[id] : undefined;
+  if (!sw) return [];
+  const U = size / 2.6;
+  const x0 = centered ? (-DEPTH[id as ElectricalSymbolId] * U) / 2 : 0;
+  const cx = switchCx(sw.arms);
+  return sw.arms.map(([x, y]): V => [x0 + (cx + x * SWITCH_ARM) * U, y * SWITCH_ARM * U]);
+}
+
 /** Tvary značky v jednotkách U, bez posunu. */
 function shapesU(id: ElectricalSymbolId): SymbolShape[] {
   const stem = (len: number): SymbolShape => ({
@@ -198,10 +213,10 @@ function shapesU(id: ElectricalSymbolId): SymbolShape[] {
     case 'switch6Ip44':
     case 'button': {
       const { arms, hook } = SWITCH_ARMS[id]!;
-      const r = 0.7;
+      const r = SWITCH_R;
       const back = arms.some((a) => a[0] < 0);
       // s rameny i ke stěně je kroužek odsazený a se stěnou ho spojí přívod
-      const cx = back ? 2.3 : r;
+      const cx = switchCx(arms);
       const out: SymbolShape[] = [];
       if (back)
         out.push({
@@ -213,7 +228,7 @@ function shapesU(id: ElectricalSymbolId): SymbolShape[] {
         });
       out.push(circle(cx, 0, r, true, id === 'switch6Ip44'));
       for (const a of arms) {
-        const end: V = [cx + a[0] * 2.49, a[1] * 2.49];
+        const end: V = [cx + a[0] * SWITCH_ARM, a[1] * SWITCH_ARM];
         out.push({ kind: 'line', pts: [[cx + a[0] * r, a[1] * r], end] });
         if (hook) {
           const h = hookOf(a);

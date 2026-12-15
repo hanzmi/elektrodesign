@@ -63,9 +63,11 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
   if (own) delete d.connections[own.id];
   for (const c of Object.values(d.connections)) {
     if (c.to.kind !== 'device' || c.to.deviceId !== deviceId) continue;
-    if (upstream && !(upstream.kind === 'device' && upstream.deviceId === c.deviceId))
+    if (upstream && !(upstream.kind === 'device' && upstream.deviceId === c.deviceId)) {
       c.to = { ...upstream };
-    else delete d.connections[c.id];
+      // schodišťové zapojení pokračuje, jen když i smazaný spínač byl uprostřed řetězu
+      if (!own?.traveller) delete c.traveller;
+    } else delete d.connections[c.id];
   }
   for (const l of Object.values(d.controlLinks))
     if (

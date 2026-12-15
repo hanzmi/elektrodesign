@@ -376,9 +376,11 @@ export const removePanelDevice = defineCommand<{ id: Id }>('panelDevice.remove',
 export const connectDevice = defineCommand<{
   deviceId: Id;
   to: ConnectionTarget;
+  /** Schodišťové zapojení spínačů řazení 6 a 7 (svorka na svorku). */
+  traveller?: boolean;
   id?: Id;
   origin?: Origin;
-}>('connection.set', (d, { deviceId: asked, to, id: given, origin }, ctx) => {
+}>('connection.set', (d, { deviceId: asked, to, traveller, id: given, origin }, ctx) => {
   if (!d.devices[asked]) throw new CommandError(`Prvek ${asked} neexistuje.`);
   // člen rámečku propojený uvnitř krabice se připojuje přes vedoucího člena (rámeček jednou)
   const deviceId =
@@ -393,6 +395,8 @@ export const connectDevice = defineCommand<{
   const existing = connectionOfDevice(d, deviceId);
   if (existing) {
     existing.to = { ...to };
+    if (traveller && to.kind === 'device') existing.traveller = true;
+    else delete existing.traveller;
     existing.origin = originFor(ctx, origin);
     return;
   }
@@ -404,6 +408,7 @@ export const connectDevice = defineCommand<{
     locked: false,
     deviceId,
     to: { ...to },
+    ...(traveller && to.kind === 'device' ? { traveller: true as const } : {}),
   };
 });
 
@@ -475,6 +480,8 @@ export const addControlLink = defineCommand<{
   controllerId: Id;
   target: ControlTarget;
   function: ControlFunction;
+  /** Výstup spínače řazení 5. */
+  output?: 1 | 2 | null;
   id?: Id;
   origin?: Origin;
 }>('controlLink.add', (d, p, ctx) => {
@@ -484,7 +491,9 @@ export const addControlLink = defineCommand<{
   checkTarget(d, p.controllerId, p.target);
   const same = Object.values(d.controlLinks).some(
     (l) =>
-      l.controllerId === p.controllerId && JSON.stringify(l.target) === JSON.stringify(p.target),
+      l.controllerId === p.controllerId &&
+      JSON.stringify(l.target) === JSON.stringify(p.target) &&
+      (l.output ?? null) === (p.output ?? null),
   );
   if (same) throw new CommandError('Tato ovládací vazba už existuje.');
   const id = p.id ?? ctx.ids.next();
@@ -495,8 +504,21 @@ export const addControlLink = defineCommand<{
     controllerId: p.controllerId,
     target: { ...p.target },
     function: p.function,
+    ...(p.output ? { output: p.output } : {}),
   };
 });
+
+/** Přeřadí ovládaný prvek na jiný výstup spínače řazení 5. */
+export const setControlLinkOutput = defineCommand<{ id: Id; output: 1 | 2 | null }>(
+  'controlLink.setOutput',
+  (d, { id, output }, ctx) => {
+    const l = d.controlLinks[id];
+    if (!l) throw new CommandError(`Vazba ${id} neexistuje.`);
+    if (output) l.output = output;
+    else delete l.output;
+    l.origin = originFor(ctx);
+  },
+);
 
 export const removeControlLink = defineCommand<{ id: Id }>('controlLink.remove', (d, { id }) => {
   if (!d.controlLinks[id]) throw new CommandError(`Vazba ${id} neexistuje.`);

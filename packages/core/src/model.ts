@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -364,6 +364,8 @@ export type ConnectionTarget =
 export interface Connection extends EntityBase {
   deviceId: Id;
   to: ConnectionTarget;
+  /** Kabel vede mezi svorkami spínačů řazení 6 a 7 (schodišťové zapojení), ne jen dál po obvodu. */
+  traveller?: true;
 }
 
 export const CONTROL_FUNCTIONS = ['switch', 'dim', 'blind', 'scene'] as const;
@@ -378,6 +380,8 @@ export interface ControlLink extends EntityBase {
   controllerId: Id;
   target: ControlTarget;
   function: ControlFunction;
+  /** Výstupní svorka spínače řazení 5 (1 nebo 2); chybí = výstup není určený. */
+  output?: 1 | 2;
 }
 
 // ---------------------------------------------------------------- obvody, fáze a KNX (M3b)

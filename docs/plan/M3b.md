@@ -170,6 +170,8 @@ Otevřené:
 
 - Q11: hodnoty max. počtu zásuvek a svítidel na obvod a samostatné obvody koupelny a venku zatím
   nejsou zadané – doplní uživatel (v panelu návrhu, nebo do profilu s článkem normy).
-- Schodišťové zapojení (víc spínačů na jedno svítidlo), stmívání s více adresami (spínání + hodnota),
+- Schodišťové zapojení (řazení 6 a 7) a výstupy řazení 5 jdou propojit ručně přes svorky spínače
+  (schéma 22); automatický návrh je zatím nevytváří.
+- Stmívání s více adresami (spínání + hodnota),
   scény a výběr změn po místnostech přijdou později.
 - Délky TP1 (1 000 / 350 / 700 m) až s trasami v M4.

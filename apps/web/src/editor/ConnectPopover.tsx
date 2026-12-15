@@ -19,6 +19,8 @@ import {
   panelByDevice,
   panelOccupancy,
   removeControlLink,
+  switchTerminals,
+  switchWiring,
   terminalLabel,
   traceToPanel,
 } from '@ed/electrical';
@@ -160,6 +162,9 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
   const powered = isPowered(item);
   const controller = isController(item);
+  const wiring = switchWiring(item);
+  const terminals = switchTerminals(p, item, d.id);
+  const pickingControl = pick?.mode === 'control' && !pick.output;
   const trace = traceToPanel(p, d.id);
   const panels = sortByLabel(Object.values(p.panels));
   const panelDevices = sortByLabel(
@@ -325,6 +330,51 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
       )}
       {!powered && !controller && <p className="hint">{t('link.notPowered')}</p>}
 
+      {terminals.length > 0 && (
+        <div className="link-controls" data-testid="switch-terminals">
+          <h4>{t('link.terminals.title')}</h4>
+          <ul>
+            {terminals.map((term) => {
+              const active =
+                pick?.deviceId === d.id &&
+                (term.kind === 'traveller'
+                  ? pick.mode === 'traveller'
+                  : pick.mode === 'control' && pick.output === term.output);
+              const full = term.kind === 'traveller' && term.devices.length > 0;
+              return (
+                <li key={term.id} data-testid={`terminal-${term.id}`}>
+                  <span>
+                    <strong>{t(`link.terminals.${wiring}.${term.id}`)}</strong>
+                    {': '}
+                    {term.devices.length
+                      ? term.devices
+                          .map((id) => deviceCaption(p, id, byCode, props.labels))
+                          .join(', ')
+                      : t('link.free')}
+                  </span>
+                  {!full && (
+                    <button
+                      className={active ? 'active' : ''}
+                      onClick={() =>
+                        setPick(
+                          active
+                            ? null
+                            : term.kind === 'traveller'
+                              ? { mode: 'traveller', deviceId: d.id }
+                              : { mode: 'control', deviceId: d.id, output: term.output },
+                        )
+                      }
+                    >
+                      {active ? t('link.picking') : t(`link.terminals.add.${term.kind}`)}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
       {controller && (
         <div className="link-controls">
           <h4>{t('link.controls')}</h4>
@@ -333,7 +383,9 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
             {controls.map((l) => (
               <li key={l.id}>
                 <span>
-                  {t(`link.function.${l.function}`)} → {describeTarget(l)}
+                  {t(`link.function.${l.function}`)}
+                  {l.output ? ` (${t('link.terminals.output', { n: l.output })})` : ''} →{' '}
+                  {describeTarget(l)}
                 </span>
                 <button
                   className="icon"
@@ -348,12 +400,10 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
           <div className="row">
             <button
               data-testid="control-pick"
-              className={pick?.mode === 'control' ? 'active' : ''}
-              onClick={() =>
-                setPick(pick?.mode === 'control' ? null : { mode: 'control', deviceId: d.id })
-              }
+              className={pickingControl ? 'active' : ''}
+              onClick={() => setPick(pickingControl ? null : { mode: 'control', deviceId: d.id })}
             >
-              {pick?.mode === 'control' ? t('link.picking') : t('link.addControlled')}
+              {pickingControl ? t('link.picking') : t('link.addControlled')}
             </button>
             {actuators.length > 0 && (
               <select
