@@ -1,3 +1,4 @@
+import { CalculatorRegular } from '@fluentui/react-icons';
 import { Invoices } from './Invoices';
 import { createPortal } from 'react-dom';
 import { resolveDevice } from '@ed/geometry';
@@ -26,6 +27,7 @@ export function RoomBudget({ id, disabled }: { id?: Id; disabled?: boolean }) {
           ref.current?.showModal();
         }}
       >
+        {!id && <CalculatorRegular aria-hidden />}
         {t(id ? 'budget.title' : 'budget.project')}
       </button>
       <dialog

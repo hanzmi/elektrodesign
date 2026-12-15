@@ -144,11 +144,7 @@ export async function importUnderlay(page: Page, file: string): Promise<void> {
 
 /** Rozbalí sbalený panel Nastavení podlaží (název, výška, podklad, kalibrace, zarovnání). */
 export async function openFloorSettings(page: Page): Promise<void> {
-  // s galerií v ribbonu (Stěna, Otvor, Trasa) je levý panel skrytý
-  if ((await page.getByTestId('floor-settings').count()) === 0) await selectMode(page);
-  const head = page
-    .getByTestId('floor-settings')
-    .getByRole('button', { name: 'Nastavení podlaží' });
+  const head = page.getByTestId('floor-settings-toggle');
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 }
 

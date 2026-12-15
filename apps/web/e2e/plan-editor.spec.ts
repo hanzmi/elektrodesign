@@ -179,6 +179,7 @@ test.describe('editor půdorysu', () => {
 
   test('ruční místnost jako polygon', async ({ page }) => {
     await useTool(page, 'Místnost');
+    await page.getByTestId('add-room').click();
     for (const [x, y] of [
       [0, 0],
       [2000, 0],
@@ -426,6 +427,7 @@ test.describe('editor půdorysu', () => {
       true,
     );
     await useTool(page, 'Místnost');
+    await page.getByTestId('add-room').click();
     await clickMm(page, 2000, 1500);
     await selectMode(page);
     await clickMm(page, 2000, 1500);

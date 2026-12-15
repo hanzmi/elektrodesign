@@ -31,8 +31,8 @@ test.describe('výkres podlaží v měřítku (M8b)', () => {
     await page.getByTestId('connect-save').click();
     await expect(page.getByTestId('link-status')).toContainText('RP/FA01.1');
 
-    await ribbonTab(page, 'Půdorys');
-    await page.getByTestId('export-floor').click();
+    await ribbonTab(page, 'Domů');
+    await page.getByTestId('export-floors').click();
     const dialog = page.getByTestId('floor-drawing-dialog');
     await expect(dialog).toBeVisible();
     const sheet = page.getByTestId('floor-drawing-sheet');

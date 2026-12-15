@@ -7,7 +7,7 @@ test('řez oknem zůstane při otočení na stejném místě', async ({ page }) 
   await page.getByText('Vyzkoušet ukázkový byt').click();
   await page.getByText('Vytvořit a pokračovat').click();
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 7');
-  await page.getByRole('button', { name: 'Upravit stěnu' }).click();
+  await page.getByRole('button', { name: 'Výběr', exact: true }).click();
   await clickMm(page, 850, 50);
   await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });

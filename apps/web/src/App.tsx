@@ -17,7 +17,13 @@ import {
 } from '@ed/geometry';
 import { EdcError, loadEdc, saveEdc } from '@ed/io';
 import { Button, FluentProvider, Tooltip, webLightTheme } from '@fluentui/react-components';
-import { ArrowRedoRegular, ArrowUndoRegular, FlashRegular } from '@fluentui/react-icons';
+import {
+  ArrowRedoRegular,
+  ArrowUndoRegular,
+  FlashRegular,
+  FolderRegular,
+  OptionsRegular,
+} from '@fluentui/react-icons';
 import {
   type ChangeEvent,
   Suspense,
@@ -41,7 +47,7 @@ import {
 } from './autosave';
 import { bomWorkbook } from './bom-export';
 import { useCatalog } from './catalog';
-import { CatalogPanel } from './editor/CatalogPanel';
+import { CatalogCsv, CatalogPanel } from './editor/CatalogPanel';
 import { ProjectGuide, Welcome, RoomList } from './editor/ProjectGuide';
 import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
@@ -118,7 +124,21 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [setAside, setSetAside] = useState<SetAsideProject | null>(null);
   const [picks, setPicks] = useState<Point[]>([]);
+  const catalogInput = useRef<HTMLInputElement>(null);
+  const openCatalog = () => {
+    if (mainView === 'cables') store.setMainView('plan');
+    catalogInput.current?.click();
+  };
+  const [floorSettings, setFloorSettings] = useState(false);
+  const toggleFloorSettings = () => {
+    if (floorSettings && (tool === 'align' || tool === 'calibrate')) {
+      setPicks([]);
+      setTool('select');
+    }
+    setFloorSettings(!floorSettings);
+  };
   const fileInput = useRef<HTMLInputElement>(null);
+  const [legendHost, setLegendHost] = useState<HTMLDivElement | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
   const size = useSize(canvasBox);
   const { catalog } = useCatalog();
@@ -226,6 +246,7 @@ export function App() {
       lastSaved.current = doc;
       replace(doc.project, doc.assets);
       setSession((n) => n + 1);
+      setFloorSettings(false);
       setPicks([]);
       setSaveState('saved');
       setSaveError(null);
@@ -251,7 +272,7 @@ export function App() {
     setSetAside(null);
     setMessage({ kind: 'info', text: t('autosave.setAsideRestored') });
   };
-  useEffect(() => setPicks([]), [tool]);
+  useEffect(() => setPicks([]), [tool, store.floorId]);
 
   const routingOpts = useRoutingOptions();
   const run = (fn: () => void) => {
@@ -395,6 +416,7 @@ export function App() {
               setShowLibrary(true);
             }}
           >
+            <FolderRegular aria-hidden />
             {t('buildings.title')}
           </button>
           <input
@@ -406,39 +428,43 @@ export function App() {
             onBlur={commitName}
             onKeyDown={(e) => e.key === 'Enter' && commitName()}
           />
-          <span className="save-label" data-testid="save-state">
+          <span className="save-label" data-state={saveState} data-testid="save-state">
             {t('buildings.' + saveState)}
           </span>
+          <div className="history-tools">
+            {' '}
+            <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
+              <Button
+                appearance="transparent"
+                className="titlebar-btn"
+                icon={<ArrowUndoRegular />}
+                onClick={undo}
+                disabled={!canUndo}
+                aria-keyshortcuts="Control+Z"
+                aria-label={t('action.undo')}
+              />
+            </Tooltip>
+            <Tooltip content={`${t('action.redo')} (Ctrl+Y)`} relationship="description">
+              <Button
+                appearance="transparent"
+                className="titlebar-btn"
+                icon={<ArrowRedoRegular />}
+                onClick={redo}
+                disabled={!canRedo}
+                aria-keyshortcuts="Control+Y"
+                aria-label={t('action.redo')}
+              />
+            </Tooltip>
+          </div>
           <span className="sep" />
           <BuildingPreview disabled={!ready || busy} />
           <RoomBudget disabled={!ready || busy} />
           <SiteDiary disabled={!ready || busy} />
           <button className="buildings-link" onClick={() => changeMode(!simple)}>
+            <OptionsRegular aria-hidden />
             {t(simple ? 'setup.full' : 'setup.basic')}
           </button>
           <BugReport />
-          <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
-            <Button
-              appearance="transparent"
-              className="titlebar-btn"
-              icon={<ArrowUndoRegular />}
-              onClick={undo}
-              disabled={!canUndo}
-              aria-keyshortcuts="Control+Z"
-              aria-label={t('action.undo')}
-            />
-          </Tooltip>
-          <Tooltip content={`${t('action.redo')} (Ctrl+Y)`} relationship="description">
-            <Button
-              appearance="transparent"
-              className="titlebar-btn"
-              icon={<ArrowRedoRegular />}
-              onClick={redo}
-              disabled={!canRedo}
-              aria-keyshortcuts="Control+Y"
-              aria-label={t('action.redo')}
-            />
-          </Tooltip>
         </header>
         <input
           ref={fileInput}
@@ -489,6 +515,7 @@ export function App() {
           simple={simple && mainView === 'plan'}
           wizard={() => launch()}
           file={{
+            onCatalog: openCatalog,
             onNew: () => void switchTo({ project: fresh(), assets: {} }),
             onOpen: () => fileInput.current?.click(),
             onSave: () =>
@@ -546,9 +573,8 @@ export function App() {
               ) : simple && tool !== 'device' ? (
                 <RoomList />
               ) : (
-                <CatalogPanel />
+                <CatalogPanel {...(simple ? { onImport: openCatalog } : {})} />
               )}
-              <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
             </aside>
           )}
           <main className="main-area" id="project-workspace" tabIndex={-1}>
@@ -563,6 +589,7 @@ export function App() {
             <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
               {ready && size && (
                 <Editor
+                  legendHost={legendHost}
                   key={session}
                   width={size.width}
                   height={size.height}
@@ -574,13 +601,25 @@ export function App() {
                 <Welcome wizard={() => launch()} onOpen={() => fileInput.current?.click()} />
               )}
             </div>
-            {mainView === 'plan' && <FloorTabs />}
+            {mainView === 'plan' && (
+              <FloorTabs expanded={floorSettings} toggle={toggleFloorSettings} />
+            )}
           </main>
           <aside
             className="sidebar right"
             aria-label={t('app.propertiesSidebar')}
             hidden={mainView === 'cables' && !message}
           >
+            <CatalogCsv key={session} inputRef={catalogInput} />
+            {floorSettings && mainView === 'plan' && (
+              <FloorPanel
+                key={store.floorId}
+                close={toggleFloorSettings}
+                picks={picks}
+                clearPicks={() => setPicks([])}
+              />
+            )}
+            {!simple && mainView === 'plan' && <div ref={setLegendHost} />}
             {proposalOpen && mainView === 'plan' ? (
               <ProposalPanel />
             ) : (

@@ -1,3 +1,4 @@
+import { NotebookRegular } from '@fluentui/react-icons';
 import { useEffect, useRef, useState } from 'react';
 import { type DiaryEntry, type Invoice, saveDiaryEntry, deleteDiaryEntry } from '@ed/core';
 import { useProjectStore } from '../store';
@@ -47,7 +48,7 @@ export function SiteDiary({ disabled }: { disabled: boolean }) {
           ref.current?.showModal();
         }}
       >
-        Stavební deník
+        <NotebookRegular aria-hidden /> Stavební deník
       </button>
       <dialog
         className="site-diary"

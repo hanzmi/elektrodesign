@@ -24,13 +24,11 @@ test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', asyn
   const png = await page.evaluate(
     () => document.createElement('canvas').toDataURL().split(',')[1]!,
   );
-  await d
-    .getByLabel('Přidat fotografie')
-    .setInputFiles({
-      name: 'stavba.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(png, 'base64'),
-    });
+  await d.getByLabel('Přidat fotografie').setInputFiles({
+    name: 'stavba.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png, 'base64'),
+  });
   await expect(d.locator('img')).toBeVisible();
   await d.getByText('Uložit zápis').click();
   await expect(d.locator('article')).toContainText('F-01');

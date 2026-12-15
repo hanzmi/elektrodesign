@@ -226,15 +226,18 @@ function RoomList() {
               data-testid="room-list-item"
               aria-pressed={selection?.kind === 'room' && selection.id === room.id}
               onClick={() => {
+                useProjectStore.setState({ placementTool: null });
                 select({ kind: 'room', id: room.id });
                 // přiblížit na místnost (s okrajem, aby byl vidět i kontext)
                 if (polygon && polygon.length > 0) requestFocus(polygon);
               }}
             >
-              <span className="room-no">{room.number || '—'}</span>
+              {room.number && <span className="room-no">{room.number}</span>}
               <span className="room-main">
                 <span className="room-name">{room.name || t('room.unnamed')}</span>
-                <span className="catalog-meta">{t(`roomType.${room.type}`)}</span>
+                {room.name !== t(`roomType.${room.type}`) && (
+                  <span className="catalog-meta">{t(`roomType.${room.type}`)}</span>
+                )}
               </span>
               <span className="room-area">{area === null ? '—' : `${m2(area)} m²`}</span>
             </button>
@@ -252,6 +255,7 @@ function RoomList() {
 export function ToolCatalog() {
   const { t } = useTranslation();
   const tool = useProjectStore((s) => s.tool);
+  const placing = useProjectStore((s) => s.placementTool === 'room');
   if (!hasToolCatalog(tool)) return null;
   return (
     <Panel
@@ -260,6 +264,15 @@ export function ToolCatalog() {
       className="catalog-panel"
       testId="tool-catalog"
     >
+      <button
+        data-testid="add-room"
+        aria-pressed={placing}
+        onClick={() =>
+          useProjectStore.setState({ placementTool: placing ? null : 'room', selection: null })
+        }
+      >
+        {t(placing ? 'hint.finishRoom' : 'hint.addRoom')}
+      </button>
       <RoomList />
     </Panel>
   );

@@ -116,20 +116,3 @@
 .diary-images img {
   border: 1px solid #ccdce6;
 }
-@media (max-width: 1400px) {
-  .app .titlebar {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 48px;
-    gap: 6px;
-    padding-block: 4px;
-    box-sizing: border-box;
-  }
-  .app .titlebar .project-name {
-    min-width: 80px;
-    max-width: 180px;
-  }
-  .app .titlebar button.buildings-link {
-    padding-inline: 7px;
-  }
-}
