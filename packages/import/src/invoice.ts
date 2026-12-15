@@ -76,7 +76,10 @@ export function invoiceHints(text: string): InvoiceHints {
   if (number) result.number = number;
   if (date) result.date = date;
   const advance = lines.some((l) => /^zálohová faktura/i.test(l));
-  const guard = advance ? text.replace(/záloha k úhradě/gi, '') : text;
+  const guard = (advance ? text.replace(/záloha k úhradě/gi, '') : text).replace(
+    /^\s*neplaťte[ ,–-]+již uhrazeno[.! ]*$/gim,
+    '',
+  );
   if (amount && !/(?:záloha|zálohy|zálohu|uhrazeno|dobropis|opravný daňový doklad)/i.test(guard))
     result.amount = amount;
   return result;

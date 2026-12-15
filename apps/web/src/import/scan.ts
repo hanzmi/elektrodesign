@@ -1,4 +1,4 @@
-import { invoiceLayout, scanHints } from '@ed/import';
+import { type InvoiceFragment, invoiceLayout, scanHints } from '@ed/import';
 import { createWorker, OEM, PSM } from 'tesseract.js';
 import workerPath from 'tesseract.js/dist/worker.min.js?url';
 import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
@@ -8,6 +8,37 @@ import { renderPdfPage } from './pdf';
 
 export async function scanInvoice(bytes: Uint8Array) {
   const { canvas } = await renderPdfPage(bytes, 1, 2300);
+  const { width, height } = canvas;
+  const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height);
+  const qr = jsQR(pixels.data, width, height, { inversionAttempts: 'dontInvert' })?.data;
+  return withReader(canvas, async (read) => {
+    const layout = async (mode: PSM) => {
+      const { words, text } = await read(mode);
+      return words?.length ? invoiceLayout(words) : text;
+    };
+    const primary = await layout(PSM.AUTO);
+    const hints = scanHints(primary, qr);
+    if (Object.keys(hints).length === 4) return hints;
+    // Rámečky a izolovaná pole může automatická segmentace přeskočit.
+    try {
+      const sparse = await layout(PSM.SPARSE_TEXT);
+      return { ...scanHints(primary + '\n' + sparse, qr), ...hints };
+    } catch {
+      return hints;
+    }
+  });
+}
+
+export async function readSelection(canvas: HTMLCanvasElement) {
+  return withReader(canvas, async (read) => (await read(PSM.SINGLE_BLOCK)).text.trim());
+}
+
+async function withReader<T>(
+  canvas: HTMLCanvasElement,
+  run: (
+    read: (mode: PSM) => Promise<{ words: InvoiceFragment[] | undefined; text: string }>,
+  ) => Promise<T>,
+) {
   let timer = 0;
   let fail: (reason: unknown) => void;
   const failure = new Promise<never>((_, reject) => {
@@ -24,9 +55,6 @@ export async function scanInvoice(bytes: Uint8Array) {
   });
   try {
     const worker = await Promise.race([starting, failure]);
-    const { width, height } = canvas;
-    const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height);
-    const qr = jsQR(pixels.data, width, height, { inversionAttempts: 'dontInvert' })?.data;
     const read = async (mode: PSM) => {
       await Promise.race([worker.setParameters({ tessedit_pageseg_mode: mode }), failure]);
       const {
@@ -45,18 +73,9 @@ export async function scanInvoice(bytes: Uint8Array) {
           ),
         ),
       );
-      return words?.length ? invoiceLayout(words) : text;
+      return { words, text };
     };
-    const primary = await read(PSM.AUTO);
-    const hints = scanHints(primary, qr);
-    if (Object.keys(hints).length === 4) return hints;
-    // Rámečky a izolovaná pole může automatická segmentace přeskočit.
-    try {
-      const sparse = await read(PSM.SPARSE_TEXT);
-      return { ...scanHints(primary + '\n' + sparse, qr), ...hints };
-    } catch {
-      return hints;
-    }
+    return await run(read);
   } finally {
     clearTimeout(timer);
     void starting.then((worker) => worker.terminate()).catch(() => {});

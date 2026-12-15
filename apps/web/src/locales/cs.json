@@ -54,7 +54,7 @@
     "read": "Načíst údaje z PDF",
     "reading": "Čtu fakturu v prohlížeči. Rozpoznání skenu může chvíli trvat…",
     "checkPdf": "Zkontrolujte údaje z PDF. Kliknutím na návrh přepíšete příslušné pole.",
-    "manual": "Údaje se nepodařilo rozpoznat. Vyplňte je ručně.",
+    "manual": "Automatické čtení nenašlo údaje. Klikněte na „Vybrat údaje z dokladu“ nebo je vyplňte ručně.",
     "pdf": "Příloha PDF, JPG nebo PNG (do 10 MB)",
     "privacy": "Fotka se uloží jako PDF. U skenů se čte první strana. Jedna příloha na fakturu. Výběrem jiného souboru původní nahradíte po uložení. Soubor projektu .edc obsahuje také přiložené faktury.",
     "detach": "Odebrat přílohu",

@@ -201,7 +201,7 @@ test('PDF nabídne údaje, zachová ruční hodnotu a nevyplní úhradu', async 
 });
 
 test('fotografie prodejky oddělí dodavatele a načte zaokrouhlenou úhradu', async ({ page }) => {
-  test.setTimeout(150000);
+  test.setTimeout(220000);
   const photo = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 1350;
@@ -235,17 +235,40 @@ test('fotografie prodejky oddělí dodavatele a načte zaokrouhlenou úhradu', a
   await page.getByRole('button', { name: 'Faktury', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   await d.getByText('Přidat fakturu').click();
-  await d
-    .getByLabel(/Příloha PDF/)
-    .setInputFiles({
-      name: 'prodejka.jpg',
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from(photo, 'base64'),
-    });
+  await d.getByLabel(/Příloha PDF/).setInputFiles({
+    name: 'prodejka.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(photo, 'base64'),
+  });
   await expect(d.getByLabel(/Příloha PDF/)).toBeEnabled({ timeout: 115000 });
   await expect(d.getByText('prodejka.pdf', { exact: false })).toBeVisible();
   await expect(d.getByLabel('Číslo faktury')).toHaveValue('65012345');
   await expect(d.getByLabel('Částka (Kč)')).toHaveValue('5188,00');
   await expect(d.getByLabel('Dodavatel')).toHaveValue('Test Elektro a.s.');
   await expect(d.getByLabel('Datum vystavení')).toHaveValue('2025-09-03');
+  const open = d.getByText('Vybrat údaje z dokladu');
+  const picker = page.getByRole('dialog', { name: 'Výběr údajů z dokladu' });
+  await open.click();
+  await picker.getByLabel('Dodavatel').fill('Neuložená změna');
+  await picker.getByText('Zrušit').click();
+  await expect(d.getByLabel('Dodavatel')).toHaveValue('Test Elektro a.s.');
+  await d.getByLabel('Částka (Kč)').fill('1');
+  await open.click();
+  await picker.getByLabel('Částka (Kč)').click();
+  const canvas = picker.locator('canvas');
+  await expect(canvas).toBeVisible({ timeout: 15000 });
+  await canvas.evaluate(
+    (el) => (el.parentElement!.parentElement!.scrollTop = el.clientHeight * 0.49),
+  );
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + (box.width * 990) / 1350, box.y + (box.height * 1265) / 1880);
+  await page.mouse.down();
+  await page.mouse.move(box.x + (box.width * 1220) / 1350, box.y + (box.height * 1312) / 1880, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect(picker.getByLabel('Částka (Kč)')).toHaveValue('5188,00', { timeout: 60000 });
+  await picker.getByText('Přenést do formuláře').click();
+  await expect(d.getByLabel('Částka (Kč)')).toHaveValue('5188,00');
+  await expect(d.getByLabel('Zaplaceno (Kč)')).toHaveValue('0');
 });

@@ -1,3 +1,4 @@
+import { InvoicePicker } from './InvoicePicker';
 import { loadPdfTools } from '../import/pdf-lazy';
 import type { InvoiceHints } from '@ed/import';
 import { type Invoice, saveInvoice, deleteInvoice } from '@ed/core';
@@ -71,6 +72,8 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
       setReading(false);
     }
   }
+  const [picker, showPicker] = useState<InvoiceHints>();
+  const source = attachment && (pending.current ?? assets[attachment.assetId]);
   const current = editing === 'new' ? null : editing;
   const billed = invoices.reduce((s, v) => s + v.amount, 0);
   const paid = invoices.reduce((s, v) => s + v.paid, 0);
@@ -240,6 +243,38 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
               <button type="button" onClick={() => void suggest(assets[attachment.assetId]!)}>
                 {t('invoice.read')}
               </button>
+            )}
+            {source && !reading && (
+              <button
+                type="button"
+                className="add-invoice"
+                onClick={() => {
+                  const values: InvoiceHints = {};
+                  for (const k of ['supplier', 'number', 'date', 'amount'] as const) {
+                    const field = form.current?.elements.namedItem(k);
+                    if (field instanceof HTMLInputElement) values[k] = field.value;
+                  }
+                  showPicker(values);
+                }}
+              >
+                Vybrat údaje z dokladu
+              </button>
+            )}
+            {source && picker && (
+              <InvoicePicker
+                initial={picker}
+                bytes={source}
+                close={(changes) => {
+                  for (const [name, value] of Object.entries(changes ?? {})) {
+                    const field = form.current?.elements.namedItem(name);
+                    if (field instanceof HTMLInputElement) {
+                      field.value = value;
+                      touched.current.add(name);
+                    }
+                  }
+                  showPicker(undefined);
+                }}
+              />
             )}
             {reading && <p role="status">{t('invoice.reading')}</p>}
             {hints && !reading && (

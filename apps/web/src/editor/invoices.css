@@ -63,3 +63,97 @@ dialog.budget .invoice-hints button {
   white-space: normal;
   max-width: 100%;
 }
+dialog.invoice-picker {
+  width: min(1150px, 94vw);
+  height: 90vh;
+  max-height: 94vh;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  color: #183d54;
+}
+.invoice-picker[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.invoice-picker::backdrop {
+  background: #122b40a6;
+}
+.invoice-picker header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 18px;
+}
+.invoice-picker section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 275px;
+  min-height: 0;
+  flex: 1;
+  gap: 14px;
+}
+.pick-doc {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  text-align: center;
+}
+.pick-scroll {
+  overflow: auto;
+  flex: 1;
+  background: #dae5ec;
+  border: 1px solid #aebfcc;
+}
+.pick-scroll canvas {
+  width: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  vertical-align: top;
+}
+.pick-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  grid-column: 2;
+  padding: 6px;
+}
+.pick-side label {
+  display: block;
+  cursor: pointer;
+  border: 2px solid transparent;
+  padding: 6px;
+  border-radius: 6px;
+}
+.pick-side label.target {
+  background: #e2f2ff;
+  border-color: #096cb9;
+}
+.pick-side [role='status'] {
+  min-height: 52px;
+  color: #305874;
+}
+@media (max-width: 750px) {
+  .invoice-picker section {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .pick-side {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex-shrink: 0;
+  }
+  .pick-side b,
+  .pick-side [role='status'],
+  .pick-side button {
+    grid-column: 1/-1;
+  }
+  .pick-doc {
+    min-height: 50vh;
+  }
+}

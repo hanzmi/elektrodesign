@@ -121,3 +121,9 @@ it('přečte prodejku, ale nedomýšlí úhradu při nesouhlasu dvou konečných
   expect(invoiceHints(text)).toEqual({ number: '001234', amount: '111,00' });
   expect(invoiceHints(text + '\nK úhradě 222 Kč').amount).toBeUndefined();
 });
+it('rozliší označení zaplaceného dokladu od částečné úhrady', () => {
+  expect(invoiceHints('Celkem k úhradě 1 800 Kč\nNEPLAŤTE JIŽ UHRAZENO')).toEqual({
+    amount: '1800',
+  });
+  expect(invoiceHints('K úhradě 800 Kč\nUhrazeno 1000 Kč')).toEqual({});
+});
