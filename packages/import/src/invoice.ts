@@ -7,13 +7,13 @@ export function invoiceHints(text: string): InvoiceHints {
     .map((s) => s.replace(/\s+/g, ' ').trim())
     .filter((s) => s && s.length < 500);
   const result: InvoiceHints = {};
-  const collect = (label: RegExp, parse: (s: string) => string | undefined) => {
+  const collect = (label: RegExp, parse: (s: string, label: string) => string | undefined) => {
     const values = new Set<string>();
     for (const [i, line] of lines.entries()) {
       const match = line.match(label);
       if (!match) continue;
       const tail = line.slice(match[0].length).replace(/^\s*[:–-]?\s*/, '') || lines[i + 1] || '';
-      const value = parse(tail);
+      const value = parse(tail, match[0]);
       if (value) values.add(value);
     }
     return values.size === 1 ? [...values][0] : undefined;
@@ -30,7 +30,7 @@ export function invoiceHints(text: string): InvoiceHints {
       return name;
   });
   const number = collect(
-    /^(?:číslo (?:faktury|dokladu)|(?:daňový doklad\s*[-–]\s*)?(?:zálohová |proforma )?faktura(?:\s*[-–]\s*daňový doklad)?(?:\s+(?:číslo|č\.?))?|daňový doklad\s+č\.?)(?=\s|:|$)/i,
+    /^(?:(?:prodejka(?: za hotové)?|účtenka|pokladní doklad)(?: (?:číslo|č\.?))?|číslo (?:faktury|dokladu|účtenky|prodejky)|(?:daňový doklad\s*[-–]\s*)?(?:zálohová |proforma )?faktura(?:\s*[-–]\s*daňový doklad)?(?:\s+(?:číslo|č\.?))?|daňový doklad\s+č\.?)(?=\s|:|$)/i,
     (s) => {
       const id = s
         .replace(/(\d)\s*[-–]\s*(?=\d)/g, '$1-')
@@ -53,9 +53,14 @@ export function invoiceHints(text: string): InvoiceHints {
         return iso;
     },
   );
+  // Samotné „Celkem“ může uvozovat tabulku DPH nebo nezaokrouhlený součet.
+  const payable = lines.some((l) =>
+    /^(?:(?:celkem|částka|celková částka) )?k úhradě(?=\s|:|$)/i.test(l),
+  );
   const amount = collect(
     /^(?:(?:celkem|částka|celková částka|záloha) k úhradě|(?:fakturace|fakturováno) celkem|celkem k platbě|k úhradě|celkem (?:včetně|s|vč\.) DPH|celková částka|celkem)(?=\s|:|$)/i,
-    (s) => {
+    (s, label) => {
+      if (payable && /^celkem$/i.test(label)) return;
       const m = s.match(
         /^(?:(Kč|CZK)\s*)?((?:\d{1,3}(?:[ .]\d{3})+|\d+)(?:[,.]\d{1,2})?)(?:,-)?\s*(Kč|CZK)?$/i,
       );
@@ -137,7 +142,9 @@ export function invoiceLayout(input: InvoiceFragment[]) {
       /^(celkem|částka|fakturace|fakturováno|záloha k|k úhradě|celková částka)( |$)/i.test(label) &&
       !/\d/.test(label);
     const number =
-      /^(.*\bfaktura( (č\.?|číslo))?|číslo (faktury|dokladu)|daňový doklad č\.?)$/i.test(label);
+      /^((.*\bfaktura|prodejka( za hotové)?|účtenka|pokladní doklad)( (č\.?|číslo))?|číslo (faktury|dokladu|účtenky|prodejky)|daňový doklad č\.?)$/i.test(
+        label,
+      );
     if (!supplier && !date && !total && !number) {
       lines.push(cell.text);
       continue;
@@ -155,11 +162,24 @@ export function invoiceLayout(input: InvoiceFragment[]) {
         (c) =>
           c.y - cell.y > cell.height * 0.55 &&
           c.y - cell.y < cell.height * 3.5 &&
-          Math.abs(c.x - cell.x) < cell.height * 1.6,
+          Math.abs(c.x - cell.x) < cell.height * (supplier ? 3.5 : 1.6),
       );
+    // V řádku s více cenami není první číslo spolehlivá celková cena.
+    if (
+      /^celkem$/i.test(label) &&
+      right &&
+      cells[index + 2] &&
+      Math.abs(cells[index + 2]!.y - cell.y) < cell.height * 0.6 &&
+      /\d/.test(cells[index + 2]!.text)
+    )
+      continue;
     const value =
       right &&
-      (supplier ? !/^(odběratel|kupující|datum|IČ|DIČ)/i.test(right.text) : /\d/.test(right.text))
+      (supplier
+        ? !/^(odběratel|kupující|datum|IČ|DIČ|variabilní symbol|konstantní symbol|objednávka|prodejka|faktura)|:$/i.test(
+            right.text,
+          ) && right.x - cell.x - cell.width < cell.height * 8
+        : /\d/.test(right.text))
         ? right
         : below;
     if (value) lines.push(cell.text + ' ' + value.text);

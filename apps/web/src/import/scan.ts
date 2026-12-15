@@ -24,27 +24,39 @@ export async function scanInvoice(bytes: Uint8Array) {
   });
   try {
     const worker = await Promise.race([starting, failure]);
-    await Promise.race([worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO }), failure]);
-    const {
-      data: { text, blocks },
-    } = await Promise.race([worker.recognize(canvas, {}, { blocks: true, text: true }), failure]);
     const { width, height } = canvas;
     const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height);
     const qr = jsQR(pixels.data, width, height, { inversionAttempts: 'dontInvert' })?.data;
-    const words = blocks?.flatMap((b) =>
-      b.paragraphs.flatMap((p) =>
-        p.lines.flatMap((l) =>
-          l.words.map(({ bbox, text }) => ({
-            text,
-            x: bbox.x0,
-            y: (bbox.y0 + bbox.y1) / 2,
-            width: bbox.x1 - bbox.x0,
-            height: bbox.y1 - bbox.y0,
-          })),
+    const read = async (mode: PSM) => {
+      await Promise.race([worker.setParameters({ tessedit_pageseg_mode: mode }), failure]);
+      const {
+        data: { text, blocks },
+      } = await Promise.race([worker.recognize(canvas, {}, { blocks: true, text: true }), failure]);
+      const words = blocks?.flatMap((b) =>
+        b.paragraphs.flatMap((p) =>
+          p.lines.flatMap((l) =>
+            l.words.map(({ bbox, text }) => ({
+              text,
+              x: bbox.x0,
+              y: (bbox.y0 + bbox.y1) / 2,
+              width: bbox.x1 - bbox.x0,
+              height: bbox.y1 - bbox.y0,
+            })),
+          ),
         ),
-      ),
-    );
-    return scanHints(words?.length ? invoiceLayout(words) : text, qr);
+      );
+      return words?.length ? invoiceLayout(words) : text;
+    };
+    const primary = await read(PSM.AUTO);
+    const hints = scanHints(primary, qr);
+    if (Object.keys(hints).length === 4) return hints;
+    // Rámečky a izolovaná pole může automatická segmentace přeskočit.
+    try {
+      const sparse = await read(PSM.SPARSE_TEXT);
+      return { ...scanHints(primary + '\n' + sparse, qr), ...hints };
+    } catch {
+      return hints;
+    }
   } finally {
     clearTimeout(timer);
     void starting.then((worker) => worker.terminate()).catch(() => {});

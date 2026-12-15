@@ -168,7 +168,7 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
               {t('invoice.pdf')}
               <input
                 type="file"
-                accept="application/pdf,.pdf"
+                accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png"
                 disabled={reading}
                 onChange={async (e) => {
                   const file = e.currentTarget.files?.[0];
@@ -179,13 +179,23 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                     setError('large');
                     return;
                   }
-                  if (!/^[^/\\\p{Cc}]+\.pdf$/iu.test(file.name) || file.name.length > 255) {
+                  if (
+                    !/^[^/\\\p{Cc}]+\.(pdf|jpe?g|png)$/iu.test(file.name) ||
+                    file.name.length > 255
+                  ) {
                     setError('badPdf');
                     return;
                   }
                   setReading(true);
                   try {
-                    const bytes = new Uint8Array(await file.arrayBuffer());
+                    const photo = !/\.pdf$/i.test(file.name);
+                    const bytes = photo
+                      ? await (await import('../import/photo')).photoPdf(file)
+                      : new Uint8Array(await file.arrayBuffer());
+                    if (bytes.length > 10 * 1024 * 1024) {
+                      setError('large');
+                      return;
+                    }
                     const decoder = new TextDecoder();
                     if (
                       !decoder.decode(bytes.subarray(0, 5)).startsWith('%PDF-') ||
@@ -197,7 +207,7 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                     clearHints();
                     pending.current = bytes;
                     setAttachment({
-                      name: file.name,
+                      name: photo ? file.name.replace(/\.[^.]+$/, '.pdf') : file.name,
                       assetId: 'invoices/' + crypto.randomUUID() + '.pdf',
                     });
                     await suggest(bytes);

@@ -199,3 +199,53 @@ test('PDF nabídne údaje, zachová ruční hodnotu a nevyplní úhradu', async 
   await d.getByText('Odebrat přílohu').click();
   await expect(d.getByLabel('Číslo faktury')).toHaveValue('');
 });
+
+test('fotografie prodejky oddělí dodavatele a načte zaokrouhlenou úhradu', async ({ page }) => {
+  test.setTimeout(150000);
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1350;
+    canvas.height = 1880;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 1350, 1880);
+    ctx.fillStyle = 'black';
+    ctx.font = 'bold 34px Arial';
+    ctx.fillText('Prodejka za hotové - daňový doklad', 460, 130);
+    ctx.font = '24px Arial';
+    ctx.fillText('Dodavatel', 135, 188);
+    ctx.font = 'bold 24px Arial';
+    ctx.fillText('Test Elektro a.s.', 175, 223);
+    ctx.fillText('Prodejka za hotové:', 735, 225);
+    ctx.fillText('65012345', 1010, 225);
+    ctx.font = '24px Arial';
+    ctx.fillText('Datum vystavení:', 130, 570);
+    ctx.fillText('03.09.2025', 350, 570);
+    ctx.fillText('Celkem', 440, 1200);
+    ctx.fillText('5 188,48 Kč', 1100, 1200);
+    ctx.fillText('Zaokrouhlení', 440, 1230);
+    ctx.fillText('-0,48 Kč', 1100, 1230);
+    ctx.font = 'bold 30px Arial';
+    ctx.fillText('Celkem k úhradě:', 530, 1300);
+    ctx.fillText('5 188,00 Kč', 1010, 1300);
+    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1]!;
+  });
+  await newProject(page);
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Faktury', exact: true }).click();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await d.getByText('Přidat fakturu').click();
+  await d
+    .getByLabel(/Příloha PDF/)
+    .setInputFiles({
+      name: 'prodejka.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from(photo, 'base64'),
+    });
+  await expect(d.getByLabel(/Příloha PDF/)).toBeEnabled({ timeout: 115000 });
+  await expect(d.getByText('prodejka.pdf', { exact: false })).toBeVisible();
+  await expect(d.getByLabel('Číslo faktury')).toHaveValue('65012345');
+  await expect(d.getByLabel('Částka (Kč)')).toHaveValue('5188,00');
+  await expect(d.getByLabel('Dodavatel')).toHaveValue('Test Elektro a.s.');
+  await expect(d.getByLabel('Datum vystavení')).toHaveValue('2025-09-03');
+});

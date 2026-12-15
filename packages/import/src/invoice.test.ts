@@ -100,3 +100,24 @@ it('oddělí slova OCR a spojí vzdálenou cenu s měnou v popisku', () => {
     ),
   ).toEqual({ supplier: 'Firma', number: '99-01', date: '2025-04-03', amount: '2345,67' });
 });
+it('rozliší identifikátor platby od dodavatele a základ daně od úhrady', () => {
+  const cell = (text: string, x: number, y: number) => ({ text, x, y, width: 60, height: 10 });
+  const text = invoiceLayout([
+    cell('Dodavatel:', 10, 0),
+    cell('Variabilní symbol:', 220, 0),
+    cell('Firma ABC', 10, 15),
+    cell('Celkem', 0, 100),
+    cell('100 Kč', 100, 100),
+    cell('21 Kč', 200, 100),
+    cell('121 Kč', 300, 100),
+    cell('CELKEM K ÚHRADĚ', 0, 120),
+    cell('121 Kč', 300, 120),
+  ]);
+  expect(invoiceHints(text)).toEqual({ supplier: 'Firma ABC', amount: '121' });
+});
+it('přečte prodejku, ale nedomýšlí úhradu při nesouhlasu dvou konečných cen', () => {
+  const text =
+    'Prodejka za hotové - daňový doklad\nProdejka za hotové: 001234\nCelkem 111,42 Kč\nZaokrouhlení -0,42 Kč\nCelkem k úhradě: 111,00 Kč';
+  expect(invoiceHints(text)).toEqual({ number: '001234', amount: '111,00' });
+  expect(invoiceHints(text + '\nK úhradě 222 Kč').amount).toBeUndefined();
+});

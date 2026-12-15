@@ -199,3 +199,13 @@ export async function sheetsToPdf(
   }
   return doc.save();
 }
+
+/** Jednostránková fotografická příloha ve stejném formátu jako ostatní doklady projektu. */
+export async function jpegToPdf(bytes: Uint8Array) {
+  const pdf = await PDFDocument.create();
+  const image = await pdf.embedJpg(bytes);
+  const scale = 842 / Math.max(image.width, image.height);
+  const { width, height } = image.scale(scale);
+  pdf.addPage([width, height]).drawImage(image, { width, height });
+  return pdf.save();
+}
