@@ -45,9 +45,14 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
     try {
       const { invoiceText, invoiceHints } = await loadPdfTools();
       const text = await invoiceText(bytes);
-      const found = text.trim()
-        ? invoiceHints(text)
-        : await (await import('../import/scan')).scanInvoice(bytes);
+      let found = invoiceHints(text);
+      // Skeny mohou mít v textové vrstvě jen číslo stránky nebo vodoznak.
+      if (
+        !Object.keys(found).length &&
+        text.trim().length < 80 &&
+        !/záloh|dobropis|uhrazeno|opravný/i.test(text)
+      )
+        found = await (await import('../import/scan')).scanInvoice(bytes);
       for (const [name, value] of Object.entries(found)) {
         const field = form.current?.elements.namedItem(name);
         if (

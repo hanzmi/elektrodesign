@@ -1,3 +1,4 @@
+import { invoiceLayout } from '@ed/import';
 import { GlobalWorkerOptions, type RenderTask, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
@@ -98,27 +99,23 @@ export async function invoiceText(bytes: Uint8Array) {
     for (const n of new Set([1, doc.numPages])) {
       const page = await doc.getPage(n);
       const content = await page.getTextContent();
-      let line = '',
-        y = 0,
-        x = 0;
-      for (const item of content.items) {
-        if (!('str' in item)) continue;
-        const top = item.transform[5],
-          left = item.transform[4];
-        if (line && (Math.abs(y - top) > 3 || left - x > 80)) {
-          lines.push(line);
-          line = '';
-        }
-        if (line && left - x > 1) line += ' ';
-        line += item.str;
-        x = left + item.width;
-        y = top;
-        if (item.hasEOL) {
-          lines.push(line);
-          line = '';
-        }
-      }
-      if (line) lines.push(line);
+      lines.push(
+        invoiceLayout(
+          content.items.flatMap((item) =>
+            'str' in item
+              ? [
+                  {
+                    text: item.str,
+                    x: item.transform[4],
+                    y: -item.transform[5],
+                    width: item.width,
+                    height: item.height || 10,
+                  },
+                ]
+              : [],
+          ),
+        ),
+      );
     }
     return lines.join('\n');
   } finally {

@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { invoiceHints, scanHints } from './invoice';
+import { invoiceHints, scanHints, invoiceLayout } from './invoice';
 it('čte české popisky a nepoužije datum splatnosti ani variabilní symbol', () => {
   expect(
     invoiceHints(
@@ -46,4 +46,57 @@ it('ověří samostatnou částku skenu proti české QR platbě', () => {
     '',
   ])
     expect(scanHints(content, qr).amount).toBeUndefined();
+});
+
+it('čte neuspořádané sloupce a samostatnou zálohovou fakturu', () => {
+  const cell = (text: string, x: number, y: number, width = 65) => ({
+    text,
+    x,
+    y,
+    width,
+    height: 10,
+  });
+  const text = invoiceLayout([
+    cell('Test a.s.', 0, 55),
+    cell('Zákazník', 300, 55),
+    cell('Odběratel', 300, 40),
+    cell('12.3.2025', 150, 70),
+    cell('Zálohová faktura', 300, 0),
+    cell('00123', 300, 20),
+    cell('Dodavatel', 0, 40),
+    cell('Datum vystavení:', 150, 55),
+    cell('Dodavatel je registrován v OR', 0, 100),
+    cell('Záloha k úhradě', 200, 90),
+    cell('1 200 Kč', 400, 90),
+    cell('Celkem s DPH', 200, 80),
+    cell('1200 Kč', 400, 80),
+  ]);
+  expect(invoiceHints(text)).toEqual({
+    supplier: 'Test a.s.',
+    date: '2025-03-12',
+    number: '00123',
+    amount: '1200',
+  });
+  expect(invoiceHints(text + '\nZáloha 100 Kč').amount).toBeUndefined();
+  expect(invoiceHints(text.replace('1 200 Kč', '800 Kč')).amount).toBeUndefined();
+});
+it('oddělí slova OCR a spojí vzdálenou cenu s měnou v popisku', () => {
+  const cell = (text: string, x: number, y: number) => ({ text, x, y, width: 40, height: 10 });
+  expect(
+    invoiceHints(
+      invoiceLayout([
+        cell('Daňový doklad - faktura č. 99-01', 0, 0),
+        cell('Faktura : 99- 01', 0, 120),
+        cell('Datum vystavení daňového dokladu:', 0, 50),
+        cell('3.4.2025', 200, 50),
+        cell('Fakturace', 0, 80),
+        cell('celkem Kč', 43, 80),
+        cell('2 345,67', 300, 80),
+        cell('Dodavatel:', 0, 20),
+        cell('Odběratel:', 200, 20),
+        cell('Firma', 0, 35),
+        cell('Jméno', 200, 35),
+      ]),
+    ),
+  ).toEqual({ supplier: 'Firma', number: '99-01', date: '2025-04-03', amount: '2345,67' });
 });
