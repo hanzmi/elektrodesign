@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { disciplineOf } from '@ed/lowvoltage';
+import { deviceBoxes, roomLabelAt } from './label-layout';
 import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
 import { SocketDimensions } from './SocketDimensions';
@@ -1686,6 +1687,8 @@ export function Editor(props: {
     return true;
   };
   const px = (n: number) => n / view.scale; // velikost v mm pro n pixelů
+  // značky a popisky prvků, kterým se vyhnou názvy místností a hodnoty kót
+  const takenBoxes = deviceBoxes(deviceViews, circuitLabelMap, px, settings.showDeviceLabels);
 
   // okno „Připojit k“ v rohu plátna, aby nezakrývalo prvky, na které se v něm klepe
   const showPopover =
@@ -1871,7 +1874,9 @@ export function Editor(props: {
               if (!r.polygon) return null;
               const sel = selection?.kind === 'room' && selection.id === r.id;
               const pending = room.review === 'pending';
-              const label = interiorPoint(r.polygon);
+              const inner = interiorPoint(r.polygon);
+              const text = roomLabel(room, r.areaM2, t);
+              const label = inner && roomLabelAt(inner, r.polygon, text, px(12), takenBoxes);
               return (
                 <Group key={r.id}>
                   <Line
@@ -1888,7 +1893,8 @@ export function Editor(props: {
                     <Text
                       x={label.x}
                       y={label.y}
-                      text={roomLabel(room, r.areaM2, t)}
+                      name="room-label"
+                      text={text}
                       fontSize={px(12)}
                       fill="#344054"
                       align="center"
@@ -2715,6 +2721,7 @@ export function Editor(props: {
                     plan.rooms.detected.some((r) => pointInPolygon(p, r.axisPolygon))
                   }
                   px={px}
+                  taken={takenBoxes}
                   editable={wallEdit && !dragWall}
                   onEdit={(span, at) =>
                     openDimensionEdit(
@@ -3262,67 +3269,69 @@ export function Editor(props: {
               })}
         </div>
       )}
-      {canNudge && (
-        <div
-          className="nudge-step"
-          role="group"
-          data-testid="nudge-step"
-          aria-label={t('nudge.step')}
-          title={t('nudge.hint')}
-        >
-          {travel > 0 && (
-            <output className="nudge-distance" data-testid="nudge-distance">
-              {t('nudge.distance')} <b>{travel} mm</b>
-            </output>
-          )}
-          <strong>{t('nudge.step')}</strong>
-          {[1, 10, 100].map((n) => (
-            <button
-              type="button"
-              key={n}
-              aria-pressed={step === n}
-              onClick={() => {
-                setStep(n);
-                rootRef.current?.focus({ preventScroll: true });
+      <div className="editor-bottom">
+        {canNudge && (
+          <div
+            className="nudge-step"
+            role="group"
+            data-testid="nudge-step"
+            aria-label={t('nudge.step')}
+            title={t('nudge.hint')}
+          >
+            {travel > 0 && (
+              <output className="nudge-distance" data-testid="nudge-distance">
+                {t('nudge.distance')} <b>{travel} mm</b>
+              </output>
+            )}
+            <strong>{t('nudge.step')}</strong>
+            {[1, 10, 100].map((n) => (
+              <button
+                type="button"
+                key={n}
+                aria-pressed={step === n}
+                onClick={() => {
+                  setStep(n);
+                  rootRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                {n} mm
+              </button>
+            ))}
+            <input
+              ref={exactInput}
+              className="nudge-exact"
+              type="text"
+              inputMode="numeric"
+              aria-label={t('nudge.exact')}
+              placeholder={t('nudge.placeholder')}
+              title={t('nudge.instructions')}
+              required
+              pattern="0*[1-9][0-9]{0,5}"
+              onBlur={(event) => {
+                event.currentTarget.value = '';
               }}
-            >
-              {n} mm
-            </button>
-          ))}
-          <input
-            ref={exactInput}
-            className="nudge-exact"
-            type="text"
-            inputMode="numeric"
-            aria-label={t('nudge.exact')}
-            placeholder={t('nudge.placeholder')}
-            title={t('nudge.instructions')}
-            required
-            pattern="0*[1-9][0-9]{0,5}"
-            onBlur={(event) => {
-              event.currentTarget.value = '';
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                rootRef.current?.focus({ preventScroll: true });
-              }
-            }}
-          />
-          <span className="nudge-help">{t('nudge.instructions')}</span>
-        </div>
-      )}
-      <div className="editor-status" data-testid="plan-stats">
-        {status}
-        {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
-        {snap && snap.kind !== 'none' && ` · ${t(`snap.${snap.kind}`)}`}
-        {commandError && !groupPreview && (
-          <span className="editor-error" role="alert">
-            {' · '}
-            {t('editor.commandRejected', { message: commandError })}
-          </span>
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  rootRef.current?.focus({ preventScroll: true });
+                }
+              }}
+            />
+            <span className="nudge-help">{t('nudge.instructions')}</span>
+          </div>
         )}
+        <div className="editor-status" data-testid="plan-stats">
+          {status}
+          {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
+          {snap && snap.kind !== 'none' && ` · ${t(`snap.${snap.kind}`)}`}
+          {commandError && !groupPreview && (
+            <span className="editor-error" role="alert">
+              {' · '}
+              {t('editor.commandRejected', { message: commandError })}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );

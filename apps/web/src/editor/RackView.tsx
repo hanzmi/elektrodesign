@@ -489,6 +489,7 @@ function PortTable(props: { rackDeviceId: Id }) {
           if (!l) return null;
           const sw = l.switchDeviceId ? p.rackDevices[l.switchDeviceId] : undefined;
           const c = cables.byKey.get(cableKey(l.deviceId, l.kind, l.port));
+          const findings = (c?.findings ?? []).filter((f) => f !== 'reservesMissing');
           return (
             <tr
               key={i}
@@ -537,14 +538,16 @@ function PortTable(props: { rackDeviceId: Id }) {
               )}
               <td>
                 {c?.lengthMm != null ? metres(c.lengthMm) : t('cable.status.noRoute')}
-                {c?.findings
-                  .filter((f) => f !== 'reservesMissing')
-                  .map((f) => (
-                    <span key={f} className="hint warn" title={t(`cable.finding.${f}`)}>
-                      {' '}
-                      ⚠
-                    </span>
-                  ))}
+                {findings.length > 0 && (
+                  <details className="rack-findings" data-testid="rack-port-findings">
+                    <summary>⚠ {t('rack.findings', { count: findings.length })}</summary>
+                    <ul>
+                      {findings.map((f) => (
+                        <li key={f}>{t(`cable.finding.${f}`)}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </td>
               <td>
                 {l.locked && <span className="meta">{t('rack.manual')} </span>}

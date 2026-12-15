@@ -1,6 +1,7 @@
 import type { Id, Point, Project } from '@ed/core';
 import { type FaceSpan, add, normalize, scale, sub, wallFaceDimensions } from '@ed/geometry';
 import { Group, Line, Text } from 'react-konva';
+import { type LabelBox, dimensionTextAt } from './label-layout';
 
 const COLORS = { interior: '#175cd3', exterior: '#344054' };
 
@@ -14,6 +15,8 @@ export function WallDimensions(props: {
   wallId: Id;
   isInside: (p: Point) => boolean;
   px: (n: number) => number;
+  /** Značky a popisky prvků, kterým se hodnota kóty vyhne. */
+  taken: LabelBox[];
   /** Kóty jde přepsat kliknutím na hodnotu (ne během tažení). */
   editable: boolean;
   onEdit: (span: FaceSpan, at: Point) => void;
@@ -34,11 +37,18 @@ export function WallDimensions(props: {
             const p2 = add(s.b, off);
             const u = normalize(sub(s.b, s.a));
             const tick = scale(add(u, side.normal), px(4));
-            const mid = scale(add(p1, p2), 0.5);
             let angle = (Math.atan2(u.y, u.x) * 180) / Math.PI;
             if (angle > 90 || angle <= -90) angle += 180;
             // text nad kótovací čarou, na straně odvrácené od stěny
-            const textAt = add(mid, scale(side.normal, px(9)));
+            const lift = scale(side.normal, px(9));
+            const value = String(Math.round(s.lengthMm));
+            const textAt = dimensionTextAt(
+              add(p1, lift),
+              add(p2, lift),
+              value,
+              px(12),
+              props.taken,
+            );
             return (
               <Group
                 key={`${side.side}-${i}`}
@@ -71,10 +81,14 @@ export function WallDimensions(props: {
                   offsetX={px(45)}
                   offsetY={px(7)}
                   align="center"
-                  text={String(Math.round(s.lengthMm))}
+                  text={value}
                   fontSize={px(12)}
                   fontStyle="bold"
                   fill={color}
+                  // bílý obrys: čitelné i přes čáru vodiče
+                  stroke="#fff"
+                  strokeWidth={px(3)}
+                  fillAfterStrokeEnabled
                   onMouseEnter={(e) => {
                     const st = e.target.getStage();
                     if (st) st.container().style.cursor = 'text';

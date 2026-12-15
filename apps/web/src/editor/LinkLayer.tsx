@@ -1,3 +1,4 @@
+import { labelRows } from './label-layout';
 import { type Id, type Point, type Project, isAssemblyBridge } from '@ed/core';
 import {
   type LinkStatus,
@@ -12,7 +13,7 @@ import { Circle, Group, Line, Text } from 'react-konva';
 import { shiftSegment } from '@ed/geometry';
 import { BendHandles } from './BendHandles';
 import type { LinkLayer as Layer } from '../store';
-import { type DeviceView, SYMBOL_MM, labelAnchor, symbolCenter } from './DeviceLayer';
+import { type DeviceView, SYMBOL_MM, symbolCenter } from './DeviceLayer';
 
 const POWER = '#e8710a';
 const CONTROL = '#0e9384';
@@ -287,7 +288,7 @@ export function LinkLayer(props: {
           const st = linkStatus(p, v.device.id);
           const c = symbolCenter(v);
           const label = props.labels.get(v.device.id);
-          const at = labelAnchor(v);
+          const rows = labelRows(v, px);
           return (
             <Group key={v.device.id} listening={false}>
               <Circle
@@ -301,12 +302,12 @@ export function LinkLayer(props: {
               />
               {props.showLabels && label && (
                 <Text
-                  x={v.pose.x + at.x - S * 2}
-                  y={v.pose.y + at.y + S * 0.3}
+                  x={v.pose.x + rows.x - S * 2}
+                  y={v.pose.y + rows.circuit.y}
                   width={S * 4}
                   align="center"
                   text={label}
-                  fontSize={Math.max(px(10), 80)}
+                  fontSize={rows.circuit.fontSize}
                   fontStyle="bold"
                   fill={hot.has(v.device.id) ? HIGHLIGHT : '#b54708'}
                   data-testid="circuit-label"
