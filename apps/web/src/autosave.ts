@@ -151,6 +151,14 @@ export async function listProjects() {
   return db.cards.orderBy('savedAt').reverse().toArray();
 }
 
+// Historie změn drží původní PDF v paměti pro krok zpět. Na disk ukládáme pouze používané faktury.
+function storedAssets({ project, assets }: DocumentData) {
+  const used = new Set(project.invoices?.map((i) => i.attachment?.assetId));
+  return Object.fromEntries(
+    Object.entries(assets).filter(([key]) => !key.startsWith('invoices/') || used.has(key)),
+  );
+}
+
 // Serializace zápisů i při doběhu automatického ukládání během přepnutí.
 let pending = Promise.resolve();
 export function saveDocument(
@@ -185,14 +193,14 @@ export function saveDocument(
           if (keepCurrent) {
             // I dvě kopie stejného .edc se musí dát upravovat samostatně.
             const key = crypto.randomUUID();
-            await db.documents.add(current, key);
+            await db.documents.add({ ...current, assets: storedAssets(current) }, key);
             await db.cards.add(projectCard(current.project, key, savedAt));
           }
         }
         await db.autosave.put({
           key: 'current',
           project: active.project,
-          assets: active.assets,
+          assets: storedAssets(active),
           savedAt,
         });
         await db.revisions.put(version, 'current');

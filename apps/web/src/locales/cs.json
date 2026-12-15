@@ -51,6 +51,18 @@
     "scope": "Bez středního pásu a výjimek. Neověřuje shodu s ed. 4."
   },
   "invoice": {
+    "allocationError": "Opravte rozdělení částky mezi položky rozpočtu.",
+    "read": "Načíst údaje z PDF",
+    "reading": "Čtu fakturu v prohlížeči. Rozpoznání skenu může chvíli trvat…",
+    "checkPdf": "Zkontrolujte údaje z PDF. Kliknutím na návrh přepíšete příslušné pole.",
+    "manual": "Automatické čtení nenašlo údaje. Klikněte na „Vybrat údaje z dokladu“ nebo je vyplňte ručně.",
+    "pdf": "Příloha PDF, JPG nebo PNG (do 10 MB)",
+    "privacy": "Fotka se uloží jako PDF. U skenů se čte první strana. Jedna příloha na fakturu. Výběrem jiného souboru původní nahradíte po uložení. Soubor projektu .edc obsahuje také přiložené faktury.",
+    "detach": "Odebrat přílohu",
+    "badPdf": "Doklad se nepodařilo načíst. Vyberte PDF, JPG nebo PNG.",
+    "large": "Vyberte doklad do 10 MB.",
+    "download": "Stáhnout PDF",
+    "missing": "Příloha v projektu chybí.",
     "plan": "Plán podle rozpočtu",
     "billed": "Fakturováno",
     "paid": "Zaplaceno",

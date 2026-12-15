@@ -1,3 +1,4 @@
+import { invoiceLayout } from '@ed/import';
 import { GlobalWorkerOptions, type RenderTask, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
@@ -22,7 +23,8 @@ export async function renderPdfPage(
   bytes: Uint8Array,
   pageNumber: number,
   maxSidePx = MAX_SIDE_PX,
-): Promise<RenderedPage> {
+  selectable = false,
+): Promise<RenderedPage & { count: number; boxes: PdfBox[] }> {
   const task = getDocument({ data: bytes.slice(), verbosity: 0 });
   try {
     const doc = await task.promise;
@@ -34,7 +36,29 @@ export async function renderPdfPage(
     canvas.width = Math.round(viewport.width);
     canvas.height = Math.round(viewport.height);
     await page.render({ canvas, viewport, background: '#ffffff' }).promise;
-    return { canvas, pxPerPt, widthPt: base.width, heightPt: base.height };
+    const boxes: PdfBox[] = [];
+    if (selectable) {
+      for (const item of (await page.getTextContent()).items) {
+        if (!('str' in item) || !item.str.trim()) continue;
+        const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+        const h = (item.height || 10) * pxPerPt;
+        boxes.push({
+          x: x!,
+          y: y! - h * 0.9,
+          w: item.width * pxPerPt,
+          h: h * 1.15,
+          text: item.str.trim(),
+        });
+      }
+    }
+    return {
+      canvas,
+      count: doc.numPages,
+      boxes,
+      pxPerPt,
+      widthPt: base.width,
+      heightPt: base.height,
+    };
   } finally {
     await task.destroy();
   }
@@ -87,4 +111,41 @@ export async function openPdfRegionRenderer(
       void task.destroy();
     },
   };
+}
+
+/** Text z hlavičky a konce faktury. PDF.js přebírá vlastnictví kopie bajtů. */
+export async function invoiceText(bytes: Uint8Array) {
+  const task = getDocument({ data: bytes.slice(), verbosity: 0 });
+  try {
+    const doc = await task.promise;
+    const lines: string[] = [];
+    for (const n of new Set([1, doc.numPages])) {
+      const page = await doc.getPage(n);
+      const content = await page.getTextContent();
+      lines.push(
+        invoiceLayout(
+          content.items.flatMap((item) =>
+            'str' in item
+              ? [
+                  {
+                    text: item.str,
+                    x: item.transform[4],
+                    y: -item.transform[5],
+                    width: item.width,
+                    height: item.height || 10,
+                  },
+                ]
+              : [],
+          ),
+        ),
+      );
+    }
+    return lines.join('\n');
+  } finally {
+    await task.destroy();
+  }
+}
+
+export interface PdfBox extends PdfRegion {
+  text: string;
 }

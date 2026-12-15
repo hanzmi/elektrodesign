@@ -366,8 +366,10 @@ export function App() {
   // podklady, na které projekt odkazuje (ostatní se do souboru neukládají)
   const usedAssets = () =>
     Object.fromEntries(
-      Object.values(project.floors)
-        .map((f) => f.underlay?.assetId)
+      [
+        ...Object.values(project.floors).map((f) => f.underlay?.assetId),
+        ...(project.invoices ?? []).map((i) => i.attachment?.assetId),
+      ]
         .filter((a): a is string => !!a && !!assets[a])
         .map((a) => [a, assets[a]!]),
     );

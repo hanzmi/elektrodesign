@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { newProject, drawTwoRooms, drawPolyline, selectMode, clickMm } from './helpers';
 test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', async ({ page }) => {
@@ -124,4 +125,208 @@ test('faktura s částečnou úhradou zůstane v projektu a lze ji doplatit', as
   await d.getByText('Označit za uhrazenou').click();
   await expect(d.locator('.invoice-summary > div').nth(3)).toContainText('0,00');
   await expect(d.locator('.invoice-summary > div').nth(2)).toContainText('1 234,50');
+});
+
+test('PDF faktury přežije obnovení i přenos .edc a lze jej odebrat', async ({ page }) => {
+  await newProject(page);
+  const show = async () => {
+    await page.getByRole('button', { name: 'Celkový soupis' }).click();
+    await page.getByRole('button', { name: 'Faktury', exact: true }).click();
+  };
+  const pdf = await page.pdf();
+  await show();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Test');
+  await d.getByLabel('Číslo faktury').fill('PDF-01');
+  await d.getByLabel('Částka (Kč)').fill('2800');
+  const file = d.getByLabel(/Příloha PDF/);
+  const input = { name: 'faktura.pdf', mimeType: 'application/pdf' };
+  await file.setInputFiles({ ...input, buffer: Buffer.from('chyba') });
+  await expect(d.getByRole('alert')).toBeVisible();
+  await file.setInputFiles({ ...input, buffer: pdf });
+  await expect(d.getByText('Odebrat přílohu')).toBeVisible();
+  await d.getByText('Uložit fakturu').click();
+  await d.getByText('Zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await show();
+  await expect(d.getByText('Stáhnout PDF')).toBeVisible();
+  await d.getByText('Označit za uhrazenou').click();
+  await d.getByText('Zavřít').click();
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Uložit .edc' }).click();
+  const buffer = await readFile((await (await saved).path())!);
+  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await expect(page.getByTestId('save-state')).not.toHaveText('Ukládám…');
+  await page
+    .getByTestId('open-input')
+    .setInputFiles({ name: 'doklady.edc', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await show();
+  const download = page.waitForEvent('download');
+  await d.getByText('Stáhnout PDF').click();
+  const result = await download;
+  expect(result.suggestedFilename()).toBe(input.name);
+  expect((await readFile((await result.path())!)).equals(pdf)).toBe(true);
+  await d.getByText('Upravit').click();
+  await d.getByText('Odebrat přílohu').click();
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.getByText('Stáhnout PDF')).toHaveCount(0);
+});
+
+test('PDF nabídne údaje, zachová ruční hodnotu a nevyplní úhradu', async ({ page }) => {
+  await page.setContent(
+    '<meta charset="utf-8"><p>Dodavatel: Elektro Test</p><p>Faktura č. FV-2026/01</p><p>Datum vystavení: 2. 4. 2026</p><p>Celkem k úhradě: 12 345,60 Kč</p>',
+  );
+  const buffer = await page.pdf();
+  await newProject(page);
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Faktury', exact: true }).click();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Moje firma');
+  await d
+    .getByLabel(/Příloha PDF/)
+    .setInputFiles({ name: 'doklad.pdf', mimeType: 'application/pdf', buffer });
+  await expect(d.getByLabel('Číslo faktury')).toHaveValue('FV-2026/01', { timeout: 15000 });
+  await expect(d.getByLabel('Datum vystavení')).toHaveValue('2026-04-02');
+  await expect(d.getByLabel('Částka (Kč)')).toHaveValue('12345,60');
+  await expect(d.getByLabel('Zaplaceno (Kč)')).toHaveValue('0');
+  await expect(d.getByLabel('Dodavatel')).toHaveValue('Moje firma');
+  await d.getByRole('button', { name: /Dodavatel · Elektro Test/ }).click();
+  await expect(d.getByLabel('Dodavatel')).toHaveValue('Elektro Test');
+  await d.getByText('Odebrat přílohu').click();
+  await expect(d.getByLabel('Číslo faktury')).toHaveValue('');
+});
+
+test('fotografie prodejky oddělí dodavatele a načte zaokrouhlenou úhradu', async ({ page }) => {
+  test.setTimeout(220000);
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1350;
+    canvas.height = 1880;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 1350, 1880);
+    ctx.fillStyle = 'black';
+    ctx.font = 'bold 34px Arial';
+    ctx.fillText('Prodejka za hotové - daňový doklad', 460, 130);
+    ctx.font = '24px Arial';
+    ctx.fillText('Dodavatel', 135, 188);
+    ctx.font = 'bold 24px Arial';
+    ctx.fillText('Test Elektro a.s.', 175, 223);
+    ctx.fillText('Prodejka za hotové:', 735, 225);
+    ctx.fillText('65012345', 1010, 225);
+    ctx.font = '24px Arial';
+    ctx.fillText('Datum vystavení:', 130, 570);
+    ctx.fillText('03.09.2025', 350, 570);
+    ctx.fillText('Celkem', 440, 1200);
+    ctx.fillText('5 188,48 Kč', 1100, 1200);
+    ctx.fillText('Zaokrouhlení', 440, 1230);
+    ctx.fillText('-0,48 Kč', 1100, 1230);
+    ctx.font = 'bold 30px Arial';
+    ctx.fillText('Celkem k úhradě:', 530, 1300);
+    ctx.fillText('5 188,00 Kč', 1010, 1300);
+    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1]!;
+  });
+  await newProject(page);
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Faktury', exact: true }).click();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel(/Příloha PDF/).setInputFiles({
+    name: 'prodejka.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(photo, 'base64'),
+  });
+  await expect(d.getByLabel(/Příloha PDF/)).toBeEnabled({ timeout: 115000 });
+  await expect(d.getByText('prodejka.pdf', { exact: false })).toBeVisible();
+  await expect(d.getByLabel('Číslo faktury')).toHaveValue('65012345');
+  await expect(d.getByLabel('Částka (Kč)')).toHaveValue('5188,00');
+  await expect(d.getByLabel('Dodavatel')).toHaveValue('Test Elektro a.s.');
+  await expect(d.getByLabel('Datum vystavení')).toHaveValue('2025-09-03');
+  const open = d.getByText('Vybrat údaje z dokladu');
+  const picker = page.getByRole('dialog', { name: 'Výběr údajů z dokladu' });
+  await open.click();
+  await picker.getByLabel('Dodavatel').fill('Neuložená změna');
+  await picker.getByText('Zrušit').click();
+  await expect(d.getByLabel('Dodavatel')).toHaveValue('Test Elektro a.s.');
+  await d.getByLabel('Částka (Kč)').fill('1');
+  await open.click();
+  await picker.getByLabel('Částka (Kč)').click();
+  const canvas = picker.locator('canvas');
+  await expect(canvas).toBeVisible({ timeout: 15000 });
+  await canvas.evaluate(
+    (el) => (el.parentElement!.parentElement!.scrollTop = el.clientHeight * 0.49),
+  );
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + (box.width * 990) / 1350, box.y + (box.height * 1265) / 1880);
+  await page.mouse.down();
+  await page.mouse.move(box.x + (box.width * 1220) / 1350, box.y + (box.height * 1312) / 1880, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect(picker.getByLabel('Částka (Kč)')).toHaveValue('5188,00', { timeout: 60000 });
+  await picker.getByText('Přenést do formuláře').click();
+  await expect(d.getByLabel('Částka (Kč)')).toHaveValue('5188,00');
+  await expect(d.getByLabel('Zaplaceno (Kč)')).toHaveValue('0');
+});
+test('rozdělení faktury na materiál a práci přežije obnovení', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setContent('<p>GEN-ZAS-1</p>');
+  const pdf = await page.pdf();
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.getByTestId('guide-rooms').click();
+  await page.getByTestId('room-design').click();
+  await page.getByTestId('room-apply').click();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const show = async () => {
+    await page.getByRole('button', { name: 'Celkový soupis' }).click();
+    await d.getByRole('button', { name: 'Faktury', exact: true }).click();
+  };
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  const price = d.getByRole('textbox').first();
+  await price.fill('100');
+  await price.press('Enter');
+  await d.getByRole('button', { name: 'Faktury', exact: true }).click();
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Test');
+  await d.getByLabel('Číslo faktury').fill('A5');
+  await d.getByLabel('Částka (Kč)').fill('500');
+  const select = d.getByLabel('Přidat položku rozpočtu');
+  await d
+    .getByLabel(/Příloha PDF/)
+    .setInputFiles({ name: 'kod.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await d.getByRole('button', { name: /GEN-ZAS-1/ }).click();
+  const part = d.getByLabel(/Přiřazená částka/).first();
+  await expect(part).toHaveValue('500,00');
+  await part.fill('501');
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.getByRole('alert')).toBeVisible();
+  await part.fill('250');
+  const labor = await select.locator('option[value^="work:"]').first().getAttribute('value');
+  await select.selectOption(labor!);
+  await expect(d.getByLabel(/Přiřazená částka/).last()).toHaveValue('250,00');
+  await d.getByText('Uložit fakturu').click();
+  await expect(d.locator('details.bill-split')).toContainText('Překročeno o 50,00');
+  await d.getByText('Zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await show();
+  await expect(d.locator('details.bill-split')).toContainText('Nepřiřazeno 0,00');
+  await expect(d.locator('details.bill-split')).toContainText('Překročeno o 50,00');
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Test');
+  await expect(d.getByText('Dříve u stejného dodavatele')).toBeVisible();
 });

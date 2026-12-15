@@ -52,3 +52,148 @@ dialog.budget .invoices td:last-child {
   white-space: normal;
   min-width: 170px;
 }
+.invoice-hints {
+  background: white;
+  border-left: 4px solid #16836d;
+  padding: 10px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+dialog.budget .invoice-hints button {
+  white-space: normal;
+  max-width: 100%;
+}
+dialog.invoice-picker {
+  width: min(1150px, 94vw);
+  height: 90vh;
+  max-height: 94vh;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  color: #183d54;
+}
+.invoice-picker[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.invoice-picker::backdrop {
+  background: #122b40a6;
+}
+.invoice-picker header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 18px;
+}
+.invoice-picker section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 275px;
+  min-height: 0;
+  flex: 1;
+  gap: 14px;
+}
+.pick-doc {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  text-align: center;
+}
+.pick-scroll {
+  overflow: auto;
+  flex: 1;
+  background: #dae5ec;
+  border: 1px solid #aebfcc;
+}
+.pick-scroll canvas {
+  width: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  vertical-align: top;
+}
+.pick-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  grid-column: 2;
+  padding: 6px;
+}
+.pick-side label {
+  display: block;
+  cursor: pointer;
+  border: 2px solid transparent;
+  padding: 6px;
+  border-radius: 6px;
+}
+.pick-side label.target {
+  background: #e2f2ff;
+  border-color: #096cb9;
+}
+.pick-side [role='status'] {
+  min-height: 52px;
+  color: #305874;
+}
+@media (max-width: 750px) {
+  .invoice-picker section {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .pick-side {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex-shrink: 0;
+  }
+  .pick-side b,
+  .pick-side [role='status'],
+  .pick-side button {
+    grid-column: 1/-1;
+  }
+  .pick-doc {
+    min-height: 50vh;
+  }
+}
+.bill-split {
+  border: 1px solid #c5dbea;
+  border-radius: 8px;
+  background: white;
+  padding: 12px;
+  margin: 6px 0 16px;
+}
+.bill-split summary {
+  cursor: pointer;
+}
+.bill-split select {
+  width: 100%;
+  min-height: 38px;
+  margin: 8px 0;
+}
+.bill-part {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: 1fr 132px auto;
+  margin: 6px 0;
+}
+.bill-split .warn {
+  color: #a13408;
+}
+.bill-split span {
+  overflow-wrap: anywhere;
+}
+dialog.budget .bill-split button {
+  white-space: normal;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .bill-part {
+    grid-template-columns: 1fr auto;
+  }
+  .bill-part span {
+    grid-column: 1/-1;
+  }
+}

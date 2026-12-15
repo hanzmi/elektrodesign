@@ -235,6 +235,14 @@ it('faktury kontrolují duplicitu, datum a přeplatek a podporují vrácení sma
     { supplier: ' STAVBA ' },
     { number: '2', paid: 15100 },
     { number: '3', date: '2026-02-31' },
+    { number: '4', allocations: [{ key: 'a', name: 'A', cents: 15100 }] },
+    {
+      number: '5',
+      allocations: [
+        { key: 'a', name: 'A', cents: 1 },
+        { key: 'a', name: 'A', cents: 1 },
+      ],
+    },
   ]) {
     expect(() => execute(added, saveInvoice({ ...bill, ...invalid }), user)).toThrow(CommandError);
   }

@@ -27,3 +27,4 @@ export * from './rooms/table';
 export * from './rooms/names';
 export * from './rooms/propose';
 export * from './raster/index';
+export * from './invoice';

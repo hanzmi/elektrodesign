@@ -77,5 +77,16 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
 }
 
 export default defineConfig({
+  // Tesseract skládá URL z adresáře a pevného názvu jazykového souboru.
+  build: {
+    rolldownOptions: {
+      output: {
+        assetFileNames: (asset) =>
+          asset.names.includes('ces.traineddata.gz')
+            ? 'assets/[hash]/[name][extname]'
+            : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
   plugins: [react(), fullReloadOnDomainChange(), bugReportApi()],
 });
