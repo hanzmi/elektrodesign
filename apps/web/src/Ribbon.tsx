@@ -264,8 +264,8 @@ function PlanGallery() {
 }
 
 /**
- * Podmenu Trasy na záložce Elektro: uložení trasy, Stoupačka a Navrhnout zapojení.
- * Zůstane vidět i se zapnutou Stoupačkou nebo otevřeným návrhem, aby šly vypnout.
+ * Podmenu Trasy na záložce Elektro: uložení trasy a Stoupačka.
+ * Zůstane vidět i se zapnutou Stoupačkou, aby šla vypnout.
  */
 function RouteGallery() {
   const { t } = useTranslation();
@@ -273,9 +273,7 @@ function RouteGallery() {
   const laying = useProjectStore((s) => s.settings.routeLaying);
   const updateSettings = useProjectStore((s) => s.updateSettings);
   const setTool = useProjectStore((s) => s.setTool);
-  const proposalOpen = useProjectStore((s) => s.proposalOpen);
-  const setProposalOpen = useProjectStore((s) => s.setProposalOpen);
-  if (tool !== 'route' && tool !== 'riser' && !proposalOpen) return null;
+  if (tool !== 'route' && tool !== 'riser') return null;
   return (
     <>
       <Divider vertical className="ribbon-sep" />
@@ -298,17 +296,53 @@ function RouteGallery() {
       <Divider vertical className="ribbon-sep" />
       <Group label={t('ribbon.routeMore')} toolbar>
         <ToolButton id="riser" />
-        <ToggleButton
-          appearance="subtle"
-          className="ribbon-btn"
-          icon={<SparkleRegular />}
-          checked={proposalOpen}
-          data-testid="proposal-open"
-          onClick={() => setProposalOpen(!proposalOpen)}
-        >
-          {t('proposal.open')}
-        </ToggleButton>
       </Group>
+    </>
+  );
+}
+
+/** Otevře nebo zavře návrh zapojení (z jiného pohledu nejdřív přejde na výkres). */
+function ProposalButton() {
+  const { t } = useTranslation();
+  const open = useProjectStore((s) => s.proposalOpen);
+  const setOpen = useProjectStore((s) => s.setProposalOpen);
+  return (
+    <ToggleButton
+      appearance="subtle"
+      className="ribbon-btn"
+      icon={<SparkleRegular />}
+      checked={open}
+      data-testid="proposal-open"
+      onClick={() => setOpen(!open)}
+    >
+      {t('proposal.open')}
+    </ToggleButton>
+  );
+}
+
+/** Kroky, které navazují na Topologii, KNX a Kabely: obojí pokračuje na výkresu. */
+function ViewActions(props: { view: MainView }) {
+  const { t } = useTranslation();
+  const setMainView = useProjectStore((s) => s.setMainView);
+  const setTool = useProjectStore((s) => s.setTool);
+  if (!['topology', 'knx', 'cables'].includes(props.view)) return null;
+  return (
+    <>
+      <Group label={t(`view.${props.view}`)}>
+        <ProposalButton />
+        {props.view !== 'topology' && (
+          <Big
+            icon={<ArrowRoutingRegular />}
+            label={t('guide.route')}
+            testId="view-draw-route"
+            onClick={() => {
+              setMainView('plan');
+              setTool('route');
+            }}
+          />
+        )}
+      </Group>
+      <Divider vertical className="ribbon-sep" />
     </>
   );
 }
@@ -451,7 +485,7 @@ const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
 
 export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () => void }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<RibbonTab>('home');
+  const [chosenTab, setTab] = useState<RibbonTab>('home');
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
   const tool = useProjectStore((s) => s.tool);
@@ -467,7 +501,11 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
   const setMainView = useProjectStore((s) => s.setMainView);
   // pohled Rozvaděč má vlastní ribbon jen s přístroji rozvaděče
 
-  const panelMode = useProjectStore((s) => s.mainView) === 'panel';
+  const mainView = useProjectStore((s) => s.mainView);
+  const panelMode = mainView === 'panel';
+  // kreslicí nástroje jen nad výkresem; jeho záložka se po návratu obnoví
+  const tab: RibbonTab =
+    mainView !== 'plan' && (chosenTab === 'plan' || chosenTab === 'electro') ? 'home' : chosenTab;
   const setTool = useProjectStore((s) => s.setTool);
 
   const select = useProjectStore((s) => s.select);
@@ -568,6 +606,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
         {panelMode && <PanelRibbon />}
         {!panelMode && tab === 'home' && (
           <>
+            <ViewActions view={mainView} />
             <Group label={t('ribbon.file')}>
               <Big
                 icon={<DocumentAddRegular />}
@@ -664,6 +703,10 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
             <Group label={t('ribbon.tools')} toolbar>
               <ToolButton id="device" />
               <ToolButton id="route" alsoOn={['riser']} />
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.design')}>
+              <ProposalButton />
             </Group>
             <RouteGallery />
           </>

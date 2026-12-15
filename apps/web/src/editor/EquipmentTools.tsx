@@ -20,7 +20,10 @@ export function EquipmentTools({
   menu,
   close,
   device,
+  clearance = 22,
 }: {
+  /** Kolik px pod body zabírá značka s popisky, aby je lišta nezakryla. */
+  clearance?: number;
   device?: { single: boolean; canRepeat: boolean; connected: boolean; run: (key: string) => void };
   points: Point[];
   width: number;
@@ -91,7 +94,7 @@ export function EquipmentTools({
   const w = menu ? 225 : commands.length * 35 + 10;
   const h = menu ? commands.length * 35 + 10 : 44;
   const x = menu?.x ?? (left + right - w) / 2;
-  const y = menu?.y ?? (top > 100 ? top - 96 : bottom + 28);
+  const y = menu?.y ?? (top > 100 ? top - 96 : bottom + clearance + 6);
   return (
     <div
       ref={ref}

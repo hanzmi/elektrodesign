@@ -337,13 +337,40 @@ body {
 .editor-bottom {
   position: absolute;
   left: 0.5rem;
-  right: 0.5rem;
+  /* vpravo dole je zoom */
+  right: 52px;
   bottom: 0.5rem;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
   pointer-events: none;
+}
+.zoom-tools {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 2px 6px #16355a1c;
+}
+.app .zoom-tools button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: 18px;
+  color: #344054;
+}
+.app .zoom-tools button:focus-visible {
+  outline-offset: -2px;
 }
 .editor-status {
   padding: 0.2rem 0.5rem;
@@ -2839,7 +2866,12 @@ button.linklike.ctl {
   }
 }
 @media (max-width: 720px) {
+  .zoom-tools {
+    flex-direction: row;
+    bottom: 58px;
+  }
   .editor-bottom {
+    right: 0.5rem;
     top: 0;
     justify-content: flex-end;
   }
@@ -2851,7 +2883,7 @@ button.linklike.ctl {
     max-width: calc(100% - 24px);
     pointer-events: none;
   }
-  .canvas:has(.welcome) :is(.editor-status, .cable-legend) {
+  .canvas:has(.welcome) :is(.editor-status, .cable-legend, .zoom-tools) {
     display: none;
   }
   .app .welcome {

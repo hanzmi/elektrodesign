@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode } from './helpers';
+import { clickMm, drawPolyline, newProject, pickItem, selectMode, openConnect } from './helpers';
 
 const popover = (page: Page) => page.getByTestId('connect-popover');
 const linkStatus = (page: Page) => page.getByTestId('link-status');
@@ -37,6 +37,9 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     // rozvaděč vznikl s prvkem; přidat chránič a jistič
     await clickMm(page, 3200, 50);
     await expect(page.getByTestId('panel-board')).toContainText('Rozvaděč RP');
+    // výběr okno Připojit k neotevře; otevřené pak přechází na další vybraný prvek
+    await expect(popover(page)).toHaveCount(0);
+    await page.getByTestId('device-toolbar').getByRole('button', { name: 'Připojit k' }).click();
     await expect(popover(page)).toContainText('Rozvaděč RP');
     await page.getByTestId('panel-add-rcd').click();
     await page.getByTestId('panel-add-breaker').click();
@@ -96,6 +99,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await page.keyboard.press('Control+z');
     await clickMm(page, 1500, 1500);
     await expect(linkStatus(page)).toHaveText('Nepřipojeno');
+    await openConnect(page);
     await expect(page.getByTestId('controlled-by')).toHaveCount(0);
 
     // přepínač vrstev a zavření okna
@@ -125,6 +129,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
 
     // zásuvka na LED kanál nejde (jiný druh kanálu)
     await clickMm(page, 600, 150);
+    await openConnect(page);
     await expect(
       page.getByTestId('connect-device').locator('option', { hasText: 'AK1' }),
     ).toBeDisabled();

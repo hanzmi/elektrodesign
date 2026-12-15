@@ -7,6 +7,7 @@ import {
   selectMode,
   toggleProposal,
   useTool,
+  openConnect,
 } from './helpers';
 
 const linkStatus = (page: Page) => page.getByTestId('link-status');
@@ -82,6 +83,7 @@ test.describe('návrh zapojení (M3b)', () => {
     await page.getByRole('tab', { name: 'Elektro', exact: true }).click();
     await clickMm(page, 1500, 1500);
     await expect(linkStatus(page)).toHaveText(/RP\/FA0\d\.1\.A/);
+    await openConnect(page);
     await expect(page.getByTestId('controlled-by')).toBeVisible();
 
     // rozvaděč: dva nové jističe s fázemi L1 a L2

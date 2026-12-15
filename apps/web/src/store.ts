@@ -316,7 +316,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       set({
         proposalOpen,
         proposal: null,
-        ...(proposalOpen ? { mainView: 'plan' as const, pick: null } : {}),
+        ...(proposalOpen ? { mainView: 'plan' as const, pick: null, connectFor: null } : {}),
       }),
     multi: [],
     toggleMulti: (id) =>
@@ -402,13 +402,14 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       }),
     setWallDrawing: (on) => set({ wallDrawing: on, ...(on ? { selection: null } : {}) }),
     select: (selection) =>
-      set({
+      set((s) => ({
         elevationTarget: null,
         selection,
         multi: [],
         pick: null,
-        connectFor: selection?.kind === 'device' ? selection.id : null,
-      }),
+        // okno „Připojit k“ otevírá uživatel; otevřené přejde na další vybraný prvek
+        connectFor: s.connectFor && selection?.kind === 'device' ? selection.id : null,
+      })),
     updateSettings: (s) => set((st) => ({ settings: { ...st.settings, ...s } })),
   };
 });

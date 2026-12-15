@@ -23,6 +23,8 @@ import { PanelProperties } from './PanelProperties';
 import { CableSection } from './CableSection';
 import { useAssemblyBridge } from './bridges';
 import { Panel } from './Panel';
+import { LinkStatus } from './ConnectPopover';
+import { useCircuitLabels } from './circuit-labels';
 
 /** Dosah hledání okna pro navázání prvku (mm). */
 const BIND_REACH_MM = 600;
@@ -32,6 +34,7 @@ export function DeviceProperties(props: { id: Id }) {
   const { t } = useTranslation();
   const { project, dispatch, select, setConnectFor } = useProjectStore();
   const { byCode } = useCatalog();
+  const labels = useCircuitLabels();
   const d = project.devices[props.id];
   if (!d) return null;
   const item = byCode.get(d.catalogCode);
@@ -76,6 +79,14 @@ export function DeviceProperties(props: { id: Id }) {
           ? [item.name, item.series ?? item.manufacturer].filter(Boolean).join(' · ')
           : t('device.unknownItem', { code: d.catalogCode })}
       </p>
+      {isPowered(item ?? null) && (
+        <LinkStatus deviceId={d.id} labels={labels} testId="link-status" />
+      )}
+      {item?.category !== 'panel' && (
+        <button data-testid="device-connect" onClick={() => setConnectFor(d.id)}>
+          {t('link.open')}
+        </button>
+      )}
       {item?.category === 'socket' && d.mounting === 'wall' && pl.kind === 'wall' && (
         <SocketRow key={d.id} source={d} />
       )}
@@ -114,11 +125,6 @@ export function DeviceProperties(props: { id: Id }) {
         </button>
       )}
       {item?.category === 'panel' && <PanelProperties deviceId={d.id} />}
-      {item?.category !== 'panel' && (
-        <button data-testid="device-connect" onClick={() => setConnectFor(d.id)}>
-          {t('link.open')}
-        </button>
-      )}
       {isPowered(item ?? null) && (
         <SelectField
           label={t('installMode.label')}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode } from './helpers';
+import { clickMm, drawPolyline, newProject, pickItem, selectMode, openConnect } from './helpers';
 
 test.describe('pohled Rozvaděč (M5a)', () => {
   test('rozložení, přesun přístroje, zpět a návrh skříně', async ({ page }) => {
@@ -128,6 +128,7 @@ test.describe('kontroly a nálezy (M5c)', () => {
     await clickMm(page, 3200, 50);
     await page.getByTestId('panel-add-breaker').click();
     await clickMm(page, 600, 150);
+    await openConnect(page);
     await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
     await page.getByTestId('connect-save').click();
 
@@ -184,6 +185,7 @@ test.describe('zapojení v čelním pohledu', () => {
     await page.getByTestId('panel-add-rcd').click();
     await page.getByTestId('panel-add-breaker').click();
     await clickMm(page, 600, 150);
+    await openConnect(page);
     await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
     await page.getByTestId('connect-save').click();
     await clickMm(page, 3200, 50);

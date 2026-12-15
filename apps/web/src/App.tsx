@@ -126,7 +126,7 @@ export function App() {
   const [picks, setPicks] = useState<Point[]>([]);
   const catalogInput = useRef<HTMLInputElement>(null);
   const openCatalog = () => {
-    if (mainView === 'cables') store.setMainView('plan');
+    if (mainView !== 'plan') store.setMainView('plan');
     catalogInput.current?.click();
   };
   const [floorSettings, setFloorSettings] = useState(false);
@@ -183,6 +183,9 @@ export function App() {
   useEffect(() => {
     if (ready && simple) useProjectStore.getState().requestFit();
   }, [ready, simple, session]);
+
+  // hlášení se týká pohledu, ve kterém vzniklo
+  useEffect(() => setMessage(null), [mainView]);
 
   const storageError = useCallback(
     (error: unknown) => {
@@ -608,7 +611,8 @@ export function App() {
           <aside
             className="sidebar right"
             aria-label={t('app.propertiesSidebar')}
-            hidden={mainView === 'cables' && !message}
+            // vlastnosti patří k výběru na výkresu; jinde jen hlášení
+            hidden={mainView !== 'plan' && !message}
           >
             <CatalogCsv key={session} inputRef={catalogInput} />
             {floorSettings && mainView === 'plan' && (
@@ -620,16 +624,17 @@ export function App() {
               />
             )}
             {!simple && mainView === 'plan' && <div ref={setLegendHost} />}
-            {proposalOpen && mainView === 'plan' ? (
-              <ProposalPanel />
-            ) : (
-              <>
-                {mainView === 'plan' && ready && <ProjectGuide simple={simple} />}
-                <ReviewPanel />
-                {mainView === 'plan' && <ToolOptions />}
-                <PropertiesPanel />
-              </>
-            )}
+            {mainView === 'plan' &&
+              (proposalOpen ? (
+                <ProposalPanel />
+              ) : (
+                <>
+                  {ready && <ProjectGuide simple={simple} />}
+                  <ReviewPanel />
+                  <ToolOptions />
+                  <PropertiesPanel />
+                </>
+              ))}
             {message && (
               <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind}>
                 {message.text}

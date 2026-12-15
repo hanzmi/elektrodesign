@@ -67,6 +67,34 @@ export function deviceCaption(
 const sortByLabel = <T extends { label: string }>(xs: T[]) =>
   [...xs].sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
 
+/** Kam je prvek připojený (okno „Připojit k“ i vlastnosti prvku), u rámečku s vysvětlením. */
+export function LinkStatus(props: { deviceId: Id; labels: Map<Id, string>; testId: string }) {
+  const { t } = useTranslation();
+  const p = useProjectStore((s) => s.project);
+  const { byCode } = useCatalog();
+  const id = props.deviceId;
+  const conn = connectionOfDevice(p, id);
+  const status = linkStatus(p, id);
+  const { terminal } = traceToPanel(p, id);
+  return (
+    <>
+      <p className={`link-status ${status}`} data-testid={props.testId}>
+        {status === 'connected' && terminal
+          ? t('link.status.connected', {
+              target: terminalLabel(p, terminal),
+              order: props.labels.get(id) ?? '',
+            })
+          : t(`link.status.${status}`)}
+      </p>
+      {conn && isAssemblyBridge(p, conn) && (
+        <p className="hint" data-testid={`${props.testId}-bridged`}>
+          {t('link.bridged', { lead: deviceCaption(p, bridgeLead(p, id), byCode, props.labels) })}
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
  * Plovoucí okno „Připojit k“ u vybraného prvku (vzor UniFi Design Center: Connect To):
  * kam prvek vede (rozvaděč → přístroj → vývod/kanál, nebo předchozí prvek obvodu),
@@ -132,7 +160,6 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
   const powered = isPowered(item);
   const controller = isController(item);
-  const status = linkStatus(p, d.id);
   const trace = traceToPanel(p, d.id);
   const panels = sortByLabel(Object.values(p.panels));
   const panelDevices = sortByLabel(
@@ -151,14 +178,6 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
       }),
     );
   };
-
-  const statusText =
-    status === 'connected' && trace.terminal
-      ? t('link.status.connected', {
-          target: terminalLabel(p, trace.terminal),
-          order: props.labels.get(d.id) ?? '',
-        })
-      : t(`link.status.${status}`);
 
   // ovládání: co prvek ovládá a odkud je ovládán
   const controls = Object.values(p.controlLinks).filter((l) => l.controllerId === d.id);
@@ -191,16 +210,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
       {powered && (
         <>
-          <p className={`link-status ${status}`} data-testid="link-status">
-            {statusText}
-          </p>
-          {conn && isAssemblyBridge(p, conn) && (
-            <p className="hint" data-testid="link-bridged">
-              {t('link.bridged', {
-                lead: deviceCaption(p, bridgeLead(p, d.id), byCode, props.labels),
-              })}
-            </p>
-          )}
+          <LinkStatus deviceId={d.id} labels={props.labels} testId="connect-status" />
           <div className="segmented" role="tablist">
             <button
               className={form.mode === 'panel' ? 'active' : ''}
