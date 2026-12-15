@@ -1801,6 +1801,9 @@
     "lowVoltage": "Slaboproud"
   },
   "rack": {
+    "findings_one": "{{count}} upozornění",
+    "findings_few": "{{count}} upozornění",
+    "findings_other": "{{count}} upozornění",
     "settings": "Slaboproud – nastavení",
     "assignment": {
       "title": "Přiřazení prvků k rackům",

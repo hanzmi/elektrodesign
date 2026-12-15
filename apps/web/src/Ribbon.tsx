@@ -133,11 +133,13 @@ function ToolButton(props: { id: Tool; alsoOn?: Tool[] }) {
   const { t } = useTranslation();
   const tool = useProjectStore((s) => s.tool);
   const setTool = useProjectStore((s) => s.setTool);
+  const key = TOOL_KEYS[props.id];
   const on = tool === props.id || (props.alsoOn?.includes(tool) ?? false);
   return (
     <Tooltip
-      content={`${t(`tool.${props.id}`)} (${TOOL_KEYS[props.id]})`}
+      content={key ? `${t(`tool.${props.id}`)} (${key})` : t(`tool.${props.id}`)}
       relationship="description"
+      positioning="below"
       withArrow
     >
       <ToggleButton
@@ -145,7 +147,7 @@ function ToolButton(props: { id: Tool; alsoOn?: Tool[] }) {
         className="ribbon-btn"
         icon={TOOL_ICONS[props.id] ?? null}
         checked={on}
-        aria-keyshortcuts={TOOL_KEYS[props.id] ?? ''}
+        {...(key ? { 'aria-keyshortcuts': key } : {})}
         onClick={() => setTool(on ? 'select' : props.id)}
       >
         {t(`tool.${props.id}`)}

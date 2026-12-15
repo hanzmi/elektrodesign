@@ -333,17 +333,25 @@ body {
   position: absolute;
   inset: 0;
 }
-.editor-status {
+/* spodní lišta výkresu: krok šipek nad stavovým řádkem, nikdy přes sebe */
+.editor-bottom {
   position: absolute;
   left: 0.5rem;
+  right: 0.5rem;
   bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+.editor-status {
   padding: 0.2rem 0.5rem;
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid #d9dde3;
   border-radius: 4px;
   font-size: 0.8rem;
-  /* vpravo dole je přepínač vrstev propojení */
-  max-width: calc(100% - 22rem);
+  max-width: 100%;
 }
 .panel {
   display: flex;
@@ -436,11 +444,12 @@ label.check {
   color: var(--colorNeutralForeground1);
   cursor: pointer;
 }
-.app button:not([class*='fui-']):hover:not(:disabled) {
+/* :where nezvyšuje specificitu; zapnuté tlačítko si i pod myší nechá své barvy */
+.app button:not([class*='fui-']):hover:not(:disabled):where(:not([aria-pressed='true'])) {
   background: var(--colorNeutralBackground1Hover);
   border-color: var(--colorNeutralStroke1Hover);
 }
-.app button:not([class*='fui-']):active:not(:disabled) {
+.app button:not([class*='fui-']):active:not(:disabled):where(:not([aria-pressed='true'])) {
   background: var(--colorNeutralBackground1Pressed);
 }
 .app button:not([class*='fui-']):disabled {
@@ -1330,6 +1339,17 @@ button.linklike.ctl {
 }
 .app .field {
   width: 100%;
+  min-width: 0;
+}
+/* dlouhá volba se ve výběru zkrátí, místo aby pole vytlačila z panelu */
+.app .field .fui-Select,
+.app .field .fui-Select__select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.app .sidebar .field {
+  grid-template-columns: minmax(0, 1fr);
 }
 .app .field label {
   font-weight: 600;
@@ -1477,7 +1497,7 @@ button.linklike.ctl {
   font-weight: 600;
   cursor: pointer;
 }
-.modal button:not([class*='fui-']):hover:not(:disabled) {
+.modal button:not([class*='fui-']):hover:not(:disabled):where(:not([aria-pressed='true'])) {
   background: var(--colorNeutralBackground1Hover);
 }
 .modal button:not([class*='fui-']):disabled {
@@ -1804,7 +1824,7 @@ button.linklike.ctl {
   font-weight: 600;
   color: var(--colorNeutralForeground2);
 }
-.app .ribbon-views button:hover {
+.app .ribbon-views button:hover:where(:not([aria-pressed='true'])) {
   background: var(--colorSubtleBackgroundHover);
 }
 .app .ribbon-views button[aria-pressed='true'] {
@@ -2811,7 +2831,6 @@ button.linklike.ctl {
     padding: 6px;
   }
   .editor-status {
-    max-width: 45%;
     font-size: 10px;
   }
   .app .cables-settings fieldset {
@@ -2820,7 +2839,12 @@ button.linklike.ctl {
   }
 }
 @media (max-width: 720px) {
+  .editor-bottom {
+    top: 0;
+    justify-content: flex-end;
+  }
   .app .editor-status {
+    position: absolute;
     top: 2px;
     bottom: auto;
     left: 2px;
@@ -3339,6 +3363,14 @@ button.linklike.ctl {
 .rack-view .knx-line-fields label {
   max-width: none;
 }
+.rack-findings summary {
+  color: #93370d;
+  cursor: pointer;
+}
+.rack-findings ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
 .rack-cable-type input {
   width: 11rem;
 }
@@ -3352,9 +3384,8 @@ button.linklike.ctl {
   background: #a4262c;
 }
 .nudge-step {
-  position: absolute;
-  bottom: 2.8rem;
-  left: 10px;
+  position: relative;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -3847,6 +3878,10 @@ dialog.buildings.setup {
 }
 .app .ribbon-head .findings-toggle:is(:hover, [aria-pressed='true']) {
   background: var(--tint);
+  color: var(--ink);
+}
+.app .ribbon-head .findings-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
 }
 .app .ribbon-body {
   scrollbar-width: thin;

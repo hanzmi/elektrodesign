@@ -3,6 +3,7 @@ import type { Assembly, Device, Id, Point, Project } from '@ed/core';
 import { type FrameSlot, type Pose, alongOf, resolveDevice, resolvePlacement } from '@ed/geometry';
 import type Konva from 'konva';
 import { Circle, Group, Rect, Text } from 'react-konva';
+import { labelRows } from './label-layout';
 import { CzechSymbol, isRecessed, symbolDepthMm, symbolOf } from './symbols';
 
 /** Velikost značky v mm (značky se kreslí v měřítku půdorysu). */
@@ -284,7 +285,7 @@ export function DeviceShape(props: {
         ? PENDING
         : INK;
   const S = SYMBOL_MM;
-  const labelAt = labelAnchor(props.view);
+  const rows = labelRows(props.view, props.px);
   const recessed = !centered && isRecessed(symbolOf(item));
   return (
     <Group
@@ -328,12 +329,12 @@ export function DeviceShape(props: {
       </Group>
       {props.showLabel && props.heightText && (
         <Text
-          x={labelAt.x - S * 1.5}
-          y={labelAt.y - S * 0.2}
+          x={rows.x - S * 1.5}
+          y={rows.height.y}
           width={S * 3}
           align="center"
           text={props.heightText}
-          fontSize={Math.max(props.px(11), 90)}
+          fontSize={rows.height.fontSize}
           fill={props.view.heightMm === null ? PENDING : '#475467'}
           listening={false}
         />
