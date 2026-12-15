@@ -1694,7 +1694,7 @@ button.linklike.ctl {
   flex-direction: column;
   gap: 2px;
 }
-.app .room-list button {
+.app :is(.room-list, .guide-room-list) button {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1707,11 +1707,11 @@ button.linklike.ctl {
   font-weight: 400;
   text-align: left;
 }
-.app .room-list button:hover:not(:disabled) {
+.app :is(.room-list, .guide-room-list) button:hover:not(:disabled) {
   background: var(--colorSubtleBackgroundHover);
   border-color: transparent;
 }
-.app .room-list button[aria-pressed='true'] {
+.app :is(.room-list, .guide-room-list) button[aria-pressed='true'] {
   background: var(--colorBrandBackground2);
   border-color: var(--colorBrandStroke2);
   color: var(--colorNeutralForeground1);
@@ -3717,15 +3717,15 @@ dialog.buildings.setup {
 .app[data-simple='true'] :is(.sidebar.right > .meta) {
   display: none;
 }
-.app .room-list {
+.app .guide-room-list {
   display: grid;
   gap: 8px;
   margin-bottom: 16px;
 }
-.room-list h3 {
+.guide-room-list h3 {
   margin: 4px 0;
 }
-.app .room-list button:not([class*='fui-']) {
+.app .guide-room-list button:not([class*='fui-']) {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -3736,12 +3736,37 @@ dialog.buildings.setup {
   color: #164e80;
   border-radius: 8px;
 }
-.room-list span {
+.guide-room-list span {
   overflow-wrap: anywhere;
 }
-.room-list strong {
+.guide-room-list strong {
   white-space: nowrap;
   font-size: 14px;
+}
+
+.app .room-list button:not([class*='fui-']) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) max-content;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 5px;
+}
+.app .room-list .room-main {
+  grid-column: 2;
+}
+.app .room-list .room-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app .room-list .room-area {
+  font-size: 13px;
+  font-weight: 600;
+}
+.app .room-list .room-no {
+  min-width: 0;
+  max-width: 45px;
+  overflow-wrap: anywhere;
 }
 .app .portal-height {
   display: flex;
@@ -3849,21 +3874,56 @@ dialog.buildings.setup {
   font-size: 12px;
   padding: 0;
 }
-.app .ribbon[data-tab='home'] .ribbon-btn {
-  flex-direction: row;
-  align-items: center;
-  text-align: left;
-  max-width: 172px;
-  min-height: 50px;
-  gap: 8px;
-  padding: 5px 10px;
-}
 .app .ribbon[data-tab='home'] .ribbon-btn .fui-Button__icon {
   flex-shrink: 0;
 }
 .app .ribbon[data-tab='home'] .ribbon-caption {
-  display: none;
+  font-weight: 600;
+  color: var(--muted);
 }
+.app .ribbon[data-tab='home'] .ribbon-btn {
+  flex-direction: column;
+  text-align: center;
+  gap: 3px;
+  padding: 3px 6px;
+  min-width: 85px;
+  max-width: 121px;
+  font-size: 13px;
+}
+.app .floor-tabs .floors {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.app .floor-tabs .floor-settings-toggle {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--ink);
+}
+.app .floor-settings-toggle[aria-expanded='true'] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.floor-options h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  margin: 0;
+}
+.sidebar .catalog-report {
+  padding: 8px 16px;
+  background: var(--soft);
+  max-height: 18vh;
+  overflow: auto;
+}
+.sidebar .catalog-report button {
+  float: right;
+}
+.sidebar .catalog-report p {
+  margin: 3px 0;
+}
+
 .app .ribbon-items {
   align-items: center;
 }

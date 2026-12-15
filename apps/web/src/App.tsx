@@ -47,7 +47,7 @@ import {
 } from './autosave';
 import { bomWorkbook } from './bom-export';
 import { useCatalog } from './catalog';
-import { CatalogPanel } from './editor/CatalogPanel';
+import { CatalogCsv, CatalogPanel } from './editor/CatalogPanel';
 import { ProjectGuide, Welcome, RoomList } from './editor/ProjectGuide';
 import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
@@ -124,6 +124,19 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [setAside, setSetAside] = useState<SetAsideProject | null>(null);
   const [picks, setPicks] = useState<Point[]>([]);
+  const catalogInput = useRef<HTMLInputElement>(null);
+  const openCatalog = () => {
+    if (mainView === 'cables') store.setMainView('plan');
+    catalogInput.current?.click();
+  };
+  const [floorSettings, setFloorSettings] = useState(false);
+  const toggleFloorSettings = () => {
+    if (floorSettings && (tool === 'align' || tool === 'calibrate')) {
+      setPicks([]);
+      setTool('select');
+    }
+    setFloorSettings(!floorSettings);
+  };
   const fileInput = useRef<HTMLInputElement>(null);
   const [legendHost, setLegendHost] = useState<HTMLDivElement | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
@@ -233,6 +246,7 @@ export function App() {
       lastSaved.current = doc;
       replace(doc.project, doc.assets);
       setSession((n) => n + 1);
+      setFloorSettings(false);
       setPicks([]);
       setSaveState('saved');
       setSaveError(null);
@@ -258,7 +272,7 @@ export function App() {
     setSetAside(null);
     setMessage({ kind: 'info', text: t('autosave.setAsideRestored') });
   };
-  useEffect(() => setPicks([]), [tool]);
+  useEffect(() => setPicks([]), [tool, store.floorId]);
 
   const routingOpts = useRoutingOptions();
   const run = (fn: () => void) => {
@@ -501,6 +515,7 @@ export function App() {
           simple={simple && mainView === 'plan'}
           wizard={() => launch()}
           file={{
+            onCatalog: openCatalog,
             onNew: () => void switchTo({ project: fresh(), assets: {} }),
             onOpen: () => fileInput.current?.click(),
             onSave: () =>
@@ -558,9 +573,8 @@ export function App() {
               ) : simple && tool !== 'device' ? (
                 <RoomList />
               ) : (
-                <CatalogPanel />
+                <CatalogPanel {...(simple ? { onImport: openCatalog } : {})} />
               )}
-              <FloorPanel picks={picks} clearPicks={() => setPicks([])} />
             </aside>
           )}
           <main className="main-area" id="project-workspace" tabIndex={-1}>
@@ -587,13 +601,24 @@ export function App() {
                 <Welcome wizard={() => launch()} onOpen={() => fileInput.current?.click()} />
               )}
             </div>
-            {mainView === 'plan' && <FloorTabs />}
+            {mainView === 'plan' && (
+              <FloorTabs expanded={floorSettings} toggle={toggleFloorSettings} />
+            )}
           </main>
           <aside
             className="sidebar right"
             aria-label={t('app.propertiesSidebar')}
             hidden={mainView === 'cables' && !message}
           >
+            <CatalogCsv key={session} inputRef={catalogInput} />
+            {floorSettings && mainView === 'plan' && (
+              <FloorPanel
+                key={store.floorId}
+                close={toggleFloorSettings}
+                picks={picks}
+                clearPicks={() => setPicks([])}
+              />
+            )}
             {!simple && mainView === 'plan' && <div ref={setLegendHost} />}
             {proposalOpen && mainView === 'plan' ? (
               <ProposalPanel />

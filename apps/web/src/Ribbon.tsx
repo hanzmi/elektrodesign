@@ -101,7 +101,7 @@ function Big(props: {
     </Button>
   );
   return props.hint ? (
-    <Tooltip content={props.hint} relationship="description" withArrow>
+    <Tooltip content={props.hint} relationship="description" positioning="below" withArrow>
       {b}
     </Tooltip>
   ) : (
@@ -166,7 +166,7 @@ function GalleryItem(props: {
   onClick: () => void;
 }) {
   return (
-    <Tooltip content={props.title} relationship="description" withArrow>
+    <Tooltip content={props.title} relationship="description" positioning="below" withArrow>
       <ToggleButton
         appearance="subtle"
         className="ribbon-btn ribbon-gallery-item"
@@ -195,6 +195,7 @@ function PlanGallery() {
   const updateSettings = useProjectStore((s) => s.updateSettings);
   const wallDrawing = useProjectStore((s) => s.wallDrawing);
   const setWallDrawing = useProjectStore((s) => s.setWallDrawing);
+  const placing = useProjectStore((s) => s.placementTool);
   if (tool === 'wall') {
     return (
       <>
@@ -246,8 +247,11 @@ function PlanGallery() {
               thumb={openingThumb(v)}
               label={t(`openingKindShort.${v}`)}
               title={t(`openingKind.${v}`)}
-              pressed={settings.openingKind === v}
-              onClick={() => updateSettings({ openingKind: v })}
+              pressed={placing === 'opening' && settings.openingKind === v}
+              onClick={() => {
+                updateSettings({ openingKind: v });
+                useProjectStore.setState({ placementTool: 'opening', selection: null });
+              }}
             />
           ))}
         </Group>
@@ -420,6 +424,7 @@ export interface FileActions {
   onNew: () => void;
   onOpen: () => void;
   onSave: () => void;
+  onCatalog: () => void;
   onBom: () => void;
   onSchemas: () => void;
   onPanelDocs: () => void;
@@ -459,10 +464,10 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
   // pohled Rozvaděč má vlastní ribbon jen s přístroji rozvaděče
-  const drawing = useProjectStore((s) => s.wallDrawing);
+
   const panelMode = useProjectStore((s) => s.mainView) === 'panel';
   const setTool = useProjectStore((s) => s.setTool);
-  const setDrawing = useProjectStore((s) => s.setWallDrawing);
+
   const select = useProjectStore((s) => s.select);
   if (props.simple)
     return (
@@ -473,13 +478,12 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
             <ToggleButton
               key={id}
               appearance="subtle"
-              checked={tool === id && (id !== 'wall' || drawing)}
+              checked={tool === id}
               className="ribbon-btn"
               icon={TOOL_ICONS[id] ?? <CursorRegular />}
               onClick={() => {
                 select(null);
                 setTool(id);
-                if (id === 'wall') setDrawing(true);
               }}
             >
               {id === 'device'
@@ -491,19 +495,6 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
                     : t('tool.' + id)}
             </ToggleButton>
           ))}
-          <ToggleButton
-            appearance="subtle"
-            className="ribbon-btn"
-            checked={tool === 'wall' && !drawing}
-            icon={<CursorRegular />}
-            onClick={() => {
-              select(null);
-              setTool('wall');
-              setDrawing(false);
-            }}
-          >
-            {t('elevation.edit')}
-          </ToggleButton>
           <Big
             icon={<DocumentPdfRegular />}
             label={t('setup.drawing')}
@@ -587,6 +578,34 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
                 onClick={props.file.onOpen}
               />
               <Big icon={<SaveRegular />} label={t('action.save')} onClick={props.file.onSave} />
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.importGroup')}>
+              <Big
+                icon={<DocumentArrowUpRegular />}
+                label={t('ribbon.import')}
+                hint={t('import.open')}
+                onClick={() => setImportOpen(true)}
+                disabled={!floorId}
+                testId="import-open"
+              />
+              <Big
+                icon={<DocumentArrowUpRegular />}
+                label={t('labelsImport.open')}
+                hint={t('labelsImport.hint')}
+                onClick={() => setLabelsOpen(true)}
+                disabled={!floorId}
+                testId="labels-import-open"
+              />
+              <Big
+                icon={<TableRegular />}
+                label={t('catalog.csv')}
+                onClick={props.file.onCatalog}
+                testId="import-catalog"
+              />
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.output')}>
               <Big
                 icon={<TableRegular />}
                 label={t('action.exportBom')}
@@ -614,17 +633,11 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
                 testId="export-floors"
               />
             </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.importGroup')}>
-              <Big
-                icon={<DocumentArrowUpRegular />}
-                label={t('ribbon.import')}
-                hint={t('import.open')}
-                onClick={() => setImportOpen(true)}
-                disabled={!floorId}
-                testId="import-open"
-              />
-            </Group>
+            {labelsOpen && (
+              <Suspense fallback={null}>
+                <LabelsImportDialog onClose={() => setLabelsOpen(false)} />
+              </Suspense>
+            )}
           </>
         )}
         {!panelMode && tab === 'plan' && (
@@ -637,17 +650,6 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
               <ToolButton id="protect" />
             </Group>
             <PlanGallery />
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.output')}>
-              <Big
-                icon={<DocumentPdfRegular />}
-                label={t('floorDrawing.open')}
-                hint={t('floorDrawing.openHint')}
-                onClick={() => setFloorDrawingOpen(true)}
-                disabled={!floorId}
-                testId="export-floor"
-              />
-            </Group>
           </>
         )}
         {floorDrawingOpen && (
@@ -662,22 +664,6 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
               <ToolButton id="route" alsoOn={['riser']} />
             </Group>
             <RouteGallery />
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.importGroup')}>
-              <Big
-                icon={<DocumentArrowUpRegular />}
-                label={t('labelsImport.open')}
-                hint={t('labelsImport.hint')}
-                onClick={() => setLabelsOpen(true)}
-                disabled={!floorId}
-                testId="labels-import-open"
-              />
-            </Group>
-            {labelsOpen && (
-              <Suspense fallback={null}>
-                <LabelsImportDialog onClose={() => setLabelsOpen(false)} />
-              </Suspense>
-            )}
           </>
         )}
         {!panelMode && tab === 'view' && (

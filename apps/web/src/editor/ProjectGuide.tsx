@@ -13,7 +13,6 @@ export function ProjectGuide({ simple }: { simple: boolean }) {
     selection,
     multi,
     setTool,
-    setWallDrawing,
     setProposalOpen,
     setMainView,
     setFindingsOpen,
@@ -29,7 +28,6 @@ export function ProjectGuide({ simple }: { simple: boolean }) {
   const draw = (next: Tool) => {
     select(null);
     setTool(next);
-    if (next === 'wall') setWallDrawing(true);
   };
   return (
     <>
@@ -169,7 +167,7 @@ export function RoomList() {
   );
   if (!rooms.length) return null;
   return (
-    <section className="room-list">
+    <section className="guide-room-list">
       <h3>{t('guide.rooms')}</h3>
       {rooms.map(({ id, polygon, areaM2 }, index) => (
         <button
