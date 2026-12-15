@@ -51,6 +51,10 @@
     "scope": "Bez středního pásu a výjimek. Neověřuje shodu s ed. 4."
   },
   "invoice": {
+    "read": "Načíst údaje z PDF",
+    "reading": "Čtu fakturu v prohlížeči…",
+    "checkPdf": "Zkontrolujte údaje z PDF. Kliknutím na návrh přepíšete příslušné pole.",
+    "manual": "Údaje se nepodařilo rozpoznat. Vyplňte je ručně. U skenů bez textu rozpoznávání nefunguje.",
     "pdf": "Příloha PDF (do 10 MB)",
     "privacy": "Jedna příloha na fakturu. Výběrem jiného PDF původní nahradíte po uložení. Soubor projektu .edc obsahuje také přiložené faktury.",
     "detach": "Odebrat přílohu",

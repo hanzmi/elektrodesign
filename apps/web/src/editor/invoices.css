@@ -52,3 +52,14 @@ dialog.budget .invoices td:last-child {
   white-space: normal;
   min-width: 170px;
 }
+.invoice-hints {
+  background: white;
+  border-left: 4px solid #16836d;
+  padding: 10px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+dialog.budget .invoice-hints button {
+  white-space: normal;
+  max-width: 100%;
+}

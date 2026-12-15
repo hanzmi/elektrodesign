@@ -1,3 +1,5 @@
+import { loadPdfTools } from '../import/pdf-lazy';
+import type { InvoiceHints } from '@ed/import';
 import { type Invoice, saveInvoice, deleteInvoice } from '@ed/core';
 import { downloadBytes } from '../file';
 import { useState, useRef } from 'react';
@@ -25,6 +27,42 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
   const [reading, setReading] = useState(false);
   const pending = useRef<Uint8Array | null>(null);
 
+  const form = useRef<HTMLFormElement>(null);
+  const [hints, setHints] = useState<InvoiceHints | null>(null);
+  const auto = useRef(new Map<string, string>());
+  const touched = useRef(new Set<string>());
+  function clearHints() {
+    for (const [name, value] of auto.current) {
+      const field = form.current?.elements.namedItem(name);
+      if (field instanceof HTMLInputElement && field.value === value && !touched.current.has(name))
+        field.value = field.defaultValue;
+    }
+    auto.current.clear();
+    setHints(null);
+  }
+  async function suggest(bytes: Uint8Array) {
+    setReading(true);
+    try {
+      const { invoiceText, invoiceHints } = await loadPdfTools();
+      const found = invoiceHints(await invoiceText(bytes));
+      for (const [name, value] of Object.entries(found)) {
+        const field = form.current?.elements.namedItem(name);
+        if (
+          !(field instanceof HTMLInputElement) ||
+          touched.current.has(name) ||
+          (field.value && (name !== 'date' || editing !== 'new'))
+        )
+          continue;
+        field.value = value;
+        auto.current.set(name, value);
+      }
+      setHints(found);
+    } catch {
+      setHints({});
+    } finally {
+      setReading(false);
+    }
+  }
   const current = editing === 'new' ? null : editing;
   const billed = invoices.reduce((s, v) => s + v.amount, 0);
   const paid = invoices.reduce((s, v) => s + v.paid, 0);
@@ -32,6 +70,9 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
   function open(item: typeof editing) {
     pending.current = null;
     setAttachment(item && item !== 'new' ? item.attachment : undefined);
+    touched.current.clear();
+    auto.current.clear();
+    setHints(null);
     edit(item);
     setError('');
   }
@@ -61,6 +102,10 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
         </button>
       ) : (
         <form
+          ref={form}
+          onInput={(e) => {
+            if (e.target instanceof HTMLInputElement) touched.current.add(e.target.name);
+          }}
           key={current?.id ?? 'new'}
           onSubmit={(e) => {
             e.preventDefault();
@@ -110,39 +155,6 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
             open(null);
           }}
         >
-          <label>
-            {t('invoice.supplier')}
-            <input name="supplier" maxLength={150} required defaultValue={current?.supplier} />
-          </label>
-          <label>
-            {t('invoice.number')}
-            <input name="number" maxLength={80} required defaultValue={current?.number} />
-          </label>
-          <label>
-            {t('invoice.date')}
-            <input
-              type="date"
-              name="date"
-              max="9999-12-31"
-              required
-              defaultValue={current?.date ?? new Date().toLocaleDateString('sv-SE')}
-            />
-          </label>
-          {(['amount', 'paid'] as const).map((key) => (
-            <label key={key}>
-              {t('invoice.' + key)} (Kč)
-              <input
-                name={key}
-                required={key === 'amount'}
-                inputMode="decimal"
-                onKeyDown={keyPadInput}
-                onFocus={(e) => e.currentTarget.select()}
-                defaultValue={
-                  current ? String(current[key] / 100).replace('.', ',') : key === 'paid' ? '0' : ''
-                }
-              />
-            </label>
-          ))}
           <div className="invoice-file">
             <label>
               {t('invoice.pdf')}
@@ -174,11 +186,13 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                       setError('badPdf');
                       return;
                     }
+                    clearHints();
                     pending.current = bytes;
                     setAttachment({
                       name: file.name,
                       assetId: 'invoices/' + crypto.randomUUID() + '.pdf',
                     });
+                    await suggest(bytes);
                   } catch {
                     setError('badPdf');
                   } finally {
@@ -195,6 +209,7 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                   disabled={reading}
                   onClick={() => {
                     pending.current = null;
+                    clearHints();
                     setAttachment(undefined);
                     setError('');
                   }}
@@ -203,8 +218,80 @@ export function Invoices({ plan, partial }: { plan: number; partial: boolean }) 
                 </button>
               </p>
             )}
+            {attachment && !reading && !hints && assets[attachment.assetId] && (
+              <button type="button" onClick={() => void suggest(assets[attachment.assetId]!)}>
+                {t('invoice.read')}
+              </button>
+            )}
+            {reading && <p role="status">{t('invoice.reading')}</p>}
+            {hints && !reading && (
+              <div className="invoice-hints" role="status">
+                {Object.keys(hints).length ? (
+                  <>
+                    <strong>{t('invoice.checkPdf')}</strong>
+                    <div>
+                      {Object.entries(hints).map(([name, value]) => (
+                        <button
+                          type="button"
+                          key={name}
+                          onClick={() => {
+                            const field = form.current?.elements.namedItem(name);
+                            if (field instanceof HTMLInputElement) {
+                              field.value = value;
+                              touched.current.add(name);
+                              field.focus();
+                            }
+                          }}
+                        >
+                          {t('invoice.' + name)} ·{' '}
+                          {name === 'date' ? value.split('-').reverse().join('.') : value}
+                          {name === 'amount' ? ' Kč' : ''}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  t('invoice.manual')
+                )}
+              </div>
+            )}
             <small>{t('invoice.privacy')}</small>
           </div>
+          <label>
+            {t('invoice.supplier')}
+            <input name="supplier" maxLength={150} required defaultValue={current?.supplier} />
+          </label>
+          <label>
+            {t('invoice.number')}
+            <input name="number" maxLength={80} required defaultValue={current?.number} />
+          </label>
+          <label>
+            {t('invoice.date')}
+            <input
+              type="date"
+              name="date"
+              max="9999-12-31"
+              required
+              defaultValue={current?.date ?? new Date().toLocaleDateString('sv-SE')}
+            />
+          </label>
+          {(['amount', 'paid'] as const).map((key) => (
+            <label key={key}>
+              {t('invoice.' + key)} (Kč)
+              <input
+                name={key}
+                required={key === 'amount'}
+                inputMode="decimal"
+                onKeyDown={(e) => {
+                  if (keyPadInput(e) !== undefined) touched.current.add(key);
+                }}
+                onFocus={(e) => e.currentTarget.select()}
+                defaultValue={
+                  current ? String(current[key] / 100).replace('.', ',') : key === 'paid' ? '0' : ''
+                }
+              />
+            </label>
+          ))}
           {error && <strong role="alert">{t('invoice.' + error)}</strong>}
           <div>
             <button className="add-invoice" type="submit" disabled={reading}>

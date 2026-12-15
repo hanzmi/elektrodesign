@@ -88,3 +88,40 @@ export async function openPdfRegionRenderer(
     },
   };
 }
+
+/** Text z hlavičky a konce faktury. PDF.js přebírá vlastnictví kopie bajtů. */
+export async function invoiceText(bytes: Uint8Array) {
+  const task = getDocument({ data: bytes.slice(), verbosity: 0 });
+  try {
+    const doc = await task.promise;
+    const lines: string[] = [];
+    for (const n of new Set([1, doc.numPages])) {
+      const page = await doc.getPage(n);
+      const content = await page.getTextContent();
+      let line = '',
+        y = 0,
+        x = 0;
+      for (const item of content.items) {
+        if (!('str' in item)) continue;
+        const top = item.transform[5],
+          left = item.transform[4];
+        if (line && (Math.abs(y - top) > 3 || left - x > 80)) {
+          lines.push(line);
+          line = '';
+        }
+        if (line && left - x > 1) line += ' ';
+        line += item.str;
+        x = left + item.width;
+        y = top;
+        if (item.hasEOL) {
+          lines.push(line);
+          line = '';
+        }
+      }
+      if (line) lines.push(line);
+    }
+    return lines.join('\n');
+  } finally {
+    await task.destroy();
+  }
+}

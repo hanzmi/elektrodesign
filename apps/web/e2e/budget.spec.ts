@@ -174,3 +174,28 @@ test('PDF faktury přežije obnovení i přenos .edc a lze jej odebrat', async (
   await d.getByText('Uložit fakturu').click();
   await expect(d.getByText('Stáhnout PDF')).toHaveCount(0);
 });
+
+test('PDF nabídne údaje, zachová ruční hodnotu a nevyplní úhradu', async ({ page }) => {
+  await page.setContent(
+    '<meta charset="utf-8"><p>Dodavatel: Elektro Test</p><p>Faktura č. FV-2026/01</p><p>Datum vystavení: 2. 4. 2026</p><p>Celkem k úhradě: 12 345,60 Kč</p>',
+  );
+  const buffer = await page.pdf();
+  await newProject(page);
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Faktury', exact: true }).click();
+  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await d.getByText('Přidat fakturu').click();
+  await d.getByLabel('Dodavatel').fill('Moje firma');
+  await d
+    .getByLabel(/Příloha PDF/)
+    .setInputFiles({ name: 'doklad.pdf', mimeType: 'application/pdf', buffer });
+  await expect(d.getByLabel('Číslo faktury')).toHaveValue('FV-2026/01', { timeout: 15000 });
+  await expect(d.getByLabel('Datum vystavení')).toHaveValue('2026-04-02');
+  await expect(d.getByLabel('Částka (Kč)')).toHaveValue('12345,60');
+  await expect(d.getByLabel('Zaplaceno (Kč)')).toHaveValue('0');
+  await expect(d.getByLabel('Dodavatel')).toHaveValue('Moje firma');
+  await d.getByRole('button', { name: /Dodavatel · Elektro Test/ }).click();
+  await expect(d.getByLabel('Dodavatel')).toHaveValue('Elektro Test');
+  await d.getByText('Odebrat přílohu').click();
+  await expect(d.getByLabel('Číslo faktury')).toHaveValue('');
+});
