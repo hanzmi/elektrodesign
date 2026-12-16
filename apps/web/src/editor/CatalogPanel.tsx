@@ -1,8 +1,15 @@
 import { disciplineOf } from '@ed/lowvoltage';
-import { CATALOG_CATEGORIES, type CatalogItem, importCatalogCsv } from '@ed/catalog';
+import { type CatalogCategory, type CatalogItem, importCatalogCsv } from '@ed/catalog';
 import { proposeBlinds, saveCatalogItems } from '@ed/geometry';
-import { Field, Input, Select } from '@fluentui/react-components';
-import { SearchRegular } from '@fluentui/react-icons';
+import { Input } from '@fluentui/react-components';
+import {
+  ChevronDownRegular,
+  ChevronRightRegular,
+  HistoryRegular,
+  SearchRegular,
+  StarFilled,
+  StarRegular,
+} from '@fluentui/react-icons';
 import { type ChangeEvent, useMemo, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveCatalogLibrary } from '../autosave';
@@ -18,6 +25,32 @@ const EMPTY_DRAG_IMAGE = (() => {
   return img;
 })();
 
+/** Skupiny katalogu v pořadí, v jakém se dům navrhuje. */
+type CatalogSystem = 'power' | 'knx' | 'lowVoltage';
+const GROUPS: { id: string; system: CatalogSystem; categories: CatalogCategory[] }[] = [
+  { id: 'sockets', system: 'power', categories: ['socket', 'socket400'] },
+  { id: 'switches', system: 'power', categories: ['switch'] },
+  { id: 'lights', system: 'power', categories: ['luminaire'] },
+  { id: 'appliances', system: 'power', categories: ['fixedOutlet'] },
+  { id: 'blinds', system: 'power', categories: ['blind', 'windowContact'] },
+  { id: 'panels', system: 'power', categories: ['panel'] },
+  { id: 'other', system: 'power', categories: ['other'] },
+  { id: 'knxControls', system: 'knx', categories: ['knxPushbutton'] },
+  { id: 'knxSensors', system: 'knx', categories: ['knxSensor'] },
+  { id: 'knxModules', system: 'knx', categories: ['knxModule'] },
+  {
+    id: 'data',
+    system: 'lowVoltage',
+    categories: ['dataOutlet', 'tvOutlet', 'wifiAp', 'camera', 'rack'],
+  },
+  {
+    id: 'security',
+    system: 'lowVoltage',
+    categories: ['ezsDetector', 'ezsContact', 'ezsKeypad', 'ezsSiren'],
+  },
+];
+type CatalogFilter = 'all' | CatalogSystem | 'star' | 'recent';
+
 /** Kolik chyb importu CSV ukázat (zbytek jen počtem). */
 const MAX_ERRORS_SHOWN = 5;
 
@@ -28,15 +61,15 @@ function normalize(text: string) {
     .replace(/\p{M}/gu, '')
     .replace(/(\d)\s+v\b/g, '$1v');
 }
-function useCodes(key: string) {
+function useCodes(key: string, initial: string[] = []) {
   const [codes, setCodes] = useState<string[]>(() => {
     try {
-      const data: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+      const data: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
       if (Array.isArray(data)) return data.filter((v): v is string => typeof v === 'string');
     } catch {
       /* Úložiště nemusí být dostupné. */
     }
-    return [];
+    return initial;
   });
   return [
     codes,
@@ -51,7 +84,7 @@ function useCodes(key: string) {
   ] as const;
 }
 /**
- * Panel katalogu (M2): kategorie, hledání, výběr položky pro nástroj Prvek nebo přetažení do
+ * Panel katalogu (M2): skupiny, filtr soustavy, hledání, výběr položky pro nástroj Prvek nebo přetažení do
  * půdorysu, import vlastních položek z CSV a návrh žaluzií z kódů oken.
  */
 export function CatalogPanel({ onImport }: { onImport?: () => void }) {
@@ -61,7 +94,8 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
     useProjectStore();
   const [favorites, saveFavorites] = useCodes('ed.catalog.favorites');
   const [recent, saveRecent] = useCodes('ed.catalog.recent');
-  const [category, setCategory] = useState<string>('');
+  const [openGroups, saveOpenGroups] = useCodes('ed.catalog.groups', ['sockets', 'data']);
+  const [filter, setFilter] = useState<CatalogFilter>('all');
   const [query, setQuery] = useState('');
   const [noBlinds, setNoBlinds] = useState(false);
   const own = useMemo(
@@ -74,10 +108,8 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
     const filtered = catalog.items.filter(
       (i) =>
         (settings.discipline === 'all' || disciplineOf(i.category) === settings.discipline) &&
-        (category === '' ||
-          i.category === category ||
-          (category === 'star' && favorites.includes(i.code)) ||
-          (category === 'recent' && recent.includes(i.code))) &&
+        (filter !== 'star' || favorites.includes(i.code)) &&
+        (filter !== 'recent' || recent.includes(i.code)) &&
         terms.every((term) =>
           normalize(
             [
@@ -91,10 +123,24 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
           ).includes(term),
         ),
     );
-    return category === 'recent'
-      ? filtered.sort((a, b) => recent.indexOf(a.code) - recent.indexOf(b.code))
-      : filtered;
-  }, [catalog, category, query, favorites, recent, t, settings.discipline]);
+    return filtered;
+  }, [catalog, filter, query, favorites, recent, t, settings.discipline]);
+  // hledání a užší výběr ukážou nálezy rovnou, jinak platí rozbalení skupin
+  const narrowed = query.trim() !== '' || filter === 'star' || filter === 'recent';
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    items: items.filter((i) => g.categories.includes(i.category)),
+  })).filter(
+    (g) =>
+      g.items.length > 0 &&
+      (filter === 'all' || filter === 'star' || filter === 'recent' || filter === g.system),
+  );
+  const systems = (['power', 'knx', 'lowVoltage'] as const).filter(
+    (s) =>
+      settings.discipline === 'all' ||
+      (s === 'lowVoltage') === (settings.discipline === 'lowVoltage'),
+  );
+  const toggleFilter = (f: CatalogFilter) => setFilter(filter === f ? 'all' : f);
 
   const pick = (item: CatalogItem) => {
     saveRecent([item.code, ...recent.filter((c) => c !== item.code)].slice(0, 12));
@@ -128,104 +174,113 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
 
   return (
     <Panel title={t('catalog.title')} className="catalog-panel" testId="catalog-panel">
-      <Field label={t('catalog.search')} size="small" className="field">
-        <Input
-          size="small"
-          type="search"
-          contentBefore={<SearchRegular />}
-          value={query}
-          data-testid="catalog-search"
-          onChange={(_, d) => setQuery(d.value)}
-        />
-      </Field>
-      <Select
-        size="small"
-        className="field"
-        aria-label={t('catalog.allCategories')}
-        value={category}
-        onChange={(_, d) => setCategory(d.value)}
-      >
-        <option value="">{t('catalog.allCategories')}</option>
-        <option value="star">
-          ★ {t('guide.star')} ({favorites.length})
-        </option>
-        <option value="recent">{t('guide.recent')}</option>
-        {(['electrical', 'lowVoltage'] as const)
-          .filter((d) => settings.discipline === 'all' || settings.discipline === d)
-          .map((d) => (
-            <optgroup key={d} label={t(`discipline.${d}`)}>
-              {CATALOG_CATEGORIES.filter((c) => disciplineOf(c) === d).map((c) => (
-                <option key={c} value={c}>
-                  {t(`catalog.category.${c}`)}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-      </Select>
-      <ul className="catalog-list">
-        {items.map((i) => (
-          <li key={i.code}>
-            <button
-              data-testid="catalog-item"
-              data-code={i.code}
-              aria-pressed={placementTool === 'device' && settings.deviceCode === i.code}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData(DEVICE_DRAG_TYPE, i.code);
-                e.dataTransfer.effectAllowed = 'copy';
-                catalogDrag.code = i.code;
-                // prohlížeč netáhne žádný obrázek – v půdorysu je vidět skutečná značka prvku
-                e.dataTransfer.setDragImage(EMPTY_DRAG_IMAGE, 0, 0);
-              }}
-              onDragEnd={() => {
-                catalogDrag.code = null;
-              }}
-              onClick={() => pick(i)}
-              title={[i.manufacturer, i.series, i.orderCode].filter(Boolean).join(' · ')}
-            >
-              <span className="catalog-icon" aria-hidden>
-                <CatalogSymbol item={i} />
-              </span>
-              <span className="catalog-name">{i.name}</span>
-              <span className="catalog-meta">
-                {[i.series ?? i.manufacturer, t(`catalog.mounting.${i.mounting}`)]
-                  .filter(Boolean)
-                  .concat(own.has(i.code) ? [t('catalog.own')] : [])
-                  .join(' · ')}
-              </span>
-            </button>
+      <div className="catalog-tools">
+        <div className="catalog-searchbar">
+          <Input
+            size="small"
+            type="search"
+            contentBefore={<SearchRegular />}
+            value={query}
+            placeholder={t('catalog.searchHint')}
+            aria-label={t('catalog.search')}
+            data-testid="catalog-search"
+            onChange={(_, d) => setQuery(d.value)}
+          />
+          <button
+            type="button"
+            className="catalog-tool"
+            data-testid="catalog-filter-star"
+            aria-pressed={filter === 'star'}
+            aria-label={t('guide.star')}
+            title={`${t('guide.star')} (${favorites.length})`}
+            onClick={() => toggleFilter('star')}
+          >
+            {filter === 'star' ? <StarFilled /> : <StarRegular />}
+          </button>
+          <button
+            type="button"
+            className="catalog-tool"
+            data-testid="catalog-filter-recent"
+            aria-pressed={filter === 'recent'}
+            aria-label={t('guide.recent')}
+            title={t('guide.recent')}
+            onClick={() => toggleFilter('recent')}
+          >
+            <HistoryRegular />
+          </button>
+        </div>
+        {systems.length > 1 && (
+          <div className="catalog-systems" role="group" aria-label={t('catalog.systems')}>
+            {(['all', ...systems] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                data-testid={`catalog-filter-${f}`}
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+              >
+                {t(`catalog.system.${f}`)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {groups.map((g) => {
+        const open = narrowed || openGroups.includes(g.id);
+        return (
+          <section key={g.id} className="catalog-group">
             <button
               type="button"
-              className="catalog-star"
-              aria-label={t('guide.favorite', { name: i.name })}
-              aria-pressed={favorites.includes(i.code)}
+              className="catalog-group-head"
+              data-testid={`catalog-group-${g.id}`}
+              aria-expanded={open}
+              disabled={narrowed}
               onClick={() =>
-                saveFavorites(
-                  favorites.includes(i.code)
-                    ? favorites.filter((c) => c !== i.code)
-                    : [...favorites, i.code],
-                )
+                saveOpenGroups(open ? openGroups.filter((x) => x !== g.id) : [...openGroups, g.id])
               }
             >
-              {favorites.includes(i.code) ? '★' : '☆'}
+              {open ? <ChevronDownRegular aria-hidden /> : <ChevronRightRegular aria-hidden />}
+              <span>{t(`catalog.group.${g.id}`)}</span>
+              <span className="catalog-count">{g.items.length}</span>
             </button>
-          </li>
-        ))}
-        {items.length === 0 && (
-          <li className="hint">
-            {t('catalog.empty')}{' '}
-            <button
-              className="linklike"
-              onClick={() => {
-                setCategory('');
-                setQuery('');
-              }}
-            >
-              {t('guide.reset')}
-            </button>
-          </li>
-        )}
-      </ul>
+            {open && (
+              <ul className="catalog-list">
+                {g.items.map((i) => (
+                  <CatalogRow
+                    key={i.code}
+                    item={i}
+                    own={own.has(i.code)}
+                    active={placementTool === 'device' && settings.deviceCode === i.code}
+                    favorite={favorites.includes(i.code)}
+                    onPick={() => pick(i)}
+                    onFavorite={() =>
+                      saveFavorites(
+                        favorites.includes(i.code)
+                          ? favorites.filter((c) => c !== i.code)
+                          : [...favorites, i.code],
+                      )
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+      {groups.length === 0 && (
+        <p className="hint">
+          {t('catalog.empty')}{' '}
+          <button
+            className="linklike"
+            onClick={() => {
+              setFilter('all');
+              setQuery('');
+            }}
+          >
+            {t('guide.reset')}
+          </button>
+        </p>
+      )}
       <div className="row">
         {onImport && <button onClick={onImport}>{t('catalog.importCsv')}</button>}
         <button data-testid="propose-blinds" disabled={!floorId} onClick={blinds}>
@@ -238,6 +293,67 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
         </p>
       )}
     </Panel>
+  );
+}
+
+/** Řádek katalogu: značka z výkresu, název a výchozí kabel; klik vybere, tažení vloží. */
+function CatalogRow(props: {
+  item: CatalogItem;
+  own: boolean;
+  active: boolean;
+  favorite: boolean;
+  onPick: () => void;
+  onFavorite: () => void;
+}) {
+  const { t } = useTranslation();
+  const { item: i } = props;
+  const meta = [
+    i.series ?? i.manufacturer,
+    i.mounting === 'wall' ? null : t(`catalog.mounting.${i.mounting}`),
+    i.defaultCable,
+    i.electrical?.ownCircuit ? t('catalog.ownCircuit') : null,
+    props.own ? t('catalog.own') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <li>
+      <button
+        data-testid="catalog-item"
+        data-code={i.code}
+        aria-pressed={props.active}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData(DEVICE_DRAG_TYPE, i.code);
+          e.dataTransfer.effectAllowed = 'copy';
+          catalogDrag.code = i.code;
+          // prohlížeč netáhne žádný obrázek – v půdorysu je vidět skutečná značka prvku
+          e.dataTransfer.setDragImage(EMPTY_DRAG_IMAGE, 0, 0);
+        }}
+        onDragEnd={() => {
+          catalogDrag.code = null;
+        }}
+        onClick={props.onPick}
+        title={[i.name, i.manufacturer, i.series, i.orderCode].filter(Boolean).join(' · ')}
+      >
+        <span className="catalog-icon" aria-hidden>
+          <CatalogSymbol item={i} />
+        </span>
+        <span className="catalog-text">
+          <span className="catalog-name">{i.name}</span>
+          {meta && <span className="catalog-meta">{meta}</span>}
+        </span>
+      </button>
+      <button
+        type="button"
+        className="catalog-star"
+        aria-label={t('guide.favorite', { name: i.name })}
+        aria-pressed={props.favorite}
+        onClick={props.onFavorite}
+      >
+        {props.favorite ? <StarFilled /> : <StarRegular />}
+      </button>
+    </li>
   );
 }
 

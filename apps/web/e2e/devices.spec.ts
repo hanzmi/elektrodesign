@@ -669,3 +669,37 @@ test('magnet prodlouží rozteč světel a po puštění odstraní vodítka', as
   await page.mouse.up();
   await expect(gap).toHaveCount(0);
 });
+
+test('katalog: filtr KNX, rozbalení skupiny, hledání napříč skupinami', async ({ page }) => {
+  await newProject(page);
+  await showCatalog(page);
+  const tile = (code: string) => page.locator(`[data-testid="catalog-item"][data-code="${code}"]`);
+  await page.getByTestId('catalog-filter-knx').click();
+  await expect(page.getByTestId('catalog-group-sockets')).toHaveCount(0);
+  await expect(tile('GEN-KNX-BI4')).toHaveCount(0);
+  await page.getByTestId('catalog-group-knxModules').click();
+  await expect(tile('GEN-KNX-BI4')).toBeVisible();
+  // rozbalení se pamatuje
+  await page.reload();
+  await page.getByTestId('catalog-filter-knx').click();
+  await expect(tile('GEN-KNX-BI4')).toBeVisible();
+  // hledání ukáže nález i ze sbalené skupiny
+  await page.getByTestId('catalog-filter-all').click();
+  await page.getByTestId('catalog-search').fill('nouzove');
+  await expect(tile('GEN-SV-NOUZ')).toBeVisible();
+});
+
+test('ribbon Rozvaděč: všechny přístroje se vejdou na šířku obrazovky', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await newProject(page);
+  await page.getByTestId('view-panel').click();
+  for (const kind of [
+    'mainSwitch',
+    'afdd',
+    'dcSupply',
+    'knxCoupler',
+    'knxGateway',
+    'terminalBlock',
+  ])
+    await expect(page.getByTestId(`ribbon-panel-add-${kind}`)).toBeInViewport({ ratio: 1 });
+});

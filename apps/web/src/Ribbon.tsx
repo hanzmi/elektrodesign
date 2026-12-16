@@ -10,6 +10,16 @@ import {
   Tooltip,
 } from '@fluentui/react-components';
 import {
+  FlashOffRegular,
+  FireRegular,
+  ClockRegular,
+  PulseRegular,
+  PlugDisconnectedRegular,
+  AlertRegular,
+  BranchRegular,
+  UsbPlugRegular,
+  BrainCircuitRegular,
+  ArrowSwapRegular,
   CursorRegular,
   ArrowRepeatAllRegular,
   ArrowRoutingRegular,
@@ -95,7 +105,7 @@ function Big(props: {
   const b = (
     <Button
       appearance="subtle"
-      className="ribbon-btn"
+      className={dragKind ? 'ribbon-btn ribbon-btn-small' : 'ribbon-btn'}
       icon={props.icon}
       onClick={props.onClick}
       disabled={props.disabled ?? false}
@@ -374,6 +384,8 @@ const PANEL_TOOLS: { group: string; items: [PanelDeviceKind, ReactElement][] }[]
       ['breaker', <FlashRegular key="i" />],
       ['rcbo', <ShieldCheckmarkRegular key="i" />],
       ['spd', <WeatherThunderstormRegular key="i" />],
+      ['fuseSwitch', <FlashOffRegular key="i" />],
+      ['afdd', <FireRegular key="i" />],
     ],
   },
   {
@@ -381,6 +393,11 @@ const PANEL_TOOLS: { group: string; items: [PanelDeviceKind, ReactElement][] }[]
     items: [
       ['contactor', <ToggleLeftRegular key="i" />],
       ['relay', <ArrowRepeatAllRegular key="i" />],
+      ['timer', <ClockRegular key="i" />],
+      ['voltageRelay', <PulseRegular key="i" />],
+      ['socketDin', <PlugDisconnectedRegular key="i" />],
+      ['transformer', <AlertRegular key="i" />],
+      ['dcSupply', <BatteryChargeRegular key="i" />],
       ['meter', <GaugeRegular key="i" />],
     ],
   },
@@ -390,7 +407,11 @@ const PANEL_TOOLS: { group: string; items: [PanelDeviceKind, ReactElement][] }[]
       ['knxActuator', <DeveloperBoardRegular key="i" />],
       ['knxPsu', <BatteryChargeRegular key="i" />],
       ['knxBinaryInput', <PlugConnectedRegular key="i" />],
+      ['knxCoupler', <BranchRegular key="i" />],
       ['knxIp', <RouterRegular key="i" />],
+      ['knxUsb', <UsbPlugRegular key="i" />],
+      ['knxLogic', <BrainCircuitRegular key="i" />],
+      ['knxGateway', <ArrowSwapRegular key="i" />],
     ],
   },
   {

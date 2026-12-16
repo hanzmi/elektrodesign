@@ -39,7 +39,13 @@ export const CONTROLLER_CATEGORIES: readonly CatalogItem['category'][] = [
 ];
 
 export function isController(item: CatalogItem | null | undefined): boolean {
-  return !!item && (CONTROLLER_CATEGORIES.includes(item.category) || item.code === 'GEN-PIR');
+  return (
+    !!item &&
+    (CONTROLLER_CATEGORIES.includes(item.category) ||
+      item.code === 'GEN-PIR' ||
+      // tlačítkové rozhraní do krabice; aktory do krabice samy nic neovládají
+      (item.category === 'knxModule' && !isPowered(item)))
+  );
 }
 
 /** Výchozí funkce vazby podle ovládaného (žaluzie, stmívání, spínání). */

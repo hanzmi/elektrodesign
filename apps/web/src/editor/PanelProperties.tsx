@@ -2,6 +2,7 @@ import {
   ACTUATOR_CHANNEL_TYPES,
   type ActuatorChannelType,
   type Id,
+  KNX_BUS_KINDS,
   PANEL_DEVICE_KINDS,
   PHASES,
   type PanelDevice,
@@ -324,6 +325,8 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
   const { byCode } = useCatalog();
   const upd = (f: Parameters<typeof updatePanelDevice>[0]) => dispatch(updatePanelDevice(f));
   const knxChannels = pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput';
+  // systémové přístroje KNX nemají kanály ani jmenovitý proud, jen odběr ze sběrnice
+  const knxSystem = !knxChannels && (KNX_BUS_KINDS.includes(pd.kind) || pd.kind === 'knxCoupler');
   // změna druhu kanálů připojené prvky neodpojí, jen upozorní na nevhodné
   const unsuitable = Object.values(p.connections).filter((c) => {
     if (c.to.kind !== 'panelDevice' || c.to.panelDeviceId !== pd.id) return false;
@@ -413,7 +416,14 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
           />
         </>
       )}
-      {!knxChannels && (
+      {knxSystem && (
+        <OptionalNumberField
+          label={t('panelDevice.busCurrent')}
+          value={pd.busCurrentMa}
+          onCommit={(v) => upd({ id: pd.id, busCurrentMa: v })}
+        />
+      )}
+      {!knxChannels && !knxSystem && (
         <OptionalNumberField
           label={t('panelDevice.ratedCurrent')}
           value={pd.ratedCurrentA}
@@ -421,7 +431,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
           onCommit={(v) => upd({ id: pd.id, ratedCurrentA: v })}
         />
       )}
-      {!knxChannels && (
+      {!knxChannels && !knxSystem && (
         <OptionalNumberField
           label={t('panelDevice.poles')}
           value={pd.poles}

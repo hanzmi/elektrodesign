@@ -152,10 +152,17 @@ export async function showCatalog(page: Page): Promise<void> {
   if ((await page.getByTestId('catalog-panel').count()) === 0) await useTool(page, 'Prvek');
 }
 
+/** Najde položku katalogu podle kódu (skupina může být sbalená). */
+export async function findItem(page: Page, code: string): Promise<void> {
+  await page.getByTestId('catalog-search').fill(code);
+}
+
 /** Vybere položku katalogu prvků (zapne nástroj Prvek). */
 export async function pickItem(page: Page, code: string): Promise<void> {
   await showCatalog(page);
+  await findItem(page, code);
   await page.locator(`[data-testid="catalog-item"][data-code="${code}"]`).click();
+  await page.getByTestId('catalog-search').fill('');
 }
 
 /** Druh otvoru: s nástrojem Otvor dlaždice v ribbonu, jinak pole ve vlastnostech vybraného otvoru. */
