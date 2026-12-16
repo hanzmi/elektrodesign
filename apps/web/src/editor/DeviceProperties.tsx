@@ -3,7 +3,7 @@ import { DeviceGroup } from './DeviceGroup';
 import { SocketRow } from './SocketRow';
 import { framePitchMm } from '@ed/catalog';
 import { INSTALL_MODES, type Id, type InstallMode } from '@ed/core';
-import { isContact, isPowered, setDeviceInstallMode } from '@ed/electrical';
+import { isContact, isExtraLowVoltage, isPowered, setDeviceInstallMode } from '@ed/electrical';
 import {
   createAssembly,
   removeDevice,
@@ -21,6 +21,7 @@ import { useProjectStore } from '../store';
 import { NumberField, SelectField, TextField } from './fields';
 import { PanelProperties } from './PanelProperties';
 import { CableSection } from './CableSection';
+import { LedSection } from './LedSection';
 import { useAssemblyBridge } from './bridges';
 import { Panel } from './Panel';
 import { LinkStatus } from './ConnectPopover';
@@ -79,7 +80,7 @@ export function DeviceProperties(props: { id: Id }) {
           ? [item.name, item.series ?? item.manufacturer].filter(Boolean).join(' · ')
           : t('device.unknownItem', { code: d.catalogCode })}
       </p>
-      {(isPowered(item ?? null) || isContact(item ?? null)) && (
+      {(isPowered(item ?? null) || isContact(item ?? null) || isExtraLowVoltage(item ?? null)) && (
         <LinkStatus deviceId={d.id} labels={labels} testId="link-status" />
       )}
       {item?.category !== 'panel' && (
@@ -141,6 +142,7 @@ export function DeviceProperties(props: { id: Id }) {
           }
         />
       )}
+      <LedSection key={`led-${d.id}`} device={d} />
       {item?.category !== 'panel' && <CableSection deviceId={d.id} />}
       {d.reason && <p className="meta">{d.reason}</p>}
       <label className="check">

@@ -187,6 +187,8 @@ export interface Device extends EntityBase, Provenance {
   frameDepthMm?: number | null;
   /** Napojení na trasu nebo rovina volného kabelu v rámci podlaží. */
   cableEntry?: 'floorConduit' | 'ceilingConduit' | null;
+  /** LED pásek: spotřeba na metr a délka; nezadané null. */
+  led?: { wattsPerM: number | null; lengthM: number | null } | null;
   /** Výška osy nad podlahou, mm; null = zatím nezadaná (výchozí výška kategorie chybí). */
   heightMm: number | null;
   /** Označení / číslo prvku (číslování M2b). */
@@ -826,6 +828,8 @@ export interface Project {
   portLinks: Record<Id, PortLink>;
   lowVoltage: LowVoltageSettings;
   cableReserves: CableReserves;
+  /** Povolený úbytek napětí na kabelech k LED páskům, %; zadává uživatel. */
+  ledMaxDropPct?: number | null;
   /** Přepisy vah vedení (heuristika, M4 Q23); chybějící = výchozí hodnota v kódu. */
   routingWeights: Record<string, number>;
   /** Vlastní katalogové položky použité v projektu. */

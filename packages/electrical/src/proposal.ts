@@ -36,10 +36,12 @@ import {
   childrenIndex,
   circuitDevices,
   isPowered,
+  ledChannelCount,
   suitableChannelTypes,
   terminalLabel,
   traceToPanel,
 } from './connections';
+import { devicePowerW } from './led';
 import { assemblyGroups } from './assembly-bridges';
 import { nextPanelDeviceLabel } from './labels';
 import {
@@ -351,6 +353,13 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   for (const c of Object.values(project.connections))
     if (!canAutomationModify(c) && c.to.kind === 'panelDevice')
       occupied.add(tkey(c.to.panelDeviceId, c.to.channel));
+  // barvy LED pásku zabírají i sousední kanály; pásky připojuje uživatel, návrh je nemění
+  for (const c of Object.values(project.connections)) {
+    const d = project.devices[c.deviceId];
+    const n = ledChannelCount(d ? opts.itemOf(d.catalogCode) : null);
+    if (c.to.kind === 'panelDevice' && n > 1)
+      for (let i = 0; i < n; i++) occupied.add(tkey(c.to.panelDeviceId, c.to.channel + i));
+  }
   for (const pd of Object.values(project.panelDevices))
     if (pd.supplyId) occupied.add(tkey(pd.supplyId, 1));
   for (const l of Object.values(project.controlLinks))
@@ -871,8 +880,8 @@ export function breakerLoad(
   for (const id of devices) {
     const d = p.devices[id];
     const item = d ? itemOf(d.catalogCode) : null;
-    const w = item?.electrical?.powerW;
-    if (typeof w === 'number') watts += w;
+    const w = devicePowerW(p, itemOf, id);
+    if (w !== null) watts += w;
     else unknown += 1;
     if (item?.electrical?.phases === 3) threePhase = true;
   }

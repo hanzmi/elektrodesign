@@ -13,7 +13,15 @@ import {
   setControlLinkOutput,
   wouldCreateCycle,
 } from './connection-commands';
-import { type ConnectRefusal, connectToDeviceRule, isInputModule, isPowered } from './connections';
+import {
+  type ConnectRefusal,
+  childrenIndex,
+  connectToDeviceRule,
+  isExtraLowVoltage,
+  isInputModule,
+  isPowered,
+  traceToPanel,
+} from './connections';
 
 /**
  * Svorky klasických spínačů podle řazení (SPEC Modul 3: „vodiče podle řazení“):
@@ -151,6 +159,27 @@ function groupLinks(
   });
 }
 
+/** Napětí LED prvků, které by připojení spojilo: od cíle ke zdroji a všechno za připojovaným prvkem. */
+function ledVoltages(p: Project, itemOf: ItemOf, deviceId: Id, targetId: Id): Set<number> {
+  const out = new Set<number>();
+  const add = (id: Id) => {
+    const led = itemOf(p.devices[id]?.catalogCode ?? '')?.led;
+    if (led?.voltageV) out.add(led.voltageV);
+    return led;
+  };
+  for (const id of traceToPanel(p, targetId).path) if (add(id)?.role === 'supply') break;
+  const index = childrenIndex(p);
+  const seen = new Set<Id>();
+  const walk = (id: Id) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    add(id);
+    (index.get(id) ?? []).forEach(walk);
+  };
+  walk(deviceId);
+  return out;
+}
+
 /**
  * Připojení prvku za jiný prvek. Svítidlo za spínačem dostane rovnou i ovládací vazbu
  * (klasické světlo), u schodišťové skupiny od všech jejích spínačů.
@@ -171,6 +200,8 @@ export function planConnectBehind(
     ).length;
     if (used >= dst.knx!.channels!) return { ok: false, reason: 'inputsFull' };
   }
+  if (isExtraLowVoltage(src) && ledVoltages(p, itemOf, deviceId, targetId).size > 1)
+    return { ok: false, reason: 'ledVoltage' };
   const commands: Command[] = [
     connectDevice({ deviceId, to: { kind: 'device', deviceId: targetId } }),
   ];

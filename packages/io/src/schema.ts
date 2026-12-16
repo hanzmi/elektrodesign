@@ -195,6 +195,13 @@ export const deviceSchema = z.strictObject({
   wireDepthMm: z.number().positive().nullable().optional(),
   frameDepthMm: z.number().positive().nullable().optional(),
   cableEntry: z.enum(['floorConduit', 'ceilingConduit']).nullable().optional(),
+  led: z
+    .strictObject({
+      wattsPerM: z.number().positive().nullable(),
+      lengthM: z.number().positive().nullable(),
+    })
+    .nullable()
+    .optional(),
   heightMm: z.number().nullable(),
   label: z.string(),
   installMode: z.enum(INSTALL_MODES).nullable(),
@@ -574,6 +581,7 @@ export const projectSchema = z
       boxMm: z.number().nonnegative().nullable(),
       panelMm: z.number().nonnegative().nullable(),
     }),
+    ledMaxDropPct: z.number().positive().lt(100).nullable().optional(),
     routingWeights: z.record(z.string(), z.number()),
     catalogItems: z.array(catalogItemSnapshotSchema),
     placementDefaults: placementDefaultsSchema,

@@ -179,7 +179,16 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
             ? blind.length && src.channelType === 'universal'
               ? // každý směr žaluzie má na univerzálním aktoru vlastní výstup dvojice
                 channelShare(wiring, src, Math.min(g.channel, pairedOutput(g.channel)) + j)
-              : channelShare(wiring, src, g.channel, j, live.length)
+              : (g.ledChannels ?? 1) > 1
+                ? // první žíla je společná, další po kanálech barev
+                  channelShare(
+                    wiring,
+                    src,
+                    g.channel + Math.min(Math.max(0, j - 1), g.ledChannels! - 1),
+                    j === 0 ? 0 : 1,
+                    2,
+                  )
+                : channelShare(wiring, src, g.channel, j, live.length)
             : poleShare(wiring, src, core === 'L' ? (phasesOf(src.id)[0] ?? null) : core),
         ),
         to: { at: 'terminal', key, core },

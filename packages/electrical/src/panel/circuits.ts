@@ -2,7 +2,8 @@ import type { CatalogItem } from '@ed/catalog';
 import type { Id, PanelDevice, Phase, Project } from '@ed/core';
 import { pointInPolygon, resolveDevice, resolveFloorRooms } from '@ed/geometry';
 import { circuitAt } from '../wiring-commands';
-import { outputUsage, terminalLabel } from '../connections';
+import { ledChannelCount, outputUsage, terminalLabel } from '../connections';
+import { devicePowerW } from '../led';
 import type { CableRow } from '../routing/table';
 
 /** Řádek tabulky obvodů (M5b R7): jeden vývod jističe / RCBO nebo kanál KNX aktoru. */
@@ -28,6 +29,8 @@ export interface CircuitRow {
   feederCables: (string | null)[];
   /** Vede kabel z `feederCables` (stejné pořadí) k motoru žaluzie? */
   feederBlinds: boolean[];
+  /** Počet barevných kanálů LED pásku na kabelu z `feederCables`; jiný prvek 1. */
+  feederLed: number[];
   /** Součet délek silových kabelů obvodu, mm; null = žádný kabel s délkou. */
   lengthMm: number | null;
   /** Součet známých příkonů prvků z katalogu, W; null = žádný neznámý. */
@@ -121,18 +124,26 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
       let powerW: number | null = null;
       let powerMissing = 0;
       for (const id of use.devices) {
-        const d = p.devices[id];
-        const w = d ? opts.itemOf(d.catalogCode)?.electrical?.powerW : null;
-        if (typeof w === 'number') powerW = (powerW ?? 0) + w;
+        const w = devicePowerW(p, opts.itemOf, id);
+        if (w !== null) powerW = (powerW ?? 0) + w;
         else powerMissing += 1;
       }
       const phase =
         circuitAt(p, pd.id, use.channel)?.phase ??
         (supply ? circuitAt(p, supply.id, 1)?.phase : undefined) ??
         devicePhase(p, supply ?? pd);
+      // LED aktor má na výstupu napětí pásku, ne sítě
+      const ledV =
+        pd.channelType === 'ledCv'
+          ? (use.direct
+              .map((id) => opts.itemOf(p.devices[id]?.catalogCode ?? '')?.led?.voltageV)
+              .find((v) => typeof v === 'number') ?? null)
+          : null;
       const ibA =
         powerW !== null && powerMissing === 0 && opts.voltageV
-          ? powerW / ((phase === '3f' ? 3 : 1) * opts.voltageV)
+          ? ledV
+            ? powerW / ledV
+            : powerW / ((phase === '3f' ? 3 : 1) * opts.voltageV)
           : null;
       rows.push({
         circuit,
@@ -148,6 +159,9 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
         ),
         feederCables: use.direct.map(
           (id) => cables.find((c) => c.deviceId === id)?.cableType ?? null,
+        ),
+        feederLed: use.direct.map((id) =>
+          ledChannelCount(opts.itemOf(p.devices[id]?.catalogCode ?? '')),
         ),
         feederBlinds: use.direct.map((id) => {
           const d = p.devices[id];

@@ -15,6 +15,7 @@ import {
   connectToPanelDeviceRule,
   disconnectDevice,
   isContact,
+  isExtraLowVoltage,
   isPowered,
   linkStatus,
   outputPairRule,
@@ -29,7 +30,7 @@ import {
 } from '@ed/electrical';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { categoryIn, useCatalog } from '../catalog';
+import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 
 /** Kategorie, které ovládají jiné prvky (spínač, KNX tlačítko a čidla, PIR). */
@@ -45,7 +46,7 @@ export function isController(item: CatalogItem | null | undefined): boolean {
     (CONTROLLER_CATEGORIES.includes(item.category) ||
       item.code === 'GEN-PIR' ||
       // tlačítkové rozhraní do krabice; aktory do krabice samy nic neovládají
-      (item.category === 'knxModule' && !isPowered(item)))
+      (item.category === 'knxModule' && !item.led && !isPowered(item)))
   );
 }
 
@@ -120,6 +121,8 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
   const item = d ? (byCode.get(d.catalogCode) ?? null) : null;
   const conn = d ? connectionOfDevice(p, d.id) : undefined;
 
+  // LED na malé napětí vede nejčastěji za zdroj nebo ovladač v místnosti
+  const elv = isExtraLowVoltage(item);
   const initial = () => {
     if (conn?.to.kind === 'panelDevice') {
       const pd = p.panelDevices[conn.to.panelDeviceId];
@@ -132,7 +135,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
     }
     const first = sortByLabel(Object.values(p.panels))[0];
     return {
-      mode: conn?.to.kind === 'device' ? ('device' as const) : ('panel' as const),
+      mode: conn?.to.kind === 'device' || elv ? ('device' as const) : ('panel' as const),
       panelId: first?.id ?? null,
       panelDeviceId: null as Id | null,
       channel: 1,
@@ -153,7 +156,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
   // ---- rozvaděč: přehled místo připojení
   if (panel) {
-    const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode));
+    const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode), ledChannelsIn(p, byCode));
     return (
       <div className="connect-popover" data-testid="connect-popover" role="dialog">
         <header>
@@ -172,7 +175,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
   const contact = isContact(item);
   // kontakt se připojuje stejným oknem, jen na vstupy místo vývodů
-  const connectable = isPowered(item) || contact;
+  const connectable = isPowered(item) || contact || elv;
   const controller = isController(item);
   const wiring = switchWiring(item);
   const terminals = switchTerminals(p, item, d.id);
@@ -182,14 +185,17 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
   const panelDevices = sortByLabel(
     Object.values(p.panelDevices).filter(
       (x) =>
-        x.panelId === form.panelId && x.kind !== 'rcd' && (!contact || x.kind === 'knxBinaryInput'),
+        x.panelId === form.panelId &&
+        x.kind !== 'rcd' && // kontaktu a LED pásku jen přístroje, na které patří
+        (!(contact || elv) || connectToPanelDeviceRule(item, x).ok),
     ),
   );
   const chosen = form.panelDeviceId ? p.panelDevices[form.panelDeviceId] : undefined;
   const categoryOf = categoryIn(p, byCode);
-  const usage = chosen ? outputUsage(p, chosen.id, categoryOf) : [];
+  const ledOf = ledChannelsIn(p, byCode);
+  const usage = chosen ? outputUsage(p, chosen.id, categoryOf, ledOf) : [];
   const pairRule = (channel: number) =>
-    outputPairRule(p, d.id, { panelDeviceId: chosen!.id, channel }, categoryOf);
+    outputPairRule(p, d.id, { panelDeviceId: chosen!.id, channel }, categoryOf, ledOf);
   const chosenRule = chosen && form.mode === 'panel' ? pairRule(form.channel) : null;
   const upstream = conn?.to.kind === 'device' ? conn.to.deviceId : null;
 
@@ -285,10 +291,20 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   value={form.panelDeviceId ?? ''}
                   onChange={(e) => {
                     const id = (e.target.value || null) as Id | null;
-                    // kontakt rovnou na první volný vstup
+                    // kontakt a pásek rovnou na první volný vstup nebo kanál
                     const free =
-                      contact && id
-                        ? outputUsage(p, id).find((u) => u.direct.length === 0)
+                      (contact || elv) && id
+                        ? outputUsage(p, id).find(
+                            (u) =>
+                              u.direct.length === 0 &&
+                              outputPairRule(
+                                p,
+                                d.id,
+                                { panelDeviceId: id, channel: u.channel },
+                                categoryOf,
+                                ledOf,
+                              ).ok,
+                          )
                         : undefined;
                     setForm({ ...form, panelDeviceId: id, channel: free?.channel ?? 1 });
                   }}
@@ -306,6 +322,11 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   })}
                 </select>
               </label>
+              {elv && panelDevices.length === 0 && (
+                <p className="hint" data-testid="connect-no-led">
+                  {t('link.noLedActuator')}
+                </p>
+              )}
               {contact && panelDevices.length === 0 && (
                 <p className="hint" data-testid="connect-no-inputs">
                   {t('link.noInputs')}
@@ -363,6 +384,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                 {pick?.mode === 'connect' ? t('link.picking') : t('link.pick')}
               </button>
               {contact && <p className="hint">{t('link.contactBehind')}</p>}
+              {elv && <p className="hint">{t('link.ledBehind')}</p>}
             </>
           )}
         </>

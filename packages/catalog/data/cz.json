@@ -1024,6 +1024,656 @@
         }
       ],
       "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null,
+      "led": {
+        "role": "outlet",
+        "voltageV": null,
+        "channels": 1,
+        "digital": false
+      }
+    },
+    {
+      "code": "GEN-LED12-1",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 12 V jednobarevný",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledStrip",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 12,
+        "channels": 1,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED24-1",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 24 V jednobarevný",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledStrip",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 24,
+        "channels": 1,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED12-CCT",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 12 V CCT (nastavitelná bílá)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledCct",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 12,
+        "channels": 2,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED24-CCT",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 24 V CCT (nastavitelná bílá)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledCct",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 24,
+        "channels": 2,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED12-RGB",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 12 V RGB",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledRgb",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 12,
+        "channels": 3,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED24-RGB",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 24 V RGB",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledRgb",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 24,
+        "channels": 3,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED12-RGBW",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 12 V RGBW",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledRgbw",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 12,
+        "channels": 4,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED24-RGBW",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 24 V RGBW",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledRgbw",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 24,
+        "channels": 4,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED12-RGBCCT",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 12 V RGB+CCT",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledRgbcct",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 12,
+        "channels": 5,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED24-RGBCCT",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 24 V RGB+CCT",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledRgbcct",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 24,
+        "channels": 5,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED5-DIG",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 5 V digitální (adresovatelný)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledPixel",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 5,
+        "channels": null,
+        "digital": true
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED12-DIG",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 12 V digitální (adresovatelný)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledPixel",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 12,
+        "channels": null,
+        "digital": true
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED24-DIG",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 24 V digitální (adresovatelný)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledPixel",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 24,
+        "channels": null,
+        "digital": true
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED230",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED pásek 230 V",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledStrip",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "led": {
+        "role": "strip",
+        "voltageV": 230,
+        "channels": 1,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": ["CYKY-J 3×1,5"]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED-ZDR5",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED zdroj 230 V / 5 V DC",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledSupply",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "led": {
+        "role": "supply",
+        "voltageV": 5,
+        "channels": null,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": ["CYKY-J 3×1,5"]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED-ZDR12",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED zdroj 230 V / 12 V DC",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledSupply",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "led": {
+        "role": "supply",
+        "voltageV": 12,
+        "channels": null,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": ["CYKY-J 3×1,5"]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED-ZDR24",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED zdroj 230 V / 24 V DC",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledSupply",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "lighting",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "led": {
+        "role": "supply",
+        "voltageV": 24,
+        "channels": null,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": ["CYKY-J 3×1,5"]
+        }
+      ],
+      "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED-OVL1",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED stmívač 12–24 V, 1 kanál",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledController",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "controller",
+        "voltageV": null,
+        "channels": 1,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED-OVL5",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED ovladač CCT / RGB / RGBW / RGB+CCT, 5 kanálů",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledController",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "controller",
+        "voltageV": null,
+        "channels": 5,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-LED-OVLD",
+      "category": "luminaire",
+      "manufacturer": null,
+      "series": null,
+      "name": "LED ovladač digitálních pásků",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ledController",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "led": {
+        "role": "controller",
+        "voltageV": null,
+        "channels": null,
+        "digital": true
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
       "datasheetUrl": null
     },
     {
@@ -3135,6 +3785,46 @@
         }
       ],
       "defaultCable": "CYKY-J 3×1,5",
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-KNX-LED4",
+      "category": "knxModule",
+      "manufacturer": null,
+      "series": null,
+      "name": "KNX LED stmívač do krabice 12–24 V, 4 kanály",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "knxLed",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": {
+        "busCurrentMa": null,
+        "channels": null,
+        "tp1": null
+      },
+      "led": {
+        "role": "controller",
+        "voltageV": null,
+        "channels": 4,
+        "digital": false
+      },
+      "ports": [
+        {
+          "type": "elv",
+          "cores": null,
+          "cableTypes": []
+        },
+        {
+          "type": "knx",
+          "cores": 4,
+          "cableTypes": ["J-Y(St)Y 2×2×0,8"]
+        }
+      ],
+      "defaultCable": null,
       "datasheetUrl": null
     },
     {

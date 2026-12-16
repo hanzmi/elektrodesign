@@ -3,6 +3,7 @@ export * from './placement';
 export * from './bom';
 export * from './connection-commands';
 export * from './connections';
+export * from './led';
 export * from './switch-wiring';
 export * from './assembly-bridges';
 export * from './labels';

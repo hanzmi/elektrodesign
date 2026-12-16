@@ -5,6 +5,7 @@ import {
   type RoutedCable,
   circuitDevices,
   isContact,
+  isExtraLowVoltage,
   isPowered,
   isWiredToController,
   linkStatus,
@@ -313,7 +314,12 @@ export function LinkLayer(props: {
         views.map((v) => {
           // kontakt bez připojení není chyba (může patřit do EZS), značku má až připojený
           const st = linkStatus(p, v.device.id, (id) => byId.get(id)?.item ?? null);
-          if (!isPowered(v.item) && !(isContact(v.item) && st !== 'none')) return null;
+          if (
+            !isPowered(v.item) &&
+            !isExtraLowVoltage(v.item) &&
+            !(isContact(v.item) && st !== 'none')
+          )
+            return null;
           const c = statusPoint(v);
           const label = props.labels.get(v.device.id);
           const rows = labelRows(v, px);

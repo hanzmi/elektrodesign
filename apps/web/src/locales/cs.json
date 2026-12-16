@@ -905,6 +905,30 @@
     },
     "undoLabelRaster": "Import půdorysu z obrázku"
   },
+  "led": {
+    "title": "LED pásek",
+    "wattsPerM": "Spotřeba (W/m)",
+    "lengthM": "Délka pásku (m)",
+    "power": "Příkon {{w}} W",
+    "current": "proud kabelem {{a}} A",
+    "maxDrop": "Povolený úbytek napětí (%) – celý projekt",
+    "distancePanel": "Kabel od KNX stmívače {{from}}: {{m}} m",
+    "distance": "Kabel od LED zdroje: {{m}} m",
+    "recommended": "Doporučený průřez: {{mm2}} mm²",
+    "tooLong": "Nestačí ani {{mm2}} mm². Dejte zdroj nebo stmívač blíž, použijte 24 V nebo pásek rozdělte.",
+    "chosen": "Se zvoleným kabelem je úbytek {{pct}} %.",
+    "chosenBad": "Se zvoleným kabelem je úbytek {{pct}} %, to je víc než povolený.",
+    "section": "Průřez",
+    "drop": "Úbytek",
+    "method": "Měděný vodič při 20 °C, plný proud pásku tam i zpět. Proudová zatížitelnost kabelu se tu nekontroluje.",
+    "load": "Potřebný výkon pro pásky: {{w}} W",
+    "loadUnknown": "(pásků bez spotřeby nebo délky: {{count}})",
+    "gap": {
+      "power": "Doplňte spotřebu na metr a délku u tohoto pásku i u pásků za ním.",
+      "cable": "Pro výpočet průřezu připojte pásek ke KNX stmívači nebo zdroji a veďte kabel po trase, nebo u kabelu zapněte „Vést volně“.",
+      "limit": "Zadejte povolený úbytek a vybere se nejmenší vhodný průřez."
+    }
+  },
   "catalog": {
     "forTool": {
       "room": "Místnosti na podlaží"
@@ -950,6 +974,7 @@
       "sockets": "Zásuvky",
       "switches": "Spínače a ovladače",
       "lights": "Svítidla",
+      "led": "LED pásky, zdroje a ovladače",
       "appliances": "Spotřebiče a vývody",
       "blinds": "Žaluzie a okna",
       "panels": "Rozvaděče",
@@ -1012,6 +1037,7 @@
     "box": "Krabice"
   },
   "bom": {
+    "withLength": "{{name}} (celkem {{m}} m)",
     "fileName": "soupis-prvku",
     "sheetDevices": "Prvky",
     "sheetFrames": "Rámečky",
@@ -1079,6 +1105,12 @@
       "pairMissing": "žaluzie potřebuje dva výstupy, druhý z dvojice tu chybí",
       "pairTaken": "obsazeno – žaluzie potřebuje oba výstupy dvojice",
       "targetNotPowered": "cíl nemá silové připojení",
+      "ledSource": "Prvek na malé napětí patří za LED zdroj nebo ovladač, ne na síťový obvod.",
+      "ledController": "Barevný nebo digitální pásek potřebuje mezi zdrojem a páskem LED ovladač.",
+      "ledChannels": "Cíl nemá pro tento pásek správné kanály nebo řízení.",
+      "ledVoltage": "Napětí pásku a zdroje se liší.",
+      "ledSpanMissing": "pásek potřebuje víc kanálů vedle sebe, tolik jich od tohoto nezbývá",
+      "ledSpanTaken": "kanál pro další barvu pásku je obsazený",
       "inputOnly": "Kontakt se připojuje jen na KNX binární vstup, tlačítkové rozhraní nebo za jiný kontakt.",
       "inputsFull": "Všechny vstupy modulu jsou obsazené.",
       "cycle": "vznikla by smyčka",
@@ -1109,6 +1141,9 @@
     },
     "free": "volný",
     "used": "prvků v obvodu: {{count}}",
+    "ledOf": "další barva pásku z kanálu {{name}}",
+    "noLedActuator": "V rozvaděči není KNX aktor s kanály LED CV pro tento prvek. Připojte ho za LED zdroj nebo ovladač (Za prvek).",
+    "ledBehind": "Pořadí: LED zdroj → ovladač → pásek. Jednobarevný pásek může být přímo za zdrojem, stejné pásky jdou řadit za sebe.",
     "pairOf": "druhý směr žaluzie z výstupu {{name}}",
     "noChannels": "Aktor nemá zadaný počet kanálů.",
     "after": "Za prvkem: {{device}}",
@@ -1503,6 +1538,7 @@
     "inputs": "Počet vstupů",
     "inputsShort": "{{n}}× vstup",
     "channels": "Počet kanálů",
+    "ledConflict": "Barevný LED pásek potřebuje na aktoru víc volných kanálů vedle sebe (RGB tři, RGBW čtyři). Přepojte ho na jiný kanál.",
     "pairConflict": "Žaluzie potřebuje na univerzálním aktoru dva sousední výstupy (A a B, C a D…). Některé z nich chybí nebo je používá jiný prvek – přepojte ho.",
     "unsuitable_one": "{{count}} připojený prvek se na tento druh kanálů nehodí – přepojte ho.",
     "unsuitable_few": "{{count}} připojené prvky se na tento druh kanálů nehodí – přepojte je.",

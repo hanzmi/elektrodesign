@@ -16,6 +16,7 @@ import {
   nextPanelLabel,
   occupancy,
   outputPairRule,
+  channelName,
   outputUsage,
   panelOccupancy,
   panelTree,
@@ -30,7 +31,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { categoryIn, useCatalog } from '../catalog';
+import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useCircuitLabels } from './circuit-labels';
 import { useProjectStore } from '../store';
 import { deviceCaption } from './ConnectPopover';
@@ -60,7 +61,7 @@ export function PanelProperties(props: { deviceId: Id }) {
     );
 
   const { byCode } = useCatalog();
-  const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode));
+  const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode), ledChannelsIn(p, byCode));
   const others = Object.values(p.panels).filter((x) => x.id !== panel.id);
   const add = (kind: PanelDeviceKind) =>
     dispatch(
@@ -211,7 +212,7 @@ function PanelDeviceRow(props: {
   const labels = useCircuitLabels();
   const { pd } = props;
   const categoryOf = categoryIn(p, byCode);
-  const occ = occupancy(p, pd.id, categoryOf);
+  const occ = occupancy(p, pd.id, categoryOf, ledChannelsIn(p, byCode));
   const upd = (f: Parameters<typeof updatePanelDevice>[0]) => dispatch(updatePanelDevice(f));
   const rcds = Object.values(p.panelDevices).filter(
     (x) => x.panelId === pd.panelId && x.kind === 'rcd' && x.id !== pd.id,
@@ -219,7 +220,7 @@ function PanelDeviceRow(props: {
   const breakers = Object.values(p.panelDevices).filter(
     (x) => x.panelId === pd.panelId && (x.kind === 'breaker' || x.kind === 'rcbo'),
   );
-  const usage = outputUsage(p, pd.id, categoryOf);
+  const usage = outputUsage(p, pd.id, categoryOf, ledChannelsIn(p, byCode));
   const phase = circuitAt(p, pd.id, 1)?.phase ?? null;
   return (
     <div className={`pd-row ${props.open ? 'open' : ''}`} data-testid="panel-device">
@@ -281,7 +282,11 @@ function PanelDeviceRow(props: {
                 <li key={u.channel}>
                   <span className="pd-port">{u.name}</span>
                   {u.devices.length === 0 && u.controllers.length === 0 && (
-                    <span className="meta">{t('link.free')}</span>
+                    <span className="meta">
+                      {u.led === null
+                        ? t('link.free')
+                        : t('link.ledOf', { name: channelName(u.led) })}
+                    </span>
                   )}
                   {u.devices.map((id) => (
                     <button
@@ -342,6 +347,14 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
       categoryIn(p, byCode)(c.deviceId) === 'blind' &&
       !outputPairRule(p, c.deviceId, c.to, categoryIn(p, byCode)).ok,
   ).length;
+  // barevný LED pásek bez dost volných kanálů vedle sebe (po změně počtu nebo druhu kanálů)
+  const ledConflicts = Object.values(p.connections).filter(
+    (c) =>
+      c.to.kind === 'panelDevice' &&
+      c.to.panelDeviceId === pd.id &&
+      pd.channelType === 'ledCv' &&
+      !outputPairRule(p, c.deviceId, c.to, categoryIn(p, byCode), ledChannelsIn(p, byCode)).ok,
+  ).length;
   return (
     <>
       <TextField
@@ -393,6 +406,11 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
               else upd({ id: pd.id, channelType });
             }}
           />
+          {ledConflicts > 0 && (
+            <p className="hint warn" data-testid="pd-led-conflict">
+              {t('panelDevice.ledConflict')}
+            </p>
+          )}
           {pairConflicts > 0 && (
             <p className="hint warn" data-testid="pd-pair-conflict">
               {t('panelDevice.pairConflict')}

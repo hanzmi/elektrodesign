@@ -31,6 +31,7 @@ const GROUPS: { id: string; system: CatalogSystem; categories: CatalogCategory[]
   { id: 'sockets', system: 'power', categories: ['socket', 'socket400'] },
   { id: 'switches', system: 'power', categories: ['switch'] },
   { id: 'lights', system: 'power', categories: ['luminaire'] },
+  { id: 'led', system: 'power', categories: ['luminaire'] },
   { id: 'appliances', system: 'power', categories: ['fixedOutlet'] },
   { id: 'blinds', system: 'power', categories: ['blind', 'windowContact'] },
   { id: 'panels', system: 'power', categories: ['panel'] },
@@ -129,7 +130,12 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
   const narrowed = query.trim() !== '' || filter === 'star' || filter === 'recent';
   const groups = GROUPS.map((g) => ({
     ...g,
-    items: items.filter((i) => g.categories.includes(i.category)),
+    items: items.filter(
+      (i) =>
+        g.categories.includes(i.category) &&
+        // svítidla mají dvě skupiny: běžná a LED pásky se zdroji a ovladači
+        (i.category !== 'luminaire' || !!i.led === (g.id === 'led')),
+    ),
   })).filter(
     (g) =>
       g.items.length > 0 &&

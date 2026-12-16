@@ -13,6 +13,8 @@ export interface BomDeviceRow {
   code: string;
   item: CatalogItem | null;
   count: number;
+  /** Součet zadaných délek LED pásků, m; null = nejde o pásky nebo délky chybí. */
+  lengthM: number | null;
 }
 
 export interface BomFrameRow {
@@ -184,14 +186,18 @@ export function billOfMaterials(
   );
 
   const counts = new Map<string, number>();
+  const ledMetres = new Map<string, number>();
   for (const d of devices) {
     counts.set(d.catalogCode, (counts.get(d.catalogCode) ?? 0) + 1);
+    if (d.led?.lengthM && items.get(d.catalogCode)?.led?.role === 'strip')
+      ledMetres.set(d.catalogCode, (ledMetres.get(d.catalogCode) ?? 0) + d.led.lengthM);
     locate?.('device:' + d.catalogCode, d.id);
   }
   const deviceRows = [...counts].map(([code, count]) => ({
     code,
     item: items.get(code) ?? null,
     count,
+    lengthM: ledMetres.get(code) ?? null,
   }));
   deviceRows.sort(
     (a, b) =>

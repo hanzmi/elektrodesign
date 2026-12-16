@@ -102,7 +102,9 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
         r.item ? t(`catalog.category.${r.item.category}`) : null,
         r.item?.manufacturer ?? null,
         r.item?.series ?? null,
-        r.item?.name ?? t('bom.unknown'),
+        r.item && r.lengthM !== null
+          ? t('bom.withLength', { name: r.item.name, m: r.lengthM.toLocaleString('cs-CZ') })
+          : (r.item?.name ?? t('bom.unknown')),
         r.item?.orderCode ?? null,
         project.materialPricesCzk?.[`device:${r.code}`] ?? r.item?.priceCzk ?? null,
         r.count,

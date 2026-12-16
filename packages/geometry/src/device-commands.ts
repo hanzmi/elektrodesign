@@ -123,6 +123,7 @@ export const updateDevice = defineCommand<{
   wireDepthMm?: number | null;
   frameDepthMm?: number | null;
   cableEntry?: Device['cableEntry'];
+  led?: Device['led'];
   mounting?: DeviceMounting;
   heightMm?: number | null;
   label?: string;
@@ -131,6 +132,9 @@ export const updateDevice = defineCommand<{
   if (c.catalogCode !== undefined && c.catalogCode.trim() === '') {
     throw new CommandError('Prvek potřebuje kód katalogu.');
   }
+  for (const x of [c.led?.wattsPerM, c.led?.lengthM])
+    if (x != null && !(x > 0))
+      throw new CommandError('Spotřeba na metr i délka pásku musí být kladné číslo.');
   if (c.cableEntry !== undefined && v.placement.kind === 'assembly') {
     const frame = assemblyOf(d, v.placement.assemblyId);
     if (frame.placement.kind === 'wall')

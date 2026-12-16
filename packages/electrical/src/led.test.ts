@@ -1,0 +1,237 @@
+import { DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
+import {
+  type ActuatorChannelType,
+  type Command,
+  type Id,
+  type PanelDeviceKind,
+  type Project,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
+import { placeDevice, updateDevice } from '@ed/geometry';
+import { describe, expect, it } from 'vitest';
+import { addPanelDevice, connectDevice, createPanel } from './connection-commands';
+import {
+  connectToDeviceRule,
+  connectToPanelDeviceRule,
+  ledChannelCount,
+  occupancy,
+  outputPairRule,
+  outputUsage,
+} from './connections';
+import {
+  conductorSectionMm2,
+  devicePowerW,
+  ledLoad,
+  ledSizing,
+  ledStripPowerW,
+  setLedMaxDrop,
+} from './led';
+import { planConnectBehind } from './switch-wiring';
+
+const item = (code: string): CatalogItem | null =>
+  DEFAULT_CATALOG_CZ.items.find((i) => i.code === code) ?? null;
+
+function setup() {
+  const ids = createSeededIdGenerator(5);
+  let p: Project = createProject({ name: 'T' }, ids);
+  const run = (cmd: Command) => (p = execute(p, cmd, { ids, actor: 'user' }).state);
+  run(addFloor({ name: '1.NP' }));
+  const place = (catalogCode: string): Id => {
+    const id = ids.next();
+    run(
+      placeDevice({
+        id,
+        floorId: p.floorOrder[0]!,
+        catalogCode,
+        placement: { kind: 'free', x: 0, y: 0, rotationDeg: 0 },
+        mounting: 'ceiling',
+        heightMm: null,
+      }),
+    );
+    return id;
+  };
+  const panelId = ids.next();
+  run(createPanel({ id: panelId, deviceId: place('GEN-RZV'), label: 'RP' }));
+  const pd = (kind: PanelDeviceKind, channelType: ActuatorChannelType | null, channels: number) => {
+    const id = ids.next();
+    run(addPanelDevice({ id, panelId, kind, label: 'AK1', channelType, channels }));
+    return id;
+  };
+  const behind = (a: Id, b: Id) => {
+    const plan = planConnectBehind(p, item, a, b);
+    if (plan.ok) plan.commands.forEach(run);
+    return plan;
+  };
+  const ledOf = (id: Id) => ledChannelCount(item(p.devices[id]!.catalogCode));
+  return {
+    get p() {
+      return p;
+    },
+    run,
+    place,
+    pd,
+    behind,
+    ledOf,
+  };
+}
+
+const led = { kind: 'knxActuator' as const, channelType: 'ledCv' as const };
+
+describe('LED pásky v katalogu a pravidla', () => {
+  it('katalog má pásky 12 a 24 V od jednobarevných po RGB+CCT', () => {
+    for (const v of [12, 24])
+      expect(
+        ['1', 'CCT', 'RGB', 'RGBW', 'RGBCCT'].map((s) => item(`GEN-LED${v}-${s}`)?.led?.channels),
+      ).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('pásek 24 V nejde na jistič, jde na LED CV aktor; digitální ani na něj', () => {
+    const rgb = item('GEN-LED24-RGB');
+    expect(connectToPanelDeviceRule(rgb, { kind: 'breaker', channelType: null })).toEqual({
+      ok: false,
+      reason: 'ledSource',
+    });
+    expect(connectToPanelDeviceRule(rgb, led)).toEqual({ ok: true });
+    expect(connectToPanelDeviceRule(rgb, { ...led, channelType: 'switch' }).ok).toBe(false);
+    expect(connectToPanelDeviceRule(item('GEN-LED24-DIG'), led).ok).toBe(false);
+    expect(
+      connectToPanelDeviceRule(item('GEN-LED-ZDR24'), { kind: 'breaker', channelType: null }).ok,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['GEN-LED24-1', 'GEN-LED-ZDR24', null],
+    ['GEN-LED24-1', 'GEN-LED-ZDR12', 'ledVoltage'],
+    ['GEN-LED24-RGB', 'GEN-LED-ZDR24', 'ledController'],
+    ['GEN-LED24-RGB', 'GEN-LED-OVL5', null],
+    ['GEN-LED24-RGB', 'GEN-KNX-LED4', null],
+    ['GEN-LED24-RGBCCT', 'GEN-KNX-LED4', 'ledChannels'],
+    ['GEN-LED24-RGB', 'GEN-LED-OVL1', 'ledChannels'],
+    ['GEN-LED24-RGB', 'GEN-LED24-RGB', null],
+    ['GEN-LED24-RGB', 'GEN-LED24-1', 'ledChannels'],
+    ['GEN-LED5-DIG', 'GEN-LED-OVLD', null],
+    ['GEN-LED5-DIG', 'GEN-LED-OVL5', 'ledChannels'],
+    ['GEN-LED-OVL5', 'GEN-LED-ZDR24', null],
+    ['GEN-LED24-1', 'GEN-ZAS-1', 'ledSource'],
+    ['GEN-ZAS-1', 'GEN-LED24-1', 'targetNotPowered'],
+  ])('%s za %s → %s', (a, b, reason) => {
+    const r = connectToDeviceRule(item(a), item(b));
+    expect(r.ok ? null : r.reason).toBe(reason);
+  });
+
+  it('napětí se hlídá i přes ovladač', () => {
+    const s = setup();
+    const ctrl = s.place('GEN-LED-OVL5');
+    expect(s.behind(ctrl, s.place('GEN-LED-ZDR12')).ok).toBe(true);
+    expect(s.behind(s.place('GEN-LED24-RGB'), ctrl)).toEqual({ ok: false, reason: 'ledVoltage' });
+    expect(s.behind(s.place('GEN-LED12-RGB'), ctrl).ok).toBe(true);
+    expect(s.behind(ctrl, s.place('GEN-LED-ZDR24'))).toEqual({ ok: false, reason: 'ledVoltage' });
+  });
+
+  it('RGB pásek zabere tři kanály vedle sebe', () => {
+    const s = setup();
+    const ak = s.pd('knxActuator', 'ledCv', 4);
+    const rgb = s.place('GEN-LED24-RGB');
+    s.run(
+      connectDevice({ deviceId: rgb, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 1 } }),
+    );
+    expect(outputUsage(s.p, ak, undefined, s.ledOf).map((u) => u.led)).toEqual([null, 1, 1, null]);
+    expect(occupancy(s.p, ak, undefined, s.ledOf)).toEqual({ used: 3, total: 4 });
+    const rule = (code: string, channel: number) => {
+      const t = { panelDeviceId: ak, channel };
+      const r = outputPairRule(s.p, s.place(code), t, () => null, s.ledOf);
+      return r.ok ? null : r.reason;
+    };
+    expect(rule('GEN-LED24-1', 3)).toBe('ledSpanTaken');
+    expect(rule('GEN-LED24-1', 4)).toBeNull();
+    expect(rule('GEN-LED24-RGB', 4)).toBe('ledSpanMissing');
+    expect(rule('GEN-LED24-RGB', 1)).toBeNull();
+  });
+});
+
+describe('příkon pásku a průřez vodiče', () => {
+  it('příkon je spotřeba na metr krát délka; bez údajů neznámý', () => {
+    const s = setup();
+    const a = s.place('GEN-LED24-1');
+    expect(ledStripPowerW(s.p, item, a)).toBeNull();
+    s.run(updateDevice({ id: a, led: { wattsPerM: 9.6, lengthM: 5 } }));
+    expect(ledStripPowerW(s.p, item, a)).toBeCloseTo(48);
+    expect(() => s.run(updateDevice({ id: a, led: { wattsPerM: -1, lengthM: 5 } }))).toThrow(
+      /kladn/,
+    );
+  });
+
+  it('zdroj sečte pásky za sebou, jeho vlastní příkon se nepočítá dvakrát', () => {
+    const s = setup();
+    const src = s.place('GEN-LED-ZDR24');
+    const a = s.place('GEN-LED24-1');
+    const b = s.place('GEN-LED24-1');
+    s.behind(a, src);
+    s.behind(b, a);
+    s.run(updateDevice({ id: a, led: { wattsPerM: 10, lengthM: 5 } }));
+    expect(ledLoad(s.p, item, src)).toEqual({ watts: 50, strips: 2, unknown: 1 });
+    expect(devicePowerW(s.p, item, src)).toBe(0);
+  });
+
+  it('průřez z délky kabelu od KNX stmívače: 120 W, 24 V, 14 m', () => {
+    const s = setup();
+    const ak = s.pd('knxActuator', 'ledCv', 4);
+    const a = s.place('GEN-LED24-1');
+    s.run(
+      connectDevice({ deviceId: a, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 1 } }),
+    );
+    s.run(updateDevice({ id: a, led: { wattsPerM: 12, lengthM: 10 } }));
+    const cable = () => ({ lengthMm: 14000, cableType: 'CYKY-O 2×1,5' });
+    const free = ledSizing(s.p, item, cable, a)!;
+    expect(free.currentA).toBeCloseTo(5);
+    expect(free.gaps).toEqual(['limit']);
+    expect(free.recommendedMm2).toBeNull();
+    // 2 · 14 m · 5 A / 56 = 2,5 V·mm²; na 2,5 mm² je to 1 V = 4,17 %
+    expect(free.drops.find((d) => d.sectionMm2 === 2.5)!.dropPct).toBeCloseTo(4.167, 2);
+    expect(free.chosenPct).toBeCloseTo(6.944, 2);
+    s.run(setLedMaxDrop({ pct: 5 }));
+    expect(ledSizing(s.p, item, cable, a)!.recommendedMm2).toBe(2.5);
+    s.run(setLedMaxDrop({ pct: 4 }));
+    expect(ledSizing(s.p, item, cable, a)!.recommendedMm2).toBe(4);
+    s.run(setLedMaxDrop({ pct: 0.5 }));
+    expect(ledSizing(s.p, item, cable, a)!.recommendedMm2).toBeNull();
+  });
+
+  it('pásky za sebou: první úsek nese proud obou', () => {
+    const s = setup();
+    const src = s.place('GEN-LED-ZDR24');
+    const a = s.place('GEN-LED24-1');
+    const b = s.place('GEN-LED24-1');
+    s.behind(a, src);
+    s.behind(b, a);
+    for (const id of [a, b]) s.run(updateDevice({ id, led: { wattsPerM: 12, lengthM: 2 } }));
+    const cable = () => ({ lengthMm: 10000, cableType: null });
+    const r = ledSizing(s.p, item, cable, b)!;
+    expect(r.cableMm).toBe(20000);
+    // (1 A + 2 A) · 10 m · 2 / 56 / 1 mm² = 1,0714 V
+    expect(r.drops.find((d) => d.sectionMm2 === 1)!.dropPct).toBeCloseTo(4.464, 2);
+    expect(r.chosenPct).toBeNull();
+  });
+
+  it('bez připojení nebo trasy řekne, co chybí', () => {
+    const s = setup();
+    const a = s.place('GEN-LED24-1');
+    expect(ledSizing(s.p, item, () => undefined, a)).toMatchObject({
+      gaps: ['power', 'cable', 'limit'],
+      drops: [],
+    });
+    expect(ledSizing(s.p, item, () => undefined, s.place('GEN-LED230'))).toBeNull();
+  });
+
+  it('průřez z označení kabelu', () => {
+    expect(conductorSectionMm2('CYKY-O 2×1,5')).toBe(1.5);
+    expect(conductorSectionMm2('H05VV-F 4G0,75')).toBe(0.75);
+    expect(conductorSectionMm2('CYKY-J 5x2.5')).toBe(2.5);
+    expect(conductorSectionMm2('J-Y(St)Y 2×2×0,8')).toBeNull();
+    expect(conductorSectionMm2('FTP Cat6')).toBeNull();
+    expect(conductorSectionMm2(null)).toBeNull();
+  });
+});

@@ -46,6 +46,8 @@ export interface TerminalGroup {
    * lištu; jinak jdou žíly kabelu přímo na přípojnice.
    */
   ownNPe: boolean;
+  /** Barevné kanály LED pásku (žíly jdou na sousední svorky aktoru); jinak 1. */
+  ledChannels?: number;
   /** Zvolený druh svorky – viz `terminalBlock`. */
   block: TerminalBlockKind;
   /**
@@ -143,11 +145,14 @@ export function blindConductors(cableType: string | null): string[] | null {
 /** Kanály s malým napětím na výstupu: žíly nejsou L ani N a na přípojnici N nepatří. */
 const LOW_VOLTAGE_CHANNELS: readonly (string | null)[] = ['blindDc', 'ledCv', 'ledCc', 'analog'];
 
-/** Žíly kabelu malého napětí: očíslované, význam určuje aktor; neznámý kabel = dvě žíly. */
-export function lowVoltageConductors(cableType: string | null): string[] {
+/**
+ * Žíly kabelu malého napětí: očíslované, význam určuje aktor; neznámý kabel = společný vodič
+ * a jeden na kanál (RGB pásek 4 žíly).
+ */
+export function lowVoltageConductors(cableType: string | null, channels = 1): string[] {
   const m = cableType?.match(/-([JO])\s*(\d+)\s*[×x]/i);
   const pe = m?.[1]!.toUpperCase() === 'J';
-  const n = m ? Number(m[2]) - (pe ? 1 : 0) : 2;
+  const n = m ? Number(m[2]) - (pe ? 1 : 0) : channels + 1;
   return [...Array.from({ length: n }, (_, i) => String(i + 1)), ...(pe ? ['PE'] : [])];
 }
 
@@ -298,9 +303,10 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
             label: feeders.length > 1 ? `${short}.${i + 1}` : short,
             cable,
             conductors: low
-              ? lowVoltageConductors(cable)
+              ? lowVoltageConductors(cable, r.feederLed[i])
               : (blind ?? cableConductors(cable, threePhase)),
             ownNPe: blind !== null,
+            ...(low && (r.feederLed[i] ?? 1) > 1 ? { ledChannels: r.feederLed[i]! } : {}),
           };
         })
         .map((g) => ({

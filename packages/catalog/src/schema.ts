@@ -38,7 +38,11 @@ export type Mounting = (typeof MOUNTINGS)[number];
 export const CIRCUIT_KINDS = ['socket', 'lighting', 'fixed', 'blind', 'threePhase'] as const;
 export type CircuitKind = (typeof CIRCUIT_KINDS)[number];
 
-export const PORT_TYPES = ['power', 'knx', 'signal', 'data', 'coax', 'alarm'] as const;
+/** `elv` = stejnosměrné malé napětí 5–24 V za LED zdrojem nebo LED aktorem. */
+export const PORT_TYPES = ['power', 'knx', 'signal', 'data', 'coax', 'alarm', 'elv'] as const;
+
+/** Úloha prvku v LED osvětlení: vývod 230 V, pásek, zdroj, ovladač (mezi zdrojem a páskem). */
+export const LED_ROLES = ['outlet', 'strip', 'supply', 'controller'] as const;
 
 const nullableNumber = z.number().nullable();
 
@@ -102,6 +106,19 @@ export const catalogItemSchema = z.object({
       poeW: nullableNumber,
       /** Prvek EZS na sběrnici ústředny (true) nebo na smyčce / vstupu (false). */
       ezsBus: z.boolean().nullable(),
+    })
+    .nullable()
+    .default(null),
+  /** LED osvětlení: pásky, zdroje a ovladače. */
+  led: z
+    .object({
+      role: z.enum(LED_ROLES),
+      /** Napětí pásku nebo výstupu zdroje, V; null = podle zdroje (ovladač). */
+      voltageV: z.number().positive().nullable(),
+      /** Barevné kanály: 1 jednobarevný, 2 CCT, 3 RGB, 4 RGBW, 5 RGB+CCT; digitální null. */
+      channels: z.number().int().positive().nullable(),
+      /** Adresovatelný pásek řízený daty. */
+      digital: z.boolean().default(false),
     })
     .nullable()
     .default(null),

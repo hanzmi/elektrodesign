@@ -2514,6 +2514,23 @@ button.linklike.ctl {
   stroke-width: 1;
   pointer-events: none;
 }
+.led-drops {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.led-drops th,
+.led-drops td {
+  padding: 2px 4px;
+  text-align: left;
+}
+.led-drops .best td {
+  background: #e7f8ef;
+  font-weight: 600;
+}
+.led-result {
+  font-weight: 600;
+}
 .pf-port.used {
   fill: #4e5ba6;
   stroke: #4e5ba6;
