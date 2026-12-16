@@ -300,3 +300,8 @@ it('migrace v21 → v22: vazby bez svorek zůstanou, svorky spínačů se ulož�
   const old = { schemaVersion: 21, controlLinks: { l1: { id: 'l1' } } };
   expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
 });
+
+it('migrace v22 → v23: dosavadní druhy kanálů aktoru zůstanou', () => {
+  const old = { schemaVersion: 22, panelDevices: { a: { id: 'a', channelType: 'blind' } } };
+  expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
+});

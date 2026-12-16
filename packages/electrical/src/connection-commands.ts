@@ -21,7 +21,7 @@ import {
   removePanelDeviceCascade,
 } from '@ed/core';
 import type { Draft } from 'immer';
-import { previewPanelLayout } from './panel/commands';
+import { placeAtSlot, previewPanelLayout } from './panel/commands';
 import { defaultModules, firstFreeSlot } from './panel/layout';
 
 /**
@@ -46,9 +46,9 @@ function panelDeviceOf(d: D, id: Id) {
   return pd;
 }
 
-/** Počet vývodů / kanálů přístroje: chránič 0, jistič a RCBO 1, aktor podle kanálů. */
+/** Počet vývodů / kanálů přístroje: chránič a binární vstup 0 (nic nenapájí), jistič a RCBO 1, aktor podle kanálů. */
 export function outputCount(pd: Pick<PanelDevice, 'kind' | 'channels'>): number {
-  if (pd.kind === 'rcd') return 0;
+  if (pd.kind === 'rcd' || pd.kind === 'knxBinaryInput') return 0;
   if (pd.kind === 'knxActuator') return pd.channels ?? 0;
   return 1;
 }
@@ -267,8 +267,10 @@ export const addPanelDevice = defineCommand<
     origin?: Origin;
     /** Umístit rovnou na první volné místo lišty (bez přesunu ostatních přístrojů). */
     place?: boolean;
+    /** Umístit na dané místo lišty (přetažení); obsazené místo příkaz odmítne. */
+    slot?: { row: number; index: number };
   }
->('panelDevice.add', (d, { panelId, kind, id: given, origin, place, ...fields }, ctx) => {
+>('panelDevice.add', (d, { panelId, kind, id: given, origin, place, slot, ...fields }, ctx) => {
   panelOf(d, panelId);
   const id = given ?? ctx.ids.next();
   if (d.panelDevices[id]) throw new CommandError(`Přístroj ${id} už existuje.`);
@@ -301,7 +303,8 @@ export const addPanelDevice = defineCommand<
     review: null,
   };
   applyFields(d, d.panelDevices[id]!, fields);
-  if (place) placeOnFreeSlot(d, id);
+  if (slot) placeAtSlot(d, id, slot.row, slot.index);
+  else if (place) placeOnFreeSlot(d, id);
 });
 
 /** Poloha nového přístroje: první volné místo ve skříni (nezadaná → náhledová velikost). */
@@ -343,13 +346,15 @@ export const replacePanelDevice = defineCommand<
   if (ctx.actor === 'user') pd.origin = 'manual';
   const next = { kind, channels: fields.channels !== undefined ? fields.channels : pd.channels };
   const used = usedChannels(d, id);
+  // binární vstup nic nespíná – spotřebiče z aktoru na něm zůstat nesmí
   const n = kind === 'knxActuator' && next.channels === null ? Infinity : outputCount(next);
   if (used.some((c) => c > n))
     throw new CommandError('Nový přístroj nemá dost vývodů pro připojené prvky.');
   pd.kind = kind;
   if (kind !== 'knxActuator') {
     pd.channelType = null;
-    pd.channels = null;
+    // binární vstup má také kanály (vstupy), jejich počet zůstane
+    if (kind !== 'knxBinaryInput') pd.channels = null;
     pd.supplyId = null;
   }
   if (kind !== 'rcd' && kind !== 'rcbo') {

@@ -251,6 +251,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v23: další druhy kanálů KNX aktoru; dosavadní hodnoty platí dál. */
+  22: (raw) => ({ ...raw, schemaVersion: 23 }),
   /** v22: svorky spínačů řazení 5, 6 a 7 (nepovinné údaje); dosavadní vazby je nemají. */
   21: (raw) => ({ ...raw, schemaVersion: 22 }),
   /**

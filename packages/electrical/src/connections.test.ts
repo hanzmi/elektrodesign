@@ -1,5 +1,7 @@
 import { DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
 import {
+  ACTUATOR_CHANNEL_TYPES,
+  type ActuatorChannelType,
   AutomationGuardError,
   type Command,
   type CommandContext,
@@ -33,6 +35,7 @@ import {
   channelName,
   circuitDevices,
   circuitLabels,
+  channelFunction,
   connectToDeviceRule,
   connectToPanelDeviceRule,
   linkStatus,
@@ -390,6 +393,32 @@ describe('úklid a undo', () => {
     s.run(replacePanelDevice({ id: ak, kind: 'knxActuator', channels: 6 }));
     expect(linkStatus(s.p, z)).toBe('connected');
   });
+
+  it('aktor s připojeným prvkem nejde vyměnit za binární vstup, volný ano', () => {
+    const s = setup();
+    const ak = s.pd('AK1', 'knxActuator', { channelType: 'switch', channels: 4 });
+    const z = s.place('GEN-ZAS-1');
+    s.run(
+      connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 1 } }),
+    );
+    const replace = replacePanelDevice({ id: ak, kind: 'knxBinaryInput' });
+    expect(() => s.run(replace)).toThrow(/dost vývodů/);
+    s.run(disconnectDevice({ deviceId: z }));
+    s.run(replace);
+    expect(s.p.panelDevices[ak]).toMatchObject({
+      kind: 'knxBinaryInput',
+      channelType: null,
+      channels: 4,
+    });
+    // na vstup se spotřebič nepřipojí; zpět na aktor rovnou s druhem kanálů
+    expect(() =>
+      s.run(
+        connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 1 } }),
+      ),
+    ).toThrow(/nemá vývod/);
+    s.run(replacePanelDevice({ id: ak, kind: 'knxActuator', channelType: 'blind' }));
+    expect(s.p.panelDevices[ak]).toMatchObject({ channelType: 'blind', channels: 4 });
+  });
 });
 
 describe('ochrana ručních připojení (CLAUDE.md)', () => {
@@ -433,7 +462,7 @@ describe('ochrana ručních připojení (CLAUDE.md)', () => {
 
 describe('pravidla vhodnosti cíle', () => {
   const fa = { kind: 'breaker' as const, channelType: null };
-  const act = (channelType: 'switch' | 'dimmer' | 'blind' | 'ledCv' | 'dali') => ({
+  const act = (channelType: ActuatorChannelType) => ({
     kind: 'knxActuator' as const,
     channelType,
   });
@@ -441,6 +470,7 @@ describe('pravidla vhodnosti cíle', () => {
   it.each([
     ['GEN-ZAS-1', fa, true],
     ['GEN-ZAS-1', { kind: 'rcd' as const, channelType: null }, false],
+    ['GEN-ZAS-1', { kind: 'knxBinaryInput' as const, channelType: null }, false],
     ['GEN-ZAS-1', act('switch'), true],
     ['GEN-ZAS-1', act('dimmer'), false],
     ['GEN-SV-LED', act('ledCv'), true],
@@ -448,10 +478,27 @@ describe('pravidla vhodnosti cíle', () => {
     ['GEN-SV-STROP', act('blind'), false],
     ['GEN-ZAL-MOTOR', act('blind'), true],
     ['GEN-ZAL-MOTOR', act('switch'), false],
+    ['GEN-ZAL-MOTOR', act('universal'), true],
+    ['GEN-ZAL-MOTOR', act('blindDc'), true],
+    ['GEN-ZAS-1', act('switchCurrent'), true],
+    ['GEN-ZAS-1', act('heating'), false],
+    ['GEN-SV-STROP', act('dim110'), true],
+    ['GEN-SV-STROP', act('fanCoil'), false],
+    ['GEN-VYVOD', act('heating'), true],
+    ['GEN-VYVOD', act('fanCoil'), true],
+    ['GEN-VYVOD', act('analog'), true],
+    ['GEN-VYVOD', act('blind'), false],
     ['GEN-KNX-TL2', fa, false],
     ['GEN-RZV', fa, false],
   ])('%s na %o → %s', (code, pd, ok) => {
     expect(connectToPanelDeviceRule(item(code), pd).ok).toBe(ok);
+  });
+
+  it('funkce vazby podle druhu kanálu', () => {
+    const of = (f: string) => ACTUATOR_CHANNEL_TYPES.filter((c) => channelFunction(c) === f);
+    expect(of('blind')).toEqual(['blind', 'blindDc']);
+    expect(of('dim')).toEqual(['dimmer', 'dim110', 'ledCv', 'ledCc', 'dali']);
+    expect(channelFunction(null)).toBe('switch');
   });
 
   it('za prvek jen silový prvek za silový', () => {

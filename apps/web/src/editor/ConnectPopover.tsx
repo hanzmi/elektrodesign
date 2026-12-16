@@ -10,6 +10,7 @@ import {
 } from '@ed/core';
 import {
   addControlLink,
+  channelFunction,
   connectDevice,
   connectToPanelDeviceRule,
   disconnectDevice,
@@ -45,10 +46,7 @@ export function controlFunctionFor(
   target: CatalogItem | null | undefined,
   pd?: Pick<PanelDevice, 'channelType'> | null,
 ): ControlFunction {
-  if (target?.category === 'blind' || pd?.channelType === 'blind') return 'blind';
-  if (pd?.channelType === 'dimmer' || pd?.channelType === 'ledCv' || pd?.channelType === 'dali')
-    return 'dim';
-  return 'switch';
+  return target?.category === 'blind' ? 'blind' : channelFunction(pd?.channelType);
 }
 
 /** Krátký popis prvku: štítek obvodu / označení / název položky. */

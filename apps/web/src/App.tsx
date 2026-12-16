@@ -15,6 +15,7 @@ import {
   removeWall,
   splitAssembly,
 } from '@ed/geometry';
+import { removePanelDevice } from '@ed/electrical';
 import { EdcError, loadEdc, saveEdc } from '@ed/io';
 import { Button, FluentProvider, Tooltip, webLightTheme } from '@fluentui/react-components';
 import {
@@ -302,6 +303,22 @@ export function App() {
       if ((e.ctrlKey || e.metaKey) && k === 'y') {
         e.preventDefault();
         redo();
+        return;
+      }
+      // rozvaděč: Delete smaže vybraný přístroj
+      if (
+        mainView === 'panel' &&
+        (k === 'delete' || k === 'backspace') &&
+        !e.ctrlKey &&
+        !e.metaKey
+      ) {
+        const { panelSelection, setPanelSelection } = useProjectStore.getState();
+        if (e.repeat || !panelSelection || !project.panelDevices[panelSelection]) return;
+        e.preventDefault();
+        run(() => {
+          dispatch(removePanelDevice({ id: panelSelection }));
+          setPanelSelection(null);
+        });
         return;
       }
       if (e.ctrlKey || e.metaKey || mainView !== 'plan') return;

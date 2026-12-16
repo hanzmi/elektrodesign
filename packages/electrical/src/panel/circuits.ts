@@ -26,6 +26,8 @@ export interface CircuitRow {
    * obvodu; null = typ neznámý nebo kabel není v kabelové tabulce.
    */
   feederCables: (string | null)[];
+  /** Vede kabel z `feederCables` (stejné pořadí) k motoru žaluzie? */
+  feederBlinds: boolean[];
   /** Součet délek silových kabelů obvodu, mm; null = žádný kabel s délkou. */
   lengthMm: number | null;
   /** Součet známých příkonů prvků z katalogu, W; null = žádný neznámý. */
@@ -147,6 +149,10 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
         feederCables: use.direct.map(
           (id) => cables.find((c) => c.deviceId === id)?.cableType ?? null,
         ),
+        feederBlinds: use.direct.map((id) => {
+          const d = p.devices[id];
+          return d !== undefined && opts.itemOf(d.catalogCode)?.category === 'blind';
+        }),
         cableTypes: [
           ...new Set(cables.map((c) => c.cableType).filter((t): t is string => t !== null)),
         ].sort(cmp),

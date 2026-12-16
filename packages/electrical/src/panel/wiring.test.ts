@@ -10,9 +10,17 @@ import {
 import { placeDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import { addPanelDevice, createPanel } from '../connection-commands';
+import { setCircuitPhase } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
 import { layoutPanel, movePanelDevice, updateEnclosure } from './commands';
-import { cableConductors, panelWiring, terminalBlock } from './wiring';
+import {
+  blindConductors,
+  lowVoltageConductors,
+  cableConductors,
+  panelWiring,
+  terminalBlock,
+  terminalBodies,
+} from './wiring';
 
 function setup() {
   const ids = createSeededIdGenerator(13);
@@ -62,6 +70,7 @@ const row = (circuit: string, panelDeviceId: Id, extra: Partial<CircuitRow> = {}
   rooms: [],
   cableTypes: [],
   feederCables: [],
+  feederBlinds: [],
   lengthMm: null,
   powerW: null,
   powerMissing: 0,
@@ -134,6 +143,54 @@ describe('zapojení v čelním pohledu', () => {
   });
 });
 
+describe('N vývodů aktoru', () => {
+  it('jde na N přípojnici chrániče, pod kterým je napájecí jistič', () => {
+    const s = setup();
+    const fi = s.pd('rcd', 'FI01');
+    const fa = s.pd('breaker', 'FA01', { rcdId: fi });
+    const fr = s.pd('rcbo', 'FR01');
+    const ak1 = s.pd('knxActuator', 'AK1', { supplyId: fa });
+    const ak2 = s.pd('knxActuator', 'AK2', { supplyId: fr });
+    const ak3 = s.pd('knxActuator', 'AK3');
+    const used = { deviceIds: ['a' as Id], feederCables: ['CYKY-J 4×1,5'], feederBlinds: [true] };
+    const w = panelWiring(s.p, s.panelId, [
+      row('RP/AK1.A', ak1, used),
+      row('RP/AK2.A', ak2, used),
+      row('RP/AK3.A', ak3, used),
+    ]);
+    expect(Object.fromEntries(w.terminals.map((g) => [g.label, g.nBar]))).toEqual({
+      'AK1.A': fi,
+      'AK2.A': 'device',
+      'AK3.A': 'main',
+    });
+  });
+});
+
+describe('fáze vodičů v rozvaděči', () => {
+  it('chránič 3F dostane všechny fáze, jističe pod ním svou; nezadaná fáze zůstane neznámá', () => {
+    const s = setup();
+    const fi = s.pd('rcd', 'FI01', { phases: ['L1', 'L2', 'L3'] });
+    const fa1 = s.pd('breaker', 'FA01', { rcdId: fi, phases: ['L2'] });
+    const fa2 = s.pd('breaker', 'FA02', { rcdId: fi, poles: 1 });
+    const fa3 = s.pd('breaker', 'FA03', { poles: 3 });
+    const ak = s.pd('knxActuator', 'AK1', { supplyId: fa1 });
+    const fi1 = s.pd('rcd', 'FI02', { phases: ['L3'] });
+    const fa4 = s.pd('breaker', 'FA04', { rcdId: fi1 });
+    const fa5 = s.pd('breaker', 'FA05');
+    s.run(setCircuitPhase({ panelDeviceId: fa5, channel: 1, phase: 'L1' }));
+    expect(panelWiring(s.p, s.panelId, []).phases).toEqual({
+      [fi]: ['L1', 'L2', 'L3'],
+      [fa1]: ['L2'],
+      [fa2]: [],
+      [fa3]: ['L1', 'L2', 'L3'],
+      [ak]: ['L2'],
+      [fi1]: ['L3'],
+      [fa4]: ['L3'],
+      [fa5]: ['L1'],
+    });
+  });
+});
+
 describe('svorky vývodů podle kabelu', () => {
   it('žíly podle typu kabelu a fází obvodu', () => {
     expect(cableConductors('CYKY-J 3×2,5', false)).toEqual(['L', 'N', 'PE']);
@@ -148,7 +205,72 @@ describe('svorky vývodů podle kabelu', () => {
     expect(cableConductors('neznámý', false)).toEqual(['L', 'N', 'PE']);
     expect(terminalBlock(['L', 'N', 'PE'], 'CYKY-J 3×6')).toBe('feedThrough');
     expect(terminalBlock(['L', 'N', 'PE'], 'CYKY-J 3×4')).toBe('lnpe');
+    expect(terminalBlock(['L1', 'L2', 'L3', 'N', 'PE'], 'CYKY-J 5×2,5')).toBe('lnpe');
+    expect(terminalBlock(['L1', 'L2', 'L3', 'N', 'PE'], 'CYKY-J 5×6')).toBe('feedThrough');
+    expect(terminalBlock(['L1', 'L2', 'L3', 'PE'], 'CYKY-J 4×2,5')).toBe('feedThrough');
     expect(terminalBlock(['L', 'N'], 'CYKY-O 2×1,5')).toBe('feedThrough');
+  });
+
+  it('žaluzie: černá, hnědá, modrá a zelenožlutá mají každá svou svorku', () => {
+    expect(blindConductors('CYKY-J 4×1,5')).toEqual(['BK', 'BN', 'N', 'PE']);
+    expect(blindConductors('CYKY-J 5×1,5')).toEqual(['BK', 'BN', 'N', '1', 'PE']);
+    expect(blindConductors(null)).toEqual(['BK', 'BN', 'N', 'PE']);
+    expect(blindConductors('CYKY-J 3×1,5')).toBeNull();
+
+    const s = setup();
+    const typed = s.pd('knxActuator', 'AK1', { channelType: 'blind', channels: 4 });
+    const untyped = s.pd('knxActuator', 'AK2', { channels: 4 });
+    const fa = s.pd('breaker', 'FA01');
+    const cable = { deviceIds: ['a' as Id], feederCables: ['CYKY-J 4×1,5'] };
+    const w = panelWiring(s.p, s.panelId, [
+      row('RP/AK1.A', typed, cable),
+      // aktor bez zadaného druhu kanálů: rozhodne připojený motor žaluzie
+      row('RP/AK2.A', untyped, { ...cable, feederBlinds: [true] }),
+      row('RP/AK2.B', untyped, { ...cable, channel: 2, feederBlinds: [false] }),
+      row('RP/FA01', fa, { ...cable, feederBlinds: [true] }),
+    ]);
+    const of = (label: string) => w.terminals.find((g) => g.label === label);
+    for (const label of ['AK1.A', 'AK2.A'])
+      expect(of(label)).toMatchObject({
+        conductors: ['BK', 'BN', 'N', 'PE'],
+        ownNPe: true,
+        block: 'lnpe',
+      });
+    for (const label of ['AK2.B', 'FA01'])
+      expect(of(label)).toMatchObject({ conductors: ['L', 'N', '1', 'PE'], ownNPe: false });
+    // černá na průchozí svorce, hnědá s N a PE na patrové
+    expect(terminalBodies(of('AK1.A')!)).toEqual([['BK'], ['BN', 'N', 'PE']]);
+    expect(terminalBodies(of('FA01')!)).toEqual([['L'], ['1']]);
+    // žaluzie 2 × (patrová + průchozí), ostatní 2 × (L a další žíla); N a PE na přípojnice
+    expect(w.blocks).toEqual({ lnpe: 2, ll: 0, feedThrough: 6 });
+    // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
+    expect([w.peCount, w.peRail]).toEqual([5, 2]);
+  });
+
+  it('malé napětí (žaluzie 24 V DC, LED): očíslované žíly bez N přípojnice', () => {
+    expect(lowVoltageConductors('CYKY-O 2×1,5')).toEqual(['1', '2']);
+    expect(lowVoltageConductors('CYKY-J 5×1,5')).toEqual(['1', '2', '3', '4', 'PE']);
+    expect(lowVoltageConductors(null)).toEqual(['1', '2']);
+    const s = setup();
+    const ak = s.pd('knxActuator', 'AK1', { channelType: 'blindDc', channels: 4 });
+    const w = panelWiring(s.p, s.panelId, [
+      row('RP/AK1.A', ak, {
+        deviceIds: ['a' as Id],
+        feederCables: ['CYKY-O 2×1,5'],
+        feederBlinds: [true],
+      }),
+    ]);
+    expect(w.terminals[0]).toMatchObject({ conductors: ['1', '2'], block: 'feedThrough' });
+    expect(w.nBars[0]!.count).toBe(1); // jen propojka z PE
+  });
+
+  it('řadové svorky skupiny: náhradní žíla zvlášť, velký průřez bez patrových svorek', () => {
+    const g = { conductors: ['BK', 'BN', 'N', '1', 'PE'], ownNPe: true };
+    expect(terminalBodies({ ...g, block: 'lnpe' })).toEqual([['BK'], ['1'], ['BN', 'N', 'PE']]);
+    expect(terminalBodies({ ...g, block: 'feedThrough' })).toHaveLength(5);
+    expect(terminalBodies({ conductors: ['L', 'N', 'PE'], ownNPe: true, block: 'lnpe' })).toEqual([
+      ['L', 'N', 'PE'],
+    ]);
   });
 
   it('svorkovnice: skupina na každý odcházející kabel, zleva podle polohy přístroje', () => {
@@ -174,6 +296,7 @@ describe('svorky vývodů podle kabelu', () => {
         conductors: ['L', 'N', 'PE'],
         block: 'lnpe',
         nBar: 'main',
+        ownNPe: true,
       },
       {
         panelDeviceId: fa1,
@@ -184,6 +307,7 @@ describe('svorky vývodů podle kabelu', () => {
         conductors: ['L', 'N', 'PE'],
         block: 'lnpe',
         nBar: 'main',
+        ownNPe: true,
       },
       {
         panelDeviceId: fa3,
@@ -192,15 +316,20 @@ describe('svorky vývodů podle kabelu', () => {
         label: 'FA03',
         cable: 'CYKY-J 5×4',
         conductors: ['L1', 'L2', 'L3', 'N', 'PE'],
-        block: 'feedThrough',
+        block: 'lnpe',
         nBar: 'main',
+        ownNPe: true,
       },
     ]);
-    // automatický výběr svorek: L/N/PE kabel do 4 mm² → jedna patrová svorka, jinak průchozí
-    expect(w.blocks).toEqual({ lnpe: 2, feedThrough: 3 });
-    // PE všech vývodů na společné PE přípojnici, N bez chrániče na hlavní N přípojnici
-    expect(w.peCount).toBe(3);
-    expect(w.nBars).toEqual([{ id: 'main', label: 'N', count: 3 }]);
+    // L/N/PE kabel do 4 mm² → jedna patrová svorka, 3F kabel k ní navíc svorku pro L2 a L3
+    expect(terminalBodies(w.terminals[2]!)).toEqual([
+      ['L1', 'N', 'PE'],
+      ['L2', 'L3'],
+    ]);
+    expect(w.blocks).toEqual({ lnpe: 3, ll: 1, feedThrough: 0 });
+    // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
+    expect([w.peCount, w.peRail]).toEqual([3, 3]);
+    expect(w.nBars).toEqual([{ id: 'main', label: 'N', count: 4 }]);
   });
 });
 
@@ -266,10 +395,15 @@ describe('N přípojnice podle chráničů', () => {
       ['FA02', 'main'],
       ['FA03', 'device'],
     ]);
+    // vstupní N dostává chránič i jistič s chráničem z hlavní N přípojnice, jistič ne
+    expect(w.neutralFeeds).toEqual([fi, fa3]);
     expect(w.nBars).toEqual([
-      { id: 'main', label: 'N', count: 1 },
-      { id: fi, label: 'N FI01', count: 2 },
+      // propojka z PE, jeden vývod a vstupní N chrániče a RCBO
+      { id: 'main', label: 'N', count: 4 },
+      // N z chrániče a dva vývody
+      { id: fi, label: 'N FI01', count: 3 },
     ]);
-    expect(w.peCount).toBe(4);
+    // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
+    expect([w.peCount, w.peRail]).toEqual([3, 4]);
   });
 });

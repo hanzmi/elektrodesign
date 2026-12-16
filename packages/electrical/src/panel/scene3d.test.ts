@@ -156,6 +156,7 @@ const group = (panelDeviceId: Id, label: string, conductors = ['L', 'N', 'PE']):
   conductors,
   block: 'lnpe',
   nBar: 'main',
+  ownNPe: false,
 });
 
 function wiring(extra: Partial<PanelWiring>): PanelWiring {
@@ -167,9 +168,12 @@ function wiring(extra: Partial<PanelWiring>): PanelWiring {
       met: false,
     },
     links: [],
-    blocks: { lnpe: 0, feedThrough: 0 },
+    blocks: { lnpe: 0, ll: 0, feedThrough: 0 },
     nBars: [{ id: 'main', label: 'N', count: 0 }],
+    neutralFeeds: [],
     peCount: 0,
+    peRail: 0,
+    phases: {},
     terminals: [],
     outputs: [],
     ...extra,

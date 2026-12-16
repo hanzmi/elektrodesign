@@ -19,6 +19,7 @@ import {
   panelTree,
   removePanelDevice,
   circuitAt,
+  connectToPanelDeviceRule,
   replacePanelDevice,
   setCircuitPhase,
   updatePanel,
@@ -187,6 +188,8 @@ function summary(t: TFunction, pd: PanelDevice): string {
     parts.push(`${pd.characteristic ?? ''}${pd.ratedCurrentA ?? '?'}`);
   if (pd.poles) parts.push(`${pd.poles}P`);
   if (pd.residualMa) parts.push(`${pd.residualMa} mA${pd.rcdType ? ` ${pd.rcdType}` : ''}`);
+  if (pd.kind === 'knxBinaryInput')
+    return pd.channels ? t('panelDevice.inputsShort', { n: pd.channels }) : '';
   if (pd.kind === 'knxActuator')
     parts.push(
       `${pd.channels ?? '?'}× ${pd.channelType ? t(`panelDevice.channelType.${pd.channelType}`) : ''}`.trim(),
@@ -238,33 +241,7 @@ function PanelDeviceRow(props: {
       )}
       {props.open && (
         <div className="pd-body">
-          <TextField
-            label={t('panelDevice.label')}
-            value={pd.label}
-            testId="pd-label"
-            onCommit={(v) => upd({ id: pd.id, label: v })}
-          />
-          <SelectField
-            label={t('panelDevice.kindLabel')}
-            value={pd.kind}
-            options={PANEL_DEVICE_KINDS.map((k) => [k, t(`panelDevice.kind.${k}`)])}
-            onChange={(v) =>
-              dispatch(replacePanelDevice({ id: pd.id, kind: v as PanelDeviceKind }))
-            }
-          />
-          {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
-            <SelectField
-              label={t('panelDevice.characteristic')}
-              value={pd.characteristic ?? ''}
-              options={[
-                ['', '—'],
-                ['B', 'B'],
-                ['C', 'C'],
-                ['D', 'D'],
-              ]}
-              onChange={(v) => upd({ id: pd.id, characteristic: v || null })}
-            />
-          )}
+          <PanelDeviceParameters pd={pd} />
           {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
             <SelectField
               label={t('phase.label')}
@@ -278,42 +255,6 @@ function PanelDeviceRow(props: {
               }
             />
           )}
-          {pd.kind !== 'knxActuator' && (
-            <OptionalNumberField
-              label={t('panelDevice.ratedCurrent')}
-              value={pd.ratedCurrentA}
-              testId="pd-rated"
-              onCommit={(v) => upd({ id: pd.id, ratedCurrentA: v })}
-            />
-          )}
-          {pd.kind !== 'knxActuator' && (
-            <OptionalNumberField
-              label={t('panelDevice.poles')}
-              value={pd.poles}
-              onCommit={(v) => upd({ id: pd.id, poles: v })}
-            />
-          )}
-          {(pd.kind === 'rcd' || pd.kind === 'rcbo') && (
-            <>
-              <OptionalNumberField
-                label={t('panelDevice.residual')}
-                value={pd.residualMa}
-                onCommit={(v) => upd({ id: pd.id, residualMa: v })}
-              />
-              <SelectField
-                label={t('panelDevice.rcdType')}
-                value={pd.rcdType ?? ''}
-                options={[
-                  ['', '—'],
-                  ['AC', 'AC'],
-                  ['A', 'A'],
-                  ['F', 'F'],
-                  ['B', 'B'],
-                ]}
-                onChange={(v) => upd({ id: pd.id, rcdType: v || null })}
-              />
-            </>
-          )}
           {pd.kind !== 'rcd' && pd.kind !== 'rcbo' && rcds.length > 0 && (
             <SelectField
               label={t('panelDevice.rcd')}
@@ -323,38 +264,12 @@ function PanelDeviceRow(props: {
             />
           )}
           {pd.kind === 'knxActuator' && (
-            <>
-              <SelectField
-                label={t('panelDevice.channelTypeLabel')}
-                value={pd.channelType ?? ''}
-                options={[
-                  ['', '—'],
-                  ...ACTUATOR_CHANNEL_TYPES.map(
-                    (c) => [c, t(`panelDevice.channelType.${c}`)] as [string, string],
-                  ),
-                ]}
-                onChange={(v) =>
-                  upd({ id: pd.id, channelType: (v || null) as ActuatorChannelType | null })
-                }
-              />
-              <OptionalNumberField
-                label={t('panelDevice.channels')}
-                value={pd.channels}
-                testId="pd-channels"
-                onCommit={(v) => upd({ id: pd.id, channels: v })}
-              />
-              <OptionalNumberField
-                label={t('panelDevice.busCurrent')}
-                value={pd.busCurrentMa}
-                onCommit={(v) => upd({ id: pd.id, busCurrentMa: v })}
-              />
-              <SelectField
-                label={t('panelDevice.supply')}
-                value={pd.supplyId ?? ''}
-                options={[['', '—'], ...breakers.map((x) => [x.id, x.label] as [string, string])]}
-                onChange={(v) => upd({ id: pd.id, supplyId: (v || null) as Id | null })}
-              />
-            </>
+            <SelectField
+              label={t('panelDevice.supply')}
+              value={pd.supplyId ?? ''}
+              options={[['', '—'], ...breakers.map((x) => [x.id, x.label] as [string, string])]}
+              onChange={(v) => upd({ id: pd.id, supplyId: (v || null) as Id | null })}
+            />
           )}
           {usage.length > 0 && (
             <ul className="pd-outputs" data-testid="pd-outputs">
@@ -392,5 +307,132 @@ function PanelDeviceRow(props: {
         </div>
       )}
     </div>
+  );
+}
+
+/** Volba „binární vstup“ v druhu kanálů. */
+const BINARY_INPUT = 'binaryInput';
+
+/** Parametry přístroje společné pro panel vlastností i pohled Rozvaděč (druh, kanály, jmenovité hodnoty). */
+export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
+  const { t } = useTranslation();
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const p = useProjectStore((s) => s.project);
+  const { byCode } = useCatalog();
+  const upd = (f: Parameters<typeof updatePanelDevice>[0]) => dispatch(updatePanelDevice(f));
+  const knxChannels = pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput';
+  // změna druhu kanálů připojené prvky neodpojí, jen upozorní na nevhodné
+  const unsuitable = Object.values(p.connections).filter((c) => {
+    if (c.to.kind !== 'panelDevice' || c.to.panelDeviceId !== pd.id) return false;
+    const item = byCode.get(p.devices[c.deviceId]?.catalogCode ?? '') ?? null;
+    const rule = connectToPanelDeviceRule(item, pd);
+    return !rule.ok && rule.reason === 'channelType';
+  }).length;
+  return (
+    <>
+      <TextField
+        label={t('panelDevice.label')}
+        value={pd.label}
+        testId="pd-label"
+        onCommit={(v) => upd({ id: pd.id, label: v })}
+      />
+      <SelectField
+        label={t('panelDevice.kindLabel')}
+        testId="pd-kind"
+        value={pd.kind}
+        options={PANEL_DEVICE_KINDS.map((k) => [k, t(`panelDevice.kind.${k}`)])}
+        onChange={(v) => dispatch(replacePanelDevice({ id: pd.id, kind: v as PanelDeviceKind }))}
+      />
+      {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
+        <SelectField
+          label={t('panelDevice.characteristic')}
+          value={pd.characteristic ?? ''}
+          options={[
+            ['', '—'],
+            ['B', 'B'],
+            ['C', 'C'],
+            ['D', 'D'],
+          ]}
+          onChange={(v) => upd({ id: pd.id, characteristic: v || null })}
+        />
+      )}
+      {knxChannels && (
+        <>
+          <SelectField
+            label={t('panelDevice.channelTypeLabel')}
+            testId="pd-channel-type"
+            value={pd.kind === 'knxBinaryInput' ? BINARY_INPUT : (pd.channelType ?? '')}
+            options={[
+              ['', '—'],
+              ...ACTUATOR_CHANNEL_TYPES.map(
+                (c) => [c, t(`panelDevice.channelType.${c}`)] as [string, string],
+              ),
+              [BINARY_INPUT, t('panelDevice.binaryInput')],
+            ]}
+            onChange={(v) => {
+              // binární vstup je jiný přístroj než aktor: volba vymění druh přístroje
+              const channelType = (v || null) as ActuatorChannelType | null;
+              if (v === BINARY_INPUT)
+                dispatch(replacePanelDevice({ id: pd.id, kind: 'knxBinaryInput' }));
+              else if (pd.kind === 'knxBinaryInput')
+                dispatch(replacePanelDevice({ id: pd.id, kind: 'knxActuator', channelType }));
+              else upd({ id: pd.id, channelType });
+            }}
+          />
+          {unsuitable > 0 && (
+            <p className="hint warn" data-testid="pd-unsuitable">
+              {t('panelDevice.unsuitable', { count: unsuitable })}
+            </p>
+          )}
+          <OptionalNumberField
+            label={t(pd.kind === 'knxBinaryInput' ? 'panelDevice.inputs' : 'panelDevice.channels')}
+            value={pd.channels}
+            testId="pd-channels"
+            onCommit={(v) => upd({ id: pd.id, channels: v })}
+          />
+          <OptionalNumberField
+            label={t('panelDevice.busCurrent')}
+            value={pd.busCurrentMa}
+            onCommit={(v) => upd({ id: pd.id, busCurrentMa: v })}
+          />
+        </>
+      )}
+      {!knxChannels && (
+        <OptionalNumberField
+          label={t('panelDevice.ratedCurrent')}
+          value={pd.ratedCurrentA}
+          testId="pd-rated"
+          onCommit={(v) => upd({ id: pd.id, ratedCurrentA: v })}
+        />
+      )}
+      {!knxChannels && (
+        <OptionalNumberField
+          label={t('panelDevice.poles')}
+          value={pd.poles}
+          onCommit={(v) => upd({ id: pd.id, poles: v })}
+        />
+      )}
+      {(pd.kind === 'rcd' || pd.kind === 'rcbo') && (
+        <>
+          <OptionalNumberField
+            label={t('panelDevice.residual')}
+            value={pd.residualMa}
+            onCommit={(v) => upd({ id: pd.id, residualMa: v })}
+          />
+          <SelectField
+            label={t('panelDevice.rcdType')}
+            value={pd.rcdType ?? ''}
+            options={[
+              ['', '—'],
+              ['AC', 'AC'],
+              ['A', 'A'],
+              ['F', 'F'],
+              ['B', 'B'],
+            ]}
+            onChange={(v) => upd({ id: pd.id, rcdType: v || null })}
+          />
+        </>
+      )}
+    </>
   );
 }
