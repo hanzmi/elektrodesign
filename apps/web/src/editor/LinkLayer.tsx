@@ -42,6 +42,8 @@ const STATUS: Record<LinkStatus, string> = {
 export function LinkLayer(props: {
   project: Project;
   views: DeviceView[];
+  /** Prvky skryté v zobrazení: jejich kabely, vazby a štítky se nekreslí. */
+  hidden?: ReadonlySet<Id>;
   layer: Layer;
   selectedId: Id | null;
   labels: Map<Id, string>;
@@ -137,7 +139,7 @@ export function LinkLayer(props: {
   if (showPower)
     for (const c of Object.values(p.connections)) {
       // propojka zásuvek v rámečku je uvnitř krabice – bez čáry
-      if (isAssemblyBridge(p, c)) continue;
+      if (isAssemblyBridge(p, c) || props.hidden?.has(c.deviceId)) continue;
       const a = centerOf(c.deviceId);
       const b =
         c.to.kind === 'device' ? centerOf(c.to.deviceId) : panelDevicePoint(c.to.panelDeviceId);
@@ -192,7 +194,7 @@ export function LinkLayer(props: {
     }
   if (showControl && props.cables)
     for (const c of props.cables.values()) {
-      if (c.kind !== 'bus') continue;
+      if (c.kind !== 'bus' || props.hidden?.has(c.deviceId)) continue;
       const isHot =
         selectedId === c.deviceId || selectedId === c.toDeviceId || isSelCable(c.deviceId, 'bus');
       const runs = cablePoints(c) ?? [];
@@ -219,6 +221,11 @@ export function LinkLayer(props: {
     }
   if (showControl || showPower)
     for (const l of Object.values(p.controlLinks)) {
+      if (
+        props.hidden?.has(l.controllerId) ||
+        (l.target.kind === 'device' && props.hidden?.has(l.target.deviceId))
+      )
+        continue;
       const ctrl = byId.get(l.controllerId);
       // v silnoproudu jen klasické ovladače, a jen kde vodič ke světlu nekreslí už připojení
       if (
@@ -312,6 +319,7 @@ export function LinkLayer(props: {
       {handles}
       {showPower &&
         views.map((v) => {
+          if (props.hidden?.has(v.device.id)) return null;
           // kontakt bez připojení není chyba (může patřit do EZS), značku má až připojený
           const st = linkStatus(p, v.device.id, (id) => byId.get(id)?.item ?? null);
           if (

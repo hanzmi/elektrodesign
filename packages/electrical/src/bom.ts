@@ -13,8 +13,10 @@ export interface BomDeviceRow {
   code: string;
   item: CatalogItem | null;
   count: number;
-  /** Součet zadaných délek LED pásků, m; null = nejde o pásky nebo délky chybí. */
+  /** LED pásky se objednávají v metrech: součet zadaných délek, m; null = položka na kusy. */
   lengthM: number | null;
+  /** Pásky bez zadané délky (v součtu chybí). */
+  missingLength: number;
 }
 
 export interface BomFrameRow {
@@ -191,18 +193,24 @@ export function billOfMaterials(
   );
 
   const counts = new Map<string, number>();
-  const ledMetres = new Map<string, number>();
+  const strips = new Map<string, { m: number; missing: number }>();
   for (const d of devices) {
     counts.set(d.catalogCode, (counts.get(d.catalogCode) ?? 0) + 1);
-    if (d.led?.lengthM && items.get(d.catalogCode)?.led?.role === 'strip')
-      ledMetres.set(d.catalogCode, (ledMetres.get(d.catalogCode) ?? 0) + d.led.lengthM);
+    if (items.get(d.catalogCode)?.led?.role === 'strip') {
+      const s = strips.get(d.catalogCode) ?? { m: 0, missing: 0 };
+      strips.set(d.catalogCode, s);
+      if (d.led?.lengthM) s.m += d.led.lengthM;
+      else s.missing += 1;
+    }
     locate?.('device:' + d.catalogCode, d.id);
   }
   const deviceRows = [...counts].map(([code, count]) => ({
     code,
     item: items.get(code) ?? null,
     count,
-    lengthM: ledMetres.get(code) ?? null,
+    // součet desetinných délek bez zbytku po plovoucí čárce
+    lengthM: strips.has(code) ? Math.round(strips.get(code)!.m * 1000) / 1000 : null,
+    missingLength: strips.get(code)?.missing ?? 0,
   }));
   deviceRows.sort(
     (a, b) =>

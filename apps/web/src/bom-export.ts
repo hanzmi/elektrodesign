@@ -83,7 +83,7 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
   const note = [t('bom.note')];
   const devices: XlsxSheet = {
     name: t('bom.sheetDevices'),
-    columnWidths: [16, 12, 22, 20, 14, 40, 18, 10, 8],
+    columnWidths: [16, 12, 22, 20, 14, 40, 18, 10, 8, 10],
     rows: [
       [
         t('bom.code'),
@@ -95,6 +95,7 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
         t('bom.orderCode'),
         t('bom.price'),
         t('bom.count'),
+        t('bom.unitTitle'),
       ],
       ...bom.devices.map((r) => [
         r.code,
@@ -102,12 +103,12 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
         r.item ? t(`catalog.category.${r.item.category}`) : null,
         r.item?.manufacturer ?? null,
         r.item?.series ?? null,
-        r.item && r.lengthM !== null
-          ? t('bom.withLength', { name: r.item.name, m: r.lengthM.toLocaleString('cs-CZ') })
-          : (r.item?.name ?? t('bom.unknown')),
+        (r.item?.name ?? t('bom.unknown')) +
+          (r.missingLength ? ` (${t('bom.stripMissing')}: ${r.missingLength})` : ''),
         r.item?.orderCode ?? null,
         project.materialPricesCzk?.[`device:${r.code}`] ?? r.item?.priceCzk ?? null,
-        r.count,
+        r.lengthM ?? r.count,
+        r.lengthM === null ? t('bom.unit') : 'm',
       ]),
       [],
       note,

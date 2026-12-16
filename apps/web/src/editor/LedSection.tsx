@@ -2,6 +2,7 @@ import type { Device, Id } from '@ed/core';
 import {
   isExtraLowVoltage,
   ledLoad,
+  cableOf,
   ledSizing,
   ledStripPowerW,
   setLedMaxDrop,
@@ -61,6 +62,8 @@ export function LedSection(props: { device: Device }) {
     : null;
   const terminal = traceToPanel(p, d.id).terminal;
   const limit = p.ledMaxDropPct ?? null;
+  const cable = cables.byKey.get(cableKey(d.id, 'power'));
+  const manualType = Boolean(cableOf(p, d.id, 'power')?.cableType);
   // průřezy kolem doporučeného; bez limitu celá řada
   const drops = size?.drops ?? [];
   return (
@@ -112,6 +115,11 @@ export function LedSection(props: { device: Device }) {
               {size.recommendedMm2 !== null
                 ? t('led.recommended', { mm2: num(size.recommendedMm2, 2) })
                 : t('led.tooLong', { mm2: num(drops.at(-1)!.sectionMm2) })}
+            </p>
+          )}
+          {cable?.cableType && (
+            <p className="meta" data-testid="led-cable">
+              {t(manualType ? 'led.cableManual' : 'led.cableAuto', { type: cable.cableType })}
             </p>
           )}
           {size.chosenPct !== null && (

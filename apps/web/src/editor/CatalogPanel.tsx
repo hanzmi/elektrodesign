@@ -1,5 +1,5 @@
 import { disciplineOf } from '@ed/lowvoltage';
-import { type CatalogCategory, type CatalogItem, importCatalogCsv } from '@ed/catalog';
+import { type CatalogItem, importCatalogCsv } from '@ed/catalog';
 import { proposeBlinds, saveCatalogItems } from '@ed/geometry';
 import { Input } from '@fluentui/react-components';
 import {
@@ -14,6 +14,7 @@ import { type ChangeEvent, useMemo, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveCatalogLibrary } from '../autosave';
 import { BLIND_MOTOR_CODE, DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
+import { CATALOG_GROUPS, type CatalogSystem, catalogGroupOf } from '../catalog-groups';
 import { autoCtx, useProjectStore } from '../store';
 import { CatalogSymbol } from './CatalogSymbol';
 import { Panel } from './Panel';
@@ -25,31 +26,6 @@ const EMPTY_DRAG_IMAGE = (() => {
   return img;
 })();
 
-/** Skupiny katalogu v pořadí, v jakém se dům navrhuje. */
-type CatalogSystem = 'power' | 'knx' | 'lowVoltage';
-const GROUPS: { id: string; system: CatalogSystem; categories: CatalogCategory[] }[] = [
-  { id: 'sockets', system: 'power', categories: ['socket', 'socket400'] },
-  { id: 'switches', system: 'power', categories: ['switch'] },
-  { id: 'lights', system: 'power', categories: ['luminaire'] },
-  { id: 'led', system: 'power', categories: ['luminaire'] },
-  { id: 'appliances', system: 'power', categories: ['fixedOutlet'] },
-  { id: 'blinds', system: 'power', categories: ['blind', 'windowContact'] },
-  { id: 'panels', system: 'power', categories: ['panel'] },
-  { id: 'other', system: 'power', categories: ['other'] },
-  { id: 'knxControls', system: 'knx', categories: ['knxPushbutton'] },
-  { id: 'knxSensors', system: 'knx', categories: ['knxSensor'] },
-  { id: 'knxModules', system: 'knx', categories: ['knxModule'] },
-  {
-    id: 'data',
-    system: 'lowVoltage',
-    categories: ['dataOutlet', 'tvOutlet', 'wifiAp', 'camera', 'rack'],
-  },
-  {
-    id: 'security',
-    system: 'lowVoltage',
-    categories: ['ezsDetector', 'ezsContact', 'ezsKeypad', 'ezsSiren'],
-  },
-];
 type CatalogFilter = 'all' | CatalogSystem | 'star' | 'recent';
 
 /** Kolik chyb importu CSV ukázat (zbytek jen počtem). */
@@ -128,14 +104,9 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
   }, [catalog, filter, query, favorites, recent, t, settings.discipline]);
   // hledání a užší výběr ukážou nálezy rovnou, jinak platí rozbalení skupin
   const narrowed = query.trim() !== '' || filter === 'star' || filter === 'recent';
-  const groups = GROUPS.map((g) => ({
+  const groups = CATALOG_GROUPS.map((g) => ({
     ...g,
-    items: items.filter(
-      (i) =>
-        g.categories.includes(i.category) &&
-        // svítidla mají dvě skupiny: běžná a LED pásky se zdroji a ovladači
-        (i.category !== 'luminaire' || !!i.led === (g.id === 'led')),
-    ),
+    items: items.filter((i) => catalogGroupOf(i) === g.id),
   })).filter(
     (g) =>
       g.items.length > 0 &&
@@ -150,7 +121,12 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
 
   const pick = (item: CatalogItem) => {
     saveRecent([item.code, ...recent.filter((c) => c !== item.code)].slice(0, 12));
-    updateSettings({ deviceCode: item.code });
+    // vkládaný prvek musí být vidět
+    const group = catalogGroupOf(item);
+    updateSettings({
+      deviceCode: item.code,
+      hiddenGroups: settings.hiddenGroups.filter((g) => g !== group),
+    });
     setTool('device');
     useProjectStore.setState({ placementTool: 'device' });
   };

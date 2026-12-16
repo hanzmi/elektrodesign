@@ -1,6 +1,7 @@
 import type { CableKind, Id } from '@ed/core';
 import {
   cableOf,
+  isExtraLowVoltage,
   setCableBends,
   setCableFree,
   setCableLocked,
@@ -8,6 +9,7 @@ import {
   setCableType,
 } from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
+import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { TextField } from './fields';
 import { cableKey, metres, useCables } from './routing';
@@ -35,6 +37,10 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
   const entity = cableOf(p, props.deviceId, props.kind);
   const ref = { deviceId: props.deviceId, kind: props.kind };
   const locked = entity?.locked ?? false;
+  const { byCode } = useCatalog();
+  const led =
+    props.kind === 'power' &&
+    isExtraLowVoltage(byCode.get(p.devices[props.deviceId]?.catalogCode ?? '') ?? null);
   return (
     <fieldset className="cable-box" data-testid={`cable-${props.kind}`}>
       <legend>
@@ -53,7 +59,9 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
         onCommit={(v) => dispatch(setCableType({ ...ref, cableType: v.trim() || null }))}
       />
       {!entity?.cableType && c.cableType && (
-        <p className="meta">{t('cable.typeDefault', { type: c.cableType })}</p>
+        <p className="meta">
+          {t(led ? 'cable.typeLed' : 'cable.typeDefault', { type: c.cableType })}
+        </p>
       )}
       <p className="cable-length" data-testid={`cable-length-${props.kind}`}>
         {c.lengthMm === null ? t('cable.lengthNone') : t('cable.length', { m: metres(c.lengthMm) })}{' '}

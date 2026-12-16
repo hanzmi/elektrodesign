@@ -1,4 +1,5 @@
 import { DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
+import { billOfMaterials } from './bom';
 import {
   type ActuatorChannelType,
   type Command,
@@ -32,6 +33,7 @@ import {
   dcBalance,
   devicePowerW,
   ledLoad,
+  ledCableType,
   ledSizing,
   ledStripPowerW,
   setLedMaxDrop,
@@ -211,6 +213,26 @@ describe('příkon pásku a průřez vodiče', () => {
     );
   });
 
+  it('soupis: pásky v metrech, zdroj na kusy', () => {
+    const s = setup();
+    for (const lengthM of [5, 2.4, null]) {
+      const id = s.place('GEN-LED24-1');
+      s.run(updateDevice({ id, led: { wattsPerM: 10, lengthM } }));
+    }
+    s.place('GEN-LED-ZDR24');
+    const rows = billOfMaterials(s.p, DEFAULT_CATALOG_CZ).devices;
+    expect(rows.find((r) => r.code === 'GEN-LED24-1')).toMatchObject({
+      count: 3,
+      lengthM: 7.4,
+      missingLength: 1,
+    });
+    expect(rows.find((r) => r.code === 'GEN-LED-ZDR24')).toMatchObject({
+      count: 1,
+      lengthM: null,
+      missingLength: 0,
+    });
+  });
+
   it('zdroj sečte pásky za sebou, jeho vlastní příkon se nepočítá dvakrát', () => {
     const s = setup();
     const src = s.place('GEN-LED-ZDR24');
@@ -261,6 +283,30 @@ describe('příkon pásku a průřez vodiče', () => {
     // (1 A + 2 A) · 10 m · 2 / 56 / 1 mm² = 1,0714 V
     expect(r.drops.find((d) => d.sectionMm2 === 1)!.dropPct).toBeCloseTo(4.464, 2);
     expect(r.chosenPct).toBeNull();
+  });
+
+  it('typ kabelu: žíla na barvu a společný plus, průřez podle nejhoršího pásku za kabelem', () => {
+    const s = setup();
+    const src = s.place('GEN-LED-ZDR24');
+    const a = s.place('GEN-LED24-CCT');
+    const b = s.place('GEN-LED24-CCT');
+    const ak = s.pd('knxActuator', 'ledCv', 4);
+    const to = { kind: 'panelDevice' as const, panelDeviceId: ak, channel: 1 };
+    s.run(connectDevice({ deviceId: a, to }));
+    s.run(updateDevice({ id: a, led: { wattsPerM: 30, lengthM: 5 } }));
+    const cable = (mm: number) => () => ({ lengthMm: mm, cableType: null });
+    expect(ledCableType(s.p, item, cable(25200), a)).toBeNull();
+    s.run(setLedMaxDrop({ pct: 7.5 }));
+    expect(ledCableType(s.p, item, cable(25200), a)).toBe('CYKY-O 3×4');
+    // CYKY se vyrábí od 1,5 mm²
+    expect(ledCableType(s.p, item, cable(1000), a)).toBe('CYKY-O 3×1,5');
+    expect(ledCableType(s.p, item, cable(500000), a)).toBeNull();
+    // pásek za páskem: první kabel musí vyhovět i druhému; bez jeho údajů se nehádá
+    expect(s.behind(b, a).ok).toBe(true);
+    expect(ledCableType(s.p, item, cable(12000), a)).toBeNull();
+    s.run(updateDevice({ id: b, led: { wattsPerM: 30, lengthM: 5 } }));
+    expect(ledCableType(s.p, item, cable(12000), a)).toBe('CYKY-O 3×6');
+    expect(ledCableType(s.p, item, cable(12000), src)).toBeNull();
   });
 
   it('bez připojení nebo trasy řekne, co chybí', () => {

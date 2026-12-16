@@ -131,7 +131,7 @@
     "note": "Jednotkové ceny platí pro celou stavbu. Vymazáním ceny obnovíte katalogovou hodnotu, pokud existuje. Celý kabel se počítá u výchozího prvku. Přístroje uvnitř rozvaděče patří do místnosti rozvaděče.",
     "total": "Materiál celkem",
     "partial": "Součet oceněných položek",
-    "missing": "Položky bez ceny: {{n}} · Kabely bez délky: {{m}}",
+    "missing": "Položky bez ceny: {{n}} · Kabely a pásky bez délky: {{m}}",
     "unit": "Kč za ks / m",
     "amount": "Množství",
     "item": "Položka",
@@ -557,6 +557,13 @@
     "fit": "Zobrazit vše"
   },
   "ribbon": {
+    "groups": "Prvky",
+    "groupsAll": "Zobrazeny všechny",
+    "groupsHidden_one": "Skryta {{count}} skupina",
+    "groupsHidden_few": "Skryty {{count}} skupiny",
+    "groupsHidden_other": "Skryto {{count}} skupin",
+    "groupsShowAll": "Zobrazit všechny",
+    "groupsHideAll": "Skrýt všechny",
     "panelAddHint": "Kliknutím přidáte na první volné místo, přetažením na zvolené místo DIN lišty.",
     "commands": "Příkazy projektu",
     "home": "Domů",
@@ -943,6 +950,8 @@
     "maxDrop": "Povolený úbytek napětí (%) – celý projekt",
     "distancePanel": "Kabel od KNX stmívače {{from}}: {{m}} m",
     "distance": "Kabel od LED zdroje: {{m}} m",
+    "cableAuto": "Kabel zvolený automaticky: {{type}}",
+    "cableManual": "Ručně zadaný kabel: {{type}}",
     "recommended": "Doporučený průřez: {{mm2}} mm²",
     "tooLong": "Nestačí ani {{mm2}} mm². Dejte zdroj nebo stmívač blíž, použijte 24 V nebo pásek rozdělte.",
     "chosen": "Se zvoleným kabelem je úbytek {{pct}} %.",
@@ -1032,6 +1041,9 @@
     "empty": "Nic nenalezeno."
   },
   "device": {
+    "hidden_one": "{{count}} prvek skrytý",
+    "hidden_few": "{{count}} prvky skryté",
+    "hidden_other": "{{count}} prvků skrytých",
     "item": "Položka",
     "unknownItem": "Neznámá položka {{code}}",
     "height": "Výška osy (mm)",
@@ -1066,7 +1078,8 @@
     "box": "Krabice"
   },
   "bom": {
-    "withLength": "{{name}} (celkem {{m}} m)",
+    "stripMissing": "Pásky bez zadané délky",
+    "unitTitle": "Jednotka",
     "fileName": "soupis-prvku",
     "sheetDevices": "Prvky",
     "sheetFrames": "Rámečky",
@@ -1783,6 +1796,7 @@
     "titleSignal": "Signální kabel kontaktu",
     "type": "Typ kabelu",
     "typeDefault": "podle katalogu ({{type}})",
+    "typeLed": "automaticky podle úbytku napětí ({{type}})",
     "length": "Délka {{m}} m",
     "lengthNone": "Délka: bez trasy",
     "detail": "po trase {{path}} m + k trase {{stub}} m + rezervy {{reserve}} m",

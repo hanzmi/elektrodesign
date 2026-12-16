@@ -81,6 +81,8 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await page.getByTestId('led-max-drop').fill('1');
   await page.getByTestId('led-max-drop').press('Enter');
   await expect(page.getByTestId('led-section-result')).toContainText('Doporučený průřez: ');
+  // RGB: společný plus a tři barvy
+  await expect(page.getByTestId('led-cable')).toContainText('automaticky: CYKY-O 4×');
   await page.getByTestId('led-section').scrollIntoViewIfNeeded();
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-props.png` });
 
@@ -89,6 +91,13 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     await page.getByTestId('catalog-search').fill('LED');
     await page.screenshot({ path: `${process.env['SHOT']}-cat.png` });
   }
+
+  // soupis: pásek v metrech, ne v kusech
+  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  const strip = page.getByRole('dialog').getByRole('row').filter({ hasText: 'GEN-LED24-RGB' });
+  await expect(strip.first()).toContainText('5 m');
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-bom.png` });
+  await page.keyboard.press('Escape');
 
   // potřeba pásku proti výkonu zdrojů: nejdřív zdroj chybí, pak stačí
   const shot = process.env['SHOT'];

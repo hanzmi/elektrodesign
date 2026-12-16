@@ -1,5 +1,12 @@
 import {
   Divider,
+  Menu,
+  MenuDivider,
+  MenuItem,
+  MenuItemCheckbox,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
   Radio,
   RadioGroup,
   Switch,
@@ -63,6 +70,8 @@ import {
   openingThumb,
   wallThumb,
 } from './editor/ToolCatalog';
+import { useCatalog } from './catalog';
+import { CATALOG_GROUPS, catalogGroupOf } from './catalog-groups';
 import { type MainView, type Tool, useProjectStore } from './store';
 import { addPanelDevice, nextPanelDeviceLabel } from '@ed/electrical';
 import type { PanelDeviceKind } from '@ed/core';
@@ -527,6 +536,67 @@ export interface FileActions {
  * Ribbon ve stylu Microsoft 365 (Fluent 2): záložky nahoře, pod nimi skupiny velkých tlačítek
  * s ikonami. Domů = soubor, kreslení, elektro, návrh; Zobrazení = co se kreslí a přichytávání.
  */
+/** Které skupiny prvků půdorys kreslí; nabízí jen skupiny, které v projektu jsou. */
+function HiddenGroupsMenu() {
+  const { t } = useTranslation();
+  const { project, settings, updateSettings } = useProjectStore();
+  const { byCode } = useCatalog();
+  const hidden = settings.hiddenGroups;
+  const used = new Map<string, number>();
+  for (const d of Object.values(project.devices)) {
+    const item = byCode.get(d.catalogCode);
+    if (item) used.set(catalogGroupOf(item), (used.get(catalogGroupOf(item)) ?? 0) + 1);
+  }
+  const groups = CATALOG_GROUPS.filter((g) => used.has(g.id) || hidden.includes(g.id));
+  const off = groups.filter((g) => hidden.includes(g.id)).length;
+  return (
+    <Menu
+      persistOnItemClick
+      checkedValues={{ groups: groups.filter((g) => !hidden.includes(g.id)).map((g) => g.id) }}
+      onCheckedValueChange={(_, d) =>
+        updateSettings({
+          hiddenGroups: groups.filter((g) => !d.checkedItems.includes(g.id)).map((g) => g.id),
+        })
+      }
+    >
+      <MenuTrigger disableButtonEnhancement>
+        <Button data-testid="hidden-groups" disabled={groups.length === 0}>
+          {off > 0 ? t('ribbon.groupsHidden', { count: off }) : t('ribbon.groupsAll')}
+        </Button>
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList>
+          {groups.map((g) => (
+            <MenuItemCheckbox
+              key={g.id}
+              name="groups"
+              value={g.id}
+              data-testid={`show-group-${g.id}`}
+            >
+              {t(`catalog.group.${g.id}`)} ({used.get(g.id) ?? 0})
+            </MenuItemCheckbox>
+          ))}
+          <MenuDivider />
+          <MenuItem
+            disabled={off === 0}
+            data-testid="show-all-groups"
+            onClick={() => updateSettings({ hiddenGroups: [] })}
+          >
+            {t('ribbon.groupsShowAll')}
+          </MenuItem>
+          <MenuItem
+            disabled={off === groups.length}
+            data-testid="hide-all-groups"
+            onClick={() => updateSettings({ hiddenGroups: groups.map((g) => g.id) })}
+          >
+            {t('ribbon.groupsHideAll')}
+          </MenuItem>
+        </MenuList>
+      </MenuPopover>
+    </Menu>
+  );
+}
+
 type RibbonTab = 'home' | 'plan' | 'electro' | 'view';
 /** Záložka, na které je tlačítko nástroje (po zapnutí nástroje se ribbon přepne na ni). */
 const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
@@ -827,6 +897,10 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
                   onChange={(_, d) => updateSettings({ showZones: d.checked })}
                 />
               </div>
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.groups')}>
+              <HiddenGroupsMenu />
             </Group>
             <Divider vertical className="ribbon-sep" />
             <Group label={t('discipline.title')}>

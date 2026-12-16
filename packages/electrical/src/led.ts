@@ -1,6 +1,6 @@
 import type { CatalogItem } from '@ed/catalog';
 import { type Id, type Project, connectionOfDevice, defineCommand, CommandError } from '@ed/core';
-import { childrenIndex, isExtraLowVoltage, traceToPanel } from './connections';
+import { childrenIndex, isExtraLowVoltage, ledChannelCount, traceToPanel } from './connections';
 
 /**
  * LED pásky: příkon z délky a spotřeby na metr a průřez vodiče podle úbytku napětí na kabelu od
@@ -290,6 +290,40 @@ export function ledSizing(
       ...(limit === null ? (['limit'] as const) : []),
     ],
   };
+}
+
+/** Nejmenší vyráběný průřez kabelu CYKY, mm². */
+const CYKY_MIN_MM2 = 1.5;
+
+/**
+ * Kabel k pásku nebo ovladači na malé napětí: `CYKY-O 3×4` = společný plus a žíla na každou barvu
+ * (digitální pásek plus, data a GND, ovladač dvě žíly). Průřez podle nejhoršího pásku, který kabel
+ * napájí. Null = jiný prvek, chybí údaje pro výpočet, nebo nestačí ani největší průřez.
+ */
+export function ledCableType(
+  p: Project,
+  itemOf: ItemOf,
+  cableOf: Parameters<typeof ledSizing>[2],
+  id: Id,
+  index = childrenIndex(p),
+): string | null {
+  const item = itemAt(p, itemOf, id);
+  const role = item?.led?.role;
+  if (!isExtraLowVoltage(item) || (role !== 'strip' && role !== 'controller')) return null;
+  const cores = role === 'controller' ? 2 : item!.led!.digital ? 3 : ledChannelCount(item) + 1;
+  let section = 0;
+  const seen = new Set<Id>();
+  const queue = [id];
+  for (let x = queue.pop(); x; x = queue.pop()) {
+    if (seen.has(x)) continue;
+    seen.add(x);
+    queue.push(...(index.get(x) ?? []));
+    const size = ledSizing(p, itemOf, cableOf, x);
+    if (!size) continue;
+    if (size.recommendedMm2 === null) return null;
+    section = Math.max(section, size.recommendedMm2, CYKY_MIN_MM2);
+  }
+  return section ? `CYKY-O ${cores}×${String(section).replace('.', ',')}` : null;
 }
 
 /** Povolený úbytek napětí na kabelech k LED páskům, % (pro celý projekt); null = nezadaný. */

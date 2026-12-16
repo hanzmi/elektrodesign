@@ -121,6 +121,7 @@ import { cableKey, edgeOccupancy, useCables, useRoutingOptions } from './routing
 import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { ignoresProjectShortcuts, isPlanShortcutTarget } from '../shortcuts';
+import { catalogGroupOf } from '../catalog-groups';
 import { type Selection, type Tool, useProjectStore, userCtx } from '../store';
 import {
   type DeviceView,
@@ -506,9 +507,27 @@ export function Editor(props: {
   /** Dosah přichycení prvku ke stěně: aspoň 400 mm, při oddálení víc. */
   const deviceTolMm = Math.max(400, 3 * tolMm);
 
-  const deviceViews = useMemo(
+  const allViews = useMemo(
     () => (floorId ? floorDeviceViews(project, floorId, byCode) : []),
     [project, floorId, byCode],
+  );
+  /** Prvky skupin skrytých v Zobrazení; vybraný prvek zůstává vidět (nález, výběr v rozvaděči). */
+  const hiddenIds = useMemo(() => {
+    const shown = new Set(selection?.kind === 'device' ? [selection.id, ...multi] : multi);
+    return new Set(
+      allViews
+        .filter(
+          (v) =>
+            v.item &&
+            settings.hiddenGroups.includes(catalogGroupOf(v.item)) &&
+            !shown.has(v.device.id),
+        )
+        .map((v) => v.device.id),
+    );
+  }, [allViews, settings.hiddenGroups, selection, multi]);
+  const deviceViews = useMemo(
+    () => (hiddenIds.size ? allViews.filter((v) => !hiddenIds.has(v.device.id)) : allViews),
+    [allViews, hiddenIds],
   );
   const editedView =
     selection?.kind === 'wall' && elevationTarget
@@ -589,7 +608,7 @@ export function Editor(props: {
     if (placement.kind !== 'wall') return null;
     const at = resolvePlacement(project, placement);
     if (!at) return null;
-    const slots = frameSlots(deviceViews, placement.wallId, at.rotationDeg);
+    const slots = frameSlots(allViews, placement.wallId, at.rotationDeg);
     const hit = findFrameJoin(slots, at, SYMBOL_MM * 1.25, exclude);
     if (!hit) return null;
     const asm = project.assemblies[hit.targetId];
@@ -2287,7 +2306,8 @@ export function Editor(props: {
                 snap={snapPointer}
                 project={proposal?.preview ?? project}
                 preview={proposalPreview}
-                views={deviceViews}
+                views={allViews}
+                hidden={hiddenIds}
                 layer={settings.linkLayer}
                 selectedId={selection?.kind === 'device' ? selection.id : null}
                 labels={circuitLabelMap}
@@ -3385,6 +3405,12 @@ export function Editor(props: {
         )}
         <div className="editor-status" data-testid="plan-stats">
           {status}
+          {hiddenIds.size > 0 && (
+            <span data-testid="plan-hidden">
+              {' · '}
+              {t('device.hidden', { count: hiddenIds.size })}
+            </span>
+          )}
           {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
           {snap && snap.kind !== 'none' && ` · ${t(`snap.${snap.kind}`)}`}
           {commandError && !groupPreview && (
