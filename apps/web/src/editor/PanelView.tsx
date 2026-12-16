@@ -1,7 +1,6 @@
 import {
   ENCLOSURE_MOUNTINGS,
   type Id,
-  LINE_PHASES,
   type LinePhase,
   type PanelDevice,
   type PanelDeviceKind,
@@ -22,7 +21,21 @@ import {
   updateEnclosure,
   updatePanelDevice,
   type PanelWiring,
+  type ConductorEnd,
+  channelShare,
+  conductorNets,
+  conductorPhases,
+  devicePoles,
+  INCOMING_KEY,
+  MET_BAR_KEY,
+  nBarKey,
+  PE_BAR_KEY,
+  panelCombs,
+  panelConductors,
+  type PlacedConductor,
   planTree,
+  poleShare,
+  terminalKey,
   terminalBodies,
   treeJunctions,
   type TreeNet,
@@ -423,10 +436,11 @@ const INCOMING = '__incoming__' as Id;
 /** Sítě, které umí kreslení přívodu hlavního rozvaděče (panelWiring). */
 const INCOMING_NETWORKS: NetworkType[] = ['TN-C-S', 'TN-S', 'TT'];
 /** Zástupná id přípojnic PE, N (hlavní a za chrániči) a MET ve svorkovnici. */
-const BRIDGE_PE = '__bridge_pe__' as Id;
-const BRIDGE_MET = '__met__' as Id;
-const nBridgeId = (bar: Id | 'main') => `__bridge_n_${bar}` as Id;
-const isBridge = (id: Id) => id.startsWith('__bridge_') || id === BRIDGE_MET;
+const BRIDGE_PREFIX = '__bridge_';
+const BRIDGE_PE = `${BRIDGE_PREFIX}${PE_BAR_KEY}` as Id;
+const BRIDGE_MET = `${BRIDGE_PREFIX}${MET_BAR_KEY}` as Id;
+const nBridgeId = (bar: Id | 'main') => `${BRIDGE_PREFIX}${nBarKey(bar)}` as Id;
+const isBridge = (id: Id) => id.startsWith(BRIDGE_PREFIX);
 
 /** Přístroje, jejichž póly se kreslí jako svorky nahoře a dole. */
 const POLE_KINDS = new Set<PanelDevice['kind']>(['mainSwitch', 'meter', 'rcd', 'rcbo', 'breaker']);
@@ -447,6 +461,14 @@ function coreX(g: TerminalGroup, x: number, core: string): number | null {
     ? center
     : center + (tiers.indexOf(core) - (tiers.length - 1) / 2) * 2.5;
 }
+
+/** Klíč skupiny, na kterou se odkazují konce vodičů (`panelConductors`). */
+const endKey = (g: TerminalGroup) =>
+  isIncoming(g)
+    ? INCOMING_KEY
+    : isBridge(g.panelDeviceId)
+      ? g.panelDeviceId.slice(BRIDGE_PREFIX.length)
+      : terminalKey(g);
 
 /** Rozmístění skupin svorek do řad svorkovnice (zalomí se podle šířky skříně). */
 function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number) {
@@ -474,20 +496,7 @@ function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number
 
 /** Konec vodiče: svorka přístroje, nebo řadová svorka v řadě `termRow`. */
 type WirePin = TreePin & { termRow: number | null };
-/** Vodič čelního pohledu; vodiče se stejným `net` mají společný kmen. */
-interface FrontWire {
-  use: 'link' | 'output' | 'rcdN' | 'nFeed';
-  net: string;
-  gutter: 'left' | 'right';
-  from: WirePin;
-  to: WirePin;
-  core: string;
-  /** Přístroje, ke kterým vodič patří (zvýraznění). */
-  ids: Id[];
-  link?: PanelWiring['links'][number];
-  group?: TerminalGroup;
-  label?: string;
-}
+type FrontWire = PlacedConductor<WirePin>;
 
 /** Barvy žil podle ČSN EN 60445: L/L1 hnědá, L2 černá, L3 šedá, N modrá, PE zelenožlutá. */
 const TERM_CLASS = (c: string) =>
@@ -618,182 +627,48 @@ function Front(props: {
   const termRowH = NET_TOP + nets.length * NET_STEP + 4;
   const byId = new Map(props.devices.map((d) => [d.id, d]));
 
-  /**
-   * Vstupy a výstupy přístrojů: chránič, hlavní vypínač, elektroměr a ostatní jsou napájené shora
-   * a výstup mají dole; jističe a RCBO jsou napájené zespodu (z propojovací lišty pod nimi)
-   * a vývod mají nahoře ke svorkám. Proud tak viditelně prochází každým přístrojem.
-   */
-  const inBottom = (pd: PanelDevice) =>
-    pd.kind === 'breaker' || pd.kind === 'rcbo' || pd.kind === 'knxActuator';
-  /** Fáze přívodu přístroje pro kreslení; null = neznámá, kreslí se jeden šedý vodič. */
-  const phasesOf = (id: Id): (LinePhase | null)[] => {
-    const ph = props.wiring?.phases[id] ?? [];
-    return ph.length ? ph : [null];
-  };
-  /**
-   * Svorky pólů zleva doprava: L1, L2, L3 a N vpravo, jako na skutečném přístroji (jeden pól na
-   * modul). Úzký přístroj má jen své fáze. Polohu N určuje typ přístroje, tady je jen obvyklá.
-   */
-  const polesOf = (pd: PanelDevice): string[] => {
-    if (pd.kind === 'knxActuator') return ['L'];
-    const n =
-      pd.kind === 'rcd' ||
-      pd.kind === 'rcbo' ||
-      ((pd.kind === 'mainSwitch' || pd.kind === 'meter') && (pd.poles === 2 || pd.poles === 4));
-    const lines = width(pd) >= 3 ? [...LINE_PHASES] : phasesOf(pd.id).map((x) => x ?? 'L');
-    return n ? [...lines, 'N'] : lines;
-  };
-  /** Poloha svorky pólu od levého kraje přístroje. */
-  const poleDx = (pd: PanelDevice, pole: string | null) => {
-    if (pd.kind === 'knxActuator') return MOD / 2;
-    const poles = polesOf(pd);
-    const i = poles.indexOf(pole ?? 'L');
-    // neznámá fáze širokého přístroje: prostřední pól
-    const at = i >= 0 ? i : poles.includes('L2') && !pole ? 1 : 0;
-    return ((at + 0.5) / poles.length) * (width(pd) * MOD - 2);
-  };
-  /** Svorka vývodu aktoru: kanály po celé šířce, `j` z `n` žil kanálu vedle sebe. */
-  const channelDx = (pd: PanelDevice, channel: number, j: number, n: number) => {
-    const used = (props.wiring?.terminals ?? [])
-      .filter((x) => x.panelDeviceId === pd.id)
-      .map((x) => x.channel);
-    const pitch = (width(pd) * MOD - 2) / Math.max(1, pd.channels ?? 0, ...used);
-    return (channel - 0.5) * pitch + ((j - (n - 1) / 2) * pitch) / Math.max(2, n);
-  };
+  // polohy svorek přístroje od jeho levého kraje (kreslený obdélník je o 2 px užší než moduly)
+  const devW = (pd: PanelDevice) => width(pd) * MOD - 2;
+  const poleDx = (pd: PanelDevice, pole: string | null) =>
+    poleShare(props.wiring, pd, pole) * devW(pd);
 
   // --- stromeček: všechny vodiče ve společném svazku, pořadí bez zbytečného křížení
   // (při tažení přístroje vodiče zůstávají na jeho místě, přerovnají se po puštění)
   const slotX = (pd: PanelDevice) => 48 + pd.slot!.index * MOD;
-  const devPin = (pd: PanelDevice, bottom: boolean, dx: number): WirePin => ({
-    channel: pd.slot!.row + (bottom ? 1 : 0),
-    side: bottom ? 'top' : 'bottom',
-    x: slotX(pd) + dx,
-    termRow: null,
-  });
-  const termPin = (row: number, x: number): WirePin => ({
-    channel: 0,
-    side: 'top',
-    x,
-    termRow: row,
-  });
-  const termOf = (id: Id) => terms.items.find((it) => it.g.panelDeviceId === id);
-  const wires: FrontWire[] = [];
-  for (const l of props.wiring?.links ?? []) {
-    const to = byId.get(l.to);
-    const from = l.from ? byId.get(l.from) : null;
-    if (!to || from === undefined || l.kind === 'busbar') continue;
-    for (const ph of phasesOf(l.to)) {
-      let start: WirePin;
-      if (from) start = devPin(from, !inBottom(from), poleDx(from, ph));
-      else {
-        // z přívodní svorky své fáze (jednofázový přívod má jen L), jinak ze středu fázových svorek
-        const inc = terms.items[0]!;
-        const lines = inc.g.conductors.filter((c) => /^L/.test(c)).length || 1;
-        const k = ph ? inc.g.conductors.indexOf(ph) : -1;
-        start = termPin(
-          inc.row,
-          k >= 0 ? inc.x + k * INC_W + (INC_W - 2) / 2 : inc.x + (lines * INC_W) / 2 - 1,
-        );
-      }
-      wires.push({
-        use: 'link',
-        net: `link:${l.from ?? ''}:${ph ?? ''}`,
-        gutter: 'left',
-        from: start,
-        to: devPin(to, inBottom(to), poleDx(to, ph)),
-        core: ph ?? '',
-        ids: [l.from ?? INCOMING, l.to],
-        link: l,
-      });
+  const pinOf = (e: ConductorEnd): WirePin | null => {
+    if (e.at === 'device') {
+      const pd = byId.get(e.deviceId);
+      return pd
+        ? {
+            channel: pd.slot!.row + (e.bottom ? 1 : 0),
+            side: e.bottom ? 'top' : 'bottom',
+            x: slotX(pd) + e.share * devW(pd),
+            termRow: null,
+          }
+        : null;
     }
-  }
-  for (const it of terms.items) {
-    const tg = it.g;
-    if (!isOutput(tg)) continue;
-    const dev = byId.get(tg.panelDeviceId);
-    // vodič od horní svorky přístroje k L svorce skupiny
-    // (žaluzie má dva spínané směry, tedy dva vodiče)
-    const blind = tg.conductors.filter((c) => c === 'BK' || c === 'BN');
-    const low = tg.conductors.every((c) => /^(\d+|PE)$/.test(c));
-    const lines = tg.conductors.filter((c) => /^L\d$/.test(c));
-    const own = blind.length
-      ? blind
-      : lines.length
-        ? lines
-        : low
-          ? terminalBodies(tg).map((b) => b[0]!)
-          : [terminalBodies(tg)[0]![0]!];
-    // jistič s chráničem má vlastní svorku N
-    for (const [j, core] of [
-      ...own,
-      ...(tg.nBar === 'device' && tg.ownNPe ? ['N'] : []),
-    ].entries()) {
-      // N aktoru napájeného jističem s chráničem vede ze svorky N tohoto jističe
-      const src = core === 'N' && dev?.supplyId ? byId.get(dev.supplyId) : dev;
-      const xt = coreX(tg, it.x, core);
-      if (!src?.slot || xt === null) continue;
-      // aktor má svorky po kanálech, ostatní přístroje po pólech
-      const dx =
-        src.kind === 'knxActuator'
-          ? channelDx(src, tg.channel, j, own.length)
-          : poleDx(src, core === 'L' ? (phasesOf(src.id)[0] ?? null) : core);
-      wires.push({
-        use: 'output',
-        net: `out:${tg.panelDeviceId}:${tg.channel}:${tg.label}:${core}`,
-        gutter: 'right',
-        from: devPin(src, false, dx),
-        to: termPin(it.row, xt),
-        // jednofázový vývod má barvu fáze svého jističe
-        core: (core === 'L' && dev ? phasesOf(dev.id)[0] : null) ?? core,
-        ids: [tg.panelDeviceId],
-        group: tg,
-      });
+    const it = terms.items.find((t) => endKey(t.g) === e.key);
+    if (!it) return null;
+    let x: number | null;
+    if (e.at === 'bar') x = it.x + e.share * (it.tw - 2);
+    else if (!isIncoming(it.g)) x = coreX(it.g, it.x, e.core ?? '');
+    else {
+      const lines = it.g.conductors.filter((c) => /^L/.test(c)).length || 1;
+      const k = e.core ? it.g.conductors.indexOf(e.core) : -1;
+      x = k >= 0 ? it.x + k * INC_W + (INC_W - 2) / 2 : it.x + (lines * INC_W) / 2 - 1;
     }
-  }
-  const mainBar = termOf(nBridgeId('main'));
-  if (props.wiring && mainBar) {
-    // N z výstupu chrániče (dole) na jeho N přípojnici
-    for (const b of props.wiring.nBars) {
-      const bar = b.id === 'main' ? undefined : termOf(nBridgeId(b.id));
-      const rcd = b.id === 'main' ? undefined : byId.get(b.id);
-      if (!bar || !rcd) continue;
-      wires.push({
-        use: 'rcdN',
-        net: `rcdN:${rcd.id}`,
-        gutter: 'right',
-        from: devPin(rcd, true, poleDx(rcd, 'N')),
-        to: termPin(bar.row, bar.x + (bar.tw - 2) / 2),
-        core: 'N',
-        ids: [rcd.id],
-        label: rcd.label,
-      });
-    }
-    // vstupní N chráničů a RCBO z hlavní N přípojnice (za rozdělením PEN)
-    for (const id of props.wiring.neutralFeeds) {
-      const pd = byId.get(id);
-      if (!pd) continue;
-      wires.push({
-        use: 'nFeed',
-        net: 'nFeed',
-        gutter: 'left',
-        from: termPin(mainBar.row, mainBar.x + 6),
-        to: devPin(pd, inBottom(pd), poleDx(pd, 'N')),
-        core: 'N',
-        ids: [id],
-        label: pd.label,
-      });
-    }
-  }
-  const treeNets = new Map<string, TreeNet>();
-  for (const w of wires) {
-    const net = treeNets.get(w.net) ?? { id: w.net, gutter: w.gutter, pins: [] };
-    treeNets.set(w.net, net);
-    for (const q of [w.from, w.to])
-      if (!net.pins.some((o) => o.channel === q.channel && o.side === q.side && o.x === q.x))
-        net.pins.push({ channel: q.channel, side: q.side, x: q.x });
-  }
+    return x === null ? null : { channel: 0, side: 'top', x, termRow: it.row };
+  };
+  // propojky přípojnic a N svorek vedou nad žlabem, kreslí se zvlášť
+  const wires: FrontWire[] = (props.wiring ? panelConductors(props.wiring, props.devices) : [])
+    .filter((w) => w.use !== 'bar' && w.use !== 'tap')
+    .flatMap((w) => {
+      const start = pinOf(w.from);
+      const end = pinOf(w.to);
+      return start && end ? [{ ...w, start, end }] : [];
+    });
   const treeInput = {
-    nets: [...treeNets.values()],
+    nets: conductorNets(wires),
     bounds: { left: 38, right: 48 + props.perRow * MOD + 10, step: LANE, channels: props.rows + 1 },
   };
   // výpočet jen při změně zapojení, ne při každém pohybu myši
@@ -829,8 +704,8 @@ function Front(props: {
         : rowTop(q.channel) + g.top;
   const wirePath = (w: FrontWire) => {
     const route = tree.routes[w.net]!;
-    const mid = treePath(w.from, w.to, route, trackX(w, route.track), laneY);
-    const all = [{ x: w.from.x, y: pinY(w.from) }, ...mid, { x: w.to.x, y: pinY(w.to) }];
+    const mid = treePath(w.start, w.end, route, trackX(w, route.track), laneY);
+    const all = [{ x: w.start.x, y: pinY(w.start) }, ...mid, { x: w.end.x, y: pinY(w.end) }];
     return all.map((q, i) => `${i ? 'L' : 'M'}${q.x} ${q.y}`).join(' ');
   };
   const pick = (id: Id | null) => {
@@ -883,7 +758,7 @@ function Front(props: {
     w.use === 'nFeed'
       ? [nBridgeId('main')]
       : w.use === 'rcdN'
-        ? w.ids.map((id) => nBridgeId(id))
+        ? w.ids.map((id) => nBridgeId(id ?? 'main'))
         : [];
   // lišty, po kterých jde PE svorek vybraného přístroje (u chrániče i obvodů pod ním) na PE přípojnici
   const peTaps = tapped.filter((it) => {
@@ -1017,7 +892,7 @@ function Front(props: {
                 const to = byId.get(l.to);
                 const from = l.from ? byId.get(l.from) : null;
                 if (!to || from === undefined || l.kind === 'busbar') return null;
-                const ph = phasesOf(l.to);
+                const ph = conductorPhases(props.wiring, l.to);
                 const own = wires.filter((w) => w.link === l);
                 return (
                   <g
@@ -1090,7 +965,7 @@ function Front(props: {
                 />
                 {props.wiring &&
                   POLE_KINDS.has(pd.kind) &&
-                  polesOf(pd).flatMap((pole) =>
+                  devicePoles(props.wiring, pd).flatMap((pole) =>
                     [5, g.devH - 5].map((cy) => (
                       <circle
                         key={`${pole}-${cy}`}
@@ -1111,7 +986,7 @@ function Front(props: {
                     {Array.from({ length: pd.channels ?? 0 }, (_, c) => (
                       <circle
                         key={c}
-                        cx={channelDx(pd, c + 1, 0, 1)}
+                        cx={channelShare(props.wiring, pd, c + 1) * devW(pd)}
                         cy={5}
                         r={3}
                         data-testid="pf-port"
@@ -1146,61 +1021,44 @@ function Front(props: {
           {props.wiring && (
             <g className="pf-wiring">
               {/* hřebenová propojka chrániče: jedno izolované těleso pod přístroji, ven jdou jen zuby */}
-              {props.devices
-                .filter((rcd) =>
-                  props.wiring!.links.some((l) => l.from === rcd.id && l.kind === 'busbar'),
-                )
-                .map((rcd) => {
-                  const members = props
-                    .wiring!.links.filter((l) => l.from === rcd.id && l.kind === 'busbar')
-                    .map((l) => byId.get(l.to))
-                    .filter((d): d is PanelDevice => d !== undefined);
-                  // fáze, které jističe odebírají; zub jen k jističům této fáze
-                  const top = rowTop(rcd.slot!.row) + g.top + g.devH;
-                  const cls = hl(rcd.id, ...members.map((d) => d.id));
-                  const bars = ([...LINE_PHASES, null] as (LinePhase | null)[])
-                    .map((ph) => ({
-                      ph,
-                      to: members.filter((d) => phasesOf(d.id).includes(ph)),
-                    }))
-                    .filter((b) => b.to.length > 0)
-                    .map(({ ph, to }) => ({
-                      ph,
-                      teeth: [rcd, ...to].map((d) => ({ id: d.id, x: slotX(d) + poleDx(d, ph) })),
-                    }));
-                  const xs = bars.flatMap((b) => b.teeth.map((q) => q.x));
-                  return (
-                    <g
-                      key={rcd.id}
-                      data-testid="panel-busbar"
-                      data-from={rcd.label}
-                      data-phases={bars.map((b) => b.ph ?? '').join(',')}
-                    >
-                      {bars.flatMap(({ ph, teeth }) =>
-                        teeth.map((q) => (
-                          <line
-                            key={`${ph ?? 'x'}-${q.id}`}
-                            data-phase={ph ?? ''}
-                            x1={q.x}
-                            y1={top - 2}
-                            x2={q.x}
-                            y2={top + 6}
-                            className={`pf-busbar-tooth ${ph?.toLowerCase() ?? ''} ${hl(rcd.id, q.id)}`}
-                          />
-                        )),
-                      )}
-                      <rect
-                        x={Math.min(...xs) - 6}
-                        y={top + 5}
-                        width={Math.max(...xs) - Math.min(...xs) + 12}
-                        height={COMB_H}
-                        rx={2}
-                        className={`pf-busbar ${cls}`}
+              {panelCombs(props.wiring, props.devices).map(({ from: rcd, to, phases, teeth }) => {
+                const top = rowTop(rcd.slot!.row) + g.top + g.devH;
+                const cls = hl(rcd.id, ...to.map((d) => d.id));
+                const at = teeth.map((q) => {
+                  const pd = byId.get(q.deviceId)!;
+                  return { ...q, x: slotX(pd) + q.share * devW(pd) };
+                });
+                const xs = at.map((q) => q.x);
+                return (
+                  <g
+                    key={rcd.id}
+                    data-testid="panel-busbar"
+                    data-from={rcd.label}
+                    data-phases={phases.join(',')}
+                  >
+                    {at.map((q) => (
+                      <line
+                        key={`${q.core}-${q.deviceId}`}
+                        data-phase={q.core}
+                        x1={q.x}
+                        y1={top - 2}
+                        x2={q.x}
+                        y2={top + 6}
+                        className={`pf-busbar-tooth ${q.core.toLowerCase()} ${hl(rcd.id, q.deviceId)}`}
                       />
-                      <title>{t('panelView.link_busbar', { from: rcd.label })}</title>
-                    </g>
-                  );
-                })}
+                    ))}
+                    <rect
+                      x={Math.min(...xs) - 6}
+                      y={top + 5}
+                      width={Math.max(...xs) - Math.min(...xs) + 12}
+                      height={COMB_H}
+                      rx={2}
+                      className={`pf-busbar ${cls}`}
+                    />
+                    <title>{t('panelView.link_busbar', { from: rcd.label })}</title>
+                  </g>
+                );
+              })}
               {/* svorkovnice vývodů nahoře ve skříni: kabely končí na svorkách podle svých žil */}
               <g data-testid="panel-terminals">
                 {/* řadové svorky jsou ve skutečnosti na vlastní DIN liště nahoře ve skříni */}
@@ -1436,7 +1294,7 @@ function Front(props: {
                     testId?: string;
                     rcd?: string;
                     /** Přístroje, ke kterým vodič patří (zvýraznění); bez nich přívod. */
-                    ids?: Id[];
+                    ids?: (Id | null)[];
                     /** Přípojnice na koncích vodiče. */
                     bars?: Id[];
                   }[] = [];
@@ -1491,7 +1349,7 @@ function Front(props: {
                         testId: w.use === 'rcdN' ? 'panel-rcd-n' : 'panel-n-feed',
                         ids: w.ids,
                         bars: barsOf(w),
-                        ...(w.label ? { rcd: w.label } : {}),
+                        rcd: byId.get(w.ids[0]!)?.label ?? '',
                       });
                   for (const [j, net] of nets.entries()) {
                     const bar = at(net.bar);

@@ -1,5 +1,4 @@
 import type { PanelDeviceKind } from '@ed/core';
-import type { Scene3dWireKind } from '@ed/electrical';
 
 /** Barvy přístrojů podle druhu – společné pro čelní pohled a 3D. */
 export const KIND_COLOR: Partial<Record<PanelDeviceKind, string>> = {
@@ -20,22 +19,24 @@ export const KIND_COLOR: Partial<Record<PanelDeviceKind, string>> = {
 
 export const DEFAULT_DEVICE_COLOR = '#f8fafc';
 
-/** Barvy vodičů ve 3D podle druhu (přívod, propojka, napájení, vývod). */
-export const WIRE_COLOR: Record<Scene3dWireKind, string> = {
-  incoming: '#7c2d12',
-  wire: '#a16207',
-  supply: '#475569',
-  output: '#111827',
+/** Barvy žil podle ČSN EN 60445: L1 hnědá, L2 černá, L3 šedá, N modrá, PE zelená. */
+const CORE_COLOR: Record<string, string> = {
+  L: '#8b4513',
+  L1: '#8b4513',
+  BN: '#8b4513',
+  L2: '#111827',
+  BK: '#111827',
+  L3: '#6b7280',
+  N: '#2563eb',
+  PE: '#16a34a',
 };
+/** Vodič, u kterého fáze není určená. */
+export const UNKNOWN_CORE_COLOR = '#94a3b8';
 
-/** Barva svorky podle vodiče: N modrá, PE zelená, ostatní šedá. */
-export const terminalColor = (c: string) =>
-  c === 'BK'
-    ? '#1f2937'
-    : c === 'BN'
-      ? '#8b4513'
-      : c === 'N'
-        ? '#3b82f6'
-        : c === 'PE' || c === 'PEN'
-          ? '#84cc16'
-          : '#9ca3af';
+export const wireColor = (core: string) => CORE_COLOR[core] ?? UNKNOWN_CORE_COLOR;
+
+/** Izolace hřebenové propojky. */
+export const COMB_COLOR = '#cbd5e1';
+
+/** Barva svorky podle žíly, PEN a MET jako PE. */
+export const terminalColor = (c: string) => wireColor(c === 'PEN' || c === 'MET' ? 'PE' : c);

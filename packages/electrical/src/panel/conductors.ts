@@ -1,0 +1,326 @@
+import { type Id, LINE_PHASES, type LinePhase, type PanelDevice } from '@ed/core';
+import { defaultModules } from './layout';
+import type { TreeNet, TreePin } from './tree';
+import { type PanelLink, type PanelWiring, type TerminalGroup, terminalBodies } from './wiring';
+
+/**
+ * Jednotlivé vodiče rozvaděče pro kreslení: odkud kam vedou, která je to žíla a kterých přístrojů
+ * se týká. Společné pro čelní pohled i 3D, každý pohled si jen převede konce na souřadnice.
+ */
+
+export type ConductorEnd =
+  /** Svorka přístroje: `share` = poloha od levého kraje v podílu jeho šířky. */
+  | { at: 'device'; deviceId: Id; bottom: boolean; share: number }
+  /** Svorka přívodu nebo vývodu; `core` null = střed fázových svorek (neznámá fáze). */
+  | { at: 'terminal'; key: string; core: string | null }
+  /** Přípojnice PE, N nebo MET: `share` = místo na přípojnici. */
+  | { at: 'bar'; key: string; share: number };
+
+export interface PanelConductor {
+  /**
+   * `link` mezi přístroji nebo z přívodu, `output` vývod ke svorce, `rcdN` N z chrániče na jeho
+   * přípojnici, `nFeed` vstupní N z hlavní přípojnice, `tap` N svorek vývodů na přípojnici,
+   * `bar` přívod a propojky přípojnic (PEN, PE, N, MET).
+   */
+  use: 'link' | 'output' | 'rcdN' | 'nFeed' | 'tap' | 'bar';
+  /** Vodiče se stejným `net` mají společný kmen. */
+  net: string;
+  /** Bok skříně, kterým vodič přechází mezi řadami. */
+  gutter: 'left' | 'right';
+  from: ConductorEnd;
+  to: ConductorEnd;
+  /** Fáze (`L1`–`L3`), `BK`/`BN`, `N`, `PE`, číslo žíly; prázdné = fáze neznámá. */
+  core: string;
+  /** Přístroje, kterých se vodič týká (zvýraznění); null = přívod. */
+  ids: (Id | null)[];
+  link?: PanelLink;
+  group?: TerminalGroup;
+}
+
+export const INCOMING_KEY = 'incoming';
+export const PE_BAR_KEY = 'PE';
+export const MET_BAR_KEY = 'MET';
+export const nBarKey = (id: Id | 'main') => `N:${id}`;
+export const terminalKey = (g: Pick<TerminalGroup, 'panelDeviceId' | 'channel' | 'label'>) =>
+  `out:${g.panelDeviceId}:${g.channel}:${g.label}`;
+
+const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
+
+/**
+ * Vstupy a výstupy přístrojů: chránič, hlavní vypínač, elektroměr a ostatní jsou napájené shora
+ * a výstup mají dole; jističe, RCBO a aktory jsou napájené zespodu (z propojovací lišty pod nimi)
+ * a vývod mají nahoře ke svorkám. Proud tak viditelně prochází každým přístrojem.
+ */
+export const fedFromBottom = (pd: Pick<PanelDevice, 'kind'>) =>
+  pd.kind === 'breaker' || pd.kind === 'rcbo' || pd.kind === 'knxActuator';
+
+/** Fáze přívodu přístroje pro kreslení; null = neznámá, kreslí se jeden šedý vodič. */
+export function conductorPhases(
+  wiring: Pick<PanelWiring, 'phases'> | null,
+  id: Id,
+): (LinePhase | null)[] {
+  const ph = wiring?.phases[id] ?? [];
+  return ph.length ? ph : [null];
+}
+
+/**
+ * Svorky pólů zleva doprava: L1, L2, L3 a N vpravo, jako na skutečném přístroji (jeden pól na
+ * modul). Úzký přístroj má jen své fáze. Polohu N určuje typ přístroje, tady je jen obvyklá.
+ */
+export function devicePoles(wiring: Pick<PanelWiring, 'phases'> | null, pd: PanelDevice): string[] {
+  if (pd.kind === 'knxActuator') return ['L'];
+  const n =
+    pd.kind === 'rcd' ||
+    pd.kind === 'rcbo' ||
+    ((pd.kind === 'mainSwitch' || pd.kind === 'meter') && (pd.poles === 2 || pd.poles === 4));
+  const lines =
+    width(pd) >= 3 ? [...LINE_PHASES] : conductorPhases(wiring, pd.id).map((x) => x ?? 'L');
+  return n ? [...lines, 'N'] : lines;
+}
+
+/** Poloha svorky pólu v podílu šířky přístroje. */
+export function poleShare(
+  wiring: Pick<PanelWiring, 'phases'> | null,
+  pd: PanelDevice,
+  pole: string | null,
+): number {
+  if (pd.kind === 'knxActuator') return 0.5 / width(pd);
+  const poles = devicePoles(wiring, pd);
+  const i = poles.indexOf(pole ?? 'L');
+  // neznámá fáze širokého přístroje: prostřední pól
+  const at = i >= 0 ? i : poles.includes('L2') && !pole ? 1 : 0;
+  return (at + 0.5) / poles.length;
+}
+
+/** Svorka vývodu aktoru: kanály po celé šířce, `j` z `n` žil kanálu vedle sebe. */
+export function channelShare(
+  wiring: Pick<PanelWiring, 'terminals'> | null,
+  pd: PanelDevice,
+  channel: number,
+  j = 0,
+  n = 1,
+): number {
+  const used = (wiring?.terminals ?? [])
+    .filter((x) => x.panelDeviceId === pd.id)
+    .map((x) => x.channel);
+  const pitch = 1 / Math.max(1, pd.channels ?? 0, ...used);
+  return (channel - 0.5) * pitch + ((j - (n - 1) / 2) * pitch) / Math.max(2, n);
+}
+
+/** Všechny vodiče mezi zobrazenými přístroji a svorkami (bez hřebenových propojek). */
+export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): PanelConductor[] {
+  const byId = new Map(devices.map((d) => [d.id, d]));
+  const phasesOf = (id: Id) => conductorPhases(wiring, id);
+  const dev = (pd: PanelDevice, bottom: boolean, share: number): ConductorEnd => ({
+    at: 'device',
+    deviceId: pd.id,
+    bottom,
+    share,
+  });
+  const bar = (key: string, share: number): ConductorEnd => ({ at: 'bar', key, share });
+  const out: PanelConductor[] = [];
+
+  for (const l of wiring.links) {
+    const to = byId.get(l.to);
+    const from = l.from ? byId.get(l.from) : null;
+    if (!to || from === undefined || l.kind === 'busbar') continue;
+    for (const ph of phasesOf(l.to))
+      out.push({
+        use: 'link',
+        net: `link:${l.from ?? ''}:${ph ?? ''}`,
+        gutter: 'left',
+        from: from
+          ? dev(from, !fedFromBottom(from), poleShare(wiring, from, ph))
+          : // jednofázový přívod má jen L, pak vede ze středu fázových svorek
+            {
+              at: 'terminal',
+              key: INCOMING_KEY,
+              core: ph && wiring.incoming.conductors.includes(ph) ? ph : null,
+            },
+        to: dev(to, fedFromBottom(to), poleShare(wiring, to, ph)),
+        core: ph ?? '',
+        ids: [l.from, l.to],
+        link: l,
+      });
+  }
+
+  for (const g of wiring.terminals) {
+    const own = byId.get(g.panelDeviceId);
+    const key = terminalKey(g);
+    const bodies = terminalBodies(g);
+    // vodič od horní svorky přístroje k L svorce skupiny
+    // (žaluzie má dva spínané směry, tedy dva vodiče)
+    const blind = g.conductors.filter((c) => c === 'BK' || c === 'BN');
+    const low = g.conductors.every((c) => /^(\d+|PE)$/.test(c));
+    const lines = g.conductors.filter((c) => /^L\d$/.test(c));
+    const live = blind.length
+      ? blind
+      : lines.length
+        ? lines
+        : low
+          ? bodies.map((b) => b[0]!)
+          : [bodies[0]![0]!];
+    // jistič s chráničem má vlastní svorku N
+    const cores = [...live, ...(g.nBar === 'device' && g.ownNPe ? ['N'] : [])];
+    for (const [j, core] of cores.entries()) {
+      // N aktoru napájeného jističem s chráničem vede ze svorky N tohoto jističe
+      const src = core === 'N' && own?.supplyId ? byId.get(own.supplyId) : own;
+      if (!src || !bodies.some((b) => b.includes(core))) continue;
+      out.push({
+        use: 'output',
+        net: `${key}:${core}`,
+        gutter: 'right',
+        // aktor má svorky po kanálech, ostatní přístroje po pólech
+        from: dev(
+          src,
+          false,
+          src.kind === 'knxActuator'
+            ? channelShare(wiring, src, g.channel, j, live.length)
+            : poleShare(wiring, src, core === 'L' ? (phasesOf(src.id)[0] ?? null) : core),
+        ),
+        to: { at: 'terminal', key, core },
+        // jednofázový vývod má barvu fáze svého jističe
+        core: (core === 'L' && own ? phasesOf(own.id)[0] : null) ?? core,
+        ids: [g.panelDeviceId],
+        group: g,
+      });
+    }
+  }
+
+  // N z výstupu chrániče (dole) na jeho N přípojnici
+  for (const b of wiring.nBars) {
+    const rcd = b.id === 'main' ? undefined : byId.get(b.id);
+    if (!rcd) continue;
+    out.push({
+      use: 'rcdN',
+      net: `rcdN:${rcd.id}`,
+      gutter: 'right',
+      from: dev(rcd, true, poleShare(wiring, rcd, 'N')),
+      to: bar(nBarKey(rcd.id), 0.5),
+      core: 'N',
+      ids: [rcd.id],
+    });
+  }
+  // vstupní N chráničů a RCBO z hlavní N přípojnice (za rozdělením PEN)
+  for (const id of wiring.neutralFeeds) {
+    const pd = byId.get(id);
+    if (!pd) continue;
+    out.push({
+      use: 'nFeed',
+      net: 'nFeed',
+      gutter: 'left',
+      from: bar(nBarKey('main'), 0.1875),
+      to: dev(pd, fedFromBottom(pd), poleShare(wiring, pd, 'N')),
+      core: 'N',
+      ids: [id],
+    });
+  }
+  // N řadových svorek na přípojnici (PE svorek jde DIN lištou)
+  for (const g of wiring.terminals) {
+    if (!g.ownNPe || g.nBar === 'device' || !g.conductors.includes('N')) continue;
+    if (!wiring.nBars.some((b) => b.id === g.nBar)) continue;
+    out.push({
+      use: 'tap',
+      net: `tap:${g.nBar}`,
+      gutter: 'right',
+      from: { at: 'terminal', key: terminalKey(g), core: 'N' },
+      to: bar(nBarKey(g.nBar), 0.8),
+      core: 'N',
+      ids: [g.panelDeviceId, ...(g.nBar === 'main' ? [] : [g.nBar])],
+    });
+  }
+  // přívod přípojnic: PEN na PE a propojka na N, jinak N a PE zvlášť; MET z PE přípojnice
+  const feed = (core: string, key: string, as: string) => {
+    if (wiring.incoming.conductors.includes(core))
+      out.push({
+        use: 'bar',
+        net: `bar:${core}`,
+        gutter: 'left',
+        from: { at: 'terminal', key: INCOMING_KEY, core },
+        to: bar(key, 0.5),
+        core: as,
+        ids: [null],
+      });
+  };
+  feed('PEN', PE_BAR_KEY, 'PE');
+  feed('PE', PE_BAR_KEY, 'PE');
+  feed('N', nBarKey('main'), 'N');
+  if (wiring.incoming.penSplit)
+    out.push({
+      use: 'bar',
+      net: 'bar:split',
+      gutter: 'left',
+      from: bar(PE_BAR_KEY, 0.65),
+      to: bar(nBarKey('main'), 0.5),
+      core: 'N',
+      ids: [null],
+    });
+  if (wiring.incoming.met)
+    out.push({
+      use: 'bar',
+      net: 'bar:MET',
+      gutter: 'left',
+      from: bar(PE_BAR_KEY, 0.35),
+      to: bar(MET_BAR_KEY, 0.5),
+      core: 'PE',
+      ids: [null],
+    });
+  return out;
+}
+
+export interface CombTooth {
+  deviceId: Id;
+  core: string;
+  share: number;
+}
+
+/** Hřebenové propojky: chránič a jističe za ním, zuby jen na odebíraných fázích. */
+export function panelCombs(
+  wiring: PanelWiring,
+  devices: PanelDevice[],
+): { from: PanelDevice; to: PanelDevice[]; phases: string[]; teeth: CombTooth[] }[] {
+  const byId = new Map(devices.map((d) => [d.id, d]));
+  const members = new Map<Id, PanelDevice[]>();
+  for (const l of wiring.links) {
+    const to = byId.get(l.to);
+    if (l.kind !== 'busbar' || !l.from || !to || !byId.has(l.from)) continue;
+    members.set(l.from, [...(members.get(l.from) ?? []), to]);
+  }
+  return [...members].map(([id, to]) => {
+    const from = byId.get(id)!;
+    const used = [...LINE_PHASES, null]
+      .map((ph) => ({ ph, to: to.filter((d) => conductorPhases(wiring, d.id).includes(ph)) }))
+      .filter((b) => b.to.length > 0);
+    return {
+      from,
+      to,
+      phases: used.map((b) => b.ph ?? ''),
+      teeth: used.flatMap((b) =>
+        [from, ...b.to].map((d) => ({
+          deviceId: d.id,
+          core: b.ph ?? '',
+          share: poleShare(wiring, d, b.ph),
+        })),
+      ),
+    };
+  });
+}
+
+/** Vodič s konci převedenými na kanály a polohy X daného pohledu. */
+export interface PlacedConductor<P extends TreePin = TreePin> extends PanelConductor {
+  start: P;
+  end: P;
+}
+
+/** Spojí vodiče stejného `net` do rozvětvených sítí pro `planTree`. */
+export function conductorNets(placed: PlacedConductor[]): TreeNet[] {
+  const nets = new Map<string, TreeNet>();
+  for (const w of placed) {
+    const net = nets.get(w.net) ?? { id: w.net, gutter: w.gutter, pins: [] };
+    nets.set(w.net, net);
+    for (const q of [w.start, w.end])
+      if (!net.pins.some((o) => o.channel === q.channel && o.side === q.side && o.x === q.x))
+        net.pins.push({ channel: q.channel, side: q.side, x: q.x });
+  }
+  return [...nets.values()];
+}

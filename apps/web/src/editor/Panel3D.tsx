@@ -15,12 +15,16 @@ import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
 import { exportPanelGlb } from '../export/panel-glb';
 import { useProjectStore } from '../store';
-import { DEFAULT_DEVICE_COLOR, KIND_COLOR, WIRE_COLOR, terminalColor } from './panel-colors';
+import {
+  COMB_COLOR,
+  DEFAULT_DEVICE_COLOR,
+  KIND_COLOR,
+  terminalColor,
+  wireColor,
+} from './panel-colors';
 
 const SELECTED = '#2563eb';
 const NO_RAYCAST = () => null;
-
-/** Barvy vodičů podle druhu vazby a svorek podle žíly (šedá fáze, modrá N, zelenožlutá PE). */
 
 /**
  * 3D pohled rozvaděče (M7c): skříň, DIN lišty a přístroje podle čelního pohledu, dvířka a svislý
@@ -111,6 +115,7 @@ export function Panel3D(props: {
           data-wires={scene.wires.length}
           data-terminals={scene.terminals.length}
           data-busbars={scene.busbars.length}
+          data-cores={[...new Set(scene.wires.map((w) => w.core || '?'))].sort().join(',')}
           data-door={doorOpen ? 'open' : 'closed'}
           data-section={cut.toFixed(2)}
           data-hit={hits}
@@ -280,18 +285,37 @@ function SceneContent(props: {
             w={b.w}
             h={b.h}
             d={b.d}
-            color="#b45309"
+            color={COMB_COLOR}
             planes={planes}
           />
         ))}
+        {sc.busbars.flatMap((b) =>
+          b.teeth.map((q) => (
+            <Box
+              key={`bt${b.from}${q.deviceId}${q.core}`}
+              x={q.x}
+              y={q.y}
+              z={b.z + 2}
+              w={q.w}
+              h={q.h}
+              d={b.d - 4}
+              color={wireColor(q.core)}
+              planes={planes}
+            />
+          )),
+        )}
         {sc.wires.map((wr, i) => {
+          // jako v čelním pohledu: vodiče vybraného přístroje zesílí, ostatní zesvětlají
           const active = props.selected !== null && wr.deviceIds.includes(props.selected);
+          const dim = props.selected !== null && !active;
           return (
             <Line
-              key={`w${i}`}
+              key={`w${i}${dim ? 'd' : ''}`}
               points={wr.points}
-              color={active ? SELECTED : WIRE_COLOR[wr.kind]}
-              lineWidth={active ? 3.5 : 2}
+              color={wireColor(wr.core)}
+              lineWidth={active ? 4 : 2}
+              transparent={dim}
+              opacity={dim ? 0.2 : 1}
               clippingPlanes={planes}
               raycast={NO_RAYCAST}
             />

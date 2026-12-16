@@ -3,10 +3,11 @@ import { type PanelWiring, panelScene } from '@ed/electrical';
 import * as THREE from 'three';
 import { downloadBytes } from '../file';
 import {
+  COMB_COLOR,
   DEFAULT_DEVICE_COLOR,
   KIND_COLOR,
-  WIRE_COLOR,
   terminalColor,
+  wireColor,
 } from '../editor/panel-colors';
 import { safe } from './panel-drawing';
 
@@ -85,12 +86,16 @@ export async function panelGlb(
       terminalColor(tm.conductor),
     ),
   );
-  for (const b of sc.busbars) box(`propojka-${b.from}`, b.x, b.y, b.z, b.w, b.h, b.d, '#b45309');
+  for (const b of sc.busbars) {
+    box(`propojka-${b.from}`, b.x, b.y, b.z, b.w, b.h, b.d, COMB_COLOR);
+    for (const q of b.teeth)
+      box(`zub-${q.core}`, q.x, q.y, b.z + 2, q.w, q.h, b.d - 4, wireColor(q.core));
+  }
   sc.wires.forEach((wr, i) => {
     const geo = new THREE.BufferGeometry().setFromPoints(
       wr.points.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
     );
-    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: WIRE_COLOR[wr.kind] }));
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: wireColor(wr.core) }));
     line.name = `vodic-${i}`;
     inner.add(line);
   });
