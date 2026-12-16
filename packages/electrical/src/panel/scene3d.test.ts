@@ -11,7 +11,7 @@ import { placeDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import { addPanelDevice, createPanel } from '../connection-commands';
 import { movePanelDevice, updateEnclosure } from './commands';
-import { ILLUSTRATIVE_3D, MODULE_MM, panelScene, sectionX } from './scene3d';
+import { ILLUSTRATIVE_3D, MODULE_MM, panelScene, sectionX, terminalLabels } from './scene3d';
 import type { PanelWiring, TerminalGroup } from './wiring';
 
 function setup() {
@@ -324,6 +324,14 @@ describe('panelScene – vodiče ve 3D', () => {
     expect(
       sc.wires.find((x) => x.kind === 'neutral' && x.deviceIds.includes(fa1))!.deviceIds,
     ).toEqual([fa1, fi]);
+    // přípojnice na koncích vodičů a popisky skupin svorek
+    const onBar = (key: string) => sc.wires.filter((x) => x.bars.includes(key)).length;
+    expect(onBar(`N:${fi}`)).toBe(2); // N z chrániče a svorka FA01
+    expect(onBar('N:main')).toBe(3); // propojka z PE, N do chrániče a svorka FA03
+    expect(onBar('PE')).toBe(3); // PEN, propojka na N a MET
+    const labels = terminalLabels(sc.terminals);
+    expect(labels.filter((x) => x.bar).map((x) => x.text)).toEqual(['PE', 'N', 'N FI01', 'MET']);
+    expect(labels.filter((x) => !x.bar).map((x) => x.text)).toEqual(['incoming', 'FA01', 'FA03']);
     // zuby hřebenové propojky jen na odebíraných fázích, póly chrániče na jeden modul
     const teeth = sc.busbars[0]!.teeth;
     expect(teeth.map((x) => x.core)).toEqual(['L1', 'L1', 'L2', 'L2']);

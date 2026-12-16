@@ -126,6 +126,8 @@ export interface Scene3dWire {
   to: string;
   /** Přístroje, kterých se vodič týká (zvýraznění při výběru). */
   deviceIds: Id[];
+  /** Klíče přípojnic na koncích vodiče (zvýraznění po kliknutí na přípojnici). */
+  bars: string[];
   /** Pravoúhlá trasa, mm. */
   points: Point3[];
 }
@@ -141,6 +143,38 @@ export interface Scene3dBusbar {
   d: number;
   /** Zuby k jednotlivým pólům v barvě fáze. */
   teeth: { core: string; deviceId: Id; x: number; y: number; w: number; h: number }[];
+}
+
+/** Popisek skupiny svorek: střed horní hrany čela. */
+export interface Scene3dTerminalLabel {
+  key: string;
+  text: string;
+  /** Přípojnice (PE, N, MET) jde vybrat kliknutím. */
+  bar: boolean;
+  x: number;
+  y: number;
+  z: number;
+  /** Šířka skupiny. */
+  w: number;
+}
+
+/** Popisky skupin svorek; přívod má text `incoming`, který UI nahradí podle jazyka. */
+export function terminalLabels(terminals: Scene3dTerminal[]): Scene3dTerminalLabel[] {
+  const groups = new Map<string, Scene3dTerminal[]>();
+  for (const t of terminals) groups.set(t.key, [...(groups.get(t.key) ?? []), t]);
+  return [...groups].map(([key, ts]) => {
+    const x = Math.min(...ts.map((t) => t.x));
+    const w = Math.max(...ts.map((t) => t.x + t.w)) - x;
+    return {
+      key,
+      text: ts[0]!.group,
+      bar: key !== INCOMING_KEY && ts[0]!.deviceId === null,
+      x: x + w / 2,
+      y: Math.max(...ts.map((t) => t.y + t.h)),
+      z: ts[0]!.z + ts[0]!.d,
+      w,
+    };
+  });
 }
 
 export interface PanelScene3d {
@@ -460,6 +494,7 @@ function routeWires(
       from: w.from.at === 'device' ? w.from.deviceId : null,
       to: groupOf(w.to),
       deviceIds: w.ids.filter((id): id is Id => id !== null),
+      bars: [w.from, w.to].flatMap((e) => (e.at === 'bar' ? [e.key] : [])),
       points,
     };
   });

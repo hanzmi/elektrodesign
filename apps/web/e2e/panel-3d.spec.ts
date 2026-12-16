@@ -62,6 +62,18 @@ test('3D pohled rozvaděče: přístroje, dvířka, řez a společný výběr s 
   await page.mouse.click(box.x + x, box.y + y);
   await expect(fa02).toHaveAttribute('aria-pressed', 'true');
 
+  // přípojnice: zvýrazní své vodiče a zruší výběr přístroje, druhý klik ji vypne
+  const barN = page.locator('[data-testid="panel3d-bar"][data-label="N"]');
+  await barN.click();
+  await expect(barN).toHaveAttribute('aria-pressed', 'true');
+  await expect(fa02).toHaveAttribute('aria-pressed', 'false');
+  await expect(canvas).not.toHaveAttribute('data-highlighted', '0');
+  await barN.click();
+  await expect(canvas).toHaveAttribute('data-highlighted', '0');
+  await barN.click();
+  await fa02.click();
+  await expect(barN).toHaveAttribute('aria-pressed', 'false');
+
   // výběr ze seznamu a přepnutí do čelního pohledu – vybraný zůstane
   await page.locator('[data-testid="panel3d-device"][data-label="FI01"]').click();
   await page.getByTestId('panel-sub-front').click();
