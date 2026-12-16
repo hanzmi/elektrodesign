@@ -172,6 +172,7 @@ function wiring(extra: Partial<PanelWiring>): PanelWiring {
     nBars: [{ id: 'main', label: 'N', count: 0 }],
     neutralFeeds: [],
     supplyNeutrals: [],
+    supplyEarths: [],
     buses: [],
     peCount: 0,
     peRail: 0,

@@ -99,15 +99,22 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(project).toContainText('chybí zdroj 24 V');
   if (shot) await page.screenshot({ path: `${shot}-dc1.png` });
   await clickMm(page, 3200, 50);
-  await page.getByTestId('panel-add-dcSupply').click();
   await page
     .getByTestId('panel-device')
-    .filter({ hasText: 'GD' })
+    .filter({ hasText: 'AK1' })
     .getByRole('button')
     .first()
     .click();
-  await page.getByTestId('pd-dc-voltage').fill('24');
-  await page.getByTestId('pd-dc-voltage').press('Enter');
+  await expect(page.getByTestId('pd-no-dc')).toBeVisible();
+  await page.getByTestId('pd-add-dc').click();
+  await expect(page.getByTestId('pd-no-dc')).toHaveCount(0);
+  await page
+    .getByTestId('panel-device')
+    .filter({ has: page.locator('strong', { hasText: 'GD01' }) })
+    .getByRole('button')
+    .first()
+    .click();
+  await expect(page.getByTestId('pd-dc-voltage')).toHaveValue('24');
   await page.getByTestId('pd-dc-power').fill('60');
   await page.getByTestId('pd-dc-power').press('Enter');
   await expect(project).toContainText('chybí 12 W');
@@ -130,12 +137,19 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     page.locator(`[data-testid="panel-front-device"][data-label="${label}"]`);
   await device('GD01').click();
   await page.getByTestId('pd-fed-from').selectOption({ index: 1 });
+  await device('G01').click();
+  await page.getByTestId('pd-fed-from').selectOption({ index: 1 });
+  for (const pole of ['L', 'N', 'PE'])
+    await expect(device('G01').locator(`[data-testid="pf-port"][data-pole="${pole}"]`)).toHaveCount(
+      1,
+    );
+  await expect(page.getByTestId('panel-pe-feed')).toHaveCount(1);
   const led = device('AK1');
   for (const pole of ['A', 'B', 'C', 'D', 'V+', 'GND'])
     await expect(led.locator(`[data-testid="pf-port"][data-pole="${pole}"]`)).toHaveCount(1);
   await expect(led.getByTestId('pf-knx')).toHaveCount(1);
   await expect(page.locator('[data-testid="panel-wire"][data-kind="dc"] path')).toHaveCount(2);
-  await expect(page.locator('[data-testid="panel-wire"][data-kind="supply"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="panel-wire"][data-kind="supply"]')).toHaveCount(2);
   await expect(page.getByTestId('panel-knx-bus')).toHaveCount(1);
   await page
     .getByTestId('panel-front')

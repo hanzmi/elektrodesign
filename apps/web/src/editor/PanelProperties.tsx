@@ -18,7 +18,10 @@ import {
   outputPairRule,
   channelName,
   outputUsage,
+  actuatorLedVoltage,
   directSupply,
+  isLedActuator,
+  isMainsPsu,
   supplyKinds,
   panelOccupancy,
   panelTree,
@@ -328,13 +331,14 @@ export function SupplyField({
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
   const p = useProjectStore((s) => s.project);
-  if (pd.kind !== 'knxActuator' && pd.kind !== 'dcSupply') return null;
+  const { byCode } = useCatalog();
+  if (pd.kind !== 'knxActuator' && !isMainsPsu(pd)) return null;
   const kinds = supplyKinds(pd);
   const choices = Object.values(p.panelDevices)
     .filter((x) => x.panelId === pd.panelId && x.id !== pd.id && kinds.includes(x.kind))
     .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
   const auto = directSupply(p, { ...pd, supplyId: null });
-  return (
+  const field = (
     <SelectField
       label={label}
       value={choices.some((x) => x.id === pd.supplyId) ? pd.supplyId! : ''}
@@ -349,6 +353,32 @@ export function SupplyField({
         dispatch(updatePanelDevice({ id: pd.id, supplyId: (v || null) as Id | null }))
       }
     />
+  );
+  if (!isLedActuator(pd) || choices.length > 0) return field;
+  const volts = actuatorLedVoltage(p, (code) => byCode.get(code) ?? null, pd.id);
+  return (
+    <>
+      {field}
+      <p className="hint" data-testid="pd-no-dc">
+        {t('panelDevice.noDcSupply')}
+      </p>
+      <button
+        data-testid="pd-add-dc"
+        onClick={() =>
+          dispatch(
+            addPanelDevice({
+              panelId: pd.panelId,
+              kind: 'dcSupply',
+              label: nextPanelDeviceLabel(p, pd.panelId, 'dcSupply'),
+              dcVoltageV: volts,
+              place: true,
+            }),
+          )
+        }
+      >
+        {volts ? t('panelDevice.addDcVolts', { v: volts }) : t('panelDevice.addDc')}
+      </button>
+    </>
   );
 }
 

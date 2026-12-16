@@ -1464,6 +1464,7 @@
     "phaseMismatch": "{{label}} je na fázích {{phases}}, ale chránič {{rcd}} vede jen {{rcdPhases}}.",
     "noRating": "Jistič {{label}} napájí prvky, ale nemá zadaný jmenovitý proud.",
     "noSupply": "KNX aktor {{label}} nemá napájecí jistič.",
+    "noPsuBreaker": "Zdroj {{label}} nemá napájecí jistič.",
     "noDcSupply": "LED aktor {{label}} nemá v rozvaděči zdroj 12/24 V, ze kterého by byl napájen.",
     "labelWithoutDevice": "Popisek {{label}} z výkresu: rozvaděč {{panel}} nemá přístroj {{device}}."
   },
@@ -1580,6 +1581,9 @@
     "unsuitable_few": "{{count}} připojené prvky se na tento druh kanálů nehodí – přepojte je.",
     "unsuitable_other": "{{count}} připojených prvků se na tento druh kanálů nehodí – přepojte je.",
     "supply": "Napájen z",
+    "noDcSupply": "LED aktor napájí samostatný zdroj 12/24 V. Zdroj KNX je jen pro sběrnici, na LED pásky nestačí.",
+    "addDc": "Přidat zdroj 12/24 V",
+    "addDcVolts": "Přidat zdroj {{v}} V",
     "supplyAuto": "automaticky: {{label}}",
     "busCurrent": "Odběr ze sběrnice (mA)"
   },

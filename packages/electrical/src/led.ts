@@ -183,6 +183,22 @@ export function dcBalance(
   };
 }
 
+/** Napětí pásků připojených na LED aktor; null = žádný pásek nebo různá napětí. */
+export function actuatorLedVoltage(p: Project, itemOf: ItemOf, panelDeviceId: Id): number | null {
+  const volts = new Set<number>();
+  for (const c of Object.values(p.connections)) {
+    const led = itemAt(p, itemOf, c.deviceId)?.led;
+    if (
+      c.to.kind === 'panelDevice' &&
+      c.to.panelDeviceId === panelDeviceId &&
+      led?.role === 'strip' &&
+      led.voltageV
+    )
+      volts.add(led.voltageV);
+  }
+  return volts.size === 1 ? [...volts][0]! : null;
+}
+
 /** Průřez žíly z označení kabelu (`CYKY-O 2×1,5`, `H05VV-F 4G1,5`); null = neznámý. */
 export function conductorSectionMm2(cableType: string | null): number | null {
   // sdělovací kabely mají v označení průměr žíly (J-Y(St)Y 2×2×0,8), ne průřez

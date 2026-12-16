@@ -463,6 +463,7 @@ function routeWires(
     tap: 'neutral',
     bar: 'bar',
     bus: 'bus',
+    peFeed: 'bar',
   };
   const groupOf = (e: ConductorEnd) =>
     e.at === 'device' ? e.deviceId : (terminals.find((t) => t.key === e.key)?.group ?? e.key);

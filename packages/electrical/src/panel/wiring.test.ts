@@ -338,6 +338,27 @@ describe('svorky vývodů podle kabelu', () => {
     ]);
   });
 
+  it('zdroj KNX na 230 V: L z jističe, N a PE z přípojnic', () => {
+    const s = setup();
+    const fa = s.pd('breaker', 'FA01', { place: true, phases: ['L3'] });
+    const gk = s.pd('knxPsu', 'GK1', { place: true });
+    const before = panelWiring(s.p, s.panelId, []);
+    expect(before.links.some((l) => l.to === gk)).toBe(false);
+    s.run(updatePanelDevice({ id: gk, supplyId: fa }));
+    const w = panelWiring(s.p, s.panelId, []);
+    expect(w.links).toContainEqual({ from: fa, to: gk, kind: 'supply' });
+    expect(w.nBars[0]!.count).toBe(before.nBars[0]!.count + 1);
+    expect(w.peCount).toBe(before.peCount + 1);
+    const ends = panelConductors(w, Object.values(s.p.panelDevices)).flatMap((c) =>
+      c.to.at === 'device' && c.to.deviceId === gk ? [[c.core, c.to.share, c.to.bottom]] : [],
+    );
+    expect(ends).toEqual([
+      ['L3', 1 / 8, true],
+      ['N', 3 / 8, true],
+      ['PE', 5 / 8, true],
+    ]);
+  });
+
   it('řadové svorky skupiny: náhradní žíla zvlášť, velký průřez bez patrových svorek', () => {
     const g = { conductors: ['BK', 'BN', 'N', '1', 'PE'], ownNPe: true };
     expect(terminalBodies({ ...g, block: 'lnpe' })).toEqual([['BK'], ['1'], ['BN', 'N', 'PE']]);

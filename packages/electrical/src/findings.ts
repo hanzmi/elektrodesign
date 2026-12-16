@@ -11,7 +11,7 @@ import {
 import { labelTarget } from './circuit-labels';
 import { type CircuitRow, circuitTable } from './panel/circuits';
 import { previewPanelLayout } from './panel/commands';
-import { directSupply, isLedActuator, supplyBreaker } from './panel/supply';
+import { directSupply, isLedActuator, isMainsPsu, supplyBreaker } from './panel/supply';
 
 /**
  * Kontroly projektu jako nálezy (M5c R8). Hodnoty z norem bere jen z profilu a z přepisů projektu;
@@ -217,10 +217,10 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
           { kind: 'panelDevice', id: pd.id },
           'warning',
         );
-      if (pd.kind === 'knxActuator' && !directSupply(p, pd))
+      if ((pd.kind === 'knxActuator' || isMainsPsu(pd)) && !directSupply(p, pd))
         add(
           'PANEL.CONSISTENCY',
-          isLedActuator(pd) ? 'noDcSupply' : 'noSupply',
+          isMainsPsu(pd) ? 'noPsuBreaker' : isLedActuator(pd) ? 'noDcSupply' : 'noSupply',
           { label: pd.label },
           { kind: 'panelDevice', id: pd.id },
           'warning',

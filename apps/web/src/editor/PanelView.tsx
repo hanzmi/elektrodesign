@@ -27,6 +27,7 @@ import {
   dcShare,
   hasKnxTerminal,
   isLedActuator,
+  isMainsPsu,
   knxShare,
   conductorNets,
   conductorPhases,
@@ -999,7 +1000,7 @@ function Front(props: {
                     )),
                   )}
                 {props.wiring &&
-                  pd.kind === 'dcSupply' &&
+                  isMainsPsu(pd) &&
                   devicePoles(props.wiring, pd).map((pole) => (
                     <circle
                       key={pole}
@@ -1431,6 +1432,15 @@ function Front(props: {
                         ids: w.ids,
                         bars: barsOf(w),
                         rcd: byId.get(w.ids[0]!)?.label ?? '',
+                      });
+                  for (const w of wires)
+                    if (w.use === 'peFeed')
+                      paths.push({
+                        d: wirePath(w),
+                        cls: 'pf-link pe rcd',
+                        testId: 'panel-pe-feed',
+                        ids: w.ids,
+                        bars: barsOf(w),
                       });
                   for (const w of wires)
                     if (w.use === 'bus')

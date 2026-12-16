@@ -2,7 +2,14 @@ import type { Id, LinePhase, PanelDevice, Project } from '@ed/core';
 import { circuitAt } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
 import { defaultModules } from './layout';
-import { directSupply, isLedActuator, type PanelBus, panelBuses, supplyBreaker } from './supply';
+import {
+  directSupply,
+  isLedActuator,
+  isMainsPsu,
+  type PanelBus,
+  panelBuses,
+  supplyBreaker,
+} from './supply';
 
 /**
  * Zapojení přístrojů v rozvaděči pro čelní pohled: kdo koho napájí a kam vedou vývody.
@@ -181,8 +188,10 @@ export interface PanelWiring {
   nBars: NBar[];
   /** Přístroje s chráničem, do kterých vede N z hlavní N přípojnice (chrániče a RCBO). */
   neutralFeeds: Id[];
-  /** N zdrojů 12/24 V za jejich jističem. */
+  /** N zdrojů KNX a 12/24 V za jejich jističem. */
   supplyNeutrals: { id: Id; bar: NBarRef; breakerId: Id }[];
+  /** Zdroje KNX s jističem: jejich PE vede z PE přípojnice. */
+  supplyEarths: Id[];
   /** Přístroje propojené sběrnicí KNX, po liniích. */
   buses: PanelBus[];
   /**
@@ -210,7 +219,7 @@ const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
 export function supplyPhases(p: Project, pd: PanelDevice): LinePhase[] {
   if (pd.phases?.length) return [...pd.phases];
   if (isLedActuator(pd)) return [];
-  if (pd.kind === 'knxActuator' || pd.kind === 'dcSupply') {
+  if (pd.kind === 'knxActuator' || isMainsPsu(pd)) {
     const supply = directSupply(p, pd);
     return supply ? supplyPhases(p, supply) : [];
   }
@@ -262,7 +271,7 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   }
 
   // napájení KNX aktorů a zdrojů 12/24 V; LED aktory ze zdroje
-  for (const pd of [...of('knxActuator'), ...of('dcSupply')]) {
+  for (const pd of [...of('knxActuator'), ...all.filter(isMainsPsu)]) {
     const s = directSupply(p, pd);
     if (s?.panelId === panelId)
       links.push({ from: s.id, to: pd.id, kind: s.kind === 'dcSupply' ? 'dc' : 'supply' });
@@ -282,9 +291,7 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     // N vývodů aktoru patří k chrániči jističe, který aktor napájí
     const own = p.panelDevices[id];
     const pd =
-      own?.kind === 'knxActuator' || own?.kind === 'dcSupply'
-        ? (supplyBreaker(p, own) ?? own)
-        : own;
+      own && (own.kind === 'knxActuator' || isMainsPsu(own)) ? (supplyBreaker(p, own) ?? own) : own;
     if (pd?.kind === 'rcbo') return 'device';
     return pd?.rcdId && rcdSet.has(pd.rcdId) ? pd.rcdId : 'main';
   };
@@ -361,10 +368,13 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   const peOf = (has: (g: TerminalGroup) => boolean) =>
     terminals.filter((g) => has(g) && g.conductors.includes('PE')).length;
   const neutralFeeds = [...of('rcd'), ...of('rcbo')].map((d) => d.id);
-  const supplyNeutrals = of('dcSupply').flatMap((d) => {
+  const supplyNeutrals = all.filter(isMainsPsu).flatMap((d) => {
     const s = directSupply(p, d);
     return s?.panelId === panelId ? [{ id: d.id, bar: nBarOf(d.id), breakerId: s.id }] : [];
   });
+  const supplyEarths = supplyNeutrals
+    .map((x) => x.id)
+    .filter((id) => p.panelDevices[id]!.kind === 'knxPsu');
   const dcN = (bar: NBarRef) => supplyNeutrals.filter((x) => x.bar === bar).length;
   // přívod přípojnice: N nebo propojka z PE (rozdělení PEN), PE nebo PEN
   const inN = penSplit || conductors.includes('N') ? 1 : 0;
@@ -384,6 +394,7 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     phases: Object.fromEntries(all.map((d) => [d.id, supplyPhases(p, d)])),
     neutralFeeds,
     supplyNeutrals,
+    supplyEarths,
     buses: panelBuses(p, panelId),
     nBars: [
       {
@@ -395,7 +406,8 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
         .sort(byLabel)
         .map((r) => ({ id: r.id, label: `N ${r.label}`, count: 1 + nCount(r.id) + dcN(r.id) })),
     ],
-    peCount: inPe + (penSplit ? 1 : 0) + (main ? 1 : 0) + peOf((g) => !g.ownNPe),
+    peCount:
+      inPe + (penSplit ? 1 : 0) + (main ? 1 : 0) + peOf((g) => !g.ownNPe) + supplyEarths.length,
     peRail: peOf((g) => g.ownNPe),
     terminals,
     outputs,

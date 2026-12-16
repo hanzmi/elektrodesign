@@ -10,6 +10,10 @@ import {
 export const isLedActuator = (pd: Pick<PanelDevice, 'kind' | 'channelType'>): boolean =>
   pd.kind === 'knxActuator' && (pd.channelType === 'ledCv' || pd.channelType === 'ledCc');
 
+/** Zdroj na 230 V (pro sběrnici KNX nebo 12/24 V), který napájí jistič. */
+export const isMainsPsu = (pd: { kind: PanelDeviceKind }): boolean =>
+  pd.kind === 'dcSupply' || pd.kind === 'knxPsu';
+
 /** Přístroje se svorkou sběrnice KNX: účastníci, spojka linií a zdroj sběrnice. */
 export const hasKnxTerminal = (pd: { kind: PanelDeviceKind }): boolean =>
   KNX_BUS_KINDS.includes(pd.kind) || pd.kind === 'knxCoupler' || pd.kind === 'knxPsu';
