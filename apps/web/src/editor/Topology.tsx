@@ -1,5 +1,6 @@
 import type { Id, Panel, PanelDevice } from '@ed/core';
 import {
+  channelName,
   childrenIndex,
   circuitAt,
   linkStatus,
@@ -10,7 +11,7 @@ import {
 } from '@ed/electrical';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { useCatalog } from '../catalog';
+import { categoryIn, useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCircuitLabels } from './circuit-labels';
 import { deviceCaption } from './ConnectPopover';
@@ -66,7 +67,8 @@ function pdSummary(t: TFunction, pd: PanelDevice): string {
 function PanelNode(props: { panel: Panel; all: Panel[] }) {
   const { t } = useTranslation();
   const { project: p } = useProjectStore();
-  const occ = panelOccupancy(p, props.panel.id);
+  const { byCode } = useCatalog();
+  const occ = panelOccupancy(p, props.panel.id, categoryIn(p, byCode));
   const children = props.all.filter((x) => x.fedFrom === props.panel.id);
   return (
     <li className="topo-panel">
@@ -103,8 +105,10 @@ function PanelDeviceNode(props: { pd: PanelDevice }) {
   const { t } = useTranslation();
   const { project: p } = useProjectStore();
   const index = childrenIndex(p);
-  const usage = outputUsage(p, props.pd.id);
-  const occ = occupancy(p, props.pd.id);
+  const { byCode } = useCatalog();
+  const categoryOf = categoryIn(p, byCode);
+  const usage = outputUsage(p, props.pd.id, categoryOf);
+  const occ = occupancy(p, props.pd.id, categoryOf);
   const phase = circuitAt(p, props.pd.id, 1)?.phase ?? null;
   return (
     <li>
@@ -124,7 +128,13 @@ function PanelDeviceNode(props: { pd: PanelDevice }) {
             {usage.length > 1 && (
               <div className="topo-row">
                 <span className="pd-port">{u.name}</span>
-                {u.direct.length === 0 && <span className="meta">{t('link.free')}</span>}
+                {u.direct.length === 0 && (
+                  <span className="meta">
+                    {u.pair === null
+                      ? t('link.free')
+                      : t('link.pairOf', { name: channelName(u.pair) })}
+                  </span>
+                )}
                 {u.controllers.map((c) => (
                   <DeviceButton key={c} id={c} prefix="⇠ " />
                 ))}

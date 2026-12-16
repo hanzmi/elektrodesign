@@ -16,6 +16,7 @@ import {
   disconnectDevice,
   isPowered,
   linkStatus,
+  outputPairRule,
   outputUsage,
   panelByDevice,
   panelOccupancy,
@@ -27,7 +28,7 @@ import {
 } from '@ed/electrical';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalog } from '../catalog';
+import { categoryIn, useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 
 /** Kategorie, které ovládají jiné prvky (spínač, KNX tlačítko a čidla, PIR). */
@@ -141,7 +142,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
   // ---- rozvaděč: přehled místo připojení
   if (panel) {
-    const occ = panelOccupancy(p, panel.id);
+    const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode));
     return (
       <div className="connect-popover" data-testid="connect-popover" role="dialog">
         <header>
@@ -169,7 +170,11 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
     Object.values(p.panelDevices).filter((x) => x.panelId === form.panelId && x.kind !== 'rcd'),
   );
   const chosen = form.panelDeviceId ? p.panelDevices[form.panelDeviceId] : undefined;
-  const usage = chosen ? outputUsage(p, chosen.id) : [];
+  const categoryOf = categoryIn(p, byCode);
+  const usage = chosen ? outputUsage(p, chosen.id, categoryOf) : [];
+  const pairRule = (channel: number) =>
+    outputPairRule(p, d.id, { panelDeviceId: chosen!.id, channel }, categoryOf);
+  const chosenRule = chosen && form.mode === 'panel' ? pairRule(form.channel) : null;
   const upstream = conn?.to.kind === 'device' ? conn.to.deviceId : null;
 
   const save = () => {
@@ -291,16 +296,26 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                     value={form.channel}
                     onChange={(e) => setForm({ ...form, channel: Number(e.target.value) })}
                   >
-                    {usage.map((u) => (
-                      <option key={u.channel} value={u.channel}>
-                        {u.name} –{' '}
-                        {u.direct.length === 0
-                          ? t('link.free')
-                          : t('link.used', { count: u.devices.length })}
-                      </option>
-                    ))}
+                    {usage.map((u) => {
+                      const rule = pairRule(u.channel);
+                      return (
+                        <option key={u.channel} value={u.channel} disabled={!rule.ok}>
+                          {u.name} –{' '}
+                          {!rule.ok
+                            ? t(`link.refusal.${rule.reason}`)
+                            : u.direct.length > 0
+                              ? t('link.used', { count: u.devices.length })
+                              : t('link.free')}
+                        </option>
+                      );
+                    })}
                   </select>
                 </label>
+              )}
+              {chosenRule && !chosenRule.ok && (
+                <p className="hint warn" data-testid="connect-pair-refusal">
+                  {t(`link.refusal.${chosenRule.reason}`)}
+                </p>
               )}
               {chosen && usage.length === 0 && <p className="hint">{t('link.noChannels')}</p>}
             </>
@@ -470,7 +485,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
           <button
             className="primary"
             data-testid="connect-save"
-            disabled={!form.panelDeviceId}
+            disabled={!form.panelDeviceId || chosenRule?.ok === false}
             onClick={save}
           >
             {t('link.save')}

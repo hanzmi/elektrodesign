@@ -167,21 +167,38 @@ export interface OutputUse {
   devices: Id[];
   /** Ovladače napojené na kanál (KNX vazby). */
   controllers: Id[];
+  /** Žaluzie na univerzálním aktoru: druhý výstup dvojice (druhý směr); jinak null. */
+  pair: number | null;
 }
 
+type CategoryOf = (deviceId: Id) => CatalogItem['category'] | null;
+
+/**
+ * Druhý výstup dvojice univerzálního aktoru. V žaluziovém režimu tvoří jeden kanál sousední
+ * výstupy A/B, C/D… (MDT AKU); žaluzie smí být zapsaná na kterémkoli z nich.
+ */
+export const pairedOutput = (channel: number) => (channel % 2 === 1 ? channel + 1 : channel - 1);
+
 /** Obsazenost vývodů a kanálů přístroje („Port view“). */
-export function outputUsage(p: Project, panelDeviceId: Id): OutputUse[] {
+export function outputUsage(
+  p: Project,
+  panelDeviceId: Id,
+  /** Druh prvku podle katalogu; bez něj se dvojice výstupů žaluzií nepoznají. */
+  categoryOf: CategoryOf = () => null,
+): OutputUse[] {
   const pd = p.panelDevices[panelDeviceId];
   if (!pd) return [];
   const index = childrenIndex(p);
   const n = outputCount(pd);
+  const direct = (channel: number) => index.get(terminalKey({ panelDeviceId, channel })) ?? [];
+  const blindAt = (channel: number) => direct(channel).some((id) => categoryOf(id) === 'blind');
   const out: OutputUse[] = [];
   for (let ch = 1; ch <= n; ch++) {
     const t = { panelDeviceId, channel: ch };
     out.push({
       channel: ch,
       name: pd.kind === 'knxActuator' ? channelName(ch) : String(ch),
-      direct: index.get(terminalKey(t)) ?? [],
+      direct: direct(ch),
       devices: circuitDevices(p, t, index),
       controllers: Object.values(p.controlLinks)
         .filter(
@@ -191,27 +208,40 @@ export function outputUsage(p: Project, panelDeviceId: Id): OutputUse[] {
             l.target.channel === ch,
         )
         .map((l) => l.controllerId),
+      pair:
+        pd.channelType === 'universal' && (blindAt(ch) || blindAt(pairedOutput(ch)))
+          ? pairedOutput(ch)
+          : null,
     });
   }
   return out;
 }
 
 /** Počet obsazených vývodů / kanálů ze všech („3/8“). */
-export function occupancy(p: Project, panelDeviceId: Id): { used: number; total: number } {
-  const usage = outputUsage(p, panelDeviceId);
+export function occupancy(
+  p: Project,
+  panelDeviceId: Id,
+  categoryOf?: CategoryOf,
+): { used: number; total: number } {
+  const usage = outputUsage(p, panelDeviceId, categoryOf);
   return {
-    used: usage.filter((u) => u.direct.length > 0 || u.controllers.length > 0).length,
+    used: usage.filter((u) => u.direct.length > 0 || u.controllers.length > 0 || u.pair !== null)
+      .length,
     total: usage.length,
   };
 }
 
 /** Obsazenost celého rozvaděče přes všechny přístroje s vývody. */
-export function panelOccupancy(p: Project, panelId: Id): { used: number; total: number } {
+export function panelOccupancy(
+  p: Project,
+  panelId: Id,
+  categoryOf?: CategoryOf,
+): { used: number; total: number } {
   let used = 0;
   let total = 0;
   for (const pd of Object.values(p.panelDevices)) {
     if (pd.panelId !== panelId) continue;
-    const o = occupancy(p, pd.id);
+    const o = occupancy(p, pd.id, categoryOf);
     used += o.used;
     total += o.total;
   }
@@ -258,6 +288,10 @@ export type ConnectRefusal =
   | 'noOutput'
   /** druh kanálu aktoru neodpovídá prvku (motor žaluzie jen na žaluziový kanál…) */
   | 'channelType'
+  /** žaluzie na univerzálním aktoru: druhý výstup dvojice chybí */
+  | 'pairMissing'
+  /** výstup nebo jeho dvojice patří jinému prvku (žaluzie potřebuje oba) */
+  | 'pairTaken'
   /** cílový prvek nemá silové připojení */
   | 'targetNotPowered'
   /** cyklus */
@@ -326,6 +360,39 @@ export function connectToPanelDeviceRule(
       return { ok: false, reason: 'channelType' };
   }
   return { ok: true };
+}
+
+/**
+ * Dvojice výstupů univerzálního aktoru: žaluzie potřebuje oba výstupy volné, jiný prvek nesmí na
+ * výstup, který už používá žaluzie. Více žaluzií na témže výstupu je souběh a projde.
+ */
+export function outputPairRule(
+  p: Project,
+  deviceId: Id,
+  t: Terminal,
+  categoryOf: CategoryOf,
+): { ok: true } | { ok: false; reason: ConnectRefusal } {
+  const pd = p.panelDevices[t.panelDeviceId];
+  if (pd?.kind !== 'knxActuator' || pd.channelType !== 'universal') return { ok: true };
+  const pair = pairedOutput(t.channel);
+  const at = (channel: number) =>
+    Object.values(p.connections)
+      .filter(
+        (c) =>
+          c.deviceId !== deviceId &&
+          c.to.kind === 'panelDevice' &&
+          c.to.panelDeviceId === pd.id &&
+          c.to.channel === channel,
+      )
+      .map((c) => categoryOf(c.deviceId) === 'blind');
+  const own = at(t.channel);
+  const other = at(pair);
+  if (categoryOf(deviceId) !== 'blind')
+    return [...own, ...other].includes(true) ? { ok: false, reason: 'pairTaken' } : { ok: true };
+  if (pd.channels !== null && pair > pd.channels) return { ok: false, reason: 'pairMissing' };
+  return other.length > 0 || own.includes(false)
+    ? { ok: false, reason: 'pairTaken' }
+    : { ok: true };
 }
 
 /** Smí se prvek připojit za jiný prvek (průběžný obvod)? */

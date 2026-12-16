@@ -586,3 +586,55 @@ test('přístroj přetažený z horní lišty na DIN lištu', async ({ page }) =
   await page.keyboard.press('Control+z');
   await expect(dev('FI01')).toHaveCount(1);
 });
+
+test('žaluzie na univerzálním aktoru zabere dvojici výstupů', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await pickItem(page, 'GEN-ZAL-MOTOR');
+  await clickMm(page, 1200, 300);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 2200, 300);
+  await selectMode(page);
+  await page.getByTestId('view-panel').click();
+  await page.getByTestId('ribbon-panel-add-knxActuator').click();
+  await page.locator('[data-testid="panel-front-device"][data-label="AK1"]').click();
+  await page.getByTestId('pd-channel-type').selectOption('universal');
+  await page.getByTestId('pd-channels').fill('4');
+  await page.getByTestId('pd-channels').press('Enter');
+
+  await page.getByTestId('view-plan').click();
+  const connectTo = async (x: number, y: number) => {
+    await clickMm(page, x, y);
+    await openConnect(page);
+    const select = page.getByTestId('connect-device');
+    const options = await select.locator('option').allTextContents();
+    await select.selectOption({ label: options.find((o) => o.includes('AK1'))! });
+  };
+  await connectTo(1200, 130);
+  await page.getByTestId('connect-save').click();
+  // zásuvka na A ani B nesmí, C je volné
+  await connectTo(2200, 150);
+  const channel = page.getByTestId('connect-channel');
+  await expect(channel.locator('option').nth(0)).toBeDisabled();
+  await expect(channel.locator('option').nth(1)).toBeDisabled();
+  await expect(page.getByTestId('connect-pair-refusal')).toBeVisible();
+  await expect(page.getByTestId('connect-save')).toBeDisabled();
+  await channel.selectOption('3');
+  await expect(page.getByTestId('connect-pair-refusal')).toHaveCount(0);
+  await page.getByTestId('connect-save').click();
+
+  await page.getByTestId('view-topology').click();
+  await expect(page.locator('.pd-occ')).toHaveText('3/4');
+  await expect(page.getByText('druhý směr žaluzie z výstupu A')).toBeVisible();
+});

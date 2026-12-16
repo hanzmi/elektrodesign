@@ -1,4 +1,5 @@
 import { type Id, LINE_PHASES, type LinePhase, type PanelDevice } from '@ed/core';
+import { pairedOutput } from '../connections';
 import { defaultModules } from './layout';
 import type { TreeNet, TreePin } from './tree';
 import { type PanelLink, type PanelWiring, type TerminalGroup, terminalBodies } from './wiring';
@@ -175,7 +176,10 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
           src,
           false,
           src.kind === 'knxActuator'
-            ? channelShare(wiring, src, g.channel, j, live.length)
+            ? blind.length && src.channelType === 'universal'
+              ? // každý směr žaluzie má na univerzálním aktoru vlastní výstup dvojice
+                channelShare(wiring, src, Math.min(g.channel, pairedOutput(g.channel)) + j)
+              : channelShare(wiring, src, g.channel, j, live.length)
             : poleShare(wiring, src, core === 'L' ? (phasesOf(src.id)[0] ?? null) : core),
         ),
         to: { at: 'terminal', key, core },
