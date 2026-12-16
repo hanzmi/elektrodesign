@@ -1,6 +1,6 @@
 import type { CatalogItem } from '@ed/catalog';
 import { type Id, type Project, connectionOfDevice, defineCommand, CommandError } from '@ed/core';
-import { childrenIndex, isExtraLowVoltage } from './connections';
+import { childrenIndex, isExtraLowVoltage, traceToPanel } from './connections';
 
 /**
  * LED pásky: příkon z délky a spotřeby na metr a průřez vodiče podle úbytku napětí na kabelu od
@@ -64,6 +64,123 @@ export function ledLoad(
   };
   walk(id);
   return out;
+}
+
+/** Zdroj malého napětí: rozvaděč (zdroje na liště napájejí LED aktory v něm), nebo zdroj v místnosti. */
+export interface DcSource {
+  voltageV: number;
+  at: { kind: 'panel'; panelId: Id } | { kind: 'device'; deviceId: Id };
+  /** Příkon připojených pásků, W, jejich počet a kolik z nich nemá spotřebu nebo délku. */
+  needW: number;
+  strips: number;
+  unknown: number;
+  /** Součet známých výkonů zdrojů, W; počet zdrojů a kolik z nich výkon nemá. */
+  installedW: number;
+  supplies: number;
+  unrated: number;
+}
+
+export interface DcVoltage {
+  voltageV: number;
+  needW: number;
+  unknown: number;
+  installedW: number;
+  unrated: number;
+  /** Některý zdroj je přetížený nebo chybí (přebytek jinde mu nepomůže). */
+  short: boolean;
+  sources: DcSource[];
+}
+
+/** Chybí zdroji výkon pro připojené pásky? Zdroj bez zadaného výkonu se nepočítá. */
+export const dcShort = (s: Pick<DcSource, 'needW' | 'installedW'>): boolean =>
+  s.needW > s.installedW + 1e-6;
+
+/**
+ * Bilance malého napětí: potřeba připojených LED pásků proti výkonu instalovaných zdrojů, po
+ * napětích a místech. Pásky na LED aktoru napájí zdroje na liště téhož rozvaděče, pásky za
+ * zdrojem v místnosti tento zdroj. Zdroje na liště bez zadaného napětí jsou v `noVoltage`.
+ */
+export function dcBalance(
+  p: Project,
+  itemOf: ItemOf,
+): { voltages: DcVoltage[]; noVoltage: Id[]; loose: number } {
+  const sources = new Map<string, DcSource>();
+  const at = (voltageV: number, where: DcSource['at']) => {
+    const key = `${voltageV}#${where.kind === 'panel' ? where.panelId : where.deviceId}`;
+    let s = sources.get(key);
+    if (!s) {
+      s = {
+        voltageV,
+        at: where,
+        needW: 0,
+        strips: 0,
+        unknown: 0,
+        installedW: 0,
+        supplies: 0,
+        unrated: 0,
+      };
+      sources.set(key, s);
+    }
+    return s;
+  };
+  const supply = (s: DcSource, w: number | null | undefined) => {
+    s.supplies += 1;
+    if (w) s.installedW += w;
+    else s.unrated += 1;
+  };
+  const noVoltage: Id[] = [];
+  for (const pd of Object.values(p.panelDevices)) {
+    if (pd.kind !== 'dcSupply') continue;
+    if (!pd.dcVoltageV) noVoltage.push(pd.id);
+    else supply(at(pd.dcVoltageV, { kind: 'panel', panelId: pd.panelId }), pd.dcPowerW);
+  }
+  for (const d of Object.values(p.devices)) {
+    const led = itemOf(d.catalogCode)?.led;
+    if (led?.role === 'supply' && led.voltageV)
+      supply(at(led.voltageV, { kind: 'device', deviceId: d.id }), d.supplyW);
+  }
+
+  let loose = 0;
+  for (const d of Object.values(p.devices)) {
+    const item = itemOf(d.catalogCode);
+    if (item?.led?.role !== 'strip' || !item.led.voltageV || !isExtraLowVoltage(item)) continue;
+    const { path, terminal } = traceToPanel(p, d.id);
+    const local = path.find((x) => itemAt(p, itemOf, x)?.led?.role === 'supply');
+    const panelId = terminal ? p.panelDevices[terminal.panelDeviceId]?.panelId : undefined;
+    if (!local && !panelId) {
+      loose += 1;
+      continue;
+    }
+    const s = at(
+      item.led.voltageV,
+      local ? { kind: 'device', deviceId: local } : { kind: 'panel', panelId: panelId! },
+    );
+    const w = ledStripPowerW(p, itemOf, d.id);
+    s.strips += 1;
+    if (w === null) s.unknown += 1;
+    else s.needW += w;
+  }
+
+  const byVoltage = new Map<number, DcSource[]>();
+  for (const s of sources.values())
+    byVoltage.set(s.voltageV, [...(byVoltage.get(s.voltageV) ?? []), s]);
+  const sum = (xs: DcSource[], k: 'needW' | 'unknown' | 'installedW' | 'unrated') =>
+    xs.reduce((a, x) => a + x[k], 0);
+  return {
+    voltages: [...byVoltage]
+      .sort(([a], [b]) => a - b)
+      .map(([voltageV, xs]) => ({
+        voltageV,
+        needW: sum(xs, 'needW'),
+        unknown: sum(xs, 'unknown'),
+        installedW: sum(xs, 'installedW'),
+        unrated: sum(xs, 'unrated'),
+        short: xs.some(dcShort),
+        sources: xs,
+      })),
+    noVoltage,
+    loose,
+  };
 }
 
 /** Průřez žíly z označení kabelu (`CYKY-O 2×1,5`, `H05VV-F 4G1,5`); null = neznámý. */

@@ -48,6 +48,7 @@ import type { TFunction } from 'i18next';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PanelSub, useProjectStore } from '../store';
+import { DcBars } from './DcBars';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { CircuitTableView, PanelFrontExports, PanelSchema, useCircuitRows } from './PanelDiagram';
 import { PanelDeviceParameters } from './PanelProperties';
@@ -148,6 +149,7 @@ export function PanelView() {
             <PanelImportDialog panelId={panel.id} onClose={() => setImportOpen(false)} />
           </Suspense>
         )}
+        <DcBars panelId={panel.id} />
         {pending.length > 0 && (
           <div className="panel-review" data-testid="panel-review">
             <span>{t('panelImport.pending', { count: pending.length })}</span>
@@ -1515,6 +1517,10 @@ function PhaseFields(props: { pd: PanelDevice }) {
 function meta(t: TFunction, pd: PanelDevice): string {
   if (pd.kind === 'breaker' || pd.kind === 'rcbo')
     return `${pd.characteristic ?? ''}${pd.ratedCurrentA ?? ''}`;
+  if (pd.kind === 'dcSupply')
+    return [pd.dcVoltageV && `${pd.dcVoltageV} V`, pd.dcPowerW && `${pd.dcPowerW} W`]
+      .filter(Boolean)
+      .join(' ');
   if (pd.kind === 'rcd') return pd.ratedCurrentA ? `${pd.ratedCurrentA}A` : '';
   if (pd.kind === 'knxBinaryInput')
     return pd.channels ? t('panelDevice.inputsShort', { n: pd.channels }) : '';

@@ -154,7 +154,13 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
         t('bom.count'),
       ],
       ...bom.panelDevices.map((r) => [
-        t(`panelDevice.kind.${r.kind}`),
+        [
+          t(`panelDevice.kind.${r.kind}`),
+          r.dcVoltageV && `${r.dcVoltageV} V`,
+          r.dcPowerW && `${r.dcPowerW} W`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
         r.characteristic,
         r.ratedCurrentA,
         r.poles,

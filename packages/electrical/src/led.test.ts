@@ -12,7 +12,12 @@ import {
 } from '@ed/core';
 import { placeDevice, updateDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
-import { addPanelDevice, connectDevice, createPanel } from './connection-commands';
+import {
+  addPanelDevice,
+  connectDevice,
+  createPanel,
+  updatePanelDevice,
+} from './connection-commands';
 import {
   connectToDeviceRule,
   connectToPanelDeviceRule,
@@ -23,6 +28,7 @@ import {
 } from './connections';
 import {
   conductorSectionMm2,
+  dcBalance,
   devicePowerW,
   ledLoad,
   ledSizing,
@@ -233,5 +239,45 @@ describe('příkon pásku a průřez vodiče', () => {
     expect(conductorSectionMm2('J-Y(St)Y 2×2×0,8')).toBeNull();
     expect(conductorSectionMm2('FTP Cat6')).toBeNull();
     expect(conductorSectionMm2(null)).toBeNull();
+  });
+});
+
+describe('bilance zdrojů 12/24 V', () => {
+  it('pásky na LED aktoru napájí zdroje v rozvaděči, pásky za zdrojem ten zdroj', () => {
+    const s = setup();
+    const ak = s.pd('knxActuator', 'ledCv', 4);
+    const strip = (code: string, w: number) => {
+      const id = s.place(code);
+      s.run(updateDevice({ id, led: { wattsPerM: w, lengthM: 10 } }));
+      return id;
+    };
+    const a = strip('GEN-LED24-1', 10);
+    s.run(
+      connectDevice({ deviceId: a, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 1 } }),
+    );
+    // bez zdroje: potřeba 100 W, výkon 0
+    expect(dcBalance(s.p, item).voltages).toMatchObject([
+      { voltageV: 24, needW: 100, installedW: 0, short: true },
+    ]);
+    const gd = s.pd('dcSupply', null, 1);
+    expect(dcBalance(s.p, item).noVoltage).toEqual([gd]);
+    s.run(updatePanelDevice({ id: gd, dcVoltageV: 24, dcPowerW: 150 }));
+    expect(dcBalance(s.p, item).voltages[0]).toMatchObject({ installedW: 150, short: false });
+
+    // místní zdroj 60 W s páskem 80 W je přetížený, i když celkem výkon stačí
+    const src = s.place('GEN-LED-ZDR24');
+    s.run(updateDevice({ id: src, supplyW: 60 }));
+    s.behind(strip('GEN-LED24-1', 8), src);
+    const v = dcBalance(s.p, item).voltages[0]!;
+    expect(v).toMatchObject({ needW: 180, installedW: 210, short: true });
+    expect(v.sources).toHaveLength(2);
+
+    // jiné napětí zvlášť; nepřipojený pásek se jen ohlásí, zdroj bez výkonu také
+    const src12 = s.place('GEN-LED-ZDR12');
+    s.behind(s.place('GEN-LED12-1'), src12);
+    s.place('GEN-LED24-RGB');
+    const all = dcBalance(s.p, item);
+    expect(all.loose).toBe(1);
+    expect(all.voltages[0]).toMatchObject({ voltageV: 12, needW: 0, unknown: 1, unrated: 1 });
   });
 });

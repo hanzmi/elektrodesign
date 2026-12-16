@@ -12,6 +12,7 @@ import { updateDevice } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
+import { DcBars } from './DcBars';
 import { OptionalNumberField } from './fields';
 import { cableKey, metres, useCables } from './routing';
 
@@ -30,6 +31,19 @@ export function LedSection(props: { device: Device }) {
 
   if (role === 'supply' || role === 'controller') {
     const load = ledLoad(p, itemOf, d.id);
+    if (role === 'supply')
+      return (
+        <fieldset className="cable-box" data-testid="led-section">
+          <legend>{t('dc.supply')}</legend>
+          <OptionalNumberField
+            label={t('dc.powerW')}
+            value={d.supplyW ?? null}
+            testId="led-supply-w"
+            onCommit={(v) => dispatch(updateDevice({ id: d.id, supplyW: v }))}
+          />
+          <DcBars deviceId={d.id} />
+        </fieldset>
+      );
     if (load.strips === 0) return null;
     return (
       <p className="meta" data-testid="led-load">

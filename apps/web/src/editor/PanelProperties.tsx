@@ -31,6 +31,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DcBars } from './DcBars';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useCircuitLabels } from './circuit-labels';
 import { useProjectStore } from '../store';
@@ -138,6 +139,7 @@ export function PanelProperties(props: { deviceId: Id }) {
         {t('link.occupancy', { used: occ.used, total: occ.total })}
       </p>
       <PhaseBars panelId={panel.id} />
+      <DcBars panelId={panel.id} />
       <div className="row">
         {PANEL_DEVICE_KINDS.map((k) => (
           <button key={k} data-testid={`panel-add-${k}`} onClick={() => add(k)}>
@@ -191,6 +193,8 @@ function summary(t: TFunction, pd: PanelDevice): string {
   if (pd.characteristic || pd.ratedCurrentA)
     parts.push(`${pd.characteristic ?? ''}${pd.ratedCurrentA ?? '?'}`);
   if (pd.poles) parts.push(`${pd.poles}P`);
+  if (pd.dcVoltageV) parts.push(`${pd.dcVoltageV} V`);
+  if (pd.dcPowerW) parts.push(`${pd.dcPowerW} W`);
   if (pd.residualMa) parts.push(`${pd.residualMa} mA${pd.rcdType ? ` ${pd.rcdType}` : ''}`);
   if (pd.kind === 'knxBinaryInput')
     return pd.channels ? t('panelDevice.inputsShort', { n: pd.channels }) : '';
@@ -440,6 +444,22 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
           value={pd.busCurrentMa}
           onCommit={(v) => upd({ id: pd.id, busCurrentMa: v })}
         />
+      )}
+      {pd.kind === 'dcSupply' && (
+        <>
+          <OptionalNumberField
+            label={t('dc.voltageV')}
+            value={pd.dcVoltageV ?? null}
+            testId="pd-dc-voltage"
+            onCommit={(v) => upd({ id: pd.id, dcVoltageV: v })}
+          />
+          <OptionalNumberField
+            label={t('dc.powerW')}
+            value={pd.dcPowerW ?? null}
+            testId="pd-dc-power"
+            onCommit={(v) => upd({ id: pd.id, dcPowerW: v })}
+          />
+        </>
       )}
       {!knxChannels && !knxSystem && (
         <OptionalNumberField

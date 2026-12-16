@@ -202,6 +202,7 @@ export const deviceSchema = z.strictObject({
     })
     .nullable()
     .optional(),
+  supplyW: z.number().positive().nullable().optional(),
   heightMm: z.number().nullable(),
   label: z.string(),
   installMode: z.enum(INSTALL_MODES).nullable(),
@@ -263,6 +264,8 @@ export const panelDeviceSchema = z.strictObject({
   channels: z.number().int().positive().nullable(),
   supplyId: id.nullable(),
   busCurrentMa: positive,
+  dcVoltageV: positive.optional(),
+  dcPowerW: positive.optional(),
   modules: z.number().positive().nullable(),
   slot: z
     .strictObject({

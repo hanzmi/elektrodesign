@@ -79,4 +79,33 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     await page.getByTestId('catalog-search').fill('LED');
     await page.screenshot({ path: `${process.env['SHOT']}-cat.png` });
   }
+
+  // potřeba pásku proti výkonu zdrojů: nejdřív zdroj chybí, pak stačí
+  const shot = process.env['SHOT'];
+  await selectMode(page);
+  await ribbonTab(page, 'Elektro');
+  const project = page.getByTestId('dc-bars-project');
+  await expect(project).toContainText('72 / 0 W');
+  await expect(project).toContainText('chybí zdroj 24 V');
+  if (shot) await page.screenshot({ path: `${shot}-dc1.png` });
+  await clickMm(page, 3200, 50);
+  await page.getByTestId('panel-add-dcSupply').click();
+  await page
+    .getByTestId('panel-device')
+    .filter({ hasText: 'GD' })
+    .getByRole('button')
+    .first()
+    .click();
+  await page.getByTestId('pd-dc-voltage').fill('24');
+  await page.getByTestId('pd-dc-voltage').press('Enter');
+  await page.getByTestId('pd-dc-power').fill('60');
+  await page.getByTestId('pd-dc-power').press('Enter');
+  await expect(project).toContainText('chybí 12 W');
+  await page.getByTestId('pd-dc-power').fill('150');
+  await page.getByTestId('pd-dc-power').press('Enter');
+  await expect(project).toContainText('72 / 150 W');
+  await expect(page.getByTestId('dc-bars')).toContainText('volných 78 W');
+  await page.getByTestId('view-panel').click();
+  await expect(page.getByTestId('dc-bars')).toContainText('72 / 150 W');
+  if (shot) await page.screenshot({ path: `${shot}-dc2.png` });
 });

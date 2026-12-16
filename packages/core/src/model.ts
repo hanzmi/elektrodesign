@@ -189,6 +189,8 @@ export interface Device extends EntityBase, Provenance {
   cableEntry?: 'floorConduit' | 'ceilingConduit' | null;
   /** LED pásek: spotřeba na metr a délka; nezadané null. */
   led?: { wattsPerM: number | null; lengthM: number | null } | null;
+  /** LED zdroj v místnosti: jmenovitý výkon, W. */
+  supplyW?: number | null;
   /** Výška osy nad podlahou, mm; null = zatím nezadaná (výchozí výška kategorie chybí). */
   heightMm: number | null;
   /** Označení / číslo prvku (číslování M2b). */
@@ -373,6 +375,9 @@ export interface PanelDevice extends EntityBase, Provenance {
   supplyId: Id | null;
   /** Aktor: odběr ze sběrnice KNX, mA (zadá uživatel; nic se nevymýšlí). */
   busCurrentMa: number | null;
+  /** Zdroj 12/24 V DC: výstupní napětí (V) a jmenovitý výkon (W). */
+  dcVoltageV?: number | null;
+  dcPowerW?: number | null;
   /** Šířka v modulech (TE); null = výchozí šířka podle druhu a pólů (M5 Q29). */
   modules: number | null;
   /** Poloha na DIN liště (řada od 0, modul od 0 zleva); null = zatím nerozmístěno. */

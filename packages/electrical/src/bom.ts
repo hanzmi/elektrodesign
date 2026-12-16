@@ -42,6 +42,9 @@ export interface BomPanelDeviceRow {
   rcdType: string | null;
   channelType: ActuatorChannelType | null;
   channels: number | null;
+  /** Zdroj 12/24 V DC. */
+  dcVoltageV?: number;
+  dcPowerW?: number;
   /** RP/FA01, RP/FA02… */
   labels: string[];
   count: number;
@@ -109,6 +112,8 @@ function panelDeviceRows(
       rcdType: pd.rcdType,
       channelType: pd.channelType,
       channels: pd.channels,
+      ...(pd.dcVoltageV ? { dcVoltageV: pd.dcVoltageV } : {}),
+      ...(pd.dcPowerW ? { dcPowerW: pd.dcPowerW } : {}),
     };
     const key = JSON.stringify(params);
     locate?.('panel:' + key, panel.deviceId);

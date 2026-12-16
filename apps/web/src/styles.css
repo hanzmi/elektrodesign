@@ -2514,6 +2514,56 @@ button.linklike.ctl {
   stroke-width: 1;
   pointer-events: none;
 }
+.dc-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+.dc-bars.compact {
+  width: 300px;
+  max-height: 64px;
+  overflow: auto;
+}
+.dc-bar {
+  display: grid;
+  grid-template-columns: 2.4rem 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.dc-bar .bar {
+  height: 10px;
+  overflow: hidden;
+  background: #eaecf0;
+  border-radius: 5px;
+}
+.dc-bar .bar > span {
+  display: block;
+  height: 100%;
+  background: #16a34a;
+}
+.dc-bar.short .bar > span {
+  background: #d92d20;
+}
+.dc-bar.unrated:not(.short) .bar > span {
+  background: #f79009;
+}
+.dc-bar.short .dc-watts {
+  color: #b42318;
+  font-weight: 600;
+}
+.dc-source {
+  padding-left: 8px;
+}
+.dc-source > button.linklike {
+  min-height: 0;
+  padding: 0;
+  color: #175cd3;
+  font-size: 12px;
+  background: none;
+  border: 0;
+}
 .led-drops {
   width: 100%;
   border-collapse: collapse;

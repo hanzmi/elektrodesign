@@ -208,6 +208,9 @@ export interface PanelDeviceFields {
   channels?: number | null;
   supplyId?: Id | null;
   busCurrentMa?: number | null;
+  /** Zdroj 12/24 V DC: výstupní napětí, V, a výkon, W. */
+  dcVoltageV?: number | null;
+  dcPowerW?: number | null;
   /** Šířka v modulech (TE); null = výchozí podle druhu a pólů. */
   modules?: number | null;
   description?: string | null;
@@ -236,6 +239,8 @@ export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields)
   nn(f.ratedCurrentA, 'Jmenovitý proud');
   nn(f.residualMa, 'Reziduální proud');
   nn(f.busCurrentMa, 'Odběr ze sběrnice');
+  nn(f.dcVoltageV, 'Výstupní napětí');
+  nn(f.dcPowerW, 'Výkon zdroje');
   nn(f.modules, 'Šířka v modulech');
   nn(f.breakingKa, 'Vypínací schopnost');
   if (f.poles !== undefined && f.poles !== null && !(Number.isInteger(f.poles) && f.poles > 0))
@@ -372,6 +377,10 @@ export const replacePanelDevice = defineCommand<
     // binární vstup má také kanály (vstupy), jejich počet zůstane
     if (kind !== 'knxBinaryInput') pd.channels = null;
     pd.supplyId = null;
+  }
+  if (kind !== 'dcSupply') {
+    delete pd.dcVoltageV;
+    delete pd.dcPowerW;
   }
   if (kind !== 'rcd' && kind !== 'rcbo') {
     pd.residualMa = null;

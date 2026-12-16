@@ -50,6 +50,7 @@ import {
   TableRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
+import { DcBars, useDcBalance } from './editor/DcBars';
 import { PANEL_DRAG_TYPE, panelDrag } from './editor/panel-drag';
 import { type DragEvent, Fragment, Suspense, lazy, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -77,6 +78,22 @@ const FloorDrawingDialog = lazy(() =>
 const LabelsImportDialog = lazy(() =>
   import('./import/LabelsImportDialog').then((m) => ({ default: m.LabelsImportDialog })),
 );
+
+/** Zdroje malého napětí na záložce Elektro; při kreslení tras místo potřebuje jejich galerie. */
+function DcRibbon() {
+  const { t } = useTranslation();
+  const tool = useProjectStore((s) => s.tool);
+  const balance = useDcBalance();
+  if (tool === 'route' || tool === 'riser' || balance.voltages.length === 0) return null;
+  return (
+    <>
+      <Divider vertical className="ribbon-sep" />
+      <Group label={t('dc.title')}>
+        <DcBars compact />
+      </Group>
+    </>
+  );
+}
 
 /** Skupina ribbonu: tlačítka a popisek dole (jako v Office). */
 function Group(props: { label: string; children: ReactNode; toolbar?: boolean }) {
@@ -748,6 +765,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
             <Group label={t('ribbon.design')}>
               <ProposalButton />
             </Group>
+            <DcRibbon />
             <RouteGallery />
           </>
         )}
