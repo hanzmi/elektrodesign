@@ -12,6 +12,13 @@ export const KIND_COLOR: Partial<Record<PanelDeviceKind, string>> = {
   knxIp: '#dcfce7',
   knxActuator: '#dcfce7',
   knxBinaryInput: '#dcfce7',
+  knxCoupler: '#dcfce7',
+  knxUsb: '#dcfce7',
+  knxLogic: '#dcfce7',
+  knxGateway: '#dcfce7',
+  afdd: '#e0e7ff',
+  dcSupply: '#ffedd5',
+  transformer: '#ffedd5',
   terminalN: '#e0f2fe',
   terminalPe: '#d9f99d',
   terminalBlock: '#f5f5f4',
@@ -29,6 +36,11 @@ const CORE_COLOR: Record<string, string> = {
   L3: '#6b7280',
   N: '#2563eb',
   PE: '#16a34a',
+  // zdroj 12/24 V: plus červená, GND šedomodrá (ať se neplete s N ani s L2)
+  'V+': '#dc2626',
+  GND: '#334155',
+  // kabel sběrnice KNX
+  KNX: '#65a30d',
 };
 /** Vodič, u kterého fáze není určená. */
 export const UNKNOWN_CORE_COLOR = '#94a3b8';

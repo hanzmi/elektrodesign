@@ -78,6 +78,8 @@ export interface ToolSettings {
   showZones: boolean;
   /** Filtr profese v půdorysu (v2 S1 Q61); jiná profese je ztlumená. */
   discipline: 'all' | DisciplineId;
+  /** Skupiny katalogu (zásuvky, svítidla…), jejichž prvky půdorys nekreslí. */
+  hiddenGroups: string[];
   /** Cílové podlaží nástroje Stoupačka; null = další podlaží (nad, jinak pod). */
   riserFloorId: Id | null;
   /** Nástroj Trasa: prodloužit existující trasu; null = nová trasa (T1, T2…). */
@@ -286,6 +288,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       showRoutes: true,
       showZones: false,
       discipline: 'all',
+      hiddenGroups: [],
       riserFloorId: null,
       routeTargetId: null,
     },

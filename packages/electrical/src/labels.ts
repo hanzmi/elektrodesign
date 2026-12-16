@@ -17,6 +17,17 @@ const PREFIX: Record<PanelDeviceKind, string> = {
   terminalN: 'XN',
   terminalPe: 'XPE',
   terminalBlock: 'X',
+  fuseSwitch: 'FU',
+  afdd: 'AFD',
+  timer: 'KT',
+  voltageRelay: 'KU',
+  socketDin: 'XC',
+  transformer: 'T',
+  dcSupply: 'GD',
+  knxCoupler: 'LK',
+  knxUsb: 'USB',
+  knxLogic: 'LM',
+  knxGateway: 'GW',
 };
 
 /** Další volné označení s předponou (FA01, FA02…, AK1…), aby šel přístroj hned rozlišit. */

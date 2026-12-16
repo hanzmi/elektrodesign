@@ -80,7 +80,16 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
     if (cable) store.updateSettings({ showRoutes: true });
     store.requestFocus([pose]);
   }
-  function row(key: string, name: string, qty: number, base: number | null = null, missing = 0) {
+  const metres = (key: string) =>
+    key.startsWith('cable:') || key === 'work:vertical' || key === 'work:horizontal';
+  function row(
+    key: string,
+    name: string,
+    qty: number,
+    base: number | null = null,
+    missing = 0,
+    strip = false,
+  ) {
     const override = project.materialPricesCzk?.[key];
     const price = override ?? base;
     return {
@@ -90,6 +99,9 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
       price,
       own: override !== undefined,
       missing,
+      /** Množství a cena v metrech (kabely, drážky, LED pásky). */
+      metres: strip || metres(key),
+      strip,
       cents: price === null ? null : Math.round(qty * Math.round(price * 100)),
     };
   }
@@ -156,15 +168,15 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
       addJob('penetration', t('budget.penetration'), cable.penetrations, cable.deviceId);
   }
   const labor = [...chases, ...Array.from(jobs, ([key, job]) => row(key, job.name, job.count))];
-  const metres = (key: string) =>
-    key.startsWith('cable:') || key === 'work:vertical' || key === 'work:horizontal';
   const materials = [
     ...bom.devices.map((r) =>
       row(
         'device:' + r.code,
         [r.item?.name, r.code].filter(Boolean).join(' · '),
-        r.count,
+        r.lengthM ?? r.count,
         r.item?.priceCzk ?? null,
+        r.missingLength,
+        r.lengthM !== null,
       ),
     ),
     ...bom.frames.map((r) =>
@@ -268,7 +280,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
           ...rows.map((r) => [
             r.name,
             r.qty,
-            metres(r.key) ? 'm' : t('bom.unit'),
+            r.metres ? 'm' : t('bom.unit'),
             r.price,
             r.cents === null || (!r.qty && r.missing) ? null : r.cents / 100,
             r.missing || null,
@@ -384,12 +396,13 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                               {r.name}
                               {r.missing > 0 && (
                                 <div>
-                                  {t('bom.cableMissing')} · {r.missing}
+                                  {t(r.strip ? 'bom.stripMissing' : 'bom.cableMissing')} ·{' '}
+                                  {r.missing}
                                 </div>
                               )}
                             </td>
                             <td>
-                              {r.qty.toLocaleString('cs-CZ')} {metres(r.key) ? 'm' : t('bom.unit')}
+                              {r.qty.toLocaleString('cs-CZ')} {r.metres ? 'm' : t('bom.unit')}
                             </td>
                             {prices && (
                               <>
@@ -528,12 +541,12 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                           )}
                           {r.missing > 0 && (
                             <div>
-                              {t('bom.cableMissing')} · {r.missing}
+                              {t(r.strip ? 'bom.stripMissing' : 'bom.cableMissing')} · {r.missing}
                             </div>
                           )}
                         </td>
                         <td>
-                          {r.qty.toLocaleString('cs-CZ')} {metres(r.key) ? 'm' : t('bom.unit')}
+                          {r.qty.toLocaleString('cs-CZ')} {r.metres ? 'm' : t('bom.unit')}
                         </td>
                         <td>
                           <Price

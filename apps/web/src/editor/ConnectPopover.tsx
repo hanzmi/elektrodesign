@@ -11,16 +11,21 @@ import {
 import {
   addControlLink,
   channelFunction,
+  channelName,
   connectDevice,
   connectToPanelDeviceRule,
   disconnectDevice,
+  isContact,
+  isExtraLowVoltage,
   isPowered,
+  ledSpan,
   linkStatus,
   outputPairRule,
   outputUsage,
   panelByDevice,
   panelOccupancy,
   removeControlLink,
+  suggestLedSpan,
   switchTerminals,
   switchWiring,
   terminalLabel,
@@ -28,7 +33,7 @@ import {
 } from '@ed/electrical';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { categoryIn, useCatalog } from '../catalog';
+import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 
 /** Kategorie, které ovládají jiné prvky (spínač, KNX tlačítko a čidla, PIR). */
@@ -39,7 +44,13 @@ export const CONTROLLER_CATEGORIES: readonly CatalogItem['category'][] = [
 ];
 
 export function isController(item: CatalogItem | null | undefined): boolean {
-  return !!item && (CONTROLLER_CATEGORIES.includes(item.category) || item.code === 'GEN-PIR');
+  return (
+    !!item &&
+    (CONTROLLER_CATEGORIES.includes(item.category) ||
+      item.code === 'GEN-PIR' ||
+      // tlačítkové rozhraní do krabice; aktory do krabice samy nic neovládají
+      (item.category === 'knxModule' && !item.led && !isPowered(item)))
+  );
 }
 
 /** Výchozí funkce vazby podle ovládaného (žaluzie, stmívání, spínání). */
@@ -75,17 +86,26 @@ export function LinkStatus(props: { deviceId: Id; labels: Map<Id, string>; testI
   const { byCode } = useCatalog();
   const id = props.deviceId;
   const conn = connectionOfDevice(p, id);
-  const status = linkStatus(p, id);
-  const { terminal } = traceToPanel(p, id);
+  const status = linkStatus(p, id, (x) => byCode.get(p.devices[x]?.catalogCode ?? '') ?? null);
+  const { terminal, path } = traceToPanel(p, id);
   return (
     <>
       <p className={`link-status ${status}`} data-testid={props.testId}>
         {status === 'connected' && terminal
           ? t('link.status.connected', {
-              target: terminalLabel(p, terminal),
+              target: [
+                terminalLabel(p, terminal),
+                ...(conn?.to.kind === 'panelDevice'
+                  ? ledSpan(conn.to, ledChannelsIn(p, byCode)(id)).slice(1).map(channelName)
+                  : []),
+              ].join('+'),
               order: props.labels.get(id) ?? '',
             })
-          : t(`link.status.${status}`)}
+          : status === 'connected'
+            ? t('link.status.input', {
+                device: deviceCaption(p, path.at(-1)!, byCode, props.labels),
+              })
+            : t(`link.status.${status}`)}
       </p>
       {conn && isAssemblyBridge(p, conn) && (
         <p className="hint" data-testid={`${props.testId}-bridged`}>
@@ -109,6 +129,9 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
   const item = d ? (byCode.get(d.catalogCode) ?? null) : null;
   const conn = d ? connectionOfDevice(p, d.id) : undefined;
 
+  // LED na malé napětí vede nejčastěji za zdroj nebo ovladač v místnosti
+  const elv = isExtraLowVoltage(item);
+  const colors = d ? ledChannelsIn(p, byCode)(d.id) : 1;
   const initial = () => {
     if (conn?.to.kind === 'panelDevice') {
       const pd = p.panelDevices[conn.to.panelDeviceId];
@@ -117,14 +140,16 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
         panelId: pd?.panelId ?? null,
         panelDeviceId: conn.to.panelDeviceId as Id | null,
         channel: conn.to.channel,
+        more: ledSpan(conn.to, colors).slice(1),
       };
     }
     const first = sortByLabel(Object.values(p.panels))[0];
     return {
-      mode: conn?.to.kind === 'device' ? ('device' as const) : ('panel' as const),
+      mode: conn?.to.kind === 'device' || elv ? ('device' as const) : ('panel' as const),
       panelId: first?.id ?? null,
       panelDeviceId: null as Id | null,
       channel: 1,
+      more: [] as number[],
     };
   };
   const [form, setForm] = useState(initial);
@@ -142,7 +167,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
   // ---- rozvaděč: přehled místo připojení
   if (panel) {
-    const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode));
+    const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode), ledChannelsIn(p, byCode));
     return (
       <div className="connect-popover" data-testid="connect-popover" role="dialog">
         <header>
@@ -159,7 +184,9 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
     );
   }
 
-  const powered = isPowered(item);
+  const contact = isContact(item);
+  // kontakt se připojuje stejným oknem, jen na vstupy místo vývodů
+  const connectable = isPowered(item) || contact || elv;
   const controller = isController(item);
   const wiring = switchWiring(item);
   const terminals = switchTerminals(p, item, d.id);
@@ -167,14 +194,41 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
   const trace = traceToPanel(p, d.id);
   const panels = sortByLabel(Object.values(p.panels));
   const panelDevices = sortByLabel(
-    Object.values(p.panelDevices).filter((x) => x.panelId === form.panelId && x.kind !== 'rcd'),
+    Object.values(p.panelDevices).filter(
+      (x) =>
+        x.panelId === form.panelId &&
+        x.kind !== 'rcd' && // kontaktu a LED pásku jen přístroje, na které patří
+        (!(contact || elv) || connectToPanelDeviceRule(item, x).ok),
+    ),
   );
   const chosen = form.panelDeviceId ? p.panelDevices[form.panelDeviceId] : undefined;
   const categoryOf = categoryIn(p, byCode);
-  const usage = chosen ? outputUsage(p, chosen.id, categoryOf) : [];
+  const ledOf = ledChannelsIn(p, byCode);
+  const usage = chosen ? outputUsage(p, chosen.id, categoryOf, ledOf) : [];
   const pairRule = (channel: number) =>
-    outputPairRule(p, d.id, { panelDeviceId: chosen!.id, channel }, categoryOf);
-  const chosenRule = chosen && form.mode === 'panel' ? pairRule(form.channel) : null;
+    outputPairRule(p, d.id, { panelDeviceId: chosen!.id, channel }, categoryOf, ledOf);
+  // barevný pásek: každá barva má vlastní kanál
+  const strip = elv && colors > 1;
+  const span = [form.channel, ...form.more];
+  const chosenRule =
+    !chosen || form.mode !== 'panel'
+      ? null
+      : strip
+        ? outputPairRule(
+            p,
+            d.id,
+            { panelDeviceId: chosen.id, channel: form.channel, more: form.more },
+            categoryOf,
+            ledOf,
+          )
+        : pairRule(form.channel);
+  const setColor = (i: number, channel: number) => {
+    // první barva nastaví i ostatní na nejbližší volné, další se mění po jedné
+    const next =
+      (i === 0 && suggestLedSpan(p, d.id, chosen!.id, ledOf, channel)) ||
+      span.map((c, k) => (k === i ? channel : c));
+    setForm({ ...form, channel: next[0]!, more: next.slice(1) });
+  };
   const upstream = conn?.to.kind === 'device' ? conn.to.deviceId : null;
 
   const save = () => {
@@ -182,7 +236,12 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
     dispatch(
       connectDevice({
         deviceId: d.id,
-        to: { kind: 'panelDevice', panelDeviceId: form.panelDeviceId, channel: form.channel },
+        to: {
+          kind: 'panelDevice',
+          panelDeviceId: form.panelDeviceId,
+          channel: form.channel,
+          ...(strip ? { more: form.more } : {}),
+        },
       }),
     );
   };
@@ -216,7 +275,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
         </button>
       </header>
 
-      {powered && (
+      {connectable && (
         <>
           <LinkStatus deviceId={d.id} labels={props.labels} testId="connect-status" />
           <div className="segmented" role="tablist">
@@ -252,6 +311,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                       panelId: e.target.value as Id,
                       panelDeviceId: null,
                       channel: 1,
+                      more: [],
                     })
                   }
                 >
@@ -267,13 +327,37 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                 <select
                   data-testid="connect-device"
                   value={form.panelDeviceId ?? ''}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      panelDeviceId: (e.target.value || null) as Id | null,
-                      channel: 1,
-                    })
-                  }
+                  onChange={(e) => {
+                    const id = (e.target.value || null) as Id | null;
+                    // kontakt a pásek rovnou na první volný vstup nebo kanál
+                    if (strip && id) {
+                      const next =
+                        suggestLedSpan(p, d.id, id, ledOf) ??
+                        Array.from({ length: colors }, (_, i) => i + 1);
+                      setForm({
+                        ...form,
+                        panelDeviceId: id,
+                        channel: next[0]!,
+                        more: next.slice(1),
+                      });
+                      return;
+                    }
+                    const free =
+                      (contact || elv) && id
+                        ? outputUsage(p, id).find(
+                            (u) =>
+                              u.direct.length === 0 &&
+                              outputPairRule(
+                                p,
+                                d.id,
+                                { panelDeviceId: id, channel: u.channel },
+                                categoryOf,
+                                ledOf,
+                              ).ok,
+                          )
+                        : undefined;
+                    setForm({ ...form, panelDeviceId: id, channel: free?.channel ?? 1, more: [] });
+                  }}
                 >
                   <option value="">{t('link.choose')}</option>
                   {panelDevices.map((x) => {
@@ -288,9 +372,52 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   })}
                 </select>
               </label>
-              {chosen && usage.length > 1 && (
+              {elv && panelDevices.length === 0 && (
+                <p className="hint" data-testid="connect-no-led">
+                  {t('link.noLedActuator')}
+                </p>
+              )}
+              {contact && panelDevices.length === 0 && (
+                <p className="hint" data-testid="connect-no-inputs">
+                  {t('link.noInputs')}
+                </p>
+              )}
+              {chosen &&
+                strip &&
+                usage.length > 0 &&
+                span.map((value, i) => (
+                  <label key={i}>
+                    {t('link.colorChannel', { color: t(`led.colors.${colors}.${i}`) })}
+                    <select
+                      data-testid={`connect-color-${i + 1}`}
+                      value={value}
+                      onChange={(e) => setColor(i, Number(e.target.value))}
+                    >
+                      {usage.map((u) => {
+                        const other = span.findIndex((c, k) => k !== i && c === u.channel);
+                        const busy =
+                          u.direct.some((x) => x !== d.id) ||
+                          (u.led !== null &&
+                            !(
+                              conn?.to.kind === 'panelDevice' &&
+                              conn.to.panelDeviceId === chosen.id &&
+                              ledSpan(conn.to, colors).includes(u.channel)
+                            ));
+                        return (
+                          <option key={u.channel} value={u.channel}>
+                            {u.name} –{' '}
+                            {other >= 0
+                              ? t(`led.colors.${colors}.${other}`)
+                              : t(busy ? 'link.colorTaken' : 'link.free')}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                ))}
+              {chosen && !strip && usage.length > 1 && (
                 <label>
-                  {t('link.channel')}
+                  {t(contact ? 'link.input' : 'link.channel')}
                   <select
                     data-testid="connect-channel"
                     value={form.channel}
@@ -317,7 +444,9 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   {t(`link.refusal.${chosenRule.reason}`)}
                 </p>
               )}
-              {chosen && usage.length === 0 && <p className="hint">{t('link.noChannels')}</p>}
+              {chosen && usage.length === 0 && (
+                <p className="hint">{t(contact ? 'link.noInputCount' : 'link.noChannels')}</p>
+              )}
             </>
           )}
 
@@ -337,11 +466,13 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
               >
                 {pick?.mode === 'connect' ? t('link.picking') : t('link.pick')}
               </button>
+              {contact && <p className="hint">{t('link.contactBehind')}</p>}
+              {elv && <p className="hint">{t('link.ledBehind')}</p>}
             </>
           )}
         </>
       )}
-      {!powered && !controller && <p className="hint">{t('link.notPowered')}</p>}
+      {!connectable && !controller && <p className="hint">{t('link.notPowered')}</p>}
 
       {terminals.length > 0 && (
         <div className="link-controls" data-testid="switch-terminals">
@@ -471,7 +602,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
       )}
 
       <footer>
-        {powered && conn && (
+        {connectable && conn && (
           <button
             data-testid="connect-disconnect"
             onClick={() => dispatch(disconnectDevice({ deviceId: d.id }))}
@@ -481,11 +612,13 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
         )}
         <span className="spacer" />
         <button onClick={close}>{t('link.cancel')}</button>
-        {powered && form.mode === 'panel' && (
+        {connectable && form.mode === 'panel' && (
           <button
             className="primary"
             data-testid="connect-save"
-            disabled={!form.panelDeviceId || chosenRule?.ok === false}
+            disabled={
+              !form.panelDeviceId || chosenRule?.ok === false || (contact && usage.length === 0)
+            }
             onClick={save}
           >
             {t('link.save')}

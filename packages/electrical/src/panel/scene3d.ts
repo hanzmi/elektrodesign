@@ -114,7 +114,7 @@ export interface Scene3dTerminal {
 }
 
 /** `neutral` = N mezi chrániči, svorkami a přípojnicemi; `bar` = přívod a propojky přípojnic. */
-export type Scene3dWireKind = 'incoming' | 'wire' | 'supply' | 'output' | 'neutral' | 'bar';
+export type Scene3dWireKind = 'incoming' | 'wire' | 'supply' | 'output' | 'neutral' | 'bar' | 'bus';
 
 export interface Scene3dWire {
   kind: Scene3dWireKind;
@@ -462,6 +462,8 @@ function routeWires(
     nFeed: 'neutral',
     tap: 'neutral',
     bar: 'bar',
+    bus: 'bus',
+    peFeed: 'bar',
   };
   const groupOf = (e: ConductorEnd) =>
     e.at === 'device' ? e.deviceId : (terminals.find((t) => t.key === e.key)?.group ?? e.key);
@@ -486,7 +488,7 @@ function routeWires(
       kind: w.link
         ? w.link.from === null
           ? 'incoming'
-          : w.link.kind === 'supply'
+          : w.link.kind === 'supply' || w.link.kind === 'dc'
             ? 'supply'
             : 'wire'
         : KIND[w.use],

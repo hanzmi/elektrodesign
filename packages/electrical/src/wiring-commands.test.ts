@@ -158,7 +158,7 @@ describe('KNX linie a účastníci', () => {
       s.run(
         setBusMember({ member: { kind: 'panelDevice', panelDeviceId: fa }, lineId: l1, index: 3 }),
       ),
-    ).toThrow(/KNX aktor/);
+    ).toThrow(/KNX přístroj/);
     s.run(updateBusLine({ id: l1, supplyMa: 640 }));
     expect(s.p.busLines[l1]!.supplyMa).toBe(640);
     // smazání prvku a aktoru účastníky uklidí; smazání linie zbytek

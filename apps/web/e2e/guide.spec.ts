@@ -38,7 +38,7 @@ test('katalog najde zásuvky bez diakritiky a uchová hvězdičku', async ({ pag
   await expect(item).toBeVisible();
   await item.locator('..').locator('.catalog-star').click();
   await page.reload();
-  await page.getByTestId('catalog-panel').locator('select').first().selectOption('star');
+  await page.getByTestId('catalog-filter-star').click();
   await expect(item).toBeVisible();
   await expect(page.getByTestId('catalog-item')).toHaveCount(1);
 });

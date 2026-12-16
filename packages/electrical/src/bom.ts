@@ -13,6 +13,10 @@ export interface BomDeviceRow {
   code: string;
   item: CatalogItem | null;
   count: number;
+  /** LED pásky se objednávají v metrech: součet zadaných délek, m; null = položka na kusy. */
+  lengthM: number | null;
+  /** Pásky bez zadané délky (v součtu chybí). */
+  missingLength: number;
 }
 
 export interface BomFrameRow {
@@ -40,6 +44,9 @@ export interface BomPanelDeviceRow {
   rcdType: string | null;
   channelType: ActuatorChannelType | null;
   channels: number | null;
+  /** Zdroj 12/24 V DC. */
+  dcVoltageV?: number;
+  dcPowerW?: number;
   /** RP/FA01, RP/FA02… */
   labels: string[];
   count: number;
@@ -63,15 +70,26 @@ const KIND_ORDER: Record<PanelDeviceKind, number> = {
   rcd: 3,
   rcbo: 4,
   breaker: 5,
-  contactor: 6,
-  relay: 7,
-  knxPsu: 8,
-  knxIp: 9,
-  knxActuator: 10,
-  knxBinaryInput: 11,
-  terminalN: 12,
-  terminalPe: 13,
-  terminalBlock: 14,
+  fuseSwitch: 6,
+  afdd: 7,
+  contactor: 8,
+  relay: 9,
+  timer: 10,
+  voltageRelay: 11,
+  socketDin: 12,
+  transformer: 13,
+  dcSupply: 14,
+  knxPsu: 15,
+  knxCoupler: 16,
+  knxIp: 17,
+  knxUsb: 18,
+  knxLogic: 19,
+  knxGateway: 20,
+  knxActuator: 21,
+  knxBinaryInput: 22,
+  terminalN: 23,
+  terminalPe: 24,
+  terminalBlock: 25,
 };
 
 type Locate = (key: string, deviceId: Id) => void;
@@ -96,6 +114,8 @@ function panelDeviceRows(
       rcdType: pd.rcdType,
       channelType: pd.channelType,
       channels: pd.channels,
+      ...(pd.dcVoltageV ? { dcVoltageV: pd.dcVoltageV } : {}),
+      ...(pd.dcPowerW ? { dcPowerW: pd.dcPowerW } : {}),
     };
     const key = JSON.stringify(params);
     locate?.('panel:' + key, panel.deviceId);
@@ -139,6 +159,7 @@ const CATEGORY_ORDER: Record<CatalogItem['category'], number> = {
   blind: 6,
   windowContact: 7,
   knxSensor: 8,
+  knxModule: 8.5,
   panel: 9,
   other: 10,
   dataOutlet: 11,
@@ -172,14 +193,24 @@ export function billOfMaterials(
   );
 
   const counts = new Map<string, number>();
+  const strips = new Map<string, { m: number; missing: number }>();
   for (const d of devices) {
     counts.set(d.catalogCode, (counts.get(d.catalogCode) ?? 0) + 1);
+    if (items.get(d.catalogCode)?.led?.role === 'strip') {
+      const s = strips.get(d.catalogCode) ?? { m: 0, missing: 0 };
+      strips.set(d.catalogCode, s);
+      if (d.led?.lengthM) s.m += d.led.lengthM;
+      else s.missing += 1;
+    }
     locate?.('device:' + d.catalogCode, d.id);
   }
   const deviceRows = [...counts].map(([code, count]) => ({
     code,
     item: items.get(code) ?? null,
     count,
+    // součet desetinných délek bez zbytku po plovoucí čárce
+    lengthM: strips.has(code) ? Math.round(strips.get(code)!.m * 1000) / 1000 : null,
+    missingLength: strips.get(code)?.missing ?? 0,
   }));
   deviceRows.sort(
     (a, b) =>

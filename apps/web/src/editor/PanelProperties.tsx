@@ -2,6 +2,7 @@ import {
   ACTUATOR_CHANNEL_TYPES,
   type ActuatorChannelType,
   type Id,
+  KNX_BUS_KINDS,
   PANEL_DEVICE_KINDS,
   PHASES,
   type PanelDevice,
@@ -15,7 +16,13 @@ import {
   nextPanelLabel,
   occupancy,
   outputPairRule,
+  channelName,
   outputUsage,
+  actuatorLedVoltage,
+  directSupply,
+  isLedActuator,
+  isMainsPsu,
+  supplyKinds,
   panelOccupancy,
   panelTree,
   removePanelDevice,
@@ -29,7 +36,8 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { categoryIn, useCatalog } from '../catalog';
+import { DcBars } from './DcBars';
+import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useCircuitLabels } from './circuit-labels';
 import { useProjectStore } from '../store';
 import { deviceCaption } from './ConnectPopover';
@@ -59,7 +67,7 @@ export function PanelProperties(props: { deviceId: Id }) {
     );
 
   const { byCode } = useCatalog();
-  const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode));
+  const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode), ledChannelsIn(p, byCode));
   const others = Object.values(p.panels).filter((x) => x.id !== panel.id);
   const add = (kind: PanelDeviceKind) =>
     dispatch(
@@ -136,6 +144,7 @@ export function PanelProperties(props: { deviceId: Id }) {
         {t('link.occupancy', { used: occ.used, total: occ.total })}
       </p>
       <PhaseBars panelId={panel.id} />
+      <DcBars panelId={panel.id} />
       <div className="row">
         {PANEL_DEVICE_KINDS.map((k) => (
           <button key={k} data-testid={`panel-add-${k}`} onClick={() => add(k)}>
@@ -189,6 +198,8 @@ function summary(t: TFunction, pd: PanelDevice): string {
   if (pd.characteristic || pd.ratedCurrentA)
     parts.push(`${pd.characteristic ?? ''}${pd.ratedCurrentA ?? '?'}`);
   if (pd.poles) parts.push(`${pd.poles}P`);
+  if (pd.dcVoltageV) parts.push(`${pd.dcVoltageV} V`);
+  if (pd.dcPowerW) parts.push(`${pd.dcPowerW} W`);
   if (pd.residualMa) parts.push(`${pd.residualMa} mA${pd.rcdType ? ` ${pd.rcdType}` : ''}`);
   if (pd.kind === 'knxBinaryInput')
     return pd.channels ? t('panelDevice.inputsShort', { n: pd.channels }) : '';
@@ -210,15 +221,12 @@ function PanelDeviceRow(props: {
   const labels = useCircuitLabels();
   const { pd } = props;
   const categoryOf = categoryIn(p, byCode);
-  const occ = occupancy(p, pd.id, categoryOf);
+  const occ = occupancy(p, pd.id, categoryOf, ledChannelsIn(p, byCode));
   const upd = (f: Parameters<typeof updatePanelDevice>[0]) => dispatch(updatePanelDevice(f));
   const rcds = Object.values(p.panelDevices).filter(
     (x) => x.panelId === pd.panelId && x.kind === 'rcd' && x.id !== pd.id,
   );
-  const breakers = Object.values(p.panelDevices).filter(
-    (x) => x.panelId === pd.panelId && (x.kind === 'breaker' || x.kind === 'rcbo'),
-  );
-  const usage = outputUsage(p, pd.id, categoryOf);
+  const usage = outputUsage(p, pd.id, categoryOf, ledChannelsIn(p, byCode));
   const phase = circuitAt(p, pd.id, 1)?.phase ?? null;
   return (
     <div className={`pd-row ${props.open ? 'open' : ''}`} data-testid="panel-device">
@@ -266,21 +274,18 @@ function PanelDeviceRow(props: {
               onChange={(v) => upd({ id: pd.id, rcdId: (v || null) as Id | null })}
             />
           )}
-          {pd.kind === 'knxActuator' && (
-            <SelectField
-              label={t('panelDevice.supply')}
-              value={pd.supplyId ?? ''}
-              options={[['', '—'], ...breakers.map((x) => [x.id, x.label] as [string, string])]}
-              onChange={(v) => upd({ id: pd.id, supplyId: (v || null) as Id | null })}
-            />
-          )}
+          <SupplyField pd={pd} label={t('panelDevice.supply')} testId="pd-supply" />
           {usage.length > 0 && (
             <ul className="pd-outputs" data-testid="pd-outputs">
               {usage.map((u) => (
                 <li key={u.channel}>
                   <span className="pd-port">{u.name}</span>
                   {u.devices.length === 0 && u.controllers.length === 0 && (
-                    <span className="meta">{t('link.free')}</span>
+                    <span className="meta">
+                      {u.led === null
+                        ? t('link.free')
+                        : t('link.ledOf', { name: channelName(u.led) })}
+                    </span>
                   )}
                   {u.devices.map((id) => (
                     <button
@@ -313,6 +318,70 @@ function PanelDeviceRow(props: {
   );
 }
 
+/** Z čeho je aktor nebo zdroj 12/24 V napájen: jistič, u LED aktoru zdroj 12/24 V. */
+export function SupplyField({
+  pd,
+  label,
+  testId,
+}: {
+  pd: PanelDevice;
+  label: string;
+  testId: string;
+}) {
+  const { t } = useTranslation();
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const p = useProjectStore((s) => s.project);
+  const { byCode } = useCatalog();
+  if (pd.kind !== 'knxActuator' && !isMainsPsu(pd)) return null;
+  const kinds = supplyKinds(pd);
+  const choices = Object.values(p.panelDevices)
+    .filter((x) => x.panelId === pd.panelId && x.id !== pd.id && kinds.includes(x.kind))
+    .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
+  const auto = directSupply(p, { ...pd, supplyId: null });
+  const field = (
+    <SelectField
+      label={label}
+      value={choices.some((x) => x.id === pd.supplyId) ? pd.supplyId! : ''}
+      testId={testId}
+      options={[
+        ['', auto ? t('panelDevice.supplyAuto', { label: auto.label }) : t('panelView.fedByNone')],
+        ...choices.map(
+          (x) => [x.id, `${x.label} · ${t(`panelDevice.kind.${x.kind}`)}`] as [string, string],
+        ),
+      ]}
+      onChange={(v) =>
+        dispatch(updatePanelDevice({ id: pd.id, supplyId: (v || null) as Id | null }))
+      }
+    />
+  );
+  if (!isLedActuator(pd) || choices.length > 0) return field;
+  const volts = actuatorLedVoltage(p, (code) => byCode.get(code) ?? null, pd.id);
+  return (
+    <>
+      {field}
+      <p className="hint" data-testid="pd-no-dc">
+        {t('panelDevice.noDcSupply')}
+      </p>
+      <button
+        data-testid="pd-add-dc"
+        onClick={() =>
+          dispatch(
+            addPanelDevice({
+              panelId: pd.panelId,
+              kind: 'dcSupply',
+              label: nextPanelDeviceLabel(p, pd.panelId, 'dcSupply'),
+              dcVoltageV: volts,
+              place: true,
+            }),
+          )
+        }
+      >
+        {volts ? t('panelDevice.addDcVolts', { v: volts }) : t('panelDevice.addDc')}
+      </button>
+    </>
+  );
+}
+
 /** Volba „binární vstup“ v druhu kanálů. */
 const BINARY_INPUT = 'binaryInput';
 
@@ -324,6 +393,8 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
   const { byCode } = useCatalog();
   const upd = (f: Parameters<typeof updatePanelDevice>[0]) => dispatch(updatePanelDevice(f));
   const knxChannels = pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput';
+  // systémové přístroje KNX nemají kanály ani jmenovitý proud, jen odběr ze sběrnice
+  const knxSystem = !knxChannels && (KNX_BUS_KINDS.includes(pd.kind) || pd.kind === 'knxCoupler');
   // změna druhu kanálů připojené prvky neodpojí, jen upozorní na nevhodné
   const unsuitable = Object.values(p.connections).filter((c) => {
     if (c.to.kind !== 'panelDevice' || c.to.panelDeviceId !== pd.id) return false;
@@ -338,6 +409,14 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
       c.to.panelDeviceId === pd.id &&
       categoryIn(p, byCode)(c.deviceId) === 'blind' &&
       !outputPairRule(p, c.deviceId, c.to, categoryIn(p, byCode)).ok,
+  ).length;
+  // barevný LED pásek bez dost volných kanálů vedle sebe (po změně počtu nebo druhu kanálů)
+  const ledConflicts = Object.values(p.connections).filter(
+    (c) =>
+      c.to.kind === 'panelDevice' &&
+      c.to.panelDeviceId === pd.id &&
+      pd.channelType === 'ledCv' &&
+      !outputPairRule(p, c.deviceId, c.to, categoryIn(p, byCode), ledChannelsIn(p, byCode)).ok,
   ).length;
   return (
     <>
@@ -390,6 +469,11 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
               else upd({ id: pd.id, channelType });
             }}
           />
+          {ledConflicts > 0 && (
+            <p className="hint warn" data-testid="pd-led-conflict">
+              {t('panelDevice.ledConflict')}
+            </p>
+          )}
           {pairConflicts > 0 && (
             <p className="hint warn" data-testid="pd-pair-conflict">
               {t('panelDevice.pairConflict')}
@@ -413,7 +497,30 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
           />
         </>
       )}
-      {!knxChannels && (
+      {knxSystem && (
+        <OptionalNumberField
+          label={t('panelDevice.busCurrent')}
+          value={pd.busCurrentMa}
+          onCommit={(v) => upd({ id: pd.id, busCurrentMa: v })}
+        />
+      )}
+      {pd.kind === 'dcSupply' && (
+        <>
+          <OptionalNumberField
+            label={t('dc.voltageV')}
+            value={pd.dcVoltageV ?? null}
+            testId="pd-dc-voltage"
+            onCommit={(v) => upd({ id: pd.id, dcVoltageV: v })}
+          />
+          <OptionalNumberField
+            label={t('dc.powerW')}
+            value={pd.dcPowerW ?? null}
+            testId="pd-dc-power"
+            onCommit={(v) => upd({ id: pd.id, dcPowerW: v })}
+          />
+        </>
+      )}
+      {!knxChannels && !knxSystem && (
         <OptionalNumberField
           label={t('panelDevice.ratedCurrent')}
           value={pd.ratedCurrentA}
@@ -421,7 +528,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
           onCommit={(v) => upd({ id: pd.id, ratedCurrentA: v })}
         />
       )}
-      {!knxChannels && (
+      {!knxChannels && !knxSystem && (
         <OptionalNumberField
           label={t('panelDevice.poles')}
           value={pd.poles}

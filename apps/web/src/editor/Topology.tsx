@@ -11,7 +11,7 @@ import {
 } from '@ed/electrical';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { categoryIn, useCatalog } from '../catalog';
+import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCircuitLabels } from './circuit-labels';
 import { deviceCaption } from './ConnectPopover';
@@ -23,13 +23,15 @@ import { deviceCaption } from './ConnectPopover';
 export function Topology() {
   const { t } = useTranslation();
   const { project: p } = useProjectStore();
+  const { byCode } = useCatalog();
   const panels = Object.values(p.panels).sort((a, b) =>
     a.label.localeCompare(b.label, 'cs', { numeric: true }),
   );
   const roots = panels.filter((x) => !x.fedFrom || !p.panels[x.fedFrom]);
+  const itemOfDevice = (id: Id) => byCode.get(p.devices[id]?.catalogCode ?? '') ?? null;
   const loose = Object.values(p.devices).filter((d) => {
     if (panels.some((x) => x.deviceId === d.id)) return false;
-    return linkStatus(p, d.id) !== 'connected';
+    return linkStatus(p, d.id, itemOfDevice) !== 'connected';
   });
   return (
     <div className="topology" data-testid="topology">
@@ -68,7 +70,7 @@ function PanelNode(props: { panel: Panel; all: Panel[] }) {
   const { t } = useTranslation();
   const { project: p } = useProjectStore();
   const { byCode } = useCatalog();
-  const occ = panelOccupancy(p, props.panel.id, categoryIn(p, byCode));
+  const occ = panelOccupancy(p, props.panel.id, categoryIn(p, byCode), ledChannelsIn(p, byCode));
   const children = props.all.filter((x) => x.fedFrom === props.panel.id);
   return (
     <li className="topo-panel">
@@ -107,8 +109,8 @@ function PanelDeviceNode(props: { pd: PanelDevice }) {
   const index = childrenIndex(p);
   const { byCode } = useCatalog();
   const categoryOf = categoryIn(p, byCode);
-  const usage = outputUsage(p, props.pd.id, categoryOf);
-  const occ = occupancy(p, props.pd.id, categoryOf);
+  const usage = outputUsage(p, props.pd.id, categoryOf, ledChannelsIn(p, byCode));
+  const occ = occupancy(p, props.pd.id, categoryOf, ledChannelsIn(p, byCode));
   const phase = circuitAt(p, props.pd.id, 1)?.phase ?? null;
   return (
     <li>
@@ -130,9 +132,11 @@ function PanelDeviceNode(props: { pd: PanelDevice }) {
                 <span className="pd-port">{u.name}</span>
                 {u.direct.length === 0 && (
                   <span className="meta">
-                    {u.pair === null
-                      ? t('link.free')
-                      : t('link.pairOf', { name: channelName(u.pair) })}
+                    {u.pair !== null
+                      ? t('link.pairOf', { name: channelName(u.pair) })
+                      : u.led !== null
+                        ? t('link.ledOf', { name: channelName(u.led) })
+                        : t('link.free')}
                   </span>
                 )}
                 {u.controllers.map((c) => (

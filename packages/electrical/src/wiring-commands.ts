@@ -1,4 +1,5 @@
 import {
+  KNX_BUS_KINDS,
   type BusMemberRef,
   type CommandContext,
   type ControlFunction,
@@ -196,8 +197,11 @@ export const setBusMember = defineCommand<{
   if (!d.busLines[lineId]) throw new CommandError(`Linie ${lineId} neexistuje.`);
   if (member.kind === 'device' && !d.devices[member.deviceId])
     throw new CommandError(`Prvek ${member.deviceId} neexistuje.`);
-  if (member.kind === 'panelDevice' && d.panelDevices[member.panelDeviceId]?.kind !== 'knxActuator')
-    throw new CommandError('Na sběrnici jde jen KNX aktor.');
+  if (member.kind === 'panelDevice') {
+    const kind = d.panelDevices[member.panelDeviceId]?.kind;
+    if (!kind || !KNX_BUS_KINDS.includes(kind))
+      throw new CommandError('Na sběrnici jde jen KNX přístroj s fyzickou adresou.');
+  }
   if (!(Number.isInteger(index) && index >= 0 && index <= 255))
     throw new CommandError('Index účastníka je celé číslo 0–255.');
   const key = memberKey(member);

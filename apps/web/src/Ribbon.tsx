@@ -1,5 +1,12 @@
 import {
   Divider,
+  Menu,
+  MenuDivider,
+  MenuItem,
+  MenuItemCheckbox,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
   Radio,
   RadioGroup,
   Switch,
@@ -10,6 +17,16 @@ import {
   Tooltip,
 } from '@fluentui/react-components';
 import {
+  FlashOffRegular,
+  FireRegular,
+  ClockRegular,
+  PulseRegular,
+  PlugDisconnectedRegular,
+  AlertRegular,
+  BranchRegular,
+  UsbPlugRegular,
+  BrainCircuitRegular,
+  ArrowSwapRegular,
   CursorRegular,
   ArrowRepeatAllRegular,
   ArrowRoutingRegular,
@@ -40,6 +57,7 @@ import {
   TableRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
+import { DcBars, useDcBalance } from './editor/DcBars';
 import { PANEL_DRAG_TYPE, panelDrag } from './editor/panel-drag';
 import { type DragEvent, Fragment, Suspense, lazy, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +70,8 @@ import {
   openingThumb,
   wallThumb,
 } from './editor/ToolCatalog';
+import { useCatalog } from './catalog';
+import { CATALOG_GROUPS, catalogGroupOf } from './catalog-groups';
 import { type MainView, type Tool, useProjectStore } from './store';
 import { addPanelDevice, nextPanelDeviceLabel } from '@ed/electrical';
 import type { PanelDeviceKind } from '@ed/core';
@@ -67,6 +87,22 @@ const FloorDrawingDialog = lazy(() =>
 const LabelsImportDialog = lazy(() =>
   import('./import/LabelsImportDialog').then((m) => ({ default: m.LabelsImportDialog })),
 );
+
+/** Zdroje malého napětí na záložce Elektro; při kreslení tras místo potřebuje jejich galerie. */
+function DcRibbon() {
+  const { t } = useTranslation();
+  const tool = useProjectStore((s) => s.tool);
+  const balance = useDcBalance();
+  if (tool === 'route' || tool === 'riser' || balance.voltages.length === 0) return null;
+  return (
+    <>
+      <Divider vertical className="ribbon-sep" />
+      <Group label={t('dc.title')}>
+        <DcBars compact />
+      </Group>
+    </>
+  );
+}
 
 /** Skupina ribbonu: tlačítka a popisek dole (jako v Office). */
 function Group(props: { label: string; children: ReactNode; toolbar?: boolean }) {
@@ -95,7 +131,7 @@ function Big(props: {
   const b = (
     <Button
       appearance="subtle"
-      className="ribbon-btn"
+      className={dragKind ? 'ribbon-btn ribbon-btn-small' : 'ribbon-btn'}
       icon={props.icon}
       onClick={props.onClick}
       disabled={props.disabled ?? false}
@@ -374,6 +410,8 @@ const PANEL_TOOLS: { group: string; items: [PanelDeviceKind, ReactElement][] }[]
       ['breaker', <FlashRegular key="i" />],
       ['rcbo', <ShieldCheckmarkRegular key="i" />],
       ['spd', <WeatherThunderstormRegular key="i" />],
+      ['fuseSwitch', <FlashOffRegular key="i" />],
+      ['afdd', <FireRegular key="i" />],
     ],
   },
   {
@@ -381,6 +419,11 @@ const PANEL_TOOLS: { group: string; items: [PanelDeviceKind, ReactElement][] }[]
     items: [
       ['contactor', <ToggleLeftRegular key="i" />],
       ['relay', <ArrowRepeatAllRegular key="i" />],
+      ['timer', <ClockRegular key="i" />],
+      ['voltageRelay', <PulseRegular key="i" />],
+      ['socketDin', <PlugDisconnectedRegular key="i" />],
+      ['transformer', <AlertRegular key="i" />],
+      ['dcSupply', <BatteryChargeRegular key="i" />],
       ['meter', <GaugeRegular key="i" />],
     ],
   },
@@ -390,7 +433,11 @@ const PANEL_TOOLS: { group: string; items: [PanelDeviceKind, ReactElement][] }[]
       ['knxActuator', <DeveloperBoardRegular key="i" />],
       ['knxPsu', <BatteryChargeRegular key="i" />],
       ['knxBinaryInput', <PlugConnectedRegular key="i" />],
+      ['knxCoupler', <BranchRegular key="i" />],
       ['knxIp', <RouterRegular key="i" />],
+      ['knxUsb', <UsbPlugRegular key="i" />],
+      ['knxLogic', <BrainCircuitRegular key="i" />],
+      ['knxGateway', <ArrowSwapRegular key="i" />],
     ],
   },
   {
@@ -489,6 +536,67 @@ export interface FileActions {
  * Ribbon ve stylu Microsoft 365 (Fluent 2): záložky nahoře, pod nimi skupiny velkých tlačítek
  * s ikonami. Domů = soubor, kreslení, elektro, návrh; Zobrazení = co se kreslí a přichytávání.
  */
+/** Které skupiny prvků půdorys kreslí; nabízí jen skupiny, které v projektu jsou. */
+function HiddenGroupsMenu() {
+  const { t } = useTranslation();
+  const { project, settings, updateSettings } = useProjectStore();
+  const { byCode } = useCatalog();
+  const hidden = settings.hiddenGroups;
+  const used = new Map<string, number>();
+  for (const d of Object.values(project.devices)) {
+    const item = byCode.get(d.catalogCode);
+    if (item) used.set(catalogGroupOf(item), (used.get(catalogGroupOf(item)) ?? 0) + 1);
+  }
+  const groups = CATALOG_GROUPS.filter((g) => used.has(g.id) || hidden.includes(g.id));
+  const off = groups.filter((g) => hidden.includes(g.id)).length;
+  return (
+    <Menu
+      persistOnItemClick
+      checkedValues={{ groups: groups.filter((g) => !hidden.includes(g.id)).map((g) => g.id) }}
+      onCheckedValueChange={(_, d) =>
+        updateSettings({
+          hiddenGroups: groups.filter((g) => !d.checkedItems.includes(g.id)).map((g) => g.id),
+        })
+      }
+    >
+      <MenuTrigger disableButtonEnhancement>
+        <Button data-testid="hidden-groups" disabled={groups.length === 0}>
+          {off > 0 ? t('ribbon.groupsHidden', { count: off }) : t('ribbon.groupsAll')}
+        </Button>
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList>
+          {groups.map((g) => (
+            <MenuItemCheckbox
+              key={g.id}
+              name="groups"
+              value={g.id}
+              data-testid={`show-group-${g.id}`}
+            >
+              {t(`catalog.group.${g.id}`)} ({used.get(g.id) ?? 0})
+            </MenuItemCheckbox>
+          ))}
+          <MenuDivider />
+          <MenuItem
+            disabled={off === 0}
+            data-testid="show-all-groups"
+            onClick={() => updateSettings({ hiddenGroups: [] })}
+          >
+            {t('ribbon.groupsShowAll')}
+          </MenuItem>
+          <MenuItem
+            disabled={off === groups.length}
+            data-testid="hide-all-groups"
+            onClick={() => updateSettings({ hiddenGroups: groups.map((g) => g.id) })}
+          >
+            {t('ribbon.groupsHideAll')}
+          </MenuItem>
+        </MenuList>
+      </MenuPopover>
+    </Menu>
+  );
+}
+
 type RibbonTab = 'home' | 'plan' | 'electro' | 'view';
 /** Záložka, na které je tlačítko nástroje (po zapnutí nástroje se ribbon přepne na ni). */
 const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
@@ -727,6 +835,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
             <Group label={t('ribbon.design')}>
               <ProposalButton />
             </Group>
+            <DcRibbon />
             <RouteGallery />
           </>
         )}
@@ -788,6 +897,10 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
                   onChange={(_, d) => updateSettings({ showZones: d.checked })}
                 />
               </div>
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('ribbon.groups')}>
+              <HiddenGroupsMenu />
             </Group>
             <Divider vertical className="ribbon-sep" />
             <Group label={t('discipline.title')}>

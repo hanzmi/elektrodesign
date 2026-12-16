@@ -1,6 +1,7 @@
 import type { CableKind, Id } from '@ed/core';
 import {
   cableOf,
+  isExtraLowVoltage,
   setCableBends,
   setCableFree,
   setCableLocked,
@@ -8,6 +9,7 @@ import {
   setCableType,
 } from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
+import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { TextField } from './fields';
 import { cableKey, metres, useCables } from './routing';
@@ -19,7 +21,7 @@ export function CableSection(props: { deviceId: Id }) {
   const cables = useCables();
   return (
     <>
-      {(['power', 'bus'] as const).map((kind) => {
+      {(['power', 'bus', 'signal'] as const).map((kind) => {
         const c = cables.byKey.get(cableKey(props.deviceId, kind));
         return c ? <CableBox key={kind} deviceId={props.deviceId} kind={kind} /> : null;
       })}
@@ -35,9 +37,21 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
   const entity = cableOf(p, props.deviceId, props.kind);
   const ref = { deviceId: props.deviceId, kind: props.kind };
   const locked = entity?.locked ?? false;
+  const { byCode } = useCatalog();
+  const led =
+    props.kind === 'power' &&
+    isExtraLowVoltage(byCode.get(p.devices[props.deviceId]?.catalogCode ?? '') ?? null);
   return (
     <fieldset className="cable-box" data-testid={`cable-${props.kind}`}>
-      <legend>{t(props.kind === 'bus' ? 'cable.titleBus' : 'cable.title')}</legend>
+      <legend>
+        {t(
+          props.kind === 'bus'
+            ? 'cable.titleBus'
+            : props.kind === 'signal'
+              ? 'cable.titleSignal'
+              : 'cable.title',
+        )}
+      </legend>
       <TextField
         label={t('cable.type')}
         value={entity?.cableType ?? ''}
@@ -45,7 +59,9 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
         onCommit={(v) => dispatch(setCableType({ ...ref, cableType: v.trim() || null }))}
       />
       {!entity?.cableType && c.cableType && (
-        <p className="meta">{t('cable.typeDefault', { type: c.cableType })}</p>
+        <p className="meta">
+          {t(led ? 'cable.typeLed' : 'cable.typeDefault', { type: c.cableType })}
+        </p>
       )}
       <p className="cable-length" data-testid={`cable-length-${props.kind}`}>
         {c.lengthMm === null ? t('cable.lengthNone') : t('cable.length', { m: metres(c.lengthMm) })}{' '}

@@ -305,3 +305,8 @@ it('migrace v22 → v23: dosavadní druhy kanálů aktoru zůstanou', () => {
   const old = { schemaVersion: 22, panelDevices: { a: { id: 'a', channelType: 'blind' } } };
   expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
 });
+
+it('migrace v23 → v24: dosavadní přístroje rozvaděče zůstanou', () => {
+  const old = { schemaVersion: 23, panelDevices: { a: { id: 'a', kind: 'knxIp' } } };
+  expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
+});

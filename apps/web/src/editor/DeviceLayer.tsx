@@ -2,7 +2,7 @@ import type { CatalogItem } from '@ed/catalog';
 import type { Assembly, Device, Id, Point, Project } from '@ed/core';
 import { type FrameSlot, type Pose, alongOf, resolveDevice, resolvePlacement } from '@ed/geometry';
 import type Konva from 'konva';
-import { Circle, Group, Rect, Text } from 'react-konva';
+import { Group, Rect, Text } from 'react-konva';
 import { labelRows } from './label-layout';
 import { CzechSymbol, isRecessed, symbolDepthMm, symbolOf } from './symbols';
 
@@ -27,7 +27,6 @@ export function DeviceSymbol(props: {
   const S = SYMBOL_MM;
   const c = props.centered ? 0 : S * 0.45;
   const stroke = { stroke: props.color, strokeWidth: props.strokeWidth, listening: false };
-  // české značky z legendy výkresu; ostatní (KNX, okenní kontakt…) zjednodušeně podle kategorie
   const czech = symbolOf(props.item);
   if (czech) {
     return (
@@ -41,42 +40,8 @@ export function DeviceSymbol(props: {
       />
     );
   }
-  switch (props.item?.category ?? null) {
-    case 'knxPushbutton':
-      return (
-        <>
-          <Rect x={c - S * 0.3} y={-S * 0.25} width={S * 0.6} height={S * 0.5} {...stroke} />
-          <Text
-            x={c - S * 0.27}
-            y={-S * 0.1}
-            text="KNX"
-            fontSize={S * 0.2}
-            fill={props.color}
-            listening={false}
-          />
-        </>
-      );
-    case 'windowContact':
-      return (
-        <Rect
-          x={c - S * 0.15}
-          y={-S * 0.15}
-          width={S * 0.3}
-          height={S * 0.3}
-          fill={props.color}
-          listening={false}
-        />
-      );
-    case 'knxSensor':
-      return (
-        <>
-          <Circle x={c} y={0} radius={S * 0.3} {...stroke} />
-          <Circle x={c} y={0} radius={S * 0.08} fill={props.color} listening={false} />
-        </>
-      );
-    default:
-      return <Rect x={c - S * 0.2} y={-S * 0.2} width={S * 0.4} height={S * 0.4} {...stroke} />;
-  }
+  // kód, který katalog nezná
+  return <Rect x={c - S * 0.2} y={-S * 0.2} width={S * 0.4} height={S * 0.4} {...stroke} />;
 }
 
 export interface DeviceView {

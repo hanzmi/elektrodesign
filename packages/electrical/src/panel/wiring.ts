@@ -2,6 +2,14 @@ import type { Id, LinePhase, PanelDevice, Project } from '@ed/core';
 import { circuitAt } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
 import { defaultModules } from './layout';
+import {
+  directSupply,
+  isLedActuator,
+  isMainsPsu,
+  type PanelBus,
+  panelBuses,
+  supplyBreaker,
+} from './supply';
 
 /**
  * Zapojení přístrojů v rozvaděči pro čelní pohled: kdo koho napájí a kam vedou vývody.
@@ -13,8 +21,10 @@ export type PanelLinkKind =
   | 'busbar'
   /** Vodič mezi přístroji. */
   | 'wire'
-  /** Napájení KNX aktoru z jističe. */
-  | 'supply';
+  /** Napájení KNX aktoru nebo zdroje 12/24 V z jističe. */
+  | 'supply'
+  /** Vodiče V+ a GND ze zdroje 12/24 V do LED aktoru. */
+  | 'dc';
 
 export interface PanelLink {
   /** null = přívod do rozvaděče. */
@@ -46,6 +56,8 @@ export interface TerminalGroup {
    * lištu; jinak jdou žíly kabelu přímo na přípojnice.
    */
   ownNPe: boolean;
+  /** Kanály barev LED pásku v pořadí žil (první žíla je společný plus); jen u více barev. */
+  ledChannels?: number[];
   /** Zvolený druh svorky – viz `terminalBlock`. */
   block: TerminalBlockKind;
   /**
@@ -143,11 +155,14 @@ export function blindConductors(cableType: string | null): string[] | null {
 /** Kanály s malým napětím na výstupu: žíly nejsou L ani N a na přípojnici N nepatří. */
 const LOW_VOLTAGE_CHANNELS: readonly (string | null)[] = ['blindDc', 'ledCv', 'ledCc', 'analog'];
 
-/** Žíly kabelu malého napětí: očíslované, význam určuje aktor; neznámý kabel = dvě žíly. */
-export function lowVoltageConductors(cableType: string | null): string[] {
+/**
+ * Žíly kabelu malého napětí: očíslované, význam určuje aktor; neznámý kabel = společný vodič
+ * a jeden na kanál (RGB pásek 4 žíly).
+ */
+export function lowVoltageConductors(cableType: string | null, channels = 1): string[] {
   const m = cableType?.match(/-([JO])\s*(\d+)\s*[×x]/i);
   const pe = m?.[1]!.toUpperCase() === 'J';
-  const n = m ? Number(m[2]) - (pe ? 1 : 0) : 2;
+  const n = m ? Number(m[2]) - (pe ? 1 : 0) : channels + 1;
   return [...Array.from({ length: n }, (_, i) => String(i + 1)), ...(pe ? ['PE'] : [])];
 }
 
@@ -173,6 +188,12 @@ export interface PanelWiring {
   nBars: NBar[];
   /** Přístroje s chráničem, do kterých vede N z hlavní N přípojnice (chrániče a RCBO). */
   neutralFeeds: Id[];
+  /** N zdrojů KNX a 12/24 V za jejich jističem. */
+  supplyNeutrals: { id: Id; bar: NBarRef; breakerId: Id }[];
+  /** Zdroje KNX s jističem: jejich PE vede z PE přípojnice. */
+  supplyEarths: Id[];
+  /** Přístroje propojené sběrnicí KNX, po liniích. */
+  buses: PanelBus[];
   /**
    * Počet vodičů přímo na PE přípojnici: přívod (PE nebo PEN), propojka na N (rozdělení PEN),
    * MET a vývody, jejichž PE nejde DIN lištou.
@@ -197,9 +218,10 @@ const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
  */
 export function supplyPhases(p: Project, pd: PanelDevice): LinePhase[] {
   if (pd.phases?.length) return [...pd.phases];
-  if (pd.kind === 'knxActuator') {
-    const supply = pd.supplyId ? p.panelDevices[pd.supplyId] : undefined;
-    return supply && supply.kind !== 'knxActuator' ? supplyPhases(p, supply) : [];
+  if (isLedActuator(pd)) return [];
+  if (pd.kind === 'knxActuator' || isMainsPsu(pd)) {
+    const supply = directSupply(p, pd);
+    return supply ? supplyPhases(p, supply) : [];
   }
   const circuit =
     pd.kind === 'breaker' || pd.kind === 'rcbo' ? circuitAt(p, pd.id, 1)?.phase : null;
@@ -248,10 +270,12 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
       links.push({ from: rcd.id, to: b.id, kind: bridged.has(b.id) ? 'busbar' : 'wire' });
   }
 
-  // napájení KNX aktorů
-  for (const ak of of('knxActuator'))
-    if (ak.supplyId && p.panelDevices[ak.supplyId]?.panelId === panelId)
-      links.push({ from: ak.supplyId, to: ak.id, kind: 'supply' });
+  // napájení KNX aktorů a zdrojů 12/24 V; LED aktory ze zdroje
+  for (const pd of [...of('knxActuator'), ...all.filter(isMainsPsu)]) {
+    const s = directSupply(p, pd);
+    if (s?.panelId === panelId)
+      links.push({ from: s.id, to: pd.id, kind: s.kind === 'dcSupply' ? 'dc' : 'supply' });
+  }
 
   const outputs = rows
     .filter((r) => r.deviceIds.length > 0)
@@ -266,7 +290,8 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   const nBarOf = (id: Id): NBarRef => {
     // N vývodů aktoru patří k chrániči jističe, který aktor napájí
     const own = p.panelDevices[id];
-    const pd = (own?.kind === 'knxActuator' && own.supplyId && p.panelDevices[own.supplyId]) || own;
+    const pd =
+      own && (own.kind === 'knxActuator' || isMainsPsu(own)) ? (supplyBreaker(p, own) ?? own) : own;
     if (pd?.kind === 'rcbo') return 'device';
     return pd?.rcdId && rcdSet.has(pd.rcdId) ? pd.rcdId : 'main';
   };
@@ -298,9 +323,10 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
             label: feeders.length > 1 ? `${short}.${i + 1}` : short,
             cable,
             conductors: low
-              ? lowVoltageConductors(cable)
+              ? lowVoltageConductors(cable, r.feederLed[i]?.length)
               : (blind ?? cableConductors(cable, threePhase)),
             ownNPe: blind !== null,
+            ...(low && (r.feederLed[i]?.length ?? 1) > 1 ? { ledChannels: r.feederLed[i]! } : {}),
           };
         })
         .map((g) => ({
@@ -342,6 +368,14 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   const peOf = (has: (g: TerminalGroup) => boolean) =>
     terminals.filter((g) => has(g) && g.conductors.includes('PE')).length;
   const neutralFeeds = [...of('rcd'), ...of('rcbo')].map((d) => d.id);
+  const supplyNeutrals = all.filter(isMainsPsu).flatMap((d) => {
+    const s = directSupply(p, d);
+    return s?.panelId === panelId ? [{ id: d.id, bar: nBarOf(d.id), breakerId: s.id }] : [];
+  });
+  const supplyEarths = supplyNeutrals
+    .map((x) => x.id)
+    .filter((id) => p.panelDevices[id]!.kind === 'knxPsu');
+  const dcN = (bar: NBarRef) => supplyNeutrals.filter((x) => x.bar === bar).length;
   // přívod přípojnice: N nebo propojka z PE (rozdělení PEN), PE nebo PEN
   const inN = penSplit || conductors.includes('N') ? 1 : 0;
   const inPe = conductors.some((c) => c === 'PE' || c === 'PEN') ? 1 : 0;
@@ -359,13 +393,21 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     links,
     phases: Object.fromEntries(all.map((d) => [d.id, supplyPhases(p, d)])),
     neutralFeeds,
+    supplyNeutrals,
+    supplyEarths,
+    buses: panelBuses(p, panelId),
     nBars: [
-      { id: 'main' as const, label: 'N', count: inN + nCount('main') + neutralFeeds.length },
+      {
+        id: 'main' as const,
+        label: 'N',
+        count: inN + nCount('main') + neutralFeeds.length + dcN('main'),
+      },
       ...of('rcd')
         .sort(byLabel)
-        .map((r) => ({ id: r.id, label: `N ${r.label}`, count: 1 + nCount(r.id) })),
+        .map((r) => ({ id: r.id, label: `N ${r.label}`, count: 1 + nCount(r.id) + dcN(r.id) })),
     ],
-    peCount: inPe + (penSplit ? 1 : 0) + (main ? 1 : 0) + peOf((g) => !g.ownNPe),
+    peCount:
+      inPe + (penSplit ? 1 : 0) + (main ? 1 : 0) + peOf((g) => !g.ownNPe) + supplyEarths.length,
     peRail: peOf((g) => g.ownNPe),
     terminals,
     outputs,

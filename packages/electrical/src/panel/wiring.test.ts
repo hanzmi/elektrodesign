@@ -9,7 +9,7 @@ import {
 } from '@ed/core';
 import { placeDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
-import { addPanelDevice, createPanel } from '../connection-commands';
+import { addPanelDevice, createPanel, updatePanelDevice } from '../connection-commands';
 import { setCircuitPhase } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
 import { panelConductors } from './conductors';
@@ -72,6 +72,7 @@ const row = (circuit: string, panelDeviceId: Id, extra: Partial<CircuitRow> = {}
   cableTypes: [],
   feederCables: [],
   feederBlinds: [],
+  feederLed: [],
   lengthMm: null,
   powerW: null,
   powerMissing: 0,
@@ -277,6 +278,85 @@ describe('svorky vývodů podle kabelu', () => {
     ]);
     expect(w.terminals[0]).toMatchObject({ conductors: ['1', '2'], block: 'feedThrough' });
     expect(w.nBars[0]!.count).toBe(1); // jen propojka z PE
+  });
+
+  it('LED aktor: kanály, V+ a GND; napájí ho zdroj 12/24 V a ten jeho jistič', () => {
+    const s = setup();
+    const fa = s.pd('breaker', 'FA01', { place: true, phases: ['L2'] });
+    const gd = s.pd('dcSupply', 'GD1', { place: true, supplyId: fa, dcVoltageV: 24 });
+    const led = s.pd('knxActuator', 'AK1', { channelType: 'ledCv', channels: 4, place: true });
+    const w = panelWiring(s.p, s.panelId, [
+      row('RP/AK1.A', led, {
+        deviceIds: ['a' as Id],
+        feederCables: [null],
+        feederLed: [[1, 2, 4]],
+      }),
+    ]);
+    // bez volby jediný zdroj v rozvaděči
+    expect(w.links).toContainEqual({ from: gd, to: led, kind: 'dc' });
+    expect(w.links).toContainEqual({ from: fa, to: gd, kind: 'supply' });
+    expect(w.phases[gd]).toEqual(['L2']);
+    expect(w.phases[led]).toEqual([]);
+    // N zdroje na hlavní přípojnici: propojka z PE + zdroj
+    expect(w.nBars[0]!.count).toBe(2);
+    const all = panelConductors(w, Object.values(s.p.panelDevices));
+    const share = (e: (typeof all)[number]['from']) => (e.at === 'device' ? e.share * 6 : null);
+    expect(all.filter((c) => c.link?.kind === 'dc').map((c) => [c.core, share(c.to)])).toEqual([
+      ['V+', expect.closeTo(4.5)],
+      ['GND', expect.closeTo(5.5)],
+    ]);
+    // společný plus pásku ze svorky V+, barvy z vybraných kanálů A, B, D
+    expect(all.filter((c) => c.use === 'output').map((c) => [c.core, share(c.from)])).toEqual([
+      ['V+', expect.closeTo(4.5)],
+      ['2', expect.closeTo(0.5)],
+      ['3', expect.closeTo(1.5)],
+      ['4', expect.closeTo(3.5)],
+    ]);
+    // jistič přímo do LED aktoru nejde; se dvěma zdroji se nehádá
+    expect(() => s.run(updatePanelDevice({ id: led, supplyId: fa }))).toThrow('zdroj 12/24 V');
+    s.pd('dcSupply', 'GD2', { place: true });
+    expect(panelWiring(s.p, s.panelId, []).links.some((l) => l.kind === 'dc')).toBe(false);
+    s.run(updatePanelDevice({ id: led, supplyId: gd }));
+    expect(panelWiring(s.p, s.panelId, []).links).toContainEqual({ from: gd, to: led, kind: 'dc' });
+    // změna druhu kanálů zruší napájení, které už nedává smysl
+    s.run(updatePanelDevice({ id: led, channelType: 'switch' }));
+    expect(s.p.panelDevices[led]!.supplyId).toBeNull();
+  });
+
+  it('sběrnice KNX propojí zdroj se všemi účastníky v rozvaděči', () => {
+    const s = setup();
+    const ak = s.pd('knxActuator', 'AK1', { channels: 8, place: true });
+    const bi = s.pd('knxBinaryInput', 'BI1', { channels: 4, place: true });
+    s.pd('breaker', 'FA01', { place: true });
+    const gk = s.pd('knxPsu', 'GK1', { place: true });
+    const w = panelWiring(s.p, s.panelId, []);
+    expect(w.buses).toEqual([{ lineId: null, ids: [gk, ak, bi] }]);
+    const bus = panelConductors(w, Object.values(s.p.panelDevices)).filter((c) => c.use === 'bus');
+    expect(bus.map((c) => c.ids)).toEqual([
+      [gk, ak],
+      [gk, bi],
+    ]);
+  });
+
+  it('zdroj KNX na 230 V: L z jističe, N a PE z přípojnic', () => {
+    const s = setup();
+    const fa = s.pd('breaker', 'FA01', { place: true, phases: ['L3'] });
+    const gk = s.pd('knxPsu', 'GK1', { place: true });
+    const before = panelWiring(s.p, s.panelId, []);
+    expect(before.links.some((l) => l.to === gk)).toBe(false);
+    s.run(updatePanelDevice({ id: gk, supplyId: fa }));
+    const w = panelWiring(s.p, s.panelId, []);
+    expect(w.links).toContainEqual({ from: fa, to: gk, kind: 'supply' });
+    expect(w.nBars[0]!.count).toBe(before.nBars[0]!.count + 1);
+    expect(w.peCount).toBe(before.peCount + 1);
+    const ends = panelConductors(w, Object.values(s.p.panelDevices)).flatMap((c) =>
+      c.to.at === 'device' && c.to.deviceId === gk ? [[c.core, c.to.share, c.to.bottom]] : [],
+    );
+    expect(ends).toEqual([
+      ['L3', 1 / 8, true],
+      ['N', 3 / 8, true],
+      ['PE', 5 / 8, true],
+    ]);
   });
 
   it('řadové svorky skupiny: náhradní žíla zvlášť, velký průřez bez patrových svorek', () => {

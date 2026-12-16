@@ -195,6 +195,14 @@ export const deviceSchema = z.strictObject({
   wireDepthMm: z.number().positive().nullable().optional(),
   frameDepthMm: z.number().positive().nullable().optional(),
   cableEntry: z.enum(['floorConduit', 'ceilingConduit']).nullable().optional(),
+  led: z
+    .strictObject({
+      wattsPerM: z.number().positive().nullable(),
+      lengthM: z.number().positive().nullable(),
+    })
+    .nullable()
+    .optional(),
+  supplyW: z.number().positive().nullable().optional(),
   heightMm: z.number().nullable(),
   label: z.string(),
   installMode: z.enum(INSTALL_MODES).nullable(),
@@ -256,6 +264,8 @@ export const panelDeviceSchema = z.strictObject({
   channels: z.number().int().positive().nullable(),
   supplyId: id.nullable(),
   busCurrentMa: positive,
+  dcVoltageV: positive.optional(),
+  dcPowerW: positive.optional(),
   modules: z.number().positive().nullable(),
   slot: z
     .strictObject({
@@ -288,7 +298,12 @@ export const connectionSchema = z.strictObject({
   ...entity,
   deviceId: id,
   to: z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('panelDevice'), panelDeviceId: id, channel }),
+    z.strictObject({
+      kind: z.literal('panelDevice'),
+      panelDeviceId: id,
+      channel,
+      more: z.array(channel).optional(),
+    }),
     z.strictObject({ kind: z.literal('device'), deviceId: id }),
   ]),
   traveller: z.literal(true).optional(),
@@ -574,6 +589,7 @@ export const projectSchema = z
       boxMm: z.number().nonnegative().nullable(),
       panelMm: z.number().nonnegative().nullable(),
     }),
+    ledMaxDropPct: z.number().positive().lt(100).nullable().optional(),
     routingWeights: z.record(z.string(), z.number()),
     catalogItems: z.array(catalogItemSnapshotSchema),
     placementDefaults: placementDefaultsSchema,
@@ -767,6 +783,7 @@ export const projectSchema = z
       const pd = p.panelDevices[pdId];
       if (!pd) return false;
       if (pd.kind === 'knxActuator') return pd.channels === null || ch <= pd.channels;
+      if (pd.kind === 'knxBinaryInput') return pd.channels !== null && ch <= pd.channels;
       return pd.kind !== 'rcd' && ch === 1;
     };
     const connected = new Set<string>();
@@ -783,7 +800,9 @@ export const projectSchema = z
         );
       else
         ref(
-          channelOk(c.to.panelDeviceId, c.to.channel),
+          [c.to.channel, ...(c.to.more ?? [])].every((ch) =>
+            channelOk((c.to as { panelDeviceId: string }).panelDeviceId, ch),
+          ),
           [...path, 'to'],
           'Připojení vede na neexistující vývod nebo kanál.',
         );

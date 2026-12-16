@@ -1,4 +1,5 @@
 import {
+  NO_OUTPUT_KINDS,
   type ActuatorChannelType,
   type CommandContext,
   type ConnectionTarget,
@@ -23,6 +24,7 @@ import {
 import type { Draft } from 'immer';
 import { placeAtSlot, previewPanelLayout } from './panel/commands';
 import { defaultModules, firstFreeSlot } from './panel/layout';
+import { isLedActuator, supplyKinds } from './panel/supply';
 
 /**
  * Příkazy rozvaděčů a propojení (M3a). Kontrolují strukturu (existence, cykly, rozsah kanálů);
@@ -46,12 +48,21 @@ function panelDeviceOf(d: D, id: Id) {
   return pd;
 }
 
-/** Počet vývodů / kanálů přístroje: chránič a binární vstup 0 (nic nenapájí), jistič a RCBO 1, aktor podle kanálů. */
+/** Počet vývodů / kanálů přístroje: přístroj bez vývodu 0 (`NO_OUTPUT_KINDS`), jistič a RCBO 1, aktor podle kanálů. */
 export function outputCount(pd: Pick<PanelDevice, 'kind' | 'channels'>): number {
-  if (pd.kind === 'rcd' || pd.kind === 'knxBinaryInput') return 0;
+  if (NO_OUTPUT_KINDS.includes(pd.kind)) return 0;
   if (pd.kind === 'knxActuator') return pd.channels ?? 0;
   return 1;
 }
+
+/** Počet vstupů přístroje pro bezpotenciálové kontakty (binární vstup), jinak 0. */
+export function inputCount(pd: Pick<PanelDevice, 'kind' | 'channels'>): number {
+  return pd.kind === 'knxBinaryInput' ? (pd.channels ?? 0) : 0;
+}
+
+/** Počet svorek, na které jde připojit prvek z půdorysu: vývody, kanály, nebo vstupy. */
+export const terminalCount = (pd: Pick<PanelDevice, 'kind' | 'channels'>): number =>
+  outputCount(pd) + inputCount(pd);
 
 /** Nadřazený bod připojení prvku (nebo null). */
 function upstreamDevice(p: Project | D, deviceId: Id): Id | null {
@@ -79,7 +90,10 @@ function checkTarget(d: D, deviceId: Id, to: ConnectionTarget | ControlTarget): 
     return;
   }
   const pd = panelDeviceOf(d, to.panelDeviceId);
-  const n = outputCount(pd);
+  // na vstup vede kontakt; ovládat vstup nejde
+  const n = to.kind === 'channel' ? outputCount(pd) : terminalCount(pd);
+  if (to.kind === 'panelDevice' && pd.kind === 'knxBinaryInput' && pd.channels === null)
+    throw new CommandError(`Binární vstup ${pd.label} nemá zadaný počet vstupů.`);
   if (n === 0 && pd.kind === 'rcd')
     throw new CommandError('Chránič nemá vývod – připoj prvek k jističi pod ním.');
   if (
@@ -90,6 +104,16 @@ function checkTarget(d: D, deviceId: Id, to: ConnectionTarget | ControlTarget): 
     throw new CommandError(`Přístroj ${pd.label} nemá vývod ${to.channel}.`);
   if (pd.kind === 'knxActuator' && pd.channels !== null && to.channel > pd.channels)
     throw new CommandError(`Aktor ${pd.label} nemá kanál ${to.channel}.`);
+  if (to.kind === 'panelDevice' && to.more?.length) {
+    if (pd.kind !== 'knxActuator') throw new CommandError('Kanály dalších barev má jen KNX aktor.');
+    const all = [to.channel, ...to.more];
+    const bad = all.find(
+      (c) => !Number.isInteger(c) || c < 1 || (pd.channels !== null && c > pd.channels),
+    );
+    if (bad !== undefined) throw new CommandError(`Aktor ${pd.label} nemá kanál ${bad}.`);
+    if (new Set(all).size !== all.length)
+      throw new CommandError('Každá barva pásku musí mít vlastní kanál.');
+  }
 }
 
 // ---------------------------------------------------------------- rozvaděč
@@ -195,12 +219,21 @@ export interface PanelDeviceFields {
   channels?: number | null;
   supplyId?: Id | null;
   busCurrentMa?: number | null;
+  /** Zdroj 12/24 V DC: výstupní napětí, V, a výkon, W. */
+  dcVoltageV?: number | null;
+  dcPowerW?: number | null;
   /** Šířka v modulech (TE); null = výchozí podle druhu a pólů. */
   modules?: number | null;
   description?: string | null;
   breakingKa?: number | null;
   feederCable?: string | null;
   note?: string | null;
+}
+
+/** Napájení, které po změně druhu přístroje nebo kanálů nedává smysl, se zruší. */
+function dropStaleSupply(d: D, pd: Draft<PanelDevice>): void {
+  const s = pd.supplyId ? d.panelDevices[pd.supplyId] : undefined;
+  if (s && !supplyKinds(pd).includes(s.kind)) pd.supplyId = null;
 }
 
 function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void {
@@ -210,8 +243,8 @@ function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void
   if (ref === pd.id) throw new CommandError('Přístroj nemůže odkazovat sám na sebe.');
   if (key === 'rcdId' && t.kind !== 'rcd')
     throw new CommandError(`${t.label} není proudový chránič.`);
-  if (key === 'supplyId' && t.kind !== 'breaker' && t.kind !== 'rcbo')
-    throw new CommandError(`${t.label} není jistič.`);
+  if (key === 'supplyId' && !supplyKinds(pd).includes(t.kind))
+    throw new CommandError(`${t.label} není ${isLedActuator(pd) ? 'zdroj 12/24 V DC' : 'jistič'}.`);
 }
 
 export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields): void {
@@ -223,6 +256,8 @@ export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields)
   nn(f.ratedCurrentA, 'Jmenovitý proud');
   nn(f.residualMa, 'Reziduální proud');
   nn(f.busCurrentMa, 'Odběr ze sběrnice');
+  nn(f.dcVoltageV, 'Výstupní napětí');
+  nn(f.dcPowerW, 'Výkon zdroje');
   nn(f.modules, 'Šířka v modulech');
   nn(f.breakingKa, 'Vypínací schopnost');
   if (f.poles !== undefined && f.poles !== null && !(Number.isInteger(f.poles) && f.poles > 0))
@@ -242,17 +277,21 @@ export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields)
     if (used.some((c) => c > f.channels!))
       throw new CommandError(`Kanál ${Math.max(...used)} je obsazený – nelze snížit počet kanálů.`);
   }
+  if (f.channels === null && pd.kind === 'knxBinaryInput' && usedChannels(d, pd.id).length > 0)
+    throw new CommandError('Na vstupech jsou připojené kontakty – počet vstupů nelze smazat.');
   for (const [k, v] of Object.entries(f))
     if (v !== undefined) (pd as Record<string, unknown>)[k] = v;
   if (f.label !== undefined) pd.label = f.label.trim();
   checkRef(d, pd, 'rcdId');
+  if (f.supplyId === undefined) dropStaleSupply(d, pd);
   checkRef(d, pd, 'supplyId');
 }
 
 function usedChannels(d: D | Project, panelDeviceId: Id): number[] {
   const out: number[] = [];
   for (const c of Object.values(d.connections))
-    if (c.to.kind === 'panelDevice' && c.to.panelDeviceId === panelDeviceId) out.push(c.to.channel);
+    if (c.to.kind === 'panelDevice' && c.to.panelDeviceId === panelDeviceId)
+      out.push(c.to.channel, ...(c.to.more ?? []));
   for (const l of Object.values(d.controlLinks))
     if (l.target.kind === 'channel' && l.target.panelDeviceId === panelDeviceId)
       out.push(l.target.channel);
@@ -346,9 +385,10 @@ export const replacePanelDevice = defineCommand<
   if (ctx.actor === 'user') pd.origin = 'manual';
   const next = { kind, channels: fields.channels !== undefined ? fields.channels : pd.channels };
   const used = usedChannels(d, id);
-  // binární vstup nic nespíná – spotřebiče z aktoru na něm zůstat nesmí
-  const n = kind === 'knxActuator' && next.channels === null ? Infinity : outputCount(next);
-  if (used.some((c) => c > n))
+  // binární vstup nic nespíná – spotřebiče z aktoru na něm zůstat nesmí, ani kontakty na vývodu
+  const swapsRole = (kind === 'knxBinaryInput') !== (pd.kind === 'knxBinaryInput');
+  const n = kind === 'knxActuator' && next.channels === null ? Infinity : terminalCount(next);
+  if (used.some((c) => swapsRole || c > n))
     throw new CommandError('Nový přístroj nemá dost vývodů pro připojené prvky.');
   pd.kind = kind;
   if (kind !== 'knxActuator') {
@@ -356,6 +396,10 @@ export const replacePanelDevice = defineCommand<
     // binární vstup má také kanály (vstupy), jejich počet zůstane
     if (kind !== 'knxBinaryInput') pd.channels = null;
     pd.supplyId = null;
+  }
+  if (kind !== 'dcSupply') {
+    delete pd.dcVoltageV;
+    delete pd.dcPowerW;
   }
   if (kind !== 'rcd' && kind !== 'rcbo') {
     pd.residualMa = null;
@@ -365,6 +409,7 @@ export const replacePanelDevice = defineCommand<
   applyFields(d, pd, fields);
   if (kind !== 'rcd')
     for (const o of Object.values(d.panelDevices)) if (o.rcdId === id) o.rcdId = null;
+  for (const o of Object.values(d.panelDevices)) if (o.supplyId === id) dropStaleSupply(d, o);
 });
 
 export const removePanelDevice = defineCommand<{ id: Id }>('panelDevice.remove', (d, { id }) => {

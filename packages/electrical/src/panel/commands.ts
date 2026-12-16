@@ -33,6 +33,7 @@ export function layoutInput(project: Project, panelId: Id): LayoutDevice[] {
       label: pd.label,
       poles: pd.poles,
       channels: pd.channels,
+      channelType: pd.channelType,
       modules: pd.modules,
       rcdId: pd.rcdId,
       slot: pd.slot ? { row: pd.slot.row, index: pd.slot.index } : null,

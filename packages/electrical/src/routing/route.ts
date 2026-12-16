@@ -24,6 +24,7 @@ import {
   wallZoneBands,
 } from './zones';
 import { categoryHeightMm } from '../placement';
+import { ledCableType } from '../led';
 
 /**
  * Automatické vedení kabelů po trasách (SPEC Modul 4, M4 §3). Čisté funkce nad modelem: cesty
@@ -137,6 +138,7 @@ const caches: Record<CableKind, WeakMap<object, GraphEntry>> = {
   bus: new WeakMap(),
   data: new WeakMap(),
   coax: new WeakMap(),
+  signal: new WeakMap(),
 };
 
 /** Slaboproudý kabel (datový, koaxiální) – v2 S2. */
@@ -844,12 +846,26 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
   };
 }
 
+/** Kabelům LED pásků bez zadaného typu doplní typ podle počtu žil a spočítaného průřezu. */
+function fillLedTypes(p: Project, opts: RoutingOptions, all: RoutedCable[]): void {
+  const open = all.filter((c) => c.kind === 'power' && c.cableType === null);
+  if (!open.length) return;
+  const power = new Map(all.filter((c) => c.kind === 'power').map((c) => [c.deviceId, c]));
+  const types = open.map((c) => ledCableType(p, opts.itemOf, (id) => power.get(id), c.deviceId));
+  for (const [i, c] of open.entries()) {
+    if (!types[i]) continue;
+    c.cableType = types[i];
+    c.findings = c.findings.filter((f) => f !== 'typeUnknown');
+  }
+}
+
 /** Všechny kabely projektu v pevném pořadí (druh, prvek). */
 export function routeAll(p: Project, opts: RoutingOptions): RoutedCable[] {
   const graphs: Partial<Record<CableKind, Graph>> = {};
   const all = cableSpecs(p, opts.itemOf).map((s) =>
     routeSpec(p, (graphs[s.kind] ??= graphOf(p, opts.profile, s.kind)), s, opts),
   );
+  fillLedTypes(p, opts, all);
   const bad = separationEdges(p, all);
   if (bad.size)
     for (const c of all)

@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -187,6 +187,10 @@ export interface Device extends EntityBase, Provenance {
   frameDepthMm?: number | null;
   /** Napojení na trasu nebo rovina volného kabelu v rámci podlaží. */
   cableEntry?: 'floorConduit' | 'ceilingConduit' | null;
+  /** LED pásek: spotřeba na metr a délka; nezadané null. */
+  led?: { wattsPerM: number | null; lengthM: number | null } | null;
+  /** LED zdroj v místnosti: jmenovitý výkon, W. */
+  supplyW?: number | null;
   /** Výška osy nad podlahou, mm; null = zatím nezadaná (výchozí výška kategorie chybí). */
   heightMm: number | null;
   /** Označení / číslo prvku (číslování M2b). */
@@ -275,8 +279,48 @@ export const PANEL_DEVICE_KINDS = [
   'terminalN',
   'terminalPe',
   'terminalBlock',
+  // v24: další přístroje 230/400 V
+  'fuseSwitch',
+  'afdd',
+  'timer',
+  'voltageRelay',
+  'socketDin',
+  'transformer',
+  'dcSupply',
+  // v24: systémové přístroje KNX
+  'knxCoupler',
+  'knxUsb',
+  'knxLogic',
+  'knxGateway',
 ] as const;
 export type PanelDeviceKind = (typeof PANEL_DEVICE_KINDS)[number];
+
+/** Přístroje rozvaděče, které jsou účastníky sběrnice KNX (mají fyzickou adresu). */
+export const KNX_BUS_KINDS: readonly PanelDeviceKind[] = [
+  'knxActuator',
+  'knxBinaryInput',
+  'knxIp',
+  'knxUsb',
+  'knxLogic',
+  'knxGateway',
+];
+
+/** Přístroje, na které nejde připojit prvek z půdorysu (nemají vývod, který by aplikace vedla). */
+export const NO_OUTPUT_KINDS: readonly PanelDeviceKind[] = [
+  'rcd',
+  'knxBinaryInput',
+  'fuseSwitch',
+  'afdd',
+  'timer',
+  'voltageRelay',
+  'socketDin',
+  'transformer',
+  'dcSupply',
+  'knxCoupler',
+  'knxUsb',
+  'knxLogic',
+  'knxGateway',
+];
 
 /**
  * Druh kanálu KNX aktoru podle sortimentu výrobců: spínací (i s měřením proudu), univerzální
@@ -331,6 +375,9 @@ export interface PanelDevice extends EntityBase, Provenance {
   supplyId: Id | null;
   /** Aktor: odběr ze sběrnice KNX, mA (zadá uživatel; nic se nevymýšlí). */
   busCurrentMa: number | null;
+  /** Zdroj 12/24 V DC: výstupní napětí (V) a jmenovitý výkon (W). */
+  dcVoltageV?: number | null;
+  dcPowerW?: number | null;
   /** Šířka v modulech (TE); null = výchozí šířka podle druhu a pólů (M5 Q29). */
   modules: number | null;
   /** Poloha na DIN liště (řada od 0, modul od 0 zleva); null = zatím nerozmístěno. */
@@ -376,7 +423,14 @@ export interface CircuitLabel extends EntityBase, Provenance {
 
 /** Kam vede připojení prvku (uplink): vývod/kanál přístroje, nebo předchozí prvek obvodu. */
 export type ConnectionTarget =
-  { kind: 'panelDevice'; panelDeviceId: Id; channel: number } | { kind: 'device'; deviceId: Id };
+  | {
+      kind: 'panelDevice';
+      panelDeviceId: Id;
+      channel: number;
+      /** Kanály dalších barev LED pásku (RGB: zelená, modrá); chybí = sousední za `channel`. */
+      more?: number[];
+    }
+  | { kind: 'device'; deviceId: Id };
 
 /** Připojení prvku (nejvýš jedno na prvek). Obvod se z grafu připojení odvozuje. */
 export interface Connection extends EntityBase {
@@ -531,7 +585,8 @@ export interface FrozenPath {
 }
 
 /** Druh kabelu: silový, sběrnice KNX, datový a koaxiální (slaboproud, v2 S2). */
-export const CABLE_KINDS = ['power', 'bus', 'data', 'coax'] as const;
+/** `signal` = vodiče bezpotenciálového kontaktu (okenní kontakt) na binární vstup. */
+export const CABLE_KINDS = ['power', 'bus', 'data', 'coax', 'signal'] as const;
 export type CableKind = (typeof CABLE_KINDS)[number];
 
 /**
@@ -785,6 +840,8 @@ export interface Project {
   portLinks: Record<Id, PortLink>;
   lowVoltage: LowVoltageSettings;
   cableReserves: CableReserves;
+  /** Povolený úbytek napětí na kabelech k LED páskům, %; zadává uživatel. */
+  ledMaxDropPct?: number | null;
   /** Přepisy vah vedení (heuristika, M4 Q23); chybějící = výchozí hodnota v kódu. */
   routingWeights: Record<string, number>;
   /** Vlastní katalogové položky použité v projektu. */

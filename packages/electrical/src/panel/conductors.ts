@@ -1,6 +1,7 @@
 import { type Id, LINE_PHASES, type LinePhase, type PanelDevice } from '@ed/core';
 import { pairedOutput } from '../connections';
 import { defaultModules } from './layout';
+import { isLedActuator, isMainsPsu } from './supply';
 import type { TreeNet, TreePin } from './tree';
 import { type PanelLink, type PanelWiring, type TerminalGroup, terminalBodies } from './wiring';
 
@@ -21,16 +22,17 @@ export interface PanelConductor {
   /**
    * `link` mezi přístroji nebo z přívodu, `output` vývod ke svorce, `rcdN` N z chrániče na jeho
    * přípojnici, `nFeed` vstupní N z hlavní přípojnice, `tap` N svorek vývodů na přípojnici,
-   * `bar` přívod a propojky přípojnic (PEN, PE, N, MET).
+   * `bar` přívod a propojky přípojnic (PEN, PE, N, MET), `bus` sběrnice KNX mezi přístroji,
+   * `peFeed` PE zdroje KNX z přípojnice.
    */
-  use: 'link' | 'output' | 'rcdN' | 'nFeed' | 'tap' | 'bar';
+  use: 'link' | 'output' | 'rcdN' | 'nFeed' | 'tap' | 'bar' | 'bus' | 'peFeed';
   /** Vodiče se stejným `net` mají společný kmen. */
   net: string;
   /** Bok skříně, kterým vodič přechází mezi řadami. */
   gutter: 'left' | 'right';
   from: ConductorEnd;
   to: ConductorEnd;
-  /** Fáze (`L1`–`L3`), `BK`/`BN`, `N`, `PE`, číslo žíly; prázdné = fáze neznámá. */
+  /** Fáze (`L1`–`L3`), `BK`/`BN`, `N`, `PE`, `V+`/`GND`, `KNX`, číslo žíly; prázdné = fáze neznámá. */
   core: string;
   /** Přístroje, kterých se vodič týká (zvýraznění); null = přívod. */
   ids: (Id | null)[];
@@ -49,11 +51,11 @@ const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
 
 /**
  * Vstupy a výstupy přístrojů: chránič, hlavní vypínač, elektroměr a ostatní jsou napájené shora
- * a výstup mají dole; jističe, RCBO a aktory jsou napájené zespodu (z propojovací lišty pod nimi)
+ * a výstup mají dole; jističe, RCBO, zdroje 12/24 V a aktory jsou napájené zespodu (z propojovací lišty pod nimi)
  * a vývod mají nahoře ke svorkám. Proud tak viditelně prochází každým přístrojem.
  */
 export const fedFromBottom = (pd: Pick<PanelDevice, 'kind'>) =>
-  pd.kind === 'breaker' || pd.kind === 'rcbo' || pd.kind === 'knxActuator';
+  pd.kind === 'breaker' || pd.kind === 'rcbo' || pd.kind === 'knxActuator' || isMainsPsu(pd);
 
 /** Fáze přívodu přístroje pro kreslení; null = neznámá, kreslí se jeden šedý vodič. */
 export function conductorPhases(
@@ -70,6 +72,8 @@ export function conductorPhases(
  */
 export function devicePoles(wiring: Pick<PanelWiring, 'phases'> | null, pd: PanelDevice): string[] {
   if (pd.kind === 'knxActuator') return ['L'];
+  if (pd.kind === 'knxPsu') return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N', 'PE'];
+  if (pd.kind === 'dcSupply') return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N'];
   const n =
     pd.kind === 'rcd' ||
     pd.kind === 'rcbo' ||
@@ -87,11 +91,32 @@ export function poleShare(
 ): number {
   if (pd.kind === 'knxActuator') return 0.5 / width(pd);
   const poles = devicePoles(wiring, pd);
+  // zdroj KNX má vpravo dole ještě svorku sběrnice
+  const slots = poles.length + (pd.kind === 'knxPsu' ? 1 : 0);
   const i = poles.indexOf(pole ?? 'L');
   // neznámá fáze širokého přístroje: prostřední pól
   const at = i >= 0 ? i : poles.includes('L2') && !pole ? 1 : 0;
-  return (at + 0.5) / poles.length;
+  return (at + 0.5) / slots;
 }
+
+const channelCount = (wiring: Pick<PanelWiring, 'terminals'> | null, pd: PanelDevice) =>
+  Math.max(
+    pd.channels ?? 0,
+    ...(wiring?.terminals ?? []).filter((x) => x.panelDeviceId === pd.id).map((x) => x.channel),
+  );
+
+/** Svorky V+ a GND nahoře: u LED aktoru za kanály, u zdroje 12/24 V jediné. */
+export function dcShare(
+  wiring: Pick<PanelWiring, 'terminals'> | null,
+  pd: PanelDevice,
+  pole: 'V+' | 'GND',
+): number {
+  const n = isLedActuator(pd) ? channelCount(wiring, pd) : 0;
+  return (n + (pole === 'V+' ? 0.5 : 1.5)) / (n + 2);
+}
+
+/** Svorka sběrnice KNX dole vpravo (vlevo je napájení aktoru). */
+export const knxShare = (pd: PanelDevice): number => (width(pd) === 1 ? 0.75 : 1 - 0.5 / width(pd));
 
 /** Svorka vývodu aktoru: kanály po celé šířce, `j` z `n` žil kanálu vedle sebe. */
 export function channelShare(
@@ -101,10 +126,8 @@ export function channelShare(
   j = 0,
   n = 1,
 ): number {
-  const used = (wiring?.terminals ?? [])
-    .filter((x) => x.panelDeviceId === pd.id)
-    .map((x) => x.channel);
-  const pitch = 1 / Math.max(1, pd.channels ?? 0, ...used);
+  // LED aktor má za kanály ještě svorky V+ a GND
+  const pitch = 1 / Math.max(1, channelCount(wiring, pd) + (isLedActuator(pd) ? 2 : 0));
   return (channel - 0.5) * pitch + ((j - (n - 1) / 2) * pitch) / Math.max(2, n);
 }
 
@@ -125,6 +148,21 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
     const to = byId.get(l.to);
     const from = l.from ? byId.get(l.from) : null;
     if (!to || from === undefined || l.kind === 'busbar') continue;
+    if (l.kind === 'dc') {
+      if (from)
+        for (const pole of ['V+', 'GND'] as const)
+          out.push({
+            use: 'link',
+            net: `dc:${from.id}:${pole}`,
+            gutter: 'left',
+            from: dev(from, false, dcShare(wiring, from, pole)),
+            to: dev(to, false, dcShare(wiring, to, pole)),
+            core: pole,
+            ids: [l.from, l.to],
+            link: l,
+          });
+      continue;
+    }
     for (const ph of phasesOf(l.to))
       out.push({
         use: 'link',
@@ -167,6 +205,26 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
       // N aktoru napájeného jističem s chráničem vede ze svorky N tohoto jističe
       const src = core === 'N' && own?.supplyId ? byId.get(own.supplyId) : own;
       if (!src || !bodies.some((b) => b.includes(core))) continue;
+      if (src.channelType === 'ledCv' && isLedActuator(src)) {
+        // první žíla je společný plus ze svorky V+, další po kanálech barev; náhradní nezapojené
+        const channels = g.ledChannels ?? [g.channel];
+        if (j > channels.length) continue;
+        out.push({
+          use: 'output',
+          net: `${key}:${core}`,
+          gutter: 'right',
+          from: dev(
+            src,
+            false,
+            j === 0 ? dcShare(wiring, src, 'V+') : channelShare(wiring, src, channels[j - 1]!),
+          ),
+          to: { at: 'terminal', key, core },
+          core: j === 0 ? 'V+' : core,
+          ids: [g.panelDeviceId],
+          group: g,
+        });
+        continue;
+      }
       out.push({
         use: 'output',
         net: `${key}:${core}`,
@@ -218,6 +276,51 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
       core: 'N',
       ids: [id],
     });
+  }
+  // N zdrojů KNX a 12/24 V ze stejné přípojnice jako obvody jejich jističe
+  for (const { id, bar: b, breakerId } of wiring.supplyNeutrals) {
+    const pd = byId.get(id);
+    const breaker = byId.get(breakerId);
+    if (!pd || !breaker) continue;
+    out.push({
+      use: 'nFeed',
+      net: b === 'device' ? `nFeed:${breakerId}` : b === 'main' ? 'nFeed' : `nFeed:${b}`,
+      gutter: 'left',
+      from:
+        b === 'device'
+          ? dev(breaker, false, poleShare(wiring, breaker, 'N'))
+          : bar(nBarKey(b), b === 'main' ? 0.1875 : 0.25),
+      to: dev(pd, true, poleShare(wiring, pd, 'N')),
+      core: 'N',
+      ids: [id, breakerId],
+    });
+  }
+  for (const id of wiring.supplyEarths) {
+    const pd = byId.get(id);
+    if (!pd) continue;
+    out.push({
+      use: 'peFeed',
+      net: 'peFeed',
+      gutter: 'left',
+      from: bar(PE_BAR_KEY, 0.2),
+      to: dev(pd, true, poleShare(wiring, pd, 'PE')),
+      core: 'PE',
+      ids: [id],
+    });
+  }
+  // sběrnice KNX od zdroje (nebo prvního přístroje) k ostatním přístrojům linie
+  for (const b of wiring.buses) {
+    const [first, ...rest] = b.ids.flatMap((id) => byId.get(id) ?? []);
+    for (const pd of rest)
+      out.push({
+        use: 'bus',
+        net: `bus:${b.lineId ?? ''}`,
+        gutter: 'left',
+        from: dev(first!, true, knxShare(first!)),
+        to: dev(pd, true, knxShare(pd)),
+        core: 'KNX',
+        ids: [first!.id, pd.id],
+      });
   }
   // N řadových svorek na přípojnici (PE svorek jde DIN lištou)
   for (const g of wiring.terminals) {

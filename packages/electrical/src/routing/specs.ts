@@ -1,11 +1,12 @@
 import type { CatalogItem } from '@ed/catalog';
 import { type CableKind, type Id, type Project, isAssemblyBridge } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
+import { isContact } from '../connections';
 import { twoOptOpenPath } from '../two-opt';
 
 /**
  * Které kabely v projektu jsou (M4 C4): silový kabel z každého připojení (prvek → předchozí prvek
- * nebo rozvaděč přístroje), sběrnicový kabel mezi sousedy řetězu účastníků linie KNX a
+ * nebo rozvaděč přístroje; u okenního kontaktu signální), sběrnicový kabel mezi sousedy řetězu účastníků linie KNX a
  * slaboproudý kabel z každého propojeného portu do racku (do hvězdy, v2 S2).
  */
 export interface CableSpec {
@@ -28,7 +29,8 @@ type ItemOf = (code: string) => CatalogItem | null;
 /** Výchozí kabel prvku: z přípojného místa daného druhu, jinak výchozí kabel položky. */
 export function defaultCableType(item: CatalogItem | null, kind: CableKind): string | null {
   if (!item) return null;
-  const port = item.ports.find((x) => x.type === (kind === 'bus' ? 'knx' : 'power'));
+  const type = kind === 'bus' ? 'knx' : kind === 'signal' ? 'signal' : 'power';
+  const port = item.ports.find((x) => x.type === type);
   if (port?.cableTypes[0]) return port.cableTypes[0];
   if (kind === 'bus' && item.ports.some((x) => x.type === 'power')) return null;
   return item.defaultCable;
@@ -117,13 +119,15 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
       toPanel = true;
     }
     if (!toDeviceId || !p.devices[toDeviceId] || !p.devices[c.deviceId]) continue;
+    // bezpotenciálový kontakt nevede síťové napětí, má vlastní druh kabelu
+    const kind = isContact(item(c.deviceId)) ? 'signal' : 'power';
     out.push({
       deviceId: c.deviceId,
-      kind: 'power',
+      kind,
       port: 0,
       toDeviceId,
       toPanel,
-      defaultType: defaultCableType(item(c.deviceId), 'power'),
+      defaultType: defaultCableType(item(c.deviceId), kind),
       lineId: null,
     });
   }

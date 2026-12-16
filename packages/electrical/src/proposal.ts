@@ -1,5 +1,6 @@
 import type { CatalogItem } from '@ed/catalog';
 import {
+  KNX_BUS_KINDS,
   type ActuatorChannelType,
   type BusMemberRef,
   type Command,
@@ -35,10 +36,14 @@ import {
   childrenIndex,
   circuitDevices,
   isPowered,
+  ledChannelCount,
+  ledSpan,
   suitableChannelTypes,
   terminalLabel,
   traceToPanel,
 } from './connections';
+import { devicePowerW } from './led';
+import { supplyBreaker } from './panel/supply';
 import { assemblyGroups } from './assembly-bridges';
 import { nextPanelDeviceLabel } from './labels';
 import {
@@ -350,6 +355,13 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   for (const c of Object.values(project.connections))
     if (!canAutomationModify(c) && c.to.kind === 'panelDevice')
       occupied.add(tkey(c.to.panelDeviceId, c.to.channel));
+  // barvy LED pásku zabírají další kanály; pásky připojuje uživatel, návrh je nemění
+  for (const c of Object.values(project.connections)) {
+    const d = project.devices[c.deviceId];
+    const n = ledChannelCount(d ? opts.itemOf(d.catalogCode) : null);
+    if (c.to.kind === 'panelDevice' && n > 1)
+      for (const ch of ledSpan(c.to, n)) occupied.add(tkey(c.to.panelDeviceId, ch));
+  }
   for (const pd of Object.values(project.panelDevices))
     if (pd.supplyId) occupied.add(tkey(pd.supplyId, 1));
   for (const l of Object.values(project.controlLinks))
@@ -861,7 +873,7 @@ export function breakerLoad(
 ): { watts: number; unknown: number; devices: Id[]; threePhase: boolean } {
   const devices = [...circuitDevices(p, { panelDeviceId: pd.id, channel: 1 }, index)];
   for (const a of Object.values(p.panelDevices))
-    if (a.supplyId === pd.id)
+    if (a.kind === 'knxActuator' && supplyBreaker(p, a)?.id === pd.id)
       for (let ch = 1; ch <= Math.max(outputCount(a), 0); ch++)
         devices.push(...circuitDevices(p, { panelDeviceId: a.id, channel: ch }, index));
   let watts = 0;
@@ -870,8 +882,8 @@ export function breakerLoad(
   for (const id of devices) {
     const d = p.devices[id];
     const item = d ? itemOf(d.catalogCode) : null;
-    const w = item?.electrical?.powerW;
-    if (typeof w === 'number') watts += w;
+    const w = devicePowerW(p, itemOf, id);
+    if (w !== null) watts += w;
     else unknown += 1;
     if (item?.electrical?.phases === 3) threePhase = true;
   }
@@ -955,7 +967,7 @@ function busStage(
   const push = (panelId: Id, ref: BusMemberRef, sortKey: string) =>
     wanted.set(panelId, [...(wanted.get(panelId) ?? []), { ref, sortKey }]);
   for (const pd of Object.values(p0.panelDevices)
-    .filter((d) => d.kind === 'knxActuator')
+    .filter((d) => KNX_BUS_KINDS.includes(d.kind))
     .sort(byLabel))
     push(
       pd.panelId,

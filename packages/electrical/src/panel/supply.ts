@@ -1,0 +1,72 @@
+import {
+  type Id,
+  KNX_BUS_KINDS,
+  type PanelDevice,
+  type PanelDeviceKind,
+  type Project,
+} from '@ed/core';
+
+/** LED stmívací aktor 12/24 V: svorky kanálů, V+ a GND; napájí ho zdroj DC, ne jistič. */
+export const isLedActuator = (pd: Pick<PanelDevice, 'kind' | 'channelType'>): boolean =>
+  pd.kind === 'knxActuator' && (pd.channelType === 'ledCv' || pd.channelType === 'ledCc');
+
+/** Zdroj na 230 V (pro sběrnici KNX nebo 12/24 V), který napájí jistič. */
+export const isMainsPsu = (pd: { kind: PanelDeviceKind }): boolean =>
+  pd.kind === 'dcSupply' || pd.kind === 'knxPsu';
+
+/** Přístroje se svorkou sběrnice KNX: účastníci, spojka linií a zdroj sběrnice. */
+export const hasKnxTerminal = (pd: { kind: PanelDeviceKind }): boolean =>
+  KNX_BUS_KINDS.includes(pd.kind) || pd.kind === 'knxCoupler' || pd.kind === 'knxPsu';
+
+/** Druhy přístrojů, které mohou daný přístroj napájet (`supplyId`). */
+export const supplyKinds = (
+  pd: Pick<PanelDevice, 'kind' | 'channelType'>,
+): readonly PanelDeviceKind[] => (isLedActuator(pd) ? ['dcSupply'] : ['breaker', 'rcbo']);
+
+/**
+ * Co přístroj napájí: LED aktor zvolený zdroj 12/24 V, bez volby jediný zdroj v rozvaděči (při
+ * více zdrojích nehádáme); ostatní aktory a zdroje svůj jistič.
+ */
+export function directSupply(p: Project, pd: PanelDevice): PanelDevice | null {
+  const chosen = pd.supplyId ? p.panelDevices[pd.supplyId] : undefined;
+  if (chosen && supplyKinds(pd).includes(chosen.kind)) return chosen;
+  if (!isLedActuator(pd)) return null;
+  const all = Object.values(p.panelDevices).filter(
+    (x) => x.panelId === pd.panelId && x.kind === 'dcSupply',
+  );
+  return all.length === 1 ? all[0]! : null;
+}
+
+/** Jistič, za kterým přístroj je: u LED aktoru jistič jeho zdroje. */
+export function supplyBreaker(p: Project, pd: PanelDevice): PanelDevice | null {
+  const s = directSupply(p, pd);
+  return s?.kind === 'dcSupply' ? directSupply(p, s) : s;
+}
+
+export interface PanelBus {
+  lineId: Id | null;
+  /** Přístroje linie v rozvaděči: zdroj sběrnice první, pak podle polohy na liště. */
+  ids: Id[];
+}
+
+/**
+ * Přístroje rozvaděče propojené sběrnicí KNX po liniích. Přístroj bez přiřazené linie patří
+ * k jediné linii rozvaděče; je-li linií víc, zůstane nepropojený.
+ */
+export function panelBuses(p: Project, panelId: Id): PanelBus[] {
+  const lineOf = new Map<Id, Id>();
+  for (const m of Object.values(p.busMembers))
+    if (m.member.kind === 'panelDevice') lineOf.set(m.member.panelDeviceId, m.lineId);
+  const order = (d: PanelDevice) =>
+    (d.kind === 'knxPsu' ? 0 : 1e8) + (d.slot ? d.slot.row * 1e4 + d.slot.index : 1e7);
+  const devices = Object.values(p.panelDevices)
+    .filter((d) => d.panelId === panelId && hasKnxTerminal(d))
+    .sort((a, b) => order(a) - order(b) || (a.id < b.id ? -1 : 1));
+  const lines = [...new Set(devices.map((d) => lineOf.get(d.id)).filter((x) => x !== undefined))];
+  if (lines.length <= 1)
+    return devices.length ? [{ lineId: lines[0] ?? null, ids: devices.map((d) => d.id) }] : [];
+  return lines.map((lineId) => ({
+    lineId,
+    ids: devices.filter((d) => lineOf.get(d.id) === lineId).map((d) => d.id),
+  }));
+}
