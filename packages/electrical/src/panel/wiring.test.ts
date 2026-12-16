@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { addPanelDevice, createPanel } from '../connection-commands';
 import { setCircuitPhase } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
+import { panelConductors } from './conductors';
 import { layoutPanel, movePanelDevice, updateEnclosure } from './commands';
 import {
   blindConductors,
@@ -245,6 +246,20 @@ describe('svorky vývodů podle kabelu', () => {
     expect(w.blocks).toEqual({ lnpe: 2, ll: 0, feedThrough: 6 });
     // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
     expect([w.peCount, w.peRail]).toEqual([5, 2]);
+  });
+
+  it('žaluzie na univerzálním aktoru: každý směr z vlastního výstupu dvojice', () => {
+    const s = setup();
+    const ak = s.pd('knxActuator', 'AK1', { channelType: 'universal', channels: 8, place: true });
+    const w = panelWiring(s.p, s.panelId, [
+      { ...row('RP/AK1.D', ak, { deviceIds: ['a' as Id], feederBlinds: [true] }), channel: 4 },
+    ]);
+    const out = panelConductors(w, [s.p.panelDevices[ak]!]).filter((c) => c.use === 'output');
+    // zapsaná na D, dvojice C a D = třetí a čtvrtá z osmi svorek
+    expect(out.map((c) => [c.core, c.from.at === 'device' && c.from.share])).toEqual([
+      ['BK', 2.5 / 8],
+      ['BN', 3.5 / 8],
+    ]);
   });
 
   it('malé napětí (žaluzie 24 V DC, LED): očíslované žíly bez N přípojnice', () => {

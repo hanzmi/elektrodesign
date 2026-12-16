@@ -1,6 +1,19 @@
 import type { Id, LinePhase, PanelDeviceKind, Project } from '@ed/core';
 import { previewPanelLayout } from './commands';
 import { defaultModules } from './layout';
+import {
+  type ConductorEnd,
+  INCOMING_KEY,
+  MET_BAR_KEY,
+  PE_BAR_KEY,
+  type PlacedConductor,
+  conductorNets,
+  nBarKey,
+  panelCombs,
+  panelConductors,
+  terminalKey,
+} from './conductors';
+import { type TreeBounds, type TreePin, planTree, treePath } from './tree';
 import { type PanelWiring, terminalBodies } from './wiring';
 
 /** Šířka jednoho modulu (TE) na DIN liště, mm – stejná jako v čelním pohledu a modelu. */
@@ -30,6 +43,11 @@ export const ILLUSTRATIVE_3D = {
   /** Rozestup souběžných vodičů v kanálu a odstup okrajových kanálů od pole lišt. */
   laneStepMm: 4,
   gutterMm: 12,
+  /** Přípojnice PE, N a MET (šířka v násobcích svorky) a hloubkový odstup svazků od odboček. */
+  barTerminals: 4,
+  trunkOffsetMm: 5,
+  /** Místo pod přístroji, než začne svazek (hřebenová propojka). */
+  combClearanceMm: 16,
 } as const;
 
 export interface Scene3dEnclosure {
@@ -79,6 +97,8 @@ export interface Scene3dDoor {
 export type Point3 = [number, number, number];
 
 export interface Scene3dTerminal {
+  /** Klíč skupiny, na který se odkazují konce vodičů. */
+  key: string;
   /** Skupina: `incoming` = přívod, `PE`/N přípojnice podle popisku, jinak popisek vývodu. */
   group: string;
   /** Přístroj, ke kterému skupina patří; null = přívod nebo přípojnice. */
@@ -93,16 +113,21 @@ export interface Scene3dTerminal {
   d: number;
 }
 
-export type Scene3dWireKind = 'incoming' | 'wire' | 'supply' | 'output';
+/** `neutral` = N mezi chrániči, svorkami a přípojnicemi; `bar` = přívod a propojky přípojnic. */
+export type Scene3dWireKind = 'incoming' | 'wire' | 'supply' | 'output' | 'neutral' | 'bar';
 
 export interface Scene3dWire {
   kind: Scene3dWireKind;
-  /** null = z přívodních svorek. */
+  /** Žíla: fáze, `BK`/`BN`, `N`, `PE`, číslo; prázdné = fáze neznámá. */
+  core: string;
+  /** null = z přívodních svorek nebo přípojnice. */
   from: Id | null;
-  /** Cílový přístroj, u vývodu popisek skupiny svorek. */
+  /** Cílový přístroj, u vodiče ke svorkám popisek jejich skupiny. */
   to: string;
   /** Přístroje, kterých se vodič týká (zvýraznění při výběru). */
   deviceIds: Id[];
+  /** Klíče přípojnic na koncích vodiče (zvýraznění po kliknutí na přípojnici). */
+  bars: string[];
   /** Pravoúhlá trasa, mm. */
   points: Point3[];
 }
@@ -116,6 +141,40 @@ export interface Scene3dBusbar {
   w: number;
   h: number;
   d: number;
+  /** Zuby k jednotlivým pólům v barvě fáze. */
+  teeth: { core: string; deviceId: Id; x: number; y: number; w: number; h: number }[];
+}
+
+/** Popisek skupiny svorek: střed horní hrany čela. */
+export interface Scene3dTerminalLabel {
+  key: string;
+  text: string;
+  /** Přípojnice (PE, N, MET) jde vybrat kliknutím. */
+  bar: boolean;
+  x: number;
+  y: number;
+  z: number;
+  /** Šířka skupiny. */
+  w: number;
+}
+
+/** Popisky skupin svorek; přívod má text `incoming`, který UI nahradí podle jazyka. */
+export function terminalLabels(terminals: Scene3dTerminal[]): Scene3dTerminalLabel[] {
+  const groups = new Map<string, Scene3dTerminal[]>();
+  for (const t of terminals) groups.set(t.key, [...(groups.get(t.key) ?? []), t]);
+  return [...groups].map(([key, ts]) => {
+    const x = Math.min(...ts.map((t) => t.x));
+    const w = Math.max(...ts.map((t) => t.x + t.w)) - x;
+    return {
+      key,
+      text: ts[0]!.group,
+      bar: key !== INCOMING_KEY && ts[0]!.deviceId === null,
+      x: x + w / 2,
+      y: Math.max(...ts.map((t) => t.y + t.h)),
+      z: ts[0]!.z + ts[0]!.d,
+      w,
+    };
+  });
 }
 
 export interface PanelScene3d {
@@ -133,6 +192,9 @@ export interface PanelScene3d {
 }
 
 interface TermGroupIn {
+  key: string;
+  /** Šířka jedné svorky v násobcích běžné svorky. */
+  units: number;
   group: string;
   deviceId: Id | null;
   /** Svorky zleva doprava, v každé žíly pater odshora. */
@@ -146,7 +208,7 @@ function wrapTerminals(groups: TermGroupIn[], fieldW: number) {
   let row = 0;
   let x = 0;
   for (const g of groups) {
-    const w = g.bodies.length * C.terminalWidthMm;
+    const w = g.bodies.length * g.units * C.terminalWidthMm;
     if (x > 0 && x + w > fieldW) {
       row++;
       x = 0;
@@ -176,15 +238,31 @@ export function panelScene(
   const rows = Math.max(1, e.rows ?? preview.rows);
   const perRow = Math.max(1, e.modulesPerRow ?? preview.modulesPerRow);
   const fieldW = perRow * MODULE_MM;
+  const bar = (key: string, group: string, conductor: string): TermGroupIn => ({
+    key,
+    group,
+    deviceId: null,
+    bodies: [[conductor]],
+    units: C.barTerminals,
+  });
   const groups: TermGroupIn[] = wiring
     ? [
-        { group: 'incoming', deviceId: null, bodies: wiring.incoming.conductors.map((c) => [c]) },
-        { group: 'PE', deviceId: null, bodies: [['PE']] },
-        ...wiring.nBars.map((b) => ({ group: b.label, deviceId: null, bodies: [['N']] })),
+        {
+          key: INCOMING_KEY,
+          group: 'incoming',
+          deviceId: null,
+          bodies: wiring.incoming.conductors.map((c) => [c]),
+          units: 1,
+        },
+        bar(PE_BAR_KEY, 'PE', 'PE'),
+        ...wiring.nBars.map((b) => bar(nBarKey(b.id), b.label, 'N')),
+        ...(wiring.incoming.met ? [bar(MET_BAR_KEY, 'MET', 'MET')] : []),
         ...wiring.terminals.map((t) => ({
+          key: terminalKey(t),
           group: t.label,
           deviceId: t.panelDeviceId,
-          bodies: t.block === 'lnpe' ? terminalBodies(t) : t.conductors.map((c) => [c]),
+          bodies: terminalBodies(t),
+          units: 1,
         })),
       ]
     : [];
@@ -246,22 +324,24 @@ export function panelScene(
     const tr = terminalRails[row]!;
     return g.bodies.flatMap((tiers, i) => {
       const h = C.terminalHeightMm / tiers.length;
+      const w = g.units * C.terminalWidthMm;
       return tiers.map((conductor, k) => ({
+        key: g.key,
         group: g.group,
         deviceId: g.deviceId,
         conductor,
         row,
-        x: x0 + x + i * C.terminalWidthMm,
+        x: x0 + x + i * w,
         y: tr.y + C.terminalHeightMm / 2 - (k + 1) * h,
         z: tr.z + tr.depth,
-        w: C.terminalWidthMm,
+        w,
         h,
         d: C.terminalDepthMm,
       }));
     });
   });
   const { wires, busbars } = wiring
-    ? routeWires(wiring, devices, rails, terminals, terminalRails)
+    ? routeWires(project, wiring, devices, rails, terminals, terminalRails, enclosure)
     : { wires: [], busbars: [] };
   return {
     rows,
@@ -278,137 +358,172 @@ export function panelScene(
 }
 
 /**
- * Pravoúhlé trasy vodičů jako v čelním pohledu: z přístroje svisle do kanálu mezi řadami,
- * kanálem vodorovně, do jiné řady okrajovým kanálem vlevo (napájení) nebo vpravo (vývody ke
- * svorkám). Jističe a RCBO jsou napájené zespodu, ostatní přístroje shora; vývod je nahoře.
+ * Pravoúhlé trasy vodičů ve stejných svazcích jako v čelním pohledu (`panelConductors`,
+ * `planTree`). Řady odshora jsou lišty svorek a pod nimi řady přístrojů; kanál `c` leží nad řadou
+ * `c`. Vodorovné úseky svazků leží o `trunkOffsetMm` hlouběji než svislé odbočky, takže se
+ * křížící vodiče neprotínají.
  */
 function routeWires(
+  project: Project,
   wiring: PanelWiring,
   devices: Scene3dDevice[],
   rails: Scene3dRail[],
   terminals: Scene3dTerminal[],
   terminalRails: Scene3dRail[],
+  enclosure: Scene3dEnclosure,
 ): { wires: Scene3dWire[]; busbars: Scene3dBusbar[] } {
   const C = ILLUSTRATIVE_3D;
   const byId = new Map(devices.map((d) => [d.id, d]));
   const field = rails[0]!;
   const wz = field.z + field.depth + Math.min(C.terminalDepthMm, C.deviceDepthMm) / 2;
-  const gap = C.rowPitchMm - C.deviceHeightMm;
-  const off = (k: number) => ((k % 5) - 2) * C.laneStepMm;
-  const laneAbove = (row: number, k: number) =>
-    rails[row]!.y + C.deviceHeightMm / 2 + gap / 2 + off(k);
-  const laneBelow = (row: number, k: number) =>
-    rails[row]!.y - C.deviceHeightMm / 2 - gap / 2 + off(k);
-  const termLane = (row: number, k: number) =>
-    row === 0
-      ? laneAbove(0, k)
-      : terminalRails[row]!.y -
-        C.terminalHeightMm / 2 -
-        (C.rowPitchMm - C.terminalHeightMm) / 2 +
-        off(k);
-  const leftGutter = (k: number) => field.x - C.gutterMm - (k % 4) * C.laneStepMm;
-  const rightGutter = (k: number) => field.x + field.length + C.gutterMm + (k % 4) * C.laneStepMm;
-  const inBottom = (d: Scene3dDevice) => d.kind === 'breaker' || d.kind === 'rcbo';
-  const port = (d: Scene3dDevice, bottom: boolean, k: number): Point3 => [
-    d.x + d.w / 2 + (k % 3) * 2 - 2,
-    bottom ? d.y : d.y + d.h,
-    wz,
-  ];
-  const lane = (d: Scene3dDevice, bottom: boolean, k: number) =>
-    bottom ? laneBelow(d.row, k) : laneAbove(d.row, k);
-  const at = (x: number, y: number): Point3 => [x, y, wz];
+  const trunkZ = wz - C.trunkOffsetMm;
+  // řady odshora: lišty svorek (nejvyšší index nahoře), pak přístroje; y = horní a spodní hrana
+  const termRows = terminalRails.length;
+  const edges = [
+    ...terminalRails.map((r) => ({ y: r.y, half: C.terminalHeightMm / 2 })).reverse(),
+    ...rails.map((r) => ({ y: r.y, half: C.deviceHeightMm / 2 })),
+  ].map(({ y, half }) => ({ top: y + half, bottom: y - half }));
 
-  const wires: Scene3dWire[] = [];
-  const rcdTargets = new Map<Id, Id[]>();
-  wiring.links.forEach((l, k) => {
-    const to = byId.get(l.to);
-    if (!to) return;
-    if (l.kind === 'busbar') {
-      if (l.from && byId.has(l.from))
-        rcdTargets.set(l.from, [...(rcdTargets.get(l.from) ?? []), l.to]);
-      return;
+  type Pin = TreePin & { y: number };
+  const pinOf = (e: ConductorEnd): Pin | null => {
+    if (e.at === 'device') {
+      const d = byId.get(e.deviceId);
+      if (!d) return null;
+      const row = termRows + d.row;
+      return {
+        channel: row + (e.bottom ? 1 : 0),
+        side: e.bottom ? 'top' : 'bottom',
+        x: d.x + e.share * d.w,
+        y: e.bottom ? d.y : d.y + d.h,
+      };
     }
-    const tb = inBottom(to);
-    const tp = port(to, tb, k);
-    const tl = lane(to, tb, k);
-    if (l.from === null) {
-      const inc = terminals.filter((t) => t.group === 'incoming');
-      // jednofázový přístroj se zadanou fází z její svorky, jinak z první fázové
-      const phase = to.phases?.length === 1 ? to.phases[0] : null;
-      const src =
-        (phase && inc.find((t) => t.conductor === phase)) ||
-        inc.find((t) => /^L/.test(t.conductor)) ||
-        inc[0];
-      if (!src) return;
-      const sx = src.x + src.w / 2;
-      const lt = termLane(0, k);
-      const pts: Point3[] =
-        to.row === 0 && !tb
-          ? [at(sx, src.y), at(sx, lt), at(tp[0], lt), tp]
-          : [
-              at(sx, src.y),
-              at(sx, lt),
-              at(leftGutter(k), lt),
-              at(leftGutter(k), tl),
-              at(tp[0], tl),
-              tp,
-            ];
-      wires.push({ kind: 'incoming', from: null, to: l.to, deviceIds: [l.to], points: pts });
-      return;
+    const group = terminals.filter((t) => t.key === e.key);
+    const first = group[0];
+    if (!first) return null;
+    const row = termRows - 1 - first.row;
+    let x: number;
+    if (e.at === 'bar') x = first.x + e.share * first.w;
+    else if (e.core === null) {
+      const lines = group.filter((t) => /^L/.test(t.conductor));
+      const of = lines.length ? lines : group;
+      x = (of[0]!.x + of.at(-1)!.x + first.w) / 2;
+    } else {
+      const t = group.find((q) => q.conductor === e.core);
+      if (!t) return null;
+      // žíly pater téže svorky vedle sebe, ať se vodiče nepřekrývají
+      const tiers = group.filter((q) => q.x === t.x);
+      x = t.x + t.w * (0.5 + (tiers.indexOf(t) - (tiers.length - 1) / 2) * 0.28);
     }
-    const from = byId.get(l.from);
-    if (!from) return;
-    const fb = !inBottom(from);
-    const fp = port(from, fb, k);
-    const fl = lane(from, fb, k);
-    const pts: Point3[] =
-      from.row === to.row && fb === tb
-        ? [fp, at(fp[0], fl), at(tp[0], fl), tp]
-        : [fp, at(fp[0], fl), at(leftGutter(k), fl), at(leftGutter(k), tl), at(tp[0], tl), tp];
-    wires.push({ kind: l.kind, from: l.from, to: l.to, deviceIds: [l.from, l.to], points: pts });
+    return { channel: row + 1, side: 'top', x, y: edges[row]!.bottom };
+  };
+  const placed: PlacedConductor<Pin>[] = panelConductors(
+    wiring,
+    devices.map((d) => project.panelDevices[d.id]!),
+  ).flatMap((w) => {
+    const start = pinOf(w.from);
+    const end = pinOf(w.to);
+    return start && end ? [{ ...w, start, end }] : [];
   });
+  const bounds: TreeBounds = {
+    left: field.x - C.gutterMm,
+    right: field.x + field.length + C.gutterMm,
+    step: C.laneStepMm,
+    channels: edges.length + 1,
+  };
+  const nets = conductorNets(placed);
+  const tree = planTree(nets, bounds);
 
-  const base = wiring.links.length;
-  wiring.terminals.forEach((g, i) => {
-    const k = base + i;
-    const dev = byId.get(g.panelDeviceId);
-    const group = terminals.filter((t) => t.group === g.label && t.deviceId === g.panelDeviceId);
-    const term = group.find((t) => /^L/.test(t.conductor)) ?? group[0];
-    if (!dev || !term) return;
-    const fp = port(dev, false, k);
-    const fl = laneAbove(dev.row, k);
-    const tx = term.x + term.w / 2;
-    const tl = termLane(term.row, k);
-    const pts: Point3[] =
-      dev.row === 0 && term.row === 0
-        ? [fp, at(fp[0], tl), at(tx, tl), at(tx, term.y)]
-        : [
-            fp,
-            at(fp[0], fl),
-            at(rightGutter(k), fl),
-            at(rightGutter(k), tl),
-            at(tx, tl),
-            at(tx, term.y),
-          ];
-    wires.push({ kind: 'output', from: dev.id, to: g.label, deviceIds: [dev.id], points: pts });
+  /** Rozteč stop, aby se `n` vodičů vešlo do `space`, nejvýš orientační rozestup. */
+  const stepFor = (space: number, n: number) =>
+    Math.min(C.laneStepMm, Math.max(0, space) / Math.max(1, n));
+  const channels = Array.from({ length: bounds.channels }, (_, c) => {
+    const above = edges[c - 1];
+    const below = edges[c];
+    const from = above
+      ? above.bottom - (c > termRows ? C.combClearanceMm : C.gutterMm / 2)
+      : enclosure.h - enclosure.wall - C.gutterMm / 2;
+    const to = below ? below.top + C.gutterMm / 2 : enclosure.wall + C.gutterMm / 2;
+    return { from, step: stepFor(from - to, tree.channelLanes[c] ?? 0) };
   });
+  const laneY = (c: number, lane: number) => channels[c]!.from - (lane + 0.5) * channels[c]!.step;
+  // svislé svazky mezi polem lišt a bočnicí skříně
+  const margin = Math.max(0, field.x - enclosure.wall);
+  const inner = Math.min(C.gutterMm, margin / 2);
+  const trackX = (gutter: 'left' | 'right', track: number | null) => {
+    if (track === null) return null;
+    const off = inner + track * stepFor(margin - inner, tree.tracks[gutter]);
+    return gutter === 'left' ? field.x - off : field.x + field.length + off;
+  };
 
-  const busbars: Scene3dBusbar[] = [...rcdTargets].map(([rcdId, to]) => {
-    const rcd = byId.get(rcdId)!;
-    const right = Math.max(...to.map((id) => byId.get(id)!).map((d) => d.x + d.w));
+  const KIND: Record<PlacedConductor['use'], Scene3dWireKind> = {
+    link: 'wire',
+    output: 'output',
+    rcdN: 'neutral',
+    nFeed: 'neutral',
+    tap: 'neutral',
+    bar: 'bar',
+  };
+  const groupOf = (e: ConductorEnd) =>
+    e.at === 'device' ? e.deviceId : (terminals.find((t) => t.key === e.key)?.group ?? e.key);
+  const wires = placed.map((w): Scene3dWire => {
+    const route = tree.routes[w.net]!;
+    const tx = trackX(w.gutter, route.track);
+    const mid = treePath(w.start, w.end, route, tx, laneY);
+    const path = [{ x: w.start.x, y: w.start.y }, ...mid, { x: w.end.x, y: w.end.y }];
+    const points: Point3[] = [[path[0]!.x, path[0]!.y, wz]];
+    const push = (p: Point3) => {
+      const last = points.at(-1)!;
+      if (p.some((v, i) => Math.abs(v - last[i]!) > 1e-6)) points.push(p);
+    };
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1]!, path[i]!];
+      const z = Math.abs(a.x - b.x) > 1e-6 ? trunkZ : wz;
+      push([a.x, a.y, z]);
+      push([b.x, b.y, z]);
+    }
+    push([path.at(-1)!.x, path.at(-1)!.y, wz]);
     return {
-      from: rcdId,
-      to,
-      x: rcd.x,
+      kind: w.link
+        ? w.link.from === null
+          ? 'incoming'
+          : w.link.kind === 'supply'
+            ? 'supply'
+            : 'wire'
+        : KIND[w.use],
+      core: w.core,
+      from: w.from.at === 'device' ? w.from.deviceId : null,
+      to: groupOf(w.to),
+      deviceIds: w.ids.filter((id): id is Id => id !== null),
+      bars: [w.from, w.to].flatMap((e) => (e.at === 'bar' ? [e.key] : [])),
+      points,
+    };
+  });
+
+  const busbars = panelCombs(
+    wiring,
+    devices.map((d) => project.panelDevices[d.id]!),
+  ).map(({ from, to, teeth }): Scene3dBusbar => {
+    const rcd = byId.get(from.id)!;
+    const at = teeth.map((q) => {
+      const d = byId.get(q.deviceId)!;
+      return { core: q.core, deviceId: q.deviceId, x: d.x + q.share * d.w - 1.5 };
+    });
+    const x = Math.min(...at.map((q) => q.x)) - 3;
+    return {
+      from: from.id,
+      to: to.map((d) => d.id),
+      x,
       y: rcd.y - 10,
       z: wz - 5,
-      w: right - rcd.x,
+      w: Math.max(...at.map((q) => q.x + 3)) + 3 - x,
       h: 6,
       d: 10,
+      teeth: at.map((q) => ({ ...q, y: rcd.y - 4, w: 3, h: 4 })),
     };
   });
   return { wires, busbars };
 }
+
 /** Poloha svislé řezné roviny pro posuvník 0–1 (0 = bez řezu); odřízne vše vlevo od ní. */
 export function sectionX(scene: PanelScene3d, t: number): number {
   return Math.min(1, Math.max(0, t)) * scene.enclosure.w;

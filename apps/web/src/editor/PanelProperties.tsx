@@ -14,6 +14,7 @@ import {
   nextPanelDeviceLabel,
   nextPanelLabel,
   occupancy,
+  outputPairRule,
   outputUsage,
   panelOccupancy,
   panelTree,
@@ -28,7 +29,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalog } from '../catalog';
+import { categoryIn, useCatalog } from '../catalog';
 import { useCircuitLabels } from './circuit-labels';
 import { useProjectStore } from '../store';
 import { deviceCaption } from './ConnectPopover';
@@ -57,7 +58,8 @@ export function PanelProperties(props: { deviceId: Id }) {
       </div>
     );
 
-  const occ = panelOccupancy(p, panel.id);
+  const { byCode } = useCatalog();
+  const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode));
   const others = Object.values(p.panels).filter((x) => x.id !== panel.id);
   const add = (kind: PanelDeviceKind) =>
     dispatch(
@@ -207,7 +209,8 @@ function PanelDeviceRow(props: {
   const { byCode } = useCatalog();
   const labels = useCircuitLabels();
   const { pd } = props;
-  const occ = occupancy(p, pd.id);
+  const categoryOf = categoryIn(p, byCode);
+  const occ = occupancy(p, pd.id, categoryOf);
   const upd = (f: Parameters<typeof updatePanelDevice>[0]) => dispatch(updatePanelDevice(f));
   const rcds = Object.values(p.panelDevices).filter(
     (x) => x.panelId === pd.panelId && x.kind === 'rcd' && x.id !== pd.id,
@@ -215,7 +218,7 @@ function PanelDeviceRow(props: {
   const breakers = Object.values(p.panelDevices).filter(
     (x) => x.panelId === pd.panelId && (x.kind === 'breaker' || x.kind === 'rcbo'),
   );
-  const usage = outputUsage(p, pd.id);
+  const usage = outputUsage(p, pd.id, categoryOf);
   const phase = circuitAt(p, pd.id, 1)?.phase ?? null;
   return (
     <div className={`pd-row ${props.open ? 'open' : ''}`} data-testid="panel-device">
@@ -328,6 +331,14 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
     const rule = connectToPanelDeviceRule(item, pd);
     return !rule.ok && rule.reason === 'channelType';
   }).length;
+  // žaluzie na univerzálním aktoru bez volné dvojice výstupů
+  const pairConflicts = Object.values(p.connections).filter(
+    (c) =>
+      c.to.kind === 'panelDevice' &&
+      c.to.panelDeviceId === pd.id &&
+      categoryIn(p, byCode)(c.deviceId) === 'blind' &&
+      !outputPairRule(p, c.deviceId, c.to, categoryIn(p, byCode)).ok,
+  ).length;
   return (
     <>
       <TextField
@@ -379,6 +390,11 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
               else upd({ id: pd.id, channelType });
             }}
           />
+          {pairConflicts > 0 && (
+            <p className="hint warn" data-testid="pd-pair-conflict">
+              {t('panelDevice.pairConflict')}
+            </p>
+          )}
           {unsuitable > 0 && (
             <p className="hint warn" data-testid="pd-unsuitable">
               {t('panelDevice.unsuitable', { count: unsuitable })}

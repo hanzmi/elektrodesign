@@ -11,7 +11,7 @@ import { placeDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import { addPanelDevice, createPanel } from '../connection-commands';
 import { movePanelDevice, updateEnclosure } from './commands';
-import { ILLUSTRATIVE_3D, MODULE_MM, panelScene, sectionX } from './scene3d';
+import { ILLUSTRATIVE_3D, MODULE_MM, panelScene, sectionX, terminalLabels } from './scene3d';
 import type { PanelWiring, TerminalGroup } from './wiring';
 
 function setup() {
@@ -249,6 +249,8 @@ describe('panelScene – vodiče ve 3D', () => {
       `wire:${q}>${fa3}`,
       `output:${fa1}>FA01`,
       `output:${fa3}>FA03`,
+      `bar:in>PE`,
+      `bar:in>N`,
     ]);
     expect(sc.busbars).toHaveLength(1);
     expect(sc.busbars[0]).toMatchObject({ from: fi, to: [fa1, expect.any(String)] });
@@ -275,8 +277,10 @@ describe('panelScene – vodiče ve 3D', () => {
     const out = sc.wires.find((x) => x.kind === 'output' && x.from === fa3)!;
     const term = sc.terminals.find((t) => t.group === 'FA03' && t.conductor === 'L')!;
     const end = out.points.at(-1)!;
-    expect(end[0]).toBeCloseTo(term.x + term.w / 2);
-    expect(end[1]).toBeCloseTo(term.y);
+    expect(end[0]).toBeGreaterThan(term.x);
+    expect(end[0]).toBeLessThan(term.x + term.w);
+    // vodič přichází do svorky zespodu
+    expect(end[1]).toBeCloseTo(sc.terminalRails[term.row]!.y - C.terminalHeightMm / 2);
   });
 
   it('svorky se zalomí do dalších řad, když se nevejdou na šířku', () => {
@@ -289,5 +293,70 @@ describe('panelScene – vodiče ve 3D', () => {
       expect(t.x).toBeGreaterThanOrEqual(field.x - 1e-6);
       expect(t.x + t.w).toBeLessThanOrEqual(field.x + field.length + 1e-6);
     }
+  });
+
+  it('fáze, N a PE: každá žíla má svůj vodič, svorky N vedou na svou přípojnici', () => {
+    const { s, q, fi, fa1, fa2, fa3, w } = wired();
+    const own = (id: Id, label: string, nBar: Id | 'main') => ({
+      ...group(id, label),
+      nBar,
+      ownNPe: true,
+    });
+    const sc = panelScene(s.p, s.panelId, {
+      ...w,
+      incoming: { source: null, conductors: ['L1', 'L2', 'L3', 'PEN'], penSplit: true, met: true },
+      phases: { [q]: ['L1', 'L2', 'L3'], [fi]: ['L1', 'L2', 'L3'], [fa1]: ['L1'], [fa2]: ['L2'] },
+      nBars: [
+        { id: 'main', label: 'N', count: 3 },
+        { id: fi, label: 'N FI01', count: 2 },
+      ],
+      neutralFeeds: [fi],
+      terminals: [own(fa1, 'FA01', fi), own(fa3, 'FA03', 'main')],
+    });
+    const of = (kind: string) =>
+      sc.wires.filter((x) => x.kind === kind).map((x) => `${x.core}>${x.to}`);
+    expect(of('incoming')).toEqual([`L1>${q}`, `L2>${q}`, `L3>${q}`]);
+    // barva vývodu = fáze jističe, bez údaje zůstane L
+    expect(of('output')).toEqual(['L1>FA01', 'L>FA03']);
+    expect(of('neutral')).toEqual(['N>N FI01', `N>${fi}`, 'N>N FI01', 'N>N']);
+    expect(of('bar')).toEqual(['PE>PE', 'N>N', 'PE>MET']);
+    // svorku vývodu na přípojnici chrániče zvýrazní jistič i jeho chránič
+    expect(
+      sc.wires.find((x) => x.kind === 'neutral' && x.deviceIds.includes(fa1))!.deviceIds,
+    ).toEqual([fa1, fi]);
+    // přípojnice na koncích vodičů a popisky skupin svorek
+    const onBar = (key: string) => sc.wires.filter((x) => x.bars.includes(key)).length;
+    expect(onBar(`N:${fi}`)).toBe(2); // N z chrániče a svorka FA01
+    expect(onBar('N:main')).toBe(3); // propojka z PE, N do chrániče a svorka FA03
+    expect(onBar('PE')).toBe(3); // PEN, propojka na N a MET
+    const labels = terminalLabels(sc.terminals);
+    expect(labels.filter((x) => x.bar).map((x) => x.text)).toEqual(['PE', 'N', 'N FI01', 'MET']);
+    expect(labels.filter((x) => !x.bar).map((x) => x.text)).toEqual(['incoming', 'FA01', 'FA03']);
+    // zuby hřebenové propojky jen na odebíraných fázích, póly chrániče na jeden modul
+    const teeth = sc.busbars[0]!.teeth;
+    expect(teeth.map((x) => x.core)).toEqual(['L1', 'L1', 'L2', 'L2']);
+    expect(teeth[2]!.x - teeth[0]!.x).toBeCloseTo(MODULE_MM);
+    for (const x of sc.wires) {
+      expect(orthogonal(x.points), x.kind).toBe(true);
+      for (const [px, py] of x.points) {
+        expect(px).toBeGreaterThan(0);
+        expect(px).toBeLessThan(sc.enclosure.w);
+        expect(py).toBeGreaterThan(0);
+        expect(py).toBeLessThan(sc.enclosure.h);
+      }
+    }
+  });
+
+  it('úzká skříň s mnoha vývody: svazky se zhustí a zůstanou ve skříni', () => {
+    const { s, fa3, w } = wired();
+    s.patchEnclosure({ dimensionsMm: [12 * MODULE_MM + 20, 700, 120] });
+    const many = Array.from({ length: 30 }, (_, i) => group(fa3, `FA03.${i + 1}`));
+    const sc = panelScene(s.p, s.panelId, { ...w, terminals: many });
+    expect(sc.wires.filter((x) => x.kind === 'output')).toHaveLength(30);
+    for (const x of sc.wires)
+      for (const [px] of x.points) {
+        expect(px).toBeGreaterThan(sc.enclosure.wall);
+        expect(px).toBeLessThan(sc.enclosure.w - sc.enclosure.wall);
+      }
   });
 });

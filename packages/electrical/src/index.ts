@@ -24,6 +24,7 @@ export * from './findings';
 export * from './circuit-labels';
 export * from './panel/wiring';
 export * from './panel/tree';
+export * from './panel/conductors';
 export * from './compliance';
 export * from './room-plan';
 export * from './socket-row';

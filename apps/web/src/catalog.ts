@@ -5,6 +5,7 @@ import {
   LEGACY_CATALOG_CODES,
   mergeCatalog,
 } from '@ed/catalog';
+import type { Id, Project } from '@ed/core';
 import { projectCatalogItems } from '@ed/electrical';
 import { useMemo } from 'react';
 import { useProjectStore } from './store';
@@ -30,3 +31,9 @@ export const DEVICE_DRAG_TYPE = 'application/x-ed-catalog-code';
 
 /** Kód položky, která se právě táhne z katalogu (dataTransfer ho během tažení neprozradí). */
 export const catalogDrag: { code: string | null } = { code: null };
+
+/** Druh prvku projektu podle katalogu (pro pravidla, která na něm závisí). */
+export const categoryIn =
+  (p: Project, byCode: ReadonlyMap<string, CatalogItem>) =>
+  (deviceId: Id): CatalogItem['category'] | null =>
+    byCode.get(p.devices[deviceId]?.catalogCode ?? '')?.category ?? null;

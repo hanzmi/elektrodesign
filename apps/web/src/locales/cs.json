@@ -1047,6 +1047,8 @@
       "notPowered": "prvek nemá silové připojení",
       "noOutput": "chránič nemá vývod",
       "channelType": "jiný druh kanálu",
+      "pairMissing": "žaluzie potřebuje dva výstupy, druhý z dvojice tu chybí",
+      "pairTaken": "obsazeno – žaluzie potřebuje oba výstupy dvojice",
       "targetNotPowered": "cíl nemá silové připojení",
       "cycle": "vznikla by smyčka",
       "notStaircase": "Svorky vedou jen mezi spínači řazení 6 a 7.",
@@ -1076,6 +1078,7 @@
     },
     "free": "volný",
     "used": "prvků v obvodu: {{count}}",
+    "pairOf": "druhý směr žaluzie z výstupu {{name}}",
     "noChannels": "Aktor nemá zadaný počet kanálů.",
     "after": "Za prvkem: {{device}}",
     "afterNone": "Zatím za žádným prvkem.",
@@ -1132,6 +1135,7 @@
     "phaseLoad": "Obvody na fázích"
   },
   "panel3d": {
+    "bar": "Přípojnice {{label}}",
     "loading": "Načítám 3D pohled…",
     "doorOpen": "Otevřená dvířka",
     "showWires": "Vodiče a svorky",
@@ -1140,7 +1144,7 @@
     "resetView": "Výchozí pohled",
     "canvasLabel": "3D model rozvaděče, přístrojů: {{count}}",
     "listLabel": "Přístroje ve 3D pohledu",
-    "hint": "Táhnutím otáčíte, pravým tlačítkem posouváte, kolečkem přibližujete. Kliknutím vyberete přístroj, jeho vodiče se zvýrazní. Výška a hloubka přístrojů i rozteč lišt jsou orientační; přístroje se přesouvají v čelním pohledu.",
+    "hint": "Táhnutím otáčíte, pravým tlačítkem posouváte, kolečkem přibližujete. Kliknutím vyberete přístroj nebo přípojnici, jejich vodiče se zvýrazní. Výška a hloubka přístrojů i rozteč lišt jsou orientační; přístroje se přesouvají v čelním pohledu.",
     "exportGlb": "Export GLB",
     "fileName": "Rozvaděč {{label}} 3D"
   },
@@ -1457,6 +1461,7 @@
     "inputs": "Počet vstupů",
     "inputsShort": "{{n}}× vstup",
     "channels": "Počet kanálů",
+    "pairConflict": "Žaluzie potřebuje na univerzálním aktoru dva sousední výstupy (A a B, C a D…). Některé z nich chybí nebo je používá jiný prvek – přepojte ho.",
     "unsuitable_one": "{{count}} připojený prvek se na tento druh kanálů nehodí – přepojte ho.",
     "unsuitable_few": "{{count}} připojené prvky se na tento druh kanálů nehodí – přepojte je.",
     "unsuitable_other": "{{count}} připojených prvků se na tento druh kanálů nehodí – přepojte je.",

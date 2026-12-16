@@ -40,6 +40,7 @@ import {
   connectToPanelDeviceRule,
   linkStatus,
   occupancy,
+  outputPairRule,
   outputUsage,
   panelOccupancy,
   panelTree,
@@ -538,5 +539,60 @@ describe('soupis přístrojů rozvaděče', () => {
       ['breaker', 16, ['RP/FA01', 'RP/FA02'], 2],
       ['knxActuator', null, ['RP/AK1'], 1],
     ]);
+  });
+});
+
+describe('žaluzie na univerzálním aktoru zabere dvojici výstupů', () => {
+  const build = (channels: number | null) => {
+    const s = setup();
+    const ak = s.pd('AK1', 'knxActuator', { channelType: 'universal', channels });
+    const { categoryOf } = s;
+    const put = (code: string, channel: number) => {
+      const id = s.place(code);
+      s.run(
+        connectDevice({ deviceId: id, to: { kind: 'panelDevice', panelDeviceId: ak, channel } }),
+      );
+      return id;
+    };
+    const rule = (code: string, channel: number) =>
+      outputPairRule(s.p, s.place(code), { panelDeviceId: ak, channel }, categoryOf);
+    return { s, ak, categoryOf, put, rule };
+  };
+
+  it('obsazenost počítá oba výstupy, ať je žaluzie zapsaná na A nebo B', () => {
+    const { s, ak, categoryOf, put } = build(8);
+    put('GEN-ZAL-MOTOR', 1);
+    put('GEN-ZAL-MOTOR', 4);
+    put('GEN-ZAS-1', 5);
+    expect(occupancy(s.p, ak, categoryOf)).toEqual({ used: 5, total: 8 });
+    expect(panelOccupancy(s.p, s.panelId, categoryOf)).toEqual({ used: 5, total: 8 });
+    expect(outputUsage(s.p, ak, categoryOf).map((u) => u.pair)).toEqual([
+      2,
+      1,
+      4,
+      3,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    // žaluziový aktor má na kanál oba směry, dvojice se netýká
+    s.run(updatePanelDevice({ id: ak, channelType: 'blind' }));
+    expect(occupancy(s.p, ak, categoryOf).used).toBe(3);
+  });
+
+  it('pravidlo: oba výstupy volné, souběh žaluzií projde, chybějící výstup ne', () => {
+    const { put, rule } = build(5);
+    const taken = { ok: false, reason: 'pairTaken' };
+    put('GEN-ZAL-MOTOR', 1);
+    put('GEN-ZAS-1', 3);
+    expect(rule('GEN-ZAL-MOTOR', 1)).toEqual({ ok: true });
+    expect(rule('GEN-ZAL-MOTOR', 2)).toEqual(taken);
+    expect(rule('GEN-ZAS-1', 2)).toEqual(taken);
+    expect(rule('GEN-ZAL-MOTOR', 4)).toEqual(taken);
+    expect(rule('GEN-ZAS-1', 4)).toEqual({ ok: true });
+    expect(rule('GEN-ZAL-MOTOR', 5)).toEqual({ ok: false, reason: 'pairMissing' });
+    expect(rule('GEN-ZAS-1', 5)).toEqual({ ok: true });
+    expect(build(null).rule('GEN-ZAL-MOTOR', 1)).toEqual({ ok: true });
   });
 });

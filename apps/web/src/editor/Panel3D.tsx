@@ -1,26 +1,32 @@
 import type { Id } from '@ed/core';
 import {
+  INCOMING_KEY,
   type PanelScene3d,
   type PanelWiring,
   type Scene3dDevice,
   panelScene,
   sectionX,
+  terminalLabels,
 } from '@ed/electrical';
 // písmo popisků z balíčku (žádné stahování z CDN, česká diakritika)
 import fontUrl from '@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf?url';
 import { Edges, Line, OrbitControls, Text } from '@react-three/drei';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
 import { exportPanelGlb } from '../export/panel-glb';
 import { useProjectStore } from '../store';
-import { DEFAULT_DEVICE_COLOR, KIND_COLOR, WIRE_COLOR, terminalColor } from './panel-colors';
+import {
+  COMB_COLOR,
+  DEFAULT_DEVICE_COLOR,
+  KIND_COLOR,
+  terminalColor,
+  wireColor,
+} from './panel-colors';
 
 const SELECTED = '#2563eb';
 const NO_RAYCAST = () => null;
-
-/** Barvy vodičů podle druhu vazby a svorek podle žíly (šedá fáze, modrá N, zelenožlutá PE). */
 
 /**
  * 3D pohled rozvaděče (M7c): skříň, DIN lišty a přístroje podle čelního pohledu, dvířka a svislý
@@ -47,6 +53,18 @@ export function Panel3D(props: {
   const [exporting, setExporting] = useState(false);
   const [ready, setReady] = useState(false);
   const [hits, setHits] = useState('{}');
+  /** Přípojnice vybraná klikem: zvýrazní vše, co je na ni připojené. Výběr přístroje ji zruší. */
+  const [shownBar, setShownBar] = useState<string | null>(null);
+  const bars = useMemo(() => terminalLabels(scene.terminals).filter((l) => l.bar), [scene]);
+  const bar = props.selected === null && bars.some((b) => b.key === shownBar) ? shownBar : null;
+  const pick = (id: Id | null) => {
+    setShownBar(null);
+    props.onSelect(id);
+  };
+  const pickBar = (key: string) => {
+    props.onSelect(null);
+    setShownBar(bar === key ? null : key);
+  };
 
   return (
     <div className="panel-3d">
@@ -111,22 +129,26 @@ export function Panel3D(props: {
           data-wires={scene.wires.length}
           data-terminals={scene.terminals.length}
           data-busbars={scene.busbars.length}
+          data-cores={[...new Set(scene.wires.map((w) => w.core || '?'))].sort().join(',')}
           data-door={doorOpen ? 'open' : 'closed'}
           data-section={cut.toFixed(2)}
           data-hit={hits}
+          data-highlighted={scene.wires.filter((w) => isActive(w, props.selected, bar)).length}
           role="img"
           aria-label={t('panel3d.canvasLabel', { count: scene.devices.length })}
         >
           <Canvas
             camera={{ fov: 35, near: 10, far: 20000, position: [0, 0, 1] }}
             gl={{ localClippingEnabled: true, preserveDrawingBuffer: true }}
-            onPointerMissed={() => props.onSelect(null)}
+            onPointerMissed={() => pick(null)}
             onCreated={() => setReady(true)}
           >
             <SceneContent
               scene={scene}
               selected={props.selected}
-              onSelect={props.onSelect}
+              onSelect={pick}
+              bar={bar}
+              onBar={pickBar}
               doorOpen={doorOpen}
               cut={cut}
               resetKey={resetKey}
@@ -142,9 +164,22 @@ export function Panel3D(props: {
                 data-label={d.label}
                 aria-pressed={props.selected === d.id}
                 className={props.selected === d.id ? 'active' : ''}
-                onClick={() => props.onSelect(d.id)}
+                onClick={() => pick(d.id)}
               >
                 {d.label || '?'} · {t(`panelDevice.kind.${d.kind}`)}
+              </button>
+            </li>
+          ))}
+          {bars.map((b) => (
+            <li key={b.key}>
+              <button
+                data-testid="panel3d-bar"
+                data-label={b.text}
+                aria-pressed={bar === b.key}
+                className={bar === b.key ? 'active' : ''}
+                onClick={() => pickBar(b.key)}
+              >
+                {t('panel3d.bar', { label: b.text })}
               </button>
             </li>
           ))}
@@ -155,16 +190,26 @@ export function Panel3D(props: {
   );
 }
 
+/** Patří vodič k vybranému přístroji nebo přípojnici? */
+const isActive = (w: PanelScene3d['wires'][number], selected: Id | null, bar: string | null) =>
+  selected !== null ? w.deviceIds.includes(selected) : bar !== null && w.bars.includes(bar);
+
 function SceneContent(props: {
   scene: PanelScene3d;
   selected: Id | null;
   onSelect: (id: Id | null) => void;
+  /** Klíč vybrané přípojnice. */
+  bar: string | null;
+  onBar: (key: string) => void;
   doorOpen: boolean;
   cut: number;
   resetKey: number;
   onHits: (json: string) => void;
 }) {
   const { scene: sc } = props;
+  const { t } = useTranslation();
+  const labels = useMemo(() => terminalLabels(sc.terminals), [sc.terminals]);
+  const barKeys = new Set(labels.filter((l) => l.bar).map((l) => l.key));
   const { w, h, d } = sc.enclosure;
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const camera = useThree((s) => s.camera);
@@ -269,8 +314,30 @@ function SceneContent(props: {
             d={tm.d}
             color={terminalColor(tm.conductor)}
             planes={planes}
+            glow={props.bar === tm.key}
+            {...(barKeys.has(tm.key) ? { onClick: () => props.onBar(tm.key) } : {})}
           />
         ))}
+        {/* popisky: přívod a přípojnice vodorovně, vývody svisle nad svorkami */}
+        {labels.map((l) => {
+          const upright = !l.bar && l.key !== INCOMING_KEY;
+          return (
+            <Text
+              key={`tl${l.key}`}
+              font={fontUrl}
+              position={[l.x, l.y + 2, l.z]}
+              rotation={[0, 0, upright ? Math.PI / 2 : 0]}
+              fontSize={upright ? 5 : 6}
+              color="#0f172a"
+              visible={l.x - w / 2 >= cutWorld}
+              anchorX={upright ? 'left' : 'center'}
+              anchorY={upright ? 'middle' : 'bottom'}
+              raycast={NO_RAYCAST}
+            >
+              {l.key === INCOMING_KEY ? t('sld.supply') : l.text}
+            </Text>
+          );
+        })}
         {sc.busbars.map((b) => (
           <Box
             key={`bb${b.from}`}
@@ -280,18 +347,37 @@ function SceneContent(props: {
             w={b.w}
             h={b.h}
             d={b.d}
-            color="#b45309"
+            color={COMB_COLOR}
             planes={planes}
           />
         ))}
+        {sc.busbars.flatMap((b) =>
+          b.teeth.map((q) => (
+            <Box
+              key={`bt${b.from}${q.deviceId}${q.core}`}
+              x={q.x}
+              y={q.y}
+              z={b.z + 2}
+              w={q.w}
+              h={q.h}
+              d={b.d - 4}
+              color={wireColor(q.core)}
+              planes={planes}
+            />
+          )),
+        )}
         {sc.wires.map((wr, i) => {
-          const active = props.selected !== null && wr.deviceIds.includes(props.selected);
+          // jako v čelním pohledu: vodiče vybraného přístroje nebo přípojnice zesílí, ostatní zesvětlají
+          const active = isActive(wr, props.selected, props.bar);
+          const dim = (props.selected !== null || props.bar !== null) && !active;
           return (
             <Line
-              key={`w${i}`}
+              key={`w${i}${dim ? 'd' : ''}`}
               points={wr.points}
-              color={active ? SELECTED : WIRE_COLOR[wr.kind]}
-              lineWidth={active ? 3.5 : 2}
+              color={wireColor(wr.core)}
+              lineWidth={active ? 4 : 2}
+              transparent={dim}
+              opacity={dim ? 0.2 : 1}
               clippingPlanes={planes}
               raycast={NO_RAYCAST}
             />
@@ -312,14 +398,29 @@ function Box(props: {
   d: number;
   color: string;
   planes: THREE.Plane[];
+  glow?: boolean;
+  onClick?: () => void;
 }) {
+  const { onClick } = props;
   return (
     <mesh
       position={[props.x + props.w / 2, props.y + props.h / 2, props.z + props.d / 2]}
-      raycast={NO_RAYCAST}
+      {...(onClick
+        ? {
+            onClick: (e: ThreeEvent<MouseEvent>) => {
+              e.stopPropagation();
+              onClick();
+            },
+          }
+        : { raycast: NO_RAYCAST })}
     >
       <boxGeometry args={[props.w, props.h, props.d]} />
-      <meshStandardMaterial color={props.color} clippingPlanes={props.planes} />
+      <meshStandardMaterial
+        color={props.color}
+        emissive={props.glow ? '#ffffff' : '#000000'}
+        emissiveIntensity={props.glow ? 0.25 : 0}
+        clippingPlanes={props.planes}
+      />
     </mesh>
   );
 }

@@ -34,6 +34,9 @@ test('3D pohled rozvaděče: přístroje, dvířka, řez a společný výběr s 
   // vodiče a svorky podle zapojení z čelního pohledu; přepínač je skryje
   await expect(canvas).not.toHaveAttribute('data-wires', '0');
   await expect(canvas).not.toHaveAttribute('data-terminals', '0');
+  // N a PE na přípojnicích, žíly v barvách jako v čelním pohledu
+  await expect(canvas).toHaveAttribute('data-cores', /N/);
+  await expect(canvas).toHaveAttribute('data-cores', /PE/);
   const wireCount = await canvas.getAttribute('data-wires');
   await page.getByTestId('panel3d-wires').uncheck();
   await expect(canvas).toHaveAttribute('data-wires', '0');
@@ -58,6 +61,18 @@ test('3D pohled rozvaděče: přístroje, dvířka, řez a společný výběr s 
   const [x, y] = hits[ids[2]!]!;
   await page.mouse.click(box.x + x, box.y + y);
   await expect(fa02).toHaveAttribute('aria-pressed', 'true');
+
+  // přípojnice: zvýrazní své vodiče a zruší výběr přístroje, druhý klik ji vypne
+  const barN = page.locator('[data-testid="panel3d-bar"][data-label="N"]');
+  await barN.click();
+  await expect(barN).toHaveAttribute('aria-pressed', 'true');
+  await expect(fa02).toHaveAttribute('aria-pressed', 'false');
+  await expect(canvas).not.toHaveAttribute('data-highlighted', '0');
+  await barN.click();
+  await expect(canvas).toHaveAttribute('data-highlighted', '0');
+  await barN.click();
+  await fa02.click();
+  await expect(barN).toHaveAttribute('aria-pressed', 'false');
 
   // výběr ze seznamu a přepnutí do čelního pohledu – vybraný zůstane
   await page.locator('[data-testid="panel3d-device"][data-label="FI01"]').click();
