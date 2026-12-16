@@ -153,7 +153,7 @@ export function CircuitTableView(props: {
           size="small"
           icon={<ArrowDownloadRegular />}
           data-testid="circuits-export-xlsx"
-          onClick={() => exportCircuitXlsx(rows, t, title)}
+          onClick={() => exportCircuitXlsx(project, rows, t, title)}
         >
           {t('circuitTable.exportXlsx')}
         </Button>

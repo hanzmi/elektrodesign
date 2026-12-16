@@ -13,6 +13,7 @@ import {
 import { writeXlsx } from '@ed/io';
 import type { TFunction } from 'i18next';
 import { XLSX_MIME, downloadBytes } from '../file';
+import { exportMetadataSheet } from '../bom-export';
 import { drawingOf, loadFonts, safe } from './panel-drawing';
 
 /**
@@ -47,6 +48,7 @@ export function circuitSheetsOf(
 
 /** Tabulka obvodů jako XLSX (stejné buňky jako PDF). */
 export function circuitWorkbook(
+  project: Project,
   rows: readonly CircuitRow[],
   t: TFunction,
   sheet: string,
@@ -57,12 +59,18 @@ export function circuitWorkbook(
       rows: circuitTableCells(rows, tr(t)),
       columnWidths: [14, 12, 10, 7, 22, 9, 40, 8, 11, 8],
     },
+    exportMetadataSheet(project, t),
   ]);
 }
 
-export function exportCircuitXlsx(rows: readonly CircuitRow[], t: TFunction, fileBase: string) {
+export function exportCircuitXlsx(
+  project: Project,
+  rows: readonly CircuitRow[],
+  t: TFunction,
+  fileBase: string,
+) {
   downloadBytes(
-    circuitWorkbook(rows, t, t('circuitTable.sheet')),
+    circuitWorkbook(project, rows, t, t('circuitTable.sheet')),
     `${safe(fileBase)}.xlsx`,
     XLSX_MIME,
   );

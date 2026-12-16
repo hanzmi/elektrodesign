@@ -989,6 +989,7 @@
   },
   "bom": {
     "fileName": "soupis-prvku",
+    "metadata": "Metadata",
     "sheetDevices": "Prvky",
     "sheetFrames": "Rámečky",
     "sheetBoxes": "Krabice",

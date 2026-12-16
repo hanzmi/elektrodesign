@@ -10,6 +10,26 @@ import type { TFunction } from 'i18next';
  * Soupis prvků jako sešit XLSX (C8): list prvků, rámečků, krabic a přístrojů rozvaděčů; hlavičky přes i18n,
  * poslední řádek s právní poznámkou (SPEC: každý výstup ji nese).
  */
+
+export function exportMetadataSheet(
+  project: Project,
+  t: TFunction,
+  now = new Date(),
+): XlsxSheet {
+  return {
+    name: t('bom.metadata'),
+    columnWidths: [100],
+    rows: [
+      [t('project.name')],
+      [project.name],
+      [t('panelDrawing.date', { date: now.toLocaleDateString('cs-CZ') })],
+      [t('panelDrawing.profile', { profile: project.rulesProfile })],
+      [t('panelDrawing.format', { version: project.schemaVersion })],
+      [t('panelDrawing.legalNote')],
+    ],
+  };
+}
+
 export function projectCableTable(project: Project, catalog: Catalog): CableTable {
   const items = projectCatalogItems(project, catalog);
   return cableTable(project, {
@@ -73,7 +93,11 @@ export function cableWorkbook(project: Project, catalog: Catalog, t: TFunction):
       [t('bom.note')],
     ],
   };
-  return writeXlsx([rows, cableTotalsSheet(table, t, t('cables.sheetTotals'))]);
+  return writeXlsx([
+    rows,
+    cableTotalsSheet(table, t, t('cables.sheetTotals')),
+    exportMetadataSheet(project, t),
+  ]);
 }
 
 export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): Uint8Array | null {
@@ -169,5 +193,5 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
   const sheets = [devices, frames, boxes];
   if (bom.panelDevices.length > 0) sheets.push(panel);
   if (bom.cables.length > 0) sheets.push(cableTotalsSheet(cables, t, t('bom.sheetCables')));
-  return writeXlsx(sheets);
+  return writeXlsx([...sheets, exportMetadataSheet(project, t)]);
 }
