@@ -298,7 +298,12 @@ export const connectionSchema = z.strictObject({
   ...entity,
   deviceId: id,
   to: z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('panelDevice'), panelDeviceId: id, channel }),
+    z.strictObject({
+      kind: z.literal('panelDevice'),
+      panelDeviceId: id,
+      channel,
+      more: z.array(channel).optional(),
+    }),
     z.strictObject({ kind: z.literal('device'), deviceId: id }),
   ]),
   traveller: z.literal(true).optional(),
@@ -795,7 +800,9 @@ export const projectSchema = z
         );
       else
         ref(
-          channelOk(c.to.panelDeviceId, c.to.channel),
+          [c.to.channel, ...(c.to.more ?? [])].every((ch) =>
+            channelOk((c.to as { panelDeviceId: string }).panelDeviceId, ch),
+          ),
           [...path, 'to'],
           'Připojení vede na neexistující vývod nebo kanál.',
         );

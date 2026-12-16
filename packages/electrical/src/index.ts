@@ -13,6 +13,7 @@ export * from './knx-export';
 export * from './cable-commands';
 export * from './routing';
 export * from './panel/layout';
+export * from './panel/supply';
 export * from './panel/commands';
 export * from './panel/import';
 export * from './panel/circuits';

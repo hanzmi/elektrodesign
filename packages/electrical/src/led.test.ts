@@ -24,6 +24,7 @@ import {
   ledChannelCount,
   occupancy,
   outputPairRule,
+  suggestLedSpan,
   outputUsage,
 } from './connections';
 import {
@@ -155,6 +156,46 @@ describe('LED pásky v katalogu a pravidla', () => {
     expect(rule('GEN-LED24-1', 4)).toBeNull();
     expect(rule('GEN-LED24-RGB', 4)).toBe('ledSpanMissing');
     expect(rule('GEN-LED24-RGB', 1)).toBeNull();
+  });
+
+  it('každá barva má vlastní, libovolně zvolený kanál', () => {
+    const s = setup();
+    const ak = s.pd('knxActuator', 'ledCv', 8);
+    const to = (channel: number, more?: number[]) => ({
+      kind: 'panelDevice' as const,
+      panelDeviceId: ak,
+      channel,
+      ...(more ? { more } : {}),
+    });
+    const cct = s.place('GEN-LED24-CCT');
+    s.run(connectDevice({ deviceId: cct, to: to(2, [5]) }));
+    expect(outputUsage(s.p, ak, undefined, s.ledOf).map((u) => u.led)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      2,
+      null,
+      null,
+      null,
+    ]);
+    const rgb = s.place('GEN-LED24-RGB');
+    const rule = (channel: number, more?: number[]) => {
+      const r = outputPairRule(s.p, rgb, to(channel, more), () => null, s.ledOf);
+      return r.ok ? null : r.reason;
+    };
+    expect(rule(6)).toBeNull();
+    expect(rule(1, [3, 4])).toBeNull();
+    expect(rule(1, [3, 5])).toBe('ledSpanTaken');
+    expect(rule(1, [3, 3])).toBe('ledSpanSame');
+    // návrh přeskočí obsazené kanály; na kanálu stejného pásku převezme jeho kanály
+    expect(suggestLedSpan(s.p, rgb, ak, s.ledOf)).toEqual([1, 3, 4]);
+    expect(suggestLedSpan(s.p, rgb, ak, s.ledOf, 7)).toEqual([7, 8, 1]);
+    expect(suggestLedSpan(s.p, s.place('GEN-LED24-CCT'), ak, s.ledOf, 2)).toEqual([2, 5]);
+    expect(() => s.run(connectDevice({ deviceId: rgb, to: to(1, [9, 3]) }))).toThrow(
+      'nemá kanál 9',
+    );
+    expect(() => s.run(connectDevice({ deviceId: rgb, to: to(1, [1, 3]) }))).toThrow('vlastní');
   });
 });
 

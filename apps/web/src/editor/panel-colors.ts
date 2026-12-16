@@ -36,6 +36,11 @@ const CORE_COLOR: Record<string, string> = {
   L3: '#6b7280',
   N: '#2563eb',
   PE: '#16a34a',
+  // zdroj 12/24 V: plus červená, GND šedomodrá (ať se neplete s N ani s L2)
+  'V+': '#dc2626',
+  GND: '#334155',
+  // kabel sběrnice KNX
+  KNX: '#65a30d',
 };
 /** Vodič, u kterého fáze není určená. */
 export const UNKNOWN_CORE_COLOR = '#94a3b8';

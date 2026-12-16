@@ -22,7 +22,12 @@ import {
   updatePanelDevice,
   type PanelWiring,
   type ConductorEnd,
+  channelName,
   channelShare,
+  dcShare,
+  hasKnxTerminal,
+  isLedActuator,
+  knxShare,
   conductorNets,
   conductorPhases,
   devicePoles,
@@ -51,7 +56,7 @@ import { type PanelSub, useProjectStore } from '../store';
 import { DcBars } from './DcBars';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { CircuitTableView, PanelFrontExports, PanelSchema, useCircuitRows } from './PanelDiagram';
-import { PanelDeviceParameters } from './PanelProperties';
+import { PanelDeviceParameters, SupplyField } from './PanelProperties';
 import { KIND_COLOR } from './panel-colors';
 import { PANEL_DRAG_TYPE, panelDrag } from './panel-drag';
 import { ZoomBox } from './ZoomBox';
@@ -445,6 +450,9 @@ const nBridgeId = (bar: Id | 'main') => `${BRIDGE_PREFIX}${nBarKey(bar)}` as Id;
 const isBridge = (id: Id) => id.startsWith(BRIDGE_PREFIX);
 
 /** Přístroje, jejichž póly se kreslí jako svorky nahoře a dole. */
+/** Třída barvy vodiče; `V+` nemůže být v názvu třídy. */
+const coreClass = (core: string) => (core === 'V+' ? 'vplus' : core.toLowerCase());
+
 const POLE_KINDS = new Set<PanelDevice['kind']>(['mainSwitch', 'meter', 'rcd', 'rcbo', 'breaker']);
 
 const isIncoming = (g: TerminalGroup) => g.panelDeviceId === INCOMING;
@@ -766,11 +774,7 @@ function Front(props: {
     bar ? (bars.includes(bar) ? 'hl' : 'dim') : hl(...ids);
   /** N přípojnice, na které vodič z výpočtu tras končí. */
   const barsOf = (w: FrontWire): Id[] =>
-    w.use === 'nFeed'
-      ? [nBridgeId('main')]
-      : w.use === 'rcdN'
-        ? w.ids.map((id) => nBridgeId(id ?? 'main'))
-        : [];
+    [w.from, w.to].flatMap((e) => (e.at === 'bar' ? [`${BRIDGE_PREFIX}${e.key}` as Id] : []));
   // lišty, po kterých jde PE svorek vybraného přístroje (u chrániče i obvodů pod ním) na PE přípojnici
   const peTaps = tapped.filter((it) => {
     if (!it.g.conductors.includes('PE')) return false;
@@ -917,7 +921,8 @@ function Front(props: {
                     {own.map((w, j) => (
                       <path
                         key={j}
-                        className={`pf-wire ${l.kind} ${w.core.toLowerCase()} ${hl(l.from, l.to)}`}
+                        data-core={w.core}
+                        className={`pf-wire ${l.kind} ${coreClass(w.core)} ${hl(l.from, l.to)}`}
                         d={wirePath(w)}
                       />
                     ))}
@@ -927,7 +932,11 @@ function Front(props: {
                           from: from?.label ?? t('sld.supply'),
                           to: to.label,
                         }),
-                        ph[0] ? ph.join(', ') : t('panelView.phaseUnknown'),
+                        l.kind === 'dc'
+                          ? 'V+, GND'
+                          : ph[0]
+                            ? ph.join(', ')
+                            : t('panelView.phaseUnknown'),
                       ].join('\n')}
                     </title>
                   </g>
@@ -989,9 +998,22 @@ function Front(props: {
                       />
                     )),
                   )}
+                {props.wiring &&
+                  pd.kind === 'dcSupply' &&
+                  devicePoles(props.wiring, pd).map((pole) => (
+                    <circle
+                      key={pole}
+                      cx={poleDx(pd, pole)}
+                      cy={g.devH - 5}
+                      r={3}
+                      data-testid="pf-port"
+                      data-pole={pole}
+                      className={`pf-port ${pole === 'N' ? 'n' : ''}`}
+                    />
+                  ))}
                 {props.wiring && (pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput') && (
                   <>
-                    {pd.kind === 'knxActuator' && (
+                    {pd.kind === 'knxActuator' && !isLedActuator(pd) && (
                       <circle cx={poleDx(pd, null)} cy={g.devH - 5} r={3} className="pf-port" />
                     )}
                     {Array.from({ length: pd.channels ?? 0 }, (_, c) => (
@@ -1001,12 +1023,58 @@ function Front(props: {
                         cy={5}
                         r={3}
                         data-testid="pf-port"
+                        data-pole={isLedActuator(pd) ? channelName(c + 1) : undefined}
                         className={`pf-port${usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
                       />
                     ))}
                   </>
                 )}
-                <text x={(w * MOD - 2) / 2} y={props.wiring ? 22 : 16} className="pf-label">
+                {props.wiring && (isLedActuator(pd) || pd.kind === 'dcSupply') && (
+                  <>
+                    {(['V+', 'GND'] as const).map((pole) => (
+                      <circle
+                        key={pole}
+                        cx={dcShare(props.wiring, pd, pole) * devW(pd)}
+                        cy={5}
+                        r={3}
+                        data-testid="pf-port"
+                        data-pole={pole}
+                        className={`pf-port ${coreClass(pole)}`}
+                      />
+                    ))}
+                    {[
+                      ...(isLedActuator(pd)
+                        ? Array.from({ length: pd.channels ?? 0 }, (_, c) => ({
+                            name: channelName(c + 1),
+                            at: channelShare(props.wiring, pd, c + 1),
+                          }))
+                        : []),
+                      ...(['V+', 'GND'] as const).map((name) => ({
+                        name,
+                        at: dcShare(props.wiring, pd, name),
+                      })),
+                    ].map((q) => (
+                      <text key={q.name} x={q.at * devW(pd)} y={14} className="pf-port-name">
+                        {q.name}
+                      </text>
+                    ))}
+                  </>
+                )}
+                {props.wiring && hasKnxTerminal(pd) && (
+                  <g
+                    transform={`translate(${knxShare(pd) * devW(pd)} ${g.devH - 8})`}
+                    data-testid="pf-knx"
+                  >
+                    <rect x={-6} width={6} height={7} className="pf-knx minus" />
+                    <rect width={6} height={7} className="pf-knx plus" />
+                    <title>{t('panelView.knxTerminal')}</title>
+                  </g>
+                )}
+                <text
+                  x={(w * MOD - 2) / 2}
+                  y={!props.wiring ? 16 : isLedActuator(pd) || pd.kind === 'dcSupply' ? 27 : 22}
+                  className="pf-label"
+                >
                   {pd.label || '?'}
                 </text>
                 {pd.phases && (
@@ -1193,7 +1261,8 @@ function Front(props: {
                         <path
                           key={w.net}
                           d={wirePath(w)}
-                          className={`pf-out-wire ${w.core.toLowerCase()} ${hl(...w.ids)}`}
+                          data-core={w.core}
+                          className={`pf-out-wire ${coreClass(w.core)} ${hl(...w.ids)}`}
                         />
                       ))}
                       {isIncoming(tg) ? (
@@ -1304,6 +1373,7 @@ function Front(props: {
                     cls: string;
                     testId?: string;
                     rcd?: string;
+                    title?: string;
                     /** Přístroje, ke kterým vodič patří (zvýraznění); bez nich přívod. */
                     ids?: (Id | null)[];
                     /** Přípojnice na koncích vodiče. */
@@ -1362,6 +1432,15 @@ function Front(props: {
                         bars: barsOf(w),
                         rcd: byId.get(w.ids[0]!)?.label ?? '',
                       });
+                  for (const w of wires)
+                    if (w.use === 'bus')
+                      paths.push({
+                        d: wirePath(w),
+                        cls: 'pf-link knx',
+                        testId: 'panel-knx-bus',
+                        ids: w.ids,
+                        title: t('panelView.knxBus'),
+                      });
                   for (const [j, net] of nets.entries()) {
                     const bar = at(net.bar);
                     if (!bar) continue;
@@ -1415,7 +1494,9 @@ function Front(props: {
                           className={`${q.cls} ${hlBar(q.bars ?? [], ...(q.ids ?? [INCOMING]))}`}
                           data-testid={q.testId}
                           data-rcd={q.rcd}
-                        />
+                        >
+                          {q.title && <title>{q.title}</title>}
+                        </path>
                       ))}
                       {xPen !== null && (
                         <circle cx={cx(bpe) + 4} cy={yb(bpe.row)} r={3} className="pf-split-dot">
@@ -1441,7 +1522,7 @@ function Front(props: {
                 cx={q.x}
                 cy={laneY(q.channel, route.lanes[q.channel]!)}
                 r={1.8}
-                className={`pf-junction ${of[0]!.core.toLowerCase()} ${hlBar(barsOf(of[0]!), ...ids)}`}
+                className={`pf-junction ${coreClass(of[0]!.core)} ${hlBar(barsOf(of[0]!), ...ids)}`}
               />
             ));
           })}
@@ -1546,7 +1627,6 @@ function DeviceDetail(props: { pd: PanelDevice }) {
     .filter((x) => x.panelId === pd.panelId && x.id !== pd.id)
     .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
   const rcds = siblings.filter((x) => x.kind === 'rcd');
-  const breakers = siblings.filter((x) => x.kind === 'breaker' || x.kind === 'rcbo');
   return (
     <fieldset data-testid="panel-view-device">
       <legend>{t('panelView.device', { label: pd.label || '?' })}</legend>
@@ -1575,22 +1655,7 @@ function DeviceDetail(props: { pd: PanelDevice }) {
           }
         />
       )}
-      {pd.kind === 'knxActuator' && (
-        <SelectField
-          label={t('panelView.fedBy')}
-          value={pd.supplyId ?? ''}
-          testId="pd-fed-from"
-          options={[
-            ['', t('panelView.fedByNone')],
-            ...breakers.map(
-              (x) => [x.id, `${x.label} · ${t(`panelDevice.kind.${x.kind}`)}`] as [string, string],
-            ),
-          ]}
-          onChange={(v) =>
-            dispatch(updatePanelDevice({ id: pd.id, supplyId: (v || null) as Id | null }))
-          }
-        />
-      )}
+      <SupplyField pd={pd} label={t('panelView.fedBy')} testId="pd-fed-from" />
       <OptionalNumberField
         label={`${t('panelView.modules')} (${t('panelView.modulesDefault', { n: defaultModules({ ...pd, modules: null }) })})`}
         value={pd.modules}

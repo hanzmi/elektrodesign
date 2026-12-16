@@ -37,11 +37,13 @@ import {
   circuitDevices,
   isPowered,
   ledChannelCount,
+  ledSpan,
   suitableChannelTypes,
   terminalLabel,
   traceToPanel,
 } from './connections';
 import { devicePowerW } from './led';
+import { supplyBreaker } from './panel/supply';
 import { assemblyGroups } from './assembly-bridges';
 import { nextPanelDeviceLabel } from './labels';
 import {
@@ -353,12 +355,12 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   for (const c of Object.values(project.connections))
     if (!canAutomationModify(c) && c.to.kind === 'panelDevice')
       occupied.add(tkey(c.to.panelDeviceId, c.to.channel));
-  // barvy LED pásku zabírají i sousední kanály; pásky připojuje uživatel, návrh je nemění
+  // barvy LED pásku zabírají další kanály; pásky připojuje uživatel, návrh je nemění
   for (const c of Object.values(project.connections)) {
     const d = project.devices[c.deviceId];
     const n = ledChannelCount(d ? opts.itemOf(d.catalogCode) : null);
     if (c.to.kind === 'panelDevice' && n > 1)
-      for (let i = 0; i < n; i++) occupied.add(tkey(c.to.panelDeviceId, c.to.channel + i));
+      for (const ch of ledSpan(c.to, n)) occupied.add(tkey(c.to.panelDeviceId, ch));
   }
   for (const pd of Object.values(project.panelDevices))
     if (pd.supplyId) occupied.add(tkey(pd.supplyId, 1));
@@ -871,7 +873,7 @@ export function breakerLoad(
 ): { watts: number; unknown: number; devices: Id[]; threePhase: boolean } {
   const devices = [...circuitDevices(p, { panelDeviceId: pd.id, channel: 1 }, index)];
   for (const a of Object.values(p.panelDevices))
-    if (a.supplyId === pd.id)
+    if (a.kind === 'knxActuator' && supplyBreaker(p, a)?.id === pd.id)
       for (let ch = 1; ch <= Math.max(outputCount(a), 0); ch++)
         devices.push(...circuitDevices(p, { panelDeviceId: a.id, channel: ch }, index));
   let watts = 0;

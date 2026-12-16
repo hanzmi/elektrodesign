@@ -21,6 +21,7 @@ export interface LayoutDevice {
   label: string;
   poles: number | null;
   channels: number | null;
+  channelType?: PanelDevice['channelType'];
   modules: number | null;
   rcdId: Id | null;
   slot: SlotPos | null;
@@ -64,7 +65,8 @@ export interface LayoutResult {
  * z normy (M5 Q29). Zadaná šířka přístroje (`modules`) má vždy přednost.
  */
 export function defaultModules(
-  d: Pick<PanelDevice, 'kind' | 'poles' | 'channels' | 'modules'>,
+  d: Pick<PanelDevice, 'kind' | 'poles' | 'channels' | 'modules'> &
+    Partial<Pick<PanelDevice, 'channelType'>>,
 ): number {
   if (d.modules !== null) return d.modules;
   const poles = d.poles;
@@ -92,7 +94,10 @@ export function defaultModules(
     case 'knxBinaryInput':
       return 2;
     case 'knxActuator':
-      return 4;
+      // LED aktory 12/24 V do čtyř kanálů bývají dvoumodulové
+      return (d.channelType === 'ledCv' || d.channelType === 'ledCc') && (d.channels ?? 4) <= 4
+        ? 2
+        : 4;
     case 'terminalN':
     case 'terminalPe':
       return 3;

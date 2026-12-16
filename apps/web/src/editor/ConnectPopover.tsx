@@ -11,18 +11,21 @@ import {
 import {
   addControlLink,
   channelFunction,
+  channelName,
   connectDevice,
   connectToPanelDeviceRule,
   disconnectDevice,
   isContact,
   isExtraLowVoltage,
   isPowered,
+  ledSpan,
   linkStatus,
   outputPairRule,
   outputUsage,
   panelByDevice,
   panelOccupancy,
   removeControlLink,
+  suggestLedSpan,
   switchTerminals,
   switchWiring,
   terminalLabel,
@@ -90,7 +93,12 @@ export function LinkStatus(props: { deviceId: Id; labels: Map<Id, string>; testI
       <p className={`link-status ${status}`} data-testid={props.testId}>
         {status === 'connected' && terminal
           ? t('link.status.connected', {
-              target: terminalLabel(p, terminal),
+              target: [
+                terminalLabel(p, terminal),
+                ...(conn?.to.kind === 'panelDevice'
+                  ? ledSpan(conn.to, ledChannelsIn(p, byCode)(id)).slice(1).map(channelName)
+                  : []),
+              ].join('+'),
               order: props.labels.get(id) ?? '',
             })
           : status === 'connected'
@@ -123,6 +131,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
   // LED na malé napětí vede nejčastěji za zdroj nebo ovladač v místnosti
   const elv = isExtraLowVoltage(item);
+  const colors = d ? ledChannelsIn(p, byCode)(d.id) : 1;
   const initial = () => {
     if (conn?.to.kind === 'panelDevice') {
       const pd = p.panelDevices[conn.to.panelDeviceId];
@@ -131,6 +140,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
         panelId: pd?.panelId ?? null,
         panelDeviceId: conn.to.panelDeviceId as Id | null,
         channel: conn.to.channel,
+        more: ledSpan(conn.to, colors).slice(1),
       };
     }
     const first = sortByLabel(Object.values(p.panels))[0];
@@ -139,6 +149,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
       panelId: first?.id ?? null,
       panelDeviceId: null as Id | null,
       channel: 1,
+      more: [] as number[],
     };
   };
   const [form, setForm] = useState(initial);
@@ -196,7 +207,28 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
   const usage = chosen ? outputUsage(p, chosen.id, categoryOf, ledOf) : [];
   const pairRule = (channel: number) =>
     outputPairRule(p, d.id, { panelDeviceId: chosen!.id, channel }, categoryOf, ledOf);
-  const chosenRule = chosen && form.mode === 'panel' ? pairRule(form.channel) : null;
+  // barevný pásek: každá barva má vlastní kanál
+  const strip = elv && colors > 1;
+  const span = [form.channel, ...form.more];
+  const chosenRule =
+    !chosen || form.mode !== 'panel'
+      ? null
+      : strip
+        ? outputPairRule(
+            p,
+            d.id,
+            { panelDeviceId: chosen.id, channel: form.channel, more: form.more },
+            categoryOf,
+            ledOf,
+          )
+        : pairRule(form.channel);
+  const setColor = (i: number, channel: number) => {
+    // první barva nastaví i ostatní na nejbližší volné, další se mění po jedné
+    const next =
+      (i === 0 && suggestLedSpan(p, d.id, chosen!.id, ledOf, channel)) ||
+      span.map((c, k) => (k === i ? channel : c));
+    setForm({ ...form, channel: next[0]!, more: next.slice(1) });
+  };
   const upstream = conn?.to.kind === 'device' ? conn.to.deviceId : null;
 
   const save = () => {
@@ -204,7 +236,12 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
     dispatch(
       connectDevice({
         deviceId: d.id,
-        to: { kind: 'panelDevice', panelDeviceId: form.panelDeviceId, channel: form.channel },
+        to: {
+          kind: 'panelDevice',
+          panelDeviceId: form.panelDeviceId,
+          channel: form.channel,
+          ...(strip ? { more: form.more } : {}),
+        },
       }),
     );
   };
@@ -274,6 +311,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                       panelId: e.target.value as Id,
                       panelDeviceId: null,
                       channel: 1,
+                      more: [],
                     })
                   }
                 >
@@ -292,6 +330,18 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   onChange={(e) => {
                     const id = (e.target.value || null) as Id | null;
                     // kontakt a pásek rovnou na první volný vstup nebo kanál
+                    if (strip && id) {
+                      const next =
+                        suggestLedSpan(p, d.id, id, ledOf) ??
+                        Array.from({ length: colors }, (_, i) => i + 1);
+                      setForm({
+                        ...form,
+                        panelDeviceId: id,
+                        channel: next[0]!,
+                        more: next.slice(1),
+                      });
+                      return;
+                    }
                     const free =
                       (contact || elv) && id
                         ? outputUsage(p, id).find(
@@ -306,7 +356,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                               ).ok,
                           )
                         : undefined;
-                    setForm({ ...form, panelDeviceId: id, channel: free?.channel ?? 1 });
+                    setForm({ ...form, panelDeviceId: id, channel: free?.channel ?? 1, more: [] });
                   }}
                 >
                   <option value="">{t('link.choose')}</option>
@@ -332,7 +382,40 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   {t('link.noInputs')}
                 </p>
               )}
-              {chosen && usage.length > 1 && (
+              {chosen &&
+                strip &&
+                usage.length > 0 &&
+                span.map((value, i) => (
+                  <label key={i}>
+                    {t('link.colorChannel', { color: t(`led.colors.${colors}.${i}`) })}
+                    <select
+                      data-testid={`connect-color-${i + 1}`}
+                      value={value}
+                      onChange={(e) => setColor(i, Number(e.target.value))}
+                    >
+                      {usage.map((u) => {
+                        const other = span.findIndex((c, k) => k !== i && c === u.channel);
+                        const busy =
+                          u.direct.some((x) => x !== d.id) ||
+                          (u.led !== null &&
+                            !(
+                              conn?.to.kind === 'panelDevice' &&
+                              conn.to.panelDeviceId === chosen.id &&
+                              ledSpan(conn.to, colors).includes(u.channel)
+                            ));
+                        return (
+                          <option key={u.channel} value={u.channel}>
+                            {u.name} –{' '}
+                            {other >= 0
+                              ? t(`led.colors.${colors}.${other}`)
+                              : t(busy ? 'link.colorTaken' : 'link.free')}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                ))}
+              {chosen && !strip && usage.length > 1 && (
                 <label>
                   {t(contact ? 'link.input' : 'link.channel')}
                   <select

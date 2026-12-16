@@ -18,6 +18,8 @@ import {
   outputPairRule,
   channelName,
   outputUsage,
+  directSupply,
+  supplyKinds,
   panelOccupancy,
   panelTree,
   removePanelDevice,
@@ -221,9 +223,6 @@ function PanelDeviceRow(props: {
   const rcds = Object.values(p.panelDevices).filter(
     (x) => x.panelId === pd.panelId && x.kind === 'rcd' && x.id !== pd.id,
   );
-  const breakers = Object.values(p.panelDevices).filter(
-    (x) => x.panelId === pd.panelId && (x.kind === 'breaker' || x.kind === 'rcbo'),
-  );
   const usage = outputUsage(p, pd.id, categoryOf, ledChannelsIn(p, byCode));
   const phase = circuitAt(p, pd.id, 1)?.phase ?? null;
   return (
@@ -272,14 +271,7 @@ function PanelDeviceRow(props: {
               onChange={(v) => upd({ id: pd.id, rcdId: (v || null) as Id | null })}
             />
           )}
-          {pd.kind === 'knxActuator' && (
-            <SelectField
-              label={t('panelDevice.supply')}
-              value={pd.supplyId ?? ''}
-              options={[['', '—'], ...breakers.map((x) => [x.id, x.label] as [string, string])]}
-              onChange={(v) => upd({ id: pd.id, supplyId: (v || null) as Id | null })}
-            />
-          )}
+          <SupplyField pd={pd} label={t('panelDevice.supply')} testId="pd-supply" />
           {usage.length > 0 && (
             <ul className="pd-outputs" data-testid="pd-outputs">
               {usage.map((u) => (
@@ -320,6 +312,43 @@ function PanelDeviceRow(props: {
         </div>
       )}
     </div>
+  );
+}
+
+/** Z čeho je aktor nebo zdroj 12/24 V napájen: jistič, u LED aktoru zdroj 12/24 V. */
+export function SupplyField({
+  pd,
+  label,
+  testId,
+}: {
+  pd: PanelDevice;
+  label: string;
+  testId: string;
+}) {
+  const { t } = useTranslation();
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const p = useProjectStore((s) => s.project);
+  if (pd.kind !== 'knxActuator' && pd.kind !== 'dcSupply') return null;
+  const kinds = supplyKinds(pd);
+  const choices = Object.values(p.panelDevices)
+    .filter((x) => x.panelId === pd.panelId && x.id !== pd.id && kinds.includes(x.kind))
+    .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }));
+  const auto = directSupply(p, { ...pd, supplyId: null });
+  return (
+    <SelectField
+      label={label}
+      value={choices.some((x) => x.id === pd.supplyId) ? pd.supplyId! : ''}
+      testId={testId}
+      options={[
+        ['', auto ? t('panelDevice.supplyAuto', { label: auto.label }) : t('panelView.fedByNone')],
+        ...choices.map(
+          (x) => [x.id, `${x.label} · ${t(`panelDevice.kind.${x.kind}`)}`] as [string, string],
+        ),
+      ]}
+      onChange={(v) =>
+        dispatch(updatePanelDevice({ id: pd.id, supplyId: (v || null) as Id | null }))
+      }
+    />
   );
 }
 

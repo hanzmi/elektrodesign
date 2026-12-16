@@ -2588,6 +2588,50 @@ button.linklike.ctl {
 .pf-port.n {
   stroke: #2563eb;
 }
+.pf-wire.vplus,
+.pf-out-wire.vplus {
+  stroke: #dc2626;
+}
+.pf-wire.gnd {
+  stroke: #334155;
+}
+.pf-link.knx {
+  stroke: #65a30d;
+  stroke-width: 1.8;
+}
+.pf-port.vplus {
+  stroke: #dc2626;
+}
+.pf-port.gnd {
+  stroke: #334155;
+  fill: #334155;
+}
+.pf-junction.vplus {
+  fill: #dc2626;
+}
+.pf-junction.gnd {
+  fill: #334155;
+}
+.pf-junction.knx {
+  fill: #65a30d;
+}
+.pf-port-name {
+  text-anchor: middle;
+  font-size: 6px;
+  font-weight: 600;
+  fill: #334155;
+  pointer-events: none;
+}
+.pf-knx {
+  stroke: #475569;
+  stroke-width: 0.5;
+}
+.pf-knx.plus {
+  fill: #dc2626;
+}
+.pf-knx.minus {
+  fill: #1f2937;
+}
 .pf-rail-pe {
   fill: url(#pf-pe-stripes);
   stroke: #16a34a;

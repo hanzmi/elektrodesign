@@ -24,6 +24,7 @@ import {
 import type { Draft } from 'immer';
 import { placeAtSlot, previewPanelLayout } from './panel/commands';
 import { defaultModules, firstFreeSlot } from './panel/layout';
+import { isLedActuator, supplyKinds } from './panel/supply';
 
 /**
  * Příkazy rozvaděčů a propojení (M3a). Kontrolují strukturu (existence, cykly, rozsah kanálů);
@@ -103,6 +104,16 @@ function checkTarget(d: D, deviceId: Id, to: ConnectionTarget | ControlTarget): 
     throw new CommandError(`Přístroj ${pd.label} nemá vývod ${to.channel}.`);
   if (pd.kind === 'knxActuator' && pd.channels !== null && to.channel > pd.channels)
     throw new CommandError(`Aktor ${pd.label} nemá kanál ${to.channel}.`);
+  if (to.kind === 'panelDevice' && to.more?.length) {
+    if (pd.kind !== 'knxActuator') throw new CommandError('Kanály dalších barev má jen KNX aktor.');
+    const all = [to.channel, ...to.more];
+    const bad = all.find(
+      (c) => !Number.isInteger(c) || c < 1 || (pd.channels !== null && c > pd.channels),
+    );
+    if (bad !== undefined) throw new CommandError(`Aktor ${pd.label} nemá kanál ${bad}.`);
+    if (new Set(all).size !== all.length)
+      throw new CommandError('Každá barva pásku musí mít vlastní kanál.');
+  }
 }
 
 // ---------------------------------------------------------------- rozvaděč
@@ -219,6 +230,12 @@ export interface PanelDeviceFields {
   note?: string | null;
 }
 
+/** Napájení, které po změně druhu přístroje nebo kanálů nedává smysl, se zruší. */
+function dropStaleSupply(d: D, pd: Draft<PanelDevice>): void {
+  const s = pd.supplyId ? d.panelDevices[pd.supplyId] : undefined;
+  if (s && !supplyKinds(pd).includes(s.kind)) pd.supplyId = null;
+}
+
 function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void {
   const ref = pd[key];
   if (ref === null) return;
@@ -226,8 +243,8 @@ function checkRef(d: D, pd: Draft<PanelDevice>, key: 'rcdId' | 'supplyId'): void
   if (ref === pd.id) throw new CommandError('Přístroj nemůže odkazovat sám na sebe.');
   if (key === 'rcdId' && t.kind !== 'rcd')
     throw new CommandError(`${t.label} není proudový chránič.`);
-  if (key === 'supplyId' && t.kind !== 'breaker' && t.kind !== 'rcbo')
-    throw new CommandError(`${t.label} není jistič.`);
+  if (key === 'supplyId' && !supplyKinds(pd).includes(t.kind))
+    throw new CommandError(`${t.label} není ${isLedActuator(pd) ? 'zdroj 12/24 V DC' : 'jistič'}.`);
 }
 
 export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields): void {
@@ -266,13 +283,15 @@ export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields)
     if (v !== undefined) (pd as Record<string, unknown>)[k] = v;
   if (f.label !== undefined) pd.label = f.label.trim();
   checkRef(d, pd, 'rcdId');
+  if (f.supplyId === undefined) dropStaleSupply(d, pd);
   checkRef(d, pd, 'supplyId');
 }
 
 function usedChannels(d: D | Project, panelDeviceId: Id): number[] {
   const out: number[] = [];
   for (const c of Object.values(d.connections))
-    if (c.to.kind === 'panelDevice' && c.to.panelDeviceId === panelDeviceId) out.push(c.to.channel);
+    if (c.to.kind === 'panelDevice' && c.to.panelDeviceId === panelDeviceId)
+      out.push(c.to.channel, ...(c.to.more ?? []));
   for (const l of Object.values(d.controlLinks))
     if (l.target.kind === 'channel' && l.target.panelDeviceId === panelDeviceId)
       out.push(l.target.channel);
@@ -390,6 +409,7 @@ export const replacePanelDevice = defineCommand<
   applyFields(d, pd, fields);
   if (kind !== 'rcd')
     for (const o of Object.values(d.panelDevices)) if (o.rcdId === id) o.rcdId = null;
+  for (const o of Object.values(d.panelDevices)) if (o.supplyId === id) dropStaleSupply(d, o);
 });
 
 export const removePanelDevice = defineCommand<{ id: Id }>('panelDevice.remove', (d, { id }) => {

@@ -45,10 +45,20 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await openConnect(page);
   await page.getByTestId('connect-mode-panel').click();
   await page.getByTestId('connect-device').selectOption({ label: 'AK1 · KNX aktor LED CV' });
-  // na třetím kanálu by už nezbyly tři vedle sebe
-  await expect(page.getByTestId('connect-channel').locator('option').nth(2)).toBeDisabled();
+  // každá barva má vlastní kanál; dvě na jednom uložit nejdou
+  await expect(page.getByTestId('connect-color-1')).toHaveValue('1');
+  await expect(page.getByTestId('connect-color-3')).toHaveValue('3');
+  await expect(page.getByTestId('connect-color-4')).toHaveCount(0);
+  await page.getByTestId('connect-color-3').selectOption('2');
+  await expect(page.getByTestId('connect-pair-refusal')).toContainText('vlastní kanál');
+  await expect(page.getByTestId('connect-save')).toBeDisabled();
+  await page.getByTestId('connect-color-3').selectOption('4');
+  if (process.env['SHOT'])
+    await page
+      .getByTestId('connect-popover')
+      .screenshot({ path: `${process.env['SHOT']}-con.png` });
   await page.getByTestId('connect-save').click();
-  await expect(page.getByTestId('link-status')).toHaveText('Připojeno: RP/AK1.A · RP/AK1.A.1');
+  await expect(page.getByTestId('link-status')).toHaveText('Připojeno: RP/AK1.A+B+D · RP/AK1.A.1');
   await page.getByTestId('connect-popover').getByRole('button', { name: 'Zrušit' }).click();
 
   await page.getByTestId('led-watts').fill('14,4');
@@ -107,5 +117,32 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(page.getByTestId('dc-bars')).toContainText('volných 78 W');
   await page.getByTestId('view-panel').click();
   await expect(page.getByTestId('dc-bars')).toContainText('72 / 150 W');
+
+  // jistič zdroje, zdroj sběrnice a zapojení v čelním pohledu
+  await page.getByTestId('view-plan').click();
+  await selectMode(page);
+  await clickMm(page, 3200, 50);
+  await page.getByTestId('panel-add-breaker').click();
+  await page.getByTestId('panel-add-knxPsu').click();
+  await page.getByTestId('view-panel').click();
+  await page.getByRole('button', { name: 'Rozložit automaticky' }).click();
+  const device = (label: string) =>
+    page.locator(`[data-testid="panel-front-device"][data-label="${label}"]`);
+  await device('GD01').click();
+  await page.getByTestId('pd-fed-from').selectOption({ index: 1 });
+  const led = device('AK1');
+  for (const pole of ['A', 'B', 'C', 'D', 'V+', 'GND'])
+    await expect(led.locator(`[data-testid="pf-port"][data-pole="${pole}"]`)).toHaveCount(1);
+  await expect(led.getByTestId('pf-knx')).toHaveCount(1);
+  await expect(page.locator('[data-testid="panel-wire"][data-kind="dc"] path')).toHaveCount(2);
+  await expect(page.locator('[data-testid="panel-wire"][data-kind="supply"]')).toHaveCount(1);
+  await expect(page.getByTestId('panel-knx-bus')).toHaveCount(1);
+  await page
+    .getByTestId('panel-front')
+    .locator('.pf-box')
+    .click({ position: { x: 4, y: 4 } });
+  if (shot) await page.getByTestId('panel-front').screenshot({ path: `${shot}-front.png` });
+  await led.click();
+  await expect(page.getByTestId('pd-fed-from')).toContainText('automaticky: GD01');
   if (shot) await page.screenshot({ path: `${shot}-dc2.png` });
 });

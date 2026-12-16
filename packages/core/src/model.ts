@@ -423,7 +423,14 @@ export interface CircuitLabel extends EntityBase, Provenance {
 
 /** Kam vede připojení prvku (uplink): vývod/kanál přístroje, nebo předchozí prvek obvodu. */
 export type ConnectionTarget =
-  { kind: 'panelDevice'; panelDeviceId: Id; channel: number } | { kind: 'device'; deviceId: Id };
+  | {
+      kind: 'panelDevice';
+      panelDeviceId: Id;
+      channel: number;
+      /** Kanály dalších barev LED pásku (RGB: zelená, modrá); chybí = sousední za `channel`. */
+      more?: number[];
+    }
+  | { kind: 'device'; deviceId: Id };
 
 /** Připojení prvku (nejvýš jedno na prvek). Obvod se z grafu připojení odvozuje. */
 export interface Connection extends EntityBase {

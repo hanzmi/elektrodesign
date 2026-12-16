@@ -183,11 +183,53 @@ export interface OutputUse {
 }
 
 type CategoryOf = (deviceId: Id) => CatalogItem['category'] | null;
-/** Kolik po sobě jdoucích kanálů LED aktoru prvek zabere (RGB 3, RGBW 4…). */
+/** Kolik kanálů LED aktoru prvek zabere (CCT 2, RGB 3, RGBW 4…). */
 type LedChannelsOf = (deviceId: Id) => number;
 
 export const ledChannelCount = (item: CatalogItem | null): number =>
   item?.led?.role === 'strip' ? (item.led.channels ?? 1) : 1;
+
+/** Kanály barev pásku v pořadí jeho žil; bez výběru (nebo po změně pásku) sousední. */
+export function ledSpan(to: { channel: number; more?: number[] }, n: number): number[] {
+  if (to.more && to.more.length === n - 1) return [to.channel, ...to.more];
+  return Array.from({ length: n }, (_, i) => to.channel + i);
+}
+
+/** Kanály ostatních prvků připojených na aktor. */
+function otherSpans(p: Project, deviceId: Id, panelDeviceId: Id, ledChannelsOf: LedChannelsOf) {
+  return Object.values(p.connections).flatMap((c) =>
+    c.deviceId !== deviceId && c.to.kind === 'panelDevice' && c.to.panelDeviceId === panelDeviceId
+      ? [ledSpan(c.to, ledChannelsOf(c.deviceId))]
+      : [],
+  );
+}
+
+/**
+ * Návrh kanálů pro barvy pásku: od `first` (bez něj od prvního volného) další volné kanály za ním,
+ * pak před ním. Na kanálu stejného pásku převezme jeho kanály (pásky svítí souběžně). Null =
+ * volných kanálů není dost.
+ */
+export function suggestLedSpan(
+  p: Project,
+  deviceId: Id,
+  panelDeviceId: Id,
+  ledChannelsOf: LedChannelsOf,
+  first?: number,
+): number[] | null {
+  const pd = p.panelDevices[panelDeviceId];
+  const n = ledChannelsOf(deviceId);
+  if (!pd) return null;
+  const others = otherSpans(p, deviceId, panelDeviceId, ledChannelsOf);
+  const twin = others.find((s) => s.length === n && s[0] === first);
+  if (twin) return [...twin];
+  const taken = new Set(others.flat());
+  const count = pd.channels ?? Math.max(first ?? 1, ...taken, 0) + n;
+  const free = Array.from({ length: count }, (_, i) => i + 1).filter((c) => !taken.has(c));
+  const start = first ?? free[0];
+  if (start === undefined || !free.includes(start)) return null;
+  const span = [start, ...free.filter((c) => c > start), ...free.filter((c) => c < start)];
+  return span.length >= n ? span.slice(0, n) : null;
+}
 
 /**
  * Druhý výstup dvojice univerzálního aktoru. V žaluziovém režimu tvoří jeden kanál sousední
@@ -212,8 +254,13 @@ export function outputUsage(
   const out: OutputUse[] = [];
   const ledOwner = (channel: number) => {
     if (pd.channelType !== 'ledCv') return null;
-    for (let from = channel - 1; from >= 1; from--)
-      if (direct(from).some((id) => from + ledChannelsOf(id) > channel)) return from;
+    for (const c of Object.values(p.connections))
+      if (
+        c.to.kind === 'panelDevice' &&
+        c.to.panelDeviceId === panelDeviceId &&
+        ledSpan(c.to, ledChannelsOf(c.deviceId)).indexOf(channel) > 0
+      )
+        return c.to.channel;
     return null;
   };
   for (let ch = 1; ch <= n; ch++) {
@@ -331,6 +378,8 @@ export type ConnectRefusal =
   | 'ledVoltage'
   /** pásek potřebuje víc kanálů vedle sebe, než jich na aktoru zbývá */
   | 'ledSpanMissing'
+  /** dvě barvy pásku na jednom kanálu */
+  | 'ledSpanSame'
   /** kanál potřebný pro barvy pásku patří jinému prvku */
   | 'ledSpanTaken'
   /** kontakt patří jen na binární vstup */
@@ -439,23 +488,21 @@ export function connectToPanelDeviceRule(
 export function outputPairRule(
   p: Project,
   deviceId: Id,
-  t: Terminal,
+  t: Terminal & { more?: number[] },
   categoryOf: CategoryOf,
   ledChannelsOf: LedChannelsOf = () => 1,
 ): { ok: true } | { ok: false; reason: ConnectRefusal } {
   const pd = p.panelDevices[t.panelDeviceId];
   if (pd?.kind === 'knxActuator' && pd.channelType === 'ledCv') {
     const n = ledChannelsOf(deviceId);
-    const last = t.channel + n - 1;
-    if (pd.channels !== null && last > pd.channels) return { ok: false, reason: 'ledSpanMissing' };
-    for (const c of Object.values(p.connections)) {
-      if (c.deviceId === deviceId || c.to.kind !== 'panelDevice') continue;
-      if (c.to.panelDeviceId !== pd.id) continue;
-      const m = ledChannelsOf(c.deviceId);
-      // stejné pásky na stejném kanálu svítí souběžně
-      if (c.to.channel === t.channel && m === n) continue;
-      if (c.to.channel <= last && t.channel <= c.to.channel + m - 1)
-        return { ok: false, reason: 'ledSpanTaken' };
+    const span = ledSpan(t, n);
+    if (new Set(span).size < n) return { ok: false, reason: 'ledSpanSame' };
+    if (pd.channels !== null && span.some((c) => c > pd.channels!))
+      return { ok: false, reason: 'ledSpanMissing' };
+    for (const other of otherSpans(p, deviceId, pd.id, ledChannelsOf)) {
+      // stejné pásky na stejných kanálech svítí souběžně
+      if (other.join() === span.join()) continue;
+      if (other.some((c) => span.includes(c))) return { ok: false, reason: 'ledSpanTaken' };
     }
     return { ok: true };
   }

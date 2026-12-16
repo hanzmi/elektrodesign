@@ -1,9 +1,10 @@
 import type { CatalogItem } from '@ed/catalog';
-import type { Id, PanelDevice, Phase, Project } from '@ed/core';
+import { connectionOfDevice, type Id, type PanelDevice, type Phase, type Project } from '@ed/core';
 import { pointInPolygon, resolveDevice, resolveFloorRooms } from '@ed/geometry';
 import { circuitAt } from '../wiring-commands';
-import { ledChannelCount, outputUsage, terminalLabel } from '../connections';
+import { ledChannelCount, ledSpan, outputUsage, terminalLabel } from '../connections';
 import { devicePowerW } from '../led';
+import { supplyBreaker } from './supply';
 import type { CableRow } from '../routing/table';
 
 /** Řádek tabulky obvodů (M5b R7): jeden vývod jističe / RCBO nebo kanál KNX aktoru. */
@@ -29,8 +30,8 @@ export interface CircuitRow {
   feederCables: (string | null)[];
   /** Vede kabel z `feederCables` (stejné pořadí) k motoru žaluzie? */
   feederBlinds: boolean[];
-  /** Počet barevných kanálů LED pásku na kabelu z `feederCables`; jiný prvek 1. */
-  feederLed: number[];
+  /** Kanály barev LED pásku na kabelu z `feederCables`; jiný prvek jen svůj kanál. */
+  feederLed: number[][];
   /** Součet délek silových kabelů obvodu, mm; null = žádný kabel s délkou. */
   lengthMm: number | null;
   /** Součet známých příkonů prvků z katalogu, W; null = žádný neznámý. */
@@ -102,8 +103,7 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
       (pd.kind === 'breaker' || pd.kind === 'rcbo' || pd.kind === 'knxActuator'),
   );
   for (const pd of outgoing) {
-    const supply =
-      pd.kind === 'knxActuator' && pd.supplyId ? (p.panelDevices[pd.supplyId] ?? null) : null;
+    const supply = pd.kind === 'knxActuator' ? supplyBreaker(p, pd) : null;
     const guard = supply ?? pd;
     const rcd =
       guard.kind === 'rcbo'
@@ -160,9 +160,13 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
         feederCables: use.direct.map(
           (id) => cables.find((c) => c.deviceId === id)?.cableType ?? null,
         ),
-        feederLed: use.direct.map((id) =>
-          ledChannelCount(opts.itemOf(p.devices[id]?.catalogCode ?? '')),
-        ),
+        feederLed: use.direct.map((id) => {
+          const to = connectionOfDevice(p, id)?.to;
+          return ledSpan(
+            to?.kind === 'panelDevice' ? to : use,
+            ledChannelCount(opts.itemOf(p.devices[id]?.catalogCode ?? '')),
+          );
+        }),
         feederBlinds: use.direct.map((id) => {
           const d = p.devices[id];
           return d !== undefined && opts.itemOf(d.catalogCode)?.category === 'blind';

@@ -11,6 +11,7 @@ import {
 import { labelTarget } from './circuit-labels';
 import { type CircuitRow, circuitTable } from './panel/circuits';
 import { previewPanelLayout } from './panel/commands';
+import { directSupply, isLedActuator, supplyBreaker } from './panel/supply';
 
 /**
  * Kontroly projektu jako nálezy (M5c R8). Hodnoty z norem bere jen z profilu a z přepisů projektu;
@@ -125,7 +126,7 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
     const devices = Object.values(p.panelDevices).filter((d) => d.panelId === panel.id);
     const rows = circuitTable(p, panel.id, { itemOf: opts.itemOf, voltageV: null, cables: [] });
     const supplyOf = (pd: PanelDevice): PanelDevice =>
-      pd.kind === 'knxActuator' && pd.supplyId ? (p.panelDevices[pd.supplyId] ?? pd) : pd;
+      pd.kind === 'knxActuator' ? (supplyBreaker(p, pd) ?? pd) : pd;
 
     for (const r of rows) {
       if (!r.deviceIds.length) continue;
@@ -216,10 +217,10 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
           { kind: 'panelDevice', id: pd.id },
           'warning',
         );
-      if (pd.kind === 'knxActuator' && !pd.supplyId)
+      if (pd.kind === 'knxActuator' && !directSupply(p, pd))
         add(
           'PANEL.CONSISTENCY',
-          'noSupply',
+          isLedActuator(pd) ? 'noDcSupply' : 'noSupply',
           { label: pd.label },
           { kind: 'panelDevice', id: pd.id },
           'warning',
