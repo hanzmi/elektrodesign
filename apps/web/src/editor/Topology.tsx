@@ -23,13 +23,15 @@ import { deviceCaption } from './ConnectPopover';
 export function Topology() {
   const { t } = useTranslation();
   const { project: p } = useProjectStore();
+  const { byCode } = useCatalog();
   const panels = Object.values(p.panels).sort((a, b) =>
     a.label.localeCompare(b.label, 'cs', { numeric: true }),
   );
   const roots = panels.filter((x) => !x.fedFrom || !p.panels[x.fedFrom]);
+  const itemOfDevice = (id: Id) => byCode.get(p.devices[id]?.catalogCode ?? '') ?? null;
   const loose = Object.values(p.devices).filter((d) => {
     if (panels.some((x) => x.deviceId === d.id)) return false;
-    return linkStatus(p, d.id) !== 'connected';
+    return linkStatus(p, d.id, itemOfDevice) !== 'connected';
   });
   return (
     <div className="topology" data-testid="topology">

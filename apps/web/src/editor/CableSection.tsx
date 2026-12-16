@@ -19,7 +19,7 @@ export function CableSection(props: { deviceId: Id }) {
   const cables = useCables();
   return (
     <>
-      {(['power', 'bus'] as const).map((kind) => {
+      {(['power', 'bus', 'signal'] as const).map((kind) => {
         const c = cables.byKey.get(cableKey(props.deviceId, kind));
         return c ? <CableBox key={kind} deviceId={props.deviceId} kind={kind} /> : null;
       })}
@@ -37,7 +37,15 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
   const locked = entity?.locked ?? false;
   return (
     <fieldset className="cable-box" data-testid={`cable-${props.kind}`}>
-      <legend>{t(props.kind === 'bus' ? 'cable.titleBus' : 'cable.title')}</legend>
+      <legend>
+        {t(
+          props.kind === 'bus'
+            ? 'cable.titleBus'
+            : props.kind === 'signal'
+              ? 'cable.titleSignal'
+              : 'cable.title',
+        )}
+      </legend>
       <TextField
         label={t('cable.type')}
         value={entity?.cableType ?? ''}

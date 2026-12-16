@@ -767,6 +767,7 @@ export const projectSchema = z
       const pd = p.panelDevices[pdId];
       if (!pd) return false;
       if (pd.kind === 'knxActuator') return pd.channels === null || ch <= pd.channels;
+      if (pd.kind === 'knxBinaryInput') return pd.channels !== null && ch <= pd.channels;
       return pd.kind !== 'rcd' && ch === 1;
     };
     const connected = new Set<string>();

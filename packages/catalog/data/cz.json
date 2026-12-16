@@ -2203,7 +2203,13 @@
       "boxType": null,
       "electrical": null,
       "knx": null,
-      "ports": [],
+      "ports": [
+        {
+          "type": "signal",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
       "defaultCable": null,
       "datasheetUrl": null
     },

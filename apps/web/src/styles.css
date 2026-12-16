@@ -2514,6 +2514,10 @@ button.linklike.ctl {
   stroke-width: 1;
   pointer-events: none;
 }
+.pf-port.used {
+  fill: #4e5ba6;
+  stroke: #4e5ba6;
+}
 .pf-port.n {
   stroke: #2563eb;
 }

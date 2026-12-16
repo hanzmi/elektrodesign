@@ -287,7 +287,7 @@ export function Editor(props: {
   const legend = useMemo(() => {
     const layer = settings.linkLayer;
     const shown = cables.list.filter((c) =>
-      c.kind === 'power'
+      c.kind === 'power' || c.kind === 'signal'
         ? layer === 'power' || layer === 'all'
         : layer === 'knx' || layer === 'all',
     );

@@ -1057,6 +1057,7 @@
     "panelHint": "Přístroje a vývody upravíš v panelu vlastností vpravo.",
     "status": {
       "connected": "Připojeno: {{target}} · {{order}}",
+      "input": "Připojeno na vstup: {{device}}",
       "open": "Řetěz nekončí v rozvaděči",
       "none": "Nepřipojeno"
     },
@@ -1067,6 +1068,10 @@
     "panelDevice": "Přístroj",
     "choose": "— vyber —",
     "channel": "Vývod / kanál",
+    "input": "Vstup",
+    "noInputs": "V rozvaděči není KNX binární vstup. Přidejte ho v kartě Rozvaděč.",
+    "noInputCount": "Binární vstup nemá zadaný počet vstupů. Doplňte ho ve vlastnostech přístroje.",
+    "contactBehind": "Vyberte KNX tlačítkové rozhraní v krabici nebo jiný kontakt na stejném vstupu.",
     "refusal": {
       "notPowered": "prvek nemá silové připojení",
       "noOutput": "přístroj nemá vývod pro prvek",
@@ -1074,6 +1079,8 @@
       "pairMissing": "žaluzie potřebuje dva výstupy, druhý z dvojice tu chybí",
       "pairTaken": "obsazeno – žaluzie potřebuje oba výstupy dvojice",
       "targetNotPowered": "cíl nemá silové připojení",
+      "inputOnly": "Kontakt se připojuje jen na KNX binární vstup, tlačítkové rozhraní nebo za jiný kontakt.",
+      "inputsFull": "Všechny vstupy modulu jsou obsazené.",
       "cycle": "vznikla by smyčka",
       "notStaircase": "Svorky vedou jen mezi spínači řazení 6 a 7.",
       "travellerFull": "Svorky jednoho ze spínačů už jsou obsazené.",
@@ -1108,7 +1115,7 @@
     "afterNone": "Zatím za žádným prvkem.",
     "pick": "Vybrat předchozí prvek v půdorysu",
     "picking": "Klepni na prvek v půdorysu…",
-    "notPowered": "Prvek nemá silové připojení (sběrnice KNX až v M3b).",
+    "notPowered": "Prvek nemá silové připojení ani kontakt pro vstup. Sběrnice KNX se zapojuje v pohledu KNX.",
     "controls": "Ovládá",
     "none": "nic",
     "controlledBy": "Ovládáno z",
@@ -1696,6 +1703,7 @@
     "toRoutes": "Vést po trasách",
     "title": "Kabel",
     "titleBus": "Sběrnice KNX",
+    "titleSignal": "Signální kabel kontaktu",
     "type": "Typ kabelu",
     "typeDefault": "podle katalogu ({{type}})",
     "length": "Délka {{m}} m",
@@ -1761,7 +1769,10 @@
     "locked": "zamčený",
     "kind": {
       "power": "silový",
-      "bus": "KNX"
+      "bus": "KNX",
+      "signal": "signální",
+      "data": "datový",
+      "coax": "koaxiální"
     },
     "kindCol": "Druh"
   },

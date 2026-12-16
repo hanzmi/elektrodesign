@@ -4,6 +4,7 @@ import {
   type LinkStatus,
   type RoutedCable,
   circuitDevices,
+  isContact,
   isPowered,
   isWiredToController,
   linkStatus,
@@ -22,6 +23,8 @@ const CONTROL = '#0e9384';
 const HIGHLIGHT = '#175cd3';
 /** Sběrnicový kabel KNX vedený po trasách (M4). */
 const BUS = '#099250';
+/** Vodiče bezpotenciálových kontaktů na binární vstup. */
+const SIGNAL = '#4e5ba6';
 /** Navržená (ještě nepřijatá) čára z návrhu zapojení (M3b). */
 const PREVIEW = '#7a5af8';
 const STATUS: Record<LinkStatus, string> = {
@@ -140,7 +143,9 @@ export function LinkLayer(props: {
       if (!a || !b) continue;
       const isHot = hot.has(c.deviceId);
       const isNew = props.preview?.devices.has(c.deviceId) ?? false;
-      const cable = props.cables?.get(`${c.deviceId}#power#0`);
+      const kind = isContact(byId.get(c.deviceId)?.item ?? null) ? 'signal' : 'power';
+      const base = kind === 'signal' ? SIGNAL : POWER;
+      const cable = props.cables?.get(`${c.deviceId}#${kind}#0`);
       const runs = isNew ? null : cablePoints(cable);
       if (runs) {
         runs.forEach((pts, i) =>
@@ -148,12 +153,12 @@ export function LinkLayer(props: {
             <Line
               key={`${c.id}-${i}`}
               points={pts}
-              stroke={isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? POWER)}
+              stroke={isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? base)}
               strokeWidth={isHot ? w * 1.8 : w}
               {...(cable?.status === 'free' ? { dash: [w * 2, w * 2] } : {})}
               opacity={dim && !isHot ? 0.3 : 0.9}
               lineJoin="round"
-              {...pick(c.deviceId, 'power')}
+              {...pick(c.deviceId, kind)}
               data-testid="cable-line"
             />,
           ),
@@ -173,12 +178,12 @@ export function LinkLayer(props: {
             key={i === 0 ? c.id : `${c.id}-${i}`}
             points={[q.x, q.y, s.x, s.y]}
             stroke={
-              isNew ? PREVIEW : isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? POWER)
+              isNew ? PREVIEW : isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? base)
             }
             strokeWidth={isHot || isNew ? w * 1.8 : w}
             {...(isNew ? { dash: [w * 3, w * 2] } : {})}
             opacity={dim && !isHot ? 0.3 : 0.9}
-            {...(isNew ? { listening: false } : pick(c.deviceId, 'power'))}
+            {...(isNew ? { listening: false } : pick(c.deviceId, kind))}
             data-testid={isNew ? 'link-line-preview' : 'link-line'}
           />,
         ),
@@ -306,8 +311,9 @@ export function LinkLayer(props: {
       {handles}
       {showPower &&
         views.map((v) => {
-          if (!isPowered(v.item)) return null;
-          const st = linkStatus(p, v.device.id);
+          // kontakt bez připojení není chyba (může patřit do EZS), značku má až připojený
+          const st = linkStatus(p, v.device.id, (id) => byId.get(id)?.item ?? null);
+          if (!isPowered(v.item) && !(isContact(v.item) && st !== 'none')) return null;
           const c = statusPoint(v);
           const label = props.labels.get(v.device.id);
           const rows = labelRows(v, px);

@@ -3,7 +3,7 @@ import { DeviceGroup } from './DeviceGroup';
 import { SocketRow } from './SocketRow';
 import { framePitchMm } from '@ed/catalog';
 import { INSTALL_MODES, type Id, type InstallMode } from '@ed/core';
-import { isPowered, setDeviceInstallMode } from '@ed/electrical';
+import { isContact, isPowered, setDeviceInstallMode } from '@ed/electrical';
 import {
   createAssembly,
   removeDevice,
@@ -79,7 +79,7 @@ export function DeviceProperties(props: { id: Id }) {
           ? [item.name, item.series ?? item.manufacturer].filter(Boolean).join(' · ')
           : t('device.unknownItem', { code: d.catalogCode })}
       </p>
-      {isPowered(item ?? null) && (
+      {(isPowered(item ?? null) || isContact(item ?? null)) && (
         <LinkStatus deviceId={d.id} labels={labels} testId="link-status" />
       )}
       {item?.category !== 'panel' && (

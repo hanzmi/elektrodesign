@@ -13,7 +13,7 @@ import {
   setControlLinkOutput,
   wouldCreateCycle,
 } from './connection-commands';
-import { type ConnectRefusal, connectToDeviceRule, isPowered } from './connections';
+import { type ConnectRefusal, connectToDeviceRule, isInputModule, isPowered } from './connections';
 
 /**
  * Svorky klasických spínačů podle řazení (SPEC Modul 3: „vodiče podle řazení“):
@@ -165,6 +165,12 @@ export function planConnectBehind(
   const dst = itemOf(p.devices[targetId]!.catalogCode);
   const rule = connectToDeviceRule(src, dst);
   if (!rule.ok) return rule;
+  if (dst && isInputModule(dst)) {
+    const used = Object.values(p.connections).filter(
+      (c) => c.to.kind === 'device' && c.to.deviceId === targetId && c.deviceId !== deviceId,
+    ).length;
+    if (used >= dst.knx!.channels!) return { ok: false, reason: 'inputsFull' };
+  }
   const commands: Command[] = [
     connectDevice({ deviceId, to: { kind: 'device', deviceId: targetId } }),
   ];

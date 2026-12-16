@@ -10,7 +10,7 @@ import {
   type Project,
   connectionOfDevice,
 } from '@ed/core';
-import { outputCount } from './connection-commands';
+import { terminalCount } from './connection-commands';
 
 /**
  * Graf připojení (M3a): z každého prvku vede nejvýš jedno připojení k předchozímu prvku nebo
@@ -54,9 +54,16 @@ export function traceToPanel(p: Project, deviceId: Id): Trace {
   return { path, terminal: null, cycle: false };
 }
 
-export function linkStatus(p: Project, deviceId: Id): LinkStatus {
+export function linkStatus(
+  p: Project,
+  deviceId: Id,
+  /** Položka prvku z katalogu; bez ní se řetěz kontaktů na modul v krabici bere jako otevřený. */
+  itemOfDevice: (id: Id) => CatalogItem | null = () => null,
+): LinkStatus {
   if (!connectionOfDevice(p, deviceId)) return 'none';
-  return traceToPanel(p, deviceId).terminal ? 'connected' : 'open';
+  const { path, terminal } = traceToPanel(p, deviceId);
+  // kontakt končí na KNX vstupu v krabici, do rozvaděče odtud vede sběrnice
+  return terminal || isInputModule(itemOfDevice(path.at(-1)!)) ? 'connected' : 'open';
 }
 
 /** Klíč uzlu grafu: prvek, nebo vývod přístroje. */
@@ -105,12 +112,13 @@ export function channelName(channel: number): string {
   return s;
 }
 
-/** Označení vývodu: `RP/FA20`, u aktoru `RP/AK1.A`. */
+/** Označení vývodu: `RP/FA20`, u aktoru `RP/AK1.A`, u binárního vstupu `RP/BI1.3`. */
 export function terminalLabel(p: Project, t: Terminal): string {
   const pd = p.panelDevices[t.panelDeviceId];
   if (!pd) return '?';
   const panel = p.panels[pd.panelId];
   const base = `${panel?.label || '?'}/${pd.label || '?'}`;
+  if (pd.kind === 'knxBinaryInput') return `${base}.${t.channel}`;
   return pd.kind === 'knxActuator' ? `${base}.${channelName(t.channel)}` : base;
 }
 
@@ -126,7 +134,7 @@ export function circuitLabels(
   const labels = new Map<Id, string>();
   const index = childrenIndex(p);
   for (const pd of Object.values(p.panelDevices)) {
-    const n = outputCount(pd) || 0;
+    const n = terminalCount(pd);
     const channels = new Set<number>();
     for (let ch = 1; ch <= n; ch++) channels.add(ch);
     // aktor bez zadaného počtu kanálů: použité kanály
@@ -190,7 +198,7 @@ export function outputUsage(
   const pd = p.panelDevices[panelDeviceId];
   if (!pd) return [];
   const index = childrenIndex(p);
-  const n = outputCount(pd);
+  const n = terminalCount(pd);
   const direct = (channel: number) => index.get(terminalKey({ panelDeviceId, channel })) ?? [];
   const blindAt = (channel: number) => direct(channel).some((id) => categoryOf(id) === 'blind');
   const out: OutputUse[] = [];
@@ -295,6 +303,10 @@ export type ConnectRefusal =
   | 'pairTaken'
   /** cílový prvek nemá silové připojení */
   | 'targetNotPowered'
+  /** kontakt patří jen na binární vstup */
+  | 'inputOnly'
+  /** všechny vstupy modulu v krabici jsou obsazené */
+  | 'inputsFull'
   /** cyklus */
   | 'cycle';
 
@@ -302,6 +314,17 @@ export type ConnectRefusal =
 export function isPowered(item: CatalogItem | null): boolean {
   if (!item || item.category === 'panel') return false;
   return item.ports.some((port) => port.type === 'power');
+}
+
+/** Bezpotenciálový kontakt (okenní kontakt, tlačítko zvonku): vede na vstup, ne na silový obvod. */
+export function isContact(item: CatalogItem | null): boolean {
+  if (!item || isPowered(item)) return false;
+  return item.category === 'ezsContact' || item.ports.some((port) => port.type === 'signal');
+}
+
+/** KNX modul do krabice se vstupy pro kontakty (tlačítkové rozhraní). */
+export function isInputModule(item: CatalogItem | null): boolean {
+  return item?.category === 'knxModule' && !isPowered(item) && (item.knx?.channels ?? 0) > 0;
 }
 
 /** Kanály s relé, které jen spínají silový obvod. */
@@ -353,6 +376,8 @@ export function connectToPanelDeviceRule(
   item: CatalogItem | null,
   pd: Pick<PanelDevice, 'kind' | 'channelType'>,
 ): { ok: true } | { ok: false; reason: ConnectRefusal } {
+  if (isContact(item))
+    return pd.kind === 'knxBinaryInput' ? { ok: true } : { ok: false, reason: 'inputOnly' };
   if (!isPowered(item)) return { ok: false, reason: 'notPowered' };
   if (NO_OUTPUT_KINDS.includes(pd.kind)) return { ok: false, reason: 'noOutput' };
   if (pd.kind === 'knxActuator') {
@@ -401,6 +426,11 @@ export function connectToDeviceRule(
   item: CatalogItem | null,
   target: CatalogItem | null,
 ): { ok: true } | { ok: false; reason: ConnectRefusal } {
+  // kontakty lze řadit za sebe; řetěz končí na vstupu
+  if (isContact(item))
+    return isContact(target) || isInputModule(target)
+      ? { ok: true }
+      : { ok: false, reason: 'inputOnly' };
   if (!isPowered(item)) return { ok: false, reason: 'notPowered' };
   if (!isPowered(target)) return { ok: false, reason: 'targetNotPowered' };
   return { ok: true };

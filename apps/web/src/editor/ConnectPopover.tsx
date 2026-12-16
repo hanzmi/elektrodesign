@@ -14,6 +14,7 @@ import {
   connectDevice,
   connectToPanelDeviceRule,
   disconnectDevice,
+  isContact,
   isPowered,
   linkStatus,
   outputPairRule,
@@ -81,8 +82,8 @@ export function LinkStatus(props: { deviceId: Id; labels: Map<Id, string>; testI
   const { byCode } = useCatalog();
   const id = props.deviceId;
   const conn = connectionOfDevice(p, id);
-  const status = linkStatus(p, id);
-  const { terminal } = traceToPanel(p, id);
+  const status = linkStatus(p, id, (x) => byCode.get(p.devices[x]?.catalogCode ?? '') ?? null);
+  const { terminal, path } = traceToPanel(p, id);
   return (
     <>
       <p className={`link-status ${status}`} data-testid={props.testId}>
@@ -91,7 +92,11 @@ export function LinkStatus(props: { deviceId: Id; labels: Map<Id, string>; testI
               target: terminalLabel(p, terminal),
               order: props.labels.get(id) ?? '',
             })
-          : t(`link.status.${status}`)}
+          : status === 'connected'
+            ? t('link.status.input', {
+                device: deviceCaption(p, path.at(-1)!, byCode, props.labels),
+              })
+            : t(`link.status.${status}`)}
       </p>
       {conn && isAssemblyBridge(p, conn) && (
         <p className="hint" data-testid={`${props.testId}-bridged`}>
@@ -165,7 +170,9 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
     );
   }
 
-  const powered = isPowered(item);
+  const contact = isContact(item);
+  // kontakt se připojuje stejným oknem, jen na vstupy místo vývodů
+  const connectable = isPowered(item) || contact;
   const controller = isController(item);
   const wiring = switchWiring(item);
   const terminals = switchTerminals(p, item, d.id);
@@ -173,7 +180,10 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
   const trace = traceToPanel(p, d.id);
   const panels = sortByLabel(Object.values(p.panels));
   const panelDevices = sortByLabel(
-    Object.values(p.panelDevices).filter((x) => x.panelId === form.panelId && x.kind !== 'rcd'),
+    Object.values(p.panelDevices).filter(
+      (x) =>
+        x.panelId === form.panelId && x.kind !== 'rcd' && (!contact || x.kind === 'knxBinaryInput'),
+    ),
   );
   const chosen = form.panelDeviceId ? p.panelDevices[form.panelDeviceId] : undefined;
   const categoryOf = categoryIn(p, byCode);
@@ -222,7 +232,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
         </button>
       </header>
 
-      {powered && (
+      {connectable && (
         <>
           <LinkStatus deviceId={d.id} labels={props.labels} testId="connect-status" />
           <div className="segmented" role="tablist">
@@ -273,13 +283,15 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                 <select
                   data-testid="connect-device"
                   value={form.panelDeviceId ?? ''}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      panelDeviceId: (e.target.value || null) as Id | null,
-                      channel: 1,
-                    })
-                  }
+                  onChange={(e) => {
+                    const id = (e.target.value || null) as Id | null;
+                    // kontakt rovnou na první volný vstup
+                    const free =
+                      contact && id
+                        ? outputUsage(p, id).find((u) => u.direct.length === 0)
+                        : undefined;
+                    setForm({ ...form, panelDeviceId: id, channel: free?.channel ?? 1 });
+                  }}
                 >
                   <option value="">{t('link.choose')}</option>
                   {panelDevices.map((x) => {
@@ -294,9 +306,14 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   })}
                 </select>
               </label>
+              {contact && panelDevices.length === 0 && (
+                <p className="hint" data-testid="connect-no-inputs">
+                  {t('link.noInputs')}
+                </p>
+              )}
               {chosen && usage.length > 1 && (
                 <label>
-                  {t('link.channel')}
+                  {t(contact ? 'link.input' : 'link.channel')}
                   <select
                     data-testid="connect-channel"
                     value={form.channel}
@@ -323,7 +340,9 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   {t(`link.refusal.${chosenRule.reason}`)}
                 </p>
               )}
-              {chosen && usage.length === 0 && <p className="hint">{t('link.noChannels')}</p>}
+              {chosen && usage.length === 0 && (
+                <p className="hint">{t(contact ? 'link.noInputCount' : 'link.noChannels')}</p>
+              )}
             </>
           )}
 
@@ -343,11 +362,12 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
               >
                 {pick?.mode === 'connect' ? t('link.picking') : t('link.pick')}
               </button>
+              {contact && <p className="hint">{t('link.contactBehind')}</p>}
             </>
           )}
         </>
       )}
-      {!powered && !controller && <p className="hint">{t('link.notPowered')}</p>}
+      {!connectable && !controller && <p className="hint">{t('link.notPowered')}</p>}
 
       {terminals.length > 0 && (
         <div className="link-controls" data-testid="switch-terminals">
@@ -477,7 +497,7 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
       )}
 
       <footer>
-        {powered && conn && (
+        {connectable && conn && (
           <button
             data-testid="connect-disconnect"
             onClick={() => dispatch(disconnectDevice({ deviceId: d.id }))}
@@ -487,11 +507,13 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
         )}
         <span className="spacer" />
         <button onClick={close}>{t('link.cancel')}</button>
-        {powered && form.mode === 'panel' && (
+        {connectable && form.mode === 'panel' && (
           <button
             className="primary"
             data-testid="connect-save"
-            disabled={!form.panelDeviceId || chosenRule?.ok === false}
+            disabled={
+              !form.panelDeviceId || chosenRule?.ok === false || (contact && usage.length === 0)
+            }
             onClick={save}
           >
             {t('link.save')}

@@ -54,6 +54,15 @@ export function outputCount(pd: Pick<PanelDevice, 'kind' | 'channels'>): number 
   return 1;
 }
 
+/** Počet vstupů přístroje pro bezpotenciálové kontakty (binární vstup), jinak 0. */
+export function inputCount(pd: Pick<PanelDevice, 'kind' | 'channels'>): number {
+  return pd.kind === 'knxBinaryInput' ? (pd.channels ?? 0) : 0;
+}
+
+/** Počet svorek, na které jde připojit prvek z půdorysu: vývody, kanály, nebo vstupy. */
+export const terminalCount = (pd: Pick<PanelDevice, 'kind' | 'channels'>): number =>
+  outputCount(pd) + inputCount(pd);
+
 /** Nadřazený bod připojení prvku (nebo null). */
 function upstreamDevice(p: Project | D, deviceId: Id): Id | null {
   const c = connectionOfDevice(p, deviceId);
@@ -80,7 +89,10 @@ function checkTarget(d: D, deviceId: Id, to: ConnectionTarget | ControlTarget): 
     return;
   }
   const pd = panelDeviceOf(d, to.panelDeviceId);
-  const n = outputCount(pd);
+  // na vstup vede kontakt; ovládat vstup nejde
+  const n = to.kind === 'channel' ? outputCount(pd) : terminalCount(pd);
+  if (to.kind === 'panelDevice' && pd.kind === 'knxBinaryInput' && pd.channels === null)
+    throw new CommandError(`Binární vstup ${pd.label} nemá zadaný počet vstupů.`);
   if (n === 0 && pd.kind === 'rcd')
     throw new CommandError('Chránič nemá vývod – připoj prvek k jističi pod ním.');
   if (
@@ -243,6 +255,8 @@ export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields)
     if (used.some((c) => c > f.channels!))
       throw new CommandError(`Kanál ${Math.max(...used)} je obsazený – nelze snížit počet kanálů.`);
   }
+  if (f.channels === null && pd.kind === 'knxBinaryInput' && usedChannels(d, pd.id).length > 0)
+    throw new CommandError('Na vstupech jsou připojené kontakty – počet vstupů nelze smazat.');
   for (const [k, v] of Object.entries(f))
     if (v !== undefined) (pd as Record<string, unknown>)[k] = v;
   if (f.label !== undefined) pd.label = f.label.trim();
@@ -347,9 +361,10 @@ export const replacePanelDevice = defineCommand<
   if (ctx.actor === 'user') pd.origin = 'manual';
   const next = { kind, channels: fields.channels !== undefined ? fields.channels : pd.channels };
   const used = usedChannels(d, id);
-  // binární vstup nic nespíná – spotřebiče z aktoru na něm zůstat nesmí
-  const n = kind === 'knxActuator' && next.channels === null ? Infinity : outputCount(next);
-  if (used.some((c) => c > n))
+  // binární vstup nic nespíná – spotřebiče z aktoru na něm zůstat nesmí, ani kontakty na vývodu
+  const swapsRole = (kind === 'knxBinaryInput') !== (pd.kind === 'knxBinaryInput');
+  const n = kind === 'knxActuator' && next.channels === null ? Infinity : terminalCount(next);
+  if (used.some((c) => swapsRole || c > n))
     throw new CommandError('Nový přístroj nemá dost vývodů pro připojené prvky.');
   pd.kind = kind;
   if (kind !== 'knxActuator') {

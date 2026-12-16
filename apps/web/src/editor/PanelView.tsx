@@ -708,6 +708,15 @@ function Front(props: {
     const all = [{ x: w.start.x, y: pinY(w.start) }, ...mid, { x: w.end.x, y: pinY(w.end) }];
     return all.map((q, i) => `${i ? 'L' : 'M'}${q.x} ${q.y}`).join(' ');
   };
+  // obsazené vstupy binárních vstupů (vodiče kontaktů do svorek nevedou přes řadové svorky)
+  const connections = useProjectStore((s) => s.project.connections);
+  const usedInputs = new Set(
+    Object.values(connections).flatMap((c) =>
+      c.to.kind === 'panelDevice' && byId.get(c.to.panelDeviceId)?.kind === 'knxBinaryInput'
+        ? [`${c.to.panelDeviceId}#${c.to.channel}`]
+        : [],
+    ),
+  );
   const pick = (id: Id | null) => {
     setShownBar(null);
     props.onSelect(id);
@@ -990,7 +999,7 @@ function Front(props: {
                         cy={5}
                         r={3}
                         data-testid="pf-port"
-                        className="pf-port"
+                        className={`pf-port${usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
                       />
                     ))}
                   </>

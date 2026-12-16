@@ -571,7 +571,8 @@ export interface FrozenPath {
 }
 
 /** Druh kabelu: silový, sběrnice KNX, datový a koaxiální (slaboproud, v2 S2). */
-export const CABLE_KINDS = ['power', 'bus', 'data', 'coax'] as const;
+/** `signal` = vodiče bezpotenciálového kontaktu (okenní kontakt) na binární vstup. */
+export const CABLE_KINDS = ['power', 'bus', 'data', 'coax', 'signal'] as const;
 export type CableKind = (typeof CABLE_KINDS)[number];
 
 /**

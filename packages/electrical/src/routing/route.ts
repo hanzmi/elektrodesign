@@ -137,6 +137,7 @@ const caches: Record<CableKind, WeakMap<object, GraphEntry>> = {
   bus: new WeakMap(),
   data: new WeakMap(),
   coax: new WeakMap(),
+  signal: new WeakMap(),
 };
 
 /** Slaboproudý kabel (datový, koaxiální) – v2 S2. */

@@ -47,8 +47,11 @@ import {
   outputUsage,
   panelOccupancy,
   panelTree,
+  terminalLabel,
   traceToPanel,
 } from './connections';
+import { cableSpecs } from './routing/specs';
+import { planConnectBehind } from './switch-wiring';
 
 const item = (code: string): CatalogItem => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code)!;
 
@@ -77,7 +80,7 @@ function setup() {
   const rzv = place('GEN-RZV');
   const panelId = ids.next();
   run(createPanel({ id: panelId, deviceId: rzv, label: 'RP' }));
-  const pd = (label: string, kind: 'rcd' | 'breaker' | 'rcbo' | 'knxActuator', extra = {}) => {
+  const pd = (label: string, kind: PanelDeviceKind, extra = {}) => {
     const id = ids.next();
     run(addPanelDevice({ id, panelId, kind, label, ...extra }));
     return id;
@@ -415,12 +418,7 @@ describe('úklid a undo', () => {
       channelType: null,
       channels: 4,
     });
-    // na vstup se spotřebič nepřipojí; zpět na aktor rovnou s druhem kanálů
-    expect(() =>
-      s.run(
-        connectDevice({ deviceId: z, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 1 } }),
-      ),
-    ).toThrow(/nemá vývod/);
+    // zpět na aktor rovnou s druhem kanálů
     s.run(replacePanelDevice({ id: ak, kind: 'knxActuator', channelType: 'blind' }));
     expect(s.p.panelDevices[ak]).toMatchObject({ channelType: 'blind', channels: 4 });
   });
@@ -598,6 +596,87 @@ describe('žaluzie na univerzálním aktoru zabere dvojici výstupů', () => {
     expect(rule('GEN-ZAL-MOTOR', 5)).toEqual({ ok: false, reason: 'pairMissing' });
     expect(rule('GEN-ZAS-1', 5)).toEqual({ ok: true });
     expect(build(null).rule('GEN-ZAL-MOTOR', 1)).toEqual({ ok: true });
+  });
+});
+
+describe('kontakty na binárním vstupu', () => {
+  const build = (channels: number | null = 4) => {
+    const s = setup();
+    const bi = s.pd('BI1', 'knxBinaryInput', { channels });
+    const to = (channel: number) => ({ kind: 'panelDevice', panelDeviceId: bi, channel }) as const;
+    return { s, bi, to };
+  };
+
+  it('okenní kontakt se připojí na vstup a vstup je obsazený', () => {
+    const { s, bi, to } = build();
+    const k = s.place('GEN-OKNO-KONTAKT');
+    s.run(connectDevice({ deviceId: k, to: to(3) }));
+    expect(linkStatus(s.p, k)).toBe('connected');
+    expect(terminalLabel(s.p, { panelDeviceId: bi, channel: 3 })).toBe('RP/BI1.3');
+    expect(occupancy(s.p, bi)).toEqual({ used: 1, total: 4 });
+    expect(outputUsage(s.p, bi).map((u) => u.name)).toEqual(['1', '2', '3', '4']);
+    expect(circuitLabels(s.p, () => null).get(k)).toBe('RP/BI1.3.1');
+  });
+
+  it('neexistující vstup a vstup bez zadaného počtu odmítne', () => {
+    const a = build(2);
+    const k = a.s.place('GEN-OKNO-KONTAKT');
+    expect(() => a.s.run(connectDevice({ deviceId: k, to: a.to(3) }))).toThrow(/nemá vývod 3/);
+    const b = build(null);
+    const k2 = b.s.place('GEN-OKNO-KONTAKT');
+    expect(() => b.s.run(connectDevice({ deviceId: k2, to: b.to(1) }))).toThrow(/počet vstupů/);
+  });
+
+  it('obsazené vstupy nejde odebrat ani přístroj vyměnit za aktor; ovládat vstup nejde', () => {
+    const { s, bi, to } = build();
+    const k = s.place('GEN-OKNO-KONTAKT');
+    s.run(connectDevice({ deviceId: k, to: to(3) }));
+    expect(() => s.run(updatePanelDevice({ id: bi, channels: 2 }))).toThrow(/obsazený/);
+    expect(() => s.run(updatePanelDevice({ id: bi, channels: null }))).toThrow(/počet vstupů/);
+    expect(() => s.run(replacePanelDevice({ id: bi, kind: 'knxActuator' }))).toThrow(/dost vývodů/);
+    expect(() =>
+      s.run(
+        addControlLink({
+          controllerId: k,
+          target: { kind: 'channel', panelDeviceId: bi, channel: 1 },
+          function: 'switch',
+        }),
+      ),
+    ).toThrow(/nemá vývod/);
+  });
+
+  it('kontakt jde jen na vstup, spotřebič na vstup ne', () => {
+    const bi = { kind: 'knxBinaryInput' as const, channelType: null };
+    const fa = { kind: 'breaker' as const, channelType: null };
+    for (const code of ['GEN-OKNO-KONTAKT', 'GEN-EZS-MK', 'GEN-ZVONEK-TL']) {
+      expect(connectToPanelDeviceRule(item(code), bi)).toEqual({ ok: true });
+      expect(connectToPanelDeviceRule(item(code), fa)).toEqual({ ok: false, reason: 'inputOnly' });
+    }
+    expect(connectToPanelDeviceRule(item('GEN-ZAS-1'), bi).ok).toBe(false);
+    expect(connectToDeviceRule(item('GEN-OKNO-KONTAKT'), item('GEN-ZAS-1')).ok).toBe(false);
+    expect(connectToDeviceRule(item('GEN-OKNO-KONTAKT'), item('GEN-KNX-HLAV')).ok).toBe(false);
+    expect(connectToDeviceRule(item('GEN-ZAS-1'), item('GEN-KNX-BI4')).ok).toBe(false);
+  });
+
+  it('modul v krabici vezme jen tolik kontaktů, kolik má vstupů; kabel je signální', () => {
+    const s = setup();
+    const mod = s.place('GEN-KNX-BI2');
+    const ks = [1, 2, 3].map(() => s.place('GEN-OKNO-KONTAKT'));
+    for (const k of ks.slice(0, 2)) {
+      const plan = planConnectBehind(s.p, item, k, mod);
+      if (!plan.ok) throw new Error(plan.reason);
+      plan.commands.forEach((c) => s.run(c));
+    }
+    expect(planConnectBehind(s.p, item, ks[2]!, mod)).toEqual({ ok: false, reason: 'inputsFull' });
+    const itemOfDevice = (id: Id) => item(s.p.devices[id]!.catalogCode);
+    expect(linkStatus(s.p, ks[0]!, itemOfDevice)).toBe('connected');
+    // další kontakt jde zapojit za první
+    expect(planConnectBehind(s.p, item, ks[2]!, ks[0]!).ok).toBe(true);
+    const specs = cableSpecs(s.p, item);
+    expect(specs.map((c) => [c.kind, c.defaultType])).toEqual([
+      ['signal', null],
+      ['signal', null],
+    ]);
   });
 });
 

@@ -76,7 +76,7 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
   const rows = cables.map((c, index): CableRow => {
     let id: string;
     let circuit: string;
-    if (c.kind === 'power') {
+    if (c.kind === 'power' || c.kind === 'signal') {
       const t = traceToPanel(p, c.deviceId).terminal;
       circuit = t ? terminalLabel(p, t) : '–';
       id = labels.get(c.deviceId) ?? name(c.deviceId);

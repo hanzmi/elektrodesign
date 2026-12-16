@@ -489,6 +489,25 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
   });
 
+  it('kontakt na dalším vstupu binárního vstupu se uloží a načte, nad počet vstupů ne', () => {
+    const p = withLinks();
+    const fa = Object.values(p.panelDevices).find((d) => d.kind === 'breaker')!;
+    const c = Object.values(p.connections)[0]!;
+    const onInput = (channel: number): Project => ({
+      ...p,
+      controlLinks: {},
+      panelDevices: {
+        ...p.panelDevices,
+        [fa.id]: { ...fa, kind: 'knxBinaryInput', channels: 4 },
+      },
+      connections: {
+        [c.id]: { ...c, to: { kind: 'panelDevice', panelDeviceId: fa.id, channel } },
+      },
+    });
+    expect(loadEdc(saveEdc(onInput(4), { savedAt })).project).toEqual(onInput(4));
+    expect(() => loadEdc(saveEdc(onInput(5), { savedAt }))).toThrow();
+  });
+
   it.each([
     [
       'rozvaděč bez prvku',

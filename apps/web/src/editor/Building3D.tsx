@@ -526,7 +526,7 @@ function Floor({ id }: { id: Id }) {
           {list
             .filter(
               (c) =>
-                (c.kind === 'power' || c.kind === 'bus') &&
+                (c.kind === 'power' || c.kind === 'bus' || c.kind === 'signal') &&
                 (c.deviceId === active.id || c.toDeviceId === active.id),
             )
             .map((c) => (
