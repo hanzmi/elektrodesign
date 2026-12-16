@@ -1,6 +1,8 @@
 import { DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
 import {
   ACTUATOR_CHANNEL_TYPES,
+  NO_OUTPUT_KINDS,
+  type PanelDeviceKind,
   type ActuatorChannelType,
   AutomationGuardError,
   type Command,
@@ -17,6 +19,7 @@ import {
 import { placeDevice, removeDevice } from '@ed/geometry';
 import { billOfMaterials } from './bom';
 import { describe, expect, it } from 'vitest';
+import { addBusLine, setBusMember } from './wiring-commands';
 import {
   addControlLink,
   addPanelDevice,
@@ -94,6 +97,7 @@ function setup() {
       return p;
     },
     run,
+    ids,
     user,
     auto,
     rzv,
@@ -594,5 +598,33 @@ describe('žaluzie na univerzálním aktoru zabere dvojici výstupů', () => {
     expect(rule('GEN-ZAL-MOTOR', 5)).toEqual({ ok: false, reason: 'pairMissing' });
     expect(rule('GEN-ZAS-1', 5)).toEqual({ ok: true });
     expect(build(null).rule('GEN-ZAL-MOTOR', 1)).toEqual({ ok: true });
+  });
+});
+
+describe('systémové přístroje KNX a přístroje bez vývodu', () => {
+  it('IP rozhraní, binární vstup a brána jdou na sběrnici, spojka a jistič ne', () => {
+    const s = setup();
+    const lineId = s.ids.next();
+    s.run(addBusLine({ id: lineId, area: 1, line: 1, panelId: s.panelId }));
+    const put = (label: string, kind: PanelDeviceKind, index: number) => {
+      const id = s.ids.next();
+      s.run(addPanelDevice({ id, panelId: s.panelId, kind, label }));
+      return () =>
+        s.run(setBusMember({ member: { kind: 'panelDevice', panelDeviceId: id }, lineId, index }));
+    };
+    put('IP01', 'knxIp', 1)();
+    put('BI01', 'knxBinaryInput', 2)();
+    put('GW01', 'knxGateway', 3)();
+    expect(Object.values(s.p.busMembers)).toHaveLength(3);
+    expect(put('LK01', 'knxCoupler', 4)).toThrow(/KNX přístroj/);
+    expect(put('FA01', 'breaker', 5)).toThrow(/KNX přístroj/);
+  });
+
+  it('na brány, AFDD a další přístroje bez vývodu prvek připojit nejde', () => {
+    for (const kind of NO_OUTPUT_KINDS)
+      expect(connectToPanelDeviceRule(item('GEN-ZAS-1'), { kind, channelType: null })).toEqual({
+        ok: false,
+        reason: 'noOutput',
+      });
   });
 });

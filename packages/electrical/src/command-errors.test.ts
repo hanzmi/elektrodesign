@@ -199,7 +199,7 @@ describe('chybové stavy příkazů zapojení a KNX', () => {
     s.fails(setBusMember({ member: m(missing), lineId: line, index: 1 }), /neexistuje/);
     s.fails(
       setBusMember({ member: { kind: 'panelDevice', panelDeviceId: fa }, lineId: line, index: 1 }),
-      /jen KNX aktor/,
+      /jen KNX přístroj/,
     );
     s.fails(setBusMember({ member: m(dev), lineId: line, index: 256 }), /0–255/);
     s.run(setBusMember({ member: m(dev), lineId: line, index: 1 }));

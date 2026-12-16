@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -275,8 +275,48 @@ export const PANEL_DEVICE_KINDS = [
   'terminalN',
   'terminalPe',
   'terminalBlock',
+  // v24: další přístroje 230/400 V
+  'fuseSwitch',
+  'afdd',
+  'timer',
+  'voltageRelay',
+  'socketDin',
+  'transformer',
+  'dcSupply',
+  // v24: systémové přístroje KNX
+  'knxCoupler',
+  'knxUsb',
+  'knxLogic',
+  'knxGateway',
 ] as const;
 export type PanelDeviceKind = (typeof PANEL_DEVICE_KINDS)[number];
+
+/** Přístroje rozvaděče, které jsou účastníky sběrnice KNX (mají fyzickou adresu). */
+export const KNX_BUS_KINDS: readonly PanelDeviceKind[] = [
+  'knxActuator',
+  'knxBinaryInput',
+  'knxIp',
+  'knxUsb',
+  'knxLogic',
+  'knxGateway',
+];
+
+/** Přístroje, na které nejde připojit prvek z půdorysu (nemají vývod, který by aplikace vedla). */
+export const NO_OUTPUT_KINDS: readonly PanelDeviceKind[] = [
+  'rcd',
+  'knxBinaryInput',
+  'fuseSwitch',
+  'afdd',
+  'timer',
+  'voltageRelay',
+  'socketDin',
+  'transformer',
+  'dcSupply',
+  'knxCoupler',
+  'knxUsb',
+  'knxLogic',
+  'knxGateway',
+];
 
 /**
  * Druh kanálu KNX aktoru podle sortimentu výrobců: spínací (i s měřením proudu), univerzální

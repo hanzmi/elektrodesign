@@ -1,5 +1,6 @@
 import type { CatalogItem } from '@ed/catalog';
 import {
+  NO_OUTPUT_KINDS,
   type ActuatorChannelType,
   type ControlFunction,
   type Connection,
@@ -353,7 +354,7 @@ export function connectToPanelDeviceRule(
   pd: Pick<PanelDevice, 'kind' | 'channelType'>,
 ): { ok: true } | { ok: false; reason: ConnectRefusal } {
   if (!isPowered(item)) return { ok: false, reason: 'notPowered' };
-  if (pd.kind === 'rcd' || pd.kind === 'knxBinaryInput') return { ok: false, reason: 'noOutput' };
+  if (NO_OUTPUT_KINDS.includes(pd.kind)) return { ok: false, reason: 'noOutput' };
   if (pd.kind === 'knxActuator') {
     if (pd.channelType === null) return { ok: true };
     if (!suitableChannelTypes(item!).includes(pd.channelType))

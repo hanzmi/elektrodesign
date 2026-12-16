@@ -1,5 +1,6 @@
 import type { CatalogItem } from '@ed/catalog';
 import {
+  KNX_BUS_KINDS,
   type ActuatorChannelType,
   type BusMemberRef,
   type Command,
@@ -955,7 +956,7 @@ function busStage(
   const push = (panelId: Id, ref: BusMemberRef, sortKey: string) =>
     wanted.set(panelId, [...(wanted.get(panelId) ?? []), { ref, sortKey }]);
   for (const pd of Object.values(p0.panelDevices)
-    .filter((d) => d.kind === 'knxActuator')
+    .filter((d) => KNX_BUS_KINDS.includes(d.kind))
     .sort(byLabel))
     push(
       pd.panelId,

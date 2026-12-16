@@ -141,6 +141,7 @@ const CATEGORY_ALIASES: Record<string, (typeof CATALOG_CATEGORIES)[number]> = {
   žaluzie: 'blind',
   'okenní kontakt': 'windowContact',
   'senzor knx': 'knxSensor',
+  'knx modul': 'knxModule',
   rozvaděč: 'panel',
   ostatní: 'other',
   'datová zásuvka': 'dataOutlet',

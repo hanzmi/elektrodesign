@@ -1,4 +1,5 @@
 import {
+  NO_OUTPUT_KINDS,
   type ActuatorChannelType,
   type CommandContext,
   type ConnectionTarget,
@@ -46,9 +47,9 @@ function panelDeviceOf(d: D, id: Id) {
   return pd;
 }
 
-/** Počet vývodů / kanálů přístroje: chránič a binární vstup 0 (nic nenapájí), jistič a RCBO 1, aktor podle kanálů. */
+/** Počet vývodů / kanálů přístroje: přístroj bez vývodu 0 (`NO_OUTPUT_KINDS`), jistič a RCBO 1, aktor podle kanálů. */
 export function outputCount(pd: Pick<PanelDevice, 'kind' | 'channels'>): number {
-  if (pd.kind === 'rcd' || pd.kind === 'knxBinaryInput') return 0;
+  if (NO_OUTPUT_KINDS.includes(pd.kind)) return 0;
   if (pd.kind === 'knxActuator') return pd.channels ?? 0;
   return 1;
 }

@@ -14,6 +14,8 @@ export const CATALOG_CATEGORIES = [
   'blind',
   'windowContact',
   'knxSensor',
+  // KNX modul do krabice: tlačítkové rozhraní, aktor, hlavice, převodník
+  'knxModule',
   'panel',
   'other',
   // slaboproud (v2 S1)

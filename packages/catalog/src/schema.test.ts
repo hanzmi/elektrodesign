@@ -81,6 +81,35 @@ describe('C1: výchozí katalog CZ', () => {
     }
   });
 
+  it('KNX a 230/400 V: prvky, bez kterých se dům nenavrhne', () => {
+    const codes = new Set(DEFAULT_CATALOG_CZ.items.map((i) => i.code));
+    for (const c of [
+      'GEN-ZAS-2-IP44',
+      'GEN-ZAS-PODL',
+      'GEN-SP-2',
+      'GEN-SP-66',
+      'GEN-SV-NOUZ',
+      'GEN-PP-FVE',
+      'GEN-VENT',
+      'GEN-RE',
+      'GEN-KNX-RTR',
+      'GEN-KNX-PIR-ST',
+      'GEN-KNX-VODA',
+      'GEN-KNX-BI4',
+      'GEN-KNX-AK-ZAL',
+      'GEN-KNX-HLAV',
+    ])
+      expect(codes.has(c), c).toBe(true);
+    for (const i of DEFAULT_CATALOG_CZ.items.filter((x) => x.category.startsWith('knx'))) {
+      expect(
+        i.ports.some((p) => p.type === 'knx'),
+        i.code,
+      ).toBe(true);
+      // odběr ze sběrnice se liší podle výrobce, nevymýšlí se
+      expect(i.knx!.busCurrentMa, i.code).toBeNull();
+    }
+  });
+
   it('výchozí kabely podle tabulky Modulu 2', () => {
     const cable = (code: string) =>
       DEFAULT_CATALOG_CZ.items.find((i) => i.code === code)!.defaultCable;
