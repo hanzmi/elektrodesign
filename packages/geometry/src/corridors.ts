@@ -378,7 +378,7 @@ export function corridorNet(
           ? 'spur'
           : doorway || (x.t < 0 && y.t > 0 && l.kind === 'door')
             ? 'door'
-            : g > opts.wallOffsetMm + (l.kind === 'offset' ? TOL : NARROW_MM)
+            : g > opts.wallOffsetMm + (l.kind === 'door' ? NARROW_MM : TOL)
               ? 'open'
               : g < opts.wallOffsetMm - TOL
                 ? 'close'

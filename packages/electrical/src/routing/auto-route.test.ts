@@ -583,6 +583,14 @@ describe('koridory', () => {
     for (const k of ['Z1', 'Z2']) expect(cable(plan.preview, s.id(k)).status).toBe('route');
   });
 
+  it('koridor drží odstup od stěny, i když by ho zásuvka stáhla dál do místnosti', () => {
+    const s = room();
+    s.socket('Z1', [600, 50], null);
+    s.socket('Z2', [1500, 2950], null);
+    const down = segments(s.propose().preview).filter(({ a, b }) => Math.abs(a.y - b.y) > 1000);
+    expect(down.map(({ a }) => a.x)).toEqual([250]);
+  });
+
   it('úzkou chodbou vede rovně osou dveří a stropní trasa uživatele návrh neodkloní', () => {
     const s = house(
       [
