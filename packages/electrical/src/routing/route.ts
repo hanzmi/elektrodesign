@@ -760,8 +760,8 @@ export function separationEdges(p: Project, cables: readonly RoutedCable[]): Set
   return out;
 }
 /**
- * Roviny (podlaha, strop), kudy smí návrh vést kabel, podle přednosti: volba u kabelu, u prvku,
- * u prvku na druhém konci, jinak nastavení návrhu a po něm druhá rovina.
+ * Roviny (podlaha, strop), kudy smí návrh vést kabel, podle přednosti: volba u kabelu, prvek na
+ * stropě (kabel k němu podlahou nedojde), volba u prvku, u prvku na druhém konci, jinak nastavení návrhu a po něm druhá rovina.
  */
 export function routePlanes(
   p: Project,
@@ -772,12 +772,12 @@ export function routePlanes(
   );
   const a = frameFeed(p, s.deviceId);
   const b = frameFeed(p, s.toDeviceId);
-  const onCeiling = [a.id, b.id].some((id) => p.devices[id]?.mounting === 'ceiling');
+  const top = [a, b].find((x) => p.devices[x.id]?.mounting === 'ceiling');
   const own =
     entity?.entry ??
+    (top ? (top.entry ?? ('ceilingConduit' as const)) : null) ??
     a.entry ??
-    (s.toPanel ? null : b.entry) ??
-    (onCeiling ? ('ceilingConduit' as const) : null);
+    (s.toPanel ? null : b.entry);
   if (own) return [own];
   return (p.autoRoute ?? DEFAULT_AUTO_ROUTE).laying === 'ceilingConduit'
     ? ['ceilingConduit', 'floorConduit']

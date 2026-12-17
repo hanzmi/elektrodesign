@@ -1,13 +1,13 @@
 import { type Id, type PathPoint, type Project, effectiveRouteNodes } from '@ed/core';
 import { type Vec2, distance, floorWallCrossings, segmentIntersection } from '@ed/geometry';
 import { terminalLabel, traceToPanel } from '../connections';
-import { type SocketCircuit, isSocket230, socketCircuits } from './auto-route';
+import { type RoutedCircuit, isAutoRouted, routedCircuits } from './auto-route';
 import { type RoutedCable, type RoutingOptions, routeAll } from './route';
 
-/** Přehled tras a materiálu zásuvkových obvodů (čistá funkce modelu, platí i po ručních úpravách). */
+/** Přehled tras a materiálu navržených obvodů (čistá funkce modelu, platí i po ručních úpravách). */
 export interface CircuitRoute {
   label: string;
-  circuit: SocketCircuit;
+  circuit: RoutedCircuit;
   cables: RoutedCable[];
   /** Geometrická délka tras obvodu v půdorysu (společný úsek jednou), mm. */
   routeMm: number;
@@ -15,7 +15,7 @@ export interface CircuitRoute {
   cableMm: number;
   /** Z toho svislé úseky. */
   verticalMm: number;
-  /** Z toho přívody k zásuvkám: svislice a kolmá odbočka od koridoru. */
+  /** Z toho přívody k prvkům: svislice a kolmá odbočka od koridoru. */
   dropMm: number;
   reserveMm: number;
   penetrations: number;
@@ -32,7 +32,7 @@ export interface RouteSegment {
   circuits: string[];
 }
 
-/** Koridor = úsek trasy, kterým vedou kabely zásuvkových obvodů. */
+/** Koridor = úsek trasy, kterým vedou kabely navržených obvodů. */
 export interface RouteCorridor extends RouteSegment {
   edgeId: Id;
 }
@@ -146,7 +146,7 @@ export function circuitRoutes(
   };
 
   const types = new Map<string, { cableType: string | null; lengthMm: number }>();
-  const circuits = socketCircuits(p, opts).circuits.map((circuit): CircuitRoute => {
+  const circuits = routedCircuits(p, opts).circuits.map((circuit): CircuitRoute => {
     const own = cables.filter((x) => x.kind === 'power' && circuit.devices.has(x.deviceId));
     const row: CircuitRoute = {
       label: circuit.label,
@@ -174,9 +174,9 @@ export function circuitRoutes(
       row.cableMm += x.lengthMm;
       row.reserveMm += x.reserveMm;
       row.verticalMm += verticalMm(p, x.points);
-      if (isSocket230(p, opts, x.deviceId)) row.dropMm += dropMm(x.points);
-      // u průběžného obvodu je zásuvka i na druhém konci
-      if (!x.toPanel && isSocket230(p, opts, x.toDeviceId))
+      if (isAutoRouted(p, opts, x.deviceId)) row.dropMm += dropMm(x.points);
+      // u průběžného obvodu je prvek i na druhém konci
+      if (!x.toPanel && isAutoRouted(p, opts, x.toDeviceId))
         row.dropMm += dropMm([...x.points].reverse());
       const t = types.get(x.cableType ?? '') ?? { cableType: x.cableType, lengthMm: 0 };
       t.lengthMm += x.lengthMm;
@@ -304,7 +304,7 @@ function segmentsOf(circuits: readonly CircuitRoute[]): RouteSegment[] {
   }));
 }
 
-/** Křížení zásuvkových obvodů mezi sebou a s ostatními kabely v téže rovině. */
+/** Křížení navržených obvodů mezi sebou a s ostatními kabely v téže rovině. */
 function crossingsOf(
   p: Project,
   circuits: readonly CircuitRoute[],

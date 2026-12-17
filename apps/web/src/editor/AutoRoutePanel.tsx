@@ -8,7 +8,7 @@ import {
   type SocketTopology,
 } from '@ed/core';
 import {
-  isSocket230,
+  isAutoRouted,
   autoRouteSettings,
   proposeRoutes,
   setAutoRoute,
@@ -22,7 +22,7 @@ import { NumberField, OptionalNumberField, SelectField } from './fields';
 import { metres, useCircuitRoutes, useRoutingOptions } from './routing';
 
 /**
- * Automatický návrh kabelových tras zásuvkových obvodů: nastavení, návrh s náhledem ve výkresu,
+ * Automatický návrh kabelových tras zásuvek, svítidel a vypínačů: nastavení, návrh s náhledem ve výkresu,
  * materiál po obvodech. Bez rozpracovaného návrhu ukazuje současné trasy, takže se čísla mění
  * i při ručním posunu uzlů.
  */
@@ -55,7 +55,7 @@ export function AutoRoutePanel() {
   };
   if (!shown) return null;
   const { routes, colors } = shown;
-  const hasSockets = (Object.keys(p.devices) as Id[]).some((id) => isSocket230(p, opts, id));
+  const hasOutlets = (Object.keys(p.devices) as Id[]).some((id) => isAutoRouted(p, opts, id));
   const toggle = (key: string) =>
     setHiddenCircuits(
       hiddenCircuits.includes(key)
@@ -83,6 +83,7 @@ export function AutoRoutePanel() {
         options={AUTO_ROUTE_LAYINGS.map((m) => [m, t(`autoRoute.laying.${m}`)])}
         onChange={(v) => dispatch(setAutoRoute({ laying: v as AutoRouteLaying }))}
       />
+      <p className="hint">{t('autoRoute.laying.hint')}</p>
       {set.laying === 'ceilingConduit' && (
         <p className="hint">{t('autoRoute.laying.ceilingHint')}</p>
       )}
@@ -90,13 +91,13 @@ export function AutoRoutePanel() {
         <button
           className="primary"
           data-testid="auto-route-propose"
-          disabled={!hasSockets}
+          disabled={!hasOutlets}
           onClick={() => setWanted(true)}
         >
           {t('autoRoute.propose')}
         </button>
       )}
-      {!hasSockets && <p className="hint">{t('autoRoute.noSockets')}</p>}
+      {!hasOutlets && <p className="hint">{t('autoRoute.noSockets')}</p>}
 
       <details>
         <summary data-testid="auto-route-settings">{t('autoRoute.settings')}</summary>
@@ -170,7 +171,10 @@ export function AutoRoutePanel() {
             <ul className="proposal-warnings" data-testid="auto-route-warnings">
               {plan.warnings.map((w, i) => (
                 <li key={i} data-code={w.code}>
-                  {t(`autoRoute.warning.${w.code}`, w.params)}
+                  {t([`autoRoute.warning.${w.code}`, `proposal.warning.${w.code}`], {
+                    ...w.params,
+                    kind: w.params['kind'] ? t(`proposal.kind.${w.params['kind']}`) : undefined,
+                  })}
                 </li>
               ))}
             </ul>
@@ -264,7 +268,7 @@ export function AutoRoutePanel() {
                 <li key={c.circuit.key}>
                   {t('autoRoute.circuitDetail', {
                     label: c.label,
-                    sockets: c.circuit.sockets.length,
+                    outlets: c.circuit.outlets.length,
                     drop: metres(c.dropMm),
                     vertical: metres(c.verticalMm),
                     reserve: metres(c.reserveMm),

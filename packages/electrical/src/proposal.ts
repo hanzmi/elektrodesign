@@ -987,6 +987,15 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   }
 
   if (opts.only) {
+    // vazby jen přibudou: nově připojené svítidlo ovládá spínač, za kterým je
+    for (const l of desiredLinks) {
+      const exists = Object.values(state.controlLinks).some(
+        (x) => x.controllerId === l.controllerId && sameTarget(x.target, l.target),
+      );
+      if (exists) continue;
+      run(addControlLink(l));
+      changes.push({ kind: 'addControlLink', ...l });
+    }
     phaseStage(state, infos, opts, run, changes, warn);
     return { commands, changes, warnings, preview: state };
   }

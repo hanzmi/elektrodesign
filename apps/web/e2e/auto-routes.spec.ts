@@ -126,7 +126,7 @@ test.describe('automatický návrh kabelových tras', () => {
     await openPanel(page);
     await page.getByTestId('auto-route-propose').click();
     await expect(page.getByTestId('auto-route-connected')).toContainText(
-      'Nově připojené zásuvky: 3. Do rozvaděče přibude: FA',
+      'Nově připojené prvky: 3. Do rozvaděče přibude: FA',
     );
     await expect(page.getByTestId('auto-route-circuit')).toHaveCount(1);
     if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-c.png` });
@@ -158,10 +158,30 @@ test.describe('automatický návrh kabelových tras', () => {
     await expect(page.getByTestId('auto-route-corridors')).toContainText('Koridory: 1');
   });
 
-  test('bez zásuvek návrh nejde spustit', async ({ page }) => {
+  test('svítidlo a vypínač: jedno tlačítko je připojí a povede k nim kabel', async ({ page }) => {
+    await setup(page, false);
+    await pickItem(page, 'GEN-SP-1');
+    await clickMm(page, 3700, 1500);
+    await pickItem(page, 'GEN-SV-STROP');
+    await clickMm(page, 2600, 1500);
+    await selectMode(page);
+    await openPanel(page);
+    await page.getByTestId('auto-route-propose').click();
+    await expect(page.getByTestId('auto-route-connected')).toContainText('prvky: 5.');
+    await expect(page.getByTestId('auto-route-circuit')).toHaveCount(2);
+    if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-e.png` });
+    await page.getByTestId('auto-route-apply').click();
+    await page.getByTestId('view-cables').click();
+    await expect(page.getByTestId('cable-row')).toHaveCount(5);
+    await expect(page.getByTestId('cables-table')).not.toContainText('Kabel nemá trasu');
+  });
+
+  test('bez prvků návrh nejde spustit', async ({ page }) => {
     await newProject(page);
     await openPanel(page);
     await expect(page.getByTestId('auto-route-propose')).toBeDisabled();
-    await expect(page.getByTestId('auto-route-panel')).toContainText('není žádná zásuvka 230 V');
+    await expect(page.getByTestId('auto-route-panel')).toContainText(
+      'není žádná zásuvka, svítidlo ani vypínač',
+    );
   });
 });

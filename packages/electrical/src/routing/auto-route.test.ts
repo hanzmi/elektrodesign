@@ -58,8 +58,9 @@ function house(walls: { points: Pt[]; closed?: boolean }[], panelAt: Pt = [1000,
       }),
     );
   const key = new Map<string, Id>();
-  const place = (k: string, code: string, [x, y]: Pt, heightMm: number, floor = floorId) => {
-    const snap = snapToWallFace(p, floor, { x, y }, 300);
+  const place = (k: string, code: string, [x, y]: Pt, heightMm: number | null, floor = floorId) => {
+    const ceiling = itemOf(code)!.mounting === 'ceiling';
+    const snap = ceiling ? null : snapToWallFace(p, floor, { x, y }, 300);
     const id = ids.next();
     run(
       placeDevice({
@@ -69,7 +70,7 @@ function house(walls: { points: Pt[]; closed?: boolean }[], panelAt: Pt = [1000,
         placement: snap
           ? { kind: 'wall', wallId: snap.wallId, offsetMm: snap.offsetMm, side: snap.side }
           : { kind: 'free', x, y, rotationDeg: 0 },
-        mounting: 'wall',
+        mounting: ceiling ? 'ceiling' : 'wall',
         heightMm,
       }),
     );
@@ -94,6 +95,9 @@ function house(walls: { points: Pt[]; closed?: boolean }[], panelAt: Pt = [1000,
       run(addPanelDevice({ id, panelId, kind: 'breaker', label }));
       key.set(label, id);
     },
+    /** Nezapojené svítidlo nebo vypínač. */
+    device: (k: string, code: string, at: Pt, heightMm: number | null) =>
+      place(k, code, at, heightMm),
     /** Zásuvka připojená na jistič nebo jinou zásuvku; připojení jako od automatiky. */
     socket: (k: string, at: Pt, to: string | null, o: { manual?: boolean; floor?: Id } = {}) => {
       place(k, 'GEN-ZAS-1', at, 300, o.floor);
@@ -500,6 +504,68 @@ describe('nezapojené zásuvky', () => {
   });
 });
 
+describe('svítidla a vypínače', () => {
+  const lit = () => {
+    const s = twoRooms();
+    door(s);
+    s.run(detectFloorRooms({ floorId: s.floorId }));
+    s.device('S1', 'GEN-SP-1', [3000, 50], 1100);
+    s.device('L1', 'GEN-SV-STROP', [2000, 1500], null);
+    s.device('S2', 'GEN-SP-1', [4500, 50], 1100);
+    s.device('L2', 'GEN-SV-STROP', [6000, 1500], null);
+    s.device('L3', 'GEN-SV-STROP', [7000, 1500], null);
+    s.socket('Z1', [7500, 50], null);
+    return s;
+  };
+  const layings = (p: Project, id: Id) => [
+    ...new Set(cable(p, id).edgeIds.map((e) => p.routeEdges[e]!.laying)),
+  ];
+
+  it('jedním návrhem připojí vypínače, světla za ně a doplní jističe i vazby', () => {
+    const s = lit();
+    const plan = s.propose();
+    const p = plan.preview;
+    expect(plan.connected).toBe(6);
+    const to = (k: string) => Object.values(p.connections).find((c) => c.deviceId === s.id(k))!.to;
+    expect(to('L1')).toEqual({ kind: 'device', deviceId: s.id('S1') });
+    expect(to('L2')).toEqual({ kind: 'device', deviceId: s.id('S2') });
+    expect(
+      Object.values(p.controlLinks)
+        .map((l) => l.target)
+        .filter((t) => t.kind === 'device' && t.deviceId === s.id('L3')),
+    ).toHaveLength(1);
+    const count = floorWallCrossings(s.p, s.floorId);
+    for (const { a, b } of segments(p)) expect(count(a, b)).toBe(0);
+    for (const k of ['S1', 'L1', 'S2', 'L2', 'L3', 'Z1'])
+      expect(cable(p, s.id(k)).status).toBe('route');
+    // použití = náhled a opakovaný návrh nic dalšího nepřipojuje
+    s.apply(plan);
+    expect(circuitRoutes(s.p, opts).totals).toEqual(circuitRoutes(p, opts).totals);
+    expect(s.propose().connected).toBe(0);
+  });
+
+  it('ke světlu na stropě vede stropem i při volbě podlahou, vypínač podle volby', () => {
+    const s = lit();
+    const plan = s.propose();
+    expect(plan.ownEntry).toEqual([]);
+    expect(layings(plan.preview, s.id('L2'))).toEqual(['ceilingConduit']);
+    expect(layings(plan.preview, s.id('S1'))).toEqual(['floorConduit']);
+    // ani vypínač s vlastním přívodem podlahou světlo do podlahy nestáhne
+    s.run(updateDevice({ id: s.id('S2'), cableEntry: 'floorConduit' }));
+    expect(layings(s.propose().preview, s.id('L2'))).toEqual(['ceilingConduit']);
+  });
+
+  it('řadou světel vede jediný rovný koridor', () => {
+    const s = house([{ points: RECT, closed: true }], [50, 1500]);
+    s.run(detectFloorRooms({ floorId: s.floorId }));
+    for (const [i, x] of [2000, 3500, 5000, 6500].entries())
+      s.device(`L${i}`, 'GEN-SV-STROP', [x, 1500], null);
+    const plan = s.propose();
+    expect(plan.added).toBe(1);
+    expect(circuitRoutes(plan.preview, opts).circuits.every((c) => !c.missing)).toBe(true);
+  });
+});
+
 describe('vedení stropem', () => {
   it('jedna volba: koridor je ve stropě a do druhé místnosti jde interiérovými dveřmi', () => {
     const s = twoRooms();
@@ -694,7 +760,7 @@ describe('více obvodů', () => {
     s.set({ topology: 'chain' });
     const p = s.propose().preview;
     const labels = new Map(
-      circuitRoutes(p, opts).circuits.map((c) => [c.label, [...c.circuit.sockets].sort()]),
+      circuitRoutes(p, opts).circuits.map((c) => [c.label, [...c.circuit.outlets].sort()]),
     );
     expect([...labels.values()]).toEqual([
       [s.id('A1'), s.id('A2')].sort(),

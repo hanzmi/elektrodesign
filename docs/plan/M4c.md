@@ -1,4 +1,4 @@
-# M4c – automatický návrh kabelových tras zásuvkových obvodů
+# M4c – automatický návrh kabelových tras zásuvek, svítidel a vypínačů
 
 ## Co už v projektu bylo a použilo se
 
@@ -41,8 +41,14 @@ neukládá, `routeAll` napojí kabel na nejbližší koridor kolmo a nikdy skrz 
 - 200 mm je preference uživatele, ne hodnota z normy.
 - Rezerva v % (`cableReserves.pct`) platí pro všechny kabely projektu.
 
+- Návrh vede kabely zásuvek 230 V, svítidel (i LED) a vypínačů (`isAutoRouted`). Nezapojené připojí
+  `proposeWiring({ only })`: svítidlo za vypínač místnosti (i s ovládací vazbou), v KNX na aktor.
+- Kabel k prvku na stropě vede vždy stropem, i když je pro návrh zvolená podlaha; opak musí určit
+  přívod toho prvku nebo kabelu.
+
 ## Omezení
 
+- Sběrnicové kabely KNX, žaluzie, pevné vývody a slaboproud návrh nevede.
 - Vedení stropem neúčtuje sestup pod nadpraží dveří (délka kabelu je bez něj).
 - Model nemá potrubí podlahového vytápění ani ostatních instalací. Nahrazují ho zakázané oblasti.
 - Bez skladby podlahy se vypíše upozornění; hloubka vedení se bere 0.

@@ -1,3 +1,4 @@
+import type { CatalogItem } from '@ed/catalog';
 import {
   AUTO_ROUTE_LAYINGS,
   type AutoRouteLaying,
@@ -46,13 +47,13 @@ import {
   traceToPanel,
 } from '../connections';
 import { assemblyGroups } from '../assembly-bridges';
-import { circuitKindOf, deviceInfos, proposeWiring } from '../proposal';
+import { type ProposalWarningCode, circuitKindOf, deviceInfos, proposeWiring } from '../proposal';
 import { twoOptOpenPath } from '../two-opt';
 import { type RoutingOptions, plannedEdges, routeAll, routeAllows, routePlanes } from './route';
 import { cableSpecs } from './specs';
 
 /**
- * Automatický návrh kabelových tras zásuvkových obvodů 230 V v podlaze nebo ve stropě. Čistá a deterministická
+ * Automatický návrh kabelových tras zásuvek, svítidel a vypínačů v podlaze nebo ve stropě. Čistá a deterministická
  * funkce: z projektu spočítá příkazy pro automatiku a náhled. Elektrická topologie (připojení
  * prvků) je oddělená od geometrie (uzly a úseky tras); vedení a délky kabelů po hotové síti počítá
  * stávající `routeAll`, soupis a tabulka kabelů proto fungují beze změny.
@@ -69,14 +70,8 @@ export interface AutoRouteOptions extends RoutingOptions {
 }
 
 export type AutoRouteWarningCode =
-  /** V projektu není rozvaděč, zásuvky není kam připojit. */
-  | 'noPanel'
-  /** Podlaží nenapájí žádný rozvaděč. */
-  | 'noPanelForFloor'
-  /** Nově připojené zásuvky bez místnosti se dělí do obvodů jen podle podlaží. */
-  | 'noRoom'
-  /** Nové obvody vznikly bez omezení počtu zásuvek (hodnota není zadaná). */
-  | 'maxOutletsMissing'
+  /** Upozornění návrhu zapojení, když prvky teprve připojuje. */
+  | ProposalWarningCode
   /** Zásuvky bez dokončeného připojení k rozvaděči (obvod není znám). */
   | 'unconnected'
   /** Mezi místy nevede přípustná cesta. */
@@ -175,27 +170,39 @@ export const autoRouteSettings = (p: Pick<Project, 'autoRoute'>): AutoRouteSetti
 export const isSocket230 = (p: Project, opts: Pick<RoutingOptions, 'itemOf'>, id: Id): boolean =>
   opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category === 'socket';
 
+/** Prvky, kterým návrh vede kabel: zásuvky 230 V, svítidla (i LED) a vypínače. */
+const ROUTED_CATEGORIES: ReadonlySet<CatalogItem['category']> = new Set([
+  'socket',
+  'luminaire',
+  'switch',
+]);
+export const isAutoRouted = (p: Project, opts: Pick<RoutingOptions, 'itemOf'>, id: Id): boolean => {
+  const category = opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category;
+  return category !== undefined && ROUTED_CATEGORIES.has(category);
+};
+
 const byLabel = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true });
 
-export interface SocketCircuit {
+export interface RoutedCircuit {
   /** Klíč vývodu (`circuitKey`). */
   key: string;
   label: string;
   terminal: Terminal;
-  sockets: Id[];
-  /** Zásuvky a prvky mezi nimi a rozvaděčem – jejich kabely se trasují. */
+  /** Zásuvky, svítidla a vypínače obvodu. */
+  outlets: Id[];
+  /** Tytéž prvky a prvky mezi nimi a rozvaděčem – jejich kabely se trasují. */
   devices: Set<Id>;
 }
 
-/** Obvody, na kterých je aspoň jedna zásuvka 230 V, v pořadí označení. */
-export function socketCircuits(
+/** Obvody, na kterých je aspoň jedna zásuvka, svítidlo nebo vypínač, v pořadí označení. */
+export function routedCircuits(
   p: Project,
   opts: Pick<RoutingOptions, 'itemOf'>,
-): { circuits: SocketCircuit[]; unconnected: Id[] } {
-  const by = new Map<string, SocketCircuit>();
+): { circuits: RoutedCircuit[]; unconnected: Id[] } {
+  const by = new Map<string, RoutedCircuit>();
   const unconnected: Id[] = [];
   for (const id of (Object.keys(p.devices) as Id[]).sort()) {
-    if (!isSocket230(p, opts, id)) continue;
+    if (!isAutoRouted(p, opts, id)) continue;
     const { path, terminal } = traceToPanel(p, id);
     if (!terminal) {
       unconnected.push(id);
@@ -206,10 +213,10 @@ export function socketCircuits(
       key,
       label: terminalLabel(p, terminal),
       terminal,
-      sockets: [],
+      outlets: [],
       devices: new Set<Id>(),
     };
-    c.sockets.push(id);
+    c.outlets.push(id);
     for (const d of path) c.devices.add(d);
     by.set(key, c);
   }
@@ -270,6 +277,8 @@ interface Net {
   adj: number[][];
   dirs: number;
   device: Map<Id, number>;
+  /** Uzly nástěnných prvků: jiný kabel jimi neprojde (svítidlem na stropě ano). */
+  ends: Set<number>;
 }
 
 class Heap {
@@ -480,7 +489,10 @@ function buildNet(
     adj[x.a]!.push(i);
     adj[x.b]!.push(i);
   });
-  return { nodes, arcs, adj, dirs: classes.length + 1, device };
+  const ends = new Set(
+    [...device].flatMap(([id, n]) => (p.devices[id]!.mounting === 'wall' ? [n] : [])),
+  );
+  return { nodes, arcs, adj, dirs: classes.length + 1, device, ends };
 }
 
 type Counts = Map<string, number>;
@@ -542,7 +554,6 @@ function shortest(
   const prev = new Int32Array(size).fill(-1);
   const heap = new Heap();
   const out = new Map<number, { cost: number; path: number[] }>();
-  const ends = new Set(net.device.values());
   dist[from * net.dirs] = 0;
   heap.push(from * net.dirs, 0);
   while (heap.size && out.size < targets.size) {
@@ -555,8 +566,7 @@ function shortest(
       for (let c = s; via[c]! >= 0; c = prev[c]!) path.push(via[c]!);
       out.set(node, { cost, path: path.reverse() });
     }
-    // prvkem jiný kabel neprojde
-    if (node !== from && ends.has(node)) continue;
+    if (node !== from && net.ends.has(node)) continue;
     for (const i of net.adj[node]!) {
       if (ban?.has(i)) continue;
       const x = net.arcs[i]!;
@@ -593,7 +603,7 @@ function topologyCommands(
   opts: RoutingOptions,
   set: AutoRouteSettings,
   net: Net,
-  circuits: readonly SocketCircuit[],
+  circuits: readonly RoutedCircuit[],
 ): { commands: Command[]; locked: number } {
   const commands: Command[] = [];
   let locked = 0;
@@ -768,7 +778,7 @@ function emit(
   zOf: (floorId: Id) => number,
   ids: IdGenerator,
 ) {
-  const stay = new Set(net.device.values());
+  const stay = new Set(net.ends);
   const idOf = new Map<number, Id>();
   const arcs = [...used].sort((a, b) => a - b);
   const vertical = arcs.filter((i) => net.arcs[i]!.kind === 'vertical');
@@ -866,12 +876,12 @@ function wireSockets(project: Project, opts: AutoRouteOptions) {
   const commands: Command[] = [];
   const warnings: AutoRouteWarning[] = [];
   let state = project;
-  const loose = socketCircuits(project, opts).unconnected;
+  const loose = routedCircuits(project, opts).unconnected;
   if (!loose.length) return { state, commands, warnings, connected: 0, addedDevices: [] };
   // začátek nedokončeného řetězu: připojením prvního prvku se připojí i ostatní
   const roots = () =>
     new Set(
-      socketCircuits(state, opts).unconnected.flatMap((id) => {
+      routedCircuits(state, opts).unconnected.flatMap((id) => {
         const root = traceToPanel(state, id).path.at(-1) ?? id;
         return connectionOfDevice(state, root) ? [] : [root];
       }),
@@ -895,12 +905,12 @@ function wireSockets(project: Project, opts: AutoRouteOptions) {
   for (const id of [...roots()].sort()) {
     const me = infos.get(id)!;
     if (!plain(id) || followers.has(id) || me.roomId === null) continue;
-    const near = socketCircuits(state, opts)
+    const near = routedCircuits(state, opts)
       .circuits.filter((c) => {
         const all = circuitDevices(state, c.terminal);
         return all.every(plain) && all.length < max;
       })
-      .flatMap((c) => c.sockets)
+      .flatMap((c) => c.outlets)
       .map((s) => infos.get(s)!)
       .filter((s) => s.roomId === me.roomId)
       .sort((a, b) => distance(a, me) - distance(b, me) || a.id.localeCompare(b.id))[0];
@@ -917,16 +927,10 @@ function wireSockets(project: Project, opts: AutoRouteOptions) {
     commands.push(...wiring.commands);
     state = wiring.preview;
     for (const c of wiring.changes) if (c.kind === 'addPanelDevice') addedDevices.push(c.label);
-    for (const w of wiring.warnings)
-      if (
-        w.code === 'noPanel' ||
-        w.code === 'noPanelForFloor' ||
-        w.code === 'noRoom' ||
-        w.code === 'maxOutletsMissing'
-      )
-        warnings.push({ code: w.code, params: w.params });
+    // příkony se tras netýkají, hlídá je návrh zapojení
+    warnings.push(...wiring.warnings.filter((w) => w.code !== 'powerUnknown'));
   }
-  const connected = loose.length - socketCircuits(state, opts).unconnected.length;
+  const connected = loose.length - routedCircuits(state, opts).unconnected.length;
   return { state, commands, warnings, connected, addedDevices };
 }
 
@@ -940,7 +944,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   const kept = Object.values(project.routeEdges).filter(
     (e) => (e.laying === 'floorConduit' || e.laying === 'ceilingConduit') && !replaced.has(e.id),
   ).length;
-  const first = socketCircuits(project, opts);
+  const first = routedCircuits(project, opts);
   if (first.unconnected.length)
     warnings.push({ code: 'unconnected', params: { count: first.unconnected.length } });
 
@@ -969,8 +973,8 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     warnings.push({ code: 'topologyLocked', params: { count: topology.locked } });
 
   // kabely zásuvkových obvodů podle (případně nového) připojení
-  const circuitOf = new Map<Id, SocketCircuit>();
-  for (const c of socketCircuits(base, opts).circuits)
+  const circuitOf = new Map<Id, RoutedCircuit>();
+  for (const c of routedCircuits(base, opts).circuits)
     for (const d of c.devices) circuitOf.set(d, c);
   const jobs: Job[] = [];
   let userCables = 0;
@@ -994,7 +998,8 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
       continue;
     }
     if (s.toPanel && b.entry === 'ceilingConduit' && laying !== b.entry) ceilingPanel = true;
-    if (laying !== set.laying)
+    const onCeiling = [a.id, b.id].some((id) => base.devices[id]?.mounting === 'ceiling');
+    if (laying !== set.laying && !onCeiling)
       for (const end of [s.deviceId, s.toPanel ? null : s.toDeviceId])
         if (end && frameFeed(base, end).entry === laying) ownEntry.add(frameFeed(base, end).id);
     const net = netOf(laying);
