@@ -34,6 +34,7 @@ import {
   devicePoles,
   duplicatePanelDevice,
   FUSE_TERMINAL,
+  dcFuse,
   fuseDevice,
   fuseOwner,
   fuseRailId,
@@ -578,6 +579,7 @@ function Front(props: {
   wiring: PanelWiring | null;
 }) {
   const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
   const svgRef = useRef<SVGSVGElement>(null);
   /** Místo, kam by dopadl přístroj tažený z horní lišty. */
   const [ghost, setGhost] = useState<{
@@ -808,7 +810,8 @@ function Front(props: {
   const dragOwner = drag ? fuseOwner(drag.id) : null;
   const ownerDevice = dragOwner ? byId.get(dragOwner) : undefined;
   const dragged = drag
-    ? (byId.get(drag.id) ?? (ownerDevice ? fuseDevice(ownerDevice) : undefined))
+    ? (byId.get(drag.id) ??
+      (ownerDevice ? fuseDevice(ownerDevice, dcFuse(project, ownerDevice)?.fuseA) : undefined))
     : undefined;
   /** Tažená pojistka je nad svorkami, ne nad lištami přístrojů. */
   const overTerminals = (d: { y: number }) => d.y + g.devH / 2 < g.padT;

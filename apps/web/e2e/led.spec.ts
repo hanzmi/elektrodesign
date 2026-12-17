@@ -196,10 +196,12 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     'Zdroj GD01 dá až 6,25 A, aktor snese 5 A',
   );
   await expect(page.getByTestId('panel-fuse')).toHaveCount(1);
-  await expect(page.getByTestId('pd-fuse-dcFuseMissing')).toBeVisible();
+  // RGB pásek: 3 kanály × 4 A = 12 A, aktor snese jen 5 A
+  await expect(page.getByTestId('pd-fuse-auto')).toContainText('5 A: 3 × 4 A na kanál');
+  await expect(page.getByTestId('panel-fuse')).toContainText('5 A');
   await page.getByTestId('pd-fuse').fill('4');
   await page.getByTestId('pd-fuse').press('Enter');
-  await expect(page.getByTestId('pd-fuse-dcFuseMissing')).toHaveCount(0);
+  await expect(page.getByTestId('pd-fuse-auto')).toHaveCount(0);
   await expect(page.getByTestId('panel-fuse')).toContainText('4 A');
   await expect(page.getByTestId('panel-terminal-blocks')).toContainText('pojistkové svorky: 1 ks');
   await expect(page.locator('[data-testid="panel-wire"][data-kind="dc"] path')).toHaveCount(3);

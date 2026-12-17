@@ -9,7 +9,12 @@ import {
 } from '@ed/core';
 import { placeDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
-import { addPanelDevice, createPanel, updatePanelDevice } from './connection-commands';
+import {
+  addPanelDevice,
+  connectDevice,
+  createPanel,
+  updatePanelDevice,
+} from './connection-commands';
 import { dcFuse, dcFuseIssues, fuseRailId, railDevices } from './dc-fuse';
 import {
   movePanelDevice,
@@ -49,8 +54,23 @@ function setup() {
   };
   const gd = add({ kind: 'dcSupply', label: 'GD1', dcVoltageV: 24, dcPowerW: 240 });
   const ak = add({ kind: 'knxActuator', label: 'AK1', channelType: 'ledCv', channels: 4 });
+  const strip = (catalogCode: string) => {
+    const id = ids.next();
+    run(
+      placeDevice({
+        id,
+        floorId: p.floorOrder[0]!,
+        catalogCode,
+        placement: { kind: 'free', x: 500, y: 500, rotationDeg: 0 },
+        mounting: 'ceiling',
+        heightMm: 2500,
+      }),
+    );
+    return id;
+  };
   return {
     run,
+    strip,
     add,
     panelId,
     gd,
@@ -89,10 +109,33 @@ describe('pojistka mezi zdrojem 12/24 V a LED aktorem', () => {
     expect(s.fuse(s.gd)).toBeNull();
   });
 
+  it('vložka se počítá: nejvyšší proud kanálu × kanály s pásky', () => {
+    const s = setup();
+    s.run(updatePanelDevice({ id: s.ak, channelMaxA: 2 }));
+    // bez pásků všechny kanály
+    expect(s.fuse()).toMatchObject({ fuseA: 8, auto: true, channels: 4, noStrips: true });
+    const strip = s.strip('GEN-LED24-RGB');
+    const to = { kind: 'panelDevice' as const, panelDeviceId: s.ak, channel: 1 };
+    s.run(connectDevice({ deviceId: strip, to: { ...to, more: [2, 4] } }));
+    expect(s.fuse()).toMatchObject({ fuseA: 6, channels: 3, noStrips: false });
+    // druhý pásek na stejném kanálu ho nepočítá dvakrát
+    s.run(connectDevice({ deviceId: s.strip('GEN-LED24-1'), to }));
+    expect(s.fuse()).toMatchObject({ fuseA: 6, channels: 3 });
+    // víc než svorka (10 A) vložka mít nesmí; zadaná hodnota má přednost
+    s.run(updatePanelDevice({ id: s.gd, dcPowerW: 600 }));
+    s.run(updatePanelDevice({ id: s.ak, channelMaxA: 4 }));
+    expect(s.fuse()).toMatchObject({ fuseA: 10, channelsA: 12 });
+    s.run(updatePanelDevice({ id: s.ak, fuseA: 8 }));
+    expect(s.fuse()).toMatchObject({ fuseA: 8, auto: false });
+    expect(panelWiring(s.p, s.panelId, []).fuses[0]!.fuseA).toBe(8);
+  });
+
   it('kontrola vložky proti aktoru, svorce i zátěži', () => {
     const s = setup();
     s.run(updatePanelDevice({ id: s.ak, inputMaxA: 6 }));
-    expect(dcFuseIssues(s.fuse()!, 3)).toEqual(['dcFuseMissing']);
+    // bez zadané vložky platí vypočtená
+    expect(s.fuse()).toMatchObject({ fuseA: 6, auto: true });
+    expect(dcFuseIssues(s.fuse()!, 3)).toEqual([]);
     s.run(updatePanelDevice({ id: s.ak, fuseA: 5 }));
     expect(dcFuseIssues(s.fuse()!, 3)).toEqual([]);
     expect(dcFuseIssues(s.fuse()!, 5.5)).toEqual(['dcFuseUnder']);

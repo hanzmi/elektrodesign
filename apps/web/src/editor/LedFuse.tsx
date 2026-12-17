@@ -64,10 +64,30 @@ export function LedFuse({ pd }: { pd: PanelDevice }) {
           {f.fitted && (
             <OptionalNumberField
               label={t('panelDevice.fuse')}
-              value={f.fuseA}
+              value={pd.fuseA ?? null}
               testId="pd-fuse"
               onCommit={(v) => dispatch(updatePanelDevice({ id: pd.id, fuseA: v }))}
             />
+          )}
+          {f.fitted && f.auto && (
+            <p className="meta" data-testid="pd-fuse-auto">
+              {t(
+                f.channelsA === null
+                  ? 'panelDevice.fuseAutoLimit'
+                  : f.channelsA > f.fuseA! + 1e-6
+                    ? 'panelDevice.fuseAutoCapped'
+                    : 'panelDevice.fuseAuto',
+                {
+                  ...values,
+                  n: f.channels,
+                  channelA: num(pd.channelMaxA ?? 0),
+                  sum: num(f.channelsA ?? 0),
+                  source: t(
+                    f.noStrips ? 'panelDevice.fuseAllChannels' : 'panelDevice.fuseConnected',
+                  ),
+                },
+              )}
+            </p>
           )}
           {f.fitted && pd.fuseSlot && (
             <p className="meta">

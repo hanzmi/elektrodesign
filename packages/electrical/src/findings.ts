@@ -269,7 +269,7 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
             a: amps(load),
           },
           { kind: 'panelDevice', id: pd.id },
-          code === 'dcFuseMissing' ? 'warning' : 'error',
+          'error',
         );
     }
 
