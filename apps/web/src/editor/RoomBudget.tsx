@@ -199,7 +199,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
       row(
         'panel:' + JSON.stringify(spec),
         [
-          t(`panelDevice.kind.${spec.kind}`),
+          spec.fuseTerminal ? t('bom.fuseTerminal') : t(`panelDevice.kind.${spec.kind}`),
           spec.characteristic,
           spec.ratedCurrentA == null ? null : spec.ratedCurrentA + ' A',
           spec.poles == null ? null : spec.poles + 'P',

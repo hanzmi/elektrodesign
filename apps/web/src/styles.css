@@ -2485,6 +2485,26 @@ button.linklike.ctl {
   stroke: #7b848e;
   stroke-width: 0.6;
 }
+.pf-fuse,
+.pf-fuse-line {
+  fill: none;
+  stroke: #1f2937;
+  stroke-width: 1;
+}
+.pf-fuse-label {
+  font-size: 8px;
+  fill: #1f2937;
+}
+.pf-dev.selected .pf-body {
+  stroke: #2563eb;
+  stroke-width: 1.5;
+}
+.pf-fuse-rating {
+  font-size: 6.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #1f2937;
+}
 .pf-body ~ g .pf-term {
   stroke-width: 0.4;
 }

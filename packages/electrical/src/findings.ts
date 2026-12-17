@@ -1,3 +1,4 @@
+import { FUSE_TERMINAL, dcFuse, dcFuseIssues, ledActuatorAmps } from './dc-fuse';
 import { zoneConflicts } from '@ed/geometry';
 import type { CatalogItem } from '@ed/catalog';
 import type { Id, PanelDevice, Project } from '@ed/core';
@@ -247,6 +248,30 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
             { kind: 'panelDevice', id: pd.id },
             'error',
           );
+
+    // zdroj 12/24 V silnější než LED aktor: přívod V+ potřebuje pojistku
+    for (const pd of devices) {
+      const f = dcFuse(p, pd);
+      if (!f) continue;
+      const load = ledActuatorAmps(p, opts.itemOf, pd.id);
+      for (const code of dcFuseIssues(f, load))
+        add(
+          'PANEL.CONSISTENCY',
+          code,
+          {
+            label: pd.label,
+            supply: f.supplyIds.map((x) => p.panelDevices[x]!.label).join(' + '),
+            supplyA: amps(f.supplyMaxA ?? 0),
+            maxA: amps(f.actuatorMaxA ?? 0),
+            fuseMaxA: amps(f.fuseMaxA ?? 0),
+            fuseA: amps(f.fuseA ?? 0),
+            terminalA: amps(FUSE_TERMINAL.maxA),
+            a: amps(load),
+          },
+          { kind: 'panelDevice', id: pd.id },
+          code === 'dcFuseMissing' ? 'warning' : 'error',
+        );
+    }
 
     // PANEL.SPD: hlavní rozvaděč (bez přívodu z jiného) s přístroji a bez přepěťové ochrany
     if (

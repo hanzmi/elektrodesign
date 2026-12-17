@@ -26,6 +26,7 @@ import {
   panelOccupancy,
   panelTree,
   duplicatePanelDevice,
+  parallelSupplies,
   removePanelDevice,
   circuitAt,
   connectToPanelDeviceRule,
@@ -43,6 +44,7 @@ import { useCircuitLabels } from './circuit-labels';
 import { ids, useProjectStore } from '../store';
 import { deviceCaption } from './ConnectPopover';
 import { LedChannels } from './LedChannels';
+import { LedFuse } from './LedFuse';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 
 export { nextPanelDeviceLabel, nextPanelLabel };
@@ -407,6 +409,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
   const knxChannels = pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput';
   // systémové přístroje KNX nemají kanály ani jmenovitý proud, jen odběr ze sběrnice
   const knxSystem = !knxChannels && (KNX_BUS_KINDS.includes(pd.kind) || pd.kind === 'knxCoupler');
+  const parallel = parallelSupplies(p, pd);
   const ledVolts =
     actuatorLedVoltage(p, (code) => byCode.get(code) ?? null, pd.id) ??
     directSupply(p, pd)?.dcVoltageV ??
@@ -522,6 +525,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
                   })}
                 </p>
               )}
+              <LedFuse pd={pd} />
               <LedChannels panelDeviceId={pd.id} />
             </>
           )}
@@ -553,6 +557,30 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
             testId="pd-dc-power"
             onCommit={(v) => upd({ id: pd.id, dcPowerW: v })}
           />
+          <label className="check">
+            <input
+              type="checkbox"
+              data-testid="pd-parallel"
+              checked={pd.parallel ?? false}
+              onChange={(e) => upd({ id: pd.id, parallel: e.target.checked })}
+            />
+            {t('dc.parallel')}
+          </label>
+          {pd.parallel && (
+            <p className={parallel.length > 1 ? 'meta' : 'hint'} data-testid="pd-parallel-state">
+              {parallel.length > 1
+                ? t('dc.parallelWith', {
+                    labels: parallel
+                      .filter((x) => x.id !== pd.id)
+                      .map((x) => x.label)
+                      .join(', '),
+                    w: parallel.every((x) => x.dcPowerW)
+                      ? parallel.reduce((n, x) => n + x.dcPowerW!, 0).toLocaleString('cs-CZ')
+                      : '?',
+                  })
+                : t('dc.parallelAlone')}
+            </p>
+          )}
         </>
       )}
       {!knxChannels && !knxSystem && (

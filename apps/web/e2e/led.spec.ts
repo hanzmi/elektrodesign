@@ -187,4 +187,55 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await led.click();
   await expect(page.getByTestId('pd-fed-from')).toContainText('automaticky: GD01');
   if (shot) await page.screenshot({ path: `${shot}-dc2.png` });
+
+  // aktor snese méně než zdroj: pojistková svorka v přívodu V+ a kontrola vložky
+  await expect(page.getByTestId('panel-fuse')).toHaveCount(0);
+  await page.getByTestId('pd-input-max').fill('5');
+  await page.getByTestId('pd-input-max').press('Enter');
+  await expect(page.getByTestId('pd-fuse-state')).toContainText(
+    'Zdroj GD01 dá až 6,25 A, aktor snese 5 A',
+  );
+  await expect(page.getByTestId('panel-fuse')).toHaveCount(1);
+  await expect(page.getByTestId('pd-fuse-dcFuseMissing')).toBeVisible();
+  await page.getByTestId('pd-fuse').fill('4');
+  await page.getByTestId('pd-fuse').press('Enter');
+  await expect(page.getByTestId('pd-fuse-dcFuseMissing')).toHaveCount(0);
+  await expect(page.getByTestId('panel-fuse')).toContainText('4 A');
+  await expect(page.getByTestId('panel-terminal-blocks')).toContainText('pojistkové svorky: 1 ks');
+  await expect(page.locator('[data-testid="panel-wire"][data-kind="dc"] path')).toHaveCount(3);
+
+  // druhý stejný zdroj v paralelním provozu se propojí a aktor má společný výkon
+  await device('GD01').click();
+  await page.getByTestId('pd-parallel').check();
+  await expect(page.getByTestId('pd-parallel-state')).toContainText('není další zdroj');
+  await page.getByTestId('pd-duplicate').click();
+  await expect(page.getByTestId('pd-parallel-state')).toContainText('GD01, společný výkon 300 W');
+  await expect(page.locator('[data-testid="panel-wire"][data-kind="dcParallel"] path')).toHaveCount(
+    2,
+  );
+  await device('AK1').click();
+  await expect(page.getByTestId('pd-fuse-state')).toContainText('GD01 + GD02 dá až 12,5 A');
+  if (shot) await page.screenshot({ path: `${shot}-fuse.png` });
+
+  // pojistka se přetáhne ze svorek na lištu a zpět
+  const fuse = (await page.getByTestId('panel-fuse').boundingBox())!;
+  const free = (await page
+    .locator('[data-testid="panel-slot"][data-row="1"][data-index="10"]')
+    .boundingBox())!;
+  const drag = async (x: number, y: number, x2: number, y2: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x2, y2, { steps: 6 });
+    await page.mouse.up();
+  };
+  const mid = fuse.y + fuse.height * 0.7;
+  await drag(fuse.x + fuse.width / 2, mid, free.x + free.width / 2, free.y + free.height / 2);
+  await expect(page.getByTestId('panel-fuse')).toHaveCount(0);
+  await expect(device('F AK1')).toHaveAttribute('data-index', '10');
+  await expect(page.locator('[data-testid="panel-wire"][data-kind="dc"] path')).toHaveCount(3);
+  if (shot) await page.screenshot({ path: `${shot}-fuse-rail.png` });
+  const on = (await device('F AK1').boundingBox())!;
+  await drag(on.x + on.width / 2, on.y + on.height / 2, fuse.x + fuse.width / 2, mid);
+  await expect(page.getByTestId('panel-fuse')).toHaveCount(1);
+  await expect(device('F AK1')).toHaveCount(0);
 });

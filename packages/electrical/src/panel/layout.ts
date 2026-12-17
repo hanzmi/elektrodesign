@@ -347,6 +347,67 @@ export function planPanelLayout(devices: LayoutDevice[], enclosure: LayoutEnclos
   return { ...r, issues, chosenEnclosure: null };
 }
 
+export interface RowItem {
+  id: Id;
+  index: number;
+  w: number;
+  /** Přístroj, se kterým se nesmí hýbat. */
+  fixed: boolean;
+}
+
+/**
+ * Vložení přístroje šířky `w` na místo `index` řady: je-li obsazené, ostatní se rozestoupí co
+ * nejméně. `from` = dosavadní místo v téže řadě (uvolní se), jinak null. Vrací místa všech
+ * přístrojů řady, vkládaného pod `self`; null = nevejde se.
+ */
+export function insertInRow(
+  items: readonly RowItem[],
+  moved: { w: number; from: number | null },
+  index: number,
+  perRow: number,
+): { self: number; others: Record<Id, number> } | null {
+  const { w, from } = moved;
+  const at = Math.min(index, perRow - w);
+  if (at < 0) return null;
+  const others = Object.fromEntries(items.map((o) => [o.id, o.index])) as Record<Id, number>;
+  if (!items.some((o) => at < o.index + o.w && o.index < at + w)) return { self: at, others };
+  const right = from !== null && at > from;
+  const sorted = [...items].sort((a, b) => a.index - b.index);
+  const before = sorted.filter((o) => {
+    // přednost má hrana, ve směru které přístroj táhneme: ta musí přejít střed souseda
+    const c = o.index + o.w / 2;
+    return right ? c <= at + w : c < at;
+  });
+  const after = sorted.filter((o) => !before.includes(o));
+  // přesun doprava: přístroje mezi starým a novým místem zaplní uvolněnou mezeru
+  const passed = right ? before.filter((o) => o.index > from) : [];
+  const shift = passed.some((o) => o.fixed) ? 0 : w;
+  const seq = [
+    ...before.map((o) => ({ ...o, index: passed.includes(o) ? o.index - shift : o.index })),
+    { id: null, index: at, w, fixed: false },
+    ...after,
+  ];
+  let end = 0;
+  for (const o of seq) {
+    if (!o.fixed) o.index = Math.max(o.index, end);
+    end = o.index + o.w;
+  }
+  let limit = perRow;
+  for (const o of [...seq].reverse()) {
+    if (!o.fixed) o.index = Math.min(o.index, limit - o.w);
+    if (o.index + o.w > limit) return null;
+    limit = o.index;
+  }
+  if (limit < 0) return null;
+  return {
+    self: seq.find((o) => o.id === null)!.index,
+    others: Object.fromEntries(seq.flatMap((o) => (o.id ? [[o.id, o.index]] : []))) as Record<
+      Id,
+      number
+    >,
+  };
+}
+
 /** První volné místo šířky `w` (TE) na liště, řada po řadě zleva; null = nevejde se. */
 export function firstFreeSlot(
   occupied: { row: number; index: number; w: number }[],

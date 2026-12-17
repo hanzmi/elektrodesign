@@ -33,7 +33,14 @@ import {
   conductorPhases,
   devicePoles,
   duplicatePanelDevice,
+  FUSE_TERMINAL,
+  fuseDevice,
+  fuseOwner,
+  fuseRailId,
+  parkPanelFuse,
+  railDevices,
   INCOMING_KEY,
+  insertInRow,
   MET_BAR_KEY,
   nBarKey,
   PE_BAR_KEY,
@@ -107,7 +114,9 @@ export function PanelView() {
       </div>
     );
 
-  const devices = Object.values(p.panelDevices).filter((d) => d.panelId === panel.id);
+  const devices = railDevices(p, panel.id);
+  // klik na pojistku vybere aktor, kterému patří
+  const select = (id: Id | null) => setSelected(id && (fuseOwner(id) ?? id));
   const preview = previewPanelLayout(p, panel.id);
   const e = panel.enclosure;
   const rows = e.rows ?? preview.rows;
@@ -279,12 +288,7 @@ export function PanelView() {
         )}
         {sub === '3d' && (
           <Suspense fallback={<p className="hint">{t('panel3d.loading')}</p>}>
-            <Panel3D
-              panelId={panel.id}
-              selected={selected}
-              onSelect={setSelected}
-              wiring={wiring}
-            />
+            <Panel3D panelId={panel.id} selected={selected} onSelect={select} wiring={wiring} />
           </Suspense>
         )}
         {sub === 'circuits' && (
@@ -313,14 +317,15 @@ export function PanelView() {
             <Issues
               issues={preview.issues}
               panelId={panel.id}
-              labelOf={(id) => p.panelDevices[id as Id]?.label ?? '?'}
+              labelOf={(id) => devices.find((d) => d.id === id)?.label ?? '?'}
             />
             <Front
               rows={rows}
               perRow={perRow}
               devices={placed}
               selected={selected}
-              onSelect={setSelected}
+              onSelect={select}
+              onFusePark={(id) => dispatch(parkPanelFuse({ id }))}
               onMove={(id, row, index) => dispatch(movePanelDevice({ id, row, index }))}
               onAdd={(kind, row, index) => {
                 dispatch(
@@ -431,6 +436,9 @@ function frontGeometry(wiring: boolean, bandH: number, channelLanes: number[]) {
 
 /** Řadová svorka v měřítku lišty (9 px ≈ 4,5 mm, modul 36 px = 17,5 mm) a přívodní svorka. */
 const TERM_W = 9;
+/** Pojistková svorka 5×20 (8 mm). */
+const FUSE_W = 16;
+const bodyW = (g: TerminalGroup) => (g.block === 'fuse' ? FUSE_W : TERM_W);
 const INC_W = 12;
 const TERM_H = 40;
 /** Rozestup skupin svorek: nejvýš šířka jedné svorky (popisky jsou proto svisle). */
@@ -468,10 +476,10 @@ function coreX(g: TerminalGroup, x: number, core: string): number | null {
   const i = bodies.findIndex((b) => b.includes(core));
   if (i < 0) return null;
   const tiers = bodies[i]!;
-  const center = x + i * TERM_W + (TERM_W - 1) / 2;
+  const center = x + i * bodyW(g) + (bodyW(g) - 1) / 2;
   return tiers.length === 1
     ? center
-    : center + (tiers.indexOf(core) - (tiers.length - 1) / 2) * 2.5;
+    : center + (tiers.indexOf(core) - (tiers.length - 1) / 2) * (g.block === 'fuse' ? 8 : 2.5);
 }
 
 /** Klíč skupiny, na kterou se odkazují konce vodičů (`panelConductors`). */
@@ -493,7 +501,7 @@ function layoutTerminals(groups: TerminalGroup[], left: number, maxWidth: number
       ? BRIDGE_W
       : isIncoming(g)
         ? g.conductors.length * INC_W
-        : terminalBodies(g).length * TERM_W;
+        : terminalBodies(g).length * bodyW(g);
     // popisek rozšiřuje jen přívod a přípojnice, řadové svorky ho mají svisle nad sebou
     const w = isOutput(g) ? tw : Math.max(tw, Math.ceil(g.label.length * LABEL_CH));
     if (x > 0 && x + w > maxWidth) {
@@ -524,6 +532,37 @@ const TERM_CLASS = (c: string) =>
             ? 'l1'
             : 'x';
 
+/** Pojistková svorka na liště přístrojů: V+ ze zdroje nahoře, k aktoru dole. */
+function RailFuse({ pd, h, label }: { pd: PanelDevice; h: number; label?: boolean }) {
+  const { t } = useTranslation();
+  const cx = (MOD - 2) / 2;
+  const rating = `${pd.ratedCurrentA?.toLocaleString('cs-CZ') ?? '?'} A`;
+  return (
+    <>
+      {/* celé místo rastru jde chytit, svorka je užší */}
+      <rect width={MOD - 2} height={h} fill="transparent" stroke="none" />
+      <rect x={cx - FUSE_W / 2} width={FUSE_W} height={h} rx={2} className="pf-body" />
+      <path d={`M${cx} 5 V${h / 2 - 4}`} className="pf-fuse-line" />
+      <rect x={cx - 3} y={14} width={6} height={h / 2 - 24} className="pf-fuse" />
+      <circle cx={cx} cy={5} r={3} className="pf-port vplus" />
+      <circle cx={cx} cy={h - 5} r={3} className="pf-port vplus" />
+      {label && (
+        <text transform={`translate(${cx + 2.5} ${h - 12}) rotate(-90)`} className="pf-fuse-label">
+          {pd.label}
+        </text>
+      )}
+      <text x={cx} y={h / 2 - 1} className="pf-fuse-rating">
+        {rating}
+      </text>
+      <title>
+        {[`${pd.label} · ${t('bom.fuseTerminal')} ${rating}`, t('panelView.fuseMoveHint')].join(
+          '\n',
+        )}
+      </title>
+    </>
+  );
+}
+
 /** Čelní pohled: řady DIN lišt, přístroje jako obdélníky, přetažení přichytí na modul. */
 function Front(props: {
   rows: number;
@@ -532,6 +571,8 @@ function Front(props: {
   selected: Id | null;
   onSelect: (id: Id | null) => void;
   onMove: (id: Id, row: number, index: number) => void;
+  /** Pojistka přetažená zpět mezi řadové svorky. */
+  onFusePark: (actuatorId: Id) => void;
   /** Přístroj přetažený z horní lišty na volné místo. */
   onAdd: (kind: PanelDeviceKind, row: number, index: number) => void;
   wiring: PanelWiring | null;
@@ -611,6 +652,9 @@ function Front(props: {
                   },
                 ]
               : []),
+            ...props.wiring.fuses.filter(
+              (f) => !f.railId || !props.devices.some((d) => d.id === f.railId),
+            ),
             ...props.wiring.terminals,
           ],
           48,
@@ -750,18 +794,44 @@ function Front(props: {
     );
     const at = snap(q.x - (w * MOD) / 2, q.y);
     const index = Math.min(at.index, Math.max(0, props.perRow - w));
-    const free =
-      w <= props.perRow &&
-      !props.devices.some(
-        (d) =>
-          d.slot!.row === at.row && index < d.slot!.index + width(d) && d.slot!.index < index + w,
-      );
-    return { row: at.row, index, w, free };
+    const r = insertInRow(rowItems(at.row), { w, from: null }, index, props.perRow);
+    return { row: at.row, index: r?.self ?? index, w, free: r !== null };
   };
+  /** Přístroje řady kromě přesouvaného. */
+  function rowItems(row: number, except?: Id) {
+    return props.devices
+      .filter((d) => d.slot!.row === row && d.id !== except)
+      .map((d) => ({ id: d.id, index: d.slot!.index, w: width(d), fixed: d.locked }));
+  }
+  // při tažení se sousedé rozestoupí už v náhledu
+  // (pojistka tažená ze svorek ještě na liště není)
+  const dragOwner = drag ? fuseOwner(drag.id) : null;
+  const ownerDevice = dragOwner ? byId.get(dragOwner) : undefined;
+  const dragged = drag
+    ? (byId.get(drag.id) ?? (ownerDevice ? fuseDevice(ownerDevice) : undefined))
+    : undefined;
+  /** Tažená pojistka je nad svorkami, ne nad lištami přístrojů. */
+  const overTerminals = (d: { y: number }) => d.y + g.devH / 2 < g.padT;
+  const target =
+    drag && dragged && !(dragOwner && overTerminals(drag))
+      ? snap(drag.x, drag.y + g.devH / 2)
+      : null;
+  const spread = !target
+    ? ghost &&
+      insertInRow(rowItems(ghost.row), { w: ghost.w, from: null }, ghost.index, props.perRow)
+    : insertInRow(
+        rowItems(target.row, dragged!.id),
+        {
+          w: width(dragged!),
+          from: dragged!.slot?.row === target.row ? dragged!.slot.index : null,
+        },
+        target.index,
+        props.perRow,
+      );
   const pos = (pd: PanelDevice) => {
     const dragging = drag?.id === pd.id;
     return {
-      x: dragging ? drag.x : g.padX + pd.slot!.index * MOD,
+      x: dragging ? drag.x : g.padX + (spread?.others[pd.id] ?? pd.slot!.index) * MOD,
       y: dragging ? drag.y : rowTop(pd.slot!.row) + g.top,
     };
   };
@@ -808,10 +878,14 @@ function Front(props: {
           }}
           onPointerUp={() => {
             if (!drag) return;
-            const pd = props.devices.find((d) => d.id === drag.id);
+            const pd = dragged;
             const s = snap(drag.x, drag.y + g.devH / 2);
             if (pd) s.index = Math.min(s.index, Math.max(0, props.perRow - width(pd)));
             setDrag(null);
+            if (dragOwner && overTerminals(drag)) {
+              if (pd?.slot) props.onFusePark(dragOwner);
+              return;
+            }
             if (pd && (s.row !== pd.slot?.row || s.index !== pd.slot?.index))
               props.onMove(drag.id, s.row, s.index);
           }}
@@ -934,7 +1008,7 @@ function Front(props: {
                           from: from?.label ?? t('sld.supply'),
                           to: to.label,
                         }),
-                        l.kind === 'dc'
+                        l.kind === 'dc' || l.kind === 'dcParallel'
                           ? 'V+, GND'
                           : ph[0]
                             ? ph.join(', ')
@@ -972,133 +1046,154 @@ function Front(props: {
                   setDrag({ id: pd.id, dx: q.x - x, dy: q.y - y, x, y });
                 }}
               >
-                <rect
-                  width={w * MOD - 2}
-                  height={g.devH}
-                  rx={3}
-                  style={{ fill: KIND_COLOR[pd.kind] ?? '#f8fafc' }}
-                />
-                <rect
-                  x={4}
-                  y={g.devH / 2 - 10}
-                  width={w * MOD - 10}
-                  height={20}
-                  className="pf-face"
-                />
-                {props.wiring &&
-                  POLE_KINDS.has(pd.kind) &&
-                  devicePoles(props.wiring, pd).flatMap((pole) =>
-                    [5, g.devH - 5].map((cy) => (
-                      <circle
-                        key={`${pole}-${cy}`}
-                        cx={poleDx(pd, pole)}
-                        cy={cy}
-                        r={3}
-                        data-testid="pf-port"
-                        data-pole={pole}
-                        className={`pf-port ${pole === 'N' ? 'n' : ''}`}
-                      />
-                    )),
-                  )}
-                {props.wiring &&
-                  isMainsPsu(pd) &&
-                  devicePoles(props.wiring, pd).map((pole) => (
-                    <circle
-                      key={pole}
-                      cx={poleDx(pd, pole)}
-                      cy={g.devH - 5}
-                      r={3}
-                      data-testid="pf-port"
-                      data-pole={pole}
-                      className={`pf-port ${pole === 'N' ? 'n' : ''}`}
+                {fuseOwner(pd.id) ? (
+                  <RailFuse pd={pd} h={g.devH} label />
+                ) : (
+                  <>
+                    <rect
+                      width={w * MOD - 2}
+                      height={g.devH}
+                      rx={3}
+                      style={{ fill: KIND_COLOR[pd.kind] ?? '#f8fafc' }}
                     />
-                  ))}
-                {props.wiring && (pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput') && (
-                  <>
-                    {pd.kind === 'knxActuator' && !isLedActuator(pd) && (
-                      <circle cx={poleDx(pd, null)} cy={g.devH - 5} r={3} className="pf-port" />
+                    <rect
+                      x={4}
+                      y={g.devH / 2 - 10}
+                      width={w * MOD - 10}
+                      height={20}
+                      className="pf-face"
+                    />
+                    {props.wiring &&
+                      POLE_KINDS.has(pd.kind) &&
+                      devicePoles(props.wiring, pd).flatMap((pole) =>
+                        [5, g.devH - 5].map((cy) => (
+                          <circle
+                            key={`${pole}-${cy}`}
+                            cx={poleDx(pd, pole)}
+                            cy={cy}
+                            r={3}
+                            data-testid="pf-port"
+                            data-pole={pole}
+                            className={`pf-port ${pole === 'N' ? 'n' : ''}`}
+                          />
+                        )),
+                      )}
+                    {props.wiring &&
+                      isMainsPsu(pd) &&
+                      devicePoles(props.wiring, pd).map((pole) => (
+                        <circle
+                          key={pole}
+                          cx={poleDx(pd, pole)}
+                          cy={g.devH - 5}
+                          r={3}
+                          data-testid="pf-port"
+                          data-pole={pole}
+                          className={`pf-port ${pole === 'N' ? 'n' : ''}`}
+                        />
+                      ))}
+                    {props.wiring &&
+                      (pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput') && (
+                        <>
+                          {pd.kind === 'knxActuator' && !isLedActuator(pd) && (
+                            <circle
+                              cx={poleDx(pd, null)}
+                              cy={g.devH - 5}
+                              r={3}
+                              className="pf-port"
+                            />
+                          )}
+                          {Array.from({ length: pd.channels ?? 0 }, (_, c) => (
+                            <circle
+                              key={c}
+                              cx={channelShare(props.wiring, pd, c + 1) * devW(pd)}
+                              cy={5}
+                              r={3}
+                              data-testid="pf-port"
+                              data-pole={isLedActuator(pd) ? channelName(c + 1) : undefined}
+                              className={`pf-port${usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
+                            />
+                          ))}
+                        </>
+                      )}
+                    {props.wiring && (isLedActuator(pd) || pd.kind === 'dcSupply') && (
+                      <>
+                        {(['V+', 'GND'] as const).map((pole) => (
+                          <circle
+                            key={pole}
+                            cx={dcShare(props.wiring, pd, pole) * devW(pd)}
+                            cy={5}
+                            r={3}
+                            data-testid="pf-port"
+                            data-pole={pole}
+                            className={`pf-port ${coreClass(pole)}`}
+                          />
+                        ))}
+                        {[
+                          ...(isLedActuator(pd)
+                            ? Array.from({ length: pd.channels ?? 0 }, (_, c) => ({
+                                name: channelName(c + 1),
+                                at: channelShare(props.wiring, pd, c + 1),
+                              }))
+                            : []),
+                          ...(['V+', 'GND'] as const).map((name) => ({
+                            name,
+                            at: dcShare(props.wiring, pd, name),
+                          })),
+                        ].map((q) => (
+                          <text key={q.name} x={q.at * devW(pd)} y={14} className="pf-port-name">
+                            {q.name}
+                          </text>
+                        ))}
+                      </>
                     )}
-                    {Array.from({ length: pd.channels ?? 0 }, (_, c) => (
-                      <circle
-                        key={c}
-                        cx={channelShare(props.wiring, pd, c + 1) * devW(pd)}
-                        cy={5}
-                        r={3}
-                        data-testid="pf-port"
-                        data-pole={isLedActuator(pd) ? channelName(c + 1) : undefined}
-                        className={`pf-port${usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
-                      />
-                    ))}
-                  </>
-                )}
-                {props.wiring && (isLedActuator(pd) || pd.kind === 'dcSupply') && (
-                  <>
-                    {(['V+', 'GND'] as const).map((pole) => (
-                      <circle
-                        key={pole}
-                        cx={dcShare(props.wiring, pd, pole) * devW(pd)}
-                        cy={5}
-                        r={3}
-                        data-testid="pf-port"
-                        data-pole={pole}
-                        className={`pf-port ${coreClass(pole)}`}
-                      />
-                    ))}
-                    {[
-                      ...(isLedActuator(pd)
-                        ? Array.from({ length: pd.channels ?? 0 }, (_, c) => ({
-                            name: channelName(c + 1),
-                            at: channelShare(props.wiring, pd, c + 1),
-                          }))
-                        : []),
-                      ...(['V+', 'GND'] as const).map((name) => ({
-                        name,
-                        at: dcShare(props.wiring, pd, name),
-                      })),
-                    ].map((q) => (
-                      <text key={q.name} x={q.at * devW(pd)} y={14} className="pf-port-name">
-                        {q.name}
+                    {props.wiring && hasKnxTerminal(pd) && (
+                      <g
+                        transform={`translate(${knxShare(pd) * devW(pd)} ${g.devH - 8})`}
+                        data-testid="pf-knx"
+                      >
+                        <rect x={-6} width={6} height={7} className="pf-knx minus" />
+                        <rect width={6} height={7} className="pf-knx plus" />
+                        <title>{t('panelView.knxTerminal')}</title>
+                      </g>
+                    )}
+                    <text
+                      x={(w * MOD - 2) / 2}
+                      y={!props.wiring ? 16 : isLedActuator(pd) || pd.kind === 'dcSupply' ? 27 : 22}
+                      className="pf-label"
+                    >
+                      {pd.label || '?'}
+                    </text>
+                    {pd.phases && (
+                      <text
+                        x={(w * MOD - 2) / 2}
+                        y={props.wiring ? 34 : 30}
+                        className="pf-phase"
+                        data-testid="pf-phase"
+                      >
+                        {phaseText(pd.phases)}
                       </text>
-                    ))}
+                    )}
+                    <text
+                      x={(w * MOD - 2) / 2}
+                      y={g.devH - (props.wiring ? 13 : 8)}
+                      className="pf-meta"
+                    >
+                      {meta(t, pd)}
+                    </text>
                   </>
                 )}
-                {props.wiring && hasKnxTerminal(pd) && (
-                  <g
-                    transform={`translate(${knxShare(pd) * devW(pd)} ${g.devH - 8})`}
-                    data-testid="pf-knx"
-                  >
-                    <rect x={-6} width={6} height={7} className="pf-knx minus" />
-                    <rect width={6} height={7} className="pf-knx plus" />
-                    <title>{t('panelView.knxTerminal')}</title>
-                  </g>
-                )}
-                <text
-                  x={(w * MOD - 2) / 2}
-                  y={!props.wiring ? 16 : isLedActuator(pd) || pd.kind === 'dcSupply' ? 27 : 22}
-                  className="pf-label"
-                >
-                  {pd.label || '?'}
-                </text>
-                {pd.phases && (
-                  <text
-                    x={(w * MOD - 2) / 2}
-                    y={props.wiring ? 34 : 30}
-                    className="pf-phase"
-                    data-testid="pf-phase"
-                  >
-                    {phaseText(pd.phases)}
-                  </text>
-                )}
-                <text
-                  x={(w * MOD - 2) / 2}
-                  y={g.devH - (props.wiring ? 13 : 8)}
-                  className="pf-meta"
-                >
-                  {meta(t, pd)}
-                </text>
               </g>
             );
           })}
+          {drag && dragged && !byId.has(drag.id) && (
+            <g
+              transform={`translate(${drag.x} ${drag.y})`}
+              className="pf-dev"
+              data-testid="pf-fuse-drag"
+            >
+              <RailFuse pd={dragged} h={g.devH} label />
+            </g>
+          )}
           {props.wiring && (
             <g className="pf-wiring">
               {/* hřebenová propojka chrániče: jedno izolované těleso pod přístroji, ven jdou jen zuby */}
@@ -1181,12 +1276,12 @@ function Front(props: {
                 <text x={12} y={18} className="pf-term-title">
                   {t('panelView.terminals')}
                   <tspan className="pf-term-count" data-testid="panel-terminal-blocks">
-                    {' · '}
-                    {t('panelView.blocks', {
-                      lnpe: props.wiring.blocks.lnpe,
-                      ll: props.wiring.blocks.ll,
-                      ft: props.wiring.blocks.feedThrough,
-                    })}
+                    {(['lnpe', 'll', 'feedThrough', 'fuse'] as const)
+                      .filter((k) => props.wiring!.blocks[k] > 0)
+                      .map(
+                        (k) => ` · ${t(`panelView.blocks.${k}`, { n: props.wiring!.blocks[k] })}`,
+                      )
+                      .join('')}
                   </tspan>
                 </text>
                 {terms.items.map(({ g: tg, x, row, tw }, k) => {
@@ -1247,6 +1342,72 @@ function Front(props: {
                     );
                   }
                   const active = props.selected === tg.panelDeviceId;
+                  if (tg.block === 'fuse') {
+                    const fuse = props.wiring!.fuses.find((f) => f === tg)!;
+                    const rating =
+                      fuse.fuseA === null ? '? A' : `${fuse.fuseA.toLocaleString('cs-CZ')} A`;
+                    return (
+                      <g
+                        key={`fuse-${tg.panelDeviceId}`}
+                        data-testid="panel-fuse"
+                        data-label={tg.label}
+                        className={`pf-term-group ${active ? 'active' : ''}`}
+                        data-nopan
+                        onPointerDown={(ev) => {
+                          pick(tg.panelDeviceId);
+                          if (byId.get(tg.panelDeviceId)?.locked) return;
+                          try {
+                            svgRef.current?.setPointerCapture(ev.pointerId);
+                          } catch {
+                            // syntetická událost – viz tažení přístroje
+                          }
+                          const q = toLocal(ev);
+                          const dx = MOD / 2;
+                          const dy = g.devH / 2;
+                          setDrag({
+                            id: fuseRailId(tg.panelDeviceId),
+                            dx,
+                            dy,
+                            x: q.x - dx,
+                            y: q.y - dy,
+                          });
+                        }}
+                      >
+                        <text
+                          transform={`translate(${x + tw / 2 + 2.5} ${ty + TERM_TOP - 3}) rotate(-90)`}
+                          className="pf-term-label vertical"
+                        >
+                          {tg.label}
+                        </text>
+                        <g transform={`translate(${x} ${ty + TERM_TOP})`}>
+                          <rect width={FUSE_W - 1} height={TERM_H} rx={1} className="pf-body" />
+                          {/* značka pojistky: obdélník s vodičem procházejícím středem */}
+                          <path d={`M${(FUSE_W - 1) / 2} 3 V23`} className="pf-fuse-line" />
+                          <rect
+                            x={(FUSE_W - 1) / 2 - 3}
+                            y={6}
+                            width={6}
+                            height={14}
+                            className="pf-fuse"
+                          />
+                          <text x={(FUSE_W - 1) / 2} y={33} className="pf-fuse-rating">
+                            {rating}
+                          </text>
+                        </g>
+                        <title>
+                          {t('panelView.fuseTitle', {
+                            type: FUSE_TERMINAL.type,
+                            fuse: FUSE_TERMINAL.fuse,
+                            rating,
+                            from: fuse.supplyIds
+                              .map((id) => byId.get(id)?.label ?? '?')
+                              .join(' + '),
+                            to: byId.get(tg.panelDeviceId)?.label ?? '?',
+                          })}
+                        </title>
+                      </g>
+                    );
+                  }
                   const own = wires.filter((w) => w.group === tg);
                   return (
                     <g

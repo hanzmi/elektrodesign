@@ -1,4 +1,5 @@
-import type { Id, LinePhase, PanelDeviceKind, Project } from '@ed/core';
+import { FUSE_TERMINAL, railDevices } from '../dc-fuse';
+import type { Id, LinePhase, PanelDevice, PanelDeviceKind, Project } from '@ed/core';
 import { previewPanelLayout } from './commands';
 import { defaultModules } from './layout';
 import {
@@ -245,6 +246,8 @@ export function panelScene(
     bodies: [[conductor]],
     units: C.barTerminals,
   });
+  const own = railDevices(project, panelId).filter((d) => d.slot && d.slot.row < rows);
+  const onRail = new Map(own.map((d) => [d.id, d]));
   const groups: TermGroupIn[] = wiring
     ? [
         {
@@ -257,6 +260,15 @@ export function panelScene(
         bar(PE_BAR_KEY, 'PE', 'PE'),
         ...wiring.nBars.map((b) => bar(nBarKey(b.id), b.label, 'N')),
         ...(wiring.incoming.met ? [bar(MET_BAR_KEY, 'MET', 'MET')] : []),
+        ...wiring.fuses
+          .filter((f) => !f.railId || !onRail.has(f.railId))
+          .map((f) => ({
+            key: terminalKey(f),
+            group: f.label,
+            deviceId: f.panelDeviceId,
+            bodies: terminalBodies(f),
+            units: FUSE_TERMINAL.widthMm / C.terminalWidthMm,
+          })),
         ...wiring.terminals.map((t) => ({
           key: terminalKey(t),
           group: t.label,
@@ -301,8 +313,7 @@ export function panelScene(
     height: C.railHeightMm,
     depth: C.railDepthMm,
   }));
-  const devices: Scene3dDevice[] = Object.values(project.panelDevices)
-    .filter((d) => d.panelId === panelId && d.slot && d.slot.row < rows)
+  const devices: Scene3dDevice[] = own
     .sort((a, b) => a.slot!.row - b.slot!.row || a.slot!.index - b.slot!.index)
     .map((d) => {
       const rail = rails[d.slot!.row]!;
@@ -341,7 +352,7 @@ export function panelScene(
     });
   });
   const { wires, busbars } = wiring
-    ? routeWires(project, wiring, devices, rails, terminals, terminalRails, enclosure)
+    ? routeWires(onRail, wiring, devices, rails, terminals, terminalRails, enclosure)
     : { wires: [], busbars: [] };
   return {
     rows,
@@ -364,7 +375,7 @@ export function panelScene(
  * křížící vodiče neprotínají.
  */
 function routeWires(
-  project: Project,
+  onRail: ReadonlyMap<Id, PanelDevice>,
   wiring: PanelWiring,
   devices: Scene3dDevice[],
   rails: Scene3dRail[],
@@ -418,7 +429,7 @@ function routeWires(
   };
   const placed: PlacedConductor<Pin>[] = panelConductors(
     wiring,
-    devices.map((d) => project.panelDevices[d.id]!),
+    devices.map((d) => onRail.get(d.id)!),
   ).flatMap((w) => {
     const start = pinOf(w.from);
     const end = pinOf(w.to);
@@ -488,7 +499,7 @@ function routeWires(
       kind: w.link
         ? w.link.from === null
           ? 'incoming'
-          : w.link.kind === 'supply' || w.link.kind === 'dc'
+          : w.link.kind === 'supply' || w.link.kind === 'dc' || w.link.kind === 'dcParallel'
             ? 'supply'
             : 'wire'
         : KIND[w.use],
@@ -503,7 +514,7 @@ function routeWires(
 
   const busbars = panelCombs(
     wiring,
-    devices.map((d) => project.panelDevices[d.id]!),
+    devices.map((d) => onRail.get(d.id)!),
   ).map(({ from, to, teeth }): Scene3dBusbar => {
     const rcd = byId.get(from.id)!;
     const at = teeth.map((q) => {

@@ -1,3 +1,4 @@
+import { railDevices } from '../dc-fuse';
 import { CommandError, type Id, type PanelDevice, type Project } from '@ed/core';
 import type { CircuitRow } from './circuits';
 import { previewPanelLayout } from './commands';
@@ -101,11 +102,9 @@ function panelData(p: Project, panelId: Id) {
   const preview = previewPanelLayout(p, panelId);
   const rows = Math.max(1, panel.enclosure.rows ?? preview.rows);
   const perRow = Math.max(1, panel.enclosure.modulesPerRow ?? preview.modulesPerRow);
-  const devices = Object.values(p.panelDevices)
-    .filter((d) => d.panelId === panelId)
-    .sort(
-      (a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }) || (a.id < b.id ? -1 : 1),
-    );
+  const devices = railDevices(p, panelId).sort(
+    (a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }) || (a.id < b.id ? -1 : 1),
+  );
   const placed = devices.filter((d) => d.slot && d.slot.row < rows);
   const unplaced = devices.filter((d) => !d.slot || d.slot.row >= rows);
   return { panel, rows, perRow, placed, unplaced };

@@ -156,7 +156,7 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
       ],
       ...bom.panelDevices.map((r) => [
         [
-          t(`panelDevice.kind.${r.kind}`),
+          r.fuseTerminal ? t('bom.fuseTerminal') : t(`panelDevice.kind.${r.kind}`),
           r.dcVoltageV && `${r.dcVoltageV} V`,
           r.dcPowerW && `${r.dcPowerW} W`,
         ]

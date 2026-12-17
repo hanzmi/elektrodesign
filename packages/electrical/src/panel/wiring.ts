@@ -1,3 +1,4 @@
+import { dcFuse, fuseRailId } from '../dc-fuse';
 import type { Id, LinePhase, PanelDevice, Project } from '@ed/core';
 import { circuitAt } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
@@ -6,6 +7,7 @@ import {
   directSupply,
   isLedActuator,
   isMainsPsu,
+  parallelSupplies,
   type PanelBus,
   panelBuses,
   supplyBreaker,
@@ -24,7 +26,9 @@ export type PanelLinkKind =
   /** Napájení KNX aktoru nebo zdroje 12/24 V z jističe. */
   | 'supply'
   /** Vodiče V+ a GND ze zdroje 12/24 V do LED aktoru. */
-  | 'dc';
+  | 'dc'
+  /** Propojení V+ a GND zdrojů 12/24 V v paralelním provozu. */
+  | 'dcParallel';
 
 export interface PanelLink {
   /** null = přívod do rozvaděče. */
@@ -82,7 +86,20 @@ export interface NBar {
  * NL-PE), jedna na kabel; `feedThrough` = průchozí svorka na každou fázovou a další žílu,
  * N a PE na můstky.
  */
-export type TerminalBlockKind = 'lnpe' | 'feedThrough';
+/** `fuse` = pojistková svorka v přívodu V+ LED aktoru (`FUSE_TERMINAL`). */
+export type TerminalBlockKind = 'lnpe' | 'feedThrough' | 'fuse';
+
+/** Strany pojistkové svorky: od zdroje a k aktoru. */
+export const FUSE_IN = 'V+';
+export const FUSE_OUT = 'V+F';
+
+export interface FuseGroup extends TerminalGroup {
+  supplyIds: Id[];
+  /** Pojistka na liště přístrojů (`fuseRailId`); null = mezi řadovými svorkami. */
+  railId: Id | null;
+  /** Jmenovitý proud vložky, A; null = nezadáno. */
+  fuseA: number | null;
+}
 
 /**
  * Řadové svorky skupiny zleva doprava; každá je seznam žil v jejích patrech odshora. Patrová
@@ -92,6 +109,7 @@ export type TerminalBlockKind = 'lnpe' | 'feedThrough';
 export function terminalBodies(
   g: Pick<TerminalGroup, 'conductors' | 'ownNPe' | 'block'>,
 ): string[][] {
+  if (g.block === 'fuse') return [[...g.conductors]];
   const live = g.conductors.filter((c) => c !== 'N' && c !== 'PE');
   if (g.block === 'lnpe') {
     if (live.join(',') === 'L1,L2,L3')
@@ -203,6 +221,8 @@ export interface PanelWiring {
   peRail: number;
   /** Svorkovnice vývodů zleva doprava podle polohy přístrojů na liště. */
   terminals: TerminalGroup[];
+  /** Pojistkové svorky v přívodech V+ LED aktorů (`dcFuse`). */
+  fuses: FuseGroup[];
   /** Obsazené vývody (obvody s prvky), v pořadí tabulky obvodů. */
   outputs: PanelOutput[];
 }
@@ -218,6 +238,11 @@ const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
  */
 export function supplyPhases(p: Project, pd: PanelDevice): LinePhase[] {
   if (pd.phases?.length) return [...pd.phases];
+  // na přívodu: bez zadaných pólů podle přívodu rozvaděče (výchozí přívod je třífázový)
+  if (pd.poles === null && (INCOMING_KINDS as readonly string[]).includes(pd.kind)) {
+    const { feed, threePhase } = incomingSupply(p, pd.panelId);
+    return threePhase ? ['L1', 'L2', 'L3'] : feed ? supplyPhases(p, feed) : [];
+  }
   if (isLedActuator(pd)) return [];
   if (pd.kind === 'knxActuator' || isMainsPsu(pd)) {
     const supply = directSupply(p, pd);
@@ -229,6 +254,20 @@ export function supplyPhases(p: Project, pd: PanelDevice): LinePhase[] {
   if (circuit) return [circuit];
   const rcd = pd.rcdId ? p.panelDevices[pd.rcdId] : undefined;
   return rcd?.phases?.length === 1 ? [...rcd.phases] : [];
+}
+
+/** Přístroje přímo na přívodu rozvaděče. */
+const INCOMING_KINDS = ['mainSwitch', 'meter', 'spd'] as const;
+
+/** Vývod nadřazeného rozvaděče a počet fází přívodu: podle něj, hlavního vypínače, elektroměru. */
+function incomingSupply(p: Project, panelId: Id) {
+  const panel = p.panels[panelId];
+  const feed = panel?.feedDeviceId ? p.panelDevices[panel.feedDeviceId] : undefined;
+  const own = Object.values(p.panelDevices).filter((d) => d.panelId === panelId);
+  const known = (kind: PanelDevice['kind']) =>
+    own.filter((d) => d.kind === kind && d.poles !== null).sort(byLabel)[0]?.poles;
+  const poles = feed?.poles ?? known('mainSwitch') ?? known('meter') ?? null;
+  return { feed, threePhase: poles === null || poles >= 3 };
 }
 
 export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]): PanelWiring {
@@ -275,6 +314,13 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     const s = directSupply(p, pd);
     if (s?.panelId === panelId)
       links.push({ from: s.id, to: pd.id, kind: s.kind === 'dcSupply' ? 'dc' : 'supply' });
+  }
+
+  // paralelní zdroje se propojí do řetězu V+ a GND
+  for (const pd of of('dcSupply')) {
+    const group = parallelSupplies(p, pd);
+    const i = group.findIndex((x) => x.id === pd.id);
+    if (i > 0) links.push({ from: group[i - 1]!.id, to: pd.id, kind: 'dcParallel' });
   }
 
   const outputs = rows
@@ -337,13 +383,7 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
         }))
         .map((g) => ({ ...g, ownNPe: g.ownNPe || g.block === 'lnpe' }));
     });
-  const panel = p.panels[panelId];
-  const feed = panel?.feedDeviceId ? p.panelDevices[panel.feedDeviceId] : undefined;
-  const poles =
-    feed?.poles ??
-    [...of('mainSwitch'), ...of('meter')].find((d) => d.poles !== null)?.poles ??
-    null;
-  const threePhase = poles === null || poles >= 3;
+  const { feed, threePhase } = incomingSupply(p, panelId);
   const phases = cableConductors(null, threePhase).filter((c) => /^L/.test(c));
   // podružný rozvaděč dostává z vývodu N i PE; hlavní podle typu sítě
   const main = !feed;
@@ -377,7 +417,27 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   // přívod přípojnice: N nebo propojka z PE (rozdělení PEN), PE nebo PEN
   const inN = penSplit || conductors.includes('N') ? 1 : 0;
   const inPe = conductors.some((c) => c === 'PE' || c === 'PEN') ? 1 : 0;
-  const blocks = { lnpe: 0, ll: 0, feedThrough: 0 };
+  const fuses = all.flatMap((d): FuseGroup[] => {
+    const f = dcFuse(p, d);
+    if (!f?.fitted || p.panelDevices[f.supplyId]?.panelId !== panelId) return [];
+    return [
+      {
+        panelDeviceId: d.id,
+        supplyIds: f.supplyIds,
+        railId: d.fuseSlot ? fuseRailId(d.id) : null,
+        fuseA: f.fuseA,
+        channel: 0,
+        circuit: '',
+        label: `F ${d.label}`,
+        cable: null,
+        conductors: [FUSE_IN, FUSE_OUT],
+        block: 'fuse',
+        nBar: 'main',
+        ownNPe: false,
+      },
+    ];
+  });
+  const blocks = { lnpe: 0, ll: 0, feedThrough: 0, fuse: fuses.length };
   for (const g of terminals) {
     for (const body of terminalBodies(g)) {
       if (body.length > 2) blocks.lnpe += 1;
@@ -408,6 +468,7 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
       inPe + (penSplit ? 1 : 0) + (main ? 1 : 0) + peOf((g) => !g.ownNPe) + supplyEarths.length,
     peRail: peOf((g) => g.ownNPe),
     terminals,
+    fuses,
     outputs,
   };
 }

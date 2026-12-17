@@ -249,7 +249,7 @@ describe('svorky vývodů podle kabelu', () => {
     expect(terminalBodies(of('AK1.A')!)).toEqual([['BK'], ['BN', 'N', 'PE']]);
     expect(terminalBodies(of('FA01')!)).toEqual([['L'], ['1']]);
     // žaluzie 2 × (patrová + průchozí), ostatní 2 × (L a další žíla); N a PE na přípojnice
-    expect(w.blocks).toEqual({ lnpe: 2, ll: 0, feedThrough: 6 });
+    expect(w.blocks).toEqual({ lnpe: 2, ll: 0, feedThrough: 6, fuse: 0 });
     // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
     expect([w.peCount, w.peRail]).toEqual([5, 2]);
   });
@@ -331,6 +331,20 @@ describe('svorky vývodů podle kabelu', () => {
     // změna druhu kanálů zruší napájení, které už nedává smysl
     s.run(updatePanelDevice({ id: led, channelType: 'switch' }));
     expect(s.p.panelDevices[led]!.supplyId).toBeNull();
+  });
+
+  it('hlavní vypínač bez zadaných pólů je na všech fázích přívodu', () => {
+    const s = setup();
+    const q = s.pd('mainSwitch', 'Q01', { place: true });
+    expect(panelWiring(s.p, s.panelId, []).phases[q]).toEqual(['L1', 'L2', 'L3']);
+    const wires = () => {
+      const w = panelWiring(s.p, s.panelId, []);
+      return panelConductors(w, Object.values(s.p.panelDevices)).filter((c) => c.use === 'link');
+    };
+    expect(wires().map((c) => c.core)).toEqual(['L1', 'L2', 'L3']);
+    // jednofázový přívod podle elektroměru: fázi nehádáme
+    s.pd('meter', 'PM1', { poles: 1 });
+    expect(panelWiring(s.p, s.panelId, []).phases[q]).toEqual([]);
   });
 
   it('duplikát přístroje má stejné nastavení, další volné označení a vlastní místo na liště', () => {
@@ -478,7 +492,7 @@ describe('svorky vývodů podle kabelu', () => {
       ['L1', 'N', 'PE'],
       ['L2', 'L3'],
     ]);
-    expect(w.blocks).toEqual({ lnpe: 3, ll: 1, feedThrough: 0 });
+    expect(w.blocks).toEqual({ lnpe: 3, ll: 1, feedThrough: 0, fuse: 0 });
     // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
     expect([w.peCount, w.peRail]).toEqual([3, 3]);
     expect(w.nBars).toEqual([{ id: 'main', label: 'N', count: 4 }]);

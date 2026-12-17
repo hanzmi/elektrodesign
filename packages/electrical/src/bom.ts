@@ -1,3 +1,4 @@
+import { dcFuse } from './dc-fuse';
 import {
   type Catalog,
   type CatalogItem,
@@ -47,6 +48,8 @@ export interface BomPanelDeviceRow {
   /** Zdroj 12/24 V DC. */
   dcVoltageV?: number;
   dcPowerW?: number;
+  /** Pojistková svorka v přívodu LED aktoru (`FUSE_TERMINAL`); `ratedCurrentA` = vložka. */
+  fuseTerminal?: true;
   /** RP/FA01, RP/FA02… */
   labels: string[];
   count: number;
@@ -117,12 +120,31 @@ function panelDeviceRows(
       ...(pd.dcVoltageV ? { dcVoltageV: pd.dcVoltageV } : {}),
       ...(pd.dcPowerW ? { dcPowerW: pd.dcPowerW } : {}),
     };
-    const key = JSON.stringify(params);
-    locate?.('panel:' + key, panel.deviceId);
-    const row = rows.get(key) ?? { ...params, labels: [], count: 0 };
-    row.labels.push(`${panel.label}/${pd.label}`);
-    row.count += 1;
-    rows.set(key, row);
+    const add = (item: Omit<BomPanelDeviceRow, 'labels' | 'count'>, label: string) => {
+      const key = JSON.stringify(item);
+      locate?.('panel:' + key, panel.deviceId);
+      const row = rows.get(key) ?? { ...item, labels: [], count: 0 };
+      row.labels.push(`${panel.label}/${label}`);
+      row.count += 1;
+      rows.set(key, row);
+    };
+    add(params, pd.label);
+    const fuse = dcFuse(project, pd);
+    if (fuse?.fitted)
+      add(
+        {
+          kind: 'terminalBlock',
+          characteristic: null,
+          ratedCurrentA: fuse.fuseA,
+          poles: null,
+          residualMa: null,
+          rcdType: null,
+          channelType: null,
+          channels: null,
+          fuseTerminal: true,
+        },
+        `F ${pd.label}`,
+      );
   }
   for (const r of rows.values())
     r.labels.sort((a, b) => a.localeCompare(b, 'cs', { numeric: true }));

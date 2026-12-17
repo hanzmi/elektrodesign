@@ -1,13 +1,22 @@
 import {
+  type CommandContext,
   CommandError,
   type EnclosureMounting,
   type Id,
+  type PanelDevice,
   type PanelEnclosure,
   type Project,
   defineCommand,
 } from '@ed/core';
 import type { Draft } from 'immer';
-import { type LayoutDevice, type LayoutResult, defaultModules, planPanelLayout } from './layout';
+import { dcFuse, fuseDevice, fuseOwner, railDevices } from '../dc-fuse';
+import {
+  type LayoutDevice,
+  type LayoutResult,
+  defaultModules,
+  insertInRow,
+  planPanelLayout,
+} from './layout';
 
 /**
  * Příkazy rozvaděče z M5a: skříň, automatické rozložení, ruční přesun přístroje a přívod
@@ -25,20 +34,18 @@ function panelOf(d: D | Project, id: Id) {
 
 /** Vstup pro rozložení: přístroje rozvaděče s příznakem ruční polohy. */
 export function layoutInput(project: Project, panelId: Id): LayoutDevice[] {
-  return Object.values(project.panelDevices)
-    .filter((pd) => pd.panelId === panelId)
-    .map((pd) => ({
-      id: pd.id,
-      kind: pd.kind,
-      label: pd.label,
-      poles: pd.poles,
-      channels: pd.channels,
-      channelType: pd.channelType,
-      modules: pd.modules,
-      rcdId: pd.rcdId,
-      slot: pd.slot ? { row: pd.slot.row, index: pd.slot.index } : null,
-      pinned: pd.locked || (pd.slot?.manual ?? false),
-    }));
+  return railDevices(project, panelId).map((pd) => ({
+    id: pd.id,
+    kind: pd.kind,
+    label: pd.label,
+    poles: pd.poles,
+    channels: pd.channels,
+    channelType: pd.channelType,
+    modules: pd.modules,
+    rcdId: pd.rcdId,
+    slot: pd.slot ? { row: pd.slot.row, index: pd.slot.index } : null,
+    pinned: pd.locked || (pd.slot?.manual ?? false),
+  }));
 }
 
 /** Návrh rozložení rozvaděče bez změny modelu (pro náhled a nálezy). */
@@ -88,24 +95,32 @@ export const layoutPanel = defineCommand<{ panelId: Id; resetManual?: boolean }>
   (d, { panelId, resetManual }) => {
     const p = panelOf(d, panelId);
     if (resetManual)
-      for (const pd of Object.values(d.panelDevices))
-        if (pd.panelId === panelId && !pd.locked && pd.slot?.manual) pd.slot = null;
+      for (const pd of Object.values(d.panelDevices)) {
+        if (pd.panelId !== panelId || pd.locked) continue;
+        if (pd.slot?.manual) pd.slot = null;
+        if (pd.fuseSlot) pd.fuseSlot = null;
+      }
     const r = planPanelLayout(layoutInput(d as Project, panelId), p.enclosure);
     if (r.chosenEnclosure && (p.enclosure.rows === null || p.enclosure.modulesPerRow === null)) {
       p.enclosure.rows = r.chosenEnclosure.rows;
       p.enclosure.modulesPerRow = r.chosenEnclosure.modulesPerRow;
     }
     for (const [id, slot] of Object.entries(r.slots)) {
-      const pd = d.panelDevices[id as Id]!;
-      if (pd.locked || pd.slot?.manual) continue;
+      const pd = d.panelDevices[id as Id];
+      // pojistky na liště mají vždy ruční polohu
+      if (!pd || pd.locked || pd.slot?.manual) continue;
       pd.slot = slot ? { ...slot, manual: false } : null;
     }
   },
 );
 
-/** Ruční poloha přístroje na řadě a modulu; překryv a výjezd z lišty odmítne. */
-export function placeAtSlot(d: D, id: Id, row: number, index: number): void {
-  const pd = d.panelDevices[id]!;
+/**
+ * Ruční poloha přístroje na řadě a modulu. Na obsazeném místě se sousedé rozestoupí (zamčené
+ * a pro automatiku i ruční zůstanou); když se do řady nevejde, příkaz ji odmítne.
+ */
+export function placeAtSlot(d: D, id: Id, row: number, index: number, ctx: CommandContext): void {
+  const owner = fuseOwner(id);
+  const pd = owner ? fuseDevice(d.panelDevices[owner] as PanelDevice) : d.panelDevices[id]!;
   const e = panelOf(d, pd.panelId).enclosure;
   const w = Math.max(1, Math.ceil(defaultModules(pd)));
   if (!Number.isInteger(row) || !Number.isInteger(index) || row < 0 || index < 0)
@@ -115,25 +130,58 @@ export function placeAtSlot(d: D, id: Id, row: number, index: number): void {
     (e.modulesPerRow !== null && index + w > e.modulesPerRow)
   )
     throw new CommandError(`${pd.label} se sem nevejde.`);
-  for (const o of Object.values(d.panelDevices)) {
-    if (o.id === id || o.panelId !== pd.panelId || !o.slot || o.slot.row !== row) continue;
-    const ow = Math.max(1, Math.ceil(defaultModules(o)));
-    if (index < o.slot.index + ow && o.slot.index < index + w)
-      throw new CommandError(`Místo zabírá ${o.label}.`);
+  const items = railDevices(d as Project, pd.panelId)
+    .filter((o) => o.id !== id && o.slot?.row === row)
+    .map((o) => ({
+      id: o.id,
+      index: o.slot!.index,
+      w: Math.max(1, Math.ceil(defaultModules(o))),
+      fixed: o.locked || (ctx.actor === 'automation' && (o.origin === 'manual' || o.slot!.manual)),
+    }));
+  const from = pd.slot?.row === row ? pd.slot.index : null;
+  const r = insertInRow(items, { w, from }, index, e.modulesPerRow ?? Infinity);
+  if (!r) {
+    const wall = items.find((o) => o.fixed && index < o.index + o.w && o.index < index + w);
+    throw new CommandError(
+      wall
+        ? `Místo zabírá ${d.panelDevices[fuseOwner(wall.id) ?? wall.id]!.label} a nejde posunout.`
+        : `${pd.label} se sem nevejde, řada je plná.`,
+    );
   }
-  pd.slot = { row, index, manual: true };
+  for (const o of items) {
+    const of = fuseOwner(o.id);
+    const slot = of ? d.panelDevices[of]!.fuseSlot! : d.panelDevices[o.id]!.slot!;
+    if (slot.index !== r.others[o.id]) slot.index = r.others[o.id]!;
+  }
+  const slot = { row, index: r.self, manual: true };
+  if (owner) d.panelDevices[owner]!.fuseSlot = slot;
+  else d.panelDevices[id]!.slot = slot;
 }
 
-/** Přesun přístroje myší na řadu a modul; poloha se stane ruční. Překryv a výjezd z lišty odmítne. */
+/**
+ * Přesun přístroje nebo pojistky (`fuseRailId`) myší na řadu a modul; poloha se stane ruční
+ * a sousedé se rozestoupí.
+ */
 export const movePanelDevice = defineCommand<{ id: Id; row: number; index: number }>(
   'panelDevice.move',
-  (d, { id, row, index }) => {
-    const pd = d.panelDevices[id];
+  (d, { id, row, index }, ctx) => {
+    const owner = fuseOwner(id);
+    const pd = d.panelDevices[owner ?? id];
     if (!pd) throw new CommandError(`Přístroj ${id} neexistuje.`);
+    if (owner && !dcFuse(d as Project, pd as PanelDevice)?.fitted)
+      throw new CommandError(`${pd.label} nemá v přívodu pojistku.`);
     if (pd.locked) throw new CommandError(`${pd.label} je zamčený.`);
-    placeAtSlot(d, id, row, index);
+    placeAtSlot(d, id, row, index, ctx);
   },
 );
+
+/** Vrátí pojistku aktoru z lišty přístrojů mezi řadové svorky. */
+export const parkPanelFuse = defineCommand<{ id: Id }>('panelDevice.parkFuse', (d, { id }) => {
+  const pd = d.panelDevices[id];
+  if (!pd) throw new CommandError(`Přístroj ${id} neexistuje.`);
+  if (pd.locked) throw new CommandError(`${pd.label} je zamčený.`);
+  pd.fuseSlot = null;
+});
 
 /** Vrátí přístroj automatickému rozložení (zruší ruční polohu). */
 export const unpinPanelDevice = defineCommand<{ id: Id }>('panelDevice.unpin', (d, { id }) => {

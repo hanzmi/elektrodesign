@@ -267,7 +267,18 @@ export const panelDeviceSchema = z.strictObject({
   busCurrentMa: positive,
   dcVoltageV: positive.optional(),
   dcPowerW: positive.optional(),
+  parallel: z.boolean().optional(),
   channelMaxA: positive.optional(),
+  inputMaxA: positive.optional(),
+  fuseA: positive.optional(),
+  fuseSlot: z
+    .strictObject({
+      row: z.number().int().min(0),
+      index: z.number().int().min(0),
+      manual: z.boolean(),
+    })
+    .nullable()
+    .optional(),
   modules: z.number().positive().nullable(),
   slot: z
     .strictObject({

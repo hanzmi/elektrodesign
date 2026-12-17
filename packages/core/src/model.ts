@@ -384,8 +384,16 @@ export interface PanelDevice extends EntityBase, Provenance {
   /** Zdroj 12/24 V DC: výstupní napětí (V) a jmenovitý výkon (W). */
   dcVoltageV?: number | null;
   dcPowerW?: number | null;
+  /** Zdroj 12/24 V DC: výrobce dovoluje paralelní provoz a zdroj v něm má pracovat. */
+  parallel?: boolean;
   /** LED aktor: nejvyšší proud jednoho kanálu podle výrobce, A. */
   channelMaxA?: number | null;
+  /** LED aktor: nejvyšší celkový proud aktoru podle výrobce, A; bez něj součet kanálů. */
+  inputMaxA?: number | null;
+  /** LED aktor: jmenovitý proud pojistky v přívodu V+ ze zdroje, A. */
+  fuseA?: number | null;
+  /** Místo této pojistky na liště přístrojů; bez něj je mezi řadovými svorkami. */
+  fuseSlot?: PanelSlot | null;
   /** Šířka v modulech (TE); null = výchozí šířka podle druhu a pólů (M5 Q29). */
   modules: number | null;
   /** Poloha na DIN liště (řada od 0, modul od 0 zleva); null = zatím nerozmístěno. */

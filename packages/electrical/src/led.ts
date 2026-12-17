@@ -20,7 +20,7 @@ export const COPPER_CONDUCTIVITY = 56;
 /** Vyráběné průřezy měděných vodičů, mm². */
 export const WIRE_SECTIONS_MM2 = [0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10] as const;
 
-type ItemOf = (code: string) => CatalogItem | null;
+export type ItemOf = (code: string) => CatalogItem | null;
 
 const itemAt = (p: Project, itemOf: ItemOf, id: Id) => itemOf(p.devices[id]?.catalogCode ?? '');
 
