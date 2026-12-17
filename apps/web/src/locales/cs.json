@@ -944,6 +944,17 @@
       "5": ["červená", "zelená", "modrá", "teplá bílá", "studená bílá"]
     },
     "wattsPerM": "Spotřeba (W/m)",
+    "colorWatts": "{{color}} – spotřeba (W/m)",
+    "wattsTotal": "Celková spotřeba (W/m)",
+    "wattsSum": "Celkem {{w}} W/m",
+    "split": "Rozdělit celkovou spotřebu rovným dílem",
+    "channel": "Kanál",
+    "channelLoad": "Zatížení",
+    "channelOf": "{{a}} z {{max}} A",
+    "channelOver": "Kanál {{channel}} je přetížený: {{a}} A, nejvýš {{max}} A.",
+    "channelUnknown": "chybí údaje",
+    "channelNoLimit": "Zadejte u LED aktoru nejvyšší proud kanálu a zkontroluje se zatížení.",
+    "channelNeedColors": "Pro kontrolu kanálů vyplňte u pásků spotřebu každé barvy a délku.",
     "lengthM": "Délka pásku (m)",
     "power": "Příkon {{w}} W",
     "current": "proud kabelem {{a}} A",
@@ -1479,6 +1490,7 @@
     "noSupply": "KNX aktor {{label}} nemá napájecí jistič.",
     "noPsuBreaker": "Zdroj {{label}} nemá napájecí jistič.",
     "noDcSupply": "LED aktor {{label}} nemá v rozvaděči zdroj 12/24 V, ze kterého by byl napájen.",
+    "ledChannelOver": "LED aktor: kanál {{channel}} je přetížený, pásky odebírají {{a}} A a kanál unese {{maxA}} A.",
     "labelWithoutDevice": "Popisek {{label}} z výkresu: rozvaděč {{panel}} nemá přístroj {{device}}."
   },
   "sld": {
@@ -1598,6 +1610,8 @@
     "addDc": "Přidat zdroj 12/24 V",
     "addDcVolts": "Přidat zdroj {{v}} V",
     "supplyAuto": "automaticky: {{label}}",
+    "channelMaxA": "Nejvyšší proud kanálu (A)",
+    "channelMaxW": "Kanál unese {{w}} W při {{v}} V.",
     "busCurrent": "Odběr ze sběrnice (mA)"
   },
   "view": {

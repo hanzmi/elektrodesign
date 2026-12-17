@@ -199,6 +199,7 @@ export const deviceSchema = z.strictObject({
     .strictObject({
       wattsPerM: z.number().positive().nullable(),
       lengthM: z.number().positive().nullable(),
+      colorWattsPerM: z.array(z.number().positive().nullable()).optional(),
     })
     .nullable()
     .optional(),
@@ -266,6 +267,7 @@ export const panelDeviceSchema = z.strictObject({
   busCurrentMa: positive,
   dcVoltageV: positive.optional(),
   dcPowerW: positive.optional(),
+  channelMaxA: positive.optional(),
   modules: z.number().positive().nullable(),
   slot: z
     .strictObject({

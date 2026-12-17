@@ -61,12 +61,17 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(page.getByTestId('link-status')).toHaveText('Připojeno: RP/AK1.A+B+D · RP/AK1.A.1');
   await page.getByTestId('connect-popover').getByRole('button', { name: 'Zrušit' }).click();
 
-  await page.getByTestId('led-watts').fill('14,4');
-  await page.getByTestId('led-watts').press('Enter');
+  for (const [i, w] of ['4,8', '4,8', '4,8'].entries()) {
+    await page.getByTestId(`led-watts-${i + 1}`).fill(w);
+    await page.getByTestId(`led-watts-${i + 1}`).press('Enter');
+  }
+  await expect(page.getByTestId('led-watts-sum')).toHaveText('Celkem 14,4 W/m');
   await page.getByTestId('led-length').fill('5');
   await page.getByTestId('led-length').press('Enter');
   await expect(page.getByTestId('led-power')).toHaveText('Příkon 72 W · proud kabelem 3 A');
   await expect(page.getByTestId('led-gap-cable')).toBeVisible();
+  await expect(page.getByTestId('led-channels')).toContainText('24 W · 1 A');
+  await expect(page.getByTestId('led-channel-no-limit')).toBeVisible();
 
   // trasa od rozvaděče k pásku
   await ribbonTab(page, 'Elektro');
@@ -115,6 +120,15 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     .first()
     .click();
   await expect(page.getByTestId('pd-no-dc')).toBeVisible();
+  // proud kanálu: barva odebírá 1 A
+  await page.getByTestId('pd-channel-max').fill('0,8');
+  await page.getByTestId('pd-channel-max').press('Enter');
+  await expect(page.getByTestId('led-channel-over')).toHaveCount(3);
+  if (shot) await page.screenshot({ path: `${shot}-over.png` });
+  await page.getByTestId('pd-channel-max').fill('4');
+  await page.getByTestId('pd-channel-max').press('Enter');
+  await expect(page.getByTestId('led-channel-over')).toHaveCount(0);
+  await expect(page.getByTestId('led-channels')).toContainText('1 z 4 A');
   await page.getByTestId('pd-add-dc').click();
   await expect(page.getByTestId('pd-no-dc')).toHaveCount(0);
   await page

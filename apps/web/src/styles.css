@@ -2578,6 +2578,11 @@ button.linklike.ctl {
   background: #e7f8ef;
   font-weight: 600;
 }
+.led-drops .over td {
+  background: #fdecec;
+  color: #b42318;
+  font-weight: 600;
+}
 .led-result {
   font-weight: 600;
 }

@@ -41,6 +41,7 @@ import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useCircuitLabels } from './circuit-labels';
 import { useProjectStore } from '../store';
 import { deviceCaption } from './ConnectPopover';
+import { LedChannels } from './LedChannels';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 
 export { nextPanelDeviceLabel, nextPanelLabel };
@@ -395,6 +396,10 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
   const knxChannels = pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput';
   // systémové přístroje KNX nemají kanály ani jmenovitý proud, jen odběr ze sběrnice
   const knxSystem = !knxChannels && (KNX_BUS_KINDS.includes(pd.kind) || pd.kind === 'knxCoupler');
+  const ledVolts =
+    actuatorLedVoltage(p, (code) => byCode.get(code) ?? null, pd.id) ??
+    directSupply(p, pd)?.dcVoltageV ??
+    null;
   // změna druhu kanálů připojené prvky neodpojí, jen upozorní na nevhodné
   const unsuitable = Object.values(p.connections).filter((c) => {
     if (c.to.kind !== 'panelDevice' || c.to.panelDeviceId !== pd.id) return false;
@@ -490,6 +495,25 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
             testId="pd-channels"
             onCommit={(v) => upd({ id: pd.id, channels: v })}
           />
+          {isLedActuator(pd) && (
+            <>
+              <OptionalNumberField
+                label={t('panelDevice.channelMaxA')}
+                value={pd.channelMaxA ?? null}
+                testId="pd-channel-max"
+                onCommit={(v) => upd({ id: pd.id, channelMaxA: v })}
+              />
+              {pd.channelMaxA && ledVolts && (
+                <p className="meta">
+                  {t('panelDevice.channelMaxW', {
+                    w: (pd.channelMaxA * ledVolts).toLocaleString('cs-CZ'),
+                    v: ledVolts,
+                  })}
+                </p>
+              )}
+              <LedChannels panelDeviceId={pd.id} />
+            </>
+          )}
           <OptionalNumberField
             label={t('panelDevice.busCurrent')}
             value={pd.busCurrentMa}

@@ -1,6 +1,12 @@
 import type { CatalogItem } from '@ed/catalog';
 import { type Id, type Project, connectionOfDevice, defineCommand, CommandError } from '@ed/core';
-import { childrenIndex, isExtraLowVoltage, ledChannelCount, traceToPanel } from './connections';
+import {
+  childrenIndex,
+  isExtraLowVoltage,
+  ledChannelCount,
+  ledSpan,
+  traceToPanel,
+} from './connections';
 
 /**
  * LED pásky: příkon z délky a spotřeby na metr a průřez vodiče podle úbytku napětí na kabelu od
@@ -18,11 +24,29 @@ type ItemOf = (code: string) => CatalogItem | null;
 
 const itemAt = (p: Project, itemOf: ItemOf, id: Id) => itemOf(p.devices[id]?.catalogCode ?? '');
 
+/**
+ * Spotřeba na metr po barvách v pořadí žil; null = u některé barvy chybí. Jednobarevný pásek má
+ * jedinou hodnotu. Rozdělení jen z celkové spotřeby neodhadujeme.
+ */
+export function ledColorWattsPerM(p: Project, itemOf: ItemOf, id: Id): number[] | null {
+  const led = p.devices[id]?.led;
+  const n = ledChannelCount(itemAt(p, itemOf, id));
+  const own = n === 1 ? [led?.wattsPerM ?? null] : (led?.colorWattsPerM ?? []);
+  return own.length === n && own.every((w) => w !== null) ? (own as number[]) : null;
+}
+
+/** Spotřeba celého pásku na metr: součet barev, jinak zadaná celková hodnota. */
+export function ledWattsPerM(p: Project, itemOf: ItemOf, id: Id): number | null {
+  const colors = ledColorWattsPerM(p, itemOf, id);
+  return colors ? colors.reduce((a, w) => a + w, 0) : (p.devices[id]?.led?.wattsPerM ?? null);
+}
+
 /** Příkon pásku, W; null = není to pásek nebo chybí délka či spotřeba na metr. */
 export function ledStripPowerW(p: Project, itemOf: ItemOf, id: Id): number | null {
   const led = p.devices[id]?.led;
-  if (itemAt(p, itemOf, id)?.led?.role !== 'strip' || !led?.wattsPerM || !led.lengthM) return null;
-  return led.wattsPerM * led.lengthM;
+  if (itemAt(p, itemOf, id)?.led?.role !== 'strip' || !led?.lengthM) return null;
+  const perM = ledWattsPerM(p, itemOf, id);
+  return perM ? perM * led.lengthM : null;
 }
 
 /**
@@ -64,6 +88,70 @@ export function ledLoad(
   };
   walk(id);
   return out;
+}
+
+export interface LedChannelLoad {
+  channel: number;
+  /** Pásek připojený na kanál a barva (pořadí žíly), kterou kanál napájí. */
+  deviceId: Id;
+  color: number;
+  colors: number;
+  /** Příkon barvy všech pásků na kanálu (i zapojených za sebou), W, a proud, A. */
+  watts: number;
+  amps: number;
+  /** Pásky bez spotřeby po barvách nebo bez délky (v součtu chybí). */
+  unknown: number;
+  /** Proud je nad nejvyšším proudem kanálu. */
+  over: boolean;
+}
+
+/** Zatížení kanálů LED aktoru pásky: proud každé barvy proti nejvyššímu proudu kanálu. */
+export function ledChannelLoads(
+  p: Project,
+  itemOf: ItemOf,
+  panelDeviceId: Id,
+  index = childrenIndex(p),
+): LedChannelLoad[] {
+  const max = p.panelDevices[panelDeviceId]?.channelMaxA ?? null;
+  const out = new Map<number, LedChannelLoad>();
+  for (const c of Object.values(p.connections)) {
+    if (c.to.kind !== 'panelDevice' || c.to.panelDeviceId !== panelDeviceId) continue;
+    const item = itemAt(p, itemOf, c.deviceId);
+    const voltageV = item?.led?.voltageV;
+    if (item?.led?.role !== 'strip' || !voltageV || !isExtraLowVoltage(item)) continue;
+    const colors = ledChannelCount(item);
+    const span = ledSpan(c.to, colors);
+    const seen = new Set<Id>();
+    const queue = [c.deviceId];
+    for (let id = queue.pop(); id; id = queue.pop()) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      queue.push(...(index.get(id) ?? []));
+      const perM = ledColorWattsPerM(p, itemOf, id);
+      const lengthM = p.devices[id]?.led?.lengthM;
+      span.forEach((channel, color) => {
+        const load = out.get(channel) ?? {
+          channel,
+          deviceId: c.deviceId,
+          color,
+          colors,
+          watts: 0,
+          amps: 0,
+          unknown: 0,
+          over: false,
+        };
+        out.set(channel, load);
+        const w = perM?.[color];
+        if (!w || !lengthM) load.unknown += 1;
+        else {
+          load.watts += w * lengthM;
+          load.amps += (w * lengthM) / voltageV;
+        }
+        load.over = max !== null && load.amps > max + 1e-6;
+      });
+    }
+  }
+  return [...out.values()].sort((a, b) => a.channel - b.channel);
 }
 
 /** Zdroj malého napětí: rozvaděč (zdroje na liště napájejí LED aktory v něm), nebo zdroj v místnosti. */
