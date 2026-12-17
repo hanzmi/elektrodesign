@@ -136,8 +136,9 @@ export function LedSection(props: { device: Device }) {
       />
       {powerW !== null && (
         <p data-testid="led-power">
-          {t('led.power', { w: num(powerW) })}
-          {size?.currentA != null && ` · ${t('led.current', { a: num(size.currentA, 2) })}`}
+          {t(n > 1 ? 'led.powerAll' : 'led.power', { w: num(powerW) })}
+          {size?.currentA != null &&
+            ` · ${t(n > 1 ? 'led.currentCommon' : 'led.current', { a: num(size.currentA, 2) })}`}
         </p>
       )}
       {to && actuator && isLedActuator(actuator) && (

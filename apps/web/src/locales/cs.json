@@ -960,6 +960,8 @@
     "lengthM": "Délka pásku (m)",
     "power": "Příkon {{w}} W",
     "current": "proud kabelem {{a}} A",
+    "powerAll": "Všechny barvy naplno: {{w}} W",
+    "currentCommon": "společným vodičem V+ teče {{a}} A",
     "maxDrop": "Povolený úbytek napětí (%) – celý projekt",
     "distancePanel": "Kabel od KNX stmívače {{from}}: {{m}} m",
     "distance": "Kabel od LED zdroje: {{m}} m",

@@ -68,7 +68,9 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(page.getByTestId('led-watts-sum')).toHaveText('Celkem 14,4 W/m');
   await page.getByTestId('led-length').fill('5');
   await page.getByTestId('led-length').press('Enter');
-  await expect(page.getByTestId('led-power')).toHaveText('Příkon 72 W · proud kabelem 3 A');
+  await expect(page.getByTestId('led-power')).toHaveText(
+    'Všechny barvy naplno: 72 W · společným vodičem V+ teče 3 A',
+  );
   await expect(page.getByTestId('led-gap-cable')).toBeVisible();
   await expect(page.getByTestId('led-channels')).toContainText('24 W · 1 A');
   await expect(page.getByTestId('led-channel-no-limit')).toBeVisible();
