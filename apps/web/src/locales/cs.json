@@ -2241,16 +2241,17 @@
     "disclaimer": "Automatický návrh nenahrazuje odborný elektrotechnický projekt. Soulad s ČSN 33 2130 ed. 4 a ČSN 33 2000-5-52 ed. 2 musí ověřit projektant.",
     "warning": {
       "unconnected": "Zásuvky, které se nepodařilo připojit (vynechané): {{count}}.",
-      "noPath": "Bez přípustné trasy: {{count}} (obvody {{circuits}}). Chybí dveře nebo prostup, případně cestu uzavírá zakázaná oblast. Povolený prostup stěnou nakresli jako trasu v podlaze.",
-      "noRiser": "Jiné podlaží bez stoupačky: {{count}} (obvody {{circuits}}). Nakresli stoupačku.",
+      "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). Z místnosti nevedou nakreslené dveře, nebo cestu uzavírá zakázaná oblast. Doplň dveře, nebo povolený prostup stěnou nakresli jako trasu v podlaze.",
+      "noRiser": "Jiné podlaží bez stoupačky: {{count}} ({{circuits}}). Nakresli stoupačku.",
       "floorBuildUpUnknown": "Skladba podlahy není zadaná ({{floors}}). Nejde ověřit, že se kabely vejdou pod systémovou desku a projdou ve dveřích.",
-      "userCables": "Kabely s vlastním vedením (zamčené, volné, stropem) návrh nechal: {{count}}.",
+      "userCables": "Kabely s vlastním vedením (nakreslené ručně, zamčené nebo stropem) návrh nezměnil: {{count}}.",
       "topologyLocked": "Ručně připojené nebo zamčené zásuvky návrh nepřepojil: {{count}}.",
       "sharedUnavoidable": "Společný úsek se nedal obejít u obvodů {{circuits}}.",
       "noPanel": "V projektu není rozvaděč. Vlož ho do výkresu, zásuvky pak návrh připojí sám.",
       "noPanelForFloor": "Podlaží {{floor}} nenapájí žádný rozvaděč.",
       "noRoom": "Nově připojené prvky mimo místnost: {{count}}. Do obvodů se dělí jen podle podlaží, pro rozdělení po místnostech doplň místnosti.",
-      "maxOutletsMissing": "Největší počet zásuvek na obvod není zadaný, nové obvody ho neomezují. Zadáš ho v Navrhnout zapojení."
+      "maxOutletsMissing": "Největší počet zásuvek na obvod není zadaný, nové obvody ho neomezují. Zadáš ho v Navrhnout zapojení.",
+      "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Zásuvkové obvody k němu návrh vede podlahou, ostatní kabely se nemění."
     },
     "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
     "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (záložka Kabely), délka je bez nich.",

@@ -24,6 +24,8 @@ import {
   saveProtection,
   setRouteEdgeLocked,
   snapToWallFace,
+  updateDevice,
+  updateRoom,
 } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
@@ -240,6 +242,21 @@ describe('automatický návrh kabelových tras', () => {
     expect(codes(s.propose())).toContain('noPath');
   });
 
+  it('kabel z místnosti bez dveří se na trasu za stěnou nenapojí', () => {
+    const s = twoRooms();
+    s.run(detectFloorRooms({ floorId: s.floorId }));
+    for (const r of Object.values(s.p.rooms)) s.run(updateRoom({ id: r.id, name: 'Pracovna' }));
+    s.breaker('F1');
+    s.socket('Z1', [3950, 1500], 'F1');
+    s.socket('Z2', [4050, 1500], 'F1');
+    const plan = s.propose();
+    expect(plan.warnings.find((w) => w.code === 'noPath')?.params['circuits']).toContain(
+      'R/F1 – Pracovna',
+    );
+    expect(cable(plan.preview, s.id('Z1')).status).toBe('route');
+    expect(cable(plan.preview, s.id('Z2')).status).toBe('noRoute');
+  });
+
   it('nakreslená trasa skrz stěnu je povolený prostup a započítá se', () => {
     const s = twoRooms();
     s.breaker('F1');
@@ -321,6 +338,22 @@ describe('automatický návrh kabelových tras', () => {
         'automation',
       ),
     ).toThrow();
+  });
+
+  it('k rozvaděči s přívodem stropem vede zásuvkový obvod podlahou, i po posunu uzlu', () => {
+    const s = room();
+    s.socket('Z1', [5000, 50], null);
+    s.run(updateDevice({ id: s.id('R'), cableEntry: 'ceilingConduit' }));
+    const plan = s.propose();
+    expect(codes(plan)).toContain('panelCeilingEntry');
+    expect(codes(plan)).not.toContain('userCables');
+    const c = cable(plan.preview, s.id('Z1'));
+    expect(c.status).toBe('route');
+    expect(c.edgeIds).toHaveLength(3);
+    s.apply(plan);
+    for (const n of Object.values(s.p.routeNodes).filter((x) => x.y === 250))
+      s.run(moveRouteNode({ id: n.id, x: n.x, y: 400 }));
+    expect(cable(s.p, s.id('Z1')).status).toBe('route');
   });
 
   it('úsek se sám nezamkne automatikou', () => {

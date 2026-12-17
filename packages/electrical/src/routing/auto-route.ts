@@ -79,6 +79,8 @@ export type AutoRouteWarningCode =
   | 'noRiser'
   /** Skladba podlahy není zadaná: nejde posoudit místo pod podlahovým vytápěním ani ve dveřích. */
   | 'floorBuildUpUnknown'
+  /** Rozvaděč má přívod stropem, zásuvkové obvody k němu přesto vedou podlahou. */
+  | 'panelCeilingEntry'
   /** Kabely, o jejichž vedení rozhodl uživatel, návrh nemění. */
   | 'userCables'
   /** Ruční nebo zamčená připojení zásuvek návrh nepřepojuje. */
@@ -666,6 +668,7 @@ function emit(
 }
 
 interface Job {
+  deviceId: Id;
   circuit: string;
   label: string;
   from: number;
@@ -786,7 +789,8 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     for (const d of c.devices) circuitOf.set(d, c);
   const jobs: Job[] = [];
   let userCables = 0;
-  const unreachable: { label: string; sameFloor: boolean }[] = [];
+  let ceilingPanel = false;
+  const unreachable: { label: string; sameFloor: boolean; deviceId: Id }[] = [];
   for (const s of cableSpecs(base, opts.itemOf)) {
     const target = circuitOf.get(s.deviceId);
     if (s.kind !== 'power' || !target) continue;
@@ -802,20 +806,22 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
       own?.free ||
       own?.frozen ||
       own?.viaRoutes.length ||
-      [own?.entry, a.entry, b.entry].includes('ceilingConduit') ||
+      [own?.entry, a.entry, s.toPanel ? null : b.entry].includes('ceilingConduit') ||
       [a.id, b.id].some((id) => base.devices[id]?.mounting === 'ceiling')
     ) {
       userCables += 1;
       continue;
     }
+    if (s.toPanel && b.entry === 'ceilingConduit') ceilingPanel = true;
     const from = net.device.get(a.id);
     const to = net.device.get(b.id);
     if (from === undefined || to === undefined) {
-      unreachable.push({ label, sameFloor: true });
+      unreachable.push({ label, sameFloor: true, deviceId: s.deviceId });
       continue;
     }
-    jobs.push({ circuit, label, from, to, path: [] });
+    jobs.push({ circuit, label, deviceId: s.deviceId, from, to, path: [] });
   }
+  if (ceilingPanel) warnings.push({ code: 'panelCeilingEntry', params: {} });
   if (userCables) warnings.push({ code: 'userCables', params: { count: userCables } });
   jobs.sort(
     (x, y) =>
@@ -834,11 +840,21 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
       if (!hit && !round)
         unreachable.push({
           label: j.label,
+          deviceId: j.deviceId,
           sameFloor: net.nodes[j.from]!.floorId === net.nodes[j.to]!.floorId,
         });
       j.path = hit?.path ?? [];
       usage.add(net, j.path, j.from, j.circuit, 1);
     }
+  const infos = unreachable.length ? deviceInfos(base, opts.itemOf) : null;
+  /** Obvod a místnost prvku, ke kterému se nedá dostat. */
+  const where = (u: (typeof unreachable)[number]) => {
+    const i = infos?.get(u.deviceId);
+    const name = [i?.roomNumber, i?.roomName]
+      .filter((x, k, l) => x && l.indexOf(x) === k)
+      .join(' ');
+    return name ? `${u.label} – ${name}` : u.label;
+  };
   for (const sameFloor of [true, false]) {
     const list = unreachable.filter((u) => u.sameFloor === sameFloor);
     if (!list.length) continue;
@@ -846,7 +862,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
       code: sameFloor ? 'noPath' : 'noRiser',
       params: {
         count: list.length,
-        circuits: [...new Set(list.map((u) => u.label))].join(', '),
+        circuits: [...new Set(list.map(where))].sort(byLabel).join(', '),
       },
     });
   }

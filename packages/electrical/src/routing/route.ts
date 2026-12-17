@@ -117,6 +117,8 @@ interface GEdge {
   cost: number;
   /** Obvody, pro které úsek vedl automatický návrh; null = úsek pro všechny. */
   circuits: ReadonlySet<string> | null;
+  /** Úsek z automatického návrhu: kabel se na něj nenapojí skrz stěnu. */
+  auto: boolean;
 }
 
 interface Graph {
@@ -278,9 +280,10 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
       len,
       outsideHorizontalZone,
       cost,
+      auto: e.circuits !== undefined,
       circuits: kind === 'power' && e.circuits && untouched.has(e.id) ? new Set(e.circuits) : null,
     };
-    for (const c of g.circuits ?? []) planned.add(c);
+    if (kind === 'power') for (const c of e.circuits ?? []) planned.add(c);
     edges.set(e.id, g);
     for (const n of [e.a, e.b]) {
       const list = adj.get(n) ?? [];
@@ -391,6 +394,7 @@ const open = (e: GEdge, circuit: string | null) =>
 
 function attaches(g: Graph, end: End, circuit: string | null): Attach[] {
   const list = g.byFloor.get(end.floorId) ?? [];
+  const walls = g.walls.get(end.floorId) ?? [];
   const pre: Attach[] = [];
   for (const e of list) {
     if (!open(e, circuit)) continue;
@@ -399,6 +403,7 @@ function attaches(g: Graph, end: End, circuit: string | null): Attach[] {
     const b = g.nodes.get(e.b)!;
     const pr = projectOnSegment(end, a, b);
     const zq = a.z + pr.t * (b.z - a.z);
+    if (e.auto && pr.distance > 1 && crossings(walls, end, pr.point, null) > 0) continue;
     if (
       Object.values(g.protectedAreas).some(
         (z) =>
@@ -425,7 +430,6 @@ function attaches(g: Graph, end: End, circuit: string | null): Attach[] {
   const byCost = (x: Attach, y: Attach) =>
     x.stubCost - y.stubCost || x.edge.id.localeCompare(y.edge.id);
   pre.sort(byCost);
-  const walls = g.walls.get(end.floorId) ?? [];
   const best = pre.slice(0, ATTACH_CANDIDATES * 2).map((c) => ({
     ...c,
     stubCost: c.stubCost + crossings(walls, end, c.q, null) * g.weights.wallCrossingMm,
@@ -872,9 +876,14 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
       ? traceToPanel(p, spec.deviceId).terminal
       : null;
   const circuit = terminal ? circuitKey(terminal) : null;
-  const path =
-    (circuit !== null && g.planned.has(circuit) ? findPath(g, from, to, via, circuit) : null) ??
-    findPath(g, from, to, via);
+  let path: PathResult | null = null;
+  if (circuit !== null && g.planned.has(circuit)) {
+    // návrh vede zásuvkové obvody podlahou i k rozvaděči, který má přívod ostatních kabelů stropem
+    const end =
+      spec.toPanel && !entity?.entry && to.entry === 'ceilingConduit' ? { ...to, entry: null } : to;
+    path = findPath(g, from, end, via, circuit) ?? findPath(g, from, end, via);
+  }
+  path ??= findPath(g, from, to, via);
   if (!path && sameFloor && !entity?.viaRoutes.length) {
     // volba u kabelu platí i bez nakreslené trasy; světlo, ke kterému vede jen podlaha, jde stropem
     if (entity?.entry) return direct(entity.entry, [], 'directPlane');

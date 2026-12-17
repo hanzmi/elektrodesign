@@ -20,6 +20,8 @@
 
 ## Rozhodnutí
 
+- Zásuvkové obvody vedou podlahou i k rozvaděči s přívodem stropem (`cableEntry`); ten dál platí
+  pro ostatní kabely. Zásuvka nebo kabel s vlastním přívodem stropem se nemění.
 - Nezapojené zásuvky návrh nejdřív připojí: v místnosti se zásuvkovým obvodem k nejbližší zásuvce
   (do zadaného počtu vývodů), jinak přes `proposeWiring({ only })` na volný nebo nový jistič.
   Hotová zapojení, přístroje a fáze se nemění.
