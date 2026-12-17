@@ -117,7 +117,8 @@ import { SwitchTerminals } from './SwitchTerminals';
 import { cableColorKey, cableColors, highlightedCircuit } from './cable-colors';
 import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
-import { cableKey, edgeOccupancy, useCables, useRoutingOptions } from './routing';
+import { AutoRouteLayer } from './AutoRouteLayer';
+import { cableKey, edgeOccupancy, useCables, useCircuitRoutes, useRoutingOptions } from './routing';
 import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { ignoresProjectShortcuts, isPlanShortcutTarget } from '../shortcuts';
@@ -147,6 +148,7 @@ import {
 } from './view';
 
 const SNAP_PX = 10;
+const NO_OCCUPANCY: Map<Id, number> = new Map();
 /** Náhled sloučení do rámečku nad kopií modelu: pevné id nového rámečku. */
 const GHOST_CTX: CommandContext = { ids: { next: () => 'ghost-frame' as Id }, actor: 'user' };
 /** Co jde v kterém nástroji vybrat kliknutím (bez nástroje cokoli). */
@@ -284,6 +286,21 @@ export function Editor(props: {
   const [routeDraft, setRouteDraft] = useState<{ pt: RoutePoint; pos: Point }[]>([]);
   const cables = useCables();
   const occupancy = useMemo(() => edgeOccupancy(cables.list), [cables]);
+  // otevřený panel Kabelové trasy: trasy obvodů (návrh nebo současné) kreslí vlastní vrstva
+  const circuitRoutes = useCircuitRoutes();
+  const routePlan = useProjectStore((s) => s.routePlan);
+  const hiddenCircuits = useProjectStore((s) => s.hiddenCircuits);
+  const inRouteLayer = useMemo(
+    () =>
+      circuitRoutes
+        ? new Set(
+            circuitRoutes.routes.circuits.flatMap((c) =>
+              c.cables.filter((x) => x.edgeIds.length).map((x) => x.deviceId),
+            ),
+          )
+        : undefined,
+    [circuitRoutes],
+  );
   // barvy kabelů podle typu nebo obvodu (M4b C9) – jen kabely zobrazené vrstvy
   const legend = useMemo(() => {
     const layer = settings.linkLayer;
@@ -2250,36 +2267,40 @@ export function Editor(props: {
             ))}
 
             {/* kabelové trasy, stoupačky a instalační zóny (M4) */}
-            {floorId && (settings.showRoutes || tool === 'route' || tool === 'riser') && (
-              <RouteLayer
-                project={project}
-                floorId={floorId}
-                px={px}
-                selection={selection}
-                pick={{ edges: picks('routeEdge'), nodes: selectable, risers: picks('riser') }}
-                onPick={pickClick}
-                occupancy={occupancy}
-                showZones={settings.showZones}
-                profile={profile}
-                onNodeDrag={() => {
-                  const ptr = pointer();
-                  if (!ptr) return null;
-                  const s = snapAt(ptr.local);
-                  return s.point;
-                }}
-                onNodeDragEnd={(id, pos) =>
-                  dispatch(moveRouteNode({ id, x: Math.round(pos.x), y: Math.round(pos.y) }))
-                }
-              />
-            )}
+            {floorId &&
+              !routePlan &&
+              (settings.showRoutes || circuitRoutes || tool === 'route' || tool === 'riser') && (
+                <RouteLayer
+                  project={project}
+                  floorId={floorId}
+                  px={px}
+                  selection={selection}
+                  pick={{ edges: picks('routeEdge'), nodes: selectable, risers: picks('riser') }}
+                  onPick={pickClick}
+                  occupancy={circuitRoutes ? NO_OCCUPANCY : occupancy}
+                  showLabels={!circuitRoutes}
+                  showZones={settings.showZones}
+                  profile={profile}
+                  onNodeDrag={() => {
+                    const ptr = pointer();
+                    if (!ptr) return null;
+                    const s = snapAt(ptr.local);
+                    return s.point;
+                  }}
+                  onNodeDragEnd={(id, pos) =>
+                    dispatch(moveRouteNode({ id, x: Math.round(pos.x), y: Math.round(pos.y) }))
+                  }
+                />
+              )}
 
             {/* propojení (M3): čáry k rozvaděči, ovládací vazby, stav a štítky obvodů */}
             {floorId && (
               <LinkLayer
-                cables={proposal ? undefined : cables.byKey}
+                cables={proposal ? undefined : routePlan ? circuitRoutes?.cables : cables.byKey}
+                drawnElsewhere={inRouteLayer}
                 floorId={floorId}
                 colorOf={proposal ? undefined : colorOf}
-                selectable={picks('cable') && !proposal}
+                selectable={picks('cable') && !proposal && !routePlan}
                 bendIndex={bendIndex}
                 onPointClick={setBendIndex}
                 selectedCable={
@@ -2304,7 +2325,7 @@ export function Editor(props: {
                   dispatch(setCableBends({ deviceId: c.deviceId, kind: c.kind, bends }));
                 }}
                 snap={snapPointer}
-                project={proposal?.preview ?? project}
+                project={proposal?.preview ?? routePlan?.preview ?? project}
                 preview={proposalPreview}
                 views={allViews}
                 hidden={hiddenIds}
@@ -2315,7 +2336,17 @@ export function Editor(props: {
                 px={px}
               />
             )}
-            {floorId && picks('routeEdge') && !proposal && (
+            {floorId && circuitRoutes && (
+              <AutoRouteLayer
+                routes={circuitRoutes.routes}
+                colors={circuitRoutes.colors}
+                hidden={hiddenCircuits}
+                floorId={floorId}
+                px={px}
+                planned={routePlan !== null}
+              />
+            )}
+            {floorId && picks('routeEdge') && !proposal && !routePlan && (
               <RouteBendHandles
                 project={project}
                 floorId={floorId}

@@ -441,6 +441,37 @@ describe('více obvodů', () => {
   });
 });
 
+describe('křížení', () => {
+  it('najde místo, kde se kabely dvou obvodů kříží; společný úsek křížení není', () => {
+    const s = room();
+    for (const f of ['F1', 'F2']) s.breaker(f);
+    s.socket('Z1', [5000, 2950], 'F1');
+    s.socket('Z2', [7950, 1500], 'F2');
+    const draw = (points: Pt[]) =>
+      s.run(
+        addRoutePath({
+          floorId: s.floorId,
+          laying: 'floorConduit',
+          zMm: 0,
+          points: points.map(([x, y]) => ({ x, y })),
+        }),
+      );
+    draw([
+      [1000, 60],
+      [5000, 60],
+      [5000, 2940],
+    ]);
+    draw([
+      [1000, 60],
+      [1000, 1500],
+      [7940, 1500],
+    ]);
+    const { crossings } = circuitRoutes(s.p, opts);
+    expect(crossings).toHaveLength(1);
+    expect(crossings[0]).toMatchObject({ x: 5000, y: 1500, circuits: ['R/F1', 'R/F2'] });
+  });
+});
+
 describe('topologie zásuvek', () => {
   const four = (manual = false) => {
     const s = room();

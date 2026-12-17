@@ -44,6 +44,8 @@ export function LinkLayer(props: {
   views: DeviceView[];
   /** Prvky skryté v zobrazení: jejich kabely, vazby a štítky se nekreslí. */
   hidden?: ReadonlySet<Id>;
+  /** Prvky, jejichž silový kabel kreslí jiná vrstva (trasy obvodů). */
+  drawnElsewhere?: ReadonlySet<Id> | undefined;
   layer: Layer;
   selectedId: Id | null;
   labels: Map<Id, string>;
@@ -139,7 +141,12 @@ export function LinkLayer(props: {
   if (showPower)
     for (const c of Object.values(p.connections)) {
       // propojka zásuvek v rámečku je uvnitř krabice – bez čáry
-      if (isAssemblyBridge(p, c) || props.hidden?.has(c.deviceId)) continue;
+      if (
+        isAssemblyBridge(p, c) ||
+        props.hidden?.has(c.deviceId) ||
+        props.drawnElsewhere?.has(c.deviceId)
+      )
+        continue;
       const a = centerOf(c.deviceId);
       const b =
         c.to.kind === 'device' ? centerOf(c.to.deviceId) : panelDevicePoint(c.to.panelDeviceId);

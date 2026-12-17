@@ -34,6 +34,8 @@ export function RouteLayer(props: {
   /** Klik na věc trasy; vrátí false, když se klik má pustit dál (Ctrl+klik v nástroji kreslí). */
   onPick: (ev: Konva.KonvaEventObject<MouseEvent>, s: NonNullable<Selection>) => boolean;
   occupancy: Map<Id, number>;
+  /** Štítky tras (T1…); panel Kabelové trasy místo nich píše délky. */
+  showLabels: boolean;
   showZones: boolean;
   profile: RulesProfile;
   onNodeDrag: (id: Id, e: Konva.KonvaEventObject<DragEvent>) => Point | null;
@@ -156,7 +158,7 @@ export function RouteLayer(props: {
           </Group>
         );
       })}
-      {[...longest.entries()].map(([routeId, { e }]) => {
+      {(props.showLabels ? [...longest.entries()] : []).map(([routeId, { e }]) => {
         const a = p.routeNodes[e.a]!;
         const b = p.routeNodes[e.b]!;
         const d = normalize({ x: b.x - a.x, y: b.y - a.y });

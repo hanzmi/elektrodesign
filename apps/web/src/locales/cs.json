@@ -107,7 +107,6 @@
     "installBox": "Osazení instalační krabice",
     "penetration": "Prostup stěnou",
     "jobsNote": "Odhad podle počtu přístrojů a míst pro krabice. Prostupy se počítají z vypočtených tras přes oba líce stěny. Shodný průchod se účtuje jednou u prvního kabelu.",
-
     "vertical": "Drážkování zdiva – svislé",
     "horizontal": "Drážkování zdiva – vodorovné",
     "withWork": "Materiál a práce celkem",
@@ -1289,7 +1288,10 @@
     "zoomHint": "Kolečko myši přibližuje u kurzoru, tažením za volné místo posunete.",
     "phaseUnknown": "fáze nezadaná",
     "net": "Vodiče ze svorek na přípojnici {{bar}}: {{count}}",
-    "core": { "BK": "černá (směr 1)", "BN": "hnědá (směr 2)" },
+    "core": {
+      "BK": "černá (směr 1)",
+      "BN": "hnědá (směr 2)"
+    },
     "none": "V projektu zatím není rozvaděč. Vložte z katalogu prvek Rozvaděč a ve vlastnostech ho vytvořte.",
     "panel": "Rozvaděč",
     "layout": "Rozložit automaticky",
@@ -1823,7 +1825,8 @@
       "conduit": "vlastní trubka / chránička",
       "partition": "přepážka ve žlabu",
       "distance": "odstup podle normy"
-    }
+    },
+    "locked": "Zamknout úsek (automatický návrh ho nezmění)"
   },
   "laying": {
     "wallChase": "drážka ve zdi",
@@ -2189,5 +2192,64 @@
       "dataCableTypeMissing": "Není zvolený typ datového kabelu.",
       "coaxCableTypeMissing": "Není zvolený typ koaxiálního kabelu."
     }
+  },
+  "autoRoute": {
+    "open": "Navrhnout trasy",
+    "title": "Kabelové trasy",
+    "intro": "Navrhne trasy zásuvkových obvodů 230 V v podlaze: rovnoběžně se stěnami, k zásuvkám kolmo, stěnou jen tam, kde je nakreslená trasa.",
+    "settings": "Nastavení",
+    "wallOffset": "Vzdálenost od hrubé stěny (mm)",
+    "wallOffsetHint": "Vlastní preference, ne hodnota z normy.",
+    "mode": {
+      "title": "Optimalizace",
+      "shortest": "nejkratší trasa",
+      "minCrossings": "minimum křížení",
+      "balanced": "vyvážený režim"
+    },
+    "topology": {
+      "title": "Propojení zásuvek v obvodu",
+      "keep": "jak jsou zapojené",
+      "chain": "průběžně, nejkratší pořadí",
+      "star": "každá z rozvaděče"
+    },
+    "shared": "Povolit společné koridory obvodů",
+    "doors": "Povolit průchod dveřmi",
+    "reserve": "Rezerva délky kabelu (%)",
+    "lockedHint": "Ruční a zamčené úseky, posunuté uzly a ruční připojení návrh nikdy nemění. Rezerva v % platí pro všechny kabely projektu.",
+    "propose": "Automaticky navrhnout kabelové trasy",
+    "noCircuits": "Žádná zásuvka 230 V zatím není připojená na obvod. Připoj ji, nebo použij Navrhnout zapojení.",
+    "summary": "Nové úseky {{added}} · nahrazené {{removed}} · ponechané {{kept}}",
+    "rewired": "přepojené zásuvky {{count}}",
+    "undoLabel": "Návrh kabelových tras",
+    "discard": "Zahodit",
+    "material": "Současné trasy a materiál",
+    "materialPlan": "Trasy a materiál podle návrhu",
+    "col": {
+      "circuit": "Obvod",
+      "route": "Trasa",
+      "routeHint": "Geometrická délka trasy v půdorysu; společný úsek obvodu se počítá jednou.",
+      "cable": "Kabel",
+      "cableHint": "Potřebný kabel včetně svislých úseků k zásuvkám a rozvaděči a rezerv."
+    },
+    "unit": "Délky v metrech. Kabel zahrnuje svislé úseky a rezervy.",
+    "showCircuit": "Zobrazit obvod {{label}}",
+    "total": "Celkem",
+    "detail": "Rozpis po obvodech",
+    "circuitDetail": "{{label}}: zásuvek {{sockets}}, přívody k zásuvkám {{drop}} m, svisle {{vertical}} m, rezerva {{reserve}} m, prostupy {{walls}}",
+    "penetrations": "Prostupy stěnou v podlaze: {{count}}",
+    "crossings": "Křížení s jinými kabely: {{count}}",
+    "heating": "Rozvody podlahového vytápění v projektu nejsou. Místa, kam kabely nesmí, vyznač jako zakázanou oblast.",
+    "disclaimer": "Automatický návrh nenahrazuje odborný elektrotechnický projekt. Soulad s ČSN 33 2130 ed. 4 a ČSN 33 2000-5-52 ed. 2 musí ověřit projektant.",
+    "warning": {
+      "unconnected": "Zásuvky bez obvodu (vynechané): {{count}}. Nejdřív je připoj k rozvaděči.",
+      "noPath": "Bez přípustné trasy: {{count}} (obvody {{circuits}}). Chybí dveře nebo prostup, případně cestu uzavírá zakázaná oblast. Povolený prostup stěnou nakresli jako trasu v podlaze.",
+      "noRiser": "Jiné podlaží bez stoupačky: {{count}} (obvody {{circuits}}). Nakresli stoupačku.",
+      "floorBuildUpUnknown": "Skladba podlahy není zadaná ({{floors}}). Nejde ověřit, že se kabely vejdou pod systémovou desku a projdou ve dveřích.",
+      "userCables": "Kabely s vlastním vedením (zamčené, volné, stropem) návrh nechal: {{count}}.",
+      "topologyLocked": "Ručně připojené nebo zamčené zásuvky návrh nepřepojil: {{count}}.",
+      "sharedUnavoidable": "Společný úsek se nedal obejít u obvodů {{circuits}}."
+    },
+    "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
+    "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (záložka Kabely), délka je bez nich."
   }
 }

@@ -25,6 +25,10 @@ const PALETTE = [
   '#3b7c0f',
 ];
 
+/** Barva i-tého klíče; za koncem palety další odstíny, ať se obvody neopakují. */
+const colorAt = (i: number) =>
+  PALETTE[i] ?? `hsl(${Math.round((i * 137.5) % 360)} 70% ${i % 2 ? 32 : 45}%)`;
+
 const cmp = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true });
 
 /** Klíč barvy kabelu; null = podle druhu (výchozí barvy vrstvy). */
@@ -50,7 +54,7 @@ export function cableColors(
     const k = cableColorKey(p, c, mode);
     if (k !== null) keys.add(k);
   }
-  return new Map([...keys].sort(cmp).map((k, i) => [k, PALETTE[i % PALETTE.length]!]));
+  return new Map([...keys].sort(cmp).map((k, i) => [k, colorAt(i)]));
 }
 
 /** Popis zvýrazněného obvodu vybraného prvku (od rozvaděče po poslední prvek), nebo null. */

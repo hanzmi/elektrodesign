@@ -15,6 +15,7 @@ import {
   renameRoute,
   setEdgeRoute,
   setRouteDiscipline,
+  setRouteEdgeLocked,
   removeRouteNode,
   setRouteEdgeHeight,
   updateRouteEdge,
@@ -207,6 +208,15 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
           ? t('route.occupancy', { used, max: e.maxCables })
           : t('route.occupancyNoMax', { used })}
       </p>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="route-lock"
+          checked={e.locked}
+          onChange={(ev) => dispatch(setRouteEdgeLocked({ id: e.id, locked: ev.target.checked }))}
+        />
+        {t('route.locked')}
+      </label>
       {through.length > 0 && (
         <>
           <h4>{t('route.cables')}</h4>

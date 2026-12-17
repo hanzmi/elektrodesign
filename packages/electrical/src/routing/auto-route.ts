@@ -89,6 +89,8 @@ export interface AutoRoutePlan {
   removed: number;
   /** Ruční a zamčené podlahové úseky, které zůstaly beze změny. */
   kept: number;
+  /** Kolik zásuvek návrh přepojil podle zvolené topologie. */
+  rewired: number;
 }
 
 /** Váhy režimů (heuristika v mm ekvivalentní délky, ne hodnoty z norem). */
@@ -106,8 +108,8 @@ interface ModeWeights {
 }
 const MODE_WEIGHTS: Record<AutoRouteMode, ModeWeights> = {
   shortest: { open: 1, close: 1.2, bend: 50, cross: 100, penetration: 500, shared: 1 },
-  minCrossings: { open: 1.3, close: 1.5, bend: 300, cross: 6000, penetration: 3000, shared: 0.95 },
-  balanced: { open: 1.5, close: 1.5, bend: 300, cross: 1000, penetration: 2000, shared: 0.9 },
+  minCrossings: { open: 2, close: 1.5, bend: 300, cross: 6000, penetration: 3000, shared: 0.95 },
+  balanced: { open: 2.5, close: 1.5, bend: 300, cross: 1000, penetration: 2000, shared: 0.9 },
 };
 /** Násobek délky společného koridoru, když ho uživatel nechce. */
 const NOT_SHARED = 6;
@@ -809,5 +811,13 @@ export function proposeRoutes(project: Project, opts: AutoRouteOptions): AutoRou
           .join(', '),
       },
     });
-  return { commands, preview, warnings, added, removed: removeEdges.length, kept };
+  return {
+    commands,
+    preview,
+    warnings,
+    added,
+    removed: removeEdges.length,
+    kept,
+    rewired: topology.commands.length,
+  };
 }

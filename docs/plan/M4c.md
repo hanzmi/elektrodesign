@@ -1,0 +1,33 @@
+# M4c – automatický návrh kabelových tras zásuvkových obvodů
+
+## Co už v projektu bylo a použilo se
+
+- `Route` / `RouteNode` / `RouteEdge` a vedení kabelů `routeAll` (M4): délky, tabulka kabelů a soupis.
+- Připojení prvků (`connections`) jako elektrická topologie, oddělená od geometrie tras.
+- Zakázané oblasti, skladba podlahy (`conduitLayers`), `origin` / `locked` a kontrola automatiky.
+
+## Jak návrh funguje
+
+1. `corridorNet` (`@ed/geometry`): čáry v odstupu od líce stěn, osy dveří, kolmé odbočky k prvkům.
+   Čára nikdy neprochází stěnou (jen povolenými dveřmi) ani zakázanou oblastí.
+2. `proposeRoutes` (`@ed/electrical`): Dijkstra přes stavy (uzel, směr). Cena = délka, ohyby,
+   křížení, prostupy, vedení mimo odstup od stěny, společný koridor. Váhy režimů jsou heuristika.
+3. Nakreslené podlahové trasy a stoupačky jsou povolené koridory. Trasa nakreslená skrz stěnu je
+   povolený prostup.
+4. Výsledek zapíše `route.applyNet` (jeden krok zpět). Úsek nese `circuits` = obvody, pro které byl
+   navržen, aby `routeAll` vedl kabely stejně jako náhled. Po ruční úpravě úseku omezení neplatí.
+5. `circuitRoutes`: délky tras a kabelu po obvodech, přívody, rezerva, prostupy, křížení.
+
+## Rozhodnutí
+
+- Topologie: výchozí „jak jsou zapojené“; volitelně průběžně nebo každá z rozvaděče. Ruční a
+  zamčená připojení se nepřepojují, obvody se nikdy nespojí.
+- Ruční a zamčené úseky respektuje návrh vždy, vypnout to nejde (pravidlo projektu).
+- 200 mm je preference uživatele, ne hodnota z normy.
+- Rezerva v % (`cableReserves.pct`) platí pro všechny kabely projektu.
+
+## Omezení
+
+- Model nemá potrubí podlahového vytápění ani ostatních instalací. Nahrazují ho zakázané oblasti.
+- Bez skladby podlahy se vypíše upozornění; hloubka vedení se bere 0.
+- Soulad s ČSN 33 2130 ed. 4 a ČSN 33 2000-5-52 ed. 2 návrh neověřuje, kontroluje ho projektant.
