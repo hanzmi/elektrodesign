@@ -12,6 +12,8 @@
     "error": "Osa kabelu musí být uvnitř skladby. Zkontrolujte tloušťku a polohu kabelu."
   },
   "model3": {
+    "full": "Celá obrazovka",
+    "fullExit": "Zmenšit",
     "panel": "Rozvaděč",
     "center": "Výška středu rozvaděče od podlahy (mm)",
     "apply": "Uložit výšku",
@@ -1612,6 +1614,7 @@
     "addDc": "Přidat zdroj 12/24 V",
     "addDcVolts": "Přidat zdroj {{v}} V",
     "supplyAuto": "automaticky: {{label}}",
+    "duplicate": "Duplikovat",
     "channelMaxA": "Nejvyšší proud kanálu (A)",
     "channelMaxW": "Kanál unese {{w}} W při {{v}} V.",
     "busCurrent": "Odběr ze sběrnice (mA)"
