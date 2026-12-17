@@ -72,8 +72,7 @@ export function conductorPhases(
  */
 export function devicePoles(wiring: Pick<PanelWiring, 'phases'> | null, pd: PanelDevice): string[] {
   if (pd.kind === 'knxActuator') return ['L'];
-  if (pd.kind === 'knxPsu') return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N', 'PE'];
-  if (pd.kind === 'dcSupply') return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N'];
+  if (isMainsPsu(pd)) return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N', 'PE'];
   const n =
     pd.kind === 'rcd' ||
     pd.kind === 'rcbo' ||

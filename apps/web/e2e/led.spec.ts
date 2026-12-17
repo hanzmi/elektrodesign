@@ -169,7 +169,7 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     await expect(device('G01').locator(`[data-testid="pf-port"][data-pole="${pole}"]`)).toHaveCount(
       1,
     );
-  await expect(page.getByTestId('panel-pe-feed')).toHaveCount(1);
+  await expect(page.getByTestId('panel-pe-feed')).toHaveCount(2);
   const led = device('AK1');
   for (const pole of ['A', 'B', 'C', 'D', 'V+', 'GND'])
     await expect(led.locator(`[data-testid="pf-port"][data-pole="${pole}"]`)).toHaveCount(1);

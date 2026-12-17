@@ -372,9 +372,7 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     const s = directSupply(p, d);
     return s?.panelId === panelId ? [{ id: d.id, bar: nBarOf(d.id), breakerId: s.id }] : [];
   });
-  const supplyEarths = supplyNeutrals
-    .map((x) => x.id)
-    .filter((id) => p.panelDevices[id]!.kind === 'knxPsu');
+  const supplyEarths = supplyNeutrals.map((x) => x.id);
   const dcN = (bar: NBarRef) => supplyNeutrals.filter((x) => x.bar === bar).length;
   // přívod přípojnice: N nebo propojka z PE (rozdělení PEN), PE nebo PEN
   const inN = penSplit || conductors.includes('N') ? 1 : 0;
