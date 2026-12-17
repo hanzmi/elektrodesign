@@ -1558,9 +1558,10 @@ button.linklike.ctl {
 }
 
 /* ---- M365 krok 3: dialogy, plovoucí panel návrhu, pohledy, zaškrtávátka, tabulky ---- */
-.app input[type='checkbox'],
-.app input[type='radio'],
-.modal input[type='checkbox'] {
+/* přepínače Fluent mají průhledný input přes celou plochu – velikost jim neměnit */
+.app input[type='checkbox']:not([class*='fui-']),
+.app input[type='radio']:not([class*='fui-']),
+.modal input[type='checkbox']:not([class*='fui-']) {
   width: 16px;
   height: 16px;
   margin: 0;
