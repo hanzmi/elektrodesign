@@ -143,6 +143,38 @@ test.describe('návrh zapojení (M3b)', () => {
     await expect(page.getByTestId('proposal-none')).toBeVisible();
   });
 
+  test('LED pásek: v klasice chybí zdroj, v KNX dostane kanály aktoru a zdroj 24 V', async ({
+    page,
+  }) => {
+    await setup(page);
+    await pickItem(page, 'GEN-LED24-RGB');
+    await clickMm(page, 2500, 2000);
+    await selectMode(page);
+    await toggleProposal(page);
+    await expect(page.getByTestId('proposal-warnings')).toContainText('LED pásky bez zdroje: 1');
+
+    await page.getByTestId('proposal-mode').selectOption('knx');
+    const warnings = page.getByTestId('proposal-warnings');
+    await expect(warnings).not.toContainText('LED pásky bez zdroje');
+    await expect(warnings).toContainText('nemá výkon');
+    await panel(page)
+      .getByText(/^Změny \(/)
+      .click();
+    await expect(page.locator('.proposal-changes')).toContainText(/RP\/AK\d\.A\+B\+C/);
+    if (process.env['ZZ_SHOT4']) await page.screenshot({ path: process.env['ZZ_SHOT4'] });
+    await page.getByTestId('proposal-apply').click();
+
+    await clickMm(page, 2500, 2000);
+    await expect(linkStatus(page)).toHaveText(/Připojeno: RP\/AK\d\.A/);
+    await toggleProposal(page);
+    await expect(page.getByTestId('proposal-none')).toBeVisible();
+    await toggleProposal(page);
+    await page.getByRole('button', { name: 'Rozvaděč', exact: true }).first().click();
+    await expect(page.getByText('Načítám pohled')).toHaveCount(0);
+    if (process.env['ZZ_SHOT4'])
+      await page.screenshot({ path: process.env['ZZ_SHOT4'].replace('.png', '-rp.png') });
+  });
+
   test('KNX linie: ruční pořadí řetězu kabelu šipkami a návrat na automatiku (M4b)', async ({
     page,
   }) => {

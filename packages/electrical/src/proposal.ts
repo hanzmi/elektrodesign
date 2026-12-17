@@ -27,14 +27,17 @@ import {
   addPanelDevice,
   connectDevice,
   disconnectDevice,
-  outputCount,
   removeControlLink,
   removePanelDevice,
+  updatePanelDevice,
 } from './connection-commands';
 import {
   channelFunction,
   childrenIndex,
   circuitDevices,
+  connectToDeviceRule,
+  connectToPanelDeviceRule,
+  isExtraLowVoltage,
   isPowered,
   ledChannelCount,
   ledSpan,
@@ -42,8 +45,8 @@ import {
   terminalLabel,
   traceToPanel,
 } from './connections';
-import { devicePowerW } from './led';
-import { supplyBreaker } from './panel/supply';
+import { actuatorLedVoltage, devicePowerW, ledStripPowerW } from './led';
+import { directSupply, isLedActuator, supplyBreaker } from './panel/supply';
 import { assemblyGroups } from './assembly-bridges';
 import { nextPanelDeviceLabel } from './labels';
 import {
@@ -88,6 +91,8 @@ export type ProposalChange =
       channelType: ActuatorChannelType | null;
       channels: number | null;
     }
+  /** napájení přístroje v rozvaděči (LED aktor ze zdroje 12/24 V) */
+  | { kind: 'supply'; panelDeviceId: Id; supplyId: Id }
   | { kind: 'removePanelDevice'; id: Id; label: string }
   | { kind: 'addControlLink'; controllerId: Id; target: ControlTarget; function: ControlFunction }
   | { kind: 'removeControlLink'; id: Id; controllerId: Id; target: ControlTarget }
@@ -116,6 +121,12 @@ export type ProposalWarningCode =
   | 'maxOutletsMissing'
   | 'powerUnknown'
   | 'actuatorChannelsUnknown'
+  /** nový zdroj 12/24 V bez výkonu */
+  | 'dcPowerUnknown'
+  /** nový zdroj 12/24 V, pásky nemají spotřebu ani délku */
+  | 'dcLoadUnknown'
+  /** pásek, který nemá v místnosti zdroj ani ovladač a nepatří na LED aktor */
+  | 'noLedSource'
   | 'noRoom'
   | 'noSwitch';
 
@@ -269,6 +280,60 @@ function functionForChannel(
   return item?.category === 'blind' ? 'blind' : channelFunction(type);
 }
 
+const LED_CV = { kind: 'knxActuator', channelType: 'ledCv' } as const;
+
+/** Napětí LED pásku na malé napětí; null = jiný prvek. */
+function itemVolts(p: Project, itemOf: ProposalOptions['itemOf'], id: Id): number | null {
+  const item = itemOf(p.devices[id]?.catalogCode ?? '');
+  return item?.led?.role === 'strip' && isExtraLowVoltage(item) ? item.led.voltageV : null;
+}
+
+/**
+ * LED ovladače a pásky podle zdrojů, které uživatel dal do místnosti: ovladač za nejbližší zdroj,
+ * pásek za nejbližší vhodný ovladač, jednobarevný i přímo za zdroj. `rest` = pásky bez zdroje
+ * v místnosti.
+ */
+function ledPlan(
+  p: Project,
+  infos: Map<Id, Info>,
+  isFree: (id: Id) => boolean,
+  itemOf: ProposalOptions['itemOf'],
+): { behind: Map<Id, Id>; rest: Info[] } {
+  const behind = new Map<Id, Id>();
+  const rest: Info[] = [];
+  const all = [...infos.values()].filter((i) => i.item?.led).sort(deviceOrder);
+  const role = (i: Info) => i.item!.led!.role;
+  const near = (i: Info, fits: (s: Info) => boolean) =>
+    all
+      .filter(
+        (s) =>
+          s.device.floorId === i.device.floorId &&
+          s.roomId === i.roomId &&
+          connectToDeviceRule(i.item, s.item).ok &&
+          fits(s),
+      )
+      .sort((a, b) => dist(a, i) - dist(b, i))[0];
+  const free = all.filter((i) => isExtraLowVoltage(i.item) && isFree(i.id));
+  for (const i of free.filter((x) => role(x) === 'controller')) {
+    const s = near(i, (x) => role(x) === 'supply');
+    if (s) behind.set(i.id, s.id);
+  }
+  /** Napětí, které ovladač dostává od svého zdroje. */
+  const fed = (c: Info): number | null => {
+    const to = connectionOfDevice(p, c.id)?.to;
+    const up = behind.get(c.id) ?? (to?.kind === 'device' ? to.deviceId : null);
+    return itemOf((up && p.devices[up]?.catalogCode) || '')?.led?.voltageV ?? null;
+  };
+  for (const i of free.filter((x) => role(x) === 'strip')) {
+    const s =
+      near(i, (x) => role(x) === 'controller' && fed(x) === i.item!.led!.voltageV) ??
+      near(i, (x) => role(x) === 'supply');
+    if (s) behind.set(i.id, s.id);
+    else rest.push(i);
+  }
+  return { behind, rest };
+}
+
 /** Hlava řetězu: spínač se svítidly (váha = počet svítidel), nebo samostatný prvek (váha 1). */
 interface Head {
   id: Id;
@@ -349,17 +414,40 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   }
   const placed = candidates.filter((i) => panelOf.has(i.id));
 
+  // LED pásky na malé napětí: zdroj nebo ovladač v místnosti, jinak kanály LED aktoru
+  const led = ledPlan(project, infos, isFree, opts.itemOf);
+  const ledOnActuator: Info[] = [];
+  let ledLoose = 0;
+  for (const i of led.rest) {
+    const pn = connectToPanelDeviceRule(i.item, LED_CV).ok && panelFor(i);
+    const mode = i.device.installMode ?? project.installMode;
+    // i v klasické instalaci, když uživatel LED aktor do rozvaděče sám přidal
+    const own = Object.values(project.panelDevices).some(
+      (d) =>
+        d.panelId === pn &&
+        d.kind === LED_CV.kind &&
+        d.channelType === LED_CV.channelType &&
+        !canAutomationModify(d),
+    );
+    if (pn && (mode !== 'classic' || (i.device.installMode === null && own))) {
+      panelOf.set(i.id, pn);
+      ledOnActuator.push(i);
+    } else if (!connectionOfDevice(project, i.id)) ledLoose += 1;
+  }
+  if (ledLoose > 0) warn('noLedSource', { count: ledLoose });
+  const ledFree = new Set([...led.behind.keys(), ...ledOnActuator.map((i) => i.id)]);
+
   // obsazené vývody: pevná připojení, napájení aktorů, pevné vazby na kanál
   const occupied = new Set<string>();
   const tkey = (pdId: Id, ch: number) => `${pdId}#${ch}`;
   for (const c of Object.values(project.connections))
     if (!canAutomationModify(c) && c.to.kind === 'panelDevice')
       occupied.add(tkey(c.to.panelDeviceId, c.to.channel));
-  // barvy LED pásku zabírají další kanály; pásky připojuje uživatel, návrh je nemění
+  // barvy LED pásku zabírají další kanály
   for (const c of Object.values(project.connections)) {
     const d = project.devices[c.deviceId];
     const n = ledChannelCount(d ? opts.itemOf(d.catalogCode) : null);
-    if (c.to.kind === 'panelDevice' && n > 1)
+    if (c.to.kind === 'panelDevice' && n > 1 && !ledFree.has(c.deviceId))
       for (const ch of ledSpan(c.to, n)) occupied.add(tkey(c.to.panelDeviceId, ch));
   }
   for (const pd of Object.values(project.panelDevices))
@@ -426,6 +514,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
 
   const desired = new Map<Id, ConnectionTarget>();
   for (const [m, lead] of bridged) desired.set(m, { kind: 'device', deviceId: lead });
+  for (const [id, source] of led.behind) desired.set(id, { kind: 'device', deviceId: source });
   const desiredLinks: { controllerId: Id; target: ControlTarget; function: ControlFunction }[] = [];
 
   // ---------------------------------------------------------------- 2. KNX: kanály aktorů (hvězda)
@@ -437,6 +526,57 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       if (!occupied.has(tkey(pd.id, ch)) && !claimed.has(tkey(pd.id, ch))) return ch;
     return null;
   };
+  // LED aktor napájí jeden zdroj, proto na něj patří jen pásky stejného napětí
+  const ledVolts = new Map<Id, number>();
+  for (const pd of Object.values(project.panelDevices)) {
+    if (!isLedActuator(pd)) continue;
+    const fixed = Object.values(project.connections).some(
+      (c) =>
+        c.to.kind === 'panelDevice' &&
+        c.to.panelDeviceId === pd.id &&
+        itemVolts(project, opts.itemOf, c.deviceId) !== null &&
+        !ledFree.has(c.deviceId),
+    );
+    const supplied =
+      pd.supplyId || !canAutomationModify(pd) ? directSupply(project, pd)?.dcVoltageV : null;
+    const v = supplied ?? (fixed ? actuatorLedVoltage(project, opts.itemOf, pd.id) : null);
+    if (v) ledVolts.set(pd.id, v);
+  }
+  const ledFits = (pd: PanelDevice, i: Info) =>
+    pd.kind === LED_CV.kind &&
+    pd.channelType === LED_CV.channelType &&
+    pd.panelId === panelOf.get(i.id) &&
+    (ledVolts.get(pd.id) ?? i.item!.led!.voltageV) === i.item!.led!.voltageV;
+  const takeLed = (pd: PanelDevice, i: Info, span: number[], to?: ConnectionTarget) => {
+    for (const ch of span) claimed.add(tkey(pd.id, ch));
+    ledVolts.set(pd.id, i.item!.led!.voltageV!);
+    const [channel, ...more] = span;
+    desired.set(
+      i.id,
+      to ?? {
+        kind: 'panelDevice',
+        panelDeviceId: pd.id,
+        channel: channel!,
+        ...(more.length > 0 ? { more } : {}),
+      },
+    );
+  };
+  const pendingLed: Info[] = [];
+  for (const i of ledOnActuator) {
+    const to = connectionOfDevice(project, i.id)?.to;
+    const pd = to?.kind === 'panelDevice' ? project.panelDevices[to.panelDeviceId] : undefined;
+    const span = to?.kind === 'panelDevice' ? ledSpan(to, ledChannelCount(i.item)) : [];
+    const free =
+      pd !== undefined &&
+      span.every(
+        (ch) =>
+          !occupied.has(tkey(pd.id, ch)) &&
+          !claimed.has(tkey(pd.id, ch)) &&
+          (pd.channels === null || ch <= pd.channels),
+      );
+    if (pd && free && ledFits(pd, i)) takeLed(pd, i, span, to);
+    else pendingLed.push(i);
+  }
   // stávající přiřazení platí, je-li kanál vhodný a volný
   const pendingAct: Info[] = [];
   for (const i of actuatorDevices) {
@@ -482,6 +622,67 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
     }
     claimed.add(tkey(target.pd.id, target.ch));
     desired.set(i.id, { kind: 'panelDevice', panelDeviceId: target.pd.id, channel: target.ch });
+  }
+
+  // LED pásky: kanál na každou barvu, zdroj 12/24 V podle napětí pásků
+  const freeSpan = (pd: PanelDevice, n: number): number[] | null => {
+    const span: number[] = [];
+    for (let ch = 1; span.length < n && (pd.channels === null || ch <= pd.channels); ch++)
+      if (!occupied.has(tkey(pd.id, ch)) && !claimed.has(tkey(pd.id, ch))) span.push(ch);
+    return span.length === n ? span : null;
+  };
+  for (const i of pendingLed) {
+    const n = ledChannelCount(i.item);
+    const actuators = allPanelDevices()
+      .filter((d) => d.kind === LED_CV.kind && d.channelType === LED_CV.channelType)
+      .sort(byLabel);
+    let pd = actuators.find(
+      (d) =>
+        (d.channels !== null || d.origin === 'auto') && ledFits(d, i) && freeSpan(d, n) !== null,
+    );
+    if (!pd) {
+      const pattern = actuators.find((d) => d.channels !== null && d.channels >= n);
+      pd = createDevice(
+        panelOf.get(i.id)!,
+        LED_CV.kind,
+        LED_CV.channelType,
+        pattern?.channels ?? null,
+      );
+      if (pd.channels === null) warn('actuatorChannelsUnknown', { label: pd.label });
+    }
+    takeLed(pd, i, freeSpan(pd, n)!);
+  }
+  const ledActuatorIds = new Set(
+    ledOnActuator.map((i) => (desired.get(i.id) as { panelDeviceId: Id }).panelDeviceId),
+  );
+  const supplyChanges: { panelDeviceId: Id; supplyId: Id }[] = [];
+  const setSupply = (pd: PanelDevice, supplyId: Id) => {
+    if (newDevices.includes(pd)) pd.supplyId = supplyId;
+    else supplyChanges.push({ panelDeviceId: pd.id, supplyId });
+  };
+  for (const pd of allPanelDevices().filter((d) => ledActuatorIds.has(d.id))) {
+    if (pd.supplyId) continue;
+    const volts = ledVolts.get(pd.id)!;
+    const supplies = allPanelDevices().filter(
+      (d) => d.panelId === pd.panelId && d.kind === 'dcSupply',
+    );
+    let supply = supplies.filter((d) => d.dcVoltageV === volts).sort(byLabel)[0];
+    if (!supply) {
+      // zdroj bez zadaného napětí může být ten pravý – doplní ho uživatel
+      if (supplies.some((d) => !d.dcVoltageV)) continue;
+      supply = createDevice(pd.panelId, 'dcSupply', null, null);
+      supply.dcVoltageV = volts;
+    }
+    if (canAutomationModify(pd)) setSupply(pd, supply.id);
+  }
+  for (const s of newDevices.filter((d) => d.kind === 'dcSupply')) {
+    const watts = ledOnActuator
+      .filter((i) => panelOf.get(i.id) === s.panelId && i.item!.led!.voltageV === s.dcVoltageV)
+      .reduce((sum, i) => sum + (ledStripPowerW(project, opts.itemOf, i.id) ?? 0), 0);
+    warn(watts > 0 ? 'dcPowerUnknown' : 'dcLoadUnknown', {
+      label: s.label,
+      ...(watts > 0 ? { watts: Math.ceil(watts) } : {}),
+    });
   }
 
   // ---------------------------------------------------------------- 3. klasika: skupiny a řetězy
@@ -700,6 +901,17 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
     claimed.add(tkey(pd.id, 1));
     terminalFor.set(g, pd.id);
   }
+  // navržený zdroj 12/24 V má vlastní jistič (ruční zdroj zapojí uživatel)
+  for (const s of allPanelDevices().filter(
+    (d) => d.kind === 'dcSupply' && !d.supplyId && canAutomationModify(d),
+  )) {
+    const pd =
+      allPanelDevices()
+        .filter((d) => d.panelId === s.panelId && breakerFree(d))
+        .sort(byLabel)[0] ?? createDevice(s.panelId, 'breaker', null, null);
+    claimed.add(tkey(pd.id, 1));
+    setSupply(s, pd.id);
+  }
   for (const { g, chain } of chains) {
     let prev: ConnectionTarget = {
       kind: 'panelDevice',
@@ -714,6 +926,9 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   }
 
   // ---------------------------------------------------------------- 4. příkazy připojení
+  // napájecí přístroj musí vzniknout dřív než ten, který napájí
+  const creationRank = (pd: PanelDevice) => (!pd.supplyId ? 0 : pd.kind === 'dcSupply' ? 1 : 2);
+  newDevices.sort((a, b) => creationRank(a) - creationRank(b));
   for (const pd of newDevices) {
     run(
       addPanelDevice({
@@ -723,6 +938,8 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
         label: pd.label,
         channelType: pd.channelType,
         channels: pd.channels,
+        ...(pd.supplyId ? { supplyId: pd.supplyId } : {}),
+        ...(pd.dcVoltageV ? { dcVoltageV: pd.dcVoltageV } : {}),
       }),
     );
     changes.push({
@@ -734,6 +951,10 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       channelType: pd.channelType,
       channels: pd.channels,
     });
+  }
+  for (const s of supplyChanges) {
+    run(updatePanelDevice({ id: s.panelDeviceId, supplyId: s.supplyId }));
+    changes.push({ kind: 'supply', ...s });
   }
   const changed = [...desired.entries()].filter(
     ([id, to]) => !sameTarget(connectionOfDevice(project, id)?.to ?? null, to),
@@ -819,8 +1040,8 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   }
 
   // nepotřebné automatické přístroje z dřívějšího návrhu
-  for (const pd of Object.values(state.panelDevices).sort(byLabel)) {
-    if (!canAutomationModify(pd) || pd.kind === 'rcd') continue;
+  const removeUnused = (pd: PanelDevice): boolean => {
+    if (!canAutomationModify(pd) || pd.kind === 'rcd') return false;
     const used =
       Object.values(state.connections).some(
         (c) => c.to.kind === 'panelDevice' && c.to.panelDeviceId === pd.id,
@@ -828,7 +1049,9 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       Object.values(state.controlLinks).some(
         (l) => l.target.kind === 'channel' && l.target.panelDeviceId === pd.id,
       ) ||
-      Object.values(state.panelDevices).some((o) => o.supplyId === pd.id || o.rcdId === pd.id);
+      Object.values(state.panelDevices).some(
+        (o) => o.supplyId === pd.id || o.rcdId === pd.id || directSupply(state, o)?.id === pd.id,
+      );
     const pinned =
       Object.values(state.circuits).some(
         (c) => c.panelDeviceId === pd.id && !canAutomationModify(c),
@@ -845,10 +1068,13 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
           g.target.panelDeviceId === pd.id &&
           !canAutomationModify(g),
       );
-    if (used || pinned) continue;
+    if (used || pinned) return false;
     run(removePanelDevice({ id: pd.id }));
     changes.push({ kind: 'removePanelDevice', id: pd.id, label: pd.label });
-  }
+    return true;
+  };
+  // odebraný aktor uvolní svůj zdroj a ten svůj jistič
+  while (Object.values(state.panelDevices).sort(byLabel).some(removeUnused));
 
   // ---------------------------------------------------------------- 6. fáze
   phaseStage(state, infos, opts, run, changes, warn);
@@ -864,6 +1090,15 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
 
 type Run = (cmd: Command) => void;
 
+/** Kanály aktoru, na kterých něco je (aktor nemusí mít zadaný počet kanálů). */
+const usedOutputs = (p: Project, a: PanelDevice): number[] => [
+  ...new Set(
+    Object.values(p.connections).flatMap((c) =>
+      c.to.kind === 'panelDevice' && c.to.panelDeviceId === a.id ? [c.to.channel] : [],
+    ),
+  ),
+];
+
 /** Odhad zatížení obvodu jističe (součet příkonů; neznámý příkon = 0 W). */
 export function breakerLoad(
   p: Project,
@@ -874,7 +1109,7 @@ export function breakerLoad(
   const devices = [...circuitDevices(p, { panelDeviceId: pd.id, channel: 1 }, index)];
   for (const a of Object.values(p.panelDevices))
     if (a.kind === 'knxActuator' && supplyBreaker(p, a)?.id === pd.id)
-      for (let ch = 1; ch <= Math.max(outputCount(a), 0); ch++)
+      for (const ch of usedOutputs(p, a))
         devices.push(...circuitDevices(p, { panelDeviceId: a.id, channel: ch }, index));
   let watts = 0;
   let unknown = 0;

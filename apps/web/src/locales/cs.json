@@ -1637,6 +1637,7 @@
       "connect": "{{device}} → {{to}}",
       "reconnect": "{{device}}: {{from}} → {{to}}",
       "addPanelDevice": "nový přístroj {{label}} ({{kind}})",
+      "supply": "{{label}} se napájí z {{supply}}",
       "removePanelDevice": "odebrat nepoužitý přístroj {{label}}",
       "addControlLink": "{{controller}} ovládá {{target}}",
       "removeControlLink": "{{controller}} už neovládá {{target}}",
@@ -1652,6 +1653,9 @@
       "maxOutletsMissing": "Chybí max. počet vývodů na obvod ({{kind}}) – návrh skupiny nedělí. Doplň hodnotu v nastavení.",
       "powerUnknown": "{{count}} prvků nemá příkon – fáze se rozloží podle počtu obvodů.",
       "actuatorChannelsUnknown": "Nový aktor {{label}} nemá počet kanálů – doplň ho v rozvaděči.",
+      "dcPowerUnknown": "Nový zdroj {{label}} nemá výkon – pásky s vyplněnou spotřebou a délkou potřebují {{watts}} W. Doplň ho v rozvaděči.",
+      "dcLoadUnknown": "Nový zdroj {{label}} nemá výkon – doplň ho v rozvaděči a u LED pásků vyplň spotřebu na metr a délku.",
+      "noLedSource": "LED pásky bez zdroje: {{count}}. Dej do místnosti LED zdroj (u barevných a digitálních pásků i ovladač), nebo přepni instalaci na KNX.",
       "noRoom": "{{count}} prvků neleží v žádné místnosti.",
       "noSwitch": "{{room}}: svítidlo nebo motor bez spínače v místnosti – připojí se přímo do obvodu."
     },
