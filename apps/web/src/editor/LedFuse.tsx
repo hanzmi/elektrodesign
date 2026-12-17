@@ -28,7 +28,6 @@ export function LedFuse({ pd }: { pd: PanelDevice }) {
     supply: f.supplyIds.map((id) => p.panelDevices[id]!.label).join(' + '),
     supplyA: num(f.supplyMaxA ?? 0),
     maxA: num(f.actuatorMaxA ?? 0),
-    fuseMaxA: num(f.fuseMaxA ?? 0),
     fuseA: num(f.fuseA ?? 0),
     terminalA: num(FUSE_TERMINAL.maxA),
     a: num(loadA),
@@ -72,20 +71,10 @@ export function LedFuse({ pd }: { pd: PanelDevice }) {
           {f.fitted && f.auto && (
             <p className="meta" data-testid="pd-fuse-auto">
               {t(
-                f.channelsA === null
+                f.channelsA === null || f.channelsA > f.fuseA! + 1e-6
                   ? 'panelDevice.fuseAutoLimit'
-                  : f.channelsA > f.fuseA! + 1e-6
-                    ? 'panelDevice.fuseAutoCapped'
-                    : 'panelDevice.fuseAuto',
-                {
-                  ...values,
-                  n: f.channels,
-                  channelA: num(pd.channelMaxA ?? 0),
-                  sum: num(f.channelsA ?? 0),
-                  source: t(
-                    f.noStrips ? 'panelDevice.fuseAllChannels' : 'panelDevice.fuseConnected',
-                  ),
-                },
+                  : 'panelDevice.fuseAuto',
+                { ...values, n: pd.channels, channelA: num(pd.channelMaxA ?? 0) },
               )}
             </p>
           )}

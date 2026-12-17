@@ -1,7 +1,13 @@
 import { disciplineOf } from '@ed/lowvoltage';
 import type { Catalog } from '@ed/catalog';
 import type { Project } from '@ed/core';
-import { type CableTable, billOfMaterials, cableTable, projectCatalogItems } from '@ed/electrical';
+import {
+  FUSE_TERMINAL,
+  type CableTable,
+  billOfMaterials,
+  cableTable,
+  projectCatalogItems,
+} from '@ed/electrical';
 import { loadBuiltinProfile } from '@ed/rules';
 import { type XlsxSheet, writeXlsx } from '@ed/io';
 import type { TFunction } from 'i18next';
@@ -156,7 +162,13 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
       ],
       ...bom.panelDevices.map((r) => [
         [
-          r.fuseTerminal ? t('bom.fuseTerminal') : t(`panelDevice.kind.${r.kind}`),
+          r.fuseTerminal
+            ? t(
+                (r.ratedCurrentA ?? 0) > FUSE_TERMINAL.maxA
+                  ? 'bom.fuseTerminalOver'
+                  : 'bom.fuseTerminal',
+              )
+            : t(`panelDevice.kind.${r.kind}`),
           r.dcVoltageV && `${r.dcVoltageV} V`,
           r.dcPowerW && `${r.dcPowerW} W`,
         ]

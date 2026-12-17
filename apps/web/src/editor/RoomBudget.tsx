@@ -7,7 +7,7 @@ import { downloadBytes, XLSX_MIME, projectFileName } from '../file';
 import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Id, setMaterialPrice } from '@ed/core';
-import { billOfMaterials, deviceInfos } from '@ed/electrical';
+import { FUSE_TERMINAL, billOfMaterials, deviceInfos } from '@ed/electrical';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCableTable } from './routing';
@@ -199,7 +199,13 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
       row(
         'panel:' + JSON.stringify(spec),
         [
-          spec.fuseTerminal ? t('bom.fuseTerminal') : t(`panelDevice.kind.${spec.kind}`),
+          spec.fuseTerminal
+            ? t(
+                (spec.ratedCurrentA ?? 0) > FUSE_TERMINAL.maxA
+                  ? 'bom.fuseTerminalOver'
+                  : 'bom.fuseTerminal',
+              )
+            : t(`panelDevice.kind.${spec.kind}`),
           spec.characteristic,
           spec.ratedCurrentA == null ? null : spec.ratedCurrentA + ' A',
           spec.poles == null ? null : spec.poles + 'P',

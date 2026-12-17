@@ -263,13 +263,12 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
             supply: f.supplyIds.map((x) => p.panelDevices[x]!.label).join(' + '),
             supplyA: amps(f.supplyMaxA ?? 0),
             maxA: amps(f.actuatorMaxA ?? 0),
-            fuseMaxA: amps(f.fuseMaxA ?? 0),
             fuseA: amps(f.fuseA ?? 0),
             terminalA: amps(FUSE_TERMINAL.maxA),
             a: amps(load),
           },
           { kind: 'panelDevice', id: pd.id },
-          'error',
+          code === 'dcFuseTerminal' ? 'warning' : 'error',
         );
     }
 

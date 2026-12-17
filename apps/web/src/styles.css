@@ -2505,6 +2505,9 @@ button.linklike.ctl {
   text-anchor: middle;
   fill: #1f2937;
 }
+.pf-fuse-rating.over {
+  fill: #b91c1c;
+}
 .pf-body ~ g .pf-term {
   stroke-width: 0.4;
 }

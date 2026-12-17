@@ -89,6 +89,8 @@ const ROW_H = 120;
 const PAD = 24;
 
 const width = railWidth;
+/** Vložka je větší, než snese pojistková svorka ze soupisu. */
+const overTerminal = (a: number | null | undefined) => (a ?? 0) > FUSE_TERMINAL.maxA;
 
 /** Pohled Rozvaděč (M5a): výběr rozvaděče, skříň, čelní pohled s DIN lištami a přetahováním. */
 export function PanelView() {
@@ -557,13 +559,18 @@ function RailFuse({ pd, h, label }: { pd: PanelDevice; h: number; label?: boolea
           {pd.label}
         </text>
       )}
-      <text x={cx} y={h / 2 - 1} className="pf-fuse-rating">
+      <text
+        x={cx}
+        y={h / 2 - 1}
+        className={`pf-fuse-rating ${overTerminal(pd.ratedCurrentA) ? 'over' : ''}`}
+      >
         {rating}
       </text>
       <title>
-        {[`${pd.label} · ${t('bom.fuseTerminal')} ${rating}`, t('panelView.fuseMoveHint')].join(
-          '\n',
-        )}
+        {[
+          `${pd.label} · ${t(overTerminal(pd.ratedCurrentA) ? 'bom.fuseTerminalOver' : 'bom.fuseTerminal')} ${rating}`,
+          t('panelView.fuseMoveHint'),
+        ].join('\n')}
       </title>
     </>
   );
@@ -1398,20 +1405,29 @@ function Front(props: {
                             height={14}
                             className="pf-fuse"
                           />
-                          <text x={(FUSE_W - 1) / 2} y={33} className="pf-fuse-rating">
+                          <text
+                            x={(FUSE_W - 1) / 2}
+                            y={33}
+                            className={`pf-fuse-rating ${overTerminal(fuse.fuseA) ? 'over' : ''}`}
+                          >
                             {rating}
                           </text>
                         </g>
                         <title>
-                          {t('panelView.fuseTitle', {
-                            type: FUSE_TERMINAL.type,
-                            fuse: FUSE_TERMINAL.fuse,
-                            rating,
-                            from: fuse.supplyIds
-                              .map((id) => byId.get(id)?.label ?? '?')
-                              .join(' + '),
-                            to: byId.get(tg.panelDeviceId)?.label ?? '?',
-                          })}
+                          {t(
+                            overTerminal(fuse.fuseA)
+                              ? 'panelView.fuseTitleOver'
+                              : 'panelView.fuseTitle',
+                            {
+                              type: FUSE_TERMINAL.type,
+                              fuse: FUSE_TERMINAL.fuse,
+                              rating,
+                              from: fuse.supplyIds
+                                .map((id) => byId.get(id)?.label ?? '?')
+                                .join(' + '),
+                              to: byId.get(tg.panelDeviceId)?.label ?? '?',
+                            },
+                          )}
                         </title>
                       </g>
                     );

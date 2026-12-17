@@ -196,8 +196,8 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     'Zdroj GD01 dá až 6,25 A, aktor snese 5 A',
   );
   await expect(page.getByTestId('panel-fuse')).toHaveCount(1);
-  // RGB pásek: 3 kanály × 4 A = 12 A, aktor snese jen 5 A
-  await expect(page.getByTestId('pd-fuse-auto')).toContainText('5 A: 3 × 4 A na kanál');
+  // kanály dají 4 × 4 A, ale celý aktor snese jen 5 A
+  await expect(page.getByTestId('pd-fuse-auto')).toContainText('počítá se 5 A');
   await expect(page.getByTestId('panel-fuse')).toContainText('5 A');
   await page.getByTestId('pd-fuse').fill('4');
   await page.getByTestId('pd-fuse').press('Enter');
