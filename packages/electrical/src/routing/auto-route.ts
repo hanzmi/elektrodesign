@@ -33,6 +33,7 @@ import {
   segmentIntersection,
   sub,
 } from '@ed/geometry';
+import { ruleParam } from '@ed/rules';
 import { connectDevice } from '../connection-commands';
 import {
   type Terminal,
@@ -41,6 +42,8 @@ import {
   terminalLabel,
   traceToPanel,
 } from '../connections';
+import { assemblyGroups } from '../assembly-bridges';
+import { circuitKindOf, deviceInfos, proposeWiring } from '../proposal';
 import { twoOptOpenPath } from '../two-opt';
 import { type RoutingOptions, routeAll, plannedEdges, routeAllows } from './route';
 import { cableSpecs } from './specs';
@@ -60,6 +63,14 @@ export interface AutoRouteOptions extends RoutingOptions {
 }
 
 export type AutoRouteWarningCode =
+  /** V projektu není rozvaděč, zásuvky není kam připojit. */
+  | 'noPanel'
+  /** Podlaží nenapájí žádný rozvaděč. */
+  | 'noPanelForFloor'
+  /** Nově připojené zásuvky bez místnosti se dělí do obvodů jen podle podlaží. */
+  | 'noRoom'
+  /** Nové obvody vznikly bez omezení počtu zásuvek (hodnota není zadaná). */
+  | 'maxOutletsMissing'
   /** Zásuvky bez dokončeného připojení k rozvaděči (obvod není znám). */
   | 'unconnected'
   /** Mezi místy nevede přípustná cesta. */
@@ -89,6 +100,9 @@ export interface AutoRoutePlan {
   removed: number;
   /** Ruční a zamčené podlahové úseky, které zůstaly beze změny. */
   kept: number;
+  /** Kolik nezapojených zásuvek návrh připojil a jaké přístroje kvůli tomu do rozvaděče přidal. */
+  connected: number;
+  addedDevices: string[];
   /** Kolik zásuvek návrh přepojil podle zvolené topologie. */
   rewired: number;
 }
@@ -659,10 +673,86 @@ interface Job {
   path: number[];
 }
 
-export function proposeRoutes(project: Project, opts: AutoRouteOptions): AutoRoutePlan {
+/**
+ * Připojí zásuvky, které ještě nevedou k rozvaděči: v místnosti s rozjetým zásuvkovým obvodem
+ * k nejbližší zásuvce (dokud se vejde do zadaného počtu vývodů), ostatní jako návrh zapojení na
+ * volný nebo nový jistič. Hotová zapojení nemění.
+ */
+function wireSockets(project: Project, opts: AutoRouteOptions) {
+  const ctx = { ids: opts.ids, actor: 'automation' as const };
+  const commands: Command[] = [];
+  const warnings: AutoRouteWarning[] = [];
+  let state = project;
+  const loose = socketCircuits(project, opts).unconnected;
+  if (!loose.length) return { state, commands, warnings, connected: 0, addedDevices: [] };
+  // začátek nedokončeného řetězu: připojením prvního prvku se připojí i ostatní
+  const roots = () =>
+    new Set(
+      socketCircuits(state, opts).unconnected.flatMap((id) => {
+        const root = traceToPanel(state, id).path.at(-1) ?? id;
+        return connectionOfDevice(state, root) ? [] : [root];
+      }),
+    );
+
+  const infos = deviceInfos(project, opts.itemOf);
+  const plain = (id: Id) => {
+    const item = opts.itemOf(project.devices[id]?.catalogCode ?? '');
+    return item?.category === 'socket' && circuitKindOf(item) === 'socket';
+  };
+  const limit = ruleParam(
+    opts.profile,
+    project.rulesOverrides,
+    'CIRCUIT.MAX_OUTLETS_SOCKET',
+    'maxOutlets',
+  );
+  const max = typeof limit === 'number' && limit > 0 ? limit : Infinity;
+  const followers = new Set(
+    assemblyGroups(project, opts.itemOf).flatMap((g) => g.memberIds.filter((m) => m !== g.leadId)),
+  );
+  for (const id of [...roots()].sort()) {
+    const me = infos.get(id)!;
+    if (!plain(id) || followers.has(id) || me.roomId === null) continue;
+    const near = socketCircuits(state, opts)
+      .circuits.filter((c) => {
+        const all = circuitDevices(state, c.terminal);
+        return all.every(plain) && all.length < max;
+      })
+      .flatMap((c) => c.sockets)
+      .map((s) => infos.get(s)!)
+      .filter((s) => s.roomId === me.roomId)
+      .sort((a, b) => distance(a, me) - distance(b, me) || a.id.localeCompare(b.id))[0];
+    if (!near) continue;
+    const c = connectDevice({ deviceId: id, to: { kind: 'device', deviceId: near.id } });
+    commands.push(c);
+    state = execute(state, c, ctx).state;
+  }
+
+  const addedDevices: string[] = [];
+  const only = roots();
+  if (only.size) {
+    const wiring = proposeWiring(state, { ...opts, only });
+    commands.push(...wiring.commands);
+    state = wiring.preview;
+    for (const c of wiring.changes) if (c.kind === 'addPanelDevice') addedDevices.push(c.label);
+    for (const w of wiring.warnings)
+      if (
+        w.code === 'noPanel' ||
+        w.code === 'noPanelForFloor' ||
+        w.code === 'noRoom' ||
+        w.code === 'maxOutletsMissing'
+      )
+        warnings.push({ code: w.code, params: w.params });
+  }
+  const connected = loose.length - socketCircuits(state, opts).unconnected.length;
+  return { state, commands, warnings, connected, addedDevices };
+}
+
+export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
+  const wired = wireSockets(source, opts);
+  const project = wired.state;
   const set = autoRouteSettings(project);
   const ctx = { ids: opts.ids, actor: 'automation' as const };
-  const warnings: AutoRouteWarning[] = [];
+  const warnings: AutoRouteWarning[] = [...wired.warnings];
   const replaced = replaceableEdges(project);
   const kept = Object.values(project.routeEdges).filter(
     (e) => e.laying === 'floorConduit' && !replaced.has(e.id),
@@ -681,7 +771,7 @@ export function proposeRoutes(project: Project, opts: AutoRouteOptions): AutoRou
   const net = buildNet(project, set, places, replaced);
 
   let base = project;
-  const commands: Command[] = [];
+  const commands: Command[] = [...wired.commands];
   const topology = topologyCommands(project, opts, set, net, first.circuits);
   for (const c of topology.commands) {
     commands.push(c);
@@ -818,6 +908,8 @@ export function proposeRoutes(project: Project, opts: AutoRouteOptions): AutoRou
     added,
     removed: removeEdges.length,
     kept,
+    connected: wired.connected,
+    addedDevices: wired.addedDevices,
     rewired: topology.commands.length,
   };
 }

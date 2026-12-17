@@ -118,10 +118,32 @@ test.describe('automatický návrh kabelových tras', () => {
     await expect(page.getByTestId('auto-route-summary')).toContainText('ponechané 1');
   });
 
-  test('bez připojených zásuvek návrh nejde spustit a panel řekne proč', async ({ page }) => {
+  test('nezapojené zásuvky návrh připojí a do prázdného rozvaděče doplní jistič', async ({
+    page,
+  }) => {
     await setup(page, false);
     await openPanel(page);
+    await page.getByTestId('auto-route-propose').click();
+    await expect(page.getByTestId('auto-route-connected')).toContainText(
+      'Nově připojené zásuvky: 3. Do rozvaděče přibude: FA',
+    );
+    await expect(page.getByTestId('auto-route-circuit')).toHaveCount(1);
+    if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-c.png` });
+    await page.getByTestId('auto-route-apply').click();
+    await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
+    await page.getByTestId('view-cables').click();
+    await expect(page.getByTestId('cable-row')).toHaveCount(3);
+    await expect(page.getByTestId('cables-table')).not.toContainText('Kabel nemá trasu');
+
+    // připojení, jistič i trasy jsou jeden krok zpět
+    await page.getByRole('button', { name: 'Zpět', exact: true }).click();
+    await expect(page.getByTestId('cable-row')).toHaveCount(0);
+  });
+
+  test('bez zásuvek návrh nejde spustit', async ({ page }) => {
+    await newProject(page);
+    await openPanel(page);
     await expect(page.getByTestId('auto-route-propose')).toBeDisabled();
-    await expect(page.getByTestId('auto-route-panel')).toContainText('není připojená na obvod');
+    await expect(page.getByTestId('auto-route-panel')).toContainText('není žádná zásuvka 230 V');
   });
 });

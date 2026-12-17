@@ -5,7 +5,13 @@ import {
   SOCKET_TOPOLOGIES,
   type SocketTopology,
 } from '@ed/core';
-import { autoRouteSettings, proposeRoutes, setAutoRoute, setCableReserves } from '@ed/electrical';
+import {
+  isSocket230,
+  autoRouteSettings,
+  proposeRoutes,
+  setAutoRoute,
+  setCableReserves,
+} from '@ed/electrical';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { autoCtx, ids, useProjectStore } from '../store';
@@ -46,6 +52,7 @@ export function AutoRoutePanel() {
   };
   if (!shown) return null;
   const { routes, colors } = shown;
+  const hasSockets = (Object.keys(p.devices) as Id[]).some((id) => isSocket230(p, opts, id));
   const toggle = (key: string) =>
     setHiddenCircuits(
       hiddenCircuits.includes(key)
@@ -120,13 +127,13 @@ export function AutoRoutePanel() {
         <button
           className="primary"
           data-testid="auto-route-propose"
-          disabled={routes.circuits.length === 0}
+          disabled={!hasSockets}
           onClick={() => setWanted(true)}
         >
           {t('autoRoute.propose')}
         </button>
       )}
-      {routes.circuits.length === 0 && <p className="hint">{t('autoRoute.noCircuits')}</p>}
+      {!hasSockets && <p className="hint">{t('autoRoute.noSockets')}</p>}
 
       {plan && (
         <>
@@ -134,10 +141,17 @@ export function AutoRoutePanel() {
             {t('autoRoute.summary', { added: plan.added, removed: plan.removed, kept: plan.kept })}
             {plan.rewired > 0 && ` · ${t('autoRoute.rewired', { count: plan.rewired })}`}
           </p>
+          {plan.connected > 0 && (
+            <p className="hint" data-testid="auto-route-connected">
+              {t('autoRoute.connected', { count: plan.connected })}
+              {plan.addedDevices.length > 0 &&
+                ` ${t('autoRoute.addedDevices', { list: plan.addedDevices.join(', ') })}`}
+            </p>
+          )}
           {plan.warnings.length > 0 && (
             <ul className="proposal-warnings" data-testid="auto-route-warnings">
-              {plan.warnings.map((w) => (
-                <li key={w.code} data-code={w.code}>
+              {plan.warnings.map((w, i) => (
+                <li key={i} data-code={w.code}>
                   {t(`autoRoute.warning.${w.code}`, w.params)}
                 </li>
               ))}

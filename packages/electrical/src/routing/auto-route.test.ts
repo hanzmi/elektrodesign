@@ -15,6 +15,7 @@ import {
   addOpening,
   addRiser,
   addRoutePath,
+  detectFloorRooms,
   addWalls,
   applyRouteNet,
   floorWallCrossings,
@@ -28,6 +29,7 @@ import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import { setAutoRoute, setCableReserves } from '../cable-commands';
 import { addPanelDevice, connectDevice, createPanel } from '../connection-commands';
+import { setCircuitPhase, setRuleOverride } from '../wiring-commands';
 import { type AutoRoutePlan, circuitRoutes, proposeRoutes, routeAll } from './index';
 
 const byCode = new Map(DEFAULT_CATALOG_CZ.items.map((i) => [i.code, i]));
@@ -330,14 +332,14 @@ describe('automatický návrh kabelových tras', () => {
     expect(() => s.run(setRouteEdgeLocked({ id, locked: true }), 'automation')).toThrow();
   });
 
-  it('nepřipojené zásuvky jen ohlásí, nikam je nepřipojí', () => {
+  it('bez rozvaděče nezapojené zásuvky jen ohlásí', () => {
     const s = room();
     s.breaker('F1');
-    s.socket('Z1', [5000, 50], 'F1');
-    s.socket('Z2', [6000, 50], null);
-    const plan = s.propose();
-    expect(plan.warnings).toContainEqual({ code: 'unconnected', params: { count: 1 } });
-    expect(plan.preview.connections).toEqual(s.p.connections);
+    s.socket('Z1', [5000, 50], null);
+    const bare = { ...s.p, panels: {}, panelDevices: {} };
+    const plan = proposeRoutes(bare, { ...opts, ids: createSeededIdGenerator(9) });
+    expect(codes(plan)).toEqual(expect.arrayContaining(['noPanel', 'unconnected']));
+    expect(plan.commands).toEqual([]);
   });
 
   it('upozorní, když chybí skladba podlahy; vyplněná dá hloubku vedení', () => {
@@ -389,6 +391,76 @@ describe('automatický návrh kabelových tras', () => {
     const plan = s.propose();
     expect(codes(plan)).not.toContain('noRiser');
     expect(cable(plan.preview, s.id('Z1')).status).toBe('route');
+  });
+});
+
+describe('nezapojené zásuvky', () => {
+  it('prázdný rozvaděč: doplní jistič, připojí zásuvky a navrhne trasy', () => {
+    const s = room();
+    s.socket('Z1', [3000, 50], null);
+    s.socket('Z2', [5000, 50], null);
+    const plan = s.propose();
+    expect(plan.connected).toBe(2);
+    expect(plan.addedDevices).toHaveLength(1);
+    expect(codes(plan)).not.toContain('unconnected');
+    expect(cable(plan.preview, s.id('Z2')).status).toBe('route');
+    // použití = náhled, opakovaný návrh už nic nepřipojuje
+    s.apply(plan);
+    const targets = (p: Project) =>
+      Object.values(p.connections)
+        .map((c) => [c.deviceId, c.to])
+        .sort();
+    expect(targets(s.p)).toEqual(targets(plan.preview));
+    expect(Object.values(s.p.panelDevices).map((d) => d.kind)).toEqual(['breaker']);
+    const again = s.propose();
+    expect(again.connected).toBe(0);
+    expect(again.addedDevices).toEqual([]);
+    expect(again.preview.connections).toEqual(s.p.connections);
+  });
+
+  it('volný jistič využije a hotové zapojení, přístroje ani fáze nemění', () => {
+    const s = twoRooms();
+    door(s);
+    for (const f of ['F1', 'F2', 'F3']) s.breaker(f);
+    s.socket('Z1', [3000, 50], 'F1');
+    s.socket('Z2', [3000, 2950], 'F3', { manual: true });
+    s.run(setCircuitPhase({ panelDeviceId: s.id('F1'), phase: 'L3' }), 'automation');
+    s.socket('Z3', [7000, 50], null);
+    const before = s.p;
+    const plan = s.propose();
+    expect(plan.addedDevices).toEqual([]);
+    const after = plan.preview;
+    for (const c of Object.values(before.connections)) expect(after.connections[c.id]).toEqual(c);
+    expect(after.panelDevices).toEqual(before.panelDevices);
+    for (const c of Object.values(before.circuits)) expect(after.circuits[c.id]).toEqual(c);
+    const z3 = Object.values(after.connections).find((c) => c.deviceId === s.id('Z3'))!;
+    expect(z3.to).toMatchObject({ panelDeviceId: s.id('F2') });
+  });
+
+  it('v místnosti se zásuvkovým obvodem se připojí k němu, dokud se vejde', () => {
+    const s = room();
+    s.run(detectFloorRooms({ floorId: s.floorId }));
+    s.breaker('F1');
+    s.socket('Z1', [3000, 50], 'F1');
+    s.socket('Z2', [5000, 50], null);
+    const to = (p: Project) =>
+      Object.values(p.connections).find((c) => c.deviceId === s.id('Z2'))!.to;
+    expect(to(s.propose().preview)).toMatchObject({ deviceId: s.id('Z1') });
+    s.run(setRuleOverride({ ruleId: 'CIRCUIT.MAX_OUTLETS_SOCKET', key: 'maxOutlets', value: 1 }));
+    const plan = s.propose();
+    expect(to(plan.preview)).toMatchObject({ kind: 'panelDevice' });
+    expect(plan.addedDevices).toHaveLength(1);
+  });
+
+  it('nedokončený řetěz připojí přes jeho začátek', () => {
+    const s = room();
+    s.breaker('F1');
+    s.socket('Z1', [3000, 50], null);
+    s.socket('Z2', [5000, 50], 'Z1', { manual: true });
+    const plan = s.propose();
+    expect(plan.connected).toBe(2);
+    const c = Object.values(s.p.connections)[0]!;
+    expect(plan.preview.connections[c.id]).toEqual(c);
   });
 });
 

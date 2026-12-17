@@ -20,6 +20,9 @@
 
 ## Rozhodnutí
 
+- Nezapojené zásuvky návrh nejdřív připojí: v místnosti se zásuvkovým obvodem k nejbližší zásuvce
+  (do zadaného počtu vývodů), jinak přes `proposeWiring({ only })` na volný nebo nový jistič.
+  Hotová zapojení, přístroje a fáze se nemění.
 - Topologie: výchozí „jak jsou zapojené“; volitelně průběžně nebo každá z rozvaděče. Ruční a
   zamčená připojení se nepřepojují, obvody se nikdy nespojí.
 - Ruční a zamčené úseky respektuje návrh vždy, vypnout to nejde (pravidlo projektu).
