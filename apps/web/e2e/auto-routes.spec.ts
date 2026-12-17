@@ -38,6 +38,7 @@ async function openPanel(page: Page) {
   await ribbonTab(page, 'Elektro');
   await page.getByTestId('auto-route-open').click();
   await expect(page.getByTestId('auto-route-panel')).toBeVisible();
+  await page.getByTestId('auto-route-settings').click();
 }
 
 const total = (page: Page) => page.getByTestId('auto-route-total');
@@ -138,6 +139,23 @@ test.describe('automatický návrh kabelových tras', () => {
     // připojení, jistič i trasy jsou jeden krok zpět
     await page.getByRole('button', { name: 'Zpět', exact: true }).click();
     await expect(page.getByTestId('cable-row')).toHaveCount(0);
+  });
+
+  test('strop: volba a jedno tlačítko, vlastní přívod prvku jde sjednotit', async ({ page }) => {
+    await setup(page, false);
+    await clickMm(page, 600, 200);
+    await page.locator('.entry-field select').selectOption('floorConduit');
+    await openPanel(page);
+    await page.getByTestId('auto-route-laying').selectOption('ceilingConduit');
+    await page.getByTestId('auto-route-propose').click();
+    const own = page.getByTestId('auto-route-warnings').locator('[data-code=ownEntry]');
+    await expect(own).toBeVisible();
+    await page.getByTestId('auto-route-unify').click();
+    await expect(page.getByTestId('auto-route-summary')).toBeVisible();
+    await expect(own).toHaveCount(0);
+    if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-d.png` });
+    await page.getByTestId('auto-route-apply').click();
+    await expect(page.getByTestId('auto-route-corridors')).toContainText('Koridory: 1');
   });
 
   test('bez zásuvek návrh nejde spustit', async ({ page }) => {

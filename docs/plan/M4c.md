@@ -27,8 +27,11 @@ neukládá, `routeAll` napojí kabel na nejbližší koridor kolmo a nikdy skrz 
 
 ## Rozhodnutí
 
-- Zásuvkové obvody vedou podlahou i k rozvaděči s přívodem stropem (`cableEntry`); ten dál platí
-  pro ostatní kabely. Zásuvka nebo kabel s vlastním přívodem stropem se nemění.
+- Rovinu vedení volí uživatel (`autoRoute.laying`: podlaha / strop). Vlastní přívod kabelu nebo
+  zásuvky (`cableEntry`) má přednost; panel nabídne jeho hromadné zrušení. Přívod rozvaděče platí
+  jen pro ostatní kabely. Rovinu kabelu určuje `routePlanes`.
+- Strop používá stejnou síť jako podlaha: mezi místnostmi interiérovými dveřmi, stěnou jen po
+  nakreslené trase ve stropě.
 - Nezapojené zásuvky návrh nejdřív připojí: v místnosti se zásuvkovým obvodem k nejbližší zásuvce
   (do zadaného počtu vývodů), jinak přes `proposeWiring({ only })` na volný nebo nový jistič.
   Hotová zapojení, přístroje a fáze se nemění.
@@ -40,6 +43,7 @@ neukládá, `routeAll` napojí kabel na nejbližší koridor kolmo a nikdy skrz 
 
 ## Omezení
 
+- Vedení stropem neúčtuje sestup pod nadpraží dveří (délka kabelu je bez něj).
 - Model nemá potrubí podlahového vytápění ani ostatních instalací. Nahrazují ho zakázané oblasti.
 - Bez skladby podlahy se vypíše upozornění; hloubka vedení se bere 0.
 - Soulad s ČSN 33 2130 ed. 4 a ČSN 33 2000-5-52 ed. 2 návrh neověřuje, kontroluje ho projektant.

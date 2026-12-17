@@ -18,6 +18,7 @@ import {
   type Project,
   REVIEW_STATES,
   ROUTE_LAYINGS,
+  AUTO_ROUTE_LAYINGS,
   AUTO_ROUTE_MODES,
   SOCKET_TOPOLOGIES,
   isId,
@@ -608,6 +609,8 @@ export const projectSchema = z
     }),
     autoRoute: z
       .strictObject({
+        // starší soubory volbu nemají: návrh uměl jen podlahu
+        laying: z.enum(AUTO_ROUTE_LAYINGS).default('floorConduit'),
         wallOffsetMm: z.number().positive(),
         mode: z.enum(AUTO_ROUTE_MODES),
         sharedCorridors: z.boolean(),

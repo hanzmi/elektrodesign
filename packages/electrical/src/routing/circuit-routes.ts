@@ -130,7 +130,7 @@ export function circuitRoutes(
     // svislé napojení a stoupačky v půdorysu délku nemají
     if (!e || !a || !b || a.floorId !== b.floorId || distance(a, b) < 1) return null;
     let walls = 0;
-    if (e.laying === 'floorConduit') {
+    if (e.laying === 'floorConduit' || e.laying === 'ceilingConduit') {
       if (!counters.has(a.floorId)) counters.set(a.floorId, floorWallCrossings(p, a.floorId));
       walls = counters.get(a.floorId)!(a, b);
     }

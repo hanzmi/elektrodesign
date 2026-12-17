@@ -1,4 +1,4 @@
-import { canAutomationModify, conduitZ, effectiveRouteNodes } from '@ed/core';
+import { DEFAULT_AUTO_ROUTE, canAutomationModify, conduitZ, effectiveRouteNodes } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
@@ -438,8 +438,8 @@ function attaches(g: Graph, end: End, circuit: string | null): Attach[] {
     // kabel návrhu odbočuje z nejbližšího koridoru kolmo a nikdy skrz stěnu
     const square = pre
       .filter((c) => {
-        // návrh vede podlahou; trasa nad ní může být v půdorysu blíž, ale je jinde
-        if (c.edge.laying !== 'floorConduit') return false;
+        // trasa v jiné rovině může být v půdorysu blíž, ale je jinde
+        if (c.edge.laying !== end.entry) return false;
         const d = distance(c.q, end);
         if (d < 1) return true;
         const a = g.nodes.get(c.edge.a)!;
@@ -759,6 +759,31 @@ export function separationEdges(p: Project, cables: readonly RoutedCable[]): Set
   }
   return out;
 }
+/**
+ * Roviny (podlaha, strop), kudy smí návrh vést kabel, podle přednosti: volba u kabelu, u prvku,
+ * u prvku na druhém konci, jinak nastavení návrhu a po něm druhá rovina.
+ */
+export function routePlanes(
+  p: Project,
+  s: Pick<CableSpec, 'deviceId' | 'toDeviceId' | 'toPanel' | 'kind' | 'port'>,
+): RouteLaying[] {
+  const entity = Object.values(p.cables).find(
+    (c) => c.deviceId === s.deviceId && c.kind === s.kind && c.port === s.port,
+  );
+  const a = frameFeed(p, s.deviceId);
+  const b = frameFeed(p, s.toDeviceId);
+  const onCeiling = [a.id, b.id].some((id) => p.devices[id]?.mounting === 'ceiling');
+  const own =
+    entity?.entry ??
+    a.entry ??
+    (s.toPanel ? null : b.entry) ??
+    (onCeiling ? ('ceilingConduit' as const) : null);
+  if (own) return [own];
+  return (p.autoRoute ?? DEFAULT_AUTO_ROUTE).laying === 'ceilingConduit'
+    ? ['ceilingConduit', 'floorConduit']
+    : ['floorConduit', 'ceilingConduit'];
+}
+
 function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const entity = Object.values(p.cables).find(
     (c) => c.deviceId === spec.deviceId && c.kind === spec.kind && c.port === spec.port,
@@ -894,12 +919,16 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
       : null;
   const circuit = terminal ? circuitKey(terminal) : null;
   let path: PathResult | null = null;
-  if (circuit !== null && g.planned.has(circuit)) {
-    // návrh vede zásuvkové obvody podlahou i k rozvaděči, který má přívod ostatních kabelů stropem
-    const end =
-      spec.toPanel && !entity?.entry && to.entry === 'ceilingConduit' ? { ...to, entry: null } : to;
-    path = findPath(g, from, end, via, circuit) ?? findPath(g, from, end, via);
-  }
+  if (circuit !== null && g.planned.has(circuit))
+    // návrh vede celý kabel jednou rovinou; přívod rozvaděče platí jen pro ostatní kabely
+    for (const entry of routePlanes(p, spec)) {
+      const [a, b] = [
+        { ...from, entry },
+        { ...to, entry },
+      ];
+      path = findPath(g, a, b, via, circuit) ?? findPath(g, a, b, via);
+      if (path) break;
+    }
   path ??= findPath(g, from, to, via);
   if (!path && sameFloor && !entity?.viaRoutes.length) {
     // volba u kabelu platí i bez nakreslené trasy; světlo, ke kterému vede jen podlaha, jde stropem

@@ -2196,7 +2196,7 @@
   "autoRoute": {
     "open": "Navrhnout trasy",
     "title": "Kabelové trasy",
-    "intro": "Navrhne co nejméně společných koridorů v podlaze, rovnoběžně se stěnami, a vede v nich kabely všech zásuvkových obvodů 230 V. K zásuvkám kabely odbočují kolmo, stěnou jen tam, kde je nakreslená trasa. Nezapojené zásuvky nejdřív připojí k rozvaděči a doplní chybějící jističe.",
+    "intro": "Umísti prvky, vyber vedení podlahou nebo stropem a klikni na tlačítko. Návrh připojí nezapojené zásuvky 230 V, doplní chybějící jističe a povede kabely co nejméně společnými koridory.",
     "settings": "Nastavení",
     "wallOffset": "Vzdálenost od hrubé stěny (mm)",
     "wallOffsetHint": "Vlastní preference, ne hodnota z normy.",
@@ -2235,29 +2235,37 @@
     "total": "Celkem",
     "detail": "Rozpis po obvodech",
     "circuitDetail": "{{label}}: zásuvek {{sockets}}, přívody k zásuvkám {{drop}} m, svisle {{vertical}} m, rezerva {{reserve}} m, prostupy {{walls}}",
-    "penetrations": "Prostupy stěnou v podlaze: {{count}}",
+    "penetrations": "Prostupy stěnou: {{count}}",
     "crossings": "Křížení s jinými kabely: {{count}}",
     "heating": "Rozvody podlahového vytápění v projektu nejsou. Místa, kam kabely nesmí, vyznač jako zakázanou oblast.",
     "disclaimer": "Automatický návrh nenahrazuje odborný elektrotechnický projekt. Soulad s ČSN 33 2130 ed. 4 a ČSN 33 2000-5-52 ed. 2 musí ověřit projektant.",
     "warning": {
       "unconnected": "Zásuvky, které se nepodařilo připojit (vynechané): {{count}}.",
-      "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). Z místnosti nevedou nakreslené dveře, nebo cestu uzavírá zakázaná oblast. Doplň dveře, nebo povolený prostup stěnou nakresli jako trasu v podlaze.",
+      "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). Z místnosti nevedou nakreslené dveře, nebo cestu uzavírá zakázaná oblast. Doplň dveře, nebo povolený prostup stěnou nakresli jako trasu ve stejné rovině (podlaha, strop).",
       "noRiser": "Jiné podlaží bez stoupačky: {{count}} ({{circuits}}). Nakresli stoupačku.",
       "floorBuildUpUnknown": "Skladba podlahy není zadaná ({{floors}}). Nejde ověřit, že se kabely vejdou pod systémovou desku a projdou ve dveřích.",
-      "userCables": "Kabely s vlastním vedením (nakreslené ručně, zamčené nebo stropem) návrh nezměnil: {{count}}.",
+      "userCables": "Kabely s vlastním vedením (nakreslené ručně nebo zamčené) návrh nezměnil: {{count}}.",
       "topologyLocked": "Ručně připojené nebo zamčené zásuvky návrh nepřepojil: {{count}}.",
       "sharedUnavoidable": "Společný úsek se nedal obejít u obvodů {{circuits}}.",
       "noPanel": "V projektu není rozvaděč. Vlož ho do výkresu, zásuvky pak návrh připojí sám.",
       "noPanelForFloor": "Podlaží {{floor}} nenapájí žádný rozvaděč.",
       "noRoom": "Nově připojené prvky mimo místnost: {{count}}. Do obvodů se dělí jen podle podlaží, pro rozdělení po místnostech doplň místnosti.",
       "maxOutletsMissing": "Největší počet zásuvek na obvod není zadaný, nové obvody ho neomezují. Zadáš ho v Navrhnout zapojení.",
-      "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Zásuvkové obvody k němu návrh vede podlahou, ostatní kabely se nemění."
+      "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Zásuvkové obvody k němu návrh vede podlahou, ostatní kabely se nemění.",
+      "ownEntry": "Prvky s vlastním nastavením přívodu vedou jinudy, než je zvoleno: {{count}}."
     },
     "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
     "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (záložka Kabely), délka je bez nich.",
     "noSockets": "V projektu zatím není žádná zásuvka 230 V.",
     "connected": "Nově připojené zásuvky: {{count}}.",
     "addedDevices": "Do rozvaděče přibude: {{list}}.",
-    "corridors": "Koridory: {{count}}, celkem {{length}} m"
+    "corridors": "Koridory: {{count}}, celkem {{length}} m",
+    "laying": {
+      "title": "Vedení kabelů",
+      "floorConduit": "podlahou",
+      "ceilingConduit": "stropem",
+      "ceilingHint": "Mezi místnostmi vede interiérovými dveřmi, stěnou jen po nakreslené trase ve stropě. Sestup pod nadpraží dveří délka kabelu nezahrnuje, počítej s ním v rezervě."
+    },
+    "unify": "Zrušit vlastní přívod a vést vše podle volby"
   }
 }

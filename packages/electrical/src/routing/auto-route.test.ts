@@ -500,6 +500,53 @@ describe('nezapojené zásuvky', () => {
   });
 });
 
+describe('vedení stropem', () => {
+  it('jedna volba: koridor je ve stropě a do druhé místnosti jde interiérovými dveřmi', () => {
+    const s = twoRooms();
+    door(s);
+    s.socket('Z1', [3000, 50], null);
+    s.socket('Z2', [7000, 50], null);
+    s.set({ laying: 'ceilingConduit' });
+    const plan = s.propose();
+    expect(codes(plan)).not.toContain('floorBuildUpUnknown');
+    expect(codes(plan)).not.toContain('noPath');
+    const used = segments(plan.preview);
+    expect(used.length).toBeGreaterThan(0);
+    const count = floorWallCrossings(s.p, s.floorId);
+    for (const { e, a, b } of used) {
+      expect(e.laying).toBe('ceilingConduit');
+      expect([a.zMm, b.zMm]).toEqual([2600, 2600]);
+      expect(count(a, b)).toBe(0);
+    }
+    for (const k of ['Z1', 'Z2']) expect(cable(plan.preview, s.id(k)).status).toBe('route');
+    s.apply(plan);
+    const shape = circuitRoutes(s.p, opts).totals;
+    expect(shape).toEqual(circuitRoutes(plan.preview, opts).totals);
+    // změna volby nahradí stropní koridory podlahovými
+    s.set({ laying: 'floorConduit' });
+    expect(circuitRoutes(s.p, opts).totals).toEqual(shape);
+    const back = s.propose();
+    expect(back.removed).toBe(plan.added);
+    expect(segments(back.preview).every(({ e }) => e.laying === 'floorConduit')).toBe(true);
+  });
+
+  it('vlastní přívod prvku má přednost před volbou návrhu a návrh na něj upozorní', () => {
+    const s = room();
+    for (const f of ['F1', 'F2']) s.breaker(f);
+    s.socket('Z1', [5000, 50], 'F1');
+    s.socket('Z2', [5000, 2950], 'F2');
+    s.run(updateDevice({ id: s.id('Z1'), cableEntry: 'floorConduit' }));
+    s.set({ laying: 'ceilingConduit' });
+    const plan = s.propose();
+    expect(plan.ownEntry).toEqual([s.id('Z1')]);
+    expect(codes(plan)).toContain('ownEntry');
+    const layings = (k: string) =>
+      cable(plan.preview, s.id(k)).edgeIds.map((id) => plan.preview.routeEdges[id]!.laying);
+    expect(new Set(layings('Z1'))).toEqual(new Set(['floorConduit']));
+    expect(new Set(layings('Z2'))).toEqual(new Set(['ceilingConduit']));
+  });
+});
+
 describe('koridory', () => {
   it('zásuvky všech obvodů na jedné stěně mají jediný koridor', () => {
     const s = room();
