@@ -18,6 +18,7 @@ export * from './devices';
 export * from './device-commands';
 export * from './device-anchors';
 export * from './route-commands';
+export * from './corridors';
 export * from './polyline-edit';
 export * from './protection';
 export * from './equipment';

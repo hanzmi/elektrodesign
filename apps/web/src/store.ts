@@ -18,7 +18,7 @@ import {
   execute,
 } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
-import type { Proposal, SocketSlot } from '@ed/electrical';
+import type { AutoRoutePlan, Proposal, SocketSlot } from '@ed/electrical';
 import { create } from 'zustand';
 
 export const ids = createUlidGenerator();
@@ -186,6 +186,14 @@ interface ProjectStore {
   /** Panel návrhu je otevřený (návrh se po každé změně projektu přepočítá). */
   proposalOpen: boolean;
   setProposalOpen: (open: boolean) => void;
+  /** Panel Kabelové trasy a rozpracovaný návrh tras; změna projektu návrh zahodí. */
+  autoRouteOpen: boolean;
+  setAutoRouteOpen: (open: boolean) => void;
+  routePlan: AutoRoutePlan | null;
+  setRoutePlan: (p: AutoRoutePlan | null) => void;
+  /** Obvody, jejichž trasy otevřený panel ve výkresu nekreslí (`circuitKey`). */
+  hiddenCircuits: string[];
+  setHiddenCircuits: (keys: string[]) => void;
   /** Dialog importu půdorysu je otevřený (tlačítko v ribbonu). */
   importOpen: boolean;
   setImportOpen: (open: boolean) => void;
@@ -242,6 +250,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       connectFor: s.connectFor && history.state.devices[s.connectFor] ? s.connectFor : null,
       // náhled návrhu platí jen pro stav, ze kterého vznikl
       proposal: null,
+      routePlan: null,
     })),
   );
   /** Doménou odmítnutý příkaz nezmění model; jen ukážeme důvod uživateli. */
@@ -312,10 +321,26 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       set({
         mainView,
         pick: null,
-        ...(mainView !== 'plan' ? { proposalOpen: false, proposal: null } : {}),
+        ...(mainView !== 'plan'
+          ? { proposalOpen: false, proposal: null, autoRouteOpen: false, routePlan: null }
+          : {}),
       }),
     proposal: null,
     setProposal: (proposal) => set({ proposal }),
+    autoRouteOpen: false,
+    setAutoRouteOpen: (autoRouteOpen) =>
+      set({
+        autoRouteOpen,
+        routePlan: null,
+        hiddenCircuits: [],
+        ...(autoRouteOpen
+          ? { mainView: 'plan' as const, proposalOpen: false, proposal: null, pick: null }
+          : {}),
+      }),
+    routePlan: null,
+    setRoutePlan: (routePlan) => set({ routePlan }),
+    hiddenCircuits: [],
+    setHiddenCircuits: (hiddenCircuits) => set({ hiddenCircuits }),
     proposalOpen: false,
     importOpen: false,
     setImportOpen: (importOpen) => set({ importOpen }),
@@ -323,6 +348,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       set({
         proposalOpen,
         proposal: null,
+        autoRouteOpen: false,
+        routePlan: null,
         ...(proposalOpen ? { mainView: 'plan' as const, pick: null, connectFor: null } : {}),
       }),
     multi: [],
@@ -378,6 +405,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         review: { open: false, floorId: null, notes: [] },
         proposalOpen: false,
         proposal: null,
+        autoRouteOpen: false,
+        routePlan: null,
+        hiddenCircuits: [],
       });
       get().history.reset(project);
     },

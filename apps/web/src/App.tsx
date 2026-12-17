@@ -56,6 +56,7 @@ import { BugReport } from './BugReport';
 import { Ribbon } from './Ribbon';
 import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
+import { AutoRoutePanel } from './editor/AutoRoutePanel';
 import { ProposalPanel } from './editor/ProposalPanel';
 import { CablesView, KnxView, PanelView, RackView, Topology } from './editor/SecondaryView';
 import { FindingsPanel } from './editor/FindingsPanel';
@@ -147,6 +148,7 @@ export function App() {
   const multi = useProjectStore((s) => s.multi);
   const mainView = useProjectStore((s) => s.mainView);
   const proposalOpen = useProjectStore((s) => s.proposalOpen);
+  const autoRouteOpen = useProjectStore((s) => s.autoRouteOpen);
   const importOpen = useProjectStore((s) => s.importOpen);
   const setImportOpen = useProjectStore((s) => s.setImportOpen);
   useEffect(() => {
@@ -644,6 +646,12 @@ export function App() {
             {mainView === 'plan' &&
               (proposalOpen ? (
                 <ProposalPanel />
+              ) : autoRouteOpen ? (
+                // vlastnosti dole: uzel trasy jde upravit a čísla v panelu se hned změní
+                <>
+                  <AutoRoutePanel />
+                  <PropertiesPanel />
+                </>
               ) : (
                 <>
                   {ready && <ProjectGuide simple={simple} />}

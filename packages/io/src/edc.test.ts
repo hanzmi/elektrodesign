@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  DEFAULT_AUTO_ROUTE,
   SCHEMA_VERSION,
   addFloor,
   createProject,
@@ -309,4 +310,48 @@ it('migrace v22 → v23: dosavadní druhy kanálů aktoru zůstanou', () => {
 it('migrace v23 → v24: dosavadní přístroje rozvaděče zůstanou', () => {
   const old = { schemaVersion: 23, panelDevices: { a: { id: 'a', kind: 'knxIp' } } };
   expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
+});
+
+it('nastavení návrhu tras uložené i s rovinou vedení se načte bez ní', () => {
+  const { withFloor } = newProject();
+  const old = { ...withFloor, autoRoute: { ...DEFAULT_AUTO_ROUTE, laying: 'ceilingConduit' } };
+  expect(loadEdc(saveEdc(old, { savedAt })).project.autoRoute).toEqual(DEFAULT_AUTO_ROUTE);
+});
+
+it('nastavení návrhu tras, rezerva v % a obvody úseku přežijí uložení; starý projekt je nemá', () => {
+  const { withFloor } = newProject();
+  expect(loadEdc(saveEdc(withFloor, { savedAt })).project.autoRoute).toBeUndefined();
+  const ids = createSeededIdGenerator(8);
+  const [routeId, a, b, edge] = [ids.next(), ids.next(), ids.next(), ids.next()];
+  const base = { origin: 'auto' as const, locked: false };
+  const node = { ...base, floorId: withFloor.floorOrder[0]!, y: 0, zMm: 0 };
+  const p = {
+    ...withFloor,
+    autoRoute: DEFAULT_AUTO_ROUTE,
+    cableReserves: { ...withFloor.cableReserves, pct: 10 },
+    routes: {
+      [routeId]: {
+        id: routeId,
+        ...base,
+        label: 'T1',
+        discipline: 'electrical' as const,
+        lvSeparation: null,
+      },
+    },
+    routeNodes: { [a]: { id: a, ...node, x: 0 }, [b]: { id: b, ...node, x: 1000 } },
+    routeEdges: {
+      [edge]: {
+        id: edge,
+        ...base,
+        routeId,
+        a,
+        b,
+        laying: 'floorConduit' as const,
+        wallId: null,
+        maxCables: null,
+        circuits: ['x#1'],
+      },
+    },
+  };
+  expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
 });

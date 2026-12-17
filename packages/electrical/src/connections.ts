@@ -113,6 +113,9 @@ export function channelName(channel: number): string {
 }
 
 /** Označení vývodu: `RP/FA20`, u aktoru `RP/AK1.A`, u binárního vstupu `RP/BI1.3`. */
+/** Stabilní klíč obvodu (vývodu přístroje) pro uložení v modelu. */
+export const circuitKey = (t: Terminal): string => `${t.panelDeviceId}#${t.channel}`;
+
 export function terminalLabel(p: Project, t: Terminal): string {
   const pd = p.panelDevices[t.panelDeviceId];
   if (!pd) return '?';

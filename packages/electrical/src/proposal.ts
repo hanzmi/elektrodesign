@@ -78,6 +78,11 @@ export interface ProposalOptions {
   ids: IdGenerator;
   /** Název funkce do názvu skupinové adresy (UI předá text z i18n); výchozí česky. */
   functionName?: (f: ControlFunction) => string;
+  /**
+   * Zapojit jen tyto prvky. Ostatní připojení, vazby, přístroje, fáze i adresy zůstanou, jak
+   * jsou; přibudou jen chybějící přístroje a fáze nových obvodů.
+   */
+  only?: ReadonlySet<Id>;
 }
 
 export type ProposalChange =
@@ -256,7 +261,7 @@ function wantsActuator(info: Info, mode: InstallMode): boolean {
   return info.item?.category === 'luminaire' || info.item?.category === 'blind';
 }
 
-function circuitKindOf(item: CatalogItem): Kind {
+export function circuitKindOf(item: CatalogItem): Kind {
   const e = item.electrical;
   if (item.category === 'socket400' || e?.circuitKind === 'threePhase') return 'own';
   if (item.category === 'fixedOutlet' || e?.circuitKind === 'fixed') return 'own';
@@ -392,6 +397,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
 
   // ---------------------------------------------------------------- 1. kdo se přepočítá
   const isFree = (deviceId: Id) => {
+    if (opts.only && !opts.only.has(deviceId)) return false;
     const c = connectionOfDevice(project, deviceId);
     return !c || canAutomationModify(c);
   };
@@ -441,7 +447,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   const occupied = new Set<string>();
   const tkey = (pdId: Id, ch: number) => `${pdId}#${ch}`;
   for (const c of Object.values(project.connections))
-    if (!canAutomationModify(c) && c.to.kind === 'panelDevice')
+    if (!isFree(c.deviceId) && c.to.kind === 'panelDevice')
       occupied.add(tkey(c.to.panelDeviceId, c.to.channel));
   // barvy LED pásku zabírají další kanály
   for (const c of Object.values(project.connections)) {
@@ -461,12 +467,12 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
           c.to.panelDeviceId === t.panelDeviceId &&
           c.to.channel === t.channel,
       );
-      if (!dev || !canAutomationModify(dev)) occupied.add(tkey(t.panelDeviceId, t.channel));
+      if (!dev || !isFree(dev.deviceId)) occupied.add(tkey(t.panelDeviceId, t.channel));
     }
   /** Stávající automatický vývod prvku (pro stabilitu opakovaného návrhu). */
   const currentTerminal = (id: Id) => {
     const c = connectionOfDevice(project, id);
-    if (!c || !canAutomationModify(c)) return null;
+    if (!c || !isFree(id)) return null;
     return traceToPanel(project, id).terminal;
   };
 
@@ -902,7 +908,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
     terminalFor.set(g, pd.id);
   }
   // navržený zdroj 12/24 V má vlastní jistič (ruční zdroj zapojí uživatel)
-  for (const s of allPanelDevices().filter(
+  for (const s of (opts.only ? newDevices : allPanelDevices()).filter(
     (d) => d.kind === 'dcSupply' && !d.supplyId && canAutomationModify(d),
   )) {
     const pd =
@@ -978,6 +984,20 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       progressed = true;
     }
     if (!progressed) break;
+  }
+
+  if (opts.only) {
+    // vazby jen přibudou: nově připojené svítidlo ovládá spínač, za kterým je
+    for (const l of desiredLinks) {
+      const exists = Object.values(state.controlLinks).some(
+        (x) => x.controllerId === l.controllerId && sameTarget(x.target, l.target),
+      );
+      if (exists) continue;
+      run(addControlLink(l));
+      changes.push({ kind: 'addControlLink', ...l });
+    }
+    phaseStage(state, infos, opts, run, changes, warn);
+    return { commands, changes, warnings, preview: state };
   }
 
   // ---------------------------------------------------------------- 5. ovládací vazby
@@ -1155,7 +1175,8 @@ function phaseStage(
       if (l.devices.length === 0) continue;
       unknown += l.unknown;
       const c = circuitAt(state, pd.id, 1);
-      if (c && !canAutomationModify(c)) {
+      // při zapojení jen některých prvků se fáze hotových obvodů nemění
+      if (c && (!canAutomationModify(c) || (opts.only && c.phase))) {
         if (c.phase) add(c.phase, l.watts);
         continue;
       }

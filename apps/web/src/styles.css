@@ -4427,3 +4427,38 @@ dialog.buildings.setup {
   width: 17px;
   height: 17px;
 }
+
+/* Kabelové trasy: materiál po obvodech */
+.auto-route-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.auto-route-table th,
+.auto-route-table td {
+  padding: 0.25rem 0.3rem;
+  border-bottom: 1px solid #eaecf0;
+  text-align: right;
+}
+.auto-route-table th:first-child,
+.auto-route-table td:first-child {
+  text-align: left;
+}
+.auto-route-table .check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.auto-route-table .swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  flex: none;
+}
+.auto-route-types {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.auto-route-panel h4 {
+  margin: 0.3rem 0 0;
+}

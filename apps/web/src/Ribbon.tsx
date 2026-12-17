@@ -30,6 +30,7 @@ import {
   CursorRegular,
   ArrowRepeatAllRegular,
   ArrowRoutingRegular,
+  BranchForkRegular,
   BatteryChargeRegular,
   DeveloperBoardRegular,
   DividerTallRegular,
@@ -369,6 +370,25 @@ function ProposalButton() {
       onClick={() => setOpen(!open)}
     >
       {t('proposal.open')}
+    </ToggleButton>
+  );
+}
+
+/** Otevře nebo zavře návrh kabelových tras zásuvkových obvodů. */
+function AutoRouteButton() {
+  const { t } = useTranslation();
+  const open = useProjectStore((s) => s.autoRouteOpen);
+  const setOpen = useProjectStore((s) => s.setAutoRouteOpen);
+  return (
+    <ToggleButton
+      appearance="subtle"
+      className="ribbon-btn"
+      icon={<BranchForkRegular />}
+      checked={open}
+      data-testid="auto-route-open"
+      onClick={() => setOpen(!open)}
+    >
+      {t('autoRoute.open')}
     </ToggleButton>
   );
 }
@@ -834,6 +854,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
             <Divider vertical className="ribbon-sep" />
             <Group label={t('ribbon.design')}>
               <ProposalButton />
+              <AutoRouteButton />
             </Group>
             <DcRibbon />
             <RouteGallery />

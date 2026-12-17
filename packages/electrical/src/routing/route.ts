@@ -1,7 +1,8 @@
-import { effectiveRouteNodes, conduitZ } from '@ed/core';
+import { canAutomationModify, conduitZ, effectiveRouteNodes } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
+  distance,
   type Vec2,
   type WallAxis,
   applies,
@@ -23,6 +24,7 @@ import {
   inVerticalZone,
   wallZoneBands,
 } from './zones';
+import { circuitKey, traceToPanel } from '../connections';
 import { categoryHeightMm } from '../placement';
 import { ledCableType } from '../led';
 
@@ -113,6 +115,10 @@ interface GEdge {
   len: number;
   outsideHorizontalZone: boolean;
   cost: number;
+  /** Obvody, pro které úsek vedl automatický návrh; null = úsek pro všechny. */
+  circuits: ReadonlySet<string> | null;
+  /** Úsek z automatického návrhu: kabel se na něj nenapojí skrz stěnu. */
+  auto: boolean;
 }
 
 interface Graph {
@@ -126,6 +132,8 @@ interface Graph {
   zones: Map<Id, WallZoneBands | null>;
   weights: RoutingWeights;
   paths: Map<string, PathResult | null>;
+  /** Obvody, jejichž trasu určil automatický návrh. */
+  planned: ReadonlySet<string>;
 }
 
 interface GraphEntry {
@@ -163,6 +171,25 @@ const depsOf = (p: Project, profile: RulesProfile) => [
   p.rulesOverrides,
   profile,
 ];
+
+/**
+ * Úseky automatického návrhu, na které uživatel nesáhl: automatické, nezamčené a bez posunutého
+ * konce. Ruční uzel, ze kterého vede ručně nakreslený úsek, posunutý není – návrh na něj navázal.
+ */
+export function plannedEdges(p: Project): Set<Id> {
+  const drawn = new Set<Id>();
+  for (const e of Object.values(p.routeEdges))
+    if (e.origin === 'manual') for (const n of [e.a, e.b]) drawn.add(n);
+  const own = (n: Id) => {
+    const node = p.routeNodes[n];
+    return !!node && (canAutomationModify(node) || drawn.has(n));
+  };
+  return new Set(
+    Object.values(p.routeEdges)
+      .filter((e) => e.laying !== 'riser' && canAutomationModify(e) && own(e.a) && own(e.b))
+      .map((e) => e.id),
+  );
+}
 
 function crossings(walls: readonly WallAxis[], a: Vec2, b: Vec2, own: Id | null): number {
   let n = 0;
@@ -209,6 +236,8 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
   const edges = new Map<Id, GEdge>();
   const adj = new Map<Id, GEdge[]>();
   const byFloor = new Map<Id, GEdge[]>();
+  const untouched = plannedEdges(p);
+  const planned = new Set<string>();
   const ordered = Object.values(p.routeEdges).sort((x, y) => x.id.localeCompare(y.id));
   for (const e of ordered) {
     const a = nodes.get(e.a);
@@ -251,7 +280,10 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
       len,
       outsideHorizontalZone,
       cost,
+      auto: e.circuits !== undefined,
+      circuits: kind === 'power' && e.circuits && untouched.has(e.id) ? new Set(e.circuits) : null,
     };
+    if (kind === 'power') for (const c of e.circuits ?? []) planned.add(c);
     edges.set(e.id, g);
     for (const n of [e.a, e.b]) {
       const list = adj.get(n) ?? [];
@@ -283,6 +315,7 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
     walls,
     zones,
     weights,
+    planned,
     paths: new Map(),
   };
   graphCache.set(p.routeEdges, { deps, graph });
@@ -355,15 +388,22 @@ interface Attach {
 
 const ATTACH_CANDIDATES = 3;
 
-function attaches(g: Graph, end: End): Attach[] {
+/** Smí kabel obvodu `circuit` úsekem vést? null = bez omezení na návrh. */
+const open = (e: GEdge, circuit: string | null) =>
+  circuit === null || e.circuits === null || e.circuits.has(circuit);
+
+function attaches(g: Graph, end: End, circuit: string | null): Attach[] {
   const list = g.byFloor.get(end.floorId) ?? [];
+  const walls = g.walls.get(end.floorId) ?? [];
   const pre: Attach[] = [];
   for (const e of list) {
+    if (!open(e, circuit)) continue;
     if (end.entry ? e.laying !== end.entry : end.ceiling && e.laying === 'floorConduit') continue;
     const a = g.nodes.get(e.a)!;
     const b = g.nodes.get(e.b)!;
     const pr = projectOnSegment(end, a, b);
     const zq = a.z + pr.t * (b.z - a.z);
+    if (e.auto && pr.distance > 1 && crossings(walls, end, pr.point, null) > 0) continue;
     if (
       Object.values(g.protectedAreas).some(
         (z) =>
@@ -390,11 +430,30 @@ function attaches(g: Graph, end: End): Attach[] {
   const byCost = (x: Attach, y: Attach) =>
     x.stubCost - y.stubCost || x.edge.id.localeCompare(y.edge.id);
   pre.sort(byCost);
-  const walls = g.walls.get(end.floorId) ?? [];
   const best = pre.slice(0, ATTACH_CANDIDATES * 2).map((c) => ({
     ...c,
     stubCost: c.stubCost + crossings(walls, end, c.q, null) * g.weights.wallCrossingMm,
   }));
+  if (circuit !== null) {
+    // kabel návrhu odbočuje z nejbližšího koridoru kolmo a nikdy skrz stěnu
+    const square = pre
+      .filter((c) => {
+        // trasa v jiné rovině může být v půdorysu blíž, ale je jinde
+        if (c.edge.laying !== end.entry) return false;
+        const d = distance(c.q, end);
+        if (d < 1) return true;
+        const a = g.nodes.get(c.edge.a)!;
+        const b = g.nodes.get(c.edge.b)!;
+        const len = distance(a, b);
+        if (len < 1) return true;
+        const cos =
+          Math.abs((c.q.x - end.x) * (b.x - a.x) + (c.q.y - end.y) * (b.y - a.y)) / (d * len);
+        return (cos < 0.02 || cos > 0.9998) && crossings(walls, end, c.q, null) === 0;
+      })
+      .sort((x, y) => distance(x.q, end) - distance(y.q, end) || byCost(x, y));
+    const foot = square.filter((c) => distance(c.q, square[0]!.q) < 1);
+    if (foot.length) return foot;
+  }
   return best.sort(byCost).slice(0, ATTACH_CANDIDATES);
 }
 
@@ -491,9 +550,15 @@ const advance = (via: readonly Id[], k: number, route: Id | null): number =>
 const endKey = (e: End) =>
   [e.floorId, e.x.toFixed(2), e.y.toFixed(2), e.z, e.zoneOk, e.entry, e.ceiling].join(',');
 
-function search(g: Graph, from: End, to: End, via: readonly Id[]): PathResult | null {
-  const startA = attaches(g, from);
-  const endA = attaches(g, to);
+function search(
+  g: Graph,
+  from: End,
+  to: End,
+  via: readonly Id[],
+  circuit: string | null,
+): PathResult | null {
+  const startA = attaches(g, from, circuit);
+  const endA = attaches(g, to, circuit);
   if (!startA.length || !endA.length) return null;
   const n = via.length;
   let best: (PathResult & { cost: number }) | null = null;
@@ -548,6 +613,7 @@ function search(g: Graph, from: End, to: End, via: readonly Id[]): PathResult | 
       }
     }
     for (const e of g.adj.get(node) ?? []) {
+      if (!open(e, circuit)) continue;
       const other = e.a === node ? e.b : e.a;
       push(other, advance(via, k, e.routeId), cost + e.cost, { from: state, edge: e, start: null });
     }
@@ -576,10 +642,16 @@ function search(g: Graph, from: End, to: End, via: readonly Id[]): PathResult | 
   };
 }
 
-function findPath(g: Graph, from: End, to: End, via: readonly Id[]): PathResult | null {
-  const key = `${endKey(from)}|${endKey(to)}|${via.join(',')}`;
+function findPath(
+  g: Graph,
+  from: End,
+  to: End,
+  via: readonly Id[],
+  circuit: string | null = null,
+): PathResult | null {
+  const key = `${endKey(from)}|${endKey(to)}|${via.join(',')}|${circuit ?? ''}`;
   if (g.paths.has(key)) return g.paths.get(key)!;
-  const r = search(g, from, to, via);
+  const r = search(g, from, to, via, circuit);
   const out = r
     ? {
         points: [
@@ -655,6 +727,13 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
     })
   )
     cable.findings.push('protectedArea');
+  // montážní rezerva v procentech z vedené délky (po doplnění úseků k rámečku)
+  const pct = p.cableReserves.pct ?? 0;
+  if (pct > 0 && cable.lengthMm !== null) {
+    const extra = ((cable.pathMm + cable.stubMm) * pct) / 100;
+    cable.reserveMm += extra;
+    cable.lengthMm += extra;
+  }
   if (cable.kind === 'data' && cable.lengthMm !== null) {
     const max = ruleParam(opts.profile, p.rulesOverrides, 'LV.PERMANENT_LINK_MAX', 'maxLength_m');
     if (typeof max === 'number' && cable.lengthMm > max * 1000)
@@ -680,6 +759,28 @@ export function separationEdges(p: Project, cables: readonly RoutedCable[]): Set
   }
   return out;
 }
+/**
+ * Roviny (podlaha, strop), kudy smí návrh vést kabel, podle přednosti: volba u kabelu, prvek na
+ * stropě (kabel k němu podlahou nedojde), volba u prvku, u prvku na druhém konci, jinak podlaha.
+ */
+export function routePlanes(
+  p: Project,
+  s: Pick<CableSpec, 'deviceId' | 'toDeviceId' | 'toPanel' | 'kind' | 'port'>,
+): RouteLaying[] {
+  const entity = Object.values(p.cables).find(
+    (c) => c.deviceId === s.deviceId && c.kind === s.kind && c.port === s.port,
+  );
+  const a = frameFeed(p, s.deviceId);
+  const b = frameFeed(p, s.toDeviceId);
+  const top = [a, b].find((x) => p.devices[x.id]?.mounting === 'ceiling');
+  const own =
+    entity?.entry ??
+    (top ? (top.entry ?? ('ceilingConduit' as const)) : null) ??
+    a.entry ??
+    (s.toPanel ? null : b.entry);
+  return own ? [own] : ['floorConduit', 'ceilingConduit'];
+}
+
 function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const entity = Object.values(p.cables).find(
     (c) => c.deviceId === spec.deviceId && c.kind === spec.kind && c.port === spec.port,
@@ -807,7 +908,25 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
       entity.bends,
       'free',
     );
-  const path = findPath(g, from, to, entity?.viaRoutes ?? []);
+  const via = entity?.viaRoutes ?? [];
+  // kabel obvodu z automatického návrhu jde svou trasou; když to nejde (úpravy), kterýmikoli
+  const terminal =
+    spec.kind === 'power' && !via.length && g.planned.size
+      ? traceToPanel(p, spec.deviceId).terminal
+      : null;
+  const circuit = terminal ? circuitKey(terminal) : null;
+  let path: PathResult | null = null;
+  if (circuit !== null && g.planned.has(circuit))
+    // návrh vede celý kabel jednou rovinou; přívod rozvaděče platí jen pro ostatní kabely
+    for (const entry of routePlanes(p, spec)) {
+      const [a, b] = [
+        { ...from, entry },
+        { ...to, entry },
+      ];
+      path = findPath(g, a, b, via, circuit) ?? findPath(g, a, b, via);
+      if (path) break;
+    }
+  path ??= findPath(g, from, to, via);
   if (!path && sameFloor && !entity?.viaRoutes.length) {
     // volba u kabelu platí i bez nakreslené trasy; světlo, ke kterému vede jen podlaha, jde stropem
     if (entity?.entry) return direct(entity.entry, [], 'directPlane');

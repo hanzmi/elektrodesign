@@ -27,7 +27,7 @@ export function sideNormal(u: Vec2, side: WallSide): Vec2 {
 }
 
 const deg = (v: Vec2) => (Math.atan2(v.y, v.x) * 180) / Math.PI;
-const dirOf = (rotationDeg: number): Vec2 => {
+export const dirOf = (rotationDeg: number): Vec2 => {
   const r = (rotationDeg * Math.PI) / 180;
   return { x: Math.cos(r), y: Math.sin(r) };
 };

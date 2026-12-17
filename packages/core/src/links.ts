@@ -14,11 +14,38 @@ export function connectionOfDevice(d: Project | D, deviceId: Id) {
   return Object.values(d.connections).find((c) => c.deviceId === deviceId);
 }
 
+/** Prvek, u kterého kabel připojení končí (u vývodu je to značka rozvaděče). */
+function cableEnd(d: Project | D, to: Connection['to']): Id | undefined {
+  if (to.kind === 'device') return to.deviceId;
+  return d.panels[d.panelDevices[to.panelDeviceId]?.panelId ?? ('' as Id)]?.deviceId;
+}
+
+/**
+ * Připojení zaniká (`to` = null) nebo vede jinam: ručně nakreslený tvar kabelu patřil ke starému
+ * cíli a k novému by mířil skrz stěny. Zamčený kabel se nemění.
+ */
+export function dropCableShape(
+  d: D,
+  c: Pick<Connection, 'deviceId' | 'to'>,
+  to: Connection['to'] | null,
+): void {
+  if (to && cableEnd(d, to) === cableEnd(d, c.to)) return;
+  for (const x of Object.values(d.cables)) {
+    if (x.deviceId !== c.deviceId || (x.kind !== 'power' && x.kind !== 'signal')) continue;
+    if (x.locked || !x.free) continue;
+    x.free = false;
+    x.bends = [];
+    if (x.cableType === null && !x.viaRoutes.length && !x.entry && !x.frozen) delete d.cables[x.id];
+  }
+}
+
 /** Smaže přístroj rozvaděče a vše, co na něj odkazuje. */
 export function removePanelDeviceCascade(d: D, panelDeviceId: Id): void {
   for (const c of Object.values(d.connections))
-    if (c.to.kind === 'panelDevice' && c.to.panelDeviceId === panelDeviceId)
+    if (c.to.kind === 'panelDevice' && c.to.panelDeviceId === panelDeviceId) {
+      dropCableShape(d, c, null);
       delete d.connections[c.id];
+    }
   for (const l of Object.values(d.controlLinks))
     if (l.target.kind === 'channel' && l.target.panelDeviceId === panelDeviceId)
       delete d.controlLinks[l.id];
@@ -64,10 +91,14 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
   for (const c of Object.values(d.connections)) {
     if (c.to.kind !== 'device' || c.to.deviceId !== deviceId) continue;
     if (upstream && !(upstream.kind === 'device' && upstream.deviceId === c.deviceId)) {
+      dropCableShape(d, c, upstream);
       c.to = { ...upstream };
       // schodišťové zapojení pokračuje, jen když i smazaný spínač byl uprostřed řetězu
       if (!own?.traveller) delete c.traveller;
-    } else delete d.connections[c.id];
+    } else {
+      dropCableShape(d, c, null);
+      delete d.connections[c.id];
+    }
   }
   for (const l of Object.values(d.controlLinks))
     if (

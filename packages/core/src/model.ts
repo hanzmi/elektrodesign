@@ -583,6 +583,11 @@ export interface RouteEdge extends EntityBase {
   wallId: Id | null;
   /** Kapacita jako počet kabelů (M4 Q22); null = nezadaná. */
   maxCables: number | null;
+  /**
+   * Obvody (`přístroj#kanál`), pro které automatický návrh úsek vedl. Platí jen pro úsek, na
+   * který uživatel nesáhl; kabel obvodu bez jiné cesty smí vést i jinudy.
+   */
+  circuits?: string[];
 }
 
 /** Bod uložené (zmrazené) cesty kabelu. */
@@ -702,7 +707,41 @@ export interface CableReserves {
   boxMm: number | null;
   /** Rezerva v rozvaděči, mm. */
   panelMm: number | null;
+  /** Montážní rezerva k vedené délce, %; chybí nebo null = nezadáno. */
+  pct?: number | null;
 }
+
+export const AUTO_ROUTE_MODES = ['shortest', 'minCrossings', 'balanced'] as const;
+export type AutoRouteMode = (typeof AUTO_ROUTE_MODES)[number];
+/**
+ * Elektrické propojení zásuvek obvodu při návrhu tras: `keep` = jak jsou zapojené, `chain` =
+ * průběžně v optimalizovaném pořadí, `star` = každá vlastním kabelem z rozvaděče.
+ */
+export const SOCKET_TOPOLOGIES = ['keep', 'chain', 'star'] as const;
+export type SocketTopology = (typeof SOCKET_TOPOLOGIES)[number];
+
+/** Roviny, kterými návrh vede kabely; rovinu určuje přívod prvku (`Device.cableEntry`). */
+export const AUTO_ROUTE_LAYINGS = ['floorConduit', 'ceilingConduit'] as const;
+export type AutoRouteLaying = (typeof AUTO_ROUTE_LAYINGS)[number];
+
+/** Nastavení automatického návrhu tras (preference uživatele, ne hodnoty z norem). */
+export interface AutoRouteSettings {
+  /** Odstup trasy od líce hrubé stěny, mm. */
+  wallOffsetMm: number;
+  mode: AutoRouteMode;
+  /** Kabely různých obvodů smí vést stejným koridorem. */
+  sharedCorridors: boolean;
+  /** Trasa smí vést interiérovými dveřmi. */
+  allowDoors: boolean;
+  topology: SocketTopology;
+}
+export const DEFAULT_AUTO_ROUTE: AutoRouteSettings = {
+  wallOffsetMm: 200,
+  mode: 'balanced',
+  sharedCorridors: true,
+  allowDoors: true,
+  topology: 'keep',
+};
 
 /** Hodnota parametru pravidla zadaná v projektu (přepis profilu). */
 export type RuleParamValue = number | string | boolean | null;
@@ -856,6 +895,8 @@ export interface Project {
   portLinks: Record<Id, PortLink>;
   lowVoltage: LowVoltageSettings;
   cableReserves: CableReserves;
+  /** Nastavení návrhu tras; chybí = výchozí (`DEFAULT_AUTO_ROUTE`). */
+  autoRoute?: AutoRouteSettings;
   /** Povolený úbytek napětí na kabelech k LED páskům, %; zadává uživatel. */
   ledMaxDropPct?: number | null;
   /** Přepisy vah vedení (heuristika, M4 Q23); chybějící = výchozí hodnota v kódu. */

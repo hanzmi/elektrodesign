@@ -1,4 +1,6 @@
 import {
+  type AutoRouteSettings,
+  DEFAULT_AUTO_ROUTE,
   type Cable,
   type CableKind,
   type CommandContext,
@@ -162,17 +164,22 @@ export const setCableLocked = defineCommand<
   tidy(d, c);
 });
 
-export const setCableReserves = defineCommand<{ boxMm?: number | null; panelMm?: number | null }>(
-  'project.setCableReserves',
-  (d, p, ctx) => {
-    if (ctx.actor !== 'user') throw new CommandError('Rezervy zadává uživatel.');
-    for (const v of [p.boxMm, p.panelMm])
-      if (v !== undefined && v !== null && !(v >= 0))
-        throw new CommandError('Rezerva je nezáporná délka v mm.');
-    if (p.boxMm !== undefined) d.cableReserves.boxMm = p.boxMm;
-    if (p.panelMm !== undefined) d.cableReserves.panelMm = p.panelMm;
-  },
-);
+export const setCableReserves = defineCommand<{
+  boxMm?: number | null;
+  panelMm?: number | null;
+  pct?: number | null;
+}>('project.setCableReserves', (d, p, ctx) => {
+  if (ctx.actor !== 'user') throw new CommandError('Rezervy zadává uživatel.');
+  for (const v of [p.boxMm, p.panelMm])
+    if (v !== undefined && v !== null && !(v >= 0))
+      throw new CommandError('Rezerva je nezáporná délka v mm.');
+  if (p.pct != null && !(p.pct >= 0 && p.pct <= 100))
+    throw new CommandError('Montážní rezerva je 0 až 100 %.');
+  if (p.pct === null) delete d.cableReserves.pct;
+  else if (p.pct !== undefined) d.cableReserves.pct = p.pct;
+  if (p.boxMm !== undefined) d.cableReserves.boxMm = p.boxMm;
+  if (p.panelMm !== undefined) d.cableReserves.panelMm = p.panelMm;
+});
 
 /** Přepis váhy vedení (heuristika, M4 Q23); null vrátí výchozí hodnotu. */
 export const setRoutingWeight = defineCommand<{ key: string; value: number | null }>(
@@ -185,5 +192,16 @@ export const setRoutingWeight = defineCommand<{ key: string; value: number | nul
         throw new CommandError('Váha je nezáporné číslo.');
       d.routingWeights[p.key] = p.value;
     }
+  },
+);
+
+/** Nastavení automatického návrhu tras. */
+export const setAutoRoute = defineCommand<Partial<AutoRouteSettings>>(
+  'project.setAutoRoute',
+  (d, p, ctx) => {
+    if (ctx.actor !== 'user') throw new CommandError('Nastavení návrhu tras mění uživatel.');
+    if (p.wallOffsetMm !== undefined && !(p.wallOffsetMm > 0 && Number.isFinite(p.wallOffsetMm)))
+      throw new CommandError('Vzdálenost od stěny je kladná délka v mm.');
+    d.autoRoute = { ...DEFAULT_AUTO_ROUTE, ...d.autoRoute, ...p };
   },
 );
