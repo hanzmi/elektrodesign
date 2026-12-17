@@ -1,8 +1,8 @@
-import { dcFuse, fuseRailId } from '../dc-fuse';
+import { dcFuse } from '../dc-fuse';
 import type { Id, LinePhase, PanelDevice, Project } from '@ed/core';
 import { circuitAt } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
-import { defaultModules } from './layout';
+import { defaultModules, fuseRailId } from './layout';
 import {
   directSupply,
   isLedActuator,

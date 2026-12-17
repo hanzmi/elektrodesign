@@ -122,6 +122,21 @@ export function defaultModules(
   }
 }
 
+const FUSE_PREFIX = 'fuse:';
+/** Id pojistky aktoru mezi přístroji na liště. */
+export const fuseRailId = <T extends string>(actuatorId: T): T =>
+  `${FUSE_PREFIX}${actuatorId}` as T;
+/** Aktor, kterému pojistka na liště patří; null = id není pojistka. */
+export const fuseOwner = <T extends string>(id: T): T | null =>
+  id.startsWith(FUSE_PREFIX) ? (id.slice(FUSE_PREFIX.length) as T) : null;
+
+/** Místo pojistkové svorky na liště: 8 mm = půl modulu, jako jediná může ležet v půli rastru. */
+export const FUSE_MODULES = 0.5;
+
+/** Místo na liště v modulech: přístroje celé moduly, pojistková svorka půl. */
+export const railWidth = (d: Parameters<typeof defaultModules>[0] & { id?: string }): number =>
+  d.id && fuseOwner(d.id) ? FUSE_MODULES : Math.max(1, Math.ceil(defaultModules(d)));
+
 /**
  * Typické velikosti skříní (řady × moduly na řadu) seřazené od nejmenší – nabídka trhu pro
  * automatický návrh, ne hodnoty z normy (M5 Q30).
@@ -215,18 +230,19 @@ function fill(
   rows: number,
   perRow: number,
 ): Omit<LayoutResult, 'chosenEnclosure'> {
+  // obsazení po půlmodulech (pojistkové svorky)
   const occupied: boolean[][] = Array.from({ length: rows }, () =>
-    Array<boolean>(perRow).fill(false),
+    Array<boolean>(perRow * 2).fill(false),
   );
   const slots: Record<Id, SlotPos | null> = {};
   const issues: LayoutIssue[] = [];
-  const width = (d: LayoutDevice) => Math.max(1, Math.ceil(defaultModules(d)));
+  const width = railWidth;
   const mark = (row: number, index: number, w: number) => {
-    for (let i = index; i < index + w; i++) occupied[row]![i] = true;
+    for (let i = index * 2; i < (index + w) * 2; i++) occupied[row]![i] = true;
   };
   const freeAt = (row: number, index: number, w: number) => {
     if (row >= rows || index + w > perRow) return false;
-    for (let i = index; i < index + w; i++) if (occupied[row]![i]) return false;
+    for (let i = index * 2; i < (index + w) * 2; i++) if (occupied[row]![i]) return false;
     return true;
   };
 
@@ -355,6 +371,9 @@ export interface RowItem {
   fixed: boolean;
 }
 
+/** Rastr polohy: pojistka na půl modulu, přístroje na celé. */
+const gridOf = (w: number) => (w < 1 ? w : 1);
+
 /**
  * Vložení přístroje šířky `w` na místo `index` řady: je-li obsazené, ostatní se rozestoupí co
  * nejméně. `from` = dosavadní místo v téže řadě (uvolní se), jinak null. Vrací místa všech
@@ -367,7 +386,8 @@ export function insertInRow(
   perRow: number,
 ): { self: number; others: Record<Id, number> } | null {
   const { w, from } = moved;
-  const at = Math.min(index, perRow - w);
+  const step = gridOf(w);
+  const at = Math.min(Math.round(index / step) * step, perRow - w);
   if (at < 0) return null;
   const others = Object.fromEntries(items.map((o) => [o.id, o.index])) as Record<Id, number>;
   if (!items.some((o) => at < o.index + o.w && o.index < at + w)) return { self: at, others };
@@ -383,18 +403,25 @@ export function insertInRow(
   const passed = right ? before.filter((o) => o.index > from) : [];
   const shift = passed.some((o) => o.fixed) ? 0 : w;
   const seq = [
-    ...before.map((o) => ({ ...o, index: passed.includes(o) ? o.index - shift : o.index })),
+    ...before.map((o) => ({
+      ...o,
+      index: passed.includes(o)
+        ? Math.ceil((o.index - shift) / gridOf(o.w)) * gridOf(o.w)
+        : o.index,
+    })),
     { id: null, index: at, w, fixed: false },
     ...after,
   ];
   let end = 0;
   for (const o of seq) {
-    if (!o.fixed) o.index = Math.max(o.index, end);
+    const s = gridOf(o.w);
+    if (!o.fixed) o.index = Math.max(o.index, Math.ceil(end / s) * s);
     end = o.index + o.w;
   }
   let limit = perRow;
   for (const o of [...seq].reverse()) {
-    if (!o.fixed) o.index = Math.min(o.index, limit - o.w);
+    const s = gridOf(o.w);
+    if (!o.fixed) o.index = Math.min(o.index, Math.floor((limit - o.w) / s) * s);
     if (o.index + o.w > limit) return null;
     limit = o.index;
   }

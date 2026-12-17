@@ -93,7 +93,7 @@ export function LedFuse({ pd }: { pd: PanelDevice }) {
             <p className="meta">
               {t('panelView.position', {
                 row: pd.fuseSlot.row + 1,
-                index: pd.fuseSlot.index + 1,
+                index: num(pd.fuseSlot.index + 1),
               })}{' '}
               <button
                 data-testid="pd-fuse-park"

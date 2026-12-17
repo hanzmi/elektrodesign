@@ -274,7 +274,7 @@ export const panelDeviceSchema = z.strictObject({
   fuseSlot: z
     .strictObject({
       row: z.number().int().min(0),
-      index: z.number().int().min(0),
+      index: z.number().multipleOf(0.5).min(0),
       manual: z.boolean(),
     })
     .nullable()

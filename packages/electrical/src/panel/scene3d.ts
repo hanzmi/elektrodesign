@@ -1,7 +1,7 @@
 import { FUSE_TERMINAL, railDevices } from '../dc-fuse';
 import type { Id, LinePhase, PanelDevice, PanelDeviceKind, Project } from '@ed/core';
 import { previewPanelLayout } from './commands';
-import { defaultModules } from './layout';
+import { railWidth } from './layout';
 import {
   type ConductorEnd,
   INCOMING_KEY,
@@ -326,7 +326,7 @@ export function panelScene(
         x: rail.x + d.slot!.index * MODULE_MM,
         y: rail.y - C.deviceHeightMm / 2,
         z: rail.z + rail.depth,
-        w: Math.max(1, Math.ceil(defaultModules(d))) * MODULE_MM,
+        w: railWidth(d) * MODULE_MM,
         h: C.deviceHeightMm,
         d: C.deviceDepthMm,
       };

@@ -9,11 +9,13 @@ import {
   defineCommand,
 } from '@ed/core';
 import type { Draft } from 'immer';
-import { dcFuse, fuseDevice, fuseOwner, railDevices } from '../dc-fuse';
+import { dcFuse, fuseDevice, railDevices } from '../dc-fuse';
 import {
   type LayoutDevice,
   type LayoutResult,
-  defaultModules,
+  FUSE_MODULES,
+  fuseOwner,
+  railWidth,
   insertInRow,
   planPanelLayout,
 } from './layout';
@@ -122,8 +124,13 @@ export function placeAtSlot(d: D, id: Id, row: number, index: number, ctx: Comma
   const owner = fuseOwner(id);
   const pd = owner ? fuseDevice(d.panelDevices[owner] as PanelDevice) : d.panelDevices[id]!;
   const e = panelOf(d, pd.panelId).enclosure;
-  const w = Math.max(1, Math.ceil(defaultModules(pd)));
-  if (!Number.isInteger(row) || !Number.isInteger(index) || row < 0 || index < 0)
+  const w = railWidth(pd);
+  if (
+    !Number.isInteger(row) ||
+    !Number.isInteger(owner ? index / FUSE_MODULES : index) ||
+    row < 0 ||
+    index < 0
+  )
     throw new CommandError('Neplatná poloha.');
   if (
     (e.rows !== null && row >= e.rows) ||
@@ -135,7 +142,7 @@ export function placeAtSlot(d: D, id: Id, row: number, index: number, ctx: Comma
     .map((o) => ({
       id: o.id,
       index: o.slot!.index,
-      w: Math.max(1, Math.ceil(defaultModules(o))),
+      w: railWidth(o),
       fixed: o.locked || (ctx.actor === 'automation' && (o.origin === 'manual' || o.slot!.manual)),
     }));
   const from = pd.slot?.row === row ? pd.slot.index : null;

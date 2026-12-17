@@ -15,7 +15,8 @@ import {
   createPanel,
   updatePanelDevice,
 } from './connection-commands';
-import { dcFuse, dcFuseIssues, fuseRailId, railDevices } from './dc-fuse';
+import { dcFuse, dcFuseIssues, railDevices } from './dc-fuse';
+import { fuseRailId, insertInRow } from './panel/layout';
 import {
   movePanelDevice,
   parkPanelFuse,
@@ -209,7 +210,7 @@ describe('pojistka mezi zdrojem 12/24 V a LED aktorem', () => {
       fuseSlot: { row: 0, index: 4, manual: true },
       slot: { row: 0, index: 5 },
     });
-    expect(previewPanelLayout(s.p, s.panelId).usedModules).toBe(7);
+    expect(previewPanelLayout(s.p, s.panelId).usedModules).toBe(6.5);
     const w = panelWiring(s.p, s.panelId, []);
     const ends = panelConductors(w, railDevices(s.p, s.panelId))
       .filter((c) => c.link?.kind === 'dc' && c.core === 'V+')
@@ -230,5 +231,29 @@ describe('pojistka mezi zdrojem 12/24 V a LED aktorem', () => {
     s.run(parkPanelFuse({ id: s.ak }));
     expect(railDevices(s.p, s.panelId)).toHaveLength(3);
     expect(panelWiring(s.p, s.panelId, []).fuses[0]!.railId).toBeNull();
+  });
+
+  it('pojistka zabere půl modulu: dvě se vejdou na jeden, přístroje drží celý rastr', () => {
+    const f = (id: string, index: number) => ({ id, index, w: 0.5, fixed: false });
+    const b = (id: string, index: number) => ({ id, index, w: 1, fixed: false });
+    // druhá pojistka vedle první do téhož modulu, jistič se nehne
+    expect(insertInRow([f('f1', 2), b('fa', 3)], { w: 0.5, from: null }, 2.5, 12)).toEqual({
+      self: 2.5,
+      others: { f1: 2, fa: 3 },
+    });
+    // třetí se vloží před ně: pojistky uhnou o půl, jistič o celý modul
+    expect(
+      insertInRow([f('f1', 2), f('f2', 2.5), b('fa', 3)], { w: 0.5, from: null }, 2, 12),
+    ).toEqual({ self: 2, others: { f1: 2.5, f2: 3, fa: 4 } });
+    const s = setup();
+    s.run(updateEnclosure({ panelId: s.panelId, rows: 2, modulesPerRow: 12 }));
+    s.run(updatePanelDevice({ id: s.ak, inputMaxA: 6 }));
+    s.run(movePanelDevice({ id: fuseRailId(s.ak), row: 1, index: 3.5 }));
+    expect(s.p.panelDevices[s.ak]!.fuseSlot).toEqual({ row: 1, index: 3.5, manual: true });
+    expect(previewPanelLayout(s.p, s.panelId).issues).toEqual([]);
+    expect(() => s.run(movePanelDevice({ id: s.gd, row: 1, index: 0.5 }))).toThrow('Neplatná');
+    const w = panelWiring(s.p, s.panelId, []);
+    const box = panelScene(s.p, s.panelId, w).devices.find((d) => d.label === 'F AK1')!;
+    expect(box.w).toBeCloseTo(8.75);
   });
 });

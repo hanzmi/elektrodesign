@@ -40,6 +40,8 @@ import {
   fuseRailId,
   parkPanelFuse,
   railDevices,
+  railWidth,
+  FUSE_MODULES,
   INCOMING_KEY,
   insertInRow,
   MET_BAR_KEY,
@@ -86,7 +88,7 @@ const MOD = 36;
 const ROW_H = 120;
 const PAD = 24;
 
-const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
+const width = railWidth;
 
 /** Pohled Rozvaděč (M5a): výběr rozvaděče, skříň, čelní pohled s DIN lištami a přetahováním. */
 export function PanelView() {
@@ -313,7 +315,11 @@ export function PanelView() {
                     rows: preview.rows,
                     perRow: preview.modulesPerRow,
                   })
-                : t('panelView.usage', { used, total: rows * perRow, free: rows * perRow - used })}
+                : t('panelView.usage', {
+                    used: used.toLocaleString('cs-CZ'),
+                    total: rows * perRow,
+                    free: (rows * perRow - used).toLocaleString('cs-CZ'),
+                  })}
             </p>
             <Issues
               issues={preview.issues}
@@ -536,13 +542,12 @@ const TERM_CLASS = (c: string) =>
 /** Pojistková svorka na liště přístrojů: V+ ze zdroje nahoře, k aktoru dole. */
 function RailFuse({ pd, h, label }: { pd: PanelDevice; h: number; label?: boolean }) {
   const { t } = useTranslation();
-  const cx = (MOD - 2) / 2;
+  const w = FUSE_MODULES * MOD - 2;
+  const cx = w / 2;
   const rating = `${pd.ratedCurrentA?.toLocaleString('cs-CZ') ?? '?'} A`;
   return (
     <>
-      {/* celé místo rastru jde chytit, svorka je užší */}
-      <rect width={MOD - 2} height={h} fill="transparent" stroke="none" />
-      <rect x={cx - FUSE_W / 2} width={FUSE_W} height={h} rx={2} className="pf-body" />
+      <rect width={w} height={h} rx={2} className="pf-body" />
       <path d={`M${cx} 5 V${h / 2 - 4}`} className="pf-fuse-line" />
       <rect x={cx - 3} y={14} width={6} height={h / 2 - 24} className="pf-fuse" />
       <circle cx={cx} cy={5} r={3} className="pf-port vplus" />
@@ -783,9 +788,9 @@ function Front(props: {
     const r = svgRef.current!.getBoundingClientRect();
     return { x: ((ev.clientX - r.left) * W) / r.width, y: ((ev.clientY - r.top) * H) / r.height };
   };
-  const snap = (x: number, yCenter: number) => ({
+  const snap = (x: number, yCenter: number, step = 1) => ({
     row: Math.max(0, Math.min(props.rows - 1, Math.floor((yCenter - g.padT) / g.rowH))),
-    index: Math.max(0, Math.round((x - g.padX) / MOD)),
+    index: Math.max(0, Math.round((x - g.padX) / MOD / step) * step),
   });
   /** Místo pro přístroj tažený z horní lišty: jeho střed pod kurzorem, uvnitř lišty. */
   const dropSlot = (ev: React.DragEvent, kind: PanelDeviceKind) => {
@@ -817,7 +822,7 @@ function Front(props: {
   const overTerminals = (d: { y: number }) => d.y + g.devH / 2 < g.padT;
   const target =
     drag && dragged && !(dragOwner && overTerminals(drag))
-      ? snap(drag.x, drag.y + g.devH / 2)
+      ? snap(drag.x, drag.y + g.devH / 2, dragOwner ? FUSE_MODULES : 1)
       : null;
   const spread = !target
     ? ghost &&
@@ -882,7 +887,7 @@ function Front(props: {
           onPointerUp={() => {
             if (!drag) return;
             const pd = dragged;
-            const s = snap(drag.x, drag.y + g.devH / 2);
+            const s = snap(drag.x, drag.y + g.devH / 2, dragOwner ? FUSE_MODULES : 1);
             if (pd) s.index = Math.min(s.index, Math.max(0, props.perRow - width(pd)));
             setDrag(null);
             if (dragOwner && overTerminals(drag)) {
@@ -1365,7 +1370,7 @@ function Front(props: {
                             // syntetická událost – viz tažení přístroje
                           }
                           const q = toLocal(ev);
-                          const dx = MOD / 2;
+                          const dx = (FUSE_MODULES * MOD) / 2;
                           const dy = g.devH / 2;
                           setDrag({
                             id: fuseRailId(tg.panelDeviceId),

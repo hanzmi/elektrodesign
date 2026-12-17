@@ -3,7 +3,7 @@ import { CommandError, type Id, type PanelDevice, type Project } from '@ed/core'
 import type { CircuitRow } from './circuits';
 import { previewPanelLayout } from './commands';
 import type { DrawingItem, DrawingMeta, DrawingStroke, DrawingTranslate } from './drawing';
-import { defaultModules } from './layout';
+import { FUSE_MODULES as HALF, railWidth } from './layout';
 import { ILLUSTRATIVE_3D } from './scene3d';
 
 /**
@@ -110,7 +110,7 @@ function panelData(p: Project, panelId: Id) {
   return { panel, rows, perRow, placed, unplaced };
 }
 
-const modulesOf = (d: PanelDevice) => Math.max(1, Math.ceil(defaultModules(d)));
+const modulesOf = railWidth;
 
 /** Jištění na čelním pohledu: `B16`, chránič `40/0,03`, jinak jmenovitý proud. */
 function ratingShort(d: PanelDevice): string | null {
@@ -188,9 +188,9 @@ export function panelFrontDrawing(
     const x = railX + d.slot!.index * MODULE_WIDTH_MM * k;
     const w = m * MODULE_WIDTH_MM * k;
     const h = C.deviceHeightMm * k;
-    for (let i = 0; i < m; i++) used.add(`${r}:${d.slot!.index + i}`);
+    for (let i = 0; i < m; i += HALF) used.add(`${r}:${d.slot!.index + i}`);
     s.rect('wire', x, cy - h / 2, w, h);
-    const size = Math.min(2.6, MODULE_WIDTH_MM * k * 0.6);
+    const size = Math.min(2.6, MODULE_WIDTH_MM * k * 0.6, w * 0.9);
     const half = h / 2 - 1;
     const tx = x + w / 2 + size * 0.35;
     s.text(tx, cy - 0.8, fitText(d.label || '?', half, size), size, { bold: true, vertical: true });
@@ -205,11 +205,11 @@ export function panelFrontDrawing(
     let i = 0;
     while (i < perRow) {
       if (used.has(`${r}:${i}`)) {
-        i++;
+        i += HALF;
         continue;
       }
       const start = i;
-      while (i < perRow && !used.has(`${r}:${i}`)) i++;
+      while (i < perRow && !used.has(`${r}:${i}`)) i += HALF;
       const x0 = railX + start * MODULE_WIDTH_MM * k;
       const x1 = railX + i * MODULE_WIDTH_MM * k;
       s.line(
@@ -263,8 +263,10 @@ export function panelLabelSheets(
     let i = 0;
     for (const d of inRow) {
       while (i < d.slot!.index && i < perRow) {
-        cells.push({ w: MODULE_WIDTH_MM, device: null });
-        i++;
+        // do hranice modulu, u pojistky v půli modulu jen půlka
+        const next = Math.min(Math.floor(i) + 1, d.slot!.index);
+        cells.push({ w: (next - i) * MODULE_WIDTH_MM, device: null });
+        i = next;
       }
       const m = modulesOf(d);
       cells.push({ w: m * MODULE_WIDTH_MM, device: d });

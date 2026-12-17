@@ -24,7 +24,7 @@ import {
 import type { Draft } from 'immer';
 import { railDevices } from './dc-fuse';
 import { placeAtSlot, previewPanelLayout } from './panel/commands';
-import { defaultModules, firstFreeSlot } from './panel/layout';
+import { firstFreeSlot, railWidth } from './panel/layout';
 import { copyPanelDeviceLabel } from './labels';
 import { isLedActuator, supplyKinds } from './panel/supply';
 
@@ -368,11 +368,10 @@ export function placeOnFreeSlot(d: Draft<Project>, id: Id) {
       : null;
   const rows = e.rows ?? preview?.rows ?? 1;
   const perRow = e.modulesPerRow ?? preview?.modulesPerRow ?? 12;
-  const width = (x: typeof pd) => Math.max(1, Math.ceil(defaultModules(x)));
   const occupied = railDevices(d as Project, pd.panelId)
     .filter((o) => o.id !== id && o.slot)
-    .map((o) => ({ row: o.slot!.row, index: o.slot!.index, w: width(o) }));
-  const at = firstFreeSlot(occupied, rows, perRow, width(pd));
+    .map((o) => ({ row: o.slot!.row, index: o.slot!.index, w: railWidth(o) }));
+  const at = firstFreeSlot(occupied, rows, perRow, railWidth(pd));
   pd.slot = at ? { ...at, manual: false } : null;
 }
 

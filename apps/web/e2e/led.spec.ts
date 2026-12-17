@@ -231,11 +231,29 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     await page.mouse.up();
   };
   const mid = fuse.y + fuse.height * 0.7;
-  await drag(fuse.x + fuse.width / 2, mid, free.x + free.width / 2, free.y + free.height / 2);
+  await drag(fuse.x + fuse.width / 2, mid, free.x + free.width * 0.25, free.y + free.height / 2);
   await expect(page.getByTestId('panel-fuse')).toHaveCount(0);
   await expect(device('F AK1')).toHaveAttribute('data-index', '10');
   await expect(page.locator('[data-testid="panel-wire"][data-kind="dc"] path')).toHaveCount(3);
+  // pojistka kopie aktoru se vejde do druhé půlky téhož modulu
+  await device('AK1').click({ position: { x: 20, y: 60 } });
+  await page.getByTestId('pd-duplicate').click();
+  const second = (await page.getByTestId('panel-fuse').boundingBox())!;
+  const half = (await page
+    .locator('[data-testid="panel-slot"][data-row="1"][data-index="10"]')
+    .boundingBox())!;
+  await drag(
+    second.x + second.width / 2,
+    second.y + second.height * 0.7,
+    half.x + half.width * 0.75,
+    half.y + half.height / 2,
+  );
+  await expect(device('F AK2')).toHaveAttribute('data-index', '10.5');
+  await expect(device('F AK1')).toHaveAttribute('data-index', '10');
   if (shot) await page.screenshot({ path: `${shot}-fuse-rail.png` });
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect(device('AK2')).toHaveCount(0);
   const on = (await device('F AK1').boundingBox())!;
   await drag(on.x + on.width / 2, on.y + on.height / 2, fuse.x + fuse.width / 2, mid);
   await expect(page.getByTestId('panel-fuse')).toHaveCount(1);

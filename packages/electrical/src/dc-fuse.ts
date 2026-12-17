@@ -2,6 +2,7 @@ import { type CatalogItem, DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import type { Id, PanelDevice, Project } from '@ed/core';
 import { ledChannelCount, ledSpan } from './connections';
 import { type ItemOf, ledChannelLoads } from './led';
+import { FUSE_MODULES, fuseRailId } from './panel/layout';
 import { directSupply, isLedActuator, parallelSupplies } from './panel/supply';
 
 /**
@@ -124,14 +125,7 @@ export function dcFuseIssues(f: DcFuse, loadA: number): DcFuseIssue[] {
   return out;
 }
 
-const RAIL_PREFIX = 'fuse:';
-/** Id pojistky aktoru mezi přístroji na liště. */
-export const fuseRailId = (actuatorId: Id): Id => `${RAIL_PREFIX}${actuatorId}` as Id;
-/** Aktor, kterému pojistka na liště patří; null = id není pojistka. */
-export const fuseOwner = (id: string): Id | null =>
-  id.startsWith(RAIL_PREFIX) ? (id.slice(RAIL_PREFIX.length) as Id) : null;
-
-/** Pojistka jako přístroj pro lištu: jedno místo rastru (svorka je užší než modul). */
+/** Pojistka jako přístroj pro lištu: zabere půl modulu (`railWidth`). */
 export const fuseDevice = (pd: PanelDevice, fuseA: number | null = null): PanelDevice => ({
   id: fuseRailId(pd.id),
   origin: pd.origin,
@@ -153,7 +147,7 @@ export const fuseDevice = (pd: PanelDevice, fuseA: number | null = null): PanelD
   channels: null,
   supplyId: null,
   busCurrentMa: null,
-  modules: 1,
+  modules: FUSE_MODULES,
   slot: pd.fuseSlot ?? null,
   description: null,
   breakingKa: null,
