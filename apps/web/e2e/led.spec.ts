@@ -86,9 +86,12 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await page.getByTestId('led-max-drop').fill('1');
   await page.getByTestId('led-max-drop').press('Enter');
   await expect(page.getByTestId('led-section-result')).toContainText('Doporučený průřez: ');
+  await expect(page.getByTestId('led-color-drops').getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByTestId('led-method')).toContainText('společným plusem');
   // RGB: společný plus a tři barvy
   await expect(page.getByTestId('led-cable')).toContainText('automaticky: CYKY-O 4×');
   await page.getByTestId('led-section').scrollIntoViewIfNeeded();
+  await page.getByTestId('led-method').scrollIntoViewIfNeeded();
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-props.png` });
 
   if (process.env['SHOT']) {

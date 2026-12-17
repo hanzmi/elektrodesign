@@ -969,6 +969,8 @@
     "chosenBad": "Se zvoleným kabelem je úbytek {{pct}} %, to je víc než povolený.",
     "section": "Průřez",
     "drop": "Úbytek",
+    "colorDrop": "{{color}}: {{pct}} % · {{v}} V",
+    "methodColors": "Měděný vodič při 20 °C, všechny barvy naplno: společným plusem teče proud všech barev, zpět jen proud dané barvy. Tabulka ukazuje barvu s největším úbytkem. Proudová zatížitelnost kabelu se tu nekontroluje.",
     "method": "Měděný vodič při 20 °C, plný proud pásku tam i zpět. Proudová zatížitelnost kabelu se tu nekontroluje.",
     "load": "Potřebný výkon pro pásky: {{w}} W",
     "loadUnknown": "(pásků bez spotřeby nebo délky: {{count}})",

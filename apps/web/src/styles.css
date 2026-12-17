@@ -2583,6 +2583,10 @@ button.linklike.ctl {
   color: #b42318;
   font-weight: 600;
 }
+.led-colors {
+  margin: 0;
+  padding-left: 16px;
+}
 .led-result {
   font-weight: 600;
 }

@@ -231,6 +231,70 @@ describe('příkon pásku a průřez vodiče', () => {
     expect(() => set([4, 0, 4, 8])).toThrow(/kladn/);
   });
 
+  it('úbytek po barvách: plusem proud všech barev, zpět jen proud barvy', () => {
+    const s = setup();
+    const ak = s.pd('knxActuator', 'ledCv', 4);
+    const a = s.place('GEN-LED24-CCT');
+    const to = { kind: 'panelDevice' as const, panelDeviceId: ak, channel: 2, more: [3] };
+    s.run(connectDevice({ deviceId: a, to }));
+    const set = (id: Id, colorWattsPerM?: number[]) =>
+      s.run(
+        updateDevice({
+          id,
+          led: { wattsPerM: 30, lengthM: 5, ...(colorWattsPerM ? { colorWattsPerM } : {}) },
+        }),
+      );
+    s.run(setLedMaxDrop({ pct: 7.5 }));
+    const cable = () => ({ lengthMm: 20_000, cableType: 'CYKY-O 3×2,5' });
+    const size = (id = a) => ledSizing(s.p, item, cable, id)!;
+    const V = (ampsMetres: number, mm2: number) => ((ampsMetres / 56 / mm2) * 100) / 24;
+
+    // jen celková spotřeba 150 W: plný proud tam i zpět
+    set(a);
+    expect(size().chosenPct).toBeCloseTo(V(2 * 6.25 * 20, 2.5));
+    expect(size().chosenByColor).toBeNull();
+    // 75 W na barvu
+    set(a, [15, 15]);
+    expect(size().currentA).toBeCloseTo(6.25);
+    expect(size().chosenPct).toBeCloseTo(V((6.25 + 3.125) * 20, 2.5));
+    expect(size().drops.find((d) => d.sectionMm2 === 1.5)!.dropPct).toBeCloseTo(9.3, 1);
+    expect(size().recommendedMm2).toBe(2.5);
+    // nestejné barvy: rozhoduje ta s větším proudem
+    set(a, [10, 20]);
+    const [warm, cold] = size().chosenByColor!;
+    expect(warm).toBeCloseTo(V((6.25 + 50 / 24) * 20, 2.5));
+    expect(cold).toBeCloseTo(V((6.25 + 100 / 24) * 20, 2.5));
+    expect(size().chosenPct).toBe(cold);
+
+    // pásek za páskem: první úsek vede proud obou, bez údajů po barvách se počítá plný proud
+    const b = s.place('GEN-LED24-CCT');
+    s.run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a } }));
+    set(a, [15, 15]);
+    set(b, [15, 15]);
+    expect(size(b).chosenPct).toBeCloseTo(V((12.5 + 6.25) * 20 + (6.25 + 3.125) * 20, 2.5));
+    set(b);
+    expect(size(b).chosenPct).toBeCloseTo(V(2 * 12.5 * 20 + 2 * 6.25 * 20, 2.5));
+    expect(size(b).chosenByColor).toBeNull();
+  });
+
+  it('úbytek po barvách: ke zdroji před ovladačem teče celý proud oběma žilami', () => {
+    const s = setup();
+    const [psu, ctl, cct] = ['GEN-LED-ZDR24', 'GEN-LED-OVL5', 'GEN-LED24-CCT'].map(s.place);
+    s.run(connectDevice({ deviceId: ctl!, to: { kind: 'device', deviceId: psu! } }));
+    s.run(connectDevice({ deviceId: cct!, to: { kind: 'device', deviceId: ctl! } }));
+    s.run(
+      updateDevice({ id: cct!, led: { wattsPerM: null, lengthM: 5, colorWattsPerM: [15, 15] } }),
+    );
+    const size = ledSizing(
+      s.p,
+      item,
+      () => ({ lengthMm: 10_000, cableType: 'CYKY-O 3×2,5' }),
+      cct!,
+    )!;
+    const ampMetres = 2 * 6.25 * 10 + (6.25 + 3.125) * 10;
+    expect(size.chosenPct).toBeCloseTo(((ampMetres / 56 / 2.5) * 100) / 24);
+  });
+
   it('zatížení kanálů: proud barvy i s pásky za ním proti nejvyššímu proudu kanálu', () => {
     const s = setup();
     const ak = s.pd('knxActuator', 'ledCv', 4);

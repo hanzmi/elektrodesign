@@ -188,6 +188,19 @@ export function LedSection(props: { device: Device }) {
               })}
             </p>
           )}
+          {size.chosenByColor && (
+            <ul className="meta led-colors" data-testid="led-color-drops">
+              {size.chosenByColor.map((x, i) => (
+                <li key={i}>
+                  {t('led.colorDrop', {
+                    color: t(`led.colors.${n}.${i}`),
+                    pct: num(x),
+                    v: num((x / 100) * size.voltageV, 2),
+                  })}
+                </li>
+              ))}
+            </ul>
+          )}
           {drops.length > 0 && (
             <table className="led-drops" data-testid="led-drops">
               <thead>
@@ -211,7 +224,11 @@ export function LedSection(props: { device: Device }) {
               </tbody>
             </table>
           )}
-          {drops.length > 0 && <p className="hint">{t('led.method')}</p>}
+          {drops.length > 0 && (
+            <p className="hint" data-testid="led-method">
+              {t(size.byColor ? 'led.methodColors' : 'led.method')}
+            </p>
+          )}
         </>
       )}
     </fieldset>
