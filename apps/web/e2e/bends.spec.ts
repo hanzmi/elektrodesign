@@ -261,3 +261,17 @@ test.describe('zalamování vodičů a tras kuličkami (M4b)', () => {
       .not.toBeCloseTo(p1.x, 0);
   });
 });
+
+test('smazaná trasa nenechá v půdorysu koncové body', async ({ page }) => {
+  await newProject(page);
+  await useTool(page, 'Trasa');
+  await clickMm(page, 500, 1000);
+  await clickMm(page, 3000, 1000);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await centers(page, { testid: 'route-node' })).length).toBe(2);
+  // v nástroji Trasa vybrat úsek a smazat klávesou
+  await clickMm(page, 1700, 1000);
+  await page.keyboard.press('Delete');
+  await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 0');
+  await expect.poll(async () => (await centers(page, { testid: 'route-node' })).length).toBe(0);
+});

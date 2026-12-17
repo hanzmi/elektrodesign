@@ -105,9 +105,24 @@ export function removeRackCascade(d: D, rackId: Id): void {
   delete d.racks[rackId];
 }
 
-/** Smaže trasu, její hrany a volbu trasy u kabelů. */
+/** Smaže uzly tras bez hran: dané (konce smazané hrany), nebo všechny v projektu. */
+export function removeLooseRouteNodes(
+  d: D,
+  ids: readonly Id[] = Object.keys(d.routeNodes) as Id[],
+) {
+  const used = new Set(Object.values(d.routeEdges).flatMap((e) => [e.a, e.b]));
+  for (const id of ids) if (!used.has(id)) delete d.routeNodes[id];
+}
+
+/** Smaže trasu, její hrany i jejich osamocené konce a volbu trasy u kabelů. */
 export function removeRouteCascade(d: D, routeId: Id): void {
-  for (const e of Object.values(d.routeEdges)) if (e.routeId === routeId) delete d.routeEdges[e.id];
+  const ends: Id[] = [];
+  for (const e of Object.values(d.routeEdges))
+    if (e.routeId === routeId) {
+      ends.push(e.a, e.b);
+      delete d.routeEdges[e.id];
+    }
+  removeLooseRouteNodes(d, ends);
   for (const c of Object.values(d.cables)) {
     if (!c.viaRoutes.includes(routeId)) continue;
     const rest = c.viaRoutes.filter((r) => r !== routeId);
@@ -128,12 +143,15 @@ export function removeRouteCascade(d: D, routeId: Id): void {
 
 /**
  * Smaže hranu trasy; nezamčené kabely ji přestanou používat samy (cesta se počítá živě). Trasa bez
- * hran zmizí i s volbou u kabelů.
+ * hran zmizí i s volbou u kabelů, konec bez další hrany také.
  */
 export function removeRouteEdgeCascade(d: D, edgeId: Id): void {
-  const routeId = d.routeEdges[edgeId]?.routeId;
+  const edge = d.routeEdges[edgeId];
+  if (!edge) return;
+  const { routeId, a, b } = edge;
   delete d.routeEdges[edgeId];
-  if (routeId && !Object.values(d.routeEdges).some((e) => e.routeId === routeId))
+  removeLooseRouteNodes(d, [a, b]);
+  if (!Object.values(d.routeEdges).some((e) => e.routeId === routeId))
     removeRouteCascade(d, routeId);
 }
 
