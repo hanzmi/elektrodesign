@@ -1,4 +1,4 @@
-import type { Id, PanelDeviceKind, Project } from '@ed/core';
+import type { Id, PanelDevice, PanelDeviceKind, Project } from '@ed/core';
 
 /** Předpony označení (česká praxe / písmena IEC 81346); uživatel je může přepsat. */
 const PREFIX: Record<PanelDeviceKind, string> = {
@@ -47,6 +47,21 @@ export function nextPanelDeviceLabel(
   const width = kind === 'knxActuator' ? 1 : 2;
   for (let n = 1; ; n++) {
     const label = `${prefix}${String(n).padStart(width, '0')}`;
+    if (!used.has(label)) return label;
+  }
+}
+
+/** Označení kopie přístroje: další volné číslo za původním (FA09 → FA10), jinak výchozí. */
+export function copyPanelDeviceLabel(p: Project, source: PanelDevice): string {
+  const m = /^(.*?)(\d+)$/.exec(source.label);
+  if (!m) return nextPanelDeviceLabel(p, source.panelId, source.kind);
+  const used = new Set(
+    Object.values(p.panelDevices)
+      .filter((d) => d.panelId === source.panelId)
+      .map((d) => d.label),
+  );
+  for (let n = Number(m[2]) + 1; ; n++) {
+    const label = `${m[1]}${String(n).padStart(m[2]!.length, '0')}`;
     if (!used.has(label)) return label;
   }
 }

@@ -218,7 +218,8 @@ export const importPanel = defineCommand<ImportPanelPayload>('panel.import', (d,
       panel.enclosure.modulesPerRow = r.chosenEnclosure.modulesPerRow;
     }
     for (const [id, slot] of Object.entries(r.slots))
-      d.panelDevices[id as Id]!.slot = slot ? { ...slot, manual: false } : null;
+      if (d.panelDevices[id as Id])
+        d.panelDevices[id as Id]!.slot = slot ? { ...slot, manual: false } : null;
   } else {
     for (const index of plan.create) placeOnFreeSlot(d, ids[index]!);
   }

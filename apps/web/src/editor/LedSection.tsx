@@ -1,9 +1,13 @@
-import type { Device, Id } from '@ed/core';
+import { type Device, type Id, connectionOfDevice } from '@ed/core';
 import {
   isExtraLowVoltage,
+  isLedActuator,
+  ledChannelCount,
+  ledColorWattsPerM,
   ledLoad,
   cableOf,
   ledSizing,
+  ledSpan,
   ledStripPowerW,
   setLedMaxDrop,
   terminalLabel,
@@ -14,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { DcBars } from './DcBars';
+import { LedChannels } from './LedChannels';
 import { OptionalNumberField } from './fields';
 import { cableKey, metres, useCables } from './routing';
 
@@ -55,12 +60,27 @@ export function LedSection(props: { device: Device }) {
   }
   if (role !== 'strip') return null;
 
-  const led = d.led ?? { wattsPerM: null, lengthM: null };
+  /** Přímé připojení prvku na přístroj v rozvaděči. */
+  const directTo = (id: Id) => {
+    const link = connectionOfDevice(p, id)?.to;
+    return link?.kind === 'panelDevice' ? link : null;
+  };
+  const led: NonNullable<Device['led']> = d.led ?? { wattsPerM: null, lengthM: null };
   const powerW = ledStripPowerW(p, itemOf, d.id);
   const size = isExtraLowVoltage(item)
     ? ledSizing(p, itemOf, (id: Id) => cables.byKey.get(cableKey(id, 'power')), d.id)
     : null;
-  const terminal = traceToPanel(p, d.id).terminal;
+  const { path, terminal } = traceToPanel(p, d.id);
+  const n = ledChannelCount(item);
+  const own = led.colorWattsPerM ?? [];
+  const colors = Array.from({ length: n }, (_, i) => (own.length === n ? own[i]! : null));
+  const perColor = n > 1 ? ledColorWattsPerM(p, itemOf, d.id) : null;
+  const setLed = (f: Partial<typeof led>) =>
+    dispatch(updateDevice({ id: d.id, led: { ...led, ...f } }));
+  // kanály aktoru, na kterých pásek (nebo první pásek řetězu) svítí
+  const first = terminal ? [...path, d.id].find((x) => directTo(x)) : undefined;
+  const to = first ? directTo(first) : null;
+  const actuator = to ? p.panelDevices[to.panelDeviceId] : undefined;
   const limit = p.ledMaxDropPct ?? null;
   const cable = cables.byKey.get(cableKey(d.id, 'power'));
   const manualType = Boolean(cableOf(p, d.id, 'power')?.cableType);
@@ -69,23 +89,60 @@ export function LedSection(props: { device: Device }) {
   return (
     <fieldset className="cable-box" data-testid="led-section">
       <legend>{t('led.title')}</legend>
-      <OptionalNumberField
-        label={t('led.wattsPerM')}
-        value={led.wattsPerM}
-        testId="led-watts"
-        onCommit={(v) => dispatch(updateDevice({ id: d.id, led: { ...led, wattsPerM: v } }))}
-      />
+      {n > 1 &&
+        colors.map((w, i) => (
+          <OptionalNumberField
+            key={i}
+            label={t('led.colorWatts', { color: t(`led.colors.${n}.${i}`) })}
+            value={w}
+            testId={`led-watts-${i + 1}`}
+            onCommit={(v) => setLed({ colorWattsPerM: colors.map((x, k) => (k === i ? v : x)) })}
+          />
+        ))}
+      {perColor ? (
+        <p className="meta" data-testid="led-watts-sum">
+          {t('led.wattsSum', {
+            w: num(
+              perColor.reduce((a, w) => a + w, 0),
+              2,
+            ),
+          })}
+        </p>
+      ) : (
+        <OptionalNumberField
+          label={t(n > 1 ? 'led.wattsTotal' : 'led.wattsPerM')}
+          value={led.wattsPerM}
+          testId="led-watts"
+          onCommit={(v) => setLed({ wattsPerM: v })}
+        />
+      )}
+      {n > 1 && !perColor && led.wattsPerM && colors.every((w) => w === null) && (
+        <button
+          data-testid="led-split"
+          onClick={() =>
+            setLed({
+              colorWattsPerM: colors.map(() => Math.round((led.wattsPerM! / n) * 1000) / 1000),
+            })
+          }
+        >
+          {t('led.split')}
+        </button>
+      )}
       <OptionalNumberField
         label={t('led.lengthM')}
         value={led.lengthM}
         testId="led-length"
-        onCommit={(v) => dispatch(updateDevice({ id: d.id, led: { ...led, lengthM: v } }))}
+        onCommit={(v) => setLed({ lengthM: v })}
       />
       {powerW !== null && (
         <p data-testid="led-power">
-          {t('led.power', { w: num(powerW) })}
-          {size?.currentA != null && ` · ${t('led.current', { a: num(size.currentA, 2) })}`}
+          {t(n > 1 ? 'led.powerAll' : 'led.power', { w: num(powerW) })}
+          {size?.currentA != null &&
+            ` · ${t(n > 1 ? 'led.currentCommon' : 'led.current', { a: num(size.currentA, 2) })}`}
         </p>
+      )}
+      {to && actuator && isLedActuator(actuator) && (
+        <LedChannels panelDeviceId={actuator.id} only={ledSpan(to, n)} />
       )}
       {size && (
         <>
@@ -132,6 +189,19 @@ export function LedSection(props: { device: Device }) {
               })}
             </p>
           )}
+          {size.chosenByColor && (
+            <ul className="meta led-colors" data-testid="led-color-drops">
+              {size.chosenByColor.map((x, i) => (
+                <li key={i}>
+                  {t('led.colorDrop', {
+                    color: t(`led.colors.${n}.${i}`),
+                    pct: num(x),
+                    v: num((x / 100) * size.voltageV, 2),
+                  })}
+                </li>
+              ))}
+            </ul>
+          )}
           {drops.length > 0 && (
             <table className="led-drops" data-testid="led-drops">
               <thead>
@@ -155,7 +225,11 @@ export function LedSection(props: { device: Device }) {
               </tbody>
             </table>
           )}
-          {drops.length > 0 && <p className="hint">{t('led.method')}</p>}
+          {drops.length > 0 && (
+            <p className="hint" data-testid="led-method">
+              {t(size.byColor ? 'led.methodColors' : 'led.method')}
+            </p>
+          )}
         </>
       )}
     </fieldset>

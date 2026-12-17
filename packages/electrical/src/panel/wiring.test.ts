@@ -9,7 +9,12 @@ import {
 } from '@ed/core';
 import { placeDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
-import { addPanelDevice, createPanel, updatePanelDevice } from '../connection-commands';
+import {
+  addPanelDevice,
+  createPanel,
+  duplicatePanelDevice,
+  updatePanelDevice,
+} from '../connection-commands';
 import { setCircuitPhase } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
 import { panelConductors } from './conductors';
@@ -244,7 +249,7 @@ describe('svorky vývodů podle kabelu', () => {
     expect(terminalBodies(of('AK1.A')!)).toEqual([['BK'], ['BN', 'N', 'PE']]);
     expect(terminalBodies(of('FA01')!)).toEqual([['L'], ['1']]);
     // žaluzie 2 × (patrová + průchozí), ostatní 2 × (L a další žíla); N a PE na přípojnice
-    expect(w.blocks).toEqual({ lnpe: 2, ll: 0, feedThrough: 6 });
+    expect(w.blocks).toEqual({ lnpe: 2, ll: 0, feedThrough: 6, fuse: 0 });
     // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
     expect([w.peCount, w.peRail]).toEqual([5, 2]);
   });
@@ -300,6 +305,11 @@ describe('svorky vývodů podle kabelu', () => {
     // N zdroje na hlavní přípojnici: propojka z PE + zdroj
     expect(w.nBars[0]!.count).toBe(2);
     const all = panelConductors(w, Object.values(s.p.panelDevices));
+    // ochranný vodič zdroje z přípojnice PE
+    expect(w.supplyEarths).toEqual([gd]);
+    expect(all.filter((c) => c.use === 'peFeed').map((c) => [c.core, c.ids])).toEqual([
+      ['PE', [gd]],
+    ]);
     const share = (e: (typeof all)[number]['from']) => (e.at === 'device' ? e.share * 6 : null);
     expect(all.filter((c) => c.link?.kind === 'dc').map((c) => [c.core, share(c.to)])).toEqual([
       ['V+', expect.closeTo(4.5)],
@@ -321,6 +331,67 @@ describe('svorky vývodů podle kabelu', () => {
     // změna druhu kanálů zruší napájení, které už nedává smysl
     s.run(updatePanelDevice({ id: led, channelType: 'switch' }));
     expect(s.p.panelDevices[led]!.supplyId).toBeNull();
+  });
+
+  it('hlavní vypínač bez zadaných pólů je na všech fázích přívodu', () => {
+    const s = setup();
+    const q = s.pd('mainSwitch', 'Q01', { place: true });
+    expect(panelWiring(s.p, s.panelId, []).phases[q]).toEqual(['L1', 'L2', 'L3']);
+    const wires = () => {
+      const w = panelWiring(s.p, s.panelId, []);
+      return panelConductors(w, Object.values(s.p.panelDevices)).filter((c) => c.use === 'link');
+    };
+    expect(wires().map((c) => c.core)).toEqual(['L1', 'L2', 'L3']);
+    // jednofázový přívod podle elektroměru: fázi nehádáme
+    s.pd('meter', 'PM1', { poles: 1 });
+    expect(panelWiring(s.p, s.panelId, []).phases[q]).toEqual([]);
+  });
+
+  it('duplikát přístroje má stejné nastavení, další volné označení a vlastní místo na liště', () => {
+    const s = setup();
+    const fi = s.pd('rcd', 'FI01', { place: true });
+    const fa = s.pd('breaker', 'FA09', {
+      place: true,
+      characteristic: 'B',
+      ratedCurrentA: 16,
+      poles: 1,
+      rcdId: fi,
+      description: 'Lednice',
+      feederCable: 'CYKY-J 3x2,5',
+    });
+    s.pd('breaker', 'FA10', { place: true });
+    s.run(setCircuitPhase({ panelDeviceId: fa, phase: 'L2' }));
+    const copy = 'COPY' as Id;
+    s.run(duplicatePanelDevice({ id: fa, newId: copy }));
+    const d = s.p.panelDevices[copy]!;
+    expect(d).toMatchObject({
+      label: 'FA11',
+      characteristic: 'B',
+      ratedCurrentA: 16,
+      poles: 1,
+      rcdId: fi,
+      origin: 'manual',
+      // popis a kabel patří ke konkrétnímu vývodu
+      description: null,
+      feederCable: null,
+    });
+    expect(d.slot).not.toBeNull();
+    expect(d.slot).not.toEqual(s.p.panelDevices[fa]!.slot);
+    expect(Object.values(s.p.circuits).find((c) => c.panelDeviceId === copy)?.phase).toBe('L2');
+    // aktor: kanály i proud kanálu; vlastní označení bez čísla dostane výchozí
+    const ak = s.pd('knxActuator', 'Obývák', {
+      channelType: 'ledCv',
+      channels: 4,
+      channelMaxA: 4,
+    });
+    s.run(duplicatePanelDevice({ id: ak, newId: 'AK' as Id }));
+    expect(s.p.panelDevices['AK' as Id]).toMatchObject({
+      label: 'AK1',
+      channelType: 'ledCv',
+      channels: 4,
+      channelMaxA: 4,
+      slot: null,
+    });
   });
 
   it('sběrnice KNX propojí zdroj se všemi účastníky v rozvaděči', () => {
@@ -421,7 +492,7 @@ describe('svorky vývodů podle kabelu', () => {
       ['L1', 'N', 'PE'],
       ['L2', 'L3'],
     ]);
-    expect(w.blocks).toEqual({ lnpe: 3, ll: 1, feedThrough: 0 });
+    expect(w.blocks).toEqual({ lnpe: 3, ll: 1, feedThrough: 0, fuse: 0 });
     // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
     expect([w.peCount, w.peRail]).toEqual([3, 3]);
     expect(w.nBars).toEqual([{ id: 'main', label: 'N', count: 4 }]);

@@ -1558,9 +1558,10 @@ button.linklike.ctl {
 }
 
 /* ---- M365 krok 3: dialogy, plovoucí panel návrhu, pohledy, zaškrtávátka, tabulky ---- */
-.app input[type='checkbox'],
-.app input[type='radio'],
-.modal input[type='checkbox'] {
+/* přepínače Fluent mají průhledný input přes celou plochu – velikost jim neměnit */
+.app input[type='checkbox']:not([class*='fui-']),
+.app input[type='radio']:not([class*='fui-']),
+.modal input[type='checkbox']:not([class*='fui-']) {
   width: 16px;
   height: 16px;
   margin: 0;
@@ -2484,6 +2485,29 @@ button.linklike.ctl {
   stroke: #7b848e;
   stroke-width: 0.6;
 }
+.pf-fuse,
+.pf-fuse-line {
+  fill: none;
+  stroke: #1f2937;
+  stroke-width: 1;
+}
+.pf-fuse-label {
+  font-size: 8px;
+  fill: #1f2937;
+}
+.pf-dev.selected .pf-body {
+  stroke: #2563eb;
+  stroke-width: 1.5;
+}
+.pf-fuse-rating {
+  font-size: 6.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #1f2937;
+}
+.pf-fuse-rating.over {
+  fill: #b91c1c;
+}
 .pf-body ~ g .pf-term {
   stroke-width: 0.4;
 }
@@ -2577,6 +2601,15 @@ button.linklike.ctl {
 .led-drops .best td {
   background: #e7f8ef;
   font-weight: 600;
+}
+.led-drops .over td {
+  background: #fdecec;
+  color: #b42318;
+  font-weight: 600;
+}
+.led-colors {
+  margin: 0;
+  padding-left: 16px;
 }
 .led-result {
   font-weight: 600;

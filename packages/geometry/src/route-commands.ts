@@ -11,6 +11,7 @@ import {
   CommandError,
   defineCommand,
   nextRouteLabel,
+  removeLooseRouteNodes,
   removeRouteCascade,
   removeRouteEdgeCascade,
   removeRouteNodeCascade,
@@ -134,6 +135,11 @@ function addNode(
   return id;
 }
 
+/** Uklidí i osamocené uzly z dřívějších projektů; automatika ruční uzly nemaže. */
+function cleanUp(d: D, ctx: CommandContext) {
+  if (ctx.actor === 'user') removeLooseRouteNodes(d);
+}
+
 /** Lomená čára trasy: uzly a hrany jedním krokem; hrana po stěně dostane `wallId`. */
 export const addRoutePath = defineCommand<AddRoutePathPayload>('route.addPath', (d, p, ctx) => {
   if (!d.floors[p.floorId]) throw new CommandError(`Podlaží ${p.floorId} neexistuje.`);
@@ -172,6 +178,8 @@ export const addRoutePath = defineCommand<AddRoutePathPayload>('route.addPath', 
       maxCables: p.maxCables ?? null,
     };
   }
+  // dvojklik na jedno místo nebo návrat na stejný bod nesmí nechat uzel bez hrany
+  cleanUp(d, ctx);
 });
 
 /** Stoupačka: z uzlu svisle do jiného podlaží; nahoře vznikne nový uzel (nebo se použije daný). */
@@ -290,15 +298,16 @@ export const splitRouteEdge = defineCommand<{ edgeId: Id; x: number; y: number }
   },
 );
 
-export const removeRouteEdge = defineCommand<{ id: Id }>('route.removeEdge', (d, p) => {
+export const removeRouteEdge = defineCommand<{ id: Id }>('route.removeEdge', (d, p, ctx) => {
   edgeOf(d, p.id);
   removeRouteEdgeCascade(d, p.id);
-  // osamocené uzly zmizí s hranou
+  cleanUp(d, ctx);
 });
 
-export const removeRouteNode = defineCommand<{ id: Id }>('route.removeNode', (d, p) => {
+export const removeRouteNode = defineCommand<{ id: Id }>('route.removeNode', (d, p, ctx) => {
   nodeOf(d, p.id);
   removeRouteNodeCascade(d, p.id);
+  cleanUp(d, ctx);
 });
 
 /** Přejmenování trasy; označení musí být neprázdné a v projektu jedinečné. */
@@ -349,7 +358,8 @@ export const setEdgeRoute = defineCommand<{ edgeId: Id; routeId: Id | null }>(
 );
 
 /** Smaže celou trasu (všechny její hrany; osamocené uzly zůstanou pro další kreslení). */
-export const removeRoute = defineCommand<{ id: Id }>('route.remove', (d, p) => {
+export const removeRoute = defineCommand<{ id: Id }>('route.remove', (d, p, ctx) => {
   routeOf(d, p.id);
   removeRouteCascade(d, p.id);
+  cleanUp(d, ctx);
 });

@@ -61,12 +61,19 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(page.getByTestId('link-status')).toHaveText('Připojeno: RP/AK1.A+B+D · RP/AK1.A.1');
   await page.getByTestId('connect-popover').getByRole('button', { name: 'Zrušit' }).click();
 
-  await page.getByTestId('led-watts').fill('14,4');
-  await page.getByTestId('led-watts').press('Enter');
+  for (const [i, w] of ['4,8', '4,8', '4,8'].entries()) {
+    await page.getByTestId(`led-watts-${i + 1}`).fill(w);
+    await page.getByTestId(`led-watts-${i + 1}`).press('Enter');
+  }
+  await expect(page.getByTestId('led-watts-sum')).toHaveText('Celkem 14,4 W/m');
   await page.getByTestId('led-length').fill('5');
   await page.getByTestId('led-length').press('Enter');
-  await expect(page.getByTestId('led-power')).toHaveText('Příkon 72 W · proud kabelem 3 A');
+  await expect(page.getByTestId('led-power')).toHaveText(
+    'Všechny barvy naplno: 72 W · společným vodičem V+ teče 3 A',
+  );
   await expect(page.getByTestId('led-gap-cable')).toBeVisible();
+  await expect(page.getByTestId('led-channels')).toContainText('24 W · 1 A');
+  await expect(page.getByTestId('led-channel-no-limit')).toBeVisible();
 
   // trasa od rozvaděče k pásku
   await ribbonTab(page, 'Elektro');
@@ -81,9 +88,12 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await page.getByTestId('led-max-drop').fill('1');
   await page.getByTestId('led-max-drop').press('Enter');
   await expect(page.getByTestId('led-section-result')).toContainText('Doporučený průřez: ');
+  await expect(page.getByTestId('led-color-drops').getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByTestId('led-method')).toContainText('společným plusem');
   // RGB: společný plus a tři barvy
   await expect(page.getByTestId('led-cable')).toContainText('automaticky: CYKY-O 4×');
   await page.getByTestId('led-section').scrollIntoViewIfNeeded();
+  await page.getByTestId('led-method').scrollIntoViewIfNeeded();
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-props.png` });
 
   if (process.env['SHOT']) {
@@ -115,6 +125,15 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     .first()
     .click();
   await expect(page.getByTestId('pd-no-dc')).toBeVisible();
+  // proud kanálu: barva odebírá 1 A
+  await page.getByTestId('pd-channel-max').fill('0,8');
+  await page.getByTestId('pd-channel-max').press('Enter');
+  await expect(page.getByTestId('led-channel-over')).toHaveCount(3);
+  if (shot) await page.screenshot({ path: `${shot}-over.png` });
+  await page.getByTestId('pd-channel-max').fill('4');
+  await page.getByTestId('pd-channel-max').press('Enter');
+  await expect(page.getByTestId('led-channel-over')).toHaveCount(0);
+  await expect(page.getByTestId('led-channels')).toContainText('1 z 4 A');
   await page.getByTestId('pd-add-dc').click();
   await expect(page.getByTestId('pd-no-dc')).toHaveCount(0);
   await page
@@ -152,7 +171,7 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     await expect(device('G01').locator(`[data-testid="pf-port"][data-pole="${pole}"]`)).toHaveCount(
       1,
     );
-  await expect(page.getByTestId('panel-pe-feed')).toHaveCount(1);
+  await expect(page.getByTestId('panel-pe-feed')).toHaveCount(2);
   const led = device('AK1');
   for (const pole of ['A', 'B', 'C', 'D', 'V+', 'GND'])
     await expect(led.locator(`[data-testid="pf-port"][data-pole="${pole}"]`)).toHaveCount(1);
@@ -168,4 +187,75 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await led.click();
   await expect(page.getByTestId('pd-fed-from')).toContainText('automaticky: GD01');
   if (shot) await page.screenshot({ path: `${shot}-dc2.png` });
+
+  // aktor snese méně než zdroj: pojistková svorka v přívodu V+ a kontrola vložky
+  await expect(page.getByTestId('panel-fuse')).toHaveCount(0);
+  await page.getByTestId('pd-input-max').fill('5');
+  await page.getByTestId('pd-input-max').press('Enter');
+  await expect(page.getByTestId('pd-fuse-state')).toContainText(
+    'Zdroj GD01 dá až 6,25 A, aktor snese 5 A',
+  );
+  await expect(page.getByTestId('panel-fuse')).toHaveCount(1);
+  // kanály dají 4 × 4 A, ale celý aktor snese jen 5 A
+  await expect(page.getByTestId('pd-fuse-auto')).toContainText('počítá se 5 A');
+  await expect(page.getByTestId('panel-fuse')).toContainText('5 A');
+  await page.getByTestId('pd-fuse').fill('4');
+  await page.getByTestId('pd-fuse').press('Enter');
+  await expect(page.getByTestId('pd-fuse-auto')).toHaveCount(0);
+  await expect(page.getByTestId('panel-fuse')).toContainText('4 A');
+  await expect(page.getByTestId('panel-terminal-blocks')).toContainText('pojistkové svorky: 1 ks');
+  await expect(page.locator('[data-testid="panel-wire"][data-kind="dc"] path')).toHaveCount(3);
+
+  // druhý stejný zdroj v paralelním provozu se propojí a aktor má společný výkon
+  await device('GD01').click();
+  await page.getByTestId('pd-parallel').check();
+  await expect(page.getByTestId('pd-parallel-state')).toContainText('není další zdroj');
+  await page.getByTestId('pd-duplicate').click();
+  await expect(page.getByTestId('pd-parallel-state')).toContainText('GD01, společný výkon 300 W');
+  await expect(page.locator('[data-testid="panel-wire"][data-kind="dcParallel"] path')).toHaveCount(
+    2,
+  );
+  await device('AK1').click();
+  await expect(page.getByTestId('pd-fuse-state')).toContainText('GD01 + GD02 dá až 12,5 A');
+  if (shot) await page.screenshot({ path: `${shot}-fuse.png` });
+
+  // pojistka se přetáhne ze svorek na lištu a zpět
+  const fuse = (await page.getByTestId('panel-fuse').boundingBox())!;
+  const free = (await page
+    .locator('[data-testid="panel-slot"][data-row="1"][data-index="10"]')
+    .boundingBox())!;
+  const drag = async (x: number, y: number, x2: number, y2: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x2, y2, { steps: 6 });
+    await page.mouse.up();
+  };
+  const mid = fuse.y + fuse.height * 0.7;
+  await drag(fuse.x + fuse.width / 2, mid, free.x + free.width * 0.25, free.y + free.height / 2);
+  await expect(page.getByTestId('panel-fuse')).toHaveCount(0);
+  await expect(device('F AK1')).toHaveAttribute('data-index', '10');
+  await expect(page.locator('[data-testid="panel-wire"][data-kind="dc"] path')).toHaveCount(3);
+  // pojistka kopie aktoru se vejde do druhé půlky téhož modulu
+  await device('AK1').click({ position: { x: 20, y: 60 } });
+  await page.getByTestId('pd-duplicate').click();
+  const second = (await page.getByTestId('panel-fuse').boundingBox())!;
+  const half = (await page
+    .locator('[data-testid="panel-slot"][data-row="1"][data-index="10"]')
+    .boundingBox())!;
+  await drag(
+    second.x + second.width / 2,
+    second.y + second.height * 0.7,
+    half.x + half.width * 0.75,
+    half.y + half.height / 2,
+  );
+  await expect(device('F AK2')).toHaveAttribute('data-index', '10.5');
+  await expect(device('F AK1')).toHaveAttribute('data-index', '10');
+  if (shot) await page.screenshot({ path: `${shot}-fuse-rail.png` });
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect(device('AK2')).toHaveCount(0);
+  const on = (await device('F AK1').boundingBox())!;
+  await drag(on.x + on.width / 2, on.y + on.height / 2, fuse.x + fuse.width / 2, mid);
+  await expect(page.getByTestId('panel-fuse')).toHaveCount(1);
+  await expect(device('F AK1')).toHaveCount(0);
 });

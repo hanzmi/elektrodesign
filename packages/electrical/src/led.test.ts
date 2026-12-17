@@ -12,6 +12,7 @@ import {
   execute,
 } from '@ed/core';
 import { placeDevice, updateDevice } from '@ed/geometry';
+import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import {
   addPanelDevice,
@@ -34,10 +35,12 @@ import {
   devicePowerW,
   ledLoad,
   ledCableType,
+  ledChannelLoads,
   ledSizing,
   ledStripPowerW,
   setLedMaxDrop,
 } from './led';
+import { collectFindings } from './findings';
 import { planConnectBehind } from './switch-wiring';
 
 const item = (code: string): CatalogItem | null =>
@@ -211,6 +214,122 @@ describe('příkon pásku a průřez vodiče', () => {
     expect(() => s.run(updateDevice({ id: a, led: { wattsPerM: -1, lengthM: 5 } }))).toThrow(
       /kladn/,
     );
+  });
+
+  it('barevný pásek: příkon je součet barev, dokud chybí, platí celková spotřeba', () => {
+    const s = setup();
+    const rgbw = s.place('GEN-LED24-RGBW');
+    const set = (colorWattsPerM: (number | null)[]) =>
+      s.run(updateDevice({ id: rgbw, led: { wattsPerM: 10, lengthM: 5, colorWattsPerM } }));
+    set([4, 4, 4, null]);
+    expect(ledStripPowerW(s.p, item, rgbw)).toBeCloseTo(50);
+    set([4, 4, 4, 8]);
+    expect(ledStripPowerW(s.p, item, rgbw)).toBeCloseTo(100);
+    // po výměně pásku za jiný počet barev hodnoty neplatí
+    s.run(updateDevice({ id: rgbw, catalogCode: 'GEN-LED24-RGB' }));
+    expect(ledStripPowerW(s.p, item, rgbw)).toBeCloseTo(50);
+    expect(() => set([4, 0, 4, 8])).toThrow(/kladn/);
+  });
+
+  it('úbytek po barvách: plusem proud všech barev, zpět jen proud barvy', () => {
+    const s = setup();
+    const ak = s.pd('knxActuator', 'ledCv', 4);
+    const a = s.place('GEN-LED24-CCT');
+    const to = { kind: 'panelDevice' as const, panelDeviceId: ak, channel: 2, more: [3] };
+    s.run(connectDevice({ deviceId: a, to }));
+    const set = (id: Id, colorWattsPerM?: number[]) =>
+      s.run(
+        updateDevice({
+          id,
+          led: { wattsPerM: 30, lengthM: 5, ...(colorWattsPerM ? { colorWattsPerM } : {}) },
+        }),
+      );
+    s.run(setLedMaxDrop({ pct: 7.5 }));
+    const cable = () => ({ lengthMm: 20_000, cableType: 'CYKY-O 3×2,5' });
+    const size = (id = a) => ledSizing(s.p, item, cable, id)!;
+    const V = (ampsMetres: number, mm2: number) => ((ampsMetres / 56 / mm2) * 100) / 24;
+
+    // jen celková spotřeba 150 W: plný proud tam i zpět
+    set(a);
+    expect(size().chosenPct).toBeCloseTo(V(2 * 6.25 * 20, 2.5));
+    expect(size().chosenByColor).toBeNull();
+    // 75 W na barvu
+    set(a, [15, 15]);
+    expect(size().currentA).toBeCloseTo(6.25);
+    expect(size().chosenPct).toBeCloseTo(V((6.25 + 3.125) * 20, 2.5));
+    expect(size().drops.find((d) => d.sectionMm2 === 1.5)!.dropPct).toBeCloseTo(9.3, 1);
+    expect(size().recommendedMm2).toBe(2.5);
+    // nestejné barvy: rozhoduje ta s větším proudem
+    set(a, [10, 20]);
+    const [warm, cold] = size().chosenByColor!;
+    expect(warm).toBeCloseTo(V((6.25 + 50 / 24) * 20, 2.5));
+    expect(cold).toBeCloseTo(V((6.25 + 100 / 24) * 20, 2.5));
+    expect(size().chosenPct).toBe(cold);
+
+    // pásek za páskem: první úsek vede proud obou, bez údajů po barvách se počítá plný proud
+    const b = s.place('GEN-LED24-CCT');
+    s.run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a } }));
+    set(a, [15, 15]);
+    set(b, [15, 15]);
+    expect(size(b).chosenPct).toBeCloseTo(V((12.5 + 6.25) * 20 + (6.25 + 3.125) * 20, 2.5));
+    set(b);
+    expect(size(b).chosenPct).toBeCloseTo(V(2 * 12.5 * 20 + 2 * 6.25 * 20, 2.5));
+    expect(size(b).chosenByColor).toBeNull();
+  });
+
+  it('úbytek po barvách: ke zdroji před ovladačem teče celý proud oběma žilami', () => {
+    const s = setup();
+    const [psu, ctl, cct] = ['GEN-LED-ZDR24', 'GEN-LED-OVL5', 'GEN-LED24-CCT'].map(s.place);
+    s.run(connectDevice({ deviceId: ctl!, to: { kind: 'device', deviceId: psu! } }));
+    s.run(connectDevice({ deviceId: cct!, to: { kind: 'device', deviceId: ctl! } }));
+    s.run(
+      updateDevice({ id: cct!, led: { wattsPerM: null, lengthM: 5, colorWattsPerM: [15, 15] } }),
+    );
+    const size = ledSizing(
+      s.p,
+      item,
+      () => ({ lengthMm: 10_000, cableType: 'CYKY-O 3×2,5' }),
+      cct!,
+    )!;
+    const ampMetres = 2 * 6.25 * 10 + (6.25 + 3.125) * 10;
+    expect(size.chosenPct).toBeCloseTo(((ampMetres / 56 / 2.5) * 100) / 24);
+  });
+
+  it('zatížení kanálů: proud barvy i s pásky za ním proti nejvyššímu proudu kanálu', () => {
+    const s = setup();
+    const ak = s.pd('knxActuator', 'ledCv', 4);
+    const a = s.place('GEN-LED24-RGB');
+    const b = s.place('GEN-LED24-RGB');
+    const to = { kind: 'panelDevice' as const, panelDeviceId: ak, channel: 1, more: [2, 4] };
+    s.run(connectDevice({ deviceId: a, to }));
+    s.run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a } }));
+    const colorWattsPerM = [4.8, 4.8, 9.6];
+    s.run(updateDevice({ id: a, led: { wattsPerM: null, lengthM: 5, colorWattsPerM } }));
+    const loads = () => ledChannelLoads(s.p, item, ak);
+    expect(loads().map((l) => [l.channel, l.color, l.unknown])).toEqual([
+      [1, 0, 1],
+      [2, 1, 1],
+      [4, 2, 1],
+    ]);
+    s.run(updateDevice({ id: b, led: { wattsPerM: null, lengthM: 5, colorWattsPerM } }));
+    expect(loads().map((l) => [l.watts, l.amps])).toEqual([
+      [48, 2],
+      [48, 2],
+      [96, 4],
+    ]);
+    // bez zadaného proudu kanálu se nic nehlásí
+    expect(loads().some((l) => l.over)).toBe(false);
+    const codes = () =>
+      collectFindings(s.p, { itemOf: item, profile: loadBuiltinProfile('CZ-2026-12') }).filter(
+        (f) => f.code === 'ledChannelOver',
+      );
+    expect(codes()).toEqual([]);
+    s.run(updatePanelDevice({ id: ak, channelMaxA: 3 }));
+    expect(loads().map((l) => l.over)).toEqual([false, false, true]);
+    expect(codes()).toHaveLength(1);
+    expect(codes()[0]).toMatchObject({ params: { channel: 'RP/AK1.D', a: '4', maxA: '3' } });
+    s.run(updatePanelDevice({ id: ak, channelMaxA: 4 }));
+    expect(codes()).toEqual([]);
   });
 
   it('soupis: pásky v metrech, zdroj na kusy', () => {

@@ -22,8 +22,10 @@ import {
   removePanelDeviceCascade,
 } from '@ed/core';
 import type { Draft } from 'immer';
+import { railDevices } from './dc-fuse';
 import { placeAtSlot, previewPanelLayout } from './panel/commands';
-import { defaultModules, firstFreeSlot } from './panel/layout';
+import { firstFreeSlot, railWidth } from './panel/layout';
+import { copyPanelDeviceLabel } from './labels';
 import { isLedActuator, supplyKinds } from './panel/supply';
 
 /**
@@ -222,6 +224,13 @@ export interface PanelDeviceFields {
   /** Zdroj 12/24 V DC: výstupní napětí, V, a výkon, W. */
   dcVoltageV?: number | null;
   dcPowerW?: number | null;
+  /** Zdroj 12/24 V DC: paralelní provoz s ostatními takovými zdroji. */
+  parallel?: boolean;
+  /** LED aktor: nejvyšší proud kanálu, A. */
+  channelMaxA?: number | null;
+  /** LED aktor: nejvyšší celkový proud a pojistka v přívodu V+, A. */
+  inputMaxA?: number | null;
+  fuseA?: number | null;
   /** Šířka v modulech (TE); null = výchozí podle druhu a pólů. */
   modules?: number | null;
   description?: string | null;
@@ -258,6 +267,9 @@ export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields)
   nn(f.busCurrentMa, 'Odběr ze sběrnice');
   nn(f.dcVoltageV, 'Výstupní napětí');
   nn(f.dcPowerW, 'Výkon zdroje');
+  nn(f.channelMaxA, 'Nejvyšší proud kanálu');
+  nn(f.inputMaxA, 'Nejvyšší proud aktoru');
+  nn(f.fuseA, 'Pojistka');
   nn(f.modules, 'Šířka v modulech');
   nn(f.breakingKa, 'Vypínací schopnost');
   if (f.poles !== undefined && f.poles !== null && !(Number.isInteger(f.poles) && f.poles > 0))
@@ -306,7 +318,7 @@ export const addPanelDevice = defineCommand<
     origin?: Origin;
     /** Umístit rovnou na první volné místo lišty (bez přesunu ostatních přístrojů). */
     place?: boolean;
-    /** Umístit na dané místo lišty (přetažení); obsazené místo příkaz odmítne. */
+    /** Umístit na dané místo lišty (přetažení); sousední přístroje se rozestoupí. */
     slot?: { row: number; index: number };
   }
 >('panelDevice.add', (d, { panelId, kind, id: given, origin, place, slot, ...fields }, ctx) => {
@@ -342,7 +354,7 @@ export const addPanelDevice = defineCommand<
     review: null,
   };
   applyFields(d, d.panelDevices[id]!, fields);
-  if (slot) placeAtSlot(d, id, slot.row, slot.index);
+  if (slot) placeAtSlot(d, id, slot.row, slot.index, ctx);
   else if (place) placeOnFreeSlot(d, id);
 });
 
@@ -356,11 +368,10 @@ export function placeOnFreeSlot(d: Draft<Project>, id: Id) {
       : null;
   const rows = e.rows ?? preview?.rows ?? 1;
   const perRow = e.modulesPerRow ?? preview?.modulesPerRow ?? 12;
-  const width = (x: typeof pd) => Math.max(1, Math.ceil(defaultModules(x)));
-  const occupied = Object.values(d.panelDevices)
-    .filter((o) => o.id !== id && o.panelId === pd.panelId && o.slot)
-    .map((o) => ({ row: o.slot!.row, index: o.slot!.index, w: width(o) }));
-  const at = firstFreeSlot(occupied, rows, perRow, width(pd));
+  const occupied = railDevices(d as Project, pd.panelId)
+    .filter((o) => o.id !== id && o.slot)
+    .map((o) => ({ row: o.slot!.row, index: o.slot!.index, w: railWidth(o) }));
+  const at = firstFreeSlot(occupied, rows, perRow, railWidth(pd));
   pd.slot = at ? { ...at, manual: false } : null;
 }
 
@@ -397,9 +408,16 @@ export const replacePanelDevice = defineCommand<
     if (kind !== 'knxBinaryInput') pd.channels = null;
     pd.supplyId = null;
   }
+  if (kind !== 'knxActuator') {
+    delete pd.channelMaxA;
+    delete pd.inputMaxA;
+    delete pd.fuseA;
+    delete pd.fuseSlot;
+  }
   if (kind !== 'dcSupply') {
     delete pd.dcVoltageV;
     delete pd.dcPowerW;
+    delete pd.parallel;
   }
   if (kind !== 'rcd' && kind !== 'rcbo') {
     pd.residualMa = null;
@@ -411,6 +429,47 @@ export const replacePanelDevice = defineCommand<
     for (const o of Object.values(d.panelDevices)) if (o.rcdId === id) o.rcdId = null;
   for (const o of Object.values(d.panelDevices)) if (o.supplyId === id) dropStaleSupply(d, o);
 });
+
+/**
+ * Kopie přístroje se stejným nastavením (i chránič, napájení a fáze obvodu) na první volné místo
+ * lišty. Připojené prvky, popis, kabel vývodu a adresa na sběrnici patří původnímu přístroji.
+ */
+export const duplicatePanelDevice = defineCommand<{ id: Id; newId?: Id }>(
+  'panelDevice.duplicate',
+  (d, { id, newId }, ctx) => {
+    const source = panelDeviceOf(d, id);
+    const copyId = newId ?? ctx.ids.next();
+    if (d.panelDevices[copyId]) throw new CommandError(`Přístroj ${copyId} už existuje.`);
+    d.panelDevices[copyId] = {
+      ...source,
+      id: copyId,
+      origin: originFor(ctx),
+      locked: false,
+      label: copyPanelDeviceLabel(d as Project, source as PanelDevice),
+      phases: source.phases ? [...source.phases] : null,
+      slot: null,
+      description: null,
+      feederCable: null,
+      note: null,
+      confidence: null,
+      reason: null,
+      review: null,
+    };
+    delete d.panelDevices[copyId]!.fuseSlot;
+    if (source.slot) placeOnFreeSlot(d, copyId);
+    const circuit = Object.values(d.circuits).find((c) => c.panelDeviceId === id && c.phase);
+    if (circuit) {
+      const cid = ctx.ids.next();
+      d.circuits[cid] = {
+        ...circuit,
+        id: cid,
+        origin: originFor(ctx),
+        locked: false,
+        panelDeviceId: copyId,
+      };
+    }
+  },
+);
 
 export const removePanelDevice = defineCommand<{ id: Id }>('panelDevice.remove', (d, { id }) => {
   panelDeviceOf(d, id);

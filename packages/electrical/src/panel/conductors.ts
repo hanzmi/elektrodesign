@@ -3,7 +3,14 @@ import { pairedOutput } from '../connections';
 import { defaultModules } from './layout';
 import { isLedActuator, isMainsPsu } from './supply';
 import type { TreeNet, TreePin } from './tree';
-import { type PanelLink, type PanelWiring, type TerminalGroup, terminalBodies } from './wiring';
+import {
+  FUSE_IN,
+  FUSE_OUT,
+  type PanelLink,
+  type PanelWiring,
+  type TerminalGroup,
+  terminalBodies,
+} from './wiring';
 
 /**
  * Jednotlivé vodiče rozvaděče pro kreslení: odkud kam vedou, která je to žíla a kterých přístrojů
@@ -72,8 +79,7 @@ export function conductorPhases(
  */
 export function devicePoles(wiring: Pick<PanelWiring, 'phases'> | null, pd: PanelDevice): string[] {
   if (pd.kind === 'knxActuator') return ['L'];
-  if (pd.kind === 'knxPsu') return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N', 'PE'];
-  if (pd.kind === 'dcSupply') return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N'];
+  if (isMainsPsu(pd)) return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N', 'PE'];
   const n =
     pd.kind === 'rcd' ||
     pd.kind === 'rcbo' ||
@@ -148,19 +154,37 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
     const to = byId.get(l.to);
     const from = l.from ? byId.get(l.from) : null;
     if (!to || from === undefined || l.kind === 'busbar') continue;
-    if (l.kind === 'dc') {
-      if (from)
-        for (const pole of ['V+', 'GND'] as const)
+    if (l.kind === 'dc' || l.kind === 'dcParallel') {
+      if (!from) continue;
+      const fuse =
+        l.kind === 'dc' ? wiring.fuses.find((f) => f.panelDeviceId === to.id) : undefined;
+      for (const pole of ['V+', 'GND'] as const) {
+        const start = dev(from, false, dcShare(wiring, from, pole));
+        const end = dev(to, false, dcShare(wiring, to, pole));
+        const wire = (net: string, a: ConductorEnd, b: ConductorEnd) =>
           out.push({
             use: 'link',
-            net: `dc:${from.id}:${pole}`,
+            net,
             gutter: 'left',
-            from: dev(from, false, dcShare(wiring, from, pole)),
-            to: dev(to, false, dcShare(wiring, to, pole)),
+            from: a,
+            to: b,
             core: pole,
             ids: [l.from, l.to],
             link: l,
           });
+        const net = `dc:${from.id}:${pole}`;
+        if (pole === 'V+' && fuse) {
+          // jištěný přívod: zdroj → pojistková svorka → aktor
+          const key = terminalKey(fuse);
+          const rail = fuse.railId ? byId.get(fuse.railId) : undefined;
+          wire(net, start, rail ? dev(rail, false, 0.5) : { at: 'terminal', key, core: FUSE_IN });
+          wire(
+            `dcFuse:${to.id}`,
+            rail ? dev(rail, true, 0.5) : { at: 'terminal', key, core: FUSE_OUT },
+            end,
+          );
+        } else wire(net, start, end);
+      }
       continue;
     }
     for (const ph of phasesOf(l.to))

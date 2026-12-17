@@ -7,6 +7,7 @@ import {
 } from '@ed/core';
 import {
   type ProposalChange,
+  channelName,
   proposeWiring,
   setInstallMode,
   setRuleOverride,
@@ -54,10 +55,13 @@ export function ProposalPanel() {
   const targetText = (to: ConnectionTarget | ControlTarget) => {
     if (to.kind === 'device') return caption(to.deviceId);
     if (!proposal) return '?';
-    return terminalLabel(proposal.preview, {
+    const label = terminalLabel(proposal.preview, {
       panelDeviceId: to.panelDeviceId,
       channel: to.channel,
     });
+    // LED pásek zabírá kanál na každou barvu
+    const more = 'more' in to && to.more ? to.more.map(channelName) : [];
+    return [label, ...more].join('+');
   };
 
   const changeText = (c: ProposalChange): string => {
@@ -76,6 +80,11 @@ export function ProposalPanel() {
           kind: c.channelType
             ? t(`panelDevice.channelType.${c.channelType}`)
             : t(`panelDevice.kind.${c.pdKind}`),
+        });
+      case 'supply':
+        return t('proposal.change.supply', {
+          label: pdLabel(c.panelDeviceId),
+          supply: pdLabel(c.supplyId),
         });
       case 'removePanelDevice':
         return t('proposal.change.removePanelDevice', { label: c.label });

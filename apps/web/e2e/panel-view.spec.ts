@@ -50,6 +50,14 @@ test.describe('pohled Rozvaděč (M5a)', () => {
     await page.keyboard.press('Control+z');
     await expect(fa02).toHaveAttribute('data-index', '5');
 
+    // duplikát se vybere a dostane další označení i místo na liště
+    await page.getByTestId('panel-view-device').getByTestId('pd-duplicate').click();
+    await expect(page.getByTestId('panel-view-device')).toContainText('FA03');
+    await expect(page.locator('[data-testid="panel-front-device"][data-label="FA03"]')).toHaveCount(
+      1,
+    );
+    await page.keyboard.press('Control+z');
+
     // menší skříň než přístroje → nález s návrhem a jeho použití
     await page.getByTestId('enc-per-row').fill('4');
     await page.getByTestId('enc-per-row').press('Enter');
@@ -565,9 +573,13 @@ test('přístroj přetažený z horní lišty na DIN lištu', async ({ page }) =
   await expect(dev('FI01')).toHaveAttribute('data-index', '3');
   await expect(page.getByTestId('panel-view-device')).toContainText('FI01');
 
-  // obsazené místo přístroj nepřijme, volné ano; zpět ho jedním krokem odebere
-  await page.getByTestId('ribbon-panel-add-breaker').dragTo(dev('FI01'));
+  // na obsazeném místě soused uhne; zpět vrátí obojí jedním krokem
+  await page.getByTestId('ribbon-panel-add-breaker').dragTo(slot(3), { force: true });
+  await expect(dev('FA01')).toHaveAttribute('data-index', '3');
+  await expect(dev('FI01')).toHaveAttribute('data-index', '4');
+  await page.keyboard.press('Control+z');
   await expect(page.getByTestId('panel-front-device')).toHaveCount(1);
+  await expect(dev('FI01')).toHaveAttribute('data-index', '3');
   await page.getByTestId('ribbon-panel-add-breaker').dragTo(slot(8));
   await expect(dev('FA01')).toHaveAttribute('data-index', '8');
   await page.keyboard.press('Control+z');
@@ -637,4 +649,51 @@ test('žaluzie na univerzálním aktoru zabere dvojici výstupů', async ({ page
   await page.getByTestId('view-topology').click();
   await expect(page.locator('.pd-occ')).toHaveText('3/4');
   await expect(page.getByText('druhý směr žaluzie z výstupu A')).toBeVisible();
+});
+
+test('přístroj tažený mezi ostatní je rozestoupí už při tažení', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await selectMode(page);
+  await clickMm(page, 3200, 50);
+  for (let i = 0; i < 4; i++) await page.getByTestId('panel-add-breaker').click();
+  await page.getByTestId('panel-open-view').click();
+  await page.getByTestId('panel-layout').click();
+  const dev = (label: string) =>
+    page.locator(`[data-testid="panel-front-device"][data-label="${label}"]`);
+  const order = () =>
+    Promise.all(['FA01', 'FA02', 'FA03', 'FA04'].map((l) => dev(l).getAttribute('data-index')));
+  expect(await order()).toEqual(['0', '1', '2', '3']);
+  const a = (await dev('FA04').boundingBox())!;
+  const b = (await dev('FA02').boundingBox())!;
+  const y = a.y + a.height * 0.8;
+  await page.mouse.move(a.x + a.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, y, { steps: 6 });
+  // náhled: FA02 uhnul doprava ještě před puštěním
+  expect((await dev('FA02').boundingBox())!.x).toBeGreaterThan(b.x + b.width / 2);
+  if (process.env['SPREAD_SHOT']) await page.screenshot({ path: process.env['SPREAD_SHOT'] });
+  await page.mouse.up();
+  await expect.poll(order).toEqual(['0', '2', '3', '1']);
+  await page.keyboard.press('Control+z');
+  await expect.poll(order).toEqual(['0', '1', '2', '3']);
+
+  // hlavní vypínač bez zadaných pólů je připojený na všechny tři fáze přívodu
+  await page.getByTestId('ribbon-panel-add-mainSwitch').click();
+  await expect(
+    page.locator(
+      '[data-testid="panel-wire"][data-to="QM01"], [data-testid="panel-wire"][data-to="Q01"]',
+    ),
+  ).toHaveAttribute('data-phases', 'L1,L2,L3');
 });

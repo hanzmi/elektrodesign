@@ -1,6 +1,12 @@
 import type { CatalogItem } from '@ed/catalog';
 import { type Id, type Project, connectionOfDevice, defineCommand, CommandError } from '@ed/core';
-import { childrenIndex, isExtraLowVoltage, ledChannelCount, traceToPanel } from './connections';
+import {
+  childrenIndex,
+  isExtraLowVoltage,
+  ledChannelCount,
+  ledSpan,
+  traceToPanel,
+} from './connections';
 
 /**
  * LED pásky: příkon z délky a spotřeby na metr a průřez vodiče podle úbytku napětí na kabelu od
@@ -14,15 +20,33 @@ export const COPPER_CONDUCTIVITY = 56;
 /** Vyráběné průřezy měděných vodičů, mm². */
 export const WIRE_SECTIONS_MM2 = [0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10] as const;
 
-type ItemOf = (code: string) => CatalogItem | null;
+export type ItemOf = (code: string) => CatalogItem | null;
 
 const itemAt = (p: Project, itemOf: ItemOf, id: Id) => itemOf(p.devices[id]?.catalogCode ?? '');
+
+/**
+ * Spotřeba na metr po barvách v pořadí žil; null = u některé barvy chybí. Jednobarevný pásek má
+ * jedinou hodnotu. Rozdělení jen z celkové spotřeby neodhadujeme.
+ */
+export function ledColorWattsPerM(p: Project, itemOf: ItemOf, id: Id): number[] | null {
+  const led = p.devices[id]?.led;
+  const n = ledChannelCount(itemAt(p, itemOf, id));
+  const own = n === 1 ? [led?.wattsPerM ?? null] : (led?.colorWattsPerM ?? []);
+  return own.length === n && own.every((w) => w !== null) ? (own as number[]) : null;
+}
+
+/** Spotřeba celého pásku na metr: součet barev, jinak zadaná celková hodnota. */
+export function ledWattsPerM(p: Project, itemOf: ItemOf, id: Id): number | null {
+  const colors = ledColorWattsPerM(p, itemOf, id);
+  return colors ? colors.reduce((a, w) => a + w, 0) : (p.devices[id]?.led?.wattsPerM ?? null);
+}
 
 /** Příkon pásku, W; null = není to pásek nebo chybí délka či spotřeba na metr. */
 export function ledStripPowerW(p: Project, itemOf: ItemOf, id: Id): number | null {
   const led = p.devices[id]?.led;
-  if (itemAt(p, itemOf, id)?.led?.role !== 'strip' || !led?.wattsPerM || !led.lengthM) return null;
-  return led.wattsPerM * led.lengthM;
+  if (itemAt(p, itemOf, id)?.led?.role !== 'strip' || !led?.lengthM) return null;
+  const perM = ledWattsPerM(p, itemOf, id);
+  return perM ? perM * led.lengthM : null;
 }
 
 /**
@@ -64,6 +88,70 @@ export function ledLoad(
   };
   walk(id);
   return out;
+}
+
+export interface LedChannelLoad {
+  channel: number;
+  /** Pásek připojený na kanál a barva (pořadí žíly), kterou kanál napájí. */
+  deviceId: Id;
+  color: number;
+  colors: number;
+  /** Příkon barvy všech pásků na kanálu (i zapojených za sebou), W, a proud, A. */
+  watts: number;
+  amps: number;
+  /** Pásky bez spotřeby po barvách nebo bez délky (v součtu chybí). */
+  unknown: number;
+  /** Proud je nad nejvyšším proudem kanálu. */
+  over: boolean;
+}
+
+/** Zatížení kanálů LED aktoru pásky: proud každé barvy proti nejvyššímu proudu kanálu. */
+export function ledChannelLoads(
+  p: Project,
+  itemOf: ItemOf,
+  panelDeviceId: Id,
+  index = childrenIndex(p),
+): LedChannelLoad[] {
+  const max = p.panelDevices[panelDeviceId]?.channelMaxA ?? null;
+  const out = new Map<number, LedChannelLoad>();
+  for (const c of Object.values(p.connections)) {
+    if (c.to.kind !== 'panelDevice' || c.to.panelDeviceId !== panelDeviceId) continue;
+    const item = itemAt(p, itemOf, c.deviceId);
+    const voltageV = item?.led?.voltageV;
+    if (item?.led?.role !== 'strip' || !voltageV || !isExtraLowVoltage(item)) continue;
+    const colors = ledChannelCount(item);
+    const span = ledSpan(c.to, colors);
+    const seen = new Set<Id>();
+    const queue = [c.deviceId];
+    for (let id = queue.pop(); id; id = queue.pop()) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      queue.push(...(index.get(id) ?? []));
+      const perM = ledColorWattsPerM(p, itemOf, id);
+      const lengthM = p.devices[id]?.led?.lengthM;
+      span.forEach((channel, color) => {
+        const load = out.get(channel) ?? {
+          channel,
+          deviceId: c.deviceId,
+          color,
+          colors,
+          watts: 0,
+          amps: 0,
+          unknown: 0,
+          over: false,
+        };
+        out.set(channel, load);
+        const w = perM?.[color];
+        if (!w || !lengthM) load.unknown += 1;
+        else {
+          load.watts += w * lengthM;
+          load.amps += (w * lengthM) / voltageV;
+        }
+        load.over = max !== null && load.amps > max + 1e-6;
+      });
+    }
+  }
+  return [...out.values()].sort((a, b) => a.channel - b.channel);
 }
 
 /** Zdroj malého napětí: rozvaděč (zdroje na liště napájejí LED aktory v něm), nebo zdroj v místnosti. */
@@ -221,13 +309,18 @@ export interface LedSizing {
   recommendedMm2: number | null;
   /** Úbytek s kabely, které jsou na cestě zvolené; null = některý průřez není známý. */
   chosenPct: number | null;
+  /** Úbytek je počítaný po barvách (všechny svítí naplno, platí ta nejhorší). */
+  byColor: boolean;
+  /** Úbytek se zvolenými kabely pro každou barvu, %; null = nepočítá se po barvách. */
+  chosenByColor: number[] | null;
   gaps: LedSizingGap[];
 }
 
 /**
  * Průřez vodiče k LED pásku. Cesta vede od pásku přes předchozí pásky a ovladač ke zdroji nebo ke
- * kanálu aktoru v rozvaděči; úsekem teče proud všech pásků za ním. Počítá se s plným proudem
- * v obou směrech, u barevných pásků je to bezpečná strana (proud se dělí mezi barvy).
+ * kanálu aktoru v rozvaděči; úsekem teče proud všech pásků za ním. Společným plusem teče proud
+ * všech barev, zpětnou žílou jen proud její barvy; průřez určuje barva s největším úbytkem. Chybí-li
+ * některému pásku spotřeba po barvách, počítá se plný proud v obou směrech (bezpečná strana).
  */
 export function ledSizing(
   p: Project,
@@ -244,10 +337,29 @@ export function ledSizing(
     return load.unknown > 0 ? null : load.watts / voltageV;
   };
 
-  // součet proud × délka a proud × délka / průřez po úsecích až ke zdroji
+  const colors = ledChannelCount(item);
+  /** Proud barvy na pásku a na všech páscích za ním; null = některý nemá spotřebu po barvách. */
+  const colorCurrents = (from: Id): number[] | null => {
+    const sum: number[] = Array(colors).fill(0);
+    const visited = new Set<Id>();
+    const queue = [from];
+    for (let x = queue.pop(); x; x = queue.pop()) {
+      if (visited.has(x)) continue;
+      visited.add(x);
+      queue.push(...(index.get(x) ?? []));
+      const perM = ledColorWattsPerM(p, itemOf, x);
+      const lengthM = p.devices[x]?.led?.lengthM;
+      if (perM?.length !== colors || !lengthM) return null;
+      perM.forEach((w, i) => (sum[i]! += (w * lengthM) / voltageV));
+    }
+    return sum;
+  };
+
+  // po úsecích až ke zdroji: proud tam a zpět × délka, pro vodiče zpět po barvách i plným proudem
+  type Part = { metres: number; amps: number; back: number[] | null; section: number | null };
+  const parts: Part[] = [];
   let mm: number | null = 0;
-  let ampMetres: number | null = 0;
-  let chosen: number | null = 0;
+  let known = true;
   let reached = false;
   const seen = new Set<Id>();
   for (let cur: Id | null = id; cur && !seen.has(cur) && !reached;) {
@@ -259,9 +371,18 @@ export function ledSizing(
     const amps = currentOf(cur);
     const section = conductorSectionMm2(cable?.cableType ?? null);
     mm = mm === null || length === null ? null : mm + length;
-    const part: number | null = length === null || amps === null ? null : (amps * length) / 1000;
-    ampMetres = ampMetres === null || part === null ? null : ampMetres + part;
-    chosen = chosen === null || part === null || section === null ? null : chosen + part / section;
+    if (length === null || amps === null) known = false;
+    else
+      parts.push({
+        metres: length / 1000,
+        amps,
+        // ovladač má jen dvě žíly, zpět jimi teče celý proud
+        back:
+          itemAt(p, itemOf, cur)?.led?.role === 'strip'
+            ? colorCurrents(cur)
+            : Array(colors).fill(amps),
+        section,
+      });
     const next: Id | null = link.to.kind === 'device' ? link.to.deviceId : null;
     reached = next === null || itemAt(p, itemOf, next)?.led?.role === 'supply';
     cur = next;
@@ -269,12 +390,30 @@ export function ledSizing(
 
   const currentA = currentOf(id);
   const cableMm = reached ? mm : null;
-  const pct = (k: number) => ((2 * k) / COPPER_CONDUCTIVITY / voltageV) * 100;
+  const byColor = colors > 1 && parts.length > 0 && parts.every((x) => x.back !== null);
+  /** Úbytek každé barvy (bez údajů po barvách jediná hodnota), %. */
+  const dropsOf = (sectionOf: (x: Part) => number) =>
+    Array.from({ length: byColor ? colors : 1 }, (_, i) => {
+      const volts = parts.reduce(
+        (sum, x) =>
+          sum +
+          ((x.amps + (byColor ? x.back![i]! : x.amps)) * x.metres) /
+            COPPER_CONDUCTIVITY /
+            sectionOf(x),
+        0,
+      );
+      return (volts / voltageV) * 100;
+    });
   const limit = p.ledMaxDropPct ?? null;
   const drops =
-    cableMm === null || ampMetres === null
+    cableMm === null || !known
       ? []
-      : WIRE_SECTIONS_MM2.map((s) => ({ sectionMm2: s, dropPct: pct(ampMetres! / s) }));
+      : WIRE_SECTIONS_MM2.map((s) => ({
+          sectionMm2: s,
+          dropPct: Math.max(...dropsOf(() => s)),
+        }));
+  const chosen =
+    drops.length > 0 && parts.every((x) => x.section !== null) ? dropsOf((x) => x.section!) : null;
   return {
     voltageV,
     currentA,
@@ -282,7 +421,9 @@ export function ledSizing(
     drops,
     recommendedMm2:
       limit === null ? null : (drops.find((d) => d.dropPct <= limit)?.sectionMm2 ?? null),
-    chosenPct: drops.length > 0 && chosen !== null ? pct(chosen) : null,
+    chosenPct: chosen && Math.max(...chosen),
+    byColor,
+    chosenByColor: byColor ? chosen : null,
     gaps: [
       ...(drops.length === 0 && cableMm !== null ? (['power'] as const) : []),
       ...(currentA === null && cableMm === null ? (['power'] as const) : []),

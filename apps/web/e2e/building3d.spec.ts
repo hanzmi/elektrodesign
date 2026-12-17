@@ -39,3 +39,44 @@ test('3D náhled zobrazí podlaží a umožní skrýt stěnu', async ({ page }) 
   await dialog.getByText('Zavřít').click();
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 4');
 });
+
+test('3D náhled jde otevřít na celou obrazovku a Esc ho jen zmenší', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const canvas = dialog.locator('canvas');
+  await expect(canvas).toBeVisible();
+  const viewport = dialog.locator('.model-viewport');
+  const height = async () => (await viewport.boundingBox())!.height;
+  const before = await height();
+  const toggle = dialog.getByTestId('model3-full');
+  await toggle.click();
+  await expect(toggle).toHaveText('Zmenšit');
+  await expect.poll(height).toBeGreaterThan(before + 50);
+  const win = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
+  const box = (await dialog.boundingBox())!;
+  expect([Math.round(box.width), Math.round(box.height)]).toEqual(win);
+  if (process.env.SHOT3) await page.screenshot({ path: `${process.env.SHOT3}/full3d.png` });
+  await toggle.click();
+  await expect(toggle).toHaveText('Celá obrazovka');
+  await expect.poll(height).toBeLessThan(before + 5);
+  // bez celé obrazovky prohlížeče zůstane náhled přes okno a Esc ho zmenší
+  await page.evaluate(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error('zakázáno'));
+  });
+  await toggle.click();
+  await expect(toggle).toHaveText('Zmenšit');
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveText('Celá obrazovka');
+  await expect(dialog).toBeVisible();
+});

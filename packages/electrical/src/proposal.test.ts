@@ -13,7 +13,7 @@ import {
   createSeededIdGenerator,
   execute,
 } from '@ed/core';
-import { addRoom, createAssembly, placeDevice } from '@ed/geometry';
+import { addRoom, createAssembly, placeDevice, removeDevice, updateDevice } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import {
@@ -28,6 +28,7 @@ import { groupAddressCsv } from './knx-export';
 import { busLineReport, proposeWiring, segmentUnits } from './proposal';
 import { cableTable } from './routing/table';
 import {
+  circuitAt,
   setCircuitPhase,
   setGroupAddress,
   setGroupAddressScheme,
@@ -490,5 +491,124 @@ describe('slaboproud mimo elektro automatiku (v2 S1 A6)', () => {
     expect(findings.some((f) => f.entity.kind === 'device' && lv.includes(f.entity.id as Id))).toBe(
       false,
     );
+  });
+});
+
+describe('návrh zapojení – LED pásky 12/24 V', () => {
+  const to = (s: Setup, id: Id) =>
+    Object.values(s.p.connections).find((c) => c.deviceId === id)?.to ?? null;
+  const ofKind = (s: Setup, kind: string, channelType: string | null = null) =>
+    Object.values(s.p.panelDevices).filter(
+      (d) => d.kind === kind && (channelType === null || d.channelType === channelType),
+    );
+
+  it('KNX: barvy na kanály LED aktoru, zdroj podle napětí s jističem, opakování nic nemění', () => {
+    const s = build('knx');
+    const rgb = s.place('GEN-LED24-RGB', [1000, 1000]);
+    const cct = s.place('GEN-LED24-CCT', [1500, 1000]);
+    const w12 = s.place('GEN-LED12-1', [2000, 1000]);
+    s.run(updateDevice({ id: w12, led: { wattsPerM: 9.6, lengthM: 2 } }));
+    const r = s.apply();
+    const spans = [rgb, cct].map((id) => to(s, id) as { channel: number; more?: number[] });
+    const used = spans.flatMap((t) => [t.channel, ...(t.more ?? [])]);
+    expect(used).toHaveLength(5);
+    expect(new Set(used).size).toBe(5);
+    // každé napětí má svůj aktor a zdroj, zdroj svůj jistič
+    const a24 = (to(s, rgb) as { panelDeviceId: Id }).panelDeviceId;
+    const a12 = (to(s, w12) as { panelDeviceId: Id }).panelDeviceId;
+    expect((to(s, cct) as { panelDeviceId: Id }).panelDeviceId).toBe(a24);
+    expect(a12).not.toBe(a24);
+    const supplyOf = (id: Id) => s.p.panelDevices[s.p.panelDevices[id]!.supplyId!]!;
+    expect(supplyOf(a24)).toMatchObject({ kind: 'dcSupply', dcVoltageV: 24 });
+    expect(supplyOf(a12)).toMatchObject({ kind: 'dcSupply', dcVoltageV: 12 });
+    expect(supplyOf(supplyOf(a24).id).kind).toBe('breaker');
+    expect(supplyOf(supplyOf(a24).id).id).not.toBe(supplyOf(supplyOf(a12).id).id);
+    // výkon zdroje se nevymýšlí
+    expect(supplyOf(a24).dcPowerW ?? null).toBeNull();
+    expect(r.warnings).toContainEqual({
+      code: 'dcPowerUnknown',
+      params: { label: supplyOf(a12).label, watts: 20 },
+    });
+    expect(r.warnings).toContainEqual({
+      code: 'dcLoadUnknown',
+      params: { label: supplyOf(a24).label },
+    });
+    // i jistič zdroje má fázi
+    expect(circuitAt(s.p, supplyOf(supplyOf(a24).id).id, 1)?.phase).toMatch(/^L[123]$/);
+    expect(s.propose().changes).toEqual([]);
+  });
+
+  it('použije existující aktor a zdroj, pásek s více barvami než volných kanálů jde na nový', () => {
+    const s = build('knx');
+    const ids = { act: 'ACT' as Id, dc: 'DC' as Id };
+    s.run(
+      addPanelDevice({
+        id: ids.act,
+        panelId: s.panelId,
+        kind: 'knxActuator',
+        label: 'LED1',
+        channelType: 'ledCv',
+        channels: 5,
+      }),
+    );
+    s.run(
+      addPanelDevice({
+        id: ids.dc,
+        panelId: s.panelId,
+        kind: 'dcSupply',
+        label: 'Z1',
+        dcVoltageV: 24,
+      }),
+    );
+    const manual = s.place('GEN-LED24-CCT', [1500, 1000]);
+    const fixed = { kind: 'panelDevice' as const, panelDeviceId: ids.act, channel: 3, more: [2] };
+    s.run(connectDevice({ deviceId: manual, to: fixed }));
+    const one = s.place('GEN-LED24-CCT', [1000, 1000]);
+    const rgb = s.place('GEN-LED24-RGB', [2000, 1000]);
+    s.apply();
+    expect(to(s, manual)).toEqual(fixed);
+    const spots = [one, rgb].map((id) => to(s, id) as { panelDeviceId: Id; channel: number });
+    expect(spots.filter((t) => t.panelDeviceId === ids.act)).toEqual([
+      expect.objectContaining({ channel: expect.any(Number) }),
+    ]);
+    // jiný aktor než ruční dostane stejný počet kanálů i zdroj; zdroj 24 V se nepřidává
+    const other = spots.find((t) => t.panelDeviceId !== ids.act)!.panelDeviceId;
+    expect(s.p.panelDevices[other]).toMatchObject({ channels: 5, supplyId: ids.dc });
+    expect(ofKind(s, 'dcSupply')).toHaveLength(1);
+    expect(s.p.panelDevices[ids.dc]!.supplyId).toBeNull();
+    expect(s.propose().changes).toEqual([]);
+  });
+
+  it('klasika: pásek za zdroj nebo ovladač v místnosti, bez zdroje jen upozorní', () => {
+    const s = build();
+    const psu = s.place('GEN-LED-ZDR24', [1000, 1000]);
+    const ctl = s.place('GEN-LED-OVL5', [1200, 1000]);
+    const rgb = s.place('GEN-LED24-RGB', [1500, 1000]);
+    const w12 = s.place('GEN-LED12-1', [1600, 1000]);
+    const dig = s.place('GEN-LED24-DIG', [1700, 1000]);
+    const r = s.apply();
+    expect(to(s, ctl)).toEqual({ kind: 'device', deviceId: psu });
+    expect(to(s, rgb)).toEqual({ kind: 'device', deviceId: ctl });
+    expect(to(s, w12)).toBeNull();
+    expect(to(s, dig)).toBeNull();
+    expect(r.warnings).toContainEqual({ code: 'noLedSource', params: { count: 2 } });
+    expect(ofKind(s, 'knxActuator')).toHaveLength(0);
+    expect(s.propose().changes).toEqual([]);
+  });
+
+  it('odebraný pásek odebere i navržený aktor, zdroj a jeho jistič', () => {
+    const s = build('knx');
+    // vývod pro LED z fixture by navržený aktor držel dál
+    s.run(removeDevice({ id: s.k('LED1') }));
+    s.apply();
+    const before = Object.keys(s.p.panelDevices).length;
+    const strip = s.place('GEN-LED12-1', [1000, 1000]);
+    s.apply();
+    expect(ofKind(s, 'dcSupply')).toHaveLength(1);
+    s.run(removeDevice({ id: strip }));
+    s.apply();
+    expect(ofKind(s, 'dcSupply')).toHaveLength(0);
+    expect(Object.keys(s.p.panelDevices)).toHaveLength(before);
+    expect(s.propose().changes).toEqual([]);
   });
 });

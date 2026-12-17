@@ -1,3 +1,4 @@
+import { FUSE_TERMINAL, dcFuse, dcFuseIssues, ledActuatorAmps } from './dc-fuse';
 import { zoneConflicts } from '@ed/geometry';
 import type { CatalogItem } from '@ed/catalog';
 import type { Id, PanelDevice, Project } from '@ed/core';
@@ -11,12 +12,17 @@ import {
 import { labelTarget } from './circuit-labels';
 import { type CircuitRow, circuitTable } from './panel/circuits';
 import { previewPanelLayout } from './panel/commands';
+import { terminalLabel } from './connections';
+import { ledChannelLoads } from './led';
 import { directSupply, isLedActuator, isMainsPsu, supplyBreaker } from './panel/supply';
 
 /**
  * Kontroly projektu jako nálezy (M5c R8). Hodnoty z norem bere jen z profilu a z přepisů projektu;
  * chybí-li, pravidlo se přeskočí a vznikne nález „doplňte hodnotu“ (nic se nedosazuje).
  */
+
+/** Proud do textu nálezu, česky na dvě desetinná místa. */
+const amps = (a: number) => String(Math.round(a * 100) / 100).replace('.', ',');
 
 export interface FindingsOptions {
   itemOf: (code: string) => CatalogItem | null;
@@ -224,6 +230,45 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
           { label: pd.label },
           { kind: 'panelDevice', id: pd.id },
           'warning',
+        );
+    }
+
+    // LED aktor: proud barvy pásku proti nejvyššímu proudu kanálu
+    for (const pd of devices.filter(isLedActuator))
+      for (const l of ledChannelLoads(p, opts.itemOf, pd.id))
+        if (l.over)
+          add(
+            'PANEL.CONSISTENCY',
+            'ledChannelOver',
+            {
+              channel: terminalLabel(p, { panelDeviceId: pd.id, channel: l.channel }),
+              a: amps(l.amps),
+              maxA: amps(pd.channelMaxA!),
+            },
+            { kind: 'panelDevice', id: pd.id },
+            'error',
+          );
+
+    // zdroj 12/24 V silnější než LED aktor: přívod V+ potřebuje pojistku
+    for (const pd of devices) {
+      const f = dcFuse(p, pd);
+      if (!f) continue;
+      const load = ledActuatorAmps(p, opts.itemOf, pd.id);
+      for (const code of dcFuseIssues(f, load))
+        add(
+          'PANEL.CONSISTENCY',
+          code,
+          {
+            label: pd.label,
+            supply: f.supplyIds.map((x) => p.panelDevices[x]!.label).join(' + '),
+            supplyA: amps(f.supplyMaxA ?? 0),
+            maxA: amps(f.actuatorMaxA ?? 0),
+            fuseA: amps(f.fuseA ?? 0),
+            terminalA: amps(FUSE_TERMINAL.maxA),
+            a: amps(load),
+          },
+          { kind: 'panelDevice', id: pd.id },
+          code === 'dcFuseTerminal' ? 'warning' : 'error',
         );
     }
 

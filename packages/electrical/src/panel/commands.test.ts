@@ -67,6 +67,12 @@ function setup() {
       return p;
     },
     run,
+    lock: (id: Id) => {
+      p = {
+        ...p,
+        panelDevices: { ...p.panelDevices, [id]: { ...p.panelDevices[id]!, locked: true } },
+      };
+    },
     panel,
     device,
     user,
@@ -140,16 +146,42 @@ describe('rozvaděč M5a: skříň, rozložení, přesun', () => {
     expect(s.p.panelDevices[fa1]!.slot).toEqual({ row: 0, index: 4, manual: false });
   });
 
-  it('přesun odmítne překryv, výjezd z lišty a zamčený přístroj', () => {
+  it('přesun odmítne výjezd z lišty, plnou řadu a místo zamčeného přístroje', () => {
     const s = setup();
     const rp = s.panel('RP', 0);
     s.run(updateEnclosure({ panelId: rp, rows: 1, modulesPerRow: 12 }));
     const q = s.device(rp, 'mainSwitch', 'Q1', { poles: 3 });
     const fa = s.device(rp, 'breaker', 'FA01', { poles: 1 });
     s.run(layoutPanel({ panelId: rp }));
-    expect(() => s.run(movePanelDevice({ id: fa, row: 0, index: 1 }))).toThrow('Místo zabírá Q1');
     expect(() => s.run(movePanelDevice({ id: q, row: 0, index: 10 }))).toThrow('nevejde');
     expect(() => s.run(movePanelDevice({ id: fa, row: 1, index: 0 }))).toThrow('nevejde');
+    s.run(updateEnclosure({ panelId: rp, rows: 2, modulesPerRow: 4 }));
+    const fb = s.device(rp, 'breaker', 'FA02', { poles: 1, slot: { row: 1, index: 0 } });
+    expect(() => s.run(movePanelDevice({ id: fb, row: 0, index: 1 }))).toThrow('řada je plná');
+    s.lock(q);
+    expect(() => s.run(movePanelDevice({ id: fa, row: 0, index: 1 }))).toThrow('Místo zabírá Q1');
+  });
+
+  it('přesun mezi přístroje je rozestoupí a zpět jde jedním krokem', () => {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    s.run(updateEnclosure({ panelId: rp, rows: 2, modulesPerRow: 12 }));
+    const at = (label: string, row: number, index: number, poles = 1) =>
+      s.device(rp, 'breaker', label, { poles, slot: { row, index } });
+    const a = at('FA01', 0, 0);
+    const b = at('FA02', 0, 1);
+    const c = at('FA03', 0, 2);
+    const q = at('FA04', 1, 0, 3);
+    const row = () =>
+      [a, b, c, q].map(
+        (id) => `${s.p.panelDevices[id]!.slot!.row}:${s.p.panelDevices[id]!.slot!.index}`,
+      );
+    // třípólový z druhé řady za FA01: FA02 a FA03 uhnou doprava
+    s.run(movePanelDevice({ id: q, row: 0, index: 1 }));
+    expect(row()).toEqual(['0:0', '0:4', '0:5', '0:1']);
+    // v téže řadě: FA01 za FA04, mezera po něm se zaplní
+    s.run(movePanelDevice({ id: a, row: 0, index: 3 }));
+    expect(row()).toEqual(['0:3', '0:4', '0:5', '0:0']);
   });
 
   it('náhled rozložení hlásí nedostatek místa s návrhem větší skříně', () => {
@@ -220,16 +252,17 @@ describe('hierarchie rozvaděčů (M5 Q34)', () => {
 });
 
 describe('přidání přístroje rovnou na lištu (place)', () => {
-  it('přidání přetažením: na zadané místo, ručně; obsazené místo a konec lišty odmítne', () => {
+  it('přidání přetažením: na zadané místo, ručně; soused uhne, konec lišty odmítne', () => {
     const s = setup();
     const rp = s.panel('RP', 0);
     s.run(updateEnclosure({ panelId: rp, rows: 2, modulesPerRow: 12 }));
     const fi = s.device(rp, 'rcd', 'FI01', { slot: { row: 1, index: 3 } });
     expect(s.p.panelDevices[fi]!.slot).toEqual({ row: 1, index: 3, manual: true });
-    const before = Object.keys(s.p.panelDevices).length;
-    expect(() => s.device(rp, 'breaker', 'FA01', { slot: { row: 1, index: 5 } })).toThrow(/zabírá/);
+    // na obsazené místo se vloží a soused uhne
+    expect(() => s.device(rp, 'breaker', 'FA01', { slot: { row: 1, index: 5 } })).not.toThrow();
     expect(() => s.device(rp, 'rcd', 'FI02', { slot: { row: 0, index: 10 } })).toThrow(/nevejde/);
-    expect(Object.keys(s.p.panelDevices)).toHaveLength(before);
+    expect(Object.keys(s.p.panelDevices)).toHaveLength(2);
+    expect(s.p.panelDevices[fi]!.slot).toEqual({ row: 1, index: 6, manual: true });
   });
 
   it('první volné místo za ručně umístěným; bez skříně v náhledové velikosti; plno → nerozmístěný', () => {

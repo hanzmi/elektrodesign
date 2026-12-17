@@ -24,8 +24,27 @@ export const supplyKinds = (
 ): readonly PanelDeviceKind[] => (isLedActuator(pd) ? ['dcSupply'] : ['breaker', 'rcbo']);
 
 /**
- * Co přístroj napájí: LED aktor zvolený zdroj 12/24 V, bez volby jediný zdroj v rozvaděči (při
- * více zdrojích nehádáme); ostatní aktory a zdroje svůj jistič.
+ * Zdroje 12/24 V, které pracují paralelně s daným zdrojem (i on sám), podle označení: stejný
+ * rozvaděč a napětí a u všech zapnutý paralelní provoz. Bez něj jen zdroj sám.
+ */
+export function parallelSupplies(p: Project, pd: PanelDevice): PanelDevice[] {
+  if (pd.kind !== 'dcSupply' || !pd.parallel || !pd.dcVoltageV) return [pd];
+  return Object.values(p.panelDevices)
+    .filter(
+      (x) =>
+        x.kind === 'dcSupply' &&
+        x.parallel &&
+        x.panelId === pd.panelId &&
+        x.dcVoltageV === pd.dcVoltageV,
+    )
+    .sort(
+      (a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }) || (a.id < b.id ? -1 : 1),
+    );
+}
+
+/**
+ * Co přístroj napájí: LED aktor zvolený zdroj 12/24 V, bez volby jediný zdroj v rozvaděči, nebo
+ * zdroje, které všechny pracují paralelně (při více zdrojích nehádáme); ostatní aktory a zdroje svůj jistič.
  */
 export function directSupply(p: Project, pd: PanelDevice): PanelDevice | null {
   const chosen = pd.supplyId ? p.panelDevices[pd.supplyId] : undefined;
@@ -34,7 +53,8 @@ export function directSupply(p: Project, pd: PanelDevice): PanelDevice | null {
   const all = Object.values(p.panelDevices).filter(
     (x) => x.panelId === pd.panelId && x.kind === 'dcSupply',
   );
-  return all.length === 1 ? all[0]! : null;
+  const group = all[0] ? parallelSupplies(p, all[0]) : [];
+  return group.length === all.length ? (group[0] ?? null) : null;
 }
 
 /** Jistič, za kterým přístroj je: u LED aktoru jistič jeho zdroje. */

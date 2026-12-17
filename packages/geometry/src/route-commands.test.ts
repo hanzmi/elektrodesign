@@ -6,6 +6,7 @@ import {
   addFloor,
   createProject,
   createSeededIdGenerator,
+  execute,
 } from '@ed/core';
 import { describe, expect, it } from 'vitest';
 import { addWalls } from './commands';
@@ -149,7 +150,7 @@ describe('příkazy tras (M4 C1, C2)', () => {
       }),
       user,
     );
-    const [a, b] = nodes(h.state).sort((x, y) => x.x - y.x);
+    const [, b] = nodes(h.state).sort((x, y) => x.x - y.x);
     h.execute(moveRouteNode({ id: b!.id, x: 1000, y: 1500 }), user);
     expect(h.state.routeNodes[b!.id]!.y).toBe(1500);
     const e = edges(h.state)[0]!;
@@ -157,10 +158,65 @@ describe('příkazy tras (M4 C1, C2)', () => {
     expect(h.state.routeEdges[e.id]).toMatchObject({ laying: 'trunking', maxCables: 8 });
     h.execute(removeRouteNode({ id: b!.id }), user);
     expect(edges(h.state)).toHaveLength(0);
-    expect(h.state.routeNodes[a!.id]).toBeDefined();
+    // konce bez hran nezůstanou
+    expect(nodes(h.state)).toHaveLength(0);
     h.undo();
     h.execute(removeRouteEdge({ id: e.id }), user);
     expect(edges(h.state)).toHaveLength(1);
+    expect(nodes(h.state)).toHaveLength(2);
+  });
+
+  it('smazaná trasa nenechá koncové body, společný uzel s jinou trasou zůstane', () => {
+    const { h, floorId } = setup();
+    const path = (
+      points: { x: number; y: number }[] | [{ nodeId: Id }, { x: number; y: number }],
+    ) => h.execute(addRoutePath({ floorId, laying: 'tray', zMm: 2500, points }), user);
+    path([
+      { x: 0, y: 1000 },
+      { x: 1000, y: 1000 },
+    ]);
+    const first = edges(h.state)[0]!;
+    path([{ nodeId: first.b }, { x: 1000, y: 3000 }]);
+    const second = edges(h.state).find((e) => e.id !== first.id)!;
+    h.execute(removeRoute({ id: second.routeId }), user);
+    expect(
+      nodes(h.state)
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual([first.a, first.b].sort());
+    h.execute(removeRouteEdge({ id: first.id }), user);
+    expect(nodes(h.state)).toHaveLength(0);
+    h.undo();
+    expect(nodes(h.state)).toHaveLength(2);
+    h.execute(removeRoute({ id: first.routeId }), user);
+    expect(nodes(h.state)).toHaveLength(0);
+    // dvakrát totéž místo: žádná hrana ani uzel
+    path([
+      { x: 500, y: 500 },
+      { x: 500, y: 500 },
+    ]);
+    expect(nodes(h.state)).toHaveLength(0);
+  });
+
+  it('osamocené body ze starších projektů uklidí další smazání trasy', () => {
+    const { h, floorId } = setup();
+    h.execute(
+      addRoutePath({
+        floorId,
+        laying: 'tray',
+        zMm: 2500,
+        points: [
+          { x: 0, y: 1000 },
+          { x: 1000, y: 1000 },
+        ],
+      }),
+      user,
+    );
+    const e = edges(h.state)[0]!;
+    const old = { ...h.state.routeNodes[e.a]!, id: ids.next(), x: 5000 };
+    const project = { ...h.state, routeNodes: { ...h.state.routeNodes, [old.id]: old } };
+    const next = execute(project, removeRouteEdge({ id: e.id }), user).state;
+    expect(nodes(next)).toHaveLength(0);
   });
 
   it('automatika ruční trasu nezmění', () => {
@@ -264,7 +320,7 @@ describe('příkazy tras (M4 C1, C2)', () => {
     h.execute(removeRoute({ id: other.id }), user);
     expect(edges(h.state)).toHaveLength(0);
     expect(route()).toHaveLength(0);
-    expect(nodes(h.state)).toHaveLength(3);
+    expect(nodes(h.state)).toHaveLength(0);
   });
 });
 
