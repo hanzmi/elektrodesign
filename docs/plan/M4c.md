@@ -27,9 +27,9 @@ neukládá, `routeAll` napojí kabel na nejbližší koridor kolmo a nikdy skrz 
 
 ## Rozhodnutí
 
-- Rovinu vedení volí uživatel (`autoRoute.laying`: podlaha / strop). Vlastní přívod kabelu nebo
-  zásuvky (`cableEntry`) má přednost; panel nabídne jeho hromadné zrušení. Přívod rozvaděče platí
-  jen pro ostatní kabely. Rovinu kabelu určuje `routePlanes`.
+- Rovinu vedení určuje přívod nastavený u kabelu nebo prvku (`cableEntry`), návrh se na ni neptá a
+  nastavení nemění. Bez nastavení vede podlahou. Přívod rozvaděče platí jen pro ostatní kabely.
+  Rovinu kabelu počítá `routePlanes`.
 - Strop používá stejnou síť jako podlaha: mezi místnostmi interiérovými dveřmi, stěnou jen po
   nakreslené trase ve stropě.
 - Nezapojené zásuvky návrh nejdřív připojí: v místnosti se zásuvkovým obvodem k nejbližší zásuvce
@@ -43,8 +43,8 @@ neukládá, `routeAll` napojí kabel na nejbližší koridor kolmo a nikdy skrz 
 
 - Návrh vede kabely zásuvek 230 V, svítidel (i LED) a vypínačů (`isAutoRouted`). Nezapojené připojí
   `proposeWiring({ only })`: svítidlo za vypínač místnosti (i s ovládací vazbou), v KNX na aktor.
-- Kabel k prvku na stropě vede vždy stropem, i když je pro návrh zvolená podlaha; opak musí určit
-  přívod toho prvku nebo kabelu.
+- Kabel k prvku na stropě vede vždy stropem; opak musí určit přívod toho
+  prvku nebo kabelu.
 
 ## Omezení
 

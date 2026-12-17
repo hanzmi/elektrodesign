@@ -720,14 +720,12 @@ export type AutoRouteMode = (typeof AUTO_ROUTE_MODES)[number];
 export const SOCKET_TOPOLOGIES = ['keep', 'chain', 'star'] as const;
 export type SocketTopology = (typeof SOCKET_TOPOLOGIES)[number];
 
-/** Kudy návrh vede kabely: v podlaze, nebo ve stropě. */
+/** Roviny, kterými návrh vede kabely; rovinu určuje přívod prvku (`Device.cableEntry`). */
 export const AUTO_ROUTE_LAYINGS = ['floorConduit', 'ceilingConduit'] as const;
 export type AutoRouteLaying = (typeof AUTO_ROUTE_LAYINGS)[number];
 
 /** Nastavení automatického návrhu tras (preference uživatele, ne hodnoty z norem). */
 export interface AutoRouteSettings {
-  /** Platí pro prvky bez vlastní volby přívodu (`Device.cableEntry`). */
-  laying: AutoRouteLaying;
   /** Odstup trasy od líce hrubé stěny, mm. */
   wallOffsetMm: number;
   mode: AutoRouteMode;
@@ -738,7 +736,6 @@ export interface AutoRouteSettings {
   topology: SocketTopology;
 }
 export const DEFAULT_AUTO_ROUTE: AutoRouteSettings = {
-  laying: 'floorConduit',
   wallOffsetMm: 200,
   mode: 'balanced',
   sharedCorridors: true,

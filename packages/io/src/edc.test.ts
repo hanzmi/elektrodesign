@@ -312,6 +312,12 @@ it('migrace v23 → v24: dosavadní přístroje rozvaděče zůstanou', () => {
   expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
 });
 
+it('nastavení návrhu tras uložené i s rovinou vedení se načte bez ní', () => {
+  const { withFloor } = newProject();
+  const old = { ...withFloor, autoRoute: { ...DEFAULT_AUTO_ROUTE, laying: 'ceilingConduit' } };
+  expect(loadEdc(saveEdc(old, { savedAt })).project.autoRoute).toEqual(DEFAULT_AUTO_ROUTE);
+});
+
 it('nastavení návrhu tras, rezerva v % a obvody úseku přežijí uložení; starý projekt je nemá', () => {
   const { withFloor } = newProject();
   expect(loadEdc(saveEdc(withFloor, { savedAt })).project.autoRoute).toBeUndefined();

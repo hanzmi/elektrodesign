@@ -141,21 +141,18 @@ test.describe('automatický návrh kabelových tras', () => {
     await expect(page.getByTestId('cable-row')).toHaveCount(0);
   });
 
-  test('strop: volba a jedno tlačítko, vlastní přívod prvku jde sjednotit', async ({ page }) => {
+  test('vedení stropem se bere z nastavení prvku, panel se na něj neptá', async ({ page }) => {
     await setup(page, false);
     await clickMm(page, 600, 200);
-    await page.locator('.entry-field select').selectOption('floorConduit');
+    const entry = page.locator('.entry-field select').first();
+    await entry.selectOption('ceilingConduit');
     await openPanel(page);
-    await page.getByTestId('auto-route-laying').selectOption('ceilingConduit');
+    await expect(page.getByTestId('auto-route-laying')).toHaveCount(0);
     await page.getByTestId('auto-route-propose').click();
-    const own = page.getByTestId('auto-route-warnings').locator('[data-code=ownEntry]');
-    await expect(own).toBeVisible();
-    await page.getByTestId('auto-route-unify').click();
-    await expect(page.getByTestId('auto-route-summary')).toBeVisible();
-    await expect(own).toHaveCount(0);
-    if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-d.png` });
     await page.getByTestId('auto-route-apply').click();
-    await expect(page.getByTestId('auto-route-corridors')).toContainText('Koridory: 1');
+    await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
+    await page.getByTestId('auto-route-open').click();
+    await expect(entry).toHaveValue('ceilingConduit');
   });
 
   test('svítidlo a vypínač: jedno tlačítko je připojí a povede k nim kabel', async ({ page }) => {

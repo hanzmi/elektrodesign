@@ -18,7 +18,6 @@ import {
   type Project,
   REVIEW_STATES,
   ROUTE_LAYINGS,
-  AUTO_ROUTE_LAYINGS,
   AUTO_ROUTE_MODES,
   SOCKET_TOPOLOGIES,
   isId,
@@ -461,6 +460,21 @@ export const placementDefaultsSchema = z.strictObject({
   drywallBoxType: z.string().nullable(),
 });
 
+/** Krátce se ukládala i rovina vedení (`laying`); určuje ji prvek, při načtení se zahodí. */
+const autoRouteSchema = z.preprocess(
+  (v) =>
+    v && typeof v === 'object'
+      ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'laying'))
+      : v,
+  z.strictObject({
+    wallOffsetMm: z.number().positive(),
+    mode: z.enum(AUTO_ROUTE_MODES),
+    sharedCorridors: z.boolean(),
+    allowDoors: z.boolean(),
+    topology: z.enum(SOCKET_TOPOLOGIES),
+  }),
+);
+
 /** Schéma projektu ve verzi SCHEMA_VERSION. Při změně modelu přidej migraci v migrations.ts. */
 export const projectSchema = z
   .strictObject({
@@ -607,17 +621,7 @@ export const projectSchema = z
       panelMm: z.number().nonnegative().nullable(),
       pct: z.number().nonnegative().max(100).nullable().optional(),
     }),
-    autoRoute: z
-      .strictObject({
-        // starší soubory volbu nemají: návrh uměl jen podlahu
-        laying: z.enum(AUTO_ROUTE_LAYINGS).default('floorConduit'),
-        wallOffsetMm: z.number().positive(),
-        mode: z.enum(AUTO_ROUTE_MODES),
-        sharedCorridors: z.boolean(),
-        allowDoors: z.boolean(),
-        topology: z.enum(SOCKET_TOPOLOGIES),
-      })
-      .optional(),
+    autoRoute: autoRouteSchema.optional(),
     ledMaxDropPct: z.number().positive().lt(100).nullable().optional(),
     routingWeights: z.record(z.string(), z.number()),
     catalogItems: z.array(catalogItemSnapshotSchema),

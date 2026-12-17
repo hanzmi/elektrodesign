@@ -82,8 +82,6 @@ export type AutoRouteWarningCode =
   | 'floorBuildUpUnknown'
   /** Rozvaděč má přívod stropem, zásuvkové obvody k němu přesto vedou podlahou. */
   | 'panelCeilingEntry'
-  /** Prvky s vlastní volbou přívodu vedou jinudy, než je zvoleno pro návrh. */
-  | 'ownEntry'
   /** Kabely, o jejichž vedení rozhodl uživatel, návrh nemění. */
   | 'userCables'
   /** Ruční nebo zamčená připojení zásuvek návrh nepřepojuje. */
@@ -100,8 +98,6 @@ export interface AutoRoutePlan {
   commands: Command[];
   preview: Project;
   warnings: AutoRouteWarning[];
-  /** Prvky, jejichž vlastní přívod (podlahou / stropem) se liší od nastavení návrhu. */
-  ownEntry: Id[];
   /** Kolik nových úseků návrh přidá a kolik dřívějších automatických nahradí. */
   added: number;
   removed: number;
@@ -964,7 +960,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
 
   let base = project;
   const commands: Command[] = [...wired.commands];
-  const topology = topologyCommands(project, opts, set, netOf(set.laying), first.circuits);
+  const topology = topologyCommands(project, opts, set, netOf('floorConduit'), first.circuits);
   for (const c of topology.commands) {
     commands.push(c);
     base = execute(base, c, ctx).state;
@@ -979,7 +975,6 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   const jobs: Job[] = [];
   let userCables = 0;
   let ceilingPanel = false;
-  const ownEntry = new Set<Id>();
   const unreachable: { label: string; sameFloor: boolean; deviceId: Id }[] = [];
   for (const s of cableSpecs(base, opts.itemOf)) {
     const target = circuitOf.get(s.deviceId);
@@ -998,10 +993,6 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
       continue;
     }
     if (s.toPanel && b.entry === 'ceilingConduit' && laying !== b.entry) ceilingPanel = true;
-    const onCeiling = [a.id, b.id].some((id) => base.devices[id]?.mounting === 'ceiling');
-    if (laying !== set.laying && !onCeiling)
-      for (const end of [s.deviceId, s.toPanel ? null : s.toDeviceId])
-        if (end && frameFeed(base, end).entry === laying) ownEntry.add(frameFeed(base, end).id);
     const net = netOf(laying);
     const from = net.device.get(a.id);
     const to = net.device.get(b.id);
@@ -1011,7 +1002,6 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     }
     jobs.push({ laying, circuit, label, deviceId: s.deviceId, from, to, path: [] });
   }
-  if (ownEntry.size) warnings.push({ code: 'ownEntry', params: { count: ownEntry.size } });
   if (ceilingPanel) warnings.push({ code: 'panelCeilingEntry', params: {} });
   if (userCables) warnings.push({ code: 'userCables', params: { count: userCables } });
   // páteř dají nejdelší kabely, kratší se do ní stáhnou
@@ -1163,7 +1153,6 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     commands,
     preview,
     warnings,
-    ownEntry: [...ownEntry].sort(),
     added,
     removed: removeEdges.length,
     kept,

@@ -544,10 +544,9 @@ describe('svítidla a vypínače', () => {
     expect(s.propose().connected).toBe(0);
   });
 
-  it('ke světlu na stropě vede stropem i při volbě podlahou, vypínač podle volby', () => {
+  it('ke světlu na stropě vede stropem, k vypínači bez nastavení podlahou', () => {
     const s = lit();
     const plan = s.propose();
-    expect(plan.ownEntry).toEqual([]);
     expect(layings(plan.preview, s.id('L2'))).toEqual(['ceilingConduit']);
     expect(layings(plan.preview, s.id('S1'))).toEqual(['floorConduit']);
     // ani vypínač s vlastním přívodem podlahou světlo do podlahy nestáhne
@@ -566,13 +565,17 @@ describe('svítidla a vypínače', () => {
   });
 });
 
-describe('vedení stropem', () => {
-  it('jedna volba: koridor je ve stropě a do druhé místnosti jde interiérovými dveřmi', () => {
+describe('vedení podle nastavení prvku', () => {
+  const up = (s: ReturnType<typeof house>, ...keys: string[]) => {
+    for (const k of keys) s.run(updateDevice({ id: s.id(k), cableEntry: 'ceilingConduit' }));
+  };
+
+  it('prvky s vedením stropem mají koridor ve stropě, mezi místnostmi dveřmi', () => {
     const s = twoRooms();
     door(s);
     s.socket('Z1', [3000, 50], null);
     s.socket('Z2', [7000, 50], null);
-    s.set({ laying: 'ceilingConduit' });
+    up(s, 'Z1', 'Z2');
     const plan = s.propose();
     expect(codes(plan)).not.toContain('floorBuildUpUnknown');
     expect(codes(plan)).not.toContain('noPath');
@@ -586,30 +589,24 @@ describe('vedení stropem', () => {
     }
     for (const k of ['Z1', 'Z2']) expect(cable(plan.preview, s.id(k)).status).toBe('route');
     s.apply(plan);
-    const shape = circuitRoutes(s.p, opts).totals;
-    expect(shape).toEqual(circuitRoutes(plan.preview, opts).totals);
-    // změna volby nahradí stropní koridory podlahovými
-    s.set({ laying: 'floorConduit' });
-    expect(circuitRoutes(s.p, opts).totals).toEqual(shape);
-    const back = s.propose();
-    expect(back.removed).toBe(plan.added);
-    expect(segments(back.preview).every(({ e }) => e.laying === 'floorConduit')).toBe(true);
+    expect(circuitRoutes(s.p, opts).totals).toEqual(circuitRoutes(plan.preview, opts).totals);
   });
 
-  it('vlastní přívod prvku má přednost před volbou návrhu a návrh na něj upozorní', () => {
+  it('v jednom návrhu vede každý prvek svou rovinou a nastavení prvků se nezmění', () => {
     const s = room();
     for (const f of ['F1', 'F2']) s.breaker(f);
     s.socket('Z1', [5000, 50], 'F1');
     s.socket('Z2', [5000, 2950], 'F2');
-    s.run(updateDevice({ id: s.id('Z1'), cableEntry: 'floorConduit' }));
-    s.set({ laying: 'ceilingConduit' });
+    up(s, 'Z2');
     const plan = s.propose();
-    expect(plan.ownEntry).toEqual([s.id('Z1')]);
-    expect(codes(plan)).toContain('ownEntry');
-    const layings = (k: string) =>
-      cable(plan.preview, s.id(k)).edgeIds.map((id) => plan.preview.routeEdges[id]!.laying);
-    expect(new Set(layings('Z1'))).toEqual(new Set(['floorConduit']));
-    expect(new Set(layings('Z2'))).toEqual(new Set(['ceilingConduit']));
+    const layings = (k: string) => [
+      ...new Set(
+        cable(plan.preview, s.id(k)).edgeIds.map((id) => plan.preview.routeEdges[id]!.laying),
+      ),
+    ];
+    expect(layings('Z1')).toEqual(['floorConduit']);
+    expect(layings('Z2')).toEqual(['ceilingConduit']);
+    expect(plan.preview.devices).toEqual(s.p.devices);
   });
 });
 

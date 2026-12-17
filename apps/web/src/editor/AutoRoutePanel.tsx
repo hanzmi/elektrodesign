@@ -1,7 +1,5 @@
 import {
-  AUTO_ROUTE_LAYINGS,
   AUTO_ROUTE_MODES,
-  type AutoRouteLaying,
   type AutoRouteMode,
   type Id,
   SOCKET_TOPOLOGIES,
@@ -14,7 +12,6 @@ import {
   setAutoRoute,
   setCableReserves,
 } from '@ed/electrical';
-import { updateDevice } from '@ed/geometry';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { autoCtx, ids, useProjectStore } from '../store';
@@ -76,17 +73,7 @@ export function AutoRoutePanel() {
         </button>
       </header>
       <p className="hint">{t('autoRoute.intro')}</p>
-      <SelectField
-        label={t('autoRoute.laying.title')}
-        value={set.laying}
-        testId="auto-route-laying"
-        options={AUTO_ROUTE_LAYINGS.map((m) => [m, t(`autoRoute.laying.${m}`)])}
-        onChange={(v) => dispatch(setAutoRoute({ laying: v as AutoRouteLaying }))}
-      />
-      <p className="hint">{t('autoRoute.laying.hint')}</p>
-      {set.laying === 'ceilingConduit' && (
-        <p className="hint">{t('autoRoute.laying.ceilingHint')}</p>
-      )}
+      <p className="hint">{t('autoRoute.layingHint')}</p>
       {!plan && (
         <button
           className="primary"
@@ -178,19 +165,6 @@ export function AutoRoutePanel() {
                 </li>
               ))}
             </ul>
-          )}
-          {plan.ownEntry.length > 0 && (
-            <button
-              data-testid="auto-route-unify"
-              onClick={() =>
-                batch(
-                  plan.ownEntry.map((id) => updateDevice({ id, cableEntry: null })),
-                  t('autoRoute.unify'),
-                )
-              }
-            >
-              {t('autoRoute.unify')}
-            </button>
           )}
           <div className="buttons">
             <button

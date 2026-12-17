@@ -1,4 +1,4 @@
-import { DEFAULT_AUTO_ROUTE, canAutomationModify, conduitZ, effectiveRouteNodes } from '@ed/core';
+import { canAutomationModify, conduitZ, effectiveRouteNodes } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
@@ -761,7 +761,7 @@ export function separationEdges(p: Project, cables: readonly RoutedCable[]): Set
 }
 /**
  * Roviny (podlaha, strop), kudy smí návrh vést kabel, podle přednosti: volba u kabelu, prvek na
- * stropě (kabel k němu podlahou nedojde), volba u prvku, u prvku na druhém konci, jinak nastavení návrhu a po něm druhá rovina.
+ * stropě (kabel k němu podlahou nedojde), volba u prvku, u prvku na druhém konci, jinak podlaha.
  */
 export function routePlanes(
   p: Project,
@@ -778,10 +778,7 @@ export function routePlanes(
     (top ? (top.entry ?? ('ceilingConduit' as const)) : null) ??
     a.entry ??
     (s.toPanel ? null : b.entry);
-  if (own) return [own];
-  return (p.autoRoute ?? DEFAULT_AUTO_ROUTE).laying === 'ceilingConduit'
-    ? ['ceilingConduit', 'floorConduit']
-    : ['floorConduit', 'ceilingConduit'];
+  return own ? [own] : ['floorConduit', 'ceilingConduit'];
 }
 
 function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {

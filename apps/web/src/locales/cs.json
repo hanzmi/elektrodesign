@@ -2196,7 +2196,7 @@
   "autoRoute": {
     "open": "Navrhnout trasy",
     "title": "Kabelové trasy",
-    "intro": "Umísti prvky, vyber vedení podlahou nebo stropem a klikni na tlačítko. Návrh připojí nezapojené zásuvky, svítidla a vypínače, doplní chybějící přístroje do rozvaděče a povede kabely co nejméně společnými koridory.",
+    "intro": "Návrh připojí nezapojené zásuvky, svítidla a vypínače, doplní chybějící přístroje do rozvaděče a povede kabely co nejméně společnými koridory.",
     "settings": "Nastavení",
     "wallOffset": "Vzdálenost od hrubé stěny (mm)",
     "wallOffsetHint": "Vlastní preference, ne hodnota z normy.",
@@ -2251,8 +2251,7 @@
       "noPanelForFloor": "Podlaží {{floor}} nenapájí žádný rozvaděč.",
       "noRoom": "Nově připojené prvky mimo místnost: {{count}}. Do obvodů se dělí jen podle podlaží, pro rozdělení po místnostech doplň místnosti.",
       "maxOutletsMissing": "Největší počet vývodů na obvod ({{kind}}) není zadaný, nové obvody ho neomezují. Zadáš ho v Navrhnout zapojení.",
-      "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Kabely vedené podlahou k němu návrh přivede podlahou.",
-      "ownEntry": "Prvky s vlastním nastavením přívodu vedou jinudy, než je zvoleno: {{count}}."
+      "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Kabely vedené podlahou k němu návrh přivede podlahou."
     },
     "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
     "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (záložka Kabely), délka je bez nich.",
@@ -2260,13 +2259,6 @@
     "connected": "Nově připojené prvky: {{count}}.",
     "addedDevices": "Do rozvaděče přibude: {{list}}.",
     "corridors": "Koridory: {{count}}, celkem {{length}} m",
-    "laying": {
-      "title": "Vedení kabelů",
-      "floorConduit": "podlahou",
-      "ceilingConduit": "stropem",
-      "ceilingHint": "Mezi místnostmi vede interiérovými dveřmi, stěnou jen po nakreslené trase ve stropě. Sestup pod nadpraží dveří délka kabelu nezahrnuje, počítej s ním v rezervě.",
-      "hint": "Ke svítidlům na stropě vede vždy stropem. Tlačítka a čidla na sběrnici KNX návrh neřeší."
-    },
-    "unify": "Zrušit vlastní přívod a vést vše podle volby"
+    "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Mezi místnostmi vede dveřmi; sestup pod nadpraží délka kabelu nezahrnuje. Sběrnici KNX návrh neřeší."
   }
 }
