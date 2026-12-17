@@ -363,3 +363,67 @@ export const removeRoute = defineCommand<{ id: Id }>('route.remove', (d, p, ctx)
   removeRouteCascade(d, p.id);
   cleanUp(d, ctx);
 });
+
+/** Zámek úseku trasy: automatický návrh zamčený úsek nemění ani nemaže. Mění jen uživatel. */
+export const setRouteEdgeLocked = defineCommand<{ id: Id; locked: boolean }>(
+  'route.setEdgeLocked',
+  (d, p, ctx) => {
+    if (ctx.actor !== 'user') throw new CommandError('Zámek trasy mění jen uživatel.');
+    edgeOf(d, p.id).locked = p.locked;
+  },
+);
+
+export interface ApplyRouteNetPayload {
+  /** Dřívější automatické úseky, které návrh nahrazuje. */
+  removeEdges: Id[];
+  nodes: { id: Id; floorId: Id; x: number; y: number; zMm: number }[];
+  routes: { id: Id }[];
+  edges: {
+    id: Id;
+    routeId: Id;
+    a: Id;
+    b: Id;
+    laying: Exclude<RouteLaying, 'riser'>;
+    circuits: string[];
+  }[];
+}
+
+/**
+ * Použije navrženou síť podlahových tras jedním krokem. Ruční a zamčené úseky ani uzly se
+ * nemění (hlídá i `execute`), nové úseky na ně jen navazují.
+ */
+export const applyRouteNet = defineCommand<ApplyRouteNetPayload>('route.applyNet', (d, p) => {
+  const auto = { origin: 'auto' as const, locked: false };
+  for (const id of p.removeEdges) {
+    const e = edgeOf(d, id);
+    if (e.origin !== 'auto' || e.locked)
+      throw new CommandError('Návrh tras nesmí měnit ruční nebo zamčený úsek.');
+    removeRouteEdgeCascade(d, id);
+  }
+  for (const n of p.nodes) {
+    if (!d.floors[n.floorId]) throw new CommandError(`Podlaží ${n.floorId} neexistuje.`);
+    if (d.routeNodes[n.id]) throw new CommandError(`Uzel trasy ${n.id} už existuje.`);
+    d.routeNodes[n.id] = { ...n, ...auto };
+  }
+  for (const r of p.routes)
+    d.routes[r.id] = {
+      id: r.id,
+      ...auto,
+      label: nextRouteLabel(d as Project, 'T'),
+      // podlahová síť silnoproudu: slaboproud do ní automatika nepouští
+      discipline: 'electrical',
+      lvSeparation: null,
+    };
+  for (const e of p.edges) {
+    const a = nodeOf(d, e.a);
+    const b = nodeOf(d, e.b);
+    if (!d.routes[e.routeId]) throw new CommandError(`Trasa ${e.routeId} neexistuje.`);
+    if (d.routeEdges[e.id]) throw new CommandError(`Úsek trasy ${e.id} už existuje.`);
+    d.routeEdges[e.id] = {
+      ...e,
+      ...auto,
+      wallId: wallAlong(d as Project, a.floorId, a, b),
+      maxCables: null,
+    };
+  }
+});

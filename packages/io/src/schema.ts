@@ -18,6 +18,8 @@ import {
   type Project,
   REVIEW_STATES,
   ROUTE_LAYINGS,
+  AUTO_ROUTE_MODES,
+  SOCKET_TOPOLOGIES,
   isId,
 } from '@ed/core';
 import { z } from 'zod';
@@ -392,6 +394,7 @@ export const routeEdgeSchema = z.strictObject({
   laying: z.enum(ROUTE_LAYINGS),
   wallId: id.nullable(),
   maxCables: z.number().int().positive().nullable(),
+  circuits: z.array(z.string().min(1)).optional(),
 });
 
 const pathPoint = z.strictObject({ floorId: id, x: z.number(), y: z.number(), zMm: z.number() });
@@ -601,7 +604,17 @@ export const projectSchema = z
     cableReserves: z.strictObject({
       boxMm: z.number().nonnegative().nullable(),
       panelMm: z.number().nonnegative().nullable(),
+      pct: z.number().nonnegative().max(100).nullable().optional(),
     }),
+    autoRoute: z
+      .strictObject({
+        wallOffsetMm: z.number().positive(),
+        mode: z.enum(AUTO_ROUTE_MODES),
+        sharedCorridors: z.boolean(),
+        allowDoors: z.boolean(),
+        topology: z.enum(SOCKET_TOPOLOGIES),
+      })
+      .optional(),
     ledMaxDropPct: z.number().positive().lt(100).nullable().optional(),
     routingWeights: z.record(z.string(), z.number()),
     catalogItems: z.array(catalogItemSnapshotSchema),
