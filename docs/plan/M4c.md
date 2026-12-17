@@ -6,6 +6,13 @@
 - Připojení prvků (`connections`) jako elektrická topologie, oddělená od geometrie tras.
 - Zakázané oblasti, skladba podlahy (`conduitLayers`), `origin` / `locked` a kontrola automatiky.
 
+## Co je trasa
+
+Trasa je **koridor**, kterým vede libovolný počet kabelů, ne vedení jednoho obvodu. Návrh proto
+hledá co nejméně koridorů: kabel má levnější cestu tam, kde už vede jiný (`reuse` v režimu), nejdelší
+kabely tvoří páteř. Koridor se dělí jen v ohybu a při rozvětvení. Kolmá odbočka k prvku se jako trasa
+neukládá, `routeAll` napojí kabel na nejbližší koridor kolmo a nikdy skrz stěnu.
+
 ## Jak návrh funguje
 
 1. `corridorNet` (`@ed/geometry`): čáry v odstupu od líce stěn, osy dveří, kolmé odbočky k prvkům.
@@ -14,8 +21,8 @@
    křížení, prostupy, vedení mimo odstup od stěny, společný koridor. Váhy režimů jsou heuristika.
 3. Nakreslené podlahové trasy a stoupačky jsou povolené koridory. Trasa nakreslená skrz stěnu je
    povolený prostup.
-4. Výsledek zapíše `route.applyNet` (jeden krok zpět). Úsek nese `circuits` = obvody, pro které byl
-   navržen, aby `routeAll` vedl kabely stejně jako náhled. Po ruční úpravě úseku omezení neplatí.
+4. Výsledek zapíše `route.applyNet` (jeden krok zpět). Úsek nese `circuits` = obvody, které jím
+   smí vést (společný koridor všechny navržené), aby `routeAll` vedl kabely stejně jako náhled. Po ruční úpravě úseku omezení neplatí.
 5. `circuitRoutes`: délky tras a kabelu po obvodech, přívody, rezerva, prostupy, křížení.
 
 ## Rozhodnutí

@@ -2196,15 +2196,15 @@
   "autoRoute": {
     "open": "Navrhnout trasy",
     "title": "Kabelové trasy",
-    "intro": "Navrhne trasy zásuvkových obvodů 230 V v podlaze: rovnoběžně se stěnami, k zásuvkám kolmo, stěnou jen tam, kde je nakreslená trasa. Nezapojené zásuvky nejdřív připojí k rozvaděči a doplní chybějící jističe.",
+    "intro": "Navrhne co nejméně společných koridorů v podlaze, rovnoběžně se stěnami, a vede v nich kabely všech zásuvkových obvodů 230 V. K zásuvkám kabely odbočují kolmo, stěnou jen tam, kde je nakreslená trasa. Nezapojené zásuvky nejdřív připojí k rozvaděči a doplní chybějící jističe.",
     "settings": "Nastavení",
     "wallOffset": "Vzdálenost od hrubé stěny (mm)",
     "wallOffsetHint": "Vlastní preference, ne hodnota z normy.",
     "mode": {
       "title": "Optimalizace",
-      "shortest": "nejkratší trasa",
+      "shortest": "kratší kabely",
       "minCrossings": "minimum křížení",
-      "balanced": "vyvážený režim"
+      "balanced": "málo koridorů (vyvážený)"
     },
     "topology": {
       "title": "Propojení zásuvek v obvodu",
@@ -2212,12 +2212,12 @@
       "chain": "průběžně, nejkratší pořadí",
       "star": "každá z rozvaděče"
     },
-    "shared": "Povolit společné koridory obvodů",
+    "shared": "Vést obvody společnými koridory",
     "doors": "Povolit průchod dveřmi",
     "reserve": "Rezerva délky kabelu (%)",
     "lockedHint": "Ruční a zamčené úseky, posunuté uzly a ruční připojení návrh nikdy nemění. Rezerva v % platí pro všechny kabely projektu.",
     "propose": "Automaticky navrhnout kabelové trasy",
-    "summary": "Nové úseky {{added}} · nahrazené {{removed}} · ponechané {{kept}}",
+    "summary": "nové rovné úseky {{added}} · nahrazené {{removed}} · ponechané {{kept}}",
     "rewired": "přepojené zásuvky {{count}}",
     "undoLabel": "Návrh kabelových tras",
     "discard": "Zahodit",
@@ -2225,8 +2225,8 @@
     "materialPlan": "Trasy a materiál podle návrhu",
     "col": {
       "circuit": "Obvod",
-      "route": "Trasa",
-      "routeHint": "Geometrická délka trasy v půdorysu; společný úsek obvodu se počítá jednou.",
+      "route": "Vedení",
+      "routeHint": "Délka vedení obvodu v půdorysu včetně odboček k zásuvkám; souběžné kabely obvodu se počítají jednou.",
       "cable": "Kabel",
       "cableHint": "Potřebný kabel včetně svislých úseků k zásuvkám a rozvaděči a rezerv."
     },
@@ -2257,6 +2257,7 @@
     "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (záložka Kabely), délka je bez nich.",
     "noSockets": "V projektu zatím není žádná zásuvka 230 V.",
     "connected": "Nově připojené zásuvky: {{count}}.",
-    "addedDevices": "Do rozvaděče přibude: {{list}}."
+    "addedDevices": "Do rozvaděče přibude: {{list}}.",
+    "corridors": "Koridory: {{count}}, celkem {{length}} m"
   }
 }

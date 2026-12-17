@@ -3,11 +3,12 @@ import type { CircuitRoutes } from '@ed/electrical';
 import { Circle, Group, Label, Line, Tag, Text } from 'react-konva';
 
 const CROSSING = '#d92d20';
+const CORRIDOR = 'rgba(102,112,133,0.28)';
 
 /**
- * Trasy zásuvkových obvodů v otevřeném panelu Kabelové trasy: každý obvod vlastní barvou (ve
- * společném koridoru pruhy vedle sebe), délky úseků a místa křížení. Jen kreslí; uzly se táhnou
- * ve vrstvě tras pod ní.
+ * Trasy v otevřeném panelu Kabelové trasy: koridor je jeden šedý pás s délkou, v něm (a v kolmých
+ * odbočkách k prvkům) vedou tenké kabely obvodů, každý svou barvou. Jen kreslí; uzly se táhnou ve
+ * vrstvě tras pod ní.
  */
 export function AutoRouteLayer(props: {
   routes: CircuitRoutes;
@@ -23,21 +24,34 @@ export function AutoRouteLayer(props: {
   const off = new Set(
     routes.circuits.filter((c) => props.hidden.includes(c.circuit.key)).map((c) => c.label),
   );
-  const w = Math.max(px(3), 20);
+  const w = Math.max(px(2), 14);
+  const gap = w * 1.5;
   const size = Math.max(px(11), 70);
-  const segments = routes.segments
-    .filter((s) => s.floorId === floorId)
-    .map((s) => ({ ...s, circuits: s.circuits.filter((c) => !off.has(c)) }))
-    .filter((s) => s.circuits.length > 0);
+  const visible = <T extends { floorId: Id; circuits: string[] }>(list: readonly T[]): T[] =>
+    list
+      .filter((s) => s.floorId === floorId)
+      .map((s) => ({ ...s, circuits: s.circuits.filter((c) => !off.has(c)) }))
+      .filter((s) => s.circuits.length > 0);
+  const segments = visible(routes.segments);
+  const corridors = visible(routes.corridors);
   return (
     <Group listening={false}>
+      {corridors.map((s) => (
+        <Line
+          key={s.edgeId}
+          points={[s.a.x, s.a.y, s.b.x, s.b.y]}
+          stroke={CORRIDOR}
+          strokeWidth={Math.max(px(10), 80, (s.circuits.length + 1) * gap)}
+          lineCap="round"
+        />
+      ))}
       {segments.flatMap((s) => {
         const n = { x: -(s.b.y - s.a.y) / s.lenMm, y: (s.b.x - s.a.x) / s.lenMm };
         return s.circuits.map((c, i) => {
-          const d = (i - (s.circuits.length - 1) / 2) * w * 1.3;
+          const d = (i - (s.circuits.length - 1) / 2) * gap;
           return (
             <Line
-              key={`${s.edgeId}-${c}`}
+              key={`${s.a.x}|${s.a.y}|${s.b.x}|${s.b.y}|${c}`}
               points={[s.a.x + n.x * d, s.a.y + n.y * d, s.b.x + n.x * d, s.b.y + n.y * d]}
               stroke={colors.get(c) ?? '#667085'}
               strokeWidth={w}
@@ -47,7 +61,7 @@ export function AutoRouteLayer(props: {
           );
         });
       })}
-      {segments
+      {corridors
         // krátké úseky popisek nesou až po přiblížení
         .filter((s) => s.lenMm > size * 4)
         .map((s) => (

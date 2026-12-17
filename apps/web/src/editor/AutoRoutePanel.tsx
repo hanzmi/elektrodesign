@@ -138,6 +138,11 @@ export function AutoRoutePanel() {
       {plan && (
         <>
           <p className="proposal-summary" data-testid="auto-route-summary">
+            {t('autoRoute.corridors', {
+              count: routes.totals.corridors,
+              length: metres(routes.totals.corridorMm),
+            })}
+            {' · '}
             {t('autoRoute.summary', { added: plan.added, removed: plan.removed, kept: plan.kept })}
             {plan.rewired > 0 && ` · ${t('autoRoute.rewired', { count: plan.rewired })}`}
           </p>
@@ -245,6 +250,12 @@ export function AutoRoutePanel() {
             </ul>
           </details>
           <ul className="auto-route-types" data-testid="auto-route-types">
+            <li data-testid="auto-route-corridors">
+              {t('autoRoute.corridors', {
+                count: routes.totals.corridors,
+                length: metres(routes.totals.corridorMm),
+              })}
+            </li>
             {routes.totals.byType.map((x) => (
               <li key={x.cableType ?? ''}>
                 {x.cableType ?? t('cables.unknownType')}: <strong>{metres(x.lengthMm)} m</strong>

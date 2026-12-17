@@ -178,6 +178,9 @@ describe('automatický návrh kabelových tras', () => {
     expect(r.segments.map((x) => Math.round(x.lenMm)).sort((a, b) => a - b)).toEqual([
       200, 200, 4000,
     ]);
+    // trasa je jen koridor, kolmé odbočky k prvkům se neukládají
+    expect(r.corridors.map((x) => Math.round(x.lenMm))).toEqual([4000]);
+    expect(plan.added).toBe(1);
     const long = r.segments.find((x) => x.lenMm > 1000)!;
     expect([long.a.y, long.b.y]).toEqual([250, 250]);
     // síť je jen pro silnoproud a patří automatice
@@ -349,7 +352,7 @@ describe('automatický návrh kabelových tras', () => {
     expect(codes(plan)).not.toContain('userCables');
     const c = cable(plan.preview, s.id('Z1'));
     expect(c.status).toBe('route');
-    expect(c.edgeIds).toHaveLength(3);
+    expect(c.edgeIds).toHaveLength(1);
     s.apply(plan);
     for (const n of Object.values(s.p.routeNodes).filter((x) => x.y === 250))
       s.run(moveRouteNode({ id: n.id, x: n.x, y: 400 }));
@@ -494,6 +497,119 @@ describe('nezapojené zásuvky', () => {
     expect(plan.connected).toBe(2);
     const c = Object.values(s.p.connections)[0]!;
     expect(plan.preview.connections[c.id]).toEqual(c);
+  });
+});
+
+describe('koridory', () => {
+  it('zásuvky všech obvodů na jedné stěně mají jediný koridor', () => {
+    const s = room();
+    for (let i = 1; i <= 4; i++) {
+      s.breaker(`F${i}`);
+      s.socket(`Z${i}`, [2000 + i * 1000, 50], `F${i}`);
+      s.socket(`Y${i}`, [2400 + i * 1000, 50], `Z${i}`);
+    }
+    const plan = s.propose();
+    expect(plan.added).toBe(1);
+    const r = circuitRoutes(plan.preview, opts);
+    expect(r.corridors[0]!.circuits).toHaveLength(4);
+    expect(r.circuits.every((c) => c.missing === 0)).toBe(true);
+    expect(r.totals.corridorMm).toBeCloseTo(5400, 0);
+  });
+
+  it('protější stěny v chodbě sdílí koridor, nevede podél obou', () => {
+    const s = house([
+      {
+        points: [
+          [0, 0],
+          [8000, 0],
+          [8000, 1200],
+          [0, 1200],
+        ],
+        closed: true,
+      },
+    ]);
+    for (const f of ['F1', 'F2']) s.breaker(f);
+    s.socket('Z1', [6000, 50], 'F1');
+    s.socket('Z2', [5000, 1150], 'F2');
+    const plan = s.propose();
+    expect(plan.added).toBe(1);
+    for (const k of ['Z1', 'Z2']) expect(cable(plan.preview, s.id(k)).status).toBe('route');
+  });
+
+  it('úzkou chodbou vede rovně osou dveří a stropní trasa uživatele návrh neodkloní', () => {
+    const s = house(
+      [
+        {
+          points: [
+            [0, 0],
+            [9000, 0],
+            [9000, 1200],
+            [0, 1200],
+          ],
+          closed: true,
+        },
+        {
+          points: [
+            [2000, 0],
+            [2000, 1200],
+          ],
+        },
+        {
+          points: [
+            [7000, 0],
+            [7000, 1200],
+          ],
+        },
+      ],
+      [50, 600],
+    );
+    for (const x of [2000, 7000])
+      s.run(
+        addOpening({
+          wallId: Object.values(s.p.walls).find(
+            (w) => s.p.wallNodes[w.startNode]!.x === x && s.p.wallNodes[w.endNode]!.x === x,
+          )!.id,
+          kind: 'door',
+          offsetMm: 600,
+          widthMm: 700,
+          heightMm: 2000,
+          sillMm: 0,
+        }),
+      );
+    s.breaker('F1');
+    s.socket('Z1', [8950, 600], 'F1');
+    s.socket('Z2', [4000, 50], 'F1');
+    s.run(
+      addRoutePath({
+        floorId: s.floorId,
+        laying: 'tray',
+        zMm: 2600,
+        points: [
+          { x: 200, y: 300 },
+          { x: 8800, y: 300 },
+        ],
+      }),
+    );
+    const plan = s.propose();
+    expect(plan.added).toBe(1);
+    const r = circuitRoutes(plan.preview, opts);
+    expect(r.totals.corridors).toBe(1);
+    expect(r.circuits[0]!.missing).toBe(0);
+    const tray = Object.keys(s.p.routeEdges)[0] as Id;
+    expect(cable(plan.preview, s.id('Z2')).edgeIds).not.toContain(tray);
+  });
+
+  it('zásuvka uprostřed zamčeného koridoru nezaloží druhý vedle něj', () => {
+    const s = room();
+    s.breaker('F1');
+    s.socket('Z1', [5000, 50], 'F1');
+    s.apply(s.propose());
+    const id = Object.keys(s.p.routeEdges)[0] as Id;
+    s.run(setRouteEdgeLocked({ id, locked: true }));
+    s.socket('Z2', [3000, 50], 'F1');
+    const plan = s.propose();
+    expect(plan.added).toBe(0);
+    expect(cable(plan.preview, s.id('Z2')).edgeIds).toEqual([id]);
   });
 });
 

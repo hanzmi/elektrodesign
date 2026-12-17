@@ -23,13 +23,18 @@ export interface CircuitRoute {
   missing: number;
 }
 
+/** Rovný kus vedení (i odbočka k prvku), kudy vede stejná skupina obvodů. */
 export interface RouteSegment {
-  edgeId: Id;
   floorId: Id;
   a: Vec2;
   b: Vec2;
   lenMm: number;
   circuits: string[];
+}
+
+/** Koridor = úsek trasy, kterým vedou kabely zásuvkových obvodů. */
+export interface RouteCorridor extends RouteSegment {
+  edgeId: Id;
 }
 
 export interface RouteCrossing extends Vec2 {
@@ -40,8 +45,13 @@ export interface RouteCrossing extends Vec2 {
 export interface CircuitRoutes {
   circuits: CircuitRoute[];
   segments: RouteSegment[];
+  corridors: RouteCorridor[];
   crossings: RouteCrossing[];
   totals: {
+    /** Počet koridorů: lomená čára mezi konci a rozvětvením je jeden. */
+    corridors: number;
+    /** Délka koridorů bez odboček k prvkům. */
+    corridorMm: number;
     routeMm: number;
     cableMm: number;
     penetrations: number;
@@ -154,7 +164,6 @@ export function circuitRoutes(
       const i = edge(id);
       if (!i) continue;
       onEdge.set(id, (onEdge.get(id) ?? new Set<string>()).add(circuit.label));
-      row.routeMm += i.lenMm;
       row.penetrations += i.walls;
     }
     for (const x of own) {
@@ -175,8 +184,11 @@ export function circuitRoutes(
     }
     return row;
   });
-  const segments = [...onEdge.entries()]
-    .map(([edgeId, set]): RouteSegment => {
+  const segments = segmentsOf(circuits);
+  for (const c of circuits)
+    c.routeMm = segments.reduce((n, s) => n + (s.circuits.includes(c.label) ? s.lenMm : 0), 0);
+  const corridors = [...onEdge.entries()]
+    .map(([edgeId, set]): RouteCorridor => {
       const { a, b, floorId, lenMm } = info.get(edgeId)!;
       return { edgeId, floorId, a, b, lenMm, circuits: [...set] };
     })
@@ -185,16 +197,111 @@ export function circuitRoutes(
   return {
     circuits,
     segments,
+    corridors,
     crossings: crossingsOf(p, circuits, cables),
     totals: {
+      corridors: chains(
+        p,
+        corridors.map((c) => c.edgeId),
+      ),
+      corridorMm: corridors.reduce((n, s) => n + s.lenMm, 0),
       routeMm: segments.reduce((n, s) => n + s.lenMm, 0),
       cableMm: circuits.reduce((n, r) => n + r.cableMm, 0),
-      penetrations: segments.reduce((n, s) => n + info.get(s.edgeId)!.walls, 0),
+      penetrations: corridors.reduce((n, s) => n + info.get(s.edgeId)!.walls, 0),
       byType: [...types.values()].sort((a, b) =>
         (a.cableType ?? '~').localeCompare(b.cableType ?? '~', 'cs', { numeric: true }),
       ),
     },
   };
+}
+
+/** Počet lomených čar, na které se úseky rozpadnou v rozvětveních. */
+function chains(p: Project, edges: readonly Id[]): number {
+  const degree = new Map<Id, number>();
+  for (const id of edges)
+    for (const n of [p.routeEdges[id]!.a, p.routeEdges[id]!.b])
+      degree.set(n, (degree.get(n) ?? 0) + 1);
+  // každý ohyb spojí dva úseky do jednoho koridoru (uzavřený okruh je jeden)
+  return Math.max(
+    edges.length - [...degree.values()].filter((d) => d === 2).length,
+    edges.length ? 1 : 0,
+  );
+}
+
+/**
+ * Vodorovné vedení obvodů bez dvojího počítání: souběžné kabely na jedné přímce se sloučí a rozdělí
+ * jen tam, kde se mění skupina obvodů. Kabely vedené uživatelem volně mimo trasy sem nepatří.
+ */
+function segmentsOf(circuits: readonly CircuitRoute[]): RouteSegment[] {
+  interface Line {
+    floorId: Id;
+    o: Vec2;
+    u: Vec2;
+    z: number;
+    parts: { from: number; to: number; label: string }[];
+  }
+  const lines: Line[] = [];
+  for (const c of circuits)
+    for (const x of c.cables) {
+      const routed = x.status === 'route' || x.status === 'frozen';
+      // dva body = propojka uvnitř rámečku
+      if (!routed || (!x.edgeIds.length && x.points.length < 3)) continue;
+      for (const r of runsOf(x.points, c.label)) {
+        const len = distance(r.a, r.b);
+        const u = { x: (r.b.x - r.a.x) / len, y: (r.b.y - r.a.y) / len };
+        const off = (l: Line, v: Vec2) => Math.abs((v.x - l.o.x) * l.u.y - (v.y - l.o.y) * l.u.x);
+        let l = lines.find(
+          (k) =>
+            k.floorId === r.floorId &&
+            Math.abs(k.z - r.z) < 1 &&
+            off(k, r.a) < 1 &&
+            off(k, r.b) < 1,
+        );
+        if (!l) lines.push((l = { floorId: r.floorId, o: r.a, u, z: r.z, parts: [] }));
+        const { o, u: w } = l;
+        const at = (v: Vec2) => (v.x - o.x) * w.x + (v.y - o.y) * w.y;
+        const [s, t] = [at(r.a), at(r.b)];
+        l.parts.push({ from: Math.min(s, t), to: Math.max(s, t), label: c.label });
+      }
+    }
+  const order = circuits.map((c) => c.label);
+  const out: RouteSegment[] = [];
+  for (const l of lines) {
+    const stops = [...new Set(l.parts.flatMap((x) => [x.from, x.to]))].sort((a, b) => a - b);
+    const point = (t: number) => ({ x: l.o.x + l.u.x * t, y: l.o.y + l.u.y * t });
+    let last: (RouteSegment & { to: number }) | null = null;
+    for (let i = 0; i + 1 < stops.length; i++) {
+      const from = stops[i]!;
+      const to = stops[i + 1]!;
+      if (to - from < 0.5) continue;
+      const mid = (from + to) / 2;
+      const on = new Set(l.parts.filter((x) => x.from < mid && x.to > mid).map((x) => x.label));
+      if (!on.size) continue;
+      const labels = order.filter((x) => on.has(x));
+      if (last && from - last.to < 1 && last.circuits.join() === labels.join()) {
+        last.b = point(to);
+        last.lenMm += to - last.to;
+        last.to = to;
+        continue;
+      }
+      last = {
+        floorId: l.floorId,
+        a: point(from),
+        b: point(to),
+        lenMm: to - from,
+        circuits: labels,
+        to,
+      };
+      out.push(last);
+    }
+  }
+  return out.map(({ floorId, a, b, lenMm, circuits: list }) => ({
+    floorId,
+    a,
+    b,
+    lenMm,
+    circuits: list,
+  }));
 }
 
 /** Křížení zásuvkových obvodů mezi sebou a s ostatními kabely v téže rovině. */

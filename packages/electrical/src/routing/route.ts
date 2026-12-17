@@ -434,10 +434,27 @@ function attaches(g: Graph, end: End, circuit: string | null): Attach[] {
     ...c,
     stubCost: c.stubCost + crossings(walls, end, c.q, null) * g.weights.wallCrossingMm,
   }));
-  // návrh končí svislicí přímo u prvku; vodorovné zkratky (i skrz stěnu) do něj nepatří
-  const foot =
-    circuit === null ? [] : best.filter((c) => c.edge.circuits && distance(c.q, end) < 1);
-  return (foot.length ? foot : best).sort(byCost).slice(0, ATTACH_CANDIDATES);
+  if (circuit !== null) {
+    // kabel návrhu odbočuje z nejbližšího koridoru kolmo a nikdy skrz stěnu
+    const square = pre
+      .filter((c) => {
+        // návrh vede podlahou; trasa nad ní může být v půdorysu blíž, ale je jinde
+        if (c.edge.laying !== 'floorConduit') return false;
+        const d = distance(c.q, end);
+        if (d < 1) return true;
+        const a = g.nodes.get(c.edge.a)!;
+        const b = g.nodes.get(c.edge.b)!;
+        const len = distance(a, b);
+        if (len < 1) return true;
+        const cos =
+          Math.abs((c.q.x - end.x) * (b.x - a.x) + (c.q.y - end.y) * (b.y - a.y)) / (d * len);
+        return (cos < 0.02 || cos > 0.9998) && crossings(walls, end, c.q, null) === 0;
+      })
+      .sort((x, y) => distance(x.q, end) - distance(y.q, end) || byCost(x, y));
+    const foot = square.filter((c) => distance(c.q, square[0]!.q) < 1);
+    if (foot.length) return foot;
+  }
+  return best.sort(byCost).slice(0, ATTACH_CANDIDATES);
 }
 
 interface PathResult {

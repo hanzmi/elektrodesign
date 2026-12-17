@@ -50,6 +50,8 @@ export interface CorridorNet {
 /** Vůle kabelu u ostění dveří, mm (geometrická tolerance, ne hodnota z normy). */
 const JAMB_MM = 50;
 const TOL = 20;
+/** Osa dveří o tolik dál od stěny než pás je pořád koridor (úzká chodba), ne volná místnost. */
+const NARROW_MM = 500;
 
 interface Span {
   from: number;
@@ -376,7 +378,7 @@ export function corridorNet(
           ? 'spur'
           : doorway || (x.t < 0 && y.t > 0 && l.kind === 'door')
             ? 'door'
-            : l.kind === 'door' || g > opts.wallOffsetMm + TOL
+            : g > opts.wallOffsetMm + (l.kind === 'offset' ? TOL : NARROW_MM)
               ? 'open'
               : g < opts.wallOffsetMm - TOL
                 ? 'close'

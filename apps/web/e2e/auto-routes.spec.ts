@@ -53,7 +53,7 @@ test.describe('automatický návrh kabelových tras', () => {
 
     // náhled do modelu nezapisuje
     await page.getByTestId('auto-route-propose').click();
-    await expect(page.getByTestId('auto-route-summary')).toContainText('Nové úseky');
+    await expect(page.getByTestId('auto-route-summary')).toContainText('Koridory: 1');
     await expect(
       page.getByTestId('auto-route-warnings').locator('[data-code=floorBuildUpUnknown]'),
     ).toBeVisible();
