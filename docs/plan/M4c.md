@@ -46,6 +46,8 @@ neukládá, `routeAll` napojí kabel na nejbližší koridor kolmo a nikdy skrz 
   prvku nebo kabelu.
 - Ručně nakreslený kabel návrh nemění, jen ho ohlásí (`drawnCables`); do koridorů ho vrátí uživatel
   tlačítkem v panelu. Tvar kabelu zaniká s připojením, ke kterému patřil (`dropCableShape`).
+- Do rozvaděče smí kabel vstoupit i zezadu skrz stěnu, na které visí, když je to kratší a za
+  stěnou je místnost. Je to jediný prostup, který návrh sám udělá; vypíše se mezi prostupy.
 
 ## Omezení
 

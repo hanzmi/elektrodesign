@@ -200,6 +200,38 @@ describe('síť podlahových koridorů', () => {
     expect(own[0]).toMatchObject({ place: 'spur', lenMm: 200 });
   });
 
+  it('zezadu jde přijít jen k místu, které to dovolí, a jen když je za stěnou místnost', () => {
+    const s = plan();
+    s.walls(
+      [
+        [0, 0],
+        [8000, 0],
+        [8000, 3000],
+        [0, 3000],
+      ],
+      true,
+    );
+    s.walls([
+      [4000, 0],
+      [4000, 3000],
+    ]);
+    const wallAt = (x: number) =>
+      Object.values(s.p.walls).find(
+        (w) => s.p.wallNodes[w.startNode]!.x === x && s.p.wallNodes[w.endNode]!.x === x,
+      )!.id;
+    const back = (x: number, wallId: Id, fromBehind: boolean) =>
+      corridorNet(
+        s.p,
+        s.floorId,
+        [{ key: 'R', at: { x, y: 1500 }, facing: { x: -1, y: 0 }, wallId, fromBehind }],
+        OPTS,
+      ).links.filter((l) => l.behind);
+    expect(back(3950, wallAt(4000), true).map((l) => Math.round(l.lenMm))).toEqual([300]);
+    expect(back(3950, wallAt(4000), false)).toEqual([]);
+    // obvodová stěna
+    expect(back(7950, wallAt(8000), true)).toEqual([]);
+  });
+
   it('zakázaná oblast úseky vyřadí; oblast jen pro zásuvky kabelům nevadí', () => {
     const s = twoRooms();
     const zone = {

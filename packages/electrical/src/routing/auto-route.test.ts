@@ -136,16 +136,19 @@ const RECT: Pt[] = [
 ];
 const room = () => house([{ points: RECT, closed: true }]);
 /** Dvě místnosti s příčkou na x = 4000. */
-const twoRooms = () =>
-  house([
-    { points: RECT, closed: true },
-    {
-      points: [
-        [4000, 0],
-        [4000, 3000],
-      ],
-    },
-  ]);
+const twoRooms = (panelAt?: Pt) =>
+  house(
+    [
+      { points: RECT, closed: true },
+      {
+        points: [
+          [4000, 0],
+          [4000, 3000],
+        ],
+      },
+    ],
+    panelAt,
+  );
 const partition = (p: Project) =>
   Object.values(p.walls).find(
     (w) => p.wallNodes[w.startNode]!.x === 4000 && p.wallNodes[w.endNode]!.x === 4000,
@@ -567,6 +570,51 @@ describe('svítidla a vypínače', () => {
     const plan = s.propose();
     expect(plan.added).toBe(1);
     expect(circuitRoutes(plan.preview, opts).circuits.every((c) => !c.missing)).toBe(true);
+  });
+});
+
+describe('vstup do rozvaděče zadní stranou', () => {
+  /** Rozvaděč na příčce v levé místnosti, zásuvka vpravo hned za ním. */
+  const behind = () => {
+    const s = twoRooms([3950, 2500]);
+    door(s);
+    for (const f of ['F1', 'F2']) s.breaker(f);
+    s.socket('Z1', [4500, 2950], 'F1');
+    return s;
+  };
+
+  it('je-li to kratší, kabel projde stěnou přímo za rozvaděčem', () => {
+    const s = behind();
+    const plan = s.propose();
+    expect(cable(plan.preview, s.id('Z1')).status).toBe('route');
+    const r = circuitRoutes(plan.preview, opts);
+    expect(r.totals.penetrations).toBe(1);
+    // dveřmi by to bylo přes dva metry
+    expect(r.circuits[0]!.routeMm).toBeLessThan(1200);
+    s.apply(plan);
+    expect(circuitRoutes(s.p, opts).totals).toEqual(r.totals);
+  });
+
+  it('kabel z místnosti před rozvaděčem vede dál zepředu, i ve stejném obvodu', () => {
+    for (const to of ['F1', 'F2']) {
+      const s = behind();
+      s.socket('Z2', [1000, 2950], to);
+      const plan = s.propose();
+      const front = cable(plan.preview, s.id('Z2'));
+      const count = floorWallCrossings(s.p, s.floorId);
+      expect(front.status).toBe('route');
+      expect(front.points.slice(1).map((b, i) => count(front.points[i]!, b))).not.toContain(1);
+      expect(cable(plan.preview, s.id('Z1')).status).toBe('route');
+      expect(circuitRoutes(plan.preview, opts).totals.penetrations).toBe(1);
+    }
+  });
+
+  it('když je cesta dveřmi kratší, stěnou nevede', () => {
+    const s = twoRooms([3950, 1000]);
+    door(s);
+    s.breaker('F1');
+    s.socket('Z1', [3000, 50], 'F1');
+    expect(circuitRoutes(s.propose().preview, opts).totals.penetrations).toBe(0);
   });
 });
 

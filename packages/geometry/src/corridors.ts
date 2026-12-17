@@ -9,7 +9,7 @@ import { type Vec2, add, cross, distance, dot, normalize, perpLeft, scale, sub }
 /**
  * Síť možných podlahových koridorů podlaží: čáry rovnoběžné se stěnami v zadaném odstupu od líce,
  * osy dveřních průchodů a kolmé odbočky k prvkům. Čára nikdy neprochází tělesem stěny (jen
- * dveřmi, jsou-li povolené) ani zakázanou oblastí. Čistá a deterministická funkce modelu.
+ * dveřmi, jsou-li povolené, a zezadu do rozvaděče) ani zakázanou oblastí. Čistá a deterministická funkce modelu.
  */
 
 export interface CorridorOptions {
@@ -28,6 +28,8 @@ export interface CorridorTerminal {
   facing: Vec2 | null;
   /** Stěna, na které prvek je. */
   wallId: Id | null;
+  /** Kabel smí přijít i zezadu skrz stěnu, na které prvek je (rozvaděč). */
+  fromBehind?: boolean;
 }
 
 export interface CorridorLink {
@@ -38,6 +40,8 @@ export interface CorridorLink {
   lenMm: number;
   /** `offset` = v zadaném odstupu, `open` = dál od stěn, `close` = blíž ke stěně, `spur` = odbočka. */
   place: 'offset' | 'open' | 'close' | 'spur' | 'door';
+  /** Odbočka skrz stěnu na zadní stranu prvku (`CorridorTerminal.fromBehind`). */
+  behind?: true;
 }
 
 export interface CorridorNet {
@@ -64,6 +68,7 @@ interface CLine {
   kind: 'offset' | 'spur' | 'door';
   /** Odbočka začíná v místě prvku a dosud nedojela k první čáře. */
   spurTo: number;
+  behind?: boolean;
 }
 
 const PASSAGES: ReadonlySet<Opening['kind']> = new Set([
@@ -179,7 +184,7 @@ function solidsOf(walls: readonly WallAxis[], passages: Map<Id, Opening[]>): Sol
 
 /**
  * Počítadlo prostupů podlaží: kolikrát úsek v rovině podlahy prochází stěnou mimo dveře (jde jen
- * o ručně nakreslené trasy, návrh sám stěnou nevede).
+ * o ručně nakreslené trasy a vstup zezadu do rozvaděče)
  */
 export function floorWallCrossings(p: Project, floorId: Id): (a: Vec2, b: Vec2) => number {
   const solids = solidsOf(floorWalls(p, floorId), floorPassages(p, floorId));
@@ -261,7 +266,7 @@ export function corridorNet(
   const own = new Map<string, number[]>();
   for (const t of terminals) {
     const ids: number[] = [];
-    const ray = (u: Vec2, host: Id | null, both: boolean) => {
+    const ray = (u: Vec2, host: Id | null, both: boolean, behind = false) => {
       const span = freeSpans(blocked(t.at, u, solids, host), reach).find(
         (s) => s.from <= 1 && s.to > 1,
       );
@@ -273,6 +278,7 @@ export function corridorNet(
         span: both ? span : { from: 0, to: span.to },
         kind: 'spur',
         spurTo: 0,
+        behind,
       });
     };
     const host =
@@ -283,11 +289,15 @@ export function corridorNet(
     if (wall) {
       const n0 = perpLeft(normalize(sub(wall.b, wall.a)));
       const far = wall.thicknessMm + opts.wallOffsetMm / 2;
+      const back = t.facing && t.fromBehind ? scale(t.facing, -1) : null;
       const dirs = t.facing ? [t.facing] : [n0, scale(n0, -1)];
       // zásuvka na vnější straně fasády: kabel přichází zevnitř
       const usable = dirs.filter((n) => inside(add(t.at, scale(n, wall.thicknessMm / 2 + 5))));
       for (const n of usable.length ? usable : dirs.map((d) => scale(d, -1)))
         if (usable.length || inside(add(t.at, scale(n, far)))) ray(n, host, false);
+      // za stěnou musí být místnost, ne venek
+      if (back && usable.length && inside(add(t.at, scale(back, far))))
+        ray(back, host, false, true);
     } else {
       const near = walls
         .map((w) => ({ w, d: projectOnSegment(t.at, w.a, w.b).distance }))
@@ -383,6 +393,7 @@ export function corridorNet(
               : g < opts.wallOffsetMm - TOL
                 ? 'close'
                 : 'offset',
+        ...(spur && l.behind ? { behind: true as const } : {}),
       });
       seen.add(key);
     }

@@ -126,7 +126,7 @@ interface ModeWeights {
   bend: number;
   /** Křížení kabelu jiného obvodu nebo jiné trasy. */
   cross: number;
-  /** Prostup stěnou (jen po ručně nakreslené trase). */
+  /** Prostup stěnou po ručně nakreslené trase (vstup zezadu do rozvaděče stojí jen svou délku). */
   penetration: number;
   /** Násobek ceny koridoru, kudy už vede jiný kabel: čím menší, tím méně koridorů. */
   reuse: number;
@@ -269,6 +269,8 @@ interface Arc {
   /** `net` = nový úsek v podlaze nebo stropě, `vertical` = napojení na výšku uzlu, `drawn` = existující,
    * `stub` = kolmé napojení prvku přímo na existující úsek (do modelu se nepíše). */
   kind: 'net' | 'vertical' | 'drawn' | 'stub';
+  /** Vstup do rozvaděče zezadu, skrz stěnu, na které visí. */
+  behind: boolean;
 }
 interface Net {
   nodes: GNode[];
@@ -327,6 +329,7 @@ function buildNet(
 ): Net {
   const w = MODE_WEIGHTS[set.mode];
   const eff = effectiveRouteNodes(p);
+  const panels = new Set(Object.values(p.panels).map((x) => x.deviceId));
   const inZone = (e: RouteEdge) => {
     const a = eff[e.a]!;
     const b = eff[e.b]!;
@@ -376,6 +379,7 @@ function buildNet(
         at: { x: pose.x, y: pose.y },
         facing: pose.wallId ? dirOf(pose.rotationDeg) : null,
         wallId: pose.wallId,
+        fromBehind: panels.has(id),
       });
     }
     const drawnNodes = [...new Set(drawn.flatMap((e) => [e.a, e.b]))].filter(
@@ -417,6 +421,7 @@ function buildNet(
         len: l.lenMm,
         base: l.lenMm * factor + hits * w.cross,
         kind: 'net',
+        behind: l.behind ?? false,
       });
     }
     for (const n of drawnNodes) {
@@ -431,6 +436,7 @@ function buildNet(
         len,
         base: len,
         kind: 'vertical',
+        behind: false,
       });
     }
   }
@@ -466,6 +472,7 @@ function buildNet(
           len: pr.distance,
           base: pr.distance,
           kind: 'stub',
+          behind: false,
         });
       }
     feet.sort((x, y) => x.t - y.t || x.node - y.node);
@@ -480,6 +487,7 @@ function buildNet(
         len: len * part,
         base: (len * DRAWN + walls * w.penetration) * part,
         kind: 'drawn',
+        behind: false,
       });
     }
   }
@@ -667,9 +675,15 @@ function topologyCommands(
 
 /**
  * Použité úseky bez krátkých kolmých odboček k prvkům: od prvku rovně k prvnímu ohybu nebo
- * rozvětvení. Kabel se na koridor napojí kolmicí sám.
+ * rozvětvení. Kabel se na koridor napojí kolmicí sám, jen skrz stěnu ne: s `keepBehind` zůstane
+ * vstup do rozvaděče zezadu jako úsek trasy.
  */
-function withoutSpurs(net: Net, used: ReadonlySet<number>, maxMm: number): Set<number> {
+function withoutSpurs(
+  net: Net,
+  used: ReadonlySet<number>,
+  maxMm: number,
+  keepBehind = false,
+): Set<number> {
   const out = new Set(used);
   const ends = new Set(net.device.values());
   const onto = (i: number) => {
@@ -679,6 +693,7 @@ function withoutSpurs(net: Net, used: ReadonlySet<number>, maxMm: number): Set<n
   for (const start of [...ends].sort((a, b) => a - b)) {
     const first = net.adj[start]!.filter((i) => out.has(i) && net.arcs[i]!.kind === 'net');
     if (first.length !== 1) continue;
+    if (keepBehind && net.arcs[first[0]!]!.behind) continue;
     const list: number[] = [];
     let node = start;
     let arc: number | undefined = first[0]!;
@@ -1104,6 +1119,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
         net,
         new Set(list.flatMap((j) => j.path)),
         set.wallOffsetMm + SPUR_EXTRA_MM,
+        true,
       ),
       circuits: (i: number) =>
         set.sharedCorridors ? everyone : [...(circuitsOf.get(i) ?? [])].sort(),
