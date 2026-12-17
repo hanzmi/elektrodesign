@@ -9,7 +9,12 @@ import {
 } from '@ed/core';
 import { placeDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
-import { addPanelDevice, createPanel, updatePanelDevice } from '../connection-commands';
+import {
+  addPanelDevice,
+  createPanel,
+  duplicatePanelDevice,
+  updatePanelDevice,
+} from '../connection-commands';
 import { setCircuitPhase } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
 import { panelConductors } from './conductors';
@@ -300,6 +305,11 @@ describe('svorky vývodů podle kabelu', () => {
     // N zdroje na hlavní přípojnici: propojka z PE + zdroj
     expect(w.nBars[0]!.count).toBe(2);
     const all = panelConductors(w, Object.values(s.p.panelDevices));
+    // ochranný vodič zdroje z přípojnice PE
+    expect(w.supplyEarths).toEqual([gd]);
+    expect(all.filter((c) => c.use === 'peFeed').map((c) => [c.core, c.ids])).toEqual([
+      ['PE', [gd]],
+    ]);
     const share = (e: (typeof all)[number]['from']) => (e.at === 'device' ? e.share * 6 : null);
     expect(all.filter((c) => c.link?.kind === 'dc').map((c) => [c.core, share(c.to)])).toEqual([
       ['V+', expect.closeTo(4.5)],
@@ -321,6 +331,53 @@ describe('svorky vývodů podle kabelu', () => {
     // změna druhu kanálů zruší napájení, které už nedává smysl
     s.run(updatePanelDevice({ id: led, channelType: 'switch' }));
     expect(s.p.panelDevices[led]!.supplyId).toBeNull();
+  });
+
+  it('duplikát přístroje má stejné nastavení, další volné označení a vlastní místo na liště', () => {
+    const s = setup();
+    const fi = s.pd('rcd', 'FI01', { place: true });
+    const fa = s.pd('breaker', 'FA09', {
+      place: true,
+      characteristic: 'B',
+      ratedCurrentA: 16,
+      poles: 1,
+      rcdId: fi,
+      description: 'Lednice',
+      feederCable: 'CYKY-J 3x2,5',
+    });
+    s.pd('breaker', 'FA10', { place: true });
+    s.run(setCircuitPhase({ panelDeviceId: fa, phase: 'L2' }));
+    const copy = 'COPY' as Id;
+    s.run(duplicatePanelDevice({ id: fa, newId: copy }));
+    const d = s.p.panelDevices[copy]!;
+    expect(d).toMatchObject({
+      label: 'FA11',
+      characteristic: 'B',
+      ratedCurrentA: 16,
+      poles: 1,
+      rcdId: fi,
+      origin: 'manual',
+      // popis a kabel patří ke konkrétnímu vývodu
+      description: null,
+      feederCable: null,
+    });
+    expect(d.slot).not.toBeNull();
+    expect(d.slot).not.toEqual(s.p.panelDevices[fa]!.slot);
+    expect(Object.values(s.p.circuits).find((c) => c.panelDeviceId === copy)?.phase).toBe('L2');
+    // aktor: kanály i proud kanálu; vlastní označení bez čísla dostane výchozí
+    const ak = s.pd('knxActuator', 'Obývák', {
+      channelType: 'ledCv',
+      channels: 4,
+      channelMaxA: 4,
+    });
+    s.run(duplicatePanelDevice({ id: ak, newId: 'AK' as Id }));
+    expect(s.p.panelDevices['AK' as Id]).toMatchObject({
+      label: 'AK1',
+      channelType: 'ledCv',
+      channels: 4,
+      channelMaxA: 4,
+      slot: null,
+    });
   });
 
   it('sběrnice KNX propojí zdroj se všemi účastníky v rozvaděči', () => {

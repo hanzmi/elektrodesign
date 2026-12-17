@@ -25,6 +25,7 @@ import {
   supplyKinds,
   panelOccupancy,
   panelTree,
+  duplicatePanelDevice,
   removePanelDevice,
   circuitAt,
   connectToPanelDeviceRule,
@@ -39,7 +40,7 @@ import { useTranslation } from 'react-i18next';
 import { DcBars } from './DcBars';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useCircuitLabels } from './circuit-labels';
-import { useProjectStore } from '../store';
+import { ids, useProjectStore } from '../store';
 import { deviceCaption } from './ConnectPopover';
 import { LedChannels } from './LedChannels';
 import { OptionalNumberField, SelectField, TextField } from './fields';
@@ -310,6 +311,16 @@ function PanelDeviceRow(props: {
               ))}
             </ul>
           )}
+          <button
+            data-testid="pd-duplicate"
+            onClick={() => {
+              const newId = ids.next();
+              dispatch(duplicatePanelDevice({ id: pd.id, newId }));
+              props.onToggle(newId);
+            }}
+          >
+            {t('panelDevice.duplicate')}
+          </button>
           <button onClick={() => dispatch(removePanelDevice({ id: pd.id }))}>
             {t('action.delete')}
           </button>

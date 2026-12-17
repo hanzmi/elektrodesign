@@ -50,6 +50,14 @@ test.describe('pohled Rozvaděč (M5a)', () => {
     await page.keyboard.press('Control+z');
     await expect(fa02).toHaveAttribute('data-index', '5');
 
+    // duplikát se vybere a dostane další označení i místo na liště
+    await page.getByTestId('panel-view-device').getByTestId('pd-duplicate').click();
+    await expect(page.getByTestId('panel-view-device')).toContainText('FA03');
+    await expect(page.locator('[data-testid="panel-front-device"][data-label="FA03"]')).toHaveCount(
+      1,
+    );
+    await page.keyboard.press('Control+z');
+
     // menší skříň než přístroje → nález s návrhem a jeho použití
     await page.getByTestId('enc-per-row').fill('4');
     await page.getByTestId('enc-per-row').press('Enter');

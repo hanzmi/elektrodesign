@@ -32,6 +32,7 @@ import {
   conductorNets,
   conductorPhases,
   devicePoles,
+  duplicatePanelDevice,
   INCOMING_KEY,
   MET_BAR_KEY,
   nBarKey,
@@ -53,7 +54,7 @@ import {
 import type { TFunction } from 'i18next';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type PanelSub, useProjectStore } from '../store';
+import { type PanelSub, ids, useProjectStore } from '../store';
 import { DcBars } from './DcBars';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { CircuitTableView, PanelFrontExports, PanelSchema, useCircuitRows } from './PanelDiagram';
@@ -1640,6 +1641,17 @@ function DeviceDetail(props: { pd: PanelDevice }) {
   return (
     <fieldset data-testid="panel-view-device">
       <legend>{t('panelView.device', { label: pd.label || '?' })}</legend>
+      <button
+        data-testid="pd-duplicate"
+        onClick={() => {
+          const newId = ids.next();
+          dispatch(duplicatePanelDevice({ id: pd.id, newId }));
+          const { project, setPanelSelection } = useProjectStore.getState();
+          if (project.panelDevices[newId]) setPanelSelection(newId);
+        }}
+      >
+        {t('panelDevice.duplicate')}
+      </button>
       <PanelDeviceParameters key={pd.id} pd={pd} />
       {commandError && (
         <p className="hint warn" role="alert" data-testid="panel-command-error">

@@ -24,6 +24,7 @@ import {
 import type { Draft } from 'immer';
 import { placeAtSlot, previewPanelLayout } from './panel/commands';
 import { defaultModules, firstFreeSlot } from './panel/layout';
+import { copyPanelDeviceLabel } from './labels';
 import { isLedActuator, supplyKinds } from './panel/supply';
 
 /**
@@ -415,6 +416,46 @@ export const replacePanelDevice = defineCommand<
     for (const o of Object.values(d.panelDevices)) if (o.rcdId === id) o.rcdId = null;
   for (const o of Object.values(d.panelDevices)) if (o.supplyId === id) dropStaleSupply(d, o);
 });
+
+/**
+ * Kopie přístroje se stejným nastavením (i chránič, napájení a fáze obvodu) na první volné místo
+ * lišty. Připojené prvky, popis, kabel vývodu a adresa na sběrnici patří původnímu přístroji.
+ */
+export const duplicatePanelDevice = defineCommand<{ id: Id; newId?: Id }>(
+  'panelDevice.duplicate',
+  (d, { id, newId }, ctx) => {
+    const source = panelDeviceOf(d, id);
+    const copyId = newId ?? ctx.ids.next();
+    if (d.panelDevices[copyId]) throw new CommandError(`Přístroj ${copyId} už existuje.`);
+    d.panelDevices[copyId] = {
+      ...source,
+      id: copyId,
+      origin: originFor(ctx),
+      locked: false,
+      label: copyPanelDeviceLabel(d as Project, source as PanelDevice),
+      phases: source.phases ? [...source.phases] : null,
+      slot: null,
+      description: null,
+      feederCable: null,
+      note: null,
+      confidence: null,
+      reason: null,
+      review: null,
+    };
+    if (source.slot) placeOnFreeSlot(d, copyId);
+    const circuit = Object.values(d.circuits).find((c) => c.panelDeviceId === id && c.phase);
+    if (circuit) {
+      const cid = ctx.ids.next();
+      d.circuits[cid] = {
+        ...circuit,
+        id: cid,
+        origin: originFor(ctx),
+        locked: false,
+        panelDeviceId: copyId,
+      };
+    }
+  },
+);
 
 export const removePanelDevice = defineCommand<{ id: Id }>('panelDevice.remove', (d, { id }) => {
   panelDeviceOf(d, id);
