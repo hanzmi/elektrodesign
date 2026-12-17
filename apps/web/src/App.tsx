@@ -118,6 +118,8 @@ export function App() {
   const [library, setShowLibrary] = useState(false);
   const [busy, setBusy] = useState(false);
   const switching = useRef(false);
+  /** Běžící přepnutí projektu; otevření souboru na jeho konec počká. */
+  const switched = useRef<Promise<void>>(Promise.resolve());
   const pristine = useRef<DocumentData['project'] | null>(null);
   const lastSaved = useRef<DocumentData | null>(null);
   const [saveState, setSaveState] = useState<'blank' | 'saving' | 'saved' | 'unsaved'>('blank');
@@ -240,6 +242,8 @@ export function App() {
   const switchTo = async (next: DocumentData | string) => {
     if (!ready || switching.current) return false;
     switching.current = true;
+    let done = () => {};
+    switched.current = new Promise((resolve) => (done = resolve));
     setBusy(true);
     const { project, assets } = useProjectStore.getState();
     try {
@@ -265,6 +269,7 @@ export function App() {
     } finally {
       switching.current = false;
       setBusy(false);
+      done();
     }
   };
 
@@ -395,6 +400,8 @@ export function App() {
     if (!file) return;
     try {
       const loaded = loadEdc(new Uint8Array(await file.arrayBuffer()));
+      // soubor vybraný během přepínání by se jinak tiše zahodil
+      while (switching.current) await switched.current;
       if (!(await switchTo(loaded))) return;
       setMessage(
         loaded.migratedFrom === null
