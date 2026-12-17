@@ -173,12 +173,30 @@ test.describe('automatický návrh kabelových tras', () => {
     await expect(page.getByTestId('cables-table')).not.toContainText('Kabel nemá trasu');
   });
 
+  test('ručně vedený kabel návrh ohlásí a tlačítkem ho vrátí do koridorů', async ({ page }) => {
+    await setup(page);
+    await clickMm(page, 600, 200);
+    const free = page.getByTestId('cable-free-power');
+    await free.check();
+    await openPanel(page);
+    await page.getByTestId('auto-route-propose').click();
+    const warning = page.getByTestId('auto-route-warnings').locator('[data-code=drawnCables]');
+    await expect(warning).toContainText('mimo koridory: 1');
+    if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-f.png` });
+    await page.getByTestId('auto-route-take-drawn').click();
+    await expect(warning).toHaveCount(0);
+    await expect(page.getByTestId('auto-route-take-drawn')).toHaveCount(0);
+    await page.getByTestId('auto-route-apply').click();
+    await page.getByTestId('view-cables').click();
+    await expect(page.getByTestId('cables-table')).not.toContainText('volně');
+  });
+
   test('bez prvků návrh nejde spustit', async ({ page }) => {
     await newProject(page);
     await openPanel(page);
     await expect(page.getByTestId('auto-route-propose')).toBeDisabled();
     await expect(page.getByTestId('auto-route-panel')).toContainText(
-      'není žádná zásuvka, svítidlo ani vypínač',
+      'není žádný prvek s napájením',
     );
   });
 });

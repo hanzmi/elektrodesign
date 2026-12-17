@@ -2196,7 +2196,7 @@
   "autoRoute": {
     "open": "Navrhnout trasy",
     "title": "Kabelové trasy",
-    "intro": "Návrh připojí nezapojené zásuvky, svítidla a vypínače, doplní chybějící přístroje do rozvaděče a povede kabely co nejméně společnými koridory.",
+    "intro": "Návrh připojí nezapojené prvky (zásuvky, svítidla, vypínače, žaluzie, pevné vývody), doplní chybějící přístroje do rozvaděče a povede kabely co nejméně společnými koridory.",
     "settings": "Nastavení",
     "wallOffset": "Vzdálenost od hrubé stěny (mm)",
     "wallOffsetHint": "Vlastní preference, ne hodnota z normy.",
@@ -2244,21 +2244,24 @@
       "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). Z místnosti nevedou nakreslené dveře, nebo cestu uzavírá zakázaná oblast. Doplň dveře, nebo povolený prostup stěnou nakresli jako trasu ve stejné rovině (podlaha, strop).",
       "noRiser": "Jiné podlaží bez stoupačky: {{count}} ({{circuits}}). Nakresli stoupačku.",
       "floorBuildUpUnknown": "Skladba podlahy není zadaná ({{floors}}). Nejde ověřit, že se kabely vejdou pod systémovou desku a projdou ve dveřích.",
-      "userCables": "Kabely s vlastním vedením (nakreslené ručně nebo zamčené) návrh nezměnil: {{count}}.",
+      "userCables": "Zamčené kabely a kabely se zvolenou trasou návrh nezměnil: {{count}}.",
       "topologyLocked": "Ručně připojené nebo zamčené zásuvky návrh nepřepojil: {{count}}.",
       "sharedUnavoidable": "Společný úsek se nedal obejít u obvodů {{circuits}}.",
       "noPanel": "V projektu není rozvaděč. Vlož ho do výkresu, prvky pak návrh připojí sám.",
       "noPanelForFloor": "Podlaží {{floor}} nenapájí žádný rozvaděč.",
       "noRoom": "Nově připojené prvky mimo místnost: {{count}}. Do obvodů se dělí jen podle podlaží, pro rozdělení po místnostech doplň místnosti.",
       "maxOutletsMissing": "Největší počet vývodů na obvod ({{kind}}) není zadaný, nové obvody ho neomezují. Zadáš ho v Navrhnout zapojení.",
-      "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Kabely vedené podlahou k němu návrh přivede podlahou."
+      "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Kabely vedené podlahou k němu návrh přivede podlahou.",
+      "drawnCables": "Ručně nakreslené kabely vedou dál svou cestou, mimo koridory: {{count}}."
     },
     "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
     "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (záložka Kabely), délka je bez nich.",
-    "noSockets": "V projektu zatím není žádná zásuvka, svítidlo ani vypínač.",
+    "noSockets": "V projektu zatím není žádný prvek s napájením.",
     "connected": "Nově připojené prvky: {{count}}.",
     "addedDevices": "Do rozvaděče přibude: {{list}}.",
     "corridors": "Koridory: {{count}}, celkem {{length}} m",
-    "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Mezi místnostmi vede dveřmi; sestup pod nadpraží délka kabelu nezahrnuje. Sběrnici KNX návrh neřeší."
+    "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Mezi místnostmi vede dveřmi; sestup pod nadpraží délka kabelu nezahrnuje. Sběrnici KNX návrh neřeší.",
+    "takeDrawn": "Vést koridory i ručně nakreslené ({{count}})",
+    "takeDrawnHint": "Jejich ruční tvar se zahodí. Vrátíš ho tlačítkem Zpět."
   }
 }

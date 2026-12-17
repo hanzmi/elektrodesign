@@ -16,6 +16,7 @@ import {
   LINE_PHASES,
   bridgeLead,
   connectionOfDevice,
+  dropCableShape,
   defineCommand,
   sameAssembly,
   removePanelCascade,
@@ -503,6 +504,8 @@ export const connectDevice = defineCommand<{
     throw new CommandError('Připojení by vytvořilo smyčku v obvodu.');
   const existing = connectionOfDevice(d, deviceId);
   if (existing) {
+    // tvar kabelu nakreslil uživatel, automatika ho nemaže
+    if (ctx.actor === 'user') dropCableShape(d, existing, to);
     existing.to = { ...to };
     if (traveller && to.kind === 'device') existing.traveller = true;
     else delete existing.traveller;
@@ -523,9 +526,10 @@ export const connectDevice = defineCommand<{
 
 export const disconnectDevice = defineCommand<{ deviceId: Id }>(
   'connection.remove',
-  (d, { deviceId }) => {
+  (d, { deviceId }, ctx) => {
     const c = connectionOfDevice(d, deviceId);
     if (!c) throw new CommandError('Prvek není připojený.');
+    if (ctx.actor === 'user') dropCableShape(d, c, null);
     delete d.connections[c.id];
   },
 );

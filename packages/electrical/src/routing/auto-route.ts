@@ -1,4 +1,3 @@
-import type { CatalogItem } from '@ed/catalog';
 import {
   AUTO_ROUTE_LAYINGS,
   type AutoRouteLaying,
@@ -43,6 +42,8 @@ import {
   type Terminal,
   circuitDevices,
   circuitKey,
+  isExtraLowVoltage,
+  isPowered,
   terminalLabel,
   traceToPanel,
 } from '../connections';
@@ -53,7 +54,7 @@ import { type RoutingOptions, plannedEdges, routeAll, routeAllows, routePlanes }
 import { cableSpecs } from './specs';
 
 /**
- * Automatický návrh kabelových tras zásuvek, svítidel a vypínačů v podlaze nebo ve stropě. Čistá a deterministická
+ * Automatický návrh kabelových tras napájených prvků v podlaze nebo ve stropě. Čistá a deterministická
  * funkce: z projektu spočítá příkazy pro automatiku a náhled. Elektrická topologie (připojení
  * prvků) je oddělená od geometrie (uzly a úseky tras); vedení a délky kabelů po hotové síti počítá
  * stávající `routeAll`, soupis a tabulka kabelů proto fungují beze změny.
@@ -82,6 +83,8 @@ export type AutoRouteWarningCode =
   | 'floorBuildUpUnknown'
   /** Rozvaděč má přívod stropem, zásuvkové obvody k němu přesto vedou podlahou. */
   | 'panelCeilingEntry'
+  /** Ručně nakreslené kabely vedou dál mimo koridory. */
+  | 'drawnCables'
   /** Kabely, o jejichž vedení rozhodl uživatel, návrh nemění. */
   | 'userCables'
   /** Ruční nebo zamčená připojení zásuvek návrh nepřepojuje. */
@@ -98,6 +101,11 @@ export interface AutoRoutePlan {
   commands: Command[];
   preview: Project;
   warnings: AutoRouteWarning[];
+  /**
+   * Prvky s ručně nakresleným (volným) kabelem, který návrh sám nemění. Do koridorů ho vrátí jen
+   * uživatel (`setCableFree(false)`).
+   */
+  drawnCables: Id[];
   /** Kolik nových úseků návrh přidá a kolik dřívějších automatických nahradí. */
   added: number;
   removed: number;
@@ -166,15 +174,10 @@ export const autoRouteSettings = (p: Pick<Project, 'autoRoute'>): AutoRouteSetti
 export const isSocket230 = (p: Project, opts: Pick<RoutingOptions, 'itemOf'>, id: Id): boolean =>
   opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category === 'socket';
 
-/** Prvky, kterým návrh vede kabel: zásuvky 230 V, svítidla (i LED) a vypínače. */
-const ROUTED_CATEGORIES: ReadonlySet<CatalogItem['category']> = new Set([
-  'socket',
-  'luminaire',
-  'switch',
-]);
+/** Prvky, kterým návrh vede kabel: vše se silovým přívodem a LED na malé napětí. */
 export const isAutoRouted = (p: Project, opts: Pick<RoutingOptions, 'itemOf'>, id: Id): boolean => {
-  const category = opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category;
-  return category !== undefined && ROUTED_CATEGORIES.has(category);
+  const item = opts.itemOf(p.devices[id]?.catalogCode ?? '');
+  return isPowered(item) || isExtraLowVoltage(item);
 };
 
 const byLabel = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true });
@@ -184,13 +187,13 @@ export interface RoutedCircuit {
   key: string;
   label: string;
   terminal: Terminal;
-  /** Zásuvky, svítidla a vypínače obvodu. */
+  /** Napájené prvky obvodu. */
   outlets: Id[];
   /** Tytéž prvky a prvky mezi nimi a rozvaděčem – jejich kabely se trasují. */
   devices: Set<Id>;
 }
 
-/** Obvody, na kterých je aspoň jedna zásuvka, svítidlo nebo vypínač, v pořadí označení. */
+/** Obvody, na kterých je aspoň jeden napájený prvek, v pořadí označení. */
 export function routedCircuits(
   p: Project,
   opts: Pick<RoutingOptions, 'itemOf'>,
@@ -974,6 +977,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     for (const d of c.devices) circuitOf.set(d, c);
   const jobs: Job[] = [];
   let userCables = 0;
+  const drawnCables: Id[] = [];
   let ceilingPanel = false;
   const unreachable: { label: string; sameFloor: boolean; deviceId: Id }[] = [];
   for (const s of cableSpecs(base, opts.itemOf)) {
@@ -989,7 +993,8 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     const laying = AUTO_ROUTE_LAYINGS.find((x) => x === routePlanes(base, s)[0]);
     // volné, zamčené a po zvolené trase vedené kabely si určil uživatel
     if (own?.free || own?.frozen || own?.viaRoutes.length || !laying) {
-      userCables += 1;
+      if (own?.free && !own.locked && !own.frozen) drawnCables.push(s.deviceId);
+      else userCables += 1;
       continue;
     }
     if (s.toPanel && b.entry === 'ceilingConduit' && laying !== b.entry) ceilingPanel = true;
@@ -1003,6 +1008,8 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     jobs.push({ laying, circuit, label, deviceId: s.deviceId, from, to, path: [] });
   }
   if (ceilingPanel) warnings.push({ code: 'panelCeilingEntry', params: {} });
+  if (drawnCables.length)
+    warnings.push({ code: 'drawnCables', params: { count: drawnCables.length } });
   if (userCables) warnings.push({ code: 'userCables', params: { count: userCables } });
   // páteř dají nejdelší kabely, kratší se do ní stáhnou
   const alone = new Map(
@@ -1153,6 +1160,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     commands,
     preview,
     warnings,
+    drawnCables,
     added,
     removed: removeEdges.length,
     kept,

@@ -10,6 +10,7 @@ import {
   autoRouteSettings,
   proposeRoutes,
   setAutoRoute,
+  setCableFree,
   setCableReserves,
 } from '@ed/electrical';
 import { useEffect, useState } from 'react';
@@ -165,6 +166,24 @@ export function AutoRoutePanel() {
                 </li>
               ))}
             </ul>
+          )}
+          {plan.drawnCables.length > 0 && (
+            <>
+              <button
+                data-testid="auto-route-take-drawn"
+                onClick={() =>
+                  batch(
+                    plan.drawnCables.map((deviceId) =>
+                      setCableFree({ deviceId, kind: 'power', free: false }),
+                    ),
+                    t('autoRoute.takeDrawn', { count: plan.drawnCables.length }),
+                  )
+                }
+              >
+                {t('autoRoute.takeDrawn', { count: plan.drawnCables.length })}
+              </button>
+              <p className="hint">{t('autoRoute.takeDrawnHint')}</p>
+            </>
           )}
           <div className="buttons">
             <button

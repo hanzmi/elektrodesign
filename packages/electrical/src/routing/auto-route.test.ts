@@ -29,8 +29,13 @@ import {
 } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
-import { setAutoRoute, setCableReserves } from '../cable-commands';
-import { addPanelDevice, connectDevice, createPanel } from '../connection-commands';
+import { setAutoRoute, setCableBends, setCableFree, setCableReserves } from '../cable-commands';
+import {
+  addPanelDevice,
+  connectDevice,
+  createPanel,
+  removePanelDevice,
+} from '../connection-commands';
 import { setCircuitPhase, setRuleOverride } from '../wiring-commands';
 import { type AutoRoutePlan, circuitRoutes, proposeRoutes, routeAll } from './index';
 
@@ -562,6 +567,46 @@ describe('svítidla a vypínače', () => {
     const plan = s.propose();
     expect(plan.added).toBe(1);
     expect(circuitRoutes(plan.preview, opts).circuits.every((c) => !c.missing)).toBe(true);
+  });
+});
+
+describe('ručně nakreslené kabely', () => {
+  const drawn = () => {
+    const s = twoRooms();
+    door(s);
+    for (const f of ['F1', 'F2']) s.breaker(f);
+    s.socket('Z1', [3000, 50], 'F1');
+    s.socket('Z2', [7000, 50], 'F1');
+    s.run(setCableBends({ deviceId: s.id('Z2'), kind: 'power', bends: [{ x: 7000, y: 1500 }] }));
+    return s;
+  };
+  const shape = (p: Project, id: Id) => Object.values(p.cables).find((c) => c.deviceId === id);
+
+  it('návrh je nemění, ale ohlásí; po vrácení uživatelem vedou koridorem', () => {
+    const s = drawn();
+    const plan = s.propose();
+    expect(plan.drawnCables).toEqual([s.id('Z2')]);
+    expect(codes(plan)).toContain('drawnCables');
+    expect(plan.preview.cables).toEqual(s.p.cables);
+    s.run(setCableFree({ deviceId: s.id('Z2'), kind: 'power', free: false }));
+    const next = s.propose();
+    expect(next.drawnCables).toEqual([]);
+    expect(cable(next.preview, s.id('Z2')).status).toBe('route');
+  });
+
+  it('tvar zmizí, když uživatel prvek připojí jinam; jiný jistič téhož rozvaděče ho nechá', () => {
+    const s = drawn();
+    const to = (panelDeviceId: Id) => ({ kind: 'panelDevice', panelDeviceId, channel: 1 }) as const;
+    s.run(connectDevice({ deviceId: s.id('Z2'), to: to(s.id('F2')) }));
+    expect(shape(s.p, s.id('Z2'))?.free).toBe(true);
+    s.run(connectDevice({ deviceId: s.id('Z2'), to: { kind: 'device', deviceId: s.id('Z1') } }));
+    expect(shape(s.p, s.id('Z2'))).toBeUndefined();
+  });
+
+  it('tvar zmizí i se smazaným přístrojem, na kterém kabel končil', () => {
+    const s = drawn();
+    s.run(removePanelDevice({ id: s.id('F1') }));
+    expect(shape(s.p, s.id('Z2'))).toBeUndefined();
   });
 });
 
