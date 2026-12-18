@@ -1155,6 +1155,17 @@ button.linklike.ctl {
   width: 6rem;
   font-family: monospace;
 }
+.knx-ets-list {
+  list-style: none;
+  margin: 0.3rem 0 0.8rem;
+  padding: 0;
+}
+.knx-ets-list li {
+  padding: 0.15rem 0;
+}
+.knx-ets-dialog h4 {
+  margin: 0.8rem 0 0.2rem;
+}
 .knx-ga tr.manual td:first-child input {
   border-color: #175cd3;
 }

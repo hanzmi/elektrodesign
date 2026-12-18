@@ -27,10 +27,11 @@ import { deviceCaption } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
 import { metres, useCables, useRoutingOptions } from './routing';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
+import { KnxEtsImport } from './KnxEtsImport';
 
 /**
  * Záložka KNX (M3b): linie s kontrolou počtu zařízení a odběru, účastníci s fyzickými adresami,
- * skupinové adresy (úprava adresu zamkne jako ruční) a export pro ETS.
+ * skupinové adresy (úprava adresu zamkne jako ruční), export pro ETS a načtení zpět (M8e).
  */
 export function KnxView() {
   const { t } = useTranslation();
@@ -168,6 +169,7 @@ export function KnxView() {
           >
             {t('knx.export')}
           </button>
+          <KnxEtsImport memberText={memberText} />
         </div>
         {gas.length === 0 ? (
           <p className="hint">{t('knx.gaEmpty')}</p>
