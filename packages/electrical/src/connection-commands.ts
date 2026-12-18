@@ -1,6 +1,7 @@
 import {
   NO_OUTPUT_KINDS,
   type ActuatorChannelType,
+  type ChannelSupply,
   type CommandContext,
   type ConnectionTarget,
   type ControlFunction,
@@ -221,6 +222,10 @@ export interface PanelDeviceFields {
   channelType?: ActuatorChannelType | null;
   channels?: number | null;
   supplyId?: Id | null;
+  /** Žaluziový aktor: další skupiny kanálů s vlastním jističem; prázdné = jedna skupina. */
+  channelSupplies?: ChannelSupply[];
+  /** Žaluziový aktor: napájení elektroniky 230 V z jističe první skupiny. */
+  mainsPowered?: boolean;
   busCurrentMa?: number | null;
   /** Zdroj 12/24 V DC: výstupní napětí, V, a výkon, W. */
   dcVoltageV?: number | null;
@@ -298,6 +303,44 @@ export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields)
   checkRef(d, pd, 'rcdId');
   if (f.supplyId === undefined) dropStaleSupply(d, pd);
   checkRef(d, pd, 'supplyId');
+  checkChannelSupplies(d, pd);
+}
+
+/**
+ * Skupiny kanálů má jen žaluziový aktor: začínají vzestupně od kanálu 2 do počtu kanálů a napájí
+ * je jistič. Jiný aktor je ztratí, stejně jako napájení elektroniky.
+ */
+function checkChannelSupplies(d: D, pd: Draft<PanelDevice>): void {
+  if (pd.kind !== 'knxActuator' || pd.channelType !== 'blind') {
+    delete pd.channelSupplies;
+    delete pd.mainsPowered;
+    return;
+  }
+  if (!pd.mainsPowered) delete pd.mainsPowered;
+  const groups = pd.channelSupplies;
+  if (!groups) return;
+  if (!groups.length) {
+    delete pd.channelSupplies;
+    return;
+  }
+  let last = 1;
+  for (const g of groups) {
+    if (
+      !Number.isInteger(g.fromChannel) ||
+      g.fromChannel < 2 ||
+      g.fromChannel > (pd.channels ?? Infinity)
+    )
+      throw new CommandError(
+        `Skupina musí začínat kanálem 2 až ${pd.channels ?? '…'} (zadán kanál ${g.fromChannel}).`,
+      );
+    if (g.fromChannel <= last)
+      throw new CommandError('Skupiny kanálů musí začínat vzestupně a každá jiným kanálem.');
+    last = g.fromChannel;
+    if (g.supplyId === null) continue;
+    const t = panelDeviceOf(d, g.supplyId);
+    if (t.kind !== 'breaker' && t.kind !== 'rcbo')
+      throw new CommandError(`${t.label} není jistič.`);
+  }
 }
 
 function usedChannels(d: D | Project, panelDeviceId: Id): number[] {
@@ -410,6 +453,8 @@ export const replacePanelDevice = defineCommand<
     pd.supplyId = null;
   }
   if (kind !== 'knxActuator') {
+    delete pd.channelSupplies;
+    delete pd.mainsPowered;
     delete pd.channelMaxA;
     delete pd.inputMaxA;
     delete pd.fuseA;

@@ -63,6 +63,57 @@ export function supplyBreaker(p: Project, pd: PanelDevice): PanelDevice | null {
   return s?.kind === 'dcSupply' ? directSupply(p, s) : s;
 }
 
+/** Žaluziový aktor: kanály mají společné L po skupinách, každou napájí její jistič. */
+export const isBlindActuator = (pd: Pick<PanelDevice, 'kind' | 'channelType'>): boolean =>
+  pd.kind === 'knxActuator' && pd.channelType === 'blind';
+
+export interface ChannelGroup {
+  /** Kanály skupiny vzestupně. */
+  channels: number[];
+  /** Jistič skupiny; null = nezadaný. */
+  supply: PanelDevice | null;
+}
+
+/**
+ * Skupiny kanálů žaluziového aktoru: první od kanálu 1 napájí `supplyId`, další podle
+ * `channelSupplies`. Ostatní aktory mají jedinou skupinu.
+ */
+export function channelGroups(p: Project, pd: PanelDevice): ChannelGroup[] {
+  const count = Math.max(1, pd.channels ?? 1);
+  const extra = isBlindActuator(pd) ? (pd.channelSupplies ?? []) : [];
+  const starts = [
+    { fromChannel: 1, supply: directSupply(p, pd) },
+    ...extra
+      .filter((g) => g.fromChannel <= count)
+      .map((g) => {
+        const s = g.supplyId ? p.panelDevices[g.supplyId] : undefined;
+        return {
+          fromChannel: g.fromChannel,
+          supply: s && (s.kind === 'breaker' || s.kind === 'rcbo') ? s : null,
+        };
+      }),
+  ];
+  return starts.map((g, i) => {
+    const end = (starts[i + 1]?.fromChannel ?? count + 1) - 1;
+    return {
+      channels: Array.from({ length: end - g.fromChannel + 1 }, (_, j) => g.fromChannel + j),
+      supply: g.supply,
+    };
+  });
+}
+
+/** Co napájí kanál aktoru: jistič jeho skupiny (u LED aktoru zdroj 12/24 V). */
+export function channelSupply(p: Project, pd: PanelDevice, channel: number): PanelDevice | null {
+  if (!isBlindActuator(pd)) return directSupply(p, pd);
+  const groups = channelGroups(p, pd);
+  return ([...groups].reverse().find((g) => g.channels[0]! <= channel) ?? groups[0]!).supply;
+}
+
+/** Jistič, za kterým je kanál aktoru (u LED aktoru jistič jeho zdroje). */
+export function channelBreaker(p: Project, pd: PanelDevice, channel: number): PanelDevice | null {
+  return isBlindActuator(pd) ? channelSupply(p, pd, channel) : supplyBreaker(p, pd);
+}
+
 export interface PanelBus {
   lineId: Id | null;
   /** Přístroje linie v rozvaděči: zdroj sběrnice první, pak podle polohy na liště. */

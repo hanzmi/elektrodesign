@@ -14,7 +14,14 @@ import { type CircuitRow, circuitTable } from './panel/circuits';
 import { previewPanelLayout } from './panel/commands';
 import { terminalLabel } from './connections';
 import { ledChannelLoads } from './led';
-import { directSupply, isLedActuator, isMainsPsu, supplyBreaker } from './panel/supply';
+import {
+  channelBreaker,
+  channelGroups,
+  directSupply,
+  isBlindActuator,
+  isLedActuator,
+  isMainsPsu,
+} from './panel/supply';
 
 /**
  * Kontroly projektu jako nálezy (M5c R8). Hodnoty z norem bere jen z profilu a z přepisů projektu;
@@ -131,8 +138,8 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
   for (const panel of panels) {
     const devices = Object.values(p.panelDevices).filter((d) => d.panelId === panel.id);
     const rows = circuitTable(p, panel.id, { itemOf: opts.itemOf, voltageV: null, cables: [] });
-    const supplyOf = (pd: PanelDevice): PanelDevice =>
-      pd.kind === 'knxActuator' ? (supplyBreaker(p, pd) ?? pd) : pd;
+    const supplyOf = (pd: PanelDevice, channel: number): PanelDevice =>
+      pd.kind === 'knxActuator' ? (channelBreaker(p, pd, channel) ?? pd) : pd;
 
     for (const r of rows) {
       if (!r.deviceIds.length) continue;
@@ -143,7 +150,7 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
 
       // RCD.SOCKETS: zásuvkový obvod pod chráničem s IΔn ≤ limit
       if (rcdParams && sockets > 0) {
-        const guard = supplyOf(pd);
+        const guard = supplyOf(pd, r.channel);
         const rcd =
           guard.kind === 'rcbo' ? guard : guard.rcdId ? p.panelDevices[guard.rcdId] : undefined;
         const maxMa = rcdParams['maxResidualCurrent_mA']!;
@@ -248,6 +255,26 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
             { kind: 'panelDevice', id: pd.id },
             'error',
           );
+
+    // žaluziový aktor: jistič skupiny větší než spínací proud kontaktů kanálu (údaj výrobce)
+    for (const pd of devices.filter(isBlindActuator)) {
+      if (!pd.channelMaxA) continue;
+      for (const g of channelGroups(p, pd))
+        if (g.supply?.ratedCurrentA && g.supply.ratedCurrentA > pd.channelMaxA)
+          add(
+            'PANEL.CONSISTENCY',
+            'blindChannelOver',
+            {
+              label: pd.label,
+              channels: `${terminalLabel(p, { panelDeviceId: pd.id, channel: g.channels[0]! })}–${terminalLabel(p, { panelDeviceId: pd.id, channel: g.channels.at(-1)! })}`,
+              breaker: g.supply.label,
+              a: amps(g.supply.ratedCurrentA),
+              maxA: amps(pd.channelMaxA),
+            },
+            { kind: 'panelDevice', id: pd.id },
+            'warning',
+          );
+    }
 
     // zdroj 12/24 V silnější než LED aktor: přívod V+ potřebuje pojistku
     for (const pd of devices) {

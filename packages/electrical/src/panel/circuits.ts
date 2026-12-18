@@ -4,7 +4,7 @@ import { pointInPolygon, resolveDevice, resolveFloorRooms } from '@ed/geometry';
 import { circuitAt } from '../wiring-commands';
 import { ledChannelCount, ledSpan, outputUsage, terminalLabel } from '../connections';
 import { devicePowerW } from '../led';
-import { supplyBreaker } from './supply';
+import { channelBreaker } from './supply';
 import type { CableRow } from '../routing/table';
 
 /** Řádek tabulky obvodů (M5b R7): jeden vývod jističe / RCBO nebo kanál KNX aktoru. */
@@ -102,22 +102,23 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
       pd.panelId === panelId &&
       (pd.kind === 'breaker' || pd.kind === 'rcbo' || pd.kind === 'knxActuator'),
   );
-  for (const pd of outgoing) {
-    const supply = pd.kind === 'knxActuator' ? supplyBreaker(p, pd) : null;
-    const guard = supply ?? pd;
-    const rcd =
-      guard.kind === 'rcbo'
-        ? 'RCBO'
-        : guard.rcdId
-          ? (p.panelDevices[guard.rcdId]?.label ?? null)
-          : null;
-    const protection =
-      pd.kind === 'knxActuator'
-        ? supply
-          ? [supply.label, rating(supply)].filter(Boolean).join(' · ')
-          : null
-        : rating(pd);
+  for (const pd of outgoing)
     for (const use of outputUsage(p, pd.id)) {
+      // kanál aktoru jistí jistič, který ho napájí (žaluziový aktor po skupinách)
+      const supply = pd.kind === 'knxActuator' ? channelBreaker(p, pd, use.channel) : null;
+      const guard = supply ?? pd;
+      const rcd =
+        guard.kind === 'rcbo'
+          ? 'RCBO'
+          : guard.rcdId
+            ? (p.panelDevices[guard.rcdId]?.label ?? null)
+            : null;
+      const protection =
+        pd.kind === 'knxActuator'
+          ? supply
+            ? [supply.label, rating(supply)].filter(Boolean).join(' · ')
+            : null
+          : rating(pd);
       const circuit = terminalLabel(p, { panelDeviceId: pd.id, channel: use.channel });
       const cables = opts.cables.filter((c) => c.kind === 'power' && c.circuit === circuit);
       const lengths = cables.map((c) => c.lengthMm).filter((l): l is number => l !== null);
@@ -180,7 +181,6 @@ export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions)
         ibA,
       });
     }
-  }
   return rows.sort((a, b) => cmp(a.circuit, b.circuit) || a.channel - b.channel);
 }
 

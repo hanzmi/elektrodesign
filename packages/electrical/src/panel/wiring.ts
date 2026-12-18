@@ -4,7 +4,11 @@ import { circuitAt } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
 import { defaultModules, fuseRailId } from './layout';
 import {
+  channelBreaker,
+  channelGroups,
+  channelSupply,
   directSupply,
+  isBlindActuator,
   isLedActuator,
   isMainsPsu,
   parallelSupplies,
@@ -35,6 +39,8 @@ export interface PanelLink {
   from: Id | null;
   to: Id;
   kind: PanelLinkKind;
+  /** Žaluziový aktor: kanály, jejichž společné L vodič napájí (skupina); bez něj napájení aktoru. */
+  channels?: number[];
 }
 
 export interface PanelOutput {
@@ -70,6 +76,8 @@ export interface TerminalGroup {
    * (jistič s chráničem).
    */
   nBar: NBarRef;
+  /** Žaluziový aktor: jistič skupiny kanálu (jeho svorka N u RCBO). */
+  supplyId?: Id;
 }
 
 export type NBarRef = Id | 'main' | 'device';
@@ -311,6 +319,16 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
 
   // napájení KNX aktorů a zdrojů 12/24 V; LED aktory ze zdroje
   for (const pd of [...of('knxActuator'), ...all.filter(isMainsPsu)]) {
+    if (isBlindActuator(pd)) {
+      // žaluziový aktor: elektronika z první skupiny, společné L kanálů z jističe své skupiny
+      const first = directSupply(p, pd);
+      if (pd.mainsPowered && first?.panelId === panelId)
+        links.push({ from: first.id, to: pd.id, kind: 'supply' });
+      for (const g of channelGroups(p, pd))
+        if (g.supply?.panelId === panelId)
+          links.push({ from: g.supply.id, to: pd.id, kind: 'supply', channels: g.channels });
+      continue;
+    }
     const s = directSupply(p, pd);
     if (s?.panelId === panelId)
       links.push({ from: s.id, to: pd.id, kind: s.kind === 'dcSupply' ? 'dc' : 'supply' });
@@ -333,11 +351,15 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
       cable: r.cableTypes.length ? r.cableTypes.join(', ') : null,
     }));
   const rcdSet = new Set(of('rcd').map((d) => d.id));
-  const nBarOf = (id: Id): NBarRef => {
-    // N vývodů aktoru patří k chrániči jističe, který aktor napájí
+  const nBarOf = (id: Id, channel = 1): NBarRef => {
+    // N vývodů aktoru patří k chrániči jističe, který kanál napájí
     const own = p.panelDevices[id];
     const pd =
-      own && (own.kind === 'knxActuator' || isMainsPsu(own)) ? (supplyBreaker(p, own) ?? own) : own;
+      own?.kind === 'knxActuator'
+        ? (channelBreaker(p, own, channel) ?? own)
+        : own && isMainsPsu(own)
+          ? (supplyBreaker(p, own) ?? own)
+          : own;
     if (pd?.kind === 'rcbo') return 'device';
     return pd?.rcdId && rcdSet.has(pd.rcdId) ? pd.rcdId : 'main';
   };
@@ -379,7 +401,10 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
           ...g,
           // žaluzie: patrová svorka pro hnědou, N a PE, vedle ní průchozí pro černou
           block: terminalBlock(g.ownNPe ? ['L', 'N', 'PE'] : g.conductors, g.cable),
-          nBar: nBarOf(g.panelDeviceId),
+          nBar: nBarOf(g.panelDeviceId, g.channel),
+          ...(pd && isBlindActuator(pd) && channelSupply(p, pd, g.channel)
+            ? { supplyId: channelSupply(p, pd, g.channel)!.id }
+            : {}),
         }))
         .map((g) => ({ ...g, ownNPe: g.ownNPe || g.block === 'lnpe' }));
     });
@@ -408,11 +433,17 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   const peOf = (has: (g: TerminalGroup) => boolean) =>
     terminals.filter((g) => has(g) && g.conductors.includes('PE')).length;
   const neutralFeeds = [...of('rcd'), ...of('rcbo')].map((d) => d.id);
-  const supplyNeutrals = all.filter(isMainsPsu).flatMap((d) => {
+  const supplyNeutrals = [
+    ...all.filter(isMainsPsu),
+    ...of('knxActuator').filter((d) => isBlindActuator(d) && d.mainsPowered),
+  ].flatMap((d) => {
     const s = directSupply(p, d);
     return s?.panelId === panelId ? [{ id: d.id, bar: nBarOf(d.id), breakerId: s.id }] : [];
   });
-  const supplyEarths = supplyNeutrals.map((x) => x.id);
+  // aktor svorku PE nemá
+  const supplyEarths = supplyNeutrals
+    .map((x) => x.id)
+    .filter((id) => isMainsPsu(p.panelDevices[id]!));
   const dcN = (bar: NBarRef) => supplyNeutrals.filter((x) => x.bar === bar).length;
   // přívod přípojnice: N nebo propojka z PE (rozdělení PEN), PE nebo PEN
   const inN = penSplit || conductors.includes('N') ? 1 : 0;

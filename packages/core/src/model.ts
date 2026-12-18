@@ -377,8 +377,15 @@ export interface PanelDevice extends EntityBase, Provenance {
   /** Aktor: druh a počet kanálů. */
   channelType: ActuatorChannelType | null;
   channels: number | null;
-  /** Aktor: jistič, ze kterého je napájen. */
+  /** Aktor: jistič, ze kterého je napájen (u žaluziového aktoru první skupina kanálů). */
   supplyId: Id | null;
+  /**
+   * Žaluziový aktor: další skupiny kanálů s vlastním jističem, vzestupně podle prvního kanálu.
+   * Kanály před první skupinou napájí `supplyId`.
+   */
+  channelSupplies?: ChannelSupply[];
+  /** Žaluziový aktor: elektronika se napájí 230 V (svorky L a N) z jističe první skupiny. */
+  mainsPowered?: boolean;
   /** Aktor: odběr ze sběrnice KNX, mA (zadá uživatel; nic se nevymýšlí). */
   busCurrentMa: number | null;
   /** Zdroj 12/24 V DC: výstupní napětí (V) a jmenovitý výkon (W). */
@@ -386,7 +393,10 @@ export interface PanelDevice extends EntityBase, Provenance {
   dcPowerW?: number | null;
   /** Zdroj 12/24 V DC: výrobce dovoluje paralelní provoz a zdroj v něm má pracovat. */
   parallel?: boolean;
-  /** LED aktor: nejvyšší proud jednoho kanálu podle výrobce, A. */
+  /**
+   * LED aktor: nejvyšší proud jednoho kanálu podle výrobce, A. Žaluziový aktor: spínací proud
+   * kontaktu kanálu podle výrobce, A.
+   */
   channelMaxA?: number | null;
   /** LED aktor: nejvyšší celkový proud aktoru podle výrobce, A; bez něj součet kanálů. */
   inputMaxA?: number | null;
@@ -409,6 +419,12 @@ export interface PanelDevice extends EntityBase, Provenance {
   feederCable: string | null;
   /** v15: poznámka k přístroji. */
   note: string | null;
+}
+
+/** Skupina kanálů žaluziového aktoru od kanálu `fromChannel` a jistič, který ji napájí. */
+export interface ChannelSupply {
+  fromChannel: number;
+  supplyId: Id | null;
 }
 
 /** Poloha přístroje v rozvaděči: řada (shora, od 0) a první modul zleva (od 0). */

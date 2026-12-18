@@ -252,6 +252,24 @@ describe('nálezy kontrol (M5c R8)', () => {
     expect(f[0]!.severity).toBe('error');
   });
 
+  it('žaluziový aktor: jistič skupiny nad spínací proud kanálu je varování', () => {
+    const s = setup();
+    const rh = s.panel('RH', 0);
+    const fa1 = s.pd(rh, 'rcbo', 'FA14', { ratedCurrentA: 6 });
+    const fa2 = s.pd(rh, 'rcbo', 'FA15', { ratedCurrentA: 16 });
+    s.pd(rh, 'knxActuator', 'AK1', {
+      channelType: 'blind',
+      channels: 8,
+      supplyId: fa1,
+      channelMaxA: 6,
+      channelSupplies: [{ fromChannel: 5, supplyId: fa2 }],
+    });
+    const over = s.findings().filter((f) => f.code === 'blindChannelOver');
+    expect(over.map((f) => f.params)).toEqual([
+      { label: 'AK1', channels: 'RH/AK1.E–RH/AK1.H', breaker: 'FA15', a: '16', maxA: '6' },
+    ]);
+  });
+
   it('fáze přístroje: obvod přebírá fázi jističe, jistič mimo fáze svého chrániče je chyba', () => {
     const s = setup();
     const rh = s.panel('RH', 0);

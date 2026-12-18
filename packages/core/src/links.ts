@@ -60,6 +60,7 @@ export function removePanelDeviceCascade(d: D, panelDeviceId: Id): void {
   for (const pd of Object.values(d.panelDevices)) {
     if (pd.rcdId === panelDeviceId) pd.rcdId = null;
     if (pd.supplyId === panelDeviceId) pd.supplyId = null;
+    for (const g of pd.channelSupplies ?? []) if (g.supplyId === panelDeviceId) g.supplyId = null;
   }
   // podružný rozvaděč napájený z tohoto vývodu zůstane pod nadřazeným, jen bez určeného vývodu
   for (const p of Object.values(d.panels))
