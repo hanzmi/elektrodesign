@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 const MIN = 0.25;
@@ -23,6 +24,8 @@ export function ZoomBox(props: {
   /** Šířka obsahu při 100 %, px. */
   width: number;
   testId: string;
+  /** Kam se vykreslí tlačítka přiblížení (řádek záložek), ať neubírají výšku obsahu. */
+  barHost: HTMLElement | null;
   children: (zoom: number | null) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -81,24 +84,31 @@ export function ZoomBox(props: {
   ] as const;
   return (
     <div className="zoom-box">
-      <div className="zoom-box-bar" role="group" aria-label={t('panelView.zoom')}>
-        {buttons.map(([key, sign, run]) => (
-          <button
-            key={key}
-            type="button"
-            title={t(`zoom.${key}`)}
-            aria-label={t(`zoom.${key}`)}
-            data-testid={`${props.testId}-${key}`}
-            onClick={run}
-          >
-            {sign}
-          </button>
-        ))}
-        <span className="hint" data-testid={`${props.testId}-value`}>
-          {zoom === null ? t('panelView.zoomFit') : `${Math.round(zoom * 100)} %`}
-        </span>
-        <span className="hint">{t('panelView.zoomHint')}</span>
-      </div>
+      {props.barHost &&
+        createPortal(
+          <div className="zoom-box-bar" role="group" aria-label={t('panelView.zoom')}>
+            {buttons.map(([key, sign, run]) => (
+              <button
+                key={key}
+                type="button"
+                title={t(`zoom.${key}`)}
+                aria-label={t(`zoom.${key}`)}
+                data-testid={`${props.testId}-${key}`}
+                onClick={run}
+              >
+                {sign}
+              </button>
+            ))}
+            <span
+              className="hint"
+              title={t('panelView.zoomHint')}
+              data-testid={`${props.testId}-value`}
+            >
+              {zoom === null ? t('panelView.zoomFit') : `${Math.round(zoom * 100)} %`}
+            </span>
+          </div>,
+          props.barHost,
+        )}
       <div
         ref={box}
         className="zoom-box-view"

@@ -2082,11 +2082,12 @@ button.linklike.ctl {
 .zoom-box-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 6px 0;
+  gap: 4px;
 }
 .zoom-box-bar button {
-  min-width: 32px;
+  min-width: 28px;
+  min-height: 24px;
+  padding: 0 6px;
 }
 .zoom-box-view {
   flex: 1 1 0;
@@ -2168,11 +2169,35 @@ button.linklike.ctl {
 /* Pohled Rozvaděč – podzáložky, schéma, obvody (M5b) */
 .panel-subtabs {
   display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 8px;
   border-bottom: 1px solid var(--colorNeutralStroke2, #e5e7eb);
 }
-.app .panel-subtabs button {
+.panel-subtabs > [role='tablist'] {
+  display: flex;
+  gap: 4px;
+}
+.panel-front-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-left: auto;
+  padding-bottom: 4px;
+}
+.panel-front-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.panel-front-menu .panel-sld-actions {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+}
+.app .panel-subtabs [role='tab'] {
   border: none;
   border-radius: 0;
   background: none;
@@ -2182,7 +2207,7 @@ button.linklike.ctl {
   border-bottom: 2px solid transparent;
   cursor: pointer;
 }
-.app .panel-subtabs button.active {
+.app .panel-subtabs [role='tab'].active {
   border-bottom-color: var(--colorBrandForeground1, #0f6cbd);
   font-weight: 600;
 }

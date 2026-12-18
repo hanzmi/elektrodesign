@@ -80,6 +80,15 @@ test('čelní pohled: tažení posuvníku posouvá plynule a pohled má jediný 
   expect((await size()).top).toBe(40);
   await page.mouse.up();
 
+  // nástroje jsou v řádku záložek, výkres začíná hned pod ním
+  const tabs = (await page.getByTestId('panel-sub-front').boundingBox())!;
+  expect(box.y - (tabs.y + tabs.height)).toBeLessThan(80);
+  if (process.env['FRONT_SHOT']) {
+    await page.getByTestId('panel-front-menu').click();
+    await page.screenshot({ path: process.env['FRONT_SHOT'] });
+    await page.keyboard.press('Escape');
+  }
+
   // okolí čelního pohledu se samo neposouvá
   const outer = await page
     .locator('.panel-view-main')

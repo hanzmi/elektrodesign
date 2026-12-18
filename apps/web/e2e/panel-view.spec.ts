@@ -340,6 +340,7 @@ test.describe('zapojení v čelním pohledu', () => {
     await page.locator('rect.pf-box').click({ position: { x: 4, y: 100 } });
     await expect(page.locator('.panel-front .dim, .panel-front .hl')).toHaveCount(0);
 
+    await page.getByTestId('panel-front-menu').click();
     await page.getByTestId('panel-wiring-toggle').uncheck();
     await expect(page.getByTestId('panel-terminals')).toHaveCount(0);
   });
