@@ -42,6 +42,7 @@ import {
   type Terminal,
   circuitDevices,
   circuitKey,
+  isContact,
   isExtraLowVoltage,
   isPowered,
   terminalLabel,
@@ -187,13 +188,13 @@ export interface RoutedCircuit {
   key: string;
   label: string;
   terminal: Terminal;
-  /** Napájené prvky obvodu. */
+  /** Napájené prvky a okenní kontakty obvodu. */
   outlets: Id[];
   /** Tytéž prvky a prvky mezi nimi a rozvaděčem – jejich kabely se trasují. */
   devices: Set<Id>;
 }
 
-/** Obvody, na kterých je aspoň jeden napájený prvek, v pořadí označení. */
+/** Vývody, na kterých je aspoň jeden napájený prvek nebo okenní kontakt, v pořadí označení. */
 export function routedCircuits(
   p: Project,
   opts: Pick<RoutingOptions, 'itemOf'>,
@@ -201,10 +202,12 @@ export function routedCircuits(
   const by = new Map<string, RoutedCircuit>();
   const unconnected: Id[] = [];
   for (const id of (Object.keys(p.devices) as Id[]).sort()) {
-    if (!isAutoRouted(p, opts, id)) continue;
+    const powered = isAutoRouted(p, opts, id);
+    // okenní kontakty návrh nezapojuje, jen vede kabel těch zapojených
+    if (!powered && !isContact(opts.itemOf(p.devices[id]!.catalogCode))) continue;
     const { path, terminal } = traceToPanel(p, id);
     if (!terminal) {
-      unconnected.push(id);
+      if (powered) unconnected.push(id);
       continue;
     }
     const key = circuitKey(terminal);
@@ -997,18 +1000,19 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   const unreachable: { label: string; sameFloor: boolean; deviceId: Id }[] = [];
   for (const s of cableSpecs(base, opts.itemOf)) {
     const target = circuitOf.get(s.deviceId);
-    if (s.kind !== 'power' || !target) continue;
+    if ((s.kind !== 'power' && s.kind !== 'signal') || !target) continue;
     const { key: circuit, label } = target;
     const a = frameFeed(base, s.deviceId);
     const b = frameFeed(base, s.toDeviceId);
     if (a.id === b.id) continue;
     const own = Object.values(base.cables).find(
-      (c) => c.deviceId === s.deviceId && c.kind === 'power' && c.port === s.port,
+      (c) => c.deviceId === s.deviceId && c.kind === s.kind && c.port === s.port,
     );
     const laying = AUTO_ROUTE_LAYINGS.find((x) => x === routePlanes(base, s)[0]);
     // volné, zamčené a po zvolené trase vedené kabely si určil uživatel
     if (own?.free || own?.frozen || own?.viaRoutes.length || !laying) {
-      if (own?.free && !own.locked && !own.frozen) drawnCables.push(s.deviceId);
+      if (s.kind === 'power' && own?.free && !own.locked && !own.frozen)
+        drawnCables.push(s.deviceId);
       else userCables += 1;
       continue;
     }

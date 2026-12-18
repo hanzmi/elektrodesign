@@ -147,7 +147,9 @@ export function circuitRoutes(
 
   const types = new Map<string, { cableType: string | null; lengthMm: number }>();
   const circuits = routedCircuits(p, opts).circuits.map((circuit): CircuitRoute => {
-    const own = cables.filter((x) => x.kind === 'power' && circuit.devices.has(x.deviceId));
+    const own = cables.filter(
+      (x) => (x.kind === 'power' || x.kind === 'signal') && circuit.devices.has(x.deviceId),
+    );
     const row: CircuitRoute = {
       label: circuit.label,
       circuit,
@@ -174,7 +176,7 @@ export function circuitRoutes(
       row.cableMm += x.lengthMm;
       row.reserveMm += x.reserveMm;
       row.verticalMm += verticalMm(p, x.points);
-      if (isAutoRouted(p, opts, x.deviceId)) row.dropMm += dropMm(x.points);
+      if (x.kind === 'signal' || isAutoRouted(p, opts, x.deviceId)) row.dropMm += dropMm(x.points);
       // u průběžného obvodu je prvek i na druhém konci
       if (!x.toPanel && isAutoRouted(p, opts, x.toDeviceId))
         row.dropMm += dropMm([...x.points].reverse());

@@ -573,6 +573,51 @@ describe('svítidla a vypínače', () => {
   });
 });
 
+describe('okenní kontakty', () => {
+  const contact = (wire: boolean) => {
+    const s = twoRooms();
+    door(s);
+    const panelId = Object.keys(s.p.panels)[0] as Id;
+    const input = s.ids.next();
+    s.run(
+      addPanelDevice({ id: input, panelId, kind: 'knxBinaryInput', label: 'AFD1', channels: 4 }),
+    );
+    const id = s.device('K', 'GEN-OKNO-KONTAKT', [7000, 2950], 2400);
+    if (wire)
+      s.run(
+        connectDevice({
+          deviceId: id,
+          to: { kind: 'panelDevice', panelDeviceId: input, channel: 1 },
+        }),
+      );
+    return { s, id };
+  };
+
+  it('zapojený kontakt dostane koridor jako ostatní prvky, i když jinudy nic nevede', () => {
+    const { s, id } = contact(true);
+    const plan = s.propose();
+    expect(plan.added).toBeGreaterThan(0);
+    const c = routeAll(plan.preview, opts).find((x) => x.deviceId === id)!;
+    expect([c.kind, c.status]).toEqual(['signal', 'route']);
+    const r = circuitRoutes(plan.preview, opts);
+    expect(r.circuits.map((x) => [x.label, x.missing])).toEqual([['R/AFD1.1', 0]]);
+    expect(r.totals.penetrations).toBe(0);
+  });
+
+  it('nezapojený kontakt návrh nepřipojuje ani nehlásí', () => {
+    const { s } = contact(false);
+    const plan = s.propose();
+    expect(plan.commands).toEqual([]);
+    expect(codes(plan)).not.toContain('unconnected');
+  });
+
+  it('kontakt v místnosti bez dveří ohlásí', () => {
+    const { s } = contact(true);
+    s.set({ allowDoors: false });
+    expect(codes(s.propose())).toContain('noPath');
+  });
+});
+
 describe('vstup do rozvaděče zadní stranou', () => {
   /** Rozvaděč na příčce v levé místnosti, zásuvka vpravo hned za ním. */
   const behind = () => {

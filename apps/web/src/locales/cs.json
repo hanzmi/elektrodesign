@@ -2245,7 +2245,7 @@
   "autoRoute": {
     "open": "Navrhnout trasy",
     "title": "Kabelové trasy",
-    "intro": "Návrh připojí nezapojené prvky (zásuvky, svítidla, vypínače, žaluzie, pevné vývody), doplní chybějící přístroje do rozvaděče a povede kabely co nejméně společnými koridory.",
+    "intro": "Návrh připojí nezapojené prvky (zásuvky, svítidla, vypínače, žaluzie, pevné vývody), doplní chybějící přístroje do rozvaděče a povede kabely, i od zapojených okenních kontaktů, co nejméně společnými koridory.",
     "settings": "Nastavení",
     "wallOffset": "Vzdálenost od hrubé stěny (mm)",
     "wallOffsetHint": "Vlastní preference, ne hodnota z normy.",
