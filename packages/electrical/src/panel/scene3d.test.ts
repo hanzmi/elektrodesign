@@ -264,7 +264,7 @@ describe('panelScene – vodiče ve 3D', () => {
     }
   });
 
-  it('vodič začíná a končí na přístroji: vstup jističe dole, výstup vypínače dole', () => {
+  it('vodič začíná a končí na přístroji: vstup jističe nahoře, výstup vypínače dole', () => {
     const { s, q, fa3, w } = wired();
     const sc = panelScene(s.p, s.panelId, w);
     const dq = sc.devices.find((d) => d.id === q)!;
@@ -274,7 +274,7 @@ describe('panelScene – vodiče ve 3D', () => {
     expect(a[1]).toBeCloseTo(dq.y); // spodní hrana vypínače
     expect(a[0]).toBeGreaterThan(dq.x);
     expect(a[0]).toBeLessThan(dq.x + dq.w);
-    expect(b[1]).toBeCloseTo(df.y); // jistič napájený zespodu
+    expect(b[1]).toBeCloseTo(df.y + df.h); // samostatný jistič napájený shora
     expect(b[0]).toBeGreaterThan(df.x);
     expect(b[0]).toBeLessThan(df.x + df.w);
     // trasa mezi řadami nevede skrz přístroje: svislé úseky jsou mimo pole nebo v portech
