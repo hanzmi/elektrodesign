@@ -1645,16 +1645,12 @@
     "duplicate": "Duplikovat",
     "channelMaxA": "Nejvyšší proud kanálu (A)",
     "blind": {
-      "mainsPowered": "Napájení elektroniky 230 V (svorky L, N z jističe první skupiny)",
       "channelMaxA": "Spínací proud kanálu podle výrobce (A)",
-      "groups": "Skupiny kanálů (společné L)",
-      "firstGroup": "napájí {{label}} (pole Napájen z)",
-      "firstGroupNone": "jistič vyberte v poli Napájen z",
-      "from": "Od kanálu",
+      "channels": "Napájení kanálů (společné L)",
       "breaker": "Jistič",
-      "remove": "Odebrat",
-      "add": "Přidat skupinu kanálů",
-      "hint": "N motorů každé skupiny patří k jističi nebo chrániči své skupiny, N skupin se nespojují."
+      "asActuator": "jako aktor ({{label}})",
+      "asActuatorNone": "jako aktor (nezadáno)",
+      "hint": "Jistič z pole Napájen z napájí elektroniku aktoru (svorky L a N dole) a kanály bez vlastního jističe. Kanály se stejným jističem se propojí propojkou L–L, N jejich motorů patří k tomuto jističi nebo jeho chrániči."
     },
     "inputMaxA": "Nejvyšší celkový proud aktoru (A)",
     "inputFromChannels": "Nezadáno, počítá se součet kanálů {{a}} A.",

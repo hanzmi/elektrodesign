@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { clickMm, drawPolyline, newProject, pickItem, selectMode } from './helpers';
 
-test('žaluziový aktor: skupiny kanálů s vlastním jističem a napájení elektroniky', async ({
-  page,
-}) => {
+test('žaluziový aktor: napájení elektroniky dole a jistič u každého kanálu', async ({ page }) => {
   await newProject(page);
   await drawPolyline(
     page,
@@ -30,34 +28,32 @@ test('žaluziový aktor: skupiny kanálů s vlastním jističem a napájení ele
   await detail.getByTestId('pd-channels').press('Enter');
   await detail.getByTestId('pd-fed-from').selectOption({ index: 1 });
 
-  // u každého kanálu ▲, L a ▼; dole nic, dokud se elektronika nenapájí 230 V
+  // u každého kanálu ▲, L a ▼ nahoře, dole L a N napájení elektroniky
   const ports = ak.locator('[data-testid="pf-port"]');
-  await expect(ports).toHaveCount(24);
-  await expect(ak.locator('[data-pole="AL"]')).toHaveCount(1);
-  await detail.getByTestId('pd-mains-powered').check();
   await expect(ports).toHaveCount(26);
+  await expect(ak.locator('[data-pole="AL"]')).toHaveCount(1);
   await expect(ak.locator('[data-pole="N"]')).toHaveCount(1);
 
-  // druhá skupina od kanálu E z druhého jističe
-  await detail.getByTestId('pd-blind-add').click();
-  const groups = detail.getByTestId('pd-blind-group');
-  await expect(groups).toHaveCount(2);
-  await expect(groups.nth(0)).toContainText('A–D');
-  await expect(groups.nth(1)).toContainText('E–H');
-  await detail.getByTestId('pd-blind-breaker').selectOption({ index: 2 });
-  await expect(detail.getByTestId('pd-blind-breaker')).not.toHaveValue('');
-  await detail.getByTestId('pd-blind-from').selectOption({ label: 'G' });
-  await expect(groups.nth(0)).toContainText('A–F');
-  await expect(groups.nth(1)).toContainText('G–H');
+  // každý kanál má svou volbu jističe, výchozí je jistič aktoru
+  const channels = detail.getByTestId('pd-blind-channel');
+  await expect(channels).toHaveCount(8);
+  const breaker = (c: number) => channels.nth(c).getByTestId('pd-blind-breaker');
+  await expect(breaker(0)).toHaveValue('');
+  await expect(breaker(0).locator('option').first()).toContainText('jako aktor (FA01)');
+  await breaker(4).selectOption({ label: 'FA02' });
+  await expect(breaker(4)).not.toHaveValue('');
+  await breaker(6).selectOption({ label: 'FA02' });
+  await expect(breaker(6)).not.toHaveValue('');
+  await expect(breaker(5)).toHaveValue('');
 
-  // spínací proud kontaktů menší než jistič skupiny → nález
+  // spínací proud kontaktů
   await detail.getByTestId('pd-blind-max').fill('6');
   await detail.getByTestId('pd-blind-max').press('Enter');
   await expect(detail.getByTestId('pd-blind-max')).toHaveValue('6');
   if (process.env['BLIND_SHOT'])
     await page.getByTestId('panel-front').screenshot({ path: process.env['BLIND_SHOT'] });
 
-  await detail.getByTestId('pd-blind-remove').click();
-  await expect(groups).toHaveCount(1);
-  await expect(groups.nth(0)).toContainText('A–H');
+  // zpět na jistič aktoru
+  await breaker(4).selectOption({ index: 0 });
+  await expect(breaker(4)).toHaveValue('');
 });

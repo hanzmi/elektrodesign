@@ -1113,20 +1113,18 @@ function Front(props: {
                         <>
                           {pd.kind === 'knxActuator' &&
                             !isLedActuator(pd) &&
-                            // žaluziový aktor má dole jen napájení elektroniky L/N, je-li
-                            (isBlindActuator(pd) ? (pd.mainsPowered ? ['L', 'N'] : []) : ['L']).map(
-                              (pole) => (
-                                <circle
-                                  key={pole}
-                                  cx={poleDx(pd, pole)}
-                                  cy={g.devH - 5}
-                                  r={3}
-                                  data-testid="pf-port"
-                                  data-pole={pole}
-                                  className={`pf-port ${pole === 'N' ? 'n' : ''}`}
-                                />
-                              ),
-                            )}
+                            // žaluziový aktor má dole napájení elektroniky L a N
+                            (isBlindActuator(pd) ? ['L', 'N'] : ['L']).map((pole) => (
+                              <circle
+                                key={pole}
+                                cx={poleDx(pd, pole)}
+                                cy={g.devH - 5}
+                                r={3}
+                                data-testid="pf-port"
+                                data-pole={pole}
+                                className={`pf-port ${pole === 'N' ? 'n' : ''}`}
+                              />
+                            ))}
                           {isBlindActuator(pd) &&
                             Array.from({ length: pd.channels ?? 0 }, (_, c) =>
                               BLIND_TERMINALS.map((core, j) => (
