@@ -256,9 +256,10 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
             'error',
           );
 
-    // žaluziový aktor: jistič skupiny větší než spínací proud kontaktů kanálu (údaj výrobce)
+    // žaluziový aktor: jistič kanálu větší než spínací proud jeho kontaktů (údaj výrobce)
     for (const pd of devices.filter(isBlindActuator)) {
       if (!pd.channelMaxA) continue;
+      const name = (c: number) => terminalLabel(p, { panelDeviceId: pd.id, channel: c });
       for (const g of channelGroups(p, pd))
         if (g.supply?.ratedCurrentA && g.supply.ratedCurrentA > pd.channelMaxA)
           add(
@@ -266,7 +267,9 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
             'blindChannelOver',
             {
               label: pd.label,
-              channels: `${terminalLabel(p, { panelDeviceId: pd.id, channel: g.channels[0]! })}–${terminalLabel(p, { panelDeviceId: pd.id, channel: g.channels.at(-1)! })}`,
+              channels: channelRuns(g.channels)
+                .map(([a, b]) => (a === b ? name(a) : `${name(a)}–${name(b)}`))
+                .join(', '),
               breaker: g.supply.label,
               a: amps(g.supply.ratedCurrentA),
               maxA: amps(pd.channelMaxA),
@@ -372,4 +375,15 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
     }
   }
   return sortFindings(out);
+}
+
+/** Kanály vzestupně jako úseky po sobě jdoucích: [1,2,3,6] → [[1,3],[6,6]]. */
+function channelRuns(channels: number[]): [number, number][] {
+  const runs: [number, number][] = [];
+  for (const c of channels) {
+    const last = runs[runs.length - 1];
+    if (last && last[1] === c - 1) last[1] = c;
+    else runs.push([c, c]);
+  }
+  return runs;
 }

@@ -266,10 +266,7 @@ export const panelDeviceSchema = z.strictObject({
   channelType: z.enum(ACTUATOR_CHANNEL_TYPES).nullable(),
   channels: z.number().int().positive().nullable(),
   supplyId: id.nullable(),
-  channelSupplies: z
-    .array(z.strictObject({ fromChannel: z.number().int().min(2), supplyId: id.nullable() }))
-    .optional(),
-  mainsPowered: z.boolean().optional(),
+  channelSupplies: z.array(id.nullable()).optional(),
   busCurrentMa: positive,
   dcVoltageV: positive.optional(),
   dcPowerW: positive.optional(),
@@ -817,8 +814,8 @@ export const projectSchema = z
       }
       for (const [i, g] of (pd.channelSupplies ?? []).entries())
         ref(
-          g.supplyId === null || g.supplyId in p.panelDevices,
-          ['panelDevices', pd.id, 'channelSupplies', i, 'supplyId'],
+          g === null || g in p.panelDevices,
+          ['panelDevices', pd.id, 'channelSupplies', i],
           'Přístroj odkazuje na neexistující přístroj.',
         );
     }

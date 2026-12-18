@@ -320,10 +320,10 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   // napájení KNX aktorů a zdrojů 12/24 V; LED aktory ze zdroje
   for (const pd of [...of('knxActuator'), ...all.filter(isMainsPsu)]) {
     if (isBlindActuator(pd)) {
-      // žaluziový aktor: elektronika z první skupiny, společné L kanálů z jističe své skupiny
-      const first = directSupply(p, pd);
-      if (pd.mainsPowered && first?.panelId === panelId)
-        links.push({ from: first.id, to: pd.id, kind: 'supply' });
+      // žaluziový aktor: elektronika (L a N dole) z jističe aktoru, společné L kanálů z jističe
+      // každého kanálu
+      const own = directSupply(p, pd);
+      if (own?.panelId === panelId) links.push({ from: own.id, to: pd.id, kind: 'supply' });
       for (const g of channelGroups(p, pd))
         if (g.supply?.panelId === panelId)
           links.push({ from: g.supply.id, to: pd.id, kind: 'supply', channels: g.channels });
@@ -435,7 +435,7 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
   const neutralFeeds = [...of('rcd'), ...of('rcbo')].map((d) => d.id);
   const supplyNeutrals = [
     ...all.filter(isMainsPsu),
-    ...of('knxActuator').filter((d) => isBlindActuator(d) && d.mainsPowered),
+    ...of('knxActuator').filter(isBlindActuator),
   ].flatMap((d) => {
     const s = directSupply(p, d);
     return s?.panelId === panelId ? [{ id: d.id, bar: nBarOf(d.id), breakerId: s.id }] : [];

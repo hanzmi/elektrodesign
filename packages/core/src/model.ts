@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 25;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -377,15 +377,16 @@ export interface PanelDevice extends EntityBase, Provenance {
   /** Aktor: druh a počet kanálů. */
   channelType: ActuatorChannelType | null;
   channels: number | null;
-  /** Aktor: jistič, ze kterého je napájen (u žaluziového aktoru první skupina kanálů). */
+  /**
+   * Aktor: jistič, ze kterého je napájen. Žaluziový aktor z něj napájí elektroniku (svorky L a N
+   * dole) a kanály bez vlastního jističe.
+   */
   supplyId: Id | null;
   /**
-   * Žaluziový aktor: další skupiny kanálů s vlastním jističem, vzestupně podle prvního kanálu.
-   * Kanály před první skupinou napájí `supplyId`.
+   * Žaluziový aktor: jistič společného L každého kanálu (index = kanál − 1); null nebo chybějící
+   * položka = jistič aktoru (`supplyId`).
    */
-  channelSupplies?: ChannelSupply[];
-  /** Žaluziový aktor: elektronika se napájí 230 V (svorky L a N) z jističe první skupiny. */
-  mainsPowered?: boolean;
+  channelSupplies?: (Id | null)[];
   /** Aktor: odběr ze sběrnice KNX, mA (zadá uživatel; nic se nevymýšlí). */
   busCurrentMa: number | null;
   /** Zdroj 12/24 V DC: výstupní napětí (V) a jmenovitý výkon (W). */
@@ -419,12 +420,6 @@ export interface PanelDevice extends EntityBase, Provenance {
   feederCable: string | null;
   /** v15: poznámka k přístroji. */
   note: string | null;
-}
-
-/** Skupina kanálů žaluziového aktoru od kanálu `fromChannel` a jistič, který ji napájí. */
-export interface ChannelSupply {
-  fromChannel: number;
-  supplyId: Id | null;
 }
 
 /** Poloha přístroje v rozvaděči: řada (shora, od 0) a první modul zleva (od 0). */

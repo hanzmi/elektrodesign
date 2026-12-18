@@ -85,8 +85,8 @@ export function conductorPhases(
  * modul). Úzký přístroj má jen své fáze. Polohu N určuje typ přístroje, tady je jen obvyklá.
  */
 export function devicePoles(wiring: Pick<PanelWiring, 'phases'> | null, pd: PanelDevice): string[] {
-  // žaluziový aktor napájený 230 V má dole svorky L a N elektroniky
-  if (pd.kind === 'knxActuator') return isBlindActuator(pd) && pd.mainsPowered ? ['L', 'N'] : ['L'];
+  // žaluziový aktor má dole svorky L a N napájení elektroniky
+  if (pd.kind === 'knxActuator') return isBlindActuator(pd) ? ['L', 'N'] : ['L'];
   if (isMainsPsu(pd)) return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N', 'PE'];
   const n =
     pd.kind === 'rcd' ||
