@@ -2263,6 +2263,7 @@
     },
     "shared": "Vést obvody společnými koridory",
     "doors": "Povolit průchod dveřmi",
+    "walls": "Povolit prostup stěnou, když je kratší",
     "reserve": "Rezerva délky kabelu (%)",
     "lockedHint": "Ruční a zamčené úseky, posunuté uzly a ruční připojení návrh nikdy nemění. Rezerva v % platí pro všechny kabely projektu.",
     "propose": "Automaticky navrhnout kabelové trasy",
@@ -2290,7 +2291,8 @@
     "disclaimer": "Automatický návrh nenahrazuje odborný elektrotechnický projekt. Soulad s ČSN 33 2130 ed. 4 a ČSN 33 2000-5-52 ed. 2 musí ověřit projektant.",
     "warning": {
       "unconnected": "Prvky, které se nepodařilo připojit (vynechané): {{count}}.",
-      "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). Z místnosti nevedou nakreslené dveře, nebo cestu uzavírá zakázaná oblast. Doplň dveře, nebo povolený prostup stěnou nakresli jako trasu ve stejné rovině (podlaha, strop).",
+      "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). Cestu uzavírá zakázaná oblast, nebo je v nastavení zakázaný prostup stěnou a z místnosti nevedou nakreslené dveře. Povol prostup, doplň dveře, nebo prostup nakresli jako trasu ve stejné rovině (podlaha, strop).",
+      "wallPenetrations": "Prostupy stěnou mimo dveře: {{count}}. Ověř, zda se v těch místech smí vrtat (nosné stěny, jiné rozvody).",
       "noRiser": "Jiné podlaží bez stoupačky: {{count}} ({{circuits}}). Nakresli stoupačku.",
       "floorBuildUpUnknown": "Skladba podlahy není zadaná ({{floors}}). Nejde ověřit, že se kabely vejdou pod systémovou desku a projdou ve dveřích.",
       "userCables": "Zamčené kabely a kabely se zvolenou trasou návrh nezměnil: {{count}}.",
@@ -2309,7 +2311,7 @@
     "connected": "Nově připojené prvky: {{count}}.",
     "addedDevices": "Do rozvaděče přibude: {{list}}.",
     "corridors": "Koridory: {{count}}, celkem {{length}} m",
-    "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Mezi místnostmi vede dveřmi, do rozvaděče i zezadu stěnou, když je to kratší; sestup pod nadpraží délka kabelu nezahrnuje. Sběrnici KNX návrh neřeší.",
+    "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Mezi místnostmi vede dveřmi nebo kolmo skrz stěnu, podle toho, co je kratší, ven ze stavby nikdy; sestup pod nadpraží délka kabelu nezahrnuje. Sběrnici KNX návrh neřeší.",
     "takeDrawn": "Vést koridory i ručně nakreslené ({{count}})",
     "takeDrawnHint": "Jejich ruční tvar se zahodí. Vrátíš ho tlačítkem Zpět."
   }

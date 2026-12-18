@@ -744,6 +744,8 @@ export interface AutoRouteSettings {
   sharedCorridors: boolean;
   /** Trasa smí vést interiérovými dveřmi. */
   allowDoors: boolean;
+  /** Trasa smí projít stěnou mezi místnostmi, když je to kratší než dveřmi. */
+  allowWalls: boolean;
   topology: SocketTopology;
 }
 export const DEFAULT_AUTO_ROUTE: AutoRouteSettings = {
@@ -751,6 +753,7 @@ export const DEFAULT_AUTO_ROUTE: AutoRouteSettings = {
   mode: 'balanced',
   sharedCorridors: true,
   allowDoors: true,
+  allowWalls: true,
   topology: 'keep',
 };
 

@@ -8,14 +8,17 @@ import { type Vec2, add, cross, distance, dot, normalize, perpLeft, scale, sub }
 
 /**
  * Síť možných podlahových koridorů podlaží: čáry rovnoběžné se stěnami v zadaném odstupu od líce,
- * osy dveřních průchodů a kolmé odbočky k prvkům. Čára nikdy neprochází tělesem stěny (jen
- * dveřmi, jsou-li povolené, a zezadu do rozvaděče) ani zakázanou oblastí. Čistá a deterministická funkce modelu.
+ * osy dveřních průchodů a kolmé odbočky k prvkům. Tělesem stěny čára prochází jen dveřmi, zezadu
+ * k prvku (`fromBehind`) a s `allowWalls` kolmým prostupem mezi místnostmi, nikdy ven ze stavby;
+ * zakázanou oblastí neprochází. Čistá a deterministická funkce modelu.
  */
 
 export interface CorridorOptions {
   /** Odstup osy koridoru od líce hrubé stěny, mm (preference uživatele, ne hodnota z normy). */
   wallOffsetMm: number;
   allowDoors: boolean;
+  /** Smí kolmo projít stěnou mezi dvěma místnostmi. */
+  allowWalls?: boolean;
   /** Výška roviny vedení nad podlahou (kvůli výškám zakázaných oblastí), mm. */
   zMm: number;
 }
@@ -28,7 +31,7 @@ export interface CorridorTerminal {
   facing: Vec2 | null;
   /** Stěna, na které prvek je. */
   wallId: Id | null;
-  /** Kabel smí přijít i zezadu skrz stěnu, na které prvek je (rozvaděč). */
+  /** Kabel smí přijít i zezadu skrz stěnu, na které prvek je. */
   fromBehind?: boolean;
 }
 
@@ -42,6 +45,9 @@ export interface CorridorLink {
   place: 'offset' | 'open' | 'close' | 'spur' | 'door';
   /** Odbočka skrz stěnu na zadní stranu prvku (`CorridorTerminal.fromBehind`). */
   behind?: true;
+  /** Prostup stěnou: `cross` = koridor pokračuje do sousední místnosti, `direct` = průvrt mezi
+   * prvky zády k sobě (u posunutých i s úsekem těsně podél stěny, `along`). */
+  through?: 'cross' | 'direct' | 'along';
 }
 
 export interface CorridorNet {
@@ -56,6 +62,12 @@ const JAMB_MM = 50;
 const TOL = 20;
 /** Osa dveří o tolik dál od stěny než pás je pořád koridor (úzká chodba), ne volná místnost. */
 const NARROW_MM = 500;
+/** Delší úsek uvnitř zdi už není kolmý prostup, čára by vedla stěnou podélně. */
+const MAX_WALL_MM = 800;
+/** O kolik smí být prvky zády k sobě posunuté, aby je spojil jeden šikmý průvrt, mm. */
+const BACK_TO_BACK_MM = 25;
+/** Do tohoto posunu vede kabel kolmo skrz stěnu a těsně podél ní, dál už koridorem, mm. */
+const ALONG_WALL_MM = 1000;
 
 interface Span {
   from: number;
@@ -65,7 +77,7 @@ interface CLine {
   o: Vec2;
   u: Vec2;
   span: Span;
-  kind: 'offset' | 'spur' | 'door';
+  kind: 'offset' | 'spur' | 'door' | 'cross';
   /** Odbočka začíná v místě prvku a dosud nedojela k první čáře. */
   spurTo: number;
   behind?: boolean;
@@ -247,9 +259,26 @@ export function corridorNet(
     const start = flip ? w.b : w.a;
     for (const side of [1, -1]) {
       const o = add(start, scale(perpLeft(u), side * (w.thicknessMm / 2 + opts.wallOffsetMm)));
-      for (const span of freeSpans(blocked(o, u, solids, null), reach)) {
-        if (span.to <= 0 || span.from >= len) continue;
-        addLine({ o, u, span, kind: 'offset', spurTo: 0 });
+      const free = freeSpans(blocked(o, u, solids, null), reach);
+      const along = (s: Span) => s.to > 0 && s.from < len;
+      for (const span of free) if (along(span)) addLine({ o, u, span, kind: 'offset', spurTo: 0 });
+      if (!opts.allowWalls) continue;
+      // koridor podél stěny pokračuje kolmo skrz příčnou stěnu do sousední místnosti
+      for (let i = 0; i + 1 < free.length; i++) {
+        const [x, y] = [free[i]!, free[i + 1]!];
+        const half = (y.from - x.to) / 2;
+        if ((!along(x) && !along(y)) || half * 2 > MAX_WALL_MM) continue;
+        const mid = add(o, scale(u, x.to + half));
+        if (![-1, 1].every((k) => inside(add(mid, scale(u, k * (half + 10)))))) continue;
+        const side = half + opts.wallOffsetMm + NARROW_MM;
+        const c = x.to + half;
+        lines.push({
+          o: mid,
+          u,
+          span: { from: Math.max(x.from - c, -side), to: Math.min(y.to - c, side) },
+          kind: 'cross',
+          spurTo: 0,
+        });
       }
     }
     for (const d of passages.get(w.id) ?? []) {
@@ -330,6 +359,7 @@ export function corridorNet(
     for (let j = i + 1; j < lines.length; j++) {
       const x = lines[i]!;
       const y = lines[j]!;
+      if (x.kind === 'cross' && y.kind === 'cross') continue;
       const den = cross(x.u, y.u);
       if (Math.abs(den) < 0.02) continue;
       const rel = sub(y.o, x.o);
@@ -363,8 +393,61 @@ export function corridorNet(
     );
   const links: CorridorLink[] = [];
   const seen = new Set<string>();
+  const pass = (a: number, b: number, dir: Vec2, through: NonNullable<CorridorLink['through']>) => {
+    const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+    if (a === b || seen.has(key)) return;
+    if (zones.some((z) => hitsZone(z, nodes[a]!, nodes[b]!, opts.zMm))) return;
+    const lenMm = distance(nodes[a]!, nodes[b]!);
+    links.push({ a, b, dir, lenMm, place: 'offset', through });
+    seen.add(key);
+  };
+  const sameAxis = (a: Id, b: Id) => {
+    if (a === b) return true;
+    const x = walls.find((w) => w.id === a);
+    const y = walls.find((w) => w.id === b);
+    if (!x || !y || Math.abs(x.thicknessMm - y.thicknessMm) > 1) return false;
+    const u = normalize(sub(x.b, x.a));
+    return [y.a, y.b].every((v) => Math.abs(cross(u, sub(v, x.a))) < 1);
+  };
+  if (opts.allowWalls)
+    terminals.forEach((x, i) => {
+      for (const y of terminals.slice(i + 1)) {
+        if (!x.facing || !y.facing || !x.wallId || !y.wallId) continue;
+        const d = sub(y.at, x.at);
+        // příčka v T-styku dělí stěnu na kusy, proto rozhoduje společná osa, ne tatáž stěna
+        const thick = walls.find((w) => w.id === x.wallId)?.thicknessMm;
+        if (!sameAxis(x.wallId, y.wallId) || Math.abs(-dot(d, x.facing) - thick!) > 1) continue;
+        const side = perpLeft(x.facing);
+        const shift = dot(side, d);
+        if (dot(x.facing, y.facing) > -0.99 || Math.abs(shift) > ALONG_WALL_MM) continue;
+        if (Math.abs(shift) <= BACK_TO_BACK_MM) {
+          pass(at.get(x.key)!, at.get(y.key)!, normalize(d), 'direct');
+          continue;
+        }
+        // průvrt za jedním z prvků a zbytek po té straně stěny, kde je druhý
+        const along = scale(side, shift);
+        for (const [from, to, v] of [
+          [x, y, along],
+          [y, x, scale(along, -1)],
+        ] as const) {
+          const corner = sub(to.at, v);
+          const u = normalize(v);
+          const len = Math.abs(shift);
+          if (blocked(corner, u, solids, null).some((b) => b.to > 1 && b.from < len - 1)) continue;
+          const n = nodeAt(corner);
+          pass(at.get(from.key)!, n, normalize(sub(corner, from.at)), 'direct');
+          pass(n, at.get(to.key)!, u, 'along');
+        }
+      }
+    });
   lines.forEach((l, i) => {
     const pts = on[i]!.sort((x, y) => x.t - y.t || x.n - y.n);
+    if (l.kind === 'cross') {
+      // jen mezi nejbližšími čarami na obou stranách stěny
+      const k = pts.findIndex((x) => x.t > 0);
+      if (k > 0) pass(pts[k - 1]!.n, pts[k]!.n, l.u, 'cross');
+      return;
+    }
     for (let k = 0; k + 1 < pts.length; k++) {
       const [x, y] = [pts[k]!, pts[k + 1]!];
       if (x.n === y.n) continue;

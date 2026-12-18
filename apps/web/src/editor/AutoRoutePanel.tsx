@@ -128,6 +128,15 @@ export function AutoRoutePanel() {
           />
           {t('autoRoute.doors')}
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            data-testid="auto-route-walls"
+            checked={set.allowWalls}
+            onChange={(e) => dispatch(setAutoRoute({ allowWalls: e.target.checked }))}
+          />
+          {t('autoRoute.walls')}
+        </label>
         <OptionalNumberField
           label={t('autoRoute.reserve')}
           value={p.cableReserves.pct ?? null}

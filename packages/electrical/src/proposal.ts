@@ -244,6 +244,17 @@ export function deviceInfos(p: Project, itemOf: ProposalOptions['itemOf']): Map<
   return out;
 }
 
+/** Místnost, která má podle pravidel vždy vlastní obvody (koupelna, venek). */
+export const needsOwnCircuit = (
+  p: Project,
+  profile: ProposalOptions['profile'],
+  type: string | null,
+): boolean =>
+  (type === 'bathroom' &&
+    ruleParam(profile, p.rulesOverrides, 'CIRCUIT.OWN_BATHROOM', 'required') === true) ||
+  (type === 'outdoor' &&
+    ruleParam(profile, p.rulesOverrides, 'CIRCUIT.OWN_OUTDOOR', 'required') === true);
+
 const deviceOrder = (a: Info, b: Info) =>
   a.floorIndex - b.floorIndex ||
   byNumber(a.roomNumber, b.roomNumber) ||
@@ -702,12 +713,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
     );
     return typeof v === 'number' && v > 0 ? v : null;
   };
-  const ownRoom = (type: string | null) =>
-    (type === 'bathroom' &&
-      ruleParam(opts.profile, project.rulesOverrides, 'CIRCUIT.OWN_BATHROOM', 'required') ===
-        true) ||
-    (type === 'outdoor' &&
-      ruleParam(opts.profile, project.rulesOverrides, 'CIRCUIT.OWN_OUTDOOR', 'required') === true);
+  const ownRoom = (type: string | null) => needsOwnCircuit(project, opts.profile, type);
 
   // spínače, ke kterým se svítidla a motory věší (i pevně zapojené, není-li to cyklus)
   const switchesIn = (roomId: Id | null, panelId: Id, kind: 'lighting' | 'blind', forId: Id) =>
@@ -849,6 +855,23 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
     open = newGroup(cur);
     openKey = mergeKey;
     groups.push(open);
+  }
+  // osamocená zásuvka místnosti nemá vlastní obvod, přidá se k nejbližší jiné skupině
+  if (maxOf('socket') === null) {
+    const joinable = (g: Group) =>
+      g.kind === 'socket' && g.heads.every((h) => !ownRoom(infos.get(h.id)!.roomType));
+    for (const g of groups.filter((x) => x.heads.length === 1 && joinable(x))) {
+      const me = infos.get(g.heads[0]!.id)!;
+      if (g.heads.length !== 1 || me.roomId === null) continue;
+      const near = groups
+        .filter((x) => x !== g && x.panelId === g.panelId && joinable(x))
+        .flatMap((x) => x.heads.map((h) => ({ group: x, at: infos.get(h.id)! })))
+        .filter((x) => x.at.device.floorId === me.device.floorId)
+        .sort((a, b) => dist(a.at, me) - dist(b.at, me) || deviceOrder(a.at, b.at))[0];
+      if (!near) continue;
+      near.group.heads.push(...g.heads);
+      groups.splice(groups.indexOf(g), 1);
+    }
   }
   for (const kind of ['socket', 'lighting'] as const)
     if (missingMax.has(kind))

@@ -472,6 +472,8 @@ const autoRouteSchema = z.preprocess(
     mode: z.enum(AUTO_ROUTE_MODES),
     sharedCorridors: z.boolean(),
     allowDoors: z.boolean(),
+    // starší projekty volbu nemají
+    allowWalls: z.boolean().default(true),
     topology: z.enum(SOCKET_TOPOLOGIES),
   }),
 );
