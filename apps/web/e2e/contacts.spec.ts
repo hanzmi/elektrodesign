@@ -44,7 +44,10 @@ test('okenní kontakt se připojí na vstup KNX binárního vstupu a na rozhran�
 
   await clickMm(page, 600, 130);
   await expect(page.getByTestId('connect-device').locator('option')).toHaveCount(2);
-  await page.getByTestId('connect-device').selectOption({ label: 'BI01 · KNX binární vstup' });
+  // u přístroje je vidět, kolik vstupů zbývá
+  await page
+    .getByTestId('connect-device')
+    .selectOption({ label: 'BI01 · KNX binární vstup – volné 4/4' });
   await page.getByTestId('connect-save').click();
   await expect(status).toHaveText('Připojeno: RP/BI01.1 · RP/BI01.1.1');
   await expect(page.getByTestId('cable-signal')).toContainText('Signální kabel kontaktu');
@@ -52,7 +55,9 @@ test('okenní kontakt se připojí na vstup KNX binárního vstupu a na rozhran�
 
   // druhému kontaktu se nabídne první volný vstup; pak ho přepojit na rozhraní v krabici
   await clickMm(page, 1600, 130);
-  await page.getByTestId('connect-device').selectOption({ label: 'BI01 · KNX binární vstup' });
+  await page
+    .getByTestId('connect-device')
+    .selectOption({ label: 'BI01 · KNX binární vstup – volné 3/4' });
   await expect(page.getByTestId('connect-channel')).toHaveValue('2');
   await page.getByTestId('connect-mode-device').click();
   await page.getByTestId('connect-pick').click();

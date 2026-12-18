@@ -21,6 +21,7 @@ import {
   ledSpan,
   linkStatus,
   outputPairRule,
+  occupancy,
   outputUsage,
   panelByDevice,
   panelOccupancy,
@@ -362,10 +363,14 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   <option value="">{t('link.choose')}</option>
                   {panelDevices.map((x) => {
                     const rule = connectToPanelDeviceRule(item, x);
+                    const occ = occupancy(p, x.id, categoryOf, ledOf);
                     return (
                       <option key={x.id} value={x.id} disabled={!rule.ok}>
                         {x.label || '?'} · {t(`panelDevice.kind.${x.kind}`)}
                         {x.channelType ? ` ${t(`panelDevice.channelType.${x.channelType}`)}` : ''}
+                        {occ.total > 1
+                          ? ` – ${t('link.channelsFree', { free: occ.total - occ.used, total: occ.total })}`
+                          : ''}
                         {!rule.ok ? ` – ${t(`link.refusal.${rule.reason}`)}` : ''}
                       </option>
                     );

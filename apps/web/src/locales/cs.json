@@ -1207,6 +1207,7 @@
     },
     "free": "volný",
     "used": "prvků v obvodu: {{count}}",
+    "channelsFree": "volné {{free}}/{{total}}",
     "ledOf": "další barva pásku z kanálu {{name}}",
     "noLedActuator": "V rozvaděči není KNX aktor s kanály LED CV pro tento prvek. Připojte ho za LED zdroj nebo ovladač (Za prvek).",
     "ledBehind": "Pořadí: LED zdroj → ovladač → pásek. Jednobarevný pásek může být přímo za zdrojem, stejné pásky jdou řadit za sebe.",
