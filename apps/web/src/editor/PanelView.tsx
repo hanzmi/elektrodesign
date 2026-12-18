@@ -275,7 +275,7 @@ export function PanelView() {
           }
         />
       </aside>
-      <section className="panel-view-main">
+      <section className={`panel-view-main${sub === 'front' ? ' front' : ''}`}>
         <div className="panel-subtabs" role="tablist">
           {SUB_VIEWS.map((v) => (
             <button

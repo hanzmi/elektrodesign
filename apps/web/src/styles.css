@@ -2060,6 +2060,20 @@ button.linklike.ctl {
   overflow: auto;
   padding: 16px 20px;
 }
+/* čelní pohled vyplní zbylou výšku, posouvá se jen jeho rám */
+.panel-view-main.front {
+  display: flex;
+  flex-direction: column;
+}
+.panel-view-main.front > * {
+  flex-shrink: 0;
+}
+.panel-view-main.front > .zoom-box {
+  flex: 1 0 360px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .panel-issues {
   margin: 0 0 10px;
   padding-left: 18px;
@@ -2075,8 +2089,11 @@ button.linklike.ctl {
   min-width: 32px;
 }
 .zoom-box-view {
+  flex: 1 1 0;
+  min-height: 0;
   overflow: auto;
-  max-height: max(360px, calc(100vh - 300px));
+  /* místo pro posuvník je stálé, obsah na šířku rámu se jeho objevením nezmenší */
+  scrollbar-gutter: stable;
   cursor: grab;
 }
 .zoom-box-view:active {

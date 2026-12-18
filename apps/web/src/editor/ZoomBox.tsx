@@ -6,6 +6,15 @@ const MAX = 6;
 /** Posun ukazatele (px), od kterého jde o posun pohledu, ne o klik. */
 const PAN_PX = 4;
 
+/** Je bod na posuvníku rámu? Tam platí běžné posouvání, ne posun tažením ani přiblížení. */
+function onScrollbar(el: HTMLElement, e: { clientX: number; clientY: number }): boolean {
+  const r = el.getBoundingClientRect();
+  return (
+    e.clientX >= r.left + el.clientLeft + el.clientWidth ||
+    e.clientY >= r.top + el.clientTop + el.clientHeight
+  );
+}
+
 /**
  * Rám s přiblížením obsahu: kolečko u kurzoru, tlačítka, posun tažením za prázdné místo.
  * `zoom` null = obsah na šířku rámu. Prvky se `data-nopan` (a vše v nich) posun nespouštějí.
@@ -57,7 +66,7 @@ export function ZoomBox(props: {
   useEffect(() => {
     const el = box.current!;
     const onWheel = (e: WheelEvent) => {
-      if (e.shiftKey) return;
+      if (e.shiftKey || onScrollbar(el, e)) return;
       e.preventDefault();
       wheel.current(Math.exp(-e.deltaY * 0.0015), { x: e.clientX, y: e.clientY });
     };
@@ -95,8 +104,10 @@ export function ZoomBox(props: {
         className="zoom-box-view"
         data-testid={`${props.testId}-box`}
         onPointerDown={(e) => {
-          if (e.button !== 0 || (e.target as Element).closest('[data-nopan]')) return;
           const el = box.current!;
+          pan.current = null;
+          if (e.button !== 0 || (e.target as Element).closest('[data-nopan]')) return;
+          if (onScrollbar(el, e)) return;
           pan.current = {
             x: e.clientX,
             y: e.clientY,
@@ -107,10 +118,19 @@ export function ZoomBox(props: {
         }}
         onPointerMove={(e) => {
           const s = pan.current;
-          if (!s || e.buttons === 0) return;
+          if (!s) return;
+          if (e.buttons === 0) {
+            // tlačítko puštěné mimo rám
+            pan.current = null;
+            return;
+          }
           const [dx, dy] = [e.clientX - s.x, e.clientY - s.y];
           if (!s.moved && Math.hypot(dx, dy) < PAN_PX) return;
-          s.moved = true;
+          if (!s.moved) {
+            s.moved = true;
+            // posun pokračuje, i když ukazatel z rámu vyjede
+            box.current!.setPointerCapture(e.pointerId);
+          }
           box.current!.scrollLeft = s.left - dx;
           box.current!.scrollTop = s.top - dy;
         }}
