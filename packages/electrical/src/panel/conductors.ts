@@ -333,15 +333,15 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
       ids: [rcd.id],
     });
   }
-  // vstupní N chráničů a RCBO z hlavní N přípojnice (za rozdělením PEN)
-  for (const id of wiring.neutralFeeds) {
+  // vstupní N chráničů a RCBO z hlavní N přípojnice (za rozdělením PEN) nebo z N chrániče nad nimi
+  for (const { id, bar: b } of wiring.neutralFeeds) {
     const pd = byId.get(id);
     if (!pd) continue;
     out.push({
       use: 'nFeed',
-      net: 'nFeed',
+      net: b === 'main' ? 'nFeed' : `nFeed:${b}`,
       gutter: 'left',
-      from: bar(nBarKey('main'), 0.1875),
+      from: bar(nBarKey(b), b === 'main' ? 0.1875 : 0.25),
       to: dev(pd, inBottom(pd), poleShare(wiring, pd, 'N')),
       core: 'N',
       ids: [id],

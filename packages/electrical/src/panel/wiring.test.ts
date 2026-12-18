@@ -599,7 +599,10 @@ describe('N přípojnice podle chráničů', () => {
       ['FA03', 'device'],
     ]);
     // vstupní N dostává chránič i jistič s chráničem z hlavní N přípojnice, jistič ne
-    expect(w.neutralFeeds).toEqual([fi, fa3]);
+    expect(w.neutralFeeds).toEqual([
+      { id: fi, bar: 'main' },
+      { id: fa3, bar: 'main' },
+    ]);
     expect(w.nBars).toEqual([
       // propojka z PE, jeden vývod a vstupní N chrániče a RCBO
       { id: 'main', label: 'N', count: 4 },
@@ -608,6 +611,35 @@ describe('N přípojnice podle chráničů', () => {
     ]);
     // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
     expect([w.peCount, w.peRail]).toEqual([3, 4]);
+  });
+});
+
+describe('jistič s chráničem pod chráničem', () => {
+  it('L i vstupní N vedou z chrániče, N vývodu zůstane u přístroje', () => {
+    const s = setup();
+    const fi = s.pd('rcd', 'FI01', { phases: ['L1'], place: true });
+    const fa = s.pd('rcbo', 'FA06', { rcdId: fi, phases: ['L1'], place: true });
+    const build = () =>
+      panelWiring(s.p, s.panelId, [row('RP/FA06', fa, { deviceIds: ['a' as Id] })]);
+    const w = build();
+    expect(w.links.filter((l) => l.to === fa)).toEqual([{ from: fi, to: fa, kind: 'wire' }]);
+    expect(w.neutralFeeds).toContainEqual({ id: fa, bar: fi });
+    expect(w.terminals[0]!.nBar).toBe('device');
+    // N přípojnice chrániče: N z chrániče a vstup RCBO; hlavní: propojka z PE a vstup chrániče
+    expect(w.nBars.map((b) => b.count)).toEqual([2, 2]);
+    const wires = panelConductors(
+      w,
+      [fi, fa].map((id) => s.p.panelDevices[id]!),
+    ).filter((c) => c.ids.at(-1) === fa && (c.use === 'link' || c.use === 'nFeed'));
+    expect(wires.map((c) => [c.use, c.from.at === 'bar' ? 'bar' : 'device', c.to])).toEqual([
+      ['link', 'device', { at: 'device', deviceId: fa, bottom: false, share: 0.25 }],
+      ['nFeed', 'bar', { at: 'device', deviceId: fa, bottom: false, share: 0.75 }],
+    ]);
+    // zpět na přívod
+    s.run(updatePanelDevice({ id: fa, rcdId: null }));
+    const main = build();
+    expect(main.links.filter((l) => l.to === fa)).toEqual([{ from: null, to: fa, kind: 'wire' }]);
+    expect(main.neutralFeeds).toContainEqual({ id: fa, bar: 'main' });
   });
 });
 

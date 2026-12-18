@@ -188,8 +188,7 @@ export function panelDrawing(
   // ---------- větve a jejich pořadí ----------
   const outgoing = of('breaker', 'rcbo');
   const rcds = of('rcd');
-  const inGroup = (b: PanelDevice) =>
-    b.kind === 'breaker' && b.rcdId !== null && rcds.some((r) => r.id === b.rcdId);
+  const inGroup = (b: PanelDevice) => b.rcdId !== null && rcds.some((r) => r.id === b.rcdId);
   const singles = outgoing.filter((b) => !inGroup(b));
   const branches: Branch[] = [
     { cols: [{ kind: 'supply', pd: of('mainSwitch')[0] ?? null, group: null }], rcd: null },

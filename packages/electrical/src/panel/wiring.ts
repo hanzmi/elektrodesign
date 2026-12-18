@@ -212,8 +212,8 @@ export interface PanelWiring {
   blocks: Record<TerminalBlockKind | 'll', number>;
   /** N přípojnice: hlavní a za každým chráničem, s počtem všech připojených N vodičů včetně přívodu. */
   nBars: NBar[];
-  /** Přístroje s chráničem, do kterých vede N z hlavní N přípojnice (chrániče a RCBO). */
-  neutralFeeds: Id[];
+  /** Vstupní N chráničů a RCBO: z hlavní N přípojnice, u RCBO pod chráničem z jeho N přípojnice. */
+  neutralFeeds: { id: Id; bar: Id | 'main' }[];
   /** N zdrojů KNX a 12/24 V za jejich jističem. */
   supplyNeutrals: { id: Id; bar: NBarRef; breakerId: Id }[];
   /** Zdroje KNX s jističem: jejich PE vede z PE přípojnice. */
@@ -294,8 +294,10 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
 
   // větve z hlavního vypínače (nebo přímo z přívodu)
   const rcdIds = new Set(of('rcd').map((d) => d.id));
-  const standalone = of('breaker').filter((b) => !b.rcdId || !rcdIds.has(b.rcdId));
-  for (const pd of [...of('spd'), ...of('rcd'), ...of('rcbo'), ...standalone])
+  const standalone = [...of('rcbo'), ...of('breaker')].filter(
+    (b) => !b.rcdId || !rcdIds.has(b.rcdId),
+  );
+  for (const pd of [...of('spd'), ...of('rcd'), ...standalone])
     links.push({ from: head, to: pd.id, kind: 'wire' });
 
   // jističe pod chráničem: propojkou, pokud leží souvisle hned za ním na téže liště
@@ -315,6 +317,9 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
     }
     for (const b of group)
       links.push({ from: rcd.id, to: b.id, kind: bridged.has(b.id) ? 'busbar' : 'wire' });
+    // jistič s chráničem potřebuje i N, proto vede z chrániče vodiči
+    for (const b of of('rcbo').filter((b) => b.rcdId === rcd.id))
+      links.push({ from: rcd.id, to: b.id, kind: 'wire' });
   }
 
   // napájení KNX aktorů a zdrojů 12/24 V; LED aktory ze zdroje
@@ -432,7 +437,11 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
       .reduce((n, g) => n + g.conductors.filter((x) => x === 'N').length, 0);
   const peOf = (has: (g: TerminalGroup) => boolean) =>
     terminals.filter((g) => has(g) && g.conductors.includes('PE')).length;
-  const neutralFeeds = [...of('rcd'), ...of('rcbo')].map((d) => d.id);
+  const neutralFeeds = [...of('rcd'), ...of('rcbo')].map((d) => ({
+    id: d.id,
+    bar: d.kind === 'rcbo' && d.rcdId && rcdSet.has(d.rcdId) ? d.rcdId : ('main' as const),
+  }));
+  const feedN = (bar: Id | 'main') => neutralFeeds.filter((x) => x.bar === bar).length;
   const supplyNeutrals = [
     ...all.filter(isMainsPsu),
     ...of('knxActuator').filter(isBlindActuator),
@@ -489,11 +498,15 @@ export function panelWiring(p: Project, panelId: Id, rows: readonly CircuitRow[]
       {
         id: 'main' as const,
         label: 'N',
-        count: inN + nCount('main') + neutralFeeds.length + dcN('main'),
+        count: inN + nCount('main') + feedN('main') + dcN('main'),
       },
       ...of('rcd')
         .sort(byLabel)
-        .map((r) => ({ id: r.id, label: `N ${r.label}`, count: 1 + nCount(r.id) + dcN(r.id) })),
+        .map((r) => ({
+          id: r.id,
+          label: `N ${r.label}`,
+          count: 1 + nCount(r.id) + feedN(r.id) + dcN(r.id),
+        })),
     ],
     peCount:
       inPe + (penSplit ? 1 : 0) + (main ? 1 : 0) + peOf((g) => !g.ownNPe) + supplyEarths.length,

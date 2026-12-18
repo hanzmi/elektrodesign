@@ -271,7 +271,7 @@ function PanelDeviceRow(props: {
               }
             />
           )}
-          {pd.kind !== 'rcd' && pd.kind !== 'rcbo' && rcds.length > 0 && (
+          {pd.kind !== 'rcd' && rcds.length > 0 && (
             <SelectField
               label={t('panelDevice.rcd')}
               value={pd.rcdId ?? ''}

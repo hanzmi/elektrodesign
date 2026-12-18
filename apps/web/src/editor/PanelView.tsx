@@ -1875,7 +1875,7 @@ function DeviceDetail(props: { pd: PanelDevice }) {
       {(pd.kind === 'rcd' || pd.kind === 'breaker' || pd.kind === 'rcbo') && (
         <PhaseFields pd={pd} />
       )}
-      {pd.kind === 'breaker' && (
+      {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
         <SelectField
           label={t('panelView.fedBy')}
           value={pd.rcdId ?? ''}
