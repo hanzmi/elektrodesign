@@ -7,7 +7,8 @@ import { parseGroupAddress } from './wiring-commands';
  * Datový typ podle funkce: spínání 1.001, stmívání 3.007, žaluzie 1.008, scéna 17.001.
  */
 
-const DPT: Record<ControlFunction, string> = {
+/** Datový typ ETS podle funkce (export i kontrola importu). */
+export const KNX_DPT: Record<ControlFunction, string> = {
   switch: 'DPST-1-1',
   dim: 'DPST-3-7',
   blind: 'DPST-1-8',
@@ -68,7 +69,7 @@ export function groupAddressCsv(p: Project, opts: GroupAddressCsvOptions = {}): 
       middle = a[1];
       rows.push([middleName(middle), `${main}/${middle}/-`, '', '', '', '', 'Auto']);
     }
-    rows.push([g.name, g.address, '', '', '', DPT[g.function], 'Auto']);
+    rows.push([g.name, g.address, '', '', '', KNX_DPT[g.function], 'Auto']);
   }
   return '﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n') + '\r\n';
 }
