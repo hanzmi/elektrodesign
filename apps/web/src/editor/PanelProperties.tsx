@@ -38,6 +38,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BlindGroups } from './BlindGroups';
 import { DcBars } from './DcBars';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useCircuitLabels } from './circuit-labels';
@@ -509,6 +510,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
             testId="pd-channels"
             onCommit={(v) => upd({ id: pd.id, channels: v })}
           />
+          <BlindGroups pd={pd} />
           {isLedActuator(pd) && (
             <>
               <OptionalNumberField

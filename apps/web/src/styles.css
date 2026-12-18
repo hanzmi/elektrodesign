@@ -994,6 +994,22 @@ button.linklike.ctl {
   gap: 0.4rem;
   align-items: baseline;
 }
+.blind-groups h4 {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 0.85rem;
+}
+.blind-group-list {
+  list-style: none;
+  margin: 0 0 0.3rem;
+  padding: 0;
+}
+.blind-group-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: end;
+  margin-bottom: 0.2rem;
+}
 .pd-port {
   min-width: 1.5rem;
   font-weight: 600;

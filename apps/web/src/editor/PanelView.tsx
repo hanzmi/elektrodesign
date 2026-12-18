@@ -23,9 +23,11 @@ import {
   type PanelWiring,
   type ConductorEnd,
   channelName,
+  BLIND_TERMINALS,
   channelShare,
   dcShare,
   hasKnxTerminal,
+  isBlindActuator,
   isLedActuator,
   isMainsPsu,
   knxShare,
@@ -1109,25 +1111,54 @@ function Front(props: {
                     {props.wiring &&
                       (pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput') && (
                         <>
-                          {pd.kind === 'knxActuator' && !isLedActuator(pd) && (
-                            <circle
-                              cx={poleDx(pd, null)}
-                              cy={g.devH - 5}
-                              r={3}
-                              className="pf-port"
-                            />
-                          )}
-                          {Array.from({ length: pd.channels ?? 0 }, (_, c) => (
-                            <circle
-                              key={c}
-                              cx={channelShare(props.wiring, pd, c + 1) * devW(pd)}
-                              cy={5}
-                              r={3}
-                              data-testid="pf-port"
-                              data-pole={isLedActuator(pd) ? channelName(c + 1) : undefined}
-                              className={`pf-port${usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
-                            />
-                          ))}
+                          {pd.kind === 'knxActuator' &&
+                            !isLedActuator(pd) &&
+                            // žaluziový aktor má dole jen napájení elektroniky L/N, je-li
+                            (isBlindActuator(pd) ? (pd.mainsPowered ? ['L', 'N'] : []) : ['L']).map(
+                              (pole) => (
+                                <circle
+                                  key={pole}
+                                  cx={poleDx(pd, pole)}
+                                  cy={g.devH - 5}
+                                  r={3}
+                                  data-testid="pf-port"
+                                  data-pole={pole}
+                                  className={`pf-port ${pole === 'N' ? 'n' : ''}`}
+                                />
+                              ),
+                            )}
+                          {isBlindActuator(pd) &&
+                            Array.from({ length: pd.channels ?? 0 }, (_, c) =>
+                              BLIND_TERMINALS.map((core, j) => (
+                                <circle
+                                  key={`${c}-${core}`}
+                                  cx={channelShare(props.wiring, pd, c + 1, j, 3) * devW(pd)}
+                                  cy={5}
+                                  r={2.5}
+                                  data-testid="pf-port"
+                                  data-pole={`${channelName(c + 1)}${core === 'L' ? 'L' : core === 'BK' ? '▲' : '▼'}`}
+                                  className={`pf-port${core === 'L' ? '' : usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
+                                >
+                                  <title>
+                                    {t(`panelView.blindTerminal.${core}`, {
+                                      channel: channelName(c + 1),
+                                    })}
+                                  </title>
+                                </circle>
+                              )),
+                            )}
+                          {!isBlindActuator(pd) &&
+                            Array.from({ length: pd.channels ?? 0 }, (_, c) => (
+                              <circle
+                                key={c}
+                                cx={channelShare(props.wiring, pd, c + 1) * devW(pd)}
+                                cy={5}
+                                r={3}
+                                data-testid="pf-port"
+                                data-pole={isLedActuator(pd) ? channelName(c + 1) : undefined}
+                                className={`pf-port${usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
+                              />
+                            ))}
                         </>
                       )}
                     {props.wiring && (isLedActuator(pd) || pd.kind === 'dcSupply') && (

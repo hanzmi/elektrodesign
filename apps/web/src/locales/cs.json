@@ -1360,6 +1360,11 @@
     "link_dcParallel": "Paralelní propojení zdrojů {{from}} a {{to}}",
     "link_dc": "Napájení 12/24 V {{to}} ze zdroje {{from}}",
     "knxBus": "Sběrnice KNX mezi přístroji linie",
+    "blindTerminal": {
+      "BK": "{{channel}} ▲ (černá)",
+      "L": "{{channel}} L – společný přívod kanálu",
+      "BN": "{{channel}} ▼ (hnědá)"
+    },
     "knxTerminal": "Svorka sběrnice KNX (− / +)",
     "link_busbar": "Propojovací lišta chrániče {{from}}",
     "outputDevices": "{{n}} prvků",
@@ -1513,6 +1518,7 @@
     "noSupply": "KNX aktor {{label}} nemá napájecí jistič.",
     "noPsuBreaker": "Zdroj {{label}} nemá napájecí jistič.",
     "noDcSupply": "LED aktor {{label}} nemá v rozvaděči zdroj 12/24 V, ze kterého by byl napájen.",
+    "blindChannelOver": "Žaluziový aktor {{label}}: kanály {{channels}} jistí {{breaker}} {{a}} A, kontakty kanálu ale sepnou jen {{maxA}} A. Zvolte menší jistič.",
     "ledChannelOver": "LED aktor: kanál {{channel}} je přetížený, pásky odebírají {{a}} A a kanál unese {{maxA}} A.",
     "dcFuseOver": "Pojistka {{fuseA}} A nechrání LED aktor {{label}}, který snese nejvýš {{maxA}} A.",
     "dcFuseTerminal": "Pojistka {{fuseA}} A v přívodu {{label}}: svorka PYK 4 SLD snese jen {{terminalA}} A. Zvolte pojistkovou svorku pro vyšší proud.",
@@ -1638,6 +1644,18 @@
     "supplyAuto": "automaticky: {{label}}",
     "duplicate": "Duplikovat",
     "channelMaxA": "Nejvyšší proud kanálu (A)",
+    "blind": {
+      "mainsPowered": "Napájení elektroniky 230 V (svorky L, N z jističe první skupiny)",
+      "channelMaxA": "Spínací proud kanálu podle výrobce (A)",
+      "groups": "Skupiny kanálů (společné L)",
+      "firstGroup": "napájí {{label}} (pole Napájen z)",
+      "firstGroupNone": "jistič vyberte v poli Napájen z",
+      "from": "Od kanálu",
+      "breaker": "Jistič",
+      "remove": "Odebrat",
+      "add": "Přidat skupinu kanálů",
+      "hint": "N motorů každé skupiny patří k jističi nebo chrániči své skupiny, N skupin se nespojují."
+    },
     "inputMaxA": "Nejvyšší celkový proud aktoru (A)",
     "inputFromChannels": "Nezadáno, počítá se součet kanálů {{a}} A.",
     "fuse": "Pojistka v přívodu V+ (A)",
