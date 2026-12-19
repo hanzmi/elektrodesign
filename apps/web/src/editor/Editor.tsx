@@ -1077,7 +1077,9 @@ export function Editor(props: {
           floorId,
           points: routeDraft.map((d) => d.pt),
           laying: settings.routeLaying,
-          zMm: settings.routeZMm ?? floor.clearHeightMm,
+          zMm:
+            settings.routeZMm ??
+            (settings.routeLaying === 'floorConduit' ? 0 : floor.clearHeightMm),
           ...(settings.routeTargetId && project.routes[settings.routeTargetId]
             ? { routeId: settings.routeTargetId }
             : {}),

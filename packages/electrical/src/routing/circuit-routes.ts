@@ -1,6 +1,6 @@
 import { type Id, type PathPoint, type Project, effectiveRouteNodes } from '@ed/core';
 import { type Vec2, distance, floorWallCrossings, segmentIntersection } from '@ed/geometry';
-import { terminalLabel, traceToPanel } from '../connections';
+import { terminalLabel, cableTerminal } from '../connections';
 import { type RoutedCircuit, isAutoRouted, routedCircuits } from './auto-route';
 import { type RoutedCable, type RoutingOptions, routeAll } from './route';
 
@@ -319,8 +319,7 @@ function crossingsOf(
     if (own !== undefined) return own;
     const line = c.lineId ? p.busLines[c.lineId] : undefined;
     if (line) return `KNX ${line.area}.${line.line}`;
-    const t =
-      c.kind === 'power' || c.kind === 'signal' ? traceToPanel(p, c.deviceId).terminal : null;
+    const t = c.kind === 'power' || c.kind === 'signal' ? cableTerminal(p, c.deviceId) : null;
     return t ? terminalLabel(p, t) : (c.cableType ?? c.kind);
   };
   const mine: Run[] = [];

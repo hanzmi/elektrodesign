@@ -1,4 +1,5 @@
 import {
+  dropDrawnCables,
   type CommandContext,
   CommandError,
   type EnclosureMounting,
@@ -217,7 +218,9 @@ export const setPanelFeed = defineCommand<{ panelId: Id; feedDeviceId: Id | null
   'panel.feed',
   (d, { panelId, feedDeviceId }) => {
     const p = panelOf(d, panelId);
+    const parent = feedDeviceId === null ? null : d.panelDevices[feedDeviceId]?.panelId;
     if (feedDeviceId === null) {
+      dropDrawnCables(d, p.deviceId);
       p.feedDeviceId = null;
       p.fedFrom = null;
       return;
@@ -234,6 +237,7 @@ export const setPanelFeed = defineCommand<{ panelId: Id; feedDeviceId: Id | null
       (o) => o.id !== panelId && o.feedDeviceId === feedDeviceId,
     );
     if (taken) throw new CommandError(`Vývod ${feed.label} už napájí rozvaděč ${taken.label}.`);
+    if (p.fedFrom !== parent) dropDrawnCables(d, p.deviceId);
     p.feedDeviceId = feedDeviceId;
     p.fedFrom = feed.panelId;
   },

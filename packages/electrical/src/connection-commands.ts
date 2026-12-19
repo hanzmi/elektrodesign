@@ -1,4 +1,5 @@
 import {
+  dropDrawnCables,
   NO_OUTPUT_KINDS,
   type ActuatorChannelType,
   type CommandContext,
@@ -195,6 +196,7 @@ export const updatePanel = defineCommand<{
       if (feedsInto(d, fedFrom, id))
         throw new CommandError('Rozvaděč nemůže být napájen sám ze sebe.');
     }
+    if (p.fedFrom !== fedFrom) dropDrawnCables(d, p.deviceId);
     p.fedFrom = fedFrom;
     // zvolený vývod musí patřit novému nadřazenému rozvaděči
     if (p.feedDeviceId && d.panelDevices[p.feedDeviceId]?.panelId !== fedFrom)

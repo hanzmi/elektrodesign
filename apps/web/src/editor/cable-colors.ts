@@ -1,6 +1,7 @@
 import type { Id, Project } from '@ed/core';
 import {
   type RoutedCable,
+  cableTerminal,
   circuitDevices,
   panelByDevice,
   terminalLabel,
@@ -39,7 +40,7 @@ export function cableColorKey(p: Project, c: RoutedCable, mode: CableColorMode):
     const line = c.lineId ? p.busLines[c.lineId] : undefined;
     return line ? `KNX ${line.area}.${line.line}` : '?';
   }
-  const t = traceToPanel(p, c.deviceId).terminal;
+  const t = cableTerminal(p, c.deviceId);
   return t ? terminalLabel(p, t) : '?';
 }
 

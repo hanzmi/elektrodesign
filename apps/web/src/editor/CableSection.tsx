@@ -2,6 +2,7 @@ import type { CableKind, Id } from '@ed/core';
 import {
   cableOf,
   isExtraLowVoltage,
+  panelFeeder,
   setCableBends,
   setCableFree,
   setCableLocked,
@@ -37,6 +38,7 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
   const entity = cableOf(p, props.deviceId, props.kind);
   const ref = { deviceId: props.deviceId, kind: props.kind };
   const locked = entity?.locked ?? false;
+  const feeder = props.kind === 'power' && panelFeeder(p, props.deviceId) !== null;
   const { byCode } = useCatalog();
   const led =
     props.kind === 'power' &&
@@ -49,7 +51,9 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
             ? 'cable.titleBus'
             : props.kind === 'signal'
               ? 'cable.titleSignal'
-              : 'cable.title',
+              : feeder
+                ? 'cable.titleFeeder'
+                : 'cable.title',
         )}
       </legend>
       <TextField
@@ -60,7 +64,9 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
       />
       {!entity?.cableType && c.cableType && (
         <p className="meta">
-          {t(led ? 'cable.typeLed' : 'cable.typeDefault', { type: c.cableType })}
+          {t(led ? 'cable.typeLed' : feeder ? 'cable.typeFeeder' : 'cable.typeDefault', {
+            type: c.cableType,
+          })}
         </p>
       )}
       <p className="cable-length" data-testid={`cable-length-${props.kind}`}>

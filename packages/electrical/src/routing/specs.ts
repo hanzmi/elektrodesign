@@ -1,12 +1,12 @@
 import type { CatalogItem } from '@ed/catalog';
 import { type CableKind, type Id, type Project, isAssemblyBridge } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
-import { isContact } from '../connections';
+import { isContact, panelFeeder } from '../connections';
 import { twoOptOpenPath } from '../two-opt';
 
 /**
  * Které kabely v projektu jsou (M4 C4): silový kabel z každého připojení (prvek → předchozí prvek
- * nebo rozvaděč přístroje; u okenního kontaktu signální), sběrnicový kabel mezi sousedy řetězu účastníků linie KNX a
+ * nebo rozvaděč přístroje; u okenního kontaktu signální), přívod podružného rozvaděče z nadřazeného, sběrnicový kabel mezi sousedy řetězu účastníků linie KNX a
  * slaboproudý kabel z každého propojeného portu do racku (do hvězdy, v2 S2).
  */
 export interface CableSpec {
@@ -22,6 +22,8 @@ export interface CableSpec {
   defaultType: string | null;
   /** Linie u sběrnicového kabelu. */
   lineId: Id | null;
+  /** Přívod podružného rozvaděče: na obou koncích je rozvaděč. */
+  feeder?: true;
 }
 
 type ItemOf = (code: string) => CatalogItem | null;
@@ -129,6 +131,24 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
       toPanel,
       defaultType: defaultCableType(item(c.deviceId), kind),
       lineId: null,
+    });
+  }
+  for (const x of Object.values(p.panels)) {
+    const feed = panelFeeder(p, x.deviceId);
+    if (!feed || !p.devices[x.deviceId] || !p.devices[feed.parent.deviceId]) continue;
+    // značka rozvaděče připojená jako prvek už kabel má
+    if (out.some((s) => s.deviceId === x.deviceId)) continue;
+    out.push({
+      deviceId: x.deviceId,
+      kind: 'power',
+      port: 0,
+      toDeviceId: feed.parent.deviceId,
+      toPanel: true,
+      defaultType: feed.terminal
+        ? (p.panelDevices[feed.terminal.panelDeviceId]?.feederCable ?? null)
+        : null,
+      lineId: null,
+      feeder: true,
     });
   }
   for (const line of Object.values(p.busLines)) {

@@ -469,6 +469,9 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   }
   for (const pd of Object.values(project.panelDevices))
     if (pd.supplyId) occupied.add(tkey(pd.supplyId, 1));
+  // vývod, ze kterého je napájený podružný rozvaděč
+  for (const x of Object.values(project.panels))
+    if (x.feedDeviceId) occupied.add(tkey(x.feedDeviceId, 1));
   for (const l of Object.values(project.controlLinks))
     if (!canAutomationModify(l) && l.target.kind === 'channel') {
       const t = l.target;

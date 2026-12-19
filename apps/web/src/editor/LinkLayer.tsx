@@ -1,5 +1,5 @@
 import { labelRows } from './label-layout';
-import { type Id, type Point, type Project, isAssemblyBridge } from '@ed/core';
+import { type Id, type Point, type Project, connectionOfDevice, isAssemblyBridge } from '@ed/core';
 import {
   type LinkStatus,
   type RoutedCable,
@@ -10,6 +10,7 @@ import {
   isWiredToController,
   linkStatus,
   panelByDevice,
+  panelFeeder,
   traceToPanel,
 } from '@ed/electrical';
 import { Circle, Group, Line, Text } from 'react-konva';
@@ -195,6 +196,37 @@ export function LinkLayer(props: {
             opacity={dim && !isHot ? 0.3 : 0.9}
             {...(isNew ? { listening: false } : pick(c.deviceId, kind))}
             data-testid={isNew ? 'link-line-preview' : 'link-line'}
+          />,
+        ),
+      );
+    }
+  // přívody podružných rozvaděčů
+  if (showPower && props.cables)
+    for (const c of props.cables.values()) {
+      if (
+        c.kind !== 'power' ||
+        connectionOfDevice(p, c.deviceId) ||
+        !panelFeeder(p, c.deviceId) ||
+        props.hidden?.has(c.deviceId) ||
+        props.drawnElsewhere?.has(c.deviceId)
+      )
+        continue;
+      const a = centerOf(c.deviceId);
+      const b = centerOf(c.toDeviceId);
+      const runs = cablePoints(c) ?? (a && b ? [[a.x, a.y, b.x, b.y]] : []);
+      const isHot = selectedId === c.deviceId || isSelCable(c.deviceId, 'power');
+      runs.forEach((pts, i) =>
+        lines.push(
+          <Line
+            key={`feeder-${c.deviceId}-${i}`}
+            points={pts}
+            stroke={isHot ? HIGHLIGHT : (props.colorOf?.(c) ?? POWER)}
+            strokeWidth={isHot ? w * 1.8 : w}
+            {...(c.status === 'route' || c.status === 'frozen' ? {} : { dash: [w * 2, w * 2] })}
+            opacity={dim && !isHot ? 0.3 : 0.9}
+            lineJoin="round"
+            {...pick(c.deviceId, 'power')}
+            data-testid="feeder-line"
           />,
         ),
       );

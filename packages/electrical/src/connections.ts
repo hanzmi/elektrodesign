@@ -337,6 +337,26 @@ export function panelByDevice(p: Project, deviceId: Id): Panel | null {
   return Object.values(p.panels).find((x) => x.deviceId === deviceId) ?? null;
 }
 
+/**
+ * Přívod podružného rozvaděče: nadřazený rozvaděč a vývod, ze kterého vede (null = nezadaný).
+ * Hlavní rozvaděč přívod z projektu nemá.
+ */
+export function panelFeeder(
+  p: Project,
+  deviceId: Id,
+): { panel: Panel; parent: Panel; terminal: Terminal | null } | null {
+  const panel = panelByDevice(p, deviceId);
+  const parent = panel?.fedFrom ? p.panels[panel.fedFrom] : undefined;
+  if (!panel || !parent) return null;
+  const { feedDeviceId } = panel;
+  const known = feedDeviceId !== null && p.panelDevices[feedDeviceId] !== undefined;
+  return { panel, parent, terminal: known ? { panelDeviceId: feedDeviceId, channel: 1 } : null };
+}
+
+/** Vývod, ze kterého jde kabel prvku: obvod prvku, u rozvaděče jeho přívod. */
+export const cableTerminal = (p: Project, deviceId: Id): Terminal | null =>
+  traceToPanel(p, deviceId).terminal ?? panelFeeder(p, deviceId)?.terminal ?? null;
+
 /** Přístroje rozvaděče: chrániče a pod každým jeho přístroje, pak ostatní (seřazeno podle označení). */
 export function panelTree(
   p: Project,

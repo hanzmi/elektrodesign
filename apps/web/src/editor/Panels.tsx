@@ -1,3 +1,4 @@
+import { panelFeeder } from '@ed/electrical';
 import { PortalHeight } from './PortalHeight';
 import { RoomBudget } from './RoomBudget';
 import { WallElevation, RoomPdf } from './WallElevation';
@@ -424,7 +425,14 @@ function SelectedCable(props: { id: Id; kind: CableKind }) {
     <CableProperties
       deviceId={props.id}
       kind={props.kind}
-      title={t(props.kind === 'bus' ? 'cable.selectedBus' : 'cable.selected', { what })}
+      title={t(
+        props.kind === 'bus'
+          ? 'cable.selectedBus'
+          : panelFeeder(p, props.id)
+            ? 'cable.selectedFeeder'
+            : 'cable.selected',
+        { what },
+      )}
     />
   );
 }

@@ -24,7 +24,7 @@ import {
   inVerticalZone,
   wallZoneBands,
 } from './zones';
-import { circuitKey, traceToPanel } from '../connections';
+import { circuitKey, cableTerminal } from '../connections';
 import { categoryHeightMm } from '../placement';
 import { ledCableType } from '../led';
 
@@ -392,7 +392,14 @@ const ATTACH_CANDIDATES = 3;
 const open = (e: GEdge, circuit: string | null) =>
   circuit === null || e.circuits === null || e.circuits.has(circuit);
 
-function attaches(g: Graph, end: End, circuit: string | null): Attach[] {
+function attaches(
+  g: Graph,
+  end: End,
+  circuit: string | null,
+  /** Trasa, na kterou se kabel musí dostat: její napojení se nabídne, i když jsou jiné blíž. */
+  wanted: Id | null,
+  all: boolean,
+): Attach[] {
   const list = g.byFloor.get(end.floorId) ?? [];
   const walls = g.walls.get(end.floorId) ?? [];
   const pre: Attach[] = [];
@@ -430,7 +437,7 @@ function attaches(g: Graph, end: End, circuit: string | null): Attach[] {
   const byCost = (x: Attach, y: Attach) =>
     x.stubCost - y.stubCost || x.edge.id.localeCompare(y.edge.id);
   pre.sort(byCost);
-  const best = pre.slice(0, ATTACH_CANDIDATES * 2).map((c) => ({
+  const best = pre.slice(0, all ? Infinity : ATTACH_CANDIDATES * 2).map((c) => ({
     ...c,
     stubCost: c.stubCost + crossings(walls, end, c.q, null) * g.weights.wallCrossingMm,
   }));
@@ -454,7 +461,9 @@ function attaches(g: Graph, end: End, circuit: string | null): Attach[] {
     const foot = square.filter((c) => distance(c.q, square[0]!.q) < 1);
     if (foot.length) return foot;
   }
-  return best.sort(byCost).slice(0, ATTACH_CANDIDATES);
+  const near = best.sort(byCost).slice(0, all ? Infinity : ATTACH_CANDIDATES);
+  const own = wanted === null ? undefined : pre.find((c) => c.edge.routeId === wanted);
+  return own && !near.some((c) => c.edge.id === own.edge.id) ? [...near, own] : near;
 }
 
 interface PathResult {
@@ -556,9 +565,10 @@ function search(
   to: End,
   via: readonly Id[],
   circuit: string | null,
+  all: boolean,
 ): PathResult | null {
-  const startA = attaches(g, from, circuit);
-  const endA = attaches(g, to, circuit);
+  const startA = attaches(g, from, circuit, via[0] ?? null, all);
+  const endA = attaches(g, to, circuit, via.at(-1) ?? null, all);
   if (!startA.length || !endA.length) return null;
   const n = via.length;
   let best: (PathResult & { cost: number }) | null = null;
@@ -648,10 +658,12 @@ function findPath(
   to: End,
   via: readonly Id[],
   circuit: string | null = null,
+  /** Zkusit napojení na všechny trasy podlaží, ne jen na nejbližší. */
+  all = false,
 ): PathResult | null {
-  const key = `${endKey(from)}|${endKey(to)}|${via.join(',')}|${circuit ?? ''}`;
+  const key = `${endKey(from)}|${endKey(to)}|${via.join(',')}|${circuit ?? ''}|${all}`;
   if (g.paths.has(key)) return g.paths.get(key)!;
-  const r = search(g, from, to, via, circuit);
+  const r = search(g, from, to, via, circuit, all);
   const out = r
     ? {
         points: [
@@ -797,8 +809,10 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     cableType,
   };
   const { boxMm, panelMm } = p.cableReserves;
-  const reserveMm = (boxMm ?? 0) * (spec.toPanel ? 1 : 2) + (spec.toPanel ? (panelMm ?? 0) : 0);
-  if (boxMm === null || (spec.toPanel && panelMm === null)) findings.push('reservesMissing');
+  const panels = spec.feeder ? 2 : spec.toPanel ? 1 : 0;
+  const reserveMm = (boxMm ?? 0) * (2 - panels) + (panelMm ?? 0) * panels;
+  if ((boxMm === null && panels < 2) || (panelMm === null && panels > 0))
+    findings.push('reservesMissing');
   if (cableType === null) findings.push('typeUnknown');
   if (entity?.frozen) {
     if (entity.frozen.edgeIds.some((e) => !p.routeEdges[e])) findings.push('frozenEdgeMissing');
@@ -911,9 +925,7 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
   const via = entity?.viaRoutes ?? [];
   // kabel obvodu z automatického návrhu jde svou trasou; když to nejde (úpravy), kterýmikoli
   const terminal =
-    spec.kind === 'power' && !via.length && g.planned.size
-      ? traceToPanel(p, spec.deviceId).terminal
-      : null;
+    spec.kind === 'power' && !via.length && g.planned.size ? cableTerminal(p, spec.deviceId) : null;
   const circuit = terminal ? circuitKey(terminal) : null;
   let path: PathResult | null = null;
   if (circuit !== null && g.planned.has(circuit))
@@ -926,7 +938,15 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
       path = findPath(g, a, b, via, circuit) ?? findPath(g, a, b, via);
       if (path) break;
     }
+  // trasa zvolená u kabelu má přednost před vedením podle prvku; přívod rozvaděče vybírá ze všech
+  // tras podlaží, u rozvaděče jich totiž bývá víc a chránička v desce nebývá nejblíž
+  const anyPlane = () => {
+    const any = (e: End): End => ({ ...e, entry: null, ceiling: false });
+    return findPath(g, any(from), any(to), via, null, true);
+  };
+  if (spec.feeder && !entity?.entry) path ??= anyPlane();
   path ??= findPath(g, from, to, via);
+  if (via.length && !entity?.entry) path ??= anyPlane();
   if (!path && sameFloor && !entity?.viaRoutes.length) {
     // volba u kabelu platí i bez nakreslené trasy; světlo, ke kterému vede jen podlaha, jde stropem
     if (entity?.entry) return direct(entity.entry, [], 'directPlane');

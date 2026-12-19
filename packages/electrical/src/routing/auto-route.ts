@@ -42,6 +42,7 @@ import {
   type Terminal,
   circuitDevices,
   circuitKey,
+  panelFeeder,
   isContact,
   isExtraLowVoltage,
   isPowered,
@@ -96,6 +97,8 @@ export type AutoRouteWarningCode =
   | 'userCables'
   /** Ruční nebo zamčená připojení zásuvek návrh nepřepojuje. */
   | 'topologyLocked'
+  /** Přívod rozvaděče nemá zadaný jistič, návrh ho nevede. */
+  | 'feederNoBreaker'
   /** Návrh vede skrz stěny mimo dveře: prostupy musí někdo posoudit. */
   | 'wallPenetrations'
   /** Společný koridor byl nutný, i když ho uživatel nechce. */
@@ -218,22 +221,17 @@ export interface RoutedCircuit {
   devices: Set<Id>;
 }
 
-/** Vývody, na kterých je aspoň jeden napájený prvek nebo okenní kontakt, v pořadí označení. */
+/**
+ * Vývody, na kterých je aspoň jeden napájený prvek, okenní kontakt nebo podružný rozvaděč, v pořadí
+ * označení.
+ */
 export function routedCircuits(
   p: Project,
   opts: Pick<RoutingOptions, 'itemOf'>,
 ): { circuits: RoutedCircuit[]; unconnected: Id[] } {
   const by = new Map<string, RoutedCircuit>();
   const unconnected: Id[] = [];
-  for (const id of (Object.keys(p.devices) as Id[]).sort()) {
-    const powered = isAutoRouted(p, opts, id);
-    // okenní kontakty návrh nezapojuje, jen vede kabel těch zapojených
-    if (!powered && !isContact(opts.itemOf(p.devices[id]!.catalogCode))) continue;
-    const { path, terminal } = traceToPanel(p, id);
-    if (!terminal) {
-      if (powered) unconnected.push(id);
-      continue;
-    }
+  const add = (terminal: Terminal, id: Id, path: readonly Id[]) => {
     const key = circuitKey(terminal);
     const c = by.get(key) ?? {
       key,
@@ -245,6 +243,21 @@ export function routedCircuits(
     c.outlets.push(id);
     for (const d of path) c.devices.add(d);
     by.set(key, c);
+  };
+  for (const id of (Object.keys(p.devices) as Id[]).sort()) {
+    const powered = isAutoRouted(p, opts, id);
+    // okenní kontakty návrh nezapojuje, jen vede kabel těch zapojených
+    if (!powered && !isContact(opts.itemOf(p.devices[id]!.catalogCode))) continue;
+    const { path, terminal } = traceToPanel(p, id);
+    if (!terminal) {
+      if (powered) unconnected.push(id);
+      continue;
+    }
+    add(terminal, id, path);
+  }
+  for (const x of Object.values(p.panels)) {
+    const terminal = panelFeeder(p, x.deviceId)?.terminal;
+    if (terminal && p.devices[x.deviceId]) add(terminal, x.deviceId, [x.deviceId]);
   }
   return {
     circuits: [...by.entries()]
@@ -979,7 +992,8 @@ function wireSockets(project: Project, opts: AutoRouteOptions) {
     const near = routedCircuits(state, opts)
       .circuits.filter((c) => {
         const all = circuitDevices(state, c.terminal);
-        return all.every(plain) && all.length < max;
+        // vývod s podružným rozvaděčem zásuvky nedostane
+        return c.outlets.every(plain) && all.every(plain) && all.length < max;
       })
       .flatMap((c) => c.outlets)
       .map((s) => infos.get(s)!)
@@ -1024,6 +1038,12 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   const first = routedCircuits(project, opts);
   if (first.unconnected.length)
     warnings.push({ code: 'unconnected', params: { count: first.unconnected.length } });
+
+  const open = Object.values(project.panels)
+    .filter((x) => panelFeeder(project, x.deviceId)?.terminal === null)
+    .map((x) => x.label);
+  if (open.length)
+    warnings.push({ code: 'feederNoBreaker', params: { panels: open.sort(byLabel).join(', ') } });
 
   // místa, která síť potřebuje: prvky obvodů a jejich rozvaděče
   const places = new Set<Id>();

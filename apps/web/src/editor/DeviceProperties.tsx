@@ -143,7 +143,7 @@ export function DeviceProperties(props: { id: Id }) {
         />
       )}
       <LedSection key={`led-${d.id}`} device={d} />
-      {item?.category !== 'panel' && <CableSection deviceId={d.id} />}
+      <CableSection deviceId={d.id} />
       {d.reason && <p className="meta">{d.reason}</p>}
       <label className="check">
         <input
