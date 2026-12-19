@@ -1,0 +1,268 @@
+import { readFile } from 'node:fs/promises';
+import { test, expect } from '@playwright/test';
+import {
+  ribbonTab,
+  newProject,
+  selectMode,
+  clickMm,
+  drawPolyline,
+  drawTwoRooms,
+  useTool,
+  setOpeningKind,
+} from './helpers';
+test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4200, 0],
+      [4200, 2500],
+    ],
+    false,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 2100, 0);
+  await useTool(page, 'Stěna');
+  await clickMm(page, 500, 0);
+  const open = page.getByTestId('masonry-open');
+  await open.click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await expect(d.getByText(/Vazba rohů/)).toBeVisible();
+  await expect(d.getByLabel('Minimalizovat dořezy')).toBeChecked();
+  await expect(d.getByText('Překlady · 1', { exact: true })).toBeVisible();
+  await d.getByLabel('Uložení na straně').fill('200');
+  const catalog = d.getByLabel('Rozměry z katalogu');
+  await expect(catalog.locator('optgroup[label="PORFIX AKU"] option')).toHaveCount(10);
+  for (const [label, depth] of [
+    ['P15/1,4 PD-L 150', '150'],
+    ['P20/1,8 PDK 199', '199'],
+  ] as const) {
+    await catalog.selectOption({ label: 'PORFIX AKU ' + label });
+    await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('248');
+    await expect(d.getByLabel('Výška', { exact: true })).toHaveValue('249');
+    await expect(d.getByLabel('Tloušťka', { exact: true })).toHaveValue(depth);
+    await expect(d.getByRole('link', { name: /Karta výrobku PORFIX/ })).toBeVisible();
+  }
+  await catalog.selectOption({ label: 'Porfix P2-440 PDK 300' });
+  await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('500');
+  await catalog.selectOption({ label: 'Porotherm 24 Profi P10' });
+  await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('372');
+  await d.getByLabel('Rozměry z katalogu').selectOption({ label: 'Ytong Klasik 200 P3' });
+  await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('599');
+  await expect(d.getByLabel('Výška', { exact: true })).toHaveValue('249');
+  await d.getByLabel('Název', { exact: true }).fill('Moje tvárnice');
+  await d.getByLabel('Délka', { exact: true }).fill('625');
+  await d.getByText('Poloviční vazba').click();
+  await expect(d.getByLabel('Zkrácení v sudé řadě')).toHaveValue('312.5');
+  await expect(d.locator('tbody tr').first()).toBeVisible();
+  if (process.env['ED_SHOT']) await page.screenshot({ path: process.env['ED_SHOT'] });
+  await d.getByLabel('Řada věnce').selectOption('11');
+  await expect(d.locator('svg text').filter({ hasText: 'Věnec · 11. řada' })).toBeVisible();
+  await d.getByRole('button', { name: /^P1 ·/ }).click();
+  await d.getByLabel('Celková délka (mm)').fill('1800');
+  await d.getByLabel('Výška P1 (mm)').fill('180');
+  await d.getByText('Hotovo', { exact: true }).click();
+  const file = page.waitForEvent('download');
+  await d.getByText('Stáhnout CSV').click();
+  expect((await file).suggestedFilename()).toBe('kladecsky-plan.csv');
+  await page.keyboard.press('Escape');
+  await d.getByText('Pokračovat v úpravách').click();
+  await d.getByText('Zavřít', { exact: true }).click();
+  await d.getByText('Uložit a zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  async function reopen() {
+    await useTool(page, 'Stěna');
+    await clickMm(page, 500, 0);
+    await open.click();
+    await expect(d.getByLabel('Řada věnce')).toHaveValue('11');
+    await expect(d.getByLabel('Název', { exact: true })).toHaveValue('Moje tvárnice');
+    await d.getByRole('button', { name: /^P1 ·/ }).click();
+    await expect(d.getByLabel('Celková délka (mm)')).toHaveValue('1800');
+    await expect(d.getByLabel('Výška P1 (mm)')).toHaveValue('180');
+  }
+  await reopen();
+  await d.getByText('Zavřít', { exact: true }).click();
+  await ribbonTab(page, 'Domů');
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Uložit .edc' }).click();
+  const buffer = await readFile((await (await saved).path())!);
+  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
+  await page
+    .getByTestId('open-input')
+    .setInputFiles({ name: 'zdivo.edc', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 2');
+  await reopen();
+  await d.getByText('Použít rozměry stěny').click();
+  await expect(d.getByLabel('Výška P1 (mm)')).toHaveValue('250');
+  await expect(d.getByLabel('Řada věnce')).toHaveValue('11');
+  await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('625');
+  await expect(d.getByLabel('Uložení na straně')).toHaveValue('200');
+  await expect(d.getByLabel('Minimalizovat dořezy')).not.toBeChecked();
+  await d.getByText('Zavřít', { exact: true }).click();
+  await d.getByText('Zahodit změny').click();
+  await open.click();
+  await d.getByRole('button', { name: /^P1 ·/ }).click();
+  await expect(d.getByLabel('Výška P1 (mm)')).toHaveValue('180');
+  await d.getByText('Uložit ke stěně').click();
+});
+test('dveře 900 × 2200 mají samostatný stavební otvor 1050 × 2300', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4200, 0],
+    ],
+    false,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'door');
+  await clickMm(page, 2100, 0);
+  await selectMode(page);
+  await clickMm(page, 2100, 0);
+  const p = page.getByTestId('properties');
+  await p.getByRole('button', { name: /Dveře 900/ }).click();
+  await expect(p.getByLabel('Šířka dveří (mm)')).toHaveValue('900');
+  await expect(p.getByLabel('Výška dveří (mm)')).toHaveValue('2200');
+  await expect(p.getByLabel('Šířka (mm)', { exact: true })).toHaveValue('1050');
+  await expect(p.getByLabel('Výška (mm)', { exact: true })).toHaveValue('2300');
+  await useTool(page, 'Stěna');
+  await clickMm(page, 500, 0);
+  await page.getByTestId('masonry-open').click();
+  await page.getByRole('button', { name: /P1 · 1\s550 × 250/ }).click();
+  await expect(page.getByText(/otvor 1\s050 × 2\s300 mm · dveře 900 × 2\s200/)).toBeVisible();
+});
+for (const [type, label] of [
+  ['loadBearing', 'nosná stěna'],
+  ['partition', 'příčka'],
+] as const)
+  test(label + ' přes T-spoj sdílí jeden plán', async ({ page }) => {
+    await newProject(page);
+    await drawTwoRooms(page);
+    await selectMode(page);
+    for (const x of [800, 4400]) {
+      await clickMm(page, x, 0);
+      await page.getByTestId('properties').getByLabel('Typ stěny').selectOption(type);
+    }
+    const open = page.getByTestId('masonry-open');
+    await open.click();
+    const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+    await expect(d.getByTestId('masonry-run')).toContainText('úseků 2');
+    await expect(d).toContainText(/Stěna v ose 6\s000/);
+    await d.getByLabel('Začátek stěny').selectOption('butt');
+    await d.getByLabel('Konec stěny').selectOption('bond');
+    await d.getByLabel('Vyrovnat krátké dořezy na tupo').check();
+    await d.getByLabel('Řada věnce').selectOption('9');
+    await d.getByText('Uložit ke stěně').click();
+    await clickMm(page, 800, 0);
+    await open.click();
+    await expect(d.getByLabel('Začátek stěny')).toHaveValue('butt');
+    await expect(d.getByLabel('Konec stěny')).toHaveValue('bond');
+    await expect(d.getByLabel('Vyrovnat krátké dořezy na tupo')).toBeChecked();
+    await expect(d.getByLabel('Řada věnce')).toHaveValue('9');
+  });
+test('parapet je nad čistou podlahou, nezávisle na hloubce kabelu', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4200, 0],
+    ],
+    false,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 2100, 0);
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const model = page.getByRole('dialog', { name: '3D náhled stavby' });
+  await model.getByText(/Skladba podlahy a stropu/).click();
+  await model.getByLabel('Tloušťka skladby (mm)').first().fill('230');
+  await model.getByLabel(/Hloubka osy kabelu/).fill('80');
+  await model.getByText('Uložit skladbu').click();
+  await model.getByText('Zavřít').click();
+  await useTool(page, 'Stěna');
+  await clickMm(page, 500, 0);
+  const height = page.getByTestId('properties').getByLabel('Výška (mm)', { exact: true });
+  await height.fill('3250');
+  await height.press('Enter');
+  await page.getByTestId('masonry-open').click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await d.getByLabel('Rozměry z katalogu').selectOption({ label: 'Porfix P2-400 PDK 300' });
+  await expect(d.getByTestId('finished-floor')).toHaveAttribute('y1', '3020');
+  await expect(d.getByText('13 řad', { exact: true })).toBeVisible();
+  await d.getByLabel('Řada věnce').selectOption('13');
+  await expect(d.getByLabel('Řada věnce').locator('option').last()).toHaveAttribute('value', '13');
+  await d.getByRole('button', { name: /^P1 ·/ }).click();
+  await expect(d.getByTestId('sill-level')).toContainText(
+    /900 mm od čisté podlahy · 1\s130 mm od desky/,
+  );
+});
+test('garáž má vlastní skladbu a společná stěna nabízí obě strany', async ({ page }) => {
+  await newProject(page);
+  await drawTwoRooms(page);
+  await useTool(page, 'Místnost');
+  await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+  await selectMode(page);
+  await clickMm(page, 1000, 1500);
+  await page.getByLabel('Název', { exact: true }).fill('Garáž');
+  await page.getByLabel('Název', { exact: true }).press('Enter');
+  await page.getByLabel('Vlastní skladba podlahy').check();
+  const field = page.getByLabel('Tloušťka podlahy místnosti (mm)');
+  await field.fill('120');
+  await field.press('Enter');
+  const ownCeiling = page.getByLabel('Vlastní skladba stropu');
+  const ceiling = page.getByLabel('Tloušťka stropu místnosti (mm)');
+  await ownCeiling.check();
+  await ceiling.fill('180');
+  await ceiling.press('Enter');
+  await expect(field).toHaveValue('120');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const model = page.getByRole('dialog', { name: '3D náhled stavby' });
+  await model.getByText(/Skladba podlahy a stropu/).click();
+  await model.getByLabel('Tloušťka skladby (mm)').first().fill('230');
+  await model.getByLabel('Tloušťka skladby (mm)').last().fill('280');
+  await model.getByText('Uložit skladbu').click();
+  await expect(model.locator('canvas')).toBeVisible();
+  await model.getByRole('checkbox', { name: 'Strop', exact: true }).check();
+  await expect(model.getByText(/Garáž 180 mm/)).toBeVisible();
+  await model.getByText('Zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await expect(page.getByTestId('plan-stats')).toContainText('Místnosti: 2');
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 2000, 1500);
+  await selectMode(page);
+  await clickMm(page, 2000, 1500);
+  const selector = page.getByLabel('Podlaha pro výšku otvoru');
+  await expect(selector.locator('option')).toHaveCount(3);
+  await expect(page.getByTestId('properties')).toContainText('Od desky 1130 mm');
+  await selector.selectOption({ label: 'Garáž · 120 mm' });
+  await expect(page.getByTestId('properties')).toContainText('Od desky 1020 mm');
+  await ribbonTab(page, 'Domů');
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Uložit .edc' }).click();
+  const buffer = await readFile((await (await saved).path())!);
+  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
+  await page
+    .getByTestId('open-input')
+    .setInputFiles({ name: 'garaz.edc', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 7');
+  await selectMode(page);
+  await clickMm(page, 1000, 1500);
+  await expect(ceiling).toHaveValue('180');
+  await ownCeiling.uncheck();
+  await expect(page.getByText('Podle podlaží · 280 mm')).toBeVisible();
+  await expect(field).toHaveValue('120');
+  await useTool(page, 'Stěna');
+  await clickMm(page, 2000, 300);
+  await page.getByTestId('masonry-open').click();
+  await page.getByRole('button', { name: /^P1 ·/ }).click();
+  await expect(page.getByTestId('sill-level')).toContainText(/1\s020 mm od desky/);
+});

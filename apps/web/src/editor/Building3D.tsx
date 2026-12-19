@@ -12,7 +12,8 @@ import type { Id, PathPoint, Opening } from '@ed/core';
 import {
   updateDevice,
   floorWalls,
-  detectRooms,
+  roomFloors,
+  pointInPolygon,
   resolveDevice,
   wallElevation,
   elevationWiring,
@@ -50,7 +51,7 @@ function Fit({ radius }: { radius: number }) {
 }
 
 // Split the wall at each jamb and remove only the covered vertical intervals.
-function blocks(length: number, h: number, openings: Opening[]) {
+function blocks(length: number, h: number, openings: Opening[], base: number) {
   const clamp = (x: number) => Math.max(0, Math.min(length, x));
   const cuts = [
     0,
@@ -66,7 +67,7 @@ function blocks(length: number, h: number, openings: Opening[]) {
       b = cuts[i]!,
       x = (a + b) / 2;
     if (b <= a) continue;
-    let low = 0;
+    let low = -base;
     function fill(top: number) {
       if (top > low) result.push({ x, y: (top + low) / 2, w: b - a, h: top - low });
     }
@@ -137,18 +138,45 @@ function Floor({ id }: { id: Id }) {
   const model = useMemo(() => {
     const height = p.floors[id]!.clearHeightMm;
     const axes = floorWalls(p, id);
-    const slabs = detectRooms(axes).outlines.map((poly) => {
+    const levels = roomFloors(p, id);
+    function makeShape(poly: { x: number; y: number }[]) {
       const shape = new Shape();
       poly.forEach(({ x, y }, i) => (i ? shape.lineTo(x, -y) : shape.moveTo(x, -y)));
       shape.closePath();
       return shape;
-    });
+    }
+    const top = p.floors[id]!.conduitLayers?.ceiling.thicknessMm ?? 0;
+    const zones = levels.zones.map((z) => ({
+      ...z,
+      ceiling: p.rooms[z.id]!.ceilingBuildUpMm ?? top,
+    }));
+    function layerShapes(layer: 'mm' | 'ceiling', fallback: number) {
+      return levels.outlines.flatMap((poly) => {
+        const shape = makeShape(poly);
+        const local = zones.filter(
+          (z) =>
+            z[layer] !== fallback && z.polygon.length >= 3 && pointInPolygon(z.polygon[0]!, poly),
+        );
+        shape.holes = local.map((z) => makeShape(z.polygon));
+        return [
+          { shape, mm: fallback },
+          ...local.map((z) => ({ shape: makeShape(z.polygon), mm: z[layer] })),
+        ];
+      });
+    }
+    const surfaces = layerShapes('mm', levels.base);
+    const slabs = layerShapes('ceiling', top);
+    const customCeilings = zones.filter((z) => p.rooms[z.id]!.ceilingBuildUpMm != null);
     const walls = axes.map(({ id: key, a, b, thicknessMm }) => {
       const w = p.walls[key]!;
       const length = Math.hypot(b.x - a.x, b.y - a.y);
-      const openings = Object.values(p.openings).filter((o) => o.wallId === key);
+      const openings = wallElevation(p, w, 'right', levels).openings.map((o) =>
+        p.openings[o.id]!.sillMm === 0 && o.kind !== 'window'
+          ? { ...o, heightMm: o.heightMm + o.sillMm + levels.base, sillMm: -levels.base }
+          : o,
+      );
       const planned = (['right', 'left'] as const).flatMap((side) => {
-        const view = wallElevation(p, w, side);
+        const view = wallElevation(p, w, side, levels);
         return elevationWiring(p, w, side, view, list)
           .lines.filter((l) => l.planned)
           .map((l) => {
@@ -166,7 +194,7 @@ function Floor({ id }: { id: Id }) {
         thicknessMm,
         planned,
         angle: -Math.atan2(b.y - a.y, b.x - a.x),
-        blocks: blocks(length, w.heightMm, openings),
+        blocks: blocks(length, w.heightMm, openings, levels.base),
         bands: installationBands(p, key, profile, length, w.heightMm),
       };
     });
@@ -225,15 +253,18 @@ function Floor({ id }: { id: Id }) {
       y = Math.min(...ys),
       dx = Math.max(...xs) - x,
       dy = Math.max(...ys) - y;
-    const layers = p.floors[id]!.conduitLayers;
-    const bottom = layers?.floor.thicknessMm ?? 0,
-      top = layers?.ceiling.thicknessMm ?? 0;
-    const h = Math.max(height + top, ...axes.map((w) => p.walls[w.id]!.heightMm));
+    const bottom = levels.base;
+    const h = Math.max(
+      height + top,
+      ...slabs.map((s) => height + s.mm),
+      ...axes.map((w) => p.walls[w.id]!.heightMm),
+    );
     return {
       walls,
       slabs,
+      surfaces,
       bottom,
-      top,
+      customCeilings,
       devices,
       lines,
       missing: all.length - devices.length,
@@ -288,6 +319,12 @@ function Floor({ id }: { id: Id }) {
           {t('model3.reset')}
         </button>
       </div>
+      {flags.roof && model.customCeilings.length > 0 && (
+        <small>
+          Vlastní skladba stropu ·{' '}
+          {model.customCeilings.map((z) => z.name + ' ' + z.ceiling + ' mm').join(' · ')}
+        </small>
+      )}
       {flags.bands && <BandLegend project={p} profile={profile} />}
       <div className="model-viewport">
         <Canvas
@@ -300,35 +337,41 @@ function Floor({ id }: { id: Id }) {
           <hemisphereLight args={['#ffffff', '#c2ceda', 1.8]} />
           <directionalLight position={[4, 9, 5]} intensity={1.9} />
           <group position={model.center}>
-            {model.slabs.map((s, i) => (
+            {model.surfaces.map(({ shape, mm }, i) => (
+              <mesh
+                key={'floor' + i}
+                rotation-x={-Math.PI / 2}
+                position-y={-model.bottom - (mm ? 0 : 2)}
+              >
+                {mm ? (
+                  <extrudeGeometry args={[shape, { depth: mm, bevelEnabled: false }]} />
+                ) : (
+                  <shapeGeometry args={[shape]} />
+                )}
+                <meshStandardMaterial
+                  color="#e5d7c1"
+                  side={DoubleSide}
+                  transparent={mm > 0}
+                  opacity={mm ? 0.46 : 1}
+                  depthWrite={!mm}
+                />
+              </mesh>
+            ))}
+            {model.slabs.map(({ shape: s, mm }, i) => (
               <group key={i}>
-                <mesh rotation-x={-Math.PI / 2} position-y={model.bottom ? -model.bottom : -2}>
-                  {model.bottom ? (
-                    <extrudeGeometry args={[s, { depth: model.bottom, bevelEnabled: false }]} />
-                  ) : (
-                    <shapeGeometry args={[s]} />
-                  )}
-                  <meshStandardMaterial
-                    color="#e5d7c1"
-                    side={DoubleSide}
-                    transparent={model.bottom > 0}
-                    opacity={model.bottom ? 0.46 : 1}
-                    depthWrite={!model.bottom}
-                  />
-                </mesh>
                 {flags.roof && (
-                  <mesh rotation-x={-Math.PI / 2} position-y={model.height + (model.top ? 0 : 2)}>
-                    {model.top ? (
-                      <extrudeGeometry args={[s, { depth: model.top, bevelEnabled: false }]} />
+                  <mesh rotation-x={-Math.PI / 2} position-y={model.height + (mm ? 0 : 2)}>
+                    {mm ? (
+                      <extrudeGeometry args={[s, { depth: mm, bevelEnabled: false }]} />
                     ) : (
                       <shapeGeometry args={[s]} />
                     )}
                     <meshStandardMaterial
                       color="#edf1f5"
                       side={DoubleSide}
-                      transparent={model.top > 0}
-                      opacity={model.top ? 0.4 : 1}
-                      depthWrite={!model.top}
+                      transparent={mm > 0}
+                      opacity={mm ? 0.4 : 1}
+                      depthWrite={!mm}
                     />
                   </mesh>
                 )}

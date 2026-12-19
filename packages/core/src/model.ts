@@ -76,7 +76,31 @@ export interface WallLayer {
   thicknessMm: number;
 }
 
+/** Rozměry zdiva v mm. Kladné korekce prodlužují stěnu za osu. */
+export interface Masonry {
+  name: string;
+  length: number;
+  height: number;
+  depth: number;
+  bed: number;
+  joint: number;
+  ringRow?: number | undefined;
+  lintelSizes?: Record<string, { length: number; height: number }> | undefined;
+  lintelHeight?: number | undefined;
+  bearing?: number | undefined;
+  minBond?: number | undefined;
+  balanceEnds?: boolean | undefined;
+  shift: number;
+  leftJoin?: 'butt' | 'bond' | undefined;
+  rightJoin?: 'butt' | 'bond' | undefined;
+  left: number;
+  right: number;
+  base: number;
+  top: number;
+  reverse: boolean;
+}
 export interface Wall extends EntityBase, Provenance {
+  masonry?: Masonry;
   horizontalDepthMm?: Partial<Record<WallSide, number>>;
   floorId: Id;
   startNode: Id;
@@ -105,6 +129,9 @@ export interface SlidingPanel {
 }
 
 export interface Opening extends EntityBase, Provenance {
+  floorRoomId?: Id | null;
+  /** Jmenovité rozměry jednokřídlých dveří. widthMm a heightMm určují stavební otvor. */
+  doorSize?: { widthMm: number; heightMm: number } | null | undefined;
   wallId: Id;
   kind: OpeningKind;
   /** Vzdálenost středu otvoru od počátečního uzlu stěny po ose, mm. */
@@ -145,6 +172,8 @@ export type RoomBoundary =
   { kind: 'auto'; seed: Point } | { kind: 'manual'; polygon: Point[] };
 
 export interface Room extends EntityBase, Provenance {
+  floorBuildUpMm?: number | null;
+  ceilingBuildUpMm?: number | null;
   floorId: Id;
   boundary: RoomBoundary;
   number: string;

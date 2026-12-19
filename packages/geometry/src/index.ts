@@ -26,3 +26,5 @@ export * from './spacing';
 export * from './symbol-shape';
 export * from './starter-layout';
 export * from './wall-elevation';
+export * from './masonry';
+export * from './masonry-run';

@@ -75,6 +75,35 @@ export const wallNodeSchema = z.strictObject({
 });
 
 export const wallSchema = z.strictObject({
+  masonry: z
+    .strictObject({
+      name: z.string().max(80),
+      length: z.number().positive(),
+      height: z.number().positive(),
+      depth: z.number().positive(),
+      bed: z.number().nonnegative(),
+      joint: z.number().nonnegative(),
+      ringRow: z.number().int().positive().optional(),
+      lintelSizes: z
+        .record(
+          z.string(),
+          z.strictObject({ length: z.number().positive(), height: z.number().positive() }),
+        )
+        .optional(),
+      lintelHeight: z.number().positive().optional(),
+      bearing: z.number().positive().optional(),
+      minBond: z.number().nonnegative().optional(),
+      balanceEnds: z.boolean().optional(),
+      shift: z.number().nonnegative(),
+      leftJoin: z.enum(['butt', 'bond']).optional(),
+      rightJoin: z.enum(['butt', 'bond']).optional(),
+      left: z.number(),
+      right: z.number(),
+      base: z.number().nonnegative(),
+      top: z.number().nonnegative(),
+      reverse: z.boolean(),
+    })
+    .optional(),
   horizontalDepthMm: z
     .strictObject({
       left: z.number().positive().optional(),
@@ -93,6 +122,7 @@ export const wallSchema = z.strictObject({
 });
 
 export const openingSchema = z.strictObject({
+  floorRoomId: id.nullable().optional(),
   ...entity,
   ...provenance,
   wallId: id,
@@ -106,6 +136,10 @@ export const openingSchema = z.strictObject({
     'gate',
     'passage',
   ]),
+  doorSize: z
+    .strictObject({ widthMm: z.number().positive(), heightMm: z.number().positive() })
+    .nullable()
+    .optional(),
   offsetMm: z.number(),
   widthMm: z.number().positive(),
   heightMm: z.number().positive(),
@@ -145,6 +179,8 @@ export const importProfileSchema = z.strictObject({
 });
 
 export const roomSchema = z.strictObject({
+  floorBuildUpMm: z.number().nonnegative().nullable().optional(),
+  ceilingBuildUpMm: z.number().nonnegative().nullable().optional(),
   ...entity,
   ...provenance,
   floorId: id,

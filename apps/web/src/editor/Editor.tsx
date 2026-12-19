@@ -3538,6 +3538,7 @@ function OpeningShape(props: {
   const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
   const c = lerp(a, b, o.offsetMm / len);
   const half = o.widthMm / 2;
+  const leaf = Math.min(o.doorSize?.widthMm ?? o.widthMm, o.widthMm);
   const th = w.thicknessMm;
   const pending = props.project.openings[props.openingId]!.review === 'pending';
   const color = props.selected ? '#175cd3' : pending ? PENDING_COLOR : '#1d2939';
@@ -3573,16 +3574,31 @@ function OpeningShape(props: {
         </>
       )}
       {o.kind === 'door' && o.swing && (
-        <Arc
-          x={o.swing.hinge === 'start' ? -half : half}
-          y={o.swing.side === 'left' ? -th / 2 : th / 2}
-          innerRadius={0}
-          outerRadius={o.widthMm}
-          angle={90}
-          rotation={doorArcRotation(o.swing)}
-          stroke={color}
-          strokeWidth={props.px(1)}
-        />
+        <>
+          {leaf < o.widthMm &&
+            [-half, leaf / 2].map((x) => (
+              <Rect
+                key={x}
+                x={x}
+                y={-th / 2}
+                width={half - leaf / 2}
+                height={th}
+                fill="#d0dae4"
+                stroke={color}
+                strokeWidth={props.px(0.75)}
+              />
+            ))}
+          <Arc
+            x={o.swing.hinge === 'start' ? -leaf / 2 : leaf / 2}
+            y={o.swing.side === 'left' ? -th / 2 : th / 2}
+            innerRadius={0}
+            outerRadius={leaf}
+            angle={90}
+            rotation={doorArcRotation(o.swing)}
+            stroke={color}
+            strokeWidth={props.px(1)}
+          />
+        </>
       )}
       {o.kind === 'frenchDoor' && o.swing && (
         <>

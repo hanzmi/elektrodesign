@@ -391,6 +391,7 @@ export const setHorizontalDepth = defineCommand<{
 });
 
 export const updateWall = defineCommand<{
+  masonry?: NonNullable<Wall['masonry']>;
   id: Id;
   thicknessMm?: number;
   heightMm?: number;
@@ -404,6 +405,7 @@ export const updateWall = defineCommand<{
   }
   if (c.heightMm !== undefined) w.heightMm = c.heightMm;
   if (c.type !== undefined) w.type = c.type;
+  if (c.masonry) w.masonry = structuredClone(c.masonry);
   if (c.layers !== undefined) w.layers = structuredClone(c.layers);
   if (
     w.layers.length &&
@@ -660,6 +662,8 @@ export const updateOpening = defineCommand<
       | 'swing'
       | 'panels'
       | 'code'
+      | 'floorRoomId'
+      | 'doorSize'
       | 'blindCode'
     >
   >
@@ -678,6 +682,12 @@ export const updateOpening = defineCommand<
     c.heightMm ??= o.heightMm + o.sillMm;
   }
   Object.assign(o, c);
+  if (o.kind !== 'door') delete o.doorSize;
+  if (o.doorSize) {
+    const { widthMm, heightMm } = o.doorSize;
+    if (!(widthMm > 0 && heightMm > 0 && widthMm <= o.widthMm && heightMm <= o.heightMm))
+      throw new CommandError('Rozměry dveří musí být kladné a nesmí přesáhnout stavební otvor.');
+  }
   // stranu křídla mají jen dveře; při změně druhu ji doplníme nebo odebereme
   if (c.kind && c.swing === undefined) {
     if (!hasLeafSide(c.kind)) o.swing = null;
@@ -741,17 +751,35 @@ export const addRoom = defineCommand<AddRoomPayload>('room.add', (d, p, ctx) => 
 
 export const updateRoom = defineCommand<
   { id: Id } & Partial<
-    Pick<Room, 'number' | 'name' | 'type' | 'clearHeightMm' | 'areaTableM2' | 'boundary'>
+    Pick<
+      Room,
+      | 'ceilingBuildUpMm'
+      | 'floorBuildUpMm'
+      | 'number'
+      | 'name'
+      | 'type'
+      | 'clearHeightMm'
+      | 'areaTableM2'
+      | 'boundary'
+    >
   >
 >('room.update', (d, { id, ...c }, ctx) => {
   const r = d.rooms[id];
   if (!r) throw new CommandError(`Místnost ${id} neexistuje.`);
+  if (c.floorBuildUpMm != null && (!Number.isFinite(c.floorBuildUpMm) || c.floorBuildUpMm < 0))
+    throw new CommandError('Tloušťka podlahy musí být nezáporná.');
+  if (
+    c.ceilingBuildUpMm != null &&
+    (!Number.isFinite(c.ceilingBuildUpMm) || c.ceilingBuildUpMm < 0)
+  )
+    throw new CommandError('Tloušťka stropu musí být nezáporná.');
   Object.assign(r, structuredClone(c));
   touch(r, ctx);
 });
 
 export const removeRoom = defineCommand<{ id: Id }>('room.remove', (d, { id }) => {
   if (!d.rooms[id]) throw new CommandError(`Místnost ${id} neexistuje.`);
+  for (const o of Object.values(d.openings)) if (o.floorRoomId === id) delete o.floorRoomId;
   delete d.rooms[id];
 });
 

@@ -1,3 +1,4 @@
+import { MasonryDialog } from './MasonryDialog';
 import { panelFeeder } from '@ed/electrical';
 import { PortalHeight } from './PortalHeight';
 import { RoomBudget } from './RoomBudget';
@@ -28,6 +29,7 @@ import {
   removeRoom,
   removeWall,
   resolveFloorRooms,
+  roomFloors,
   setFloorPlacement,
   setPlanEntityFlags,
   setUnderlay,
@@ -475,6 +477,7 @@ export function PropertiesPanel() {
     body = (
       <>
         <WallElevation key={id} wall={w} />
+        <MasonryDialog key={`blocks-${id}`} wall={w} />
         <NumberField
           label={t('wall.thickness')}
           value={w.thicknessMm}
@@ -501,6 +504,10 @@ export function PropertiesPanel() {
     );
   } else if (selection.kind === 'opening') {
     const o = project.openings[id]!;
+    const host = project.walls[o.wallId]!;
+    const levels = roomFloors(project, host.floorId);
+    const adjacent = levels.adjacent(host, o.offsetMm);
+    const local = levels.at(host, o.offsetMm, o.floorRoomId);
     const clearance = openingClearance(project, id);
     const setClearance = (side: 'before' | 'after', valueMm: number) => {
       if (!clearance) return;
@@ -520,6 +527,72 @@ export function PropertiesPanel() {
           options={OPENING_KINDS.map((v) => [v, t(`openingKind.${v}`)])}
           onChange={(v) => dispatch(updateOpening({ id, kind: v as OpeningKind }))}
         />
+        {o.kind === 'door' && (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                dispatch(
+                  updateOpening({
+                    id,
+                    widthMm: 1050,
+                    heightMm: 2300,
+                    sillMm: 0,
+                    doorSize: { widthMm: 900, heightMm: 2200 },
+                  }),
+                )
+              }
+            >
+              Dveře 900 × 2200 → otvor 1050 × 2300 mm
+            </button>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!o.doorSize}
+                onChange={(e) =>
+                  dispatch(
+                    updateOpening({
+                      id,
+                      doorSize: e.target.checked
+                        ? { widthMm: o.widthMm, heightMm: o.heightMm }
+                        : null,
+                    }),
+                  )
+                }
+              />{' '}
+              Odlišné rozměry dveří
+            </label>
+            {o.doorSize && (
+              <>
+                <NumberField
+                  label="Šířka dveří (mm)"
+                  value={o.doorSize.widthMm}
+                  onCommit={(v) =>
+                    dispatch(
+                      updateOpening({
+                        id,
+                        doorSize: { widthMm: v, heightMm: o.doorSize!.heightMm },
+                      }),
+                    )
+                  }
+                />
+                <NumberField
+                  label="Výška dveří (mm)"
+                  value={o.doorSize.heightMm}
+                  onCommit={(v) =>
+                    dispatch(
+                      updateOpening({
+                        id,
+                        doorSize: { heightMm: v, widthMm: o.doorSize!.widthMm },
+                      }),
+                    )
+                  }
+                />
+              </>
+            )}
+            <strong>Stavební otvor</strong>
+          </>
+        )}
         <NumberField
           label={t('opening.width')}
           value={o.widthMm}
@@ -535,6 +608,27 @@ export function PropertiesPanel() {
           value={o.sillMm}
           onCommit={(v) => dispatch(updateOpening({ id, sillMm: v }))}
         />
+        {adjacent.length > 1 && (
+          <label>
+            Podlaha pro výšku otvoru
+            <select
+              value={adjacent.some((r) => r.id === o.floorRoomId) ? (o.floorRoomId ?? '') : ''}
+              onChange={(e) =>
+                dispatch(updateOpening({ id, floorRoomId: (e.target.value || null) as Id | null }))
+              }
+            >
+              <option value="">Automaticky ({levels.at(host, o.offsetMm)} mm)</option>
+              {adjacent.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} · {r.mm} mm
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {o.kind === 'window' && (
+          <p className="meta">Parapet se měří od čisté podlahy. Od desky {o.sillMm + local} mm.</p>
+        )}
         <PortalHeight opening={o} />
         <NumberField
           label={t('opening.offset')}
@@ -645,6 +739,34 @@ export function PropertiesPanel() {
           value={r.clearHeightMm}
           onCommit={(v) => dispatch(updateRoom({ id, clearHeightMm: v }))}
         />
+        {(['floor', 'ceiling'] as const).map((layer) => {
+          const key = layer === 'floor' ? 'floorBuildUpMm' : 'ceilingBuildUpMm';
+          const name = layer === 'floor' ? 'podlahy' : 'stropu';
+          const fallback = project.floors[r.floorId]?.conduitLayers?.[layer].thicknessMm ?? 0;
+          const value = r[key];
+          const commit = (mm: number | null) => dispatch(updateRoom({ id, [key]: mm }));
+          return (
+            <div key={layer}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={value != null}
+                  onChange={(e) => commit(e.target.checked ? fallback : null)}
+                />{' '}
+                Vlastní skladba {name}
+              </label>
+              {value != null ? (
+                <NumberField
+                  label={'Tloušťka ' + name + ' místnosti (mm)'}
+                  value={value}
+                  onCommit={commit}
+                />
+              ) : (
+                <p className="meta">Podle podlaží · {fallback} mm</p>
+              )}
+            </div>
+          );
+        })}
         <RoomBudget key={'budget' + id} id={id} />
         <RoomPdf key={id} room={r} />
         <RoomAssistant key={id + r.type} id={id} />
