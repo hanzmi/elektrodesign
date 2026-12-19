@@ -267,3 +267,22 @@ it('věnec nahrazuje vybranou řadu a hlásí kolize', () => {
   expect(withOpening(3).ringWarnings.join()).toContain('P1');
   expect(withOpening(5).ringWarnings).toHaveLength(1);
 });
+it('vlastní překlad sleduje otvor i při změně pořadí', () => {
+  const holes = [
+    { ...windowHole, id: 'b', offsetMm: 1800 },
+    { ...windowHole, id: 'a' },
+  ];
+  const config = {
+    ...m,
+    bearing: 150,
+    lintelHeight: 250,
+    lintelSizes: { a: { length: 900, height: 180 } },
+  };
+  expect(masonryPlan(2400, 1000, holes, config).lintels).toEqual([
+    { x: 1450, y: 375, w: 700, h: 250 },
+    { x: 150, y: 375, w: 900, h: 180 },
+  ]);
+  expect(() =>
+    masonryPlan(2400, 1000, holes, { ...config, lintelSizes: { a: { length: 400, height: 180 } } }),
+  ).toThrow(/P2/);
+});

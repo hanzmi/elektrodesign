@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
+  openingWallSpan,
   masonryCorners,
   masonryPlan,
   updateWall,
@@ -144,6 +145,22 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
         />
       </label>
     );
+  }
+  const [beamIndex, setBeamIndex] = useState(-1);
+  const opening = view.openings[beamIndex];
+  const span = opening ? openingWallSpan(opening) : null;
+  const clearWidth = span ? span.endMm - span.startMm : 0;
+  const custom = opening ? draft.lintelSizes?.[opening.id] : undefined;
+  const dimensions = custom ?? {
+    length: clearWidth + 2 * (draft.bearing ?? 250),
+    height: draft.lintelHeight ?? 250,
+  };
+  function resizeBeam(patch: Partial<typeof dimensions> | null) {
+    if (!opening) return;
+    const lintelSizes = { ...draft.lintelSizes };
+    if (patch) lintelSizes[opening.id] = { ...dimensions, ...patch };
+    else delete lintelSizes[opening.id];
+    change({ lintelSizes });
   }
   const corners = masonryCorners(project, wall, draft);
   let plan: ReturnType<typeof masonryPlan> | undefined;
@@ -349,8 +366,8 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                 {input('bearing')}
               </div>
               <p>
-                Pro všechny otvory této stěny. Výšku a uložení na každé straně upravte podle
-                projektu.
+                Výchozí pro otvory bez vlastních rozměrů. Výšku a uložení na každé straně upravte
+                podle projektu.
               </p>
             </>
           )}
@@ -389,6 +406,39 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
           </p>
         </section>
         <article>
+          {opening && (
+            <section style={{ background: '#eef3fc', padding: 12, borderRadius: 8 }}>
+              <div className="brick-summary">
+                <b>
+                  Překlad P{beamIndex + 1} · otvor {mm(clearWidth)} mm
+                </b>
+                <button onClick={() => resizeBeam(null)} disabled={!custom}>
+                  Použít rozměry stěny
+                </button>
+                <button disabled={!plan} onClick={() => setBeamIndex(-1)}>
+                  Hotovo
+                </button>
+              </div>
+              <div className="brick-inputs">
+                {(['length', 'height'] as const).map((key) => (
+                  <label key={key}>
+                    {key === 'length'
+                      ? 'Celková délka (mm)'
+                      : 'Výška P' + (beamIndex + 1) + ' (mm)'}
+                    <input
+                      type="number"
+                      step="any"
+                      value={Number.isFinite(dimensions[key]) ? dimensions[key] : ''}
+                      onChange={(e) => resizeBeam({ [key]: e.target.valueAsNumber })}
+                    />
+                  </label>
+                ))}
+              </div>
+              {dimensions.length > clearWidth && (
+                <span>Uložení na každé straně {mm((dimensions.length - clearWidth) / 2)} mm</span>
+              )}
+            </section>
+          )}
           {plan && (corners.left || corners.right) && (
             <p>
               <strong>
@@ -438,7 +488,11 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
               {!!plan.lintels.length && (
                 <p>
                   <b style={{ color: '#4754a3' }}>Překlady · {plan.lintels.length}</b>{' '}
-                  {plan.lintels.map((b, i) => 'P' + (i + 1) + ' – ' + size(b) + ' mm').join(' · ')}
+                  {plan.lintels.map((b, i) => (
+                    <button key={i} onClick={() => setBeamIndex(i)}>
+                      P{i + 1} · {size(b)} mm
+                    </button>
+                  ))}
                 </p>
               )}
               {plan.ring && (
@@ -529,7 +583,7 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                     );
                   })}
                   {plan.lintels.map((b, i) => (
-                    <g key={'P' + i}>
+                    <g key={'P' + i} style={{ cursor: 'pointer' }} onClick={() => setBeamIndex(i)}>
                       <title>
                         Překlad P{i + 1} · {size(b)} mm
                       </title>
@@ -538,7 +592,7 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                         y={plan.rise - b.y - b.h}
                         width={b.w}
                         height={b.h}
-                        fill="#4754a3"
+                        fill={i === beamIndex ? '#0676b6' : '#4754a3'}
                         stroke="white"
                         strokeWidth={4}
                       />

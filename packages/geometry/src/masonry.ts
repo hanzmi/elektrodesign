@@ -1,7 +1,10 @@
 import type { Masonry, Opening, Project, Wall } from '@ed/core';
 import { openingWallSpan } from './opening';
 
-type Hole = Pick<Opening, 'offsetMm' | 'widthMm' | 'sillMm' | 'heightMm' | 'kind' | 'swing'>;
+type Hole = { id?: string } & Pick<
+  Opening,
+  'offsetMm' | 'widthMm' | 'sillMm' | 'heightMm' | 'kind' | 'swing'
+>;
 type Box = { x: number; y: number; w: number; h: number };
 export type BlockPiece = Box & { row: number; notches: Box[]; full: boolean };
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -174,13 +177,25 @@ export function masonryPlan(
       throw new Error('Zadejte kladnou výšku a uložení překladu.');
     for (const [i, o] of openings.entries()) {
       const { startMm, endMm } = openingWallSpan(o);
+      const custom = o.id ? m.lintelSizes?.[o.id] : undefined;
+      const length = custom ? custom.length : endMm - startMm + 2 * bearing;
+      const support = (length - (endMm - startMm)) / 2;
+      if (
+        custom &&
+        (!Number.isFinite(length) ||
+          !Number.isFinite(custom.height) ||
+          custom.height <= 0 ||
+          support <= 0)
+      )
+        throw new Error('Překlad P' + (i + 1) + ' musí být delší než otvor a mít kladnou výšku.');
       const beam = {
-        x: round(startMm + left - bearing),
+        x: round(startMm + left - support),
         y: round(o.sillMm + o.heightMm - m.base),
-        w: round(endMm - startMm + 2 * bearing),
-        h: lintelHeight,
+        w: round(length),
+        h: custom?.height ?? lintelHeight,
       };
       const issue = (reason: string) => lintelWarnings.push('Překlad P' + (i + 1) + ' · ' + reason);
+      if (custom && round(support) < bearing) issue('uložení je menší než výchozí hodnota stěny');
       if (beam.y < 0 || round(beam.y + beam.h) > rise) issue('nevejde se do výšky zdiva');
       if (
         beam.x < 0 ||
