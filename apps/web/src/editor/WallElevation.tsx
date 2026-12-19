@@ -157,7 +157,17 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
       id: o.id,
       x: o.x,
       name: t(`openingKind.${o.kind}`),
-      size: o.widthMm + ' × ' + o.heightMm,
+      size:
+        o.kind === 'door' && o.doorSize
+          ? 'Dveře ' +
+            o.doorSize.widthMm +
+            ' × ' +
+            o.doorSize.heightMm +
+            ' · otvor ' +
+            o.widthMm +
+            ' × ' +
+            o.heightMm
+          : o.widthMm + ' × ' + o.heightMm,
       height: o.sillMm,
     })),
     ...devices.map((o) => ({

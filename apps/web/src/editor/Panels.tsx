@@ -522,6 +522,72 @@ export function PropertiesPanel() {
           options={OPENING_KINDS.map((v) => [v, t(`openingKind.${v}`)])}
           onChange={(v) => dispatch(updateOpening({ id, kind: v as OpeningKind }))}
         />
+        {o.kind === 'door' && (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                dispatch(
+                  updateOpening({
+                    id,
+                    widthMm: 1050,
+                    heightMm: 2300,
+                    sillMm: 0,
+                    doorSize: { widthMm: 900, heightMm: 2200 },
+                  }),
+                )
+              }
+            >
+              Dveře 900 × 2200 → otvor 1050 × 2300 mm
+            </button>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!o.doorSize}
+                onChange={(e) =>
+                  dispatch(
+                    updateOpening({
+                      id,
+                      doorSize: e.target.checked
+                        ? { widthMm: o.widthMm, heightMm: o.heightMm }
+                        : null,
+                    }),
+                  )
+                }
+              />{' '}
+              Odlišné rozměry dveří
+            </label>
+            {o.doorSize && (
+              <>
+                <NumberField
+                  label="Šířka dveří (mm)"
+                  value={o.doorSize.widthMm}
+                  onCommit={(v) =>
+                    dispatch(
+                      updateOpening({
+                        id,
+                        doorSize: { widthMm: v, heightMm: o.doorSize!.heightMm },
+                      }),
+                    )
+                  }
+                />
+                <NumberField
+                  label="Výška dveří (mm)"
+                  value={o.doorSize.heightMm}
+                  onCommit={(v) =>
+                    dispatch(
+                      updateOpening({
+                        id,
+                        doorSize: { heightMm: v, widthMm: o.doorSize!.widthMm },
+                      }),
+                    )
+                  }
+                />
+              </>
+            )}
+            <strong>Stavební otvor</strong>
+          </>
+        )}
         <NumberField
           label={t('opening.width')}
           value={o.widthMm}

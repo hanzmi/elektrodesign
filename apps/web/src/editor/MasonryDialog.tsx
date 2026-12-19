@@ -410,7 +410,13 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
             <section style={{ background: '#eef3fc', padding: 12, borderRadius: 8 }}>
               <div className="brick-summary">
                 <b>
-                  Překlad P{beamIndex + 1} · otvor {mm(clearWidth)} mm
+                  Překlad P{beamIndex + 1} · otvor {mm(clearWidth)} × {mm(opening.heightMm)} mm
+                  {opening.kind === 'door' && opening.doorSize && (
+                    <>
+                      {' '}
+                      · dveře {mm(opening.doorSize.widthMm)} × {mm(opening.doorSize.heightMm)} mm
+                    </>
+                  )}
                 </b>
                 <button onClick={() => resizeBeam(null)} disabled={!custom}>
                   Použít rozměry stěny

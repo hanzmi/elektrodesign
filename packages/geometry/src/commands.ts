@@ -662,6 +662,7 @@ export const updateOpening = defineCommand<
       | 'swing'
       | 'panels'
       | 'code'
+      | 'doorSize'
       | 'blindCode'
     >
   >
@@ -680,6 +681,12 @@ export const updateOpening = defineCommand<
     c.heightMm ??= o.heightMm + o.sillMm;
   }
   Object.assign(o, c);
+  if (o.kind !== 'door') delete o.doorSize;
+  if (o.doorSize) {
+    const { widthMm, heightMm } = o.doorSize;
+    if (!(widthMm > 0 && heightMm > 0 && widthMm <= o.widthMm && heightMm <= o.heightMm))
+      throw new CommandError('Rozměry dveří musí být kladné a nesmí přesáhnout stavební otvor.');
+  }
   // stranu křídla mají jen dveře; při změně druhu ji doplníme nebo odebereme
   if (c.kind && c.swing === undefined) {
     if (!hasLeafSide(c.kind)) o.swing = null;

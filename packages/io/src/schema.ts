@@ -132,6 +132,10 @@ export const openingSchema = z.strictObject({
     'gate',
     'passage',
   ]),
+  doorSize: z
+    .strictObject({ widthMm: z.number().positive(), heightMm: z.number().positive() })
+    .nullable()
+    .optional(),
   offsetMm: z.number(),
   widthMm: z.number().positive(),
   heightMm: z.number().positive(),

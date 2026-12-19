@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { newProject, clickMm, drawPolyline, useTool, setOpeningKind } from './helpers';
+import { newProject, selectMode, clickMm, drawPolyline, useTool, setOpeningKind } from './helpers';
 test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ page }) => {
   await newProject(page);
   await drawPolyline(
@@ -58,4 +58,31 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('625');
   await expect(d.getByLabel('Uložení na straně')).toHaveValue('200');
   await expect(d.getByLabel('Minimalizovat dořezy')).not.toBeChecked();
+});
+test('dveře 900 × 2200 mají samostatný stavební otvor 1050 × 2300', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4200, 0],
+    ],
+    false,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'door');
+  await clickMm(page, 2100, 0);
+  await selectMode(page);
+  await clickMm(page, 2100, 0);
+  const p = page.getByTestId('properties');
+  await p.getByRole('button', { name: /Dveře 900/ }).click();
+  await expect(p.getByLabel('Šířka dveří (mm)')).toHaveValue('900');
+  await expect(p.getByLabel('Výška dveří (mm)')).toHaveValue('2200');
+  await expect(p.getByLabel('Šířka (mm)', { exact: true })).toHaveValue('1050');
+  await expect(p.getByLabel('Výška (mm)', { exact: true })).toHaveValue('2300');
+  await useTool(page, 'Stěna');
+  await clickMm(page, 500, 0);
+  await page.getByTestId('masonry-open').click();
+  await page.getByRole('button', { name: /P1 · 1\s550 × 250/ }).click();
+  await expect(page.getByText(/otvor 1\s050 × 2\s300 mm · dveře 900 × 2\s200/)).toBeVisible();
 });

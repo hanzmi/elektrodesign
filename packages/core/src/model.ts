@@ -126,6 +126,8 @@ export interface SlidingPanel {
 }
 
 export interface Opening extends EntityBase, Provenance {
+  /** Jmenovité rozměry jednokřídlých dveří. widthMm a heightMm určují stavební otvor. */
+  doorSize?: { widthMm: number; heightMm: number } | null | undefined;
   wallId: Id;
   kind: OpeningKind;
   /** Vzdálenost středu otvoru od počátečního uzlu stěny po ose, mm. */
