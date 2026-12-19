@@ -86,7 +86,11 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
     top: 0,
     reverse: false,
   };
-  const [draft, set] = useState(initial);
+  const [draft, set] = useState<Masonry>({
+    ...initial,
+    minBond: initial.minBond ?? Math.min(100, initial.length / 2),
+  });
+  const auto = draft.minBond !== 0;
   const [zoom, setZoom] = useState(false);
   const product = products.find(
     (m) =>
@@ -259,9 +263,39 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
             {input('depth')}
             {input('bed')}
             {input('joint')}
-            {input('shift')}
+            {auto ? (
+              <label>
+                Min. posun spár (mm)
+                <input
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  value={Number.isFinite(draft.minBond) ? draft.minBond : ''}
+                  onChange={(e) =>
+                    change({ minBond: e.target.valueAsNumber > 0 ? e.target.valueAsNumber : NaN })
+                  }
+                />
+              </label>
+            ) : (
+              input('shift')
+            )}
           </div>
-          <button onClick={() => change({ shift: draft.length / 2 })}>Poloviční vazba</button>
+          <label>
+            <input
+              type="checkbox"
+              checked={auto}
+              onChange={(e) =>
+                change({ minBond: e.target.checked ? Math.min(100, draft.length / 2) : 0 })
+              }
+            />{' '}
+            Minimalizovat dořezy
+          </label>
+          {auto && (
+            <p>Porovná polohy spár u rohů a otvorů. Minimální posun ověřte podle výrobce.</p>
+          )}
+          <button onClick={() => change({ minBond: 0, shift: draft.length / 2 })}>
+            Poloviční vazba
+          </button>
           <label>
             <input
               type="checkbox"
@@ -270,12 +304,7 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
             />{' '}
             Začít zprava
           </label>
-          {plan && plan.rows > 1 && (
-            <p>
-              Posun spár v pravidelné části{' '}
-              {mm(Math.min(draft.shift, draft.length + draft.joint - draft.shift))} mm.
-            </p>
-          )}
+          {plan && plan.rows > 1 && <p>Posun spár v pravidelné části {mm(plan.bond)} mm.</p>}
           <h3>Rozsah zdiva · mm</h3>
           <div className="brick-inputs">
             {input('left')}

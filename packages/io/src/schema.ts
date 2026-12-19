@@ -83,6 +83,7 @@ export const wallSchema = z.strictObject({
       depth: z.number().positive(),
       bed: z.number().nonnegative(),
       joint: z.number().nonnegative(),
+      minBond: z.number().nonnegative().optional(),
       shift: z.number().nonnegative(),
       left: z.number(),
       right: z.number(),

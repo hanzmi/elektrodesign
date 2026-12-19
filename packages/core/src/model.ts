@@ -84,6 +84,7 @@ export interface Masonry {
   depth: number;
   bed: number;
   joint: number;
+  minBond?: number | undefined;
   shift: number;
   left: number;
   right: number;

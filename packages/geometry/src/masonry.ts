@@ -126,20 +126,27 @@ export function masonryPlan(
     return clipped ? [clipped] : [];
   });
   const courses = [];
-  const pieces: BlockPiece[] = [];
+
   for (let i = 0; i < rows; i++) {
     const y = round(i * step),
       h = round(Math.min(m.height, rise - y));
-    const active = holes.filter((o) => o.y < y + h && o.y + o.h > y);
+
     const inset = (c?: Corner) => (c && c.oddThrough !== (i % 2 === 0) ? 2 * c.half : 0);
     const l = inset(corners.left),
       r = inset(corners.right);
     if (width <= l + r) throw new Error('Stěna je pro vazbu rohů příliš krátká.');
     courses.push({ l, r, y, h, length: round(width - l - r) });
-    const from = m.reverse ? r : l,
-      to = width - (m.reverse ? l : r);
-    // Posun udává zkrácení první tvárnice v sudých řadách.
-    const offset = i % 2 ? m.shift : 0;
+  }
+  const lines = courses.map(({ l, r, y, h }, i) => ({
+    from: m.reverse ? r : l,
+    to: width - (m.reverse ? l : r),
+    y,
+    h,
+    row: i + 1,
+    active: holes.filter((o) => o.y < y + h && o.y + o.h > y),
+  }));
+  function lay(line: (typeof lines)[number], offset: number, pieces: BlockPiece[]) {
+    const { from, to, y, h, active, row } = line;
     for (let j = 0; j * pitch - offset < width; j++) {
       const start = j * pitch - offset;
       const w = round(Math.min(to, start + m.length) - Math.max(from, start));
@@ -154,12 +161,73 @@ export function masonryPlan(
         });
         pieces.push({
           ...p,
-          row: i + 1,
+          row,
           notches,
           full: p.w === m.length && p.h === m.height && !notches.length,
         });
       }
     }
   }
-  return { width, rise, holes, rows, pieces, courses };
+
+  // Jedna mřížka pro liché a jedna pro sudé řady zachová pravidelnou vazbu.
+  const minimum = m.minBond ?? 0;
+  if (minimum > pitch / 2)
+    throw new Error('Minimální posun nesmí překročit polovinu délky tvárnice se spárou.');
+  function variant(parity: number, offset: number) {
+    const parts: BlockPiece[] = [];
+    for (let i = parity; i < rows; i += 2) lay(lines[i]!, offset, parts);
+    let cuts = 0,
+      shortest = m.length;
+    for (const p of parts) {
+      if (!p.full) cuts++;
+      shortest = Math.min(shortest, p.w);
+    }
+    return { offset, cuts, shortest };
+  }
+  const distance = (a: number, b: number) => Math.min(Math.abs(a - b), pitch - Math.abs(a - b));
+  let odd = 0,
+    even = m.shift;
+  if (minimum > 0) {
+    // Zarovnat začátek či konec celého kusu s rohem nebo ostěním.
+    const candidates = new Set([0, m.shift, pitch / 2]);
+    function edge(start: number, end: number) {
+      for (const v of [-start, m.length - end])
+        candidates.add(round(((v % pitch) + pitch) % pitch));
+    }
+    for (const line of lines.slice(0, 2)) edge(line.from, line.to);
+    for (const o of holes) {
+      const x = m.reverse ? width - o.x - o.w : o.x;
+      edge(x + o.w, x);
+    }
+    // Omezit počet přepočtů u rozsáhlých plánů.
+    const offsets = Array.from(candidates).slice(
+      0,
+      Math.max(4, Math.min(96, Math.floor(150000 / (rows * (1 + Math.ceil(width / pitch)))))),
+    );
+    const odds = offsets.map((v) => variant(0, v)),
+      evens = offsets.map((v) => variant(1, v));
+    let best = Infinity,
+      largest = 0,
+      bond = 0;
+    for (const a of odds)
+      for (const b of evens) {
+        const gap = distance(a.offset, b.offset);
+        if (gap + 1e-8 < minimum) continue;
+        const cuts = a.cuts + b.cuts,
+          shortest = Math.min(a.shortest, b.shortest);
+        if (
+          cuts < best ||
+          (cuts === best && (shortest > largest || (shortest === largest && gap > bond)))
+        ) {
+          best = cuts;
+          largest = shortest;
+          bond = gap;
+          odd = a.offset;
+          even = b.offset;
+        }
+      }
+  }
+  const pieces: BlockPiece[] = [];
+  for (const line of lines) lay(line, line.row % 2 ? odd : even, pieces);
+  return { width, rise, holes, rows, pieces, courses, bond: round(distance(odd, even)) };
 }

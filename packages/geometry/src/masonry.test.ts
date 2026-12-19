@@ -121,3 +121,39 @@ it('rozdělí roh jednou v každé řadě a zachová polohu otvoru', () => {
   c.x = 300;
   expect(masonryCorners(project, w, m).left).toBeUndefined();
 });
+it('složí 5500 mm z jedenácti celých kusů i mezi rohy a zachová převazbu', () => {
+  const c = { half: 150, oddThrough: true };
+  const config = { ...m, length: 500, shift: 250 };
+  for (const reverse of [true, false]) {
+    const plan = masonryPlan(
+      5800,
+      1000,
+      [],
+      { ...config, reverse, minBond: 100 },
+      { left: c, right: c },
+    );
+    expect(plan.bond).toBe(200);
+    for (const row of [2, 4]) {
+      const blocks = plan.pieces.filter((p) => p.row === row);
+      expect(blocks).toHaveLength(11);
+      expect(blocks.every((p) => p.full)).toBe(true);
+    }
+    expect(plan.pieces.filter((p) => !p.full)).toHaveLength(2);
+  }
+  const fixed = masonryPlan(5800, 500, [], { ...config, minBond: 0 }, { left: c, right: c });
+  expect(fixed.pieces.filter((p) => p.row === 2 && !p.full).map((p) => p.w)).toEqual([450, 50]);
+  const strict = masonryPlan(5800, 500, [], { ...config, minBond: 250 }, { left: c, right: c });
+  expect(strict.bond).toBe(250);
+});
+it('s otvorem sníží počet upravených dílů z 34 na 22', () => {
+  const c = { half: 150, oddThrough: true };
+  const config = { ...m, length: 500, shift: 250 };
+  const hole = { ...windowHole, offsetMm: 1775, widthMm: 1750, sillMm: 1750, heightMm: 750 };
+  const layout = (minBond: number) =>
+    masonryPlan(5800, 2600, [hole], { ...config, minBond }, { left: c, right: c });
+  expect(layout(0).pieces.filter((p) => !p.full)).toHaveLength(34);
+  const optimized = layout(100);
+  expect(optimized.holes).toEqual(layout(0).holes);
+  expect(optimized.pieces.filter((p) => !p.full)).toHaveLength(22);
+  expect(optimized.pieces.some((p) => p.w === 50)).toBe(false);
+});

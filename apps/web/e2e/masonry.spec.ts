@@ -20,6 +20,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await open.click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
   await expect(d.getByText(/Vazba rohů/)).toBeVisible();
+  await expect(d.getByLabel('Minimalizovat dořezy')).toBeChecked();
   const catalog = d.getByLabel('Rozměry z katalogu DEK');
   await catalog.selectOption({ label: 'Porfix P2-440 PDK 300' });
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('500');
@@ -41,4 +42,5 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await open.click();
   await expect(d.getByLabel('Název', { exact: true })).toHaveValue('Moje tvárnice');
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('625');
+  await expect(d.getByLabel('Minimalizovat dořezy')).not.toBeChecked();
 });
