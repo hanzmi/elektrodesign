@@ -89,6 +89,7 @@ export interface Masonry {
   lintelHeight?: number | undefined;
   bearing?: number | undefined;
   minBond?: number | undefined;
+  balanceEnds?: boolean | undefined;
   shift: number;
   leftJoin?: 'butt' | 'bond' | undefined;
   rightJoin?: 'butt' | 'bond' | undefined;

@@ -545,7 +545,9 @@ export function masonryPlan(
 
   const cornerRows: number[] = [];
   const jambRows = new Set<number>();
-  if (corners.left || corners.right || holes.length) {
+  const buttLeft = (corners.fixed?.left ?? 0) < 0,
+    buttRight = (corners.fixed?.right ?? 0) < 0;
+  if (corners.left || corners.right || holes.length || buttLeft || buttRight) {
     const retry: (() => void)[] = [];
     const jobs: { width: number; run: () => void }[] = [];
     const groups = courses.map(() => [] as BlockPiece[]);
@@ -618,6 +620,61 @@ export function masonryPlan(
     }
     for (const run of retry) run();
     for (const job of jobs.sort((a, b) => a.width - b.width)) job.run();
+    // Na tupo nelze dát celou tvárnici do všech řad bez průběžné spáry.
+    // Rozložíme krátký krajní díl se sousedem při zachování vnějších hran dvojice.
+    if (m.balanceEnds && minimum > 0 && (buttLeft || buttRight)) {
+      for (const [index, group] of groups.entries()) {
+        const course = courses[index]!;
+        function balance(a?: BlockPiece, b?: BlockPiece) {
+          if (
+            !a ||
+            !b ||
+            a.notches.length ||
+            b.notches.length ||
+            a.y !== course.y ||
+            b.y !== course.y ||
+            a.h !== course.h ||
+            b.h !== course.h ||
+            round(a.x + a.w + m.joint) !== b.x
+          )
+            return;
+          if (Math.min(a.w, b.w) >= m.length / 4) return;
+          const total = round(a.w + b.w);
+          if (total <= m.length) return;
+          const target = total / 2;
+          const near = [...(groups[index - 1] ?? []), ...(groups[index + 1] ?? [])];
+          for (const size of [
+            target,
+            target - minimum / 2,
+            target + minimum / 2,
+            target - minimum,
+            target + minimum,
+          ]) {
+            const w = round(size),
+              rest = round(total - w);
+            if (Math.min(w, rest) <= Math.min(a.w, b.w) || Math.max(w, rest) > m.length) continue;
+            const joint = round(a.x + w);
+            if (
+              near.some((o) =>
+                o.notches.length
+                  ? o.x <= joint + m.joint + minimum && o.x + o.w >= joint - minimum
+                  : Math.abs(round(o.x + o.w - joint)) < minimum ||
+                    Math.abs(round(o.x - joint - m.joint)) < minimum,
+              )
+            )
+              continue;
+            a.w = w;
+            b.x = round(joint + m.joint);
+            b.w = rest;
+            a.full = b.full = false;
+            return;
+          }
+        }
+        if (buttLeft && group[0]?.x === 0) balance(group[0], group[1]);
+        const last = group.at(-1);
+        if (buttRight && last && round(last.x + last.w) === width) balance(group.at(-2), last);
+      }
+    }
   }
   return {
     width,

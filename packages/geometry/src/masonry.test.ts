@@ -524,3 +524,42 @@ it('váže obě stěny přes zdivo bez vnější izolace a zachová polohu otvor
   expect(different.left?.half).toBe(125);
   expect(different.left?.extension).toBe(30);
 });
+it('příčka 6125 mm mezi líci s dveřmi 800 mm zachová převazbu i po vyrovnání', () => {
+  for (const reverse of [true, false]) {
+    const layout = (balanceEnds: boolean) =>
+      masonryPlan(
+        6250,
+        3500,
+        [
+          {
+            ...windowHole,
+            kind: 'door',
+            offsetMm: 1162.5,
+            widthMm: 800,
+            sillMm: 0,
+            heightMm: 1970,
+          },
+        ],
+        { ...m, depth: 125, minBond: 100, bearing: 250, lintelHeight: 250, balanceEnds, reverse },
+        { fixed: { left: -62.5, right: -62.5 } },
+        250,
+      );
+    const plan = layout(true),
+      base = layout(false);
+    expect(plan.width).toBe(6125);
+    expect(plan.lintels).toEqual(base.lintels);
+    expect(plan.holes).toEqual(base.holes);
+    let previous: number[] = [];
+    for (let i = 1; i <= 8; i++) {
+      const row = plan.pieces.filter((p) => p.row === i).sort((a, b) => a.x - b.x);
+      expect(row.reduce((n, p) => n + p.w, 0)).toBe(5325);
+      expect(row[0]!.w).toBeGreaterThanOrEqual(150);
+      expect(row.at(-1)!.w).toBeGreaterThanOrEqual(150);
+      const joints = row
+        .filter((p, j) => j > 0 && row[j - 1]!.x + row[j - 1]!.w === p.x)
+        .map((p) => p.x);
+      for (const x of joints) expect(previous.every((y) => Math.abs(x - y) >= 100)).toBe(true);
+      previous = joints;
+    }
+  }
+});

@@ -155,12 +155,14 @@ for (const [type, label] of [
     await expect(d).toContainText(/Stěna v ose 6\s000/);
     await d.getByLabel('Začátek stěny').selectOption('butt');
     await d.getByLabel('Konec stěny').selectOption('bond');
+    await d.getByLabel('Vyrovnat krátké dořezy na tupo').check();
     await d.getByLabel('Řada věnce').selectOption('9');
     await d.getByText('Uložit ke stěně').click();
     await clickMm(page, 800, 0);
     await open.click();
     await expect(d.getByLabel('Začátek stěny')).toHaveValue('butt');
     await expect(d.getByLabel('Konec stěny')).toHaveValue('bond');
+    await expect(d.getByLabel('Vyrovnat krátké dořezy na tupo')).toBeChecked();
     await expect(d.getByLabel('Řada věnce')).toHaveValue('9');
   });
 test('parapet je nad čistou podlahou, nezávisle na hloubce kabelu', async ({ page }) => {

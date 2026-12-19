@@ -479,6 +479,22 @@ function Layout({
               posun ověřte podle výrobce.
             </p>
           )}
+          {auto && ((corners.fixed.left ?? 0) < 0 || (corners.fixed.right ?? 0) < 0) && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={draft.balanceEnds ?? false}
+                  onChange={(e) => change({ balanceEnds: e.target.checked })}
+                />{' '}
+                Vyrovnat krátké dořezy na tupo
+              </label>
+              <p>
+                Díl kratší než čtvrtina tvárnice se podle možností rozdělí se sousedním kusem. Může
+                přibýt řezů.
+              </p>
+            </>
+          )}
           <button onClick={() => change({ minBond: 0, shift: draft.length / 2 })}>
             Poloviční vazba
           </button>

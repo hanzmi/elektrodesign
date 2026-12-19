@@ -93,6 +93,7 @@ export const wallSchema = z.strictObject({
       lintelHeight: z.number().positive().optional(),
       bearing: z.number().positive().optional(),
       minBond: z.number().nonnegative().optional(),
+      balanceEnds: z.boolean().optional(),
       shift: z.number().nonnegative(),
       leftJoin: z.enum(['butt', 'bond']).optional(),
       rightJoin: z.enum(['butt', 'bond']).optional(),
