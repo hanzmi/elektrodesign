@@ -6,6 +6,7 @@ import {
   selectMode,
   clickMm,
   drawPolyline,
+  drawTwoRooms,
   useTool,
   setOpeningKind,
 } from './helpers';
@@ -123,4 +124,23 @@ test('dveře 900 × 2200 mají samostatný stavební otvor 1050 × 2300', async 
   await page.getByTestId('masonry-open').click();
   await page.getByRole('button', { name: /P1 · 1\s550 × 250/ }).click();
   await expect(page.getByText(/otvor 1\s050 × 2\s300 mm · dveře 900 × 2\s200/)).toBeVisible();
+});
+test('nosná stěna přes T-spoj sdílí jeden plán', async ({ page }) => {
+  await newProject(page);
+  await drawTwoRooms(page);
+  await selectMode(page);
+  for (const x of [800, 4400]) {
+    await clickMm(page, x, 0);
+    await page.getByTestId('properties').getByLabel('Typ stěny').selectOption('loadBearing');
+  }
+  const open = page.getByTestId('masonry-open');
+  await open.click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await expect(d.getByTestId('masonry-run')).toContainText('úseků 2');
+  await expect(d).toContainText(/Stěna v ose 6\s000/);
+  await d.getByLabel('Řada věnce').selectOption('9');
+  await d.getByText('Uložit ke stěně').click();
+  await clickMm(page, 800, 0);
+  await open.click();
+  await expect(d.getByLabel('Řada věnce')).toHaveValue('9');
 });

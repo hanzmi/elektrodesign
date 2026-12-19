@@ -1,3 +1,4 @@
+import { masonryRun, segmentMasonry } from './masonry-run';
 import { expect, it } from 'vitest';
 import type { Id, Wall } from '@ed/core';
 import { masonryPlan, masonryCorners } from './masonry';
@@ -285,4 +286,66 @@ it('vlastní překlad sleduje otvor i při změně pořadí', () => {
   expect(() =>
     masonryPlan(2400, 1000, holes, { ...config, lintelSizes: { a: { length: 400, height: 180 } } }),
   ).toThrow(/P2/);
+});
+it('složí nosnou zeď přes T-spoj se zpětně kresleným úsekem a otvorem', () => {
+  const node = (id: string, x: number, y = 0) => ({
+    id: id as Id,
+    x,
+    y,
+    origin: 'manual' as const,
+    locked: false,
+    floorId: 'f' as Id,
+  });
+  const a = node('a', 0),
+    b = node('b', 2150),
+    c = node('c', 6000),
+    d = node('d', 2150, 3000);
+  const w: Wall = {
+    ...a,
+    id: 'w' as Id,
+    type: 'loadBearing',
+    startNode: a.id,
+    endNode: b.id,
+    heightMm: 2500,
+    thicknessMm: 300,
+    layers: [],
+    reason: null,
+    confidence: null,
+    review: null,
+  };
+  const v: Wall = { ...w, id: 'v' as Id, startNode: c.id };
+  const tee: Wall = { ...w, id: 'tee' as Id, startNode: d.id };
+  const opening = {
+    ...a,
+    ...windowHole,
+    id: 'o' as Id,
+    wallId: v.id,
+    panels: null,
+    code: null,
+    blindCode: null,
+    reason: null,
+    confidence: null,
+    review: null,
+  };
+  const p = { walls: { w, v, tee }, wallNodes: { a, b, c, d }, openings: { o: opening } };
+  const run = masonryRun(p, v);
+  expect(run.length).toBe(6000);
+  expect(run.parts).toHaveLength(2);
+  expect(run.openings[0]?.offsetMm).toBe(5400);
+  expect(masonryPlan(run.length, 250, [], m).pieces.every((t) => t.full)).toBe(true);
+  const draft = {
+    ...m,
+    ringRow: 9,
+    left: 25,
+    right: 50,
+    lintelSizes: { o: { length: 1000, height: 200 } },
+  };
+  for (const entry of segmentMasonry(run.parts, draft, run.openings)) {
+    if (entry.id === v.id) v.masonry = entry.masonry;
+    else w.masonry = entry.masonry;
+  }
+  expect(masonryRun(p, w).settings).toEqual(draft);
+  expect(masonryRun(p, v).settings).toEqual(draft);
+  v.thicknessMm = 200;
+  expect(masonryRun(p, w).length).toBe(2150);
 });

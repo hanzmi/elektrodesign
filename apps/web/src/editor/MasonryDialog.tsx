@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
   openingWallSpan,
   masonryCorners,
   masonryPlan,
   updateWall,
-  wallElevation,
+  masonryRun,
+  segmentMasonry,
   type BlockPiece,
 } from '@ed/geometry';
 import { useProjectStore } from '../store';
@@ -127,9 +128,9 @@ function Layout({
   resume: () => void;
 }) {
   const [saveError, setSaveError] = useState<string | null>(null);
-  const { project, dispatch } = useProjectStore();
-  const view = wallElevation(project, wall, 'right');
-  const initial = wall.masonry ?? {
+  const { project, batch } = useProjectStore();
+  const view = useMemo(() => masonryRun(project, wall), [project, wall]);
+  const initial: Masonry = view.settings ?? {
     name: 'Vlastní tvárnice',
     length: 600,
     height: 250,
@@ -218,7 +219,7 @@ function Layout({
     else delete lintelSizes[opening.id];
     change({ lintelSizes });
   }
-  const corners = masonryCorners(project, wall, draft);
+  const corners = masonryCorners(view.context, view.wall, draft);
   let plan: ReturnType<typeof masonryPlan> | undefined;
   let error: string | undefined;
   try {
@@ -230,7 +231,10 @@ function Layout({
     cuts = pieces.filter((p) => !p.full);
   const list = cuts.filter((p) => !selected || p.row === selected);
   function save() {
-    dispatch(updateWall({ id: wall.id, masonry: draft }));
+    batch(
+      segmentMasonry(view.parts, draft, view.openings).map((p) => updateWall(p)),
+      'wall.update',
+    );
     const failure = useProjectStore.getState().commandError;
     if (failure) setSaveError(failure);
     else close();
@@ -290,6 +294,12 @@ function Layout({
         <div>
           <h2>Kladečský plán</h2>Stěna v ose {mm(view.length)} × {mm(wall.heightMm)} mm · tloušťka{' '}
           {mm(wall.thicknessMm)} mm
+          {view.parts.length > 1 && (
+            <div data-testid="masonry-run">
+              Průběžná stěna · počet úseků {view.parts.length}. Uložením sjednotíte nastavení všech
+              úseků.
+            </div>
+          )}
         </div>
         {dirty && (
           <strong role="status">
@@ -303,7 +313,7 @@ function Layout({
         )}
         <button
           className="save-block"
-          disabled={!plan || !draft.name.trim() || wall.locked}
+          disabled={!plan || !draft.name.trim() || view.wall.locked}
           onClick={save}
         >
           {confirmClose ? 'Uložit a zavřít' : 'Uložit ke stěně'}
@@ -545,10 +555,16 @@ function Layout({
               detailu výrobce.
             </p>
           )}
+          {view.parts.length > 1 && view.settings && (
+            <p>
+              Plán vychází z prvního úseku s uloženým nastavením. Vlastní rozměry překladů se
+              zachovají u jednotlivých otvorů.
+            </p>
+          )}
           {corners.warnings.map((w) => (
             <p key={w}>{w}</p>
           ))}
-          {wall.locked && <p role="alert">Stěna je zamčená. Pro uložení ji odemkněte.</p>}
+          {view.wall.locked && <p role="alert">Pro uložení odemkněte všechny úseky stěny.</p>}
           {draft.depth !== wall.thicknessMm && (
             <p role="alert">
               Tloušťka tvárnice se liší od stěny. Ověřte skladbu. Plán počítá jednu vrstvu.
