@@ -1,7 +1,7 @@
 import { type Id, LINE_PHASES, type LinePhase, type PanelDevice } from '@ed/core';
 import { pairedOutput } from '../connections';
 import { defaultModules } from './layout';
-import { isLedActuator, isMainsPsu } from './supply';
+import { isBlindActuator, isLedActuator, isMainsPsu } from './supply';
 import type { TreeNet, TreePin } from './tree';
 import {
   FUSE_IN,
@@ -85,7 +85,8 @@ export function conductorPhases(
  * modul). Úzký přístroj má jen své fáze. Polohu N určuje typ přístroje, tady je jen obvyklá.
  */
 export function devicePoles(wiring: Pick<PanelWiring, 'phases'> | null, pd: PanelDevice): string[] {
-  if (pd.kind === 'knxActuator') return ['L'];
+  // žaluziový aktor má dole svorky L a N napájení elektroniky
+  if (pd.kind === 'knxActuator') return isBlindActuator(pd) ? ['L', 'N'] : ['L'];
   if (isMainsPsu(pd)) return [conductorPhases(wiring, pd.id)[0] ?? 'L', 'N', 'PE'];
   const n =
     pd.kind === 'rcd' ||
@@ -102,7 +103,8 @@ export function poleShare(
   pd: PanelDevice,
   pole: string | null,
 ): number {
-  if (pd.kind === 'knxActuator') return 0.5 / width(pd);
+  if (pd.kind === 'knxActuator')
+    return (Math.max(0, devicePoles(wiring, pd).indexOf(pole ?? 'L')) + 0.5) / width(pd);
   const poles = devicePoles(wiring, pd);
   // zdroj KNX má vpravo dole ještě svorku sběrnice
   const slots = poles.length + (pd.kind === 'knxPsu' ? 1 : 0);
@@ -131,7 +133,12 @@ export function dcShare(
 /** Svorka sběrnice KNX dole vpravo (vlevo je napájení aktoru). */
 export const knxShare = (pd: PanelDevice): number => (width(pd) === 1 ? 0.75 : 1 - 0.5 / width(pd));
 
-/** Svorka vývodu aktoru: kanály po celé šířce, `j` z `n` žil kanálu vedle sebe. */
+/**
+ * Svorka vývodu aktoru: kanály po celé šířce, `j` z `n` žil kanálu vedle sebe. Žaluziový aktor má
+ * u kanálu tři svorky ▲, L a ▼ (`BLIND_TERMINALS`).
+ */
+export const BLIND_TERMINALS = ['BK', 'L', 'BN'] as const;
+
 export function channelShare(
   wiring: Pick<PanelWiring, 'terminals'> | null,
   pd: PanelDevice,
@@ -199,6 +206,28 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
       }
       continue;
     }
+    if (l.channels) {
+      // jistič skupiny → L prvního kanálu, dál propojka L → L po kanálech skupiny
+      if (!from) continue;
+      const ph = phasesOf(from.id)[0] ?? null;
+      const net = `link:${from.id}:${ph ?? ''}:${l.channels[0]}`;
+      const common = (c: number) => dev(to, false, channelShare(wiring, to, c, 1, 3));
+      let prev = dev(from, !inBottom(from), poleShare(wiring, from, ph));
+      for (const c of l.channels) {
+        out.push({
+          use: 'link',
+          net,
+          gutter: 'left',
+          from: prev,
+          to: common(c),
+          core: ph ?? '',
+          ids: [l.from, l.to],
+          link: l,
+        });
+        prev = common(c);
+      }
+      continue;
+    }
     for (const ph of phasesOf(l.to))
       out.push({
         use: 'link',
@@ -239,7 +268,9 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
     const cores = [...live, ...(g.nBar === 'device' && g.ownNPe ? ['N'] : [])];
     for (const [j, core] of cores.entries()) {
       // N aktoru napájeného jističem s chráničem vede ze svorky N tohoto jističe
-      const src = core === 'N' && own?.supplyId ? byId.get(own.supplyId) : own;
+      // (žaluziový aktor: ze svorky N jističe skupiny kanálu)
+      const supplyId = g.supplyId ?? own?.supplyId;
+      const src = core === 'N' && supplyId ? byId.get(supplyId) : own;
       if (!src || !bodies.some((b) => b.includes(core))) continue;
       if (src.channelType === 'ledCv' && isLedActuator(src)) {
         // první žíla je společný plus ze svorky V+, další po kanálech barev; náhradní nezapojené
@@ -273,7 +304,10 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
             ? blind.length && src.channelType === 'universal'
               ? // každý směr žaluzie má na univerzálním aktoru vlastní výstup dvojice
                 channelShare(wiring, src, Math.min(g.channel, pairedOutput(g.channel)) + j)
-              : channelShare(wiring, src, g.channel, j, live.length)
+              : blind.length && isBlindActuator(src)
+                ? // ▲ a ▼ po stranách společného L kanálu
+                  channelShare(wiring, src, g.channel, BLIND_TERMINALS.indexOf(core as 'BK'), 3)
+                : channelShare(wiring, src, g.channel, j, live.length)
             : poleShare(wiring, src, core === 'L' ? (phasesOf(src.id)[0] ?? null) : core),
         ),
         to: { at: 'terminal', key, core },
@@ -299,15 +333,15 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
       ids: [rcd.id],
     });
   }
-  // vstupní N chráničů a RCBO z hlavní N přípojnice (za rozdělením PEN)
-  for (const id of wiring.neutralFeeds) {
+  // vstupní N chráničů a RCBO z hlavní N přípojnice (za rozdělením PEN) nebo z N chrániče nad nimi
+  for (const { id, bar: b } of wiring.neutralFeeds) {
     const pd = byId.get(id);
     if (!pd) continue;
     out.push({
       use: 'nFeed',
-      net: 'nFeed',
+      net: b === 'main' ? 'nFeed' : `nFeed:${b}`,
       gutter: 'left',
-      from: bar(nBarKey('main'), 0.1875),
+      from: bar(nBarKey(b), b === 'main' ? 0.1875 : 0.25),
       to: dev(pd, inBottom(pd), poleShare(wiring, pd, 'N')),
       core: 'N',
       ids: [id],

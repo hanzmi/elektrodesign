@@ -2,7 +2,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 25;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -377,8 +377,16 @@ export interface PanelDevice extends EntityBase, Provenance {
   /** Aktor: druh a počet kanálů. */
   channelType: ActuatorChannelType | null;
   channels: number | null;
-  /** Aktor: jistič, ze kterého je napájen. */
+  /**
+   * Aktor: jistič, ze kterého je napájen. Žaluziový aktor z něj napájí elektroniku (svorky L a N
+   * dole) a kanály bez vlastního jističe.
+   */
   supplyId: Id | null;
+  /**
+   * Žaluziový aktor: jistič společného L každého kanálu (index = kanál − 1); null nebo chybějící
+   * položka = jistič aktoru (`supplyId`).
+   */
+  channelSupplies?: (Id | null)[];
   /** Aktor: odběr ze sběrnice KNX, mA (zadá uživatel; nic se nevymýšlí). */
   busCurrentMa: number | null;
   /** Zdroj 12/24 V DC: výstupní napětí (V) a jmenovitý výkon (W). */
@@ -386,7 +394,10 @@ export interface PanelDevice extends EntityBase, Provenance {
   dcPowerW?: number | null;
   /** Zdroj 12/24 V DC: výrobce dovoluje paralelní provoz a zdroj v něm má pracovat. */
   parallel?: boolean;
-  /** LED aktor: nejvyšší proud jednoho kanálu podle výrobce, A. */
+  /**
+   * LED aktor: nejvyšší proud jednoho kanálu podle výrobce, A. Žaluziový aktor: spínací proud
+   * kontaktu kanálu podle výrobce, A.
+   */
   channelMaxA?: number | null;
   /** LED aktor: nejvyšší celkový proud aktoru podle výrobce, A; bez něj součet kanálů. */
   inputMaxA?: number | null;
@@ -733,6 +744,8 @@ export interface AutoRouteSettings {
   sharedCorridors: boolean;
   /** Trasa smí vést interiérovými dveřmi. */
   allowDoors: boolean;
+  /** Trasa smí projít stěnou mezi místnostmi, když je to kratší než dveřmi. */
+  allowWalls: boolean;
   topology: SocketTopology;
 }
 export const DEFAULT_AUTO_ROUTE: AutoRouteSettings = {
@@ -740,6 +753,7 @@ export const DEFAULT_AUTO_ROUTE: AutoRouteSettings = {
   mode: 'balanced',
   sharedCorridors: true,
   allowDoors: true,
+  allowWalls: true,
   topology: 'keep',
 };
 

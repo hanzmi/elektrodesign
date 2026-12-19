@@ -155,15 +155,19 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
     }
   });
 
-  it('zásuvky: jeden obvod na místnost, řetěz od zásuvky nejbližší rozvaděči', () => {
+  it('zásuvky: jeden obvod na místnost, osamocená jde k nejbližšímu, řetěz od rozvaděče', () => {
     const s = build();
     s.apply();
     expect(upstreamOf(s, 'Z1')).toMatch(/^pd:/);
     expect(upstreamOf(s, 'Z2')).toBe(s.k('Z1'));
-    expect(circuitOf(s, 'Z1')).toEqual([s.k('Z1'), s.k('Z2'), s.k('Z3'), s.k('Z4')]);
-    expect(circuitOf(s, 'Z6')).toEqual([s.k('Z6'), s.k('Z7')]);
-    expect(circuitOf(s, 'Z5')).toEqual([s.k('Z5')]);
-    expect(circuitOf(s, 'Z8')).toEqual([s.k('Z8')]);
+    const first = circuitOf(s, 'Z1');
+    const second = circuitOf(s, 'Z6');
+    for (const z of ['Z1', 'Z2', 'Z3', 'Z4']) expect(first).toContain(s.k(z));
+    for (const z of ['Z6', 'Z7']) expect(second).toContain(s.k(z));
+    expect(second).not.toContain(s.k('Z1'));
+    // Z5 a Z8 jsou ve své místnosti samy, vlastní obvod nedostanou
+    expect([...first, ...second]).toEqual(expect.arrayContaining([s.k('Z5'), s.k('Z8')]));
+    expect(first.length + second.length).toBe(8);
   });
 
   it('řetěz zkrátí 2-opt: nejbližší soused by se v ložnici křížil (M4b)', () => {
@@ -211,8 +215,8 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
     s.run(addPanelDevice({ panelId: s.panelId, kind: 'breaker', label: fa, ratedCurrentA: 16 }));
     const r = s.apply();
     const list = breakers(s);
-    // zásuvky 4 místností + světla 4 místností + žaluzie + sporák
-    expect(list).toHaveLength(10);
+    // zásuvky 2 místností (osamocené jsou u nich) + světla 4 místností + žaluzie + sporák
+    expect(list).toHaveLength(8);
     expect(list.map((b) => b.label)).toEqual([
       'FA01',
       'FA02',
@@ -222,12 +226,10 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
       'FA06',
       'FA07',
       'FA08',
-      'FA09',
-      'FA10',
     ]);
     expect(list[0]).toMatchObject({ origin: 'manual', ratedCurrentA: 16 });
     expect(list.slice(1).every((b) => b.origin === 'auto' && b.ratedCurrentA === null)).toBe(true);
-    expect(r.changes.filter((c) => c.kind === 'addPanelDevice')).toHaveLength(9);
+    expect(r.changes.filter((c) => c.kind === 'addPanelDevice')).toHaveLength(7);
     // první obvod (nejblíž rozvaděči) jde na existující FA01
     expect(
       Object.values(s.p.connections).some(
@@ -337,7 +339,7 @@ describe('fáze (M3b B5)', () => {
       const ph = phaseOf(b.id);
       if (ph && ph !== '3f') counts[ph] += 1;
     }
-    expect(counts.L1 + counts.L2 + counts.L3).toBe(9);
+    expect(counts.L1 + counts.L2 + counts.L3).toBe(7);
     expect(
       Math.max(...Object.values(counts)) - Math.min(...Object.values(counts)),
     ).toBeLessThanOrEqual(1);

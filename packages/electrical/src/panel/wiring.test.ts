@@ -13,11 +13,13 @@ import {
   addPanelDevice,
   createPanel,
   duplicatePanelDevice,
+  removePanelDevice,
   updatePanelDevice,
 } from '../connection-commands';
 import { setCircuitPhase } from '../wiring-commands';
 import type { CircuitRow } from './circuits';
-import { panelConductors } from './conductors';
+import { channelShare, panelConductors, poleShare } from './conductors';
+import { channelGroups, channelSupply } from './supply';
 import { layoutPanel, movePanelDevice, updateEnclosure } from './commands';
 import {
   blindConductors,
@@ -597,7 +599,10 @@ describe('N přípojnice podle chráničů', () => {
       ['FA03', 'device'],
     ]);
     // vstupní N dostává chránič i jistič s chráničem z hlavní N přípojnice, jistič ne
-    expect(w.neutralFeeds).toEqual([fi, fa3]);
+    expect(w.neutralFeeds).toEqual([
+      { id: fi, bar: 'main' },
+      { id: fa3, bar: 'main' },
+    ]);
     expect(w.nBars).toEqual([
       // propojka z PE, jeden vývod a vstupní N chrániče a RCBO
       { id: 'main', label: 'N', count: 4 },
@@ -606,5 +611,180 @@ describe('N přípojnice podle chráničů', () => {
     ]);
     // přímo na PE přípojnici: PEN, propojka na N, MET a PE z průchozích svorek; zbytek jde lištou
     expect([w.peCount, w.peRail]).toEqual([3, 4]);
+  });
+});
+
+describe('jistič s chráničem pod chráničem', () => {
+  it('L i vstupní N vedou z chrániče, N vývodu zůstane u přístroje', () => {
+    const s = setup();
+    const fi = s.pd('rcd', 'FI01', { phases: ['L1'], place: true });
+    const fa = s.pd('rcbo', 'FA06', { rcdId: fi, phases: ['L1'], place: true });
+    const build = () =>
+      panelWiring(s.p, s.panelId, [row('RP/FA06', fa, { deviceIds: ['a' as Id] })]);
+    const w = build();
+    expect(w.links.filter((l) => l.to === fa)).toEqual([{ from: fi, to: fa, kind: 'wire' }]);
+    expect(w.neutralFeeds).toContainEqual({ id: fa, bar: fi });
+    expect(w.terminals[0]!.nBar).toBe('device');
+    // N přípojnice chrániče: N z chrániče a vstup RCBO; hlavní: propojka z PE a vstup chrániče
+    expect(w.nBars.map((b) => b.count)).toEqual([2, 2]);
+    const wires = panelConductors(
+      w,
+      [fi, fa].map((id) => s.p.panelDevices[id]!),
+    ).filter((c) => c.ids.at(-1) === fa && (c.use === 'link' || c.use === 'nFeed'));
+    expect(wires.map((c) => [c.use, c.from.at === 'bar' ? 'bar' : 'device', c.to])).toEqual([
+      ['link', 'device', { at: 'device', deviceId: fa, bottom: false, share: 0.25 }],
+      ['nFeed', 'bar', { at: 'device', deviceId: fa, bottom: false, share: 0.75 }],
+    ]);
+    // zpět na přívod
+    s.run(updatePanelDevice({ id: fa, rcdId: null }));
+    const main = build();
+    expect(main.links.filter((l) => l.to === fa)).toEqual([{ from: null, to: fa, kind: 'wire' }]);
+    expect(main.neutralFeeds).toContainEqual({ id: fa, bar: 'main' });
+  });
+});
+
+describe('žaluziový aktor s jističem u každého kanálu (JM 8 T)', () => {
+  const build = (channelSupplies?: (fa1: Id, fa2: Id) => (Id | null)[]) => {
+    const s = setup();
+    const fa1 = s.pd('rcbo', 'FA14', { ratedCurrentA: 6, phases: ['L1'], place: true });
+    const fa2 = s.pd('rcbo', 'FA15', { ratedCurrentA: 6, phases: ['L2'], place: true });
+    const ak = s.pd('knxActuator', 'AK1', {
+      channelType: 'blind',
+      channels: 8,
+      supplyId: fa1,
+      place: true,
+    });
+    s.run(
+      updatePanelDevice({
+        id: ak,
+        channelSupplies: channelSupplies?.(fa1, fa2) ?? [
+          null,
+          null,
+          null,
+          null,
+          fa2,
+          fa2,
+          fa2,
+          fa2,
+        ],
+      }),
+    );
+    const cable = { deviceIds: ['a' as Id], feederCables: ['CYKY-J 5×1,5'] };
+    const w = panelWiring(s.p, s.panelId, [
+      row('RP/AK1.A', ak, cable),
+      row('RP/AK1.E', ak, { ...cable, channel: 5 }),
+    ]);
+    return { s, fa1, fa2, ak, w };
+  };
+
+  it('kanál napájí jeho jistič, bez něj jistič aktoru', () => {
+    const { s, fa1, fa2, ak } = build();
+    const pd = s.p.panelDevices[ak]!;
+    expect([1, 4, 5, 8].map((c) => channelSupply(s.p, pd, c)?.id)).toEqual([fa1, fa1, fa2, fa2]);
+    expect(channelGroups(s.p, pd).map((g) => [g.channels, g.supply?.id])).toEqual([
+      [[1, 2, 3, 4], fa1],
+      [[5, 6, 7, 8], fa2],
+    ]);
+  });
+
+  it('kanály se stejným jističem nemusí jít po sobě', () => {
+    const { s, fa1, fa2, ak } = build((_, fa2) => [fa2, null, fa2]);
+    expect(
+      channelGroups(s.p, s.p.panelDevices[ak]!).map((g) => [g.channels, g.supply?.id]),
+    ).toEqual([
+      [[1, 3], fa2],
+      [[2, 4, 5, 6, 7, 8], fa1],
+    ]);
+  });
+
+  it('elektronika L/N dole z jističe aktoru, L kanálů z jejich jističe, N vývodů z jističe kanálu', () => {
+    const { fa1, fa2, ak, w } = build();
+    expect(w.links.filter((l) => l.to === ak)).toEqual([
+      { from: fa1, to: ak, kind: 'supply' },
+      { from: fa1, to: ak, kind: 'supply', channels: [1, 2, 3, 4] },
+      { from: fa2, to: ak, kind: 'supply', channels: [5, 6, 7, 8] },
+    ]);
+    expect(w.supplyNeutrals).toContainEqual({ id: ak, bar: 'device', breakerId: fa1 });
+    const of = (label: string) => w.terminals.find((g) => g.label === label)!;
+    expect([of('AK1.A').supplyId, of('AK1.E').supplyId]).toEqual([fa1, fa2]);
+    expect(w.phases[ak]).toEqual(['L1']);
+  });
+
+  it('vodiče: přívod na L prvního kanálu, propojky L–L, ▲ a ▼ vedle L, N od jističe kanálu', () => {
+    const { s, fa1, fa2, ak, w } = build();
+    const devs = [fa1, fa2, ak].map((id) => s.p.panelDevices[id]!);
+    const pd = s.p.panelDevices[ak]!;
+    const all = panelConductors(w, devs);
+    const at = (e: (typeof all)[number]['from']) =>
+      e.at === 'device' ? [e.deviceId, e.bottom, +e.share.toFixed(4)] : [e.at];
+    const L = (c: number) => +channelShare(w, pd, c, 1, 3).toFixed(4);
+    const links = all.filter((c) => c.use === 'link' && c.ids.includes(ak));
+    expect(links.map((c) => [at(c.from), at(c.to), c.core])).toEqual([
+      // napájení elektroniky dole vlevo
+      [[fa1, true, 0.25], [ak, true, +poleShare(w, pd, 'L').toFixed(4)], 'L1'],
+      [[fa1, true, 0.25], [ak, false, L(1)], 'L1'],
+      [[ak, false, L(1)], [ak, false, L(2)], 'L1'],
+      [[ak, false, L(2)], [ak, false, L(3)], 'L1'],
+      [[ak, false, L(3)], [ak, false, L(4)], 'L1'],
+      [[fa2, true, 0.25], [ak, false, L(5)], 'L2'],
+      [[ak, false, L(5)], [ak, false, L(6)], 'L2'],
+      [[ak, false, L(6)], [ak, false, L(7)], 'L2'],
+      [[ak, false, L(7)], [ak, false, L(8)], 'L2'],
+    ]);
+    const out = all.filter((c) => c.use === 'output');
+    expect(out.map((c) => [c.group!.label, c.core, at(c.from)])).toEqual([
+      ['AK1.A', 'BK', [ak, false, +channelShare(w, pd, 1, 0, 3).toFixed(4)]],
+      ['AK1.A', 'BN', [ak, false, +channelShare(w, pd, 1, 2, 3).toFixed(4)]],
+      ['AK1.A', 'N', [fa1, true, 0.75]],
+      ['AK1.E', 'BK', [ak, false, +channelShare(w, pd, 5, 0, 3).toFixed(4)]],
+      ['AK1.E', 'BN', [ak, false, +channelShare(w, pd, 5, 2, 3).toFixed(4)]],
+      ['AK1.E', 'N', [fa2, true, 0.75]],
+    ]);
+    // N elektroniky ze svorky N jističe aktoru
+    expect(
+      all.filter((c) => c.use === 'nFeed' && c.ids.includes(ak)).map((c) => [at(c.from), at(c.to)]),
+    ).toEqual([
+      [
+        [fa1, true, 0.75],
+        [ak, true, +poleShare(w, pd, 'N').toFixed(4)],
+      ],
+    ]);
+  });
+
+  it('bez vlastních jističů napájí jistič aktoru elektroniku i všechny kanály', () => {
+    const { fa1, ak, w, s } = build(() => []);
+    expect(s.p.panelDevices[ak]!.channelSupplies).toBeUndefined();
+    expect(w.links.filter((l) => l.to === ak)).toEqual([
+      { from: fa1, to: ak, kind: 'supply' },
+      { from: fa1, to: ak, kind: 'supply', channels: [1, 2, 3, 4, 5, 6, 7, 8] },
+    ]);
+  });
+
+  it('příkaz hlídá jističe kanálů; smazání jističe vrátí kanály k jističi aktoru', () => {
+    const { s, fa2, ak } = build();
+    const bad = (channelSupplies: unknown) => () =>
+      s.run(updatePanelDevice({ id: ak, channelSupplies } as never));
+    expect(bad([null, ak])).toThrow('jistič');
+    // nad počet kanálů a koncové prázdné položky se zahodí
+    s.run(updatePanelDevice({ id: ak, channelSupplies: [fa2, null, ...Array(8).fill(fa2)] }));
+    expect(s.p.panelDevices[ak]!.channelSupplies).toEqual([
+      fa2,
+      null,
+      fa2,
+      fa2,
+      fa2,
+      fa2,
+      fa2,
+      fa2,
+    ]);
+    s.run(updatePanelDevice({ id: ak, channels: 2 }));
+    expect(s.p.panelDevices[ak]!.channelSupplies).toEqual([fa2]);
+    // jiný než žaluziový aktor jističe kanálů nemá
+    s.run(updatePanelDevice({ id: ak, channelType: 'switch' }));
+    expect(s.p.panelDevices[ak]!.channelSupplies).toBeUndefined();
+    s.run(updatePanelDevice({ id: ak, channelType: 'blind', channels: 8 }));
+    s.run(updatePanelDevice({ id: ak, channelSupplies: [null, fa2] }));
+    s.run(removePanelDevice({ id: fa2 }));
+    expect(s.p.panelDevices[ak]!.channelSupplies).toBeUndefined();
   });
 });

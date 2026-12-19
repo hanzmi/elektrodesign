@@ -1,4 +1,5 @@
 import {
+  dropDrawnCables,
   NO_OUTPUT_KINDS,
   type ActuatorChannelType,
   type CommandContext,
@@ -195,6 +196,7 @@ export const updatePanel = defineCommand<{
       if (feedsInto(d, fedFrom, id))
         throw new CommandError('Rozvaděč nemůže být napájen sám ze sebe.');
     }
+    if (p.fedFrom !== fedFrom) dropDrawnCables(d, p.deviceId);
     p.fedFrom = fedFrom;
     // zvolený vývod musí patřit novému nadřazenému rozvaděči
     if (p.feedDeviceId && d.panelDevices[p.feedDeviceId]?.panelId !== fedFrom)
@@ -221,6 +223,8 @@ export interface PanelDeviceFields {
   channelType?: ActuatorChannelType | null;
   channels?: number | null;
   supplyId?: Id | null;
+  /** Žaluziový aktor: jistič každého kanálu (index = kanál − 1); null = jistič aktoru. */
+  channelSupplies?: (Id | null)[];
   busCurrentMa?: number | null;
   /** Zdroj 12/24 V DC: výstupní napětí, V, a výkon, W. */
   dcVoltageV?: number | null;
@@ -298,6 +302,30 @@ export function applyFields(d: D, pd: Draft<PanelDevice>, f0: PanelDeviceFields)
   checkRef(d, pd, 'rcdId');
   if (f.supplyId === undefined) dropStaleSupply(d, pd);
   checkRef(d, pd, 'supplyId');
+  checkChannelSupplies(d, pd);
+}
+
+/**
+ * Jistič u jednotlivých kanálů má jen žaluziový aktor a musí to být jistič. Kanály nad počet
+ * kanálů a koncové prázdné položky se zahodí; jiný aktor je ztratí celé.
+ */
+function checkChannelSupplies(d: D, pd: Draft<PanelDevice>): void {
+  if (pd.kind !== 'knxActuator' || pd.channelType !== 'blind') {
+    delete pd.channelSupplies;
+    return;
+  }
+  const list = pd.channelSupplies;
+  if (!list) return;
+  list.splice(pd.channels ?? list.length);
+  for (const [i, s] of list.entries()) {
+    if (s === undefined) list[i] = null;
+    if (!s) continue;
+    const t = panelDeviceOf(d, s);
+    if (t.kind !== 'breaker' && t.kind !== 'rcbo')
+      throw new CommandError(`${t.label} není jistič.`);
+  }
+  while (list.length && list[list.length - 1] === null) list.pop();
+  if (!list.length) delete pd.channelSupplies;
 }
 
 function usedChannels(d: D | Project, panelDeviceId: Id): number[] {
@@ -410,6 +438,7 @@ export const replacePanelDevice = defineCommand<
     pd.supplyId = null;
   }
   if (kind !== 'knxActuator') {
+    delete pd.channelSupplies;
     delete pd.channelMaxA;
     delete pd.inputMaxA;
     delete pd.fuseA;

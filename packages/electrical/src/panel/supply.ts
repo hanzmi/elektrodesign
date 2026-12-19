@@ -63,6 +63,43 @@ export function supplyBreaker(p: Project, pd: PanelDevice): PanelDevice | null {
   return s?.kind === 'dcSupply' ? directSupply(p, s) : s;
 }
 
+/** Žaluziový aktor: elektronika a společné L každého kanálu mají vlastní napájení. */
+export const isBlindActuator = (pd: Pick<PanelDevice, 'kind' | 'channelType'>): boolean =>
+  pd.kind === 'knxActuator' && pd.channelType === 'blind';
+
+export interface ChannelGroup {
+  /** Kanály se stejným jističem vzestupně (nemusí jít po sobě). */
+  channels: number[];
+  /** Jistič kanálů; null = nezadaný. */
+  supply: PanelDevice | null;
+}
+
+/** Co napájí kanál aktoru: u žaluziového jeho vlastní jistič, jinak napájení aktoru. */
+export function channelSupply(p: Project, pd: PanelDevice, channel: number): PanelDevice | null {
+  const own = isBlindActuator(pd) ? pd.channelSupplies?.[channel - 1] : null;
+  if (!own) return directSupply(p, pd);
+  const s = p.panelDevices[own];
+  return s && (s.kind === 'breaker' || s.kind === 'rcbo') ? s : null;
+}
+
+/** Kanály aktoru po jističích v pořadí prvního kanálu; jiný než žaluziový má jedinou skupinu. */
+export function channelGroups(p: Project, pd: PanelDevice): ChannelGroup[] {
+  const count = Math.max(1, pd.channels ?? 1);
+  const groups: ChannelGroup[] = [];
+  for (let c = 1; c <= count; c++) {
+    const supply = channelSupply(p, pd, c);
+    const g = groups.find((x) => x.supply?.id === supply?.id);
+    if (g) g.channels.push(c);
+    else groups.push({ channels: [c], supply });
+  }
+  return groups;
+}
+
+/** Jistič, za kterým je kanál aktoru (u LED aktoru jistič jeho zdroje). */
+export function channelBreaker(p: Project, pd: PanelDevice, channel: number): PanelDevice | null {
+  return isBlindActuator(pd) ? channelSupply(p, pd, channel) : supplyBreaker(p, pd);
+}
+
 export interface PanelBus {
   lineId: Id | null;
   /** Přístroje linie v rozvaděči: zdroj sběrnice první, pak podle polohy na liště. */

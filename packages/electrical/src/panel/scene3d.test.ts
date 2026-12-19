@@ -314,7 +314,7 @@ describe('panelScene – vodiče ve 3D', () => {
         { id: 'main', label: 'N', count: 3 },
         { id: fi, label: 'N FI01', count: 2 },
       ],
-      neutralFeeds: [fi],
+      neutralFeeds: [{ id: fi, bar: 'main' }],
       terminals: [own(fa1, 'FA01', fi), own(fa3, 'FA03', 'main')],
     });
     const of = (kind: string) =>

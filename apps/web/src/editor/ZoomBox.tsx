@@ -1,10 +1,20 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 const MIN = 0.25;
 const MAX = 6;
 /** Posun ukazatele (px), od kterého jde o posun pohledu, ne o klik. */
 const PAN_PX = 4;
+
+/** Je bod na posuvníku rámu? Tam platí běžné posouvání, ne posun tažením ani přiblížení. */
+function onScrollbar(el: HTMLElement, e: { clientX: number; clientY: number }): boolean {
+  const r = el.getBoundingClientRect();
+  return (
+    e.clientX >= r.left + el.clientLeft + el.clientWidth ||
+    e.clientY >= r.top + el.clientTop + el.clientHeight
+  );
+}
 
 /**
  * Rám s přiblížením obsahu: kolečko u kurzoru, tlačítka, posun tažením za prázdné místo.
@@ -14,6 +24,8 @@ export function ZoomBox(props: {
   /** Šířka obsahu při 100 %, px. */
   width: number;
   testId: string;
+  /** Kam se vykreslí tlačítka přiblížení (řádek záložek), ať neubírají výšku obsahu. */
+  barHost: HTMLElement | null;
   children: (zoom: number | null) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -57,7 +69,7 @@ export function ZoomBox(props: {
   useEffect(() => {
     const el = box.current!;
     const onWheel = (e: WheelEvent) => {
-      if (e.shiftKey) return;
+      if (e.shiftKey || onScrollbar(el, e)) return;
       e.preventDefault();
       wheel.current(Math.exp(-e.deltaY * 0.0015), { x: e.clientX, y: e.clientY });
     };
@@ -72,31 +84,40 @@ export function ZoomBox(props: {
   ] as const;
   return (
     <div className="zoom-box">
-      <div className="zoom-box-bar" role="group" aria-label={t('panelView.zoom')}>
-        {buttons.map(([key, sign, run]) => (
-          <button
-            key={key}
-            type="button"
-            title={t(`zoom.${key}`)}
-            aria-label={t(`zoom.${key}`)}
-            data-testid={`${props.testId}-${key}`}
-            onClick={run}
-          >
-            {sign}
-          </button>
-        ))}
-        <span className="hint" data-testid={`${props.testId}-value`}>
-          {zoom === null ? t('panelView.zoomFit') : `${Math.round(zoom * 100)} %`}
-        </span>
-        <span className="hint">{t('panelView.zoomHint')}</span>
-      </div>
+      {props.barHost &&
+        createPortal(
+          <div className="zoom-box-bar" role="group" aria-label={t('panelView.zoom')}>
+            {buttons.map(([key, sign, run]) => (
+              <button
+                key={key}
+                type="button"
+                title={t(`zoom.${key}`)}
+                aria-label={t(`zoom.${key}`)}
+                data-testid={`${props.testId}-${key}`}
+                onClick={run}
+              >
+                {sign}
+              </button>
+            ))}
+            <span
+              className="hint"
+              title={t('panelView.zoomHint')}
+              data-testid={`${props.testId}-value`}
+            >
+              {zoom === null ? t('panelView.zoomFit') : `${Math.round(zoom * 100)} %`}
+            </span>
+          </div>,
+          props.barHost,
+        )}
       <div
         ref={box}
         className="zoom-box-view"
         data-testid={`${props.testId}-box`}
         onPointerDown={(e) => {
-          if (e.button !== 0 || (e.target as Element).closest('[data-nopan]')) return;
           const el = box.current!;
+          pan.current = null;
+          if (e.button !== 0 || (e.target as Element).closest('[data-nopan]')) return;
+          if (onScrollbar(el, e)) return;
           pan.current = {
             x: e.clientX,
             y: e.clientY,
@@ -107,10 +128,19 @@ export function ZoomBox(props: {
         }}
         onPointerMove={(e) => {
           const s = pan.current;
-          if (!s || e.buttons === 0) return;
+          if (!s) return;
+          if (e.buttons === 0) {
+            // tlačítko puštěné mimo rám
+            pan.current = null;
+            return;
+          }
           const [dx, dy] = [e.clientX - s.x, e.clientY - s.y];
           if (!s.moved && Math.hypot(dx, dy) < PAN_PX) return;
-          s.moved = true;
+          if (!s.moved) {
+            s.moved = true;
+            // posun pokračuje, i když ukazatel z rámu vyjede
+            box.current!.setPointerCapture(e.pointerId);
+          }
           box.current!.scrollLeft = s.left - dx;
           box.current!.scrollTop = s.top - dy;
         }}

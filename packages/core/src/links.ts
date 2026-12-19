@@ -30,8 +30,13 @@ export function dropCableShape(
   to: Connection['to'] | null,
 ): void {
   if (to && cableEnd(d, to) === cableEnd(d, c.to)) return;
+  dropDrawnCables(d, c.deviceId);
+}
+
+/** Zahodí ručně nakreslený tvar silového kabelu prvku (i přívodu rozvaděče); zamčený nechá. */
+export function dropDrawnCables(d: D, deviceId: Id): void {
   for (const x of Object.values(d.cables)) {
-    if (x.deviceId !== c.deviceId || (x.kind !== 'power' && x.kind !== 'signal')) continue;
+    if (x.deviceId !== deviceId || (x.kind !== 'power' && x.kind !== 'signal')) continue;
     if (x.locked || !x.free) continue;
     x.free = false;
     x.bends = [];
@@ -60,6 +65,13 @@ export function removePanelDeviceCascade(d: D, panelDeviceId: Id): void {
   for (const pd of Object.values(d.panelDevices)) {
     if (pd.rcdId === panelDeviceId) pd.rcdId = null;
     if (pd.supplyId === panelDeviceId) pd.supplyId = null;
+    const cs = pd.channelSupplies;
+    if (cs?.includes(panelDeviceId)) {
+      const left = cs.map((g) => (g === panelDeviceId ? null : g));
+      while (left.length && left[left.length - 1] === null) left.pop();
+      if (left.length) pd.channelSupplies = left;
+      else delete pd.channelSupplies;
+    }
   }
   // podružný rozvaděč napájený z tohoto vývodu zůstane pod nadřazeným, jen bez určeného vývodu
   for (const p of Object.values(d.panels))
@@ -73,6 +85,7 @@ export function removePanelCascade(d: D, panelId: Id): void {
     if (pd.panelId === panelId) removePanelDeviceCascade(d, pd.id);
   for (const p of Object.values(d.panels))
     if (p.fedFrom === panelId) {
+      dropDrawnCables(d, p.deviceId);
       p.fedFrom = null;
       p.feedDeviceId = null;
     }

@@ -251,6 +251,35 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /**
+   * v25: žaluziový aktor má jistič u každého kanálu (`channelSupplies` jako pole podle kanálů);
+   * skupiny od kanálu se rozepíšou na kanály. Elektronika se napájí vždy z jističe aktoru.
+   */
+  24: (raw) =>
+    raw['panelDevices'] === undefined
+      ? { ...raw, schemaVersion: 25 }
+      : {
+          ...raw,
+          schemaVersion: 25,
+          panelDevices: Object.fromEntries(
+            Object.entries((raw['panelDevices'] ?? {}) as Record<string, Raw>).map(([k, d]) => {
+              const { channelSupplies: groups, ...rest } = d;
+              delete rest['mainsPowered'];
+              if (!Array.isArray(groups) || !groups.every((g) => g && typeof g === 'object'))
+                return [k, groups === undefined ? rest : { ...rest, channelSupplies: groups }];
+              const count = typeof d['channels'] === 'number' ? d['channels'] : 0;
+              const per = Array.from({ length: count }, (_, i) => {
+                let s: unknown = null;
+                for (const g of groups as Raw[])
+                  if (typeof g['fromChannel'] === 'number' && g['fromChannel'] <= i + 1)
+                    s = g['supplyId'] ?? null;
+                return s;
+              });
+              while (per.length && per[per.length - 1] === null) per.pop();
+              return [k, per.length ? { ...rest, channelSupplies: per } : rest];
+            }),
+          ),
+        },
   /** v24: další přístroje rozvaděče (230/400 V a KNX); dosavadní platí dál. */
   23: (raw) => ({ ...raw, schemaVersion: 24 }),
   /** v23: další druhy kanálů KNX aktoru; dosavadní hodnoty platí dál. */

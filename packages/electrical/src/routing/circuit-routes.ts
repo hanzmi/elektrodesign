@@ -1,6 +1,6 @@
 import { type Id, type PathPoint, type Project, effectiveRouteNodes } from '@ed/core';
 import { type Vec2, distance, floorWallCrossings, segmentIntersection } from '@ed/geometry';
-import { terminalLabel, traceToPanel } from '../connections';
+import { terminalLabel, cableTerminal } from '../connections';
 import { type RoutedCircuit, isAutoRouted, routedCircuits } from './auto-route';
 import { type RoutedCable, type RoutingOptions, routeAll } from './route';
 
@@ -147,7 +147,9 @@ export function circuitRoutes(
 
   const types = new Map<string, { cableType: string | null; lengthMm: number }>();
   const circuits = routedCircuits(p, opts).circuits.map((circuit): CircuitRoute => {
-    const own = cables.filter((x) => x.kind === 'power' && circuit.devices.has(x.deviceId));
+    const own = cables.filter(
+      (x) => (x.kind === 'power' || x.kind === 'signal') && circuit.devices.has(x.deviceId),
+    );
     const row: CircuitRoute = {
       label: circuit.label,
       circuit,
@@ -174,7 +176,7 @@ export function circuitRoutes(
       row.cableMm += x.lengthMm;
       row.reserveMm += x.reserveMm;
       row.verticalMm += verticalMm(p, x.points);
-      if (isAutoRouted(p, opts, x.deviceId)) row.dropMm += dropMm(x.points);
+      if (x.kind === 'signal' || isAutoRouted(p, opts, x.deviceId)) row.dropMm += dropMm(x.points);
       // u průběžného obvodu je prvek i na druhém konci
       if (!x.toPanel && isAutoRouted(p, opts, x.toDeviceId))
         row.dropMm += dropMm([...x.points].reverse());
@@ -317,8 +319,7 @@ function crossingsOf(
     if (own !== undefined) return own;
     const line = c.lineId ? p.busLines[c.lineId] : undefined;
     if (line) return `KNX ${line.area}.${line.line}`;
-    const t =
-      c.kind === 'power' || c.kind === 'signal' ? traceToPanel(p, c.deviceId).terminal : null;
+    const t = c.kind === 'power' || c.kind === 'signal' ? cableTerminal(p, c.deviceId) : null;
     return t ? terminalLabel(p, t) : (c.cableType ?? c.kind);
   };
   const mine: Run[] = [];

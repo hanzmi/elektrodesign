@@ -23,9 +23,11 @@ import {
   type PanelWiring,
   type ConductorEnd,
   channelName,
+  BLIND_TERMINALS,
   channelShare,
   dcShare,
   hasKnxTerminal,
+  isBlindActuator,
   isLedActuator,
   isMainsPsu,
   knxShare,
@@ -63,6 +65,7 @@ import {
 } from '@ed/electrical';
 import type { TFunction } from 'i18next';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react-components';
 import { useTranslation } from 'react-i18next';
 import { type PanelSub, ids, useProjectStore } from '../store';
 import { DcBars } from './DcBars';
@@ -104,6 +107,7 @@ export function PanelView() {
   const setSelected = useProjectStore((s) => s.setPanelSelection);
   const sub = useProjectStore((s) => s.panelSub);
   const [showWiring, setShowWiring] = useState(true);
+  const [zoomHost, setZoomHost] = useState<HTMLElement | null>(null);
   const circuitRows = useCircuitRows(panel?.id ?? null);
   const wiring = useMemo(
     () => (panel ? panelWiring(p, panel.id, circuitRows) : null),
@@ -126,6 +130,7 @@ export function PanelView() {
   const e = panel.enclosure;
   const rows = e.rows ?? preview.rows;
   const perRow = e.modulesPerRow ?? preview.modulesPerRow;
+  const enclosed = e.rows !== null && e.modulesPerRow !== null;
   const placed = devices.filter((d) => d.slot && d.slot.row < rows);
   const unplaced = devices.filter((d) => !d.slot || d.slot.row >= rows);
   const used = placed.reduce((s, d) => s + width(d), 0);
@@ -273,20 +278,55 @@ export function PanelView() {
           }
         />
       </aside>
-      <section className="panel-view-main">
-        <div className="panel-subtabs" role="tablist">
-          {SUB_VIEWS.map((v) => (
-            <button
-              key={v}
-              role="tab"
-              aria-selected={sub === v}
-              data-testid={`panel-sub-${v}`}
-              className={sub === v ? 'active' : ''}
-              onClick={() => setSub(v)}
-            >
-              {t(`panelView.sub_${v}`)}
-            </button>
-          ))}
+      <section className={`panel-view-main${sub === 'front' ? ' front' : ''}`}>
+        <div className="panel-subtabs">
+          <div role="tablist">
+            {SUB_VIEWS.map((v) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={sub === v}
+                data-testid={`panel-sub-${v}`}
+                className={sub === v ? 'active' : ''}
+                onClick={() => setSub(v)}
+              >
+                {t(`panelView.sub_${v}`)}
+              </button>
+            ))}
+          </div>
+          {sub === 'front' && (
+            <div className="panel-front-tools">
+              {enclosed && (
+                <span className="meta" data-testid="panel-usage">
+                  {t('panelView.usage', {
+                    used: used.toLocaleString('cs-CZ'),
+                    total: rows * perRow,
+                    free: (rows * perRow - used).toLocaleString('cs-CZ'),
+                  })}
+                </span>
+              )}
+              <div ref={setZoomHost} />
+              <Popover positioning="below-end">
+                <PopoverTrigger disableButtonEnhancement>
+                  <Button size="small" data-testid="panel-front-menu">
+                    {t('panelView.frontMenu')}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverSurface className="panel-front-menu">
+                  <label className="check panel-wiring-toggle">
+                    <input
+                      type="checkbox"
+                      data-testid="panel-wiring-toggle"
+                      checked={showWiring}
+                      onChange={(e) => setShowWiring(e.target.checked)}
+                    />
+                    {t('panelView.showWiring')}
+                  </label>
+                  <PanelFrontExports panelId={panel.id} />
+                </PopoverSurface>
+              </Popover>
+            </div>
+          )}
         </div>
         {sub === 'schema' && (
           <PanelSchema panelId={panel.id} selected={selected} onSelect={setSelected} />
@@ -301,28 +341,14 @@ export function PanelView() {
         )}
         {sub === 'front' && (
           <>
-            <PanelFrontExports panelId={panel.id} />
-            <label className="check panel-wiring-toggle">
-              <input
-                type="checkbox"
-                data-testid="panel-wiring-toggle"
-                checked={showWiring}
-                onChange={(e) => setShowWiring(e.target.checked)}
-              />
-              {t('panelView.showWiring')}
-            </label>
-            <p className="meta" data-testid="panel-usage">
-              {e.rows === null || e.modulesPerRow === null
-                ? t('panelView.usageNoEnclosure', {
-                    rows: preview.rows,
-                    perRow: preview.modulesPerRow,
-                  })
-                : t('panelView.usage', {
-                    used: used.toLocaleString('cs-CZ'),
-                    total: rows * perRow,
-                    free: (rows * perRow - used).toLocaleString('cs-CZ'),
-                  })}
-            </p>
+            {!enclosed && (
+              <p className="meta" data-testid="panel-usage">
+                {t('panelView.usageNoEnclosure', {
+                  rows: preview.rows,
+                  perRow: preview.modulesPerRow,
+                })}
+              </p>
+            )}
             <Issues
               issues={preview.issues}
               panelId={panel.id}
@@ -352,6 +378,7 @@ export function PanelView() {
                 if (added) setSelected(added.id);
               }}
               wiring={showWiring ? wiring : null}
+              zoomHost={zoomHost}
             />
             {unplaced.length > 0 && (
               <div className="panel-unplaced" data-testid="panel-unplaced">
@@ -589,6 +616,8 @@ function Front(props: {
   /** Přístroj přetažený z horní lišty na volné místo. */
   onAdd: (kind: PanelDeviceKind, row: number, index: number) => void;
   wiring: PanelWiring | null;
+  /** Místo v řádku záložek pro tlačítka přiblížení. */
+  zoomHost: HTMLElement | null;
 }) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
@@ -876,7 +905,7 @@ function Front(props: {
     : [];
 
   return (
-    <ZoomBox width={W} testId="panel-zoom">
+    <ZoomBox width={W} testId="panel-zoom" barHost={props.zoomHost}>
       {(zoom) => (
         <svg
           ref={svgRef}
@@ -1109,25 +1138,52 @@ function Front(props: {
                     {props.wiring &&
                       (pd.kind === 'knxActuator' || pd.kind === 'knxBinaryInput') && (
                         <>
-                          {pd.kind === 'knxActuator' && !isLedActuator(pd) && (
-                            <circle
-                              cx={poleDx(pd, null)}
-                              cy={g.devH - 5}
-                              r={3}
-                              className="pf-port"
-                            />
-                          )}
-                          {Array.from({ length: pd.channels ?? 0 }, (_, c) => (
-                            <circle
-                              key={c}
-                              cx={channelShare(props.wiring, pd, c + 1) * devW(pd)}
-                              cy={5}
-                              r={3}
-                              data-testid="pf-port"
-                              data-pole={isLedActuator(pd) ? channelName(c + 1) : undefined}
-                              className={`pf-port${usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
-                            />
-                          ))}
+                          {pd.kind === 'knxActuator' &&
+                            !isLedActuator(pd) &&
+                            // žaluziový aktor má dole napájení elektroniky L a N
+                            (isBlindActuator(pd) ? ['L', 'N'] : ['L']).map((pole) => (
+                              <circle
+                                key={pole}
+                                cx={poleDx(pd, pole)}
+                                cy={g.devH - 5}
+                                r={3}
+                                data-testid="pf-port"
+                                data-pole={pole}
+                                className={`pf-port ${pole === 'N' ? 'n' : ''}`}
+                              />
+                            ))}
+                          {isBlindActuator(pd) &&
+                            Array.from({ length: pd.channels ?? 0 }, (_, c) =>
+                              BLIND_TERMINALS.map((core, j) => (
+                                <circle
+                                  key={`${c}-${core}`}
+                                  cx={channelShare(props.wiring, pd, c + 1, j, 3) * devW(pd)}
+                                  cy={5}
+                                  r={2.5}
+                                  data-testid="pf-port"
+                                  data-pole={`${channelName(c + 1)}${core === 'L' ? 'L' : core === 'BK' ? '▲' : '▼'}`}
+                                  className={`pf-port${core === 'L' ? '' : usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
+                                >
+                                  <title>
+                                    {t(`panelView.blindTerminal.${core}`, {
+                                      channel: channelName(c + 1),
+                                    })}
+                                  </title>
+                                </circle>
+                              )),
+                            )}
+                          {!isBlindActuator(pd) &&
+                            Array.from({ length: pd.channels ?? 0 }, (_, c) => (
+                              <circle
+                                key={c}
+                                cx={channelShare(props.wiring, pd, c + 1) * devW(pd)}
+                                cy={5}
+                                r={3}
+                                data-testid="pf-port"
+                                data-pole={isLedActuator(pd) ? channelName(c + 1) : undefined}
+                                className={`pf-port${usedInputs.has(`${pd.id}#${c + 1}`) ? ' used' : ''}`}
+                              />
+                            ))}
                         </>
                       )}
                     {props.wiring && (isLedActuator(pd) || pd.kind === 'dcSupply') && (
@@ -1846,7 +1902,7 @@ function DeviceDetail(props: { pd: PanelDevice }) {
       {(pd.kind === 'rcd' || pd.kind === 'breaker' || pd.kind === 'rcbo') && (
         <PhaseFields pd={pd} />
       )}
-      {pd.kind === 'breaker' && (
+      {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
         <SelectField
           label={t('panelView.fedBy')}
           value={pd.rcdId ?? ''}

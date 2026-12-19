@@ -312,6 +312,34 @@ it('migrace v23 → v24: dosavadní přístroje rozvaděče zůstanou', () => {
   expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
 });
 
+it('migrace v24 → v25: skupiny kanálů žaluziového aktoru se rozepíšou na kanály', () => {
+  const ak = { id: 'a', channelType: 'blind', channels: 8, supplyId: 'f1', mainsPowered: true };
+  const old = {
+    schemaVersion: 24,
+    panelDevices: {
+      a: {
+        ...ak,
+        channelSupplies: [
+          { fromChannel: 3, supplyId: 'f2' },
+          { fromChannel: 7, supplyId: null },
+        ],
+      },
+      b: { ...ak, id: 'b', channelSupplies: [{ fromChannel: 5, supplyId: null }] },
+      c: { id: 'c', channelType: 'switch' },
+    },
+  };
+  const plain: Record<string, unknown> = { ...ak };
+  delete plain['mainsPowered'];
+  expect(migrateProject(old)).toEqual({
+    schemaVersion: SCHEMA_VERSION,
+    panelDevices: {
+      a: { ...plain, channelSupplies: [null, null, 'f2', 'f2', 'f2', 'f2'] },
+      b: { ...plain, id: 'b' },
+      c: { id: 'c', channelType: 'switch' },
+    },
+  });
+});
+
 it('nastavení návrhu tras uložené i s rovinou vedení se načte bez ní', () => {
   const { withFloor } = newProject();
   const old = { ...withFloor, autoRoute: { ...DEFAULT_AUTO_ROUTE, laying: 'ceilingConduit' } };

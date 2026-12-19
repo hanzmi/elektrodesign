@@ -32,6 +32,7 @@ test.describe('dokumentace rozvaděče (M8c)', () => {
     await page.getByTestId('panel-open-view').click();
     await page.getByTestId('panel-layout').click();
 
+    await page.getByTestId('panel-front-menu').click();
     const svg = await download(page, 'panel-front-svg');
     expect(svg.suggestedFilename()).toBe('Čelní pohled rozvaděče RP.svg');
     const text = readFileSync((await svg.path())!, 'utf8');
@@ -47,6 +48,7 @@ test.describe('dokumentace rozvaděče (M8c)', () => {
     expect(labels.suggestedFilename()).toBe('Štítky rozvaděče RP.pdf');
     expect(await head(labels, 5)).toBe('%PDF-');
 
+    await page.keyboard.press('Escape');
     await page.getByTestId('panel-sub-circuits').click();
     const xlsx = await download(page, 'circuits-export-xlsx');
     expect(xlsx.suggestedFilename()).toBe('Tabulka obvodů rozvaděče RP.xlsx');

@@ -7,6 +7,7 @@ import {
 } from '@ed/core';
 import {
   isAutoRouted,
+  panelFeeder,
   autoRouteSettings,
   proposeRoutes,
   setAutoRoute,
@@ -53,7 +54,9 @@ export function AutoRoutePanel() {
   };
   if (!shown) return null;
   const { routes, colors } = shown;
-  const hasOutlets = (Object.keys(p.devices) as Id[]).some((id) => isAutoRouted(p, opts, id));
+  const hasOutlets = (Object.keys(p.devices) as Id[]).some(
+    (id) => isAutoRouted(p, opts, id) || panelFeeder(p, id) !== null,
+  );
   const toggle = (key: string) =>
     setHiddenCircuits(
       hiddenCircuits.includes(key)
@@ -127,6 +130,15 @@ export function AutoRoutePanel() {
             onChange={(e) => dispatch(setAutoRoute({ allowDoors: e.target.checked }))}
           />
           {t('autoRoute.doors')}
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            data-testid="auto-route-walls"
+            checked={set.allowWalls}
+            onChange={(e) => dispatch(setAutoRoute({ allowWalls: e.target.checked }))}
+          />
+          {t('autoRoute.walls')}
         </label>
         <OptionalNumberField
           label={t('autoRoute.reserve')}

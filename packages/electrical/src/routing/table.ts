@@ -1,7 +1,7 @@
 import { penetrationCounts } from './penetrations';
 import { chaseLengths } from './chases';
 import type { CableKind, Id, Project } from '@ed/core';
-import { circuitLabels, terminalLabel, traceToPanel } from '../connections';
+import { circuitLabels, terminalLabel, cableTerminal } from '../connections';
 import { overfullEdges } from './occupancy';
 import { type CableFinding, type RoutedCable, type RoutingOptions, routeAll } from './route';
 
@@ -77,7 +77,7 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
     let id: string;
     let circuit: string;
     if (c.kind === 'power' || c.kind === 'signal') {
-      const t = traceToPanel(p, c.deviceId).terminal;
+      const t = cableTerminal(p, c.deviceId);
       circuit = t ? terminalLabel(p, t) : '–';
       id = labels.get(c.deviceId) ?? name(c.deviceId);
     } else if (c.kind === 'data' || c.kind === 'coax') {

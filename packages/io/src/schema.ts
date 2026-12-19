@@ -266,6 +266,7 @@ export const panelDeviceSchema = z.strictObject({
   channelType: z.enum(ACTUATOR_CHANNEL_TYPES).nullable(),
   channels: z.number().int().positive().nullable(),
   supplyId: id.nullable(),
+  channelSupplies: z.array(id.nullable()).optional(),
   busCurrentMa: positive,
   dcVoltageV: positive.optional(),
   dcPowerW: positive.optional(),
@@ -471,6 +472,8 @@ const autoRouteSchema = z.preprocess(
     mode: z.enum(AUTO_ROUTE_MODES),
     sharedCorridors: z.boolean(),
     allowDoors: z.boolean(),
+    // starší projekty volbu nemají
+    allowWalls: z.boolean().default(true),
     topology: z.enum(SOCKET_TOPOLOGIES),
   }),
 );
@@ -811,6 +814,12 @@ export const projectSchema = z
           'Přístroj odkazuje na neexistující přístroj.',
         );
       }
+      for (const [i, g] of (pd.channelSupplies ?? []).entries())
+        ref(
+          g === null || g in p.panelDevices,
+          ['panelDevices', pd.id, 'channelSupplies', i],
+          'Přístroj odkazuje na neexistující přístroj.',
+        );
     }
     const channelOk = (pdId: string, ch: number) => {
       const pd = p.panelDevices[pdId];

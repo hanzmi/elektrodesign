@@ -340,6 +340,7 @@ test.describe('zapojení v čelním pohledu', () => {
     await page.locator('rect.pf-box').click({ position: { x: 4, y: 100 } });
     await expect(page.locator('.panel-front .dim, .panel-front .hl')).toHaveCount(0);
 
+    await page.getByTestId('panel-front-menu').click();
     await page.getByTestId('panel-wiring-toggle').uncheck();
     await expect(page.getByTestId('panel-terminals')).toHaveCount(0);
   });
@@ -696,4 +697,35 @@ test('přístroj tažený mezi ostatní je rozestoupí už při tažení', async
       '[data-testid="panel-wire"][data-to="QM01"], [data-testid="panel-wire"][data-to="Q01"]',
     ),
   ).toHaveAttribute('data-phases', 'L1,L2,L3');
+});
+
+test('jistič s chráničem: volba, odkud je napájen', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await selectMode(page);
+  await page.getByTestId('view-panel').click();
+  await page.getByRole('button', { name: 'Chránič', exact: true }).click();
+  await page.getByRole('button', { name: 'Jistič s chráničem', exact: true }).click();
+  await page.locator('[data-testid="panel-front-device"][data-label="FA01"]').click();
+  const fedFrom = page.getByTestId('pd-fed-from');
+  const nBar = page.locator('[data-testid="panel-bridge"][data-label="N FI01"]');
+  await expect(fedFrom.locator('option:checked')).toHaveText('přívod / hlavní vypínač');
+  await expect(nBar).toHaveAttribute('data-count', '1');
+  await fedFrom.selectOption({ label: 'FI01 · Chránič' });
+  await expect(fedFrom.locator('option:checked')).toHaveText('FI01 · Chránič');
+  // N jističe s chráničem vede z N přípojnice chrániče
+  await expect(nBar).toHaveAttribute('data-count', '2');
+  await fedFrom.selectOption({ label: 'přívod / hlavní vypínač' });
+  await expect(nBar).toHaveAttribute('data-count', '1');
 });

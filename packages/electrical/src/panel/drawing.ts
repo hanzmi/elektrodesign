@@ -1,4 +1,5 @@
-import type { Id, PanelDevice, Project } from '@ed/core';
+import type { Id, Panel, PanelDevice, Project } from '@ed/core';
+import { cableOf } from '../cable-commands';
 import type { CircuitRow } from './circuits';
 
 /**
@@ -161,6 +162,11 @@ function rcdText(pd: PanelDevice): string | null {
   return `${pd.ratedCurrentA ?? '?'}/${pd.poles ?? '?'}/${ia}`;
 }
 
+/** Kabel přívodu rozvaděče: zvolený u kabelu, jinak kabel vývodu. */
+const feederType = (p: Project, panel: Panel): string | null =>
+  cableOf(p, panel.deviceId, 'power')?.cableType ??
+  (panel.feedDeviceId ? (p.panelDevices[panel.feedDeviceId]?.feederCable ?? null) : null);
+
 type ColKind = 'supply' | 'spd' | 'out' | 'rcdOnly';
 interface Col {
   kind: ColKind;
@@ -188,8 +194,7 @@ export function panelDrawing(
   // ---------- větve a jejich pořadí ----------
   const outgoing = of('breaker', 'rcbo');
   const rcds = of('rcd');
-  const inGroup = (b: PanelDevice) =>
-    b.kind === 'breaker' && b.rcdId !== null && rcds.some((r) => r.id === b.rcdId);
+  const inGroup = (b: PanelDevice) => b.rcdId !== null && rcds.some((r) => r.id === b.rcdId);
   const singles = outgoing.filter((b) => !inGroup(b));
   const branches: Branch[] = [
     { cols: [{ kind: 'supply', pd: of('mainSwitch')[0] ?? null, group: null }], rcd: null },
@@ -410,7 +415,7 @@ export function panelDrawing(
         } else line('wire', [x, Y.bus], [x, Y.wireEnd]);
         bottom(
           x,
-          feed?.feederCable ?? null,
+          (panel && feederType(p, panel)) ?? null,
           src ? tr('panelDrawing.supplyFrom', { source: src }) : tr('panelDrawing.supply'),
         );
         return;
@@ -438,13 +443,16 @@ export function panelDrawing(
       ]);
       hits.push({ x: x - 6, y: Y.brk - 1, w: 14, h: 14, panelDeviceId: pd.id });
       const rs = rowsOf(pd.id);
+      const sub = Object.values(p.panels).find((o) => o.feedDeviceId === pd.id);
       const cable =
+        (sub && feederType(p, sub)) ??
         pd.feederCable ??
         rs.flatMap((r) => r.feederCables).find((c): c is string => !!c) ??
         rs.flatMap((r) => r.cableTypes)[0] ??
         null;
       const rooms = [...new Set(rs.flatMap((r) => r.rooms))].join(', ');
-      const desc = pd.description ?? (rooms || (rs.length ? null : tr('panelDrawing.reserve')));
+      const desc =
+        pd.description ?? (sub?.label || rooms || (rs.length ? null : tr('panelDrawing.reserve')));
       bottom(x, cable, desc);
       if (pd.note) text(x + 5.2, Y.textBase, clip(pd.note), 1.7, { angle: -90 });
     });
