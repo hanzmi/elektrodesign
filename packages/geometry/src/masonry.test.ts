@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { masonryPlan } from './masonry';
+import type { Id, Wall } from '@ed/core';
+import { masonryPlan, masonryCorners } from './masonry';
 const m = {
   name: 'Test',
   length: 600,
@@ -65,4 +66,58 @@ it('rozdělí tvárnici vodorovně a odmítne neplatné rozměry', () => {
   ).toEqual([50, 100]);
   expect(() => masonryPlan(600, 250, [], { ...m, length: 0 })).toThrow();
   expect(() => masonryPlan(600, 250000, [], m)).toThrow();
+});
+it('rozdělí roh jednou v každé řadě a zachová polohu otvoru', () => {
+  const node = (id: string, x: number, y: number) => ({
+    id: id as Id,
+    x,
+    y,
+    origin: 'manual' as const,
+    locked: false,
+    floorId: 'f' as Id,
+  });
+  const a = node('a', 0, 0),
+    b = node('b', 2000, 0),
+    c = node('c', 0, 2000);
+  const w: Wall = {
+    ...a,
+    id: 'w' as Id,
+    type: 'partition',
+    startNode: a.id,
+    endNode: b.id,
+    heightMm: 500,
+    thicknessMm: 200,
+    layers: [],
+    reason: null,
+    confidence: null,
+    review: null,
+  };
+  const v: Wall = { ...w, id: 'v' as Id, startNode: c.id, endNode: a.id, thicknessMm: 300 };
+  const project = { wallNodes: { a, b, c }, walls: { w, v } };
+  const corners = masonryCorners(project, w, m);
+  const plan = masonryPlan(2000, 500, [], m, corners);
+  const other = masonryPlan(
+    2000,
+    500,
+    [],
+    { ...m, reverse: true, depth: 300 },
+    masonryCorners(project, v, m),
+  );
+  for (const row of [1, 2]) {
+    const sum = (p: typeof plan) =>
+      p.pieces.filter((t) => t.row === row).reduce((s, t) => s + t.w, 0);
+    expect(sum(plan)).toBe(row === 1 ? 2150 : 1850);
+    expect(sum(other)).toBe(row === 1 ? 1900 : 2100);
+  }
+  expect(masonryPlan(2000, 500, [windowHole], m, corners).holes[0]?.x).toBe(550);
+  expect(masonryCorners(project, w, { ...m, left: 50 }).left).toBeUndefined();
+  expect(
+    masonryCorners(
+      { ...project, walls: { [w.id]: w, [v.id]: v, ['t' as Id]: { ...v, id: 't' as Id } } },
+      w,
+      m,
+    ).left,
+  ).toBeUndefined();
+  c.x = 300;
+  expect(masonryCorners(project, w, m).left).toBeUndefined();
 });

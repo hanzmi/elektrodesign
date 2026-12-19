@@ -1,33 +1,16 @@
 import { useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
-import { masonryPlan, updateWall, wallElevation, type BlockPiece } from '@ed/geometry';
+import {
+  masonryCorners,
+  masonryPlan,
+  updateWall,
+  wallElevation,
+  type BlockPiece,
+} from '@ed/geometry';
 import { useProjectStore } from '../store';
 import './masonry.css';
 
-// Rozměry výrobků z karet DEK. Spáry se zadávají samostatně podle technologie stavby.
-const products = [
-  {
-    name: 'Ytong Klasik 200 P3',
-    length: 599,
-    height: 249,
-    depth: 200,
-    url: 'https://www.dek.cz/produkty/detail/4400900101-ytong-klasik-200-mm-tvarnice-p3-200x249x599',
-  },
-  {
-    name: 'Ytong Standard 300 PDK',
-    length: 599,
-    height: 249,
-    depth: 300,
-    url: 'https://www.dek.cz/produkty/detail/4400900400-ytong-standard-pdk-300-tvarnice-p2-400-300x249x599',
-  },
-  {
-    name: 'Porotherm 30 Profi P10',
-    length: 247,
-    height: 249,
-    depth: 300,
-    url: 'https://www.dek.cz/produkty/detail/4400820160-porotherm-cihla-30-profi-p10-24-7-30-24-9-80',
-  },
-];
+import { products } from './masonryProducts';
 const mm = (v: number) => v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const size = (p: { w: number; h: number }) => mm(p.w) + ' × ' + mm(p.h);
 const fields = {
@@ -154,9 +137,10 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
       </label>
     );
   }
+  const corners = masonryCorners(project, wall, draft);
   let plan, error;
   try {
-    plan = masonryPlan(view.length, wall.heightMm, view.openings, draft);
+    plan = masonryPlan(view.length, wall.heightMm, view.openings, draft, corners);
   } catch (e) {
     error = (e as Error).message;
   }
@@ -165,7 +149,7 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
   const list = cuts.filter((p) => !selected || p.row === selected);
   function download() {
     const data = [
-      'Řada;Od začátku zdiva (mm);Od paty stěny (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl',
+      'Řada;Odleva v plánu (mm);Od paty stěny (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl',
       ...pieces.map(
         (p) =>
           [p.row, p.x, p.y + draft.base, p.w, p.h, draft.depth]
@@ -220,10 +204,17 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
             <option disabled value="">
               Rozměry z katalogu DEK…
             </option>
-            {products.map((m, i) => (
-              <option key={i} value={i}>
-                {m.name}
-              </option>
+            {['Porfix', 'Ytong', 'Porotherm'].map((brand) => (
+              <optgroup key={brand} label={brand}>
+                {products
+                  .filter((p) => p.name.startsWith(brand))
+                  .sort((a, b) => a.depth - b.depth)
+                  .map((p) => (
+                    <option key={p.url} value={products.indexOf(p)}>
+                      {p.name}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
           {product && (
@@ -293,11 +284,28 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
             {input('top')}
           </div>
           <p>
-            Kladná hodnota na konci nebo začátku prodlouží zdivo za osu. Výška otvorů se měří od
-            paty stěny.
+            Nula umožní automatickou vazbu v pravém úhlu. Kladná hodnota na konci nebo začátku
+            prodlouží zdivo za osu. Výška otvorů se měří od paty stěny.
           </p>
         </section>
         <article>
+          {plan && (corners.left || corners.right) && (
+            <p>
+              <strong>
+                Vazba rohů ·{' '}
+                {[corners.left && 'začátek', corners.right && 'konec'].filter(Boolean).join(' a ')}
+              </strong>{' '}
+              — šedě zdivo sousední stěny podle tloušťky v půdorysu.{' '}
+              {plan.courses.slice(0, 2).map((c, i) => (
+                <span key={i}>
+                  {i + 1}. řada: {mm(c.length)} mm.{' '}
+                </span>
+              ))}
+            </p>
+          )}
+          {corners.warnings.map((w) => (
+            <p key={w}>{w}</p>
+          ))}
           {wall.locked && <p role="alert">Stěna je zamčená. Pro uložení ji odemkněte.</p>}
           {draft.depth !== wall.thicknessMm && (
             <p role="alert">
@@ -316,7 +324,7 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                 <strong>Dořezy {cuts.length}</strong>
               </div>
               <div className="brick-summary">
-                <p>Od začátku stěny ke konci · řady zdola. Čísla udávají délku v mm.</p>
+                <p>Od levého okraje celého plánu · řady zdola. Čísla udávají délku v mm.</p>
                 <button onClick={() => setZoom(!zoom)}>
                   {zoom ? 'Celá stěna' : 'Zvětšit plán'}
                 </button>
@@ -336,6 +344,18 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                       : { height: '41vh' }
                   }
                 >
+                  {plan.courses.map((c, i) => (
+                    <g key={i} fill="#b3bfca">
+                      <title>Sousední stěna · řada {i + 1}</title>
+                      <rect x={0} y={plan.rise - c.y - c.h} width={c.l} height={c.h} />
+                      <rect
+                        x={plan.width - c.r}
+                        y={plan.rise - c.y - c.h}
+                        width={c.r}
+                        height={c.h}
+                      />
+                    </g>
+                  ))}
                   {pieces.map((p, i) => {
                     const box = (r: typeof p | BlockPiece['notches'][number]) =>
                       `M${r.x} ${plan.rise - r.y - r.h}h${r.w}v${r.h}h-${r.w}Z`;

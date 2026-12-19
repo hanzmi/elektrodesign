@@ -7,6 +7,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
     [
       [0, 0],
       [4200, 0],
+      [4200, 2500],
     ],
     false,
   );
@@ -18,6 +19,12 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   const open = page.getByTestId('masonry-open');
   await open.click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await expect(d.getByText(/Vazba rohů/)).toBeVisible();
+  const catalog = d.getByLabel('Rozměry z katalogu DEK');
+  await catalog.selectOption({ label: 'Porfix P2-440 PDK 300' });
+  await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('500');
+  await catalog.selectOption({ label: 'Porotherm 24 Profi P10' });
+  await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('372');
   await d.getByLabel('Rozměry z katalogu DEK').selectOption({ label: 'Ytong Klasik 200 P3' });
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('599');
   await expect(d.getByLabel('Výška', { exact: true })).toHaveValue('249');
