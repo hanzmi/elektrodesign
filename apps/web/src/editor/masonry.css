@@ -19,6 +19,10 @@ dialog.masonry::backdrop {
   flex-wrap: wrap;
 }
 .masonry header {
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 2;
   padding: 16px 22px;
   border-bottom: 1px solid #dfe7ef;
 }

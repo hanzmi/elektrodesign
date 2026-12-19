@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
   openingWallSpan,
@@ -48,7 +48,22 @@ function description(p: BlockPiece) {
 }
 export function MasonryDialog({ wall }: { wall: Wall }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [confirmClose, askClose] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [open, setOpen] = useState(false);
+  function requestClose() {
+    if (dirty) askClose(true);
+    else ref.current?.close();
+  }
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   return (
     <>
       <button
@@ -65,14 +80,53 @@ export function MasonryDialog({ wall }: { wall: Wall }) {
         className="masonry"
         aria-label="Kladečský plán"
         onKeyDown={(e) => e.stopPropagation()}
-        onClose={() => setOpen(false)}
+        onCancel={(e) => {
+          e.preventDefault();
+          if (confirmClose) askClose(false);
+          else requestClose();
+        }}
+        onClose={() => {
+          setOpen(false);
+          setDirty(false);
+          askClose(false);
+        }}
       >
-        {open && <Layout wall={wall} close={() => ref.current?.close()} />}
+        {open && (
+          <Layout
+            wall={wall}
+            close={() => ref.current?.close()}
+            requestClose={requestClose}
+            dirty={dirty}
+            markDirty={() => {
+              setDirty(true);
+              askClose(false);
+            }}
+            confirmClose={confirmClose}
+            resume={() => askClose(false)}
+          />
+        )}
       </dialog>
     </>
   );
 }
-function Layout({ wall, close }: { wall: Wall; close: () => void }) {
+function Layout({
+  wall,
+  close,
+  requestClose,
+  dirty,
+  markDirty,
+  confirmClose,
+  resume,
+}: {
+  wall: Wall;
+  close: () => void;
+  requestClose: () => void;
+  dirty: boolean;
+  markDirty: () => void;
+  confirmClose: boolean;
+  resume: () => void;
+}) {
+  const [saveError, setSaveError] = useState<string | null>(null);
   const { project, dispatch } = useProjectStore();
   const view = wallElevation(project, wall, 'right');
   const initial = wall.masonry ?? {
@@ -129,6 +183,8 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
     ).values(),
   );
   function change(patch: Partial<Masonry>) {
+    markDirty();
+    setSaveError(null);
     set({ ...draft, ...patch });
     choose(null);
     select(0);
@@ -173,6 +229,12 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
   const pieces = plan?.pieces ?? [],
     cuts = pieces.filter((p) => !p.full);
   const list = cuts.filter((p) => !selected || p.row === selected);
+  function save() {
+    dispatch(updateWall({ id: wall.id, masonry: draft }));
+    const failure = useProjectStore.getState().commandError;
+    if (failure) setSaveError(failure);
+    else close();
+  }
   function download() {
     const data = [
       'Řada;Odleva v plánu (mm);Od paty stěny (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl',
@@ -229,20 +291,32 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
           <h2>Kladečský plán</h2>Stěna v ose {mm(view.length)} × {mm(wall.heightMm)} mm · tloušťka{' '}
           {mm(wall.thicknessMm)} mm
         </div>
-        <button onClick={download} disabled={!pieces.length}>
-          Stáhnout CSV
-        </button>
+        {dirty && (
+          <strong role="status">
+            {confirmClose ? 'Uložit změny kladečského plánu?' : 'Neuložené změny'}
+          </strong>
+        )}
+        {!confirmClose && (
+          <button onClick={download} disabled={!pieces.length}>
+            Stáhnout CSV
+          </button>
+        )}
         <button
           className="save-block"
           disabled={!plan || !draft.name.trim() || wall.locked}
-          onClick={() => {
-            dispatch(updateWall({ id: wall.id, masonry: draft }));
-            if (!useProjectStore.getState().commandError) close();
-          }}
+          onClick={save}
         >
-          Uložit ke stěně
+          {confirmClose ? 'Uložit a zavřít' : 'Uložit ke stěně'}
         </button>
-        <button onClick={close}>Zavřít</button>
+        {confirmClose ? (
+          <>
+            <button onClick={resume}>Pokračovat v úpravách</button>
+            <button onClick={close}>Zahodit změny</button>
+          </>
+        ) : (
+          <button onClick={requestClose}>Zavřít</button>
+        )}
+        {saveError && <strong role="alert">{saveError}</strong>}
       </header>
       <div className="brick-body">
         <section>

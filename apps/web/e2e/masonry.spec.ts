@@ -1,5 +1,14 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { newProject, selectMode, clickMm, drawPolyline, useTool, setOpeningKind } from './helpers';
+import {
+  ribbonTab,
+  newProject,
+  selectMode,
+  clickMm,
+  drawPolyline,
+  useTool,
+  setOpeningKind,
+} from './helpers';
 test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ page }) => {
   await newProject(page);
   await drawPolyline(
@@ -46,18 +55,47 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   const file = page.waitForEvent('download');
   await d.getByText('Stáhnout CSV').click();
   expect((await file).suggestedFilename()).toBe('kladecsky-plan.csv');
-  await d.getByText('Uložit ke stěně').click();
-  await open.click();
-  await expect(d.getByLabel('Název', { exact: true })).toHaveValue('Moje tvárnice');
-  await d.getByRole('button', { name: /^P1 ·/ }).click();
-  await expect(d.getByLabel('Celková délka (mm)')).toHaveValue('1800');
-  await expect(d.getByLabel('Výška P1 (mm)')).toHaveValue('180');
+  await page.keyboard.press('Escape');
+  await d.getByText('Pokračovat v úpravách').click();
+  await d.getByText('Zavřít', { exact: true }).click();
+  await d.getByText('Uložit a zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  async function reopen() {
+    await useTool(page, 'Stěna');
+    await clickMm(page, 500, 0);
+    await open.click();
+    await expect(d.getByLabel('Řada věnce')).toHaveValue('11');
+    await expect(d.getByLabel('Název', { exact: true })).toHaveValue('Moje tvárnice');
+    await d.getByRole('button', { name: /^P1 ·/ }).click();
+    await expect(d.getByLabel('Celková délka (mm)')).toHaveValue('1800');
+    await expect(d.getByLabel('Výška P1 (mm)')).toHaveValue('180');
+  }
+  await reopen();
+  await d.getByText('Zavřít', { exact: true }).click();
+  await ribbonTab(page, 'Domů');
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Uložit .edc' }).click();
+  const buffer = await readFile((await (await saved).path())!);
+  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
+  await page
+    .getByTestId('open-input')
+    .setInputFiles({ name: 'zdivo.edc', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 2');
+  await reopen();
   await d.getByText('Použít rozměry stěny').click();
   await expect(d.getByLabel('Výška P1 (mm)')).toHaveValue('250');
   await expect(d.getByLabel('Řada věnce')).toHaveValue('11');
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('625');
   await expect(d.getByLabel('Uložení na straně')).toHaveValue('200');
   await expect(d.getByLabel('Minimalizovat dořezy')).not.toBeChecked();
+  await d.getByText('Zavřít', { exact: true }).click();
+  await d.getByText('Zahodit změny').click();
+  await open.click();
+  await d.getByRole('button', { name: /^P1 ·/ }).click();
+  await expect(d.getByLabel('Výška P1 (mm)')).toHaveValue('180');
+  await d.getByText('Uložit ke stěně').click();
 });
 test('dveře 900 × 2200 mají samostatný stavební otvor 1050 × 2300', async ({ page }) => {
   await newProject(page);
