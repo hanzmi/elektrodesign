@@ -196,3 +196,33 @@ it('upozorní na krátkou řadu, kde by přesun poškodil protější roh', () =
   );
   expect(plan.cornerRows).toEqual([1]);
 });
+it('na obou ostěních přesune krátký díl o jednu spáru do zdiva', () => {
+  for (const reverse of [false, true]) {
+    const hole = { ...windowHole, offsetMm: 2000, widthMm: 900, sillMm: 0, heightMm: 250 };
+    const plan = masonryPlan(4000, 250, [hole], {
+      ...m,
+      length: 500,
+      shift: 250,
+      minBond: 100,
+      reverse,
+    });
+    expect(plan.jambRows).toEqual([]);
+    expect(plan.pieces.sort((a, b) => a.x - b.x).map((p) => p.w)).toEqual([
+      500, 500, 50, 500, 500, 50, 500, 500,
+    ]);
+    expect(plan.pieces[3]?.x).toBe(1050);
+    expect(plan.pieces[4]?.x).toBe(2450);
+  }
+});
+it('na krátkém pilíři nechá celou tvárnici v rohu a označí ostění', () => {
+  const hole = { ...windowHole, offsetMm: 600, widthMm: 400, sillMm: 0, heightMm: 250 };
+  const plan = masonryPlan(
+    1850,
+    250,
+    [hole],
+    { ...m, length: 500, shift: 250, minBond: 100 },
+    { left: { half: 150, oddThrough: true } },
+  );
+  expect(plan.pieces[0]?.w).toBe(500);
+  expect(plan.jambRows).toEqual([1]);
+});

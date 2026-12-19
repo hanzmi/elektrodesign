@@ -231,20 +231,24 @@ export function masonryPlan(
   for (const line of lines) lay(line, line.row % 2 ? odd : even, pieces);
 
   const cornerRows: number[] = [];
-  if (corners.left || corners.right) {
+  const jambRows = new Set<number>();
+  if (corners.left || corners.right || holes.length) {
+    const jobs: { width: number; run: () => void }[] = [];
     const groups = courses.map(() => [] as BlockPiece[]);
     for (const piece of pieces) groups[piece.row - 1]!.push(piece);
     for (const group of groups) group.sort((a, b) => a.x - b.x);
     for (const [index, group] of groups.entries()) {
       const course = courses[index]!;
       const end = round(width - course.r);
-      function protect(right: boolean) {
-        const edge = right ? group.at(-1) : group[0];
-        if (!edge || (right ? round(edge.x + edge.w) !== end : edge.x !== course.l)) return;
-        if (edge.w === m.length && !edge.notches.length) return;
+      const active = lines[index]!.active;
+      const starts = new Set(active.map((o) => round(o.x + o.w)));
+      const ends = new Set(active.map((o) => o.x));
+      function protect(pos: number, right: boolean, corner: boolean) {
+        const edge = group[pos];
+        if (!edge || (edge.w === m.length && !edge.notches.length)) return;
         // Přehodit jen obdélníkové díly ve stejném souvislém úseku.
         // Vnější obrys dvojice i počet dořezů zůstávají stejné.
-        const inner = right ? group.at(-2) : group[1];
+        const inner = group[pos + (right ? -1 : 1)];
         if (
           minimum > 0 &&
           inner &&
@@ -260,7 +264,12 @@ export function masonryPlan(
           const touchesOtherCorner = right
             ? corners.left && inner.x === course.l
             : corners.right && round(inner.x + inner.w) === end;
-          if (!touchesOtherCorner && round(a.x + a.w + m.joint) === b.x) {
+          const touchesOtherJamb = right ? starts.has(inner.x) : ends.has(round(inner.x + inner.w));
+          if (
+            !touchesOtherCorner &&
+            (corner || !touchesOtherJamb) &&
+            round(a.x + a.w + m.joint) === b.x
+          ) {
             const joint = round(a.x + b.w);
             const clear = (other: BlockPiece) =>
               other.notches.length
@@ -275,11 +284,24 @@ export function masonryPlan(
             }
           }
         }
-        if (cornerRows.at(-1) !== index + 1) cornerRows.push(index + 1);
+        if (!corner) jambRows.add(index + 1);
+        else if (cornerRows.at(-1) !== index + 1) cornerRows.push(index + 1);
       }
-      if (corners.left) protect(false);
-      if (corners.right) protect(true);
+      const last = group.at(-1);
+      if (corners.left && group[0]?.x === course.l) protect(0, false, true);
+      if (corners.right && last && round(last.x + last.w) === end)
+        protect(group.length - 1, true, true);
+      // Nejprve řešit rohy ve všech řadách, poté nejužší kusy u ostění.
+      if (minimum > 0 && active.length)
+        for (const [pos, p] of group.entries()) {
+          if (p.y !== course.y || p.h !== course.h || p.notches.length || p.w === m.length)
+            continue;
+          if (starts.has(p.x)) jobs.push({ width: p.w, run: () => protect(pos, false, false) });
+          if (ends.has(round(p.x + p.w)))
+            jobs.push({ width: p.w, run: () => protect(pos, true, false) });
+        }
     }
+    for (const job of jobs.sort((a, b) => a.width - b.width)) job.run();
   }
   return {
     width,
@@ -288,6 +310,7 @@ export function masonryPlan(
     rows,
     pieces,
     cornerRows,
+    jambRows: [...jambRows].sort((a, b) => a - b),
     courses,
     bond: round(distance(odd, even)),
   };

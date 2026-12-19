@@ -292,7 +292,8 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
           </label>
           {auto && (
             <p>
-              Dořezy se pokusí přesunout z rohů dovnitř řady. Minimální posun ověřte podle výrobce.
+              Dořezy se pokusí přesunout od rohů a ostění o jednu spáru dovnitř řady. Minimální
+              posun ověřte podle výrobce.
             </p>
           )}
           <button onClick={() => change({ minBond: 0, shift: draft.length / 2 })}>
@@ -332,6 +333,12 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                   {i + 1}. řada: {mm(c.length)} mm.{' '}
                 </span>
               ))}
+            </p>
+          )}
+          {!!plan?.jambRows.length && (
+            <p role="alert">
+              Dořez u ostění zůstal v řadách {plan.jambRows.join(', ')}. Zkontrolujte prostor a
+              převazbu spár.
             </p>
           )}
           {!!plan?.cornerRows.length && (
