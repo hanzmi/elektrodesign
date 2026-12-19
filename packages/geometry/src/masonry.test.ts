@@ -243,3 +243,27 @@ it('vynechá tvárnice nad každým otvorem včetně uložení překladu', () =>
     masonryPlan(2400, 1000, holes, { ...config, bearing: 450 }).lintelWarnings.join(' '),
   ).toContain('kolize');
 });
+it('spojí 250 a 100 mm vedle překladu a zachová celý roh', () => {
+  const hole = { ...windowHole, offsetMm: 375, widthMm: 250, sillMm: 0, heightMm: 500 };
+  const plan = masonryPlan(
+    1450,
+    2000,
+    [hole],
+    { ...m, length: 500, shift: 250, minBond: 100, lintelHeight: 250, bearing: 250 },
+    { right: { half: 150, oddThrough: true } },
+  );
+  expect(plan.pieces.filter((p) => p.row === 3).map((p) => [p.x, p.w])).toEqual([
+    [750, 350],
+    [1100, 500],
+  ]);
+});
+it('věnec nahrazuje vybranou řadu a hlásí kolize', () => {
+  const plan = masonryPlan(2400, 830, [], { ...m, ringRow: 4, bed: 2, base: 10 });
+  expect(plan.ring).toEqual({ x: 0, y: 756, w: 2400, h: 64, row: 4 });
+  expect(plan.pieces.some((p) => p.row === 4)).toBe(false);
+  const withOpening = (ringRow: number) =>
+    masonryPlan(2400, 1000, [windowHole], { ...m, ringRow, bearing: 100, lintelHeight: 250 });
+  expect(withOpening(2).ringWarnings.join()).toContain('otvor');
+  expect(withOpening(3).ringWarnings.join()).toContain('P1');
+  expect(withOpening(5).ringWarnings).toHaveLength(1);
+});

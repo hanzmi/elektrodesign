@@ -167,6 +167,21 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
           ';' +
           (p.full ? 'Celý' : description(p)),
       ),
+      ...(plan?.ring
+        ? [
+            [
+              plan.ring.row,
+              plan.ring.x,
+              plan.ring.y + draft.base,
+              plan.ring.w,
+              plan.ring.h,
+              '',
+              plan.ringWarnings.length ? 'Věnec – zkontrolovat' : 'Věnec',
+            ]
+              .join(';')
+              .replaceAll('.', ','),
+          ]
+        : []),
       ...(plan?.lintels ?? []).map((b, i) =>
         [
           '',
@@ -339,6 +354,28 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
               </p>
             </>
           )}
+          {plan && (
+            <label>
+              Řada věnce
+              <select
+                aria-label="Řada věnce"
+                value={draft.ringRow ?? ''}
+                onChange={(e) => change({ ringRow: Number(e.target.value) || undefined })}
+              >
+                <option value="">Bez věnce</option>
+                {draft.ringRow && !plan.ring && (
+                  <option disabled value={draft.ringRow}>
+                    Neplatná řada {draft.ringRow}
+                  </option>
+                )}
+                {plan.courses.map((c, i) => (
+                  <option key={i} value={i + 1}>
+                    {i + 1}. řada · {mm(c.y + draft.base)}–{mm(c.y + draft.base + c.h)} mm
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <h3>Rozsah zdiva · mm</h3>
           <div className="brick-inputs">
             {input('left')}
@@ -404,6 +441,17 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                   {plan.lintels.map((b, i) => 'P' + (i + 1) + ' – ' + size(b) + ' mm').join(' · ')}
                 </p>
               )}
+              {plan.ring && (
+                <p>
+                  <b style={{ color: '#0b746b' }}>Věnec · {plan.ring.row}. řada</b> ·{' '}
+                  {size(plan.ring)} mm
+                </p>
+              )}
+              {plan.ringWarnings.map((w) => (
+                <p key={w} role="alert">
+                  {w}
+                </p>
+              ))}
               {plan.lintelWarnings.map((w) => (
                 <p role="alert" key={w}>
                   {w}. Výkaz je orientační.
@@ -506,6 +554,28 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                       </text>
                     </g>
                   ))}
+                  {plan.ring && (
+                    <g>
+                      <rect
+                        fill="#0b746b"
+                        fillOpacity={plan.ringWarnings.length ? 0.65 : 1}
+                        x={plan.ring.x}
+                        y={plan.rise - plan.ring.y - plan.ring.h}
+                        width={plan.ring.w}
+                        height={plan.ring.h}
+                      />
+                      <text
+                        x={plan.ring.x + plan.ring.w / 2}
+                        y={plan.rise - plan.ring.y - plan.ring.h / 2}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        fill="white"
+                        fontSize={Math.min(plan.ring.h * 0.6, plan.ring.w / 14, 100)}
+                      >
+                        Věnec · {plan.ring.row}. řada
+                      </text>
+                    </g>
+                  )}
                 </svg>
               </div>
               {selectedPiece && (

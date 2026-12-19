@@ -37,12 +37,15 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await expect(d.getByLabel('Zkrácení v sudé řadě')).toHaveValue('312.5');
   await expect(d.locator('tbody tr').first()).toBeVisible();
   if (process.env['ED_SHOT']) await page.screenshot({ path: process.env['ED_SHOT'] });
+  await d.getByLabel('Řada věnce').selectOption('11');
+  await expect(d.locator('svg text').filter({ hasText: 'Věnec · 11. řada' })).toBeVisible();
   const file = page.waitForEvent('download');
   await d.getByText('Stáhnout CSV').click();
   expect((await file).suggestedFilename()).toBe('kladecsky-plan.csv');
   await d.getByText('Uložit ke stěně').click();
   await open.click();
   await expect(d.getByLabel('Název', { exact: true })).toHaveValue('Moje tvárnice');
+  await expect(d.getByLabel('Řada věnce')).toHaveValue('11');
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('625');
   await expect(d.getByLabel('Uložení na straně')).toHaveValue('200');
   await expect(d.getByLabel('Minimalizovat dořezy')).not.toBeChecked();

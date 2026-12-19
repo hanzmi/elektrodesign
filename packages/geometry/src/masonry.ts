@@ -88,6 +88,35 @@ export function masonryCorners(
     right = end('right');
   return { left, right, warnings: [...new Set(warnings)] };
 }
+// Po přesunech u rohů a otvorů mohou vedle sebe zůstat dva krátké díly.
+// Zrušenou spáru vyplní nový kus, krajní spáry zůstanou na místě.
+function combineCuts(parts: BlockPiece[], m: Masonry, voids: Box[]) {
+  const removed = new Set<BlockPiece>();
+  let prev: BlockPiece | undefined;
+  for (const part of [...parts].sort((a, b) => a.row - b.row || a.x - b.x)) {
+    if (
+      prev &&
+      prev.row === part.row &&
+      prev.y === part.y &&
+      prev.h === part.h &&
+      !prev.notches.length &&
+      !part.notches.length &&
+      round(prev.x + prev.w + m.joint) === part.x
+    ) {
+      const w = round(part.x + part.w - prev.x);
+      const combined = { ...prev, w };
+      if (w <= m.length && !voids.some((v) => overlap(combined, v))) {
+        prev.w = w;
+        prev.full = w === m.length && prev.h === m.height;
+        removed.add(part);
+        continue;
+      }
+    }
+    prev = part;
+  }
+  return parts.filter((p) => !removed.has(p));
+}
+
 export function masonryPlan(
   axis: number,
   height: number,
@@ -170,6 +199,21 @@ export function masonryPlan(
       lintels.push(beam);
     }
   }
+  const ringWarnings: string[] = [];
+  const selected = m.ringRow ? courses[m.ringRow - 1] : undefined;
+  const ring = selected
+    ? { row: m.ringRow!, x: selected.l, y: selected.y, w: selected.length, h: selected.h }
+    : undefined;
+  if (m.ringRow && !ring) ringWarnings.push('Vybraná řada už neexistuje. Zvolte jinou řadu věnce.');
+  if (ring) {
+    if (holes.some((o) => overlap(o, ring))) ringWarnings.push('Věnec zasahuje do otvoru.');
+    lintels.forEach((b, i) => {
+      if (overlap(b, ring))
+        ringWarnings.push(
+          'Věnec se překrývá s překladem P' + (i + 1) + '. Ověřte detail podle projektu.',
+        );
+    });
+  }
   const voids = [...holes, ...lintels];
   const lines = courses.map(({ l, r, y, h }, i) => ({
     from: m.reverse ? r : l,
@@ -180,6 +224,7 @@ export function masonryPlan(
     active: voids.filter((o) => o.y < y + h && o.y + o.h > y),
   }));
   function lay(line: (typeof lines)[number], offset: number, pieces: BlockPiece[]) {
+    if (line.row === ring?.row) return;
     const { from, to, y, h, active, row } = line;
     for (let j = 0; j * pitch - offset < width; j++) {
       const start = j * pitch - offset;
@@ -343,8 +388,10 @@ export function masonryPlan(
     holes,
     lintels,
     lintelWarnings,
+    ring,
+    ringWarnings,
     rows,
-    pieces,
+    pieces: minimum > 0 ? combineCuts(pieces, m, voids) : pieces,
     cornerRows,
     jambRows: [...jambRows].sort((a, b) => a - b),
     courses,
