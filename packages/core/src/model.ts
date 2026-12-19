@@ -126,6 +126,7 @@ export interface SlidingPanel {
 }
 
 export interface Opening extends EntityBase, Provenance {
+  floorRoomId?: Id | null;
   /** Jmenovité rozměry jednokřídlých dveří. widthMm a heightMm určují stavební otvor. */
   doorSize?: { widthMm: number; heightMm: number } | null | undefined;
   wallId: Id;
@@ -168,6 +169,7 @@ export type RoomBoundary =
   { kind: 'auto'; seed: Point } | { kind: 'manual'; polygon: Point[] };
 
 export interface Room extends EntityBase, Provenance {
+  floorBuildUpMm?: number | null;
   floorId: Id;
   boundary: RoomBoundary;
   number: string;

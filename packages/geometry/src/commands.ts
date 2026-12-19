@@ -662,6 +662,7 @@ export const updateOpening = defineCommand<
       | 'swing'
       | 'panels'
       | 'code'
+      | 'floorRoomId'
       | 'doorSize'
       | 'blindCode'
     >
@@ -750,17 +751,23 @@ export const addRoom = defineCommand<AddRoomPayload>('room.add', (d, p, ctx) => 
 
 export const updateRoom = defineCommand<
   { id: Id } & Partial<
-    Pick<Room, 'number' | 'name' | 'type' | 'clearHeightMm' | 'areaTableM2' | 'boundary'>
+    Pick<
+      Room,
+      'floorBuildUpMm' | 'number' | 'name' | 'type' | 'clearHeightMm' | 'areaTableM2' | 'boundary'
+    >
   >
 >('room.update', (d, { id, ...c }, ctx) => {
   const r = d.rooms[id];
   if (!r) throw new CommandError(`Místnost ${id} neexistuje.`);
+  if (c.floorBuildUpMm != null && (!Number.isFinite(c.floorBuildUpMm) || c.floorBuildUpMm < 0))
+    throw new CommandError('Tloušťka podlahy musí být nezáporná.');
   Object.assign(r, structuredClone(c));
   touch(r, ctx);
 });
 
 export const removeRoom = defineCommand<{ id: Id }>('room.remove', (d, { id }) => {
   if (!d.rooms[id]) throw new CommandError(`Místnost ${id} neexistuje.`);
+  for (const o of Object.values(d.openings)) if (o.floorRoomId === id) delete o.floorRoomId;
   delete d.rooms[id];
 });
 

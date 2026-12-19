@@ -174,3 +174,52 @@ test('parapet je nad čistou podlahou, nezávisle na hloubce kabelu', async ({ p
     /900 mm od čisté podlahy · 1\s130 mm od desky/,
   );
 });
+test('garáž má vlastní skladbu a společná stěna nabízí obě strany', async ({ page }) => {
+  await newProject(page);
+  await drawTwoRooms(page);
+  await useTool(page, 'Místnost');
+  await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+  await selectMode(page);
+  await clickMm(page, 1000, 1500);
+  await page.getByLabel('Název', { exact: true }).fill('Garáž');
+  await page.getByLabel('Název', { exact: true }).press('Enter');
+  await page.getByLabel('Vlastní skladba podlahy').check();
+  const field = page.getByLabel('Tloušťka podlahy místnosti (mm)');
+  await field.fill('120');
+  await field.press('Enter');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const model = page.getByRole('dialog', { name: '3D náhled stavby' });
+  await model.getByText(/Skladba podlahy a stropu/).click();
+  await model.getByLabel('Tloušťka skladby (mm)').first().fill('230');
+  await model.getByText('Uložit skladbu').click();
+  await expect(model.locator('canvas')).toBeVisible();
+  await model.getByText('Zavřít').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await expect(page.getByTestId('plan-stats')).toContainText('Místnosti: 2');
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 2000, 1500);
+  await selectMode(page);
+  await clickMm(page, 2000, 1500);
+  const selector = page.getByLabel('Podlaha pro výšku otvoru');
+  await expect(selector.locator('option')).toHaveCount(3);
+  await expect(page.getByTestId('properties')).toContainText('Od desky 1130 mm');
+  await selector.selectOption({ label: 'Garáž · 120 mm' });
+  await expect(page.getByTestId('properties')).toContainText('Od desky 1020 mm');
+  await ribbonTab(page, 'Domů');
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Uložit .edc' }).click();
+  const buffer = await readFile((await (await saved).path())!);
+  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
+  await page
+    .getByTestId('open-input')
+    .setInputFiles({ name: 'garaz.edc', mimeType: 'application/zip', buffer });
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 7');
+  await useTool(page, 'Stěna');
+  await clickMm(page, 2000, 300);
+  await page.getByTestId('masonry-open').click();
+  await page.getByRole('button', { name: /^P1 ·/ }).click();
+  await expect(page.getByTestId('sill-level')).toContainText(/1\s020 mm od desky/);
+});

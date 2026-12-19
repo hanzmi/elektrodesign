@@ -1,7 +1,7 @@
 import type { Masonry, Opening, Project, Wall } from '@ed/core';
 import { openingWallSpan } from './opening';
 
-type Hole = { id?: string } & Pick<
+type Hole = { id?: string; floorMm?: number } & Pick<
   Opening,
   'offsetMm' | 'widthMm' | 'sillMm' | 'heightMm' | 'kind' | 'swing'
 >;
@@ -152,12 +152,13 @@ export function masonryPlan(
   const holes = openings.flatMap((o) => {
     const { startMm, endMm } = openingWallSpan(o);
     // Pod průchozím otvorem nevytvářet práh ze zdiva.
-    const belowFloor = o.sillMm === 0 && o.kind !== 'window' ? floorBuildUpMm : 0;
+    const floor = o.floorMm ?? floorBuildUpMm;
+    const belowFloor = o.sillMm === 0 && o.kind !== 'window' ? floor : 0;
     const clipped = overlap(
       { x: 0, y: 0, w: width, h: rise },
       {
         x: round(startMm + left),
-        y: round(o.sillMm + floorY - belowFloor),
+        y: round(o.sillMm + floor - m.base - belowFloor),
         w: round(endMm - startMm),
         h: round(o.heightMm + belowFloor),
       },
@@ -197,7 +198,7 @@ export function masonryPlan(
         throw new Error('Překlad P' + (i + 1) + ' musí být delší než otvor a mít kladnou výšku.');
       const beam = {
         x: round(startMm + left - support),
-        y: round(o.sillMm + o.heightMm + floorY),
+        y: round(o.sillMm + o.heightMm + (o.floorMm ?? floorBuildUpMm) - m.base),
         w: round(length),
         h: custom?.height ?? lintelHeight,
       };
@@ -408,6 +409,7 @@ export function masonryPlan(
     width,
     rise,
     floorY,
+    left,
     holes,
     lintels,
     lintelWarnings,

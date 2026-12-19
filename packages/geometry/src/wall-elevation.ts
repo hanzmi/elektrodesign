@@ -1,3 +1,4 @@
+import { roomFloors } from './resolve';
 import { conduitZ } from '@ed/core';
 import { moveAssembly, moveDevice, updateDevice, updateAssembly } from './device-commands';
 import { projectOnSegment, segmentIntersection } from './segment';
@@ -5,15 +6,29 @@ import type { PathPoint, Id, Project, Wall, WallSide } from '@ed/core';
 import { frameFeed, resolveDevice } from './devices';
 import { distance, normalize, sub, dot } from './vec2';
 
-export function wallElevation(p: Project, w: Wall, side: WallSide) {
+export function wallElevation(
+  p: Project,
+  w: Wall,
+  side: WallSide,
+  levels?: ReturnType<typeof roomFloors>,
+) {
   const a = p.wallNodes[w.startNode]!,
     b = p.wallNodes[w.endNode]!;
   const length = distance(a, b),
     axis = normalize(sub(b, a));
   const fromLeft = (offset: number) => (side === 'right' ? offset : length - offset);
+  const floors =
+    levels ??
+    (Object.values(p.rooms).some((r) => r.floorId === w.floorId && r.floorBuildUpMm != null)
+      ? roomFloors(p, w.floorId)
+      : undefined);
   const openings = Object.values(p.openings)
     .filter((o) => o.wallId === w.id)
-    .map((o) => ({ ...o, x: fromLeft(o.offsetMm) }));
+    .map((o) => ({
+      ...o,
+      x: fromLeft(o.offsetMm),
+      sillMm: o.sillMm + (floors ? floors.at(w, o.offsetMm, o.floorRoomId) - floors.base : 0),
+    }));
   const devices = Object.values(p.devices).flatMap((d) => {
     const pl =
       d.placement.kind === 'assembly'

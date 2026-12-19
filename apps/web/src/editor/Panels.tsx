@@ -29,6 +29,7 @@ import {
   removeRoom,
   removeWall,
   resolveFloorRooms,
+  roomFloors,
   setFloorPlacement,
   setPlanEntityFlags,
   setUnderlay,
@@ -503,6 +504,10 @@ export function PropertiesPanel() {
     );
   } else if (selection.kind === 'opening') {
     const o = project.openings[id]!;
+    const host = project.walls[o.wallId]!;
+    const levels = roomFloors(project, host.floorId);
+    const adjacent = levels.adjacent(host, o.offsetMm);
+    const local = levels.at(host, o.offsetMm, o.floorRoomId);
     const clearance = openingClearance(project, id);
     const setClearance = (side: 'before' | 'after', valueMm: number) => {
       if (!clearance) return;
@@ -603,14 +608,26 @@ export function PropertiesPanel() {
           value={o.sillMm}
           onCommit={(v) => dispatch(updateOpening({ id, sillMm: v }))}
         />
+        {adjacent.length > 1 && (
+          <label>
+            Podlaha pro výšku otvoru
+            <select
+              value={adjacent.some((r) => r.id === o.floorRoomId) ? (o.floorRoomId ?? '') : ''}
+              onChange={(e) =>
+                dispatch(updateOpening({ id, floorRoomId: (e.target.value || null) as Id | null }))
+              }
+            >
+              <option value="">Automaticky ({levels.at(host, o.offsetMm)} mm)</option>
+              {adjacent.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} · {r.mm} mm
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {o.kind === 'window' && (
-          <p className="meta">
-            Parapet se měří od čisté podlahy. Od desky{' '}
-            {o.sillMm +
-              (project.floors[project.walls[o.wallId]!.floorId]?.conduitLayers?.floor.thicknessMm ??
-                0)}{' '}
-            mm.
-          </p>
+          <p className="meta">Parapet se měří od čisté podlahy. Od desky {o.sillMm + local} mm.</p>
         )}
         <PortalHeight opening={o} />
         <NumberField
@@ -722,6 +739,34 @@ export function PropertiesPanel() {
           value={r.clearHeightMm}
           onCommit={(v) => dispatch(updateRoom({ id, clearHeightMm: v }))}
         />
+        <label>
+          <input
+            type="checkbox"
+            checked={r.floorBuildUpMm != null}
+            onChange={(e) =>
+              dispatch(
+                updateRoom({
+                  id,
+                  floorBuildUpMm: e.target.checked
+                    ? (project.floors[r.floorId]?.conduitLayers?.floor.thicknessMm ?? 0)
+                    : null,
+                }),
+              )
+            }
+          />{' '}
+          Vlastní skladba podlahy
+        </label>
+        {r.floorBuildUpMm != null ? (
+          <NumberField
+            label="Tloušťka podlahy místnosti (mm)"
+            value={r.floorBuildUpMm}
+            onCommit={(v) => dispatch(updateRoom({ id, floorBuildUpMm: v }))}
+          />
+        ) : (
+          <p className="meta">
+            Podle podlaží · {project.floors[r.floorId]?.conduitLayers?.floor.thicknessMm ?? 0} mm
+          </p>
+        )}
         <RoomBudget key={'budget' + id} id={id} />
         <RoomPdf key={id} room={r} />
         <RoomAssistant key={id + r.type} id={id} />

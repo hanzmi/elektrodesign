@@ -119,6 +119,7 @@ export const wallSchema = z.strictObject({
 });
 
 export const openingSchema = z.strictObject({
+  floorRoomId: id.nullable().optional(),
   ...entity,
   ...provenance,
   wallId: id,
@@ -175,6 +176,7 @@ export const importProfileSchema = z.strictObject({
 });
 
 export const roomSchema = z.strictObject({
+  floorBuildUpMm: z.number().nonnegative().nullable().optional(),
   ...entity,
   ...provenance,
   floorId: id,

@@ -369,3 +369,19 @@ it('parapet i překlad od čisté podlahy, založení od desky', () => {
   expect(door.holes[0]).toMatchObject({ y: 0, h: 2280 });
   expect(door.lintels[0]!.y).toBe(2280);
 });
+it('na společné desce počítá okna domu a garáže podle místní podlahy', () => {
+  const plan = masonryPlan(
+    5000,
+    2700,
+    [
+      { ...windowHole, sillMm: 900, heightMm: 1500 },
+      { ...windowHole, offsetMm: 3300, sillMm: 900, heightMm: 1500, floorMm: 120 },
+    ],
+    { ...m, lintelHeight: 250, bearing: 150 },
+    {},
+    230,
+  );
+  expect(plan.holes.map((h) => h.y)).toEqual([1130, 1020]);
+  expect(plan.lintels.map((b) => b.y)).toEqual([2630, 2520]);
+  expect(plan.rise).toBe(2930);
+});

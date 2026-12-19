@@ -6,6 +6,7 @@ import {
   masonryPlan,
   updateWall,
   masonryRun,
+  roomFloors,
   segmentMasonry,
   type BlockPiece,
 } from '@ed/geometry';
@@ -129,7 +130,24 @@ function Layout({
 }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const { project, batch } = useProjectStore();
-  const view = useMemo(() => masonryRun(project, wall), [project, wall]);
+  const levels = useMemo(() => roomFloors(project, wall.floorId), [project, wall.floorId]);
+  const view = useMemo(() => {
+    const run = masonryRun(project, wall);
+    const openings = run.openings.map((o) => {
+      const source = project.openings[o.id]!;
+      return {
+        ...o,
+        floorMm: levels.at(project.walls[o.wallId]!, source.offsetMm, source.floorRoomId),
+      };
+    });
+    const floors = run.parts.flatMap((part) => {
+      const adjacent = levels.adjacent(part.wall);
+      return [...new Set(adjacent.length ? adjacent.map((z) => z.mm) : [levels.base])].map(
+        (mm) => ({ ...part, mm }),
+      );
+    });
+    return { ...run, openings, floors };
+  }, [project, wall, levels]);
   const initial: Masonry = view.settings ?? {
     name: 'Vlastní tvárnice',
     length: 600,
@@ -219,7 +237,7 @@ function Layout({
     else delete lintelSizes[opening.id];
     change({ lintelSizes });
   }
-  const buildup = project.floors[wall.floorId]?.conduitLayers?.floor.thicknessMm ?? 0;
+  const buildup = levels.base;
   const corners = masonryCorners(view.context, view.wall, draft);
   let plan: ReturnType<typeof masonryPlan> | undefined;
   let error: string | undefined;
@@ -479,8 +497,8 @@ function Layout({
             </label>
           )}
           <p>
-            Čistá podlaha je {mm(buildup)} mm nad deskou. Tloušťku nastavíte ve 3D v části Skladba
-            podlahy a stropu.
+            Výchozí podlaha je {mm(buildup)} mm nad deskou. Vlastní skladbu nastavíte ve
+            vlastnostech místnosti. Tloušťku nastavíte ve 3D v části Skladba podlahy a stropu.
           </p>
           <h3>Rozsah zdiva · mm</h3>
           <div className="brick-inputs">
@@ -503,7 +521,7 @@ function Layout({
                   {opening.kind === 'window' && (
                     <div data-testid="sill-level">
                       Parapet {mm(opening.sillMm)} mm od čisté podlahy ·{' '}
-                      {mm(opening.sillMm + buildup)} mm od desky
+                      {mm(opening.sillMm + opening.floorMm)} mm od desky
                     </div>
                   )}
                   {opening.kind === 'door' && opening.doorSize && (
@@ -737,24 +755,29 @@ function Layout({
                       </text>
                     </g>
                   )}
-                  {plan.floorY > 0 && plan.floorY < plan.rise && (
-                    <line
-                      data-testid="finished-floor"
-                      x1={0}
-                      x2={plan.width}
-                      y1={plan.rise - plan.floorY}
-                      y2={plan.rise - plan.floorY}
-                      stroke="#07596d"
-                      vectorEffect="non-scaling-stroke"
-                      strokeWidth={2}
-                      strokeDasharray="9 5"
-                      pointerEvents="none"
-                    />
-                  )}
+                  {view.floors.map((part, i) => {
+                    const y = plan.rise - part.mm + draft.base;
+                    return y >= 0 && y <= plan.rise ? (
+                      <line
+                        key={i}
+                        data-testid="finished-floor"
+                        x1={Math.max(0, plan.left + part.offset)}
+                        x2={Math.min(plan.width, plan.left + part.offset + part.length)}
+                        y1={y}
+                        y2={y}
+                        stroke={part.mm === buildup ? '#07596d' : '#9d2462'}
+                        vectorEffect="non-scaling-stroke"
+                        strokeWidth={2}
+                        strokeDasharray="9 5"
+                        pointerEvents="none"
+                      />
+                    ) : null;
+                  })}
                 </svg>
-                {plan.floorY > 0 && plan.floorY < plan.rise && (
-                  <small>Čárkovaná čára označuje čistou podlahu · +{mm(buildup)} mm od desky</small>
-                )}
+                <small>
+                  Čárkovaně · čistá podlaha nad deskou{' '}
+                  {[...new Set(view.floors.map((v) => v.mm))].map((v) => mm(v) + ' mm').join(' / ')}
+                </small>
               </div>
               {selectedPiece && (
                 <p className="brick-info">
