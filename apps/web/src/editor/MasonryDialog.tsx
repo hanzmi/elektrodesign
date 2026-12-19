@@ -565,7 +565,9 @@ function Layout({
                 Vazba rohů ·{' '}
                 {[corners.left && 'začátek', corners.right && 'konec'].filter(Boolean).join(' a ')}
               </strong>{' '}
-              — šedě zdivo sousední stěny podle tloušťky v půdorysu.{' '}
+              — šedě sousední zdivo bez izolace.{' '}
+              {corners.left && <>Vlevo {mm(2 * corners.left.half)} mm. </>}
+              {corners.right && <>Vpravo {mm(2 * corners.right.half)} mm. </>}{' '}
               {plan.courses.slice(0, 2).map((c, i) => (
                 <span key={i}>
                   {i + 1}. řada: {mm(c.length)} mm.{' '}
@@ -595,10 +597,17 @@ function Layout({
             <p key={w}>{w}</p>
           ))}
           {view.wall.locked && <p role="alert">Pro uložení odemkněte všechny úseky stěny.</p>}
-          {draft.depth !== wall.thicknessMm && (
-            <p role="alert">
-              Tloušťka tvárnice se liší od stěny. Ověřte skladbu. Plán počítá jednu vrstvu.
+          {wall.type === 'exterior' && draft.depth < wall.thicknessMm ? (
+            <p>
+              Zdivo {mm(draft.depth)} mm · předpokládané vnější zateplení{' '}
+              {mm(wall.thicknessMm - draft.depth)} mm. Izolace se do převazby nepočítá.
             </p>
+          ) : (
+            draft.depth !== wall.thicknessMm && (
+              <p role="alert">
+                Tloušťka tvárnice se liší od stěny. Ověřte skladbu. Plán počítá jednu vrstvu.
+              </p>
+            )
           )}
           {error && <p role="alert">{error}</p>}
           {plan && (

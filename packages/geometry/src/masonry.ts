@@ -37,7 +37,7 @@ function split(box: Box, holes: Box[]): Box[] {
   return [box];
 }
 
-type Corner = { half: number; oddThrough: boolean };
+type Corner = { extension?: number; half: number; oddThrough: boolean };
 type Corners = { left?: Corner | undefined; right?: Corner | undefined };
 export function masonryCorners(
   project: Pick<Project, 'wallNodes' | 'walls'>,
@@ -78,12 +78,22 @@ export function masonryCorners(
       b = vector(other);
     if (!a || !b || Math.abs(a.x * b.x + a.y * b.y) > 1e-6) return skip('nejde o pravý roh');
     if (!n) warnings.push('U sousední stěny bez plánu předpokládáme stejné řady.');
-    if (n && n.depth !== other.thicknessMm)
+    // Vnější izolace je součástí půdorysu. Vnitřní líc zůstává na místě.
+    const sameExterior =
+      wall.type === 'exterior' &&
+      other.type === 'exterior' &&
+      wall.thicknessMm === other.thicknessMm;
+    const depth = n?.depth ?? (sameExterior ? m.depth : other.thicknessMm);
+    const insulated = other.type === 'exterior' && depth > 0 && depth < other.thicknessMm;
+    if (!n && insulated)
+      warnings.push('U sousední obvodové stěny bez plánu předpokládáme stejnou tloušťku zdiva.');
+    if (!insulated && depth !== other.thicknessMm)
       warnings.push('Tloušťka sousední tvárnice nesedí s půdorysem.');
     // Stejná priorita po celé stěně, i při obrácení směru kreslení.
     const diff = Math.abs(a.x) - Math.abs(b.x);
     return {
-      half: other.thicknessMm / 2,
+      half: (insulated ? depth : other.thicknessMm) / 2,
+      extension: insulated ? depth - other.thicknessMm / 2 : other.thicknessMm / 2,
       oddThrough: Math.abs(diff) < 1e-6 ? a.x * a.y > 0 : diff > 0,
     };
   }
@@ -128,8 +138,8 @@ export function masonryPlan(
   corners: Corners = {},
   floorBuildUpMm = 0,
 ) {
-  const left = corners.left?.half ?? m.left,
-    width = round(axis + left + (corners.right?.half ?? m.right)),
+  const left = corners.left?.extension ?? corners.left?.half ?? m.left,
+    width = round(axis + left + (corners.right?.extension ?? corners.right?.half ?? m.right)),
     // Stěna je měřená od desky. Skladba podlahy posouvá otvory, nikoli horní hranu zdiva.
     floorY = round(floorBuildUpMm - m.base),
     rise = round(height - m.base - m.top);
@@ -284,7 +294,27 @@ export function masonryPlan(
       if (!p.full) cuts++;
       shortest = Math.min(shortest, p.w);
     }
-    return { offset, cuts, shortest };
+    // Po přesunu dořezu z rohu zůstane druhá spára na místě.
+    // Nesmí kolidovat s prvním celým kusem v sousední řadě.
+    const line = lines[parity],
+      adjacent = lines[1 - parity];
+    let conflicts = 0;
+    if (line && adjacent) {
+      const remainder = (x: number) => round(((x % pitch) + pitch) % pitch) || pitch;
+      if (
+        (m.reverse ? corners.right : corners.left) &&
+        Math.abs(
+          line.from + remainder(m.length - offset - line.from) + pitch - adjacent.from - m.length,
+        ) < minimum
+      )
+        conflicts++;
+      if (
+        (m.reverse ? corners.left : corners.right) &&
+        Math.abs(line.to - remainder(line.to + offset) - pitch - adjacent.to + m.length) < minimum
+      )
+        conflicts++;
+    }
+    return { offset, cuts, shortest, conflicts };
   }
   const distance = (a: number, b: number) => Math.min(Math.abs(a - b), pitch - Math.abs(a - b));
   let odd = 0,
@@ -297,6 +327,13 @@ export function masonryPlan(
         candidates.add(round(((v % pitch) + pitch) % pitch));
     }
     for (const line of lines.slice(0, 2)) edge(line.from, line.to);
+    if (corners.left && corners.right) {
+      for (const { from, to } of lines.slice(0, 2)) {
+        const rest = (to - from + m.joint) % pitch;
+        for (const size of [rest / 2, (rest + pitch) / 2])
+          candidates.add(round((((pitch - size - from) % pitch) + pitch) % pitch));
+      }
+    }
     for (const o of voids) {
       const x = m.reverse ? width - o.x - o.w : o.x;
       edge(x + o.w, x);
@@ -308,7 +345,8 @@ export function masonryPlan(
     );
     const odds = offsets.map((v) => variant(0, v)),
       evens = offsets.map((v) => variant(1, v));
-    let best = Infinity,
+    let fewestConflicts = Infinity,
+      best = Infinity,
       largest = 0,
       bond = 0;
     for (const a of odds)
@@ -317,10 +355,14 @@ export function masonryPlan(
         if (gap + 1e-8 < minimum) continue;
         const cuts = a.cuts + b.cuts,
           shortest = Math.min(a.shortest, b.shortest);
+        const conflicts = a.conflicts + b.conflicts;
+        if (conflicts > fewestConflicts) continue;
         if (
+          conflicts < fewestConflicts ||
           cuts < best ||
           (cuts === best && (shortest > largest || (shortest === largest && gap > bond)))
         ) {
+          fewestConflicts = conflicts;
           best = cuts;
           largest = shortest;
           bond = gap;
@@ -335,6 +377,7 @@ export function masonryPlan(
   const cornerRows: number[] = [];
   const jambRows = new Set<number>();
   if (corners.left || corners.right || holes.length) {
+    const retry: (() => void)[] = [];
     const jobs: { width: number; run: () => void }[] = [];
     const groups = courses.map(() => [] as BlockPiece[]);
     for (const piece of pieces) groups[piece.row - 1]!.push(piece);
@@ -345,7 +388,7 @@ export function masonryPlan(
       const active = lines[index]!.active.filter((o) => !lintels.includes(o));
       const starts = new Set(active.map((o) => round(o.x + o.w)));
       const ends = new Set(active.map((o) => o.x));
-      function protect(pos: number, right: boolean, corner: boolean) {
+      function protect(pos: number, right: boolean, corner: boolean, final = false) {
         const edge = group[pos];
         if (!edge || (edge.w === m.length && !edge.notches.length)) return;
         // Přehodit jen obdélníkové díly ve stejném souvislém úseku.
@@ -387,6 +430,7 @@ export function masonryPlan(
           }
         }
         if (!corner) jambRows.add(index + 1);
+        else if (!final) retry.push(() => protect(pos, right, true, true));
         else if (cornerRows.at(-1) !== index + 1) cornerRows.push(index + 1);
       }
       const last = group.at(-1);
@@ -403,6 +447,7 @@ export function masonryPlan(
             jobs.push({ width: p.w, run: () => protect(pos, true, false) });
         }
     }
+    for (const run of retry) run();
     for (const job of jobs.sort((a, b) => a.width - b.width)) job.run();
   }
   return {

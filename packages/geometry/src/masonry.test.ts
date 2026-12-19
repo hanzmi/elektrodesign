@@ -418,3 +418,73 @@ it('garáž 3250 mm končí věncem ve 13. řadě i při rozdílné skladbě dom
   }
   expect(masonryPlan(5800, 3251, [], cfg, {}, 250).rows).toBe(14);
 });
+it('váže obě stěny přes zdivo bez vnější izolace a zachová polohu otvoru', () => {
+  const node = (id: string, x: number, y: number) => ({ id: id as Id, x, y, floorId: 'f' as Id });
+  const a = node('a', 0, 0),
+    b = node('b', 0, 9190),
+    c = node('c', 2000, 0),
+    d = node('d', 2000, 9190);
+  const w: Wall = {
+    origin: 'manual',
+    locked: false,
+    ...a,
+    id: 'w' as Id,
+    type: 'exterior',
+    startNode: a.id,
+    endNode: b.id,
+    heightMm: 3500,
+    thicknessMm: 440,
+    layers: [],
+    reason: null,
+    confidence: null,
+    review: null,
+  };
+  const v = { ...w, id: 'v' as Id, endNode: c.id };
+  const u = { ...w, id: 'u' as Id, startNode: b.id, endNode: d.id };
+  const settings = {
+    ...m,
+    length: 500,
+    shift: 250,
+    depth: 300,
+    minBond: 100,
+    lintelHeight: 250,
+    bearing: 250,
+  };
+  const project = { wallNodes: { a, b, c, d }, walls: { w: { ...w, masonry: settings }, v, u } };
+  const corners = masonryCorners(project, w, settings);
+  const openings = [1810, 6560].map((offsetMm) => ({
+    ...windowHole,
+    offsetMm,
+    widthMm: 1000,
+    sillMm: 1400,
+    heightMm: 1250,
+  }));
+  for (const reverse of [true, false]) {
+    const plan = masonryPlan(9190, 3500, openings, { ...settings, reverse }, corners);
+    expect(plan.width).toBe(9350);
+    expect(plan.holes[0]?.x).toBe(1390);
+    expect(plan.courses.map((r) => r.length)).toEqual(Array(7).fill([8750, 9350]).flat());
+    for (const [i, row] of plan.courses.entries()) {
+      const pieces = plan.pieces.filter((p) => p.row === i + 1);
+      expect(pieces.find((p) => p.x === row.l)?.w).toBe(500);
+      expect(pieces.find((p) => p.x + p.w === plan.width - row.r)?.w).toBe(500);
+    }
+    expect(plan.cornerRows).toEqual([]);
+  }
+  const adjacent = masonryCorners(project, v, settings);
+  expect(
+    masonryPlan(2000, 3500, [], settings, adjacent)
+      .courses.slice(0, 2)
+      .map((r) => r.length),
+  ).toEqual([2080, 1780]);
+  const different = masonryCorners(
+    {
+      ...project,
+      walls: { ...project.walls, [v.id]: { ...v, masonry: { ...settings, depth: 250 } } },
+    },
+    w,
+    settings,
+  );
+  expect(different.left?.half).toBe(125);
+  expect(different.left?.extension).toBe(30);
+});
