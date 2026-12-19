@@ -94,6 +94,8 @@ export const wallSchema = z.strictObject({
       bearing: z.number().positive().optional(),
       minBond: z.number().nonnegative().optional(),
       shift: z.number().nonnegative(),
+      leftJoin: z.enum(['butt', 'bond']).optional(),
+      rightJoin: z.enum(['butt', 'bond']).optional(),
       left: z.number(),
       right: z.number(),
       base: z.number().nonnegative(),

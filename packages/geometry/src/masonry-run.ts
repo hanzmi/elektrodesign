@@ -92,6 +92,8 @@ export function masonryRun(p: Pick<Project, 'walls' | 'wallNodes' | 'openings'>,
       ? {
           ...initial,
           reverse: initial.reverse !== source.backwards,
+          leftJoin: first.wall.masonry?.[first.backwards ? 'rightJoin' : 'leftJoin'],
+          rightJoin: last.wall.masonry?.[last.backwards ? 'leftJoin' : 'rightJoin'],
           left: first.wall.masonry?.[first.backwards ? 'right' : 'left'] ?? 0,
           right: last.wall.masonry?.[last.backwards ? 'left' : 'right'] ?? 0,
           lintelSizes,
@@ -107,6 +109,8 @@ export function masonryRun(p: Pick<Project, 'walls' | 'wallNodes' | 'openings'>,
 
 export function segmentMasonry(parts: Part[], draft: Masonry, openings: Opening[]) {
   return parts.map(({ wall, backwards }, index) => {
+    const start = index === 0 ? draft.leftJoin : undefined,
+      end = index === parts.length - 1 ? draft.rightJoin : undefined;
     const left = index === 0 ? draft.left : 0,
       right = index === parts.length - 1 ? draft.right : 0;
     const lintelSizes: NonNullable<Masonry['lintelSizes']> = {};
@@ -119,6 +123,8 @@ export function segmentMasonry(parts: Part[], draft: Masonry, openings: Opening[
       masonry: {
         ...draft,
         lintelSizes,
+        leftJoin: backwards ? end : start,
+        rightJoin: backwards ? start : end,
         left: backwards ? right : left,
         right: backwards ? left : right,
         reverse: draft.reverse !== backwards,

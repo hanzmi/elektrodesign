@@ -336,6 +336,8 @@ it('složí nosnou zeď přes T-spoj se zpětně kresleným úsekem a otvorem', 
   const draft = {
     ...m,
     ringRow: 9,
+    leftJoin: 'butt' as const,
+    rightJoin: 'bond' as const,
     left: 25,
     right: 50,
     lintelSizes: { o: { length: 1000, height: 200 } },
@@ -451,6 +453,29 @@ it('váže obě stěny přes zdivo bez vnější izolace a zachová polohu otvor
     bearing: 250,
   };
   const project = { wallNodes: { a, b, c, d }, walls: { w: { ...w, masonry: settings }, v, u } };
+  const inside: Wall = { ...w, type: 'loadBearing', thicknessMm: 199 };
+  const e = node('e', -2000, 0),
+    f = node('f', -2000, 9190);
+  const t = {
+    wallNodes: { a, b, c, d, e, f },
+    walls: {
+      inside,
+      v: { ...v, masonry: settings },
+      u: { ...u, masonry: settings },
+      v2: { ...v, id: 'v2' as Id, endNode: e.id },
+      u2: { ...u, id: 'u2' as Id, endNode: f.id },
+    },
+  };
+  for (const leftJoin of [undefined, 'butt', 'bond'] as const)
+    for (const rightJoin of [undefined, 'butt', 'bond'] as const) {
+      const cfg = { ...settings, depth: 199, leftJoin, rightJoin };
+      const plan = masonryPlan(9190, 3500, [windowHole], cfg, masonryCorners(t, inside, cfg));
+      expect(plan.courses[0]?.length).toBe(8750);
+      expect(plan.courses[1]?.length).toBe(
+        8750 + (leftJoin === 'bond' ? 300 : 0) + (rightJoin === 'bond' ? 300 : 0),
+      );
+      expect(plan.holes[0]!.x - plan.left).toBe(400);
+    }
   const corners = masonryCorners(project, w, settings);
   const openings = [1810, 6560].map((offsetMm) => ({
     ...windowHole,

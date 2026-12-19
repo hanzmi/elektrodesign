@@ -90,6 +90,8 @@ export interface Masonry {
   bearing?: number | undefined;
   minBond?: number | undefined;
   shift: number;
+  leftJoin?: 'butt' | 'bond' | undefined;
+  rightJoin?: 'butt' | 'bond' | undefined;
   left: number;
   right: number;
   base: number;

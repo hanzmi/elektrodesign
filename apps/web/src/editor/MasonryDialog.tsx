@@ -349,6 +349,33 @@ function Layout({
       </header>
       <div className="brick-body">
         <section>
+          <h3>Napojení stěny</h3>
+          <div className="brick-inputs">
+            {(['left', 'right'] as const).map((side) => {
+              const key = side === 'left' ? 'leftJoin' : 'rightJoin';
+              return (
+                <label key={side}>
+                  {side === 'left' ? 'Začátek stěny' : 'Konec stěny'}
+                  <select
+                    value={draft[key] ?? 'auto'}
+                    onChange={(e) =>
+                      change({
+                        [key]: e.target.value === 'auto' ? undefined : e.target.value,
+                        [side]: 0,
+                      })
+                    }
+                  >
+                    <option value="auto">Automaticky</option>
+                    <option value="butt">Na tupo</option>
+                    <option value="bond">Převazba</option>
+                  </select>
+                  {corners.fixed[side] !== undefined && (
+                    <>Na tupo · {mm(-corners.fixed[side]!)} mm od osy</>
+                  )}
+                </label>
+              );
+            })}
+          </div>
           <h3>Tvárnice · mm</h3>
           <select
             aria-label="Rozměry z katalogu"
@@ -502,15 +529,15 @@ function Layout({
           </p>
           <h3>Rozsah zdiva · mm</h3>
           <div className="brick-inputs">
-            {input('left')}
-            {input('right')}
+            {!draft.leftJoin && input('left')}
+            {!draft.rightJoin && input('right')}
             {input('base')}
             {input('top')}
           </div>
           <p>
-            Nula umožní automatickou vazbu v pravém úhlu. Kladná hodnota na konci nebo začátku
-            prodlouží zdivo za osu. Výška stěny se měří od desky a už zahrnuje skladbu podlahy.
-            Parapety se měří od čisté podlahy.
+            Při nulovém přesahu se automaticky vážou rohy a T-spoje končí na tupo. Kladná hodnota na
+            konci nebo začátku prodlouží zdivo za osu. Výška stěny se měří od desky a už zahrnuje
+            skladbu podlahy. Parapety se měří od čisté podlahy.
           </p>
         </section>
         <article>

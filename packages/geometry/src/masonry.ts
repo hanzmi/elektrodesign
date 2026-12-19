@@ -38,19 +38,96 @@ function split(box: Box, holes: Box[]): Box[] {
 }
 
 type Corner = { extension?: number; half: number; oddThrough: boolean };
-type Corners = { left?: Corner | undefined; right?: Corner | undefined };
+type Corners = {
+  fixed?: Partial<Record<'left' | 'right', number>>;
+  left?: Corner | undefined;
+  right?: Corner | undefined;
+};
 export function masonryCorners(
   project: Pick<Project, 'wallNodes' | 'walls'>,
   wall: Wall,
   m: Masonry,
 ) {
   const warnings: string[] = [];
+  const fixed: NonNullable<Corners['fixed']> = {};
   function end(side: 'left' | 'right') {
     const id = side === 'left' ? wall.startNode : wall.endNode;
+    const mode = side === 'left' ? m.leftJoin : m.rightJoin;
+    const label = side === 'left' ? 'Začátek' : 'Konec';
+    const origin = project.wallNodes[id];
+    const axis = project.wallNodes[side === 'left' ? wall.endNode : wall.startNode];
+    if (!origin || !axis) return;
     const others = Object.values(project.walls).filter(
       (w) =>
         w.id !== wall.id && w.floorId === wall.floorId && (w.startNode === id || w.endNode === id),
     );
+    // T-spoj může být rozdělen uzlem nebo ležet uvnitř průběžné stěny.
+    const cross = Object.values(project.walls).filter((w) => {
+      if (w.id === wall.id || w.floorId !== wall.floorId) return false;
+      const p = project.wallNodes[w.startNode],
+        q = project.wallNodes[w.endNode];
+      if (!p || !q) return false;
+      const x = q.x - p.x,
+        y = q.y - p.y,
+        len = Math.hypot(x, y);
+      return (
+        len > 0 &&
+        Math.abs(x * (axis.x - origin.x) + y * (axis.y - origin.y)) <=
+          1e-6 * len * Math.hypot(axis.x - origin.x, axis.y - origin.y) &&
+        Math.abs(x * (origin.y - p.y) - y * (origin.x - p.x)) <= 0.01 * len &&
+        (p.x - origin.x) * (q.x - origin.x) + (p.y - origin.y) * (q.y - origin.y) <= 0
+      );
+    });
+    if (!cross.length && mode) {
+      warnings.push(label + ' – chybí kolmá stěna, zkontrolujte napojení.');
+      return;
+    }
+    const tee = cross.length === 2 || (cross.length === 1 && !others.includes(cross[0]!));
+    if ((mode || tee) && cross.length) {
+      const other = cross[0]!;
+      const half = other.thicknessMm / 2;
+      if (
+        cross.some(
+          (w) =>
+            w.thicknessMm !== other.thicknessMm ||
+            (w.masonry?.depth !== other.masonry?.depth && !!w.masonry && !!other.masonry),
+        )
+      ) {
+        warnings.push(label + ' – rozdílné skladby napojených úseků, zadejte přesah ručně.');
+        return;
+      }
+      if (!mode && m[side]) return;
+      if (mode !== 'bond') {
+        fixed[side] = -half;
+        return;
+      }
+      const depth =
+        cross.find((w) => w.masonry)?.masonry?.depth ??
+        (wall.type === 'exterior' &&
+        other.type === 'exterior' &&
+        wall.thicknessMm === other.thicknessMm
+          ? m.depth
+          : other.thicknessMm);
+      if (!cross.some((w) => w.masonry))
+        warnings.push(label + ' – ověřte tloušťku sousedního zdiva bez izolace. Chybí jeho plán.');
+      if (tee)
+        warnings.push(
+          label +
+            ' – převazba je zobrazena v této stěně. V průběžné stěně je nutné vynechat kapsy a ověřit výšky řad.',
+        );
+      else if (
+        other.masonry &&
+        (other.masonry.height !== m.height ||
+          other.masonry.bed !== m.bed ||
+          other.masonry.base !== m.base)
+      )
+        warnings.push(label + ' – nesouhlasí výšky řad sousední stěny.');
+      return {
+        half: depth / 2,
+        extension: depth - half,
+        oddThrough: Math.abs(axis.x - origin.x) > Math.abs(axis.y - origin.y),
+      };
+    }
     if (!others.length) return;
     const skip = (reason: string): undefined => {
       warnings.push(
@@ -65,7 +142,7 @@ export function masonryCorners(
     if (n && (m.base !== n.base || m.height !== n.height || m.bed !== n.bed))
       return skip('neshodné výšky řad');
     if (wall.heightMm - m.top !== other.heightMm - (n?.top ?? 0)) return skip('různá výška zdiva');
-    const origin = project.wallNodes[id];
+
     function vector(w: Wall) {
       const a = project.wallNodes[w.startNode === id ? w.endNode : w.startNode];
       if (!origin || !a) return;
@@ -99,7 +176,7 @@ export function masonryCorners(
   }
   const left = end('left'),
     right = end('right');
-  return { left, right, warnings: [...new Set(warnings)] };
+  return { left, right, fixed, warnings: [...new Set(warnings)] };
 }
 // Po přesunech u rohů a otvorů mohou vedle sebe zůstat dva krátké díly.
 // Zrušenou spáru vyplní nový kus, krajní spáry zůstanou na místě.
@@ -138,8 +215,12 @@ export function masonryPlan(
   corners: Corners = {},
   floorBuildUpMm = 0,
 ) {
-  const left = corners.left?.extension ?? corners.left?.half ?? m.left,
-    width = round(axis + left + (corners.right?.extension ?? corners.right?.half ?? m.right)),
+  const left = corners.left?.extension ?? corners.left?.half ?? corners.fixed?.left ?? m.left,
+    width = round(
+      axis +
+        left +
+        (corners.right?.extension ?? corners.right?.half ?? corners.fixed?.right ?? m.right),
+    ),
     // Stěna je měřená od desky. Skladba podlahy posouvá otvory, nikoli horní hranu zdiva.
     floorY = round(floorBuildUpMm - m.base),
     rise = round(height - m.base - m.top);
