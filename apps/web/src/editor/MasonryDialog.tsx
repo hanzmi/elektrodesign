@@ -14,6 +14,8 @@ import { products } from './masonryProducts';
 const mm = (v: number) => v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const size = (p: { w: number; h: number }) => mm(p.w) + ' × ' + mm(p.h);
 const fields = {
+  lintelHeight: 'Výška překladu',
+  bearing: 'Uložení na straně',
   length: 'Délka',
   height: 'Výška',
   depth: 'Tloušťka',
@@ -88,6 +90,8 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
   };
   const [draft, set] = useState<Masonry>({
     ...initial,
+    lintelHeight: initial.lintelHeight ?? 250,
+    bearing: initial.bearing ?? 250,
     minBond: initial.minBond ?? Math.min(100, initial.length / 2),
   });
   const auto = draft.minBond !== 0;
@@ -142,7 +146,8 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
     );
   }
   const corners = masonryCorners(project, wall, draft);
-  let plan, error;
+  let plan: ReturnType<typeof masonryPlan> | undefined;
+  let error: string | undefined;
   try {
     plan = masonryPlan(view.length, wall.heightMm, view.openings, draft, corners);
   } catch (e) {
@@ -161,6 +166,19 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
             .join(';') +
           ';' +
           (p.full ? 'Celý' : description(p)),
+      ),
+      ...(plan?.lintels ?? []).map((b, i) =>
+        [
+          '',
+          b.x,
+          b.y + draft.base,
+          b.w,
+          b.h,
+          '',
+          'Překlad P' + (i + 1) + (plan?.lintelWarnings.length ? ' – zkontrolovat' : ''),
+        ]
+          .join(';')
+          .replaceAll('.', ','),
       ),
     ];
     const url = URL.createObjectURL(
@@ -308,6 +326,19 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
             Začít zprava
           </label>
           {plan && plan.rows > 1 && <p>Posun spár v pravidelné části {mm(plan.bond)} mm.</p>}
+          {!!view.openings.length && (
+            <>
+              <h3>Překlady · mm</h3>
+              <div className="brick-inputs">
+                {input('lintelHeight')}
+                {input('bearing')}
+              </div>
+              <p>
+                Pro všechny otvory této stěny. Výšku a uložení na každé straně upravte podle
+                projektu.
+              </p>
+            </>
+          )}
           <h3>Rozsah zdiva · mm</h3>
           <div className="brick-inputs">
             {input('left')}
@@ -367,6 +398,17 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                 <strong>Celé kusy {pieces.length - cuts.length}</strong>
                 <strong>Dořezy {cuts.length}</strong>
               </div>
+              {!!plan.lintels.length && (
+                <p>
+                  <b style={{ color: '#4754a3' }}>Překlady · {plan.lintels.length}</b>{' '}
+                  {plan.lintels.map((b, i) => 'P' + (i + 1) + ' – ' + size(b) + ' mm').join(' · ')}
+                </p>
+              )}
+              {plan.lintelWarnings.map((w) => (
+                <p role="alert" key={w}>
+                  {w}. Výkaz je orientační.
+                </p>
+              ))}
               <div className="brick-summary">
                 <p>Od levého okraje celého plánu · řady zdola. Čísla udávají délku v mm.</p>
                 <button onClick={() => setZoom(!zoom)}>
@@ -438,6 +480,32 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                       </g>
                     );
                   })}
+                  {plan.lintels.map((b, i) => (
+                    <g key={'P' + i}>
+                      <title>
+                        Překlad P{i + 1} · {size(b)} mm
+                      </title>
+                      <rect
+                        x={b.x}
+                        y={plan.rise - b.y - b.h}
+                        width={b.w}
+                        height={b.h}
+                        fill="#4754a3"
+                        stroke="white"
+                        strokeWidth={4}
+                      />
+                      <text
+                        x={b.x + b.w / 2}
+                        y={plan.rise - b.y - b.h / 2}
+                        fill="white"
+                        fontSize={Math.min(95, b.h * 0.55, b.w / 10)}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                      >
+                        P{i + 1} · {mm(b.w)}
+                      </text>
+                    </g>
+                  ))}
                 </svg>
               </div>
               {selectedPiece && (
@@ -495,7 +563,8 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
           <p>
             Orientační geometrický plán jedné stěny. Dořezy jsou výsledné díly před využitím zbytků.
             Překlady, věnce, vazby rohů, minimální převazbu a přípustné řezy ověřte podle projektu a
-            výrobce. Nad otvory není započítán prostor pro překlad.
+            výrobce. Výkres rezervuje prostor pro překlady. Únosnost, typ ani počet nosníků v
+            tloušťce stěny neurčuje.
           </p>
           <details>
             <summary>Příklad pravidel pro Ytong podle DEK</summary>

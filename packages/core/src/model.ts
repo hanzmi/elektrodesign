@@ -84,6 +84,8 @@ export interface Masonry {
   depth: number;
   bed: number;
   joint: number;
+  lintelHeight?: number | undefined;
+  bearing?: number | undefined;
   minBond?: number | undefined;
   shift: number;
   left: number;

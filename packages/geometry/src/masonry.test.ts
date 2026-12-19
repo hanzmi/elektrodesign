@@ -226,3 +226,20 @@ it('na krátkém pilíři nechá celou tvárnici v rohu a označí ostění', ()
   expect(plan.pieces[0]?.w).toBe(500);
   expect(plan.jambRows).toEqual([1]);
 });
+it('vynechá tvárnice nad každým otvorem včetně uložení překladu', () => {
+  const holes = [600, 1800].map((offsetMm) => ({
+    ...windowHole,
+    offsetMm,
+    sillMm: 0,
+    heightMm: 500,
+  }));
+  const config = { ...m, lintelHeight: 250, bearing: 100, minBond: 100 };
+  const plan = masonryPlan(2400, 1000, holes, config);
+  expect(plan.lintels).toEqual([300, 1500].map((x) => ({ x, y: 500, w: 600, h: 250 })));
+  expect(plan.lintelWarnings).toEqual([]);
+  expect(plan.pieces.filter((p) => p.row === 3).reduce((sum, p) => sum + p.w, 0)).toBe(1200);
+  expect(masonryPlan(2400, 650, holes, config).lintelWarnings).toHaveLength(2);
+  expect(
+    masonryPlan(2400, 1000, holes, { ...config, bearing: 450 }).lintelWarnings.join(' '),
+  ).toContain('kolize');
+});

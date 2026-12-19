@@ -137,13 +137,47 @@ export function masonryPlan(
     if (width <= l + r) throw new Error('Stěna je pro vazbu rohů příliš krátká.');
     courses.push({ l, r, y, h, length: round(width - l - r) });
   }
+  const lintels: Box[] = [];
+  const lintelWarnings: string[] = [];
+  if (m.lintelHeight !== undefined || m.bearing !== undefined) {
+    const { lintelHeight, bearing } = m;
+    if (!lintelHeight || !bearing || Math.min(lintelHeight, bearing) <= 0)
+      throw new Error('Zadejte kladnou výšku a uložení překladu.');
+    for (const [i, o] of openings.entries()) {
+      const { startMm, endMm } = openingWallSpan(o);
+      const beam = {
+        x: round(startMm + left - bearing),
+        y: round(o.sillMm + o.heightMm - m.base),
+        w: round(endMm - startMm + 2 * bearing),
+        h: lintelHeight,
+      };
+      const issue = (reason: string) => lintelWarnings.push('Překlad P' + (i + 1) + ' · ' + reason);
+      if (beam.y < 0 || round(beam.y + beam.h) > rise) issue('nevejde se do výšky zdiva');
+      if (
+        beam.x < 0 ||
+        round(beam.x + beam.w) > width ||
+        courses.some(
+          (c) =>
+            c.y < beam.y + beam.h &&
+            c.y + c.h > beam.y &&
+            (beam.x < c.l || round(beam.x + beam.w) > width - c.r),
+        )
+      )
+        issue('uložení přesahuje do rohu nebo mimo stěnu');
+      if (holes.some((h) => overlap(h, beam))) issue('zasahuje do otvoru');
+      for (const [j, other] of lintels.entries())
+        if (overlap(other, beam)) issue('kolize s překladem P' + (j + 1));
+      lintels.push(beam);
+    }
+  }
+  const voids = [...holes, ...lintels];
   const lines = courses.map(({ l, r, y, h }, i) => ({
     from: m.reverse ? r : l,
     to: width - (m.reverse ? l : r),
     y,
     h,
     row: i + 1,
-    active: holes.filter((o) => o.y < y + h && o.y + o.h > y),
+    active: voids.filter((o) => o.y < y + h && o.y + o.h > y),
   }));
   function lay(line: (typeof lines)[number], offset: number, pieces: BlockPiece[]) {
     const { from, to, y, h, active, row } = line;
@@ -195,7 +229,7 @@ export function masonryPlan(
         candidates.add(round(((v % pitch) + pitch) % pitch));
     }
     for (const line of lines.slice(0, 2)) edge(line.from, line.to);
-    for (const o of holes) {
+    for (const o of voids) {
       const x = m.reverse ? width - o.x - o.w : o.x;
       edge(x + o.w, x);
     }
@@ -240,7 +274,7 @@ export function masonryPlan(
     for (const [index, group] of groups.entries()) {
       const course = courses[index]!;
       const end = round(width - course.r);
-      const active = lines[index]!.active;
+      const active = lines[index]!.active.filter((o) => !lintels.includes(o));
       const starts = new Set(active.map((o) => round(o.x + o.w)));
       const ends = new Set(active.map((o) => o.x));
       function protect(pos: number, right: boolean, corner: boolean) {
@@ -307,6 +341,8 @@ export function masonryPlan(
     width,
     rise,
     holes,
+    lintels,
+    lintelWarnings,
     rows,
     pieces,
     cornerRows,
