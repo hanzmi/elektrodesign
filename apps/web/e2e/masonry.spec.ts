@@ -1,0 +1,37 @@
+import { test, expect } from '@playwright/test';
+import { newProject, clickMm, drawPolyline, useTool, setOpeningKind } from './helpers';
+test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4200, 0],
+    ],
+    false,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 2100, 0);
+  await useTool(page, 'Stěna');
+  await clickMm(page, 500, 0);
+  const open = page.getByTestId('masonry-open');
+  await open.click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await d.getByLabel('Rozměry z katalogu DEK').selectOption({ label: 'Ytong Klasik 200 P3' });
+  await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('599');
+  await expect(d.getByLabel('Výška', { exact: true })).toHaveValue('249');
+  await d.getByLabel('Název', { exact: true }).fill('Moje tvárnice');
+  await d.getByLabel('Délka', { exact: true }).fill('625');
+  await d.getByText('Poloviční vazba').click();
+  await expect(d.getByLabel('Zkrácení v sudé řadě')).toHaveValue('312.5');
+  await expect(d.locator('tbody tr').first()).toBeVisible();
+  if (process.env['ED_SHOT']) await page.screenshot({ path: process.env['ED_SHOT'] });
+  const file = page.waitForEvent('download');
+  await d.getByText('Stáhnout CSV').click();
+  expect((await file).suggestedFilename()).toBe('kladecsky-plan.csv');
+  await d.getByText('Uložit ke stěně').click();
+  await open.click();
+  await expect(d.getByLabel('Název', { exact: true })).toHaveValue('Moje tvárnice');
+  await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('625');
+});

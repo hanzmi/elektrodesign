@@ -75,6 +75,22 @@ export const wallNodeSchema = z.strictObject({
 });
 
 export const wallSchema = z.strictObject({
+  masonry: z
+    .strictObject({
+      name: z.string().max(80),
+      length: z.number().positive(),
+      height: z.number().positive(),
+      depth: z.number().positive(),
+      bed: z.number().nonnegative(),
+      joint: z.number().nonnegative(),
+      shift: z.number().nonnegative(),
+      left: z.number(),
+      right: z.number(),
+      base: z.number().nonnegative(),
+      top: z.number().nonnegative(),
+      reverse: z.boolean(),
+    })
+    .optional(),
   horizontalDepthMm: z
     .strictObject({
       left: z.number().positive().optional(),

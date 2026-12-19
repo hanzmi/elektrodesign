@@ -1,3 +1,4 @@
+import { MasonryDialog } from './MasonryDialog';
 import { panelFeeder } from '@ed/electrical';
 import { PortalHeight } from './PortalHeight';
 import { RoomBudget } from './RoomBudget';
@@ -475,6 +476,7 @@ export function PropertiesPanel() {
     body = (
       <>
         <WallElevation key={id} wall={w} />
+        <MasonryDialog key={`blocks-${id}`} wall={w} />
         <NumberField
           label={t('wall.thickness')}
           value={w.thicknessMm}

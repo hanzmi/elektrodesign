@@ -1,0 +1,150 @@
+dialog.masonry {
+  width: min(1180px, 94vw);
+  max-height: 92vh;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  color: #183852;
+  background: white;
+  font: 14px/1.45 system-ui;
+}
+dialog.masonry::backdrop {
+  background: #10283d88;
+}
+.masonry header,
+.brick-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.masonry header {
+  padding: 16px 22px;
+  border-bottom: 1px solid #dfe7ef;
+}
+.masonry header div {
+  margin-right: auto;
+}
+.masonry h2,
+.masonry h3 {
+  margin: 0 0 5px;
+}
+.masonry h3 {
+  font-size: 16px;
+}
+.brick-body {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+.brick-body section,
+.brick-body article {
+  padding: 18px 22px;
+  min-width: 0;
+}
+.brick-body section {
+  background: #f2f6fb;
+}
+.brick-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-items: end;
+}
+dialog.masonry label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 6px 0;
+}
+dialog.masonry :is(input:not([type='checkbox']), select, button) {
+  border: 1px solid #afc5d6;
+  color: #163750;
+  border-radius: 7px;
+  background: white;
+  padding: 7px;
+  font: inherit;
+  min-height: 36px;
+  width: auto;
+  box-sizing: border-box;
+}
+dialog.masonry section :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  margin-top: 4px;
+}
+dialog.masonry button {
+  cursor: pointer;
+  padding: 7px 12px;
+}
+dialog.masonry button:hover {
+  background: #e2eefb;
+}
+dialog.masonry button.save-block {
+  background: #1068ad;
+  color: white;
+}
+dialog.masonry button:disabled {
+  opacity: 0.5;
+}
+.masonry p {
+  font-size: 13px;
+  color: #47627b;
+}
+.masonry p[role='alert'] {
+  padding: 8px;
+  color: #86460c;
+  background: #fff3dc;
+}
+.brick-summary strong,
+.brick-info {
+  padding: 6px 10px;
+  background: #dcedfb;
+  border-radius: 6px;
+}
+.brick-summary strong:last-child {
+  background: #ffe0b9;
+  color: #6b3a08;
+}
+.brick-scroll,
+.brick-table {
+  overflow: auto;
+  max-height: 43vh;
+}
+.brick-scroll {
+  background: #f5f7f9;
+  border: 1px solid #cedae5;
+}
+.brick-scroll svg {
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+.brick-scroll g:hover path {
+  fill: #63bcae;
+}
+.brick-table {
+  max-height: 182px;
+}
+.brick-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.brick-table :is(td, th) {
+  padding: 6px;
+  text-align: left;
+  border-bottom: 1px solid #e1e9ee;
+}
+.brick-table th {
+  position: sticky;
+  top: 0;
+  background: #f2f6fb;
+}
+.brick-table tbody tr:is(:hover, .current) {
+  background: #d6f5eb;
+  cursor: pointer;
+}
+@media (max-width: 720px) {
+  .brick-body {
+    display: block;
+  }
+}

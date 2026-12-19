@@ -76,7 +76,23 @@ export interface WallLayer {
   thicknessMm: number;
 }
 
+/** Rozměry zdiva v mm. Kladné korekce prodlužují stěnu za osu. */
+export interface Masonry {
+  name: string;
+  length: number;
+  height: number;
+  depth: number;
+  bed: number;
+  joint: number;
+  shift: number;
+  left: number;
+  right: number;
+  base: number;
+  top: number;
+  reverse: boolean;
+}
 export interface Wall extends EntityBase, Provenance {
+  masonry?: Masonry;
   horizontalDepthMm?: Partial<Record<WallSide, number>>;
   floorId: Id;
   startNode: Id;

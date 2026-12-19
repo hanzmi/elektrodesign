@@ -391,6 +391,7 @@ export const setHorizontalDepth = defineCommand<{
 });
 
 export const updateWall = defineCommand<{
+  masonry?: NonNullable<Wall['masonry']>;
   id: Id;
   thicknessMm?: number;
   heightMm?: number;
@@ -404,6 +405,7 @@ export const updateWall = defineCommand<{
   }
   if (c.heightMm !== undefined) w.heightMm = c.heightMm;
   if (c.type !== undefined) w.type = c.type;
+  if (c.masonry) w.masonry = structuredClone(c.masonry);
   if (c.layers !== undefined) w.layers = structuredClone(c.layers);
   if (
     w.layers.length &&
