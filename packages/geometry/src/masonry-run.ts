@@ -13,7 +13,11 @@ export function masonryRun(p: Pick<Project, 'walls' | 'wallNodes' | 'openings'>,
   const members = [selected];
   const seen = new Set([selected.id]);
   const byNode = new Map<Id, Wall[]>();
-  if (selected.type === 'loadBearing' || selected.type === 'exterior') {
+  if (
+    selected.type === 'loadBearing' ||
+    selected.type === 'exterior' ||
+    selected.type === 'partition'
+  ) {
     for (const w of Object.values(p.walls)) {
       if (
         w.floorId !== selected.floorId ||
