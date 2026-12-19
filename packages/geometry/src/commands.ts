@@ -753,7 +753,14 @@ export const updateRoom = defineCommand<
   { id: Id } & Partial<
     Pick<
       Room,
-      'floorBuildUpMm' | 'number' | 'name' | 'type' | 'clearHeightMm' | 'areaTableM2' | 'boundary'
+      | 'ceilingBuildUpMm'
+      | 'floorBuildUpMm'
+      | 'number'
+      | 'name'
+      | 'type'
+      | 'clearHeightMm'
+      | 'areaTableM2'
+      | 'boundary'
     >
   >
 >('room.update', (d, { id, ...c }, ctx) => {
@@ -761,6 +768,11 @@ export const updateRoom = defineCommand<
   if (!r) throw new CommandError(`Místnost ${id} neexistuje.`);
   if (c.floorBuildUpMm != null && (!Number.isFinite(c.floorBuildUpMm) || c.floorBuildUpMm < 0))
     throw new CommandError('Tloušťka podlahy musí být nezáporná.');
+  if (
+    c.ceilingBuildUpMm != null &&
+    (!Number.isFinite(c.ceilingBuildUpMm) || c.ceilingBuildUpMm < 0)
+  )
+    throw new CommandError('Tloušťka stropu musí být nezáporná.');
   Object.assign(r, structuredClone(c));
   touch(r, ctx);
 });

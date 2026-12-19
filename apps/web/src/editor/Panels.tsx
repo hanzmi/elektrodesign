@@ -739,34 +739,34 @@ export function PropertiesPanel() {
           value={r.clearHeightMm}
           onCommit={(v) => dispatch(updateRoom({ id, clearHeightMm: v }))}
         />
-        <label>
-          <input
-            type="checkbox"
-            checked={r.floorBuildUpMm != null}
-            onChange={(e) =>
-              dispatch(
-                updateRoom({
-                  id,
-                  floorBuildUpMm: e.target.checked
-                    ? (project.floors[r.floorId]?.conduitLayers?.floor.thicknessMm ?? 0)
-                    : null,
-                }),
-              )
-            }
-          />{' '}
-          Vlastní skladba podlahy
-        </label>
-        {r.floorBuildUpMm != null ? (
-          <NumberField
-            label="Tloušťka podlahy místnosti (mm)"
-            value={r.floorBuildUpMm}
-            onCommit={(v) => dispatch(updateRoom({ id, floorBuildUpMm: v }))}
-          />
-        ) : (
-          <p className="meta">
-            Podle podlaží · {project.floors[r.floorId]?.conduitLayers?.floor.thicknessMm ?? 0} mm
-          </p>
-        )}
+        {(['floor', 'ceiling'] as const).map((layer) => {
+          const key = layer === 'floor' ? 'floorBuildUpMm' : 'ceilingBuildUpMm';
+          const name = layer === 'floor' ? 'podlahy' : 'stropu';
+          const fallback = project.floors[r.floorId]?.conduitLayers?.[layer].thicknessMm ?? 0;
+          const value = r[key];
+          const commit = (mm: number | null) => dispatch(updateRoom({ id, [key]: mm }));
+          return (
+            <div key={layer}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={value != null}
+                  onChange={(e) => commit(e.target.checked ? fallback : null)}
+                />{' '}
+                Vlastní skladba {name}
+              </label>
+              {value != null ? (
+                <NumberField
+                  label={'Tloušťka ' + name + ' místnosti (mm)'}
+                  value={value}
+                  onCommit={commit}
+                />
+              ) : (
+                <p className="meta">Podle podlaží · {fallback} mm</p>
+              )}
+            </div>
+          );
+        })}
         <RoomBudget key={'budget' + id} id={id} />
         <RoomPdf key={id} room={r} />
         <RoomAssistant key={id + r.type} id={id} />

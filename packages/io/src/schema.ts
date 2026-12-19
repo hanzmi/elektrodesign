@@ -177,6 +177,7 @@ export const importProfileSchema = z.strictObject({
 
 export const roomSchema = z.strictObject({
   floorBuildUpMm: z.number().nonnegative().nullable().optional(),
+  ceilingBuildUpMm: z.number().nonnegative().nullable().optional(),
   ...entity,
   ...provenance,
   floorId: id,

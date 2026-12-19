@@ -145,18 +145,28 @@ function Floor({ id }: { id: Id }) {
       shape.closePath();
       return shape;
     }
-    const slabs = levels.outlines.map(makeShape);
-    const surfaces = levels.outlines.flatMap((poly) => {
-      const shape = makeShape(poly);
-      const local = levels.zones.filter(
-        (z) => z.mm !== levels.base && z.polygon.length >= 3 && pointInPolygon(z.polygon[0]!, poly),
-      );
-      shape.holes = local.map((z) => makeShape(z.polygon));
-      return [
-        { shape, mm: levels.base },
-        ...local.map((z) => ({ shape: makeShape(z.polygon), mm: z.mm })),
-      ];
-    });
+    const top = p.floors[id]!.conduitLayers?.ceiling.thicknessMm ?? 0;
+    const zones = levels.zones.map((z) => ({
+      ...z,
+      ceiling: p.rooms[z.id]!.ceilingBuildUpMm ?? top,
+    }));
+    function layerShapes(layer: 'mm' | 'ceiling', fallback: number) {
+      return levels.outlines.flatMap((poly) => {
+        const shape = makeShape(poly);
+        const local = zones.filter(
+          (z) =>
+            z[layer] !== fallback && z.polygon.length >= 3 && pointInPolygon(z.polygon[0]!, poly),
+        );
+        shape.holes = local.map((z) => makeShape(z.polygon));
+        return [
+          { shape, mm: fallback },
+          ...local.map((z) => ({ shape: makeShape(z.polygon), mm: z[layer] })),
+        ];
+      });
+    }
+    const surfaces = layerShapes('mm', levels.base);
+    const slabs = layerShapes('ceiling', top);
+    const customCeilings = zones.filter((z) => p.rooms[z.id]!.ceilingBuildUpMm != null);
     const walls = axes.map(({ id: key, a, b, thicknessMm }) => {
       const w = p.walls[key]!;
       const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -243,16 +253,18 @@ function Floor({ id }: { id: Id }) {
       y = Math.min(...ys),
       dx = Math.max(...xs) - x,
       dy = Math.max(...ys) - y;
-    const layers = p.floors[id]!.conduitLayers;
-    const bottom = layers?.floor.thicknessMm ?? 0,
-      top = layers?.ceiling.thicknessMm ?? 0;
-    const h = Math.max(height + top, ...axes.map((w) => p.walls[w.id]!.heightMm));
+    const bottom = levels.base;
+    const h = Math.max(
+      height + top,
+      ...slabs.map((s) => height + s.mm),
+      ...axes.map((w) => p.walls[w.id]!.heightMm),
+    );
     return {
       walls,
       slabs,
       surfaces,
       bottom,
-      top,
+      customCeilings,
       devices,
       lines,
       missing: all.length - devices.length,
@@ -307,6 +319,12 @@ function Floor({ id }: { id: Id }) {
           {t('model3.reset')}
         </button>
       </div>
+      {flags.roof && model.customCeilings.length > 0 && (
+        <small>
+          Vlastní skladba stropu ·{' '}
+          {model.customCeilings.map((z) => z.name + ' ' + z.ceiling + ' mm').join(' · ')}
+        </small>
+      )}
       {flags.bands && <BandLegend project={p} profile={profile} />}
       <div className="model-viewport">
         <Canvas
@@ -339,21 +357,21 @@ function Floor({ id }: { id: Id }) {
                 />
               </mesh>
             ))}
-            {model.slabs.map((s, i) => (
+            {model.slabs.map(({ shape: s, mm }, i) => (
               <group key={i}>
                 {flags.roof && (
-                  <mesh rotation-x={-Math.PI / 2} position-y={model.height + (model.top ? 0 : 2)}>
-                    {model.top ? (
-                      <extrudeGeometry args={[s, { depth: model.top, bevelEnabled: false }]} />
+                  <mesh rotation-x={-Math.PI / 2} position-y={model.height + (mm ? 0 : 2)}>
+                    {mm ? (
+                      <extrudeGeometry args={[s, { depth: mm, bevelEnabled: false }]} />
                     ) : (
                       <shapeGeometry args={[s]} />
                     )}
                     <meshStandardMaterial
                       color="#edf1f5"
                       side={DoubleSide}
-                      transparent={model.top > 0}
-                      opacity={model.top ? 0.4 : 1}
-                      depthWrite={!model.top}
+                      transparent={mm > 0}
+                      opacity={mm ? 0.4 : 1}
+                      depthWrite={!mm}
                     />
                   </mesh>
                 )}

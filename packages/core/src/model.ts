@@ -170,6 +170,7 @@ export type RoomBoundary =
 
 export interface Room extends EntityBase, Provenance {
   floorBuildUpMm?: number | null;
+  ceilingBuildUpMm?: number | null;
   floorId: Id;
   boundary: RoomBoundary;
   number: string;

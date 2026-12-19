@@ -187,12 +187,21 @@ test('garáž má vlastní skladbu a společná stěna nabízí obě strany', as
   const field = page.getByLabel('Tloušťka podlahy místnosti (mm)');
   await field.fill('120');
   await field.press('Enter');
+  const ownCeiling = page.getByLabel('Vlastní skladba stropu');
+  const ceiling = page.getByLabel('Tloušťka stropu místnosti (mm)');
+  await ownCeiling.check();
+  await ceiling.fill('180');
+  await ceiling.press('Enter');
+  await expect(field).toHaveValue('120');
   await page.getByRole('button', { name: '3D', exact: true }).click();
   const model = page.getByRole('dialog', { name: '3D náhled stavby' });
   await model.getByText(/Skladba podlahy a stropu/).click();
   await model.getByLabel('Tloušťka skladby (mm)').first().fill('230');
+  await model.getByLabel('Tloušťka skladby (mm)').last().fill('280');
   await model.getByText('Uložit skladbu').click();
   await expect(model.locator('canvas')).toBeVisible();
+  await model.getByRole('checkbox', { name: 'Strop', exact: true }).check();
+  await expect(model.getByText(/Garáž 180 mm/)).toBeVisible();
   await model.getByText('Zavřít').click();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
@@ -217,6 +226,12 @@ test('garáž má vlastní skladbu a společná stěna nabízí obě strany', as
     .getByTestId('open-input')
     .setInputFiles({ name: 'garaz.edc', mimeType: 'application/zip', buffer });
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 7');
+  await selectMode(page);
+  await clickMm(page, 1000, 1500);
+  await expect(ceiling).toHaveValue('180');
+  await ownCeiling.uncheck();
+  await expect(page.getByText('Podle podlaží · 280 mm')).toBeVisible();
+  await expect(field).toHaveValue('120');
   await useTool(page, 'Stěna');
   await clickMm(page, 2000, 300);
   await page.getByTestId('masonry-open').click();
