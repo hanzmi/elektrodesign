@@ -1,4 +1,4 @@
-// Rozměry výrobků z karet DEK. Spáry se zadávají samostatně podle technologie stavby.
+// Rozměry výrobků z karet DEK a PORFIX. Spáry se zadávají samostatně podle technologie stavby.
 export const products = [
   {
     name: 'Ytong Klasik 200 P3',
@@ -168,4 +168,20 @@ export const products = [
     height: 249,
     url: 'https://www.dek.cz/produkty/detail/4400820230-porotherm-cihla-17-5-profi-p10-37-2-17-5-24-9-84',
   },
+
+  ...[
+    { series: 'P20/1,8', profile: 'PD', depths: [100, 125, 150], slug: 'p20-1-8-p225' },
+    { series: 'P20/1,8', profile: 'PD', depths: [175], slug: 'p20-1-8-p188' },
+    { series: 'P20/1,8', profile: 'PDK', depths: [199, 248, 299], slug: 'p20-1-8-p188' },
+    { series: 'P15/1,4', profile: 'PD-L', depths: [150], slug: 'p15-1-4-l-p271' },
+    { series: 'P15/1,4', profile: 'PDK-L', depths: [175, 199], slug: 'p15-1-4-l-p279' },
+  ].flatMap(({ series, profile, depths, slug }) =>
+    depths.map((depth) => ({
+      name: `PORFIX AKU ${series} ${profile} ${depth}`,
+      length: 248,
+      height: 249,
+      depth,
+      url: `https://www.porfix.cz/produkty/vapenopiskove-produkty/porfix-aku-${slug}/`,
+    })),
+  ),
 ];

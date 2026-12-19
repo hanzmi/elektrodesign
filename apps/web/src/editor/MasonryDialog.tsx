@@ -351,7 +351,7 @@ function Layout({
         <section>
           <h3>Tvárnice · mm</h3>
           <select
-            aria-label="Rozměry z katalogu DEK"
+            aria-label="Rozměry z katalogu"
             value=""
             onChange={(e) => {
               const { name, length, height, depth } = products[Number(e.target.value)]!;
@@ -359,15 +359,15 @@ function Layout({
             }}
           >
             <option disabled value="">
-              Rozměry z katalogu DEK…
+              Rozměry z katalogu…
             </option>
-            {['Porfix', 'Ytong', 'Porotherm'].map((brand) => (
+            {['Porfix', 'PORFIX AKU', 'Ytong', 'Porotherm'].map((brand) => (
               <optgroup key={brand} label={brand}>
                 {products
                   .filter((p) => p.name.startsWith(brand))
                   .sort((a, b) => a.depth - b.depth)
                   .map((p) => (
-                    <option key={p.url} value={products.indexOf(p)}>
+                    <option key={p.name} value={products.indexOf(p)}>
                       {p.name}
                     </option>
                   ))}
@@ -377,7 +377,7 @@ function Layout({
           {product && (
             <p>
               <a href={product.url} target="_blank" rel="noreferrer">
-                Karta výrobku DEK ↗
+                Karta výrobku {product.name.startsWith('PORFIX AKU') ? 'PORFIX' : 'DEK'} ↗
               </a>{' '}
               · Spáry a založení nastavte zvlášť. Hodnoty zůstaly zachované.
             </p>

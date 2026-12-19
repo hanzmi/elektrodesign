@@ -33,12 +33,23 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await expect(d.getByLabel('Minimalizovat dořezy')).toBeChecked();
   await expect(d.getByText('Překlady · 1', { exact: true })).toBeVisible();
   await d.getByLabel('Uložení na straně').fill('200');
-  const catalog = d.getByLabel('Rozměry z katalogu DEK');
+  const catalog = d.getByLabel('Rozměry z katalogu');
+  await expect(catalog.locator('optgroup[label="PORFIX AKU"] option')).toHaveCount(10);
+  for (const [label, depth] of [
+    ['P15/1,4 PD-L 150', '150'],
+    ['P20/1,8 PDK 199', '199'],
+  ] as const) {
+    await catalog.selectOption({ label: 'PORFIX AKU ' + label });
+    await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('248');
+    await expect(d.getByLabel('Výška', { exact: true })).toHaveValue('249');
+    await expect(d.getByLabel('Tloušťka', { exact: true })).toHaveValue(depth);
+    await expect(d.getByRole('link', { name: /Karta výrobku PORFIX/ })).toBeVisible();
+  }
   await catalog.selectOption({ label: 'Porfix P2-440 PDK 300' });
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('500');
   await catalog.selectOption({ label: 'Porotherm 24 Profi P10' });
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('372');
-  await d.getByLabel('Rozměry z katalogu DEK').selectOption({ label: 'Ytong Klasik 200 P3' });
+  await d.getByLabel('Rozměry z katalogu').selectOption({ label: 'Ytong Klasik 200 P3' });
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('599');
   await expect(d.getByLabel('Výška', { exact: true })).toHaveValue('249');
   await d.getByLabel('Název', { exact: true }).fill('Moje tvárnice');
@@ -171,7 +182,7 @@ test('parapet je nad čistou podlahou, nezávisle na hloubce kabelu', async ({ p
   await height.press('Enter');
   await page.getByTestId('masonry-open').click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
-  await d.getByLabel('Rozměry z katalogu DEK').selectOption({ label: 'Porfix P2-400 PDK 300' });
+  await d.getByLabel('Rozměry z katalogu').selectOption({ label: 'Porfix P2-400 PDK 300' });
   await expect(d.getByTestId('finished-floor')).toHaveAttribute('y1', '3020');
   await expect(d.getByText('13 řad', { exact: true })).toBeVisible();
   await d.getByLabel('Řada věnce').selectOption('13');
