@@ -329,6 +329,14 @@ it('složí nosnou zeď přes T-spoj se zpětně kresleným úsekem a otvorem', 
   };
   const p = { walls: { w, v, tee }, wallNodes: { a, b, c, d }, openings: { o: opening } };
   const run = masonryRun(p, v);
+  const context = {
+    ...run.context,
+    walls: { [tee.id]: { ...tee, masonry: { ...m, rightJoin: 'bond' as const } } },
+  };
+  const joints = masonryCorners(context, run.wall, m);
+  const bonded = masonryPlan(6000, 500, [], m, joints);
+  expect(bonded.pockets).toEqual([{ x: 2050, y: 250, w: 200, h: 250 }]);
+  expect(bonded.pieces.reduce((sum, p) => sum + p.w, 0)).toBe(11800);
   expect(run.length).toBe(6000);
   expect(run.parts).toHaveLength(2);
   expect(run.openings[0]?.offsetMm).toBe(5400);

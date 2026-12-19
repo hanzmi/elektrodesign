@@ -370,7 +370,10 @@ function Layout({
                     <option value="bond">Převazba</option>
                   </select>
                   {corners.fixed[side] !== undefined && (
-                    <>Na tupo · {mm(-corners.fixed[side]!)} mm od osy</>
+                    <>
+                      {corners.fixed[side]! > 0 ? 'Přesah' : 'Na tupo'} ·{' '}
+                      {mm(Math.abs(corners.fixed[side]!))} mm od osy
+                    </>
                   )}
                 </label>
               );
@@ -705,6 +708,18 @@ function Layout({
                         height={c.h}
                       />
                     </g>
+                  ))}
+                  {plan.pockets.map((v, i) => (
+                    <rect
+                      key={'tee' + i}
+                      x={v.x}
+                      y={plan.rise - v.y - v.h}
+                      width={v.w}
+                      height={v.h}
+                      fill="#b3bfca"
+                    >
+                      <title>Převazba sousední stěny · {mm(v.w)} mm</title>
+                    </rect>
                   ))}
                   {pieces.map((p, i) => {
                     const box = (r: typeof p | BlockPiece['notches'][number]) =>

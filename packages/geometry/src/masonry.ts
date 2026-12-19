@@ -39,6 +39,13 @@ function split(box: Box, holes: Box[]): Box[] {
 
 type Corner = { extension?: number; half: number; oddThrough: boolean };
 type Corners = {
+  branches?: {
+    center: number;
+    depth: number;
+    odd: boolean;
+    rise: number;
+    ring?: number | undefined;
+  }[];
   fixed?: Partial<Record<'left' | 'right', number>>;
   left?: Corner | undefined;
   right?: Corner | undefined;
@@ -49,6 +56,11 @@ export function masonryCorners(
   m: Masonry,
 ) {
   const warnings: string[] = [];
+  function through(x: number, y: number) {
+    return Math.abs(Math.abs(x) - Math.abs(y)) < 1e-6 * Math.hypot(x, y)
+      ? x * y > 0
+      : Math.abs(x) > Math.abs(y);
+  }
   const fixed: NonNullable<Corners['fixed']> = {};
   function end(side: 'left' | 'right') {
     const id = side === 'left' ? wall.startNode : wall.endNode;
@@ -83,6 +95,23 @@ export function masonryCorners(
       return;
     }
     const tee = cross.length === 2 || (cross.length === 1 && !others.includes(cross[0]!));
+    const neighbor = cross[0];
+    if (
+      !tee &&
+      neighbor &&
+      neighbor.masonry?.[neighbor.startNode === id ? 'leftJoin' : 'rightJoin'] === 'butt'
+    ) {
+      if (!mode && !m[side]) {
+        fixed[side] =
+          (neighbor.type === 'exterior' ? neighbor.masonry.depth : neighbor.thicknessMm) -
+          neighbor.thicknessMm / 2;
+        return;
+      }
+      warnings.push(
+        label +
+          ' – sousední stěna končí na tupo. Pro průběžný roh nastavte Automaticky bez přesahu.',
+      );
+    }
     if ((mode || tee) && cross.length) {
       const other = cross[0]!;
       const half = other.thicknessMm / 2;
@@ -110,12 +139,7 @@ export function masonryCorners(
           : other.thicknessMm);
       if (!cross.some((w) => w.masonry))
         warnings.push(label + ' – ověřte tloušťku sousedního zdiva bez izolace. Chybí jeho plán.');
-      if (tee)
-        warnings.push(
-          label +
-            ' – převazba je zobrazena v této stěně. V průběžné stěně je nutné vynechat kapsy a ověřit výšky řad.',
-        );
-      else if (
+      if (
         other.masonry &&
         (other.masonry.height !== m.height ||
           other.masonry.bed !== m.bed ||
@@ -125,7 +149,7 @@ export function masonryCorners(
       return {
         half: depth / 2,
         extension: depth - half,
-        oddThrough: Math.abs(axis.x - origin.x) > Math.abs(axis.y - origin.y),
+        oddThrough: through(axis.x - origin.x, axis.y - origin.y),
       };
     }
     if (!others.length) return;
@@ -176,7 +200,49 @@ export function masonryCorners(
   }
   const left = end('left'),
     right = end('right');
-  return { left, right, fixed, warnings: [...new Set(warnings)] };
+  // Otisky uložených kolmých větví v průběžném zdivu.
+  const branches: NonNullable<Corners['branches']> = [];
+  const a = project.wallNodes[wall.startNode],
+    b = project.wallNodes[wall.endNode];
+  if (a && b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      len = Math.hypot(dx, dy);
+    for (const w of Object.values(project.walls)) {
+      const n = w.masonry;
+      if (!n || w.floorId !== wall.floorId || w.id === wall.id || !len) continue;
+      for (const start of [true, false]) {
+        if ((start ? n.leftJoin : n.rightJoin) !== 'bond') continue;
+        const p = project.wallNodes[start ? w.startNode : w.endNode],
+          q = project.wallNodes[start ? w.endNode : w.startNode];
+        if (!p || !q) continue;
+        const center = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len;
+        const x = q.x - p.x,
+          y = q.y - p.y;
+        if (
+          center <= 0.01 ||
+          center >= len - 0.01 ||
+          Math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) > 0.01 * len ||
+          Math.abs(x * dx + y * dy) > 1e-6 * len * Math.hypot(x, y)
+        )
+          continue;
+        if (n.height !== m.height || n.bed !== m.bed || n.base !== m.base) {
+          warnings.push(
+            'Převazba T-spoje není možná při rozdílných výškách řad. Zkontrolujte napojení.',
+          );
+          continue;
+        }
+        branches.push({
+          center,
+          depth: n.depth,
+          odd: through(x, y),
+          rise: w.heightMm - n.top - n.base,
+          ring: n.ringRow,
+        });
+      }
+    }
+  }
+  return { left, right, fixed, branches, warnings: [...new Set(warnings)] };
 }
 // Po přesunech u rohů a otvorů mohou vedle sebe zůstat dva krátké díly.
 // Zrušenou spáru vyplní nový kus, krajní spáry zůstanou na místě.
@@ -328,7 +394,29 @@ export function masonryPlan(
         );
     });
   }
-  const voids = [...holes, ...lintels];
+  const pockets: Box[] = [];
+  for (const branch of corners.branches ?? []) {
+    for (const [i, c] of courses.entries()) {
+      if (branch.odd !== (i % 2 === 0) || branch.ring === i + 1 || c.y >= branch.rise) continue;
+      const pocket = {
+        x: round(left + branch.center - branch.depth / 2),
+        y: c.y,
+        w: branch.depth,
+        h: Math.min(c.h, branch.rise - c.y),
+      };
+      if (
+        ring?.row === i + 1 ||
+        [...holes, ...lintels, ...pockets].some((v) => overlap(v, pocket)) ||
+        pocket.x < c.l ||
+        pocket.x + pocket.w > width - c.r
+      ) {
+        ringWarnings.push('Kolize převazby T-spoje v řadě ' + (i + 1) + '. Kapsa nebyla odečtena.');
+        continue;
+      }
+      pockets.push(pocket);
+    }
+  }
+  const voids = [...holes, ...lintels, ...pockets];
   const lines = courses.map(({ l, r, y, h }, i) => ({
     from: m.reverse ? r : l,
     to: width - (m.reverse ? l : r),
@@ -542,6 +630,7 @@ export function masonryPlan(
     ring,
     ringWarnings,
     rows,
+    pockets,
     pieces: minimum > 0 ? combineCuts(pieces, m, voids) : pieces,
     cornerRows,
     jambRows: [...jambRows].sort((a, b) => a - b),
