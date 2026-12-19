@@ -130,9 +130,9 @@ export function masonryPlan(
 ) {
   const left = corners.left?.half ?? m.left,
     width = round(axis + left + (corners.right?.half ?? m.right)),
-    // Výška stěny i otvory jsou od čisté podlahy, řady od nosné desky.
+    // Stěna je měřená od desky. Skladba podlahy posouvá otvory, nikoli horní hranu zdiva.
     floorY = round(floorBuildUpMm - m.base),
-    rise = round(height + floorY - m.top);
+    rise = round(height - m.base - m.top);
   if (
     !Number.isFinite(floorBuildUpMm) ||
     floorBuildUpMm < 0 ||

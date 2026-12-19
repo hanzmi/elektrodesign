@@ -509,7 +509,8 @@ function Layout({
           </div>
           <p>
             Nula umožní automatickou vazbu v pravém úhlu. Kladná hodnota na konci nebo začátku
-            prodlouží zdivo za osu. Výšky řad se měří od desky. Parapety se měří od čisté podlahy.
+            prodlouží zdivo za osu. Výška stěny se měří od desky a už zahrnuje skladbu podlahy.
+            Parapety se měří od čisté podlahy.
           </p>
         </section>
         <article>

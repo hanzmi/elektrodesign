@@ -352,9 +352,9 @@ it('složí nosnou zeď přes T-spoj se zpětně kresleným úsekem a otvorem', 
 it('parapet i překlad od čisté podlahy, založení od desky', () => {
   const win = { ...windowHole, sillMm: 900, heightMm: 1500 };
   const cfg = { ...m, base: 50, top: 25, lintelHeight: 150, bearing: 150 };
-  const plan = masonryPlan(2400, 2600, [win], cfg, {}, 230);
+  const plan = masonryPlan(2400, 2850, [win], cfg, {}, 230);
   expect(plan.floorY).toBe(180);
-  expect(plan.rise).toBe(2755);
+  expect(plan.rise).toBe(2775);
   expect(plan.holes[0]!.y + cfg.base).toBe(1130);
   expect(plan.lintels[0]!.y + cfg.base).toBe(2630);
   expect(plan.lintelWarnings).toEqual([]);
@@ -383,5 +383,38 @@ it('na společné desce počítá okna domu a garáže podle místní podlahy', 
   );
   expect(plan.holes.map((h) => h.y)).toEqual([1130, 1020]);
   expect(plan.lintels.map((b) => b.y)).toEqual([2630, 2520]);
-  expect(plan.rise).toBe(2930);
+  expect(plan.rise).toBe(2700);
+  expect(plan.lintelWarnings).toHaveLength(2);
+});
+
+it('garáž 3250 mm končí věncem ve 13. řadě i při rozdílné skladbě domu a garáže', () => {
+  const window = {
+    ...windowHole,
+    offsetMm: 3000,
+    widthMm: 1750,
+    sillMm: 900,
+    heightMm: 1500,
+    floorMm: 200,
+  };
+  const c = { half: 150, oddThrough: true };
+  const cfg = {
+    ...m,
+    length: 500,
+    depth: 300,
+    shift: 250,
+    ringRow: 13,
+    lintelHeight: 250,
+    bearing: 325,
+    minBond: 100,
+  };
+  for (const floor of [0, 200, 250]) {
+    const plan = masonryPlan(5800, 3250, [window], cfg, { left: c, right: c }, floor);
+    expect(plan.rise).toBe(3250);
+    expect(plan.rows).toBe(13);
+    expect(plan.ring).toMatchObject({ row: 13, y: 3000, h: 250 });
+    expect(plan.pieces.every((p) => p.row < 13)).toBe(true);
+    expect(plan.holes[0]?.y).toBe(1100);
+    expect(plan.lintels[0]?.y).toBe(2600);
+  }
+  expect(masonryPlan(5800, 3251, [], cfg, {}, 250).rows).toBe(14);
 });

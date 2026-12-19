@@ -166,9 +166,16 @@ test('parapet je nad čistou podlahou, nezávisle na hloubce kabelu', async ({ p
   await model.getByText('Zavřít').click();
   await useTool(page, 'Stěna');
   await clickMm(page, 500, 0);
+  const height = page.getByTestId('properties').getByLabel('Výška (mm)', { exact: true });
+  await height.fill('3250');
+  await height.press('Enter');
   await page.getByTestId('masonry-open').click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
-  await expect(d.getByTestId('finished-floor')).toHaveAttribute('y1', '2600');
+  await d.getByLabel('Rozměry z katalogu DEK').selectOption({ label: 'Porfix P2-400 PDK 300' });
+  await expect(d.getByTestId('finished-floor')).toHaveAttribute('y1', '3020');
+  await expect(d.getByText('13 řad', { exact: true })).toBeVisible();
+  await d.getByLabel('Řada věnce').selectOption('13');
+  await expect(d.getByLabel('Řada věnce').locator('option').last()).toHaveAttribute('value', '13');
   await d.getByRole('button', { name: /^P1 ·/ }).click();
   await expect(d.getByTestId('sill-level')).toContainText(
     /900 mm od čisté podlahy · 1\s130 mm od desky/,
