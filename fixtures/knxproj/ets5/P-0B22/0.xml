@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<KNX xmlns="http://knx.org/xml/project/20" CreatedBy="ETS5" ToolVersion="5.7.7">
+  <Project Id="P-0B22">
+    <Installations>
+      <Installation Name="">
+        <Topology>
+          <Area Id="P-0B22-0_A-1" Name="Oblast" Address="0">
+            <Line Id="P-0B22-0_L-1" Name="Linie" Address="1">
+              <DeviceInstance Id="P-0B22-0_DI-1" Name="Aktor žaluzií" Address="10" ProductRefId="M-0001_P-1">
+                <ComObjectInstanceRefs>
+                  <ComObjectInstanceRef RefId="O-1_R-1">
+                    <Connectors>
+                      <Send GroupAddressRefId="P-0B22-0_GA-1" />
+                      <Receive GroupAddressRefId="P-0B22-0_GA-2" />
+                    </Connectors>
+                  </ComObjectInstanceRef>
+                </ComObjectInstanceRefs>
+              </DeviceInstance>
+            </Line>
+          </Area>
+        </Topology>
+        <GroupAddresses>
+          <GroupRanges>
+            <GroupRange Id="P-0B22-0_GR-1" RangeStart="0" RangeEnd="2047" Name="Hlavní">
+              <GroupAddress Id="P-0B22-0_GA-1" Address="1" Name="Žaluzie nahoru/dolů" DatapointType="DPT-1" />
+              <GroupAddress Id="P-0B22-0_GA-2" Address="65535" Name="Poslední" />
+            </GroupRange>
+          </GroupRanges>
+        </GroupAddresses>
+      </Installation>
+    </Installations>
+  </Project>
+</KNX>

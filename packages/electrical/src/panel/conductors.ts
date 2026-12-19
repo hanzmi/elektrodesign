@@ -58,11 +58,18 @@ const width = (pd: PanelDevice) => Math.max(1, Math.ceil(defaultModules(pd)));
 
 /**
  * Vstupy a výstupy přístrojů: chránič, hlavní vypínač, elektroměr a ostatní jsou napájené shora
- * a výstup mají dole; jističe, RCBO, zdroje 12/24 V a aktory jsou napájené zespodu (z propojovací lišty pod nimi)
- * a vývod mají nahoře ke svorkám. Proud tak viditelně prochází každým přístrojem.
+ * a výstup mají dole; aktory a zdroje 12/24 V jsou napájené zespodu a vývod mají nahoře.
+ * Jistič a RCBO na hřebenové propojce chrániče jsou napájené zespodu (propojka leží pod řadou)
+ * a vývod mají nahoře; s vlastním přívodem vodičem jsou napájené shora a vývod mají dole.
+ * Proud tak viditelně prochází každým přístrojem.
  */
-export const fedFromBottom = (pd: Pick<PanelDevice, 'kind'>) =>
-  pd.kind === 'breaker' || pd.kind === 'rcbo' || pd.kind === 'knxActuator' || isMainsPsu(pd);
+export const fedFromBottom = (pd: Pick<PanelDevice, 'kind'>, onComb = true) =>
+  pd.kind === 'breaker' || pd.kind === 'rcbo'
+    ? onComb
+    : pd.kind === 'knxActuator' || isMainsPsu(pd);
+
+const isBreakerLike = (pd: Pick<PanelDevice, 'kind'>) =>
+  pd.kind === 'breaker' || pd.kind === 'rcbo';
 
 /** Fáze přívodu přístroje pro kreslení; null = neznámá, kreslí se jeden šedý vodič. */
 export function conductorPhases(
@@ -149,6 +156,11 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
   });
   const bar = (key: string, share: number): ConductorEnd => ({ at: 'bar', key, share });
   const out: PanelConductor[] = [];
+  const onComb = new Set(wiring.links.filter((l) => l.kind === 'busbar').map((l) => l.to));
+  /** Strana přívodu přístroje (true = dole). */
+  const inBottom = (pd: PanelDevice) => fedFromBottom(pd, onComb.has(pd.id));
+  /** Strana vývodu ke svorkám nebo dalším přístrojům; ostatní než jističe vyvádí nahoru. */
+  const outBottom = (pd: PanelDevice) => isBreakerLike(pd) && !inBottom(pd);
 
   for (const l of wiring.links) {
     const to = byId.get(l.to);
@@ -193,14 +205,14 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
         net: `link:${l.from ?? ''}:${ph ?? ''}`,
         gutter: 'left',
         from: from
-          ? dev(from, !fedFromBottom(from), poleShare(wiring, from, ph))
+          ? dev(from, !inBottom(from), poleShare(wiring, from, ph))
           : // jednofázový přívod má jen L, pak vede ze středu fázových svorek
             {
               at: 'terminal',
               key: INCOMING_KEY,
               core: ph && wiring.incoming.conductors.includes(ph) ? ph : null,
             },
-        to: dev(to, fedFromBottom(to), poleShare(wiring, to, ph)),
+        to: dev(to, inBottom(to), poleShare(wiring, to, ph)),
         core: ph ?? '',
         ids: [l.from, l.to],
         link: l,
@@ -239,7 +251,7 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
           gutter: 'right',
           from: dev(
             src,
-            false,
+            outBottom(src),
             j === 0 ? dcShare(wiring, src, 'V+') : channelShare(wiring, src, channels[j - 1]!),
           ),
           to: { at: 'terminal', key, core },
@@ -256,7 +268,7 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
         // aktor má svorky po kanálech, ostatní přístroje po pólech
         from: dev(
           src,
-          false,
+          outBottom(src),
           src.kind === 'knxActuator'
             ? blind.length && src.channelType === 'universal'
               ? // každý směr žaluzie má na univerzálním aktoru vlastní výstup dvojice
@@ -296,7 +308,7 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
       net: 'nFeed',
       gutter: 'left',
       from: bar(nBarKey('main'), 0.1875),
-      to: dev(pd, fedFromBottom(pd), poleShare(wiring, pd, 'N')),
+      to: dev(pd, inBottom(pd), poleShare(wiring, pd, 'N')),
       core: 'N',
       ids: [id],
     });
@@ -312,7 +324,7 @@ export function panelConductors(wiring: PanelWiring, devices: PanelDevice[]): Pa
       gutter: 'left',
       from:
         b === 'device'
-          ? dev(breaker, false, poleShare(wiring, breaker, 'N'))
+          ? dev(breaker, outBottom(breaker), poleShare(wiring, breaker, 'N'))
           : bar(nBarKey(b), b === 'main' ? 0.1875 : 0.25),
       to: dev(pd, true, poleShare(wiring, pd, 'N')),
       core: 'N',

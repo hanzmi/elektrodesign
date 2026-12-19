@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<KNX xmlns="http://knx.org/xml/project/21" CreatedBy="ETS6" ToolVersion="6.2.0">
+  <Project Id="P-0A11">
+    <Installations>
+      <Installation Name="" DefaultLine="P-0A11-0_L-1">
+        <!-- syntetický projekt pro testy importu, žádná reálná data -->
+        <Topology>
+          <Area Id="P-0A11-0_A-1" Name="Dům" Address="1">
+            <Line Id="P-0A11-0_L-1" Name="Přízemí" Address="1" MediumTypeRefId="MT-0">
+              <Segment Id="P-0A11-0_S-1" Number="0" MediumTypeRefId="MT-0">
+                <DeviceInstance Id="P-0A11-0_DI-1" Name="" Address="1" ProductRefId="M-0083_H-1_P-AKS.2D0816" Hardware2ProgramRefId="M-0083_H-1_HP-1">
+                  <ComObjectInstanceRefs>
+                    <ComObjectInstanceRef RefId="O-1_R-1" Links="GA-1" />
+                    <ComObjectInstanceRef RefId="O-2_R-2" Links="GA-2 GA-3" />
+                  </ComObjectInstanceRefs>
+                </DeviceInstance>
+                <DeviceInstance Id="P-0A11-0_DI-2" Name="Tlačítko obývák" Description="u dveří" Address="2" ProductRefId="M-0083_H-9_P-X">
+                  <ComObjectInstanceRefs>
+                    <ComObjectInstanceRef RefId="O-1_R-1" Links="GA-1" />
+                  </ComObjectInstanceRefs>
+                </DeviceInstance>
+                <DeviceInstance Id="P-0A11-0_DI-3" Name="Čidlo koupelna" Address="7" ProductRefId="M-0083_H-9_P-Y" />
+                <DeviceInstance Id="P-0A11-0_DI-4" Name="Nenaprogramovaný" ProductRefId="M-0083_H-9_P-Z" />
+              </Segment>
+            </Line>
+            <Line Id="P-0A11-0_L-2" Name="Garáž" Address="2" MediumTypeRefId="MT-0">
+              <Segment Id="P-0A11-0_S-2" Number="0" MediumTypeRefId="MT-0" />
+            </Line>
+          </Area>
+        </Topology>
+        <Locations>
+          <Space Id="P-0A11-0_BP-1" Type="Building" Name="Dům">
+            <Space Id="P-0A11-0_BP-2" Type="Floor" Name="1NP">
+              <Space Id="P-0A11-0_BP-3" Type="Room" Name="Obývák">
+                <DeviceInstanceRef RefId="P-0A11-0_DI-2" />
+              </Space>
+            </Space>
+          </Space>
+        </Locations>
+        <GroupAddresses>
+          <GroupRanges>
+            <GroupRange Id="P-0A11-0_GR-1" RangeStart="2048" RangeEnd="4095" Name="Spínání">
+              <GroupRange Id="P-0A11-0_GR-2" RangeStart="2304" RangeEnd="2559" Name="1NP">
+                <GroupAddress Id="P-0A11-0_GA-1" Address="2305" Name="Obývák – strop" DatapointType="DPST-1-1" />
+                <GroupAddress Id="P-0A11-0_GA-2" Address="2306" Name="Kuchyň linka" DatapointType="DPST-1-1 DPST-1-2" />
+                <GroupAddress Id="P-0A11-0_GA-3" Address="2310" Name="Zahrada" />
+              </GroupRange>
+            </GroupRange>
+            <GroupRange Id="P-0A11-0_GR-3" RangeStart="6144" RangeEnd="8191" Name="Žaluzie">
+              <GroupAddress Id="P-0A11-0_GA-4" Address="6401" Name="Ložnice žaluzie &quot;okno&quot;" DatapointType="DPST-1-8" />
+            </GroupRange>
+          </GroupRanges>
+        </GroupAddresses>
+      </Installation>
+    </Installations>
+  </Project>
+</KNX>

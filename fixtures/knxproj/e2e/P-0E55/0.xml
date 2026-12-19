@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<KNX xmlns="http://knx.org/xml/project/21" CreatedBy="ETS6" ToolVersion="6.2.0">
+  <Project Id="P-0E55">
+    <Installations>
+      <Installation Name="">
+        <!-- odpovídá místnosti z e2e testu návrhu zapojení (hybrid): 1/0/1 integrátor přejmenoval -->
+        <Topology>
+          <Area Id="P-0E55-0_A-1" Name="Dům" Address="1">
+            <Line Id="P-0E55-0_L-1" Name="Přízemí" Address="1">
+              <Segment Id="P-0E55-0_S-1" Number="0">
+                <DeviceInstance Id="P-0E55-0_DI-1" Name="Spínací aktor" Address="1" ProductRefId="M-0083_P-1">
+                  <ComObjectInstanceRefs>
+                    <ComObjectInstanceRef RefId="O-1_R-1" Links="GA-1" />
+                  </ComObjectInstanceRefs>
+                </DeviceInstance>
+                <DeviceInstance Id="P-0E55-0_DI-2" Name="Meteostanice" Address="20" ProductRefId="M-0083_P-2" />
+              </Segment>
+            </Line>
+          </Area>
+        </Topology>
+        <GroupAddresses>
+          <GroupRanges>
+            <GroupRange Id="P-0E55-0_GR-1" RangeStart="2048" RangeEnd="4095" Name="Spínání">
+              <GroupAddress Id="P-0E55-0_GA-1" Address="2049" Name="Pokoj – strop" DatapointType="DPST-1-1" />
+            </GroupRange>
+            <GroupRange Id="P-0E55-0_GR-2" RangeStart="8192" RangeEnd="10239" Name="Centrální">
+              <GroupAddress Id="P-0E55-0_GA-2" Address="8192" Name="Vše vypnout" DatapointType="DPST-1-1" />
+            </GroupRange>
+          </GroupRanges>
+        </GroupAddresses>
+      </Installation>
+    </Installations>
+  </Project>
+</KNX>

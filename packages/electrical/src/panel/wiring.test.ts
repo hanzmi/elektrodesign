@@ -150,6 +150,41 @@ describe('zapojení v čelním pohledu', () => {
   });
 });
 
+describe('přívod a vývod jističe', () => {
+  it('na propojce chrániče zespodu, s vlastním vodičem shora a vývod dole', () => {
+    const s = setup();
+    s.run(updateEnclosure({ panelId: s.panelId, rows: 2, modulesPerRow: 12 }));
+    const fi = s.pd('rcd', 'FI01', { poles: 4 });
+    const fa1 = s.pd('breaker', 'FA01', { rcdId: fi, phases: ['L1'] });
+    const fa2 = s.pd('breaker', 'FA02', { rcdId: fi, phases: ['L1'] });
+    const fr = s.pd('rcbo', 'FR01', { phases: ['L2'] });
+    const gd = s.pd('dcSupply', 'GD1', { supplyId: fr, dcVoltageV: 24 });
+    s.run(layoutPanel({ panelId: s.panelId }));
+    s.run(movePanelDevice({ id: fa2, row: 1, index: 0 }));
+    const w = panelWiring(s.p, s.panelId, [
+      row('RP/FA01', fa1, { deviceIds: ['a' as Id], feederCables: ['CYKY-J 3×1,5'] }),
+      row('RP/FA02', fa2, { deviceIds: ['b' as Id], feederCables: ['CYKY-J 3×1,5'] }),
+    ]);
+    const all = panelConductors(w, Object.values(s.p.panelDevices));
+    const side = (id: Id, end: 'from' | 'to', use?: string) =>
+      all.flatMap((c) => {
+        const e = c[end];
+        return e.at === 'device' && e.deviceId === id && (!use || c.use === use)
+          ? [e.bottom ? 'dole' : 'nahoře']
+          : [];
+      });
+    // FA01 na propojce: přívod zespodu, vývod nahoru ke svorkám
+    expect(side(fa1, 'from', 'output')).toEqual(['nahoře']);
+    // FA02 vodičem z chrániče: přívod nahoře, vývod dole
+    expect(side(fa2, 'to', 'link')).toEqual(['nahoře']);
+    expect(side(fa2, 'from', 'output')).toEqual(['dole']);
+    // jistič s chráničem: přívod L i N nahoře, do zdroje L i N zdola
+    expect(side(fr, 'to')).toEqual(['nahoře', 'nahoře']);
+    expect(side(fr, 'from')).toEqual(['dole', 'dole']);
+    expect(side(gd, 'to', 'link')).toEqual(['dole']);
+  });
+});
+
 describe('N vývodů aktoru', () => {
   it('jde na N přípojnici chrániče, pod kterým je napájecí jistič', () => {
     const s = setup();

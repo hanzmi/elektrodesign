@@ -1207,6 +1207,7 @@
     },
     "free": "volný",
     "used": "prvků v obvodu: {{count}}",
+    "channelsFree": "volné {{free}}/{{total}}",
     "ledOf": "další barva pásku z kanálu {{name}}",
     "noLedActuator": "V rozvaděči není KNX aktor s kanály LED CV pro tento prvek. Připojte ho za LED zdroj nebo ovladač (Za prvek).",
     "ledBehind": "Pořadí: LED zdroj → ovladač → pásek. Jednobarevný pásek může být přímo za zdrojem, stejné pásky jdou řadit za sebe.",
@@ -1771,7 +1772,40 @@
     "name": "Název",
     "function": "Funkce",
     "manual": "ručně",
-    "fileName": "skupinove-adresy"
+    "fileName": "skupinove-adresy",
+    "ets": {
+      "open": "Načíst z ETS (.knxproj)",
+      "title": "Projekt z {{version}}: {{name}}",
+      "hint": "Porovnání podle adres a názvů. Převezmou se jen zaškrtnuté názvy a adresy skupinových adres; prvky, aktory ani linie se z ETS nezakládají.",
+      "changes": "Změny k převzetí ({{count}})",
+      "noChanges": "Skupinové adresy se shodují s návrhem.",
+      "toAddress": "adresa {{from}} → {{to}}",
+      "toName": "název „{{from}}“ → „{{to}}“",
+      "locked": "Zamčené adresy (nepřevezmou se)",
+      "warnings": "Upozornění",
+      "dpt": "{{address}}: datový typ v ETS {{ets}}, funkci odpovídá {{expected}}.",
+      "warning": {
+        "deviceWithoutAddress": "Zařízení „{{name}}“ nemá v ETS fyzickou adresu – v přehledu chybí."
+      },
+      "onlyEts": "Jen v ETS ({{count}}) – u nás nemají cíl, nezakládají se",
+      "onlyOurs": "V ETS chybí ({{count}})",
+      "devices": "Zařízení podle fyzické adresy",
+      "physical": "Fyzická adresa",
+      "ours": "Návrh",
+      "inEts": "ETS",
+      "missing": "chybí",
+      "linesOnlyEts": "Linie jen v ETS: {{lines}}",
+      "apply": "Převzít vybrané ({{count}})",
+      "close": "Zavřít",
+      "error": {
+        "not-zip": "Soubor není archiv projektu ETS.",
+        "not-knxproj": "Soubor není projekt ETS (.knxproj).",
+        "protected": "Projekt je chráněný heslem. Exportuj ho v ETS bez hesla a načti znovu.",
+        "unsupported-version": "Projekt je ze staré verze ETS4 – načíst jde projekt z ETS5 nebo ETS6.",
+        "invalid-xml": "Data projektu ETS jsou poškozená.",
+        "unknown": "Projekt ETS se nepodařilo načíst."
+      }
+    }
   },
   "route": {
     "laying": "Uložení",

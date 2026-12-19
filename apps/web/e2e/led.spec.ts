@@ -44,7 +44,9 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await clickMm(page, 1000, 1500);
   await openConnect(page);
   await page.getByTestId('connect-mode-panel').click();
-  await page.getByTestId('connect-device').selectOption({ label: 'AK1 · KNX aktor LED CV' });
+  await page
+    .getByTestId('connect-device')
+    .selectOption({ label: 'AK1 · KNX aktor LED CV – volné 4/4' });
   // každá barva má vlastní kanál; dvě na jednom uložit nejdou
   await expect(page.getByTestId('connect-color-1')).toHaveValue('1');
   await expect(page.getByTestId('connect-color-3')).toHaveValue('3');
