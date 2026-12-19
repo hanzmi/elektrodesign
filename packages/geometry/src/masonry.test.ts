@@ -349,3 +349,23 @@ it('složí nosnou zeď přes T-spoj se zpětně kresleným úsekem a otvorem', 
   v.thicknessMm = 200;
   expect(masonryRun(p, w).length).toBe(2150);
 });
+it('parapet i překlad od čisté podlahy, založení od desky', () => {
+  const win = { ...windowHole, sillMm: 900, heightMm: 1500 };
+  const cfg = { ...m, base: 50, top: 25, lintelHeight: 150, bearing: 150 };
+  const plan = masonryPlan(2400, 2600, [win], cfg, {}, 230);
+  expect(plan.floorY).toBe(180);
+  expect(plan.rise).toBe(2755);
+  expect(plan.holes[0]!.y + cfg.base).toBe(1130);
+  expect(plan.lintels[0]!.y + cfg.base).toBe(2630);
+  expect(plan.lintelWarnings).toEqual([]);
+  const door = masonryPlan(
+    2400,
+    2600,
+    [{ ...win, kind: 'door', sillMm: 0, heightMm: 2100 }],
+    cfg,
+    {},
+    230,
+  );
+  expect(door.holes[0]).toMatchObject({ y: 0, h: 2280 });
+  expect(door.lintels[0]!.y).toBe(2280);
+});

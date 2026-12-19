@@ -144,3 +144,33 @@ test('nosná stěna přes T-spoj sdílí jeden plán', async ({ page }) => {
   await open.click();
   await expect(d.getByLabel('Řada věnce')).toHaveValue('9');
 });
+test('parapet je nad čistou podlahou, nezávisle na hloubce kabelu', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4200, 0],
+    ],
+    false,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 2100, 0);
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const model = page.getByRole('dialog', { name: '3D náhled stavby' });
+  await model.getByText(/Skladba podlahy a stropu/).click();
+  await model.getByLabel('Tloušťka skladby (mm)').first().fill('230');
+  await model.getByLabel(/Hloubka osy kabelu/).fill('80');
+  await model.getByText('Uložit skladbu').click();
+  await model.getByText('Zavřít').click();
+  await useTool(page, 'Stěna');
+  await clickMm(page, 500, 0);
+  await page.getByTestId('masonry-open').click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await expect(d.getByTestId('finished-floor')).toHaveAttribute('y1', '2600');
+  await d.getByRole('button', { name: /^P1 ·/ }).click();
+  await expect(d.getByTestId('sill-level')).toContainText(
+    /900 mm od čisté podlahy · 1\s130 mm od desky/,
+  );
+});

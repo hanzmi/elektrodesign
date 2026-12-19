@@ -219,11 +219,12 @@ function Layout({
     else delete lintelSizes[opening.id];
     change({ lintelSizes });
   }
+  const buildup = project.floors[wall.floorId]?.conduitLayers?.floor.thicknessMm ?? 0;
   const corners = masonryCorners(view.context, view.wall, draft);
   let plan: ReturnType<typeof masonryPlan> | undefined;
   let error: string | undefined;
   try {
-    plan = masonryPlan(view.length, wall.heightMm, view.openings, draft, corners);
+    plan = masonryPlan(view.length, wall.heightMm, view.openings, draft, corners, buildup);
   } catch (e) {
     error = (e as Error).message;
   }
@@ -241,7 +242,7 @@ function Layout({
   }
   function download() {
     const data = [
-      'Řada;Odleva v plánu (mm);Od paty stěny (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl',
+      'Řada;Odleva v plánu (mm);Od nosné desky (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl',
       ...pieces.map(
         (p) =>
           [p.row, p.x, p.y + draft.base, p.w, p.h, draft.depth]
@@ -477,6 +478,10 @@ function Layout({
               </select>
             </label>
           )}
+          <p>
+            Čistá podlaha je {mm(buildup)} mm nad deskou. Tloušťku nastavíte ve 3D v části Skladba
+            podlahy a stropu.
+          </p>
           <h3>Rozsah zdiva · mm</h3>
           <div className="brick-inputs">
             {input('left')}
@@ -486,7 +491,7 @@ function Layout({
           </div>
           <p>
             Nula umožní automatickou vazbu v pravém úhlu. Kladná hodnota na konci nebo začátku
-            prodlouží zdivo za osu. Výška otvorů se měří od paty stěny.
+            prodlouží zdivo za osu. Výšky řad se měří od desky. Parapety se měří od čisté podlahy.
           </p>
         </section>
         <article>
@@ -495,6 +500,12 @@ function Layout({
               <div className="brick-summary">
                 <b>
                   Překlad P{beamIndex + 1} · otvor {mm(clearWidth)} × {mm(opening.heightMm)} mm
+                  {opening.kind === 'window' && (
+                    <div data-testid="sill-level">
+                      Parapet {mm(opening.sillMm)} mm od čisté podlahy ·{' '}
+                      {mm(opening.sillMm + buildup)} mm od desky
+                    </div>
+                  )}
                   {opening.kind === 'door' && opening.doorSize && (
                     <>
                       {' '}
@@ -726,7 +737,24 @@ function Layout({
                       </text>
                     </g>
                   )}
+                  {plan.floorY > 0 && plan.floorY < plan.rise && (
+                    <line
+                      data-testid="finished-floor"
+                      x1={0}
+                      x2={plan.width}
+                      y1={plan.rise - plan.floorY}
+                      y2={plan.rise - plan.floorY}
+                      stroke="#07596d"
+                      vectorEffect="non-scaling-stroke"
+                      strokeWidth={2}
+                      strokeDasharray="9 5"
+                      pointerEvents="none"
+                    />
+                  )}
                 </svg>
+                {plan.floorY > 0 && plan.floorY < plan.rise && (
+                  <small>Čárkovaná čára označuje čistou podlahu · +{mm(buildup)} mm od desky</small>
+                )}
               </div>
               {selectedPiece && (
                 <p className="brick-info">
@@ -757,7 +785,7 @@ function Layout({
                     <tr>
                       <th>Řada</th>
                       <th>Odleva</th>
-                      <th>Od paty</th>
+                      <th>Od desky</th>
                       <th>Délka × výška a výřezy (mm)</th>
                     </tr>
                   </thead>

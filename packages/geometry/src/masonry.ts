@@ -126,11 +126,16 @@ export function masonryPlan(
   openings: Hole[],
   m: Masonry,
   corners: Corners = {},
+  floorBuildUpMm = 0,
 ) {
   const left = corners.left?.half ?? m.left,
     width = round(axis + left + (corners.right?.half ?? m.right)),
-    rise = round(height - m.top - m.base);
+    // Výška stěny i otvory jsou od čisté podlahy, řady od nosné desky.
+    floorY = round(floorBuildUpMm - m.base),
+    rise = round(height + floorY - m.top);
   if (
+    !Number.isFinite(floorBuildUpMm) ||
+    floorBuildUpMm < 0 ||
     !Object.values(m).every((v) => typeof v !== 'number' || Number.isFinite(v)) ||
     Math.min(width, rise, m.length, m.height, m.depth) <= 0 ||
     Math.min(m.joint, m.bed, m.top, m.base, m.shift) < 0 ||
@@ -146,13 +151,15 @@ export function masonryPlan(
     throw new Error('Příliš mnoho dílů. Zkontrolujte jednotky a rozměry v mm.');
   const holes = openings.flatMap((o) => {
     const { startMm, endMm } = openingWallSpan(o);
+    // Pod průchozím otvorem nevytvářet práh ze zdiva.
+    const belowFloor = o.sillMm === 0 && o.kind !== 'window' ? floorBuildUpMm : 0;
     const clipped = overlap(
       { x: 0, y: 0, w: width, h: rise },
       {
         x: round(startMm + left),
-        y: round(o.sillMm - m.base),
+        y: round(o.sillMm + floorY - belowFloor),
         w: round(endMm - startMm),
-        h: round(o.heightMm),
+        h: round(o.heightMm + belowFloor),
       },
     );
     return clipped ? [clipped] : [];
@@ -190,7 +197,7 @@ export function masonryPlan(
         throw new Error('Překlad P' + (i + 1) + ' musí být delší než otvor a mít kladnou výšku.');
       const beam = {
         x: round(startMm + left - support),
-        y: round(o.sillMm + o.heightMm - m.base),
+        y: round(o.sillMm + o.heightMm + floorY),
         w: round(length),
         h: custom?.height ?? lintelHeight,
       };
@@ -400,6 +407,7 @@ export function masonryPlan(
   return {
     width,
     rise,
+    floorY,
     holes,
     lintels,
     lintelWarnings,

@@ -603,6 +603,15 @@ export function PropertiesPanel() {
           value={o.sillMm}
           onCommit={(v) => dispatch(updateOpening({ id, sillMm: v }))}
         />
+        {o.kind === 'window' && (
+          <p className="meta">
+            Parapet se měří od čisté podlahy. Od desky{' '}
+            {o.sillMm +
+              (project.floors[project.walls[o.wallId]!.floorId]?.conduitLayers?.floor.thicknessMm ??
+                0)}{' '}
+            mm.
+          </p>
+        )}
         <PortalHeight opening={o} />
         <NumberField
           label={t('opening.offset')}
