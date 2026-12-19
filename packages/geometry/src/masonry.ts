@@ -229,5 +229,66 @@ export function masonryPlan(
   }
   const pieces: BlockPiece[] = [];
   for (const line of lines) lay(line, line.row % 2 ? odd : even, pieces);
-  return { width, rise, holes, rows, pieces, courses, bond: round(distance(odd, even)) };
+
+  const cornerRows: number[] = [];
+  if (corners.left || corners.right) {
+    const groups = courses.map(() => [] as BlockPiece[]);
+    for (const piece of pieces) groups[piece.row - 1]!.push(piece);
+    for (const group of groups) group.sort((a, b) => a.x - b.x);
+    for (const [index, group] of groups.entries()) {
+      const course = courses[index]!;
+      const end = round(width - course.r);
+      function protect(right: boolean) {
+        const edge = right ? group.at(-1) : group[0];
+        if (!edge || (right ? round(edge.x + edge.w) !== end : edge.x !== course.l)) return;
+        if (edge.w === m.length && !edge.notches.length) return;
+        // Přehodit jen obdélníkové díly ve stejném souvislém úseku.
+        // Vnější obrys dvojice i počet dořezů zůstávají stejné.
+        const inner = right ? group.at(-2) : group[1];
+        if (
+          minimum > 0 &&
+          inner &&
+          inner.w === m.length &&
+          !inner.notches.length &&
+          !edge.notches.length &&
+          edge.h === course.h &&
+          inner.h === course.h &&
+          edge.y === course.y &&
+          inner.y === course.y
+        ) {
+          const [a, b] = right ? [inner, edge] : [edge, inner];
+          const touchesOtherCorner = right
+            ? corners.left && inner.x === course.l
+            : corners.right && round(inner.x + inner.w) === end;
+          if (!touchesOtherCorner && round(a.x + a.w + m.joint) === b.x) {
+            const joint = round(a.x + b.w);
+            const clear = (other: BlockPiece) =>
+              other.notches.length
+                ? other.x > joint + m.joint + minimum || other.x + other.w < joint - minimum
+                : Math.abs(round(other.x + other.w - joint)) >= minimum &&
+                  Math.abs(round(other.x - joint - m.joint)) >= minimum;
+            if ((groups[index - 1] ?? []).every(clear) && (groups[index + 1] ?? []).every(clear)) {
+              b.x = round(joint + m.joint);
+              [a.w, b.w] = [b.w, a.w];
+              [a.full, b.full] = [b.full, a.full];
+              return;
+            }
+          }
+        }
+        if (cornerRows.at(-1) !== index + 1) cornerRows.push(index + 1);
+      }
+      if (corners.left) protect(false);
+      if (corners.right) protect(true);
+    }
+  }
+  return {
+    width,
+    rise,
+    holes,
+    rows,
+    pieces,
+    cornerRows,
+    courses,
+    bond: round(distance(odd, even)),
+  };
 }

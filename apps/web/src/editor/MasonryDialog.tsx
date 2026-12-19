@@ -291,7 +291,9 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
             Minimalizovat dořezy
           </label>
           {auto && (
-            <p>Porovná polohy spár u rohů a otvorů. Minimální posun ověřte podle výrobce.</p>
+            <p>
+              Dořezy se pokusí přesunout z rohů dovnitř řady. Minimální posun ověřte podle výrobce.
+            </p>
           )}
           <button onClick={() => change({ minBond: 0, shift: draft.length / 2 })}>
             Poloviční vazba
@@ -330,6 +332,12 @@ function Layout({ wall, close }: { wall: Wall; close: () => void }) {
                   {i + 1}. řada: {mm(c.length)} mm.{' '}
                 </span>
               ))}
+            </p>
+          )}
+          {!!plan?.cornerRows.length && (
+            <p role="alert">
+              Zkontrolujte dořez v rohu. Řady: {plan.cornerRows.join(', ')}. Ověřte vazbu podle
+              detailu výrobce.
             </p>
           )}
           {corners.warnings.map((w) => (

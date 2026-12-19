@@ -157,3 +157,42 @@ it('s otvorem sníží počet upravených dílů z 34 na 22', () => {
   expect(optimized.pieces.filter((p) => !p.full)).toHaveLength(22);
   expect(optimized.pieces.some((p) => p.w === 50)).toBe(false);
 });
+it('ponechá u obou rohů 500 mm a kontroluje spáry i u částečného otvoru', () => {
+  const c = { half: 150, oddThrough: true };
+  const hole = { ...windowHole, offsetMm: 1775, widthMm: 1750, sillMm: 1700, heightMm: 700 };
+  for (const reverse of [false, true]) {
+    const plan = masonryPlan(
+      5800,
+      2600,
+      [hole],
+      { ...m, length: 500, shift: 250, minBond: 100, reverse },
+      { left: c, right: c },
+    );
+    expect(plan.cornerRows).toEqual([]);
+    let previous: number[] = [];
+    for (const [i, course] of plan.courses.entries()) {
+      const row = plan.pieces.filter((p) => p.row === i + 1).sort((a, b) => a.x - b.x);
+      expect(row[0]?.x).toBe(course.l);
+      expect(row[0]?.w).toBe(500);
+      expect(row.at(-1)?.w).toBe(500);
+      expect(row.at(-1)?.x).toBe(6100 - course.r - 500);
+      const joints = row
+        .slice(1)
+        .filter((p, j) => row[j]!.x + row[j]!.w === p.x)
+        .map((p) => p.x);
+      for (const x of joints) expect(previous.every((v) => Math.abs(x - v) >= 100)).toBe(true);
+      previous = joints;
+    }
+  }
+});
+it('upozorní na krátkou řadu, kde by přesun poškodil protější roh', () => {
+  const c = { half: 150, oddThrough: true };
+  const plan = masonryPlan(
+    300,
+    250,
+    [],
+    { ...m, length: 500, shift: 250, minBond: 100 },
+    { left: c, right: c },
+  );
+  expect(plan.cornerRows).toEqual([1]);
+});
