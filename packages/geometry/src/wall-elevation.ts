@@ -1,3 +1,4 @@
+import { avoidLintels } from './lintel-routing';
 import { roomFloors } from './resolve';
 import { conduitZ } from '@ed/core';
 import { moveAssembly, moveDevice, updateDevice, updateAssembly } from './device-commands';
@@ -56,6 +57,8 @@ export function sectionGaps(view: ReturnType<typeof wallElevation>, x: number) {
 }
 
 type Connection = {
+  lintelDetour?: boolean;
+  findings?: readonly string[];
   sleeves?: readonly { start: PathPoint; end: PathPoint; lengthMm: number }[];
   deviceId: Id;
   toDeviceId: Id;
@@ -82,6 +85,7 @@ export function elevationWiring(
   }[] = [];
   const visible = new Map(view.devices.map((d) => [d.id, d]));
   const missingEntry = new Set<Id>();
+  const blocked = new Set<Id>();
   const shownEntry = new Set<Id>();
   const connected = new Set<Id>(),
     missing = new Set<Id>();
@@ -130,10 +134,24 @@ export function elevationWiring(
       const device = visible.get(id);
       if (!device) continue;
       if (c.status === 'noRoute') {
+        if (c.findings?.includes('lintelConflict')) blocked.add(frameFeed(p, id).id);
         missing.add(id);
         continue;
       }
       connected.add(id);
+      if (c.lintelDetour) {
+        const feed = frameFeed(p, id);
+        if (
+          feed.entry &&
+          device.heightMm !== null &&
+          c.points.some(
+            (pt) =>
+              pt.floorId === w.floorId && pt.zMm === conduitZ(p.floors[w.floorId]!, feed.entry!),
+          )
+        )
+          shownEntry.add(feed.id);
+        continue;
+      }
       if (framed) {
         const feed = frameFeed(p, id),
           anchor = visible.get(feed.id);
@@ -196,7 +214,7 @@ export function elevationWiring(
       const x = project(a),
         x2 = project(b);
       if (x === null || x2 === null) continue;
-      const automatic = !framed && c.status !== 'free';
+      const automatic = !c.lintelDetour && !framed && c.status !== 'free';
       const z = automatic && i === 1 ? b.zMm : a.zMm;
       const z2 = automatic && i === c.points.length - 1 ? a.zMm : b.zMm;
       if (x !== x2 || z !== z2) {
@@ -217,16 +235,38 @@ export function elevationWiring(
     const entry = feed.entry;
     if (!entry || d.heightMm === null || shownEntry.has(d.id)) continue;
     if (connected.has(d.id)) missingEntry.add(d.id);
-    lines.push({
-      x: d.x,
-      z: d.heightMm,
-      x2: d.x,
-      z2: conduitZ(p.floors[w.floorId]!, entry),
-      planned: true,
-      depthMm: p.devices[d.id]?.wireDepthMm,
-    });
+    if (blocked.has(d.id)) continue;
+    const along = side === 'right' ? d.x : view.length - d.x;
+    const foot = {
+      floorId: w.floorId,
+      x: start.x + axis.x * along + (normal.x * w.thicknessMm) / 2,
+      y: start.y + axis.y * along + (normal.y * w.thicknessMm) / 2,
+      zMm: d.heightMm,
+    };
+    const path = avoidLintels(
+      p,
+      [foot, { ...foot, zMm: conduitZ(p.floors[w.floorId]!, entry) }],
+      true,
+    );
+    if (!path) {
+      blocked.add(d.id);
+      continue;
+    }
+    const offset = (v: PathPoint) => d.x + dot(sub(v, foot), axis) * (side === 'right' ? 1 : -1);
+    for (const [i, pt] of path.points.entries()) {
+      const next = path.points[i + 1];
+      if (next)
+        lines.push({
+          x: offset(pt),
+          z: pt.zMm,
+          x2: offset(next),
+          z2: next.zMm,
+          planned: true,
+          depthMm: p.devices[d.id]?.wireDepthMm,
+        });
+    }
   }
-  return { lines, missing, connected, missingEntry, sleeves };
+  return { lines, blocked, missing, connected, missingEntry, sleeves };
 }
 
 // Mimo osu válcové krabice je výškou řezu délka tětivy.

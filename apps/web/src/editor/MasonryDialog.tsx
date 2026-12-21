@@ -16,7 +16,8 @@ import {
 import { useProjectStore } from '../store';
 import './masonry.css';
 
-import { useCables } from './routing';
+import { routeAll } from '@ed/electrical';
+import { useRoutingOptions } from './routing';
 import { WallElevation } from './WallElevation';
 import { useTranslation } from 'react-i18next';
 import { products } from './masonryProducts';
@@ -189,48 +190,6 @@ function Layout({
     });
     return { ...run, openings, floors };
   }, [project, wall, levels]);
-  const { list: cables } = useCables();
-  const [faces, setFaces] = useState({ right: true, left: true });
-  // Převést lokální souřadnice obou líců na jednu osu průběžné stěny.
-  const wiring = useMemo(
-    () =>
-      (['right', 'left'] as const).map((side) => {
-        const back = side === 'left';
-        const axisX = (x: number) => (back ? view.length - x : x);
-        const devices = view.parts.flatMap((part) => {
-          const localSide = part.backwards !== back ? 'left' : 'right';
-          return wallElevation(project, part.wall, localSide, levels).devices.map((d) => ({
-            ...d,
-            x: back ? view.length - part.offset - part.length + d.x : part.offset + d.x,
-          }));
-        });
-        const { lines } = elevationWiring(
-          project,
-          view.wall,
-          side,
-          { length: view.length, devices, openings: [] },
-          cables,
-        );
-        const floor = (x: number) =>
-          levels.adjacent(view.wall, axisX(x), side)[0]?.mm ?? levels.base;
-        return {
-          side,
-          color: back ? '#7928ac' : '#c5340a',
-          label: back ? 'Druhá strana' : 'Přední strana',
-          devices: devices.flatMap((d) =>
-            d.heightMm === null ? [] : [{ ...d, x: axisX(d.x), z: floor(d.x) + d.heightMm }],
-          ),
-          lines: lines.map((l) => ({
-            ...l,
-            x: axisX(l.x),
-            x2: axisX(l.x2),
-            z: floor(l.x) + l.z,
-            z2: floor(l.x2) + l.z2,
-          })),
-        };
-      }),
-    [project, view, levels, cables],
-  );
   const initial: Masonry = view.settings ?? {
     name: 'Vlastní tvárnice',
     length: 600,
@@ -252,6 +211,56 @@ function Layout({
     bearing: initial.bearing ?? 250,
     minBond: initial.minBond ?? Math.min(100, initial.length / 2),
   });
+  const opts = useRoutingOptions();
+  const preview = useMemo(() => {
+    const walls = { ...project.walls };
+    for (const { id, masonry } of segmentMasonry(view.parts, draft, view.openings))
+      walls[id] = { ...project.walls[id]!, masonry };
+    return { ...project, walls };
+  }, [project, view, draft]);
+  const cables = useMemo(() => routeAll(preview, opts), [preview, opts]);
+  const [faces, setFaces] = useState({ right: true, left: true });
+  // Převést lokální souřadnice obou líců na jednu osu průběžné stěny.
+  const wiring = useMemo(
+    () =>
+      (['right', 'left'] as const).map((side) => {
+        const back = side === 'left';
+        const axisX = (x: number) => (back ? view.length - x : x);
+        const devices = view.parts.flatMap((part) => {
+          const localSide = part.backwards !== back ? 'left' : 'right';
+          return wallElevation(project, part.wall, localSide, levels).devices.map((d) => ({
+            ...d,
+            x: back ? view.length - part.offset - part.length + d.x : part.offset + d.x,
+          }));
+        });
+        const { lines, blocked } = elevationWiring(
+          preview,
+          view.wall,
+          side,
+          { length: view.length, devices, openings: [] },
+          cables,
+        );
+        const floor = (x: number) =>
+          levels.adjacent(view.wall, axisX(x), side)[0]?.mm ?? levels.base;
+        return {
+          side,
+          blocked,
+          color: back ? '#7928ac' : '#c5340a',
+          label: back ? 'Druhá strana' : 'Přední strana',
+          devices: devices.flatMap((d) =>
+            d.heightMm === null ? [] : [{ ...d, x: axisX(d.x), z: floor(d.x) + d.heightMm }],
+          ),
+          lines: lines.map((l) => ({
+            ...l,
+            x: axisX(l.x),
+            x2: axisX(l.x2),
+            z: floor(l.x) + l.z,
+            z2: floor(l.x2) + l.z2,
+          })),
+        };
+      }),
+    [project, view, levels, cables, preview],
+  );
   const auto = draft.minBond !== 0;
   const [zoom, setZoom] = useState(false);
   const product = products.find(
@@ -847,6 +856,19 @@ function Layout({
                   {zoom ? 'Celá stěna' : 'Zvětšit plán'}
                 </button>
               </div>
+              {wiring.some((w) => w.blocked.size > 0) && (
+                <p role="alert">
+                  Kolize s překladem. Změňte trasu nebo přívod u prvku{' '}
+                  {wiring
+                    .flatMap((w) =>
+                      w.devices
+                        .filter((d) => w.blocked.has(d.id))
+                        .map((d) => d.code + ' (' + mm(d.x + plan.left) + ' mm zleva)'),
+                    )
+                    .join(', ')}
+                  .
+                </p>
+              )}
               <div className="wire-key">
                 {wiring.map(({ side, color, label, devices }) => (
                   <label key={side} style={{ color }}>

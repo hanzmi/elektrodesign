@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { newProject, drawPolyline, pickItem, selectMode, useTool, clickMm } from './helpers';
+import {
+  setOpeningKind,
+  newProject,
+  drawPolyline,
+  pickItem,
+  selectMode,
+  useTool,
+  clickMm,
+} from './helpers';
 test('řez oknem zůstane při otočení na stejném místě', async ({ page }) => {
   await newProject(page);
   await page.getByText('Začít s průvodcem').click();
@@ -209,4 +217,38 @@ test('sdílená výška změní jen vybranou zásuvku a posun přenese přívod'
   await expect(page.getByTestId('device-height')).toHaveValue('450');
   await clickMm(page, 1000, 200);
   await expect(page.getByTestId('device-height')).toHaveCount(0);
+});
+
+test('přívod v kladečském plánu obejde překlad i po změně jeho délky', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'door');
+  await clickMm(page, 1600, 0);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 200);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('ceilingConduit');
+  await useTool(page, 'Stěna');
+  await clickMm(page, 3000, 0);
+  await page.getByTestId('wall-detail-open').click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  const lines = d.getByTestId('brick-planned');
+  await expect(lines).toHaveCount(5);
+  const before = Number(await lines.nth(2).getAttribute('x1'));
+  await d.getByRole('button', { name: /^P1 ·/ }).click();
+  await d.getByLabel('Celková délka (mm)').fill('1800');
+  await d.getByText('Hotovo', { exact: true }).click();
+  await expect(lines).toHaveCount(5);
+  expect(Number(await lines.nth(2).getAttribute('x1'))).toBeLessThan(before);
 });

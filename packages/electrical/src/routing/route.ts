@@ -2,6 +2,7 @@ import { canAutomationModify, conduitZ, effectiveRouteNodes } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
+  avoidLintels,
   distance,
   type Vec2,
   type WallAxis,
@@ -42,6 +43,7 @@ export interface RoutingOptions {
 export type CableStatus = 'route' | 'free' | 'frozen' | 'noRoute';
 
 export type CableFinding =
+  | 'lintelConflict'
   | 'noRoute'
   | 'free'
   /** Stropem / podlahou nevede průchozí trasa, kabel jde v té rovině přímo. */
@@ -74,6 +76,7 @@ export interface RoutedCable {
   lineId: Id | null;
   cableType: string | null;
   status: CableStatus;
+  lintelDetour?: boolean;
   /** Lomená čára kabelu od prvku k cíli (body nesou podlaží a výšku nad podlahou). */
   points: PathPoint[];
   /** Půdorysné body bez automatických svislic pro úpravu zalomení. */
@@ -704,6 +707,28 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
       if (cable.status === 'free') cable.pathMm += extra;
       else cable.stubMm += extra;
       cable.lengthMm += extra;
+    }
+  }
+  if (cable.status !== 'noRoute' && cable.lengthMm !== null) {
+    const checked = avoidLintels(p, cable.points, cable.status !== 'frozen');
+    if (!checked) {
+      return {
+        ...cable,
+        status: 'noRoute',
+        points: [],
+        edgeIds: [],
+        pathMm: 0,
+        stubMm: 0,
+        lengthMm: null,
+        findings: [...cable.findings, 'lintelConflict', 'noRoute'],
+      };
+    }
+    if (checked.extra) {
+      cable.points = checked.points;
+      cable.lintelDetour = true;
+      if (cable.status === 'free') cable.pathMm += checked.extra;
+      else cable.stubMm += checked.extra;
+      cable.lengthMm += checked.extra;
     }
   }
   if (!internal && cable.status !== 'noRoute')

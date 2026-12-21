@@ -31,7 +31,7 @@ export function WallElevation({ wall }: { wall: Wall }) {
   const view = wallElevation(project, wall, side);
   const { list } = useCables();
   const [showSleeves, setShowSleeves] = useState(true);
-  const { lines, missing, connected, missingEntry, sleeves } = elevationWiring(
+  const { lines, blocked, missing, connected, missingEntry, sleeves } = elevationWiring(
     project,
     wall,
     side,
@@ -778,7 +778,9 @@ export function WallElevation({ wall }: { wall: Wall }) {
                       {project.devices[row.id] && (
                         <>
                           <CableEntry device={project.devices[row.id]!} />
-                          {missing.has(row.id) ? (
+                          {blocked.has(row.id) ? (
+                            <small role="alert">Kolize s překladem – změňte přívod.</small>
+                          ) : missing.has(row.id) ? (
                             <small>{t('entry.missing')}</small>
                           ) : missingEntry.has(row.id) ? (
                             <small>{t('entry.preview')}</small>

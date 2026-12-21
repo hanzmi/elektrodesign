@@ -1083,6 +1083,57 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
     expect([q!.x, q!.y]).toEqual([r!.x, r!.y]);
   });
 
+  it('přívod obejde uložení překladu, prodlouží kabel a zachová trasu v pohledu', () => {
+    const s = room(['ceilingConduit']);
+    const wall = Object.values(s.p.walls)[0]!;
+    s.run(updateDevice({ id: s.b, cableEntry: 'ceilingConduit' }));
+    const before = s.cable(s.b);
+    s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 3400, widthMm: 900 }));
+    const cable = s.cable(s.b);
+    expect(cable.lintelDetour).toBe(true);
+    expect(cable.stubMm - before.stubMm).toBe(300);
+    expect(cable.lengthMm!).toBeGreaterThan(before.lengthMm!);
+    expect(cable.points.some((q) => q.x === 4150)).toBe(true);
+    const view = wallElevation(s.p, wall, 'right');
+    for (const list of [[], [cable]]) {
+      const { lines } = elevationWiring(s.p, wall, 'right', view, list);
+      expect(lines.some((l) => l.x === 4150 && l.x2 === 4150)).toBe(true);
+      expect(
+        lines.some(
+          (l) =>
+            l.x === 4000 &&
+            l.x2 === 4000 &&
+            Math.max(l.z, l.z2) > 2200 &&
+            Math.min(l.z, l.z2) < 2000,
+        ),
+      ).toBe(false);
+    }
+  });
+  it('zamčený kabel přes překlad nelze vykázat jako platnou trasu', () => {
+    const s = room(['ceilingConduit']);
+    const c = s.cable(s.b);
+    s.run(
+      setCableLocked({
+        deviceId: s.b,
+        kind: 'power',
+        locked: true,
+        frozen: { points: c.points, edgeIds: c.edgeIds, lengthMm: c.pathMm + c.stubMm },
+      }),
+    );
+    s.run(
+      addOpening({
+        wallId: Object.values(s.p.walls)[0]!.id,
+        kind: 'door',
+        offsetMm: 3400,
+        widthMm: 900,
+      }),
+    );
+    const bad = s.cable(s.b);
+    expect(bad.status).toBe('noRoute');
+    expect(bad.findings).toContain('lintelConflict');
+    expect(bad.lengthMm).toBeNull();
+    expect(bad.points).toEqual([]);
+  });
   it('s trasou ve stropě vede po ní', () => {
     const s = room(['floorConduit', 'ceilingConduit']);
     const c = s.cable(s.light);
