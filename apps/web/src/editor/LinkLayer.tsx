@@ -129,7 +129,7 @@ export function LinkLayer(props: {
     if (!c || c.status === 'noRoute' || c.points.length < 2 || !props.floorId) return null;
     const runs: number[][] = [];
     let cur: number[] = [];
-    for (const pt of c.planPoints ?? c.points) {
+    for (const pt of c.lintelDetour ? c.points : (c.planPoints ?? c.points)) {
       if (pt.floorId === props.floorId) cur.push(pt.x, pt.y);
       else {
         if (cur.length >= 4) runs.push(cur);

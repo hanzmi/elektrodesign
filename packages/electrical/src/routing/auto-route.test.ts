@@ -13,6 +13,7 @@ import {
 } from '@ed/core';
 import {
   addOpening,
+  proposeBlinds,
   addRiser,
   addRoutePath,
   detectFloorRooms,
@@ -1251,3 +1252,38 @@ describe('velikost úlohy', () => {
     expect(ms).toBeLessThan(5000 * Number(process.env['ED_PERF_SCALE'] ?? '1'));
   });
 });
+
+it.each(['floorConduit', 'ceilingConduit'] as const)(
+  'automatický návrh připojí žaluzii pod překladem přes %s',
+  (entry) => {
+    const s = room();
+    s.breaker('F1');
+    s.run(
+      addOpening({
+        wallId: Object.values(s.p.walls)[0]!.id,
+        kind: 'window',
+        offsetMm: 5000,
+        widthMm: 1600,
+        heightMm: 1500,
+        sillMm: 950,
+        blindCode: 'r.01',
+      }),
+    );
+    s.run(proposeBlinds({ floorId: s.floorId, catalogCode: 'GEN-ZAL-MOTOR' }));
+    const id = Object.values(s.p.devices).find((d) => d.placement.kind === 'opening')!.id;
+    s.run(updateDevice({ id, cableEntry: entry }));
+    s.run(
+      connectDevice({
+        deviceId: id,
+        to: { kind: 'panelDevice', panelDeviceId: s.id('F1'), channel: 1 },
+      }),
+    );
+    const plan = s.propose();
+    for (const p of [plan.preview, s.apply(plan)]) {
+      const c = cable(p, id);
+      expect(c.status).toBe('route');
+      expect(c.lengthMm).toBeGreaterThan(4000);
+      expect(circuitRoutes(p, opts).circuits.some((c) => c.missing)).toBe(false);
+    }
+  },
+);

@@ -70,6 +70,14 @@ function hit(o: Obstacle, a: PathPoint, b: PathPoint, opening = false) {
   )
     return false;
   const level = o.level((u.x + v.x) / 2, (u.d + v.d) / 2);
+  if (!opening && Math.max(a.zMm, b.zMm) <= level + o.top) return false;
+  // Hrana ostění a spodní líc překladu jsou přístupné z rámu okna.
+  // Ani úsek končící na této hraně nesmí pokračovat dovnitř betonu.
+  if (
+    opening &&
+    (Math.min(a.zMm, b.zMm) >= level + o.top || Math.max(a.zMm, b.zMm) <= level + o.sill)
+  )
+    return false;
   return clip(
     a.zMm,
     b.zMm,
@@ -82,42 +90,104 @@ export function avoidLintels(p: Project, points: readonly PathPoint[], allowDeto
   cache.set(p, obs);
   const result: PathPoint[] = [];
   let extra = 0;
+  const clear = (path: PathPoint[]) =>
+    path.every((pt, k) => {
+      const next = path[k + 1];
+      return (
+        !next ||
+        (!obs.some((o) => hit(o, pt, next) || hit(o, pt, next, true)) &&
+          !Object.values(p.protectionZones).some(
+            (zone) => zone.floorId === pt.floorId && hitsZone(zone, pt, next, pt.zMm, next.zMm),
+          ))
+      );
+    });
+  // Když je stropní rovina ve výšce překladu, roh přípojky na líci
+  // zdi leží v betonu. Posuneme jej k ostění a vrátíme se až v místnosti.
+  function shiftCorner(path: readonly PathPoint[]) {
+    const [end, corner, next] = path;
+    if (
+      !end ||
+      !corner ||
+      !next ||
+      distance(end, corner) > 0.01 ||
+      corner.zMm !== next.zMm ||
+      end.zMm >= corner.zMm ||
+      corner.floorId !== next.floorId
+    )
+      return path;
+    const beam = obs.find((o) => hit(o, corner, corner));
+    if (!beam) return path;
+    const { x, d } = beam.local(end);
+    const bottom = beam.top + beam.level(x, d);
+    if (end.zMm > bottom) return path;
+    const depth = beam.local(next).d;
+    if (Math.abs(depth) <= beam.half + 0.01 || d * depth <= 0) return path;
+    const turnZ = Math.max(end.zMm, bottom - 50);
+    const turn = { ...end, zMm: turnZ };
+    const normal = { x: -beam.axis.y, y: beam.axis.x };
+    const outward = Math.sign(d) * Math.min(beam.half + 50, Math.abs(depth)) - d;
+    const back = { ...corner, x: corner.x + normal.x * outward, y: corner.y + normal.y * outward };
+    for (const side of [beam.lo - 50, beam.hi + 50].sort(
+      (a, b) => Math.abs(a - x) - Math.abs(b - x),
+    )) {
+      if (side < 0 || side > beam.len) continue;
+      const shift = (pt: PathPoint) => ({
+        ...pt,
+        x: pt.x + beam.axis.x * (side - x),
+        y: pt.y + beam.axis.y * (side - x),
+      });
+      const candidate = [end, turn, shift(turn), shift(corner), shift(back), back, next];
+      if (!clear(candidate)) continue;
+      extra +=
+        2 * Math.abs(side - x) + Math.abs(outward) + distance(back, next) - distance(corner, next);
+      return [...candidate, ...path.slice(3)];
+    }
+    return path;
+  }
+  if (allowDetour && obs.length && points.length >= 3) {
+    points = shiftCorner(points);
+    points = Array.from(shiftCorner([...points].reverse())).reverse();
+  }
   for (const [i, a] of points.entries()) {
     result.push(a);
     const b = points[i + 1];
     if (!b) break;
-    const beam = obs.find((o) => hit(o, a, b));
+    const beam = obs.find(
+      (o) =>
+        hit(o, a, b) ||
+        (distance(a, b) < 0.01 &&
+          hit(o, a, b, true) &&
+          Math.max(a.zMm, b.zMm) === o.top + o.level(o.local(a).x, o.local(a).d)),
+    );
     if (!beam) continue;
     if (!allowDetour || distance(a, b) > 0.01 || a.zMm === b.zMm) return null;
     const { x, d } = beam.local(a),
       bottom = beam.top + beam.level(x, d);
     // Návrhová rezerva pro osu vedení, nejde o normový odstup.
     const margin = 50;
+    const atHead = x >= beam.startMm && x <= beam.endMm && (a.zMm === bottom || b.zMm === bottom);
+    const fromFloor = atHead && Math.min(a.zMm, b.zMm) < bottom;
     const low = Math.max(Math.min(a.zMm, b.zMm), bottom - margin);
     const high = Math.min(Math.max(a.zMm, b.zMm), bottom + beam.height + margin);
     const entry = { ...a, zMm: a.zMm < b.zMm ? low : high },
       exit = { ...a, zMm: a.zMm < b.zMm ? high : low };
-    const sides = [beam.lo - margin, beam.hi + margin]
+    const sides = (
+      fromFloor
+        ? [beam.startMm - margin, beam.endMm + margin]
+        : [beam.lo - margin, beam.hi + margin]
+    )
       .filter((s) => s >= 0 && s <= beam.len)
       .sort((l, r) => Math.abs(l - x) - Math.abs(r - x));
     let found = false;
     for (const s of sides) {
       const delta = s - x;
       const offset = { x: a.x + delta * beam.axis.x, y: a.y + delta * beam.axis.y };
-      const path = [a, entry, { ...entry, ...offset }, { ...exit, ...offset }, exit, b];
-      if (
-        path.some((pt, k) => {
-          const next = path[k + 1];
-          return (
-            next &&
-            (obs.some((o) => hit(o, pt, next) || hit(o, pt, next, true)) ||
-              Object.values(p.protectionZones).some(
-                (zone) => zone.floorId === a.floorId && hitsZone(zone, pt, next, pt.zMm, next.zMm),
-              ))
-          );
-        })
-      )
-        continue;
+      // Přívod k pohonu vede po ostění a podél horního rámu. Z podlahy
+      // odbočí už pod oknem, ze stropu musí minout i uložení překladu.
+      const path = atHead
+        ? [a, { ...a, ...offset }, { ...b, ...offset }, b]
+        : [a, entry, { ...entry, ...offset }, { ...exit, ...offset }, exit, b];
+      if (!clear(path)) continue;
       result.push(...path.slice(1, -1));
       extra += 2 * Math.abs(delta);
       found = true;

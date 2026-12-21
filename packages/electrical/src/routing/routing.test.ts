@@ -1109,6 +1109,30 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
       ).toBe(false);
     }
   });
+  it.each(['floorConduit', 'ceilingConduit'] as const)(
+    'přívod na horní rám okna přes %s zachová trasu i metráž',
+    (laying) => {
+      const s = room([laying]);
+      const wall = Object.values(s.p.walls)[0]!;
+      s.run(updateDevice({ id: s.b, heightMm: 2450, cableEntry: laying }));
+      const before = s.cable(s.b);
+      s.run(
+        addOpening({
+          wallId: wall.id,
+          kind: 'window',
+          offsetMm: 4000,
+          widthMm: 1000,
+          sillMm: 950,
+          heightMm: 1500,
+        }),
+      );
+      const c = s.cable(s.b);
+      expect(c.status).toBe('route');
+      expect(c.lengthMm!).toBeGreaterThan(before.lengthMm!);
+      expect(c.points.some((pt) => pt.x === (laying === 'floorConduit' ? 3450 : 3200))).toBe(true);
+      expect(c.edgeIds).toEqual(before.edgeIds);
+    },
+  );
   it('zamčený kabel přes překlad nelze vykázat jako platnou trasu', () => {
     const s = room(['ceilingConduit']);
     const c = s.cable(s.b);
