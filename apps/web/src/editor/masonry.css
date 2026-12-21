@@ -19,10 +19,7 @@ dialog.masonry::backdrop {
   flex-wrap: wrap;
 }
 .masonry header {
-  position: sticky;
-  top: 0;
   background: white;
-  z-index: 2;
   padding: 16px 22px;
   border-bottom: 1px solid #dfe7ef;
 }
@@ -203,8 +200,13 @@ dialog.wall-detail .wall-switch button[aria-pressed='true'] {
 dialog.wall-detail .wall-switch button[aria-pressed='false']:hover {
   background: #dce9f7;
 }
-dialog.wall-detail header {
-  position: static;
+.wall-actions:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-left: auto;
+  gap: 8px;
 }
 .masonry .wire-key {
   display: flex;

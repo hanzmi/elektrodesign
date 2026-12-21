@@ -132,7 +132,11 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await open.click();
   await d.getByRole('button', { name: /^P1 ·/ }).click();
   await expect(d.getByLabel('Výška P1 (mm)')).toHaveValue('180');
-  await d.getByText('Uložit ke stěně').click();
+  const save = d.getByText('Uložit ke stěně');
+  await d.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  expect(await d.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.click();
 });
 test('dveře 900 × 2200 mají samostatný stavební otvor 1050 × 2300', async ({ page }) => {
   await newProject(page);

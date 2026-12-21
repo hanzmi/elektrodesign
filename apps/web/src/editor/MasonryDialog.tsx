@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
@@ -62,6 +63,7 @@ export function WallDialog({ wall }: { wall: Wall }) {
   const [dirty, setDirty] = useState(false);
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const [planning, setPlanning] = useState(true);
   function switchView(plan: boolean) {
     setPlanning(plan);
@@ -129,11 +131,13 @@ export function WallDialog({ wall }: { wall: Wall }) {
               Řez a kóty
             </button>
           </div>
+          <div className="wall-actions" hidden={!planning} ref={setActions} />
           {!confirmClose && <button onClick={requestClose}>{t('elevation.close')}</button>}
         </div>
         {open && (
           <div hidden={!planning}>
             <Layout
+              actions={actions}
               wall={wall}
               close={() => ref.current?.close()}
               dirty={dirty}
@@ -156,6 +160,7 @@ export function WallDialog({ wall }: { wall: Wall }) {
   );
 }
 function Layout({
+  actions,
   wall,
   close,
   dirty,
@@ -163,6 +168,7 @@ function Layout({
   confirmClose,
   resume,
 }: {
+  actions: HTMLDivElement | null;
   wall: Wall;
   close: () => void;
   dirty: boolean;
@@ -431,31 +437,37 @@ function Layout({
             </div>
           )}
         </div>
-        {dirty && (
-          <strong role="status">
-            {confirmClose ? 'Uložit změny kladečského plánu?' : 'Neuložené změny'}
-          </strong>
-        )}
-        {!confirmClose && (
-          <button onClick={download} disabled={!pieces.length}>
-            Stáhnout CSV
-          </button>
-        )}
-        <button
-          className="save-block"
-          disabled={!plan || !draft.name.trim() || view.wall.locked}
-          onClick={save}
-        >
-          {confirmClose ? 'Uložit a zavřít' : 'Uložit ke stěně'}
-        </button>
-        {confirmClose && (
-          <>
-            <button onClick={resume}>Pokračovat v úpravách</button>
-            <button onClick={close}>Zahodit změny</button>
-          </>
-        )}
-        {saveError && <strong role="alert">{saveError}</strong>}
       </header>
+      {actions &&
+        createPortal(
+          <>
+            {dirty && (
+              <strong role="status">
+                {confirmClose ? 'Uložit změny kladečského plánu?' : 'Neuložené změny'}
+              </strong>
+            )}
+            {!confirmClose && (
+              <button onClick={download} disabled={!pieces.length}>
+                Stáhnout CSV
+              </button>
+            )}
+            <button
+              className="save-block"
+              disabled={!plan || !draft.name.trim() || view.wall.locked}
+              onClick={save}
+            >
+              {confirmClose ? 'Uložit a zavřít' : 'Uložit ke stěně'}
+            </button>
+            {confirmClose && (
+              <>
+                <button onClick={resume}>Pokračovat v úpravách</button>
+                <button onClick={close}>Zahodit změny</button>
+              </>
+            )}
+            {saveError && <strong role="alert">{saveError}</strong>}
+          </>,
+          actions,
+        )}
       <div className="brick-body">
         <section>
           <h3>Napojení stěny</h3>
