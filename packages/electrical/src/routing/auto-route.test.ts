@@ -804,13 +804,15 @@ describe('okenní kontakty', () => {
     return { s, id };
   };
 
-  it.each(['GEN-OKNO-KONTAKT', 'GEN-EZS-MK'])(
-    '%s vykáže EZS CC-02 a respektuje vlastní kabel',
+  it.each(['GEN-OKNO-KONTAKT', 'GEN-EZS-MK', 'GEN-ZVONEK-TL'])(
+    '%s vykáže EIB-YStY a respektuje vlastní kabel',
     (code) => {
       const { s, id } = contact(true, code);
       s.apply(s.propose());
       const report = () => circuitRoutes(s.p, opts).totals.byType;
-      expect(report()).toEqual([{ cableType: 'EZS CC-02 2×2×0,2', lengthMm: expect.any(Number) }]);
+      expect(report()).toEqual([
+        { cableType: 'EIB-YStY 2×2×0,8 Eca (4 kV)', lengthMm: expect.any(Number) },
+      ]);
       expect(report()[0]!.lengthMm).toBeGreaterThan(0);
       s.run(setCableType({ deviceId: id, kind: 'signal', cableType: 'Vlastní' }));
       expect(report()[0]!.cableType).toBe('Vlastní');

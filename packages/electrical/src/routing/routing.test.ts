@@ -233,7 +233,7 @@ describe('automatické vedení kabelů (M4 C4, C5)', () => {
     const s = build();
     expect(power(s, 'S1').cableType).toBe('CYKY-J 3×2,5');
     expect(power(s, 'L1').cableType).toBe('CYKY-J 3×1,5');
-    expect(bus(s, 'B2').cableType).toBe('J-Y(St)Y 2×2×0,8');
+    expect(bus(s, 'B2').cableType).toBe('EIB-YStY 2×2×0,8 Eca (4 kV)');
   });
 
   it('kabel přes stoupačku vede přes obě podlaží; body cesty nesou podlaží', () => {

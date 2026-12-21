@@ -116,7 +116,15 @@ describe('C1: výchozí katalog CZ', () => {
     expect(cable('GEN-ZAS-1')).toBe('CYKY-J 3×2,5');
     expect(cable('GEN-ZAS400-32')).toBe('CYKY-J 5×6');
     expect(cable('GEN-ZAL-MOTOR')).toBe('CYKY-J 4×1,5');
-    expect(cable('GEN-KNX-PIR')).toBe('J-Y(St)Y 2×2×0,8');
+    expect(cable('GEN-SP-1')).toBe('CYKY-J 3×1,5');
+    expect(cable('GEN-KNX-AK-SP')).toBe('CYKY-J 3×1,5');
+    for (const item of DEFAULT_CATALOG_CZ.items) {
+      for (const port of item.ports) {
+        if (port.type === 'knx' || port.type === 'signal')
+          expect(port.cableTypes[0], item.code).toBe('EIB-YStY 2×2×0,8 Eca (4 kV)');
+      }
+    }
+    expect(cable('GEN-KNX-PIR')).toBe('EIB-YStY 2×2×0,8 Eca (4 kV)');
   });
 
   it('rozteč rámečku z řady, jinak 71 mm; vlastní položka nahradí položku trhu', () => {

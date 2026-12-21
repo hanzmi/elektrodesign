@@ -205,11 +205,11 @@ Katalog je datový soubor (JSON, import z CSV/XLSX), ne kód, a dělí se podle 
 | Zásuvka 400 V | 16 A a 32 A, 5pólová | vlastní třífázový obvod | CYKY-J 5×2,5 / 5×6 |
 | Pevný přívod | sporák/deska 400 V, trouba, myčka, bojler, TČ, wallbox | vlastní obvod | podle příkonu |
 | Vypínač (klasika) | řazení 1, 5, 6, 7, tlačítko, stmívač | v obvodu světla | CYKY-J 3×1,5 / 4×1,5 |
-| KNX tlačítko / panel | 1–8 kláves, displej, termostat | KNX sběrnice | J-Y(St)Y 2×2×0,8 |
+| KNX tlačítko / panel | 1–8 kláves, displej, termostat | KNX sběrnice | EIB-YStY 2×2×0,8 Eca (4 kV) |
 | Svítidlo | stropní, nástěnné, LED pásek + zdroj, DALI | světelný obvod nebo KNX aktor | CYKY-J 3×1,5 (DALI 5×1,5) |
 | Žaluzie / roleta | motor 230 V (nahoru, dolů) | žaluziový vypínač nebo KNX aktor | CYKY-J 4×1,5 |
-| Okenní kontakt | magnetický kontakt na okně | binární vstup KNX nebo EZS | sdělovací kabel |
-| Senzor KNX | PIR, přítomnost, teplota, CO2, vlhkost, meteostanice | KNX sběrnice | J-Y(St)Y 2×2×0,8 |
+| Okenní kontakt | magnetický kontakt na okně | binární vstup KNX nebo EZS | EIB-YStY 2×2×0,8 Eca (4 kV) |
+| Senzor KNX | PIR, přítomnost, teplota, CO2, vlhkost, meteostanice | KNX sběrnice | EIB-YStY 2×2×0,8 Eca (4 kV) |
 | Ostatní | zvonek, kouřový hlásič, krabice, odbočná krabice | podle typu | podle typu |
 
 Atributy katalogové položky:
