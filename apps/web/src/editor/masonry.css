@@ -152,3 +152,11 @@ dialog.masonry button:disabled {
     display: block;
   }
 }
+.masonry .aku-info {
+  background: #e6f5f2;
+  color: #155750;
+  border-left: 3px solid #036c64;
+  padding: 10px;
+  margin: 8px 0;
+  font-size: 13px;
+}

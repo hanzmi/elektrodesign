@@ -6,7 +6,25 @@ type Hole = { id?: string; floorMm?: number } & Pick<
   'offsetMm' | 'widthMm' | 'sillMm' | 'heightMm' | 'kind' | 'swing'
 >;
 type Box = { x: number; y: number; w: number; h: number };
-export type BlockPiece = Box & { row: number; notches: Box[]; full: boolean };
+// PORFIX AKU, produktové listy, str. 2. Osy jsou odvozené ze symetrie modulu 250 mm.
+export function akuProfile(m: Pick<Masonry, 'length' | 'height' | 'depth' | 'name'>) {
+  if (m.length !== 248 || m.height !== 249) return;
+  const d = m.depth;
+  const p20 =
+    [100, 125, 150, 175, 199, 248, 299].includes(d) &&
+    m.name === `PORFIX AKU P20/1,8 ${d >= 199 ? 'PDK' : 'PD'} ${d}`;
+  const p15 =
+    [150, 175, 199].includes(d) &&
+    m.name === `PORFIX AKU P15/1,4 ${d === 150 ? 'PD' : 'PDK'}-L ${d}`;
+  if (p20 || p15) return { diameter: d === 100 ? 33 : 40, paired: d < 248 };
+}
+export type BlockPiece = Box & {
+  channels?: number[];
+  cutLeft?: number;
+  row: number;
+  notches: Box[];
+  full: boolean;
+};
 const round = (n: number) => Math.round(n * 100) / 100;
 function overlap(a: Box, b: Box) {
   const x = Math.max(a.x, b.x),
@@ -425,6 +443,8 @@ export function masonryPlan(
     row: i + 1,
     active: voids.filter((o) => o.y < y + h && o.y + o.h > y),
   }));
+  const profile = akuProfile(m);
+  const aligned = profile?.paired && pitch === 250 && ((m.minBond ?? 0) > 0 || m.shift === 125);
   function lay(line: (typeof lines)[number], offset: number, pieces: BlockPiece[]) {
     if (line.row === ring?.row) return;
     const { from, to, y, h, active, row } = line;
@@ -440,12 +460,27 @@ export function masonryPlan(
           const cut = overlap(p, o);
           return cut ? [cut] : [];
         });
-        pieces.push({
+        const sourceX = m.reverse ? width - start - m.length : start;
+        const piece: BlockPiece = {
           ...p,
           row,
           notches,
           full: p.w === m.length && p.h === m.height && !notches.length,
-        });
+        };
+        if (aligned && profile) {
+          piece.cutLeft = round(p.x - sourceX);
+          piece.channels = [61.5, 186.5]
+            .map((dx) => round(sourceX + dx))
+            .filter((x) => {
+              const radius = profile.diameter / 2;
+              return (
+                x - radius >= p.x &&
+                x + radius <= round(p.x + p.w) &&
+                !notches.some((n) => x + radius > n.x && x - radius < n.x + n.w)
+              );
+            });
+        }
+        pieces.push(piece);
       }
     }
   }
@@ -524,7 +559,8 @@ export function masonryPlan(
         if (gap + 1e-8 < minimum) continue;
         const cuts = a.cuts + b.cuts,
           shortest = Math.min(a.shortest, b.shortest);
-        const conflicts = a.conflicts + b.conflicts;
+        if (aligned && Math.abs(gap - 125) > 1e-8) continue;
+        const conflicts = aligned ? 0 : a.conflicts + b.conflicts;
         if (conflicts > fewestConflicts) continue;
         if (
           conflicts < fewestConflicts ||
@@ -566,6 +602,7 @@ export function masonryPlan(
         // Vnější obrys dvojice i počet dořezů zůstávají stejné.
         const inner = group[pos + (right ? -1 : 1)];
         if (
+          !aligned &&
           minimum > 0 &&
           inner &&
           inner.w === m.length &&
@@ -622,7 +659,7 @@ export function masonryPlan(
     for (const job of jobs.sort((a, b) => a.width - b.width)) job.run();
     // Na tupo nelze dát celou tvárnici do všech řad bez průběžné spáry.
     // Rozložíme krátký krajní díl se sousedem při zachování vnějších hran dvojice.
-    if (m.balanceEnds && minimum > 0 && (buttLeft || buttRight)) {
+    if (!aligned && m.balanceEnds && minimum > 0 && (buttLeft || buttRight)) {
       for (const [index, group] of groups.entries()) {
         const course = courses[index]!;
         function balance(a?: BlockPiece, b?: BlockPiece) {
@@ -688,7 +725,8 @@ export function masonryPlan(
     ringWarnings,
     rows,
     pockets,
-    pieces: minimum > 0 ? combineCuts(pieces, m, voids) : pieces,
+    aligned,
+    pieces: !aligned && minimum > 0 ? combineCuts(pieces, m, voids) : pieces,
     cornerRows,
     jambRows: [...jambRows].sort((a, b) => a - b),
     courses,

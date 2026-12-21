@@ -4,6 +4,7 @@ import {
   openingWallSpan,
   masonryCorners,
   masonryPlan,
+  akuProfile,
   updateWall,
   masonryRun,
   roomFloors,
@@ -237,6 +238,9 @@ function Layout({
     else delete lintelSizes[opening.id];
     change({ lintelSizes });
   }
+  const profile = akuProfile(draft);
+  const previousJoint = useRef(akuProfile(initial)?.paired ? 0 : initial.joint);
+  const [showChannels, show] = useState(true);
   const buildup = levels.base;
   const corners = masonryCorners(view.context, view.wall, draft);
   let plan: ReturnType<typeof masonryPlan> | undefined;
@@ -260,14 +264,23 @@ function Layout({
   }
   function download() {
     const data = [
-      'Řada;Odleva v plánu (mm);Od nosné desky (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl',
+      'Řada;Odleva v plánu (mm);Od nosné desky (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl' +
+        (plan?.aligned
+          ? ';Odříznout zleva (mm);Odříznout zprava (mm);Osy odleva v plánu (mm)'
+          : ''),
       ...pieces.map(
         (p) =>
           [p.row, p.x, p.y + draft.base, p.w, p.h, draft.depth]
             .map((n) => n.toFixed(2).replace('.', ','))
             .join(';') +
           ';' +
-          (p.full ? 'Celý' : description(p)),
+          (p.full ? 'Celý' : description(p)) +
+          (p.channels
+            ? ';' +
+              [p.cutLeft ?? 0, draft.length - p.w - (p.cutLeft ?? 0)].map(mm).join(';') +
+              ';' +
+              p.channels.map(mm).join(' / ')
+            : ''),
       ),
       ...(plan?.ring
         ? [
@@ -298,6 +311,7 @@ function Layout({
           .replaceAll('.', ','),
       ),
     ];
+    if (plan?.aligned) for (let i = pieces.length + 1; i < data.length; i++) data[i] += ';;;';
     const url = URL.createObjectURL(
       new Blob(['\ufeff' + data.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
     );
@@ -385,7 +399,20 @@ function Layout({
             value=""
             onChange={(e) => {
               const { name, length, height, depth } = products[Number(e.target.value)]!;
-              change({ name, length, height, depth, shift: length / 2 });
+              if (!profile?.paired) previousJoint.current = draft.joint;
+              const paired = akuProfile({ name, length, height, depth })?.paired;
+              change({
+                name,
+                length,
+                height,
+                depth,
+                shift: paired ? 125 : length / 2,
+                joint: paired
+                  ? 2
+                  : profile?.paired && draft.joint === 2
+                    ? previousJoint.current
+                    : draft.joint,
+              });
             }}
           >
             <option disabled value="">
@@ -409,9 +436,36 @@ function Layout({
               <a href={product.url} target="_blank" rel="noreferrer">
                 Karta výrobku {product.name.startsWith('PORFIX AKU') ? 'PORFIX' : 'DEK'} ↗
               </a>{' '}
-              · Spáry a založení nastavte zvlášť. Hodnoty zůstaly zachované.
+              ·{' '}
+              {profile?.paired
+                ? 'Zkontrolujte ložnou spáru a založení.'
+                : 'Spáry a založení nastavte zvlášť.'}
             </p>
           )}
+          {profile &&
+            (!profile.paired ? (
+              <p>Jeden středový otvor. Při poloviční vazbě na sebe otvory nenavazují.</p>
+            ) : plan?.aligned ? (
+              <div className="aku-info">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showChannels}
+                    onChange={(e) => show(e.target.checked)}
+                  />{' '}
+                  Zobrazit elektrokanálky
+                </label>
+                Ø {profile.diameter} mm · rozteč a posun řad 125 mm. Modul 250 mm počítá s rozdílem
+                2 mm ve svislé spáře. Osy jsou orientační, průchodnost ověřte při zdění.
+              </div>
+            ) : (
+              <div className="aku-info">
+                Kanálky nejsou zarovnané.{' '}
+                <button onClick={() => change({ joint: 2, shift: 125 })}>
+                  Nastavit modul 250 mm a posun 125 mm
+                </button>
+              </div>
+            ))}
           {!!options.length && (
             <select
               aria-label="Převzít tvárnici"
@@ -473,29 +527,33 @@ function Layout({
             />{' '}
             Minimalizovat dořezy
           </label>
-          {auto && (
+          {auto && !plan?.aligned && (
             <p>
               Dořezy se pokusí přesunout od rohů a ostění o jednu spáru dovnitř řady. Minimální
               posun ověřte podle výrobce.
             </p>
           )}
-          {auto && ((corners.fixed.left ?? 0) < 0 || (corners.fixed.right ?? 0) < 0) && (
-            <>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={draft.balanceEnds ?? false}
-                  onChange={(e) => change({ balanceEnds: e.target.checked })}
-                />{' '}
-                Vyrovnat krátké dořezy na tupo
-              </label>
-              <p>
-                Díl kratší než čtvrtina tvárnice se podle možností rozdělí se sousedním kusem. Může
-                přibýt řezů.
-              </p>
-            </>
-          )}
-          <button onClick={() => change({ minBond: 0, shift: draft.length / 2 })}>
+          {auto &&
+            !plan?.aligned &&
+            ((corners.fixed.left ?? 0) < 0 || (corners.fixed.right ?? 0) < 0) && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.balanceEnds ?? false}
+                    onChange={(e) => change({ balanceEnds: e.target.checked })}
+                  />{' '}
+                  Vyrovnat krátké dořezy na tupo
+                </label>
+                <p>
+                  Díl kratší než čtvrtina tvárnice se podle možností rozdělí se sousedním kusem.
+                  Může přibýt řezů.
+                </p>
+              </>
+            )}
+          <button
+            onClick={() => change({ minBond: 0, shift: profile?.paired ? 125 : draft.length / 2 })}
+          >
             Poloviční vazba
           </button>
           <label>
@@ -760,6 +818,21 @@ function Layout({
                           stroke="#fff"
                           fill={p === selectedPiece ? '#087665' : p.full ? '#b8d7ef' : '#ffc374'}
                         />
+                        {showChannels &&
+                          p.channels?.map((x) => (
+                            <line
+                              key={x}
+                              data-testid="aku-axis"
+                              x1={x}
+                              x2={x}
+                              y1={plan.rise - p.y - p.h}
+                              y2={plan.rise - p.y}
+                              stroke={p === selectedPiece ? 'white' : '#036c64'}
+                              strokeWidth={1.4}
+                              vectorEffect="non-scaling-stroke"
+                              pointerEvents="none"
+                            />
+                          ))}
                         {!p.full && !p.notches.length && fs > draft.length / 18 && (
                           <text
                             x={p.x + p.w / 2}
@@ -851,6 +924,16 @@ function Layout({
                 <p className="brick-info">
                   Řada {selectedPiece.row} · odleva {mm(selectedPiece.x)} mm ·{' '}
                   {description(selectedPiece)} mm
+                  {selectedPiece.channels && (
+                    <>
+                      {' '}
+                      · Osy odleva v plánu:{' '}
+                      {selectedPiece.channels.map(mm).join(' / ') || 'žádná celá'}{' '}
+                      {selectedPiece.channels.length ? 'mm' : ''} · Odříznout zleva{' '}
+                      {mm(selectedPiece.cutLeft ?? 0)} mm, zprava{' '}
+                      {mm(draft.length - selectedPiece.w - (selectedPiece.cutLeft ?? 0))} mm
+                    </>
+                  )}
                 </p>
               )}
               <label>

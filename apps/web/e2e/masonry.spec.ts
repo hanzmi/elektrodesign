@@ -45,6 +45,20 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
     await expect(d.getByLabel('Tloušťka', { exact: true })).toHaveValue(depth);
     await expect(d.getByRole('link', { name: /Karta výrobku PORFIX/ })).toBeVisible();
   }
+  await catalog.selectOption({ label: 'PORFIX AKU P20/1,8 PD 125' });
+  await expect(d.getByLabel('Svislá spára')).toHaveValue('2');
+  await expect(d.getByTestId('aku-axis').first()).toHaveAttribute('stroke', '#036c64');
+  const fileAKU = page.waitForEvent('download');
+  await d.getByText('Stáhnout CSV').click();
+  expect(await readFile(await (await fileAKU).path(), 'utf8')).toContain('Osy odleva v plánu');
+  await d.getByLabel('Zobrazit elektrokanálky').uncheck();
+  await expect(d.getByTestId('aku-axis')).toHaveCount(0);
+  await d.getByLabel('Zobrazit elektrokanálky').check();
+  await d.getByLabel('Svislá spára').fill('0');
+  await d.getByRole('button', { name: /Nastavit modul/ }).click();
+  await expect(d.getByTestId('aku-axis').first()).toHaveAttribute('stroke', '#036c64');
+  await catalog.selectOption({ label: 'PORFIX AKU P20/1,8 PDK 248' });
+  await expect(d.getByTestId('aku-axis')).toHaveCount(0);
   await catalog.selectOption({ label: 'Porfix P2-440 PDK 300' });
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('500');
   await catalog.selectOption({ label: 'Porotherm 24 Profi P10' });
