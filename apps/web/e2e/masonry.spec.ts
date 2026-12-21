@@ -74,7 +74,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await expect(d.locator('tbody tr').first()).toBeVisible();
   if (process.env['ED_SHOT']) await page.screenshot({ path: process.env['ED_SHOT'] });
   await d.getByLabel('Zakládací spára (mm)').fill('20');
-  await d.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  await page.getByTestId('section-open').click();
   await expect(page.getByRole('dialog', { name: 'Pohled na stěnu' })).toBeVisible();
   await open.click();
   await expect(d.getByLabel('Zakládací spára (mm)')).toHaveValue('20');
@@ -88,7 +88,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   const file = page.waitForEvent('download');
   await d.getByText('Stáhnout CSV').click();
   expect((await file).suggestedFilename()).toBe('kladecsky-plan.csv');
-  await d.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  await page.getByTestId('section-open').click();
   await page.keyboard.press('Escape');
   await d.getByText('Pokračovat v úpravách').click();
   await d.getByText('Zavřít', { exact: true }).click();

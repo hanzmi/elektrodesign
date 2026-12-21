@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
   openingWallSpan,
+  wallElevation,
+  elevationWiring,
   masonryCorners,
   masonryPlan,
   akuProfile,
@@ -14,6 +16,7 @@ import {
 import { useProjectStore } from '../store';
 import './masonry.css';
 
+import { useCables } from './routing';
 import { WallElevation } from './WallElevation';
 import { useTranslation } from 'react-i18next';
 import { products } from './masonryProducts';
@@ -58,10 +61,9 @@ export function WallDialog({ wall }: { wall: Wall }) {
   const [dirty, setDirty] = useState(false);
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
-  const [mode, setMode] = useState<'view' | 'plan' | 'viewWithPlan'>('view');
-  const planning = mode === 'plan';
+  const [planning, setPlanning] = useState(true);
   function switchView(plan: boolean) {
-    setMode(plan ? 'plan' : 'viewWithPlan');
+    setPlanning(plan);
     ref.current?.scrollTo(0, 0);
   }
   function requestClose() {
@@ -88,7 +90,7 @@ export function WallDialog({ wall }: { wall: Wall }) {
           ref.current?.showModal();
         }}
       >
-        {t('elevation.title')} a kladečský plán
+        Zdivo a elektroinstalace
       </button>
       <dialog
         ref={ref}
@@ -102,7 +104,7 @@ export function WallDialog({ wall }: { wall: Wall }) {
         }}
         onClose={() => {
           setOpen(false);
-          setMode('view');
+          setPlanning(true);
           setDirty(false);
           askClose(false);
         }}
@@ -111,23 +113,24 @@ export function WallDialog({ wall }: { wall: Wall }) {
           <div role="group" aria-label="Zobrazení stěny">
             <button
               disabled={confirmClose}
-              aria-pressed={!planning}
-              onClick={() => switchView(false)}
-            >
-              {t('elevation.title')}
-            </button>
-            <button
-              disabled={confirmClose}
               data-testid="masonry-open"
               aria-pressed={planning}
               onClick={() => switchView(true)}
             >
-              Kladečský plán{dirty ? ' •' : ''}
+              Kladečský plán s elektroinstalací{dirty ? ' •' : ''}
+            </button>
+            <button
+              data-testid="section-open"
+              disabled={confirmClose}
+              aria-pressed={!planning}
+              onClick={() => switchView(false)}
+            >
+              Řez a kóty
             </button>
           </div>
           {!confirmClose && <button onClick={requestClose}>{t('elevation.close')}</button>}
         </div>
-        {open && mode !== 'view' && (
+        {open && (
           <div hidden={!planning}>
             <Layout
               wall={wall}
@@ -186,6 +189,48 @@ function Layout({
     });
     return { ...run, openings, floors };
   }, [project, wall, levels]);
+  const { list: cables } = useCables();
+  const [faces, setFaces] = useState({ right: true, left: true });
+  // Převést lokální souřadnice obou líců na jednu osu průběžné stěny.
+  const wiring = useMemo(
+    () =>
+      (['right', 'left'] as const).map((side) => {
+        const back = side === 'left';
+        const axisX = (x: number) => (back ? view.length - x : x);
+        const devices = view.parts.flatMap((part) => {
+          const localSide = part.backwards !== back ? 'left' : 'right';
+          return wallElevation(project, part.wall, localSide, levels).devices.map((d) => ({
+            ...d,
+            x: back ? view.length - part.offset - part.length + d.x : part.offset + d.x,
+          }));
+        });
+        const { lines } = elevationWiring(
+          project,
+          view.wall,
+          side,
+          { length: view.length, devices, openings: [] },
+          cables,
+        );
+        const floor = (x: number) =>
+          levels.adjacent(view.wall, axisX(x), side)[0]?.mm ?? levels.base;
+        return {
+          side,
+          color: back ? '#7928ac' : '#c5340a',
+          label: back ? 'Druhá strana' : 'Přední strana',
+          devices: devices.flatMap((d) =>
+            d.heightMm === null ? [] : [{ ...d, x: axisX(d.x), z: floor(d.x) + d.heightMm }],
+          ),
+          lines: lines.map((l) => ({
+            ...l,
+            x: axisX(l.x),
+            x2: axisX(l.x2),
+            z: floor(l.x) + l.z,
+            z2: floor(l.x2) + l.z2,
+          })),
+        };
+      }),
+    [project, view, levels, cables],
+  );
   const initial: Masonry = view.settings ?? {
     name: 'Vlastní tvárnice',
     length: 600,
@@ -802,6 +847,19 @@ function Layout({
                   {zoom ? 'Celá stěna' : 'Zvětšit plán'}
                 </button>
               </div>
+              <div className="wire-key">
+                {wiring.map(({ side, color, label, devices }) => (
+                  <label key={side} style={{ color }}>
+                    <input
+                      type="checkbox"
+                      checked={faces[side]}
+                      onChange={(e) => setFaces({ ...faces, [side]: e.target.checked })}
+                    />
+                    {label} · {devices.length} prvků
+                  </label>
+                ))}
+                <span>Plná čára – kabel · čárkovaná – plánovaný přívod</span>
+              </div>
               <div className="brick-scroll">
                 <svg
                   aria-label="Rozložení tvárnic"
@@ -973,6 +1031,61 @@ function Layout({
                       />
                     ) : null;
                   })}
+                  <svg
+                    width={plan.width}
+                    height={plan.rise}
+                    overflow="hidden"
+                    data-testid="masonry-wiring"
+                  >
+                    {wiring.map(
+                      ({ side, color, lines }) =>
+                        faces[side] && (
+                          <g key={side} pointerEvents="none" strokeLinecap="round">
+                            {lines.map((l, i) => (
+                              <g key={i} strokeDasharray={l.planned ? '6 4' : undefined}>
+                                {['white', color].map((stroke, k) => (
+                                  <line
+                                    key={stroke}
+                                    data-testid={
+                                      k ? (l.planned ? 'brick-planned' : 'brick-cable') : undefined
+                                    }
+                                    x1={plan.left + l.x}
+                                    x2={plan.left + l.x2}
+                                    y1={plan.rise + draft.base - l.z}
+                                    y2={plan.rise + draft.base - l.z2}
+                                    vectorEffect="non-scaling-stroke"
+                                    stroke={stroke}
+                                    strokeWidth={k ? 2.6 : 4.6}
+                                  />
+                                ))}
+                              </g>
+                            ))}
+                          </g>
+                        ),
+                    )}
+                    {wiring.map(
+                      ({ side, color, devices, label }) =>
+                        faces[side] && (
+                          <g key={side} fill={color} stroke="white" strokeWidth={1.5}>
+                            {devices.map((d) => (
+                              <circle
+                                key={d.id}
+                                data-testid="brick-device"
+                                vectorEffect="non-scaling-stroke"
+                                cx={plan.left + d.x}
+                                cy={plan.rise + draft.base - d.z}
+                                r={d.diameter / 2}
+                              >
+                                <title>
+                                  {d.code} · {label} · zleva {mm(plan.left + d.x)} mm · nad podlahou{' '}
+                                  {mm(d.heightMm!)} mm
+                                </title>
+                              </circle>
+                            ))}
+                          </g>
+                        ),
+                    )}
+                  </svg>
                 </svg>
                 <small>
                   Čárkovaně · čistá podlaha nad deskou{' '}
