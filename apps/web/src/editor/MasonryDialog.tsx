@@ -14,6 +14,8 @@ import {
 import { useProjectStore } from '../store';
 import './masonry.css';
 
+import { WallElevation } from './WallElevation';
+import { useTranslation } from 'react-i18next';
 import { products } from './masonryProducts';
 const mm = (v: number) => v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const size = (p: { w: number; h: number }) => mm(p.w) + ' × ' + mm(p.h);
@@ -50,14 +52,23 @@ function description(p: BlockPiece) {
       .join('')
   );
 }
-export function MasonryDialog({ wall }: { wall: Wall }) {
+export function WallDialog({ wall }: { wall: Wall }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [confirmClose, askClose] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [open, setOpen] = useState(false);
+  const { t } = useTranslation();
+  const [mode, setMode] = useState<'view' | 'plan' | 'viewWithPlan'>('view');
+  const planning = mode === 'plan';
+  function switchView(plan: boolean) {
+    setMode(plan ? 'plan' : 'viewWithPlan');
+    ref.current?.scrollTo(0, 0);
+  }
   function requestClose() {
-    if (dirty) askClose(true);
-    else ref.current?.close();
+    if (dirty) {
+      switchView(true);
+      askClose(true);
+    } else ref.current?.close();
   }
   useEffect(() => {
     if (!dirty) return;
@@ -71,18 +82,18 @@ export function MasonryDialog({ wall }: { wall: Wall }) {
   return (
     <>
       <button
-        data-testid="masonry-open"
+        data-testid="wall-detail-open"
         onClick={() => {
           setOpen(true);
           ref.current?.showModal();
         }}
       >
-        Kladečský plán
+        {t('elevation.title')} a kladečský plán
       </button>
       <dialog
         ref={ref}
-        className="masonry"
-        aria-label="Kladečský plán"
+        className={planning ? 'masonry wall-detail' : 'elevation wall-detail'}
+        aria-label={planning ? 'Kladečský plán' : t('elevation.title')}
         onKeyDown={(e) => e.stopPropagation()}
         onCancel={(e) => {
           e.preventDefault();
@@ -91,23 +102,50 @@ export function MasonryDialog({ wall }: { wall: Wall }) {
         }}
         onClose={() => {
           setOpen(false);
+          setMode('view');
           setDirty(false);
           askClose(false);
         }}
       >
+        <div className="wall-switch">
+          <div role="group" aria-label="Zobrazení stěny">
+            <button
+              disabled={confirmClose}
+              aria-pressed={!planning}
+              onClick={() => switchView(false)}
+            >
+              {t('elevation.title')}
+            </button>
+            <button
+              disabled={confirmClose}
+              data-testid="masonry-open"
+              aria-pressed={planning}
+              onClick={() => switchView(true)}
+            >
+              Kladečský plán{dirty ? ' •' : ''}
+            </button>
+          </div>
+          {!confirmClose && <button onClick={requestClose}>{t('elevation.close')}</button>}
+        </div>
+        {open && mode !== 'view' && (
+          <div hidden={!planning}>
+            <Layout
+              wall={wall}
+              close={() => ref.current?.close()}
+              dirty={dirty}
+              markDirty={() => {
+                setDirty(true);
+                askClose(false);
+              }}
+              confirmClose={confirmClose}
+              resume={() => askClose(false)}
+            />
+          </div>
+        )}
         {open && (
-          <Layout
-            wall={wall}
-            close={() => ref.current?.close()}
-            requestClose={requestClose}
-            dirty={dirty}
-            markDirty={() => {
-              setDirty(true);
-              askClose(false);
-            }}
-            confirmClose={confirmClose}
-            resume={() => askClose(false)}
-          />
+          <div className="wall-drawing" hidden={planning}>
+            <WallElevation wall={wall} />
+          </div>
         )}
       </dialog>
     </>
@@ -116,7 +154,6 @@ export function MasonryDialog({ wall }: { wall: Wall }) {
 function Layout({
   wall,
   close,
-  requestClose,
   dirty,
   markDirty,
   confirmClose,
@@ -124,7 +161,6 @@ function Layout({
 }: {
   wall: Wall;
   close: () => void;
-  requestClose: () => void;
   dirty: boolean;
   markDirty: () => void;
   confirmClose: boolean;
@@ -332,8 +368,8 @@ function Layout({
     <>
       <header>
         <div>
-          <h2>Kladečský plán</h2>Stěna v ose {mm(view.length)} × {mm(wall.heightMm)} mm · tloušťka{' '}
-          {mm(wall.thicknessMm)} mm
+          Stěna v ose {mm(view.length)} × {mm(wall.heightMm)} mm · tloušťka {mm(wall.thicknessMm)}{' '}
+          mm
           {view.parts.length > 1 && (
             <div data-testid="masonry-run">
               Průběžná stěna · počet úseků {view.parts.length}. Uložením sjednotíte nastavení všech
@@ -358,13 +394,11 @@ function Layout({
         >
           {confirmClose ? 'Uložit a zavřít' : 'Uložit ke stěně'}
         </button>
-        {confirmClose ? (
+        {confirmClose && (
           <>
             <button onClick={resume}>Pokračovat v úpravách</button>
             <button onClick={close}>Zahodit změny</button>
           </>
-        ) : (
-          <button onClick={requestClose}>Zavřít</button>
         )}
         {saveError && <strong role="alert">{saveError}</strong>}
       </header>

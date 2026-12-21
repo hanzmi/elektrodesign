@@ -1,8 +1,8 @@
-import { MasonryDialog } from './MasonryDialog';
+import { WallDialog } from './MasonryDialog';
 import { panelFeeder } from '@ed/electrical';
 import { PortalHeight } from './PortalHeight';
 import { RoomBudget } from './RoomBudget';
-import { WallElevation, RoomPdf } from './WallElevation';
+import { RoomPdf } from './WallElevation';
 import { EquipmentPanel } from './EquipmentPanel';
 import { ProtectionPanel } from './ProtectionPanel';
 import { RoomAssistant } from './RoomAssistant';
@@ -476,8 +476,7 @@ export function PropertiesPanel() {
     lock = { collection: 'walls', locked: w.locked, origin: w.origin };
     body = (
       <>
-        <WallElevation key={id} wall={w} />
-        <MasonryDialog key={`blocks-${id}`} wall={w} />
+        <WallDialog key={`blocks-${id}`} wall={w} />
         <NumberField
           label={t('wall.thickness')}
           value={w.thicknessMm}

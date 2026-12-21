@@ -22,33 +22,6 @@ import './wall-elevation.css';
 
 export function WallElevation({ wall }: { wall: Wall }) {
   const { t } = useTranslation();
-  const modal = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        onClick={() => {
-          setOpen(true);
-          modal.current?.showModal();
-        }}
-      >
-        {t('elevation.title')}
-      </button>
-      <dialog
-        ref={modal}
-        className="elevation"
-        aria-label={t('elevation.title')}
-        onClose={() => setOpen(false)}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        {open && <Drawing wall={wall} close={() => modal.current?.close()} />}
-      </dialog>
-    </>
-  );
-}
-
-function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
-  const { t } = useTranslation();
   const { byCode } = useCatalog();
   const project = useProjectStore((s) => s.project);
   const [bands, showBands] = useState(false);
@@ -274,7 +247,6 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
         )}
       </dialog>
       <div className="elev-head">
-        <strong>{t('elevation.title')}</strong>
         <label>
           <input type="checkbox" checked={bands} onChange={(e) => showBands(e.target.checked)} />{' '}
           {t('model3.bands')}
@@ -298,7 +270,6 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
           {t(pdf === 'busy' ? 'wallPdf.working' : 'wallPdf.save')}
         </button>
         <button onClick={() => flip(!reverse)}>{t('elevation.flip')}</button>
-        <button onClick={close}>{t('elevation.close')}</button>
       </div>
       {bands && <BandLegend project={project} profile={profile} />}
       {pdf === 'failed' && <p role="alert">{t('wallPdf.error')}</p>}
