@@ -2717,11 +2717,11 @@
       "ports": [
         {
           "type": "signal",
-          "cores": null,
-          "cableTypes": []
+          "cores": 4,
+          "cableTypes": ["EZS CC-02 2×2×0,2"]
         }
       ],
-      "defaultCable": null,
+      "defaultCable": "EZS CC-02 2×2×0,2",
       "datasheetUrl": null
     },
     {
@@ -4126,11 +4126,11 @@
       "ports": [
         {
           "type": "alarm",
-          "cores": null,
-          "cableTypes": []
+          "cores": 4,
+          "cableTypes": ["EZS CC-02 2×2×0,2"]
         }
       ],
-      "defaultCable": null,
+      "defaultCable": "EZS CC-02 2×2×0,2",
       "datasheetUrl": null
     },
     {

@@ -674,8 +674,8 @@ describe('kontakty na binárním vstupu', () => {
     expect(planConnectBehind(s.p, item, ks[2]!, ks[0]!).ok).toBe(true);
     const specs = cableSpecs(s.p, item);
     expect(specs.map((c) => [c.kind, c.defaultType])).toEqual([
-      ['signal', null],
-      ['signal', null],
+      ['signal', 'EZS CC-02 2×2×0,2'],
+      ['signal', 'EZS CC-02 2×2×0,2'],
     ]);
   });
 });

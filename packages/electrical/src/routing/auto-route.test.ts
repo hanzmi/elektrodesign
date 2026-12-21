@@ -31,7 +31,13 @@ import {
 } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
-import { setAutoRoute, setCableBends, setCableFree, setCableReserves } from '../cable-commands';
+import {
+  setCableType,
+  setAutoRoute,
+  setCableBends,
+  setCableFree,
+  setCableReserves,
+} from '../cable-commands';
 import {
   addPanelDevice,
   connectDevice,
@@ -779,7 +785,7 @@ describe('prostup stěnou', () => {
 });
 
 describe('okenní kontakty', () => {
-  const contact = (wire: boolean) => {
+  const contact = (wire: boolean, code = 'GEN-OKNO-KONTAKT') => {
     const s = twoRooms();
     door(s);
     const panelId = Object.keys(s.p.panels)[0] as Id;
@@ -787,7 +793,7 @@ describe('okenní kontakty', () => {
     s.run(
       addPanelDevice({ id: input, panelId, kind: 'knxBinaryInput', label: 'AFD1', channels: 4 }),
     );
-    const id = s.device('K', 'GEN-OKNO-KONTAKT', [7000, 2950], 2400);
+    const id = s.device('K', code, [7000, 2950], 2400);
     if (wire)
       s.run(
         connectDevice({
@@ -798,6 +804,18 @@ describe('okenní kontakty', () => {
     return { s, id };
   };
 
+  it.each(['GEN-OKNO-KONTAKT', 'GEN-EZS-MK'])(
+    '%s vykáže EZS CC-02 a respektuje vlastní kabel',
+    (code) => {
+      const { s, id } = contact(true, code);
+      s.apply(s.propose());
+      const report = () => circuitRoutes(s.p, opts).totals.byType;
+      expect(report()).toEqual([{ cableType: 'EZS CC-02 2×2×0,2', lengthMm: expect.any(Number) }]);
+      expect(report()[0]!.lengthMm).toBeGreaterThan(0);
+      s.run(setCableType({ deviceId: id, kind: 'signal', cableType: 'Vlastní' }));
+      expect(report()[0]!.cableType).toBe('Vlastní');
+    },
+  );
   it('zapojený kontakt dostane koridor jako ostatní prvky, i když jinudy nic nevede', () => {
     const { s, id } = contact(true);
     const plan = s.propose();
