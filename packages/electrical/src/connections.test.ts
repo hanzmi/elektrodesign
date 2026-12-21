@@ -658,6 +658,19 @@ describe('kontakty na binárním vstupu', () => {
     expect(connectToDeviceRule(item('GEN-ZAS-1'), item('GEN-KNX-BI4')).ok).toBe(false);
   });
 
+  it('šestivstupové rozhraní KNX přijme šest kontaktů a odmítne sedmý', () => {
+    const s = setup();
+    const mod = s.place('GEN-KNX-BI6');
+    for (let i = 0; i < 6; i++) {
+      const id = s.place('GEN-OKNO-KONTAKT');
+      const plan = planConnectBehind(s.p, item, id, mod);
+      if (!plan.ok) throw new Error(plan.reason);
+      plan.commands.forEach((c) => s.run(c));
+    }
+    const extra = s.place('GEN-OKNO-KONTAKT');
+    expect(planConnectBehind(s.p, item, extra, mod)).toEqual({ ok: false, reason: 'inputsFull' });
+  });
+
   it('modul v krabici vezme jen tolik kontaktů, kolik má vstupů; kabel je signální', () => {
     const s = setup();
     const mod = s.place('GEN-KNX-BI2');

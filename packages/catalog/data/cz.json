@@ -3643,6 +3643,34 @@
       "datasheetUrl": null
     },
     {
+      "code": "GEN-KNX-BI6",
+      "category": "knxModule",
+      "manufacturer": null,
+      "series": null,
+      "name": "KNX tlačítkové rozhraní do krabice, 6 vstupů",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "knxInput",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": {
+        "busCurrentMa": null,
+        "channels": 6
+      },
+      "ports": [
+        {
+          "type": "knx",
+          "cores": 4,
+          "cableTypes": ["EIB-YStY 2×2×0,8 Eca (4 kV)"]
+        }
+      ],
+      "defaultCable": "EIB-YStY 2×2×0,8 Eca (4 kV)",
+      "datasheetUrl": null
+    },
+    {
       "code": "GEN-KNX-BI8",
       "category": "knxModule",
       "manufacturer": null,
