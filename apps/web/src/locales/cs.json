@@ -1232,6 +1232,7 @@
     "disconnect": "Odpojit",
     "pickPanel": "K rozvaděči se připojuje přes přístroj – přepni na „Do rozvaděče“.",
     "pickConnect": "Klepni na prvek, za který se má připojit (Esc zruší).",
+    "pickBus": "Vyberte předchozí prvek KNX nebo rozvaděč. Esc výběr zruší.",
     "pickControl": "Klepni na prvek, který má ovládat (Esc zruší).",
     "pickTraveller": "Klepni na spínač řazení 6 nebo 7, i na jiném podlaží (Esc zruší).",
     "undoConnect": "Připojit prvek",

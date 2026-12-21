@@ -92,7 +92,7 @@ export type LinkLayer = 'power' | 'knx' | 'all' | 'off';
 
 /** Výběr cíle v půdorysu pro okno „Připojit k“: předchozí prvek obvodu, nebo ovládaný prvek. */
 export type Pick =
-  | { mode: 'connect' | 'traveller'; deviceId: Id }
+  | { mode: 'connect' | 'traveller' | 'bus'; deviceId: Id }
   /** `output` = výstup spínače řazení 5, na který ovládaný prvek přijde. */
   | {
       mode: 'control';

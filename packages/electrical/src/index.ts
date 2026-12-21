@@ -34,3 +34,4 @@ export * from './socket-row';
 export * from './device-snap';
 export * from './device-group';
 export * from './knx-sync';
+export * from './manual-bus';

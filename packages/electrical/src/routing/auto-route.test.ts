@@ -1,3 +1,4 @@
+import { planBusLink } from '../manual-bus';
 import { setBusLineOrder } from '../wiring-commands';
 import { type CatalogItem, DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import {
@@ -1379,4 +1380,26 @@ it('KNX propojí rozvaděč, tlačítka a stropní PIR a respektuje ruční poř
     ]),
   );
   expect(cables.every((c) => c.status === 'route')).toBe(true);
+});
+
+it('ruční KNX vloží prvek mezi tlačítko a PIR a přežije automatický návrh', () => {
+  const s = room();
+  const a = s.device('A', 'GEN-KNX-TL6', [2400, 50], 1100);
+  const pir = s.device('PIR', 'GEN-KNX-PIR', [3800, 1500], null);
+  const b = s.device('B', 'GEN-KNX-TL2', [7200, 2950], 1100);
+  const link = (id: Id, prev: Id) => {
+    const plan = planBusLink(s.p, id, prev, itemOf, s.ids);
+    if ('error' in plan) throw new Error(plan.error);
+    for (const c of plan.commands) s.run(c);
+  };
+  link(a, s.id('R'));
+  link(pir, a);
+  link(b, a);
+  expect(Object.values(s.p.busLines)[0]!.order).toEqual([a, b, pir]);
+  const next = s.apply(s.propose());
+  const cables = routeAll(next, opts).filter((c) => c.kind === 'bus');
+  expect(cables).toHaveLength(3);
+  expect(cables.every((c) => c.status === 'free' && c.lengthMm! > 0)).toBe(true);
+  expect(cables.find((c) => c.deviceId === pir)?.toDeviceId).toBe(b);
+  expect(planBusLink(next, b, b, itemOf, s.ids)).toHaveProperty('error');
 });

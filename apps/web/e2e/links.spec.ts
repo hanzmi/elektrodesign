@@ -165,3 +165,32 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     if (process.env['ZZ_SHOT2']) await page.screenshot({ path: process.env['ZZ_SHOT2'] });
   });
 });
+
+test('ruční KNX z půdorysu i ze seznamu', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await pickItem(page, 'GEN-KNX-TL6');
+  await clickMm(page, 600, 300);
+  await pickItem(page, 'GEN-KNX-PIR');
+  await clickMm(page, 1300, 2100);
+  await selectMode(page);
+  await clickMm(page, 600, 150);
+  await openConnect(page);
+  await page.getByTestId('bus-pick').click();
+  await clickMm(page, 3200, 50);
+  await expect(page.getByTestId('manual-bus')).toContainText('1.1.1');
+  await clickMm(page, 1300, 2100);
+  await page.getByLabel('Připojit KNX za').selectOption({ index: 2 });
+  await expect(page.getByTestId('manual-bus')).toContainText('1.1.2');
+});

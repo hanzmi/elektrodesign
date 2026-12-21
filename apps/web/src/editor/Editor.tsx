@@ -101,6 +101,7 @@ import {
   type RoutedCable,
   planConnectBehind,
   keyBinding,
+  planBusLink,
   planControl,
   planTraveller,
   setCableBends,
@@ -769,12 +770,31 @@ export function Editor(props: {
    * Výběr cíle v půdorysu pro okno „Připojit k“: připojení za klepnutý prvek (u svítidla za
    * spínač rovnou i ovládací vazba – klasické světlo), nebo nová ovládací vazba.
    */
+  const connectBus = (id: Id, prev: Id, line?: Id) => {
+    const plan = planBusLink(
+      project,
+      id,
+      prev,
+      (code) => byCode.get(code) ?? null,
+      userCtx.ids,
+      line,
+    );
+    if ('error' in plan) {
+      setCommandError(plan.error);
+      return;
+    }
+    batch(plan.commands, 'Ruční propojení KNX');
+    setPick(null);
+    if (settings.linkLayer === 'power' || settings.linkLayer === 'off')
+      updateSettings({ linkLayer: 'all' });
+  };
   const pickTarget = (targetId: Id) => {
     if (!pick || targetId === pick.deviceId) return;
     const src = project.devices[pick.deviceId];
     const dst = project.devices[targetId];
     if (!src || !dst) return;
     const dstItem = byCode.get(dst.catalogCode) ?? null;
+    if (pick.mode === 'bus') return connectBus(src.id, targetId);
     if (pick.mode === 'connect') {
       const panel = Object.values(project.panels).find((x) => x.deviceId === targetId);
       if (panel) {
@@ -3327,13 +3347,19 @@ export function Editor(props: {
           {t('wall.backToEdit')}
         </button>
       )}
-      {showPopover && connectFor && (
-        <ConnectPopover key={connectFor} deviceId={connectFor} labels={circuitLabelMap} />
+      {showPopover && connectFor && pick?.mode !== 'bus' && (
+        <ConnectPopover
+          connectBus={connectBus}
+          key={connectFor}
+          deviceId={connectFor}
+          labels={circuitLabelMap}
+        />
       )}
       {pick && (
         <div className="pick-banner" data-testid="pick-banner">
           {t(
             {
+              bus: 'link.pickBus',
               connect: 'link.pickConnect',
               traveller: 'link.pickTraveller',
               control: 'link.pickControl',

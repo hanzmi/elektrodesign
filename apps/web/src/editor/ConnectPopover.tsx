@@ -11,6 +11,9 @@ import {
   isAssemblyBridge,
 } from '@ed/core';
 import {
+  busLineChain,
+  busMemberAt,
+  isKnxDevice,
   addControlLink,
   keyBinding,
   keyNames,
@@ -131,7 +134,11 @@ export function LinkStatus(props: { deviceId: Id; labels: Map<Id, string>; testI
  * kam prvek vede (rozvaděč → přístroj → vývod/kanál, nebo předchozí prvek obvodu),
  * a u ovladačů co ovládají. Změny jdou přes příkazy (undo/redo).
  */
-export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> }) {
+export function ConnectPopover(props: {
+  connectBus: (id: Id, prev: Id, line?: Id) => void;
+  deviceId: Id;
+  labels: Map<Id, string>;
+}) {
   const { t } = useTranslation();
   const { project: p, dispatch, setConnectFor, pick, setPick, select } = useProjectStore();
   const { byCode } = useCatalog();
@@ -196,6 +203,12 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
     );
   }
 
+  const member = busMemberAt(p, d.id);
+  const line = member ? p.busLines[member.lineId] : undefined;
+  const chain = line ? busLineChain(p, line.id) : null;
+  const pos = chain?.chain.indexOf(d.id) ?? -1;
+  const previous = pos > 0 ? chain?.chain[pos - 1] : chain?.start;
+  const next = chain?.chain[pos + 1];
   const contact = isContact(item);
   // kontakt se připojuje stejným oknem, jen na vstupy místo vývodů
   const connectable = isPowered(item) || contact || elv;
@@ -293,6 +306,67 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
         </button>
       </header>
 
+      {isKnxDevice(item) && (
+        <div className="link-controls" data-testid="manual-bus">
+          <h4>
+            Sběrnice KNX {line && member ? line.area + '.' + line.line + '.' + member.index : ''}
+          </h4>
+          {line && (
+            <p className="meta">
+              {previous
+                ? 'Od ' + deviceCaption(p, previous, byCode, props.labels)
+                : 'Začátek bez rozvaděče'}
+              {next ? ' → dále ' + deviceCaption(p, next, byCode, props.labels) : ''}
+            </p>
+          )}
+          <button
+            data-testid="bus-pick"
+            className={pick?.mode === 'bus' ? 'active' : ''}
+            onClick={() => setPick(pick?.mode === 'bus' ? null : { mode: 'bus', deviceId: d.id })}
+          >
+            {pick?.mode === 'bus' ? 'Zrušit výběr' : 'Vybrat předchozí prvek v půdorysu'}
+          </button>
+          <select
+            aria-label="Připojit KNX za"
+            style={{ width: '100%', marginTop: 6 }}
+            value=""
+            onChange={(e) => {
+              const [prev, lineId] = e.target.value.split('#');
+              if (prev) props.connectBus(d.id, prev as Id, lineId as Id | undefined);
+            }}
+          >
+            <option value="">Nebo vybrat ze seznamu…</option>
+            {Object.values(p.panels).flatMap((panel) => {
+              if (line?.panelId && line.panelId !== panel.id) return [];
+              const lines = Object.values(p.busLines).filter((l) => l.panelId === panel.id);
+              if (!line && lines.length)
+                return lines.map((l) => (
+                  <option key={l.id} value={panel.deviceId + '#' + l.id}>
+                    {panel.label} · KNX {l.area}.{l.line}
+                  </option>
+                ));
+              return [
+                <option key={panel.id} value={panel.deviceId}>
+                  {panel.label} · rozvaděč
+                </option>,
+              ];
+            })}
+            {Object.values(p.devices)
+              .filter((v) => v.id !== d.id && isKnxDevice(byCode.get(v.catalogCode) ?? null))
+              .map((v) => {
+                const m = busMemberAt(p, v.id);
+                const l = m ? p.busLines[m.lineId] : undefined;
+                return (
+                  <option key={v.id} disabled={!!(l && line && line.id !== l.id)} value={v.id}>
+                    {l && m ? l.area + '.' + l.line + '.' + m.index + ' · ' : ''}
+                    {deviceCaption(p, v.id, byCode, props.labels)}
+                  </option>
+                );
+              })}
+          </select>
+          <small>Prvek se vloží za vybraný bod linie. Tvar kabelu upravíte ve výkresu.</small>
+        </div>
+      )}
       {connectable && (
         <>
           <LinkStatus deviceId={d.id} labels={props.labels} testId="connect-status" />
