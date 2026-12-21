@@ -196,7 +196,7 @@ test.describe('automatický návrh kabelových tras', () => {
     await openPanel(page);
     await expect(page.getByTestId('auto-route-propose')).toBeDisabled();
     await expect(page.getByTestId('auto-route-panel')).toContainText(
-      'není žádný prvek s napájením',
+      'není žádný napájený prvek ani účastník KNX',
     );
   });
 });
