@@ -176,6 +176,7 @@ function Layout({
   confirmClose: boolean;
   resume: () => void;
 }) {
+  const { t } = useTranslation();
   const [saveError, setSaveError] = useState<string | null>(null);
   const { project, batch } = useProjectStore();
   const levels = useMemo(() => roomFloors(project, wall.floorId), [project, wall.floorId]);
@@ -868,6 +869,13 @@ function Layout({
                   {zoom ? 'Celá stěna' : 'Zvětšit plán'}
                 </button>
               </div>
+              {cables.some(
+                (c) =>
+                  c.findings.includes('surfaceFeed') &&
+                  wiring.some((w) =>
+                    w.devices.some((d) => d.id === c.deviceId || d.id === c.toDeviceId),
+                  ),
+              ) && <p role="alert">{t('cable.finding.surfaceFeed')}</p>}
               {wiring.some((w) => w.blocked.size > 0) && (
                 <p role="alert">
                   Kolize s překladem. Změňte trasu nebo přívod u prvku{' '}

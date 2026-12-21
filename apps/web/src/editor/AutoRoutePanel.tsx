@@ -242,6 +242,14 @@ export function AutoRoutePanel() {
                       <span className="swatch" style={{ background: colors.get(c.label) }} />
                       {c.label}
                     </label>
+                    {c.cables.some((k) => k.findings.includes('surfaceFeed')) && (
+                      <small title={t('cable.finding.surfaceFeed')}>Ověřit přívod po povrchu</small>
+                    )}
+                    {c.cables.some((k) => k.findings.includes('lintelConflict')) ? (
+                      <small title={t('cable.finding.lintelConflict')}>Kolize s překladem</small>
+                    ) : (
+                      c.missing > 0 && <small>{t('cables.missing', { n: c.missing })}</small>
+                    )}
                   </td>
                   <td>{metres(c.routeMm)}</td>
                   <td>{c.cables.length > c.missing ? metres(c.cableMm) : '—'}</td>

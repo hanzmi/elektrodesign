@@ -1287,3 +1287,41 @@ it.each(['floorConduit', 'ceilingConduit'] as const)(
     }
   },
 );
+it.each(['floorConduit', 'ceilingConduit'] as const)(
+  'automatický návrh připojí žaluzii na líci překladu přes %s',
+  (entry) => {
+    const s = room();
+    s.breaker('F1');
+    s.run(
+      addOpening({
+        wallId: Object.values(s.p.walls)[0]!.id,
+        kind: 'window',
+        offsetMm: 5000,
+        widthMm: 1600,
+        heightMm: 1500,
+        sillMm: 900,
+        blindCode: 'r.01',
+      }),
+    );
+    s.run(proposeBlinds({ floorId: s.floorId, catalogCode: 'GEN-ZAL-MOTOR' }));
+    const id = Object.values(s.p.devices).find((d) => d.placement.kind === 'opening')!.id;
+    s.run(updateDevice({ id, heightMm: 2450, cableEntry: entry }));
+    s.run(
+      connectDevice({
+        deviceId: id,
+        to: { kind: 'panelDevice', panelDeviceId: s.id('F1'), channel: 1 },
+      }),
+    );
+    const plan = s.propose();
+    for (const p of [plan.preview, s.apply(plan)]) {
+      const c = cable(p, id);
+      expect(c.findings).toContain('surfaceFeed');
+      expect(c.points[1]).toMatchObject({ x: 5000, y: 70, zMm: 2450 });
+      expect(c.points[2]!.y).toBe(70);
+      expect(c.edgeIds.length).toBeGreaterThan(0);
+      expect(c.status).toBe('route');
+      expect(c.lengthMm).toBeGreaterThan(4000);
+      expect(circuitRoutes(p, opts).circuits.some((c) => c.missing)).toBe(false);
+    }
+  },
+);

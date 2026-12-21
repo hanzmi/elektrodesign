@@ -69,6 +69,15 @@ function hit(o: Obstacle, a: PathPoint, b: PathPoint, opening = false) {
     !clip(u.d, v.d, -o.half - 0.01, o.half + 0.01)
   )
     return false;
+  // Kolmý vývod z líce směrem ven nemá žádnou délku uvnitř zdi.
+  if (
+    Math.abs(u.x - v.x) < 1e-6 &&
+    a.zMm === b.zMm &&
+    u.d * v.d > 0 &&
+    Math.min(Math.abs(u.d), Math.abs(v.d)) >= o.half - 1e-6 &&
+    Math.max(Math.abs(u.d), Math.abs(v.d)) > o.half + 0.01
+  )
+    return false;
   const level = o.level((u.x + v.x) / 2, (u.d + v.d) / 2);
   if (!opening && Math.max(a.zMm, b.zMm) <= level + o.top) return false;
   // Hrana ostění a spodní líc překladu jsou přístupné z rámu okna.
@@ -85,7 +94,12 @@ function hit(o: Obstacle, a: PathPoint, b: PathPoint, opening = false) {
     level + o.top + (opening ? 0 : o.height),
   );
 }
-export function avoidLintels(p: Project, points: readonly PathPoint[], allowDetour: boolean) {
+export function avoidLintels(
+  p: Project,
+  points: readonly PathPoint[],
+  allowDetour: boolean,
+  surfaceEnds: readonly boolean[] = [],
+) {
   const obs = cache.get(p) ?? obstacles(p);
   cache.set(p, obs);
   const result: PathPoint[] = [];
@@ -101,6 +115,42 @@ export function avoidLintels(p: Project, points: readonly PathPoint[], allowDeto
           ))
       );
     });
+  let surfaceFeed = false;
+  // Jen vývody okenních prvků přímo na líci. Vedení před betonem
+  // je návrh ke kontrole, 20 mm je modelový odstup osy od povrchu.
+  function windowFeed(path: readonly PathPoint[]) {
+    const [end, turn, next] = path;
+    if (!end || !turn || distance(end, turn) > 0.01 || turn.zMm === end.zMm) return path;
+    const beam = obs.find((o) => hit(o, end, end));
+    if (!beam) return path;
+    const { x, d } = beam.local(end);
+    if (Math.abs(Math.abs(d) - beam.half) > 1e-6) return path;
+    const bottom = beam.top + beam.level(x, d);
+    const up = turn.zMm > end.zMm;
+    if (!up && turn.zMm > bottom) return path;
+    const outside = (pt: PathPoint) => ({
+      ...pt,
+      x: pt.x - 20 * Math.sign(d) * beam.axis.y,
+      y: pt.y + 20 * Math.sign(d) * beam.axis.x,
+    });
+    const frame = { ...end, zMm: up ? turn.zMm : bottom };
+    const lead = [end, outside(end), outside(frame)];
+    let added = 40;
+    let rest = path.slice(1);
+    if (up && hit(beam, turn, turn)) {
+      if (!next || next.floorId !== end.floorId || next.zMm !== turn.zMm) return path;
+      added = 20 + distance(outside(frame), next) - distance(turn, next);
+      rest = path.slice(2);
+    } else if (!up) lead.push(frame);
+    if (!clear([...lead, up ? rest[0]! : frame])) return path;
+    surfaceFeed = true;
+    extra += added;
+    return [...lead, ...rest];
+  }
+  if (allowDetour && obs.length) {
+    if (surfaceEnds[0]) points = windowFeed(points);
+    if (surfaceEnds[1]) points = [...windowFeed([...points].reverse())].reverse();
+  }
   // Když je stropní rovina ve výšce překladu, roh přípojky na líci
   // zdi leží v betonu. Posuneme jej k ostění a vrátíme se až v místnosti.
   function shiftCorner(path: readonly PathPoint[]) {
@@ -195,5 +245,5 @@ export function avoidLintels(p: Project, points: readonly PathPoint[], allowDeto
     }
     if (!found) return null;
   }
-  return { points: result, extra };
+  return { points: result, extra, surfaceFeed };
 }

@@ -43,6 +43,7 @@ export interface RoutingOptions {
 export type CableStatus = 'route' | 'free' | 'frozen' | 'noRoute';
 
 export type CableFinding =
+  | 'surfaceFeed'
   | 'lintelConflict'
   | 'noRoute'
   | 'free'
@@ -710,7 +711,13 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
     }
   }
   if (cable.status !== 'noRoute' && cable.lengthMm !== null) {
-    const checked = avoidLintels(p, cable.points, cable.status !== 'frozen');
+    const windowEnds = [first, last].map((id) => {
+      const dev = p.devices[id];
+      if (!dev || dev.wireDepthMm) return false;
+      const category = opts.itemOf(dev.catalogCode)?.category;
+      return category === 'blind' || category === 'windowContact';
+    });
+    const checked = avoidLintels(p, cable.points, cable.status !== 'frozen', windowEnds);
     if (!checked) {
       return {
         ...cable,
@@ -723,7 +730,8 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
         findings: [...cable.findings, 'lintelConflict', 'noRoute'],
       };
     }
-    if (checked.extra) {
+    if (checked.surfaceFeed) cable.findings.push('surfaceFeed');
+    if (checked.extra || checked.surfaceFeed) {
       cable.points = checked.points;
       cable.lintelDetour = true;
       if (cable.status === 'free') cable.pathMm += checked.extra;

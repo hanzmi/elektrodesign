@@ -192,7 +192,7 @@ export function LinkLayer(props: {
               isNew ? PREVIEW : isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? base)
             }
             strokeWidth={isHot || isNew ? w * 1.8 : w}
-            {...(isNew ? { dash: [w * 3, w * 2] } : {})}
+            {...(isNew || cable?.status === 'noRoute' ? { dash: [w * 3, w * 2] } : {})}
             opacity={dim && !isHot ? 0.3 : 0.9}
             {...(isNew ? { listening: false } : pick(c.deviceId, kind))}
             data-testid={isNew ? 'link-line-preview' : 'link-line'}
