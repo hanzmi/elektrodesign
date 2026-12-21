@@ -72,6 +72,8 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await expect(d.getByLabel('Zkrácení v sudé řadě')).toHaveValue('312.5');
   await expect(d.locator('tbody tr').first()).toBeVisible();
   if (process.env['ED_SHOT']) await page.screenshot({ path: process.env['ED_SHOT'] });
+  await d.getByLabel('Zakládací spára (mm)').fill('20');
+  await expect(d.getByTestId('base-joint').first()).toHaveAttribute('height', '20');
   await d.getByLabel('Řada věnce').selectOption('11');
   await expect(d.locator('svg text').filter({ hasText: 'Věnec · 11. řada' })).toBeVisible();
   await d.getByRole('button', { name: /^P1 ·/ }).click();
@@ -91,6 +93,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
     await useTool(page, 'Stěna');
     await clickMm(page, 500, 0);
     await open.click();
+    await expect(d.getByLabel('Zakládací spára (mm)')).toHaveValue('20');
     await expect(d.getByLabel('Řada věnce')).toHaveValue('11');
     await expect(d.getByLabel('Název', { exact: true })).toHaveValue('Moje tvárnice');
     await d.getByRole('button', { name: /^P1 ·/ }).click();

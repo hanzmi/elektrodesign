@@ -24,6 +24,7 @@ const fields = {
   height: 'Výška',
   depth: 'Tloušťka',
   bed: 'Ložná spára',
+  baseJoint: 'Zakládací spára (mm)',
   joint: 'Svislá spára',
   shift: 'Zkrácení v sudé řadě',
   left: 'Začátek ±',
@@ -165,6 +166,7 @@ function Layout({
   };
   const [draft, set] = useState<Masonry>({
     ...initial,
+    baseJoint: initial.baseJoint ?? 0,
     lintelHeight: initial.lintelHeight ?? 250,
     bearing: initial.bearing ?? 250,
     minBond: initial.minBond ?? Math.min(100, initial.length / 2),
@@ -281,6 +283,11 @@ function Layout({
               ';' +
               p.channels.map(mm).join(' / ')
             : ''),
+      ),
+      ...(plan?.foundation ?? []).map((b) =>
+        ['', b.x, draft.base, b.w, b.h, draft.depth, 'Zakládací spára']
+          .join(';')
+          .replaceAll('.', ','),
       ),
       ...(plan?.ring
         ? [
@@ -499,6 +506,7 @@ function Layout({
             {input('height')}
             {input('depth')}
             {input('bed')}
+            {input('baseJoint')}
             {input('joint')}
             {auto ? (
               <label>
@@ -527,6 +535,10 @@ function Layout({
             />{' '}
             Minimalizovat dořezy
           </label>
+          <p>
+            Zakládací spára se počítá jednou pod první řadou, nad hodnotou „Vynechat dole“.{' '}
+            {plan && <>První řada začíná {mm(plan.courses[0]!.y + draft.base)} mm nad deskou.</>}
+          </p>
           {auto && !plan?.aligned && (
             <p>
               Dořezy se pokusí přesunout od rohů a ostění o jednu spáru dovnitř řady. Minimální
@@ -771,6 +783,19 @@ function Layout({
                       : { height: '41vh' }
                   }
                 >
+                  {plan.foundation.map((b) => (
+                    <rect
+                      key={'mortar' + b.x}
+                      data-testid="base-joint"
+                      x={b.x}
+                      y={plan.rise - b.h}
+                      width={b.w}
+                      height={b.h}
+                      fill="#96704a"
+                    >
+                      <title>Zakládací spára · {mm(b.h)} mm</title>
+                    </rect>
+                  ))}
                   {plan.courses.map((c, i) => (
                     <g key={i} fill="#b3bfca">
                       <title>Sousední stěna · řada {i + 1}</title>

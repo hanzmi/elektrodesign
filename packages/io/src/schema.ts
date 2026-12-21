@@ -82,6 +82,7 @@ export const wallSchema = z.strictObject({
       height: z.number().positive(),
       depth: z.number().positive(),
       bed: z.number().nonnegative(),
+      baseJoint: z.number().nonnegative().optional(),
       joint: z.number().nonnegative(),
       ringRow: z.number().int().positive().optional(),
       lintelSizes: z

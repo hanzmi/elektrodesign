@@ -68,6 +68,9 @@ type Corners = {
   left?: Corner | undefined;
   right?: Corner | undefined;
 };
+function firstCourse(m: Masonry) {
+  return round(m.base + (m.baseJoint ?? 0));
+}
 export function masonryCorners(
   project: Pick<Project, 'wallNodes' | 'walls'>,
   wall: Wall,
@@ -161,7 +164,7 @@ export function masonryCorners(
         other.masonry &&
         (other.masonry.height !== m.height ||
           other.masonry.bed !== m.bed ||
-          other.masonry.base !== m.base)
+          firstCourse(other.masonry) !== firstCourse(m))
       )
         warnings.push(label + ' – nesouhlasí výšky řad sousední stěny.');
       return {
@@ -181,7 +184,7 @@ export function masonryCorners(
       return skip('nestandardní spoj');
     const n = other.masonry;
     if (m[side] || n?.[other.startNode === id ? 'left' : 'right']) return skip('ruční přesah');
-    if (n && (m.base !== n.base || m.height !== n.height || m.bed !== n.bed))
+    if (n && (firstCourse(m) !== firstCourse(n) || m.height !== n.height || m.bed !== n.bed))
       return skip('neshodné výšky řad');
     if (wall.heightMm - m.top !== other.heightMm - (n?.top ?? 0)) return skip('různá výška zdiva');
 
@@ -244,7 +247,7 @@ export function masonryCorners(
           Math.abs(x * dx + y * dy) > 1e-6 * len * Math.hypot(x, y)
         )
           continue;
-        if (n.height !== m.height || n.bed !== m.bed || n.base !== m.base) {
+        if (n.height !== m.height || n.bed !== m.bed || firstCourse(n) !== firstCourse(m)) {
           warnings.push(
             'Převazba T-spoje není možná při rozdílných výškách řad. Zkontrolujte napojení.',
           );
@@ -254,7 +257,7 @@ export function masonryCorners(
           center,
           depth: n.depth,
           odd: through(x, y),
-          rise: w.heightMm - n.top - n.base,
+          rise: w.heightMm - n.top - m.base,
           ring: n.ringRow,
         });
       }
@@ -321,7 +324,10 @@ export function masonryPlan(
     );
   const pitch = m.length + m.joint,
     step = m.height + m.bed;
-  const rows = Math.ceil(rise / step);
+  const baseJoint = round(m.baseJoint ?? 0);
+  if ((m.baseJoint ?? 0) < 0 || baseJoint >= rise)
+    throw new Error('Zakládací spára musí být nezáporná a nižší než výška zdiva.');
+  const rows = Math.ceil(round(rise - baseJoint) / step);
   if (rows * (1 + Math.ceil(width / pitch)) > 10000 || rows > 500 || openings.length > 300)
     throw new Error('Příliš mnoho dílů. Zkontrolujte jednotky a rozměry v mm.');
   const holes = openings.flatMap((o) => {
@@ -343,7 +349,7 @@ export function masonryPlan(
   const courses = [];
 
   for (let i = 0; i < rows; i++) {
-    const y = round(i * step),
+    const y = round(baseJoint + i * step),
       h = round(Math.min(m.height, rise - y));
 
     const inset = (c?: Corner) => (c && c.oddThrough !== (i % 2 === 0) ? 2 * c.half : 0);
@@ -434,6 +440,17 @@ export function masonryPlan(
       pockets.push(pocket);
     }
   }
+  const first = courses[0]!;
+  // Zakládací malta se klade pouze pod zdivem první řady, mimo průchozí otvory.
+  const foundation =
+    baseJoint > 0
+      ? split(
+          { x: first.l, y: 0, w: first.length, h: baseJoint },
+          [...holes, ...pockets]
+            .filter((o) => o.y <= baseJoint && o.y + o.h > baseJoint)
+            .map((o) => ({ ...o, y: 0, h: baseJoint })),
+        )
+      : [];
   const voids = [...holes, ...lintels, ...pockets];
   const lines = courses.map(({ l, r, y, h }, i) => ({
     from: m.reverse ? r : l,
@@ -716,6 +733,7 @@ export function masonryPlan(
   return {
     width,
     rise,
+    foundation,
     floorY,
     left,
     holes,

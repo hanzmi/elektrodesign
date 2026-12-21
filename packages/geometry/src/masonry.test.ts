@@ -621,3 +621,31 @@ it('AKU nekreslí průchod přes okno, překlad, věnec ani pro jiný modul', ()
     expect(masonryPlan(3000, 1999, [], config).pieces.every((p) => !p.channels)).toBe(true);
   }
 });
+it('zakládací spára posune jen řady, vynechá dveře a zachová výšku otvorů od desky', () => {
+  const cfg = { ...m, base: 10, top: 15, bed: 2, lintelHeight: 150, bearing: 150 };
+  const layout = (baseJoint: number) =>
+    masonryPlan(
+      4000,
+      2563,
+      [
+        { ...windowHole, kind: 'door', heightMm: 1900, sillMm: 0 },
+        { ...windowHole, offsetMm: 2200, sillMm: 900 },
+      ],
+      { ...cfg, baseJoint },
+      undefined,
+      200,
+    );
+  const p = layout(20);
+  expect(p.rows).toBe(10);
+  expect(p.courses.map((c) => c.y)).toEqual(Array.from({ length: 10 }, (_, i) => 20 + i * 252));
+  expect(p.courses.at(-1)?.h).toBe(250);
+  expect(p.foundation.map((b) => [b.x, b.w, b.h])).toEqual([
+    [0, 400, 20],
+    [800, 3200, 20],
+  ]);
+  expect(p.holes).toEqual(layout(0).holes);
+  expect(p.lintels).toEqual(layout(0).lintels);
+  expect(layout(30).courses.at(-1)?.h).toBe(240);
+  expect(() => layout(-1)).toThrow(/Zakládací/);
+  expect(() => layout(2538)).toThrow(/Zakládací/);
+});
