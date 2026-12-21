@@ -7,6 +7,7 @@ import {
   LV_SEPARATIONS,
   RACK_DEVICE_KINDS,
   ROUTE_DISCIPLINES,
+  KEY_ACTIONS,
   CONTROL_FUNCTIONS,
   ENCLOSURE_MOUNTINGS,
   GROUP_ADDRESS_SCHEMES,
@@ -368,6 +369,14 @@ const controlTarget = z.discriminatedUnion('kind', [
 ]);
 
 export const controlLinkSchema = z.strictObject({
+  binding: z
+    .strictObject({
+      key: z.number().int().min(1).max(8),
+      long: z.boolean(),
+      action: z.enum(KEY_ACTIONS),
+      scene: z.number().int().min(1).max(64).optional(),
+    })
+    .optional(),
   ...entity,
   controllerId: id,
   target: controlTarget,

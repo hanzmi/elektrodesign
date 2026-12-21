@@ -9,6 +9,7 @@ import {
   busLineChain,
   busLineLengths,
   busLineReport,
+  groupAddressOf,
   groupAddressCsv,
   parseGroupAddress,
   setBusLineOrder,
@@ -59,6 +60,8 @@ export function KnxView() {
     tg.kind === 'device'
       ? deviceCaption(p, tg.deviceId, byCode, labels)
       : terminalLabel(p, { panelDeviceId: tg.panelDeviceId, channel: tg.channel });
+  const keys = Object.values(p.controlLinks).filter((l) => l.binding);
+  const missing = keys.filter((l) => !groupAddressOf(p, l.target, l.function));
   const gas = Object.values(p.groupAddresses)
     .map((g) => ({ g, a: parseGroupAddress(g.address) ?? [0, 0, 0] }))
     .sort((x, y) => x.a[0] - y.a[0] || x.a[1] - y.a[1] || x.a[2] - y.a[2]);
@@ -171,6 +174,18 @@ export function KnxView() {
           </button>
           <KnxEtsImport memberText={memberText} />
         </div>
+        {keys.length > 0 && (
+          <p className="hint">
+            CSV pro ETS6 obsahuje skupinové adresy a popis stisků. Parametry tlačítek a přiřazení
+            komunikačních objektů dokončete v ETS6.
+          </p>
+        )}
+        {missing.length > 0 && (
+          <p role="alert">
+            Povely bez adresy se neexportují ({missing.length}). Použijte Elektro → Navrhnout
+            zapojení.
+          </p>
+        )}
         {gas.length === 0 ? (
           <p className="hint">{t('knx.gaEmpty')}</p>
         ) : (

@@ -17,6 +17,7 @@ import { addRoom, createAssembly, placeDevice, removeDevice, updateDevice } from
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import {
+  addControlLink,
   addPanelDevice,
   connectDevice,
   createPanel,
@@ -458,6 +459,32 @@ describe('KNX: aktory, vazby, linie a adresy (M3b B8, B9)', () => {
     expect(r0.issues).not.toContain('tooManyDevices');
   });
 
+  it('ETS popíše oba stisky klávesy ve společné adrese jen jednou', () => {
+    const s = build('hybrid');
+    const controllerId = s.place('GEN-KNX-TL6', [900, 4700]);
+    const target = { kind: 'device', deviceId: s.k('L1') } as const;
+    const add = (long: boolean) =>
+      s.run(
+        addControlLink({
+          controllerId,
+          target,
+          function: 'switch',
+          binding: { key: 6, long, action: long ? 'off' : 'on' },
+        }),
+      );
+    add(false);
+    add(true);
+    expect(() => add(true)).toThrow(/obsazen|přiřazený/);
+    s.run(setGroupAddress({ target, function: 'switch', address: '1/2/6', name: 'Světlo' }));
+    s.apply();
+    const rows = groupAddressCsv(s.p)
+      .split('\r\n')
+      .filter((row) => row.includes('"1/2/6"'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain('klávesa 6 · krátký stisk · Zapnout');
+    expect(rows[0]).toContain('klávesa 6 · dlouhý stisk · Vypnout');
+    expect(rows[0]).toContain('DPST-1-1');
+  });
   it('export skupinových adres pro ETS: tři úrovně, datové typy podle funkce', () => {
     const s = build('hybrid');
     s.apply();

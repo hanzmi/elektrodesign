@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { type Page, expect, test } from '@playwright/test';
 import { clickMm, drawPolyline, newProject, pickItem, selectMode, openConnect } from './helpers';
 
@@ -115,7 +116,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await setup(page);
     await pickItem(page, 'GEN-SV-LED');
     await clickMm(page, 2500, 1500);
-    await pickItem(page, 'GEN-KNX-TL2');
+    await pickItem(page, 'GEN-KNX-TL6');
     await clickMm(page, 300, 1500);
     await selectMode(page);
 
@@ -143,10 +144,24 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
 
     // KNX tlačítko → kanál AK1.B
     await clickMm(page, 150, 1500);
+    await popover(page).getByRole('button', { name: '6', exact: true }).click();
+    await popover(page).getByText('Dlouhý stisk').click();
     await page.getByTestId('control-channel').selectOption({ index: 2 });
+    await expect(popover(page).getByLabel('Klávesa a stisk')).toHaveValue('13');
+    await popover(page).getByLabel('Povel', { exact: true }).selectOption('darker');
+    await page.getByTestId('key-address').fill('2/0/6');
+    await page.getByTestId('key-address').press('Enter');
+    await expect(page.getByTestId('key-address')).toHaveValue('2/0/6');
     await expect(page.getByTestId('control-list')).toContainText('stmívání → RP/AK1.B');
     await clickMm(page, 2500, 1500);
     await expect(page.getByTestId('controlled-by')).toBeVisible();
+    await page.getByTestId('view-knx').click();
+    const download = page.waitForEvent('download');
+    await page.getByTestId('knx-export').click();
+    const csv = await readFile(await (await download).path(), 'utf8');
+    const line = csv.split('\r\n').find((row) => row.includes('"2/0/6"'));
+    expect(line).toContain('klávesa 6 · dlouhý stisk · Ztlumit');
+    expect(line).toContain('DPST-3-7');
     if (process.env['ZZ_SHOT2']) await page.screenshot({ path: process.env['ZZ_SHOT2'] });
   });
 });

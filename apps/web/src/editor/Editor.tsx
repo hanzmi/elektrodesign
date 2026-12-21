@@ -100,6 +100,7 @@ import type { CatalogItem } from '@ed/catalog';
 import {
   type RoutedCable,
   planConnectBehind,
+  keyBinding,
   planControl,
   planTraveller,
   setCableBends,
@@ -782,7 +783,17 @@ export function Editor(props: {
     const itemOf = (code: string) => byCode.get(code) ?? null;
     const plan =
       pick.mode === 'control'
-        ? planControl(project, itemOf, src.id, targetId, controlFunctionFor(dstItem), pick.output)
+        ? planControl(
+            project,
+            itemOf,
+            src.id,
+            targetId,
+            controlFunctionFor(dstItem),
+            pick.output,
+            pick.keyPress
+              ? keyBinding(pick.keyPress.key, pick.keyPress.long, controlFunctionFor(dstItem))
+              : undefined,
+          )
         : pick.mode === 'traveller'
           ? planTraveller(project, itemOf, src.id, targetId)
           : planConnectBehind(project, itemOf, src.id, targetId);

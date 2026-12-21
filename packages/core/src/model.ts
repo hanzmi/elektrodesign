@@ -504,8 +504,27 @@ export type ControlFunction = (typeof CONTROL_FUNCTIONS)[number];
 export type ControlTarget =
   { kind: 'device'; deviceId: Id } | { kind: 'channel'; panelDeviceId: Id; channel: number };
 
+export const KEY_ACTIONS = [
+  'toggle',
+  'on',
+  'off',
+  'brighter',
+  'darker',
+  'up',
+  'down',
+  'scene',
+] as const;
+export type KeyAction = (typeof KEY_ACTIONS)[number];
+export interface KeyBinding {
+  key: number;
+  long: boolean;
+  action: KeyAction;
+  scene?: number;
+}
+
 /** Ovládací vazba ovladač → ovládaný. Skupinovou adresu nese `GroupAddress` (cíl + funkce). */
 export interface ControlLink extends EntityBase {
+  binding?: KeyBinding;
   controllerId: Id;
   target: ControlTarget;
   function: ControlFunction;
