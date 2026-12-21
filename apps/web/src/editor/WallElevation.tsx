@@ -22,33 +22,6 @@ import './wall-elevation.css';
 
 export function WallElevation({ wall }: { wall: Wall }) {
   const { t } = useTranslation();
-  const modal = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        onClick={() => {
-          setOpen(true);
-          modal.current?.showModal();
-        }}
-      >
-        {t('elevation.title')}
-      </button>
-      <dialog
-        ref={modal}
-        className="elevation"
-        aria-label={t('elevation.title')}
-        onClose={() => setOpen(false)}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        {open && <Drawing wall={wall} close={() => modal.current?.close()} />}
-      </dialog>
-    </>
-  );
-}
-
-function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
-  const { t } = useTranslation();
   const { byCode } = useCatalog();
   const project = useProjectStore((s) => s.project);
   const [bands, showBands] = useState(false);
@@ -58,7 +31,7 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
   const view = wallElevation(project, wall, side);
   const { list } = useCables();
   const [showSleeves, setShowSleeves] = useState(true);
-  const { lines, missing, connected, missingEntry, sleeves } = elevationWiring(
+  const { lines, blocked, missing, connected, missingEntry, sleeves } = elevationWiring(
     project,
     wall,
     side,
@@ -274,7 +247,6 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
         )}
       </dialog>
       <div className="elev-head">
-        <strong>{t('elevation.title')}</strong>
         <label>
           <input type="checkbox" checked={bands} onChange={(e) => showBands(e.target.checked)} />{' '}
           {t('model3.bands')}
@@ -298,7 +270,6 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
           {t(pdf === 'busy' ? 'wallPdf.working' : 'wallPdf.save')}
         </button>
         <button onClick={() => flip(!reverse)}>{t('elevation.flip')}</button>
-        <button onClick={close}>{t('elevation.close')}</button>
       </div>
       {bands && <BandLegend project={project} profile={profile} />}
       {pdf === 'failed' && <p role="alert">{t('wallPdf.error')}</p>}
@@ -807,7 +778,9 @@ function Drawing({ wall, close }: { wall: Wall; close: () => void }) {
                       {project.devices[row.id] && (
                         <>
                           <CableEntry device={project.devices[row.id]!} />
-                          {missing.has(row.id) ? (
+                          {blocked.has(row.id) ? (
+                            <small role="alert">Kolize s překladem – změňte přívod.</small>
+                          ) : missing.has(row.id) ? (
                             <small>{t('entry.missing')}</small>
                           ) : missingEntry.has(row.id) ? (
                             <small>{t('entry.preview')}</small>

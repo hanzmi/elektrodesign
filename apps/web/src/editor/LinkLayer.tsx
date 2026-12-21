@@ -129,7 +129,7 @@ export function LinkLayer(props: {
     if (!c || c.status === 'noRoute' || c.points.length < 2 || !props.floorId) return null;
     const runs: number[][] = [];
     let cur: number[] = [];
-    for (const pt of c.planPoints ?? c.points) {
+    for (const pt of c.lintelDetour ? c.points : (c.planPoints ?? c.points)) {
       if (pt.floorId === props.floorId) cur.push(pt.x, pt.y);
       else {
         if (cur.length >= 4) runs.push(cur);
@@ -192,7 +192,7 @@ export function LinkLayer(props: {
               isNew ? PREVIEW : isHot ? HIGHLIGHT : ((cable && props.colorOf?.(cable)) ?? base)
             }
             strokeWidth={isHot || isNew ? w * 1.8 : w}
-            {...(isNew ? { dash: [w * 3, w * 2] } : {})}
+            {...(isNew || cable?.status === 'noRoute' ? { dash: [w * 3, w * 2] } : {})}
             opacity={dim && !isHot ? 0.3 : 0.9}
             {...(isNew ? { listening: false } : pick(c.deviceId, kind))}
             data-testid={isNew ? 'link-line-preview' : 'link-line'}

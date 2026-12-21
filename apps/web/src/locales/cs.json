@@ -1922,6 +1922,8 @@
       "reservesMissing": "Rezervy nejsou zadané – délka je bez nich.",
       "frozenEdgeMissing": "Trasa zamčeného kabelu už neexistuje.",
       "heightUnknown": "Prvek nemá výšku – počítá se 0.",
+      "surfaceFeed": "Ověřte prostor a ochranu přívodu před lícem překladu. Model počítá s odstupem 20 mm bez sekání do betonu.",
+      "lintelConflict": "Kabel protíná překlad. Změňte směr přívodu nebo trasu. U zamčeného kabelu nejdřív odemkněte vedení.",
       "protectedArea": "Kabel zasahuje do ochranné zóny. Zkontrolujte ruční nebo zamčené vedení.",
       "outsideHorizontalZone": "Vodorovná drážka mimo horní a dolní pás projektu. Ověřte další povolené zóny.",
       "protectionRequired": "Část kabelu ve stěně je mimo zóny projektu. Zajistěte ochranu proti poškození nebo změňte trasu.",

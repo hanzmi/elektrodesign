@@ -184,7 +184,7 @@ function Floor({ id }: { id: Id }) {
               z = (side === 'right' ? 1 : -1) * (thicknessMm / 2 - (l.depthMm ?? 20));
             return [
               [x, l.z, z],
-              [x, l.z2, z],
+              [side === 'right' ? l.x2 : length - l.x2, l.z2, z],
             ] as XYZ[];
           });
       });

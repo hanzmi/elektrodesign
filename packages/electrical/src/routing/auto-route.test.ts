@@ -13,6 +13,7 @@ import {
 } from '@ed/core';
 import {
   addOpening,
+  proposeBlinds,
   addRiser,
   addRoutePath,
   detectFloorRooms,
@@ -30,7 +31,13 @@ import {
 } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
-import { setAutoRoute, setCableBends, setCableFree, setCableReserves } from '../cable-commands';
+import {
+  setCableType,
+  setAutoRoute,
+  setCableBends,
+  setCableFree,
+  setCableReserves,
+} from '../cable-commands';
 import {
   addPanelDevice,
   connectDevice,
@@ -778,7 +785,7 @@ describe('prostup stěnou', () => {
 });
 
 describe('okenní kontakty', () => {
-  const contact = (wire: boolean) => {
+  const contact = (wire: boolean, code = 'GEN-OKNO-KONTAKT') => {
     const s = twoRooms();
     door(s);
     const panelId = Object.keys(s.p.panels)[0] as Id;
@@ -786,7 +793,7 @@ describe('okenní kontakty', () => {
     s.run(
       addPanelDevice({ id: input, panelId, kind: 'knxBinaryInput', label: 'AFD1', channels: 4 }),
     );
-    const id = s.device('K', 'GEN-OKNO-KONTAKT', [7000, 2950], 2400);
+    const id = s.device('K', code, [7000, 2950], 2400);
     if (wire)
       s.run(
         connectDevice({
@@ -797,6 +804,20 @@ describe('okenní kontakty', () => {
     return { s, id };
   };
 
+  it.each(['GEN-OKNO-KONTAKT', 'GEN-EZS-MK', 'GEN-ZVONEK-TL'])(
+    '%s vykáže EIB-YStY a respektuje vlastní kabel',
+    (code) => {
+      const { s, id } = contact(true, code);
+      s.apply(s.propose());
+      const report = () => circuitRoutes(s.p, opts).totals.byType;
+      expect(report()).toEqual([
+        { cableType: 'EIB-YStY 2×2×0,8 Eca (4 kV)', lengthMm: expect.any(Number) },
+      ]);
+      expect(report()[0]!.lengthMm).toBeGreaterThan(0);
+      s.run(setCableType({ deviceId: id, kind: 'signal', cableType: 'Vlastní' }));
+      expect(report()[0]!.cableType).toBe('Vlastní');
+    },
+  );
   it('zapojený kontakt dostane koridor jako ostatní prvky, i když jinudy nic nevede', () => {
     const { s, id } = contact(true);
     const plan = s.propose();
@@ -1251,3 +1272,76 @@ describe('velikost úlohy', () => {
     expect(ms).toBeLessThan(5000 * Number(process.env['ED_PERF_SCALE'] ?? '1'));
   });
 });
+
+it.each(['floorConduit', 'ceilingConduit'] as const)(
+  'automatický návrh připojí žaluzii pod překladem přes %s',
+  (entry) => {
+    const s = room();
+    s.breaker('F1');
+    s.run(
+      addOpening({
+        wallId: Object.values(s.p.walls)[0]!.id,
+        kind: 'window',
+        offsetMm: 5000,
+        widthMm: 1600,
+        heightMm: 1500,
+        sillMm: 950,
+        blindCode: 'r.01',
+      }),
+    );
+    s.run(proposeBlinds({ floorId: s.floorId, catalogCode: 'GEN-ZAL-MOTOR' }));
+    const id = Object.values(s.p.devices).find((d) => d.placement.kind === 'opening')!.id;
+    s.run(updateDevice({ id, cableEntry: entry }));
+    s.run(
+      connectDevice({
+        deviceId: id,
+        to: { kind: 'panelDevice', panelDeviceId: s.id('F1'), channel: 1 },
+      }),
+    );
+    const plan = s.propose();
+    for (const p of [plan.preview, s.apply(plan)]) {
+      const c = cable(p, id);
+      expect(c.status).toBe('route');
+      expect(c.lengthMm).toBeGreaterThan(4000);
+      expect(circuitRoutes(p, opts).circuits.some((c) => c.missing)).toBe(false);
+    }
+  },
+);
+it.each(['floorConduit', 'ceilingConduit'] as const)(
+  'automatický návrh připojí žaluzii na líci překladu přes %s',
+  (entry) => {
+    const s = room();
+    s.breaker('F1');
+    s.run(
+      addOpening({
+        wallId: Object.values(s.p.walls)[0]!.id,
+        kind: 'window',
+        offsetMm: 5000,
+        widthMm: 1600,
+        heightMm: 1500,
+        sillMm: 900,
+        blindCode: 'r.01',
+      }),
+    );
+    s.run(proposeBlinds({ floorId: s.floorId, catalogCode: 'GEN-ZAL-MOTOR' }));
+    const id = Object.values(s.p.devices).find((d) => d.placement.kind === 'opening')!.id;
+    s.run(updateDevice({ id, heightMm: 2450, cableEntry: entry }));
+    s.run(
+      connectDevice({
+        deviceId: id,
+        to: { kind: 'panelDevice', panelDeviceId: s.id('F1'), channel: 1 },
+      }),
+    );
+    const plan = s.propose();
+    for (const p of [plan.preview, s.apply(plan)]) {
+      const c = cable(p, id);
+      expect(c.findings).toContain('surfaceFeed');
+      expect(c.points[1]).toMatchObject({ x: 5000, y: 70, zMm: 2450 });
+      expect(c.points[2]!.y).toBe(70);
+      expect(c.edgeIds.length).toBeGreaterThan(0);
+      expect(c.status).toBe('route');
+      expect(c.lengthMm).toBeGreaterThan(4000);
+      expect(circuitRoutes(p, opts).circuits.some((c) => c.missing)).toBe(false);
+    }
+  },
+);

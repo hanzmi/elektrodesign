@@ -233,7 +233,7 @@ describe('automatické vedení kabelů (M4 C4, C5)', () => {
     const s = build();
     expect(power(s, 'S1').cableType).toBe('CYKY-J 3×2,5');
     expect(power(s, 'L1').cableType).toBe('CYKY-J 3×1,5');
-    expect(bus(s, 'B2').cableType).toBe('J-Y(St)Y 2×2×0,8');
+    expect(bus(s, 'B2').cableType).toBe('EIB-YStY 2×2×0,8 Eca (4 kV)');
   });
 
   it('kabel přes stoupačku vede přes obě podlaží; body cesty nesou podlaží', () => {
@@ -1083,6 +1083,81 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
     expect([q!.x, q!.y]).toEqual([r!.x, r!.y]);
   });
 
+  it('přívod obejde uložení překladu, prodlouží kabel a zachová trasu v pohledu', () => {
+    const s = room(['ceilingConduit']);
+    const wall = Object.values(s.p.walls)[0]!;
+    s.run(updateDevice({ id: s.b, cableEntry: 'ceilingConduit' }));
+    const before = s.cable(s.b);
+    s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 3400, widthMm: 900 }));
+    const cable = s.cable(s.b);
+    expect(cable.lintelDetour).toBe(true);
+    expect(cable.stubMm - before.stubMm).toBe(300);
+    expect(cable.lengthMm!).toBeGreaterThan(before.lengthMm!);
+    expect(cable.points.some((q) => q.x === 4150)).toBe(true);
+    const view = wallElevation(s.p, wall, 'right');
+    for (const list of [[], [cable]]) {
+      const { lines } = elevationWiring(s.p, wall, 'right', view, list);
+      expect(lines.some((l) => l.x === 4150 && l.x2 === 4150)).toBe(true);
+      expect(
+        lines.some(
+          (l) =>
+            l.x === 4000 &&
+            l.x2 === 4000 &&
+            Math.max(l.z, l.z2) > 2200 &&
+            Math.min(l.z, l.z2) < 2000,
+        ),
+      ).toBe(false);
+    }
+  });
+  it.each(['floorConduit', 'ceilingConduit'] as const)(
+    'přívod na horní rám okna přes %s zachová trasu i metráž',
+    (laying) => {
+      const s = room([laying]);
+      const wall = Object.values(s.p.walls)[0]!;
+      s.run(updateDevice({ id: s.b, heightMm: 2450, cableEntry: laying }));
+      const before = s.cable(s.b);
+      s.run(
+        addOpening({
+          wallId: wall.id,
+          kind: 'window',
+          offsetMm: 4000,
+          widthMm: 1000,
+          sillMm: 950,
+          heightMm: 1500,
+        }),
+      );
+      const c = s.cable(s.b);
+      expect(c.status).toBe('route');
+      expect(c.lengthMm!).toBeGreaterThan(before.lengthMm!);
+      expect(c.points.some((pt) => pt.x === (laying === 'floorConduit' ? 3450 : 3200))).toBe(true);
+      expect(c.edgeIds).toEqual(before.edgeIds);
+    },
+  );
+  it('zamčený kabel přes překlad nelze vykázat jako platnou trasu', () => {
+    const s = room(['ceilingConduit']);
+    const c = s.cable(s.b);
+    s.run(
+      setCableLocked({
+        deviceId: s.b,
+        kind: 'power',
+        locked: true,
+        frozen: { points: c.points, edgeIds: c.edgeIds, lengthMm: c.pathMm + c.stubMm },
+      }),
+    );
+    s.run(
+      addOpening({
+        wallId: Object.values(s.p.walls)[0]!.id,
+        kind: 'door',
+        offsetMm: 3400,
+        widthMm: 900,
+      }),
+    );
+    const bad = s.cable(s.b);
+    expect(bad.status).toBe('noRoute');
+    expect(bad.findings).toContain('lintelConflict');
+    expect(bad.lengthMm).toBeNull();
+    expect(bad.points).toEqual([]);
+  });
   it('s trasou ve stropě vede po ní', () => {
     const s = room(['floorConduit', 'ceilingConduit']);
     const c = s.cable(s.light);

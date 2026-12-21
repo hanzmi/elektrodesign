@@ -83,6 +83,7 @@ export interface Masonry {
   height: number;
   depth: number;
   bed: number;
+  baseJoint?: number | undefined;
   joint: number;
   ringRow?: number | undefined;
   lintelSizes?: Record<string, { length: number; height: number }> | undefined;

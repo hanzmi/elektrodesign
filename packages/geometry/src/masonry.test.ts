@@ -563,3 +563,89 @@ it('příčka 6125 mm mezi líci s dveřmi 800 mm zachová převazbu i po vyrovn
     }
   }
 });
+const aku = {
+  ...m,
+  name: 'PORFIX AKU P20/1,8 PD 125',
+  length: 248,
+  height: 249,
+  depth: 125,
+  shift: 125,
+  joint: 2,
+  bed: 1,
+  minBond: 100,
+};
+it('AKU drží osy otvorů po 125 mm i přes dořezy v obou směrech', () => {
+  for (const reverse of [true, false]) {
+    const plan = masonryPlan(
+      6250,
+      1999,
+      [],
+      { ...aku, reverse, balanceEnds: true },
+      { fixed: { left: -62.5, right: -62.5 } },
+    );
+    expect(plan.bond).toBe(125);
+    const axes = (row: number) =>
+      plan.pieces
+        .filter((p) => p.row === row)
+        .flatMap((p) => p.channels ?? [])
+        .sort((a, b) => a - b);
+    expect(axes(1)).toHaveLength(49);
+    for (let row = 2; row <= 8; row++) expect(axes(row)).toEqual(axes(1));
+    for (const p of plan.pieces)
+      for (const x of p.channels!) {
+        expect([61.5, 186.5]).toContain(x - p.x + p.cutLeft!);
+        expect(x - p.x).toBeGreaterThanOrEqual(20);
+        expect(p.x + p.w - x).toBeGreaterThanOrEqual(20);
+      }
+  }
+});
+it('AKU nekreslí průchod přes okno, překlad, věnec ani pro jiný modul', () => {
+  const plan = masonryPlan(3000, 1999, [windowHole], {
+    ...aku,
+    ringRow: 7,
+    lintelHeight: 249,
+    bearing: 150,
+  });
+  expect(plan.pieces.some((p) => p.row === 7)).toBe(false);
+  for (const p of plan.pieces)
+    for (const x of p.channels!)
+      for (const v of [...plan.holes, ...plan.lintels]) {
+        if (v.y < p.y + p.h && v.y + v.h > p.y)
+          expect(x + 20 <= v.x || x - 20 >= v.x + v.w).toBe(true);
+      }
+  for (const config of [
+    { ...aku, joint: 0 },
+    { ...aku, name: 'PORFIX AKU P20/1,8 PDK 248', depth: 248 },
+    { ...aku, name: 'Vlastní' },
+  ]) {
+    expect(masonryPlan(3000, 1999, [], config).pieces.every((p) => !p.channels)).toBe(true);
+  }
+});
+it('zakládací spára posune jen řady, vynechá dveře a zachová výšku otvorů od desky', () => {
+  const cfg = { ...m, base: 10, top: 15, bed: 2, lintelHeight: 150, bearing: 150 };
+  const layout = (baseJoint: number) =>
+    masonryPlan(
+      4000,
+      2563,
+      [
+        { ...windowHole, kind: 'door', heightMm: 1900, sillMm: 0 },
+        { ...windowHole, offsetMm: 2200, sillMm: 900 },
+      ],
+      { ...cfg, baseJoint },
+      undefined,
+      200,
+    );
+  const p = layout(20);
+  expect(p.rows).toBe(10);
+  expect(p.courses.map((c) => c.y)).toEqual(Array.from({ length: 10 }, (_, i) => 20 + i * 252));
+  expect(p.courses.at(-1)?.h).toBe(250);
+  expect(p.foundation.map((b) => [b.x, b.w, b.h])).toEqual([
+    [0, 400, 20],
+    [800, 3200, 20],
+  ]);
+  expect(p.holes).toEqual(layout(0).holes);
+  expect(p.lintels).toEqual(layout(0).lintels);
+  expect(layout(30).courses.at(-1)?.h).toBe(240);
+  expect(() => layout(-1)).toThrow(/Zakládací/);
+  expect(() => layout(2538)).toThrow(/Zakládací/);
+});

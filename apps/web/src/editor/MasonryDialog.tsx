@@ -1,9 +1,13 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
   openingWallSpan,
+  wallElevation,
+  elevationWiring,
   masonryCorners,
   masonryPlan,
+  akuProfile,
   updateWall,
   masonryRun,
   roomFloors,
@@ -13,6 +17,10 @@ import {
 import { useProjectStore } from '../store';
 import './masonry.css';
 
+import { routeAll } from '@ed/electrical';
+import { useRoutingOptions } from './routing';
+import { WallElevation } from './WallElevation';
+import { useTranslation } from 'react-i18next';
 import { products } from './masonryProducts';
 const mm = (v: number) => v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const size = (p: { w: number; h: number }) => mm(p.w) + ' × ' + mm(p.h);
@@ -23,6 +31,7 @@ const fields = {
   height: 'Výška',
   depth: 'Tloušťka',
   bed: 'Ložná spára',
+  baseJoint: 'Zakládací spára (mm)',
   joint: 'Svislá spára',
   shift: 'Zkrácení v sudé řadě',
   left: 'Začátek ±',
@@ -48,14 +57,23 @@ function description(p: BlockPiece) {
       .join('')
   );
 }
-export function MasonryDialog({ wall }: { wall: Wall }) {
+export function WallDialog({ wall }: { wall: Wall }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [confirmClose, askClose] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [open, setOpen] = useState(false);
+  const { t } = useTranslation();
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  const [planning, setPlanning] = useState(true);
+  function switchView(plan: boolean) {
+    setPlanning(plan);
+    ref.current?.scrollTo(0, 0);
+  }
   function requestClose() {
-    if (dirty) askClose(true);
-    else ref.current?.close();
+    if (dirty) {
+      switchView(true);
+      askClose(true);
+    } else ref.current?.close();
   }
   useEffect(() => {
     if (!dirty) return;
@@ -69,18 +87,18 @@ export function MasonryDialog({ wall }: { wall: Wall }) {
   return (
     <>
       <button
-        data-testid="masonry-open"
+        data-testid="wall-detail-open"
         onClick={() => {
           setOpen(true);
           ref.current?.showModal();
         }}
       >
-        Kladečský plán
+        Zdivo a elektroinstalace
       </button>
       <dialog
         ref={ref}
-        className="masonry"
-        aria-label="Kladečský plán"
+        className={planning ? 'masonry wall-detail' : 'elevation wall-detail'}
+        aria-label={planning ? 'Kladečský plán' : t('elevation.title')}
         onKeyDown={(e) => e.stopPropagation()}
         onCancel={(e) => {
           e.preventDefault();
@@ -89,45 +107,76 @@ export function MasonryDialog({ wall }: { wall: Wall }) {
         }}
         onClose={() => {
           setOpen(false);
+          setPlanning(true);
           setDirty(false);
           askClose(false);
         }}
       >
+        <div className="wall-switch">
+          <div role="group" aria-label="Zobrazení stěny">
+            <button
+              disabled={confirmClose}
+              data-testid="masonry-open"
+              aria-pressed={planning}
+              onClick={() => switchView(true)}
+            >
+              Kladečský plán s elektroinstalací{dirty ? ' •' : ''}
+            </button>
+            <button
+              data-testid="section-open"
+              disabled={confirmClose}
+              aria-pressed={!planning}
+              onClick={() => switchView(false)}
+            >
+              Řez a kóty
+            </button>
+          </div>
+          <div className="wall-actions" hidden={!planning} ref={setActions} />
+          {!confirmClose && <button onClick={requestClose}>{t('elevation.close')}</button>}
+        </div>
         {open && (
-          <Layout
-            wall={wall}
-            close={() => ref.current?.close()}
-            requestClose={requestClose}
-            dirty={dirty}
-            markDirty={() => {
-              setDirty(true);
-              askClose(false);
-            }}
-            confirmClose={confirmClose}
-            resume={() => askClose(false)}
-          />
+          <div hidden={!planning}>
+            <Layout
+              actions={actions}
+              wall={wall}
+              close={() => ref.current?.close()}
+              dirty={dirty}
+              markDirty={() => {
+                setDirty(true);
+                askClose(false);
+              }}
+              confirmClose={confirmClose}
+              resume={() => askClose(false)}
+            />
+          </div>
+        )}
+        {open && (
+          <div className="wall-drawing" hidden={planning}>
+            <WallElevation wall={wall} />
+          </div>
         )}
       </dialog>
     </>
   );
 }
 function Layout({
+  actions,
   wall,
   close,
-  requestClose,
   dirty,
   markDirty,
   confirmClose,
   resume,
 }: {
+  actions: HTMLDivElement | null;
   wall: Wall;
   close: () => void;
-  requestClose: () => void;
   dirty: boolean;
   markDirty: () => void;
   confirmClose: boolean;
   resume: () => void;
 }) {
+  const { t } = useTranslation();
   const [saveError, setSaveError] = useState<string | null>(null);
   const { project, batch } = useProjectStore();
   const levels = useMemo(() => roomFloors(project, wall.floorId), [project, wall.floorId]);
@@ -164,10 +213,61 @@ function Layout({
   };
   const [draft, set] = useState<Masonry>({
     ...initial,
+    baseJoint: initial.baseJoint ?? 0,
     lintelHeight: initial.lintelHeight ?? 250,
     bearing: initial.bearing ?? 250,
     minBond: initial.minBond ?? Math.min(100, initial.length / 2),
   });
+  const opts = useRoutingOptions();
+  const preview = useMemo(() => {
+    const walls = { ...project.walls };
+    for (const { id, masonry } of segmentMasonry(view.parts, draft, view.openings))
+      walls[id] = { ...project.walls[id]!, masonry };
+    return { ...project, walls };
+  }, [project, view, draft]);
+  const cables = useMemo(() => routeAll(preview, opts), [preview, opts]);
+  const [faces, setFaces] = useState({ right: true, left: true });
+  // Převést lokální souřadnice obou líců na jednu osu průběžné stěny.
+  const wiring = useMemo(
+    () =>
+      (['right', 'left'] as const).map((side) => {
+        const back = side === 'left';
+        const axisX = (x: number) => (back ? view.length - x : x);
+        const devices = view.parts.flatMap((part) => {
+          const localSide = part.backwards !== back ? 'left' : 'right';
+          return wallElevation(project, part.wall, localSide, levels).devices.map((d) => ({
+            ...d,
+            x: back ? view.length - part.offset - part.length + d.x : part.offset + d.x,
+          }));
+        });
+        const { lines, blocked } = elevationWiring(
+          preview,
+          view.wall,
+          side,
+          { length: view.length, devices, openings: [] },
+          cables,
+        );
+        const floor = (x: number) =>
+          levels.adjacent(view.wall, axisX(x), side)[0]?.mm ?? levels.base;
+        return {
+          side,
+          blocked,
+          color: back ? '#7928ac' : '#c5340a',
+          label: back ? 'Druhá strana' : 'Přední strana',
+          devices: devices.flatMap((d) =>
+            d.heightMm === null ? [] : [{ ...d, x: axisX(d.x), z: floor(d.x) + d.heightMm }],
+          ),
+          lines: lines.map((l) => ({
+            ...l,
+            x: axisX(l.x),
+            x2: axisX(l.x2),
+            z: floor(l.x) + l.z,
+            z2: floor(l.x2) + l.z2,
+          })),
+        };
+      }),
+    [project, view, levels, cables, preview],
+  );
   const auto = draft.minBond !== 0;
   const [zoom, setZoom] = useState(false);
   const product = products.find(
@@ -237,6 +337,9 @@ function Layout({
     else delete lintelSizes[opening.id];
     change({ lintelSizes });
   }
+  const profile = akuProfile(draft);
+  const previousJoint = useRef(akuProfile(initial)?.paired ? 0 : initial.joint);
+  const [showChannels, show] = useState(true);
   const buildup = levels.base;
   const corners = masonryCorners(view.context, view.wall, draft);
   let plan: ReturnType<typeof masonryPlan> | undefined;
@@ -260,14 +363,28 @@ function Layout({
   }
   function download() {
     const data = [
-      'Řada;Odleva v plánu (mm);Od nosné desky (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl',
+      'Řada;Odleva v plánu (mm);Od nosné desky (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl' +
+        (plan?.aligned
+          ? ';Odříznout zleva (mm);Odříznout zprava (mm);Osy odleva v plánu (mm)'
+          : ''),
       ...pieces.map(
         (p) =>
           [p.row, p.x, p.y + draft.base, p.w, p.h, draft.depth]
             .map((n) => n.toFixed(2).replace('.', ','))
             .join(';') +
           ';' +
-          (p.full ? 'Celý' : description(p)),
+          (p.full ? 'Celý' : description(p)) +
+          (p.channels
+            ? ';' +
+              [p.cutLeft ?? 0, draft.length - p.w - (p.cutLeft ?? 0)].map(mm).join(';') +
+              ';' +
+              p.channels.map(mm).join(' / ')
+            : ''),
+      ),
+      ...(plan?.foundation ?? []).map((b) =>
+        ['', b.x, draft.base, b.w, b.h, draft.depth, 'Zakládací spára']
+          .join(';')
+          .replaceAll('.', ','),
       ),
       ...(plan?.ring
         ? [
@@ -298,6 +415,7 @@ function Layout({
           .replaceAll('.', ','),
       ),
     ];
+    if (plan?.aligned) for (let i = pieces.length + 1; i < data.length; i++) data[i] += ';;;';
     const url = URL.createObjectURL(
       new Blob(['\ufeff' + data.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
     );
@@ -311,8 +429,8 @@ function Layout({
     <>
       <header>
         <div>
-          <h2>Kladečský plán</h2>Stěna v ose {mm(view.length)} × {mm(wall.heightMm)} mm · tloušťka{' '}
-          {mm(wall.thicknessMm)} mm
+          Stěna v ose {mm(view.length)} × {mm(wall.heightMm)} mm · tloušťka {mm(wall.thicknessMm)}{' '}
+          mm
           {view.parts.length > 1 && (
             <div data-testid="masonry-run">
               Průběžná stěna · počet úseků {view.parts.length}. Uložením sjednotíte nastavení všech
@@ -320,33 +438,37 @@ function Layout({
             </div>
           )}
         </div>
-        {dirty && (
-          <strong role="status">
-            {confirmClose ? 'Uložit změny kladečského plánu?' : 'Neuložené změny'}
-          </strong>
-        )}
-        {!confirmClose && (
-          <button onClick={download} disabled={!pieces.length}>
-            Stáhnout CSV
-          </button>
-        )}
-        <button
-          className="save-block"
-          disabled={!plan || !draft.name.trim() || view.wall.locked}
-          onClick={save}
-        >
-          {confirmClose ? 'Uložit a zavřít' : 'Uložit ke stěně'}
-        </button>
-        {confirmClose ? (
-          <>
-            <button onClick={resume}>Pokračovat v úpravách</button>
-            <button onClick={close}>Zahodit změny</button>
-          </>
-        ) : (
-          <button onClick={requestClose}>Zavřít</button>
-        )}
-        {saveError && <strong role="alert">{saveError}</strong>}
       </header>
+      {actions &&
+        createPortal(
+          <>
+            {dirty && (
+              <strong role="status">
+                {confirmClose ? 'Uložit změny kladečského plánu?' : 'Neuložené změny'}
+              </strong>
+            )}
+            {!confirmClose && (
+              <button onClick={download} disabled={!pieces.length}>
+                Stáhnout CSV
+              </button>
+            )}
+            <button
+              className="save-block"
+              disabled={!plan || !draft.name.trim() || view.wall.locked}
+              onClick={save}
+            >
+              {confirmClose ? 'Uložit a zavřít' : 'Uložit ke stěně'}
+            </button>
+            {confirmClose && (
+              <>
+                <button onClick={resume}>Pokračovat v úpravách</button>
+                <button onClick={close}>Zahodit změny</button>
+              </>
+            )}
+            {saveError && <strong role="alert">{saveError}</strong>}
+          </>,
+          actions,
+        )}
       <div className="brick-body">
         <section>
           <h3>Napojení stěny</h3>
@@ -385,7 +507,20 @@ function Layout({
             value=""
             onChange={(e) => {
               const { name, length, height, depth } = products[Number(e.target.value)]!;
-              change({ name, length, height, depth, shift: length / 2 });
+              if (!profile?.paired) previousJoint.current = draft.joint;
+              const paired = akuProfile({ name, length, height, depth })?.paired;
+              change({
+                name,
+                length,
+                height,
+                depth,
+                shift: paired ? 125 : length / 2,
+                joint: paired
+                  ? 2
+                  : profile?.paired && draft.joint === 2
+                    ? previousJoint.current
+                    : draft.joint,
+              });
             }}
           >
             <option disabled value="">
@@ -409,9 +544,36 @@ function Layout({
               <a href={product.url} target="_blank" rel="noreferrer">
                 Karta výrobku {product.name.startsWith('PORFIX AKU') ? 'PORFIX' : 'DEK'} ↗
               </a>{' '}
-              · Spáry a založení nastavte zvlášť. Hodnoty zůstaly zachované.
+              ·{' '}
+              {profile?.paired
+                ? 'Zkontrolujte ložnou spáru a založení.'
+                : 'Spáry a založení nastavte zvlášť.'}
             </p>
           )}
+          {profile &&
+            (!profile.paired ? (
+              <p>Jeden středový otvor. Při poloviční vazbě na sebe otvory nenavazují.</p>
+            ) : plan?.aligned ? (
+              <div className="aku-info">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showChannels}
+                    onChange={(e) => show(e.target.checked)}
+                  />{' '}
+                  Zobrazit elektrokanálky
+                </label>
+                Ø {profile.diameter} mm · rozteč a posun řad 125 mm. Modul 250 mm počítá s rozdílem
+                2 mm ve svislé spáře. Osy jsou orientační, průchodnost ověřte při zdění.
+              </div>
+            ) : (
+              <div className="aku-info">
+                Kanálky nejsou zarovnané.{' '}
+                <button onClick={() => change({ joint: 2, shift: 125 })}>
+                  Nastavit modul 250 mm a posun 125 mm
+                </button>
+              </div>
+            ))}
           {!!options.length && (
             <select
               aria-label="Převzít tvárnici"
@@ -445,6 +607,7 @@ function Layout({
             {input('height')}
             {input('depth')}
             {input('bed')}
+            {input('baseJoint')}
             {input('joint')}
             {auto ? (
               <label>
@@ -473,29 +636,37 @@ function Layout({
             />{' '}
             Minimalizovat dořezy
           </label>
-          {auto && (
+          <p>
+            Zakládací spára se počítá jednou pod první řadou, nad hodnotou „Vynechat dole“.{' '}
+            {plan && <>První řada začíná {mm(plan.courses[0]!.y + draft.base)} mm nad deskou.</>}
+          </p>
+          {auto && !plan?.aligned && (
             <p>
               Dořezy se pokusí přesunout od rohů a ostění o jednu spáru dovnitř řady. Minimální
               posun ověřte podle výrobce.
             </p>
           )}
-          {auto && ((corners.fixed.left ?? 0) < 0 || (corners.fixed.right ?? 0) < 0) && (
-            <>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={draft.balanceEnds ?? false}
-                  onChange={(e) => change({ balanceEnds: e.target.checked })}
-                />{' '}
-                Vyrovnat krátké dořezy na tupo
-              </label>
-              <p>
-                Díl kratší než čtvrtina tvárnice se podle možností rozdělí se sousedním kusem. Může
-                přibýt řezů.
-              </p>
-            </>
-          )}
-          <button onClick={() => change({ minBond: 0, shift: draft.length / 2 })}>
+          {auto &&
+            !plan?.aligned &&
+            ((corners.fixed.left ?? 0) < 0 || (corners.fixed.right ?? 0) < 0) && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.balanceEnds ?? false}
+                    onChange={(e) => change({ balanceEnds: e.target.checked })}
+                  />{' '}
+                  Vyrovnat krátké dořezy na tupo
+                </label>
+                <p>
+                  Díl kratší než čtvrtina tvárnice se podle možností rozdělí se sousedním kusem.
+                  Může přibýt řezů.
+                </p>
+              </>
+            )}
+          <button
+            onClick={() => change({ minBond: 0, shift: profile?.paired ? 125 : draft.length / 2 })}
+          >
             Poloviční vazba
           </button>
           <label>
@@ -698,6 +869,39 @@ function Layout({
                   {zoom ? 'Celá stěna' : 'Zvětšit plán'}
                 </button>
               </div>
+              {cables.some(
+                (c) =>
+                  c.findings.includes('surfaceFeed') &&
+                  wiring.some((w) =>
+                    w.devices.some((d) => d.id === c.deviceId || d.id === c.toDeviceId),
+                  ),
+              ) && <p role="alert">{t('cable.finding.surfaceFeed')}</p>}
+              {wiring.some((w) => w.blocked.size > 0) && (
+                <p role="alert">
+                  Kolize s překladem. Změňte trasu nebo přívod u prvku{' '}
+                  {wiring
+                    .flatMap((w) =>
+                      w.devices
+                        .filter((d) => w.blocked.has(d.id))
+                        .map((d) => d.code + ' (' + mm(d.x + plan.left) + ' mm zleva)'),
+                    )
+                    .join(', ')}
+                  .
+                </p>
+              )}
+              <div className="wire-key">
+                {wiring.map(({ side, color, label, devices }) => (
+                  <label key={side} style={{ color }}>
+                    <input
+                      type="checkbox"
+                      checked={faces[side]}
+                      onChange={(e) => setFaces({ ...faces, [side]: e.target.checked })}
+                    />
+                    {label} · {devices.length} prvků
+                  </label>
+                ))}
+                <span>Plná čára – kabel · čárkovaná – plánovaný přívod</span>
+              </div>
               <div className="brick-scroll">
                 <svg
                   aria-label="Rozložení tvárnic"
@@ -713,6 +917,19 @@ function Layout({
                       : { height: '41vh' }
                   }
                 >
+                  {plan.foundation.map((b) => (
+                    <rect
+                      key={'mortar' + b.x}
+                      data-testid="base-joint"
+                      x={b.x}
+                      y={plan.rise - b.h}
+                      width={b.w}
+                      height={b.h}
+                      fill="#96704a"
+                    >
+                      <title>Zakládací spára · {mm(b.h)} mm</title>
+                    </rect>
+                  ))}
                   {plan.courses.map((c, i) => (
                     <g key={i} fill="#b3bfca">
                       <title>Sousední stěna · řada {i + 1}</title>
@@ -760,6 +977,21 @@ function Layout({
                           stroke="#fff"
                           fill={p === selectedPiece ? '#087665' : p.full ? '#b8d7ef' : '#ffc374'}
                         />
+                        {showChannels &&
+                          p.channels?.map((x) => (
+                            <line
+                              key={x}
+                              data-testid="aku-axis"
+                              x1={x}
+                              x2={x}
+                              y1={plan.rise - p.y - p.h}
+                              y2={plan.rise - p.y}
+                              stroke={p === selectedPiece ? 'white' : '#036c64'}
+                              strokeWidth={1.4}
+                              vectorEffect="non-scaling-stroke"
+                              pointerEvents="none"
+                            />
+                          ))}
                         {!p.full && !p.notches.length && fs > draft.length / 18 && (
                           <text
                             x={p.x + p.w / 2}
@@ -841,6 +1073,61 @@ function Layout({
                       />
                     ) : null;
                   })}
+                  <svg
+                    width={plan.width}
+                    height={plan.rise}
+                    overflow="hidden"
+                    data-testid="masonry-wiring"
+                  >
+                    {wiring.map(
+                      ({ side, color, lines }) =>
+                        faces[side] && (
+                          <g key={side} pointerEvents="none" strokeLinecap="round">
+                            {lines.map((l, i) => (
+                              <g key={i} strokeDasharray={l.planned ? '6 4' : undefined}>
+                                {['white', color].map((stroke, k) => (
+                                  <line
+                                    key={stroke}
+                                    data-testid={
+                                      k ? (l.planned ? 'brick-planned' : 'brick-cable') : undefined
+                                    }
+                                    x1={plan.left + l.x}
+                                    x2={plan.left + l.x2}
+                                    y1={plan.rise + draft.base - l.z}
+                                    y2={plan.rise + draft.base - l.z2}
+                                    vectorEffect="non-scaling-stroke"
+                                    stroke={stroke}
+                                    strokeWidth={k ? 2.6 : 4.6}
+                                  />
+                                ))}
+                              </g>
+                            ))}
+                          </g>
+                        ),
+                    )}
+                    {wiring.map(
+                      ({ side, color, devices, label }) =>
+                        faces[side] && (
+                          <g key={side} fill={color} stroke="white" strokeWidth={1.5}>
+                            {devices.map((d) => (
+                              <circle
+                                key={d.id}
+                                data-testid="brick-device"
+                                vectorEffect="non-scaling-stroke"
+                                cx={plan.left + d.x}
+                                cy={plan.rise + draft.base - d.z}
+                                r={d.diameter / 2}
+                              >
+                                <title>
+                                  {d.code} · {label} · zleva {mm(plan.left + d.x)} mm · nad podlahou{' '}
+                                  {mm(d.heightMm!)} mm
+                                </title>
+                              </circle>
+                            ))}
+                          </g>
+                        ),
+                    )}
+                  </svg>
                 </svg>
                 <small>
                   Čárkovaně · čistá podlaha nad deskou{' '}
@@ -851,6 +1138,16 @@ function Layout({
                 <p className="brick-info">
                   Řada {selectedPiece.row} · odleva {mm(selectedPiece.x)} mm ·{' '}
                   {description(selectedPiece)} mm
+                  {selectedPiece.channels && (
+                    <>
+                      {' '}
+                      · Osy odleva v plánu:{' '}
+                      {selectedPiece.channels.map(mm).join(' / ') || 'žádná celá'}{' '}
+                      {selectedPiece.channels.length ? 'mm' : ''} · Odříznout zleva{' '}
+                      {mm(selectedPiece.cutLeft ?? 0)} mm, zprava{' '}
+                      {mm(draft.length - selectedPiece.w - (selectedPiece.cutLeft ?? 0))} mm
+                    </>
+                  )}
                 </p>
               )}
               <label>

@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { newProject, drawPolyline, pickItem, selectMode, useTool, clickMm } from './helpers';
+import {
+  setOpeningKind,
+  newProject,
+  drawPolyline,
+  pickItem,
+  selectMode,
+  useTool,
+  clickMm,
+} from './helpers';
 test('řez oknem zůstane při otočení na stejném místě', async ({ page }) => {
   await newProject(page);
   await page.getByText('Začít s průvodcem').click();
@@ -9,7 +17,8 @@ test('řez oknem zůstane při otočení na stejném místě', async ({ page }) 
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 7');
   await page.getByRole('button', { name: 'Výběr', exact: true }).click();
   await clickMm(page, 850, 50);
-  await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  await page.getByTestId('wall-detail-open').click();
+  await page.getByTestId('section-open').click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
   const bands = dialog.getByLabel('Instalační zóny');
   await bands.check();
@@ -59,7 +68,15 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   await entry.selectOption('ceilingConduit');
   await useTool(page, 'Stěna');
   await clickMm(page, 2500, 0);
-  await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  await page.getByTestId('wall-detail-open').click();
+  const bricks = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await expect(bricks.getByTestId('brick-device')).toHaveCount(1);
+  const markerX = await bricks.getByTestId('brick-device').getAttribute('cx');
+  await expect(bricks.getByTestId('brick-planned')).toHaveAttribute('x1', markerX!);
+  await bricks.getByLabel(/Přední strana/).uncheck();
+  await expect(bricks.getByTestId('brick-device')).toHaveCount(0);
+  await bricks.getByLabel(/Přední strana/).check();
+  await page.getByTestId('section-open').click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
   await expect(dialog.getByTestId('dim-left')).toHaveText('1000');
   await expect(dialog.getByTestId('dim-height')).toHaveText(['300', '2600']);
@@ -133,7 +150,8 @@ test('překryv protilehlých krabic po změně hloubky zmizí', async ({ page })
   }
   await useTool(page, 'Stěna');
   await clickMm(page, 2500, 0);
-  await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  await page.getByTestId('wall-detail-open').click();
+  await page.getByTestId('section-open').click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
   const depth = dialog.getByRole('spinbutton', { name: /Hloubka krabice/ });
   await depth.fill('170');
@@ -171,7 +189,8 @@ test('sdílená výška změní jen vybranou zásuvku a posun přenese přívod'
   }
   await useTool(page, 'Stěna');
   await clickMm(page, 3000, 0);
-  await page.getByRole('button', { name: 'Pohled na stěnu' }).click();
+  await page.getByTestId('wall-detail-open').click();
+  await page.getByTestId('section-open').click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
   const edit = page.getByRole('dialog', { name: 'Upravit kótu' });
   await dialog.getByLabel('Vedení kabelu', { exact: true }).first().selectOption('floorConduit');
@@ -198,4 +217,38 @@ test('sdílená výška změní jen vybranou zásuvku a posun přenese přívod'
   await expect(page.getByTestId('device-height')).toHaveValue('450');
   await clickMm(page, 1000, 200);
   await expect(page.getByTestId('device-height')).toHaveCount(0);
+});
+
+test('přívod v kladečském plánu obejde překlad i po změně jeho délky', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'door');
+  await clickMm(page, 1600, 0);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 200);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('ceilingConduit');
+  await useTool(page, 'Stěna');
+  await clickMm(page, 3000, 0);
+  await page.getByTestId('wall-detail-open').click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  const lines = d.getByTestId('brick-planned');
+  await expect(lines).toHaveCount(5);
+  const before = Number(await lines.nth(2).getAttribute('x1'));
+  await d.getByRole('button', { name: /^P1 ·/ }).click();
+  await d.getByLabel('Celková délka (mm)').fill('1800');
+  await d.getByText('Hotovo', { exact: true }).click();
+  await expect(lines).toHaveCount(5);
+  expect(Number(await lines.nth(2).getAttribute('x1'))).toBeLessThan(before);
 });
