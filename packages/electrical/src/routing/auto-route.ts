@@ -56,6 +56,7 @@ import {
   deviceInfos,
   needsOwnCircuit,
   proposeWiring,
+  isKnxDevice,
 } from '../proposal';
 import { twoOptOpenPath } from '../two-opt';
 import { type RoutingOptions, plannedEdges, routeAll, routeAllows, routePlanes } from './route';
@@ -1027,10 +1028,15 @@ function wireSockets(project: Project, opts: AutoRouteOptions) {
 
 export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
   const wired = wireSockets(source, opts);
-  const project = wired.state;
+  const bus = Object.values(wired.state.devices).some((d) =>
+    isKnxDevice(opts.itemOf(d.catalogCode)),
+  )
+    ? proposeWiring(wired.state, { ...opts, busOnly: true })
+    : null;
+  const project = bus?.preview ?? wired.state;
   const set = autoRouteSettings(project);
   const ctx = { ids: opts.ids, actor: 'automation' as const };
-  const warnings: AutoRouteWarning[] = [...wired.warnings];
+  const warnings: AutoRouteWarning[] = [...wired.warnings, ...(bus?.warnings ?? [])];
   const replaced = replaceableEdges(project);
   const kept = Object.values(project.routeEdges).filter(
     (e) => (e.laying === 'floorConduit' || e.laying === 'ceilingConduit') && !replaced.has(e.id),
@@ -1052,6 +1058,11 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     if (panel) places.add(panel);
     for (const d of c.devices) places.add(frameFeed(project, d).id);
   }
+  for (const s of cableSpecs(project, opts.itemOf)) {
+    if (s.kind !== 'bus') continue;
+    places.add(frameFeed(project, s.deviceId).id);
+    places.add(frameFeed(project, s.toDeviceId).id);
+  }
   const nets = new Map<AutoRouteLaying, Net>();
   const netOf = (laying: AutoRouteLaying): Net => {
     const net = nets.get(laying) ?? buildNet(project, set, laying, places, replaced);
@@ -1060,7 +1071,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   };
 
   let base = project;
-  const commands: Command[] = [...wired.commands];
+  const commands: Command[] = [...wired.commands, ...(bus?.commands ?? [])];
   const topology = topologyCommands(project, opts, set, netOf('floorConduit'), first.circuits);
   for (const c of topology.commands) {
     commands.push(c);
@@ -1086,8 +1097,13 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   let ceilingPanel = false;
   const unreachable: { label: string; sameFloor: boolean; deviceId: Id }[] = [];
   for (const s of cableSpecs(base, opts.itemOf)) {
-    const target = circuitOf.get(s.deviceId);
-    if ((s.kind !== 'power' && s.kind !== 'signal') || !target) continue;
+    const line = s.kind === 'bus' && s.lineId ? base.busLines[s.lineId] : undefined;
+    const target = line
+      ? { key: 'bus:' + line.id, label: 'KNX ' + line.area + '.' + line.line }
+      : s.kind === 'power' || s.kind === 'signal'
+        ? circuitOf.get(s.deviceId)
+        : undefined;
+    if (!target) continue;
     const { key: circuit, label } = target;
     const a = frameFeed(base, s.deviceId);
     const b = frameFeed(base, s.toDeviceId);

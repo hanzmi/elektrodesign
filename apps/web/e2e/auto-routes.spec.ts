@@ -200,3 +200,33 @@ test.describe('automatický návrh kabelových tras', () => {
     );
   });
 });
+
+test('samostatná linie KNX propojí tlačítko a PIR z návrhu tras', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await pickItem(page, 'GEN-KNX-TL6');
+  await clickMm(page, 600, 300);
+  await pickItem(page, 'GEN-KNX-PIR');
+  await clickMm(page, 2100, 1800);
+  await selectMode(page);
+  await openPanel(page);
+  await page.getByTestId('auto-route-propose').click();
+  await expect(page.getByTestId('auto-route-circuit')).toContainText('KNX 1.1');
+  await expect(page.getByTestId('auto-route-types')).toContainText('EIB-YStY');
+  await page.getByTestId('auto-route-apply').click();
+  await page.getByTestId('view-knx').click();
+  await expect(page.getByTestId('knx-line')).toContainText('Linie 1.1');
+  await expect(page.getByTestId('knx-line')).toContainText('KNX tlačítko');
+  await expect(page.getByTestId('knx-line')).toContainText('KNX detektor');
+});

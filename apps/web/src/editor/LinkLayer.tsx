@@ -46,7 +46,7 @@ export function LinkLayer(props: {
   /** Prvky skryté v zobrazení: jejich kabely, vazby a štítky se nekreslí. */
   hidden?: ReadonlySet<Id>;
   /** Prvky, jejichž silový kabel kreslí jiná vrstva (trasy obvodů). */
-  drawnElsewhere?: ReadonlySet<Id> | undefined;
+  drawnElsewhere?: ReadonlySet<string> | undefined;
   layer: Layer;
   selectedId: Id | null;
   labels: Map<Id, string>;
@@ -233,7 +233,12 @@ export function LinkLayer(props: {
     }
   if (showControl && props.cables)
     for (const c of props.cables.values()) {
-      if (c.kind !== 'bus' || props.hidden?.has(c.deviceId)) continue;
+      if (
+        c.kind !== 'bus' ||
+        props.hidden?.has(c.deviceId) ||
+        props.drawnElsewhere?.has('bus:' + c.deviceId)
+      )
+        continue;
       const isHot =
         selectedId === c.deviceId || selectedId === c.toDeviceId || isSelCable(c.deviceId, 'bus');
       const runs = cablePoints(c) ?? [];

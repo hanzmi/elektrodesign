@@ -7,6 +7,7 @@ import {
 } from '@ed/core';
 import {
   isAutoRouted,
+  isKnxDevice,
   panelFeeder,
   autoRouteSettings,
   proposeRoutes,
@@ -31,6 +32,8 @@ export function AutoRoutePanel() {
     project: p,
     routePlan: plan,
     setRoutePlan,
+    updateSettings,
+    settings,
     setAutoRouteOpen,
     hiddenCircuits,
     setHiddenCircuits,
@@ -55,7 +58,10 @@ export function AutoRoutePanel() {
   if (!shown) return null;
   const { routes, colors } = shown;
   const hasOutlets = (Object.keys(p.devices) as Id[]).some(
-    (id) => isAutoRouted(p, opts, id) || panelFeeder(p, id) !== null,
+    (id) =>
+      isKnxDevice(opts.itemOf(p.devices[id]!.catalogCode)) ||
+      isAutoRouted(p, opts, id) ||
+      panelFeeder(p, id) !== null,
   );
   const toggle = (key: string) =>
     setHiddenCircuits(
@@ -206,6 +212,11 @@ export function AutoRoutePanel() {
                 const { commands } = plan;
                 discard();
                 batch(commands, t('autoRoute.undoLabel'), autoCtx);
+                if (
+                  settings.linkLayer === 'power' &&
+                  routes.circuits.some((c) => 'lineId' in c.circuit)
+                )
+                  updateSettings({ linkLayer: 'all' });
               }}
             >
               {t('proposal.apply')}

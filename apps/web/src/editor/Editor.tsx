@@ -296,7 +296,9 @@ export function Editor(props: {
       circuitRoutes
         ? new Set(
             circuitRoutes.routes.circuits.flatMap((c) =>
-              c.cables.filter((x) => x.edgeIds.length).map((x) => x.deviceId),
+              c.cables
+                .filter((x) => x.edgeIds.length)
+                .map((x) => (x.kind === 'bus' ? 'bus:' + x.deviceId : x.deviceId)),
             ),
           )
         : undefined,
