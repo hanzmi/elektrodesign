@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { ROOM_TEMPLATES } from '../../packages/catalog/src/index';
 import {
   DEFAULT_KNX_SCHEME,
@@ -18,7 +20,7 @@ import {
   setGroupAddressScheme,
   setKnxScheme,
 } from '../../packages/electrical/src/index';
-import { projectSchema } from '../../packages/io/src/index';
+import { parseProject, projectSchema, stableStringify } from '../../packages/io/src/index';
 import { loadBuiltinProfile } from '../../packages/rules/src/index';
 import { describe, expect, it } from 'vitest';
 import { type KnxHouse, buildKnxHouse, itemOf } from './house';
@@ -314,4 +316,12 @@ describe('uložení projektu', () => {
     });
     expect(projectSchema.safeParse(s.p).error).toBeUndefined();
   });
+});
+
+/** Uložený projekt pro e2e a ruční zkoušení; po změně domu ho přepíše UPDATE_FIXTURES=1. */
+it('uložený zkušební projekt odpovídá stavbě v house.ts', () => {
+  const file = fileURLToPath(new URL('./house.project.json', import.meta.url));
+  const p = buildKnxHouse().p;
+  if (process.env['UPDATE_FIXTURES']) writeFileSync(file, stableStringify(p));
+  expect(parseProject(JSON.parse(readFileSync(file, 'utf8')))).toEqual(parseProject(p));
 });

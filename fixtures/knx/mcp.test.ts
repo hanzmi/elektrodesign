@@ -59,7 +59,7 @@ describe('MCP: šablony místností', () => {
     const choice = r.data.details.find((d) => d.type === 'choice' && 'options' in d)!;
     expect(choice['options']).toContainEqual({
       key: expect.stringContaining('ch:') as string,
-      name: 'LED pásek 24 V CCT (nastavitelná bílá)',
+      name: 'LED pásek 24 V CCT (nastavitelná bílá) · RD/AK3.A',
     });
     expect(r.data.details).toHaveLength(KNX_PAGE);
   });

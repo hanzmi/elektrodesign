@@ -1,4 +1,10 @@
-import type { KnxPlan, KnxPlanItem, SlotMatch } from '@ed/electrical';
+import {
+  type KnxPlan,
+  type KnxPlanItem,
+  type SlotMatch,
+  terminalLabel,
+  traceToPanel,
+} from '@ed/electrical';
 import { type Id, type Project } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import cs from './locales/cs.json';
@@ -19,6 +25,11 @@ export function knxTexts(p: Project, itemOf: ItemOf) {
   const roomName = (id: Id | null) => {
     const r = id && p.rooms[id];
     return r ? [r.number, r.name].filter(Boolean).join(' ') : '–';
+  };
+  /** Název v nabídce: stejné prvky odliší svorka v rozvaděči. */
+  const optionName = (id: Id) => {
+    const { terminal } = traceToPanel(p, id);
+    return terminal ? `${deviceName(id)} · ${terminalLabel(p, terminal)}` : deviceName(id);
   };
   const press = (b: { key: number; long: boolean }) =>
     `${cs.knxPlan.key} ${b.key} ${b.long ? cs.knxPlan.long : cs.knxPlan.short}`;
@@ -47,5 +58,5 @@ export function knxTexts(p: Project, itemOf: ItemOf) {
   };
   const conflictText = (c: KnxPlan['conflicts'][number]) =>
     `${roomName(c.roomId)} · ${deviceName(c.controllerId)} · ${press(c)} · ${action(c.action)} (${slotName(c.slotId)}): ${cs.knxTemplate.conflict[c.code]}`;
-  return { deviceName, roomName, itemText, conflictText };
+  return { deviceName, optionName, roomName, itemText, conflictText };
 }

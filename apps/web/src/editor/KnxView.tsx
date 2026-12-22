@@ -1,6 +1,7 @@
 import {
   type BusMemberRef,
   type Id,
+  type ControlFunction,
   type ControlTarget,
   GROUP_ADDRESS_SCHEMES,
   type GroupAddressScheme,
@@ -11,6 +12,8 @@ import {
   busLineReport,
   knxIndex,
   groupAddressCsv,
+  groupAddressXml,
+  gaDpt,
   parseGroupAddress,
   setBusLineOrder,
   setGroupAddress,
@@ -29,6 +32,8 @@ import { useCircuitLabels } from './circuit-labels';
 import { metres, useCables, useRoutingOptions } from './routing';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { KnxEtsImport } from './KnxEtsImport';
+import { KnxPlanDialog } from './KnxPlanDialog';
+import { KnxSchemeEditor } from './KnxSchemeEditor';
 
 /**
  * Záložka KNX (M3b): linie s kontrolou počtu zařízení a odběru, účastníci s fyzickými adresami,
@@ -158,27 +163,33 @@ export function KnxView() {
             options={GROUP_ADDRESS_SCHEMES.map((s) => [s, t(`knx.schemeOpt.${s}`)])}
             onChange={(v) => dispatch(setGroupAddressScheme({ scheme: v as GroupAddressScheme }))}
           />
-          <button
-            data-testid="knx-export"
-            disabled={gas.length === 0}
-            onClick={() =>
-              downloadBytes(
-                new TextEncoder().encode(
-                  groupAddressCsv(p, {
-                    functionName: (f) => t(`link.function.${f}`),
-                    itemOf: (c) => byCode.get(c) ?? null,
-                    verifyText: t('knx.verify'),
-                  }),
-                ),
-                `${t('knx.fileName')}.csv`,
-                'text/csv',
-              )
-            }
-          >
-            {t('knx.export')}
-          </button>
+          <KnxPlanDialog />
+          {(['csv', 'xml'] as const).map((format) => (
+            <button
+              key={format}
+              data-testid={format === 'csv' ? 'knx-export' : 'knx-export-xml'}
+              disabled={gas.length === 0}
+              onClick={() => {
+                const options = {
+                  functionName: (f: ControlFunction) => t(`link.function.${f}`),
+                  itemOf: (c: string) => byCode.get(c) ?? null,
+                  verifyText: t('knx.verify'),
+                };
+                const text =
+                  format === 'csv' ? groupAddressCsv(p, options) : groupAddressXml(p, options);
+                downloadBytes(
+                  new TextEncoder().encode(text),
+                  `${t('knx.fileName')}.${format}`,
+                  format === 'csv' ? 'text/csv' : 'application/xml',
+                );
+              }}
+            >
+              {t(format === 'csv' ? 'knx.export' : 'knx.exportXml')}
+            </button>
+          ))}
           <KnxEtsImport memberText={memberText} />
         </div>
+        {p.groupAddressScheme === 'roles' && <KnxSchemeEditor />}
         {keys.length > 0 && (
           <p className="hint">
             CSV pro ETS6 obsahuje skupinové adresy a popis stisků. Parametry tlačítek a přiřazení
@@ -187,8 +198,7 @@ export function KnxView() {
         )}
         {missing.length > 0 && (
           <p role="alert">
-            Povely bez adresy se neexportují ({missing.length}). Použijte Elektro → Navrhnout
-            zapojení.
+            Povely bez adresy se neexportují ({missing.length}). Použijte Navrhnout adresy a vazby.
           </p>
         )}
         {gas.length === 0 ? (
@@ -225,8 +235,11 @@ export function KnxView() {
                   <td>
                     {g.name || targetText(g.target)}
                     {g.origin === 'manual' && <span className="meta"> · {t('knx.manual')}</span>}
+                    {g.verify && <span className="meta"> · {t('knx.verify')}</span>}
                   </td>
-                  <td>{t(`link.function.${g.function}`)}</td>
+                  <td>
+                    {t(`link.function.${g.function}`)} <code>{gaDpt(p, g) ?? '?'}</code>
+                  </td>
                 </tr>
               ))}
             </tbody>

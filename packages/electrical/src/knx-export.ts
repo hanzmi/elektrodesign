@@ -34,14 +34,13 @@ export const functionDpt = (p: Pick<Project, 'knxScheme'>, f: ControlFunction): 
   roleDpt(knxSchemeOf(p), FUNCTION_ROLE[f]);
 
 /**
- * Datový typ adresy „1.001“: uložený; adresám z dřívějších verzí (bez role) podle funkce.
- * Null = chybí.
+ * Datový typ adresy „1.001“: uložený, jinak podle role (ručně zadané adresy a adresy
+ * z dřívějších verzí). Null = uživatel nebo import ho uvedl jako neznámý.
  */
 export const gaDpt = (
   p: Pick<Project, 'knxScheme'>,
   g: Pick<GroupAddress, 'dpt' | 'role' | 'function'>,
-): string | null =>
-  g.dpt !== undefined ? g.dpt : g.role ? null : roleDpt(knxSchemeOf(p), gaRoleOf(g));
+): string | null => (g.dpt !== undefined ? g.dpt : roleDpt(knxSchemeOf(p), gaRoleOf(g)));
 
 /** „1.001“ → „DPST-1-1“ (zápis ETS). */
 export function etsDpt(dpt: string): string {

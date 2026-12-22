@@ -116,7 +116,7 @@ function planDetails(
   plan: KnxPlan,
   itemOf: (code: string) => CatalogItem | null,
 ): KnxDetail[] {
-  const { deviceName, roomName, itemText, conflictText } = knxTexts(p, itemOf);
+  const { deviceName, optionName, roomName, itemText, conflictText } = knxTexts(p, itemOf);
   const out: KnxDetail[] = [];
   for (const r of plan.rooms) {
     const room = roomName(r.roomId);
@@ -134,7 +134,7 @@ function planDetails(
           text: `${room}: vyber přístroj pro ${slotName(s.slotId)} (choices)`,
           roomId: r.roomId,
           slotId: s.slotId,
-          options: s.options.map((o) => ({ key: o.key, name: deviceName(o.deviceId) })),
+          options: s.options.map((o) => ({ key: o.key, name: optionName(o.deviceId) })),
         });
   }
   for (const c of plan.conflicts)
