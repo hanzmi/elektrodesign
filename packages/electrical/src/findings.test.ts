@@ -296,3 +296,50 @@ describe('nálezy kontrol (M5c R8)', () => {
     expect(f.filter((x) => x.code === 'phaseMismatch')).toHaveLength(1);
   });
 });
+
+it('kontroluje jističe zdrojů, elektroniky a jednotlivých kanálů, vynechá rezervu', () => {
+  const s = setup(),
+    rh = s.panel('RP', 0);
+  const a = s.pd(rh, 'breaker', 'FA06'),
+    b = s.pd(rh, 'breaker', 'FA07'),
+    c = s.pd(rh, 'breaker', 'FA09');
+  s.pd(rh, 'breaker', 'FA10');
+  s.pd(rh, 'dcSupply', 'ZD', { supplyId: b });
+  s.pd(rh, 'knxActuator', 'AK1', {
+    channelType: 'blind',
+    channels: 2,
+    supplyId: a,
+    channelSupplies: [null, c],
+  });
+  expect(
+    s
+      .findings()
+      .filter((f) => f.code === 'noRating')
+      .map((f) => f.params['label'])
+      .sort(),
+  ).toEqual(['FA06', 'FA07', 'FA09']);
+});
+it('samostatný spotřebič varuje jen na sdíleném vývodu', () => {
+  const s = setup(),
+    rh = s.panel('RP', 0),
+    fa = s.pd(rh, 'breaker', 'FA03');
+  const own = (code: string) => {
+    const item = itemOf(code);
+    return code === 'GEN-ZAS-1' && item?.electrical
+      ? { ...item, electrical: { ...item.electrical, ownCircuit: true } }
+      : item;
+  };
+  const issues = () =>
+    collectFindings(s.p, { itemOf: own, profile }).filter((f) => f.code === 'ownCircuit');
+  s.connect(s.place('GEN-ZAS-1', 500), fa);
+  expect(issues()).toHaveLength(0);
+  s.connect(s.place('GEN-ZAS-1', 700), fa);
+  expect(issues()).toHaveLength(2);
+});
+it('rozliší chybějící adresu KNX od chybějící funkce tlačítka', () => {
+  const s = setup();
+  s.place('GEN-KNX-TL6', 200);
+  expect(s.findings().map((f) => f.code)).toEqual(
+    expect.arrayContaining(['buttonUnlinked', 'knxMissingAddress']),
+  );
+});

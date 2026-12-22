@@ -104,8 +104,13 @@ const tools = [
   {
     name: 'validate_project',
     description:
-      'Kontroly aplikace, chybějící výšky a silové obvody, kabely a přetížení. Po 50. S cableId jen nálezy konkrétního kabelu.',
-    inputSchema: obj({ offset, cableId: str }),
+      'Kontroly aplikace, chybějící výšky a silové obvody, kabely a přetížení. Po 50. Souhrn byCode a bySeverity před stránkováním. Filtry severity, code a cableId.',
+    inputSchema: obj({
+      offset,
+      cableId: str,
+      severity: { type: 'string', enum: ['error', 'warning', 'info'] },
+      code: str,
+    }),
   },
   {
     name: 'proposal_status',

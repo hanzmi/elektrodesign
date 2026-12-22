@@ -5,6 +5,7 @@
 export type FindingSeverity = 'error' | 'warning' | 'info';
 
 export type FindingEntity =
+  | { kind: 'room'; id: string }
   | { kind: 'panel'; id: string }
   | { kind: 'panelDevice'; id: string }
   | { kind: 'device'; id: string }

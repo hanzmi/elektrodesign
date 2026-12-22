@@ -1,3 +1,4 @@
+import { findingText, cableIssues, remedy } from './findingText';
 import { withRooms } from './mcpRouting';
 import { z } from 'zod';
 import {
@@ -9,14 +10,12 @@ import {
   type Project,
   type Command,
 } from '@ed/core';
+import { resolveDevice, updateAssembly, updateDevice } from '@ed/geometry';
 import {
-  pointInPolygon,
-  resolveDevice,
-  resolveFloorRooms,
-  updateAssembly,
-  updateDevice,
-} from '@ed/geometry';
-import {
+  roomFinder,
+  traceToPanel,
+  terminalLabel,
+  channelBreaker,
   routingHeight,
   circuitLabels,
   connectDevice,
@@ -178,6 +177,14 @@ export function proposal(project: Project, args: unknown): Proposal {
 }
 
 export function detail(p: Project, name: string, args: unknown, opts: RoutingOptions) {
+  const identify = (id: Id) => {
+    const d = p.devices[id],
+      t = d ? traceToPanel(p, id).terminal : null;
+    return {
+      name: d ? (opts.itemOf(d.catalogCode)?.name ?? d.catalogCode) : null,
+      circuit: t ? terminalLabel(p, t) : null,
+    };
+  };
   const page = z.int().nonnegative().default(0);
   if (name === 'list_devices') {
     const { search, offset, floorId, roomId } = z
@@ -188,29 +195,23 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
         roomId: z.string().optional(),
       })
       .parse(args);
-    const floors = new Map<Id, ReturnType<typeof resolveFloorRooms>['rooms']>();
+    const find = roomFinder(p);
     const devices = Object.values(p.devices)
       .filter((d) => !floorId || d.floorId === floorId)
       .map((d) => {
         const { id, floorId, label, catalogCode, locked, placement, cableEntry } = d;
-        const resolved = resolveDevice(p, d),
-          pose = resolved?.pose;
-        if (!floors.has(floorId)) floors.set(floorId, resolveFloorRooms(p, floorId).rooms);
-        const angle = ((pose?.rotationDeg ?? 0) * Math.PI) / 180;
-        const point = pose?.wallId
-          ? { x: pose.x + Math.cos(angle), y: pose.y + Math.sin(angle) }
-          : pose;
-        const matches = point
-          ? floors.get(floorId)!.filter((r) => r.polygon && pointInPolygon(point, r.polygon))
-          : [];
-        const room = matches.length === 1 ? p.rooms[matches[0]!.id] : null;
+        const key = find(id),
+          room = key ? p.rooms[key] : null;
+        const height = routingHeight(p, d, resolveDevice(p, d)?.heightMm ?? null, opts);
         const frame = placement.kind === 'assembly' ? p.assemblies[placement.assemblyId] : null;
         return {
           id,
           floorId,
           label,
           catalogCode,
-          ...routingHeight(p, d, resolved?.heightMm ?? null, opts),
+          ...identify(id),
+          ...height,
+          heightMm: height.heightUnknown ? null : height.heightMm,
           cableEntry,
           locked,
           placement,
@@ -230,20 +231,30 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
       .filter(
         (d) =>
           (!roomId || d.room?.id === roomId) &&
-          [d.id, d.label, d.catalogCode, d.room?.name, d.room?.number]
+          [d.id, d.name, d.circuit, d.label, d.catalogCode, d.room?.name, d.room?.number]
             .join(' ')
             .toLowerCase()
             .includes(search.toLowerCase()),
       );
     return { total: devices.length, offset, devices: devices.slice(offset, offset + 50) };
   }
-  const { offset, circuit, panelId, deviceId, cableId } = z
+  const {
+    offset,
+    circuit,
+    panelId,
+    deviceId,
+    cableId,
+    severity,
+    code: filterCode,
+  } = z
     .strictObject({
       offset: page,
       circuit: z.string().optional(),
       panelId: z.string().optional(),
       deviceId: z.string().optional(),
       cableId: z.string().optional(),
+      severity: z.enum(['error', 'warning', 'info']).optional(),
+      code: z.string().optional(),
     })
     .parse(args);
   if (name === 'list_routes') {
@@ -291,6 +302,9 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
       const rating = pd.kind === 'breaker' || pd.kind === 'rcbo' ? pd.ratedCurrentA : null;
       return {
         ...row,
+        devices: row.deviceIds.map((id) => ({ id, ...identify(id) })),
+        supplyBreakerId:
+          pd.kind === 'knxActuator' ? (channelBreaker(p, pd, row.channel)?.id ?? null) : null,
         panelId: panel.id,
         panel: panel.label,
         ratedCurrentA: rating,
@@ -336,9 +350,7 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
   const results: { severity: string; code: string; [key: string]: unknown }[] = [];
   for (const c of cables.rows) {
     if (cableId && c.id !== cableId) continue;
-    const findings = new Set(c.findings);
-    if (c.status === 'noRoute') findings.add('noRoute');
-    for (const code of findings)
+    for (const { code, severity } of cableIssues(c))
       results.push({
         code,
         cableId: c.id,
@@ -347,22 +359,51 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
         port: c.port,
         circuit: c.circuit,
         status: c.status,
-        severity:
-          code === 'noRoute' || code === 'lintelConflict'
-            ? 'error'
-            : code === 'directPlane' || code === 'free'
-              ? 'info'
-              : 'warning',
+        severity,
       });
   }
-  if (cableId)
+  const report = () => {
+    const filtered = results.filter(
+      (f) => (!severity || severity === f.severity) && (!filterCode || filterCode === f.code),
+    );
+    const counts = (key: 'severity' | 'code') =>
+      Object.fromEntries(
+        [...new Set(filtered.map((f) => f[key]))].map((k) => [
+          k,
+          filtered.filter((f) => f[key] === k).length,
+        ]),
+      );
     return {
       offset,
-      total: results.length,
-      findings: results.slice(offset, offset + 50),
-      matched: cables.rows.some((c) => c.id === cableId),
+      total: filtered.length,
+      byCode: counts('code'),
+      bySeverity: counts('severity'),
+      findings: filtered.slice(offset, offset + 50).map((f) => {
+        const id = f['deviceId'] as Id | undefined;
+        return {
+          ...(id ? identify(id) : {}),
+          ...f,
+          recommendation: remedy(f.code) || undefined,
+          description: findingText(
+            f.code,
+            { rule: f['ruleId'], ...((f['params'] ?? f) as Record<string, unknown>) },
+            !!f['cableId'],
+          ),
+        };
+      }),
     };
-  results.push(...collectFindings(p, opts).map((f) => ({ ...f })));
+  };
+  if (cableId) return { ...report(), matched: cables.rows.some((c) => c.id === cableId) };
+  results.push(
+    ...collectFindings(p, opts).map((f) => ({
+      ...f,
+      ...(f.entity.kind === 'device'
+        ? { deviceId: f.entity.id }
+        : f.entity.kind === 'panelDevice'
+          ? { panelDeviceId: f.entity.id }
+          : {}),
+    })),
+  );
   for (const d of Object.values(p.devices)) {
     if (routingHeight(p, d, resolveDevice(p, d)?.heightMm ?? null, opts).heightUnknown)
       results.push({ code: 'missingHeight', deviceId: d.id, severity: 'warning' });
@@ -381,12 +422,14 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
       });
   results.sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));
   return {
-    offset,
-    total: results.length,
-    findings: results.slice(offset, offset + 50),
-    unknownLoad: circuits
-      .filter((c) => c.deviceIds.length && c.overloaded === null)
-      .map((c) => c.circuit),
+    ...report(),
+    missingRatedCurrent: results
+      .filter((f) => f.code === 'noRating')
+      .map((f) => {
+        const pd = p.panelDevices[f['panelDeviceId'] as Id]!;
+        return p.panels[pd.panelId]!.label + '/' + pd.label;
+      }),
+    unknownLoad: circuits.filter((c) => c.powerMissing > 0).map((c) => c.circuit),
   };
 }
 

@@ -57,6 +57,8 @@ export type Selection =
   | null;
 
 export interface ToolSettings {
+  ledReservePct?: number;
+  maxRcdCircuits?: number;
   wallThicknessMm: number;
   wallType: 'exterior' | 'loadBearing' | 'partition' | 'drywall';
   openingKind: OpeningKind;

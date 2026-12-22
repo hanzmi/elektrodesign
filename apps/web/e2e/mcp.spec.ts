@@ -134,6 +134,9 @@ test('Online MCP – změna až po schválení a zrušení odkazu', async ({ pag
     await page.keyboard.press('Control+z');
     expect((await devices()).map((d: { heightMm: number }) => d.heightMm)).toEqual([300, 300]);
     await page.getByText('MCP · Sdílení zapnuto').click();
+    expect(
+      (await call('list_circuits', { deviceId: d.id })).circuits[0].rooms.length,
+    ).toBeGreaterThan(0);
     const breaker = (await call('list_circuits', { deviceId: d.id })).circuits[0].panelDeviceId;
     await call('preview_wiring', {
       changes: [
@@ -149,6 +152,14 @@ test('Online MCP – změna až po schválení a zrušení odkazu', async ({ pag
     const c = (await call('list_cables')).cables[0];
     const byId = async () => (await call('list_cables', { cableId: c.id })).cables[0];
     expect((await byId()).status).toBe('noRoute');
+    const report = await call('validate_project', { severity: 'error', code: 'noRoute' });
+    expect(report.byCode.noRoute).toBeGreaterThan(0);
+    expect(report.bySeverity).toEqual({ error: report.total });
+    expect(report.findings[0].description).toContain('trasu');
+    expect((await call('list_devices', { search: d.id })).devices[0]).toMatchObject({
+      name: expect.any(String),
+      circuit: c.circuit,
+    });
     expect((await call('validate_project')).findings).toContainEqual(
       expect.objectContaining({ code: 'noRoute', cableId: c.id }),
     );
