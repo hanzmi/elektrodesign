@@ -544,7 +544,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
             >
               {pending.items.map((i) => (
                 <li key={i.key}>
-                  <label style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
+                  <label className="check">
                     <input
                       type="checkbox"
                       checked={!excluded.has(i.key)}
