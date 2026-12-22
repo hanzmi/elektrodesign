@@ -479,3 +479,45 @@ export const setLedMaxDrop = defineCommand<{ pct: number | null }>(
     d.ledMaxDropPct = pct;
   },
 );
+
+// Combine manual groups and physical outputs transitively within the preview.
+export function ledPreviewGroups(p: Project, itemOf: ItemOf, ids: Id[]) {
+  const groups = new Map<Id, string>(),
+    outputs = new Map<Id, string>();
+  const seen = new Map<string, Id>();
+  for (const id of ids) {
+    const d = p.devices[id];
+    const item = itemAt(p, itemOf, id);
+    if (!d || item?.led?.role !== 'strip') continue;
+    const { path, terminal } = traceToPanel(p, id);
+    const root = path.at(-1);
+    const to = root && connectionOfDevice(p, root)?.to;
+    const control = path.find((x) => itemAt(p, itemOf, x)?.led?.role === 'controller');
+    const count = ledChannelCount(item);
+    let output: string | undefined;
+    if (control) output = 'local/' + control + '/' + count;
+    else if (
+      terminal &&
+      to &&
+      to.kind === 'panelDevice' &&
+      p.panelDevices[terminal.panelDeviceId]?.kind === 'knxActuator' &&
+      !path.some((x) => itemAt(p, itemOf, x)?.led?.role === 'supply')
+    ) {
+      output = 'panel/' + to.panelDeviceId + '/' + ledSpan(to, count).join(',');
+    }
+    if (output) outputs.set(id, output);
+    groups.set(id, d.lightGroupId ?? output ?? id);
+    for (const link of [d.lightGroupId, output]) {
+      if (!link) continue;
+      const previous = seen.get(link);
+      if (previous) {
+        const old = groups.get(id)!;
+        const next = groups.get(previous)!;
+        if (old !== next)
+          for (const [member, key] of groups) if (key === old) groups.set(member, next);
+      }
+      seen.set(link, id);
+    }
+  }
+  return { groups, outputs };
+}

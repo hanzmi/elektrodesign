@@ -1,5 +1,5 @@
 import { type Id, type Device } from '@ed/core';
-import { ledWattsPerM, ledColorWattsPerM } from '@ed/electrical';
+import { ledPreviewGroups, ledWattsPerM, ledColorWattsPerM } from '@ed/electrical';
 import {
   type Vec2,
   resolveDevice,
@@ -190,7 +190,19 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
     });
   }, [byCode, floorId, g, p, plane, poly, room]);
   const current = lights.find((l) => l.d.id === selected) ?? lights[0];
-  const key = (d: Device) => d.lightGroupId ?? d.id;
+  const { groups, outputs } = useMemo(
+    () =>
+      ledPreviewGroups(
+        p,
+        (code) => byCode.get(code) ?? null,
+        lights.filter((l) => l.strip).map((l) => l.d.id),
+      ),
+    [p, byCode, lights],
+  );
+  const key = (d: Device) => groups.get(d.id) ?? d.id;
+  const outputKey = current && outputs.get(current.d.id);
+  const automatic =
+    outputKey && lights.some((l) => l !== current && outputs.get(l.d.id) === outputKey);
   const level = (d: Device) => levels[key(d)] ?? 100;
   const members = (d: Device) => lights.filter((l) => key(l.d) === key(d));
   const parts = current ? members(current.d) : [];
@@ -213,7 +225,10 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       'Seskupení LED pásků',
     );
     const n = level(current.d);
-    setLevels({ ...levels, ...Object.fromEntries(affected.map((l) => [group ?? l.d.id, n])) });
+    setLevels({
+      ...levels,
+      ...Object.fromEntries(affected.map((l) => [group ?? outputs.get(l.d.id) ?? l.d.id, n])),
+    });
     mode(null);
   }
   function erase() {
@@ -299,14 +314,14 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       new Map(
         lights.map((l) => {
           const master = (levels[key(l.d)] ?? 100) / 100;
-          const warm = l.cct ? (mix[l.d.id]?.[0] ?? 100) / 100 : 1;
-          const cool = l.cct ? (mix[l.d.id]?.[1] ?? 100) / 100 : 1;
+          const warm = l.cct ? (mix[outputs.get(l.d.id) ?? l.d.id]?.[0] ?? 100) / 100 : 1;
+          const cool = l.cct ? (mix[outputs.get(l.d.id) ?? l.d.id]?.[1] ?? 100) / 100 : 1;
           const ratio = master * (warm * l.warmShare + cool * (1 - l.warmShare));
           const watts = l.length * master * (warm * l.channelW[0]! + cool * l.channelW[1]!);
           return [l.d.id, { ratio, watts, flux: l.light.lumens * l.length * ratio }];
         }),
       ),
-    [lights, levels, mix],
+    [lights, levels, mix, groups, outputs],
   );
   const values = useMemo(
     () =>
@@ -796,6 +811,12 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               {lights.indexOf(current) + 1}. {current.strip ? 'Pásek od vývodu' : 'Svítidlo'}{' '}
               {current.d.locked ? '· zamčeno' : ''}
             </h3>
+            {automatic && (
+              <p>
+                Automaticky spojeno podle kanálu · společné řízení jasu
+                {current.cct ? ' i obou složek CCT' : ''}
+              </p>
+            )}
             {current.cct && (
               <div className="lux-cct">
                 <strong>
@@ -803,7 +824,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   {fmt(output.get(current.d.id)!.flux)} lm
                 </strong>
                 {['Teplá bílá', 'Studená bílá'].map((name, i) => {
-                  const values = mix[current.d.id] ?? [100, 100];
+                  const values = mix[outputs.get(current.d.id) ?? current.d.id] ?? [100, 100];
                   return (
                     <div key={name}>
                       <label>
@@ -817,7 +838,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                           onChange={(e) => {
                             const next = [...values];
                             next[i] = Number(e.target.value);
-                            setMix({ ...mix, [current.d.id]: next });
+                            setMix({ ...mix, [outputs.get(current.d.id) ?? current.d.id]: next });
                           }}
                         />
                       </label>
@@ -999,7 +1020,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                             ))}
                           </select>
                         )}
-                        {parts.length > 1 && (
+                        {parts.length > 1 && parts.some((l) => l.d.lightGroupId) && (
                           <button onClick={() => join(null)}>Rozdělit světlo</button>
                         )}
                       </>

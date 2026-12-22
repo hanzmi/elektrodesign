@@ -34,6 +34,7 @@ import {
   dcBalance,
   devicePowerW,
   ledLoad,
+  ledPreviewGroups,
   ledCableType,
   ledChannelLoads,
   ledSizing,
@@ -486,4 +487,31 @@ describe('bilance zdrojů 12/24 V', () => {
     expect(all.loose).toBe(1);
     expect(all.voltages[0]).toMatchObject({ voltageV: 12, needW: 0, unknown: 1, unrated: 1 });
   });
+});
+
+it('sdílí jas i CCT jen na shodných výstupech včetně navazujícího pásku', () => {
+  const s = setup();
+  const ak = s.pd('knxActuator', 'ledCv', 8);
+  const other = s.pd('knxActuator', 'ledCv', 8);
+  const strip = (panelDeviceId: Id, channel: number) => {
+    const deviceId = s.place('GEN-LED24-CCT');
+    s.run(
+      connectDevice({
+        deviceId,
+        to: { kind: 'panelDevice', panelDeviceId, channel, more: [channel + 2] },
+      }),
+    );
+    return deviceId;
+  };
+  const a = strip(ak, 1),
+    b = strip(ak, 1),
+    c = strip(ak, 2),
+    d = strip(other, 1);
+  const e = s.place('GEN-LED24-CCT');
+  s.run(connectDevice({ deviceId: e, to: { kind: 'device', deviceId: a } }));
+  const { groups, outputs } = ledPreviewGroups(s.p, item, [a, b, c, d, e]);
+  expect(outputs.get(a)).toBe('panel/' + ak + '/1,3');
+  expect(groups.get(a)).toBe(groups.get(b));
+  expect(groups.get(e)).toBe(groups.get(a));
+  expect(new Set(groups.values()).size).toBe(3);
 });
