@@ -61,11 +61,8 @@ function rating(pd: PanelDevice): string | null {
 }
 
 /** Místnost prvku podle polohy na podlaží (nejmenší polygon, který bod obsahuje). */
-function roomFinder(p: Project): (deviceId: Id) => string | null {
-  const byFloor = new Map<
-    Id,
-    { label: string; polygon: { x: number; y: number }[]; area: number }[]
-  >();
+export function roomFinder(p: Project): (deviceId: Id) => Id | null {
+  const byFloor = new Map<Id, { id: Id; polygon: { x: number; y: number }[]; area: number }[]>();
   const roomsOf = (floorId: Id) => {
     let list = byFloor.get(floorId);
     if (!list) {
@@ -74,7 +71,7 @@ function roomFinder(p: Project): (deviceId: Id) => string | null {
         .map((r) => {
           const room = p.rooms[r.id]!;
           return {
-            label: `${room.number} ${room.name}`.trim() || '?',
+            id: room.id,
             polygon: r.polygon!,
             area: r.areaM2 ?? Infinity,
           };
@@ -89,13 +86,20 @@ function roomFinder(p: Project): (deviceId: Id) => string | null {
     if (!d) return null;
     const pose = resolveDevice(p, d)?.pose;
     if (!pose) return null;
-    return roomsOf(d.floorId).find((r) => pointInPolygon(pose, r.polygon))?.label ?? null;
+    const angle = (pose.rotationDeg * Math.PI) / 180;
+    const point = pose.wallId ? { x: pose.x + Math.cos(angle), y: pose.y + Math.sin(angle) } : pose;
+    return roomsOf(d.floorId).find((r) => pointInPolygon(point, r.polygon))?.id ?? null;
   };
 }
 
 /** Tabulka obvodů rozvaděče, seřazená podle označení obvodu. */
 export function circuitTable(p: Project, panelId: Id, opts: CircuitTableOptions): CircuitRow[] {
-  const roomOf = roomFinder(p);
+  const find = roomFinder(p);
+  const roomOf = (id: Id) => {
+    const key = find(id),
+      room = key && p.rooms[key];
+    return room ? [room.number, room.name].join(' ').trim() || '?' : null;
+  };
   const rows: CircuitRow[] = [];
   const outgoing = Object.values(p.panelDevices).filter(
     (pd) =>

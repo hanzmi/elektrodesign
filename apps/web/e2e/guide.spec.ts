@@ -143,6 +143,8 @@ test('Kontroly najdou střety i bez rozvaděče a přejdou na prvek i trasu', as
   ] as const) {
     await page.getByTestId('findings-toggle').click();
     const hit = page.locator('[data-code="' + code + '"]').first();
+    const group = hit.locator('xpath=ancestor::details[1]/summary');
+    if (await group.count()) await group.click();
     await expect(hit).toContainText('Zóna 1');
     await hit.click();
     await expect(page.getByTestId(target)).toBeVisible();

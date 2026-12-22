@@ -137,7 +137,10 @@ export function CablesView() {
                     {r.lengthMm === null ? '—' : metres(r.lengthMm)}
                   </td>
                   <td>
-                    {[r.routes.join(' → '), r.layings.map((l) => t(`laying.${l}`)).join(', ')]
+                    {[
+                      r.status === 'direct' ? t('laying.direct') : r.routes.join(' → '),
+                      r.layings.map((l) => t(`laying.${l}`)).join(', '),
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </td>

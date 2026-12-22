@@ -20,12 +20,19 @@ export const cableKey = (deviceId: Id, kind: RoutedCable['kind'], port = 0) =>
   `${deviceId}#${kind}#${port}`;
 
 export function useRoutingOptions() {
+  const ledReservePct = useProjectStore((s) => s.settings.ledReservePct ?? 10);
+  const maxRcdCircuits = useProjectStore((s) => s.settings.maxRcdCircuits ?? 6);
   const p = useProjectStore((s) => s.project);
   const { byCode } = useCatalog();
   const profile = useMemo(() => loadBuiltinProfile(p.rulesProfile), [p.rulesProfile]);
   return useMemo(
-    () => ({ itemOf: (c: string) => byCode.get(c) ?? null, profile }),
-    [byCode, profile],
+    () => ({
+      itemOf: (c: string) => byCode.get(c) ?? null,
+      profile,
+      ledReservePct,
+      maxRcdCircuits,
+    }),
+    [byCode, profile, ledReservePct, maxRcdCircuits],
   );
 }
 

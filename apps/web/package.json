@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && esbuild ../../tools/mcp/main.ts --bundle --platform=node --target=node22 --format=cjs --minify --legal-comments=inline --outfile=dist/elektrodesign-mcp.cjs",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -p tsconfig.json",
     "e2e": "playwright test"

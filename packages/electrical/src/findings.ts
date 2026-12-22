@@ -1,7 +1,7 @@
 import { FUSE_TERMINAL, dcFuse, dcFuseIssues, ledActuatorAmps } from './dc-fuse';
-import { zoneConflicts } from '@ed/geometry';
+import { resolveDevice, zoneConflicts } from '@ed/geometry';
 import type { CatalogItem } from '@ed/catalog';
-import type { Id, PanelDevice, Project } from '@ed/core';
+import { KNX_BUS_KINDS, type Id, type PanelDevice, type Project } from '@ed/core';
 import {
   type Finding,
   type FindingSeverity,
@@ -10,10 +10,11 @@ import {
   sortFindings,
 } from '@ed/rules';
 import { labelTarget } from './circuit-labels';
-import { type CircuitRow, circuitTable } from './panel/circuits';
+import { type CircuitRow, circuitTable, roomFinder } from './panel/circuits';
 import { previewPanelLayout } from './panel/commands';
-import { terminalLabel } from './connections';
-import { ledChannelLoads } from './led';
+import { terminalLabel, traceToPanel } from './connections';
+import { isKnxDevice } from './proposal';
+import { ledChannelLoads, dcBalance } from './led';
 import {
   channelBreaker,
   channelGroups,
@@ -34,6 +35,8 @@ const amps = (a: number) => String(Math.round(a * 100) / 100).replace('.', ',');
 export interface FindingsOptions {
   itemOf: (code: string) => CatalogItem | null;
   profile: RulesProfile;
+  ledReservePct?: number;
+  maxRcdCircuits?: number;
 }
 
 /** Pravidla z profilu, která kontroly používají, a jejich parametry. */
@@ -73,7 +76,6 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
         params: { ...params, route: p.routes[edge.routeId]!.label },
       });
   }
-  if (!panels.length && !labels.length) return sortFindings(out);
 
   /** Parametry pravidla, nebo null (vypnuté / chybí hodnota → nález). */
   const params = (ruleId: string): Record<string, number> | null => {
@@ -128,6 +130,81 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
         'error',
       );
 
+  const members = new Set(
+    Object.values(p.busMembers)
+      .filter((m) => p.busLines[m.lineId] && m.index > 0)
+      .map((m) => (m.member.kind === 'device' ? m.member.deviceId : m.member.panelDeviceId)),
+  );
+  const links = Object.values(p.controlLinks);
+  const roomOf = roomFinder(p);
+  const socketsIn = new Set<Id>(),
+    lightsIn = new Set<Id>();
+  for (const d of Object.values(p.devices)) {
+    const item = opts.itemOf(d.catalogCode),
+      room = roomOf(d.id),
+      cat = item?.category;
+    const entity = { kind: 'device' as const, id: d.id },
+      params = { label: d.label || item?.name || d.catalogCode };
+    if (room && (cat === 'socket' || cat === 'socket400')) socketsIn.add(room);
+    if (room && (cat === 'luminaire' || item?.led?.role === 'strip')) lightsIn.add(room);
+    if (isKnxDevice(item) && !members.has(d.id)) add('KNX', 'knxMissingAddress', params, entity);
+    if (cat === 'knxPushbutton' && !links.some((l) => l.controllerId === d.id))
+      add('KNX', 'buttonUnlinked', params, entity);
+    if (cat === 'blind') {
+      const terminal = traceToPanel(p, d.id).terminal;
+      if (
+        !links.some(({ target: t }) =>
+          t.kind === 'device'
+            ? t.deviceId === d.id
+            : terminal &&
+              terminal.panelDeviceId === t.panelDeviceId &&
+              terminal.channel === t.channel,
+        )
+      )
+        add('CONTROL', 'blindUnlinked', params, entity);
+    }
+    if (cat === 'switch' || cat === 'knxPushbutton') {
+      const h = resolveDevice(p, d)?.heightMm;
+      if (h != null && (h < 500 || h > 1800))
+        add('HEIGHT', 'oddSwitchHeight', { ...params, height: h }, entity, 'info');
+    }
+  }
+  for (const room of Object.values(p.rooms)) {
+    const label = [room.number, room.name].join(' ').trim();
+    if (!socketsIn.has(room.id))
+      add('ROOM', 'noSocket', { label }, { kind: 'room', id: room.id }, 'info');
+    if (!lightsIn.has(room.id))
+      add('ROOM', 'noLight', { label }, { kind: 'room', id: room.id }, 'info');
+  }
+  for (const line of Object.values(p.busLines)) {
+    if (
+      !line.supplyMa &&
+      !Object.values(p.panelDevices).some(
+        (pd) => pd.kind === 'knxPsu' && pd.panelId === line.panelId,
+      )
+    )
+      add(
+        'KNX',
+        'noLineSource',
+        { label: line.area + '.' + line.line },
+        line.panelId ? { kind: 'panel', id: line.panelId } : { kind: 'rule', ruleId: 'KNX' },
+      );
+  }
+  const min = opts.ledReservePct ?? 10;
+  for (const v of dcBalance(p, opts.itemOf).voltages)
+    for (const s of v.sources) {
+      if (!s.needW || s.unrated || s.needW <= s.installedW * (1 - min / 100)) continue;
+      add(
+        'LED',
+        'lowReserve',
+        { voltage: s.voltageV, load: s.needW, power: s.installedW, min },
+        s.at.kind === 'panel'
+          ? { kind: 'panel', id: s.at.panelId }
+          : { kind: 'device', id: s.at.deviceId },
+        s.needW > s.installedW ? 'error' : 'warning',
+      );
+    }
+  if (!panels.length && !labels.length) return sortFindings(out);
   const rcdParams = params('RCD.SOCKETS');
   const socketMax = params('CIRCUIT.MAX_OUTLETS_SOCKET');
   const lightMax = params('CIRCUIT.MAX_OUTLETS_LIGHTING');
@@ -137,10 +214,38 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
 
   for (const panel of panels) {
     const devices = Object.values(p.panelDevices).filter((d) => d.panelId === panel.id);
+    if (!devices.length)
+      add('PANEL', 'emptyPanel', { label: panel.label }, { kind: 'panel', id: panel.id });
+    if (!panel.feedDeviceId && (panel.fedFrom || panels.length > 1))
+      add('PANEL', 'verifyFeed', { label: panel.label }, { kind: 'panel', id: panel.id }, 'info');
     const rows = circuitTable(p, panel.id, { itemOf: opts.itemOf, voltageV: null, cables: [] });
     const supplyOf = (pd: PanelDevice, channel: number): PanelDevice =>
       pd.kind === 'knxActuator' ? (channelBreaker(p, pd, channel) ?? pd) : pd;
 
+    const fed = new Set<Id>();
+    for (const d of devices) {
+      const source = directSupply(p, d);
+      if (source) fed.add(source.id);
+      if (d.kind === 'knxActuator')
+        for (const g of channelGroups(p, d)) if (g.supply) fed.add(g.supply.id);
+    }
+    const served = new Map<Id, Set<Id>>();
+    for (const row of rows) {
+      const guard = supplyOf(p.panelDevices[row.panelDeviceId]!, row.channel);
+      const ids = served.get(guard.id) ?? new Set<Id>();
+      for (const id of row.deviceIds) ids.add(id);
+      served.set(guard.id, ids);
+    }
+    for (const r of rows) {
+      const guard = supplyOf(p.panelDevices[r.panelDeviceId]!, r.channel);
+      for (const id of r.deviceIds) {
+        const d = p.devices[id]!,
+          item = opts.itemOf(d.catalogCode);
+        const params = { label: d.label || item?.name || d.catalogCode, circuit: r.circuit };
+        if (item?.electrical?.ownCircuit && (served.get(guard.id)?.size ?? 0) > 1)
+          add('CIRCUIT', 'ownCircuit', params, { kind: 'device', id }, 'error');
+      }
+    }
     for (const r of rows) {
       if (!r.deviceIds.length) continue;
       const pd = p.panelDevices[r.panelDeviceId]!;
@@ -221,7 +326,29 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
           { kind: 'panelDevice', id: pd.id },
           'error',
         );
-      const used = rows.some((r) => r.panelDeviceId === pd.id && r.deviceIds.length > 0);
+      const entity = { kind: 'panelDevice' as const, id: pd.id };
+      if (KNX_BUS_KINDS.includes(pd.kind) && !members.has(pd.id))
+        add('KNX', 'knxMissingAddress', { label }, entity);
+      if (
+        pd.kind === 'knxActuator' &&
+        pd.rcdId &&
+        channelGroups(p, pd).some((g) => {
+          const breaker = channelBreaker(p, pd, g.channels[0]!);
+          return breaker && breaker.rcdId !== pd.rcdId;
+        })
+      )
+        add('PANEL', 'actorRcd', { label }, entity);
+      const max = opts.maxRcdCircuits ?? 6;
+      if (pd.kind === 'rcd') {
+        const count = devices.filter(
+          (x) => x.rcdId === pd.id && ['breaker', 'rcbo'].includes(x.kind),
+        ).length;
+        if (count > max) add('PANEL', 'manyCircuits', { label, count, max }, entity);
+      }
+      const used =
+        fed.has(pd.id) ||
+        panels.some((x) => x.feedDeviceId === pd.id) ||
+        rows.some((r) => r.panelDeviceId === pd.id && r.deviceIds.length > 0);
       if ((pd.kind === 'breaker' || pd.kind === 'rcbo') && used && pd.ratedCurrentA === null)
         add(
           'PANEL.CONSISTENCY',

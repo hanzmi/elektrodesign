@@ -46,7 +46,7 @@ import {
   traceToPanel,
 } from './connections';
 import { actuatorLedVoltage, devicePowerW, ledStripPowerW } from './led';
-import { directSupply, isLedActuator, supplyBreaker } from './panel/supply';
+import { directSupply, isLedActuator, channelBreaker } from './panel/supply';
 import { assemblyGroups } from './assembly-bridges';
 import { nextPanelDeviceLabel } from './labels';
 import {
@@ -85,6 +85,7 @@ export interface ProposalOptions {
   only?: ReadonlySet<Id>;
   /** Doplnit pouze chybějící účastníky KNX pro návrh tras. */
   busOnly?: boolean;
+  fillAddresses?: boolean;
 }
 
 export type ProposalChange =
@@ -409,6 +410,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   };
   if (opts.busOnly) {
     busStage(state, infos, panelFor, opts, run, changes, () => state);
+    if (opts.fillAddresses) groupAddressStage(state, infos, opts, run, changes, () => state);
     return { commands, changes, warnings, preview: state };
   }
 
@@ -1160,9 +1162,10 @@ export function breakerLoad(
 ): { watts: number; unknown: number; devices: Id[]; threePhase: boolean } {
   const devices = [...circuitDevices(p, { panelDeviceId: pd.id, channel: 1 }, index)];
   for (const a of Object.values(p.panelDevices))
-    if (a.kind === 'knxActuator' && supplyBreaker(p, a)?.id === pd.id)
+    if (a.kind === 'knxActuator')
       for (const ch of usedOutputs(p, a))
-        devices.push(...circuitDevices(p, { panelDeviceId: a.id, channel: ch }, index));
+        if (channelBreaker(p, a, ch)?.id === pd.id)
+          devices.push(...circuitDevices(p, { panelDeviceId: a.id, channel: ch }, index));
   let watts = 0;
   let unknown = 0;
   let threePhase = pd.poles === 3;
@@ -1450,7 +1453,7 @@ function groupAddressStage(
   }
   // zbytečné automatické adresy pryč
   for (const g of Object.values(current().groupAddresses))
-    if (canAutomationModify(g) && !wanted.has(keyOf(g.target, g.function))) {
+    if (!opts.fillAddresses && canAutomationModify(g) && !wanted.has(keyOf(g.target, g.function))) {
       run(removeGroupAddress({ id: g.id }));
       changes.push({ kind: 'removeGroupAddress', id: g.id, address: g.address });
     }
@@ -1487,12 +1490,12 @@ function groupAddressStage(
 
   const used = new Set<string>();
   for (const g of Object.values(current().groupAddresses))
-    if (!canAutomationModify(g)) used.add(g.address);
+    if (opts.fillAddresses || !canAutomationModify(g)) used.add(g.address);
   const todo: typeof list = [];
   // stávající automatická adresa platí, leží-li ve správné skupině
   for (const w of list) {
     const g = groupAddressOf(current(), w.target, w.function);
-    if (g && !canAutomationModify(g)) continue;
+    if (g && (opts.fillAddresses || !canAutomationModify(g))) continue;
     const parsed = g ? parseGroupAddress(g.address) : null;
     const [main, middle] = groupOf(w);
     if (g && parsed && parsed[0] === main && parsed[1] === middle && !used.has(g.address)) {

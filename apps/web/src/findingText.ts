@@ -1,0 +1,41 @@
+import cs from './locales/cs.json';
+export function findingText(code: string, params: Record<string, unknown>, cable = false) {
+  const dict: Record<string, unknown> = cable ? cs.cable.finding : cs.findings;
+  const message = dict[code];
+  return typeof message === 'string'
+    ? message.replace(/{{(\w+)}}/g, (_, k: string) => String(params[k] ?? '—'))
+    : code;
+}
+import type { CableRow } from '@ed/electrical';
+import type { FindingSeverity } from '@ed/rules';
+export function cableIssues(c: CableRow) {
+  const codes = new Set(c.findings);
+  if (c.status === 'noRoute') codes.add('noRoute');
+  if (codes.has('lintelConflict')) codes.delete('noRoute');
+  return [...codes].map((code) => {
+    const severity: FindingSeverity =
+      code === 'noRoute' || code === 'lintelConflict'
+        ? 'error'
+        : code === 'free' || code === 'directPlane'
+          ? 'info'
+          : 'warning';
+    return { code, severity };
+  });
+}
+
+export function remedy(code: string) {
+  switch (code) {
+    case 'noRating':
+      return 'Doplňte jmenovitý proud v rozvaděči po ověření dimenzování.';
+    case 'reservesMissing':
+      return 'V záložce Kabely nastavte rezervu v krabici a rozvaděči.';
+    case 'noPhase':
+      return 'Vyberte fázi vývodu v tabulce obvodů.';
+    case 'socketNoRcd':
+      return 'Ověřte návrh ochrany a přiřaďte vhodný chránič.';
+    case 'missingValue':
+      return 'V profilu pravidel doplňte ověřenou hodnotu.';
+    default:
+      return '';
+  }
+}

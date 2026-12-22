@@ -5,7 +5,7 @@ import { roomFloors } from './resolve';
 import { dot, sub, normalize, distance } from './vec2';
 
 // Prostor překladu v souřadnicích stěny, včetně uložení po obou stranách.
-function obstacles(p: Project) {
+export function lintelObstacles(p: Project) {
   const floors = new Map<Id, ReturnType<typeof roomFloors>>();
   return Object.values(p.openings).flatMap((o) => {
     const w = p.walls[o.wallId];
@@ -28,6 +28,8 @@ function obstacles(p: Project) {
     return [
       {
         floorId: w.floorId,
+        openingId: o.id,
+        wallId: w.id,
         local,
         axis,
         len,
@@ -47,7 +49,7 @@ function obstacles(p: Project) {
     ];
   });
 }
-type Obstacle = ReturnType<typeof obstacles>[number];
+type Obstacle = ReturnType<typeof lintelObstacles>[number];
 const cache = new WeakMap<Project, Obstacle[]>();
 // Průnik úsečky s kvádrem, i při šikmém průchodu zdí.
 function hit(o: Obstacle, a: PathPoint, b: PathPoint, opening = false) {
@@ -100,7 +102,7 @@ export function avoidLintels(
   allowDetour: boolean,
   surfaceEnds: readonly boolean[] = [],
 ) {
-  const obs = cache.get(p) ?? obstacles(p);
+  const obs = cache.get(p) ?? lintelObstacles(p);
   cache.set(p, obs);
   const result: PathPoint[] = [];
   let extra = 0;

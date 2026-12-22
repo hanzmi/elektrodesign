@@ -1,5 +1,7 @@
+import { liveRequest, type Rooms } from './live';
+export { LiveProject } from './live';
 /**
- * Worker aplikace: statické soubory (apps/web/dist) a jediný endpoint POST /api/bug-report,
+ * Worker aplikace: statické soubory (apps/web/dist) a endpoint POST /api/bug-report,
  * který z hlášení chyby (výřez okna + popisek) založí GitHub issue.
  *
  * Konfigurace (Cloudflare → Worker → Settings → Variables and Secrets):
@@ -9,6 +11,7 @@
  */
 
 export interface Env {
+  LIVE_PROJECTS?: Rooms;
   ASSETS: { fetch(req: Request): Promise<Response> };
   GITHUB_TOKEN?: string;
   GITHUB_REPO?: string;
@@ -148,6 +151,7 @@ export async function handleBugReport(
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/mcp/')) return liveRequest(req, env.LIVE_PROJECTS);
     if (url.pathname === '/api/bug-report') return handleBugReport(req, env);
     return env.ASSETS.fetch(req);
   },

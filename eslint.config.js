@@ -48,6 +48,7 @@ const boundaryConfigs = Object.entries(allowed).map(([pkg, deps]) => ({
 export default tseslint.config(
   {
     ignores: [
+      '.wrangler/**',
       '**/node_modules/**',
       '**/dist/**',
       'coverage/**',

@@ -1,3 +1,4 @@
+import { segmentResolver } from './segments';
 import { penetrationCounts } from './penetrations';
 import { chaseLengths } from './chases';
 import type { CableKind, Id, Project } from '@ed/core';
@@ -29,7 +30,10 @@ export interface CableRow {
   layings: string[];
   /** Označení tras po cestě (T1, S1…), v pořadí. */
   routes: string[];
-  status: RoutedCable['status'];
+  status: RoutedCable['status'] | 'direct';
+  segments?: ReturnType<ReturnType<typeof segmentResolver>>;
+  toDeviceId?: Id;
+  reserveMm?: number;
   findings: CableFinding[];
   locked: boolean;
 }
@@ -50,6 +54,7 @@ export interface CableTable {
 const cmp = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true });
 
 export function cableTable(p: Project, opts: RoutingOptions): CableTable {
+  const resolve = segmentResolver(p);
   const cables = routeAll(p, opts);
   const overfull = overfullEdges(p, cables);
   const labels = circuitLabels(p, (id) => {
@@ -95,10 +100,12 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
     }
     const layings: string[] = [];
     const routes: string[] = [];
+    const segments = resolve(c);
+    for (const segment of segments)
+      if (layings.at(-1) !== segment.laying) layings.push(segment.laying);
     for (const e of c.edgeIds) {
       const edge = p.routeEdges[e];
-      const l = edge?.laying;
-      if (l && layings.at(-1) !== l) layings.push(l);
+
       const r = edge ? p.routes[edge.routeId]?.label : undefined;
       if (r && routes.at(-1) !== r) routes.push(r);
     }
@@ -120,7 +127,10 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       lengthMm: c.lengthMm === null ? null : Math.round(c.lengthMm),
       layings,
       routes,
-      status: c.status,
+      status: c.status === 'route' && !routes.length ? 'direct' : c.status,
+      segments,
+      toDeviceId: c.toDeviceId,
+      reserveMm: c.reserveMm,
       findings: c.edgeIds.some((e) => overfull.has(e)) ? [...c.findings, 'overfull'] : c.findings,
       locked: entity?.locked ?? false,
     };

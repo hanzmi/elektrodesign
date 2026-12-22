@@ -1,0 +1,65 @@
+# Datové úpravy online přes MCP
+
+Odkaz pro aktuální kartu nemá časový limit. Volba **Trvalý odkaz do ručního zrušení** uloží tajný klíč a zvolená oprávnění v prohlížeči pro tento projekt a adresu webu. Po otevření projektu se připojení obnoví. Při zavřené kartě není projekt dostupný. Trvalý odkaz odvolejte v Domů → MCP → Zrušit trvalý odkaz.
+
+V Domů → MCP vytvořte odkaz pro návrhy. Sdílení obrazovky není nutné. Projekt zůstává v otevřené kartě. Klient vidí náhled, změny provede až člověk v aplikaci. Nástroj pro vzdálené potvrzení neexistuje.
+
+## Čtení
+
+- `list_geometry` přijímá volitelné `floorId`. Rozměry jsou v mm, úhly ve stupních. Polohy otvorů a překladů se měří od začátku stěny. Překlady používají geometrii kontroly kabelových tras.
+- `list_catalog` vyhledává podle `search` a `category`. Stránkování používá `offset` od nuly a `limit` od 1 do 100.
+- `render_plan` přijímá `floorId` nebo `roomId`. PNG je schematický pohled z modelu bez podkladového souboru, otevřených oken nebo ovládacích prvků.
+- `list_devices` vrací `connectionId`, `list_circuits` vrací `circuitId` a `list_cables` vrací `settingsId`. Hodnota null znamená, že daný záznam není založený. Použijte create. Označení kabelu ve výkresu není ID jeho nastavení.
+
+## Dávka preview_edit
+
+Dávka obsahuje 1 až 100 operací. Každá má action, entity a data. Pro update, move, copy a delete zadejte id. Novou položku lze pojmenovat přes tempId začínající znakem $. V dalších operacích ji použijte na místě ID. Dopředné odkazy nejsou možné. Při chybě nevznikne návrh. Příklad pro existující podlaží a rozvaděč, kde zástupné hodnoty v úhlových závorkách nahradíte ID z projektu.
+
+```json
+{
+  "operations": [
+    {
+      "action": "create",
+      "entity": "device",
+      "tempId": "$z",
+      "data": {
+        "floorId": "<podlaží>",
+        "catalogCode": "GEN-ZAS-1",
+        "placement": { "kind": "wall", "wallId": "<stěna>", "side": "right", "offsetMm": 1500 }
+      }
+    },
+    {
+      "action": "create",
+      "entity": "panelDevice",
+      "tempId": "$fa",
+      "data": { "panelId": "<rozvaděč>", "kind": "breaker", "label": "FA02" }
+    },
+    {
+      "action": "create",
+      "entity": "connection",
+      "data": {
+        "deviceId": "$z",
+        "to": { "kind": "panelDevice", "panelDeviceId": "$fa", "channel": 1 }
+      }
+    },
+    { "action": "create", "entity": "circuit", "data": { "panelDeviceId": "$fa", "phase": "L1" } }
+  ]
+}
+```
+
+| Entita                      | Použití                                                                                                                                                                                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| floor                       | název name, elevationMm a clearHeightMm. move mění offsetMm a rotationDeg. Kopie vytváří podlaží bez obsahu.                                                                                                                                               |
+| wall, wallNode              | stěna vyžaduje floorId, points a thicknessMm. Při kopii zadejte nové points. move používá offsetMm, u uzlu x a y. Uzly vznikají se stěnou.                                                                                                                 |
+| opening, room               | otvor používá wallId, kind a offsetMm. Místnost používá floorId a boundary s kind manual a polygon nebo auto a seed.                                                                                                                                       |
+| device, assembly            | placement typu wall, opening s openingId, alongMm a side nebo free s x, y a rotationDeg. Pro strop mounting ceiling. Rámeček vznikne z deviceIds, orientation a pitchMm. Kopie s placement vytvoří nové členy bez připojení. Smazání rámečku uvolní členy. |
+| panel, panelDevice          | rozvaděč má deviceId a label. Pro napájení použijte update s feedDeviceId vývodu nebo fedFrom nadřazeného rozvaděče. Přístroj používá panelId a kind. move přístroje vyžaduje row a index.                                                                 |
+| circuit, connection         | circuit je záznam fáze jističe. Smazání neruší jistič ani zapojení. Větev přesuňte přes connection a nový cíl to.                                                                                                                                          |
+| cable, reserves             | nastavení kabelu podle deviceId, kind a port. Hodnoty cableType, viaRoutes, entry, free a bends. Smazání obnoví automatiku. Rezervy jsou společné pro projekt bez id, hodnoty boxMm, panelMm a pct.                                                        |
+| route, routeNode, routeEdge | create trasy používá floorId, points, laying a zMm. Přesun a kopie vodorovné trasy používají dxMm a dyMm. Uzly vznikají s cestou. Hrana podporuje změnu uložení a výšky, stoupačka se zakládá přes nodeId, toFloorId a zMm.                                |
+| busLine, busMember          | linie používá area, line a panelId. Člen používá lineId, index a member typu device s deviceId nebo panelDevice s panelDeviceId.                                                                                                                           |
+| groupAddress, controlLink   | společné položky target a function. Adresa používá address ve formátu H/S/P. Vazba používá controllerId a volitelný binding s key, long a action.                                                                                                          |
+
+Změny jsou omezené na kombinace podporované příkazy editoru. Kopie nepřenáší celý graf závislostí. Nejdříve ověřte impact.diff, deleted, introduced, resolved, lengths a ids. Neznámá délka je null. Změny na zamčených položkách včetně kaskád se odmítnou.
+
+Stav zjišťujte přes proposal_status s proposalId. Při změně projektu se čekající dávka zneplatní. undo_proposal s proposalId připraví ke schválení vrácení poslední provedené dávky v relaci, dokud mezitím nedošlo k jiné změně. Při HTTP 429 počkejte podle Retry-After.
