@@ -43,6 +43,7 @@ import { addPanelDevice, connectDevice, createPanel } from '../connection-comman
 import { billOfMaterials } from '../bom';
 import { addBusLine, setBusMember, setRuleOverride } from '../wiring-commands';
 import {
+  routingHeight,
   busLineLengths,
   cableTable,
   edgeOccupancy,
@@ -1071,12 +1072,37 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
   };
   const heights = (c: { points: { zMm: number }[] }) => c.points.map((q) => q.zMm);
 
+  it('přívody ve stejném bodě nezapočtou žádnou pojmenovanou trasu', () => {
+    const s = room([]);
+    s.run(
+      addRoutePath({
+        floorId: s.p.floorOrder[0]!,
+        laying: 'floorConduit',
+        zMm: 0,
+        points: [
+          { x: 2500, y: 200 },
+          { x: 2500, y: 3200 },
+        ],
+      }),
+    );
+    const row = cableTable(s.p, opts).rows.find((r) => r.deviceId === s.b)!;
+    expect(row).toMatchObject({ status: 'direct', routes: [] });
+    expect(row.layings).toContain('floorConduit');
+    expect(row.lengthMm).toBeGreaterThan(3000);
+    expect(routingHeight(s.p, s.p.devices[s.light]!, null, opts)).toMatchObject({
+      heightMm: 2600,
+      heightDefaulted: true,
+    });
+  });
   it('ke světlu nevede podlahou, ani když jiná trasa není', () => {
     const s = room(['floorConduit']);
     expect(Math.min(...heights(s.cable(s.b)))).toBe(0);
     const c = s.cable(s.light);
     expect(c).toMatchObject({ status: 'free', edgeIds: [] });
     expect(c.findings).toContain('directPlane');
+    const row = cableTable(s.p, opts).rows.find((r) => r.deviceId === s.light)!;
+    expect(row.layings).toContain('ceilingConduit');
+    expect(row.segments?.[0]?.from.zMm).toBe(2600);
     expect(heights(c)).toEqual([2600, 2600, 2600, 1200]);
     // po stropě přímo, dolů až po stěně u spínače
     const [q, r] = c.points.slice(-2);
@@ -1155,6 +1181,11 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
     const bad = s.cable(s.b);
     expect(bad.status).toBe('noRoute');
     expect(bad.findings).toContain('lintelConflict');
+    expect(cableTable(s.p, opts).rows.find((r) => r.deviceId === s.b)).toMatchObject({
+      status: 'noRoute',
+      segments: [],
+      findings: expect.arrayContaining(['lintelConflict', 'noRoute']),
+    });
     expect(bad.lengthMm).toBeNull();
     expect(bad.points).toEqual([]);
   });

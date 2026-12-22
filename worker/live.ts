@@ -20,6 +20,38 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 const offset = { type: 'integer', minimum: 0 };
 const tools = [
   {
+    name: 'list_routes',
+    description: 'Dostupné trasy, jejich ID, podlaží a uložení hran. Po 50.',
+    inputSchema: obj({ offset }),
+  },
+  {
+    name: 'preview_routing',
+    description:
+      'Přepočet kabelu z list_cables. auto zruší vynucené trasy a zalomení, via vyžaduje routeIds v pořadí, direct vyžaduje entry a zachová ruční zalomení. Bez entry se řídí prvky. Vyžaduje potvrzení v aplikaci.',
+    inputSchema: obj(
+      {
+        changes: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 20,
+          items: obj(
+            {
+              deviceId: str,
+              kind: { type: 'string', enum: ['power', 'bus', 'signal', 'data', 'coax'] },
+              port: offset,
+              mode: { type: 'string', enum: ['auto', 'via', 'direct'] },
+              entry: { type: 'string', enum: ['floorConduit', 'ceilingConduit'] },
+              routeIds: { type: 'array', items: str, maxItems: 30 },
+            },
+            ['deviceId', 'kind', 'mode'],
+          ),
+        },
+      },
+      ['changes'],
+    ),
+  },
+
+  {
     name: 'bill_of_materials',
     description: 'Celkový soupis prvků, rámečků, krabic, přístrojů a kabelů.',
     inputSchema: obj({}),
@@ -65,13 +97,15 @@ const tools = [
   },
   {
     name: 'list_cables',
-    description: 'Kabely od–do, typy, trasy a délky v mm. Po 50. Bez filtru i součty.',
-    inputSchema: obj({ offset, circuit: str, deviceId: str }),
+    description:
+      'Kabely od–do, délky a úseky v mm s místnostmi. Po 10. cableId je označení např. RP/FA08.3. Bez filtru i součty.',
+    inputSchema: obj({ offset, circuit: str, deviceId: str, cableId: str }),
   },
   {
     name: 'validate_project',
-    description: 'Kontroly aplikace, chybějící výšky a silové obvody, známé přetížení. Po 50.',
-    inputSchema: obj({ offset }),
+    description:
+      'Kontroly aplikace, chybějící výšky a silové obvody, kabely a přetížení. Po 50. S cableId jen nálezy konkrétního kabelu.',
+    inputSchema: obj({ offset, cableId: str }),
   },
   {
     name: 'proposal_status',
@@ -91,7 +125,8 @@ const tools = [
   },
   {
     name: 'list_devices',
-    description: 'Prvky s ID, pozicí a výškou v mm. Po 50 záznamech.',
+    description:
+      'Prvky s ID, pozicí a použitou výškou v mm. search hledá i podle ID. Po 50 záznamech.',
     inputSchema: obj({
       roomId: str,
       search: str,
@@ -126,7 +161,12 @@ const tools = [
 ].map((t) => ({
   ...t,
   annotations: {
-    readOnlyHint: !['preview_changes', 'preview_wiring', 'withdraw_proposal'].includes(t.name),
+    readOnlyHint: ![
+      'preview_routing',
+      'preview_changes',
+      'preview_wiring',
+      'withdraw_proposal',
+    ].includes(t.name),
     destructiveHint: false,
   },
 }));

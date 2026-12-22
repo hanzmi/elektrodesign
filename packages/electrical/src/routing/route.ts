@@ -344,19 +344,31 @@ interface End {
   heightUnknown: boolean;
 }
 
+export function routingHeight(
+  p: Project,
+  d: Project['devices'][Id],
+  explicit: number | null,
+  opts: RoutingOptions,
+) {
+  const cat = opts.itemOf(d.catalogCode)?.category;
+  const heightMm =
+    d.mounting === 'ceiling'
+      ? (p.floors[d.floorId]?.clearHeightMm ?? null)
+      : (explicit ?? (d.mounting === 'floor' ? 0 : cat ? categoryHeightMm(p, cat) : null));
+  return {
+    heightMm: heightMm ?? 0,
+    heightDefaulted: explicit === null || d.mounting === 'ceiling',
+    heightUnknown: heightMm === null,
+  };
+}
+
 function endOf(p: Project, g: Graph, deviceId: Id, opts: RoutingOptions): End | null {
   const d = p.devices[deviceId];
   const floor = d ? p.floors[d.floorId] : undefined;
   if (!d || !floor) return null;
   const res = resolveDevice(p, d);
   if (!res) return null;
-  let z: number | null;
-  if (d.mounting === 'ceiling') z = floor.clearHeightMm;
-  else if (d.mounting === 'floor') z = res.heightMm ?? 0;
-  else {
-    const cat = opts.itemOf(d.catalogCode)?.category;
-    z = res.heightMm ?? (cat ? categoryHeightMm(p, cat) : null);
-  }
+  const { heightMm: z, heightUnknown } = routingHeight(p, d, res.heightMm, opts);
   let zoneOk = true;
   const wallId = res.pose.wallId;
   if (wallId && d.mounting === 'wall') {
@@ -375,10 +387,10 @@ function endOf(p: Project, g: Graph, deviceId: Id, opts: RoutingOptions): End | 
     floorId: d.floorId,
     x: res.pose.x,
     y: res.pose.y,
-    z: z ?? 0,
-    absZ: floor.elevationMm + (z ?? 0),
+    z,
+    absZ: floor.elevationMm + z,
     zoneOk,
-    heightUnknown: z === null,
+    heightUnknown,
   };
 }
 

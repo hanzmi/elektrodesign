@@ -144,6 +144,28 @@ test('Online MCP – změna až po schválení a zrušení odkazu', async ({ pag
     await page.getByText('Použít změny').click();
     expect((await call('list_circuits', { deviceId: d.id })).circuits[0].ratedCurrentA).toBe(13);
     expect((await call('list_cables')).cables[0].cableType).toBe('CYKY-J 3×2,5');
+    expect((await call('list_devices', { search: d.id })).devices[0].id).toBe(d.id);
+    expect((await call('list_routes')).routes).toEqual([]);
+    const c = (await call('list_cables')).cables[0];
+    const byId = async () => (await call('list_cables', { cableId: c.id })).cables[0];
+    expect((await byId()).status).toBe('noRoute');
+    expect((await call('validate_project')).findings).toContainEqual(
+      expect.objectContaining({ code: 'noRoute', cableId: c.id }),
+    );
+    await call('preview_routing', {
+      changes: [{ deviceId: c.deviceId, kind: c.kind, mode: 'direct', entry: 'floorConduit' }],
+    });
+    expect((await byId()).status).toBe('noRoute');
+    await page.getByText('Použít změny').click();
+    const routed = await byId();
+    expect(routed.status).toBe('free');
+    expect(routed.layings).toContain('floorConduit');
+    expect(routed.segments).toContainEqual(
+      expect.objectContaining({
+        laying: 'floorConduit',
+        room: expect.objectContaining({ id: d.room.id }),
+      }),
+    );
     expect((await call('bill_of_materials')).frames.length).toBeGreaterThan(0);
     expect((await call('list_knx')).members).toEqual([]);
     expect(typeof (await call('ets_csv')).csv).toBe('string');

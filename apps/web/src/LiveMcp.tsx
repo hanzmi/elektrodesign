@@ -1,3 +1,4 @@
+import { routingProposal } from './mcpRouting';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { z } from 'zod';
@@ -107,7 +108,11 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               controls: Object.values(p.controlLinks),
             };
           else if (name === 'ets_csv') data = { csv: groupAddressCsv(p) };
-          else if (name === 'preview_changes' || name === 'preview_wiring') {
+          else if (
+            name === 'preview_changes' ||
+            name === 'preview_wiring' ||
+            name === 'preview_routing'
+          ) {
             if (queue.current)
               throw Error(
                 'Čeká návrh ' +
@@ -115,9 +120,11 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                   '. Nejdřív jej potvrď v aplikaci nebo stáhni.',
               );
             const next =
-              name === 'preview_wiring'
-                ? wiringProposal(p, args, routing.current)
-                : proposal(p, args);
+              name === 'preview_routing'
+                ? routingProposal(p, args, routing.current)
+                : name === 'preview_wiring'
+                  ? wiringProposal(p, args, routing.current)
+                  : proposal(p, args);
             queue.current = next;
             setPending(next);
             if (dialog.current && !dialog.current.open) dialog.current.showModal();

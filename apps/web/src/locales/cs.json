@@ -1879,6 +1879,9 @@
     "locked": "Zamknout úsek (automatický návrh ho nezmění)"
   },
   "laying": {
+    "frame": "uvnitř rámečku",
+    "unknown": "uložení neurčeno",
+    "direct": "přímé vedení",
     "wallChase": "drážka ve zdi",
     "floorConduit": "trubka v podlaze",
     "ceilingConduit": "trubka ve stropě",

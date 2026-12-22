@@ -70,7 +70,10 @@ export function cableWorkbook(project: Project, catalog: Catalog, t: TFunction):
         r.to,
         r.circuit,
         r.lengthMm === null ? null : Math.round(r.lengthMm / 100) / 10,
-        [r.routes.join(' → '), r.layings.map((l) => t(`laying.${l}`)).join(', ')]
+        [
+          r.status === 'direct' ? t('laying.direct') : r.routes.join(' → '),
+          r.layings.map((l) => t(`laying.${l}`)).join(', '),
+        ]
           .filter(Boolean)
           .join(' · '),
         r.findings.map((f) => t(`cable.finding.${f}`)).join(' '),
