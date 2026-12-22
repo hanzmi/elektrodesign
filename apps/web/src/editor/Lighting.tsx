@@ -6,6 +6,9 @@ import {
   resolveFloorRooms,
   pointInPolygon,
   dirOf,
+  lightWall,
+  snapLightEnd,
+  lerp,
   segmentIntersection,
   moveDevice,
   removeDevice,
@@ -116,6 +119,16 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const [error, warn] = useState('');
   const sidebar = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [magnet, setMagnet] = useState(true);
+  const [side, setSide] = useState<number | null>(null);
+  const walls = useMemo(() => poly.map((_, i) => lightWall(poly, i)), [poly]);
+  const wall = side === null ? undefined : walls[side];
+  function snapped(pt: Vec2) {
+    if (!magnet || !start || !(tool === 'strip' || tool === 'end')) return pt;
+    const end = snapLightEnd(start, pt, wall ? [wall] : walls);
+    return pointInPolygon(end, poly) && visible(start, end, poly) ? end : pt;
+  }
+  const preview = cursor && snapped(cursor);
   const g = useMemo(() => grid(poly), [poly]);
   const lights = useMemo(() => {
     const itemOf = (code: string) => byCode.get(code) ?? null;
@@ -206,6 +219,30 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       return warn('Celý zdroj se musí vejít do místnosti.');
     dispatch(moveDevice({ id: current.d.id, placement: { kind: 'free', x, y, rotationDeg } }));
     mode(null);
+  }
+  const dims = wall && current ? wall.measure(current.a) : null;
+  const foot = wall && dims ? wall.locate(dims.along, 0) : null;
+  function setDimension(along: number, offset: number) {
+    if (!wall || !current) return;
+    const pt = wall.locate(along, offset);
+    position(pt.x, pt.y, current.a.rotationDeg);
+  }
+  function align(normal: boolean) {
+    if (!current || !wall) return;
+    const axis = normal ? wall.n : wall.u;
+    const angle = (Math.atan2(axis.y, axis.x) * 180) / Math.PI;
+    const sign = Math.cos(((current.a.rotationDeg - angle) * Math.PI) / 180) < 0 ? 180 : 0;
+    const candidates = [angle + sign, angle + 180 - sign];
+    const v = candidates.find((deg) => {
+      const dir = dirOf(deg);
+      return fits(current.a, {
+        x: current.a.x + dir.x * current.length * 1000,
+        y: current.a.y + dir.y * current.length * 1000,
+      });
+    });
+    if (v === undefined)
+      return warn('Pásek se v tomto směru nevejde. Posuň vývod nebo zkrať pásek.');
+    position(current.a.x, current.a.y, (v + 360) % 360);
   }
   function power(watts: number) {
     if (!current) return;
@@ -423,6 +460,13 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               Zpět
             </button>
           )}
+          <button
+            title="Přichytit směr pásku rovnoběžně nebo kolmo ke stěně"
+            aria-pressed={magnet}
+            onClick={() => setMagnet(!magnet)}
+          >
+            Magnet 90°
+          </button>
           <span>{pointLux === null ? '' : fmt(pointLux) + ' lx v bodě'}</span>
         </div>
         <p>
@@ -434,7 +478,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                 : 'Klikni na začátek pásku 24 V.'
               : tool
                 ? 'Klikni na nové umístění v půdorysu.'
-                : 'Tažením přesuň světlo. Delete smaže vybraný prvek z výkresu. Zpět vrátí změnu.'}
+                : 'Klikni na stěnu pro kóty vývodu. Tažením přesuň světlo. Delete smaže vybraný prvek.'}
         </p>
         <div className="lux-stats">
           {[
@@ -482,7 +526,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               preserveAspectRatio="none"
               onMouseMove={(e) => hover(xy(e))}
               onMouseLeave={() => hover(null)}
-              onClick={(e) => click(xy(e))}
+              onClick={(e) => click(snapped(xy(e)))}
             >
               <polygon
                 points={poly.map((v) => v.x + ',' + v.y).join(' ')}
@@ -490,6 +534,43 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                 stroke="#607990"
                 strokeWidth={size * 0.12}
               />
+              {walls.map((w, i) => (
+                <line
+                  key={i}
+                  data-testid="lux-wall"
+                  x1={w.a.x}
+                  y1={w.a.y}
+                  x2={w.b.x}
+                  y2={w.b.y}
+                  className={'lux-wall' + (side === i ? ' active' : '')}
+                  pointerEvents={tool ? 'none' : 'stroke'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSide(side === i ? null : i);
+                    warn('');
+                    sidebar.current?.scrollTo(0, 0);
+                  }}
+                />
+              ))}
+              {wall && foot && current && !tool && (
+                <g pointerEvents="none">
+                  <polyline
+                    points={[wall.a, foot, current.a].map((v) => v.x + ',' + v.y).join(' ')}
+                    stroke="white"
+                    fill="none"
+                    strokeWidth={size * 0.21}
+                  />
+                  <polyline
+                    points={[wall.a, foot, current.a].map((v) => v.x + ',' + v.y).join(' ')}
+                    stroke="#113358"
+                    fill="none"
+                    strokeWidth={size * 0.12}
+                    strokeDasharray={size * 0.35}
+                  />
+                  <circle cx={wall.a.x} cy={wall.a.y} r={size * 0.65} fill="#fc9025" />
+                  <circle cx={foot.x} cy={foot.y} r={size * 0.36} fill="white" />
+                </g>
+              )}
               {lights.map((l, i) => (
                 <g
                   key={l.d.id}
@@ -555,18 +636,57 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   </text>
                 </g>
               ))}
-              {start && cursor && (
+              {start && preview && (
                 <line
                   x1={start.x}
                   y1={start.y}
-                  x2={cursor.x}
-                  y2={cursor.y}
+                  x2={preview.x}
+                  y2={preview.y}
                   stroke="white"
                   strokeWidth={size * 0.35}
-                  strokeDasharray={size}
+                  strokeDasharray={preview === cursor ? size : 0}
                 />
               )}
             </svg>
+            {wall &&
+              foot &&
+              current &&
+              dims &&
+              !tool &&
+              [
+                {
+                  id: 'along',
+                  point: lerp(wall.a, foot, 0.5),
+                  value: dims.along,
+                  label: 'Od rohu',
+                },
+                {
+                  id: 'offset',
+                  point: lerp(foot, current.a, 0.5),
+                  value: dims.offset,
+                  label: 'Od stěny',
+                },
+              ].map(({ id, point, value, label }) => (
+                <button
+                  type="button"
+                  className="lux-dim"
+                  key={id}
+                  title={label}
+                  aria-label={'Upravit kótu ' + label}
+                  disabled={current.d.locked || current.d.placement.kind !== 'free'}
+                  style={{
+                    left: 'clamp(39px,' + (100 * (point.x - g.x)) / g.w + '%,100% - 39px)',
+                    top: 'clamp(14px,' + (100 * (point.y - g.y)) / g.h + '%,100% - 14px)',
+                  }}
+                  onClick={() =>
+                    sidebar.current
+                      ?.querySelector<HTMLInputElement>('[data-testid="lux-' + id + '"]')
+                      ?.focus()
+                  }
+                >
+                  {Math.round(value)} mm
+                </button>
+              ))}
           </div>
         </div>
         <div
@@ -599,6 +719,33 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             </h3>
             {!current.d.locked && (
               <>
+                {wall && dims && current.d.placement.kind === 'free' && (
+                  <div className="lux-measures">
+                    <strong>Kóty vývodu · stěna {(side ?? 0) + 1}</strong>
+                    <div className="lux-fields">
+                      <NumberField
+                        testId="lux-offset"
+                        label="Od stěny (mm)"
+                        value={Math.round(dims.offset)}
+                        onCommit={(n) => setDimension(dims.along, n)}
+                      />
+                      <NumberField
+                        testId="lux-along"
+                        label="Od rohu (mm)"
+                        value={Math.round(dims.along)}
+                        onCommit={(n) => setDimension(n, dims.offset)}
+                      />
+                    </div>
+                    <p>Začátek stěny označuje oranžový bod.</p>
+                    {current.strip && (
+                      <>
+                        <button onClick={() => align(true)}>Kolmo</button>
+                        <button onClick={() => align(false)}>Rovnoběžně</button>
+                      </>
+                    )}
+                    <button onClick={() => setSide(null)}>Skrýt kóty</button>
+                  </div>
+                )}
                 {current.d.placement.kind === 'free' && (
                   <button onClick={() => mode('move')}>Přemístit v mapě</button>
                 )}
@@ -657,9 +804,16 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   )}
                   <NumberField
                     label={current.strip ? 'Tok (lm/m)' : 'Tok (lm)'}
-                    value={current.light.lumens}
+                    value={Number(current.light.lumens.toFixed(3))}
                     onCommit={(lumens) => update({ lumens })}
                   />
+                  {current.strip && (
+                    <NumberField
+                      label="Celkový tok (lm)"
+                      value={Number((current.length * current.light.lumens).toFixed(2))}
+                      onCommit={(n) => update({ lumens: n / current.length })}
+                    />
+                  )}
                   <NumberField
                     label="Úhel svícení (°)"
                     value={current.light.beamDeg}

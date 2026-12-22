@@ -131,3 +131,30 @@ test('editace parametrů kliknutím, numerickou klávesnicí a čárkou', async 
   await expect(page.getByRole('alert')).toContainText('místnosti');
   await expect(length).toHaveValue('2.5');
 });
+test('přichycení pásku, celkové lumeny a měřitelné kóty vývodu', async ({ page }) => {
+  const { map } = await setup(page);
+  await page.getByText('+ LED pásek', { exact: true }).click();
+  await map.click({ position: { x: 120, y: 80 } });
+  await map.click({ position: { x: 126, y: 220 } });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const change = async (name: string, n: string) => {
+    await field(name).fill(n);
+    await field(name).press('Enter');
+  };
+  await expect(field('Směr (°)')).toHaveValue('90');
+  await change('Délka (m)', '1.5');
+  await change('Celkový tok (lm)', '2400');
+  await expect(field('Tok (lm/m)')).toHaveValue('1600');
+  await map.click({ position: { x: 200, y: 3 } });
+  await page.getByRole('button', { name: 'Upravit kótu Od stěny' }).click();
+  await expect(field('Od stěny (mm)')).toBeFocused();
+  await change('Od stěny (mm)', '500');
+  await change('Od rohu (mm)', '1300');
+  await expect(field('Y shora (mm)')).toHaveValue('500');
+  await expect(field('Od rohu (mm)')).toHaveValue('1300');
+  await expect(field('Délka (m)')).toHaveValue('1.5');
+  await page.getByText('Rovnoběžně', { exact: true }).click();
+  await expect(field('Směr (°)')).toHaveValue(/^(0|180)$/);
+  await page.getByText('Kolmo', { exact: true }).click();
+  await expect(field('Směr (°)')).toHaveValue('90');
+});

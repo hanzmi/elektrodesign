@@ -249,3 +249,32 @@ dialog.lux .lux-hint[role='alert'] {
   background: #fff0dd;
   border-radius: 4px;
 }
+.lux-wall {
+  stroke: #294767;
+  stroke-opacity: 0.33;
+  stroke-width: 14px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+.lux-wall:hover,
+.lux-wall.active {
+  stroke: #0071be;
+  stroke-opacity: 0.95;
+}
+.lux .lux-dim {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 3px 6px;
+  border-color: #457da5;
+  box-shadow: 0 2px 6px #1235;
+}
+.lux-measures {
+  background: #e2effa;
+  padding: 10px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
