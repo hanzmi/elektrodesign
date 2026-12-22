@@ -54,7 +54,7 @@ export function KnxView() {
     if (ref.kind === 'device') return deviceCaption(p, ref.deviceId, byCode, labels);
     const pd = p.panelDevices[ref.panelDeviceId];
     const panel = pd ? p.panels[pd.panelId] : undefined;
-    return pd ? `${panel?.label ?? '?'}/${pd.label} · ${t('panelDevice.kind.knxActuator')}` : '?';
+    return pd ? `${panel?.label ?? '?'}/${pd.label} · ${t(`panelDevice.kind.${pd.kind}`)}` : '?';
   };
   const targetText = (tg: ControlTarget) =>
     tg.kind === 'device'
