@@ -38,6 +38,7 @@ const change = z.strictObject({
   cableEntry: z.enum(['floorConduit', 'ceilingConduit']).optional(),
 });
 export type Proposal = {
+  perform?: () => void;
   proposalId: string;
   project: Project;
   commands: Command[];

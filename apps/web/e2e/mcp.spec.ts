@@ -189,3 +189,81 @@ test('Online MCP – změna až po schválení a zrušení odkazu', async ({ pag
     await client.close();
   }
 });
+
+test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání výkresu', async ({
+  page,
+}) => {
+  test.skip(!process.env.LIVE_MCP, 'Vyžaduje wrangler dev');
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await useTool(page, 'Prvek');
+  await page.getByRole('tab', { name: 'Domů' }).click();
+  await page.getByTestId('export-mcp').click();
+  await page.getByLabel(/Povolit také ovládání/).check();
+  await page.getByText('Vytvořit soukromý odkaz').click();
+  const client = new Client({ name: 'gui', version: '1' });
+  const basic = new Client({ name: 'basic', version: '1' });
+  const input = page.getByLabel(/Webový editor · obrazovka/);
+  await expect(input).toBeVisible();
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(await input.inputValue())));
+    await basic.connect(
+      new StreamableHTTPClientTransport(
+        new URL(await page.getByLabel('Adresa serveru MCP').inputValue()),
+      ),
+    );
+    expect((await basic.listTools()).tools.some((t) => t.name.includes('gui'))).toBe(false);
+    await expect(basic.callTool({ name: 'gui_state', arguments: {} })).rejects.toThrow();
+    const ask = async (name: string, args: Record<string, unknown> = {}) => {
+      const r = await client.callTool({ name, arguments: args });
+      const text = (r.content as { text: string }[])[0]!.text;
+      if (r.isError) throw Error(text);
+      return JSON.parse(text);
+    };
+    await expect(ask('gui_state')).rejects.toThrow('soukromé');
+    await page
+      .getByRole('dialog', { name: 'ElektroDesign MCP' })
+      .getByRole('button', { name: 'Zavřít' })
+      .click();
+    const img = await client.callTool({ name: 'gui_screenshot', arguments: {} });
+    expect((img.content as { type: string }[])[0]!.type).toBe('image');
+    const get = async (search: string) => (await ask('gui_state', { search })).controls[0];
+    const approve = async () => {
+      await page.getByRole('button', { name: 'Použít změny', exact: true }).click();
+      await expect.poll(async () => (await ask('proposal_status')).status).toBe('dispatched');
+    };
+    const stale = await get('drawing');
+    const search = await get('catalog-search');
+    await ask('preview_gui', { ref: search.ref, action: 'set', value: 'GEN-ZAS-1' });
+    await expect(page.getByTestId('catalog-search')).toHaveValue('');
+    await approve();
+    await expect(page.getByTestId('catalog-search')).toHaveValue('GEN-ZAS-1');
+    const item = (await ask('gui_state', { search: 'GEN-ZAS-1' })).controls.find(
+      (c: { code: string }) => c.code === 'GEN-ZAS-1',
+    );
+    await ask('preview_gui', { ref: item.ref, action: 'click' });
+    await approve();
+    await expect(ask('preview_gui', { ref: stale.ref, action: 'click' })).rejects.toThrow('změnil');
+    const drawing = await get('drawing');
+    await ask('preview_gui', {
+      ref: drawing.ref,
+      action: 'click',
+      x: +drawing.drawing.ox + 1200 * drawing.drawing.scale,
+      y: +drawing.drawing.oy + 300 * drawing.drawing.scale,
+    });
+    await approve();
+    await expect(page.getByTestId('plan-stats')).toContainText('Prvky: 1');
+  } finally {
+    await basic.close();
+    await client.close();
+  }
+});

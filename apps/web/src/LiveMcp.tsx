@@ -1,3 +1,4 @@
+import { guiSession, screenImage } from './mcpGui';
 import { routingProposal } from './mcpRouting';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type RefObject } from 'react';
@@ -49,6 +50,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   }, [opts]);
   const statuses = useRef(new Map<string, string>());
   const [readUrl, setReadUrl] = useState('');
+  const [guiEnabled, setGuiEnabled] = useState(false);
+  const [guiUrl, setGuiUrl] = useState('');
   const [active, setActive] = useState(false);
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
@@ -57,19 +60,24 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   useEffect(() => {
     if (!active) return;
     const id = project.id;
+    const gui = guiEnabled ? guiSession() : null;
     let socket: WebSocket | undefined;
     let disposed = false;
     const stop = (reason: string) => {
       if (!disposed) {
         setActive(false);
+        setGuiEnabled(false);
         setMessage(reason);
       }
     };
     const timeout = setTimeout(() => stop('Platnost odkazu vypršela.'), 1800000);
     const open = async () => {
       const secret = hex(crypto.getRandomValues(new Uint8Array(32)));
-      const token = hex(
+      const guiToken = hex(
         new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))),
+      );
+      const token = hex(
+        new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(guiToken))),
       );
       const readToken = hex(
         new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))),
@@ -80,17 +88,25 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       );
       socket = s;
       s.onopen = () => {
+        if (gui) setGuiUrl(location.origin + '/api/mcp/gui/' + guiToken);
         setUrl(location.origin + '/api/mcp/propose/' + token);
         setReadUrl(location.origin + '/api/mcp/' + readToken);
       };
       s.onclose = () => stop('Spojení skončilo. Zkontroluj dostupnost online serveru.');
-      s.onmessage = (e) => {
+      s.onmessage = async (e) => {
         const p = useProjectStore.getState().project;
         if (disposed || p.id !== id) return;
         const { name, key, args } = JSON.parse(e.data);
         try {
           let data: unknown;
-          if (name === 'bill_of_materials')
+          if (name === 'gui_screenshot' && gui) {
+            const image = await screenImage();
+            if (!disposed && useProjectStore.getState().project.id === id)
+              s.send(JSON.stringify({ key, result: { content: [image] } }));
+            return;
+          }
+          if (name === 'gui_state' && gui) data = gui.state(args);
+          else if (name === 'bill_of_materials')
             data = billOfMaterials(
               p,
               catalogRef.current,
@@ -109,6 +125,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
             };
           else if (name === 'ets_csv') data = { csv: groupAddressCsv(p) };
           else if (
+            (name === 'preview_gui' && gui) ||
             name === 'preview_changes' ||
             name === 'preview_wiring' ||
             name === 'preview_routing'
@@ -120,11 +137,13 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                   '. Nejdřív jej potvrď v aplikaci nebo stáhni.',
               );
             const next =
-              name === 'preview_routing'
-                ? routingProposal(p, args, routing.current)
-                : name === 'preview_wiring'
-                  ? wiringProposal(p, args, routing.current)
-                  : proposal(p, args);
+              name === 'preview_gui' && gui
+                ? gui.preview(args)
+                : name === 'preview_routing'
+                  ? routingProposal(p, args, routing.current)
+                  : name === 'preview_wiring'
+                    ? wiringProposal(p, args, routing.current)
+                    : proposal(p, args);
             queue.current = next;
             setPending(next);
             if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -185,6 +204,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     return () => {
       disposed = true;
       statuses.current.clear();
+      setGuiUrl('');
       setReadUrl('');
       clearTimeout(timeout);
       unsubscribe();
@@ -197,12 +217,13 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       setPending(null);
       setUrl('');
     };
-  }, [active, project.id, dialog]);
+  }, [active, project.id, dialog, guiEnabled]);
   return (
     <section>
       {active &&
         createPortal(
           <button
+            data-mcp-private=""
             style={{
               position: 'fixed',
               right: 20,
@@ -222,9 +243,20 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       <h2 style={{ marginTop: 0 }}>Online MCP · {project.name}</h2>
       <p>
         Odkazy platí 30 minut a zpřístupní místnosti, přístroje, KNX, kontroly, soupis, obvody a
-        kabely. Jen druhý umožní posílat a stahovat návrhy. Každý návrh potvrzuješ tady. Faktury,
-        deník a přílohy se nesdílí.
+        kabely. Jen druhý umožní posílat a stahovat návrhy. Každý návrh potvrzuješ tady. Tyto dva
+        odkazy nezpřístupní obsah faktur, deníku ani příloh.
       </p>
+      {!active && (
+        <label style={{ display: 'block', marginBottom: 12 }}>
+          <input
+            type="checkbox"
+            checked={guiEnabled}
+            onChange={(e) => setGuiEnabled(e.target.checked)}
+          />{' '}
+          Povolit také ovládání webového editoru. Třetí odkaz zpřístupní viditelný obsah karty
+          včetně výkresů, deníku a faktur. Každou akci potvrdím ručně.
+        </label>
+      )}
       {!active ? (
         <button
           className="primary"
@@ -239,6 +271,33 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
         <>
           {url ? (
             <>
+              {guiUrl && (
+                <div style={{ background: '#fff4db', padding: 10, marginBottom: 10 }}>
+                  <label>
+                    Webový editor · obrazovka a ovládání
+                    <input
+                      readOnly
+                      style={{ width: '100%' }}
+                      value={guiUrl}
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </label>
+                  <button
+                    onClick={() =>
+                      void navigator.clipboard.writeText(guiUrl).then(
+                        () => setMessage('Odkaz editoru zkopírován.'),
+                        () => setMessage('Zkopíruj adresu ručně.'),
+                      )
+                    }
+                  >
+                    Kopírovat pro ovládání editoru
+                  </button>
+                  <p>
+                    Po připojení zavři toto okno. Sdílej jen s důvěryhodným klientem. Výběr souborů
+                    a schvalování zůstává na tobě.
+                  </p>
+                </div>
+              )}
               <label>
                 Pouze čtení
                 <input
@@ -289,6 +348,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           <button
             onClick={() => {
               setActive(false);
+              setGuiEnabled(false);
               setMessage('Sdílení ukončeno.');
             }}
           >
@@ -311,6 +371,19 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               if (s.project !== pending.project || queue.current !== pending) return;
               queue.current = null;
               setPending(null);
+              if (pending.perform) {
+                dialog.current?.close();
+                try {
+                  pending.perform();
+                  statuses.current.set(pending.proposalId, 'dispatched');
+                  setMessage('Akce předána editoru.');
+                } catch (err) {
+                  statuses.current.set(pending.proposalId, 'failed');
+                  setMessage(err instanceof Error ? err.message : 'Akci nelze provést.');
+                  dialog.current?.showModal();
+                }
+                return;
+              }
               s.batch(pending.commands, 'Návrh MCP');
               const error = useProjectStore.getState().commandError;
               statuses.current.set(pending.proposalId, error ? 'failed' : 'applied');

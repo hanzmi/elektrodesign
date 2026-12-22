@@ -658,9 +658,68 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
   const setTool = useProjectStore((s) => s.setTool);
 
   const select = useProjectStore((s) => s.select);
+  const mcp = (
+    <dialog
+      ref={mcpDialog}
+      data-mcp-private=""
+      aria-label="ElektroDesign MCP"
+      style={{
+        maxWidth: 540,
+        border: '1px solid #ccdbea',
+        borderRadius: 14,
+        padding: 24,
+        color: '#203d57',
+        whiteSpace: 'normal',
+        lineHeight: 1.55,
+      }}
+    >
+      <LiveMcp dialog={mcpDialog} />
+      <details open>
+        <summary>Lokální server pro soubor .edc</summary>
+        <p>
+          Lokální server MCP pracuje s uloženou kopií projektu. Codex může číst údaje o stavbě a
+          navrhnout změny prvků. Obsah odpovědí dostane použitý AI klient.
+        </p>
+        <ol>
+          <li>
+            <button onClick={props.file.onSave}>Uložit projekt .edc</button>
+          </li>
+          <li>
+            <a href="/elektrodesign-mcp.cjs" download>
+              Stáhnout server MCP
+            </a>{' '}
+            pro Node.js 22 nebo novější. Oba soubory ulož do stejné složky.
+          </li>
+          <li>
+            Ve složce spusť v terminálu příkaz pro Codex CLI. Nahraď název projektu a použij úplné
+            cesty k oběma souborům.
+          </li>
+        </ol>
+        <pre
+          style={{
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            background: '#eef5fb',
+            padding: 12,
+          }}
+        >
+          codex mcp add elektrodesign -- node "C:/Stavba/elektrodesign-mcp.cjs"
+          "C:/Stavba/projekt.edc"
+        </pre>
+        <p>
+          Pro export návrhů připoj na konec příkazu cestu k novému souboru, třeba{' '}
+          <code>"C:/Stavba/navrh.edc"</code>. Existující soubor se nepřepíše. Kopii otevři přes Domů
+          → Otevřít .edc.
+        </p>
+        <p>Po změně projektu znovu ulož soubor a restartuj připojení MCP.</p>
+      </details>
+      <button onClick={() => mcpDialog.current?.close()}>Zavřít</button>
+    </dialog>
+  );
   if (props.simple)
     return (
       <div className="ribbon basic-tools" data-testid="basic-tools">
+        {mcp}
         <div className="ribbon-body">
           <Big icon={<DocumentAddRegular />} label={t('setup.title')} onClick={props.wizard} />
           {(['select', 'wall', 'opening', 'room', 'equipment', 'device'] as const).map((id) => (
@@ -692,6 +751,12 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
           />
           <Big icon={<TableRegular />} label={t('setup.backup')} onClick={props.file.onBom} />
           <Big icon={<SaveRegular />} label={t('setup.save')} onClick={props.file.onSave} />
+          <Big
+            icon={<UsbPlugRegular />}
+            label="MCP"
+            onClick={() => mcpDialog.current?.showModal()}
+            testId="export-mcp"
+          />
           <FindingsToggle />
           <HelpToggle />
         </div>
@@ -709,61 +774,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
     );
   return (
     <div className="ribbon" data-tab={panelMode ? 'panel' : tab}>
-      <dialog
-        ref={mcpDialog}
-        aria-label="ElektroDesign MCP"
-        style={{
-          maxWidth: 540,
-          border: '1px solid #ccdbea',
-          borderRadius: 14,
-          padding: 24,
-          color: '#203d57',
-          whiteSpace: 'normal',
-          lineHeight: 1.55,
-        }}
-      >
-        <LiveMcp dialog={mcpDialog} />
-        <details open>
-          <summary>Lokální server pro soubor .edc</summary>
-          <p>
-            Lokální server MCP pracuje s uloženou kopií projektu. Codex může číst údaje o stavbě a
-            navrhnout změny prvků. Obsah odpovědí dostane použitý AI klient.
-          </p>
-          <ol>
-            <li>
-              <button onClick={props.file.onSave}>Uložit projekt .edc</button>
-            </li>
-            <li>
-              <a href="/elektrodesign-mcp.cjs" download>
-                Stáhnout server MCP
-              </a>{' '}
-              pro Node.js 22 nebo novější. Oba soubory ulož do stejné složky.
-            </li>
-            <li>
-              Ve složce spusť v terminálu příkaz pro Codex CLI. Nahraď název projektu a použij úplné
-              cesty k oběma souborům.
-            </li>
-          </ol>
-          <pre
-            style={{
-              whiteSpace: 'pre-wrap',
-              overflowWrap: 'anywhere',
-              background: '#eef5fb',
-              padding: 12,
-            }}
-          >
-            codex mcp add elektrodesign -- node "C:/Stavba/elektrodesign-mcp.cjs"
-            "C:/Stavba/projekt.edc"
-          </pre>
-          <p>
-            Pro export návrhů připoj na konec příkazu cestu k novému souboru, třeba{' '}
-            <code>"C:/Stavba/navrh.edc"</code>. Existující soubor se nepřepíše. Kopii otevři přes
-            Domů → Otevřít .edc.
-          </p>
-          <p>Po změně projektu znovu ulož soubor a restartuj připojení MCP.</p>
-        </details>
-        <button onClick={() => mcpDialog.current?.close()}>Zavřít</button>
-      </dialog>
+      {mcp}
       <div className="ribbon-head">
         <ViewSwitch />
         <TabList
