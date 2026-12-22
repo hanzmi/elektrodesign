@@ -141,6 +141,7 @@ export const updateDevice = defineCommand<{
   if (
     c.light &&
     (![c.light.watts, c.light.lumens, c.light.beamDeg].every((x) => Number.isFinite(x) && x > 0) ||
+      (c.light.warmShare !== undefined && !(c.light.warmShare >= 0 && c.light.warmShare <= 1)) ||
       c.light.beamDeg < 5 ||
       c.light.beamDeg > 180)
   )

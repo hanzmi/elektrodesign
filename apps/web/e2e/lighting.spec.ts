@@ -158,3 +158,40 @@ test('přichycení pásku, celkové lumeny a měřitelné kóty vývodu', async 
   await page.getByText('Kolmo', { exact: true }).click();
   await expect(field('Směr (°)')).toHaveValue('90');
 });
+test('CCT – samostatný tok, příkon a jas obou bílých kanálů', async ({ page }) => {
+  const { open, map } = await setup(page);
+  await page.getByText('+ CCT 24 V', { exact: true }).click();
+  await map.click({ position: { x: 60, y: 120 } });
+  await map.click({ position: { x: 280, y: 120 } });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const change = async (name: string, n: string) => {
+    await field(name).fill(n);
+    await field(name).press('Enter');
+  };
+  await change('Délka (m)', '1');
+  await change('Teplá bílá (W/m)', '6');
+  await change('Studená bílá (W/m)', '8');
+  await change('Teplá bílá (lm/m)', '400');
+  await change('Studená bílá (lm/m)', '1200');
+  const output = page.locator('.lux-cct strong');
+  const avg = async () =>
+    parseFloat((await page.locator('.lux-stats b').first().innerText()).replace(',', '.'));
+  await expect(output).toContainText('14 W');
+  const full = await avg();
+  await field('Studená bílá').press('Home');
+  await expect(output).toContainText('6 W · 400 lm');
+  expect(Math.abs((await avg()) - full / 4)).toBeLessThan(0.11);
+  await field('Teplá bílá').press('Home');
+  expect(await avg()).toBe(0);
+  await field('Studená bílá').press('End');
+  await expect(output).toContainText('8 W');
+  await page.getByText('50%', { exact: true }).click();
+  await expect(output).toContainText('4 W · 600 lm');
+  await page.locator('.lux header button').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await open();
+  await expect(field('Teplá bílá (lm/m)')).toHaveValue('400');
+  await expect(field('Studená bílá (W/m)')).toHaveValue('8');
+  await expect(output).toContainText('14 W');
+});

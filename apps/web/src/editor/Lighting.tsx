@@ -110,6 +110,8 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const { byCode } = useCatalog();
   const [plane, setPlane] = useState(Math.min(800, room.clearHeightMm - 1));
   const [levels, setLevels] = useState<Record<string, number>>({});
+  const [mix, setMix] = useState<Record<string, number[]>>({});
+  const [cctTool, setCctTool] = useState(false);
   const [selected, select] = useState<Id | null>(null);
   const drag = useRef<{ id: Id; x: number; y: number } | null>(null);
   const [delta, shift] = useState<Vec2 | null>(null);
@@ -149,7 +151,12 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       const watts = strip
         ? (ledWattsPerM(p, itemOf, d.id) ?? 10)
         : (d.light?.watts ?? item.electrical?.powerW ?? 10);
+      const cct = strip && item.led?.channels === 2;
+      const channels = cct ? ledColorWattsPerM(p, itemOf, d.id) : null;
+      const warmW = channels?.[0] ?? watts / 2;
+      const warmShare = d.light?.warmShare ?? warmW / watts;
       const light = {
+        ...(cct ? { warmShare } : {}),
         watts,
         lumens: d.light?.lumens ?? watts * 100,
         beamDeg: d.light?.beamDeg ?? 120,
@@ -171,6 +178,11 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
           valid,
           outside,
           lux,
+          cct,
+          estimated: cct && !channels,
+          warmShare,
+          channelW: [warmW, watts - warmW],
+          channelLm: [light.lumens * warmShare, light.lumens * (1 - warmShare)],
           colors: strip && !!ledColorWattsPerM(p, itemOf, d.id) && !!d.led?.colorWattsPerM?.length,
           values: valid ? g.points.map((pt) => (pt ? lux(pt) : 0)) : [],
         },
@@ -252,21 +264,62 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
     });
   }
 
+  function setChannel(i: number, field: 'power' | 'flux', v: number) {
+    if (!current?.cct || current.d.locked) return;
+    if (v <= 0) return warn('Zadej kladný příkon nebo tok kanálu.');
+    const { d, light } = current;
+    const w = [...current.channelW],
+      lm = [...current.channelLm];
+    if (field === 'power') {
+      lm[i] = (lm[i]! * v) / w[i]!;
+      w[i] = v;
+    } else lm[i] = v;
+    const lumens = lm[0]! + lm[1]!,
+      watts = w[0]! + w[1]!;
+    warn('');
+    dispatch(
+      updateDevice({
+        id: d.id,
+        light: { ...light, watts, lumens, warmShare: lm[0]! / lumens },
+        ...(field === 'power'
+          ? {
+              led: {
+                ...d.led,
+                lengthM: d.led?.lengthM ?? null,
+                wattsPerM: watts,
+                colorWattsPerM: w,
+              },
+            }
+          : {}),
+      }),
+    );
+  }
+  const output = useMemo(
+    () =>
+      new Map(
+        lights.map((l) => {
+          const master = (levels[key(l.d)] ?? 100) / 100;
+          const warm = l.cct ? (mix[l.d.id]?.[0] ?? 100) / 100 : 1;
+          const cool = l.cct ? (mix[l.d.id]?.[1] ?? 100) / 100 : 1;
+          const ratio = master * (warm * l.warmShare + cool * (1 - l.warmShare));
+          const watts = l.length * master * (warm * l.channelW[0]! + cool * l.channelW[1]!);
+          return [l.d.id, { ratio, watts, flux: l.light.lumens * l.length * ratio }];
+        }),
+      ),
+    [lights, levels, mix],
+  );
   const values = useMemo(
     () =>
       g.points.map((pt, i) =>
         pt
-          ? lights.reduce(
-              (sum, l) => sum + ((l.values[i] ?? 0) * (levels[key(l.d)] ?? 100)) / 100,
-              0,
-            )
+          ? lights.reduce((sum, l) => sum + (l.values[i] ?? 0) * output.get(l.d.id)!.ratio, 0)
           : null,
       ),
-    [g, lights, levels],
+    [g, lights, output],
   );
   const samples = values.filter((x): x is number => x !== null);
   const avg = samples.reduce((a, b) => a + b, 0) / (samples.length || 1);
-  const watts = lights.reduce((sum, l) => sum + (l.light.watts * l.length * level(l.d)) / 100, 0);
+  const watts = lights.reduce((sum, l) => sum + output.get(l.d.id)!.watts, 0);
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
@@ -338,7 +391,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
         placeDevice({
           id: deviceId,
           floorId,
-          catalogCode: strip ? 'GEN-LED24-1' : 'GEN-SV-STROP',
+          catalogCode: strip ? (cctTool ? 'GEN-LED24-CCT' : 'GEN-LED24-1') : 'GEN-SV-STROP',
           placement: { kind: 'free', ...a, rotationDeg },
           heightMm: null,
           mounting: 'ceiling',
@@ -346,7 +399,15 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
         updateDevice({
           id: deviceId,
           light: { watts: 10, lumens: 1000, beamDeg: 120 },
-          ...(strip ? { led: { lengthM: length, wattsPerM: 10 } } : {}),
+          ...(strip
+            ? {
+                led: {
+                  lengthM: length,
+                  wattsPerM: 10,
+                  ...(cctTool ? { colorWattsPerM: [5, 5] } : {}),
+                },
+              }
+            : {}),
         }),
       ],
       'Vložit osvětlení',
@@ -419,7 +480,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const size = Math.max(g.w, g.h) / 54;
   const pointLux =
     cursor && pointInPolygon(cursor, poly)
-      ? lights.reduce((s, l) => s + (l.valid ? (l.lux(cursor) * level(l.d)) / 100 : 0), 0)
+      ? lights.reduce((s, l) => s + (l.valid ? l.lux(cursor) * output.get(l.d.id)!.ratio : 0), 0)
       : null;
   return (
     <div
@@ -448,8 +509,11 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             + Svítidlo
           </button>
           <button
-            aria-pressed={tool === 'strip'}
-            onClick={() => mode(tool === 'strip' ? null : 'strip')}
+            aria-pressed={tool === 'strip' && !cctTool}
+            onClick={() => {
+              setCctTool(false);
+              mode(tool === 'strip' && !cctTool ? null : 'strip');
+            }}
           >
             + LED pásek
           </button>
@@ -460,6 +524,15 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               Zpět
             </button>
           )}
+          <button
+            aria-pressed={tool === 'strip' && cctTool}
+            onClick={() => {
+              setCctTool(true);
+              mode(tool === 'strip' && cctTool ? null : 'strip');
+            }}
+          >
+            + CCT 24 V
+          </button>
           <button
             title="Přichytit směr pásku rovnoběžně nebo kolmo ke stěně"
             aria-pressed={magnet}
@@ -611,7 +684,13 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                       y1={l.a.y}
                       x2={l.b.x}
                       y2={l.b.y}
-                      stroke={level(l.d) === 0 ? '#8798aa' : current === l ? '#abecff' : '#fff'}
+                      stroke={
+                        output.get(l.d.id)!.ratio === 0
+                          ? '#8798aa'
+                          : current === l
+                            ? '#abecff'
+                            : '#fff'
+                      }
                       strokeWidth={size * 0.58}
                       strokeLinecap="round"
                     />
@@ -717,6 +796,55 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               {lights.indexOf(current) + 1}. {current.strip ? 'Pásek od vývodu' : 'Svítidlo'}{' '}
               {current.d.locked ? '· zamčeno' : ''}
             </h3>
+            {current.cct && (
+              <div className="lux-cct">
+                <strong>
+                  CCT · {fmt(output.get(current.d.id)!.watts)} W ·{' '}
+                  {fmt(output.get(current.d.id)!.flux)} lm
+                </strong>
+                {['Teplá bílá', 'Studená bílá'].map((name, i) => {
+                  const values = mix[current.d.id] ?? [100, 100];
+                  return (
+                    <div key={name}>
+                      <label>
+                        {name} · {values[i]} %
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          aria-label={name}
+                          value={values[i]}
+                          onChange={(e) => {
+                            const next = [...values];
+                            next[i] = Number(e.target.value);
+                            setMix({ ...mix, [current.d.id]: next });
+                          }}
+                        />
+                      </label>
+                      {!current.d.locked && (
+                        <div className="lux-fields">
+                          <NumberField
+                            label={name + ' (W/m)'}
+                            value={Number(current.channelW[i]!.toFixed(3))}
+                            onCommit={(n) => setChannel(i, 'power', n)}
+                          />
+                          <NumberField
+                            label={name + ' (lm/m)'}
+                            value={Number(current.channelLm[i]!.toFixed(3))}
+                            onCommit={(n) => setChannel(i, 'flux', n)}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <small>
+                  Společný jas {level(current.d)} % násobí oba kanály.{' '}
+                  {current.estimated ? 'Příkon po kanálech není úplný, odhad 50/50. ' : ''}Mapa
+                  zobrazuje luxy, barva značí intenzitu.
+                </small>
+              </div>
+            )}
             {!current.d.locked && (
               <>
                 {wall && dims && current.d.placement.kind === 'free' && (
@@ -923,14 +1051,8 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   .{' '}
                   {members(l.d).length > 1
                     ? 'LED skupina'
-                    : l.d.label || (l.strip ? 'LED pásek' : 'Svítidlo')}{' '}
-                  ·{' '}
-                  {fmt(
-                    (members(l.d).reduce((sum, m) => sum + m.light.watts * m.length, 0) *
-                      level(l.d)) /
-                      100,
-                  )}{' '}
-                  W
+                    : l.d.label || (l.cct ? 'CCT' : l.strip ? 'LED pásek' : 'Svítidlo')}{' '}
+                  · {fmt(members(l.d).reduce((sum, m) => sum + output.get(m.d.id)!.watts, 0))} W
                 </button>
                 <label>
                   <input

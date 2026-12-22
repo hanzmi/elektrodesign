@@ -278,3 +278,27 @@ dialog.lux .lux-hint[role='alert'] {
   margin-bottom: 8px;
   font-size: 13px;
 }
+.lux-cct {
+  background: white;
+  border: 1px solid #d5e0ec;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+.lux-cct label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.lux-cct input[type='range'] {
+  width: 100%;
+  margin: 6px 0;
+  accent-color: #d67a1a;
+}
+.lux-cct > div:nth-of-type(2) input[type='range'] {
+  accent-color: #217fc1;
+}
+.lux-cct .lux-fields {
+  margin: 0 0 8px;
+}
