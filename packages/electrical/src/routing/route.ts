@@ -285,9 +285,12 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
       outsideHorizontalZone,
       cost,
       auto: e.circuits !== undefined,
-      circuits: kind === 'power' && e.circuits && untouched.has(e.id) ? new Set(e.circuits) : null,
+      circuits:
+        (kind === 'power' || kind === 'bus') && e.circuits && untouched.has(e.id)
+          ? new Set(e.circuits)
+          : null,
     };
-    if (kind === 'power') for (const c of e.circuits ?? []) planned.add(c);
+    if (kind === 'power' || kind === 'bus') for (const c of e.circuits ?? []) planned.add(c);
     edges.set(e.id, g);
     for (const n of [e.a, e.b]) {
       const list = adj.get(n) ?? [];
@@ -959,7 +962,11 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
   // kabel obvodu z automatického návrhu jde svou trasou; když to nejde (úpravy), kterýmikoli
   const terminal =
     spec.kind === 'power' && !via.length && g.planned.size ? cableTerminal(p, spec.deviceId) : null;
-  const circuit = terminal ? circuitKey(terminal) : null;
+  const circuit = terminal
+    ? circuitKey(terminal)
+    : spec.kind === 'bus' && !via.length && spec.lineId
+      ? 'bus:' + spec.lineId
+      : null;
   let path: PathResult | null = null;
   if (circuit !== null && g.planned.has(circuit))
     // návrh vede celý kabel jednou rovinou; přívod rozvaděče platí jen pro ostatní kabely

@@ -3,6 +3,7 @@ import {
   type Command,
   type ControlFunction,
   type ControlLink,
+  type KeyBinding,
   type Id,
   type Project,
   connectionOfDevice,
@@ -232,7 +233,20 @@ export function planControl(
   targetId: Id,
   fn: ControlFunction,
   output: SwitchOutput | null = null,
+  binding?: KeyBinding,
 ): SwitchPlan {
+  if (binding)
+    return {
+      ok: true,
+      commands: [
+        addControlLink({
+          controllerId,
+          target: { kind: 'device', deviceId: targetId },
+          function: fn,
+          binding,
+        }),
+      ],
+    };
   const ctrl = itemOf(p.devices[controllerId]!.catalogCode);
   const target = itemOf(p.devices[targetId]!.catalogCode);
   const commands = groupLinks(p, itemOf, staircaseGroup(p, controllerId), targetId, fn, output);

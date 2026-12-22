@@ -1,3 +1,5 @@
+import { planBusLink } from '../manual-bus';
+import { setBusLineOrder } from '../wiring-commands';
 import { type CatalogItem, DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import {
   type AutoRouteSettings,
@@ -1345,3 +1347,59 @@ it.each(['floorConduit', 'ceilingConduit'] as const)(
     }
   },
 );
+
+it('KNX propojí rozvaděč, tlačítka a stropní PIR a respektuje ruční pořadí', () => {
+  const s = room();
+  const a = s.device('A', 'GEN-KNX-TL6', [2400, 50], 1100);
+  const b = s.device('B', 'GEN-KNX-TL2', [7200, 2950], 1100);
+  const pir = s.device('PIR', 'GEN-KNX-PIR', [3800, 1500], null);
+  const plan = s.propose();
+  expect(Object.keys(s.p.busLines)).toHaveLength(0);
+  for (const p of [plan.preview, s.apply(plan)]) {
+    const rows = circuitRoutes(p, opts).circuits;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ label: 'KNX 1.1', missing: 0 });
+    expect(rows[0]!.cables).toHaveLength(3);
+    for (const c of rows[0]!.cables) {
+      expect(c.status).toBe('route');
+      expect(c.cableType).toContain('EIB-YStY');
+      expect(c.lengthMm).toBeGreaterThan(0);
+      if ([c.deviceId, c.toDeviceId].includes(pir))
+        expect(c.points.some((pt) => pt.zMm === 0)).toBe(false);
+    }
+  }
+  const lineId = Object.values(s.p.busLines)[0]!.id;
+  s.run(setBusLineOrder({ lineId, order: [b, pir, a] }));
+  const next = s.apply(s.propose());
+  const cables = routeAll(next, opts).filter((c) => c.kind === 'bus');
+  expect(new Set(cables.map((c) => [c.toDeviceId, c.deviceId]))).toEqual(
+    new Set([
+      [s.id('R'), b],
+      [b, pir],
+      [pir, a],
+    ]),
+  );
+  expect(cables.every((c) => c.status === 'route')).toBe(true);
+});
+
+it('ruční KNX vloží prvek mezi tlačítko a PIR a přežije automatický návrh', () => {
+  const s = room();
+  const a = s.device('A', 'GEN-KNX-TL6', [2400, 50], 1100);
+  const pir = s.device('PIR', 'GEN-KNX-PIR', [3800, 1500], null);
+  const b = s.device('B', 'GEN-KNX-TL2', [7200, 2950], 1100);
+  const link = (id: Id, prev: Id) => {
+    const plan = planBusLink(s.p, id, prev, itemOf, s.ids);
+    if ('error' in plan) throw new Error(plan.error);
+    for (const c of plan.commands) s.run(c);
+  };
+  link(a, s.id('R'));
+  link(pir, a);
+  link(b, a);
+  expect(Object.values(s.p.busLines)[0]!.order).toEqual([a, b, pir]);
+  const next = s.apply(s.propose());
+  const cables = routeAll(next, opts).filter((c) => c.kind === 'bus');
+  expect(cables).toHaveLength(3);
+  expect(cables.every((c) => c.status === 'free' && c.lengthMm! > 0)).toBe(true);
+  expect(cables.find((c) => c.deviceId === pir)?.toDeviceId).toBe(b);
+  expect(planBusLink(next, b, b, itemOf, s.ids)).toHaveProperty('error');
+});

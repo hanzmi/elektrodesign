@@ -5,6 +5,8 @@ import {
   type CommandContext,
   type ConnectionTarget,
   type ControlFunction,
+  type KeyBinding,
+  type KeyAction,
   type ControlTarget,
   type Id,
   type Origin,
@@ -618,7 +620,62 @@ export function applyBridge(d: D, ctx: CommandContext, leadId: Id, memberIds: re
 
 // ---------------------------------------------------------------- ovládání
 
+export const keyFunctions: Record<KeyAction, ControlFunction> = {
+  toggle: 'switch',
+  on: 'switch',
+  off: 'switch',
+  brighter: 'dim',
+  darker: 'dim',
+  up: 'blind',
+  down: 'blind',
+  scene: 'scene',
+};
+export const keyNames: Record<KeyAction, string> = {
+  toggle: 'Přepnout',
+  on: 'Zapnout',
+  off: 'Vypnout',
+  brighter: 'Zesvětlit',
+  darker: 'Ztlumit',
+  up: 'Nahoru',
+  down: 'Dolů',
+  scene: 'Vyvolat scénu',
+};
+export function keyBinding(key: number, long: boolean, fn: ControlFunction): KeyBinding {
+  const action = ({ switch: 'toggle', dim: 'brighter', blind: 'up', scene: 'scene' } as const)[fn];
+  return { key, long, action, ...(fn === 'scene' ? { scene: 1 } : {}) };
+}
+function checkKey(p: Project, controller: Id, b: KeyBinding, id?: Id) {
+  if (!Number.isInteger(b.key) || b.key < 1 || b.key > 8)
+    throw new CommandError('Neplatné číslo klávesy.');
+  if (
+    b.action === 'scene' &&
+    (!Number.isInteger(b.scene) || !b.scene || b.scene > 64 || b.scene < 1)
+  )
+    throw new CommandError('Číslo scény musí být 1 až 64.');
+  if (
+    Object.values(p.controlLinks).some(
+      (l) =>
+        l.id !== id &&
+        l.controllerId === controller &&
+        l.binding?.key === b.key &&
+        l.binding.long === b.long,
+    )
+  )
+    throw new CommandError('Tento stisk už má přiřazený povel.');
+}
+export const setKeyBinding = defineCommand<{ id: Id; binding: KeyBinding }>(
+  'controlLink.key',
+  (d, { id, binding }, ctx) => {
+    const l = d.controlLinks[id];
+    if (!l) throw new CommandError('Vazba neexistuje.');
+    checkKey(d as Project, l.controllerId, binding, id);
+    l.binding = { ...binding };
+    l.function = keyFunctions[binding.action];
+    l.origin = originFor(ctx);
+  },
+);
 export const addControlLink = defineCommand<{
+  binding?: KeyBinding;
   controllerId: Id;
   target: ControlTarget;
   function: ControlFunction;
@@ -631,12 +688,15 @@ export const addControlLink = defineCommand<{
   if (p.target.kind === 'device' && p.target.deviceId === p.controllerId)
     throw new CommandError('Ovladač nemůže ovládat sám sebe.');
   checkTarget(d, p.controllerId, p.target);
-  const same = Object.values(d.controlLinks).some(
-    (l) =>
-      l.controllerId === p.controllerId &&
-      JSON.stringify(l.target) === JSON.stringify(p.target) &&
-      (l.output ?? null) === (p.output ?? null),
-  );
+  if (p.binding) checkKey(d as Project, p.controllerId, p.binding);
+  const same =
+    !p.binding &&
+    Object.values(d.controlLinks).some(
+      (l) =>
+        l.controllerId === p.controllerId &&
+        JSON.stringify(l.target) === JSON.stringify(p.target) &&
+        (l.output ?? null) === (p.output ?? null),
+    );
   if (same) throw new CommandError('Tato ovládací vazba už existuje.');
   const id = p.id ?? ctx.ids.next();
   d.controlLinks[id] = {
@@ -644,8 +704,9 @@ export const addControlLink = defineCommand<{
     origin: originFor(ctx, p.origin),
     locked: false,
     controllerId: p.controllerId,
+    ...(p.binding ? { binding: { ...p.binding } } : {}),
     target: { ...p.target },
-    function: p.function,
+    function: p.binding ? keyFunctions[p.binding.action] : p.function,
     ...(p.output ? { output: p.output } : {}),
   };
 });

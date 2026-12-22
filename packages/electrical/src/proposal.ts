@@ -83,6 +83,8 @@ export interface ProposalOptions {
    * jsou; přibudou jen chybějící přístroje a fáze nových obvodů.
    */
   only?: ReadonlySet<Id>;
+  /** Doplnit pouze chybějící účastníky KNX pro návrh tras. */
+  busOnly?: boolean;
 }
 
 export type ProposalChange =
@@ -262,7 +264,7 @@ const deviceOrder = (a: Info, b: Info) =>
   a.x - b.x ||
   (a.id < b.id ? -1 : 1);
 
-const isKnxDevice = (item: CatalogItem | null) =>
+export const isKnxDevice = (item: CatalogItem | null) =>
   !!item && item.ports.some((port) => port.type === 'knx');
 
 /** Prvek jde na kanál aktoru (KNX / hybrid: svítidla a žaluzie), jinak na jistič. */
@@ -405,6 +407,10 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
     };
     return serving.reduce((a, b) => (score(b.id) < score(a.id) ? b : a)).id;
   };
+  if (opts.busOnly) {
+    busStage(state, infos, panelFor, opts, run, changes, () => state);
+    return { commands, changes, warnings, preview: state };
+  }
 
   // ---------------------------------------------------------------- 1. kdo se přepočítá
   const isFree = (deviceId: Id) => {
@@ -1262,6 +1268,7 @@ function busStage(
     if (pn) push(pn, { kind: 'device', deviceId: i.id }, `1|${String(k).padStart(6, '0')}`);
   });
   for (const [panelId, list] of [...wanted.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (_opts.busOnly && list.every(({ ref }) => memberOf(ref))) continue;
     list.sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1));
     // linie rozvaděče, nebo nová v oblasti 1
     let line = Object.values(current().busLines)
@@ -1286,7 +1293,7 @@ function busStage(
     // pevné a stávající automatické adresy v této linii platí
     for (const { ref } of list) {
       const m = memberOf(ref);
-      if (m && !canAutomationModify(m)) continue;
+      if (m && (_opts.busOnly || !canAutomationModify(m))) continue;
       if (m && m.lineId === lineId && !taken.has(m.index) && m.index > 0) {
         const clash = Object.values(current().busMembers).some(
           (o) => o !== m && o.lineId === lineId && o.index === m.index && !canAutomationModify(o),
@@ -1299,7 +1306,7 @@ function busStage(
       todo.push(ref);
     }
     for (const m of Object.values(current().busMembers))
-      if (m.lineId === lineId && !canAutomationModify(m)) taken.add(m.index);
+      if (m.lineId === lineId && (_opts.busOnly || !canAutomationModify(m))) taken.add(m.index);
     for (const ref of todo) {
       let idx = 1;
       while (taken.has(idx)) idx++;

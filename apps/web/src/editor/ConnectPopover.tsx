@@ -1,6 +1,8 @@
 import type { CatalogItem } from '@ed/catalog';
 import {
   type ControlFunction,
+  KEY_ACTIONS,
+  type KeyAction,
   type Id,
   type PanelDevice,
   type Project,
@@ -9,7 +11,16 @@ import {
   isAssemblyBridge,
 } from '@ed/core';
 import {
+  busLineChain,
+  busMemberAt,
+  isKnxDevice,
   addControlLink,
+  keyBinding,
+  keyNames,
+  setKeyBinding,
+  setGroupAddress,
+  groupAddressOf,
+  KNX_DPT,
   channelFunction,
   channelName,
   connectDevice,
@@ -35,6 +46,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
+import { TextField } from './fields';
 import { useProjectStore } from '../store';
 
 /** Kategorie, které ovládají jiné prvky (spínač, KNX tlačítko a čidla, PIR). */
@@ -122,7 +134,11 @@ export function LinkStatus(props: { deviceId: Id; labels: Map<Id, string>; testI
  * kam prvek vede (rozvaděč → přístroj → vývod/kanál, nebo předchozí prvek obvodu),
  * a u ovladačů co ovládají. Změny jdou přes příkazy (undo/redo).
  */
-export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> }) {
+export function ConnectPopover(props: {
+  connectBus: (id: Id, prev: Id, line?: Id) => void;
+  deviceId: Id;
+  labels: Map<Id, string>;
+}) {
   const { t } = useTranslation();
   const { project: p, dispatch, setConnectFor, pick, setPick, select } = useProjectStore();
   const { byCode } = useCatalog();
@@ -153,6 +169,8 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
       more: [] as number[],
     };
   };
+  const [key, setKey] = useState(1);
+  const [long, setLong] = useState(false);
   const [form, setForm] = useState(initial);
   // jiný prvek nebo změna připojení zvenku (zpět, výběr v půdorysu) → načíst znovu
   const connKey = conn ? JSON.stringify(conn.to) : '';
@@ -185,6 +203,12 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
     );
   }
 
+  const member = busMemberAt(p, d.id);
+  const line = member ? p.busLines[member.lineId] : undefined;
+  const chain = line ? busLineChain(p, line.id) : null;
+  const pos = chain?.chain.indexOf(d.id) ?? -1;
+  const previous = pos > 0 ? chain?.chain[pos - 1] : chain?.start;
+  const next = chain?.chain[pos + 1];
   const contact = isContact(item);
   // kontakt se připojuje stejným oknem, jen na vstupy místo vývodů
   const connectable = isPowered(item) || contact || elv;
@@ -249,6 +273,12 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
   // ovládání: co prvek ovládá a odkud je ovládán
   const controls = Object.values(p.controlLinks).filter((l) => l.controllerId === d.id);
+  const count =
+    item?.category === 'knxPushbutton' || item?.symbol === 'knxInput'
+      ? Math.min(8, item.knx?.channels ?? 0)
+      : 0;
+  const keys = Array.from({ length: count }, (_, i) => i + 1);
+  const used = controls.some((l) => l.binding?.key === key && l.binding.long === long);
   const terminal = trace.terminal;
   const controlledBy = Object.values(p.controlLinks).filter(
     (l) =>
@@ -276,6 +306,67 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
         </button>
       </header>
 
+      {isKnxDevice(item) && (
+        <div className="link-controls" data-testid="manual-bus">
+          <h4>
+            Sběrnice KNX {line && member ? line.area + '.' + line.line + '.' + member.index : ''}
+          </h4>
+          {line && (
+            <p className="meta">
+              {previous
+                ? 'Od ' + deviceCaption(p, previous, byCode, props.labels)
+                : 'Začátek bez rozvaděče'}
+              {next ? ' → dále ' + deviceCaption(p, next, byCode, props.labels) : ''}
+            </p>
+          )}
+          <button
+            data-testid="bus-pick"
+            className={pick?.mode === 'bus' ? 'active' : ''}
+            onClick={() => setPick(pick?.mode === 'bus' ? null : { mode: 'bus', deviceId: d.id })}
+          >
+            {pick?.mode === 'bus' ? 'Zrušit výběr' : 'Vybrat předchozí prvek v půdorysu'}
+          </button>
+          <select
+            aria-label="Připojit KNX za"
+            style={{ width: '100%', marginTop: 6 }}
+            value=""
+            onChange={(e) => {
+              const [prev, lineId] = e.target.value.split('#');
+              if (prev) props.connectBus(d.id, prev as Id, lineId as Id | undefined);
+            }}
+          >
+            <option value="">Nebo vybrat ze seznamu…</option>
+            {Object.values(p.panels).flatMap((panel) => {
+              if (line?.panelId && line.panelId !== panel.id) return [];
+              const lines = Object.values(p.busLines).filter((l) => l.panelId === panel.id);
+              if (!line && lines.length)
+                return lines.map((l) => (
+                  <option key={l.id} value={panel.deviceId + '#' + l.id}>
+                    {panel.label} · KNX {l.area}.{l.line}
+                  </option>
+                ));
+              return [
+                <option key={panel.id} value={panel.deviceId}>
+                  {panel.label} · rozvaděč
+                </option>,
+              ];
+            })}
+            {Object.values(p.devices)
+              .filter((v) => v.id !== d.id && isKnxDevice(byCode.get(v.catalogCode) ?? null))
+              .map((v) => {
+                const m = busMemberAt(p, v.id);
+                const l = m ? p.busLines[m.lineId] : undefined;
+                return (
+                  <option key={v.id} disabled={!!(l && line && line.id !== l.id)} value={v.id}>
+                    {l && m ? l.area + '.' + l.line + '.' + m.index + ' · ' : ''}
+                    {deviceCaption(p, v.id, byCode, props.labels)}
+                  </option>
+                );
+              })}
+          </select>
+          <small>Prvek se vloží za vybraný bod linie. Tvar kabelu upravíte ve výkresu.</small>
+        </div>
+      )}
       {connectable && (
         <>
           <LinkStatus deviceId={d.id} labels={props.labels} testId="connect-status" />
@@ -526,15 +617,166 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
 
       {controller && (
         <div className="link-controls">
+          {count > 0 && (
+            <div className="knx-keys">
+              <h4>Klávesa pro nový povel</h4>
+              <div>
+                {keys.map((n) => (
+                  <button
+                    key={n}
+                    aria-pressed={key === n}
+                    onClick={() => {
+                      setPick(null);
+                      setKey(n);
+                    }}
+                  >
+                    {n}
+                    {controls.some((l) => l.binding?.key === n) ? ' •' : ''}
+                  </button>
+                ))}
+              </div>
+              <div>
+                {[false, true].map((v) => (
+                  <button
+                    key={String(v)}
+                    aria-pressed={long === v}
+                    onClick={() => {
+                      setPick(null);
+                      setLong(v);
+                    }}
+                  >
+                    {v ? 'Dlouhý stisk' : 'Krátký stisk'}
+                  </button>
+                ))}
+              </div>
+              {used && (
+                <small>Stisk je obsazený. Povel upravte níže nebo vyberte jiný stisk.</small>
+              )}
+            </div>
+          )}
           <h4>{t('link.controls')}</h4>
           {controls.length === 0 && <p className="meta">{t('link.none')}</p>}
           <ul data-testid="control-list">
             {controls.map((l) => (
               <li key={l.id}>
-                <span>
+                <span style={{ minWidth: 0 }}>
+                  {count > 0 && (
+                    <div className="knx-key-row">
+                      <select
+                        aria-label="Klávesa a stisk"
+                        value={l.binding ? l.binding.key * 2 + Number(l.binding.long) : ''}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          dispatch(
+                            setKeyBinding({
+                              id: l.id,
+                              binding: {
+                                ...(l.binding ?? keyBinding(1, false, l.function)),
+                                key: Math.floor(v / 2),
+                                long: !!(v % 2),
+                              },
+                            }),
+                          );
+                        }}
+                      >
+                        <option disabled value="">
+                          Přiřadit klávesu…
+                        </option>
+                        {keys.flatMap((n) =>
+                          [false, true].map((v) => (
+                            <option
+                              key={2 * n + Number(v)}
+                              value={2 * n + Number(v)}
+                              disabled={controls.some(
+                                (other) =>
+                                  other.id !== l.id &&
+                                  other.binding?.key === n &&
+                                  other.binding.long === v,
+                              )}
+                            >
+                              {n} · {v ? 'dlouhý' : 'krátký'}
+                            </option>
+                          )),
+                        )}
+                      </select>
+                      {l.binding && (
+                        <select
+                          aria-label="Povel"
+                          value={l.binding.action}
+                          onChange={(e) => {
+                            const action = e.target.value as KeyAction;
+                            dispatch(
+                              setKeyBinding({
+                                id: l.id,
+                                binding: {
+                                  key: l.binding!.key,
+                                  long: l.binding!.long,
+                                  action,
+                                  ...(action === 'scene' ? { scene: 1 } : {}),
+                                },
+                              }),
+                            );
+                          }}
+                        >
+                          {KEY_ACTIONS.map((a) => (
+                            <option key={a} value={a}>
+                              {keyNames[a]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {l.binding?.action === 'scene' && (
+                        <select
+                          aria-label="Číslo scény"
+                          value={l.binding.scene}
+                          onChange={(e) =>
+                            dispatch(
+                              setKeyBinding({
+                                id: l.id,
+                                binding: { ...l.binding!, scene: Number(e.target.value) },
+                              }),
+                            )
+                          }
+                        >
+                          {Array.from({ length: 64 }, (_, i) => (
+                            <option value={i + 1} key={i}>
+                              Scéna {i + 1}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  )}
                   {t(`link.function.${l.function}`)}
                   {l.output ? ` (${t('link.terminals.output', { n: l.output })})` : ''} →{' '}
                   {describeTarget(l)}
+                  {count > 0 && (
+                    <>
+                      <TextField
+                        label={'Skupinová adresa · ' + KNX_DPT[l.function]}
+                        testId="key-address"
+                        value={groupAddressOf(p, l.target, l.function)?.address ?? ''}
+                        onCommit={(address) =>
+                          dispatch(
+                            setGroupAddress({
+                              target: l.target,
+                              function: l.function,
+                              address,
+                              ...(!groupAddressOf(p, l.target, l.function)
+                                ? {
+                                    name:
+                                      describeTarget(l) + ' – ' + t('link.function.' + l.function),
+                                  }
+                                : {}),
+                            }),
+                          )
+                        }
+                      />
+                      {!groupAddressOf(p, l.target, l.function) && (
+                        <small>Zadejte např. 1/0/1 nebo použijte Navrhnout zapojení.</small>
+                      )}
+                    </>
+                  )}
                 </span>
                 <button
                   className="icon"
@@ -549,14 +791,26 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
           <div className="row">
             <button
               data-testid="control-pick"
+              disabled={used}
               className={pickingControl ? 'active' : ''}
-              onClick={() => setPick(pickingControl ? null : { mode: 'control', deviceId: d.id })}
+              onClick={() =>
+                setPick(
+                  pickingControl
+                    ? null
+                    : {
+                        mode: 'control',
+                        deviceId: d.id,
+                        ...(count ? { keyPress: { key, long } } : {}),
+                      },
+                )
+              }
             >
               {pickingControl ? t('link.picking') : t('link.addControlled')}
             </button>
             {actuators.length > 0 && (
               <select
                 data-testid="control-channel"
+                disabled={used}
                 value=""
                 onChange={(e) => {
                   const [pdId, ch] = e.target.value.split('#');
@@ -565,6 +819,9 @@ export function ConnectPopover(props: { deviceId: Id; labels: Map<Id, string> })
                   dispatch(
                     addControlLink({
                       controllerId: d.id,
+                      ...(count
+                        ? { binding: keyBinding(key, long, controlFunctionFor(null, pd)) }
+                        : {}),
                       target: { kind: 'channel', panelDeviceId: pd.id, channel: Number(ch) },
                       function: controlFunctionFor(null, pd),
                     }),

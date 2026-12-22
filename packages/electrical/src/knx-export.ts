@@ -1,5 +1,6 @@
 import type { ControlFunction, GroupAddress, Project } from '@ed/core';
-import { parseGroupAddress } from './wiring-commands';
+import { keyNames } from './connection-commands';
+import { groupAddressOf, parseGroupAddress } from './wiring-commands';
 
 /**
  * Export skupinových adres pro ETS (US-09): CSV se třemi úrovněmi jako export ETS
@@ -57,6 +58,22 @@ export function groupAddressCsv(p: Project, opts: GroupAddressCsvOptions = {}): 
   const rows = [
     ['Group name', 'Address', 'Central', 'Unfiltered', 'Description', 'DatapointType', 'Security'],
   ];
+  const descriptions = new Map<string, string[]>();
+  for (const l of Object.values(p.controlLinks)) {
+    const b = l.binding;
+    if (!b) continue;
+    const g = groupAddressOf(p, l.target, l.function);
+    if (!g) continue;
+    const d = p.devices[l.controllerId]!;
+    const label = d.label.trim() || d.catalogCode + ' ' + d.id.slice(-8);
+    const text = [
+      label,
+      'klávesa ' + b.key,
+      b.long ? 'dlouhý stisk' : 'krátký stisk',
+      keyNames[b.action] + (b.scene ? ' ' + b.scene : ''),
+    ].join(' · ');
+    descriptions.set(g.id, [...(descriptions.get(g.id) ?? []), text.replace(/[\r\n]+/g, ' ')]);
+  }
   let main = -1;
   let middle = -1;
   for (const { g, a } of list) {
@@ -69,7 +86,15 @@ export function groupAddressCsv(p: Project, opts: GroupAddressCsvOptions = {}): 
       middle = a[1];
       rows.push([middleName(middle), `${main}/${middle}/-`, '', '', '', '', 'Auto']);
     }
-    rows.push([g.name, g.address, '', '', '', KNX_DPT[g.function], 'Auto']);
+    rows.push([
+      g.name,
+      g.address,
+      '',
+      '',
+      descriptions.get(g.id)?.join(' | ') ?? '',
+      KNX_DPT[g.function],
+      'Auto',
+    ]);
   }
   return '﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n') + '\r\n';
 }

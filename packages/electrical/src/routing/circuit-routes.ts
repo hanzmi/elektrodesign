@@ -7,7 +7,7 @@ import { type RoutedCable, type RoutingOptions, routeAll } from './route';
 /** Přehled tras a materiálu navržených obvodů (čistá funkce modelu, platí i po ručních úpravách). */
 export interface CircuitRoute {
   label: string;
-  circuit: RoutedCircuit;
+  circuit: RoutedCircuit | { key: string; label: string; lineId: Id; outlets: Id[] };
   cables: RoutedCable[];
   /** Geometrická délka tras obvodu v půdorysu (společný úsek jednou), mm. */
   routeMm: number;
@@ -146,10 +146,26 @@ export function circuitRoutes(
   };
 
   const types = new Map<string, { cableType: string | null; lengthMm: number }>();
-  const circuits = routedCircuits(p, opts).circuits.map((circuit): CircuitRoute => {
-    const own = cables.filter(
-      (x) => (x.kind === 'power' || x.kind === 'signal') && circuit.devices.has(x.deviceId),
-    );
+  const groups: CircuitRoute['circuit'][] = routedCircuits(p, opts).circuits;
+  for (const line of Object.values(p.busLines)) {
+    const outlets = cables
+      .filter((c) => c.kind === 'bus' && c.lineId === line.id)
+      .map((c) => c.deviceId);
+    if (outlets.length)
+      groups.push({
+        key: 'bus:' + line.id,
+        lineId: line.id,
+        label: 'KNX ' + line.area + '.' + line.line,
+        outlets,
+      });
+  }
+  const circuits = groups.map((circuit): CircuitRoute => {
+    const own =
+      'lineId' in circuit
+        ? cables.filter((x) => x.kind === 'bus' && x.lineId === circuit.lineId)
+        : cables.filter(
+            (x) => (x.kind === 'power' || x.kind === 'signal') && circuit.devices.has(x.deviceId),
+          );
     const row: CircuitRoute = {
       label: circuit.label,
       circuit,
@@ -176,9 +192,10 @@ export function circuitRoutes(
       row.cableMm += x.lengthMm;
       row.reserveMm += x.reserveMm;
       row.verticalMm += verticalMm(p, x.points);
-      if (x.kind === 'signal' || isAutoRouted(p, opts, x.deviceId)) row.dropMm += dropMm(x.points);
+      if (x.kind === 'bus' || x.kind === 'signal' || isAutoRouted(p, opts, x.deviceId))
+        row.dropMm += dropMm(x.points);
       // u průběžného obvodu je prvek i na druhém konci
-      if (!x.toPanel && isAutoRouted(p, opts, x.toDeviceId))
+      if (!x.toPanel && (x.kind === 'bus' || isAutoRouted(p, opts, x.toDeviceId)))
         row.dropMm += dropMm([...x.points].reverse());
       const t = types.get(x.cableType ?? '') ?? { cableType: x.cableType, lengthMm: 0 };
       t.lengthMm += x.lengthMm;
