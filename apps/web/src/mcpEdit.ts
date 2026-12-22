@@ -625,10 +625,10 @@ function commands(
       return [E.setBusMember(payload(values))];
     }
     const schema = S.groupAddressSchema
-      .pick({ target: true, function: true, address: true, name: true })
+      .pick({ target: true, function: true, address: true, name: true, role: true, dpt: true })
       .partial({ name: true });
-    if (!add && ('target' in data || 'function' in data))
-      throw Error('Cíl a funkce adresy jsou pevné.');
+    if (!add && ('target' in data || 'function' in data || 'role' in data))
+      throw Error('Cíl, funkce a role adresy jsou pevné.');
     return [
       E.setGroupAddress(
         payload(

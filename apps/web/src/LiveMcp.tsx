@@ -7,10 +7,21 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { z } from 'zod';
 import { type Project } from '@ed/core';
 import { useCatalog } from './catalog';
-import { busLineChain, billOfMaterials, cableTable, groupAddressCsv } from '@ed/electrical';
+import {
+  busLineChain,
+  billOfMaterials,
+  cableTable,
+  groupAddressCsv,
+  groupAddressXml,
+} from '@ed/electrical';
 import { useRoutingOptions } from './editor/routing';
 import { wiringProposal, detail, proposal, type Proposal } from './mcpData';
+import { type KnxDetail, listRoomTemplates, page, previewRoomTemplates } from './mcpKnx';
 import { useProjectStore } from './store';
+import cs from './locales/cs.json';
+
+const waitingText = (p: Proposal) =>
+  'Čeká návrh ' + p.proposalId + '. Nejdřív jej potvrď v aplikaci nebo stáhni.';
 
 function read(p: Project, name: string) {
   if (name === 'project_summary')
@@ -51,6 +62,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     routing.current = opts;
   }, [opts]);
   const statuses = useRef(new Map<string, string>());
+  /** Podrobnosti posledního návrhu KNX pro další stránky přes proposal_status. */
+  const details = useRef<{ proposalId: string; list: KnxDetail[]; applied?: number } | null>(null);
   const [readUrl, setReadUrl] = useState('');
   const [guiEnabled, setGuiEnabled] = useState(false);
   const [guiUrl, setGuiUrl] = useState('');
@@ -89,6 +102,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<Proposal | null>(null);
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setExcluded(new Set()), [pending]);
   const last = useRef<Applied | null>(null);
   const queue = useRef<Proposal | null>(null);
   useEffect(() => {
@@ -179,8 +194,28 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               groupAddresses: Object.values(p.groupAddresses),
               controls: Object.values(p.controlLinks),
             };
-          else if (name === 'ets_csv') data = { csv: groupAddressCsv(p) };
-          else if (
+          else if (name === 'ets_csv') {
+            const { format } = z
+              .strictObject({ format: z.enum(['csv', 'xml']).default('csv') })
+              .parse(args);
+            const etsOpts = { itemOf: routing.current.itemOf, verifyText: cs.knx.verify };
+            data =
+              format === 'xml'
+                ? { xml: groupAddressXml(p, etsOpts) }
+                : { csv: groupAddressCsv(p, etsOpts) };
+          } else if (name === 'list_room_templates') data = listRoomTemplates(p, args);
+          else if (name === 'preview_room_templates') {
+            if (queue.current) throw Error(waitingText(queue.current));
+            const next = previewRoomTemplates(p, args, routing.current);
+            data = next.data;
+            if (next.proposal) {
+              details.current = { proposalId: next.proposal.proposalId, list: next.details };
+              queue.current = next.proposal;
+              setPending(next.proposal);
+              if (dialog.current && !dialog.current.open) dialog.current.showModal();
+              statuses.current.set(next.proposal.proposalId, 'pending');
+            }
+          } else if (
             (name === 'preview_gui' && gui) ||
             name === 'undo_proposal' ||
             name === 'preview_edit' ||
@@ -188,12 +223,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
             name === 'preview_wiring' ||
             name === 'preview_routing'
           ) {
-            if (queue.current)
-              throw Error(
-                'Čeká návrh ' +
-                  queue.current.proposalId +
-                  '. Nejdřív jej potvrď v aplikaci nebo stáhni.',
-              );
+            if (queue.current) throw Error(waitingText(queue.current));
             const next = prepareProposal(
               name === 'undo_proposal'
                 ? undoProposal(p, args, last.current, routing.current)
@@ -224,8 +254,14 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               impact: next.impact,
             };
           } else if (name === 'proposal_status' || name === 'withdraw_proposal') {
+            const input = z
+              .strictObject({
+                proposalId: z.string().optional(),
+                offset: z.int().nonnegative().optional(),
+              })
+              .parse(args);
             const proposalId =
-              z.strictObject({ proposalId: z.string().optional() }).parse(args).proposalId ??
+              input.proposalId ??
               (name === 'proposal_status' ? [...statuses.current.keys()].at(-1) : undefined);
             if (!proposalId || !statuses.current.has(proposalId))
               throw Error('Návrh nebyl nalezen v této relaci.');
@@ -237,7 +273,14 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               setPending(null);
               setMessage('Návrh stažen klientem MCP.');
             }
-            data = { proposalId, status: statuses.current.get(proposalId) };
+            data = {
+              proposalId,
+              status: statuses.current.get(proposalId),
+              ...(details.current?.proposalId === proposalId && {
+                ...(details.current.applied !== undefined && { applied: details.current.applied }),
+                ...(input.offset !== undefined && page(details.current.list, input.offset)),
+              }),
+            };
           } else
             data =
               name === 'project_summary' ? read(p, name) : detail(p, name, args, routing.current);
@@ -280,6 +323,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       disposed = true;
       last.current = null;
       statuses.current.clear();
+      details.current = null;
       setGuiUrl('');
       setReadUrl('');
       clearTimeout(retry);
@@ -493,7 +537,32 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               <li key={line}>{line}</li>
             ))}
           </ul>
+          {pending.items && (
+            <ul
+              data-testid="mcp-items"
+              style={{ maxHeight: 260, overflow: 'auto', listStyle: 'none', padding: 0 }}
+            >
+              {pending.items.map((i) => (
+                <li key={i.key}>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={!excluded.has(i.key)}
+                      onChange={(e) => {
+                        const next = new Set(excluded);
+                        if (e.target.checked) next.delete(i.key);
+                        else next.add(i.key);
+                        setExcluded(next);
+                      }}
+                    />
+                    <span>{i.text}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
           <button
+            disabled={pending.select?.(excluded).count === 0}
             onClick={() => {
               const s = useProjectStore.getState();
               if (s.project !== pending.project || queue.current !== pending) return;
@@ -529,12 +598,19 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                 setMessage('Návrh vrácen.');
                 return;
               }
-              s.batch(pending.commands, 'Návrh MCP', replay(pending.generated ?? []));
+              const chosen = pending.select?.(excluded);
+              s.batch(
+                chosen?.commands ?? pending.commands,
+                'Návrh MCP',
+                replay(pending.generated ?? []),
+              );
               const error = useProjectStore.getState().commandError;
               const after = useProjectStore.getState().project;
               if (!error && after !== s.project)
                 last.current = { before: s.project, after, proposalId: pending.proposalId };
               statuses.current.set(pending.proposalId, error ? 'failed' : 'applied');
+              if (!error && chosen && details.current?.proposalId === pending.proposalId)
+                details.current.applied = chosen.count;
               setMessage(error || 'Návrh proveden. Všechny změny vrátíš jedním krokem Zpět.');
             }}
           >

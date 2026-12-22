@@ -1541,7 +1541,19 @@
     "dcFuseOver": "Pojistka {{fuseA}} A nechrání LED aktor {{label}}, který snese nejvýš {{maxA}} A.",
     "dcFuseTerminal": "Pojistka {{fuseA}} A v přívodu {{label}}: svorka PYK 4 SLD snese jen {{terminalA}} A. Zvolte pojistkovou svorku pro vyšší proud.",
     "dcFuseUnder": "Pojistka {{fuseA}} A v přívodu {{label}} je menší než proud připojených pásků ({{a}} A).",
-    "labelWithoutDevice": "Popisek {{label}} z výkresu: rozvaděč {{panel}} nemá přístroj {{device}}."
+    "labelWithoutDevice": "Popisek {{label}} z výkresu: rozvaděč {{panel}} nemá přístroj {{device}}.",
+    "gaMissingStatus": "Skupinová adresa {{address}} ({{name}}) nemá k povelu stavovou adresu: {{role}}.",
+    "gaMissingDpt": "Skupinová adresa {{address}} ({{name}}) nemá datový typ, roli odpovídá {{expected}}.",
+    "gaDptMismatch": "Skupinová adresa {{address}} ({{name}}) má datový typ {{dpt}}, roli odpovídá {{expected}}.",
+    "gaInvalid": "Skupinová adresa {{address}} ({{name}}) je mimo rozsah 0–31/0–7/0–255 nebo vyhrazená 0/0/0.",
+    "gaDuplicate": "Skupinová adresa {{address}} je dvakrát: {{other}} a {{name}}.",
+    "gaUnlinked": "Funkci s adresou {{address}} ({{name}}) neovládá žádná klávesa ani čidlo.",
+    "linkNoTarget": "{{label}}, klávesa {{key}}: ovládaný cíl {{target}} neexistuje nebo na něm nic není.",
+    "cctSplitKeys": "{{strip}} ({{label}}) má teplou a studenou bílou na samostatných klávesách ({{keys}}).",
+    "paInvalid": "{{label}}: fyzická adresa {{address}} je mimo rozsah 0–15.0–15.0–255.",
+    "paDuplicate": "{{label}}: fyzickou adresu {{address}} už má jiný přístroj.",
+    "busSegmentFull": "Linie {{label}}: {{count}} zařízení zabírá {{units}} z {{max}} jednotek segmentu. TP1-64 se počítá za 4, stejně jako zařízení s neuvedeným typem.",
+    "busLineFull": "Linie {{label}} má {{count}} zařízení, nejvýš jich může být {{max}}."
   },
   "sld": {
     "supply": "Přívod"
@@ -1697,6 +1709,104 @@
     "loose": "Nepřipojené prvky ({{count}})",
     "phase": "fáze {{phase}}"
   },
+  "knxPlan": {
+    "open": "Navrhnout adresy a vazby",
+    "title": "Návrh KNX",
+    "hint": "Návrh jen doplňuje chybějící: existující adresy, vazby kláves ani zamčené položky nemění a do výkresu nic nepřidá. Uloží se po potvrzení a jde vrátit jedním krokem Zpět.",
+    "groupAddresses": "Skupinové adresy všech světel, žaluzií, kontaktů a čidel pohybu",
+    "busAddresses": "Fyzické adresy přístrojů, které ji nemají",
+    "templates": "Klávesy podle šablon místností",
+    "variant": "Varianta",
+    "room": "Místnost",
+    "template": "Šablona",
+    "noTemplate": "– bez šablony –",
+    "choose": "– vyberte –",
+    "omit": "vynechat",
+    "missing": "V místnosti chybí",
+    "unmatched": "Nespárováno",
+    "conflicts": "Konflikty ({{count}})",
+    "skipped": "Bez adresy zůstane",
+    "groupAddress": "Skupinové adresy ({{count}})",
+    "controlLink": "Vazby kláves a čidel ({{count}})",
+    "bus": "Fyzické adresy ({{count}})",
+    "all": "vše",
+    "empty": "Není co doplnit.",
+    "apply": "Uložit vybrané ({{count}})",
+    "close": "Zavřít",
+    "undoLabel": "Návrh KNX",
+    "key": "klávesa",
+    "short": "krátce",
+    "long": "dlouze",
+    "sensor": "čidlo sepne",
+    "newLine": "nová linie",
+    "action": {
+      "toggle": "přepnout",
+      "on": "zapnout",
+      "off": "vypnout",
+      "brighter": "zesílit",
+      "darker": "ztlumit",
+      "up": "nahoru",
+      "down": "dolů",
+      "stepUp": "krok nahoru / stop",
+      "stepDown": "krok dolů / stop",
+      "scene": "scéna"
+    }
+  },
+  "knxScheme": {
+    "title": "Upravit strukturu oblast / role",
+    "hint": "Platí pro nové adresy; už založené se nepřečíslují.",
+    "central": "Vyhrazeno",
+    "main": "Hlavní",
+    "middle": "Střední",
+    "dpt": "Datový typ",
+    "name": "Název",
+    "save": "Uložit strukturu"
+  },
+  "knxTemplate": {
+    "name": {
+      "bedroom": "Ložnice",
+      "child-room": "Dětský pokoj",
+      "living-kitchen": "Obývací pokoj s kuchyní",
+      "bathroom": "Koupelna",
+      "hall": "Chodba",
+      "technical": "Technická místnost"
+    },
+    "variant": { "basic": "základní", "comfort": "komfortní" },
+    "slot": {
+      "button.main": "Hlavní tlačítko",
+      "light.main": "Hlavní světlo",
+      "light.second": "Druhé světlo",
+      "light.mirror": "Světlo u zrcadla",
+      "light.kitchen": "Světlo kuchyně",
+      "light.ambient": "Náladové světlo",
+      "blind": "Žaluzie",
+      "contact": "Okenní kontakty",
+      "motion": "Čidla pohybu"
+    },
+    "status": {
+      "matched": "spárováno",
+      "missing": "chybí v místnosti",
+      "ambiguous": "vyberte",
+      "waiting": "čeká na předchozí výběr",
+      "omitted": "vynecháno"
+    },
+    "unmatched": {
+      "noSlot": "šablona pro něj nemá místo",
+      "keysUnknown": "katalog nezná počet kláves"
+    },
+    "conflict": {
+      "keyTaken": "klávesa už má vazbu, zůstane beze změny",
+      "keyOutOfRange": "tlačítko tolik kláves nemá",
+      "notSupported": "přístroj tento povel neumí",
+      "controllerLocked": "ovladač je zamčený"
+    },
+    "skipped": {
+      "notOnActuator": "není připojeno na KNX aktor",
+      "notOnInput": "není připojeno na binární vstup",
+      "noArea": "schéma adres pro tento druh prvku nemá oblast",
+      "colour": "barva se neřeší, založí se jen spínání a stmívání"
+    }
+  },
   "proposal": {
     "open": "Navrhnout zapojení",
     "title": "Návrh zapojení",
@@ -1740,7 +1850,8 @@
       "dcLoadUnknown": "Nový zdroj {{label}} nemá výkon – doplň ho v rozvaděči a u LED pásků vyplň spotřebu na metr a délku.",
       "noLedSource": "LED pásky bez zdroje: {{count}}. Dej do místnosti LED zdroj (u barevných a digitálních pásků i ovladač), nebo přepni instalaci na KNX.",
       "noRoom": "{{count}} prvků neleží v žádné místnosti.",
-      "noSwitch": "{{room}}: svítidlo nebo motor bez spínače v místnosti – připojí se přímo do obvodu."
+      "noSwitch": "{{room}}: svítidlo nebo motor bez spínače v místnosti – připojí se přímo do obvodu.",
+      "groupRangeFull": "Skupinové adresy se nenavrhly. {{reason}}"
     },
     "kind": {
       "socket": "zásuvky",
@@ -1797,13 +1908,16 @@
     "scheme": "Struktura adres",
     "schemeOpt": {
       "functionFloor": "funkce / podlaží / pořadí",
-      "floorFunction": "podlaží / funkce / pořadí"
+      "floorFunction": "podlaží / funkce / pořadí",
+      "roles": "oblast / role / funkce"
     },
     "export": "Export pro ETS (CSV)",
+    "exportXml": "Export pro ETS (XML)",
     "address": "Adresa",
     "name": "Název",
     "function": "Funkce",
     "manual": "ručně",
+    "verify": "ověřit podle přístroje",
     "fileName": "skupinove-adresy",
     "ets": {
       "open": "Načíst z ETS (.knxproj)",

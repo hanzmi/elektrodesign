@@ -46,6 +46,9 @@ export type Proposal = {
   project: Project;
   commands: Command[];
   lines: string[];
+  /** Položky, které jde před potvrzením jednotlivě vyřadit, a příkazy zbylých. */
+  items?: { key: string; text: string }[];
+  select?: (excluded: ReadonlySet<string>) => { commands: Command[]; count: number };
 };
 export function proposal(project: Project, args: unknown): Proposal {
   const { changes } = z.strictObject({ changes: z.array(z.unknown()).min(1).max(50) }).parse(args);

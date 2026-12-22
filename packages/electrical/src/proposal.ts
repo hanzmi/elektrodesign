@@ -60,6 +60,7 @@ import {
   setGroupAddress,
 } from './wiring-commands';
 import { twoOptOpenPath } from './two-opt';
+import { KnxRangeError, planGroupAddresses } from './knx-plan';
 
 /**
  * Návrh zapojení (M3b, SPEC Modul 3 „Automatické přiřazení do obvodů“) – obdoba „Auto-draw
@@ -136,7 +137,9 @@ export type ProposalWarningCode =
   /** pásek, který nemá v místnosti zdroj ani ovladač a nepatří na LED aktor */
   | 'noLedSource'
   | 'noRoom'
-  | 'noSwitch';
+  | 'noSwitch'
+  /** hlavní skupina nemá volnou podskupinu */
+  | 'groupRangeFull';
 
 export interface ProposalWarning {
   code: ProposalWarningCode;
@@ -410,7 +413,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   };
   if (opts.busOnly) {
     busStage(state, infos, panelFor, opts, run, changes, () => state);
-    if (opts.fillAddresses) groupAddressStage(state, infos, opts, run, changes, () => state);
+    if (opts.fillAddresses) groupAddressStage(state, infos, opts, run, changes, () => state, warn);
     return { commands, changes, warnings, preview: state };
   }
 
@@ -1135,7 +1138,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   // ---------------------------------------------------------------- 7. KNX linie
   busStage(state, infos, panelFor, opts, run, changes, () => state);
   // ---------------------------------------------------------------- 8. skupinové adresy
-  groupAddressStage(state, infos, opts, run, changes, () => state);
+  groupAddressStage(state, infos, opts, run, changes, () => state, warn);
 
   return { commands, changes, warnings, preview: state };
 }
@@ -1425,8 +1428,31 @@ function groupAddressStage(
   run: Run,
   changes: ProposalChange[],
   current: () => Project,
+  warn: (code: ProposalWarningCode, params?: Record<string, string | number>) => void,
 ): void {
   const p = initial;
+  if (p.groupAddressScheme === 'roles') {
+    // struktura oblast / role: adresy se jen doplňují, stejně jako v návrhu KNX
+    try {
+      for (const i of planGroupAddresses(p, opts)) {
+        for (const cmd of i.commands) run(cmd);
+        if (i.kind !== 'groupAddress') continue;
+        const g = Object.values(current().groupAddresses).find((x) => x.address === i.address)!;
+        changes.push({
+          kind: 'groupAddress',
+          target: g.target,
+          function: g.function,
+          address: g.address,
+          name: g.name,
+          from: null,
+        });
+      }
+    } catch (e) {
+      if (!(e instanceof KnxRangeError)) throw e;
+      warn('groupRangeFull', { reason: e.message });
+    }
+    return;
+  }
   const fnName = opts.functionName ?? ((f: ControlFunction) => FUNCTION_CS[f]);
   const keyOf = (t: ControlTarget, f: ControlFunction) => `${JSON.stringify(t)}#${f}`;
   const users = new Map<string, Id>();
@@ -1453,7 +1479,12 @@ function groupAddressStage(
   }
   // zbytečné automatické adresy pryč
   for (const g of Object.values(current().groupAddresses))
-    if (!opts.fillAddresses && canAutomationModify(g) && !wanted.has(keyOf(g.target, g.function))) {
+    if (
+      !opts.fillAddresses &&
+      !g.role &&
+      canAutomationModify(g) &&
+      !wanted.has(keyOf(g.target, g.function))
+    ) {
       run(removeGroupAddress({ id: g.id }));
       changes.push({ kind: 'removeGroupAddress', id: g.id, address: g.address });
     }
@@ -1490,12 +1521,12 @@ function groupAddressStage(
 
   const used = new Set<string>();
   for (const g of Object.values(current().groupAddresses))
-    if (opts.fillAddresses || !canAutomationModify(g)) used.add(g.address);
+    if (opts.fillAddresses || g.role || !canAutomationModify(g)) used.add(g.address);
   const todo: typeof list = [];
   // stávající automatická adresa platí, leží-li ve správné skupině
   for (const w of list) {
     const g = groupAddressOf(current(), w.target, w.function);
-    if (g && (opts.fillAddresses || !canAutomationModify(g))) continue;
+    if (g && (opts.fillAddresses || g.role || !canAutomationModify(g))) continue;
     const parsed = g ? parseGroupAddress(g.address) : null;
     const [main, middle] = groupOf(w);
     if (g && parsed && parsed[0] === main && parsed[1] === middle && !used.has(g.address)) {

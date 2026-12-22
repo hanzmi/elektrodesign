@@ -4,6 +4,8 @@ import {
   type CommandContext,
   type ControlFunction,
   type ControlTarget,
+  type GaRole,
+  type KnxScheme,
   type GroupAddressScheme,
   type Id,
   type InstallMode,
@@ -12,7 +14,11 @@ import {
   type Project,
   type RuleParamValue,
   CommandError,
+  FUNCTION_ROLE,
   defineCommand,
+  gaFunctionOf,
+  gaRoleOf,
+  knxSchemeIssue,
   stripBusOrder,
 } from '@ed/core';
 import type { Draft } from 'immer';
@@ -76,6 +82,21 @@ export const setGroupAddressScheme = defineCommand<{ scheme: GroupAddressScheme 
   (d, { scheme }, ctx) => {
     userOnly(ctx, 'Schéma skupinových adres');
     d.groupAddressScheme = scheme;
+  },
+);
+
+/**
+ * Uloží schéma oblastí a rolí a přepne na něj strukturu adres. Návrh smí jen založit výchozí;
+ * uložené mění uživatel. Už založené adresy zůstanou, jak jsou.
+ */
+export const setKnxScheme = defineCommand<{ scheme: KnxScheme }>(
+  'project.setKnxScheme',
+  (d, { scheme }, ctx) => {
+    if (d.knxScheme) userOnly(ctx, 'Schéma skupinových adres');
+    const issue = knxSchemeIssue(scheme);
+    if (issue) throw new CommandError(issue);
+    d.knxScheme = structuredClone(scheme);
+    d.groupAddressScheme = 'roles';
   },
 );
 
@@ -278,11 +299,21 @@ export function parseGroupAddress(s: string): [number, number, number] | null {
   return [a, b, c];
 }
 
-const targetKey = (t: ControlTarget, f: ControlFunction) => `${JSON.stringify(t)}#${f}`;
+export const sameControlTarget = (a: ControlTarget, b: ControlTarget): boolean =>
+  a.kind === 'device'
+    ? b.kind === 'device' && a.deviceId === b.deviceId
+    : b.kind === 'channel' && a.panelDeviceId === b.panelDeviceId && a.channel === b.channel;
 
-export function groupAddressOf(p: Project | D, target: ControlTarget, fn: ControlFunction) {
-  const key = targetKey(target, fn);
-  return Object.values(p.groupAddresses).find((g) => targetKey(g.target, g.function) === key);
+/** Adresa cíle v dané roli; bez role základní povel funkce (spínání, stmívání, nahoru/dolů). */
+export function groupAddressOf(
+  p: Project | D,
+  target: ControlTarget,
+  fn: ControlFunction,
+  role: GaRole | 'scene' = FUNCTION_ROLE[fn],
+) {
+  return Object.values(p.groupAddresses).find(
+    (g) => gaRoleOf(g) === role && sameControlTarget(g.target, target),
+  );
 }
 
 /** Nastaví skupinovou adresu cíle a funkce (založí ji, když ještě není). */
@@ -291,17 +322,26 @@ export const setGroupAddress = defineCommand<{
   function: ControlFunction;
   address: string;
   name?: string;
+  /** Role ve funkci; bez ní základní povel funkce. */
+  role?: GaRole;
+  dpt?: string | null;
+  verify?: true;
   id?: Id;
   origin?: Origin;
 }>('groupAddress.set', (d, p, ctx) => {
   const parsed = parseGroupAddress(p.address);
   if (!parsed) throw new CommandError('Skupinová adresa má tvar H/S/P (0–31/0–7/0–255).');
   const address = parsed.join('/');
+  if (address === '0/0/0') throw new CommandError('Adresa 0/0/0 je vyhrazená.');
+  if (p.role && gaFunctionOf(p.role) !== p.function)
+    throw new CommandError('Role adresy nepatří k její funkci.');
+  if (p.dpt != null && !/^\d{1,3}\.\d{3}$/.test(p.dpt))
+    throw new CommandError('Datový typ má tvar 1.001.');
   if (p.target.kind === 'device' && !d.devices[p.target.deviceId])
     throw new CommandError('Cíl adresy neexistuje.');
   if (p.target.kind === 'channel' && d.panelDevices[p.target.panelDeviceId]?.kind !== 'knxActuator')
     throw new CommandError('Cíl adresy neexistuje.');
-  const existing = groupAddressOf(d, p.target, p.function);
+  const existing = groupAddressOf(d, p.target, p.function, p.role);
   const clash = Object.values(d.groupAddresses).find(
     (g) => g.address === address && g !== existing,
   );
@@ -309,6 +349,7 @@ export const setGroupAddress = defineCommand<{
   if (existing) {
     existing.address = address;
     if (p.name !== undefined) existing.name = p.name;
+    if (p.dpt !== undefined) existing.dpt = p.dpt;
     existing.origin = originFor(ctx, p.origin);
     return;
   }
@@ -321,6 +362,9 @@ export const setGroupAddress = defineCommand<{
     function: p.function,
     address,
     name: p.name ?? '',
+    ...(p.role ? { role: p.role } : {}),
+    ...(p.dpt !== undefined ? { dpt: p.dpt } : {}),
+    ...(p.verify ? { verify: p.verify } : {}),
   };
 });
 

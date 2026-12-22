@@ -11,9 +11,13 @@ import {
   CONTROL_FUNCTIONS,
   ENCLOSURE_MOUNTINGS,
   GROUP_ADDRESS_SCHEMES,
+  GA_AREAS,
+  GA_ROLES,
+  KNX_BUS_KINDS,
+  gaRoleOf,
+  knxSchemeIssue,
   IMPORT_STYLE_CLASSES,
   INSTALL_MODES,
-  KNX_BUS_KINDS,
   LINE_PHASES,
   PANEL_DEVICE_KINDS,
   PHASES,
@@ -411,12 +415,34 @@ export const busMemberSchema = z.strictObject({
   index: z.number().int().min(0).max(255),
 });
 
+const dpt = z.string().regex(/^\d{1,3}\.\d{3}$/, 'Datový typ ve tvaru 1.001');
+const mainGroup = z.strictObject({
+  main: z.number().int().min(0).max(31),
+  name: z.string().trim().min(1),
+});
+/** Schéma skupinových adres: hlavní skupiny se nesmí krýt, role v oblasti také ne. */
+export const knxSchemeSchema = z.strictObject({
+  central: mainGroup,
+  areas: z.record(z.enum(GA_AREAS), mainGroup),
+  roles: z.record(
+    z.enum(GA_ROLES),
+    z.strictObject({
+      middle: z.number().int().min(0).max(7),
+      dpt,
+      name: z.string().trim().min(1),
+    }),
+  ),
+});
+
 export const groupAddressSchema = z.strictObject({
   ...entity,
   target: controlTarget,
   function: z.enum(CONTROL_FUNCTIONS),
   address: z.string().regex(/^\d{1,2}\/\d\/\d{1,3}$/, 'Skupinová adresa ve tvaru H/S/P'),
   name: z.string(),
+  role: z.enum(GA_ROLES).optional(),
+  dpt: dpt.nullable().optional(),
+  verify: z.literal(true).optional(),
 });
 
 export const routeNodeSchema = z.strictObject({
@@ -596,6 +622,7 @@ export const projectSchema = z
       z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.null()])),
     ),
     groupAddressScheme: z.enum(GROUP_ADDRESS_SCHEMES),
+    knxScheme: knxSchemeSchema.optional(),
     circuits: z.record(z.string(), circuitSchema),
     busLines: z.record(z.string(), busLineSchema),
     busMembers: z.record(z.string(), busMemberSchema),
@@ -966,6 +993,10 @@ export const projectSchema = z
       ref(!physical.has(addr), path, 'Fyzická adresa je v linii dvakrát.');
       physical.add(addr);
     }
+    if (p.knxScheme) {
+      const issue = knxSchemeIssue(p.knxScheme);
+      ref(!issue, ['knxScheme'], issue ?? '');
+    }
     const gaSeen = new Set<string>();
     for (const g of Object.values(p.groupAddresses)) {
       const path = ['groupAddresses', g.id];
@@ -976,8 +1007,8 @@ export const projectSchema = z
         [...path, 'target'],
         'Skupinová adresa patří neexistujícímu cíli.',
       );
-      const key = `${JSON.stringify(g.target)}#${g.function}`;
-      ref(!gaSeen.has(key), path, 'Cíl a funkce mají víc skupinových adres.');
+      const key = `${JSON.stringify(g.target)}#${gaRoleOf(g)}`;
+      ref(!gaSeen.has(key), path, 'Cíl a role mají víc skupinových adres.');
       gaSeen.add(key);
     }
     for (const n of Object.values(p.routeNodes))

@@ -35,6 +35,27 @@ export function remedy(code: string) {
       return 'Ověřte návrh ochrany a přiřaďte vhodný chránič.';
     case 'missingValue':
       return 'V profilu pravidel doplňte ověřenou hodnotu.';
+    case 'gaMissingStatus':
+      return 'V záložce KNX doplňte skupinové adresy z návrhu, nebo ověřte, zda přístroj stav vysílá.';
+    case 'gaMissingDpt':
+    case 'gaDptMismatch':
+      return 'Srovnejte datový typ s komunikačním objektem přístroje v ETS.';
+    case 'gaInvalid':
+    case 'gaDuplicate':
+      return 'V záložce KNX zadejte volnou adresu v platném rozsahu.';
+    case 'gaUnlinked':
+      return 'Přiřaďte funkci klávese (šablona místnosti nebo okno Připojit k), jinak ji ovládá jen vizualizace.';
+    case 'linkNoTarget':
+      return 'Vazbu u ovladače smažte, nebo ji veďte na obsazený kanál.';
+    case 'cctSplitKeys':
+      return 'Pásek ovládejte jako jedno světlo: jedna klávesa pro jas, teplotu bílé řiďte skupinovou adresou teploty.';
+    case 'paInvalid':
+    case 'paDuplicate':
+      return 'Dejte přístroji volnou fyzickou adresu v platném rozsahu.';
+    case 'busSegmentFull':
+      return 'Rozdělte linii na další segment nebo linii, případně v katalogu doplňte ověřený typ TP1.';
+    case 'busLineFull':
+      return 'Část přístrojů přesuňte na další linii.';
     default:
       return '';
   }

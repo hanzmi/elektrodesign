@@ -14,6 +14,7 @@ import { type CircuitRow, circuitTable, roomFinder } from './panel/circuits';
 import { previewPanelLayout } from './panel/commands';
 import { terminalLabel, traceToPanel } from './connections';
 import { isKnxDevice } from './proposal';
+import { knxFindings } from './knx-findings';
 import { ledChannelLoads, dcBalance } from './led';
 import {
   channelBreaker,
@@ -190,6 +191,7 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
         line.panelId ? { kind: 'panel', id: line.panelId } : { kind: 'rule', ruleId: 'KNX' },
       );
   }
+  out.push(...knxFindings(p, opts));
   const min = opts.ledReservePct ?? 10;
   for (const v of dcBalance(p, opts.itemOf).voltages)
     for (const s of v.sources) {

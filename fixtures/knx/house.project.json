@@ -1,0 +1,1568 @@
+{
+  "assemblies": {},
+  "busLines": {
+    "01KBS35CJ3VHTVACH8DDX70KPY": {
+      "area": 1,
+      "id": "01KBS35CJ3VHTVACH8DDX70KPY",
+      "line": 1,
+      "locked": false,
+      "order": null,
+      "origin": "manual",
+      "panelId": "01KBS35CGDEQ66N2DKCN7M6MKQ",
+      "supplyMa": null
+    }
+  },
+  "busMembers": {
+    "01KBS35CJ4B4PT1ENCF75S9DP2": {
+      "id": "01KBS35CJ4B4PT1ENCF75S9DP2",
+      "index": 1,
+      "lineId": "01KBS35CJ3VHTVACH8DDX70KPY",
+      "locked": false,
+      "member": {
+        "deviceId": "01KBS35CGPXAF22NC2TVJFHM1W",
+        "kind": "device"
+      },
+      "origin": "manual"
+    },
+    "01KBS35CJ5C4VD0PMFXD3984E7": {
+      "id": "01KBS35CJ5C4VD0PMFXD3984E7",
+      "index": 2,
+      "lineId": "01KBS35CJ3VHTVACH8DDX70KPY",
+      "locked": false,
+      "member": {
+        "deviceId": "01KBS35CGQWKFTVRND95QVKGCR",
+        "kind": "device"
+      },
+      "origin": "manual"
+    },
+    "01KBS35CJ6M219HNW9WH5A3ZP5": {
+      "id": "01KBS35CJ6M219HNW9WH5A3ZP5",
+      "index": 3,
+      "lineId": "01KBS35CJ3VHTVACH8DDX70KPY",
+      "locked": false,
+      "member": {
+        "deviceId": "01KBS35CH44EHHNWJQ03P3CN0G",
+        "kind": "device"
+      },
+      "origin": "manual"
+    },
+    "01KBS35CJ7QAAJJB7KDNABJWEP": {
+      "id": "01KBS35CJ7QAAJJB7KDNABJWEP",
+      "index": 4,
+      "lineId": "01KBS35CJ3VHTVACH8DDX70KPY",
+      "locked": false,
+      "member": {
+        "deviceId": "01KBS35CH71ER7HMD9SZ09C5MX",
+        "kind": "device"
+      },
+      "origin": "manual"
+    },
+    "01KBS35CJ8KW1DB8P7Q40W8SF8": {
+      "id": "01KBS35CJ8KW1DB8P7Q40W8SF8",
+      "index": 5,
+      "lineId": "01KBS35CJ3VHTVACH8DDX70KPY",
+      "locked": false,
+      "member": {
+        "deviceId": "01KBS35CHKTXY8WCKKN1YW347K",
+        "kind": "device"
+      },
+      "origin": "manual"
+    },
+    "01KBS35CJ9RXDKRNNVC5K3H8PK": {
+      "id": "01KBS35CJ9RXDKRNNVC5K3H8PK",
+      "index": 6,
+      "lineId": "01KBS35CJ3VHTVACH8DDX70KPY",
+      "locked": false,
+      "member": {
+        "deviceId": "01KBS35CHRRA3AZKVZP8M4K2XD",
+        "kind": "device"
+      },
+      "origin": "manual"
+    },
+    "01KBS35CJA8FXBDKQ6S1TWSC6C": {
+      "id": "01KBS35CJA8FXBDKQ6S1TWSC6C",
+      "index": 7,
+      "lineId": "01KBS35CJ3VHTVACH8DDX70KPY",
+      "locked": false,
+      "member": {
+        "deviceId": "01KBS35CHXFK6B1C4T0T7STEWG",
+        "kind": "device"
+      },
+      "origin": "manual"
+    }
+  },
+  "cableReserves": {
+    "boxMm": null,
+    "panelMm": null
+  },
+  "cables": {},
+  "catalogItems": [],
+  "circuitLabels": {},
+  "circuits": {},
+  "connections": {
+    "01KBS35CGNZHS4QJVBA0MY56CY": {
+      "deviceId": "01KBS35CGMN7JMXQSQM38R01VV",
+      "id": "01KBS35CGNZHS4QJVBA0MY56CY",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 1,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGF9KHHH9PFJ2ZGAABV"
+      }
+    },
+    "01KBS35CGS6A8M3HSCHFKVWN3C": {
+      "deviceId": "01KBS35CGRG0ZFEEZ2Q0MCC633",
+      "id": "01KBS35CGS6A8M3HSCHFKVWN3C",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 1,
+        "kind": "panelDevice",
+        "more": [2],
+        "panelDeviceId": "01KBS35CGGD5DKT9TY009GX1XE"
+      }
+    },
+    "01KBS35CGVTC1FBT02RT10DBJA": {
+      "deviceId": "01KBS35CGTWS3TQGPBZGMGCTW2",
+      "id": "01KBS35CGVTC1FBT02RT10DBJA",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 3,
+        "kind": "panelDevice",
+        "more": [4],
+        "panelDeviceId": "01KBS35CGGD5DKT9TY009GX1XE"
+      }
+    },
+    "01KBS35CGX5M43GW92VJNHVV6P": {
+      "deviceId": "01KBS35CGWY7WECK8JJX3Y2Y0J",
+      "id": "01KBS35CGX5M43GW92VJNHVV6P",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 1,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGHV358DE32YCVY70RZ"
+      }
+    },
+    "01KBS35CGZEWJZTMMNNF6JV2H6": {
+      "deviceId": "01KBS35CGYBASPZT22TR7KTF3T",
+      "id": "01KBS35CGZEWJZTMMNNF6JV2H6",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 1,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGEGFXE7S9R65CXWQXC"
+      }
+    },
+    "01KBS35CH128SZM4TCRV2NKMRA": {
+      "deviceId": "01KBS35CH0EZX5GRF9X5K85ABY",
+      "id": "01KBS35CH128SZM4TCRV2NKMRA",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 2,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGEGFXE7S9R65CXWQXC"
+      }
+    },
+    "01KBS35CH3ZE8H52FT2SA6X4S9": {
+      "deviceId": "01KBS35CH2E060SCEN8TT5WWRY",
+      "id": "01KBS35CH3ZE8H52FT2SA6X4S9",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 1,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGJVA2XE7DTCV3H915C"
+      }
+    },
+    "01KBS35CH60HENY2FF9RW49CPN": {
+      "deviceId": "01KBS35CH5APP3EZ5C20RP66WP",
+      "id": "01KBS35CH60HENY2FF9RW49CPN",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 2,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGF9KHHH9PFJ2ZGAABV"
+      }
+    },
+    "01KBS35CH99XBW3MF80ZC9JQRT": {
+      "deviceId": "01KBS35CH8N5N9QCJ00WGDR4GM",
+      "id": "01KBS35CH99XBW3MF80ZC9JQRT",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 3,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGF9KHHH9PFJ2ZGAABV"
+      }
+    },
+    "01KBS35CHC3596NVBD556FKNWY": {
+      "deviceId": "01KBS35CHBC222B4KBN2NJEFYB",
+      "id": "01KBS35CHC3596NVBD556FKNWY",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 4,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGF9KHHH9PFJ2ZGAABV"
+      }
+    },
+    "01KBS35CHEH4482MEYW75ZQ08S": {
+      "deviceId": "01KBS35CHDMNZMN7HY344Y7SKB",
+      "id": "01KBS35CHEH4482MEYW75ZQ08S",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 2,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGHV358DE32YCVY70RZ"
+      }
+    },
+    "01KBS35CHGR1CX7FDTGF3BWA3E": {
+      "deviceId": "01KBS35CHFQPV82G3198DYGWBQ",
+      "id": "01KBS35CHGR1CX7FDTGF3BWA3E",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 3,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGEGFXE7S9R65CXWQXC"
+      }
+    },
+    "01KBS35CHJAT32SY93YQV6T1YG": {
+      "deviceId": "01KBS35CHHFPRF1K18MA5E3Z9S",
+      "id": "01KBS35CHJAT32SY93YQV6T1YG",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 2,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGJVA2XE7DTCV3H915C"
+      }
+    },
+    "01KBS35CHN593CDBEBPSAYZDE3": {
+      "deviceId": "01KBS35CHM48TPPJ9JTY98TWHA",
+      "id": "01KBS35CHN593CDBEBPSAYZDE3",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 3,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGHV358DE32YCVY70RZ"
+      }
+    },
+    "01KBS35CHQGQKPQP2WRDD421J0": {
+      "deviceId": "01KBS35CHPCT5MR7SCX6SXEW0R",
+      "id": "01KBS35CHQGQKPQP2WRDD421J0",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 4,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGEGFXE7S9R65CXWQXC"
+      }
+    },
+    "01KBS35CHTYRQWB38E5EAZD2JE": {
+      "deviceId": "01KBS35CHS8M5VH9W53DTXCJJJ",
+      "id": "01KBS35CHTYRQWB38E5EAZD2JE",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 4,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGHV358DE32YCVY70RZ"
+      }
+    },
+    "01KBS35CHW9WJS7ZKPDAKTZGW9": {
+      "deviceId": "01KBS35CHV08SJTJCE29VS6QXB",
+      "id": "01KBS35CHW9WJS7ZKPDAKTZGW9",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 5,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGEGFXE7S9R65CXWQXC"
+      }
+    },
+    "01KBS35CHZ64CZGAX36EDAA1PK": {
+      "deviceId": "01KBS35CHY85CBVMCA453FC991",
+      "id": "01KBS35CHZ64CZGAX36EDAA1PK",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 5,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGF9KHHH9PFJ2ZGAABV"
+      }
+    },
+    "01KBS35CJ186HPYS3099A77RH4": {
+      "deviceId": "01KBS35CJ020R82PHE1W74QECJ",
+      "id": "01KBS35CJ186HPYS3099A77RH4",
+      "locked": false,
+      "origin": "manual",
+      "to": {
+        "channel": 6,
+        "kind": "panelDevice",
+        "panelDeviceId": "01KBS35CGF9KHHH9PFJ2ZGAABV"
+      }
+    }
+  },
+  "controlLinks": {
+    "01KBS35CJBPAKFSVXRX98DMS95": {
+      "binding": {
+        "action": "brighter",
+        "key": 1,
+        "long": false
+      },
+      "controllerId": "01KBS35CH44EHHNWJQ03P3CN0G",
+      "function": "dim",
+      "id": "01KBS35CJBPAKFSVXRX98DMS95",
+      "locked": false,
+      "origin": "manual",
+      "target": {
+        "channel": 4,
+        "kind": "channel",
+        "panelDeviceId": "01KBS35CGGD5DKT9TY009GX1XE"
+      }
+    },
+    "01KBS35CJCW1TNKEPFNJ5NSBK5": {
+      "binding": {
+        "action": "toggle",
+        "key": 2,
+        "long": false
+      },
+      "controllerId": "01KBS35CH44EHHNWJQ03P3CN0G",
+      "function": "switch",
+      "id": "01KBS35CJCW1TNKEPFNJ5NSBK5",
+      "locked": false,
+      "origin": "manual",
+      "target": {
+        "channel": 1,
+        "kind": "channel",
+        "panelDeviceId": "01KBS35CGHV358DE32YCVY70RZ"
+      }
+    },
+    "01KBS35CJD6B2V8QX9H4YKS4JH": {
+      "binding": {
+        "action": "brighter",
+        "key": 3,
+        "long": false
+      },
+      "controllerId": "01KBS35CH44EHHNWJQ03P3CN0G",
+      "function": "dim",
+      "id": "01KBS35CJD6B2V8QX9H4YKS4JH",
+      "locked": false,
+      "origin": "manual",
+      "target": {
+        "channel": 1,
+        "kind": "channel",
+        "panelDeviceId": "01KBS35CGHV358DE32YCVY70RZ"
+      }
+    },
+    "01KBS35CJEJHJAYRQ20QHCZED5": {
+      "binding": {
+        "action": "brighter",
+        "key": 4,
+        "long": false
+      },
+      "controllerId": "01KBS35CH44EHHNWJQ03P3CN0G",
+      "function": "dim",
+      "id": "01KBS35CJEJHJAYRQ20QHCZED5",
+      "locked": false,
+      "origin": "manual",
+      "target": {
+        "channel": 3,
+        "kind": "channel",
+        "panelDeviceId": "01KBS35CGGD5DKT9TY009GX1XE"
+      }
+    },
+    "01KBS35CJFNC5MMC7DEWHNPXY4": {
+      "binding": {
+        "action": "toggle",
+        "key": 6,
+        "long": false
+      },
+      "controllerId": "01KBS35CH44EHHNWJQ03P3CN0G",
+      "function": "switch",
+      "id": "01KBS35CJFNC5MMC7DEWHNPXY4",
+      "locked": false,
+      "origin": "manual",
+      "target": {
+        "channel": 1,
+        "kind": "channel",
+        "panelDeviceId": "01KBS35CGGD5DKT9TY009GX1XE"
+      }
+    }
+  },
+  "devices": {
+    "01KBS35CGCZBW5TEDFPR407N4E": {
+      "catalogCode": "GEN-RZV",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CGCZBW5TEDFPR407N4E",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 18500,
+        "y": 3500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CGMN7JMXQSQM38R01VV": {
+      "catalogCode": "GEN-SV-LAMPA",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CGMN7JMXQSQM38R01VV",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 500,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CGPXAF22NC2TVJFHM1W": {
+      "catalogCode": "GEN-KNX-PIR",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CGPXAF22NC2TVJFHM1W",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 1400,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CGQWKFTVRND95QVKGCR": {
+      "catalogCode": "GEN-KNX-TL1",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CGQWKFTVRND95QVKGCR",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 2300,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CGRG0ZFEEZ2Q0MCC633": {
+      "catalogCode": "GEN-LED24-CCT",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CGRG0ZFEEZ2Q0MCC633",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 5500,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CGTWS3TQGPBZGMGCTW2": {
+      "catalogCode": "GEN-LED24-CCT",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CGTWS3TQGPBZGMGCTW2",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 6400,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CGWY7WECK8JJX3Y2Y0J": {
+      "catalogCode": "GEN-LED24-1",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CGWY7WECK8JJX3Y2Y0J",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 7300,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CGYBASPZT22TR7KTF3T": {
+      "catalogCode": "GEN-ZAL-MOTOR",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CGYBASPZT22TR7KTF3T",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 8200,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CH0EZX5GRF9X5K85ABY": {
+      "catalogCode": "GEN-ZAL-MOTOR",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CH0EZX5GRF9X5K85ABY",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 5500,
+        "y": 1400
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CH2E060SCEN8TT5WWRY": {
+      "catalogCode": "GEN-OKNO-KONTAKT",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CH2E060SCEN8TT5WWRY",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 6400,
+        "y": 1400
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CH44EHHNWJQ03P3CN0G": {
+      "catalogCode": "GEN-KNX-TL6",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CH44EHHNWJQ03P3CN0G",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 7300,
+        "y": 1400
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CH5APP3EZ5C20RP66WP": {
+      "catalogCode": "GEN-SV-LAMPA",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CH5APP3EZ5C20RP66WP",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 10500,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CH71ER7HMD9SZ09C5MX": {
+      "catalogCode": "GEN-KNX-TL2",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CH71ER7HMD9SZ09C5MX",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 11400,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CH8N5N9QCJ00WGDR4GM": {
+      "catalogCode": "GEN-SV-LAMPA",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CH8N5N9QCJ00WGDR4GM",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 15500,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHAYGW0C18Z241YCFZ2": {
+      "catalogCode": "GEN-KNX-TL1",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CHAYGW0C18Z241YCFZ2",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 16400,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHBC222B4KBN2NJEFYB": {
+      "catalogCode": "GEN-SV-LAMPA",
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "heightMm": null,
+      "id": "01KBS35CHBC222B4KBN2NJEFYB",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 20500,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHDMNZMN7HY344Y7SKB": {
+      "catalogCode": "GEN-LED24-1",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHDMNZMN7HY344Y7SKB",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 25500,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHFQPV82G3198DYGWBQ": {
+      "catalogCode": "GEN-ZAL-MOTOR",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHFQPV82G3198DYGWBQ",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 26400,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHHFPRF1K18MA5E3Z9S": {
+      "catalogCode": "GEN-OKNO-KONTAKT",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHHFPRF1K18MA5E3Z9S",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 27300,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHKTXY8WCKKN1YW347K": {
+      "catalogCode": "GEN-KNX-TL4",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHKTXY8WCKKN1YW347K",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 28200,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHM48TPPJ9JTY98TWHA": {
+      "catalogCode": "GEN-LED24-1",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHM48TPPJ9JTY98TWHA",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 30500,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHPCT5MR7SCX6SXEW0R": {
+      "catalogCode": "GEN-ZAL-MOTOR",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHPCT5MR7SCX6SXEW0R",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 31400,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHRRA3AZKVZP8M4K2XD": {
+      "catalogCode": "GEN-KNX-TL4",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHRRA3AZKVZP8M4K2XD",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 32300,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHS8M5VH9W53DTXCJJJ": {
+      "catalogCode": "GEN-LED24-1",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHS8M5VH9W53DTXCJJJ",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 35500,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHV08SJTJCE29VS6QXB": {
+      "catalogCode": "GEN-ZAL-MOTOR",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHV08SJTJCE29VS6QXB",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 36400,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHXFK6B1C4T0T7STEWG": {
+      "catalogCode": "GEN-KNX-TL6",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHXFK6B1C4T0T7STEWG",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 37300,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CHY85CBVMCA453FC991": {
+      "catalogCode": "GEN-SV-LAMPA",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CHY85CBVMCA453FC991",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 40500,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CJ020R82PHE1W74QECJ": {
+      "catalogCode": "GEN-SV-LAMPA",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CJ020R82PHE1W74QECJ",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 41400,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    },
+    "01KBS35CJ23NXQYA2XBYSNV1M2": {
+      "catalogCode": "GEN-KNX-DISP",
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "heightMm": null,
+      "id": "01KBS35CJ23NXQYA2XBYSNV1M2",
+      "installMode": null,
+      "label": "",
+      "locked": false,
+      "mounting": "wall",
+      "origin": "manual",
+      "placement": {
+        "kind": "free",
+        "rotationDeg": 0,
+        "x": 42300,
+        "y": 500
+      },
+      "reason": null,
+      "review": null
+    }
+  },
+  "equipment": {},
+  "floorOrder": ["01KBS35CG14XQZY3X078P24WM5", "01KBS35CG258DGE6CZVC6WHQ4M"],
+  "floors": {
+    "01KBS35CG14XQZY3X078P24WM5": {
+      "clearHeightMm": 2600,
+      "elevationMm": 0,
+      "id": "01KBS35CG14XQZY3X078P24WM5",
+      "locked": false,
+      "name": "1.NP",
+      "origin": "manual",
+      "placement": {
+        "offsetMm": {
+          "x": 0,
+          "y": 0
+        },
+        "rotationDeg": 0
+      },
+      "underlay": null
+    },
+    "01KBS35CG258DGE6CZVC6WHQ4M": {
+      "clearHeightMm": 2600,
+      "elevationMm": 0,
+      "id": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "locked": false,
+      "name": "2.NP",
+      "origin": "manual",
+      "placement": {
+        "offsetMm": {
+          "x": 0,
+          "y": 0
+        },
+        "rotationDeg": 0
+      },
+      "underlay": null
+    }
+  },
+  "groupAddressScheme": "functionFloor",
+  "groupAddresses": {},
+  "id": "01KBS35CG0AXX5CN1948YDKWH8",
+  "importProfiles": [],
+  "installMode": "classic",
+  "lowVoltage": {
+    "coaxCableType": null,
+    "dataCableType": null,
+    "rackAssignment": "perFloor"
+  },
+  "mainBreakerA": null,
+  "name": "Zkušební dům KNX",
+  "network": "TN-C-S",
+  "openings": {},
+  "panelDevices": {
+    "01KBS35CGEGFXE7S9R65CXWQXC": {
+      "breakingKa": null,
+      "busCurrentMa": null,
+      "channelType": "blind",
+      "channels": 8,
+      "characteristic": null,
+      "confidence": null,
+      "description": null,
+      "feederCable": null,
+      "id": "01KBS35CGEGFXE7S9R65CXWQXC",
+      "kind": "knxActuator",
+      "label": "AK1",
+      "locked": false,
+      "modules": null,
+      "note": null,
+      "origin": "manual",
+      "panelId": "01KBS35CGDEQ66N2DKCN7M6MKQ",
+      "phases": null,
+      "poles": null,
+      "ratedCurrentA": null,
+      "rcdId": null,
+      "rcdType": null,
+      "reason": null,
+      "residualMa": null,
+      "review": null,
+      "slot": null,
+      "supplyId": null
+    },
+    "01KBS35CGF9KHHH9PFJ2ZGAABV": {
+      "breakingKa": null,
+      "busCurrentMa": null,
+      "channelType": "switch",
+      "channels": 8,
+      "characteristic": null,
+      "confidence": null,
+      "description": null,
+      "feederCable": null,
+      "id": "01KBS35CGF9KHHH9PFJ2ZGAABV",
+      "kind": "knxActuator",
+      "label": "AK2",
+      "locked": false,
+      "modules": null,
+      "note": null,
+      "origin": "manual",
+      "panelId": "01KBS35CGDEQ66N2DKCN7M6MKQ",
+      "phases": null,
+      "poles": null,
+      "ratedCurrentA": null,
+      "rcdId": null,
+      "rcdType": null,
+      "reason": null,
+      "residualMa": null,
+      "review": null,
+      "slot": null,
+      "supplyId": null
+    },
+    "01KBS35CGGD5DKT9TY009GX1XE": {
+      "breakingKa": null,
+      "busCurrentMa": null,
+      "channelType": "ledCv",
+      "channels": 4,
+      "characteristic": null,
+      "confidence": null,
+      "description": null,
+      "feederCable": null,
+      "id": "01KBS35CGGD5DKT9TY009GX1XE",
+      "kind": "knxActuator",
+      "label": "AK3",
+      "locked": false,
+      "modules": null,
+      "note": null,
+      "origin": "manual",
+      "panelId": "01KBS35CGDEQ66N2DKCN7M6MKQ",
+      "phases": null,
+      "poles": null,
+      "ratedCurrentA": null,
+      "rcdId": null,
+      "rcdType": null,
+      "reason": null,
+      "residualMa": null,
+      "review": null,
+      "slot": null,
+      "supplyId": null
+    },
+    "01KBS35CGHV358DE32YCVY70RZ": {
+      "breakingKa": null,
+      "busCurrentMa": null,
+      "channelType": "dimmer",
+      "channels": 4,
+      "characteristic": null,
+      "confidence": null,
+      "description": null,
+      "feederCable": null,
+      "id": "01KBS35CGHV358DE32YCVY70RZ",
+      "kind": "knxActuator",
+      "label": "AK4",
+      "locked": false,
+      "modules": null,
+      "note": null,
+      "origin": "manual",
+      "panelId": "01KBS35CGDEQ66N2DKCN7M6MKQ",
+      "phases": null,
+      "poles": null,
+      "ratedCurrentA": null,
+      "rcdId": null,
+      "rcdType": null,
+      "reason": null,
+      "residualMa": null,
+      "review": null,
+      "slot": null,
+      "supplyId": null
+    },
+    "01KBS35CGJVA2XE7DTCV3H915C": {
+      "breakingKa": null,
+      "busCurrentMa": null,
+      "channelType": null,
+      "channels": 8,
+      "characteristic": null,
+      "confidence": null,
+      "description": null,
+      "feederCable": null,
+      "id": "01KBS35CGJVA2XE7DTCV3H915C",
+      "kind": "knxBinaryInput",
+      "label": "BI1",
+      "locked": false,
+      "modules": null,
+      "note": null,
+      "origin": "manual",
+      "panelId": "01KBS35CGDEQ66N2DKCN7M6MKQ",
+      "phases": null,
+      "poles": null,
+      "ratedCurrentA": null,
+      "rcdId": null,
+      "rcdType": null,
+      "reason": null,
+      "residualMa": null,
+      "review": null,
+      "slot": null,
+      "supplyId": null
+    },
+    "01KBS35CGK8SP6YGE777WNYJ4S": {
+      "breakingKa": null,
+      "busCurrentMa": null,
+      "channelType": null,
+      "channels": null,
+      "characteristic": null,
+      "confidence": null,
+      "description": null,
+      "feederCable": null,
+      "id": "01KBS35CGK8SP6YGE777WNYJ4S",
+      "kind": "knxGateway",
+      "label": "GW1",
+      "locked": false,
+      "modules": null,
+      "note": null,
+      "origin": "manual",
+      "panelId": "01KBS35CGDEQ66N2DKCN7M6MKQ",
+      "phases": null,
+      "poles": null,
+      "ratedCurrentA": null,
+      "rcdId": null,
+      "rcdType": null,
+      "reason": null,
+      "residualMa": null,
+      "review": null,
+      "slot": null,
+      "supplyId": null
+    }
+  },
+  "panels": {
+    "01KBS35CGDEQ66N2DKCN7M6MKQ": {
+      "deviceId": "01KBS35CGCZBW5TEDFPR407N4E",
+      "enclosure": {
+        "dimensionsMm": null,
+        "ip": null,
+        "manufacturer": null,
+        "maxCurrentA": null,
+        "modulesExtra": null,
+        "modulesPerRow": null,
+        "mounting": null,
+        "reserveNotes": [],
+        "reservePct": null,
+        "rows": null,
+        "type": null
+      },
+      "fedFrom": null,
+      "feedDeviceId": null,
+      "floorIds": null,
+      "id": "01KBS35CGDEQ66N2DKCN7M6MKQ",
+      "label": "RD",
+      "locked": false,
+      "origin": "manual"
+    }
+  },
+  "placementDefaults": {
+    "boxType": "KU 68-190",
+    "drywallBoxType": "KUL 68-45/LD",
+    "heightsMm": {
+      "socket": 300,
+      "switch": 1200
+    }
+  },
+  "portLinks": {},
+  "protectionZones": {},
+  "rackDevices": {},
+  "racks": {},
+  "rooms": {
+    "01KBS35CG3A5AQDMHW38R9C7D7": {
+      "areaTableM2": null,
+      "boundary": {
+        "kind": "manual",
+        "polygon": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 4000,
+            "y": 0
+          },
+          {
+            "x": 4000,
+            "y": 4000
+          },
+          {
+            "x": 0,
+            "y": 4000
+          }
+        ]
+      },
+      "clearHeightMm": 2600,
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "id": "01KBS35CG3A5AQDMHW38R9C7D7",
+      "locked": false,
+      "name": "Zádveří",
+      "number": "101",
+      "origin": "manual",
+      "reason": null,
+      "review": null,
+      "type": "hall"
+    },
+    "01KBS35CG4X7KFQP2Y38HCS2MW": {
+      "areaTableM2": null,
+      "boundary": {
+        "kind": "manual",
+        "polygon": [
+          {
+            "x": 5000,
+            "y": 0
+          },
+          {
+            "x": 9000,
+            "y": 0
+          },
+          {
+            "x": 9000,
+            "y": 4000
+          },
+          {
+            "x": 5000,
+            "y": 4000
+          }
+        ]
+      },
+      "clearHeightMm": 2600,
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "id": "01KBS35CG4X7KFQP2Y38HCS2MW",
+      "locked": false,
+      "name": "Obývací pokoj s kuchyní",
+      "number": "102",
+      "origin": "manual",
+      "reason": null,
+      "review": null,
+      "type": "living-kitchen"
+    },
+    "01KBS35CG5KZ4X9809S8E048TN": {
+      "areaTableM2": null,
+      "boundary": {
+        "kind": "manual",
+        "polygon": [
+          {
+            "x": 10000,
+            "y": 0
+          },
+          {
+            "x": 14000,
+            "y": 0
+          },
+          {
+            "x": 14000,
+            "y": 4000
+          },
+          {
+            "x": 10000,
+            "y": 4000
+          }
+        ]
+      },
+      "clearHeightMm": 2600,
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "id": "01KBS35CG5KZ4X9809S8E048TN",
+      "locked": false,
+      "name": "Koupelna",
+      "number": "103",
+      "origin": "manual",
+      "reason": null,
+      "review": null,
+      "type": "bathroom"
+    },
+    "01KBS35CG6G34TJSN3B1PJ422V": {
+      "areaTableM2": null,
+      "boundary": {
+        "kind": "manual",
+        "polygon": [
+          {
+            "x": 15000,
+            "y": 0
+          },
+          {
+            "x": 19000,
+            "y": 0
+          },
+          {
+            "x": 19000,
+            "y": 4000
+          },
+          {
+            "x": 15000,
+            "y": 4000
+          }
+        ]
+      },
+      "clearHeightMm": 2600,
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "id": "01KBS35CG6G34TJSN3B1PJ422V",
+      "locked": false,
+      "name": "Technická místnost",
+      "number": "104",
+      "origin": "manual",
+      "reason": null,
+      "review": null,
+      "type": "technical"
+    },
+    "01KBS35CG72MZFECY868D92FA8": {
+      "areaTableM2": null,
+      "boundary": {
+        "kind": "manual",
+        "polygon": [
+          {
+            "x": 20000,
+            "y": 0
+          },
+          {
+            "x": 24000,
+            "y": 0
+          },
+          {
+            "x": 24000,
+            "y": 4000
+          },
+          {
+            "x": 20000,
+            "y": 4000
+          }
+        ]
+      },
+      "clearHeightMm": 2600,
+      "confidence": null,
+      "floorId": "01KBS35CG14XQZY3X078P24WM5",
+      "id": "01KBS35CG72MZFECY868D92FA8",
+      "locked": false,
+      "name": "Garáž",
+      "number": "105",
+      "origin": "manual",
+      "reason": null,
+      "review": null,
+      "type": "garage"
+    },
+    "01KBS35CG87DP32JSQ2925SYB2": {
+      "areaTableM2": null,
+      "boundary": {
+        "kind": "manual",
+        "polygon": [
+          {
+            "x": 25000,
+            "y": 0
+          },
+          {
+            "x": 29000,
+            "y": 0
+          },
+          {
+            "x": 29000,
+            "y": 4000
+          },
+          {
+            "x": 25000,
+            "y": 4000
+          }
+        ]
+      },
+      "clearHeightMm": 2600,
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "id": "01KBS35CG87DP32JSQ2925SYB2",
+      "locked": false,
+      "name": "Ložnice",
+      "number": "201",
+      "origin": "manual",
+      "reason": null,
+      "review": null,
+      "type": "bedroom"
+    },
+    "01KBS35CG9N24TESHCZSWZJ19G": {
+      "areaTableM2": null,
+      "boundary": {
+        "kind": "manual",
+        "polygon": [
+          {
+            "x": 30000,
+            "y": 0
+          },
+          {
+            "x": 34000,
+            "y": 0
+          },
+          {
+            "x": 34000,
+            "y": 4000
+          },
+          {
+            "x": 30000,
+            "y": 4000
+          }
+        ]
+      },
+      "clearHeightMm": 2600,
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "id": "01KBS35CG9N24TESHCZSWZJ19G",
+      "locked": false,
+      "name": "Pokoj",
+      "number": "202",
+      "origin": "manual",
+      "reason": null,
+      "review": null,
+      "type": "room"
+    },
+    "01KBS35CGAAQHVMZ3BK0EC1Y89": {
+      "areaTableM2": null,
+      "boundary": {
+        "kind": "manual",
+        "polygon": [
+          {
+            "x": 35000,
+            "y": 0
+          },
+          {
+            "x": 39000,
+            "y": 0
+          },
+          {
+            "x": 39000,
+            "y": 4000
+          },
+          {
+            "x": 35000,
+            "y": 4000
+          }
+        ]
+      },
+      "clearHeightMm": 2600,
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "id": "01KBS35CGAAQHVMZ3BK0EC1Y89",
+      "locked": false,
+      "name": "Pokoj",
+      "number": "203",
+      "origin": "manual",
+      "reason": null,
+      "review": null,
+      "type": "room"
+    },
+    "01KBS35CGBNQV6H7V7FH0101AS": {
+      "areaTableM2": null,
+      "boundary": {
+        "kind": "manual",
+        "polygon": [
+          {
+            "x": 40000,
+            "y": 0
+          },
+          {
+            "x": 44000,
+            "y": 0
+          },
+          {
+            "x": 44000,
+            "y": 4000
+          },
+          {
+            "x": 40000,
+            "y": 4000
+          }
+        ]
+      },
+      "clearHeightMm": 2600,
+      "confidence": null,
+      "floorId": "01KBS35CG258DGE6CZVC6WHQ4M",
+      "id": "01KBS35CGBNQV6H7V7FH0101AS",
+      "locked": false,
+      "name": "Pracovna",
+      "number": "204",
+      "origin": "manual",
+      "reason": null,
+      "review": null,
+      "type": "room"
+    }
+  },
+  "routeEdges": {},
+  "routeNodes": {},
+  "routes": {},
+  "routingWeights": {},
+  "rulesOverrides": {},
+  "rulesProfile": "CZ-2026-12",
+  "schemaVersion": 25,
+  "voltageV": 230,
+  "wallNodes": {},
+  "walls": {}
+}

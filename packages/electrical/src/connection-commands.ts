@@ -628,6 +628,8 @@ export const keyFunctions: Record<KeyAction, ControlFunction> = {
   darker: 'dim',
   up: 'blind',
   down: 'blind',
+  stepUp: 'blind',
+  stepDown: 'blind',
   scene: 'scene',
 };
 export const keyNames: Record<KeyAction, string> = {
@@ -638,6 +640,8 @@ export const keyNames: Record<KeyAction, string> = {
   darker: 'Ztlumit',
   up: 'Nahoru',
   down: 'Dolů',
+  stepUp: 'Krok nahoru / stop',
+  stepDown: 'Krok dolů / stop',
   scene: 'Vyvolat scénu',
 };
 export function keyBinding(key: number, long: boolean, fn: ControlFunction): KeyBinding {
