@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "id": "bedroom",
+  "roomTypes": ["bedroom"],
+  "suggestFor": ["room"],
+  "variants": {
+    "basic": {
+      "slots": [
+        {
+          "id": "button.main",
+          "kind": "button",
+          "required": true,
+          "when": {
+            "minKeys": 1
+          }
+        },
+        {
+          "id": "light.main",
+          "kind": "light",
+          "required": true
+        },
+        {
+          "id": "blind",
+          "kind": "blind"
+        },
+        {
+          "id": "contact",
+          "kind": "contact",
+          "take": "all"
+        }
+      ],
+      "keys": [
+        {
+          "button": "button.main",
+          "key": 1,
+          "press": "short",
+          "action": "toggle",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 1,
+          "press": "long",
+          "action": "brighter",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 2,
+          "press": "short",
+          "action": "off",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 2,
+          "press": "long",
+          "action": "darker",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 3,
+          "press": "long",
+          "action": "up",
+          "slot": "blind"
+        },
+        {
+          "button": "button.main",
+          "key": 3,
+          "press": "short",
+          "action": "stepUp",
+          "slot": "blind"
+        },
+        {
+          "button": "button.main",
+          "key": 4,
+          "press": "long",
+          "action": "down",
+          "slot": "blind"
+        },
+        {
+          "button": "button.main",
+          "key": 4,
+          "press": "short",
+          "action": "stepDown",
+          "slot": "blind"
+        }
+      ]
+    },
+    "comfort": {
+      "slots": [
+        {
+          "id": "button.main",
+          "kind": "button",
+          "required": true,
+          "when": {
+            "minKeys": 2
+          }
+        },
+        {
+          "id": "light.main",
+          "kind": "light",
+          "required": true
+        },
+        {
+          "id": "light.second",
+          "kind": "light"
+        },
+        {
+          "id": "blind",
+          "kind": "blind"
+        },
+        {
+          "id": "contact",
+          "kind": "contact",
+          "take": "all"
+        },
+        {
+          "id": "motion",
+          "kind": "motion",
+          "take": "all"
+        }
+      ],
+      "keys": [
+        {
+          "button": "button.main",
+          "key": 1,
+          "press": "short",
+          "action": "toggle",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 1,
+          "press": "long",
+          "action": "brighter",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 2,
+          "press": "short",
+          "action": "off",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 2,
+          "press": "long",
+          "action": "darker",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 3,
+          "press": "long",
+          "action": "up",
+          "slot": "blind"
+        },
+        {
+          "button": "button.main",
+          "key": 3,
+          "press": "short",
+          "action": "stepUp",
+          "slot": "blind"
+        },
+        {
+          "button": "button.main",
+          "key": 4,
+          "press": "long",
+          "action": "down",
+          "slot": "blind"
+        },
+        {
+          "button": "button.main",
+          "key": 4,
+          "press": "short",
+          "action": "stepDown",
+          "slot": "blind"
+        },
+        {
+          "button": "button.main",
+          "key": 5,
+          "press": "short",
+          "action": "toggle",
+          "slot": "light.second"
+        },
+        {
+          "button": "button.main",
+          "key": 5,
+          "press": "long",
+          "action": "brighter",
+          "slot": "light.second"
+        },
+        {
+          "button": "button.main",
+          "key": 6,
+          "press": "short",
+          "action": "off",
+          "slot": "light.second"
+        },
+        {
+          "button": "button.main",
+          "key": 6,
+          "press": "long",
+          "action": "darker",
+          "slot": "light.second"
+        }
+      ]
+    }
+  }
+}
