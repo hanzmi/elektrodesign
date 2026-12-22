@@ -1,5 +1,7 @@
 # Datové úpravy online přes MCP
 
+Odkaz pro aktuální kartu nemá časový limit. Volba **Trvalý odkaz do ručního zrušení** uloží tajný klíč a zvolená oprávnění v prohlížeči pro tento projekt a adresu webu. Po otevření projektu se připojení obnoví. Při zavřené kartě není projekt dostupný. Trvalý odkaz odvolejte v Domů → MCP → Zrušit trvalý odkaz.
+
 V Domů → MCP vytvořte odkaz pro návrhy. Sdílení obrazovky není nutné. Projekt zůstává v otevřené kartě. Klient vidí náhled, změny provede až člověk v aplikaci. Nástroj pro vzdálené potvrzení neexistuje.
 
 ## Čtení

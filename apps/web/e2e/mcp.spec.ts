@@ -437,3 +437,52 @@ test('Online MCP – garáž přes data, atomická dávka a schválené vrácen�
     await client.close();
   }
 });
+
+test('Online MCP – trvalý odkaz přežije obnovení karty až do odvolání', async ({ page }) => {
+  test.skip(!process.env.LIVE_MCP, 'Vyžaduje živý Worker');
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.getByRole('tab', { name: 'Domů' }).click();
+  const open = () => page.getByTestId('export-mcp').click();
+  await open();
+  await page.getByLabel(/Trvalý odkaz do ručního/).check();
+  await page.getByText('Vytvořit soukromý odkaz').click();
+  const input = page.getByLabel('Adresa serveru MCP');
+  const first = await input.inputValue();
+  const read = await page.getByLabel('Pouze čtení').inputValue();
+  const client = new Client({ name: 'resume', version: '1' });
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(first)));
+    await page.reload();
+    await open();
+    await expect(input).toBeVisible();
+    expect((await input.inputValue()) === first).toBe(true);
+    expect((await page.getByLabel('Pouze čtení').inputValue()) === read).toBe(true);
+    expect((await client.listTools()).tools.some((t) => t.name === 'preview_edit')).toBe(true);
+    await page.getByText('Zrušit trvalý odkaz').click();
+    await expect
+      .poll(async () =>
+        client.listTools().then(
+          () => false,
+          () => true,
+        ),
+      )
+      .toBe(true);
+    await page.reload();
+    await open();
+    await expect(page.getByText('Vytvořit soukromý odkaz')).toBeVisible();
+    await expect(input).toHaveCount(0);
+  } finally {
+    await client.close();
+  }
+});

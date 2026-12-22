@@ -278,7 +278,6 @@ const guiTools = [
 // Pouze živé přeposílání. Žádné ukládání obsahu projektu do databáze.
 export class LiveProject {
   socket: Socket | null = null;
-  until = 0;
   waiting = new Map<string, (result: unknown) => void>();
   async fetch(req: Request) {
     if (req.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
@@ -287,7 +286,6 @@ export class LiveProject {
       const s = pair[1];
       s.accept();
       this.socket = s;
-      this.until = Date.now() + 1800000;
       const stop = () => {
         if (this.socket !== s) return;
         this.socket = null;
@@ -297,12 +295,7 @@ export class LiveProject {
       s.addEventListener('close', stop);
       s.addEventListener('error', stop);
       s.addEventListener('message', (e) => {
-        if (
-          this.socket !== s ||
-          Date.now() > this.until ||
-          typeof e.data !== 'string' ||
-          e.data.length > 1000000
-        )
+        if (this.socket !== s || typeof e.data !== 'string' || e.data.length > 1000000)
           return stop();
         try {
           const msg = JSON.parse(e.data);
@@ -314,7 +307,7 @@ export class LiveProject {
       return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
     }
     const socket = this.socket;
-    if (!socket || Date.now() > this.until) return new Response(null, { status: 404 });
+    if (!socket) return new Response(null, { status: 404 });
     if (req.method !== 'POST')
       return new Response(null, { status: 405, headers: { Allow: 'POST' } });
     if (!req.headers.get('content-type')?.startsWith('application/json'))

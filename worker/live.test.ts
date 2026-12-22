@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import { LiveProject } from './live';
 it('MCP odděluje limity čtení a návrhů, vrací dobu pro opakování', async () => {
   const room = new LiveProject();
-  room.until = Date.now() + 10000;
   room.socket = {
     accept() {},
     close() {},

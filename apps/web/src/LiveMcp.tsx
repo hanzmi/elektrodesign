@@ -54,7 +54,38 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   const [readUrl, setReadUrl] = useState('');
   const [guiEnabled, setGuiEnabled] = useState(false);
   const [guiUrl, setGuiUrl] = useState('');
-  const [active, setActive] = useState(false);
+  const storageKey = 'elektrodesign:mcp:v1:' + project.id;
+  const [permanent, setPermanent] = useState(false);
+  const [session, setSession] = useState<{
+    key: string;
+    secret: string;
+    gui: boolean;
+    saved: boolean;
+  } | null>(null);
+  const active = session?.key === storageKey;
+  useEffect(() => {
+    setGuiEnabled(false);
+    setPermanent(false);
+    setMessage('');
+    setSession(null);
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const saved = z
+          .strictObject({ secret: z.string().regex(/^[0-9a-f]{64}$/), gui: z.boolean() })
+          .parse(JSON.parse(raw));
+        setSession({ ...saved, key: storageKey, saved: true });
+      }
+    } catch {
+      setMessage('Trvalý odkaz nelze načíst.');
+    }
+    const changed = (e: StorageEvent) => {
+      if (e.key === storageKey || e.key === null)
+        setSession((current) => (current?.saved ? null : current));
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, [storageKey]);
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<Proposal | null>(null);
@@ -63,19 +94,21 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   useEffect(() => {
     if (!active) return;
     const id = project.id;
-    const gui = guiEnabled ? guiSession() : null;
+    const gui = session.gui ? guiSession() : null;
     let socket: WebSocket | undefined;
     let disposed = false;
-    const stop = (reason: string) => {
-      if (!disposed) {
-        setActive(false);
-        setGuiEnabled(false);
-        setMessage(reason);
-      }
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let delay = 1000;
+    const { secret } = session;
+    const reconnect = () => {
+      if (disposed) return;
+      setMessage(
+        'Spojení přerušeno. Zkouším obnovit stejný odkaz. Pokud je projekt otevřený dvakrát, zavři druhou kartu.',
+      );
+      retry = setTimeout(() => void open().catch(reconnect), delay);
+      delay = Math.min(delay * 2, 30000);
     };
-    const timeout = setTimeout(() => stop('Platnost odkazu vypršela.'), 1800000);
     const open = async () => {
-      const secret = hex(crypto.getRandomValues(new Uint8Array(32)));
       const guiToken = hex(
         new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))),
       );
@@ -86,16 +119,32 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
         new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))),
       );
       if (disposed) return;
+      if (session.saved) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+          if (saved?.secret !== secret || saved.gui !== session.gui) {
+            setSession(null);
+            return;
+          }
+        } catch {
+          setSession(null);
+          setMessage('Trvalý odkaz nelze ověřit v úložišti prohlížeče.');
+          return;
+        }
+      }
       const s = new WebSocket(
         location.origin.replace(/^http/, 'ws') + '/api/mcp/open?key=' + secret,
       );
       socket = s;
       s.onopen = () => {
+        if (disposed) return;
+        delay = 1000;
+        setMessage('');
         if (gui) setGuiUrl(location.origin + '/api/mcp/gui/' + guiToken);
         setUrl(location.origin + '/api/mcp/propose/' + token);
         setReadUrl(location.origin + '/api/mcp/' + readToken);
       };
-      s.onclose = () => stop('Spojení skončilo. Zkontroluj dostupnost online serveru.');
+      s.onclose = reconnect;
       s.onmessage = async (e) => {
         const p = useProjectStore.getState().project;
         if (disposed || p.id !== id) return;
@@ -217,9 +266,9 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
         }
       };
     };
-    void open().catch(() => stop('Připojení se nezdařilo.'));
+    void open().catch(reconnect);
     const unsubscribe = useProjectStore.subscribe((state, old) => {
-      if (state.project.id !== id) stop('Projekt se změnil.');
+      if (state.project.id !== id) setSession(null);
       else if (state.project !== old.project && queue.current) {
         statuses.current.set(queue.current.proposalId, 'stale');
         queue.current = null;
@@ -233,7 +282,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       statuses.current.clear();
       setGuiUrl('');
       setReadUrl('');
-      clearTimeout(timeout);
+      clearTimeout(retry);
       unsubscribe();
       if (socket) {
         socket.onmessage = null;
@@ -244,7 +293,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       setPending(null);
       setUrl('');
     };
-  }, [active, project.id, dialog, guiEnabled]);
+  }, [active, project.id, dialog, session, storageKey]);
   return (
     <section>
       {active &&
@@ -269,10 +318,33 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
         )}
       <h2 style={{ marginTop: 0 }}>Online MCP · {project.name}</h2>
       <p>
-        Odkazy platí 30 minut a zpřístupní místnosti, přístroje, KNX, kontroly, soupis, obvody a
+        Odkazy nemají časový limit. Zpřístupní místnosti, přístroje, KNX, kontroly, soupis, obvody a
         kabely. Jen druhý umožní posílat a stahovat návrhy. Každý návrh potvrzuješ tady. Tyto dva
         odkazy nezpřístupní obsah faktur, deníku ani příloh.
       </p>
+      {!active ? (
+        <label style={{ display: 'block', marginBottom: 12 }}>
+          <input
+            type="checkbox"
+            checked={permanent}
+            onChange={(e) => setPermanent(e.target.checked)}
+          />{' '}
+          Trvalý odkaz do ručního zrušení
+          <small style={{ display: 'block' }}>
+            Uloží klíč v tomto prohlížeči. Při otevření stejného projektu se automaticky obnoví i
+            zvolená oprávnění. Používej jen na vlastním zařízení. Bez zaškrtnutí platí do zavření
+            nebo obnovení karty.
+          </small>
+        </label>
+      ) : (
+        <p>
+          <strong>
+            {session.saved
+              ? 'Trvalý odkaz do ručního zrušení'
+              : 'Odkaz pro tuto kartu bez časového limitu'}
+          </strong>
+        </p>
+      )}
       {!active && (
         <label style={{ display: 'block', marginBottom: 12 }}>
           <input
@@ -289,7 +361,16 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           className="primary"
           onClick={() => {
             setMessage('');
-            setActive(true);
+            const secret = hex(crypto.getRandomValues(new Uint8Array(32)));
+            if (permanent) {
+              try {
+                localStorage.setItem(storageKey, JSON.stringify({ secret, gui: guiEnabled }));
+              } catch {
+                setMessage('Klíč nelze uložit. Povol úložiště nebo vypni trvalý odkaz.');
+                return;
+              }
+            }
+            setSession({ key: storageKey, secret, gui: guiEnabled, saved: permanent });
           }}
         >
           Vytvořit soukromý odkaz
@@ -374,12 +455,24 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           )}
           <button
             onClick={() => {
-              setActive(false);
+              if (session.saved) {
+                try {
+                  localStorage.removeItem(storageKey);
+                } catch {
+                  setMessage(
+                    'Klíč nešlo odstranit. Vymaž ho v nastavení webu před dalším otevřením.',
+                  );
+                  setSession(null);
+                  return;
+                }
+              }
+              setSession(null);
+              setPermanent(false);
               setGuiEnabled(false);
               setMessage('Sdílení ukončeno.');
             }}
           >
-            Ukončit sdílení
+            {session.saved ? 'Zrušit trvalý odkaz' : 'Ukončit sdílení'}
           </button>
         </>
       )}
