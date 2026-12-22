@@ -123,6 +123,7 @@ export const updateDevice = defineCommand<{
   wireDepthMm?: number | null;
   frameDepthMm?: number | null;
   cableEntry?: Device['cableEntry'];
+  light?: Device['light'];
   led?: Device['led'];
   supplyW?: number | null;
   mounting?: DeviceMounting;
@@ -136,6 +137,13 @@ export const updateDevice = defineCommand<{
   for (const x of [c.led?.wattsPerM, c.led?.lengthM, ...(c.led?.colorWattsPerM ?? [])])
     if (x != null && !(x > 0))
       throw new CommandError('Spotřeba na metr i délka pásku musí být kladné číslo.');
+  if (
+    c.light &&
+    (![c.light.watts, c.light.lumens, c.light.beamDeg].every((x) => Number.isFinite(x) && x > 0) ||
+      c.light.beamDeg < 5 ||
+      c.light.beamDeg > 180)
+  )
+    throw new CommandError('Zadejte kladný příkon, světelný tok a úhel 5 až 180°.');
   if (c.supplyW != null && !(c.supplyW > 0))
     throw new CommandError('Výkon zdroje musí být kladné číslo.');
   if (c.cableEntry !== undefined && v.placement.kind === 'assembly') {

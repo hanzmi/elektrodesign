@@ -56,6 +56,8 @@ export function ledStripPowerW(p: Project, itemOf: ItemOf, id: Id): number | nul
 export function devicePowerW(p: Project, itemOf: ItemOf, id: Id): number | null {
   const item = itemAt(p, itemOf, id);
   const role = item?.led?.role;
+  if (item?.category === 'luminaire' && role !== 'strip' && p.devices[id]?.light)
+    return p.devices[id]!.light!.watts;
   if (role === 'strip') return ledStripPowerW(p, itemOf, id) ?? item?.electrical?.powerW ?? null;
   if (
     (role === 'supply' || role === 'controller') &&

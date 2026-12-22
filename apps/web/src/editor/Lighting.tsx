@@ -1,0 +1,582 @@
+import { type Id, type Device } from '@ed/core';
+import { ledWattsPerM, ledColorWattsPerM } from '@ed/electrical';
+import {
+  type Vec2,
+  resolveDevice,
+  resolveFloorRooms,
+  pointInPolygon,
+  dirOf,
+  moveDevice,
+  placeDevice,
+  updateDevice,
+  distance,
+} from '@ed/geometry';
+import { LightbulbRegular } from '@fluentui/react-icons';
+import { useState, useRef, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { ids, useProjectStore } from '../store';
+import { useCatalog } from '../catalog';
+import { NumberField } from './fields';
+import { grid, photometry, visible } from '@ed/electrical';
+import './lighting.css';
+
+const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
+const palette = ['#142344', '#285a95', '#139bad', '#60c597', '#e7df75', '#ffac4e', '#ffebda'];
+const scale = [0, 50, 100, 200, 300, 500, 750];
+function color(lx: number) {
+  const i = scale.findIndex((n) => n > lx);
+  if (i < 1) return palette.at(-1)!;
+  const t = (lx - scale[i - 1]!) / (scale[i]! - scale[i - 1]!);
+  const channel = (k: number, j: number) => parseInt(palette[k]!.slice(j, j + 2), 16);
+  return (
+    'rgb(' +
+    [1, 3, 5].map((j) => Math.round(channel(i - 1, j) * (1 - t) + channel(i, j) * t)).join(',') +
+    ')'
+  );
+}
+export function Lighting({ disabled }: { disabled: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [open, set] = useState(false);
+  const floor = useProjectStore((s) => s.floorId);
+  return (
+    <>
+      <button
+        className="buildings-link"
+        disabled={disabled || !floor}
+        onClick={() => {
+          set(true);
+          ref.current?.showModal();
+        }}
+      >
+        <LightbulbRegular />
+        Osvětlení
+      </button>
+      {createPortal(
+        <dialog
+          className="lux"
+          ref={ref}
+          aria-label="Model osvětlení"
+          onClose={() => set(false)}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          {open && floor && <Rooms floor={floor} close={() => ref.current?.close()} />}
+        </dialog>,
+        document.body,
+      )}
+    </>
+  );
+}
+function Rooms({ floor, close }: { floor: Id; close: () => void }) {
+  const { project: p, selection } = useProjectStore();
+  const rooms = useMemo(
+    () => resolveFloorRooms(p, floor).rooms.filter((r) => r.polygon?.length),
+    [p, floor],
+  );
+  const [id, set] = useState(selection?.kind === 'room' ? selection.id : null);
+  const room = rooms.find((r) => r.id === id) ?? rooms[0];
+  return (
+    <>
+      <header>
+        <strong>Model osvětlení</strong>
+        {room && (
+          <select aria-label="Místnost" value={room.id} onChange={(e) => set(e.target.value as Id)}>
+            {rooms.map((r, i) => (
+              <option key={r.id} value={r.id}>
+                {p.rooms[r.id]!.number} {p.rooms[r.id]!.name || 'Místnost ' + (i + 1)} ·{' '}
+                {fmt(r.areaM2 ?? 0)} m²
+              </option>
+            ))}
+          </select>
+        )}
+        <button onClick={close}>Zavřít</button>
+      </header>
+      {room?.polygon ? (
+        <Scene key={room.id} id={room.id} poly={room.polygon} />
+      ) : (
+        <p>Na tomto podlaží nejdřív vytvoř místnost v půdorysu.</p>
+      )}
+    </>
+  );
+}
+function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
+  const { project: p, batch, dispatch, undo, canUndo } = useProjectStore();
+  const room = p.rooms[id]!;
+  const floorId = room.floorId;
+  const { byCode } = useCatalog();
+  const [plane, setPlane] = useState(Math.min(800, room.clearHeightMm - 1));
+  const [levels, setLevels] = useState<Record<string, number>>({});
+  const [selected, select] = useState<Id | null>(null);
+  const [tool, setTool] = useState<'lamp' | 'strip' | 'move' | 'end' | null>(null);
+  const [start, setStart] = useState<Vec2 | null>(null);
+  const [cursor, hover] = useState<Vec2 | null>(null);
+  const [error, warn] = useState('');
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const g = useMemo(() => grid(poly), [poly]);
+  const lights = useMemo(() => {
+    const itemOf = (code: string) => byCode.get(code) ?? null;
+    return Object.values(p.devices).flatMap((d) => {
+      const item = itemOf(d.catalogCode);
+      if (d.floorId !== floorId || item?.category !== 'luminaire') return [];
+      const res = resolveDevice(p, d);
+      if (!res) return [];
+      const a = res.pose,
+        dir = dirOf(a.rotationDeg);
+      if (
+        !pointInPolygon({ x: a.x + (a.wallId ? dir.x : 0), y: a.y + (a.wallId ? dir.y : 0) }, poly)
+      )
+        return [];
+      const strip = item.led?.role === 'strip';
+      const length = strip ? (d.led?.lengthM ?? 1) : 1;
+      const b = strip ? { x: a.x + dir.x * length * 1000, y: a.y + dir.y * length * 1000 } : a;
+      const watts = strip
+        ? (ledWattsPerM(p, itemOf, d.id) ?? 10)
+        : (d.light?.watts ?? item.electrical?.powerW ?? 10);
+      const light = {
+        watts,
+        lumens: d.light?.lumens ?? watts * 100,
+        beamDeg: d.light?.beamDeg ?? 120,
+      };
+      const z = res.heightMm ?? (d.mounting === 'floor' ? 0 : room.clearHeightMm);
+      const outside = strip && (!pointInPolygon(b, poly) || !visible(a, b, poly));
+      const e = { a, b, z, flux: light.lumens * length, beam: light.beamDeg };
+      const lux = photometry(e, plane, poly);
+      const valid = !outside && z > plane && z <= room.clearHeightMm;
+      return [
+        {
+          d,
+          a,
+          b,
+          strip,
+          length,
+          light,
+          z,
+          valid,
+          outside,
+          lux,
+          colors: strip && !!ledColorWattsPerM(p, itemOf, d.id) && !!d.led?.colorWattsPerM?.length,
+          values: valid ? g.points.map((pt) => (pt ? lux(pt) : 0)) : [],
+        },
+      ];
+    });
+  }, [byCode, floorId, g, p, plane, poly, room]);
+  const current = lights.find((l) => l.d.id === selected) ?? lights[0];
+  const level = (d: Device) => levels[d.id] ?? 100;
+  const values = useMemo(
+    () =>
+      g.points.map((pt, i) =>
+        pt
+          ? lights.reduce((sum, l) => sum + ((l.values[i] ?? 0) * (levels[l.d.id] ?? 100)) / 100, 0)
+          : null,
+      ),
+    [g, lights, levels],
+  );
+  const samples = values.filter((x): x is number => x !== null);
+  const avg = samples.reduce((a, b) => a + b, 0) / (samples.length || 1);
+  const watts = lights.reduce((sum, l) => sum + (l.light.watts * l.length * level(l.d)) / 100, 0);
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, g.cols, g.rows);
+    values.forEach((v, i) => {
+      if (v !== null) {
+        ctx.fillStyle = color(v);
+        ctx.fillRect(i % g.cols, Math.floor(i / g.cols), 1, 1);
+      }
+    });
+  }, [values, g]);
+  function mode(next: typeof tool) {
+    setTool(next);
+    setStart(null);
+    warn('');
+  }
+  function fits(a: Vec2, b: Vec2) {
+    return pointInPolygon(a, poly) && pointInPolygon(b, poly) && visible(a, b, poly);
+  }
+  function click(pt: Vec2) {
+    if (!tool || !pointInPolygon(pt, poly)) return;
+    if (tool === 'strip' && !start) {
+      setStart(pt);
+      return;
+    }
+    const a = start ?? pt;
+    if (tool === 'end' || tool === 'move') {
+      if (!current) return;
+      const { d, a: origin } = current;
+      if (d.locked || d.placement.kind !== 'free') return;
+      if (tool === 'end') {
+        if (!current.strip || !fits(origin, pt) || distance(origin, pt) < 50)
+          return warn('Zvol konec uvnitř místnosti, nejméně 5 cm od vývodu.');
+        batch(
+          [
+            moveDevice({
+              id: d.id,
+              placement: {
+                ...d.placement,
+                rotationDeg: (Math.atan2(pt.y - origin.y, pt.x - origin.x) * 180) / Math.PI,
+              },
+            }),
+            updateDevice({
+              id: d.id,
+              led: { wattsPerM: null, ...d.led, lengthM: distance(origin, pt) / 1000 },
+            }),
+          ],
+          'Změnit směr a délku LED pásku',
+        );
+        mode(null);
+        return;
+      }
+      const { b, a: prev } = current;
+      if (d.locked || d.placement.kind !== 'free') return;
+      if (!fits(pt, { x: pt.x + b.x - prev.x, y: pt.y + b.y - prev.y }))
+        return warn('Celý zdroj se musí vejít do místnosti.');
+      dispatch(moveDevice({ id: d.id, placement: { ...d.placement, ...pt } }));
+      mode(null);
+      return;
+    }
+    const strip = tool === 'strip',
+      length = distance(a, pt) / 1000;
+    if (strip && (!fits(a, pt) || length < 0.05))
+      return warn('Pásek musí být uvnitř místnosti a měřit alespoň 5 cm.');
+    const deviceId = ids.next();
+    const rotationDeg = strip ? (Math.atan2(pt.y - a.y, pt.x - a.x) * 180) / Math.PI : 0;
+    batch(
+      [
+        placeDevice({
+          id: deviceId,
+          floorId,
+          catalogCode: strip ? 'GEN-LED24-1' : 'GEN-SV-STROP',
+          placement: { kind: 'free', ...a, rotationDeg },
+          heightMm: null,
+          mounting: 'ceiling',
+        }),
+        updateDevice({
+          id: deviceId,
+          light: { watts: 10, lumens: 1000, beamDeg: 120 },
+          ...(strip ? { led: { lengthM: length, wattsPerM: 10 } } : {}),
+        }),
+      ],
+      'Vložit osvětlení',
+    );
+    select(deviceId);
+    mode(null);
+  }
+  function update(change: Partial<NonNullable<Device['light']>>, length?: number) {
+    if (!current || current.d.locked) return;
+    const { d, light, strip, a } = current;
+    if (length !== undefined) {
+      const dir = dirOf(a.rotationDeg);
+      if (
+        length <= 0 ||
+        !fits(a, { x: a.x + dir.x * length * 1000, y: a.y + dir.y * length * 1000 })
+      )
+        return warn('Pásek by přesáhl hranici místnosti.');
+    }
+    const next = { ...light, ...change };
+    if (next.watts <= 0 || next.lumens <= 0 || next.beamDeg < 5 || next.beamDeg > 180)
+      return warn('Zadej kladný příkon a tok, úhel 5 až 180°.');
+    warn('');
+    dispatch(
+      updateDevice({
+        id: d.id,
+        light: next,
+        ...(strip && (length !== undefined || change.watts !== undefined)
+          ? {
+              led: {
+                ...d.led,
+                wattsPerM: change.watts ?? d.led?.wattsPerM ?? null,
+                lengthM: length ?? d.led?.lengthM ?? null,
+              },
+            }
+          : {}),
+      }),
+    );
+  }
+  const xy = (e: React.MouseEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.round(g.x + ((e.clientX - r.left) * g.w) / r.width),
+      y: Math.round(g.y + ((e.clientY - r.top) * g.h) / r.height),
+    };
+  };
+  const size = Math.max(g.w, g.h) / 54;
+  const pointLux =
+    cursor && pointInPolygon(cursor, poly)
+      ? lights.reduce((s, l) => s + (l.valid ? (l.lux(cursor) * level(l.d)) / 100 : 0), 0)
+      : null;
+  return (
+    <div className="lux-body">
+      <section>
+        <div className="lux-tools">
+          <button
+            aria-pressed={tool === 'lamp'}
+            onClick={() => mode(tool === 'lamp' ? null : 'lamp')}
+          >
+            + Svítidlo
+          </button>
+          <button
+            aria-pressed={tool === 'strip'}
+            onClick={() => mode(tool === 'strip' ? null : 'strip')}
+          >
+            + LED pásek
+          </button>
+          {tool ? (
+            <button onClick={() => mode(null)}>Zrušit</button>
+          ) : (
+            <button disabled={!canUndo} onClick={() => undo()}>
+              Zpět
+            </button>
+          )}
+          <span>{pointLux === null ? '' : fmt(pointLux) + ' lx v bodě'}</span>
+        </div>
+        <p>
+          {tool === 'end'
+            ? 'Klikni na nový konec pásku. Vývod zůstane na místě.'
+            : tool === 'strip'
+              ? start
+                ? 'Klikni na konec pásku.'
+                : 'Klikni na začátek pásku 24 V.'
+              : tool
+                ? 'Klikni na nové umístění v půdorysu.'
+                : 'Vyber zdroj v mapě nebo přidej nový. Změny polohy a parametrů se ukládají do výkresu.'}
+        </p>
+        <div className="lux-stats">
+          {[
+            ['Průměr', fmt(avg) + ' lx'],
+            ['Minimum', fmt(samples.length ? Math.min(...samples) : 0) + ' lx'],
+            ['Maximum', fmt(samples.length ? Math.max(...samples) : 0) + ' lx'],
+            ['Příkon ≈', fmt(watts) + ' W'],
+          ].map(([label, v]) => (
+            <div key={label}>
+              {label}
+              <b>{v}</b>
+            </div>
+          ))}
+        </div>
+        <div className="lux-stage">
+          <div style={{ aspectRatio: g.w / g.h, width: 'min(100%, ' + (g.w / g.h) * 44 + 'vh)' }}>
+            <canvas ref={canvas} width={g.cols} height={g.rows} />
+            <svg
+              data-testid="lux-map"
+              style={{ cursor: tool ? 'crosshair' : 'default' }}
+              viewBox={[g.x, g.y, g.w, g.h].join(' ')}
+              preserveAspectRatio="none"
+              onMouseMove={(e) => hover(xy(e))}
+              onMouseLeave={() => hover(null)}
+              onClick={(e) => click(xy(e))}
+            >
+              <polygon
+                points={poly.map((v) => v.x + ',' + v.y).join(' ')}
+                fill="none"
+                stroke="#607990"
+                strokeWidth={size * 0.12}
+              />
+              {lights.map((l, i) => (
+                <g
+                  key={l.d.id}
+                  style={{ cursor: tool ? 'crosshair' : 'pointer' }}
+                  onClick={(e) => {
+                    if (!tool) {
+                      e.stopPropagation();
+                      select(l.d.id);
+                      warn('');
+                    }
+                  }}
+                >
+                  {l.strip && (
+                    <line
+                      x1={l.a.x}
+                      y1={l.a.y}
+                      x2={l.b.x}
+                      y2={l.b.y}
+                      stroke={level(l.d) === 0 ? '#8798aa' : '#fff'}
+                      strokeWidth={size * 0.58}
+                      strokeLinecap="round"
+                    />
+                  )}
+                  <circle
+                    cx={l.a.x}
+                    cy={l.a.y}
+                    r={size}
+                    fill={current === l ? '#0071ba' : '#153451'}
+                    stroke="white"
+                    strokeWidth={size * 0.19}
+                  />
+                  <text
+                    x={l.a.x}
+                    y={l.a.y}
+                    dominantBaseline="central"
+                    textAnchor="middle"
+                    fill="white"
+                    fontSize={size * 1.1}
+                  >
+                    {i + 1}
+                  </text>
+                </g>
+              ))}
+              {start && cursor && (
+                <line
+                  x1={start.x}
+                  y1={start.y}
+                  x2={cursor.x}
+                  y2={cursor.y}
+                  stroke="white"
+                  strokeWidth={size * 0.35}
+                  strokeDasharray={size}
+                />
+              )}
+            </svg>
+          </div>
+        </div>
+        <div
+          className="lux-scale"
+          style={{ background: 'linear-gradient(90deg,' + palette.join(',') + ')' }}
+        />
+        <div className="lux-ticks">
+          {scale.map((v) => (
+            <span key={v}>{v === 750 ? '750+ lx' : v}</span>
+          ))}
+        </div>
+        <p>
+          Orientační výpočet přímého světla směrem dolů, bez odrazů, nábytku a denního světla.
+          Výchozí odhad 100 lm/W a 120° uprav podle výrobce.
+        </p>
+      </section>
+      <aside>
+        <NumberField
+          label="Výška měření nad podlahou (mm)"
+          value={plane}
+          onCommit={(n) => {
+            if (n >= 0 && n < room.clearHeightMm) setPlane(n);
+          }}
+        />
+        <h3>Jas v náhledu</h3>
+        <div className="lux-tools">
+          {[0, 25, 50, 75, 100].map((n) => (
+            <button
+              key={n}
+              disabled={!lights.some((l) => l.strip)}
+              onClick={() =>
+                setLevels({
+                  ...levels,
+                  ...Object.fromEntries(lights.filter((l) => l.strip).map((l) => [l.d.id, n])),
+                })
+              }
+            >
+              {n}%
+            </button>
+          ))}
+        </div>
+        <small>Všechny LED pásky · beze změny dimenzování</small>
+        {lights.length === 0 && <p>V místnosti ještě nejsou svítidla.</p>}
+        {lights.map((l, i) => (
+          <div key={l.d.id} className={'lux-row ' + (l === current ? 'chosen' : '')}>
+            <button
+              onClick={() => {
+                select(l.d.id);
+                mode(null);
+              }}
+            >
+              {i + 1}. {l.d.label || (l.strip ? 'LED pásek' : 'Svítidlo')} ·{' '}
+              {fmt((l.light.watts * l.length * level(l.d)) / 100)} W
+            </button>
+            <label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={level(l.d)}
+                aria-label={'Jas ' + (i + 1)}
+                onChange={(e) => {
+                  select(l.d.id);
+                  mode(null);
+                  setLevels({ ...levels, [l.d.id]: Number(e.target.value) });
+                }}
+              />
+              {level(l.d)} %
+            </label>
+            {!l.valid && (
+              <small role="alert">
+                {l.outside ? 'Pásek přesahuje místnost.' : 'Zdroj mimo výšku výpočtu.'} Nezahrnuto
+                do luxů.
+              </small>
+            )}
+          </div>
+        ))}
+        {current && (
+          <div key={current.d.id}>
+            <h3>
+              {lights.indexOf(current) + 1}. {current.strip ? 'Pásek od vývodu' : 'Svítidlo'}{' '}
+              {current.d.locked ? '· zamčeno' : ''}
+            </h3>
+            {!current.d.locked && (
+              <>
+                {current.d.placement.kind === 'free' && (
+                  <button onClick={() => mode('move')}>Přemístit v mapě</button>
+                )}
+                {current.strip && current.d.placement.kind === 'free' && (
+                  <button
+                    onClick={() => {
+                      mode('end');
+                      setStart(current.a);
+                    }}
+                  >
+                    Změnit konec
+                  </button>
+                )}
+                {current.strip && !current.d.led?.lengthM && (
+                  <p>Bez zadané délky počítáme s 1 m.</p>
+                )}
+                <div className="lux-fields">
+                  {!current.colors && (
+                    <NumberField
+                      label={current.strip ? 'Příkon (W/m)' : 'Příkon (W)'}
+                      value={current.light.watts}
+                      onCommit={(watts) =>
+                        update({
+                          watts,
+                          lumens:
+                            Math.round(
+                              ((current.light.lumens * watts) / current.light.watts) * 100,
+                            ) / 100,
+                        })
+                      }
+                    />
+                  )}
+                  <NumberField
+                    label={current.strip ? 'Tok (lm/m)' : 'Tok (lm)'}
+                    value={current.light.lumens}
+                    onCommit={(lumens) => update({ lumens })}
+                  />
+                  <NumberField
+                    label="Úhel (°)"
+                    value={current.light.beamDeg}
+                    onCommit={(beamDeg) => update({ beamDeg })}
+                  />
+                  {current.d.placement.kind !== 'assembly' && (
+                    <NumberField
+                      label="Výška (mm)"
+                      value={current.z}
+                      onCommit={(heightMm) => {
+                        if (heightMm > 0 && heightMm <= room.clearHeightMm)
+                          dispatch(updateDevice({ id: current.d.id, heightMm }));
+                      }}
+                    />
+                  )}
+                  {current.strip && (
+                    <NumberField
+                      label="Délka (m)"
+                      value={Number(current.length.toFixed(3))}
+                      onCommit={(n) => update({}, n)}
+                    />
+                  )}
+                </div>
+                <p>Změna příkonu úměrně změní tok. Jas se po zavření náhledu vrátí na 100 %.</p>
+              </>
+            )}
+          </div>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </aside>
+    </div>
+  );
+}
