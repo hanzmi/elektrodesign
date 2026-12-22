@@ -2,6 +2,7 @@ import type { Id, Opening, Project, ProtectionZone } from '@ed/core';
 import { type WallAxis, floorWalls } from './plan';
 import { bbox, pointInPolygon } from './polygon';
 import { applies, hitsZone } from './protection';
+import { type Pose, dirOf } from './devices';
 import { detectRooms } from './rooms';
 import { projectOnSegment } from './segment';
 import { type Vec2, add, cross, distance, dot, normalize, perpLeft, scale, sub } from './vec2';
@@ -110,6 +111,24 @@ export function floorPassages(p: Project, floorId: Id): Map<Id, Opening[]> {
   }
   for (const list of out.values()) list.sort((a, b) => a.offsetMm - b.offsetMm);
   return out;
+}
+
+const interiors = new WeakMap<Project, Map<Id, (p: Vec2) => boolean>>();
+
+/** Vnější vývod se připojí na protějším líci. Bez jednoznačné vnitřní strany polohu neměníme. */
+export function interiorFeed(p: Project, pose: Pose): Pose {
+  const wall = pose.wallId && p.walls[pose.wallId];
+  if (!wall) return pose;
+  let floors = interiors.get(p);
+  if (!floors) interiors.set(p, (floors = new Map()));
+  let inside = floors.get(wall.floorId);
+  if (!inside) {
+    inside = interiorOf(floorWalls(p, wall.floorId));
+    floors.set(wall.floorId, inside);
+  }
+  if (inside(pose)) return pose;
+  const other = sub(pose, scale(dirOf(pose.rotationDeg), wall.thicknessMm));
+  return inside(other) ? { ...pose, ...other, rotationDeg: pose.rotationDeg + 180 } : pose;
 }
 
 /** Test, zda bod leží uvnitř stavby; bez uzavřené místnosti platí všude. */

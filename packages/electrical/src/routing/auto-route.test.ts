@@ -23,6 +23,7 @@ import {
   applyRouteNet,
   distance,
   floorWallCrossings,
+  moveDevice,
   moveRouteNode,
   placeDevice,
   saveProtection,
@@ -1276,7 +1277,7 @@ describe('velikost úlohy', () => {
 });
 
 it.each(['floorConduit', 'ceilingConduit'] as const)(
-  'automatický návrh připojí žaluzii pod překladem přes %s',
+  'žaluzie pod překladem přes %s má na fasádě navíc jen kolmý prostup',
   (entry) => {
     const s = room();
     s.breaker('F1');
@@ -1300,15 +1301,37 @@ it.each(['floorConduit', 'ceilingConduit'] as const)(
         to: { kind: 'panelDevice', panelDeviceId: s.id('F1'), channel: 1 },
       }),
     );
+    const reference = cable(s.propose().preview, id);
+    const placement = s.p.devices[id]!.placement;
+    expect(reference.status).toBe('route');
+    if (placement.kind !== 'opening') throw Error('Chybí vazba žaluzie na otvor');
+    s.run(moveDevice({ id, placement: { ...placement, side: 'left' } }));
     const plan = s.propose();
     for (const p of [plan.preview, s.apply(plan)]) {
       const c = cable(p, id);
       expect(c.status).toBe('route');
-      expect(c.lengthMm).toBeGreaterThan(4000);
+      expect(c.points[0]).toMatchObject({ x: 5000, y: -50 });
+      expect(c.points[1]).toMatchObject({ x: 5000, y: 50, zMm: c.points[0]!.zMm });
+      expect(c.lengthMm).toBeCloseTo(reference.lengthMm! + 100);
+      expect(c.points.slice(1).every((pt) => pt.y >= 49.99)).toBe(true);
       expect(circuitRoutes(p, opts).circuits.some((c) => c.missing)).toBe(false);
     }
+    s.run(updateDevice({ id, heightMm: 2550 }));
+    expect(cable(s.p, id).findings).toContain('lintelConflict');
   },
 );
+it('venkovní zásuvka na boční stěně má svislou drážku uvnitř i bez prostupů mezi místnostmi', () => {
+  const s = room();
+  s.breaker('F1');
+  s.socket('A', [8050, 1500], 'F1');
+  s.set({ allowWalls: false });
+  const c = cable(s.apply(s.propose()), s.id('A'));
+  expect(c.status).toBe('route');
+  expect(c.points[0]).toMatchObject({ x: 8050, y: 1500, zMm: 300 });
+  expect(c.points[1]).toMatchObject({ x: 7950, y: 1500, zMm: 300 });
+  expect(c.points[2]).toMatchObject({ x: 7950, y: 1500 });
+  expect(c.points[2]!.zMm).toBeLessThan(300);
+});
 it.each(['floorConduit', 'ceilingConduit'] as const)(
   'automatický návrh připojí žaluzii na líci překladu přes %s',
   (entry) => {

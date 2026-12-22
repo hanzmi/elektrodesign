@@ -11,6 +11,7 @@ import {
   floorWalls,
   frameFeed,
   projectOnSegment,
+  interiorFeed,
   resolveDevice,
   segmentIntersection,
 } from '@ed/geometry';
@@ -362,12 +363,19 @@ export function routingHeight(
   };
 }
 
-function endOf(p: Project, g: Graph, deviceId: Id, opts: RoutingOptions): End | null {
+function endOf(
+  p: Project,
+  g: Graph,
+  deviceId: Id,
+  opts: RoutingOptions,
+  interior = false,
+): End | null {
   const d = p.devices[deviceId];
   const floor = d ? p.floors[d.floorId] : undefined;
   if (!d || !floor) return null;
   const res = resolveDevice(p, d);
   if (!res) return null;
+  const pose = interior ? interiorFeed(p, res.pose) : res.pose;
   const { heightMm: z, heightUnknown } = routingHeight(p, d, res.heightMm, opts);
   let zoneOk = true;
   const wallId = res.pose.wallId;
@@ -385,8 +393,8 @@ function endOf(p: Project, g: Graph, deviceId: Id, opts: RoutingOptions): End | 
     entry: d.cableEntry ?? null,
     ceiling: d.mounting === 'ceiling',
     floorId: d.floorId,
-    x: res.pose.x,
-    y: res.pose.y,
+    x: pose.x,
+    y: pose.y,
     z,
     absZ: floor.elevationMm + z,
     zoneOk,
@@ -708,23 +716,16 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
   const first = frameFeed(p, spec.deviceId).id,
     last = frameFeed(p, spec.toDeviceId).id;
   const internal = first === last && cable.points.length === 2 && cable.status === 'route';
-  if (!internal && cable.status !== 'frozen' && cable.lengthMm !== null) {
-    for (const [id, feed, atStart] of [
-      [spec.deviceId, first, true],
-      [spec.toDeviceId, last, false],
-    ] as const) {
-      if (id === feed) continue;
-      const end = endOf(p, g, id, opts),
-        anchor = cable.points.at(atStart ? 0 : -1);
-      if (!end || !anchor) continue;
-      const point = { floorId: end.floorId, x: end.x, y: end.y, zMm: end.z };
-      const extra = Math.hypot(end.x - anchor.x, end.y - anchor.y, end.z - anchor.zMm);
-      cable.points = atStart ? [point, ...cable.points] : [...cable.points, point];
-      if (cable.status === 'free') cable.pathMm += extra;
-      else cable.stubMm += extra;
-      cable.lengthMm += extra;
-    }
-  }
+  const blocked = (): RoutedCable => ({
+    ...cable,
+    status: 'noRoute',
+    points: [],
+    edgeIds: [],
+    pathMm: 0,
+    stubMm: 0,
+    lengthMm: null,
+    findings: [...cable.findings, 'lintelConflict', 'noRoute'],
+  });
   if (cable.status !== 'noRoute' && cable.lengthMm !== null) {
     const windowEnds = [first, last].map((id) => {
       const dev = p.devices[id];
@@ -733,18 +734,7 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
       return category === 'blind' || category === 'windowContact';
     });
     const checked = avoidLintels(p, cable.points, cable.status !== 'frozen', windowEnds);
-    if (!checked) {
-      return {
-        ...cable,
-        status: 'noRoute',
-        points: [],
-        edgeIds: [],
-        pathMm: 0,
-        stubMm: 0,
-        lengthMm: null,
-        findings: [...cable.findings, 'lintelConflict', 'noRoute'],
-      };
-    }
+    if (!checked) return blocked();
     if (checked.surfaceFeed) cable.findings.push('surfaceFeed');
     if (checked.extra || checked.surfaceFeed) {
       cable.points = checked.points;
@@ -752,6 +742,28 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
       if (cable.status === 'free') cable.pathMm += checked.extra;
       else cable.stubMm += checked.extra;
       cable.lengthMm += checked.extra;
+    }
+  }
+  if (!internal && cable.status !== 'frozen' && cable.lengthMm !== null) {
+    for (const [id, feed, atStart] of [
+      [spec.deviceId, first, true],
+      [spec.toDeviceId, last, false],
+    ] as const) {
+      const pose = resolveDevice(p, p.devices[feed]!)?.pose;
+      const exterior = pose && interiorFeed(p, pose) !== pose;
+      // Z vnitřního líce kolmo k hlavnímu vývodu, teprve tam propojka rámečku.
+      for (const device of [...(exterior ? [feed] : []), ...(id !== feed ? [id] : [])]) {
+        const end = endOf(p, g, device, opts),
+          anchor = cable.points.at(atStart ? 0 : -1);
+        if (!end || !anchor) continue;
+        const point = { floorId: end.floorId, x: end.x, y: end.y, zMm: end.z };
+        if (!avoidLintels(p, [point, anchor], false)) return blocked();
+        const extra = Math.hypot(end.x - anchor.x, end.y - anchor.y, end.z - anchor.zMm);
+        cable.points = atStart ? [point, ...cable.points] : [...cable.points, point];
+        if (cable.status === 'free') cable.pathMm += extra;
+        else cable.stubMm += extra;
+        cable.lengthMm += extra;
+      }
     }
   }
   if (!internal && cable.status !== 'noRoute')
@@ -883,8 +895,8 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     spec.deviceId !== spec.toDeviceId &&
     !entity?.bends.length &&
     !entity?.viaRoutes.length;
-  const from = endOf(p, g, local ? spec.deviceId : start.id, opts);
-  const to = endOf(p, g, local ? spec.toDeviceId : finish.id, opts);
+  const from = endOf(p, g, local ? spec.deviceId : start.id, opts, !local);
+  const to = endOf(p, g, local ? spec.toDeviceId : finish.id, opts, !local);
   if (!from || !to) {
     findings.push('noRoute');
     return {
