@@ -6,6 +6,7 @@ import {
   resolveFloorRooms,
   pointInPolygon,
   dirOf,
+  segmentIntersection,
   moveDevice,
   removeDevice,
   placeDevice,
@@ -317,16 +318,32 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
     select(deviceId);
     mode(null);
   }
+  // Nejbližší průsečík ve směru pásku. Zaokrouhlujeme dolů na celý mm uvnitř místnosti.
+  const limit = useMemo(() => {
+    if (!current?.strip) return null;
+    const { a } = current,
+      dir = dirOf(a.rotationDeg),
+      span = Math.hypot(g.w, g.h) + 1;
+    const end = { x: a.x + span * dir.x, y: a.y + span * dir.y };
+    let mm = span;
+    poly.forEach((v, i) => {
+      const hit = segmentIntersection(a, end, v, poly[(i + 1) % poly.length]!);
+      if (hit && hit.t > 1e-8) mm = Math.min(mm, hit.t * span);
+    });
+    return Math.max(0, Math.floor(mm - 1e-6) / 1000).toLocaleString('cs-CZ', {
+      maximumFractionDigits: 3,
+    });
+  }, [current, g, poly]);
   function update(change: Partial<NonNullable<Device['light']>>, length?: number) {
     if (!current || current.d.locked) return;
     const { d, light, strip, a } = current;
     if (length !== undefined) {
       const dir = dirOf(a.rotationDeg);
-      if (
-        length <= 0 ||
-        !fits(a, { x: a.x + dir.x * length * 1000, y: a.y + dir.y * length * 1000 })
-      )
-        return warn('Pásek by přesáhl hranici místnosti.');
+      if (length <= 0) return warn('Délka musí být větší než nula.');
+      if (!fits(a, { x: a.x + dir.x * length * 1000, y: a.y + dir.y * length * 1000 }))
+        return warn(
+          `Pásek by přesáhl hranici místnosti. V tomto směru se vejde ${limit} m. Posuň vývod nebo změň směr.`,
+        );
     }
     const next = { ...light, ...change };
     if (next.watts <= 0 || next.lumens <= 0 || next.beamDeg < 5 || next.beamDeg > 180)
@@ -614,12 +631,29 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                       onCommit={(w) => power(w / current.length)}
                     />
                   )}
+                  {current.strip && (
+                    <NumberField
+                      label="Délka (m)"
+                      value={Number(current.length.toFixed(3))}
+                      onCommit={(n) => update({}, n)}
+                    />
+                  )}
                   {current.strip && current.d.placement.kind === 'free' && (
                     <NumberField
                       label="Směr (°)"
                       value={Number(current.a.rotationDeg.toFixed(2))}
                       onCommit={(v) => position(current.a.x, current.a.y, v)}
                     />
+                  )}
+                  {error ? (
+                    <p role="alert" className="lux-hint">
+                      {error}
+                    </p>
+                  ) : (
+                    <p className="lux-hint">
+                      {limit !== null ? 'Do stěny ' + limit + ' m. ' : ''}Potvrď Enterem nebo
+                      kliknutím mimo pole.
+                    </p>
                   )}
                   <NumberField
                     label={current.strip ? 'Tok (lm/m)' : 'Tok (lm)'}
@@ -639,13 +673,6 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                         if (heightMm > 0 && heightMm <= room.clearHeightMm)
                           dispatch(updateDevice({ id: current.d.id, heightMm }));
                       }}
-                    />
-                  )}
-                  {current.strip && (
-                    <NumberField
-                      label="Délka (m)"
-                      value={Number(current.length.toFixed(3))}
-                      onCommit={(n) => update({}, n)}
                     />
                   )}
                   {current.d.placement.kind === 'free' && (
@@ -706,7 +733,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             )}
           </div>
         )}
-        {error && <p role="alert">{error}</p>}
+        {error && (!current || current.d.locked) && <p role="alert">{error}</p>}
         <h3>Jas v náhledu</h3>
         <div className="lux-tools">
           {[0, 25, 50, 75, 100].map((n) => (

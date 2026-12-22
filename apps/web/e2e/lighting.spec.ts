@@ -97,3 +97,37 @@ test('dva oddělené pásky – společný jas, délka, směr, tažení a Delete
   await page.getByText('Rozdělit světlo').click();
   await expect(page.locator('.lux-row')).toHaveCount(2);
 });
+test('editace parametrů kliknutím, numerickou klávesnicí a čárkou', async ({ page }) => {
+  const { map } = await setup(page);
+  await page.getByText('+ LED pásek', { exact: true }).click();
+  await map.click({ position: { x: 80, y: 20 } });
+  await map.click({ position: { x: 80, y: 250 } });
+  const input = (name: string) => page.getByLabel(name, { exact: true });
+  const length = input('Délka (m)'),
+    power = input('Příkon (W/m)'),
+    total = input('Celkem (W)');
+  expect(await page.locator('.lux aside').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  const left = (await power.boundingBox())!,
+    right = (await total.boundingBox())!;
+  expect(left.x + left.width).toBeLessThan(right.x);
+  await length.click();
+  await page.keyboard.type('2,5');
+  await page.keyboard.press('Enter');
+  await expect(length).toHaveValue('2.5', { timeout: 1500 });
+  await power.click();
+  for (const k of ['Numpad1', 'Numpad4', 'NumpadDecimal', 'Numpad4', 'NumpadEnter'])
+    await page.keyboard.press(k);
+  await expect(total).toHaveValue('36', { timeout: 1500 });
+  await total.click();
+  await page.keyboard.type('30');
+  await page.keyboard.press('Tab');
+  await expect(power).toHaveValue('12', { timeout: 1500 });
+  await length.click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('50');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('místnosti');
+  await expect(length).toHaveValue('2.5');
+});

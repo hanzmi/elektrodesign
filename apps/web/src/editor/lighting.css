@@ -206,3 +206,46 @@ dialog.lux {
 .lux-stage svg:focus-visible {
   outline: 2px solid #0272ae;
 }
+/* Dialog je v portálu mimo .app a mimo proměnné motivu Fluent. */
+dialog.lux .field {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 3px;
+}
+dialog.lux .field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #274b69;
+}
+dialog.lux .field .fui-Input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #9db4c7;
+  border-radius: 6px;
+  padding: 0;
+}
+dialog.lux .field .fui-Input:focus-within {
+  border-color: #0870bc;
+  box-shadow: 0 0 0 2px #cce7ff;
+}
+dialog.lux .field .fui-Input input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  height: 34px;
+  font: 14px system-ui;
+  color: #112f48;
+  caret-color: #036fc1;
+}
+dialog.lux .lux-hint {
+  grid-column: 1/-1;
+  margin: 0;
+}
+dialog.lux .lux-hint[role='alert'] {
+  padding: 6px;
+  background: #fff0dd;
+  border-radius: 4px;
+}
