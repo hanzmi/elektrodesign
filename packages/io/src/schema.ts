@@ -973,16 +973,20 @@ export const projectSchema = z
       ref(m.lineId in p.busLines, path, 'Účastník odkazuje na neexistující linii.');
       const refKey =
         m.member.kind === 'device' ? `d:${m.member.deviceId}` : `p:${m.member.panelDeviceId}`;
-      ref(
-        m.member.kind === 'device'
-          ? m.member.deviceId in p.devices
-          : KNX_BUS_KINDS.some(
-              (k) =>
-                k === p.panelDevices[(m.member as { panelDeviceId: string }).panelDeviceId]?.kind,
-            ),
-        path,
-        'Účastník sběrnice neexistuje.',
-      );
+      if (m.member.kind === 'device') {
+        const id = m.member.deviceId;
+        ref(id in p.devices, path, `Prvek KNX ${id} ve výkresu neexistuje.`);
+      } else {
+        const id = m.member.panelDeviceId;
+        const pd = p.panelDevices[id];
+        ref(
+          !!pd && KNX_BUS_KINDS.includes(pd.kind),
+          path,
+          pd
+            ? `Přístroj ${pd.label} (${id}) nemůže být účastníkem KNX.`
+            : `Přístroj KNX ${id} v rozvaděči neexistuje.`,
+        );
+      }
       ref(!members.has(refKey), path, 'Účastník je na sběrnici dvakrát.');
       members.add(refKey);
       const addr = `${m.lineId}#${m.index}`;

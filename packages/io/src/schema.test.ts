@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import {
   type Id,
   type Project,
+  KNX_BUS_KINDS,
   SCHEMA_VERSION,
   addFloor,
   createProject,
@@ -665,6 +666,25 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
     };
   }
 
+  it.each(KNX_BUS_KINDS)('zachová účastníka KNX %s i s fyzickou adresou', (kind) => {
+    const p = withBus();
+    const id = '01KBM8Z00G0000000000000008' as Id;
+    const template = Object.values(p.panelDevices).find((d) => d.kind === 'knxActuator')!;
+    const member = Object.values(p.busMembers).find((m) => m.member.kind === 'panelDevice')!;
+    const project: Project = {
+      ...p,
+      panelDevices: {
+        ...p.panelDevices,
+        [id]: { ...template, id, label: 'KNX2', kind, channelType: null, channels: null },
+      },
+      busMembers: {
+        ...p.busMembers,
+        [member.id]: { ...member, member: { kind: 'panelDevice', panelDeviceId: id } },
+      },
+    };
+    expect(loadEdc(saveEdc(project, { savedAt })).project).toEqual(project);
+  });
+
   it('projekt s obvodem, KNX linií a skupinovou adresou projde round-tripem (schéma 8)', () => {
     const p = withBus();
     expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
@@ -678,6 +698,23 @@ describe('prvky a rámečky (schéma 6, M2)', () => {
         return { ...p, circuits: { [c.id]: { ...c, channel: 2 } } };
       },
     ],
+    ...(['breaker', 'missing'] as const).map((kind): [string, (p: Project) => Project] => [
+      'neplatný účastník KNX – ' + kind,
+      (p) => {
+        const m = Object.values(p.busMembers).find((v) => v.member.kind === 'panelDevice')!;
+        const panelDeviceId =
+          kind === 'breaker'
+            ? Object.values(p.panelDevices).find((d) => d.kind === 'breaker')!.id
+            : ('01KBM8Z00G0000000000000009' as Id);
+        return {
+          ...p,
+          busMembers: {
+            ...p.busMembers,
+            [m.id]: { ...m, member: { kind: 'panelDevice', panelDeviceId } },
+          },
+        };
+      },
+    ]),
     ['účastník v neexistující linii', (p: Project) => ({ ...p, busLines: {} })],
     [
       'dva účastníci se stejnou fyzickou adresou',

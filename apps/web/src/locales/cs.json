@@ -2451,7 +2451,7 @@
     "connected": "Nově připojené prvky: {{count}}.",
     "addedDevices": "Do rozvaděče přibude: {{list}}.",
     "corridors": "Koridory: {{count}}, celkem {{length}} m",
-    "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Mezi místnostmi vede dveřmi nebo kolmo skrz stěnu, podle toho, co je kratší, ven ze stavby nikdy; sestup pod nadpraží délka kabelu nezahrnuje. Prvky KNX propojí podle pořadí na linii. Pořadí upravíte v záložce KNX.",
+    "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Mezi místnostmi vede dveřmi nebo kolmo skrz stěnu, podle toho, co je kratší. K prvkům na fasádě vede drážka po vnitřním líci a prostup kolmo skrz stěnu. Prostup nesmí zasáhnout překlad. Prvky KNX propojí podle pořadí na linii. Pořadí upravíte v záložce KNX.",
     "takeDrawn": "Vést koridory i ručně nakreslené ({{count}})",
     "takeDrawnHint": "Jejich ruční tvar se zahodí. Vrátíš ho tlačítkem Zpět."
   }

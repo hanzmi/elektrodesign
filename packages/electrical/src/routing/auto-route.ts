@@ -32,6 +32,7 @@ import {
   hitsZone,
   normalize,
   projectOnSegment,
+  interiorFeed,
   resolveDevice,
   segmentIntersection,
   sub,
@@ -419,8 +420,9 @@ function buildNet(
     const terminals: CorridorTerminal[] = [];
     const here = [...devices].filter((id) => p.devices[id]!.floorId === floorId).sort();
     for (const id of here) {
-      const pose = resolveDevice(p, p.devices[id]!)?.pose;
-      if (!pose) continue;
+      const physical = resolveDevice(p, p.devices[id]!)?.pose;
+      if (!physical) continue;
+      const pose = interiorFeed(p, physical);
       terminals.push({
         key: id,
         at: { x: pose.x, y: pose.y },
