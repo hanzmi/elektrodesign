@@ -38,3 +38,4 @@ export * from './manual-bus';
 export * from './knx-elements';
 export * from './knx-plan';
 export * from './knx-templates';
+export * from './knx-findings';

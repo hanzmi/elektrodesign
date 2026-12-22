@@ -1541,7 +1541,19 @@
     "dcFuseOver": "Pojistka {{fuseA}} A nechrání LED aktor {{label}}, který snese nejvýš {{maxA}} A.",
     "dcFuseTerminal": "Pojistka {{fuseA}} A v přívodu {{label}}: svorka PYK 4 SLD snese jen {{terminalA}} A. Zvolte pojistkovou svorku pro vyšší proud.",
     "dcFuseUnder": "Pojistka {{fuseA}} A v přívodu {{label}} je menší než proud připojených pásků ({{a}} A).",
-    "labelWithoutDevice": "Popisek {{label}} z výkresu: rozvaděč {{panel}} nemá přístroj {{device}}."
+    "labelWithoutDevice": "Popisek {{label}} z výkresu: rozvaděč {{panel}} nemá přístroj {{device}}.",
+    "gaMissingStatus": "Skupinová adresa {{address}} ({{name}}) nemá k povelu stavovou adresu: {{role}}.",
+    "gaMissingDpt": "Skupinová adresa {{address}} ({{name}}) nemá datový typ, roli odpovídá {{expected}}.",
+    "gaDptMismatch": "Skupinová adresa {{address}} ({{name}}) má datový typ {{dpt}}, roli odpovídá {{expected}}.",
+    "gaInvalid": "Skupinová adresa {{address}} ({{name}}) je mimo rozsah 0–31/0–7/0–255 nebo vyhrazená 0/0/0.",
+    "gaDuplicate": "Skupinová adresa {{address}} je dvakrát: {{other}} a {{name}}.",
+    "gaUnlinked": "Funkci s adresou {{address}} ({{name}}) neovládá žádná klávesa ani čidlo.",
+    "linkNoTarget": "{{label}}, klávesa {{key}}: ovládaný cíl {{target}} neexistuje nebo na něm nic není.",
+    "cctSplitKeys": "{{strip}} ({{label}}) má teplou a studenou bílou na samostatných klávesách ({{keys}}).",
+    "paInvalid": "{{label}}: fyzická adresa {{address}} je mimo rozsah 0–15.0–15.0–255.",
+    "paDuplicate": "{{label}}: fyzickou adresu {{address}} už má jiný přístroj.",
+    "busSegmentFull": "Linie {{label}}: {{count}} zařízení zabírá {{units}} z {{max}} jednotek segmentu. TP1-64 se počítá za 4, stejně jako zařízení s neuvedeným typem.",
+    "busLineFull": "Linie {{label}} má {{count}} zařízení, nejvýš jich může být {{max}}."
   },
   "sld": {
     "supply": "Přívod"

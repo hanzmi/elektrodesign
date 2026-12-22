@@ -253,6 +253,56 @@ describe('skupinové adresy podle rolí', () => {
   });
 });
 
+describe('fyzické adresy', () => {
+  const propose = (s: KnxHouse) => plan(s, { groupAddresses: 'none', busAddresses: true });
+
+  it('doplní prvky, aktory, vstupy i bránu na jejich linii; stávající nechá', () => {
+    const s = buildKnxHouse();
+    const before = structuredClone(s.p.busMembers);
+    const items = propose(s).items;
+    const used = Object.keys(before).length;
+    expect(items.map((i) => 'address' in i && i.address)).toEqual(
+      Array.from({ length: 8 }, (_, i) => `1.1.${used + 1 + i}`),
+    );
+    for (const c of knxPlanCommands({ items, setup: [] })) s.run(c);
+    expect(s.p.busMembers).toMatchObject(before);
+    const members = Object.values(s.p.busMembers).map((m) =>
+      m.member.kind === 'device' ? m.member.deviceId : m.member.panelDeviceId,
+    );
+    expect(new Set(members)).toEqual(
+      new Set([
+        ...Object.entries(s.devices).flatMap(([, id]) =>
+          s.p.devices[id]!.catalogCode.startsWith('GEN-KNX') ? [id] : [],
+        ),
+        ...Object.values(s.panel),
+      ]),
+    );
+    expect(propose(s).items).toEqual([]);
+  });
+
+  it('projektu bez linie ji založí a bez ní přístroje nepřidá', () => {
+    const s = buildKnxHouse();
+    s.p = { ...s.p, busLines: {}, busMembers: {} };
+    const r = propose(s);
+    expect(r.items[0]).toMatchObject({ kind: 'busLine', address: '1.1' });
+    expect(knxPlanCommands(r, new Set([r.items[0]!.key]))).toEqual([]);
+    for (const c of knxPlanCommands(r)) s.run(c);
+    expect(Object.values(s.p.busLines)).toHaveLength(1);
+  });
+
+  it('plná linie skončí chybou', () => {
+    const s = buildKnxHouse();
+    const busMembers: Project['busMembers'] = {};
+    for (let index = 1; index <= 255; index++) {
+      const id = s.ids.next();
+      const member = { kind: 'device' as const, deviceId: s.ids.next() };
+      busMembers[id] = { id, origin: 'manual', locked: false, member, lineId: s.lineId, index };
+    }
+    s.p = { ...s.p, busMembers };
+    expect(() => propose(s)).toThrow(/Linie 1\.1 je plná/);
+  });
+});
+
 describe('uložení projektu', () => {
   it('fyzická adresa binárního vstupu a brány projde kontrolou souboru', () => {
     const s = buildKnxHouse();
