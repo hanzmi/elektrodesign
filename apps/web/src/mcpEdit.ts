@@ -41,7 +41,7 @@ const tables = {
 } as const;
 const opSchema = z.strictObject({
   action: z.enum(['create', 'update', 'move', 'copy', 'delete']),
-  entity: z.enum([...Object.keys(tables), 'reserves']),
+  entity: z.enum([...Object.keys(tables), 'reserves', 'command']),
   id: z.string().optional(),
   tempId: z
     .string()
@@ -63,6 +63,8 @@ const deviceFields = S.deviceSchema
     frameDepthMm: true,
     cableEntry: true,
     led: true,
+    light: true,
+    lightGroupId: true,
     supplyW: true,
   })
   .partial();
@@ -176,6 +178,13 @@ function commands(
     move = action === 'move',
     del = action === 'delete';
   const id = o.id as Id;
+  if (entity === 'command') {
+    if (action !== 'update' || o.id) throw Error('Příkaz vyžaduje update bez id.');
+    const { type, payload } = z
+      .strictObject({ type: z.string(), payload: z.unknown() })
+      .parse(data);
+    return [C.editorCommand(type, payload)];
+  }
   const table = tables[entity as keyof typeof tables];
   const old = table && p[table][id];
   if (entity === 'reserves') {
@@ -671,6 +680,32 @@ const collections = [
   'rackDevices',
   'portLinks',
 ] as const;
+// A new project field must be classified for the MCP diff, including new entity tables.
+const projectFields = {
+  id: false,
+  schemaVersion: false,
+  diary: false,
+  invoices: false,
+  materialPricesCzk: true,
+  name: true,
+  rulesProfile: true,
+  network: true,
+  voltageV: true,
+  mainBreakerA: true,
+  floorOrder: true,
+  installMode: true,
+  rulesOverrides: true,
+  groupAddressScheme: true,
+  knxScheme: true,
+  lowVoltage: true,
+  cableReserves: false,
+  autoRoute: true,
+  ledMaxDropPct: true,
+  routingWeights: true,
+  catalogItems: false,
+  placementDefaults: true,
+  importProfiles: false,
+} satisfies Record<Exclude<keyof Project, (typeof collections)[number]>, boolean>;
 function changes(before: Project, after: Project) {
   const diff: { entity: string; id: string; before: unknown; after: unknown }[] = [];
   for (const entity of collections) {
@@ -684,6 +719,15 @@ function changes(before: Project, after: Project) {
         entity === 'floors' && v ? { ...v, underlay: undefined } : (v ?? null);
       diff.push({ entity, id, before: clean(a[id]), after: clean(b[id]) });
     }
+  }
+  for (const field of Object.keys(projectFields) as (keyof typeof projectFields)[]) {
+    if (projectFields[field] && before[field] !== after[field])
+      diff.push({
+        entity: 'project.' + field,
+        id: before.id,
+        before: before[field] ?? null,
+        after: after[field] ?? null,
+      });
   }
   if (before.cableReserves !== after.cableReserves)
     diff.push({

@@ -67,6 +67,9 @@ function geometry(p: Project, floorId?: Id) {
       label: d.label,
       catalogCode: d.catalogCode,
       placement: d.placement,
+      light: d.light,
+      led: d.led,
+      lightGroupId: d.lightGroupId,
       ...resolveDevice(p, d),
     }));
   return {

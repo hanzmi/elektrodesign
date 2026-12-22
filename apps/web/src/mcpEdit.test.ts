@@ -1,3 +1,4 @@
+import { runFeature } from './mcpHandlers';
 import { describe, it, expect } from 'vitest';
 import { History, createProject, createSeededIdGenerator, type Id } from '@ed/core';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
@@ -199,4 +200,62 @@ it('garáž bez prohlížeče – okno, přívod, obvod, KNX a návrat jedním k
     change.proposalId,
   );
   expect(history.undo()).toEqual(base.after);
+});
+
+it('nabízí registrované příkazy přes návrh a odmítá obcházení oprávnění', () => {
+  const { run, initial } = setup();
+  const cmd = (type: string, payload: unknown) => ({
+    action: 'update',
+    entity: 'command',
+    data: { type, payload },
+  });
+  expect(runFeature('list_editor_commands', initial, opts.itemOf, {})).toContainEqual(
+    expect.objectContaining({ type: 'project.rename' }),
+  );
+  expect(run([cmd('project.rename', { name: 'Chata' })]).after.name).toBe('Chata');
+  expect(() => run([cmd('project.rename', { name: 'X', locked: false })])).toThrow();
+  expect(() => run([cmd('device.setFlags', { locked: false })])).toThrow(/Nepovolený/);
+});
+it('počítá CCT bez DOM, sdílí jas a respektuje schválení skupiny', () => {
+  const { run, history } = setup();
+  const strip = (y: number) => ({
+    floorId: '$f',
+    placement: { kind: 'free', x: 500, y, rotationDeg: 0 },
+    catalogCode: 'GEN-LED24-CCT',
+    led: { wattsPerM: 10, lengthM: 2, colorWattsPerM: [4, 6] },
+    light: { watts: 10, lumens: 1000, beamDeg: 120, warmShare: 0.4 },
+  });
+  const { ids, after } = run([
+    floor,
+    create('room', '$r', {
+      floorId: '$f',
+      boundary: {
+        kind: 'manual',
+        polygon: [
+          { x: 0, y: 0 },
+          { x: 4000, y: 0 },
+          { x: 4000, y: 3000 },
+          { x: 0, y: 3000 },
+        ],
+      },
+    }),
+    create('device', '$a', strip(1000)),
+    create('device', '$b', strip(2000)),
+  ]);
+  const a = ids['$a']!,
+    b = ids['$b']!;
+  const proposal = runFeature('preview_light_group', after, opts.itemOf, { deviceIds: [a, b] });
+  expect(after.devices[a]!.lightGroupId).toBeFalsy();
+  run(proposal.operations);
+  const calc = (settings: object[]) =>
+    runFeature('simulate_lighting', history.state, opts.itemOf, { roomId: ids['$r'], settings });
+  expect(calc([])).toMatchObject({ watts: 40, averageLux: expect.any(Number) });
+  expect(calc([{ deviceId: a, levelPct: 50, coolPct: 0 }])).toMatchObject({ watts: 14 });
+  expect(() => calc([{ deviceId: a, levelPct: 101 }])).toThrow();
+  expect(() =>
+    calc([
+      { deviceId: a, levelPct: 10 },
+      { deviceId: b, levelPct: 20 },
+    ]),
+  ).toThrow(/Rozporné/);
 });

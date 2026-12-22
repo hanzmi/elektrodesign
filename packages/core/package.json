@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "immer": "^11.2.14"
+    "immer": "^11.2.14",
+    "zod": "^4.6.7"
   }
 }

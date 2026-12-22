@@ -1,3 +1,5 @@
+import type { LegacyCommand } from './legacyCommands';
+import { z } from 'zod';
 import {
   type Draft,
   type Patch,
@@ -52,12 +54,35 @@ export class AutomationGuardError extends CommandError {
 
 const registry = new Map<string, CommandDefinition<never>>();
 
+const inputs = new Map<string, z.ZodType>();
+export function editorCommands() {
+  return Array.from(inputs, ([type, schema]) => ({
+    type,
+    inputSchema: z.toJSONSchema(schema, { target: 'draft-7', io: 'input' }),
+  }));
+}
+export function editorCommand(type: string, data: unknown): Command {
+  const schema = inputs.get(type);
+  if (!schema) throw new CommandError('Nepovolený příkaz ' + type);
+  return { type, payload: schema.parse(data) };
+}
 /** Zaregistruje typ příkazu a vrátí továrnu na jeho instance. */
+export function defineCommand<P>(
+  type: LegacyCommand,
+  apply: CommandDefinition<P>['apply'],
+): (payload: P) => Command<P>;
 export function defineCommand<P>(
   type: string,
   apply: CommandDefinition<P>['apply'],
+  schema: z.ZodType<P>,
+): (payload: P) => Command<P>;
+export function defineCommand<P>(
+  type: string,
+  apply: CommandDefinition<P>['apply'],
+  schema?: z.ZodType<P>,
 ): (payload: P) => Command<P> {
   if (registry.has(type)) throw new CommandError(`Příkaz ${type} je už zaregistrovaný.`);
+  if (schema) inputs.set(type, schema);
   registry.set(type, { type, apply } as CommandDefinition<never>);
   return (payload: P) => ({ type, payload });
 }

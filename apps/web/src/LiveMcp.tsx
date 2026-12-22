@@ -1,3 +1,5 @@
+import { features, isFeature } from './mcpFeatures';
+import { runFeature } from './mcpHandlers';
 import { editProposal, prepareProposal, replay, undoProposal, type Applied } from './mcpEdit';
 import { listGeometry, listCatalog, renderPlan } from './mcpRead';
 import { guiSession, screenImage } from './mcpGui';
@@ -174,7 +176,10 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               s.send(JSON.stringify({ key, result: { content: [image] } }));
             return;
           }
-          if (name === 'list_geometry') data = listGeometry(p, args);
+          const feature = isFeature(name) ? name : null;
+          if (feature && features[feature].mode === 'read')
+            data = runFeature(feature, p, routing.current.itemOf, args);
+          else if (name === 'list_geometry') data = listGeometry(p, args);
           else if (name === 'list_catalog') data = listCatalog(catalogRef.current, args);
           else if (name === 'gui_state' && gui) data = gui.state(args);
           else if (name === 'bill_of_materials')
@@ -218,6 +223,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           } else if (
             (name === 'preview_gui' && gui) ||
             name === 'undo_proposal' ||
+            (feature && features[feature].mode === 'proposal') ||
             name === 'preview_edit' ||
             name === 'preview_changes' ||
             name === 'preview_wiring' ||
@@ -225,17 +231,23 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           ) {
             if (queue.current) throw Error(waitingText(queue.current));
             const next = prepareProposal(
-              name === 'undo_proposal'
-                ? undoProposal(p, args, last.current, routing.current)
-                : name === 'preview_edit'
-                  ? editProposal(p, args, routing.current)
-                  : name === 'preview_gui' && gui
-                    ? gui.preview(args)
-                    : name === 'preview_routing'
-                      ? routingProposal(p, args, routing.current)
-                      : name === 'preview_wiring'
-                        ? wiringProposal(p, args, routing.current)
-                        : proposal(p, args),
+              feature
+                ? editProposal(
+                    p,
+                    runFeature(feature, p, routing.current.itemOf, args),
+                    routing.current,
+                  )
+                : name === 'undo_proposal'
+                  ? undoProposal(p, args, last.current, routing.current)
+                  : name === 'preview_edit'
+                    ? editProposal(p, args, routing.current)
+                    : name === 'preview_gui' && gui
+                      ? gui.preview(args)
+                      : name === 'preview_routing'
+                        ? routingProposal(p, args, routing.current)
+                        : name === 'preview_wiring'
+                          ? wiringProposal(p, args, routing.current)
+                          : proposal(p, args),
               routing.current,
             );
             if (

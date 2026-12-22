@@ -1,8 +1,7 @@
 import { type Id, type Device } from '@ed/core';
-import { ledPreviewGroups, ledWattsPerM, ledColorWattsPerM } from '@ed/electrical';
+import { roomLighting, lightingResult } from '../roomLighting';
 import {
   type Vec2,
-  resolveDevice,
   resolveFloorRooms,
   pointInPolygon,
   dirOf,
@@ -22,7 +21,7 @@ import { createPortal } from 'react-dom';
 import { ids, useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
 import { NumberField } from './fields';
-import { grid, photometry, visible } from '@ed/electrical';
+import { visible } from '@ed/electrical';
 import './lighting.css';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
@@ -131,74 +130,12 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
     return pointInPolygon(end, poly) && visible(start, end, poly) ? end : pt;
   }
   const preview = cursor && snapped(cursor);
-  const g = useMemo(() => grid(poly), [poly]);
-  const lights = useMemo(() => {
-    const itemOf = (code: string) => byCode.get(code) ?? null;
-    return Object.values(p.devices).flatMap((d) => {
-      const item = itemOf(d.catalogCode);
-      if (d.floorId !== floorId || item?.category !== 'luminaire') return [];
-      const res = resolveDevice(p, d);
-      if (!res) return [];
-      const a = res.pose,
-        dir = dirOf(a.rotationDeg);
-      if (
-        !pointInPolygon({ x: a.x + (a.wallId ? dir.x : 0), y: a.y + (a.wallId ? dir.y : 0) }, poly)
-      )
-        return [];
-      const strip = item.led?.role === 'strip';
-      const length = strip ? (d.led?.lengthM ?? 1) : 1;
-      const b = strip ? { x: a.x + dir.x * length * 1000, y: a.y + dir.y * length * 1000 } : a;
-      const watts = strip
-        ? (ledWattsPerM(p, itemOf, d.id) ?? 10)
-        : (d.light?.watts ?? item.electrical?.powerW ?? 10);
-      const cct = strip && item.led?.channels === 2;
-      const channels = cct ? ledColorWattsPerM(p, itemOf, d.id) : null;
-      const warmW = channels?.[0] ?? watts / 2;
-      const warmShare = d.light?.warmShare ?? warmW / watts;
-      const light = {
-        ...(cct ? { warmShare } : {}),
-        watts,
-        lumens: d.light?.lumens ?? watts * 100,
-        beamDeg: d.light?.beamDeg ?? 120,
-      };
-      const z = res.heightMm ?? (d.mounting === 'floor' ? 0 : room.clearHeightMm);
-      const outside = strip && (!pointInPolygon(b, poly) || !visible(a, b, poly));
-      const e = { a, b, z, flux: light.lumens * length, beam: light.beamDeg };
-      const lux = photometry(e, plane, poly);
-      const valid = !outside && z > plane && z <= room.clearHeightMm;
-      return [
-        {
-          d,
-          a,
-          b,
-          strip,
-          length,
-          light,
-          z,
-          valid,
-          outside,
-          lux,
-          cct,
-          estimated: cct && !channels,
-          warmShare,
-          channelW: [warmW, watts - warmW],
-          channelLm: [light.lumens * warmShare, light.lumens * (1 - warmShare)],
-          colors: strip && !!ledColorWattsPerM(p, itemOf, d.id) && !!d.led?.colorWattsPerM?.length,
-          values: valid ? g.points.map((pt) => (pt ? lux(pt) : 0)) : [],
-        },
-      ];
-    });
-  }, [byCode, floorId, g, p, plane, poly, room]);
-  const current = lights.find((l) => l.d.id === selected) ?? lights[0];
-  const { groups, outputs } = useMemo(
-    () =>
-      ledPreviewGroups(
-        p,
-        (code) => byCode.get(code) ?? null,
-        lights.filter((l) => l.strip).map((l) => l.d.id),
-      ),
-    [p, byCode, lights],
+  const scene = useMemo(
+    () => roomLighting(p, id, poly, plane, (code) => byCode.get(code) ?? null),
+    [p, id, poly, plane, byCode],
   );
+  const { g, lights, groups, outputs } = scene;
+  const current = lights.find((l) => l.d.id === selected) ?? lights[0];
   const key = (d: Device) => groups.get(d.id) ?? d.id;
   const outputKey = current && outputs.get(current.d.id);
   const automatic =
@@ -309,32 +246,10 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       }),
     );
   }
-  const output = useMemo(
-    () =>
-      new Map(
-        lights.map((l) => {
-          const master = (levels[key(l.d)] ?? 100) / 100;
-          const warm = l.cct ? (mix[outputs.get(l.d.id) ?? l.d.id]?.[0] ?? 100) / 100 : 1;
-          const cool = l.cct ? (mix[outputs.get(l.d.id) ?? l.d.id]?.[1] ?? 100) / 100 : 1;
-          const ratio = master * (warm * l.warmShare + cool * (1 - l.warmShare));
-          const watts = l.length * master * (warm * l.channelW[0]! + cool * l.channelW[1]!);
-          return [l.d.id, { ratio, watts, flux: l.light.lumens * l.length * ratio }];
-        }),
-      ),
-    [lights, levels, mix, groups, outputs],
+  const { values, output, samples, avg, watts } = useMemo(
+    () => lightingResult(scene, levels, mix),
+    [scene, levels, mix],
   );
-  const values = useMemo(
-    () =>
-      g.points.map((pt, i) =>
-        pt
-          ? lights.reduce((sum, l) => sum + (l.values[i] ?? 0) * output.get(l.d.id)!.ratio, 0)
-          : null,
-      ),
-    [g, lights, output],
-  );
-  const samples = values.filter((x): x is number => x !== null);
-  const avg = samples.reduce((a, b) => a + b, 0) / (samples.length || 1);
-  const watts = lights.reduce((sum, l) => sum + output.get(l.d.id)!.watts, 0);
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;

@@ -1,3 +1,4 @@
+import { featureTools } from '../apps/web/src/mcpFeatures';
 interface Socket {
   accept(): void;
   send(text: string): void;
@@ -18,7 +19,7 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
   additionalProperties: false,
 });
 const offset = { type: 'integer', minimum: 0 };
-const tools = [
+const legacyTools = [
   {
     name: 'list_geometry',
     description:
@@ -48,7 +49,7 @@ const tools = [
   {
     name: 'preview_edit',
     description:
-      'Atomický návrh příkazů editoru. Vyžaduje potvrzení v aplikaci. Použij id pro existující položku, tempId jako $a při create/copy a $a v dalších datech. data odpovídají polím modelu v mm. device.create: floorId,catalogCode,placement. device.move: placement {kind:wall,wallId,offsetMm,side:left/right}, {kind:opening,openingId,alongMm,side} nebo {kind:free,x,y,rotationDeg}. panel.update: label,fedFrom nebo feedDeviceId. panelDevice.create: panelId,kind:breaker,label. connection.create: deviceId,to:{kind:panelDevice,panelDeviceId,channel:1}. circuit nastavuje fázi jističe. assembly.create: deviceIds,pitchMm,orientation. wall.create: floorId,points,thicknessMm. route.create: floorId,points,zMm,laying. reserves: boxMm,panelMm,pct. Dopad v impact. Mazání rámečku rozpojí členy, u kabelu ruší ruční volby.',
+      'Atomický návrh příkazů editoru. Pro list_editor_commands použij entity command, action update, data {type,payload}. Vyžaduje potvrzení v aplikaci. Použij id pro existující položku, tempId jako $a při create/copy a $a v dalších datech. data odpovídají polím modelu v mm. device.update: light {watts,lumens,beamDeg,warmShare?}, led {lengthM,wattsPerM,colorWattsPerM?}, lightGroupId. Pro pásky zadávej W/m a lm/m. device.create: floorId,catalogCode,placement. device.move: placement {kind:wall,wallId,offsetMm,side:left/right}, {kind:opening,openingId,alongMm,side} nebo {kind:free,x,y,rotationDeg}. panel.update: label,fedFrom nebo feedDeviceId. panelDevice.create: panelId,kind:breaker,label. connection.create: deviceId,to:{kind:panelDevice,panelDeviceId,channel:1}. circuit nastavuje fázi jističe. assembly.create: deviceIds,pitchMm,orientation. wall.create: floorId,points,thicknessMm. route.create: floorId,points,zMm,laying. reserves: boxMm,panelMm,pct. Dopad v impact. Mazání rámečku rozpojí členy, u kabelu ruší ruční volby.',
     inputSchema: obj(
       {
         operations: {
@@ -60,7 +61,7 @@ const tools = [
               action: { type: 'string', enum: ['create', 'update', 'copy', 'move', 'delete'] },
               entity: {
                 type: 'string',
-                enum: 'floor wall wallNode opening room device assembly panel panelDevice circuit connection cable reserves route routeEdge routeNode busLine busMember groupAddress controlLink'.split(
+                enum: 'command floor wall wallNode opening room device assembly panel panelDevice circuit connection cable reserves route routeEdge routeNode busLine busMember groupAddress controlLink'.split(
                   ' ',
                 ),
               },
@@ -272,6 +273,7 @@ const tools = [
   },
 }));
 
+const tools = [...legacyTools, ...featureTools];
 const guiTools = [
   {
     name: 'gui_state',

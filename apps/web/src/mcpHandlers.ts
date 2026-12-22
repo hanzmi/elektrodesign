@@ -1,0 +1,97 @@
+import type { z } from 'zod';
+import { editorCommands, type Project, type Id, createUlidGenerator } from '@ed/core';
+import { resolveFloorRooms } from '@ed/geometry';
+import type { ItemOf } from '@ed/electrical';
+import { features, type Feature } from './mcpFeatures';
+import { roomLighting, lightingResult } from './roomLighting';
+
+type Handlers = {
+  [K in Feature]: (
+    p: Project,
+    itemOf: ItemOf,
+    args: z.infer<(typeof features)[K]['schema']>,
+  ) => (typeof features)[K]['mode'] extends 'read' ? unknown : { operations: object[] };
+};
+const handlers: Handlers = {
+  list_editor_commands: () => editorCommands(),
+  preview_light_group(p, itemOf, { deviceIds, split }) {
+    const group = split ? null : createUlidGenerator().next();
+    if (new Set(deviceIds).size !== deviceIds.length) throw Error('Duplicitní ID pásku.');
+    return {
+      operations: deviceIds.map((id) => {
+        const d = p.devices[id as Id];
+        if (!d || itemOf(d.catalogCode)?.led?.role !== 'strip')
+          throw Error('Neznámý LED pásek ' + id);
+        return { action: 'update', entity: 'device', id, data: { lightGroupId: group } };
+      }),
+    };
+  },
+  simulate_lighting(p, itemOf, { roomId, planeMm, settings }) {
+    const room = p.rooms[roomId as Id];
+    if (!room) throw Error('Neznámá místnost ' + roomId);
+    const poly = resolveFloorRooms(p, room.floorId).rooms.find((r) => r.id === roomId)?.polygon;
+    if (!poly?.length) throw Error('Chybí obrys místnosti ' + roomId);
+    const plane = planeMm ?? Math.min(800, room.clearHeightMm - 1);
+    if (plane >= room.clearHeightMm) throw Error('Rovina měření musí být pod stropem.');
+    const scene = roomLighting(p, room.id, poly, plane, itemOf);
+    const { lights, groups, outputs } = scene;
+    const levels: Record<string, number> = {},
+      mix: Record<string, number[]> = {};
+    function set(target: Record<string, number>, key: string, value: number | undefined) {
+      if (value === undefined) return;
+      if (target[key] !== undefined && target[key] !== value)
+        throw Error('Rozporné nastavení společného výstupu ' + key);
+      target[key] = value;
+    }
+    const warm: Record<string, number> = {},
+      cool: Record<string, number> = {};
+    for (const s of settings ?? []) {
+      const l = lights.find((l) => l.d.id === s.deviceId);
+      if (!l) throw Error('Světlo není v místnosti ' + s.deviceId);
+      const id = l.d.id,
+        k = outputs.get(id) ?? id;
+      set(levels, groups.get(id) ?? id, s.levelPct);
+      if (!l.cct && (s.warmPct !== undefined || s.coolPct !== undefined))
+        throw Error('Světlo není CCT ' + id);
+      set(warm, k, s.warmPct);
+      set(cool, k, s.coolPct);
+      mix[k] = [warm[k] ?? 100, cool[k] ?? 100];
+    }
+    const { avg, samples, watts, output } = lightingResult(scene, levels, mix);
+    if (!samples.length) throw Error('V místnosti nejsou měřicí body.');
+    return {
+      roomId,
+      planeMm: plane,
+      averageLux: avg,
+      minLux: Math.min(...samples),
+      maxLux: Math.max(...samples),
+      watts,
+      lights: lights.map((l) => {
+        const id = l.d.id,
+          channel = outputs.get(id) ?? id,
+          group = groups.get(id) ?? id;
+        return {
+          deviceId: id,
+          label: l.d.label,
+          group,
+          channel,
+          levelPct: levels[group] ?? 100,
+          cct: l.cct ? [warm[channel] ?? 100, cool[channel] ?? 100] : undefined,
+          valid: l.valid,
+          outside: l.outside,
+          start: l.a,
+          end: l.b,
+          heightMm: l.z,
+          lengthM: l.length,
+          light: l.light,
+          led: l.d.led,
+          ...output.get(id),
+        };
+      }),
+    };
+  },
+};
+export function runFeature<K extends Feature>(name: K, p: Project, itemOf: ItemOf, args: unknown) {
+  const input = features[name].schema.parse(args) as z.infer<(typeof features)[K]['schema']>;
+  return handlers[name](p, itemOf, input);
+}
