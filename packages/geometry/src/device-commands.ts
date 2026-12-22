@@ -123,6 +123,7 @@ export const updateDevice = defineCommand<{
   wireDepthMm?: number | null;
   frameDepthMm?: number | null;
   cableEntry?: Device['cableEntry'];
+  lightGroupId?: Id | null;
   light?: Device['light'];
   led?: Device['led'];
   supplyW?: number | null;

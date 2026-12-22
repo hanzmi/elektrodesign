@@ -488,7 +488,7 @@ export function App() {
           </div>
           <span className="sep" />
           <BuildingPreview disabled={!ready || busy} />
-          <Lighting disabled={!ready || busy} />
+          {mainView === 'plan' && <Lighting disabled={!ready || busy} />}
           <RoomBudget disabled={!ready || busy} />
           <SiteDiary disabled={!ready || busy} />
           <button className="buildings-link" onClick={() => changeMode(!simple)}>

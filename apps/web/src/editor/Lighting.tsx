@@ -7,6 +7,7 @@ import {
   pointInPolygon,
   dirOf,
   moveDevice,
+  removeDevice,
   placeDevice,
   updateDevice,
   distance,
@@ -106,10 +107,13 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const [plane, setPlane] = useState(Math.min(800, room.clearHeightMm - 1));
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [selected, select] = useState<Id | null>(null);
+  const drag = useRef<{ id: Id; x: number; y: number } | null>(null);
+  const [delta, shift] = useState<Vec2 | null>(null);
   const [tool, setTool] = useState<'lamp' | 'strip' | 'move' | 'end' | null>(null);
   const [start, setStart] = useState<Vec2 | null>(null);
   const [cursor, hover] = useState<Vec2 | null>(null);
   const [error, warn] = useState('');
+  const sidebar = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const g = useMemo(() => grid(poly), [poly]);
   const lights = useMemo(() => {
@@ -160,12 +164,64 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
     });
   }, [byCode, floorId, g, p, plane, poly, room]);
   const current = lights.find((l) => l.d.id === selected) ?? lights[0];
-  const level = (d: Device) => levels[d.id] ?? 100;
+  const key = (d: Device) => d.lightGroupId ?? d.id;
+  const level = (d: Device) => levels[key(d)] ?? 100;
+  const members = (d: Device) => lights.filter((l) => key(l.d) === key(d));
+  const parts = current ? members(current.d) : [];
+  const peers = lights.filter(
+    (l) =>
+      l.strip &&
+      !l.d.locked &&
+      current &&
+      key(l.d) !== key(current.d) &&
+      !members(l.d).some((m) => m.d.locked),
+  );
+  function join(other: Id | null) {
+    if (!current?.strip || parts.some((l) => l.d.locked)) return;
+    const target = peers.find((l) => l.d.id === other);
+    if (other && !target) return;
+    const group = target ? ids.next() : null;
+    const affected = target ? [...parts, ...members(target.d)] : parts;
+    batch(
+      affected.map((l) => updateDevice({ id: l.d.id, lightGroupId: group })),
+      'Seskupení LED pásků',
+    );
+    const n = level(current.d);
+    setLevels({ ...levels, ...Object.fromEntries(affected.map((l) => [group ?? l.d.id, n])) });
+    mode(null);
+  }
+  function erase() {
+    if (!current || current.d.locked) return;
+    dispatch(removeDevice({ id: current.d.id }));
+    select(null);
+    mode(null);
+  }
+  function position(x: number, y: number, rotationDeg: number) {
+    if (!current || current.d.locked || current.d.placement.kind !== 'free') return;
+    const a = { x, y },
+      dir = dirOf(rotationDeg),
+      len = current.strip ? current.length * 1000 : 0;
+    if (!fits(a, { x: x + dir.x * len, y: y + dir.y * len }))
+      return warn('Celý zdroj se musí vejít do místnosti.');
+    dispatch(moveDevice({ id: current.d.id, placement: { kind: 'free', x, y, rotationDeg } }));
+    mode(null);
+  }
+  function power(watts: number) {
+    if (!current) return;
+    update({
+      watts,
+      lumens: Math.round(((current.light.lumens * watts) / current.light.watts) * 100) / 100,
+    });
+  }
+
   const values = useMemo(
     () =>
       g.points.map((pt, i) =>
         pt
-          ? lights.reduce((sum, l) => sum + ((l.values[i] ?? 0) * (levels[l.d.id] ?? 100)) / 100, 0)
+          ? lights.reduce(
+              (sum, l) => sum + ((l.values[i] ?? 0) * (levels[key(l.d)] ?? 100)) / 100,
+              0,
+            )
           : null,
       ),
     [g, lights, levels],
@@ -257,6 +313,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       ],
       'Vložit osvětlení',
     );
+    sidebar.current?.scrollTo(0, 0);
     select(deviceId);
     mode(null);
   }
@@ -283,6 +340,13 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
           ? {
               led: {
                 ...d.led,
+                ...(current.colors && change.watts !== undefined
+                  ? {
+                      colorWattsPerM: d.led!.colorWattsPerM!.map((w) =>
+                        w === null ? null : (w * next.watts) / light.watts,
+                      ),
+                    }
+                  : {}),
                 wattsPerM: change.watts ?? d.led?.wattsPerM ?? null,
                 lengthM: length ?? d.led?.lengthM ?? null,
               },
@@ -304,7 +368,23 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       ? lights.reduce((s, l) => s + (l.valid ? (l.lux(cursor) * level(l.d)) / 100 : 0), 0)
       : null;
   return (
-    <div className="lux-body">
+    <div
+      className="lux-body"
+      onKeyDown={(e) => {
+        if (
+          e.key === 'Delete' &&
+          !e.repeat &&
+          !tool &&
+          selected === current?.d.id &&
+          !(e.target as HTMLElement).closest(
+            'input:not([type=range]),select,textarea,[contenteditable=true]',
+          )
+        ) {
+          e.preventDefault();
+          erase();
+        }
+      }}
+    >
       <section>
         <div className="lux-tools">
           <button
@@ -337,7 +417,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                 : 'Klikni na začátek pásku 24 V.'
               : tool
                 ? 'Klikni na nové umístění v půdorysu.'
-                : 'Vyber zdroj v mapě nebo přidej nový. Změny polohy a parametrů se ukládají do výkresu.'}
+                : 'Tažením přesuň světlo. Delete smaže vybraný prvek z výkresu. Zpět vrátí změnu.'}
         </p>
         <div className="lux-stats">
           {[
@@ -357,7 +437,30 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             <canvas ref={canvas} width={g.cols} height={g.rows} />
             <svg
               data-testid="lux-map"
-              style={{ cursor: tool ? 'crosshair' : 'default' }}
+              tabIndex={0}
+              onPointerMove={(e) => {
+                if (!drag.current) return;
+                const pt = xy(e);
+                shift({ x: pt.x - drag.current.x, y: pt.y - drag.current.y });
+              }}
+              onPointerCancel={() => {
+                drag.current = null;
+                shift(null);
+              }}
+              onPointerUp={(e) => {
+                const from = drag.current;
+                drag.current = null;
+                shift(null);
+                if (!from || current?.d.id !== from.id) return;
+                const pt = xy(e);
+                if (distance(pt, from) > 2)
+                  position(
+                    current.a.x + pt.x - from.x,
+                    current.a.y + pt.y - from.y,
+                    current.a.rotationDeg,
+                  );
+              }}
+              style={{ touchAction: 'none', cursor: tool ? 'crosshair' : 'default' }}
               viewBox={[g.x, g.y, g.w, g.h].join(' ')}
               preserveAspectRatio="none"
               onMouseMove={(e) => hover(xy(e))}
@@ -373,7 +476,29 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               {lights.map((l, i) => (
                 <g
                   key={l.d.id}
-                  style={{ cursor: tool ? 'crosshair' : 'pointer' }}
+                  data-testid="lux-source"
+                  transform={
+                    delta && drag.current?.id === l.d.id
+                      ? 'translate(' + delta.x + ' ' + delta.y + ')'
+                      : undefined
+                  }
+                  onPointerDown={(e) => {
+                    if (tool || e.button !== 0) return;
+                    const svg = e.currentTarget.ownerSVGElement!;
+                    sidebar.current?.scrollTo(0, 0);
+                    svg.focus({ preventScroll: true });
+                    select(l.d.id);
+                    warn('');
+                    if (l.d.locked || l.d.placement.kind !== 'free') return;
+                    svg.setPointerCapture(e.pointerId);
+                    const rect = svg.getBoundingClientRect();
+                    drag.current = {
+                      id: l.d.id,
+                      x: Math.round(g.x + ((e.clientX - rect.left) * g.w) / rect.width),
+                      y: Math.round(g.y + ((e.clientY - rect.top) * g.h) / rect.height),
+                    };
+                  }}
+                  style={{ cursor: tool ? 'crosshair' : 'grab' }}
                   onClick={(e) => {
                     if (!tool) {
                       e.stopPropagation();
@@ -388,7 +513,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                       y1={l.a.y}
                       x2={l.b.x}
                       y2={l.b.y}
-                      stroke={level(l.d) === 0 ? '#8798aa' : '#fff'}
+                      stroke={level(l.d) === 0 ? '#8798aa' : current === l ? '#abecff' : '#fff'}
                       strokeWidth={size * 0.58}
                       strokeLinecap="round"
                     />
@@ -397,7 +522,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                     cx={l.a.x}
                     cy={l.a.y}
                     r={size}
-                    fill={current === l ? '#0071ba' : '#153451'}
+                    fill={current === l ? '#0071ba' : parts.includes(l) ? '#087e7e' : '#153451'}
                     stroke="white"
                     strokeWidth={size * 0.19}
                   />
@@ -441,7 +566,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
           Výchozí odhad 100 lm/W a 120° uprav podle výrobce.
         </p>
       </section>
-      <aside>
+      <aside ref={sidebar}>
         <NumberField
           label="Výška měření nad podlahou (mm)"
           value={plane}
@@ -449,59 +574,6 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             if (n >= 0 && n < room.clearHeightMm) setPlane(n);
           }}
         />
-        <h3>Jas v náhledu</h3>
-        <div className="lux-tools">
-          {[0, 25, 50, 75, 100].map((n) => (
-            <button
-              key={n}
-              disabled={!lights.some((l) => l.strip)}
-              onClick={() =>
-                setLevels({
-                  ...levels,
-                  ...Object.fromEntries(lights.filter((l) => l.strip).map((l) => [l.d.id, n])),
-                })
-              }
-            >
-              {n}%
-            </button>
-          ))}
-        </div>
-        <small>Všechny LED pásky · beze změny dimenzování</small>
-        {lights.length === 0 && <p>V místnosti ještě nejsou svítidla.</p>}
-        {lights.map((l, i) => (
-          <div key={l.d.id} className={'lux-row ' + (l === current ? 'chosen' : '')}>
-            <button
-              onClick={() => {
-                select(l.d.id);
-                mode(null);
-              }}
-            >
-              {i + 1}. {l.d.label || (l.strip ? 'LED pásek' : 'Svítidlo')} ·{' '}
-              {fmt((l.light.watts * l.length * level(l.d)) / 100)} W
-            </button>
-            <label>
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={level(l.d)}
-                aria-label={'Jas ' + (i + 1)}
-                onChange={(e) => {
-                  select(l.d.id);
-                  mode(null);
-                  setLevels({ ...levels, [l.d.id]: Number(e.target.value) });
-                }}
-              />
-              {level(l.d)} %
-            </label>
-            {!l.valid && (
-              <small role="alert">
-                {l.outside ? 'Pásek přesahuje místnost.' : 'Zdroj mimo výšku výpočtu.'} Nezahrnuto
-                do luxů.
-              </small>
-            )}
-          </div>
-        ))}
         {current && (
           <div key={current.d.id}>
             <h3>
@@ -526,20 +598,27 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                 {current.strip && !current.d.led?.lengthM && (
                   <p>Bez zadané délky počítáme s 1 m.</p>
                 )}
+                <button className="lux-delete" onClick={erase}>
+                  {parts.length > 1 ? 'Smazat úsek' : 'Smazat světlo'}
+                </button>
                 <div className="lux-fields">
-                  {!current.colors && (
+                  <NumberField
+                    label={current.strip ? 'Příkon (W/m)' : 'Příkon (W)'}
+                    value={Number(current.light.watts.toFixed(3))}
+                    onCommit={power}
+                  />
+                  {current.strip && (
                     <NumberField
-                      label={current.strip ? 'Příkon (W/m)' : 'Příkon (W)'}
-                      value={current.light.watts}
-                      onCommit={(watts) =>
-                        update({
-                          watts,
-                          lumens:
-                            Math.round(
-                              ((current.light.lumens * watts) / current.light.watts) * 100,
-                            ) / 100,
-                        })
-                      }
+                      label="Celkem (W)"
+                      value={Number((current.length * current.light.watts).toFixed(2))}
+                      onCommit={(w) => power(w / current.length)}
+                    />
+                  )}
+                  {current.strip && current.d.placement.kind === 'free' && (
+                    <NumberField
+                      label="Směr (°)"
+                      value={Number(current.a.rotationDeg.toFixed(2))}
+                      onCommit={(v) => position(current.a.x, current.a.y, v)}
                     />
                   )}
                   <NumberField
@@ -548,7 +627,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                     onCommit={(lumens) => update({ lumens })}
                   />
                   <NumberField
-                    label="Úhel (°)"
+                    label="Úhel svícení (°)"
                     value={current.light.beamDeg}
                     onCommit={(beamDeg) => update({ beamDeg })}
                   />
@@ -569,13 +648,135 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                       onCommit={(n) => update({}, n)}
                     />
                   )}
+                  {current.d.placement.kind === 'free' && (
+                    <>
+                      <NumberField
+                        label="X zleva (mm)"
+                        value={Math.round(current.a.x - g.x)}
+                        onCommit={(n) => position(g.x + n, current.a.y, current.a.rotationDeg)}
+                      />
+                      <NumberField
+                        label="Y shora (mm)"
+                        value={Math.round(current.a.y - g.y)}
+                        onCommit={(n) => position(current.a.x, g.y + n, current.a.rotationDeg)}
+                      />
+                    </>
+                  )}
                 </div>
+                {current.strip && (
+                  <>
+                    {parts.length > 1 && (
+                      <p>
+                        Společné světlo · počet úseků {parts.length} ·{' '}
+                        {fmt(parts.reduce((v, l) => v + l.length * l.light.watts, 0))} W při 100 %
+                      </p>
+                    )}
+                    {parts.every((l) => !l.d.locked) && (
+                      <>
+                        {peers.length > 0 && (
+                          <select
+                            aria-label="Spojit pásky"
+                            value=""
+                            onChange={(e) => join(e.target.value as Id)}
+                          >
+                            <option disabled value="">
+                              Spojit do jednoho světla…
+                            </option>
+                            {peers.map((l) => (
+                              <option key={l.d.id} value={l.d.id}>
+                                {lights.indexOf(l) + 1}. {l.d.label || 'LED pásek'} ·{' '}
+                                {fmt(l.length)} m
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        {parts.length > 1 && (
+                          <button onClick={() => join(null)}>Rozdělit světlo</button>
+                        )}
+                      </>
+                    )}
+                    <p>
+                      Spojené pásky mají společný jas. Poloha, příkon a zapojení každého úseku
+                      zůstávají samostatné.
+                    </p>
+                  </>
+                )}
                 <p>Změna příkonu úměrně změní tok. Jas se po zavření náhledu vrátí na 100 %.</p>
               </>
             )}
           </div>
         )}
         {error && <p role="alert">{error}</p>}
+        <h3>Jas v náhledu</h3>
+        <div className="lux-tools">
+          {[0, 25, 50, 75, 100].map((n) => (
+            <button
+              key={n}
+              disabled={!lights.some((l) => l.strip)}
+              onClick={() =>
+                setLevels({
+                  ...levels,
+                  ...Object.fromEntries(lights.filter((l) => l.strip).map((l) => [key(l.d), n])),
+                })
+              }
+            >
+              {n}%
+            </button>
+          ))}
+        </div>
+        <small>Všechny LED pásky · beze změny dimenzování</small>
+        {lights.length === 0 && <p>V místnosti ještě nejsou svítidla.</p>}
+        {lights.map(
+          (l, i) =>
+            members(l.d)[0] === l && (
+              <div key={l.d.id} className={'lux-row ' + (parts.includes(l) ? 'chosen' : '')}>
+                <button
+                  onClick={() => {
+                    select(l.d.id);
+                    mode(null);
+                  }}
+                >
+                  {members(l.d)
+                    .map((m) => lights.indexOf(m) + 1)
+                    .join(' + ')}
+                  .{' '}
+                  {members(l.d).length > 1
+                    ? 'LED skupina'
+                    : l.d.label || (l.strip ? 'LED pásek' : 'Svítidlo')}{' '}
+                  ·{' '}
+                  {fmt(
+                    (members(l.d).reduce((sum, m) => sum + m.light.watts * m.length, 0) *
+                      level(l.d)) /
+                      100,
+                  )}{' '}
+                  W
+                </button>
+                <label>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={level(l.d)}
+                    aria-label={'Jas ' + (i + 1)}
+                    onChange={(e) => {
+                      select(l.d.id);
+                      mode(null);
+                      setLevels({ ...levels, [key(l.d)]: Number(e.target.value) });
+                    }}
+                  />
+                  {level(l.d)} %
+                </label>
+                {members(l.d).some((m) => !m.valid) && (
+                  <small role="alert">
+                    {members(l.d).some((m) => m.outside)
+                      ? 'Pásek přesahuje místnost.'
+                      : 'Zdroj mimo výšku výpočtu.'}{' '}
+                    Nezahrnuto do luxů.
+                  </small>
+                )}
+              </div>
+            ),
+        )}
       </aside>
     </div>
   );

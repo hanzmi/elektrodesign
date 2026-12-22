@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { newProject, drawPolyline } from './helpers';
-test('osvětlení – jas pásku mění luxy, jmenovitý výkon přežije obnovení', async ({ page }) => {
+async function setup(page: Page) {
   await newProject(page);
   await page.getByTestId('guide-draw').click();
   await drawPolyline(
@@ -18,6 +18,10 @@ test('osvětlení – jas pásku mění luxy, jmenovitý výkon přežije obnove
   const open = () => page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
   await open();
   const map = page.getByTestId('lux-map');
+  return { open, map };
+}
+test('osvětlení – jas pásku mění luxy, jmenovitý výkon přežije obnovení', async ({ page }) => {
+  const { open, map } = await setup(page);
   const avg = page.locator('.lux-stats b').first();
   const read = async () => parseFloat((await avg.innerText()).replace(',', '.'));
   await page.getByText('+ LED pásek', { exact: true }).click();
@@ -43,5 +47,53 @@ test('osvětlení – jas pásku mění luxy, jmenovitý výkon přežije obnove
   await page.reload();
   await open();
   await expect(input).toHaveValue('16');
+  await expect(page.locator('.lux-row')).toHaveCount(2);
+});
+test('dva oddělené pásky – společný jas, délka, směr, tažení a Delete', async ({ page }) => {
+  const { open, map } = await setup(page);
+  const sources = page.getByTestId('lux-source');
+  const change = async (name: string, v: string) => {
+    const field = page.getByLabel(name, { exact: true });
+    await field.fill(v);
+    await field.press('Enter');
+  };
+  for (const y of [70, 200]) {
+    await page.getByText('+ LED pásek', { exact: true }).click();
+    await map.click({ position: { x: 70, y } });
+    await map.click({ position: { x: 240, y } });
+    await change('Délka (m)', '1');
+    await change('Příkon (W/m)', '12');
+  }
+  await change('Směr (°)', '30');
+  await expect(page.getByLabel('Směr (°)')).toHaveValue('30');
+  await change('Celkem (W)', '18');
+  await expect(page.getByLabel('Příkon (W/m)')).toHaveValue('18');
+  await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  await expect(page.locator('.lux-row')).toHaveCount(1);
+  await expect(page.locator('.lux-row')).toContainText('30 W');
+  await page.getByText('50%', { exact: true }).click();
+  await expect(page.locator('.lux-row')).toContainText('15 W');
+  await page.locator('.lux header button').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await open();
+  await expect(page.locator('.lux-row')).toHaveCount(1);
+  await expect(sources).toHaveCount(2);
+  const circle = sources.first().locator('circle');
+  const pos = (await circle.boundingBox())!;
+  await page.mouse.move(pos.x + pos.width / 2, pos.y + pos.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(pos.x + 60, pos.y + 30, { steps: 5 });
+  await page.mouse.up();
+  expect((await circle.boundingBox())!.x).toBeGreaterThan(pos.x + 30);
+  await page.getByLabel('Délka (m)').focus();
+  await page.keyboard.press('Delete');
+  await expect(sources).toHaveCount(2);
+  await sources.first().locator('text').click();
+  await page.keyboard.press('Delete');
+  await expect(sources).toHaveCount(1);
+  await page.locator('.lux-tools').getByText('Zpět').click();
+  await expect(sources).toHaveCount(2);
+  await page.getByText('Rozdělit světlo').click();
   await expect(page.locator('.lux-row')).toHaveCount(2);
 });
