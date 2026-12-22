@@ -1182,6 +1182,25 @@ button.linklike.ctl {
 .knx-ets-dialog h4 {
   margin: 0.8rem 0 0.2rem;
 }
+.app .knx-plan-dialog,
+.knx-plan-dialog {
+  max-width: min(900px, 95vw);
+}
+.knx-plan-dialog .check,
+.knx-plan-slot {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+.knx-plan-slot {
+  margin-top: 0.3rem;
+}
+.knx-scheme {
+  margin: 0.5rem 0;
+}
+.knx-scheme td:last-child input {
+  width: 14rem;
+}
 .knx-ga tr.manual td:first-child input {
   border-color: #175cd3;
 }

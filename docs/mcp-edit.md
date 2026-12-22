@@ -11,6 +11,35 @@ V Domů → MCP vytvořte odkaz pro návrhy. Sdílení obrazovky není nutné. P
 - `render_plan` přijímá `floorId` nebo `roomId`. PNG je schematický pohled z modelu bez podkladového souboru, otevřených oken nebo ovládacích prvků.
 - `list_devices` vrací `connectionId`, `list_circuits` vrací `circuitId` a `list_cables` vrací `settingsId`. Hodnota null znamená, že daný záznam není založený. Použijte create. Označení kabelu ve výkresu není ID jeho nastavení.
 
+- `list_room_templates` vrací šablony místností KNX a místnosti s přiřazenou šablonou, s `templateId` obsah jedné šablony. `ets_csv` s `format: "xml"` vrátí skupinové adresy v XML pro ETS.
+
+## Šablony místností a adresy KNX
+
+`preview_room_templates` navrhne vazby kláves podle šablon a chybějící skupinové, případně fyzické adresy. Bez `rooms` pro celý projekt. Pravidla a formát šablon popisuje [knx-sablony.md](knx-sablony.md).
+
+```json
+{
+  "rooms": [
+    {
+      "roomId": "<místnost>",
+      "templateId": "bedroom",
+      "variant": "comfort",
+      "choices": { "light.main": "<key z options>", "light.second": null }
+    }
+  ],
+  "groupAddresses": "matched",
+  "busAddresses": true
+}
+```
+
+- `status: needsChoice` – některá místnost nemá jednoznačnou šablonu nebo je pro slot víc přístrojů. Nic nečeká na potvrzení. Volby jsou v `details` s `type: choice`; pošlete je znovu jako `templateId` nebo `choices`, null slot vynechá. S `partial: true` se navrhne jen to, co je jednoznačné.
+- `status: pending` – návrh čeká na potvrzení v aplikaci, kde uživatel může jednotlivé položky vyřadit. Vrací se jako jeden krok přes `undo_proposal`.
+- `status: nothingToDo` – všechno už je hotové.
+
+Odpověď začíná souhrnem `summary` (počty položek, konfliktů, chybějících přístrojů a změna počtu nálezů kontrol). `details` má po 25 položkách, další stránku čekajícího návrhu vrátí `proposal_status` s `offset` rovným `nextOffset`. Po uložení je v `proposal_status` počet uložených položek `applied`.
+
+Místní server ze souboru (`Stáhnout server MCP`) tyto nástroje nemá, protože neumí počkat na potvrzení v aplikaci.
+
 ## Dávka preview_edit
 
 Dávka obsahuje 1 až 100 operací. Každá má action, entity a data. Pro update, move, copy a delete zadejte id. Novou položku lze pojmenovat přes tempId začínající znakem $. V dalších operacích ji použijte na místě ID. Dopředné odkazy nejsou možné. Při chybě nevznikne návrh. Příklad pro existující podlaží a rozvaděč, kde zástupné hodnoty v úhlových závorkách nahradíte ID z projektu.
@@ -58,7 +87,7 @@ Dávka obsahuje 1 až 100 operací. Každá má action, entity a data. Pro updat
 | cable, reserves             | nastavení kabelu podle deviceId, kind a port. Hodnoty cableType, viaRoutes, entry, free a bends. Smazání obnoví automatiku. Rezervy jsou společné pro projekt bez id, hodnoty boxMm, panelMm a pct.                                                        |
 | route, routeNode, routeEdge | create trasy používá floorId, points, laying a zMm. Přesun a kopie vodorovné trasy používají dxMm a dyMm. Uzly vznikají s cestou. Hrana podporuje změnu uložení a výšky, stoupačka se zakládá přes nodeId, toFloorId a zMm.                                |
 | busLine, busMember          | linie používá area, line a panelId. Člen používá lineId, index a member typu device s deviceId nebo panelDevice s panelDeviceId.                                                                                                                           |
-| groupAddress, controlLink   | společné položky target a function. Adresa používá address ve formátu H/S/P. Vazba používá controllerId a volitelný binding s key, long a action.                                                                                                          |
+| groupAddress, controlLink   | společné položky target a function. Adresa používá address ve formátu H/S/P a volitelně role a dpt (např. 1.001). Vazba používá controllerId a volitelný binding s key, long a action.                                                                     |
 
 Změny jsou omezené na kombinace podporované příkazy editoru. Kopie nepřenáší celý graf závislostí. Nejdříve ověřte impact.diff, deleted, introduced, resolved, lengths a ids. Neznámá délka je null. Změny na zamčených položkách včetně kaskád se odmítnou.
 

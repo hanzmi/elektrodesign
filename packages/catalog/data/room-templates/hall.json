@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "id": "hall",
+  "roomTypes": ["hall"],
+  "suggestFor": [],
+  "variants": {
+    "basic": {
+      "slots": [
+        {
+          "id": "button.main",
+          "kind": "button",
+          "required": true,
+          "when": {
+            "minKeys": 1
+          }
+        },
+        {
+          "id": "light.main",
+          "kind": "light",
+          "required": true
+        },
+        {
+          "id": "contact",
+          "kind": "contact",
+          "take": "all"
+        }
+      ],
+      "keys": [
+        {
+          "button": "button.main",
+          "key": 1,
+          "press": "short",
+          "action": "toggle",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 1,
+          "press": "long",
+          "action": "brighter",
+          "slot": "light.main"
+        }
+      ]
+    },
+    "comfort": {
+      "slots": [
+        {
+          "id": "button.main",
+          "kind": "button"
+        },
+        {
+          "id": "light.main",
+          "kind": "light",
+          "required": true
+        },
+        {
+          "id": "motion",
+          "kind": "motion",
+          "take": "all",
+          "required": true
+        },
+        {
+          "id": "contact",
+          "kind": "contact",
+          "take": "all"
+        }
+      ],
+      "keys": [
+        {
+          "button": "button.main",
+          "key": 1,
+          "press": "short",
+          "action": "toggle",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 1,
+          "press": "long",
+          "action": "brighter",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 2,
+          "press": "short",
+          "action": "off",
+          "slot": "light.main"
+        },
+        {
+          "button": "button.main",
+          "key": 2,
+          "press": "long",
+          "action": "darker",
+          "slot": "light.main"
+        }
+      ],
+      "links": [
+        {
+          "from": "motion",
+          "to": "light.main"
+        }
+      ]
+    }
+  }
+}

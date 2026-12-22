@@ -35,3 +35,7 @@ export * from './device-snap';
 export * from './device-group';
 export * from './knx-sync';
 export * from './manual-bus';
+export * from './knx-elements';
+export * from './knx-plan';
+export * from './knx-templates';
+export * from './knx-findings';

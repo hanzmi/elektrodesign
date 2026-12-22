@@ -1,5 +1,6 @@
 import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
+import type { GaRole, KnxScheme } from './knx';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
 export const SCHEMA_VERSION = 25;
@@ -512,6 +513,9 @@ export const KEY_ACTIONS = [
   'darker',
   'up',
   'down',
+  // krátký krok lamel; za jízdy zastaví
+  'stepUp',
+  'stepDown',
   'scene',
 ] as const;
 export type KeyAction = (typeof KEY_ACTIONS)[number];
@@ -578,17 +582,26 @@ export interface BusMember extends EntityBase {
   index: number;
 }
 
-/** Schéma tříúrovňových skupinových adres (M3b Q16). */
-export const GROUP_ADDRESS_SCHEMES = ['functionFloor', 'floorFunction'] as const;
+/**
+ * Schéma tříúrovňových skupinových adres (M3b Q16); `roles` = oblast / role / funkce podle
+ * `Project.knxScheme`.
+ */
+export const GROUP_ADDRESS_SCHEMES = ['functionFloor', 'floorFunction', 'roles'] as const;
 export type GroupAddressScheme = (typeof GROUP_ADDRESS_SCHEMES)[number];
 
-/** Skupinová adresa funkce cíle (sdílí ji všechny ovladače téhož cíle a funkce). */
+/** Skupinová adresa role cíle (sdílí ji všechny ovladače téhož cíle a role). */
 export interface GroupAddress extends EntityBase {
   target: ControlTarget;
   function: ControlFunction;
   /** Tříúrovňová adresa „hlavní/střední/pod“. */
   address: string;
   name: string;
+  /** Role ve funkci; chybí u adres z dřívějších verzí (odvodí se z `function`). */
+  role?: GaRole;
+  /** Datový typ „1.001“; null = neurčený, chybí = podle role. */
+  dpt?: string | null;
+  /** Objekt nemusí mít každý přístroj: ověřit podle přístroje. */
+  verify?: true;
 }
 
 // ---------------------------------------------------------------- trasy a vedení (M4)
@@ -943,6 +956,8 @@ export interface Project {
   /** Hodnoty parametrů pravidel zadané uživatelem (pravidlo → parametr → hodnota). */
   rulesOverrides: Record<string, Record<string, RuleParamValue>>;
   groupAddressScheme: GroupAddressScheme;
+  /** Oblasti a role skupinových adres; chybí = `DEFAULT_KNX_SCHEME`. */
+  knxScheme?: KnxScheme;
   /** Uložené údaje obvodů (fáze) podle vývodu. */
   circuits: Record<Id, Circuit>;
   busLines: Record<Id, BusLine>;

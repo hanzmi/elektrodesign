@@ -117,7 +117,43 @@ const tools = [
     description: 'Linie, fyzické adresy, skupinové adresy a ovládací vazby.',
     inputSchema: obj({}),
   },
-  { name: 'ets_csv', description: 'Obsah CSV skupinových adres pro ETS.', inputSchema: obj({}) },
+  {
+    name: 'ets_csv',
+    description: 'Export skupinových adres pro ETS s datovými typy. format csv (výchozí) nebo xml.',
+    inputSchema: obj({ format: { type: 'string', enum: ['csv', 'xml'] } }),
+  },
+  {
+    name: 'list_room_templates',
+    description:
+      'Šablony místností KNX a která patří které místnosti (options = musí vybrat uživatel). S templateId obsah šablony: sloty a stisky kláves. Místnosti po 25.',
+    inputSchema: obj({ templateId: str, offset }),
+  },
+  {
+    name: 'preview_room_templates',
+    description:
+      'Navrhni vazby kláves podle šablon a skupinové adresy pro rooms, bez nich pro celý projekt. Jen doplňuje chybějící, nic nepřidá do výkresu. Vrací souhrn a podrobnosti po 25. status needsChoice = nejednoznačné, nic nečeká: zeptej se uživatele a pošli templateId nebo choices {slotId: key z options, null = vynechat}. status pending = uživatel potvrzuje v aplikaci a může vyřadit položky; další stránky přes proposal_status s offset. groupAddresses: matched (výchozí, spárované), all, none. busAddresses doplní fyzické adresy.',
+    inputSchema: obj({
+      rooms: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 100,
+        items: obj(
+          {
+            roomId: str,
+            templateId: str,
+            variant: { type: 'string', enum: ['basic', 'comfort'] },
+            choices: { type: 'object', additionalProperties: { type: ['string', 'null'] } },
+          },
+          ['roomId'],
+        ),
+      },
+      variant: { type: 'string', enum: ['basic', 'comfort'] },
+      groupAddresses: { type: 'string', enum: ['matched', 'all', 'none'] },
+      busAddresses: { type: 'boolean' },
+      partial: { type: 'boolean' },
+      offset,
+    }),
+  },
 
   {
     name: 'preview_wiring',
@@ -170,8 +206,9 @@ const tools = [
   },
   {
     name: 'proposal_status',
-    description: 'Stav návrhu v této relaci, bez ID poslední.',
-    inputSchema: obj({ proposalId: str }),
+    description:
+      'Stav návrhu v této relaci, bez ID poslední. S offset i další podrobnosti návrhu z preview_room_templates.',
+    inputSchema: obj({ proposalId: str, offset }),
   },
   {
     name: 'withdraw_proposal',
@@ -224,6 +261,7 @@ const tools = [
   annotations: {
     readOnlyHint: ![
       'preview_edit',
+      'preview_room_templates',
       'undo_proposal',
       'preview_routing',
       'preview_changes',
@@ -367,9 +405,13 @@ export class LiveProject {
     const result = await new Promise<unknown>((resolve) => {
       const timer = setTimeout(
         () => done(null),
-        ['gui_screenshot', 'render_plan', 'preview_edit', 'undo_proposal'].includes(
-          params?.name ?? '',
-        )
+        [
+          'gui_screenshot',
+          'render_plan',
+          'preview_edit',
+          'preview_room_templates',
+          'undo_proposal',
+        ].includes(params?.name ?? '')
           ? 30000
           : 10000,
       );
