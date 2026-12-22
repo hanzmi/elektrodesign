@@ -15,3 +15,4 @@ test-results/
 
 # tajné proměnné Workeru pro lokální vývoj (GITHUB_TOKEN pro hlášení chyb)
 .dev.vars
+.wrangler/
