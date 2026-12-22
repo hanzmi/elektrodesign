@@ -31,8 +31,8 @@ test('Domů – stažený server MCP načte exportovaný projekt', async ({ page
 });
 
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { pickItem, clickMm, drawPolyline } from './helpers';
-test('Online MCP – změna až po schválení a zrušení odkazu', async ({ page, request }) => {
+import { useTool, selectMode, toggleProposal, pickItem, clickMm, drawPolyline } from './helpers';
+test('Online MCP – změna až po schválení a zrušení odkazu', async ({ page }) => {
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje wrangler dev s Durable Objects');
   await newProject(page);
   await drawPolyline(
@@ -45,8 +45,22 @@ test('Online MCP – změna až po schválení a zrušení odkazu', async ({ pag
     ],
     true,
   );
+  await useTool(page, 'Místnost');
+  await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
   await pickItem(page, 'GEN-ZAS-1');
-  await clickMm(page, 600, 300);
+  await clickMm(page, 1000, 300);
+  await clickMm(page, 1500, 300);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  await page.keyboard.down('Shift');
+  await clickMm(page, 1500, 200);
+  await page.keyboard.up('Shift');
+  await page.getByTestId('frame-horizontal').click();
+  await toggleProposal(page);
+  await page.getByTestId('proposal-apply').click();
+
   await page.getByRole('tab', { name: 'Domů' }).click();
   await page.getByTestId('export-mcp').click();
   await page.getByText('Vytvořit soukromý odkaz').click();
@@ -59,27 +73,94 @@ test('Online MCP – změna až po schválení a zrušení odkazu', async ({ pag
     const devices = async () =>
       JSON.parse(
         (
-          (await client.callTool({ name: 'list_devices', arguments: {} })).content as {
+          (await client.callTool({ name: 'list_devices', arguments: { search: 'ZAS-1' } }))
+            .content as {
             text: string;
           }[]
         )[0]!.text,
       ).devices;
     const d = (await devices())[0];
     expect(d.heightMm).toBe(300);
+    expect(d.room.id).toBeTruthy();
+    expect(d.assembly.members).toHaveLength(2);
+    const call = async (name: string, args: Record<string, unknown> = {}) => {
+      const r = await client.callTool({ name, arguments: args });
+      const text = (r.content as { text: string }[])[0]!.text;
+      if (r.isError) throw Error(text);
+      return JSON.parse(text);
+    };
+    const reader = new Client({ name: 'reader', version: '1' });
+    await reader.connect(
+      new StreamableHTTPClientTransport(new URL(await page.getByLabel('Pouze čtení').inputValue())),
+    );
+    expect((await reader.listTools()).tools.map((t) => t.name)).not.toContain('preview_changes');
+    await expect(
+      reader.callTool({
+        name: 'preview_changes',
+        arguments: { changes: [{ id: d.id, heightMm: 700 }] },
+      }),
+    ).rejects.toThrow();
+    await reader.close();
+    expect((await call('list_circuits', { deviceId: d.id })).total).toBe(1);
+    expect((await call('list_cables')).total).toBe(1);
+    expect((await call('validate_project')).findings).toBeInstanceOf(Array);
+    await expect(
+      call('preview_changes', { changes: [{ id: 'nenalezen', heightMm: 400 }] }),
+    ).rejects.toThrow('nenalezen: prvek nenalezen');
+    await expect(
+      call('preview_changes', {
+        changes: [
+          { id: d.id, heightMm: 500 },
+          { id: (await devices())[1].id, heightMm: 600 },
+        ],
+      }),
+    ).rejects.toThrow('rozdílná výška');
+    const first = await call('preview_changes', { changes: [{ id: d.id, heightMm: 400 }] });
+    expect((await call('withdraw_proposal', { proposalId: first.proposalId })).status).toBe(
+      'withdrawn',
+    );
+
     await page.getByRole('button', { name: 'Zavřít', exact: true }).first().click();
     await client.callTool({
       name: 'preview_changes',
       arguments: { changes: [{ id: d.id, heightMm: 700 }] },
     });
+    expect((await call('proposal_status')).status).toBe('pending');
     expect((await devices())[0].heightMm).toBe(300);
     await page.getByText('Použít změny').click();
-    expect((await devices())[0].heightMm).toBe(700);
+    expect((await call('proposal_status')).status).toBe('applied');
+    expect((await devices()).map((d: { heightMm: number }) => d.heightMm)).toEqual([700, 700]);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+z');
+    expect((await devices()).map((d: { heightMm: number }) => d.heightMm)).toEqual([300, 300]);
+    await page.getByText('MCP · Sdílení zapnuto').click();
+    const breaker = (await call('list_circuits', { deviceId: d.id })).circuits[0].panelDeviceId;
+    await call('preview_wiring', {
+      changes: [
+        { id: d.id, cableType: 'CYKY-J 3×2,5' },
+        { id: breaker, ratedCurrentA: 13 },
+      ],
+    });
+    await page.getByText('Použít změny').click();
+    expect((await call('list_circuits', { deviceId: d.id })).circuits[0].ratedCurrentA).toBe(13);
+    expect((await call('list_cables')).cables[0].cableType).toBe('CYKY-J 3×2,5');
+    expect((await call('bill_of_materials')).frames.length).toBeGreaterThan(0);
+    expect((await call('list_knx')).members).toEqual([]);
+    expect(typeof (await call('ets_csv')).csv).toBe('string');
+    await call('preview_changes', { changes: [{ id: d.id, label: 'TEST' }] });
+    await page.getByRole('button', { name: 'Odmítnout', exact: true }).click();
+    expect((await call('proposal_status')).status).toBe('rejected');
     await page.getByText('Ukončit sdílení').click();
     await expect
-      .poll(async () =>
-        (
-          await request.post(url.href, { data: { jsonrpc: '2.0', id: 1, method: 'ping' } })
-        ).status(),
+      .poll(
+        async () =>
+          (
+            await fetch(url.href, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+            })
+          ).status,
       )
       .toBe(404);
   } finally {

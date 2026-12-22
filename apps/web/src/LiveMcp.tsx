@@ -1,60 +1,14 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { z } from 'zod';
-import { type Id, type Project, type Command } from '@ed/core';
-import { busLineChain } from '@ed/electrical';
-import { updateDevice } from '@ed/geometry';
+import { type Project } from '@ed/core';
+import { useCatalog } from './catalog';
+import { busLineChain, billOfMaterials, cableTable, groupAddressCsv } from '@ed/electrical';
+import { useRoutingOptions } from './editor/routing';
+import { wiringProposal, detail, proposal, type Proposal } from './mcpData';
 import { useProjectStore } from './store';
 
-const changes = z
-  .array(
-    z.strictObject({
-      id: z.string(),
-      heightMm: z.int().nonnegative().optional(),
-      label: z.string().trim().max(120).optional(),
-      cableEntry: z.enum(['floorConduit', 'ceilingConduit']).optional(),
-    }),
-  )
-  .min(1)
-  .max(50);
-type Proposal = { project: Project; commands: Command[]; lines: string[] };
-function proposal(project: Project, args: unknown): Proposal {
-  const rows = z.strictObject({ changes }).parse(args).changes;
-  const seen = new Set<string>();
-  const lines: string[] = [];
-  const commands = rows.map(({ id, heightMm, label, cableEntry }) => {
-    const d = project.devices[id as Id];
-    if (
-      !Object.hasOwn(project.devices, id) ||
-      !d ||
-      d.locked ||
-      seen.has(id) ||
-      (d.placement.kind === 'assembly' && (heightMm !== undefined || cableEntry !== undefined))
-    )
-      throw Error();
-    seen.add(id);
-    const parts: string[] = [];
-    if (heightMm !== undefined)
-      parts.push('výška ' + (d.heightMm ?? 'výchozí') + ' → ' + heightMm + ' mm');
-    if (label !== undefined)
-      parts.push('označení ' + JSON.stringify(d.label) + ' → ' + JSON.stringify(label));
-    const entry = (v?: string | null) =>
-      v === 'floorConduit' ? 'podlahou' : v === 'ceilingConduit' ? 'stropem' : 'automaticky';
-    if (cableEntry) parts.push('přívod ' + entry(d.cableEntry) + ' → ' + entry(cableEntry));
-    if (!parts.length) throw Error();
-    lines.push(
-      [project.floors[d.floorId]?.name, d.catalogCode, d.label, id, parts.join(', ')].join(' · '),
-    );
-    return updateDevice({
-      id: d.id,
-      ...(heightMm !== undefined ? { heightMm } : {}),
-      ...(label !== undefined ? { label } : {}),
-      ...(cableEntry ? { cableEntry } : {}),
-    });
-  });
-  return { project, commands, lines };
-}
-function read(p: Project, name: string, args: unknown) {
+function read(p: Project, name: string) {
   if (name === 'project_summary')
     return {
       name: p.name,
@@ -76,41 +30,24 @@ function read(p: Project, name: string, args: unknown) {
       })),
       deviceCount: Object.keys(p.devices).length,
     };
-  if (name !== 'list_devices') throw Error();
-  const { search, offset, floorId } = z
-    .strictObject({
-      search: z.string().default(''),
-      offset: z.int().nonnegative().default(0),
-      floorId: z.string().optional(),
-    })
-    .parse(args);
-  const all = Object.values(p.devices).filter(
-    (d) =>
-      (!floorId || floorId === d.floorId) &&
-      (d.catalogCode + ' ' + d.label).toLowerCase().includes(search.toLowerCase()),
-  );
-  return {
-    total: all.length,
-    offset,
-    devices: all
-      .slice(offset, offset + 50)
-      .map(({ id, floorId, label, catalogCode, heightMm, cableEntry, locked, placement }) => ({
-        id,
-        floorId,
-        label,
-        catalogCode,
-        heightMm,
-        cableEntry,
-        locked,
-        placement,
-      })),
-  };
 }
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
 
 export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) {
   const project = useProjectStore((s) => s.project);
+  const opts = useRoutingOptions();
+  const routing = useRef(opts);
+  const { catalog } = useCatalog();
+  const catalogRef = useRef(catalog);
+  useEffect(() => {
+    catalogRef.current = catalog;
+  }, [catalog]);
+  useEffect(() => {
+    routing.current = opts;
+  }, [opts]);
+  const statuses = useRef(new Map<string, string>());
+  const [readUrl, setReadUrl] = useState('');
   const [active, setActive] = useState(false);
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
@@ -133,12 +70,18 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       const token = hex(
         new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))),
       );
+      const readToken = hex(
+        new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))),
+      );
       if (disposed) return;
       const s = new WebSocket(
         location.origin.replace(/^http/, 'ws') + '/api/mcp/open?key=' + secret,
       );
       socket = s;
-      s.onopen = () => setUrl(location.origin + '/api/mcp/' + token);
+      s.onopen = () => {
+        setUrl(location.origin + '/api/mcp/propose/' + token);
+        setReadUrl(location.origin + '/api/mcp/' + readToken);
+      };
       s.onclose = () => stop('Spojení skončilo. Zkontroluj dostupnost online serveru.');
       s.onmessage = (e) => {
         const p = useProjectStore.getState().project;
@@ -146,21 +89,65 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
         const { name, key, args } = JSON.parse(e.data);
         try {
           let data: unknown;
-          if (name === 'preview_changes') {
-            if (queue.current) throw Error();
-            const next = proposal(p, args);
+          if (name === 'bill_of_materials')
+            data = billOfMaterials(
+              p,
+              catalogRef.current,
+              undefined,
+              cableTable(p, routing.current),
+            );
+          else if (name === 'list_knx')
+            data = {
+              lines: read(p, 'project_summary')?.knx,
+              members: Object.values(p.busMembers).map((m) => {
+                const line = p.busLines[m.lineId];
+                return { ...m, address: line ? [line.area, line.line, m.index].join('.') : null };
+              }),
+              groupAddresses: Object.values(p.groupAddresses),
+              controls: Object.values(p.controlLinks),
+            };
+          else if (name === 'ets_csv') data = { csv: groupAddressCsv(p) };
+          else if (name === 'preview_changes' || name === 'preview_wiring') {
+            if (queue.current)
+              throw Error(
+                'Čeká návrh ' +
+                  queue.current.proposalId +
+                  '. Nejdřív jej potvrď v aplikaci nebo stáhni.',
+              );
+            const next =
+              name === 'preview_wiring'
+                ? wiringProposal(p, args, routing.current)
+                : proposal(p, args);
             queue.current = next;
             setPending(next);
             if (dialog.current && !dialog.current.open) dialog.current.showModal();
-            data = { status: 'Čeká na potvrzení v ElektroDesignu', changes: next.lines };
-          } else data = read(p, name, args);
+            statuses.current.set(next.proposalId, 'pending');
+            data = { proposalId: next.proposalId, status: 'pending', changes: next.lines };
+          } else if (name === 'proposal_status' || name === 'withdraw_proposal') {
+            const proposalId =
+              z.strictObject({ proposalId: z.string().optional() }).parse(args).proposalId ??
+              (name === 'proposal_status' ? [...statuses.current.keys()].at(-1) : undefined);
+            if (!proposalId || !statuses.current.has(proposalId))
+              throw Error('Návrh nebyl nalezen v této relaci.');
+            if (name === 'withdraw_proposal') {
+              if (queue.current?.proposalId !== proposalId)
+                throw Error('Stáhnout lze jen čekající návrh.');
+              statuses.current.set(proposalId, 'withdrawn');
+              queue.current = null;
+              setPending(null);
+              setMessage('Návrh stažen klientem MCP.');
+            }
+            data = { proposalId, status: statuses.current.get(proposalId) };
+          } else
+            data =
+              name === 'project_summary' ? read(p, name) : detail(p, name, args, routing.current);
           s.send(
             JSON.stringify({
               key,
               result: { content: [{ type: 'text', text: JSON.stringify(data) }] },
             }),
           );
-        } catch {
+        } catch (err) {
           s.send(
             JSON.stringify({
               key,
@@ -169,7 +156,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                 content: [
                   {
                     type: 'text',
-                    text: 'Neplatné parametry, zamčený prvek, společný rámeček nebo čekající návrh.',
+                    text: err instanceof Error ? err.message : 'Chyba zpracování požadavku.',
                   },
                 ],
               },
@@ -182,6 +169,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     const unsubscribe = useProjectStore.subscribe((state, old) => {
       if (state.project.id !== id) stop('Projekt se změnil.');
       else if (state.project !== old.project && queue.current) {
+        statuses.current.set(queue.current.proposalId, 'stale');
         queue.current = null;
         setPending(null);
         setMessage('Výkres se změnil. Vyžádej si nový návrh.');
@@ -189,6 +177,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     });
     return () => {
       disposed = true;
+      statuses.current.clear();
+      setReadUrl('');
       clearTimeout(timeout);
       unsubscribe();
       if (socket) {
@@ -224,8 +214,9 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
         )}
       <h2 style={{ marginTop: 0 }}>Online MCP · {project.name}</h2>
       <p>
-        Kdo má odkaz, může 30 minut číst místnosti, přístroje a linie KNX a navrhovat úpravy. Každý
-        návrh potvrzuješ tady. Faktury, deník a přílohy se nesdílí.
+        Odkazy platí 30 minut a zpřístupní místnosti, přístroje, KNX, kontroly, soupis, obvody a
+        kabely. Jen druhý umožní posílat a stahovat návrhy. Každý návrh potvrzuješ tady. Faktury,
+        deník a přílohy se nesdílí.
       </p>
       {!active ? (
         <button
@@ -242,7 +233,26 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           {url ? (
             <>
               <label>
-                Adresa serveru MCP
+                Pouze čtení
+                <input
+                  readOnly
+                  style={{ width: '100%' }}
+                  value={readUrl}
+                  onFocus={(e) => e.target.select()}
+                />
+              </label>
+              <button
+                onClick={() =>
+                  void navigator.clipboard.writeText(readUrl).then(
+                    () => setMessage('Odkaz pro čtení zkopírován.'),
+                    () => setMessage('Zkopíruj adresu ručně.'),
+                  )
+                }
+              >
+                Kopírovat jen pro čtení
+              </button>
+              <label>
+                Adresa serveru MCP · čtení a návrhy
                 <input
                   readOnly
                   style={{ width: '100%' }}
@@ -258,7 +268,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                   )
                 }
               >
-                Kopírovat odkaz
+                Kopírovat pro návrhy
               </button>
               <p>
                 V ChatGPT v režimu vývojáře vytvoř aplikaci MCP s touto adresou bez dalšího
@@ -295,7 +305,9 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               queue.current = null;
               setPending(null);
               s.batch(pending.commands, 'Návrh MCP');
-              setMessage('Návrh předán editoru.');
+              const error = useProjectStore.getState().commandError;
+              statuses.current.set(pending.proposalId, error ? 'failed' : 'applied');
+              setMessage(error || 'Návrh proveden. Všechny změny vrátíš jedním krokem Zpět.');
             }}
           >
             Použít změny
@@ -304,6 +316,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
             onClick={() => {
               queue.current = null;
               setPending(null);
+              statuses.current.set(pending.proposalId, 'rejected');
               setMessage('Návrh odmítnut.');
             }}
           >

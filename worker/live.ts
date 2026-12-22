@@ -17,7 +17,73 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
   required,
   additionalProperties: false,
 });
+const offset = { type: 'integer', minimum: 0 };
 const tools = [
+  {
+    name: 'bill_of_materials',
+    description: 'Celkový soupis prvků, rámečků, krabic, přístrojů a kabelů.',
+    inputSchema: obj({}),
+  },
+  {
+    name: 'list_knx',
+    description: 'Linie, fyzické adresy, skupinové adresy a ovládací vazby.',
+    inputSchema: obj({}),
+  },
+  { name: 'ets_csv', description: 'Obsah CSV skupinových adres pro ETS.', inputSchema: obj({}) },
+
+  {
+    name: 'preview_wiring',
+    description:
+      'Návrh zapojení pro potvrzení. Pro ID prvku targetBreakerId existujícího jističe nebo RCBO (připojí i navazující větev), cableType včetně průřezu přívodu. Pro ID přístroje rozvaděče ratedCurrentA, characteristic, rcdId či residualMa. Jedno zadání na přívod.',
+    inputSchema: obj(
+      {
+        changes: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 50,
+          items: obj(
+            {
+              id: str,
+              targetBreakerId: str,
+              cableType: str,
+              ratedCurrentA: { type: 'number' },
+              characteristic: { type: 'string', enum: ['B', 'C', 'D'] },
+              rcdId: str,
+              residualMa: { type: 'number' },
+            },
+            ['id'],
+          ),
+        },
+      },
+      ['changes'],
+    ),
+  },
+  {
+    name: 'list_circuits',
+    description: 'Rozvaděče, jističe, chrániče, obvody, připojené prvky, zatížení a kabely. Po 50.',
+    inputSchema: obj({ offset, panelId: str, deviceId: str, circuit: str }),
+  },
+  {
+    name: 'list_cables',
+    description: 'Kabely od–do, typy, trasy a délky v mm. Po 50. Bez filtru i součty.',
+    inputSchema: obj({ offset, circuit: str, deviceId: str }),
+  },
+  {
+    name: 'validate_project',
+    description: 'Kontroly aplikace, chybějící výšky a silové obvody, známé přetížení. Po 50.',
+    inputSchema: obj({ offset }),
+  },
+  {
+    name: 'proposal_status',
+    description: 'Stav návrhu v této relaci, bez ID poslední.',
+    inputSchema: obj({ proposalId: str }),
+  },
+  {
+    name: 'withdraw_proposal',
+    description: 'Stáhnout čekající návrh bez provedení změn.',
+    inputSchema: obj({ proposalId: str }, ['proposalId']),
+  },
+
   {
     name: 'project_summary',
     description: 'Otevřený projekt, podlaží, místnosti, rozvaděče a pořadí KNX.',
@@ -26,11 +92,17 @@ const tools = [
   {
     name: 'list_devices',
     description: 'Prvky s ID, pozicí a výškou v mm. Po 50 záznamech.',
-    inputSchema: obj({ search: str, floorId: str, offset: { type: 'integer', minimum: 0 } }),
+    inputSchema: obj({
+      roomId: str,
+      search: str,
+      floorId: str,
+      offset: { type: 'integer', minimum: 0 },
+    }),
   },
   {
     name: 'preview_changes',
-    description: 'Pošle návrh do výkresu. Změny musí potvrdit uživatel v ElektroDesignu.',
+    description:
+      'ID člena mění výšku středu a přívod celého rámečku, označení pouze člena. Změny musí potvrdit uživatel v ElektroDesignu.',
     inputSchema: obj(
       {
         changes: {
@@ -53,7 +125,10 @@ const tools = [
   },
 ].map((t) => ({
   ...t,
-  annotations: { readOnlyHint: t.name !== 'preview_changes', destructiveHint: false },
+  annotations: {
+    readOnlyHint: !['preview_changes', 'preview_wiring', 'withdraw_proposal'].includes(t.name),
+    destructiveHint: false,
+  },
 }));
 
 // Pouze živé přeposílání. Žádné ukládání obsahu projektu do databáze.
@@ -137,8 +212,11 @@ export class LiveProject {
       });
     }
     if (method === 'ping') return ok({});
-    if (method === 'tools/list') return ok({ tools });
-    if (method !== 'tools/call' || !tools.some((t) => t.name === params?.name))
+    const available = new URL(req.url).pathname.includes('/propose/')
+      ? tools
+      : tools.filter((t) => t.annotations.readOnlyHint);
+    if (method === 'tools/list') return ok({ tools: available });
+    if (method !== 'tools/call' || !available.some((t) => t.name === params?.name))
       return send({ error: { code: -32601, message: 'Unknown method or tool' } });
     if (this.waiting.size >= 6) return new Response(null, { status: 429 });
     const key = crypto.randomUUID();
@@ -171,7 +249,7 @@ export async function liveRequest(req: Request, rooms?: Rooms) {
   const origin = req.headers.get('Origin');
   if (!rooms) return new Response(null, { status: 503 });
   if ((host || origin) && origin !== url.origin) return new Response(null, { status: 403 });
-  const match = /^\/api\/mcp\/(open|[a-f0-9]{64})$/.exec(url.pathname);
+  const match = /^\/api\/mcp\/(?:propose\/)?(open|[a-f0-9]{64})$/.exec(url.pathname);
   if (!match || host !== (match[1] === 'open')) return new Response(null, { status: 404 });
   let token = match[1]!;
   if (host) {
@@ -182,6 +260,11 @@ export async function liveRequest(req: Request, rooms?: Rooms) {
       (n) => n.toString(16).padStart(2, '0'),
     ).join('');
   }
+  if (host || url.pathname.includes('/propose/'))
+    token = Array.from(
+      new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))),
+      (n) => n.toString(16).padStart(2, '0'),
+    ).join('');
   try {
     return await rooms.get(rooms.idFromName(url.host + ':' + token)).fetch(req);
   } catch {
