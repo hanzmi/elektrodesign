@@ -19,8 +19,11 @@ import {
   keyNames,
   setKeyBinding,
   setGroupAddress,
-  groupAddressOf,
-  KNX_DPT,
+  gaDpt,
+  knxIndex,
+  linkRole,
+  roleDpt,
+  knxSchemeOf,
   channelFunction,
   channelName,
   connectDevice,
@@ -43,7 +46,7 @@ import {
   terminalLabel,
   traceToPanel,
 } from '@ed/electrical';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { TextField } from './fields';
@@ -142,6 +145,7 @@ export function ConnectPopover(props: {
   const { t } = useTranslation();
   const { project: p, dispatch, setConnectFor, pick, setPick, select } = useProjectStore();
   const { byCode } = useCatalog();
+  const knx = useMemo(() => knxIndex(p, (c) => byCode.get(c) ?? null), [p, byCode]);
   const d = p.devices[props.deviceId];
   const item = d ? (byCode.get(d.catalogCode) ?? null) : null;
   const conn = d ? connectionOfDevice(p, d.id) : undefined;
@@ -753,16 +757,20 @@ export function ConnectPopover(props: {
                   {count > 0 && (
                     <>
                       <TextField
-                        label={'Skupinová adresa · ' + KNX_DPT[l.function]}
+                        label={
+                          'Skupinová adresa · ' +
+                          (knx.addressFor(l)
+                            ? (gaDpt(p, knx.addressFor(l)!) ?? '?')
+                            : roleDpt(knxSchemeOf(p), linkRole(l)))
+                        }
                         testId="key-address"
-                        value={groupAddressOf(p, l.target, l.function)?.address ?? ''}
+                        value={knx.addressFor(l)?.address ?? ''}
                         onCommit={(address) =>
                           dispatch(
                             setGroupAddress({
-                              target: l.target,
-                              function: l.function,
+                              ...knx.addressSlot(l),
                               address,
-                              ...(!groupAddressOf(p, l.target, l.function)
+                              ...(!knx.addressFor(l)
                                 ? {
                                     name:
                                       describeTarget(l) + ' – ' + t('link.function.' + l.function),
@@ -772,7 +780,7 @@ export function ConnectPopover(props: {
                           )
                         }
                       />
-                      {!groupAddressOf(p, l.target, l.function) && (
+                      {!knx.addressFor(l) && (
                         <small>Zadejte např. 1/0/1 nebo použijte Navrhnout zapojení.</small>
                       )}
                     </>

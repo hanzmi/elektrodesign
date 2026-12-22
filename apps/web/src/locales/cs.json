@@ -1697,6 +1697,51 @@
     "loose": "Nepřipojené prvky ({{count}})",
     "phase": "fáze {{phase}}"
   },
+  "knxTemplate": {
+    "name": {
+      "bedroom": "Ložnice",
+      "child-room": "Dětský pokoj",
+      "living-kitchen": "Obývací pokoj s kuchyní",
+      "bathroom": "Koupelna",
+      "hall": "Chodba",
+      "technical": "Technická místnost"
+    },
+    "variant": { "basic": "základní", "comfort": "komfortní" },
+    "slot": {
+      "button.main": "Hlavní tlačítko",
+      "light.main": "Hlavní světlo",
+      "light.second": "Druhé světlo",
+      "light.mirror": "Světlo u zrcadla",
+      "light.kitchen": "Světlo kuchyně",
+      "light.ambient": "Náladové světlo",
+      "blind": "Žaluzie",
+      "contact": "Okenní kontakty",
+      "motion": "Čidla pohybu"
+    },
+    "status": {
+      "matched": "spárováno",
+      "missing": "chybí v místnosti",
+      "ambiguous": "vyberte",
+      "waiting": "čeká na předchozí výběr",
+      "omitted": "vynecháno"
+    },
+    "unmatched": {
+      "noSlot": "šablona pro něj nemá místo",
+      "keysUnknown": "katalog nezná počet kláves"
+    },
+    "conflict": {
+      "keyTaken": "klávesa už má vazbu, zůstane beze změny",
+      "keyOutOfRange": "tlačítko tolik kláves nemá",
+      "notSupported": "přístroj tento povel neumí",
+      "controllerLocked": "ovladač je zamčený"
+    },
+    "skipped": {
+      "notOnActuator": "není připojeno na KNX aktor",
+      "notOnInput": "není připojeno na binární vstup",
+      "noArea": "schéma adres pro tento druh prvku nemá oblast",
+      "colour": "barva se neřeší, založí se jen spínání a stmívání"
+    }
+  },
   "proposal": {
     "open": "Navrhnout zapojení",
     "title": "Návrh zapojení",
@@ -1740,7 +1785,8 @@
       "dcLoadUnknown": "Nový zdroj {{label}} nemá výkon – doplň ho v rozvaděči a u LED pásků vyplň spotřebu na metr a délku.",
       "noLedSource": "LED pásky bez zdroje: {{count}}. Dej do místnosti LED zdroj (u barevných a digitálních pásků i ovladač), nebo přepni instalaci na KNX.",
       "noRoom": "{{count}} prvků neleží v žádné místnosti.",
-      "noSwitch": "{{room}}: svítidlo nebo motor bez spínače v místnosti – připojí se přímo do obvodu."
+      "noSwitch": "{{room}}: svítidlo nebo motor bez spínače v místnosti – připojí se přímo do obvodu.",
+      "groupRangeFull": "Skupinové adresy se nenavrhly. {{reason}}"
     },
     "kind": {
       "socket": "zásuvky",
@@ -1797,13 +1843,15 @@
     "scheme": "Struktura adres",
     "schemeOpt": {
       "functionFloor": "funkce / podlaží / pořadí",
-      "floorFunction": "podlaží / funkce / pořadí"
+      "floorFunction": "podlaží / funkce / pořadí",
+      "roles": "oblast / role / funkce"
     },
     "export": "Export pro ETS (CSV)",
     "address": "Adresa",
     "name": "Název",
     "function": "Funkce",
     "manual": "ručně",
+    "verify": "ověřit podle přístroje",
     "fileName": "skupinove-adresy",
     "ets": {
       "open": "Načíst z ETS (.knxproj)",

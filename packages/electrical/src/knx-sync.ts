@@ -1,12 +1,5 @@
-import {
-  type BusMemberRef,
-  type ControlFunction,
-  type Id,
-  type Project,
-  CommandError,
-  defineCommand,
-} from '@ed/core';
-import { KNX_DPT } from './knx-export';
+import { type BusMemberRef, type Id, type Project, CommandError, defineCommand } from '@ed/core';
+import { functionDpt, gaDpt } from './knx-export';
 import { parseGroupAddress } from './wiring-commands';
 
 /**
@@ -50,12 +43,6 @@ export interface KnxSyncPlan {
   devices: KnxSyncDevice[];
   linesOnlyEts: EtsSnapshot['lines'];
 }
-
-/** „DPST-1-1“ (zápis exportu) → „1.001“ (zápis importu). */
-const dptOf = (f: ControlFunction) => {
-  const [, main, sub] = KNX_DPT[f].split('-');
-  return `${main}.${sub!.padStart(3, '0')}`;
-};
 
 const norm = (s: string) => s.trim().toLocaleLowerCase('cs');
 const mainType = (dpt: string) => dpt.split('.')[0]!;
@@ -123,7 +110,7 @@ export function diffKnxproj(p: Project, ets: EtsSnapshot): KnxSyncPlan {
     if (e.name.trim() && e.name.trim() !== g.name.trim()) change.toName = e.name.trim();
     if (change.toAddress !== undefined || change.toName !== undefined)
       (g.locked ? locked : changes).push(change);
-    const expected = dptOf(g.function);
+    const expected = gaDpt(p, g) ?? functionDpt(p, g.function);
     if (e.dpt && mainType(e.dpt) !== mainType(expected))
       dptMismatch.push({ id: g.id, address: g.address, expected, ets: e.dpt });
   }

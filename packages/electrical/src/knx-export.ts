@@ -1,20 +1,53 @@
-import type { ControlFunction, GroupAddress, Project } from '@ed/core';
+import {
+  FUNCTION_ROLE,
+  GA_AREAS,
+  GA_ROLES,
+  type ControlFunction,
+  type GaRole,
+  type GroupAddress,
+  type KnxScheme,
+  type Project,
+  gaAreaOf,
+  gaRoleOf,
+} from '@ed/core';
+import type { CatalogItem } from '@ed/catalog';
 import { keyNames } from './connection-commands';
-import { groupAddressOf, parseGroupAddress } from './wiring-commands';
+import { knxIndex } from './knx-elements';
+import { knxSchemeOf } from './knx-plan';
+import { parseGroupAddress } from './wiring-commands';
 
 /**
  * Export skupinových adres pro ETS (US-09): CSV se třemi úrovněmi jako export ETS
- * („Group name“, „Address“ …); hlavní a střední skupiny mají vlastní řádky s pomlčkou.
- * Datový typ podle funkce: spínání 1.001, stmívání 3.007, žaluzie 1.008, scéna 17.001.
+ * („Group name“, „Address“ …) a XML ve formátu ETS GA export. Hlavní a střední skupiny se
+ * pojmenují podle struktury adres projektu, datový typ má každá adresa.
  */
 
-/** Datový typ ETS podle funkce (export i kontrola importu). */
-export const KNX_DPT: Record<ControlFunction, string> = {
-  switch: 'DPST-1-1',
-  dim: 'DPST-3-7',
-  blind: 'DPST-1-8',
-  scene: 'DPST-17-1',
-};
+/** Datový typ scény; ostatní typy jsou ve schématu rolí. */
+const SCENE_DPT = '17.001';
+
+/** Datový typ, který roli odpovídá podle schématu projektu. */
+export const roleDpt = (scheme: KnxScheme, role: GaRole | 'scene'): string =>
+  role === 'scene' ? SCENE_DPT : scheme.roles[role].dpt;
+
+/** Datový typ povelu funkce ve výchozí roli. */
+export const functionDpt = (p: Pick<Project, 'knxScheme'>, f: ControlFunction): string =>
+  roleDpt(knxSchemeOf(p), FUNCTION_ROLE[f]);
+
+/**
+ * Datový typ adresy „1.001“: uložený; adresám z dřívějších verzí (bez role) podle funkce.
+ * Null = chybí.
+ */
+export const gaDpt = (
+  p: Pick<Project, 'knxScheme'>,
+  g: Pick<GroupAddress, 'dpt' | 'role' | 'function'>,
+): string | null =>
+  g.dpt !== undefined ? g.dpt : g.role ? null : roleDpt(knxSchemeOf(p), gaRoleOf(g));
+
+/** „1.001“ → „DPST-1-1“ (zápis ETS). */
+export function etsDpt(dpt: string): string {
+  const [main, sub] = dpt.split('.');
+  return `DPST-${Number(main)}-${Number(sub)}`;
+}
 
 const FUNCTION_CS: Record<ControlFunction, string> = {
   switch: 'Spínání',
@@ -31,14 +64,33 @@ const FUNCTION_BY_GROUP: Record<number, ControlFunction> = {
 };
 
 const q = (s: string) => `"${s.replaceAll('"', '""')}"`;
+const oneLine = (s: string) => s.replace(/\s*[\r\n]+\s*/g, ' ');
 
-export interface GroupAddressCsvOptions {
+export interface GroupAddressExportOptions {
   /** Název funkce pro hlavní/střední skupinu (UI předá text z i18n). */
   functionName?: (f: ControlFunction) => string;
+  /** Katalog: přiřadí stisky k adresám vícekanálových pásků; bez něj jen podle shodného cíle. */
+  itemOf?: (code: string) => CatalogItem | null;
+  /** Poznámka u adres, které je třeba ověřit podle přístroje. */
+  verifyText?: string;
 }
 
-export function groupAddressCsv(p: Project, opts: GroupAddressCsvOptions = {}): string {
+interface EtsRow {
+  name: string;
+  address: [number, number, number];
+  dpt: string | null;
+  description: string;
+}
+interface EtsGroup {
+  main: number;
+  name: string;
+  middles: { middle: number; name: string; rows: EtsRow[] }[];
+}
+
+/** Adresy projektu seřazené do hlavních a středních skupin. */
+function etsGroups(p: Project, opts: GroupAddressExportOptions): EtsGroup[] {
   const fnName = opts.functionName ?? ((f: ControlFunction) => FUNCTION_CS[f]);
+  const scheme = knxSchemeOf(p);
   const floorName = (i: number) => {
     const id = p.floorOrder[i];
     return (id && p.floors[id]?.name) || String(i);
@@ -47,22 +99,30 @@ export function groupAddressCsv(p: Project, opts: GroupAddressCsvOptions = {}): 
     const f = FUNCTION_BY_GROUP[n];
     return f ? fnName(f) : String(n);
   };
-  const [mainName, middleName] =
-    p.groupAddressScheme === 'floorFunction'
-      ? [floorName, functionGroup]
-      : [functionGroup, floorName];
-  const list = Object.values(p.groupAddresses)
-    .map((g) => ({ g, a: parseGroupAddress(g.address) }))
-    .filter((x): x is { g: GroupAddress; a: [number, number, number] } => x.a !== null)
-    .sort((x, y) => x.a[0] - y.a[0] || x.a[1] - y.a[1] || x.a[2] - y.a[2]);
-  const rows = [
-    ['Group name', 'Address', 'Central', 'Unfiltered', 'Description', 'DatapointType', 'Security'],
-  ];
-  const descriptions = new Map<string, string[]>();
+  const roles = p.groupAddressScheme === 'roles';
+  const areaAt = (main: number) => GA_AREAS.find((a) => scheme.areas[a].main === main);
+  const mainName = (main: number) => {
+    if (!roles)
+      return p.groupAddressScheme === 'floorFunction' ? floorName(main) : functionGroup(main);
+    const area = areaAt(main);
+    if (area) return scheme.areas[area].name;
+    return main === scheme.central.main ? scheme.central.name : String(main);
+  };
+  const middleName = (main: number, middle: number) => {
+    if (!roles)
+      return p.groupAddressScheme === 'floorFunction' ? functionGroup(middle) : floorName(middle);
+    const role = GA_ROLES.find(
+      (r) => gaAreaOf(r) === areaAt(main) && scheme.roles[r].middle === middle,
+    );
+    return role ? scheme.roles[role].name : String(middle);
+  };
+
+  const index = knxIndex(p, opts.itemOf ?? (() => null));
+  const presses = new Map<string, string[]>();
   for (const l of Object.values(p.controlLinks)) {
     const b = l.binding;
     if (!b) continue;
-    const g = groupAddressOf(p, l.target, l.function);
+    const g = index.addressFor(l);
     if (!g) continue;
     const d = p.devices[l.controllerId]!;
     const label = d.label.trim() || d.catalogCode + ' ' + d.id.slice(-8);
@@ -72,29 +132,92 @@ export function groupAddressCsv(p: Project, opts: GroupAddressCsvOptions = {}): 
       b.long ? 'dlouhý stisk' : 'krátký stisk',
       keyNames[b.action] + (b.scene ? ' ' + b.scene : ''),
     ].join(' · ');
-    descriptions.set(g.id, [...(descriptions.get(g.id) ?? []), text.replace(/[\r\n]+/g, ' ')]);
+    presses.set(g.id, [...(presses.get(g.id) ?? []), text]);
   }
-  let main = -1;
-  let middle = -1;
-  for (const { g, a } of list) {
-    if (a[0] !== main) {
-      main = a[0];
-      middle = -1;
-      rows.push([mainName(main), `${main}/-/-`, '', '', '', '', 'Auto']);
-    }
-    if (a[1] !== middle) {
-      middle = a[1];
-      rows.push([middleName(middle), `${main}/${middle}/-`, '', '', '', '', 'Auto']);
-    }
-    rows.push([
-      g.name,
-      g.address,
-      '',
-      '',
-      descriptions.get(g.id)?.join(' | ') ?? '',
-      KNX_DPT[g.function],
-      'Auto',
-    ]);
+  const rows = Object.values(p.groupAddresses)
+    .flatMap((g): EtsRow[] => {
+      const address = parseGroupAddress(g.address);
+      if (!address) return [];
+      const description = [
+        ...(g.verify ? [opts.verifyText ?? 'ověřit podle přístroje'] : []),
+        ...(presses.get(g.id) ?? []),
+      ].join(' | ');
+      return [
+        { name: oneLine(g.name), address, dpt: gaDpt(p, g), description: oneLine(description) },
+      ];
+    })
+    .sort(({ address: a }, { address: b }) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const out: EtsGroup[] = [];
+  for (const row of rows) {
+    const [main, middle] = row.address;
+    let group = out.at(-1);
+    if (group?.main !== main) out.push((group = { main, name: mainName(main), middles: [] }));
+    let sub = group.middles.at(-1);
+    if (sub?.middle !== middle)
+      group.middles.push((sub = { middle, name: middleName(main, middle), rows: [] }));
+    sub.rows.push(row);
   }
-  return '﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n') + '\r\n';
+  return out;
+}
+
+export function groupAddressCsv(p: Project, opts: GroupAddressExportOptions = {}): string {
+  const rows = [
+    ['Group name', 'Address', 'Central', 'Unfiltered', 'Description', 'DatapointType', 'Security'],
+  ];
+  for (const g of etsGroups(p, opts)) {
+    rows.push([g.name, `${g.main}/-/-`, '', '', '', '', 'Auto']);
+    for (const m of g.middles) {
+      rows.push([m.name, `${g.main}/${m.middle}/-`, '', '', '', '', 'Auto']);
+      for (const r of m.rows)
+        rows.push([
+          r.name,
+          r.address.join('/'),
+          '',
+          '',
+          r.description,
+          r.dpt ? etsDpt(r.dpt) : '',
+          'Auto',
+        ]);
+    }
+  }
+  return '\uFEFF' + rows.map((r) => r.map(q).join(',')).join('\r\n') + '\r\n';
+}
+
+/** Hodnota atributu XML; znaky, které XML 1.0 nedovoluje, se vynechají. */
+const attr = (s: string) =>
+  s
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('\t', '&#9;');
+
+/** XML „ETS GA export“ (Skupinové adresy → Importovat v ETS). Rozsahy jsou 16bitové adresy. */
+export function groupAddressXml(p: Project, opts: GroupAddressExportOptions = {}): string {
+  const lines = [
+    '<?xml version="1.0" encoding="utf-8" standalone="yes"?>',
+    '<GroupAddress-Export xmlns="http://knx.org/xml/ga-export/01">',
+  ];
+  // adresa 0/0/0 neexistuje, první rozsah začíná jedničkou
+  const range = (name: string, start: number, size: number) =>
+    `<GroupRange Name="${attr(name)}" RangeStart="${Math.max(1, start)}" RangeEnd="${start + size - 1}">`;
+  for (const g of etsGroups(p, opts)) {
+    lines.push('  ' + range(g.name, g.main * 2048, 2048));
+    for (const m of g.middles) {
+      lines.push('    ' + range(m.name, g.main * 2048 + m.middle * 256, 256));
+      for (const r of m.rows)
+        lines.push(
+          `      <GroupAddress Name="${attr(r.name)}" Address="${r.address.join('/')}"` +
+            (r.description ? ` Description="${attr(r.description)}"` : '') +
+            (r.dpt ? ` DPTs="${etsDpt(r.dpt)}"` : '') +
+            ' />',
+        );
+      lines.push('    </GroupRange>');
+    }
+    lines.push('  </GroupRange>');
+  }
+  lines.push('</GroupAddress-Export>');
+  return lines.join('\r\n') + '\r\n';
 }
