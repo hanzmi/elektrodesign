@@ -278,3 +278,162 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
     await client.close();
   }
 });
+
+test('Online MCP – garáž přes data, atomická dávka a schválené vrácení', async ({ page }) => {
+  test.skip(!process.env.LIVE_MCP, 'Vyžaduje živý Worker');
+  await newProject(page);
+  await page.getByTestId('export-mcp').click();
+  await page.getByText('Vytvořit soukromý odkaz').click();
+  const input = page.getByLabel('Adresa serveru MCP');
+  await expect(input).toBeVisible();
+  const client = new Client({ name: 'data', version: '1' });
+  const readOnly = new Client({ name: 'reader', version: '1' });
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(await input.inputValue())));
+    await readOnly.connect(
+      new StreamableHTTPClientTransport(new URL(await page.getByLabel('Pouze čtení').inputValue())),
+    );
+    const names = (await readOnly.listTools()).tools.map((t) => t.name);
+    expect(names).toContain('render_plan');
+    expect(names).not.toContain('preview_edit');
+    expect(names).not.toContain('undo_proposal');
+    expect((await client.listTools()).tools.some((t) => t.name.includes('approve'))).toBe(false);
+    const call = async (name: string, args: Record<string, unknown> = {}) => {
+      const result = await client.callTool({ name, arguments: args });
+      const text = (result.content as { text: string }[])[0]!.text;
+      if (result.isError) throw Error(text);
+      return JSON.parse(text);
+    };
+    const edit = (operations: unknown[]) => call('preview_edit', { operations });
+    const approve = async (proposalId: string) => {
+      await page.getByRole('button', { name: 'Použít změny', exact: true }).click();
+      expect((await call('proposal_status', { proposalId })).status).toBe('applied');
+    };
+    const floorId = (await call('project_summary')).floors[0].id;
+    const create = (entity: string, tempId: string, data: object) => ({
+      action: 'create',
+      entity,
+      tempId,
+      data,
+    });
+    const device = (key: string, catalogCode: string, placement: object) =>
+      create('device', key, { floorId, catalogCode, placement });
+    const free = (x: number, y: number) => ({ kind: 'free', x, y, rotationDeg: 0 });
+    const first = await edit([
+      create('wall', '$wall', {
+        floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 6000, y: 0 },
+        ],
+        thicknessMm: 300,
+      }),
+      create('opening', '$window', {
+        wallId: '$wall',
+        kind: 'window',
+        offsetMm: 2400,
+        widthMm: 1000,
+      }),
+      create('room', '$garage', {
+        floorId,
+        name: 'Garáž',
+        type: 'garage',
+        boundary: {
+          kind: 'manual',
+          polygon: [
+            { x: 0, y: 0 },
+            { x: 6000, y: 0 },
+            { x: 6000, y: 4500 },
+            { x: 0, y: 4500 },
+          ],
+        },
+      }),
+      device('$contact', 'GEN-OKNO-KONTAKT', {
+        kind: 'opening',
+        openingId: '$window',
+        side: 'right',
+        alongMm: 0,
+      }),
+      device('$d1', 'GEN-RZV', free(500, 500)),
+      device('$d2', 'GEN-RZV', free(500, 1000)),
+      create('panel', '$rp', { deviceId: '$d1', label: 'RP' }),
+      create('panel', '$r2', { deviceId: '$d2', label: 'R2' }),
+      create('panelDevice', '$feed', { panelId: '$rp', kind: 'breaker', label: 'FA01' }),
+    ]);
+    expect((await call('list_geometry')).walls).toHaveLength(0);
+    await approve(first.proposalId);
+    const ids = first.impact.ids;
+    const before = await call('list_geometry', { floorId });
+    expect(before.lintels[0].endMm).toBe(3150);
+    const png = await client.callTool({ name: 'render_plan', arguments: { roomId: ids.$garage } });
+    expect((png.content as { data: string }[])[0]!.data).toMatch(/^iVBOR/);
+    const catalog = await call('list_catalog', { search: 'GEN-KNX-TL6', limit: 1 });
+    expect(catalog.items[0].category).toBe('knxPushbutton');
+    const wall = (offsetMm: number) => ({
+      kind: 'wall',
+      wallId: ids.$wall,
+      offsetMm,
+      side: 'right',
+    });
+    const rename = {
+      action: 'update',
+      entity: 'panel',
+      id: ids.$r2,
+      data: { label: 'RG', feedDeviceId: ids.$feed },
+    };
+    await expect(
+      edit([
+        rename,
+        { action: 'move', entity: 'device', id: ids.$contact, data: { placement: wall(9000) } },
+      ]),
+    ).rejects.toThrow('Operace 2');
+    expect((await call('list_circuits', { panelId: ids.$r2 })).panels[0].label).toBe('R2');
+    await expect(edit([{ ...rename, data: { locked: false } }])).rejects.toThrow('locked');
+    const next = await edit([
+      { action: 'move', entity: 'device', id: ids.$contact, data: { placement: wall(3300) } },
+      rename,
+      device('$light', 'GEN-SV-STROP', free(3000, 2200)),
+      device('$key', 'GEN-KNX-TL6', wall(800)),
+      device('$socket', 'GEN-ZAS-1', wall(5200)),
+      create('panelDevice', '$fa', { panelId: ids.$r2, kind: 'breaker', label: 'FA02' }),
+      create('circuit', '$c', { panelDeviceId: '$fa', phase: 'L1' }),
+      create('connection', '$con', {
+        deviceId: '$socket',
+        to: { kind: 'panelDevice', panelDeviceId: '$fa', channel: 1 },
+      }),
+      create('busLine', '$line', { area: 1, line: 1, panelId: ids.$r2 }),
+      create('busMember', '$member', {
+        lineId: '$line',
+        index: 5,
+        member: { kind: 'device', deviceId: '$key' },
+      }),
+      { entity: 'reserves', action: 'update', data: { boxMm: 200 } },
+    ]);
+    expect(next.impact.lengths.length).toBeGreaterThan(0);
+    expect(next.impact.introduced).toBeInstanceOf(Array);
+    await approve(next.proposalId);
+    expect((await call('list_circuits', { panelId: ids.$r2 })).panels[0]).toMatchObject({
+      label: 'RG',
+      fedFrom: ids.$rp,
+      feedDeviceId: ids.$feed,
+    });
+    expect(
+      (await call('list_devices', { search: ids.$contact })).devices[0].placement.offsetMm,
+    ).toBe(3300);
+    expect(
+      (await call('list_devices', { search: next.impact.ids.$socket })).devices[0].circuit,
+    ).toBe('RG/FA02');
+    await expect(call('undo_proposal', { proposalId: first.proposalId })).rejects.toThrow(
+      'Zastaralý',
+    );
+    const undo = await call('undo_proposal', { proposalId: next.proposalId });
+    expect((await call('list_geometry')).devices).toHaveLength(6);
+    await approve(undo.proposalId);
+    expect(await call('list_geometry', { floorId })).toEqual(before);
+    expect((await call('list_circuits', { panelId: ids.$r2 })).panels[0].label).toBe('R2');
+    expect((await call('proposal_status', { proposalId: next.proposalId })).status).toBe('undone');
+  } finally {
+    await readOnly.close();
+    await client.close();
+  }
+});

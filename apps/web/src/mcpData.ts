@@ -18,6 +18,7 @@ import {
   channelBreaker,
   routingHeight,
   circuitLabels,
+  circuitAt,
   connectDevice,
   connectToPanelDeviceRule,
   updatePanelDevice,
@@ -38,6 +39,9 @@ const change = z.strictObject({
 });
 export type Proposal = {
   perform?: () => void;
+  generated?: Id[];
+  undoOf?: string;
+  impact?: unknown;
   proposalId: string;
   project: Project;
   commands: Command[];
@@ -176,7 +180,13 @@ export function proposal(project: Project, args: unknown): Proposal {
   return { project, commands, lines, proposalId: crypto.randomUUID() };
 }
 
-export function detail(p: Project, name: string, args: unknown, opts: RoutingOptions) {
+export function detail(
+  p: Project,
+  name: string,
+  args: unknown,
+  opts: RoutingOptions,
+  full = false,
+) {
   const identify = (id: Id) => {
     const d = p.devices[id],
       t = d ? traceToPanel(p, id).terminal : null;
@@ -215,6 +225,7 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
           cableEntry,
           locked,
           placement,
+          connectionId: connectionOfDevice(p, id)?.id ?? null,
           connection: connectionOfDevice(p, id)?.to ?? null,
           room: room ? { id: room.id, name: room.name, number: room.number } : null,
           assembly: frame
@@ -271,6 +282,8 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
           .map(({ id, laying, a, b }) => ({
             id,
             laying,
+            a,
+            b,
             floorId: p.routeNodes[a]?.floorId,
             toFloorId: p.routeNodes[b]?.floorId,
           })),
@@ -302,6 +315,7 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
       const rating = pd.kind === 'breaker' || pd.kind === 'rcbo' ? pd.ratedCurrentA : null;
       return {
         ...row,
+        circuitId: circuitAt(p, row.panelDeviceId, row.channel)?.id ?? null,
         devices: row.deviceIds.map((id) => ({ id, ...identify(id) })),
         supplyBreakerId:
           pd.kind === 'knxActuator' ? (channelBreaker(p, pd, row.channel)?.id ?? null) : null,
@@ -328,6 +342,9 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
         .map((x) => ({
           id: x.id,
           label: x.label,
+          fedFrom: x.fedFrom,
+          feedDeviceId: x.feedDeviceId,
+          deviceId: x.deviceId,
           devices: Object.values(p.panelDevices)
             .filter((d) => d.panelId === x.id)
             .map(
@@ -378,7 +395,7 @@ export function detail(p: Project, name: string, args: unknown, opts: RoutingOpt
       total: filtered.length,
       byCode: counts('code'),
       bySeverity: counts('severity'),
-      findings: filtered.slice(offset, offset + 50).map((f) => {
+      findings: filtered.slice(offset, full ? undefined : offset + 50).map((f) => {
         const id = f['deviceId'] as Id | undefined;
         return {
           ...(id ? identify(id) : {}),

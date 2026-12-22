@@ -20,6 +20,62 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 const offset = { type: 'integer', minimum: 0 };
 const tools = [
   {
+    name: 'list_geometry',
+    description:
+      'Rozměry a polohy v mm, stěny, otvory, překlady, místnosti, rámečky, zařízení a uzly. Volitelně floorId.',
+    inputSchema: obj({ floorId: str }),
+  },
+  {
+    name: 'list_catalog',
+    description: 'Katalog včetně kategorií a parametrů. Hledání názvem nebo kódem.',
+    inputSchema: obj({
+      search: str,
+      category: str,
+      offset,
+      limit: { type: 'integer', minimum: 1, maximum: 100 },
+    }),
+  },
+  {
+    name: 'render_plan',
+    description: 'PNG půdorysu z modelu. Zadej floorId nebo roomId.',
+    inputSchema: obj({ floorId: str, roomId: str }),
+  },
+  {
+    name: 'undo_proposal',
+    description: 'Navrhni vrácení poslední provedené dávky. Potvrzuje pouze uživatel.',
+    inputSchema: obj({ proposalId: str }, ['proposalId']),
+  },
+  {
+    name: 'preview_edit',
+    description:
+      'Atomický návrh příkazů editoru. Vyžaduje potvrzení v aplikaci. Použij id pro existující položku, tempId jako $a při create/copy a $a v dalších datech. data odpovídají polím modelu v mm. device.create: floorId,catalogCode,placement. device.move: placement {kind:wall,wallId,offsetMm,side:left/right}, {kind:opening,openingId,alongMm,side} nebo {kind:free,x,y,rotationDeg}. panel.update: label,fedFrom nebo feedDeviceId. panelDevice.create: panelId,kind:breaker,label. connection.create: deviceId,to:{kind:panelDevice,panelDeviceId,channel:1}. circuit nastavuje fázi jističe. assembly.create: deviceIds,pitchMm,orientation. wall.create: floorId,points,thicknessMm. route.create: floorId,points,zMm,laying. reserves: boxMm,panelMm,pct. Dopad v impact. Mazání rámečku rozpojí členy, u kabelu ruší ruční volby.',
+    inputSchema: obj(
+      {
+        operations: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 100,
+          items: obj(
+            {
+              action: { type: 'string', enum: ['create', 'update', 'copy', 'move', 'delete'] },
+              entity: {
+                type: 'string',
+                enum: 'floor wall wallNode opening room device assembly panel panelDevice circuit connection cable reserves route routeEdge routeNode busLine busMember groupAddress controlLink'.split(
+                  ' ',
+                ),
+              },
+              id: str,
+              tempId: str,
+              data: { type: 'object' },
+            },
+            ['action', 'entity'],
+          ),
+        },
+      },
+      ['operations'],
+    ),
+  },
+  {
     name: 'list_routes',
     description: 'Dostupné trasy, jejich ID, podlaží a uložení hran. Po 50.',
     inputSchema: obj({ offset }),
@@ -167,6 +223,8 @@ const tools = [
   ...t,
   annotations: {
     readOnlyHint: ![
+      'preview_edit',
+      'undo_proposal',
       'preview_routing',
       'preview_changes',
       'preview_wiring',
@@ -306,10 +364,22 @@ export class LiveProject {
     if (method === 'tools/list') return ok({ tools: available });
     if (method !== 'tools/call' || !available.some((t) => t.name === params?.name))
       return send({ error: { code: -32601, message: 'Unknown method or tool' } });
-    if (this.waiting.size >= 6) return new Response(null, { status: 429 });
+    const reading = available.find((t) => t.name === params?.name)?.annotations.readOnlyHint;
+    if (this.waiting.size >= (reading ? 32 : 6))
+      return new Response('Příliš mnoho současných požadavků.', {
+        status: 429,
+        headers: { 'Retry-After': '2' },
+      });
     const key = crypto.randomUUID();
     const result = await new Promise<unknown>((resolve) => {
-      const timer = setTimeout(() => done(null), params?.name === 'gui_screenshot' ? 25000 : 10000);
+      const timer = setTimeout(
+        () => done(null),
+        ['gui_screenshot', 'render_plan', 'preview_edit', 'undo_proposal'].includes(
+          params?.name ?? '',
+        )
+          ? 30000
+          : 10000,
+      );
       const done = (value: unknown) => {
         clearTimeout(timer);
         this.waiting.delete(key);

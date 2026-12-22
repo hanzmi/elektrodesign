@@ -1,3 +1,5 @@
+import { editProposal, prepareProposal, replay, undoProposal, type Applied } from './mcpEdit';
+import { listGeometry, listCatalog, renderPlan } from './mcpRead';
 import { guiSession, screenImage } from './mcpGui';
 import { routingProposal } from './mcpRouting';
 import { createPortal } from 'react-dom';
@@ -56,6 +58,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<Proposal | null>(null);
+  const last = useRef<Applied | null>(null);
   const queue = useRef<Proposal | null>(null);
   useEffect(() => {
     if (!active) return;
@@ -99,13 +102,17 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
         const { name, key, args } = JSON.parse(e.data);
         try {
           let data: unknown;
-          if (name === 'gui_screenshot' && gui) {
-            const image = await screenImage();
+          if ((name === 'gui_screenshot' && gui) || name === 'render_plan') {
+            const image = name === 'render_plan' ? await renderPlan(p, args) : await screenImage();
+            if (image.data.length > 980000)
+              throw Error('PNG je příliš velké. Vyber konkrétní místnost.');
             if (!disposed && useProjectStore.getState().project.id === id)
               s.send(JSON.stringify({ key, result: { content: [image] } }));
             return;
           }
-          if (name === 'gui_state' && gui) data = gui.state(args);
+          if (name === 'list_geometry') data = listGeometry(p, args);
+          else if (name === 'list_catalog') data = listCatalog(catalogRef.current, args);
+          else if (name === 'gui_state' && gui) data = gui.state(args);
           else if (name === 'bill_of_materials')
             data = billOfMaterials(
               p,
@@ -126,6 +133,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           else if (name === 'ets_csv') data = { csv: groupAddressCsv(p) };
           else if (
             (name === 'preview_gui' && gui) ||
+            name === 'undo_proposal' ||
+            name === 'preview_edit' ||
             name === 'preview_changes' ||
             name === 'preview_wiring' ||
             name === 'preview_routing'
@@ -136,19 +145,35 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                   queue.current.proposalId +
                   '. Nejdřív jej potvrď v aplikaci nebo stáhni.',
               );
-            const next =
-              name === 'preview_gui' && gui
-                ? gui.preview(args)
-                : name === 'preview_routing'
-                  ? routingProposal(p, args, routing.current)
-                  : name === 'preview_wiring'
-                    ? wiringProposal(p, args, routing.current)
-                    : proposal(p, args);
+            const next = prepareProposal(
+              name === 'undo_proposal'
+                ? undoProposal(p, args, last.current, routing.current)
+                : name === 'preview_edit'
+                  ? editProposal(p, args, routing.current)
+                  : name === 'preview_gui' && gui
+                    ? gui.preview(args)
+                    : name === 'preview_routing'
+                      ? routingProposal(p, args, routing.current)
+                      : name === 'preview_wiring'
+                        ? wiringProposal(p, args, routing.current)
+                        : proposal(p, args),
+              routing.current,
+            );
+            if (
+              JSON.stringify(JSON.stringify({ impact: next.impact, changes: next.lines })).length >
+              970000
+            )
+              throw Error('Náhled je příliš velký. Rozděl změny na menší dávky.');
             queue.current = next;
             setPending(next);
             if (dialog.current && !dialog.current.open) dialog.current.showModal();
             statuses.current.set(next.proposalId, 'pending');
-            data = { proposalId: next.proposalId, status: 'pending', changes: next.lines };
+            data = {
+              proposalId: next.proposalId,
+              status: 'pending',
+              changes: next.lines,
+              impact: next.impact,
+            };
           } else if (name === 'proposal_status' || name === 'withdraw_proposal') {
             const proposalId =
               z.strictObject({ proposalId: z.string().optional() }).parse(args).proposalId ??
@@ -167,12 +192,13 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           } else
             data =
               name === 'project_summary' ? read(p, name) : detail(p, name, args, routing.current);
-          s.send(
-            JSON.stringify({
-              key,
-              result: { content: [{ type: 'text', text: JSON.stringify(data) }] },
-            }),
-          );
+          const message = JSON.stringify({
+            key,
+            result: { content: [{ type: 'text', text: JSON.stringify(data) }] },
+          });
+          if (message.length > 990000)
+            throw Error('Příliš velká odpověď. Použij filtr nebo menší stránku.');
+          s.send(message);
         } catch (err) {
           s.send(
             JSON.stringify({
@@ -203,6 +229,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     });
     return () => {
       disposed = true;
+      last.current = null;
       statuses.current.clear();
       setGuiUrl('');
       setReadUrl('');
@@ -359,7 +386,15 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       <p role="status">{message}</p>
       {pending && (
         <>
-          <h3>Návrh změn</h3>
+          <h3>{pending.undoOf ? 'Vrácení návrhu' : 'Návrh změn'}</h3>
+          {pending.impact !== undefined && (
+            <details>
+              <summary>Rozdíl, mazání, nálezy a délky kabelů</summary>
+              <pre style={{ maxHeight: 200, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
+                {JSON.stringify(pending.impact, null, 2)}
+              </pre>
+            </details>
+          )}
           <ul style={{ maxHeight: 200, overflow: 'auto', overflowWrap: 'anywhere' }}>
             {pending.lines.map((line) => (
               <li key={line}>{line}</li>
@@ -384,8 +419,28 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                 }
                 return;
               }
-              s.batch(pending.commands, 'Návrh MCP');
+              if (pending.undoOf) {
+                if (
+                  last.current?.after !== s.project ||
+                  last.current.proposalId !== pending.undoOf ||
+                  !s.history.canUndo
+                ) {
+                  statuses.current.set(pending.proposalId, 'stale');
+                  setMessage('Zastaralý návrh.');
+                  return;
+                }
+                s.undo();
+                last.current = null;
+                statuses.current.set(pending.undoOf, 'undone');
+                statuses.current.set(pending.proposalId, 'applied');
+                setMessage('Návrh vrácen.');
+                return;
+              }
+              s.batch(pending.commands, 'Návrh MCP', replay(pending.generated ?? []));
               const error = useProjectStore.getState().commandError;
+              const after = useProjectStore.getState().project;
+              if (!error && after !== s.project)
+                last.current = { before: s.project, after, proposalId: pending.proposalId };
               statuses.current.set(pending.proposalId, error ? 'failed' : 'applied');
               setMessage(error || 'Návrh proveden. Všechny změny vrátíš jedním krokem Zpět.');
             }}

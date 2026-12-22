@@ -82,6 +82,12 @@ export const setGroupAddressScheme = defineCommand<{ scheme: GroupAddressScheme 
 // ---------------------------------------------------------------- obvody a fáze
 
 /** Obvod (uložené údaje) na vývodu přístroje, nebo undefined. */
+/** Removes the explicit phase record, leaving the breaker and its connections intact. */
+export const removeCircuit = defineCommand<{ id: Id }>('circuit.remove', (d, { id }) => {
+  if (!d.circuits[id]) throw new CommandError('Obvod neexistuje.');
+  delete d.circuits[id];
+});
+
 export function circuitAt(p: Project | D, panelDeviceId: Id, channel: number) {
   return Object.values(p.circuits).find(
     (c) => c.panelDeviceId === panelDeviceId && c.channel === channel,

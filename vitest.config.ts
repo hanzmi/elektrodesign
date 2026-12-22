@@ -15,6 +15,7 @@ export default defineConfig({
       'fixtures/**/*.test.ts',
       'tools/**/*.test.ts',
       'worker/**/*.test.ts',
+      'apps/web/src/mcpEdit.test.ts',
     ],
     environment: 'node',
     env: { ED_PERF_SCALE: perfScale },

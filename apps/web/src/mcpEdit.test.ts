@@ -1,0 +1,202 @@
+import { describe, it, expect } from 'vitest';
+import { History, createProject, createSeededIdGenerator, type Id } from '@ed/core';
+import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
+import { setDeviceFlags } from '@ed/geometry';
+import { loadBuiltinProfile } from '@ed/rules';
+import { editProposal, replay, undoProposal } from './mcpEdit';
+const opts = {
+  profile: loadBuiltinProfile('CZ-2026-12'),
+  itemOf: (code: string) => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code) ?? null,
+};
+const create = (entity: string, tempId: string, data: object) => ({
+  action: 'create',
+  entity,
+  tempId,
+  data,
+});
+const floor = create('floor', '$f', { name: 'Garáž' });
+const wall = create('wall', '$w', {
+  floorId: '$f',
+  points: [
+    { x: 0, y: 0 },
+    { x: 5000, y: 0 },
+  ],
+  thicknessMm: 300,
+});
+const at = (offsetMm: number) => ({ kind: 'wall', wallId: '$w', side: 'right', offsetMm });
+const socket = create('device', '$s', {
+  catalogCode: 'GEN-ZAS-1',
+  floorId: '$f',
+  placement: at(300),
+});
+function setup() {
+  const initial = createProject({ name: 'Test' }, createSeededIdGenerator(7));
+  const history = new History(initial);
+  const run = (operations: object[]) => {
+    const preview = editProposal(history.state, { operations }, opts);
+    const after = history.executeBatch(preview.commands, replay(preview.generated!), 'MCP');
+    const info = preview.impact as { ids: Record<string, Id>; deleted: object[] };
+    return { ...info, after, proposalId: preview.proposalId, before: preview.project };
+  };
+  return { initial, history, run };
+}
+describe('MCP bez DOM', () => {
+  it('generované identifikátory odpovídají historii, rámeček a kopie trasy jdou vrátit', () => {
+    const { run, initial, history } = setup();
+    const result = run([
+      floor,
+      wall,
+      socket,
+      { action: 'copy', entity: 'device', id: '$s', tempId: '$s2', data: { placement: at(371) } },
+      create('assembly', '$a', {
+        deviceIds: ['$s', '$s2'],
+        orientation: 'horizontal',
+        pitchMm: 71,
+      }),
+      { action: 'copy', entity: 'assembly', id: '$a', tempId: '$b', data: { placement: at(2000) } },
+      create('route', '$r', {
+        floorId: '$f',
+        laying: 'floorConduit',
+        zMm: -50,
+        points: [
+          { x: 100, y: 100 },
+          { x: 500, y: 100 },
+          { x: 500, y: 900 },
+        ],
+      }),
+      { action: 'copy', entity: 'route', id: '$r', tempId: '$r2', data: { dxMm: 10, dyMm: 0 } },
+      { action: 'update', entity: 'route', id: '$r2', data: { label: 'Kopie' } },
+    ]);
+    expect(result.after.routes[result.ids['$r2']!]!.label).toBe('Kopie');
+    expect(result.after.assemblies[result.ids['$b']!]!.members).toHaveLength(2);
+    expect(
+      undoProposal(history.state, { proposalId: result.proposalId }, result, opts).undoOf,
+    ).toBe(result.proposalId);
+    expect(history.undo()).toEqual(initial);
+    expect(() =>
+      undoProposal(history.state, { proposalId: result.proposalId }, result, opts),
+    ).toThrow('Zastaralý');
+  });
+  it('odmítne nepřímou změnu zamčeného prvku i s předchozí platnou operací', () => {
+    const { run, history } = setup();
+    const { ids } = run([floor, wall, socket]);
+    history.execute(setDeviceFlags({ id: ids['$s']!, locked: true }), {
+      actor: 'user',
+      ids: createSeededIdGenerator(8),
+    });
+    const before = history.state;
+    expect(() =>
+      run([
+        { action: 'update', entity: 'floor', id: ids['$f'], data: { name: 'X' } },
+        { action: 'delete', entity: 'floor', id: ids['$f'] },
+      ]),
+    ).toThrow(/Operace 2.*Zamčen/);
+    expect(history.state).toBe(before);
+    expect(() =>
+      run([{ action: 'move', entity: 'wall', id: ids['$w'], data: { offsetMm: 100 } }]),
+    ).toThrow(/zamčen/);
+  });
+  it('uvádí kaskádu a nepovolí libovolnou změnu modelu', () => {
+    const { run, history } = setup();
+    const { ids } = run([floor, wall, socket]);
+    expect(() =>
+      run([{ action: 'update', entity: 'device', id: ids['$s'], data: { locked: false } }]),
+    ).toThrow('locked');
+    expect(() => run([socket])).toThrow('Neznámý dočasný');
+    expect(() => run([floor, floor])).toThrow('Dočasné ID');
+    run([floor]);
+    const result = run([{ action: 'delete', entity: 'floor', id: ids['$f'] }]);
+    expect(result.deleted).toContainEqual({ entity: 'devices', id: ids['$s'] });
+    expect(history.undo().devices[ids['$s']!]).toBeDefined();
+  });
+});
+
+it('garáž bez prohlížeče – okno, přívod, obvod, KNX a návrat jedním krokem', () => {
+  const { run, history } = setup();
+  const free = (x: number, y: number) => ({ kind: 'free', x, y, rotationDeg: 0 });
+  const panel = (name: string, x: number) => [
+    create('device', '$d' + name, {
+      floorId: '$f',
+      placement: free(x, 300),
+      catalogCode: 'GEN-RZV',
+    }),
+    create('panel', '$' + name, { label: name, deviceId: '$d' + name }),
+  ];
+  const base = run([
+    floor,
+    wall,
+    create('opening', '$o', { wallId: '$w', offsetMm: 2000, widthMm: 1000, kind: 'window' }),
+    create('device', '$contact', {
+      catalogCode: 'GEN-OKNO-KONTAKT',
+      floorId: '$f',
+      placement: { kind: 'opening', openingId: '$o', side: 'right', alongMm: 0 },
+    }),
+    ...panel('RP', 500),
+    ...panel('R2', 4500),
+  ]);
+  const ids = base.ids,
+    floorId = ids['$f'],
+    wallId = ids['$w'];
+  const change = run([
+    {
+      action: 'move',
+      entity: 'device',
+      id: ids['$contact'],
+      data: { placement: { ...at(3000), wallId } },
+    },
+    create('panelDevice', '$fuse', { panelId: ids['$RP'], kind: 'breaker', label: 'FA01' }),
+    {
+      action: 'update',
+      entity: 'panel',
+      id: ids['$R2'],
+      data: { label: 'RG', feedDeviceId: '$fuse' },
+    },
+    create('device', '$lamp', {
+      floorId,
+      catalogCode: 'GEN-SV-STROP',
+      placement: free(2000, 2000),
+    }),
+    create('device', '$knx', {
+      floorId,
+      catalogCode: 'GEN-KNX-TL6',
+      placement: { ...at(3500), wallId },
+    }),
+    create('device', '$socket', {
+      floorId,
+      catalogCode: 'GEN-ZAS-1',
+      placement: { ...at(4100), wallId },
+    }),
+    create('panelDevice', '$fa', { panelId: ids['$R2'], kind: 'breaker', label: 'FA02' }),
+    create('connection', '$wire', {
+      deviceId: '$socket',
+      to: { kind: 'panelDevice', panelDeviceId: '$fa', channel: 1 },
+    }),
+    create('circuit', '$phase', { panelDeviceId: '$fa', phase: 'L2' }),
+    create('cable', '$cable', { deviceId: '$socket', kind: 'power', cableType: 'CYKY-J 3×2,5' }),
+    create('busLine', '$line', { area: 1, line: 1, panelId: ids['$R2'] }),
+    create('busMember', '$member', {
+      lineId: '$line',
+      index: 10,
+      member: { kind: 'device', deviceId: '$knx' },
+    }),
+    create('controlLink', '$link', {
+      controllerId: '$knx',
+      target: { kind: 'device', deviceId: '$lamp' },
+      function: 'switch',
+      binding: { key: 1, long: false, action: 'toggle' },
+    }),
+    create('groupAddress', '$ga', {
+      target: { kind: 'device', deviceId: '$lamp' },
+      function: 'switch',
+      address: '1/1/1',
+    }),
+  ]);
+  expect(change.after.panels[ids['$R2']!]).toMatchObject({ label: 'RG', fedFrom: ids['$RP'] });
+  expect(change.after.devices[ids['$contact']!]!.placement).toMatchObject({ offsetMm: 3000 });
+  expect(change.after.circuits[change.ids['$phase']!]!.phase).toBe('L2');
+  expect(change.after.groupAddresses[change.ids['$ga']!]!.address).toBe('1/1/1');
+  expect(undoProposal(history.state, { proposalId: change.proposalId }, change, opts).undoOf).toBe(
+    change.proposalId,
+  );
+  expect(history.undo()).toEqual(base.after);
+});

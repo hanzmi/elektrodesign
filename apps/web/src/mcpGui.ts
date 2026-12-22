@@ -87,12 +87,21 @@ function describe(el: HTMLElement) {
   };
 }
 function checkScreen() {
-  if (
-    document.querySelector(
-      'dialog[open][data-mcp-private],dialog[open][aria-labelledby="buildings-title"],[data-testid=bug-dialog]',
-    )
-  )
-    throw Error('Zavři soukromé okno v aplikaci.');
+  const dialog = document.querySelector(
+    'dialog[open][data-mcp-private],dialog[open][aria-labelledby="buildings-title"],[data-testid=bug-dialog]',
+  );
+  if (dialog)
+    throw Error(
+      'Zavři soukromé okno „' +
+        (dialog.getAttribute('aria-label') ||
+          dialog.querySelector('h1,h2,h3')?.textContent ||
+          (dialog.hasAttribute('data-mcp-private')
+            ? 'ElektroDesign MCP'
+            : dialog.hasAttribute('data-testid')
+              ? 'Nahlásit chybu'
+              : 'Moje stavby')) +
+        '“.',
+    );
 }
 export async function screenImage() {
   checkScreen();

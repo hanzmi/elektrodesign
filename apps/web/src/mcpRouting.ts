@@ -25,6 +25,7 @@ export function withRooms(p: Project) {
   const floors = new Map<Id, ReturnType<typeof resolveFloorRooms>['rooms']>();
   return (row: CableRow) => ({
     ...row,
+    settingsId: cableOf(p, row.deviceId, row.kind, row.port)?.id ?? null,
     segments: row.segments?.flatMap((seg) => {
       const { from: a, to: b } = seg;
       if (a.floorId !== b.floorId) return [{ ...seg, room: null }];
