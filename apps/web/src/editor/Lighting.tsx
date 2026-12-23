@@ -70,10 +70,22 @@ export function Lighting({ disabled }: { disabled: boolean }) {
     </>
   );
 }
+const roomOrder = new Intl.Collator('cs', { numeric: true, sensitivity: 'accent' });
 function Rooms({ floor, close }: { floor: Id; close: () => void }) {
   const { project: p, selection } = useProjectStore();
   const rooms = useMemo(
-    () => resolveFloorRooms(p, floor).rooms.filter((r) => r.polygon?.length),
+    () =>
+      resolveFloorRooms(p, floor)
+        .rooms.filter((r) => r.polygon?.length)
+        .map((r, i) => {
+          const { name, number } = p.rooms[r.id]!;
+          return { ...r, displayName: name.trim() || 'Místnost ' + (i + 1), number };
+        })
+        .sort(
+          (a, b) =>
+            roomOrder.compare(a.displayName, b.displayName) ||
+            roomOrder.compare(a.number, b.number),
+        ),
     [p, floor],
   );
   const [id, set] = useState(selection?.kind === 'room' ? selection.id : null);
@@ -84,10 +96,9 @@ function Rooms({ floor, close }: { floor: Id; close: () => void }) {
         <strong>Model osvětlení</strong>
         {room && (
           <select aria-label="Místnost" value={room.id} onChange={(e) => set(e.target.value as Id)}>
-            {rooms.map((r, i) => (
+            {rooms.map((r) => (
               <option key={r.id} value={r.id}>
-                {p.rooms[r.id]!.number} {p.rooms[r.id]!.name || 'Místnost ' + (i + 1)} ·{' '}
-                {fmt(r.areaM2 ?? 0)} m²
+                {r.number} {r.displayName} · {fmt(r.areaM2 ?? 0)} m²
               </option>
             ))}
           </select>

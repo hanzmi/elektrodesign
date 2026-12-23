@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { newProject, drawPolyline } from './helpers';
+import { newProject, drawPolyline, drawTwoRooms, useTool, selectMode, clickMm } from './helpers';
 async function setup(page: Page) {
   await newProject(page);
   await page.getByTestId('guide-draw').click();
@@ -194,4 +194,26 @@ test('CCT – samostatný tok, příkon a jas obou bílých kanálů', async ({ 
   await expect(field('Teplá bílá (lm/m)')).toHaveValue('400');
   await expect(field('Studená bílá (W/m)')).toHaveValue('8');
   await expect(output).toContainText('14 W');
+});
+
+test('osvětlení řadí podle českého názvu a zachová vybranou místnost', async ({ page }) => {
+  await newProject(page);
+  await drawTwoRooms(page);
+  await useTool(page, 'Místnost');
+  await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+  await selectMode(page);
+  for (const [x, name] of [
+    [1000, 'Chodba'],
+    [4000, 'Hala'],
+  ] as const) {
+    await clickMm(page, x, 1500);
+    const field = page.getByLabel('Název', { exact: true });
+    await field.fill(name);
+    await field.press('Enter');
+  }
+  await clickMm(page, 1000, 1500);
+  await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
+  const rooms = page.getByRole('combobox', { name: 'Místnost', exact: true });
+  await expect(rooms.locator('option')).toHaveText([/Hala/, /Chodba/]);
+  await expect(rooms.locator('option:checked')).toHaveText(/Chodba/);
 });
