@@ -141,13 +141,15 @@ export function elevationWiring(
       connected.add(id);
       if (c.lintelDetour) {
         const feed = frameFeed(p, id);
+        // Sledujeme skutečnou odbočku od tohoto konce. Výška trasy se
+        // může lišit od výchozí roviny, například po úpravě skladby.
+        const end = index === 1 ? c.points : c.points.slice().reverse();
+        const rise = end.find((pt, i) => i > 0 && pt.zMm !== end[0]!.zMm);
         if (
           feed.entry &&
-          device.heightMm !== null &&
-          c.points.some(
-            (pt) =>
-              pt.floorId === w.floorId && pt.zMm === conduitZ(p.floors[w.floorId]!, feed.entry!),
-          )
+          rise &&
+          rise.floorId === w.floorId &&
+          (feed.entry === 'ceilingConduit' ? rise.zMm > end[0]!.zMm : rise.zMm < end[0]!.zMm)
         )
           shownEntry.add(feed.id);
         continue;
