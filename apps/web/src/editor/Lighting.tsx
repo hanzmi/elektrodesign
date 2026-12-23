@@ -2,7 +2,7 @@ import { StripForm } from './StripForm';
 import { StripSwap } from './StripSwap';
 import { stripSettings } from '../stripTypes';
 import { saveCatalogItems } from '@ed/geometry';
-import { roomFinder, connectDevice, planStripLinks } from '@ed/electrical';
+import { roomFinder, connectDevice, ledChannelCount, planStripLinks } from '@ed/electrical';
 import { type Id, type Device } from '@ed/core';
 import { roomLighting, lightingResult, groupMix } from '../roomLighting';
 import {
@@ -553,7 +553,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               <option value="">Vlastní pásky…</option>
               {types.map((i) => (
                 <option key={i.code} value={i.code}>
-                  {i.name} · {i.led?.voltageV} V{' '}
+                  {t(`led.kind.${ledChannelCount(i)}`)} · {i.name} · {i.led?.voltageV} V{' '}
                   {i.priceCzk != null ? '· ' + fmt(i.priceCzk) + ' Kč/m' : ''}
                 </option>
               ))}

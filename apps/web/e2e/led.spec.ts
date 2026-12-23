@@ -276,3 +276,61 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(page.getByTestId('panel-fuse')).toHaveCount(1);
   await expect(device('F AK1')).toHaveCount(0);
 });
+
+test('zapojená dvojice jednobarevných pásků vyměněná v Osvětlení za CCT dostane druhý kanál', async ({
+  page,
+}) => {
+  await newProject(page);
+  await page.getByTestId('guide-draw').click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.getByTestId('guide-rooms').click();
+  await page.keyboard.press('Escape');
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 3200, 300);
+  await pickItem(page, 'GEN-LED24-1');
+  await clickMm(page, 1000, 1500);
+  await clickMm(page, 2400, 1500);
+  await selectMode(page);
+  await clickMm(page, 3200, 50);
+  await page.getByTestId('panel-add-breaker').click();
+  await page.getByTestId('panel-device').first().getByRole('button').first().click();
+  await page.getByTestId('pd-kind').selectOption({ label: 'KNX aktor' });
+  await page.getByTestId('pd-channel-type').selectOption({ label: 'LED CV' });
+  await page.getByTestId('pd-channels').fill('4');
+  await page.getByTestId('pd-channels').press('Enter');
+  await clickMm(page, 1000, 1500);
+  await openConnect(page);
+  await page.getByTestId('connect-mode-panel').click();
+  await page.getByTestId('connect-device').selectOption({ index: 1 });
+  await expect(page.getByTestId('connect-color-2')).toHaveCount(0);
+  await page.getByTestId('connect-save').click();
+  await page.getByTestId('connect-popover').getByRole('button', { name: 'Zrušit' }).click();
+
+  await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
+  await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  const lux = page.locator('dialog.lux');
+  await expect(lux.getByTestId('strip-kind')).toHaveText('Teď použitý: 1 barva');
+  await expect(lux.getByTestId('strip-swap-pending')).toHaveCount(0);
+  await lux.getByTestId('strip-swap-to').selectOption('GEN-LED24-CCT');
+  await expect(lux.getByTestId('strip-swap-to').locator('option:checked')).toHaveText(/^CCT · /);
+  await expect(lux.getByTestId('strip-swap-pending')).toBeVisible();
+  if (process.env['ZZ_KIND'])
+    await lux.locator('aside').last().screenshot({ path: process.env['ZZ_KIND'] });
+  await lux.getByTestId('strip-swap-apply').click();
+  await expect(lux.getByTestId('strip-kind')).toHaveText('Teď použitý: CCT');
+  await lux.locator('header button').click();
+
+  await clickMm(page, 1000, 1500);
+  await openConnect(page);
+  await expect(page.getByTestId('connect-color-1')).toHaveValue('1');
+  await expect(page.getByTestId('connect-color-2')).toHaveValue('2');
+});

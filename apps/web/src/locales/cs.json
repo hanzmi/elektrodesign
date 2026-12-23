@@ -952,7 +952,16 @@
     "wattsTotal": "Celková spotřeba (W/m)",
     "wattsSum": "Celkem {{w}} W/m",
     "split": "Rozdělit celkovou spotřebu rovným dílem",
+    "kind": {
+      "1": "1 barva",
+      "2": "CCT",
+      "3": "RGB",
+      "4": "RGBW",
+      "5": "RGB+CCT"
+    },
     "swap": {
+      "now": "Teď použitý: {{kind}}",
+      "pending": "Zatím nevyměněno. Potvrď tlačítkem níže.",
       "to": "Vyměnit pásek za",
       "choose": "Vyber jiný pásek…",
       "own": "Vlastní pásky",
