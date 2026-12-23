@@ -214,26 +214,7 @@ export function billOfMaterials(
     (d) => onFloor(d.floorId) && (!scope || scope.has(d.id)),
   );
 
-  const counts = new Map<string, number>();
-  const strips = new Map<string, { m: number; missing: number }>();
-  for (const d of devices) {
-    counts.set(d.catalogCode, (counts.get(d.catalogCode) ?? 0) + 1);
-    if (items.get(d.catalogCode)?.led?.role === 'strip') {
-      const s = strips.get(d.catalogCode) ?? { m: 0, missing: 0 };
-      strips.set(d.catalogCode, s);
-      if (d.led?.lengthM) s.m += d.led.lengthM;
-      else s.missing += 1;
-    }
-    locate?.('device:' + d.catalogCode, d.id);
-  }
-  const deviceRows = [...counts].map(([code, count]) => ({
-    code,
-    item: items.get(code) ?? null,
-    count,
-    // součet desetinných délek bez zbytku po plovoucí čárce
-    lengthM: strips.has(code) ? Math.round(strips.get(code)!.m * 1000) / 1000 : null,
-    missingLength: strips.get(code)?.missing ?? 0,
-  }));
+  const deviceRows = deviceQuantities(devices, (code) => items.get(code) ?? null, locate);
   deviceRows.sort(
     (a, b) =>
       (a.item ? CATEGORY_ORDER[a.item.category] : 99) -
@@ -305,4 +286,32 @@ export function billOfMaterials(
         ? summarizeCables(cables.rows.filter((r) => scope.has(r.deviceId))).totals
         : (cables?.totals ?? []),
   };
+}
+
+export function deviceQuantities(
+  devices: readonly Project['devices'][Id][],
+  itemOf: (code: string) => CatalogItem | null,
+  locate?: Locate,
+) {
+  const counts = new Map<string, number>();
+  const strips = new Map<string, { m: number; missing: number }>();
+  for (const d of devices) {
+    counts.set(d.catalogCode, (counts.get(d.catalogCode) ?? 0) + 1);
+    if (itemOf(d.catalogCode)?.led?.role === 'strip') {
+      const s = strips.get(d.catalogCode) ?? { m: 0, missing: 0 };
+      strips.set(d.catalogCode, s);
+      if (d.led?.lengthM) s.m += d.led.lengthM;
+      else s.missing += 1;
+    }
+    locate?.('device:' + d.catalogCode, d.id);
+  }
+  const deviceRows = [...counts].map(([code, count]) => ({
+    code,
+    item: itemOf(code) ?? null,
+    count,
+    // součet desetinných délek bez zbytku po plovoucí čárce
+    lengthM: strips.has(code) ? Math.round(strips.get(code)!.m * 1000) / 1000 : null,
+    missingLength: strips.get(code)?.missing ?? 0,
+  }));
+  return deviceRows;
 }

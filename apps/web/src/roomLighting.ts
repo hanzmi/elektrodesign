@@ -1,6 +1,7 @@
 import type { Project, Id } from '@ed/core';
 import { resolveDevice, pointInPolygon, dirOf, type Vec2 } from '@ed/geometry';
 import {
+  deviceQuantities,
   grid,
   photometry,
   visible,
@@ -71,7 +72,24 @@ export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, it
     itemOf,
     lights.filter((l) => l.strip).map((l) => l.d.id),
   );
-  return { g, lights, groups, outputs };
+  const stripCosts = deviceQuantities(
+    lights.filter((l) => l.strip).map((l) => l.d),
+    itemOf,
+  ).map(({ code, item, lengthM, missingLength }) => {
+    const priceCzk = p.materialPricesCzk?.['device:' + code] ?? item?.priceCzk ?? null;
+    return {
+      code,
+      name: item?.name ?? code,
+      lengthM,
+      missingLength,
+      priceCzk,
+      totalCzk:
+        priceCzk === null || missingLength || lengthM === null
+          ? null
+          : Math.round(lengthM * Math.round(priceCzk * 100)) / 100,
+    };
+  });
+  return { g, lights, groups, outputs, stripCosts };
 }
 export function lightingResult(
   { g, lights, groups, outputs }: ReturnType<typeof roomLighting>,

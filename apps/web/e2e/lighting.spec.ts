@@ -239,3 +239,42 @@ test('osvětlení řadí podle českého názvu a zachová vybranou místnost', 
   await rooms.selectOption({ index: 0 });
   await expect(rooms.locator('option:checked')).toHaveText(/Hala/);
 });
+
+test('vlastní CCT z e-shopu lze opakovaně umístit a uložit', async ({ page }) => {
+  const { open, map } = await setup(page);
+  await page.route('**/api/strip', (route) =>
+    route.fulfill({
+      json: {
+        name: 'COB Dual',
+        voltage: 24,
+        cct: true,
+        watts: 6,
+        lumens: 600,
+        coolWatts: 8,
+        coolLumens: 900,
+        priceCzk: 150,
+      },
+    }),
+  );
+  await page.getByText('+ Typ pásku').click();
+  await page.getByLabel('Odkaz na e-shop').fill('https://shop.cz/test');
+  await page.getByText('Načíst z e-shopu').click();
+  await expect(page.getByLabel('Název pásku')).toHaveValue('COB Dual');
+  await page.getByText('Uložit a umístit').click();
+  for (const y of [70, 200]) {
+    if (y === 200) await page.getByText('Umístit pásek', { exact: true }).click();
+    await map.click({ position: { x: 70, y } });
+    await map.click({ position: { x: 240, y } });
+    await expect(page.locator('.lux aside h3').first()).toContainText('COB Dual');
+    await expect(page.getByText(/150 Kč\/m · tento úsek/)).toBeVisible();
+  }
+  await page.locator('.lux header button').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await open();
+  await expect(page.getByLabel('Vlastní LED pásky')).toContainText('COB Dual');
+  await page.locator('.strip-costs summary').click();
+  await expect(page.locator('.strip-costs div')).toHaveCount(1);
+  await expect(page.locator('.strip-costs strong')).toContainText('Kč');
+  await expect(page.locator('.lux-row')).toHaveCount(2);
+});

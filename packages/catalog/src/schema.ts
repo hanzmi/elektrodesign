@@ -69,6 +69,13 @@ export const catalogItemSchema = z.object({
   name: z.string().min(1),
   orderCode: z.string().nullable().default(null),
   priceCzk: nullableNumber.default(null),
+  stripProfile: z
+    .object({
+      watts: z.number().positive(),
+      lumens: z.number().positive(),
+      cool: z.object({ watts: z.number().positive(), lumens: z.number().positive() }).optional(),
+    })
+    .optional(),
   /** Id 2D značky (česká výkresová praxe, viz DeviceLayer); null = značka podle kategorie. */
   symbol: z.string().nullable().default(null),
   mounting: z.enum(MOUNTINGS),

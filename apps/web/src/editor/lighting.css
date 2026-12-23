@@ -302,3 +302,49 @@ dialog.lux .lux-hint[role='alert'] {
 .lux-cct .lux-fields {
   margin: 0 0 8px;
 }
+.lux .strip-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.lux .strip-form label {
+  display: grid;
+  gap: 4px;
+  margin: 9px 0;
+  min-width: 0;
+}
+.lux .strip-form fieldset > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.lux .strip-form input,
+.lux .strip-form select {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #9dbbdd;
+  border-radius: 6px;
+  padding: 8px;
+  background: white;
+}
+.lux .strip-form strong {
+  display: block;
+  margin-top: 12px;
+}
+.lux .lux-tools select {
+  max-width: 245px;
+}
+.strip-costs summary {
+  cursor: pointer;
+  color: #096cbb;
+  font-weight: 600;
+}
+.strip-costs > div {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid #dae6ee;
+}

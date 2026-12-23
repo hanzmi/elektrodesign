@@ -1,3 +1,4 @@
+import { stripItem, readStrip } from './stripTypes';
 import { planStripLinks } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import { masonryView } from './masonryView';
@@ -18,6 +19,23 @@ type Handlers = {
   ) => (typeof features)[K]['mode'] extends 'read' ? unknown : { operations: object[] };
 };
 const handlers: Handlers = {
+  read_strip_product(_p, _item, { url }) {
+    return readStrip(url);
+  },
+  preview_strip_type(_p, _item, args) {
+    return {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: {
+            type: 'catalog.saveItems',
+            payload: { items: [stripItem('LED-' + createUlidGenerator().next(), args)] },
+          },
+        },
+      ],
+    };
+  },
   export_ets: (p, _item, { format }) => ({
     format,
     content: format === 'csv' ? groupAddressCsv(p) : groupAddressXml(p),
@@ -113,6 +131,7 @@ const handlers: Handlers = {
       roomId,
       planeMm: plane,
       averageLux: avg,
+      stripCosts: scene.stripCosts,
       minLux: Math.min(...samples),
       maxLux: Math.max(...samples),
       watts,

@@ -326,3 +326,46 @@ it('vrací plán zdiva, bilanci a export ETS bez otevření editoru', () => {
   });
   expect(runFeature('power_report', after, opts.itemOf, {})).toHaveProperty('dc');
 });
+
+it('ukládá přes MCP vlastní CCT se dvěma kanály a oddělí metry a ceny podle typu', async () => {
+  const { initial, run, history } = setup();
+  const { projectCatalogItems, billOfMaterials } = await import('@ed/electrical');
+  const data = {
+    name: 'Zádveří',
+    voltage: 24,
+    priceCzk: 150,
+    profile: { watts: 6, lumens: 600, cool: { watts: 8, lumens: 900 } },
+  };
+  for (const priceCzk of [150, 200]) {
+    const proposal = runFeature('preview_strip_type', history.state, opts.itemOf, {
+      ...data,
+      priceCzk,
+    });
+    run(proposal.operations);
+  }
+  expect(initial.catalogItems).toHaveLength(0);
+  const map = projectCatalogItems(history.state, DEFAULT_CATALOG_CZ);
+  const ops = history.state.catalogItems.map(({ code }, i) =>
+    create('device', '$d' + i, {
+      floorId: '$f',
+      catalogCode: code,
+      placement: { kind: 'free', x: 200 + i * 200, y: 100, rotationDeg: 0 },
+      led: { lengthM: 2 + i, wattsPerM: null },
+    }),
+  );
+  const preview = editProposal(
+    history.state,
+    { operations: [floor, ...ops] },
+    { ...opts, itemOf: (code) => map.get(code) ?? null },
+  );
+  const after = history.executeBatch(preview.commands, replay(preview.generated!), 'MCP');
+  expect(Object.values(after.devices)[0]).toMatchObject({
+    light: { lumens: 1500, warmShare: 0.4, watts: 14 },
+    led: { colorWattsPerM: [6, 8] },
+  });
+  expect(
+    billOfMaterials(after, DEFAULT_CATALOG_CZ)
+      .devices.map((d) => d.lengthM! * d.item!.priceCzk!)
+      .sort(),
+  ).toEqual([300, 600]);
+});

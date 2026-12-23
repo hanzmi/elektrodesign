@@ -1,3 +1,4 @@
+import { stripSettings } from './stripTypes';
 import { catalogItemSchema } from '@ed/catalog';
 import { z } from 'zod';
 import * as C from '@ed/core';
@@ -256,6 +257,11 @@ function commands(
     const item = opts.itemOf(catalogCode);
     if (!item || item.mounting === 'din') throw Error('Neplatný půdorysný prvek ' + catalogCode);
     const newId = C.createUlidGenerator().next();
+    if (item.stripProfile && !copy) {
+      const defaults = stripSettings(item, 1);
+      extra.led = { ...defaults.led, ...extra.led };
+      extra.light = { ...defaults.light, ...extra.light };
+    }
     return [
       G.placeDevice(
         payload({
