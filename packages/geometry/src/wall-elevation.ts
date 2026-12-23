@@ -1,4 +1,5 @@
 import { avoidLintels } from './lintel-routing';
+import { BOX_DIAMETER_MM, wallRiser, type WallRiser } from './wall-riser';
 import { roomFloors } from './resolve';
 import { conduitZ } from '@ed/core';
 import { moveAssembly, moveDevice, updateDevice, updateAssembly } from './device-commands';
@@ -42,7 +43,7 @@ export function wallElevation(
       {
         id: d.id,
         code: d.catalogCode,
-        diameter: 73,
+        diameter: BOX_DIAMETER_MM,
         depth: d.frameDepthMm ?? 45,
         x: fromLeft(dot(sub(resolved.pose, a), axis)),
         heightMm: resolved.heightMm,
@@ -57,6 +58,7 @@ export function sectionGaps(view: ReturnType<typeof wallElevation>, x: number) {
 }
 
 type Connection = {
+  risers?: readonly (WallRiser & { deviceId: Id })[];
   lintelDetour?: boolean;
   findings?: readonly string[];
   sleeves?: readonly { start: PathPoint; end: PathPoint; lengthMm: number }[];
@@ -86,6 +88,8 @@ export function elevationWiring(
   const visible = new Map(view.devices.map((d) => [d.id, d]));
   const missingEntry = new Set<Id>();
   const blocked = new Set<Id>();
+  /** Přívody vedené po stěně mimo osu krabice (kanál ve zdivu, obchůzka překladu). */
+  const risers = new Map<Id, WallRiser>();
   const shownEntry = new Set<Id>();
   const connected = new Set<Id>(),
     missing = new Set<Id>();
@@ -124,6 +128,8 @@ export function elevationWiring(
         }),
   );
   for (const c of cables) {
+    for (const r of c.risers ?? [])
+      if (visible.has(r.deviceId) && !risers.has(r.deviceId)) risers.set(r.deviceId, r);
     const framed = [c.deviceId, c.toDeviceId].some(
       (id) => p.devices[id]?.placement.kind === 'assembly',
     );
@@ -245,13 +251,13 @@ export function elevationWiring(
       y: start.y + axis.y * along + (normal.y * w.thicknessMm) / 2,
       zMm: d.heightMm,
     };
-    const path = avoidLintels(
-      p,
-      [foot, { ...foot, zMm: conduitZ(p.floors[w.floorId]!, entry) }],
-      true,
-      [],
-      entry === 'ceilingConduit',
-    );
+    const planeZ = conduitZ(p.floors[w.floorId]!, entry);
+    const wallId = resolveDevice(p, p.devices[d.id]!)?.pose.wallId;
+    const riser = wallId ? wallRiser(p, wallId, foot, planeZ) : null;
+    if (riser && !risers.has(d.id)) risers.set(d.id, riser);
+    const path = riser?.channel
+      ? { points: [...riser.points, { ...riser.points.at(-1)!, zMm: planeZ }] }
+      : avoidLintels(p, [foot, { ...foot, zMm: planeZ }], true, [], entry === 'ceilingConduit');
     if (!path) {
       blocked.add(d.id);
       continue;
@@ -270,7 +276,7 @@ export function elevationWiring(
         });
     }
   }
-  return { lines, blocked, missing, connected, missingEntry, sleeves };
+  return { lines, risers, blocked, missing, connected, missingEntry, sleeves };
 }
 
 // Mimo osu válcové krabice je výškou řezu délka tětivy.

@@ -2,7 +2,7 @@ import { penetrationCounts } from './penetrations';
 import { chaseLengths } from './chases';
 import { avoidLintels, joinFrame, wallElevation, elevationWiring } from '@ed/geometry';
 import { outsideIntervals, sleeveSegments } from './protection';
-import { saveProtection, updateDevice } from '@ed/geometry';
+import { saveProtection, updateDevice, updateWall, wallRiser } from '@ed/geometry';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type CatalogItem, DEFAULT_CATALOG_CZ } from '@ed/catalog';
@@ -1117,7 +1117,7 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
     s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 3400, widthMm: 900 }));
     const cable = s.cable(s.b);
     expect(cable.lintelDetour).toBe(true);
-    expect(cable.stubMm - before.stubMm).toBe(300);
+    expect(cable.lengthMm! - before.lengthMm!).toBe(300);
     expect(cable.lengthMm!).toBeGreaterThan(before.lengthMm!);
     expect(cable.points.some((q) => q.x === 4150)).toBe(true);
     const view = wallElevation(s.p, wall, 'right');
@@ -1161,13 +1161,17 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
       [4150, 100, 2450],
       [4150, 160, 2450],
     ]);
+    const onRoute = { ...cable.points[0]!, y: 160, zMm: 2450 };
     const straight = [
       cable.points[0]!,
       { ...cable.points[0]!, zMm: 2450 },
+      onRoute,
       ...cable.points.slice(5),
     ];
     const reverse = avoidLintels(s.p, straight.reverse(), true);
-    expect(reverse?.points).toEqual([...cable.points].reverse());
+    expect(reverse?.points).toEqual(
+      [...cable.points.slice(0, 5), onRoute, ...cable.points.slice(5)].reverse(),
+    );
     expect(reverse?.extra).toBe(300);
     const { lines } = elevationWiring(s.p, wall, 'right', wallElevation(s.p, wall, 'right'), [
       cable,
@@ -1180,6 +1184,130 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
       [4000, 1970, 4150, 1970, false],
       [4150, 1970, 4150, 2450, false],
     ]);
+  });
+  /** Délka nakreslené lomené čáry. */
+  const drawn = (c: { points: { x: number; y: number; zMm: number }[] }) =>
+    c.points
+      .slice(1)
+      .reduce(
+        (sum, q, i) =>
+          sum + Math.hypot(q.x - c.points[i]!.x, q.y - c.points[i]!.y, q.zMm - c.points[i]!.zMm),
+        0,
+      );
+  const corridor = (s: ReturnType<typeof room>, y2 = 400) =>
+    s.run(
+      addRoutePath({
+        floorId: s.p.floorOrder[0]!,
+        laying: 'ceilingConduit',
+        zMm: 2600,
+        points: [
+          { x: 700, y: 400 },
+          { x: 4800, y: y2 },
+        ],
+      }),
+    );
+  it.each([
+    ['rovnoběžně se zdí', 400],
+    ['mírně šikmo ke zdi', 440],
+  ])('po obejití překladu se napojí rovnou na trasu vedenou %s', (_, y2) => {
+    const s = room([]);
+    const wall = Object.values(s.p.walls)[0]!;
+    s.run(updateDevice({ id: s.b, cableEntry: 'ceilingConduit' }));
+    corridor(s, y2);
+    const before = s.cable(s.b);
+    s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 4400, widthMm: 700 }));
+    const cable = s.cable(s.b);
+    expect(cable.lintelDetour).toBe(true);
+    // stranou pod překladem, nahoru a kolmo na trasu; nic se nevrací nad prvek
+    const x = 4400 - 350 - 250 - 50;
+    const flat = cable.points.map((q) => [q.x, q.zMm] as const);
+    expect(flat.some(([px, z]) => Math.abs(px - 4000) < 5 && z === 2600)).toBe(false);
+    expect(flat.filter(([px, z]) => Math.abs(px - x) < 5 && z === 2600)).toHaveLength(2);
+    // vodorovný posun po zdi nahradí stejně dlouhý kus trasy
+    expect(Math.abs(cable.lengthMm! - before.lengthMm!)).toBeLessThan(10);
+    expect(cable.pathMm + cable.stubMm).toBeCloseTo(drawn(cable), 3);
+  });
+  /** Tvárnice s kanály po 125 mm; spínač stojí `offset` mm od nejbližší osy kanálu. */
+  const withChannels = (offset: number) => {
+    const s = room([]);
+    const wall = Object.values(s.p.walls)[0]!;
+    s.run(updateDevice({ id: s.b, cableEntry: 'ceilingConduit' }));
+    corridor(s);
+    s.run(
+      updateWall({
+        id: wall.id,
+        masonry: {
+          name: 'PORFIX AKU P20/1,8 PD 125',
+          length: 248,
+          height: 249,
+          depth: 125,
+          bed: 1,
+          joint: 2,
+          shift: 125,
+          left: 0,
+          right: 0,
+          base: 0,
+          top: 0,
+          reverse: false,
+          minBond: 100,
+          bearing: 250,
+          lintelHeight: 250,
+        },
+      }),
+    );
+    const at = { floorId: wall.floorId, x: 4000, y: 100, zMm: 1200 };
+    const riser = wallRiser(s.p, wall.id, at, 2600)!;
+    const axis = riser.points.at(-1)!.x;
+    const place = s.p.devices[s.b]!.placement;
+    if (place.kind !== 'wall') throw Error('wall');
+    s.run(
+      moveDevice({
+        id: s.b,
+        placement: { ...place, offsetMm: place.offsetMm + axis - 4000 + offset },
+      }),
+    );
+    return { s, wall, axis };
+  };
+  it('krabice u kanálu: kabel vede kanálem bez drážky a rovnou na trasu', () => {
+    const { s, axis } = withChannels(20);
+    const c = s.cable(s.b);
+    expect(c.points.slice(0, 4).map((q) => [q.x, q.y, q.zMm])).toEqual([
+      [axis + 20, 100, 1200],
+      [axis, 100, 1200],
+      [axis, 100, 2600],
+      [axis, 400, 2600],
+    ]);
+    expect(c.risers).toMatchObject([
+      { deviceId: s.b, channel: true, touches: true, move: null },
+      { deviceId: s.a, channel: true, touches: false, lengthMm: 38.5 },
+    ]);
+    expect(c.pathMm + c.stubMm).toBeCloseTo(drawn(c), 3);
+    expect(chaseLengths(s.p, [c])).toEqual([{ vertical: 0, horizontal: 38.5 }]);
+  });
+  it('krabice mimo kanál: drážka ke kanálu a doporučený posun, ruční poloha zůstane', () => {
+    const { s, axis } = withChannels(60);
+    const before = s.p.devices[s.b]!;
+    const c = s.cable(s.b);
+    const [riser] = c.risers!;
+    expect(riser).toMatchObject({ channel: true, touches: false });
+    expect(riser!.lengthMm).toBeCloseTo(60, 3);
+    expect(riser!.move!.x).toBeCloseTo(-60, 3);
+    expect(c.points[2]).toMatchObject({ x: axis, zMm: 2600 });
+    expect(s.p.devices[s.b]).toBe(before);
+    expect(chaseLengths(s.p, [c])[0]!.horizontal).toBeCloseTo(60 + 38.5, 3);
+  });
+  it('kanál přerušený překladem přeskočí na nejbližší průběžný', () => {
+    const { s, wall } = withChannels(20);
+    s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 4400, widthMm: 700 }));
+    const c = s.cable(s.b);
+    const [riser] = c.risers!;
+    expect(riser).toMatchObject({ channel: true, touches: false, move: null });
+    expect(c.points[1]!.x).toBeLessThanOrEqual(3800);
+    expect(c.points[1]!.x).toBeGreaterThan(3650);
+    expect(c.points.some((q) => q.zMm === 2600 && q.x > 3800)).toBe(false);
+    const { lines } = elevationWiring(s.p, wall, 'right', wallElevation(s.p, wall, 'right'), [c]);
+    expect(lines.some((l) => l.x === c.points[1]!.x && l.x2 === l.x)).toBe(true);
+    expect(lines.some((l) => l.planned)).toBe(false);
   });
   it.each(['floorConduit', 'ceilingConduit'] as const)(
     'přívod na horní rám okna přes %s zachová trasu i metráž',
@@ -1200,7 +1328,9 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
       );
       const c = s.cable(s.b);
       expect(c.status).toBe('route');
-      expect(c.lengthMm!).toBeGreaterThan(before.lengthMm!);
+      // stropem se úhyb vedle překladu vejde do cesty po trase, podlahou se kabel vrací k rámu
+      if (laying === 'floorConduit') expect(c.lengthMm!).toBeGreaterThan(before.lengthMm!);
+      else expect(c.lengthMm!).toBe(before.lengthMm!);
       expect(c.points.some((pt) => pt.x === (laying === 'floorConduit' ? 3450 : 3200))).toBe(true);
       expect(c.edgeIds).toEqual(before.edgeIds);
     },

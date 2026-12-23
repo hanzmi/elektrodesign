@@ -5,6 +5,8 @@ import type { Masonry, Wall } from '@ed/core';
 import {
   openingWallSpan,
   wallElevation,
+  elevationMove,
+  resolveDevice,
   elevationWiring,
   masonryCorners,
   masonryPlan,
@@ -223,7 +225,7 @@ function Layout({
             x: back ? view.length - part.offset - part.length + d.x : part.offset + d.x,
           }));
         });
-        const { lines, blocked } = elevationWiring(
+        const { lines, blocked, risers } = elevationWiring(
           preview,
           view.wall,
           side,
@@ -235,6 +237,7 @@ function Layout({
         return {
           side,
           blocked,
+          risers,
           color: back ? '#7928ac' : '#c5340a',
           label: back ? 'Druhá strana' : 'Přední strana',
           devices: devices.flatMap((d) =>
@@ -251,6 +254,56 @@ function Layout({
       }),
     [project, view, levels, cables, preview],
   );
+  // Krabice, ke kterým vede kabel kanálem: které kanálu nedosáhnou a kam je posunout.
+  const boxes = useMemo(() => {
+    const from = project.wallNodes[view.wall.startNode]!,
+      to = project.wallNodes[view.wall.endNode]!;
+    return wiring.flatMap(({ side, color, devices, risers }) =>
+      devices.flatMap((d) => {
+        const riser = risers.get(d.id);
+        const device = project.devices[d.id];
+        if (!riser?.channel || !device) return [];
+        const { move } = riser;
+        const dx = move ? (move.x * (to.x - from.x) + move.y * (to.y - from.y)) / view.length : 0;
+        const part = view.parts.find(
+          (v) => v.wall.id === resolveDevice(project, device)?.pose.wallId,
+        );
+        const back = side === 'left';
+        let command: ReturnType<typeof elevationMove> = null;
+        if (move && part) {
+          const localSide = part.backwards !== back ? 'left' : 'right';
+          const at = wallElevation(project, part.wall, localSide, levels).devices.find(
+            (v) => v.id === d.id,
+          );
+          if (at)
+            command = elevationMove(
+              project,
+              part.wall,
+              localSide,
+              d.id,
+              'x',
+              at.x + (back ? -dx : dx),
+            );
+        }
+        const group =
+          device.placement.kind === 'assembly'
+            ? project.assemblies[device.placement.assemblyId]
+            : undefined;
+        return [
+          {
+            id: d.id,
+            code: d.code,
+            x: d.x,
+            color,
+            riser,
+            dx,
+            command,
+            locked: !!(device.locked || group?.locked),
+          },
+        ];
+      }),
+    );
+  }, [wiring, project, view, levels]);
   const auto = draft.minBond !== 0;
   const [zoomHost, setZoomHost] = useState<HTMLElement | null>(null);
   const product = products.find(
@@ -896,6 +949,44 @@ function Layout({
                   ))}
                   <span>Plná čára – kabel · čárkovaná – plánovaný přívod</span>
                 </div>
+                {boxes.length > 0 && (
+                  <div className="channel-boxes" data-testid="channel-boxes">
+                    <b>{t('masonry.channel.title')}</b>
+                    {boxes.every((b) => b.riser.touches) && (
+                      <span>{t('masonry.channel.allTouch')}</span>
+                    )}
+                    <ul>
+                      {boxes
+                        .filter((b) => !b.riser.touches)
+                        .map((b) => (
+                          <li key={b.id} data-testid="channel-box">
+                            <span style={{ color: b.color }}>
+                              {t('masonry.channel.box', { code: b.code, x: mm(plan!.left + b.x) })}
+                            </span>
+                            <span>
+                              {t(
+                                b.command
+                                  ? b.dx < 0
+                                    ? 'masonry.channel.moveLeft'
+                                    : 'masonry.channel.moveRight'
+                                  : 'masonry.channel.groove',
+                                { mm: Math.round(b.riser.lengthMm) },
+                              )}
+                            </span>
+                            {b.command && (
+                              <button
+                                disabled={b.locked}
+                                title={b.locked ? t('masonry.channel.locked') : undefined}
+                                onClick={() => batch([b.command!], 'device.move')}
+                              >
+                                {t('masonry.channel.move')}
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                )}
                 <ZoomBox
                   width={plan.width * PX_PER_MM}
                   testId="masonry-zoom"

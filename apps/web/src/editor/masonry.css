@@ -257,3 +257,24 @@ dialog.wall-detail .wall-switch button[aria-pressed='false']:hover {
 .masonry .wire-key input {
   accent-color: currentColor;
 }
+.channel-boxes {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.channel-boxes > span {
+  margin-left: 8px;
+}
+.channel-boxes ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  max-height: 132px;
+  overflow-y: auto;
+}
+.channel-boxes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 3px 0;
+}

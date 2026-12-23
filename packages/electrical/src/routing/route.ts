@@ -14,6 +14,8 @@ import {
   interiorFeed,
   resolveDevice,
   segmentIntersection,
+  type WallRiser,
+  wallRiser,
 } from '@ed/geometry';
 import { type RulesProfile, ruleParam } from '@ed/rules';
 import { type CableSpec, cableSpecs } from './specs';
@@ -78,7 +80,10 @@ export interface RoutedCable {
   lineId: Id | null;
   cableType: string | null;
   status: CableStatus;
+  /** Cesta se na stěně odchyluje od svislice prvku (kanál ve zdivu, obchůzka překladu). */
   lintelDetour?: boolean;
+  /** Svislé přívody vedené po stěně mimo osu prvku. */
+  risers?: (WallRiser & { deviceId: Id })[];
   /** Lomená čára kabelu od prvku k cíli (body nesou podlaží a výšku nad podlahou). */
   points: PathPoint[];
   /** Půdorysné body bez automatických svislic pro úpravu zalomení. */
@@ -626,7 +631,8 @@ function search(
   const heap = new Heap();
   const push = (node: Id, k: number, cost: number, pr: Prev) => {
     const s = key(node, k);
-    if (cost >= (dist.get(s) ?? Infinity) - 1e-9) return;
+    // neplatná cena (NaN) by se do haldy vracela donekonečna
+    if (!(cost < (dist.get(s) ?? Infinity) - 1e-9)) return;
     dist.set(s, cost);
     prev.set(s, pr);
     at.set(s, { node, k });
@@ -711,6 +717,12 @@ function findPath(
 
 // ---------------------------------------------------------------- kabely
 
+/** Prvek na okně: přívod vede po ostění nebo před lícem překladu. */
+function isWindowDevice(p: Project, id: Id, opts: RoutingOptions) {
+  const category = opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category;
+  return category === 'blind' || category === 'windowContact';
+}
+
 function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
   const cable = computeCable(p, g, spec, opts);
   const first = frameFeed(p, spec.deviceId).id,
@@ -727,12 +739,9 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
     findings: [...cable.findings, 'lintelConflict', 'noRoute'],
   });
   if (cable.status !== 'noRoute' && cable.lengthMm !== null) {
-    const windowEnds = [first, last].map((id) => {
-      const dev = p.devices[id];
-      if (!dev || dev.wireDepthMm) return false;
-      const category = opts.itemOf(dev.catalogCode)?.category;
-      return category === 'blind' || category === 'windowContact';
-    });
+    const windowEnds = [first, last].map(
+      (id) => !p.devices[id]?.wireDepthMm && isWindowDevice(p, id, opts),
+    );
     const checked = avoidLintels(p, cable.points, cable.status !== 'frozen', windowEnds);
     if (!checked) return blocked();
     if (checked.surfaceFeed) cable.findings.push('surfaceFeed');
@@ -851,6 +860,22 @@ export function routePlanes(
     a.entry ??
     (s.toPanel ? null : b.entry);
   return own ? [own] : ['floorConduit', 'ceilingConduit'];
+}
+
+function riserOf(
+  p: Project,
+  deviceId: Id,
+  end: End,
+  planeZ: number | null,
+  opts: RoutingOptions,
+): WallRiser | null {
+  const device = p.devices[deviceId];
+  if (planeZ === null || !device || device.mounting !== 'wall' || end.heightUnknown) return null;
+  if (isWindowDevice(p, deviceId, opts)) return null;
+  const wallId = resolveDevice(p, device)?.pose.wallId;
+  return wallId
+    ? wallRiser(p, wallId, { floorId: end.floorId, x: end.x, y: end.y, zMm: end.z }, planeZ)
+    : null;
 }
 
 function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
@@ -991,26 +1016,65 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     : spec.kind === 'bus' && !via.length && spec.lineId
       ? 'bus:' + spec.lineId
       : null;
-  let path: PathResult | null = null;
-  if (circuit !== null && g.planned.has(circuit))
-    // návrh vede celý kabel jednou rovinou; přívod rozvaděče platí jen pro ostatní kabely
-    for (const entry of routePlanes(p, spec)) {
-      const [a, b] = [
-        { ...from, entry },
-        { ...to, entry },
-      ];
-      path = findPath(g, a, b, via, circuit) ?? findPath(g, a, b, via);
-      if (path) break;
-    }
-  // trasa zvolená u kabelu má přednost před vedením podle prvku; přívod rozvaděče vybírá ze všech
-  // tras podlaží, u rozvaděče jich totiž bývá víc a chránička v desce nebývá nejblíž
-  const anyPlane = () => {
-    const any = (e: End): End => ({ ...e, entry: null, ceiling: false });
-    return findPath(g, any(from), any(to), via, null, true);
+  const pick = (from: End, to: End): PathResult | null => {
+    let path: PathResult | null = null;
+    if (circuit !== null && g.planned.has(circuit))
+      // návrh vede celý kabel jednou rovinou; přívod rozvaděče platí jen pro ostatní kabely
+      for (const entry of routePlanes(p, spec)) {
+        const [a, b] = [
+          { ...from, entry },
+          { ...to, entry },
+        ];
+        path = findPath(g, a, b, via, circuit) ?? findPath(g, a, b, via);
+        if (path) break;
+      }
+    // trasa zvolená u kabelu má přednost před vedením podle prvku; přívod rozvaděče vybírá ze všech
+    // tras podlaží, u rozvaděče jich totiž bývá víc a chránička v desce nebývá nejblíž
+    const anyPlane = () => {
+      const any = (e: End): End => ({ ...e, entry: null, ceiling: false });
+      return findPath(g, any(from), any(to), via, null, true);
+    };
+    if (spec.feeder && !entity?.entry) path ??= anyPlane();
+    path ??= findPath(g, from, to, via);
+    if (via.length && !entity?.entry) path ??= anyPlane();
+    return path;
   };
-  if (spec.feeder && !entity?.entry) path ??= anyPlane();
-  path ??= findPath(g, from, to, via);
-  if (via.length && !entity?.entry) path ??= anyPlane();
+  let path = pick(from, to);
+  let risers: RoutedCable['risers'];
+  if (path) {
+    // Svislý přívod po stěně vede kanálem ve zdivu nebo vedle překladu. Napojení na trasu se
+    // hledá až odtud, aby se kabel nevracel nad krabici.
+    const planes = [path.points[1]!.zMm, path.points.at(-2)!.zMm] as const;
+    // rozvaděč není krabice, kabely do něj vstupují společně
+    const found = [
+      riserOf(p, start.id, from, spec.feeder ? null : planes[0], opts),
+      riserOf(p, finish.id, to, spec.toPanel ? null : planes[1], opts),
+    ] as const;
+    if (found[0] || found[1]) {
+      const moved = (e: End, r: WallRiser | null): End => {
+        const foot = r?.points.at(-1);
+        return foot
+          ? { ...e, x: foot.x, y: foot.y, z: foot.zMm, absZ: e.absZ + foot.zMm - e.z }
+          : e;
+      };
+      const next = pick(moved(from, found[0]), moved(to, found[1]));
+      if (next && next.points[1]!.zMm === planes[0] && next.points.at(-2)!.zMm === planes[1]) {
+        path = {
+          ...next,
+          points: [
+            ...(found[0]?.points.slice(0, -1) ?? []),
+            ...next.points,
+            ...(found[1]?.points.slice(0, -1).reverse() ?? []),
+          ],
+          stubMm: next.stubMm + (found[0]?.lengthMm ?? 0) + (found[1]?.lengthMm ?? 0),
+        };
+        risers = [
+          ...(found[0] ? [{ ...found[0], deviceId: start.id }] : []),
+          ...(found[1] ? [{ ...found[1], deviceId: finish.id }] : []),
+        ];
+      }
+    }
+  }
   if (!path && sameFloor && !entity?.viaRoutes.length) {
     // volba u kabelu platí i bez nakreslené trasy; světlo, ke kterému vede jen podlaha, jde stropem
     if (entity?.entry) return direct(entity.entry, [], 'directPlane');
@@ -1039,6 +1103,7 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     ...base,
     status: 'route',
     points: path.points,
+    ...(risers ? { risers, lintelDetour: true } : {}),
     planPoints: path.points.filter((_, i) => i !== 1 && i !== path.points.length - 2),
     edgeIds: path.edgeIds,
     pathMm: path.pathMm,

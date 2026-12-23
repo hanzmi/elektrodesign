@@ -12,7 +12,17 @@
     "error": "Osa kabelu musí být uvnitř skladby. Zkontrolujte tloušťku a polohu kabelu."
   },
   "masonry": {
-    "whole": "celá stěna"
+    "whole": "celá stěna",
+    "channel": {
+      "title": "Kabely a kanály ve tvárnicích",
+      "allTouch": "Krabice s přívodem v kanálu na něj sedí, drážky k němu nejsou potřeba.",
+      "box": "{{code}} · {{x}} mm zleva",
+      "moveLeft": "Posuňte krabici o {{mm}} mm doleva, sedne na osu kanálu. Jinak vysekejte drážku {{mm}} mm.",
+      "moveRight": "Posuňte krabici o {{mm}} mm doprava, sedne na osu kanálu. Jinak vysekejte drážku {{mm}} mm.",
+      "groove": "Vysekejte vodorovnou drážku {{mm}} mm k nejbližšímu průběžnému kanálu.",
+      "move": "Posunout krabici",
+      "locked": "Prvek je zamčený."
+    }
   },
   "model3": {
     "full": "Celá obrazovka",
