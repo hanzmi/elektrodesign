@@ -259,3 +259,66 @@ it('počítá CCT bez DOM, sdílí jas a respektuje schválení skupiny', () => 
     ]),
   ).toThrow(/Rozporné/);
 });
+
+it('publikuje schémata všech 128 projektových příkazů včetně racků', () => {
+  const { initial } = setup();
+  const commands = runFeature('list_editor_commands', initial, opts.itemOf, { schemas: true }) as {
+    type: string;
+    inputSchema: object;
+  }[];
+  expect(commands.map((c) => c.type)).toContain('rack.create');
+  expect(commands.length).toBeGreaterThanOrEqual(128);
+  expect(commands.every((c) => c.inputSchema)).toBe(true);
+  expect(commands.map((c) => c.type)).not.toContain('test.wipeFloors');
+});
+it('návrh změny vybavení a oddělené oprávnění deníku', () => {
+  const { run } = setup();
+  const cmd = (type: string, payload: object) => ({
+    action: 'update',
+    entity: 'command',
+    data: { type, payload },
+  });
+  const { after } = run([
+    floor,
+    cmd('equipment.save', {
+      floorId: '$f',
+      kind: 'table',
+      x: 10,
+      y: 15,
+      widthMm: 800,
+      heightMm: 700,
+    }),
+  ]);
+  expect(Object.values(after.equipment)).toHaveLength(1);
+  const args = {
+    operations: [
+      cmd('project.saveDiaryEntry', {
+        date: '2026-04-04',
+        work: 'Omítky',
+        crew: '',
+        weather: '',
+        photos: [],
+        invoiceIds: [],
+      }),
+    ],
+  };
+  expect(() => editProposal(after, args, opts)).toThrow(/souhlas/);
+  expect(editProposal(after, args, opts, true).commands).toHaveLength(1);
+  expect(() =>
+    runFeature('read_project_section', after, opts.itemOf, { section: 'diary' }),
+  ).toThrow();
+  expect(() => run([cmd('floor.setFlags', { id: after.floorOrder[0], locked: false })])).toThrow();
+});
+it('vrací plán zdiva, bilanci a export ETS bez otevření editoru', () => {
+  const { run } = setup();
+  const { after, ids } = run([floor, wall]);
+  const plan = runFeature('masonry_plan', after, opts.itemOf, { wallId: ids['$w'], row: 1 }) as {
+    pieces: { row: number }[];
+  };
+  expect(plan.pieces.length).toBeGreaterThan(0);
+  expect(plan.pieces.every((v) => v.row === 1)).toBe(true);
+  expect(runFeature('export_ets', after, opts.itemOf, { format: 'csv' })).toMatchObject({
+    content: expect.stringContaining('Address'),
+  });
+  expect(runFeature('power_report', after, opts.itemOf, {})).toHaveProperty('dc');
+});

@@ -1,5 +1,5 @@
 import { features, isFeature } from './mcpFeatures';
-import { runFeature } from './mcpHandlers';
+import { readSection, runFeature } from './mcpHandlers';
 import { editProposal, prepareProposal, replay, undoProposal, type Applied } from './mcpEdit';
 import { listGeometry, listCatalog, renderPlan } from './mcpRead';
 import { guiSession, screenImage } from './mcpGui';
@@ -106,6 +106,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   const [pending, setPending] = useState<Proposal | null>(null);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setExcluded(new Set()), [pending]);
+  const records = useRef(false);
   const last = useRef<Applied | null>(null);
   const queue = useRef<Proposal | null>(null);
   useEffect(() => {
@@ -165,7 +166,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       s.onmessage = async (e) => {
         const p = useProjectStore.getState().project;
         if (disposed || p.id !== id) return;
-        const { name, key, args } = JSON.parse(e.data);
+        const { name, key, args, guiScope } = JSON.parse(e.data);
+        const allowRecords = guiScope === true && !!gui && records.current;
         try {
           let data: unknown;
           if ((name === 'gui_screenshot' && gui) || name === 'render_plan') {
@@ -177,7 +179,14 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
             return;
           }
           const feature = isFeature(name) ? name : null;
-          if (feature && features[feature].mode === 'read')
+          if (name === 'read_private_section') {
+            if (!allowRecords)
+              throw Error('Povol přístup k deníku a fakturám pro tuto relaci v okně MCP.');
+            const query = features.read_project_section.schema
+              .extend({ section: z.enum(['diary', 'invoices']) })
+              .parse(args);
+            data = readSection(p, query, true);
+          } else if (feature && features[feature].mode === 'read')
             data = runFeature(feature, p, routing.current.itemOf, args);
           else if (name === 'list_geometry') data = listGeometry(p, args);
           else if (name === 'list_catalog') data = listCatalog(catalogRef.current, args);
@@ -230,6 +239,14 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
             name === 'preview_routing'
           ) {
             if (queue.current) throw Error(waitingText(queue.current));
+            if (
+              name === 'undo_proposal' &&
+              !allowRecords &&
+              last.current &&
+              (last.current.before.diary !== last.current.after.diary ||
+                last.current.before.invoices !== last.current.after.invoices)
+            )
+              throw Error('Vrácení vyžaduje souhlas pro deník a faktury.');
             const next = prepareProposal(
               feature
                 ? editProposal(
@@ -240,7 +257,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                 : name === 'undo_proposal'
                   ? undoProposal(p, args, last.current, routing.current)
                   : name === 'preview_edit'
-                    ? editProposal(p, args, routing.current)
+                    ? editProposal(p, args, routing.current, allowRecords)
                     : name === 'preview_gui' && gui
                       ? gui.preview(args)
                       : name === 'preview_routing'
@@ -333,6 +350,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     });
     return () => {
       disposed = true;
+      records.current = false;
       last.current = null;
       statuses.current.clear();
       details.current = null;
@@ -437,6 +455,17 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
             <>
               {guiUrl && (
                 <div style={{ background: '#fff4db', padding: 10, marginBottom: 10 }}>
+                  <label style={{ display: 'block' }}>
+                    <input
+                      type="checkbox"
+                      defaultChecked={records.current}
+                      onChange={(e) => {
+                        records.current = e.target.checked;
+                      }}
+                    />{' '}
+                    Povolit třetímu odkazu také čtení a návrhy změn deníku a faktur bez souborů
+                    příloh. Jen pro tuto relaci.
+                  </label>
                   <label>
                     Webový editor · obrazovka a ovládání
                     <input

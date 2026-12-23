@@ -5,8 +5,35 @@ export const features = {
   list_editor_commands: {
     mode: 'read',
     description:
-      'Dynamické příkazy editoru a schémata payload pro preview_edit, entity command, action update, data {type,payload}.',
-    schema: z.strictObject({}),
+      'Příkazy editoru (search podle názvu, schemas=true pro detaily, příznak private vyžaduje samostatný souhlas) a schémata payload pro preview_edit, entity command, action update, data {type,payload}.',
+    schema: z.strictObject({ search: z.string().optional(), schemas: z.boolean().optional() }),
+  },
+  read_project_section: {
+    mode: 'read',
+    description:
+      'Položky projektu včetně racků, vybavení, nastavení, vazeb a importů. Bez section vrátí dostupné sekce. Pro mapy lze vybrat id.',
+    schema: z.strictObject({
+      section: z.string().optional(),
+      id: id.optional(),
+      offset: z.int().nonnegative().optional(),
+      limit: z.int().min(1).max(100).optional(),
+    }),
+  },
+  masonry_plan: {
+    mode: 'read',
+    description:
+      'Kladečský plán průběžné stěny v mm včetně otvorů, vazby rohů, překladů a dořezů. Volitelně pouze jedna řada.',
+    schema: z.strictObject({ wallId: id, row: z.int().positive().optional() }),
+  },
+  export_ets: {
+    mode: 'read',
+    description: 'Skupinové adresy KNX pro ETS jako CSV nebo XML.',
+    schema: z.strictObject({ format: z.enum(['csv', 'xml']) }),
+  },
+  power_report: {
+    mode: 'read',
+    description: 'Bilance LED zdrojů a PoE, volitelně zatížení kanálů aktoru.',
+    schema: z.strictObject({ panelDeviceId: id.optional() }),
   },
   simulate_lighting: {
     mode: 'read',

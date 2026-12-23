@@ -1,3 +1,7 @@
+import { poeReport } from '@ed/lowvoltage';
+import { masonryView } from './masonryView';
+import { masonryCorners, masonryPlan } from '@ed/geometry';
+import { groupAddressCsv, groupAddressXml, dcBalance, ledChannelLoads } from '@ed/electrical';
 import type { z } from 'zod';
 import { editorCommands, type Project, type Id, createUlidGenerator } from '@ed/core';
 import { resolveFloorRooms } from '@ed/geometry';
@@ -13,7 +17,45 @@ type Handlers = {
   ) => (typeof features)[K]['mode'] extends 'read' ? unknown : { operations: object[] };
 };
 const handlers: Handlers = {
-  list_editor_commands: () => editorCommands(),
+  export_ets: (p, _item, { format }) => ({
+    format,
+    content: format === 'csv' ? groupAddressCsv(p) : groupAddressXml(p),
+  }),
+  power_report(p, itemOf, { panelDeviceId }) {
+    if (panelDeviceId && !p.panelDevices[panelDeviceId as Id])
+      throw Error('Neznámý přístroj ' + panelDeviceId);
+    return {
+      dc: dcBalance(p, itemOf),
+      poe: poeReport(p, itemOf),
+      channels: panelDeviceId ? ledChannelLoads(p, itemOf, panelDeviceId as Id) : undefined,
+    };
+  },
+  masonry_plan(p, _item, { wallId, row }) {
+    const wall = p.walls[wallId as Id];
+    if (!wall) throw Error('Neznámá stěna ' + wallId);
+    const { view, draft, levels } = masonryView(p, wall);
+    const corners = masonryCorners(view.context, view.wall, draft);
+    const plan = masonryPlan(
+      view.length,
+      wall.heightMm,
+      view.openings,
+      draft,
+      corners,
+      levels.base,
+    );
+    return {
+      ...plan,
+      settings: draft,
+      defaultSettings: !view.settings,
+      openings: view.openings,
+      wallIds: view.parts.map((part) => part.wall.id),
+      pieces: plan.pieces.filter((piece) => !row || piece.row === row),
+    };
+  },
+
+  list_editor_commands: (_p, _item, { search, schemas }) =>
+    editorCommands(search, schemas ?? !!search),
+  read_project_section: (p, _item, args) => readSection(p, args),
   preview_light_group(p, itemOf, { deviceIds, split }) {
     const group = split ? null : createUlidGenerator().next();
     if (new Set(deviceIds).size !== deviceIds.length) throw Error('Duplicitní ID pásku.');
@@ -94,4 +136,37 @@ const handlers: Handlers = {
 export function runFeature<K extends Feature>(name: K, p: Project, itemOf: ItemOf, args: unknown) {
   const input = features[name].schema.parse(args) as z.infer<(typeof features)[K]['schema']>;
   return handlers[name](p, itemOf, input);
+}
+
+export function readSection(
+  p: Project,
+  {
+    section,
+    id,
+    offset = 0,
+    limit = 25,
+  }: {
+    section?: string | undefined;
+    id?: string | undefined;
+    offset?: number | undefined;
+    limit?: number | undefined;
+  },
+  sensitive = false,
+) {
+  const keys = Object.keys(p).filter((k) => sensitive === ['diary', 'invoices'].includes(k));
+  if (!section) return keys;
+  if (!keys.includes(section)) throw Error('Nedostupná sekce ' + section);
+  const value = p[section as keyof Project];
+  const rows: unknown[] = Array.isArray(value)
+    ? value
+    : typeof value === 'object' && value
+      ? Object.entries(value).map(([key, v]) => ({
+          id: key,
+          value: section === 'floors' ? { ...v, underlay: undefined } : v,
+        }))
+      : [value];
+  const selected = id
+    ? rows.filter((v) => v && typeof v === 'object' && 'id' in v && v.id === id)
+    : rows;
+  return { section, total: selected.length, offset, items: selected.slice(offset, offset + limit) };
 }

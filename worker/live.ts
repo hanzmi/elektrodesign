@@ -276,6 +276,20 @@ const legacyTools = [
 const tools = [...legacyTools, ...featureTools];
 const guiTools = [
   {
+    name: 'read_private_section',
+    description: 'Deník a faktury bez souborů příloh. Vyžaduje zvláštní souhlas pro tuto relaci.',
+    inputSchema: obj(
+      {
+        section: { type: 'string', enum: ['diary', 'invoices'] },
+        id: str,
+        offset,
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
+      },
+      ['section'],
+    ),
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: 'gui_state',
     description:
       'Dostupné prvky editoru s ref, hodnotou, možnostmi a souřadnicemi v CSS px. Stránky po 60. Po akci načti znovu. Pro kreslení použij konvajs-content nebo editor.',
@@ -389,7 +403,8 @@ export class LiveProject {
       });
     }
     if (method === 'ping') return ok({});
-    const available = new URL(req.url).pathname.includes('/gui/')
+    const guiScope = new URL(req.url).pathname.includes('/gui/');
+    const available = guiScope
       ? [...tools, ...guiTools]
       : new URL(req.url).pathname.includes('/propose/')
         ? tools
@@ -424,7 +439,9 @@ export class LiveProject {
       };
       this.waiting.set(key, done);
       try {
-        socket.send(JSON.stringify({ key, name: params?.name, args: params?.arguments ?? {} }));
+        socket.send(
+          JSON.stringify({ key, guiScope, name: params?.name, args: params?.arguments ?? {} }),
+        );
       } catch {
         done(null);
       }

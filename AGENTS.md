@@ -6,3 +6,8 @@ Každá nová projektová funkce musí mít rozhraní pro online MCP bez ovlád�
 - Při rozšíření existujícího příkazu aktualizuj i vstupy a výstupy MCP. V `mcpEdit.ts` zkontroluj rozdíl před a po, zámky a vazby nových entit.
 - Výpočty sdílej mezi editorem a MCP. Dotazy a složené návrhy deklaruj v `apps/web/src/mcpFeatures.ts` a implementuj v `mcpHandlers.ts`. Čtení musí být bez vedlejších účinků. Návrhy vracejí operace pro stejný schvalovací postup jako `preview_edit`.
 - Zachovej schválení uživatelem, kontrolu zastarání, ochranu zámků a vrácení návrhu. Schválení, odemykání, smazání projektu, klíče a správa oprávnění zůstávají mimo MCP.
+
+## Kontrola starších příkazů a úspora Actions
+
+- Po změně parametrů starších příkazů spusť `node tools/mcp-schemas.mjs` a zkontroluj změny v `legacyInputs.ts`. Vygenerovaná schémata ověřují tvar dat. Pravidla editoru, kontrola zámků a validace projektu platí dál.
+- Ověř `node tools/mcp-schemas.mjs --check` lokálně. Testy a sestavení dělej lokálně před publikováním. GitHub Actions spouští krátkou kontrolu po změně hlavní větve a úplnou sadu pouze ručně.
