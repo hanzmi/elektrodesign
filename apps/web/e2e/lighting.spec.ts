@@ -76,7 +76,10 @@ test('dva oddělené pásky – společný jas, délka, směr, tažení a Delete
   await expect(page.getByLabel('Směr (°)')).toHaveValue('30');
   await change('Celkem (W)', '18');
   await expect(page.getByLabel('Příkon (W/m)')).toHaveValue('18');
+  await page.getByLabel('Propojit i kabeláží').uncheck();
   await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Propojit kabeláží' }).click();
+  await expect(page.getByText(/Pásky jsou propojené/)).toBeVisible();
   await expect(page.locator('.lux-row')).toHaveCount(1);
   await expect(page.locator('.lux-row')).toContainText('30 W');
   await page.getByText('50%', { exact: true }).click();

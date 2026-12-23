@@ -305,3 +305,34 @@ export function isWiredToController(p: Project, controllerId: Id, targetId: Id):
   const c = connectionOfDevice(p, targetId);
   return c?.to.kind === 'device' && staircaseGroup(p, controllerId).includes(c.to.deviceId);
 }
+
+// Doplňujeme pouze volné začátky větví, nikdy nepřepisujeme přívod.
+export function planStripLinks(p: Project, itemOf: ItemOf, ids: readonly Id[]) {
+  const links: { deviceId: Id; to: { kind: 'device'; deviceId: Id } }[] = [];
+  const roots = new Set<Id>();
+  let powered: Id | undefined;
+  const fail = (error: string) => ({ links: [], error, powered: false });
+  for (const id of ids) {
+    const d = p.devices[id];
+    if (!d || itemOf(d.catalogCode)?.led?.role !== 'strip') return fail('Neznámý LED pásek ' + id);
+    const t = traceToPanel(p, id);
+    if (t.cycle) return fail('V zapojení pásků je smyčka.');
+    const root = t.path[t.path.length - 1]!;
+    if (t.terminal || !ids.includes(root)) {
+      if (powered && !traceToPanel(p, powered).path.includes(root))
+        return fail('Pásky mají různé přívody. Zapojení uprav ručně.');
+      powered ??= id;
+    } else roots.add(root);
+  }
+  const anchor = powered ?? [...roots][0];
+  if (anchor)
+    for (const deviceId of roots) {
+      if (deviceId === anchor) continue;
+      if (p.devices[anchor]!.locked || p.devices[deviceId]!.locked)
+        return fail('Pásek je zamčený.');
+      const plan = planConnectBehind(p, itemOf, deviceId, anchor);
+      if (!plan.ok) return fail('Pásky nelze propojit. Zkontroluj napětí a počet kanálů.');
+      links.push({ deviceId, to: { kind: 'device', deviceId: anchor } });
+    }
+  return { links, error: '', powered: !!powered && !!traceToPanel(p, powered).terminal };
+}

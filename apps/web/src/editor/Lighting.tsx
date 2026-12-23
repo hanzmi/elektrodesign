@@ -1,4 +1,4 @@
-import { roomFinder } from '@ed/electrical';
+import { roomFinder, connectDevice, planStripLinks } from '@ed/electrical';
 import { type Id, type Device } from '@ed/core';
 import { roomLighting, lightingResult } from '../roomLighting';
 import {
@@ -176,14 +176,27 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       key(l.d) !== key(current.d) &&
       !members(l.d).some((m) => m.d.locked),
   );
+  const [wire, setWire] = useState(true);
+  const wiringFor = (list: typeof parts) =>
+    planStripLinks(
+      p,
+      (code) => byCode.get(code) ?? null,
+      list.map((l) => l.d.id),
+    );
+  const wiring = parts.length > 1 ? wiringFor(parts) : null;
   function join(other: Id | null) {
     if (!current?.strip || parts.some((l) => l.d.locked)) return;
     const target = peers.find((l) => l.d.id === other);
     if (other && !target) return;
     const group = target ? ids.next() : null;
     const affected = target ? [...parts, ...members(target.d)] : parts;
+    const plan = target && wire ? wiringFor([...members(target.d), ...parts]) : null;
+    if (plan?.error) return warn(plan.error);
     batch(
-      affected.map((l) => updateDevice({ id: l.d.id, lightGroupId: group })),
+      [
+        ...affected.map((l) => updateDevice({ id: l.d.id, lightGroupId: group })),
+        ...(plan?.links ?? []).map((link) => connectDevice(link)),
+      ],
       'Seskupení LED pásků',
     );
     const n = level(current.d);
@@ -944,21 +957,44 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                     {parts.every((l) => !l.d.locked) && (
                       <>
                         {peers.length > 0 && (
-                          <select
-                            aria-label="Spojit pásky"
-                            value=""
-                            onChange={(e) => join(e.target.value as Id)}
-                          >
-                            <option disabled value="">
-                              Spojit do jednoho světla…
-                            </option>
-                            {peers.map((l) => (
-                              <option key={l.d.id} value={l.d.id}>
-                                {lights.indexOf(l) + 1}. {l.d.label || 'LED pásek'} ·{' '}
-                                {fmt(l.length)} m
+                          <>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={wire}
+                                onChange={(e) => setWire(e.target.checked)}
+                              />{' '}
+                              Propojit i kabeláží
+                            </label>
+                            <select
+                              aria-label="Spojit pásky"
+                              value=""
+                              onChange={(e) => join(e.target.value as Id)}
+                            >
+                              <option disabled value="">
+                                Spojit do jednoho světla…
                               </option>
-                            ))}
-                          </select>
+                              {peers.map((l) => (
+                                <option key={l.d.id} value={l.d.id}>
+                                  {lights.indexOf(l) + 1}. {l.d.label || 'LED pásek'} ·{' '}
+                                  {fmt(l.length)} m
+                                </option>
+                              ))}
+                            </select>
+                          </>
+                        )}
+                        {wiring && wiring.links.length > 0 && (
+                          <button
+                            onClick={() => {
+                              mode(null);
+                              batch(
+                                wiring.links.map((link) => connectDevice(link)),
+                                'Propojení LED pásků',
+                              );
+                            }}
+                          >
+                            Propojit kabeláží
+                          </button>
                         )}
                         {parts.length > 1 && parts.some((l) => l.d.lightGroupId) && (
                           <button onClick={() => join(null)}>Rozdělit světlo</button>
@@ -966,8 +1002,14 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                       </>
                     )}
                     <p>
-                      Spojené pásky mají společný jas. Poloha, příkon a zapojení každého úseku
-                      zůstávají samostatné.
+                      {wiring &&
+                        (wiring.error ||
+                          (wiring.links.length
+                            ? 'Chybí propojení pásků. '
+                            : wiring.powered
+                              ? 'Pásky mají společný přívod. '
+                              : 'Pásky jsou propojené. Chybí přívod ke zdroji. '))}
+                      Rozdělení světla ponechá kabeláž. Pásky na stejném výstupu mají společný jas.
                     </p>
                   </>
                 )}

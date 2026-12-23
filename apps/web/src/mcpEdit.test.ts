@@ -246,7 +246,11 @@ it('počítá CCT bez DOM, sdílí jas a respektuje schválení skupiny', () => 
     b = ids['$b']!;
   const proposal = runFeature('preview_light_group', after, opts.itemOf, { deviceIds: [a, b] });
   expect(after.devices[a]!.lightGroupId).toBeFalsy();
+  expect(Object.values(after.connections)).toHaveLength(0);
   run(proposal.operations);
+  expect(Object.values(history.state.connections)).toMatchObject([
+    { deviceId: b, to: { kind: 'device', deviceId: a } },
+  ]);
   const calc = (settings: object[]) =>
     runFeature('simulate_lighting', history.state, opts.itemOf, { roomId: ids['$r'], settings });
   expect(calc([])).toMatchObject({ watts: 40, averageLux: expect.any(Number) });

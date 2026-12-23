@@ -58,9 +58,10 @@ export const features = {
   preview_light_group: {
     mode: 'proposal',
     description:
-      'Navrhne společný jas LED pásků. Pro rozdělení nastav split=true. Stejný fyzický výstup zůstává spojený. Potvrzuje uživatel.',
+      'Spojí jas i kabeláž LED pásků. wire=false spojí pouze jas. split=true ponechá kabeláž. Stejný fyzický výstup zůstává spojený. Potvrzuje uživatel.',
     schema: z.strictObject({
       deviceIds: z.array(id).min(2).max(100),
+      wire: z.boolean().optional(),
       split: z.boolean().optional(),
     }),
   },

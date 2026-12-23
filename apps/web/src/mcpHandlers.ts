@@ -1,3 +1,4 @@
+import { planStripLinks } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import { masonryView } from './masonryView';
 import { masonryCorners, masonryPlan } from '@ed/geometry';
@@ -56,16 +57,23 @@ const handlers: Handlers = {
   list_editor_commands: (_p, _item, { search, schemas }) =>
     editorCommands(search, schemas ?? !!search),
   read_project_section: (p, _item, args) => readSection(p, args),
-  preview_light_group(p, itemOf, { deviceIds, split }) {
+  preview_light_group(p, itemOf, { deviceIds, split, wire }) {
     const group = split ? null : createUlidGenerator().next();
     if (new Set(deviceIds).size !== deviceIds.length) throw Error('Duplicitní ID pásku.');
+    const plan = split || wire === false ? null : planStripLinks(p, itemOf, deviceIds as Id[]);
+    if (plan?.error) throw Error(plan.error);
     return {
-      operations: deviceIds.map((id) => {
-        const d = p.devices[id as Id];
-        if (!d || itemOf(d.catalogCode)?.led?.role !== 'strip')
-          throw Error('Neznámý LED pásek ' + id);
-        return { action: 'update', entity: 'device', id, data: { lightGroupId: group } };
-      }),
+      operations: [
+        ...deviceIds.map((id) => {
+          const d = p.devices[id as Id];
+          if (!d || itemOf(d.catalogCode)?.led?.role !== 'strip')
+            throw Error('Neznámý LED pásek ' + id);
+          return { action: 'update', entity: 'device', id, data: { lightGroupId: group } } as const;
+        }),
+        ...(plan?.links ?? []).map(
+          (data) => ({ action: 'create', entity: 'connection', data }) as const,
+        ),
+      ],
     };
   },
   simulate_lighting(p, itemOf, { roomId, planeMm, settings }) {
