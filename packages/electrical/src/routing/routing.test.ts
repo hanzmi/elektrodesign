@@ -1123,7 +1123,10 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
     const view = wallElevation(s.p, wall, 'right');
     for (const list of [[], [cable]]) {
       const { lines } = elevationWiring(s.p, wall, 'right', view, list);
-      expect(lines.some((l) => l.x === 4150 && l.x2 === 4150)).toBe(true);
+      expect(lines.some((l) => l.x === 4150 && l.x2 === 4150 && Math.max(l.z, l.z2) === 2600)).toBe(
+        true,
+      );
+      if (!list.length) expect(lines.some((l) => l.x === 4150 && l.x2 === 4000)).toBe(false);
       expect(
         lines.some(
           (l) =>
@@ -1159,6 +1162,28 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
       expect(c.edgeIds).toEqual(before.edgeIds);
     },
   );
+  it('plánovaný přívod od rámu skončí nad ostěním i se stropem ve výšce překladu', () => {
+    const s = room(['ceilingConduit']);
+    const wall = Object.values(s.p.walls)[0]!;
+    s.run(updateDevice({ id: s.b, heightMm: 2450, cableEntry: 'ceilingConduit' }));
+    s.run(
+      addOpening({
+        wallId: wall.id,
+        kind: 'window',
+        offsetMm: 4000,
+        widthMm: 1000,
+        sillMm: 950,
+        heightMm: 1500,
+      }),
+    );
+    const view = wallElevation(s.p, wall, 'right');
+    const { lines, blocked } = elevationWiring(s.p, wall, 'right', view, []);
+    expect(blocked.has(s.b)).toBe(false);
+    expect(lines).toContainEqual(
+      expect.objectContaining({ planned: true, x: 3200, x2: 3200, z: 2450, z2: 2600 }),
+    );
+    expect(lines.some((l) => l.x === 3200 && l.x2 === 4000)).toBe(false);
+  });
   it('zamčený kabel přes překlad nelze vykázat jako platnou trasu', () => {
     const s = room(['ceilingConduit']);
     const c = s.cable(s.b);
