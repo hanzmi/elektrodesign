@@ -486,3 +486,22 @@ test('Online MCP – trvalý odkaz přežije obnovení karty až do odvolání',
     await client.close();
   }
 });
+
+test('Online MCP – registr příkazů bez otevírání modulů', async ({ page }) => {
+  const types: string[] = [];
+  await page.routeWebSocket(/\/api\/mcp\/open\?/, (socket) => {
+    socket.onMessage((raw) => {
+      const message = JSON.parse(String(raw));
+      const commands = JSON.parse(message.result.content[0].text) as { type: string }[];
+      types.push(...commands.map((c) => c.type));
+    });
+    socket.send(JSON.stringify({ key: 'commands', name: 'list_editor_commands', args: {} }));
+  });
+  await newProject(page);
+  await page.getByTestId('export-mcp').click();
+  await page.getByText('Vytvořit soukromý odkaz').click();
+  await expect.poll(() => types.length).toBeGreaterThanOrEqual(128);
+  expect(types).toContain('rack.create');
+  expect(types).toContain('project.saveDiaryEntry');
+  expect(types).not.toContain('test.wipeFloors');
+});

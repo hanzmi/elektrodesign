@@ -1,3 +1,6 @@
+import { legacyInputs } from './legacyInputs';
+import type { LegacyCommand } from './legacyCommands';
+import { z } from 'zod';
 import {
   type Draft,
   type Patch,
@@ -52,12 +55,52 @@ export class AutomationGuardError extends CommandError {
 
 const registry = new Map<string, CommandDefinition<never>>();
 
+const inputs = new Map<string, z.ZodType>();
+export function privateCommand(type: string) {
+  return /^project\.(save|delete)(DiaryEntry|Invoice)$/.test(type);
+}
+export function editorCommands(search = '', includeSchemas = true) {
+  return Array.from(inputs)
+    .filter(([type]) => type.includes(search))
+    .map(([type, schema]) => ({
+      private: privateCommand(type),
+      type,
+      inputSchema: !includeSchemas
+        ? undefined
+        : z.toJSONSchema(schema, { target: 'draft-7', io: 'input' }),
+    }));
+}
+export function editorCommand(type: string, data: unknown, privateAccess = false): Command {
+  const schema = inputs.get(type);
+  if (privateCommand(type) && !privateAccess)
+    throw new CommandError('Deník a faktury vyžadují zvláštní souhlas.');
+  if (!schema) throw new CommandError('Nepovolený příkaz ' + type);
+  if (data && typeof data === 'object' && 'locked' in data && data.locked === false)
+    throw new CommandError('Nepovolený příkaz – odemykání je jen v aplikaci.');
+  return { type, payload: schema.parse(data) };
+}
 /** Zaregistruje typ příkazu a vrátí továrnu na jeho instance. */
+export function defineCommand<P>(
+  type: LegacyCommand,
+  apply: CommandDefinition<P>['apply'],
+): (payload: P) => Command<P>;
 export function defineCommand<P>(
   type: string,
   apply: CommandDefinition<P>['apply'],
+  schema: z.ZodType<P>,
+): (payload: P) => Command<P>;
+export function defineCommand<P>(
+  type: string,
+  apply: CommandDefinition<P>['apply'],
+  schema?: z.ZodType<P>,
 ): (payload: P) => Command<P> {
   if (registry.has(type)) throw new CommandError(`Příkaz ${type} je už zaregistrovaný.`);
+  const input =
+    schema ??
+    (Object.hasOwn(legacyInputs, type)
+      ? legacyInputs[type as keyof typeof legacyInputs]
+      : undefined);
+  if (input) inputs.set(type, input);
   registry.set(type, { type, apply } as CommandDefinition<never>);
   return (payload: P) => ({ type, payload });
 }

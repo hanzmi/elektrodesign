@@ -1,4 +1,5 @@
 import { SiteDiary } from './editor/SiteDiary';
+import { Lighting } from './editor/Lighting';
 import { BuildingPreview } from './editor/BuildingPreview';
 import { RoomBudget } from './editor/RoomBudget';
 import { StartProject } from './StartProject';
@@ -487,6 +488,7 @@ export function App() {
           </div>
           <span className="sep" />
           <BuildingPreview disabled={!ready || busy} />
+          {mainView === 'plan' && <Lighting disabled={!ready || busy} />}
           <RoomBudget disabled={!ready || busy} />
           <SiteDiary disabled={!ready || busy} />
           <button className="buildings-link" onClick={() => changeMode(!simple)}>

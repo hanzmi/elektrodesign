@@ -1,3 +1,4 @@
+import { catalogItemSchema } from '@ed/catalog';
 import { z } from 'zod';
 import * as C from '@ed/core';
 import * as G from '@ed/geometry';
@@ -41,7 +42,7 @@ const tables = {
 } as const;
 const opSchema = z.strictObject({
   action: z.enum(['create', 'update', 'move', 'copy', 'delete']),
-  entity: z.enum([...Object.keys(tables), 'reserves']),
+  entity: z.enum([...Object.keys(tables), 'reserves', 'command']),
   id: z.string().optional(),
   tempId: z
     .string()
@@ -63,6 +64,8 @@ const deviceFields = S.deviceSchema
     frameDepthMm: true,
     cableEntry: true,
     led: true,
+    light: true,
+    lightGroupId: true,
     supplyW: true,
   })
   .partial();
@@ -143,6 +146,7 @@ function commands(
   o: z.infer<typeof opSchema>,
   opts: E.RoutingOptions,
   reserved: Id[],
+  privateAccess: boolean,
 ): Command[] {
   const { entity, action, data } = o;
   if (
@@ -176,6 +180,28 @@ function commands(
     move = action === 'move',
     del = action === 'delete';
   const id = o.id as Id;
+  if (entity === 'command') {
+    if (action !== 'update' || o.id) throw Error('Příkaz vyžaduje update bez id.');
+    const { type, payload: rawPayload } = z
+      .strictObject({ type: z.string(), payload: z.unknown() })
+      .parse(data);
+    const command = C.editorCommand(type, rawPayload, privateAccess);
+    const fields = command.payload as Record<string, unknown>;
+    if (type === 'catalog.saveItems') z.array(catalogItemSchema).parse(fields.items);
+    if (
+      (type === 'device.place' || type === 'device.update' || type === 'device.proposeBlinds') &&
+      typeof fields.catalogCode === 'string'
+    ) {
+      const item = opts.itemOf(fields.catalogCode);
+      if (!item || item.mounting === 'din')
+        throw Error('Neplatný půdorysný prvek ' + fields.catalogCode);
+    }
+    if (type === 'connection.set') {
+      const { deviceId, to } = S.connectionSchema.pick({ deviceId: true, to: true }).parse(fields);
+      validateConnection(p, opts, deviceId, payload(to));
+    }
+    return [command];
+  }
   const table = tables[entity as keyof typeof tables];
   const old = table && p[table][id];
   if (entity === 'reserves') {
@@ -417,15 +443,7 @@ function commands(
     });
     if (!add && deviceId !== p.connections[id]!.deviceId)
       throw Error('Nelze změnit zdroj připojení.');
-    const item = opts.itemOf(p.devices[deviceId]?.catalogCode ?? '');
-    if (!item) throw Error('Chybí prvek ' + deviceId);
-    if (to.kind === 'panelDevice' && !p.panelDevices[to.panelDeviceId])
-      throw Error('Neznámý přístroj ' + to.panelDeviceId);
-    const rule =
-      to.kind === 'panelDevice'
-        ? E.connectToPanelDeviceRule(item, p.panelDevices[to.panelDeviceId]!)
-        : E.connectToDeviceRule(item, opts.itemOf(p.devices[to.deviceId]?.catalogCode ?? ''));
-    if (!rule.ok) throw Error('Nepovolené připojení: ' + rule.reason);
+    validateConnection(p, opts, deviceId, payload(to));
     return [E.connectDevice(payload({ deviceId, to }))];
   }
   if (entity === 'circuit') {
@@ -671,6 +689,32 @@ const collections = [
   'rackDevices',
   'portLinks',
 ] as const;
+// A new project field must be classified for the MCP diff, including new entity tables.
+const projectFields = {
+  id: false,
+  schemaVersion: false,
+  diary: false,
+  invoices: false,
+  materialPricesCzk: true,
+  name: true,
+  rulesProfile: true,
+  network: true,
+  voltageV: true,
+  mainBreakerA: true,
+  floorOrder: true,
+  installMode: true,
+  rulesOverrides: true,
+  groupAddressScheme: true,
+  knxScheme: true,
+  lowVoltage: true,
+  cableReserves: false,
+  autoRoute: true,
+  ledMaxDropPct: true,
+  routingWeights: true,
+  catalogItems: true,
+  placementDefaults: true,
+  importProfiles: true,
+} satisfies Record<Exclude<keyof Project, (typeof collections)[number]>, boolean>;
 function changes(before: Project, after: Project) {
   const diff: { entity: string; id: string; before: unknown; after: unknown }[] = [];
   for (const entity of collections) {
@@ -685,6 +729,23 @@ function changes(before: Project, after: Project) {
       diff.push({ entity, id, before: clean(a[id]), after: clean(b[id]) });
     }
   }
+  for (const field of Object.keys(projectFields) as (keyof typeof projectFields)[]) {
+    if (projectFields[field] && before[field] !== after[field])
+      diff.push({
+        entity: 'project.' + field,
+        id: before.id,
+        before: before[field] ?? null,
+        after: after[field] ?? null,
+      });
+  }
+  for (const key of ['diary', 'invoices'] as const)
+    if (before[key] !== after[key])
+      diff.push({
+        entity: key,
+        id: before.id,
+        before: before[key]?.length ?? 0,
+        after: after[key]?.length ?? 0,
+      });
   if (before.cableReserves !== after.cableReserves)
     diff.push({
       entity: 'reserves',
@@ -697,7 +758,7 @@ function changes(before: Project, after: Project) {
 
 function checkLocks(a: Project, b: Project) {
   for (const d of changes(a, b)) {
-    const entity = (d.after ?? d.before) as Record<string, unknown>;
+    const entity = (d.after ?? d.before ?? {}) as Record<string, unknown>;
     const owner = entity['deviceId'] as Id,
       board = entity['panelId'] as Id,
       floor = entity['floorId'] as Id;
@@ -810,7 +871,12 @@ function resolveRefs(value: unknown, ids: Map<string, Id>, depth = 0): unknown {
   return value;
 }
 
-export function editProposal(project: Project, args: unknown, opts: E.RoutingOptions): Proposal {
+export function editProposal(
+  project: Project,
+  args: unknown,
+  opts: E.RoutingOptions,
+  privateAccess = false,
+): Proposal {
   const { operations } = input.parse(args);
   const aliases = new Map<string, Id>(),
     generated: Id[] = [],
@@ -837,7 +903,7 @@ export function editProposal(project: Project, args: unknown, opts: E.RoutingOpt
       });
       const before = state;
       const reserved: Id[] = [];
-      const steps = commands(state, op, opts, reserved);
+      const steps = commands(state, op, opts, reserved, privateAccess);
       const stepCtx = reserved.length ? replay(reserved) : ctx;
       generated.push(...reserved);
       if (!steps.length) throw Error('Chybí změna.');
@@ -960,4 +1026,21 @@ export function undoProposal(
     lines: ['Vrátit celý návrh ' + proposalId],
     impact: impact(p, previous.before, opts),
   };
+}
+
+function validateConnection(
+  p: Project,
+  opts: E.RoutingOptions,
+  deviceId: Id,
+  to: C.ConnectionTarget,
+) {
+  const item = opts.itemOf(p.devices[deviceId]?.catalogCode ?? '');
+  if (!item) throw Error('Chybí prvek ' + deviceId);
+  if (to.kind === 'panelDevice' && !p.panelDevices[to.panelDeviceId])
+    throw Error('Neznámý přístroj ' + to.panelDeviceId);
+  const rule =
+    to.kind === 'panelDevice'
+      ? E.connectToPanelDeviceRule(item, p.panelDevices[to.panelDeviceId]!)
+      : E.connectToDeviceRule(item, opts.itemOf(p.devices[to.deviceId]?.catalogCode ?? ''));
+  if (!rule.ok) throw Error('Nepovolené připojení: ' + rule.reason);
 }

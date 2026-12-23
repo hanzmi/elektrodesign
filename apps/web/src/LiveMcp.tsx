@@ -1,3 +1,5 @@
+import { features, isFeature } from './mcpFeatures';
+import { readSection, runFeature } from './mcpHandlers';
 import { editProposal, prepareProposal, replay, undoProposal, type Applied } from './mcpEdit';
 import { listGeometry, listCatalog, renderPlan } from './mcpRead';
 import { guiSession, screenImage } from './mcpGui';
@@ -104,6 +106,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   const [pending, setPending] = useState<Proposal | null>(null);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setExcluded(new Set()), [pending]);
+  const records = useRef(false);
   const last = useRef<Applied | null>(null);
   const queue = useRef<Proposal | null>(null);
   useEffect(() => {
@@ -163,7 +166,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       s.onmessage = async (e) => {
         const p = useProjectStore.getState().project;
         if (disposed || p.id !== id) return;
-        const { name, key, args } = JSON.parse(e.data);
+        const { name, key, args, guiScope } = JSON.parse(e.data);
+        const allowRecords = guiScope === true && !!gui && records.current;
         try {
           let data: unknown;
           if ((name === 'gui_screenshot' && gui) || name === 'render_plan') {
@@ -174,7 +178,17 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               s.send(JSON.stringify({ key, result: { content: [image] } }));
             return;
           }
-          if (name === 'list_geometry') data = listGeometry(p, args);
+          const feature = isFeature(name) ? name : null;
+          if (name === 'read_private_section') {
+            if (!allowRecords)
+              throw Error('Povol přístup k deníku a fakturám pro tuto relaci v okně MCP.');
+            const query = features.read_project_section.schema
+              .extend({ section: z.enum(['diary', 'invoices']) })
+              .parse(args);
+            data = readSection(p, query, true);
+          } else if (feature && features[feature].mode === 'read')
+            data = runFeature(feature, p, routing.current.itemOf, args);
+          else if (name === 'list_geometry') data = listGeometry(p, args);
           else if (name === 'list_catalog') data = listCatalog(catalogRef.current, args);
           else if (name === 'gui_state' && gui) data = gui.state(args);
           else if (name === 'bill_of_materials')
@@ -218,24 +232,39 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           } else if (
             (name === 'preview_gui' && gui) ||
             name === 'undo_proposal' ||
+            (feature && features[feature].mode === 'proposal') ||
             name === 'preview_edit' ||
             name === 'preview_changes' ||
             name === 'preview_wiring' ||
             name === 'preview_routing'
           ) {
             if (queue.current) throw Error(waitingText(queue.current));
+            if (
+              name === 'undo_proposal' &&
+              !allowRecords &&
+              last.current &&
+              (last.current.before.diary !== last.current.after.diary ||
+                last.current.before.invoices !== last.current.after.invoices)
+            )
+              throw Error('Vrácení vyžaduje souhlas pro deník a faktury.');
             const next = prepareProposal(
-              name === 'undo_proposal'
-                ? undoProposal(p, args, last.current, routing.current)
-                : name === 'preview_edit'
-                  ? editProposal(p, args, routing.current)
-                  : name === 'preview_gui' && gui
-                    ? gui.preview(args)
-                    : name === 'preview_routing'
-                      ? routingProposal(p, args, routing.current)
-                      : name === 'preview_wiring'
-                        ? wiringProposal(p, args, routing.current)
-                        : proposal(p, args),
+              feature
+                ? editProposal(
+                    p,
+                    runFeature(feature, p, routing.current.itemOf, args),
+                    routing.current,
+                  )
+                : name === 'undo_proposal'
+                  ? undoProposal(p, args, last.current, routing.current)
+                  : name === 'preview_edit'
+                    ? editProposal(p, args, routing.current, allowRecords)
+                    : name === 'preview_gui' && gui
+                      ? gui.preview(args)
+                      : name === 'preview_routing'
+                        ? routingProposal(p, args, routing.current)
+                        : name === 'preview_wiring'
+                          ? wiringProposal(p, args, routing.current)
+                          : proposal(p, args),
               routing.current,
             );
             if (
@@ -321,6 +350,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     });
     return () => {
       disposed = true;
+      records.current = false;
       last.current = null;
       statuses.current.clear();
       details.current = null;
@@ -425,6 +455,17 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
             <>
               {guiUrl && (
                 <div style={{ background: '#fff4db', padding: 10, marginBottom: 10 }}>
+                  <label style={{ display: 'block' }}>
+                    <input
+                      type="checkbox"
+                      defaultChecked={records.current}
+                      onChange={(e) => {
+                        records.current = e.target.checked;
+                      }}
+                    />{' '}
+                    Povolit třetímu odkazu také čtení a návrhy změn deníku a faktur bez souborů
+                    příloh. Jen pro tuto relaci.
+                  </label>
                   <label>
                     Webový editor · obrazovka a ovládání
                     <input

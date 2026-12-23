@@ -39,3 +39,4 @@ export * from './knx-elements';
 export * from './knx-plan';
 export * from './knx-templates';
 export * from './knx-findings';
+export { grid, photometry, visible } from './lighting-model';

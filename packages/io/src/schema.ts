@@ -240,6 +240,15 @@ export const deviceSchema = z.strictObject({
   wireDepthMm: z.number().positive().nullable().optional(),
   frameDepthMm: z.number().positive().nullable().optional(),
   cableEntry: z.enum(['floorConduit', 'ceilingConduit']).nullable().optional(),
+  lightGroupId: id.nullable().optional(),
+  light: z
+    .strictObject({
+      watts: z.number().positive(),
+      lumens: z.number().positive(),
+      beamDeg: z.number().min(5).max(180),
+      warmShare: z.number().min(0).max(1).optional(),
+    })
+    .optional(),
   led: z
     .strictObject({
       wattsPerM: z.number().positive().nullable(),

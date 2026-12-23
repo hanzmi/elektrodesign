@@ -218,6 +218,10 @@ export interface Device extends EntityBase, Provenance {
   frameDepthMm?: number | null;
   /** Napojení na trasu nebo rovina volného kabelu v rámci podlaží. */
   cableEntry?: 'floorConduit' | 'ceilingConduit' | null;
+  /** Společné stmívání oddělených úseků v modelu osvětlení. */
+  lightGroupId?: Id | null;
+  /** Přímé osvětlení při plném výkonu. U pásku je tok na metr, výkon je v led. */
+  light?: { watts: number; lumens: number; beamDeg: number; warmShare?: number };
   /** LED pásek: spotřeba na metr a délka; nezadané null. */
   led?: {
     /** Spotřeba celého pásku; u barevného platí, dokud nejsou zadané všechny barvy. */

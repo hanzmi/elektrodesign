@@ -1,4 +1,4 @@
-import type { Id, Project, PathPoint } from '@ed/core';
+import { conduitZ, type Id, type Project, type PathPoint } from '@ed/core';
 import { hitsZone } from './protection';
 import { openingWallSpan } from './opening';
 import { roomFloors } from './resolve';
@@ -101,6 +101,7 @@ export function avoidLintels(
   points: readonly PathPoint[],
   allowDetour: boolean,
   surfaceEnds: readonly boolean[] = [],
+  freeCeilingEnd = false,
 ) {
   const obs = cache.get(p) ?? lintelObstacles(p);
   cache.set(p, obs);
@@ -234,6 +235,38 @@ export function avoidLintels(
     for (const s of sides) {
       const delta = s - x;
       const offset = { x: a.x + delta * beam.axis.x, y: a.y + delta * beam.axis.y };
+      // Volný konec plánovaného přívodu určuje jen výšku, nikoli místo ve stropě.
+      if (freeCeilingEnd && i === points.length - 2 && a.zMm < b.zMm && a.zMm <= bottom) {
+        const turn = atHead ? a : entry;
+        const rise = [
+          ...(turn.zMm === a.zMm ? [] : [turn]),
+          { ...turn, ...offset },
+          { ...b, ...offset },
+        ];
+        if (!clear([a, ...rise])) continue;
+        return { points: [...result, ...rise], extra: extra + Math.abs(delta), surfaceFeed };
+      }
+      // U připojeného kabelu zachováme pevný bod trasy. Návrat patří
+      // až do stropní roviny, pokud je celý prodloužený úsek volný.
+      const up = a.zMm < b.zMm;
+      const ceiling = up ? b : a;
+      const adjacent = points[up ? i + 2 : i - 1];
+      if (
+        !atHead &&
+        adjacent?.zMm === ceiling.zMm &&
+        adjacent.floorId === ceiling.floorId &&
+        ceiling.zMm === conduitZ(p.floors[ceiling.floorId]!, 'ceilingConduit')
+      ) {
+        const via = up
+          ? [a, entry, { ...entry, ...offset }, { ...b, ...offset }, b]
+          : [a, { ...a, ...offset }, { ...exit, ...offset }, exit, b];
+        if (clear(via)) {
+          result.push(...via.slice(1, -1));
+          extra += 2 * Math.abs(delta);
+          found = true;
+          break;
+        }
+      }
       // Přívod k pohonu vede po ostění a podél horního rámu. Z podlahy
       // odbočí už pod oknem, ze stropu musí minout i uložení překladu.
       const path = atHead

@@ -27,3 +27,24 @@ it('MCP odděluje limity čtení a návrhů, vrací dobu pro opakování', async
   expect(response.status).toBe(429);
   expect(response.headers.get('Retry-After')).toBe('2');
 });
+
+it('nabízí simulaci pro čtení a skupiny jen pro návrhy', async () => {
+  const room = new LiveProject();
+  room.socket = { accept() {}, close() {}, addEventListener() {}, send() {} };
+  async function list(scope: string) {
+    const response = await room.fetch(
+      new Request('https://app.example/api/mcp/' + scope + '/test', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      }),
+    );
+    const data = (await response.json()) as { result: { tools: { name: string }[] } };
+    return data.result.tools.map((t) => t.name);
+  }
+  const read = await list('read');
+  expect(read).toContain('simulate_lighting');
+  expect(read).toContain('list_editor_commands');
+  expect(read).not.toContain('preview_light_group');
+  expect(await list('propose')).toContain('preview_light_group');
+});

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import type { Origin } from './entity';
 import { removeDeviceLinks, removeRouteNodeCascade } from './links';
@@ -13,6 +14,7 @@ export const renameProject = defineCommand<{ name: string }>(
     if (trimmed === '') throw new CommandError('Název projektu nesmí být prázdný.');
     draft.name = trimmed;
   },
+  z.strictObject({ name: z.string().trim().min(1).max(200) }),
 );
 
 export const updateProjectSettings = defineCommand<{

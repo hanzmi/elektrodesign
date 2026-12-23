@@ -1,0 +1,197 @@
+import { test, expect, type Page } from '@playwright/test';
+import { newProject, drawPolyline } from './helpers';
+async function setup(page: Page) {
+  await newProject(page);
+  await page.getByTestId('guide-draw').click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.getByTestId('guide-rooms').click();
+  await page.keyboard.press('Escape');
+  const open = () => page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
+  await open();
+  const map = page.getByTestId('lux-map');
+  return { open, map };
+}
+test('osvětlení – jas pásku mění luxy, jmenovitý výkon přežije obnovení', async ({ page }) => {
+  const { open, map } = await setup(page);
+  const avg = page.locator('.lux-stats b').first();
+  const read = async () => parseFloat((await avg.innerText()).replace(',', '.'));
+  await page.getByText('+ LED pásek', { exact: true }).click();
+  await map.click({ position: { x: 60, y: 120 } });
+  await map.click({ position: { x: 280, y: 120 } });
+  const input = page.getByLabel('Příkon (W/m)', { exact: true });
+  await input.fill('16');
+  await input.press('Enter');
+  await page.getByText('Změnit konec').click();
+  await map.click({ position: { x: 220, y: 170 } });
+  await expect(page.getByLabel('Příkon (W/m)', { exact: true })).toHaveValue('16');
+  const full = await read();
+  expect(full).toBeGreaterThan(0);
+  await page.getByText('50%', { exact: true }).click();
+  expect(Math.abs((await read()) - full / 2)).toBeLessThan(0.11);
+  await page.getByText('0%', { exact: true }).click();
+  expect(await read()).toBe(0);
+  await page.getByText('+ Svítidlo', { exact: true }).click();
+  await map.click({ position: { x: 180, y: 200 } });
+  expect(await read()).toBeGreaterThan(0);
+  await page.locator('.lux header button').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await open();
+  await expect(input).toHaveValue('16');
+  await expect(page.locator('.lux-row')).toHaveCount(2);
+});
+test('dva oddělené pásky – společný jas, délka, směr, tažení a Delete', async ({ page }) => {
+  const { open, map } = await setup(page);
+  const sources = page.getByTestId('lux-source');
+  const change = async (name: string, v: string) => {
+    const field = page.getByLabel(name, { exact: true });
+    await field.fill(v);
+    await field.press('Enter');
+  };
+  for (const y of [70, 200]) {
+    await page.getByText('+ LED pásek', { exact: true }).click();
+    await map.click({ position: { x: 70, y } });
+    await map.click({ position: { x: 240, y } });
+    await change('Délka (m)', '1');
+    await change('Příkon (W/m)', '12');
+  }
+  await change('Směr (°)', '30');
+  await expect(page.getByLabel('Směr (°)')).toHaveValue('30');
+  await change('Celkem (W)', '18');
+  await expect(page.getByLabel('Příkon (W/m)')).toHaveValue('18');
+  await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  await expect(page.locator('.lux-row')).toHaveCount(1);
+  await expect(page.locator('.lux-row')).toContainText('30 W');
+  await page.getByText('50%', { exact: true }).click();
+  await expect(page.locator('.lux-row')).toContainText('15 W');
+  await page.locator('.lux header button').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await open();
+  await expect(page.locator('.lux-row')).toHaveCount(1);
+  await expect(sources).toHaveCount(2);
+  const circle = sources.first().locator('circle');
+  const pos = (await circle.boundingBox())!;
+  await page.mouse.move(pos.x + pos.width / 2, pos.y + pos.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(pos.x + 60, pos.y + 30, { steps: 5 });
+  await page.mouse.up();
+  expect((await circle.boundingBox())!.x).toBeGreaterThan(pos.x + 30);
+  await page.getByLabel('Délka (m)').focus();
+  await page.keyboard.press('Delete');
+  await expect(sources).toHaveCount(2);
+  await sources.first().locator('text').click();
+  await page.keyboard.press('Delete');
+  await expect(sources).toHaveCount(1);
+  await page.locator('.lux-tools').getByText('Zpět').click();
+  await expect(sources).toHaveCount(2);
+  await page.getByText('Rozdělit světlo').click();
+  await expect(page.locator('.lux-row')).toHaveCount(2);
+});
+test('editace parametrů kliknutím, numerickou klávesnicí a čárkou', async ({ page }) => {
+  const { map } = await setup(page);
+  await page.getByText('+ LED pásek', { exact: true }).click();
+  await map.click({ position: { x: 80, y: 20 } });
+  await map.click({ position: { x: 80, y: 250 } });
+  const input = (name: string) => page.getByLabel(name, { exact: true });
+  const length = input('Délka (m)'),
+    power = input('Příkon (W/m)'),
+    total = input('Celkem (W)');
+  expect(await page.locator('.lux aside').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  const left = (await power.boundingBox())!,
+    right = (await total.boundingBox())!;
+  expect(left.x + left.width).toBeLessThan(right.x);
+  await length.click();
+  await page.keyboard.type('2,5');
+  await page.keyboard.press('Enter');
+  await expect(length).toHaveValue('2.5', { timeout: 1500 });
+  await power.click();
+  for (const k of ['Numpad1', 'Numpad4', 'NumpadDecimal', 'Numpad4', 'NumpadEnter'])
+    await page.keyboard.press(k);
+  await expect(total).toHaveValue('36', { timeout: 1500 });
+  await total.click();
+  await page.keyboard.type('30');
+  await page.keyboard.press('Tab');
+  await expect(power).toHaveValue('12', { timeout: 1500 });
+  await length.click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('50');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('místnosti');
+  await expect(length).toHaveValue('2.5');
+});
+test('přichycení pásku, celkové lumeny a měřitelné kóty vývodu', async ({ page }) => {
+  const { map } = await setup(page);
+  await page.getByText('+ LED pásek', { exact: true }).click();
+  await map.click({ position: { x: 120, y: 80 } });
+  await map.click({ position: { x: 126, y: 220 } });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const change = async (name: string, n: string) => {
+    await field(name).fill(n);
+    await field(name).press('Enter');
+  };
+  await expect(field('Směr (°)')).toHaveValue('90');
+  await change('Délka (m)', '1.5');
+  await change('Celkový tok (lm)', '2400');
+  await expect(field('Tok (lm/m)')).toHaveValue('1600');
+  await map.click({ position: { x: 200, y: 3 } });
+  await page.getByRole('button', { name: 'Upravit kótu Od stěny' }).click();
+  await expect(field('Od stěny (mm)')).toBeFocused();
+  await change('Od stěny (mm)', '500');
+  await change('Od rohu (mm)', '1300');
+  await expect(field('Y shora (mm)')).toHaveValue('500');
+  await expect(field('Od rohu (mm)')).toHaveValue('1300');
+  await expect(field('Délka (m)')).toHaveValue('1.5');
+  await page.getByText('Rovnoběžně', { exact: true }).click();
+  await expect(field('Směr (°)')).toHaveValue(/^(0|180)$/);
+  await page.getByText('Kolmo', { exact: true }).click();
+  await expect(field('Směr (°)')).toHaveValue('90');
+});
+test('CCT – samostatný tok, příkon a jas obou bílých kanálů', async ({ page }) => {
+  const { open, map } = await setup(page);
+  await page.getByText('+ CCT 24 V', { exact: true }).click();
+  await map.click({ position: { x: 60, y: 120 } });
+  await map.click({ position: { x: 280, y: 120 } });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const change = async (name: string, n: string) => {
+    await field(name).fill(n);
+    await field(name).press('Enter');
+  };
+  await change('Délka (m)', '1');
+  await change('Teplá bílá (W/m)', '6');
+  await change('Studená bílá (W/m)', '8');
+  await change('Teplá bílá (lm/m)', '400');
+  await change('Studená bílá (lm/m)', '1200');
+  const output = page.locator('.lux-cct strong');
+  const avg = async () =>
+    parseFloat((await page.locator('.lux-stats b').first().innerText()).replace(',', '.'));
+  await expect(output).toContainText('14 W');
+  const full = await avg();
+  await field('Studená bílá').press('Home');
+  await expect(output).toContainText('6 W · 400 lm');
+  expect(Math.abs((await avg()) - full / 4)).toBeLessThan(0.11);
+  await field('Teplá bílá').press('Home');
+  expect(await avg()).toBe(0);
+  await field('Studená bílá').press('End');
+  await expect(output).toContainText('8 W');
+  await page.getByText('50%', { exact: true }).click();
+  await expect(output).toContainText('4 W · 600 lm');
+  await page.locator('.lux header button').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await open();
+  await expect(field('Teplá bílá (lm/m)')).toHaveValue('400');
+  await expect(field('Studená bílá (W/m)')).toHaveValue('8');
+  await expect(output).toContainText('14 W');
+});

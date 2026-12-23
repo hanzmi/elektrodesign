@@ -247,6 +247,8 @@ export function elevationWiring(
       p,
       [foot, { ...foot, zMm: conduitZ(p.floors[w.floorId]!, entry) }],
       true,
+      [],
+      entry === 'ceilingConduit',
     );
     if (!path) {
       blocked.add(d.id);
