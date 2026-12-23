@@ -11,6 +11,9 @@
     "save": "Uložit skladbu",
     "error": "Osa kabelu musí být uvnitř skladby. Zkontrolujte tloušťku a polohu kabelu."
   },
+  "masonry": {
+    "whole": "celá stěna"
+  },
   "model3": {
     "full": "Celá obrazovka",
     "fullExit": "Zmenšit",
