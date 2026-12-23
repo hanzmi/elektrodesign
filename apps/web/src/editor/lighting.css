@@ -158,18 +158,29 @@ dialog.lux {
   text-align: left;
   width: 100%;
 }
-.lux-row label {
+.lux aside .lux-row label {
+  display: flex;
   flex-direction: row;
+  align-items: center;
   flex-wrap: nowrap;
   margin-top: 7px;
   font-size: 13px;
   font-weight: 600;
+}
+.lux aside .lux-row label span {
+  width: 84px;
 }
 .lux-row input[type='range'] {
   width: auto;
   flex: 1;
   accent-color: #0573ba;
   cursor: pointer;
+}
+.lux-row .warm input[type='range'] {
+  accent-color: #d67a1a;
+}
+.lux-row .cool input[type='range'] {
+  accent-color: #217fc1;
 }
 .lux-fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));

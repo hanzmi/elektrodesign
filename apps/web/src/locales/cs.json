@@ -971,6 +971,12 @@
       "saveFor": "Uložit pro výměnu vybraného",
       "undo": "Výměna LED pásku"
     },
+    "mix": {
+      "master": "Jas",
+      "warm": "Teplá bílá",
+      "cool": "Studená bílá",
+      "onlyCct": "Teplá a studená bílá mění jen CCT pásky ve skupině."
+    },
     "channel": "Kanál",
     "channelLoad": "Zatížení",
     "channelOf": "{{a}} z {{max}} A",

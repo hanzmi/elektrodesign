@@ -4,7 +4,7 @@ import { stripSettings } from '../stripTypes';
 import { saveCatalogItems } from '@ed/geometry';
 import { roomFinder, connectDevice, planStripLinks } from '@ed/electrical';
 import { type Id, type Device } from '@ed/core';
-import { roomLighting, lightingResult } from '../roomLighting';
+import { roomLighting, lightingResult, groupMix } from '../roomLighting';
 import {
   type Vec2,
   resolveFloorRooms,
@@ -23,6 +23,7 @@ import {
 import { LightbulbRegular } from '@fluentui/react-icons';
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { ids, useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
 import { NumberField } from './fields';
@@ -132,6 +133,7 @@ function Rooms({ floor, close }: { floor: Id; close: () => void }) {
   );
 }
 function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
+  const { t } = useTranslation();
   const { project: p, batch, dispatch, undo, canUndo } = useProjectStore();
   const room = p.rooms[id]!;
   const floorId = room.floorId;
@@ -180,6 +182,10 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const automatic =
     outputKey && lights.some((l) => l !== current && outputs.get(l.d.id) === outputKey);
   const level = (d: Device) => levels[key(d)] ?? 100;
+  const channels = (d: Device) => mix[key(d)] ?? [100, 100];
+  function mixChannel(d: Device, i: number, v: number) {
+    setMix({ ...mix, [key(d)]: channels(d).map((old, j) => (j === i ? v : old)) });
+  }
   const members = (d: Device) => lights.filter((l) => key(l.d) === key(d));
   const parts = current ? members(current.d) : [];
   const peers = lights.filter(
@@ -214,10 +220,10 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       'Seskupení LED pásků',
     );
     const n = level(current.d);
-    setLevels({
-      ...levels,
-      ...Object.fromEntries(affected.map((l) => [group ?? outputs.get(l.d.id) ?? l.d.id, n])),
-    });
+    const white = channels((parts.find((l) => l.cct) ?? affected.find((l) => l.cct) ?? current).d);
+    const keys = affected.map((l) => group ?? outputs.get(l.d.id) ?? l.d.id);
+    setLevels({ ...levels, ...Object.fromEntries(keys.map((k) => [k, n])) });
+    setMix({ ...mix, ...Object.fromEntries(keys.map((k) => [k, white])) });
     mode(null);
   }
   function erase() {
@@ -299,7 +305,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
     );
   }
   const { values, output, samples, avg, watts } = useMemo(
-    () => lightingResult(scene, levels, mix),
+    () => lightingResult(scene, levels, groupMix(scene, mix)),
     [scene, levels, mix],
   );
   useEffect(() => {
@@ -880,7 +886,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   {fmt(output.get(current.d.id)!.flux)} lm
                 </strong>
                 {['Teplá bílá', 'Studená bílá'].map((name, i) => {
-                  const values = mix[outputs.get(current.d.id) ?? current.d.id] ?? [100, 100];
+                  const values = channels(current.d);
                   return (
                     <div key={name}>
                       <label>
@@ -891,14 +897,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                           max={100}
                           aria-label={name}
                           value={values[i]}
-                          onChange={(e) => {
-                            const next = [...values];
-                            next[i] = Number(e.target.value);
-                            setMix({
-                              ...mix,
-                              [outputs.get(current.d.id) ?? current.d.id]: next,
-                            });
-                          }}
+                          onChange={(e) => mixChannel(current.d, i, Number(e.target.value))}
                         />
                       </label>
                       {!current.d.locked && (
@@ -1164,6 +1163,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   · {fmt(members(l.d).reduce((sum, m) => sum + output.get(m.d.id)!.watts, 0))} W
                 </button>
                 <label>
+                  {members(l.d).some((m) => m.cct) && <span>{t('led.mix.master')}</span>}
                   <input
                     type="range"
                     min="0"
@@ -1178,6 +1178,28 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   />
                   {level(l.d)} %
                 </label>
+                {members(l.d).some((m) => m.cct) &&
+                  (['warm', 'cool'] as const).map((name, c) => (
+                    <label key={name} className={name}>
+                      <span>{t('led.mix.' + name)}</span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={channels(l.d)[c]}
+                        aria-label={t('led.mix.' + name) + ' ' + (i + 1)}
+                        onChange={(e) => {
+                          select(l.d.id);
+                          mode(null);
+                          mixChannel(l.d, c, Number(e.target.value));
+                        }}
+                      />
+                      {channels(l.d)[c]} %
+                    </label>
+                  ))}
+                {members(l.d).some((m) => m.cct) && members(l.d).some((m) => !m.cct) && (
+                  <small>{t('led.mix.onlyCct')}</small>
+                )}
                 {members(l.d).some((m) => !m.valid) && (
                   <small role="alert">
                     {members(l.d).some((m) => m.outside)

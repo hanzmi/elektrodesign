@@ -207,6 +207,44 @@ test('CCT – samostatný tok, příkon a jas obou bílých kanálů', async ({ 
   await expect(output).toContainText('14 W');
 });
 
+test('spojené CCT pásky – teplá a studená bílá se regulují odděleně pro celou skupinu', async ({
+  page,
+}) => {
+  const { map } = await setup(page);
+  for (const y of [70, 200]) {
+    await page.getByText('+ CCT 24 V', { exact: true }).click();
+    await map.click({ position: { x: 70, y } });
+    await map.click({ position: { x: 240, y } });
+    await page.getByLabel('Délka (m)').fill('1');
+    await page.getByLabel('Délka (m)').press('Enter');
+  }
+  const rows = page.locator('.lux-row');
+  await expect(rows).toHaveCount(2);
+  // nastavení vybraného pásku převezme celá skupina
+  await page.getByLabel('Teplá bílá 2', { exact: true }).press('Home');
+  await expect(rows.nth(0)).toContainText('10 W');
+  await expect(rows.nth(1)).toContainText('5 W');
+  await page.getByLabel('Propojit i kabeláží').uncheck();
+  await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('10 W');
+  const warm = page.getByLabel('Teplá bílá 1', { exact: true });
+  const cool = page.getByLabel('Studená bílá 1', { exact: true });
+  await expect(warm).toHaveValue('0');
+  await warm.press('End');
+  await expect(rows).toContainText('20 W');
+  await cool.press('Home');
+  await expect(rows).toContainText('10 W');
+  await expect(page.getByLabel('Studená bílá', { exact: true })).toHaveValue('0');
+  await page.getByText('50%', { exact: true }).click();
+  await expect(rows).toContainText('5 W');
+  await expect(warm).toHaveValue('100');
+  if (process.env['ZZ_MIX']) await rows.screenshot({ path: process.env['ZZ_MIX'] });
+  await page.getByText('Rozdělit světlo').click();
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByLabel('Studená bílá 2', { exact: true })).toHaveValue('0');
+});
+
 test('osvětlení řadí podle českého názvu a zachová vybranou místnost', async ({ page }) => {
   await newProject(page);
   await drawTwoRooms(page);
