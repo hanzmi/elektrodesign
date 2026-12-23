@@ -1,4 +1,4 @@
-import { catalogItemSchema, DEFAULT_CATALOG_CZ, type CatalogItem } from '@ed/catalog';
+import { catalogItemSchema, DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import type { z } from 'zod';
 import { stripInput } from './mcpFeatures';
 export function stripItem(code: string, input: z.infer<typeof stripInput>) {
@@ -15,15 +15,7 @@ export function stripItem(code: string, input: z.infer<typeof stripInput>) {
     stripProfile: profile,
   });
 }
-export function stripSettings(item: CatalogItem, lengthM: number) {
-  const { watts, lumens, cool } = item.stripProfile!;
-  const w = watts + (cool?.watts ?? 0),
-    lm = lumens + (cool?.lumens ?? 0);
-  return {
-    led: { lengthM, wattsPerM: w, ...(cool ? { colorWattsPerM: [watts, cool.watts] } : {}) },
-    light: { watts: w, lumens: lm, beamDeg: 120, ...(cool ? { warmShare: lumens / lm } : {}) },
-  };
-}
+export { stripSettings } from '@ed/electrical';
 export async function readStrip(url: string) {
   const res = await fetch('/api/strip', {
     method: 'POST',

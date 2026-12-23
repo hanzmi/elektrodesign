@@ -279,6 +279,49 @@ test('vlastní CCT z e-shopu lze opakovaně umístit a uložit', async ({ page }
   await expect(page.locator('.lux-row')).toHaveCount(2);
 });
 
+test('použitý pásek jde vyměnit za typ z e-shopu, délka zůstane a zpět vrátí původní', async ({
+  page,
+}) => {
+  const { map } = await setup(page);
+  await page.getByText('+ LED pásek', { exact: true }).click();
+  await map.click({ position: { x: 70, y: 90 } });
+  await map.click({ position: { x: 240, y: 90 } });
+  const length = await page.getByLabel('Délka (m)').inputValue();
+  await page.route('**/api/strip', (route) =>
+    route.fulfill({
+      json: {
+        name: 'COB Dual',
+        voltage: 24,
+        cct: true,
+        watts: 6,
+        lumens: 600,
+        coolWatts: 8,
+        coolLumens: 900,
+        priceCzk: 150,
+      },
+    }),
+  );
+  await page.getByText('+ Typ pásku').click();
+  await page.getByLabel('Odkaz na e-shop').fill('https://shop.cz/test');
+  await page.getByText('Načíst z e-shopu').click();
+  await expect(page.getByLabel('Název pásku')).toHaveValue('COB Dual');
+  await page.getByText('Uložit pro výměnu vybraného').click();
+  await expect(page.getByTestId('strip-swap-to').locator('option:checked')).toContainText(
+    'COB Dual',
+  );
+  if (process.env['ZZ_SWAP']) await page.screenshot({ path: process.env['ZZ_SWAP'] });
+  await page.getByTestId('strip-swap-apply').click();
+  const title = page.locator('.lux aside h3').first();
+  await expect(title).toContainText('COB Dual');
+  await expect(page.locator('.lux-row')).toHaveCount(1);
+  await expect(page.getByLabel('Délka (m)')).toHaveValue(length);
+  await expect(page.getByLabel('Příkon (W/m)', { exact: true })).toHaveValue('14');
+  await expect(page.getByLabel('Tok (lm/m)', { exact: true })).toHaveValue('1500');
+  await page.locator('.lux').getByText('Zpět', { exact: true }).click();
+  await expect(title).toContainText('Pásek od vývodu');
+  await expect(page.getByLabel('Délka (m)')).toHaveValue(length);
+});
+
 test('součet obou kanálů z e-shopu se předvyplní napůl a formulář to řekne', async ({ page }) => {
   await setup(page);
   await page.route('**/api/strip', (route) =>

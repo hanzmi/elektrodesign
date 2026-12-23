@@ -161,7 +161,7 @@ function groupLinks(
 }
 
 /** Napětí LED prvků, které by připojení spojilo: od cíle ke zdroji a všechno za připojovaným prvkem. */
-function ledVoltages(p: Project, itemOf: ItemOf, deviceId: Id, targetId: Id): Set<number> {
+export function ledVoltages(p: Project, itemOf: ItemOf, deviceId: Id, targetId: Id): Set<number> {
   const out = new Set<number>();
   const add = (id: Id) => {
     const led = itemOf(p.devices[id]?.catalogCode ?? '')?.led;

@@ -1,15 +1,20 @@
 import { useState } from 'react';
 import { readStrip, stripItem } from '../stripTypes';
+import { useTranslation } from 'react-i18next';
 import { ids } from '../store';
 import type { CatalogItem } from '@ed/catalog';
 
 export function StripForm({
   save,
   close,
+  canSwap,
 }: {
-  save: (item: CatalogItem) => void;
+  /** `swap` = typ se má použít pro výměnu vybraného pásku, ne pro nový. */
+  save: (item: CatalogItem, swap: boolean) => void;
+  canSwap: boolean;
   close: () => void;
 }) {
+  const { t } = useTranslation();
   const [url, setUrl] = useState(''),
     [msg, message] = useState(''),
     [busy, loading] = useState(false);
@@ -78,7 +83,8 @@ export function StripForm({
               ...(cct ? { cool: { watts: n('coolWatts'), lumens: n('coolLumens') } } : {}),
             },
           });
-          save(item);
+          const by = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+          save(item, by?.value === 'swap');
         } catch {
           message(
             'Zadej název, kladné hodnoty obou veličin a nezápornou cenu nebo cenu vynech. Odkaz musí začínat https://.',
@@ -148,6 +154,7 @@ export function StripForm({
         )}
         {field('priceCzk', 'Cena (Kč/m) · volitelné')}
         <button className="primary">Uložit a umístit</button>{' '}
+        {canSwap && <button value="swap">{t('led.swap.saveFor')}</button>}{' '}
         <button type="button" onClick={close}>
           Zrušit
         </button>

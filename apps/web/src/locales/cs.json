@@ -952,6 +952,25 @@
     "wattsTotal": "Celková spotřeba (W/m)",
     "wattsSum": "Celkem {{w}} W/m",
     "split": "Rozdělit celkovou spotřebu rovným dílem",
+    "swap": {
+      "to": "Vyměnit pásek za",
+      "choose": "Vyber jiný pásek…",
+      "own": "Vlastní pásky",
+      "generic": "Obecné pásky",
+      "scope": "Co vyměnit",
+      "scopes": {
+        "one": "Jen tento úsek",
+        "light": "Celé světlo (počet úseků: {{n}})",
+        "type": "Všechny pásky tohoto typu v projektu ({{n}})"
+      },
+      "voltage": "Napětí pásku se změní z {{from}} V na {{to}} V. Zkontroluj zdroj.",
+      "moved": "Na LED aktoru se upraví kanály: {{names}}.",
+      "dropped": "Výměnou se odpojí:",
+      "apply": "Vyměnit pásek",
+      "applyDrop": "Vyměnit a odpojit",
+      "saveFor": "Uložit pro výměnu vybraného",
+      "undo": "Výměna LED pásku"
+    },
     "channel": "Kanál",
     "channelLoad": "Zatížení",
     "channelOf": "{{a}} z {{max}} A",

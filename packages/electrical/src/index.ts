@@ -4,6 +4,7 @@ export * from './bom';
 export * from './connection-commands';
 export * from './connections';
 export * from './led';
+export * from './strip-swap';
 export * from './dc-fuse';
 export * from './switch-wiring';
 export * from './assembly-bridges';
