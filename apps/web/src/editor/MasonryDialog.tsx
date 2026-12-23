@@ -1,10 +1,12 @@
 import { masonryView } from '../masonryView';
 import { createPortal } from 'react-dom';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
   openingWallSpan,
   wallElevation,
+  elevationMove,
+  resolveDevice,
   elevationWiring,
   masonryCorners,
   masonryPlan,
@@ -19,6 +21,9 @@ import './masonry.css';
 import { routeAll } from '@ed/electrical';
 import { useRoutingOptions } from './routing';
 import { WallElevation } from './WallElevation';
+import { ZoomBox } from './ZoomBox';
+import { useFullView } from './useFullView';
+import { FullScreenMaximizeRegular, FullScreenMinimizeRegular } from '@fluentui/react-icons';
 import { useTranslation } from 'react-i18next';
 import { products } from './masonryProducts';
 const mm = (v: number) => v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
@@ -39,6 +44,8 @@ const fields = {
   top: 'Vynechat nahoře',
 };
 type Field = keyof typeof fields;
+/** Měřítko kladečského plánu při 100 % (tvárnice 500 mm = 105 px). */
+const PX_PER_MM = 0.21;
 function description(p: BlockPiece) {
   return (
     size(p) +
@@ -64,6 +71,8 @@ export function WallDialog({ wall }: { wall: Wall }) {
   const { t } = useTranslation();
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const [planning, setPlanning] = useState(true);
+  const stage = useRef<HTMLDivElement>(null);
+  const fullView = useFullView(stage);
   function switchView(plan: boolean) {
     setPlanning(plan);
     ref.current?.scrollTo(0, 0);
@@ -101,10 +110,13 @@ export function WallDialog({ wall }: { wall: Wall }) {
         onKeyDown={(e) => e.stopPropagation()}
         onCancel={(e) => {
           e.preventDefault();
-          if (confirmClose) askClose(false);
+          // první Esc jen zmenší plán
+          if (fullView.full) fullView.leaveFull();
+          else if (confirmClose) askClose(false);
           else requestClose();
         }}
         onClose={() => {
+          fullView.leaveFull();
           setOpen(false);
           setPlanning(true);
           setDirty(false);
@@ -137,6 +149,8 @@ export function WallDialog({ wall }: { wall: Wall }) {
           <div hidden={!planning}>
             <Layout
               actions={actions}
+              stage={stage}
+              fullView={fullView}
               wall={wall}
               close={() => ref.current?.close()}
               dirty={dirty}
@@ -160,6 +174,8 @@ export function WallDialog({ wall }: { wall: Wall }) {
 }
 function Layout({
   actions,
+  stage,
+  fullView: { full, enterFull, leaveFull },
   wall,
   close,
   dirty,
@@ -168,6 +184,8 @@ function Layout({
   resume,
 }: {
   actions: HTMLDivElement | null;
+  stage: RefObject<HTMLDivElement | null>;
+  fullView: ReturnType<typeof useFullView>;
   wall: Wall;
   close: () => void;
   dirty: boolean;
@@ -207,7 +225,7 @@ function Layout({
             x: back ? view.length - part.offset - part.length + d.x : part.offset + d.x,
           }));
         });
-        const { lines, blocked } = elevationWiring(
+        const { lines, blocked, risers } = elevationWiring(
           preview,
           view.wall,
           side,
@@ -219,6 +237,7 @@ function Layout({
         return {
           side,
           blocked,
+          risers,
           color: back ? '#7928ac' : '#c5340a',
           label: back ? 'Druhá strana' : 'Přední strana',
           devices: devices.flatMap((d) =>
@@ -235,8 +254,58 @@ function Layout({
       }),
     [project, view, levels, cables, preview],
   );
+  // Krabice, ke kterým vede kabel kanálem: které kanálu nedosáhnou a kam je posunout.
+  const boxes = useMemo(() => {
+    const from = project.wallNodes[view.wall.startNode]!,
+      to = project.wallNodes[view.wall.endNode]!;
+    return wiring.flatMap(({ side, color, devices, risers }) =>
+      devices.flatMap((d) => {
+        const riser = risers.get(d.id);
+        const device = project.devices[d.id];
+        if (!riser?.channel || !device) return [];
+        const { move } = riser;
+        const dx = move ? (move.x * (to.x - from.x) + move.y * (to.y - from.y)) / view.length : 0;
+        const part = view.parts.find(
+          (v) => v.wall.id === resolveDevice(project, device)?.pose.wallId,
+        );
+        const back = side === 'left';
+        let command: ReturnType<typeof elevationMove> = null;
+        if (move && part) {
+          const localSide = part.backwards !== back ? 'left' : 'right';
+          const at = wallElevation(project, part.wall, localSide, levels).devices.find(
+            (v) => v.id === d.id,
+          );
+          if (at)
+            command = elevationMove(
+              project,
+              part.wall,
+              localSide,
+              d.id,
+              'x',
+              at.x + (back ? -dx : dx),
+            );
+        }
+        const group =
+          device.placement.kind === 'assembly'
+            ? project.assemblies[device.placement.assemblyId]
+            : undefined;
+        return [
+          {
+            id: d.id,
+            code: d.code,
+            x: d.x,
+            color,
+            riser,
+            dx,
+            command,
+            locked: !!(device.locked || group?.locked),
+          },
+        ];
+      }),
+    );
+  }, [wiring, project, view, levels]);
   const auto = draft.minBond !== 0;
-  const [zoom, setZoom] = useState(false);
+  const [zoomHost, setZoomHost] = useState<HTMLElement | null>(null);
   const product = products.find(
     (m) =>
       m.name === draft.name &&
@@ -830,12 +899,6 @@ function Layout({
                   {w}. Výkaz je orientační.
                 </p>
               ))}
-              <div className="brick-summary">
-                <p>Od levého okraje celého plánu · řady zdola. Čísla udávají délku v mm.</p>
-                <button onClick={() => setZoom(!zoom)}>
-                  {zoom ? 'Celá stěna' : 'Zvětšit plán'}
-                </button>
-              </div>
               {cables.some(
                 (c) =>
                   c.findings.includes('surfaceFeed') &&
@@ -856,267 +919,338 @@ function Layout({
                   .
                 </p>
               )}
-              <div className="wire-key">
-                {wiring.map(({ side, color, label, devices }) => (
-                  <label key={side} style={{ color }}>
-                    <input
-                      type="checkbox"
-                      checked={faces[side]}
-                      onChange={(e) => setFaces({ ...faces, [side]: e.target.checked })}
-                    />
-                    {label} · {devices.length} prvků
-                  </label>
-                ))}
-                <span>Plná čára – kabel · čárkovaná – plánovaný přívod</span>
-              </div>
-              <div className="brick-scroll">
-                <svg
-                  aria-label="Rozložení tvárnic"
-                  viewBox={`0 0 ${plan.width} ${plan.rise}`}
-                  style={
-                    zoom
-                      ? {
-                          minWidth: Math.min(
-                            6000,
-                            Math.max(1200, (plan.width / draft.length) * 105),
-                          ),
-                        }
-                      : { height: '41vh' }
-                  }
-                >
-                  {plan.foundation.map((b) => (
-                    <rect
-                      key={'mortar' + b.x}
-                      data-testid="base-joint"
-                      x={b.x}
-                      y={plan.rise - b.h}
-                      width={b.w}
-                      height={b.h}
-                      fill="#96704a"
-                    >
-                      <title>Zakládací spára · {mm(b.h)} mm</title>
-                    </rect>
-                  ))}
-                  {plan.courses.map((c, i) => (
-                    <g key={i} fill="#b3bfca">
-                      <title>Sousední stěna · řada {i + 1}</title>
-                      <rect x={0} y={plan.rise - c.y - c.h} width={c.l} height={c.h} />
-                      <rect
-                        x={plan.width - c.r}
-                        y={plan.rise - c.y - c.h}
-                        width={c.r}
-                        height={c.h}
-                      />
-                    </g>
-                  ))}
-                  {plan.pockets.map((v, i) => (
-                    <rect
-                      key={'tee' + i}
-                      x={v.x}
-                      y={plan.rise - v.y - v.h}
-                      width={v.w}
-                      height={v.h}
-                      fill="#b3bfca"
-                    >
-                      <title>Převazba sousední stěny · {mm(v.w)} mm</title>
-                    </rect>
-                  ))}
-                  {pieces.map((p, i) => {
-                    const box = (r: typeof p | BlockPiece['notches'][number]) =>
-                      `M${r.x} ${plan.rise - r.y - r.h}h${r.w}v${r.h}h-${r.w}Z`;
-                    const fs = Math.min(draft.length / 6, p.h * 0.42, p.w * 0.23);
-                    return (
-                      <g
-                        key={i}
-                        opacity={selected && selected !== p.row ? 0.3 : 1}
-                        onClick={() => {
-                          choose(p);
-                          select(p.row);
-                        }}
-                      >
-                        <title>
-                          Řada {p.row} · {description(p)} mm
-                        </title>
-                        <path
-                          d={[p, ...p.notches].map(box).join(' ')}
-                          fillRule="evenodd"
-                          vectorEffect="non-scaling-stroke"
-                          stroke="#fff"
-                          fill={p === selectedPiece ? '#087665' : p.full ? '#b8d7ef' : '#ffc374'}
-                        />
-                        {showChannels &&
-                          p.channels?.map((x) => (
-                            <line
-                              key={x}
-                              data-testid="aku-axis"
-                              x1={x}
-                              x2={x}
-                              y1={plan.rise - p.y - p.h}
-                              y2={plan.rise - p.y}
-                              stroke={p === selectedPiece ? 'white' : '#036c64'}
-                              strokeWidth={1.4}
-                              vectorEffect="non-scaling-stroke"
-                              pointerEvents="none"
-                            />
-                          ))}
-                        {!p.full && !p.notches.length && fs > draft.length / 18 && (
-                          <text
-                            x={p.x + p.w / 2}
-                            y={plan.rise - p.y - p.h / 2}
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            fontSize={fs}
-                            fill={p === selectedPiece ? 'white' : '#613706'}
-                          >
-                            {mm(p.w)}
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })}
-                  {plan.lintels.map((b, i) => (
-                    <g key={'P' + i} style={{ cursor: 'pointer' }} onClick={() => setBeamIndex(i)}>
-                      <title>
-                        Překlad P{i + 1} · {size(b)} mm
-                      </title>
-                      <rect
-                        x={b.x}
-                        y={plan.rise - b.y - b.h}
-                        width={b.w}
-                        height={b.h}
-                        fill={i === beamIndex ? '#0676b6' : '#4754a3'}
-                        stroke="white"
-                        strokeWidth={4}
-                      />
-                      <text
-                        x={b.x + b.w / 2}
-                        y={plan.rise - b.y - b.h / 2}
-                        fill="white"
-                        fontSize={Math.min(95, b.h * 0.55, b.w / 10)}
-                        textAnchor="middle"
-                        dominantBaseline="middle"
-                      >
-                        P{i + 1} · {mm(b.w)}
-                      </text>
-                    </g>
-                  ))}
-                  {plan.ring && (
-                    <g>
-                      <rect
-                        fill="#0b746b"
-                        fillOpacity={plan.ringWarnings.length ? 0.65 : 1}
-                        x={plan.ring.x}
-                        y={plan.rise - plan.ring.y - plan.ring.h}
-                        width={plan.ring.w}
-                        height={plan.ring.h}
-                      />
-                      <text
-                        x={plan.ring.x + plan.ring.w / 2}
-                        y={plan.rise - plan.ring.y - plan.ring.h / 2}
-                        textAnchor="middle"
-                        dominantBaseline="middle"
-                        fill="white"
-                        fontSize={Math.min(plan.ring.h * 0.6, plan.ring.w / 14, 100)}
-                      >
-                        Věnec · {plan.ring.row}. řada
-                      </text>
-                    </g>
-                  )}
-                  {view.floors.map((part, i) => {
-                    const y = plan.rise - part.mm + draft.base;
-                    return y >= 0 && y <= plan.rise ? (
-                      <line
-                        key={i}
-                        data-testid="finished-floor"
-                        x1={Math.max(0, plan.left + part.offset)}
-                        x2={Math.min(plan.width, plan.left + part.offset + part.length)}
-                        y1={y}
-                        y2={y}
-                        stroke={part.mm === buildup ? '#07596d' : '#9d2462'}
-                        vectorEffect="non-scaling-stroke"
-                        strokeWidth={2}
-                        strokeDasharray="9 5"
-                        pointerEvents="none"
-                      />
-                    ) : null;
-                  })}
-                  <svg
-                    width={plan.width}
-                    height={plan.rise}
-                    overflow="hidden"
-                    data-testid="masonry-wiring"
+              <div className={'brick-stage' + (full ? ' full' : '')} ref={stage}>
+                <div className="brick-bar">
+                  <p>Od levého okraje celého plánu · řady zdola. Čísla udávají délku v mm.</p>
+                  <span ref={setZoomHost} />
+                  <button
+                    data-testid="masonry-full"
+                    aria-pressed={full}
+                    onClick={full ? leaveFull : enterFull}
                   >
-                    {wiring.map(
-                      ({ side, color, lines }) =>
-                        faces[side] && (
-                          <g key={side} pointerEvents="none" strokeLinecap="round">
-                            {lines.map((l, i) => (
-                              <g key={i} strokeDasharray={l.planned ? '6 4' : undefined}>
-                                {['white', color].map((stroke, k) => (
-                                  <line
-                                    key={stroke}
-                                    data-testid={
-                                      k ? (l.planned ? 'brick-planned' : 'brick-cable') : undefined
-                                    }
-                                    x1={plan.left + l.x}
-                                    x2={plan.left + l.x2}
-                                    y1={plan.rise + draft.base - l.z}
-                                    y2={plan.rise + draft.base - l.z2}
-                                    vectorEffect="non-scaling-stroke"
-                                    stroke={stroke}
-                                    strokeWidth={k ? 2.6 : 4.6}
-                                  />
+                    {full ? (
+                      <FullScreenMinimizeRegular aria-hidden />
+                    ) : (
+                      <FullScreenMaximizeRegular aria-hidden />
+                    )}
+                    {t(full ? 'model3.fullExit' : 'model3.full')}
+                  </button>
+                </div>
+                <div className="wire-key">
+                  {wiring.map(({ side, color, label, devices }) => (
+                    <label key={side} style={{ color }}>
+                      <input
+                        type="checkbox"
+                        checked={faces[side]}
+                        onChange={(e) => setFaces({ ...faces, [side]: e.target.checked })}
+                      />
+                      {label} · {devices.length} prvků
+                    </label>
+                  ))}
+                  <span>Plná čára – kabel · čárkovaná – plánovaný přívod</span>
+                </div>
+                {boxes.length > 0 && (
+                  <div className="channel-boxes" data-testid="channel-boxes">
+                    <b>{t('masonry.channel.title')}</b>
+                    {boxes.every((b) => b.riser.touches) && (
+                      <span>{t('masonry.channel.allTouch')}</span>
+                    )}
+                    <ul>
+                      {boxes
+                        .filter((b) => !b.riser.touches)
+                        .map((b) => (
+                          <li key={b.id} data-testid="channel-box">
+                            <span style={{ color: b.color }}>
+                              {t('masonry.channel.box', { code: b.code, x: mm(plan!.left + b.x) })}
+                            </span>
+                            <span>
+                              {t(
+                                b.command
+                                  ? b.dx < 0
+                                    ? 'masonry.channel.moveLeft'
+                                    : 'masonry.channel.moveRight'
+                                  : 'masonry.channel.groove',
+                                { mm: Math.round(b.riser.lengthMm) },
+                              )}
+                            </span>
+                            {b.command && (
+                              <button
+                                disabled={b.locked}
+                                title={b.locked ? t('masonry.channel.locked') : undefined}
+                                onClick={() => batch([b.command!], 'device.move')}
+                              >
+                                {t('masonry.channel.move')}
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                )}
+                <ZoomBox
+                  width={plan.width * PX_PER_MM}
+                  testId="masonry-zoom"
+                  barHost={zoomHost}
+                  stopAtFit
+                  fitLabel={t('masonry.whole')}
+                >
+                  {(zoom) => (
+                    <svg
+                      className="brick-plan"
+                      aria-label="Rozložení tvárnic"
+                      viewBox={`0 0 ${plan.width} ${plan.rise}`}
+                      style={{
+                        width:
+                          zoom === null
+                            ? `min(100cqw, ${plan!.width / plan!.rise} * (100cqh - 2px))`
+                            : plan!.width * PX_PER_MM * zoom,
+                      }}
+                    >
+                      {plan.foundation.map((b) => (
+                        <rect
+                          key={'mortar' + b.x}
+                          data-testid="base-joint"
+                          x={b.x}
+                          y={plan.rise - b.h}
+                          width={b.w}
+                          height={b.h}
+                          fill="#96704a"
+                        >
+                          <title>Zakládací spára · {mm(b.h)} mm</title>
+                        </rect>
+                      ))}
+                      {plan.courses.map((c, i) => (
+                        <g key={i} fill="#b3bfca">
+                          <title>Sousední stěna · řada {i + 1}</title>
+                          <rect x={0} y={plan.rise - c.y - c.h} width={c.l} height={c.h} />
+                          <rect
+                            x={plan.width - c.r}
+                            y={plan.rise - c.y - c.h}
+                            width={c.r}
+                            height={c.h}
+                          />
+                        </g>
+                      ))}
+                      {plan.pockets.map((v, i) => (
+                        <rect
+                          key={'tee' + i}
+                          x={v.x}
+                          y={plan.rise - v.y - v.h}
+                          width={v.w}
+                          height={v.h}
+                          fill="#b3bfca"
+                        >
+                          <title>Převazba sousední stěny · {mm(v.w)} mm</title>
+                        </rect>
+                      ))}
+                      {pieces.map((p, i) => {
+                        const box = (r: typeof p | BlockPiece['notches'][number]) =>
+                          `M${r.x} ${plan.rise - r.y - r.h}h${r.w}v${r.h}h-${r.w}Z`;
+                        const fs = Math.min(draft.length / 6, p.h * 0.42, p.w * 0.23);
+                        return (
+                          <g
+                            key={i}
+                            opacity={selected && selected !== p.row ? 0.3 : 1}
+                            onClick={() => {
+                              choose(p);
+                              select(p.row);
+                            }}
+                          >
+                            <title>
+                              Řada {p.row} · {description(p)} mm
+                            </title>
+                            <path
+                              d={[p, ...p.notches].map(box).join(' ')}
+                              fillRule="evenodd"
+                              vectorEffect="non-scaling-stroke"
+                              stroke="#fff"
+                              fill={
+                                p === selectedPiece ? '#087665' : p.full ? '#b8d7ef' : '#ffc374'
+                              }
+                            />
+                            {showChannels &&
+                              p.channels?.map((x) => (
+                                <line
+                                  key={x}
+                                  data-testid="aku-axis"
+                                  x1={x}
+                                  x2={x}
+                                  y1={plan.rise - p.y - p.h}
+                                  y2={plan.rise - p.y}
+                                  stroke={p === selectedPiece ? 'white' : '#036c64'}
+                                  strokeWidth={1.4}
+                                  vectorEffect="non-scaling-stroke"
+                                  pointerEvents="none"
+                                />
+                              ))}
+                            {!p.full && !p.notches.length && fs > draft.length / 18 && (
+                              <text
+                                x={p.x + p.w / 2}
+                                y={plan.rise - p.y - p.h / 2}
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                                fontSize={fs}
+                                fill={p === selectedPiece ? 'white' : '#613706'}
+                              >
+                                {mm(p.w)}
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })}
+                      {plan.lintels.map((b, i) => (
+                        <g
+                          key={'P' + i}
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => setBeamIndex(i)}
+                        >
+                          <title>
+                            Překlad P{i + 1} · {size(b)} mm
+                          </title>
+                          <rect
+                            x={b.x}
+                            y={plan.rise - b.y - b.h}
+                            width={b.w}
+                            height={b.h}
+                            fill={i === beamIndex ? '#0676b6' : '#4754a3'}
+                            stroke="white"
+                            strokeWidth={4}
+                          />
+                          <text
+                            x={b.x + b.w / 2}
+                            y={plan.rise - b.y - b.h / 2}
+                            fill="white"
+                            fontSize={Math.min(95, b.h * 0.55, b.w / 10)}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                          >
+                            P{i + 1} · {mm(b.w)}
+                          </text>
+                        </g>
+                      ))}
+                      {plan.ring && (
+                        <g>
+                          <rect
+                            fill="#0b746b"
+                            fillOpacity={plan.ringWarnings.length ? 0.65 : 1}
+                            x={plan.ring.x}
+                            y={plan.rise - plan.ring.y - plan.ring.h}
+                            width={plan.ring.w}
+                            height={plan.ring.h}
+                          />
+                          <text
+                            x={plan.ring.x + plan.ring.w / 2}
+                            y={plan.rise - plan.ring.y - plan.ring.h / 2}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            fill="white"
+                            fontSize={Math.min(plan.ring.h * 0.6, plan.ring.w / 14, 100)}
+                          >
+                            Věnec · {plan.ring.row}. řada
+                          </text>
+                        </g>
+                      )}
+                      {view.floors.map((part, i) => {
+                        const y = plan.rise - part.mm + draft.base;
+                        return y >= 0 && y <= plan.rise ? (
+                          <line
+                            key={i}
+                            data-testid="finished-floor"
+                            x1={Math.max(0, plan.left + part.offset)}
+                            x2={Math.min(plan.width, plan.left + part.offset + part.length)}
+                            y1={y}
+                            y2={y}
+                            stroke={part.mm === buildup ? '#07596d' : '#9d2462'}
+                            vectorEffect="non-scaling-stroke"
+                            strokeWidth={2}
+                            strokeDasharray="9 5"
+                            pointerEvents="none"
+                          />
+                        ) : null;
+                      })}
+                      <svg
+                        width={plan.width}
+                        height={plan.rise}
+                        overflow="hidden"
+                        data-testid="masonry-wiring"
+                      >
+                        {wiring.map(
+                          ({ side, color, lines }) =>
+                            faces[side] && (
+                              <g key={side} pointerEvents="none" strokeLinecap="round">
+                                {lines.map((l, i) => (
+                                  <g key={i} strokeDasharray={l.planned ? '6 4' : undefined}>
+                                    {['white', color].map((stroke, k) => (
+                                      <line
+                                        key={stroke}
+                                        data-testid={
+                                          k
+                                            ? l.planned
+                                              ? 'brick-planned'
+                                              : 'brick-cable'
+                                            : undefined
+                                        }
+                                        x1={plan.left + l.x}
+                                        x2={plan.left + l.x2}
+                                        y1={plan.rise + draft.base - l.z}
+                                        y2={plan.rise + draft.base - l.z2}
+                                        vectorEffect="non-scaling-stroke"
+                                        stroke={stroke}
+                                        strokeWidth={k ? 2.6 : 4.6}
+                                      />
+                                    ))}
+                                  </g>
                                 ))}
                               </g>
-                            ))}
-                          </g>
-                        ),
-                    )}
-                    {wiring.map(
-                      ({ side, color, devices, label }) =>
-                        faces[side] && (
-                          <g key={side} fill={color} stroke="white" strokeWidth={1.5}>
-                            {devices.map((d) => (
-                              <circle
-                                key={d.id}
-                                data-testid="brick-device"
-                                vectorEffect="non-scaling-stroke"
-                                cx={plan.left + d.x}
-                                cy={plan.rise + draft.base - d.z}
-                                r={d.diameter / 2}
-                              >
-                                <title>
-                                  {d.code} · {label} · zleva {mm(plan.left + d.x)} mm · nad podlahou{' '}
-                                  {mm(d.heightMm!)} mm
-                                </title>
-                              </circle>
-                            ))}
-                          </g>
-                        ),
-                    )}
-                  </svg>
-                </svg>
+                            ),
+                        )}
+                        {wiring.map(
+                          ({ side, color, devices, label }) =>
+                            faces[side] && (
+                              <g key={side} fill={color} stroke="white" strokeWidth={1.5}>
+                                {devices.map((d) => (
+                                  <circle
+                                    key={d.id}
+                                    data-testid="brick-device"
+                                    vectorEffect="non-scaling-stroke"
+                                    cx={plan.left + d.x}
+                                    cy={plan.rise + draft.base - d.z}
+                                    r={d.diameter / 2}
+                                  >
+                                    <title>
+                                      {d.code} · {label} · zleva {mm(plan.left + d.x)} mm · nad
+                                      podlahou {mm(d.heightMm!)} mm
+                                    </title>
+                                  </circle>
+                                ))}
+                              </g>
+                            ),
+                        )}
+                      </svg>
+                    </svg>
+                  )}
+                </ZoomBox>
                 <small>
                   Čárkovaně · čistá podlaha nad deskou{' '}
                   {[...new Set(view.floors.map((v) => v.mm))].map((v) => mm(v) + ' mm').join(' / ')}
                 </small>
+                {selectedPiece && (
+                  <p className="brick-info">
+                    Řada {selectedPiece.row} · odleva {mm(selectedPiece.x)} mm ·{' '}
+                    {description(selectedPiece)} mm
+                    {selectedPiece.channels && (
+                      <>
+                        {' '}
+                        · Osy odleva v plánu:{' '}
+                        {selectedPiece.channels.map(mm).join(' / ') || 'žádná celá'}{' '}
+                        {selectedPiece.channels.length ? 'mm' : ''} · Odříznout zleva{' '}
+                        {mm(selectedPiece.cutLeft ?? 0)} mm, zprava{' '}
+                        {mm(draft.length - selectedPiece.w - (selectedPiece.cutLeft ?? 0))} mm
+                      </>
+                    )}
+                  </p>
+                )}
               </div>
-              {selectedPiece && (
-                <p className="brick-info">
-                  Řada {selectedPiece.row} · odleva {mm(selectedPiece.x)} mm ·{' '}
-                  {description(selectedPiece)} mm
-                  {selectedPiece.channels && (
-                    <>
-                      {' '}
-                      · Osy odleva v plánu:{' '}
-                      {selectedPiece.channels.map(mm).join(' / ') || 'žádná celá'}{' '}
-                      {selectedPiece.channels.length ? 'mm' : ''} · Odříznout zleva{' '}
-                      {mm(selectedPiece.cutLeft ?? 0)} mm, zprava{' '}
-                      {mm(draft.length - selectedPiece.w - (selectedPiece.cutLeft ?? 0))} mm
-                    </>
-                  )}
-                </p>
-              )}
               <label>
                 Výpis dořezů{' '}
                 <select

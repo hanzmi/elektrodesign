@@ -7,6 +7,7 @@ import {
   clickMm,
   drawPolyline,
   drawTwoRooms,
+  pickItem,
   useTool,
   setOpeningKind,
 } from './helpers';
@@ -299,4 +300,100 @@ test('garáž má vlastní skladbu a společná stěna nabízí obě strany', as
   await page.getByTestId('masonry-open').click();
   await page.getByRole('button', { name: /^P1 ·/ }).click();
   await expect(page.getByTestId('sill-level')).toContainText(/1\s020 mm od desky/);
+});
+
+test('kladečský plán přiblíží kolečko u kurzoru a jde přes celou obrazovku', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4200, 0],
+    ],
+    false,
+  );
+  await selectMode(page);
+  await useTool(page, 'Stěna');
+  await clickMm(page, 500, 0);
+  await page.getByTestId('wall-detail-open').click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  const svg = d.getByLabel('Rozložení tvárnic');
+  const box = d.getByTestId('masonry-zoom-box');
+  const value = d.getByTestId('masonry-zoom-value');
+  await expect(value).toHaveText('celá stěna');
+  await svg.scrollIntoViewIfNeeded();
+  const width = async () => (await svg.boundingBox())!.width;
+  const frame = (await box.boundingBox())!;
+  const whole = await width();
+  expect(whole).toBeLessThanOrEqual(frame.width);
+
+  // bod stěny pod kurzorem zůstane na místě
+  const x = frame.x + frame.width * 0.6;
+  const share = async () => {
+    const r = (await svg.boundingBox())!;
+    return (x - r.x) / r.width;
+  };
+  const before = await share();
+  await page.mouse.move(x, (await svg.boundingBox())!.y + 40);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -300);
+  await expect.poll(width).toBeGreaterThan(whole * 3);
+  expect(await share()).toBeCloseTo(before, 1);
+  await expect(value).toContainText('%');
+
+  // oddálení se zastaví na celé stěně
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 400);
+  await expect(value).toHaveText('celá stěna');
+
+  await d.getByTestId('masonry-full').click();
+  const size = page.viewportSize()!;
+  await expect.poll(async () => (await box.boundingBox())!.width).toBeGreaterThan(size.width * 0.9);
+  expect((await box.boundingBox())!.height).toBeGreaterThan(size.height * 0.6);
+  await d.getByTestId('masonry-zoom-in').click();
+  await expect(value).toContainText('%');
+  if (process.env['ZZ_FULL']) await page.screenshot({ path: process.env['ZZ_FULL'] });
+  // Esc jen zmenší plán, okno zůstane otevřené
+  await page.keyboard.press('Escape');
+  await expect(d.getByTestId('masonry-full')).toHaveText('Celá obrazovka');
+  await expect(d).toBeVisible();
+  if (process.env['ZZ_FULL']) await page.screenshot({ path: process.env['ZZ_FULL'] + '.png' });
+});
+
+test('kabel vede kanálem ve tvárnicích a krabici jde posunout na jeho osu', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4200, 0],
+    ],
+    false,
+  );
+  await pickItem(page, 'GEN-SP-6');
+  // tři polohy po 40 mm: při rozteči kanálů 125 mm aspoň jedna krabice osu kanálu mine
+  for (const x of [1500, 2040, 2580]) await clickMm(page, x, 300);
+  await selectMode(page);
+  for (const x of [1500, 2040, 2580]) {
+    await clickMm(page, x, 120);
+    await page.getByLabel('Vedení kabelu').first().selectOption('ceilingConduit');
+  }
+  await page.keyboard.press('Escape');
+  await useTool(page, 'Stěna');
+  await clickMm(page, 500, 0);
+  await page.getByTestId('wall-detail-open').click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await expect(d.getByTestId('channel-boxes')).toHaveCount(0);
+  await d.getByLabel('Rozměry z katalogu').selectOption({ label: 'PORFIX AKU P20/1,8 PD 125' });
+  await expect(d.getByTestId('channel-boxes')).toBeVisible();
+  await d.getByTestId('masonry-full').click();
+  const boxes = d.getByTestId('channel-box');
+  const devices = d.getByTestId('brick-device');
+  await expect(boxes.first()).toBeVisible();
+  if (process.env['ZZ_CH']) await page.screenshot({ path: process.env['ZZ_CH'] });
+  const count = await boxes.count();
+  const xs = () => devices.evaluateAll((l) => l.map((e) => e.getAttribute('cx')).join());
+  const before = await xs();
+  await boxes.first().getByRole('button', { name: 'Posunout krabici' }).click();
+  await expect(boxes).toHaveCount(count - 1);
+  expect(await xs()).not.toBe(before);
+  if (process.env['ZZ_CH']) await page.screenshot({ path: process.env['ZZ_CH'] + '.png' });
 });

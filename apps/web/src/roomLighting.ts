@@ -91,6 +91,18 @@ export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, it
   });
   return { g, lights, groups, outputs, stripCosts };
 }
+/** Nastavení kanálů CCT po skupinách rozepíše na výstupy, se kterými počítá `lightingResult`. */
+export function groupMix(
+  { lights, groups, outputs }: ReturnType<typeof roomLighting>,
+  mix: Record<string, number[]>,
+): Record<string, number[]> {
+  return Object.fromEntries(
+    lights.flatMap(({ d, cct }) => {
+      const values = mix[groups.get(d.id) ?? d.id];
+      return cct && values ? [[outputs.get(d.id) ?? d.id, values]] : [];
+    }),
+  );
+}
 export function lightingResult(
   { g, lights, groups, outputs }: ReturnType<typeof roomLighting>,
   levels: Record<string, number>,

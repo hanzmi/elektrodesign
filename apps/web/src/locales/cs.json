@@ -11,6 +11,19 @@
     "save": "Uložit skladbu",
     "error": "Osa kabelu musí být uvnitř skladby. Zkontrolujte tloušťku a polohu kabelu."
   },
+  "masonry": {
+    "whole": "celá stěna",
+    "channel": {
+      "title": "Kabely a kanály ve tvárnicích",
+      "allTouch": "Krabice s přívodem v kanálu na něj sedí, drážky k němu nejsou potřeba.",
+      "box": "{{code}} · {{x}} mm zleva",
+      "moveLeft": "Posuňte krabici o {{mm}} mm doleva, sedne na osu kanálu. Jinak vysekejte drážku {{mm}} mm.",
+      "moveRight": "Posuňte krabici o {{mm}} mm doprava, sedne na osu kanálu. Jinak vysekejte drážku {{mm}} mm.",
+      "groove": "Vysekejte vodorovnou drážku {{mm}} mm k nejbližšímu průběžnému kanálu.",
+      "move": "Posunout krabici",
+      "locked": "Prvek je zamčený."
+    }
+  },
   "model3": {
     "full": "Celá obrazovka",
     "fullExit": "Zmenšit",
@@ -952,7 +965,16 @@
     "wattsTotal": "Celková spotřeba (W/m)",
     "wattsSum": "Celkem {{w}} W/m",
     "split": "Rozdělit celkovou spotřebu rovným dílem",
+    "kind": {
+      "1": "1 barva",
+      "2": "CCT",
+      "3": "RGB",
+      "4": "RGBW",
+      "5": "RGB+CCT"
+    },
     "swap": {
+      "now": "Teď použitý: {{kind}}",
+      "pending": "Zatím nevyměněno. Potvrď tlačítkem níže.",
       "to": "Vyměnit pásek za",
       "choose": "Vyber jiný pásek…",
       "own": "Vlastní pásky",
@@ -970,6 +992,16 @@
       "applyDrop": "Vyměnit a odpojit",
       "saveFor": "Uložit pro výměnu vybraného",
       "undo": "Výměna LED pásku"
+    },
+    "openings": {
+      "glazed": "Okna a prosklené dveře",
+      "solid": "Dveře a průchody"
+    },
+    "mix": {
+      "master": "Jas",
+      "warm": "Teplá bílá",
+      "cool": "Studená bílá",
+      "onlyCct": "Teplá a studená bílá mění jen CCT pásky ve skupině."
     },
     "channel": "Kanál",
     "channelLoad": "Zatížení",

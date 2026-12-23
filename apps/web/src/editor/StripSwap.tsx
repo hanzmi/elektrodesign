@@ -1,5 +1,10 @@
 import type { Id } from '@ed/core';
-import { isExtraLowVoltage, planStripSwap, stripLightMembers } from '@ed/electrical';
+import {
+  isExtraLowVoltage,
+  ledChannelCount,
+  planStripSwap,
+  stripLightMembers,
+} from '@ed/electrical';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
@@ -53,7 +58,7 @@ export function StripSwap({
       <optgroup label={label}>
         {items.map((i) => (
           <option key={i.code} value={i.code}>
-            {i.name} · {i.led!.voltageV} V
+            {t(`led.kind.${ledChannelCount(i)}`)} · {i.name} · {i.led!.voltageV} V
             {i.priceCzk != null ? ` · ${i.priceCzk.toLocaleString('cs-CZ')} Kč/m` : ''}
           </option>
         ))}
@@ -61,6 +66,9 @@ export function StripSwap({
     );
   return (
     <div className="strip-swap" data-testid="strip-swap">
+      <p className="hint" data-testid="strip-kind">
+        {t('led.swap.now', { kind: t(`led.kind.${ledChannelCount(own)}`) })}
+      </p>
       <label>
         {t('led.swap.to')}
         <select data-testid="strip-swap-to" value={code} onChange={(e) => setCode(e.target.value)}>
@@ -115,6 +123,9 @@ export function StripSwap({
               </ul>
             </div>
           )}
+          <p className="hint warn" data-testid="strip-swap-pending">
+            {t('led.swap.pending')}
+          </p>
           <button
             type="button"
             data-testid="strip-swap-apply"

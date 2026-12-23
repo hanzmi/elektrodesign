@@ -26,6 +26,10 @@ export function ZoomBox(props: {
   testId: string;
   /** Kam se vykreslí tlačítka přiblížení (řádek záložek), ať neubírají výšku obsahu. */
   barHost: HTMLElement | null;
+  /** Oddálení se zastaví na zobrazení celého obsahu (jinak na 25 %). */
+  stopAtFit?: boolean;
+  /** Popis výchozího přiblížení; bez něj „na šířku“. */
+  fitLabel?: string;
   children: (zoom: number | null) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -49,7 +53,13 @@ export function ZoomBox(props: {
       x: p.x - b.left,
       y: p.y - b.top,
     };
-    setZoom(Math.min(MAX, Math.max(MIN, (r.width / props.width) * factor)));
+    const next = Math.min(MAX, (r.width / props.width) * factor);
+    if (props.stopAtFit) {
+      const w = props.width * next;
+      const el = box.current!;
+      const fits = w <= el.clientWidth && (w * r.height) / r.width <= el.clientHeight;
+      setZoom(fits ? null : next);
+    } else setZoom(Math.max(MIN, next));
   };
 
   useLayoutEffect(() => {
@@ -104,7 +114,9 @@ export function ZoomBox(props: {
               title={t('panelView.zoomHint')}
               data-testid={`${props.testId}-value`}
             >
-              {zoom === null ? t('panelView.zoomFit') : `${Math.round(zoom * 100)} %`}
+              {zoom === null
+                ? (props.fitLabel ?? t('panelView.zoomFit'))
+                : `${Math.round(zoom * 100)} %`}
             </span>
           </div>,
           props.barHost,

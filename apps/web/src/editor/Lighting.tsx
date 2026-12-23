@@ -2,12 +2,13 @@ import { StripForm } from './StripForm';
 import { StripSwap } from './StripSwap';
 import { stripSettings } from '../stripTypes';
 import { saveCatalogItems } from '@ed/geometry';
-import { roomFinder, connectDevice, planStripLinks } from '@ed/electrical';
+import { roomFinder, connectDevice, ledChannelCount, planStripLinks } from '@ed/electrical';
 import { type Id, type Device } from '@ed/core';
-import { roomLighting, lightingResult } from '../roomLighting';
+import { roomLighting, lightingResult, groupMix } from '../roomLighting';
 import {
   type Vec2,
   resolveFloorRooms,
+  roomOpenings,
   pointInPolygon,
   dirOf,
   lightWall,
@@ -23,6 +24,7 @@ import {
 import { LightbulbRegular } from '@fluentui/react-icons';
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { ids, useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
 import { NumberField } from './fields';
@@ -31,6 +33,7 @@ import './lighting.css';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
 const palette = ['#142344', '#285a95', '#139bad', '#60c597', '#e7df75', '#ffac4e', '#ffebda'];
+const glazedKinds = ['window', 'frenchDoor', 'liftSlide', 'tiltSlide'];
 const scale = [0, 50, 100, 200, 300, 500, 750];
 function color(lx: number) {
   const i = scale.findIndex((n) => n > lx);
@@ -132,6 +135,7 @@ function Rooms({ floor, close }: { floor: Id; close: () => void }) {
   );
 }
 function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
+  const { t } = useTranslation();
   const { project: p, batch, dispatch, undo, canUndo } = useProjectStore();
   const room = p.rooms[id]!;
   const floorId = room.floorId;
@@ -162,6 +166,11 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const [magnet, setMagnet] = useState(true);
   const [side, setSide] = useState<number | null>(null);
   const walls = useMemo(() => poly.map((_, i) => lightWall(poly, i)), [poly]);
+  const openings = useMemo(
+    () =>
+      roomOpenings(p, floorId, poly).map((o) => ({ ...o, glazed: glazedKinds.includes(o.kind) })),
+    [p, floorId, poly],
+  );
   const wall = side === null ? undefined : walls[side];
   function snapped(pt: Vec2) {
     if (!magnet || !start || !(tool === 'strip' || tool === 'end')) return pt;
@@ -180,6 +189,10 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const automatic =
     outputKey && lights.some((l) => l !== current && outputs.get(l.d.id) === outputKey);
   const level = (d: Device) => levels[key(d)] ?? 100;
+  const channels = (d: Device) => mix[key(d)] ?? [100, 100];
+  function mixChannel(d: Device, i: number, v: number) {
+    setMix({ ...mix, [key(d)]: channels(d).map((old, j) => (j === i ? v : old)) });
+  }
   const members = (d: Device) => lights.filter((l) => key(l.d) === key(d));
   const parts = current ? members(current.d) : [];
   const peers = lights.filter(
@@ -214,10 +227,10 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       'Seskupení LED pásků',
     );
     const n = level(current.d);
-    setLevels({
-      ...levels,
-      ...Object.fromEntries(affected.map((l) => [group ?? outputs.get(l.d.id) ?? l.d.id, n])),
-    });
+    const white = channels((parts.find((l) => l.cct) ?? affected.find((l) => l.cct) ?? current).d);
+    const keys = affected.map((l) => group ?? outputs.get(l.d.id) ?? l.d.id);
+    setLevels({ ...levels, ...Object.fromEntries(keys.map((k) => [k, n])) });
+    setMix({ ...mix, ...Object.fromEntries(keys.map((k) => [k, white])) });
     mode(null);
   }
   function erase() {
@@ -299,7 +312,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
     );
   }
   const { values, output, samples, avg, watts } = useMemo(
-    () => lightingResult(scene, levels, mix),
+    () => lightingResult(scene, levels, groupMix(scene, mix)),
     [scene, levels, mix],
   );
   useEffect(() => {
@@ -540,7 +553,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               <option value="">Vlastní pásky…</option>
               {types.map((i) => (
                 <option key={i.code} value={i.code}>
-                  {i.name} · {i.led?.voltageV} V{' '}
+                  {t(`led.kind.${ledChannelCount(i)}`)} · {i.name} · {i.led?.voltageV} V{' '}
                   {i.priceCzk != null ? '· ' + fmt(i.priceCzk) + ' Kč/m' : ''}
                 </option>
               ))}
@@ -648,6 +661,37 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   }}
                 />
               ))}
+              <g pointerEvents="none">
+                {openings.map((o) => (
+                  <g
+                    key={o.id}
+                    data-testid="lux-opening"
+                    className={'lux-opening' + (o.glazed ? ' glazed' : '')}
+                  >
+                    {o.leaves.map(({ hinge: h, open, closed }, i) => {
+                      const r = distance(h, open);
+                      const turn =
+                        (open.x - h.x) * (closed.y - h.y) - (open.y - h.y) * (closed.x - h.x);
+                      return (
+                        <path
+                          key={i}
+                          d={`M${h.x} ${h.y}L${open.x} ${open.y}A${r} ${r} 0 0 ${turn > 0 ? 1 : 0} ${closed.x} ${closed.y}`}
+                        />
+                      );
+                    })}
+                    {['frame', 'gap', 'pane'].map((part) => (
+                      <line
+                        key={part}
+                        className={part}
+                        x1={o.a.x}
+                        y1={o.a.y}
+                        x2={o.b.x}
+                        y2={o.b.y}
+                      />
+                    ))}
+                  </g>
+                ))}
+              </g>
               {wall && foot && current && !tool && (
                 <g pointerEvents="none">
                   <polyline
@@ -800,6 +844,17 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             <span key={v}>{v === 750 ? '750+ lx' : v}</span>
           ))}
         </div>
+        {openings.length > 0 && (
+          <div className="lux-legend">
+            {[true, false]
+              .filter((glazed) => openings.some((o) => o.glazed === glazed))
+              .map((glazed) => (
+                <span key={String(glazed)} className={glazed ? 'glazed' : ''}>
+                  {t(glazed ? 'led.openings.glazed' : 'led.openings.solid')}
+                </span>
+              ))}
+          </div>
+        )}
         <p>
           Orientační výpočet přímého světla směrem dolů, bez odrazů, nábytku a denního světla.
           Výchozí odhad 100 lm/W a 120° uprav podle výrobce.
@@ -880,7 +935,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   {fmt(output.get(current.d.id)!.flux)} lm
                 </strong>
                 {['Teplá bílá', 'Studená bílá'].map((name, i) => {
-                  const values = mix[outputs.get(current.d.id) ?? current.d.id] ?? [100, 100];
+                  const values = channels(current.d);
                   return (
                     <div key={name}>
                       <label>
@@ -891,14 +946,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                           max={100}
                           aria-label={name}
                           value={values[i]}
-                          onChange={(e) => {
-                            const next = [...values];
-                            next[i] = Number(e.target.value);
-                            setMix({
-                              ...mix,
-                              [outputs.get(current.d.id) ?? current.d.id]: next,
-                            });
-                          }}
+                          onChange={(e) => mixChannel(current.d, i, Number(e.target.value))}
                         />
                       </label>
                       {!current.d.locked && (
@@ -1164,6 +1212,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   · {fmt(members(l.d).reduce((sum, m) => sum + output.get(m.d.id)!.watts, 0))} W
                 </button>
                 <label>
+                  {members(l.d).some((m) => m.cct) && <span>{t('led.mix.master')}</span>}
                   <input
                     type="range"
                     min="0"
@@ -1178,6 +1227,28 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   />
                   {level(l.d)} %
                 </label>
+                {members(l.d).some((m) => m.cct) &&
+                  (['warm', 'cool'] as const).map((name, c) => (
+                    <label key={name} className={name}>
+                      <span>{t('led.mix.' + name)}</span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={channels(l.d)[c]}
+                        aria-label={t('led.mix.' + name) + ' ' + (i + 1)}
+                        onChange={(e) => {
+                          select(l.d.id);
+                          mode(null);
+                          mixChannel(l.d, c, Number(e.target.value));
+                        }}
+                      />
+                      {channels(l.d)[c]} %
+                    </label>
+                  ))}
+                {members(l.d).some((m) => m.cct) && members(l.d).some((m) => !m.cct) && (
+                  <small>{t('led.mix.onlyCct')}</small>
+                )}
                 {members(l.d).some((m) => !m.valid) && (
                   <small role="alert">
                     {members(l.d).some((m) => m.outside)

@@ -1,5 +1,5 @@
 import { type PathPoint, type Project, effectiveRouteNodes } from '@ed/core';
-import { floorWalls, frameFeed } from '@ed/geometry';
+import { channelParts, floorWalls, frameFeed } from '@ed/geometry';
 import type { RoutedCable } from './route';
 
 type Span = [number, number];
@@ -13,7 +13,12 @@ function subtract(spans: Span[], lo: number, hi: number): Span[] {
   return out;
 }
 
-type Cable = Pick<RoutedCable, 'status' | 'points' | 'deviceId' | 'toDeviceId' | 'edgeIds'>;
+type Cable = Pick<
+  RoutedCable,
+  'status' | 'points' | 'deviceId' | 'toDeviceId' | 'edgeIds' | 'risers'
+>;
+const same = (a: PathPoint, b: PathPoint) =>
+  a.floorId === b.floorId && Math.hypot(a.x - b.x, a.y - b.y, a.zMm - b.zMm) < 0.01;
 /** Odhad práce po osách ve zdivu. Sdílený úsek připadne prvnímu kabelu v pořadí routeAll. */
 export function chaseLengths(p: Project, cables: readonly Cable[]) {
   const used = new Map<string, Span[]>();
@@ -56,6 +61,12 @@ export function chaseLengths(p: Project, cables: readonly Cable[]) {
       const a = c.points[i - 1]!,
         b = c.points[i]!;
       if (a.floorId !== b.floorId) continue;
+      // krabice, která se kanálu dotýká, drážku k němu nepotřebuje
+      const inBox = c.risers?.some(
+        ({ touches, points: [u, v] }) =>
+          touches && u && v && ((same(a, u) && same(b, v)) || (same(a, v) && same(b, u))),
+      );
+      if (inBox) continue;
       const vertical = Math.hypot(a.x - b.x, a.y - b.y) < 0.01;
       if (!vertical && Math.abs(a.zMm - b.zMm) > 0.01) continue;
       const edge = c.edgeIds
@@ -98,6 +109,9 @@ export function chaseLengths(p: Project, cables: readonly Cable[]) {
           if (vertical && fixed > left && fixed < right) spans = subtract(spans, o.sillMm, top);
           if (!vertical && fixed > o.sillMm && fixed < top) spans = subtract(spans, left, right);
         }
+        // kanálem ve tvárnicích se kabel protáhne bez sekání
+        if (vertical)
+          for (const [u, v] of channelParts(p, w.id, a, b)) spans = subtract(spans, u, v);
         matches.push({
           key: [w.id, u.d < -0.01 ? 'left' : 'right', vertical, Math.round(fixed * 100)].join('/'),
           spans,

@@ -3,35 +3,18 @@ import {
   FullScreenMaximizeRegular,
   FullScreenMinimizeRegular,
 } from '@fluentui/react-icons';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { useFullView } from './useFullView';
 const Model = lazy(() => import('./Building3D'));
 export function BuildingPreview({ disabled }: { disabled: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [open, set] = useState(false);
-  /** Náhled přes celé okno; kde to prohlížeč dovolí, i přes celou obrazovku. */
-  const [full, setFull] = useState(false);
+  const { full, enterFull, leaveFull } = useFullView(stage);
   const { t } = useTranslation();
   const floorId = useProjectStore((s) => s.floorId);
-  useEffect(() => {
-    // Esc ukončí celou obrazovku v prohlížeči mimo naše tlačítko
-    const onChange = () => {
-      if (!document.fullscreenElement) setFull(false);
-    };
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
-  const leaveFull = () => {
-    setFull(false);
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-  };
-  const enterFull = () => {
-    setFull(true);
-    // zakázaná celá obrazovka (vložené okno) nevadí, náhled vyplní okno aplikace
-    void stage.current?.requestFullscreen?.().catch(() => undefined);
-  };
   return (
     <>
       <button

@@ -16,6 +16,8 @@ export default defineConfig({
       'tools/**/*.test.ts',
       'worker/**/*.test.ts',
       'apps/web/src/mcpEdit.test.ts',
+      'apps/web/src/roomLighting.test.ts',
+      'apps/web/src/editor/toolbarPlacement.test.ts',
     ],
     environment: 'node',
     env: { ED_PERF_SCALE: perfScale },

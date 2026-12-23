@@ -105,24 +105,55 @@ dialog.masonry button:disabled {
   background: #ffe0b9;
   color: #6b3a08;
 }
-.brick-scroll,
-.brick-table {
-  overflow: auto;
-  max-height: 43vh;
+.brick-stage .zoom-box {
+  display: flex;
+  height: 43vh;
 }
-.brick-scroll {
+.brick-stage .zoom-box-view {
+  /* „celá stěna“ se počítá z rozměru rámu (cqw, cqh) */
+  container-type: size;
   background: #f5f7f9;
   border: 1px solid #cedae5;
 }
-.brick-scroll svg {
+.brick-plan {
   display: block;
-  width: 100%;
-  cursor: pointer;
+  height: auto;
+  margin: 0 auto;
 }
-.brick-scroll g:hover path {
+.brick-plan g:hover path {
   fill: #63bcae;
 }
+.brick-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.brick-bar p {
+  margin: 6px auto 6px 0;
+}
+dialog.masonry .brick-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.brick-stage.full {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  background: white;
+}
+.brick-stage.full .zoom-box {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
 .brick-table {
+  overflow: auto;
   max-height: 182px;
 }
 .brick-table table {
@@ -225,4 +256,25 @@ dialog.wall-detail .wall-switch button[aria-pressed='false']:hover {
 }
 .masonry .wire-key input {
   accent-color: currentColor;
+}
+.channel-boxes {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.channel-boxes > span {
+  margin-left: 8px;
+}
+.channel-boxes ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  max-height: 132px;
+  overflow-y: auto;
+}
+.channel-boxes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 3px 0;
 }

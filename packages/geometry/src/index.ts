@@ -29,4 +29,6 @@ export * from './wall-elevation';
 export * from './masonry';
 export * from './masonry-run';
 export * from './lintel-routing';
+export * from './wall-riser';
 export * from './light-layout';
+export * from './room-openings';
