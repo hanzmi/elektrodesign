@@ -249,6 +249,31 @@ test('nabídka elektroprvku vloží stejný typ jednou a smaže cílový prvek',
   await expect(stats(page)).toContainText('Prvky: 2');
 });
 
+test('lišta volně umístěného prvku nezakrývá kóty od stěn a kóta jde upravit', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  const scale = Number(await page.getByTestId('editor').getAttribute('data-scale'));
+  // popisek svislé kóty vyjde 74 px nad prvek, tedy tam, kde lišta bývá
+  const y = Math.round(150 + 148 / scale);
+  await pickItem(page, 'GEN-LED24-CCT');
+  await clickMm(page, 2000, y);
+  await selectMode(page);
+  await clickMm(page, 2000, y);
+  const bar = (await page.getByTestId('device-toolbar').boundingBox())!;
+  if (process.env['ZZ_BAR']) await page.screenshot({ path: process.env['ZZ_BAR'] });
+  const at = await screen(page, 2000, y);
+  expect(bar.x + bar.width).toBeLessThan(at.x);
+  expect(bar.y + bar.height).toBeLessThan(at.y - 30);
+  await page.mouse.click(at.x + 52, at.y - 74);
+  const input = page.getByTestId('dimension-input');
+  await expect(input).toBeVisible();
+  await input.fill('500');
+  await input.press('Enter');
+  await expect(input).toHaveCount(0);
+  const moved = (await page.getByTestId('device-toolbar').boundingBox())!;
+  expect(Math.abs(moved.y - bar.y)).toBeGreaterThan(20);
+});
+
 test('řada zásuvek nejprve ověří směr, vloží dvě zásuvky a vrátí je jedním krokem', async ({
   page,
 }) => {

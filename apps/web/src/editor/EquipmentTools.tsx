@@ -12,6 +12,7 @@ import {
 import type { Point } from '@ed/core';
 import { useProjectStore } from '../store';
 import { equipmentAction } from './equipmentActions';
+import { type Box, placeToolbar } from './toolbarPlacement';
 
 export function EquipmentTools({
   points,
@@ -21,9 +22,12 @@ export function EquipmentTools({
   close,
   device,
   clearance = 22,
+  avoid = [],
 }: {
   /** Kolik px pod body zabírá značka s popisky, aby je lišta nezakryla. */
   clearance?: number;
+  /** Kóty na obrazovce (px), které lišta nesmí zakrýt. */
+  avoid?: Box[];
   device?: { single: boolean; canRepeat: boolean; connected: boolean; run: (key: string) => void };
   points: Point[];
   width: number;
@@ -93,8 +97,9 @@ export function EquipmentTools({
   if (!menu && (right < 0 || left > width || top > height || bottom < 0)) return null;
   const w = menu ? 225 : commands.length * 35 + 10;
   const h = menu ? commands.length * 35 + 10 : 44;
-  const x = menu?.x ?? (left + right - w) / 2;
-  const y = menu?.y ?? (top > 100 ? top - 96 : bottom + clearance + 6);
+  const { x, y } =
+    menu ??
+    placeToolbar({ left, right, top, bottom }, { w, h }, { width, height }, clearance, avoid);
   return (
     <div
       ref={ref}

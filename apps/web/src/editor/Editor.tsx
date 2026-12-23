@@ -8,7 +8,7 @@ import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
 import { SocketDimensions } from './SocketDimensions';
 import { EquipmentTools } from './EquipmentTools';
-import { Clearances, EquipmentHandles, alignEdges } from './EquipmentHandles';
+import { Clearances, EquipmentHandles, alignEdges, clearanceAreas } from './EquipmentHandles';
 import type { Equipment } from '@ed/core';
 import { Furniture } from './Furniture';
 import {
@@ -1792,6 +1792,34 @@ export function Editor(props: {
   const measuredDevices = dragFree
     ? deviceViews.filter((v) => v.device.id === dragFree.id)
     : selectedViews;
+  /** Volně umístěné prvky, u kterých se kreslí kóty od stěn. */
+  const measuredFree =
+    selectable &&
+    !pick &&
+    !socketPreview.length &&
+    measuredDevices.every((v) => v.device.placement.kind === 'free')
+      ? measuredDevices.map((v) => ({
+          x: dragFree?.point.x ?? v.pose.x + (groupPreview?.shift.x ?? 0),
+          y: dragFree?.point.y ?? v.pose.y + (groupPreview?.shift.y ?? 0),
+          widthMm: 0,
+          heightMm: 0,
+          floorId: v.device.floorId,
+          locked: v.device.locked,
+        }))
+      : [];
+  /** Plochy kót na obrazovce, aby je nezakryla plovoucí lišta. */
+  const dimensionBoxes = (items: Parameters<typeof clearanceAreas>[0]) =>
+    clearanceAreas(items, project, px).map((corners) => {
+      const pts = corners.map((c) => localToWorld(c, placement));
+      const xs = pts.map((p) => view.x + p.x * view.scale);
+      const ys = pts.map((p) => view.y + p.y * view.scale);
+      return {
+        left: Math.min(...xs),
+        right: Math.max(...xs),
+        top: Math.min(...ys),
+        bottom: Math.max(...ys),
+      };
+    });
   const measuredEquipment =
     movingGroup ??
     (movingItem
@@ -3030,43 +3058,32 @@ export function Editor(props: {
                 })}
               />
             )}
-            {selectable &&
-              !pick &&
-              !socketPreview.length &&
-              measuredDevices.length > 0 &&
-              measuredDevices.every((v) => v.device.placement.kind === 'free') && (
-                <Clearances
-                  project={project}
-                  px={px}
-                  items={measuredDevices.map((v) => ({
-                    x: dragFree?.point.x ?? v.pose.x + (groupPreview?.shift.x ?? 0),
-                    y: dragFree?.point.y ?? v.pose.y + (groupPreview?.shift.y ?? 0),
-                    widthMm: 0,
-                    heightMm: 0,
-                    floorId: v.device.floorId,
-                    locked: v.device.locked,
-                  }))}
-                  edit={editGap((delta) => {
-                    const result = transferDevices(
-                      project,
-                      measuredDevices.map((v) => v.device),
-                      delta,
-                      false,
-                      categoryOf,
-                    );
-                    if (!result.items) {
-                      setCommandError(t('bulk.' + result.error));
-                      return;
-                    }
-                    batch(
-                      result.items.map((r) =>
-                        moveDevice({ id: r.device.id, placement: r.placement }),
-                      ),
-                      t('bulk.move'),
-                    );
-                  })}
-                />
-              )}
+            {measuredFree.length > 0 && (
+              <Clearances
+                project={project}
+                px={px}
+                items={measuredFree}
+                edit={editGap((delta) => {
+                  const result = transferDevices(
+                    project,
+                    measuredDevices.map((v) => v.device),
+                    delta,
+                    false,
+                    categoryOf,
+                  );
+                  if (!result.items) {
+                    setCommandError(t('bulk.' + result.error));
+                    return;
+                  }
+                  batch(
+                    result.items.map((r) =>
+                      moveDevice({ id: r.device.id, placement: r.placement }),
+                    ),
+                    t('bulk.move'),
+                  );
+                })}
+              />
+            )}
             {spacingGuides?.map(([a, b], i) => {
               const length = distance(a, b);
               return (
@@ -3243,6 +3260,7 @@ export function Editor(props: {
               return (circuit.y + circuit.fontSize) * view.scale;
             }),
           )}
+          avoid={dimensionBoxes(measuredFree)}
           close={() => setDeviceMenu(null)}
           points={selectedViews.map((v) => {
             const world = localToWorld(v.pose, placement);
@@ -3260,6 +3278,11 @@ export function Editor(props: {
             width={props.width}
             height={props.height}
             menu={equipmentMenu}
+            avoid={
+              tool === 'equipment' && measuredEquipment[0]?.floorId === floorId
+                ? dimensionBoxes(measuredEquipment)
+                : []
+            }
             close={() => setEquipmentMenu(null)}
             points={equipmentIds.flatMap((id) => {
               const item = project.equipment[id]!;

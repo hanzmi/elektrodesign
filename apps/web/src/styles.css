@@ -3527,6 +3527,11 @@ button.linklike.ctl {
   gap: 8px;
   font-size: 13px;
 }
+/* Šířku lišty počítá EquipmentTools z tlačítek 34 px. */
+.app .equipment-tools:not(.context) button {
+  width: 34px;
+  padding: 0;
+}
 .app .equipment-tools.context button {
   justify-content: flex-start;
   padding: 0 9px;

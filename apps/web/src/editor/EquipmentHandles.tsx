@@ -139,33 +139,67 @@ export function EquipmentHandles({
   );
 }
 
+type ClearanceItem = Point & Pick<Equipment, 'widthMm' | 'heightMm' | 'floorId' | 'locked'>;
+
+/** Odstupy společného obrysu prvků od stěn; null u prvků z různých podlaží. */
+function clearancesOf(items: readonly ClearanceItem[], project: Project) {
+  const first = items[0];
+  if (!first || items.some((item) => item.floorId !== first.floorId)) return null;
+  const x = Math.min(...items.map((item) => item.x));
+  const y = Math.min(...items.map((item) => item.y));
+  const w = Math.max(...items.map((item) => item.x + item.widthMm)) - x;
+  const h = Math.max(...items.map((item) => item.y + item.heightMm)) - y;
+  const walls = Object.values(project.walls).flatMap((wall) => {
+    if (wall.floorId !== first.floorId) return [];
+    const a = project.wallNodes[wall.startNode],
+      b = project.wallNodes[wall.endNode];
+    return a && b ? [{ a, b, thicknessMm: wall.thicknessMm }] : [];
+  });
+  return { x, y, w, h, ...equipmentClearances({ x, y, widthMm: w, heightMm: h }, walls) };
+}
+
+/** Rohy ploch, které na podlaží zabírají kóty z `Clearances` (čára i s popiskem). */
+export function clearanceAreas(
+  items: readonly ClearanceItem[],
+  project: Project,
+  px: (n: number) => number,
+): Point[][] {
+  return (clearancesOf(items, project)?.spans ?? []).flatMap(([a, b, c, d], i) => {
+    const length = c - a + d - b;
+    if (!Number.isFinite(length)) return [];
+    // popisek je široký 76 px: u vodorovné kóty nad čárou, u svislé vpravo od ní
+    const label = Math.max(length, px(i < 2 ? 76 : 14));
+    const mid = length / 2;
+    const [x0, y0, x1, y1] =
+      i < 2
+        ? [a + mid - label / 2, b - px(18), a + mid + label / 2, b + px(4)]
+        : [a - px(6), b + mid - label / 2, a + px(90), b + mid + label / 2];
+    return [
+      [
+        { x: x0, y: y0 },
+        { x: x1, y: y0 },
+        { x: x1, y: y1 },
+        { x: x0, y: y1 },
+      ],
+    ];
+  });
+}
+
 export function Clearances({
   edit,
   items,
   project,
   px,
 }: {
-  items: (Point & Pick<Equipment, 'widthMm' | 'heightMm' | 'floorId' | 'locked'>)[];
+  items: ClearanceItem[];
   project: Project;
   edit: (at: Point, length: number, apply: (v: number) => Point | null) => void;
   px: (n: number) => number;
 }) {
-  const first = items[0];
-  if (!first || items.some((item) => item.floorId !== first.floorId)) return null;
+  const gaps = clearancesOf(items, project);
+  if (!gaps) return null;
   const locked = items.some((item) => item.locked);
-  const x = Math.min(...items.map((item) => item.x));
-  const y = Math.min(...items.map((item) => item.y));
-  const w = Math.max(...items.map((item) => item.x + item.widthMm)) - x;
-  const h = Math.max(...items.map((item) => item.y + item.heightMm)) - y;
-  const { left, right, top, bottom, spans } = equipmentClearances(
-    { x, y, widthMm: w, heightMm: h },
-    Object.values(project.walls).flatMap((wall) => {
-      if (wall.floorId !== first.floorId) return [];
-      const a = project.wallNodes[wall.startNode],
-        b = project.wallNodes[wall.endNode];
-      return a && b ? [{ a, b, thicknessMm: wall.thicknessMm }] : [];
-    }),
-  );
+  const { x, y, w, h, left, right, top, bottom, spans } = gaps;
   return (
     <Group listening={!locked}>
       {spans.map(([a, b, c, d], i) => {
