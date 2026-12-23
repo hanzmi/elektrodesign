@@ -1,3 +1,7 @@
+import { StripForm } from './StripForm';
+import { stripSettings } from '../stripTypes';
+import { saveCatalogItems } from '@ed/geometry';
+import { roomFinder, connectDevice, planStripLinks } from '@ed/electrical';
 import { type Id, type Device } from '@ed/core';
 import { roomLighting, lightingResult } from '../roomLighting';
 import {
@@ -70,13 +74,38 @@ export function Lighting({ disabled }: { disabled: boolean }) {
     </>
   );
 }
+const roomOrder = new Intl.Collator('cs', { numeric: true, sensitivity: 'accent' });
 function Rooms({ floor, close }: { floor: Id; close: () => void }) {
   const { project: p, selection } = useProjectStore();
   const rooms = useMemo(
-    () => resolveFloorRooms(p, floor).rooms.filter((r) => r.polygon?.length),
+    () =>
+      resolveFloorRooms(p, floor)
+        .rooms.filter((r) => r.polygon?.length)
+        .map((r, i) => {
+          const { name, number } = p.rooms[r.id]!;
+          return { ...r, displayName: name.trim() || 'Místnost ' + (i + 1), number };
+        })
+        .sort(
+          (a, b) =>
+            roomOrder.compare(a.displayName, b.displayName) ||
+            roomOrder.compare(a.number, b.number),
+        ),
     [p, floor],
   );
-  const [id, set] = useState(selection?.kind === 'room' ? selection.id : null);
+  const [id, set] = useState<Id | null>(() => {
+    if (!selection) return null;
+    if (selection.kind === 'room') return selection.id;
+    if (selection.kind === 'device' || selection.kind === 'cable')
+      return roomFinder(p)(selection.id);
+    if (selection.kind === 'assembly') {
+      const find = roomFinder(p);
+      for (const member of p.assemblies[selection.id]?.members ?? []) {
+        const roomId = find(member);
+        if (roomId) return roomId;
+      }
+    }
+    return null;
+  });
   const room = rooms.find((r) => r.id === id) ?? rooms[0];
   return (
     <>
@@ -84,10 +113,9 @@ function Rooms({ floor, close }: { floor: Id; close: () => void }) {
         <strong>Model osvětlení</strong>
         {room && (
           <select aria-label="Místnost" value={room.id} onChange={(e) => set(e.target.value as Id)}>
-            {rooms.map((r, i) => (
+            {rooms.map((r) => (
               <option key={r.id} value={r.id}>
-                {p.rooms[r.id]!.number} {p.rooms[r.id]!.name || 'Místnost ' + (i + 1)} ·{' '}
-                {fmt(r.areaM2 ?? 0)} m²
+                {r.number} {r.displayName} · {fmt(r.areaM2 ?? 0)} m²
               </option>
             ))}
           </select>
@@ -110,6 +138,15 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const [plane, setPlane] = useState(Math.min(800, room.clearHeightMm - 1));
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [mix, setMix] = useState<Record<string, number[]>>({});
+  const [adding, setAdding] = useState(false);
+  const [code, pick] = useState('');
+  const types = [...byCode.values()].filter((i) => i.stripProfile && i.led?.role === 'strip');
+  const chosen = types.find((i) => i.code === code);
+  function choose(value: string) {
+    pick(value);
+    setAdding(false);
+    mode(value ? 'strip' : null);
+  }
   const [cctTool, setCctTool] = useState(false);
   const [selected, select] = useState<Id | null>(null);
   const drag = useRef<{ id: Id; x: number; y: number } | null>(null);
@@ -151,14 +188,27 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       key(l.d) !== key(current.d) &&
       !members(l.d).some((m) => m.d.locked),
   );
+  const [wire, setWire] = useState(true);
+  const wiringFor = (list: typeof parts) =>
+    planStripLinks(
+      p,
+      (code) => byCode.get(code) ?? null,
+      list.map((l) => l.d.id),
+    );
+  const wiring = parts.length > 1 ? wiringFor(parts) : null;
   function join(other: Id | null) {
     if (!current?.strip || parts.some((l) => l.d.locked)) return;
     const target = peers.find((l) => l.d.id === other);
     if (other && !target) return;
     const group = target ? ids.next() : null;
     const affected = target ? [...parts, ...members(target.d)] : parts;
+    const plan = target && wire ? wiringFor([...members(target.d), ...parts]) : null;
+    if (plan?.error) return warn(plan.error);
     batch(
-      affected.map((l) => updateDevice({ id: l.d.id, lightGroupId: group })),
+      [
+        ...affected.map((l) => updateDevice({ id: l.d.id, lightGroupId: group })),
+        ...(plan?.links ?? []).map((link) => connectDevice(link)),
+      ],
       'Seskupení LED pásků',
     );
     const n = level(current.d);
@@ -262,6 +312,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
     });
   }, [values, g]);
   function mode(next: typeof tool) {
+    if (next) setAdding(false);
     setTool(next);
     setStart(null);
     warn('');
@@ -321,23 +372,29 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
         placeDevice({
           id: deviceId,
           floorId,
-          catalogCode: strip ? (cctTool ? 'GEN-LED24-CCT' : 'GEN-LED24-1') : 'GEN-SV-STROP',
+          catalogCode: strip
+            ? (chosen?.code ?? (cctTool ? 'GEN-LED24-CCT' : 'GEN-LED24-1'))
+            : 'GEN-SV-STROP',
           placement: { kind: 'free', ...a, rotationDeg },
           heightMm: null,
           mounting: 'ceiling',
         }),
         updateDevice({
           id: deviceId,
-          light: { watts: 10, lumens: 1000, beamDeg: 120 },
-          ...(strip
-            ? {
-                led: {
-                  lengthM: length,
-                  wattsPerM: 10,
-                  ...(cctTool ? { colorWattsPerM: [5, 5] } : {}),
-                },
-              }
-            : {}),
+          ...(strip && chosen
+            ? stripSettings(chosen, length)
+            : {
+                light: { watts: 10, lumens: 1000, beamDeg: 120 },
+                ...(strip
+                  ? {
+                      led: {
+                        lengthM: length,
+                        wattsPerM: 10,
+                        ...(cctTool ? { colorWattsPerM: [5, 5] } : {}),
+                      },
+                    }
+                  : {}),
+              }),
         }),
       ],
       'Vložit osvětlení',
@@ -439,10 +496,11 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             + Svítidlo
           </button>
           <button
-            aria-pressed={tool === 'strip' && !cctTool}
+            aria-pressed={tool === 'strip' && !chosen && !cctTool}
             onClick={() => {
+              pick('');
               setCctTool(false);
-              mode(tool === 'strip' && !cctTool ? null : 'strip');
+              mode(tool === 'strip' && !chosen && !cctTool ? null : 'strip');
             }}
           >
             + LED pásek
@@ -455,10 +513,11 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             </button>
           )}
           <button
-            aria-pressed={tool === 'strip' && cctTool}
+            aria-pressed={tool === 'strip' && !chosen && cctTool}
             onClick={() => {
+              pick('');
               setCctTool(true);
-              mode(tool === 'strip' && cctTool ? null : 'strip');
+              mode(tool === 'strip' && !chosen && cctTool ? null : 'strip');
             }}
           >
             + CCT 24 V
@@ -470,6 +529,38 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
           >
             Magnet 90°
           </button>
+          {types.length > 0 && (
+            <select
+              aria-label="Vlastní LED pásky"
+              value={chosen?.code ?? ''}
+              onChange={(e) => choose(e.target.value)}
+            >
+              <option value="">Vlastní pásky…</option>
+              {types.map((i) => (
+                <option key={i.code} value={i.code}>
+                  {i.name} · {i.led?.voltageV} V{' '}
+                  {i.priceCzk != null ? '· ' + fmt(i.priceCzk) + ' Kč/m' : ''}
+                </option>
+              ))}
+            </select>
+          )}
+          {chosen && (
+            <button
+              aria-pressed={tool === 'strip'}
+              onClick={() => mode(tool === 'strip' ? null : 'strip')}
+            >
+              Umístit pásek
+            </button>
+          )}
+          <button
+            onClick={() => {
+              mode(null);
+              setAdding(!adding);
+              sidebar.current?.scrollTo(0, 0);
+            }}
+          >
+            + Typ pásku
+          </button>
           <span>{pointLux === null ? '' : fmt(pointLux) + ' lx v bodě'}</span>
         </div>
         <p>
@@ -478,7 +569,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             : tool === 'strip'
               ? start
                 ? 'Klikni na konec pásku.'
-                : 'Klikni na začátek pásku 24 V.'
+                : 'Klikni na začátek pásku ' + (chosen?.led?.voltageV ?? 24) + ' V.'
               : tool
                 ? 'Klikni na nové umístění v půdorysu.'
                 : 'Klikni na stěnu pro kóty vývodu. Tažením přesuň světlo. Delete smaže vybraný prvek.'}
@@ -711,8 +802,38 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
           Orientační výpočet přímého světla směrem dolů, bez odrazů, nábytku a denního světla.
           Výchozí odhad 100 lm/W a 120° uprav podle výrobce.
         </p>
+        {scene.stripCosts.length > 0 && (
+          <details className="strip-costs">
+            <summary>LED pásky v místnosti · délky a ceny</summary>
+            {scene.stripCosts.map((row) => (
+              <div key={row.code}>
+                <span>{row.name}</span>
+                <span>
+                  {row.lengthM?.toLocaleString('cs-CZ')} m{' '}
+                  {row.missingLength ? ' + neznámá délka' : ''}
+                </span>
+                <strong>
+                  {row.totalCzk === null
+                    ? 'Cena neúplná'
+                    : row.totalCzk.toLocaleString('cs-CZ') + ' Kč'}
+                </strong>
+              </div>
+            ))}
+          </details>
+        )}
       </section>
-      <aside ref={sidebar}>
+      {adding && (
+        <aside>
+          <StripForm
+            close={() => setAdding(false)}
+            save={(item) => {
+              dispatch(saveCatalogItems({ items: [item] }));
+              choose(item.code);
+            }}
+          />
+        </aside>
+      )}
+      <aside hidden={adding} ref={sidebar}>
         <NumberField
           label="Výška měření nad podlahou (mm)"
           value={plane}
@@ -723,9 +844,15 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
         {current && (
           <div key={current.d.id}>
             <h3>
-              {lights.indexOf(current) + 1}. {current.strip ? 'Pásek od vývodu' : 'Svítidlo'}{' '}
+              {lights.indexOf(current) + 1}.{' '}
+              {current.strip
+                ? byCode.get(current.d.catalogCode)?.stripProfile
+                  ? byCode.get(current.d.catalogCode)?.name
+                  : 'Pásek od vývodu'
+                : 'Svítidlo'}{' '}
               {current.d.locked ? '· zamčeno' : ''}
             </h3>
+            {current.strip && <StripCost code={current.d.catalogCode} length={current.length} />}
             {automatic && (
               <p>
                 Automaticky spojeno podle kanálu · společné řízení jasu
@@ -753,7 +880,10 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                           onChange={(e) => {
                             const next = [...values];
                             next[i] = Number(e.target.value);
-                            setMix({ ...mix, [outputs.get(current.d.id) ?? current.d.id]: next });
+                            setMix({
+                              ...mix,
+                              [outputs.get(current.d.id) ?? current.d.id]: next,
+                            });
                           }}
                         />
                       </label>
@@ -919,21 +1049,44 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                     {parts.every((l) => !l.d.locked) && (
                       <>
                         {peers.length > 0 && (
-                          <select
-                            aria-label="Spojit pásky"
-                            value=""
-                            onChange={(e) => join(e.target.value as Id)}
-                          >
-                            <option disabled value="">
-                              Spojit do jednoho světla…
-                            </option>
-                            {peers.map((l) => (
-                              <option key={l.d.id} value={l.d.id}>
-                                {lights.indexOf(l) + 1}. {l.d.label || 'LED pásek'} ·{' '}
-                                {fmt(l.length)} m
+                          <>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={wire}
+                                onChange={(e) => setWire(e.target.checked)}
+                              />{' '}
+                              Propojit i kabeláží
+                            </label>
+                            <select
+                              aria-label="Spojit pásky"
+                              value=""
+                              onChange={(e) => join(e.target.value as Id)}
+                            >
+                              <option disabled value="">
+                                Spojit do jednoho světla…
                               </option>
-                            ))}
-                          </select>
+                              {peers.map((l) => (
+                                <option key={l.d.id} value={l.d.id}>
+                                  {lights.indexOf(l) + 1}. {l.d.label || 'LED pásek'} ·{' '}
+                                  {fmt(l.length)} m
+                                </option>
+                              ))}
+                            </select>
+                          </>
+                        )}
+                        {wiring && wiring.links.length > 0 && (
+                          <button
+                            onClick={() => {
+                              mode(null);
+                              batch(
+                                wiring.links.map((link) => connectDevice(link)),
+                                'Propojení LED pásků',
+                              );
+                            }}
+                          >
+                            Propojit kabeláží
+                          </button>
                         )}
                         {parts.length > 1 && parts.some((l) => l.d.lightGroupId) && (
                           <button onClick={() => join(null)}>Rozdělit světlo</button>
@@ -941,8 +1094,14 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                       </>
                     )}
                     <p>
-                      Spojené pásky mají společný jas. Poloha, příkon a zapojení každého úseku
-                      zůstávají samostatné.
+                      {wiring &&
+                        (wiring.error ||
+                          (wiring.links.length
+                            ? 'Chybí propojení pásků. '
+                            : wiring.powered
+                              ? 'Pásky mají společný přívod. '
+                              : 'Pásky jsou propojené. Chybí přívod ke zdroji. '))}
+                      Rozdělení světla ponechá kabeláž. Pásky na stejném výstupu mají společný jas.
                     </p>
                   </>
                 )}
@@ -1018,5 +1177,23 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
         )}
       </aside>
     </div>
+  );
+}
+
+function StripCost({ code, length }: { code: string; length: number }) {
+  const { byCode } = useCatalog();
+  const item = byCode.get(code);
+  const price =
+    useProjectStore((s) => s.project.materialPricesCzk?.['device:' + code]) ?? item?.priceCzk;
+  if (!item?.stripProfile) return null;
+  return (
+    <p>
+      {price == null
+        ? 'Cena není zadaná'
+        : price.toLocaleString('cs-CZ') +
+          ' Kč/m · tento úsek ' +
+          (Math.round(length * Math.round(price * 100)) / 100).toLocaleString('cs-CZ') +
+          ' Kč'}{' '}
+    </p>
   );
 }

@@ -1,3 +1,5 @@
+import { stripSettings } from '../stripTypes';
+import { updateDevice } from '@ed/geometry';
 import { ZoomFitRegular, ZoomInRegular, ZoomOutRegular } from '@fluentui/react-icons';
 import { createPortal } from 'react-dom';
 import { disciplineOf } from '@ed/lowvoltage';
@@ -698,6 +700,14 @@ export function Editor(props: {
           createPanel({ deviceId: id, label: nextPanelLabel(project) }),
         ],
         t('panelBoard.undoPlace'),
+      );
+      return;
+    }
+    if (item.stripProfile) {
+      const id = userCtx.ids.next();
+      batch(
+        [placeDevice({ ...place, id }), updateDevice({ id, ...stripSettings(item, 1) })],
+        'Vložit LED pásek',
       );
       return;
     }

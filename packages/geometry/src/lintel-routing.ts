@@ -154,8 +154,8 @@ export function avoidLintels(
     if (surfaceEnds[0]) points = windowFeed(points);
     if (surfaceEnds[1]) points = [...windowFeed([...points].reverse())].reverse();
   }
-  // Když je stropní rovina ve výšce překladu, roh přípojky na líci
-  // zdi leží v betonu. Posuneme jej k ostění a vrátíme se až v místnosti.
+  // Zkontrolujeme celý výstup, i když je roh přípojky už nad překladem.
+  // K pevné trase se vracíme až v místnosti, mimo líc zdi.
   function shiftCorner(path: readonly PathPoint[]) {
     const [end, corner, next] = path;
     if (
@@ -168,7 +168,7 @@ export function avoidLintels(
       corner.floorId !== next.floorId
     )
       return path;
-    const beam = obs.find((o) => hit(o, corner, corner));
+    const beam = obs.find((o) => hit(o, end, corner));
     if (!beam) return path;
     const { x, d } = beam.local(end);
     const bottom = beam.top + beam.level(x, d);
@@ -178,7 +178,11 @@ export function avoidLintels(
     const turnZ = Math.max(end.zMm, bottom - 50);
     const turn = { ...end, zMm: turnZ };
     const normal = { x: -beam.axis.y, y: beam.axis.x };
-    const outward = Math.sign(d) * Math.min(beam.half + 50, Math.abs(depth)) - d;
+    // Kolmou přípojku posuneme celou, aby nevznikla další dvojice ohybů.
+    const perpendicular = Math.abs(beam.local(next).x - x) < 1e-6;
+    const outward = perpendicular
+      ? depth - d
+      : Math.sign(d) * Math.min(beam.half + 50, Math.abs(depth)) - d;
     const back = { ...corner, x: corner.x + normal.x * outward, y: corner.y + normal.y * outward };
     for (const side of [beam.lo - 50, beam.hi + 50].sort(
       (a, b) => Math.abs(a - x) - Math.abs(b - x),
@@ -189,7 +193,15 @@ export function avoidLintels(
         x: pt.x + beam.axis.x * (side - x),
         y: pt.y + beam.axis.y * (side - x),
       });
-      const candidate = [end, turn, shift(turn), shift(corner), shift(back), back, next];
+      const candidate = [
+        end,
+        ...(turnZ === end.zMm ? [] : [turn]),
+        shift(turn),
+        shift(corner),
+        shift(back),
+        ...(perpendicular ? [] : [back]),
+        next,
+      ];
       if (!clear(candidate)) continue;
       extra +=
         2 * Math.abs(side - x) + Math.abs(outward) + distance(back, next) - distance(corner, next);

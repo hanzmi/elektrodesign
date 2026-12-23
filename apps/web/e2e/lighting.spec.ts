@@ -1,5 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
-import { newProject, drawPolyline } from './helpers';
+import {
+  newProject,
+  drawPolyline,
+  drawTwoRooms,
+  pickItem,
+  useTool,
+  selectMode,
+  clickMm,
+} from './helpers';
 async function setup(page: Page) {
   await newProject(page);
   await page.getByTestId('guide-draw').click();
@@ -68,7 +76,10 @@ test('dva oddělené pásky – společný jas, délka, směr, tažení a Delete
   await expect(page.getByLabel('Směr (°)')).toHaveValue('30');
   await change('Celkem (W)', '18');
   await expect(page.getByLabel('Příkon (W/m)')).toHaveValue('18');
+  await page.getByLabel('Propojit i kabeláží').uncheck();
   await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Propojit kabeláží' }).click();
+  await expect(page.getByText(/Pásky jsou propojené/)).toBeVisible();
   await expect(page.locator('.lux-row')).toHaveCount(1);
   await expect(page.locator('.lux-row')).toContainText('30 W');
   await page.getByText('50%', { exact: true }).click();
@@ -194,4 +205,76 @@ test('CCT – samostatný tok, příkon a jas obou bílých kanálů', async ({ 
   await expect(field('Teplá bílá (lm/m)')).toHaveValue('400');
   await expect(field('Studená bílá (W/m)')).toHaveValue('8');
   await expect(output).toContainText('14 W');
+});
+
+test('osvětlení řadí podle českého názvu a zachová vybranou místnost', async ({ page }) => {
+  await newProject(page);
+  await drawTwoRooms(page);
+  await useTool(page, 'Místnost');
+  await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+  await selectMode(page);
+  for (const [x, name] of [
+    [1000, 'Chodba'],
+    [4000, 'Hala'],
+  ] as const) {
+    await clickMm(page, x, 1500);
+    const field = page.getByLabel('Název', { exact: true });
+    await field.fill(name);
+    await field.press('Enter');
+  }
+  await clickMm(page, 1000, 1500);
+  await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
+  const rooms = page.getByRole('combobox', { name: 'Místnost', exact: true });
+  await expect(rooms.locator('option')).toHaveText([/Hala/, /Chodba/]);
+  await expect(rooms.locator('option:checked')).toHaveText(/Chodba/);
+
+  await page.getByRole('dialog').getByRole('button', { name: 'Zavřít', exact: true }).click();
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1800, 1500);
+  await selectMode(page);
+  await clickMm(page, 1800, 1500);
+  await expect(page.getByLabel('Vedení kabelu', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
+  await expect(rooms.locator('option:checked')).toHaveText(/Chodba/);
+  await rooms.selectOption({ index: 0 });
+  await expect(rooms.locator('option:checked')).toHaveText(/Hala/);
+});
+
+test('vlastní CCT z e-shopu lze opakovaně umístit a uložit', async ({ page }) => {
+  const { open, map } = await setup(page);
+  await page.route('**/api/strip', (route) =>
+    route.fulfill({
+      json: {
+        name: 'COB Dual',
+        voltage: 24,
+        cct: true,
+        watts: 6,
+        lumens: 600,
+        coolWatts: 8,
+        coolLumens: 900,
+        priceCzk: 150,
+      },
+    }),
+  );
+  await page.getByText('+ Typ pásku').click();
+  await page.getByLabel('Odkaz na e-shop').fill('https://shop.cz/test');
+  await page.getByText('Načíst z e-shopu').click();
+  await expect(page.getByLabel('Název pásku')).toHaveValue('COB Dual');
+  await page.getByText('Uložit a umístit').click();
+  for (const y of [70, 200]) {
+    if (y === 200) await page.getByText('Umístit pásek', { exact: true }).click();
+    await map.click({ position: { x: 70, y } });
+    await map.click({ position: { x: 240, y } });
+    await expect(page.locator('.lux aside h3').first()).toContainText('COB Dual');
+    await expect(page.getByText(/150 Kč\/m · tento úsek/)).toBeVisible();
+  }
+  await page.locator('.lux header button').click();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await open();
+  await expect(page.getByLabel('Vlastní LED pásky')).toContainText('COB Dual');
+  await page.locator('.strip-costs summary').click();
+  await expect(page.locator('.strip-costs div')).toHaveCount(1);
+  await expect(page.locator('.strip-costs strong')).toContainText('Kč');
+  await expect(page.locator('.lux-row')).toHaveCount(2);
 });

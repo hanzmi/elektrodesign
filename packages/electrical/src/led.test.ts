@@ -42,7 +42,7 @@ import {
   setLedMaxDrop,
 } from './led';
 import { collectFindings } from './findings';
-import { planConnectBehind } from './switch-wiring';
+import { planConnectBehind, planStripLinks } from './switch-wiring';
 
 const item = (code: string): CatalogItem | null =>
   DEFAULT_CATALOG_CZ.items.find((i) => i.code === code) ?? null;
@@ -514,4 +514,22 @@ it('sdílí jas i CCT jen na shodných výstupech včetně navazujícího pásku
   expect(groups.get(a)).toBe(groups.get(b));
   expect(groups.get(e)).toBe(groups.get(a));
   expect(new Set(groups.values()).size).toBe(3);
+});
+
+it('připojí volný pásek ke stávajícímu přívodu a započítá oba úseky', () => {
+  const s = setup();
+  const ak = s.pd('knxActuator', 'ledCv', 8);
+  const a = s.place('GEN-LED24-1'),
+    b = s.place('GEN-LED24-1');
+  for (const id of [a, b]) s.run(updateDevice({ id, led: { wattsPerM: 8, lengthM: 2.5 } }));
+  s.run(connectDevice({ deviceId: a, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 1 } }));
+  const plan = planStripLinks(s.p, item, [b, a]);
+  expect(plan.links).toEqual([{ deviceId: b, to: { kind: 'device', deviceId: a } }]);
+  plan.links.forEach((link) => s.run(connectDevice(link)));
+  expect(ledChannelLoads(s.p, item, ak)[0]?.watts).toBe(40);
+  expect(planStripLinks(s.p, item, [a, b]).links).toEqual([]);
+  const c = s.place('GEN-LED24-RGB');
+  expect(planStripLinks(s.p, item, [a, c]).error).toBeTruthy();
+  s.run(connectDevice({ deviceId: c, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 2 } }));
+  expect(planStripLinks(s.p, item, [a, c]).error).toContain('různé přívody');
 });

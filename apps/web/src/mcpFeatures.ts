@@ -1,7 +1,31 @@
 import { z } from 'zod';
+const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
+export const stripInput = z.strictObject({
+  name: z.string().trim().min(1).max(180),
+  voltage: z.union([z.literal(12), z.literal(24)]),
+  priceCzk: z.number().nonnegative().nullable(),
+  url: z
+    .string()
+    .regex(/^https:\/\/[^\s]+$/i)
+    .max(2048)
+    .optional(),
+  profile: channel.extend({ cool: channel.optional() }),
+});
 const pct = z.number().min(0).max(100);
 const id = z.string().min(1);
 export const features = {
+  read_strip_product: {
+    mode: 'read',
+    description:
+      'Předvyplní parametry LED pásku z veřejné stránky e-shopu. Ověř údaje před uložením.',
+    schema: z.strictObject({ url: z.string().max(2048) }),
+  },
+  preview_strip_type: {
+    mode: 'proposal',
+    description:
+      'Přidá typ pásku do katalogu projektu. Cena Kč/m, výkon W/m a tok lm/m. U CCT je první kanál teplý a cool studený. Po potvrzení použij kód z list_catalog pro device.create.',
+    schema: stripInput,
+  },
   list_editor_commands: {
     mode: 'read',
     description:
@@ -58,9 +82,10 @@ export const features = {
   preview_light_group: {
     mode: 'proposal',
     description:
-      'Navrhne společný jas LED pásků. Pro rozdělení nastav split=true. Stejný fyzický výstup zůstává spojený. Potvrzuje uživatel.',
+      'Spojí jas i kabeláž LED pásků. wire=false spojí pouze jas. split=true ponechá kabeláž. Stejný fyzický výstup zůstává spojený. Potvrzuje uživatel.',
     schema: z.strictObject({
       deviceIds: z.array(id).min(2).max(100),
+      wire: z.boolean().optional(),
       split: z.boolean().optional(),
     }),
   },

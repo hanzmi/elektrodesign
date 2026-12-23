@@ -1,6 +1,6 @@
 import { penetrationCounts } from './penetrations';
 import { chaseLengths } from './chases';
-import { joinFrame, wallElevation, elevationWiring } from '@ed/geometry';
+import { avoidLintels, joinFrame, wallElevation, elevationWiring } from '@ed/geometry';
 import { outsideIntervals, sleeveSegments } from './protection';
 import { saveProtection, updateDevice } from '@ed/geometry';
 import { readFileSync } from 'node:fs';
@@ -1126,7 +1126,8 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
       expect(lines.some((l) => l.x === 4150 && l.x2 === 4150 && Math.max(l.z, l.z2) === 2600)).toBe(
         true,
       );
-      if (!list.length) expect(lines.some((l) => l.x === 4150 && l.x2 === 4000)).toBe(false);
+      expect(lines.some((l) => l.x === 4150 && l.x2 === 4000)).toBe(false);
+      if (list.length) expect(lines.some((l) => l.planned && l.x === 4150)).toBe(false);
       expect(
         lines.some(
           (l) =>
@@ -1137,6 +1138,48 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
         ),
       ).toBe(false);
     }
+  });
+  it('vlastní výška trasy nad překladem nevytvoří zpátečku ani druhý přívod', () => {
+    const s = room([]);
+    const wall = Object.values(s.p.walls)[0]!;
+    s.run(updateDevice({ id: s.b, cableEntry: 'ceilingConduit' }));
+    s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 3400, widthMm: 900 }));
+    s.run(
+      addRoutePath({
+        floorId: wall.floorId,
+        laying: 'ceilingConduit',
+        zMm: 2450,
+        points: [
+          { x: 800, y: 160 },
+          { x: 4200, y: 160 },
+        ],
+      }),
+    );
+    const cable = s.cable(s.b);
+    expect(cable.points.slice(2, 5).map((pt) => [pt.x, pt.y, pt.zMm])).toEqual([
+      [4150, 100, 1970],
+      [4150, 100, 2450],
+      [4150, 160, 2450],
+    ]);
+    const straight = [
+      cable.points[0]!,
+      { ...cable.points[0]!, zMm: 2450 },
+      ...cable.points.slice(5),
+    ];
+    const reverse = avoidLintels(s.p, straight.reverse(), true);
+    expect(reverse?.points).toEqual([...cable.points].reverse());
+    expect(reverse?.extra).toBe(300);
+    const { lines } = elevationWiring(s.p, wall, 'right', wallElevation(s.p, wall, 'right'), [
+      cable,
+    ]);
+    expect(
+      lines
+        .filter((l) => l.x === 4150 || l.x2 === 4150)
+        .map((l) => [l.x, l.z, l.x2, l.z2, l.planned]),
+    ).toEqual([
+      [4000, 1970, 4150, 1970, false],
+      [4150, 1970, 4150, 2450, false],
+    ]);
   });
   it.each(['floorConduit', 'ceilingConduit'] as const)(
     'přívod na horní rám okna přes %s zachová trasu i metráž',
