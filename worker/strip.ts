@@ -11,6 +11,12 @@ export function stripProduct(html: string) {
     (html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i) ??
       html.match(/<title>([\s\S]*?)<\/title>/i))?.[1] ?? '',
   ).slice(0, 180);
+  const num = (s: string) => Number(s.replace(',', '.'));
+  // tabulka parametrů výrobku: nejspolehlivější zdroj, text kolem mluví i o jiném zboží
+  const table = [
+    ...html.matchAll(/<(th|dt)\b[^>]*>([\s\S]*?)<\/\1>\s*<(td|dd)\b[^>]*>([\s\S]*?)<\/\3>/gi),
+  ].map((m) => [clean(m[2]!), clean(m[4]!)] as const);
+  const spec = (label: RegExp) => table.filter(([k]) => label.test(k)).map(([, v]) => v);
   const text = clean(
     html
       .slice(Math.max(0, html.search(/<h1\b/i)))
@@ -20,17 +26,22 @@ export function stripProduct(html: string) {
   const start = name ? text.indexOf(name) : -1;
   const page = text
     .slice(Math.max(start, 0), Math.max(start, 0) + 12000)
-    .replace(/\d+(?:[,.]\d+)?\s*(?:Kč|CZK)\s*(?:\/|za)\s*(?:1\s*)?m(?:etr)?\s+bez DPH/gi, ' ');
+    .replace(/\d+(?:[,.]\d+)?\s*(?:Kč|CZK)\s*(?:\/|za)\s*(?:1\s*)?m(?:etr)?\s+bez DPH/gi, ' ')
+    .replace(/\d+(?:[,.]\d+)?\s*(?:Kč|CZK)\s*bez DPH/gi, ' ')
+    .replace(/(Kč|CZK)\s*(?:s|vč\.?|včetně)\s+DPH/gi, '$1');
   const primary = page.split(
     /alternativní výrobky|související produkty|podobné produkty|doporučujeme také/i,
   )[0]!;
   const specs = page.match(/specifikace LED pásku.{0,600}/i)?.[0];
   const body = specs ? primary.slice(0, 1200) + ' ' + specs : primary;
   const unique = (values: number[]) => (new Set(values).size === 1 ? values[0] : undefined);
-  const voltage = unique([...body.matchAll(/\b(12|24|48|230)\s*V\b/gi)].map((m) => Number(m[1])));
-  const cct =
-    /\bCCT\b|dual white|laditelná bílá|WW\s*\+\s*CW/i.test(body) ||
-    (!/barevná varianta/i.test(body) && /teplá/i.test(body) && /studená/i.test(body));
+  const volts = (s: string) =>
+    unique([...s.matchAll(/(?<![\d,.–-])(12|24|48|230)\s*V\b/gi)].map((m) => Number(m[1])));
+  const voltage = volts(spec(/napětí/i).join(' ')) ?? volts(name) ?? volts(body);
+  const colours = spec(/^barva (?:sv[ěí]|světla)/i);
+  const cct = colours.length
+    ? /\bCCT\b|dual white/i.test(colours.join(' ') + ' ' + name)
+    : mixedWhite(body);
   const rows = body
     .replace(/\b(?:WW|CW)\s*[+/&]\s*(?:WW|CW)\b/gi, 'CCT')
     .split(/(?=tepl[áé]|studen[áé]|warm white|cool white|\bWW\b|\bCW\b|celkem|celkov)/i);
@@ -65,6 +76,14 @@ export function stripProduct(html: string) {
     if (index >= 0 && flux.length === colors.length) warm.lumens = Number(flux[index]![1]);
   }
   const total = channel();
+  const perMetre = (label: RegExp, unit: string) =>
+    unique(
+      spec(label).flatMap((v) => {
+        const m = v.match(new RegExp(String.raw`^(\d+(?:[.,]\d+)?)\s*${unit}$`, 'i'));
+        return m ? [num(m[1]!)] : [];
+      }),
+    );
+  total.watts = perMetre(/^příkon/i, String.raw`W\s*/\s*m`) ?? total.watts;
   const explicitPrices = unique(
     [
       ...body.matchAll(
@@ -72,6 +91,39 @@ export function stripProduct(html: string) {
       ),
     ].map((m) => Number(m[1]!.replaceAll(' ', '') + '.' + (m[2] === '-' ? '0' : (m[2] ?? '0')))),
   );
+  // „2100lm“ bez „/m“ platí na metr jen u zboží, které má na metr i příkon nebo cenu
+  const byMetre = total.watts !== undefined || explicitPrices !== undefined;
+  const lumen = String.raw`lm${byMetre ? String.raw`(?:\s*/\s*m)?` : String.raw`\s*/\s*m`}`;
+  total.lumens = perMetre(/^světelný tok/i, lumen) ?? total.lumens;
+  if (!cct) {
+    warm.watts ??= total.watts;
+    warm.lumens ??= total.lumens;
+  } else {
+    // součet z tabulky, který v textu stojí hned za názvem barvy, není hodnota kanálu
+    for (const c of [warm, cool]) {
+      if (c.watts === total.watts) c.watts = undefined;
+      if (c.lumens === total.lumens) c.lumens = undefined;
+    }
+    // „1100 lm ve studené, 1000 lm v teplé“: hodnota stojí před barvou, ne za ní
+    const before = (colour: string) =>
+      unique(
+        [
+          ...body.matchAll(
+            new RegExp(
+              String.raw`(\d+(?:[.,]\d+)?)\s*${lumen}\s*(?:pro|ve?|-|–)?\s*(?:${colour})`,
+              'gi',
+            ),
+          ),
+        ].map((m) => num(m[1]!)),
+      );
+    const w = before(String.raw`tepl|WW\b`),
+      c = before(String.raw`studen|CW\b`);
+    if (w && c && (!total.lumens || Math.abs(w + c - total.lumens) <= total.lumens * 0.1)) {
+      warm.lumens = w;
+      cool.lumens = c;
+    }
+  }
+  const metrePrice = table.some(([k]) => /cena za 1?\s*m(?:etr)?\b/i.test(k));
   return {
     name,
     voltage,
@@ -85,9 +137,13 @@ export function stripProduct(html: string) {
           totalLumens: !warm.lumens && !cool.lumens ? total.lumens : undefined,
         }
       : {}),
-    priceCzk: explicitPrices ?? structuredPrice(html),
+    priceCzk: explicitPrices ?? structuredPrice(html, metrePrice),
   };
 }
+
+const mixedWhite = (s: string) =>
+  /\bCCT\b|dual white|laditelná bílá|WW\s*\+\s*CW/i.test(s) ||
+  (!/barevná varianta/i.test(s) && /teplá/i.test(s) && /studená/i.test(s));
 
 export async function importStrip(req: Request) {
   try {
@@ -136,7 +192,7 @@ export async function importStrip(req: Request) {
 }
 
 // Schema.org – cenu celé role nedělíme podle délky uvedené v názvu.
-function structuredPrice(html: string) {
+function structuredPrice(html: string, perMetre: boolean) {
   const prices = new Set<number>();
   for (const match of html.matchAll(
     /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
@@ -150,7 +206,7 @@ function structuredPrice(html: string) {
             const unit = spec?.referenceQuantity ?? spec;
             if (
               (spec?.priceCurrency ?? offer?.priceCurrency) !== 'CZK' ||
-              !['MTR', 'm'].includes(unit?.unitCode) ||
+              !(['MTR', 'm'].includes(unit?.unitCode) || (perMetre && !unit?.unitCode)) ||
               Number(unit?.value ?? 1) !== 1
             )
               continue;

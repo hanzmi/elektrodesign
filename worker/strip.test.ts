@@ -64,3 +64,79 @@ it('přiřadí tok správné variantě podle nadpisu produktu', () => {
     ),
   ).toMatchObject({ cct: false, lumens: 1350 });
 });
+
+/** Stránka výrobku s tabulkou parametrů; tvar podle skutečného e-shopu, hodnoty zkrácené. */
+const shopPage = (name: string, text: string, rows: [string, string][], price = '') =>
+  `<h1>${name}</h1><div class="price"><span>${price}</span></div><p>${text}</p><table>` +
+  rows.map(([k, v]) => `<tr><th>${k}:</th><td><a href="x">${v}</a></td></tr>`).join('') +
+  '</table><div>Vysílač pro CCT LED pásky | 12-48V | 790&nbsp;Kč s&nbsp;DPH</div><div>zdroje 12V</div>';
+
+it('čte tabulku parametrů, cenu „s DPH / m“ a tok kanálů uvedený před barvou', () => {
+  const price = '390&nbsp;Kč</span> <span>s DPH / m</span> <span>322&nbsp;Kč</span> bez DPH / m';
+  expect(
+    stripProduct(
+      shopPage(
+        'LED pásek CCT | 20W | 24V',
+        'světelný výkon až 2100lm (cca 1100lm ve studené, cca 1000lm v teplé bílé)',
+        [
+          ['Příkon', '20W/m'],
+          ['Provozní napětí', '24V DC'],
+          ['Barva svícení', 'CCT'],
+          ['Světelný tok', '2100lm'],
+        ],
+        price,
+      ),
+    ),
+  ).toMatchObject({
+    voltage: 24,
+    cct: true,
+    lumens: 1000,
+    coolLumens: 1100,
+    watts: undefined,
+    coolWatts: undefined,
+    totalWatts: 20,
+    totalLumens: undefined,
+    priceCzk: 390,
+  });
+});
+it('hodnotu „pro CW“ a „pro WW“ nepřehodí a bez rozpisu vrátí jen součet', () => {
+  const rows: [string, string][] = [
+    ['Příkon', '28,8W/m'],
+    ['Provozní napětí', '24V DC'],
+    ['Barva svícení', 'CCT'],
+    ['Světelný tok', '2684lm'],
+  ];
+  expect(
+    stripProduct(
+      shopPage(
+        'LED pásek CCT',
+        'až 2684lm/m (při zapnutí obou barev) - 1461lm/m pro CW, 1281lm/m pro WW',
+        rows,
+      ),
+    ),
+  ).toMatchObject({ lumens: 1281, coolLumens: 1461, totalWatts: 28.8 });
+  expect(stripProduct(shopPage('LED pásek CCT', 'silný pásek', rows))).toMatchObject({
+    lumens: undefined,
+    coolLumens: undefined,
+    totalLumens: 2684,
+  });
+});
+it('jednobarevný pásek ve více odstínech není CCT a tok bez „/m“ bere jen u ceny či příkonu za metr', () => {
+  const rows: [string, string][] = [
+    ['Provozní napětí', '24V DC'],
+    ['Barva svícení', 'Teplá bílá - 2700K'],
+    ['Barva svícení', 'Studená bílá'],
+    ['Světelný tok', '2100lm'],
+  ];
+  expect(
+    stripProduct(shopPage('LED pásek 24V', 'pásek', [['Příkon', '20W/m'], ...rows])),
+  ).toMatchObject({ cct: false, voltage: 24, watts: 20, lumens: 2100 });
+  expect(stripProduct(shopPage('LED pásek 24V', 'role 5 m', rows)).lumens).toBeUndefined();
+});
+it('cenu výrobku ze Schema.org bere za metr jen s označením „cena za 1m“', () => {
+  const ld =
+    '<script type="application/ld+json">[{"@type":"Product","offers":{"price":380,"priceCurrency":"CZK"}}]</script>';
+  const page = (label: string) => ld + shopPage('LED pásek 24V', 'pásek', [[label, '50m']]);
+  expect(stripProduct(page('Návin na kotouči (cena za 1m)')).priceCzk).toBe(380);
+  expect(stripProduct(page('Návin na kotouči')).priceCzk).toBeUndefined();
+});
