@@ -1,3 +1,4 @@
+import { roomFinder } from '@ed/electrical';
 import { type Id, type Device } from '@ed/core';
 import { roomLighting, lightingResult } from '../roomLighting';
 import {
@@ -88,7 +89,20 @@ function Rooms({ floor, close }: { floor: Id; close: () => void }) {
         ),
     [p, floor],
   );
-  const [id, set] = useState(selection?.kind === 'room' ? selection.id : null);
+  const [id, set] = useState<Id | null>(() => {
+    if (!selection) return null;
+    if (selection.kind === 'room') return selection.id;
+    if (selection.kind === 'device' || selection.kind === 'cable')
+      return roomFinder(p)(selection.id);
+    if (selection.kind === 'assembly') {
+      const find = roomFinder(p);
+      for (const member of p.assemblies[selection.id]?.members ?? []) {
+        const roomId = find(member);
+        if (roomId) return roomId;
+      }
+    }
+    return null;
+  });
   const room = rooms.find((r) => r.id === id) ?? rooms[0];
   return (
     <>

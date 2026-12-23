@@ -1,5 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
-import { newProject, drawPolyline, drawTwoRooms, useTool, selectMode, clickMm } from './helpers';
+import {
+  newProject,
+  drawPolyline,
+  drawTwoRooms,
+  pickItem,
+  useTool,
+  selectMode,
+  clickMm,
+} from './helpers';
 async function setup(page: Page) {
   await newProject(page);
   await page.getByTestId('guide-draw').click();
@@ -216,4 +224,15 @@ test('osvětlení řadí podle českého názvu a zachová vybranou místnost', 
   const rooms = page.getByRole('combobox', { name: 'Místnost', exact: true });
   await expect(rooms.locator('option')).toHaveText([/Hala/, /Chodba/]);
   await expect(rooms.locator('option:checked')).toHaveText(/Chodba/);
+
+  await page.getByRole('dialog').getByRole('button', { name: 'Zavřít', exact: true }).click();
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1800, 1500);
+  await selectMode(page);
+  await clickMm(page, 1800, 1500);
+  await expect(page.getByLabel('Vedení kabelu', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
+  await expect(rooms.locator('option:checked')).toHaveText(/Chodba/);
+  await rooms.selectOption({ index: 0 });
+  await expect(rooms.locator('option:checked')).toHaveText(/Hala/);
 });
