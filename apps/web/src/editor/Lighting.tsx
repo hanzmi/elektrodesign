@@ -8,6 +8,7 @@ import { roomLighting, lightingResult, groupMix } from '../roomLighting';
 import {
   type Vec2,
   resolveFloorRooms,
+  roomOpenings,
   pointInPolygon,
   dirOf,
   lightWall,
@@ -32,6 +33,7 @@ import './lighting.css';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
 const palette = ['#142344', '#285a95', '#139bad', '#60c597', '#e7df75', '#ffac4e', '#ffebda'];
+const glazedKinds = ['window', 'frenchDoor', 'liftSlide', 'tiltSlide'];
 const scale = [0, 50, 100, 200, 300, 500, 750];
 function color(lx: number) {
   const i = scale.findIndex((n) => n > lx);
@@ -164,6 +166,11 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const [magnet, setMagnet] = useState(true);
   const [side, setSide] = useState<number | null>(null);
   const walls = useMemo(() => poly.map((_, i) => lightWall(poly, i)), [poly]);
+  const openings = useMemo(
+    () =>
+      roomOpenings(p, floorId, poly).map((o) => ({ ...o, glazed: glazedKinds.includes(o.kind) })),
+    [p, floorId, poly],
+  );
   const wall = side === null ? undefined : walls[side];
   function snapped(pt: Vec2) {
     if (!magnet || !start || !(tool === 'strip' || tool === 'end')) return pt;
@@ -654,6 +661,37 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   }}
                 />
               ))}
+              <g pointerEvents="none">
+                {openings.map((o) => (
+                  <g
+                    key={o.id}
+                    data-testid="lux-opening"
+                    className={'lux-opening' + (o.glazed ? ' glazed' : '')}
+                  >
+                    {o.leaves.map(({ hinge: h, open, closed }, i) => {
+                      const r = distance(h, open);
+                      const turn =
+                        (open.x - h.x) * (closed.y - h.y) - (open.y - h.y) * (closed.x - h.x);
+                      return (
+                        <path
+                          key={i}
+                          d={`M${h.x} ${h.y}L${open.x} ${open.y}A${r} ${r} 0 0 ${turn > 0 ? 1 : 0} ${closed.x} ${closed.y}`}
+                        />
+                      );
+                    })}
+                    {['frame', 'gap', 'pane'].map((part) => (
+                      <line
+                        key={part}
+                        className={part}
+                        x1={o.a.x}
+                        y1={o.a.y}
+                        x2={o.b.x}
+                        y2={o.b.y}
+                      />
+                    ))}
+                  </g>
+                ))}
+              </g>
               {wall && foot && current && !tool && (
                 <g pointerEvents="none">
                   <polyline
@@ -806,6 +844,17 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
             <span key={v}>{v === 750 ? '750+ lx' : v}</span>
           ))}
         </div>
+        {openings.length > 0 && (
+          <div className="lux-legend">
+            {[true, false]
+              .filter((glazed) => openings.some((o) => o.glazed === glazed))
+              .map((glazed) => (
+                <span key={String(glazed)} className={glazed ? 'glazed' : ''}>
+                  {t(glazed ? 'led.openings.glazed' : 'led.openings.solid')}
+                </span>
+              ))}
+          </div>
+        )}
         <p>
           Orientační výpočet přímého světla směrem dolů, bez odrazů, nábytku a denního světla.
           Výchozí odhad 100 lm/W a 120° uprav podle výrobce.

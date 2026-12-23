@@ -214,8 +214,12 @@ dialog.lux {
   font-size: 12px;
   margin: 2px 2px 2px 0;
 }
+.lux-stage svg:focus:not(:focus-visible) {
+  outline: none;
+}
 .lux-stage svg:focus-visible {
   outline: 2px solid #0272ae;
+  outline-offset: 9px;
 }
 /* Dialog je v portálu mimo .app a mimo proměnné motivu Fluent. */
 dialog.lux .field {
@@ -271,6 +275,53 @@ dialog.lux .lux-hint[role='alert'] {
 .lux-wall.active {
   stroke: #0071be;
   stroke-opacity: 0.95;
+}
+.lux-stage svg {
+  overflow: visible;
+}
+.lux-opening * {
+  fill: none;
+  stroke: #fff;
+  vector-effect: non-scaling-stroke;
+}
+.lux-opening path {
+  stroke-width: 1.5px;
+  stroke-opacity: 0.85;
+}
+.lux-opening .frame {
+  stroke: #294767;
+  stroke-width: 14px;
+}
+.lux-opening .gap {
+  stroke-width: 10px;
+}
+.lux-opening .pane {
+  stroke: none;
+}
+.lux-opening.glazed .pane {
+  stroke: #2f9be0;
+  stroke-width: 4px;
+}
+.lux-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.lux-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 10px;
+  margin-right: 6px;
+  box-sizing: border-box;
+  vertical-align: -1px;
+  border: 2px solid #294767;
+  background: #fff;
+}
+.lux-legend .glazed::before {
+  background: linear-gradient(#fff 1px, #2f9be0 1px 5px, #fff 5px);
 }
 .lux .lux-dim {
   position: absolute;

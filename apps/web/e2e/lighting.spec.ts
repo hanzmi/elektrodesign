@@ -7,6 +7,7 @@ import {
   useTool,
   selectMode,
   clickMm,
+  setOpeningKind,
 } from './helpers';
 async function setup(page: Page) {
   await newProject(page);
@@ -243,6 +244,40 @@ test('spojené CCT pásky – teplá a studená bílá se regulují odděleně p
   await page.getByText('Rozdělit světlo').click();
   await expect(rows).toHaveCount(2);
   await expect(page.getByLabel('Studená bílá 2', { exact: true })).toHaveValue('0');
+});
+
+test('mapa osvětlení ukáže otvory ve stěnách místnosti a stěna pod nimi jde dál vybrat', async ({
+  page,
+}) => {
+  const { open, map } = await setup(page);
+  await page.locator('.lux header button').click();
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 2000, 0);
+  await setOpeningKind(page, 'door');
+  await clickMm(page, 0, 1500);
+  await clickMm(page, 1200, 3000);
+  await selectMode(page);
+  await clickMm(page, 1200, 3000);
+  await page.getByRole('button', { name: 'Otočit stranu otevírání' }).click();
+  await open();
+  const openings = page.getByTestId('lux-opening');
+  await expect(openings).toHaveCount(3);
+  await expect(page.locator('.lux-opening.glazed')).toHaveCount(1);
+  // křídlo se kreslí jen u dveří otevíraných do místnosti
+  await expect(page.locator('.lux-opening path')).toHaveCount(1);
+  await expect(page.locator('.lux-legend span')).toHaveText([
+    'Okna a prosklené dveře',
+    'Dveře a průchody',
+  ]);
+  await page.getByText('+ LED pásek', { exact: true }).click();
+  await map.click({ position: { x: 70, y: 150 } });
+  await map.click({ position: { x: 240, y: 150 } });
+  if (process.env['ZZ_OPEN'])
+    await page.locator('.lux-stage').screenshot({ path: process.env['ZZ_OPEN'] });
+  const box = (await map.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + 2);
+  await expect(page.locator('.lux-wall.active')).toHaveCount(1);
 });
 
 test('osvětlení řadí podle českého názvu a zachová vybranou místnost', async ({ page }) => {

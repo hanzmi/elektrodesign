@@ -971,6 +971,10 @@
       "saveFor": "Uložit pro výměnu vybraného",
       "undo": "Výměna LED pásku"
     },
+    "openings": {
+      "glazed": "Okna a prosklené dveře",
+      "solid": "Dveře a průchody"
+    },
     "mix": {
       "master": "Jas",
       "warm": "Teplá bílá",
