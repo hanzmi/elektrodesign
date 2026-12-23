@@ -278,3 +278,34 @@ test('vlastní CCT z e-shopu lze opakovaně umístit a uložit', async ({ page }
   await expect(page.locator('.strip-costs strong')).toContainText('Kč');
   await expect(page.locator('.lux-row')).toHaveCount(2);
 });
+
+test('součet obou kanálů z e-shopu se předvyplní napůl a formulář to řekne', async ({ page }) => {
+  await setup(page);
+  await page.route('**/api/strip', (route) =>
+    route.fulfill({
+      json: {
+        name: 'CCT 1808',
+        voltage: 24,
+        cct: true,
+        totalWatts: 20,
+        lumens: 1000,
+        coolLumens: 1100,
+        priceCzk: 390,
+      },
+    }),
+  );
+  await page.getByText('+ Typ pásku').click();
+  await page.getByLabel('Odkaz na e-shop').fill('https://shop.cz/test');
+  await page.getByText('Načíst z e-shopu').click();
+  await expect(page.locator('.strip-form [role=status]')).toContainText(
+    'jen součet obou kanálů (20 W/m), rozdělil jsem ho napůl',
+  );
+  const watts = page.getByLabel('Příkon (W/m)');
+  await expect(watts.first()).toHaveValue('10');
+  await expect(watts.last()).toHaveValue('10');
+  const lumens = page.getByLabel('Tok (lm/m)');
+  await expect(lumens.first()).toHaveValue('1000');
+  await expect(lumens.last()).toHaveValue('1100');
+  await expect(page.getByLabel('Cena (Kč/m) · volitelné')).toHaveValue('390');
+  if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
+});

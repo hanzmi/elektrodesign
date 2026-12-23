@@ -23,13 +23,22 @@ export function StripForm({
       const next: Record<string, string> = { kind: r.cct ? 'cct' : 'mono' };
       for (const [key, value] of Object.entries(r)) if (value != null) next[key] = String(value);
       if (!['12', '24'].includes(next.voltage ?? '')) next.voltage = '';
+      // e-shop uvádí součet obou kanálů: předvyplnit půlku každému a říct to
+      const halved: string[] = [];
+      const halve = (total: number | undefined, warm: string, cool: string, unit: string) => {
+        if (!r.cct || !total || next[warm] || next[cool]) return;
+        next[warm] = next[cool] = String(Math.round(total * 50) / 100);
+        halved.push(String(total).replace('.', ',') + ' ' + unit);
+      };
+      halve(r.totalWatts, 'watts', 'coolWatts', 'W/m');
+      halve(r.totalLumens, 'lumens', 'coolLumens', 'lm/m');
       set(next);
-      const totals = [
-        r.totalWatts && r.totalWatts + ' W/m',
-        r.totalLumens && r.totalLumens + ' lm/m',
-      ].filter(Boolean);
       message(
-        (totals.length ? 'Celkem za oba kanály ' + totals.join(' a ') + '. ' : '') +
+        (halved.length
+          ? 'E-shop uvádí jen součet obou kanálů (' +
+            halved.join(' a ') +
+            '), rozdělil jsem ho napůl. '
+          : '') +
           'Zkontroluj typ, hodnoty za metr a cenu včetně DPH. Prázdné údaje doplň podle výrobce.',
       );
     } catch (e) {
