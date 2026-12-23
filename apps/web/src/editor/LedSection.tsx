@@ -19,6 +19,7 @@ import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { DcBars } from './DcBars';
 import { LedChannels } from './LedChannels';
+import { StripSwap } from './StripSwap';
 import { OptionalNumberField } from './fields';
 import { cableKey, metres, useCables } from './routing';
 
@@ -89,6 +90,7 @@ export function LedSection(props: { device: Device }) {
   return (
     <fieldset className="cable-box" data-testid="led-section">
       <legend>{t('led.title')}</legend>
+      <StripSwap key={d.id} deviceId={d.id} />
       {n > 1 &&
         colors.map((w, i) => (
           <OptionalNumberField

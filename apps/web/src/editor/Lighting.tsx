@@ -1,4 +1,5 @@
 import { StripForm } from './StripForm';
+import { StripSwap } from './StripSwap';
 import { stripSettings } from '../stripTypes';
 import { saveCatalogItems } from '@ed/geometry';
 import { roomFinder, connectDevice, planStripLinks } from '@ed/electrical';
@@ -140,6 +141,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const [mix, setMix] = useState<Record<string, number[]>>({});
   const [adding, setAdding] = useState(false);
   const [code, pick] = useState('');
+  const [swapTo, setSwapTo] = useState('');
   const types = [...byCode.values()].filter((i) => i.stripProfile && i.led?.role === 'strip');
   const chosen = types.find((i) => i.code === code);
   function choose(value: string) {
@@ -826,9 +828,13 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
         <aside>
           <StripForm
             close={() => setAdding(false)}
-            save={(item) => {
+            canSwap={!!current?.strip && !current.d.locked}
+            save={(item, swap) => {
               dispatch(saveCatalogItems({ items: [item] }));
-              choose(item.code);
+              if (swap) {
+                setAdding(false);
+                setSwapTo(item.code);
+              } else choose(item.code);
             }}
           />
         </aside>
@@ -853,6 +859,14 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               {current.d.locked ? '· zamčeno' : ''}
             </h3>
             {current.strip && <StripCost code={current.d.catalogCode} length={current.length} />}
+            {current.strip && (
+              <StripSwap
+                key={swapTo}
+                deviceId={current.d.id}
+                initial={swapTo}
+                onDone={() => setSwapTo('')}
+              />
+            )}
             {automatic && (
               <p>
                 Automaticky spojeno podle kanálu · společné řízení jasu

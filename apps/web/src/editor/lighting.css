@@ -336,6 +336,14 @@ dialog.lux .lux-hint[role='alert'] {
 .lux .lux-tools select {
   max-width: 245px;
 }
+.strip-swap label {
+  display: block;
+  margin: 6px 0;
+}
+.strip-swap select {
+  display: block;
+  width: 100%;
+}
 .strip-costs summary {
   cursor: pointer;
   color: #096cbb;

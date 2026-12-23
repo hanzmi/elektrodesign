@@ -77,6 +77,21 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(page.getByTestId('led-channels')).toContainText('24 W · 1 A');
   await expect(page.getByTestId('led-channel-no-limit')).toBeVisible();
 
+  // výměna za pásek 12 V CCT: méně kanálů, délka zůstane; zpět vrátí RGB
+  await page.getByTestId('strip-swap-to').selectOption('GEN-LED12-CCT');
+  await expect(page.getByTestId('strip-swap')).toContainText('z 24 V na 12 V');
+  await expect(page.getByTestId('strip-swap-moved')).toBeVisible();
+  await expect(page.getByTestId('strip-swap-dropped')).toHaveCount(0);
+  if (process.env['ZZ_SWAP2'])
+    await page.getByTestId('strip-swap').screenshot({ path: process.env['ZZ_SWAP2'] });
+  await page.getByTestId('strip-swap-apply').click();
+  await expect(page.getByTestId('led-watts-sum')).toHaveText('Celkem 14,4 W/m');
+  await expect(page.getByTestId('led-watts-3')).toHaveCount(0);
+  await expect(page.getByTestId('led-length')).toHaveValue('5');
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('led-watts-3')).toBeVisible();
+  await expect(page.getByTestId('led-channels')).toContainText('24 W · 1 A');
+
   // trasa od rozvaděče k pásku
   await ribbonTab(page, 'Elektro');
   await useTool(page, 'Trasa');
