@@ -24,8 +24,13 @@ export function StripForm({
       for (const [key, value] of Object.entries(r)) if (value != null) next[key] = String(value);
       if (!['12', '24'].includes(next.voltage ?? '')) next.voltage = '';
       set(next);
+      const totals = [
+        r.totalWatts && r.totalWatts + ' W/m',
+        r.totalLumens && r.totalLumens + ' lm/m',
+      ].filter(Boolean);
       message(
-        'Zkontroluj typ, hodnoty za metr a cenu včetně DPH. Prázdné údaje doplň podle výrobce.',
+        (totals.length ? 'Celkem za oba kanály ' + totals.join(' a ') + '. ' : '') +
+          'Zkontroluj typ, hodnoty za metr a cenu včetně DPH. Prázdné údaje doplň podle výrobce.',
       );
     } catch (e) {
       message((e as Error).message);

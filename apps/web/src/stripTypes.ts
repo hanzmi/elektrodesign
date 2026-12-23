@@ -37,6 +37,8 @@ export async function readStrip(url: string) {
     cct?: boolean;
     watts?: number;
     lumens?: number;
+    totalWatts?: number;
+    totalLumens?: number;
     coolWatts?: number;
     coolLumens?: number;
     priceCzk?: number;

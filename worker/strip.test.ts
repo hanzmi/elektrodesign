@@ -43,3 +43,24 @@ it('umí jednotkovou cenu Schema.org a nezamění WW+CW za studenou', () => {
   expect(stripProduct(page)).toMatchObject({ priceCzk: 185, coolWatts: undefined });
   expect(stripProduct(page.replace('MTR', 'H87')).priceCzk).toBeUndefined();
 });
+it('načte cenu s DPH, vynechá doporučení a zachová souhrn CCT', () => {
+  const html =
+    '<title>CCT</title>' +
+    'menu '.repeat(3000) +
+    '<h1>CCT</h1>24V 16W/m 240,00 Kč za metr (198,35 Kč za metr bez DPH) Alternativní výrobky 12V 190 Kč/m Specifikace LED pásku Barevná varianta CCT (WW+CW) Světelný tok 1620lm/m (při zapnutí obou barev) Příkon 16W/m';
+  expect(stripProduct(html)).toMatchObject({
+    voltage: 24,
+    priceCzk: 240,
+    totalWatts: 16,
+    totalLumens: 1620,
+    watts: undefined,
+    coolWatts: undefined,
+  });
+});
+it('přiřadí tok správné variantě podle nadpisu produktu', () => {
+  expect(
+    stripProduct(
+      '<h1>COB, Denní bílá</h1> Specifikace LED pásku Barevná varianta Teplá bílá Denní bílá Studená bílá Teplota 3000K 4500K 6500K Světelný tok 1290lm/m 1350lm/m 1400lm/m',
+    ),
+  ).toMatchObject({ cct: false, lumens: 1350 });
+});

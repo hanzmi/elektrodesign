@@ -13,28 +13,35 @@ export function stripProduct(html: string) {
   ).slice(0, 180);
   const text = clean(
     html
+      .slice(Math.max(0, html.search(/<h1\b/i)))
       .replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
       .replace(/<!--[\s\S]*?-->/g, ' '),
   );
   const start = name ? text.indexOf(name) : -1;
-  const body = text
+  const page = text
     .slice(Math.max(start, 0), Math.max(start, 0) + 12000)
-    .split(/související produkty|podobné produkty|doporučujeme také/i)[0]!;
+    .replace(/\d+(?:[,.]\d+)?\s*(?:Kč|CZK)\s*(?:\/|za)\s*(?:1\s*)?m(?:etr)?\s+bez DPH/gi, ' ');
+  const primary = page.split(
+    /alternativní výrobky|související produkty|podobné produkty|doporučujeme také/i,
+  )[0]!;
+  const specs = page.match(/specifikace LED pásku.{0,600}/i)?.[0];
+  const body = specs ? primary.slice(0, 1200) + ' ' + specs : primary;
   const unique = (values: number[]) => (new Set(values).size === 1 ? values[0] : undefined);
   const voltage = unique([...body.matchAll(/\b(12|24|48|230)\s*V\b/gi)].map((m) => Number(m[1])));
   const cct =
     /\bCCT\b|dual white|laditelná bílá|WW\s*\+\s*CW/i.test(body) ||
-    (/teplá/i.test(body) && /studená/i.test(body));
+    (!/barevná varianta/i.test(body) && /teplá/i.test(body) && /studená/i.test(body));
   const rows = body
     .replace(/\b(?:WW|CW)\s*[+/&]\s*(?:WW|CW)\b/gi, 'CCT')
     .split(/(?=tepl[áé]|studen[áé]|warm white|cool white|\bWW\b|\bCW\b|celkem|celkov)/i);
-  function channel(re: RegExp) {
-    const src = cct
-      ? rows
-          .filter((x) => re.test(x))
-          .map((x) => x.slice(0, 135))
-          .join(' ')
-      : body;
+  function channel(re?: RegExp) {
+    const src =
+      cct && re
+        ? rows
+            .filter((x) => re.test(x))
+            .map((x) => x.slice(0, 135))
+            .join(' ')
+        : body;
     const measure = (unit: string) =>
       unique(
         [
@@ -50,6 +57,14 @@ export function stripProduct(html: string) {
   }
   const warm = channel(/^(tepl|warm|WW)/i),
     cool = channel(/^(studen|cool|CW)/i);
+  if (!cct && specs) {
+    const colors =
+      specs.split(/Teplota/i)[0]!.match(/(?:teplá|denní|studená|neutrální) bílá/gi) ?? [];
+    const flux = [...specs.matchAll(/(\d+)\s*lm\/m/gi)];
+    const index = colors.findIndex((c) => name.toLowerCase().includes(c.toLowerCase()));
+    if (index >= 0 && flux.length === colors.length) warm.lumens = Number(flux[index]![1]);
+  }
+  const total = channel();
   const explicitPrices = unique(
     [
       ...body.matchAll(
@@ -62,7 +77,14 @@ export function stripProduct(html: string) {
     voltage,
     cct,
     ...warm,
-    ...(cct ? { coolWatts: cool.watts, coolLumens: cool.lumens } : {}),
+    ...(cct
+      ? {
+          coolWatts: cool.watts,
+          coolLumens: cool.lumens,
+          totalWatts: !warm.watts && !cool.watts ? total.watts : undefined,
+          totalLumens: !warm.lumens && !cool.lumens ? total.lumens : undefined,
+        }
+      : {}),
     priceCzk: explicitPrices ?? structuredPrice(html),
   };
 }
