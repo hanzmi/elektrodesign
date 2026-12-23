@@ -244,11 +244,19 @@ test('přívod v kladečském plánu obejde překlad i po změně jeho délky', 
   await page.getByTestId('wall-detail-open').click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
   const lines = d.getByTestId('brick-planned');
-  await expect(lines).toHaveCount(5);
-  const before = Number(await lines.nth(2).getAttribute('x1'));
+  const verticalEnd = async () => {
+    await expect(lines).toHaveCount(3);
+    const rise = lines.nth(2);
+    const x = await rise.getAttribute('x1');
+    expect(await rise.getAttribute('x2')).toBe(x);
+    expect(Number(await rise.getAttribute('y2'))).toBeLessThan(
+      Number(await rise.getAttribute('y1')),
+    );
+    return Number(x);
+  };
+  const before = await verticalEnd();
   await d.getByRole('button', { name: /^P1 ·/ }).click();
   await d.getByLabel('Celková délka (mm)').fill('1800');
   await d.getByText('Hotovo', { exact: true }).click();
-  await expect(lines).toHaveCount(5);
-  expect(Number(await lines.nth(2).getAttribute('x1'))).toBeLessThan(before);
+  expect(await verticalEnd()).toBeLessThan(before);
 });
