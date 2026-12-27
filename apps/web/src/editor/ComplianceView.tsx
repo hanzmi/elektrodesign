@@ -2,8 +2,7 @@ import { type NormComplianceStatus, complianceMatrix } from '@ed/electrical';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
-import { useFindings } from './FindingsPanel';
-import { useRoutingOptions } from './routing';
+import { useFindings, useRoutingOptions } from './routing';
 
 const ORDER: NormComplianceStatus[] = [
   'violated',

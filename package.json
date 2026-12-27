@@ -16,6 +16,8 @@
     "coverage": "vitest run --coverage",
     "build": "pnpm -r run build",
     "e2e": "pnpm --filter @ed/web run e2e",
+    "perf": "tsx tools/perf/compute.ts",
+    "perf:web": "node apps/web/perf/measure.mjs",
     "mcp:docs": "tsx tools/mcp-docs.ts",
     "prepare": "simple-git-hooks"
   },

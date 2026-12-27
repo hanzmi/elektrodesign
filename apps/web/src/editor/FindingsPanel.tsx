@@ -1,39 +1,17 @@
-import { cableIssues, remedy } from '../findingText';
+import { remedy } from '../findingText';
 import { resolveDevice } from '@ed/geometry';
 import type { Id } from '@ed/core';
-import { collectFindings } from '@ed/electrical';
 import type { Finding } from '@ed/rules';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { QuickChecks } from './QuickChecks';
-import { useRoutingOptions, useCableTable } from './routing';
-
-/** Nálezy kontrol projektu (M5c), přepočítané při každé změně modelu. */
-export function useFindings(): Finding[] {
-  const p = useProjectStore((s) => s.project);
-  const opts = useRoutingOptions();
-  const { rows } = useCableTable();
-  return useMemo(() => {
-    const all = collectFindings(p, { ...opts, cables: rows });
-    for (const c of rows) {
-      for (const { code, severity } of cableIssues(c))
-        all.push({
-          ruleId: 'CABLE',
-          code,
-          params: { label: c.id },
-          entity: { kind: 'device', id: c.deviceId },
-          severity,
-        });
-    }
-    return all;
-  }, [p, opts, rows]);
-}
+import { useFindingsState, useRoutingOptions } from './routing';
 
 /** Tlačítko „Kontroly (n)“ v hlavičce ribbonu. */
 export function FindingsToggle() {
   const { t } = useTranslation();
-  const findings = useFindings();
+  const { findings, pending, ready } = useFindingsState();
   const open = useProjectStore((s) => s.findingsOpen);
   const setOpen = useProjectStore((s) => s.setFindingsOpen);
   const errors = findings.filter((f) => f.severity === 'error').length;
@@ -42,10 +20,11 @@ export function FindingsToggle() {
     <button
       className={`findings-toggle ${errors ? 'has-errors' : problems ? 'has-warnings' : ''}`}
       aria-pressed={open}
+      aria-busy={pending}
       data-testid="findings-toggle"
       onClick={() => setOpen(!open)}
     >
-      {t('findings.title')} <span className="findings-count">{problems}</span>
+      {t('findings.title')} <span className="findings-count">{ready ? problems : '…'}</span>
     </button>
   );
 }
@@ -53,7 +32,7 @@ export function FindingsToggle() {
 /** Panel Kontroly: seznam nálezů, klik přepne pohled a vybere entitu. */
 export function FindingsPanel() {
   const { t } = useTranslation();
-  const findings = useFindings();
+  const { findings, pending } = useFindingsState();
   const store = useProjectStore();
   const { profile } = useRoutingOptions();
 
@@ -183,7 +162,12 @@ export function FindingsPanel() {
           </option>
         ))}
       </select>
-      {groups.size === 0 && <p className="hint">{t('findings.none')}</p>}
+      {pending && (
+        <p className="hint" role="status">
+          {t('findings.pending')}
+        </p>
+      )}
+      {groups.size === 0 && !pending && <p className="hint">{t('findings.none')}</p>}
       <ul>
         {[...groups].map(([key, list]) => {
           const first = list[0]!;
