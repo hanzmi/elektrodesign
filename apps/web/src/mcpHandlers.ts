@@ -1,6 +1,6 @@
 import { compareProjects } from '@ed/io';
 import { backupActions, listBackups, readBackup } from './backups';
-import { nextPanelDeviceLabel } from '@ed/electrical';
+import { cableSizing, nextPanelDeviceLabel } from '@ed/electrical';
 import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as net from './mcpNetwork';
@@ -351,6 +351,27 @@ const handlers: Handlers = {
         mismatched: totals.mismatched,
       },
       issues: bom.issues,
+    };
+  },
+  cable_sizing(p, itemOf, { deviceId, circuit, status, offset, limit }, opts) {
+    const routing = options(opts);
+    if (deviceId && !p.devices[deviceId as Id]) throw Error('Neznámý prvek ' + deviceId);
+    const report = cableSizing(p, {
+      itemOf,
+      profile: routing.profile,
+      cables: tableFor(p, routing).rows,
+    });
+    const rows = report.rows.filter(
+      (r) =>
+        (!deviceId || r.deviceId === deviceId) &&
+        (!circuit || r.circuit === circuit) &&
+        (!status || r.drop.status === status || r.load.status === status),
+    );
+    return {
+      voltageDropSource: report.source,
+      ampacitySource: report.settings.source,
+      settings: report.settings,
+      ...page(rows, { offset, limit }),
     };
   },
   network_bom: (p, _, _a, o) => net.network(p, options(o), { offset: 0, limit: 50 }, 'bom'),

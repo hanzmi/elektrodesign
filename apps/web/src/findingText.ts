@@ -29,6 +29,13 @@ export function remedy(code: string) {
       return 'Doplňte jmenovitý proud v rozvaděči po ověření dimenzování.';
     case 'reservesMissing':
       return 'V záložce Kabely nastavte rezervu v krabici a rozvaděči.';
+    case 'voltageDropOver':
+    case 'voltageDropOverPartial':
+      return 'Zvětšete průřez, zkraťte trasu nebo rozdělte obvod. Vstupy jsou v záložce Kabely, Dimenzování.';
+    case 'cableOverIz':
+      return 'Zvětšete průřez, změňte uložení nebo zvolte menší jistič. Vstupy jsou v záložce Kabely, Dimenzování.';
+    case 'sizingUnknown':
+      return 'V záložce Kabely, Dimenzování doplňte údaje uvedené u kabelů.';
     case 'noPhase':
       return 'Vyberte fázi vývodu v tabulce obvodů.';
     case 'socketNoRcd':

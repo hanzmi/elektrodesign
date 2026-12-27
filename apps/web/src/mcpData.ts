@@ -421,14 +421,17 @@ export function detail(
   };
   if (cableId) return { ...report(), matched: cables.rows.some((c) => c.id === cableId) };
   results.push(
-    ...collectFindings(p, opts).map((f) => ({
-      ...f,
-      ...(f.entity.kind === 'device'
-        ? { deviceId: f.entity.id }
-        : f.entity.kind === 'panelDevice'
-          ? { panelDeviceId: f.entity.id }
-          : {}),
-    })),
+    // přetížené obvody hlásí tabulka obvodů níže i s proudy
+    ...collectFindings(p, { ...opts, cables: cables.rows })
+      .filter((f) => f.code !== 'overloaded')
+      .map((f) => ({
+        ...f,
+        ...(f.entity.kind === 'device'
+          ? { deviceId: f.entity.id }
+          : f.entity.kind === 'panelDevice'
+            ? { panelDeviceId: f.entity.id }
+            : {}),
+      })),
   );
   for (const d of Object.values(p.devices)) {
     if (routingHeight(p, d, resolveDevice(p, d)?.heightMm ?? null, opts).heightUnknown)

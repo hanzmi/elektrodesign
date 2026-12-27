@@ -15,7 +15,7 @@ export function useFindings(): Finding[] {
   const opts = useRoutingOptions();
   const { rows } = useCableTable();
   return useMemo(() => {
-    const all = collectFindings(p, opts);
+    const all = collectFindings(p, { ...opts, cables: rows });
     for (const c of rows) {
       for (const { code, severity } of cableIssues(c))
         all.push({
