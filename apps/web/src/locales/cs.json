@@ -2594,5 +2594,51 @@
     "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Mezi místnostmi vede dveřmi nebo kolmo skrz stěnu, podle toho, co je kratší. K prvkům na fasádě vede drážka po vnitřním líci a prostup kolmo skrz stěnu. Prostup nesmí zasáhnout překlad. Prvky KNX propojí podle pořadí na linii. Pořadí upravíte v záložce KNX.",
     "takeDrawn": "Vést koridory i ručně nakreslené ({{count}})",
     "takeDrawnHint": "Jejich ruční tvar se zahodí. Vrátíš ho tlačítkem Zpět."
+  },
+  "mcp": {
+    "compare": {
+      "before": "Teď",
+      "after": "Po změně",
+      "errors": "Chyby",
+      "warnings": "Upozornění",
+      "cables": "Délka kabelů",
+      "unknown": "Kabely bez délky",
+      "material": "Materiál",
+      "work": "Práce",
+      "unpriced": "Řádky bez ceny"
+    },
+    "trades": {
+      "title": "Návrhy smí měnit",
+      "hint": "Číst lze vždy celý projekt. Návrh, který by zasáhl i do nevybrané profese, aplikace odmítne. Název stavby, vlastní ceny a další společné nastavení jdou měnit jen se všemi profesemi. Totéž platí pro ovládání editoru a obnovu záloh.",
+      "none": "Vyberte alespoň jednu profesi.",
+      "active": "Návrhy smí měnit: {{list}}",
+      "all": "všechny profese",
+      "shared": "(společné nastavení)",
+      "refused": "Odkaz smí měnit jen profese {{allowed}}. Návrh zasahuje i do: {{list}}",
+      "noPerform": "Odkaz smí měnit jen profese {{allowed}}. U této akce nejde ověřit, čeho se dotkne."
+    },
+    "history": {
+      "title": "Historie návrhů",
+      "about": "Posledních 200 návrhů této stavby. Ukládá se jen v tomto prohlížeči, v souboru .edc není.",
+      "empty": "Zatím nepřišel žádný návrh.",
+      "failed": "Historii návrhů se nepodařilo uložit.",
+      "loadFailed": "Historii návrhů se nepodařilo načíst.",
+      "private": "Popis se u soukromých změn a ovládání editoru neukládá.",
+      "more": "a další řádky ({{count}})",
+      "undo": "Vrácení návrhu",
+      "status": {
+        "pending": "Čeká na potvrzení",
+        "applied": "Provedeno",
+        "dispatched": "Předáno editoru",
+        "rejected": "Odmítnuto",
+        "withdrawn": "Staženo klientem",
+        "stale": "Zastaralé",
+        "failed": "Selhalo",
+        "undone": "Vráceno"
+      }
+    },
+    "document": {
+      "complete": "Dokumentace {{name}}"
+    }
   }
 }

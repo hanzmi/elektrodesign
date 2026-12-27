@@ -9,6 +9,7 @@ import { useCircuitLabels } from '../editor/circuit-labels';
 import { VectorItemSvg } from '../editor/VectorSvg';
 import { useProjectStore } from '../store';
 import {
+  allFloorDrawings,
   exportFloorDxf,
   exportFloorPdf,
   exportFloorSvg,
@@ -49,18 +50,7 @@ export function FloorDrawingDialog(props: { onClose: () => void }) {
   const exportAll = () => {
     setBusy(true);
     setError(null);
-    const drawings = project.floorOrder
-      .filter((id) => project.floors[id])
-      .map((id) =>
-        floorDrawingOf(
-          project,
-          id,
-          fittingOptions(project, id, { scale, format }),
-          byCode,
-          labels,
-          t,
-        ),
-      );
+    const drawings = allFloorDrawings(project, { scale, format }, byCode, labels, t);
     const name = t('floorDrawing.allFileName');
     exportFloorPdf(drawings, name, name)
       .catch((e: Error) => setError(e.message))

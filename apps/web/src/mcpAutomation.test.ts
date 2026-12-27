@@ -83,6 +83,7 @@ function start() {
   session = createMcpSession({
     routing: () => routing,
     catalog: () => DEFAULT_CATALOG_CZ,
+    trades: null,
     gui: null,
     onPending: (next) => (pending = next),
     onMessage: () => {},

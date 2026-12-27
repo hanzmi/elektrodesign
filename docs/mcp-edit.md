@@ -95,6 +95,95 @@ Změny jsou omezené na kombinace podporované příkazy editoru. Kopie nepřen�
 
 Stav zjišťujte přes proposal_status s proposalId. Při změně projektu se čekající dávka zneplatní. undo_proposal s proposalId připraví ke schválení vrácení poslední provedené dávky v relaci, dokud mezitím nedošlo k jiné změně. Při HTTP 429 počkejte podle Retry-After.
 
+### Výrobek i jeho instance
+
+Entita `product` s akcí `create` založí výrobek. `data` jsou stejná jako položka `preview_products`, nebo `baseCode`, `code` a `name` podle vzoru z katalogu. Její `tempId` použijte v `catalogCode` nebo `modelCode` dalších operací téže dávky. Příkaz (`command`) může mít `tempId`, když založí právě jednu položku.
+
+```json
+{
+  "operations": [
+    {
+      "action": "create",
+      "entity": "product",
+      "tempId": "$model",
+      "data": {
+        "catalog": "din",
+        "code": "DIN-TEST",
+        "kind": "breaker",
+        "name": "Ukázkový jistič",
+        "parameters": { "characteristic": "B", "ratedCurrentA": 16, "poles": 1, "modules": 1 }
+      }
+    },
+    {
+      "action": "update",
+      "entity": "command",
+      "tempId": "$fa",
+      "data": {
+        "type": "panelDevice.add",
+        "payload": {
+          "panelId": "<rozvaděč>",
+          "kind": "breaker",
+          "modelCode": "$model",
+          "label": "FA02"
+        }
+      }
+    }
+  ]
+}
+```
+
+Dávka se schvaluje i vrací jako celek, při chybě nevznikne ani výrobek.
+
+## Porovnání alternativ
+
+`compare_alternatives` porovná 1 až 4 alternativy s výkresem. Každá má `name`, `tool` a `args` stejné jako u samotného návrhu. Bez `tool` jde o `preview_edit`. Nic se nemění a nic nečeká na potvrzení.
+
+```json
+{
+  "alternatives": [
+    { "name": "Automatika", "tool": "preview_circuits", "args": {} },
+    { "name": "Ručně", "args": { "operations": [] } }
+  ]
+}
+```
+
+- `base` a každá alternativa mají `findings` (počty podle závažnosti), `cables` (`totalMm`, `unknown` jsou kabely bez délky) a `cost` v Kč (`unpriced` jsou řádky bez ceny). Neznámé hodnoty v součtech chybí, proto je porovnávejte společně s jejich počtem.
+- `change` je rozdíl proti výkresu.
+- `introduced` a `resolved` jsou nové a vyřešené nálezy s příčinou `cause` a opravou `fix`. Uvádí se prvních 20, `total` je celkový počet. `fix: null` znamená, že aplikace postup opravy nezná.
+- Neproveditelná alternativa má `ok: false` a `error`, ostatní se spočítají.
+
+Stejná čísla má i každý návrh výkresu v `comparison` a uživatel je vidí před potvrzením.
+
+## Oprávnění podle profesí
+
+Při vytvoření odkazu uživatel vybere, které profese smí návrhy měnit: stavba, elektro, osvětlení, KNX a slaboproud. Seznam vrací `project_summary` v `allowedTrades`, null znamená bez omezení. Čtení se neomezuje, protože profese se musí koordinovat.
+
+- Posuzuje se výsledek návrhu, ne použitý nástroj. Když se změna dotkne nepovolené profese, odmítne se celý návrh.
+- Připojení prvku k vývodu patří profesi prvku i vývodu. Připojení, kabely a vazby smazaného prvku se zvlášť neposuzují. Společný rámeček patří profesím všech členů, společná trasa silnoproudu i slaboproudu.
+- Název stavby, vlastní ceny, výchozí umístění a importní profily jsou společné. Mění je jen odkaz bez omezení.
+- U ovládání editoru a obnovy záloh nejde dopad předem určit, proto je omezený odkaz nenabízí ke schválení.
+- Deník a faktury mají dál samostatný souhlas.
+
+## Historie návrhů
+
+`list_proposals` vrací posledních 200 návrhů stavby od nejnovějšího: nástroj, čas, stav, profese, popis a dopad. Stejný seznam je v Domů → MCP → Historie návrhů. U deníku, faktur a ovládání editoru se popis neukládá (`private: true`).
+
+Historie je jen v prohlížeči, kde návrhy přišly. Do souboru .edc se nezapisuje. Návrhy, které zůstaly čekat po zavření karty, mají stav `stale`.
+
+## Export dokumentace
+
+`export_document` vrací stejné listy jako tlačítka exportu v aplikaci.
+
+| document               | Formáty       | Upřesnění                                                        |
+| ---------------------- | ------------- | ---------------------------------------------------------------- |
+| floor                  | pdf, svg, dxf | `floorId` (DXF ho vyžaduje), `scale` 50 nebo 100, `paper` A3, A2 |
+| panelSchema, panelDocs | pdf, svg      | `panelId`, bez něj všechny rozvaděče                             |
+| panelModel             | glb           | `panelId`                                                        |
+| walls                  | pdf, svg      | `roomId`, nebo `wallId` a `side`                                 |
+| complete               | pdf, svg      | podlaží a dokumentace rozvaděčů v jednom souboru                 |
+
+Odpověď má popis (`documentId`, `fileName`, `bytes`, `part`, `parts`) a soubor jako resource, textové formáty v `text`, ostatní v `blob` (base64). Když je `parts` větší než 1, vyžádejte další části přes `documentId` a `part`, dekódujte je a spojte v pořadí. Části patří ke stejné verzi výkresu. Aplikace drží poslední tři dokumenty.
+
 ## Společný katalog výrobků
 
 V online MCP použijte `list_products` s volitelnými parametry `catalog`, `search`, `offset` a `limit`. Skupiny jsou `electrical`, `led`, `din`, `series`, `cable`, `rack` a `block`. Záznam obsahuje původní parametry. Cena je katalogová v Kč za ks nebo m. Neznámá cena je null. Ruční rozpočtové ceny zůstávají oddělené.

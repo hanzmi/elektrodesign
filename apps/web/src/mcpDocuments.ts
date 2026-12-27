@@ -1,0 +1,238 @@
+import type { Id, Project } from '@ed/core';
+import {
+  type FloorDrawing,
+  type RoutingOptions,
+  circuitLabels,
+  circuitTable,
+  floorDrawingDxf,
+  floorDrawingFits,
+  panelWiring,
+} from '@ed/electrical';
+import { writeDxf } from '@ed/io';
+import type { VectorSheet } from '@ed/io/vector';
+import type { z } from 'zod';
+import { routedFor, tableFor } from './editor/routing';
+import { allPanelDocs } from './export/panel-docs';
+import { allPanelDrawings, loadFonts, safe } from './export/panel-drawing';
+import i18n from './i18n';
+import type { features } from './mcpFeatures';
+
+/** Dokumenty přes MCP. Listy skládají stejné funkce jako tlačítka exportu v aplikaci. */
+type Input = z.infer<(typeof features)['export_document']['schema']>;
+const { t } = i18n;
+const MIME = {
+  pdf: 'application/pdf',
+  svg: 'image/svg+xml',
+  dxf: 'application/dxf',
+  glb: 'model/gltf-binary',
+} as const;
+type Format = keyof typeof MIME;
+
+interface Stored {
+  documentId: string;
+  projectId: Id;
+  fileName: string;
+  format: Format;
+  bytes: Uint8Array;
+}
+/** Část dokumentu v jedné odpovědi. S kódováním base64 se vejde pod limit zprávy. */
+export const PART_BYTES = 690_000;
+/** Poslední dokumenty, aby další části patřily ke stejné verzi výkresu. */
+let recent: Stored[] = [];
+
+interface Content {
+  title: string;
+  sheets?: readonly VectorSheet[];
+  bytes?: Uint8Array;
+}
+
+const known = <T>(map: Record<Id, T>, id: string, what: string): T => {
+  if (!Object.hasOwn(map, id)) throw Error(what + ' ' + id);
+  return map[id as Id]!;
+};
+
+/** Který upřesňující parametr a formát k dokumentu patří. */
+const RULES: Record<
+  NonNullable<Input['document']>,
+  { formats: readonly Format[]; allows: readonly (keyof Input)[] }
+> = {
+  floor: { formats: ['pdf', 'svg', 'dxf'], allows: ['floorId', 'scale', 'paper'] },
+  panelSchema: { formats: ['pdf', 'svg'], allows: ['panelId'] },
+  panelDocs: { formats: ['pdf', 'svg'], allows: ['panelId'] },
+  panelModel: { formats: ['glb'], allows: ['panelId'] },
+  walls: { formats: ['pdf', 'svg'], allows: ['roomId', 'wallId', 'side'] },
+  complete: { formats: ['pdf', 'svg'], allows: ['scale', 'paper'] },
+};
+
+async function content(p: Project, input: Input, opts: RoutingOptions): Promise<Content> {
+  const { document, format, floorId, panelId, roomId, wallId, side } = input;
+  const byCode = { get: (code: string) => opts.itemOf(code) ?? undefined };
+  const preferred = { scale: input.scale ?? 50, format: input.paper ?? 'A3' } as const;
+  const floors = async (): Promise<FloorDrawing[]> => {
+    const { allFloorDrawings, fittingOptions, floorDrawingOf } =
+      await import('./export/floor-drawing');
+    const labels = circuitLabels(
+      p,
+      (id) => opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category ?? null,
+    );
+    if (!floorId) return allFloorDrawings(p, preferred, byCode, labels, t);
+    known(p.floors, floorId, 'Neznámé podlaží');
+    const id = floorId as Id;
+    // výslovně zadané měřítko nebo formát se nemění potichu
+    if ((input.scale || input.paper) && !floorDrawingFits(p, id, preferred))
+      throw Error('Podlaží se do zadaného měřítka a formátu nevejde.');
+    return [floorDrawingOf(p, id, fittingOptions(p, id, preferred), byCode, labels, t)];
+  };
+  const requirePanels = () => {
+    if (panelId) known(p.panels, panelId, 'Neznámý rozvaděč');
+    else if (!Object.keys(p.panels).length) throw Error(t('panelDrawing.noPanels'));
+  };
+  const panel = panelId as Id | undefined;
+  const suffix = panel && p.panels[panel] ? ' ' + p.panels[panel].label : '';
+
+  switch (document) {
+    case 'floor': {
+      const drawings = await floors();
+      const title = floorId
+        ? t('floorDrawing.fileName', { floor: p.floors[floorId as Id]!.name })
+        : t('floorDrawing.allFileName');
+      if (format === 'dxf') {
+        if (drawings.length !== 1) throw Error('DXF vyžaduje floorId.');
+        return { title, bytes: new TextEncoder().encode(writeDxf(floorDrawingDxf(drawings[0]!))) };
+      }
+      return { title, sheets: drawings.map((d) => d.sheet) };
+    }
+    case 'panelSchema': {
+      requirePanels();
+      return {
+        title: t('panelDrawing.allFileName') + suffix,
+        sheets: allPanelDrawings(p, opts, t, panel).flatMap((d) => d.sheets),
+      };
+    }
+    case 'panelDocs': {
+      requirePanels();
+      return { title: t('panelDocs.fileName') + suffix, sheets: allPanelDocs(p, opts, t, panel) };
+    }
+    case 'panelModel': {
+      if (!panel) throw Error('Model vyžaduje panelId.');
+      requirePanels();
+      const { panelGlb } = await import('./export/panel-glb');
+      const rows = circuitTable(p, panel, {
+        itemOf: opts.itemOf,
+        voltageV: opts.profile.defaults.voltageV,
+        cables: tableFor(p, opts).rows,
+      });
+      return {
+        title: t('panel3d.fileName', { label: p.panels[panel]!.label }),
+        bytes: await panelGlb(p, panel, panelWiring(p, panel, rows)),
+      };
+    }
+    case 'walls': {
+      if (!!roomId === !!wallId) throw Error('Zadej roomId, nebo wallId a side.');
+      const { roomSheets, wallSheets } = await import('./export/wall-pdf');
+      const ctx = { project: p, t, byCode, list: routedFor(p, opts).list };
+      if (roomId) {
+        if (side) throw Error('side patří k wallId.');
+        const result = roomSheets(ctx, known(p.rooms, roomId, 'Neznámá místnost'));
+        if (!result) throw Error(t('wallPdf.empty'));
+        return result;
+      }
+      if (!side) throw Error('K wallId zadej side.');
+      return wallSheets({ ...ctx, wall: known(p.walls, wallId!, 'Neznámá stěna'), side });
+    }
+    case 'complete': {
+      return {
+        title: t('mcp.document.complete', { name: p.name }),
+        sheets: [...(await floors()).map((d) => d.sheet), ...allPanelDocs(p, opts, t)],
+      };
+    }
+    default:
+      throw Error('Zadej document, nebo documentId a part.');
+  }
+}
+
+async function create(p: Project, input: Input, opts: RoutingOptions): Promise<Stored> {
+  const rule = input.document && RULES[input.document];
+  const format = input.format ?? rule?.formats[0] ?? 'pdf';
+  if (rule) {
+    if (!rule.formats.includes(format))
+      throw Error('Formát ' + format + ' tento dokument nemá. Možné: ' + rule.formats.join(', '));
+    const extra = (['floorId', 'panelId', 'roomId', 'wallId', 'side', 'scale', 'paper'] as const)
+      .filter((k) => input[k] !== undefined)
+      .find((k) => !rule.allows.includes(k));
+    if (extra) throw Error('Parametr ' + extra + ' k dokumentu ' + input.document + ' nepatří.');
+  }
+  const { title, sheets, bytes: ready } = await content(p, { ...input, format }, opts);
+  let bytes = ready;
+  if (!bytes) {
+    if (!sheets?.length) throw Error('Dokument nemá žádný list.');
+    const { sheetsToPdf, sheetsToSvg } = await import('@ed/io/vector');
+    if (format === 'svg') bytes = new TextEncoder().encode(sheetsToSvg(sheets, title));
+    else {
+      bytes = await sheetsToPdf(sheets, await loadFonts(), { title, date: new Date() });
+    }
+  }
+  const stored = {
+    documentId: crypto.randomUUID(),
+    projectId: p.id,
+    fileName: safe(title) + '.' + format,
+    format,
+    bytes,
+  };
+  recent = [stored, ...recent].slice(0, 3);
+  return stored;
+}
+
+function base64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binary);
+}
+
+/** Obsah odpovědi MCP: popis a soubor, větší po částech. */
+export async function exportDocument(
+  p: Project,
+  input: Input,
+  opts: RoutingOptions,
+  partBytes = PART_BYTES,
+) {
+  const { documentId, part = 1, ...rest } = input;
+  if (documentId && Object.values(rest).some((v) => v !== undefined))
+    throw Error('K documentId patří jen part.');
+  if (!documentId && part !== 1) throw Error('Další část vyžaduje documentId.');
+  const doc = documentId
+    ? recent.find((d) => d.documentId === documentId && d.projectId === p.id)
+    : await create(p, input, opts);
+  if (!doc) throw Error('Dokument už není k dispozici. Vytvoř ho znovu.');
+  const parts = Math.max(1, Math.ceil(doc.bytes.length / partBytes));
+  if (part > parts) throw Error('Dokument má jen ' + parts + ' části.');
+  const mimeType = MIME[doc.format];
+  const uri = 'elektrodesign://document/' + doc.documentId + '/' + encodeURIComponent(doc.fileName);
+  const chunk = doc.bytes.subarray((part - 1) * partBytes, part * partBytes);
+  // text se uvozovkami v JSON prodlouží, větší proto jde také jako base64
+  const plain =
+    (doc.format === 'svg' || doc.format === 'dxf') && parts === 1 && doc.bytes.length < 500_000;
+  return [
+    {
+      type: 'text',
+      text: JSON.stringify({
+        documentId: doc.documentId,
+        fileName: doc.fileName,
+        mimeType,
+        bytes: doc.bytes.length,
+        part,
+        parts,
+      }),
+    },
+    {
+      type: 'resource',
+      resource: {
+        uri: parts > 1 ? uri + '?part=' + part : uri,
+        // část souboru sama o sobě není platný dokument
+        mimeType: parts > 1 ? 'application/octet-stream' : mimeType,
+        ...(plain ? { text: new TextDecoder().decode(doc.bytes) } : { blob: base64(chunk) }),
+      },
+    },
+  ];
+}

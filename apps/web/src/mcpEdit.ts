@@ -7,6 +7,7 @@ import * as C from '@ed/core';
 import * as G from '@ed/geometry';
 import * as E from '@ed/electrical';
 import * as S from '@ed/io';
+import { findingKey } from './mcpCompare';
 import type { Proposal } from './mcpData';
 import { detail } from './mcpData';
 import type { Id, Project, Command } from '@ed/core';
@@ -837,22 +838,7 @@ export function impact(before: Project, after: Project, opts: E.RoutingOptions, 
     };
     const cables = E.cableTable(p, opts).rows;
     return {
-      findings: new Map(
-        report.findings.map((f) => [
-          JSON.stringify([
-            f['code'],
-            f['severity'],
-            f['entity'],
-            f['deviceId'],
-            f['panelDeviceId'],
-            f['kind'],
-            f['port'],
-            f['ruleId'],
-            f['params'],
-          ]),
-          f,
-        ]),
-      ),
+      findings: new Map(report.findings.map((f) => [findingKey(f), f])),
       cables: new Map(cables.map((c) => [[c.deviceId, c.kind, c.port].join('/'), c])),
     };
   };
@@ -1037,11 +1023,27 @@ export function replay(ids: readonly Id[], automation = false): C.CommandContext
   };
 }
 
+/** Stav projektu po provedení návrhu. Připravený návrh dá stejná ID jako po schválení. */
+export function outcome(
+  next: Proposal,
+  ctx: C.CommandContext = next.generated
+    ? replay(next.generated, next.automation)
+    : { actor: next.automation ? 'automation' : 'user', ids: C.createUlidGenerator() },
+): Project {
+  let state = next.project;
+  for (const cmd of next.commands) {
+    const after = C.execute(state, cmd, ctx).state;
+    checkLocks(state, after);
+    state = after;
+  }
+  return state;
+}
+
 export function prepareProposal(next: Proposal, opts: E.RoutingOptions): Proposal {
   if (next.impact || next.perform) return next;
   const generated: Id[] = [],
     ids = C.createUlidGenerator();
-  const ctx: C.CommandContext = {
+  const state = outcome(next, {
     actor: next.automation ? 'automation' : 'user',
     ids: {
       next() {
@@ -1050,13 +1052,7 @@ export function prepareProposal(next: Proposal, opts: E.RoutingOptions): Proposa
         return id;
       },
     },
-  };
-  let state = next.project;
-  for (const cmd of next.commands) {
-    const after = C.execute(state, cmd, ctx).state;
-    checkLocks(state, after);
-    state = after;
-  }
+  });
   if (next.automation) S.parseProject(state);
   return { ...next, generated, impact: impact(next.project, state, opts) };
 }

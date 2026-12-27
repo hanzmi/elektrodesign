@@ -228,6 +228,8 @@ export async function documentation(map = scenarios): Promise<string> {
   const tool = (t: { name: string; description?: string | undefined; inputSchema: object }) =>
     [t.description, params(t.inputSchema as Json)].filter(Boolean).join('\n\n');
 
+  const gaps = reasons(listed((w) => ('gap' in w ? w.gap : undefined))) || 'Nic.';
+
   return `# Nástroje MCP a pokrytí aplikace
 
 Soubor generuje \`pnpm mcp:docs\` z definic nástrojů a z mapy \`tools/mcp/scenarios.ts\`. Neupravujte ho ručně. Postupy a příklady popisuje [mcp-edit.md](mcp-edit.md).
@@ -242,7 +244,7 @@ Příkazy se navrhují přes \`preview_edit\` s entitou \`command\`. Jejich sezn
 
 Data jsou dostupná, chybí jen uvedený krok nebo soubor.
 
-${reasons(listed((w) => ('gap' in w ? w.gap : undefined)))}
+${gaps}
 
 ## Záměrné výjimky
 

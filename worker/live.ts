@@ -103,22 +103,18 @@ export class LiveProject {
     const result = await new Promise<unknown>((resolve) => {
       const timer = setTimeout(
         () => done(null),
-        [
-          'gui_screenshot',
-          'render_plan',
-          'preview_edit',
-          'preview_cabling',
-          'preview_circuits',
-          'preview_route_network',
-          'preview_strip_swap',
-          'list_network',
-          'network_bom',
-          'bill_of_materials',
-          'validate_network',
-          'preview_port_link',
-          'preview_room_templates',
-          'undo_proposal',
-        ].includes(params?.name ?? '')
+        // návrhy počítají i nálezy, délky a náklady výsledku
+        !reading ||
+          [
+            'gui_screenshot',
+            'render_plan',
+            'list_network',
+            'network_bom',
+            'bill_of_materials',
+            'validate_network',
+            'compare_alternatives',
+            'export_document',
+          ].includes(params?.name ?? '')
           ? 30000
           : 10000,
       );

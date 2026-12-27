@@ -2,12 +2,16 @@ import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import { type Id, renameProject } from '@ed/core';
-import { projectCatalogItems } from '@ed/electrical';
+import { type BomTrade, projectCatalogItems } from '@ed/electrical';
 import { setDeviceFlags } from '@ed/geometry';
 import { loadEdc, saveEdc } from '@ed/io';
 import { loadBuiltinProfile } from '@ed/rules';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Proposal } from './mcpData';
+import { openDb } from './db';
+import { PART_BYTES, exportDocument } from './mcpDocuments';
+import { COMPARABLE, features } from './mcpFeatures';
+import { listProposals } from './mcpHistory';
 import { type McpSession, createMcpSession } from './mcpSession';
 import { useProjectStore } from './store';
 
@@ -27,28 +31,52 @@ const routing = () => {
 
 let session: McpSession;
 let pending: Proposal | null;
-function open() {
+let messages: string[];
+const clicked = vi.fn<() => void>();
+function open(trades: BomTrade[] | null = null, gui = false) {
   pending = null;
+  messages = [];
   session = createMcpSession({
     routing,
     catalog: () => DEFAULT_CATALOG_CZ,
-    gui: null,
+    trades,
+    gui: gui
+      ? {
+          state: () => ({}),
+          preview: () => ({
+            proposalId: crypto.randomUUID(),
+            project: project(),
+            commands: [],
+            lines: ['Faktura 123'],
+            perform: clicked,
+          }),
+          screenshot: async () => ({ data: '' }),
+        }
+      : null,
     onPending: (next) => (pending = next),
-    onMessage: () => {},
+    onMessage: (text) => messages.push(text),
     openDialog: () => {},
     closeDialog: () => {},
     onProjectClosed: () => {},
   });
 }
-async function call(name: string, args: object = {}) {
-  const raw = await session.handle(JSON.stringify({ key: 'k', name, args, guiScope: false }));
+async function content(name: string, args: object = {}, guiScope = false) {
+  const raw = await session.handle(JSON.stringify({ key: 'k', name, args, guiScope }));
   const { result } = JSON.parse(raw!) as {
-    result: { isError?: boolean; content: { text: string }[] };
+    result: {
+      isError?: boolean;
+      content: {
+        text: string;
+        resource?: { uri: string; mimeType: string; text?: string; blob?: string };
+      }[];
+    };
   };
   const text = result.content[0]!.text;
   if (result.isError) throw Error(text);
-  return JSON.parse(text);
+  return { message: raw!, data: JSON.parse(text), resource: result.content[1]?.resource };
 }
+const call = async (name: string, args: object = {}, guiScope = false) =>
+  (await content(name, args, guiScope)).data;
 const edit = (operations: object[]) =>
   call('preview_edit', { operations }) as Promise<{
     proposalId: string;
@@ -67,7 +95,10 @@ const command = (type: string, payload: object, tempId?: string) => ({
   ...(tempId ? { tempId } : {}),
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+  clicked.mockReset();
+  await listProposals(''); // doběhnou zápisy předchozího testu
+  await openDb().proposals.clear();
   store().replace(reference);
   open();
 });
@@ -75,6 +106,7 @@ afterEach(() => session.dispose());
 
 const wall = Object.values(reference.walls)[0]!;
 const panelId = Object.keys(reference.panels)[0]!;
+const breakerId = Object.values(reference.panelDevices).find((d) => d.kind === 'breaker')!.id;
 const placed = (catalogCode: string, tempId: string, x: number) =>
   create('device', tempId, {
     catalogCode,
@@ -215,5 +247,307 @@ describe('výrobek i jeho instance v jedné dávce', () => {
     store().dispatch(renameProject({ name: 'Ručně' }));
     session.approve(old);
     expect(project().catalogItems).toEqual(reference.catalogItems);
+  });
+});
+
+/** Další relace v témže projektu, např. po obnovení stránky nebo s jiným oprávněním. */
+function reopen(trades: BomTrade[] | null = null, gui = false) {
+  session.dispose();
+  open(trades, gui);
+}
+const switchDevice = 'GEN-SP-1';
+
+describe('porovnání alternativ', () => {
+  const socket = (price: number, code: string) => [
+    create('product', '$p', {
+      code,
+      category: 'socket',
+      name: code,
+      mounting: 'wall',
+      priceCzk: price,
+      ports: [{ type: 'power', cores: 3, cableTypes: [] }],
+    }),
+    placed('$p', '$z', 700),
+  ];
+
+  it('vrátí nálezy s příčinou a opravou, délky a náklady a nic nezmění', async () => {
+    const connected = [
+      ...socket(300, 'DRAHA'),
+      create('panelDevice', '$fa', { panelId, kind: 'breaker', label: 'FA91' }),
+      create('connection', '$c', {
+        deviceId: '$z',
+        to: { kind: 'panelDevice', panelDeviceId: '$fa', channel: 1 },
+      }),
+      command('cable.setFree', { deviceId: '$z', kind: 'power', port: 0, free: true }),
+    ];
+    const result = await call('compare_alternatives', {
+      alternatives: [
+        { name: 'Levná bez obvodu', args: { operations: socket(100, 'LEVNA') } },
+        { name: 'Drahá s obvodem', args: { operations: connected } },
+        { name: 'Nemožná', args: { operations: [placed('NENI', '$x', 0)] } },
+        { name: 'Automatika', tool: 'preview_circuits' },
+      ],
+    });
+    const [cheap, full, broken, auto] = result.alternatives;
+    expect(cheap).toMatchObject({ ok: true, change: { materialCzk: 100, cablesMm: 0 } });
+    const cause = cheap.introduced.items.find((f: { code: string }) => f.code === 'missingCircuit');
+    expect(cause.cause).toContain('Chybí obvod');
+    expect(cause).toHaveProperty('fix');
+    expect(cause.deviceId).toBeTruthy();
+
+    expect(full.change.materialCzk).toBeGreaterThanOrEqual(300);
+    expect(full.change.cablesMm).toBeGreaterThan(0);
+    expect(full.introduced.items.map((f: { code: string }) => f.code)).not.toContain(
+      'missingCircuit',
+    );
+    const breaker = full.introduced.items.find((f: { code: string }) => f.code === 'noRating');
+    expect(breaker.fix).toContain('Doplňte jmenovitý proud');
+    expect(broken).toMatchObject({ ok: false, error: expect.stringContaining('NENI') });
+    expect(auto).toHaveProperty('ok');
+    expect(full.cables.totalMm - result.base.cables.totalMm).toBe(full.change.cablesMm);
+
+    expect(pending).toBeNull();
+    expect(project()).toBe(reference);
+    expect((await call('list_proposals')).total).toBe(0);
+
+    // schvalovaný návrh ukáže stejná čísla jako porovnání
+    const next = await call('preview_edit', { operations: connected });
+    expect(next.comparison).toEqual({
+      before: result.base,
+      after: { findings: full.findings, cables: full.cables, cost: full.cost },
+    });
+    expect(pending!.comparison).toEqual(next.comparison);
+  });
+
+  it('zná každý návrh kromě záloh, soukromé změny a duplicitní názvy odmítne', async () => {
+    const offered = Object.entries(features).flatMap(([name, f]) =>
+      f.mode === 'proposal' && !name.endsWith('_backup') ? [name] : [],
+    );
+    expect(COMPARABLE).toEqual(expect.arrayContaining(offered));
+    const operations = [command('project.deleteInvoice', { id: panelId })];
+    const { alternatives } = await call('compare_alternatives', {
+      alternatives: [{ name: 'A', args: { operations } }],
+    });
+    expect(alternatives[0]).toMatchObject({ ok: false, error: expect.stringContaining('souhlas') });
+    await expect(
+      call('compare_alternatives', { alternatives: [{ name: 'A' }, { name: 'A' }] }),
+    ).rejects.toThrow('různé názvy');
+  });
+});
+
+describe('oprávnění podle profesí', () => {
+  it('povolenou profesi pustí, cizí i společné nastavení odmítne bez návrhu', async () => {
+    reopen(['lighting']);
+    expect((await call('project_summary')).allowedTrades).toEqual(['lighting']);
+    for (const ops of [
+      [placed(switchDevice, '$a', 700)],
+      [placed('GEN-SV-STROP', '$l', 700), placed('GEN-DZ-2', '$d', 900)],
+      [create('floor', '$f', { name: 'Patro' })],
+      [command('project.rename', { name: 'X' })],
+      [
+        placed('GEN-SV-STROP', '$l', 700),
+        create('connection', '$c', {
+          deviceId: '$l',
+          to: { kind: 'panelDevice', panelDeviceId: breakerId, channel: 1 },
+        }),
+      ],
+    ])
+      await expect(edit(ops)).rejects.toThrow('smí měnit jen profese Osvětlení');
+    expect(pending).toBeNull();
+    expect((await call('list_proposals')).total).toBe(0);
+
+    const next = await call('preview_edit', { operations: [placed('GEN-SV-STROP', '$l', 700)] });
+    expect(next.trades).toEqual(['lighting']);
+    session.approve(pending!);
+    expect(Object.keys(project().devices)).toHaveLength(Object.keys(reference.devices).length + 1);
+    await call('undo_proposal', { proposalId: next.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(reference);
+  });
+
+  it('platí i pro automatické návrhy, šablony, ovládání obrazovky a obnovu záloh', async () => {
+    reopen(['construction'], true);
+    await expect(call('preview_circuits')).rejects.toThrow(/jen profese Stavba|Není co|Žádn/);
+    await expect(call('preview_gui', { ref: 'x', action: 'click' }, true)).rejects.toThrow(
+      'nejde ověřit',
+    );
+    expect(pending).toBeNull();
+    expect(clicked).not.toHaveBeenCalled();
+    // záloha výkres nemění
+    expect((await call('preview_create_backup')).status).toBe('pending');
+  });
+});
+
+describe('historie návrhů', () => {
+  const light = (x: number) => [placed('GEN-SV-STROP', '$l', x)];
+  const history = async () => (await call('list_proposals')).items as Record<string, unknown>[];
+
+  it('drží nástroj, profese, dopad i výsledek a přežije novou relaci', async () => {
+    const first = await edit(light(1));
+    session.approve(pending!);
+    const undo = await call('undo_proposal', { proposalId: first.proposalId });
+    session.approve(pending!);
+    const second = await edit(light(2));
+    session.reject(pending!);
+    const third = await edit(light(3));
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    const fourth = await edit(light(4));
+    reopen();
+
+    const rows = await history();
+    expect(rows.map((r) => [r['proposalId'], r['status']]).reverse()).toEqual([
+      [first.proposalId, 'undone'],
+      [undo.proposalId, 'applied'],
+      [second.proposalId, 'rejected'],
+      [third.proposalId, 'stale'],
+      [fourth.proposalId, 'stale'],
+    ]);
+    expect(rows.at(-1)).toMatchObject({
+      tool: 'preview_edit',
+      trades: ['lighting'],
+      private: false,
+      comparison: { before: expect.anything(), after: expect.anything() },
+    });
+    expect(JSON.stringify(rows.at(-1)!['lines'])).toContain('GEN-SV-STROP');
+    expect(rows.find((r) => r['proposalId'] === undo.proposalId)).toMatchObject({
+      undoOf: first.proposalId,
+    });
+    expect((await call('list_proposals', { offset: 1, limit: 2 })).items).toHaveLength(2);
+    expect(messages).toEqual([]);
+  });
+
+  it('nezveřejní deník ani akce editoru a jiný projekt nevidí nic', async () => {
+    reopen(null, true);
+    session.allowRecords(true);
+    const operations = [
+      command('project.saveDiaryEntry', {
+        date: '2026-04-04',
+        work: 'Tajná práce',
+        crew: '',
+        weather: '',
+        photos: [],
+        invoiceIds: [],
+      }),
+    ];
+    await call('preview_edit', { operations }, true);
+    session.approve(pending!);
+    await call('preview_gui', { ref: 'x', action: 'click' }, true);
+    session.reject(pending!);
+    const rows = await history();
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r['private'] === true)).toBe(true);
+    expect(JSON.stringify(rows)).not.toMatch(/Tajná|Faktura/);
+
+    store().replace({ ...reference, id: Object.keys(reference.devices)[0] as Id });
+    reopen();
+    expect(await history()).toEqual([]);
+  });
+
+  it('nedostupné úložiště návrh nezastaví, jen to oznámí', async () => {
+    const put = vi.spyOn(openDb().proposals, 'put').mockRejectedValue(new Error('plno'));
+    await edit(light(1));
+    await vi.waitFor(() => expect(messages).toContain('Historii návrhů se nepodařilo uložit.'));
+    session.approve(pending!);
+    expect(project()).not.toBe(reference);
+    put.mockRestore();
+  });
+});
+
+describe('export dokumentace', () => {
+  beforeEach(() => {
+    // písmo si aplikace stahuje ze svého webu, v testu ho čteme z balíčku
+    vi.stubGlobal('fetch', async (url: string) => {
+      const file = /NotoSans_\w+\.ttf/.exec(url)![0];
+      const dir = file.includes('Bold') ? '700Bold' : '400Regular';
+      return new Response(
+        readFileSync(
+          new URL(
+            '../node_modules/@expo-google-fonts/noto-sans/' + dir + '/' + file,
+            import.meta.url,
+          ),
+        ),
+      );
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const floorId = reference.floorOrder[0]!;
+
+  it('SVG a DXF vrátí jako text se stejnými listy jako aplikace', async () => {
+    const { data, resource } = await content('export_document', {
+      document: 'floor',
+      format: 'svg',
+      floorId,
+    });
+    expect(data).toMatchObject({ mimeType: 'image/svg+xml', parts: 1 });
+    expect(resource!.mimeType).toBe('image/svg+xml');
+    expect(resource!.text).toContain('<svg');
+    expect(resource!.text).toContain(reference.floors[floorId]!.name);
+    const dxf = await content('export_document', { document: 'floor', format: 'dxf', floorId });
+    expect(dxf.resource!.text).toMatch(/SECTION[^]*EOF/);
+    const docs = await content('export_document', {
+      document: 'panelDocs',
+      format: 'svg',
+      panelId,
+    });
+    expect(docs.resource!.text).toContain(reference.panels[panelId as Id]!.label);
+    const walls = await content('export_document', {
+      document: 'walls',
+      format: 'svg',
+      wallId: wall.id,
+      side: 'left',
+    });
+    expect(walls.resource!.text).toContain('<svg');
+    expect(project()).toBe(reference);
+    expect(pending).toBeNull();
+  });
+
+  it('společné PDF má podlaží i rozvaděče a vejde se do odpovědi', async () => {
+    const { data, message, resource } = await content('export_document', { document: 'complete' });
+    expect(data.fileName).toMatch(/^Dokumentace .*\.pdf$/);
+    expect(message.length).toBeLessThan(990_000);
+    const file = Buffer.from(resource!.blob!, 'base64');
+    expect(file).toHaveLength(data.bytes);
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const pdf = await getDocument({ data: new Uint8Array(file) }).promise;
+    const panels = await content('export_document', { document: 'panelDocs', format: 'svg' });
+    const sheets = panels.resource!.text!.split('<g transform="translate(').length - 1;
+    expect(pdf.numPages).toBe(reference.floorOrder.length + sheets);
+  });
+
+  it('velký soubor rozdělí na části, které dají celek i po změně výkresu', async () => {
+    // plná část v base64 se s popisem vejde pod limit zprávy
+    expect(Math.ceil(PART_BYTES / 3) * 4).toBeLessThan(970_000);
+    type Part = [{ text: string }, { resource: { blob: string; mimeType: string } }];
+    const read = async (args: object, p = project()) =>
+      (await exportDocument(p, args, routing(), 5_000)) as unknown as Part;
+    const first = await read({ document: 'complete', format: 'svg' });
+    const { documentId, parts, bytes } = JSON.parse(first[0].text);
+    expect(parts).toBeGreaterThan(1);
+    expect(first[1].resource.mimeType).toBe('application/octet-stream');
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    const chunks = [first];
+    for (let part = 2; part <= parts; part++) chunks.push(await read({ documentId, part }));
+    const file = Buffer.concat(chunks.map((c) => Buffer.from(c[1].resource.blob, 'base64')));
+    expect(file).toHaveLength(bytes);
+    expect(file.toString('utf8')).toMatch(/<\/svg>\s*$/);
+    await expect(read({ documentId, part: parts + 1 })).rejects.toThrow('části');
+    const other = { ...project(), id: panelId as Id };
+    await expect(read({ documentId, part: 1 }, other)).rejects.toThrow('není k dispozici');
+  });
+
+  it('odmítne nesmyslné kombinace a cizí dokument', async () => {
+    const refused: [object, string][] = [
+      [{}, 'Zadej document'],
+      [{ document: 'floor', format: 'glb' }, 'Formát glb'],
+      [{ document: 'floor', format: 'dxf', floorId: 'x' }, 'Neznámé podlaží'],
+      [{ document: 'floor', panelId }, 'nepatří'],
+      [{ document: 'panelSchema', panelId: 'x' }, 'Neznámý rozvaděč'],
+      [{ document: 'walls' }, 'roomId, nebo wallId'],
+      [{ document: 'walls', wallId: wall.id }, 'side'],
+      [{ documentId: 'x' }, 'není k dispozici'],
+      [{ documentId: 'x', document: 'floor' }, 'patří jen part'],
+    ];
+    for (const [args, message] of refused)
+      await expect(call('export_document', args), JSON.stringify(args)).rejects.toThrow(message);
   });
 });

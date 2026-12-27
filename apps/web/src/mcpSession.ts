@@ -2,18 +2,31 @@ import { z } from 'zod';
 import type { Catalog } from '@ed/catalog';
 import type { Id, Project } from '@ed/core';
 import {
+  type BomTrade,
   type RoutingOptions,
   busLineChain,
+  changedTrades,
   groupAddressCsv,
   groupAddressXml,
 } from '@ed/electrical';
+import i18n from './i18n';
 import cs from './locales/cs.json';
 import { type Proposal, detail, proposal, wiringProposal } from './mcpData';
-import { type Applied, editProposal, prepareProposal, replay, undoProposal } from './mcpEdit';
+import { comparator } from './mcpCompare';
+import {
+  type Applied,
+  editProposal,
+  outcome,
+  prepareProposal,
+  replay,
+  undoProposal,
+} from './mcpEdit';
 import { type Feature, features, isFeature } from './mcpFeatures';
 import { readSection, runFeature } from './mcpHandlers';
+import { closeOpenProposals, recordProposal, recordStatus } from './mcpHistory';
 import { type KnxDetail, listRoomTemplates, page, previewRoomTemplates } from './mcpKnx';
 import { listCatalog, listGeometry, renderPlan } from './mcpRead';
+import { scopedOptions } from './mcpProducts';
 import { routingProposal } from './mcpRouting';
 import { type baseTools, editorTools } from './mcpTools';
 import { useProjectStore } from './store';
@@ -22,6 +35,8 @@ import { useProjectStore } from './store';
 export interface McpHost {
   routing(): RoutingOptions;
   catalog(): Catalog;
+  /** Profese, které smí návrhy měnit; null = bez omezení. Volí uživatel při vytvoření odkazu. */
+  trades: readonly BomTrade[] | null;
   /** Ovládání editoru; null, když ho uživatel pro odkaz nepovolil. */
   gui: {
     state(args: unknown): unknown;
@@ -86,15 +101,77 @@ export function createMcpSession(host: McpHost) {
   let records = false;
   let disposed = false;
 
+  const history = (task: Promise<void>) =>
+    void task.catch(() => host.onMessage(i18n.t('mcp.history.failed')));
+  history(closeOpenProposals(projectId));
+  const setStatus = (proposalId: string, status: string) => {
+    statuses.set(proposalId, status);
+    history(recordStatus(proposalId, status));
+  };
   const setQueue = (next: Proposal | null) => {
     queue = next;
     host.onPending(next);
   };
-  const enqueue = (next: Proposal) => {
-    setQueue(next);
+  const tradeNames = (list: readonly BomTrade[]) =>
+    list.map((t) => i18n.t(`budget.trade.${t}`)).join(', ');
+  /** Změny mimo povolené profese odmítne celé, i když jsou jen vedlejším účinkem. */
+  function requireTrades(changes: ReturnType<typeof changedTrades>) {
+    const allowed = host.trades;
+    if (!allowed) return;
+    const refused = changes.filter(
+      (c) => !c.trades.length || c.trades.some((t) => !allowed.includes(t)),
+    );
+    if (!refused.length) return;
+    const listed = refused
+      .slice(0, 5)
+      .map((c) => [c.entity, c.id, tradeNames(c.trades) || i18n.t('mcp.trades.shared')].join(' '));
+    throw Error(
+      i18n.t('mcp.trades.refused', {
+        allowed: tradeNames(allowed),
+        list: listed.join('; ') + (refused.length > 5 ? ' …' : ''),
+      }),
+    );
+  }
+  /** Ověří oprávnění, doplní dopad a předá návrh uživateli. */
+  function enqueue(tool: string, next: Proposal): Proposal {
+    const opts = host.routing();
+    const { project: before, proposalId, undoOf, perform, lines } = next;
+    let ready = next;
+    let hidden = Object.hasOwn(editorTools, tool);
+    if (perform) {
+      if (host.trades && tool !== 'preview_create_backup')
+        throw Error(i18n.t('mcp.trades.noPerform', { allowed: tradeNames(host.trades) }));
+    } else {
+      const after = undoOf && last ? last.before : outcome(next);
+      const scoped = scopedOptions(opts, before, after);
+      const changes = changedTrades(before, after, scoped.itemOf);
+      requireTrades(changes);
+      const compared = comparator(before, opts, host.catalog().items);
+      const { findings, cables, cost } = compared.result(after);
+      ready = {
+        ...next,
+        trades: [...new Set(changes.flatMap((c) => c.trades))],
+        comparison: { before: compared.base, after: { findings, cables, cost } },
+      };
+      hidden = before.diary !== after.diary || before.invoices !== after.invoices;
+    }
+    setQueue(ready);
     host.openDialog();
-    statuses.set(next.proposalId, 'pending');
-  };
+    statuses.set(proposalId, 'pending');
+    history(
+      recordProposal({
+        proposalId,
+        projectId,
+        tool,
+        lines,
+        trades: ready.trades ?? [],
+        private: hidden,
+        ...(undoOf ? { undoOf } : {}),
+        ...(ready.comparison ? { comparison: ready.comparison } : {}),
+      }),
+    );
+    return ready;
+  }
   const requireFree = () => {
     if (queue)
       throw Error(
@@ -146,7 +223,7 @@ export function createMcpSession(host: McpHost) {
     >,
     Handler<unknown>
   > = {
-    project_summary: ({ p }) => projectSummary(p),
+    project_summary: ({ p }) => ({ ...projectSummary(p), allowedTrades: host.trades }),
     list_geometry: ({ p, args }) => listGeometry(p, args),
     list_catalog: ({ args }) => listCatalog(host.catalog(), args),
     list_devices: table('list_devices'),
@@ -217,15 +294,15 @@ export function createMcpSession(host: McpHost) {
       requireFree();
       const next = previewRoomTemplates(p, args, host.routing());
       if (next.proposal) {
-        details = { proposalId: next.proposal.proposalId, list: next.details };
-        enqueue(next.proposal);
+        enqueue('preview_room_templates', next.proposal);
       }
+      if (next.proposal) details = { proposalId: next.proposal.proposalId, list: next.details };
       return next.data;
     },
     withdraw_proposal: ({ args }) => {
       const proposalId = known(statusInput(args).proposalId);
       if (queue?.proposalId !== proposalId) throw Error('Stáhnout lze jen čekající návrh.');
-      statuses.set(proposalId, 'withdrawn');
+      setStatus(proposalId, 'withdrawn');
       setQueue(null);
       host.onMessage('Návrh stažen klientem MCP.');
       return status(proposalId);
@@ -239,13 +316,13 @@ export function createMcpSession(host: McpHost) {
       Proposal | Promise<Proposal> | { operations: object[] };
     return 'operations' in next ? editProposal(p, next, opts) : next;
   };
-  const submit = (next: Proposal) => {
+  const submit = (tool: string, next: Proposal) => {
     const ready = prepareProposal(next, host.routing());
     const { proposalId, impact, lines } = ready;
     if (JSON.stringify(JSON.stringify({ impact, changes: lines })).length > 970000)
       throw Error('Náhled je příliš velký. Rozděl změny na menší dávky.');
-    enqueue(ready);
-    return { proposalId, status: 'pending', changes: lines, impact };
+    const { trades, comparison } = enqueue(tool, ready);
+    return { proposalId, status: 'pending', changes: lines, trades, comparison, impact };
   };
 
   /** Vrátí obsah odpovědi, nebo null, když se relace mezitím ukončila. */
@@ -268,7 +345,7 @@ export function createMcpSession(host: McpHost) {
     else if (has(controls, name)) data = controls[name](input);
     else if (has(proposals, name)) {
       requireFree();
-      data = submit(proposals[name](input));
+      data = submit(name, proposals[name](input));
     } else if (isFeature(name)) {
       requireFree();
       const next = featureProposal(name, input);
@@ -279,9 +356,11 @@ export function createMcpSession(host: McpHost) {
         requireFree();
         if (useProjectStore.getState().project !== input.p)
           throw Error('Výkres se změnil. Vyžádej si nový návrh.');
-        data = submit(loaded);
-      } else data = submit(next);
+        data = submit(name, loaded);
+      } else data = submit(name, next);
     } else throw Error('Neznámý nástroj ' + name);
+    // dokument je hotový obsah odpovědi, ne data
+    if (name === 'export_document') return data as object[];
     return [{ type: 'text', text: JSON.stringify(data) }];
   }
 
@@ -309,17 +388,17 @@ export function createMcpSession(host: McpHost) {
   function perform(pending: Proposal & { perform: NonNullable<Proposal['perform']> }) {
     const { proposalId } = pending;
     const failed = (err: unknown) => {
-      statuses.set(proposalId, 'failed');
+      setStatus(proposalId, 'failed');
       host.onMessage(err instanceof Error ? err.message : 'Akci nelze provést.');
       host.openDialog();
     };
     host.closeDialog();
     try {
       const running = pending.perform();
-      statuses.set(proposalId, 'dispatched');
+      setStatus(proposalId, 'dispatched');
       host.onMessage(running ? 'Provádím…' : 'Akce předána editoru.');
       void running?.then(() => {
-        statuses.set(proposalId, 'applied');
+        setStatus(proposalId, 'applied');
         host.onMessage('Návrh proveden.');
       }, failed);
     } catch (err) {
@@ -336,14 +415,14 @@ export function createMcpSession(host: McpHost) {
     if (pending.perform) return perform({ ...pending, perform: pending.perform });
     if (pending.undoOf) {
       if (last?.after !== s.project || last.proposalId !== pending.undoOf || !s.history.canUndo) {
-        statuses.set(proposalId, 'stale');
+        setStatus(proposalId, 'stale');
         host.onMessage('Zastaralý návrh.');
         return;
       }
       s.undo();
       last = null;
-      statuses.set(pending.undoOf, 'undone');
-      statuses.set(proposalId, 'applied');
+      setStatus(pending.undoOf, 'undone');
+      setStatus(proposalId, 'applied');
       host.onMessage('Návrh vrácen.');
       return;
     }
@@ -355,21 +434,21 @@ export function createMcpSession(host: McpHost) {
     );
     const { commandError: error, project: after } = useProjectStore.getState();
     if (!error && after !== s.project) last = { before: s.project, after, proposalId };
-    statuses.set(proposalId, error ? 'failed' : 'applied');
+    setStatus(proposalId, error ? 'failed' : 'applied');
     if (!error && chosen && details?.proposalId === proposalId) details.applied = chosen.count;
     host.onMessage(error || 'Návrh proveden. Všechny změny vrátíš jedním krokem Zpět.');
   }
   function reject(pending: Proposal) {
     if (queue !== pending) return;
     setQueue(null);
-    statuses.set(pending.proposalId, 'rejected');
+    setStatus(pending.proposalId, 'rejected');
     host.onMessage('Návrh odmítnut.');
   }
 
   const unsubscribe = useProjectStore.subscribe((state, old) => {
     if (state.project.id !== projectId) host.onProjectClosed();
     else if (state.project !== old.project && queue) {
-      statuses.set(queue.proposalId, 'stale');
+      setStatus(queue.proposalId, 'stale');
       setQueue(null);
       host.onMessage('Výkres se změnil. Vyžádej si nový návrh.');
     }
@@ -386,6 +465,7 @@ export function createMcpSession(host: McpHost) {
     },
     dispose() {
       disposed = true;
+      if (queue) setStatus(queue.proposalId, 'stale');
       unsubscribe();
       setQueue(null);
     },

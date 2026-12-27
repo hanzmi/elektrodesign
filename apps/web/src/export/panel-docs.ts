@@ -96,10 +96,16 @@ export async function exportSheetsPdf(
  * Dokumentace všech rozvaděčů (Domů, Q54): pro každý schéma, čelní pohled, tabulka obvodů
  * a štítky, rozvaděče podle označení.
  */
-export function allPanelDocs(p: Project, opts: RoutingOptions, t: TFunction): DocSheet[] {
+export function allPanelDocs(
+  p: Project,
+  opts: RoutingOptions,
+  t: TFunction,
+  only?: Id,
+): DocSheet[] {
   const cables = cableTable(p, opts);
   const now = new Date();
   return Object.values(p.panels)
+    .filter((panel) => !only || panel.id === only)
     .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }))
     .flatMap((panel) => {
       const rows = circuitTable(p, panel.id, {

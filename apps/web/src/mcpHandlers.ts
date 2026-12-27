@@ -9,7 +9,12 @@ import { products } from './editor/masonryProducts';
 import { cableOptions } from './networkCables';
 import { CATALOG_CATEGORIES, DEFAULT_CATALOG_CZ, extraProducts } from '@ed/catalog';
 import { rackModels } from '@ed/lowvoltage';
-import type { Proposal } from './mcpData';
+import { type Proposal, proposal, wiringProposal } from './mcpData';
+import { comparator } from './mcpCompare';
+import { exportDocument } from './mcpDocuments';
+import { editProposal, outcome } from './mcpEdit';
+import { listProposals } from './mcpHistory';
+import { routingProposal } from './mcpRouting';
 import type { RoutingOptions } from '@ed/electrical';
 function options(opts?: RoutingOptions) {
   if (!opts) throw Error('Chybí nastavení tras.');
@@ -27,7 +32,7 @@ import type { z } from 'zod';
 import { editorCommands, type Project, type Id, createUlidGenerator } from '@ed/core';
 import { resolveFloorRooms } from '@ed/geometry';
 import type { ItemOf } from '@ed/electrical';
-import { features, type Feature } from './mcpFeatures';
+import { type Comparable, type Feature, features } from './mcpFeatures';
 import { roomLighting, lightingResult } from './roomLighting';
 
 type Handlers = {
@@ -71,7 +76,53 @@ const backupProposal = (
   lines: string[],
   perform: () => Promise<void>,
 ): Proposal => ({ project, commands: [], lines, perform, proposalId: crypto.randomUUID() });
+const page = <T>(rows: T[], { offset, limit }: { offset: number; limit: number }) => ({
+  total: rows.length,
+  offset,
+  items: rows.slice(offset, offset + limit),
+});
+/** Návrh ze zvoleného nástroje bez odeslání ke schválení. Soukromé příkazy odmítne. */
+function draftProposal(name: Comparable, p: Project, args: unknown, opts: RoutingOptions) {
+  switch (name) {
+    case 'preview_edit':
+      return editProposal(p, args, opts);
+    case 'preview_changes':
+      return proposal(p, args);
+    case 'preview_wiring':
+      return wiringProposal(p, args, opts);
+    case 'preview_routing':
+      return routingProposal(p, args, opts);
+    default: {
+      const next = runFeature(name, p, opts.itemOf, args, opts);
+      return 'operations' in next ? editProposal(p, next, opts) : next;
+    }
+  }
+}
 const handlers: Handlers = {
+  compare_alternatives(p, _item, { alternatives }, opts, library) {
+    if (new Set(alternatives.map((a) => a.name)).size !== alternatives.length)
+      throw Error('Alternativy musí mít různé názvy.');
+    const routing = options(opts);
+    const compared = comparator(p, routing, library ?? DEFAULT_CATALOG_CZ.items);
+    return {
+      base: compared.base,
+      alternatives: alternatives.map(({ name, tool, args }) => {
+        try {
+          const next = draftProposal(tool, p, args, routing);
+          return { name, tool, ok: true, ...compared.result(outcome(next)) };
+        } catch (e) {
+          // jedna neproveditelná alternativa nezahodí ostatní
+          return { name, tool, ok: false, error: e instanceof Error ? e.message : String(e) };
+        }
+      }),
+    };
+  },
+  list_proposals: async (p, _item, args) =>
+    page(
+      (await listProposals(p.id)).map(({ projectId: _, ...row }) => row),
+      args,
+    ),
+  export_document: (p, _item, args, opts) => exportDocument(p, args, options(opts)),
   async list_backups(p, _item, { offset, limit }) {
     const rows = await listBackups(p.id);
     return {

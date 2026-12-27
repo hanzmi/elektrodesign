@@ -33,6 +33,7 @@ function open(gui = false) {
   session = createMcpSession({
     routing: () => routing,
     catalog: () => DEFAULT_CATALOG_CZ,
+    trades: null,
     gui: gui
       ? {
           state: () => ({ controls: [] }),
