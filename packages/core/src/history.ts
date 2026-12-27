@@ -1,4 +1,11 @@
-import { type Command, type CommandContext, type Patch, applyPatches, execute } from './command';
+import {
+  type Command,
+  type CommandContext,
+  type Patch,
+  applyPatches,
+  execute,
+  freezeState,
+} from './command';
 import type { Project } from './model';
 
 export interface HistoryEntry {
@@ -21,7 +28,7 @@ export class History {
   #listeners = new Set<Listener>();
 
   constructor(initial: Project) {
-    this.#state = initial;
+    this.#state = freezeState(initial);
   }
 
   get state(): Project {
@@ -113,7 +120,7 @@ export class History {
     this.#group = undefined;
     this.#past = [];
     this.#future = [];
-    this.#set(state);
+    this.#set(freezeState(state));
   }
 
   #set(state: Project): void {

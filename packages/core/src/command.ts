@@ -5,6 +5,7 @@ import {
   type Draft,
   type Patch,
   enablePatches,
+  freeze,
   produceWithPatches,
   applyPatches as immerApplyPatches,
 } from 'immer';
@@ -170,6 +171,9 @@ export function execute(state: Project, command: Command, ctx: CommandContext): 
   }
   return { state: next, patches, inversePatches };
 }
+
+/** Zmrazí stav načtený zvenku stejně jako stav po příkazu; rejstříky pak smějí výsledek držet. */
+export const freezeState = <T>(state: T): T => freeze(state, true);
 
 export function applyPatches(state: Project, patches: readonly Patch[]): Project {
   return immerApplyPatches(state, patches as Patch[]);
