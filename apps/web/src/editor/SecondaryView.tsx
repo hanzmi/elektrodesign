@@ -1,7 +1,8 @@
 import { Button } from '@fluentui/react-components';
-import { Component, type ReactNode, Suspense, lazy } from 'react';
+import { Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type MainView, useProjectStore } from '../store';
+import { ViewBoundary } from './LazyPart';
 
 const views = {
   topology: lazy(() => import('./Topology').then((m) => ({ default: m.Topology }))),
@@ -10,21 +11,6 @@ const views = {
   panel: lazy(() => import('./PanelView').then((m) => ({ default: m.PanelView }))),
   rack: lazy(() => import('./RackView').then((m) => ({ default: m.RackView }))),
 };
-
-class ViewBoundary extends Component<
-  { children: ReactNode; fallback: ReactNode },
-  { failed: boolean }
-> {
-  override state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  override render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
 
 /** Vedlejší pohled načteme poprvé až při otevření, bez odpojení editoru půdorysu. */
 function SecondaryView({ view }: { view: Exclude<MainView, 'plan'> }) {

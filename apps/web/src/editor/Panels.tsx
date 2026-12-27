@@ -1,8 +1,8 @@
-import { WallDialog } from './MasonryDialog';
+import { WallDialog } from './WallDialog';
 import { panelFeeder } from '@ed/electrical';
 import { PortalHeight } from './PortalHeight';
-import { RoomBudget } from './RoomBudget';
-import { RoomPdf } from './WallElevation';
+import { RoomBudget } from './RoomBudgetButton';
+import { RoomPdf } from './RoomPdf';
 import { EquipmentPanel } from './EquipmentPanel';
 import { ProtectionPanel } from './ProtectionPanel';
 import { RoomAssistant } from './RoomAssistant';

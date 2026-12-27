@@ -10,17 +10,23 @@ import {
   isKnxDevice,
   panelFeeder,
   autoRouteSettings,
-  proposeRoutes,
   setAutoRoute,
   setCableFree,
   setCableReserves,
 } from '@ed/electrical';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { autoCtx, ids, useProjectStore } from '../store';
+import { autoCtx, useProjectStore } from '../store';
 import { warningText } from '../proposalText';
 import { NumberField, OptionalNumberField, SelectField } from './fields';
-import { metres, useCircuitRoutes, useRoutingOptions } from './routing';
+import { startRoutePlan } from '../compute/routePlan';
+import {
+  metres,
+  primePreview,
+  useAnalysisInput,
+  useCircuitRoutes,
+  useRoutingOptions,
+} from './routing';
 
 /**
  * Automatický návrh kabelových tras zásuvek, svítidel a vypínačů: nastavení, návrh s náhledem ve výkresu,
@@ -49,9 +55,16 @@ export function AutoRoutePanel() {
   const shown = useCircuitRoutes();
   /** Návrh je rozpracovaný: po změně nastavení (nebo modelu) se přepočítá. */
   const [wanted, setWanted] = useState(false);
+  const input = useAnalysisInput();
+  const computing = wanted && !plan;
   useEffect(() => {
-    if (wanted && !plan) setRoutePlan(proposeRoutes(p, { ...opts, ids }));
-  }, [wanted, plan, p, opts, setRoutePlan]);
+    if (!computing) return;
+    // změna projektu nebo zavření panelu rozdělaný výpočet zruší
+    return startRoutePlan(input, (result) => {
+      primePreview(result, opts);
+      setRoutePlan(result.plan);
+    });
+  }, [computing, p, opts, setRoutePlan]);
   const discard = () => {
     setWanted(false);
     setRoutePlan(null);
@@ -85,7 +98,15 @@ export function AutoRoutePanel() {
       </header>
       <p className="hint">{t('autoRoute.intro')}</p>
       <p className="hint">{t('autoRoute.layingHint')}</p>
-      {!plan && (
+      {computing && (
+        <p className="hint" role="status" data-testid="auto-route-computing">
+          {t('autoRoute.computing')}{' '}
+          <button data-testid="auto-route-cancel" onClick={discard}>
+            {t('autoRoute.cancel')}
+          </button>
+        </p>
+      )}
+      {!plan && !computing && (
         <button
           className="primary"
           data-testid="auto-route-propose"
@@ -226,7 +247,7 @@ export function AutoRoutePanel() {
         </>
       )}
 
-      {routes.circuits.length > 0 && (
+      {!computing && routes.circuits.length > 0 && (
         <>
           <h4>{t(plan ? 'autoRoute.materialPlan' : 'autoRoute.material')}</h4>
           <table className="auto-route-table" data-testid="auto-route-table">

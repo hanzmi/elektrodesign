@@ -13,13 +13,13 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { TextField } from './fields';
-import { cableKey, metres, useCables } from './routing';
+import { cableKey, metres, useLiveCables } from './routing';
 import { CableEntrySelect } from './CableEntry';
 import { Panel } from './Panel';
 
 /** Kabel prvku (M4 C4, C7): typ, délka, stav, zamknutí a volné vedení. */
 export function CableSection(props: { deviceId: Id }) {
-  const cables = useCables();
+  const cables = useLiveCables();
   return (
     <>
       {(['power', 'bus', 'signal'] as const).map((kind) => {
@@ -33,7 +33,7 @@ export function CableSection(props: { deviceId: Id }) {
 export function CableBox(props: { deviceId: Id; kind: CableKind }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
-  const cables = useCables();
+  const cables = useLiveCables();
   const c = cables.byKey.get(cableKey(props.deviceId, props.kind))!;
   const entity = cableOf(p, props.deviceId, props.kind);
   const ref = { deviceId: props.deviceId, kind: props.kind };
@@ -137,7 +137,7 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
 function CableRoutes(props: { deviceId: Id; kind: CableKind }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
-  const cables = useCables();
+  const cables = useLiveCables();
   const c = cables.byKey.get(cableKey(props.deviceId, props.kind))!;
   const entity = cableOf(p, props.deviceId, props.kind);
   const via = entity?.viaRoutes ?? [];
@@ -218,7 +218,7 @@ function CableRoutes(props: { deviceId: Id; kind: CableKind }) {
 export function CableProperties(props: { deviceId: Id; kind: CableKind; title: string }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
-  const cables = useCables();
+  const cables = useLiveCables();
   const c = cables.byKey.get(cableKey(props.deviceId, props.kind));
   const entity = cableOf(p, props.deviceId, props.kind);
   const ref = { deviceId: props.deviceId, kind: props.kind };

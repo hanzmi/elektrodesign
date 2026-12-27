@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Room, Wall } from '@ed/core';
+import type { Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
 import { BandLegend, installationBands } from './InstallationBands';
 import { useCables, useRoutingOptions } from './routing';
@@ -798,32 +798,6 @@ export function WallElevation({ wall }: { wall: Wall }) {
         </>
       )}
       {!devices.length && <p>{t('elevation.empty')}</p>}
-    </>
-  );
-}
-
-export function RoomPdf({ room }: { room: Room }) {
-  const { t } = useTranslation();
-  const project = useProjectStore((s) => s.project);
-  const { list } = useCables();
-  const { byCode } = useCatalog();
-  const [state, set] = useState<'ready' | 'busy' | 'failed' | 'empty'>('ready');
-  async function save() {
-    set('busy');
-    try {
-      const { exportRoomPdf } = await import('../export/wall-pdf');
-      set((await exportRoomPdf({ project, list, byCode, t }, room)) ? 'ready' : 'empty');
-    } catch {
-      set('failed');
-    }
-  }
-  return (
-    <>
-      <button disabled={state === 'busy'} onClick={() => void save()}>
-        {t(state === 'busy' ? 'wallPdf.working' : 'wallPdf.room')}
-      </button>
-      {state === 'failed' && <p role="alert">{t('wallPdf.error')}</p>}
-      {state === 'empty' && <p role="alert">{t('wallPdf.empty')}</p>}
     </>
   );
 }

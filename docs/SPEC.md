@@ -73,7 +73,8 @@ Aplikace je local-first webová aplikace v TypeScriptu bez serveru: modelování
 ```
 Prohlížeč (local-first)
   UI: Editor půdorysu (2D, Konva) | Editor rozvaděče (schéma, čelní, 3D) | Katalog a nálezy
-        │ příkazy
+        │ příkazy                      ▲ výsledky
+        │                      Výpočty na pozadí (Web Workers): trasy, kabely, nálezy, návrh tras
   Doménové jádro (čisté TS): core · geometry · electrical · rules · catalog · io  ◄──►  Import (Web Worker: pdf.js, OpenCV.js, parsery)
         │ ukládání                                                                     ▲ soubory uživatele (PDF, PNG, JPG)
   IndexedDB + soubor projektu .edc  - - - ►  Backend (později: účty, sync, platby)
@@ -88,6 +89,7 @@ Editory mění model jen přes příkazy jádra. Import vrací návrhy geometrie
 | 3D | three.js přes @react-three/fiber + drei | 3D rozvaděč, později 3D náhled tras |
 | Stav a undo/redo | Zustand + Immer patche | každá akce = příkaz s patchem, neomezené zpět/vpřed |
 | Geometrie | vlastní modul + Clipper2 (WASM) | průniky, polygony místností, osy stěn, odsazení zón |
+| Náročné výpočty | Web Workers | trasy, kabelová tabulka a nálezy velkého projektu, automatický návrh tras; viz Výpočty na pozadí |
 | Routing | vlastní graf + Dijkstra/A\* | váhy podle typu trasy a zón |
 | Import PDF | pdf.js ve Web Workeru | cesty se stylem (tloušťka, barva, čárkování, výplň, vrstva) a text s polohou a natočením |
 | Import obrázků | OpenCV.js (WASM) ve Web Workeru | klasické zpracování obrazu, žádný naučený model |
@@ -95,6 +97,17 @@ Editory mění model jen přes příkazy jádra. Import vrací návrhy geometrie
 | Úložiště | IndexedDB (Dexie) + soubor projektu | .edc = ZIP s JSON a podklady, verze schématu + migrace |
 | Účty a synchronizace | volitelný backend, až s předplatným | v1 nic neodesílá; ID entit a migrace už teď připravené na synchronizaci |
 | Testy | Vitest, Playwright | golden testy nad výkresy domu |
+
+### Výpočty na pozadí a postupné načítání
+
+- Worker jen volá doménové balíčky a vrací výsledek. Model mění dál jen příkazy v hlavním vlákně a návrh tras se zapíše až po potvrzení uživatelem.
+- Malý projekt se počítá přímo, velký ve workeru. Hranici určuje `isLargeProject` podle počtu kabelů, hran a stěn.
+- Workeru se posílají jen změněné části projektu. Nezměněné si drží, aby platily mezipaměti výpočtů.
+- Každý výpočet má pořadí. Výsledek pro starší stav projektu se zahodí. Do dokončení přepočtu ukazuje půdorys předchozí kabely a panel nálezů oznamuje, že se počítá.
+- Pohledy s exporty a soupisy počítají vždy s aktuálním stavem, nikdy s předchozím výsledkem.
+- Automatický návrh tras jde během výpočtu zrušit. Po změně projektu se rozpracovaný výpočet zahodí a spustí znovu.
+- Když worker selže, výpočet proběhne v hlavním vlákně.
+- Vedlejší pohledy a dialogy (například osvětlení, pohled na stěnu nebo soupis místnosti) se načtou až při otevření. Příkazy se registrují při startu, aby je MCP nabízelo i bez otevření panelu.
 
 Navržená struktura repozitáře:
 
@@ -411,7 +424,7 @@ Každý tiskový výstup nese datum, verzi projektu, verzi profilu pravidel a pr
 
 ## Nefunkční požadavky
 
-- **Výkon:** plynulé posouvání a zoom (60 fps) při 1 000 prvcích a 5 000 hranách tras na podlaží.
+- **Výkon:** plynulé posouvání a zoom (60 fps) při 1 000 prvcích a 5 000 hranách tras na podlaží. Stav k 27. 12. 2026: cíl zatím splněný není, přiblížení blokuje hlavní vlákno až 423 ms. Postup a výsledky měření jsou v `README.md`.
 - **Offline a data:** funguje bez připojení, automatické ukládání, obnovení po pádu prohlížeče, ruční snímky verzí projektu.
 - **Zpět/vpřed:** neomezené, přes všechny moduly včetně automatických návrhů (návrh = jeden krok).
 - **Determinismus:** stejná data dávají stejný automatický návrh; žádná náhoda bez pevného seedu.
