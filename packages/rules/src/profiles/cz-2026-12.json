@@ -261,7 +261,7 @@
         "en": "Circuit voltage drop"
       },
       "source": {
-        "standard": "ČSN 33 2130 ed. 4 (opr. 1), příloha A",
+        "standard": "ČSN 33 2130 ed. 4 (opr. 1), příloha E",
         "clause": null
       },
       "appliesTo": {
@@ -273,8 +273,27 @@
       "severity": "warning",
       "enabled": true,
       "todo": [
-        "Doplnit mezní úbytek napětí v % (maxDropPct) a vzorec z přílohy A ČSN 33 2130 ed. 4.",
-        "Výpočet vyžaduje měrný odpor vodiče a průřez kabelu – doplnit do katalogu kabelů."
+        "Doplnit mezní úbytek napětí v % (maxDropPct) a článek, který ho stanoví. Vzorce a konduktivita jsou z přílohy E opravy 1, mez v ní není."
+      ]
+    },
+    {
+      "id": "CABLE.COORDINATION",
+      "title": {
+        "cs": "Koordinace jističe a zatížitelnosti kabelu",
+        "en": "Coordination of breaker and cable ampacity"
+      },
+      "source": {
+        "standard": "ČSN 33 2000-5-52 ed. 2",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "Cable"
+      },
+      "params": {},
+      "severity": "error",
+      "enabled": true,
+      "todo": [
+        "Dovolené proudy, součinitele teploty a seskupení a jejich zdroj doplnit v projektu (Kabely, Dimenzování) z textu ČSN 33 2000-5-52."
       ]
     },
     {

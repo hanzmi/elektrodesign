@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  type CableSizingSettings,
   DEFAULT_AUTO_ROUTE,
+  DEFAULT_CABLE_SIZING,
   SCHEMA_VERSION,
   addFloor,
   createProject,
@@ -13,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { EdcError } from './errors';
 import { loadEdc, saveEdc } from './edc';
 import { migrateProject, schemaVersionOf } from './migrations';
+import { parseProject } from './schema';
 import { stableStringify } from './stable-json';
 
 const fixturePath = (name: string) =>
@@ -382,4 +385,29 @@ it('nastavení návrhu tras, rezerva v % a obvody úseku přežijí uložení; s
     },
   };
   expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+});
+
+it('podklady dimenzování přežijí uložení, starý projekt je nemá a neplatné neprojdou', () => {
+  const { withFloor } = newProject();
+  expect(loadEdc(saveEdc(withFloor, { savedAt })).project.cableSizing).toBeUndefined();
+  const cableSizing: CableSizingSettings = {
+    ...DEFAULT_CABLE_SIZING,
+    powerFactor: 0.9,
+    methods: { wallChase: 'X' },
+    ampacity: [
+      {
+        method: 'X',
+        material: 'Cu',
+        insulation: 'PVC',
+        loadedCores: 2,
+        sectionMm2: 2.5,
+        izA: 20,
+      },
+    ],
+    grouping: [{ circuits: 2, factor: 0.5 }],
+    source: 'test',
+  };
+  const p = { ...withFloor, cableSizing };
+  expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  expect(() => parseProject({ ...p, cableSizing: { ...cableSizing, powerFactor: 2 } })).toThrow();
 });

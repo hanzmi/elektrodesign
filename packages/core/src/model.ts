@@ -1,5 +1,6 @@
 import { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES } from './product-kinds';
 export { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES };
+import type { CableSizingSettings } from './cable-sizing';
 import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 import type { GaRole, KnxScheme } from './knx';
@@ -942,6 +943,8 @@ export interface Project {
   autoRoute?: AutoRouteSettings;
   /** Povolený úbytek napětí na kabelech k LED páskům, %; zadává uživatel. */
   ledMaxDropPct?: number | null;
+  /** Podklady pro dimenzování kabelů; chybí = nezadané (`DEFAULT_CABLE_SIZING`). */
+  cableSizing?: CableSizingSettings;
   /** Přepisy vah vedení (heuristika, M4 Q23); chybějící = výchozí hodnota v kódu. */
   routingWeights: Record<string, number>;
   /** Vlastní katalogové položky použité v projektu. */

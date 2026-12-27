@@ -55,6 +55,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   cableReserves: 'electrical',
   autoRoute: 'electrical',
   routingWeights: 'electrical',
+  cableSizing: 'electrical',
   ledMaxDropPct: 'lighting',
   groupAddressScheme: 'knx',
   knxScheme: 'knx',
