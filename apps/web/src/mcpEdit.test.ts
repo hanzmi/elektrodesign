@@ -507,3 +507,57 @@ it('MCP rozměry racku a parametry portů přežijí načtení projektu', async 
     run(runFeature('preview_rack_size', p, opts.itemOf, { rackId, heightU: 12 }).operations),
   ).toThrow(/14 U/);
 });
+it('MCP přidá model UniFi s porty, vlastní kameru a prvky do výkresu', async () => {
+  const { run, history } = setup();
+  const { ids } = run([
+    floor,
+    wall,
+    create('device', '$rack', { floorId: '$f', catalogCode: 'GEN-DR', placement: at(300) }),
+  ]);
+  const rackId = Object.values(
+    run([
+      {
+        action: 'update',
+        entity: 'command',
+        data: {
+          type: 'rack.create',
+          payload: { deviceId: ids['$rack'], label: 'R1', heightU: 12 },
+        },
+      },
+    ]).after.racks,
+  )[0]!.id;
+  const { after } = run(
+    runFeature('preview_add_switch', history.state, opts.itemOf, {
+      rackId,
+      modelCode: 'USW-Pro-Max-24-PoE',
+    }).operations,
+  );
+  const sw = Object.values(after.rackDevices)[0]!;
+  expect(sw.poeBudgetW).toBe(400);
+  expect(sw.portSettings?.[16]).toMatchObject({ speedMbps: 2500, poe: true });
+  expect(sw.portSettings?.[24]).toMatchObject({ speedMbps: 10000, poe: false, sfp: true });
+  const add = () =>
+    runFeature('preview_catalog_items', history.state, opts.itemOf, {
+      items: [{ baseCode: 'GEN-KAM', code: 'TEST-CAM', name: 'Kamera', poeW: 7 }],
+    }).operations;
+  run(add());
+  expect(add).toThrow(/TEST-CAM/);
+  const { projectCatalogItems } = await import('@ed/electrical');
+  const map = projectCatalogItems(history.state, DEFAULT_CATALOG_CZ);
+  expect(map.get('TEST-CAM')?.lowVoltage?.poeW).toBe(7);
+  expect(map.get('U7-Pro')?.lowVoltage?.poeW).toBe(21);
+  const routing = { ...opts, itemOf: (code: string) => map.get(code) ?? null };
+  const devices = ['TEST-CAM', 'U7-Pro'].map((catalogCode, i) => ({
+    catalogCode,
+    floorId: ids['$f'],
+    placement: { kind: 'free', x: 1000 + i * 500, y: 300 },
+  }));
+  const proposal = editProposal(
+    history.state,
+    runFeature('preview_add_devices', history.state, routing.itemOf, { devices }),
+    routing,
+  );
+  expect(Object.keys(history.state.devices)).toHaveLength(1);
+  const p = history.executeBatch(proposal.commands, replay(proposal.generated!), 'MCP');
+  expect(Object.keys(p.devices)).toHaveLength(3);
+});

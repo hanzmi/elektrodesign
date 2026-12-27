@@ -201,12 +201,15 @@ export function network(
         count,
       })),
       racks: Object.keys(p.racks).length,
-      rackDevices: Object.values(p.rackDevices).map(({ rackId, kind, label, ports }) => ({
-        rackId,
-        kind,
-        label,
-        ports,
-      })),
+      rackDevices: Object.values(p.rackDevices).map(
+        ({ rackId, kind, label, ports, modelCode }) => ({
+          modelCode: modelCode ?? null,
+          rackId,
+          kind,
+          label,
+          ports,
+        }),
+      ),
     };
   const occupied = new Map<string, Id>();
   for (const l of links) {

@@ -940,6 +940,7 @@ const shape119 = z.strictObject({
   ports: z.number().optional(),
   poe: z.union([z.literal(false), z.literal(true)]).optional(),
   poeBudgetW: z.union([z.null(), z.number()]).optional(),
+  modelCode: z.string().optional(),
   rackId: id,
   kind: z.enum(['switch', 'patchPanel', 'router', 'shelf', 'pdu', 'tvSplitter']),
   id: id.optional(),

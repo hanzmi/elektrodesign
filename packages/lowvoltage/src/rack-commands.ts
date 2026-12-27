@@ -1,3 +1,4 @@
+import { switchModels } from './unifi';
 import {
   type CommandContext,
   type Id,
@@ -191,10 +192,20 @@ export type RackDeviceFields = Partial<
 >;
 
 export const addRackDevice = defineCommand<
-  RackDeviceFields & { rackId: Id; kind: RackDeviceKind; id?: Id; origin?: Origin; reason?: string }
+  RackDeviceFields & {
+    modelCode?: string;
+    rackId: Id;
+    kind: RackDeviceKind;
+    id?: Id;
+    origin?: Origin;
+    reason?: string;
+  }
 >('rackDevice.add', (d, { rackId, kind, id: given, origin, reason, ...f }, ctx) => {
   rackOf(d, rackId);
-  const heightU = f.heightU ?? 1;
+  const model = switchModels.find((m) => m.code === f.modelCode);
+  if (f.modelCode !== undefined && (!model || kind !== 'switch'))
+    throw new CommandError('Neznámý model switche ' + f.modelCode);
+  const heightU = model?.heightU ?? f.heightU ?? 1;
   const positionU = f.positionU ?? firstFreeU(d, rackId, heightU);
   if (positionU === null) throw new CommandError('V racku není volné místo.');
   checkFits(d, rackId, positionU, heightU);
@@ -212,9 +223,12 @@ export const addRackDevice = defineCommand<
     label: f.label?.trim() || nextRackDeviceLabel(d, rackId, kind),
     positionU,
     heightU,
-    ports: f.ports ?? 0,
+    ports: model?.ports ?? f.ports ?? 0,
     poe: f.poe ?? false,
-    poeBudgetW: f.poeBudgetW ?? null,
+    poeBudgetW: model?.poeBudgetW ?? f.poeBudgetW ?? null,
+    ...(model
+      ? { modelCode: model.code, poe: true, portSettings: structuredClone(model.portSettings) }
+      : {}),
   };
 });
 

@@ -522,6 +522,7 @@ export const rackDeviceSchema = z
     heightU: z.number().int().positive(),
     ports: z.number().int().nonnegative(),
     poe: z.boolean(),
+    modelCode: z.string().min(1).optional(),
     poeBudgetW: z.number().nonnegative().nullable(),
     portSettings: z
       .array(

@@ -19,6 +19,84 @@ const paging = {
 };
 const port = z.int().positive();
 export const features = {
+  list_rack_models: {
+    mode: 'read',
+    description: 'Dostupné modely switchů, porty, rychlosti a rozpočty PoE.',
+    schema: z.strictObject({}),
+  },
+  preview_add_switch: {
+    mode: 'proposal',
+    description:
+      'Přidat switch do racku podle kódu z list_rack_models. Bez positionU použije první volné místo.',
+    schema: z.strictObject({
+      rackId: id,
+      modelCode: id,
+      label: id.optional(),
+      positionU: port.optional(),
+    }),
+  },
+  preview_catalog_items: {
+    mode: 'proposal',
+    description:
+      'Vytvořit vlastní položky projektu ze vzorů list_catalog. Zdědí technické parametry vzoru. Po schválení lze nové kódy použít v preview_add_devices.',
+    schema: z.strictObject({
+      items: z
+        .array(
+          z.strictObject({
+            baseCode: id,
+            code: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}$/),
+            name: z.string().trim().min(1).max(180),
+            manufacturer: id.optional(),
+            series: id.optional(),
+            orderCode: id.optional(),
+            priceCzk: z.number().nonnegative().optional(),
+            datasheetUrl: stripInput.shape.url,
+            poeW: z.number().nonnegative().optional(),
+          }),
+        )
+        .min(1)
+        .max(50),
+    }),
+  },
+  preview_add_devices: {
+    mode: 'proposal',
+    description:
+      'Přidat prvky z list_catalog do výkresu. Souřadnice v mm, ID z list_geometry. Dávka se schvaluje jako celek.',
+    schema: z.strictObject({
+      devices: z
+        .array(
+          z.strictObject({
+            catalogCode: id,
+            floorId: id,
+            label: id.optional(),
+            heightMm: z.number().nonnegative().optional(),
+            placement: z.union([
+              z.strictObject({
+                kind: z.literal('free'),
+                x: z.number(),
+                y: z.number(),
+                rotationDeg: z.number().default(0),
+              }),
+              z.strictObject({
+                kind: z.literal('wall'),
+                wallId: id,
+                offsetMm: z.number().nonnegative(),
+                side: z.enum(['left', 'right']),
+              }),
+              z.strictObject({
+                kind: z.literal('opening'),
+                openingId: id,
+                alongMm: z.number().nonnegative(),
+                side: z.enum(['left', 'right']),
+              }),
+            ]),
+          }),
+        )
+        .min(1)
+        .max(100),
+    }),
+  },
+
   preview_switch_port: {
     mode: 'proposal',
     description:

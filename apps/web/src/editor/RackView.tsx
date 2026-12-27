@@ -2,6 +2,7 @@ import { type Id, RACK_DEVICE_KINDS, type RackDeviceKind } from '@ed/core';
 import {
   type CablingChange,
   switchPortAt,
+  switchModels,
   hasPoe,
   needsPoe,
   addRackDevice,
@@ -259,7 +260,8 @@ function SwitchPorts({ id }: { id: Id }) {
     <div className="switch-ports">
       <table className="knx-ga" data-testid="switch-ports">
         <caption>
-          {sw.label} · Porty switche · {sw.ports - links.size} volných z {sw.ports}
+          {sw.label} · {sw.modelCode ?? 'Porty switche'} · {sw.ports - links.size} volných z{' '}
+          {sw.ports}
         </caption>
         <thead>
           <tr>
@@ -373,6 +375,7 @@ function RackCard(props: { rackId: Id }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const [selected, setSelected] = useState<Id | null>(null);
+  const [modelCode, setModelCode] = useState('');
   const [kind, setKind] = useState<RackDeviceKind>('patchPanel');
   const rack = p.racks[props.rackId];
   if (!rack) return null;
@@ -549,6 +552,23 @@ function RackCard(props: { rackId: Id }) {
               options={RACK_DEVICE_KINDS.map((k) => [k, t(`rack.kind.${k}`)])}
               onChange={(v) => setKind(v as RackDeviceKind)}
             />
+            {kind === 'switch' && (
+              <label>
+                Model switche
+                <select
+                  data-testid="rack-switch-model"
+                  value={modelCode}
+                  onChange={(e) => setModelCode(e.target.value)}
+                >
+                  <option value="">Vlastní switch</option>
+                  {switchModels.map((m) => (
+                    <option key={m.code} value={m.code}>
+                      Ubiquiti {m.code} · {m.poeBudgetW} W
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <button
               data-testid="rack-add-device"
               onClick={() =>
@@ -556,6 +576,7 @@ function RackCard(props: { rackId: Id }) {
                   addRackDevice({
                     rackId: rack.id,
                     kind,
+                    ...(kind === 'switch' && modelCode ? { modelCode } : {}),
                     ports: kind === 'patchPanel' || kind === 'switch' ? 24 : 0,
                   }),
                 )
@@ -585,7 +606,7 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
   return (
     <fieldset className="rack-device-props" data-testid="rack-device-props">
       <legend>
-        {d.label} · {t(`rack.kind.${d.kind}`)}
+        {d.label} · {d.modelCode ?? t(`rack.kind.${d.kind}`)}
         {d.origin === 'auto' && <span className="meta"> · {t('rack.auto')}</span>}
       </legend>
       <TextField

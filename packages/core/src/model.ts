@@ -738,6 +738,7 @@ export interface Rack extends EntityBase {
 
 /** Přístroj v racku na pozici U (1 = nahoře). */
 export interface RackDevice extends EntityBase, Provenance {
+  modelCode?: string;
   rackId: Id;
   kind: RackDeviceKind;
   /** Označení (P1, SW1…). */

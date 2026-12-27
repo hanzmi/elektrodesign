@@ -1,4 +1,6 @@
 import * as net from './mcpNetwork';
+import { catalogItemSchema } from '@ed/catalog';
+import { switchModels } from '@ed/lowvoltage';
 import type { Proposal } from './mcpData';
 import type { RoutingOptions } from '@ed/electrical';
 function options(opts?: RoutingOptions) {
@@ -31,6 +33,59 @@ type Handlers = {
       : { operations: object[] };
 };
 const handlers: Handlers = {
+  list_rack_models: () => switchModels,
+  preview_add_switch: (_p, _item, args) => ({
+    operations: [
+      {
+        action: 'update',
+        entity: 'command',
+        data: { type: 'rackDevice.add', payload: { ...args, kind: 'switch' } },
+      },
+    ],
+  }),
+  preview_add_devices: (_p, _item, { devices }) => ({
+    operations: devices.map((data, i) => ({
+      action: 'create',
+      entity: 'device',
+      tempId: '$device' + i,
+      data,
+    })),
+  }),
+  preview_catalog_items(p, itemOf, args) {
+    const seen = new Set(p.catalogItems.map((i) => i.code));
+    const items = args.items.map(
+      ({ baseCode, code, name, manufacturer, series, orderCode, priceCzk, datasheetUrl, poeW }) => {
+        if (seen.has(code) || itemOf(code) || Object.hasOwn(Object.prototype, code))
+          throw Error('Obsazený nebo rezervovaný kód ' + code);
+        seen.add(code);
+        const base = itemOf(baseCode);
+        if (!base) throw Error('Neznámý vzor ' + baseCode);
+        if (poeW !== undefined && !base.lowVoltage)
+          throw Error('Vzor ' + baseCode + ' nemá parametry slaboproudu.');
+        return catalogItemSchema.parse({
+          ...base,
+          code,
+          name,
+          manufacturer: manufacturer ?? null,
+          series: series ?? null,
+          orderCode: orderCode ?? null,
+          priceCzk: priceCzk ?? null,
+          datasheetUrl: datasheetUrl ?? null,
+          ...(poeW !== undefined ? { lowVoltage: { ...base.lowVoltage, poeW } } : {}),
+        });
+      },
+    );
+    return {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: { type: 'catalog.saveItems', payload: { items } },
+        },
+      ],
+    };
+  },
+
   preview_switch_port(_p, _item, { switchDeviceId, port, ...fields }) {
     if (!Object.keys(fields).length) throw Error('Chybí nastavení portu.');
     return {

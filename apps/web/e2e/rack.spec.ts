@@ -73,6 +73,11 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await page.getByLabel('PoE portu 7', { exact: true }).uncheck();
   await expect(page.getByLabel('PoE portu 6', { exact: true })).toBeChecked();
   await expect(page.getByLabel('Rychlost portu 8', { exact: true })).toHaveValue('10000');
+  await page.getByTestId('rack-add-kind').selectOption('switch');
+  await page.getByTestId('rack-switch-model').selectOption('USW-Pro-Max-24-PoE');
+  await page.getByTestId('rack-add-device').click();
+  await page.locator('[data-testid="rack-device"][data-kind="switch"]').last().click();
+  await expect(page.getByLabel('Rychlost portu 25', { exact: true })).toHaveValue('10000');
   // tabulka kabelů: slaboproud s ID podle portu, společná trasa bez oddělení = nález
   await page.getByTestId('view-cables').click();
   await expect(page.getByTestId('cable-row')).toHaveCount(4);
