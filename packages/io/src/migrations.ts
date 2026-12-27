@@ -251,6 +251,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v27: nabídky dodavatelů; ostatní údaje rozpočtu jsou nepovinné. */
+  26: (raw) => ({ ...raw, schemaVersion: 27, offers: {} }),
   // v26: volitelný odkaz na katalogový model DIN. Starší ruční přístroje zůstanou bez odkazu.
   25: (raw) => ({ ...raw, schemaVersion: 26 }),
   /**

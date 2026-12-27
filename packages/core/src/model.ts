@@ -5,7 +5,7 @@ import type { Id, IdGenerator } from './ids';
 import type { GaRole, KnxScheme } from './knx';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -864,8 +864,13 @@ export interface Equipment extends EntityBase {
   widthMm: number;
   heightMm: number;
 }
+/** `none` = společné položky a prvky mimo místnost. */
+export type CostPlace = Id | 'none';
 export interface Invoice {
-  allocations?: { key: string; name: string; cents: number }[];
+  /** Bez `roomId` patří částka celé stavbě. */
+  allocations?: { key: string; name: string; cents: number; roomId?: CostPlace }[];
+  /** Základ bez DPH v haléřích. Chybí-li, bere se celá částka jako cena bez DPH. */
+  net?: number;
   attachment?: { assetId: string; name: string };
   id: Id;
   supplier: string;
@@ -884,7 +889,48 @@ export interface DiaryEntry {
   photos: string[];
   invoiceIds: Id[];
 }
+/** Koeficienty rozpočtu v %. Chybějící hodnota = nezadáno, nic se nedoplňuje. */
+export interface CostSettings {
+  materialMarkupPct?: number;
+  workMarkupPct?: number;
+  materialVatPct?: number;
+  workVatPct?: number;
+  reservePct?: number;
+  /** Prořez podle skupiny výkazu (začátek klíče řádku, např. `cable`). */
+  wastePct?: Record<string, number>;
+}
+/** Vlastní nastavení řádku výkazu. */
+export interface CostItem {
+  /** Ruční prodejní cena za jednotku bez DPH; má přednost před přirážkou. */
+  salePriceCzk?: number;
+  wastePct?: number;
+  /** Prodejní balení v jednotce řádku. */
+  packQty?: number;
+  /** Nabídka, podle které se kupuje. */
+  offerId?: Id;
+}
+/** Jedna verze nabídky dodavatele. Zamčená (přijatá) se nemění, nová cena je nová verze. */
+export interface Offer extends EntityBase {
+  supplier: string;
+  number: string;
+  version: number;
+  date: string;
+  validUntil: string | null;
+  /** Ceny bez DPH za jednotku řádku výkazu. */
+  items: { key: string; name: string; priceCzk: number; packQty?: number }[];
+}
+export interface ProcurementState {
+  ordered: number;
+  delivered: number;
+  installed: number;
+}
+
 export interface Project {
+  costSettings?: CostSettings;
+  costItems?: Record<string, CostItem>;
+  offers: Record<Id, Offer>;
+  /** Klíč řádku výkazu → místnost → množství v jednotce řádku. */
+  procurement?: Record<string, Record<string, ProcurementState>>;
   diary?: DiaryEntry[];
   invoices?: Invoice[];
   materialPricesCzk?: Record<string, number>;
@@ -1026,6 +1072,7 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     racks: {},
     rackDevices: {},
     portLinks: {},
+    offers: {},
     lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
     circuitLabels: {},
     equipment: {},

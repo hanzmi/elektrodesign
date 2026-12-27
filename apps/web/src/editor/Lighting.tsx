@@ -2,7 +2,13 @@ import { StripForm } from './StripForm';
 import { StripSwap } from './StripSwap';
 import { stripSettings } from '../stripTypes';
 import { saveCatalogItems } from '@ed/geometry';
-import { roomFinder, connectDevice, ledChannelCount, planStripLinks } from '@ed/electrical';
+import {
+  roomFinder,
+  connectDevice,
+  ledChannelCount,
+  planStripLinks,
+  projectPrice,
+} from '@ed/electrical';
 import { type Id, type Device } from '@ed/core';
 import { roomLighting, lightingResult, groupMix } from '../roomLighting';
 import {
@@ -1270,8 +1276,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
 function StripCost({ code, length }: { code: string; length: number }) {
   const { byCode } = useCatalog();
   const item = byCode.get(code);
-  const price =
-    useProjectStore((s) => s.project.materialPricesCzk?.['device:' + code]) ?? item?.priceCzk;
+  const price = useProjectStore((s) => projectPrice(s.project, 'device:' + code)) ?? item?.priceCzk;
   if (!item?.stripProfile) return null;
   return (
     <p>

@@ -299,17 +299,17 @@ it('přenese částečné rozdělení faktury i po odstranění položky z výkr
 
 it('migrace v21 → v22: vazby bez svorek zůstanou, svorky spínačů se uloží a načtou', () => {
   const old = { schemaVersion: 21, controlLinks: { l1: { id: 'l1' } } };
-  expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
+  expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION, offers: {} });
 });
 
 it('migrace v22 → v23: dosavadní druhy kanálů aktoru zůstanou', () => {
   const old = { schemaVersion: 22, panelDevices: { a: { id: 'a', channelType: 'blind' } } };
-  expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
+  expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION, offers: {} });
 });
 
 it('migrace v23 → v24: dosavadní přístroje rozvaděče zůstanou', () => {
   const old = { schemaVersion: 23, panelDevices: { a: { id: 'a', kind: 'knxIp' } } };
-  expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
+  expect(migrateProject(old)).toEqual({ ...old, schemaVersion: SCHEMA_VERSION, offers: {} });
 });
 
 it('migrace v24 → v25: skupiny kanálů žaluziového aktoru se rozepíšou na kanály', () => {
@@ -332,6 +332,7 @@ it('migrace v24 → v25: skupiny kanálů žaluziového aktoru se rozepíšou na
   delete plain['mainsPowered'];
   expect(migrateProject(old)).toEqual({
     schemaVersion: SCHEMA_VERSION,
+    offers: {},
     panelDevices: {
       a: { ...plain, channelSupplies: [null, null, 'f2', 'f2', 'f2', 'f2'] },
       b: { ...plain, id: 'b' },

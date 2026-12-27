@@ -1030,6 +1030,7 @@
   "mainBreakerA": null,
   "name": "Zkušební dům KNX",
   "network": "TN-C-S",
+  "offers": {},
   "openings": {},
   "panelDevices": {
     "01KBS35CGEGFXE7S9R65CXWQXC": {
@@ -1561,7 +1562,7 @@
   "routingWeights": {},
   "rulesOverrides": {},
   "rulesProfile": "CZ-2026-12",
-  "schemaVersion": 26,
+  "schemaVersion": 27,
   "voltageV": 230,
   "wallNodes": {},
   "walls": {}

@@ -1,0 +1,225 @@
+import { z } from 'zod';
+import { CommandError, defineCommand } from './command';
+import { isBomKey } from './commands';
+import { isId, type Id } from './ids';
+import type { CostItem, CostSettings, ProcurementState } from './model';
+
+/** Příkazy rozpočtu: koeficienty, nastavení řádků, nabídky a plnění. Ceny jsou bez DPH. */
+
+const id = z.string().refine((v): v is Id => isId(v), 'Neplatné ID');
+const key = z.string().max(500).refine(isBomKey, 'Neplatný klíč řádku výkazu');
+const price = z.number().nonnegative().max(1e9);
+const packQty = z.number().positive().max(1e6);
+const pct = (max: number) => z.number().min(0).max(max).nullable().optional();
+const day = z.iso.date();
+
+/** Zapíše změny; null hodnotu smaže. */
+function assign<T extends object>(
+  target: T,
+  changes: { [K in keyof T]?: T[K] | null | undefined },
+) {
+  for (const k of Object.keys(changes) as (keyof T)[]) {
+    const value = changes[k];
+    if (value === null) delete target[k];
+    else if (value !== undefined) target[k] = value as T[keyof T];
+  }
+}
+
+type Nullable<T> = { [K in keyof T]?: T[K] | null | undefined };
+
+export const updateCostSettings = defineCommand<Nullable<Omit<CostSettings, 'wastePct'>>>(
+  'cost.updateSettings',
+  (draft, changes) => assign((draft.costSettings ??= {}), changes),
+  z.strictObject({
+    materialMarkupPct: pct(1000),
+    workMarkupPct: pct(1000),
+    materialVatPct: pct(100),
+    workVatPct: pct(100),
+    reservePct: pct(100),
+  }),
+);
+
+export const setGroupWaste = defineCommand<{ group: string; pct: number | null }>(
+  'cost.setGroupWaste',
+  (draft, { group, pct }) => {
+    if (!isBomKey(group + ':') || group === 'work')
+      throw new CommandError('Neplatná skupina prořezu.');
+    const settings = (draft.costSettings ??= {});
+    const waste = { ...settings.wastePct };
+    if (pct === null) delete waste[group];
+    else waste[group] = pct;
+    settings.wastePct = waste;
+  },
+  z.strictObject({ group: z.string().max(40), pct: z.number().min(0).max(100).nullable() }),
+);
+
+export const updateCostItem = defineCommand<{ key: string } & Nullable<CostItem>>(
+  'cost.updateItem',
+  (draft, { key, ...changes }) => {
+    if (key.startsWith('work:') && (changes.wastePct || changes.packQty))
+      throw new CommandError('Práce nemá prořez ani balení.');
+    if (changes.offerId) {
+      const offer = draft.offers[changes.offerId];
+      if (!offer?.items.some((i) => i.key === key))
+        throw new CommandError('Nabídka tuto položku neobsahuje.');
+    }
+    const item = { ...draft.costItems?.[key] };
+    assign(item, changes);
+    const items = (draft.costItems ??= {});
+    if (Object.keys(item).length) items[key] = item;
+    else delete items[key];
+  },
+  z.strictObject({
+    key,
+    salePriceCzk: price.nullable().optional(),
+    wastePct: pct(100),
+    packQty: packQty.nullable().optional(),
+    offerId: id.nullable().optional(),
+  }),
+);
+
+const offerFields = {
+  supplier: z.string().trim().min(1).max(150),
+  number: z.string().trim().min(1).max(80),
+  date: day,
+  validUntil: day.nullable(),
+  items: z
+    .array(
+      z.strictObject({
+        key,
+        name: z.string().trim().min(1).max(500),
+        priceCzk: price,
+        packQty: packQty.optional(),
+      }),
+    )
+    .min(1)
+    .max(5000)
+    .refine((rows) => new Set(rows.map((r) => r.key)).size === rows.length, 'Položka je dvakrát'),
+};
+const offerInput = z.strictObject({ id: id.optional(), ...offerFields });
+
+/**
+ * Bez `id` založí nabídku. Stejný dodavatel a číslo dostanou další verzi, starší verze zůstává.
+ * S `id` opraví existující, pokud není zamčená.
+ */
+export const saveOffer = defineCommand<z.infer<typeof offerInput>>(
+  'offer.save',
+  (draft, data, ctx) => {
+    const parsed = offerInput.safeParse(data);
+    if (!parsed.success)
+      throw new CommandError('Neplatná nabídka: ' + parsed.error.issues[0]?.message);
+    const { id: existing, items: rows, ...fields } = parsed.data;
+    const items = rows.map(({ packQty, ...r }) => ({
+      ...r,
+      ...(packQty === undefined ? {} : { packQty }),
+    }));
+    if (fields.validUntil && fields.validUntil < fields.date)
+      throw new CommandError('Platnost nabídky končí před jejím vystavením.');
+    const norm = (s: string) => s.toLowerCase();
+    const same = Object.values(draft.offers).filter(
+      (o) =>
+        o.id !== existing &&
+        norm(o.supplier) === norm(fields.supplier) &&
+        norm(o.number) === norm(fields.number),
+    );
+    if (!existing) {
+      const newId = ctx.ids.next();
+      draft.offers[newId] = {
+        id: newId,
+        origin: ctx.actor === 'automation' ? 'auto' : 'manual',
+        locked: false,
+        version: Math.max(0, ...same.map((o) => o.version)) + 1,
+        ...fields,
+        items,
+      };
+      return;
+    }
+    const offer = draft.offers[existing];
+    if (!offer) throw new CommandError('Nabídka nenalezena.');
+    if (offer.locked) throw new CommandError('Nabídka je zamčená. Ulož novou verzi.');
+    if (same.some((o) => o.version === offer.version))
+      throw new CommandError('Tato verze nabídky už existuje.');
+    Object.assign(offer, fields, { items });
+    // odebraná položka už cenu z nabídky mít nemůže
+    release(draft, (k, offerId) => offerId === existing && !items.some((i) => i.key === k));
+  },
+  offerInput,
+);
+
+function release(
+  draft: { costItems?: Record<string, CostItem> },
+  drop: (key: string, offerId: Id) => boolean,
+) {
+  for (const [k, item] of Object.entries(draft.costItems ?? {})) {
+    if (!item.offerId || !drop(k, item.offerId)) continue;
+    delete item.offerId;
+    if (!Object.keys(item).length) delete draft.costItems![k];
+  }
+}
+
+export const removeOffer = defineCommand<{ id: Id }>(
+  'offer.remove',
+  (draft, { id }) => {
+    const offer = draft.offers[id];
+    if (!offer) throw new CommandError('Nabídka nenalezena.');
+    if (offer.locked) throw new CommandError('Nabídka je zamčená.');
+    delete draft.offers[id];
+    release(draft, (_, offerId) => offerId === id);
+  },
+  z.strictObject({ id }),
+);
+
+export const setOfferLocked = defineCommand<{ id: Id; locked: boolean }>(
+  'offer.setLocked',
+  (draft, { id, locked }, ctx) => {
+    if (ctx.actor !== 'user') throw new CommandError('Zámek mění jen uživatel.');
+    const offer = draft.offers[id];
+    if (!offer) throw new CommandError('Nabídka nenalezena.');
+    offer.locked = locked;
+  },
+  z.strictObject({ id, locked: z.boolean() }),
+);
+
+/** Kupovat podle nabídky: všechny její položky, nebo jen vyjmenované. Ruční ceny mají dál přednost. */
+export const useOffer = defineCommand<{ offerId: Id; keys?: string[] | undefined }>(
+  'offer.use',
+  (draft, { offerId, keys }) => {
+    const offer = draft.offers[offerId];
+    if (!offer) throw new CommandError('Nabídka nenalezena.');
+    const offered = new Set(offer.items.map((i) => i.key));
+    const items = (draft.costItems ??= {});
+    for (const k of keys ?? offered) {
+      if (!offered.has(k)) throw new CommandError('Nabídka neobsahuje položku ' + k);
+      items[k] = { ...items[k], offerId };
+    }
+  },
+  z.strictObject({ offerId: id, keys: z.array(key).min(1).max(5000).optional() }),
+);
+
+const qty = z.number().nonnegative().max(1e7).optional();
+/** Plnění řádku výkazu v jedné místnosti; vynechaná množství se nemění. */
+export const setProcurement = defineCommand<
+  { key: string; roomId: string } & { [K in keyof ProcurementState]?: number | undefined }
+>(
+  'procurement.set',
+  (draft, { key, roomId, ...changes }) => {
+    const old = draft.procurement?.[key]?.[roomId];
+    // místnost smazaná z výkresu si objednané množství podrží a jde opravit
+    if (roomId !== 'none' && !draft.rooms[roomId as Id] && !old)
+      throw new CommandError('Neznámá místnost ' + roomId);
+    const next = { ordered: 0, delivered: 0, installed: 0, ...old };
+    assign(next, changes);
+    const all = (draft.procurement ??= {});
+    const rooms = (all[key] ??= {});
+    if (next.ordered || next.delivered || next.installed) rooms[roomId] = next;
+    else delete rooms[roomId];
+    if (!Object.keys(rooms).length) delete all[key];
+  },
+  z.strictObject({
+    key,
+    roomId: z.string().min(1).max(40),
+    ordered: qty,
+    delivered: qty,
+    installed: qty,
+  }),
+);

@@ -7,6 +7,7 @@ import {
   billOfMaterials,
   cableTable,
   projectBom,
+  projectPrice,
   projectCatalogItems,
 } from '@ed/electrical';
 import { loadBuiltinProfile } from '@ed/rules';
@@ -118,7 +119,7 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
         (r.item?.name ?? t('bom.unknown')) +
           (r.missingLength ? ` (${t('bom.stripMissing')}: ${r.missingLength})` : ''),
         r.item?.orderCode ?? null,
-        project.materialPricesCzk?.[`device:${r.code}`] ?? r.item?.priceCzk ?? null,
+        projectPrice(project, `device:${r.code}`) ?? r.item?.priceCzk ?? null,
         r.lengthM ?? r.count,
         r.lengthM === null ? t('bom.unit') : 'm',
       ]),
