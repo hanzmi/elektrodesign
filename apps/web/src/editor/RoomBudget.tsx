@@ -1,13 +1,25 @@
+import { Costing, Procurement } from './CostViews';
 import { Invoices } from './Invoices';
+import { Offers } from './OfferViews';
+import { StatusBadge } from './StatusViews';
 import { createPortal } from 'react-dom';
 import { distance, lerp, resolveDevice } from '@ed/geometry';
 import { writeXlsx } from '@ed/io';
 import { downloadBytes, XLSX_MIME, projectFileName } from '../file';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Id, setMaterialPrice } from '@ed/core';
-import { entityBom, filterBom, type BomLineSource } from '@ed/electrical';
-import { bomFor, bomRow, budgetSheet, roomComparison, roomLabels, roomSheet } from '../bomView';
+import { isCompany, setMaterialPrice, updateCostSettings, type Id } from '@ed/core';
+import { actualCosts, entityBom, filterBom, lineCost, type BomLineSource } from '@ed/electrical';
+import {
+  bomFor,
+  bomRow,
+  budgetSheet,
+  costSheet,
+  roomComparison,
+  roomLabels,
+  roomSheet,
+  vatNote,
+} from '../bomView';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCableTable } from './routing';
@@ -15,6 +27,15 @@ import './wall-elevation.css';
 
 const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
+const TABS = [
+  'summary',
+  'materials',
+  'labor',
+  'costing',
+  'offers',
+  'procurement',
+  'invoices',
+] as const;
 export function Budget({
   id,
   entityId,
@@ -25,12 +46,20 @@ export function Budget({
   close: () => void;
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'summary' | 'materials' | 'labor' | 'invoices'>('summary');
+  const [selectedTab, setTab] = useState<(typeof TABS)[number]>('summary');
+  const project = useProjectStore((s) => s.project);
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const company = isCompany(project);
+  // nabídky zmizí i po kroku Zpět, který režim vrátí
+  const tab = !company && selectedTab === 'offers' ? 'summary' : selectedTab;
   const [prices, setPrices] = useState(true);
   const [selectedScope, setScope] = useState<string>(id);
   const invoices = tab === 'invoices';
-  const scope = invoices ? 'all' : selectedScope;
-  const project = useProjectStore((s) => s.project);
+  /** Pohledy na celou stavbu bez tisku: balení, nabídky a faktury se po místnostech nedělí. */
+  const whole = invoices || tab === 'costing' || tab === 'offers';
+  const report = !whole && tab !== 'procurement';
+  const scope =
+    whole || (tab === 'procurement' && selectedScope === 'entity') ? 'all' : selectedScope;
   const { catalog, byCode } = useCatalog();
   const table = useCableTable();
   const [expanded, expand] = useState('');
@@ -93,6 +122,17 @@ export function Budget({
   /** Zdrojem je kabel nebo drážka: ve výkresu se ukáže prvek, u kterého začíná. */
   const alongCable = (key: string) =>
     key.startsWith('cable:') || key === 'work:vertical' || key === 'work:horizontal';
+  const statuses = useMemo(
+    () =>
+      new Map(
+        actualCosts(
+          project,
+          bom.lines,
+          scope === 'all' || scope === 'entity' ? null : scope,
+        ).rows.map((r) => [r.key, r]),
+      ),
+    [project, bom, scope],
+  );
   const all = lines.map((line) => bomRow(project, line, t));
   const labor = all.filter((r) => r.spec.group === 'work');
   const materials = all.filter((r) => r.spec.group !== 'work');
@@ -103,7 +143,7 @@ export function Budget({
     { key: 'labor', items: labor },
   ] as const;
   const visible = groups.filter(
-    (g) => g.items.length && (invoices || tab === 'summary' || tab === g.key),
+    (g) => g.items.length && (!report || tab === 'summary' || tab === g.key),
   );
   const rows = visible.flatMap((g) => g.items);
   const subtotal = (items: typeof rows) => items.reduce((sum, r) => sum + (r.cents ?? 0), 0);
@@ -174,6 +214,10 @@ export function Budget({
   );
   const checkText = t(comparison?.mismatched.length ? 'budget.checkBad' : 'budget.checkOk');
   const total = subtotal(rows);
+  /** Plán pro faktury je náklad k nákupu včetně prořezu a balení. */
+  const planned = invoices
+    ? bom.lines.map((line, i) => ({ ...all[i]!, cents: lineCost(project, line).costCents }))
+    : [];
   const caption = t(
     n || m || invalid.length
       ? 'budget.partial'
@@ -188,20 +232,25 @@ export function Budget({
     missing: labor.filter((r) => r.price === null).length,
   });
   function excel() {
-    const bytes = writeXlsx([
-      budgetSheet(title, rows, t, [
-        [caption, null, null, null, null, total / 100],
-        [project.name + ' · ' + label],
-        [t('budget.missing', { n, m })],
-        ...issueNotes.map((note) => [note]),
-        ...(includeWork ? [[workSummary], [t('budget.jobsNote')]] : []),
-        ...(includeWork && chases.length ? [[t('budget.chaseNote')]] : []),
-        ...(hasMasonry && tab !== 'labor' ? [[t('budget.masonryNote')]] : []),
-        [t('budget.note')],
-        [t('bom.note')],
-      ]),
-      ...(comparison ? [roomSheet(project, shownLines, t)] : []),
-    ]);
+    const bytes = writeXlsx(
+      tab === 'costing'
+        ? [costSheet(project, lines, t)]
+        : [
+            budgetSheet(title, rows, t, [
+              [caption, null, null, null, null, total / 100],
+              [project.name + ' · ' + label],
+              [vatNote(project, t)],
+              [t('budget.missing', { n, m })],
+              ...issueNotes.map((note) => [note]),
+              ...(includeWork ? [[workSummary], [t('budget.jobsNote')]] : []),
+              ...(includeWork && chases.length ? [[t('budget.chaseNote')]] : []),
+              ...(hasMasonry && tab !== 'labor' ? [[t('budget.masonryNote')]] : []),
+              [t('budget.note')],
+              [t('bom.note')],
+            ]),
+            ...(comparison ? [roomSheet(project, shownLines, t)] : []),
+          ],
+    );
     downloadBytes(
       bytes,
       projectFileName('rozpocet-' + title + '-' + label).replace(/\.edc$/, '.xlsx'),
@@ -213,7 +262,7 @@ export function Budget({
       <div className="elev-head">
         <strong>{t('budget.title')}</strong>
         <select
-          disabled={invoices}
+          disabled={whole}
           aria-label={t('budget.scope')}
           value={scope}
           onChange={(e) => {
@@ -230,21 +279,42 @@ export function Budget({
           <option value="none">{t('budget.none')}</option>
           {entityId && <option value="entity">{t('budget.entityScope')}</option>}
         </select>
-        {!invoices && (
-          <>
-            <button disabled={!rows.length} onClick={() => window.print()}>
-              {t('budget.print')}
-            </button>
-            <button disabled={!rows.length} onClick={excel}>
-              {t('budget.excel')}
-            </button>
-          </>
+        {report && (
+          <button disabled={!rows.length} onClick={() => window.print()}>
+            {t('budget.print')}
+          </button>
+        )}
+        {(report || tab === 'costing') && (
+          <button disabled={!rows.length} onClick={excel}>
+            {t('budget.excel')}
+          </button>
         )}
         <button onClick={close}>{t('link.close')}</button>
       </div>
+      <div className="budget-mode">
+        <div role="group" aria-label={t('budget.mode')}>
+          {(['selfBuild', 'company'] as const).map((mode) => (
+            <button
+              key={mode}
+              aria-pressed={company === (mode === 'company')}
+              onClick={() => {
+                if (company === (mode === 'company')) return;
+                const priced =
+                  Object.keys(project.materialPricesCzk ?? {}).length > 0 ||
+                  project.catalogItems.length > 0;
+                if (!priced || window.confirm(t('budget.modeConfirm.' + mode)))
+                  dispatch(updateCostSettings({ mode }));
+              }}
+            >
+              {t('budget.mode_' + mode)}
+            </button>
+          ))}
+        </div>
+        <span>{vatNote(project, t)}</span>
+      </div>
       <div className="budget-tabs">
         <div role="group" aria-label={t('budget.view')}>
-          {(['summary', 'materials', 'labor', 'invoices'] as const).map((key) => (
+          {TABS.filter((key) => company || key !== 'offers').map((key) => (
             <button
               key={key}
               aria-pressed={tab === key}
@@ -253,11 +323,11 @@ export function Budget({
                 expand('');
               }}
             >
-              {t('budget.' + key)}
+              {t('budget.' + (key === 'costing' && !company ? 'costingSelf' : key))}
             </button>
           ))}
         </div>
-        {!invoices && (
+        {report && (
           <label>
             <input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />
             {t('budget.printPrices')}
@@ -265,7 +335,18 @@ export function Budget({
         )}
       </div>
       {invoices ? (
-        <Invoices rows={rows} plan={total} partial={!!(n || m || invalid.length || !rows.length)} />
+        <Invoices
+          rows={planned}
+          rooms={roomNames}
+          plan={planned.reduce((sum, r) => sum + (r.cents ?? 0), 0)}
+          partial={!!(n || m || invalid.length || !rows.length)}
+        />
+      ) : tab === 'costing' ? (
+        <Costing lines={bom.lines} />
+      ) : tab === 'offers' ? (
+        <Offers lines={bom.lines} />
+      ) : tab === 'procurement' ? (
+        <Procurement key={scope} lines={bom.lines} roomId={scope === 'all' ? null : scope} />
       ) : (
         <>
           {rows.length > 0 &&
@@ -337,6 +418,7 @@ export function Budget({
                     <strong>
                       {caption} · {money(total)}
                     </strong>
+                    <p>{vatNote(project, t)}</p>
                     {(n > 0 || m > 0) && <p>{t('budget.missing', { n, m })}</p>}
                   </footer>
                 )}
@@ -410,7 +492,10 @@ export function Budget({
                     {rows.map((r) => (
                       <tr key={r.key}>
                         <td>
-                          {r.name}
+                          {r.name}{' '}
+                          {scope !== 'entity' && statuses.has(r.key) && (
+                            <StatusBadge row={statuses.get(r.key)!} />
+                          )}
                           <div className="budget-locations">
                             <button
                               className="linklike"
@@ -495,6 +580,7 @@ export function Budget({
                             name={r.name}
                             value={r.price}
                             own={r.own}
+                            source={r.source}
                           />
                         </td>
                         <td>{r.cost === null ? '—' : money(r.cost)}</td>
@@ -518,11 +604,13 @@ function Price({
   name,
   value,
   own,
+  source,
 }: {
   code: string;
   name: string;
   value: number | null;
   own: boolean;
+  source: 'own' | 'offer' | 'catalog' | null;
 }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
@@ -555,7 +643,7 @@ function Price({
       {!valid ? (
         <div role="alert">{t('budget.bad')}</div>
       ) : (
-        value !== null && <small>{t(own ? 'budget.own' : 'budget.catalog')}</small>
+        source && <small>{t('budget.' + source)}</small>
       )}
     </>
   );

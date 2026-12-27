@@ -112,15 +112,16 @@ export const setFloorFlags = defineCommand<{ id: Id; locked?: boolean; origin?: 
   },
 );
 
+/** Klíč řádku společného výkazu. */
+export const isBomKey = (key: string) =>
+  /^(device|frame|box|cable|panel|work|rack|network|masonry|lintel|ring|insulation|layer):/.test(
+    key,
+  );
+
 export const setMaterialPrice = defineCommand<{ key: string; price: number | null }>(
   'project.materialPrice',
   (draft, { key, price }) => {
-    if (
-      !/^(device|frame|box|cable|panel|work|rack|network|masonry|lintel|ring|insulation|layer):/.test(
-        key,
-      ) ||
-      (price !== null && (!Number.isFinite(price) || price < 0))
-    )
+    if (!isBomKey(key) || (price !== null && (!Number.isFinite(price) || price < 0)))
       throw new CommandError('Neplatná cena materiálu');
     if (price === null) {
       if (draft.materialPricesCzk) delete draft.materialPricesCzk[key];
@@ -160,7 +161,18 @@ export const saveInvoice = defineCommand<Omit<Invoice, 'id'> & { id?: Id }>(
         (data.allocations.some(
           (a) => !a.key.trim() || !a.name.trim() || !Number.isSafeInteger(a.cents) || a.cents <= 0,
         ) ||
-          new Set(data.allocations.map((a) => a.key)).size !== data.allocations.length ||
+          new Set(data.allocations.map((a) => JSON.stringify([a.key, a.roomId]))).size !==
+            data.allocations.length ||
+          data.allocations.some(
+            (a) =>
+              a.roomId !== undefined &&
+              a.roomId !== 'none' &&
+              !draft.rooms[a.roomId] &&
+              // místnost mohla z výkresu zmizet až po zaúčtování
+              !items
+                .find((i) => i.id === data.id)
+                ?.allocations?.some((old) => old.roomId === a.roomId),
+          ) ||
           data.allocations.reduce((s, a) => s + a.cents, 0) > data.amount)) ||
       !number ||
       supplier.length > 150 ||
@@ -172,7 +184,9 @@ export const saveInvoice = defineCommand<Omit<Invoice, 'id'> & { id?: Id }>(
       data.amount <= 0 ||
       !Number.isSafeInteger(data.paid) ||
       data.paid < 0 ||
-      data.paid > data.amount
+      data.paid > data.amount ||
+      (data.net !== undefined &&
+        (!Number.isSafeInteger(data.net) || data.net <= 0 || data.net > data.amount))
     )
       throw new CommandError('Neplatná faktura');
     if (

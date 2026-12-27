@@ -51,6 +51,7 @@ export const COMPARABLE = [
   'preview_strip_swap',
   'preview_cabling',
   'preview_port_link',
+  'preview_item_status',
   'preview_strip_type',
   'preview_light_group',
 ] as const;
@@ -294,6 +295,46 @@ export const features = {
       entityId: id.optional(),
       group: z.enum(BOM_GROUPS).optional(),
       sources: z.boolean().default(false),
+    }),
+  },
+  cost_report: {
+    mode: 'read',
+    description:
+      'Rozpočet celé stavby nad bill_of_materials v Kč. mode volí uživatel nebo cost.updateSettings: selfBuild (svépomoc, výchozí) má ceny s DPH bez prodeje a nabídek, company (firma) ceny bez DPH. Přepnutí ceny nepřepočítá. buyQty je množství k nákupu s prořezem (wastePct) a balením (packQty). priceCzk je nákupní cena a priceSource její zdroj: own ruční, offer vybraná nabídka, catalog. Jen firma: salePriceCzk je prodejní cena, ownSale ruční, summary má i prodej, marži a DPH, null znamená nezadáno. only vybere řádky bez nákupní (unpriced) nebo prodejní ceny (unsold). Mění se příkazy project.materialPrice, cost.updateSettings, cost.setGroupWaste a cost.updateItem.',
+    schema: z.strictObject({
+      offset: paging.offset,
+      limit: z.int().min(1).max(500).default(100),
+      only: z.enum(['unpriced', 'unsold']).optional(),
+    }),
+  },
+  compare_offers: {
+    mode: 'read',
+    description:
+      'Jen v režimu firmy (mode company). Porovná nabídky dodavatelů a jejich verze nad množstvím k nákupu, ceny v Kč bez DPH. Bez offerIds všechny. cells jsou ve stejném pořadí jako offers, null = nabídka položku neoceňuje, best = nejnižší náklad, changeCzk = změna proti předchozí verzi. commonCzk sčítá jen položky oceněné ve všech nabídkách, missing je materiál bez ceny v nabídce. Nabídku uloží offer.save (stejný dodavatel a číslo bez id = nová verze), vybere offer.use. Ruční ceny mají vždy přednost, zamčenou nabídku nelze měnit.',
+    schema: z.strictObject({
+      offset: paging.offset,
+      limit: z.int().min(1).max(200).default(50),
+      offerIds: z.array(id).min(1).max(20).optional(),
+    }),
+  },
+  procurement_report: {
+    mode: 'read',
+    description:
+      'Plán, objednáno, dodáno a namontováno po položkách výkazu včetně stavového štítku pro místnost roomId (none = společné položky), bez ní celá stavba. Zapisuje procurement.set. Porovnání s fakturami je soukromé, viz read_private_section, sekce invoicePlan.',
+    schema: z.strictObject({
+      offset: paging.offset,
+      limit: z.int().min(1).max(500).default(100),
+      roomId: id.optional(),
+    }),
+  },
+  preview_item_status: {
+    mode: 'proposal',
+    description:
+      'Nastaví stavový štítek položkám výkazu (keys z procurement_report) v místnosti roomId, bez ní všude. statusId ze statuses v procurement_report, null štítek zruší. Štítek s krokem step doplní množství do plánu. Samotné štítky mění příkazy cost.saveStatus a cost.removeStatus.',
+    schema: z.strictObject({
+      keys: z.array(id).min(1).max(100),
+      statusId: id.nullable(),
+      roomId: id.optional(),
     }),
   },
   network_bom: {

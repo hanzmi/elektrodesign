@@ -260,7 +260,7 @@ it('katalogová cena platí pro DIN, kabel i tvárnici, vlastní má přednost',
     lines.flatMap((l) => (l.spec.group === group && l.priceCzk !== null ? [l.priceCzk] : []));
   expect([price('panel'), price('cable'), price('masonry')]).toEqual([[240], [12], [55]]);
   const line = lines.find((l) => l.spec.group === 'masonry')!;
-  expect(linePrice({ materialPricesCzk: { [line.key]: 0 } }, line)).toEqual({
+  expect(linePrice({ materialPricesCzk: { [line.key]: 0 } }, line)).toMatchObject({
     price: 0,
     own: true,
     cents: 0,

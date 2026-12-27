@@ -21,15 +21,34 @@ function options(opts?: RoutingOptions) {
   return opts;
 }
 import { stripItem, readStrip } from './stripTypes';
-import { entityBom, filterBom, planStripLinks } from '@ed/electrical';
-import { bomFor, bomRow, roomComparison } from './bomView';
+import {
+  type ActualRow,
+  type BomLine,
+  type CostPart,
+  actualCosts,
+  compareOffers,
+  entityBom,
+  filterBom,
+  planStripLinks,
+  projectCost,
+  statusChanges,
+} from '@ed/electrical';
+import { bomFor, bomRow, roomComparison, statusName } from './bomView';
 import { tableFor } from './editor/routing';
 import i18n from './i18n';
 import { poeReport } from '@ed/lowvoltage';
 import { masonryCorners, masonryPlan, masonryView } from '@ed/geometry';
 import { groupAddressCsv, groupAddressXml, dcBalance, ledChannelLoads } from '@ed/electrical';
 import type { z } from 'zod';
-import { editorCommands, type Project, type Id, createUlidGenerator } from '@ed/core';
+import {
+  costStatuses,
+  editorCommands,
+  isCompany,
+  type Project,
+  type Id,
+  type Invoice,
+  createUlidGenerator,
+} from '@ed/core';
 import { resolveFloorRooms } from '@ed/geometry';
 import type { ItemOf } from '@ed/electrical';
 import { type Comparable, type Feature, features } from './mcpFeatures';
@@ -97,6 +116,57 @@ function draftProposal(name: Comparable, p: Project, args: unknown, opts: Routin
       return 'operations' in next ? editProposal(p, next, opts) : next;
     }
   }
+}
+const czk = <T extends number | null>(cents: T) => (cents === null ? null : cents / 100) as T;
+const linesOf = (p: Project, opts?: RoutingOptions, library?: typeof DEFAULT_CATALOG_CZ.items) =>
+  bomFor(
+    p,
+    { ...DEFAULT_CATALOG_CZ, items: library ?? DEFAULT_CATALOG_CZ.items },
+    tableFor(p, options(opts)),
+  ).lines;
+function actuals(
+  p: Project,
+  lines: readonly BomLine[],
+  roomId: string | undefined,
+  invoices: readonly Invoice[],
+) {
+  if (roomId && roomId !== 'none' && !p.rooms[roomId as Id])
+    throw Error('Neznámá místnost ' + roomId);
+  return actualCosts(p, lines, roomId ?? null, invoices);
+}
+const actualFields = (p: Project, r: ActualRow) => ({
+  key: r.key,
+  name: r.line ? bomRow(p, r.line, i18n.t).name : r.name,
+  /** Položka už ve výkazu není. */
+  removed: !r.line,
+  planQty: r.planQty,
+  planCzk: czk(r.planCents),
+});
+/** Plán proti fakturám. Volá se jen se souhlasem pro deník a faktury. */
+export function invoicePlan(
+  p: Project,
+  { roomId, offset, limit }: { roomId?: string | undefined; offset: number; limit: number },
+  opts: RoutingOptions,
+  library: typeof DEFAULT_CATALOG_CZ.items,
+) {
+  const result = actuals(p, linesOf(p, opts, library), roomId, p.invoices ?? []);
+  return {
+    vatIncluded: !isCompany(p),
+    planCzk: czk(result.planCents),
+    billedCzk: czk(result.billedCents),
+    sharedCzk: czk(result.sharedCents),
+    unassignedCzk: czk(result.unassignedCents),
+    unpriced: result.unpriced,
+    ...page(
+      result.rows.map((r) => ({
+        ...actualFields(p, r),
+        billedCzk: czk(r.billedCents),
+        sharedCzk: czk(r.sharedCents),
+        leftCzk: czk(r.leftCents),
+      })),
+      { offset, limit },
+    ),
+  };
 }
 const handlers: Handlers = {
   compare_alternatives(p, _item, { alternatives }, opts, library) {
@@ -300,16 +370,12 @@ const handlers: Handlers = {
     if (roomId) lines = filterBom(lines, (s) => (s.roomId ?? 'none') === roomId);
     if (group) lines = lines.filter((l) => l.spec.group === group);
     const { rows, ...totals } = roomComparison(p, lines, i18n.t);
-    const czk = (cents: number) => cents / 100;
     return {
       total: lines.length,
       offset,
       items: lines.slice(offset, offset + limit).map((line) => {
-        const { sources, spec, name, key, trade, unit, qty, missing, price, own, cost } = bomRow(
-          p,
-          line,
-          i18n.t,
-        );
+        const { sources, spec, name, key, trade, unit, qty, missing, price, own, source, cost } =
+          bomRow(p, line, i18n.t);
         const { group, ...parameters } = spec;
         return {
           key,
@@ -321,6 +387,7 @@ const handlers: Handlers = {
           missing,
           priceCzk: price,
           ownPrice: own,
+          priceSource: source,
           totalCzk: cost === null ? null : czk(cost),
           parameters:
             'item' in parameters
@@ -334,6 +401,7 @@ const handlers: Handlers = {
           ...(args.sources ? { sources } : {}),
         };
       }),
+      vatIncluded: !isCompany(p),
       materialCzk: czk(totals.materialCents),
       workCzk: czk(totals.workCents),
       totalCzk: czk(totals.totalCents),
@@ -351,6 +419,135 @@ const handlers: Handlers = {
         mismatched: totals.mismatched,
       },
       issues: bom.issues,
+    };
+  },
+  cost_report(p, _item, { only, offset, limit }, opts, library) {
+    const lines = linesOf(p, opts, library);
+    const cost = projectCost(p, lines);
+    const names = new Map(lines.map((l) => [l.key, bomRow(p, l, i18n.t)]));
+    const wanted = only && new Set(cost[only]);
+    const rows = cost.rows.filter((r) => !wanted || wanted.has(r.key));
+    const part = (v: CostPart) =>
+      !isCompany(p)
+        ? {
+            costCzk: czk(v.costCents),
+            reserveCzk: czk(v.reserveCents),
+            totalCzk: czk(v.netCents),
+          }
+        : {
+            costCzk: czk(v.costCents),
+            saleCzk: czk(v.saleCents),
+            marginCzk: czk(v.marginCents),
+            marginPct: v.marginPct,
+            reserveCzk: czk(v.reserveCents),
+            netCzk: czk(v.netCents),
+            vatCzk: czk(v.vatCents),
+            grossCzk: czk(v.grossCents),
+          };
+    const company = isCompany(p);
+    if (!company && only === 'unsold') throw Error('Prodejní ceny jsou jen v režimu firmy.');
+    return {
+      mode: company ? 'company' : 'selfBuild',
+      vatIncluded: !company,
+      settings: p.costSettings ?? {},
+      summary: { material: part(cost.material), work: part(cost.work), total: part(cost.total) },
+      unpriced: cost.unpriced.length,
+      ...(company ? { unsold: cost.unsold.length } : {}),
+      incomplete: cost.incomplete,
+      ...page(
+        rows.map((r) => ({
+          key: r.key,
+          name: names.get(r.key)!.name,
+          unit: names.get(r.key)!.unit,
+          work: r.work,
+          qty: r.qty,
+          wastePct: r.wastePct,
+          packQty: r.packQty,
+          buyQty: r.buyQty,
+          priceCzk: r.price,
+          priceSource: r.source,
+          costCzk: czk(r.costCents),
+          ...(company
+            ? {
+                offerId: p.costItems?.[r.key]?.offerId ?? null,
+                salePriceCzk: r.sale,
+                ownSale: r.ownSale,
+                saleCzk: czk(r.saleCents),
+              }
+            : {}),
+        })),
+        { offset, limit },
+      ),
+    };
+  },
+  compare_offers(p, _item, { offerIds, offset, limit }, opts, library) {
+    const lines = linesOf(p, opts, library);
+    const result = compareOffers(p, lines, offerIds as Id[] | undefined);
+    return {
+      offers: result.offers.map(({ offer: { items, ...offer }, ...v }) => ({
+        ...offer,
+        items: items.length,
+        totalCzk: czk(v.totalCents),
+        commonCzk: czk(v.commonCents),
+        missing: v.missing,
+        extra: v.extra,
+      })),
+      common: result.common,
+      ...page(
+        result.rows.map((r) => ({
+          key: r.key,
+          name: bomRow(p, r.line, i18n.t).name,
+          currentPriceCzk: r.current.price,
+          priceSource: r.current.source,
+          cells: r.cells.map(
+            (c) =>
+              c && {
+                priceCzk: c.priceCzk,
+                totalCzk: czk(c.cents),
+                best: c.best,
+                changeCzk: c.changeCzk,
+              },
+          ),
+        })),
+        { offset, limit },
+      ),
+    };
+  },
+  procurement_report(p, _item, { roomId, ...paging }, opts, library) {
+    // faktury se nečtou, patří pod zvláštní souhlas
+    const { rows, planCents, unpriced } = actuals(p, linesOf(p, opts, library), roomId, []);
+    return {
+      vatIncluded: !isCompany(p),
+      planCzk: czk(planCents),
+      unpriced,
+      statuses: costStatuses(p).map((s) => ({ ...s, name: statusName(s, i18n.t) })),
+      ...page(
+        rows.map((r) => ({
+          ...actualFields(p, r),
+          ordered: r.ordered,
+          delivered: r.delivered,
+          installed: r.installed,
+          statusId: r.statusId,
+          mixedStatus: r.mixedStatus,
+        })),
+        paging,
+      ),
+    };
+  },
+  preview_item_status(p, _item, { keys, statusId, roomId }, opts, library) {
+    const rows = new Map(
+      actuals(p, linesOf(p, opts, library), roomId, []).rows.map((r) => [r.key, r]),
+    );
+    return {
+      operations: [...new Set(keys)].flatMap((key) => {
+        const row = rows.get(key);
+        if (!row) throw Error('Položka ve výkazu není: ' + key);
+        return statusChanges(p, row, statusId).map((payload) => ({
+          action: 'update',
+          entity: 'command',
+          data: { type: 'procurement.set', payload },
+        }));
+      }),
     };
   },
   cable_sizing(p, itemOf, { deviceId, circuit, status, tables, offset, limit }, opts) {

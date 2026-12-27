@@ -46,6 +46,10 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   invoices: false,
   name: null,
   materialPricesCzk: null,
+  costSettings: null,
+  costItems: null,
+  procurement: null,
+  costStatuses: null,
   placementDefaults: null,
   importProfiles: null,
   floorOrder: 'construction',
@@ -139,6 +143,8 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
     racks: lowVoltage,
     rackDevices: lowVoltage,
     portLinks: lowVoltage,
+    // nabídka obvykle míchá profese, proto je společná
+    offers: () => [],
   };
 
   const out: TradeChange[] = [];

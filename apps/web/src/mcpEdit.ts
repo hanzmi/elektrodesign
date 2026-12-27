@@ -704,6 +704,7 @@ const collections = [
   'racks',
   'rackDevices',
   'portLinks',
+  'offers',
 ] as const;
 // A new project field must be classified for the MCP diff, including new entity tables.
 const projectFields = {
@@ -712,6 +713,10 @@ const projectFields = {
   diary: false,
   invoices: false,
   materialPricesCzk: true,
+  costSettings: true,
+  costItems: true,
+  procurement: true,
+  costStatuses: true,
   name: true,
   rulesProfile: true,
   network: true,

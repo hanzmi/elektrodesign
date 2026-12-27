@@ -398,13 +398,25 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Materiál a rozpočet',
-    files: ['editor/RoomBudget.tsx', 'editor/RoomBudgetButton.tsx'],
-    tools: ['bill_of_materials'],
-    commands: ['project.materialPrice'],
+    files: [
+      'editor/RoomBudget.tsx',
+      'editor/RoomBudgetButton.tsx',
+      'editor/CostViews.tsx',
+      'editor/OfferViews.tsx',
+      'editor/StatusViews.tsx',
+    ],
+    tools: [
+      'bill_of_materials',
+      'cost_report',
+      'compare_offers',
+      'procurement_report',
+      'preview_item_status',
+    ],
+    commands: ['project.materialPrice', 'cost.', 'offer.', 'procurement.set'],
     ribbon: ['action.exportBom', 'setup.backup'],
     outputs: {
       'editor/RoomBudget.tsx': [
-        { what: 'rozpočet XLSX', way: { mcp: ['bill_of_materials'] } },
+        { what: 'rozpočet XLSX', way: { mcp: ['bill_of_materials', 'cost_report'] } },
         { what: 'tisk rozpočtu', way: { mcp: ['bill_of_materials'] } },
       ],
     },

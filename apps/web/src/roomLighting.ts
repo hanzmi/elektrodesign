@@ -8,6 +8,7 @@ import {
   ledPreviewGroups,
   ledColorWattsPerM,
   ledWattsPerM,
+  projectPrice,
   type ItemOf,
 } from '@ed/electrical';
 export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, itemOf: ItemOf) {
@@ -76,7 +77,7 @@ export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, it
     lights.filter((l) => l.strip).map((l) => l.d),
     itemOf,
   ).map(({ code, item, lengthM, missingLength }) => {
-    const priceCzk = p.materialPricesCzk?.['device:' + code] ?? item?.priceCzk ?? null;
+    const priceCzk = projectPrice(p, 'device:' + code) ?? item?.priceCzk ?? null;
     return {
       code,
       name: item?.name ?? code,

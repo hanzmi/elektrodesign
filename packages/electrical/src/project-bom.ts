@@ -1,5 +1,5 @@
 import { extraProducts, type Catalog, type CatalogCategory, type CatalogItem } from '@ed/catalog';
-import type { Id, Project, RackDeviceKind } from '@ed/core';
+import { isCompany, type Id, type Project, type RackDeviceKind } from '@ed/core';
 import {
   masonryQuantities,
   resolveDevice,
@@ -392,13 +392,44 @@ export function entityBom(p: Project, lines: readonly BomLine[], id: Id) {
   );
 }
 
-/** Vlastní cena projektu má přednost před katalogem. Částka v haléřích; null = bez ceny. */
-export function linePrice(p: Pick<Project, 'materialPricesCzk'>, row: BomLine) {
+type Prices = Pick<Project, 'materialPricesCzk'> &
+  Partial<Pick<Project, 'costItems' | 'offers' | 'costSettings'>>;
+
+/** Položka nabídky, podle které se řádek kupuje. Nabídky platí jen v režimu firmy. */
+const chosenOffer = (p: Prices, key: string) => {
+  if (!isCompany(p)) return undefined;
+  const offerId = p.costItems?.[key]?.offerId;
+  return offerId ? p.offers?.[offerId]?.items.find((i) => i.key === key) : undefined;
+};
+
+/** Cena projektu bez katalogu: ruční, jinak z vybrané nabídky. */
+export const projectPrice = (p: Prices, key: string): number | undefined =>
+  p.materialPricesCzk?.[key] ?? chosenOffer(p, key)?.priceCzk;
+
+export interface LinePrice {
+  price: number | null;
+  /** Ručně zadaná cena. */
+  own: boolean;
+  source: 'own' | 'offer' | 'catalog' | null;
+  /** Balení vybrané nabídky, i když cenu určuje ruční hodnota. */
+  offerPack: number | null;
+  cents: number | null;
+}
+
+/**
+ * Nákupní cena (firma bez DPH, svépomoc s DPH): ruční cena projektu, vybraná nabídka, katalog. Částka v haléřích za
+ * množství z výkresu; null = bez ceny.
+ */
+export function linePrice(p: Prices, row: BomLine): LinePrice {
   const custom = p.materialPricesCzk?.[row.key];
-  const price = custom ?? row.priceCzk;
+  const offer = chosenOffer(p, row.key);
+  const price = custom ?? offer?.priceCzk ?? row.priceCzk;
   return {
     price,
     own: custom !== undefined,
+    source:
+      custom !== undefined ? 'own' : offer ? 'offer' : row.priceCzk !== null ? 'catalog' : null,
+    offerPack: offer?.packQty ?? null,
     cents: price === null ? null : Math.round(row.qty * Math.round(price * 100)),
   };
 }

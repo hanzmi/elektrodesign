@@ -16,10 +16,10 @@
   font-size: 18px;
   margin-top: 6px;
 }
-.invoice-summary > div:last-child {
+.invoice-summary > div:last-child:not(.over) {
   background: #e5f5f2;
 }
-.invoice-summary > div.over:last-child {
+.invoice-summary > div.over {
   background: #fff1df;
   color: #963c00;
 }
@@ -196,4 +196,117 @@ dialog.budget .bill-split button {
   .bill-part span {
     grid-column: 1/-1;
   }
+}
+.costing .invoice-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.cost-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.cost-fields input {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 4px;
+  border: 1px solid #879ead;
+  border-radius: 5px;
+  font: inherit;
+  padding: 5px;
+  box-sizing: border-box;
+}
+.costing details {
+  margin: 14px 0;
+}
+.budget .costing td input:not([type='checkbox']) {
+  width: 85px;
+}
+.budget .costing td input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+.budget .costing tr.unpriced,
+.costing .hint.warn {
+  background: #fff1df;
+}
+.costing .hint.warn {
+  padding: 10px;
+}
+.costing td.best {
+  background: #e5f5f2;
+}
+dialog.budget .costing td button {
+  margin: 3px;
+  padding: 5px 9px;
+}
+dialog.budget .costing button[aria-pressed='true'],
+dialog.budget .costing .add-invoice {
+  color: white;
+  background: #075784;
+}
+.budget-mode,
+.budget-mode [role='group'] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.budget-mode {
+  gap: 14px;
+  margin-top: 14px;
+}
+dialog.budget .budget-mode button[aria-pressed='true'] {
+  color: white;
+  background: #075784;
+  border-color: #075784;
+}
+
+.cost-status {
+  display: inline-block;
+  border: 1px solid #879ead;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.budget select.cost-status {
+  font: inherit;
+  font-weight: 600;
+  padding: 5px 10px;
+  max-width: 150px;
+}
+.cost-status option {
+  background: white;
+  color: #19354a;
+}
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.status-row input[type='color'] {
+  width: 40px;
+  height: 34px;
+  padding: 2px;
+}
+.status-row input:not([type='color']),
+.status-row select {
+  font: inherit;
+  padding: 7px;
+  border: 1px solid #879ead;
+  border-radius: 5px;
+}
+dialog.budget .status-row input:not([type='color']) {
+  width: 240px;
+}
+dialog.budget .status-row input[type='color'] {
+  width: 40px;
 }

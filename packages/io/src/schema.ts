@@ -1,4 +1,6 @@
 import {
+  PROCUREMENT_STEPS,
+  costStatuses,
   expandedBounds,
   EQUIPMENT_TYPES,
   ZONE_TARGETS,
@@ -584,6 +586,26 @@ const autoRouteSchema = z.preprocess(
 );
 
 /** Schéma projektu ve verzi SCHEMA_VERSION. Při změně modelu přidej migraci v migrations.ts. */
+const percent = (max: number) => z.number().min(0).max(max);
+export const offerSchema = z.strictObject({
+  ...entity,
+  supplier: z.string().trim().min(1).max(150),
+  number: z.string().trim().min(1).max(80),
+  version: z.int().positive(),
+  date: z.iso.date(),
+  validUntil: z.iso.date().nullable(),
+  items: z
+    .array(
+      z.strictObject({
+        key: z.string().min(1),
+        name: z.string().min(1),
+        priceCzk: z.number().nonnegative(),
+        packQty: z.number().positive().optional(),
+      }),
+    )
+    .refine((rows) => new Set(rows.map((r) => r.key)).size === rows.length),
+});
+
 export const projectSchema = z
   .strictObject({
     id,
@@ -700,6 +722,7 @@ export const projectSchema = z
                   key: z.string().trim().min(1),
                   name: z.string().trim().min(1),
                   cents: z.int().positive(),
+                  roomId: z.string().min(1).optional(),
                 }),
               )
               .optional(),
@@ -708,18 +731,69 @@ export const projectSchema = z
             date: z.iso.date(),
             amount: z.int().positive(),
             paid: z.int().nonnegative(),
+            net: z.int().positive().optional(),
           })
           .refine(
             (i) =>
               i.paid <= i.amount &&
+              (i.net ?? 0) <= i.amount &&
               (!i.allocations ||
-                (new Set(i.allocations.map((a) => a.key)).size === i.allocations.length &&
+                (new Set(i.allocations.map((a) => JSON.stringify([a.key, a.roomId]))).size ===
+                  i.allocations.length &&
                   i.allocations.reduce((s, a) => s + a.cents, 0) <= i.amount)),
           ),
       )
       .refine((rows) => new Set(rows.map((i) => i.id)).size === rows.length)
       .optional(),
     materialPricesCzk: z.record(z.string(), z.number().nonnegative()).optional(),
+    costSettings: z
+      .strictObject({
+        mode: z.enum(['selfBuild', 'company']).optional(),
+        materialMarkupPct: percent(1000).optional(),
+        workMarkupPct: percent(1000).optional(),
+        materialVatPct: percent(100).optional(),
+        workVatPct: percent(100).optional(),
+        reservePct: percent(100).optional(),
+        wastePct: z.record(z.string(), percent(100)).optional(),
+      })
+      .optional(),
+    costItems: z
+      .record(
+        z.string(),
+        z.strictObject({
+          salePriceCzk: z.number().nonnegative().optional(),
+          wastePct: percent(100).optional(),
+          packQty: z.number().positive().optional(),
+          offerId: id.optional(),
+        }),
+      )
+      .optional(),
+    offers: z.record(z.string(), offerSchema),
+    costStatuses: z
+      .array(
+        z.strictObject({
+          id: z.string().min(1),
+          name: z.string().min(1).optional(),
+          color: z.string().regex(/^#[0-9a-f]{6}$/i),
+          step: z.enum(PROCUREMENT_STEPS).optional(),
+        }),
+      )
+      .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
+      .optional(),
+    procurement: z
+      .record(
+        z.string(),
+        z.record(
+          z.string(),
+          z.strictObject({
+            ordered: z.number().nonnegative(),
+            delivered: z.number().nonnegative(),
+            installed: z.number().nonnegative(),
+            statusId: z.string().min(1).optional(),
+          }),
+        ),
+      )
+      .optional(),
     lowVoltage: z.strictObject({
       rackAssignment: z.enum(['single', 'perFloor']),
       dataCableType: z.string().min(1).nullable(),
@@ -768,11 +842,26 @@ export const projectSchema = z
       'racks',
       'rackDevices',
       'portLinks',
+      'offers',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
         ref(value.id === key, [coll, key], 'Klíč neodpovídá ID entity.');
       }
     }
+    for (const [key, item] of Object.entries(p.costItems ?? {}))
+      ref(
+        !item.offerId || item.offerId in p.offers,
+        ['costItems', key, 'offerId'],
+        'Nabídka neexistuje.',
+      );
+    const statuses = new Set(costStatuses(p as Pick<Project, 'costStatuses'>).map((s) => s.id));
+    for (const [key, rooms] of Object.entries(p.procurement ?? {}))
+      for (const [roomId, v] of Object.entries(rooms))
+        ref(
+          !v.statusId || statuses.has(v.statusId),
+          ['procurement', key, roomId, 'statusId'],
+          'Štítek neexistuje.',
+        );
     for (const e of Object.values(p.equipment))
       ref(e.floorId in p.floors, ['equipment', e.id, 'floorId'], 'Podlaží neexistuje.');
     for (const zone of Object.values(p.protectionZones)) {

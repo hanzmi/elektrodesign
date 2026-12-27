@@ -1,10 +1,11 @@
 import type { Catalog } from '@ed/catalog';
-import type { Id, Project } from '@ed/core';
+import { isCompany, type CostStatus, type Id, type Project } from '@ed/core';
 import {
   FUSE_TERMINAL,
   bomTotals,
   linePrice,
   projectBom,
+  projectCost,
   type BomLine,
   type CableTable,
 } from '@ed/electrical';
@@ -103,16 +104,23 @@ const labels = (sources: BomLine['sources']) =>
     .sort((a, b) => a.localeCompare(b, 'cs', { numeric: true }))
     .join(', ');
 
+export const statusName = (s: CostStatus, t: TFunction) => s.name ?? t('status.default.' + s.id);
+
+/** Zda jsou ceny výkazu s DPH, nebo bez. Patří ke každému součtu. */
+export const vatNote = (p: Project, t: TFunction) =>
+  t(isCompany(p) ? 'budget.vatCompany' : 'budget.vatSelf');
+
 export type BomRow = ReturnType<typeof bomRow>;
 /** Řádek výkazu s názvem a cenou. `cost` je null, když částka není úplně nebo vůbec známá. */
 export function bomRow(p: Project, line: BomLine, t: TFunction) {
-  const { price, own, cents } = linePrice(p, line);
+  const { price, own, source, cents } = linePrice(p, line);
   return {
     ...line,
     name: specName(line, t),
     unit: line.unit === 'ks' ? t('bom.unit') : line.unit,
     price,
     own,
+    source,
     cents,
     cost: !line.qty && line.missing ? null : cents,
   };
@@ -175,6 +183,74 @@ export function budgetSheet(
       ]),
       [],
       ...footer,
+    ],
+  };
+}
+
+/** Interní kalkulace s nákupem a marží. Není součástí výkazu pro předání. */
+export function costSheet(p: Project, lines: readonly BomLine[], t: TFunction): XlsxSheet {
+  const cost = projectCost(p, lines);
+  const company = isCompany(p);
+  const own = (key: string) => t('cost.' + key + (company ? '' : 'Self'));
+  const czk = (cents: number | null) => (cents === null ? null : cents / 100);
+  const parts = [cost.material, cost.work, cost.total];
+  return {
+    name: t(company ? 'budget.costing' : 'budget.costingSelf'),
+    columnWidths: [65, 14, 12, 12, 14, 17, 17, 17, 17, 17],
+    rows: [
+      [
+        t('budget.item'),
+        t('budget.amount'),
+        t('budget.measure'),
+        t('cost.wastePct'),
+        t('cost.packQty'),
+        t('cost.buyQty'),
+        t('budget.unit'),
+        own('costCents'),
+        ...(company ? [t('cost.salePrice'), t('cost.saleCents')] : []),
+      ],
+      ...cost.rows.map((r, i) => {
+        const row = bomRow(p, lines[i]!, t);
+        return [
+          row.name,
+          r.qty,
+          row.unit,
+          r.wastePct,
+          r.packQty,
+          r.buyQty,
+          r.price,
+          czk(r.costCents),
+          ...(company ? [r.sale, czk(r.saleCents)] : []),
+        ];
+      }),
+      [],
+      [null, t('budget.materials'), t('budget.labor'), t('budget.cost')],
+      ...(company
+        ? ([
+            'costCents',
+            'saleCents',
+            'marginCents',
+            'reserveCents',
+            'netCents',
+            'vatCents',
+            'grossCents',
+          ] as const)
+        : (['costCents', 'reserveCents', 'netCents'] as const)
+      ).map((key) => [
+        key === 'reserveCents' ? t('cost.reserveCents') : own(key),
+        ...parts.map((v) => czk(v[key])),
+      ]),
+      ...(company ? [[t('cost.marginPct'), ...parts.map((v) => v.marginPct)]] : []),
+      [],
+      [
+        t(company ? 'cost.missing' : 'cost.missingSelf', {
+          unpriced: cost.unpriced.length,
+          unsold: cost.unsold.length,
+          incomplete: cost.incomplete.length,
+        }),
+      ],
+      [t(company ? 'cost.note' : 'cost.noteSelf')],
+      [t('bom.note')],
     ],
   };
 }

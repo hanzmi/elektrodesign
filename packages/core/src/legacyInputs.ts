@@ -830,11 +830,17 @@ const shape97 = z.strictObject({
   invoiceIds: z.array(id),
   id: id.optional(),
 });
-const shape98 = z.strictObject({ key: z.string(), name: z.string(), cents: z.number() });
+const shape98 = z.strictObject({
+  key: z.string(),
+  name: z.string(),
+  cents: z.number(),
+  roomId: z.union([id, z.literal('none')]).optional(),
+});
 const shape99 = z.strictObject({ assetId: z.string(), name: z.string() });
 const shape100 = z.strictObject({
   number: z.string(),
   allocations: z.array(shape98).optional(),
+  net: z.number().optional(),
   attachment: shape99.optional(),
   supplier: z.string(),
   date: z.string(),
