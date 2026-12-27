@@ -28,6 +28,8 @@ export * from './starter-layout';
 export * from './wall-elevation';
 export * from './masonry';
 export * from './masonry-run';
+export * from './masonry-view';
+export * from './masonry-quantities';
 export * from './lintel-routing';
 export * from './wall-riser';
 export * from './light-layout';

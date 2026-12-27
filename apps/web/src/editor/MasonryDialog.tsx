@@ -1,8 +1,8 @@
-import { masonryView } from '../masonryView';
 import { createPortal } from 'react-dom';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
+  masonryView,
   openingWallSpan,
   wallElevation,
   elevationMove,

@@ -1,7 +1,13 @@
 import type { Masonry, Project, Wall } from '@ed/core';
-import { roomFloors, masonryRun } from '@ed/geometry';
-export function masonryView(project: Project, wall: Wall) {
-  const levels = roomFloors(project, wall.floorId);
+import { masonryRun } from './masonry-run';
+import { roomFloors } from './resolve';
+
+/** Podklady kladečského plánu průběžné stěny. `levels` jde předat, počítá-li se víc stěn podlaží. */
+export function masonryView(
+  project: Project,
+  wall: Wall,
+  levels = roomFloors(project, wall.floorId),
+) {
   const view = (() => {
     const run = masonryRun(project, wall);
     const openings = run.openings.map((o) => {

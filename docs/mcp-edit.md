@@ -106,3 +106,17 @@ Příklad vstupu `preview_products` pro fiktivní model
 Po schválení vyberte model ve vlastnostech rozvaděče nebo navrhněte jeho přidání přes `preview_add_din` s `panelId` a `modelCode`. Přístroj dostane kopii technických parametrů a odkaz na výchozí model. Ruční změny parametrů nemění katalog. Při změně druhu přístroje se odkaz odstraní.
 
 Nový formát .edc v26 zachovává starší přístroje bez odkazu na model. Společný přehled je v postranním katalogu pod „Všechny výrobky a ceny“. Umístění prvků zůstává v editorech jednotlivých profesí.
+
+## Společný výkaz stavby
+
+`bill_of_materials` vrací stejné řádky, množství a ceny jako Materiál a rozpočet, tisk a XLSX. Obsahuje elektro, KNX, osvětlení, kabely, racky, patch kabely, zdivo, překlady, věnce, izolace a práce. Stránkuje se přes `offset` a `limit` (nejvýše 500).
+
+- `roomId` omezí výkaz na místnost, `none` na společné položky a prvky mimo místnost. `entityId` vrátí jen podíl jednoho prvku, rámečku, přístroje, stěny nebo otvoru. `group` vybere skupinu řádků.
+- `sources: true` přidá ke každému řádku zdroje: `id` entity, místo ve výkresu `at`, místnost a množství. Součet zdrojů je množství řádku.
+- `comparison` porovnává součet místností a společných položek s celkem. Množství musí souhlasit přesně, `mismatched` je proto prázdné. `roundingCzk` je rozdíl zaokrouhlením na haléře.
+- `issues` jsou stěny bez kladečského plánu (`noPlan`), s neplatným plánem (`invalid`) nebo k ověření (`check`). Zdivo prvních dvou ve výkazu chybí.
+- Cenu lze navrhnout příkazem `project.materialPrice` s klíčem řádku `key`.
+
+`network_bom` popisuje porty a zakončení. Kusy a kabely z něj už společný výkaz obsahuje, nesčítají se.
+
+Dořez se počítá jako celá tvárnice. Izolace je plocha v ose stěny po odečtení otvorů, bez nároží a prořezu. SDK konstrukce, malta, výztuž věnce, keystony a délky patch kabelů v modelu nejsou, a proto ve výkazu chybí.

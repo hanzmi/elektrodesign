@@ -50,6 +50,7 @@ it('nabízí simulaci pro čtení a skupiny jen pro návrhy', async () => {
     'validate_network',
     'poe_report',
     'network_bom',
+    'bill_of_materials',
   ])
     expect(read).toContain(name);
   const writable = await list('propose');

@@ -1,0 +1,450 @@
+import { extraProducts, type Catalog, type CatalogCategory, type CatalogItem } from '@ed/catalog';
+import type { Id, Project, RackDeviceKind } from '@ed/core';
+import {
+  masonryQuantities,
+  resolveDevice,
+  type MasonryIssue,
+  type MasonryMaterial,
+} from '@ed/geometry';
+import { disciplineOf, rackModels } from '@ed/lowvoltage';
+import {
+  billOfMaterials,
+  projectCatalogItems,
+  type BomFrameRow,
+  type BomPanelDeviceRow,
+  type BomSource,
+} from './bom';
+import { deviceInfos } from './proposal';
+import type { CableTable } from './routing/table';
+
+export type BomTrade = 'electrical' | 'knx' | 'lighting' | 'lowVoltage' | 'construction';
+
+/** Co řádek výkazu popisuje. Název skládá uživatelské rozhraní. */
+export type BomSpec =
+  | { group: 'device'; code: string; item: CatalogItem | null }
+  | ({ group: 'frame' } & Omit<BomFrameRow, 'count'>)
+  | { group: 'box'; boxType: string | null }
+  | ({ group: 'panel'; modelName: string | null } & Omit<BomPanelDeviceRow, 'labels' | 'count'>)
+  | { group: 'sleeve' }
+  | { group: 'cable'; cableType: string | null }
+  | {
+      group: 'rack';
+      kind: RackDeviceKind;
+      modelCode: string | null;
+      heightU: number;
+      ports: number;
+      poe: boolean;
+    }
+  | { group: 'patchCord' }
+  | (Extract<MasonryMaterial, { group: 'masonry' }> & { cuts: number })
+  | Exclude<MasonryMaterial, { group: 'masonry' }>
+  | {
+      group: 'work';
+      job: 'vertical' | 'horizontal' | 'mount' | 'hole' | 'sdkHole' | 'installBox' | 'penetration';
+      category?: CatalogCategory;
+    };
+
+/** Podíl jedné entity na řádku. Součet přes všechny zdroje dává množství řádku. */
+export interface BomLineSource {
+  id: Id;
+  /** Místo ve výkresu, kde lze zdroj ukázat. */
+  at: { kind: 'device' | 'wall' | 'opening'; id: Id };
+  /** Stěna, ve které je otvor s překladem. */
+  wallId?: Id;
+  /** null = společná položka (stěna mezi místnostmi) nebo prvek mimo místnost. */
+  roomId: Id | null;
+  qty: number;
+  missing: number;
+  cuts?: number;
+  label?: string;
+}
+
+export interface BomLine {
+  /** Stálý klíč řádku: drží vlastní cenu projektu a přiřazení faktur. */
+  key: string;
+  trade: BomTrade;
+  unit: 'ks' | 'm' | 'm²';
+  qty: number;
+  /** Zdroje bez určené délky; v množství chybí. */
+  missing: number;
+  /** Cena z katalogu; vlastní cenu projektu doplní `linePrice`. */
+  priceCzk: number | null;
+  spec: BomSpec;
+  sources: BomLineSource[];
+}
+
+export interface ProjectBom {
+  lines: BomLine[];
+  issues: MasonryIssue[];
+}
+
+/** Množství se sčítá v tisícinách jednotky (u metrů po mm), aby se součet místností shodoval s celkem. */
+const milli = (n: number) => Math.round(n * 1000);
+const sumQty = (sources: readonly { qty: number }[]) =>
+  sources.reduce((sum, s) => sum + milli(s.qty), 0) / 1000;
+
+function omit<T extends object, K extends keyof T>(row: T, ...keys: K[]): Omit<T, K> {
+  const rest = { ...row };
+  for (const key of keys) delete rest[key];
+  return rest;
+}
+
+/** Přístroje racků a patch kabely. Jeden fyzický propoj panel–switch se počítá jednou. */
+export function rackQuantities(p: Project) {
+  const cords = new Map<string, { id: Id; rackDeviceId: Id }>();
+  for (const l of Object.values(p.portLinks)) {
+    if (!l.switchDeviceId || !p.rackDevices[l.rackDeviceId] || !p.rackDevices[l.switchDeviceId])
+      continue;
+    const key = [l.rackDeviceId, l.rackPort, l.switchDeviceId, l.switchPort].join(':');
+    if (!cords.has(key)) cords.set(key, { id: l.id, rackDeviceId: l.rackDeviceId });
+  }
+  return { devices: Object.values(p.rackDevices), patchCords: [...cords.values()] };
+}
+
+const BOX_CATEGORIES: readonly CatalogCategory[] = [
+  'socket',
+  'socket400',
+  'switch',
+  'knxPushbutton',
+  'dataOutlet',
+  'tvOutlet',
+  'fixedOutlet',
+  'ezsKeypad',
+];
+
+function deviceTrade(item: CatalogItem | null): BomTrade {
+  if (!item) return 'electrical';
+  if (item.category.startsWith('knx')) return 'knx';
+  if (item.led || item.category === 'luminaire') return 'lighting';
+  return disciplineOf(item.category) === 'lowVoltage' ? 'lowVoltage' : 'electrical';
+}
+
+/**
+ * Společný výkaz celé stavby: silnoproud, KNX, osvětlení, slaboproud, racky, zdivo i práce.
+ * Sdílí ho rozpočet, tisk, XLSX a MCP. Každá entita má v řádku jediný zdroj s jedinou místností.
+ */
+export function projectBom(p: Project, catalog: Catalog, cables: CableTable): ProjectBom {
+  const items = projectCatalogItems(p, catalog);
+  const itemOf = (code: string) => items.get(code) ?? null;
+  const infos = deviceInfos(p, itemOf);
+  const extras = extraProducts(p);
+  const lines: BomLine[] = [];
+  const byKey = new Map<string, BomLine>();
+  const bySource = new Map<string, BomLineSource>();
+
+  function line(
+    key: string,
+    spec: BomSpec,
+    trade: BomTrade,
+    unit: BomLine['unit'] = 'ks',
+    priceCzk: number | null = null,
+  ) {
+    let row = byKey.get(key);
+    if (!row) {
+      row = { key, trade, unit, qty: 0, missing: 0, priceCzk, spec, sources: [] };
+      byKey.set(key, row);
+      lines.push(row);
+    }
+    return row;
+  }
+  function add(row: BomLine, source: BomLineSource) {
+    const key = [row.key, source.id, source.label].join('\n');
+    const same = bySource.get(key);
+    if (same) {
+      same.qty += source.qty;
+      same.missing += source.missing;
+    } else {
+      const own = { ...source };
+      bySource.set(key, own);
+      row.sources.push(own);
+    }
+  }
+  const atDevice = (s: BomSource): BomLineSource => ({
+    id: s.id,
+    at: { kind: 'device', id: s.deviceId },
+    roomId: infos.get(s.deviceId)?.roomId ?? null,
+    qty: s.qty,
+    missing: s.missing ?? 0,
+    ...(s.label ? { label: s.label } : {}),
+  });
+
+  // ------------------------------------------------------------------ elektro, KNX a osvětlení
+  const located = new Map<string, BomSource[]>();
+  const bom = billOfMaterials(p, catalog, undefined, cables, undefined, (key, source) => {
+    const list = located.get(key);
+    if (list) list.push(source);
+    else located.set(key, [source]);
+  });
+  const fill = (row: BomLine) => {
+    for (const s of located.get(row.key) ?? []) add(row, atDevice(s));
+  };
+  for (const { code, item, lengthM } of bom.devices)
+    fill(
+      line(
+        'device:' + code,
+        { group: 'device', code, item },
+        deviceTrade(item),
+        lengthM === null ? 'ks' : 'm',
+        item?.priceCzk ?? null,
+      ),
+    );
+  for (const row of bom.frames) {
+    const frame = omit(row, 'count');
+    fill(
+      line(
+        'frame:' +
+          JSON.stringify([frame.slots, frame.orientation, frame.manufacturer, frame.series]),
+        { group: 'frame', ...frame },
+        'electrical',
+      ),
+    );
+  }
+  for (const { boxType } of bom.boxes)
+    fill(line('box:' + JSON.stringify(boxType), { group: 'box', boxType }, 'electrical'));
+  for (const row of bom.panelDevices) {
+    const device = omit(row, 'labels', 'count');
+    const model = extras.find((v) => v.catalog === 'din' && v.code === device.modelCode);
+    fill(
+      line(
+        'panel:' + JSON.stringify(device),
+        { group: 'panel', modelName: model?.name ?? null, ...device },
+        device.kind.startsWith('knx') ? 'knx' : 'electrical',
+        'ks',
+        model?.priceCzk ?? null,
+      ),
+    );
+  }
+  if (bom.sleeveMm > 0) fill(line('cable:sleeve', { group: 'sleeve' }, 'electrical', 'm'));
+  for (const { cableType } of bom.cables) {
+    const kinds = new Set(
+      cables.rows.flatMap((c) =>
+        c.cableType !== cableType
+          ? []
+          : c.kind === 'bus'
+            ? ['knx' as const]
+            : c.kind === 'data' || c.kind === 'coax'
+              ? ['lowVoltage' as const]
+              : ['electrical' as const],
+      ),
+    );
+    fill(
+      line(
+        'cable:' + JSON.stringify(cableType),
+        { group: 'cable', cableType },
+        kinds.size === 1 ? [...kinds][0]! : 'electrical',
+        'm',
+        extras.find((v) => v.catalog === 'cable' && v.name === cableType)?.priceCzk ?? null,
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------ racky
+  const network = rackQuantities(p);
+  const rackDeviceId = (rackId: Id) => p.racks[rackId]?.deviceId ?? rackId;
+  const models = new Map(rackModels(p).map((m) => [m.code, m]));
+  for (const d of network.devices) {
+    const model = d.modelCode ? models.get(d.modelCode) : undefined;
+    const spec = {
+      kind: d.kind,
+      modelCode: d.modelCode ?? null,
+      heightU: d.heightU,
+      ports: d.ports,
+      poe: d.poe,
+    };
+    add(
+      line(
+        // Nastavení portů modelu nemění výrobek, který se kupuje.
+        'rack:' + JSON.stringify(d.modelCode ? [d.kind, d.modelCode] : Object.values(spec)),
+        { group: 'rack', ...spec },
+        'lowVoltage',
+        'ks',
+        model && 'priceCzk' in model ? (model.priceCzk ?? null) : null,
+      ),
+      atDevice({
+        id: d.id,
+        deviceId: rackDeviceId(d.rackId),
+        qty: 1,
+        label: [p.racks[d.rackId]?.label, d.label].filter(Boolean).join('/'),
+      }),
+    );
+  }
+  for (const cord of network.patchCords)
+    add(
+      line('network:patchCord', { group: 'patchCord' }, 'lowVoltage'),
+      atDevice({
+        id: cord.id,
+        deviceId: rackDeviceId(p.rackDevices[cord.rackDeviceId]!.rackId),
+        qty: 1,
+      }),
+    );
+
+  // ------------------------------------------------------------------ zdivo
+  const { quantities, issues } = masonryQuantities(p);
+  const order = ['masonry', 'lintel', 'ring', 'insulation', 'layer'] as const;
+  for (const q of [...quantities].sort(
+    (a, b) => order.indexOf(a.material.group) - order.indexOf(b.material.group),
+  )) {
+    const m = q.material;
+    const { group, ...size } = m;
+    const block =
+      m.group === 'masonry'
+        ? extras.find(
+            (v) =>
+              v.catalog === 'block' &&
+              v.name === m.name &&
+              v.length === m.length &&
+              v.height === m.height &&
+              v.depth === m.depth,
+          )
+        : undefined;
+    const row = line(
+      group + ':' + JSON.stringify(Object.values(size)),
+      m.group === 'masonry' ? { ...m, cuts: 0 } : m,
+      'construction',
+      group === 'masonry' || group === 'lintel' ? 'ks' : group === 'ring' ? 'm' : 'm²',
+      block?.priceCzk ?? null,
+    );
+    add(row, {
+      id: q.openingId ?? q.wallId,
+      at: q.openingId ? { kind: 'opening', id: q.openingId } : { kind: 'wall', id: q.wallId },
+      wallId: q.wallId,
+      roomId: null,
+      qty: q.qty,
+      missing: 0,
+      ...(q.cuts === undefined ? {} : { cuts: q.cuts }),
+    });
+  }
+
+  // ------------------------------------------------------------------ práce
+  type Job = Extract<BomSpec, { group: 'work' }>['job'];
+  const work = (
+    job: Job,
+    deviceId: Id,
+    qty: number,
+    unit: BomLine['unit'] = 'ks',
+    category?: CatalogCategory,
+  ) =>
+    add(
+      line(
+        'work:' + job + (category ? ':' + category : ''),
+        { group: 'work', job, ...(category ? { category } : {}) },
+        'electrical',
+        unit,
+      ),
+      atDevice({ id: deviceId, deviceId, qty }),
+    );
+  for (const axis of ['vertical', 'horizontal'] as const)
+    for (const cable of cables.rows) {
+      const mm = cable.chases?.[axis] ?? 0;
+      if (Math.round(mm)) work(axis, cable.deviceId, mm / 1000, 'm');
+    }
+  for (const { item, code } of bom.devices) {
+    if (!item) continue;
+    for (const { id } of located.get('device:' + code) ?? []) {
+      work('mount', id, 1, 'ks', item.category);
+      const d = p.devices[id]!;
+      const wallId = resolveDevice(p, d)?.pose.wallId;
+      if (
+        d.mounting !== 'wall' ||
+        !wallId ||
+        (!item.boxType && !BOX_CATEGORIES.includes(item.category))
+      )
+        continue;
+      work(p.walls[wallId]?.type === 'drywall' ? 'sdkHole' : 'hole', id, item.frameSlots);
+      work('installBox', id, item.frameSlots);
+    }
+  }
+  for (const cable of cables.rows)
+    if (cable.penetrations) work('penetration', cable.deviceId, cable.penetrations);
+
+  return { lines: lines.map((row) => withSources(row, row.sources)), issues };
+}
+
+function withSources(row: BomLine, sources: BomLineSource[]): BomLine {
+  return {
+    ...row,
+    sources,
+    qty: sumQty(sources),
+    missing: sources.reduce((n, s) => n + s.missing, 0),
+    spec:
+      row.spec.group === 'masonry'
+        ? { ...row.spec, cuts: sources.reduce((n, s) => n + (s.cuts ?? 0), 0) }
+        : row.spec,
+  };
+}
+
+/** Část výkazu podle zdrojů, například jedna místnost nebo jeden prvek výkresu. */
+export function filterBom(lines: readonly BomLine[], keep: (s: BomLineSource) => boolean) {
+  return lines.flatMap((row) => {
+    const sources = row.sources.filter(keep);
+    return sources.length ? [withSources(row, sources)] : [];
+  });
+}
+
+/** Řádky, na kterých se podílí prvek, rámeček, rozvaděč, rack, stěna nebo otvor z výkresu. */
+export function entityBom(p: Project, lines: readonly BomLine[], id: Id) {
+  const ids = new Set<Id>([id, ...(p.assemblies[id]?.members ?? [])]);
+  const placement = p.devices[id]?.placement;
+  if (placement?.kind === 'assembly') ids.add(placement.assemblyId);
+  return filterBom(
+    lines,
+    (s) => ids.has(s.id) || ids.has(s.at.id) || (!!s.wallId && ids.has(s.wallId)),
+  );
+}
+
+/** Vlastní cena projektu má přednost před katalogem. Částka v haléřích; null = bez ceny. */
+export function linePrice(p: Pick<Project, 'materialPricesCzk'>, row: BomLine) {
+  const custom = p.materialPricesCzk?.[row.key];
+  const price = custom ?? row.priceCzk;
+  return {
+    price,
+    own: custom !== undefined,
+    cents: price === null ? null : Math.round(row.qty * Math.round(price * 100)),
+  };
+}
+
+export interface BomShare {
+  /** null = společné položky a prvky mimo místnost. */
+  roomId: Id | null;
+  materialCents: number;
+  workCents: number;
+}
+
+/**
+ * Porovnání součtu místností a společných položek s celkem. Množství se musí shodovat přesně
+ * (`mismatched` je prázdné), částky se liší nejvýš zaokrouhlením řádků na haléře.
+ */
+export function bomTotals(p: Project, lines: readonly BomLine[]) {
+  const amount = (rows: readonly BomLine[], work: boolean) =>
+    rows.reduce(
+      (sum, r) => sum + ((r.spec.group === 'work') === work ? (linePrice(p, r).cents ?? 0) : 0),
+      0,
+    );
+  const roomIds = [
+    ...p.floorOrder.flatMap((f) =>
+      Object.values(p.rooms).flatMap((r) => (r.floorId === f ? [r.id] : [])),
+    ),
+    null,
+  ];
+  const summed = new Map<string, number>();
+  const shares = roomIds.map((roomId): BomShare => {
+    const rows = filterBom(lines, (s) => s.roomId === roomId);
+    for (const r of rows) summed.set(r.key, (summed.get(r.key) ?? 0) + milli(r.qty));
+    return { roomId, materialCents: amount(rows, false), workCents: amount(rows, true) };
+  });
+  const materialCents = amount(lines, false),
+    workCents = amount(lines, true);
+  const sumCents = shares.reduce((sum, s) => sum + s.materialCents + s.workCents, 0);
+  const totalCents = materialCents + workCents;
+  return {
+    shares,
+    materialCents,
+    workCents,
+    sumCents,
+    totalCents,
+    roundingCents: totalCents - sumCents,
+    mismatched: lines.flatMap((r) => (summed.get(r.key) === milli(r.qty) ? [] : [r.key])),
+    unpriced: lines.filter((r) => linePrice(p, r).price === null).length,
+    missing: lines.reduce((n, r) => n + r.missing, 0),
+  };
+}

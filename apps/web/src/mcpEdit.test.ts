@@ -688,3 +688,20 @@ it('Společný katalog – sedm skupin, přístroj DIN a přenos cen přes .edc'
       ],
     });
 });
+
+it('cenu řádku společného výkazu lze přes MCP navrhnout, schválit a vrátit', () => {
+  const { run } = setup();
+  const key = 'masonry:' + JSON.stringify(['Test', 500, 250, 200]);
+  const price = (k: string) => ({
+    action: 'update',
+    entity: 'command',
+    data: { type: 'project.materialPrice', payload: { key: k, price: 55 } },
+  });
+  const { before, after, proposalId } = run([price(key)]);
+  expect(before.materialPricesCzk).toBeUndefined();
+  expect(after.materialPricesCzk).toEqual({ [key]: 55 });
+  expect(undoProposal(after, { proposalId }, { before, after, proposalId }, opts).undoOf).toBe(
+    proposalId,
+  );
+  expect(() => run([price('neznámé:1')])).toThrow('Neplatná cena');
+});

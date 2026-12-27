@@ -1,0 +1,18 @@
+/** Skupiny řádků společného výkazu. Bez závislostí, čte je i server MCP. */
+export const BOM_GROUPS = [
+  'device',
+  'frame',
+  'box',
+  'panel',
+  'sleeve',
+  'cable',
+  'rack',
+  'patchCord',
+  'masonry',
+  'lintel',
+  'ring',
+  'insulation',
+  'layer',
+  'work',
+] as const;
+export type BomGroup = (typeof BOM_GROUPS)[number];

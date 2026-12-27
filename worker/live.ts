@@ -109,11 +109,6 @@ const legacyTools = [
   },
 
   {
-    name: 'bill_of_materials',
-    description: 'Celkový soupis prvků, rámečků, krabic, přístrojů a kabelů.',
-    inputSchema: obj({}),
-  },
-  {
     name: 'list_knx',
     description: 'Linie, fyzické adresy, skupinové adresy a ovládací vazby.',
     inputSchema: obj({}),
@@ -429,6 +424,7 @@ export class LiveProject {
           'preview_cabling',
           'list_network',
           'network_bom',
+          'bill_of_materials',
           'validate_network',
           'preview_port_link',
           'preview_room_templates',

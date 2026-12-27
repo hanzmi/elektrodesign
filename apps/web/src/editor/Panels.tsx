@@ -477,6 +477,7 @@ export function PropertiesPanel() {
     body = (
       <>
         <WallDialog key={`blocks-${id}`} wall={w} />
+        <RoomBudget key={'budget' + id} entityId={id} />
         <NumberField
           label={t('wall.thickness')}
           value={w.thicknessMm}
@@ -629,6 +630,7 @@ export function PropertiesPanel() {
           <p className="meta">Parapet se měří od čisté podlahy. Od desky {o.sillMm + local} mm.</p>
         )}
         <PortalHeight opening={o} />
+        <RoomBudget key={'budget' + id} entityId={id} />
         <NumberField
           label={t('opening.offset')}
           value={o.offsetMm}

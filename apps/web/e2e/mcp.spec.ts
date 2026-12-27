@@ -177,7 +177,9 @@ test('Online MCP – změna až po schválení a zrušení odkazu', async ({ pag
         room: expect.objectContaining({ id: d.room.id }),
       }),
     );
-    expect((await call('bill_of_materials')).frames.length).toBeGreaterThan(0);
+    const bom = await call('bill_of_materials');
+    expect(bom.items.some((l: { group: string }) => l.group === 'frame')).toBe(true);
+    expect(bom.comparison.mismatched).toEqual([]);
     expect((await call('list_knx')).members).toEqual([]);
     expect(typeof (await call('ets_csv')).csv).toBe('string');
     await call('preview_changes', { changes: [{ id: d.id, label: 'TEST' }] });

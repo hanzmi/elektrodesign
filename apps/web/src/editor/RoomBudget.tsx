@@ -1,19 +1,29 @@
 import { CalculatorRegular } from '@fluentui/react-icons';
 import { Invoices } from './Invoices';
 import { createPortal } from 'react-dom';
-import { resolveDevice } from '@ed/geometry';
+import { distance, lerp, resolveDevice } from '@ed/geometry';
 import { writeXlsx } from '@ed/io';
 import { downloadBytes, XLSX_MIME, projectFileName } from '../file';
-import { useState, useRef } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Id, setMaterialPrice } from '@ed/core';
-import { FUSE_TERMINAL, billOfMaterials, deviceInfos } from '@ed/electrical';
+import { entityBom, filterBom, type BomLineSource } from '@ed/electrical';
+import { bomFor, bomRow, budgetSheet, roomComparison, roomLabels, roomSheet } from '../bomView';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCableTable } from './routing';
 import './wall-elevation.css';
 
-export function RoomBudget({ id, disabled }: { id?: Id; disabled?: boolean }) {
+/** Rozpočet celé stavby, místnosti (`id`), nebo položky jednoho prvku výkresu (`entityId`). */
+export function RoomBudget({
+  id,
+  entityId,
+  disabled,
+}: {
+  id?: Id;
+  entityId?: Id;
+  disabled?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
@@ -21,14 +31,15 @@ export function RoomBudget({ id, disabled }: { id?: Id; disabled?: boolean }) {
     <>
       <button
         disabled={disabled}
-        className={id ? undefined : 'buildings-link'}
+        className={id || entityId ? undefined : 'buildings-link'}
+        data-testid={entityId ? 'entity-budget' : undefined}
         onClick={() => {
           setOpen(true);
           ref.current?.showModal();
         }}
       >
-        {!id && <CalculatorRegular aria-hidden />}
-        {t(id ? 'budget.title' : 'budget.project')}
+        {!id && !entityId && <CalculatorRegular aria-hidden />}
+        {t(entityId ? 'budget.entity' : id ? 'budget.title' : 'budget.project')}
       </button>
       <dialog
         className="elevation budget"
@@ -37,14 +48,28 @@ export function RoomBudget({ id, disabled }: { id?: Id; disabled?: boolean }) {
         onKeyDown={(e) => e.stopPropagation()}
         onClose={() => setOpen(false)}
       >
-        {open && <Budget id={id ?? 'all'} close={() => ref.current?.close()} />}
+        {open && (
+          <Budget
+            id={entityId ? 'entity' : (id ?? 'all')}
+            entityId={entityId}
+            close={() => ref.current?.close()}
+          />
+        )}
       </dialog>
     </>
   );
 }
 const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
-function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
+function Budget({
+  id,
+  entityId,
+  close,
+}: {
+  id: Id | 'all' | 'entity';
+  entityId: Id | undefined;
+  close: () => void;
+}) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'summary' | 'materials' | 'labor' | 'invoices'>('summary');
   const [prices, setPrices] = useState(true);
@@ -54,184 +79,71 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   const project = useProjectStore((s) => s.project);
   const { catalog, byCode } = useCatalog();
   const table = useCableTable();
-  const infos = deviceInfos(project, (c) => byCode.get(c) ?? null);
   const [expanded, expand] = useState('');
-  const ids =
-    scope === 'all'
-      ? undefined
-      : new Set([...infos.values()].filter((i) => (i.roomId ?? 'none') === scope).map((i) => i.id));
-  const locations = new Map<string, Set<Id>>();
-  const bom = billOfMaterials(project, catalog, undefined, table, ids, (key, deviceId) => {
-    const group = locations.get(key) ?? new Set<Id>();
-    group.add(deviceId);
-    locations.set(key, group);
-  });
-  function showDevice(deviceId: Id, cable: boolean) {
-    const device = project.devices[deviceId];
-    if (!device) return;
-    const pose = resolveDevice(project, device)?.pose;
-    if (!pose) return;
+  const bom = bomFor(project, catalog, table);
+  const lines = useMemo(() => {
+    if (scope === 'all') return bom.lines;
+    if (scope === 'entity') return entityId ? entityBom(project, bom.lines, entityId) : [];
+    return filterBom(bom.lines, (s) => (s.roomId ?? 'none') === scope);
+  }, [bom, scope, project, entityId]);
+  const roomNames = roomLabels(project, t);
+  /** Místo zdroje ve výkresu: podlaží a body pro přiblížení; null = poloha není určena. */
+  function placeOf({ at }: BomLineSource) {
+    if (at.kind === 'device') {
+      const device = project.devices[at.id];
+      const pos = device && resolveDevice(project, device);
+      return pos ? { floorId: device.floorId, points: [pos.pose], heightMm: pos.heightMm } : null;
+    }
+    const opening = at.kind === 'opening' ? project.openings[at.id] : undefined;
+    const wall = project.walls[opening?.wallId ?? at.id];
+    const a = wall && project.wallNodes[wall.startNode],
+      b = wall && project.wallNodes[wall.endNode];
+    if (!a || !b) return null;
+    if (!opening) return { floorId: wall.floorId, points: [a, b], heightMm: null };
+    const part = opening.offsetMm / (distance(a, b) || 1);
+    return { floorId: wall.floorId, points: [lerp(a, b, part)], heightMm: null };
+  }
+  function sourceName({ at, label }: BomLineSource) {
+    if (at.kind === 'device') {
+      const device = project.devices[at.id];
+      const item = device && byCode.get(device.catalogCode);
+      return [label ?? device?.label, item?.name ?? device?.catalogCode]
+        .filter(Boolean)
+        .join(' · ');
+    }
+    if (at.kind === 'opening') {
+      const o = project.openings[at.id]!;
+      return [t(`openingKind.${o.kind}`), o.code, `${o.widthMm} × ${o.heightMm} mm`]
+        .filter(Boolean)
+        .join(' · ');
+    }
+    const wall = project.walls[at.id]!;
+    const length = distance(project.wallNodes[wall.startNode]!, project.wallNodes[wall.endNode]!);
+    return t('budget.wall', {
+      type: t(`wallType.${wall.type}`).toLowerCase(),
+      length: (Math.round(length) / 1000).toLocaleString('cs-CZ'),
+    });
+  }
+  function show(source: BomLineSource, cable: boolean) {
+    const place = placeOf(source);
+    if (!place) return;
     close();
     const store = useProjectStore.getState();
     store.setMainView('plan');
-    store.setFloor(device.floorId);
+    store.setFloor(place.floorId);
     store.setTool('select');
-    store.select({ kind: 'device', id: deviceId });
+    store.select(source.at);
     if (cable) store.updateSettings({ showRoutes: true });
-    store.requestFocus([pose]);
+    store.requestFocus(place.points);
   }
-  const metres = (key: string) =>
+  /** Zdrojem je kabel nebo drážka: ve výkresu se ukáže prvek, u kterého začíná. */
+  const alongCable = (key: string) =>
     key.startsWith('cable:') || key === 'work:vertical' || key === 'work:horizontal';
-  function row(
-    key: string,
-    name: string,
-    qty: number,
-    base: number | null = null,
-    missing = 0,
-    strip = false,
-  ) {
-    const override = project.materialPricesCzk?.[key];
-    const price = override ?? base;
-    return {
-      key,
-      name,
-      qty,
-      price,
-      own: override !== undefined,
-      missing,
-      /** Množství a cena v metrech (kabely, drážky, LED pásky). */
-      metres: strip || metres(key),
-      strip,
-      cents: price === null ? null : Math.round(qty * Math.round(price * 100)),
-    };
-  }
-  const work = ['vertical', 'horizontal'] as const;
-  const chases = work.flatMap((axis) => {
-    const key = 'work:' + axis;
-    let mm = 0;
-    const devices = new Set<Id>();
-    for (const cable of table.rows) {
-      if (ids && !ids.has(cable.deviceId)) continue;
-      const len = cable.chases?.[axis] ?? 0;
-      if (len > 0) {
-        mm += len;
-        devices.add(cable.deviceId);
-      }
-    }
-    locations.set(key, devices);
-    return Math.round(mm) ? [row(key, t('budget.' + axis), Math.round(mm) / 1000)] : [];
-  });
-  const jobs = new Map<string, { name: string; count: number }>();
-  function addJob(kind: string, name: string, count: number, deviceId: Id) {
-    const key = 'work:' + kind;
-    const job = jobs.get(key) ?? { name, count: 0 };
-    job.count += count;
-    jobs.set(key, job);
-    const group = locations.get(key) ?? new Set<Id>();
-    group.add(deviceId);
-    locations.set(key, group);
-  }
-  for (const { item, code } of bom.devices) {
-    if (!item) continue;
-    for (const id of locations.get('device:' + code) ?? []) {
-      addJob(
-        'mount:' + item.category,
-        t('budget.mount', { name: t('catalog.category.' + item.category) }),
-        1,
-        id,
-      );
-      const d = project.devices[id]!;
-      const wallId = resolveDevice(project, d)?.pose.wallId;
-      if (
-        d.mounting !== 'wall' ||
-        !wallId ||
-        (!item.boxType &&
-          ![
-            'socket',
-            'socket400',
-            'switch',
-            'knxPushbutton',
-            'dataOutlet',
-            'tvOutlet',
-            'fixedOutlet',
-            'ezsKeypad',
-          ].includes(item.category))
-      )
-        continue;
-      const kind = project.walls[wallId]?.type === 'drywall' ? 'sdkHole' : 'hole';
-      addJob(kind, t('budget.' + kind), item.frameSlots, id);
-      addJob('installBox', t('budget.installBox'), item.frameSlots, id);
-    }
-  }
-  for (const cable of table.rows) {
-    if (cable.penetrations && (!ids || ids.has(cable.deviceId)))
-      addJob('penetration', t('budget.penetration'), cable.penetrations, cable.deviceId);
-  }
-  const labor = [...chases, ...Array.from(jobs, ([key, job]) => row(key, job.name, job.count))];
-  const materials = [
-    ...bom.devices.map((r) =>
-      row(
-        'device:' + r.code,
-        [r.item?.name, r.code].filter(Boolean).join(' · '),
-        r.lengthM ?? r.count,
-        r.item?.priceCzk ?? null,
-        r.missingLength,
-        r.lengthM !== null,
-      ),
-    ),
-    ...bom.frames.map((r) =>
-      row(
-        'frame:' + JSON.stringify([r.slots, r.orientation, r.manufacturer, r.series]),
-        [t('budget.frame'), r.slots + '×', t(`assembly.${r.orientation}`), r.manufacturer, r.series]
-          .filter(Boolean)
-          .join(' '),
-        r.count,
-      ),
-    ),
-    ...bom.boxes.map((r) =>
-      row(
-        'box:' + JSON.stringify(r.boxType),
-        t('bom.box') + ' ' + (r.boxType ?? t('bom.unknown')),
-        r.count,
-      ),
-    ),
-    ...bom.panelDevices.map(({ labels, count, ...spec }) =>
-      row(
-        'panel:' + JSON.stringify(spec),
-        [
-          spec.fuseTerminal
-            ? t(
-                (spec.ratedCurrentA ?? 0) > FUSE_TERMINAL.maxA
-                  ? 'bom.fuseTerminalOver'
-                  : 'bom.fuseTerminal',
-              )
-            : t(`panelDevice.kind.${spec.kind}`),
-          spec.characteristic,
-          spec.ratedCurrentA == null ? null : spec.ratedCurrentA + ' A',
-          spec.poles == null ? null : spec.poles + 'P',
-          spec.residualMa == null ? null : spec.residualMa + ' mA',
-          spec.rcdType,
-          spec.channels == null ? null : spec.channels + '×',
-          spec.channelType ? t(`panelDevice.channelType.${spec.channelType}`) : null,
-          '·',
-          labels.join(', '),
-        ]
-          .filter(Boolean)
-          .join(' '),
-        count,
-      ),
-    ),
-    ...(bom.sleeveMm > 0 ? [row('cable:sleeve', t('budget.sleeve'), bom.sleeveMm / 1000)] : []),
-    ...bom.cables.map((r) =>
-      row(
-        'cable:' + JSON.stringify(r.cableType),
-        t('budget.cable') + ' ' + (r.cableType ?? t('bom.unknown')),
-        r.lengthMm / 1000,
-        null,
-        r.missing,
-      ),
-    ),
-  ];
+  const all = lines.map((line) => bomRow(project, line, t));
+  const labor = all.filter((r) => r.spec.group === 'work');
+  const materials = all.filter((r) => r.spec.group !== 'work');
+  const chases = labor.filter((r) => alongCable(r.key));
+  const hasMasonry = materials.some((r) => r.trade === 'construction');
   const groups = [
     { key: 'materials', items: materials },
     { key: 'labor', items: labor },
@@ -246,18 +158,70 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
 
   const n = rows.filter((r) => r.price === null).length,
     m = rows.reduce((s, r) => s + r.missing, 0);
-  const rooms = Object.values(project.rooms).map((r, i) => ({
-    id: r.id,
-    label: [
-      project.floors[r.floorId]?.name,
-      [r.number, r.name].filter(Boolean).join(' ') || t('budget.room', { n: i + 1 }),
-    ].join(' · '),
-  }));
+  const shownLines = lines.filter(
+    (l) => tab === 'summary' || (l.spec.group === 'work') === (tab === 'labor'),
+  );
+  const issues = (code: (typeof bom.issues)[number]['code']) =>
+    scope === 'all' ? bom.issues.filter((i) => i.code === code) : [];
+  const invalid = issues('invalid');
+  const issueNotes = (['noPlan', 'invalid', 'check'] as const).flatMap((code) => {
+    const list = issues(code);
+    if (!list.length || tab === 'labor') return [];
+    const text = [...new Set(list.flatMap((i) => i.message ?? []))].join(' ');
+    return [
+      t(`budget.${code === 'noPlan' ? code : code + 'Plan'}`, { n: list.length }) +
+        (text && ' · ' + text),
+    ];
+  });
   const label =
-    rooms.find((r) => r.id === scope)?.label ?? t(scope === 'all' ? 'budget.all' : 'budget.none');
+    roomNames.get(scope as Id) ??
+    t(scope === 'all' ? 'budget.all' : scope === 'entity' ? 'budget.entityScope' : 'budget.none');
+  const comparison =
+    scope === 'all' && !invoices && rows.length ? roomComparison(project, shownLines, t) : null;
+  const comparisonTable = comparison && (
+    <table>
+      <thead>
+        <tr>
+          <th>{t('budget.scope')}</th>
+          <th>{t('budget.materials')}</th>
+          <th>{t('budget.labor')}</th>
+          <th>{t('budget.cost')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {comparison.rows.map((r) => (
+          <tr key={r.id}>
+            <td>{r.name}</td>
+            <td>{money(r.material)}</td>
+            <td>{money(r.work)}</td>
+            <td>{money(r.total)}</td>
+          </tr>
+        ))}
+        <tr>
+          <td>{t('budget.checkSum')}</td>
+          <td />
+          <td />
+          <td>{money(comparison.sumCents)}</td>
+        </tr>
+        <tr>
+          <td>{t('budget.checkTotal')}</td>
+          <td>{money(comparison.materialCents)}</td>
+          <td>{money(comparison.workCents)}</td>
+          <td>{money(comparison.totalCents)}</td>
+        </tr>
+        <tr>
+          <td>{t('budget.checkRounding')}</td>
+          <td />
+          <td />
+          <td>{money(comparison.roundingCents)}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+  const checkText = t(comparison?.mismatched.length ? 'budget.checkBad' : 'budget.checkOk');
   const total = subtotal(rows);
   const caption = t(
-    n || m
+    n || m || invalid.length
       ? 'budget.partial'
       : tab === 'labor'
         ? 'budget.workTotal'
@@ -271,36 +235,18 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
   });
   function excel() {
     const bytes = writeXlsx([
-      {
-        name: title,
-        columnWidths: [65, 14, 12, 17, 17, 23],
-        rows: [
-          [
-            t('budget.item'),
-            t('budget.amount'),
-            t('budget.measure'),
-            t('budget.unit'),
-            t('budget.cost'),
-            t('bom.cableMissing'),
-          ],
-          ...rows.map((r) => [
-            r.name,
-            r.qty,
-            r.metres ? 'm' : t('bom.unit'),
-            r.price,
-            r.cents === null || (!r.qty && r.missing) ? null : r.cents / 100,
-            r.missing || null,
-          ]),
-          [],
-          [caption, null, null, null, total / 100],
-          [project.name + ' · ' + label],
-          [t('budget.missing', { n, m })],
-          ...(includeWork ? [[workSummary], [t('budget.jobsNote')]] : []),
-          ...(includeWork && chases.length ? [[t('budget.chaseNote')]] : []),
-          [t('budget.note')],
-          [t('bom.note')],
-        ],
-      },
+      budgetSheet(title, rows, t, [
+        [caption, null, null, null, null, total / 100],
+        [project.name + ' · ' + label],
+        [t('budget.missing', { n, m })],
+        ...issueNotes.map((note) => [note]),
+        ...(includeWork ? [[workSummary], [t('budget.jobsNote')]] : []),
+        ...(includeWork && chases.length ? [[t('budget.chaseNote')]] : []),
+        ...(hasMasonry && tab !== 'labor' ? [[t('budget.masonryNote')]] : []),
+        [t('budget.note')],
+        [t('bom.note')],
+      ]),
+      ...(comparison ? [roomSheet(project, shownLines, t)] : []),
     ]);
     downloadBytes(
       bytes,
@@ -322,12 +268,13 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
           }}
         >
           <option value="all">{t('budget.all')}</option>
-          {rooms.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.label}
+          {[...roomNames].map(([roomId, name]) => (
+            <option key={roomId} value={roomId}>
+              {name}
             </option>
           ))}
           <option value="none">{t('budget.none')}</option>
+          {entityId && <option value="entity">{t('budget.entityScope')}</option>}
         </select>
         {!invoices && (
           <>
@@ -364,7 +311,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
         )}
       </div>
       {invoices ? (
-        <Invoices rows={rows} plan={total} partial={!!(n || m || !rows.length)} />
+        <Invoices rows={rows} plan={total} partial={!!(n || m || invalid.length || !rows.length)} />
       ) : (
         <>
           {rows.length > 0 &&
@@ -402,20 +349,22 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                               {r.name}
                               {r.missing > 0 && (
                                 <div>
-                                  {t(r.strip ? 'bom.stripMissing' : 'bom.cableMissing')} ·{' '}
-                                  {r.missing}
+                                  {t(
+                                    r.spec.group === 'device'
+                                      ? 'bom.stripMissing'
+                                      : 'bom.cableMissing',
+                                  )}{' '}
+                                  · {r.missing}
                                 </div>
                               )}
                             </td>
                             <td>
-                              {r.qty.toLocaleString('cs-CZ')} {r.metres ? 'm' : t('bom.unit')}
+                              {r.qty.toLocaleString('cs-CZ')} {r.unit}
                             </td>
                             {prices && (
                               <>
                                 <td>{r.price === null ? '—' : money(Math.round(r.price * 100))}</td>
-                                <td>
-                                  {r.cents === null || (!r.qty && r.missing) ? '—' : money(r.cents)}
-                                </td>
+                                <td>{r.cost === null ? '—' : money(r.cost)}</td>
                               </>
                             )}
                           </tr>
@@ -437,6 +386,17 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                     {(n > 0 || m > 0) && <p>{t('budget.missing', { n, m })}</p>}
                   </footer>
                 )}
+                {prices && comparison && (
+                  <section>
+                    <h2>{t('budget.check')}</h2>
+                    {comparisonTable}
+                    <p>{checkText}</p>
+                  </section>
+                )}
+                {issueNotes.map((note) => (
+                  <p key={note}>{note}</p>
+                ))}
+                {hasMasonry && tab !== 'labor' && <p>{t('budget.masonryNote')}</p>}
                 {includeWork && (
                   <p>
                     {t('budget.jobsNote')} {chases.length > 0 && t('budget.chaseNote')}
@@ -470,6 +430,19 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                   {t('budget.jobsNote')} {chases.length > 0 && t('budget.chaseNote')}
                 </p>
               )}
+              {issueNotes.map((note) => (
+                <p key={note} data-testid="bom-issue">
+                  {note}
+                </p>
+              ))}
+              {comparison && (
+                <details data-testid="bom-check">
+                  <summary>
+                    {t('budget.check')} · {checkText}
+                  </summary>
+                  <div style={{ overflowX: 'auto' }}>{comparisonTable}</div>
+                </details>
+              )}
               <div style={{ overflowX: 'auto' }}>
                 <table>
                   <thead>
@@ -484,75 +457,82 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                       <tr key={r.key}>
                         <td>
                           {r.name}
-                          {locations.has(r.key) && (
-                            <div className="budget-locations">
-                              <button
-                                className="linklike"
-                                aria-expanded={expanded === r.key}
-                                onClick={() => expand(expanded === r.key ? '' : r.key)}
-                              >
-                                {t(expanded === r.key ? 'budget.collapse' : 'budget.find')}
-                              </button>
-                              {expanded === r.key && (
-                                <ol>
-                                  {[...locations.get(r.key)!].map((deviceId) => {
-                                    const info = infos.get(deviceId);
-                                    if (!info) return null;
-                                    const { device, roomId } = info;
-                                    const room =
-                                      rooms.find((o) => o.id === roomId)?.label ??
-                                      [project.floors[device.floorId]?.name, t('budget.none')].join(
-                                        ' · ',
-                                      );
-                                    const pos = resolveDevice(project, device);
-                                    return (
-                                      <li key={deviceId}>
-                                        <button
-                                          disabled={!pos}
-                                          onClick={() => showDevice(deviceId, metres(r.key))}
-                                        >
-                                          <strong>{room}</strong>
-                                          <span>
-                                            {[device.label, info.item?.name ?? device.catalogCode]
+                          <div className="budget-locations">
+                            <button
+                              className="linklike"
+                              aria-expanded={expanded === r.key}
+                              onClick={() => expand(expanded === r.key ? '' : r.key)}
+                            >
+                              {t(expanded === r.key ? 'budget.collapse' : 'budget.find')}
+                            </button>
+                            {expanded === r.key && (
+                              <ol>
+                                {r.sources.map((source) => {
+                                  const place = placeOf(source);
+                                  const device = source.at.kind === 'device';
+                                  return (
+                                    <li key={source.id + (source.label ?? '')}>
+                                      <button
+                                        disabled={!place}
+                                        onClick={() => show(source, alongCable(r.key))}
+                                      >
+                                        <strong>
+                                          {(source.roomId && roomNames.get(source.roomId)) ??
+                                            [
+                                              place && project.floors[place.floorId]?.name,
+                                              t('budget.none'),
+                                            ]
                                               .filter(Boolean)
                                               .join(' · ')}
-                                          </span>
-                                          <span>
-                                            {pos
-                                              ? t('budget.position', {
-                                                  x: Math.round(pos.pose.x),
-                                                  y: Math.round(pos.pose.y),
-                                                })
-                                              : t('budget.noPosition')}
-                                            {pos?.heightMm != null &&
-                                              ' · ' +
-                                                t('budget.height', { n: Math.round(pos.heightMm) })}
-                                          </span>
-                                          <b>
-                                            {t(
-                                              metres(r.key)
-                                                ? 'budget.source'
-                                                : r.key.startsWith('panel:')
-                                                  ? 'budget.panel'
-                                                  : 'budget.show',
-                                            )}
-                                          </b>
-                                        </button>
-                                      </li>
-                                    );
-                                  })}
-                                </ol>
-                              )}
-                            </div>
-                          )}
+                                        </strong>
+                                        <span>{sourceName(source)}</span>
+                                        <span>
+                                          {source.qty.toLocaleString('cs-CZ', {
+                                            maximumFractionDigits: 3,
+                                          })}{' '}
+                                          {r.unit}
+                                        </span>
+                                        <span>
+                                          {!place
+                                            ? t('budget.noPosition')
+                                            : device &&
+                                              t('budget.position', {
+                                                x: Math.round(place.points[0]!.x),
+                                                y: Math.round(place.points[0]!.y),
+                                              })}
+                                          {place?.heightMm != null &&
+                                            ' · ' +
+                                              t('budget.height', {
+                                                n: Math.round(place.heightMm),
+                                              })}
+                                        </span>
+                                        <b>
+                                          {t(
+                                            alongCable(r.key)
+                                              ? 'budget.source'
+                                              : r.spec.group === 'panel'
+                                                ? 'budget.panel'
+                                                : 'budget.show',
+                                          )}
+                                        </b>
+                                      </button>
+                                    </li>
+                                  );
+                                })}
+                              </ol>
+                            )}
+                          </div>
                           {r.missing > 0 && (
                             <div>
-                              {t(r.strip ? 'bom.stripMissing' : 'bom.cableMissing')} · {r.missing}
+                              {t(
+                                r.spec.group === 'device' ? 'bom.stripMissing' : 'bom.cableMissing',
+                              )}{' '}
+                              · {r.missing}
                             </div>
                           )}
                         </td>
                         <td>
-                          {r.qty.toLocaleString('cs-CZ')} {r.metres ? 'm' : t('bom.unit')}
+                          {r.qty.toLocaleString('cs-CZ')} {r.unit}
                         </td>
                         <td>
                           <Price
@@ -563,7 +543,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
                             own={r.own}
                           />
                         </td>
-                        <td>{r.cents === null || (!r.qty && r.missing) ? '—' : money(r.cents)}</td>
+                        <td>{r.cost === null ? '—' : money(r.cost)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -571,6 +551,7 @@ function Budget({ id, close }: { id: Id | 'all'; close: () => void }) {
               </div>
             </>
           )}
+          {hasMasonry && tab !== 'labor' && <p>{t('budget.masonryNote')}</p>}
           <p>{t('budget.note')}</p>
         </>
       )}

@@ -45,6 +45,8 @@ export interface BomPanelDeviceRow {
   rcdType: string | null;
   channelType: ActuatorChannelType | null;
   channels: number | null;
+  /** Výrobek z katalogu DIN; různé modely stejných parametrů jsou samostatné řádky. */
+  modelCode?: string;
   /** Zdroj 12/24 V DC. */
   dcVoltageV?: number;
   dcPowerW?: number;
@@ -95,7 +97,17 @@ const KIND_ORDER: Record<PanelDeviceKind, number> = {
   terminalBlock: 25,
 };
 
-type Locate = (key: string, deviceId: Id) => void;
+/** Podíl jedné entity na řádku soupisu. */
+export interface BomSource {
+  /** Entita, která řádek tvoří (prvek, rámeček, přístroj v rozvaděči). */
+  id: Id;
+  /** Prvek, u kterého je vidět ve výkresu. */
+  deviceId: Id;
+  qty: number;
+  missing?: number;
+  label?: string;
+}
+export type Locate = (key: string, source: BomSource) => void;
 
 function panelDeviceRows(
   project: Project,
@@ -119,10 +131,16 @@ function panelDeviceRows(
       channels: pd.channels,
       ...(pd.dcVoltageV ? { dcVoltageV: pd.dcVoltageV } : {}),
       ...(pd.dcPowerW ? { dcPowerW: pd.dcPowerW } : {}),
+      ...(pd.modelCode ? { modelCode: pd.modelCode } : {}),
     };
     const add = (item: Omit<BomPanelDeviceRow, 'labels' | 'count'>, label: string) => {
       const key = JSON.stringify(item);
-      locate?.('panel:' + key, panel.deviceId);
+      locate?.('panel:' + key, {
+        id: pd.id,
+        deviceId: panel.deviceId,
+        qty: 1,
+        label: `${panel.label}/${label}`,
+      });
       const row = rows.get(key) ?? { ...item, labels: [], count: 0 };
       row.labels.push(`${panel.label}/${label}`);
       row.count += 1;
@@ -246,7 +264,7 @@ export function billOfMaterials(
     const prev = frames.get(key) ?? row;
     prev.count += 1;
     frames.set(key, prev);
-    if (first) locate?.('frame:' + key, first.id);
+    if (first) locate?.('frame:' + key, { id: a.id, deviceId: first.id, qty: 1 });
   }
 
   const boxes = new Map<string | null, number>();
@@ -261,7 +279,7 @@ export function billOfMaterials(
         ? project.placementDefaults.drywallBoxType
         : project.placementDefaults.boxType);
     const slots = item?.frameSlots ?? 1;
-    locate?.('box:' + JSON.stringify(box), d.id);
+    locate?.('box:' + JSON.stringify(box), { id: d.id, deviceId: d.id, qty: slots });
     boxes.set(box, (boxes.get(box) ?? 0) + slots);
   }
 
@@ -269,10 +287,15 @@ export function billOfMaterials(
   if (cables)
     for (const cable of cables.rows) {
       if (!scope || scope.has(cable.deviceId)) {
-        locate?.('cable:' + JSON.stringify(cable.cableType), cable.deviceId);
+        const source = { id: cable.deviceId, deviceId: cable.deviceId };
+        locate?.('cable:' + JSON.stringify(cable.cableType), {
+          ...source,
+          qty: (cable.lengthMm ?? 0) / 1000,
+          missing: cable.lengthMm === null ? 1 : 0,
+        });
         if (cable.sleeveMm) {
           sleeveMm += cable.sleeveMm;
-          locate?.('cable:sleeve', cable.deviceId);
+          locate?.('cable:sleeve', { ...source, qty: cable.sleeveMm / 1000 });
         }
       }
     }
@@ -300,13 +323,19 @@ export function deviceQuantities(
   const strips = new Map<string, { m: number; missing: number }>();
   for (const d of devices) {
     counts.set(d.catalogCode, (counts.get(d.catalogCode) ?? 0) + 1);
-    if (itemOf(d.catalogCode)?.led?.role === 'strip') {
+    const strip = itemOf(d.catalogCode)?.led?.role === 'strip';
+    if (strip) {
       const s = strips.get(d.catalogCode) ?? { m: 0, missing: 0 };
       strips.set(d.catalogCode, s);
       if (d.led?.lengthM) s.m += d.led.lengthM;
       else s.missing += 1;
     }
-    locate?.('device:' + d.catalogCode, d.id);
+    locate?.('device:' + d.catalogCode, {
+      id: d.id,
+      deviceId: d.id,
+      qty: strip ? (d.led?.lengthM ?? 0) : 1,
+      missing: strip && !d.led?.lengthM ? 1 : 0,
+    });
   }
   const deviceRows = [...counts].map(([code, count]) => ({
     code,

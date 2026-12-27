@@ -1,0 +1,198 @@
+import type { Catalog } from '@ed/catalog';
+import type { Id, Project } from '@ed/core';
+import {
+  FUSE_TERMINAL,
+  bomTotals,
+  linePrice,
+  projectBom,
+  type BomLine,
+  type CableTable,
+} from '@ed/electrical';
+import type { XlsxSheet } from '@ed/io';
+import type { TFunction } from 'i18next';
+import { lastResult } from './lastResult';
+
+/** Jeden výkaz pro rozpočet, tisk, XLSX i MCP. */
+export const bomFor = lastResult((p: Project, catalog: Catalog, cables: CableTable) =>
+  projectBom(p, catalog, cables),
+);
+
+const join = (parts: unknown[], separator = ' ') => parts.filter(Boolean).join(separator);
+
+function specName({ spec, sources }: BomLine, t: TFunction): string {
+  switch (spec.group) {
+    case 'device':
+      return join([spec.item?.name, spec.code], ' · ');
+    case 'frame':
+      return join([
+        t('budget.frame'),
+        spec.slots + '×',
+        t(`assembly.${spec.orientation}`),
+        spec.manufacturer,
+        spec.series,
+      ]);
+    case 'box':
+      return t('bom.box') + ' ' + (spec.boxType ?? t('bom.unknown'));
+    case 'panel':
+      return join([
+        spec.fuseTerminal
+          ? t(
+              (spec.ratedCurrentA ?? 0) > FUSE_TERMINAL.maxA
+                ? 'bom.fuseTerminalOver'
+                : 'bom.fuseTerminal',
+            )
+          : t(`panelDevice.kind.${spec.kind}`),
+        spec.modelCode && join([spec.modelName, spec.modelCode], ' · '),
+        spec.characteristic,
+        spec.ratedCurrentA == null ? null : spec.ratedCurrentA + ' A',
+        spec.poles == null ? null : spec.poles + 'P',
+        spec.residualMa == null ? null : spec.residualMa + ' mA',
+        spec.rcdType,
+        spec.channels == null ? null : spec.channels + '×',
+        spec.channelType ? t(`panelDevice.channelType.${spec.channelType}`) : null,
+        spec.dcVoltageV ? spec.dcVoltageV + ' V' : null,
+        spec.dcPowerW ? spec.dcPowerW + ' W' : null,
+        '·',
+        labels(sources),
+      ]);
+    case 'sleeve':
+      return t('budget.sleeve');
+    case 'cable':
+      return t('budget.cable') + ' ' + (spec.cableType ?? t('bom.unknown'));
+    case 'rack':
+      return join(
+        [
+          t('budget.rack', { name: t(`rack.kind.${spec.kind}`) }),
+          spec.modelCode ??
+            join([spec.heightU + ' U', spec.ports && t('budget.ports', { n: spec.ports })], ' · '),
+          !spec.modelCode && spec.poe && 'PoE',
+          labels(sources),
+        ],
+        ' · ',
+      );
+    case 'patchCord':
+      return t('budget.patchCord');
+    case 'masonry':
+      return join(
+        [
+          t('budget.block', { name: spec.name }),
+          mm(spec.length, spec.height, spec.depth),
+          spec.cuts > 0 && t('budget.cuts', { n: spec.cuts }),
+        ],
+        ' · ',
+      );
+    case 'lintel':
+      return t('budget.lintel') + ' · ' + mm(spec.length, spec.height, spec.depth);
+    case 'ring':
+      return t('budget.ring') + ' · ' + mm(spec.height, spec.depth);
+    case 'insulation':
+      return t('budget.insulation') + ' · ' + mm(spec.thickness);
+    case 'layer':
+      return t('budget.layer', { name: spec.material }) + ' · ' + mm(spec.thickness);
+    case 'work':
+      return spec.job === 'mount'
+        ? t('budget.mount', { name: t(`catalog.category.${spec.category!}`) })
+        : t(`budget.${spec.job}`);
+  }
+}
+const mm = (...sizes: number[]) =>
+  sizes.map((n) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })).join(' × ') + ' mm';
+const labels = (sources: BomLine['sources']) =>
+  sources
+    .flatMap((s) => s.label ?? [])
+    .sort((a, b) => a.localeCompare(b, 'cs', { numeric: true }))
+    .join(', ');
+
+export type BomRow = ReturnType<typeof bomRow>;
+/** Řádek výkazu s názvem a cenou. `cost` je null, když částka není úplně nebo vůbec známá. */
+export function bomRow(p: Project, line: BomLine, t: TFunction) {
+  const { price, own, cents } = linePrice(p, line);
+  return {
+    ...line,
+    name: specName(line, t),
+    unit: line.unit === 'ks' ? t('bom.unit') : line.unit,
+    price,
+    own,
+    cents,
+    cost: !line.qty && line.missing ? null : cents,
+  };
+}
+
+export function roomLabels(p: Project, t: TFunction): Map<Id, string> {
+  return new Map(
+    Object.values(p.rooms).map((r, i) => [
+      r.id,
+      [p.floors[r.floorId]?.name, join([r.number, r.name]) || t('budget.room', { n: i + 1 })].join(
+        ' · ',
+      ),
+    ]),
+  );
+}
+
+/** Součty místností a společných položek proti celku, stejné pro obrazovku, tisk i XLSX. */
+export function roomComparison(p: Project, lines: readonly BomLine[], t: TFunction) {
+  const totals = bomTotals(p, lines);
+  const names = roomLabels(p, t);
+  return {
+    ...totals,
+    rows: totals.shares.map((s) => ({
+      id: s.roomId ?? 'none',
+      name: s.roomId ? names.get(s.roomId)! : t('budget.none'),
+      material: s.materialCents,
+      work: s.workCents,
+      total: s.materialCents + s.workCents,
+    })),
+  };
+}
+
+export function budgetSheet(
+  name: string,
+  rows: readonly BomRow[],
+  t: TFunction,
+  footer: XlsxSheet['rows'],
+): XlsxSheet {
+  return {
+    name,
+    columnWidths: [65, 16, 14, 12, 17, 17, 23],
+    rows: [
+      [
+        t('budget.item'),
+        t('discipline.title'),
+        t('budget.amount'),
+        t('budget.measure'),
+        t('budget.unit'),
+        t('budget.cost'),
+        t('bom.cableMissing'),
+      ],
+      ...rows.map((r) => [
+        r.name,
+        t(`budget.trade.${r.trade}`),
+        r.qty,
+        r.unit,
+        r.price,
+        r.cost === null ? null : r.cost / 100,
+        r.missing || null,
+      ]),
+      [],
+      ...footer,
+    ],
+  };
+}
+
+export function roomSheet(p: Project, lines: readonly BomLine[], t: TFunction): XlsxSheet {
+  const c = roomComparison(p, lines, t);
+  const row = (label: string, ...cents: number[]) => [label, ...cents.map((v) => v / 100)];
+  return {
+    name: t('budget.checkSheet'),
+    columnWidths: [45, 17, 17, 17],
+    rows: [
+      [t('budget.scope'), t('budget.materials'), t('budget.labor'), t('budget.cost')],
+      ...c.rows.map((r) => row(r.name, r.material, r.work, r.total)),
+      [t('budget.checkSum'), null, null, c.sumCents / 100],
+      row(t('budget.checkTotal'), c.materialCents, c.workCents, c.totalCents),
+      [t('budget.checkRounding'), null, null, c.roundingCents / 100],
+      [],
+      [t(c.mismatched.length ? 'budget.checkBad' : 'budget.checkOk')],
+    ],
+  };
+}
