@@ -1,4 +1,4 @@
-import type { Draft } from 'immer';
+import { type Draft, isDraft } from 'immer';
 import type { Id } from './ids';
 import type { Connection, Project } from './model';
 
@@ -9,9 +9,24 @@ import type { Connection, Project } from './model';
 
 type D = Draft<Project>;
 
-/** Připojení prvku (nejvýš jedno). */
-export function connectionOfDevice(d: Project | D, deviceId: Id) {
-  return Object.values(d.connections).find((c) => c.deviceId === deviceId);
+const byDevice = new WeakMap<object, Map<Id, Connection>>();
+
+/**
+ * Připojení prvku (nejvýš jedno). Zmrazený stav projektu má rejstřík, protože výpočty se na
+ * připojení ptají u každého prvku celé stavby. Rozpracovaný příkaz (draft) i nezmrazený projekt
+ * se ještě mohou změnit, proto se procházejí přímo.
+ */
+export function connectionOfDevice(d: Project | D, deviceId: Id): Connection | undefined {
+  const all = d.connections;
+  if (isDraft(all) || !Object.isFrozen(all))
+    return Object.values(all).find((c) => c.deviceId === deviceId);
+  let index = byDevice.get(all);
+  if (!index) {
+    index = new Map();
+    for (const c of Object.values(all)) if (!index.has(c.deviceId)) index.set(c.deviceId, c);
+    byDevice.set(all, index);
+  }
+  return index.get(deviceId);
 }
 
 /** Prvek, u kterého kabel připojení končí (u vývodu je to značka rozvaděče). */

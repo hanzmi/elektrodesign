@@ -1,4 +1,3 @@
-import { LiveMcp } from './LiveMcp';
 import {
   Divider,
   Menu,
@@ -79,9 +78,12 @@ import { addPanelDevice, nextPanelDeviceLabel } from '@ed/electrical';
 import type { PanelDeviceKind } from '@ed/core';
 import { FindingsToggle } from './editor/FindingsPanel';
 import { HelpToggle } from './editor/HelpPanel';
+import { LazyPart } from './editor/LazyPart';
 
 /** Import popisků obvodů z PDF se načítá líně (pdf.js až při otevření). */
 /** Výkres podlaží (M8b) se načítá líně. */
+// Připojený hned po startu: trvalý odkaz se musí obnovit i bez otevření dialogu.
+const LiveMcp = lazy(() => import('./LiveMcp').then((m) => ({ default: m.LiveMcp })));
 const FloorDrawingDialog = lazy(() =>
   import('./export/FloorDrawingDialog').then((m) => ({ default: m.FloorDrawingDialog })),
 );
@@ -673,7 +675,9 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
         lineHeight: 1.55,
       }}
     >
-      <LiveMcp dialog={mcpDialog} />
+      <LazyPart>
+        <LiveMcp dialog={mcpDialog} />
+      </LazyPart>
       <details open>
         <summary>Lokální server pro soubor .edc</summary>
         <p>

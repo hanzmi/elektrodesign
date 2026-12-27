@@ -122,7 +122,13 @@ import { cableColorKey, cableColors, highlightedCircuit } from './cable-colors';
 import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
 import { AutoRouteLayer } from './AutoRouteLayer';
-import { cableKey, edgeOccupancy, useCables, useCircuitRoutes, useRoutingOptions } from './routing';
+import {
+  cableKey,
+  edgeOccupancy,
+  useLiveCables,
+  useCircuitRoutes,
+  useRoutingOptions,
+} from './routing';
 import { nextPanelLabel } from './PanelProperties';
 import { DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
 import { ignoresProjectShortcuts, isPlanShortcutTarget } from '../shortcuts';
@@ -288,7 +294,7 @@ export function Editor(props: {
   const [roomDraft, setRoomDraft] = useState<Point[]>([]);
   /** Rozpracovaná trasa (M4): body nové nebo existující uzly. */
   const [routeDraft, setRouteDraft] = useState<{ pt: RoutePoint; pos: Point }[]>([]);
-  const cables = useCables();
+  const cables = useLiveCables();
   const occupancy = useMemo(() => edgeOccupancy(cables.list), [cables]);
   // otevřený panel Kabelové trasy: trasy obvodů (návrh nebo současné) kreslí vlastní vrstva
   const circuitRoutes = useCircuitRoutes();

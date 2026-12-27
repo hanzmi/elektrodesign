@@ -116,6 +116,7 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/WallDimensions.tsx',
       'editor/WallElevation.tsx',
+      'editor/RoomPdf.tsx',
       'editor/OpeningDimensions.tsx',
       'editor/PortalHeight.tsx',
       'export/wall-pdf.ts',
@@ -135,7 +136,7 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Zdivo a kladečský plán',
-    files: ['editor/MasonryDialog.tsx'],
+    files: ['editor/MasonryDialog.tsx', 'editor/WallDialog.tsx'],
     tools: ['masonry_plan', 'list_product_catalogs'],
   },
   {
@@ -341,6 +342,7 @@ export const scenarios: Scenario[] = [
     name: 'Osvětlení a LED pásky',
     files: [
       'editor/Lighting.tsx',
+      'editor/LightingButton.tsx',
       'editor/StripForm.tsx',
       'editor/StripSwap.tsx',
       'editor/LedSection.tsx',
@@ -397,6 +399,7 @@ export const scenarios: Scenario[] = [
     name: 'Materiál a rozpočet',
     files: [
       'editor/RoomBudget.tsx',
+      'editor/RoomBudgetButton.tsx',
       'editor/CostViews.tsx',
       'editor/OfferViews.tsx',
       'editor/StatusViews.tsx',
@@ -498,6 +501,7 @@ export const support: Record<string, string> = {
   'editor/Editor.tsx': 'plátno, spouští příkazy ostatních scénářů',
   'editor/Panels.tsx': 'vlastnosti výběru, spouští příkazy ostatních scénářů',
   'editor/SecondaryView.tsx': 'přepínání pohledů',
+  'editor/LazyPart.tsx': 'načítání dialogů až při otevření',
   'editor/Panel.tsx': 'rám postranního panelu',
   'editor/fields.tsx': 'vstupní pole',
   'editor/symbols.tsx': 'značky prvků',

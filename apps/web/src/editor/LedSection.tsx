@@ -21,7 +21,7 @@ import { DcBars } from './DcBars';
 import { LedChannels } from './LedChannels';
 import { StripSwap } from './StripSwap';
 import { OptionalNumberField } from './fields';
-import { cableKey, metres, useCables } from './routing';
+import { cableKey, metres, useLiveCables } from './routing';
 
 const num = (v: number, digits = 1) => v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 
@@ -30,7 +30,7 @@ export function LedSection(props: { device: Device }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const { byCode } = useCatalog();
-  const cables = useCables();
+  const cables = useLiveCables();
   const d = props.device;
   const itemOf = (code: string) => byCode.get(code) ?? null;
   const item = itemOf(d.catalogCode);

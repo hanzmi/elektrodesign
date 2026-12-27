@@ -27,9 +27,7 @@ import {
   updateDevice,
   distance,
 } from '@ed/geometry';
-import { LightbulbRegular } from '@fluentui/react-icons';
 import { useState, useRef, useMemo, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ids, useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
@@ -52,40 +50,8 @@ function color(lx: number) {
     ')'
   );
 }
-export function Lighting({ disabled }: { disabled: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [open, set] = useState(false);
-  const floor = useProjectStore((s) => s.floorId);
-  return (
-    <>
-      <button
-        className="buildings-link"
-        disabled={disabled || !floor}
-        onClick={() => {
-          set(true);
-          ref.current?.showModal();
-        }}
-      >
-        <LightbulbRegular />
-        Osvětlení
-      </button>
-      {createPortal(
-        <dialog
-          className="lux"
-          ref={ref}
-          aria-label="Model osvětlení"
-          onClose={() => set(false)}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          {open && floor && <Rooms floor={floor} close={() => ref.current?.close()} />}
-        </dialog>,
-        document.body,
-      )}
-    </>
-  );
-}
 const roomOrder = new Intl.Collator('cs', { numeric: true, sensitivity: 'accent' });
-function Rooms({ floor, close }: { floor: Id; close: () => void }) {
+export function Rooms({ floor, close }: { floor: Id; close: () => void }) {
   const { project: p, selection } = useProjectStore();
   const rooms = useMemo(
     () =>

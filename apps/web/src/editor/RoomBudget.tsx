@@ -1,4 +1,3 @@
-import { CalculatorRegular } from '@fluentui/react-icons';
 import { Costing, Procurement } from './CostViews';
 import { Invoices } from './Invoices';
 import { Offers } from './OfferViews';
@@ -7,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { distance, lerp, resolveDevice } from '@ed/geometry';
 import { writeXlsx } from '@ed/io';
 import { downloadBytes, XLSX_MIME, projectFileName } from '../file';
-import { useMemo, useState, useRef } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isCompany, setMaterialPrice, updateCostSettings, type Id } from '@ed/core';
 import { actualCosts, entityBom, filterBom, lineCost, type BomLineSource } from '@ed/electrical';
@@ -26,51 +25,6 @@ import { useProjectStore } from '../store';
 import { useCableTable } from './routing';
 import './wall-elevation.css';
 
-/** Rozpočet celé stavby, místnosti (`id`), nebo položky jednoho prvku výkresu (`entityId`). */
-export function RoomBudget({
-  id,
-  entityId,
-  disabled,
-}: {
-  id?: Id;
-  entityId?: Id;
-  disabled?: boolean;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
-  const { t } = useTranslation();
-  return (
-    <>
-      <button
-        disabled={disabled}
-        className={id || entityId ? undefined : 'buildings-link'}
-        data-testid={entityId ? 'entity-budget' : undefined}
-        onClick={() => {
-          setOpen(true);
-          ref.current?.showModal();
-        }}
-      >
-        {!id && !entityId && <CalculatorRegular aria-hidden />}
-        {t(entityId ? 'budget.entity' : id ? 'budget.title' : 'budget.project')}
-      </button>
-      <dialog
-        className="elevation budget"
-        ref={ref}
-        aria-label={t('budget.title')}
-        onKeyDown={(e) => e.stopPropagation()}
-        onClose={() => setOpen(false)}
-      >
-        {open && (
-          <Budget
-            id={entityId ? 'entity' : (id ?? 'all')}
-            entityId={entityId}
-            close={() => ref.current?.close()}
-          />
-        )}
-      </dialog>
-    </>
-  );
-}
 const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
 const TABS = [
@@ -82,7 +36,7 @@ const TABS = [
   'procurement',
   'invoices',
 ] as const;
-function Budget({
+export function Budget({
   id,
   entityId,
   close,

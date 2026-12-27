@@ -13,3 +13,4 @@ Každá nová projektová funkce musí mít rozhraní pro online MCP bez ovlád�
 
 - Po změně parametrů starších příkazů spusť `node tools/mcp-schemas.mjs` a zkontroluj změny v `legacyInputs.ts`. Vygenerovaná schémata ověřují tvar dat. Pravidla editoru, kontrola zámků a validace projektu platí dál.
 - Ověř `node tools/mcp-schemas.mjs --check` lokálně. Testy a sestavení dělej lokálně před publikováním. GitHub Actions spouští krátkou kontrolu po změně hlavní větve a úplnou sadu pouze ručně.
+- Postup lokálních testů včetně online MCP a měření výkonu je v `README.md`.
