@@ -1,5 +1,6 @@
 import {
   type CableInsulation,
+  type CableSizingOverrides,
   type CableSizingPatch,
   type CableSizingSettings,
   type RouteLaying,
@@ -11,6 +12,7 @@ import {
   type Project,
   cableSizingPatch,
   cableSizingSchema,
+  temperatureFactor,
   connectionOfDevice,
   defineCommand,
   isAssemblyBridge,
@@ -34,13 +36,22 @@ import { circuitAt } from './wiring-commands';
  * Dimenzování kabelů: úbytek napětí po úsecích od hlavního rozvaděče a koordinace Ib ≤ In ≤ Iz.
  *
  * Úbytek podle ČSN 33 2130 ed. 4, opravy 1 (4/2025), přílohy E: jednofázově 2·L·P/(γ·S·Uf) nebo
- * 2·L·I·cosφ/(γ·S), trojfázově L·P/(γ·S·Us) nebo √3·L·I·cosφ/(γ·S). Mez, dovolené proudy a
- * součinitele zadává uživatel. Chybí-li podklad, výsledek je „nelze posoudit“, nic se nedosazuje.
+ * 2·L·I·cosφ/(γ·S), trojfázově L·P/(γ·S·Us) nebo √3·L·I·cosφ/(γ·S). Mez je
+ * v profilu pravidel zvlášť pro osvětlení, dovolené proudy a součinitele v `DEFAULT_CABLE_SIZING`;
+ * uživatel je může změnit. Chybí-li podklad, výsledek je „nelze posoudit“, nic se nedosazuje.
  */
 
 /** Konduktivita S·m/mm² z poznámky v příloze E. */
 export const NORM_CONDUCTIVITY: Record<ConductorMaterial, number> = { Cu: 56.0533, Al: 34.7947 };
 export const DROP_SOURCE = 'ČSN 33 2130 ed. 4, oprava 1, příloha E';
+
+/** Platné podklady: změny v projektu přes výchozí. K vlastním tabulkám výchozí zdroj nepatří. */
+export function cableSizingSettings(p: Project): CableSizingSettings {
+  const own = p.cableSizing ?? {};
+  const s = { ...DEFAULT_CABLE_SIZING, ...own } as CableSizingSettings;
+  const replaced = !!(own.ampacity || own.grouping);
+  return replaced && own.source === undefined ? { ...s, source: null } : s;
+}
 
 export type SizingGap =
   | 'circuit'
@@ -169,9 +180,13 @@ const uniq = <T>(xs: T[]) => [...new Set(xs)];
 
 export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingReport {
   const { itemOf } = opts;
-  const set = p.cableSizing ?? DEFAULT_CABLE_SIZING;
-  const limit = ruleParam(opts.profile, p.rulesOverrides, 'CABLE.VOLTAGE_DROP', 'maxDropPct');
-  const maxPct = typeof limit === 'number' ? limit : null;
+  const set = cableSizingSettings(p);
+  const limit = (key: string) => {
+    const v = ruleParam(opts.profile, p.rulesOverrides, 'CABLE.VOLTAGE_DROP', key);
+    return typeof v === 'number' ? v : null;
+  };
+  const maxOther = limit('maxDropPct');
+  const maxLighting = limit('maxDropPctLighting');
   const power = opts.cables.filter((c) => c.kind === 'power');
   const byDevice = new Map(power.map((c) => [c.deviceId, c]));
   const index = childrenIndex(p);
@@ -185,7 +200,7 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
 
   /** Příkon prvku a všeho za ním na síťovém napětí. */
   const demand = (from: Id) => {
-    const out = { watts: 0, unknown: false, uneven: false, panel: false };
+    const out = { watts: 0, unknown: false, uneven: false, panel: false, lighting: false };
     const seen = new Set<Id>();
     const queue = [from];
     for (let id = queue.pop(); id; id = queue.pop()) {
@@ -197,6 +212,8 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
         continue;
       }
       const supply = it?.led?.role === 'supply';
+      if (supply || it?.category === 'luminaire' || it?.electrical?.circuitKind === 'lighting')
+        out.lighting = true;
       if (!supply) queue.push(...(index.get(id) ?? []));
       // spínač zátěž jen spíná
       if (it?.category === 'switch') continue;
@@ -224,7 +241,11 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
     if (!make) missing.push('material');
     if (section === null) missing.push('section');
     if (loaded === null) missing.push('phase');
-    const kT = make ? set.temperature[make.insulation] : null;
+    const { ambientC } = set.temperature;
+    const kT = make
+      ? (set.temperature[make.insulation] ??
+        (ambientC === null ? null : temperatureFactor(ambientC, make.insulation)))
+      : null;
     if (make && kT === null) missing.push('temperature');
     const parts = (row.segments ?? []).filter((s) => s.laying !== 'frame');
     if (!parts.length) missing.push('laying');
@@ -406,7 +427,8 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
         segmentPct: segmentV === null || !voltageV ? null : (segmentV / voltageV) * 100,
         feederPct: null,
         totalPct: null,
-        maxPct,
+        // úsek, na kterém visí i osvětlení, má jeho přísnější mez
+        maxPct: d.lighting ? maxLighting : maxOther,
         missing: uniq(dropGaps),
       },
       load: {
@@ -548,6 +570,7 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
     const s = sums[i];
     if (!s) return r;
     const total = s.circuit + s.feeder;
+    const { maxPct } = r.drop;
     const missing = maxPct === null ? uniq<SizingGap>([...s.missing, 'limit']) : s.missing;
     return {
       ...r,
@@ -633,16 +656,18 @@ export function sizingFindings(
   return out;
 }
 
-/** Podklady pro dimenzování; zadané klíče nahradí celou svou hodnotu. */
+/** Podklady pro dimenzování; zadané klíče nahradí celou svou hodnotu, výchozí se neukládá. */
 export const setCableSizing = defineCommand<CableSizingPatch>(
   'project.setCableSizing',
   (d, changes, ctx) => {
     if (ctx.actor !== 'user') throw new CommandError('Podklady pro dimenzování zadává uživatel.');
-    d.cableSizing = cableSizingSchema.parse({
-      ...DEFAULT_CABLE_SIZING,
-      ...d.cableSizing,
-      ...changes,
-    });
+    const next = cableSizingSchema.parse({ ...DEFAULT_CABLE_SIZING, ...d.cableSizing, ...changes });
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const own = Object.entries(next).filter(
+      ([k, v]) => !same(v, DEFAULT_CABLE_SIZING[k as keyof CableSizingSettings]),
+    );
+    if (own.length) d.cableSizing = Object.fromEntries(own) as CableSizingOverrides;
+    else delete d.cableSizing;
   },
   cableSizingPatch,
 );

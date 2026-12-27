@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { ROUTE_LAYINGS, type RouteLaying } from './model';
 
 /**
- * Podklady pro dimenzování kabelů. Tabulky a součinitele opisuje uživatel z normy nebo z podkladů
- * výrobce a uvede zdroj. Co chybí, je null nebo prázdné a kontrola se neprovede.
+ * Podklady pro dimenzování kabelů. Výchozí tabulky jsou v `cable-sizing-defaults.ts`, uživatel je
+ * může nahradit svými a uvede zdroj. Co chybí, je null nebo prázdné a kontrola se neprovede.
  */
 export const CONDUCTOR_MATERIALS = ['Cu', 'Al'] as const;
 export type ConductorMaterial = (typeof CONDUCTOR_MATERIALS)[number];
@@ -39,7 +39,7 @@ export const cableSizingSchema = z.strictObject({
   methods: z.partialRecord(z.enum(ROUTE_LAYINGS), method),
   /** Dovolené proudy z tabulky. */
   ampacity: z.array(ampacityRow).max(1000),
-  /** Teplota okolí a její součinitel pro izolaci. */
+  /** Teplota okolí a vlastní součinitel; null = podle výchozí tabulky pro tuto teplotu. */
   temperature: z.strictObject({
     ambientC: z.number().min(-40).max(90).nullable(),
     PVC: factor.nullable(),
@@ -68,14 +68,7 @@ export interface CableSizingSettings {
 export const cableSizingPatch = cableSizingSchema.partial();
 export type CableSizingPatch = z.infer<typeof cableSizingPatch>;
 
-export const DEFAULT_CABLE_SIZING: CableSizingSettings = {
-  powerFactor: null,
-  conductivity: { Cu: null, Al: null },
-  unknownLoad: 'none',
-  methods: {},
-  ampacity: [],
-  temperature: { ambientC: null, PVC: null, XLPE: null },
-  grouping: [],
-  offRouteCircuits: null,
-  source: null,
+/** Uložené jsou jen klíče, které uživatel změnil; ostatní platí z výchozích podkladů. */
+export type CableSizingOverrides = {
+  [K in keyof CableSizingSettings]?: CableSizingSettings[K] | undefined;
 };

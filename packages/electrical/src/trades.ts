@@ -25,8 +25,11 @@ export interface TradeChange {
 }
 
 type Maps = {
-  [K in keyof Project]-?: NonNullable<Project[K]> extends Record<Id, { readonly id: Id }>
-    ? K
+  // jen mapy s volným klíčem, ne objekt nastavení s volitelnými položkami
+  [K in keyof Project]-?: Id extends keyof NonNullable<Project[K]>
+    ? NonNullable<Project[K]> extends Record<Id, { readonly id: Id }>
+      ? K
+      : never
     : never;
 }[keyof Project];
 type Entity<K extends Maps> = NonNullable<Project[K]>[Id];

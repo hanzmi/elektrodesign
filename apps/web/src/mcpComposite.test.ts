@@ -255,6 +255,7 @@ describe('dimenzování kabelů', () => {
     call('cable_sizing', args) as Promise<{
       total: number;
       ampacitySource: string | null;
+      settings: { ampacity?: unknown[]; ampacityRows?: number };
       items: {
         deviceId: string;
         circuit: string;
@@ -267,18 +268,21 @@ describe('dimenzování kabelů', () => {
     command('project.setRuleOverride', {
       ruleId: 'CABLE.VOLTAGE_DROP',
       key: 'maxDropPct',
-      value: 3,
+      value: 4,
     }),
   ];
 
-  it('bez podkladů nic neschválí a řekne, co chybí', async () => {
+  it('s výchozími tabulkami řekne, co chybí v projektu', async () => {
     const all = await sizing({ limit: 100 });
     expect(all.total).toBeGreaterThan(0);
-    expect(all.ampacitySource).toBeNull();
+    expect(all.ampacitySource).toContain('IEC 60364-5-52');
+    expect(all.settings).toMatchObject({ ampacityRows: 508 });
+    expect((await sizing({ tables: true })).settings.ampacity).toHaveLength(508);
     for (const r of all.items) {
       expect(r.load.status).not.toBe('ok');
       expect(r.drop.status).not.toBe('ok');
-      expect(r.load.missing).toContain('temperature');
+      expect(r.load.missing).not.toContain('temperature');
+      expect(r.drop.missing).not.toContain('limit');
     }
     const one = all.items[0]!;
     expect((await sizing({ deviceId: one.deviceId })).items).toEqual([one]);
@@ -293,7 +297,7 @@ describe('dimenzování kabelů', () => {
     expect(project().cableSizing).toMatchObject({ powerFactor: 1, source: 'Test' });
     const after = await sizing();
     expect(after.ampacitySource).toBe('Test');
-    expect(after.items.find((r) => r.drop.maxPct === 3)).toBeDefined();
+    expect(after.items.find((r) => r.drop.maxPct === 4)).toBeDefined();
     expect(loadEdc(saveEdc(project())).project).toEqual(project());
     await call('undo_proposal', { proposalId: next.proposalId });
     session.approve(pending!);

@@ -51,7 +51,7 @@ export const PROFILE_RULES: Record<string, string[]> = {
   'CIRCUIT.MAX_OUTLETS_LIGHTING': ['maxOutlets'],
   'PANEL.SPD': [],
   'PANEL.PHASE_BALANCE': ['maxImbalancePct'],
-  'CABLE.VOLTAGE_DROP': ['maxDropPct'],
+  'CABLE.VOLTAGE_DROP': ['maxDropPct', 'maxDropPctLighting'],
   'CABLE.COORDINATION': [],
 };
 

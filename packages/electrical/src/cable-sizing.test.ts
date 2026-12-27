@@ -4,6 +4,7 @@ import {
   type Command,
   type Id,
   type Project,
+  DEFAULT_CABLE_SIZING,
   addFloor,
   createProject,
   createSeededIdGenerator,
@@ -13,7 +14,13 @@ import { addRoutePath, placeDevice, updateDevice } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import { setCableReserves, setCableType } from './cable-commands';
-import { cableMake, cableSizing, setCableSizing, voltageDropV } from './cable-sizing';
+import {
+  cableMake,
+  cableSizing,
+  cableSizingSettings,
+  setCableSizing,
+  voltageDropV,
+} from './cable-sizing';
 import {
   addPanelDevice,
   connectDevice,
@@ -225,11 +232,17 @@ describe('úbytek po úsecích', () => {
 
   it('bez meze, délky, průřezu nebo příkonu nelze posoudit', () => {
     const t = chainOf2();
-    expect(t.sized(t.lengths).of(t.a).drop).toMatchObject({
+    const noLimit = {
+      ...profile,
+      rules: profile.rules.map((r) =>
+        r.id === 'CABLE.VOLTAGE_DROP' ? { ...r, params: { maxDropPct: null } } : r,
+      ),
+    };
+    const cables = t.sized(t.lengths).cables;
+    expect(cableSizing(t.p, { itemOf, profile: noLimit, cables }).rows[0]!.drop).toMatchObject({
       status: 'unknown',
       missing: ['limit'],
     });
-    t.limit(5);
     const noLength = t.sized({ ...t.lengths, [t.a]: null });
     // chybějící úsek blízko rozvaděče platí i pro prvky za ním
     expect(noLength.of(t.b).drop).toMatchObject({
@@ -248,6 +261,23 @@ describe('úbytek po úsecích', () => {
     expect(t.sized(t.lengths).of(t.b).drop.missing).toEqual(['section', 'material']);
     t.run(updateDevice({ id: t.b, catalogCode: 'GEN-ZAS-2' }));
     expect(t.sized(t.lengths).of(t.a).drop.missing).toEqual(['load']);
+  });
+
+  it('osvětlení má výchozí mez 3 %, ostatní 5 %, vlastní mez má přednost', () => {
+    const t = chainOf2();
+    const light = t.place('GEN-SV-STROP', 12000);
+    const la = t.breaker(t.rh.id, 'FA2', 1, 10);
+    t.toBreaker(light, la);
+    const max = () => {
+      const r = t.sized(t.lengths);
+      return [r.of(t.a).drop.maxPct, r.of(light).drop.maxPct];
+    };
+    expect(max()).toEqual([5, 3]);
+    t.limit(4);
+    expect(max()).toEqual([4, 3]);
+    // zásuvka, za kterou visí svítidlo, má přísnější mez
+    t.chain(light, t.b);
+    expect(max()).toEqual([3, 3]);
   });
 
   it('neznámý příkon jde na přání nahradit proudem jističe, bez proudu ne', () => {
@@ -314,6 +344,7 @@ describe('koordinace Ib ≤ In ≤ Iz', () => {
 
   it('bez podkladů nelze posoudit a řekne proč', () => {
     const t = one();
+    t.run(setCableSizing({ temperature: { ambientC: null, PVC: null, XLPE: null }, methods: {} }));
     const r = t.sized(t.lengths, laid('floorConduit')).of(t.a);
     expect(r.load.status).toBe('unknown');
     expect(r.load.missing).toEqual(['powerFactor', 'temperature', 'method', 'grouping']);
@@ -352,6 +383,30 @@ describe('koordinace Ib ≤ In ≤ Iz', () => {
     expect(t.sized(t.lengths, laid('floorConduit')).of(t.a).load.missing).toEqual([
       'groupingFactor',
     ]);
+  });
+
+  it('výchozí tabulky: B2 a C pro 2,5 mm², teplota a svazek', () => {
+    const t = one();
+    t.run(setCableSizing({ powerFactor: 1, offRouteCircuits: 1 }));
+    expect(t.sized(t.lengths, laid('floorConduit')).of(t.a).load).toMatchObject({
+      status: 'ok',
+      method: 'B2',
+      izA: 23,
+    });
+    expect(t.sized(t.lengths, laid('wallChase')).of(t.a).load).toMatchObject({
+      method: 'C',
+      izA: 27,
+    });
+    // 37 °C → řádek 40 °C; 10 obvodů → řádek 12: 27 · 0,87 · 0,45
+    t.run(
+      setCableSizing({
+        temperature: { ambientC: 37, PVC: null, XLPE: null },
+        offRouteCircuits: 10,
+      }),
+    );
+    const r = t.sized(t.lengths, laid('wallChase')).of(t.a).load;
+    expect(r.izA).toBeCloseTo(10.5705, 6);
+    expect(r.status).toBe('over');
   });
 
   it('souběh se počítá z kabelů na společné trase', () => {
@@ -433,5 +488,17 @@ it('podklady mění jen uživatel a neplatná hodnota neprojde', () => {
   expect(() => s.run(setCableSizing({ powerFactor: 1.5 }))).toThrow();
   s.run(setCableSizing({ powerFactor: 0.9 }));
   s.run(setCableSizing({ offRouteCircuits: 2 }));
-  expect(s.p.cableSizing).toMatchObject({ powerFactor: 0.9, offRouteCircuits: 2, source: null });
+  // ukládá se jen změna, návrat k výchozí hodnotě ji zruší
+  expect(s.p.cableSizing).toEqual({ powerFactor: 0.9, offRouteCircuits: 2 });
+  s.run(setCableSizing({ grouping: [{ circuits: 2, factor: 0.5 }] }));
+  expect(cableSizingSettings(s.p).source).toBeNull();
+  s.run(
+    setCableSizing({
+      grouping: DEFAULT_CABLE_SIZING.grouping,
+      powerFactor: null,
+      offRouteCircuits: null,
+    }),
+  );
+  expect(s.p.cableSizing).toBeUndefined();
+  expect(cableSizingSettings(s.p)).toEqual(DEFAULT_CABLE_SIZING);
 });

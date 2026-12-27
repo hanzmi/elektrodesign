@@ -12,7 +12,7 @@ function house() {
   return Buffer.from(saveEdc(project));
 }
 
-test('dimenzování: bez podkladů nelze posoudit, po zadání ukáže vstupy a výsledek', async ({
+test('dimenzování: výchozí tabulky, chybějící údaje projektu, vlastní podklady a návrat', async ({
   page,
 }) => {
   await page.goto('/');
@@ -24,19 +24,29 @@ test('dimenzování: bez podkladů nelze posoudit, po zadání ukáže vstupy a 
   await expect(rows.first()).toBeVisible();
   await expect(page.locator('[data-testid=sizing-row][data-load=ok]')).toHaveCount(0);
   await expect(page.getByTestId('sizing-table')).toContainText('nelze posoudit');
-  await expect(page.getByTestId('sizing-table')).toContainText('součinitel teploty');
+  await expect(page.getByTestId('sizing-table')).toContainText('příkon');
+  await expect(page.getByTestId('sizing-table')).not.toContainText('dovolený proud v tabulce');
 
   await page.getByTestId('sizing-settings').click();
   const fill = async (id: string, value: string) => {
     await page.getByTestId(id).fill(value);
     await page.getByTestId(id).press('Enter');
   };
-  // smyšlené hodnoty pro test
-  await fill('sizing-max-drop', '0,01');
+  await expect(page.getByTestId('sizing-max-drop')).toHaveValue('5');
+  await expect(page.getByTestId('sizing-max-drop-lighting')).toHaveValue('3');
+  await expect(page.getByTestId('sizing-method-wallChase')).toHaveValue('C');
+  await expect(page.getByTestId('sizing-ampacity')).toHaveValue(/B2; Cu; PVC; 2; 2,5; 23/);
+  if (process.env['ZZ_SHOT'])
+    await page.getByTestId('sizing').screenshot({ path: process.env['ZZ_SHOT'] });
+  // s účiníkem a počtem souběžných obvodů výchozí tabulky stačí
   await fill('sizing-cos', '1');
   await fill('sizing-off-route', '1');
-  await fill('sizing-kt-PVC', '1');
   await page.getByTestId('sizing-unknown-load').selectOption('breaker');
+  await expect(page.locator('[data-testid=sizing-row][data-load=ok]').first()).toBeVisible();
+  // smyšlené hodnoty pro test
+  await fill('sizing-max-drop', '0,01');
+  await fill('sizing-max-drop-lighting', '0,01');
+  await fill('sizing-kt-PVC', '1');
   for (const l of ['wallChase', 'floorConduit', 'ceilingConduit', 'drywall', 'riser'])
     await fill(`sizing-method-${l}`, 'X');
 
@@ -54,9 +64,11 @@ test('dimenzování: bez podkladů nelze posoudit, po zadání ukáže vstupy a 
   await expect(over).toContainText('překročeno');
   await over.getByText('Zobrazit').click();
   await expect(over).toContainText('Konduktivita 56,0533');
-  if (process.env['ZZ_SHOT'])
-    await page.getByTestId('sizing').screenshot({ path: process.env['ZZ_SHOT'] });
 
   await page.getByTestId('findings-toggle').click();
   await expect(page.locator('[data-code=voltageDropOver]').first()).toBeAttached();
+
+  await page.getByTestId('sizing-reset').click();
+  await expect(page.getByTestId('sizing-method-wallChase')).toHaveValue('C');
+  await expect(page.getByTestId('sizing-ampacity')).toHaveValue(/B2; Cu; PVC; 2; 2,5; 23/);
 });

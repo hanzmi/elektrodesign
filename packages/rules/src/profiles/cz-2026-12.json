@@ -262,18 +262,19 @@
       },
       "source": {
         "standard": "ČSN 33 2130 ed. 4 (opr. 1), příloha E",
-        "clause": null
+        "clause": "výpočet: příloha E; mez: ČSN 33 2000-5-52 ed. 2, příloha G"
       },
       "appliesTo": {
         "entity": "Circuit"
       },
       "params": {
-        "maxDropPct": null
+        "maxDropPct": 5,
+        "maxDropPctLighting": 3
       },
       "severity": "warning",
       "enabled": true,
       "todo": [
-        "Doplnit mezní úbytek napětí v % (maxDropPct) a článek, který ho stanoví. Vzorce a konduktivita jsou z přílohy E opravy 1, mez v ní není."
+        "Meze 3 % pro osvětlení a 5 % pro ostatní jsou z veřejných výkladů ČSN 33 2000-5-52 ed. 2 a IEC 60364-5-52, tab. G.52.1. Ověřit v textu ČSN 33 2130 ed. 4, starší ed. 3 dělila mez na úseky (čl. 7.7.3)."
       ]
     },
     {
@@ -284,7 +285,7 @@
       },
       "source": {
         "standard": "ČSN 33 2000-5-52 ed. 2",
-        "clause": null
+        "clause": "přílohy A a B"
       },
       "appliesTo": {
         "entity": "Cable"
@@ -293,7 +294,7 @@
       "severity": "error",
       "enabled": true,
       "todo": [
-        "Dovolené proudy, součinitele teploty a seskupení a jejich zdroj doplnit v projektu (Kabely, Dimenzování) z textu ČSN 33 2000-5-52."
+        "Výchozí dovolené proudy a součinitele jsou z veřejného přetisku IEC 60364-5-52 ed. 3. Ověřit v textu ČSN 33 2000-5-52 ed. 2 včetně změn Z1 až Z4."
       ]
     },
     {

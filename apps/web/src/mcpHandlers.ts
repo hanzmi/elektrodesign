@@ -353,7 +353,7 @@ const handlers: Handlers = {
       issues: bom.issues,
     };
   },
-  cable_sizing(p, itemOf, { deviceId, circuit, status, offset, limit }, opts) {
+  cable_sizing(p, itemOf, { deviceId, circuit, status, tables, offset, limit }, opts) {
     const routing = options(opts);
     if (deviceId && !p.devices[deviceId as Id]) throw Error('Neznámý prvek ' + deviceId);
     const report = cableSizing(p, {
@@ -367,10 +367,11 @@ const handlers: Handlers = {
         (!circuit || r.circuit === circuit) &&
         (!status || r.drop.status === status || r.load.status === status),
     );
+    const { ampacity, ...settings } = report.settings;
     return {
       voltageDropSource: report.source,
       ampacitySource: report.settings.source,
-      settings: report.settings,
+      settings: tables ? report.settings : { ...settings, ampacityRows: ampacity.length },
       ...page(rows, { offset, limit }),
     };
   },

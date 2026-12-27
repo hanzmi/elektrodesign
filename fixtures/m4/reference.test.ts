@@ -113,7 +113,7 @@ it('referenční dům – délky, nálezy, rozpočet a vazby přežijí přenos 
     expect(findings).toEqual([
       'buttonUnlinked',
       'buttonUnlinked',
-      ...Array(4).fill('missingValue'),
+      ...Array(3).fill('missingValue'),
       'noLineSource',
       ...Array(3).fill('noPhase'),
       ...Array(3).fill('noRating'),

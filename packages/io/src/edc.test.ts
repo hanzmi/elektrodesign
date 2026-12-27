@@ -409,5 +409,8 @@ it('podklady dimenzování přežijí uložení, starý projekt je nemá a nepla
   };
   const p = { ...withFloor, cableSizing };
   expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  // jen změněné klíče
+  const part = { ...withFloor, cableSizing: { powerFactor: 0.9 } };
+  expect(loadEdc(saveEdc(part, { savedAt })).project).toEqual(part);
   expect(() => parseProject({ ...p, cableSizing: { ...cableSizing, powerFactor: 2 } })).toThrow();
 });

@@ -5,6 +5,7 @@ import {
   DEFAULT_CABLE_SIZING,
   ROUTE_LAYINGS,
   cableSizingPatch,
+  temperatureFactor,
 } from '@ed/core';
 import {
   type CableSizingRow,
@@ -12,6 +13,7 @@ import {
   type SizingGap,
   type SizingStatus,
   cableSizing,
+  cableSizingSettings,
   setCableSizing,
   setRuleOverride,
 } from '@ed/electrical';
@@ -83,8 +85,13 @@ export function CableSizing() {
     () => cableSizing(p, { itemOf, profile, cables }),
     [p, itemOf, profile, cables],
   );
-  const set = p.cableSizing ?? DEFAULT_CABLE_SIZING;
-  const limit = ruleParam(profile, p.rulesOverrides, 'CABLE.VOLTAGE_DROP', 'maxDropPct');
+  const set = cableSizingSettings(p);
+  const limit = (key: string) => {
+    const v = ruleParam(profile, p.rulesOverrides, 'CABLE.VOLTAGE_DROP', key);
+    return typeof v === 'number' ? v : null;
+  };
+  const tableFactor = (i: (typeof CABLE_INSULATIONS)[number]) =>
+    set.temperature.ambientC === null ? null : temperatureFactor(set.temperature.ambientC, i);
   const save = (changes: Parameters<typeof setCableSizing>[0]) => {
     // rozsahy hlídá schéma příkazu, neplatná hodnota se neuloží
     if (!cableSizingPatch.safeParse(changes).success) return false;
@@ -212,27 +219,43 @@ export function CableSizing() {
           ))}
         </ul>
         <p className="hint">
-          {t('sizing.dropSource', { source: report.source })}{' '}
+          {t('sizing.dropSource', { source: report.source })} {t('sizing.limitSource')}{' '}
           {t('sizing.izSource', { source: set.source ?? t('sizing.noSource') })}
         </p>
       </details>
       <details className="cables-settings-wrap">
         <summary data-testid="sizing-settings">{t('sizing.settings')}</summary>
         <p className="hint">{t('sizing.settingsHint')}</p>
+        <button
+          data-testid="sizing-reset"
+          disabled={!p.cableSizing?.ampacity && !p.cableSizing?.grouping && !p.cableSizing?.methods}
+          onClick={() => {
+            const { ampacity, grouping, methods, source } = DEFAULT_CABLE_SIZING;
+            save({ ampacity, grouping, methods, source });
+          }}
+        >
+          {t('sizing.reset')}
+        </button>
         <div className="cables-settings">
           <fieldset>
             <legend>{t('sizing.calc')}</legend>
-            <OptionalNumberField
-              label={t('sizing.maxDrop')}
-              value={typeof limit === 'number' ? limit : null}
-              testId="sizing-max-drop"
-              onCommit={(v) => {
-                if (v === null || (v > 0 && v < 100))
-                  dispatch(
-                    setRuleOverride({ ruleId: 'CABLE.VOLTAGE_DROP', key: 'maxDropPct', value: v }),
-                  );
-              }}
-            />
+            {(
+              [
+                ['maxDropPctLighting', 'sizing.maxDropLighting', 'sizing-max-drop-lighting'],
+                ['maxDropPct', 'sizing.maxDrop', 'sizing-max-drop'],
+              ] as const
+            ).map(([key, label, testId]) => (
+              <OptionalNumberField
+                key={key}
+                label={t(label)}
+                value={limit(key)}
+                testId={testId}
+                onCommit={(value) => {
+                  if (value === null || (value > 0 && value < 100))
+                    dispatch(setRuleOverride({ ruleId: 'CABLE.VOLTAGE_DROP', key, value }));
+                }}
+              />
+            ))}
             <OptionalNumberField
               label={t('sizing.powerFactor')}
               value={set.powerFactor}
@@ -268,7 +291,7 @@ export function CableSizing() {
             {CABLE_INSULATIONS.map((i) => (
               <OptionalNumberField
                 key={i}
-                label={t('sizing.temperatureFactor', { i })}
+                label={t('sizing.temperatureFactor', { i, k: num(tableFactor(i), 2) })}
                 value={set.temperature[i]}
                 testId={`sizing-kt-${i}`}
                 onCommit={(v) => save({ temperature: { ...set.temperature, [i]: v } })}
