@@ -8,6 +8,7 @@ import {
   selectMode,
   clickMm,
   setOpeningKind,
+  useWideFont,
 } from './helpers';
 async function setup(page: Page) {
   await newProject(page);
@@ -424,4 +425,22 @@ test('součet obou kanálů z e-shopu se předvyplní napůl a formulář to ře
   await expect(lumens.last()).toHaveValue('1100');
   await expect(page.getByLabel('Cena (Kč/m) · volitelné')).toHaveValue('390');
   if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
+});
+
+test('mapa osvětlení pod kurzorem neposkočí, když se objeví hodnota v bodě', async ({ page }) => {
+  await useWideFont(page);
+  const { map } = await setup(page);
+  await page.getByText('+ LED pásek', { exact: true }).click();
+  await map.click({ position: { x: 120, y: 80 } });
+  await map.click({ position: { x: 126, y: 220 } });
+  await page.mouse.move(5, 5);
+  const before = await map.boundingBox();
+  for (const [x, y] of [
+    [126, 150],
+    [500, 380],
+  ] as const) {
+    await map.hover({ position: { x, y } });
+    await expect(page.locator('.lux')).toContainText('lx v bodě');
+    expect(await map.boundingBox()).toEqual(before);
+  }
 });

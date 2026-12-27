@@ -576,19 +576,21 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
           >
             + Typ pásku
           </button>
+        </div>
+        <div className="lux-status">
+          <p>
+            {tool === 'end'
+              ? 'Klikni na nový konec pásku. Vývod zůstane na místě.'
+              : tool === 'strip'
+                ? start
+                  ? 'Klikni na konec pásku.'
+                  : 'Klikni na začátek pásku ' + (chosen?.led?.voltageV ?? 24) + ' V.'
+                : tool
+                  ? 'Klikni na nové umístění v půdorysu.'
+                  : 'Klikni na stěnu pro kóty vývodu. Tažením přesuň světlo. Delete smaže vybraný prvek.'}
+          </p>
           <span>{pointLux === null ? '' : fmt(pointLux) + ' lx v bodě'}</span>
         </div>
-        <p>
-          {tool === 'end'
-            ? 'Klikni na nový konec pásku. Vývod zůstane na místě.'
-            : tool === 'strip'
-              ? start
-                ? 'Klikni na konec pásku.'
-                : 'Klikni na začátek pásku ' + (chosen?.led?.voltageV ?? 24) + ' V.'
-              : tool
-                ? 'Klikni na nové umístění v půdorysu.'
-                : 'Klikni na stěnu pro kóty vývodu. Tažením přesuň světlo. Delete smaže vybraný prvek.'}
-        </p>
         <div className="lux-stats">
           {[
             ['Průměr', fmt(avg) + ' lx'],

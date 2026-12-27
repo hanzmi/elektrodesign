@@ -33,8 +33,7 @@ dialog.lux {
   font-size: 19px;
   margin-right: 10px;
 }
-.lux header button,
-.lux-tools span {
+.lux header button {
   margin-left: auto;
 }
 .lux button,
@@ -86,6 +85,22 @@ dialog.lux {
 }
 .lux p {
   margin: 10px 0;
+}
+/* Údaj v bodě má stálé místo: při zalomení by mapa pod kurzorem poskočila a klik by minul cíl. */
+.lux-status {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.lux-status p {
+  flex: 1;
+  min-width: 0;
+}
+.lux-status span {
+  flex: 0 0 9em;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .lux > p {
   padding: 24px;

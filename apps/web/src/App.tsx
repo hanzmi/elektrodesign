@@ -492,7 +492,7 @@ export function App() {
         </a>
         <header className="titlebar">
           <span className="brand">
-            <FlashRegular aria-hidden /> {t('app.title')}
+            <FlashRegular aria-hidden /> <span>{t('app.title')}</span>
           </span>
           <button
             className="buildings-link"

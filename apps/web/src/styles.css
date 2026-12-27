@@ -150,13 +150,37 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-/* Popisek uložení drží stálou šířku: delší „Uloženo v prohlížeči“ jinak zalomí lištu a výkres poskočí. */
+/*
+ * Lišta zůstane na jednom řádku i s širším písmem než Segoe UI: ustoupí název projektu, pak název
+ * aplikace. Popisek uložení drží stálou šířku, jinak by lišta při uložení poskočila.
+ */
 @media (min-width: 1271px) {
+  .app .titlebar {
+    flex-wrap: nowrap;
+  }
+  .app .titlebar > * {
+    flex-shrink: 0;
+  }
+  .app .titlebar .project-name {
+    flex-shrink: 1000;
+  }
+  .app .titlebar .brand {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .titlebar .brand span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .titlebar .brand svg {
+    flex-shrink: 0;
+  }
   .app .titlebar .save-label {
     flex: 0 0 112px;
   }
 }
-@media (max-width: 1400px) {
+@media (max-width: 1500px) {
   .app .titlebar {
     gap: 4px;
     padding-inline: 10px;
