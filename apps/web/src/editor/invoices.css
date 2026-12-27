@@ -304,3 +304,9 @@ dialog.budget .budget-mode button[aria-pressed='true'] {
   border: 1px solid #879ead;
   border-radius: 5px;
 }
+dialog.budget .status-row input:not([type='color']) {
+  width: 240px;
+}
+dialog.budget .status-row input[type='color'] {
+  width: 40px;
+}

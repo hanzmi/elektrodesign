@@ -228,10 +228,10 @@
     "planQty": "Plán",
     "ordered": "Objednáno",
     "delivered": "Dodáno",
-    "installed": "Namontováno",
+    "installed": "Instalováno",
     "removed": "Ve výkresu už není",
     "overDelivered": "Dodáno víc, než je objednáno",
-    "overInstalled": "Namontováno víc, než je dodáno",
+    "overInstalled": "Instalováno víc, než je dodáno",
     "shared": "z toho poměrně {{amount}}",
     "exceeded": "Překročeno o {{amount}}"
   },
