@@ -20,7 +20,31 @@ const paging = {
   limit: z.int().min(1).max(100).default(50),
 };
 const port = z.int().positive();
+const backupId = z.strictObject({ backupId: id });
 export const features = {
+  list_backups: {
+    mode: 'read',
+    description:
+      'Zálohy otevřeného projektu v tomto prohlížeči od nejnovější. reason: auto (průběžná), manual (ruční), restore (stav před obnovou), unreadable (nečitelná data, nelze obnovit).',
+    schema: z.strictObject(paging),
+  },
+  compare_backup: {
+    mode: 'read',
+    description:
+      'Ověří zálohu a porovná ji s otevřeným projektem po skupinách včetně vazeb. added a removed říkají, co by po obnově přibylo a ubylo. Bez deníku a faktur.',
+    schema: backupId,
+  },
+  preview_create_backup: {
+    mode: 'proposal',
+    description: 'Navrhne ruční zálohu aktuálního stavu. Vyžaduje potvrzení. Výkres nemění.',
+    schema: z.strictObject({}),
+  },
+  preview_restore_backup: {
+    mode: 'proposal',
+    description:
+      'Navrhne obnovu zálohy z list_backups. Po potvrzení se otevře jako samostatná stavba, dosavadní zůstane v Moje stavby a mezi zálohami (reason restore). Vrátí se obnovou této zálohy, ne přes undo_proposal.',
+    schema: backupId,
+  },
   list_products: {
     mode: 'read',
     description:

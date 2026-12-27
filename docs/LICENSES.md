@@ -31,6 +31,7 @@ Používáme jen licence, které dovolují komerční použití (SPEC: Rozhodnut
 | vite, @vitejs/plugin-react                                | 8.4 / 6.3                   | MIT        | build a dev server                                                     |
 | vitest, @vitest/coverage-v8                               | 5.1                         | MIT        | unit testy a pokrytí                                                   |
 | @playwright/test                                          | 1.65                        | Apache-2.0 | e2e testy v Chromiu                                                    |
+| fake-indexeddb                                            | 6.2                         | Apache-2.0 | IndexedDB v paměti pro testy ukládání a záloh                          |
 | eslint, @eslint/js, typescript-eslint, globals            | 10.16 / 10.0 / 8.75 / 17.15 | MIT        | lint, hranice balíčků                                                  |
 | prettier                                                  | 3.10                        | MIT        | formátování                                                            |
 | simple-git-hooks                                          | 2.14                        | MIT        | pre-commit hook (lint, typecheck, test)                                |

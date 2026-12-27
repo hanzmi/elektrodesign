@@ -17,7 +17,7 @@ import {
   splitAssembly,
 } from '@ed/geometry';
 import { removePanelDevice } from '@ed/electrical';
-import { EdcError, loadEdc, saveEdc } from '@ed/io';
+import { EdcError, loadEdc, saveEdc, usedAssets } from '@ed/io';
 import { Button, FluentProvider, Tooltip, webLightTheme } from '@fluentui/react-components';
 import {
   ArrowRedoRegular,
@@ -40,13 +40,24 @@ import { useTranslation } from 'react-i18next';
 import {
   type SetAsideProject,
   type DocumentData,
+  type SavedDocument,
   StaleProject,
+  UnreadableProject,
   loadAutosave,
   loadCatalogLibrary,
   loadSetAside,
   settleSetAside,
   saveDocument,
 } from './autosave';
+import {
+  DamagedBackup,
+  autoBackup,
+  backupActions,
+  createBackup,
+  latestUsableBackup,
+  readBackup,
+} from './backups';
+import type { BackupMeta } from './db';
 import { bomWorkbook } from './bom-export';
 import { useCatalog } from './catalog';
 import { CatalogCsv, CatalogPanel } from './editor/CatalogPanel';
@@ -116,7 +127,7 @@ export function App() {
     setShowLibrary(false);
     setWizard(true);
   };
-  const [library, setShowLibrary] = useState(false);
+  const [library, setShowLibrary] = useState<false | 'projects' | 'backups'>(false);
   const [busy, setBusy] = useState(false);
   const switching = useRef(false);
   /** Běžící přepnutí projektu; otevření souboru na jeho konec počká. */
@@ -125,6 +136,9 @@ export function App() {
   const lastSaved = useRef<DocumentData | null>(null);
   const [saveState, setSaveState] = useState<'blank' | 'saving' | 'saved' | 'unsaved'>('blank');
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [backupFailed, setBackupFailed] = useState(false);
+  /** Poslední otevřená stavba nešla načíst; `backup` je její nejnovější použitelná záloha. */
+  const [broken, setBroken] = useState<{ name: string; backup: BackupMeta | null } | null>(null);
   const [session, setSession] = useState(0);
   const [ready, setReady] = useState(false);
   const [setAside, setSetAside] = useState<SetAsideProject | null>(null);
@@ -168,15 +182,22 @@ export function App() {
     let active = true;
     void loadAutosave().then((saved) => {
       if (!active) return;
-      if (saved) {
-        lastSaved.current = saved;
+      if (saved.status === 'ok') {
+        lastSaved.current = saved.doc;
         setSaveState('saved');
-        replace(saved.project, saved.assets);
+        replace(saved.doc.project, saved.doc.assets);
         setMessage({ kind: 'info', text: t('autosave.restored') });
       } else {
         const initial = fresh();
         pristine.current = initial;
         replace(initial);
+        if (saved.status === 'unavailable') setSaveError(t('autosave.unavailable'));
+        if (saved.status === 'unreadable')
+          void latestUsableBackup(saved.projectId)
+            .catch(() => null)
+            .then((backup) => {
+              if (active) setBroken({ name: saved.name, backup });
+            });
       }
       setReady(true);
       void loadSetAside().then(setSetAside);
@@ -195,8 +216,25 @@ export function App() {
 
   const storageError = useCallback(
     (error: unknown) => {
+      if (error instanceof UnreadableProject) {
+        // otevíraná stavba je poškozená, rozpracovaný výkres je v pořádku
+        setSaveError(t('buildings.unreadable'));
+        return;
+      }
       setSaveState('unsaved');
       setSaveError(t(error instanceof StaleProject ? 'buildings.conflict' : 'buildings.failed'));
+    },
+    [t],
+  );
+  /** Po každém uložení: upozornit na nenačitelný projekt, jinak případně založit zálohu. */
+  const afterSave = useCallback(
+    (doc: SavedDocument) => {
+      setSaveError(doc.readable ? null : t('autosave.notReadable'));
+      if (!doc.readable) return;
+      void autoBackup(doc).then(
+        () => setBackupFailed(false),
+        () => setBackupFailed(true),
+      );
     },
     [t],
   );
@@ -217,8 +255,8 @@ export function App() {
         (doc) => {
           if (!active) return;
           lastSaved.current = doc;
-          setSaveError(null);
           setSaveState('saved');
+          afterSave(doc);
         },
         (error) => {
           if (active) storageError(error);
@@ -229,7 +267,7 @@ export function App() {
       active = false;
       clearTimeout(timer);
     };
-  }, [ready, busy, project, assets, storageError]);
+  }, [ready, busy, project, assets, storageError, afterSave]);
 
   useEffect(() => {
     if (saveState !== 'saving' && saveState !== 'unsaved' && !busy) return;
@@ -260,7 +298,7 @@ export function App() {
       setFloorSettings(false);
       setPicks([]);
       setSaveState('saved');
-      setSaveError(null);
+      afterSave(doc);
       setMessage(null);
       setShowLibrary(false);
       return true;
@@ -284,6 +322,36 @@ export function App() {
     setSetAside(null);
     setMessage({ kind: 'info', text: t('autosave.setAsideRestored') });
   };
+
+  const backupNow = async () => {
+    const { project, assets } = useProjectStore.getState();
+    await createBackup({ project, assets }, 'manual');
+    setBackupFailed(false);
+  };
+  /** Obnova zálohy: otevře se jako samostatná stavba, dosavadní zůstane v Moje stavby. */
+  const restoreBackup = async (key: string) => {
+    const backup = await readBackup(key);
+    const { project, assets } = useProjectStore.getState();
+    if (project !== pristine.current)
+      // Navíc k uložení do Moje stavby, aby šel krok vrátit i přes MCP. Bez něj obnova také platí.
+      await createBackup({ project, assets }, 'restore').catch(() => undefined);
+    if (!(await switchTo({ project: backup.project, assets: backup.assets })))
+      throw Error(t('backup.restoreFailed'));
+    setBroken(null);
+    setMessage({
+      kind: 'info',
+      text: [
+        t('backup.restored', { date: new Date(backup.meta.savedAt).toLocaleString('cs-CZ') }),
+        ...(backup.missing.length
+          ? [t('backup.missingAssets', { count: backup.missing.length })]
+          : []),
+      ].join(' '),
+    });
+  };
+  useEffect(() => {
+    backupActions.create = backupNow;
+    backupActions.restore = restoreBackup;
+  });
   useEffect(() => setPicks([]), [tool, store.floorId]);
 
   const routingOpts = useRoutingOptions();
@@ -415,18 +483,6 @@ export function App() {
     }
   };
 
-  // podklady, na které projekt odkazuje (ostatní se do souboru neukládají)
-  const usedAssets = () =>
-    Object.fromEntries(
-      [
-        ...Object.values(project.floors).map((f) => f.underlay?.assetId),
-        ...(project.invoices ?? []).map((i) => i.attachment?.assetId),
-        ...(project.diary ?? []).flatMap((e) => e.photos),
-      ]
-        .filter((a): a is string => !!a && !!assets[a])
-        .map((a) => [a, assets[a]!]),
-    );
-
   return (
     <FluentProvider theme={webLightTheme}>
       {/* třída rozvržení jen na vlastním obalu – FluentProvider ji předává i vrstvám tooltipů */}
@@ -443,7 +499,7 @@ export function App() {
             disabled={!ready || busy}
             onClick={() => {
               setMessage(null);
-              setShowLibrary(true);
+              setShowLibrary('projects');
             }}
           >
             <FolderRegular aria-hidden />
@@ -531,6 +587,10 @@ export function App() {
             current={project}
             busy={busy}
             error={saveError ?? (message?.kind === 'error' ? message.text : null)}
+            view={library}
+            setView={setShowLibrary}
+            backupNow={backupNow}
+            restoreBackup={restoreBackup}
             close={() => setShowLibrary(false)}
             open={(key) => void switchTo(key)}
             create={(name) =>
@@ -552,7 +612,7 @@ export function App() {
             onSave: () =>
               run(() =>
                 downloadBytes(
-                  saveEdc(project, { assets: usedAssets() }),
+                  saveEdc(project, { assets: usedAssets(project, assets) }),
                   projectFileName(project.name),
                 ),
               ),
@@ -681,7 +741,31 @@ export function App() {
           </aside>
         </div>
 
-        {setAside && (
+        {broken && !library && (
+          <div className="set-aside" role="alert" data-testid="broken-project">
+            {t('backup.broken', { name: broken.name || t('backup.unnamed') })}{' '}
+            {broken.backup && (
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  void restoreBackup(broken.backup!.key).catch((e: unknown) =>
+                    setSaveError(
+                      t(e instanceof DamagedBackup ? 'backup.damaged' : 'backup.restoreFailed'),
+                    ),
+                  )
+                }
+              >
+                {t('backup.restoreLatest', {
+                  date: new Date(broken.backup.savedAt).toLocaleString('cs-CZ'),
+                })}
+              </button>
+            )}{' '}
+            <button onClick={() => setShowLibrary('backups')}>{t('backup.title')}</button>{' '}
+            <button onClick={() => setBroken(null)}>{t('backup.dismiss')}</button>
+          </div>
+        )}
+        {setAside && !broken && (
           <div className="set-aside" aria-live="polite" data-testid="set-aside">
             {t('autosave.setAside', {
               name: setAside.project.name,
@@ -700,9 +784,9 @@ export function App() {
             </button>
           </div>
         )}
-        {saveError && !library && (
+        {(saveError || backupFailed) && !library && (
           <div role="alert" className="storage-warning">
-            {saveError}
+            {saveError ?? t('backup.autoFailed')}
           </div>
         )}
         <footer>{t('app.legalNote')}</footer>
