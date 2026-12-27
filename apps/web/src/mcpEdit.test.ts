@@ -610,3 +610,81 @@ it('MCP ukládá více katalogů atomicky a odmítne neplatný port', () => {
   );
   expect(() => preview(items)).toThrow(/SW1/);
 });
+it('Společný katalog – sedm skupin, přístroj DIN a přenos cen přes .edc', async () => {
+  const { history, run } = setup();
+  const { ids } = run([
+    floor,
+    wall,
+    create('device', '$box', { floorId: '$f', placement: at(300), catalogCode: 'GEN-RZV' }),
+    create('panel', '$p', { label: 'RP', deviceId: '$box' }),
+  ]);
+  const items = [
+    {
+      code: 'DIN1',
+      catalog: 'din',
+      kind: 'breaker',
+      name: 'Jistič',
+      parameters: { ratedCurrentA: 16, poles: 1, characteristic: 'B', modules: 1 },
+    },
+    { code: 'RACK1', catalog: 'rack', kind: 'router', name: 'Směrovač', heightU: 1, ports: 4 },
+    { code: 'FRAME1', catalog: 'series', name: 'Bílá', framePitchMm: 71, maxFrameSlots: 4 },
+    { code: 'DATA1', catalog: 'cable', name: 'Cat Test', type: 'data', unit: 'm' },
+    { code: 'BLOCK1', catalog: 'block', name: 'Tvárnice', height: 250, length: 500, depth: 300 },
+    { code: 'ELECTRO1', category: 'socket', name: 'Zásuvka', mounting: 'wall' },
+    {
+      code: 'LED1',
+      category: 'luminaire',
+      name: 'Pásek',
+      mounting: 'ceiling',
+      unit: 'm',
+      led: { role: 'strip', voltageV: 24, channels: 1 },
+    },
+  ].map((v, i) => ({
+    ...v,
+    manufacturer: 'Příklad',
+    orderCode: 'REF-' + i,
+    sourceUrl: 'https://example.org',
+    datasheetUrl: 'https://example.org/doc',
+    priceCzk: 100 + i,
+  }));
+  const preview = (rows: object[]) =>
+    runFeature('preview_products', history.state, opts.itemOf, { items: rows }).operations;
+  expect(() => preview([{ ...items[3], unit: 'ks' }])).toThrow();
+  expect(() => preview([{ ...items[0], priceCzk: -1 }])).toThrow();
+  run(preview(items));
+  expect(() => preview(items)).toThrow(/DIN1/);
+  const { after } = run(
+    runFeature('preview_add_din', history.state, opts.itemOf, {
+      panelId: ids['$p'],
+      modelCode: 'DIN1',
+    }).operations,
+  );
+  const { loadEdc, saveEdc } = await import('@ed/io');
+  const restored = loadEdc(saveEdc(after)).project;
+  expect(restored.catalogItems).toEqual(after.catalogItems);
+  expect(Object.values(restored.panelDevices)[0]).toMatchObject({
+    modelCode: 'DIN1',
+    kind: 'breaker',
+    ratedCurrentA: 16,
+    modules: 1,
+    characteristic: 'B',
+  });
+  const { projectCatalogItems } = await import('@ed/electrical');
+  const map = projectCatalogItems(restored, DEFAULT_CATALOG_CZ);
+  for (const v of items)
+    expect(
+      runFeature('list_products', restored, (c) => map.get(c) ?? null, { search: v.orderCode }),
+    ).toMatchObject({
+      total: 1,
+      items: [
+        {
+          code: v.code,
+          manufacturer: v.manufacturer,
+          sourceUrl: v.sourceUrl,
+          datasheetUrl: v.datasheetUrl,
+          priceCzk: v.priceCzk,
+          unit: v.unit ?? 'ks',
+        },
+      ],
+    });
+});

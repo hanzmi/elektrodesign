@@ -1,3 +1,4 @@
+import { extraProducts } from '@ed/catalog';
 import {
   dropDrawnCables,
   NO_OUTPUT_KINDS,
@@ -343,6 +344,7 @@ function usedChannels(d: D | Project, panelDeviceId: Id): number[] {
 
 export const addPanelDevice = defineCommand<
   PanelDeviceFields & {
+    modelCode?: string;
     panelId: Id;
     kind: PanelDeviceKind;
     id?: Id;
@@ -352,42 +354,52 @@ export const addPanelDevice = defineCommand<
     /** Umístit na dané místo lišty (přetažení); sousední přístroje se rozestoupí. */
     slot?: { row: number; index: number };
   }
->('panelDevice.add', (d, { panelId, kind, id: given, origin, place, slot, ...fields }, ctx) => {
-  panelOf(d, panelId);
-  const id = given ?? ctx.ids.next();
-  if (d.panelDevices[id]) throw new CommandError(`Přístroj ${id} už existuje.`);
-  d.panelDevices[id] = {
-    id,
-    origin: originFor(ctx, origin),
-    locked: false,
-    panelId,
-    label: '',
-    kind,
-    characteristic: null,
-    ratedCurrentA: null,
-    poles: null,
-    phases: null,
-    residualMa: null,
-    rcdType: null,
-    rcdId: null,
-    channelType: null,
-    channels: null,
-    supplyId: null,
-    busCurrentMa: null,
-    modules: null,
-    slot: null,
-    description: null,
-    breakingKa: null,
-    feederCable: null,
-    note: null,
-    confidence: null,
-    reason: null,
-    review: null,
-  };
-  applyFields(d, d.panelDevices[id]!, fields);
-  if (slot) placeAtSlot(d, id, slot.row, slot.index, ctx);
-  else if (place) placeOnFreeSlot(d, id);
-});
+>(
+  'panelDevice.add',
+  (d, { panelId, kind, id: given, origin, place, slot, modelCode, ...fields }, ctx) => {
+    panelOf(d, panelId);
+    const id = given ?? ctx.ids.next();
+    if (d.panelDevices[id]) throw new CommandError(`Přístroj ${id} už existuje.`);
+    d.panelDevices[id] = {
+      id,
+      origin: originFor(ctx, origin),
+      locked: false,
+      panelId,
+      label: '',
+      kind,
+      characteristic: null,
+      ratedCurrentA: null,
+      poles: null,
+      phases: null,
+      residualMa: null,
+      rcdType: null,
+      rcdId: null,
+      channelType: null,
+      channels: null,
+      supplyId: null,
+      busCurrentMa: null,
+      modules: null,
+      slot: null,
+      description: null,
+      breakingKa: null,
+      feederCable: null,
+      note: null,
+      confidence: null,
+      reason: null,
+      review: null,
+    };
+    if (modelCode !== undefined) {
+      const model = extraProducts(d).find((v) => v.catalog === 'din' && v.code === modelCode);
+      if (!model || model.catalog !== 'din' || model.kind !== kind)
+        throw new CommandError('Neznámý nebo neodpovídající model DIN ' + modelCode);
+      d.panelDevices[id]!.modelCode = modelCode;
+      Object.assign(fields, model.parameters);
+    }
+    applyFields(d, d.panelDevices[id]!, fields);
+    if (slot) placeAtSlot(d, id, slot.row, slot.index, ctx);
+    else if (place) placeOnFreeSlot(d, id);
+  },
+);
 
 /** Poloha nového přístroje: první volné místo ve skříni (nezadaná → náhledová velikost). */
 export function placeOnFreeSlot(d: Draft<Project>, id: Id) {
@@ -432,6 +444,7 @@ export const replacePanelDevice = defineCommand<
   const n = kind === 'knxActuator' && next.channels === null ? Infinity : terminalCount(next);
   if (used.some((c) => swapsRole || c > n))
     throw new CommandError('Nový přístroj nemá dost vývodů pro připojené prvky.');
+  if (pd.kind !== kind) delete pd.modelCode;
   pd.kind = kind;
   if (kind !== 'knxActuator') {
     pd.channelType = null;

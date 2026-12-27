@@ -20,6 +20,21 @@ const paging = {
 };
 const port = z.int().positive();
 export const features = {
+  list_products: {
+    mode: 'read',
+    description:
+      'Společný katalog s cenami v Kč za ks nebo m, zdroji a technickými parametry. Hledá i podle výrobce a objednacího čísla.',
+    schema: z.strictObject({
+      ...paging,
+      search: z.string().default(''),
+      catalog: z.enum(['electrical', 'led', 'din', 'series', 'cable', 'rack', 'block']).optional(),
+    }),
+  },
+  preview_add_din: {
+    mode: 'proposal',
+    description: 'Přidá model DIN z list_products do rozvaděče včetně parametrů.',
+    schema: z.strictObject({ panelId: id, modelCode: id, label: id.optional() }),
+  },
   list_product_catalogs: {
     mode: 'read',
     description:
@@ -29,7 +44,7 @@ export const features = {
   preview_products: {
     mode: 'proposal',
     description:
-      'Nové položky bez vzoru. Elektro podle category, ostatní podle catalog (series, block v mm, cable, rack). Porty switche od 1 v pořadí. Po potvrzení jsou v katalogu projektu.',
+      'Nové položky bez vzoru. Elektro podle category, ostatní podle catalog (series, block v mm, cable, rack, din s parameters). Porty switche od 1 v pořadí. Po potvrzení jsou v katalogu projektu.',
     schema: z.strictObject({ items: z.array(newProduct).min(1).max(50) }),
   },
   preview_add_rack_device: {

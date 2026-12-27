@@ -1,3 +1,4 @@
+import { extraProducts } from '@ed/catalog';
 import {
   ACTUATOR_CHANNEL_TYPES,
   type ActuatorChannelType,
@@ -57,6 +58,7 @@ export function PanelProperties(props: { deviceId: Id }) {
   const panel = Object.values(p.panels).find((x) => x.deviceId === props.deviceId);
   const [open, setOpen] = useState<Id | null>(null);
 
+  const { byCode } = useCatalog();
   if (!panel)
     return (
       <div className="panel-devices" data-testid="panel-create">
@@ -71,7 +73,7 @@ export function PanelProperties(props: { deviceId: Id }) {
       </div>
     );
 
-  const { byCode } = useCatalog();
+  const models = extraProducts(p).filter((v) => v.catalog === 'din');
   const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode), ledChannelsIn(p, byCode));
   const others = Object.values(p.panels).filter((x) => x.id !== panel.id);
   const add = (kind: PanelDeviceKind) =>
@@ -151,6 +153,33 @@ export function PanelProperties(props: { deviceId: Id }) {
       <PhaseBars panelId={panel.id} />
       <DcBars panelId={panel.id} />
       <div className="row">
+        {models.length > 0 && (
+          <select
+            aria-label="Přidat přístroj DIN z katalogu"
+            value=""
+            onChange={(e) => {
+              const m = models.find((v) => v.code === e.target.value);
+              if (m)
+                dispatch(
+                  addPanelDevice({
+                    panelId: panel.id,
+                    kind: m.kind,
+                    modelCode: m.code,
+                    label: nextPanelDeviceLabel(p, panel.id, m.kind),
+                  }),
+                );
+            }}
+          >
+            <option value="" disabled>
+              + Přístroj DIN z katalogu…
+            </option>
+            {models.map((m) => (
+              <option key={m.code} value={m.code}>
+                {m.manufacturer} {m.name} · {m.code}
+              </option>
+            ))}
+          </select>
+        )}
         {PANEL_DEVICE_KINDS.map((k) => (
           <button key={k} data-testid={`panel-add-${k}`} onClick={() => add(k)}>
             + {t(`panelDevice.kind.${k}`)}
@@ -257,6 +286,7 @@ function PanelDeviceRow(props: {
       )}
       {props.open && (
         <div className="pd-body">
+          {pd.modelCode && <p>Model · {pd.modelCode}</p>}
           <PanelDeviceParameters pd={pd} />
           {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
             <SelectField

@@ -586,6 +586,7 @@ const shape84 = z.strictObject({
   breakingKa: z.union([z.null(), z.number()]).optional(),
   feederCable: z.union([z.null(), z.string()]).optional(),
   note: z.union([z.null(), z.string()]).optional(),
+  modelCode: z.string().optional(),
   panelId: id,
   kind: z.enum([
     'rcd',

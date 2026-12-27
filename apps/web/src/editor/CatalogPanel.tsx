@@ -1,3 +1,4 @@
+import { productRows } from '../productRows';
 import { disciplineOf } from '@ed/lowvoltage';
 import { type CatalogItem, importCatalogCsv } from '@ed/catalog';
 import { proposeBlinds, saveCatalogItems } from '@ed/geometry';
@@ -73,6 +74,8 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
   const [recent, saveRecent] = useCodes('ed.catalog.recent');
   const [openGroups, saveOpenGroups] = useCodes('ed.catalog.groups', ['sockets', 'data']);
   const [filter, setFilter] = useState<CatalogFilter>('all');
+  const [showProducts, setShowProducts] = useState(false);
+  const [productQuery, setProductQuery] = useState('');
   const [query, setQuery] = useState('');
   const [noBlinds, setNoBlinds] = useState(false);
   const own = useMemo(
@@ -157,6 +160,46 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
   return (
     <Panel title={t('catalog.title')} className="catalog-panel" testId="catalog-panel">
       <div className="catalog-tools">
+        <details onToggle={(e) => setShowProducts(e.currentTarget.open)}>
+          <summary>Všechny výrobky a ceny</summary>
+          {showProducts && (
+            <div style={{ maxHeight: 280, overflow: 'auto', overflowWrap: 'anywhere' }}>
+              <input
+                aria-label="Hledat výrobek"
+                placeholder="Výrobce, kód, název…"
+                value={productQuery}
+                onChange={(e) => setProductQuery(e.target.value)}
+              />
+              {productRows(project, catalog.items, productQuery).map((v) => (
+                <div
+                  key={v.catalog + v.code}
+                  style={{ padding: '6px 0', borderBottom: '1px solid #ddd' }}
+                >
+                  <strong>{v.name}</strong>
+                  <br />
+                  {[v.manufacturer, v.code, v.orderCode !== v.code ? v.orderCode : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  <br />
+                  {v.priceCzk === null
+                    ? 'Cena neznámá'
+                    : v.priceCzk.toLocaleString('cs-CZ') + ' Kč'}
+                  /{v.unit}{' '}
+                  {v.sourceUrl?.startsWith('https://') && (
+                    <a href={v.sourceUrl} target="_blank" rel="noreferrer">
+                      Zdroj ↗
+                    </a>
+                  )}{' '}
+                  {v.datasheetUrl?.startsWith('https://') && (
+                    <a href={v.datasheetUrl} target="_blank" rel="noreferrer">
+                      Dokumentace ↗
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </details>
         <div className="catalog-searchbar">
           <Input
             size="small"

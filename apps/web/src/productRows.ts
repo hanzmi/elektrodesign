@@ -1,0 +1,60 @@
+import { extraProducts, type CatalogItem } from '@ed/catalog';
+import type { Project } from '@ed/core';
+import { switchModels } from '@ed/lowvoltage';
+import { products } from './editor/masonryProducts';
+import { DATA_CABLE_TYPES, COAX_CABLE_TYPES } from './networkCables';
+const slug = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
+export const builtins = [
+  ...products.map((p) => ({
+    ...p,
+    catalog: 'block',
+    code: 'BLOCK-' + slug(p.name),
+    datasheetUrl: p.url,
+  })),
+  ...[...DATA_CABLE_TYPES, ...COAX_CABLE_TYPES].map((name) => ({
+    name,
+    code: 'CABLE-' + slug(name),
+    catalog: 'cable',
+    type: DATA_CABLE_TYPES.includes(name) ? 'data' : 'coax',
+  })),
+  ...switchModels.map((m) => ({
+    ...m,
+    catalog: 'rack',
+    kind: 'switch',
+    name: m.code,
+    orderCode: m.code,
+  })),
+];
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+export function productRows(p: Project, items: CatalogItem[], search = '', catalog?: string) {
+  const q = norm(search);
+  const rows = [
+    ...builtins,
+    ...items.map((i) => ({ ...i, catalog: i.led ? 'led' : 'electrical' })),
+    ...extraProducts(p),
+  ];
+  return rows
+    .map((v) => {
+      const { code } = v;
+      const name = v.name ?? code;
+      const unit = v.catalog === 'cable' || ('led' in v && v.led?.role === 'strip') ? 'm' : 'ks';
+      return {
+        code,
+        name,
+        catalog: v.catalog,
+        unit,
+        manufacturer: 'manufacturer' in v ? (v.manufacturer ?? null) : null,
+        orderCode: 'orderCode' in v ? (v.orderCode ?? null) : null,
+        priceCzk: 'priceCzk' in v ? (v.priceCzk ?? null) : null,
+        sourceUrl: 'sourceUrl' in v ? (v.sourceUrl ?? null) : null,
+        datasheetUrl:
+          ('datasheetUrl' in v ? v.datasheetUrl : null) ?? ('url' in v ? v.url : null) ?? null,
+        parameters: v,
+      };
+    })
+    .filter(
+      (r) =>
+        (!catalog || r.catalog === catalog) &&
+        norm([r.name, r.code, r.manufacturer, r.orderCode].join(' ')).includes(q),
+    );
+}

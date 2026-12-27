@@ -1,3 +1,5 @@
+import { nextPanelDeviceLabel } from '@ed/electrical';
+import { builtins, productRows } from './productRows';
 import * as net from './mcpNetwork';
 import { catalogItemSchema } from '@ed/catalog';
 import { products } from './editor/masonryProducts';
@@ -29,6 +31,7 @@ type Handlers = {
     itemOf: ItemOf,
     args: z.infer<(typeof features)[K]['schema']>,
     opts?: RoutingOptions,
+    library?: typeof DEFAULT_CATALOG_CZ.items,
   ) => K extends 'preview_cabling'
     ? Proposal
     : (typeof features)[K]['mode'] extends 'read'
@@ -36,6 +39,37 @@ type Handlers = {
       : { operations: object[] };
 };
 const handlers: Handlers = {
+  list_products(p, itemOf, { search, catalog, offset, limit }, _opts, library) {
+    const codes = new Set([...DEFAULT_CATALOG_CZ.items, ...p.catalogItems].map((v) => v.code));
+    const rows = productRows(
+      p,
+      library ?? Array.from(codes).flatMap((code) => itemOf(code) ?? []),
+      search,
+      catalog,
+    );
+    return { total: rows.length, offset, items: rows.slice(offset, offset + limit) };
+  },
+  preview_add_din(p, _item, { panelId, modelCode, label }) {
+    const model = extraProducts(p).find((v) => v.catalog === 'din' && v.code === modelCode);
+    if (!model || model.catalog !== 'din') throw Error('Neznámý model DIN ' + modelCode);
+    return {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: {
+            type: 'panelDevice.add',
+            payload: {
+              panelId,
+              modelCode,
+              kind: model.kind,
+              label: label ?? nextPanelDeviceLabel(p, panelId as Id, model.kind),
+            },
+          },
+        },
+      ],
+    };
+  },
   list_rack_models: (p) => rackModels(p),
   list_product_catalogs(p) {
     const extras = extraProducts(p);
@@ -44,6 +78,7 @@ const handlers: Handlers = {
       series: [...DEFAULT_CATALOG_CZ.series, ...extras.filter((v) => v.catalog === 'series')],
       blocks: [...products, ...extras.filter((v) => v.catalog === 'block')],
       cables: { data: cableOptions(p, 'data'), coax: cableOptions(p, 'coax') },
+      din: extras.filter((v) => v.catalog === 'din'),
       rack: rackModels(p).map((v) => ({ code: v.code, kind: v.kind })),
       custom: extras.map((v) => ({ code: v.code, catalog: v.catalog })),
     };
@@ -54,20 +89,23 @@ const handlers: Handlers = {
     ],
   }),
   preview_products(p, itemOf, { items }) {
-    const seen = new Set([...p.catalogItems, ...rackModels(p)].map((v) => v.code));
-    const names = new Set(
-      [...products, ...DEFAULT_CATALOG_CZ.series, ...extraProducts(p)]
-        .flatMap((v) =>
-          'name' in v ? ['manufacturer' in v ? v.manufacturer + ' / ' + v.name : v.name] : [],
-        )
-        .concat(cableOptions(p, 'data'), cableOptions(p, 'coax')),
-    );
+    const seen = new Set([...p.catalogItems, ...builtins].map((v) => v.code));
+    const names = new Set<string>([
+      ...products.map((p) => 'block:' + p.name),
+      ...[...cableOptions(p, 'data'), ...cableOptions(p, 'coax')].map((n) => 'cable:' + n),
+      ...DEFAULT_CATALOG_CZ.series.map((v) => 'series:' + v.manufacturer + ' / ' + v.name),
+    ]);
+    for (const v of extraProducts(p)) {
+      if (v.catalog === 'series') names.add('series:' + v.manufacturer + ' / ' + v.name);
+      if (v.catalog === 'block') names.add('block:' + v.name);
+    }
     for (const v of items) {
       if (seen.has(v.code) || itemOf(v.code) || Object.hasOwn(Object.prototype, v.code))
         throw Error('Obsazený nebo rezervovaný kód ' + v.code);
       seen.add(v.code);
-      if ('catalog' in v && 'name' in v) {
-        const key = v.catalog === 'series' ? v.manufacturer + ' / ' + v.name : v.name;
+      if ('catalog' in v && v.catalog !== 'rack' && v.catalog !== 'din') {
+        const key =
+          v.catalog + ':' + (v.catalog === 'series' ? v.manufacturer + ' / ' + v.name : v.name);
         if (names.has(key)) throw Error('Duplicitní název ' + key);
         names.add(key);
       }
@@ -100,7 +138,7 @@ const handlers: Handlers = {
     })),
   }),
   preview_catalog_items(p, itemOf, args) {
-    const seen = new Set([...p.catalogItems, ...rackModels(p)].map((i) => i.code));
+    const seen = new Set([...p.catalogItems, ...builtins].map((i) => i.code));
     const items = args.items.map(
       ({ baseCode, code, name, manufacturer, series, orderCode, priceCzk, datasheetUrl, poeW }) => {
         if (seen.has(code) || itemOf(code) || Object.hasOwn(Object.prototype, code))
@@ -316,9 +354,10 @@ export function runFeature<K extends Feature>(
   itemOf: ItemOf,
   args: unknown,
   opts?: RoutingOptions,
+  library?: typeof DEFAULT_CATALOG_CZ.items,
 ) {
   const input = features[name].schema.parse(args) as z.infer<(typeof features)[K]['schema']>;
-  return handlers[name](p, itemOf, input, opts);
+  return handlers[name](p, itemOf, input, opts, library);
 }
 
 export function readSection(
