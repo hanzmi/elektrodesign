@@ -100,7 +100,7 @@ it('nepotvrdí ochranu chráničem, pokud chybí vybavovací proud', () => {
   });
 });
 
-it('vlastní hodnota není doklad normy ani implementace úbytku napětí', () => {
+it('vlastní hodnota není doklad normy, chybějící podklady dimenzování se přiznají', () => {
   const p = {
     ...withPanel,
     rulesOverrides: {
@@ -110,9 +110,19 @@ it('vlastní hodnota není doklad normy ani implementace úbytku napětí', () =
   };
   const m = complianceMatrix(p, profile, []);
   expect(rule(m, 'ČSN 33 2130 ed. 4', 'CABLE.VOLTAGE_DROP')).toMatchObject({
-    status: 'notImplemented',
+    status: 'unverified',
     hasProjectOverrides: true,
   });
+  const unknown: Finding = {
+    ruleId: 'CABLE.VOLTAGE_DROP',
+    severity: 'info',
+    code: 'sizingUnknown',
+    params: { count: 1, total: 1 },
+    entity: { kind: 'rule', ruleId: 'CABLE.VOLTAGE_DROP' },
+  };
+  expect(
+    rule(complianceMatrix(p, profile, [unknown]), 'ČSN 33 2130 ed. 4', 'CABLE.VOLTAGE_DROP').status,
+  ).toBe('noData');
   expect(rule(m, 'ČSN 33 2000-7-701', 'CIRCUIT.OWN_BATHROOM')).toMatchObject({
     status: 'applied',
     hasProjectOverrides: true,

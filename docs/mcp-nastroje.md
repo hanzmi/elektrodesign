@@ -22,7 +22,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Katalog výrobků                  | `list_products`, `list_catalog`, `list_product_catalogs`                                                        | `preview_products`, `preview_catalog_items`, příkazy (1)                                                                                         | –                                                                                                                                                                                                                                      |
 | Připojení, spínače a obvody      | `list_circuits`                                                                                                 | `preview_wiring`, příkazy (11)                                                                                                                   | –                                                                                                                                                                                                                                      |
 | Automatický návrh zapojení       | `list_circuits`                                                                                                 | `preview_circuits`, `preview_wiring`, `preview_room_templates`, příkazy (1)                                                                      | –                                                                                                                                                                                                                                      |
-| Kabely a kabelová tabulka        | `list_cables`                                                                                                   | `preview_routing`, příkazy (7)                                                                                                                   | kabelová tabulka XLSX: `list_cables`                                                                                                                                                                                                   |
+| Kabely a kabelová tabulka        | `list_cables`, `cable_sizing`                                                                                   | `preview_routing`, příkazy (8)                                                                                                                   | kabelová tabulka XLSX: `list_cables`                                                                                                                                                                                                   |
 | Kabelové trasy                   | `list_routes`                                                                                                   | `preview_route_network`, `preview_routing`, příkazy (16)                                                                                         | –                                                                                                                                                                                                                                      |
 | Rozvaděč                         | `list_circuits`, `export_document`                                                                              | `preview_add_din`, `preview_wiring`, příkazy (15)                                                                                                | tabulka obvodů XLSX: `list_circuits`; dokumentace rozvaděče SVG: `export_document`; dokumentace rozvaděče PDF: `export_document`; schéma SVG: `export_document`; schéma PDF: `export_document`; model rozvaděče GLB: `export_document` |
 | Import rozvaděče a popisů obvodů | `list_circuits`, `read_project_section`                                                                         | příkazy (3)                                                                                                                                      | –                                                                                                                                                                                                                                      |
@@ -499,6 +499,19 @@ Odkaz: čtení.
 
 Podrobnosti slaboproudu: porty, zakončení, kabely a propojky panel–switch. Stejné kusy už obsahuje bill_of_materials, nesčítat.
 
+### cable_sizing
+
+Odkaz: čtení.
+
+Dimenzování silových a LED kabelů: úbytek napětí v % od hlavního rozvaděče a kontrola Ib ≤ In ≤ Iz se vstupy, zdrojem a výsledkem ok, over nebo unknown (missing říká, co chybí). settings jsou podklady projektu, mění je preview_edit příkazem project.setCableSizing, mez úbytku project.setRuleOverride (CABLE.VOLTAGE_DROP, maxDropPct pro ostatní obvody, maxDropPctLighting pro osvětlení). Výchozí tabulky jsou z veřejného přetisku IEC 60364-5-52, tables je přidá do odpovědi. Hodnoty z norem nevymýšlej, měň je jen podle uživatele.
+
+- `offset`: integer
+- `limit`: integer
+- `deviceId`: string
+- `circuit`: string
+- `status`: ok / over / unknown
+- `tables`: boolean
+
 ### preview_circuits
 
 Odkaz: návrhy.
@@ -716,7 +729,7 @@ Schémata vrací `list_editor_commands`.
 - Katalog výrobků: `catalog.saveItems`
 - Připojení, spínače a obvody: `circuit.remove`, `circuit.setPhase`, `connection.bridgeAssembly`, `connection.remove`, `connection.set`, `connection.setLocked`, `connection.syncAssemblyBridges`, `controlLink.add`, `controlLink.key`, `controlLink.remove`, `controlLink.setOutput`
 - Automatický návrh zapojení: `project.setInstallMode`
-- Kabely a kabelová tabulka: `cable.setBends`, `cable.setEntry`, `cable.setFree`, `cable.setLocked`, `cable.setRoutes`, `cable.setType`, `project.setCableReserves`
+- Kabely a kabelová tabulka: `cable.setBends`, `cable.setEntry`, `cable.setFree`, `cable.setLocked`, `cable.setRoutes`, `cable.setType`, `project.setCableReserves`, `project.setCableSizing`
 - Kabelové trasy: `project.setAutoRoute`, `project.setRoutingWeight`, `route.addPath`, `route.addRiser`, `route.applyNet`, `route.moveNode`, `route.remove`, `route.removeEdge`, `route.removeNode`, `route.rename`, `route.setDiscipline`, `route.setEdgeHeight`, `route.setEdgeLocked`, `route.setEdgeRoute`, `route.splitEdge`, `route.updateEdge`
 - Rozvaděč: `panel.acceptReview`, `panel.create`, `panel.enclosure`, `panel.feed`, `panel.layout`, `panel.remove`, `panel.update`, `panelDevice.add`, `panelDevice.duplicate`, `panelDevice.move`, `panelDevice.parkFuse`, `panelDevice.remove`, `panelDevice.replace`, `panelDevice.unpin`, `panelDevice.update`
 - Import rozvaděče a popisů obvodů: `circuitLabels.accept`, `circuitLabels.import`, `panel.import`

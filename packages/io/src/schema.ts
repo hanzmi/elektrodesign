@@ -26,6 +26,7 @@ import {
   ROUTE_LAYINGS,
   AUTO_ROUTE_MODES,
   SOCKET_TOPOLOGIES,
+  cableSizingPatch,
   isId,
 } from '@ed/core';
 import { z } from 'zod';
@@ -731,6 +732,7 @@ export const projectSchema = z
     }),
     autoRoute: autoRouteSchema.optional(),
     ledMaxDropPct: z.number().positive().lt(100).nullable().optional(),
+    cableSizing: cableSizingPatch.optional(),
     routingWeights: z.record(z.string(), z.number()),
     catalogItems: z.array(catalogItemSnapshotSchema),
     placementDefaults: placementDefaultsSchema,

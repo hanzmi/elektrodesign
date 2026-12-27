@@ -250,6 +250,70 @@ describe('výrobek i jeho instance v jedné dávce', () => {
   });
 });
 
+describe('dimenzování kabelů', () => {
+  const sizing = (args: object = {}) =>
+    call('cable_sizing', args) as Promise<{
+      total: number;
+      ampacitySource: string | null;
+      settings: { ampacity?: unknown[]; ampacityRows?: number };
+      items: {
+        deviceId: string;
+        circuit: string;
+        drop: { status: string | null; missing: string[]; maxPct: number | null };
+        load: { status: string; missing: string[] };
+      }[];
+    }>;
+  const setup = [
+    command('project.setCableSizing', { powerFactor: 1, source: 'Test' }),
+    command('project.setRuleOverride', {
+      ruleId: 'CABLE.VOLTAGE_DROP',
+      key: 'maxDropPct',
+      value: 4,
+    }),
+  ];
+
+  it('s výchozími tabulkami řekne, co chybí v projektu', async () => {
+    const all = await sizing({ limit: 100 });
+    expect(all.total).toBeGreaterThan(0);
+    expect(all.ampacitySource).toContain('IEC 60364-5-52');
+    expect(all.settings).toMatchObject({ ampacityRows: 508 });
+    expect((await sizing({ tables: true })).settings.ampacity).toHaveLength(508);
+    for (const r of all.items) {
+      expect(r.load.status).not.toBe('ok');
+      expect(r.drop.status).not.toBe('ok');
+      expect(r.load.missing).not.toContain('temperature');
+      expect(r.drop.missing).not.toContain('limit');
+    }
+    const one = all.items[0]!;
+    expect((await sizing({ deviceId: one.deviceId })).items).toEqual([one]);
+    await expect(sizing({ deviceId: 'x' })).rejects.toThrow(/Neznámý prvek/);
+    expect(project()).toBe(reference);
+  });
+
+  it('podklady platí až po schválení, přežijí .edc a jdou vrátit', async () => {
+    const next = await edit(setup);
+    expect(project()).toBe(reference);
+    session.approve(pending!);
+    expect(project().cableSizing).toMatchObject({ powerFactor: 1, source: 'Test' });
+    const after = await sizing();
+    expect(after.ampacitySource).toBe('Test');
+    expect(after.items.find((r) => r.drop.maxPct === 4)).toBeDefined();
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await call('undo_proposal', { proposalId: next.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(reference);
+  });
+
+  it('zastaralý návrh ani neplatná hodnota neprojdou', async () => {
+    await expect(edit([command('project.setCableSizing', { powerFactor: 3 })])).rejects.toThrow();
+    await edit(setup);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().cableSizing).toBeUndefined();
+  });
+});
+
 /** Další relace v témže projektu, např. po obnovení stránky nebo s jiným oprávněním. */
 function reopen(trades: BomTrade[] | null = null, gui = false) {
   session.dispose();

@@ -6,6 +6,7 @@ import { cableWorkbook } from '../bom-export';
 import { useCatalog } from '../catalog';
 import { downloadBytes } from '../file';
 import { useProjectStore } from '../store';
+import { CableSizing } from './CableSizing';
 import { OptionalNumberField } from './fields';
 import { metres, useCableTable, useRoutingOptions } from './routing';
 
@@ -212,6 +213,7 @@ export function CablesView() {
           </table>
         </section>
       )}
+      {settings.discipline !== 'lowVoltage' && <CableSizing />}
       <section className="cables-settings">
         <fieldset>
           <legend>{t('cables.reserves')}</legend>

@@ -1297,6 +1297,27 @@ button.linklike.ctl {
 .cables-table tr.warn td {
   background: #fffaeb;
 }
+.sizing-ok {
+  color: #067647;
+}
+.sizing-over {
+  color: #b42318;
+}
+.sizing-unknown {
+  color: #475467;
+}
+.sizing-inputs {
+  margin: 0.25rem 0;
+  padding-left: 1.1rem;
+  max-width: 48rem;
+}
+.sizing-text {
+  grid-column: 1 / -1;
+}
+.sizing-text textarea {
+  width: 100%;
+  font-family: monospace;
+}
 .cables-table .findings {
   color: #93370d;
   font-size: 0.8rem;
