@@ -2,7 +2,15 @@ import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import { isBomKey } from './commands';
 import { isId, type Id } from './ids';
-import { isCompany, type CostItem, type CostSettings, type ProcurementState } from './model';
+import {
+  PROCUREMENT_STEPS,
+  costStatuses,
+  isCompany,
+  type CostItem,
+  type CostSettings,
+  type CostStatus,
+  type ProcurementState,
+} from './model';
 
 /** Příkazy rozpočtu: koeficienty, nastavení řádků, nabídky a plnění. DPH v cenách určuje `CostSettings.mode`. */
 
@@ -207,7 +215,7 @@ export const useOffer = defineCommand<{ offerId: Id; keys?: string[] | undefined
 const qty = z.number().nonnegative().max(1e7).optional();
 /** Plnění řádku výkazu v jedné místnosti; vynechaná množství se nemění. */
 export const setProcurement = defineCommand<
-  { key: string; roomId: string } & { [K in keyof ProcurementState]?: number | undefined }
+  { key: string; roomId: string } & Nullable<ProcurementState>
 >(
   'procurement.set',
   (draft, { key, roomId, ...changes }) => {
@@ -215,11 +223,13 @@ export const setProcurement = defineCommand<
     // místnost smazaná z výkresu si objednané množství podrží a jde opravit
     if (roomId !== 'none' && !draft.rooms[roomId as Id] && !old)
       throw new CommandError('Neznámá místnost ' + roomId);
-    const next = { ordered: 0, delivered: 0, installed: 0, ...old };
+    if (changes.statusId && !costStatuses(draft).some((s) => s.id === changes.statusId))
+      throw new CommandError('Neznámý štítek ' + changes.statusId);
+    const next: ProcurementState = { ordered: 0, delivered: 0, installed: 0, ...old };
     assign(next, changes);
     const all = (draft.procurement ??= {});
     const rooms = (all[key] ??= {});
-    if (next.ordered || next.delivered || next.installed) rooms[roomId] = next;
+    if (next.ordered || next.delivered || next.installed || next.statusId) rooms[roomId] = next;
     else delete rooms[roomId];
     if (!Object.keys(rooms).length) delete all[key];
   },
@@ -229,5 +239,46 @@ export const setProcurement = defineCommand<
     ordered: qty,
     delivered: qty,
     installed: qty,
+    statusId: z.string().max(40).nullable().optional(),
   }),
+);
+
+const statusInput = z.strictObject({
+  id: z.string().min(1).max(40),
+  name: z.string().trim().min(1).max(40).optional(),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  step: z.enum(PROCUREMENT_STEPS).optional(),
+});
+/** Přidá štítek, nebo nahradí stávající se stejným ID. */
+export const saveCostStatus = defineCommand<z.infer<typeof statusInput>>(
+  'cost.saveStatus',
+  (draft, { id, name, color, step }) => {
+    const list = [...costStatuses(draft)];
+    const status: CostStatus = { id, color, ...(name ? { name } : {}), ...(step ? { step } : {}) };
+    const index = list.findIndex((s) => s.id === id);
+    if (index < 0 && !name) throw new CommandError('Nový štítek musí mít název.');
+    if (index < 0) list.push(status);
+    else list[index] = status;
+    draft.costStatuses = list;
+  },
+  statusInput,
+);
+
+/** Smaže štítek i z položek. Zapsaná množství zůstanou. */
+export const removeCostStatus = defineCommand<{ id: string }>(
+  'cost.removeStatus',
+  (draft, { id }) => {
+    const list = costStatuses(draft);
+    if (!list.some((s) => s.id === id)) throw new CommandError('Neznámý štítek ' + id);
+    draft.costStatuses = list.filter((s) => s.id !== id);
+    for (const [key, rooms] of Object.entries(draft.procurement ?? {})) {
+      for (const [roomId, v] of Object.entries(rooms)) {
+        if (v.statusId !== id) continue;
+        delete v.statusId;
+        if (!v.ordered && !v.delivered && !v.installed) delete rooms[roomId];
+      }
+      if (!Object.keys(rooms).length) delete draft.procurement![key];
+    }
+  },
+  z.strictObject({ id: z.string().min(1).max(40) }),
 );

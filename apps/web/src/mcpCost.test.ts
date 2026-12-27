@@ -217,3 +217,36 @@ it('svépomoc: ceny s DPH, bez prodeje a nabídek; režim jde změnit přes MCP 
     'režimu firmy',
   );
 });
+
+it('štítky přes MCP: návrh doplní množství, vlastní název projde přes .edc', async () => {
+  type Rows = {
+    statuses: { id: string; name: string }[];
+    items: { key: string; planQty: number; ordered: number; statusId: string | null }[];
+  };
+  const roomId = Object.keys(project().rooms)[0]!;
+  const before = await call<Rows>('procurement_report', { roomId });
+  expect(before.statuses.map((s) => s.name)).toEqual([
+    'Schváleno',
+    'Objednáno',
+    'Dodáno',
+    'Instalováno',
+  ]);
+  const { key, planQty } = before.items.find((i) => i.planQty > 0)!;
+  await call('preview_item_status', { keys: [key], roomId, statusId: 'ordered' });
+  expect(project().procurement).toBeUndefined();
+  session.approve(pending!);
+  await apply(['cost.saveStatus', { id: 'ordered', name: 'Na cestě', color: '#123456' }]);
+  const { project: restored } = loadEdc(
+    saveEdc(project(), { savedAt: '2026-01-01T00:00:00.000Z' }),
+  );
+  expect(restored).toEqual(project());
+  const after = await call<Rows>('procurement_report', { roomId });
+  expect(after.statuses[1]).toMatchObject({ name: 'Na cestě' });
+  expect(after.items.find((i) => i.key === key)).toMatchObject({
+    ordered: planQty,
+    statusId: 'ordered',
+  });
+  await expect(
+    call('preview_item_status', { keys: ['device:není'], statusId: null }),
+  ).rejects.toThrow('ve výkazu není');
+});

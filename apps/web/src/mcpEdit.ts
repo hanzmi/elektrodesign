@@ -716,6 +716,7 @@ const projectFields = {
   costSettings: true,
   costItems: true,
   procurement: true,
+  costStatuses: true,
   name: true,
   rulesProfile: true,
   network: true,

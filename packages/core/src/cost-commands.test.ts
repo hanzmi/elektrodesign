@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { applyPatches, editorCommand, execute, type Command } from './command';
 import {
+  removeCostStatus,
   removeOffer,
+  saveCostStatus,
   saveOffer,
   setGroupWaste,
   setOfferLocked,
@@ -134,4 +136,28 @@ it('faktura drží základ bez DPH a místnost, jednu položku jde rozdělit do 
     },
   ])
     expect(() => run(saveInvoice({ ...bill, number: '2', ...bad }))).toThrow('Neplatná');
+});
+
+it('štítky jde přejmenovat, přidat a smazat i s použitím, množství zůstane', () => {
+  const { run, get } = setup();
+  const at = { key: 'device:a', roomId: 'none' };
+  run(setProcurement({ ...at, statusId: 'approved' }));
+  run(setProcurement({ ...at, key: 'cable:b', ordered: 3, statusId: 'approved' }));
+  run(saveCostStatus({ id: 'approved', name: 'Odsouhlaseno', color: '#112233' }));
+  run(saveCostStatus({ id: 'x', name: 'Reklamace', color: '#ff0000', step: 'delivered' }));
+  expect(get().costStatuses!.map((s) => s.name ?? s.id)).toEqual([
+    'Odsouhlaseno',
+    'ordered',
+    'delivered',
+    'installed',
+    'Reklamace',
+  ]);
+  expect(() => run(setProcurement({ ...at, statusId: 'neznámý' }))).toThrow('Neznámý štítek');
+  expect(() => run(saveCostStatus({ id: 'y', color: '#ff0000' }))).toThrow('název');
+  expect(() => editorCommand('cost.saveStatus', { id: 'y', name: 'Y', color: 'red' })).toThrow();
+  run(removeCostStatus({ id: 'approved' }));
+  expect(get().procurement).toEqual({
+    'cable:b': { none: { ordered: 3, delivered: 0, installed: 0 } },
+  });
+  expect(() => run(removeCostStatus({ id: 'approved' }))).toThrow('Neznámý štítek');
 });

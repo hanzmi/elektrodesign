@@ -930,12 +930,35 @@ export interface ProcurementState {
   ordered: number;
   delivered: number;
   installed: number;
+  /** Stavový štítek z `costStatuses`. */
+  statusId?: string;
 }
+export const PROCUREMENT_STEPS = ['ordered', 'delivered', 'installed'] as const;
+/** Stavový štítek položky rozpočtu. */
+export interface CostStatus {
+  id: string;
+  /** Výchozí štítky název nemají, dodá ho překlad podle ID. */
+  name?: string;
+  /** #rrggbb */
+  color: string;
+  /** Množství, která štítek při nastavení doplní na plán (včetně předchozích kroků). */
+  step?: (typeof PROCUREMENT_STEPS)[number];
+}
+const DEFAULT_COST_STATUSES: CostStatus[] = [
+  { id: 'approved', color: '#6b4fa0' },
+  { id: 'ordered', color: '#9a5200', step: 'ordered' },
+  { id: 'delivered', color: '#075784', step: 'delivered' },
+  { id: 'installed', color: '#1b7a4b', step: 'installed' },
+];
+export const costStatuses = (p: { costStatuses?: CostStatus[] | undefined }): CostStatus[] =>
+  p.costStatuses ?? DEFAULT_COST_STATUSES;
 
 export interface Project {
   costSettings?: CostSettings;
   costItems?: Record<string, CostItem>;
   offers: Record<Id, Offer>;
+  /** Upravené štítky; chybí = výchozí. */
+  costStatuses?: CostStatus[];
   /** Klíč řádku výkazu → místnost → množství v jednotce řádku. */
   procurement?: Record<string, Record<string, ProcurementState>>;
   diary?: DiaryEntry[];

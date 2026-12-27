@@ -31,8 +31,9 @@ import {
   filterBom,
   planStripLinks,
   projectCost,
+  statusChanges,
 } from '@ed/electrical';
-import { bomFor, bomRow, roomComparison } from './bomView';
+import { bomFor, bomRow, roomComparison, statusName } from './bomView';
 import { tableFor } from './editor/routing';
 import i18n from './i18n';
 import { poeReport } from '@ed/lowvoltage';
@@ -40,6 +41,7 @@ import { masonryCorners, masonryPlan, masonryView } from '@ed/geometry';
 import { groupAddressCsv, groupAddressXml, dcBalance, ledChannelLoads } from '@ed/electrical';
 import type { z } from 'zod';
 import {
+  costStatuses,
   editorCommands,
   isCompany,
   type Project,
@@ -518,15 +520,34 @@ const handlers: Handlers = {
       vatIncluded: !isCompany(p),
       planCzk: czk(planCents),
       unpriced,
+      statuses: costStatuses(p).map((s) => ({ ...s, name: statusName(s, i18n.t) })),
       ...page(
         rows.map((r) => ({
           ...actualFields(p, r),
           ordered: r.ordered,
           delivered: r.delivered,
           installed: r.installed,
+          statusId: r.statusId,
+          mixedStatus: r.mixedStatus,
         })),
         paging,
       ),
+    };
+  },
+  preview_item_status(p, _item, { keys, statusId, roomId }, opts, library) {
+    const rows = new Map(
+      actuals(p, linesOf(p, opts, library), roomId, []).rows.map((r) => [r.key, r]),
+    );
+    return {
+      operations: [...new Set(keys)].flatMap((key) => {
+        const row = rows.get(key);
+        if (!row) throw Error('Položka ve výkazu není: ' + key);
+        return statusChanges(p, row, statusId).map((payload) => ({
+          action: 'update',
+          entity: 'command',
+          data: { type: 'procurement.set', payload },
+        }));
+      }),
     };
   },
   network_bom: (p, _, _a, o) => net.network(p, options(o), { offset: 0, limit: 50 }, 'bom'),

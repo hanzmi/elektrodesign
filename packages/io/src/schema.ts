@@ -1,4 +1,6 @@
 import {
+  PROCUREMENT_STEPS,
+  costStatuses,
   expandedBounds,
   EQUIPMENT_TYPES,
   ZONE_TARGETS,
@@ -766,6 +768,17 @@ export const projectSchema = z
       )
       .optional(),
     offers: z.record(z.string(), offerSchema),
+    costStatuses: z
+      .array(
+        z.strictObject({
+          id: z.string().min(1),
+          name: z.string().min(1).optional(),
+          color: z.string().regex(/^#[0-9a-f]{6}$/i),
+          step: z.enum(PROCUREMENT_STEPS).optional(),
+        }),
+      )
+      .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
+      .optional(),
     procurement: z
       .record(
         z.string(),
@@ -775,6 +788,7 @@ export const projectSchema = z
             ordered: z.number().nonnegative(),
             delivered: z.number().nonnegative(),
             installed: z.number().nonnegative(),
+            statusId: z.string().min(1).optional(),
           }),
         ),
       )
@@ -838,6 +852,14 @@ export const projectSchema = z
         ['costItems', key, 'offerId'],
         'Nabídka neexistuje.',
       );
+    const statuses = new Set(costStatuses(p as Pick<Project, 'costStatuses'>).map((s) => s.id));
+    for (const [key, rooms] of Object.entries(p.procurement ?? {}))
+      for (const [roomId, v] of Object.entries(rooms))
+        ref(
+          !v.statusId || statuses.has(v.statusId),
+          ['procurement', key, roomId, 'statusId'],
+          'Štítek neexistuje.',
+        );
     for (const e of Object.values(p.equipment))
       ref(e.floorId in p.floors, ['equipment', e.id, 'floorId'], 'Podlaží neexistuje.');
     for (const zone of Object.values(p.protectionZones)) {

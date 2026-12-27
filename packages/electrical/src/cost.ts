@@ -1,4 +1,12 @@
-import { isCompany, type Id, type Invoice, type Project } from '@ed/core';
+import {
+  PROCUREMENT_STEPS,
+  costStatuses,
+  isCompany,
+  type Id,
+  type Invoice,
+  type ProcurementState,
+  type Project,
+} from '@ed/core';
 import { linePrice, type BomLine, type LinePrice } from './project-bom';
 
 /**
@@ -261,6 +269,11 @@ export interface ActualRow {
   sharedCents: number;
   /** Plán minus faktury; null = plán bez ceny nebo s neúplným množstvím. */
   leftCents: number | null;
+  /** Štítek společný všem místům výběru; null = žádný, nebo se liší (`mixedStatus`). */
+  statusId: string | null;
+  mixedStatus: boolean;
+  /** Místnosti výběru, ve kterých položka je. */
+  places: { roomId: string; planQty: number; qty: number }[];
 }
 
 /**
@@ -305,6 +318,18 @@ export function actualCosts(
       roomId === null ? 0 : Math.round(cents(billed.filter((a) => !a.roomId)) * part);
     const planCents =
       !cost || cost.costCents === null || missing ? null : Math.round(cost.costCents * part);
+    const inPlace = new Map<string, number>();
+    for (const s of line?.sources ?? []) {
+      const place = s.roomId ?? 'none';
+      if (roomId === null || place === roomId)
+        inPlace.set(place, (inPlace.get(place) ?? 0) + milli(s.qty));
+    }
+    // místnost bez položky, ale s plněním, má také svůj štítek
+    for (const place of Object.keys(p.procurement?.[key] ?? {}))
+      if ((roomId === null || place === roomId) && !inPlace.has(place)) inPlace.set(place, 0);
+    const statuses = new Set(
+      [...inPlace.keys()].map((place) => p.procurement?.[key]?.[place]?.statusId ?? null),
+    );
     if (!own && !missing && !done.length && !billedCents) return [];
     return [
       {
@@ -319,6 +344,13 @@ export function actualCosts(
         billedCents,
         sharedCents,
         leftCents: planCents === null ? null : planCents - billedCents - sharedCents,
+        statusId: statuses.size === 1 ? [...statuses][0]! : null,
+        mixedStatus: statuses.size > 1,
+        places: [...inPlace].map(([place, qty]) => ({
+          roomId: place,
+          planQty: cost && total ? Math.round((cost.buyQty * qty * 1000) / total) / 1000 : 0,
+          qty: qty / 1000,
+        })),
       },
     ];
   });
@@ -332,4 +364,28 @@ export function actualCosts(
     unassignedCents: invoices.reduce((n, i) => n + invoiceNet(p, i).rest, 0),
     unpriced: rows.filter((r) => r.line && r.planCents === null).length,
   };
+}
+
+/**
+ * Změny pro nastavení štítku ve všech místech řádku. Štítek s krokem doplní množství do plánu včetně
+ * předchozích kroků. Pozdější kroky vynuluje, jen když byly splněné celé; částečné množství zadané
+ * ručně zůstane. Zrušení štítku a štítek bez kroku množství nemění.
+ */
+export function statusChanges(p: Project, row: ActualRow, statusId: string | null) {
+  const status = statusId === null ? null : costStatuses(p).find((s) => s.id === statusId);
+  if (status === undefined) throw Error('Neznámý štítek ' + statusId);
+  const reached = status?.step ? PROCUREMENT_STEPS.indexOf(status.step) : -1;
+  return row.places.map((place) => {
+    const old = p.procurement?.[row.key]?.[place.roomId];
+    const next: Partial<ProcurementState> = {};
+    if (reached >= 0)
+      PROCUREMENT_STEPS.forEach((step, i) => {
+        // montuje se množství z výkresu, prořez a zbytek balení ne
+        const full = step === 'installed' ? place.qty : place.planQty;
+        const now = old?.[step] ?? 0;
+        if (i <= reached) next[step] = Math.max(now, full);
+        else if (now && now >= full) next[step] = 0;
+      });
+    return { key: row.key, roomId: place.roomId, ...next, statusId };
+  });
 }

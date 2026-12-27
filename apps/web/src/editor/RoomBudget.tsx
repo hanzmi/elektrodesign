@@ -2,6 +2,7 @@ import { CalculatorRegular } from '@fluentui/react-icons';
 import { Costing, Procurement } from './CostViews';
 import { Invoices } from './Invoices';
 import { Offers } from './OfferViews';
+import { StatusBadge } from './StatusViews';
 import { createPortal } from 'react-dom';
 import { distance, lerp, resolveDevice } from '@ed/geometry';
 import { writeXlsx } from '@ed/io';
@@ -9,7 +10,7 @@ import { downloadBytes, XLSX_MIME, projectFileName } from '../file';
 import { useMemo, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isCompany, setMaterialPrice, updateCostSettings, type Id } from '@ed/core';
-import { entityBom, filterBom, lineCost, type BomLineSource } from '@ed/electrical';
+import { actualCosts, entityBom, filterBom, lineCost, type BomLineSource } from '@ed/electrical';
 import {
   bomFor,
   bomRow,
@@ -167,6 +168,17 @@ function Budget({
   /** Zdrojem je kabel nebo drážka: ve výkresu se ukáže prvek, u kterého začíná. */
   const alongCable = (key: string) =>
     key.startsWith('cable:') || key === 'work:vertical' || key === 'work:horizontal';
+  const statuses = useMemo(
+    () =>
+      new Map(
+        actualCosts(
+          project,
+          bom.lines,
+          scope === 'all' || scope === 'entity' ? null : scope,
+        ).rows.map((r) => [r.key, r]),
+      ),
+    [project, bom, scope],
+  );
   const all = lines.map((line) => bomRow(project, line, t));
   const labor = all.filter((r) => r.spec.group === 'work');
   const materials = all.filter((r) => r.spec.group !== 'work');
@@ -526,7 +538,10 @@ function Budget({
                     {rows.map((r) => (
                       <tr key={r.key}>
                         <td>
-                          {r.name}
+                          {r.name}{' '}
+                          {scope !== 'entity' && statuses.has(r.key) && (
+                            <StatusBadge row={statuses.get(r.key)!} />
+                          )}
                           <div className="budget-locations">
                             <button
                               className="linklike"

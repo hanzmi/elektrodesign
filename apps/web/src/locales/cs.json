@@ -190,8 +190,31 @@
     "noItems": "Zadejte cenu aspoň jedné položky.",
     "badDate": "Platnost nesmí končit před datem nabídky."
   },
+  "status": {
+    "title": "Stav",
+    "none": "Bez stavu",
+    "mixed": "Různé",
+    "default": {
+      "approved": "Schváleno",
+      "ordered": "Objednáno",
+      "delivered": "Dodáno",
+      "installed": "Instalováno"
+    },
+    "edit": "Upravit štítky",
+    "note": "Štítky platí pro celou stavbu. Zvolený krok doplní při nastavení štítku množství do plánu. Smazání štítku zapsaná množství nemění.",
+    "name": "Název štítku",
+    "color": "Barva",
+    "step": "Doplní množství",
+    "noStep": "Nemění množství",
+    "fills": "Doplní: {{name}}",
+    "newName": "Nový štítek",
+    "add": "Přidat štítek",
+    "confirm": "Štítek {{name}} mají některé položky. Smazat ho i u nich?",
+    "filter": "Zobrazit",
+    "all": "Všechny položky ({{n}})"
+  },
   "procurement": {
-    "pickRoom": "Součet celé stavby. Množství zapíšete po výběru místnosti nahoře.",
+    "pickRoom": "Součet celé stavby. Stav se nastaví ve všech místnostech, množství zapíšete po výběru místnosti nahoře.",
     "note": "Množství v jednotkách výkazu. Plán obsahuje prořez a podíl místnosti na baleních. Faktury bez určené místnosti se dělí podle plánovaného množství.",
     "plan": "Plán bez DPH",
     "planSelf": "Plán s DPH",

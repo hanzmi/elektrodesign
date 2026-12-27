@@ -19,6 +19,9 @@ v `packages/core/src/cost-commands.ts`. GUI, Excel i MCP používají stejné fu
 - Porovnání nabídek přiznává neoceněné položky; přímo srovnatelný je součet společných položek.
 - Objednáno, dodáno a namontováno se zapisuje na řádek výkazu a místnost. Vyšší dodávka než
   objednávka je upozornění, ne chyba.
+- Stavové štítky (výchozí Schváleno, Objednáno, Dodáno, Instalováno) jsou na řádku a místnosti a jdou
+  přejmenovat, přebarvit, přidat i smazat. Štítek s krokem doplní množství do plánu; ručně zadané
+  částečné množství nikdy nesmaže. U celé stavby se nastaví ve všech místnostech.
 - Faktura může mít základ bez DPH a část přiřazenou místnosti. Část bez místnosti se v přehledu
   místnosti dělí podle plánovaného množství a je vypsaná zvlášť. DPH dokladu s více sazbami se mezi
   položky rozpouští poměrně.

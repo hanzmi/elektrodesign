@@ -1,5 +1,5 @@
 import type { Catalog } from '@ed/catalog';
-import { isCompany, type Id, type Project } from '@ed/core';
+import { isCompany, type CostStatus, type Id, type Project } from '@ed/core';
 import {
   FUSE_TERMINAL,
   bomTotals,
@@ -103,6 +103,8 @@ const labels = (sources: BomLine['sources']) =>
     .flatMap((s) => s.label ?? [])
     .sort((a, b) => a.localeCompare(b, 'cs', { numeric: true }))
     .join(', ');
+
+export const statusName = (s: CostStatus, t: TFunction) => s.name ?? t('status.default.' + s.id);
 
 /** Zda jsou ceny výkazu s DPH, nebo bez. Patří ke každému součtu. */
 export const vatNote = (p: Project, t: TFunction) =>

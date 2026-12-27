@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  PROCUREMENT_STEPS as STEPS,
+  costStatuses,
   isCompany,
   setGroupWaste,
   setProcurement,
@@ -9,9 +11,10 @@ import {
   type CostSettings,
 } from '@ed/core';
 import { actualCosts, projectCost, type BomLine, type CostPart } from '@ed/electrical';
-import { bomRow } from '../bomView';
+import { bomRow, statusName } from '../bomView';
 import { useProjectStore } from '../store';
 import { money } from './InvoiceBudget';
+import { StatusEditor, StatusSelect } from './StatusViews';
 
 const text = (value: number | null | undefined) =>
   value == null ? '' : String(value).replace('.', ',');
@@ -266,8 +269,6 @@ export function Costing({ lines }: { lines: readonly BomLine[] }) {
   );
 }
 
-const STEPS = ['ordered', 'delivered', 'installed'] as const;
-
 /** Objednáno, dodáno, namontováno a faktury proti plánu ve zvoleném rozsahu. */
 export function Procurement({
   lines,
@@ -284,6 +285,13 @@ export function Procurement({
   const billed = actual.billedCents + actual.sharedCents;
   const left = actual.planCents - billed;
   const suffix = isCompany(project) ? '' : 'Self';
+  const [filter, setFilter] = useState('');
+  const statuses = costStatuses(project);
+  const matches = (id: string) =>
+    actual.rows.filter((r) => (id === 'none' ? !r.statusId && !r.mixedStatus : r.statusId === id));
+  // smazaný štítek filtr zruší
+  const active = filter === 'none' || statuses.some((s) => s.id === filter) ? filter : '';
+  const visible = active ? matches(active) : actual.rows;
   return (
     <section className="costing">
       <p>{t(roomId === null ? 'procurement.pickRoom' : 'procurement.note')}</p>
@@ -305,6 +313,21 @@ export function Procurement({
       {actual.unpriced > 0 && (
         <p className="hint warn">{t('procurement.unpriced', { n: actual.unpriced })}</p>
       )}
+      <StatusEditor />
+      <label>
+        {t('status.filter')}{' '}
+        <select value={active} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">{t('status.all', { n: actual.rows.length })}</option>
+          {statuses.map((s) => (
+            <option key={s.id} value={s.id}>
+              {statusName(s, t)} ({matches(s.id).length})
+            </option>
+          ))}
+          <option value="none">
+            {t('status.none')} ({matches('none').length})
+          </option>
+        </select>
+      </label>
       {!actual.rows.length ? (
         <p>{t('budget.empty')}</p>
       ) : (
@@ -313,6 +336,7 @@ export function Procurement({
             <thead>
               <tr>
                 <th>{t('budget.item')}</th>
+                <th>{t('status.title')}</th>
                 <th>{t('procurement.planQty')}</th>
                 {STEPS.map((k) => (
                   <th key={k}>{t('procurement.' + k)}</th>
@@ -323,7 +347,7 @@ export function Procurement({
               </tr>
             </thead>
             <tbody>
-              {actual.rows.map((r) => {
+              {visible.map((r) => {
                 const row = r.line && bomRow(project, r.line, t);
                 const name = row?.name ?? r.name ?? r.key;
                 return (
@@ -333,6 +357,9 @@ export function Procurement({
                       {!row && <div>{t('procurement.removed')}</div>}
                       {r.delivered > r.ordered && <div>{t('procurement.overDelivered')}</div>}
                       {r.installed > r.delivered && <div>{t('procurement.overInstalled')}</div>}
+                    </td>
+                    <td>
+                      <StatusSelect row={r} name={name} />
                     </td>
                     <td>
                       {amount(r.planQty)} {row?.unit}

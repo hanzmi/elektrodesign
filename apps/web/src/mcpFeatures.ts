@@ -51,6 +51,7 @@ export const COMPARABLE = [
   'preview_strip_swap',
   'preview_cabling',
   'preview_port_link',
+  'preview_item_status',
   'preview_strip_type',
   'preview_light_group',
 ] as const;
@@ -319,10 +320,20 @@ export const features = {
   procurement_report: {
     mode: 'read',
     description:
-      'Plán, objednáno, dodáno a namontováno po položkách výkazu pro místnost roomId (none = společné položky), bez ní celá stavba. Zapisuje procurement.set. Porovnání s fakturami je soukromé, viz read_private_section, sekce invoicePlan.',
+      'Plán, objednáno, dodáno a namontováno po položkách výkazu včetně stavového štítku pro místnost roomId (none = společné položky), bez ní celá stavba. Zapisuje procurement.set. Porovnání s fakturami je soukromé, viz read_private_section, sekce invoicePlan.',
     schema: z.strictObject({
       offset: paging.offset,
       limit: z.int().min(1).max(500).default(100),
+      roomId: id.optional(),
+    }),
+  },
+  preview_item_status: {
+    mode: 'proposal',
+    description:
+      'Nastaví stavový štítek položkám výkazu (keys z procurement_report) v místnosti roomId, bez ní všude. statusId ze statuses v procurement_report, null štítek zruší. Štítek s krokem step doplní množství do plánu. Samotné štítky mění příkazy cost.saveStatus a cost.removeStatus.',
+    schema: z.strictObject({
+      keys: z.array(id).min(1).max(100),
+      statusId: id.nullable(),
       roomId: id.optional(),
     }),
   },

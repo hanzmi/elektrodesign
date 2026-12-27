@@ -31,7 +31,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Osvětlení a LED pásky            | `simulate_lighting`, `power_report`, `read_strip_product`                                                       | `preview_light_group`, `preview_strip_type`, `preview_strip_swap`, příkazy (1)                                                                   | –                                                                                                                                                                                                                                      |
 | Racky a datová síť               | `list_racks`, `list_rack_models`, `list_ports`, `list_network`, `network_bom`, `poe_report`, `validate_network` | `preview_add_rack_device`, `preview_add_switch`, `preview_switch_port`, `preview_rack_size`, `preview_cabling`, `preview_port_link`, příkazy (9) | –                                                                                                                                                                                                                                      |
 | Kontroly a normy                 | `validate_project`, `validate_network`                                                                          | –                                                                                                                                                | –                                                                                                                                                                                                                                      |
-| Materiál a rozpočet              | `bill_of_materials`, `cost_report`, `compare_offers`, `procurement_report`                                      | příkazy (9)                                                                                                                                      | rozpočet XLSX: `bill_of_materials`, `cost_report`; tisk rozpočtu: `bill_of_materials`                                                                                                                                                  |
+| Materiál a rozpočet              | `bill_of_materials`, `cost_report`, `compare_offers`, `procurement_report`                                      | `preview_item_status`, příkazy (11)                                                                                                              | rozpočet XLSX: `bill_of_materials`, `cost_report`; tisk rozpočtu: `bill_of_materials`                                                                                                                                                  |
 | Výkres podlaží                   | `render_plan`, `export_document`                                                                                | –                                                                                                                                                | výkres SVG: `export_document`; výkres PDF: `export_document`; výkres DXF: `export_document`                                                                                                                                            |
 | Stavební deník a faktury         | `read_private_section`                                                                                          | příkazy (4)                                                                                                                                      | příloha faktury: výjimka; příloha faktury: výjimka                                                                                                                                                                                     |
 | Odkazy MCP a schvalování         | `compare_alternatives`, `list_proposals`, `proposal_status`, `gui_state`                                        | `preview_edit`, `withdraw_proposal`, `undo_proposal`, `preview_gui`                                                                              | –                                                                                                                                                                                                                                      |
@@ -517,10 +517,20 @@ Jen v režimu firmy (mode company). Porovná nabídky dodavatelů a jejich verze
 
 Odkaz: čtení.
 
-Plán, objednáno, dodáno a namontováno po položkách výkazu pro místnost roomId (none = společné položky), bez ní celá stavba. Zapisuje procurement.set. Porovnání s fakturami je soukromé, viz read_private_section, sekce invoicePlan.
+Plán, objednáno, dodáno a namontováno po položkách výkazu včetně stavového štítku pro místnost roomId (none = společné položky), bez ní celá stavba. Zapisuje procurement.set. Porovnání s fakturami je soukromé, viz read_private_section, sekce invoicePlan.
 
 - `offset`: integer
 - `limit`: integer
+- `roomId`: string
+
+### preview_item_status
+
+Odkaz: návrhy.
+
+Nastaví stavový štítek položkám výkazu (keys z procurement_report) v místnosti roomId, bez ní všude. statusId ze statuses v procurement_report, null štítek zruší. Štítek s krokem step doplní množství do plánu. Samotné štítky mění příkazy cost.saveStatus a cost.removeStatus.
+
+- `keys` (povinné): pole: string
+- `statusId` (povinné): string / null
 - `roomId`: string
 
 ### network_bom
@@ -754,5 +764,5 @@ Schémata vrací `list_editor_commands`.
 - Porovnání s projektem ETS: `knx.sync.apply`
 - Osvětlení a LED pásky: `project.setLedMaxDrop`
 - Racky a datová síť: `lowVoltage.settings`, `portLink.remove`, `portLink.set`, `rack.create`, `rack.remove`, `rack.update`, `rackDevice.add`, `rackDevice.remove`, `rackDevice.update`
-- Materiál a rozpočet: `cost.setGroupWaste`, `cost.updateItem`, `cost.updateSettings`, `offer.remove`, `offer.save`, `offer.setLocked`, `offer.use`, `procurement.set`, `project.materialPrice`
+- Materiál a rozpočet: `cost.removeStatus`, `cost.saveStatus`, `cost.setGroupWaste`, `cost.updateItem`, `cost.updateSettings`, `offer.remove`, `offer.save`, `offer.setLocked`, `offer.use`, `procurement.set`, `project.materialPrice`
 - Stavební deník a faktury: `project.deleteDiaryEntry`, `project.deleteInvoice`, `project.saveDiaryEntry`, `project.saveInvoice`

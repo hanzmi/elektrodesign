@@ -1,6 +1,13 @@
 import { createProject, createSeededIdGenerator, type Id, type Project } from '@ed/core';
 import { expect, it } from 'vitest';
-import { actualCosts, compareOffers, invoiceNet, lineCost, projectCost } from './cost';
+import {
+  actualCosts,
+  compareOffers,
+  invoiceNet,
+  lineCost,
+  projectCost,
+  statusChanges,
+} from './cost';
 import { bomTotals, type BomLine } from './project-bom';
 
 const ids = createSeededIdGenerator(5);
@@ -260,4 +267,45 @@ it('svépomoc počítá s DPH, bez přirážek a nabídek; přepnutí na firmu n
   expect(invoiceNet(self, invoice).net).toBe(12100);
   expect(invoiceNet(company, invoice).net).toBe(10000);
   expect(lineCost(company, cable)).toMatchObject({ source: 'offer', sale: 99 });
+});
+
+it('štítek doplní množství do plánu a částečnou dodávku nesmaže', () => {
+  const p = project({
+    costItems: { 'cable:x': { packQty: 100 } },
+    procurement: { 'cable:x': { [roomA]: { ordered: 80, delivered: 5, installed: 0 } } },
+  });
+  const row = (q: Project, room: string | null) => actualCosts(q, lines, room).rows[0]!;
+  const set = (q: Project, room: string | null, statusId: string | null): Project => ({
+    ...q,
+    procurement: {
+      'cable:x': {
+        ...q.procurement?.['cable:x'],
+        ...(Object.fromEntries(
+          statusChanges(q, row(q, room), statusId).map(({ key: _key, roomId, ...v }) => [
+            roomId,
+            {
+              ordered: 0,
+              delivered: 0,
+              installed: 0,
+              ...q.procurement?.['cable:x']?.[roomId],
+              ...v,
+            },
+          ]),
+        ) as Record<string, { ordered: number; delivered: number; installed: number }>),
+      },
+    },
+  });
+  const a = (q: Project) => q.procurement!['cable:x']![roomA];
+  const ordered = set(p, roomA, 'ordered');
+  // víc objednáno i částečně dodáno zůstává
+  expect(a(ordered)).toEqual({ ordered: 80, delivered: 5, installed: 0, statusId: 'ordered' });
+  expect(row(ordered, null)).toMatchObject({ statusId: null, mixedStatus: true });
+  const installed = set(ordered, null, 'installed');
+  // montuje se 60 m z výkresu, nakupuje 66,667 m
+  expect(a(installed)).toMatchObject({ ordered: 80, delivered: 66.667, installed: 60 });
+  expect(row(installed, null)).toMatchObject({ statusId: 'installed', mixedStatus: false });
+  // omylem nastavený štítek jde vrátit o krok, celé kroky se vynulují
+  expect(a(set(installed, roomA, 'ordered'))).toMatchObject({ delivered: 0, installed: 0 });
+  expect(a(set(installed, roomA, 'approved'))).toMatchObject({ delivered: 66.667, installed: 60 });
+  expect(() => statusChanges(p, row(p, roomA), 'neznámý')).toThrow('Neznámý štítek');
 });

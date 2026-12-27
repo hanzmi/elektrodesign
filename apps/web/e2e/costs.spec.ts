@@ -109,13 +109,34 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   const socket = d.getByRole('row').filter({ hasText: 'GEN-ZAS-1' });
   await expect(socket).toContainText('Dodáno víc, než je objednáno');
   await expect(socket).toContainText('Překročeno o 20,00');
+  // štítek doplní množství, sám jde přejmenovat a objeví se v souhrnu
+  const boxes = d.getByRole('row').filter({ hasText: 'Krabice KU' });
+  await boxes.getByRole('combobox').selectOption({ label: 'Dodáno' });
+  await expect(d.getByLabel(/^Objednáno · Krabice/)).toHaveValue('3');
+  await expect(d.getByLabel(/^Dodáno · Krabice/)).toHaveValue('3');
+  const editor = d.getByTestId('status-editor');
+  await editor.locator('summary').click();
+  await fill('Název štítku · Dodáno', 'Na skladě');
+  await expect(boxes.getByRole('combobox')).toHaveValue('delivered');
+  await editor.getByText('Přidat štítek').click();
+  await fill('Název štítku · Nový štítek', 'Reklamace');
+  await boxes.getByRole('combobox').selectOption({ label: 'Reklamace' });
   await shot('procurement');
+  await boxes.getByRole('combobox').selectOption({ label: 'Na skladě' });
+  await d.getByLabel('Zobrazit').selectOption({ label: 'Na skladě (1)' });
+  await expect(socket).toHaveCount(0);
+  await tab('Souhrn');
+  await expect(boxes.locator('.cost-status')).toHaveText('Na skladě');
+  await shot('badges');
   await d.getByText('Zavřít').click();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await page.getByRole('button', { name: 'Celkový soupis' }).click();
   await tab('Plnění');
-  await expect(socket.locator('td').nth(2)).toHaveText('2');
+  await expect(socket.locator('td').nth(3)).toHaveText('2');
+  await expect(
+    d.getByRole('row').filter({ hasText: 'Krabice KU' }).getByRole('combobox'),
+  ).toHaveValue('delivered');
   // zpět na svépomoc: faktura se porovná celou částkou s DPH
   page.once('dialog', (dialog) => dialog.accept());
   await tab('Svépomocí');

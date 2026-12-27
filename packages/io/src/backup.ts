@@ -134,6 +134,7 @@ const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, DiffGroup
   costItems: 'catalog',
   offers: 'catalog',
   procurement: 'catalog',
+  costStatuses: 'settings',
   diary: 'records',
   invoices: 'records',
   name: 'settings',

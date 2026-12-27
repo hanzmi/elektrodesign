@@ -46,6 +46,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   costSettings: null,
   costItems: null,
   procurement: null,
+  costStatuses: null,
   placementDefaults: null,
   importProfiles: null,
   floorOrder: 'construction',
