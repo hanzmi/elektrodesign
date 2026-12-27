@@ -50,6 +50,7 @@ const lines = [cable, socket, work];
 const project = (extra: Partial<Project> = {}): Project => ({
   ...createProject({ name: 'T' }, createSeededIdGenerator(1)),
   ...extra,
+  costSettings: { mode: 'company', ...extra.costSettings },
 });
 const offer = (
   id: Id,
@@ -189,7 +190,7 @@ it('místnost porovná plán, plnění a faktury bez DPH', () => {
     },
     { ...bill, id: second, number: '2', amount: 5000 },
   ];
-  expect(invoiceNet(invoices[0]!)).toMatchObject({ net: 100000, rest: 30000 });
+  expect(invoiceNet(project(), invoices[0]!)).toMatchObject({ net: 100000, rest: 30000 });
   const p = project({
     costItems: { 'cable:x': { packQty: 100 } },
     procurement: {
@@ -226,4 +227,37 @@ it('neznámé množství nedá falešný plán', () => {
   const partial = line('cable:x', 'm', 10, [[roomA, 5]], 1);
   expect(projectCost(project(), [partial]).incomplete).toEqual(['cable:x']);
   expect(actualCosts(project(), [partial], roomA).rows[0]!.planCents).toBeNull();
+});
+
+it('svépomoc počítá s DPH, bez přirážek a nabídek; přepnutí na firmu nic neztratí', () => {
+  const company = project({
+    materialPricesCzk: { 'device:s': 121 },
+    costItems: { 'cable:x': { offerId: first, salePriceCzk: 99, packQty: 100 } },
+    offers: { [first]: offer(first, 'A', 1, [{ key: 'cable:x', name: 'K', priceCzk: 8 }]) },
+    costSettings: { materialMarkupPct: 50, materialVatPct: 21, reservePct: 10 },
+  });
+  const self: Project = {
+    ...company,
+    costSettings: { ...company.costSettings, mode: 'selfBuild' },
+  };
+  const cost = projectCost(self, lines);
+  // kabel 100 m × 10 Kč z katalogu, zásuvky 4 × 121 Kč, rezerva 10 %
+  expect(cost.material).toMatchObject({
+    costCents: 148400,
+    marginCents: 0,
+    reserveCents: 14840,
+    netCents: 163240,
+    vatCents: 0,
+    grossCents: 163240,
+  });
+  expect(cost.unsold).toEqual(cost.unpriced);
+  expect(() => compareOffers(self, lines)).toThrow('režimu firmy');
+  // výchozí režim je svépomoc
+  const plain = createProject({ name: 'T' }, createSeededIdGenerator(1));
+  expect(projectCost(plain, lines).total).toMatchObject({ costCents: 130000, grossCents: 130000 });
+  const bill = { id: first, supplier: 'A', number: '1', date: '2026-01-01', paid: 0 };
+  const invoice = { ...bill, amount: 12100, net: 10000 };
+  expect(invoiceNet(self, invoice).net).toBe(12100);
+  expect(invoiceNet(company, invoice).net).toBe(10000);
+  expect(lineCost(company, cable)).toMatchObject({ source: 'offer', sale: 99 });
 });

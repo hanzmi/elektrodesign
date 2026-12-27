@@ -869,7 +869,7 @@ export type CostPlace = Id | 'none';
 export interface Invoice {
   /** Bez `roomId` patří částka celé stavbě. */
   allocations?: { key: string; name: string; cents: number; roomId?: CostPlace }[];
-  /** Základ bez DPH v haléřích. Chybí-li, bere se celá částka jako cena bez DPH. */
+  /** Základ bez DPH v haléřích, jen pro režim firmy. Chybí-li, porovnává se celá částka. */
   net?: number;
   attachment?: { assetId: string; name: string };
   id: Id;
@@ -891,6 +891,11 @@ export interface DiaryEntry {
 }
 /** Koeficienty rozpočtu v %. Chybějící hodnota = nezadáno, nic se nedoplňuje. */
 export interface CostSettings {
+  /**
+   * Kdo staví. Firma: ceny bez DPH, přirážky, marže a nabídky. Svépomoc (výchozí): ceny s DPH.
+   * Přepnutí uložené ceny nepřepočítá.
+   */
+  mode?: 'selfBuild' | 'company';
   materialMarkupPct?: number;
   workMarkupPct?: number;
   materialVatPct?: number;
@@ -899,6 +904,8 @@ export interface CostSettings {
   /** Prořez podle skupiny výkazu (začátek klíče řádku, např. `cable`). */
   wastePct?: Record<string, number>;
 }
+export const isCompany = (p: { costSettings?: CostSettings | undefined }) =>
+  p.costSettings?.mode === 'company';
 /** Vlastní nastavení řádku výkazu. */
 export interface CostItem {
   /** Ruční prodejní cena za jednotku bez DPH; má přednost před přirážkou. */

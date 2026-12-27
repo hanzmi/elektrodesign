@@ -13,7 +13,7 @@ import {
 import { loadBuiltinProfile } from '@ed/rules';
 import { type XlsxSheet, writeXlsx } from '@ed/io';
 import type { TFunction } from 'i18next';
-import { bomRow, budgetSheet, roomComparison, roomSheet } from './bomView';
+import { bomRow, budgetSheet, roomComparison, roomSheet, vatNote } from './bomView';
 
 /**
  * Soupis prvků jako sešit XLSX (C8): list prvků, rámečků, krabic a přístrojů rozvaděčů; hlavičky přes i18n,
@@ -205,6 +205,7 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
       t,
       [
         [t('budget.checkTotal'), null, null, null, null, totals.totalCents / 100],
+        [vatNote(project, t)],
         [t('budget.missing', { n: totals.unpriced, m: totals.missing })],
         [t('budget.masonryNote')],
         note,

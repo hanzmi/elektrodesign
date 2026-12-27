@@ -1,8 +1,9 @@
-import type { Id, Invoice, Project } from '@ed/core';
+import { isCompany, type Id, type Invoice, type Project } from '@ed/core';
 import { linePrice, type BomLine, type LinePrice } from './project-bom';
 
 /**
- * Rozpočet nad společným výkazem. Všechny částky jsou v haléřích a bez DPH, pokud název neříká jinak.
+ * Rozpočet nad společným výkazem. Částky jsou v haléřích. V režimu firmy jsou bez DPH, pokud
+ * název neříká jinak. Při svépomoci jsou s DPH a prodej se rovná nákupu, přirážky se nepoužijí.
  * `null` znamená neznámou hodnotu; do součtů se nepočítá a je vyjmenovaná zvlášť.
  */
 
@@ -43,11 +44,13 @@ export function lineCost(
   if (packQty) amount = ceilTo(amount, Math.max(1, milli(packQty)));
   const markup = work ? settings?.workMarkupPct : settings?.materialMarkupPct;
   const priceCents = bought.price === null ? null : Math.round(bought.price * 100);
-  const sale =
-    item?.salePriceCzk ??
-    (priceCents === null || markup === undefined
-      ? null
-      : Math.round(priceCents * (1 + markup / 100)) / 100);
+  const company = isCompany(p);
+  const sale = !company
+    ? bought.price
+    : (item?.salePriceCzk ??
+      (priceCents === null || markup === undefined
+        ? null
+        : Math.round(priceCents * (1 + markup / 100)) / 100));
   const total = (cents: number | null) =>
     cents === null ? null : Math.round((amount * cents) / 1000);
   return {
@@ -60,7 +63,7 @@ export function lineCost(
     buyQty: amount / 1000,
     costCents: total(priceCents),
     sale,
-    ownSale: item?.salePriceCzk !== undefined,
+    ownSale: company && item?.salePriceCzk !== undefined,
     saleCents: total(sale === null ? null : Math.round(sale * 100)),
   };
 }
@@ -106,7 +109,7 @@ export function projectCost(p: Project, lines: readonly BomLine[]): ProjectCost 
     const saleCents = list.reduce((n, r) => n + (r.saleCents ?? 0), 0);
     const reserveCents = Math.round((saleCents * (s.reservePct ?? 0)) / 100);
     const netCents = saleCents + reserveCents;
-    const vat = work ? s.workVatPct : s.materialVatPct;
+    const vat = !isCompany(p) ? 0 : work ? s.workVatPct : s.materialVatPct;
     // bez částky sazba nechybí
     const vatCents = vat === undefined ? (netCents ? null : 0) : Math.round((netCents * vat) / 100);
     return {
@@ -157,6 +160,7 @@ export interface OfferCell {
 
 /** Porovnání nabídek nad stejným množstvím z výkazu. Chybějící položka nabídky je `null`, ne nula. */
 export function compareOffers(p: Project, lines: readonly BomLine[], offerIds?: readonly Id[]) {
+  if (!isCompany(p)) throw Error('Nabídky jsou jen v režimu firmy.');
   const offers = (offerIds ?? (Object.keys(p.offers) as Id[]))
     .map((id) => {
       const offer = p.offers[id];
@@ -231,12 +235,12 @@ export function compareOffers(p: Project, lines: readonly BomLine[], offerIds?: 
 
 // -------------------------------------------------------------------- plnění a faktury
 
-/** Přiřazené částky faktury bez DPH. DPH se rozpustí poměrně, i když má doklad více sazeb. */
-export function invoiceNet(i: Invoice) {
-  const net = i.net ?? i.amount;
+/** Částky faktury k porovnání s plánem: svépomoc s DPH, firma bez DPH. DPH se rozpustí poměrně, i když má doklad více sazeb. */
+export function invoiceNet(p: Pick<Project, 'costSettings'>, i: Invoice) {
+  const net = (isCompany(p) ? i.net : undefined) ?? i.amount;
   const allocations = (i.allocations ?? []).map((a) => ({
     ...a,
-    cents: i.net === undefined ? a.cents : Math.round((a.cents * net) / i.amount),
+    cents: net === i.amount ? a.cents : Math.round((a.cents * net) / i.amount),
   }));
   return { net, allocations, rest: net - allocations.reduce((n, a) => n + a.cents, 0) };
 }
@@ -270,7 +274,7 @@ export function actualCosts(
   invoices: readonly Invoice[] = [],
 ) {
   const byKey = new Map(lines.map((l) => [l.key, l]));
-  const allocations = invoices.flatMap((i) => invoiceNet(i).allocations);
+  const allocations = invoices.flatMap((i) => invoiceNet(p, i).allocations);
   const names = new Map(allocations.map((a) => [a.key, a.name]));
   const keys = new Set([
     ...byKey.keys(),
@@ -325,7 +329,7 @@ export function actualCosts(
     billedCents: sum((r) => r.billedCents),
     sharedCents: sum((r) => r.sharedCents),
     /** Fakturováno bez přiřazení k položce; do místností se nerozděluje. */
-    unassignedCents: invoices.reduce((n, i) => n + invoiceNet(i).rest, 0),
+    unassignedCents: invoices.reduce((n, i) => n + invoiceNet(p, i).rest, 0),
     unpriced: rows.filter((r) => r.line && r.planCents === null).length,
   };
 }

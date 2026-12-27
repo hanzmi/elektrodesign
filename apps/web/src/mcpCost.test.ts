@@ -9,6 +9,7 @@ import {
   saveInvoice,
   setMaterialPrice,
   setOfferLocked,
+  updateCostSettings,
 } from '@ed/core';
 import { loadEdc, migrateProject, parseProject, saveEdc } from '@ed/io';
 import { loadBuiltinProfile } from '@ed/rules';
@@ -33,6 +34,7 @@ let pending: Proposal | null;
 
 beforeEach(() => {
   useProjectStore.getState().replace(reference);
+  useProjectStore.getState().dispatch(updateCostSettings({ mode: 'company' }));
   pending = null;
   session = createMcpSession({
     routing: () => routing,
@@ -202,4 +204,16 @@ it('projekt v26 bez nabídek se otevře beze změny výkazu', () => {
       ids: createSeededIdGenerator(1),
     }).state.offers,
   ).toEqual({});
+});
+
+it('svépomoc: ceny s DPH, bez prodeje a nabídek; režim jde změnit přes MCP po schválení', async () => {
+  await apply(['cost.updateSettings', { mode: 'selfBuild' }]);
+  const self = await report();
+  expect(self).toMatchObject({ mode: 'selfBuild', vatIncluded: true });
+  expect(Object.keys(self.summary.total)).toEqual(['costCzk', 'reserveCzk', 'totalCzk']);
+  expect(self.items[0]).not.toHaveProperty('salePriceCzk');
+  await expect(call('compare_offers')).rejects.toThrow('režimu firmy');
+  await expect(preview(['offer.save', offerOf(self.items[0]!.key, 1)])).rejects.toThrow(
+    'režimu firmy',
+  );
 });

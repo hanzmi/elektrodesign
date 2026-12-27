@@ -1,6 +1,6 @@
 import { keyPadInput } from './keyPadInput';
 import { useTranslation } from 'react-i18next';
-import type { CostPlace, Id, Invoice } from '@ed/core';
+import type { CostPlace, Id, Invoice, Project } from '@ed/core';
 import { invoiceNet } from '@ed/electrical';
 export type BudgetLine = { key: string; name: string; cents: number | null; missing: number };
 export type Part = { key: string; name: string; value: string; roomId?: CostPlace };
@@ -151,12 +151,20 @@ export function Allocate({
   );
 }
 
-export function Comparison({ rows, invoices }: { rows: BudgetLine[]; invoices: Invoice[] }) {
+export function Comparison({
+  project,
+  rows,
+  invoices,
+}: {
+  project: Pick<Project, 'costSettings'>;
+  rows: BudgetLine[];
+  invoices: Invoice[];
+}) {
   const amounts = new Map<string, number>();
   const names = new Map(rows.map((r) => [r.key, r.name]));
   let rest = 0;
   for (const i of invoices) {
-    const bill = invoiceNet(i);
+    const bill = invoiceNet(project, i);
     rest += bill.rest;
     for (const a of bill.allocations) {
       amounts.set(a.key, (amounts.get(a.key) ?? 0) + a.cents);

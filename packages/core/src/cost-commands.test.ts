@@ -27,7 +27,7 @@ const offer = {
 };
 function setup() {
   const { project, user, auto } = fixture();
-  let p = project;
+  let p: Project = { ...project, costSettings: { mode: 'company' } };
   const run = (c: Command, ctx = user) => {
     const result = execute(p, c, ctx);
     expect(applyPatches(result.state, result.inversePatches)).toEqual(p);
@@ -40,10 +40,14 @@ function setup() {
 it('koeficienty rozlišují nulu a nezadáno', () => {
   const { run } = setup();
   expect(run(updateCostSettings({ reservePct: 0, workVatPct: 12 })).costSettings).toEqual({
+    mode: 'company',
     reservePct: 0,
     workVatPct: 12,
   });
-  expect(run(updateCostSettings({ reservePct: null })).costSettings).toEqual({ workVatPct: 12 });
+  expect(run(updateCostSettings({ reservePct: null })).costSettings).toEqual({
+    mode: 'company',
+    workVatPct: 12,
+  });
   expect(run(setGroupWaste({ group: 'cable', pct: 5 })).costSettings!.wastePct).toEqual({
     cable: 5,
   });
@@ -89,6 +93,9 @@ it('výběr nabídky nechá ruční cenu a zmizí s nabídkou nebo její položk
   expect(Object.keys(get().costItems!)).toEqual(['device:a']);
   expect(() => run(chooseOffer({ offerId: id(), keys: ['cable:b'] }))).toThrow('neobsahuje');
   expect(() => run(updateCostItem({ key: 'cable:b', offerId: id() }))).toThrow('neobsahuje');
+  run(updateCostSettings({ mode: 'selfBuild' }));
+  expect(() => run(saveOffer(offer))).toThrow('režimu firmy');
+  expect(() => run(chooseOffer({ offerId: id() }))).toThrow('režimu firmy');
   run(removeOffer({ id: id() }));
   expect(get().costItems).toEqual({ 'device:a': { salePriceCzk: 150 } });
 });

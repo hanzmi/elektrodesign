@@ -745,6 +745,7 @@ export const projectSchema = z
     materialPricesCzk: z.record(z.string(), z.number().nonnegative()).optional(),
     costSettings: z
       .strictObject({
+        mode: z.enum(['selfBuild', 'company']).optional(),
         materialMarkupPct: percent(1000).optional(),
         workMarkupPct: percent(1000).optional(),
         materialVatPct: percent(100).optional(),

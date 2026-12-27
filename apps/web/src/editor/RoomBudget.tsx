@@ -8,7 +8,7 @@ import { writeXlsx } from '@ed/io';
 import { downloadBytes, XLSX_MIME, projectFileName } from '../file';
 import { useMemo, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Id, setMaterialPrice } from '@ed/core';
+import { isCompany, setMaterialPrice, updateCostSettings, type Id } from '@ed/core';
 import { entityBom, filterBom, lineCost, type BomLineSource } from '@ed/electrical';
 import {
   bomFor,
@@ -18,6 +18,7 @@ import {
   roomComparison,
   roomLabels,
   roomSheet,
+  vatNote,
 } from '../bomView';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
@@ -90,7 +91,12 @@ function Budget({
   close: () => void;
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('summary');
+  const [selectedTab, setTab] = useState<(typeof TABS)[number]>('summary');
+  const project = useProjectStore((s) => s.project);
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const company = isCompany(project);
+  // nabídky zmizí i po kroku Zpět, který režim vrátí
+  const tab = !company && selectedTab === 'offers' ? 'summary' : selectedTab;
   const [prices, setPrices] = useState(true);
   const [selectedScope, setScope] = useState<string>(id);
   const invoices = tab === 'invoices';
@@ -99,7 +105,6 @@ function Budget({
   const report = !whole && tab !== 'procurement';
   const scope =
     whole || (tab === 'procurement' && selectedScope === 'entity') ? 'all' : selectedScope;
-  const project = useProjectStore((s) => s.project);
   const { catalog, byCode } = useCatalog();
   const table = useCableTable();
   const [expanded, expand] = useState('');
@@ -268,6 +273,7 @@ function Budget({
             budgetSheet(title, rows, t, [
               [caption, null, null, null, null, total / 100],
               [project.name + ' · ' + label],
+              [vatNote(project, t)],
               [t('budget.missing', { n, m })],
               ...issueNotes.map((note) => [note]),
               ...(includeWork ? [[workSummary], [t('budget.jobsNote')]] : []),
@@ -319,9 +325,30 @@ function Budget({
         )}
         <button onClick={close}>{t('link.close')}</button>
       </div>
+      <div className="budget-mode">
+        <div role="group" aria-label={t('budget.mode')}>
+          {(['selfBuild', 'company'] as const).map((mode) => (
+            <button
+              key={mode}
+              aria-pressed={company === (mode === 'company')}
+              onClick={() => {
+                if (company === (mode === 'company')) return;
+                const priced =
+                  Object.keys(project.materialPricesCzk ?? {}).length > 0 ||
+                  project.catalogItems.length > 0;
+                if (!priced || window.confirm(t('budget.modeConfirm.' + mode)))
+                  dispatch(updateCostSettings({ mode }));
+              }}
+            >
+              {t('budget.mode_' + mode)}
+            </button>
+          ))}
+        </div>
+        <span>{vatNote(project, t)}</span>
+      </div>
       <div className="budget-tabs">
         <div role="group" aria-label={t('budget.view')}>
-          {TABS.map((key) => (
+          {TABS.filter((key) => company || key !== 'offers').map((key) => (
             <button
               key={key}
               aria-pressed={tab === key}
@@ -330,7 +357,7 @@ function Budget({
                 expand('');
               }}
             >
-              {t('budget.' + key)}
+              {t('budget.' + (key === 'costing' && !company ? 'costingSelf' : key))}
             </button>
           ))}
         </div>
@@ -425,6 +452,7 @@ function Budget({
                     <strong>
                       {caption} · {money(total)}
                     </strong>
+                    <p>{vatNote(project, t)}</p>
                     {(n > 0 || m > 0) && <p>{t('budget.missing', { n, m })}</p>}
                   </footer>
                 )}

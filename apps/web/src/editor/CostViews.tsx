@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  isCompany,
   setGroupWaste,
   setProcurement,
   updateCostItem,
@@ -90,13 +91,18 @@ const SUMMARY = [
   'grossCents',
 ] as const satisfies readonly (keyof CostPart)[];
 
-/** Náklad, přirážka, marže, rezerva a DPH celé stavby. */
+const SELF_SUMMARY = ['costCents', 'reserveCents', 'netCents'] as const;
+
+/** Firma: náklad, přirážka, marže, rezerva a DPH. Svépomoc: náklad s DPH a rezerva. */
 export function Costing({ lines }: { lines: readonly BomLine[] }) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const dispatch = useProjectStore((s) => s.dispatch);
   const cost = projectCost(project, lines);
   const settings = project.costSettings;
+  const company = isCompany(project);
+  const summaryLabel = (key: (typeof SUMMARY)[number]) =>
+    t('cost.' + key + (!company && key !== 'reserveCents' ? 'Self' : ''));
   const groups = [
     ...new Set(lines.flatMap((l) => (l.spec.group === 'work' ? [] : [l.key.split(':', 1)[0]!]))),
   ];
@@ -108,9 +114,9 @@ export function Costing({ lines }: { lines: readonly BomLine[] }) {
       : cash(part[key]);
   return (
     <section className="costing">
-      <p>{t('cost.note')}</p>
+      <p>{t(company ? 'cost.note' : 'cost.noteSelf')}</p>
       <div className="cost-fields">
-        {RATES.map(([key, max]) => (
+        {RATES.filter(([key]) => company || key === 'reservePct').map(([key, max]) => (
           <label key={key}>
             {t('cost.' + key)}
             <Decimal
@@ -153,9 +159,9 @@ export function Costing({ lines }: { lines: readonly BomLine[] }) {
             </tr>
           </thead>
           <tbody>
-            {SUMMARY.map((key) => (
+            {(company ? SUMMARY : SELF_SUMMARY).map((key) => (
               <tr key={key}>
-                <td>{t('cost.' + key)}</td>
+                <td>{summaryLabel(key)}</td>
                 <td>{show(cost.material, key)}</td>
                 <td>{show(cost.work, key)}</td>
                 <td>{show(cost.total, key)}</td>
@@ -166,7 +172,7 @@ export function Costing({ lines }: { lines: readonly BomLine[] }) {
       </div>
       {(cost.unpriced.length > 0 || cost.unsold.length > 0 || cost.incomplete.length > 0) && (
         <p className="hint warn" data-testid="cost-missing">
-          {t('cost.missing', {
+          {t(company ? 'cost.missing' : 'cost.missingSelf', {
             unpriced: cost.unpriced.length,
             unsold: cost.unsold.length,
             incomplete: cost.incomplete.length,
@@ -182,9 +188,13 @@ export function Costing({ lines }: { lines: readonly BomLine[] }) {
               <th>{t('cost.wastePct')}</th>
               <th>{t('cost.packQty')}</th>
               <th>{t('cost.buyQty')}</th>
-              <th>{t('cost.costCents')}</th>
-              <th>{t('cost.salePrice')}</th>
-              <th>{t('cost.saleCents')}</th>
+              <th>{summaryLabel('costCents')}</th>
+              {company && (
+                <>
+                  <th>{t('cost.salePrice')}</th>
+                  <th>{t('cost.saleCents')}</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -228,20 +238,24 @@ export function Costing({ lines }: { lines: readonly BomLine[] }) {
                     {amount(r.buyQty)} {row.unit}
                   </td>
                   <td>{cash(r.costCents)}</td>
-                  <td>
-                    <Decimal
-                      label={t('cost.salePrice') + ' · ' + row.name}
-                      value={item?.salePriceCzk}
-                      placeholder={text(r.sale) || '—'}
-                      commit={(salePriceCzk) => save({ salePriceCzk })}
-                    />
-                    <small>
-                      {r.ownSale
-                        ? t('cost.ownSale')
-                        : r.sale !== null && t('cost.byMarkup', { pct: text(markup) })}
-                    </small>
-                  </td>
-                  <td>{cash(r.saleCents)}</td>
+                  {company && (
+                    <>
+                      <td>
+                        <Decimal
+                          label={t('cost.salePrice') + ' · ' + row.name}
+                          value={item?.salePriceCzk}
+                          placeholder={text(r.sale) || '—'}
+                          commit={(salePriceCzk) => save({ salePriceCzk })}
+                        />
+                        <small>
+                          {r.ownSale
+                            ? t('cost.ownSale')
+                            : r.sale !== null && t('cost.byMarkup', { pct: text(markup) })}
+                        </small>
+                      </td>
+                      <td>{cash(r.saleCents)}</td>
+                    </>
+                  )}
                 </tr>
               );
             })}
@@ -269,14 +283,15 @@ export function Procurement({
   const actual = actualCosts(project, lines, roomId, project.invoices ?? []);
   const billed = actual.billedCents + actual.sharedCents;
   const left = actual.planCents - billed;
+  const suffix = isCompany(project) ? '' : 'Self';
   return (
     <section className="costing">
       <p>{t(roomId === null ? 'procurement.pickRoom' : 'procurement.note')}</p>
       <div className="invoice-summary" data-testid="procurement-summary">
         {(
           [
-            ['plan', actual.planCents],
-            ['billed', billed],
+            ['plan' + suffix, actual.planCents],
+            ['billed' + suffix, billed],
             [left < 0 ? 'over' : 'remaining', Math.abs(left)],
             ...(roomId === null ? [['unassigned', actual.unassignedCents] as const] : []),
           ] as const
@@ -302,8 +317,8 @@ export function Procurement({
                 {STEPS.map((k) => (
                   <th key={k}>{t('procurement.' + k)}</th>
                 ))}
-                <th>{t('procurement.plan')}</th>
-                <th>{t('procurement.billed')}</th>
+                <th>{t('procurement.plan' + suffix)}</th>
+                <th>{t('procurement.billed' + suffix)}</th>
                 <th>{t('procurement.left')}</th>
               </tr>
             </thead>

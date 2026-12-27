@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import { isBomKey } from './commands';
 import { isId, type Id } from './ids';
-import type { CostItem, CostSettings, ProcurementState } from './model';
+import { isCompany, type CostItem, type CostSettings, type ProcurementState } from './model';
 
-/** Příkazy rozpočtu: koeficienty, nastavení řádků, nabídky a plnění. Ceny jsou bez DPH. */
+/** Příkazy rozpočtu: koeficienty, nastavení řádků, nabídky a plnění. DPH v cenách určuje `CostSettings.mode`. */
 
 const id = z.string().refine((v): v is Id => isId(v), 'Neplatné ID');
 const key = z.string().max(500).refine(isBomKey, 'Neplatný klíč řádku výkazu');
@@ -25,12 +25,17 @@ function assign<T extends object>(
   }
 }
 
+const requireCompany = (p: { costSettings?: CostSettings }) => {
+  if (!isCompany(p)) throw new CommandError('Nabídky jsou jen v režimu firmy.');
+};
+
 type Nullable<T> = { [K in keyof T]?: T[K] | null | undefined };
 
 export const updateCostSettings = defineCommand<Nullable<Omit<CostSettings, 'wastePct'>>>(
   'cost.updateSettings',
   (draft, changes) => assign((draft.costSettings ??= {}), changes),
   z.strictObject({
+    mode: z.enum(['selfBuild', 'company']).optional(),
     materialMarkupPct: pct(1000),
     workMarkupPct: pct(1000),
     materialVatPct: pct(100),
@@ -59,6 +64,7 @@ export const updateCostItem = defineCommand<{ key: string } & Nullable<CostItem>
     if (key.startsWith('work:') && (changes.wastePct || changes.packQty))
       throw new CommandError('Práce nemá prořez ani balení.');
     if (changes.offerId) {
+      requireCompany(draft);
       const offer = draft.offers[changes.offerId];
       if (!offer?.items.some((i) => i.key === key))
         throw new CommandError('Nabídka tuto položku neobsahuje.');
@@ -105,6 +111,7 @@ const offerInput = z.strictObject({ id: id.optional(), ...offerFields });
 export const saveOffer = defineCommand<z.infer<typeof offerInput>>(
   'offer.save',
   (draft, data, ctx) => {
+    requireCompany(draft);
     const parsed = offerInput.safeParse(data);
     if (!parsed.success)
       throw new CommandError('Neplatná nabídka: ' + parsed.error.issues[0]?.message);
@@ -184,6 +191,7 @@ export const setOfferLocked = defineCommand<{ id: Id; locked: boolean }>(
 export const useOffer = defineCommand<{ offerId: Id; keys?: string[] | undefined }>(
   'offer.use',
   (draft, { offerId, keys }) => {
+    requireCompany(draft);
     const offer = draft.offers[offerId];
     if (!offer) throw new CommandError('Nabídka nenalezena.');
     const offered = new Set(offer.items.map((i) => i.key));

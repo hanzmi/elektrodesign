@@ -5,7 +5,10 @@ v `packages/core/src/cost-commands.ts`. GUI, Excel i MCP používají stejné fu
 
 ## Rozhodnutí
 
-- Všechny ceny a náklady jsou **bez DPH**. Sazby DPH, přirážka, rezerva ani prořez nemají výchozí
+- V okně rozpočtu se volí, kdo staví (`costSettings.mode`). **Svépomoc** je výchozí: ceny a faktury
+  s DPH, jen náklad, prořez, balení a rezerva. **Firma** má ceny bez DPH a navíc přirážky, marži, DPH
+  a nabídky. Přepnutí nic nesmaže a uložené ceny nepřepočítá, aplikace na to upozorní.
+- Body níže o prodeji, marži, DPH a nabídkách platí jen pro firmu. Sazby DPH, přirážka, rezerva ani prořez nemají výchozí
   hodnotu; nezadaná sazba dá neznámou DPH, ne nulu.
 - Nákupní cena: ruční cena → vybraná nabídka → katalog. Výběr nabídky ruční cenu nepřepíše.
 - Množství k nákupu = výkres + prořez, kusy nahoru na celé, pak nahoru na balení. Zaokrouhluje se

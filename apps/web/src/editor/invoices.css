@@ -249,3 +249,19 @@ dialog.budget .costing .add-invoice {
   color: white;
   background: #075784;
 }
+.budget-mode,
+.budget-mode [role='group'] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.budget-mode {
+  gap: 14px;
+  margin-top: 14px;
+}
+dialog.budget .budget-mode button[aria-pressed='true'] {
+  color: white;
+  background: #075784;
+  border-color: #075784;
+}

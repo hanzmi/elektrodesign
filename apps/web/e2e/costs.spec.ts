@@ -27,6 +27,26 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
     await field.fill(value);
     await field.press('Enter');
   };
+  // svépomoc je výchozí: ceny s DPH, žádné nabídky ani prodej
+  await expect(d.getByRole('button', { name: 'Svépomocí' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(d.locator('.budget-mode')).toContainText('včetně DPH');
+  await expect(d.getByRole('button', { name: 'Nabídky', exact: true })).toHaveCount(0);
+  await tab('Náklady');
+  await fill('Rezerva (%)', '10');
+  await expect(d.getByTestId('cost-summary')).toContainText('Celkem s rezervou a DPH');
+  await expect(d.getByLabel('DPH materiál (%)')).toHaveCount(0);
+  await expect(d.getByText('Prodejní cena')).toHaveCount(0);
+  await shot('self');
+  await tab('Faktury');
+  await d.getByText('Přidat fakturu').click();
+  await expect(d.getByLabel('Částka (Kč)')).toBeVisible();
+  await expect(d.getByLabel('Základ bez DPH')).toHaveCount(0);
+  await d.getByText('Zrušit').click();
+  await tab('Firma');
+  await expect(d.locator('.budget-mode')).toContainText('bez DPH');
   // zásuvka 2 ks v první řádce výkazu
   await tab('Nabídky');
   await d.getByText('Přidat nabídku').click();
@@ -96,4 +116,9 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   await page.getByRole('button', { name: 'Celkový soupis' }).click();
   await tab('Plnění');
   await expect(socket.locator('td').nth(2)).toHaveText('2');
+  // zpět na svépomoc: faktura se porovná celou částkou s DPH
+  page.once('dialog', (dialog) => dialog.accept());
+  await tab('Svépomocí');
+  await expect(d.getByRole('button', { name: 'Nabídky', exact: true })).toHaveCount(0);
+  await expect(d.getByTestId('procurement-summary')).toContainText('242,00');
 });

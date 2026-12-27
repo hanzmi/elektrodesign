@@ -39,7 +39,14 @@ import { poeReport } from '@ed/lowvoltage';
 import { masonryCorners, masonryPlan, masonryView } from '@ed/geometry';
 import { groupAddressCsv, groupAddressXml, dcBalance, ledChannelLoads } from '@ed/electrical';
 import type { z } from 'zod';
-import { editorCommands, type Project, type Id, type Invoice, createUlidGenerator } from '@ed/core';
+import {
+  editorCommands,
+  isCompany,
+  type Project,
+  type Id,
+  type Invoice,
+  createUlidGenerator,
+} from '@ed/core';
 import { resolveFloorRooms } from '@ed/geometry';
 import type { ItemOf } from '@ed/electrical';
 import { type Comparable, type Feature, features } from './mcpFeatures';
@@ -142,6 +149,7 @@ export function invoicePlan(
 ) {
   const result = actuals(p, linesOf(p, opts, library), roomId, p.invoices ?? []);
   return {
+    vatIncluded: !isCompany(p),
     planCzk: czk(result.planCents),
     billedCzk: czk(result.billedCents),
     sharedCzk: czk(result.sharedCents),
@@ -391,6 +399,7 @@ const handlers: Handlers = {
           ...(args.sources ? { sources } : {}),
         };
       }),
+      vatIncluded: !isCompany(p),
       materialCzk: czk(totals.materialCents),
       workCzk: czk(totals.workCents),
       totalCzk: czk(totals.totalCents),
@@ -416,21 +425,32 @@ const handlers: Handlers = {
     const names = new Map(lines.map((l) => [l.key, bomRow(p, l, i18n.t)]));
     const wanted = only && new Set(cost[only]);
     const rows = cost.rows.filter((r) => !wanted || wanted.has(r.key));
-    const part = (v: CostPart) => ({
-      costCzk: czk(v.costCents),
-      saleCzk: czk(v.saleCents),
-      marginCzk: czk(v.marginCents),
-      marginPct: v.marginPct,
-      reserveCzk: czk(v.reserveCents),
-      netCzk: czk(v.netCents),
-      vatCzk: czk(v.vatCents),
-      grossCzk: czk(v.grossCents),
-    });
+    const part = (v: CostPart) =>
+      !isCompany(p)
+        ? {
+            costCzk: czk(v.costCents),
+            reserveCzk: czk(v.reserveCents),
+            totalCzk: czk(v.netCents),
+          }
+        : {
+            costCzk: czk(v.costCents),
+            saleCzk: czk(v.saleCents),
+            marginCzk: czk(v.marginCents),
+            marginPct: v.marginPct,
+            reserveCzk: czk(v.reserveCents),
+            netCzk: czk(v.netCents),
+            vatCzk: czk(v.vatCents),
+            grossCzk: czk(v.grossCents),
+          };
+    const company = isCompany(p);
+    if (!company && only === 'unsold') throw Error('Prodejní ceny jsou jen v režimu firmy.');
     return {
+      mode: company ? 'company' : 'selfBuild',
+      vatIncluded: !company,
       settings: p.costSettings ?? {},
       summary: { material: part(cost.material), work: part(cost.work), total: part(cost.total) },
       unpriced: cost.unpriced.length,
-      unsold: cost.unsold.length,
+      ...(company ? { unsold: cost.unsold.length } : {}),
       incomplete: cost.incomplete,
       ...page(
         rows.map((r) => ({
@@ -444,11 +464,15 @@ const handlers: Handlers = {
           buyQty: r.buyQty,
           priceCzk: r.price,
           priceSource: r.source,
-          offerId: p.costItems?.[r.key]?.offerId ?? null,
           costCzk: czk(r.costCents),
-          salePriceCzk: r.sale,
-          ownSale: r.ownSale,
-          saleCzk: czk(r.saleCents),
+          ...(company
+            ? {
+                offerId: p.costItems?.[r.key]?.offerId ?? null,
+                salePriceCzk: r.sale,
+                ownSale: r.ownSale,
+                saleCzk: czk(r.saleCents),
+              }
+            : {}),
         })),
         { offset, limit },
       ),
@@ -491,6 +515,7 @@ const handlers: Handlers = {
     // faktury se nečtou, patří pod zvláštní souhlas
     const { rows, planCents, unpriced } = actuals(p, linesOf(p, opts, library), roomId, []);
     return {
+      vatIncluded: !isCompany(p),
       planCzk: czk(planCents),
       unpriced,
       ...page(

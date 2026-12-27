@@ -12,7 +12,7 @@ import { invoiceNet } from '@ed/electrical';
 import { InvoicePicker } from './InvoicePicker';
 import { loadPdfTools } from '../import/pdf-lazy';
 import type { InvoiceHints } from '@ed/import';
-import { type Id, type Invoice, saveInvoice, deleteInvoice } from '@ed/core';
+import { isCompany, type Id, type Invoice, saveInvoice, deleteInvoice } from '@ed/core';
 import { downloadBytes } from '../file';
 import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,7 +33,8 @@ export function Invoices({
 }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
-  const invoices = useProjectStore((s) => s.project.invoices) ?? [];
+  const project = useProjectStore((s) => s.project);
+  const invoices = project.invoices ?? [];
   const [editing, edit] = useState<Invoice | 'new' | null>(null);
   const [parts, setParts] = useState<Part[]>([]);
   const [textSource, setTextSource] = useState('');
@@ -105,7 +106,8 @@ export function Invoices({
   const current = editing === 'new' ? null : editing;
   const billed = invoices.reduce((s, v) => s + v.amount, 0);
   const paid = invoices.reduce((s, v) => s + v.paid, 0);
-  const net = invoices.reduce((s, v) => s + invoiceNet(v).net, 0);
+  const company = isCompany(project);
+  const net = invoices.reduce((s, v) => s + invoiceNet(project, v).net, 0);
   const balance = plan - net;
   function open(item: typeof editing) {
     pending.current = null;
@@ -141,7 +143,7 @@ export function Invoices({
         ))}
       </div>
       {partial && <p className="hint warn">{t('invoice.partial')}</p>}
-      <p>{t('invoice.note')}</p>
+      <p>{t(company ? 'invoice.note' : 'invoice.noteSelf')}</p>
       {!editing ? (
         <button className="add-invoice" onClick={() => open('new')}>
           {t('invoice.add')}
@@ -164,7 +166,8 @@ export function Invoices({
               date = read('date'),
               amount = parse(read('amount')),
               paid = parse(read('paid') || '0'),
-              net = read('net') ? parse(read('net')) : null;
+              // při svépomoci pole chybí a dříve zadaný základ zůstane
+              net = company ? (read('net') ? parse(read('net')) : null) : (current?.net ?? null);
             if (
               !supplier ||
               !number ||
@@ -395,14 +398,16 @@ export function Invoices({
               />
             </label>
           ))}
-          <label>
-            {t('invoice.net')}
-            <input
-              name="net"
-              inputMode="decimal"
-              defaultValue={current?.net === undefined ? '' : decimal(current.net)}
-            />
-          </label>
+          {company && (
+            <label>
+              {t('invoice.net')}
+              <input
+                name="net"
+                inputMode="decimal"
+                defaultValue={current?.net === undefined ? '' : decimal(current.net)}
+              />
+            </label>
+          )}
           <Allocate
             rooms={rooms}
             rows={rows}
@@ -427,7 +432,7 @@ export function Invoices({
           </div>
         </form>
       )}
-      {!editing && <Comparison rows={rows} invoices={invoices} />}
+      {!editing && <Comparison project={project} rows={rows} invoices={invoices} />}
       {!invoices.length ? (
         <p>{t('invoice.empty')}</p>
       ) : (

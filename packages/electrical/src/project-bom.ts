@@ -1,5 +1,5 @@
 import { extraProducts, type Catalog, type CatalogCategory, type CatalogItem } from '@ed/catalog';
-import type { Id, Project, RackDeviceKind } from '@ed/core';
+import { isCompany, type Id, type Project, type RackDeviceKind } from '@ed/core';
 import {
   masonryQuantities,
   resolveDevice,
@@ -392,10 +392,12 @@ export function entityBom(p: Project, lines: readonly BomLine[], id: Id) {
   );
 }
 
-type Prices = Pick<Project, 'materialPricesCzk'> & Partial<Pick<Project, 'costItems' | 'offers'>>;
+type Prices = Pick<Project, 'materialPricesCzk'> &
+  Partial<Pick<Project, 'costItems' | 'offers' | 'costSettings'>>;
 
-/** Položka nabídky, podle které se řádek kupuje. */
+/** Položka nabídky, podle které se řádek kupuje. Nabídky platí jen v režimu firmy. */
 const chosenOffer = (p: Prices, key: string) => {
+  if (!isCompany(p)) return undefined;
   const offerId = p.costItems?.[key]?.offerId;
   return offerId ? p.offers?.[offerId]?.items.find((i) => i.key === key) : undefined;
 };
@@ -415,7 +417,7 @@ export interface LinePrice {
 }
 
 /**
- * Nákupní cena bez DPH: ruční cena projektu, vybraná nabídka, katalog. Částka v haléřích za
+ * Nákupní cena (firma bez DPH, svépomoc s DPH): ruční cena projektu, vybraná nabídka, katalog. Částka v haléřích za
  * množství z výkresu; null = bez ceny.
  */
 export function linePrice(p: Prices, row: BomLine): LinePrice {

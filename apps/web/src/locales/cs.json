@@ -86,6 +86,7 @@
     "remaining": "Zbývá z plánu",
     "partial": "Plán je neúplný. Výpočet zahrnuje jen oceněné položky se známým množstvím.",
     "note": "Evidence pro celou stavbu. Z plánu se odečítají celé faktury včetně dosud neuhrazených částek. Rozpočet je bez DPH. Se zadaným základem se porovnává částka bez DPH, jinak celá částka.",
+    "noteSelf": "Evidence pro celou stavbu. Částky zadávejte s DPH, jak jsou na dokladu. Z plánu se odečítají celé faktury včetně dosud neuhrazených částek.",
     "add": "Přidat fakturu",
     "net": "Základ bez DPH (Kč, nepovinné)",
     "billedNet": "Fakturováno bez DPH",
@@ -108,7 +109,11 @@
     "duplicate": "Fakturu s tímto číslem už u dodavatele evidujete."
   },
   "cost": {
-    "note": "Ceny a náklady jsou bez DPH. Sazby přirážky, DPH, rezervy a prořezu zadejte sami, prázdné pole znamená nezadáno. Nákupní cenu měníte v Souhrnu nebo výběrem nabídky.",
+    "note": "Ceny a náklady jsou bez DPH. Sazby přirážky, DPH, rezervy a prořezu zadejte sami, prázdné pole znamená nezadáno. Nákupní cenu měníte v Souhrnu nebo výběrem nabídky. Ceny pásků načtené z e-shopu bývají s DPH, pro firmu je přepište.",
+    "noteSelf": "Ceny i součty jsou s DPH. Prázdné pole znamená nezadáno. Ceny měníte v Souhrnu.",
+    "costCentsSelf": "Náklad s DPH",
+    "netCentsSelf": "Celkem s rezervou a DPH",
+    "missingSelf": "Součty jsou neúplné. Bez ceny: {{unpriced}} · S neznámou délkou: {{incomplete}}",
     "materialMarkupPct": "Přirážka na materiál (%)",
     "workMarkupPct": "Přirážka na práci (%)",
     "materialVatPct": "DPH materiál (%)",
@@ -189,6 +194,8 @@
     "pickRoom": "Součet celé stavby. Množství zapíšete po výběru místnosti nahoře.",
     "note": "Množství v jednotkách výkazu. Plán obsahuje prořez a podíl místnosti na baleních. Faktury bez určené místnosti se dělí podle plánovaného množství.",
     "plan": "Plán bez DPH",
+    "planSelf": "Plán s DPH",
+    "billedSelf": "Fakturováno s DPH",
     "billed": "Fakturováno bez DPH",
     "remaining": "Zbývá z plánu",
     "over": "Překročení plánu",
@@ -208,6 +215,16 @@
   "budget": {
     "invoices": "Faktury",
     "costing": "Náklady a prodej",
+    "costingSelf": "Náklady",
+    "modeConfirm": {
+      "selfBuild": "Přepnout na svépomoc? Zadané ceny se nepřepočítají a budou se brát včetně DPH. Nabídky, přirážky a sazby DPH zůstanou uložené pro režim firmy.",
+      "company": "Přepnout na firmu? Zadané ceny se nepřepočítají a budou se brát bez DPH."
+    },
+    "mode": "Kdo staví",
+    "mode_selfBuild": "Svépomocí",
+    "mode_company": "Firma",
+    "vatSelf": "Ceny jsou včetně DPH.",
+    "vatCompany": "Ceny jsou bez DPH.",
     "offers": "Nabídky",
     "procurement": "Plnění",
     "offer": "Vybraná nabídka",
