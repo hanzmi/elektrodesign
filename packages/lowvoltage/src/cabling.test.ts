@@ -226,3 +226,35 @@ describe('PoE rozpočet (LV.POE_BUDGET)', () => {
     expect(poeReport(s.p, known)[0]).toMatchObject({ over: false });
   });
 });
+
+it('rezervuje PoE pro kameru a vynechá SFP i při opakovaném návrhu', () => {
+  const s = setup();
+  const rackId = s.rack(s.place('GEN-DR', 0), 'DR1');
+  const id = s.ids.next();
+  s.p = execute(s.p, addRackDevice({ id, rackId, kind: 'switch', ports: 4 }), s.user).state;
+  const set = (port: number, poe: boolean, sfp = false) => {
+    s.p = execute(
+      s.p,
+      updateRackDevice({ id, switchPort: { port, poe, sfp, speedMbps: sfp ? 10000 : 2500 } }),
+      s.user,
+    ).state;
+  };
+  set(1, false, true);
+  set(2, true);
+  const socket = s.place('GEN-DZ-1', 1000),
+    cam = s.place('GEN-KAM', 2000);
+  s.accept(proposeCabling(s.p, { itemOf, ids: s.ids }));
+  const find = (deviceId: Id) => Object.values(s.p.portLinks).find((l) => l.deviceId === deviceId)!;
+  expect(find(socket)).toMatchObject({ switchDeviceId: id, switchPort: 2 });
+  expect(find(cam)).toMatchObject({ switchDeviceId: id, switchPort: 1 });
+  expect(() => set(2, false, true)).toThrow(/patch panel/);
+  expect(() => set(1, true, true)).toThrow(/SFP/);
+  expect(() => set(5, true)).toThrow(/port/);
+  expect(() => execute(s.p, linkPort({ ...find(socket), switchPort: 0 }), s.user)).toThrow(/SFP/);
+  set(2, false);
+  set(4, true);
+  expect(poeReport(s.p, itemOf)[0]?.missingPorts).toEqual([2]);
+  s.accept(proposeCabling(s.p, { itemOf, ids: s.ids }));
+  expect(find(cam).switchPort).toBe(3);
+  expect(proposeCabling(s.p, { itemOf, ids: s.ids }).commands).toHaveLength(0);
+});

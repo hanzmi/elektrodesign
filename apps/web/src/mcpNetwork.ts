@@ -6,7 +6,7 @@ import {
   type ItemOf,
   type RoutingOptions,
 } from '@ed/electrical';
-import { lvPorts, needsPoe, poeReport, proposeCabling } from '@ed/lowvoltage';
+import { hasPoe, switchPortAt, lvPorts, needsPoe, poeReport, proposeCabling } from '@ed/lowvoltage';
 import type { Proposal } from './mcpData';
 import { cableIssues } from './findingText';
 
@@ -56,7 +56,7 @@ export function ports(
         rackDeviceId: d.id,
         label: d.label,
         kind: d.kind,
-        port: i + 1,
+        ...(d.kind === 'switch' ? switchPortAt(d, i) : { port: i + 1 }),
         free: !link,
         linkId: link?.id ?? null,
         deviceId: link?.deviceId ?? null,
@@ -76,14 +76,14 @@ export function poe(p: Project, itemOf: ItemOf) {
         switchId: d.id,
         label: d.label,
         demandW: 0,
-        budgetW: d.poe ? d.poeBudgetW : 0,
+        budgetW: hasPoe(d) ? d.poeBudgetW : 0,
         devices: 0,
         over: false,
       };
       return {
         ...row,
         rackId: d.rackId,
-        poe: d.poe,
+        poe: hasPoe(d),
         remainingW: row.budgetW === null || row.demandW === null ? null : row.budgetW - row.demandW,
       };
     });
@@ -134,6 +134,7 @@ export function network(
           sw = l?.switchDeviceId ? p.rackDevices[l.switchDeviceId] : null;
         if (args.rackId && rack?.id !== args.rackId) continue;
         if (args.unconnectedOnly && panel && (kind === 'coax' || sw)) continue;
+        const switchSettings = sw && l?.switchPort != null ? switchPortAt(sw, l.switchPort) : null;
         const poeRequired = kind === 'data' && needsPoe(item);
         const source = {
           ...ref,
@@ -145,7 +146,8 @@ export function network(
         const warn = (code: string) => issues.push({ ...source, code });
         if (!panel) warn('missingRackLink');
         else if (kind === 'data' && !sw) warn('missingSwitchLink');
-        else if (poeRequired && !sw?.poe) warn('missingPoE');
+        else if (switchSettings?.sfp) warn('sfpCopperConflict');
+        else if (poeRequired && !switchSettings?.poe) warn('missingPoE');
         if (l && !c) warn('missingCable');
         if (c)
           for (const issue of cableIssues(c))
@@ -154,6 +156,7 @@ export function network(
           ...source,
           floorId: d.floorId,
           poeRequired,
+          switchSettings,
           linkId: l?.id ?? null,
           locked: d.locked || !!l?.locked,
           rackId: rack?.id ?? null,

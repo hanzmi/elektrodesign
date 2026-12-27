@@ -19,6 +19,28 @@ const paging = {
 };
 const port = z.int().positive();
 export const features = {
+  preview_switch_port: {
+    mode: 'proposal',
+    description:
+      'Nastaví port switche od 1. Rychlost v Mb/s, null ji smaže. SFP vypíná PoE. Vyžaduje potvrzení.',
+    schema: z.strictObject({
+      switchDeviceId: id,
+      port,
+      poe: z.boolean().optional(),
+      sfp: z.boolean().optional(),
+      speedMbps: z.int().positive().nullable().optional(),
+    }),
+  },
+  preview_rack_size: {
+    mode: 'proposal',
+    description: 'Rozměry racku v U a mm. Šířku nebo hloubku lze vymazat pomocí null.',
+    schema: z.strictObject({
+      rackId: id,
+      heightU: z.int().positive().optional(),
+      widthMm: z.number().positive().nullable().optional(),
+      depthMm: z.number().positive().nullable().optional(),
+    }),
+  },
   list_racks: {
     mode: 'read',
     description: 'Racky, obsazení v U, přístroje a nastavení kabeláže.',

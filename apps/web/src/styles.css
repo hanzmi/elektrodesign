@@ -4612,3 +4612,44 @@ dialog.buildings.setup {
   margin: 4px;
   padding: 6px;
 }
+.rack-new label {
+  display: grid;
+  gap: 4px;
+}
+.rack-new input {
+  width: 105px;
+  border: 1px solid #aebecf;
+  border-radius: 4px;
+  padding: 6px;
+}
+.rack-front .rack-port.sfp {
+  fill: #764ac9;
+}
+.rack-front .rack-port.poe {
+  stroke: #ad5900;
+  stroke-width: 1.6;
+}
+.switch-ports {
+  overflow: auto;
+  max-height: 430px;
+  margin: 12px 0;
+}
+.switch-ports caption {
+  font-weight: 600;
+  text-align: left;
+  padding: 8px 0;
+}
+.switch-ports th {
+  position: sticky;
+  top: 0;
+  background: #eaf3fb;
+}
+.switch-ports select {
+  border: 1px solid #aebecf;
+  border-radius: 4px;
+  padding: 4px;
+  background: white;
+}
+.switch-ports strong {
+  color: #ae4500;
+}

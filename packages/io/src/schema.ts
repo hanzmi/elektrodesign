@@ -507,21 +507,41 @@ export const rackSchema = z.strictObject({
   label: z.string(),
   heightU: z.number().int().positive(),
   depthMm: z.number().positive().nullable(),
+  widthMm: z.number().positive().nullable().optional(),
   floorIds: z.array(id).nullable(),
 });
 
-export const rackDeviceSchema = z.strictObject({
-  ...entity,
-  ...provenance,
-  rackId: id,
-  kind: z.enum(RACK_DEVICE_KINDS),
-  label: z.string(),
-  positionU: z.number().int().positive(),
-  heightU: z.number().int().positive(),
-  ports: z.number().int().nonnegative(),
-  poe: z.boolean(),
-  poeBudgetW: z.number().nonnegative().nullable(),
-});
+export const rackDeviceSchema = z
+  .strictObject({
+    ...entity,
+    ...provenance,
+    rackId: id,
+    kind: z.enum(RACK_DEVICE_KINDS),
+    label: z.string(),
+    positionU: z.number().int().positive(),
+    heightU: z.number().int().positive(),
+    ports: z.number().int().nonnegative(),
+    poe: z.boolean(),
+    poeBudgetW: z.number().nonnegative().nullable(),
+    portSettings: z
+      .array(
+        z.strictObject({
+          port: z.int().positive(),
+          poe: z.boolean(),
+          sfp: z.boolean(),
+          speedMbps: z.int().positive().nullable(),
+        }),
+      )
+      .optional(),
+  })
+  .refine(
+    (rd) =>
+      !rd.portSettings ||
+      (rd.kind === 'switch' &&
+        rd.portSettings.every((x) => x.port <= rd.ports && !(x.poe && x.sfp)) &&
+        new Set(rd.portSettings.map((x) => x.port)).size === rd.portSettings.length),
+    'Neplatné nastavení portů switche.',
+  );
 
 export const portLinkSchema = z.strictObject({
   ...entity,

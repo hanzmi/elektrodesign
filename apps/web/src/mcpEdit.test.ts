@@ -458,3 +458,52 @@ it('MCP síť – dvojzásuvka, kamera a TV se připojí až po schválení, por
     manual.proposalId,
   );
 });
+
+it('MCP rozměry racku a parametry portů přežijí načtení projektu', async () => {
+  const { run, history } = setup();
+  const { ids } = run([
+    floor,
+    create('device', '$rack', {
+      floorId: '$f',
+      catalogCode: 'GEN-DR',
+      placement: { kind: 'free', x: 200, y: 400, rotationDeg: 0 },
+    }),
+  ]);
+  const cmd = (type: string, payload: object) => ({
+    action: 'update',
+    entity: 'command',
+    data: { type, payload },
+  });
+  const r = run([cmd('rack.create', { deviceId: ids['$rack'], label: 'R1', heightU: 12 })]);
+  const rackId = Object.values(r.after.racks)[0]!.id;
+  run(
+    runFeature('preview_rack_size', history.state, opts.itemOf, {
+      rackId,
+      widthMm: 600,
+      depthMm: 800,
+      heightU: 24,
+    }).operations,
+  );
+  run([cmd('rackDevice.add', { rackId, kind: 'switch', ports: 24, positionU: 14, poe: true })]);
+  const switchDeviceId = Object.values(history.state.rackDevices)[0]!.id;
+  run(
+    runFeature('preview_switch_port', history.state, opts.itemOf, {
+      switchDeviceId,
+      port: 24,
+      speedMbps: 10000,
+      sfp: true,
+    }).operations,
+  );
+  const { parseProject } = await import('@ed/io');
+  const p = parseProject(JSON.parse(JSON.stringify(history.state)));
+  expect(p.racks[rackId]).toMatchObject({ heightU: 24, widthMm: 600, depthMm: 800 });
+  expect(runFeature('list_ports', p, opts.itemOf, { offset: 22 })).toMatchObject({
+    items: [
+      { port: 23, poe: true, sfp: false },
+      { port: 24, poe: false, sfp: true, speedMbps: 10000 },
+    ],
+  });
+  expect(() =>
+    run(runFeature('preview_rack_size', p, opts.itemOf, { rackId, heightU: 12 }).operations),
+  ).toThrow(/14 U/);
+});

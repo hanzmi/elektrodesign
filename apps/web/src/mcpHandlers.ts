@@ -31,6 +31,33 @@ type Handlers = {
       : { operations: object[] };
 };
 const handlers: Handlers = {
+  preview_switch_port(_p, _item, { switchDeviceId, port, ...fields }) {
+    if (!Object.keys(fields).length) throw Error('Chybí nastavení portu.');
+    return {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: {
+            type: 'rackDevice.update',
+            payload: { id: switchDeviceId, switchPort: { port, ...fields } },
+          },
+        },
+      ],
+    };
+  },
+  preview_rack_size(_p, _item, { rackId, ...fields }) {
+    if (!Object.keys(fields).length) throw Error('Chybí rozměry racku.');
+    return {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: { type: 'rack.update', payload: { id: rackId, ...fields } },
+        },
+      ],
+    };
+  },
   list_racks: (p, _, a) => net.racks(p, a),
   list_ports: (p, _, a) => net.ports(p, a),
   list_network: (p, _, a, o) => net.network(p, options(o), a, 'list'),
