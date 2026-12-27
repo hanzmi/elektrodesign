@@ -20,8 +20,85 @@ const paging = {
   limit: z.int().min(1).max(100).default(50),
 };
 const port = z.int().positive();
+export const derivedProduct = z.strictObject({
+  baseCode: id,
+  code: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}$/),
+  name: z.string().trim().min(1).max(180),
+  manufacturer: id.optional(),
+  series: id.optional(),
+  orderCode: id.optional(),
+  priceCzk: z.number().nonnegative().optional(),
+  datasheetUrl: stripInput.shape.url,
+  poeW: z.number().nonnegative().optional(),
+});
 const backupId = z.strictObject({ backupId: id });
+/** Návrhy, jejichž výsledek jde spočítat předem. Zálohy výkres nemění. */
+export const COMPARABLE = [
+  'preview_edit',
+  'preview_changes',
+  'preview_wiring',
+  'preview_routing',
+  'preview_add_din',
+  'preview_products',
+  'preview_add_rack_device',
+  'preview_add_switch',
+  'preview_catalog_items',
+  'preview_add_devices',
+  'preview_switch_port',
+  'preview_rack_size',
+  'preview_circuits',
+  'preview_route_network',
+  'preview_strip_swap',
+  'preview_cabling',
+  'preview_port_link',
+  'preview_strip_type',
+  'preview_light_group',
+] as const;
+export type Comparable = (typeof COMPARABLE)[number];
 export const features = {
+  compare_alternatives: {
+    mode: 'read',
+    description:
+      'Porovná 1 až 4 alternativy s výkresem i mezi sebou, nic nemění a nečeká na potvrzení. Každá má name, tool (výchozí preview_edit) a args téhož nástroje. Vrací počty nálezů, délku kabelů v mm, náklady v Kč, change proti výkresu a introduced a resolved s příčinou cause a opravou fix (null = neuvedena). unknown jsou kabely bez délky a unpriced řádky bez ceny, v součtech chybí. Vybranou alternativu pošli stejným nástrojem ke schválení.',
+    schema: z.strictObject({
+      alternatives: z
+        .array(
+          z.strictObject({
+            name: z.string().trim().min(1).max(80),
+            tool: z.enum(COMPARABLE).default('preview_edit'),
+            args: z.record(z.string(), z.unknown()).default({}),
+          }),
+        )
+        .min(1)
+        .max(4),
+    }),
+  },
+  list_proposals: {
+    mode: 'read',
+    description:
+      'Historie návrhů projektu v tomto prohlížeči od nejnovějšího: nástroj, čas, stav, profese, popis změn a dopad na nálezy, délky a náklady. Popis soukromých změn chybí (private).',
+    schema: z.strictObject(paging),
+  },
+  export_document: {
+    mode: 'read',
+    description:
+      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; podlaží a rozvaděče v jednom souboru). scale a paper platí pro podlaží. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
+    schema: z.strictObject({
+      document: z
+        .enum(['floor', 'panelSchema', 'panelDocs', 'panelModel', 'walls', 'complete'])
+        .optional(),
+      format: z.enum(['pdf', 'svg', 'dxf', 'glb']).optional(),
+      floorId: id.optional(),
+      panelId: id.optional(),
+      roomId: id.optional(),
+      wallId: id.optional(),
+      side: z.enum(['left', 'right']).optional(),
+      scale: z.union([z.literal(50), z.literal(100)]).optional(),
+      paper: z.enum(['A3', 'A2']).optional(),
+      documentId: id.optional(),
+      part: z.int().positive().optional(),
+    }),
+  },
   list_backups: {
     mode: 'read',
     description:
@@ -69,7 +146,7 @@ export const features = {
   preview_products: {
     mode: 'proposal',
     description:
-      'Nové položky bez vzoru. Elektro podle category, ostatní podle catalog (series, block v mm, cable, rack, din s parameters). Porty switche od 1 v pořadí. Po potvrzení jsou v katalogu projektu.',
+      'Nové položky bez vzoru. Elektro podle category, ostatní podle catalog (series, block v mm, cable, rack, din s parameters). Porty switche od 1 v pořadí. Po potvrzení jsou v katalogu projektu. Výrobek i jeho umístění v jedné dávce umí preview_edit s entitou product.',
     schema: z.strictObject({ items: z.array(newProduct).min(1).max(50) }),
   },
   preview_add_rack_device: {
@@ -104,22 +181,7 @@ export const features = {
     description:
       'Vytvořit vlastní položky projektu ze vzorů list_catalog. Zdědí technické parametry vzoru. Po schválení lze nové kódy použít v preview_add_devices.',
     schema: z.strictObject({
-      items: z
-        .array(
-          z.strictObject({
-            baseCode: id,
-            code: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}$/),
-            name: z.string().trim().min(1).max(180),
-            manufacturer: id.optional(),
-            series: id.optional(),
-            orderCode: id.optional(),
-            priceCzk: z.number().nonnegative().optional(),
-            datasheetUrl: stripInput.shape.url,
-            poeW: z.number().nonnegative().optional(),
-          }),
-        )
-        .min(1)
-        .max(50),
+      items: z.array(derivedProduct).min(1).max(50),
     }),
   },
   preview_add_devices: {

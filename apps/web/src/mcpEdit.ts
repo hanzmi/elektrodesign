@@ -1,4 +1,5 @@
 import { portCaption } from './mcpNetwork';
+import { productItem, scopedOptions } from './mcpProducts';
 import { stripSettings } from './stripTypes';
 import { catalogItemSchema, extraProduct } from '@ed/catalog';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import * as C from '@ed/core';
 import * as G from '@ed/geometry';
 import * as E from '@ed/electrical';
 import * as S from '@ed/io';
+import { findingKey } from './mcpCompare';
 import type { Proposal } from './mcpData';
 import { detail } from './mcpData';
 import type { Id, Project, Command } from '@ed/core';
@@ -44,7 +46,7 @@ const tables = {
 } as const;
 const opSchema = z.strictObject({
   action: z.enum(['create', 'update', 'move', 'copy', 'delete']),
-  entity: z.enum([...Object.keys(tables), 'reserves', 'command']),
+  entity: z.enum([...Object.keys(tables), 'reserves', 'command', 'product']),
   id: z.string().optional(),
   tempId: z
     .string()
@@ -204,6 +206,10 @@ function commands(
       validateConnection(p, opts, deviceId, payload(to));
     }
     return [command];
+  }
+  if (entity === 'product') {
+    if (!create || o.id !== undefined) throw Error('Výrobek lze jen založit, bez id.');
+    return [G.saveCatalogItems(payload({ items: [productItem(p, opts.itemOf, data)] }))];
   }
   const table = tables[entity as keyof typeof tables];
   const old = table && p[table][id];
@@ -826,33 +832,18 @@ function checkLocks(a: Project, b: Project) {
 
 export function impact(before: Project, after: Project, opts: E.RoutingOptions, undoing = false) {
   const diff = changes(before, after, undoing);
-  const inspect = (p: Project) => {
+  const inspect = (p: Project, opts: E.RoutingOptions) => {
     const report = detail(p, 'validate_project', {}, opts, true) as {
       findings: Record<string, unknown>[];
     };
     const cables = E.cableTable(p, opts).rows;
     return {
-      findings: new Map(
-        report.findings.map((f) => [
-          JSON.stringify([
-            f['code'],
-            f['severity'],
-            f['entity'],
-            f['deviceId'],
-            f['panelDeviceId'],
-            f['kind'],
-            f['port'],
-            f['ruleId'],
-            f['params'],
-          ]),
-          f,
-        ]),
-      ),
+      findings: new Map(report.findings.map((f) => [findingKey(f), f])),
       cables: new Map(cables.map((c) => [[c.deviceId, c.kind, c.port].join('/'), c])),
     };
   };
-  const a = inspect(before),
-    b = inspect(after);
+  const a = inspect(before, opts),
+    b = inspect(after, scopedOptions(opts, before, after));
   const introduced = [...b.findings].filter(([k]) => !a.findings.has(k)).map(([, v]) => v);
   const resolved = [...a.findings].filter(([k]) => !b.findings.has(k)).map(([, v]) => v);
   const lengths = [...new Set([...a.cables.keys(), ...b.cables.keys()])].flatMap((key) => {
@@ -928,7 +919,13 @@ export function editProposal(
       });
       const before = state;
       const reserved: Id[] = [];
-      const steps = commands(state, op, opts, reserved, privateAccess);
+      const steps = commands(
+        state,
+        op,
+        scopedOptions(opts, project, state),
+        reserved,
+        privateAccess,
+      );
       const stepCtx = reserved.length ? replay(reserved) : ctx;
       generated.push(...reserved);
       if (!steps.length) throw Error('Chybí změna.');
@@ -939,14 +936,27 @@ export function editProposal(
         batch.push(cmd);
       }
       const table = tables[op.entity as keyof typeof tables];
-      if (table && (op.action === 'create' || op.action === 'copy')) {
+      const alias = (created: string[]) => {
+        if (!op.tempId) return;
+        if (aliases.has(op.tempId) || created.length !== 1)
+          throw Error('Dočasné ID musí označovat právě jednu novou položku.');
+        aliases.set(op.tempId, created[0] as Id);
+      };
+      if (op.entity === 'product')
+        // instance se na výrobek odkazuje kódem, ne ID entity
+        alias(state.catalogItems.slice(before.catalogItems.length).map((v) => v.code));
+      else if (op.entity === 'command')
+        alias(
+          collections.flatMap((k) =>
+            before[k] === state[k]
+              ? []
+              : Object.keys(state[k]).filter((id) => !Object.hasOwn(before[k], id)),
+          ),
+        );
+      else if (table && (op.action === 'create' || op.action === 'copy')) {
         const created = Object.keys(state[table]).filter((k) => !Object.hasOwn(before[table], k));
         if (!created.length) throw Error('Nevznikla nová položka. Pro existující použij update.');
-        if (op.tempId) {
-          if (aliases.has(op.tempId) || created.length !== 1)
-            throw Error('Dočasné ID musí označovat právě jednu novou položku.');
-          aliases.set(op.tempId, created[0] as Id);
-        }
+        alias(created);
       } else if (op.tempId) throw Error('tempId lze zadat jen při vytvoření nebo kopii.');
       if (steps.length === 1 && steps[0]?.type === 'portLink.set') {
         const link = Object.values(state.portLinks).find((l) => before.portLinks[l.id] !== l);
@@ -1013,11 +1023,27 @@ export function replay(ids: readonly Id[], automation = false): C.CommandContext
   };
 }
 
+/** Stav projektu po provedení návrhu. Připravený návrh dá stejná ID jako po schválení. */
+export function outcome(
+  next: Proposal,
+  ctx: C.CommandContext = next.generated
+    ? replay(next.generated, next.automation)
+    : { actor: next.automation ? 'automation' : 'user', ids: C.createUlidGenerator() },
+): Project {
+  let state = next.project;
+  for (const cmd of next.commands) {
+    const after = C.execute(state, cmd, ctx).state;
+    checkLocks(state, after);
+    state = after;
+  }
+  return state;
+}
+
 export function prepareProposal(next: Proposal, opts: E.RoutingOptions): Proposal {
   if (next.impact || next.perform) return next;
   const generated: Id[] = [],
     ids = C.createUlidGenerator();
-  const ctx: C.CommandContext = {
+  const state = outcome(next, {
     actor: next.automation ? 'automation' : 'user',
     ids: {
       next() {
@@ -1026,13 +1052,7 @@ export function prepareProposal(next: Proposal, opts: E.RoutingOptions): Proposa
         return id;
       },
     },
-  };
-  let state = next.project;
-  for (const cmd of next.commands) {
-    const after = C.execute(state, cmd, ctx).state;
-    checkLocks(state, after);
-    state = after;
-  }
+  });
   if (next.automation) S.parseProject(state);
   return { ...next, generated, impact: impact(next.project, state, opts) };
 }

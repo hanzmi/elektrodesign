@@ -5,6 +5,9 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { z } from 'zod';
 import { useCatalog } from './catalog';
 import { useRoutingOptions } from './editor/routing';
+import { type BomTrade, TRADES } from '@ed/electrical';
+import { ComparisonTable, McpHistory, TradePicker } from './McpParts';
+import { useTranslation } from 'react-i18next';
 import type { Proposal } from './mcpData';
 import { useProjectStore } from './store';
 
@@ -12,6 +15,7 @@ const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
 
 export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) {
+  const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const opts = useRoutingOptions();
   const routing = useRef(opts);
@@ -33,18 +37,26 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     secret: string;
     gui: boolean;
     saved: boolean;
+    /** Chybí = všechny profese i společné nastavení. */
+    trades?: BomTrade[] | undefined;
   } | null>(null);
+  const [trades, setTrades] = useState<ReadonlySet<BomTrade>>(new Set(TRADES));
   const active = session?.key === storageKey;
   useEffect(() => {
     setGuiEnabled(false);
     setPermanent(false);
+    setTrades(new Set(TRADES));
     setMessage('');
     setSession(null);
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
         const saved = z
-          .strictObject({ secret: z.string().regex(/^[0-9a-f]{64}$/), gui: z.boolean() })
+          .strictObject({
+            secret: z.string().regex(/^[0-9a-f]{64}$/),
+            gui: z.boolean(),
+            trades: z.array(z.enum(TRADES)).min(1).optional(),
+          })
           .parse(JSON.parse(raw));
         setSession({ ...saved, key: storageKey, saved: true });
       }
@@ -70,6 +82,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     const mcp = createMcpSession({
       routing: () => routing.current,
       catalog: () => catalogRef.current,
+      trades: session.trades ?? null,
       gui: session.gui ? { ...guiSession(), screenshot: screenImage } : null,
       onPending: setPending,
       onMessage: setMessage,
@@ -107,7 +120,11 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       if (session.saved) {
         try {
           const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-          if (saved?.secret !== secret || saved.gui !== session.gui) {
+          if (
+            saved?.secret !== secret ||
+            saved.gui !== session.gui ||
+            JSON.stringify(saved.trades) !== JSON.stringify(session.trades)
+          ) {
             setSession(null);
             return;
           }
@@ -213,21 +230,43 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           včetně výkresů, deníku a faktur. Každou akci potvrdím ručně.
         </label>
       )}
+      {active ? (
+        <p>
+          {t('mcp.trades.active', {
+            list:
+              session.trades?.map((v) => t(`budget.trade.${v}`)).join(', ') ?? t('mcp.trades.all'),
+          })}
+        </p>
+      ) : (
+        <TradePicker value={trades} onChange={setTrades} />
+      )}
       {!active ? (
         <button
           className="primary"
+          disabled={!trades.size}
           onClick={() => {
             setMessage('');
             const secret = hex(crypto.getRandomValues(new Uint8Array(32)));
+            const limit =
+              trades.size < TRADES.length ? TRADES.filter((v) => trades.has(v)) : undefined;
             if (permanent) {
               try {
-                localStorage.setItem(storageKey, JSON.stringify({ secret, gui: guiEnabled }));
+                localStorage.setItem(
+                  storageKey,
+                  JSON.stringify({ secret, gui: guiEnabled, trades: limit }),
+                );
               } catch {
                 setMessage('Klíč nelze uložit. Povol úložiště nebo vypni trvalý odkaz.');
                 return;
               }
             }
-            setSession({ key: storageKey, secret, gui: guiEnabled, saved: permanent });
+            setSession({
+              key: storageKey,
+              secret,
+              gui: guiEnabled,
+              saved: permanent,
+              trades: limit,
+            });
           }}
         >
           Vytvořit soukromý odkaz
@@ -335,6 +374,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               setSession(null);
               setPermanent(false);
               setGuiEnabled(false);
+              setTrades(new Set(TRADES));
               setMessage('Sdílení ukončeno.');
             }}
           >
@@ -346,6 +386,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
       {pending && (
         <>
           <h3>{pending.undoOf ? 'Vrácení návrhu' : 'Návrh změn'}</h3>
+          {pending.comparison && <ComparisonTable {...pending.comparison} />}
           {pending.impact !== undefined && (
             <details>
               <summary>Rozdíl, mazání, nálezy a délky kabelů</summary>
@@ -392,6 +433,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           <button onClick={() => live.current?.reject(pending)}>Odmítnout</button>
         </>
       )}
+      <McpHistory projectId={project.id} version={(pending?.proposalId ?? '') + message} />
     </section>
   );
 }

@@ -25,7 +25,7 @@ export function floorDrawingOf(
   p: Project,
   floorId: Id,
   opts: FloorDrawingOptions,
-  byCode: ReadonlyMap<string, CatalogItem>,
+  byCode: Pick<ReadonlyMap<string, CatalogItem>, 'get'>,
   circuitLabels: ReadonlyMap<Id, string>,
   t: TFunction,
   now = new Date(),
@@ -49,6 +49,21 @@ export function fittingOptions(
 ): FloorDrawingOptions {
   if (floorDrawingFits(p, floorId, preferred)) return preferred;
   return FLOOR_OPTIONS.find((o) => floorDrawingFits(p, floorId, o)) ?? preferred;
+}
+
+/** List za každé podlaží v pořadí projektu, v prvním měřítku, do kterého se vejde. */
+export function allFloorDrawings(
+  p: Project,
+  preferred: FloorDrawingOptions,
+  ...rest: [
+    byCode: Pick<ReadonlyMap<string, CatalogItem>, 'get'>,
+    circuitLabels: ReadonlyMap<Id, string>,
+    t: TFunction,
+  ]
+): FloorDrawing[] {
+  return p.floorOrder
+    .filter((id) => p.floors[id])
+    .map((id) => floorDrawingOf(p, id, fittingOptions(p, id, preferred), ...rest));
 }
 
 export function exportFloorSvg(d: FloorDrawing, fileBase: string, title: string): void {

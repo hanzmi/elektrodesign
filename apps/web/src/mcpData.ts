@@ -1,4 +1,6 @@
 import { findingText, cableIssues, remedy } from './findingText';
+import type { BomTrade } from '@ed/electrical';
+import type { Comparison } from './mcpCompare';
 import { withRooms } from './mcpRouting';
 import { z } from 'zod';
 import {
@@ -43,6 +45,9 @@ export type Proposal = {
   generated?: Id[];
   undoOf?: string;
   impact?: unknown;
+  /** Nálezy, délky a náklady před návrhem a po něm. */
+  comparison?: Comparison;
+  trades?: BomTrade[];
   proposalId: string;
   project: Project;
   commands: Command[];

@@ -582,3 +582,122 @@ test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', asyn
   await page.getByRole('button', { name: 'Odmítnout', exact: true }).click();
   expect((await ask('proposal_status')).status).toBe('rejected');
 });
+
+test('Online MCP – omezené profese, porovnání alternativ, historie a dokumenty', async ({
+  page,
+}) => {
+  test.skip(!process.env.LIVE_MCP, 'Vyžaduje živý Worker');
+  await newProject(page);
+  await page.getByTestId('export-mcp').click();
+  const dialog = page.getByRole('dialog', { name: 'ElektroDesign MCP' });
+  const connect = async () => {
+    const client = new Client({ name: 'composite', version: '1' });
+    const input = page.getByLabel('Adresa serveru MCP');
+    await expect(input).toBeVisible();
+    await client.connect(new StreamableHTTPClientTransport(new URL(await input.inputValue())));
+    const raw = async (name: string, args: Record<string, unknown> = {}) => {
+      const result = await client.callTool({ name, arguments: args });
+      const content = result.content as {
+        text: string;
+        resource?: { mimeType: string; blob?: string; text?: string };
+      }[];
+      if (result.isError) throw Error(content[0]!.text);
+      return { data: JSON.parse(content[0]!.text), resource: content[1]?.resource };
+    };
+    return { client, raw, call: async (...a: Parameters<typeof raw>) => (await raw(...a)).data };
+  };
+  const create = (entity: string, tempId: string, data: object) => ({
+    action: 'create',
+    entity,
+    tempId,
+    data,
+  });
+  const free = (x: number) => ({ kind: 'free', x, y: 500, rotationDeg: 0 });
+
+  // bez omezení: rozvaděč z výrobku založeného ve stejné dávce
+  await dialog.getByText('Vytvořit soukromý odkaz').click();
+  await expect(dialog.getByText('Návrhy smí měnit: všechny profese')).toBeVisible();
+  const all = await connect();
+  const floorId = (await all.call('project_summary')).floors[0].id;
+  const operations = [
+    create('product', '$model', {
+      catalog: 'din',
+      code: 'E2E-B16',
+      kind: 'breaker',
+      name: 'Jistič E2E',
+      priceCzk: 250,
+      parameters: { ratedCurrentA: 16, characteristic: 'B', poles: 1, modules: 1 },
+    }),
+    create('device', '$box', { floorId, catalogCode: 'GEN-RZV', placement: free(3000) }),
+    create('panel', '$rp', { deviceId: '$box', label: 'RP' }),
+    {
+      action: 'update',
+      entity: 'command',
+      tempId: '$fa',
+      data: {
+        type: 'panelDevice.add',
+        payload: { panelId: '$rp', kind: 'breaker', modelCode: '$model', label: 'FA1' },
+      },
+    },
+  ];
+  const compared = await all.call('compare_alternatives', {
+    alternatives: [
+      { name: 'Rozvaděč', args: { operations } },
+      { name: 'Jen skříň', args: { operations: operations.slice(1, 3) } },
+    ],
+  });
+  expect(compared.alternatives[0].change.materialCzk).toBe(250);
+  expect(compared.alternatives[1].change.materialCzk).toBe(0);
+  const next = await all.call('preview_edit', { operations });
+  await expect(dialog.getByTestId('mcp-comparison')).toContainText('Materiál');
+  await expect(dialog.getByTestId('mcp-comparison')).toContainText('250');
+  await dialog.getByRole('button', { name: 'Použít změny', exact: true }).click();
+  expect((await all.call('proposal_status', { proposalId: next.proposalId })).status).toBe(
+    'applied',
+  );
+
+  // soubory vznikají v prohlížeči stejně jako tlačítky exportu
+  const panelId = next.impact.ids['$rp'];
+  for (const [args, head] of [
+    [{ document: 'complete' }, '%PDF'],
+    [{ document: 'panelModel', panelId }, 'glTF'],
+  ] as const) {
+    const { data, resource } = await all.raw('export_document', args);
+    const bytes = Buffer.from(resource!.blob!, 'base64');
+    expect(bytes.subarray(0, 4).toString('latin1')).toBe(head);
+    expect(data.parts).toBe(1);
+    expect(bytes).toHaveLength(data.bytes);
+  }
+  await all.client.close();
+  await dialog.getByText('Ukončit sdílení').click();
+
+  // jen osvětlení, trvalý odkaz si omezení pamatuje i po obnovení stránky
+  for (const name of ['Stavba', 'Elektro', 'KNX', 'Slaboproud'])
+    await dialog.getByRole('checkbox', { name, exact: true }).uncheck();
+  await dialog.getByLabel(/Trvalý odkaz do ručního zrušení/).check();
+  await dialog.getByText('Vytvořit soukromý odkaz').click();
+  await expect(page.getByLabel('Adresa serveru MCP')).toBeVisible();
+  await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved');
+  await page.reload();
+  await page.getByText('MCP · Sdílení zapnuto').click();
+  await expect(dialog.getByText('Návrhy smí měnit: Osvětlení')).toBeVisible();
+  const lights = await connect();
+  expect((await lights.call('project_summary')).allowedTrades).toEqual(['lighting']);
+  const place = (catalogCode: string) => ({
+    operations: [create('device', '$d', { floorId, catalogCode, placement: free(1000) })],
+  });
+  await expect(lights.call('preview_edit', place('GEN-ZAS-1'))).rejects.toThrow(
+    'smí měnit jen profese Osvětlení',
+  );
+  await lights.call('preview_edit', place('GEN-SV-STROP'));
+  await dialog.getByRole('button', { name: 'Odmítnout', exact: true }).click();
+
+  const history = dialog.getByTestId('mcp-history');
+  await history.getByText('Historie návrhů', { exact: true }).click();
+  await expect(history.locator('li[data-status]')).toHaveCount(2);
+  await expect(history.locator('li[data-status="rejected"]')).toContainText('Osvětlení');
+  await expect(history.locator('li[data-status="applied"]')).toContainText('Elektro');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await lights.client.close();
+  await dialog.getByText('Zrušit trvalý odkaz').click();
+});

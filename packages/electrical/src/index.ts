@@ -3,6 +3,7 @@ export * from './placement';
 export * from './bom';
 export * from './bom-groups';
 export * from './project-bom';
+export * from './trades';
 export * from './connection-commands';
 export * from './connections';
 export * from './led';

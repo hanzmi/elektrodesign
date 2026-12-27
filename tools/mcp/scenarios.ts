@@ -29,7 +29,7 @@ export interface Scenario {
 }
 
 const LOCAL_FILE = 'Soubor z počítače vybírá uživatel, klient k němu nemá přístup.';
-const DOCUMENT = 'Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.';
+const DOCUMENT: Way = { mcp: ['export_document'], note: 'Stejné listy jako z aplikace.' };
 const POINTER = 'Pomůcka pro kreslení ukazatelem. Klient zadá výsledné hodnoty v mm.';
 
 export const scenarios: Scenario[] = [
@@ -120,11 +120,11 @@ export const scenarios: Scenario[] = [
       'editor/PortalHeight.tsx',
       'export/wall-pdf.ts',
     ],
-    tools: ['list_geometry', 'render_plan'],
+    tools: ['list_geometry', 'render_plan', 'export_document'],
     commands: ['wall.', 'wallNode.', 'opening.'],
     automation: { planWallMove: { except: POINTER } },
     outputs: {
-      'export/wall-pdf.ts': [{ what: 'pohledy na stěny PDF', way: { gap: DOCUMENT } }],
+      'export/wall-pdf.ts': [{ what: 'pohledy na stěny PDF', way: DOCUMENT }],
     },
   },
   {
@@ -268,7 +268,7 @@ export const scenarios: Scenario[] = [
       'export/panel-drawing.ts',
       'export/panel-glb.ts',
     ],
-    tools: ['list_circuits', 'preview_add_din', 'preview_wiring'],
+    tools: ['list_circuits', 'export_document', 'preview_add_din', 'preview_wiring'],
     commands: [
       'panel.acceptReview',
       'panel.create',
@@ -286,14 +286,14 @@ export const scenarios: Scenario[] = [
     outputs: {
       'export/panel-docs.ts': [
         { what: 'tabulka obvodů XLSX', way: { mcp: ['list_circuits'] } },
-        { what: 'dokumentace rozvaděče SVG', way: { gap: DOCUMENT } },
-        { what: 'dokumentace rozvaděče PDF', way: { gap: DOCUMENT } },
+        { what: 'dokumentace rozvaděče SVG', way: DOCUMENT },
+        { what: 'dokumentace rozvaděče PDF', way: DOCUMENT },
       ],
       'export/panel-drawing.ts': [
-        { what: 'schéma SVG', way: { gap: DOCUMENT } },
-        { what: 'schéma PDF', way: { gap: DOCUMENT } },
+        { what: 'schéma SVG', way: DOCUMENT },
+        { what: 'schéma PDF', way: DOCUMENT },
       ],
-      'export/panel-glb.ts': [{ what: 'model rozvaděče GLB', way: { gap: DOCUMENT } }],
+      'export/panel-glb.ts': [{ what: 'model rozvaděče GLB', way: DOCUMENT }],
     },
   },
   {
@@ -409,13 +409,13 @@ export const scenarios: Scenario[] = [
   {
     name: 'Výkres podlaží',
     files: ['export/FloorDrawingDialog.tsx', 'export/floor-drawing.ts'],
-    tools: ['render_plan'],
+    tools: ['render_plan', 'export_document'],
     ribbon: ['floorDrawing.openAll', 'setup.drawing'],
     outputs: {
       'export/floor-drawing.ts': [
-        { what: 'výkres SVG', way: { gap: DOCUMENT } },
-        { what: 'výkres PDF', way: { gap: DOCUMENT } },
-        { what: 'výkres DXF', way: { gap: DOCUMENT } },
+        { what: 'výkres SVG', way: DOCUMENT },
+        { what: 'výkres PDF', way: DOCUMENT },
+        { what: 'výkres DXF', way: DOCUMENT },
       ],
     },
   },
@@ -449,10 +449,12 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Odkazy MCP a schvalování',
-    files: ['LiveMcp.tsx'],
+    files: ['LiveMcp.tsx', 'McpParts.tsx'],
     ribbon: ['MCP'],
     tools: [
       'preview_edit',
+      'compare_alternatives',
+      'list_proposals',
       'proposal_status',
       'withdraw_proposal',
       'undo_proposal',

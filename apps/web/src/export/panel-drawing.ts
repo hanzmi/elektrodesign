@@ -64,10 +64,16 @@ export async function exportSchemaPdf(
 }
 
 /** Výkresy všech rozvaděčů projektu (Domů → Export), seřazené podle označení. */
-export function allPanelDrawings(p: Project, opts: RoutingOptions, t: TFunction): PanelDrawing[] {
+export function allPanelDrawings(
+  p: Project,
+  opts: RoutingOptions,
+  t: TFunction,
+  only?: Id,
+): PanelDrawing[] {
   const cables = cableTable(p, opts);
   const now = new Date();
   return Object.values(p.panels)
+    .filter((panel) => !only || panel.id === only)
     .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }))
     .map((panel) =>
       drawingOf(

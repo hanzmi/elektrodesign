@@ -1,15 +1,20 @@
 import { compareProjects } from '@ed/io';
 import { backupActions, listBackups, readBackup } from './backups';
 import { nextPanelDeviceLabel } from '@ed/electrical';
-import { builtins, productRows } from './productRows';
+import { productRows } from './productRows';
+import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as net from './mcpNetwork';
 import * as auto from './mcpAutomation';
-import { catalogItemSchema } from '@ed/catalog';
 import { products } from './editor/masonryProducts';
 import { cableOptions } from './networkCables';
 import { CATALOG_CATEGORIES, DEFAULT_CATALOG_CZ, extraProducts } from '@ed/catalog';
 import { rackModels } from '@ed/lowvoltage';
-import type { Proposal } from './mcpData';
+import { type Proposal, proposal, wiringProposal } from './mcpData';
+import { comparator } from './mcpCompare';
+import { exportDocument } from './mcpDocuments';
+import { editProposal, outcome } from './mcpEdit';
+import { listProposals } from './mcpHistory';
+import { routingProposal } from './mcpRouting';
 import type { RoutingOptions } from '@ed/electrical';
 function options(opts?: RoutingOptions) {
   if (!opts) throw Error('Chybí nastavení tras.');
@@ -27,7 +32,7 @@ import type { z } from 'zod';
 import { editorCommands, type Project, type Id, createUlidGenerator } from '@ed/core';
 import { resolveFloorRooms } from '@ed/geometry';
 import type { ItemOf } from '@ed/electrical';
-import { features, type Feature } from './mcpFeatures';
+import { type Comparable, type Feature, features } from './mcpFeatures';
 import { roomLighting, lightingResult } from './roomLighting';
 
 type Handlers = {
@@ -71,7 +76,53 @@ const backupProposal = (
   lines: string[],
   perform: () => Promise<void>,
 ): Proposal => ({ project, commands: [], lines, perform, proposalId: crypto.randomUUID() });
+const page = <T>(rows: T[], { offset, limit }: { offset: number; limit: number }) => ({
+  total: rows.length,
+  offset,
+  items: rows.slice(offset, offset + limit),
+});
+/** Návrh ze zvoleného nástroje bez odeslání ke schválení. Soukromé příkazy odmítne. */
+function draftProposal(name: Comparable, p: Project, args: unknown, opts: RoutingOptions) {
+  switch (name) {
+    case 'preview_edit':
+      return editProposal(p, args, opts);
+    case 'preview_changes':
+      return proposal(p, args);
+    case 'preview_wiring':
+      return wiringProposal(p, args, opts);
+    case 'preview_routing':
+      return routingProposal(p, args, opts);
+    default: {
+      const next = runFeature(name, p, opts.itemOf, args, opts);
+      return 'operations' in next ? editProposal(p, next, opts) : next;
+    }
+  }
+}
 const handlers: Handlers = {
+  compare_alternatives(p, _item, { alternatives }, opts, library) {
+    if (new Set(alternatives.map((a) => a.name)).size !== alternatives.length)
+      throw Error('Alternativy musí mít různé názvy.');
+    const routing = options(opts);
+    const compared = comparator(p, routing, library ?? DEFAULT_CATALOG_CZ.items);
+    return {
+      base: compared.base,
+      alternatives: alternatives.map(({ name, tool, args }) => {
+        try {
+          const next = draftProposal(tool, p, args, routing);
+          return { name, tool, ok: true, ...compared.result(outcome(next)) };
+        } catch (e) {
+          // jedna neproveditelná alternativa nezahodí ostatní
+          return { name, tool, ok: false, error: e instanceof Error ? e.message : String(e) };
+        }
+      }),
+    };
+  },
+  list_proposals: async (p, _item, args) =>
+    page(
+      (await listProposals(p.id)).map(({ projectId: _, ...row }) => row),
+      args,
+    ),
+  export_document: (p, _item, args, opts) => exportDocument(p, args, options(opts)),
   async list_backups(p, _item, { offset, limit }) {
     const rows = await listBackups(p.id);
     return {
@@ -163,27 +214,7 @@ const handlers: Handlers = {
     ],
   }),
   preview_products(p, itemOf, { items }) {
-    const seen = new Set([...p.catalogItems, ...builtins].map((v) => v.code));
-    const names = new Set<string>([
-      ...products.map((p) => 'block:' + p.name),
-      ...[...cableOptions(p, 'data'), ...cableOptions(p, 'coax')].map((n) => 'cable:' + n),
-      ...DEFAULT_CATALOG_CZ.series.map((v) => 'series:' + v.manufacturer + ' / ' + v.name),
-    ]);
-    for (const v of extraProducts(p)) {
-      if (v.catalog === 'series') names.add('series:' + v.manufacturer + ' / ' + v.name);
-      if (v.catalog === 'block') names.add('block:' + v.name);
-    }
-    for (const v of items) {
-      if (seen.has(v.code) || itemOf(v.code) || Object.hasOwn(Object.prototype, v.code))
-        throw Error('Obsazený nebo rezervovaný kód ' + v.code);
-      seen.add(v.code);
-      if ('catalog' in v && v.catalog !== 'rack' && v.catalog !== 'din') {
-        const key =
-          v.catalog + ':' + (v.catalog === 'series' ? v.manufacturer + ' / ' + v.name : v.name);
-        if (names.has(key)) throw Error('Duplicitní název ' + key);
-        names.add(key);
-      }
-    }
+    checkNewProducts(p, itemOf, items);
     return {
       operations: [
         {
@@ -211,40 +242,15 @@ const handlers: Handlers = {
       data,
     })),
   }),
-  preview_catalog_items(p, itemOf, args) {
-    const seen = new Set([...p.catalogItems, ...builtins].map((i) => i.code));
-    const items = args.items.map(
-      ({ baseCode, code, name, manufacturer, series, orderCode, priceCzk, datasheetUrl, poeW }) => {
-        if (seen.has(code) || itemOf(code) || Object.hasOwn(Object.prototype, code))
-          throw Error('Obsazený nebo rezervovaný kód ' + code);
-        seen.add(code);
-        const base = itemOf(baseCode);
-        if (!base) throw Error('Neznámý vzor ' + baseCode);
-        if (poeW !== undefined && !base.lowVoltage)
-          throw Error('Vzor ' + baseCode + ' nemá parametry slaboproudu.');
-        return catalogItemSchema.parse({
-          ...base,
-          code,
-          name,
-          manufacturer: manufacturer ?? null,
-          series: series ?? null,
-          orderCode: orderCode ?? null,
-          priceCzk: priceCzk ?? null,
-          datasheetUrl: datasheetUrl ?? null,
-          ...(poeW !== undefined ? { lowVoltage: { ...base.lowVoltage, poeW } } : {}),
-        });
+  preview_catalog_items: (p, itemOf, { items }) => ({
+    operations: [
+      {
+        action: 'update',
+        entity: 'command',
+        data: { type: 'catalog.saveItems', payload: { items: deriveProducts(p, itemOf, items) } },
       },
-    );
-    return {
-      operations: [
-        {
-          action: 'update',
-          entity: 'command',
-          data: { type: 'catalog.saveItems', payload: { items } },
-        },
-      ],
-    };
-  },
+    ],
+  }),
 
   preview_switch_port(_p, _item, { switchDeviceId, port, ...fields }) {
     if (!Object.keys(fields).length) throw Error('Chybí nastavení portu.');

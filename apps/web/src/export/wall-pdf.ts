@@ -22,7 +22,7 @@ type Context = {
   project: Project;
   t: TFunction;
   list: Parameters<typeof elevationWiring>[4];
-  byCode: ReturnType<typeof useCatalog>['byCode'];
+  byCode: Pick<ReturnType<typeof useCatalog>['byCode'], 'get'>;
 };
 type Input = Context & {
   wall: Wall;
@@ -35,18 +35,31 @@ type Input = Context & {
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const mm = (v: number) => String(Math.round(v));
 
-export async function exportWallPdf(input: Input) {
+export interface WallSheets {
+  sheets: VectorSheet[];
+  title: string;
+}
+export function wallSheets(input: Input): WallSheets {
   const sheets: VectorSheet[] = [];
-  const title = appendWall(sheets, input);
-  await download(sheets, title);
+  return { title: appendWall(sheets, input), sheets };
+}
+export async function exportWallPdf(input: Input) {
+  await download(wallSheets(input));
 }
 
 export async function exportRoomPdf(ctx: Context, room: Room) {
+  const result = roomSheets(ctx, room);
+  if (result) await download(result);
+  return !!result;
+}
+
+/** Pohledy na všechny stěny místnosti; null = místnost nemá obrys nebo stěny. */
+export function roomSheets(ctx: Context, room: Room): WallSheets | null {
   const { project: p } = ctx;
   const seed =
     room.boundary.kind === 'auto' ? room.boundary.seed : interiorPoint(room.boundary.polygon);
   const area = seed && roomAt(resolveFloorRooms(p, room.floorId).detected, seed);
-  if (!area) return false;
+  if (!area) return null;
   const roomName = [room.number, room.name].filter(Boolean).join(' ');
   const sheets: VectorSheet[] = [];
   const edges = area.axisPolygon;
@@ -67,9 +80,7 @@ export async function exportRoomPdf(ctx: Context, room: Room) {
       end: u < v ? v : 1 - v,
     });
   }
-  if (!sheets.length) return false;
-  await download(sheets, roomName + ' · ' + p.name);
-  return true;
+  return sheets.length ? { sheets, title: roomName + ' · ' + p.name } : null;
 }
 
 function appendWall(
@@ -381,7 +392,7 @@ function appendWall(
   }
   return name;
 }
-async function download(sheets: VectorSheet[], name: string) {
+async function download({ sheets, title: name }: WallSheets) {
   const [{ sheetsToPdf }, fonts] = await Promise.all([import('@ed/io/vector'), loadFonts()]);
   downloadBytes(
     await sheetsToPdf(sheets, fonts, { title: name, date: new Date() }),

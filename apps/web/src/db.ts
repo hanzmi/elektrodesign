@@ -2,7 +2,9 @@ import type { ImportProfile, Project } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import type { BackupInfo } from '@ed/io';
 import Dexie, { type Table } from 'dexie';
+import type { BomTrade } from '@ed/electrical';
 import type { ProjectCard } from './autosave';
+import type { Comparison } from './mcpCompare';
 
 /** Automatické ukládání do IndexedDB (SPEC: obnovení po pádu prohlížeče). Nic neodchází mimo prohlížeč. */
 export interface AutosaveRow {
@@ -25,7 +27,26 @@ export interface BackupMeta extends BackupInfo {
   counts: { floors: number; walls: number; devices: number };
 }
 
+/** Návrh přijatý přes MCP a jak dopadl. */
+export interface ProposalRecord {
+  proposalId: string;
+  projectId: string;
+  /** Kdy návrh přišel a kdy se naposledy změnil jeho stav. */
+  at: string;
+  decidedAt?: string;
+  tool: string;
+  status: string;
+  undoOf?: string;
+  trades: BomTrade[];
+  lines: string[];
+  moreLines: number;
+  /** Deník, faktury nebo ovládání obrazovky: popis se neukládá. */
+  private: boolean;
+  comparison?: Comparison;
+}
+
 class EdDb extends Dexie {
+  proposals!: Table<ProposalRecord, string>;
   documents!: Table<DocumentData, string>;
   cards!: Table<ProjectCard, string>;
   revisions!: Table<string, string>;
@@ -45,6 +66,7 @@ class EdDb extends Dexie {
     this.version(3).stores({ autosave: 'key', importProfiles: 'id', catalogItems: 'code' });
     this.version(4).stores({ documents: '', cards: 'key,savedAt', revisions: '' });
     this.version(5).stores({ backups: 'key', backupData: '', backupAssets: '' });
+    this.version(6).stores({ proposals: 'proposalId,projectId' });
   }
 }
 
