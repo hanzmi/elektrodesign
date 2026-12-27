@@ -251,6 +251,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  // v26: volitelný odkaz na katalogový model DIN. Starší ruční přístroje zůstanou bez odkazu.
+  25: (raw) => ({ ...raw, schemaVersion: 26 }),
   /**
    * v25: žaluziový aktor má jistič u každého kanálu (`channelSupplies` jako pole podle kanálů);
    * skupiny od kanálu se rozepíšou na kanály. Elektronika se napájí vždy z jističe aktoru.

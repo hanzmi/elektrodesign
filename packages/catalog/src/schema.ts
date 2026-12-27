@@ -1,3 +1,4 @@
+import { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES } from '../../core/src/product-kinds';
 import { z } from 'zod';
 
 /**
@@ -44,6 +45,12 @@ export const PORT_TYPES = ['power', 'knx', 'signal', 'data', 'coax', 'alarm', 'e
 /** Úloha prvku v LED osvětlení: vývod 230 V, pásek, zdroj, ovladač (mezi zdrojem a páskem). */
 export const LED_ROLES = ['outlet', 'strip', 'supply', 'controller'] as const;
 
+const sourceUrl = z
+  .string()
+  .regex(/^https:\/\/[^\s]+$/i)
+  .max(2048)
+  .nullable()
+  .optional();
 const nullableNumber = z.number().nullable();
 
 /** Přípojné místo prvku (obecný pojem jádra: prvek s přípojnými místy). */
@@ -62,6 +69,8 @@ export type Port = z.infer<typeof portSchema>;
  */
 export const catalogItemSchema = z.object({
   code: z.string().min(1),
+  sourceUrl,
+  unit: z.enum(['ks', 'm']).optional(),
   category: z.enum(CATALOG_CATEGORIES),
   /** Výrobce; výchozí katalog má jen obecné typy prvků bez výrobce (null). */
   manufacturer: z.string().min(1).nullable().default(null),
@@ -189,18 +198,51 @@ const link = z
   .regex(/^https:\/\/[^\s]+$/i)
   .max(2048);
 export const rackKind = z.enum(['patchPanel', 'switch', 'router', 'shelf', 'pdu', 'tvSplitter']);
+const common = {
+  code: productCode,
+  manufacturer: title.nullable().optional(),
+  orderCode: title.nullable().optional(),
+  priceCzk: z.number().nonnegative().nullable().optional(),
+  sourceUrl,
+  datasheetUrl: link.nullable().optional(),
+  unit: z.literal('ks').optional(),
+};
+const positiveValue = z.number().positive().nullable().optional();
 export const extraProduct = z
   .discriminatedUnion('catalog', [
-    seriesSchema.extend({ catalog: z.literal('series'), code: productCode }).strict(),
+    seriesSchema.extend({ ...common, manufacturer: title, catalog: z.literal('series') }).strict(),
     z.strictObject({
+      ...common,
+      catalog: z.literal('din'),
+      name: title,
+      kind: z.enum(PANEL_DEVICE_KINDS),
+      parameters: z.strictObject({
+        modules: z.number().positive().multipleOf(0.5).nullable().optional(),
+        poles: z.int().positive().nullable().optional(),
+        ratedCurrentA: positiveValue,
+        breakingKa: positiveValue,
+        characteristic: title.nullable().optional(),
+        residualMa: positiveValue,
+        rcdType: title.nullable().optional(),
+        channels: z.int().positive().nullable().optional(),
+        channelType: z.enum(ACTUATOR_CHANNEL_TYPES).nullable().optional(),
+        busCurrentMa: positiveValue,
+        dcPowerW: positiveValue,
+        dcVoltageV: positiveValue,
+        channelMaxA: positiveValue,
+        inputMaxA: positiveValue,
+      }),
+    }),
+    z.strictObject({
+      ...common,
       catalog: z.literal('cable'),
-      code: productCode,
+      unit: z.literal('m').optional(),
       type: z.enum(['data', 'coax']),
       name: title,
     }),
     z.strictObject({
+      ...common,
       catalog: z.literal('block'),
-      code: productCode,
       name: title,
       length: z.number().positive(),
       height: z.number().positive(),
@@ -208,8 +250,9 @@ export const extraProduct = z
       url: link.optional(),
     }),
     z.strictObject({
+      ...common,
       catalog: z.literal('rack'),
-      code: productCode,
+      name: title.optional(),
       manufacturer: title,
       kind: rackKind,
       heightU: z.int().positive().max(100),
@@ -257,5 +300,12 @@ export const newProduct = z.union([
       datasheetUrl: link.nullable().default(null),
       priceCzk: z.number().nonnegative().nullable().default(null),
     })
-    .strict(),
+    .strict()
+    .superRefine((item, ctx) => {
+      if (item.unit && item.unit !== (item.led?.role === 'strip' ? 'm' : 'ks'))
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Pásek se oceňuje za metr, ostatní prvky za kus.',
+        });
+    }),
 ]);

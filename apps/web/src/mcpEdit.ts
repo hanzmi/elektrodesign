@@ -441,7 +441,9 @@ function commands(
           ),
         ),
       ];
-    return [E.updatePanelDevice(payload({ id, ...pdFields.parse(data) }))];
+    return [
+      E.updatePanelDevice(payload({ id, ...pdFields.omit({ modelCode: true }).parse(data) })),
+    ];
   }
   if (entity === 'connection') {
     const schema = S.connectionSchema.pick({ deviceId: true, to: true });

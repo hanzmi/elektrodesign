@@ -1,9 +1,11 @@
+import { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES } from './product-kinds';
+export { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES };
 import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 import type { GaRole, KnxScheme } from './knx';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -303,37 +305,6 @@ export interface Panel extends EntityBase {
   enclosure: PanelEnclosure;
 }
 
-export const PANEL_DEVICE_KINDS = [
-  'rcd',
-  'breaker',
-  'rcbo',
-  'knxActuator',
-  // M5: další přístroje rozvaděče
-  'mainSwitch',
-  'spd',
-  'contactor',
-  'relay',
-  'meter',
-  'knxPsu',
-  'knxBinaryInput',
-  'knxIp',
-  'terminalN',
-  'terminalPe',
-  'terminalBlock',
-  // v24: další přístroje 230/400 V
-  'fuseSwitch',
-  'afdd',
-  'timer',
-  'voltageRelay',
-  'socketDin',
-  'transformer',
-  'dcSupply',
-  // v24: systémové přístroje KNX
-  'knxCoupler',
-  'knxUsb',
-  'knxLogic',
-  'knxGateway',
-] as const;
 export type PanelDeviceKind = (typeof PANEL_DEVICE_KINDS)[number];
 
 /** Přístroje rozvaděče, které jsou účastníky sběrnice KNX (mají fyzickou adresu). */
@@ -368,21 +339,6 @@ export const NO_OUTPUT_KINDS: readonly PanelDeviceKind[] = [
  * spínací / žaluziový, žaluziový 230 V a 24 V DC, stmívací fázový a 1–10 V, LED s konstantním
  * napětím (CV) a proudem (CC), DALI brána, topný pro termopohony, fan-coil a analogový výstup.
  */
-export const ACTUATOR_CHANNEL_TYPES = [
-  'switch',
-  'switchCurrent',
-  'universal',
-  'blind',
-  'blindDc',
-  'dimmer',
-  'dim110',
-  'ledCv',
-  'ledCc',
-  'dali',
-  'heating',
-  'fanCoil',
-  'analog',
-] as const;
 export type ActuatorChannelType = (typeof ACTUATOR_CHANNEL_TYPES)[number];
 
 /**
@@ -390,6 +346,7 @@ export type ActuatorChannelType = (typeof ACTUATOR_CHANNEL_TYPES)[number];
  * Jistič a RCBO mají jeden vývod (1), aktor kanály 1…channels (A, B, …), chránič žádný.
  */
 export interface PanelDevice extends EntityBase, Provenance {
+  modelCode?: string;
   panelId: Id;
   /** Označení (FA20, FI02, AK1). */
   label: string;

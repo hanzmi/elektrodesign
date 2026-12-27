@@ -181,7 +181,14 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               .parse(args);
             data = readSection(p, query, true);
           } else if (feature && features[feature].mode === 'read')
-            data = await runFeature(feature, p, routing.current.itemOf, args, routing.current);
+            data = await runFeature(
+              feature,
+              p,
+              routing.current.itemOf,
+              args,
+              routing.current,
+              catalogRef.current.items,
+            );
           else if (name === 'list_geometry') data = listGeometry(p, args);
           else if (name === 'list_catalog') data = listCatalog(catalogRef.current, args);
           else if (name === 'gui_state' && gui) data = gui.state(args);

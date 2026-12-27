@@ -303,6 +303,7 @@ export const panelSchema = z.strictObject({
 const positive = z.number().positive().nullable();
 
 export const panelDeviceSchema = z.strictObject({
+  modelCode: z.string().min(1).optional(),
   ...entity,
   ...provenance,
   panelId: id,

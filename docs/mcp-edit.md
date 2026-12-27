@@ -92,3 +92,17 @@ Dávka obsahuje 1 až 100 operací. Každá má action, entity a data. Pro updat
 Změny jsou omezené na kombinace podporované příkazy editoru. Kopie nepřenáší celý graf závislostí. Nejdříve ověřte impact.diff, deleted, introduced, resolved, lengths a ids. Neznámá délka je null. Změny na zamčených položkách včetně kaskád se odmítnou.
 
 Stav zjišťujte přes proposal_status s proposalId. Při změně projektu se čekající dávka zneplatní. undo_proposal s proposalId připraví ke schválení vrácení poslední provedené dávky v relaci, dokud mezitím nedošlo k jiné změně. Při HTTP 429 počkejte podle Retry-After.
+
+## Společný katalog výrobků
+
+V online MCP použijte `list_products` s volitelnými parametry `catalog`, `search`, `offset` a `limit`. Skupiny jsou `electrical`, `led`, `din`, `series`, `cable`, `rack` a `block`. Záznam obsahuje původní parametry. Cena je katalogová v Kč za ks nebo m. Neznámá cena je null. Ruční rozpočtové ceny zůstávají oddělené.
+
+Příklad vstupu `preview_products` pro fiktivní model
+
+```json
+{"items":[{"catalog":"din","code":"DIN-TEST","kind":"breaker","name":"Ukázkový jistič","manufacturer":"Test","orderCode":"REF-123","priceCzk":240,"unit":"ks","parameters":{"characteristic":"B","ratedCurrentA":16,"poles":1,"modules":1}}]}
+```
+
+Po schválení vyberte model ve vlastnostech rozvaděče nebo navrhněte jeho přidání přes `preview_add_din` s `panelId` a `modelCode`. Přístroj dostane kopii technických parametrů a odkaz na výchozí model. Ruční změny parametrů nemění katalog. Při změně druhu přístroje se odkaz odstraní.
+
+Nový formát .edc v26 zachovává starší přístroje bez odkazu na model. Společný přehled je v postranním katalogu pod „Všechny výrobky a ceny“. Umístění prvků zůstává v editorech jednotlivých profesí.
