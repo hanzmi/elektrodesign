@@ -1,0 +1,97 @@
+import { type Command, type Id, type Project, createUlidGenerator } from '@ed/core';
+import {
+  type ItemOf,
+  type RoutingOptions,
+  type StripSwapScope,
+  circuitLabels,
+  isExtraLowVoltage,
+  planStripSwap,
+  proposeRoutes,
+  proposeWiring,
+  stripSwapScopes,
+} from '@ed/electrical';
+import i18n from './i18n';
+import type { Proposal } from './mcpData';
+import { deviceCaption, warningText, wiringChangeText } from './proposalText';
+
+/** Automatické návrhy z panelů editoru. Výpočet je společný, tady vzniká jen návrh ke schválení. */
+const { t } = i18n;
+const draft = (
+  project: Project,
+  commands: Command[],
+  lines: string[],
+  automation: boolean,
+): Proposal => ({ project, commands, lines, automation, proposalId: crypto.randomUUID() });
+
+function texts(p: Project, itemOf: ItemOf) {
+  const category = (id: Id) => itemOf(p.devices[id]?.catalogCode ?? '')?.category ?? null;
+  return {
+    byCode: { get: (code: string) => itemOf(code) ?? undefined },
+    labels: circuitLabels(p, category),
+  };
+}
+
+export function circuits(
+  p: Project,
+  opts: RoutingOptions,
+  { deviceIds }: { deviceIds?: string[] | undefined },
+): Proposal {
+  for (const id of deviceIds ?? [])
+    if (!Object.hasOwn(p.devices, id)) throw Error('Neznámý prvek ' + id);
+  const plan = proposeWiring(p, {
+    ...opts,
+    ids: createUlidGenerator(),
+    functionName: (f) => t(`link.function.${f}`),
+    ...(deviceIds ? { only: new Set(deviceIds as Id[]) } : {}),
+  });
+  const warnings = plan.warnings.map((w) => warningText(w, t));
+  if (!plan.commands.length) throw Error([t('proposal.none'), ...warnings].join(' '));
+  const { byCode, labels } = texts(p, opts.itemOf);
+  const text = wiringChangeText(p, plan.preview, byCode, labels, t);
+  return draft(p, plan.commands, [...warnings, ...plan.changes.map(text)], true);
+}
+
+export function routeNetwork(p: Project, opts: RoutingOptions): Proposal {
+  const plan = proposeRoutes(p, { ...opts, ids: createUlidGenerator() });
+  const lines = plan.warnings.map((w) => warningText(w, t, 'autoRoute.warning.'));
+  if (!plan.commands.length) throw Error([t('autoRoute.nothing'), ...lines].join(' '));
+  const { added, removed, kept, rewired, connected, addedDevices } = plan;
+  lines.push(t('autoRoute.summary', { added, removed, kept }));
+  if (rewired) lines.push(t('autoRoute.rewired', { count: rewired }));
+  if (connected) lines.push(t('autoRoute.connected', { count: connected }));
+  if (addedDevices.length)
+    lines.push(t('autoRoute.addedDevices', { list: addedDevices.join(', ') }));
+  return draft(p, plan.commands, lines, true);
+}
+
+export function stripSwap(
+  p: Project,
+  itemOf: ItemOf,
+  a: { deviceId: string; catalogCode: string; scope: StripSwapScope },
+): Proposal {
+  const strip = (code: string) => {
+    const item = itemOf(code);
+    return item?.led?.role === 'strip' && isExtraLowVoltage(item) ? item : null;
+  };
+  const id = a.deviceId as Id;
+  const d = Object.hasOwn(p.devices, id) ? p.devices[id] : undefined;
+  const from = d && strip(d.catalogCode);
+  const to = strip(a.catalogCode);
+  if (!from) throw Error('Neznámý LED pásek ' + id);
+  if (d.locked) throw Error('Zamčeno: ' + id);
+  if (!to) throw Error('Neznámý typ LED pásku ' + a.catalogCode);
+  if (from.code === to.code) throw Error('Pásek už tento typ má.');
+  const targets = stripSwapScopes(p, itemOf, id)[a.scope];
+  const plan = planStripSwap(p, itemOf, targets, to.code);
+  const { byCode, labels } = texts(p, itemOf);
+  const name = (x: Id) => `${deviceCaption(p, x, byCode, labels)} (${x})`;
+  const lines = plan.dropped.map(
+    (x) => `${t('led.swap.dropped')} ${name(x.deviceId)}: ${t(`link.refusal.${x.reason}`)}`,
+  );
+  if (from.led!.voltageV !== to.led!.voltageV)
+    lines.push(t('led.swap.voltage', { from: from.led!.voltageV, to: to.led!.voltageV }));
+  if (plan.moved.length)
+    lines.push(t('led.swap.moved', { names: plan.moved.map(name).join(', ') }));
+  lines.push(...targets.map((x) => `${name(x)} → ${to.name}`));
+  return draft(p, plan.commands, lines, false);
+}

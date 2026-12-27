@@ -21,14 +21,14 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Prvky a rámečky                  | `list_devices`, `list_geometry`                                                                                 | `preview_add_devices`, `preview_changes`, příkazy (13)                                                                                           | –                                                                                                                                                                          |
 | Katalog výrobků                  | `list_products`, `list_catalog`, `list_product_catalogs`                                                        | `preview_products`, `preview_catalog_items`, příkazy (1)                                                                                         | –                                                                                                                                                                          |
 | Připojení, spínače a obvody      | `list_circuits`                                                                                                 | `preview_wiring`, příkazy (11)                                                                                                                   | –                                                                                                                                                                          |
-| Automatický návrh zapojení       | `list_circuits`                                                                                                 | `preview_wiring`, `preview_room_templates`, příkazy (1)                                                                                          | –                                                                                                                                                                          |
+| Automatický návrh zapojení       | `list_circuits`                                                                                                 | `preview_circuits`, `preview_wiring`, `preview_room_templates`, příkazy (1)                                                                      | –                                                                                                                                                                          |
 | Kabely a kabelová tabulka        | `list_cables`                                                                                                   | `preview_routing`, příkazy (7)                                                                                                                   | kabelová tabulka XLSX: `list_cables`                                                                                                                                       |
-| Kabelové trasy                   | `list_routes`                                                                                                   | `preview_routing`, příkazy (16)                                                                                                                  | –                                                                                                                                                                          |
+| Kabelové trasy                   | `list_routes`                                                                                                   | `preview_route_network`, `preview_routing`, příkazy (16)                                                                                         | –                                                                                                                                                                          |
 | Rozvaděč                         | `list_circuits`                                                                                                 | `preview_add_din`, `preview_wiring`, příkazy (15)                                                                                                | tabulka obvodů XLSX: `list_circuits`; dokumentace rozvaděče SVG: chybí; dokumentace rozvaděče PDF: chybí; schéma SVG: chybí; schéma PDF: chybí; model rozvaděče GLB: chybí |
 | Import rozvaděče a popisů obvodů | `list_circuits`, `read_project_section`                                                                         | příkazy (3)                                                                                                                                      | –                                                                                                                                                                          |
 | KNX, adresy a šablony místností  | `list_knx`, `list_room_templates`, `ets_csv`, `export_ets`                                                      | `preview_room_templates`, příkazy (10)                                                                                                           | adresy pro ETS CSV a XML: `ets_csv`                                                                                                                                        |
 | Porovnání s projektem ETS        | `list_knx`                                                                                                      | příkazy (1)                                                                                                                                      | –                                                                                                                                                                          |
-| Osvětlení a LED pásky            | `simulate_lighting`, `power_report`, `read_strip_product`                                                       | `preview_light_group`, `preview_strip_type`, příkazy (1)                                                                                         | –                                                                                                                                                                          |
+| Osvětlení a LED pásky            | `simulate_lighting`, `power_report`, `read_strip_product`                                                       | `preview_light_group`, `preview_strip_type`, `preview_strip_swap`, příkazy (1)                                                                   | –                                                                                                                                                                          |
 | Racky a datová síť               | `list_racks`, `list_rack_models`, `list_ports`, `list_network`, `network_bom`, `poe_report`, `validate_network` | `preview_add_rack_device`, `preview_add_switch`, `preview_switch_port`, `preview_rack_size`, `preview_cabling`, `preview_port_link`, příkazy (9) | –                                                                                                                                                                          |
 | Kontroly a normy                 | `validate_project`, `validate_network`                                                                          | –                                                                                                                                                | –                                                                                                                                                                          |
 | Materiál a rozpočet              | `bill_of_materials`                                                                                             | příkazy (1)                                                                                                                                      | rozpočet XLSX: `bill_of_materials`; tisk rozpočtu: `bill_of_materials`                                                                                                     |
@@ -44,14 +44,11 @@ Příkazy se navrhují přes `preview_edit` s entitou `command`. Jejich seznam j
 Data jsou dostupná, chybí jen uvedený krok nebo soubor.
 
 - Stěny a otvory · pohledy na stěny PDF: Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.
-- Automatický návrh zapojení · `proposeWiring`: Rozdělení do obvodů a jističů jedním návrhem MCP nemá. Klient je složí přes preview_edit a preview_wiring, KNX přes preview_room_templates.
-- Kabelové trasy · `proposeRoutes`: Návrh celé sítě tras MCP nemá. Trasy klient založí přes preview_edit, kabely přepočítá přes preview_routing.
 - Rozvaděč · dokumentace rozvaděče SVG: Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.
 - Rozvaděč · dokumentace rozvaděče PDF: Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.
 - Rozvaděč · schéma SVG: Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.
 - Rozvaděč · schéma PDF: Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.
 - Rozvaděč · model rozvaděče GLB: Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.
-- Osvětlení a LED pásky · `planStripSwap`: Hotový návrh výměny s přepojením MCP nemá. Klient ho složí přes preview_edit.
 - Výkres podlaží · výkres SVG: Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.
 - Výkres podlaží · výkres PDF: Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.
 - Výkres podlaží · výkres DXF: Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.
@@ -474,6 +471,30 @@ Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osv
 Odkaz: čtení.
 
 Podrobnosti slaboproudu: porty, zakončení, kabely a propojky panel–switch. Stejné kusy už obsahuje bill_of_materials, nesčítat.
+
+### preview_circuits
+
+Odkaz: návrhy.
+
+Automatický návrh zapojení podle editoru: rozdělení do obvodů, jističe a aktory, fáze, ovládání, KNX linie a adresy. Bez deviceIds přepočítá nepřipojené prvky a dřívější návrh, s deviceIds zapojí jen vyjmenované. Ruční a zamčené zapojení zůstane. Typ instalace a limity na obvod nastav předem příkazy project.setInstallMode a project.setRuleOverride. Upozornění jsou na začátku changes.
+
+- `deviceIds`: pole: string
+
+### preview_route_network
+
+Odkaz: návrhy.
+
+Automatický návrh celé sítě kabelových tras podle editoru, včetně připojení dosud nezapojených prvků. Nahradí jen dřívější automatické úseky, ruční a zamčené zůstanou. Režim, topologii a odstupy nastav předem příkazem project.setAutoRoute. Upozornění jsou na začátku changes. Jednotlivé kabely mění preview_routing.
+
+### preview_strip_swap
+
+Odkaz: návrhy.
+
+Vymění LED pásek za jiný typ z list_catalog. Zachová polohu, délku, skupinu i vyhovující zapojení. V changes uvede, co se odpojí a proč a kde se změní kanály. scope: one jen tento úsek, light celé světlo (výchozí), type všechny pásky stejného typu. Zamčené pásky vynechá.
+
+- `deviceId` (povinné): string
+- `catalogCode` (povinné): string
+- `scope`: one / light / type
 
 ### preview_cabling
 

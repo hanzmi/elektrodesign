@@ -219,12 +219,10 @@ export const scenarios: Scenario[] = [
   {
     name: 'Automatický návrh zapojení',
     files: ['editor/ProposalPanel.tsx'],
-    tools: ['list_circuits', 'preview_wiring', 'preview_room_templates'],
+    tools: ['list_circuits', 'preview_circuits', 'preview_wiring', 'preview_room_templates'],
     commands: ['project.setInstallMode'],
     automation: {
-      proposeWiring: {
-        gap: 'Rozdělení do obvodů a jističů jedním návrhem MCP nemá. Klient je složí přes preview_edit a preview_wiring, KNX přes preview_room_templates.',
-      },
+      proposeWiring: { mcp: ['preview_circuits'] },
     },
   },
   {
@@ -250,13 +248,11 @@ export const scenarios: Scenario[] = [
       'editor/RouteProperties.tsx',
       'editor/InstallationBands.tsx',
     ],
-    tools: ['list_routes', 'preview_routing'],
+    tools: ['list_routes', 'preview_route_network', 'preview_routing'],
     ribbon: ['guide.route'],
     commands: ['route.', 'project.setAutoRoute', 'project.setRoutingWeight'],
     automation: {
-      proposeRoutes: {
-        gap: 'Návrh celé sítě tras MCP nemá. Trasy klient založí přes preview_edit, kabely přepočítá přes preview_routing.',
-      },
+      proposeRoutes: { mcp: ['preview_route_network'] },
     },
   },
   {
@@ -358,13 +354,12 @@ export const scenarios: Scenario[] = [
       'power_report',
       'read_strip_product',
       'preview_strip_type',
+      'preview_strip_swap',
     ],
     commands: ['project.setLedMaxDrop'],
     automation: {
       planStripLinks: { mcp: ['preview_light_group'] },
-      planStripSwap: {
-        gap: 'Hotový návrh výměny s přepojením MCP nemá. Klient ho složí přes preview_edit.',
-      },
+      planStripSwap: { mcp: ['preview_strip_swap'] },
     },
   },
   {

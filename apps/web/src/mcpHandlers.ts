@@ -3,6 +3,7 @@ import { backupActions, listBackups, readBackup } from './backups';
 import { nextPanelDeviceLabel } from '@ed/electrical';
 import { builtins, productRows } from './productRows';
 import * as net from './mcpNetwork';
+import * as auto from './mcpAutomation';
 import { catalogItemSchema } from '@ed/catalog';
 import { products } from './editor/masonryProducts';
 import { cableOptions } from './networkCables';
@@ -36,7 +37,12 @@ type Handlers = {
     args: z.infer<(typeof features)[K]['schema']>,
     opts?: RoutingOptions,
     library?: typeof DEFAULT_CATALOG_CZ.items,
-  ) => K extends 'preview_cabling' | 'preview_create_backup'
+  ) => K extends
+    | 'preview_cabling'
+    | 'preview_circuits'
+    | 'preview_route_network'
+    | 'preview_strip_swap'
+    | 'preview_create_backup'
     ? Proposal
     : K extends 'preview_restore_backup'
       ? Promise<Proposal>
@@ -343,6 +349,9 @@ const handlers: Handlers = {
   },
   network_bom: (p, _, _a, o) => net.network(p, options(o), { offset: 0, limit: 50 }, 'bom'),
   poe_report: net.poe,
+  preview_circuits: (p, _, a, o) => auto.circuits(p, options(o), a),
+  preview_route_network: (p, _, _a, o) => auto.routeNetwork(p, options(o)),
+  preview_strip_swap: auto.stripSwap,
   preview_cabling: net.cabling,
   preview_port_link: net.portLink,
   read_strip_product(_p, _item, { url }) {

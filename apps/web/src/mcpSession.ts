@@ -232,15 +232,12 @@ export function createMcpSession(host: McpHost) {
     },
   };
 
+  /** Návrh z mcpHandlers: hotové příkazy, nebo operace pro společnou dávku. */
   const featureProposal = (name: Feature, { p, args }: Call): Proposal | Promise<Proposal> => {
-    const { itemOf } = host.routing();
-    if (
-      name === 'preview_restore_backup' ||
-      name === 'preview_cabling' ||
-      name === 'preview_create_backup'
-    )
-      return runFeature(name, p, itemOf, args);
-    return editProposal(p, runFeature(name, p, itemOf, args), host.routing());
+    const opts = host.routing();
+    const next = runFeature(name, p, opts.itemOf, args, opts) as
+      Proposal | Promise<Proposal> | { operations: object[] };
+    return 'operations' in next ? editProposal(p, next, opts) : next;
   };
   const submit = (next: Proposal) => {
     const ready = prepareProposal(next, host.routing());
