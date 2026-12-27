@@ -2545,6 +2545,7 @@
     "reserve": "Rezerva délky kabelu (%)",
     "lockedHint": "Ruční a zamčené úseky, posunuté uzly a ruční připojení návrh nikdy nemění. Rezerva v % platí pro všechny kabely projektu.",
     "propose": "Automaticky navrhnout kabelové trasy",
+    "nothing": "Návrh tras nic nemění.",
     "summary": "nové rovné úseky {{added}} · nahrazené {{removed}} · ponechané {{kept}}",
     "rewired": "přepojené zásuvky {{count}}",
     "undoLabel": "Návrh kabelových tras",

@@ -507,3 +507,78 @@ test('Online MCP – registr příkazů bez otevírání modulů', async ({ page
   expect(types).toContain('project.saveDiaryEntry');
   expect(types).not.toContain('test.wipeFloors');
 });
+
+test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', async ({ page }) => {
+  // Místo Workeru odpovídá test, proto běží i bez wrangler dev.
+  const replies = new Map<
+    string,
+    (r: { isError?: boolean; content: { text: string }[] }) => void
+  >();
+  let send: (text: string) => void = () => {};
+  await page.routeWebSocket(/\/api\/mcp\/open\?/, (socket) => {
+    send = (text) => socket.send(text);
+    socket.onMessage((raw) => {
+      const { key, result } = JSON.parse(String(raw));
+      replies.get(key)?.(result);
+    });
+  });
+  const ask = async (name: string, args: object = {}) => {
+    const key = crypto.randomUUID();
+    const reply = new Promise<{ isError?: boolean; content: { text: string }[] }>((resolve) =>
+      replies.set(key, resolve),
+    );
+    send(JSON.stringify({ key, name, args, guiScope: true }));
+    const { isError, content } = await reply;
+    if (isError) throw Error(content[0]!.text);
+    return JSON.parse(content[0]!.text);
+  };
+  await newProject(page);
+  await page.getByTestId('export-mcp').click();
+  await page.getByLabel(/Povolit také ovládání/).check();
+  await page.getByText('Vytvořit soukromý odkaz').click();
+  await expect(page.getByLabel(/Webový editor · obrazovka/)).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'ElektroDesign MCP' });
+  const close = () => dialog.getByRole('button', { name: 'Zavřít', exact: true }).click();
+  const rename = (name: string) =>
+    ask('preview_edit', {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: { type: 'project.rename', payload: { name } },
+        },
+      ],
+    });
+
+  await expect(ask('gui_state')).rejects.toThrow('soukromé okno');
+  await expect(ask('gui_screenshot')).rejects.toThrow('soukromé okno');
+  await close();
+  const before = (await ask('project_summary')).name;
+  const { proposalId } = await rename('Od klienta');
+  await expect(dialog).toBeVisible();
+  await expect(ask('gui_state')).rejects.toThrow('soukromé okno');
+
+  // zavřené okno s čekajícím návrhem: klient nevidí ani otevírací tlačítko, ani Použít změny
+  await close();
+  await expect(page.getByText('MCP · Zkontrolovat návrh')).toBeVisible();
+  for (const search of ['MCP', 'Použít změny', 'Zkontrolovat návrh'])
+    expect((await ask('gui_state', { search })).controls).toEqual([]);
+  const target = (await ask('gui_state', { search: 'drawing' })).controls[0];
+  await expect(ask('preview_gui', { ref: target.ref, action: 'click' })).rejects.toThrow(
+    'Čeká návrh',
+  );
+  expect((await ask('proposal_status', { proposalId })).status).toBe('pending');
+  expect((await ask('project_summary')).name).toBe(before);
+
+  await page.getByText('MCP · Zkontrolovat návrh').click();
+  await page.getByRole('button', { name: 'Použít změny', exact: true }).click();
+  expect((await ask('project_summary')).name).toBe('Od klienta');
+  const undo = await ask('undo_proposal', { proposalId });
+  expect((await ask('project_summary')).name).toBe('Od klienta');
+  await page.getByRole('button', { name: 'Použít změny', exact: true }).click();
+  expect((await ask('proposal_status', { proposalId: undo.proposalId })).status).toBe('applied');
+  expect((await ask('project_summary')).name).toBe(before);
+  await rename('Podruhé');
+  await page.getByRole('button', { name: 'Odmítnout', exact: true }).click();
+  expect((await ask('proposal_status')).status).toBe('rejected');
+});

@@ -50,7 +50,7 @@ import { AssemblyProperties, DeviceProperties, MultiDeviceProperties } from './D
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { RouteProperties } from './RouteProperties';
 import { CableProperties } from './CableSection';
-import { deviceCaption } from './ConnectPopover';
+import { deviceCaption } from '../proposalText';
 import { useCircuitLabels } from './circuit-labels';
 import { useCatalog } from '../catalog';
 import { worldToLocal } from './view';

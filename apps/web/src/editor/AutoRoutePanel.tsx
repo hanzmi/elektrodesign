@@ -18,6 +18,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { autoCtx, ids, useProjectStore } from '../store';
+import { warningText } from '../proposalText';
 import { NumberField, OptionalNumberField, SelectField } from './fields';
 import { metres, useCircuitRoutes, useRoutingOptions } from './routing';
 
@@ -177,10 +178,7 @@ export function AutoRoutePanel() {
             <ul className="proposal-warnings" data-testid="auto-route-warnings">
               {plan.warnings.map((w, i) => (
                 <li key={i} data-code={w.code}>
-                  {t([`autoRoute.warning.${w.code}`, `proposal.warning.${w.code}`], {
-                    ...w.params,
-                    kind: w.params['kind'] ? t(`proposal.kind.${w.params['kind']}`) : undefined,
-                  })}
+                  {warningText(w, t, 'autoRoute.warning.')}
                 </li>
               ))}
             </ul>

@@ -175,3 +175,14 @@ export async function setOpeningKind(page: Page, kind: string): Promise<void> {
     await page.getByTestId('properties').getByLabel('Druh otvoru').selectOption(kind);
   }
 }
+
+/** Písmo širší než Segoe UI, jaké má aplikace na Linuxu; rozložení se s ním nesmí rozpadnout. */
+export async function useWideFont(page: Page) {
+  await page.addInitScript(() =>
+    addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = '* { font-family: Verdana, "DejaVu Sans", sans-serif !important }';
+      document.head.append(style);
+    }),
+  );
+}

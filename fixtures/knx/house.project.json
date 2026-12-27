@@ -119,9 +119,7 @@
       "to": {
         "channel": 1,
         "kind": "panelDevice",
-        "more": [
-          2
-        ],
+        "more": [2],
         "panelDeviceId": "01KBS35CGGD5DKT9TY009GX1XE"
       }
     },
@@ -133,9 +131,7 @@
       "to": {
         "channel": 3,
         "kind": "panelDevice",
-        "more": [
-          4
-        ],
+        "more": [4],
         "panelDeviceId": "01KBS35CGGD5DKT9TY009GX1XE"
       }
     },
@@ -986,10 +982,7 @@
     }
   },
   "equipment": {},
-  "floorOrder": [
-    "01KBS35CG14XQZY3X078P24WM5",
-    "01KBS35CG258DGE6CZVC6WHQ4M"
-  ],
+  "floorOrder": ["01KBS35CG14XQZY3X078P24WM5", "01KBS35CG258DGE6CZVC6WHQ4M"],
   "floors": {
     "01KBS35CG14XQZY3X078P24WM5": {
       "clearHeightMm": 2600,

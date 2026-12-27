@@ -1,47 +1,13 @@
-import { features, isFeature } from './mcpFeatures';
-import { readSection, runFeature } from './mcpHandlers';
-import { editProposal, prepareProposal, replay, undoProposal, type Applied } from './mcpEdit';
-import { listGeometry, listCatalog, renderPlan } from './mcpRead';
+import { type McpSession, createMcpSession } from './mcpSession';
 import { guiSession, screenImage } from './mcpGui';
-import { routingProposal } from './mcpRouting';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { z } from 'zod';
-import { type Project } from '@ed/core';
 import { useCatalog } from './catalog';
-import { busLineChain, groupAddressCsv, groupAddressXml } from '@ed/electrical';
 import { useRoutingOptions } from './editor/routing';
-import { wiringProposal, detail, proposal, type Proposal } from './mcpData';
-import { type KnxDetail, listRoomTemplates, page, previewRoomTemplates } from './mcpKnx';
+import type { Proposal } from './mcpData';
 import { useProjectStore } from './store';
-import cs from './locales/cs.json';
 
-const waitingText = (p: Proposal) =>
-  'Čeká návrh ' + p.proposalId + '. Nejdřív jej potvrď v aplikaci nebo stáhni.';
-
-function read(p: Project, name: string) {
-  if (name === 'project_summary')
-    return {
-      name: p.name,
-      floors: Object.values(p.floors).map(({ id, name, clearHeightMm }) => ({
-        id,
-        name,
-        clearHeightMm,
-      })),
-      rooms: Object.values(p.rooms).map(({ id, floorId, name, number }) => ({
-        id,
-        floorId,
-        name,
-        number,
-      })),
-      panels: Object.values(p.panels).map(({ deviceId, label }) => ({ deviceId, label })),
-      knx: Object.values(p.busLines).map((l) => ({
-        line: l.area + '.' + l.line,
-        ...busLineChain(p, l.id),
-      })),
-      deviceCount: Object.keys(p.devices).length,
-    };
-}
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
 
@@ -57,9 +23,6 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   useEffect(() => {
     routing.current = opts;
   }, [opts]);
-  const statuses = useRef(new Map<string, string>());
-  /** Podrobnosti posledního návrhu KNX pro další stránky přes proposal_status. */
-  const details = useRef<{ proposalId: string; list: KnxDetail[]; applied?: number } | null>(null);
   const [readUrl, setReadUrl] = useState('');
   const [guiEnabled, setGuiEnabled] = useState(false);
   const [guiUrl, setGuiUrl] = useState('');
@@ -100,13 +63,23 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
   const [pending, setPending] = useState<Proposal | null>(null);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setExcluded(new Set()), [pending]);
-  const records = useRef(false);
-  const last = useRef<Applied | null>(null);
-  const queue = useRef<Proposal | null>(null);
+  /** Zpracování požadavků a schvalování; žije po dobu jednoho odkazu. */
+  const live = useRef<McpSession | null>(null);
   useEffect(() => {
     if (!active) return;
-    const id = project.id;
-    const gui = session.gui ? guiSession() : null;
+    const mcp = createMcpSession({
+      routing: () => routing.current,
+      catalog: () => catalogRef.current,
+      gui: session.gui ? { ...guiSession(), screenshot: screenImage } : null,
+      onPending: setPending,
+      onMessage: setMessage,
+      openDialog: () => {
+        if (dialog.current && !dialog.current.open) dialog.current.showModal();
+      },
+      closeDialog: () => dialog.current?.close(),
+      onProjectClosed: () => setSession(null),
+    });
+    live.current = mcp;
     let socket: WebSocket | undefined;
     let disposed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -152,226 +125,29 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
         if (disposed) return;
         delay = 1000;
         setMessage('');
-        if (gui) setGuiUrl(location.origin + '/api/mcp/gui/' + guiToken);
+        if (session.gui) setGuiUrl(location.origin + '/api/mcp/gui/' + guiToken);
         setUrl(location.origin + '/api/mcp/propose/' + token);
         setReadUrl(location.origin + '/api/mcp/' + readToken);
       };
       s.onclose = reconnect;
       s.onmessage = async (e) => {
-        const p = useProjectStore.getState().project;
-        if (disposed || p.id !== id) return;
-        const { name, key, args, guiScope } = JSON.parse(e.data);
-        const allowRecords = guiScope === true && !!gui && records.current;
-        try {
-          let data: unknown;
-          if ((name === 'gui_screenshot' && gui) || name === 'render_plan') {
-            const image = name === 'render_plan' ? await renderPlan(p, args) : await screenImage();
-            if (image.data.length > 980000)
-              throw Error('PNG je příliš velké. Vyber konkrétní místnost.');
-            if (!disposed && useProjectStore.getState().project.id === id)
-              s.send(JSON.stringify({ key, result: { content: [image] } }));
-            return;
-          }
-          const feature = isFeature(name) ? name : null;
-          if (name === 'read_private_section') {
-            if (!allowRecords)
-              throw Error('Povol přístup k deníku a fakturám pro tuto relaci v okně MCP.');
-            const query = features.read_project_section.schema
-              .extend({ section: z.enum(['diary', 'invoices']) })
-              .parse(args);
-            data = readSection(p, query, true);
-          } else if (feature && features[feature].mode === 'read')
-            data = await runFeature(
-              feature,
-              p,
-              routing.current.itemOf,
-              args,
-              routing.current,
-              catalogRef.current.items,
-            );
-          else if (name === 'list_geometry') data = listGeometry(p, args);
-          else if (name === 'list_catalog') data = listCatalog(catalogRef.current, args);
-          else if (name === 'gui_state' && gui) data = gui.state(args);
-          else if (name === 'list_knx')
-            data = {
-              lines: read(p, 'project_summary')?.knx,
-              members: Object.values(p.busMembers).map((m) => {
-                const line = p.busLines[m.lineId];
-                return { ...m, address: line ? [line.area, line.line, m.index].join('.') : null };
-              }),
-              groupAddresses: Object.values(p.groupAddresses),
-              controls: Object.values(p.controlLinks),
-            };
-          else if (name === 'ets_csv') {
-            const { format } = z
-              .strictObject({ format: z.enum(['csv', 'xml']).default('csv') })
-              .parse(args);
-            const etsOpts = { itemOf: routing.current.itemOf, verifyText: cs.knx.verify };
-            data =
-              format === 'xml'
-                ? { xml: groupAddressXml(p, etsOpts) }
-                : { csv: groupAddressCsv(p, etsOpts) };
-          } else if (name === 'list_room_templates') data = listRoomTemplates(p, args);
-          else if (name === 'preview_room_templates') {
-            if (queue.current) throw Error(waitingText(queue.current));
-            const next = previewRoomTemplates(p, args, routing.current);
-            data = next.data;
-            if (next.proposal) {
-              details.current = { proposalId: next.proposal.proposalId, list: next.details };
-              queue.current = next.proposal;
-              setPending(next.proposal);
-              if (dialog.current && !dialog.current.open) dialog.current.showModal();
-              statuses.current.set(next.proposal.proposalId, 'pending');
-            }
-          } else if (
-            (name === 'preview_gui' && gui) ||
-            name === 'undo_proposal' ||
-            (feature && features[feature].mode === 'proposal') ||
-            name === 'preview_edit' ||
-            name === 'preview_changes' ||
-            name === 'preview_wiring' ||
-            name === 'preview_routing'
-          ) {
-            if (queue.current) throw Error(waitingText(queue.current));
-            if (
-              name === 'undo_proposal' &&
-              !allowRecords &&
-              last.current &&
-              (last.current.before.diary !== last.current.after.diary ||
-                last.current.before.invoices !== last.current.after.invoices)
-            )
-              throw Error('Vrácení vyžaduje souhlas pro deník a faktury.');
-            const restore =
-              feature === 'preview_restore_backup'
-                ? await runFeature(feature, p, routing.current.itemOf, args)
-                : null;
-            // čtení zálohy chvíli trvá, mezitím mohl přijít jiný návrh nebo změna výkresu
-            if (disposed) return;
-            if (queue.current) throw Error(waitingText(queue.current));
-            if (useProjectStore.getState().project !== p)
-              throw Error('Výkres se změnil. Vyžádej si nový návrh.');
-            const next = prepareProposal(
-              restore
-                ? restore
-                : feature === 'preview_cabling' || feature === 'preview_create_backup'
-                  ? runFeature(feature, p, routing.current.itemOf, args)
-                  : feature
-                    ? editProposal(
-                        p,
-                        runFeature(feature, p, routing.current.itemOf, args),
-                        routing.current,
-                      )
-                    : name === 'undo_proposal'
-                      ? undoProposal(p, args, last.current, routing.current)
-                      : name === 'preview_edit'
-                        ? editProposal(p, args, routing.current, allowRecords)
-                        : name === 'preview_gui' && gui
-                          ? gui.preview(args)
-                          : name === 'preview_routing'
-                            ? routingProposal(p, args, routing.current)
-                            : name === 'preview_wiring'
-                              ? wiringProposal(p, args, routing.current)
-                              : proposal(p, args),
-              routing.current,
-            );
-            if (
-              JSON.stringify(JSON.stringify({ impact: next.impact, changes: next.lines })).length >
-              970000
-            )
-              throw Error('Náhled je příliš velký. Rozděl změny na menší dávky.');
-            queue.current = next;
-            setPending(next);
-            if (dialog.current && !dialog.current.open) dialog.current.showModal();
-            statuses.current.set(next.proposalId, 'pending');
-            data = {
-              proposalId: next.proposalId,
-              status: 'pending',
-              changes: next.lines,
-              impact: next.impact,
-            };
-          } else if (name === 'proposal_status' || name === 'withdraw_proposal') {
-            const input = z
-              .strictObject({
-                proposalId: z.string().optional(),
-                offset: z.int().nonnegative().optional(),
-              })
-              .parse(args);
-            const proposalId =
-              input.proposalId ??
-              (name === 'proposal_status' ? [...statuses.current.keys()].at(-1) : undefined);
-            if (!proposalId || !statuses.current.has(proposalId))
-              throw Error('Návrh nebyl nalezen v této relaci.');
-            if (name === 'withdraw_proposal') {
-              if (queue.current?.proposalId !== proposalId)
-                throw Error('Stáhnout lze jen čekající návrh.');
-              statuses.current.set(proposalId, 'withdrawn');
-              queue.current = null;
-              setPending(null);
-              setMessage('Návrh stažen klientem MCP.');
-            }
-            data = {
-              proposalId,
-              status: statuses.current.get(proposalId),
-              ...(details.current?.proposalId === proposalId && {
-                ...(details.current.applied !== undefined && { applied: details.current.applied }),
-                ...(input.offset !== undefined && page(details.current.list, input.offset)),
-              }),
-            };
-          } else
-            data =
-              name === 'project_summary' ? read(p, name) : detail(p, name, args, routing.current);
-          const message = JSON.stringify({
-            key,
-            result: { content: [{ type: 'text', text: JSON.stringify(data) }] },
-          });
-          if (message.length > 990000)
-            throw Error('Příliš velká odpověď. Použij filtr nebo menší stránku.');
-          s.send(message);
-        } catch (err) {
-          s.send(
-            JSON.stringify({
-              key,
-              result: {
-                isError: true,
-                content: [
-                  {
-                    type: 'text',
-                    text: err instanceof Error ? err.message : 'Chyba zpracování požadavku.',
-                  },
-                ],
-              },
-            }),
-          );
-        }
+        const reply = await mcp.handle(e.data);
+        if (reply !== null) s.send(reply);
       };
     };
     void open().catch(reconnect);
-    const unsubscribe = useProjectStore.subscribe((state, old) => {
-      if (state.project.id !== id) setSession(null);
-      else if (state.project !== old.project && queue.current) {
-        statuses.current.set(queue.current.proposalId, 'stale');
-        queue.current = null;
-        setPending(null);
-        setMessage('Výkres se změnil. Vyžádej si nový návrh.');
-      }
-    });
     return () => {
       disposed = true;
-      records.current = false;
-      last.current = null;
-      statuses.current.clear();
-      details.current = null;
+      mcp.dispose();
+      live.current = null;
       setGuiUrl('');
       setReadUrl('');
       clearTimeout(retry);
-      unsubscribe();
       if (socket) {
         socket.onmessage = null;
         socket.onopen = null;
         socket.close();
       }
-      queue.current = null;
-      setPending(null);
       setUrl('');
     };
   }, [active, project.id, dialog, session, storageKey]);
@@ -465,10 +241,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                   <label style={{ display: 'block' }}>
                     <input
                       type="checkbox"
-                      defaultChecked={records.current}
-                      onChange={(e) => {
-                        records.current = e.target.checked;
-                      }}
+                      defaultChecked={live.current?.records}
+                      onChange={(e) => live.current?.allowRecords(e.target.checked)}
                     />{' '}
                     Povolit třetímu odkazu také čtení a návrhy změn deníku a faktur bez souborů
                     příloh. Jen pro tuto relaci.
@@ -611,86 +385,11 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           )}
           <button
             disabled={pending.select?.(excluded).count === 0}
-            onClick={() => {
-              const s = useProjectStore.getState();
-              if (s.project !== pending.project || queue.current !== pending) return;
-              queue.current = null;
-              setPending(null);
-              if (pending.perform) {
-                dialog.current?.close();
-                try {
-                  const running = pending.perform();
-                  if (running) {
-                    const { proposalId } = pending;
-                    statuses.current.set(proposalId, 'dispatched');
-                    setMessage('Provádím…');
-                    void running.then(
-                      () => {
-                        statuses.current.set(proposalId, 'applied');
-                        setMessage('Návrh proveden.');
-                      },
-                      (err: unknown) => {
-                        statuses.current.set(proposalId, 'failed');
-                        setMessage(err instanceof Error ? err.message : 'Akci nelze provést.');
-                        if (dialog.current && !dialog.current.open) dialog.current.showModal();
-                      },
-                    );
-                    return;
-                  }
-                  statuses.current.set(pending.proposalId, 'dispatched');
-                  setMessage('Akce předána editoru.');
-                } catch (err) {
-                  statuses.current.set(pending.proposalId, 'failed');
-                  setMessage(err instanceof Error ? err.message : 'Akci nelze provést.');
-                  dialog.current?.showModal();
-                }
-                return;
-              }
-              if (pending.undoOf) {
-                if (
-                  last.current?.after !== s.project ||
-                  last.current.proposalId !== pending.undoOf ||
-                  !s.history.canUndo
-                ) {
-                  statuses.current.set(pending.proposalId, 'stale');
-                  setMessage('Zastaralý návrh.');
-                  return;
-                }
-                s.undo();
-                last.current = null;
-                statuses.current.set(pending.undoOf, 'undone');
-                statuses.current.set(pending.proposalId, 'applied');
-                setMessage('Návrh vrácen.');
-                return;
-              }
-              const chosen = pending.select?.(excluded);
-              s.batch(
-                chosen?.commands ?? pending.commands,
-                'Návrh MCP',
-                replay(pending.generated ?? [], pending.automation),
-              );
-              const error = useProjectStore.getState().commandError;
-              const after = useProjectStore.getState().project;
-              if (!error && after !== s.project)
-                last.current = { before: s.project, after, proposalId: pending.proposalId };
-              statuses.current.set(pending.proposalId, error ? 'failed' : 'applied');
-              if (!error && chosen && details.current?.proposalId === pending.proposalId)
-                details.current.applied = chosen.count;
-              setMessage(error || 'Návrh proveden. Všechny změny vrátíš jedním krokem Zpět.');
-            }}
+            onClick={() => live.current?.approve(pending, excluded)}
           >
             Použít změny
           </button>
-          <button
-            onClick={() => {
-              queue.current = null;
-              setPending(null);
-              statuses.current.set(pending.proposalId, 'rejected');
-              setMessage('Návrh odmítnut.');
-            }}
-          >
-            Odmítnout
-          </button>
+          <button onClick={() => live.current?.reject(pending)}>Odmítnout</button>
         </>
       )}
     </section>

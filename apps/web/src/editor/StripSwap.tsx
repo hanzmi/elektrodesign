@@ -3,14 +3,14 @@ import {
   isExtraLowVoltage,
   ledChannelCount,
   planStripSwap,
-  stripLightMembers,
+  type StripSwapScope,
+  STRIP_SWAP_SCOPES,
+  stripSwapScopes,
 } from '@ed/electrical';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
-
-type Scope = 'one' | 'light' | 'type';
 
 /** Výměna použitého LED pásku za jiný typ; co se odpojí nebo přesune, ukáže předem. */
 export function StripSwap({
@@ -26,20 +26,15 @@ export function StripSwap({
   const { project: p, batch } = useProjectStore();
   const { catalog, byCode } = useCatalog();
   const [code, setCode] = useState(initial);
-  const [picked, setScope] = useState<Scope | null>(null);
+  const [picked, setScope] = useState<StripSwapScope | null>(null);
   const d = p.devices[deviceId];
   const itemOf = (c: string) => byCode.get(c) ?? null;
   const own = d ? itemOf(d.catalogCode) : null;
 
-  const scopes = useMemo(() => {
-    const free = (ids: Id[]) => ids.filter((id) => !p.devices[id]!.locked);
-    const type = Object.values(p.devices).filter((x) => x.catalogCode === d?.catalogCode);
-    return {
-      one: [deviceId],
-      light: free(stripLightMembers(p, (c) => byCode.get(c) ?? null, deviceId)),
-      type: free(type.map((x) => x.id)),
-    };
-  }, [p, d?.catalogCode, deviceId, byCode]);
+  const scopes = useMemo(
+    () => stripSwapScopes(p, (c) => byCode.get(c) ?? null, deviceId),
+    [p, deviceId, byCode],
+  );
 
   if (!d || d.locked || own?.led?.role !== 'strip' || !isExtraLowVoltage(own)) return null;
   const strips = catalog.items.filter(
@@ -90,15 +85,13 @@ export function StripSwap({
             <select
               data-testid="strip-swap-scope"
               value={scope}
-              onChange={(e) => setScope(e.target.value as Scope)}
+              onChange={(e) => setScope(e.target.value as StripSwapScope)}
             >
-              {(['one', 'light', 'type'] as const)
-                .filter((s) => s === 'one' || scopes[s].length > 1)
-                .map((s) => (
-                  <option key={s} value={s}>
-                    {t(`led.swap.scopes.${s}`, { n: scopes[s].length })}
-                  </option>
-                ))}
+              {STRIP_SWAP_SCOPES.filter((s) => s === 'one' || scopes[s].length > 1).map((s) => (
+                <option key={s} value={s}>
+                  {t(`led.swap.scopes.${s}`, { n: scopes[s].length })}
+                </option>
+              ))}
             </select>
           </label>
           {next.led!.voltageV !== own.led.voltageV && (

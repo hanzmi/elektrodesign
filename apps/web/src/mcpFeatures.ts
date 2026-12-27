@@ -240,6 +240,28 @@ export const features = {
       'Podrobnosti slaboproudu: porty, zakončení, kabely a propojky panel–switch. Stejné kusy už obsahuje bill_of_materials, nesčítat.',
     schema: z.strictObject({}),
   },
+  preview_circuits: {
+    mode: 'proposal',
+    description:
+      'Automatický návrh zapojení podle editoru: rozdělení do obvodů, jističe a aktory, fáze, ovládání, KNX linie a adresy. Bez deviceIds přepočítá nepřipojené prvky a dřívější návrh, s deviceIds zapojí jen vyjmenované. Ruční a zamčené zapojení zůstane. Typ instalace a limity na obvod nastav předem příkazy project.setInstallMode a project.setRuleOverride. Upozornění jsou na začátku changes.',
+    schema: z.strictObject({ deviceIds: z.array(id).min(1).max(500).optional() }),
+  },
+  preview_route_network: {
+    mode: 'proposal',
+    description:
+      'Automatický návrh celé sítě kabelových tras podle editoru, včetně připojení dosud nezapojených prvků. Nahradí jen dřívější automatické úseky, ruční a zamčené zůstanou. Režim, topologii a odstupy nastav předem příkazem project.setAutoRoute. Upozornění jsou na začátku changes. Jednotlivé kabely mění preview_routing.',
+    schema: z.strictObject({}),
+  },
+  preview_strip_swap: {
+    mode: 'proposal',
+    description:
+      'Vymění LED pásek za jiný typ z list_catalog. Zachová polohu, délku, skupinu i vyhovující zapojení. V changes uvede, co se odpojí a proč a kde se změní kanály. scope: one jen tento úsek, light celé světlo (výchozí), type všechny pásky stejného typu. Zamčené pásky vynechá.',
+    schema: z.strictObject({
+      deviceId: id,
+      catalogCode: id,
+      scope: z.enum(['one', 'light', 'type']).default('light'),
+    }),
+  },
   preview_cabling: {
     mode: 'proposal',
     description:

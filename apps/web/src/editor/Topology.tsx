@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCircuitLabels } from './circuit-labels';
-import { deviceCaption } from './ConnectPopover';
+import { deviceCaption } from '../proposalText';
 
 /**
  * Topologie (vzor UniFi Topology): rozvaděče podle napájení → chrániče → přístroje → vývody

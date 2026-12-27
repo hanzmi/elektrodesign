@@ -1,5 +1,7 @@
 # Datové úpravy online přes MCP
 
+Přehled všech nástrojů, pokrytých scénářů a výjimek je v [mcp-nastroje.md](mcp-nastroje.md).
+
 Odkaz pro aktuální kartu nemá časový limit. Volba **Trvalý odkaz do ručního zrušení** uloží tajný klíč a zvolená oprávnění v prohlížeči pro tento projekt a adresu webu. Po otevření projektu se připojení obnoví. Při zavřené kartě není projekt dostupný. Trvalý odkaz odvolejte v Domů → MCP → Zrušit trvalý odkaz.
 
 V Domů → MCP vytvořte odkaz pro návrhy. Sdílení obrazovky není nutné. Projekt zůstává v otevřené kartě. Klient vidí náhled, změny provede až člověk v aplikaci. Nástroj pro vzdálené potvrzení neexistuje.
@@ -100,7 +102,21 @@ V online MCP použijte `list_products` s volitelnými parametry `catalog`, `sear
 Příklad vstupu `preview_products` pro fiktivní model
 
 ```json
-{"items":[{"catalog":"din","code":"DIN-TEST","kind":"breaker","name":"Ukázkový jistič","manufacturer":"Test","orderCode":"REF-123","priceCzk":240,"unit":"ks","parameters":{"characteristic":"B","ratedCurrentA":16,"poles":1,"modules":1}}]}
+{
+  "items": [
+    {
+      "catalog": "din",
+      "code": "DIN-TEST",
+      "kind": "breaker",
+      "name": "Ukázkový jistič",
+      "manufacturer": "Test",
+      "orderCode": "REF-123",
+      "priceCzk": 240,
+      "unit": "ks",
+      "parameters": { "characteristic": "B", "ratedCurrentA": 16, "poles": 1, "modules": 1 }
+    }
+  ]
+}
 ```
 
 Po schválení vyberte model ve vlastnostech rozvaděče nebo navrhněte jeho přidání přes `preview_add_din` s `panelId` a `modelCode`. Přístroj dostane kopii technických parametrů a odkaz na výchozí model. Ruční změny parametrů nemění katalog. Při změně druhu přístroje se odkaz odstraní.

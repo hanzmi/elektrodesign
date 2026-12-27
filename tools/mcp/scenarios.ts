@@ -1,0 +1,493 @@
+import type { ToolName } from '../../apps/web/src/mcpTools';
+
+/**
+ * Co jde udělat v aplikaci a jak se k tomu dostane klient MCP. Úplnost hlídá coverage.test.ts proti
+ * zdrojovým kódům: nová obrazovka, tlačítko v ribbonu, export, import, automatický návrh, příkaz
+ * nebo nástroj bez zařazení test neprojde.
+ */
+
+/** Náhrada přes MCP, záměrná výjimka, nebo přiznaná mezera. Výjimka i mezera musí mít důvod. */
+export type Way = { mcp: ToolName[]; note?: string } | { except: string } | { gap: string };
+
+export interface Scenario {
+  name: string;
+  /** Soubory v apps/web/src, které scénář zobrazují. */
+  files: string[];
+  tools: ToolName[];
+  /** Celé typy příkazů, nebo předpona zakončená tečkou. Každý příkaz patří právě jednomu scénáři. */
+  commands?: string[];
+  /** Klíče popisků tlačítek `<Big>` v ribbonu, u skládaných klíčů jejich pevný začátek. */
+  ribbon?: string[];
+  /** Funkce propose*, plan* a diff* volané z GUI. */
+  automation?: Record<string, Way>;
+  /** Stažení a tisk: soubor → jedna položka za každé volání. */
+  outputs?: Record<string, { what: string; way: Way }[]>;
+  /** Pole pro výběr souboru: soubor → jedna položka za každé pole. */
+  inputs?: Record<string, { what: string; way: Way }[]>;
+  /** Proč scénář nemá žádný nástroj ani příkaz. */
+  except?: string;
+}
+
+const LOCAL_FILE = 'Soubor z počítače vybírá uživatel, klient k němu nemá přístup.';
+const DOCUMENT = 'Vykreslený dokument MCP nevrací. Společný export dokumentace řeší #91.';
+const POINTER = 'Pomůcka pro kreslení ukazatelem. Klient zadá výsledné hodnoty v mm.';
+
+export const scenarios: Scenario[] = [
+  {
+    name: 'Projekt a nastavení',
+    files: ['StartProject.tsx', 'editor/ProjectGuide.tsx'],
+    tools: ['project_summary', 'read_project_section', 'list_editor_commands'],
+    commands: ['project.rename', 'project.updateSettings', 'project.setRuleOverride'],
+    ribbon: ['setup.title', 'action.new', 'action.open', 'action.save', 'setup.save'],
+    outputs: {
+      'App.tsx': [
+        {
+          what: 'projekt .edc',
+          way: { except: 'Celý soubor obsahuje i deník, faktury a přílohy. Ukládá ho uživatel.' },
+        },
+        {
+          what: 'soupis prvků XLSX',
+          way: { mcp: ['bill_of_materials'], note: 'Stejné řádky a ceny jako data.' },
+        },
+      ],
+    },
+    inputs: { 'App.tsx': [{ what: 'projekt .edc', way: { except: LOCAL_FILE } }] },
+  },
+  {
+    name: 'Moje stavby',
+    files: ['ProjectLibrary.tsx'],
+    tools: [],
+    except:
+      'Odkaz platí jen pro otevřený projekt. Ostatní stavby, jejich přepínání a mazání zůstávají uživateli.',
+  },
+  {
+    name: 'Zálohy a obnova',
+    files: ['BackupList.tsx'],
+    tools: ['list_backups', 'compare_backup', 'preview_create_backup', 'preview_restore_backup'],
+    outputs: {
+      'BackupList.tsx': [
+        { what: 'záloha .edc', way: { except: 'Obsahuje soukromá data. Stahuje ji uživatel.' } },
+      ],
+    },
+  },
+  {
+    name: 'Import půdorysu a podklad',
+    files: [
+      'import/ImportDialog.tsx',
+      'import/pdf-lazy.ts',
+      'import/pdf.ts',
+      'import/raster.ts',
+      'import/raster.worker.ts',
+      'import/scan.ts',
+      'import/photo.ts',
+    ],
+    tools: ['list_geometry'],
+    commands: ['plan.', 'importProfile.', 'floor.setUnderlay', 'floor.updateUnderlay'],
+    ribbon: ['ribbon.import'],
+    automation: {
+      proposeImport: { except: LOCAL_FILE },
+      proposeRasterImport: { except: LOCAL_FILE },
+    },
+    inputs: {
+      'import/ImportDialog.tsx': [{ what: 'DXF, PDF nebo obrázek', way: { except: LOCAL_FILE } }],
+    },
+  },
+  {
+    name: 'Kontrola návrhů z importu',
+    files: ['editor/ReviewPanel.tsx'],
+    tools: ['list_geometry', 'read_project_section'],
+    commands: ['review.'],
+  },
+  {
+    name: 'Podlaží a skladby',
+    files: ['editor/ConduitLayers.tsx'],
+    tools: ['list_geometry', 'project_summary'],
+    commands: [
+      'floor.add',
+      'floor.conduitLayers',
+      'floor.remove',
+      'floor.setFlags',
+      'floor.setPlacement',
+      'floor.update',
+    ],
+  },
+  {
+    name: 'Stěny a otvory',
+    files: [
+      'editor/WallDimensions.tsx',
+      'editor/WallElevation.tsx',
+      'editor/OpeningDimensions.tsx',
+      'editor/PortalHeight.tsx',
+      'export/wall-pdf.ts',
+    ],
+    tools: ['list_geometry', 'render_plan'],
+    commands: ['wall.', 'wallNode.', 'opening.'],
+    automation: { planWallMove: { except: POINTER } },
+    outputs: {
+      'export/wall-pdf.ts': [{ what: 'pohledy na stěny PDF', way: { gap: DOCUMENT } }],
+    },
+  },
+  {
+    name: 'Místnosti',
+    files: ['editor/ToolCatalog.tsx'],
+    tools: ['list_geometry', 'render_plan'],
+    commands: ['room.'],
+  },
+  {
+    name: 'Zdivo a kladečský plán',
+    files: ['editor/MasonryDialog.tsx'],
+    tools: ['masonry_plan', 'list_product_catalogs'],
+  },
+  {
+    name: 'Náhled stavby ve 3D',
+    files: ['editor/BuildingPreview.tsx', 'editor/Building3D.tsx'],
+    tools: ['list_geometry', 'gui_screenshot'],
+  },
+  {
+    name: 'Vybavení a nábytek',
+    files: [
+      'editor/EquipmentPanel.tsx',
+      'editor/EquipmentHandles.tsx',
+      'editor/EquipmentTools.tsx',
+      'editor/Furniture.tsx',
+    ],
+    tools: ['read_project_section'],
+    commands: ['equipment.'],
+  },
+  {
+    name: 'Hromosvod a ochranná pásma',
+    files: ['editor/ProtectionPanel.tsx'],
+    tools: ['read_project_section'],
+    commands: ['protection.'],
+  },
+  {
+    name: 'Prvky a rámečky',
+    files: [
+      'editor/DeviceProperties.tsx',
+      'editor/DeviceGroup.tsx',
+      'editor/DeviceLayer.tsx',
+      'editor/SocketDimensions.tsx',
+      'editor/SocketRow.tsx',
+      'editor/RoomAssistant.tsx',
+    ],
+    tools: ['list_devices', 'preview_add_devices', 'preview_changes', 'list_geometry'],
+    commands: ['device.', 'assembly.', 'project.updatePlacementDefaults'],
+    automation: {
+      proposeDevicePlacement: { except: POINTER },
+      planDeviceGroup: { mcp: ['preview_edit', 'preview_changes'] },
+      proposeBlinds: { mcp: ['preview_edit'], note: 'Příkaz device.proposeBlinds.' },
+    },
+  },
+  {
+    name: 'Katalog výrobků',
+    files: ['editor/CatalogPanel.tsx', 'editor/CatalogSymbol.tsx'],
+    tools: [
+      'list_products',
+      'list_catalog',
+      'list_product_catalogs',
+      'preview_products',
+      'preview_catalog_items',
+    ],
+    commands: ['catalog.'],
+    ribbon: ['catalog.csv'],
+    inputs: {
+      'editor/CatalogPanel.tsx': [
+        {
+          what: 'ceník CSV',
+          way: { mcp: ['preview_products'], note: 'Položky se zadají jako data, ne souborem.' },
+        },
+      ],
+    },
+  },
+  {
+    name: 'Připojení, spínače a obvody',
+    files: [
+      'editor/ConnectPopover.tsx',
+      'editor/LinkLayer.tsx',
+      'editor/SwitchTerminals.tsx',
+      'editor/Topology.tsx',
+    ],
+    tools: ['list_circuits', 'preview_wiring'],
+    commands: ['connection.', 'controlLink.', 'circuit.'],
+    automation: {
+      planBusLink: { mcp: ['preview_edit'], note: 'Entita busMember.' },
+      planConnectBehind: { mcp: ['preview_edit'], note: 'Entita connection.' },
+      planControl: { mcp: ['preview_edit'], note: 'Entita controlLink.' },
+      planTraveller: { mcp: ['preview_edit'], note: 'Entita controlLink.' },
+    },
+  },
+  {
+    name: 'Automatický návrh zapojení',
+    files: ['editor/ProposalPanel.tsx'],
+    tools: ['list_circuits', 'preview_circuits', 'preview_wiring', 'preview_room_templates'],
+    commands: ['project.setInstallMode'],
+    automation: {
+      proposeWiring: { mcp: ['preview_circuits'] },
+    },
+  },
+  {
+    name: 'Kabely a kabelová tabulka',
+    files: [
+      'editor/CablesView.tsx',
+      'editor/CableSection.tsx',
+      'editor/CableEntry.tsx',
+      'editor/BendHandles.tsx',
+    ],
+    tools: ['list_cables', 'preview_routing'],
+    commands: ['cable.', 'project.setCableReserves'],
+    outputs: {
+      'editor/CablesView.tsx': [{ what: 'kabelová tabulka XLSX', way: { mcp: ['list_cables'] } }],
+    },
+  },
+  {
+    name: 'Kabelové trasy',
+    files: [
+      'editor/AutoRoutePanel.tsx',
+      'editor/AutoRouteLayer.tsx',
+      'editor/RouteLayer.tsx',
+      'editor/RouteProperties.tsx',
+      'editor/InstallationBands.tsx',
+    ],
+    tools: ['list_routes', 'preview_route_network', 'preview_routing'],
+    ribbon: ['guide.route'],
+    commands: ['route.', 'project.setAutoRoute', 'project.setRoutingWeight'],
+    automation: {
+      proposeRoutes: { mcp: ['preview_route_network'] },
+    },
+  },
+  {
+    name: 'Rozvaděč',
+    files: [
+      'editor/PanelView.tsx',
+      'editor/PanelDiagram.tsx',
+      'editor/PanelProperties.tsx',
+      'editor/Panel3D.tsx',
+      'editor/SlidingPanels.tsx',
+      'editor/BlindGroups.tsx',
+      'export/panel-docs.ts',
+      'export/panel-drawing.ts',
+      'export/panel-glb.ts',
+    ],
+    tools: ['list_circuits', 'preview_add_din', 'preview_wiring'],
+    commands: [
+      'panel.acceptReview',
+      'panel.create',
+      'panel.enclosure',
+      'panel.feed',
+      'panel.layout',
+      'panel.remove',
+      'panel.update',
+      'panelDevice.',
+    ],
+    ribbon: ['panelDrawing.exportAll', 'panelDocs.exportAll', 'panelDevice.kind.'],
+    automation: {
+      planTree: { mcp: ['preview_edit'], note: 'Příkaz panel.layout.' },
+    },
+    outputs: {
+      'export/panel-docs.ts': [
+        { what: 'tabulka obvodů XLSX', way: { mcp: ['list_circuits'] } },
+        { what: 'dokumentace rozvaděče SVG', way: { gap: DOCUMENT } },
+        { what: 'dokumentace rozvaděče PDF', way: { gap: DOCUMENT } },
+      ],
+      'export/panel-drawing.ts': [
+        { what: 'schéma SVG', way: { gap: DOCUMENT } },
+        { what: 'schéma PDF', way: { gap: DOCUMENT } },
+      ],
+      'export/panel-glb.ts': [{ what: 'model rozvaděče GLB', way: { gap: DOCUMENT } }],
+    },
+  },
+  {
+    name: 'Import rozvaděče a popisů obvodů',
+    files: ['import/PanelImportDialog.tsx', 'import/LabelsImportDialog.tsx'],
+    tools: ['list_circuits', 'read_project_section'],
+    commands: ['panel.import', 'circuitLabels.'],
+    ribbon: ['labelsImport.open'],
+    automation: {
+      planPanelImport: { except: LOCAL_FILE },
+      planCircuitLabels: { except: LOCAL_FILE },
+    },
+    inputs: {
+      'import/PanelImportDialog.tsx': [{ what: 'schéma rozvaděče', way: { except: LOCAL_FILE } }],
+      'import/LabelsImportDialog.tsx': [
+        { what: 'výkres s popisy obvodů', way: { except: LOCAL_FILE } },
+      ],
+    },
+  },
+  {
+    name: 'KNX, adresy a šablony místností',
+    files: ['editor/KnxView.tsx', 'editor/KnxPlanDialog.tsx', 'editor/KnxSchemeEditor.tsx'],
+    tools: ['list_knx', 'list_room_templates', 'preview_room_templates', 'ets_csv', 'export_ets'],
+    commands: [
+      'busLine.',
+      'busMember.',
+      'groupAddress.',
+      'project.setGroupAddressScheme',
+      'project.setKnxScheme',
+    ],
+    automation: { planKnx: { mcp: ['preview_room_templates'] } },
+    outputs: {
+      'editor/KnxView.tsx': [{ what: 'adresy pro ETS CSV a XML', way: { mcp: ['ets_csv'] } }],
+    },
+  },
+  {
+    name: 'Porovnání s projektem ETS',
+    files: ['editor/KnxEtsImport.tsx'],
+    tools: ['list_knx'],
+    commands: ['knx.sync.apply'],
+    automation: { diffKnxproj: { except: LOCAL_FILE } },
+    inputs: { 'editor/KnxEtsImport.tsx': [{ what: '.knxproj', way: { except: LOCAL_FILE } }] },
+  },
+  {
+    name: 'Osvětlení a LED pásky',
+    files: [
+      'editor/Lighting.tsx',
+      'editor/StripForm.tsx',
+      'editor/StripSwap.tsx',
+      'editor/LedSection.tsx',
+      'editor/LedChannels.tsx',
+      'editor/LedFuse.tsx',
+      'editor/DcBars.tsx',
+    ],
+    tools: [
+      'simulate_lighting',
+      'preview_light_group',
+      'power_report',
+      'read_strip_product',
+      'preview_strip_type',
+      'preview_strip_swap',
+    ],
+    commands: ['project.setLedMaxDrop'],
+    automation: {
+      planStripLinks: { mcp: ['preview_light_group'] },
+      planStripSwap: { mcp: ['preview_strip_swap'] },
+    },
+  },
+  {
+    name: 'Racky a datová síť',
+    files: ['editor/RackView.tsx'],
+    tools: [
+      'list_racks',
+      'list_rack_models',
+      'list_ports',
+      'list_network',
+      'network_bom',
+      'poe_report',
+      'validate_network',
+      'preview_add_rack_device',
+      'preview_add_switch',
+      'preview_switch_port',
+      'preview_rack_size',
+      'preview_cabling',
+      'preview_port_link',
+    ],
+    commands: ['rack.', 'rackDevice.', 'portLink.', 'lowVoltage.'],
+    automation: { proposeCabling: { mcp: ['preview_cabling'] } },
+  },
+  {
+    name: 'Kontroly a normy',
+    files: [
+      'editor/FindingsPanel.tsx',
+      'editor/QuickChecks.tsx',
+      'editor/ComplianceView.tsx',
+      'editor/HelpPanel.tsx',
+    ],
+    tools: ['validate_project', 'validate_network'],
+  },
+  {
+    name: 'Materiál a rozpočet',
+    files: ['editor/RoomBudget.tsx'],
+    tools: ['bill_of_materials'],
+    commands: ['project.materialPrice'],
+    ribbon: ['action.exportBom', 'setup.backup'],
+    outputs: {
+      'editor/RoomBudget.tsx': [
+        { what: 'rozpočet XLSX', way: { mcp: ['bill_of_materials'] } },
+        { what: 'tisk rozpočtu', way: { mcp: ['bill_of_materials'] } },
+      ],
+    },
+  },
+  {
+    name: 'Výkres podlaží',
+    files: ['export/FloorDrawingDialog.tsx', 'export/floor-drawing.ts'],
+    tools: ['render_plan'],
+    ribbon: ['floorDrawing.openAll', 'setup.drawing'],
+    outputs: {
+      'export/floor-drawing.ts': [
+        { what: 'výkres SVG', way: { gap: DOCUMENT } },
+        { what: 'výkres PDF', way: { gap: DOCUMENT } },
+        { what: 'výkres DXF', way: { gap: DOCUMENT } },
+      ],
+    },
+  },
+  {
+    name: 'Stavební deník a faktury',
+    files: [
+      'editor/SiteDiary.tsx',
+      'editor/Invoices.tsx',
+      'editor/InvoicePicker.tsx',
+      'editor/InvoiceBudget.tsx',
+    ],
+    tools: ['read_private_section'],
+    commands: [
+      'project.saveDiaryEntry',
+      'project.deleteDiaryEntry',
+      'project.saveInvoice',
+      'project.deleteInvoice',
+    ],
+    outputs: {
+      'editor/SiteDiary.tsx': [
+        { what: 'příloha faktury', way: { except: 'Přílohy MCP nikdy nevydá.' } },
+      ],
+      'editor/Invoices.tsx': [
+        { what: 'příloha faktury', way: { except: 'Přílohy MCP nikdy nevydá.' } },
+      ],
+    },
+    inputs: {
+      'editor/SiteDiary.tsx': [{ what: 'fotografie', way: { except: LOCAL_FILE } }],
+      'editor/Invoices.tsx': [{ what: 'faktura PDF', way: { except: LOCAL_FILE } }],
+    },
+  },
+  {
+    name: 'Odkazy MCP a schvalování',
+    files: ['LiveMcp.tsx'],
+    ribbon: ['MCP'],
+    tools: [
+      'preview_edit',
+      'proposal_status',
+      'withdraw_proposal',
+      'undo_proposal',
+      'gui_state',
+      'preview_gui',
+    ],
+  },
+  {
+    name: 'Hlášení chyby',
+    files: ['BugReport.tsx'],
+    tools: [],
+    except: 'Hlášení odesílá data mimo aplikaci, proto ho posílá jen uživatel.',
+  },
+];
+
+/** Co jde v aplikaci, ale přes MCP záměrně ne, bez ohledu na scénář. */
+export const reserved = [
+  'Schválení a odmítnutí návrhu',
+  'Odemčení položek',
+  'Smazání projektu a záloh',
+  'Klíče, odkazy a oprávnění MCP',
+  'Výběr souborů z počítače',
+];
+
+/** Soubory .tsx bez vlastního scénáře. */
+export const support: Record<string, string> = {
+  'main.tsx': 'start aplikace',
+  'App.tsx': 'rozložení a klávesové zkratky',
+  'Ribbon.tsx': 'nabídka, tlačítka hlídá pole ribbon',
+  'editor/Editor.tsx': 'plátno, spouští příkazy ostatních scénářů',
+  'editor/Panels.tsx': 'vlastnosti výběru, spouští příkazy ostatních scénářů',
+  'editor/SecondaryView.tsx': 'přepínání pohledů',
+  'editor/Panel.tsx': 'rám postranního panelu',
+  'editor/fields.tsx': 'vstupní pole',
+  'editor/symbols.tsx': 'značky prvků',
+  'editor/VectorSvg.tsx': 'zobrazení vektorového listu',
+  'editor/ZoomBox.tsx': 'posun a zvětšení',
+};

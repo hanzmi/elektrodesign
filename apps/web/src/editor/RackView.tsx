@@ -21,7 +21,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { autoCtx, ids, useProjectStore } from '../store';
-import { deviceCaption } from './ConnectPopover';
+import { deviceCaption } from '../proposalText';
 import { useCircuitLabels } from './circuit-labels';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { cableKey, metres, useCables } from './routing';

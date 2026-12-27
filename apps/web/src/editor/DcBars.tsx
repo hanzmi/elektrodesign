@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCircuitLabels } from './circuit-labels';
-import { deviceCaption } from './ConnectPopover';
+import { deviceCaption } from '../proposalText';
 
 export function useDcBalance() {
   const p = useProjectStore((s) => s.project);

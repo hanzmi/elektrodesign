@@ -16,6 +16,7 @@
     "coverage": "vitest run --coverage",
     "build": "pnpm -r run build",
     "e2e": "pnpm --filter @ed/web run e2e",
+    "mcp:docs": "tsx tools/mcp-docs.ts",
     "prepare": "simple-git-hooks"
   },
   "simple-git-hooks": {

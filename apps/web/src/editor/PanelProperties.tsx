@@ -44,7 +44,7 @@ import { DcBars } from './DcBars';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { useCircuitLabels } from './circuit-labels';
 import { ids, useProjectStore } from '../store';
-import { deviceCaption } from './ConnectPopover';
+import { deviceCaption } from '../proposalText';
 import { LedChannels } from './LedChannels';
 import { LedFuse } from './LedFuse';
 import { OptionalNumberField, SelectField, TextField } from './fields';
