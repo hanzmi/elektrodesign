@@ -20,6 +20,17 @@ const paging = {
   limit: z.int().min(1).max(100).default(50),
 };
 const port = z.int().positive();
+export const derivedProduct = z.strictObject({
+  baseCode: id,
+  code: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}$/),
+  name: z.string().trim().min(1).max(180),
+  manufacturer: id.optional(),
+  series: id.optional(),
+  orderCode: id.optional(),
+  priceCzk: z.number().nonnegative().optional(),
+  datasheetUrl: stripInput.shape.url,
+  poeW: z.number().nonnegative().optional(),
+});
 const backupId = z.strictObject({ backupId: id });
 export const features = {
   list_backups: {
@@ -69,7 +80,7 @@ export const features = {
   preview_products: {
     mode: 'proposal',
     description:
-      'Nové položky bez vzoru. Elektro podle category, ostatní podle catalog (series, block v mm, cable, rack, din s parameters). Porty switche od 1 v pořadí. Po potvrzení jsou v katalogu projektu.',
+      'Nové položky bez vzoru. Elektro podle category, ostatní podle catalog (series, block v mm, cable, rack, din s parameters). Porty switche od 1 v pořadí. Po potvrzení jsou v katalogu projektu. Výrobek i jeho umístění v jedné dávce umí preview_edit s entitou product.',
     schema: z.strictObject({ items: z.array(newProduct).min(1).max(50) }),
   },
   preview_add_rack_device: {
@@ -104,22 +115,7 @@ export const features = {
     description:
       'Vytvořit vlastní položky projektu ze vzorů list_catalog. Zdědí technické parametry vzoru. Po schválení lze nové kódy použít v preview_add_devices.',
     schema: z.strictObject({
-      items: z
-        .array(
-          z.strictObject({
-            baseCode: id,
-            code: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}$/),
-            name: z.string().trim().min(1).max(180),
-            manufacturer: id.optional(),
-            series: id.optional(),
-            orderCode: id.optional(),
-            priceCzk: z.number().nonnegative().optional(),
-            datasheetUrl: stripInput.shape.url,
-            poeW: z.number().nonnegative().optional(),
-          }),
-        )
-        .min(1)
-        .max(50),
+      items: z.array(derivedProduct).min(1).max(50),
     }),
   },
   preview_add_devices: {

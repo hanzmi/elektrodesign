@@ -1,10 +1,10 @@
 import { compareProjects } from '@ed/io';
 import { backupActions, listBackups, readBackup } from './backups';
 import { nextPanelDeviceLabel } from '@ed/electrical';
-import { builtins, productRows } from './productRows';
+import { productRows } from './productRows';
+import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as net from './mcpNetwork';
 import * as auto from './mcpAutomation';
-import { catalogItemSchema } from '@ed/catalog';
 import { products } from './editor/masonryProducts';
 import { cableOptions } from './networkCables';
 import { CATALOG_CATEGORIES, DEFAULT_CATALOG_CZ, extraProducts } from '@ed/catalog';
@@ -163,27 +163,7 @@ const handlers: Handlers = {
     ],
   }),
   preview_products(p, itemOf, { items }) {
-    const seen = new Set([...p.catalogItems, ...builtins].map((v) => v.code));
-    const names = new Set<string>([
-      ...products.map((p) => 'block:' + p.name),
-      ...[...cableOptions(p, 'data'), ...cableOptions(p, 'coax')].map((n) => 'cable:' + n),
-      ...DEFAULT_CATALOG_CZ.series.map((v) => 'series:' + v.manufacturer + ' / ' + v.name),
-    ]);
-    for (const v of extraProducts(p)) {
-      if (v.catalog === 'series') names.add('series:' + v.manufacturer + ' / ' + v.name);
-      if (v.catalog === 'block') names.add('block:' + v.name);
-    }
-    for (const v of items) {
-      if (seen.has(v.code) || itemOf(v.code) || Object.hasOwn(Object.prototype, v.code))
-        throw Error('Obsazený nebo rezervovaný kód ' + v.code);
-      seen.add(v.code);
-      if ('catalog' in v && v.catalog !== 'rack' && v.catalog !== 'din') {
-        const key =
-          v.catalog + ':' + (v.catalog === 'series' ? v.manufacturer + ' / ' + v.name : v.name);
-        if (names.has(key)) throw Error('Duplicitní název ' + key);
-        names.add(key);
-      }
-    }
+    checkNewProducts(p, itemOf, items);
     return {
       operations: [
         {
@@ -211,40 +191,15 @@ const handlers: Handlers = {
       data,
     })),
   }),
-  preview_catalog_items(p, itemOf, args) {
-    const seen = new Set([...p.catalogItems, ...builtins].map((i) => i.code));
-    const items = args.items.map(
-      ({ baseCode, code, name, manufacturer, series, orderCode, priceCzk, datasheetUrl, poeW }) => {
-        if (seen.has(code) || itemOf(code) || Object.hasOwn(Object.prototype, code))
-          throw Error('Obsazený nebo rezervovaný kód ' + code);
-        seen.add(code);
-        const base = itemOf(baseCode);
-        if (!base) throw Error('Neznámý vzor ' + baseCode);
-        if (poeW !== undefined && !base.lowVoltage)
-          throw Error('Vzor ' + baseCode + ' nemá parametry slaboproudu.');
-        return catalogItemSchema.parse({
-          ...base,
-          code,
-          name,
-          manufacturer: manufacturer ?? null,
-          series: series ?? null,
-          orderCode: orderCode ?? null,
-          priceCzk: priceCzk ?? null,
-          datasheetUrl: datasheetUrl ?? null,
-          ...(poeW !== undefined ? { lowVoltage: { ...base.lowVoltage, poeW } } : {}),
-        });
+  preview_catalog_items: (p, itemOf, { items }) => ({
+    operations: [
+      {
+        action: 'update',
+        entity: 'command',
+        data: { type: 'catalog.saveItems', payload: { items: deriveProducts(p, itemOf, items) } },
       },
-    );
-    return {
-      operations: [
-        {
-          action: 'update',
-          entity: 'command',
-          data: { type: 'catalog.saveItems', payload: { items } },
-        },
-      ],
-    };
-  },
+    ],
+  }),
 
   preview_switch_port(_p, _item, { switchDeviceId, port, ...fields }) {
     if (!Object.keys(fields).length) throw Error('Chybí nastavení portu.');
