@@ -9,8 +9,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { z } from 'zod';
 import { type Project } from '@ed/core';
 import { useCatalog } from './catalog';
-import { busLineChain, billOfMaterials, groupAddressCsv, groupAddressXml } from '@ed/electrical';
-import { useRoutingOptions, tableFor } from './editor/routing';
+import { busLineChain, groupAddressCsv, groupAddressXml } from '@ed/electrical';
+import { useRoutingOptions } from './editor/routing';
 import { wiringProposal, detail, proposal, type Proposal } from './mcpData';
 import { type KnxDetail, listRoomTemplates, page, previewRoomTemplates } from './mcpKnx';
 import { useProjectStore } from './store';
@@ -192,8 +192,6 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
           else if (name === 'list_geometry') data = listGeometry(p, args);
           else if (name === 'list_catalog') data = listCatalog(catalogRef.current, args);
           else if (name === 'gui_state' && gui) data = gui.state(args);
-          else if (name === 'bill_of_materials')
-            data = billOfMaterials(p, catalogRef.current, undefined, tableFor(p, routing.current));
           else if (name === 'list_knx')
             data = {
               lines: read(p, 'project_summary')?.knx,

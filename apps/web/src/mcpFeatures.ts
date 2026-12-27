@@ -1,5 +1,6 @@
 import { newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
+import { BOM_GROUPS } from '../../../packages/electrical/src/bom-groups';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
 export const stripInput = z.strictObject({
   name: z.string().trim().min(1).max(180),
@@ -196,10 +197,23 @@ export const features = {
     description: 'Nezapojené porty, PoE a nálezy na datových a koaxiálních kabelech.',
     schema: z.strictObject(paging),
   },
+  bill_of_materials: {
+    mode: 'read',
+    description:
+      'Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osvětlení, kabely, racky, patch kabely, zdivo, překlady, věnce, izolace a práce. Množství v ks, m, m², ceny v Kč. roomId omezí na místnost (none = společné položky), entityId na řádky jednoho prvku, rámečku, stěny nebo otvoru. sources=true přidá ID zdrojů každého řádku. comparison porovnává součet místností s celkem, issues jsou neúplné stěny.',
+    schema: z.strictObject({
+      offset: paging.offset,
+      limit: z.int().min(1).max(500).default(100),
+      roomId: id.optional(),
+      entityId: id.optional(),
+      group: z.enum(BOM_GROUPS).optional(),
+      sources: z.boolean().default(false),
+    }),
+  },
   network_bom: {
     mode: 'read',
     description:
-      'Soupis datových a koaxiálních zařízení, portů, kabelů a počtu propojek panel–switch.',
+      'Podrobnosti slaboproudu: porty, zakončení, kabely a propojky panel–switch. Stejné kusy už obsahuje bill_of_materials, nesčítat.',
     schema: z.strictObject({}),
   },
   preview_cabling: {

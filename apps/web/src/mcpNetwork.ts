@@ -1,6 +1,7 @@
 import { createUlidGenerator, type Id, type Project } from '@ed/core';
 import {
   cableTable,
+  rackQuantities,
   roomFinder,
   summarizeCables,
   type ItemOf,
@@ -181,7 +182,8 @@ export function network(
       }
   }
   if (mode === 'list') return page(rows, args);
-  if (mode === 'bom')
+  if (mode === 'bom') {
+    const network = rackQuantities(p);
     return {
       dataPorts,
       coaxPorts,
@@ -193,7 +195,7 @@ export function network(
         coaxEnds: 2 * links.filter((l) => l.kind === 'coax').length,
       },
       note: 'Počty zakončení, nikoli kusy samostatných keystonů. Integrované konektory ani délky patchcordů nejsou v modelu rozlišené.',
-      patchCords: links.filter((l) => l.switchDeviceId).length,
+      patchCords: network.patchCords.length,
       cables: summarizeCables(cables).totals,
       devices: Array.from(counts, ([code, count]) => ({
         code,
@@ -201,16 +203,15 @@ export function network(
         count,
       })),
       racks: Object.keys(p.racks).length,
-      rackDevices: Object.values(p.rackDevices).map(
-        ({ rackId, kind, label, ports, modelCode }) => ({
-          modelCode: modelCode ?? null,
-          rackId,
-          kind,
-          label,
-          ports,
-        }),
-      ),
+      rackDevices: network.devices.map(({ rackId, kind, label, ports, modelCode }) => ({
+        modelCode: modelCode ?? null,
+        rackId,
+        kind,
+        label,
+        ports,
+      })),
     };
+  }
   const occupied = new Map<string, Id>();
   for (const l of links) {
     const d = p.devices[l.deviceId];

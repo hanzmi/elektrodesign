@@ -13,10 +13,12 @@ function options(opts?: RoutingOptions) {
   return opts;
 }
 import { stripItem, readStrip } from './stripTypes';
-import { planStripLinks } from '@ed/electrical';
+import { entityBom, filterBom, planStripLinks } from '@ed/electrical';
+import { bomFor, bomRow, roomComparison } from './bomView';
+import { tableFor } from './editor/routing';
+import i18n from './i18n';
 import { poeReport } from '@ed/lowvoltage';
-import { masonryView } from './masonryView';
-import { masonryCorners, masonryPlan } from '@ed/geometry';
+import { masonryCorners, masonryPlan, masonryView } from '@ed/geometry';
 import { groupAddressCsv, groupAddressXml, dcBalance, ledChannelLoads } from '@ed/electrical';
 import type { z } from 'zod';
 import { editorCommands, type Project, type Id, createUlidGenerator } from '@ed/core';
@@ -203,6 +205,76 @@ const handlers: Handlers = {
   list_ports: (p, _, a) => net.ports(p, a),
   list_network: (p, _, a, o) => net.network(p, options(o), a, 'list'),
   validate_network: (p, _, a, o) => net.network(p, options(o), a, 'validate'),
+  bill_of_materials(p, _item, args, opts, library) {
+    const catalog = { ...DEFAULT_CATALOG_CZ, items: library ?? DEFAULT_CATALOG_CZ.items };
+    const bom = bomFor(p, catalog, tableFor(p, options(opts)));
+    const { roomId, entityId, group, offset, limit } = args;
+    if (roomId && roomId !== 'none' && !p.rooms[roomId as Id])
+      throw Error('Neznámá místnost ' + roomId);
+    if (
+      entityId &&
+      ![p.devices, p.assemblies, p.walls, p.openings, p.panelDevices, p.rackDevices].some((map) =>
+        Object.hasOwn(map, entityId),
+      )
+    )
+      throw Error('Neznámý prvek ' + entityId);
+    let lines = entityId ? entityBom(p, bom.lines, entityId as Id) : bom.lines;
+    if (roomId) lines = filterBom(lines, (s) => (s.roomId ?? 'none') === roomId);
+    if (group) lines = lines.filter((l) => l.spec.group === group);
+    const { rows, ...totals } = roomComparison(p, lines, i18n.t);
+    const czk = (cents: number) => cents / 100;
+    return {
+      total: lines.length,
+      offset,
+      items: lines.slice(offset, offset + limit).map((line) => {
+        const { sources, spec, name, key, trade, unit, qty, missing, price, own, cost } = bomRow(
+          p,
+          line,
+          i18n.t,
+        );
+        const { group, ...parameters } = spec;
+        return {
+          key,
+          group,
+          trade,
+          name,
+          qty,
+          unit,
+          missing,
+          priceCzk: price,
+          ownPrice: own,
+          totalCzk: cost === null ? null : czk(cost),
+          parameters:
+            'item' in parameters
+              ? {
+                  code: parameters.code,
+                  category: parameters.item?.category ?? null,
+                  manufacturer: parameters.item?.manufacturer ?? null,
+                  orderCode: parameters.item?.orderCode ?? null,
+                }
+              : parameters,
+          ...(args.sources ? { sources } : {}),
+        };
+      }),
+      materialCzk: czk(totals.materialCents),
+      workCzk: czk(totals.workCents),
+      totalCzk: czk(totals.totalCents),
+      unpriced: totals.unpriced,
+      missing: totals.missing,
+      comparison: {
+        rooms: rows.map((r) => ({
+          roomId: r.id,
+          name: r.name,
+          materialCzk: czk(r.material),
+          workCzk: czk(r.work),
+        })),
+        sumCzk: czk(totals.sumCents),
+        roundingCzk: czk(totals.roundingCents),
+        mismatched: totals.mismatched,
+      },
+      issues: bom.issues,
+    };
+  },
   network_bom: (p, _, _a, o) => net.network(p, options(o), { offset: 0, limit: 50 }, 'bom'),
   poe_report: net.poe,
   preview_cabling: net.cabling,

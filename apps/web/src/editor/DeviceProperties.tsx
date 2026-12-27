@@ -1,3 +1,4 @@
+import { RoomBudget } from './RoomBudget';
 import { CableEntry } from './CableEntry';
 import { DeviceGroup } from './DeviceGroup';
 import { SocketRow } from './SocketRow';
@@ -83,6 +84,7 @@ export function DeviceProperties(props: { id: Id }) {
       {(isPowered(item ?? null) || isContact(item ?? null) || isExtraLowVoltage(item ?? null)) && (
         <LinkStatus deviceId={d.id} labels={labels} testId="link-status" />
       )}
+      <RoomBudget key={'budget' + d.id} entityId={d.id} />
       {item?.category !== 'panel' && (
         <button data-testid="device-connect" onClick={() => setConnectFor(d.id)}>
           {t('link.open')}
@@ -195,6 +197,7 @@ export function AssemblyProperties(props: { id: Id }) {
         value={a.boxType ?? ''}
         onCommit={(v) => dispatch(updateAssembly({ id: a.id, boxType: v || null }))}
       />
+      <RoomBudget key={'budget' + a.id} entityId={a.id} />
       <button data-testid="assembly-split" onClick={() => dispatch(splitAssembly({ id: a.id }))}>
         {t('assembly.split')}
       </button>
