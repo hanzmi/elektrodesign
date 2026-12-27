@@ -1,3 +1,4 @@
+export * from './backup';
 export * from './edc';
 export * from './errors';
 export * from './migrations';

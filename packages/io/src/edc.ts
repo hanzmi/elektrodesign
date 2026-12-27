@@ -27,17 +27,25 @@ export interface LoadedProject {
 
 /** Uloží projekt do souboru .edc (ZIP: manifest.json, project.json, assets/…). */
 export function saveEdc(project: Project, options: SaveOptions = {}): Uint8Array {
-  const valid = parseProject(project);
+  return packEdc(parseProject(project), options);
+}
+
+/**
+ * Zabalí data projektu bez ověření schématu. Slouží jen k zachování projektu, který tato verze
+ * neumí načíst; platný projekt ukládá `saveEdc`.
+ */
+export function packEdc(raw: unknown, options: SaveOptions = {}): Uint8Array {
+  const version = (raw as { schemaVersion?: unknown } | null | undefined)?.schemaVersion;
   const manifest: EdcManifest = {
     format: 'edc',
     formatVersion: 1,
-    schemaVersion: SCHEMA_VERSION,
+    schemaVersion: Number.isInteger(version) && Number(version) >= 0 ? Number(version) : 0,
     appVersion: options.appVersion ?? '0.0.0',
     savedAt: options.savedAt ?? new Date().toISOString(),
   };
   const files: Record<string, Uint8Array> = {
     'manifest.json': strToU8(stableStringify(manifest)),
-    'project.json': strToU8(stableStringify(valid)),
+    'project.json': strToU8(stableStringify(raw ?? null)),
   };
   for (const [name, bytes] of Object.entries(options.assets ?? {})) {
     if (name.includes('..') || name.startsWith('/')) {
@@ -62,8 +70,12 @@ function readJson(
   }
 }
 
-/** Načte soubor .edc, ověří ho a převede na aktuální verzi schématu. */
-export function loadEdc(bytes: Uint8Array): LoadedProject {
+/** Přečte obsah souboru .edc bez migrace a kontroly projektu. */
+export function unpackEdc(bytes: Uint8Array): {
+  raw: unknown;
+  manifest: EdcManifest;
+  assets: Record<string, Uint8Array>;
+} {
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(bytes);
@@ -79,6 +91,17 @@ export function loadEdc(bytes: Uint8Array): LoadedProject {
     });
   }
   const raw = readJson(files, 'project.json', 'missing-project');
+  const assets: Record<string, Uint8Array> = {};
+  for (const [name, data] of Object.entries(files)) {
+    if (name.startsWith('assets/') && !name.endsWith('/'))
+      assets[name.slice('assets/'.length)] = data;
+  }
+  return { raw, manifest: manifestResult.data, assets };
+}
+
+/** Načte soubor .edc, ověří ho a převede na aktuální verzi schématu. */
+export function loadEdc(bytes: Uint8Array): LoadedProject {
+  const { raw, manifest, assets } = unpackEdc(bytes);
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new EdcError('invalid-project', 'project.json musí být objekt.');
   }
@@ -93,14 +116,9 @@ export function loadEdc(bytes: Uint8Array): LoadedProject {
     const detail = cause instanceof ZodError ? `: ${cause.issues[0]?.message ?? ''}` : '';
     throw new EdcError('invalid-project', `Projekt neodpovídá schématu${detail}`, { cause });
   }
-  const assets: Record<string, Uint8Array> = {};
-  for (const [name, data] of Object.entries(files)) {
-    if (name.startsWith('assets/') && !name.endsWith('/'))
-      assets[name.slice('assets/'.length)] = data;
-  }
   return {
     project,
-    manifest: manifestResult.data,
+    manifest,
     assets,
     migratedFrom: before === SCHEMA_VERSION ? null : (before as number),
   };
