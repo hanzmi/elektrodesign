@@ -4,7 +4,7 @@ import { History, createProject, createSeededIdGenerator, type Id } from '@ed/co
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import { setDeviceFlags } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
-import { editProposal, replay, undoProposal } from './mcpEdit';
+import { editProposal, prepareProposal, replay, undoProposal } from './mcpEdit';
 const opts = {
   profile: loadBuiltinProfile('CZ-2026-12'),
   itemOf: (code: string) => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code) ?? null,
@@ -368,4 +368,93 @@ it('ukládá přes MCP vlastní CCT se dvěma kanály a oddělí metry a ceny po
       .devices.map((d) => d.lengthM! * d.item!.priceCzk!)
       .sort(),
   ).toEqual([300, 600]);
+});
+
+it('MCP síť – dvojzásuvka, kamera a TV se připojí až po schválení, porty jsou od 1', () => {
+  const { run, history } = setup();
+  const placed = run([
+    floor,
+    ...['GEN-DR', 'GEN-DZ-2', 'GEN-KAM', 'GEN-TV'].map((catalogCode, i) =>
+      create('device', '$d' + i, {
+        floorId: '$f',
+        catalogCode,
+        placement: { kind: 'free', x: 200 + i * 800, y: 400, rotationDeg: 0 },
+      }),
+    ),
+  ]);
+  const proposal = () => runFeature('preview_cabling', history.state, opts.itemOf, {});
+  expect(proposal).toThrow(/noRack/);
+  const cmd = (type: string, payload: object) => ({
+    action: 'update',
+    entity: 'command',
+    data: { type, payload },
+  });
+  const { after: before } = run([
+    cmd('rack.create', { deviceId: placed.ids['$d0'], label: 'DR1', heightU: 12 }),
+    cmd('lowVoltage.settings', { dataCableType: 'CAT6A', coaxCableType: 'RG6' }),
+  ]);
+  expect(runFeature('validate_network', before, opts.itemOf, {}, opts)).toMatchObject({
+    summary: { missingRackLink: 4 },
+  });
+  const preview = prepareProposal(proposal(), opts);
+  expect(Object.keys(before.portLinks)).toHaveLength(0);
+  const p = history.executeBatch(
+    preview.commands,
+    replay(preview.generated!, preview.automation),
+    'auto',
+  );
+  expect(Object.values(p.portLinks)).toHaveLength(4);
+  expect(Object.values(p.portLinks).every((l) => l.origin === 'auto' && !l.locked)).toBe(true);
+  expect(runFeature('list_racks', p, opts.itemOf, {})).toMatchObject({ items: [{ freeU: 9 }] });
+  const deviceId = placed.ids['$d1']!;
+  expect(runFeature('list_network', p, opts.itemOf, { deviceId }, opts)).toMatchObject({
+    total: 2,
+    items: [
+      { port: 1, rackPort: 1, switchPort: 1, cable: { type: 'CAT6A' } },
+      { port: 2, rackPort: 2 },
+    ],
+  });
+  expect(runFeature('network_bom', p, opts.itemOf, {}, opts)).toMatchObject({
+    dataPorts: 3,
+    coaxPorts: 1,
+    patchCords: 3,
+  });
+  expect(runFeature('poe_report', p, opts.itemOf, {})).toMatchObject([
+    { devices: 1, poe: true, remainingW: null },
+  ]);
+  const l = Object.values(p.portLinks).find((l) => l.deviceId === deviceId && l.port === 0)!;
+  expect(
+    runFeature('list_ports', p, opts.itemOf, {
+      rackDeviceId: l.switchDeviceId,
+      freeOnly: true,
+      limit: 1,
+    }),
+  ).toMatchObject({ total: 5, items: [{ port: 4 }] });
+  expect(
+    undoProposal(
+      p,
+      { proposalId: preview.proposalId },
+      { before, after: p, proposalId: preview.proposalId },
+      opts,
+    ).undoOf,
+  ).toBe(preview.proposalId);
+  const link = (port: number, rackPort: number) =>
+    runFeature('preview_port_link', p, opts.itemOf, {
+      deviceId,
+      kind: 'data',
+      port,
+      rackDeviceId: l.rackDeviceId,
+      rackPort,
+      switchDeviceId: l.switchDeviceId,
+      switchPort: 4,
+    });
+  expect(() => link(0, 4)).toThrow();
+  expect(() => link(3, 4)).toThrow(/nemá port/);
+  expect(() => run(link(1, 2).operations)).toThrow(/obsazen/);
+  const manual = run(link(1, 4).operations);
+  expect(manual.after.portLinks[l.id]).toMatchObject({ rackPort: 3, switchPort: 3, locked: true });
+  expect(() => run(link(1, 5).operations)).toThrow(/Zamčen/);
+  expect(undoProposal(manual.after, { proposalId: manual.proposalId }, manual, opts).undoOf).toBe(
+    manual.proposalId,
+  );
 });

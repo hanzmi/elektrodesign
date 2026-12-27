@@ -187,7 +187,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               .parse(args);
             data = readSection(p, query, true);
           } else if (feature && features[feature].mode === 'read')
-            data = await runFeature(feature, p, routing.current.itemOf, args);
+            data = await runFeature(feature, p, routing.current.itemOf, args, routing.current);
           else if (name === 'list_geometry') data = listGeometry(p, args);
           else if (name === 'list_catalog') data = listCatalog(catalogRef.current, args);
           else if (name === 'gui_state' && gui) data = gui.state(args);
@@ -248,23 +248,25 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
             )
               throw Error('Vrácení vyžaduje souhlas pro deník a faktury.');
             const next = prepareProposal(
-              feature
-                ? editProposal(
-                    p,
-                    runFeature(feature, p, routing.current.itemOf, args),
-                    routing.current,
-                  )
-                : name === 'undo_proposal'
-                  ? undoProposal(p, args, last.current, routing.current)
-                  : name === 'preview_edit'
-                    ? editProposal(p, args, routing.current, allowRecords)
-                    : name === 'preview_gui' && gui
-                      ? gui.preview(args)
-                      : name === 'preview_routing'
-                        ? routingProposal(p, args, routing.current)
-                        : name === 'preview_wiring'
-                          ? wiringProposal(p, args, routing.current)
-                          : proposal(p, args),
+              feature === 'preview_cabling'
+                ? runFeature(feature, p, routing.current.itemOf, args)
+                : feature
+                  ? editProposal(
+                      p,
+                      runFeature(feature, p, routing.current.itemOf, args),
+                      routing.current,
+                    )
+                  : name === 'undo_proposal'
+                    ? undoProposal(p, args, last.current, routing.current)
+                    : name === 'preview_edit'
+                      ? editProposal(p, args, routing.current, allowRecords)
+                      : name === 'preview_gui' && gui
+                        ? gui.preview(args)
+                        : name === 'preview_routing'
+                          ? routingProposal(p, args, routing.current)
+                          : name === 'preview_wiring'
+                            ? wiringProposal(p, args, routing.current)
+                            : proposal(p, args),
               routing.current,
             );
             if (
@@ -643,7 +645,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               s.batch(
                 chosen?.commands ?? pending.commands,
                 'Návrh MCP',
-                replay(pending.generated ?? []),
+                replay(pending.generated ?? [], pending.automation),
               );
               const error = useProjectStore.getState().commandError;
               const after = useProjectStore.getState().project;

@@ -13,7 +13,76 @@ export const stripInput = z.strictObject({
 });
 const pct = z.number().min(0).max(100);
 const id = z.string().min(1);
+const paging = {
+  offset: z.int().nonnegative().default(0),
+  limit: z.int().min(1).max(100).default(50),
+};
+const port = z.int().positive();
 export const features = {
+  list_racks: {
+    mode: 'read',
+    description: 'Racky, obsazení v U, přístroje a nastavení kabeláže.',
+    schema: z.strictObject({ ...paging, rackId: id.optional() }),
+  },
+  list_ports: {
+    mode: 'read',
+    description: 'Porty přístrojů racku od 1. Volné znamená bez evidované vazby.',
+    schema: z.strictObject({
+      ...paging,
+      rackId: id.optional(),
+      rackDeviceId: id.optional(),
+      freeOnly: z.boolean().optional(),
+    }),
+  },
+  list_network: {
+    mode: 'read',
+    description:
+      'Datové a koaxiální porty od 1 včetně nezapojených, místnost, kabel, panel a switch.',
+    schema: z.strictObject({
+      ...paging,
+      rackId: id.optional(),
+      deviceId: id.optional(),
+      roomId: id.optional(),
+      unconnectedOnly: z.boolean().optional(),
+    }),
+  },
+  poe_report: {
+    mode: 'read',
+    description:
+      'PoE přístroje, příkon a rezerva ve W pro každý switch. null znamená neznámou hodnotu.',
+    schema: z.strictObject({}),
+  },
+  validate_network: {
+    mode: 'read',
+    description: 'Nezapojené porty, PoE a nálezy na datových a koaxiálních kabelech.',
+    schema: z.strictObject(paging),
+  },
+  network_bom: {
+    mode: 'read',
+    description:
+      'Soupis datových a koaxiálních zařízení, portů, kabelů a počtu propojek panel–switch.',
+    schema: z.strictObject({}),
+  },
+  preview_cabling: {
+    mode: 'proposal',
+    description:
+      'Automatický návrh zapojení dat a TV do racků podle editoru, včetně panelů a switchů. Potvrzuje uživatel.',
+    schema: z.strictObject({}),
+  },
+  preview_port_link: {
+    mode: 'proposal',
+    description:
+      'Ruční propojení na patch panel nebo TV rozbočovač. Čísla portů od 1. Vynechání switche zruší jeho přiřazení. Ruční spoj se zamkne. Potvrzuje uživatel.',
+    schema: z.strictObject({
+      deviceId: id,
+      kind: z.enum(['data', 'coax']),
+      port,
+      rackDeviceId: id,
+      rackPort: port,
+      switchDeviceId: id.optional(),
+      switchPort: port.optional(),
+    }),
+  },
   read_strip_product: {
     mode: 'read',
     description:

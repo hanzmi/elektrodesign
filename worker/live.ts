@@ -426,6 +426,11 @@ export class LiveProject {
           'gui_screenshot',
           'render_plan',
           'preview_edit',
+          'preview_cabling',
+          'list_network',
+          'network_bom',
+          'validate_network',
+          'preview_port_link',
           'preview_room_templates',
           'undo_proposal',
         ].includes(params?.name ?? '')

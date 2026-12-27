@@ -1,3 +1,10 @@
+import * as net from './mcpNetwork';
+import type { Proposal } from './mcpData';
+import type { RoutingOptions } from '@ed/electrical';
+function options(opts?: RoutingOptions) {
+  if (!opts) throw Error('Chybí nastavení tras.');
+  return opts;
+}
 import { stripItem, readStrip } from './stripTypes';
 import { planStripLinks } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
@@ -16,9 +23,22 @@ type Handlers = {
     p: Project,
     itemOf: ItemOf,
     args: z.infer<(typeof features)[K]['schema']>,
-  ) => (typeof features)[K]['mode'] extends 'read' ? unknown : { operations: object[] };
+    opts?: RoutingOptions,
+  ) => K extends 'preview_cabling'
+    ? Proposal
+    : (typeof features)[K]['mode'] extends 'read'
+      ? unknown
+      : { operations: object[] };
 };
 const handlers: Handlers = {
+  list_racks: (p, _, a) => net.racks(p, a),
+  list_ports: (p, _, a) => net.ports(p, a),
+  list_network: (p, _, a, o) => net.network(p, options(o), a, 'list'),
+  validate_network: (p, _, a, o) => net.network(p, options(o), a, 'validate'),
+  network_bom: (p, _, _a, o) => net.network(p, options(o), { offset: 0, limit: 50 }, 'bom'),
+  poe_report: net.poe,
+  preview_cabling: net.cabling,
+  preview_port_link: net.portLink,
   read_strip_product(_p, _item, { url }) {
     return readStrip(url);
   },
@@ -160,9 +180,15 @@ const handlers: Handlers = {
     };
   },
 };
-export function runFeature<K extends Feature>(name: K, p: Project, itemOf: ItemOf, args: unknown) {
+export function runFeature<K extends Feature>(
+  name: K,
+  p: Project,
+  itemOf: ItemOf,
+  args: unknown,
+  opts?: RoutingOptions,
+) {
   const input = features[name].schema.parse(args) as z.infer<(typeof features)[K]['schema']>;
-  return handlers[name](p, itemOf, input);
+  return handlers[name](p, itemOf, input, opts);
 }
 
 export function readSection(
