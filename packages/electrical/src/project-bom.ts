@@ -112,7 +112,7 @@ const BOX_CATEGORIES: readonly CatalogCategory[] = [
   'ezsKeypad',
 ];
 
-function deviceTrade(item: CatalogItem | null): BomTrade {
+export function deviceTrade(item: CatalogItem | null): BomTrade {
   if (!item) return 'electrical';
   if (item.category.startsWith('knx')) return 'knx';
   if (item.led || item.category === 'luminaire') return 'lighting';
