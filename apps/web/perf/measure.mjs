@@ -19,6 +19,14 @@ const EDGE = { dum: [1200, 900], velky: [1200, 900], limit: [1000, 750] };
 if (!size || !Object.hasOwn(EDGE, size))
   throw new Error('Použití: measure.mjs <dum|velky|limit> [složka sestavení]');
 
+const result = {};
+/** Zaseknutý běh skončí chybou, místo aby čekal donekonečna. */
+const LIMIT_MS = 150_000;
+setTimeout(() => {
+  console.error(`Měření nedoběhlo do ${LIMIT_MS / 1000} s. Hotové části:`, result);
+  process.exit(1);
+}, LIMIT_MS).unref();
+
 const temp = mkdtempSync(join(tmpdir(), 'elektrodesign-perf-'));
 const file = join(temp, `${size}.edc`);
 execFileSync(process.execPath, ['--import', 'tsx', 'tools/perf/house-file.ts', size, file], {
@@ -88,7 +96,8 @@ for (let i = 0; i < 3; i++) {
   await page.close();
 }
 const { page } = await open();
-const result = { 'start ms': median(starts), 'JS při startu kB': round(bytes / 1000) };
+result['start ms'] = median(starts);
+result['JS při startu kB'] = round(bytes / 1000);
 const opened = await blocked(page, async () => {
   await page.getByTestId('open-input').setInputFiles(file);
   await page.waitForFunction(
@@ -107,6 +116,45 @@ const zoom = await blocked(page, async () => {
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, i % 2 ? 100 : -100);
 });
 result['přiblížení: nejdelší blokace ms'] = round(zoom.longest);
+/** Doby snímků během plynulého gesta: 95. percentil v ms (60 fps = 17). */
+const frames = async (gesture) => {
+  await page.evaluate(() => {
+    window.__frames = [];
+    let last = performance.now();
+    const tick = (now) => {
+      window.__frames?.push(now - last);
+      last = now;
+      if (window.__frames) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const task = await blocked(page, gesture);
+  const list = await page.evaluate(() => {
+    const f = window.__frames;
+    window.__frames = null;
+    return f.slice(1);
+  });
+  // po gestu stránka 700 ms stojí, ty snímky se nepočítají
+  const busy = list.slice(0, Math.max(1, list.length - 42)).sort((a, b) => a - b);
+  return { longest: task.longest, p95: busy[Math.floor(busy.length * 0.95)] };
+};
+const middle = [centre.x + centre.width / 2, centre.y + centre.height / 2];
+const pan = await frames(async () => {
+  await page.mouse.down({ button: 'right' });
+  // tam a zpět po 6 px, 120 kroků
+  for (let i = 1; i <= 120; i++) {
+    const d = 6 * (30 - Math.abs((i % 60) - 30));
+    await page.mouse.move(middle[0] + d, middle[1] + d / 2);
+  }
+  await page.mouse.up({ button: 'right' });
+});
+result['posouvání: nejdelší blokace ms'] = round(pan.longest);
+result['posouvání: 95 % snímků do ms'] = round(pan.p95);
+const wheel = await frames(async () => {
+  for (let i = 0; i < 60; i++) await page.mouse.wheel(0, i % 20 < 10 ? -100 : 100);
+});
+result['plynulé přiblížení: nejdelší blokace ms'] = round(wheel.longest);
+result['plynulé přiblížení: 95 % snímků do ms'] = round(wheel.p95);
 const at = async ([x, y]) => {
   const box = await editor.boundingBox();
   const n = async (k) => Number(await editor.getAttribute(`data-${k}`));
