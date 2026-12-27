@@ -157,7 +157,10 @@ function panelDeviceRows(
 }
 
 /** Katalog trhu + vlastní položky projektu (vlastní mají přednost). */
-export function projectCatalogItems(project: Project, base: Catalog): Map<string, CatalogItem> {
+export function projectCatalogItems(
+  project: Pick<Project, 'catalogItems'>,
+  base: Catalog,
+): Map<string, CatalogItem> {
   const map = new Map(base.items.map((i) => [i.code, i]));
   // staré kódy (katalog podle výrobců) ukazují na obecnou položku
   for (const [old, code] of Object.entries(LEGACY_CATALOG_CODES)) {

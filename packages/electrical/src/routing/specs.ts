@@ -187,3 +187,11 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
       a.kind.localeCompare(b.kind) || a.deviceId.localeCompare(b.deviceId) || a.port - b.port,
   );
 }
+
+export function endpointKey(v: Pick<CableSpec, 'deviceId' | 'kind' | 'port'>) {
+  return v.deviceId + '#' + v.kind + '#' + v.port;
+}
+
+export function cablesByEndpoint(p: Project) {
+  return new Map(Object.values(p.cables).map((c) => [endpointKey(c), c]));
+}
