@@ -102,7 +102,21 @@ V online MCP použijte `list_products` s volitelnými parametry `catalog`, `sear
 Příklad vstupu `preview_products` pro fiktivní model
 
 ```json
-{"items":[{"catalog":"din","code":"DIN-TEST","kind":"breaker","name":"Ukázkový jistič","manufacturer":"Test","orderCode":"REF-123","priceCzk":240,"unit":"ks","parameters":{"characteristic":"B","ratedCurrentA":16,"poles":1,"modules":1}}]}
+{
+  "items": [
+    {
+      "catalog": "din",
+      "code": "DIN-TEST",
+      "kind": "breaker",
+      "name": "Ukázkový jistič",
+      "manufacturer": "Test",
+      "orderCode": "REF-123",
+      "priceCzk": 240,
+      "unit": "ks",
+      "parameters": { "characteristic": "B", "ratedCurrentA": 16, "poles": 1, "modules": 1 }
+    }
+  ]
+}
 ```
 
 Po schválení vyberte model ve vlastnostech rozvaděče nebo navrhněte jeho přidání přes `preview_add_din` s `panelId` a `modelCode`. Přístroj dostane kopii technických parametrů a odkaz na výchozí model. Ruční změny parametrů nemění katalog. Při změně druhu přístroje se odkaz odstraní.
