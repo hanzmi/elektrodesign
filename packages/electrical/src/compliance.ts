@@ -90,9 +90,10 @@ function ruleStatus(
   }
   if (!Object.hasOwn(PROFILE_RULES, ruleId)) return 'notImplemented';
   if (own.some((f) => f.code === 'missingValue')) return 'missingValue';
-  // Sběr nálezů čte parametr, ale zatím nepočítá úbytek napětí.
-  if (ruleId === 'CABLE.VOLTAGE_DROP') return 'notImplemented';
-  if (!Object.keys(p.panels).length || own.some((f) => f.code === 'rcdResidualUnknown'))
+  if (
+    !Object.keys(p.panels).length ||
+    own.some((f) => f.code === 'rcdResidualUnknown' || f.code === 'sizingUnknown')
+  )
     return 'noData';
   return 'unverified';
 }

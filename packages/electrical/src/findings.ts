@@ -1,3 +1,5 @@
+import { cableSizing, sizingFindings } from './cable-sizing';
+import type { CableRow } from './routing/table';
 import { FUSE_TERMINAL, dcFuse, dcFuseIssues, ledActuatorAmps } from './dc-fuse';
 import { resolveDevice, zoneConflicts } from '@ed/geometry';
 import type { CatalogItem } from '@ed/catalog';
@@ -38,6 +40,8 @@ export interface FindingsOptions {
   profile: RulesProfile;
   ledReservePct?: number;
   maxRcdCircuits?: number;
+  /** Řádky kabelové tabulky; bez nich se úbytek napětí a zatížitelnost nekontrolují. */
+  cables?: readonly CableRow[];
 }
 
 /** Pravidla z profilu, která kontroly používají, a jejich parametry. */
@@ -47,7 +51,8 @@ export const PROFILE_RULES: Record<string, string[]> = {
   'CIRCUIT.MAX_OUTLETS_LIGHTING': ['maxOutlets'],
   'PANEL.SPD': [],
   'PANEL.PHASE_BALANCE': ['maxImbalancePct'],
-  'CABLE.VOLTAGE_DROP': ['maxDropPct'],
+  'CABLE.VOLTAGE_DROP': ['maxDropPct', 'maxDropPctLighting'],
+  'CABLE.COORDINATION': [],
 };
 
 export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
@@ -212,7 +217,14 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
   const lightMax = params('CIRCUIT.MAX_OUTLETS_LIGHTING');
   const spdRule = params('PANEL.SPD');
   const balance = params('PANEL.PHASE_BALANCE');
-  params('CABLE.VOLTAGE_DROP');
+  const dropRule = params('CABLE.VOLTAGE_DROP');
+  const coordination = params('CABLE.COORDINATION');
+  if (opts.cables && (dropRule || coordination))
+    for (const f of sizingFindings(cableSizing(p, { ...opts, cables: opts.cables }))) {
+      if (f.ruleId === 'CABLE.VOLTAGE_DROP' && !dropRule) continue;
+      if (f.ruleId === 'CABLE.COORDINATION' && !coordination) continue;
+      out.push({ ...f, severity: f.severity ?? severityOf(f.ruleId, 'warning') });
+    }
 
   for (const panel of panels) {
     const devices = Object.values(p.panelDevices).filter((d) => d.panelId === panel.id);

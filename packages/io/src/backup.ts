@@ -148,6 +148,7 @@ const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, DiffGroup
   cableReserves: 'settings',
   autoRoute: 'settings',
   ledMaxDropPct: 'settings',
+  cableSizing: 'settings',
   routingWeights: 'settings',
   placementDefaults: 'settings',
 };

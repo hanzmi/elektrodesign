@@ -102,7 +102,6 @@ describe('nálezy kontrol (M5c R8)', () => {
       expect.arrayContaining([
         'CIRCUIT.MAX_OUTLETS_SOCKET:missingValue',
         'CIRCUIT.MAX_OUTLETS_LIGHTING:missingValue',
-        'CABLE.VOLTAGE_DROP:missingValue',
       ]),
     );
     // po doplnění hodnoty v projektu nález zmizí

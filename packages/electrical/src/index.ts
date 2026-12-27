@@ -34,6 +34,7 @@ export * from './panel/wiring';
 export * from './panel/tree';
 export * from './panel/conductors';
 export * from './compliance';
+export * from './cable-sizing';
 export * from './room-plan';
 export * from './socket-row';
 export * from './device-snap';

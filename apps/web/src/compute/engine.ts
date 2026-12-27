@@ -30,7 +30,7 @@ export const indexCables = (list: RoutedCable[]): Cables => ({
 
 /** Nálezy projektu včetně nálezů jednotlivých kabelů. */
 export function findingsOf(p: Project, opts: RoutingOptions, rows: CableTable['rows']): Finding[] {
-  const all = collectFindings(p, opts);
+  const all = collectFindings(p, { ...opts, cables: rows });
   for (const c of rows)
     for (const { code, severity } of cableIssues(c))
       all.push({

@@ -261,20 +261,40 @@
         "en": "Circuit voltage drop"
       },
       "source": {
-        "standard": "ČSN 33 2130 ed. 4 (opr. 1), příloha A",
-        "clause": null
+        "standard": "ČSN 33 2130 ed. 4 (opr. 1), příloha E",
+        "clause": "výpočet: příloha E; mez: ČSN 33 2000-5-52 ed. 2, příloha G"
       },
       "appliesTo": {
         "entity": "Circuit"
       },
       "params": {
-        "maxDropPct": null
+        "maxDropPct": 5,
+        "maxDropPctLighting": 3
       },
       "severity": "warning",
       "enabled": true,
       "todo": [
-        "Doplnit mezní úbytek napětí v % (maxDropPct) a vzorec z přílohy A ČSN 33 2130 ed. 4.",
-        "Výpočet vyžaduje měrný odpor vodiče a průřez kabelu – doplnit do katalogu kabelů."
+        "Meze 3 % pro osvětlení a 5 % pro ostatní jsou z veřejných výkladů ČSN 33 2000-5-52 ed. 2 a IEC 60364-5-52, tab. G.52.1. Ověřit v textu ČSN 33 2130 ed. 4, starší ed. 3 dělila mez na úseky (čl. 7.7.3)."
+      ]
+    },
+    {
+      "id": "CABLE.COORDINATION",
+      "title": {
+        "cs": "Koordinace jističe a zatížitelnosti kabelu",
+        "en": "Coordination of breaker and cable ampacity"
+      },
+      "source": {
+        "standard": "ČSN 33 2000-5-52 ed. 2",
+        "clause": "přílohy A a B"
+      },
+      "appliesTo": {
+        "entity": "Cable"
+      },
+      "params": {},
+      "severity": "error",
+      "enabled": true,
+      "todo": [
+        "Výchozí dovolené proudy a součinitele jsou z veřejného přetisku IEC 60364-5-52 ed. 3. Ověřit v textu ČSN 33 2000-5-52 ed. 2 včetně změn Z1 až Z4."
       ]
     },
     {

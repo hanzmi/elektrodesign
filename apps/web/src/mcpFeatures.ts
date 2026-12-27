@@ -343,6 +343,18 @@ export const features = {
       'Podrobnosti slaboproudu: porty, zakončení, kabely a propojky panel–switch. Stejné kusy už obsahuje bill_of_materials, nesčítat.',
     schema: z.strictObject({}),
   },
+  cable_sizing: {
+    mode: 'read',
+    description:
+      'Dimenzování silových a LED kabelů: úbytek napětí v % od hlavního rozvaděče a kontrola Ib ≤ In ≤ Iz se vstupy, zdrojem a výsledkem ok, over nebo unknown (missing říká, co chybí). settings jsou podklady projektu, mění je preview_edit příkazem project.setCableSizing, mez úbytku project.setRuleOverride (CABLE.VOLTAGE_DROP, maxDropPct pro ostatní obvody, maxDropPctLighting pro osvětlení). Výchozí tabulky jsou z veřejného přetisku IEC 60364-5-52, tables je přidá do odpovědi. Hodnoty z norem nevymýšlej, měň je jen podle uživatele.',
+    schema: z.strictObject({
+      ...paging,
+      deviceId: id.optional(),
+      circuit: id.optional(),
+      status: z.enum(['ok', 'over', 'unknown']).optional(),
+      tables: z.boolean().default(false),
+    }),
+  },
   preview_circuits: {
     mode: 'proposal',
     description:
