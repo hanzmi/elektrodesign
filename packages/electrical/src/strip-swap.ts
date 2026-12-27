@@ -203,3 +203,22 @@ export function stripLightMembers(p: Project, itemOf: ItemOf, id: Id): Id[] {
   }
   return strips.filter((x) => out.has(x));
 }
+
+/** Co vyměnit: jen daný úsek, celé světlo, nebo všechny pásky stejného typu. */
+export const STRIP_SWAP_SCOPES = ['one', 'light', 'type'] as const;
+export type StripSwapScope = (typeof STRIP_SWAP_SCOPES)[number];
+
+/** Pásky v jednotlivých rozsazích výměny; zamčené sousedy výměna vynechá. */
+export function stripSwapScopes(p: Project, itemOf: ItemOf, id: Id): Record<StripSwapScope, Id[]> {
+  const free = (ids: Id[]) => ids.filter((x) => !p.devices[x]!.locked);
+  const code = p.devices[id]?.catalogCode;
+  return {
+    one: [id],
+    light: free(stripLightMembers(p, itemOf, id)),
+    type: free(
+      Object.values(p.devices)
+        .filter((d) => d.catalogCode === code)
+        .map((d) => d.id),
+    ),
+  };
+}

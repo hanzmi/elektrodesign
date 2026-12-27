@@ -5,7 +5,6 @@ import {
   type KeyAction,
   type Id,
   type PanelDevice,
-  type Project,
   bridgeLead,
   connectionOfDevice,
   isAssemblyBridge,
@@ -50,6 +49,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { TextField } from './fields';
+import { deviceCaption } from '../proposalText';
 import { useProjectStore } from '../store';
 
 /** Kategorie, které ovládají jiné prvky (spínač, KNX tlačítko a čidla, PIR). */
@@ -75,21 +75,6 @@ export function controlFunctionFor(
   pd?: Pick<PanelDevice, 'channelType'> | null,
 ): ControlFunction {
   return target?.category === 'blind' ? 'blind' : channelFunction(pd?.channelType);
-}
-
-/** Krátký popis prvku: štítek obvodu / označení / název položky. */
-export function deviceCaption(
-  p: Project,
-  id: Id,
-  byCode: Map<string, CatalogItem>,
-  labels: Map<Id, string>,
-): string {
-  const d = p.devices[id];
-  if (!d) return '?';
-  const name = byCode.get(d.catalogCode)?.name ?? d.catalogCode;
-  const panel = panelByDevice(p, id);
-  const tag = panel?.label || labels.get(id) || d.label;
-  return tag ? `${tag} · ${name}` : name;
 }
 
 const sortByLabel = <T extends { label: string }>(xs: T[]) =>

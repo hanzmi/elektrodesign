@@ -27,7 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { downloadBytes } from '../file';
 import { useProjectStore } from '../store';
-import { deviceCaption } from './ConnectPopover';
+import { deviceCaption } from '../proposalText';
 import { useCircuitLabels } from './circuit-labels';
 import { metres, useCables, useRoutingOptions } from './routing';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
