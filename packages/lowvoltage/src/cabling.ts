@@ -11,7 +11,15 @@ import {
   execute,
 } from '@ed/core';
 import { pointInPolygon, resolveDevice, resolveFloorRooms } from '@ed/geometry';
-import { addRackDevice, firstFreeU, linkPort, unlinkPort, updateRackDevice } from './rack-commands';
+import {
+  switchPortAt,
+  hasPoe,
+  addRackDevice,
+  firstFreeU,
+  linkPort,
+  unlinkPort,
+  updateRackDevice,
+} from './rack-commands';
 
 /**
  * Návrh kabeláže slaboproudu do hvězdy (v2 S2): každý datový port prvku dostane port patch
@@ -277,7 +285,7 @@ export function proposeCabling(
       );
     /** Volné porty přístrojů druhu `kind`, chybí-li `count`, doplní nový přístroj. */
     const freePorts = (
-      kind: 'patchPanel' | 'tvSplitter' | 'switch',
+      kind: 'patchPanel' | 'tvSplitter',
       count: number,
       size: (missing: number) => number,
       poe: boolean,
@@ -307,32 +315,57 @@ export function proposeCabling(
     const all = list.filter((n) => n.kind === 'data');
     const needSwitch = all.filter((n) => {
       const l = linkOf(n);
-      return !l || (!isFixed(l) && l.switchDeviceId === null);
+      if (!l) return true;
+      if (isFixed(l)) return false;
+      const sw = l.switchDeviceId ? p.rackDevices[l.switchDeviceId] : null;
+      if (!sw || l.switchPort === null) return true;
+      const port = switchPortAt(sw, l.switchPort);
+      return port.sfp || (n.poe && !port.poe);
     });
-    const poe = all.some((n) => n.poe);
-    const switchPorts = freePorts(
-      'switch',
-      needSwitch.length,
-      (m) => SWITCH_SIZES.find((s) => s >= m) ?? 48,
-      poe,
-      'switch',
-    );
-    // switch bez PoE, který teď napájí PoE prvky, dostane PoE (jen automatický a nezamčený)
-    if (poe)
-      for (const id of new Set(switchPorts.map((x) => x.id))) {
-        const sw = p.rackDevices[id]!;
-        if (!sw.poe && sw.origin === 'auto' && !sw.locked) {
-          run(updateRackDevice({ id, poe: true }));
-          changes.push({ kind: 'switchPoe', id, label: sw.label });
-        }
+    const available: { id: Id; port: number; poe: boolean }[] = [];
+    const collect = (sw: RackDevice) => {
+      const taken = used(sw.id, 'switch');
+      for (let i = 0; i < sw.ports; i++) {
+        const info = switchPortAt(sw, i);
+        if (!taken.has(i) && !info.sfp) available.push({ id: sw.id, port: i, poe: info.poe });
       }
-    let k = 0;
+    };
+    for (const sw of devs(rackId, 'switch')) collect(sw);
+    const required = needSwitch.filter((n) => n.poe).length;
+    let missing = required - available.filter((x) => x.poe).length;
+    for (const sw of devs(rackId, 'switch')) {
+      if (missing <= 0) break;
+      if (sw.poe || sw.locked || sw.origin !== 'auto' || sw.portSettings?.length) continue;
+      const free = available.filter((x) => x.id === sw.id);
+      if (!free.length) continue;
+      run(updateRackDevice({ id: sw.id, poe: true }));
+      changes.push({ kind: 'switchPoe', id: sw.id, label: sw.label });
+      for (const x of free) x.poe = true;
+      missing -= free.length;
+    }
+    while (available.length < needSwitch.length || missing > 0) {
+      const size = Math.max(needSwitch.length - available.length, missing);
+      const id = add('switch', SWITCH_SIZES.find((s) => s >= size) ?? 48, missing > 0);
+      if (!id) break;
+      const sw = p.rackDevices[id]!;
+      collect(sw);
+      if (sw.poe) missing -= sw.ports;
+    }
+    // Zásuvkám přednostně přidělíme běžné porty. Napájené rezervujeme pro kamery a AP.
+    let remaining = required;
+    const assignments = new Map<PortNeed, { id: Id; port: number }>();
+    for (const n of needSwitch) {
+      let index = available.findIndex((x) => x.poe === n.poe);
+      if (n.poe) remaining--;
+      else if (index < 0 && available.length > remaining) index = 0;
+      if (index >= 0) assignments.set(n, available.splice(index, 1)[0]!);
+    }
     const assign = (n: PortNeed, target: { id: Id; port: number } | undefined) => {
       const existing = linkOf(n);
       const rackDeviceId = existing?.rackDeviceId ?? target?.id;
       const rackPort = existing?.rackPort ?? target?.port;
       if (rackDeviceId === undefined || rackPort === undefined) return;
-      const sw = n.kind === 'data' && needSwitch.includes(n) ? switchPorts[k++] : undefined;
+      const sw = assignments.get(n);
       const switchDeviceId = sw?.id ?? existing?.switchDeviceId ?? null;
       const switchPort = sw?.port ?? existing?.switchPort ?? null;
       if (
@@ -380,6 +413,7 @@ export function proposeCabling(
 }
 
 export interface PoeRow {
+  missingPorts?: number[];
   switchId: Id;
   label: string;
   /** Součet příkonů PoE připojených prvků, W; null = některý prvek příkon nemá. */
@@ -396,15 +430,29 @@ export function poeReport(p: Project, itemOf: ItemOf): PoeRow[] {
     .filter((x) => x.kind === 'switch')
     .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }))
     .flatMap((sw) => {
-      const fed = Object.values(p.portLinks)
-        .filter((l) => l.switchDeviceId === sw.id)
-        .map((l) => itemOf(p.devices[l.deviceId]?.catalogCode ?? ''))
-        .filter((i) => needsPoe(i));
+      const missingPorts: number[] = [];
+      const fed = Object.values(p.portLinks).flatMap((l) => {
+        if (l.switchDeviceId !== sw.id || l.switchPort === null) return [];
+        const item = itemOf(p.devices[l.deviceId]?.catalogCode ?? '');
+        if (!needsPoe(item)) return [];
+        if (!switchPortAt(sw, l.switchPort).poe) missingPorts.push(l.switchPort + 1);
+        return [item];
+      });
       if (fed.length === 0) return [];
       const known = fed.every((i) => (i?.lowVoltage?.poeW ?? null) !== null);
       const demandW = known ? fed.reduce((s, i) => s + (i!.lowVoltage!.poeW ?? 0), 0) : null;
-      const budgetW = sw.poe ? sw.poeBudgetW : 0;
+      const budgetW = hasPoe(sw) ? sw.poeBudgetW : 0;
       const over = demandW === null || budgetW === null ? null : demandW > budgetW;
-      return [{ switchId: sw.id, label: sw.label, demandW, budgetW, devices: fed.length, over }];
+      return [
+        {
+          switchId: sw.id,
+          label: sw.label,
+          demandW,
+          budgetW,
+          devices: fed.length,
+          over,
+          ...(missingPorts.length ? { missingPorts } : {}),
+        },
+      ];
     });
 }

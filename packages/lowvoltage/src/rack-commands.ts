@@ -1,3 +1,4 @@
+import { rackModels } from './unifi';
 import {
   type CommandContext,
   type Id,
@@ -98,13 +99,37 @@ export function nextRackDeviceLabel(p: D | Project, rackId: Id, kind: RackDevice
   return `${PREFIX[kind]}${n}`;
 }
 
+function checkDimensions(p: { widthMm?: number | null; depthMm?: number | null }) {
+  for (const n of [p.widthMm, p.depthMm])
+    if (n != null && (!Number.isFinite(n) || n <= 0))
+      throw new CommandError('Rozměr racku musí být kladný.');
+}
+export function switchPortAt(rd: RackDevice, index: number) {
+  return (
+    rd.portSettings?.find((x) => x.port === index + 1) ?? {
+      port: index + 1,
+      poe: rd.poe,
+      sfp: false,
+      speedMbps: null,
+    }
+  );
+}
+export function hasPoe(rd: RackDevice) {
+  return (
+    !!rd.portSettings?.some((x) => x.poe) || (rd.poe && (rd.portSettings?.length ?? 0) < rd.ports)
+  );
+}
+
 export const createRack = defineCommand<{
   deviceId: Id;
   label: string;
   heightU: number;
+  widthMm?: number | null;
+  depthMm?: number | null;
   id?: Id;
   origin?: Origin;
 }>('rack.create', (d, p, ctx) => {
+  checkDimensions(p);
   if (!d.devices[p.deviceId]) throw new CommandError(`Prvek ${p.deviceId} neexistuje.`);
   if (Object.values(d.racks).some((x) => x.deviceId === p.deviceId))
     throw new CommandError('Prvek už je datovým rozvaděčem.');
@@ -119,7 +144,8 @@ export const createRack = defineCommand<{
     deviceId: p.deviceId,
     label: p.label.trim(),
     heightU: p.heightU,
-    depthMm: null,
+    depthMm: p.depthMm ?? null,
+    widthMm: p.widthMm ?? null,
     floorIds: null,
   };
 });
@@ -129,6 +155,7 @@ export const updateRack = defineCommand<{
   label?: string;
   heightU?: number;
   depthMm?: number | null;
+  widthMm?: number | null;
   floorIds?: Id[] | null;
 }>('rack.update', (d, p) => {
   const r = rackOf(d, p.id);
@@ -145,6 +172,8 @@ export const updateRack = defineCommand<{
     if (top > p.heightU) throw new CommandError(`Přístroje zabírají ${top} U.`);
     r.heightU = p.heightU;
   }
+  checkDimensions(p);
+  if (p.widthMm !== undefined) r.widthMm = p.widthMm;
   if (p.depthMm !== undefined) r.depthMm = p.depthMm;
   if (p.floorIds !== undefined) {
     if (p.floorIds && !p.floorIds.every((f) => d.floors[f]))
@@ -163,10 +192,20 @@ export type RackDeviceFields = Partial<
 >;
 
 export const addRackDevice = defineCommand<
-  RackDeviceFields & { rackId: Id; kind: RackDeviceKind; id?: Id; origin?: Origin; reason?: string }
+  RackDeviceFields & {
+    modelCode?: string;
+    rackId: Id;
+    kind: RackDeviceKind;
+    id?: Id;
+    origin?: Origin;
+    reason?: string;
+  }
 >('rackDevice.add', (d, { rackId, kind, id: given, origin, reason, ...f }, ctx) => {
   rackOf(d, rackId);
-  const heightU = f.heightU ?? 1;
+  const model = rackModels(d).find((m) => m.code === f.modelCode);
+  if (f.modelCode !== undefined && (!model || model.kind !== kind))
+    throw new CommandError('Neznámý model přístroje ' + f.modelCode);
+  const heightU = model?.heightU ?? f.heightU ?? 1;
   const positionU = f.positionU ?? firstFreeU(d, rackId, heightU);
   if (positionU === null) throw new CommandError('V racku není volné místo.');
   checkFits(d, rackId, positionU, heightU);
@@ -184,35 +223,72 @@ export const addRackDevice = defineCommand<
     label: f.label?.trim() || nextRackDeviceLabel(d, rackId, kind),
     positionU,
     heightU,
-    ports: f.ports ?? 0,
+    ports: model?.ports ?? f.ports ?? 0,
     poe: f.poe ?? false,
-    poeBudgetW: f.poeBudgetW ?? null,
+    poeBudgetW: model ? model.poeBudgetW : (f.poeBudgetW ?? null),
+    ...(model
+      ? {
+          modelCode: model.code,
+          ...(kind === 'switch'
+            ? {
+                poe: model.portSettings.some((s) => s.poe),
+                portSettings: structuredClone(model.portSettings),
+              }
+            : {}),
+        }
+      : {}),
   };
 });
 
-export const updateRackDevice = defineCommand<RackDeviceFields & { id: Id; locked?: boolean }>(
-  'rackDevice.update',
-  (d, { id, locked, ...f }, ctx) => {
-    const rd = rackDeviceOf(d, id);
-    guard(ctx, rd, `Přístroj ${rd.label}`);
-    const heightU = f.heightU ?? rd.heightU;
-    const positionU = f.positionU ?? rd.positionU;
-    if (heightU !== rd.heightU || positionU !== rd.positionU)
-      checkFits(d, rd.rackId, positionU, heightU, rd.id);
-    if (f.ports !== undefined) {
-      const used = Object.values(d.portLinks).some(
-        (l) =>
-          (l.rackDeviceId === id && l.rackPort >= f.ports!) ||
-          (l.switchDeviceId === id && (l.switchPort ?? 0) >= f.ports!),
-      );
-      if (used) throw new CommandError('Porty nad novým počtem jsou zapojené.');
+export const updateRackDevice = defineCommand<
+  RackDeviceFields & {
+    id: Id;
+    locked?: boolean;
+    switchPort?: { port: number; poe?: boolean; sfp?: boolean; speedMbps?: number | null };
+  }
+>('rackDevice.update', (d, { id, locked, switchPort, ...f }, ctx) => {
+  const rd = rackDeviceOf(d, id);
+  guard(ctx, rd, `Přístroj ${rd.label}`);
+  const heightU = f.heightU ?? rd.heightU;
+  const positionU = f.positionU ?? rd.positionU;
+  if (heightU !== rd.heightU || positionU !== rd.positionU)
+    checkFits(d, rd.rackId, positionU, heightU, rd.id);
+  if (f.ports !== undefined) {
+    const used = Object.values(d.portLinks).some(
+      (l) =>
+        (l.rackDeviceId === id && l.rackPort >= f.ports!) ||
+        (l.switchDeviceId === id && (l.switchPort ?? 0) >= f.ports!),
+    );
+    if (used) throw new CommandError('Porty nad novým počtem jsou zapojené.');
+  }
+  if (f.ports !== undefined && rd.portSettings)
+    rd.portSettings = rd.portSettings.filter((x) => x.port <= f.ports!);
+  Object.assign(rd, { ...f, heightU, positionU });
+  if (f.poe !== undefined && rd.portSettings)
+    for (const x of rd.portSettings) x.poe = !x.sfp && f.poe;
+  if (switchPort) {
+    const { port } = switchPort;
+    if (rd.locked || rd.kind !== 'switch' || !Number.isInteger(port) || port < 1 || port > rd.ports)
+      throw new CommandError('Neplatný port nebo zamčený switch.');
+    const next = { ...switchPortAt(rd, port - 1), ...switchPort };
+    if (next.speedMbps != null && (!Number.isSafeInteger(next.speedMbps) || next.speedMbps <= 0))
+      throw new CommandError('Rychlost musí být kladný počet Mb/s.');
+    if (next.sfp) {
+      if (switchPort.poe) throw new CommandError('SFP neposkytuje PoE.');
+      if (
+        Object.values(d.portLinks).some((l) => l.switchDeviceId === id && l.switchPort === port - 1)
+      )
+        throw new CommandError('Port je připojen k patch panelu. Nejprve přepoj kabel.');
+      next.poe = false;
     }
-    Object.assign(rd, { ...f, heightU, positionU });
-    if (f.label !== undefined) rd.label = f.label.trim();
-    if (locked !== undefined) rd.locked = locked;
-    if (ctx.actor === 'user') rd.origin = 'manual';
-  },
-);
+    rd.portSettings = [...(rd.portSettings ?? []).filter((x) => x.port !== port), next].sort(
+      (a, b) => a.port - b.port,
+    );
+  }
+  if (f.label !== undefined) rd.label = f.label.trim();
+  if (locked !== undefined) rd.locked = locked;
+  if (ctx.actor === 'user') rd.origin = 'manual';
+});
 
 export const removeRackDevice = defineCommand<{ id: Id }>('rackDevice.remove', (d, p, ctx) => {
   const rd = rackDeviceOf(d, p.id);
@@ -252,9 +328,16 @@ export const linkPort = defineCommand<
   if (sw) {
     if (sw.kind !== 'switch') throw new CommandError('Patch kabel vede na switch.');
     if (sw.rackId !== target.rackId) throw new CommandError('Switch je v jiném racku.');
-    if (p.switchPort == null || p.switchPort < 0 || p.switchPort >= sw.ports)
+    if (
+      p.switchPort == null ||
+      !Number.isInteger(p.switchPort) ||
+      p.switchPort < 0 ||
+      p.switchPort >= sw.ports
+    )
       throw new CommandError(`Port switche ${(p.switchPort ?? 0) + 1} neexistuje.`);
   }
+  if (sw && p.switchPort != null && switchPortAt(sw, p.switchPort).sfp)
+    throw new CommandError('Pro patch panel vyber port RJ45, nikoli SFP.');
   const existing = Object.values(d.portLinks).find(
     (l) => l.deviceId === p.deviceId && l.kind === p.kind && l.port === p.port,
   );

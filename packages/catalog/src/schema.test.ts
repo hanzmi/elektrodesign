@@ -41,8 +41,14 @@ describe('C1: výchozí katalog CZ', () => {
     expect(DEFAULT_CATALOG_CZ.market).toBe('CZ');
     const cats = new Set(DEFAULT_CATALOG_CZ.items.map((i) => i.category));
     for (const c of CATALOG_CATEGORIES) expect(cats, c).toContain(c);
-    // jen obecné typy prvků: bez výrobců a řad
+    // Obecné položky zůstávají bez výrobce.
     for (const i of DEFAULT_CATALOG_CZ.items) {
+      if (i.manufacturer === 'Ubiquiti') {
+        expect(i.series).toBe('UniFi');
+        expect(i.lowVoltage?.poeW).toBeGreaterThan(0);
+        expect(i.datasheetUrl).toContain('https://techspecs.ui.com/');
+        continue;
+      }
       expect(i.manufacturer, i.code).toBeNull();
       expect(i.series, i.code).toBeNull();
     }
@@ -76,7 +82,7 @@ describe('C1: výchozí katalog CZ', () => {
 
   it('objednací kódy a ceny nevymýšlí (null, doplní CSV)', () => {
     for (const i of DEFAULT_CATALOG_CZ.items) {
-      expect(i.orderCode, i.code).toBeNull();
+      expect(i.orderCode, i.code).toBe(i.manufacturer === 'Ubiquiti' ? i.code : null);
       expect(i.priceCzk, i.code).toBeNull();
     }
   });

@@ -4,7 +4,7 @@ import { History, createProject, createSeededIdGenerator, type Id } from '@ed/co
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import { setDeviceFlags } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
-import { editProposal, replay, undoProposal } from './mcpEdit';
+import { editProposal, prepareProposal, replay, undoProposal } from './mcpEdit';
 const opts = {
   profile: loadBuiltinProfile('CZ-2026-12'),
   itemOf: (code: string) => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code) ?? null,
@@ -368,4 +368,245 @@ it('ukládá přes MCP vlastní CCT se dvěma kanály a oddělí metry a ceny po
       .devices.map((d) => d.lengthM! * d.item!.priceCzk!)
       .sort(),
   ).toEqual([300, 600]);
+});
+
+it('MCP síť – dvojzásuvka, kamera a TV se připojí až po schválení, porty jsou od 1', () => {
+  const { run, history } = setup();
+  const placed = run([
+    floor,
+    ...['GEN-DR', 'GEN-DZ-2', 'GEN-KAM', 'GEN-TV'].map((catalogCode, i) =>
+      create('device', '$d' + i, {
+        floorId: '$f',
+        catalogCode,
+        placement: { kind: 'free', x: 200 + i * 800, y: 400, rotationDeg: 0 },
+      }),
+    ),
+  ]);
+  const proposal = () => runFeature('preview_cabling', history.state, opts.itemOf, {});
+  expect(proposal).toThrow(/noRack/);
+  const cmd = (type: string, payload: object) => ({
+    action: 'update',
+    entity: 'command',
+    data: { type, payload },
+  });
+  const { after: before } = run([
+    cmd('rack.create', { deviceId: placed.ids['$d0'], label: 'DR1', heightU: 12 }),
+    cmd('lowVoltage.settings', { dataCableType: 'CAT6A', coaxCableType: 'RG6' }),
+  ]);
+  expect(runFeature('validate_network', before, opts.itemOf, {}, opts)).toMatchObject({
+    summary: { missingRackLink: 4 },
+  });
+  const preview = prepareProposal(proposal(), opts);
+  expect(Object.keys(before.portLinks)).toHaveLength(0);
+  const p = history.executeBatch(
+    preview.commands,
+    replay(preview.generated!, preview.automation),
+    'auto',
+  );
+  expect(Object.values(p.portLinks)).toHaveLength(4);
+  expect(Object.values(p.portLinks).every((l) => l.origin === 'auto' && !l.locked)).toBe(true);
+  expect(runFeature('list_racks', p, opts.itemOf, {})).toMatchObject({ items: [{ freeU: 9 }] });
+  const deviceId = placed.ids['$d1']!;
+  expect(runFeature('list_network', p, opts.itemOf, { deviceId }, opts)).toMatchObject({
+    total: 2,
+    items: [
+      { port: 1, rackPort: 1, switchPort: 1, cable: { type: 'CAT6A' } },
+      { port: 2, rackPort: 2 },
+    ],
+  });
+  expect(runFeature('network_bom', p, opts.itemOf, {}, opts)).toMatchObject({
+    dataPorts: 3,
+    coaxPorts: 1,
+    patchCords: 3,
+  });
+  expect(runFeature('poe_report', p, opts.itemOf, {})).toMatchObject([
+    { devices: 1, poe: true, remainingW: null },
+  ]);
+  const l = Object.values(p.portLinks).find((l) => l.deviceId === deviceId && l.port === 0)!;
+  expect(
+    runFeature('list_ports', p, opts.itemOf, {
+      rackDeviceId: l.switchDeviceId,
+      freeOnly: true,
+      limit: 1,
+    }),
+  ).toMatchObject({ total: 5, items: [{ port: 4 }] });
+  expect(
+    undoProposal(
+      p,
+      { proposalId: preview.proposalId },
+      { before, after: p, proposalId: preview.proposalId },
+      opts,
+    ).undoOf,
+  ).toBe(preview.proposalId);
+  const link = (port: number, rackPort: number) =>
+    runFeature('preview_port_link', p, opts.itemOf, {
+      deviceId,
+      kind: 'data',
+      port,
+      rackDeviceId: l.rackDeviceId,
+      rackPort,
+      switchDeviceId: l.switchDeviceId,
+      switchPort: 4,
+    });
+  expect(() => link(0, 4)).toThrow();
+  expect(() => link(3, 4)).toThrow(/nemá port/);
+  expect(() => run(link(1, 2).operations)).toThrow(/obsazen/);
+  const manual = run(link(1, 4).operations);
+  expect(manual.after.portLinks[l.id]).toMatchObject({ rackPort: 3, switchPort: 3, locked: true });
+  expect(() => run(link(1, 5).operations)).toThrow(/Zamčen/);
+  expect(undoProposal(manual.after, { proposalId: manual.proposalId }, manual, opts).undoOf).toBe(
+    manual.proposalId,
+  );
+});
+
+it('MCP rozměry racku a parametry portů přežijí načtení projektu', async () => {
+  const { run, history } = setup();
+  const { ids } = run([
+    floor,
+    create('device', '$rack', {
+      floorId: '$f',
+      catalogCode: 'GEN-DR',
+      placement: { kind: 'free', x: 200, y: 400, rotationDeg: 0 },
+    }),
+  ]);
+  const cmd = (type: string, payload: object) => ({
+    action: 'update',
+    entity: 'command',
+    data: { type, payload },
+  });
+  const r = run([cmd('rack.create', { deviceId: ids['$rack'], label: 'R1', heightU: 12 })]);
+  const rackId = Object.values(r.after.racks)[0]!.id;
+  run(
+    runFeature('preview_rack_size', history.state, opts.itemOf, {
+      rackId,
+      widthMm: 600,
+      depthMm: 800,
+      heightU: 24,
+    }).operations,
+  );
+  run([cmd('rackDevice.add', { rackId, kind: 'switch', ports: 24, positionU: 14, poe: true })]);
+  const switchDeviceId = Object.values(history.state.rackDevices)[0]!.id;
+  run(
+    runFeature('preview_switch_port', history.state, opts.itemOf, {
+      switchDeviceId,
+      port: 24,
+      speedMbps: 10000,
+      sfp: true,
+    }).operations,
+  );
+  const { parseProject } = await import('@ed/io');
+  const p = parseProject(JSON.parse(JSON.stringify(history.state)));
+  expect(p.racks[rackId]).toMatchObject({ heightU: 24, widthMm: 600, depthMm: 800 });
+  expect(runFeature('list_ports', p, opts.itemOf, { offset: 22 })).toMatchObject({
+    items: [
+      { port: 23, poe: true, sfp: false },
+      { port: 24, poe: false, sfp: true, speedMbps: 10000 },
+    ],
+  });
+  expect(() =>
+    run(runFeature('preview_rack_size', p, opts.itemOf, { rackId, heightU: 12 }).operations),
+  ).toThrow(/14 U/);
+});
+it('MCP přidá model UniFi s porty, vlastní kameru a prvky do výkresu', async () => {
+  const { run, history } = setup();
+  const { ids } = run([
+    floor,
+    wall,
+    create('device', '$rack', { floorId: '$f', catalogCode: 'GEN-DR', placement: at(300) }),
+  ]);
+  const rackId = Object.values(
+    run([
+      {
+        action: 'update',
+        entity: 'command',
+        data: {
+          type: 'rack.create',
+          payload: { deviceId: ids['$rack'], label: 'R1', heightU: 12 },
+        },
+      },
+    ]).after.racks,
+  )[0]!.id;
+  const { after } = run(
+    runFeature('preview_add_switch', history.state, opts.itemOf, {
+      rackId,
+      modelCode: 'USW-Pro-Max-24-PoE',
+    }).operations,
+  );
+  const sw = Object.values(after.rackDevices)[0]!;
+  expect(sw.poeBudgetW).toBe(400);
+  expect(sw.portSettings?.[16]).toMatchObject({ speedMbps: 2500, poe: true });
+  expect(sw.portSettings?.[24]).toMatchObject({ speedMbps: 10000, poe: false, sfp: true });
+  const add = () =>
+    runFeature('preview_catalog_items', history.state, opts.itemOf, {
+      items: [{ baseCode: 'GEN-KAM', code: 'TEST-CAM', name: 'Kamera', poeW: 7 }],
+    }).operations;
+  run(add());
+  expect(add).toThrow(/TEST-CAM/);
+  const { projectCatalogItems } = await import('@ed/electrical');
+  const map = projectCatalogItems(history.state, DEFAULT_CATALOG_CZ);
+  expect(map.get('TEST-CAM')?.lowVoltage?.poeW).toBe(7);
+  expect(map.get('U7-Pro')?.lowVoltage?.poeW).toBe(21);
+  const routing = { ...opts, itemOf: (code: string) => map.get(code) ?? null };
+  const devices = ['TEST-CAM', 'U7-Pro'].map((catalogCode, i) => ({
+    catalogCode,
+    floorId: ids['$f'],
+    placement: { kind: 'free', x: 1000 + i * 500, y: 300 },
+  }));
+  const proposal = editProposal(
+    history.state,
+    runFeature('preview_add_devices', history.state, routing.itemOf, { devices }),
+    routing,
+  );
+  expect(Object.keys(history.state.devices)).toHaveLength(1);
+  const p = history.executeBatch(proposal.commands, replay(proposal.generated!), 'MCP');
+  expect(Object.keys(p.devices)).toHaveLength(3);
+});
+it('MCP ukládá více katalogů atomicky a odmítne neplatný port', () => {
+  const { history, run } = setup();
+  const items = [
+    {
+      code: 'SW1',
+      catalog: 'rack',
+      kind: 'switch',
+      manufacturer: 'Test',
+      heightU: 1,
+      ports: 1,
+      portSettings: [{ port: 1, poe: false, sfp: true, speedMbps: 10000 }],
+    },
+    { code: 'C1', catalog: 'cable', type: 'data', name: 'Test Cat6' },
+    { code: 'B1', catalog: 'block', name: 'Blok', length: 600, height: 250, depth: 300 },
+    {
+      code: 'F1',
+      catalog: 'series',
+      name: 'Test',
+      manufacturer: 'Test',
+      framePitchMm: 72,
+      maxFrameSlots: 4,
+    },
+    { code: 'E1', category: 'socket', name: 'Test', mounting: 'wall' },
+  ];
+  const preview = (rows: object[]) =>
+    runFeature('preview_products', history.state, opts.itemOf, { items: rows }).operations;
+  expect(() =>
+    preview([
+      ...items,
+      {
+        ...items[0],
+        code: 'SW2',
+        portSettings: [{ port: 1, poe: true, sfp: true, speedMbps: 1000 }],
+      },
+    ]),
+  ).toThrow();
+  expect(history.state.catalogItems).toHaveLength(0);
+  const { after } = run(preview(items));
+  expect(after.catalogItems).toHaveLength(5);
+  expect(runFeature('list_product_catalogs', after, opts.itemOf, {})).toMatchObject({
+    cables: { data: expect.arrayContaining(['Test Cat6']) },
+    blocks: expect.arrayContaining([expect.objectContaining({ code: 'B1' })]),
+    series: expect.arrayContaining([expect.objectContaining({ framePitchMm: 72 })]),
+  });
+  expect(runFeature('list_rack_models', after, opts.itemOf, {})).toContainEqual(
+    expect.objectContaining({ code: 'SW1' }),
+  );
+  expect(() => preview(items)).toThrow(/SW1/);
 });

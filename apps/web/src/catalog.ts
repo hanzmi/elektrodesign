@@ -4,6 +4,7 @@ import {
   DEFAULT_CATALOG_CZ,
   LEGACY_CATALOG_CODES,
   mergeCatalog,
+  extraProducts,
 } from '@ed/catalog';
 import type { Id, Project } from '@ed/core';
 import { ledChannelCount, projectCatalogItems } from '@ed/electrical';
@@ -19,7 +20,14 @@ export function useCatalog(): { catalog: Catalog; byCode: Map<string, CatalogIte
     const byCode = projectCatalogItems(project, base);
     // staré kódy jen pro zobrazení uložených prvků, v nabídce katalogu nejsou
     const items = [...byCode.values()].filter((i) => !(i.code in LEGACY_CATALOG_CODES));
-    return { catalog: { ...base, items }, byCode };
+    return {
+      catalog: {
+        ...base,
+        series: [...base.series, ...extraProducts(project).filter((v) => v.catalog === 'series')],
+        items,
+      },
+      byCode,
+    };
   }, [library, project]);
 }
 

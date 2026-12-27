@@ -1,5 +1,6 @@
+import { portCaption } from './mcpNetwork';
 import { stripSettings } from './stripTypes';
-import { catalogItemSchema } from '@ed/catalog';
+import { catalogItemSchema, extraProduct } from '@ed/catalog';
 import { z } from 'zod';
 import * as C from '@ed/core';
 import * as G from '@ed/geometry';
@@ -188,7 +189,8 @@ function commands(
       .parse(data);
     const command = C.editorCommand(type, rawPayload, privateAccess);
     const fields = command.payload as Record<string, unknown>;
-    if (type === 'catalog.saveItems') z.array(catalogItemSchema).parse(fields.items);
+    if (type === 'catalog.saveItems')
+      z.array(z.union([extraProduct, catalogItemSchema])).parse(fields.items);
     if (
       (type === 'device.place' || type === 'device.update' || type === 'device.proposeBlinds') &&
       typeof fields.catalogCode === 'string'
@@ -721,7 +723,7 @@ const projectFields = {
   placementDefaults: true,
   importProfiles: true,
 } satisfies Record<Exclude<keyof Project, (typeof collections)[number]>, boolean>;
-function changes(before: Project, after: Project) {
+function changes(before: Project, after: Project, undoing = false) {
   const diff: { entity: string; id: string; before: unknown; after: unknown }[] = [];
   for (const entity of collections) {
     const a = before[entity],
@@ -729,7 +731,10 @@ function changes(before: Project, after: Project) {
     if (a === b) continue;
     for (const id of new Set([...Object.keys(a), ...Object.keys(b)] as Id[])) {
       if (a[id] === b[id]) continue;
-      if (a[id]?.locked) throw Error('Zamčená položka ' + entity + ' ' + id);
+      // A manual port link locks itself on creation. Only the exact last batch
+      // can be undone, and only if its original link was not locked.
+      if (a[id]?.locked && !(undoing && entity === 'portLinks' && !b[id]?.locked))
+        throw Error('Zamčená položka ' + entity + ' ' + id);
       const clean = (v: unknown) =>
         entity === 'floors' && v ? { ...v, underlay: undefined } : (v ?? null);
       diff.push({ entity, id, before: clean(a[id]), after: clean(b[id]) });
@@ -764,6 +769,17 @@ function changes(before: Project, after: Project) {
 
 function checkLocks(a: Project, b: Project) {
   for (const d of changes(a, b)) {
+    if (d.entity === 'portLinks') {
+      for (const entry of [d.before, d.after]) {
+        const link = entry as C.PortLink | null;
+        if (!link) continue;
+        for (const id of [link.rackDeviceId, link.switchDeviceId]) {
+          const rd = id ? a.rackDevices[id] : null;
+          if (rd && (rd.locked || a.racks[rd.rackId]?.locked))
+            throw Error('Zamčený přístroj nebo rack ' + rd.label);
+        }
+      }
+    }
     const entity = (d.after ?? d.before ?? {}) as Record<string, unknown>;
     const owner = entity['deviceId'] as Id,
       board = entity['panelId'] as Id,
@@ -771,6 +787,7 @@ function checkLocks(a: Project, b: Project) {
     const wall = entity['wallId'] as Id,
       pd = entity['panelDeviceId'] as Id;
     if (
+      a.racks[entity['rackId'] as Id]?.locked ||
       a.walls[wall]?.locked ||
       a.panelDevices[pd]?.locked ||
       a.devices[owner]?.locked ||
@@ -805,8 +822,8 @@ function checkLocks(a: Project, b: Project) {
   }
 }
 
-export function impact(before: Project, after: Project, opts: E.RoutingOptions) {
-  const diff = changes(before, after);
+export function impact(before: Project, after: Project, opts: E.RoutingOptions, undoing = false) {
+  const diff = changes(before, after, undoing);
   const inspect = (p: Project) => {
     const report = detail(p, 'validate_project', {}, opts, true) as {
       findings: Record<string, unknown>[];
@@ -929,6 +946,13 @@ export function editProposal(
           aliases.set(op.tempId, created[0] as Id);
         }
       } else if (op.tempId) throw Error('tempId lze zadat jen při vytvoření nebo kopii.');
+      if (steps.length === 1 && steps[0]?.type === 'portLink.set') {
+        const link = Object.values(state.portLinks).find((l) => before.portLinks[l.id] !== l);
+        if (link) {
+          lines.push(portCaption(state, link));
+          continue;
+        }
+      }
       lines.push(
         [
           index + 1,
@@ -973,10 +997,10 @@ export function editProposal(
   };
 }
 
-export function replay(ids: readonly Id[]): C.CommandContext {
+export function replay(ids: readonly Id[], automation = false): C.CommandContext {
   let index = 0;
   return {
-    actor: 'user',
+    actor: automation ? 'automation' : 'user',
     ids: {
       next() {
         const id = ids[index++];
@@ -992,7 +1016,7 @@ export function prepareProposal(next: Proposal, opts: E.RoutingOptions): Proposa
   const generated: Id[] = [],
     ids = C.createUlidGenerator();
   const ctx: C.CommandContext = {
-    actor: 'user',
+    actor: next.automation ? 'automation' : 'user',
     ids: {
       next() {
         const id = ids.next();
@@ -1007,6 +1031,7 @@ export function prepareProposal(next: Proposal, opts: E.RoutingOptions): Proposa
     checkLocks(state, after);
     state = after;
   }
+  if (next.automation) S.parseProject(state);
   return { ...next, generated, impact: impact(next.project, state, opts) };
 }
 
@@ -1030,7 +1055,7 @@ export function undoProposal(
     project: p,
     commands: [],
     lines: ['Vrátit celý návrh ' + proposalId],
-    impact: impact(p, previous.before, opts),
+    impact: impact(p, previous.before, opts, true),
   };
 }
 

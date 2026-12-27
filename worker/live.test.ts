@@ -43,6 +43,20 @@ it('nabízí simulaci pro čtení a skupiny jen pro návrhy', async () => {
     return data.result.tools.map((t) => t.name);
   }
   const read = await list('read');
+  for (const name of [
+    'list_ports',
+    'list_racks',
+    'list_network',
+    'validate_network',
+    'poe_report',
+    'network_bom',
+  ])
+    expect(read).toContain(name);
+  const writable = await list('propose');
+  for (const name of ['preview_cabling', 'preview_port_link']) {
+    expect(read).not.toContain(name);
+    expect(writable).toContain(name);
+  }
   expect(read).toContain('simulate_lighting');
   expect(read).toContain('list_editor_commands');
   expect(read).not.toContain('preview_light_group');

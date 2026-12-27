@@ -25,7 +25,8 @@ import { ZoomBox } from './ZoomBox';
 import { useFullView } from './useFullView';
 import { FullScreenMaximizeRegular, FullScreenMinimizeRegular } from '@fluentui/react-icons';
 import { useTranslation } from 'react-i18next';
-import { products } from './masonryProducts';
+import { extraProducts } from '@ed/catalog';
+import { products as builtin } from './masonryProducts';
 const mm = (v: number) => v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const size = (p: { w: number; h: number }) => mm(p.w) + ' × ' + mm(p.h);
 const fields = {
@@ -306,6 +307,8 @@ function Layout({
   }, [wiring, project, view, levels]);
   const auto = draft.minBond !== 0;
   const [zoomHost, setZoomHost] = useState<HTMLElement | null>(null);
+  const customBlocks = extraProducts(project).filter((v) => v.catalog === 'block');
+  const products = [...builtin, ...customBlocks];
   const product = products.find(
     (m) =>
       m.name === draft.name &&
@@ -564,7 +567,7 @@ function Layout({
             </option>
             {['Porfix', 'PORFIX AKU', 'Ytong', 'Porotherm'].map((brand) => (
               <optgroup key={brand} label={brand}>
-                {products
+                {builtin
                   .filter((p) => p.name.startsWith(brand))
                   .sort((a, b) => a.depth - b.depth)
                   .map((p) => (
@@ -574,11 +577,26 @@ function Layout({
                   ))}
               </optgroup>
             ))}
+            {customBlocks.length > 0 && (
+              <optgroup label="Vlastní">
+                {customBlocks.map((p) => (
+                  <option key={p.code} value={products.indexOf(p)}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
-          {product && (
+          {product?.url && (
             <p>
               <a href={product.url} target="_blank" rel="noreferrer">
-                Karta výrobku {product.name.startsWith('PORFIX AKU') ? 'PORFIX' : 'DEK'} ↗
+                Karta výrobku{' '}
+                {'catalog' in product
+                  ? ''
+                  : product.name.startsWith('PORFIX AKU')
+                    ? 'PORFIX'
+                    : 'DEK'}{' '}
+                ↗
               </a>{' '}
               ·{' '}
               {profile?.paired

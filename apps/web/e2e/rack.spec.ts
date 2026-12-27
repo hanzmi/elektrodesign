@@ -33,7 +33,15 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
 
   // pohled Rack: založit rack nad prvkem DR, zvolit typy kabelů
   await page.getByTestId('view-rack').click();
+  await page.getByTestId('rack-new-height').fill('18');
+  await page.locator('.rack-new input[name=width]').fill('600');
+  await page.locator('.rack-new input[name=depth]').fill('800');
   await page.getByTestId('rack-create').click();
+  await expect(page.getByTestId('rack-depth')).toHaveValue('800');
+  await expect(page.getByTestId('rack-width')).toHaveValue('600');
+  await expect(page.getByTestId('rack-height')).toHaveValue('18');
+  await page.getByTestId('rack-height').fill('12');
+  await page.getByTestId('rack-height').press('Enter');
   await expect(page.getByTestId('rack-card')).toContainText('DR1 · 12 U');
   await page.getByTestId('rack-data-cable').fill('U/UTP Cat6');
   await page.getByTestId('rack-data-cable').press('Enter');
@@ -58,6 +66,18 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await page.getByTestId('rack-port-select').first().selectOption('10');
   await expect(page.getByTestId('rack-port-row').filter({ hasText: 'ručně' })).toHaveCount(1);
 
+  await page.locator('[data-testid="rack-device"][data-kind="switch"]').click();
+  await page.getByLabel('Konektor portu 8', { exact: true }).selectOption('SFP');
+  await expect(page.getByLabel('PoE portu 8', { exact: true })).toBeDisabled();
+  await page.getByLabel('Rychlost portu 8', { exact: true }).selectOption('10000');
+  await page.getByLabel('PoE portu 7', { exact: true }).uncheck();
+  await expect(page.getByLabel('PoE portu 6', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Rychlost portu 8', { exact: true })).toHaveValue('10000');
+  await page.getByTestId('rack-add-kind').selectOption('switch');
+  await page.getByTestId('rack-switch-model').selectOption('USW-Pro-Max-24-PoE');
+  await page.getByTestId('rack-add-device').click();
+  await page.locator('[data-testid="rack-device"][data-kind="switch"]').last().click();
+  await expect(page.getByLabel('Rychlost portu 25', { exact: true })).toHaveValue('10000');
   // tabulka kabelů: slaboproud s ID podle portu, společná trasa bez oddělení = nález
   await page.getByTestId('view-cables').click();
   await expect(page.getByTestId('cable-row')).toHaveCount(4);

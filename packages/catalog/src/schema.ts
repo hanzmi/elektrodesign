@@ -180,3 +180,82 @@ export function framePitchMm(catalog: Pick<Catalog, 'series'>, item: CatalogItem
   );
   return s?.framePitchMm ?? DEFAULT_FRAME_PITCH_MM;
 }
+
+// Additional project catalogs use the same snapshot and undo history as electrical products.
+const productCode = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}$/);
+const title = z.string().trim().min(1).max(180);
+const link = z
+  .string()
+  .regex(/^https:\/\/[^\s]+$/i)
+  .max(2048);
+export const rackKind = z.enum(['patchPanel', 'switch', 'router', 'shelf', 'pdu', 'tvSplitter']);
+export const extraProduct = z
+  .discriminatedUnion('catalog', [
+    seriesSchema.extend({ catalog: z.literal('series'), code: productCode }).strict(),
+    z.strictObject({
+      catalog: z.literal('cable'),
+      code: productCode,
+      type: z.enum(['data', 'coax']),
+      name: title,
+    }),
+    z.strictObject({
+      catalog: z.literal('block'),
+      code: productCode,
+      name: title,
+      length: z.number().positive(),
+      height: z.number().positive(),
+      depth: z.number().positive(),
+      url: link.optional(),
+    }),
+    z.strictObject({
+      catalog: z.literal('rack'),
+      code: productCode,
+      manufacturer: title,
+      kind: rackKind,
+      heightU: z.int().positive().max(100),
+      ports: z.int().min(0).max(512),
+      poeBudgetW: z.number().nonnegative().nullable().default(null),
+      portSettings: z
+        .array(
+          z.strictObject({
+            port: z.int().positive(),
+            poe: z.boolean(),
+            sfp: z.boolean(),
+            speedMbps: z.int().positive().nullable(),
+          }),
+        )
+        .max(512)
+        .default([]),
+    }),
+  ])
+  .superRefine((item, ctx) => {
+    if (item.catalog !== 'rack') return;
+    const bad = (message: string) =>
+      ctx.addIssue({ code: 'custom', message: item.code + ' · ' + message });
+    if (item.kind !== 'switch' && (item.portSettings.length || item.poeBudgetW !== null))
+      bad('PoE a nastavení portů patří switchi.');
+    if (item.kind === 'switch' && (!item.ports || item.portSettings.length !== item.ports))
+      bad('Definujte každý port switche jednou v pořadí od 1.');
+    item.portSettings.forEach((v, i) => {
+      if (v.port !== i + 1 || (v.sfp && v.poe))
+        bad('Neplatné číslo portu nebo PoE na SFP, pozice ' + (i + 1));
+    });
+  });
+export function extraProducts(p: { catalogItems: readonly { code: string }[] }) {
+  return p.catalogItems.flatMap((v) => {
+    if (!('catalog' in v)) return [];
+    const result = extraProduct.safeParse(v);
+    return result.success ? [result.data] : [];
+  });
+}
+export const newProduct = z.union([
+  extraProduct,
+  catalogItemSchema
+    .extend({
+      code: productCode,
+      name: title,
+      datasheetUrl: link.nullable().default(null),
+      priceCzk: z.number().nonnegative().nullable().default(null),
+    })
+    .strict(),
+]);

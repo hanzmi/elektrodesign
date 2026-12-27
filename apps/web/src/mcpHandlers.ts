@@ -1,3 +1,15 @@
+import * as net from './mcpNetwork';
+import { catalogItemSchema } from '@ed/catalog';
+import { products } from './editor/masonryProducts';
+import { cableOptions } from './networkCables';
+import { CATALOG_CATEGORIES, DEFAULT_CATALOG_CZ, extraProducts } from '@ed/catalog';
+import { rackModels } from '@ed/lowvoltage';
+import type { Proposal } from './mcpData';
+import type { RoutingOptions } from '@ed/electrical';
+function options(opts?: RoutingOptions) {
+  if (!opts) throw Error('Chybí nastavení tras.');
+  return opts;
+}
 import { stripItem, readStrip } from './stripTypes';
 import { planStripLinks } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
@@ -16,9 +28,147 @@ type Handlers = {
     p: Project,
     itemOf: ItemOf,
     args: z.infer<(typeof features)[K]['schema']>,
-  ) => (typeof features)[K]['mode'] extends 'read' ? unknown : { operations: object[] };
+    opts?: RoutingOptions,
+  ) => K extends 'preview_cabling'
+    ? Proposal
+    : (typeof features)[K]['mode'] extends 'read'
+      ? unknown
+      : { operations: object[] };
 };
 const handlers: Handlers = {
+  list_rack_models: (p) => rackModels(p),
+  list_product_catalogs(p) {
+    const extras = extraProducts(p);
+    return {
+      categories: CATALOG_CATEGORIES,
+      series: [...DEFAULT_CATALOG_CZ.series, ...extras.filter((v) => v.catalog === 'series')],
+      blocks: [...products, ...extras.filter((v) => v.catalog === 'block')],
+      cables: { data: cableOptions(p, 'data'), coax: cableOptions(p, 'coax') },
+      rack: rackModels(p).map((v) => ({ code: v.code, kind: v.kind })),
+      custom: extras.map((v) => ({ code: v.code, catalog: v.catalog })),
+    };
+  },
+  preview_add_rack_device: (_p, _i, payload) => ({
+    operations: [
+      { action: 'update', entity: 'command', data: { type: 'rackDevice.add', payload } },
+    ],
+  }),
+  preview_products(p, itemOf, { items }) {
+    const seen = new Set([...p.catalogItems, ...rackModels(p)].map((v) => v.code));
+    const names = new Set(
+      [...products, ...DEFAULT_CATALOG_CZ.series, ...extraProducts(p)]
+        .flatMap((v) =>
+          'name' in v ? ['manufacturer' in v ? v.manufacturer + ' / ' + v.name : v.name] : [],
+        )
+        .concat(cableOptions(p, 'data'), cableOptions(p, 'coax')),
+    );
+    for (const v of items) {
+      if (seen.has(v.code) || itemOf(v.code) || Object.hasOwn(Object.prototype, v.code))
+        throw Error('Obsazený nebo rezervovaný kód ' + v.code);
+      seen.add(v.code);
+      if ('catalog' in v && 'name' in v) {
+        const key = v.catalog === 'series' ? v.manufacturer + ' / ' + v.name : v.name;
+        if (names.has(key)) throw Error('Duplicitní název ' + key);
+        names.add(key);
+      }
+    }
+    return {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: { type: 'catalog.saveItems', payload: { items } },
+        },
+      ],
+    };
+  },
+  preview_add_switch: (_p, _item, args) => ({
+    operations: [
+      {
+        action: 'update',
+        entity: 'command',
+        data: { type: 'rackDevice.add', payload: { ...args, kind: 'switch' } },
+      },
+    ],
+  }),
+  preview_add_devices: (_p, _item, { devices }) => ({
+    operations: devices.map((data, i) => ({
+      action: 'create',
+      entity: 'device',
+      tempId: '$device' + i,
+      data,
+    })),
+  }),
+  preview_catalog_items(p, itemOf, args) {
+    const seen = new Set([...p.catalogItems, ...rackModels(p)].map((i) => i.code));
+    const items = args.items.map(
+      ({ baseCode, code, name, manufacturer, series, orderCode, priceCzk, datasheetUrl, poeW }) => {
+        if (seen.has(code) || itemOf(code) || Object.hasOwn(Object.prototype, code))
+          throw Error('Obsazený nebo rezervovaný kód ' + code);
+        seen.add(code);
+        const base = itemOf(baseCode);
+        if (!base) throw Error('Neznámý vzor ' + baseCode);
+        if (poeW !== undefined && !base.lowVoltage)
+          throw Error('Vzor ' + baseCode + ' nemá parametry slaboproudu.');
+        return catalogItemSchema.parse({
+          ...base,
+          code,
+          name,
+          manufacturer: manufacturer ?? null,
+          series: series ?? null,
+          orderCode: orderCode ?? null,
+          priceCzk: priceCzk ?? null,
+          datasheetUrl: datasheetUrl ?? null,
+          ...(poeW !== undefined ? { lowVoltage: { ...base.lowVoltage, poeW } } : {}),
+        });
+      },
+    );
+    return {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: { type: 'catalog.saveItems', payload: { items } },
+        },
+      ],
+    };
+  },
+
+  preview_switch_port(_p, _item, { switchDeviceId, port, ...fields }) {
+    if (!Object.keys(fields).length) throw Error('Chybí nastavení portu.');
+    return {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: {
+            type: 'rackDevice.update',
+            payload: { id: switchDeviceId, switchPort: { port, ...fields } },
+          },
+        },
+      ],
+    };
+  },
+  preview_rack_size(_p, _item, { rackId, ...fields }) {
+    if (!Object.keys(fields).length) throw Error('Chybí rozměry racku.');
+    return {
+      operations: [
+        {
+          action: 'update',
+          entity: 'command',
+          data: { type: 'rack.update', payload: { id: rackId, ...fields } },
+        },
+      ],
+    };
+  },
+  list_racks: (p, _, a) => net.racks(p, a),
+  list_ports: (p, _, a) => net.ports(p, a),
+  list_network: (p, _, a, o) => net.network(p, options(o), a, 'list'),
+  validate_network: (p, _, a, o) => net.network(p, options(o), a, 'validate'),
+  network_bom: (p, _, _a, o) => net.network(p, options(o), { offset: 0, limit: 50 }, 'bom'),
+  poe_report: net.poe,
+  preview_cabling: net.cabling,
+  preview_port_link: net.portLink,
   read_strip_product(_p, _item, { url }) {
     return readStrip(url);
   },
@@ -160,9 +310,15 @@ const handlers: Handlers = {
     };
   },
 };
-export function runFeature<K extends Feature>(name: K, p: Project, itemOf: ItemOf, args: unknown) {
+export function runFeature<K extends Feature>(
+  name: K,
+  p: Project,
+  itemOf: ItemOf,
+  args: unknown,
+  opts?: RoutingOptions,
+) {
   const input = features[name].schema.parse(args) as z.infer<(typeof features)[K]['schema']>;
-  return handlers[name](p, itemOf, input);
+  return handlers[name](p, itemOf, input, opts);
 }
 
 export function readSection(

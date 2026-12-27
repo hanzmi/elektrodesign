@@ -731,12 +731,14 @@ export interface Rack extends EntityBase {
   label: string;
   heightU: number;
   depthMm: number | null;
+  widthMm?: number | null;
   /** Podlaží, která rack obsluhuje (přiřazení podle podlaží, Q67); null = všechna. */
   floorIds: Id[] | null;
 }
 
 /** Přístroj v racku na pozici U (1 = nahoře). */
 export interface RackDevice extends EntityBase, Provenance {
+  modelCode?: string;
   rackId: Id;
   kind: RackDeviceKind;
   /** Označení (P1, SW1…). */
@@ -749,6 +751,8 @@ export interface RackDevice extends EntityBase, Provenance {
   poe: boolean;
   /** PoE rozpočet switche, W; null = neznámý (katalog). */
   poeBudgetW: number | null;
+  /** Výjimky z výchozího RJ45 a PoE switche. Čísla portů od 1. */
+  portSettings?: { port: number; poe: boolean; sfp: boolean; speedMbps: number | null }[];
 }
 
 /**

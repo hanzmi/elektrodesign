@@ -1,6 +1,10 @@
 import { type Id, RACK_DEVICE_KINDS, type RackDeviceKind } from '@ed/core';
 import {
   type CablingChange,
+  switchPortAt,
+  rackModels,
+  hasPoe,
+  needsPoe,
   addRackDevice,
   createRack,
   disciplineOf,
@@ -23,8 +27,7 @@ import { NumberField, OptionalNumberField, SelectField, TextField } from './fiel
 import { cableKey, metres, useCables } from './routing';
 
 /** Nabídka typů kabelů (obecné názvy, ne normové hodnoty; Q69 – vybírá uživatel, lze psát vlastní). */
-const DATA_CABLE_TYPES = ['U/UTP Cat5e', 'U/UTP Cat6', 'U/FTP Cat6A', 'S/FTP Cat7'];
-const COAX_CABLE_TYPES = ['koax 75 Ω'];
+import { cableOptions } from '../networkCables';
 /** Výchozí výška nového racku, U (běžná nástěnná skříň; upraví uživatel). */
 const NEW_RACK_U = 12;
 /** Výška 1 U v čelním pohledu, px. */
@@ -75,14 +78,14 @@ export function RackView() {
           <CableTypeField
             label={t('rack.dataCable')}
             value={p.lowVoltage.dataCableType}
-            options={DATA_CABLE_TYPES}
+            options={cableOptions(p, 'data')}
             testId="rack-data-cable"
             onCommit={(v) => dispatch(setLowVoltageSettings({ dataCableType: v }))}
           />
           <CableTypeField
             label={t('rack.coaxCable')}
             value={p.lowVoltage.coaxCableType}
-            options={COAX_CABLE_TYPES}
+            options={cableOptions(p, 'coax')}
             testId="rack-coax-cable"
             onCommit={(v) => dispatch(setLowVoltageSettings({ coaxCableType: v }))}
           />
@@ -95,20 +98,19 @@ export function RackView() {
           {t('rack.empty')}
         </p>
       )}
+      <datalist id="rack-sizes">
+        {[4, 6, 9, 12, 15, 18, 22, 24, 27, 32, 36, 42, 45, 47].map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
       {rackDevicesWithout.map((d) => (
-        <p key={d.id} className="knx-line">
-          {deviceCaption(p, d.id, byCode, new Map())} · {p.floors[d.floorId]?.name}{' '}
-          <button
-            data-testid="rack-create"
-            onClick={() =>
-              dispatch(createRack({ deviceId: d.id, label: nextLabel(), heightU: NEW_RACK_U }))
-            }
-          >
-            {t('rack.create')}
-          </button>
-        </p>
+        <NewRack
+          key={d.id}
+          deviceId={d.id}
+          name={deviceCaption(p, d.id, byCode, new Map()) + ' · ' + p.floors[d.floorId]?.name}
+          label={nextLabel()}
+        />
       ))}
-
       {racks.map((r) => (
         <RackCard key={r.id} rackId={r.id} />
       ))}
@@ -136,6 +138,9 @@ export function RackView() {
                   <td>{row.demandW === null ? '?' : `${row.demandW} W`}</td>
                   <td>{row.budgetW === null ? '?' : `${row.budgetW} W`}</td>
                   <td className={row.over ? 'warn' : ''} data-testid="rack-poe-state">
+                    {row.missingPorts && (
+                      <strong>Chybí PoE na portech {row.missingPorts.join(', ')} · </strong>
+                    )}
                     {t(
                       row.over === null
                         ? 'rack.poe.unknown'
@@ -195,11 +200,183 @@ function CableTypeField(props: {
   );
 }
 
+function NewRack({ deviceId, name, label }: { deviceId: Id; name: string; label: string }) {
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const { t } = useTranslation();
+  return (
+    <form
+      className="knx-line knx-line-fields rack-new"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        dispatch(
+          createRack({
+            deviceId,
+            label,
+            heightU: Number(form.get('height')),
+            widthMm: Number(form.get('width')) || null,
+            depthMm: Number(form.get('depth')) || null,
+          }),
+        );
+      }}
+    >
+      <strong>{name}</strong>
+      <label>
+        Výška (U)
+        <input
+          required
+          type="number"
+          min="1"
+          name="height"
+          data-testid="rack-new-height"
+          defaultValue={NEW_RACK_U}
+          list="rack-sizes"
+        />
+      </label>
+      <label>
+        Šířka (mm)
+        <input type="number" min="1" name="width" placeholder="např. 600" />
+      </label>
+      <label>
+        Hloubka (mm)
+        <input type="number" min="1" name="depth" placeholder="např. 800" />
+      </label>
+      <button data-testid="rack-create">{t('rack.create')}</button>
+    </form>
+  );
+}
+function SwitchPorts({ id }: { id: Id }) {
+  const { project: p, dispatch } = useProjectStore();
+  const { byCode } = useCatalog();
+  const sw = p.rackDevices[id]!;
+  const links = new Map(
+    Object.values(p.portLinks)
+      .filter((l) => l.switchDeviceId === id)
+      .map((l) => [l.switchPort, l]),
+  );
+  const speeds = [10, 100, 1000, 2500, 5000, 10000, 25000, 40000, 50000, 100000];
+  return (
+    <div className="switch-ports">
+      <table className="knx-ga" data-testid="switch-ports">
+        <caption>
+          {sw.label} · {sw.modelCode ?? 'Porty switche'} · {sw.ports - links.size} volných z{' '}
+          {sw.ports}
+        </caption>
+        <thead>
+          <tr>
+            <th>Port</th>
+            <th>Konektor</th>
+            <th>PoE</th>
+            <th>Rychlost</th>
+            <th>Připojený prvek</th>
+            <th>Přepojit na port</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: sw.ports }, (_, i) => {
+            const port = i + 1,
+              info = switchPortAt(sw, i),
+              link = links.get(i),
+              d = link && p.devices[link.deviceId],
+              item = d ? (byCode.get(d.catalogCode) ?? null) : null;
+            const change = (v: Partial<typeof info>) =>
+              dispatch(updateRackDevice({ id, switchPort: { port, ...v } }));
+            return (
+              <tr key={port}>
+                <td>{port}</td>
+                <td>
+                  <select
+                    disabled={sw.locked || !!link}
+                    title={link ? 'Nejprve přepoj kabel.' : undefined}
+                    aria-label={'Konektor portu ' + port}
+                    value={info.sfp ? 'SFP' : 'RJ45'}
+                    onChange={(e) => change({ sfp: e.target.value === 'SFP' })}
+                  >
+                    <option>RJ45</option>
+                    <option>SFP</option>
+                  </select>
+                </td>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={'PoE portu ' + port}
+                    disabled={sw.locked || info.sfp}
+                    checked={info.poe}
+                    onChange={(e) => change({ poe: e.target.checked })}
+                  />
+                </td>
+                <td>
+                  <select
+                    disabled={sw.locked}
+                    aria-label={'Rychlost portu ' + port}
+                    value={info.speedMbps ?? ''}
+                    onChange={(e) => change({ speedMbps: Number(e.target.value) || null })}
+                  >
+                    <option value="">Neuvedena</option>
+                    {Array.from(new Set(info.speedMbps ? [...speeds, info.speedMbps] : speeds)).map(
+                      (n) => (
+                        <option key={n} value={n}>
+                          {n >= 1000 ? (n / 1000).toLocaleString('cs-CZ') + ' Gb/s' : n + ' Mb/s'}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </td>
+                <td>
+                  {d ? d.label || item?.name || d.catalogCode : 'Volný'}
+                  {needsPoe(item) && !info.poe && (
+                    <strong className="rack-findings"> · Chybí PoE</strong>
+                  )}
+                </td>
+                <td>
+                  {link && (
+                    <select
+                      disabled={sw.locked || d?.locked}
+                      aria-label={'Přepojit z portu ' + port}
+                      value={i}
+                      onChange={(e) =>
+                        dispatch(
+                          linkPort({
+                            deviceId: link.deviceId,
+                            port: link.port,
+                            kind: link.kind,
+                            rackDeviceId: link.rackDeviceId,
+                            rackPort: link.rackPort,
+                            switchDeviceId: id,
+                            switchPort: Number(e.target.value),
+                          }),
+                        )
+                      }
+                    >
+                      {Array.from({ length: sw.ports }, (_, k) => {
+                        const target = switchPortAt(sw, k);
+                        return k !== i &&
+                          (target.sfp || links.has(k) || (needsPoe(item) && !target.poe)) ? null : (
+                          <option key={k} value={k}>
+                            {k + 1}
+                            {target.poe ? ' · PoE' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function RackCard(props: { rackId: Id }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const [selected, setSelected] = useState<Id | null>(null);
+  const [modelCode, setModelCode] = useState('');
   const [kind, setKind] = useState<RackDeviceKind>('patchPanel');
+  const models = rackModels(p).filter((m) => m.kind === kind);
   const rack = p.racks[props.rackId];
   if (!rack) return null;
   const devs = Object.values(p.rackDevices)
@@ -220,7 +397,8 @@ function RackCard(props: { rackId: Id }) {
   return (
     <section className="knx-line rack-card" data-testid="rack-card">
       <h3>
-        {rack.label} · {t('rack.heightU', { u: rack.heightU })}
+        {rack.label} · {t('rack.heightU', { u: rack.heightU })} · volno{' '}
+        {rack.heightU - devs.reduce((sum, d) => sum + d.heightU, 0)} U
       </h3>
       <div className="knx-line-fields">
         <TextField
@@ -234,6 +412,18 @@ function RackCard(props: { rackId: Id }) {
           value={rack.heightU}
           testId="rack-height"
           onCommit={(v) => dispatch(updateRack({ id: rack.id, heightU: v }))}
+        />
+        <OptionalNumberField
+          label="Šířka (mm)"
+          value={rack.widthMm ?? null}
+          testId="rack-width"
+          onCommit={(widthMm) => dispatch(updateRack({ id: rack.id, widthMm }))}
+        />
+        <OptionalNumberField
+          label="Hloubka (mm)"
+          value={rack.depthMm}
+          testId="rack-depth"
+          onCommit={(depthMm) => dispatch(updateRack({ id: rack.id, depthMm }))}
         />
         <fieldset className="rack-floors">
           <legend>{t('rack.floors')}</legend>
@@ -335,7 +525,17 @@ function RackCard(props: { rackId: Id }) {
                       y={y + 4 + row * (U_PX / 2)}
                       width={cell - 2}
                       height={U_PX / 2 - 4}
-                      className={used.has(i) ? 'rack-port used' : 'rack-port'}
+                      className={
+                        'rack-port' +
+                        (used.has(i) ? ' used' : '') +
+                        (d.kind === 'switch'
+                          ? switchPortAt(d, i).sfp
+                            ? ' sfp'
+                            : switchPortAt(d, i).poe
+                              ? ' poe'
+                              : ''
+                          : '')
+                      }
                     />
                   );
                 })}
@@ -350,8 +550,29 @@ function RackCard(props: { rackId: Id }) {
               value={kind}
               testId="rack-add-kind"
               options={RACK_DEVICE_KINDS.map((k) => [k, t(`rack.kind.${k}`)])}
-              onChange={(v) => setKind(v as RackDeviceKind)}
+              onChange={(v) => {
+                setModelCode('');
+                setKind(v as RackDeviceKind);
+              }}
             />
+            {models.length > 0 && (
+              <label>
+                Model přístroje
+                <select
+                  data-testid="rack-switch-model"
+                  value={modelCode}
+                  onChange={(e) => setModelCode(e.target.value)}
+                >
+                  <option value="">Vlastní parametry</option>
+                  {models.map((m) => (
+                    <option key={m.code} value={m.code}>
+                      {m.manufacturer} {m.code} · {m.heightU} U{' '}
+                      {m.poeBudgetW !== null ? m.poeBudgetW + ' W' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <button
               data-testid="rack-add-device"
               onClick={() =>
@@ -359,6 +580,7 @@ function RackCard(props: { rackId: Id }) {
                   addRackDevice({
                     rackId: rack.id,
                     kind,
+                    ...(modelCode ? { modelCode } : {}),
                     ports: kind === 'patchPanel' || kind === 'switch' ? 24 : 0,
                   }),
                 )
@@ -370,6 +592,7 @@ function RackCard(props: { rackId: Id }) {
           {sel && <RackDeviceProps id={sel.id} onRemoved={() => setSelected(null)} />}
         </div>
       </div>
+      {sel?.kind === 'switch' && <SwitchPorts id={sel.id} />}
       {devs
         .filter((d) => d.kind === 'patchPanel' || d.kind === 'tvSplitter')
         .map((d) => (
@@ -387,7 +610,7 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
   return (
     <fieldset className="rack-device-props" data-testid="rack-device-props">
       <legend>
-        {d.label} · {t(`rack.kind.${d.kind}`)}
+        {d.label} · {d.modelCode ?? t(`rack.kind.${d.kind}`)}
         {d.origin === 'auto' && <span className="meta"> · {t('rack.auto')}</span>}
       </legend>
       <TextField
@@ -417,13 +640,20 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
           <label className="check">
             <input
               type="checkbox"
-              checked={d.poe}
+              disabled={
+                d.locked || d.ports === 0 || d.portSettings?.filter((x) => x.sfp).length === d.ports
+              }
+              checked={
+                Array.from({ length: d.ports }, (_, i) => switchPortAt(d, i)).every(
+                  (x) => x.sfp || x.poe,
+                ) && hasPoe(d)
+              }
               data-testid="rack-device-poe"
               onChange={(e) => dispatch(updateRackDevice({ id: d.id, poe: e.target.checked }))}
             />
-            {t('rack.poe.has')}
+            PoE na všech RJ45
           </label>
-          {d.poe && (
+          {hasPoe(d) && (
             <OptionalNumberField
               label={t('rack.poe.budgetW')}
               value={d.poeBudgetW}

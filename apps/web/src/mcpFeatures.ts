@@ -1,3 +1,4 @@
+import { newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
 export const stripInput = z.strictObject({
@@ -13,7 +14,199 @@ export const stripInput = z.strictObject({
 });
 const pct = z.number().min(0).max(100);
 const id = z.string().min(1);
+const paging = {
+  offset: z.int().nonnegative().default(0),
+  limit: z.int().min(1).max(100).default(50),
+};
+const port = z.int().positive();
 export const features = {
+  list_product_catalogs: {
+    mode: 'read',
+    description:
+      'Dostupné kategorie elektro, rámečky, tvárnice, kabely a modely racku. Pro elektro položky použij list_catalog.',
+    schema: z.strictObject({}),
+  },
+  preview_products: {
+    mode: 'proposal',
+    description:
+      'Nové položky bez vzoru. Elektro podle category, ostatní podle catalog (series, block v mm, cable, rack). Porty switche od 1 v pořadí. Po potvrzení jsou v katalogu projektu.',
+    schema: z.strictObject({ items: z.array(newProduct).min(1).max(50) }),
+  },
+  preview_add_rack_device: {
+    mode: 'proposal',
+    description: 'Přidat uložený model přístroje do racku z list_rack_models.',
+    schema: z.strictObject({
+      rackId: id,
+      kind: rackKind,
+      modelCode: id,
+      label: id.optional(),
+      positionU: port.optional(),
+    }),
+  },
+  list_rack_models: {
+    mode: 'read',
+    description: 'Dostupné modely přístrojů racku, porty, rychlosti a rozpočty PoE.',
+    schema: z.strictObject({}),
+  },
+  preview_add_switch: {
+    mode: 'proposal',
+    description:
+      'Přidat switch do racku podle kódu z list_rack_models. Bez positionU použije první volné místo.',
+    schema: z.strictObject({
+      rackId: id,
+      modelCode: id,
+      label: id.optional(),
+      positionU: port.optional(),
+    }),
+  },
+  preview_catalog_items: {
+    mode: 'proposal',
+    description:
+      'Vytvořit vlastní položky projektu ze vzorů list_catalog. Zdědí technické parametry vzoru. Po schválení lze nové kódy použít v preview_add_devices.',
+    schema: z.strictObject({
+      items: z
+        .array(
+          z.strictObject({
+            baseCode: id,
+            code: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}$/),
+            name: z.string().trim().min(1).max(180),
+            manufacturer: id.optional(),
+            series: id.optional(),
+            orderCode: id.optional(),
+            priceCzk: z.number().nonnegative().optional(),
+            datasheetUrl: stripInput.shape.url,
+            poeW: z.number().nonnegative().optional(),
+          }),
+        )
+        .min(1)
+        .max(50),
+    }),
+  },
+  preview_add_devices: {
+    mode: 'proposal',
+    description:
+      'Přidat prvky z list_catalog do výkresu. Souřadnice v mm, ID z list_geometry. Dávka se schvaluje jako celek.',
+    schema: z.strictObject({
+      devices: z
+        .array(
+          z.strictObject({
+            catalogCode: id,
+            floorId: id,
+            label: id.optional(),
+            heightMm: z.number().nonnegative().optional(),
+            placement: z.union([
+              z.strictObject({
+                kind: z.literal('free'),
+                x: z.number(),
+                y: z.number(),
+                rotationDeg: z.number().default(0),
+              }),
+              z.strictObject({
+                kind: z.literal('wall'),
+                wallId: id,
+                offsetMm: z.number().nonnegative(),
+                side: z.enum(['left', 'right']),
+              }),
+              z.strictObject({
+                kind: z.literal('opening'),
+                openingId: id,
+                alongMm: z.number().nonnegative(),
+                side: z.enum(['left', 'right']),
+              }),
+            ]),
+          }),
+        )
+        .min(1)
+        .max(100),
+    }),
+  },
+
+  preview_switch_port: {
+    mode: 'proposal',
+    description:
+      'Nastaví port switche od 1. Rychlost v Mb/s, null ji smaže. SFP vypíná PoE. Vyžaduje potvrzení.',
+    schema: z.strictObject({
+      switchDeviceId: id,
+      port,
+      poe: z.boolean().optional(),
+      sfp: z.boolean().optional(),
+      speedMbps: z.int().positive().nullable().optional(),
+    }),
+  },
+  preview_rack_size: {
+    mode: 'proposal',
+    description: 'Rozměry racku v U a mm. Šířku nebo hloubku lze vymazat pomocí null.',
+    schema: z.strictObject({
+      rackId: id,
+      heightU: z.int().positive().optional(),
+      widthMm: z.number().positive().nullable().optional(),
+      depthMm: z.number().positive().nullable().optional(),
+    }),
+  },
+  list_racks: {
+    mode: 'read',
+    description: 'Racky, obsazení v U, přístroje a nastavení kabeláže.',
+    schema: z.strictObject({ ...paging, rackId: id.optional() }),
+  },
+  list_ports: {
+    mode: 'read',
+    description: 'Porty přístrojů racku od 1. Volné znamená bez evidované vazby.',
+    schema: z.strictObject({
+      ...paging,
+      rackId: id.optional(),
+      rackDeviceId: id.optional(),
+      freeOnly: z.boolean().optional(),
+    }),
+  },
+  list_network: {
+    mode: 'read',
+    description:
+      'Datové a koaxiální porty od 1 včetně nezapojených, místnost, kabel, panel a switch.',
+    schema: z.strictObject({
+      ...paging,
+      rackId: id.optional(),
+      deviceId: id.optional(),
+      roomId: id.optional(),
+      unconnectedOnly: z.boolean().optional(),
+    }),
+  },
+  poe_report: {
+    mode: 'read',
+    description:
+      'PoE přístroje, příkon a rezerva ve W pro každý switch. null znamená neznámou hodnotu.',
+    schema: z.strictObject({}),
+  },
+  validate_network: {
+    mode: 'read',
+    description: 'Nezapojené porty, PoE a nálezy na datových a koaxiálních kabelech.',
+    schema: z.strictObject(paging),
+  },
+  network_bom: {
+    mode: 'read',
+    description:
+      'Soupis datových a koaxiálních zařízení, portů, kabelů a počtu propojek panel–switch.',
+    schema: z.strictObject({}),
+  },
+  preview_cabling: {
+    mode: 'proposal',
+    description:
+      'Automatický návrh zapojení dat a TV do racků podle editoru, včetně panelů a switchů. Potvrzuje uživatel.',
+    schema: z.strictObject({}),
+  },
+  preview_port_link: {
+    mode: 'proposal',
+    description:
+      'Ruční propojení na patch panel nebo TV rozbočovač. Čísla portů od 1. Vynechání switche zruší jeho přiřazení. Ruční spoj se zamkne. Potvrzuje uživatel.',
+    schema: z.strictObject({
+      deviceId: id,
+      kind: z.enum(['data', 'coax']),
+      port,
+      rackDeviceId: id,
+      rackPort: port,
+      switchDeviceId: id.optional(),
+      switchPort: port.optional(),
+    }),
+  },
   read_strip_product: {
     mode: 'read',
     description:
