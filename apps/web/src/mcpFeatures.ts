@@ -296,6 +296,36 @@ export const features = {
       sources: z.boolean().default(false),
     }),
   },
+  cost_report: {
+    mode: 'read',
+    description:
+      'Rozpočet celé stavby nad bill_of_materials, částky v Kč bez DPH. buyQty je množství k nákupu s prořezem (wastePct) a balením (packQty). priceCzk je nákupní cena a priceSource její zdroj: own ruční, offer vybraná nabídka, catalog. salePriceCzk je prodejní cena, ownSale ruční. summary dělí materiál a práci na náklad, prodej, marži, rezervu a DPH, null znamená nezadáno. only vybere řádky bez nákupní (unpriced) nebo prodejní ceny (unsold). Mění se příkazy project.materialPrice, cost.updateSettings, cost.setGroupWaste a cost.updateItem.',
+    schema: z.strictObject({
+      offset: paging.offset,
+      limit: z.int().min(1).max(500).default(100),
+      only: z.enum(['unpriced', 'unsold']).optional(),
+    }),
+  },
+  compare_offers: {
+    mode: 'read',
+    description:
+      'Porovná nabídky dodavatelů a jejich verze nad množstvím k nákupu, ceny v Kč bez DPH. Bez offerIds všechny. cells jsou ve stejném pořadí jako offers, null = nabídka položku neoceňuje, best = nejnižší náklad, changeCzk = změna proti předchozí verzi. commonCzk sčítá jen položky oceněné ve všech nabídkách, missing je materiál bez ceny v nabídce. Nabídku uloží offer.save (stejný dodavatel a číslo bez id = nová verze), vybere offer.use. Ruční ceny mají vždy přednost, zamčenou nabídku nelze měnit.',
+    schema: z.strictObject({
+      offset: paging.offset,
+      limit: z.int().min(1).max(200).default(50),
+      offerIds: z.array(id).min(1).max(20).optional(),
+    }),
+  },
+  procurement_report: {
+    mode: 'read',
+    description:
+      'Plán, objednáno, dodáno a namontováno po položkách výkazu pro místnost roomId (none = společné položky), bez ní celá stavba. Zapisuje procurement.set. Porovnání s fakturami je soukromé, viz read_private_section, sekce invoicePlan.',
+    schema: z.strictObject({
+      offset: paging.offset,
+      limit: z.int().min(1).max(500).default(100),
+      roomId: id.optional(),
+    }),
+  },
   network_bom: {
     mode: 'read',
     description:

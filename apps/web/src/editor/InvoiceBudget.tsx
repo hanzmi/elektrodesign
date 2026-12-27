@@ -1,7 +1,9 @@
 import { keyPadInput } from './keyPadInput';
-import type { Invoice } from '@ed/core';
+import { useTranslation } from 'react-i18next';
+import type { CostPlace, Id, Invoice } from '@ed/core';
+import { invoiceNet } from '@ed/electrical';
 export type BudgetLine = { key: string; name: string; cents: number | null; missing: number };
-export type Part = { key: string; name: string; value: string };
+export type Part = { key: string; name: string; value: string; roomId?: CostPlace };
 export const money = (value: number) =>
   (value / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
 export function parse(value: string) {
@@ -11,9 +13,16 @@ export function parse(value: string) {
 }
 export const decimal = (n: number) => (n / 100).toFixed(2).replace('.', ',');
 export function breakdown(parts: Part[], amount: number) {
-  const allocations = parts.map(({ key, name, value }) => ({ key, name, cents: parse(value) }));
+  const allocations = parts.map(({ value, ...part }) => ({ ...part, cents: parse(value) }));
   const left = amount - allocations.reduce((s, a) => s + a.cents, 0);
-  return { allocations, left, invalid: allocations.some((a) => !(a.cents > 0)) || left < 0 };
+  return {
+    allocations,
+    left,
+    invalid:
+      allocations.some((a) => !(a.cents > 0)) ||
+      left < 0 ||
+      new Set(parts.map((p) => JSON.stringify([p.key, p.roomId]))).size !== parts.length,
+  };
 }
 
 export function Allocate({
@@ -24,7 +33,9 @@ export function Allocate({
   amount,
   supplier,
   text,
+  rooms,
 }: {
+  rooms: ReadonlyMap<Id, string>;
   rows: BudgetLine[];
   invoices: Invoice[];
   parts: Part[];
@@ -33,8 +44,9 @@ export function Allocate({
   supplier: string;
   text: string;
 }) {
+  const { t } = useTranslation();
   const { left, invalid } = breakdown(parts, amount);
-  const available = rows.filter((r) => !parts.some((p) => p.key === r.key));
+  const available = rows.filter((r) => !parts.some((p) => p.key === r.key && !p.roomId));
   const previous = new Set(
     invoices
       .filter((i) => i.supplier.toLowerCase() === supplier.trim().toLowerCase())
@@ -67,7 +79,7 @@ export function Allocate({
         </div>
       )}
       {parts.map((p, index) => (
-        <div className="bill-part" key={p.key}>
+        <div className="bill-part" key={index}>
           <span>
             {rows.find((r) => r.key === p.key)?.name ?? p.name + ' (mimo aktuální rozpočet)'}
           </span>
@@ -83,6 +95,28 @@ export function Allocate({
               setParts(parts.map((a) => (a === p ? { ...a, value: e.target.value } : a)))
             }
           />
+          <select
+            aria-label={t('invoice.room') + ' · ' + p.name}
+            value={p.roomId ?? ''}
+            onChange={(e) => {
+              const rest = { key: p.key, name: p.name, value: p.value };
+              const roomId = e.target.value as CostPlace | '';
+              setParts(
+                parts.map((a) => (a === p ? { ...rest, ...(roomId ? { roomId } : {}) } : a)),
+              );
+            }}
+          >
+            <option value="">{t('invoice.wholeSite')}</option>
+            {[...rooms].map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+            <option value="none">{t('budget.none')}</option>
+            {p.roomId && p.roomId !== 'none' && !rooms.has(p.roomId) && (
+              <option value={p.roomId}>{t('invoice.removedRoom')}</option>
+            )}
+          </select>
           <button type="button" onClick={() => setParts(parts.filter((_, i) => i !== index))}>
             Odebrat
           </button>
@@ -122,11 +156,11 @@ export function Comparison({ rows, invoices }: { rows: BudgetLine[]; invoices: I
   const names = new Map(rows.map((r) => [r.key, r.name]));
   let rest = 0;
   for (const i of invoices) {
-    rest += i.amount;
-    for (const a of i.allocations ?? []) {
+    const bill = invoiceNet(i);
+    rest += bill.rest;
+    for (const a of bill.allocations) {
       amounts.set(a.key, (amounts.get(a.key) ?? 0) + a.cents);
       if (!names.has(a.key)) names.set(a.key, a.name);
-      rest -= a.cents;
     }
   }
   if (!invoices.length) return null;

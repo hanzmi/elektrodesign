@@ -256,10 +256,11 @@ export const baseTools = {
 export const editorTools = {
   read_private_section: {
     mode: 'read',
-    description: 'Deník a faktury bez souborů příloh. Vyžaduje zvláštní souhlas pro tuto relaci.',
+    description:
+      'Deník a faktury bez souborů příloh. invoicePlan porovná faktury s plánem v Kč bez DPH, id je místnost (none = společné položky), bez id celá stavba. sharedCzk je poměrný podíl faktur bez určené místnosti. Vyžaduje zvláštní souhlas pro tuto relaci.',
     inputSchema: obj(
       {
-        section: { type: 'string', enum: ['diary', 'invoices'] },
+        section: { type: 'string', enum: ['diary', 'invoices', 'invoicePlan'] },
         id: str,
         offset,
         limit: { type: 'integer', minimum: 1, maximum: 100 },

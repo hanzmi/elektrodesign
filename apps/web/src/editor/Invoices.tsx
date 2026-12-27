@@ -8,10 +8,11 @@ import {
   type Part,
   type BudgetLine,
 } from './InvoiceBudget';
+import { invoiceNet } from '@ed/electrical';
 import { InvoicePicker } from './InvoicePicker';
 import { loadPdfTools } from '../import/pdf-lazy';
 import type { InvoiceHints } from '@ed/import';
-import { type Invoice, saveInvoice, deleteInvoice } from '@ed/core';
+import { type Id, type Invoice, saveInvoice, deleteInvoice } from '@ed/core';
 import { downloadBytes } from '../file';
 import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,10 +22,12 @@ import './invoices.css';
 
 export function Invoices({
   rows,
+  rooms,
   plan,
   partial,
 }: {
   rows: BudgetLine[];
+  rooms: ReadonlyMap<Id, string>;
   plan: number;
   partial: boolean;
 }) {
@@ -102,7 +105,8 @@ export function Invoices({
   const current = editing === 'new' ? null : editing;
   const billed = invoices.reduce((s, v) => s + v.amount, 0);
   const paid = invoices.reduce((s, v) => s + v.paid, 0);
-  const balance = plan - billed;
+  const net = invoices.reduce((s, v) => s + invoiceNet(v).net, 0);
+  const balance = plan - net;
   function open(item: typeof editing) {
     pending.current = null;
     setAttachment(item && item !== 'new' ? item.attachment : undefined);
@@ -110,9 +114,7 @@ export function Invoices({
     auto.current.clear();
     setHints(null);
     const bill = item && item !== 'new' ? item : null;
-    setParts(
-      bill?.allocations?.map((a) => ({ key: a.key, name: a.name, value: decimal(a.cents) })) ?? [],
-    );
+    setParts(bill?.allocations?.map(({ cents, ...a }) => ({ ...a, value: decimal(cents) })) ?? []);
     setTextSource('');
     setTotal(bill?.amount ?? NaN);
     setVendor(bill?.supplier ?? '');
@@ -129,6 +131,7 @@ export function Invoices({
             ['paid', paid],
             ['outstanding', billed - paid],
             [balance < 0 ? 'over' : 'remaining', Math.abs(balance)],
+            ...(net === billed ? [] : [['billedNet', net] as const]),
           ] as const
         ).map(([key, v]) => (
           <div key={key} className={key === 'over' ? 'over' : ''}>
@@ -160,7 +163,8 @@ export function Invoices({
               number = read('number'),
               date = read('date'),
               amount = parse(read('amount')),
-              paid = parse(read('paid') || '0');
+              paid = parse(read('paid') || '0'),
+              net = read('net') ? parse(read('net')) : null;
             if (
               !supplier ||
               !number ||
@@ -168,7 +172,8 @@ export function Invoices({
               !Number.isFinite(amount) ||
               amount <= 0 ||
               !Number.isFinite(paid) ||
-              paid > amount
+              paid > amount ||
+              (net !== null && !(net > 0 && net <= amount))
             ) {
               setError('invalid');
               return;
@@ -200,6 +205,7 @@ export function Invoices({
                 date,
                 amount,
                 paid,
+                ...(net === null ? {} : { net }),
               }),
             );
             open(null);
@@ -389,7 +395,16 @@ export function Invoices({
               />
             </label>
           ))}
+          <label>
+            {t('invoice.net')}
+            <input
+              name="net"
+              inputMode="decimal"
+              defaultValue={current?.net === undefined ? '' : decimal(current.net)}
+            />
+          </label>
           <Allocate
+            rooms={rooms}
             rows={rows}
             invoices={invoices.filter((i) => i.id !== current?.id)}
             parts={parts}
@@ -436,9 +451,14 @@ export function Invoices({
                     <td>
                       {i.supplier}
                       {i.allocations?.map((a) => (
-                        <div key={a.key}>
+                        <div key={a.key + (a.roomId ?? '')}>
                           <small>
                             {a.name} · {money(a.cents)}
+                            {a.roomId &&
+                              ' · ' +
+                                (a.roomId === 'none'
+                                  ? t('budget.none')
+                                  : (rooms.get(a.roomId) ?? t('invoice.removedRoom')))}
                           </small>
                         </div>
                       ))}

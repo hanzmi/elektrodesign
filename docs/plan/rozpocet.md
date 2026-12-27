@@ -1,0 +1,29 @@
+# Rozpočet, nabídky a skutečné náklady (#93)
+
+Navazuje na společný výkaz (`projectBom`). Výpočty jsou v `packages/electrical/src/cost.ts`, příkazy
+v `packages/core/src/cost-commands.ts`. GUI, Excel i MCP používají stejné funkce.
+
+## Rozhodnutí
+
+- Všechny ceny a náklady jsou **bez DPH**. Sazby DPH, přirážka, rezerva ani prořez nemají výchozí
+  hodnotu; nezadaná sazba dá neznámou DPH, ne nulu.
+- Nákupní cena: ruční cena → vybraná nabídka → katalog. Výběr nabídky ruční cenu nepřepíše.
+- Množství k nákupu = výkres + prořez, kusy nahoru na celé, pak nahoru na balení. Zaokrouhluje se
+  jednou za stavbu, místnost dostane poměrný podíl.
+- Prodejní cena: ruční → nákup + přirážka. Platí pro množství k nákupu. Marže je zisk z prodejní
+  ceny a počítá se jen z řádků se známým nákupem i prodejem. Rezerva do marže nepatří.
+- Nabídka je entita se zámkem. Stejný dodavatel a číslo = další verze, starší zůstává.
+- Porovnání nabídek přiznává neoceněné položky; přímo srovnatelný je součet společných položek.
+- Objednáno, dodáno a namontováno se zapisuje na řádek výkazu a místnost. Vyšší dodávka než
+  objednávka je upozornění, ne chyba.
+- Faktura může mít základ bez DPH a část přiřazenou místnosti. Část bez místnosti se v přehledu
+  místnosti dělí podle plánovaného množství a je vypsaná zvlášť. DPH dokladu s více sazbami se mezi
+  položky rozpouští poměrně.
+- Faktury zůstávají v MCP soukromé: `procurement_report` je neobsahuje, porovnání je v
+  `read_private_section`, sekce `invoicePlan`.
+- Marže není v tisku ani v Excelu výkazu, jen v Excelu ze záložky Náklady a prodej.
+
+## Omezení
+
+- Ceny nabídky se opisují ručně nebo přes MCP, import ceníku ze souboru není.
+- Verze schématu 27: starší verze aplikace soubor neotevře.

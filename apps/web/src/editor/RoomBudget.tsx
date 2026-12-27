@@ -1,5 +1,7 @@
 import { CalculatorRegular } from '@fluentui/react-icons';
+import { Costing, Procurement } from './CostViews';
 import { Invoices } from './Invoices';
+import { Offers } from './OfferViews';
 import { createPortal } from 'react-dom';
 import { distance, lerp, resolveDevice } from '@ed/geometry';
 import { writeXlsx } from '@ed/io';
@@ -7,8 +9,16 @@ import { downloadBytes, XLSX_MIME, projectFileName } from '../file';
 import { useMemo, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Id, setMaterialPrice } from '@ed/core';
-import { entityBom, filterBom, type BomLineSource } from '@ed/electrical';
-import { bomFor, bomRow, budgetSheet, roomComparison, roomLabels, roomSheet } from '../bomView';
+import { entityBom, filterBom, lineCost, type BomLineSource } from '@ed/electrical';
+import {
+  bomFor,
+  bomRow,
+  budgetSheet,
+  costSheet,
+  roomComparison,
+  roomLabels,
+  roomSheet,
+} from '../bomView';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCableTable } from './routing';
@@ -61,6 +71,15 @@ export function RoomBudget({
 }
 const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
+const TABS = [
+  'summary',
+  'materials',
+  'labor',
+  'costing',
+  'offers',
+  'procurement',
+  'invoices',
+] as const;
 function Budget({
   id,
   entityId,
@@ -71,11 +90,15 @@ function Budget({
   close: () => void;
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'summary' | 'materials' | 'labor' | 'invoices'>('summary');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('summary');
   const [prices, setPrices] = useState(true);
   const [selectedScope, setScope] = useState<string>(id);
   const invoices = tab === 'invoices';
-  const scope = invoices ? 'all' : selectedScope;
+  /** Pohledy na celou stavbu bez tisku: balení, nabídky a faktury se po místnostech nedělí. */
+  const whole = invoices || tab === 'costing' || tab === 'offers';
+  const report = !whole && tab !== 'procurement';
+  const scope =
+    whole || (tab === 'procurement' && selectedScope === 'entity') ? 'all' : selectedScope;
   const project = useProjectStore((s) => s.project);
   const { catalog, byCode } = useCatalog();
   const table = useCableTable();
@@ -149,7 +172,7 @@ function Budget({
     { key: 'labor', items: labor },
   ] as const;
   const visible = groups.filter(
-    (g) => g.items.length && (invoices || tab === 'summary' || tab === g.key),
+    (g) => g.items.length && (!report || tab === 'summary' || tab === g.key),
   );
   const rows = visible.flatMap((g) => g.items);
   const subtotal = (items: typeof rows) => items.reduce((sum, r) => sum + (r.cents ?? 0), 0);
@@ -220,6 +243,10 @@ function Budget({
   );
   const checkText = t(comparison?.mismatched.length ? 'budget.checkBad' : 'budget.checkOk');
   const total = subtotal(rows);
+  /** Plán pro faktury je náklad k nákupu včetně prořezu a balení. */
+  const planned = invoices
+    ? bom.lines.map((line, i) => ({ ...all[i]!, cents: lineCost(project, line).costCents }))
+    : [];
   const caption = t(
     n || m || invalid.length
       ? 'budget.partial'
@@ -234,20 +261,24 @@ function Budget({
     missing: labor.filter((r) => r.price === null).length,
   });
   function excel() {
-    const bytes = writeXlsx([
-      budgetSheet(title, rows, t, [
-        [caption, null, null, null, null, total / 100],
-        [project.name + ' · ' + label],
-        [t('budget.missing', { n, m })],
-        ...issueNotes.map((note) => [note]),
-        ...(includeWork ? [[workSummary], [t('budget.jobsNote')]] : []),
-        ...(includeWork && chases.length ? [[t('budget.chaseNote')]] : []),
-        ...(hasMasonry && tab !== 'labor' ? [[t('budget.masonryNote')]] : []),
-        [t('budget.note')],
-        [t('bom.note')],
-      ]),
-      ...(comparison ? [roomSheet(project, shownLines, t)] : []),
-    ]);
+    const bytes = writeXlsx(
+      tab === 'costing'
+        ? [costSheet(project, lines, t)]
+        : [
+            budgetSheet(title, rows, t, [
+              [caption, null, null, null, null, total / 100],
+              [project.name + ' · ' + label],
+              [t('budget.missing', { n, m })],
+              ...issueNotes.map((note) => [note]),
+              ...(includeWork ? [[workSummary], [t('budget.jobsNote')]] : []),
+              ...(includeWork && chases.length ? [[t('budget.chaseNote')]] : []),
+              ...(hasMasonry && tab !== 'labor' ? [[t('budget.masonryNote')]] : []),
+              [t('budget.note')],
+              [t('bom.note')],
+            ]),
+            ...(comparison ? [roomSheet(project, shownLines, t)] : []),
+          ],
+    );
     downloadBytes(
       bytes,
       projectFileName('rozpocet-' + title + '-' + label).replace(/\.edc$/, '.xlsx'),
@@ -259,7 +290,7 @@ function Budget({
       <div className="elev-head">
         <strong>{t('budget.title')}</strong>
         <select
-          disabled={invoices}
+          disabled={whole}
           aria-label={t('budget.scope')}
           value={scope}
           onChange={(e) => {
@@ -276,21 +307,21 @@ function Budget({
           <option value="none">{t('budget.none')}</option>
           {entityId && <option value="entity">{t('budget.entityScope')}</option>}
         </select>
-        {!invoices && (
-          <>
-            <button disabled={!rows.length} onClick={() => window.print()}>
-              {t('budget.print')}
-            </button>
-            <button disabled={!rows.length} onClick={excel}>
-              {t('budget.excel')}
-            </button>
-          </>
+        {report && (
+          <button disabled={!rows.length} onClick={() => window.print()}>
+            {t('budget.print')}
+          </button>
+        )}
+        {(report || tab === 'costing') && (
+          <button disabled={!rows.length} onClick={excel}>
+            {t('budget.excel')}
+          </button>
         )}
         <button onClick={close}>{t('link.close')}</button>
       </div>
       <div className="budget-tabs">
         <div role="group" aria-label={t('budget.view')}>
-          {(['summary', 'materials', 'labor', 'invoices'] as const).map((key) => (
+          {TABS.map((key) => (
             <button
               key={key}
               aria-pressed={tab === key}
@@ -303,7 +334,7 @@ function Budget({
             </button>
           ))}
         </div>
-        {!invoices && (
+        {report && (
           <label>
             <input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />
             {t('budget.printPrices')}
@@ -311,7 +342,18 @@ function Budget({
         )}
       </div>
       {invoices ? (
-        <Invoices rows={rows} plan={total} partial={!!(n || m || invalid.length || !rows.length)} />
+        <Invoices
+          rows={planned}
+          rooms={roomNames}
+          plan={planned.reduce((sum, r) => sum + (r.cents ?? 0), 0)}
+          partial={!!(n || m || invalid.length || !rows.length)}
+        />
+      ) : tab === 'costing' ? (
+        <Costing lines={bom.lines} />
+      ) : tab === 'offers' ? (
+        <Offers lines={bom.lines} />
+      ) : tab === 'procurement' ? (
+        <Procurement key={scope} lines={bom.lines} roomId={scope === 'all' ? null : scope} />
       ) : (
         <>
           {rows.length > 0 &&
@@ -541,6 +583,7 @@ function Budget({
                             name={r.name}
                             value={r.price}
                             own={r.own}
+                            source={r.source}
                           />
                         </td>
                         <td>{r.cost === null ? '—' : money(r.cost)}</td>
@@ -564,11 +607,13 @@ function Price({
   name,
   value,
   own,
+  source,
 }: {
   code: string;
   name: string;
   value: number | null;
   own: boolean;
+  source: 'own' | 'offer' | 'catalog' | null;
 }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
@@ -601,7 +646,7 @@ function Price({
       {!valid ? (
         <div role="alert">{t('budget.bad')}</div>
       ) : (
-        value !== null && <small>{t(own ? 'budget.own' : 'budget.catalog')}</small>
+        source && <small>{t('budget.' + source)}</small>
       )}
     </>
   );

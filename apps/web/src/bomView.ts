@@ -5,6 +5,7 @@ import {
   bomTotals,
   linePrice,
   projectBom,
+  projectCost,
   type BomLine,
   type CableTable,
 } from '@ed/electrical';
@@ -106,13 +107,14 @@ const labels = (sources: BomLine['sources']) =>
 export type BomRow = ReturnType<typeof bomRow>;
 /** Řádek výkazu s názvem a cenou. `cost` je null, když částka není úplně nebo vůbec známá. */
 export function bomRow(p: Project, line: BomLine, t: TFunction) {
-  const { price, own, cents } = linePrice(p, line);
+  const { price, own, source, cents } = linePrice(p, line);
   return {
     ...line,
     name: specName(line, t),
     unit: line.unit === 'ks' ? t('bom.unit') : line.unit,
     price,
     own,
+    source,
     cents,
     cost: !line.qty && line.missing ? null : cents,
   };
@@ -175,6 +177,70 @@ export function budgetSheet(
       ]),
       [],
       ...footer,
+    ],
+  };
+}
+
+/** Interní kalkulace s nákupem a marží. Není součástí výkazu pro předání. */
+export function costSheet(p: Project, lines: readonly BomLine[], t: TFunction): XlsxSheet {
+  const cost = projectCost(p, lines);
+  const czk = (cents: number | null) => (cents === null ? null : cents / 100);
+  const parts = [cost.material, cost.work, cost.total];
+  return {
+    name: t('budget.costing'),
+    columnWidths: [65, 14, 12, 12, 14, 17, 17, 17, 17, 17],
+    rows: [
+      [
+        t('budget.item'),
+        t('budget.amount'),
+        t('budget.measure'),
+        t('cost.wastePct'),
+        t('cost.packQty'),
+        t('cost.buyQty'),
+        t('budget.unit'),
+        t('cost.costCents'),
+        t('cost.salePrice'),
+        t('cost.saleCents'),
+      ],
+      ...cost.rows.map((r, i) => {
+        const row = bomRow(p, lines[i]!, t);
+        return [
+          row.name,
+          r.qty,
+          row.unit,
+          r.wastePct,
+          r.packQty,
+          r.buyQty,
+          r.price,
+          czk(r.costCents),
+          r.sale,
+          czk(r.saleCents),
+        ];
+      }),
+      [],
+      [null, t('budget.materials'), t('budget.labor'), t('budget.cost')],
+      ...(
+        [
+          'costCents',
+          'saleCents',
+          'marginCents',
+          'reserveCents',
+          'netCents',
+          'vatCents',
+          'grossCents',
+        ] as const
+      ).map((key) => [t('cost.' + key), ...parts.map((v) => czk(v[key]))]),
+      [t('cost.marginPct'), ...parts.map((v) => v.marginPct)],
+      [],
+      [
+        t('cost.missing', {
+          unpriced: cost.unpriced.length,
+          unsold: cost.unsold.length,
+          incomplete: cost.incomplete.length,
+        }),
+      ],
+      [t('cost.note')],
+      [t('bom.note')],
     ],
   };
 }
