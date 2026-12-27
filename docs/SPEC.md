@@ -424,7 +424,7 @@ Každý tiskový výstup nese datum, verzi projektu, verzi profilu pravidel a pr
 
 ## Nefunkční požadavky
 
-- **Výkon:** plynulé posouvání a zoom (60 fps) při 1 000 prvcích a 5 000 hranách tras na podlaží. Stav k 27. 12. 2026: cíl zatím splněný není, přiblížení blokuje hlavní vlákno až 423 ms. Postup a výsledky měření jsou v `README.md`.
+- **Výkon:** plynulé posouvání a zoom (60 fps) při 1 000 prvcích a 5 000 hranách tras na podlaží. Stav k 28. 12. 2026: cíl je splněný jen zčásti. Při velikosti z cíle drží 60 fps plynulé přiblížení (95 % snímků), posouvání ne (95 % snímků do 67 ms). Dokreslení po gestu blokuje hlavní vlákno až 238 ms. Postup a výsledky měření jsou v `README.md`.
 - **Offline a data:** funguje bez připojení, automatické ukládání, obnovení po pádu prohlížeče, ruční snímky verzí projektu.
 - **Zpět/vpřed:** neomezené, přes všechny moduly včetně automatických návrhů (návrh = jeden krok).
 - **Determinismus:** stejná data dávají stejný automatický návrh; žádná náhoda bez pevného seedu.
