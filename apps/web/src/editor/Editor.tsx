@@ -84,20 +84,13 @@ import {
 } from '@ed/geometry';
 import type Konva from 'konva';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { usePlanView } from './planView';
+import { useStable } from './useStable';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import {
-  Arc,
-  Arrow,
-  Circle,
-  Group,
-  Image as KImage,
-  Layer,
-  Line,
-  Rect,
-  Stage,
-  Text,
-} from 'react-konva';
+import { Arc, Circle, Group, Image as KImage, Layer, Stage, Text } from 'react-konva';
+import { Arrow, Line, Rect } from './planShapes';
 import type { CatalogItem } from '@ed/catalog';
 import {
   type RoutedCable,
@@ -147,15 +140,7 @@ import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
 import { usePdfPage } from '../import/pdf-lazy';
 import { useImageFromBytes } from './useImage';
 import { WallDimensions } from './WallDimensions';
-import {
-  type View,
-  INITIAL_VIEW,
-  fitView,
-  localToWorld,
-  toWorld,
-  worldToLocal,
-  zoomAt,
-} from './view';
+import { type View, mmPerPx, fitView, localToWorld, toWorld, worldToLocal, zoomAt } from './view';
 
 const SNAP_PX = 10;
 const NO_OCCUPANCY: Map<Id, number> = new Map();
@@ -275,7 +260,8 @@ export function Editor(props: {
   const wallGrab = useRef<Point | null>(null);
   /** Naposledy zvolená strana posunu při přepisu kóty (pamatuje se mezi úpravami). */
   const lastSpanSide = useRef<SpanSide>('end');
-  const [view, setView] = useState<View>(INITIAL_VIEW);
+  const stageRef = useRef<Konva.Stage>(null);
+  const { view, drawn, setView, moveView, settle } = usePlanView(stageRef, props);
   // levý panel se u některých nástrojů skryje a plátno se posune: výkres zůstane na obrazovce na místě
   const rootRef = useRef<HTMLDivElement>(null);
   const lastPos = useRef<{ left: number; top: number } | null>(null);
@@ -371,7 +357,6 @@ export function Editor(props: {
     };
   }
   const panning = useRef<{ start: Point; view: View } | null>(null);
-  const stageRef = useRef<Konva.Stage>(null);
 
   const floor = floorId ? project.floors[floorId] : undefined;
   const placement = floor?.placement ?? { offsetMm: { x: 0, y: 0 }, rotationDeg: 0 };
@@ -1457,7 +1442,7 @@ export function Editor(props: {
     if (panning.current) {
       const px = stageRef.current!.getPointerPosition()!;
       const { start, view: v0 } = panning.current;
-      setView({ ...v0, x: v0.x + px.x - start.x, y: v0.y + px.y - start.y });
+      moveView({ ...v0, x: v0.x + px.x - start.x, y: v0.y + px.y - start.y });
       return;
     }
     if (tool === 'route' || tool === 'riser') {
@@ -1737,7 +1722,7 @@ export function Editor(props: {
     e.evt.preventDefault();
     const px = stageRef.current!.getPointerPosition()!;
     if (e.evt.ctrlKey || !e.evt.shiftKey) {
-      setView(zoomAt(view, px, e.evt.deltaY < 0 ? 1.15 : 1 / 1.15));
+      moveView(zoomAt(view, px, e.evt.deltaY < 0 ? 1.15 : 1 / 1.15));
     }
   };
 
@@ -1774,9 +1759,117 @@ export function Editor(props: {
     select(s);
     return true;
   };
-  const px = (n: number) => n / view.scale; // velikost v mm pro n pixelů
+  const px = usePx(mmPerPx(drawn)); // velikost v mm pro n pixelů
+  // vrstvy s nejmenší velikostí v mm: od určitého přiblížení se nemění a nepřekreslují
+  const routePx = usePx(mmPerPx(drawn, 5));
+  const linkPx = usePx(mmPerPx(drawn, 6));
+  const devicePx = usePx(mmPerPx(drawn, 8));
   // značky a popisky prvků, kterým se vyhnou názvy místností a hodnoty kót
-  const takenBoxes = deviceBoxes(deviceViews, circuitLabelMap, px, settings.showDeviceLabels);
+  const takenBoxes = useMemo(
+    () => deviceBoxes(deviceViews, circuitLabelMap, devicePx, settings.showDeviceLabels),
+    [deviceViews, circuitLabelMap, devicePx, settings.showDeviceLabels],
+  );
+  const roomLabels = useMemo(
+    () =>
+      new Map(
+        plan.rooms.rooms.flatMap((r) => {
+          const inner = r.polygon && interiorPoint(r.polygon);
+          if (!r.polygon || !inner) return [];
+          const text = roomLabel(project.rooms[r.id]!, r.areaM2, t);
+          return [[r.id, { text, at: roomLabelAt(inner, r.polygon, text, px(12), takenBoxes) }]];
+        }),
+      ),
+    [plan, project, t, px, takenBoxes],
+  );
+
+  /** Stisk i puštění tlačítka musí zasáhnout to, co je na obrazovce, i když gesto ještě dojíždí. */
+  const settleBeforeHit = () => {
+    if (drawn !== view) flushSync(settle);
+  };
+
+  // stálá obsluha pro vrstvy, které se bez změny vstupů nepřekreslují
+  const pickRoute = useStable(pickClick);
+  const stableSnapPointer = useStable(snapPointer);
+  const dragRouteNode = useStable(() => {
+    const ptr = pointer();
+    return ptr && snapAt(ptr.local).point;
+  });
+  const endRouteNodeDrag = useStable((id: Id, pos: Point) =>
+    dispatch(moveRouteNode({ id, x: Math.round(pos.x), y: Math.round(pos.y) })),
+  );
+  const selectCable = useStable((id: Id, kind: RoutedCable['kind']) => {
+    // druhý klik na vybraný vodič vybere trasu pod ním (vodič leží na trase)
+    if (selection?.kind === 'cable' && selection.id === id && selection.cable === kind) {
+      const edge = routeEdgeAtPointer();
+      if (edge) return select({ kind: 'routeEdge', id: edge });
+    }
+    select({ kind: 'cable', id, cable: kind });
+  });
+  const bendCable = useStable((c: RoutedCable, bends: Point[]) => {
+    setBendIndex(undefined);
+    dispatch(setCableBends({ deviceId: c.deviceId, kind: c.kind, bends }));
+  });
+  const selectedCable = useMemo(
+    () => (selection?.kind === 'cable' ? { deviceId: selection.id, kind: selection.cable } : null),
+    [selection],
+  );
+  const openDeviceMenu = useStable((ev: Konva.KonvaEventObject<MouseEvent>, v: DeviceView) => {
+    if (!picks('device') || pick || repeatDevice) return;
+    ev.cancelBubble = true;
+    ev.evt.preventDefault();
+    if (!multi.includes(v.device.id)) select({ kind: 'device', id: v.device.id });
+    useProjectStore.getState().setConnectFor(null);
+    const rect = rootRef.current!.getBoundingClientRect();
+    setDeviceMenu({ x: ev.evt.clientX - rect.left, y: ev.evt.clientY - rect.top });
+  });
+  const clickDevice = useStable((e: Konva.KonvaEventObject<MouseEvent>, v: DeviceView) => {
+    if (!picks('device') || e.evt.button !== 0) return;
+    if (repeatDevice) {
+      e.cancelBubble = true;
+      return;
+    }
+    if (pick) {
+      // výběr cíle pro „Připojit k“ / ovládání – i se zapnutým nástrojem Prvek
+      e.cancelBubble = true;
+      pickTarget(v.device.id);
+      return;
+    }
+    if (!selectable) {
+      pickClick(e, { kind: 'device', id: v.device.id });
+      return;
+    }
+    e.cancelBubble = true;
+    if (e.evt.shiftKey) {
+      // přidání do výběru pro rámeček (i dosud vybraný prvek)
+      const cur = selection?.kind === 'device' ? selection.id : null;
+      if (cur && multi.length === 0 && cur !== v.device.id) {
+        toggleMulti(cur);
+      }
+      toggleMulti(v.device.id);
+      return;
+    }
+    select({ kind: 'device', id: v.device.id });
+  });
+  /** Prvek na místě z modelu; značka tažené skupiny dostává už posunutý náhled. */
+  const placedView = (v: DeviceView) => deviceViews.find((x) => x.device.id === v.device.id) ?? v;
+  const snapDraggedDevice = useStable((shown: DeviceView, raw: Point, shift: boolean) => {
+    const v = placedView(shown);
+    const group = multi.length > 1 && multi.includes(v.device.id);
+    if (!group) {
+      const point = alignDrag(v.device.id, v.item, raw, shift);
+      if (v.device.placement.kind === 'free') setDragFree({ id: v.device.id, point });
+      return point;
+    }
+    cancelledGroup.current = false;
+    if (commandError) useProjectStore.setState({ commandError: null });
+    const result = transferAt(v, raw);
+    setGroupPreview(result);
+    return { x: v.pose.x + result.shift.x, y: v.pose.y + result.shift.y };
+  });
+  const endDeviceDrag = useStable(
+    (shown: DeviceView, local: Point, noJoin: boolean, shift: boolean) =>
+      moveDeviceTo(placedView(shown), local, noJoin, shift),
+  );
 
   // okno „Připojit k“ v rohu plátna, aby nezakrývalo prvky, na které se v něm klepe
   const showPopover =
@@ -1904,8 +1997,10 @@ export function Editor(props: {
       role="region"
       aria-label={t('ribbon.draw')}
       onPointerDownCapture={(e) => {
+        settleBeforeHit();
         if (e.target instanceof HTMLCanvasElement) e.currentTarget.focus({ preventScroll: true });
       }}
+      onPointerUpCapture={settleBeforeHit}
       data-scale={view.scale}
       data-ox={view.x}
       data-oy={view.y}
@@ -1941,10 +2036,10 @@ export function Editor(props: {
         ref={stageRef}
         width={props.width}
         height={props.height}
-        x={view.x}
-        y={view.y}
-        scaleX={view.scale}
-        scaleY={view.scale}
+        x={drawn.x}
+        y={drawn.y}
+        scaleX={drawn.scale}
+        scaleY={drawn.scale}
         onMouseMove={onMove}
         onMouseDown={onDown}
         onMouseUp={onUp}
@@ -1990,9 +2085,7 @@ export function Editor(props: {
               if (!r.polygon) return null;
               const sel = selection?.kind === 'room' && selection.id === r.id;
               const pending = room.review === 'pending';
-              const inner = interiorPoint(r.polygon);
-              const text = roomLabel(room, r.areaM2, t);
-              const label = inner && roomLabelAt(inner, r.polygon, text, px(12), takenBoxes);
+              const label = roomLabels.get(r.id);
               return (
                 <Group key={r.id}>
                   <Line
@@ -2007,10 +2100,10 @@ export function Editor(props: {
                   />
                   {label && (
                     <Text
-                      x={label.x}
-                      y={label.y}
+                      x={label.at.x}
+                      y={label.at.y}
                       name="room-label"
-                      text={text}
+                      text={label.text}
                       fontSize={px(12)}
                       fill="#344054"
                       align="center"
@@ -2352,23 +2445,18 @@ export function Editor(props: {
                 <RouteLayer
                   project={project}
                   floorId={floorId}
-                  px={px}
+                  px={routePx}
                   selection={selection}
-                  pick={{ edges: picks('routeEdge'), nodes: selectable, risers: picks('riser') }}
-                  onPick={pickClick}
+                  pickEdges={picks('routeEdge')}
+                  pickNodes={selectable}
+                  pickRisers={picks('riser')}
+                  onPick={pickRoute}
                   occupancy={circuitRoutes ? NO_OCCUPANCY : occupancy}
                   showLabels={!circuitRoutes}
                   showZones={settings.showZones}
                   profile={profile}
-                  onNodeDrag={() => {
-                    const ptr = pointer();
-                    if (!ptr) return null;
-                    const s = snapAt(ptr.local);
-                    return s.point;
-                  }}
-                  onNodeDragEnd={(id, pos) =>
-                    dispatch(moveRouteNode({ id, x: Math.round(pos.x), y: Math.round(pos.y) }))
-                  }
+                  onNodeDrag={dragRouteNode}
+                  onNodeDragEnd={endRouteNodeDrag}
                 />
               )}
 
@@ -2382,28 +2470,11 @@ export function Editor(props: {
                 selectable={picks('cable') && !proposal && !routePlan}
                 bendIndex={bendIndex}
                 onPointClick={setBendIndex}
-                selectedCable={
-                  selection?.kind === 'cable'
-                    ? { deviceId: selection.id, kind: selection.cable }
-                    : null
-                }
-                onSelectCable={(id, kind) => {
-                  // druhý klik na vybraný vodič vybere trasu pod ním (vodič leží na trase)
-                  if (
-                    selection?.kind === 'cable' &&
-                    selection.id === id &&
-                    selection.cable === kind
-                  ) {
-                    const edge = routeEdgeAtPointer();
-                    if (edge) return select({ kind: 'routeEdge', id: edge });
-                  }
-                  select({ kind: 'cable', id, cable: kind });
-                }}
-                onBend={(c, bends) => {
-                  setBendIndex(undefined);
-                  dispatch(setCableBends({ deviceId: c.deviceId, kind: c.kind, bends }));
-                }}
-                snap={snapPointer}
+                selectedCable={selectedCable}
+                onSelectCable={selectCable}
+                onBend={bendCable}
+                snap={stableSnapPointer}
+                magnetMm={selectedCable ? px(10) : 0}
                 project={proposal?.preview ?? routePlan?.preview ?? project}
                 preview={proposalPreview}
                 views={allViews}
@@ -2412,7 +2483,7 @@ export function Editor(props: {
                 selectedId={selection?.kind === 'device' ? selection.id : null}
                 labels={circuitLabelMap}
                 showLabels={settings.showDeviceLabels}
-                px={px}
+                px={linkPx}
               />
             )}
             {floorId && circuitRoutes && (
@@ -2447,7 +2518,7 @@ export function Editor(props: {
                     muted={a.members.length > 0 && a.members.every((m) => mutedIds.has(m))}
                     selected={selection?.kind === 'assembly' && selection.id === a.id}
                     draggable={picks('assembly') && !a.locked}
-                    px={px}
+                    px={devicePx}
                     label={frameLabel(a)}
                     onClick={(e) => {
                       if (!picks('assembly')) return;
@@ -2483,22 +2554,8 @@ export function Editor(props: {
                           ? `${v.device.id}@${v.pose.x},${v.pose.y},${v.heightMm}`
                           : v.device.id
                       }
-                      {...(picks('device') && !pick && !repeatDevice
-                        ? {
-                            context: (ev: Konva.KonvaEventObject<MouseEvent>) => {
-                              ev.cancelBubble = true;
-                              ev.evt.preventDefault();
-                              if (!multi.includes(v.device.id))
-                                select({ kind: 'device', id: v.device.id });
-                              useProjectStore.getState().setConnectFor(null);
-                              const rect = rootRef.current!.getBoundingClientRect();
-                              setDeviceMenu({
-                                x: ev.evt.clientX - rect.left,
-                                y: ev.evt.clientY - rect.top,
-                              });
-                            },
-                          }
-                        : {})}
+                      menu={picks('device') && !pick && !repeatDevice}
+                      onMenu={openDeviceMenu}
                       view={
                         previewPoint
                           ? { ...v, pose: { ...v.pose, x: previewPoint.x, y: previewPoint.y } }
@@ -2511,7 +2568,7 @@ export function Editor(props: {
                         !!groupPreview?.error &&
                         (!groupPreview.blocked || groupPreview.blocked === v.device.id)
                       }
-                      px={px}
+                      px={devicePx}
                       showLabel={settings.showDeviceLabels}
                       heightText={
                         // vodorovný rámeček má jednu výšku v popisku obrysu
@@ -2521,48 +2578,9 @@ export function Editor(props: {
                           : null
                       }
                       draggable={picks('device') && !v.device.locked}
-                      onClick={(e) => {
-                        if (!picks('device') || e.evt.button !== 0) return;
-                        if (repeatDevice) {
-                          e.cancelBubble = true;
-                          return;
-                        }
-                        if (pick) {
-                          // výběr cíle pro „Připojit k“ / ovládání – i se zapnutým nástrojem Prvek
-                          e.cancelBubble = true;
-                          pickTarget(v.device.id);
-                          return;
-                        }
-                        if (!selectable) {
-                          pickClick(e, { kind: 'device', id: v.device.id });
-                          return;
-                        }
-                        e.cancelBubble = true;
-                        if (e.evt.shiftKey) {
-                          // přidání do výběru pro rámeček (i dosud vybraný prvek)
-                          const cur = selection?.kind === 'device' ? selection.id : null;
-                          if (cur && multi.length === 0 && cur !== v.device.id) {
-                            toggleMulti(cur);
-                          }
-                          toggleMulti(v.device.id);
-                          return;
-                        }
-                        select({ kind: 'device', id: v.device.id });
-                      }}
-                      onSnap={(raw, shift) => {
-                        if (!group) {
-                          const point = alignDrag(v.device.id, v.item, raw, shift);
-                          if (v.device.placement.kind === 'free')
-                            setDragFree({ id: v.device.id, point });
-                          return point;
-                        }
-                        cancelledGroup.current = false;
-                        if (commandError) useProjectStore.setState({ commandError: null });
-                        const result = transferAt(v, raw);
-                        setGroupPreview(result);
-                        return { x: v.pose.x + result.shift.x, y: v.pose.y + result.shift.y };
-                      }}
-                      onDragEnd={(local, altKey, shift) => moveDeviceTo(v, local, altKey, shift)}
+                      onClick={clickDevice}
+                      onSnap={snapDraggedDevice}
+                      onDragEnd={endDeviceDrag}
                     />
                   );
                 })}
@@ -3534,6 +3552,11 @@ export function Editor(props: {
       </div>
     </div>
   );
+}
+
+/** Přepočet px → mm; mění se jen s měřítkem, takže posun pohledu vrstvy nepřekreslí. */
+function usePx(mm: number) {
+  return useCallback((n: number) => n * mm, [mm]);
 }
 
 function usePlan(project: Project, floorId: Id | null) {

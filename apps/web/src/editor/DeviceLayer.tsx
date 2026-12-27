@@ -2,7 +2,9 @@ import type { CatalogItem } from '@ed/catalog';
 import type { Assembly, Device, Id, Point, Project } from '@ed/core';
 import { type FrameSlot, type Pose, alongOf, resolveDevice, resolvePlacement } from '@ed/geometry';
 import type Konva from 'konva';
-import { Group, Rect, Text } from 'react-konva';
+import { memo } from 'react';
+import { Group, Text } from 'react-konva';
+import { Rect } from './planShapes';
 import { labelRows } from './label-layout';
 import { CzechSymbol, isRecessed, symbolDepthMm, symbolOf } from './symbols';
 
@@ -222,18 +224,21 @@ export function AssemblyFrame(props: {
   );
 }
 
-export function DeviceShape(props: {
-  context?: (ev: Konva.KonvaEventObject<MouseEvent>) => void;
+/** Prvek půdorysu; překreslí se, jen když se změní vstupy, proto má mít obsluhu stálou. */
+export const DeviceShape = memo(function DeviceShape(props: {
+  /** Pravé tlačítko otevře nabídku prvku (jinak posouvá pohled). */
+  menu?: boolean;
+  onMenu?: (ev: Konva.KonvaEventObject<MouseEvent>, view: DeviceView) => void;
   view: DeviceView;
   selected: boolean;
   px: (n: number) => number;
   showLabel: boolean;
   heightText: string | null;
   draggable: boolean;
-  onClick: (e: Konva.KonvaEventObject<MouseEvent>) => void;
+  onClick?: (e: Konva.KonvaEventObject<MouseEvent>, view: DeviceView) => void;
   /** Konec tažení; altKey = bez slučování do rámečku. */
-  onDragEnd: (local: Point, altKey: boolean, shift: boolean) => void;
-  onSnap?: (point: Point, shift: boolean) => Point;
+  onDragEnd?: (view: DeviceView, local: Point, altKey: boolean, shift: boolean) => void;
+  onSnap?: (view: DeviceView, point: Point, shift: boolean) => Point;
   ghost?: boolean;
   /** Náhled na místě, kam prvek nejde vložit (nástěnný prvek mimo stěnu). */
   invalid?: boolean;
@@ -259,17 +264,18 @@ export function DeviceShape(props: {
       opacity={props.ghost ? (props.invalid ? 0.8 : 0.6) : props.muted ? MUTED_OPACITY : 1}
       draggable={props.draggable && !props.muted}
       listening={!props.ghost && !props.muted}
-      onClick={props.onClick}
+      onClick={(ev) => props.onClick?.(ev, props.view)}
       onMouseDown={(ev) => {
-        if (props.context && ev.evt.button === 2) ev.cancelBubble = true;
+        if (props.menu && ev.evt.button === 2) ev.cancelBubble = true;
       }}
-      onContextMenu={(ev) => props.context?.(ev)}
+      onContextMenu={(ev) => props.onMenu?.(ev, props.view)}
       onDragMove={(e) => {
-        if (props.onSnap) e.target.position(props.onSnap(e.target.position(), e.evt.shiftKey));
+        if (props.onSnap)
+          e.target.position(props.onSnap(props.view, e.target.position(), e.evt.shiftKey));
       }}
       onDragEnd={(e) => {
         const node = e.target;
-        props.onDragEnd({ x: node.x(), y: node.y() }, e.evt.altKey, e.evt.shiftKey);
+        props.onDragEnd?.(props.view, { x: node.x(), y: node.y() }, e.evt.altKey, e.evt.shiftKey);
         // poloha se vrátí z modelu (příkaz ji přepočte, nebo zůstane při odmítnutí)
         node.position({ x: pose.x, y: pose.y });
       }}
@@ -306,4 +312,4 @@ export function DeviceShape(props: {
       )}
     </Group>
   );
-}
+});

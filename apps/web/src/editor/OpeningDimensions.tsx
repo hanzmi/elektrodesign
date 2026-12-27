@@ -1,6 +1,7 @@
 import type { Id, Point, Project } from '@ed/core';
 import { add, normalize, openingClearance, perpLeft, scale, sub } from '@ed/geometry';
-import { Group, Line, Text } from 'react-konva';
+import { Group, Text } from 'react-konva';
+import { Line } from './planShapes';
 
 export type ClearanceSide = 'before' | 'after';
 

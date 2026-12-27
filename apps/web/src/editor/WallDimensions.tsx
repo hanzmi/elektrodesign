@@ -1,6 +1,7 @@
 import type { Id, Point, Project } from '@ed/core';
 import { type FaceSpan, add, normalize, scale, sub, wallFaceDimensions } from '@ed/geometry';
-import { Group, Line, Text } from 'react-konva';
+import { Group, Text } from 'react-konva';
+import { Line } from './planShapes';
 import { type LabelBox, dimensionTextAt } from './label-layout';
 
 const COLORS = { interior: '#175cd3', exterior: '#344054' };

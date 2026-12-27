@@ -2,7 +2,8 @@ import type { Point } from '@ed/core';
 import { orthoSnap, perpendicularShift, shiftSegment } from '@ed/geometry';
 import type Konva from 'konva';
 import { useState } from 'react';
-import { Circle, Group, Line } from 'react-konva';
+import { Circle, Group } from 'react-konva';
+import { Line } from './planShapes';
 
 /**
  * Zalamování lomené čáry (M4b): uprostřed každého úseku je kulička; jejím posunutím vznikne nový
