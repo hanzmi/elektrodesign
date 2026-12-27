@@ -1,3 +1,4 @@
+import { endpointKey, cablesByEndpoint } from './specs';
 import { segmentResolver } from './segments';
 import { penetrationCounts } from './penetrations';
 import { chaseLengths } from './chases';
@@ -51,11 +52,18 @@ export interface CableTable {
   totals: CableTotal[];
 }
 
-const cmp = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true });
+const cmp = new Intl.Collator('cs', { numeric: true }).compare;
 
-export function cableTable(p: Project, opts: RoutingOptions): CableTable {
+export function cableTable(
+  p: Project,
+  opts: RoutingOptions,
+  cables = routeAll(p, opts),
+): CableTable {
   const resolve = segmentResolver(p);
-  const cables = routeAll(p, opts);
+  const panels = new Map(Object.values(p.panels).map((v) => [v.deviceId, v.label]));
+  const racks = new Map(Object.values(p.racks).map((v) => [v.deviceId, v.label]));
+  const links = new Map(Object.values(p.portLinks).map((v) => [endpointKey(v), v]));
+  const entities = cablesByEndpoint(p);
   const overfull = overfullEdges(p, cables);
   const labels = circuitLabels(p, (id) => {
     const d = p.devices[id];
@@ -64,11 +72,12 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
   const name = (id: Id) => {
     const d = p.devices[id];
     if (!d) return '?';
-    const panel = Object.values(p.panels).find((x) => x.deviceId === id);
-    if (panel) return panel.label;
-    const rack = Object.values(p.racks).find((x) => x.deviceId === id);
-    if (rack) return rack.label;
-    return labels.get(id) ?? (d.label || opts.itemOf(d.catalogCode)?.name || '?');
+    return (
+      panels.get(id) ??
+      racks.get(id) ??
+      labels.get(id) ??
+      (d.label || opts.itemOf(d.catalogCode)?.name || '?')
+    );
   };
   const physical = new Map<Id, string>();
   for (const m of Object.values(p.busMembers)) {
@@ -86,13 +95,14 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       circuit = t ? terminalLabel(p, t) : '–';
       id = labels.get(c.deviceId) ?? name(c.deviceId);
     } else if (c.kind === 'data' || c.kind === 'coax') {
-      const l = Object.values(p.portLinks).find(
-        (x) => x.deviceId === c.deviceId && x.kind === c.kind && x.port === c.port,
-      );
+      const l = links.get(endpointKey(c));
       const rd = l ? p.rackDevices[l.rackDeviceId] : undefined;
       const rack = rd ? p.racks[rd.rackId] : undefined;
       circuit = rack?.label ?? '–';
-      id = rd && l ? `${rack!.label}/${rd.label}.${String(l.rackPort + 1).padStart(2, '0')}` : '?';
+      id =
+        rack && rd && l
+          ? `${rack.label}/${rd.label}.${String(l.rackPort + 1).padStart(2, '0')}`
+          : '?';
     } else {
       const line = c.lineId ? p.busLines[c.lineId] : undefined;
       circuit = line ? `${line.area}.${line.line}` : '–';
@@ -109,9 +119,7 @@ export function cableTable(p: Project, opts: RoutingOptions): CableTable {
       const r = edge ? p.routes[edge.routeId]?.label : undefined;
       if (r && routes.at(-1) !== r) routes.push(r);
     }
-    const entity = Object.values(p.cables).find(
-      (x) => x.deviceId === c.deviceId && x.kind === c.kind && x.port === c.port,
-    );
+    const entity = entities.get(endpointKey(c));
     return {
       id,
       deviceId: c.deviceId,

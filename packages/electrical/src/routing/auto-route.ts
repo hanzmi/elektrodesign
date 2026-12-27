@@ -61,7 +61,7 @@ import {
 } from '../proposal';
 import { twoOptOpenPath } from '../two-opt';
 import { type RoutingOptions, plannedEdges, routeAll, routeAllows, routePlanes } from './route';
-import { cableSpecs } from './specs';
+import { cableSpecs, endpointKey, cablesByEndpoint } from './specs';
 
 /**
  * Automatický návrh kabelových tras napájených prvků v podlaze nebo ve stropě. Čistá a deterministická
@@ -1098,6 +1098,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   const drawnCables: Id[] = [];
   let ceilingPanel = false;
   const unreachable: { label: string; sameFloor: boolean; deviceId: Id }[] = [];
+  const entities = cablesByEndpoint(base);
   for (const s of cableSpecs(base, opts.itemOf)) {
     const line = s.kind === 'bus' && s.lineId ? base.busLines[s.lineId] : undefined;
     const target = line
@@ -1110,10 +1111,9 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     const a = frameFeed(base, s.deviceId);
     const b = frameFeed(base, s.toDeviceId);
     if (a.id === b.id) continue;
-    const own = Object.values(base.cables).find(
-      (c) => c.deviceId === s.deviceId && c.kind === s.kind && c.port === s.port,
-    );
-    const laying = AUTO_ROUTE_LAYINGS.find((x) => x === routePlanes(base, s)[0]);
+    const own = entities.get(endpointKey(s));
+    const plane = routePlanes(base, s, own ?? null)[0];
+    const laying = AUTO_ROUTE_LAYINGS.find((x) => x === plane);
     // volné, zamčené a po zvolené trase vedené kabely si určil uživatel
     if (own?.free || own?.frozen || own?.viaRoutes.length || !laying) {
       if (s.kind === 'power' && own?.free && !own.locked && !own.frozen)

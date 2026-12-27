@@ -8,14 +8,12 @@ import {
 } from '@ed/catalog';
 import type { Id, Project } from '@ed/core';
 import { ledChannelCount, projectCatalogItems } from '@ed/electrical';
-import { useMemo } from 'react';
+import { lastResult } from './lastResult';
 import { useProjectStore } from './store';
 
-/** Katalog pro UI: trh CZ + knihovna prohlížeče + vlastní položky projektu (M2 Q4). */
-export function useCatalog(): { catalog: Catalog; byCode: Map<string, CatalogItem> } {
-  const library = useProjectStore((s) => s.library);
-  const project = useProjectStore((s) => s.project);
-  return useMemo(() => {
+export const editorCatalog = lastResult(
+  (library: CatalogItem[], catalogItems: Project['catalogItems']) => {
+    const project = { catalogItems };
     const base = mergeCatalog(DEFAULT_CATALOG_CZ, library);
     const byCode = projectCatalogItems(project, base);
     // staré kódy jen pro zobrazení uložených prvků, v nabídce katalogu nejsou
@@ -28,7 +26,13 @@ export function useCatalog(): { catalog: Catalog; byCode: Map<string, CatalogIte
       },
       byCode,
     };
-  }, [library, project]);
+  },
+);
+/** Katalog pro UI: trh CZ + knihovna prohlížeče + vlastní položky projektu (M2 Q4). */
+export function useCatalog(): { catalog: Catalog; byCode: Map<string, CatalogItem> } {
+  const library = useProjectStore((s) => s.library);
+  const items = useProjectStore((s) => s.project.catalogItems);
+  return editorCatalog(library, items);
 }
 
 /** Kód položky motoru žaluzie pro návrh z oken (výchozí katalog). */

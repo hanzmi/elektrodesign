@@ -18,7 +18,7 @@ import {
   wallRiser,
 } from '@ed/geometry';
 import { type RulesProfile, ruleParam } from '@ed/rules';
-import { type CableSpec, cableSpecs } from './specs';
+import { type CableSpec, cableSpecs, endpointKey, cablesByEndpoint } from './specs';
 import { type RoutingWeights, routingWeights } from './weights';
 import { outsideIntervals, sleeveSegments } from './protection';
 import {
@@ -132,6 +132,7 @@ interface GEdge {
 }
 
 interface Graph {
+  entities: ReturnType<typeof cablesByEndpoint>;
   nodes: Map<Id, GNode>;
   edges: Map<Id, GEdge>;
   adj: Map<Id, GEdge[]>;
@@ -176,6 +177,7 @@ const depsOf = (p: Project, profile: RulesProfile) => [
   p.wallNodes,
   p.openings,
   p.floors,
+  p.floorOrder,
   p.cables,
   p.routingWeights,
   p.rulesOverrides,
@@ -319,6 +321,7 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
         ]),
       );
   const graph: Graph = {
+    entities: cablesByEndpoint(p),
     auditBands,
     protectedAreas,
     nodes,
@@ -847,10 +850,8 @@ export function separationEdges(p: Project, cables: readonly RoutedCable[]): Set
 export function routePlanes(
   p: Project,
   s: Pick<CableSpec, 'deviceId' | 'toDeviceId' | 'toPanel' | 'kind' | 'port'>,
+  entity: Project['cables'][Id] | null = cablesByEndpoint(p).get(endpointKey(s)) ?? null,
 ): RouteLaying[] {
-  const entity = Object.values(p.cables).find(
-    (c) => c.deviceId === s.deviceId && c.kind === s.kind && c.port === s.port,
-  );
   const a = frameFeed(p, s.deviceId);
   const b = frameFeed(p, s.toDeviceId);
   const top = [a, b].find((x) => p.devices[x.id]?.mounting === 'ceiling');
@@ -879,9 +880,7 @@ function riserOf(
 }
 
 function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
-  const entity = Object.values(p.cables).find(
-    (c) => c.deviceId === spec.deviceId && c.kind === spec.kind && c.port === spec.port,
-  );
+  const entity = g.entities.get(endpointKey(spec));
   const cableType = entity?.cableType ?? spec.defaultType;
   const findings: CableFinding[] = [];
   const base = {
@@ -1020,7 +1019,7 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     let path: PathResult | null = null;
     if (circuit !== null && g.planned.has(circuit))
       // návrh vede celý kabel jednou rovinou; přívod rozvaděče platí jen pro ostatní kabely
-      for (const entry of routePlanes(p, spec)) {
+      for (const entry of routePlanes(p, spec, entity ?? null)) {
         const [a, b] = [
           { ...from, entry },
           { ...to, entry },
