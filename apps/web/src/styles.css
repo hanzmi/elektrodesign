@@ -4059,6 +4059,48 @@ button.linklike.ctl {
     min-width: 80px;
   }
 }
+.buildings header .view-switch {
+  margin-left: auto;
+}
+.backup-group {
+  margin-top: 24px;
+}
+.backup-group ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.backup-group > ul > li {
+  border-top: 1px solid #d5e0ec;
+  padding: 10px 0;
+}
+.backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.backup-row > span {
+  flex: 1;
+  min-width: 220px;
+}
+.backup-group small {
+  color: #48617a;
+  font-size: 14px;
+  font-weight: 400;
+}
+.backup-row small {
+  display: block;
+}
+.backup-check {
+  background: #edf5ff;
+  border-radius: 12px;
+  margin-top: 10px;
+  padding: 14px;
+}
+.backup-check ul {
+  margin: 6px 0 14px;
+}
 .storage-warning {
   padding: 8px 16px;
   background: #fff2df;

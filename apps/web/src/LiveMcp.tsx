@@ -241,26 +241,37 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                 last.current.before.invoices !== last.current.after.invoices)
             )
               throw Error('Vrácení vyžaduje souhlas pro deník a faktury.');
+            const restore =
+              feature === 'preview_restore_backup'
+                ? await runFeature(feature, p, routing.current.itemOf, args)
+                : null;
+            // čtení zálohy chvíli trvá, mezitím mohl přijít jiný návrh nebo změna výkresu
+            if (disposed) return;
+            if (queue.current) throw Error(waitingText(queue.current));
+            if (useProjectStore.getState().project !== p)
+              throw Error('Výkres se změnil. Vyžádej si nový návrh.');
             const next = prepareProposal(
-              feature === 'preview_cabling'
-                ? runFeature(feature, p, routing.current.itemOf, args)
-                : feature
-                  ? editProposal(
-                      p,
-                      runFeature(feature, p, routing.current.itemOf, args),
-                      routing.current,
-                    )
-                  : name === 'undo_proposal'
-                    ? undoProposal(p, args, last.current, routing.current)
-                    : name === 'preview_edit'
-                      ? editProposal(p, args, routing.current, allowRecords)
-                      : name === 'preview_gui' && gui
-                        ? gui.preview(args)
-                        : name === 'preview_routing'
-                          ? routingProposal(p, args, routing.current)
-                          : name === 'preview_wiring'
-                            ? wiringProposal(p, args, routing.current)
-                            : proposal(p, args),
+              restore
+                ? restore
+                : feature === 'preview_cabling' || feature === 'preview_create_backup'
+                  ? runFeature(feature, p, routing.current.itemOf, args)
+                  : feature
+                    ? editProposal(
+                        p,
+                        runFeature(feature, p, routing.current.itemOf, args),
+                        routing.current,
+                      )
+                    : name === 'undo_proposal'
+                      ? undoProposal(p, args, last.current, routing.current)
+                      : name === 'preview_edit'
+                        ? editProposal(p, args, routing.current, allowRecords)
+                        : name === 'preview_gui' && gui
+                          ? gui.preview(args)
+                          : name === 'preview_routing'
+                            ? routingProposal(p, args, routing.current)
+                            : name === 'preview_wiring'
+                              ? wiringProposal(p, args, routing.current)
+                              : proposal(p, args),
               routing.current,
             );
             if (
@@ -608,7 +619,24 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               if (pending.perform) {
                 dialog.current?.close();
                 try {
-                  pending.perform();
+                  const running = pending.perform();
+                  if (running) {
+                    const { proposalId } = pending;
+                    statuses.current.set(proposalId, 'dispatched');
+                    setMessage('Provádím…');
+                    void running.then(
+                      () => {
+                        statuses.current.set(proposalId, 'applied');
+                        setMessage('Návrh proveden.');
+                      },
+                      (err: unknown) => {
+                        statuses.current.set(proposalId, 'failed');
+                        setMessage(err instanceof Error ? err.message : 'Akci nelze provést.');
+                        if (dialog.current && !dialog.current.open) dialog.current.showModal();
+                      },
+                    );
+                    return;
+                  }
                   statuses.current.set(pending.proposalId, 'dispatched');
                   setMessage('Akce předána editoru.');
                 } catch (err) {

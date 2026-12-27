@@ -1,18 +1,17 @@
 import type { ImportProfile, Project } from '@ed/core';
 import { importProfileSchema, migrateProject, parseProject } from '@ed/io';
 import { type CatalogItem, catalogItemSchema } from '@ed/catalog';
-import Dexie, { type Table } from 'dexie';
+import {
+  type PreparedBackup,
+  backupTables,
+  createBackup,
+  freeBackups,
+  prepareUnreadable,
+  putBackup,
+} from './backups';
+import { type AutosaveRow, type DocumentData, getDb, openDb } from './db';
 
-/** Automatické ukládání do IndexedDB (SPEC: obnovení po pádu prohlížeče). Nic neodchází mimo prohlížeč. */
-interface AutosaveRow {
-  /** current = poslední stav; unreadable = odložený projekt, který se nepodařilo načíst. */
-  key: 'current' | 'unreadable';
-  project: Project;
-  assets: Record<string, Uint8Array>;
-  savedAt: string;
-}
-
-export type DocumentData = Pick<AutosaveRow, 'project' | 'assets'>;
+export type { DocumentData } from './db';
 
 export function projectCard(project: Project, key: string, savedAt: string) {
   const walls = Object.values(project.walls);
@@ -35,58 +34,79 @@ export function projectCard(project: Project, key: string, savedAt: string) {
 }
 export type ProjectCard = ReturnType<typeof projectCard>;
 
-class EdDb extends Dexie {
-  documents!: Table<DocumentData, string>;
-  cards!: Table<ProjectCard, string>;
-  revisions!: Table<string, string>;
-  autosave!: Table<AutosaveRow, string>;
-  /** Knihovna importních profilů prohlížeče (M1b Q3). */
-  importProfiles!: Table<ImportProfile, string>;
-  /** Knihovna vlastních katalogových položek prohlížeče (M2 Q4). */
-  catalogItems!: Table<CatalogItem, string>;
-  constructor() {
-    super('elektrodesign');
-    this.version(1).stores({ autosave: 'key' });
-    this.version(2).stores({ autosave: 'key', importProfiles: 'id' });
-    this.version(3).stores({ autosave: 'key', importProfiles: 'id', catalogItems: 'code' });
-    this.version(4).stores({ documents: '', cards: 'key,savedAt', revisions: '' });
-  }
-}
+/** Uložený projekt nejde načíst (poškozený nebo z novější verze aplikace). */
+export class UnreadableProject extends Error {}
 
-let db: EdDb | null = null;
-function getDb(): EdDb | null {
+function readProject(raw: unknown): Project {
   try {
-    db ??= new EdDb();
-    return db;
-  } catch {
-    return null;
-  }
-}
-
-export async function loadAutosave(): Promise<{
-  project: Project;
-  assets: Record<string, Uint8Array>;
-} | null> {
-  let row: AutosaveRow | undefined;
-  try {
-    const db = getDb();
-    if (!db) return null;
-    row = await db.transaction('r', db.autosave, db.revisions, async () => {
-      revision = await db.revisions.get('current');
-      return db.autosave.get('current');
-    });
-    if (!row) return null;
     // projekt uložený starší verzí aplikace se převede na aktuální schéma a znovu ověří
-    const raw = row.project as unknown as Record<string, unknown>;
-    return { project: parseProject(migrateProject(raw)), assets: row.assets };
+    return parseProject(migrateProject(raw as Record<string, unknown>));
+  } catch (cause) {
+    throw new UnreadableProject('Projekt nejde načíst.', { cause });
+  }
+}
+
+export type LoadedAutosave =
+  | { status: 'ok'; doc: DocumentData }
+  | { status: 'empty' }
+  /** Data zůstala zachovaná stranou i mezi zálohami. */
+  | { status: 'unreadable'; projectId: string; name: string }
+  /** Úložiště nejde přečíst. Co v něm je, nevíme, a proto do něj nic nezapíšeme. */
+  | { status: 'unavailable' };
+
+const UNKNOWN_REVISION = 'unknown';
+/** Nečitelná data, která musí být odložená dřív, než je cokoli přepíše. */
+let aside: { row: AutosaveRow; backups: PreparedBackup[] } | null = null;
+/** Poslední uložená verze, kterou jde znovu načíst. */
+let lastGood: DocumentData | null = null;
+
+async function storeAside() {
+  if (!aside) return;
+  for (const backup of aside.backups) await putBackup(backup);
+  await openDb().autosave.put({ ...aside.row, key: 'unreadable' });
+}
+
+export async function loadAutosave(): Promise<LoadedAutosave> {
+  aside = null;
+  lastGood = null;
+  let row: AutosaveRow | undefined;
+  let older: AutosaveRow | undefined;
+  try {
+    const db = openDb();
+    [row, older] = await db.transaction('r', db.autosave, db.revisions, async () => {
+      revision = await db.revisions.get('current');
+      return [await db.autosave.get('current'), await db.autosave.get('unreadable')];
+    });
+  } catch {
+    revision = UNKNOWN_REVISION;
+    return { status: 'unavailable' };
+  }
+  if (!row) return { status: 'empty' };
+  try {
+    const doc = { project: readProject(row.project), assets: row.assets };
+    lastGood = doc;
+    return { status: 'ok', doc };
   } catch {
     // nečitelný projekt nesmí přepsat nový prázdný projekt: odložíme ho stranou
-    if (row)
-      await getDb()
-        ?.autosave.put({ ...row, key: 'unreadable' })
-        .catch(() => undefined);
-    return null;
   }
+  try {
+    const backups = [await prepareUnreadable(row)];
+    // odložené místo je jen jedno, dřívější obsah proto zůstane mezi zálohami
+    if (older) backups.push(await prepareUnreadable(older));
+    aside = { row, backups };
+    const db = openDb();
+    await db.transaction('rw', [db.autosave, ...backupTables()], storeAside);
+    aside = null;
+  } catch {
+    // nepovedlo se odložit: zkusí to první uložení ve stejné transakci, nebo se neuloží nic
+    if (!aside) revision = UNKNOWN_REVISION;
+  }
+  const raw = row.project as Partial<Project> | null | undefined;
+  return {
+    status: 'unreadable',
+    projectId: typeof raw?.id === 'string' ? raw.id : '',
+    name: typeof raw?.name === 'string' ? raw.name : '',
+  };
 }
 
 export interface SetAsideProject {
@@ -103,8 +123,7 @@ export async function loadSetAside(): Promise<SetAsideProject | null> {
   try {
     const row = await getDb()?.autosave.get('unreadable');
     if (!row) return null;
-    const raw = row.project as unknown as Record<string, unknown>;
-    return { project: parseProject(migrateProject(raw)), assets: row.assets, savedAt: row.savedAt };
+    return { project: readProject(row.project), assets: row.assets, savedAt: row.savedAt };
   } catch {
     return null;
   }
@@ -162,56 +181,97 @@ function storedAssets({ project, assets }: DocumentData) {
   );
 }
 
+const isFull = (error: unknown) =>
+  [error, (error as { inner?: unknown } | null)?.inner].some(
+    (e) => (e as { name?: string } | null | undefined)?.name === 'QuotaExceededError',
+  );
+
+function isReadable(project: Project) {
+  try {
+    parseProject(project);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface SavedDocument extends DocumentData {
+  /** false = uloženo, ale znovu načíst to nepůjde. Poslední funkční verze je mezi zálohami. */
+  readable: boolean;
+}
+
+async function write(
+  current: DocumentData,
+  next: DocumentData | string | undefined,
+  keepCurrent: boolean,
+): Promise<DocumentData> {
+  const db = openDb();
+  const version = crypto.randomUUID();
+  const result = await db.transaction(
+    'rw',
+    [db.autosave, db.documents, db.cards, db.revisions, ...backupTables()],
+    async () => {
+      if ((await db.revisions.get('current')) !== revision) throw new StaleProject();
+      await storeAside();
+      let active = current;
+      const savedAt = new Date().toISOString();
+      if (next) {
+        if (typeof next === 'string') {
+          const doc = await db.documents.get(next);
+          if (!doc) throw Error();
+          active = { project: readProject(doc.project), assets: doc.assets };
+          await db.documents.delete(next);
+          await db.cards.delete(next);
+        } else active = next;
+        if (keepCurrent) {
+          // I dvě kopie stejného .edc se musí dát upravovat samostatně.
+          const key = crypto.randomUUID();
+          await db.documents.add({ ...current, assets: storedAssets(current) }, key);
+          await db.cards.add(projectCard(current.project, key, savedAt));
+        }
+      }
+      await db.autosave.put({
+        key: 'current',
+        project: active.project,
+        assets: storedAssets(active),
+        savedAt,
+      });
+      await db.revisions.put(version, 'current');
+      return active;
+    },
+  );
+  revision = version;
+  aside = null;
+  return result;
+}
+
 // Serializace zápisů i při doběhu automatického ukládání během přepnutí.
 let pending = Promise.resolve();
 export function saveDocument(
   current: DocumentData,
   next?: DocumentData | string,
   keepCurrent = true,
-) {
+): Promise<SavedDocument> {
   const task = pending.then(async () => {
-    const db = getDb();
-    if (!db) throw Error();
-    const version = crypto.randomUUID();
-    const result = await db.transaction(
-      'rw',
-      [db.autosave, db.documents, db.cards, db.revisions],
-      async () => {
-        if ((await db.revisions.get('current')) !== revision) throw new StaleProject();
-        let active = current;
-        const savedAt = new Date().toISOString();
-        if (next) {
-          if (typeof next === 'string') {
-            const doc = await db.documents.get(next);
-            if (!doc) throw Error();
-            active = {
-              project: parseProject(
-                migrateProject(doc.project as unknown as Record<string, unknown>),
-              ),
-              assets: doc.assets,
-            };
-            await db.documents.delete(next);
-            await db.cards.delete(next);
-          } else active = next;
-          if (keepCurrent) {
-            // I dvě kopie stejného .edc se musí dát upravovat samostatně.
-            const key = crypto.randomUUID();
-            await db.documents.add({ ...current, assets: storedAssets(current) }, key);
-            await db.cards.add(projectCard(current.project, key, savedAt));
-          }
-        }
-        await db.autosave.put({
-          key: 'current',
-          project: active.project,
-          assets: storedAssets(active),
-          savedAt,
-        });
-        await db.revisions.put(version, 'current');
-        return active;
-      },
-    );
-    revision = version;
-    return result;
+    if (lastGood && lastGood.project.id === current.project.id && !isReadable(current.project)) {
+      // Rozbitou verzi uložíme, ať se práce neztratí, ale funkční nejdřív schováme.
+      const good = lastGood;
+      await createBackup(good, 'auto').then(
+        () => (lastGood = null),
+        () => undefined,
+      );
+    }
+    let active: DocumentData;
+    try {
+      active = await write(current, next, keepCurrent);
+    } catch (error) {
+      // Plné úložiště: práce má přednost před staršími průběžnými zálohami.
+      if (!isFull(error) || !(await freeBackups().catch(() => 0))) throw error;
+      active = await write(current, next, keepCurrent);
+    }
+    const readable = isReadable(active.project);
+    if (readable) lastGood = active;
+    return { ...active, readable };
   });
   pending = task.then(
     () => undefined,

@@ -1,3 +1,5 @@
+import { compareProjects } from '@ed/io';
+import { backupActions, listBackups, readBackup } from './backups';
 import { nextPanelDeviceLabel } from '@ed/electrical';
 import { builtins, productRows } from './productRows';
 import * as net from './mcpNetwork';
@@ -34,13 +36,77 @@ type Handlers = {
     args: z.infer<(typeof features)[K]['schema']>,
     opts?: RoutingOptions,
     library?: typeof DEFAULT_CATALOG_CZ.items,
-  ) => K extends 'preview_cabling'
+  ) => K extends 'preview_cabling' | 'preview_create_backup'
     ? Proposal
-    : (typeof features)[K]['mode'] extends 'read'
-      ? unknown
-      : { operations: object[] };
+    : K extends 'preview_restore_backup'
+      ? Promise<Proposal>
+      : (typeof features)[K]['mode'] extends 'read'
+        ? unknown
+        : { operations: object[] };
 };
+/** Jen zálohy otevřeného projektu; odkaz MCP k jiným stavbám přístup nedává. */
+async function ownBackup(p: Project, backupId: string) {
+  const meta = (await listBackups(p.id)).find((b) => b.key === backupId);
+  if (!meta) throw Error('Neznámá záloha ' + backupId);
+  if (meta.reason === 'unreadable') throw Error('Nečitelná data nelze obnovit ani porovnat.');
+  const { project, missing } = await readBackup(backupId);
+  const diff = compareProjects(p, project).filter((d) => d.group !== 'records');
+  return {
+    savedAt: meta.savedAt,
+    reason: meta.reason,
+    name: project.name,
+    identical: !diff.length,
+    diff,
+    missingAssets: missing.length,
+  };
+}
+const backupProposal = (
+  project: Project,
+  lines: string[],
+  perform: () => Promise<void>,
+): Proposal => ({ project, commands: [], lines, perform, proposalId: crypto.randomUUID() });
 const handlers: Handlers = {
+  async list_backups(p, _item, { offset, limit }) {
+    const rows = await listBackups(p.id);
+    return {
+      total: rows.length,
+      offset,
+      items: rows.slice(offset, offset + limit).map((b) => ({
+        backupId: b.key,
+        savedAt: b.savedAt,
+        reason: b.reason,
+        name: b.name,
+        ...b.counts,
+      })),
+    };
+  },
+  compare_backup: (p, _item, { backupId }) => ownBackup(p, backupId),
+  preview_create_backup: (p) =>
+    backupProposal(p, [i18n.t('backup.proposeCreate')], async () => {
+      if (!backupActions.create) throw Error('Editor není připravený.');
+      await backupActions.create();
+    }),
+  async preview_restore_backup(p, _item, { backupId }) {
+    const result = await ownBackup(p, backupId);
+    const lines = [
+      i18n.t('backup.proposeRestore', {
+        date: new Date(result.savedAt).toLocaleString('cs-CZ'),
+      }),
+      ...result.diff.map(
+        (d) => i18n.t('backup.group.' + d.group) + ': ' + i18n.t('backup.diff', { ...d }),
+      ),
+      ...(result.missingAssets
+        ? [i18n.t('backup.missingAssets', { count: result.missingAssets })]
+        : []),
+    ];
+    return {
+      ...backupProposal(p, lines, async () => {
+        if (!backupActions.restore) throw Error('Editor není připravený.');
+        await backupActions.restore(backupId);
+      }),
+      impact: result,
+    };
+  },
   list_products(p, itemOf, { search, catalog, offset, limit }, _opts, library) {
     const codes = new Set([...DEFAULT_CATALOG_CZ.items, ...p.catalogItems].map((v) => v.code));
     const rows = productRows(

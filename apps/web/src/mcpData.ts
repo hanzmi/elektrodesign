@@ -39,7 +39,7 @@ const change = z.strictObject({
 });
 export type Proposal = {
   automation?: boolean;
-  perform?: () => void;
+  perform?: () => void | Promise<void>;
   generated?: Id[];
   undoOf?: string;
   impact?: unknown;

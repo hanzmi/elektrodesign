@@ -120,3 +120,14 @@ Nový formát .edc v26 zachovává starší přístroje bez odkazu na model. Spo
 `network_bom` popisuje porty a zakončení. Kusy a kabely z něj už společný výkaz obsahuje, nesčítají se.
 
 Dořez se počítá jako celá tvárnice. Izolace je plocha v ose stěny po odečtení otvorů, bez nároží a prořezu. SDK konstrukce, malta, výztuž věnce, keystony a délky patch kabelů v modelu nejsou, a proto ve výkazu chybí.
+
+## Zálohy a obnova
+
+Zálohy jsou v prohlížeči u otevřeného projektu. Vznikají po uložení nejvýš jednou za 10 minut, zůstává posledních 10 a jedna z každého ze 14 posledních dnů práce. Ruční zálohy se samy nemažou. Odkaz MCP vidí jen zálohy otevřeného projektu.
+
+- `list_backups` vrací `backupId`, čas, `reason` a počty podlaží, stěn a prvků.
+- `compare_backup` ověří čitelnost zálohy a vrátí rozdíl proti výkresu po skupinách. `links` jsou připojení, ovládací vazby a propojky portů. `identical: true` znamená shodu včetně vazeb. Deník a faktury se neporovnávají.
+- `preview_create_backup` navrhne ruční zálohu.
+- `preview_restore_backup` navrhne obnovu. Po potvrzení se záloha otevře jako samostatná stavba a dosavadní zůstane v Moje stavby, takže se nepřepíší ani zamčené položky. Stav `dispatched` znamená, že obnova běží, `applied`, že je hotová.
+
+Obnova není krok historie výkresu, `undo_proposal` ji nevrátí. Předchozí stav obnovíte ze zálohy s `reason: restore`. Změna výkresu čekající návrh zneplatní. Mazání záloh a jejich stažení zůstávají v aplikaci.
