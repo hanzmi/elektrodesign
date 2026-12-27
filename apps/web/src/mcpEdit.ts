@@ -1,6 +1,6 @@
 import { portCaption } from './mcpNetwork';
 import { stripSettings } from './stripTypes';
-import { catalogItemSchema } from '@ed/catalog';
+import { catalogItemSchema, extraProduct } from '@ed/catalog';
 import { z } from 'zod';
 import * as C from '@ed/core';
 import * as G from '@ed/geometry';
@@ -189,7 +189,8 @@ function commands(
       .parse(data);
     const command = C.editorCommand(type, rawPayload, privateAccess);
     const fields = command.payload as Record<string, unknown>;
-    if (type === 'catalog.saveItems') z.array(catalogItemSchema).parse(fields.items);
+    if (type === 'catalog.saveItems')
+      z.array(z.union([extraProduct, catalogItemSchema])).parse(fields.items);
     if (
       (type === 'device.place' || type === 'device.update' || type === 'device.proposeBlinds') &&
       typeof fields.catalogCode === 'string'

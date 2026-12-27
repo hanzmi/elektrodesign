@@ -2,7 +2,7 @@ import { type Id, RACK_DEVICE_KINDS, type RackDeviceKind } from '@ed/core';
 import {
   type CablingChange,
   switchPortAt,
-  switchModels,
+  rackModels,
   hasPoe,
   needsPoe,
   addRackDevice,
@@ -27,8 +27,7 @@ import { NumberField, OptionalNumberField, SelectField, TextField } from './fiel
 import { cableKey, metres, useCables } from './routing';
 
 /** Nabídka typů kabelů (obecné názvy, ne normové hodnoty; Q69 – vybírá uživatel, lze psát vlastní). */
-const DATA_CABLE_TYPES = ['U/UTP Cat5e', 'U/UTP Cat6', 'U/FTP Cat6A', 'S/FTP Cat7'];
-const COAX_CABLE_TYPES = ['koax 75 Ω'];
+import { cableOptions } from '../networkCables';
 /** Výchozí výška nového racku, U (běžná nástěnná skříň; upraví uživatel). */
 const NEW_RACK_U = 12;
 /** Výška 1 U v čelním pohledu, px. */
@@ -79,14 +78,14 @@ export function RackView() {
           <CableTypeField
             label={t('rack.dataCable')}
             value={p.lowVoltage.dataCableType}
-            options={DATA_CABLE_TYPES}
+            options={cableOptions(p, 'data')}
             testId="rack-data-cable"
             onCommit={(v) => dispatch(setLowVoltageSettings({ dataCableType: v }))}
           />
           <CableTypeField
             label={t('rack.coaxCable')}
             value={p.lowVoltage.coaxCableType}
-            options={COAX_CABLE_TYPES}
+            options={cableOptions(p, 'coax')}
             testId="rack-coax-cable"
             onCommit={(v) => dispatch(setLowVoltageSettings({ coaxCableType: v }))}
           />
@@ -377,6 +376,7 @@ function RackCard(props: { rackId: Id }) {
   const [selected, setSelected] = useState<Id | null>(null);
   const [modelCode, setModelCode] = useState('');
   const [kind, setKind] = useState<RackDeviceKind>('patchPanel');
+  const models = rackModels(p).filter((m) => m.kind === kind);
   const rack = p.racks[props.rackId];
   if (!rack) return null;
   const devs = Object.values(p.rackDevices)
@@ -550,20 +550,24 @@ function RackCard(props: { rackId: Id }) {
               value={kind}
               testId="rack-add-kind"
               options={RACK_DEVICE_KINDS.map((k) => [k, t(`rack.kind.${k}`)])}
-              onChange={(v) => setKind(v as RackDeviceKind)}
+              onChange={(v) => {
+                setModelCode('');
+                setKind(v as RackDeviceKind);
+              }}
             />
-            {kind === 'switch' && (
+            {models.length > 0 && (
               <label>
-                Model switche
+                Model přístroje
                 <select
                   data-testid="rack-switch-model"
                   value={modelCode}
                   onChange={(e) => setModelCode(e.target.value)}
                 >
-                  <option value="">Vlastní switch</option>
-                  {switchModels.map((m) => (
+                  <option value="">Vlastní parametry</option>
+                  {models.map((m) => (
                     <option key={m.code} value={m.code}>
-                      Ubiquiti {m.code} · {m.poeBudgetW} W
+                      {m.manufacturer} {m.code} · {m.heightU} U{' '}
+                      {m.poeBudgetW !== null ? m.poeBudgetW + ' W' : ''}
                     </option>
                   ))}
                 </select>
@@ -576,7 +580,7 @@ function RackCard(props: { rackId: Id }) {
                   addRackDevice({
                     rackId: rack.id,
                     kind,
-                    ...(kind === 'switch' && modelCode ? { modelCode } : {}),
+                    ...(modelCode ? { modelCode } : {}),
                     ports: kind === 'patchPanel' || kind === 'switch' ? 24 : 0,
                   }),
                 )

@@ -31,3 +31,11 @@ export const switchModels = [
   model('USW-Pro-48-PoE', 48, 48, 600, 4, 10000),
   model('USW-Pro-Max-24-PoE', 24, 24, 400, 2, 10000, 8),
 ];
+
+import { extraProducts } from '@ed/catalog';
+export function rackModels(project: { catalogItems: readonly { code: string }[] }) {
+  return [
+    ...switchModels.map((m) => ({ ...m, kind: 'switch' as const })),
+    ...extraProducts(project).filter((m) => m.catalog === 'rack'),
+  ];
+}

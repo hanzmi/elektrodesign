@@ -1,3 +1,4 @@
+import { newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
 export const stripInput = z.strictObject({
@@ -19,9 +20,32 @@ const paging = {
 };
 const port = z.int().positive();
 export const features = {
+  list_product_catalogs: {
+    mode: 'read',
+    description:
+      'Dostupné kategorie elektro, rámečky, tvárnice, kabely a modely racku. Pro elektro položky použij list_catalog.',
+    schema: z.strictObject({}),
+  },
+  preview_products: {
+    mode: 'proposal',
+    description:
+      'Nové položky bez vzoru. Elektro podle category, ostatní podle catalog (series, block v mm, cable, rack). Porty switche od 1 v pořadí. Po potvrzení jsou v katalogu projektu.',
+    schema: z.strictObject({ items: z.array(newProduct).min(1).max(50) }),
+  },
+  preview_add_rack_device: {
+    mode: 'proposal',
+    description: 'Přidat uložený model přístroje do racku z list_rack_models.',
+    schema: z.strictObject({
+      rackId: id,
+      kind: rackKind,
+      modelCode: id,
+      label: id.optional(),
+      positionU: port.optional(),
+    }),
+  },
   list_rack_models: {
     mode: 'read',
-    description: 'Dostupné modely switchů, porty, rychlosti a rozpočty PoE.',
+    description: 'Dostupné modely přístrojů racku, porty, rychlosti a rozpočty PoE.',
     schema: z.strictObject({}),
   },
   preview_add_switch: {

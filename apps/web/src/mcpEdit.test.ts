@@ -561,3 +561,52 @@ it('MCP přidá model UniFi s porty, vlastní kameru a prvky do výkresu', async
   const p = history.executeBatch(proposal.commands, replay(proposal.generated!), 'MCP');
   expect(Object.keys(p.devices)).toHaveLength(3);
 });
+it('MCP ukládá více katalogů atomicky a odmítne neplatný port', () => {
+  const { history, run } = setup();
+  const items = [
+    {
+      code: 'SW1',
+      catalog: 'rack',
+      kind: 'switch',
+      manufacturer: 'Test',
+      heightU: 1,
+      ports: 1,
+      portSettings: [{ port: 1, poe: false, sfp: true, speedMbps: 10000 }],
+    },
+    { code: 'C1', catalog: 'cable', type: 'data', name: 'Test Cat6' },
+    { code: 'B1', catalog: 'block', name: 'Blok', length: 600, height: 250, depth: 300 },
+    {
+      code: 'F1',
+      catalog: 'series',
+      name: 'Test',
+      manufacturer: 'Test',
+      framePitchMm: 72,
+      maxFrameSlots: 4,
+    },
+    { code: 'E1', category: 'socket', name: 'Test', mounting: 'wall' },
+  ];
+  const preview = (rows: object[]) =>
+    runFeature('preview_products', history.state, opts.itemOf, { items: rows }).operations;
+  expect(() =>
+    preview([
+      ...items,
+      {
+        ...items[0],
+        code: 'SW2',
+        portSettings: [{ port: 1, poe: true, sfp: true, speedMbps: 1000 }],
+      },
+    ]),
+  ).toThrow();
+  expect(history.state.catalogItems).toHaveLength(0);
+  const { after } = run(preview(items));
+  expect(after.catalogItems).toHaveLength(5);
+  expect(runFeature('list_product_catalogs', after, opts.itemOf, {})).toMatchObject({
+    cables: { data: expect.arrayContaining(['Test Cat6']) },
+    blocks: expect.arrayContaining([expect.objectContaining({ code: 'B1' })]),
+    series: expect.arrayContaining([expect.objectContaining({ framePitchMm: 72 })]),
+  });
+  expect(runFeature('list_rack_models', after, opts.itemOf, {})).toContainEqual(
+    expect.objectContaining({ code: 'SW1' }),
+  );
+  expect(() => preview(items)).toThrow(/SW1/);
+});
