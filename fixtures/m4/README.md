@@ -1,5 +1,7 @@
 # Referenční dům
 
+[Stáhnout ukázku](./reference.edc) a otevřít v ElektroDesignu přes Domů → Otevřít .edc.
+
 Spuštění z kořene repozitáře
 
 ```sh

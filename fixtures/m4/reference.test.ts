@@ -124,6 +124,8 @@ it('referenční dům – délky, nálezy, rozpočet a vazby přežijí přenos 
     return { table, bom, findings };
   }
   const before = check(s.p);
+  const archived = loadEdc(readFileSync(new URL('./reference.edc', import.meta.url))).project;
+  expect(check(archived)).toEqual(before);
   const bytes = saveEdc(s.p, { savedAt: '2026-01-01T00:00:00.000Z' });
   const restored = loadEdc(bytes).project;
   expect(restored).toEqual(s.p);
