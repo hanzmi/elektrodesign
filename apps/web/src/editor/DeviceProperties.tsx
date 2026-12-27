@@ -1,4 +1,4 @@
-import { RoomBudget } from './RoomBudget';
+import { RoomBudget } from './RoomBudgetButton';
 import { CableEntry } from './CableEntry';
 import { DeviceGroup } from './DeviceGroup';
 import { SocketRow } from './SocketRow';

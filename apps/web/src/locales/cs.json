@@ -647,6 +647,10 @@
     "done": "Vše přijato. Zbývají jen varování importu.",
     "device": "Prvek {{label}}"
   },
+  "lazyPart": {
+    "loading": "Načítám…",
+    "failed": "Tuto část se nepodařilo načíst. Uložte projekt a obnovte stránku."
+  },
   "secondaryView": {
     "loading": "Načítám pohled…",
     "failed": "Pohled se nepodařilo zobrazit. Pokud problém trvá, uložte projekt a obnovte stránku.",
@@ -1633,6 +1637,7 @@
     }
   },
   "findings": {
+    "pending": "Přepočítávám kontroly…",
     "zoneDevice": "{{floor}} · {{zone}} — {{item}} leží v ochranné zóně. Zobrazit prvek.",
     "zoneEdge": "{{floor}} · {{zone}} — úsek trasy {{route}} zasahuje do ochranné zóny. Zobrazit úsek.",
     "title": "Kontroly",
@@ -2521,6 +2526,8 @@
     }
   },
   "autoRoute": {
+    "computing": "Počítám návrh tras. U velké stavby to může trvat i několik minut, mezitím jde výkres prohlížet.",
+    "cancel": "Zrušit",
     "open": "Navrhnout trasy",
     "title": "Kabelové trasy",
     "intro": "Návrh připojí nezapojené prvky (zásuvky, svítidla, vypínače, žaluzie, pevné vývody), doplní chybějící přístroje do rozvaděče a povede kabely, i od zapojených okenních kontaktů, co nejméně společnými koridory.",

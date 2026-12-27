@@ -10,12 +10,12 @@ import {
 } from '@ed/electrical';
 import { ids, useProjectStore } from '../store';
 import { wiringProposal } from '../mcpData';
-import { useCableTable, useRoutingOptions } from './routing';
+import { useLiveCableTable, useRoutingOptions } from './routing';
 
 export function QuickChecks() {
   const { project: p, batch, setProposalOpen, setProposal, setFindingsOpen } = useProjectStore();
   const opts = useRoutingOptions(),
-    { rows } = useCableTable();
+    { rows } = useLiveCableTable();
   const [chosen, setChosen] = useState<string[]>([]),
     [lead, setLead] = useState(''),
     [target, setTarget] = useState('');

@@ -1,7 +1,7 @@
 import { SiteDiary } from './editor/SiteDiary';
-import { Lighting } from './editor/Lighting';
+import { Lighting } from './editor/LightingButton';
 import { BuildingPreview } from './editor/BuildingPreview';
-import { RoomBudget } from './editor/RoomBudget';
+import { RoomBudget } from './editor/RoomBudgetButton';
 import { StartProject } from './StartProject';
 import { EquipmentCatalog } from './editor/EquipmentPanel';
 import { type Id, type Point, renameProject } from '@ed/core';

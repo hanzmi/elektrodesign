@@ -23,7 +23,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
-import { edgeOccupancy, metres, useCables } from './routing';
+import { edgeOccupancy, metres, useLiveCables } from './routing';
 import { Panel } from './Panel';
 
 const EDITABLE = ROUTE_LAYINGS.filter((l) => l !== 'riser') as Exclude<RouteLaying, 'riser'>[];
@@ -32,7 +32,7 @@ const EDITABLE = ROUTE_LAYINGS.filter((l) => l !== 'riser') as Exclude<RouteLayi
 export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id }) {
   const { t } = useTranslation();
   const { project: p, dispatch, select } = useProjectStore();
-  const cables = useCables();
+  const cables = useLiveCables();
   const nodes = effectiveRouteNodes(p);
   if (props.kind === 'routeNode') {
     const n = nodes[props.id];
