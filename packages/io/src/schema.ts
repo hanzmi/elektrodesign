@@ -234,6 +234,19 @@ const masonrySpecSchema = z.strictObject({
   insulationAnchorsPerM2: pos,
 });
 const lightPct = z.number().min(0).max(100).optional();
+export const passageSchema = z.strictObject({
+  ...entity,
+  name: z.string(),
+  floorId: id,
+  x: z.number(),
+  y: z.number(),
+  zMm: z.number().nullable(),
+  shape: z.enum(['round', 'rect']),
+  widthMm: z.number().positive(),
+  heightMm: z.number().positive(),
+  approval: z.strictObject({ by: z.string().min(1), on: z.iso.date() }).nullable(),
+});
+
 export const heatSettingsSchema = z.strictObject({
   outdoorC: z.number().min(-60).max(40).optional(),
   bridgeU: z.number().min(0).max(2).optional(),
@@ -1020,21 +1033,7 @@ export const projectSchema = z
     serviceSettings: z
       .strictObject({ minSlopePct: z.number().positive().max(100).optional() })
       .optional(),
-    passages: z.record(
-      z.string(),
-      z.strictObject({
-        ...entity,
-        name: z.string(),
-        floorId: id,
-        x: z.number(),
-        y: z.number(),
-        zMm: z.number().nullable(),
-        shape: z.enum(['round', 'rect']),
-        widthMm: z.number().positive(),
-        heightMm: z.number().positive(),
-        approval: z.strictObject({ by: z.string().min(1), on: z.iso.date() }).nullable(),
-      }),
-    ),
+    passages: z.record(z.string(), passageSchema),
     protectionZones: z.record(
       z.string(),
       z

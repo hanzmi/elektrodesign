@@ -29,7 +29,7 @@ const allowed = {
   services: ['core', 'geometry'],
   electrical: ['core', 'geometry', 'rules', 'catalog', 'lowvoltage', 'services'],
   import: ['core', 'geometry', 'electrical'],
-  io: ['core'],
+  io: ['core', 'geometry'],
 };
 
 const uiLibs = ['react', 'react-dom', 'react-*', 'zustand', 'konva', 'three', '@react-three/*'];

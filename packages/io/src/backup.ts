@@ -98,7 +98,7 @@ export const DIFF_GROUPS = [
 export type DiffGroup = (typeof DIFF_GROUPS)[number];
 
 /** Nové pole projektu sem musí přibýt, jinak neprojde typová kontrola. */
-const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, DiffGroup> = {
+export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, DiffGroup> = {
   floors: 'building',
   floorOrder: 'building',
   wallNodes: 'building',

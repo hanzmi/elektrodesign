@@ -4172,5 +4172,69 @@
       "notDelivered": "Řízený spotřebič nedostal celou energii",
       "backupShort": "Záloha nestačí po celý výpadek"
     }
+  },
+  "ifc": {
+    "open": "IFC",
+    "title": "Výměna stavby přes IFC",
+    "export": "Uložit pro jiný program",
+    "carried": "Přenáší se podlaží, stěny s vrstvami, otvory, místnosti, prostupy a nosné desky (IFC4, mm).",
+    "notCarried": "Nepřenáší se: {{list}}.",
+    "save": "Uložit IFC",
+    "import": "Načíst z jiného programu",
+    "choose": "Vybrat soubor IFC",
+    "summary": "{{name}} ({{schema}}): změn {{changes}}, beze změny {{same}}.",
+    "table": {
+      "floors": "Podlaží",
+      "wallNodes": "Konce stěn",
+      "walls": "Stěny",
+      "openings": "Otvory",
+      "rooms": "Místnosti",
+      "passages": "Prostupy"
+    },
+    "state": {
+      "new": "nových {{n}}",
+      "changed": "změněných {{n}}",
+      "locked": "zamčených {{n}}"
+    },
+    "one": {
+      "new": "nové",
+      "changed": "změněné",
+      "locked": "zamčené, nepřevezme se"
+    },
+    "group": {
+      "building": "Vybavení, zóny a zařízení TZB",
+      "devices": "Prvky",
+      "panels": "Rozvaděče",
+      "links": "Zapojení",
+      "knx": "KNX",
+      "routes": "Trasy a kabely",
+      "network": "Síť a zabezpečení",
+      "catalog": "Katalog a ceny",
+      "records": "Deník a faktury"
+    },
+    "unnamed": "bez názvu",
+    "missing": "V souboru chybí {{n}} položek projektu. Zůstanou beze změny.",
+    "lost": "Co se nepřenese",
+    "reason": {
+      "entity": "tento typ prvku aplikace nemá",
+      "shape": "nepodporovaný tvar",
+      "clipped": "šikmé seříznutí se vynechá, stěna má plnou výšku",
+      "noStorey": "prvek nepatří do podlaží",
+      "noWall": "otvor neleží v převzaté stěně",
+      "invalid": "údaje neprošly kontrolou",
+      "height": "světlá výška podlaží chybí, bere se podle stěn",
+      "swing": "směr otevírání dveří je potřeba nastavit",
+      "properties": "vlastnosti z jiného programu",
+      "far": "stavba leží víc než 10 km od počátku souřadnic"
+    },
+    "apply": "Převzít vybrané ({{n}})",
+    "scope": "Převzetí jde vrátit jedním krokem, nic nemaže a zamčené prvky nemění. Nové prvky čekají na kontrolu návrhu.",
+    "error": {
+      "format": "Soubor není čitelný IFC (STEP).",
+      "schema": "Podporované jsou soubory IFC2x3 a IFC4.",
+      "units": "Soubor nemá čitelnou jednotku délky.",
+      "size": "Soubor je větší než 60 MB.",
+      "empty": "Soubor neobsahuje žádné podlaží."
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { compareProjects } from '@ed/io';
+import { IfcError, compareProjects, readIfc } from '@ed/io';
 import { backupActions, listBackups, readBackup } from './backups';
 import {
   RESISTIVITY_SOURCE,
@@ -96,7 +96,7 @@ import {
   type WallType,
   createUlidGenerator,
 } from '@ed/core';
-import { resolveFloorRooms } from '@ed/geometry';
+import { diffBuilding, pickBuilding, resolveFloorRooms } from '@ed/geometry';
 import { type ItemOf, knxFunctionReport, lightGaps, roomLight } from '@ed/electrical';
 import { type Comparable, type Feature, features } from './mcpFeatures';
 import {
@@ -841,6 +841,32 @@ const handlers: Handlers = {
           ? serviceQuantities(p, report).map(({ sources: _sources, ...q }) => q)
           : report[view];
     return { ...page(rows, { offset, limit }), issues: report.issues.length };
+  },
+  ifc_check(p, _item, { content, ids, all }) {
+    let file;
+    try {
+      file = readIfc(content);
+    } catch (e) {
+      throw new Error(i18n.t(`ifc.error.${e instanceof IfcError ? e.code : 'format'}`), {
+        cause: e,
+      });
+    }
+    const diff = diffBuilding(p, file.data);
+    const free = diff.changes.filter((c) => c.state !== 'locked').map((c) => c.id);
+    const unknown = ids?.filter((x) => !free.includes(x as Id));
+    if (unknown?.length) throw new Error(`Nelze převzít: ${unknown.join(', ')}.`);
+    const chosen = all ? free : (ids as Id[] | undefined);
+    return {
+      schema: file.schema,
+      ...diff,
+      lost: file.lost.map((l) => ({ ...l, text: i18n.t('ifc.reason.' + l.reason) })),
+      ...(chosen?.length && {
+        command: {
+          type: 'building.merge',
+          payload: pickBuilding(file.data, new Set(chosen), p),
+        },
+      }),
+    };
   },
   energy_check(p, _item, { dayId }) {
     const days = energyReport(p);

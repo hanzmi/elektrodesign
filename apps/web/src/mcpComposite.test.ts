@@ -13,7 +13,7 @@ import {
   resolveFloorRooms,
   setDeviceFlags,
 } from '@ed/geometry';
-import { loadEdc, projectSchema, saveEdc } from '@ed/io';
+import { idToGuid, loadEdc, projectSchema, saveEdc, writeIfc } from '@ed/io';
 import {
   addRackDevice,
   alarmOpenings,
@@ -1715,6 +1715,50 @@ describe('propojení přístrojů ve dvou racích', () => {
     store().dispatch(renameProject({ name: 'Ručně' }));
     session.approve(old);
     expect(project().energy).toBeUndefined();
+  });
+
+  it('IFC: export, změna z jiného programu, převzetí, .edc, vrácení, zastarání a zámek', async () => {
+    const content = writeIfc(project(), '2026-01-01T00:00:00').text;
+    type Check = {
+      changes: { table: string; id: Id; state: string }[];
+      lost: unknown[];
+      command?: { type: string; payload: unknown };
+    };
+    const check = async (input: object) => (await call('ifc_check', input)) as Check;
+    expect(await check({ content })).toMatchObject({ changes: [], missing: [], lost: [] });
+
+    // druhé podlaží posunuté o 150 mm
+    const floorId = project().floorOrder[1]!;
+    const { elevationMm } = project().floors[floorId]!;
+    const changed = content.replace(
+      new RegExp(`(IFCBUILDINGSTOREY\\('${idToGuid(floorId).replaceAll('$', '\\$')}'.*,)[^,]+\\);`),
+      (_, head: string) => `${head}${elevationMm + 150}.);`,
+    );
+    const found = await check({ content: changed, all: true });
+    expect(found.changes).toEqual([expect.objectContaining({ id: floorId, state: 'changed' })]);
+    const change = command(found.command!.type, found.command!.payload as object);
+    const before = project();
+    await edit([change]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    expect(project().floors[floorId]!.elevationMm).toBe(elevationMm + 150);
+    expect(project().walls).toEqual(before.walls);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    store().undo();
+    expect(project().floors[floorId]!.elevationMm).toBe(elevationMm);
+
+    await edit([change]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().floors[floorId]!.elevationMm).toBe(elevationMm);
+    const state = project();
+    store().replace({
+      ...state,
+      floors: { ...state.floors, [floorId]: { ...state.floors[floorId]!, locked: true } },
+    });
+    expect((await check({ content: changed, all: true })).command).toBeUndefined();
+    await expect(edit([change])).rejects.toThrow(/[Zz]amčen/);
   });
 
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {

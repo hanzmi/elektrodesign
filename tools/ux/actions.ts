@@ -863,6 +863,15 @@ export const actions: Action[] = [
     'energy',
     'Fotovoltaika, baterie a řízení spotřeby',
   ),
+  a(
+    'ifc.exchange',
+    'Vyměnit stavbu s jiným programem přes IFC',
+    'Domů → IFC',
+    'Výkres → Domů → IFC',
+    { 'Ribbon.tsx': ['ifc.open'], 'editor/IfcDialog.tsx': ['*'] },
+    'ifc',
+    'Výměna stavby přes IFC',
+  ),
 
   // Vybavení a zóny
   a(

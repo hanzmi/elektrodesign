@@ -58,6 +58,7 @@ import {
   TableRegular,
   DropRegular,
   TemperatureRegular,
+  BuildingRegular,
   WeatherSunnyRegular,
   ClipboardTaskListLtrRegular,
 } from '@fluentui/react-icons';
@@ -94,6 +95,7 @@ const FloorDrawingDialog = lazy(() =>
 const EnergyDialog = lazy(() =>
   import('./editor/EnergyDialog').then((m) => ({ default: m.EnergyDialog })),
 );
+const IfcDialog = lazy(() => import('./editor/IfcDialog').then((m) => ({ default: m.IfcDialog })));
 const HeatDialog = lazy(() =>
   import('./editor/HeatDialog').then((m) => ({ default: m.HeatDialog })),
 );
@@ -656,6 +658,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
   const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [heatOpen, setHeatOpen] = useState(false);
+  const [ifcOpen, setIfcOpen] = useState(false);
   const [energyOpen, setEnergyOpen] = useState(false);
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
@@ -881,6 +884,13 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
                 onClick={props.file.onCatalog}
                 testId="import-catalog"
               />
+              <Big
+                icon={<BuildingRegular />}
+                label={t('ifc.open')}
+                hint={t('ifc.title')}
+                onClick={() => setIfcOpen(true)}
+                testId="open-ifc"
+              />
             </Group>
             <Divider vertical className="ribbon-sep" />
             <Group label={t('ribbon.output')}>
@@ -961,6 +971,11 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
         {energyOpen && (
           <Suspense fallback={null}>
             <EnergyDialog onClose={() => setEnergyOpen(false)} />
+          </Suspense>
+        )}
+        {ifcOpen && (
+          <Suspense fallback={null}>
+            <IfcDialog onClose={() => setIfcOpen(false)} />
           </Suspense>
         )}
         {heatOpen && (
