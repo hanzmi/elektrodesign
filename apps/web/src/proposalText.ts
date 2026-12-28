@@ -6,6 +6,12 @@ import type { TFunction } from 'i18next';
 /** Texty automatických návrhů, stejné pro panely v aplikaci i pro odpovědi MCP. */
 type Items = Pick<ReadonlyMap<string, CatalogItem>, 'get'>;
 
+/** Název centrálního povelu nebo sady scén. */
+export const functionName = (p: Pick<Project, 'knxFunctions'>, id: Id): string => {
+  const f = p.knxFunctions[id];
+  return f && 'name' in f ? f.name : '?';
+};
+
 /** Krátký popis prvku: štítek obvodu / označení / název položky. */
 export function deviceCaption(
   p: Project,
@@ -48,6 +54,7 @@ export function wiringChangeText(
   };
   const targetText = (to: ConnectionTarget | ControlTarget) => {
     if (to.kind === 'device') return caption(to.deviceId);
+    if (to.kind === 'function') return functionName(preview, to.functionId);
     const label = terminalLabel(preview, {
       panelDeviceId: to.panelDeviceId,
       channel: to.channel,

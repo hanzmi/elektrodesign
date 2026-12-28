@@ -1076,7 +1076,8 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   const want = new Map(desiredLinks.map((l) => [linkKey(l), l]));
   const recomputed = new Set(candidates.map((i) => i.id));
   for (const l of Object.values(state.controlLinks)) {
-    if (!canAutomationModify(l) || want.has(linkKey(l))) continue;
+    // vazbu na centrální funkci nebo scénu návrh zapojení nezná a nemaže
+    if (!canAutomationModify(l) || want.has(linkKey(l)) || l.target.kind === 'function') continue;
     const ctrl = infos.get(l.controllerId);
     const touches =
       ctrl?.item?.category === 'knxPushbutton' ||
@@ -1462,7 +1463,11 @@ function groupAddressStage(
     if (c.to.kind === 'panelDevice' && !users.has(`${c.to.panelDeviceId}#${c.to.channel}`))
       users.set(`${c.to.panelDeviceId}#${c.to.channel}`, c.deviceId);
   const targetDevice = (t: ControlTarget) =>
-    t.kind === 'device' ? t.deviceId : (users.get(`${t.panelDeviceId}#${t.channel}`) ?? null);
+    t.kind === 'device'
+      ? t.deviceId
+      : t.kind === 'channel'
+        ? (users.get(`${t.panelDeviceId}#${t.channel}`) ?? null)
+        : null;
 
   const wanted = new Map<
     string,

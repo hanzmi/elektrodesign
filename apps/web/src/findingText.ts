@@ -70,6 +70,14 @@ export function remedy(code: string) {
       return 'Přiřaďte funkci klávese (šablona místnosti nebo okno Připojit k), jinak ji ovládá jen vizualizace.';
     case 'linkNoTarget':
       return 'Vazbu u ovladače smažte, nebo ji veďte na obsazený kanál.';
+    case 'fnScopeMissing':
+    case 'fnNoMembers':
+    case 'fnStateUnsupported':
+    case 'fnSceneUnknown':
+    case 'fnDelayTarget':
+      return 'Upravte funkci v záložce KNX, Centrální funkce, scény a časování.';
+    case 'fnNoAddress':
+      return 'V záložce KNX použijte Navrhnout adresy a vazby.';
     case 'cctSplitKeys':
       return 'Pásek ovládejte jako jedno světlo: jedna klávesa pro jas, teplotu bílé řiďte skupinovou adresou teploty.';
     case 'paInvalid':

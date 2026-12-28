@@ -1119,6 +1119,16 @@ export const actions: Action[] = [
     FULL,
   ),
   a(
+    'knx.functions',
+    'Zadat centrální povely, scény a časování',
+    'KNX → Centrální funkce, scény a časování',
+    'Zapojení → KNX',
+    { 'editor/KnxFunctions.tsx': ['*'] },
+    'knx-plan',
+    'Centrální funkce, scény a časování KNX',
+    FULL,
+  ),
+  a(
     'knx.export',
     'Exportovat adresy pro ETS',
     'KNX → Export pro ETS (CSV, XML)',

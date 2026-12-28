@@ -718,6 +718,7 @@ const collections = [
   'alarmPartitions',
   'alarmZones',
   'alarmLinks',
+  'knxFunctions',
   'offers',
 ] as const;
 // A new project field must be classified for the MCP diff, including new entity tables.

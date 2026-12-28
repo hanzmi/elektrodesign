@@ -1026,6 +1026,7 @@
   "id": "01KBS35CG0AXX5CN1948YDKWH8",
   "importProfiles": [],
   "installMode": "classic",
+  "knxFunctions": {},
   "lowVoltage": {
     "coaxCableType": null,
     "dataCableType": null,
@@ -1568,7 +1569,7 @@
   "routingWeights": {},
   "rulesOverrides": {},
   "rulesProfile": "CZ-2026-12",
-  "schemaVersion": 31,
+  "schemaVersion": 32,
   "vlans": {},
   "voltageV": 230,
   "wallNodes": {},

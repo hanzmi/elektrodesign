@@ -159,3 +159,47 @@ test('Online MCP – šablony místností: výběr, vyřazení položky, potvrze
     await client.close();
   }
 });
+
+test('centrální povel, scéna a časový program: adresa, nálezy a zpět', async ({ page }) => {
+  await openHouse(page);
+  const section = page.getByTestId('knx-functions');
+  await page.getByTestId('knx-fn-add-central').click();
+  const central = page.getByTestId('knx-fn-central');
+  await expect(central).toContainText('Celý dům – světla zapnout/vypnout');
+  await expect(central).toContainText('nemá skupinovou adresu');
+  const count = async () =>
+    Number(/(\d+)/.exec((await page.getByTestId('knx-fn-members').innerText()) ?? '')![1]);
+  const all = await count();
+  expect(all).toBeGreaterThan(3);
+  await page.getByTestId('knx-fn-members').locator('summary').click();
+  await page.getByTestId('knx-fn-members').getByRole('checkbox').first().uncheck();
+  expect(await count()).toBe(all - 1);
+
+  await page.getByTestId('knx-fn-add-scenes').click();
+  await page.getByTestId('knx-scene-name').fill('Kino');
+  await page.getByTestId('knx-scene-name').press('Enter');
+  await page.getByTestId('knx-scene-add').selectOption({ index: 1 });
+  await expect(page.getByTestId('knx-scene-state')).toHaveCount(1);
+  await page.getByTestId('knx-fn-add-schedule').click();
+  const program = page.getByTestId('knx-fn-schedule');
+  await program.getByTestId('knx-fn-at').selectOption('sunset');
+  await program.getByRole('button', { name: 'So' }).click();
+  await expect(program.getByRole('button', { name: 'So' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await page.getByTestId('knx-fn-add-delay').selectOption({ index: 1 });
+  await page.getByTestId('knx-fn-seconds').fill('90');
+  await page.getByTestId('knx-fn-seconds').press('Enter');
+
+  await page.getByTestId('knx-plan-open').click();
+  await page.getByTestId('knx-plan-apply').click();
+  await expect(central.getByTestId('knx-fn-address')).toHaveText('0/0/1');
+  await expect(page.getByTestId('knx-fn-scenes').getByTestId('knx-fn-address')).toHaveText('0/2/1');
+  await expect(section).not.toContainText('nemá skupinovou adresu');
+  // smazaný povel vezme s sebou adresu i program, který ho spouštěl
+  await central.getByTestId('knx-fn-remove').click();
+  await expect(central).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(central.getByTestId('knx-fn-address')).toHaveText('0/0/1');
+});

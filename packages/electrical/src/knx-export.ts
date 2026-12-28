@@ -1,4 +1,6 @@
 import {
+  CENTRAL_MIDDLE_NAMES,
+  SCENE_DPT,
   FUNCTION_ROLE,
   GA_AREAS,
   GA_ROLES,
@@ -21,9 +23,6 @@ import { parseGroupAddress } from './wiring-commands';
  * („Group name“, „Address“ …) a XML ve formátu ETS GA export. Hlavní a střední skupiny se
  * pojmenují podle struktury adres projektu, datový typ má každá adresa.
  */
-
-/** Datový typ scény; ostatní typy jsou ve schématu rolí. */
-const SCENE_DPT = '17.001';
 
 /** Datový typ, který roli odpovídá podle schématu projektu. */
 export const roleDpt = (scheme: KnxScheme, role: GaRole | 'scene'): string =>
@@ -110,6 +109,7 @@ function etsGroups(p: Project, opts: GroupAddressExportOptions): EtsGroup[] {
   const middleName = (main: number, middle: number) => {
     if (!roles)
       return p.groupAddressScheme === 'floorFunction' ? functionGroup(middle) : floorName(middle);
+    if (main === scheme.central.main) return CENTRAL_MIDDLE_NAMES[middle] ?? String(middle);
     const role = GA_ROLES.find(
       (r) => gaAreaOf(r) === areaAt(main) && scheme.roles[r].middle === middle,
     );

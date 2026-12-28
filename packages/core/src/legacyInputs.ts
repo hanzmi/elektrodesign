@@ -182,18 +182,19 @@ const shape35 = z.strictObject({
   panelDeviceId: id,
   channel: z.number(),
 });
-const shape36 = z.strictObject({
+const shape36 = z.strictObject({ kind: z.literal('function'), functionId: id });
+const shape37 = z.strictObject({
   binding: shape34.optional(),
   controllerId: id,
-  target: z.union([shape11, shape35]),
+  target: z.union([shape11, shape35, shape36]),
   function: z.enum(['scene', 'switch', 'dim', 'blind']),
   output: z.union([z.null(), z.literal(2), z.literal(1)]).optional(),
   id: id.optional(),
   origin: z.enum(['auto', 'manual']).optional(),
 });
-const shape37 = z.strictObject({ id: id, binding: shape34 });
-const shape38 = z.strictObject({ id: id, output: z.union([z.null(), z.literal(2), z.literal(1)]) });
-const shape39 = z.strictObject({
+const shape38 = z.strictObject({ id: id, binding: shape34 });
+const shape39 = z.strictObject({ id: id, output: z.union([z.null(), z.literal(2), z.literal(1)]) });
+const shape40 = z.strictObject({
   floorId: id,
   catalogCode: z.string(),
   placement: z.union([shape2, shape3, shape4]),
@@ -206,32 +207,32 @@ const shape39 = z.strictObject({
   review: z.union([z.null(), z.literal('pending'), z.literal('accepted')]).optional(),
   id: id.optional(),
 });
-const shape40 = z.strictObject({
+const shape41 = z.strictObject({
   floorId: id,
   catalogCode: z.string(),
   reasons: z.record(safeKey, z.string()).optional(),
 });
-const shape41 = z.strictObject({
+const shape42 = z.strictObject({
   id: id,
   locked: z.union([z.literal(false), z.literal(true)]).optional(),
   origin: z.enum(['auto', 'manual']).optional(),
 });
-const shape42 = z.strictObject({
+const shape43 = z.strictObject({
   deviceId: id,
   mode: z.union([z.null(), z.literal('classic'), z.literal('knx'), z.literal('hybrid')]),
 });
-const shape43 = z.strictObject({
+const shape44 = z.strictObject({
   watts: z.number(),
   lumens: z.number(),
   beamDeg: z.number(),
   warmShare: z.number().optional(),
 });
-const shape44 = z.strictObject({
+const shape45 = z.strictObject({
   wattsPerM: z.union([z.null(), z.number()]),
   lengthM: z.union([z.null(), z.number()]),
   colorWattsPerM: z.array(z.union([z.null(), z.number()])).optional(),
 });
-const shape45 = z.strictObject({
+const shape46 = z.strictObject({
   id: id,
   catalogCode: z.string().optional(),
   wireDepthMm: z.union([z.null(), z.number()]).optional(),
@@ -240,8 +241,8 @@ const shape45 = z.strictObject({
     .union([z.null(), z.literal('floorConduit'), z.literal('ceilingConduit')])
     .optional(),
   lightGroupId: z.union([z.null(), id]).optional(),
-  light: shape43.optional(),
-  led: z.union([z.null(), shape44]).optional(),
+  light: shape44.optional(),
+  led: z.union([z.null(), shape45]).optional(),
   supplyW: z.union([z.null(), z.number()]).optional(),
   socketLoad: z
     .union([
@@ -264,7 +265,7 @@ const shape45 = z.strictObject({
   heightMm: z.union([z.null(), z.number()]).optional(),
   label: z.string().optional(),
 });
-const shape46 = z.strictObject({
+const shape47 = z.strictObject({
   turns: z.number().optional(),
   floorId: id,
   kind: z.enum(['bath', 'shower', 'basin', 'kitchen', 'cabinet', 'bed', 'sofa', 'table']),
@@ -276,9 +277,9 @@ const shape46 = z.strictObject({
   origin: z.enum(['auto', 'manual']),
   locked: z.boolean(),
 });
-const shape47 = z.strictObject({ equipmentId: id, gapMm: z.number() });
-const shape48 = z.strictObject({
-  link: shape47.optional(),
+const shape48 = z.strictObject({ equipmentId: id, gapMm: z.number() });
+const shape49 = z.strictObject({
+  link: shape48.optional(),
   shape: z.enum(['rect', 'circle', 'polygon']).optional(),
   vertices: z.array(shape14).optional(),
   fromMm: z.number().optional(),
@@ -294,9 +295,9 @@ const shape48 = z.strictObject({
   origin: z.enum(['auto', 'manual']),
   locked: z.boolean(),
 });
-const shape49 = z.strictObject({ items: z.array(shape46), zones: z.array(shape48) });
-const shape50 = z.strictObject({ clip: shape49, floorId: id });
-const shape51 = z.strictObject({
+const shape50 = z.strictObject({ items: z.array(shape47), zones: z.array(shape49) });
+const shape51 = z.strictObject({ clip: shape50, floorId: id });
+const shape52 = z.strictObject({
   kind: z.enum(['bath', 'shower', 'basin', 'kitchen', 'cabinet', 'bed', 'sofa', 'table']),
   x: z.number(),
   y: z.number(),
@@ -306,27 +307,27 @@ const shape51 = z.strictObject({
   id: id.optional(),
   turns: z.number().optional(),
 });
-const shape52 = z.strictObject({
+const shape53 = z.strictObject({
   name: z.string(),
   elevationMm: z.number().optional(),
   clearHeightMm: z.number().optional(),
   origin: z.enum(['auto', 'manual']).optional(),
   id: id.optional(),
 });
-const shape53 = z.strictObject({ thicknessMm: z.number(), depthMm: z.number() });
-const shape54 = z.strictObject({ id: id, floor: shape53, ceiling: shape53 });
-const shape55 = z.strictObject({ floorId: id, offsetMm: shape14, rotationDeg: z.number() });
-const shape56 = z.strictObject({
+const shape54 = z.strictObject({ thicknessMm: z.number(), depthMm: z.number() });
+const shape55 = z.strictObject({ id: id, floor: shape54, ceiling: shape54 });
+const shape56 = z.strictObject({ floorId: id, offsetMm: shape14, rotationDeg: z.number() });
+const shape57 = z.strictObject({
   x: z.number(),
   y: z.number(),
   width: z.number(),
   height: z.number(),
 });
-const shape57 = z.strictObject({
+const shape58 = z.strictObject({
   assetId: z.string(),
   kind: z.enum(['pdf', 'image']),
   page: z.number(),
-  crop: z.union([z.null(), shape56]),
+  crop: z.union([z.null(), shape57]),
   mmPerUnit: z.union([z.null(), z.number()]),
   rotationDeg: z.number(),
   offsetMm: shape14,
@@ -334,26 +335,26 @@ const shape57 = z.strictObject({
   locked: z.boolean(),
   visible: z.boolean(),
 });
-const shape58 = z.strictObject({ floorId: id, underlay: z.union([z.null(), shape57]) });
-const shape59 = z.strictObject({
+const shape59 = z.strictObject({ floorId: id, underlay: z.union([z.null(), shape58]) });
+const shape60 = z.strictObject({
   id: id,
   name: z.string().optional(),
   elevationMm: z.number().optional(),
   clearHeightMm: z.number().optional(),
 });
-const shape60 = z.strictObject({
+const shape61 = z.strictObject({
   floorId: id,
   offsetMm: shape14.optional(),
   page: z.number().optional(),
-  crop: z.union([z.null(), shape56]).optional(),
+  crop: z.union([z.null(), shape57]).optional(),
   mmPerUnit: z.union([z.null(), z.number()]).optional(),
   rotationDeg: z.number().optional(),
   opacity: z.number().optional(),
   locked: z.union([z.literal(false), z.literal(true)]).optional(),
   visible: z.union([z.literal(false), z.literal(true)]).optional(),
 });
-const shape61 = z.strictObject({
-  target: z.union([shape11, shape35]),
+const shape62 = z.strictObject({
+  target: z.union([shape11, shape35, shape36]),
   function: z.enum(['scene', 'switch', 'dim', 'blind']),
   address: z.string(),
   name: z.string().optional(),
@@ -385,46 +386,46 @@ const shape61 = z.strictObject({
   id: id.optional(),
   origin: z.enum(['auto', 'manual']).optional(),
 });
-const shape62 = z.strictObject({
+const shape63 = z.strictObject({
   key: z.string(),
   class: z.enum(['wall', 'opening', 'dimension', 'hatch', 'furniture', 'ignore']),
 });
-const shape63 = z.strictObject({
+const shape64 = z.strictObject({
   number: z.array(z.string()),
   name: z.array(z.string()),
   height: z.array(z.string()),
   area: z.array(z.string()),
 });
-const shape64 = z.strictObject({
+const shape65 = z.strictObject({
   id: z.string(),
   name: z.string(),
   generator: z.string().optional(),
-  styleRules: z.array(shape62),
+  styleRules: z.array(shape63),
   wallThicknessesMm: z.array(z.number()),
   scaleHint: z.number().optional(),
-  roomTableHeaders: shape63.optional(),
+  roomTableHeaders: shape64.optional(),
 });
-const shape65 = z.strictObject({ profile: shape64 });
-const shape66 = z.strictObject({
+const shape66 = z.strictObject({ profile: shape65 });
+const shape67 = z.strictObject({
   id: id,
   address: z.string().optional(),
   name: z.string().optional(),
 });
-const shape67 = z.strictObject({ changes: z.array(shape66) });
-const shape68 = z.strictObject({
+const shape68 = z.strictObject({ changes: z.array(shape67) });
+const shape69 = z.strictObject({
   rackAssignment: z.enum(['single', 'perFloor']).optional(),
   dataCableType: z.union([z.null(), z.string()]).optional(),
   coaxCableType: z.union([z.null(), z.string()]).optional(),
 });
-const shape69 = z.strictObject({
+const shape70 = z.strictObject({
   hinge: z.enum(['start', 'end']),
   side: z.enum(['left', 'right']),
 });
-const shape70 = z.strictObject({
+const shape71 = z.strictObject({
   share: z.number(),
   slide: z.union([z.null(), z.literal('start'), z.literal('end')]),
 });
-const shape71 = z.strictObject({
+const shape72 = z.strictObject({
   wallId: id,
   kind: z.enum([
     'window',
@@ -440,8 +441,8 @@ const shape71 = z.strictObject({
   widthMm: z.number().optional(),
   heightMm: z.number().optional(),
   sillMm: z.number().optional(),
-  swing: z.union([z.null(), shape69]).optional(),
-  panels: z.union([z.null(), z.array(shape70)]).optional(),
+  swing: z.union([z.null(), shape70]).optional(),
+  panels: z.union([z.null(), z.array(shape71)]).optional(),
   code: z.union([z.null(), z.string()]).optional(),
   blindCode: z.union([z.null(), z.string()]).optional(),
   origin: z.enum(['auto', 'manual']).optional(),
@@ -450,8 +451,8 @@ const shape71 = z.strictObject({
   review: z.union([z.null(), z.literal('pending'), z.literal('accepted')]).optional(),
   id: id.optional(),
 });
-const shape72 = z.strictObject({ widthMm: z.number(), heightMm: z.number() });
-const shape73 = z.strictObject({
+const shape73 = z.strictObject({ widthMm: z.number(), heightMm: z.number() });
+const shape74 = z.strictObject({
   id: id,
   wallId: id.optional(),
   kind: z
@@ -470,22 +471,22 @@ const shape73 = z.strictObject({
   widthMm: z.number().optional(),
   heightMm: z.number().optional(),
   sillMm: z.number().optional(),
-  swing: z.union([z.null(), shape69]).optional(),
-  panels: z.union([z.null(), z.array(shape70)]).optional(),
+  swing: z.union([z.null(), shape70]).optional(),
+  panels: z.union([z.null(), z.array(shape71)]).optional(),
   code: z.union([z.null(), z.string()]).optional(),
   floorRoomId: z.union([z.null(), id]).optional(),
-  doorSize: z.union([z.null(), shape72]).optional(),
+  doorSize: z.union([z.null(), shape73]).optional(),
   blindCode: z.union([z.null(), z.string()]).optional(),
 });
-const shape74 = z.strictObject({ panelId: id, ids: z.array(id).optional() });
-const shape75 = z.strictObject({
+const shape75 = z.strictObject({ panelId: id, ids: z.array(id).optional() });
+const shape76 = z.strictObject({
   deviceId: id,
   label: z.string(),
   fedFrom: z.union([z.null(), id]).optional(),
   id: id.optional(),
   origin: z.enum(['auto', 'manual']).optional(),
 });
-const shape76 = z.strictObject({
+const shape77 = z.strictObject({
   rows: z.union([z.null(), z.number()]).optional(),
   modulesPerRow: z.union([z.null(), z.number()]).optional(),
   mounting: z.union([z.null(), z.literal('flush'), z.literal('surface')]).optional(),
@@ -497,8 +498,8 @@ const shape76 = z.strictObject({
   maxRiseK: z.union([z.null(), z.number()]).optional(),
   panelId: id,
 });
-const shape77 = z.strictObject({ panelId: id, feedDeviceId: z.union([z.null(), id]) });
-const shape78 = z.strictObject({
+const shape78 = z.strictObject({ panelId: id, feedDeviceId: z.union([z.null(), id]) });
+const shape79 = z.strictObject({
   manufacturer: z.union([z.null(), z.string()]).optional(),
   type: z.union([z.null(), z.string()]).optional(),
   mounting: z.union([z.null(), z.literal('flush'), z.literal('surface')]).optional(),
@@ -508,7 +509,7 @@ const shape78 = z.strictObject({
   modulesExtra: z.union([z.null(), z.number()]).optional(),
   reserveNotes: z.array(z.string()).optional(),
 });
-const shape79 = z.strictObject({
+const shape80 = z.strictObject({
   label: z.string(),
   kind: z.enum([
     'rcd',
@@ -552,23 +553,23 @@ const shape79 = z.strictObject({
   confidence: z.union([z.null(), z.number()]).optional(),
   reason: z.union([z.null(), z.string()]).optional(),
 });
-const shape80 = z.strictObject({
-  panelId: id,
-  enclosure: shape78.optional(),
-  devices: z.array(shape79),
-});
 const shape81 = z.strictObject({
+  panelId: id,
+  enclosure: shape79.optional(),
+  devices: z.array(shape80),
+});
+const shape82 = z.strictObject({
   panelId: id,
   resetManual: z.union([z.literal(false), z.literal(true)]).optional(),
 });
-const shape82 = z.strictObject({
+const shape83 = z.strictObject({
   id: id,
   label: z.string().optional(),
   fedFrom: z.union([z.null(), id]).optional(),
   floorIds: z.union([z.null(), z.array(id)]).optional(),
 });
-const shape83 = z.strictObject({ row: z.number(), index: z.number() });
-const shape84 = z.strictObject({
+const shape84 = z.strictObject({ row: z.number(), index: z.number() });
+const shape85 = z.strictObject({
   label: z.string().optional(),
   characteristic: z.union([z.null(), z.string()]).optional(),
   ratedCurrentA: z.union([z.null(), z.number()]).optional(),
@@ -643,11 +644,11 @@ const shape84 = z.strictObject({
   id: id.optional(),
   origin: z.enum(['auto', 'manual']).optional(),
   place: z.union([z.literal(false), z.literal(true)]).optional(),
-  slot: shape83.optional(),
+  slot: shape84.optional(),
 });
-const shape85 = z.strictObject({ id: id, newId: id.optional() });
-const shape86 = z.strictObject({ id: id, row: z.number(), index: z.number() });
-const shape87 = z.strictObject({
+const shape86 = z.strictObject({ id: id, newId: id.optional() });
+const shape87 = z.strictObject({ id: id, row: z.number(), index: z.number() });
+const shape88 = z.strictObject({
   label: z.string().optional(),
   characteristic: z.union([z.null(), z.string()]).optional(),
   ratedCurrentA: z.union([z.null(), z.number()]).optional(),
@@ -719,7 +720,7 @@ const shape87 = z.strictObject({
     'knxGateway',
   ]),
 });
-const shape88 = z.strictObject({
+const shape89 = z.strictObject({
   label: z.string().optional(),
   characteristic: z.union([z.null(), z.string()]).optional(),
   ratedCurrentA: z.union([z.null(), z.number()]).optional(),
@@ -763,7 +764,7 @@ const shape88 = z.strictObject({
   note: z.union([z.null(), z.string()]).optional(),
   id: id,
 });
-const shape89 = z.strictObject({
+const shape90 = z.strictObject({
   start: z.number(),
   end: z.number(),
   thicknessMm: z.number(),
@@ -771,7 +772,7 @@ const shape89 = z.strictObject({
   confidence: z.union([z.null(), z.number()]),
   reason: z.union([z.null(), z.string()]),
 });
-const shape90 = z.strictObject({
+const shape91 = z.strictObject({
   kind: z.enum([
     'window',
     'door',
@@ -786,15 +787,15 @@ const shape90 = z.strictObject({
   widthMm: z.number().optional(),
   heightMm: z.number().optional(),
   sillMm: z.number().optional(),
-  swing: z.union([z.null(), shape69]).optional(),
-  panels: z.union([z.null(), z.array(shape70)]).optional(),
+  swing: z.union([z.null(), shape70]).optional(),
+  panels: z.union([z.null(), z.array(shape71)]).optional(),
   code: z.union([z.null(), z.string()]).optional(),
   blindCode: z.union([z.null(), z.string()]).optional(),
   confidence: z.union([z.null(), z.number()]).optional(),
   reason: z.union([z.null(), z.string()]).optional(),
   wall: z.number(),
 });
-const shape91 = z.strictObject({
+const shape92 = z.strictObject({
   number: z.string().optional(),
   name: z.string().optional(),
   type: z
@@ -819,21 +820,21 @@ const shape91 = z.strictObject({
   reason: z.union([z.null(), z.string()]).optional(),
   seed: shape14,
 });
-const shape92 = z.strictObject({
+const shape93 = z.strictObject({
   floorId: id,
   nodes: z.array(shape14),
-  walls: z.array(shape89),
-  openings: z.array(shape90),
-  rooms: z.array(shape91).optional(),
+  walls: z.array(shape90),
+  openings: z.array(shape91),
+  rooms: z.array(shape92).optional(),
 });
-const shape93 = z.strictObject({
+const shape94 = z.strictObject({
   collection: z.enum(['walls', 'wallNodes', 'openings', 'rooms']),
   id: id,
   locked: z.union([z.literal(false), z.literal(true)]).optional(),
   origin: z.enum(['auto', 'manual']).optional(),
 });
-const shape94 = z.strictObject({ deviceId: id, kind: z.enum(['data', 'coax']), port: z.number() });
-const shape95 = z.strictObject({
+const shape95 = z.strictObject({ deviceId: id, kind: z.enum(['data', 'coax']), port: z.number() });
+const shape96 = z.strictObject({
   deviceId: id,
   kind: z.enum(['data', 'coax']),
   port: z.number(),
@@ -844,8 +845,8 @@ const shape95 = z.strictObject({
   id: id.optional(),
   origin: z.enum(['auto', 'manual']).optional(),
 });
-const shape96 = z.strictObject({ key: z.string(), price: z.union([z.null(), z.number()]) });
-const shape97 = z.strictObject({
+const shape97 = z.strictObject({ key: z.string(), price: z.union([z.null(), z.number()]) });
+const shape98 = z.strictObject({
   date: z.string(),
   work: z.string(),
   crew: z.string(),
@@ -854,25 +855,25 @@ const shape97 = z.strictObject({
   invoiceIds: z.array(id),
   id: id.optional(),
 });
-const shape98 = z.strictObject({
+const shape99 = z.strictObject({
   key: z.string(),
   name: z.string(),
   cents: z.number(),
   roomId: z.union([id, z.literal('none')]).optional(),
 });
-const shape99 = z.strictObject({ assetId: z.string(), name: z.string() });
-const shape100 = z.strictObject({
+const shape100 = z.strictObject({ assetId: z.string(), name: z.string() });
+const shape101 = z.strictObject({
   number: z.string(),
-  allocations: z.array(shape98).optional(),
+  allocations: z.array(shape99).optional(),
   net: z.number().optional(),
-  attachment: shape99.optional(),
+  attachment: shape100.optional(),
   supplier: z.string(),
   date: z.string(),
   amount: z.number(),
   paid: z.number(),
   id: id.optional(),
 });
-const shape101 = z.strictObject({
+const shape102 = z.strictObject({
   wallOffsetMm: z.number().optional(),
   mode: z.enum(['shortest', 'minCrossings', 'balanced']).optional(),
   sharedCorridors: z.union([z.literal(false), z.literal(true)]).optional(),
@@ -880,68 +881,68 @@ const shape101 = z.strictObject({
   allowWalls: z.union([z.literal(false), z.literal(true)]).optional(),
   topology: z.enum(['keep', 'chain', 'star']).optional(),
 });
-const shape102 = z.strictObject({
+const shape103 = z.strictObject({
   boxMm: z.union([z.null(), z.number()]).optional(),
   panelMm: z.union([z.null(), z.number()]).optional(),
   pct: z.union([z.null(), z.number()]).optional(),
 });
-const shape103 = z.strictObject({ scheme: z.enum(['functionFloor', 'floorFunction', 'roles']) });
-const shape104 = z.strictObject({ mode: z.enum(['classic', 'knx', 'hybrid']) });
-const shape105 = z.strictObject({ main: z.number(), name: z.string() });
-const shape106 = z.strictObject({
-  blind: shape105,
-  light: shape105,
-  contact: shape105,
-  motion: shape105,
-  colour: shape105,
+const shape104 = z.strictObject({ scheme: z.enum(['functionFloor', 'floorFunction', 'roles']) });
+const shape105 = z.strictObject({ mode: z.enum(['classic', 'knx', 'hybrid']) });
+const shape106 = z.strictObject({ main: z.number(), name: z.string() });
+const shape107 = z.strictObject({
+  blind: shape106,
+  light: shape106,
+  contact: shape106,
+  motion: shape106,
+  colour: shape106,
 });
-const shape107 = z.strictObject({ middle: z.number(), dpt: z.string(), name: z.string() });
-const shape108 = z.strictObject({
-  'light.switch': shape107,
-  'light.dim': shape107,
-  'light.value': shape107,
-  'light.switchStatus': shape107,
-  'light.valueStatus': shape107,
-  'light.cct': shape107,
-  'light.cctStatus': shape107,
-  'blind.move': shape107,
-  'blind.step': shape107,
-  'blind.position': shape107,
-  'blind.slat': shape107,
-  'blind.positionStatus': shape107,
-  'blind.slatStatus': shape107,
-  'contact.state': shape107,
-  'motion.state': shape107,
-  'colour.rgb': shape107,
-  'colour.rgbStatus': shape107,
-  'colour.rgbw': shape107,
-  'colour.rgbwStatus': shape107,
+const shape108 = z.strictObject({ middle: z.number(), dpt: z.string(), name: z.string() });
+const shape109 = z.strictObject({
+  'light.switch': shape108,
+  'light.dim': shape108,
+  'light.value': shape108,
+  'light.switchStatus': shape108,
+  'light.valueStatus': shape108,
+  'light.cct': shape108,
+  'light.cctStatus': shape108,
+  'blind.move': shape108,
+  'blind.step': shape108,
+  'blind.position': shape108,
+  'blind.slat': shape108,
+  'blind.positionStatus': shape108,
+  'blind.slatStatus': shape108,
+  'contact.state': shape108,
+  'motion.state': shape108,
+  'colour.rgb': shape108,
+  'colour.rgbStatus': shape108,
+  'colour.rgbw': shape108,
+  'colour.rgbwStatus': shape108,
 });
-const shape109 = z.strictObject({ central: shape105, areas: shape106, roles: shape108 });
-const shape110 = z.strictObject({ scheme: shape109 });
-const shape111 = z.strictObject({ pct: z.union([z.null(), z.number()]) });
-const shape112 = z.strictObject({ key: z.string(), value: z.union([z.null(), z.number()]) });
-const shape113 = z.strictObject({
+const shape110 = z.strictObject({ central: shape106, areas: shape107, roles: shape109 });
+const shape111 = z.strictObject({ scheme: shape110 });
+const shape112 = z.strictObject({ pct: z.union([z.null(), z.number()]) });
+const shape113 = z.strictObject({ key: z.string(), value: z.union([z.null(), z.number()]) });
+const shape114 = z.strictObject({
   ruleId: z.string(),
   key: z.string(),
   value: z.union([z.null(), z.string(), z.number(), z.literal(false), z.literal(true)]),
 });
-const shape114 = z.strictObject({
+const shape115 = z.strictObject({
   heightsMm: z.record(safeKey, z.union([z.null(), z.number()])).optional(),
   boxType: z.union([z.null(), z.string()]).optional(),
   drywallBoxType: z.union([z.null(), z.string()]).optional(),
 });
-const shape115 = z.strictObject({
+const shape116 = z.strictObject({
   rulesProfile: z.string().optional(),
   network: z.enum(['TN-C-S', 'TN-S', 'TN-C', 'TT', 'IT']).optional(),
   voltageV: z.number().optional(),
   mainBreakerA: z.union([z.null(), z.number()]).optional(),
 });
-const shape116 = z.strictObject({
+const shape117 = z.strictObject({
   widthMm: z.number(),
   heightMm: z.number(),
   name: z.string(),
-  link: shape47.optional(),
+  link: shape48.optional(),
   shape: z.enum(['rect', 'circle', 'polygon']).optional(),
   vertices: z.array(shape14).optional(),
   targets: z.array(z.enum(['power', 'bus', 'socket', 'lighting', 'other'])).optional(),
@@ -952,7 +953,7 @@ const shape116 = z.strictObject({
   y: z.number(),
   id: id.optional(),
 });
-const shape117 = z.strictObject({
+const shape118 = z.strictObject({
   deviceId: id,
   label: z.string(),
   heightU: z.number(),
@@ -961,7 +962,7 @@ const shape117 = z.strictObject({
   id: id.optional(),
   origin: z.enum(['auto', 'manual']).optional(),
 });
-const shape118 = z.strictObject({
+const shape119 = z.strictObject({
   id: id,
   label: z.string().optional(),
   heightU: z.number().optional(),
@@ -970,7 +971,7 @@ const shape118 = z.strictObject({
   maxHeatW: z.union([z.null(), z.number()]).optional(),
   floorIds: z.union([z.null(), z.array(id)]).optional(),
 });
-const shape119 = z.strictObject({
+const shape120 = z.strictObject({
   label: z.string().optional(),
   positionU: z.number().optional(),
   heightU: z.number().optional(),
@@ -996,15 +997,15 @@ const shape119 = z.strictObject({
   origin: z.enum(['auto', 'manual']).optional(),
   reason: z.string().optional(),
 });
-const shape120 = z.strictObject({ count: z.number(), capacityTb: z.union([z.null(), z.number()]) });
-const shape121 = z.strictObject({
+const shape121 = z.strictObject({ count: z.number(), capacityTb: z.union([z.null(), z.number()]) });
+const shape122 = z.strictObject({
   port: z.number(),
   poe: z.union([z.literal(false), z.literal(true)]).optional(),
   sfp: z.union([z.literal(false), z.literal(true)]).optional(),
   speedMbps: z.union([z.null(), z.number()]).optional(),
   poeW: z.union([z.null(), z.number()]).optional(),
 });
-const shape122 = z.strictObject({
+const shape123 = z.strictObject({
   label: z.string().optional(),
   positionU: z.number().optional(),
   heightU: z.number().optional(),
@@ -1015,15 +1016,15 @@ const shape122 = z.strictObject({
   powerW: z.union([z.null(), z.number()]).optional(),
   id: id,
   locked: z.union([z.literal(false), z.literal(true)]).optional(),
-  drives: z.union([z.null(), shape120]).optional(),
-  switchPort: shape121.optional(),
+  drives: z.union([z.null(), shape121]).optional(),
+  switchPort: shape122.optional(),
 });
-const shape123 = z.strictObject({ ids: z.array(id).optional(), floorId: id.optional() });
-const shape124 = z.strictObject({ kind: z.literal('auto'), seed: shape14 });
-const shape125 = z.strictObject({ kind: z.literal('manual'), polygon: z.array(shape14) });
-const shape126 = z.strictObject({
+const shape124 = z.strictObject({ ids: z.array(id).optional(), floorId: id.optional() });
+const shape125 = z.strictObject({ kind: z.literal('auto'), seed: shape14 });
+const shape126 = z.strictObject({ kind: z.literal('manual'), polygon: z.array(shape14) });
+const shape127 = z.strictObject({
   floorId: id,
-  boundary: z.union([shape124, shape125]),
+  boundary: z.union([shape125, shape126]),
   number: z.string().optional(),
   name: z.string().optional(),
   type: z
@@ -1049,8 +1050,8 @@ const shape126 = z.strictObject({
   reason: z.union([z.null(), z.string()]).optional(),
   review: z.union([z.null(), z.literal('pending'), z.literal('accepted')]).optional(),
 });
-const shape127 = z.strictObject({ floorId: id });
-const shape128 = z.strictObject({
+const shape128 = z.strictObject({ floorId: id });
+const shape129 = z.strictObject({
   id: id,
   number: z.string().optional(),
   ceilingBuildUpMm: z.union([z.null(), z.number()]).optional(),
@@ -1074,32 +1075,32 @@ const shape128 = z.strictObject({
     .optional(),
   clearHeightMm: z.number().optional(),
   areaTableM2: z.union([z.null(), z.number()]).optional(),
-  boundary: z.union([shape124, shape125]).optional(),
+  boundary: z.union([shape125, shape126]).optional(),
 });
-const shape129 = z.strictObject({ nodeId: id });
-const shape130 = z.strictObject({
+const shape130 = z.strictObject({ nodeId: id });
+const shape131 = z.strictObject({
   floorId: id,
-  points: z.array(z.union([shape14, shape129])),
+  points: z.array(z.union([shape14, shape130])),
   laying: z.enum(['floorConduit', 'ceilingConduit', 'drywall', 'wallChase', 'trunking', 'tray']),
   zMm: z.number(),
   maxCables: z.union([z.null(), z.number()]).optional(),
   origin: z.enum(['auto', 'manual']).optional(),
   routeId: id.optional(),
 });
-const shape131 = z.strictObject({
+const shape132 = z.strictObject({
   nodeId: id,
   toFloorId: id,
   zMm: z.number(),
   toNodeId: id.optional(),
 });
-const shape132 = z.strictObject({
+const shape133 = z.strictObject({
   id: id,
   floorId: id,
   x: z.number(),
   y: z.number(),
   zMm: z.number(),
 });
-const shape133 = z.strictObject({
+const shape134 = z.strictObject({
   id: id,
   routeId: id,
   a: id,
@@ -1107,68 +1108,68 @@ const shape133 = z.strictObject({
   laying: z.enum(['floorConduit', 'ceilingConduit', 'drywall', 'wallChase', 'trunking', 'tray']),
   circuits: z.array(z.string()),
 });
-const shape134 = z.strictObject({
-  removeEdges: z.array(id),
-  nodes: z.array(shape132),
-  routes: z.array(shape6),
-  edges: z.array(shape133),
-});
 const shape135 = z.strictObject({
+  removeEdges: z.array(id),
+  nodes: z.array(shape133),
+  routes: z.array(shape6),
+  edges: z.array(shape134),
+});
+const shape136 = z.strictObject({
   id: id,
   x: z.number(),
   y: z.number(),
   zMm: z.number().optional(),
 });
-const shape136 = z.strictObject({ id: id, label: z.string() });
-const shape137 = z.strictObject({
+const shape137 = z.strictObject({ id: id, label: z.string() });
+const shape138 = z.strictObject({
   id: id,
   discipline: z.enum(['all', 'electrical', 'lowVoltage']).optional(),
   lvSeparation: z
     .union([z.null(), z.literal('partition'), z.literal('conduit'), z.literal('distance')])
     .optional(),
 });
-const shape138 = z.strictObject({ id: id, zMm: z.number() });
-const shape139 = z.strictObject({ id: id, locked: z.boolean() });
-const shape140 = z.strictObject({ edgeId: id, routeId: z.union([z.null(), id]) });
-const shape141 = z.strictObject({ edgeId: id, x: z.number(), y: z.number() });
-const shape142 = z.strictObject({
+const shape139 = z.strictObject({ id: id, zMm: z.number() });
+const shape140 = z.strictObject({ id: id, locked: z.boolean() });
+const shape141 = z.strictObject({ edgeId: id, routeId: z.union([z.null(), id]) });
+const shape142 = z.strictObject({ edgeId: id, x: z.number(), y: z.number() });
+const shape143 = z.strictObject({
   id: id,
   laying: z
     .enum(['floorConduit', 'ceilingConduit', 'drywall', 'wallChase', 'trunking', 'tray'])
     .optional(),
   maxCables: z.union([z.null(), z.number()]).optional(),
 });
-const shape143 = z.strictObject({ wallId: id, t: z.number() });
-const shape144 = z.strictObject({ material: z.string(), thicknessMm: z.number() });
-const shape145 = z.strictObject({ tolMm: z.number() });
-const shape146 = z.strictObject({
+const shape144 = z.strictObject({ wallId: id, t: z.number() });
+const shape145 = z.strictObject({ material: z.string(), thicknessMm: z.number() });
+const shape146 = z.strictObject({ tolMm: z.number() });
+const shape147 = z.strictObject({
   floorId: id,
-  points: z.array(z.union([shape14, shape129, shape143])),
+  points: z.array(z.union([shape14, shape130, shape144])),
   closed: z.union([z.literal(false), z.literal(true)]).optional(),
   thicknessMm: z.number(),
   heightMm: z.number().optional(),
   type: z.enum(['exterior', 'loadBearing', 'partition', 'drywall']).optional(),
-  layers: z.array(shape144).optional(),
+  layers: z.array(shape145).optional(),
   origin: z.enum(['auto', 'manual']).optional(),
   confidence: z.union([z.null(), z.number()]).optional(),
   reason: z.union([z.null(), z.string()]).optional(),
   review: z.union([z.null(), z.literal('pending'), z.literal('accepted')]).optional(),
-  autoJoin: shape145.optional(),
+  autoJoin: shape146.optional(),
 });
-const shape147 = z.strictObject({
+const shape148 = z.strictObject({
   id: id,
   side: z.enum(['left', 'right']),
   depth: z.union([z.null(), z.number()]),
 });
-const shape148 = z.strictObject({
+const shape149 = z.strictObject({
   id: id,
   offsetMm: z.number(),
   join: z.union([z.literal(false), z.literal(true)]).optional(),
   joinTolMm: z.number().optional(),
 });
-const shape149 = z.strictObject({ id: id, t: z.number() });
-const shape150 = z.strictObject({ length: z.number(), height: z.number() });
-const shape151 = z.strictObject({
+const shape150 = z.strictObject({ id: id, t: z.number() });
+const shape151 = z.strictObject({ length: z.number(), height: z.number() });
+const shape152 = z.strictObject({
   name: z.string(),
   length: z.number(),
   height: z.number(),
@@ -1177,7 +1178,7 @@ const shape151 = z.strictObject({
   baseJoint: z.number().optional(),
   joint: z.number(),
   ringRow: z.number().optional(),
-  lintelSizes: z.record(safeKey, shape150).optional(),
+  lintelSizes: z.record(safeKey, shape151).optional(),
   lintelHeight: z.number().optional(),
   bearing: z.number().optional(),
   minBond: z.number().optional(),
@@ -1191,15 +1192,15 @@ const shape151 = z.strictObject({
   top: z.number(),
   reverse: z.boolean(),
 });
-const shape152 = z.strictObject({
-  masonry: shape151.optional(),
+const shape153 = z.strictObject({
+  masonry: shape152.optional(),
   id: id,
   thicknessMm: z.number().optional(),
   heightMm: z.number().optional(),
   type: z.enum(['exterior', 'loadBearing', 'partition', 'drywall']).optional(),
-  layers: z.array(shape144).optional(),
+  layers: z.array(shape145).optional(),
 });
-const shape153 = z.strictObject({
+const shape154 = z.strictObject({
   id: id,
   x: z.number(),
   y: z.number(),
@@ -1234,104 +1235,104 @@ export const legacyInputs = {
   'connection.set': shape31,
   'connection.setLocked': shape32,
   'connection.syncAssemblyBridges': shape33,
-  'controlLink.add': shape36,
-  'controlLink.key': shape37,
+  'controlLink.add': shape37,
+  'controlLink.key': shape38,
   'controlLink.remove': shape6,
-  'controlLink.setOutput': shape38,
+  'controlLink.setOutput': shape39,
   'device.move': shape5,
-  'device.place': shape39,
-  'device.proposeBlinds': shape40,
+  'device.place': shape40,
+  'device.proposeBlinds': shape41,
   'device.remove': shape6,
-  'device.setFlags': shape41,
-  'device.setInstallMode': shape42,
-  'device.update': shape45,
-  'equipment.paste': shape50,
+  'device.setFlags': shape42,
+  'device.setInstallMode': shape43,
+  'device.update': shape46,
+  'equipment.paste': shape51,
   'equipment.remove': shape6,
-  'equipment.save': shape51,
-  'floor.add': shape52,
-  'floor.conduitLayers': shape54,
+  'equipment.save': shape52,
+  'floor.add': shape53,
+  'floor.conduitLayers': shape55,
   'floor.remove': shape6,
-  'floor.setFlags': shape41,
-  'floor.setPlacement': shape55,
-  'floor.setUnderlay': shape58,
-  'floor.update': shape59,
-  'floor.updateUnderlay': shape60,
+  'floor.setFlags': shape42,
+  'floor.setPlacement': shape56,
+  'floor.setUnderlay': shape59,
+  'floor.update': shape60,
+  'floor.updateUnderlay': shape61,
   'groupAddress.remove': shape6,
-  'groupAddress.set': shape61,
-  'importProfile.save': shape65,
-  'knx.sync.apply': shape67,
-  'lowVoltage.settings': shape68,
-  'opening.add': shape71,
+  'groupAddress.set': shape62,
+  'importProfile.save': shape66,
+  'knx.sync.apply': shape68,
+  'lowVoltage.settings': shape69,
+  'opening.add': shape72,
   'opening.remove': shape6,
-  'opening.update': shape73,
-  'panel.acceptReview': shape74,
-  'panel.create': shape75,
-  'panel.enclosure': shape76,
-  'panel.feed': shape77,
-  'panel.import': shape80,
-  'panel.layout': shape81,
+  'opening.update': shape74,
+  'panel.acceptReview': shape75,
+  'panel.create': shape76,
+  'panel.enclosure': shape77,
+  'panel.feed': shape78,
+  'panel.import': shape81,
+  'panel.layout': shape82,
   'panel.remove': shape6,
-  'panel.update': shape82,
-  'panelDevice.add': shape84,
-  'panelDevice.duplicate': shape85,
-  'panelDevice.move': shape86,
+  'panel.update': shape83,
+  'panelDevice.add': shape85,
+  'panelDevice.duplicate': shape86,
+  'panelDevice.move': shape87,
   'panelDevice.parkFuse': shape6,
   'panelDevice.remove': shape6,
-  'panelDevice.replace': shape87,
+  'panelDevice.replace': shape88,
   'panelDevice.unpin': shape6,
-  'panelDevice.update': shape88,
-  'plan.import': shape92,
-  'plan.setFlags': shape93,
-  'portLink.remove': shape94,
-  'portLink.set': shape95,
+  'panelDevice.update': shape89,
+  'plan.import': shape93,
+  'plan.setFlags': shape94,
+  'portLink.remove': shape95,
+  'portLink.set': shape96,
   'project.deleteDiaryEntry': shape6,
   'project.deleteInvoice': shape6,
-  'project.materialPrice': shape96,
-  'project.saveDiaryEntry': shape97,
-  'project.saveInvoice': shape100,
-  'project.setAutoRoute': shape101,
-  'project.setCableReserves': shape102,
-  'project.setGroupAddressScheme': shape103,
-  'project.setInstallMode': shape104,
-  'project.setKnxScheme': shape110,
-  'project.setLedMaxDrop': shape111,
-  'project.setRoutingWeight': shape112,
-  'project.setRuleOverride': shape113,
-  'project.updatePlacementDefaults': shape114,
-  'project.updateSettings': shape115,
+  'project.materialPrice': shape97,
+  'project.saveDiaryEntry': shape98,
+  'project.saveInvoice': shape101,
+  'project.setAutoRoute': shape102,
+  'project.setCableReserves': shape103,
+  'project.setGroupAddressScheme': shape104,
+  'project.setInstallMode': shape105,
+  'project.setKnxScheme': shape111,
+  'project.setLedMaxDrop': shape112,
+  'project.setRoutingWeight': shape113,
+  'project.setRuleOverride': shape114,
+  'project.updatePlacementDefaults': shape115,
+  'project.updateSettings': shape116,
   'protection.remove': shape6,
-  'protection.save': shape116,
-  'rack.create': shape117,
+  'protection.save': shape117,
+  'rack.create': shape118,
   'rack.remove': shape6,
-  'rack.update': shape118,
-  'rackDevice.add': shape119,
+  'rack.update': shape119,
+  'rackDevice.add': shape120,
   'rackDevice.remove': shape6,
-  'rackDevice.update': shape122,
-  'review.accept': shape123,
-  'room.add': shape126,
-  'room.detectAll': shape127,
+  'rackDevice.update': shape123,
+  'review.accept': shape124,
+  'room.add': shape127,
+  'room.detectAll': shape128,
   'room.remove': shape6,
-  'room.update': shape128,
-  'route.addPath': shape130,
-  'route.addRiser': shape131,
-  'route.applyNet': shape134,
-  'route.moveNode': shape135,
+  'room.update': shape129,
+  'route.addPath': shape131,
+  'route.addRiser': shape132,
+  'route.applyNet': shape135,
+  'route.moveNode': shape136,
   'route.remove': shape6,
   'route.removeEdge': shape6,
   'route.removeNode': shape6,
-  'route.rename': shape136,
-  'route.setDiscipline': shape137,
-  'route.setEdgeHeight': shape138,
-  'route.setEdgeLocked': shape139,
-  'route.setEdgeRoute': shape140,
-  'route.splitEdge': shape141,
-  'route.updateEdge': shape142,
-  'wall.addPolyline': shape146,
-  'wall.horizontalDepth': shape147,
-  'wall.join': shape129,
-  'wall.move': shape148,
+  'route.rename': shape137,
+  'route.setDiscipline': shape138,
+  'route.setEdgeHeight': shape139,
+  'route.setEdgeLocked': shape140,
+  'route.setEdgeRoute': shape141,
+  'route.splitEdge': shape142,
+  'route.updateEdge': shape143,
+  'wall.addPolyline': shape147,
+  'wall.horizontalDepth': shape148,
+  'wall.join': shape130,
+  'wall.move': shape149,
   'wall.remove': shape6,
-  'wall.split': shape149,
-  'wall.update': shape152,
-  'wallNode.move': shape153,
+  'wall.split': shape150,
+  'wall.update': shape153,
+  'wallNode.move': shape154,
 } satisfies Record<Exclude<LegacyCommand, 'project.rename' | 'test.wipeFloors'>, z.ZodType>;

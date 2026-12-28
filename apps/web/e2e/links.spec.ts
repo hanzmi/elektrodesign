@@ -163,6 +163,17 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     expect(line).toContain('klávesa 6 · dlouhý stisk · Ztlumit');
     expect(line).toContain('DPST-3-7');
     if (process.env['ZZ_SHOT2']) await page.screenshot({ path: process.env['ZZ_SHOT2'] });
+
+    // volná klávesa zavolá centrální povel
+    await page.getByTestId('knx-fn-add-central').click();
+    await page.getByTestId('view-plan').click();
+    await clickMm(page, 150, 1500);
+    if ((await popover(page).count()) === 0) await openConnect(page);
+    await popover(page).getByRole('button', { name: '5', exact: true }).click();
+    await page.getByTestId('key-function').selectOption({ index: 1 });
+    await expect(page.getByTestId('control-list')).toContainText(
+      'spínání → Celý dům – světla zapnout/vypnout',
+    );
   });
 });
 

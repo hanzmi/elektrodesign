@@ -80,7 +80,11 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
   const panelDevice = (pd: PanelDevice | undefined) =>
     pd && (pd.kind.startsWith('knx') ? 'knx' : 'electrical');
   const target = (p: Project, t: ControlTarget) =>
-    t.kind === 'device' ? device(p, t.deviceId) : panelDevice(p.panelDevices[t.panelDeviceId]);
+    t.kind === 'device'
+      ? device(p, t.deviceId)
+      : t.kind === 'function'
+        ? ('knx' as const)
+        : panelDevice(p.panelDevices[t.panelDeviceId]);
   const route = (p: Project, id: Id): Trades => {
     const discipline = p.routes[id]?.discipline;
     return discipline === 'lowVoltage'
@@ -153,6 +157,7 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
     alarmPartitions: lowVoltage,
     alarmZones: lowVoltage,
     alarmLinks: lowVoltage,
+    knxFunctions: knx,
     // nabídka obvykle míchá profese, proto je společná
     offers: () => [],
   };

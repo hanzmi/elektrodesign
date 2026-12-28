@@ -2,6 +2,7 @@ export * from './ids';
 export * from './entity';
 export * from './model';
 export * from './knx';
+export * from './knx-functions';
 export * from './command';
 export * from './commands';
 export * from './cost-commands';

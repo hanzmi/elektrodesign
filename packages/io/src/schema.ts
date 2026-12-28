@@ -19,12 +19,17 @@ import {
   KNX_BUS_KINDS,
   gaRoleOf,
   knxSchemeIssue,
+  CENTRAL_ROLES,
+  SCENE_ROLES,
+  knxFunctionIssue,
+  knxFunctionRole,
   IMPORT_STYLE_CLASSES,
   INSTALL_MODES,
   SOCKET_LOAD_TYPES,
   LINE_PHASES,
   PANEL_DEVICE_KINDS,
   PHASES,
+  type KnxFunction,
   type Project,
   REVIEW_STATES,
   ROUTE_LAYINGS,
@@ -399,6 +404,62 @@ export const connectionSchema = z.strictObject({
 const controlTarget = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('device'), deviceId: id }),
   z.strictObject({ kind: z.literal('channel'), panelDeviceId: id, channel }),
+  z.strictObject({ kind: z.literal('function'), functionId: id }),
+]);
+
+const knxScope = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('project') }),
+  z.strictObject({ kind: z.literal('floor'), floorId: id }),
+  z.strictObject({ kind: z.literal('room'), roomId: id }),
+]);
+const sunOffset = z.int().min(-720).max(720);
+export const knxFunctionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    ...entity,
+    kind: z.literal('central'),
+    name: z.string().min(1),
+    scope: knxScope,
+    role: z.enum(CENTRAL_ROLES),
+    except: z.array(id),
+  }),
+  z.strictObject({
+    ...entity,
+    kind: z.literal('scenes'),
+    name: z.string().min(1),
+    scope: knxScope,
+    scenes: z.array(
+      z.strictObject({
+        number: z.int().min(1).max(64),
+        name: z.string().min(1),
+        states: z.array(
+          z.strictObject({
+            deviceId: id,
+            role: z.enum(SCENE_ROLES),
+            value: z.union([z.number(), z.string()]),
+          }),
+        ),
+      }),
+    ),
+  }),
+  z.strictObject({
+    ...entity,
+    kind: z.literal('offDelay'),
+    deviceId: id,
+    seconds: z.int().min(1).max(86400),
+  }),
+  z.strictObject({
+    ...entity,
+    kind: z.literal('schedule'),
+    name: z.string().min(1),
+    days: z.array(z.int().min(1).max(7)).min(1),
+    at: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('time'), minutes: z.int().min(0).max(1439) }),
+      z.strictObject({ kind: z.literal('sunrise'), offsetMin: sunOffset }),
+      z.strictObject({ kind: z.literal('sunset'), offsetMin: sunOffset }),
+    ]),
+    functionId: id,
+    value: z.number(),
+  }),
 ]);
 
 export const controlLinkSchema = z.strictObject({
@@ -790,6 +851,7 @@ export const projectSchema = z
     alarmPartitions: z.record(z.string(), alarmPartitionSchema),
     alarmZones: z.record(z.string(), alarmZoneSchema),
     alarmLinks: z.record(z.string(), alarmLinkSchema),
+    knxFunctions: z.record(z.string(), knxFunctionSchema),
     diary: z
       .array(
         z.object({
@@ -953,6 +1015,7 @@ export const projectSchema = z
       'alarmPartitions',
       'alarmZones',
       'alarmLinks',
+      'knxFunctions',
       'offers',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
@@ -1245,13 +1308,23 @@ export const projectSchema = z
           'Připojení vede na neexistující vývod nebo kanál.',
         );
     }
+    const functionRole = (functionId: string) => {
+      const f = p.knxFunctions[functionId];
+      return f ? knxFunctionRole(f as KnxFunction) : null;
+    };
+    for (const f of Object.values(p.knxFunctions)) {
+      const issue = knxFunctionIssue(p as unknown as Project, f as KnxFunction);
+      ref(!issue, ['knxFunctions', f.id], issue ?? '');
+    }
     for (const l of Object.values(p.controlLinks)) {
       const path = ['controlLinks', l.id];
       ref(l.controllerId in p.devices, path, 'Vazba nemá ovladač.');
       ref(
         l.target.kind === 'device'
           ? l.target.deviceId in p.devices
-          : channelOk(l.target.panelDeviceId, l.target.channel),
+          : l.target.kind === 'function'
+            ? functionRole(l.target.functionId) !== null
+            : channelOk(l.target.panelDeviceId, l.target.channel),
         [...path, 'target'],
         'Vazba ovládá neexistující prvek nebo kanál.',
       );
@@ -1325,7 +1398,9 @@ export const projectSchema = z
       ref(
         g.target.kind === 'device'
           ? g.target.deviceId in p.devices
-          : channelOk(g.target.panelDeviceId, g.target.channel),
+          : g.target.kind === 'function'
+            ? functionRole(g.target.functionId) === gaRoleOf(g)
+            : channelOk(g.target.panelDeviceId, g.target.channel),
         [...path, 'target'],
         'Skupinová adresa patří neexistujícímu cíli.',
       );

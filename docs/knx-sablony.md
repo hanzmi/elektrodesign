@@ -42,6 +42,23 @@ Export pro ETS je v CSV a v XML (`http://knx.org/xml/ga-export/01`), obojí v UT
 - Podpis souboru se neověřuje a nic se z něj nespouští.
 - Čtení je ověřené na zkušebním souboru složeném podle struktury OpenKNX, ne na databázi konkrétního výrobce.
 
+## Centrální funkce, scény a časování
+
+Zadávají se v záložce **KNX → Centrální funkce, scény a časování** nebo přes MCP (`knx_functions`, příkazy `knxFunction.set` a `knxFunction.remove`).
+
+| Druh             | Obsah                                                                                        | Adresa                                |
+| ---------------- | -------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Centrální povel  | světla zapnout/vypnout nebo jas, žaluzie nahoru/dolů nebo poloha; dům, podlaží nebo místnost | centrální skupina, střední 0 nebo 1   |
+| Sada scén        | scény 1–64 s hodnotami přístrojů (spínání, jas, teplota bílé, barva, poloha, lamely)         | centrální skupina, střední 2 (17.001) |
+| Zpožděné vypnutí | schodišťový automat světla nebo doběh čidla pohybu v sekundách                               | nemá, je to parametr přístroje        |
+| Časový program   | dny, čas nebo posun od východu či západu slunce, centrální povel nebo scéna                  | nemá, vysílá na adresu funkce         |
+
+- Adresy doplní **Navrhnout adresy a vazby**. Bez změny zůstanou ty, které už existují.
+- Klávesa volá funkci v okně **Připojit k → Centrální funkce nebo scéna**.
+- Seznam ovládaných prvků se počítá ze zapojení. Vyjmuté prvky se odškrtnou.
+- Číslo scény je stejné jako v ETS (1–64). Na sběrnici se posílá o jedničku nižší.
+- Kontrola hlásí funkci bez prvků nebo bez adresy, scénu s hodnotou, kterou přístroj neumí, a volání scény, která v sadě není.
+
 ## Fyzické adresy
 
 Přístroj bez adresy dostane první volné číslo od 1 na linii svého rozvaděče, prvek v půdorysu na nejbližší linii. Doplní se i aktory, binární vstupy a brány v rozvaděči. Nová linie vznikne jen v projektu bez linie nebo u rozvaděče s vlastním zdrojem KNX.

@@ -1234,6 +1234,19 @@ button.linklike.ctl {
 .knx-plan-slot {
   margin-top: 0.3rem;
 }
+.knx-scene {
+  margin: 0.5rem 0 0.5rem 1rem;
+}
+[data-testid='knx-functions'] .knx-ga-tools {
+  flex-wrap: wrap;
+}
+[data-testid='knx-functions'] .knx-ga-tools > .field {
+  flex: 0 1 14rem;
+}
+.knx-days button[aria-pressed='true'] {
+  background: #0967b5;
+  color: white;
+}
 .knx-scheme {
   margin: 0.5rem 0;
 }

@@ -361,6 +361,12 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    name: 'Centrální funkce, scény a časování KNX',
+    files: ['editor/KnxFunctions.tsx'],
+    tools: ['knx_functions', 'preview_edit'],
+    commands: ['knxFunction.set', 'knxFunction.remove'],
+  },
+  {
     name: 'Porovnání s projektem ETS',
     files: ['editor/KnxEtsImport.tsx'],
     tools: ['list_knx'],

@@ -4,12 +4,13 @@ import type { CableSizingOverrides } from './cable-sizing';
 import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 import type { GaRole, KnxScheme } from './knx';
+import type { CentralRole, SceneRole } from './knx-functions';
 import type { LoadSettings } from './load-settings';
 import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 31;
+export const SCHEMA_VERSION = 32;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -478,9 +479,14 @@ export interface Connection extends EntityBase {
 export const CONTROL_FUNCTIONS = ['switch', 'dim', 'blind', 'scene'] as const;
 export type ControlFunction = (typeof CONTROL_FUNCTIONS)[number];
 
-/** Co ovladač ovládá: prvek (klasický spínač → svítidlo), nebo kanál aktoru (KNX). */
+/**
+ * Co ovladač ovládá: prvek (klasický spínač → svítidlo), kanál aktoru (KNX), nebo centrální
+ * funkci či sadu scén (`Project.knxFunctions`).
+ */
 export type ControlTarget =
-  { kind: 'device'; deviceId: Id } | { kind: 'channel'; panelDeviceId: Id; channel: number };
+  | { kind: 'device'; deviceId: Id }
+  | { kind: 'channel'; panelDeviceId: Id; channel: number }
+  | { kind: 'function'; functionId: Id };
 
 export const KEY_ACTIONS = [
   'toggle',
@@ -584,6 +590,45 @@ export interface GroupAddress extends EntityBase {
   /** Objekt nemusí mít každý přístroj: ověřit podle přístroje. */
   verify?: true;
 }
+
+/** Kde centrální povel nebo scéna platí. */
+export type KnxScope =
+  { kind: 'project' } | { kind: 'floor'; floorId: Id } | { kind: 'room'; roomId: Id };
+export interface KnxSceneState {
+  deviceId: Id;
+  role: SceneRole;
+  /** 0/1, %, K, nebo barva #rrggbb či #rrggbbww podle role. */
+  value: number | string;
+}
+export interface KnxScene {
+  /** Číslo scény 1–64, jak ho ukazuje ETS. */
+  number: number;
+  name: string;
+  states: KnxSceneState[];
+}
+/** Čas programu: hodina dne, nebo posun od východu či západu slunce v minutách. */
+export type KnxMoment =
+  | { kind: 'time'; minutes: number }
+  | { kind: 'sunrise'; offsetMin: number }
+  | { kind: 'sunset'; offsetMin: number };
+/** Funkce KNX nad víc přístroji. Adresu centrálního povelu a scén nese `GroupAddress`. */
+export type KnxFunction = EntityBase &
+  (
+    | { kind: 'central'; name: string; scope: KnxScope; role: CentralRole; except: Id[] }
+    | { kind: 'scenes'; name: string; scope: KnxScope; scenes: KnxScene[] }
+    /** Schodišťový automat nebo doběh čidla pohybu. */
+    | { kind: 'offDelay'; deviceId: Id; seconds: number }
+    | {
+        kind: 'schedule';
+        name: string;
+        /** 1 = pondělí, 7 = neděle. */
+        days: number[];
+        at: KnxMoment;
+        functionId: Id;
+        /** Hodnota centrálního povelu, u scén číslo scény. */
+        value: number;
+      }
+  );
 
 // ---------------------------------------------------------------- trasy a vedení (M4)
 
@@ -1167,6 +1212,8 @@ export interface Project {
   alarmPartitions: Record<Id, AlarmPartition>;
   alarmZones: Record<Id, AlarmZone>;
   alarmLinks: Record<Id, AlarmLink>;
+  /** Centrální povely, scény a časování KNX. */
+  knxFunctions: Record<Id, KnxFunction>;
   lowVoltage: LowVoltageSettings;
   cableReserves: CableReserves;
   /** Nastavení návrhu tras; chybí = výchozí (`DEFAULT_AUTO_ROUTE`). */
@@ -1270,6 +1317,7 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     alarmPartitions: {},
     alarmZones: {},
     alarmLinks: {},
+    knxFunctions: {},
     offers: {},
     lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
     circuitLabels: {},
