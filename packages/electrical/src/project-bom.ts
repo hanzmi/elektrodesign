@@ -32,7 +32,10 @@ export type BomSpec =
   | { group: 'device'; code: string; item: CatalogItem | null }
   | ({ group: 'frame' } & Omit<BomFrameRow, 'count'>)
   | { group: 'box'; boxType: string | null }
-  | ({ group: 'panel'; modelName: string | null } & Omit<BomPanelDeviceRow, 'labels' | 'count'>)
+  | ({ group: 'panel'; modelName: string | null; orderCode: string | null } & Omit<
+      BomPanelDeviceRow,
+      'labels' | 'count'
+    >)
   | {
       group: 'accessory';
       code: string;
@@ -224,7 +227,12 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     fill(
       line(
         'panel:' + JSON.stringify(device),
-        { group: 'panel', modelName: model?.name ?? null, ...device },
+        {
+          group: 'panel',
+          modelName: model?.name ?? null,
+          orderCode: model?.orderCode ?? null,
+          ...device,
+        },
         device.kind.startsWith('knx') ? 'knx' : 'electrical',
         'ks',
         model?.priceCzk ?? null,

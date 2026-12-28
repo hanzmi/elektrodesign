@@ -49,6 +49,23 @@ test.describe('pohled Rozvaděč (M5a)', () => {
     await page.keyboard.press('Control+z');
     await expect(page.getByTestId('panel-accessory')).toHaveCount(0);
 
+    // kontrola skříně: bez údajů nelze ověřit, malá skříň nevyhoví
+    await page.getByTestId('panel-sub-check').click();
+    const width = page.getByTestId('check-width');
+    await expect(width).toHaveAttribute('data-status', 'unknown');
+    await page.getByTestId('check-dimensions').fill('200 x 300 x 90');
+    await page.getByTestId('check-dimensions').press('Enter');
+    await expect(width).toHaveAttribute('data-status', 'over');
+    await expect(width).toContainText('potřeba nejméně 210 mm, skříň 200 mm');
+    await expect(page.getByTestId('check-reserve')).toContainText('Řada 1: obsazeno 6 TE');
+    await expect(page.getByTestId('check-order')).toContainText('FA02');
+    await expect(page.getByTestId('check-loss')).toContainText('známé ztráty');
+    if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
+    await page.getByTestId('check-dimensions').blur();
+    await page.keyboard.press('Control+z');
+    await expect(width).toHaveAttribute('data-status', 'unknown');
+    await page.getByTestId('panel-sub-front').click();
+
     // výběr a klik na volné místo = ruční přesun
     await fa02.click();
     await expect(page.getByTestId('panel-view-device')).toContainText('FA02');

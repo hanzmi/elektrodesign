@@ -871,3 +871,53 @@ describe('příslušenství rozvaděče', () => {
     expect(project().panels[panelId]).not.toHaveProperty('accessories');
   });
 });
+
+describe('kontrola skříně', () => {
+  const panel = Object.values(reference.panels)[0]!;
+  type Check = {
+    label: string;
+    dimensions: { axis: string; status: string; needMm: number; haveMm: number }[];
+    loss: { status: string; limitW: number | null; missing: string[] };
+    order: { complete: boolean; devices: string[] };
+  };
+  const check = async (args: object = {}) => (await call('panel_check', args)) as Check[];
+  const ops = [
+    command('panel.enclosure', {
+      panelId: panel.id,
+      rows: 3,
+      modulesPerRow: 24,
+      dimensionsMm: [300, 600, 100],
+      maxLossW: 40,
+      maxRiseK: 30,
+    }),
+  ];
+
+  it('bez údajů skříně nic netvrdí a čtení projekt nezmění', async () => {
+    const all = await check();
+    expect(all).toHaveLength(Object.keys(reference.panels).length);
+    const [one] = await check({ panelId: panel.id });
+    expect(one!.loss).toMatchObject({ status: 'unknown', limitW: null });
+    expect(one!.order.complete).toBe(false);
+    await expect(check({ panelId: 'x' })).rejects.toThrow('Neznámý rozvaděč');
+    expect(project()).toBe(reference);
+  });
+
+  it('údaje skříně platí po schválení, přežijí .edc, jdou vrátit a zastaralé neprojdou', async () => {
+    const next = await edit(ops);
+    expect(project()).toBe(reference);
+    session.approve(pending!);
+    const [one] = await check({ panelId: panel.id });
+    expect(one!.dimensions[0]).toMatchObject({ status: 'over', needMm: 420, haveMm: 300 });
+    expect(one!.loss.limitW).toBe(40);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await call('undo_proposal', { proposalId: next.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(reference);
+
+    await edit(ops);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().panels[panel.id]!.enclosure).toEqual(panel.enclosure);
+  });
+});

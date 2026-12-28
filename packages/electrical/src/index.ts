@@ -21,6 +21,7 @@ export * from './routing';
 export * from './panel/layout';
 export * from './panel/supply';
 export * from './panel/commands';
+export * from './panel/check';
 export * from './panel/import';
 export * from './panel/circuits';
 export * from './panel/drawing';

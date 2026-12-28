@@ -15,6 +15,7 @@ import {
 } from '@ed/rules';
 import { labelTarget } from './circuit-labels';
 import { type CircuitRow, circuitTable, roomFinder } from './panel/circuits';
+import { panelCheck } from './panel/check';
 import { previewPanelLayout } from './panel/commands';
 import { terminalLabel, traceToPanel } from './connections';
 import { isKnxDevice } from './proposal';
@@ -489,6 +490,26 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
           { kind: 'panel', id: panel.id },
         );
     }
+
+    // PANEL.SPACE: rozměry a ztráty skříně podle listů výrobců; jen prokázané překročení
+    const check = panelCheck(p, panel.id, { loads });
+    for (const v of check.dimensions)
+      if (v.status === 'over')
+        add(
+          'PANEL.SPACE',
+          'enclosure_' + v.axis,
+          { panel: panel.label, need: amps(v.needMm!), have: amps(v.haveMm!) },
+          { kind: 'panel', id: panel.id },
+          'error',
+        );
+    if (check.loss.status === 'over')
+      add(
+        'PANEL.SPACE',
+        'enclosureLoss',
+        { panel: panel.label, loss: amps(check.loss.loadW), max: amps(check.loss.limitW!) },
+        { kind: 'panel', id: panel.id },
+        'error',
+      );
 
     // PANEL.SPACE: obsazení skříně (data projektu, ne norma); jen se zadanou skříní
     if (panel.enclosure.rows !== null && panel.enclosure.modulesPerRow !== null) {

@@ -15,12 +15,12 @@ import { layoutPanel, updateEnclosure } from './commands';
 import type { DrawingItem, DrawingText } from './drawing';
 import {
   LABEL_STRIP_MM,
-  MODULE_WIDTH_MM,
   circuitTableCells,
   circuitTableSheets,
   panelFrontDrawing,
   panelLabelSheets,
 } from './documents';
+import { MODULE_WIDTH_MM } from './layout';
 
 const tr = (k: string, params?: Record<string, unknown>) =>
   params ? `${k}${JSON.stringify(params)}` : k;

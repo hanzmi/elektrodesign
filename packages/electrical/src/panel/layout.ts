@@ -33,6 +33,8 @@ export interface LayoutEnclosure {
   rows: number | null;
   modulesPerRow: number | null;
   reservePct: number | null;
+  /** Moduly pro svorky a držáky z příslušenství; na liště nemají určené místo. */
+  extraModules?: number;
 }
 
 export type LayoutIssue =
@@ -121,6 +123,9 @@ export function defaultModules(
       return 2;
   }
 }
+
+/** Šířka modulu (TE) na DIN liště, mm. */
+export const MODULE_WIDTH_MM = 17.5;
 
 const FUSE_PREFIX = 'fuse:';
 /** Id pojistky aktoru mezi přístroji na liště. */
@@ -329,24 +334,24 @@ function fill(
 const requiredReserve = (capacity: number, pct: number | null) =>
   pct ? Math.ceil((capacity * pct) / 100) : 0;
 
-const fits = (r: Omit<LayoutResult, 'chosenEnclosure'>, pct: number | null) =>
+const fits = (r: Omit<LayoutResult, 'chosenEnclosure'>, pct: number | null, extra: number) =>
   !r.issues.some((i) => i.kind === 'noSpace' || i.kind === 'pinnedOutside') &&
-  r.freeModules >= requiredReserve(r.rows * r.modulesPerRow, pct);
+  r.freeModules - extra >= requiredReserve(r.rows * r.modulesPerRow, pct);
 
 /** Nejmenší typická skříň, do které se přístroje vejdou s rezervou. */
-function smallestFitting(devices: LayoutDevice[], pct: number | null) {
+function smallestFitting(devices: LayoutDevice[], pct: number | null, extra: number) {
   for (const e of TYPICAL_ENCLOSURES) {
     const r = fill(devices, e.rows, e.modulesPerRow);
-    if (fits(r, pct)) return { enclosure: e, result: r };
+    if (fits(r, pct, extra)) return { enclosure: e, result: r };
   }
   return null;
 }
 
 export function planPanelLayout(devices: LayoutDevice[], enclosure: LayoutEnclosure): LayoutResult {
   const sorted = [...devices].sort(byLabel);
-  const pct = enclosure.reservePct;
+  const { reservePct: pct, extraModules: extra = 0 } = enclosure;
   if (enclosure.rows === null || enclosure.modulesPerRow === null) {
-    const best = smallestFitting(sorted, pct);
+    const best = smallestFitting(sorted, pct, extra);
     if (best) return { ...best.result, chosenEnclosure: best.enclosure };
     // nevejde se ani do největší: rozmísti do největší a nahlas chybějící místo
     const largest = TYPICAL_ENCLOSURES[TYPICAL_ENCLOSURES.length - 1]!;
@@ -355,11 +360,14 @@ export function planPanelLayout(devices: LayoutDevice[], enclosure: LayoutEnclos
   }
   const r = fill(sorted, enclosure.rows, enclosure.modulesPerRow);
   const issues = r.issues.map((i) =>
-    i.kind === 'noSpace' ? { ...i, suggested: smallestFitting(sorted, pct)?.enclosure ?? null } : i,
+    i.kind === 'noSpace'
+      ? { ...i, suggested: smallestFitting(sorted, pct, extra)?.enclosure ?? null }
+      : i,
   );
   const need = requiredReserve(r.rows * r.modulesPerRow, pct);
-  if (!issues.some((i) => i.kind === 'noSpace') && r.freeModules < need)
-    issues.push({ kind: 'reserveShort', freeModules: r.freeModules, requiredModules: need });
+  const free = r.freeModules - extra;
+  if (!issues.some((i) => i.kind === 'noSpace') && free < need)
+    issues.push({ kind: 'reserveShort', freeModules: free, requiredModules: need });
   return { ...r, issues, chosenEnclosure: null };
 }
 
