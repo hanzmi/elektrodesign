@@ -23,6 +23,7 @@ pnpm --filter @ed/web dev
 | `pnpm e2e`                                         | testy v prohlížeči (Playwright)                               |
 | `pnpm perf`, `pnpm perf:web`                       | měření výkonu                                                 |
 | `pnpm mcp:docs`                                    | přegeneruje `docs/mcp-nastroje.md`                            |
+| `pnpm ux:docs`, `pnpm perf:ux`                     | inventura ovládání a měření kroků, viz `docs/ux/UX-01a.md`    |
 
 ## Struktura
 
