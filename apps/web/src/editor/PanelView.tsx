@@ -69,6 +69,7 @@ import { Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react
 import { useTranslation } from 'react-i18next';
 import { type PanelSub, ids, useProjectStore } from '../store';
 import { DcBars } from './DcBars';
+import { PanelAccessories } from './PanelAccessories';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { LoadBalance } from './LoadBalance';
 import { CircuitTableView, PanelFrontExports, PanelSchema, useCircuitRows } from './PanelDiagram';
@@ -264,6 +265,7 @@ export function PanelView() {
             onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, type: v }))}
           />
         </fieldset>
+        <PanelAccessories panelId={panel.id} />
         <SelectField
           label={t('panelView.feed')}
           value={panel.feedDeviceId ?? ''}

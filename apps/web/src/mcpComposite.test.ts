@@ -835,3 +835,39 @@ describe('export dokumentace', () => {
       await expect(call('export_document', args), JSON.stringify(args)).rejects.toThrow(message);
   });
 });
+
+describe('příslušenství rozvaděče', () => {
+  const panelId = Object.keys(reference.panels)[0] as Id;
+  const ops = [command('panel.setAccessory', { panelId, code: 'OEZ-37379', qty: 2 })];
+
+  it('najde se v katalogu, po schválení je ve výkazu, přežije .edc a jde vrátit', async () => {
+    const found = (await call('list_products', { catalog: 'accessory', search: '37379' })) as {
+      items: { code: string; orderCode: string }[];
+    };
+    expect(found.items).toMatchObject([{ code: 'OEZ-37379', orderCode: 'OEZ:37379' }]);
+
+    const next = await edit(ops);
+    expect(project()).toBe(reference);
+    session.approve(pending!);
+    expect(project().panels[panelId]!.accessories).toEqual({ 'OEZ-37379': 2 });
+    expect(await call('bill_of_materials', { group: 'accessory' })).toMatchObject({
+      total: 1,
+      items: [{ group: 'accessory', qty: 2, parameters: { kind: 'comb', orderCode: 'OEZ:37379' } }],
+    });
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await call('undo_proposal', { proposalId: next.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(reference);
+  });
+
+  it('zastaralý návrh ani neznámý výrobek neprojdou', async () => {
+    await expect(
+      edit([command('panel.setAccessory', { panelId, code: 'NENI', qty: 1 })]),
+    ).rejects.toThrow('Neznámé příslušenství');
+    await edit(ops);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().panels[panelId]).not.toHaveProperty('accessories');
+  });
+});

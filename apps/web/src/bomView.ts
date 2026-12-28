@@ -56,6 +56,16 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
         '·',
         labels(sources),
       ]);
+    case 'accessory':
+      return join(
+        [
+          t(spec.kind ? `accessory.kind.${spec.kind}` : 'accessory.title'),
+          spec.name ?? spec.code,
+          spec.orderCode,
+          labels(sources),
+        ],
+        ' · ',
+      );
     case 'sleeve':
       return t('budget.sleeve');
     case 'cable':

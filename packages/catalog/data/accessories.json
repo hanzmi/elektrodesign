@@ -1,0 +1,608 @@
+[
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37373",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37373",
+    "name": "S1L-1000-10, 1P, 10 mm², 57 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 50,
+    "technical": {
+      "poles": 1,
+      "modules": 57,
+      "crossSectionMm2": 10,
+      "ratedCurrentA": 63,
+      "lengthMm": 1000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37375",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37375",
+    "name": "S1L-1000-16, 1P, 16 mm², 57 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 50,
+    "technical": {
+      "poles": 1,
+      "modules": 57,
+      "crossSectionMm2": 16,
+      "ratedCurrentA": 80,
+      "lengthMm": 1000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37378",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37378",
+    "name": "S2L-1000-16, 2P, 16 mm², 56 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 20,
+    "technical": {
+      "poles": 2,
+      "modules": 56,
+      "crossSectionMm2": 16,
+      "ratedCurrentA": 80,
+      "lengthMm": 1000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-38484",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:38484",
+    "name": "S3L-1000-10, 3P, 10 mm², 57 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 20,
+    "technical": {
+      "poles": 3,
+      "modules": 57,
+      "crossSectionMm2": 10,
+      "ratedCurrentA": 63,
+      "lengthMm": 1000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37379",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37379",
+    "name": "S3L-1000-16, 3P, 16 mm², 57 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 20,
+    "technical": {
+      "poles": 3,
+      "modules": 57,
+      "crossSectionMm2": 16,
+      "ratedCurrentA": 80,
+      "lengthMm": 1000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-38486",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:38486",
+    "name": "S4L-1000-16, 4P, 16 mm², 56 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 15,
+    "technical": {
+      "poles": 4,
+      "modules": 56,
+      "crossSectionMm2": 16,
+      "ratedCurrentA": 80,
+      "lengthMm": 1000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-38475",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:38475",
+    "name": "S1L-210-10, 1P, 10 mm², 12 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 50,
+    "technical": {
+      "poles": 1,
+      "modules": 12,
+      "crossSectionMm2": 10,
+      "ratedCurrentA": 63
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37374",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37374",
+    "name": "S1L-210-16, 1P, 16 mm², 12 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 50,
+    "technical": {
+      "poles": 1,
+      "modules": 12,
+      "crossSectionMm2": 16,
+      "ratedCurrentA": 80
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-38478",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:38478",
+    "name": "S3L-106-10, 3P, 10 mm², 6 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 25,
+    "technical": {
+      "poles": 3,
+      "modules": 6,
+      "crossSectionMm2": 10,
+      "ratedCurrentA": 63
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-38479",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:38479",
+    "name": "S3L-106-16, 3P, 16 mm², 6 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 25,
+    "technical": {
+      "poles": 3,
+      "modules": 6,
+      "crossSectionMm2": 16,
+      "ratedCurrentA": 80
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-38480",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:38480",
+    "name": "S3L-160-10, 3P, 10 mm², 9 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 25,
+    "technical": {
+      "poles": 3,
+      "modules": 9,
+      "crossSectionMm2": 10,
+      "ratedCurrentA": 63
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-38481",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:38481",
+    "name": "S3L-160-16, 3P, 16 mm², 9 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 25,
+    "technical": {
+      "poles": 3,
+      "modules": 9,
+      "crossSectionMm2": 16,
+      "ratedCurrentA": 80
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-38482",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:38482",
+    "name": "S3L-210-10, 3P, 10 mm², 12 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 25,
+    "technical": {
+      "poles": 3,
+      "modules": 12,
+      "crossSectionMm2": 10,
+      "ratedCurrentA": 63
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-38483",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:38483",
+    "name": "S3L-210-16, 3P, 16 mm², 12 modulů",
+    "kind": "comb",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 25,
+    "technical": {
+      "poles": 3,
+      "modules": 12,
+      "crossSectionMm2": 16,
+      "ratedCurrentA": 80
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37383",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37383",
+    "name": "EKC-1, koncová krytka pro 1pólové lišty 10 a 16 mm²",
+    "kind": "cover",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 10,
+    "technical": {}
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37384",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37384",
+    "name": "EKC-2+3, koncová krytka pro 2 a 3pólové lišty 16 mm²",
+    "kind": "cover",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 10,
+    "technical": {}
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37385",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37385",
+    "name": "EKC-3, koncová krytka pro 3pólové lišty 10 mm²",
+    "kind": "cover",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 10,
+    "technical": {}
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37387",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37387",
+    "name": "EKC-4, koncová krytka pro 4pólové lišty 16 mm²",
+    "kind": "cover",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 10,
+    "technical": {}
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-43147",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:43147",
+    "name": "EKD-5, kryt pěti nevyužitých vývodů lišty",
+    "kind": "cover",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 10,
+    "technical": {}
+  },
+  {
+    "catalog": "accessory",
+    "code": "OEZ-37388",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:37388",
+    "name": "ES-35-GS, napájecí blok lišty do 35 mm²",
+    "kind": "block",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/1339074882_S1L-S2L-S3L-S4L-AS-MI01-2022_CZ_SK.pdf",
+    "packQty": 10,
+    "technical": {
+      "crossSectionMm2": 35
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "SCHNEIDER-LGY412548",
+    "manufacturer": "Schneider Electric",
+    "orderCode": "LGY412548",
+    "name": "Linergy DS, rozbočovací blok 4P, 125 A, 4 × 12 otvorů",
+    "kind": "block",
+    "datasheetUrl": "https://docs.rs-online.com/0d90/A700000015877977.pdf",
+    "technical": {
+      "poles": 4,
+      "ratedCurrentA": 125,
+      "widthMm": 126,
+      "heightMm": 100,
+      "depthMm": 50.5
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "WAGO-2002-2201-098-000",
+    "manufacturer": "WAGO",
+    "orderCode": "2002-2201/098-000",
+    "name": "2002-2201/098-000, dvoupatrová svorka 2,5 mm² s přepážkou",
+    "kind": "terminal",
+    "datasheetUrl": "https://media.soselectronic.com/KatList/Wago/2002-2201_098-000.pdf",
+    "technical": {
+      "ratedCurrentA": 24,
+      "crossSectionMm2": 2.5,
+      "levels": 2,
+      "widthMm": 7.2,
+      "heightMm": 69.9
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "WAGO-2002-2296",
+    "manufacturer": "WAGO",
+    "orderCode": "2002-2296",
+    "name": "2002-2296, přepážka dvoupatrových svorek, oranžová",
+    "kind": "partition",
+    "datasheetUrl": "https://media.soselectronic.com/KatList/Wago/2002-2201_098-000.pdf",
+    "technical": {
+      "widthMm": 2
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "WAGO-249-116",
+    "manufacturer": "WAGO",
+    "orderCode": "249-116",
+    "name": "249-116, koncový držák bez šroubu",
+    "kind": "endClamp",
+    "datasheetUrl": "https://s3.amazonaws.com/shopforautomation.com/WAGO_DATASHEET/249-116.pdf",
+    "technical": {
+      "widthMm": 6,
+      "depthMm": 45
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "PHOENIX-3022218",
+    "manufacturer": "Phoenix Contact",
+    "orderCode": "3022218",
+    "name": "CLIPFIX 35, koncový držák",
+    "kind": "endClamp",
+    "datasheetUrl": "https://docs.rs-online.com/b0c0/A700000014783473.pdf",
+    "packQty": 50,
+    "technical": {
+      "widthMm": 9.5,
+      "heightMm": 55.6,
+      "depthMm": 35.5
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "HAGER-VZ413",
+    "manufacturer": "Hager",
+    "orderCode": "VZ413",
+    "name": "VZ413, záslepka 6 modulů, RAL 7035",
+    "kind": "blank",
+    "datasheetUrl": "https://hager.com/intl-en/catalogue/information/vz413-blanking-strip-universal-6m-ral-7035",
+    "packQty": 10,
+    "technical": {
+      "modules": 6,
+      "widthMm": 110,
+      "heightMm": 54
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "HAGER-JP003",
+    "manufacturer": "Hager",
+    "orderCode": "JP003",
+    "name": "JP003, záslepka 10 modulů",
+    "kind": "blank",
+    "datasheetUrl": "https://hager.com/intl-en/catalogue/information/jp003-cover-strip-univesal10m-ral-9010",
+    "packQty": 10,
+    "technical": {
+      "modules": 10
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "HAGER-BA740060",
+    "manufacturer": "Hager",
+    "orderCode": "BA740060",
+    "name": "BA7 40x60, propojovací kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://hager.com/cz/katalog/produkt/ba740060-propoj-kanal-ba7-40x60-s-vikem-seda",
+    "technical": {
+      "widthMm": 60,
+      "heightMm": 40,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "OBO-6178310",
+    "manufacturer": "OBO Bettermann",
+    "orderCode": "6178310",
+    "name": "LKV 50025, propojovací kanál, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.obo-bettermann.com/products/wiring-trunking-type-lkv-50025-2000-25-50-base-perforation-stone-grey-ral-7030-6178310.html",
+    "technical": {
+      "widthMm": 25,
+      "heightMm": 50,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-30X30-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 30X30 LD",
+    "name": "RK 30X30, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 30,
+      "heightMm": 30,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-30X40-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 30X40 LD",
+    "name": "RK 30X40, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 30,
+      "heightMm": 40,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-40X60-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 40X60 LD",
+    "name": "RK 40X60, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 40,
+      "heightMm": 60,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-60X60-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 60X60 LD",
+    "name": "RK 60X60, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 60,
+      "heightMm": 60,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-80X60-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 80X60 LD",
+    "name": "RK 80X60, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 80,
+      "heightMm": 60,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-100X60-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 100X60 LD",
+    "name": "RK 100X60, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 100,
+      "heightMm": 60,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-40X80-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 40X80 LD",
+    "name": "RK 40X80, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 40,
+      "heightMm": 80,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-60X80-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 60X80 LD",
+    "name": "RK 60X80, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 60,
+      "heightMm": 80,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-40X100-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 40X100 LD",
+    "name": "RK 40X100, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 40,
+      "heightMm": 100,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "KOPOS-RK-80X100-LD",
+    "manufacturer": "KOPOS",
+    "orderCode": "RK 80X100 LD",
+    "name": "RK 80X100, rozváděčový kanál s víkem, 2 m",
+    "kind": "duct",
+    "datasheetUrl": "https://www.kvelektro.cz/api/products/1237822/images/O/rk_cz.pdf",
+    "technical": {
+      "widthMm": 80,
+      "heightMm": 100,
+      "lengthMm": 2000
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "WAGO-216-244",
+    "manufacturer": "WAGO",
+    "orderCode": "216-244",
+    "name": "216-244, dutinka 1,5 mm², izolovaná, černá",
+    "kind": "ferrule",
+    "datasheetUrl": "https://media.e-sonic.com/productfiles/mf-wag/216-244.pdf",
+    "technical": {
+      "crossSectionMm2": 1.5,
+      "lengthMm": 16
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "PHOENIX-1200108",
+    "manufacturer": "Phoenix Contact",
+    "orderCode": "1200108",
+    "name": "AI 2,5-8 BU S1, dutinka 2,5 mm², izolovaná, modrá, v pásu",
+    "kind": "ferrule",
+    "datasheetUrl": "https://assets.rs-online.com/v1699639420/Datasheets/49848b057c43e137eebb0dc3b27d93e1.pdf",
+    "technical": {
+      "crossSectionMm2": 2.5,
+      "lengthMm": 14
+    }
+  },
+  {
+    "catalog": "accessory",
+    "code": "PHOENIX-3201929",
+    "manufacturer": "Phoenix Contact",
+    "orderCode": "3201929",
+    "name": "AI-XL 2,5-8 BU, dutinka 2,5 mm², izolovaná, modrá",
+    "kind": "ferrule",
+    "datasheetUrl": "https://docs.rs-online.com/df90/A700000013639883.pdf",
+    "packQty": 100,
+    "technical": {
+      "crossSectionMm2": 2.5,
+      "lengthMm": 17.5
+    }
+  }
+]

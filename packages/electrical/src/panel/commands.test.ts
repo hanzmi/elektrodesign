@@ -22,6 +22,7 @@ import {
   layoutPanel,
   movePanelDevice,
   previewPanelLayout,
+  setPanelAccessory,
   setPanelFeed,
   unpinPanelDevice,
   updateEnclosure,
@@ -325,5 +326,38 @@ describe('konkrétní výrobek přístroje', () => {
     expect(() => s.run(set('OEZ-41640'), s.auto)).toThrow(AutomationGuardError);
     s.run(updatePanelDevice({ id: s.id, locked: true } as never));
     expect(() => s.run(set('OEZ-41640'))).toThrow(/zamčený/);
+  });
+});
+
+describe('příslušenství rozvaděče', () => {
+  const comb = 'OEZ-37379';
+  it('počty jdou zadat, změnit i odebrat', () => {
+    const f = setup();
+    const panelId = f.panel('RP', 0);
+    f.run(setPanelAccessory({ panelId, code: comb, qty: 2 }));
+    f.run(setPanelAccessory({ panelId, code: 'WAGO-216-244', qty: 100 }));
+    f.run(setPanelAccessory({ panelId, code: comb, qty: 3 }));
+    expect(f.p.panels[panelId]!.accessories).toEqual({ [comb]: 3, 'WAGO-216-244': 100 });
+    f.run(setPanelAccessory({ panelId, code: comb, qty: null }));
+    f.run(setPanelAccessory({ panelId, code: 'WAGO-216-244', qty: null }));
+    expect(f.p.panels[panelId]).not.toHaveProperty('accessories');
+  });
+
+  it('odmítne neznámý výrobek, neplatný počet a zamčený rozvaděč', () => {
+    const f = setup();
+    const panelId = f.panel('RP', 0);
+    const set = (code: string, qty: number | null) => () =>
+      f.run(setPanelAccessory({ panelId, code, qty }));
+    expect(set('NENI', 1)).toThrow('Neznámé příslušenství');
+    expect(set('toString', 1)).toThrow('Neznámé příslušenství');
+    expect(set(comb, 0)).toThrow();
+    expect(set(comb, 1.5)).toThrow();
+    const locked = {
+      ...f.p,
+      panels: { ...f.p.panels, [panelId]: { ...f.p.panels[panelId]!, locked: true } },
+    };
+    expect(() =>
+      execute(locked, setPanelAccessory({ panelId, code: comb, qty: 1 }), f.user),
+    ).toThrow('zamčený');
   });
 });

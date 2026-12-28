@@ -222,6 +222,19 @@ export const dinTechnical = z.strictObject({
   /** Svorka: počet pater. */
   levels: z.int().positive().nullable().optional(),
 });
+/** Příslušenství rozvaděče: všechno, co není samostatný přístroj na liště. */
+export const PANEL_ACCESSORY_KINDS = [
+  'comb',
+  'block',
+  'terminal',
+  'endClamp',
+  'partition',
+  'blank',
+  'cover',
+  'duct',
+  'ferrule',
+] as const;
+export type PanelAccessoryKind = (typeof PANEL_ACCESSORY_KINDS)[number];
 export const extraProduct = z
   .discriminatedUnion('catalog', [
     seriesSchema.extend({ ...common, manufacturer: title, catalog: z.literal('series') }).strict(),
@@ -247,6 +260,24 @@ export const extraProduct = z
         inputMaxA: positiveValue,
       }),
       technical: dinTechnical.optional(),
+    }),
+    z.strictObject({
+      ...common,
+      catalog: z.literal('accessory'),
+      name: title,
+      kind: z.enum(PANEL_ACCESSORY_KINDS),
+      /** Nejmenší prodejní balení podle výrobce, ks. */
+      packQty: z.int().positive().nullable().optional(),
+      technical: dinTechnical
+        .omit({ efficiencyPct: true })
+        .extend({
+          lengthMm: positiveValue,
+          /** Hřeben a záslepka: šířka v modulech. */
+          modules: positiveValue,
+          poles: z.int().positive().nullable().optional(),
+          ratedCurrentA: positiveValue,
+        })
+        .optional(),
     }),
     z.strictObject({
       ...common,

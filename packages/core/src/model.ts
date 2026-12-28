@@ -311,6 +311,8 @@ export interface Panel extends EntityBase {
   enclosure: PanelEnclosure;
   /** Soudobost mezi obvody rozvaděče (0–1); chybí = nezadáno, sčítá se plně. */
   demandFactor?: number;
+  /** Příslušenství (hřebeny, bloky, záslepky, dutinky): kód výrobku → počet kusů. */
+  accessories?: Record<string, number>;
 }
 
 export type PanelDeviceKind = (typeof PANEL_DEVICE_KINDS)[number];
