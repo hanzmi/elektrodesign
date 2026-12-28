@@ -195,8 +195,14 @@ export function detectRooms(walls: readonly WallAxis[]): FloorRooms {
       );
     }
   }
-  rooms.sort((p, q) => q.areaM2 - p.areaM2);
-  return { rooms, outlines };
+  // největší první, stejně velké shora a zleva: nesmí rozhodovat náhodné pořadí stěn
+  const order = rooms.map((room) => {
+    const top = Math.min(...room.axisPolygon.map((c) => c.y));
+    const left = Math.min(...room.axisPolygon.map((c) => c.x));
+    return { room, size: Math.round(room.areaM2 * 100), top: Math.round(top), left };
+  });
+  order.sort((p, q) => q.size - p.size || p.top - q.top || p.left - q.left);
+  return { rooms: order.map((x) => x.room), outlines };
 }
 
 /** Odstraní hrany s volným koncem (opakovaně), protože neohraničují žádnou oblast. */
