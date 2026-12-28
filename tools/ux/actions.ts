@@ -976,10 +976,14 @@ export const actions: Action[] = [
   a(
     'device.products',
     'Procházet výrobky a ceny',
-    'Výkres → katalog → Všechny výrobky a ceny',
+    'Výkres → katalog → Všechny výrobky a ceny, přístroj v rozvaděči → Vybrat výrobek',
     'Společný katalog',
-    { 'editor/CatalogPanel.tsx': ['*'] },
-    'products',
+    {
+      'editor/CatalogPanel.tsx': ['*'],
+      'editor/ProductPicker.tsx': ['*'],
+      'editor/ProductPickerButton.tsx': ['*'],
+    },
+    'product-picker products',
     'Katalog výrobků',
   ),
   a(
@@ -1453,7 +1457,7 @@ export const actions: Action[] = [
     'Rozvaděče → Osazení',
     {
       'editor/PanelPalette.tsx': ['*'],
-      'editor/PanelProperties.tsx': ['panel-add-', 'Přidat přístroj DIN z katalogu', 'pd-add-dc'],
+      'editor/PanelProperties.tsx': ['panel-add-', 'pd-add-dc'],
     },
     'panel-view devices',
     PANEL,

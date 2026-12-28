@@ -299,6 +299,8 @@ export const scenarios: Scenario[] = [
       'editor/PanelDiagram.tsx',
       'editor/PanelProperties.tsx',
       'editor/ProductField.tsx',
+      'editor/ProductPicker.tsx',
+      'editor/ProductPickerButton.tsx',
       'editor/PanelAccessories.tsx',
       'editor/PanelCheck.tsx',
       'editor/Panel3D.tsx',

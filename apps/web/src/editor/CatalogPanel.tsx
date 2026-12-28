@@ -1,6 +1,5 @@
-import { productRows } from '../productRows';
 import { disciplineOf } from '@ed/lowvoltage';
-import { type CatalogItem, importCatalogCsv } from '@ed/catalog';
+import { type CatalogItem, importCatalogCsv, textMatcher } from '@ed/catalog';
 import { proposeBlinds, saveCatalogItems } from '@ed/geometry';
 import { Input } from '@fluentui/react-components';
 import {
@@ -15,10 +14,12 @@ import { type ChangeEvent, useMemo, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveCatalogLibrary } from '../autosave';
 import { BLIND_MOTOR_CODE, DEVICE_DRAG_TYPE, catalogDrag, useCatalog } from '../catalog';
+import { addRecent, toggleFavorite, toggleGroup, useCatalogPrefs } from '../catalogPrefs';
 import { CATALOG_GROUPS, type CatalogSystem, catalogGroupOf } from '../catalog-groups';
 import { autoCtx, useProjectStore } from '../store';
 import { CatalogSymbol } from './CatalogSymbol';
 import { Panel } from './Panel';
+import { ProductPickerButton } from './ProductPickerButton';
 
 /** Průhledný obrázek tažení (1×1 px), aby nezakrýval náhled značky v půdorysu. */
 const EMPTY_DRAG_IMAGE = (() => {
@@ -32,35 +33,6 @@ type CatalogFilter = 'all' | CatalogSystem | 'star' | 'recent';
 /** Kolik chyb importu CSV ukázat (zbytek jen počtem). */
 const MAX_ERRORS_SHOWN = 5;
 
-function normalize(text: string) {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/(\d)\s+v\b/g, '$1v');
-}
-function useCodes(key: string, initial: string[] = []) {
-  const [codes, setCodes] = useState<string[]>(() => {
-    try {
-      const data: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
-      if (Array.isArray(data)) return data.filter((v): v is string => typeof v === 'string');
-    } catch {
-      /* Úložiště nemusí být dostupné. */
-    }
-    return initial;
-  });
-  return [
-    codes,
-    (next: string[]) => {
-      setCodes(next);
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        /* Výběr zůstane v paměti. */
-      }
-    },
-  ] as const;
-}
 /**
  * Panel katalogu (M2): skupiny, filtr soustavy, hledání, výběr položky pro nástroj Prvek nebo přetažení do
  * půdorysu, import vlastních položek z CSV a návrh žaluzií z kódů oken.
@@ -70,12 +42,8 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
   const { catalog } = useCatalog();
   const { project, floorId, settings, placementTool, updateSettings, setTool, dispatch, library } =
     useProjectStore();
-  const [favorites, saveFavorites] = useCodes('ed.catalog.favorites');
-  const [recent, saveRecent] = useCodes('ed.catalog.recent');
-  const [openGroups, saveOpenGroups] = useCodes('ed.catalog.groups', ['sockets', 'data']);
+  const { favorites, recent, groups: openGroups } = useCatalogPrefs();
   const [filter, setFilter] = useState<CatalogFilter>('all');
-  const [showProducts, setShowProducts] = useState(false);
-  const [productQuery, setProductQuery] = useState('');
   const [query, setQuery] = useState('');
   const [noBlinds, setNoBlinds] = useState(false);
   const own = useMemo(
@@ -84,24 +52,20 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
   );
 
   const items = useMemo(() => {
-    const terms = normalize(query.trim()).split(/\s+/);
+    const match = textMatcher(query);
     const filtered = catalog.items.filter(
       (i) =>
         (settings.discipline === 'all' || disciplineOf(i.category) === settings.discipline) &&
         (filter !== 'star' || favorites.includes(i.code)) &&
         (filter !== 'recent' || recent.includes(i.code)) &&
-        terms.every((term) =>
-          normalize(
-            [
-              i.name,
-              i.manufacturer,
-              i.series,
-              i.code,
-              i.orderCode,
-              t('catalog.category.' + i.category),
-            ].join(' '),
-          ).includes(term),
-        ),
+        match([
+          i.name,
+          i.manufacturer,
+          i.series,
+          i.code,
+          i.orderCode,
+          t('catalog.category.' + i.category),
+        ]),
     );
     return filtered;
   }, [catalog, filter, query, favorites, recent, t, settings.discipline]);
@@ -123,7 +87,7 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
   const toggleFilter = (f: CatalogFilter) => setFilter(filter === f ? 'all' : f);
 
   const pick = (item: CatalogItem) => {
-    saveRecent([item.code, ...recent.filter((c) => c !== item.code)].slice(0, 12));
+    addRecent(item.code);
     // vkládaný prvek musí být vidět
     const group = catalogGroupOf(item);
     updateSettings({
@@ -160,46 +124,6 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
   return (
     <Panel title={t('catalog.title')} className="catalog-panel" testId="catalog-panel">
       <div className="catalog-tools">
-        <details onToggle={(e) => setShowProducts(e.currentTarget.open)}>
-          <summary>Všechny výrobky a ceny</summary>
-          {showProducts && (
-            <div style={{ maxHeight: 280, overflow: 'auto', overflowWrap: 'anywhere' }}>
-              <input
-                aria-label="Hledat výrobek"
-                placeholder="Výrobce, kód, název…"
-                value={productQuery}
-                onChange={(e) => setProductQuery(e.target.value)}
-              />
-              {productRows(project, catalog.items, productQuery).map((v) => (
-                <div
-                  key={v.catalog + v.code}
-                  style={{ padding: '6px 0', borderBottom: '1px solid #ddd' }}
-                >
-                  <strong>{v.name}</strong>
-                  <br />
-                  {[v.manufacturer, v.code, v.orderCode !== v.code ? v.orderCode : null]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  <br />
-                  {v.priceCzk === null
-                    ? 'Cena neznámá'
-                    : v.priceCzk.toLocaleString('cs-CZ') + ' Kč'}
-                  /{v.unit}{' '}
-                  {v.sourceUrl?.startsWith('https://') && (
-                    <a href={v.sourceUrl} target="_blank" rel="noreferrer">
-                      Zdroj ↗
-                    </a>
-                  )}{' '}
-                  {v.datasheetUrl?.startsWith('https://') && (
-                    <a href={v.datasheetUrl} target="_blank" rel="noreferrer">
-                      Dokumentace ↗
-                    </a>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </details>
         <div className="catalog-searchbar">
           <Input
             size="small"
@@ -234,6 +158,26 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
             <HistoryRegular />
           </button>
         </div>
+        <ProductPickerButton
+          place="plan"
+          testId="catalog-products"
+          title={t('picker.titlePlan')}
+          current={placementTool === 'device' ? settings.deviceCode : null}
+          action={(row) => {
+            const item = catalog.items.find((i) => i.code === row.code);
+            return (
+              (item && {
+                label: t('picker.insertPlan'),
+                reason: floorId ? undefined : t('picker.noFloor'),
+                effect: <p className="hint">{t('picker.insertPlanEffect')}</p>,
+                run: () => pick(item),
+              }) ??
+              null
+            );
+          }}
+        >
+          {t('catalog.allProducts')}
+        </ProductPickerButton>
         {systems.length > 1 && (
           <div className="catalog-systems" role="group" aria-label={t('catalog.systems')}>
             {(['all', ...systems] as const).map((f) => (
@@ -260,9 +204,7 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
               data-testid={`catalog-group-${g.id}`}
               aria-expanded={open}
               disabled={narrowed}
-              onClick={() =>
-                saveOpenGroups(open ? openGroups.filter((x) => x !== g.id) : [...openGroups, g.id])
-              }
+              onClick={() => toggleGroup(g.id)}
             >
               {open ? <ChevronDownRegular aria-hidden /> : <ChevronRightRegular aria-hidden />}
               <span>{t(`catalog.group.${g.id}`)}</span>
@@ -278,13 +220,7 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
                     active={placementTool === 'device' && settings.deviceCode === i.code}
                     favorite={favorites.includes(i.code)}
                     onPick={() => pick(i)}
-                    onFavorite={() =>
-                      saveFavorites(
-                        favorites.includes(i.code)
-                          ? favorites.filter((c) => c !== i.code)
-                          : [...favorites, i.code],
-                      )
-                    }
+                    onFavorite={() => toggleFavorite(i.code)}
                   />
                 ))}
               </ul>

@@ -448,6 +448,37 @@ export const matchesDinProduct = (
     ([k, v]) => v == null || pd[k as keyof typeof model.parameters] === v,
   );
 
+export type ModelField = keyof DinProduct['parameters'];
+/** Co přiřazení výrobku na přístroji změní a které zadané hodnoty zůstanou. */
+export function modelEffect(pd: PanelDevice, model: DinProduct) {
+  const changed: { key: ModelField; from: string | number | null; to: string | number }[] = [];
+  const kept: { key: ModelField; value: string | number }[] = [];
+  const keys = new Set([...MODEL_FIELDS, ...(Object.keys(model.parameters) as ModelField[])]);
+  for (const key of keys) {
+    const from = pd[key] ?? null;
+    const to = model.parameters[key] ?? null;
+    if (to !== null && to !== from) changed.push({ key, from, to });
+    else if (to === null && from !== null) kept.push({ key, value: from });
+  }
+  return { changed, kept };
+}
+const MODEL_FIELDS: ModelField[] = [
+  'modules',
+  'poles',
+  'ratedCurrentA',
+  'breakingKa',
+  'characteristic',
+  'residualMa',
+  'rcdType',
+  'channels',
+  'channelType',
+  'busCurrentMa',
+  'dcPowerW',
+  'dcVoltageV',
+  'channelMaxA',
+  'inputMaxA',
+];
+
 /**
  * Přiřadí osazenému přístroji konkrétní výrobek a převezme jeho parametry; připojené prvky, poloha
  * a chránič zůstanou. null = zrušit výrobek, parametry zůstanou.
