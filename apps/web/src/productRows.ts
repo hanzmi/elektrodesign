@@ -1,4 +1,4 @@
-import { DIN_PRODUCTS, extraProducts, type CatalogItem } from '@ed/catalog';
+import { DIN_PRODUCTS, PANEL_ACCESSORIES, extraProducts, type CatalogItem } from '@ed/catalog';
 import type { Project } from '@ed/core';
 import { switchModels } from '@ed/lowvoltage';
 import { products } from './editor/masonryProducts';
@@ -25,6 +25,7 @@ export const builtins = [
     orderCode: m.code,
   })),
   ...DIN_PRODUCTS,
+  ...PANEL_ACCESSORIES,
 ];
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 export function productRows(p: Project, items: CatalogItem[], search = '', catalog?: string) {

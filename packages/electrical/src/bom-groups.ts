@@ -4,6 +4,7 @@ export const BOM_GROUPS = [
   'frame',
   'box',
   'panel',
+  'accessory',
   'sleeve',
   'cable',
   'rack',

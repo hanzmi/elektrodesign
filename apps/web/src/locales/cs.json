@@ -127,6 +127,7 @@
       "frame": "Rámečky",
       "box": "Krabice",
       "panel": "Přístroje rozvaděče",
+      "accessory": "Příslušenství rozvaděče",
       "cable": "Kabely a chráničky",
       "rack": "Rack",
       "network": "Patch kabely",
@@ -1921,6 +1922,25 @@
     "loss": "ztráty {{w}} W",
     "lossUnknown": "ztráty list neuvádí",
     "datasheet": "Technický list"
+  },
+  "accessory": {
+    "title": "Příslušenství",
+    "add": "Přidat příslušenství",
+    "choose": "— vyberte výrobek —",
+    "info": "Obj. č. {{code}}",
+    "pack": "balení {{n}} ks",
+    "remove": "Odebrat {{name}}",
+    "kind": {
+      "comb": "Hřeben",
+      "block": "Rozbočovací a napájecí blok",
+      "terminal": "Vícepatrová svorka",
+      "endClamp": "Koncový držák",
+      "partition": "Přepážka",
+      "blank": "Záslepka",
+      "cover": "Kryt hřebene",
+      "duct": "Propojovací kanál",
+      "ferrule": "Dutinka"
+    }
   },
   "panelDevice": {
     "kind": {

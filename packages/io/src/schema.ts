@@ -293,6 +293,7 @@ export const panelSchema = z.strictObject({
   feedDeviceId: id.nullable(),
   floorIds: z.array(id).nullable(),
   demandFactor: demandFactorSchema.optional(),
+  accessories: z.record(z.string().min(1), z.int().positive()).optional(),
   enclosure: z.strictObject({
     rows: count,
     modulesPerRow: count,

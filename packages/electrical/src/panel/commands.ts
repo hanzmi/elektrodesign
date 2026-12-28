@@ -8,8 +8,11 @@ import {
   type PanelEnclosure,
   type Project,
   defineCommand,
+  isId,
 } from '@ed/core';
+import { panelAccessories } from '@ed/catalog';
 import type { Draft } from 'immer';
+import { z } from 'zod';
 import { dcFuse, fuseDevice, railDevices } from '../dc-fuse';
 import {
   type LayoutDevice,
@@ -87,6 +90,34 @@ export const updateEnclosure = defineCommand<EnclosureFields & { panelId: Id }>(
       if (v !== undefined)
         (e as unknown as Record<string, unknown>)[k] = typeof v === 'string' ? v.trim() || null : v;
   },
+);
+
+/**
+ * Počet kusů příslušenství v rozvaděči (hřeben, blok, záslepka, dutinka…); null = odebrat.
+ * Neznámý kód jde jen odebrat nebo přepočítat, aby šel opravit projekt se smazaným výrobkem.
+ */
+export const setPanelAccessory = defineCommand<{ panelId: Id; code: string; qty: number | null }>(
+  'panel.setAccessory',
+  (d, { panelId, code, qty }) => {
+    const p = panelOf(d, panelId);
+    if (p.locked) throw new CommandError(`Rozvaděč ${p.label} je zamčený.`);
+    const next: Record<string, number> = { ...p.accessories };
+    if (qty === null) delete next[code];
+    else {
+      if (!Object.hasOwn(next, code) && !panelAccessories(d).has(code))
+        throw new CommandError('Neznámé příslušenství ' + code);
+      if (!Number.isInteger(qty) || qty < 1)
+        throw new CommandError('Počet kusů musí být kladné celé číslo.');
+      next[code] = qty;
+    }
+    if (Object.keys(next).length) p.accessories = next;
+    else delete p.accessories;
+  },
+  z.strictObject({
+    panelId: z.string().refine((v): v is Id => isId(v), 'Neplatné ID'),
+    code: z.string().min(1),
+    qty: z.int().positive().max(100_000).nullable(),
+  }),
 );
 
 /**

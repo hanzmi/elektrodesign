@@ -1,9 +1,11 @@
 import {
   dinProduct,
   extraProducts,
+  panelAccessories,
   type Catalog,
   type CatalogCategory,
   type CatalogItem,
+  type PanelAccessoryKind,
 } from '@ed/catalog';
 import { isCompany, type Id, type Project, type RackDeviceKind } from '@ed/core';
 import {
@@ -31,6 +33,15 @@ export type BomSpec =
   | ({ group: 'frame' } & Omit<BomFrameRow, 'count'>)
   | { group: 'box'; boxType: string | null }
   | ({ group: 'panel'; modelName: string | null } & Omit<BomPanelDeviceRow, 'labels' | 'count'>)
+  | {
+      group: 'accessory';
+      code: string;
+      /** null = výrobek v katalogu není. */
+      kind: PanelAccessoryKind | null;
+      name: string | null;
+      orderCode: string | null;
+      packQty: number | null;
+    }
   | { group: 'sleeve' }
   | { group: 'cable'; cableType: string | null }
   | {
@@ -220,6 +231,28 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
       ),
     );
   }
+  const accessories = panelAccessories(p);
+  for (const panel of Object.values(p.panels))
+    for (const [code, qty] of Object.entries(panel.accessories ?? {})) {
+      const v = accessories.get(code);
+      add(
+        line(
+          'accessory:' + code,
+          {
+            group: 'accessory',
+            code,
+            kind: v?.kind ?? null,
+            name: v?.name ?? null,
+            orderCode: v?.orderCode ?? null,
+            packQty: v?.packQty ?? null,
+          },
+          'electrical',
+          'ks',
+          v?.priceCzk ?? null,
+        ),
+        atDevice({ id: panel.id, deviceId: panel.deviceId, qty, label: panel.label }),
+      );
+    }
   if (bom.sleeveMm > 0) fill(line('cable:sleeve', { group: 'sleeve' }, 'electrical', 'm'));
   for (const { cableType } of bom.cables) {
     const kinds = new Set(

@@ -205,6 +205,7 @@ function productTrade(raw: Project['catalogItems'][number]): BomTrade {
     case 'din':
       return extra.kind.startsWith('knx') ? 'knx' : 'electrical';
     case 'series':
+    case 'accessory':
       return 'electrical';
     default:
       return deviceTrade(catalogItemSchema.safeParse(raw).data ?? null);

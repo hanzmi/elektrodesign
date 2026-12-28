@@ -51,7 +51,7 @@ export function checkNewProducts(p: Project, itemOf: ItemOf, items: readonly New
   }
   for (const v of items) {
     claim(seen, itemOf, v.code);
-    if ('catalog' in v && v.catalog !== 'rack' && v.catalog !== 'din') {
+    if ('catalog' in v && !['rack', 'din', 'accessory'].includes(v.catalog)) {
       const key =
         v.catalog + ':' + (v.catalog === 'series' ? v.manufacturer + ' / ' + v.name : v.name);
       if (names.has(key)) throw Error('Duplicitní název ' + key);

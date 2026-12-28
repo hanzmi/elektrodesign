@@ -36,6 +36,19 @@ test.describe('pohled Rozvaděč (M5a)', () => {
     const fa02 = page.locator('[data-testid="panel-front-device"][data-label="FA02"]');
     await expect(fa02).toHaveAttribute('data-index', '5');
 
+    // příslušenství: přidat, změnit počet, vrátit
+    await page.getByTestId('accessory-add').selectOption('OEZ-37379');
+    const qty = page.getByTestId('accessory-qty-OEZ-37379');
+    await qty.fill('4');
+    await qty.press('Enter');
+    await expect(qty).toHaveValue('4');
+    await qty.blur();
+    await expect(page.getByTestId('panel-accessory')).toContainText('OEZ:37379 · balení 20 ks');
+    await page.keyboard.press('Control+z');
+    await expect(qty).toHaveValue('1');
+    await page.keyboard.press('Control+z');
+    await expect(page.getByTestId('panel-accessory')).toHaveCount(0);
+
     // výběr a klik na volné místo = ruční přesun
     await fa02.click();
     await expect(page.getByTestId('panel-view-device')).toContainText('FA02');

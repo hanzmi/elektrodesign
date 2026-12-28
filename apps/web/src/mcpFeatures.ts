@@ -131,7 +131,9 @@ export const features = {
     schema: z.strictObject({
       ...paging,
       search: z.string().default(''),
-      catalog: z.enum(['electrical', 'led', 'din', 'series', 'cable', 'rack', 'block']).optional(),
+      catalog: z
+        .enum(['electrical', 'led', 'din', 'accessory', 'series', 'cable', 'rack', 'block'])
+        .optional(),
     }),
   },
   preview_add_din: {

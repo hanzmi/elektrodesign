@@ -26,7 +26,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Kabelové trasy                   | `list_routes`                                                                                                   | `preview_route_network`, `preview_routing`, příkazy (16)                                                                                         | –                                                                                                                                                                                                                                      |
 | Bilance příkonů a fází           | `load_balance`                                                                                                  | `preview_phase_balance`, příkazy (2)                                                                                                             | –                                                                                                                                                                                                                                      |
 | Ochrany a podmínky odpojení      | `protection_report`                                                                                             | příkazy (1)                                                                                                                                      | –                                                                                                                                                                                                                                      |
-| Rozvaděč                         | `list_circuits`, `export_document`                                                                              | `preview_add_din`, `preview_wiring`, příkazy (17)                                                                                                | tabulka obvodů XLSX: `list_circuits`; dokumentace rozvaděče SVG: `export_document`; dokumentace rozvaděče PDF: `export_document`; schéma SVG: `export_document`; schéma PDF: `export_document`; model rozvaděče GLB: `export_document` |
+| Rozvaděč                         | `list_circuits`, `export_document`                                                                              | `preview_add_din`, `preview_wiring`, příkazy (18)                                                                                                | tabulka obvodů XLSX: `list_circuits`; dokumentace rozvaděče SVG: `export_document`; dokumentace rozvaděče PDF: `export_document`; schéma SVG: `export_document`; schéma PDF: `export_document`; model rozvaděče GLB: `export_document` |
 | Import rozvaděče a popisů obvodů | `list_circuits`, `read_project_section`                                                                         | příkazy (3)                                                                                                                                      | –                                                                                                                                                                                                                                      |
 | KNX, adresy a šablony místností  | `list_knx`, `list_room_templates`, `ets_csv`, `export_ets`                                                      | `preview_room_templates`, příkazy (10)                                                                                                           | adresy pro ETS CSV a XML: `ets_csv`                                                                                                                                                                                                    |
 | Porovnání s projektem ETS        | `list_knx`                                                                                                      | příkazy (1)                                                                                                                                      | –                                                                                                                                                                                                                                      |
@@ -340,7 +340,7 @@ Společný katalog s cenami v Kč za ks nebo m, zdroji a technickými parametry.
 - `offset`: integer
 - `limit`: integer
 - `search`: string
-- `catalog`: electrical / led / din / series / cable / rack / block
+- `catalog`: electrical / led / din / accessory / series / cable / rack / block
 
 ### preview_add_din
 
@@ -494,7 +494,7 @@ Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osv
 - `limit`: integer
 - `roomId`: string
 - `entityId`: string
-- `group`: device / frame / box / panel / sleeve / cable / rack / patchCord / masonry / lintel / ring / insulation / layer / work
+- `group`: device / frame / box / panel / accessory / sleeve / cable / rack / patchCord / masonry / lintel / ring / insulation / layer / work
 - `sources`: boolean
 
 ### cost_report
@@ -804,7 +804,7 @@ Schémata vrací `list_editor_commands`.
 - Kabelové trasy: `project.setAutoRoute`, `project.setRoutingWeight`, `route.addPath`, `route.addRiser`, `route.applyNet`, `route.moveNode`, `route.remove`, `route.removeEdge`, `route.removeNode`, `route.rename`, `route.setDiscipline`, `route.setEdgeHeight`, `route.setEdgeLocked`, `route.setEdgeRoute`, `route.splitEdge`, `route.updateEdge`
 - Bilance příkonů a fází: `panel.setDemandFactor`, `project.setLoads`
 - Ochrany a podmínky odpojení: `project.setProtection`
-- Rozvaděč: `panel.acceptReview`, `panel.create`, `panel.enclosure`, `panel.feed`, `panel.layout`, `panel.remove`, `panel.update`, `panelDevice.add`, `panelDevice.duplicate`, `panelDevice.move`, `panelDevice.parkFuse`, `panelDevice.remove`, `panelDevice.replace`, `panelDevice.setModel`, `panelDevice.setProtection`, `panelDevice.unpin`, `panelDevice.update`
+- Rozvaděč: `panel.acceptReview`, `panel.create`, `panel.enclosure`, `panel.feed`, `panel.layout`, `panel.remove`, `panel.setAccessory`, `panel.update`, `panelDevice.add`, `panelDevice.duplicate`, `panelDevice.move`, `panelDevice.parkFuse`, `panelDevice.remove`, `panelDevice.replace`, `panelDevice.setModel`, `panelDevice.setProtection`, `panelDevice.unpin`, `panelDevice.update`
 - Import rozvaděče a popisů obvodů: `circuitLabels.accept`, `circuitLabels.import`, `panel.import`
 - KNX, adresy a šablony místností: `busLine.add`, `busLine.remove`, `busLine.setOrder`, `busLine.update`, `busMember.remove`, `busMember.set`, `groupAddress.remove`, `groupAddress.set`, `project.setGroupAddressScheme`, `project.setKnxScheme`
 - Porovnání s projektem ETS: `knx.sync.apply`
