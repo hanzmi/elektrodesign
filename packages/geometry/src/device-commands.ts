@@ -127,6 +127,7 @@ export const updateDevice = defineCommand<{
   light?: Device['light'];
   led?: Device['led'];
   supplyW?: number | null;
+  socketLoad?: Device['socketLoad'];
   mounting?: DeviceMounting;
   heightMm?: number | null;
   label?: string;

@@ -1,4 +1,5 @@
 import { cableSizing, sizingFindings } from './cable-sizing';
+import { loadReport } from './load-balance';
 import type { CableRow } from './routing/table';
 import { FUSE_TERMINAL, dcFuse, dcFuseIssues, ledActuatorAmps } from './dc-fuse';
 import { resolveDevice, zoneConflicts } from '@ed/geometry';
@@ -82,6 +83,8 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
         params: { ...params, route: p.routes[edge.routeId]!.label },
       });
   }
+
+  const loads = loadReport(p, opts);
 
   /** Parametry pravidla, nebo null (vypnuté / chybí hodnota → nález). */
   const params = (ruleId: string): Record<string, number> | null => {
@@ -452,17 +455,10 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
     )
       add('PANEL.SPD', 'noSpd', { panel: panel.label }, { kind: 'panel', id: panel.id });
 
-    // PANEL.PHASE_BALANCE: rozdíl příkonů fází vůči nejzatíženější
+    // PANEL.PHASE_BALANCE: rozdíl soudobých příkonů fází vůči nejzatíženější, i s podružnými rozvaděči
     if (balance) {
-      const load = { L1: 0, L2: 0, L3: 0 };
-      for (const r of rows) {
-        if (r.powerW === null || !r.phase) continue;
-        if (r.phase === '3f') for (const k of ['L1', 'L2', 'L3'] as const) load[k] += r.powerW / 3;
-        else load[r.phase] += r.powerW;
-      }
-      const max = Math.max(load.L1, load.L2, load.L3);
-      const min = Math.min(load.L1, load.L2, load.L3);
-      const pct = max > 0 ? Math.round(((max - min) / max) * 100) : 0;
+      const { demand: load, imbalancePct } = loads.panels.find((n) => n.panelId === panel.id)!;
+      const pct = Math.round(imbalancePct);
       if (pct > balance['maxImbalancePct']!)
         add(
           'PANEL.PHASE_BALANCE',
@@ -515,6 +511,20 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
       }
     }
   }
+  // hlavní jistič: jen prokázané překročení, chybějící podklady ukazuje bilance
+  const { main } = loads;
+  const root = loads.panels.find((n) => n.parentId === null);
+  if (main.status === 'over' && root)
+    add(
+      'PANEL.CONSISTENCY',
+      'mainBreakerOver',
+      {
+        a: amps(main.loadA ?? Math.max(...Object.values(loads.building.demand)) / p.voltageV),
+        mainA: amps(main.currentA!),
+      },
+      { kind: 'panel', id: root.panelId! },
+      'error',
+    );
   return sortFindings(out);
 }
 

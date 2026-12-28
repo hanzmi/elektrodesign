@@ -314,6 +314,89 @@ describe('dimenzování kabelů', () => {
   });
 });
 
+describe('bilance příkonů a fází', () => {
+  type Report = {
+    total: number;
+    items: { panelDeviceId: Id; fixed: string | null; installedW: number }[];
+    building: { installedW: number; demandW: number; demand: Record<string, number> };
+    main: { status: string; recommendedA: number | null; gaps: string[] };
+  };
+  const report = (args: object = {}) => call('load_balance', args) as Promise<Report>;
+  const main = Object.values(reference.panels).find((x) => x.fedFrom === null)!;
+  const din = (tempId: string, label: string) =>
+    create('panelDevice', tempId, { panelId: main.id, kind: 'breaker', label, poles: 1 });
+  /** Tři nové obvody bez fáze s příkonem od uživatele. */
+  const setup = [
+    command('project.setCableSizing', { powerFactor: 1 }),
+    command('project.setLoads', { demand: { fixed: 0.5 }, reservePct: 10, source: 'Test' }),
+    ...['$x', '$y', '$z'].flatMap((id, i) => [
+      din(id, `FX${i + 1}`),
+      command('circuit.setLoad', { panelDeviceId: id, installedW: 3000 }),
+    ]),
+  ];
+  const approve = async () => {
+    const next = await edit(setup);
+    expect(project()).toBe(reference);
+    session.approve(pending!);
+    return next;
+  };
+
+  it('čtení nic nemění a přizná chybějící podklady', async () => {
+    const r = await report({ limit: 100 });
+    expect(r.main).toMatchObject({ status: 'unknown', recommendedA: null });
+    expect(r.main.gaps).toContain('powerFactor');
+    expect((await report({ panelId: main.id })).total).toBeLessThanOrEqual(r.total);
+    await expect(report({ panelId: 'x' })).rejects.toThrow(/Neznámý rozvaděč/);
+    expect(project()).toBe(reference);
+  });
+
+  it('podklady i vyvážení po schválení, přenos přes .edc a vrácení', async () => {
+    const before = await report();
+    await approve();
+    const loaded = await report();
+    expect(loaded.building.installedW - before.building.installedW).toBeCloseTo(9000, 6);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+
+    const state = project();
+    const next = (await call('preview_phase_balance')) as { proposalId: string };
+    expect(pending!.lines[0]).toMatch(/^Před: L1/);
+    expect(pending!.lines[1]).toMatch(/^Po: L1/);
+    expect(project()).toBe(state);
+    session.approve(pending!);
+    for (const c of Object.values(state.circuits))
+      if (c.origin === 'manual' || c.locked) expect(project().circuits[c.id]).toBe(c);
+    expect((await report()).main.gaps).not.toContain('phase');
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await call('undo_proposal', { proposalId: next.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(state);
+  });
+
+  it('zastaralý návrh, zámek a neplatná soudobost neprojdou', async () => {
+    await expect(edit([command('project.setLoads', { demand: { socket: 2 } })])).rejects.toThrow();
+    const { impact } = await approve();
+    await call('preview_phase_balance');
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    const state = project();
+    session.approve(old);
+    expect(project()).toBe(state);
+
+    const breaker = state.panelDevices[impact.ids['$x']!]!;
+    store().replace({
+      ...state,
+      panelDevices: { ...state.panelDevices, [breaker.id]: { ...breaker, locked: true } },
+    });
+    await expect(
+      edit([command('circuit.setLoad', { panelDeviceId: breaker.id, installedW: 1 })]),
+    ).rejects.toThrow(/zamčený/);
+    await call('preview_phase_balance');
+    session.approve(pending!);
+    const phase = Object.values(project().circuits).find((c) => c.panelDeviceId === breaker.id);
+    expect(phase!.phase).toBeNull();
+  });
+});
+
 /** Další relace v témže projektu, např. po obnovení stránky nebo s jiným oprávněním. */
 function reopen(trades: BomTrade[] | null = null, gui = false) {
   session.dispose();

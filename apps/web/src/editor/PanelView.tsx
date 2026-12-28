@@ -70,13 +70,14 @@ import { useTranslation } from 'react-i18next';
 import { type PanelSub, ids, useProjectStore } from '../store';
 import { DcBars } from './DcBars';
 import { OptionalNumberField, SelectField, TextField } from './fields';
+import { LoadBalance } from './LoadBalance';
 import { CircuitTableView, PanelFrontExports, PanelSchema, useCircuitRows } from './PanelDiagram';
 import { PanelDeviceParameters, SupplyField } from './PanelProperties';
 import { KIND_COLOR } from './panel-colors';
 import { PANEL_DRAG_TYPE, panelDrag } from './panel-drag';
 import { ZoomBox } from './ZoomBox';
 
-const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits', '3d'];
+const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits', 'loads', '3d'];
 
 /** Průvodce importem z PDF se načítá líně (pdf.js až při otevření). */
 const PanelImportDialog = lazy(() =>
@@ -335,6 +336,9 @@ export function PanelView() {
           <Suspense fallback={<p className="hint">{t('panel3d.loading')}</p>}>
             <Panel3D panelId={panel.id} selected={selected} onSelect={select} wiring={wiring} />
           </Suspense>
+        )}
+        {sub === 'loads' && (
+          <LoadBalance panelId={panel.id} selected={selected} onSelect={setSelected} />
         )}
         {sub === 'circuits' && (
           <CircuitTableView panelId={panel.id} selected={selected} onSelect={setSelected} />

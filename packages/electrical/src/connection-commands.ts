@@ -512,6 +512,9 @@ export const duplicatePanelDevice = defineCommand<{ id: Id; newId?: Id }>(
         locked: false,
         panelDeviceId: copyId,
       };
+      // příkon a soudobost patří spotřebě původního vývodu
+      delete d.circuits[cid]!.installedW;
+      delete d.circuits[cid]!.demandFactor;
     }
   },
 );

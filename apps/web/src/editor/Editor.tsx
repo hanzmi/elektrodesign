@@ -594,7 +594,7 @@ export function Editor(props: {
         if (!result) continue;
         const ids = result.map(() => userCtx.ids.next());
         batch(
-          result.map(({ device: d, placement }, i) =>
+          result.flatMap(({ device: d, placement }, i) => [
             placeDevice({
               id: ids[i]!,
               catalogCode: d.catalogCode,
@@ -603,7 +603,8 @@ export function Editor(props: {
               heightMm: d.heightMm,
               placement,
             }),
-          ),
+            ...(d.socketLoad ? [updateDevice({ id: ids[i]!, socketLoad: d.socketLoad })] : []),
+          ]),
           t('bulk.duplicate'),
         );
         if (ids.every((id) => useProjectStore.getState().project.devices[id]))

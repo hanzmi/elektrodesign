@@ -78,6 +78,27 @@ describe('MCP bez DOM', () => {
       undoProposal(history.state, { proposalId: result.proposalId }, result, opts),
     ).toThrow('Zastaralý');
   });
+  it('typ zatížení zásuvky: zápis, kopie prvku i rámečku, neznámý typ odmítne', () => {
+    const { run, history, initial } = setup();
+    const { after, ids } = run([
+      floor,
+      wall,
+      socket,
+      { action: 'update', entity: 'device', id: '$s', data: { socketLoad: 'media' } },
+      { action: 'copy', entity: 'device', id: '$s', tempId: '$s2', data: { placement: at(371) } },
+      create('assembly', '$a', {
+        deviceIds: ['$s', '$s2'],
+        orientation: 'horizontal',
+        pitchMm: 71,
+      }),
+      { action: 'copy', entity: 'assembly', id: '$a', tempId: '$b', data: { placement: at(2000) } },
+    ]);
+    expect(Object.values(after.devices).map((d) => d.socketLoad)).toEqual(Array(4).fill('media'));
+    expect(() =>
+      run([{ action: 'update', entity: 'device', id: ids['$s'], data: { socketLoad: 'x' } }]),
+    ).toThrow();
+    expect(history.undo()).toEqual(initial);
+  });
   it('odmítne nepřímou změnu zamčeného prvku i s předchozí platnou operací', () => {
     const { run, history } = setup();
     const { ids } = run([floor, wall, socket]);

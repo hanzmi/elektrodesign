@@ -71,6 +71,7 @@ const deviceFields = S.deviceSchema
     light: true,
     lightGroupId: true,
     supplyW: true,
+    socketLoad: true,
   })
   .partial();
 const pdFields = S.panelDeviceSchema
@@ -319,6 +320,10 @@ function commands(
           orientation: frame.orientation,
           pitchMm: frame.pitchMm,
           boxType: frame.boxType,
+        }),
+        ...frame.members.flatMap((member, index) => {
+          const { socketLoad } = p.devices[member]!;
+          return socketLoad ? [G.updateDevice({ id: deviceIds[index]!, socketLoad })] : [];
         }),
       ];
     }
@@ -732,6 +737,7 @@ const projectFields = {
   autoRoute: true,
   ledMaxDropPct: true,
   cableSizing: true,
+  loads: true,
   routingWeights: true,
   catalogItems: true,
   placementDefaults: true,

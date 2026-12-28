@@ -6,6 +6,7 @@ import {
   circuitLabels,
   isExtraLowVoltage,
   planStripSwap,
+  proposePhaseBalance,
   proposeRoutes,
   proposeWiring,
   stripSwapScopes,
@@ -49,6 +50,31 @@ export function circuits(
   const { byCode, labels } = texts(p, opts.itemOf);
   const text = wiringChangeText(p, plan.preview, byCode, labels, t);
   return draft(p, plan.commands, [...warnings, ...plan.changes.map(text)], true);
+}
+
+export function phaseBalance(p: Project, itemOf: ItemOf): Proposal {
+  const plan = proposePhaseBalance(p, { itemOf, ids: createUlidGenerator() });
+  if (!plan.changes.length) throw Error(t('loads.nothing'));
+  const w = (v: number) => String(Math.round(v));
+  const state = (key: 'before' | 'after') => {
+    const { building, main } = plan[key];
+    const { L1, L2, L3 } = building.demand;
+    return [
+      `${t(`loads.${key}`)}: L1 ${w(L1)} W, L2 ${w(L2)} W, L3 ${w(L3)} W`,
+      `${t('loads.imbalance')} ${w(building.imbalancePct)}`,
+      `${t('loads.breaker')} ${main.recommendedA ?? '—'}`,
+    ].join(' · ');
+  };
+  const lines = [state('before'), state('after')];
+  const { gaps } = plan.after.main;
+  if (gaps.length)
+    lines.push(`${t('loads.incomplete')} ${gaps.map((g) => t(`loads.gap.${g}`)).join(', ')}`);
+  lines.push(
+    ...plan.changes.map((c) =>
+      t('loads.change', { circuit: c.circuit, from: c.from ?? '—', to: c.to, w: w(c.demandW) }),
+    ),
+  );
+  return draft(p, plan.commands, lines, true);
 }
 
 export function routeNetwork(p: Project, opts: RoutingOptions): Proposal {

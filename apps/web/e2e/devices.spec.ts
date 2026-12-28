@@ -728,3 +728,41 @@ test('ribbon Rozvaděč: všechny přístroje se vejdou na šířku obrazovky', 
   ])
     await expect(page.getByTestId(`ribbon-panel-add-${kind}`)).toBeInViewport({ ratio: 1 });
 });
+
+test('typ zatížení zásuvky, výběru i hnízda jde nastavit najednou a vrátit', async ({ page }) => {
+  await newProject(page);
+  await room(page);
+  await pickItem(page, 'GEN-ZAS-1');
+  await clickMm(page, 1000, 300);
+  await clickMm(page, 1500, 300);
+  await selectMode(page);
+  await clickMm(page, 1000, 200);
+  const type = page.getByTestId('socket-load');
+  await expect(type).toHaveValue('');
+  await type.selectOption('unused');
+  await expect(type).toHaveValue('unused');
+
+  await page.keyboard.down('Shift');
+  await clickMm(page, 1500, 200);
+  await page.keyboard.up('Shift');
+  await expect(type).toHaveValue('mixed');
+  // kopie skupiny si typy nese s sebou
+  await page.keyboard.press('Control+d');
+  await expect(stats(page)).toContainText('Prvky: 4');
+  await expect(type).toHaveValue('mixed');
+  await page.keyboard.press('Control+z');
+  await expect(stats(page)).toContainText('Prvky: 2');
+  await clickMm(page, 1000, 200);
+  await page.keyboard.down('Shift');
+  await clickMm(page, 1500, 200);
+  await page.keyboard.up('Shift');
+  await page.getByTestId('frame-horizontal').click();
+  await expect(page.getByTestId('properties')).toContainText('Prvků v rámečku: 2');
+  await type.selectOption('hotDrinks');
+  await expect(type).toHaveValue('hotDrinks');
+  await expect(page.getByTestId('properties')).toContainText('v hnízdě počítá jednou');
+  if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
+  await type.blur();
+  await page.keyboard.press('Control+z');
+  await expect(type).toHaveValue('mixed');
+});

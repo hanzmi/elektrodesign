@@ -243,6 +243,23 @@ const shape45 = z.strictObject({
   light: shape43.optional(),
   led: z.union([z.null(), shape44]).optional(),
   supplyW: z.union([z.null(), z.number()]).optional(),
+  socketLoad: z
+    .union([
+      z.null(),
+      z.literal('light'),
+      z.literal('unused'),
+      z.literal('cleaning'),
+      z.literal('media'),
+      z.literal('pc'),
+      z.literal('network'),
+      z.literal('robotVacuum'),
+      z.literal('hotDrinks'),
+      z.literal('foodProcessor'),
+      z.literal('cooking'),
+      z.literal('hairIron'),
+      z.literal('workshop'),
+    ])
+    .optional(),
   mounting: z.enum(['wall', 'ceiling', 'floor']).optional(),
   heightMm: z.union([z.null(), z.number()]).optional(),
   label: z.string().optional(),

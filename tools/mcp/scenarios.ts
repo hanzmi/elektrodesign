@@ -169,6 +169,7 @@ export const scenarios: Scenario[] = [
       'editor/DeviceLayer.tsx',
       'editor/SocketDimensions.tsx',
       'editor/SocketRow.tsx',
+      'editor/SocketLoad.tsx',
       'editor/RoomAssistant.tsx',
     ],
     tools: ['list_devices', 'preview_add_devices', 'preview_changes', 'list_geometry'],
@@ -256,6 +257,15 @@ export const scenarios: Scenario[] = [
     commands: ['route.', 'project.setAutoRoute', 'project.setRoutingWeight'],
     automation: {
       proposeRoutes: { mcp: ['preview_route_network'] },
+    },
+  },
+  {
+    name: 'Bilance příkonů a fází',
+    files: ['editor/LoadBalance.tsx'],
+    tools: ['load_balance', 'preview_phase_balance'],
+    commands: ['project.setLoads', 'panel.setDemandFactor'],
+    automation: {
+      proposePhaseBalance: { mcp: ['preview_phase_balance'] },
     },
   },
   {

@@ -506,6 +506,15 @@ Akceptační kritéria:
 - **M7 3D a import rozvaděče:** 3D pohled synchronní s 2D; import RP a RG z fixtures vytvoří rozvaděče shodné s očekávaným JSON (golden test) a nahlásí duplicitní FA10; import výkresu 1.NP spáruje popisky obvodů s přístroji a nahlásí RG/FA11.
 - **M8 Exporty:** PDF výkresy podlaží v měřítku, štítky rozvaděče, CSV/XML pro ETS ověřené importem do ETS, DXF.
 
+## Bilance příkonů a fází
+
+- Instalovaný příkon obvodu je součet prvků z katalogu, nebo hodnota zadaná uživatelem. Soudobý příkon je instalovaný krát soudobost obvodu, jinak druhu spotřeby. Rozvaděč součet svých obvodů a podružných rozvaděčů násobí svou soudobostí.
+- Nezadaná soudobost se neodhaduje. Počítá se plný příkon, tedy horní mez, a výsledek to uvede.
+- Zásuvka, výběr zásuvek nebo hnízdo může mít typ zatížení (např. TV a konzole, PC, kávovar a konvice, téměř nevyužívaná). Dává příkon i soudobost orientačním odhadem. Stejný typ v jednom hnízdě se počítá jednou, různé se sčítají. Hodnoty zadané u obvodu mají přednost. Výsledek uvede, že jde o odhad, a hlavní jistič podle něj nepotvrdí ani nevyvrátí. Kabely se dál dimenzují podle jističe.
+- Pod jednofázovým přívodem patří všechny obvody na jeho fázi.
+- Hlavní jistič se navrhuje podle nejzatíženější fáze s volitelnou rezervou. Předpokládá se třífázová přípojka.
+- Vyvážení přesouvá jen jednofázové obvody, které smí měnit automatika. Ruční, zamčené a vícefázové obvody a obvody s fází danou přístrojem, chráničem nebo přívodem zůstanou. Výsledek ukáže stav před a po a zapíše se až po potvrzení.
+
 ## Pokyny pro Claude Code
 
 Tento dokument se uloží do repozitáře jako `docs/SPEC.md` a Claude Code podle něj pracuje po milnících. Krátké konvence patří do `CLAUDE.md` v kořeni repozitáře:

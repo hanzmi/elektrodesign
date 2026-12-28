@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { EdcError } from './errors';
 import { loadEdc, saveEdc } from './edc';
 import { migrateProject, schemaVersionOf } from './migrations';
-import { parseProject } from './schema';
+import { deviceSchema, parseProject } from './schema';
 import { stableStringify } from './stable-json';
 
 const fixturePath = (name: string) =>
@@ -414,4 +414,14 @@ it('podklady dimenzování přežijí uložení, starý projekt je nemá a nepla
   const part = { ...withFloor, cableSizing: { powerFactor: 0.9 } };
   expect(loadEdc(saveEdc(part, { savedAt })).project).toEqual(part);
   expect(() => parseProject({ ...p, cableSizing: { ...cableSizing, powerFactor: 2 } })).toThrow();
+});
+
+it('soudobost a příkony obvodů přežijí uložení a neplatné neprojdou', () => {
+  const { withFloor } = newProject();
+  const loads = { demand: { socket: 0.5 }, reservePct: 10, source: 'test' };
+  const p = { ...withFloor, loads };
+  expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  expect(() => parseProject({ ...p, loads: { ...loads, demand: { socket: 1.2 } } })).toThrow();
+  expect(deviceSchema.shape.socketLoad.parse('media')).toBe('media');
+  expect(() => deviceSchema.shape.socketLoad.parse('nesmysl')).toThrow();
 });
