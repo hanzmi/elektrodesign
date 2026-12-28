@@ -1,0 +1,13 @@
+# Poznámky k vydání
+
+## Prosinec 2026
+
+**ElektroDesign se mění na Stavonaut.** Aplikace má nový název, logo a barvy.
+
+- Stavby v prohlížeči, zálohy a přílohy zůstávají na svém místě, nic se nepřevádí.
+- Soubory `.edc` se otevírají a ukládají stejně. Název stavby se nemění, ani když obsahuje slovo ElektroDesign.
+- Připojení AI klienta (MCP) funguje bez nového párování. Adresa, názvy nástrojů i příkaz pro lokální server jsou stejné.
+- Nově vytvořené PDF a tisk rozpočtu nesou název Stavonaut. Dříve uložené dokumenty platí dál.
+- Barvy vodičů, sítí a médií ve výkresech se nezměnily.
+
+Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](ux/UX-B4.md).

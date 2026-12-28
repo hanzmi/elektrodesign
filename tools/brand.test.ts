@@ -28,3 +28,30 @@ it('symbol má v ikoně i vedle nápisu stejný tvar', () => {
   );
   expect([...colors]).toEqual(['#082D3B']);
 });
+
+/** Původní název smí zůstat jen tady. Důvody jsou v docs/ux/UX-B4.md. */
+const OLD_NAME = [
+  'apps/web/src/locales/cs.json', // oznámení v nápovědě
+  'packages/io/src/ifc.ts', // jméno sady vlastností, podle kterého se IFC čte zpět
+  'packages/io/src/step.ts', // hlavička datového exportu
+  'worker/live.ts', // jméno serveru uložené u klientů MCP
+];
+
+it('původní název zůstal jen tam, kde na něm závisí data nebo připojení', () => {
+  const root = new URL('../', import.meta.url);
+  const names = (dir: string, recursive = true) =>
+    readdirSync(new URL(dir + '/', root), { recursive }).map(
+      (f) => `${dir}/${String(f).replaceAll('\\', '/')}`,
+    );
+  const found = [
+    ...names('apps/web', false),
+    ...names('packages', false).map((dir) => `${dir}/src`),
+    'apps/web/src',
+    'worker',
+    'tools',
+  ]
+    .flatMap((x) => (/\/src$|^\w+$/.test(x) ? names(x) : [x]))
+    .filter((f) => /\.(tsx?|json|html|js)$/.test(f) && !/node_modules|\.test\./.test(f))
+    .filter((f) => readFileSync(new URL(f, root), 'utf8').includes('ElektroDesign'));
+  expect([...new Set(found)].sort()).toEqual(OLD_NAME);
+});

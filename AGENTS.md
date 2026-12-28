@@ -1,4 +1,4 @@
-# ElektroDesign a MCP
+# Stavonaut a MCP
 
 Každá nová projektová funkce musí mít rozhraní pro online MCP bez ovládání GUI a test bez DOM.
 

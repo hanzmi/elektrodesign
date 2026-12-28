@@ -1,4 +1,6 @@
-# ElektroDesign
+# Stavonaut
+
+Dříve ElektroDesign, přehled změn názvu je v [docs/ZMENY.md](docs/ZMENY.md).
 
 Editor elektroinstalace rodinného domu v prohlížeči: půdorys, prvky, obvody, kabelové trasy, rozvaděče, KNX, slaboproud a výstupy. Projekt zůstává v prohlížeči a v souboru `.edc`.
 

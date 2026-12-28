@@ -42,6 +42,9 @@ export function HelpPanel() {
           ×
         </button>
       </header>
+      <p className="help-renamed" data-testid="help-renamed">
+        {t('help.renamed')}
+      </p>
       <Switcher
         kind="tabs"
         label={t('help.normsTitle')}

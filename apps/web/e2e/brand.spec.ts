@@ -23,6 +23,10 @@ test('značka je v liště jednou, stavba má v kartě prohlížeče vlastní n�
     return [r.status, r.headers.get('content-type'), (await r.text()).slice(0, 4)];
   });
   expect(icon).toEqual([200, 'image/svg+xml', '<svg']);
+  await page.getByTestId('help-toggle').click();
+  await expect(page.getByTestId('help-renamed')).toContainText('se mění na Stavonaut');
+  await shot(page, 'napoveda');
+  await page.getByTestId('help-toggle').click();
   await page.getByTestId('area-home').click();
   await expect(
     page.getByTestId('project-library').getByRole('img', { name: 'Stavonaut' }),

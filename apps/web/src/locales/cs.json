@@ -1968,7 +1968,8 @@
       },
       "checkedAt": "dohledáno {{date}}",
       "noPublic": "Veřejné údaje zatím nedohledány."
-    }
+    },
+    "renamed": "ElektroDesign se mění na Stavonaut. Vaše stavby, soubory .edc, zálohy i připojení AI fungují dál beze změny."
   },
   "findings": {
     "pending": "Přepočítávám kontroly…",

@@ -191,14 +191,7 @@ function appendWall(
     items = [];
     sheets.push({ width: 297, height: 210, items });
     text(12, 15, label, 5.6, true);
-    text(
-      285,
-      15,
-      'ElektroDesign   /   ' + String(sheets.length).padStart(2, '0'),
-      3.7,
-      true,
-      'end',
-    );
+    text(285, 15, 'Stavonaut   /   ' + String(sheets.length).padStart(2, '0'), 3.7, true, 'end');
     text(12, 23, short(name, 112));
     line(12, 27, 285, 27, 'frame');
     line(12, 193, 285, 193);

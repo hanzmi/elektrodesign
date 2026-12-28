@@ -274,7 +274,7 @@ Prvky s ID, pozicí a použitou výškou v mm. search hledá i podle ID. Po 50 z
 
 Odkaz: návrhy.
 
-ID člena mění výšku středu a přívod celého rámečku, označení pouze člena. Změny musí potvrdit uživatel v ElektroDesignu.
+ID člena mění výšku středu a přívod celého rámečku, označení pouze člena. Změny musí potvrdit uživatel v aplikaci Stavonaut.
 
 - `changes` (povinné): pole: { id, label, heightMm, cableEntry }
 

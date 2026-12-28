@@ -229,7 +229,7 @@ export const baseTools = {
   preview_changes: {
     mode: 'proposal',
     description:
-      'ID člena mění výšku středu a přívod celého rámečku, označení pouze člena. Změny musí potvrdit uživatel v ElektroDesignu.',
+      'ID člena mění výšku středu a přívod celého rámečku, označení pouze člena. Změny musí potvrdit uživatel v aplikaci Stavonaut.',
     inputSchema: obj(
       {
         changes: {
