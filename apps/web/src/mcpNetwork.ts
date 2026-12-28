@@ -26,7 +26,7 @@ import type { Proposal } from './mcpData';
 import { cableIssues } from './findingText';
 
 type Page = { offset: number; limit: number };
-function page<T>(rows: T[], { offset, limit }: Page) {
+export function page<T>(rows: T[], { offset, limit }: Page) {
   return { total: rows.length, offset, items: rows.slice(offset, offset + limit) };
 }
 export function racks(p: Project, args: Page & { rackId?: string | undefined }) {

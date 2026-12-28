@@ -158,10 +158,12 @@ const caches: Record<CableKind, WeakMap<object, GraphEntry>> = {
   data: new WeakMap(),
   coax: new WeakMap(),
   signal: new WeakMap(),
+  alarm: new WeakMap(),
 };
 
-/** Slaboproudý kabel (datový, koaxiální) – v2 S2. */
-export const isLowVoltageCable = (kind: CableKind) => kind === 'data' || kind === 'coax';
+/** Slaboproudý kabel (datový, koaxiální, EZS) – v2 S2, S3. */
+export const isLowVoltageCable = (kind: CableKind) =>
+  kind === 'data' || kind === 'coax' || kind === 'alarm';
 
 /** Smí kabel daného druhu vést trasou (v2 S2 Q70)? */
 export function routeAllows(p: Pick<Project, 'routes'>, routeId: Id, kind: CableKind): boolean {

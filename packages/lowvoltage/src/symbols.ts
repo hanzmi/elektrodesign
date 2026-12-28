@@ -21,6 +21,8 @@ export type LvSymbolId =
   | 'ezsContact'
   | 'ezsKeypad'
   | 'ezsSiren'
+  | 'alarmPanel'
+  | 'alarmExpander'
   | 'rack'
   | 'access';
 
@@ -34,6 +36,8 @@ export const LV_SYMBOL_IDS: readonly LvSymbolId[] = [
   'ezsContact',
   'ezsKeypad',
   'ezsSiren',
+  'alarmPanel',
+  'alarmExpander',
   'rack',
   'access',
 ];
@@ -52,6 +56,7 @@ export const LV_CATEGORY_SYMBOL: Partial<Record<CatalogCategory, LvSymbolId>> = 
   ezsContact: 'ezsContact',
   ezsKeypad: 'ezsKeypad',
   ezsSiren: 'ezsSiren',
+  alarmPanel: 'alarmPanel',
   rack: 'rack',
   access: 'access',
 };
@@ -66,6 +71,13 @@ const OUTLET_CODE: Partial<Record<LvSymbolId, string>> = {
   access: 'ACS',
 };
 
+/** Skříň na líci s kódem (IEC ji nemá; místní zvyklost, vysvětlí legenda). */
+const CABINET_CODE: Partial<Record<LvSymbolId, string>> = {
+  rack: 'DR',
+  alarmPanel: 'EZS',
+  alarmExpander: 'EX',
+};
+
 /** Šířka nápisu v U (odhad: 0,6 výšky na znak). */
 const textW = (t: string, size: number) => t.length * size * 0.6;
 const CODE_SIZE = 0.9;
@@ -77,7 +89,7 @@ export function lvDepthU(id: LvSymbolId): number {
   const code = OUTLET_CODE[id];
   if (code) return OUTLET_LEGS + 0.2 + textW(code, CODE_SIZE);
   if (id === 'ezsSiren') return 2.2;
-  if (id === 'rack') return 1.6;
+  if (CABINET_CODE[id]) return 1.6;
   return DETECTOR;
 }
 
@@ -118,11 +130,11 @@ function shapesU(id: LvSymbolId): SymbolShape[] {
       },
     ];
   }
-  if (id === 'rack') {
-    // datový rozvaděč: skříň na líci s kódem DR (místní zvyklost, v legendě)
+  const cabinet = CABINET_CODE[id];
+  if (cabinet) {
     return [
       { kind: 'rect', x: 0, y: -2.1, w: 1.6, h: 4.2, stroke: true, fill: false },
-      text(0.8, 0, 'DR', 0.6),
+      text(0.8, 0, cabinet, 0.6),
     ];
   }
   // S01870 / S01872: obdélník detektoru, pruh u stěny

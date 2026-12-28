@@ -1,6 +1,7 @@
 import type { CatalogItem } from '@ed/catalog';
 import type { Id, Project } from '@ed/core';
 import {
+  isLowVoltageCable,
   type CableRow,
   type FloorDrawing,
   type FloorDrawingOptions,
@@ -46,7 +47,7 @@ export function floorDrawingOf(
 export function portLabels(rows: readonly CableRow[]): Map<Id, string> {
   const out = new Map<Id, string>();
   for (const r of rows)
-    if (r.kind === 'data' || r.kind === 'coax')
+    if (isLowVoltageCable(r.kind))
       out.set(r.deviceId, [out.get(r.deviceId), r.id].filter(Boolean).join(', '));
   return out;
 }

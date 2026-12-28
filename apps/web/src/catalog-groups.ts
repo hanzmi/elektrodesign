@@ -28,7 +28,7 @@ export const CATALOG_GROUPS: {
   {
     id: 'security',
     system: 'lowVoltage',
-    categories: ['ezsDetector', 'ezsContact', 'ezsKeypad', 'ezsSiren'],
+    categories: ['ezsDetector', 'ezsContact', 'ezsKeypad', 'ezsSiren', 'alarmPanel'],
   },
 ];
 

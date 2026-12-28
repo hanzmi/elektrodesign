@@ -309,6 +309,10 @@ it('migrace v21 → v22: vazby bez svorek zůstanou, svorky spínačů se ulož�
     rackLinks: {},
     vlans: {},
     netAddresses: {},
+    alarmUnits: {},
+    alarmPartitions: {},
+    alarmZones: {},
+    alarmLinks: {},
   });
 });
 
@@ -321,6 +325,10 @@ it('migrace v22 → v23: dosavadní druhy kanálů aktoru zůstanou', () => {
     rackLinks: {},
     vlans: {},
     netAddresses: {},
+    alarmUnits: {},
+    alarmPartitions: {},
+    alarmZones: {},
+    alarmLinks: {},
   });
 });
 
@@ -333,6 +341,10 @@ it('migrace v23 → v24: dosavadní přístroje rozvaděče zůstanou', () => {
     rackLinks: {},
     vlans: {},
     netAddresses: {},
+    alarmUnits: {},
+    alarmPartitions: {},
+    alarmZones: {},
+    alarmLinks: {},
   });
 });
 
@@ -360,6 +372,10 @@ it('migrace v24 → v25: skupiny kanálů žaluziového aktoru se rozepíšou na
     rackLinks: {},
     vlans: {},
     netAddresses: {},
+    alarmUnits: {},
+    alarmPartitions: {},
+    alarmZones: {},
+    alarmLinks: {},
     panelDevices: {
       a: { ...plain, channelSupplies: [null, null, 'f2', 'f2', 'f2', 'f2'] },
       b: { ...plain, id: 'b' },

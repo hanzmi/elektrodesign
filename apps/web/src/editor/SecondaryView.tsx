@@ -10,6 +10,7 @@ const views = {
   cables: lazy(() => import('./CablesView').then((m) => ({ default: m.CablesView }))),
   panel: lazy(() => import('./PanelView').then((m) => ({ default: m.PanelView }))),
   rack: lazy(() => import('./RackView').then((m) => ({ default: m.RackView }))),
+  alarm: lazy(() => import('./AlarmView').then((m) => ({ default: m.AlarmView }))),
 };
 
 /** Vedlejší pohled načteme poprvé až při otevření, bez odpojení editoru půdorysu. */
@@ -44,3 +45,4 @@ export const KnxView = () => <SecondaryView view="knx" />;
 export const CablesView = () => <SecondaryView view="cables" />;
 export const PanelView = () => <SecondaryView view="panel" />;
 export const RackView = () => <SecondaryView view="rack" />;
+export const AlarmView = () => <SecondaryView view="alarm" />;

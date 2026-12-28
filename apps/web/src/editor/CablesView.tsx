@@ -1,4 +1,10 @@
-import { zoneParams, legacyWallZones, setCableReserves, setRuleOverride } from '@ed/electrical';
+import {
+  isLowVoltageCable,
+  zoneParams,
+  legacyWallZones,
+  setCableReserves,
+  setRuleOverride,
+} from '@ed/electrical';
 import { resolveDevice } from '@ed/geometry';
 import { ruleParam } from '@ed/rules';
 import { useTranslation } from 'react-i18next';
@@ -40,9 +46,10 @@ export function CablesView() {
   const { profile } = useRoutingOptions();
   const full = useCableTable();
   // filtr profese z ribbonu (Elektro / Slaboproud, v2 S2)
-  const lv = (k: string) => k === 'data' || k === 'coax';
   const rows = full.rows.filter(
-    (r) => settings.discipline === 'all' || (settings.discipline === 'lowVoltage') === lv(r.kind),
+    (r) =>
+      settings.discipline === 'all' ||
+      (settings.discipline === 'lowVoltage') === isLowVoltageCable(r.kind),
   );
   const table = { ...full, rows };
   const zone = (k: string) => {

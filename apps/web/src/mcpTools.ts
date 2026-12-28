@@ -92,7 +92,7 @@ export const baseTools = {
           items: obj(
             {
               deviceId: str,
-              kind: { type: 'string', enum: ['power', 'bus', 'signal', 'data', 'coax'] },
+              kind: { type: 'string', enum: ['power', 'bus', 'signal', 'data', 'coax', 'alarm'] },
               port: offset,
               mode: { type: 'string', enum: ['auto', 'via', 'direct'] },
               entry: { type: 'string', enum: ['floorConduit', 'ceilingConduit'] },

@@ -76,19 +76,19 @@ const shape13 = z.strictObject({
 const shape14 = z.strictObject({ x: z.number(), y: z.number() });
 const shape15 = z.strictObject({
   deviceId: id,
-  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal']),
+  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal', 'alarm']),
   port: z.number().optional(),
   bends: z.array(shape14),
 });
 const shape16 = z.strictObject({
   deviceId: id,
-  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal']),
+  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal', 'alarm']),
   port: z.number().optional(),
   entry: z.union([z.null(), z.literal('floorConduit'), z.literal('ceilingConduit')]),
 });
 const shape17 = z.strictObject({
   deviceId: id,
-  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal']),
+  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal', 'alarm']),
   port: z.number().optional(),
   free: z.boolean(),
 });
@@ -100,20 +100,20 @@ const shape19 = z.strictObject({
 });
 const shape20 = z.strictObject({
   deviceId: id,
-  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal']),
+  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal', 'alarm']),
   port: z.number().optional(),
   locked: z.boolean(),
   frozen: z.union([z.null(), shape19]).optional(),
 });
 const shape21 = z.strictObject({
   deviceId: id,
-  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal']),
+  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal', 'alarm']),
   port: z.number().optional(),
   viaRoutes: z.array(id),
 });
 const shape22 = z.strictObject({
   deviceId: id,
-  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal']),
+  kind: z.enum(['power', 'bus', 'data', 'coax', 'signal', 'alarm']),
   port: z.number().optional(),
   cableType: z.union([z.null(), z.string()]),
 });

@@ -10,6 +10,7 @@ import {
 } from '@ed/electrical';
 import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
+import * as alarm from './mcpAlarm';
 import * as net from './mcpNetwork';
 import * as auto from './mcpAutomation';
 import { products } from './editor/masonryProducts';
@@ -81,6 +82,7 @@ type Handlers = {
     library?: typeof DEFAULT_CATALOG_CZ.items,
   ) => K extends
     | 'preview_cabling'
+    | 'preview_alarm'
     | 'preview_circuits'
     | 'preview_phase_balance'
     | 'preview_route_network'
@@ -663,6 +665,8 @@ const handlers: Handlers = {
   preview_route_network: (p, _, _a, o) => auto.routeNetwork(p, options(o)),
   preview_strip_swap: auto.stripSwap,
   preview_cabling: net.cabling,
+  alarm_system: alarm.system,
+  preview_alarm: alarm.propose,
   preview_port_link: net.portLink,
   preview_rack_link: net.rackLink,
   wifi_coverage(p, itemOf, { floorId, walls, slab, ...rest }) {

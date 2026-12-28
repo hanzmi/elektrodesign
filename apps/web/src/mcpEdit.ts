@@ -714,6 +714,10 @@ const collections = [
   'rackLinks',
   'vlans',
   'netAddresses',
+  'alarmUnits',
+  'alarmPartitions',
+  'alarmZones',
+  'alarmLinks',
   'offers',
 ] as const;
 // A new project field must be classified for the MCP diff, including new entity tables.
@@ -816,6 +820,15 @@ function checkLocks(a: Project, b: Project) {
       for (const x of [d.before, d.after] as (C.NetAddress | null)[]) {
         const rd = x?.rackDeviceId ? a.rackDevices[x.rackDeviceId] : null;
         if (rd && a.racks[rd.rackId]?.locked) throw Error('Zamčený rack ' + rd.label);
+      }
+    if (d.entity.startsWith('alarm'))
+      for (const x of [d.before, d.after] as (Partial<C.AlarmLink & C.AlarmZone> | null)[]) {
+        const unit = a.alarmUnits[x?.unitId ?? x?.panelId ?? ('' as Id)];
+        const panel = unit?.panelId ? a.alarmUnits[unit.panelId] : unit;
+        for (const u of [unit, panel])
+          if (u?.locked) throw Error('Zamčená jednotka EZS ' + u.label);
+        if (x?.zoneId && a.alarmZones[x.zoneId]?.locked)
+          throw Error('Zamčená zóna ' + a.alarmZones[x.zoneId]!.name);
       }
     const entity = (d.after ?? d.before ?? {}) as Record<string, unknown>;
     const owner = entity['deviceId'] as Id,

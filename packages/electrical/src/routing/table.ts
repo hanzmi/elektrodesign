@@ -63,6 +63,8 @@ export function cableTable(
   const panels = new Map(Object.values(p.panels).map((v) => [v.deviceId, v.label]));
   const racks = new Map(Object.values(p.racks).map((v) => [v.deviceId, v.label]));
   const links = new Map(Object.values(p.portLinks).map((v) => [endpointKey(v), v]));
+  const alarmLinks = new Map(Object.values(p.alarmLinks).map((v) => [v.deviceId, v]));
+  const alarmUnits = new Map(Object.values(p.alarmUnits).map((v) => [v.deviceId, v]));
   const entities = cablesByEndpoint(p);
   const overfull = overfullEdges(p, cables);
   const labels = circuitLabels(p, (id) => {
@@ -75,6 +77,7 @@ export function cableTable(
     return (
       panels.get(id) ??
       racks.get(id) ??
+      alarmUnits.get(id)?.label ??
       labels.get(id) ??
       (d.label || opts.itemOf(d.catalogCode)?.name || '?')
     );
@@ -103,6 +106,16 @@ export function cableTable(
         rack && rd && l
           ? `${rack.label}/${rd.label}.${String(l.rackPort + 1).padStart(2, '0')}`
           : '?';
+    } else if (c.kind === 'alarm') {
+      const l = alarmLinks.get(c.deviceId);
+      const own = alarmUnits.get(c.deviceId);
+      const unit = p.alarmUnits[l?.unitId ?? own?.panelId ?? ('' as Id)];
+      const zone = l?.zoneId ? p.alarmZones[l.zoneId] : undefined;
+      circuit = unit?.label ?? '–';
+      id =
+        l?.input != null
+          ? `${circuit}.${String(l.input + 1).padStart(2, '0')}`
+          : (own?.label ?? (zone ? `${circuit}/Z${zone.number}` : `EZS ${name(c.deviceId)}`));
     } else {
       const line = c.lineId ? p.busLines[c.lineId] : undefined;
       circuit = line ? `${line.area}.${line.line}` : '–';

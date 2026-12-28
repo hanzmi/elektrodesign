@@ -53,6 +53,7 @@ export const COMPARABLE = [
   'preview_route_network',
   'preview_strip_swap',
   'preview_cabling',
+  'preview_alarm',
   'preview_port_link',
   'preview_rack_link',
   'preview_item_status',
@@ -481,6 +482,18 @@ export const features = {
     description:
       'VLAN s podsítěmi IPv4, bránou a rozsahem DHCP a adresy prvků a přístrojů racku. issues hlásí konflikty: duplicateVid, subnetOverlap, gatewayOutside, dhcpOutside, gatewayInDhcp, u adres outside, duplicate, gateway, inDhcp a subnetMissing. ip null = DHCP. Zapisuje preview_edit příkazy vlan.set, vlan.remove, netAddress.set a netAddress.remove. Slouží jen jako evidence, nastavení zařízení nemění.',
     schema: z.strictObject({ ...paging, vlanId: id.optional() }),
+  },
+  alarm_system: {
+    mode: 'read',
+    description:
+      'Zabezpečení (EZS): ústředny a expandéry s obsazením vstupů, podsystémy, zóny a zapojení čidel (items). Vstupy od 0. connection: input = hvězda na vstup, bus = sběrnice (afterDeviceId je předchozí prvek), output, wireless. issues: noZone, noTamper, zoneType (kouř, CO a voda potřebují svůj typ nebo 24h), alsoKnx (čidlo je i na vstupu KNX), duplicateNumber, emptyZone, noPartition, knxMissing. unlinked jsou nezapojené prvky, withoutUnit ústředny bez záznamu. Zapisuje preview_edit příkazy alarmUnit.set, alarmPartition.set, alarmZone.set, alarmLink.set a jejich remove.',
+    schema: z.strictObject({ ...paging, panelId: id.optional() }),
+  },
+  preview_alarm: {
+    mode: 'proposal',
+    description:
+      'Automatický návrh zapojení nezapojených prvků EZS: čidlo na nejbližší volný vstup a do vlastní zóny, klávesnice a prvky sběrnice řetězem, siréna na výstup. Stávající zapojení nemění. deviceIds omezí návrh na vybrané prvky. Potvrzuje uživatel.',
+    schema: z.strictObject({ deviceIds: z.array(id).min(1).max(500).optional() }),
   },
   network_topology: {
     mode: 'read',

@@ -206,7 +206,7 @@ interface ProjectStore {
   setImportOpen: (open: boolean) => void;
 }
 
-export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel' | 'rack';
+export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel' | 'rack' | 'alarm';
 export type PanelSub = 'front' | 'schema' | 'circuits' | 'loads' | 'protection' | 'check' | '3d';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {

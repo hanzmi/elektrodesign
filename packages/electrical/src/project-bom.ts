@@ -29,6 +29,7 @@ import {
   type BomSource,
 } from './bom';
 import { deviceInfos } from './proposal';
+import { isLowVoltageCable } from './routing/route';
 import type { CableTable } from './routing/table';
 
 export type BomTrade = 'electrical' | 'knx' | 'lighting' | 'lowVoltage' | 'construction';
@@ -287,7 +288,7 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
           ? []
           : c.kind === 'bus'
             ? ['knx' as const]
-            : c.kind === 'data' || c.kind === 'coax'
+            : isLowVoltageCable(c.kind)
               ? ['lowVoltage' as const]
               : ['electrical' as const],
       ),
