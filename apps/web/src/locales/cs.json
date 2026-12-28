@@ -2135,6 +2135,30 @@
       "scene": "scéna"
     }
   },
+  "knxHandover": {
+    "open": "Co nastavit v ETS",
+    "title": "Co zbývá nastavit v ETS",
+    "hint": "Export přenese skupinové adresy. Výrobky, vazby na komunikační objekty a parametry se v ETS zadávají ručně podle tohoto seznamu. První adresa objektu je vysílací.",
+    "fileName": "nastaveni-ets",
+    "csv": "Stáhnout CSV",
+    "physical": "Fyzická adresa",
+    "device": "Přístroj",
+    "where": "Kanál / klávesa",
+    "what": "Co nastavit",
+    "addresses": "Skupinové adresy",
+    "dpt": "Datový typ",
+    "note": "Poznámka",
+    "key": "klávesa",
+    "scene": "Scéna",
+    "sceneObject": "scéna",
+    "delay": "vypnout po {{s}} s",
+    "keyUnknown": "určit klávesu a povel",
+    "noAddress": "chybí skupinová adresa",
+    "listens": "druhá adresa je stav pro přepínání",
+    "parameter": "parametr aplikace",
+    "clock": "spínací hodiny nebo logický modul",
+    "noTasks": "přidat výrobek a nahrát fyzickou adresu"
+  },
   "knxFn": {
     "title": "Centrální funkce, scény a časování",
     "hint": "Adresu doplní Navrhnout adresy a vazby. Parametry přístrojů a logiky nastavíte v ETS.",
@@ -2340,6 +2364,7 @@
     "3f": "3f"
   },
   "knx": {
+    "exportHint": "Export pro ETS obsahuje skupinové adresy a popis stisků. Co zbývá ručně, ukáže Co nastavit v ETS.",
     "title": "KNX linie",
     "empty": "Zatím žádná KNX linie – založí ji návrh zapojení.",
     "line": "Linie {{address}}",
@@ -2401,6 +2426,9 @@
       },
       "onlyEts": "Jen v ETS ({{count}}) – u nás nemají cíl, nezakládají se",
       "onlyOurs": "V ETS chybí ({{count}})",
+      "links": "Vazby na komunikační objekty",
+      "linksMissing": "{{linked}} z {{total}}, chybí {{missing}}",
+      "linksOk": "všech {{total}} adres je navázaných",
       "devices": "Zařízení podle fyzické adresy",
       "physical": "Fyzická adresa",
       "ours": "Návrh",

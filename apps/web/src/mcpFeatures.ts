@@ -542,6 +542,12 @@ export const features = {
       'Kladečský plán průběžné stěny v mm včetně otvorů, vazby rohů, překladů a dořezů. Volitelně pouze jedna řada.',
     schema: z.strictObject({ wallId: id, row: z.int().positive().optional() }),
   },
+  ets_handover: {
+    mode: 'read',
+    description:
+      'Co po importu skupinových adres zbývá nastavit v ETS ručně: u každého přístroje adresy komunikačních objektů (první je vysílací), klávesy, hodnoty scén, zpoždění a časové programy. Výrobky, aplikační programy a jejich parametry návrh neurčuje.',
+    schema: z.strictObject(paging),
+  },
   knx_functions: {
     mode: 'read',
     description:

@@ -367,6 +367,14 @@ export const scenarios: Scenario[] = [
     commands: ['knxFunction.set', 'knxFunction.remove'],
   },
   {
+    name: 'Seznam ručního nastavení v ETS',
+    files: ['editor/KnxHandover.tsx'],
+    tools: ['ets_handover'],
+    outputs: {
+      'editor/KnxHandover.tsx': [{ what: 'seznam CSV', way: { mcp: ['ets_handover'] } }],
+    },
+  },
+  {
     name: 'Porovnání s projektem ETS',
     files: ['editor/KnxEtsImport.tsx'],
     tools: ['list_knx'],

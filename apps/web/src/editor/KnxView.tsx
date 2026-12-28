@@ -33,6 +33,7 @@ import { metres, useCables, useRoutingOptions } from './routing';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { KnxEtsImport } from './KnxEtsImport';
 import { KnxFunctions } from './KnxFunctions';
+import { KnxHandover } from './KnxHandover';
 import { KnxPlanDialog } from './KnxPlanDialog';
 import { KnxProductCheck } from './KnxProductCheck';
 import { KnxSchemeEditor } from './KnxSchemeEditor';
@@ -191,16 +192,12 @@ export function KnxView() {
               {t(format === 'csv' ? 'knx.export' : 'knx.exportXml')}
             </button>
           ))}
+          <KnxHandover />
           <KnxEtsImport memberText={memberText} />
           <KnxProductCheck memberText={memberText} />
         </div>
         {p.groupAddressScheme === 'roles' && <KnxSchemeEditor />}
-        {keys.length > 0 && (
-          <p className="hint">
-            CSV pro ETS6 obsahuje skupinové adresy a popis stisků. Parametry tlačítek a přiřazení
-            komunikačních objektů dokončete v ETS6.
-          </p>
-        )}
+        {keys.length > 0 && <p className="hint">{t('knx.exportHint')}</p>}
         {missing.length > 0 && (
           <p role="alert">
             Povely bez adresy se neexportují ({missing.length}). Použijte Navrhnout adresy a vazby.
