@@ -22,6 +22,24 @@ export function zoomAt(v: View, px: Point, factor: number): View {
   return { scale, x: px.x - w.x * scale, y: px.y - w.y * scale };
 }
 
+/** Posun a zvětšení obrazu nakresleného pro pohled `drawn`, aby odpovídal pohledu `view`. */
+export function viewTransform(drawn: View, view: View): { x: number; y: number; k: number } {
+  const k = view.scale / drawn.scale;
+  return { x: view.x - drawn.x * k, y: view.y - drawn.y * k, k };
+}
+
+/** Zakryje posunutý obraz plátna celé plátno? */
+export const coversCanvas = (
+  t: { x: number; y: number; k: number },
+  { width, height }: { width: number; height: number },
+): boolean => t.x <= 0 && t.y <= 0 && t.x + width * t.k >= width && t.y + height * t.k >= height;
+
+/**
+ * Přepočet px → mm pro tvary, které mají rozměry v px omezené zdola v mm. `minMmPerPx` je
+ * přiblížení, od kterého platí už jen ta omezení: při větším se tvary nemění a nepřekreslují.
+ */
+export const mmPerPx = (view: View, minMmPerPx = 0): number => Math.max(1 / view.scale, minMmPerPx);
+
 /** Souřadnice podlaží → souřadnice projektu a zpět (umístění podlaží). */
 export const localToWorld = (p: Point, pl: FloorPlacement): Point => applyPlacement(p, pl);
 export function worldToLocal(p: Point, pl: FloorPlacement): Point {

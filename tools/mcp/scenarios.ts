@@ -247,6 +247,7 @@ export const scenarios: Scenario[] = [
       'editor/AutoRoutePanel.tsx',
       'editor/AutoRouteLayer.tsx',
       'editor/RouteLayer.tsx',
+      'editor/RouteShapes.tsx',
       'editor/RouteProperties.tsx',
       'editor/InstallationBands.tsx',
     ],
@@ -506,6 +507,7 @@ export const support: Record<string, string> = {
   'editor/Panel.tsx': 'rám postranního panelu',
   'editor/fields.tsx': 'vstupní pole',
   'editor/symbols.tsx': 'značky prvků',
+  'editor/planShapes.tsx': 'tvary půdorysu bez zbytečného překreslení',
   'editor/VectorSvg.tsx': 'zobrazení vektorového listu',
   'editor/ZoomBox.tsx': 'posun a zvětšení',
 };

@@ -13,6 +13,7 @@ import {
   panelFeeder,
   traceToPanel,
 } from '@ed/electrical';
+import { Fragment, memo } from 'react';
 import { Circle, Group, Line, Text } from 'react-konva';
 import { shiftSegment } from '@ed/geometry';
 import { BendHandles } from './BendHandles';
@@ -39,8 +40,9 @@ const STATUS: Record<LinkStatus, string> = {
  * Propojení v půdorysu (M3a): prvek → předchozí prvek → rozvaděč; s trasami (M4) kabel po trase,
  * bez trasy přímá úsečka,
  * ovládací vazby čárkovaně, ikona stavu u prvku a štítek obvodu. Vybraný řetěz se zvýrazní.
+ * Překreslí se, jen když se změní vstupy, proto mají být stálé.
  */
-export function LinkLayer(props: {
+export const LinkLayer = memo(function LinkLayer(props: {
   project: Project;
   views: DeviceView[];
   /** Prvky skryté v zobrazení: jejich kabely, vazby a štítky se nekreslí. */
@@ -52,6 +54,8 @@ export function LinkLayer(props: {
   labels: Map<Id, string>;
   showLabels: boolean;
   px: (n: number) => number;
+  /** Dosah magnetu kuliček zalomení v mm (10 px). */
+  magnetMm: number;
   /** Náhled návrhu: prvky s novým připojením a nové vazby (ovladač|cíl). */
   preview?: { devices: Set<Id>; links: Set<string> } | undefined;
   /** Kabely po trasách (M4) podle klíče `prvek#druh`; bez trasy zůstane přímá čára. */
@@ -338,7 +342,7 @@ export function LinkLayer(props: {
           activeIndex={props.bendIndex}
           onPointClick={props.onPointClick}
           onClick={() => props.onSelectCable?.(sc.deviceId, sc.kind)}
-          magnet={px(10)}
+          magnet={props.magnetMm}
           onSplit={(i, at) => onBend(sc, [...inner.slice(0, i), at, ...inner.slice(i)])}
           onShift={(i, by) => onBend(sc, shiftSegment(xy, i, by).slice(1, -1))}
           onMove={(i, at) =>
@@ -376,7 +380,7 @@ export function LinkLayer(props: {
           const label = props.labels.get(v.device.id);
           const rows = labelRows(v, px);
           return (
-            <Group key={v.device.id} listening={false}>
+            <Fragment key={v.device.id}>
               <Circle
                 x={c.x}
                 y={c.y}
@@ -384,6 +388,7 @@ export function LinkLayer(props: {
                 fill={STATUS[st]}
                 stroke="#fff"
                 strokeWidth={r * 0.35}
+                listening={false}
                 data-testid={`link-status-${st}`}
               />
               {props.showLabels && label && (
@@ -396,12 +401,13 @@ export function LinkLayer(props: {
                   fontSize={rows.circuit.fontSize}
                   fontStyle="bold"
                   fill={hot.has(v.device.id) ? HIGHLIGHT : '#b54708'}
+                  listening={false}
                   data-testid="circuit-label"
                 />
               )}
-            </Group>
+            </Fragment>
           );
         })}
     </Group>
   );
-}
+});

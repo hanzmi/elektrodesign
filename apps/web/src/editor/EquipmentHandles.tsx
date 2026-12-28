@@ -1,6 +1,7 @@
 import { equipmentClearances } from '@ed/geometry';
 import type { Equipment, Point, Project, Id } from '@ed/core';
-import { Circle, Group, Line, Text } from 'react-konva';
+import { Circle, Group, Text } from 'react-konva';
+import { Line } from './planShapes';
 import { useRef } from 'react';
 import type Konva from 'konva';
 

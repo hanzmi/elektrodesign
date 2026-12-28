@@ -39,6 +39,23 @@ async function centers(page: Page, sel: { testid?: string; name?: string }) {
   }, sel);
 }
 
+/** Počet uzlů tras na plátně (kreslí je jeden tvar). */
+async function routeNodes(page: Page) {
+  return page.evaluate(() => {
+    type Node = { getAttr(k: string): unknown };
+    const K = (
+      window as unknown as {
+        Konva: {
+          stages: Array<{ container(): HTMLElement; find(f: (n: Node) => boolean): Node[] }>;
+        };
+      }
+    ).Konva;
+    const stage = K.stages.find((st) => st.container().closest('[data-testid="editor"]'))!;
+    const [shape] = stage.find((n) => n.getAttr('data-testid') === 'route-node');
+    return Number(shape?.getAttr('data-count') ?? 0);
+  });
+}
+
 /** Jméno tvaru, který na plátně zasáhne klik v bodě (plátno zásahů se překresluje se zpožděním). */
 async function hitName(page: Page, at: { x: number; y: number }) {
   return page.evaluate(
@@ -207,7 +224,7 @@ test.describe('zalamování vodičů a tras kuličkami (M4b)', () => {
     await clickMm(page, 3700, 120);
     await page.keyboard.press('Enter');
     await selectMode(page);
-    await expect.poll(async () => (await centers(page, { testid: 'route-node' })).length).toBe(2);
+    await expect.poll(() => routeNodes(page)).toBe(2);
 
     // vybraný uzel ukáže kuličky na svých úsecích
     await clickMm(page, 300, 120);
@@ -215,9 +232,9 @@ test.describe('zalamování vodičů a tras kuličkami (M4b)', () => {
     const mids = await centers(page, { name: 'route-bend-mid' });
     expect(mids).toHaveLength(1);
     await drag(page, mids[0]!, await screen(page, 2000, 1500));
-    await expect.poll(async () => (await centers(page, { testid: 'route-node' })).length).toBe(3);
+    await expect.poll(() => routeNodes(page)).toBe(3);
     await page.keyboard.press('Control+z');
-    await expect.poll(async () => (await centers(page, { testid: 'route-node' })).length).toBe(2);
+    await expect.poll(() => routeNodes(page)).toBe(2);
   });
 
   test('vodič: posun celého úseku kolmo a magnet na pravý úhel', async ({ page }) => {
@@ -268,10 +285,10 @@ test('smazaná trasa nenechá v půdorysu koncové body', async ({ page }) => {
   await clickMm(page, 500, 1000);
   await clickMm(page, 3000, 1000);
   await page.keyboard.press('Enter');
-  await expect.poll(async () => (await centers(page, { testid: 'route-node' })).length).toBe(2);
+  await expect.poll(() => routeNodes(page)).toBe(2);
   // v nástroji Trasa vybrat úsek a smazat klávesou
   await clickMm(page, 1700, 1000);
   await page.keyboard.press('Delete');
   await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 0');
-  await expect.poll(async () => (await centers(page, { testid: 'route-node' })).length).toBe(0);
+  await expect.poll(() => routeNodes(page)).toBe(0);
 });
