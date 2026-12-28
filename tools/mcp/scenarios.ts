@@ -597,6 +597,8 @@ export const scenarios: Scenario[] = [
       'editor/Inspections.tsx',
       'editor/SiteCosts.tsx',
       'editor/SiteOverview.tsx',
+      'editor/SiteLabels.tsx',
+      'siteLabels.ts',
       'editor/SiteStages.tsx',
       'editor/SiteDocs.tsx',
       'editor/diaryDraft.ts',
@@ -622,6 +624,12 @@ export const scenarios: Scenario[] = [
       'project.deleteInvoice',
     ],
     outputs: {
+      'editor/SiteLabels.tsx': [
+        {
+          what: 'štítky s QR kódem PDF',
+          way: { except: 'Tiskne je uživatel, adresa štítku je z jeho prohlížeče.' },
+        },
+      ],
       'export/diary-pdf.ts': [
         {
           what: 'deník PDF',

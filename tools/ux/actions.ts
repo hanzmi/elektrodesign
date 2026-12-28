@@ -1871,6 +1871,15 @@ export const actions: Action[] = [
     DIARY,
   ),
   a(
+    'diary.labels',
+    'Vytisknout štítky s QR kódem, které otevřou prvek a jeho záznamy',
+    'Titulek → Stavební deník → Štítky',
+    'Deník → Štítky',
+    { 'editor/SiteLabels.tsx': ['*'] },
+    'diary',
+    DIARY,
+  ),
+  a(
     'diary.stages',
     'Vést etapy stavby, jejich úkoly, rozpočet a dokumenty',
     'Titulek → Stavební deník → Etapy',

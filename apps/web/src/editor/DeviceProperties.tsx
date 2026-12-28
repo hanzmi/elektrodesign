@@ -1,4 +1,6 @@
 import { RoomBudget } from './RoomBudgetButton';
+import { SiteDiary } from './SiteDiary';
+import { recordPlace } from '../siteLabels';
 import { CableEntry } from './CableEntry';
 import { DeviceGroup } from './DeviceGroup';
 import { SocketLoad } from './SocketLoad';
@@ -58,6 +60,8 @@ export function DeviceProperties(props: { id: Id }) {
       }),
     );
   };
+  const place =
+    pose && recordPlace(project, d.floorId, pose, pl.kind === 'wall' ? pl.wallId : undefined);
   const unbind = () => {
     if (pl.kind !== 'opening') return;
     const o = project.openings[pl.openingId];
@@ -86,6 +90,7 @@ export function DeviceProperties(props: { id: Id }) {
         <LinkStatus deviceId={d.id} labels={labels} testId="link-status" />
       )}
       <RoomBudget key={'budget' + d.id} entityId={d.id} />
+      {place && <SiteDiary key={'site' + d.id} place={place} />}
       {item?.category !== 'panel' && (
         <button data-testid="device-connect" onClick={() => setConnectFor(d.id)}>
           {t('link.open')}

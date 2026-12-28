@@ -19,6 +19,7 @@ import { Inspections } from './Inspections';
 import { entryRows, placeText } from './siteText';
 import { SiteCard } from './SiteCard';
 import { SiteCosts } from './SiteCosts';
+import { SiteLabels } from './SiteLabels';
 import { SiteOverview } from './SiteOverview';
 import { SiteStages } from './SiteStages';
 import { type DiaryDraft, clearDraft, loadDraft } from './diaryDraft';
@@ -100,7 +101,7 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
   );
 }
 type Draft = DiaryEntry | 'new' | 'photo' | 'site' | 'draft' | null;
-const TABS = ['entries', 'photos', 'inspections', 'stages', 'costs'] as const;
+const TABS = ['entries', 'photos', 'inspections', 'stages', 'costs', 'labels'] as const;
 function Diary({
   place: from,
   editing,
@@ -276,6 +277,7 @@ function Diary({
             />
           )}
           {tab === 'costs' && <SiteCosts />}
+          {tab === 'labels' && <SiteLabels />}
           {tab === 'stages' && <SiteStages newTask={newTask} />}
           {tab === 'inspections' && <Inspections place={place} />}
           {tab === 'entries' && (

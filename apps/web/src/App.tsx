@@ -50,6 +50,7 @@ import {
   settleSetAside,
   saveDocument,
 } from './autosave';
+import { findLabel } from './siteLabels';
 import {
   DamagedBackup,
   autoBackup,
@@ -218,6 +219,23 @@ export function App() {
   useEffect(() => {
     if (ready && simple) useProjectStore.getState().requestFit();
   }, [ready, simple, session]);
+
+  // telefon načetl štítek s QR kódem: vybrat prvek a adresu vyčistit, ať se to při obnovení neopakuje
+  useEffect(() => {
+    if (!ready) return;
+    const store = useProjectStore.getState();
+    const found = findLabel(store.project, location.search);
+    if (!found) return;
+    history.replaceState(null, '', location.pathname);
+    if (found === 'missing') {
+      setMessage({ kind: 'info', text: t('labels.missing') });
+      return;
+    }
+    store.setMainView('plan');
+    store.setFloor(found.floorId);
+    store.select(found.selection);
+    if (found.point) store.requestFocus([found.point]);
+  }, [ready, t]);
 
   // hlášení se týká pohledu, ve kterém vzniklo
   useEffect(() => setMessage(null), [mainView]);

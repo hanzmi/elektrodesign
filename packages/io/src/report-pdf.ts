@@ -2,6 +2,9 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, type PDFFont, type PDFImage, rgb } from 'pdf-lib';
 import type { PdfFonts } from './vector';
 
+export { type QrLabel, labelsPdf } from './label-pdf';
+export { qrMatrix } from './qr';
+
 /** Textová sestava: nadpisy, odstavce a fotky pod sebou, s číslovanými stranami. */
 export type ReportBlock =
   | { kind: 'title' | 'heading' | 'text' | 'small'; text: string }
