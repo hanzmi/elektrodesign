@@ -247,3 +247,27 @@
 .site-diary .diary-add {
   margin-bottom: 12px;
 }
+
+.diary-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.diary-table th,
+.diary-table td {
+  padding: 7px 4px;
+  border-bottom: 1px solid #ccdce6;
+  text-align: right;
+}
+.diary-table th:first-child {
+  text-align: left;
+}
+.diary-table tbody th {
+  font-weight: 500;
+}
+.diary-table small {
+  display: block;
+}
+.diary-cost {
+  padding: 8px 0;
+  border-bottom: 1px solid #ccdce6;
+}

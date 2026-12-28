@@ -19,6 +19,7 @@ import { DiaryPhotos } from './DiaryPhotos';
 import { Inspections } from './Inspections';
 import { entryRows, placeText } from './siteText';
 import { SiteCard } from './SiteCard';
+import { SiteCosts } from './SiteCosts';
 import './diary.css';
 
 const billLabel = (i: Invoice) =>
@@ -89,7 +90,7 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
   );
 }
 type Draft = DiaryEntry | 'new' | 'site' | null;
-const TABS = ['entries', 'photos', 'inspections'] as const;
+const TABS = ['entries', 'photos', 'inspections', 'costs'] as const;
 function Diary({
   place: start,
   editing,
@@ -216,6 +217,7 @@ function Diary({
               onEntry={(id) => edit(entries.find((e) => e.id === id) ?? null)}
             />
           )}
+          {tab === 'costs' && <SiteCosts />}
           {tab === 'inspections' && <Inspections place={place} />}
           {tab === 'entries' && (
             <>

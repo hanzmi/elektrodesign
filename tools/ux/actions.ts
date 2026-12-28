@@ -1852,6 +1852,15 @@ export const actions: Action[] = [
     'diary',
     DIARY,
   ),
+  a(
+    'diary.costs',
+    'Sledovat skutečné výdaje, vlastní práci a zůstatek materiálu',
+    'Titulek → Stavební deník → Náklady',
+    'Rozpočet → Skutečné náklady, zkratka v Deníku',
+    { 'editor/SiteCosts.tsx': ['*'] },
+    'diary',
+    DIARY,
+  ),
 
   // Výkresy a MCP
   a(

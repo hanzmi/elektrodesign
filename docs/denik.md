@@ -19,3 +19,13 @@ Model a pravidla jsou v `packages/core/src/site.ts`. MCP kartu, deník i faktury
 - **Stáhnout deník PDF** vytvoří zápisy od nejstaršího s fotkami, kontrolami a číslovanými stranami. Koncepty vynechá. MCP tento soubor nevydá.
 
 Model je v `packages/core/src/inspections.ts`, určení místa v `packages/geometry/src/site-place.ts`.
+
+## Materiál a skutečné náklady
+
+- Činnost a materiál v zápisu jde vybrat z rozpočtu. U připojené faktury tlačítko **převezme její položky do dodávek**. Množství faktura v projektu nemá, doplní ho uživatel a uloží až s celým zápisem.
+- **Zůstatek** = dodáno − zabudováno, podle položky a jednotky, bez konceptů. Stejná dodávka z téže faktury ve více zápisech se označí ke kontrole, sama se neodečte.
+- **Každá faktura se do výdajů počítá jednou**, ať je u kolika chce zápisů. Řemeslníci, půjčovné a doprava se zapisují jako výdaj bez faktury (peníze navíc), nebo jako část faktury (jen rozdělení).
+- **Vlastní hodiny** a jejich ocenění stojí zvlášť a do výdajů nevstupují.
+- **Odhad celkem** = výdaje + dosud nevyfakturovaný plán. Vypíše položky bez ceny, překročené položky a faktury bez položky rozpočtu, protože všechny tři odhad zkreslují.
+
+Výpočet je v `packages/electrical/src/site-cost.ts`, příkazy v `packages/core/src/site-costs.ts`.

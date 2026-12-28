@@ -211,6 +211,11 @@ export const saveInvoice = defineCommand<Omit<Invoice, 'id'> & { id?: Id }>(
 );
 export const deleteInvoice = defineCommand<{ id: Id }>('project.deleteInvoice', (draft, { id }) => {
   if (draft.invoices) draft.invoices = draft.invoices.filter((i) => i.id !== id);
-  for (const entry of draft.diary ?? [])
+  for (const entry of draft.diary ?? []) {
     if (entry.invoiceIds.includes(id)) entry.invoiceIds = entry.invoiceIds.filter((v) => v !== id);
+    for (const g of entry.goods ?? []) if (g.invoiceId === id) delete g.invoiceId;
+  }
+  // výdaj z faktury je jen rozdělení její částky; bez ní by se tvářil jako hotovost
+  if (draft.siteCosts?.items.some((c) => c.invoiceId === id))
+    draft.siteCosts.items = draft.siteCosts.items.filter((c) => c.invoiceId !== id);
 });
