@@ -24,6 +24,23 @@ Hlavní skupina je oblast, střední skupina role a podskupina číslo funkce. J
 
 Export pro ETS je v CSV a v XML (`http://knx.org/xml/ga-export/01`), obojí v UTF-8 s datovými typy.
 
+## Ověření výrobku (.knxprod)
+
+**KNX → Ověřit výrobek** přečte databázi výrobků ETS a porovná komunikační objekty s rolemi, které návrh od vybraného přístroje chce. Do projektu nic neuloží.
+
+| Shoda               | Kdy                                                                   |
+| ------------------- | --------------------------------------------------------------------- |
+| Stejný datový typ   | objekt uvádí stejný podtyp, například 5.001                           |
+| Stejný hlavní typ   | data mají stejný tvar, význam podtypu je potřeba ověřit               |
+| Sedí jen velikost   | výrobce typ neuvádí                                                   |
+| Vhodný objekt chybí | nesedí typ ani směr (povel potřebuje zápis, stav vysílání nebo čtení) |
+
+- Vlastnosti odkazu na objekt mají přednost před objektem samotným. Jeden objekt tak může mít víc podob podle parametrů.
+- Parametry a dynamická část aplikace se nečtou. Přehled ukazuje, co výrobek umí nabídnout, ne co je po nastavení v ETS vidět.
+- U aplikací s moduly se počet opakování nezná, proto se nehlásí nedostatek objektů.
+- Podpis souboru se neověřuje a nic se z něj nespouští.
+- Čtení je ověřené na zkušebním souboru složeném podle struktury OpenKNX, ne na databázi konkrétního výrobce.
+
 ## Fyzické adresy
 
 Přístroj bez adresy dostane první volné číslo od 1 na linii svého rozvaděče, prvek v půdorysu na nejbližší linii. Doplní se i aktory, binární vstupy a brány v rozvaděči. Nová linie vznikne jen v projektu bez linie nebo u rozvaděče s vlastním zdrojem KNX.

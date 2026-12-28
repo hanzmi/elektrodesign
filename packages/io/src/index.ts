@@ -8,3 +8,4 @@ export * from './vector-style';
 export * from './xlsx';
 export * from './dxf';
 export * from './knxproj';
+export * from './knxprod';

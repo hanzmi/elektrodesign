@@ -9,7 +9,7 @@ const require = createRequire(new URL('../../packages/io/package.json', import.m
 const { zipSync } = require('fflate');
 const here = fileURLToPath(new URL('.', import.meta.url));
 
-for (const name of ['ets5', 'ets6', 'e2e']) {
+for (const name of ['ets5', 'ets6', 'e2e', 'product']) {
   const files = {};
   const walk = (dir, prefix) => {
     for (const entry of readdirSync(dir).sort()) {
@@ -19,5 +19,8 @@ for (const name of ['ets5', 'ets6', 'e2e']) {
     }
   };
   walk(join(here, name), '');
-  writeFileSync(join(here, `${name}.knxproj`), zipSync(files));
+  writeFileSync(
+    join(here, `${name}.${name === 'product' ? 'knxprod' : 'knxproj'}`),
+    zipSync(files),
+  );
 }

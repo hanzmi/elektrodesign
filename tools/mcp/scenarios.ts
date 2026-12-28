@@ -369,6 +369,14 @@ export const scenarios: Scenario[] = [
     inputs: { 'editor/KnxEtsImport.tsx': [{ what: '.knxproj', way: { except: LOCAL_FILE } }] },
   },
   {
+    name: 'Ověření výrobku KNX z databáze ETS',
+    files: ['editor/KnxProductCheck.tsx'],
+    tools: ['list_knx'],
+    inputs: {
+      'editor/KnxProductCheck.tsx': [{ what: '.knxprod', way: { except: LOCAL_FILE } }],
+    },
+  },
+  {
     name: 'Osvětlení a LED pásky',
     files: [
       'editor/Lighting.tsx',

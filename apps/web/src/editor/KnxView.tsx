@@ -33,6 +33,7 @@ import { metres, useCables, useRoutingOptions } from './routing';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { KnxEtsImport } from './KnxEtsImport';
 import { KnxPlanDialog } from './KnxPlanDialog';
+import { KnxProductCheck } from './KnxProductCheck';
 import { KnxSchemeEditor } from './KnxSchemeEditor';
 
 /**
@@ -188,6 +189,7 @@ export function KnxView() {
             </button>
           ))}
           <KnxEtsImport memberText={memberText} />
+          <KnxProductCheck memberText={memberText} />
         </div>
         {p.groupAddressScheme === 'roles' && <KnxSchemeEditor />}
         {keys.length > 0 && (

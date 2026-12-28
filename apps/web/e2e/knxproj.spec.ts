@@ -79,4 +79,22 @@ test('projekt z ETS: přehled rozdílů, převzetí přejmenované adresy a zpě
   // převzetí vrátí jedno zpět
   await page.getByRole('button', { name: 'Zpět', exact: true }).click();
   await expect(ga).not.toContainText('Pokoj – strop');
+
+  // výrobek z databáze ETS proti aktoru z návrhu
+  await page
+    .getByTestId('knx-product-input')
+    .setInputFiles({ name: 'x.knxprod', mimeType: 'application/zip', buffer: Buffer.from('x') });
+  await expect(page.getByTestId('knx-product-error')).toContainText('není archiv');
+  await page.getByTestId('knx-product-input').setInputFiles(fixture('product.knxprod'));
+  const product = page.getByTestId('knx-product-dialog');
+  await product.getByLabel('Výrobek', { exact: true }).selectOption({ index: 1 });
+  await expect(product.getByTestId('knx-product-info')).toContainText('12 mA');
+  const role = (name: string) => product.locator(`tr[data-role="${name}"]`);
+  await expect(role('light.switch')).toHaveAttribute('data-match', 'exact');
+  await expect(role('light.switchStatus')).toContainText('3 Kanál A');
+  // modulový aktor stav nehlásí
+  await product.getByLabel('Výrobek', { exact: true }).selectOption({ index: 0 });
+  await expect(role('light.switchStatus')).toHaveAttribute('data-match', 'no');
+  await product.getByTestId('knx-product-close').click();
+  await expect(product).toHaveCount(0);
 });

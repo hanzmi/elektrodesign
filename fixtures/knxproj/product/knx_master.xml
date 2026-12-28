@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<KNX xmlns="http://knx.org/xml/project/20">
+  <MasterData>
+    <Manufacturers>
+      <Manufacturer Id="M-00FA" Name="Zkušební výrobce" />
+    </Manufacturers>
+  </MasterData>
+</KNX>
