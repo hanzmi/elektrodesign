@@ -32,11 +32,25 @@ export const CATALOG_CATEGORIES = [
   'ezsContact',
   'ezsKeypad',
   'ezsSiren',
+  // ústředna a expandér EZS
+  'alarmPanel',
   'rack',
   // přístupový systém: řídicí jednotka, čtečka, interkom, zvonek
   'access',
 ] as const;
 export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
+
+/** Co čidlo EZS hlídá. */
+export const ALARM_SENSORS = [
+  'contact',
+  'motion',
+  'combined',
+  'glass',
+  'smoke',
+  'co',
+  'flood',
+] as const;
+export type AlarmSensor = (typeof ALARM_SENSORS)[number];
 
 export const MOUNTINGS = ['wall', 'ceiling', 'floor', 'din'] as const;
 export type Mounting = (typeof MOUNTINGS)[number];
@@ -137,6 +151,20 @@ export const catalogItemSchema = z.object({
         .optional(),
       /** Prvek EZS na sběrnici ústředny (true) nebo na smyčce / vstupu (false). */
       ezsBus: z.boolean().nullable(),
+      /** Vlastnosti prvku EZS podle listu výrobce. */
+      alarm: z
+        .object({
+          sensor: z.enum(ALARM_SENSORS).optional(),
+          /** Bezdrátový prvek: kabel k ústředně nemá. */
+          wireless: z.boolean().optional(),
+          /** Ústředna, nebo její expandér. */
+          unit: z.enum(['panel', 'expander']).optional(),
+          /** Počet drátových vstupů ústředny nebo expandéru. */
+          inputs: z.int().nonnegative().optional(),
+          standbyMa: z.number().nonnegative().optional(),
+          alarmMa: z.number().nonnegative().optional(),
+        })
+        .optional(),
     })
     .nullable()
     .default(null),

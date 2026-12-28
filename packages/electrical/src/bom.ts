@@ -215,6 +215,7 @@ const CATEGORY_ORDER: Record<CatalogItem['category'], number> = {
   ezsSiren: 18,
   rack: 19,
   access: 14.5,
+  alarmPanel: 14.8,
 };
 
 /**

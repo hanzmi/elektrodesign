@@ -156,6 +156,7 @@ const CATEGORY_ALIASES: Record<string, (typeof CATALOG_CATEGORIES)[number]> = {
   'magnetický kontakt': 'ezsContact',
   'klávesnice ezs': 'ezsKeypad',
   siréna: 'ezsSiren',
+  'ústředna ezs': 'alarmPanel',
   'datový rozvaděč': 'rack',
 };
 const MOUNTING_ALIASES: Record<string, (typeof MOUNTINGS)[number]> = {

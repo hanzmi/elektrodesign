@@ -66,11 +66,15 @@ interface Spot {
   y: number;
   /** Číslo místnosti pro řazení; '' = mimo místnost. */
   room: string;
+  roomName: string;
 }
 
 /** Poloha, podlaží a místnost prvků slaboproudu (pro přiřazení k racku a pořadí portů). */
 function spots(p: Project, ids: Iterable<Id>): Map<Id, Spot> {
-  const rooms = new Map<Id, { number: string; polygon: { x: number; y: number }[] }[]>();
+  const rooms = new Map<
+    Id,
+    { number: string; name: string; polygon: { x: number; y: number }[] }[]
+  >();
   const out = new Map<Id, Spot>();
   for (const id of ids) {
     const d = p.devices[id];
@@ -79,7 +83,15 @@ function spots(p: Project, ids: Iterable<Id>): Map<Id, Spot> {
       rooms.set(
         d.floorId,
         resolveFloorRooms(p, d.floorId).rooms.flatMap((r) =>
-          r.polygon ? [{ number: p.rooms[r.id]?.number ?? '', polygon: r.polygon }] : [],
+          r.polygon
+            ? [
+                {
+                  number: p.rooms[r.id]?.number ?? '',
+                  name: p.rooms[r.id]?.name ?? '',
+                  polygon: r.polygon,
+                },
+              ]
+            : [],
         ),
       );
     const pose = resolveDevice(p, d)?.pose ?? { x: 0, y: 0, rotationDeg: 0 };
@@ -92,9 +104,17 @@ function spots(p: Project, ids: Iterable<Id>): Map<Id, Spot> {
       x: pose.x,
       y: pose.y,
       room: room?.number ?? '',
+      roomName: room?.name ?? '',
     });
   }
   return out;
+}
+
+/** Číslo a název místnosti prvků; mimo místnost prázdné. */
+export function deviceRooms(p: Project, ids: Iterable<Id>): Map<Id, string> {
+  return new Map(
+    [...spots(p, ids)].map(([id, s]) => [id, [s.room, s.roomName].filter(Boolean).join(' ')]),
+  );
 }
 
 const byLabel = (a: { label: string; id: Id }, b: { label: string; id: Id }) =>

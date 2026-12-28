@@ -1,4 +1,8 @@
 {
+  "alarmLinks": {},
+  "alarmPartitions": {},
+  "alarmUnits": {},
+  "alarmZones": {},
   "assemblies": {},
   "busLines": {
     "01KBS35CJ3VHTVACH8DDX70KPY": {
@@ -1564,7 +1568,7 @@
   "routingWeights": {},
   "rulesOverrides": {},
   "rulesProfile": "CZ-2026-12",
-  "schemaVersion": 29,
+  "schemaVersion": 30,
   "vlans": {},
   "voltageV": 230,
   "wallNodes": {},

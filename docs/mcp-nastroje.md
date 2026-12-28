@@ -32,6 +32,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Porovnání s projektem ETS        | `list_knx`                                                                                                                                                                                                          | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Osvětlení a LED pásky            | `simulate_lighting`, `power_report`, `read_strip_product`                                                                                                                                                           | `preview_light_group`, `preview_strip_type`, `preview_strip_swap`, příkazy (1)                                                                                         | –                                                                                                                                                                                                                                      |
 | Racky a datová síť               | `list_racks`, `list_rack_models`, `list_ports`, `list_network`, `network_bom`, `poe_report`, `validate_network`, `network_topology`, `network_plan`, `wifi_coverage`, `rack_check`, `patch_list`, `export_document` | `preview_add_rack_device`, `preview_add_switch`, `preview_switch_port`, `preview_rack_size`, `preview_cabling`, `preview_port_link`, `preview_rack_link`, příkazy (15) | patch list XLSX: `patch_list`                                                                                                                                                                                                          |
+| Zabezpečení (EZS)                | `alarm_system`                                                                                                                                                                                                      | `preview_alarm`, příkazy (8)                                                                                                                                           | –                                                                                                                                                                                                                                      |
 | Kontroly a normy                 | `validate_project`, `validate_network`                                                                                                                                                                              | –                                                                                                                                                                      | –                                                                                                                                                                                                                                      |
 | Materiál a rozpočet              | `bill_of_materials`, `cost_report`, `compare_offers`, `procurement_report`                                                                                                                                          | `preview_item_status`, příkazy (11)                                                                                                                                    | rozpočet XLSX: `bill_of_materials`, `cost_report`; tisk rozpočtu: `bill_of_materials`                                                                                                                                                  |
 | Výkres podlaží                   | `render_plan`, `export_document`                                                                                                                                                                                    | –                                                                                                                                                                      | výkres SVG: `export_document`; výkres PDF: `export_document`; výkres DXF: `export_document`                                                                                                                                            |
@@ -693,6 +694,24 @@ VLAN s podsítěmi IPv4, bránou a rozsahem DHCP a adresy prvků a přístrojů 
 - `limit`: integer
 - `vlanId`: string
 
+### alarm_system
+
+Odkaz: čtení.
+
+Zabezpečení (EZS): ústředny a expandéry s obsazením vstupů, podsystémy, zóny a zapojení čidel (items). Vstupy od 0. connection: input = hvězda na vstup, bus = sběrnice (afterDeviceId je předchozí prvek), output, wireless. issues: noZone, noTamper, zoneType (kouř, CO a voda potřebují svůj typ nebo 24h), alsoKnx (čidlo je i na vstupu KNX), duplicateNumber, emptyZone, noPartition, knxMissing. unlinked jsou nezapojené prvky, withoutUnit ústředny bez záznamu. Zapisuje preview_edit příkazy alarmUnit.set, alarmPartition.set, alarmZone.set, alarmLink.set a jejich remove.
+
+- `offset`: integer
+- `limit`: integer
+- `panelId`: string
+
+### preview_alarm
+
+Odkaz: návrhy.
+
+Automatický návrh zapojení nezapojených prvků EZS: čidlo na nejbližší volný vstup a do vlastní zóny, klávesnice a prvky sběrnice řetězem, siréna na výstup. Stávající zapojení nemění. deviceIds omezí návrh na vybrané prvky. Potvrzuje uživatel.
+
+- `deviceIds`: pole: string
+
 ### network_topology
 
 Odkaz: čtení.
@@ -882,5 +901,6 @@ Schémata vrací `list_editor_commands`.
 - Porovnání s projektem ETS: `knx.sync.apply`
 - Osvětlení a LED pásky: `project.setLedMaxDrop`
 - Racky a datová síť: `lowVoltage.settings`, `netAddress.remove`, `netAddress.set`, `portLink.remove`, `portLink.set`, `rack.create`, `rack.remove`, `rack.update`, `rackDevice.add`, `rackDevice.remove`, `rackDevice.update`, `rackLink.remove`, `rackLink.set`, `vlan.remove`, `vlan.set`
+- Zabezpečení (EZS): `alarmLink.remove`, `alarmLink.set`, `alarmPartition.remove`, `alarmPartition.set`, `alarmUnit.remove`, `alarmUnit.set`, `alarmZone.remove`, `alarmZone.set`
 - Materiál a rozpočet: `cost.removeStatus`, `cost.saveStatus`, `cost.setGroupWaste`, `cost.updateItem`, `cost.updateSettings`, `offer.remove`, `offer.save`, `offer.setLocked`, `offer.use`, `procurement.set`, `project.materialPrice`
 - Stavební deník a faktury: `project.deleteDiaryEntry`, `project.deleteInvoice`, `project.saveDiaryEntry`, `project.saveInvoice`

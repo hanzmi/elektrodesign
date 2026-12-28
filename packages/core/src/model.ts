@@ -9,7 +9,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 29;
+export const SCHEMA_VERSION = 30;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -660,8 +660,11 @@ export interface FrozenPath {
 }
 
 /** Druh kabelu: silový, sběrnice KNX, datový a koaxiální (slaboproud, v2 S2). */
-/** `signal` = vodiče bezpotenciálového kontaktu (okenní kontakt) na binární vstup. */
-export const CABLE_KINDS = ['power', 'bus', 'data', 'coax', 'signal'] as const;
+/**
+ * `signal` = vodiče bezpotenciálového kontaktu (okenní kontakt) na binární vstup,
+ * `alarm` = smyčka, sběrnice nebo výstup zabezpečení (EZS).
+ */
+export const CABLE_KINDS = ['power', 'bus', 'data', 'coax', 'signal', 'alarm'] as const;
 export type CableKind = (typeof CABLE_KINDS)[number];
 
 /**
@@ -800,6 +803,76 @@ export interface NetAddress extends EntityBase {
   rackDeviceId: Id | null;
   /** Pevná adresa IPv4; null = přiděluje DHCP. */
   ip: string | null;
+}
+
+/** Zapojení prvku EZS: vstup (hvězda), sběrnice, výstup (siréna) nebo bezdrátově. */
+export const ALARM_CONNECTIONS = ['input', 'bus', 'output', 'wireless'] as const;
+export type AlarmConnection = (typeof ALARM_CONNECTIONS)[number];
+/** Sabotážní kontakt: žádný, ve stejné smyčce s čidlem, nebo na vlastním vstupu. */
+export const ALARM_TAMPERS = ['none', 'loop', 'separate'] as const;
+export type AlarmTamper = (typeof ALARM_TAMPERS)[number];
+/** Reakce zóny: okamžitá, zpožděná, následná, 24hodinová, požár, plyn, zaplavení. */
+export const ALARM_ZONE_TYPES = [
+  'instant',
+  'delayed',
+  'follow',
+  '24h',
+  'fire',
+  'gas',
+  'flood',
+] as const;
+export type AlarmZoneType = (typeof ALARM_ZONE_TYPES)[number];
+
+/** Ústředna EZS, nebo její expandér (`panelId`). */
+export interface AlarmUnit extends EntityBase {
+  /** Prvek ve výkresu. */
+  deviceId: Id;
+  /** null = ústředna; jinak ústředna, ke které expandér patří. */
+  panelId: Id | null;
+  label: string;
+  /** Počet drátových vstupů. */
+  inputs: number;
+  /** Expandér: předchozí prvek na sběrnici; null = přímo z ústředny. */
+  afterDeviceId: Id | null;
+  /** Vlastní klidový odběr, mA; null = nezadáno. */
+  standbyMa: number | null;
+  /** Proud, který zdroj jednotky dodá, mA; null = nezadáno. */
+  supplyMa: number | null;
+  batteryAh: number | null;
+  /** Požadovaná doba zálohy, h; null = nezadáno. */
+  backupHours: number | null;
+}
+
+export interface AlarmPartition extends EntityBase {
+  /** Ústředna. */
+  panelId: Id;
+  number: number;
+  name: string;
+}
+
+export interface AlarmZone extends EntityBase {
+  /** Ústředna. */
+  panelId: Id;
+  number: number;
+  name: string;
+  type: AlarmZoneType;
+  partitionIds: Id[];
+  /** Skupinová adresa KNX se stavem zóny; null = bez vazby. */
+  knxAddress: string | null;
+}
+
+/** Zapojení prvku EZS (čidlo, klávesnice, siréna) k ústředně nebo expandéru. */
+export interface AlarmLink extends EntityBase {
+  deviceId: Id;
+  unitId: Id;
+  connection: AlarmConnection;
+  /** Vstup jednotky od 0; jen u zapojení na vstup. */
+  input: number | null;
+  tamper: AlarmTamper;
+  tamperInput: number | null;
+  /** Sběrnice: předchozí prvek; null = přímo z jednotky. */
+  afterDeviceId: Id | null;
+  zoneId: Id | null;
 }
 
 /** Nastavení slaboproudu v projektu (v2 S2 Q67, Q69). */
@@ -1087,6 +1160,10 @@ export interface Project {
   rackLinks: Record<Id, RackLink>;
   vlans: Record<Id, Vlan>;
   netAddresses: Record<Id, NetAddress>;
+  alarmUnits: Record<Id, AlarmUnit>;
+  alarmPartitions: Record<Id, AlarmPartition>;
+  alarmZones: Record<Id, AlarmZone>;
+  alarmLinks: Record<Id, AlarmLink>;
   lowVoltage: LowVoltageSettings;
   cableReserves: CableReserves;
   /** Nastavení návrhu tras; chybí = výchozí (`DEFAULT_AUTO_ROUTE`). */
@@ -1186,6 +1263,10 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     rackLinks: {},
     vlans: {},
     netAddresses: {},
+    alarmUnits: {},
+    alarmPartitions: {},
+    alarmZones: {},
+    alarmLinks: {},
     offers: {},
     lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
     circuitLabels: {},

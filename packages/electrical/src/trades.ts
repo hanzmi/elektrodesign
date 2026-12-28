@@ -2,6 +2,7 @@ import { catalogItemSchema, extraProducts } from '@ed/catalog';
 import type { ControlTarget, Id, PanelDevice, Project } from '@ed/core';
 import { type BomTrade, deviceTrade } from './project-bom';
 import type { ItemOf } from './led';
+import { isLowVoltageCable } from './routing/route';
 
 /**
  * Které profese se týká rozdíl dvou stavů projektu. Podle toho se omezují návrhy zvenku: posuzuje
@@ -128,7 +129,7 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
         ? null
         : c.kind === 'bus'
           ? ['knx']
-          : c.kind === 'data' || c.kind === 'coax'
+          : isLowVoltageCable(c.kind)
             ? ['lowVoltage']
             : ['electrical'],
     routes: (r, p) => route(p, r.id),
@@ -148,6 +149,10 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
     rackLinks: lowVoltage,
     vlans: lowVoltage,
     netAddresses: lowVoltage,
+    alarmUnits: lowVoltage,
+    alarmPartitions: lowVoltage,
+    alarmZones: lowVoltage,
+    alarmLinks: lowVoltage,
     // nabídka obvykle míchá profese, proto je společná
     offers: () => [],
   };

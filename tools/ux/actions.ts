@@ -62,6 +62,7 @@ const PANEL = 'Rozvaděč';
 const KNX = 'KNX, adresy a šablony místností';
 const LIGHT = 'Osvětlení a LED pásky';
 const RACK = 'Racky a datová síť';
+const ALARM = 'Zabezpečení (EZS)';
 const CHECKS = 'Kontroly a normy';
 const BUDGET = 'Materiál a rozpočet';
 const DIARY = 'Stavební deník a faktury';
@@ -1464,6 +1465,16 @@ export const actions: Action[] = [
     'rack',
     RACK,
     { ...FULL, when: 'V projektu je Wi-Fi AP.' },
+  ),
+  a(
+    'alarm.system',
+    'Nastavit ústřednu, zóny, podsystémy a zapojení čidel',
+    'EZS → Ústředna, Zóny, Zapojení',
+    'Zabezpečení → Ústředna a zóny',
+    { 'editor/AlarmView.tsx': ['*'] },
+    'alarm',
+    ALARM,
+    { ...FULL, when: 'Ve výkresu je prvek EZS.' },
   ),
   a(
     'rack.vlan',

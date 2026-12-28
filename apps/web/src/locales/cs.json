@@ -1309,6 +1309,7 @@
       "ezsContact": "Magnetický kontakt EZS",
       "ezsKeypad": "Klávesnice EZS",
       "ezsSiren": "Siréna EZS",
+      "alarmPanel": "Ústředna EZS",
       "rack": "Datový rozvaděč",
       "access": "Přístupový systém"
     },
@@ -2076,7 +2077,8 @@
     "knx": "KNX",
     "cables": "Kabely",
     "panel": "Rozvaděč",
-    "rack": "Rack"
+    "rack": "Rack",
+    "alarm": "EZS"
   },
   "topology": {
     "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",
@@ -2481,7 +2483,8 @@
       "bus": "KNX",
       "signal": "signální",
       "data": "datový",
-      "coax": "koaxiální"
+      "coax": "koaxiální",
+      "alarm": "EZS"
     },
     "kindCol": "Druh"
   },
@@ -2955,6 +2958,8 @@
       "ezsPir": "Pohybový detektor EZS, infračervený",
       "ezsContact": "Magnetický kontakt EZS (MK)",
       "ezsKeypad": "Klávesnice EZS (KL)",
+      "alarmPanel": "Ústředna EZS (EZS)",
+      "alarmExpander": "Expandér EZS (EX)",
       "ezsSiren": "Siréna EZS",
       "rack": "Datový rozvaděč (DR)",
       "access": "Přístupový systém (ACS)"
@@ -3055,6 +3060,84 @@
       "ok": "v rozpočtu",
       "has": "PoE",
       "budgetW": "PoE rozpočet (W)"
+    }
+  },
+  "alarm": {
+    "title": "Zabezpečení (EZS)",
+    "empty": "Zatím žádná ústředna. Vlož z katalogu prvek Ústředna EZS.",
+    "create": "Založit {{label}}",
+    "needsPanel": "Nejdřív založ ústřednu.",
+    "units": "Ústředna a expandéry",
+    "partitions": "Podsystémy",
+    "zones": "Zóny",
+    "links": "Zapojení prvků",
+    "unlinked": "Nezapojené prvky",
+    "label": "Označení",
+    "device": "Prvek",
+    "inputs": "Vstupů",
+    "used": "Obsazeno",
+    "after": "Na sběrnici za",
+    "direct": "přímo z ústředny",
+    "number": "Číslo",
+    "name": "Název",
+    "type": "Typ",
+    "inPartitions": "V podsystémech",
+    "knxAddress": "Adresa KNX",
+    "state": "Stav",
+    "unit": "Jednotka",
+    "connection": "Zapojení",
+    "input": "Vstup",
+    "tamper": "Tamper",
+    "tamperInput": "Vstup tamperu",
+    "zone": "Zóna",
+    "noZone": "bez zóny",
+    "addZone": "Přidat zónu",
+    "addPartition": "Přidat podsystém",
+    "newZone": "Zóna {{n}}",
+    "newPartition": "Podsystém {{n}}",
+    "connect": "Zapojit",
+    "remove": "Odebrat",
+    "connections": {
+      "input": "hvězda na vstup",
+      "bus": "sběrnice",
+      "output": "výstup",
+      "wireless": "bezdrátově"
+    },
+    "tampers": {
+      "none": "bez tamperu",
+      "loop": "ve smyčce čidla",
+      "separate": "vlastní vstup"
+    },
+    "types": {
+      "instant": "okamžitá",
+      "delayed": "zpožděná",
+      "follow": "následná",
+      "24h": "24hodinová",
+      "fire": "požár",
+      "gas": "plyn",
+      "flood": "zaplavení"
+    },
+    "issue": {
+      "noZone": "čidlo nemá zónu",
+      "noTamper": "tamper není zapojený",
+      "alsoKnx": "prvek je zapojený i na vstup KNX",
+      "zoneType": "typ zóny neodpovídá čidlu",
+      "duplicateNumber": "číslo se opakuje",
+      "emptyZone": "zóna nemá čidlo",
+      "noPartition": "zóna není v podsystému",
+      "knxMissing": "adresa KNX v projektu není"
+    },
+    "propose": "Navrhnout zapojení",
+    "proposal": "Návrh zapojení",
+    "apply_one": "Zapojit {{count}} prvek",
+    "apply_few": "Zapojit {{count}} prvky",
+    "apply_many": "Zapojit {{count}} prvku",
+    "apply_other": "Zapojit {{count}} prvků",
+    "cancel": "Zavřít",
+    "nothing": "Není co zapojit.",
+    "warning": {
+      "noUnit": "Chybí ústředna.",
+      "inputsFull": "Bez volného vstupu zůstalo prvků: {{count}}. Přidej expandér nebo vstupy."
     }
   },
   "vlan": {

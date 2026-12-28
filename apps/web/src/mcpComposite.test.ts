@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import { type Id, renameProject } from '@ed/core';
-import { type BomTrade, projectCatalogItems } from '@ed/electrical';
+import { type BomTrade, cableTable, projectCatalogItems } from '@ed/electrical';
 import { placeDevice, setDeviceFlags } from '@ed/geometry';
 import { loadEdc, saveEdc } from '@ed/io';
 import { addRackDevice, createRack, linkPort, updateRackDevice } from '@ed/lowvoltage';
@@ -1046,6 +1046,76 @@ describe('propojení přístrojů ve dvou racích', () => {
       },
     });
     await expect(edit(change)).rejects.toThrow(/zamčen/i);
+  });
+
+  it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {
+    const floorId = reference.floorOrder[0]!;
+    const place = (catalogCode: string, x: number) => {
+      const id = ids.next();
+      store().dispatch(
+        placeDevice({
+          id,
+          floorId,
+          catalogCode,
+          placement: { kind: 'free', x, y: 500, rotationDeg: 0 },
+          mounting: 'wall',
+          heightMm: 300,
+        }),
+      );
+      return id;
+    };
+    const [ust, pir, keypad] = [
+      place('GEN-EZS-UST', 500),
+      place('GEN-EZS-PIR', 1500),
+      place('GEN-EZS-KL', 2500),
+    ];
+    type System = {
+      units: { id: Id; usedInputs: number }[];
+      unlinked: Id[];
+      withoutUnit: Id[];
+      items: { id: Id; deviceId: Id; issues: string[] }[];
+    };
+    const system = async () => (await call('alarm_system', { offset: 0, limit: 50 })) as System;
+    expect(await system()).toMatchObject({ withoutUnit: [ust], units: [] });
+    await expect(call('preview_alarm', {})).rejects.toThrow('Chybí ústředna');
+    const made = await edit([
+      command('alarmUnit.set', { deviceId: ust, label: 'EZS1', inputs: 8 }, '$u'),
+    ]);
+    session.approve(pending!);
+    const unit = made.impact.ids['$u']!;
+    const before = project();
+
+    const plan = (await call('preview_alarm', {})) as { proposalId: string };
+    expect(project()).toBe(before);
+    const stale = pending!;
+    session.approve(stale);
+    const wired = project();
+    expect(Object.values(wired.alarmLinks).map((l) => [l.deviceId, l.connection])).toEqual([
+      [pir, 'input'],
+      [keypad, 'bus'],
+    ]);
+    expect(await system()).toMatchObject({ units: [{ usedInputs: 1 }], unlinked: [] });
+    expect(loadEdc(saveEdc(wired)).project).toEqual(wired);
+    const cables = cableTable(wired, routing()).rows.filter((c) => c.kind === 'alarm');
+    expect(cables.map((c) => c.id).sort()).toEqual(['EZS1.01', 'EZS Klávesnice EZS'].sort());
+    await call('undo_proposal', { proposalId: plan.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(before);
+
+    await call('preview_alarm', { deviceIds: [pir] });
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().alarmLinks).toEqual({});
+
+    store().replace({
+      ...wired,
+      alarmUnits: { [unit]: { ...wired.alarmUnits[unit]!, locked: true } },
+    });
+    const [zone] = Object.values(wired.alarmZones);
+    await expect(
+      edit([command('alarmZone.set', { id: zone!.id, type: 'delayed' })]),
+    ).rejects.toThrow('Zamčená jednotka EZS');
   });
 
   it('odhad pokrytí Wi-Fi nic neukládá a materiál stěn mění výsledek', async () => {

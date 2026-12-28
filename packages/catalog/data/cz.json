@@ -4243,6 +4243,81 @@
       "datasheetUrl": null
     },
     {
+      "code": "GEN-EZS-UST",
+      "category": "alarmPanel",
+      "manufacturer": null,
+      "series": null,
+      "name": "Ústředna EZS",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "alarmPanel",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": {
+        "powerW": null,
+        "phases": 1,
+        "circuitKind": "fixed",
+        "ownCircuit": false,
+        "rcdRequired": null
+      },
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null,
+        "alarm": { "unit": "panel" }
+      },
+      "ports": [
+        {
+          "type": "power",
+          "cores": null,
+          "cableTypes": []
+        },
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-EXP",
+      "category": "alarmPanel",
+      "manufacturer": null,
+      "series": null,
+      "name": "Expandér EZS",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "alarmExpander",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": true,
+        "alarm": { "unit": "expander" }
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
       "code": "GEN-DR",
       "category": "rack",
       "manufacturer": null,

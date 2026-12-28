@@ -16,7 +16,14 @@ import {
   setRouteDiscipline,
   snapToWallFace,
 } from '@ed/geometry';
-import { addRackDevice, createRack, linkPort, setLowVoltageSettings } from '@ed/lowvoltage';
+import {
+  addRackDevice,
+  createRack,
+  linkPort,
+  setAlarmLink,
+  setAlarmUnit,
+  setLowVoltageSettings,
+} from '@ed/lowvoltage';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import { addPanelDevice, connectDevice, createPanel } from '../connection-commands';
@@ -97,6 +104,8 @@ function build() {
       return p;
     },
     run,
+    ids,
+    place,
     outlet,
     socket,
     drDev,
@@ -155,5 +164,36 @@ describe('slaboproudé kabely do hvězdy (v2 S2)', () => {
       ['DR1/P1.01', 'DR1', 'DR1', 0],
       ['DR1/P1.07', 'DR1', 'DR1', 1],
     ]);
+  });
+});
+
+describe('kabely zabezpečení (v2 S3)', () => {
+  it('hvězda na vstup, sběrnice řetězem, bezdrátový prvek bez kabelu', () => {
+    const b = build();
+    const at = (code: string, x: number) => b.place(code, x);
+    const [ust, ex, mk, kl, sir] = [
+      at('GEN-EZS-UST', 1800),
+      at('GEN-EZS-EXP', 2400),
+      at('GEN-EZS-MK', 3000),
+      at('GEN-EZS-KL', 3600),
+      at('GEN-EZS-SIR', 4200),
+    ];
+    const [panel, exp] = [b.ids.next(), b.ids.next()];
+    b.run(setAlarmUnit({ id: panel, deviceId: ust, label: 'EZS1', inputs: 8 }));
+    b.run(setAlarmUnit({ id: exp, deviceId: ex, panelId: panel, label: 'EX1', inputs: 8 }));
+    b.run(setAlarmLink({ deviceId: mk, unitId: exp, input: 1 }));
+    b.run(setAlarmLink({ deviceId: kl, unitId: exp, connection: 'bus', afterDeviceId: ex }));
+    b.run(setAlarmLink({ deviceId: sir, unitId: panel, connection: 'wireless' }));
+    const rows = cableTable(b.p, opts).rows.filter((r) => r.kind === 'alarm');
+    const of = (id: Id) => rows.find((r) => r.deviceId === id);
+    expect(of(mk)).toMatchObject({
+      id: 'EX1.02',
+      circuit: 'EX1',
+      toDeviceId: ex,
+      cableType: 'EIB-YStY 2×2×0,8 Eca (4 kV)',
+    });
+    expect(of(kl)).toMatchObject({ circuit: 'EX1', toDeviceId: ex, cableType: null });
+    expect(of(ex)).toMatchObject({ id: 'EX1', circuit: 'EZS1', toDeviceId: ust });
+    expect(of(sir)).toBeUndefined();
   });
 });

@@ -31,7 +31,7 @@ type ItemOf = (code: string) => CatalogItem | null;
 /** Výchozí kabel prvku: z přípojného místa daného druhu, jinak výchozí kabel položky. */
 export function defaultCableType(item: CatalogItem | null, kind: CableKind): string | null {
   if (!item) return null;
-  const type = kind === 'bus' ? 'knx' : kind === 'signal' ? 'signal' : 'power';
+  const type = kind === 'bus' ? 'knx' : kind === 'signal' || kind === 'alarm' ? kind : 'power';
   const port = item.ports.find((x) => x.type === type);
   if (port?.cableTypes[0]) return port.cableTypes[0];
   if (kind === 'bus' && item.ports.some((x) => x.type === 'power')) return null;
@@ -182,6 +182,32 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
       lineId: null,
     });
   }
+  const alarm = (deviceId: Id, unitId: Id, after: Id | null) => {
+    const toDeviceId = after ?? p.alarmUnits[unitId]?.deviceId;
+    if (!toDeviceId || !p.devices[toDeviceId] || !p.devices[deviceId]) return;
+    out.push({
+      deviceId,
+      kind: 'alarm',
+      port: 0,
+      toDeviceId,
+      toPanel: after === null,
+      defaultType: defaultCableType(item(deviceId), 'alarm'),
+      lineId: null,
+    });
+  };
+  for (const u of Object.values(p.alarmUnits))
+    if (u.panelId) alarm(u.deviceId, u.panelId, u.afterDeviceId);
+  for (const l of Object.values(p.alarmLinks))
+    if (l.connection !== 'wireless') {
+      const unit = p.alarmUnits[l.unitId];
+      // sběrnice vede z ústředny, i když prvek patří k expandéru
+      if (unit)
+        alarm(
+          l.deviceId,
+          l.connection === 'bus' ? (unit.panelId ?? unit.id) : unit.id,
+          l.afterDeviceId,
+        );
+    }
   return out.sort(
     (a, b) =>
       a.kind.localeCompare(b.kind) || a.deviceId.localeCompare(b.deviceId) || a.port - b.port,

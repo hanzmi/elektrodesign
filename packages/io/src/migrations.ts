@@ -251,6 +251,15 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v30: zabezpečení (EZS); stávající projekty žádné nemají. */
+  29: (raw) => ({
+    ...raw,
+    schemaVersion: 30,
+    alarmUnits: {},
+    alarmPartitions: {},
+    alarmZones: {},
+    alarmLinks: {},
+  }),
   /** v29: VLAN a adresy; stávající projekty žádné nemají. */
   28: (raw) => ({ ...raw, schemaVersion: 29, vlans: {}, netAddresses: {} }),
   /** v28: propojení aktivních přístrojů racků; stávající projekty žádné nemají. */

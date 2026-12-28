@@ -441,6 +441,13 @@ export const scenarios: Scenario[] = [
     automation: { proposeCabling: { mcp: ['preview_cabling'] } },
   },
   {
+    name: 'Zabezpečení (EZS)',
+    files: ['editor/AlarmView.tsx'],
+    tools: ['alarm_system', 'preview_alarm'],
+    commands: ['alarmUnit.', 'alarmPartition.', 'alarmZone.', 'alarmLink.'],
+    automation: { proposeAlarm: { mcp: ['preview_alarm'] } },
+  },
+  {
     name: 'Kontroly a normy',
     files: [
       'editor/FindingsPanel.tsx',

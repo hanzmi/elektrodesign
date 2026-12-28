@@ -17,6 +17,7 @@ export const LOW_VOLTAGE_CATEGORIES = [
   'ezsContact',
   'ezsKeypad',
   'ezsSiren',
+  'alarmPanel',
   'rack',
   'access',
 ] as const satisfies readonly CatalogCategory[];

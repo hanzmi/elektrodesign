@@ -70,7 +70,14 @@ import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCata
 import { ReviewPanel } from './editor/ReviewPanel';
 import { AutoRoutePanel } from './editor/AutoRoutePanel';
 import { ProposalPanel } from './editor/ProposalPanel';
-import { CablesView, KnxView, PanelView, RackView, Topology } from './editor/SecondaryView';
+import {
+  AlarmView,
+  CablesView,
+  KnxView,
+  PanelView,
+  RackView,
+  Topology,
+} from './editor/SecondaryView';
 import { FindingsPanel } from './editor/FindingsPanel';
 import { HelpPanel } from './editor/HelpPanel';
 import { XLSX_MIME, downloadBytes, projectFileName } from './file';
@@ -674,6 +681,7 @@ export function App() {
             {mainView === 'cables' && <CablesView />}
             {mainView === 'panel' && <PanelView />}
             {mainView === 'rack' && <RackView />}
+            {mainView === 'alarm' && <AlarmView />}
             <FindingsPanel />
             <HelpPanel />
 

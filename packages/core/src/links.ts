@@ -145,6 +145,40 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
   for (const a of Object.values(d.netAddresses))
     if (a.deviceId === deviceId) delete d.netAddresses[a.id];
   for (const r of Object.values(d.racks)) if (r.deviceId === deviceId) removeRackCascade(d, r.id);
+  for (const l of Object.values(d.alarmLinks))
+    if (l.deviceId === deviceId) {
+      bridgeAlarmBus(d, deviceId, l.afterDeviceId);
+      delete d.alarmLinks[l.id];
+    }
+  for (const u of Object.values(d.alarmUnits))
+    if (u.deviceId === deviceId) removeAlarmUnitCascade(d, u.id);
+}
+
+/** Prvky na sběrnici EZS za vyřazeným prvkem naváže na jeho předchůdce. */
+export function bridgeAlarmBus(d: D, deviceId: Id, before: Id | null): void {
+  for (const x of [...Object.values(d.alarmLinks), ...Object.values(d.alarmUnits)])
+    if (x.afterDeviceId === deviceId) x.afterDeviceId = before;
+}
+
+/** Smaže jednotku EZS se zapojením; u ústředny i její expandéry, zóny a podsystémy. */
+export function removeAlarmUnitCascade(d: D, unitId: Id): void {
+  const unit = d.alarmUnits[unitId];
+  if (!unit) return;
+  if (unit.panelId === null) {
+    for (const u of Object.values(d.alarmUnits))
+      if (u.panelId === unitId) removeAlarmUnitCascade(d, u.id);
+    for (const x of Object.values(d.alarmZones))
+      if (x.panelId === unitId) delete d.alarmZones[x.id];
+    for (const x of Object.values(d.alarmPartitions))
+      if (x.panelId === unitId) delete d.alarmPartitions[x.id];
+  }
+  bridgeAlarmBus(d, unit.deviceId, unit.afterDeviceId);
+  for (const l of Object.values(d.alarmLinks))
+    if (l.unitId === unitId) {
+      bridgeAlarmBus(d, l.deviceId, l.afterDeviceId);
+      delete d.alarmLinks[l.id];
+    }
+  delete d.alarmUnits[unitId];
 }
 
 /** Smaže přístroj racku a propojení portů, která na něj vedou (patch kabel ze switche se odpojí). */

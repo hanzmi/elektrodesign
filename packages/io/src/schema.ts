@@ -36,6 +36,9 @@ import {
   demandFactorSchema,
   loadSettingsSchema,
   isId,
+  ALARM_CONNECTIONS,
+  ALARM_TAMPERS,
+  ALARM_ZONE_TYPES,
 } from '@ed/core';
 import { z } from 'zod';
 
@@ -609,6 +612,46 @@ export const netAddressSchema = z.strictObject({
   ip: ipv4.nullable(),
 });
 
+const amount = z.number().nonnegative().nullable();
+export const alarmUnitSchema = z.strictObject({
+  ...entity,
+  deviceId: id,
+  panelId: id.nullable(),
+  label: z.string().min(1),
+  inputs: z.int().min(0).max(1000),
+  afterDeviceId: id.nullable(),
+  standbyMa: amount,
+  supplyMa: amount,
+  batteryAh: amount,
+  backupHours: amount,
+});
+export const alarmPartitionSchema = z.strictObject({
+  ...entity,
+  panelId: id,
+  number: z.int().min(1).max(9999),
+  name: z.string().min(1),
+});
+export const alarmZoneSchema = z.strictObject({
+  ...entity,
+  panelId: id,
+  number: z.int().min(1).max(9999),
+  name: z.string().min(1),
+  type: z.enum(ALARM_ZONE_TYPES),
+  partitionIds: z.array(id),
+  knxAddress: z.string().nullable(),
+});
+export const alarmLinkSchema = z.strictObject({
+  ...entity,
+  deviceId: id,
+  unitId: id,
+  connection: z.enum(ALARM_CONNECTIONS),
+  input: z.int().nonnegative().nullable(),
+  tamper: z.enum(ALARM_TAMPERS),
+  tamperInput: z.int().nonnegative().nullable(),
+  afterDeviceId: id.nullable(),
+  zoneId: id.nullable(),
+});
+
 /** Kopie katalogové položky: jádro zná jen kód, strukturu ověřuje @ed/catalog. */
 const catalogItemSnapshotSchema = z.looseObject({ code: z.string().min(1) });
 
@@ -741,6 +784,10 @@ export const projectSchema = z
     rackLinks: z.record(z.string(), rackLinkSchema),
     vlans: z.record(z.string(), vlanSchema),
     netAddresses: z.record(z.string(), netAddressSchema),
+    alarmUnits: z.record(z.string(), alarmUnitSchema),
+    alarmPartitions: z.record(z.string(), alarmPartitionSchema),
+    alarmZones: z.record(z.string(), alarmZoneSchema),
+    alarmLinks: z.record(z.string(), alarmLinkSchema),
     diary: z
       .array(
         z.object({
@@ -900,6 +947,10 @@ export const projectSchema = z
       'rackLinks',
       'vlans',
       'netAddresses',
+      'alarmUnits',
+      'alarmPartitions',
+      'alarmZones',
+      'alarmLinks',
       'offers',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
@@ -1086,6 +1137,66 @@ export const projectSchema = z
         path,
         'Adresa nepatří právě jednomu prvku.',
       );
+    }
+    const isPanel = (unitId: string) => p.alarmUnits[unitId]?.panelId === null;
+    const wired = new Set<string>();
+    for (const u of Object.values(p.alarmUnits)) {
+      const path = ['alarmUnits', u.id];
+      ref(u.deviceId in p.devices, path, 'Jednotka EZS nemá prvek ve výkresu.');
+      ref(u.panelId === null || isPanel(u.panelId), path, 'Expandér nemá ústřednu.');
+      ref(!wired.has(u.deviceId), path, 'Prvek je v EZS dvakrát.');
+      wired.add(u.deviceId);
+    }
+    for (const x of Object.values(p.alarmPartitions))
+      ref(isPanel(x.panelId), ['alarmPartitions', x.id], 'Podsystém nemá ústřednu.');
+    for (const x of Object.values(p.alarmZones)) {
+      ref(isPanel(x.panelId), ['alarmZones', x.id], 'Zóna nemá ústřednu.');
+      for (const v of x.partitionIds)
+        ref(
+          p.alarmPartitions[v]?.panelId === x.panelId,
+          ['alarmZones', x.id],
+          'Zóna odkazuje na podsystém jiné ústředny.',
+        );
+    }
+    const inputsUsed = new Set<string>();
+    for (const l of Object.values(p.alarmLinks)) {
+      const path = ['alarmLinks', l.id];
+      const unit = p.alarmUnits[l.unitId];
+      ref(l.deviceId in p.devices, path, 'Zapojení EZS nemá prvek ve výkresu.');
+      ref(!!unit, path, 'Zapojení EZS nemá ústřednu ani expandér.');
+      ref(!wired.has(l.deviceId), path, 'Prvek je v EZS dvakrát.');
+      wired.add(l.deviceId);
+      ref(
+        l.zoneId === null ||
+          (!!unit && p.alarmZones[l.zoneId]?.panelId === (unit.panelId ?? unit.id)),
+        path,
+        'Zapojení odkazuje na zónu jiné ústředny.',
+      );
+      for (const i of [l.input, l.tamperInput]) {
+        if (i === null) continue;
+        const key = l.unitId + '#' + i;
+        ref(!unit || i < unit.inputs, path, 'Vstup jednotka EZS nemá.');
+        ref(!inputsUsed.has(key), path, 'Vstup EZS je obsazený dvakrát.');
+        inputsUsed.add(key);
+      }
+    }
+    // sběrnice: předchůdce leží na téže sběrnici a řetěz nemá smyčku
+    const previous = new Map<string, { panel: string; after: string | null }>();
+    for (const u of Object.values(p.alarmUnits))
+      if (u.panelId) previous.set(u.deviceId, { panel: u.panelId, after: u.afterDeviceId });
+    for (const l of Object.values(p.alarmLinks)) {
+      const unit = p.alarmUnits[l.unitId];
+      if (l.connection === 'bus' && unit)
+        previous.set(l.deviceId, { panel: unit.panelId ?? unit.id, after: l.afterDeviceId });
+    }
+    for (const x of [...Object.values(p.alarmUnits), ...Object.values(p.alarmLinks)]) {
+      const seen = new Set<string>([x.deviceId]);
+      let ok = x.afterDeviceId === null || previous.has(x.deviceId);
+      for (let cur: string | null = x.afterDeviceId; ok && cur; cur = previous.get(cur)!.after) {
+        ok = !seen.has(cur) && previous.get(cur)?.panel === previous.get(x.deviceId)?.panel;
+        seen.add(cur);
+      }
+      ref(ok, ['alarm', x.id], 'Sběrnice EZS je přerušená nebo tvoří smyčku.');
     }
     for (const pd of Object.values(p.panelDevices)) {
       ref(pd.panelId in p.panels, ['panelDevices', pd.id, 'panelId'], 'Přístroj nemá rozvaděč.');
