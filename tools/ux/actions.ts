@@ -1139,6 +1139,16 @@ export const actions: Action[] = [
     FULL,
   ),
   a(
+    'knx.simulate',
+    'Vyzkoušet ovládání v simulaci',
+    'KNX → Simulace ovládání',
+    'Zapojení → KNX',
+    { 'editor/KnxSimulation.tsx': ['*'] },
+    'knx-plan',
+    'Simulace ovládání KNX',
+    FULL,
+  ),
+  a(
     'knx.handover',
     'Zobrazit, co zbývá nastavit v ETS',
     'KNX → Co nastavit v ETS',
