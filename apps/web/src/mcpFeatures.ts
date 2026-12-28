@@ -368,6 +368,12 @@ export const features = {
       status: z.enum(['ok', 'over', 'unverified', 'unknown']).optional(),
     }),
   },
+  panel_check: {
+    mode: 'read',
+    description:
+      'Kontrola skříně rozvaděče: obsazení a volno v řadách v modulech, rezerva, rozměry v mm, ztrátový výkon ve W proti limitu výrobce skříně, potřebné hřebeny a chybějící objednací čísla. Stav je ok, over nebo unknown, missing říká, u čeho chybí údaj z listu. loadW je horní mez provozních ztrát, ratedW ztráty při jmenovitém proudu. Skříň mění preview_edit příkazem panel.enclosure (dimensionsMm, maxLossW, maxRiseK, reservePct), příslušenství panel.setAccessory a výrobek panelDevice.setModel. Údaje skříně nevymýšlej, zadej jen hodnoty od uživatele nebo z listu výrobce.',
+    schema: z.strictObject({ panelId: id.optional() }),
+  },
   load_balance: {
     mode: 'read',
     description:

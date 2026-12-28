@@ -287,6 +287,10 @@ export interface PanelEnclosure {
   ip: string | null;
   /** v15: největší proud skříně, A (z výkresu; nic se nevymýšlí). */
   maxCurrentA: number | null;
+  /** Největší ztráty, které skříň podle výrobce odvede, W; chybí = nezadáno. */
+  maxLossW?: number | null;
+  /** Oteplení, pro které výrobce ztráty uvádí, K. */
+  maxRiseK?: number | null;
   /** v15: moduly (TE) navíc mimo DIN lišty přístrojů (např. pro komunikační techniku). */
   modulesExtra: number | null;
   /** v15: poznámky k rezervě doslovně z výkresu. */

@@ -43,7 +43,7 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
                 : 'bom.fuseTerminal',
             )
           : t(`panelDevice.kind.${spec.kind}`),
-        spec.modelCode && join([spec.modelName, spec.modelCode], ' · '),
+        spec.modelCode && join([spec.modelName, spec.orderCode ?? spec.modelCode], ' · '),
         spec.characteristic,
         spec.ratedCurrentA == null ? null : spec.ratedCurrentA + ' A',
         spec.poles == null ? null : spec.poles + 'P',

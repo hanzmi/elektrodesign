@@ -1302,6 +1302,7 @@ export const actions: Action[] = [
       'editor/PanelProperties.tsx': ['*'],
       'editor/ProductField.tsx': ['*'],
       'editor/PanelAccessories.tsx': ['*'],
+      'editor/PanelCheck.tsx': ['*'],
       'editor/PanelView.tsx': ['*'],
       'editor/BlindGroups.tsx': ['*'],
       'editor/LedFuse.tsx': ['*'],

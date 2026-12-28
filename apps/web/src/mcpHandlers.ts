@@ -51,6 +51,7 @@ import {
 import { bomFor, bomRow, roomComparison, statusName } from './bomView';
 import { tableFor } from './editor/routing';
 import i18n from './i18n';
+import { circuitTable, panelCheck, panelWiring } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import { masonryCorners, masonryPlan, masonryView } from '@ed/geometry';
 import { groupAddressCsv, groupAddressXml, dcBalance, ledChannelLoads } from '@ed/electrical';
@@ -613,6 +614,22 @@ const handlers: Handlers = {
         { offset, limit },
       ),
     };
+  },
+  panel_check(p, itemOf, { panelId }, opts) {
+    if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);
+    const routing = options(opts);
+    const loads = loadReport(p, { itemOf });
+    const cables = tableFor(p, routing).rows;
+    return Object.values(p.panels)
+      .filter((x) => !panelId || x.id === panelId)
+      .map(({ id }) => {
+        const rows = circuitTable(p, id, {
+          itemOf,
+          voltageV: routing.profile.defaults.voltageV,
+          cables,
+        });
+        return panelCheck(p, id, { loads, wiring: panelWiring(p, id, rows) });
+      });
   },
   load_balance(p, itemOf, { panelId, offset, limit }) {
     if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);

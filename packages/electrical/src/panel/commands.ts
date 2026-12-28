@@ -10,7 +10,7 @@ import {
   defineCommand,
   isId,
 } from '@ed/core';
-import { panelAccessories } from '@ed/catalog';
+import { type PanelAccessoryKind, panelAccessories } from '@ed/catalog';
 import type { Draft } from 'immer';
 import { z } from 'zod';
 import { dcFuse, fuseDevice, railDevices } from '../dc-fuse';
@@ -18,6 +18,7 @@ import {
   type LayoutDevice,
   type LayoutResult,
   FUSE_MODULES,
+  MODULE_WIDTH_MM,
   fuseOwner,
   railWidth,
   insertInRow,
@@ -54,10 +55,34 @@ export function layoutInput(project: Project, panelId: Id): LayoutDevice[] {
   }));
 }
 
+/** Příslušenství, které zabírá místo na DIN liště. */
+const RAIL_ACCESSORIES: readonly PanelAccessoryKind[] = [
+  'block',
+  'terminal',
+  'endClamp',
+  'partition',
+];
+
+/** Místo na lištách pro svorky a držáky z příslušenství, moduly po polovinách nahoru. */
+export function accessoryModules(p: Project, panelId: Id): number {
+  const used = Object.entries(p.panels[panelId]?.accessories ?? {});
+  if (!used.length) return 0;
+  const products = panelAccessories(p);
+  const mm = used.reduce((n, [code, qty]) => {
+    const v = products.get(code);
+    return v && RAIL_ACCESSORIES.includes(v.kind) ? n + qty * (v.technical?.widthMm ?? 0) : n;
+  }, 0);
+  return Math.ceil((mm / MODULE_WIDTH_MM) * 2 - 1e-9) / 2;
+}
+
+const layoutEnclosure = (p: Project, panelId: Id) => ({
+  ...panelOf(p, panelId).enclosure,
+  extraModules: accessoryModules(p, panelId),
+});
+
 /** Návrh rozložení rozvaděče bez změny modelu (pro náhled a nálezy). */
 export function previewPanelLayout(project: Project, panelId: Id): LayoutResult {
-  const panel = panelOf(project, panelId);
-  return planPanelLayout(layoutInput(project, panelId), panel.enclosure);
+  return planPanelLayout(layoutInput(project, panelId), layoutEnclosure(project, panelId));
 }
 
 export interface EnclosureFields {
@@ -67,6 +92,11 @@ export interface EnclosureFields {
   reservePct?: number | null;
   manufacturer?: string | null;
   type?: string | null;
+  /** Vnější rozměry skříně (šířka, výška, hloubka), mm. */
+  dimensionsMm?: [number, number, number] | null;
+  /** Ztráty, které skříň podle výrobce odvede, W, a oteplení, pro které to platí, K. */
+  maxLossW?: number | null;
+  maxRiseK?: number | null;
 }
 
 export const updateEnclosure = defineCommand<EnclosureFields & { panelId: Id }>(
@@ -85,6 +115,9 @@ export const updateEnclosure = defineCommand<EnclosureFields & { panelId: Id }>(
       !(f.reservePct >= 0 && f.reservePct <= 100)
     )
       throw new CommandError('Rezerva musí být 0–100 %.');
+    for (const v of [f.maxLossW, f.maxRiseK, ...(f.dimensionsMm ?? [])])
+      if (v !== undefined && v !== null && !(Number.isFinite(v) && v > 0))
+        throw new CommandError('Rozměry, ztráty a oteplení skříně musí být kladné.');
     const e: PanelEnclosure = p.enclosure;
     for (const [k, v] of Object.entries(f))
       if (v !== undefined)
@@ -134,7 +167,10 @@ export const layoutPanel = defineCommand<{ panelId: Id; resetManual?: boolean }>
         if (pd.slot?.manual) pd.slot = null;
         if (pd.fuseSlot) pd.fuseSlot = null;
       }
-    const r = planPanelLayout(layoutInput(d as Project, panelId), p.enclosure);
+    const r = planPanelLayout(
+      layoutInput(d as Project, panelId),
+      layoutEnclosure(d as Project, panelId),
+    );
     if (r.chosenEnclosure && (p.enclosure.rows === null || p.enclosure.modulesPerRow === null)) {
       p.enclosure.rows = r.chosenEnclosure.rows;
       p.enclosure.modulesPerRow = r.chosenEnclosure.modulesPerRow;

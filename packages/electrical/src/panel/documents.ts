@@ -3,7 +3,7 @@ import { CommandError, type Id, type PanelDevice, type Project } from '@ed/core'
 import type { CircuitRow } from './circuits';
 import { previewPanelLayout } from './commands';
 import type { DrawingItem, DrawingMeta, DrawingStroke, DrawingTranslate } from './drawing';
-import { FUSE_MODULES as HALF, railWidth } from './layout';
+import { FUSE_MODULES as HALF, MODULE_WIDTH_MM, railWidth } from './layout';
 import { ILLUSTRATIVE_3D } from './scene3d';
 
 /**
@@ -11,8 +11,6 @@ import { ILLUSTRATIVE_3D } from './scene3d';
  * Čisté funkce nad modelem; listy v mm papíru (y dolů), stejné položky jako schéma (M8a).
  */
 
-/** Šířka modulu (TE) na DIN liště, mm. */
-export const MODULE_WIDTH_MM = 17.5;
 /** Výška pásku štítků, mm (Q52: volba aplikace, ne údaj z normy ani od výrobce). */
 export const LABEL_STRIP_MM = 12;
 

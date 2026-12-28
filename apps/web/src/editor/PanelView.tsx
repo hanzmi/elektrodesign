@@ -69,6 +69,7 @@ import { Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react
 import { useTranslation } from 'react-i18next';
 import { type PanelSub, ids, useProjectStore } from '../store';
 import { DcBars } from './DcBars';
+import { PanelCheck } from './PanelCheck';
 import { PanelAccessories } from './PanelAccessories';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { LoadBalance } from './LoadBalance';
@@ -79,7 +80,7 @@ import { PANEL_DRAG_TYPE, panelDrag } from './panel-drag';
 import { Protection } from './Protection';
 import { ZoomBox } from './ZoomBox';
 
-const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits', 'loads', 'protection', '3d'];
+const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits', 'loads', 'protection', 'check', '3d'];
 
 /** Průvodce importem z PDF se načítá líně (pdf.js až při otevření). */
 const PanelImportDialog = lazy(() =>
@@ -346,6 +347,7 @@ export function PanelView() {
         {sub === 'protection' && (
           <Protection panelId={panel.id} selected={selected} onSelect={setSelected} />
         )}
+        {sub === 'check' && <PanelCheck panelId={panel.id} wiring={wiring} />}
         {sub === 'circuits' && (
           <CircuitTableView panelId={panel.id} selected={selected} onSelect={setSelected} />
         )}

@@ -488,6 +488,9 @@ const shape76 = z.strictObject({
   reservePct: z.union([z.null(), z.number()]).optional(),
   manufacturer: z.union([z.null(), z.string()]).optional(),
   type: z.union([z.null(), z.string()]).optional(),
+  dimensionsMm: z.union([z.null(), z.tuple([z.number(), z.number(), z.number()])]).optional(),
+  maxLossW: z.union([z.null(), z.number()]).optional(),
+  maxRiseK: z.union([z.null(), z.number()]).optional(),
   panelId: id,
 });
 const shape77 = z.strictObject({ panelId: id, feedDeviceId: z.union([z.null(), id]) });

@@ -306,6 +306,8 @@ export const panelSchema = z.strictObject({
       .nullable(),
     ip: z.string().nullable(),
     maxCurrentA: z.number().positive().nullable(),
+    maxLossW: z.number().positive().nullable().optional(),
+    maxRiseK: z.number().positive().nullable().optional(),
     modulesExtra: count,
     reserveNotes: z.array(z.string()),
   }),
