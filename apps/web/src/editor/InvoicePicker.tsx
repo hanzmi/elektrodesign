@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { loadPdfTools } from '../import/pdf-lazy';
 import type { PdfRegion, renderPdfPage } from '../import/pdf';
 import type { InvoiceHints } from '@ed/import';
+import { Window } from '../ui/window';
 
 const keys = ['supplier', 'number', 'date', 'amount'] as const;
 type Key = (typeof keys)[number];
@@ -42,7 +43,6 @@ export function InvoicePicker({
   close: (changes?: InvoiceHints) => void;
 }) {
   const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
   const view = useRef<HTMLCanvasElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const [active, activate] = useState<Key>(keys.find((key) => !initial[key]) ?? 'supplier');
@@ -53,11 +53,6 @@ export function InvoicePicker({
   const [rect, mark] = useState<PdfRegion>();
   const [busy, reading] = useState(false);
   const [message, say] = useState('');
-  useEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
   useEffect(() => {
     let live = true;
     setPage(undefined);
@@ -170,25 +165,28 @@ export function InvoicePicker({
     keys.filter((k) => draft[k] !== initial[k]).map((k) => [k, draft[k]]),
   );
   return (
-    <dialog
-      onClose={(e) => e.stopPropagation()}
+    <Window
       className="invoice-picker"
-      ref={dialog}
-      aria-label="Výběr údajů z dokladu"
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
+      label="Výběr údajů z dokladu"
+      kind="draft"
+      busy={busy}
+      closeLabel="Zrušit"
+      onRequest={() => close()}
+      onClose={() => close()}
+      save={{
+        label: 'Přenést do formuláře',
+        run: () => close(changes),
+        reason: busy
+          ? 'Počkejte na přečtení oblasti.'
+          : Object.keys(changes).length
+            ? undefined
+            : 'Zatím není co přenést.',
+        closesItself: true,
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
       }}
     >
-      <header>
-        <strong>Výběr údajů z dokladu</strong>
-        <button type="button" onClick={() => close()}>
-          Zrušit
-        </button>
-      </header>
       <section>
         <div className="pick-side">
           <b>1. Vyberte pole</b>
@@ -216,14 +214,6 @@ export function InvoicePicker({
           ))}
           <b>2. Označte hodnotu na dokladu</b>
           <div role="status">{message}</div>
-          <button
-            type="button"
-            className="add-invoice"
-            disabled={busy || !Object.keys(changes).length}
-            onClick={() => close(changes)}
-          >
-            Přenést do formuláře
-          </button>
         </div>
         <div className="pick-doc">
           <div>
@@ -297,6 +287,6 @@ export function InvoicePicker({
           </div>
         </div>
       </section>
-    </dialog>
+    </Window>
   );
 }

@@ -24,8 +24,9 @@ import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCableTable } from './routing';
 import './wall-elevation.css';
-import { Switcher } from '../ui/controls';
+import { Action, Switcher } from '../ui/controls';
 import { NumberInput } from '../ui/number-field';
+import { WindowHead } from '../ui/window';
 
 const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
@@ -282,8 +283,7 @@ export function Budget({
   }
   return (
     <>
-      <div className="elev-head">
-        <strong>{t('budget.title')}</strong>
+      <WindowHead>
         <select
           disabled={whole}
           aria-label={t('budget.scope')}
@@ -303,17 +303,16 @@ export function Budget({
           {entityId && <option value="entity">{t('budget.entityScope')}</option>}
         </select>
         {report && (
-          <button disabled={!rows.length} onClick={() => window.print()}>
+          <Action disabled={!rows.length} onClick={() => window.print()}>
             {t('budget.print')}
-          </button>
+          </Action>
         )}
         {(report || tab === 'costing') && (
-          <button disabled={!rows.length} onClick={excel}>
+          <Action disabled={!rows.length} onClick={excel}>
             {t('budget.excel')}
-          </button>
+          </Action>
         )}
-        <button onClick={close}>{t('link.close')}</button>
-      </div>
+      </WindowHead>
       <div className="budget-mode">
         <div role="group" aria-label={t('budget.mode')}>
           {(['selfBuild', 'company'] as const).map((mode) => (

@@ -9,9 +9,6 @@
   font: 16px/1.45 system-ui;
   overflow-wrap: anywhere;
 }
-.site-diary::backdrop {
-  background: #122b40aa;
-}
 .site-diary h2 {
   margin: 0;
 }
@@ -26,9 +23,6 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-}
-.site-diary > .diary-bar {
-  margin-bottom: 18px;
 }
 .diary-images {
   justify-content: flex-start;

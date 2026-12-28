@@ -1,12 +1,13 @@
 import type { HeatSettings, Id, RoomHeat } from '@ed/core';
 import { floorHeating, heatLoss, proposeFloorHeating, setHeat, setRoomHeat } from '@ed/services';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
+import { Window } from '../ui/window';
 
 const fmt = (n: number | null, digits = 0) =>
   n === null ? '—' : n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
@@ -18,12 +19,8 @@ function compact<T extends object>(v: { [K in keyof T]: T[K] | null | undefined 
 /** Tepelné ztráty po místnostech a návrh podlahového vytápění. */
 export function HeatDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDialogElement>(null);
   const { project: p, dispatch, batch } = useProjectStore();
   const [open, setOpen] = useState<Id | null>(null);
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
   const { loss, floor, proposal } = useMemo(() => {
     const loss = heatLoss(p);
     return { loss, floor: floorHeating(p, loss.rooms), proposal: proposeFloorHeating(p) };
@@ -74,17 +71,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
     0,
   );
   return (
-    <dialog
-      ref={ref}
-      className="services"
-      aria-label={t('heat.title')}
-      onClose={onClose}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <header>
-        <strong>{t('heat.title')}</strong>
-        <button onClick={() => ref.current?.close()}>{t('link.close')}</button>
-      </header>
+    <Window className="services" label={t('heat.title')} kind="live" onClose={onClose}>
       <h4>{t('heat.inputs')}</h4>
       <div className="heat-fields">
         <OptionalNumberField
@@ -408,7 +395,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
         </table>
       )}
       <p className="hint">{t('heat.scope')}</p>
-    </dialog>
+    </Window>
   );
 }
 

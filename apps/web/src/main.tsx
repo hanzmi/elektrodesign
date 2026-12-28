@@ -5,6 +5,7 @@ import './i18n';
 import './ui/tokens.css';
 import './styles.css';
 import './ui/controls.css';
+import './ui/window.css';
 
 // uložené soubory pro práci bez signálu; při vývoji by držely starý kód
 if (import.meta.env.PROD && 'serviceWorker' in navigator)

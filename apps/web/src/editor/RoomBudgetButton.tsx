@@ -1,10 +1,11 @@
 import type { Id } from '@ed/core';
 import { CalculatorRegular } from '@fluentui/react-icons';
-import { lazy, useRef, useState } from 'react';
+import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LazyPart } from './LazyPart';
 import type { BudgetTab } from './RoomBudget';
 import './wall-elevation.css';
+import { Window } from '../ui/window';
 
 const Budget = lazy(() => import('./RoomBudget').then((m) => ({ default: m.Budget })));
 
@@ -22,7 +23,6 @@ export function RoomBudget({
   tab?: BudgetTab;
   label?: string;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
   return (
@@ -31,32 +31,28 @@ export function RoomBudget({
         disabled={disabled}
         className={id || entityId || label ? undefined : 'buildings-link'}
         data-testid={entityId ? 'entity-budget' : undefined}
-        onClick={() => {
-          setOpen(true);
-          ref.current?.showModal();
-        }}
+        onClick={() => setOpen(true)}
       >
         {!id && !entityId && !label && <CalculatorRegular aria-hidden />}
         {label ?? t(entityId ? 'budget.entity' : id ? 'budget.title' : 'budget.project')}
       </button>
-      <dialog
-        className="elevation budget"
-        ref={ref}
-        aria-label={t('budget.title')}
-        onKeyDown={(e) => e.stopPropagation()}
-        onClose={() => setOpen(false)}
-      >
-        {open && (
+      {open && (
+        <Window
+          className="elevation budget"
+          label={t('budget.title')}
+          kind="live"
+          onClose={() => setOpen(false)}
+        >
           <LazyPart>
             <Budget
               id={entityId ? 'entity' : (id ?? 'all')}
               entityId={entityId}
               tab={tab}
-              close={() => ref.current?.close()}
+              close={() => setOpen(false)}
             />
           </LazyPart>
-        )}
-      </dialog>
+        </Window>
+      )}
     </>
   );
 }

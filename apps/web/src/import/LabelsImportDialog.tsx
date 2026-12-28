@@ -1,5 +1,5 @@
 import { Button } from '@fluentui/react-components';
-import { DismissRegular, FolderOpenRegular } from '@fluentui/react-icons';
+import { FolderOpenRegular } from '@fluentui/react-icons';
 import {
   type ImportCircuitLabelsPayload,
   importCircuitLabels,
@@ -11,6 +11,8 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { loadPdfTools } from './pdf-lazy';
+import { Window } from '../ui/window';
+import { attempt } from '../editor/attempt';
 
 interface Loaded {
   fileName: string;
@@ -46,7 +48,7 @@ async function readLabels(bytes: Uint8Array, page?: number) {
  */
 export function LabelsImportDialog(props: { onClose: () => void }) {
   const { t } = useTranslation();
-  const { project: p, dispatch, floorId, assets } = useProjectStore();
+  const { project: p, floorId, assets } = useProjectStore();
   const fileInput = useRef<HTMLInputElement>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
@@ -111,117 +113,102 @@ export function LabelsImportDialog(props: { onClose: () => void }) {
     : [];
 
   return (
-    <div className="modal-backdrop" role="presentation">
-      <div
-        className="modal panel-import-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="labels-import-title"
-        data-testid="labels-import-dialog"
-      >
-        <header>
-          <h3 id="labels-import-title">{t('labelsImport.title')}</h3>
-          <Button
-            appearance="subtle"
-            icon={<DismissRegular />}
-            aria-label={t('labelsImport.close')}
-            onClick={props.onClose}
-          />
-        </header>
-        <p className="hint">{t('labelsImport.intro', { floor: floor?.name ?? '?' })}</p>
-        <div className="file">
-          <Button
-            appearance="primary"
-            icon={<FolderOpenRegular />}
-            disabled={busy || !floor}
-            onClick={() => fileInput.current?.click()}
-          >
-            {t('labelsImport.chooseFile')}
-          </Button>
-          <span className="meta">
-            {busy ? t('labelsImport.reading') : (loaded?.fileName ?? t('labelsImport.noFile'))}
-          </span>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/pdf,.pdf"
-            hidden
-            data-testid="labels-import-file"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f) await open(new Uint8Array(await f.arrayBuffer()), f.name);
-            }}
-          />
-          {loaded && loaded.pages > 1 && (
-            <label>
-              {t('labelsImport.page')}{' '}
-              <select
-                value={loaded.page}
-                onChange={(e) => void open(loaded.bytes, loaded.fileName, Number(e.target.value))}
-              >
-                {Array.from({ length: loaded.pages }, (_, i) => (
-                  <option key={i} value={i}>
-                    {i + 1}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-        {error && (
-          <p className="warning" data-testid="labels-import-error">
-            {error}
-          </p>
+    <Window
+      className="modal panel-import-dialog"
+      data-testid="labels-import-dialog"
+      label={t('labelsImport.title')}
+      onClose={props.onClose}
+      kind="draft"
+      closeLabel={t('window.cancel')}
+      save={
+        loaded
+          ? {
+              label: t('labelsImport.confirm', { count: loaded.labels.length }),
+              testId: 'labels-import-confirm',
+              reason: !payload || busy || !loaded.labels.length ? t('window.nothing') : undefined,
+              run: () => (payload ? attempt(importCircuitLabels(payload)) : null),
+            }
+          : undefined
+      }
+    >
+      <p className="hint">{t('labelsImport.intro', { floor: floor?.name ?? '?' })}</p>
+      <div className="file">
+        <Button
+          appearance="primary"
+          icon={<FolderOpenRegular />}
+          disabled={busy || !floor}
+          onClick={() => fileInput.current?.click()}
+        >
+          {t('labelsImport.chooseFile')}
+        </Button>
+        <span className="meta">
+          {busy ? t('labelsImport.reading') : (loaded?.fileName ?? t('labelsImport.noFile'))}
+        </span>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          data-testid="labels-import-file"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) await open(new Uint8Array(await f.arrayBuffer()), f.name);
+          }}
+        />
+        {loaded && loaded.pages > 1 && (
+          <label>
+            {t('labelsImport.page')}{' '}
+            <select
+              value={loaded.page}
+              onChange={(e) => void open(loaded.bytes, loaded.fileName, Number(e.target.value))}
+            >
+              {Array.from({ length: loaded.pages }, (_, i) => (
+                <option key={i} value={i}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-        {loaded && plan && loaded.labels.length > 0 && (
-          <>
-            <p className="meta" data-testid="labels-import-summary">
-              {t('labelsImport.summary', {
-                total: loaded.labels.length,
-                byPanel,
-                matched: plan.matched.length,
-                unmatched: plan.unmatched.length,
-              })}
-            </p>
-            {unmatched.length > 0 && (
-              <p className="warning" data-testid="labels-import-unmatched">
-                {t('labelsImport.unmatched', { labels: unmatched.join(', ') })}
-              </p>
-            )}
-            {positioned ? (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  data-testid="labels-import-connect"
-                  checked={connect}
-                  onChange={(e) => setConnect(e.target.checked)}
-                />
-                {t('labelsImport.connect', { count: plan.connections.length })}
-              </label>
-            ) : (
-              <p className="hint" data-testid="labels-import-nopos">
-                {t('labelsImport.noPosition')}
-              </p>
-            )}
-          </>
-        )}
-        <footer className="row">
-          <Button
-            appearance="primary"
-            data-testid="labels-import-confirm"
-            disabled={!payload || busy || !loaded?.labels.length}
-            onClick={() => {
-              if (!payload) return;
-              dispatch(importCircuitLabels(payload));
-              props.onClose();
-            }}
-          >
-            {t('labelsImport.confirm', { count: loaded?.labels.length ?? 0 })}
-          </Button>
-          <Button onClick={props.onClose}>{t('labelsImport.cancel')}</Button>
-        </footer>
       </div>
-    </div>
+      {error && (
+        <p className="warning" data-testid="labels-import-error">
+          {error}
+        </p>
+      )}
+      {loaded && plan && loaded.labels.length > 0 && (
+        <>
+          <p className="meta" data-testid="labels-import-summary">
+            {t('labelsImport.summary', {
+              total: loaded.labels.length,
+              byPanel,
+              matched: plan.matched.length,
+              unmatched: plan.unmatched.length,
+            })}
+          </p>
+          {unmatched.length > 0 && (
+            <p className="warning" data-testid="labels-import-unmatched">
+              {t('labelsImport.unmatched', { labels: unmatched.join(', ') })}
+            </p>
+          )}
+          {positioned ? (
+            <label className="check">
+              <input
+                type="checkbox"
+                data-testid="labels-import-connect"
+                checked={connect}
+                onChange={(e) => setConnect(e.target.checked)}
+              />
+              {t('labelsImport.connect', { count: plan.connections.length })}
+            </label>
+          ) : (
+            <p className="hint" data-testid="labels-import-nopos">
+              {t('labelsImport.noPosition')}
+            </p>
+          )}
+        </>
+      )}
+    </Window>
   );
 }

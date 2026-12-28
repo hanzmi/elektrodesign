@@ -1,6 +1,8 @@
 import type { Wall } from '@ed/core';
-import { lazy, useEffect, useRef, useState } from 'react';
+import { lazy, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Switcher } from '../ui/controls';
+import { Window } from '../ui/window';
 import { LazyPart } from './LazyPart';
 import { useFullView } from './useFullView';
 import './masonry.css';
@@ -12,115 +14,84 @@ const WallElevation = lazy(() =>
 );
 
 export function WallDialog({ wall }: { wall: Wall }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [confirmClose, askClose] = useState(false);
-  const [dirty, setDirty] = useState(false);
   const [open, setOpen] = useState(false);
-  const { t } = useTranslation();
-  const [actions, setActions] = useState<HTMLDivElement | null>(null);
-  const [planning, setPlanning] = useState(true);
-  const stage = useRef<HTMLDivElement>(null);
-  const fullView = useFullView(stage);
-  function switchView(plan: boolean) {
-    setPlanning(plan);
-    ref.current?.scrollTo(0, 0);
-  }
-  function requestClose() {
-    if (dirty) {
-      switchView(true);
-      askClose(true);
-    } else ref.current?.close();
-  }
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = true;
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
   return (
     <>
-      <button
-        data-testid="wall-detail-open"
-        onClick={() => {
-          setOpen(true);
-          ref.current?.showModal();
-        }}
-      >
+      <button data-testid="wall-detail-open" onClick={() => setOpen(true)}>
         Zdivo a elektroinstalace
       </button>
-      <dialog
-        ref={ref}
-        className={planning ? 'masonry wall-detail' : 'elevation wall-detail'}
-        aria-label={planning ? 'Kladečský plán' : t('elevation.title')}
-        onKeyDown={(e) => e.stopPropagation()}
-        onCancel={(e) => {
-          e.preventDefault();
-          // první Esc jen zmenší plán
-          if (fullView.full) fullView.leaveFull();
-          else if (confirmClose) askClose(false);
-          else requestClose();
-        }}
-        onClose={() => {
-          fullView.leaveFull();
-          setOpen(false);
-          setPlanning(true);
-          setDirty(false);
-          askClose(false);
-        }}
-      >
-        <div className="wall-switch">
-          <div role="group" aria-label="Zobrazení stěny">
-            <button
-              disabled={confirmClose}
-              data-testid="masonry-open"
-              aria-pressed={planning}
-              onClick={() => switchView(true)}
-            >
-              Kladečský plán s elektroinstalací{dirty ? ' •' : ''}
-            </button>
-            <button
-              data-testid="section-open"
-              disabled={confirmClose}
-              aria-pressed={!planning}
-              onClick={() => switchView(false)}
-            >
-              Řez a kóty
-            </button>
-          </div>
-          <div className="wall-actions" hidden={!planning} ref={setActions} />
-          {!confirmClose && <button onClick={requestClose}>{t('elevation.close')}</button>}
-        </div>
-        {open && (
-          <div hidden={!planning}>
-            <LazyPart>
-              <Layout
-                actions={actions}
-                stage={stage}
-                fullView={fullView}
-                wall={wall}
-                close={() => ref.current?.close()}
-                dirty={dirty}
-                markDirty={() => {
-                  setDirty(true);
-                  askClose(false);
-                }}
-                confirmClose={confirmClose}
-                resume={() => askClose(false)}
-              />
-            </LazyPart>
-          </div>
-        )}
-        {open && (
-          <div className="wall-drawing" hidden={planning}>
-            <LazyPart>
-              <WallElevation wall={wall} />
-            </LazyPart>
-          </div>
-        )}
-      </dialog>
+      {open && <WallWindow wall={wall} close={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** Kladečský plán je návrh, který čeká na uložení. Řez a kóty zapisují změny hned. */
+function WallWindow({ wall, close }: { wall: Wall; close: () => void }) {
+  const { t } = useTranslation();
+  const [dirty, setDirty] = useState(false);
+  const [planning, setPlanning] = useState(true);
+  const [reason, setReason] = useState<string>();
+  const saver = useRef<() => string | null>(() => null);
+  const body = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const fullView = useFullView(stage);
+  return (
+    <Window
+      className={planning ? 'masonry wall-detail' : 'elevation wall-detail'}
+      label={planning ? 'Kladečský plán' : t('elevation.title')}
+      heading={
+        <Switcher
+          label="Zobrazení stěny"
+          value={planning ? 'masonry' : 'section'}
+          options={[
+            ['masonry', 'Kladečský plán s elektroinstalací' + (dirty ? ' •' : '')],
+            ['section', 'Řez a kóty'],
+          ]}
+          testId="wall-view-"
+          onChange={(v) => {
+            setPlanning(v === 'masonry');
+            body.current?.scrollTo(0, 0);
+          }}
+        />
+      }
+      kind={planning ? 'draft' : 'live'}
+      dirty={dirty}
+      ask="Uložit změny kladečského plánu?"
+      save={
+        planning || dirty
+          ? { label: 'Uložit ke stěně', run: () => saver.current(), reason }
+          : undefined
+      }
+      bodyRef={body}
+      onAsk={() => setPlanning(true)}
+      onEscape={() => {
+        // první Esc jen zmenší plán
+        if (fullView.full) fullView.leaveFull();
+        return fullView.full;
+      }}
+      onClose={() => {
+        fullView.leaveFull();
+        close();
+      }}
+    >
+      <div hidden={!planning}>
+        <LazyPart>
+          <Layout
+            stage={stage}
+            fullView={fullView}
+            wall={wall}
+            shown={planning}
+            markDirty={() => setDirty(true)}
+            saver={saver}
+            onReason={setReason}
+          />
+        </LazyPart>
+      </div>
+      <div className="wall-drawing" hidden={planning}>
+        <LazyPart>
+          <WallElevation wall={wall} />
+        </LazyPart>
+      </div>
+    </Window>
   );
 }

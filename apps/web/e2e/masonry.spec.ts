@@ -27,7 +27,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await clickMm(page, 2100, 0);
   await useTool(page, 'Stěna');
   await clickMm(page, 500, 0);
-  const open = page.getByTestId('masonry-open');
+  const open = page.getByTestId('wall-view-masonry');
   await page.getByTestId('wall-detail-open').click();
   await open.click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
@@ -75,7 +75,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await expect(d.locator('tbody tr').first()).toBeVisible();
   if (process.env['ED_SHOT']) await page.screenshot({ path: process.env['ED_SHOT'] });
   await d.getByLabel('Zakládací spára (mm)').fill('20');
-  await page.getByTestId('section-open').click();
+  await page.getByTestId('wall-view-section').click();
   await expect(page.getByRole('dialog', { name: 'Pohled na stěnu' })).toBeVisible();
   await open.click();
   await expect(d.getByLabel('Zakládací spára (mm)')).toHaveValue('20');
@@ -89,7 +89,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   const file = page.waitForEvent('download');
   await d.getByText('Stáhnout CSV').click();
   expect((await file).suggestedFilename()).toBe('kladecsky-plan.csv');
-  await page.getByTestId('section-open').click();
+  await page.getByTestId('wall-view-section').click();
   await page.keyboard.press('Escape');
   await d.getByText('Pokračovat v úpravách').click();
   await d.getByText('Zavřít', { exact: true }).click();
@@ -134,8 +134,9 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await d.getByRole('button', { name: /^P1 ·/ }).click();
   await expect(d.getByLabel('Výška P1 (mm)')).toHaveValue('180');
   const save = d.getByText('Uložit ke stěně');
-  await d.evaluate((el) => (el.scrollTop = el.scrollHeight));
-  expect(await d.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const body = d.locator('.ui-window-body');
+  await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await expect(save).toBeInViewport({ ratio: 1 });
   await save.click();
 });
@@ -163,7 +164,7 @@ test('dveře 900 × 2200 mají samostatný stavební otvor 1050 × 2300', async 
   await useTool(page, 'Stěna');
   await clickMm(page, 500, 0);
   await page.getByTestId('wall-detail-open').click();
-  await page.getByTestId('masonry-open').click();
+  await page.getByTestId('wall-view-masonry').click();
   await page.getByRole('button', { name: /P1 · 1\s550 × 250/ }).click();
   await expect(page.getByText(/otvor 1\s050 × 2\s300 mm · dveře 900 × 2\s200/)).toBeVisible();
 });
@@ -179,7 +180,7 @@ for (const [type, label] of [
       await clickMm(page, x, 0);
       await page.getByTestId('properties').getByLabel('Typ stěny').selectOption(type);
     }
-    const open = page.getByTestId('masonry-open');
+    const open = page.getByTestId('wall-view-masonry');
     await page.getByTestId('wall-detail-open').click();
     await open.click();
     const d = page.getByRole('dialog', { name: 'Kladečský plán' });
@@ -224,7 +225,7 @@ test('parapet je nad čistou podlahou, nezávisle na hloubce kabelu', async ({ p
   await height.fill('3250');
   await height.press('Enter');
   await page.getByTestId('wall-detail-open').click();
-  await page.getByTestId('masonry-open').click();
+  await page.getByTestId('wall-view-masonry').click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
   await d.getByLabel('Rozměry z katalogu').selectOption({ label: 'Porfix P2-400 PDK 300' });
   await expect(d.getByTestId('finished-floor')).toHaveAttribute('y1', '3020');
@@ -297,7 +298,7 @@ test('garáž má vlastní skladbu a společná stěna nabízí obě strany', as
   await useTool(page, 'Stěna');
   await clickMm(page, 2000, 300);
   await page.getByTestId('wall-detail-open').click();
-  await page.getByTestId('masonry-open').click();
+  await page.getByTestId('wall-view-masonry').click();
   await page.getByRole('button', { name: /^P1 ·/ }).click();
   await expect(page.getByTestId('sill-level')).toContainText(/1\s020 mm od desky/);
 });

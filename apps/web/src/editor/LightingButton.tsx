@@ -1,14 +1,14 @@
 import { LightbulbRegular } from '@fluentui/react-icons';
-import { lazy, useRef, useState } from 'react';
+import { lazy, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useProjectStore } from '../store';
 import { LazyPart } from './LazyPart';
 import './lighting.css';
+import { Window } from '../ui/window';
 
 const Rooms = lazy(() => import('./Lighting').then((m) => ({ default: m.Rooms })));
 
 export function Lighting({ disabled }: { disabled: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [open, set] = useState(false);
   const floor = useProjectStore((s) => s.floorId);
   return (
@@ -17,30 +17,21 @@ export function Lighting({ disabled }: { disabled: boolean }) {
         className="buildings-link"
         data-mcp-open=""
         disabled={disabled || !floor}
-        onClick={() => {
-          set(true);
-          ref.current?.showModal();
-        }}
+        onClick={() => set(true)}
       >
         <LightbulbRegular />
         Osvětlení
       </button>
-      {createPortal(
-        <dialog
-          className="lux"
-          ref={ref}
-          aria-label="Model osvětlení"
-          onClose={() => set(false)}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          {open && floor && (
+      {open &&
+        floor &&
+        createPortal(
+          <Window className="lux" label="Model osvětlení" kind="live" onClose={() => set(false)}>
             <LazyPart>
-              <Rooms floor={floor} close={() => ref.current?.close()} />
+              <Rooms floor={floor} />
             </LazyPart>
-          )}
-        </dialog>,
-        document.body,
-      )}
+          </Window>,
+          document.body,
+        )}
     </>
   );
 }

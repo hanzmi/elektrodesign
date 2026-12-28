@@ -8,24 +8,21 @@ import {
   serviceReport,
   setServiceSettings,
 } from '@ed/services';
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { quantityName } from '../serviceText';
 import { useProjectStore } from '../store';
 import { OptionalNumberField } from './fields';
 import './services.css';
+import { Window } from '../ui/window';
 
 const fmt = (n: number, digits = 2) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 
 /** Kontrola potrubních rozvodů: nálezy, bilance vzduchu, průtoky a spády, závlaha a soupis. */
 export function ServicesDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDialogElement>(null);
   const store = useProjectStore();
   const p = store.project;
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
   const { report, balance, zones, quantities } = useMemo(() => {
     const report = serviceReport(p);
     return {
@@ -43,7 +40,7 @@ export function ServicesDialog({ onClose }: { onClose: () => void }) {
     if (at.unitId) store.select({ kind: 'unit', id: at.unitId });
     else if (at.edgeId) store.select({ kind: 'routeEdge', id: at.edgeId });
     store.requestFocus([{ x: at.x, y: at.y }]);
-    ref.current?.close();
+    onClose();
   };
   const unitName = (id: Id) => p.units[id]!.name || t(`services.kind.${p.units[id]!.kind}`);
   const values = (x: ServiceIssue) => {
@@ -64,17 +61,7 @@ export function ServicesDialog({ onClose }: { onClose: () => void }) {
     return r ? `${r.number} ${r.name}`.trim() : t('services.noRoom');
   };
   return (
-    <dialog
-      ref={ref}
-      className="services"
-      aria-label={t('services.title')}
-      onClose={onClose}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <header>
-        <strong>{t('services.title')}</strong>
-        <button onClick={() => ref.current?.close()}>{t('link.close')}</button>
-      </header>
+    <Window className="services" label={t('services.title')} kind="live" onClose={onClose}>
       <h4>{t('services.issues', { n: report.issues.length })}</h4>
       {report.issues.length ? (
         <ul data-testid="services-issues">
@@ -227,6 +214,6 @@ export function ServicesDialog({ onClose }: { onClose: () => void }) {
         </>
       )}
       <p className="hint">{t('services.scope')}</p>
-    </dialog>
+    </Window>
   );
 }

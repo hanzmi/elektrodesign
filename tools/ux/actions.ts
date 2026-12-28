@@ -78,7 +78,7 @@ export const actions: Action[] = [
     'Otevřít přehled staveb',
     'Titulek → Moje stavby',
     'Domů → Moje stavby',
-    { 'App.tsx': ['buildings.title'], 'ProjectLibrary.tsx': ['buildings.back'] },
+    { 'App.tsx': ['buildings.title'], 'ProjectLibrary.tsx': ['backup.title'] },
     'start-project backups',
     'Moje stavby',
   ),
@@ -162,9 +162,9 @@ export const actions: Action[] = [
   a(
     'project.undo',
     'Vrátit změnu',
-    'Titulek → Zpět, Osvětlení → Zpět',
+    'Titulek → Zpět, okno s průběžným ukládáním → Zpět',
     'Společná lišta',
-    { 'App.tsx': ['action.undo'], 'editor/Lighting.tsx': ['onClick={() => undo()}'] },
+    { 'App.tsx': ['action.undo'] },
     'keyboard-workflow plan-editor',
     MCP,
     {
@@ -657,7 +657,7 @@ export const actions: Action[] = [
     `${SELECTED} stěny → Zdivo a elektroinstalace → Řez a kóty`,
     'Výkres → výběr stěny → Řez',
     {
-      'editor/WallDialog.tsx': ['wall-detail-open', 'section-open', 'elevation.close'],
+      'editor/WallDialog.tsx': ['wall-detail-open', 'wall-view-'],
       'editor/WallElevation.tsx': ['*'],
     },
     'wall-elevation',
@@ -677,7 +677,7 @@ export const actions: Action[] = [
     'Navrhnout a uložit zdivo stěny',
     `${SELECTED} stěny → Zdivo a elektroinstalace → Uložit ke stěně`,
     'Výkres → výběr stěny → Kladečský plán',
-    { 'editor/WallDialog.tsx': ['masonry-open'], 'editor/MasonryDialog.tsx': ['*'] },
+    { 'editor/WallDialog.tsx': ['wall-view-'], 'editor/MasonryDialog.tsx': ['*'] },
     'masonry',
     'Zdivo a kladečský plán',
     { when: 'Uložit nejde u zamčené stěny.' },
@@ -1275,7 +1275,7 @@ export const actions: Action[] = [
     'Výkres → Osvětlení',
     {
       'editor/LightingButton.tsx': ['*'],
-      'editor/Lighting.tsx': ['onClick={close}', 'aria-label="Místnost"'],
+      'editor/Lighting.tsx': ['aria-label="Místnost"'],
     },
     'lighting',
     LIGHT,

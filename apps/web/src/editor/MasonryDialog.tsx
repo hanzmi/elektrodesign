@@ -1,5 +1,4 @@
-import { createPortal } from 'react-dom';
-import { type RefObject, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
   masonryView,
@@ -28,6 +27,8 @@ import { useTranslation } from 'react-i18next';
 import { extraProducts } from '@ed/catalog';
 import { products as builtin } from './masonryProducts';
 import { NumberInput } from '../ui/number-field';
+import { Action } from '../ui/controls';
+import { WindowHead } from '../ui/window';
 const mm = (v: number) => v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const size = (p: { w: number; h: number }) => mm(p.w) + ' × ' + mm(p.h);
 const fields = {
@@ -66,28 +67,25 @@ function description(p: BlockPiece) {
   );
 }
 export function Layout({
-  actions,
   stage,
   fullView: { full, enterFull, leaveFull },
   wall,
-  close,
-  dirty,
+  shown,
   markDirty,
-  confirmClose,
-  resume,
+  saver,
+  onReason,
 }: {
-  actions: HTMLDivElement | null;
   stage: RefObject<HTMLDivElement | null>;
   fullView: ReturnType<typeof useFullView>;
   wall: Wall;
-  close: () => void;
-  dirty: boolean;
+  /** Plán je vidět; v řezu do záhlaví své akce nedává. */
+  shown: boolean;
   markDirty: () => void;
-  confirmClose: boolean;
-  resume: () => void;
+  /** Uložení, které volá společné okno. Vrací důvod neúspěchu. */
+  saver: RefObject<() => string | null>;
+  onReason: (reason: string | undefined) => void;
 }) {
   const { t } = useTranslation();
-  const [saveError, setSaveError] = useState<string | null>(null);
   const { project, batch } = useProjectStore();
   const {
     levels,
@@ -234,7 +232,6 @@ export function Layout({
   );
   function change(patch: Partial<Masonry>) {
     markDirty();
-    setSaveError(null);
     set({ ...draft, ...patch });
     choose(null);
     select(0);
@@ -288,10 +285,19 @@ export function Layout({
       segmentMasonry(view.parts, draft, view.openings).map((p) => updateWall(p)),
       'wall.update',
     );
-    const failure = useProjectStore.getState().commandError;
-    if (failure) setSaveError(failure);
-    else close();
+    return useProjectStore.getState().commandError;
   }
+  const reason = view.wall.locked
+    ? 'Stěna je zamčená. Odemkněte ji v jejích vlastnostech.'
+    : !draft.name.trim()
+      ? 'Doplňte název tvárnice.'
+      : plan
+        ? undefined
+        : error;
+  useEffect(() => {
+    saver.current = save;
+    onReason(reason);
+  });
   function download() {
     const data = [
       'Řada;Odleva v plánu (mm);Od nosné desky (mm);Délka (mm);Výška (mm);Tloušťka (mm);Díl' +
@@ -358,7 +364,7 @@ export function Layout({
   }
   return (
     <>
-      <header>
+      <div className="brick-head">
         <div>
           Stěna v ose {mm(view.length)} × {mm(wall.heightMm)} mm · tloušťka {mm(wall.thicknessMm)}{' '}
           mm
@@ -369,37 +375,14 @@ export function Layout({
             </div>
           )}
         </div>
-      </header>
-      {actions &&
-        createPortal(
-          <>
-            {dirty && (
-              <strong role="status">
-                {confirmClose ? 'Uložit změny kladečského plánu?' : 'Neuložené změny'}
-              </strong>
-            )}
-            {!confirmClose && (
-              <button onClick={download} disabled={!pieces.length}>
-                Stáhnout CSV
-              </button>
-            )}
-            <button
-              className="save-block"
-              disabled={!plan || !draft.name.trim() || view.wall.locked}
-              onClick={save}
-            >
-              {confirmClose ? 'Uložit a zavřít' : 'Uložit ke stěně'}
-            </button>
-            {confirmClose && (
-              <>
-                <button onClick={resume}>Pokračovat v úpravách</button>
-                <button onClick={close}>Zahodit změny</button>
-              </>
-            )}
-            {saveError && <strong role="alert">{saveError}</strong>}
-          </>,
-          actions,
-        )}
+      </div>
+      {shown && (
+        <WindowHead>
+          <Action onClick={download} disabled={!pieces.length}>
+            Stáhnout CSV
+          </Action>
+        </WindowHead>
+      )}
       <div className="brick-body">
         <section>
           <h3>Napojení stěny</h3>

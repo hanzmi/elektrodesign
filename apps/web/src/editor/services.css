@@ -3,7 +3,6 @@ dialog.services {
   max-height: 88vh;
   overflow: auto;
 }
-dialog.services header,
 dialog.services li {
   display: flex;
   gap: 12px;

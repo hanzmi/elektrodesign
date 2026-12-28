@@ -8,9 +8,6 @@ dialog.elevation {
   font: 15px/1.45 system-ui;
   background: white;
 }
-.elevation::backdrop {
-  background: #10283d88;
-}
 .elev-head {
   display: flex;
   align-items: center;

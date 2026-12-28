@@ -39,6 +39,11 @@ export class History {
     return this.#past.length > 0;
   }
 
+  /** Počet kroků, které jde vzít zpět. */
+  get undoDepth(): number {
+    return this.#past.length;
+  }
+
   get canRedo(): boolean {
     return this.#future.length > 0;
   }

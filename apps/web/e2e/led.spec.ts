@@ -327,7 +327,7 @@ test('zapojená dvojice jednobarevných pásků vyměněná v Osvětlení za CCT
     await lux.locator('aside').last().screenshot({ path: process.env['ZZ_KIND'] });
   await lux.getByTestId('strip-swap-apply').click();
   await expect(lux.getByTestId('strip-kind')).toHaveText('Teď použitý: CCT');
-  await lux.locator('header button').click();
+  await lux.getByRole('button', { name: 'Zavřít', exact: true }).click();
 
   await clickMm(page, 1000, 1500);
   await openConnect(page);
