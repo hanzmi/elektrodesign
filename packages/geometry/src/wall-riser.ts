@@ -143,10 +143,12 @@ export function wallRiser(
   wallId: Id,
   box: PathPoint,
   planeZ: number,
+  /** `channels: false` = jen obchůzka překladu; `side` = strana obchůzky ve směru osy stěny. */
+  { channels = true, side = null }: { channels?: boolean; side?: 1 | -1 | null } = {},
 ): WallRiser | null {
   if (Math.abs(planeZ - box.zMm) < EPS) return null;
-  const direct = avoidLintels(p, [box, { ...box, zMm: planeZ }], true, [], true);
-  const c = wallChannels(p, wallId);
+  const direct = avoidLintels(p, [box, { ...box, zMm: planeZ }], true, [], true, side);
+  const c = channels ? wallChannels(p, wallId) : null;
   if (c) {
     const { x, y } = c.local(box);
     const plane = y + planeZ - box.zMm;

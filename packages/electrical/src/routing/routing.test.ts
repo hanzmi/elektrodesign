@@ -23,6 +23,7 @@ import {
   moveDevice,
   placeDevice,
   removeRouteEdge,
+  resolveDevice,
   snapToWallFace,
   updateRouteEdge,
 } from '@ed/geometry';
@@ -1218,6 +1219,117 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
       expect.objectContaining({ planned: true, x: 3200, x2: 3200, z: 2450, z2: 2600 }),
     );
     expect(lines.some((l) => l.x === 3200 && l.x2 === 4000)).toBe(false);
+  });
+  /** Místa, kde se kabel v půdorysu vrací po vlastní stopě. */
+  const returns = (c: { points: { x: number; y: number }[] }) => {
+    const flat = c.points.filter(
+      (q, i) => !i || Math.hypot(q.x - c.points[i - 1]!.x, q.y - c.points[i - 1]!.y) > 1,
+    );
+    return flat.slice(1, -1).filter((q, i) => {
+      const u = { x: q.x - flat[i]!.x, y: q.y - flat[i]!.y };
+      const v = { x: flat[i + 2]!.x - q.x, y: flat[i + 2]!.y - q.y };
+      return (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y)) < -0.99;
+    });
+  };
+  /** Prvek b nahrazený prvkem pod překladem okna širokého 1 m. */
+  const atWindow = (catalogCode: string, x: number, center = x) => {
+    const s = room([]);
+    const wall = Object.values(s.p.walls)[0]!;
+    s.run(updateDevice({ id: s.b, catalogCode, heightMm: 2200, cableEntry: 'ceilingConduit' }));
+    const place = s.p.devices[s.b]!.placement;
+    if (place.kind !== 'wall') throw Error('wall');
+    s.run(moveDevice({ id: s.b, placement: { ...place, offsetMm: place.offsetMm + x - 4000 } }));
+    s.run(
+      addOpening({
+        wallId: wall.id,
+        kind: 'window',
+        offsetMm: center,
+        widthMm: 1000,
+        sillMm: 900,
+        heightMm: 1300,
+      }),
+    );
+    return s;
+  };
+  it.each([
+    ['GEN-ZAL-MOTOR', 3000],
+    ['GEN-OKNO-KONTAKT', 3000],
+    ['GEN-ZAL-MOTOR', 3400],
+    ['GEN-OKNO-KONTAKT', 3400],
+  ])('%s na okně se po obejití překladu nevrací nad okno (x = %s)', (code, x) => {
+    const s = atWindow(code, x);
+    corridor(s);
+    const c = routeAll(s.p, opts).find((q) => q.deviceId === s.b)!;
+    expect(c.status).toBe('route');
+    expect(c.points.some((q) => q.zMm === 2600 && Math.abs(q.x - x) < 5)).toBe(false);
+    expect(returns(c)).toEqual([]);
+    expect(c.pathMm + c.stubMm).toBeCloseTo(drawn(c), 3);
+  });
+  it.each([
+    ['vlevo', 1000, -1],
+    ['vpravo', 4600, 1],
+  ])('překlad obejde na té straně, kde trasa pokračuje (%s)', (_, target, side) => {
+    // blíž je vždy opačný okraj překladu
+    const x = 2800 - side * 20;
+    const s = atWindow('GEN-ZAL-MOTOR', x, 2800);
+    const other = s.p.devices[s.a]!.placement;
+    if (other.kind !== 'wall') throw Error('wall');
+    s.run(moveDevice({ id: s.a, placement: { ...other, offsetMm: target } }));
+    corridor(s);
+    const c = s.cable(s.b);
+    expect(c.status).toBe('route');
+    expect(Math.sign(c.points.find((q) => q.zMm === 2600)!.x - x)).toBe(side);
+    expect(returns(c)).toEqual([]);
+  });
+  it('přímý kabel ve stropě se po obejití překladu nevrací nad prvek', () => {
+    const s = room([]);
+    const wall = Object.values(s.p.walls)[0]!;
+    s.run(setCableEntry({ deviceId: s.b, kind: 'power', entry: 'ceilingConduit' }));
+    s.run(addOpening({ wallId: wall.id, kind: 'door', offsetMm: 4400, widthMm: 700 }));
+    for (const bends of [[], [{ x: 3000, y: 2000 }]]) {
+      if (bends.length) s.run(setCableBends({ deviceId: s.b, kind: 'power', bends }));
+      const c = s.cable(s.b);
+      expect(c.status).toBe('free');
+      expect(c.lintelDetour).toBe(true);
+      expect(c.points.some((q) => q.zMm === 2600 && Math.abs(q.x - 4000) < 5)).toBe(false);
+      expect(returns(c)).toEqual([]);
+      expect(c.pathMm).toBeCloseTo(drawn(c), 3);
+    }
+  });
+  it('trasa, kterou by kabel nejel, ho nestáhne k sobě a zpátky', () => {
+    const s = room([]);
+    s.run(
+      addRoutePath({
+        floorId: s.p.floorOrder[0]!,
+        laying: 'floorConduit',
+        zMm: 0,
+        points: [
+          { x: 4600, y: 200 },
+          { x: 4600, y: 3200 },
+        ],
+      }),
+    );
+    const c = s.cable(s.b);
+    expect(returns(c)).toEqual([]);
+    expect(c.points.every((q) => q.x <= 4000.01)).toBe(true);
+    expect(c.pathMm + c.stubMm).toBeCloseTo(3000 + 2 * 1200, 3);
+    expect(c.pathMm + c.stubMm).toBeCloseTo(drawn(c), 3);
+  });
+  it('kabel z rámečku se nevrací přes hlavní krabici ke kanálu', () => {
+    const { s, axis } = withChannels(-40);
+    s.run(updateDevice({ id: s.light, catalogCode: 'GEN-SP-6', mounting: 'wall', heightMm: 1200 }));
+    const place = s.p.devices[s.b]!.placement;
+    if (place.kind !== 'wall') throw Error('wall');
+    s.run(moveDevice({ id: s.light, placement: place }));
+    s.run(joinFrame({ deviceId: s.b, targetId: s.light, index: 1, pitchMm: 71 }));
+    const c = s.cable(s.b);
+    const feed = resolveDevice(s.p, s.p.devices[s.light]!)!.pose;
+    const own = c.points[0]!;
+    // kanál leží mezi oběma krabicemi
+    expect((own.x - axis) * (feed.x - axis)).toBeLessThan(0);
+    expect(c.points[1]).toMatchObject({ x: axis, zMm: 1200 });
+    expect(returns(c)).toEqual([]);
+    expect(c.pathMm + c.stubMm).toBeCloseTo(drawn(c), 3);
   });
   it('zamčený kabel přes překlad nelze vykázat jako platnou trasu', () => {
     const s = room(['ceilingConduit']);

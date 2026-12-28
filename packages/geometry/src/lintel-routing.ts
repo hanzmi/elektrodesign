@@ -102,6 +102,8 @@ export function avoidLintels(
   allowDetour: boolean,
   surfaceEnds: readonly boolean[] = [],
   freeCeilingEnd = false,
+  /** Obejít překlad jen na této straně (po směru osy stěny +1, proti němu −1). */
+  side: 1 | -1 | null = null,
 ) {
   const obs = cache.get(p) ?? lintelObstacles(p);
   cache.set(p, obs);
@@ -241,7 +243,7 @@ export function avoidLintels(
         ? [beam.startMm - margin, beam.endMm + margin]
         : [beam.lo - margin, beam.hi + margin]
     )
-      .filter((s) => s >= 0 && s <= beam.len)
+      .filter((s) => s >= 0 && s <= beam.len && (side === null || Math.sign(s - x) === side))
       .sort((l, r) => Math.abs(l - x) - Math.abs(r - x));
     let found = false;
     for (const s of sides) {
