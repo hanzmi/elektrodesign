@@ -504,6 +504,13 @@ export const scenarios: Scenario[] = [
     automation: { proposeFloorHeating: { mcp: ['heat_check'] } },
   },
   {
+    name: 'Fotovoltaika, baterie a řízení spotřeby',
+    files: ['editor/EnergyDialog.tsx'],
+    tools: ['energy_check'],
+    commands: ['project.setEnergy'],
+    ribbon: ['energy.open'],
+  },
+  {
     name: 'Zabezpečení (EZS)',
     files: ['editor/AlarmView.tsx', 'editor/AlarmCheck.tsx'],
     tools: ['alarm_system', 'alarm_check', 'preview_alarm'],

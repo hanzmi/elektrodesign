@@ -570,6 +570,12 @@ export const features = {
       limit: z.int().min(1).max(200).default(50),
     }),
   },
+  energy_check: {
+    mode: 'read',
+    description:
+      'Fotovoltaika, baterie a řízení spotřeby. Bez dayId vrátí zadání a souhrn každého dne: výroba, spotřeba, odběr, přetok, nevyužitá výroba, ztráty baterie, nejvyšší odběr, podíl vlastní spotřeby, energie wallboxu a neobsloužená záloha při výpadku. S dayId přidá průběh po 15 minutách. Zadání zapisuje příkaz project.setEnergy přes edit_project; nahradí celé předchozí zadání, proto vyjděte z pole energy. Čas je sluneční, výroba z polohy Slunce a jasné oblohy, nebo 24 vlastních hodnot pvKw u dne.',
+    schema: z.strictObject({ dayId: z.string().optional() }),
+  },
   heat_check: {
     mode: 'read',
     description:

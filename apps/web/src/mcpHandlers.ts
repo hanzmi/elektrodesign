@@ -58,6 +58,7 @@ import i18n from './i18n';
 import { circuitTable, panelCheck, panelWiring } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import {
+  energyReport,
   floorHeating,
   heatLoss,
   proposeFloorHeating,
@@ -840,6 +841,15 @@ const handlers: Handlers = {
           ? serviceQuantities(p, report).map(({ sources: _sources, ...q }) => q)
           : report[view];
     return { ...page(rows, { offset, limit }), issues: report.issues.length };
+  },
+  energy_check(p, _item, { dayId }) {
+    const days = energyReport(p);
+    if (dayId !== undefined) {
+      const day = days.find((d) => d.id === dayId);
+      if (!day) throw new Error('Den energetického modelu neexistuje.');
+      return { day };
+    }
+    return { energy: p.energy ?? {}, days: days.map(({ steps: _steps, ...rest }) => rest) };
   },
   heat_check(p, _item, { view, offset, limit }) {
     const loss = heatLoss(p);

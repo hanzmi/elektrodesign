@@ -1644,6 +1644,79 @@ describe('propojení přístrojů ve dvou racích', () => {
     await expect(edit([change])).rejects.toThrow(/[Zz]amčen/);
   });
 
+  it('energie: letní a zimní den s wallboxem a výpadkem, schválení, .edc, vrácení a zastarání', async () => {
+    const hourly = (kw: number) => new Array<number>(24).fill(kw);
+    const energy = {
+      latitude: 50,
+      pv: [{ id: 'jih', name: 'Jih', kwp: 9, tiltDeg: 35, azimuthDeg: 0, lossPct: 14 }],
+      inverter: { acKw: 10, backupKw: 5 },
+      battery: { usableKwh: 10, chargeKw: 5, dischargeKw: 5, roundTripPct: 90, reservePct: 20 },
+      importKw: 17,
+      exportKw: 10,
+      loads: [
+        { kind: 'profile', id: 'dum', name: 'Dům', backup: true, hourlyKw: hourly(0.5) },
+        {
+          kind: 'ev',
+          id: 'auto',
+          name: 'Auto',
+          backup: false,
+          kwh: 15,
+          minKw: 4.2,
+          maxKw: 11,
+          from: 8,
+          to: 20,
+          control: 'surplus',
+        },
+      ],
+      days: [
+        { id: 'leto', name: 'Letní den', month: 6, day: 21, skyPct: 80, startSocPct: 50 },
+        {
+          id: 'zima',
+          name: 'Zimní den',
+          month: 12,
+          day: 21,
+          skyPct: 20,
+          startSocPct: 50,
+          outage: { from: 20, to: 23 },
+        },
+      ],
+    };
+    const before = project();
+    const change = command('project.setEnergy', { energy });
+    await edit([change]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    type Day = Record<
+      'pvKwh' | 'importKwh' | 'exportKwh' | 'unservedKwh' | 'loadKwh' | 'selfSufficiencyPct',
+      number
+    > & { issues: string[]; loads: { id: string; missingKwh: number }[] };
+    const { days } = (await call('energy_check', {})) as { days: [Day, Day] };
+    const [summer, winter] = days;
+    expect(summer.pvKwh).toBeGreaterThan(5 * winter.pvKwh);
+    expect(summer.exportKwh).toBeGreaterThan(0);
+    expect(winter.exportKwh).toBe(0);
+    expect(winter.importKwh).toBeGreaterThan(summer.importKwh);
+    for (const d of days) {
+      expect(d.issues).toEqual([]);
+      expect(d.unservedKwh).toBe(0);
+      expect(d.loads.find((l) => l.id === 'auto')!.missingKwh).toBeCloseTo(0, 6);
+      expect(d.loadKwh).toBeCloseTo(27, 6);
+    }
+    const { day } = (await call('energy_check', { dayId: 'zima' })) as {
+      day: { steps: { hour: number; gridKw: number; batteryKw: number }[] };
+    };
+    const outage = day.steps.filter((s) => s.hour >= 20 && s.hour < 23);
+    expect(outage.map((s) => s.gridKw)).toEqual(new Array(12).fill(0));
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    store().undo();
+    expect(project().energy).toBeUndefined();
+    await edit([change]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().energy).toBeUndefined();
+  });
+
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {
     const floorId = reference.floorOrder[0]!;
     const place = (catalogCode: string, x: number) => {
