@@ -1,6 +1,6 @@
 import { compareProjects } from '@ed/io';
 import { backupActions, listBackups, readBackup } from './backups';
-import { cableSizing, nextPanelDeviceLabel } from '@ed/electrical';
+import { cableSizing, loadReport, nextPanelDeviceLabel } from '@ed/electrical';
 import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as net from './mcpNetwork';
@@ -23,6 +23,8 @@ function options(opts?: RoutingOptions) {
 import { stripItem, readStrip } from './stripTypes';
 import {
   type ActualRow,
+  MAIN_BREAKER_CURRENT_SOURCE,
+  MAIN_BREAKER_RATINGS_SOURCE,
   type BomLine,
   type CostPart,
   actualCosts,
@@ -64,6 +66,7 @@ type Handlers = {
   ) => K extends
     | 'preview_cabling'
     | 'preview_circuits'
+    | 'preview_phase_balance'
     | 'preview_route_network'
     | 'preview_strip_swap'
     | 'preview_create_backup'
@@ -574,6 +577,20 @@ const handlers: Handlers = {
   },
   network_bom: (p, _, _a, o) => net.network(p, options(o), { offset: 0, limit: 50 }, 'bom'),
   poe_report: net.poe,
+  load_balance(p, itemOf, { panelId, offset, limit }) {
+    if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);
+    const { circuits, ...report } = loadReport(p, { itemOf });
+    return {
+      ...report,
+      currentSource: MAIN_BREAKER_CURRENT_SOURCE,
+      ratingsSource: MAIN_BREAKER_RATINGS_SOURCE,
+      ...page(
+        circuits.filter((c) => !panelId || c.panelId === panelId),
+        { offset, limit },
+      ),
+    };
+  },
+  preview_phase_balance: (p, itemOf) => auto.phaseBalance(p, itemOf),
   preview_circuits: (p, _, a, o) => auto.circuits(p, options(o), a),
   preview_route_network: (p, _, _a, o) => auto.routeNetwork(p, options(o)),
   preview_strip_swap: auto.stripSwap,

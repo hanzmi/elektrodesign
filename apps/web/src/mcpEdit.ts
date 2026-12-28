@@ -732,6 +732,7 @@ const projectFields = {
   autoRoute: true,
   ledMaxDropPct: true,
   cableSizing: true,
+  loads: true,
   routingWeights: true,
   catalogItems: true,
   placementDefaults: true,

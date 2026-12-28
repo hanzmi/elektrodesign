@@ -36,6 +36,8 @@ export function remedy(code: string) {
       return 'Zvětšete průřez, změňte uložení nebo zvolte menší jistič. Vstupy jsou v záložce Kabely, Dimenzování.';
     case 'sizingUnknown':
       return 'V záložce Kabely, Dimenzování doplňte údaje uvedené u kabelů.';
+    case 'mainBreakerOver':
+      return 'Vyvažte fáze, snižte soudobý příkon nebo zvolte větší hlavní jistič. Podklady jsou v rozvaděči, Bilance.';
     case 'noPhase':
       return 'Vyberte fázi vývodu v tabulce obvodů.';
     case 'socketNoRcd':

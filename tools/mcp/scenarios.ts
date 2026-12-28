@@ -259,6 +259,15 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    name: 'Bilance příkonů a fází',
+    files: ['editor/LoadBalance.tsx'],
+    tools: ['load_balance', 'preview_phase_balance'],
+    commands: ['project.setLoads', 'panel.setDemandFactor'],
+    automation: {
+      proposePhaseBalance: { mcp: ['preview_phase_balance'] },
+    },
+  },
+  {
     name: 'Rozvaděč',
     files: [
       'editor/PanelView.tsx',

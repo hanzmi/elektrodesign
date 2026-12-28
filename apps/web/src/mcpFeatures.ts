@@ -47,6 +47,7 @@ export const COMPARABLE = [
   'preview_switch_port',
   'preview_rack_size',
   'preview_circuits',
+  'preview_phase_balance',
   'preview_route_network',
   'preview_strip_swap',
   'preview_cabling',
@@ -354,6 +355,18 @@ export const features = {
       status: z.enum(['ok', 'over', 'unknown']).optional(),
       tables: z.boolean().default(false),
     }),
+  },
+  load_balance: {
+    mode: 'read',
+    description:
+      'Bilance příkonů celé stavby ve W: instalovaný a soudobý příkon po obvodech, rozvaděčích včetně podružných a fázích L1 až L3, proud a návrh hlavního jističe v A. main.status je ok, over nebo unknown, gaps říká, co chybí. Bez součinitele se počítá plný příkon (demandFactor). Podklady mění preview_edit příkazy project.setLoads, circuit.setLoad, panel.setDemandFactor, účiník project.setCableSizing a hlavní jistič project.updateSettings (mainBreakerA). Soudobost nevymýšlej, zadej jen hodnoty od uživatele.',
+    schema: z.strictObject({ ...paging, panelId: id.optional() }),
+  },
+  preview_phase_balance: {
+    mode: 'proposal',
+    description:
+      'Navrhne vyvážení fází L1 až L3 podle soudobého příkonu a uvede zatížení a hlavní jistič před a po. Mění jen jednofázové obvody s fází z automatického návrhu. Ruční, zamčené a vícefázové zůstanou.',
+    schema: z.strictObject({}),
   },
   preview_circuits: {
     mode: 'proposal',
