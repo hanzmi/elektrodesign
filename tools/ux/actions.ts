@@ -462,7 +462,7 @@ export const actions: Action[] = [
   a(
     'view.zoom',
     'Přiblížit, oddálit, zobrazit vše',
-    'Výkres → tlačítka v rohu. Jednoduchý režim i Zobrazit celé podlaží',
+    'Výkres → spodní lišta. Jednoduchý režim i Zobrazit celé podlaží',
     'Společné ovládání pohledu',
     { 'editor/Editor.tsx': ['zoom-${key}'], 'editor/ProjectGuide.tsx': ['setup.fit'] },
     'view-workflow',
@@ -522,12 +522,26 @@ export const actions: Action[] = [
   a(
     'view.snap',
     'Nastavit přichytávání a mřížku',
-    'Výkres → Zobrazení → Kreslení',
-    'Výkres → Zobrazení',
-    { 'Ribbon.tsx': ['snap.enabled', 'snap.grid'] },
+    'Výkres → Zobrazení → Kreslení, mřížka ve spodní liště',
+    'Výkres → Zobrazení a spodní lišta',
+    { 'Ribbon.tsx': ['snap.enabled'], 'editor/Panels.tsx': ['snap.grid'] },
     'view-switches',
     MCP,
     { ...FULL, key: 'Shift při kreslení přichycení potlačí' },
+  ),
+  a(
+    'view.layout',
+    'Sbalit a roztáhnout panely výkresu',
+    'Výkres → hlavička nebo okraj panelu, Zobrazení a Domů → Nastavení → Výchozí rozložení panelů',
+    'Společné boční panely',
+    {
+      'SidePanel.tsx': ['*'],
+      'Ribbon.tsx': ['layout.reset'],
+      'HomePage.tsx': ['layout.reset'],
+    },
+    'panels-layout',
+    MCP,
+    { key: 'Na okraji panelu ← → po krocích, Home a End meze, Enter výchozí šířka' },
   ),
   a(
     'view.panel',

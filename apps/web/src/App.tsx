@@ -54,6 +54,8 @@ import {
 } from './backups';
 import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
+import { SidePanel } from './SidePanel';
+import { NARROW, showPanel } from './layout';
 import { HomePage } from './HomePage';
 import { useCatalog } from './catalog';
 import { CatalogCsv, CatalogPanel } from './editor/CatalogPanel';
@@ -104,7 +106,12 @@ export function App() {
     selection,
   } = store;
   const [nameDraft, setNameDraft] = useState(project.name);
-  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [message, setMessage] = useState<{
+    kind: 'error' | 'info';
+    text: string;
+    /** Kvůli hlášení se sbalený panel neotevře. */
+    quiet?: boolean;
+  } | null>(null);
   const [wizard, setWizard] = useState(false);
   const [simple, setSimple] = useState(() => {
     try {
@@ -171,6 +178,7 @@ export function App() {
         projectFileName(project.name),
       ),
     );
+  const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const [legendHost, setLegendHost] = useState<HTMLDivElement | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
   const size = useSize(canvasBox);
@@ -200,7 +208,7 @@ export function App() {
         lastSaved.current = saved.doc;
         setSaveState('saved');
         replace(saved.doc.project, saved.doc.assets);
-        setMessage({ kind: 'info', text: t('autosave.restored') });
+        setMessage({ kind: 'info', text: t('autosave.restored'), quiet: true });
       } else {
         const initial = fresh();
         pristine.current = initial;
@@ -241,6 +249,18 @@ export function App() {
     store.select(found.selection);
     if (found.point) store.requestFocus([found.point]);
   }, [ready, t]);
+
+  // co teď panel vpravo vyžaduje, se ukáže i po jeho sbalení
+  const attention =
+    !home && ((!!message && !message.quiet) || proposalOpen || autoRouteOpen || floorSettings);
+  useEffect(() => {
+    if (attention) showPanel('right');
+  }, [attention]);
+  // na úzké obrazovce je otevřený jeden panel: nástroj s katalogem ukáže ten levý
+  useEffect(() => {
+    if (window.innerWidth < NARROW && (tool === 'device' || tool === 'equipment'))
+      showPanel('left');
+  }, [tool]);
 
   // hlášení se týká pohledu, ve kterém vzniklo
   useEffect(() => setMessage(null), [mainView]);
@@ -621,7 +641,7 @@ export function App() {
 
         <div className="workspace" inert={busy}>
           {!home && !hasRibbonGallery(tool) && mainView === 'plan' && (
-            <aside className="sidebar" aria-label={t('app.toolsSidebar')}>
+            <SidePanel side="left" label={t('app.toolsSidebar')}>
               {tool === 'equipment' ? (
                 <EquipmentCatalog />
               ) : hasToolCatalog(tool) ? (
@@ -631,7 +651,7 @@ export function App() {
               ) : (
                 <CatalogPanel {...(simple ? { onImport: openCatalog } : {})} />
               )}
-            </aside>
+            </SidePanel>
           )}
           <main className="main-area" id="project-workspace" tabIndex={-1}>
             {home && (
@@ -683,6 +703,7 @@ export function App() {
               {ready && size && (
                 <Editor
                   legendHost={legendHost}
+                  toolsHost={toolsHost}
                   key={session}
                   width={size.width}
                   height={size.height}
@@ -694,13 +715,11 @@ export function App() {
                 <Welcome wizard={() => launch()} onOpen={() => fileInput.current?.click()} />
               )}
             </div>
-            {!home && mainView === 'plan' && (
-              <FloorTabs expanded={floorSettings} toggle={toggleFloorSettings} />
-            )}
           </main>
-          <aside
-            className="sidebar right"
-            aria-label={t('app.propertiesSidebar')}
+          <SidePanel
+            side="right"
+            minWidth={proposalOpen || autoRouteOpen ? 320 : 0}
+            label={t('app.propertiesSidebar')}
             // vlastnosti patří k výběru na výkresu; jinde jen hlášení
             hidden={!!home || (mainView !== 'plan' && !message)}
           >
@@ -736,8 +755,16 @@ export function App() {
               {t('project.schemaVersion', { version: project.schemaVersion })} ·{' '}
               {t('project.rulesProfile', { profile: project.rulesProfile })}
             </p>
-          </aside>
+          </SidePanel>
         </div>
+        {!home && mainView === 'plan' && (
+          <FloorTabs
+            busy={busy}
+            expanded={floorSettings}
+            toggle={toggleFloorSettings}
+            toolsHost={setToolsHost}
+          />
+        )}
 
         {broken && home !== 'files' && (
           <div className="set-aside" role="alert" data-testid="broken-project">

@@ -862,7 +862,8 @@
     "title": "Zobrazení výkresu",
     "in": "Přiblížit",
     "out": "Oddálit",
-    "fit": "Zobrazit vše"
+    "fit": "Zobrazit vše",
+    "scaleHint": "Měřítko výkresu na této obrazovce. Pro tisk ho určuje Výkres podlaží."
   },
   "ribbon": {
     "groups": "Prvky",
@@ -4781,6 +4782,10 @@
       "mcp": {
         "title": "Připojení MCP",
         "text": "Asistent čte projekt a posílá návrhy, které schvalujete. Oprávnění nastavíte ve správě."
+      },
+      "layout": {
+        "title": "Panely výkresu",
+        "text": "Šířka a sbalení platí jen v tomto prohlížeči."
       }
     },
     "part": {
@@ -4794,5 +4799,13 @@
     "text": "Při odchodu z výkresu se návrh zahodí. Projekt zůstane beze změny.",
     "stay": "Zůstat u návrhu",
     "go": "Zahodit návrh a odejít"
+  },
+  "layout": {
+    "left": "Vkládání",
+    "right": "Vlastnosti",
+    "hide": "Sbalit panel {{name}}",
+    "resize": "Šířka panelu {{name}}",
+    "resizeHint": "Tažením změníte šířku. Šipky ji mění po krocích, dvojklik nebo Enter ji vrátí.",
+    "reset": "Výchozí rozložení panelů"
   }
 }

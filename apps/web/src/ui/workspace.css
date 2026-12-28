@@ -1,0 +1,224 @@
+/* Panely vedle výkresu a spodní lišta (#138) */
+.workspace > .main-area {
+  order: 2;
+}
+.workspace > .left,
+.workspace > .sidebar:not(.right) {
+  order: 1;
+}
+.workspace > .right {
+  order: 4;
+}
+.workspace > .side-resize.right {
+  order: 3;
+}
+.workspace > .side-resize.left {
+  order: 1;
+}
+.app .workspace > .sidebar {
+  box-sizing: border-box;
+  flex: 0 0 var(--panel-width);
+  width: var(--panel-width);
+  padding: 0 12px 12px;
+}
+.app .workspace > .sidebar[hidden] {
+  display: none;
+}
+.side-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -12px 8px;
+  padding: 2px 6px 2px 12px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.side-head strong {
+  font-size: 13px;
+}
+/* 6 px čára, chytit jde 12 px */
+.side-resize {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 6px;
+  margin: 0 -3px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.side-resize::before {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+}
+.side-resize:is(:hover, :focus-visible, :active) {
+  background: var(--accent);
+  outline: none;
+}
+.app .workspace > .side-rail {
+  flex: 0 0 30px;
+  width: 30px;
+  min-height: 0;
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  writing-mode: vertical-rl;
+  text-align: left;
+  cursor: pointer;
+}
+.app .workspace > .side-rail.left {
+  border-right: 1px solid var(--line);
+}
+.app .workspace > .side-rail.right {
+  border-left: 1px solid var(--line);
+}
+.app .workspace > .side-rail:hover {
+  background: var(--tint);
+}
+
+/* spodní lišta: podlaží, měřítko, mřížka, krok */
+.app .floor-tabs {
+  gap: 4px 10px;
+  padding: 2px 8px;
+}
+.app .floor-tabs .floors {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-width: 90px;
+  flex: 0 1 auto;
+}
+.app .floor-tabs .floors button {
+  white-space: nowrap;
+}
+.plan-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.plan-tools > * {
+  flex-shrink: 0;
+}
+.app .plan-tools .zoom-tools {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+.app .plan-tools .zoom-tools button {
+  width: 30px;
+  min-height: 28px;
+  border: 0;
+  background: none;
+  font-size: 20px;
+}
+.plan-tools .zoom-tools span {
+  min-width: 48px;
+  text-align: center;
+  color: var(--muted);
+}
+.plan-tools .grid-step .field,
+.plan-tools .grid-step label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+}
+.app .plan-tools .grid-step input {
+  width: 58px;
+  min-height: 28px;
+  height: 28px;
+}
+.plan-tools .nudge-step {
+  position: relative;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  padding: 0;
+}
+
+@media (max-width: 899px) {
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+  .workspace > .main-area {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .app .workspace > .side-rail {
+    grid-row: 2;
+    width: auto;
+    min-height: 32px;
+    padding: 4px 8px;
+    writing-mode: horizontal-tb;
+    text-align: center;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .app .workspace > .side-rail[aria-expanded='true'] {
+    background: var(--tint);
+    border-top: 2px solid var(--accent);
+  }
+  /* jediný panel pohledu přes celou šířku */
+  .app .workspace > .side-rail:not(.left ~ .side-rail, :has(~ .side-rail)) {
+    grid-column: 1 / -1;
+  }
+  .app .workspace > .sidebar {
+    grid-area: 3 / 1 / 4 / -1;
+    width: auto;
+    max-height: 28dvh;
+    padding-top: 8px;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .app .floor-tabs {
+    flex-wrap: wrap;
+  }
+  .plan-tools,
+  .plan-tools-host,
+  .plan-tools .nudge-step {
+    margin-left: 0;
+    flex-wrap: wrap;
+    flex-shrink: 1;
+    gap: 4px;
+  }
+}
+
+.floor-nav,
+.plan-tools-host {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.floor-nav {
+  flex: 0 1 auto;
+}
+.plan-tools-host {
+  gap: 10px;
+}
+
+.catalog-systems {
+  flex-wrap: wrap;
+}
+
+/* telefon nemá klávesy se šipkami, místo dostane výkres */
+@media (max-width: 640px) {
+  .plan-tools .nudge-step {
+    display: none;
+  }
+}
