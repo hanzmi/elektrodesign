@@ -2858,6 +2858,10 @@
     "fileName": "Výkres {{floor}}",
     "allFileName": "Výkresy podlaží",
     "title": "Půdorys {{floor}} – elektroinstalace",
+    "titleLowVoltage": "Půdorys {{floor}} – slaboproud",
+    "tradeLabel": "Obsah",
+    "tradeAll": "vše",
+    "tradeLowVoltage": "slaboproud",
     "scale": "Měřítko 1:{{scale}}",
     "legend": "Legenda",
     "area": "{{area}} m²",
@@ -3052,6 +3056,42 @@
       "has": "PoE",
       "budgetW": "PoE rozpočet (W)"
     }
+  },
+  "rackCheck": {
+    "title": "Kontrola racku",
+    "note": "Hloubky a příkony přístrojů jsou z technických listů. Chybějící údaj se nedopočítá.",
+    "maxHeat": "Skříň odvede nejvýš (W)",
+    "depth": "Hloubka",
+    "depthValue": "nejhlubší přístroj {{need}} mm, rack {{have}} mm. Bez místa na konektory a kabely.",
+    "heat": "Teplo",
+    "heatValue": "přístroje nejvýš {{heat}} W, skříň {{max}} W. Přes PoE odchází k prvkům {{poe}} W.",
+    "ups": "UPS",
+    "upsValue": "zátěž nejvýš {{load}} W, UPS {{max}} W.",
+    "runtime": "Záloha aspoň {{minutes}} min (výrobce ji uvádí pro {{load}} W).",
+    "runtimeUnknown": "Dobu zálohy nelze ověřit.",
+    "needsShelf": "Stolní přístroje potřebují polici: {{list}}"
+  },
+  "rackDocs": {
+    "title": "Dokumentace racků",
+    "xlsx": "Patch list (XLSX)",
+    "pdf": "Patch list a štítky (PDF)",
+    "fileName": "Dokumentace racků"
+  },
+  "patchList": {
+    "title": "Patch list",
+    "none": "V racích není žádné propojení.",
+    "port": "Port",
+    "device": "Prvek",
+    "devicePort": "Zásuvka",
+    "floor": "Podlaží",
+    "room": "Místnost",
+    "cable": "Kabel",
+    "length": "Délka (m)",
+    "switch": "Switch"
+  },
+  "rackLabels": {
+    "title": "Štítky kabelů",
+    "hint": "Tiskněte v měřítku 100 %. Každý kabel má dva štítky, jeden na každý konec."
   },
   "network": {
     "title": "Propojení přístrojů",

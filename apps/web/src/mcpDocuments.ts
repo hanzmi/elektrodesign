@@ -14,6 +14,7 @@ import type { z } from 'zod';
 import { routedFor, tableFor } from './editor/routing';
 import { allPanelDocs } from './export/panel-docs';
 import { allPanelDrawings, loadFonts, safe } from './export/panel-drawing';
+import { patchListOf, rackSheets } from './export/rack-docs';
 import i18n from './i18n';
 import type { features } from './mcpFeatures';
 
@@ -56,10 +57,11 @@ const RULES: Record<
   NonNullable<Input['document']>,
   { formats: readonly Format[]; allows: readonly (keyof Input)[] }
 > = {
-  floor: { formats: ['pdf', 'svg', 'dxf'], allows: ['floorId', 'scale', 'paper'] },
+  floor: { formats: ['pdf', 'svg', 'dxf'], allows: ['floorId', 'scale', 'paper', 'trade'] },
   panelSchema: { formats: ['pdf', 'svg'], allows: ['panelId'] },
   panelDocs: { formats: ['pdf', 'svg'], allows: ['panelId'] },
   panelModel: { formats: ['glb'], allows: ['panelId'] },
+  rackDocs: { formats: ['pdf', 'svg'], allows: ['rackId'] },
   walls: { formats: ['pdf', 'svg'], allows: ['roomId', 'wallId', 'side'] },
   complete: { formats: ['pdf', 'svg'], allows: ['scale', 'paper'] },
 };
@@ -67,14 +69,17 @@ const RULES: Record<
 async function content(p: Project, input: Input, opts: RoutingOptions): Promise<Content> {
   const { document, format, floorId, panelId, roomId, wallId, side } = input;
   const byCode = { get: (code: string) => opts.itemOf(code) ?? undefined };
-  const preferred = { scale: input.scale ?? 50, format: input.paper ?? 'A3' } as const;
+  const preferred = {
+    scale: input.scale ?? 50,
+    format: input.paper ?? 'A3',
+    trade: input.trade,
+  } as const;
   const floors = async (): Promise<FloorDrawing[]> => {
-    const { allFloorDrawings, fittingOptions, floorDrawingOf } =
+    const { allFloorDrawings, fittingOptions, floorDrawingOf, portLabels } =
       await import('./export/floor-drawing');
-    const labels = circuitLabels(
-      p,
-      (id) => opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category ?? null,
-    );
+    const labels = input.trade
+      ? portLabels(tableFor(p, opts).rows)
+      : circuitLabels(p, (id) => opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category ?? null);
     if (!floorId) return allFloorDrawings(p, preferred, byCode, labels, t);
     known(p.floors, floorId, 'Neznámé podlaží');
     const id = floorId as Id;
@@ -83,6 +88,8 @@ async function content(p: Project, input: Input, opts: RoutingOptions): Promise<
       throw Error('Podlaží se do zadaného měřítka a formátu nevejde.');
     return [floorDrawingOf(p, id, fittingOptions(p, id, preferred), byCode, labels, t)];
   };
+  const racks = (rackId?: Id) =>
+    rackSheets(p, patchListOf(p, tableFor(p, opts).rows, byCode, rackId), t);
   const requirePanels = () => {
     if (panelId) known(p.panels, panelId, 'Neznámý rozvaděč');
     else if (!Object.keys(p.panels).length) throw Error(t('panelDrawing.noPanels'));
@@ -127,6 +134,11 @@ async function content(p: Project, input: Input, opts: RoutingOptions): Promise<
         bytes: await panelGlb(p, panel, panelWiring(p, panel, rows)),
       };
     }
+    case 'rackDocs': {
+      const { rackId } = input;
+      if (rackId) known(p.racks, rackId, 'Neznámý rack');
+      return { title: t('rackDocs.fileName'), sheets: racks(rackId as Id | undefined) };
+    }
     case 'walls': {
       if (!!roomId === !!wallId) throw Error('Zadej roomId, nebo wallId a side.');
       const { roomSheets, wallSheets } = await import('./export/wall-pdf');
@@ -143,7 +155,11 @@ async function content(p: Project, input: Input, opts: RoutingOptions): Promise<
     case 'complete': {
       return {
         title: t('mcp.document.complete', { name: p.name }),
-        sheets: [...(await floors()).map((d) => d.sheet), ...allPanelDocs(p, opts, t)],
+        sheets: [
+          ...(await floors()).map((d) => d.sheet),
+          ...allPanelDocs(p, opts, t),
+          ...(Object.keys(p.portLinks).length + Object.keys(p.rackLinks).length ? racks() : []),
+        ],
       };
     }
     default:
@@ -157,7 +173,19 @@ async function create(p: Project, input: Input, opts: RoutingOptions): Promise<S
   if (rule) {
     if (!rule.formats.includes(format))
       throw Error('Formát ' + format + ' tento dokument nemá. Možné: ' + rule.formats.join(', '));
-    const extra = (['floorId', 'panelId', 'roomId', 'wallId', 'side', 'scale', 'paper'] as const)
+    const extra = (
+      [
+        'floorId',
+        'panelId',
+        'roomId',
+        'wallId',
+        'side',
+        'scale',
+        'paper',
+        'rackId',
+        'trade',
+      ] as const
+    )
       .filter((k) => input[k] !== undefined)
       .find((k) => !rule.allows.includes(k));
     if (extra) throw Error('Parametr ' + extra + ' k dokumentu ' + input.document + ' nepatří.');

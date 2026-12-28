@@ -21,7 +21,8 @@ import {
   dinProducts,
   extraProducts,
 } from '@ed/catalog';
-import { rackModels } from '@ed/lowvoltage';
+import { rackCheck, rackModels } from '@ed/lowvoltage';
+import { patchListOf } from './export/rack-docs';
 import { type Proposal, proposal, wiringProposal } from './mcpData';
 import { comparator } from './mcpCompare';
 import { exportDocument } from './mcpDocuments';
@@ -614,6 +615,18 @@ const handlers: Handlers = {
         { offset, limit },
       ),
     };
+  },
+  rack_check(p, itemOf, { rackId }) {
+    if (rackId && !Object.hasOwn(p.racks, rackId)) throw Error('Neznámý rack ' + rackId);
+    return Object.values(p.racks)
+      .filter((x) => !rackId || x.id === rackId)
+      .map((x) => rackCheck(p, x.id, itemOf));
+  },
+  patch_list(p, itemOf, { rackId, offset, limit }, opts) {
+    if (rackId && !Object.hasOwn(p.racks, rackId)) throw Error('Neznámý rack ' + rackId);
+    const byCode = { get: (code: string) => itemOf(code) ?? undefined };
+    const list = patchListOf(p, tableFor(p, options(opts)).rows, byCode, rackId as Id | undefined);
+    return { ...page(list.rows, { offset, limit }), links: list.links };
   },
   panel_check(p, itemOf, { panelId }, opts) {
     if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);

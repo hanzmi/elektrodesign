@@ -29,6 +29,7 @@ export * from './plan/symbols';
 export * from './plan/floor-drawing';
 export * from './panel/scene3d';
 export * from './panel/documents';
+export * from './rack-documents';
 export * from './findings';
 export * from './circuit-labels';
 export * from './panel/wiring';

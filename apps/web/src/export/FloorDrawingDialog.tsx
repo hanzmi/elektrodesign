@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useCircuitLabels } from '../editor/circuit-labels';
+import { useCableTable } from '../editor/routing';
 import { VectorItemSvg } from '../editor/VectorSvg';
 import { useProjectStore } from '../store';
 import {
@@ -15,6 +16,7 @@ import {
   exportFloorSvg,
   fittingOptions,
   floorDrawingOf,
+  portLabels,
 } from './floor-drawing';
 
 /**
@@ -26,32 +28,36 @@ export function FloorDrawingDialog(props: { onClose: () => void }) {
   const project = useProjectStore((s) => s.project);
   const floorId = useProjectStore((s) => s.floorId);
   const { byCode } = useCatalog();
-  const labels = useCircuitLabels();
+  const circuits = useCircuitLabels();
+  const { rows } = useCableTable();
   const [scale, setScale] = useState<FloorScale>(50);
   const [format, setFormat] = useState<FloorFormat>('A3');
+  const [trade, setTrade] = useState<'lowVoltage' | undefined>();
+  const labels = useMemo(() => (trade ? portLabels(rows) : circuits), [trade, rows, circuits]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const floor = floorId ? project.floors[floorId] : undefined;
   const drawing = useMemo(
     () =>
       floorId && floor
-        ? floorDrawingOf(project, floorId, { scale, format }, byCode, labels, t)
+        ? floorDrawingOf(project, floorId, { scale, format, trade }, byCode, labels, t)
         : null,
-    [project, floorId, floor, scale, format, byCode, labels, t],
+    [project, floorId, floor, scale, format, trade, byCode, labels, t],
   );
   // když se nevejde: nabídnout první volbu, se kterou se vejde
   const better = useMemo(() => {
     if (!floorId || !drawing || drawing.fits) return null;
-    const o = fittingOptions(project, floorId, { scale, format });
+    const o = fittingOptions(project, floorId, { scale, format, trade });
     return o.scale === scale && o.format === format ? null : o;
-  }, [project, floorId, drawing, scale, format]);
-  const title = floor ? t('floorDrawing.fileName', { floor: floor.name }) : '';
+  }, [project, floorId, drawing, scale, format, trade]);
+  const suffix = trade ? ' – ' + t('floorDrawing.tradeLowVoltage') : '';
+  const title = floor ? t('floorDrawing.fileName', { floor: floor.name }) + suffix : '';
 
   const exportAll = () => {
     setBusy(true);
     setError(null);
-    const drawings = allFloorDrawings(project, { scale, format }, byCode, labels, t);
-    const name = t('floorDrawing.allFileName');
+    const drawings = allFloorDrawings(project, { scale, format, trade }, byCode, labels, t);
+    const name = t('floorDrawing.allFileName') + suffix;
     exportFloorPdf(drawings, name, name)
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
@@ -78,6 +84,20 @@ export function FloorDrawingDialog(props: { onClose: () => void }) {
             />
           </header>
           <div className="floor-drawing-options">
+            <RadioGroup
+              layout="horizontal"
+              aria-label={t('floorDrawing.tradeLabel')}
+              value={trade ?? 'all'}
+              onChange={(_, d) => setTrade(d.value === 'lowVoltage' ? 'lowVoltage' : undefined)}
+            >
+              <span className="meta">{t('floorDrawing.tradeLabel')}</span>
+              <Radio value="all" label={t('floorDrawing.tradeAll')} data-testid="floor-trade-all" />
+              <Radio
+                value="lowVoltage"
+                label={t('floorDrawing.tradeLowVoltage')}
+                data-testid="floor-trade-lv"
+              />
+            </RadioGroup>
             <RadioGroup
               layout="horizontal"
               aria-label={t('floorDrawing.scaleLabel')}

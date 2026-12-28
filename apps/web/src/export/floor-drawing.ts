@@ -1,6 +1,7 @@
 import type { CatalogItem } from '@ed/catalog';
 import type { Id, Project } from '@ed/core';
 import {
+  type CableRow,
   type FloorDrawing,
   type FloorDrawingOptions,
   floorDrawing,
@@ -41,6 +42,15 @@ export function floorDrawingOf(
   );
 }
 
+/** Štítky slaboproudu: porty racku, na které prvek vede (DR1/P1.05). */
+export function portLabels(rows: readonly CableRow[]): Map<Id, string> {
+  const out = new Map<Id, string>();
+  for (const r of rows)
+    if (r.kind === 'data' || r.kind === 'coax')
+      out.set(r.deviceId, [out.get(r.deviceId), r.id].filter(Boolean).join(', '));
+  return out;
+}
+
 /** První volba, se kterou se podlaží vejde; jinak ta zadaná. */
 export function fittingOptions(
   p: Project,
@@ -48,7 +58,8 @@ export function fittingOptions(
   preferred: FloorDrawingOptions,
 ): FloorDrawingOptions {
   if (floorDrawingFits(p, floorId, preferred)) return preferred;
-  return FLOOR_OPTIONS.find((o) => floorDrawingFits(p, floorId, o)) ?? preferred;
+  const o = FLOOR_OPTIONS.find((x) => floorDrawingFits(p, floorId, x));
+  return o ? { ...o, trade: preferred.trade } : preferred;
 }
 
 /** List za každé podlaží v pořadí projektu, v prvním měřítku, do kterého se vejde. */

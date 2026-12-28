@@ -208,6 +208,31 @@ describe('výkres podlaží (M8b)', () => {
     expect(d.fits).toBe(false);
   });
 
+  it('slaboproud: stavba zůstane, silnoproudé prvky a štítky ne', () => {
+    const { p, floorId, labels } = setup();
+    const of = (trade?: 'lowVoltage', kind: FloorItemInfo['category'] = 'socket') =>
+      floorDrawing(
+        p,
+        floorId,
+        { scale: 50, format: 'A3', trade },
+        (code) => (code === 'ZAS' ? { ...ITEMS.ZAS!, category: kind } : itemOf(code)),
+        labels,
+        tr,
+        META,
+      ).sheet.items;
+    const walls = (items: readonly DrawingItem[]) => items.filter((i) => i.layer === 'walls');
+    const none = of('lowVoltage');
+    expect(walls(none)).toEqual(walls(of()));
+    expect(none.some((i) => i.layer === 'devices')).toBe(false);
+    expect(texts(none).join()).not.toContain('RG/FA');
+    expect(texts(none).join()).toContain('titleLowVoltage');
+    // společná trasa (all) patří i slaboproudu
+    expect(none.some((i) => i.layer === 'routes')).toBe(true);
+    const data = texts(of('lowVoltage', 'dataOutlet'));
+    expect(data).toContain('RG/FA1.1');
+    expect(data).not.toContain('RG/FA2.1');
+  });
+
   it('prázdné podlaží: jen rámeček, razítko a měřítko', () => {
     const ids = createSeededIdGenerator(3);
     let p: Project = createProject({ name: 'Nový' }, ids);
