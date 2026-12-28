@@ -1099,6 +1099,44 @@ describe('koridory', () => {
 });
 
 describe('více obvodů', () => {
+  it('společná trasa nesvede propojení zásuvek kolem tří stěn pokoje', () => {
+    const s = room();
+    for (const f of ['A', 'B', 'C']) s.breaker(f);
+    s.socket('A1', [3500, 50], 'A');
+    s.socket('A2', [2000, 50], 'A1');
+    s.socket('A3', [3100, 2950], 'A2');
+    s.socket('B1', [7950, 2250], 'B');
+    s.socket('B2', [7800, 50], 'B1');
+    s.socket('B3', [7950, 1400], 'B2');
+    s.socket('C1', [5200, 2950], 'C');
+    s.run(setCableReserves({ boxMm: 100, panelMm: 500, pct: 10 }));
+    const plan = s.propose();
+    const c = cable(plan.preview, s.id('A3'));
+    expect(c.status).toBe('route');
+    expect(c.toDeviceId).toBe(s.id('A2'));
+    // V půdorysu 1100 + 2900, dříve 13 300 přes protější konec pokoje.
+    expect(c.pathMm + c.stubMm).toBeCloseTo(4000 + 2 * 300);
+    expect(c.reserveMm).toBeCloseTo(2 * 100 + 460);
+    expect(c.lengthMm).toBeCloseTo(5260);
+    expect(cable(s.apply(plan), s.id('A3')).lengthMm).toBe(c.lengthMm);
+    expect(cable(s.propose().preview, s.id('A3')).lengthMm).toBe(c.lengthMm);
+  });
+
+  it('po odebrání odboček nesmí krátký kabel u rohu zajíždět ke dveřím', () => {
+    const s = twoRooms();
+    door(s);
+    s.run(detectFloorRooms({ floorId: s.floorId }));
+    s.set({ mode: 'shortest' });
+    s.breaker('F1');
+    s.socket('Z1', [5200, 2950], 'F1');
+    s.socket('Z2', [4050, 2450], 'Z1');
+    s.run(setCableReserves({ boxMm: 0, panelMm: 0 }));
+    const c = cable(s.propose().preview, s.id('Z2'));
+    expect(c.status).toBe('route');
+    expect(c.points.every((q) => q.y >= 2450)).toBe(true);
+    expect(c.lengthMm).toBeCloseTo(1150 + 500 + 2 * 300);
+  });
+
   it('společné koridory: povolené se sdílí, zakázané se obejdou', () => {
     const s = room();
     for (const f of ['F1', 'F2']) s.breaker(f);

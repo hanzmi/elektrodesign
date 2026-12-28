@@ -55,7 +55,7 @@ test.describe('automatický návrh kabelových tras', () => {
 
     // náhled do modelu nezapisuje
     await page.getByTestId('auto-route-propose').click();
-    await expect(page.getByTestId('auto-route-summary')).toContainText('Koridory: 1');
+    await expect(page.getByTestId('auto-route-summary')).toContainText('Koridory: 3');
     await expect(
       page.getByTestId('auto-route-warnings').locator('[data-code=floorBuildUpUnknown]'),
     ).toBeVisible();
@@ -66,6 +66,9 @@ test.describe('automatický návrh kabelových tras', () => {
 
     await page.getByTestId('auto-route-propose').click();
     const planned = await total(page).textContent();
+    // Tři ramena T místo objížďky kolem tří stěn (dříve 7,8 m vedení a 9,7 m kabelu).
+    await expect(total(page).locator('th').nth(1)).toHaveText('5,8');
+    await expect(total(page).locator('th').nth(2)).toHaveText('9,1');
     await page.getByTestId('auto-route-apply').click();
     await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
     await expect(total(page)).toHaveText(planned!);
