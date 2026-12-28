@@ -125,10 +125,18 @@ export const useNavStore = create<NavStore>((set) => ({
 /** Posun a měřítko výkresu; zapisuje je editor. */
 export const planCamera: { current: View | null } = { current: null };
 
-function go(
+/** Přechod do modulu s cestou zpět do výkresu; používají ho odkazy výběru i Kontroly. */
+export function goTo(
   view: MainView,
   target: string | null,
-  panel?: { id: Id; device: Id | null; sub: PanelSub },
+  {
+    panel,
+    every,
+  }: {
+    panel?: { id: Id; device: Id | null; sub: PanelSub };
+    /** Zrušit filtr profese, který by hledaný řádek mohl skrýt; návrat ho obnoví. */
+    every?: boolean;
+  } = {},
 ) {
   const s = useProjectStore.getState();
   // z navazujícího modulu dál se vrací pořád do výkresu, ze kterého cesta začala
@@ -150,6 +158,8 @@ function go(
     s.setPanelSub(panel.sub);
   }
   s.setMainView(view);
+  if (every && useProjectStore.getState().mainView === view)
+    s.updateSettings({ discipline: 'all' });
 }
 
 export function openRelated(r: Related) {
@@ -157,24 +167,17 @@ export function openRelated(r: Related) {
     case 'lighting':
       return useNavStore.setState({ lighting: r });
     case 'panel':
-      return go('panel', null, { id: r.panelId, device: null, sub: 'front' });
+      return goTo('panel', null, { panel: { id: r.panelId, device: null, sub: 'front' } });
     case 'circuit':
-      return go('panel', r.panelDeviceId, {
-        id: r.panelId,
-        device: r.panelDeviceId,
-        sub: 'circuits',
+      return goTo('panel', r.panelDeviceId, {
+        panel: { id: r.panelId, device: r.panelDeviceId, sub: 'circuits' },
       });
-    case 'cables': {
-      // filtr profese by hledaný kabel mohl skrýt; návrat ho obnoví
-      go('cables', r.cable ? `${r.deviceId}#${r.cable}` : r.deviceId);
-      const s = useProjectStore.getState();
-      if (s.mainView === 'cables') s.updateSettings({ discipline: 'all' });
-      return;
-    }
+    case 'cables':
+      return goTo('cables', r.cable ? `${r.deviceId}#${r.cable}` : r.deviceId, { every: true });
     case 'knx':
-      return go('knx', r.deviceId);
+      return goTo('knx', r.deviceId);
     case 'port':
-      return go('rack', r.deviceId);
+      return goTo('rack', r.deviceId);
   }
 }
 

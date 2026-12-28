@@ -229,7 +229,7 @@ Kabely od–do, délky a úseky v mm s místnostmi. Po 10. cableId je označení
 
 Odkaz: čtení.
 
-Kontroly aplikace, chybějící výšky a silové obvody, kabely a přetížení. Po 50. Souhrn byCode a bySeverity před stránkováním. Filtry severity, code a cableId.
+Kontroly aplikace, chybějící výšky a silové obvody, kabely a přetížení. Po 50. Stejné nálezy jako Kontroly v aplikaci, area je místo nápravy. Souhrn byCode, bySeverity a byArea před stránkováním. Filtry severity, code a cableId.
 
 - `offset`: integer
 - `cableId`: string

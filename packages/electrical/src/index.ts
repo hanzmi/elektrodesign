@@ -34,6 +34,7 @@ export * from './panel/scene3d';
 export * from './panel/documents';
 export * from './rack-documents';
 export * from './findings';
+export * from './project-findings';
 export * from './circuit-labels';
 export * from './panel/wiring';
 export * from './panel/tree';

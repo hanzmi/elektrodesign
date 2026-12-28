@@ -113,9 +113,12 @@
   color: var(--ink);
   border-color: var(--ui-accent-strong);
 }
-/* od jednoho do čtyř znaků stejně široké */
 .app .titlebar .findings-count {
-  min-width: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 34px;
   box-sizing: border-box;
 }
 

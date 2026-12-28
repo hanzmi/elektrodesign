@@ -1,6 +1,7 @@
 import { type NormComplianceStatus, complianceMatrix } from '@ed/electrical';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useFindingNav } from '../findingNav';
 import { useProjectStore } from '../store';
 import { useFindings, useRoutingOptions } from './routing';
 
@@ -24,8 +25,22 @@ export function ComplianceView() {
   const rows = m.rows
     .filter((r) => all || r.status !== 'notChecked' || r.publicInfo)
     .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
+  // řádek pravidla, ke kterému vede nález z Kontrol
+  const root = useRef<HTMLDivElement>(null);
+  const rule = useFindingNav((s) => s.rule);
+  useEffect(() => {
+    const row =
+      rule && root.current?.querySelector<HTMLElement>(`[data-rule="${CSS.escape(rule)}"]`);
+    if (!row) return;
+    row.closest('details')!.open = true;
+    row.dataset.shown = '';
+    row.scrollIntoView({ block: 'center' });
+    return () => {
+      delete row.dataset.shown;
+    };
+  }, [rule]);
   return (
-    <div data-testid="compliance">
+    <div ref={root} data-testid="compliance">
       <p className="help-disclaimer">{t('help.compliance.intro')}</p>
       <div className="compliance-summary" data-testid="compliance-summary">
         {ORDER.map((s) => (

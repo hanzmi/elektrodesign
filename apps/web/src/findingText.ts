@@ -6,22 +6,6 @@ export function findingText(code: string, params: Record<string, unknown>, cable
     ? message.replace(/{{(\w+)}}/g, (_, k: string) => String(params[k] ?? '—'))
     : code;
 }
-import type { CableRow } from '@ed/electrical';
-import type { FindingSeverity } from '@ed/rules';
-export function cableIssues(c: CableRow) {
-  const codes = new Set(c.findings);
-  if (c.status === 'noRoute') codes.add('noRoute');
-  if (codes.has('lintelConflict')) codes.delete('noRoute');
-  return [...codes].map((code) => {
-    const severity: FindingSeverity =
-      code === 'noRoute' || code === 'lintelConflict'
-        ? 'error'
-        : code === 'free' || code === 'directPlane'
-          ? 'info'
-          : 'warning';
-    return { code, severity };
-  });
-}
 
 export function remedy(code: string) {
   switch (code) {

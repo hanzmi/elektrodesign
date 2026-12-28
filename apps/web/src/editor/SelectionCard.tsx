@@ -1,13 +1,22 @@
 import type { Id, Project, Room } from '@ed/core';
 import { roomChoices, roomFinder } from '@ed/geometry';
 import { ChevronDownRegular, ChevronRightRegular, LockClosedRegular } from '@fluentui/react-icons';
-import { type ReactNode, createContext, useContext, useId, useState } from 'react';
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { remedy } from '../findingText';
 import { type Subject, customOf, findingsOf } from '../selectionInfo';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
+import { useFindingNav } from '../findingNav';
 import { RelatedLinks } from './Related';
 import { findingMessage } from './findingMessage';
 import { useFindings, useRoutingOptions } from './routing';
@@ -27,8 +36,27 @@ export function Section({ id, children }: { id: SectionId; children: ReactNode }
   const bodyId = useId();
   const key = `${id}/${simple}`;
   const open = chosen.get(key) ?? !(simple && id === 'advanced');
+  const root = useRef<HTMLElement>(null);
+  // nález z Kontrol ukáže oddíl, ve kterém se opraví, a připraví první pole
+  const asked = useFindingNav((s) => s.section === id);
+  useEffect(() => {
+    if (!asked) return;
+    chosen.set(key, true);
+    redraw((n) => n + 1);
+    const frame = requestAnimationFrame(() => {
+      useFindingNav.setState({ section: null });
+      const el = root.current;
+      if (!el) return;
+      el.dataset.shown = '';
+      el.scrollIntoView({ block: 'nearest' });
+      const field = el.querySelector<HTMLElement>('.panel-body :is(input, select, button)');
+      (field ?? el).focus({ preventScroll: true });
+      el.addEventListener('focusout', () => delete el.dataset.shown, { once: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [asked, key]);
   return (
-    <section className="selection-section" data-testid={`section-${id}`}>
+    <section ref={root} className="selection-section" data-testid={`section-${id}`}>
       <h4>
         <button
           type="button"

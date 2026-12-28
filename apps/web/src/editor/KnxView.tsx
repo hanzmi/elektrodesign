@@ -193,7 +193,13 @@ export function KnxView() {
                 <tr
                   key={g.id}
                   className={g.origin === 'manual' ? 'manual' : ''}
-                  data-entity={g.target.kind === 'device' ? g.target.deviceId : undefined}
+                  data-entity={
+                    g.target.kind === 'device'
+                      ? g.target.deviceId
+                      : g.target.kind === 'channel'
+                        ? g.target.panelDeviceId
+                        : undefined
+                  }
                 >
                   <td>
                     <TextField

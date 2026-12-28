@@ -23,7 +23,7 @@ import {
   switchPortAt,
 } from '@ed/lowvoltage';
 import type { Proposal } from './mcpData';
-import { cableIssues } from './findingText';
+import { cableIssues } from '@ed/electrical';
 
 type Page = { offset: number; limit: number };
 export function page<T>(rows: T[], { offset, limit }: Page) {
