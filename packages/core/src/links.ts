@@ -112,6 +112,13 @@ export function removePanelCascade(d: D, panelId: Id): void {
  * Úklid po smazání prvku: jeho připojení zmizí, prvky připojené za ním se přepojí na jeho
  * nadřazený bod (řetěz obvodu se nepřeruší), ovládací vazby zmizí, rozvaděč se smaže.
  */
+/** Zařízení TZB i s vazbou místností na rozdělovač. */
+export function removeUnitCascade(d: D, unitId: Id): void {
+  delete d.units[unitId];
+  for (const r of Object.values(d.rooms))
+    if (r.heat?.floor?.manifoldId === unitId) delete r.heat.floor;
+}
+
 export function removeDeviceLinks(d: D, deviceId: Id): void {
   const own = connectionOfDevice(d, deviceId);
   const upstream = own ? own.to : null;

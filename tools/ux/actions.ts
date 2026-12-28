@@ -845,6 +845,15 @@ export const actions: Action[] = [
     'services',
     'Vzduchotechnika, voda, kanalizace a závlaha',
   ),
+  a(
+    'heat.check',
+    'Spočítat tepelné ztráty a navrhnout podlahové vytápění',
+    'Půdorys → Tepelné ztráty',
+    'Výkres → Půdorys → Tepelné ztráty',
+    { 'Ribbon.tsx': ['heat.open'], 'editor/HeatDialog.tsx': ['*'] },
+    'heat',
+    'Tepelné ztráty a podlahové vytápění',
+  ),
 
   // Vybavení a zóny
   a(

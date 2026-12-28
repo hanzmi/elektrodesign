@@ -34,6 +34,10 @@ test('čelní pohled: tažení posuvníku posouvá plynule a pohled má jediný 
       client: el.clientHeight,
     }));
   await view.evaluate((el) => el.scrollTo(0, 0));
+  // jezdec posuvníku se přesune až s dalším vykresleným snímkem, dřív by myš stiskla dráhu
+  await view.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
   const s = await size();
   expect(s.bar).toBeGreaterThan(5);
   expect(s.max).toBeGreaterThan(100);

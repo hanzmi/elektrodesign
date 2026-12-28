@@ -57,6 +57,7 @@ import {
   SparkleRegular,
   TableRegular,
   DropRegular,
+  TemperatureRegular,
   ClipboardTaskListLtrRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
@@ -88,6 +89,9 @@ import { LazyPart } from './editor/LazyPart';
 const LiveMcp = lazy(() => import('./LiveMcp').then((m) => ({ default: m.LiveMcp })));
 const FloorDrawingDialog = lazy(() =>
   import('./export/FloorDrawingDialog').then((m) => ({ default: m.FloorDrawingDialog })),
+);
+const HeatDialog = lazy(() =>
+  import('./editor/HeatDialog').then((m) => ({ default: m.HeatDialog })),
 );
 const ServicesDialog = lazy(() =>
   import('./editor/ServicesDialog').then((m) => ({ default: m.ServicesDialog })),
@@ -647,6 +651,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
+  const [heatOpen, setHeatOpen] = useState(false);
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
   useEffect(() => {
@@ -933,6 +938,12 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
                 onClick={() => setServicesOpen(true)}
                 testId="open-services"
               />
+              <Big
+                icon={<TemperatureRegular />}
+                label={t('heat.open')}
+                onClick={() => setHeatOpen(true)}
+                testId="open-heat"
+              />
             </Group>
             <PlanGallery />
           </>
@@ -940,6 +951,11 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
         {floorDrawingOpen && (
           <Suspense fallback={null}>
             <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
+          </Suspense>
+        )}
+        {heatOpen && (
+          <Suspense fallback={null}>
+            <HeatDialog onClose={() => setHeatOpen(false)} />
           </Suspense>
         )}
         {servicesOpen && (

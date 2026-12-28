@@ -23,6 +23,7 @@ const SOURCES: readonly UnitKind[] = [
   'waterHeater',
   'sewerOutlet',
   'irrigationValve',
+  'manifold',
 ];
 
 /** Zařízení TZB v půdorysu: zdroje čtvercem, koncové prvky kruhem, uvnitř zkratka. */
@@ -43,7 +44,9 @@ export const UnitLayer = memo(function UnitLayer(props: {
       {Object.values(p.units)
         .filter((u) => u.floorId === floorId)
         .map((u) => {
-          const color = MEDIUM_COLOR[UNIT_PORTS[u.kind][0]!.medium];
+          const color = UNIT_PORTS[u.kind][0]
+            ? MEDIUM_COLOR[UNIT_PORTS[u.kind][0]!.medium]
+            : '#c4320a';
           const selected = props.selection?.kind === 'unit' && props.selection.id === u.id;
           const shape = {
             fill: '#fff',

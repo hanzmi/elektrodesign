@@ -496,6 +496,14 @@ export const scenarios: Scenario[] = [
     ribbon: ['services.open'],
   },
   {
+    name: 'Tepelné ztráty a podlahové vytápění',
+    files: ['editor/HeatDialog.tsx'],
+    tools: ['heat_check', 'bill_of_materials'],
+    commands: ['project.setHeat', 'heat.setRoom'],
+    ribbon: ['heat.open'],
+    automation: { proposeFloorHeating: { mcp: ['heat_check'] } },
+  },
+  {
     name: 'Zabezpečení (EZS)',
     files: ['editor/AlarmView.tsx', 'editor/AlarmCheck.tsx'],
     tools: ['alarm_system', 'alarm_check', 'preview_alarm'],
