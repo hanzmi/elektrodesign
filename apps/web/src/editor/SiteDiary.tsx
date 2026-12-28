@@ -52,6 +52,7 @@ export function SiteDiary({ disabled }: { disabled: boolean }) {
       </button>
       <dialog
         className="site-diary"
+        data-mcp-private=""
         aria-label="Stavební deník"
         ref={ref}
         onKeyDown={(e) => e.stopPropagation()}

@@ -269,7 +269,10 @@ export function Costing({ lines }: { lines: readonly BomLine[] }) {
   );
 }
 
-/** Objednáno, dodáno, namontováno a faktury proti plánu ve zvoleném rozsahu. */
+/**
+ * Objednáno, dodáno, namontováno a faktury proti plánu ve zvoleném rozsahu.
+ * Částky z faktur jsou pro MCP soukromé (`data-mcp-private`), stejně jako v procurement_report.
+ */
 export function Procurement({
   lines,
   roomId,
@@ -304,7 +307,11 @@ export function Procurement({
             ...(roomId === null ? [['unassigned', actual.unassignedCents] as const] : []),
           ] as const
         ).map(([key, cents]) => (
-          <div key={key} className={key === 'over' ? 'over' : ''}>
+          <div
+            key={key}
+            className={key === 'over' ? 'over' : ''}
+            data-mcp-private={key === 'plan' + suffix ? undefined : ''}
+          >
             {t('procurement.' + key)}
             <strong>{money(cents)}</strong>
           </div>
@@ -342,8 +349,8 @@ export function Procurement({
                   <th key={k}>{t('procurement.' + k)}</th>
                 ))}
                 <th>{t('procurement.plan' + suffix)}</th>
-                <th>{t('procurement.billed' + suffix)}</th>
-                <th>{t('procurement.left')}</th>
+                <th data-mcp-private="">{t('procurement.billed' + suffix)}</th>
+                <th data-mcp-private="">{t('procurement.left')}</th>
               </tr>
             </thead>
             <tbody>
@@ -351,7 +358,11 @@ export function Procurement({
                 const row = r.line && bomRow(project, r.line, t);
                 const name = row?.name ?? r.name ?? r.key;
                 return (
-                  <tr key={r.key}>
+                  <tr
+                    key={r.key}
+                    // smazaná položka bez plnění je v tabulce jen kvůli faktuře
+                    data-mcp-private={r.line || STEPS.some((k) => r[k]) ? undefined : ''}
+                  >
                     <td>
                       {name}
                       {!row && <div>{t('procurement.removed')}</div>}
@@ -382,13 +393,13 @@ export function Procurement({
                       </td>
                     ))}
                     <td>{cash(r.planCents)}</td>
-                    <td>
+                    <td data-mcp-private="">
                       {money(r.billedCents + r.sharedCents)}
                       {r.sharedCents !== 0 && (
                         <small>{t('procurement.shared', { amount: money(r.sharedCents) })}</small>
                       )}
                     </td>
-                    <td>
+                    <td data-mcp-private="">
                       {r.leftCents !== null && r.leftCents < 0 ? (
                         <strong className="warn">
                           {t('procurement.exceeded', { amount: money(-r.leftCents) })}

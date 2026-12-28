@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { newProject } from './helpers';
@@ -526,8 +526,8 @@ test('Online MCP – registr příkazů bez otevírání modulů', async ({ page
   expect(types).not.toContain('test.wipeFloors');
 });
 
-test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', async ({ page }) => {
-  // Místo Workeru odpovídá test, proto běží i bez wrangler dev.
+/** Klient ovládání editoru bez Workeru: místo něj odpovídá test, proto běží i bez wrangler dev. */
+async function fakeWorker(page: Page) {
   const replies = new Map<
     string,
     (r: { isError?: boolean; content: { text: string }[] }) => void
@@ -540,7 +540,7 @@ test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', asyn
       replies.get(key)?.(result);
     });
   });
-  const ask = async (name: string, args: object = {}) => {
+  return async (name: string, args: object = {}) => {
     const key = crypto.randomUUID();
     const reply = new Promise<{ isError?: boolean; content: { text: string }[] }>((resolve) =>
       replies.set(key, resolve),
@@ -550,6 +550,10 @@ test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', asyn
     if (isError) throw Error(content[0]!.text);
     return JSON.parse(content[0]!.text);
   };
+}
+
+test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', async ({ page }) => {
+  const ask = await fakeWorker(page);
   await newProject(page);
   await page.getByTestId('export-mcp').click();
   await page.getByLabel(/Povolit také ovládání/).check();
@@ -718,4 +722,65 @@ test('Online MCP – omezené profese, porovnání alternativ, historie a dokume
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await lights.client.close();
   await dialog.getByText('Zrušit trvalý odkaz').click();
+});
+
+test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neotevře', async ({
+  page,
+}) => {
+  const ask = await fakeWorker(page);
+  await newProject(page);
+  // fakturu zapíše uživatel v aplikaci
+  await page.getByRole('button', { name: 'Celkový soupis', exact: true }).click();
+  const budget = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const tab = (name: string) => budget.getByRole('button', { name, exact: true });
+  await tab('Faktury').click();
+  await budget.getByText('Přidat fakturu').click();
+  await budget.getByLabel('Dodavatel').fill('Tajný dodavatel');
+  await budget.getByLabel('Číslo faktury').fill('F-77');
+  await budget.getByLabel('Částka (Kč)').fill('4321');
+  await budget.getByText('Uložit fakturu').click();
+  await expect(budget.locator('.invoice-summary')).toContainText('4 321,00');
+  await tab('Zavřít').click();
+  await page.getByTestId('export-mcp').click();
+  await page.getByLabel(/Povolit také ovládání/).check();
+  await page.getByText('Vytvořit soukromý odkaz').click();
+  await expect(page.getByLabel(/Webový editor · obrazovka/)).toBeVisible();
+  await page
+    .getByRole('dialog', { name: 'ElektroDesign MCP' })
+    .getByRole('button', { name: 'Zavřít', exact: true })
+    .click();
+  const labels = async (search = '') =>
+    (await ask('gui_state', { search })).controls.map((c: { label: string }) => c.label);
+  /** Texty, které by se dostaly na snímek obrazovky. */
+  const exposed = (text: string) =>
+    budget.evaluate((el, wanted) => {
+      const copy = el.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('[data-mcp-private]').forEach((n) => n.remove());
+      return copy.textContent!.replace(/\s/g, ' ').includes(wanted);
+    }, text);
+
+  // rozpočet zůstává přístupný, záložka Faktury ne
+  await page.getByRole('button', { name: 'Celkový soupis', exact: true }).click();
+  expect(await labels('Materiál')).toContain('Materiál');
+  expect(await labels('Faktury')).toEqual([]);
+
+  // Plnění ukáže plán a stav, ne porovnání s fakturami
+  await tab('Plnění').click();
+  await expect(budget.getByTestId('procurement-summary')).toContainText('4 321,00');
+  expect(await exposed('Plán s DPH')).toBe(true);
+  for (const text of ['4 321,00', 'Fakturováno', 'Zbývá', 'Překročení', 'Faktury'])
+    expect(await exposed(text), text).toBe(false);
+
+  // otevře-li faktury uživatel, klient je nevidí
+  await tab('Faktury').click();
+  await expect(budget).toContainText('Tajný dodavatel');
+  expect(await labels('faktur')).toEqual([]);
+  for (const text of ['Tajný dodavatel', 'F-77', '4 321,00'])
+    expect(await exposed(text), text).toBe(false);
+  await tab('Zavřít').click();
+
+  // deník s doklady je soukromé okno
+  await page.getByRole('button', { name: 'Stavební deník', exact: true }).click();
+  await expect(ask('gui_state')).rejects.toThrow('Stavební deník');
+  await expect(ask('gui_screenshot')).rejects.toThrow('Stavební deník');
 });

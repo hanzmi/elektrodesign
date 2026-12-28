@@ -124,7 +124,7 @@ export function Invoices({
     setError('');
   }
   return (
-    <section className="invoices">
+    <section className="invoices" data-mcp-private="">
       <div className="invoice-summary">
         {(
           [

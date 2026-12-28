@@ -168,6 +168,8 @@ Při vytvoření odkazu uživatel vybere, které profese smí návrhy měnit: st
 
 `list_proposals` vrací posledních 200 návrhů stavby od nejnovějšího: nástroj, čas, stav, profese, popis a dopad. Stejný seznam je v Domů → MCP → Historie návrhů. U deníku, faktur a ovládání editoru se popis neukládá (`private: true`).
 
+Při ovládání editoru klient nevidí faktury ani deník, a to ani na snímku obrazovky: záložka Faktury a částky z faktur v Plnění jsou skryté a otevřený Stavební deník ovládání zastaví. Data vrací `read_private_section` po zvláštním souhlasu.
+
 Historie je jen v prohlížeči, kde návrhy přišly. Do souboru .edc se nezapisuje. Návrhy, které zůstaly čekat po zavření karty, mají stav `stale`.
 
 ## Export dokumentace
