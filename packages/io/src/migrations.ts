@@ -435,6 +435,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
   },
   /** v32: centrální povely, scény a časování KNX. */
   31: (raw) => ({ ...raw, schemaVersion: 32, knxFunctions: {} }),
+  /** v33: křivky svítivosti, předpoklady osvětlení místnosti a výška vybavení. */
+  32: (raw) => ({ ...raw, schemaVersion: 33, photometries: {} }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

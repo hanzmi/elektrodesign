@@ -144,9 +144,13 @@ export const updateDevice = defineCommand<{
     (![c.light.watts, c.light.lumens, c.light.beamDeg].every((x) => Number.isFinite(x) && x > 0) ||
       (c.light.warmShare !== undefined && !(c.light.warmShare >= 0 && c.light.warmShare <= 1)) ||
       c.light.beamDeg < 5 ||
-      c.light.beamDeg > 180)
+      c.light.beamDeg > 180 ||
+      (c.light.diffuserPct !== undefined &&
+        !(c.light.diffuserPct >= 1 && c.light.diffuserPct <= 100)))
   )
     throw new CommandError('Zadejte kladný příkon, světelný tok a úhel 5 až 180°.');
+  if (c.light?.photometryId && !d.photometries[c.light.photometryId])
+    throw new CommandError('Křivka svítivosti neexistuje.');
   if (c.supplyW != null && !(c.supplyW > 0))
     throw new CommandError('Výkon zdroje musí být kladné číslo.');
   if (c.cableEntry !== undefined && v.placement.kind === 'assembly') {

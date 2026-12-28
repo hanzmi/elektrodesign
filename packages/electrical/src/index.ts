@@ -54,4 +54,6 @@ export * from './knx-objects';
 export * from './knx-functions';
 export * from './knx-handover';
 export * from './knx-sim';
+export * from './light-room';
+export * from './light-scene';
 export { grid, photometry, visible } from './lighting-model';

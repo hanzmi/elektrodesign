@@ -71,9 +71,9 @@ import {
   createUlidGenerator,
 } from '@ed/core';
 import { resolveFloorRooms } from '@ed/geometry';
-import { type ItemOf, knxFunctionReport } from '@ed/electrical';
+import { type ItemOf, knxFunctionReport, lightGaps, roomLight } from '@ed/electrical';
 import { type Comparable, type Feature, features } from './mcpFeatures';
-import { roomLighting, lightingResult } from './roomLighting';
+import { lightingResult, roomDaylight, roomLighting, roomReflections } from './roomLighting';
 
 type Handlers = {
   [K in Feature]: (
@@ -791,7 +791,7 @@ const handlers: Handlers = {
       ],
     };
   },
-  simulate_lighting(p, itemOf, { roomId, planeMm, settings }) {
+  simulate_lighting(p, itemOf, { roomId, planeMm, settings, reflections, daylight }) {
     const room = p.rooms[roomId as Id];
     if (!room) throw Error('Neznámá místnost ' + roomId);
     const poly = resolveFloorRooms(p, room.floorId).rooms.find((r) => r.id === roomId)?.polygon;
@@ -822,12 +822,38 @@ const handlers: Handlers = {
       set(cool, k, s.coolPct);
       mix[k] = [warm[k] ?? 100, cool[k] ?? 100];
     }
-    const { avg, samples, watts, output } = lightingResult(scene, levels, mix);
+    const { avg, samples, watts, output } = lightingResult(
+      scene,
+      levels,
+      mix,
+      reflections ? roomReflections(scene, poly) : undefined,
+    );
     if (!samples.length) throw Error('V místnosti nejsou měřicí body.');
+    const day = daylight
+      ? roomDaylight(p, scene, room.id, poly).filter((v): v is number => v !== null)
+      : [];
     return {
       roomId,
       planeMm: plane,
       averageLux: avg,
+      reflections: reflections === true,
+      assumptions: roomLight(p, room.id),
+      gaps: lightGaps(
+        p,
+        room.id,
+        poly,
+        lights.map((l) => l.d),
+        scene.room3d,
+      ),
+      ...(day.length
+        ? {
+            daylightFactorPct: {
+              average: day.reduce((a, b) => a + b, 0) / day.length,
+              min: Math.min(...day),
+              max: Math.max(...day),
+            },
+          }
+        : {}),
       stripCosts: scene.stripCosts,
       minLux: Math.min(...samples),
       maxLux: Math.max(...samples),

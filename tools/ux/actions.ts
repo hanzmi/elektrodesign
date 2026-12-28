@@ -1223,6 +1223,15 @@ export const actions: Action[] = [
     { key: 'Delete smaže vybrané světlo' },
   ),
   a(
+    'light.model',
+    'Počítat odrazy a denní světlo, načíst křivku IES nebo LDT',
+    'Osvětlení → Model místnosti a výběr světla',
+    'Výkres → Osvětlení',
+    { 'editor/LightModelPanel.tsx': ['*'] },
+    'lighting',
+    LIGHT,
+  ),
+  a(
     'light.type',
     'Přidat typ LED pásku',
     'Osvětlení → + Typ pásku',

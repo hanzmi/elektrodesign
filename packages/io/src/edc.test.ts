@@ -332,6 +332,7 @@ it('migrace v21 → v22: vazby bez svorek zůstanou, svorky spínačů se ulož�
     alarmZones: {},
     alarmLinks: {},
     knxFunctions: {},
+    photometries: {},
   });
 });
 
@@ -349,6 +350,7 @@ it('migrace v22 → v23: dosavadní druhy kanálů aktoru zůstanou', () => {
     alarmZones: {},
     alarmLinks: {},
     knxFunctions: {},
+    photometries: {},
   });
 });
 
@@ -366,6 +368,7 @@ it('migrace v23 → v24: dosavadní přístroje rozvaděče zůstanou', () => {
     alarmZones: {},
     alarmLinks: {},
     knxFunctions: {},
+    photometries: {},
   });
 });
 
@@ -398,6 +401,7 @@ it('migrace v24 → v25: skupiny kanálů žaluziového aktoru se rozepíšou na
     alarmZones: {},
     alarmLinks: {},
     knxFunctions: {},
+    photometries: {},
     panelDevices: {
       a: { ...plain, channelSupplies: [null, null, 'f2', 'f2', 'f2', 'f2'] },
       b: { ...plain, id: 'b' },

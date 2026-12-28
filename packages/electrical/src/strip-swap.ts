@@ -34,7 +34,11 @@ function settingsAfter(
   const lengthM = d.led?.lengthM ?? null;
   if (item.stripProfile) {
     const { led, light } = stripSettings(item, lengthM ?? 1);
-    return { led: { ...led, lengthM }, light };
+    const { up, diffuserPct } = d.light ?? {};
+    return {
+      led: { ...led, lengthM },
+      light: { ...light, ...(up ? { up } : {}), ...(diffuserPct ? { diffuserPct } : {}) },
+    };
   }
   const n = ledChannelCount(item);
   const wattsPerM = ledWattsPerM(p, itemOf, d.id);

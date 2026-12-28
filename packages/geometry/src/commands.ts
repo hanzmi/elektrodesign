@@ -755,6 +755,7 @@ export const updateRoom = defineCommand<
       Room,
       | 'ceilingBuildUpMm'
       | 'floorBuildUpMm'
+      | 'lighting'
       | 'number'
       | 'name'
       | 'type'
@@ -773,6 +774,8 @@ export const updateRoom = defineCommand<
     (!Number.isFinite(c.ceilingBuildUpMm) || c.ceilingBuildUpMm < 0)
   )
     throw new CommandError('Tloušťka stropu musí být nezáporná.');
+  if (Object.values(c.lighting ?? {}).some((v) => v !== undefined && !(v >= 0 && v <= 100)))
+    throw new CommandError('Odrazivost a propustnost jsou 0 až 100 %.');
   Object.assign(r, structuredClone(c));
   touch(r, ctx);
 });

@@ -22,6 +22,7 @@ import {
   CENTRAL_ROLES,
   SCENE_ROLES,
   knxFunctionIssue,
+  photometryIssue,
   knxFunctionRole,
   IMPORT_STYLE_CLASSES,
   INSTALL_MODES,
@@ -202,7 +203,18 @@ export const importProfileSchema = z.strictObject({
     .optional(),
 });
 
+const lightPct = z.number().min(0).max(100).optional();
 export const roomSchema = z.strictObject({
+  lighting: z
+    .strictObject({
+      ceilingPct: lightPct,
+      wallsPct: lightPct,
+      floorPct: lightPct,
+      furniturePct: lightPct,
+      glassPct: lightPct,
+      groundPct: lightPct,
+    })
+    .optional(),
   floorBuildUpMm: z.number().nonnegative().nullable().optional(),
   ceilingBuildUpMm: z.number().nonnegative().nullable().optional(),
   ...entity,
@@ -264,6 +276,9 @@ export const deviceSchema = z.strictObject({
       lumens: z.number().positive(),
       beamDeg: z.number().min(5).max(180),
       warmShare: z.number().min(0).max(1).optional(),
+      photometryId: id.optional(),
+      up: z.boolean().optional(),
+      diffuserPct: z.number().min(1).max(100).optional(),
     })
     .optional(),
   led: z
@@ -413,6 +428,21 @@ const knxScope = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('room'), roomId: id }),
 ]);
 const sunOffset = z.int().min(-720).max(720);
+const photometrySchema = z.strictObject({
+  ...entity,
+  name: z.string().min(1),
+  manufacturer: z.string(),
+  format: z.enum(['ies', 'ldt']),
+  fileName: z.string(),
+  lumens: z.number().positive(),
+  watts: z.number().positive().nullable(),
+  cAngles: z.array(z.number().min(0).lt(360)).min(1),
+  gammaAngles: z.array(z.number().min(0).max(180)).min(2),
+  candelas: z.array(z.array(z.number().nonnegative())).min(1),
+  luminous: z
+    .strictObject({ lengthMm: z.number().positive(), widthMm: z.number().positive() })
+    .nullable(),
+});
 export const knxFunctionSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     ...entity,
@@ -790,6 +820,7 @@ export const projectSchema = z
         ...entity,
         floorId: id,
         kind: z.enum(EQUIPMENT_TYPES),
+        elevationMm: z.number().positive().optional(),
         turns: z.number().int().min(0).max(3).optional(),
         x: z.number(),
         y: z.number(),
@@ -852,6 +883,7 @@ export const projectSchema = z
     alarmZones: z.record(z.string(), alarmZoneSchema),
     alarmLinks: z.record(z.string(), alarmLinkSchema),
     knxFunctions: z.record(z.string(), knxFunctionSchema),
+    photometries: z.record(z.string(), photometrySchema),
     diary: z
       .array(
         z.object({
@@ -1016,6 +1048,7 @@ export const projectSchema = z
       'alarmZones',
       'alarmLinks',
       'knxFunctions',
+      'photometries',
       'offers',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
@@ -1312,6 +1345,14 @@ export const projectSchema = z
       const f = p.knxFunctions[functionId];
       return f ? knxFunctionRole(f as KnxFunction) : null;
     };
+    for (const f of Object.values(p.photometries)) {
+      const issue = photometryIssue(f);
+      ref(!issue, ['photometries', f.id], issue ?? '');
+    }
+    for (const d of Object.values(p.devices)) {
+      const file = d.light?.photometryId;
+      ref(!file || file in p.photometries, ['devices', d.id, 'light'], 'Křivka svítivosti chybí.');
+    }
     for (const f of Object.values(p.knxFunctions)) {
       const issue = knxFunctionIssue(p as unknown as Project, f as KnxFunction);
       ref(!issue, ['knxFunctions', f.id], issue ?? '');
