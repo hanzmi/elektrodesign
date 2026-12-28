@@ -62,6 +62,8 @@ test('projekt z ETS: přehled rozdílů, převzetí přejmenované adresy a zpě
   if (process.env['ZZ_SHOT']) await page.waitForTimeout(500);
   if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
 
+  await expect(page.getByTestId('knx-ets-links')).toContainText('1.1.');
+
   // bez zaškrtnutí nejde nic převzít
   await page.getByTestId('knx-ets-change').uncheck();
   await expect(page.getByTestId('knx-ets-apply')).toBeDisabled();
@@ -79,6 +81,14 @@ test('projekt z ETS: přehled rozdílů, převzetí přejmenované adresy a zpě
   // převzetí vrátí jedno zpět
   await page.getByRole('button', { name: 'Zpět', exact: true }).click();
   await expect(ga).not.toContainText('Pokoj – strop');
+
+  // co zůstane na ruční nastavení
+  await page.getByTestId('knx-handover-open').click();
+  await expect(page.getByTestId('knx-handover')).toContainText('spínání');
+  const download = page.waitForEvent('download');
+  await page.getByTestId('knx-handover-csv').click();
+  expect((await download).suggestedFilename()).toBe('nastaveni-ets.csv');
+  await page.getByTestId('knx-handover-close').click();
 
   // výrobek z databáze ETS proti aktoru z návrhu
   await page

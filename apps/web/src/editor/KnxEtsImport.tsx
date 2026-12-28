@@ -7,10 +7,11 @@ import {
   DialogTitle,
 } from '@fluentui/react-components';
 import type { BusMemberRef, Id } from '@ed/core';
-import { type KnxSyncChange, applyKnxSync, diffKnxproj } from '@ed/electrical';
+import { type KnxSyncChange, applyKnxSync, diffKnxproj, etsLinkGaps } from '@ed/electrical';
 import { type EtsProject, KnxprojError, readKnxproj } from '@ed/io';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 
 /**
@@ -24,7 +25,12 @@ export function KnxEtsImport(props: { memberText: (ref: BusMemberRef) => string 
   const [ets, setEts] = useState<EtsProject | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<Set<Id>>(new Set());
+  const { byCode } = useCatalog();
   const plan = useMemo(() => (ets ? diffKnxproj(p, ets) : null), [p, ets]);
+  const gaps = useMemo(
+    () => (ets ? etsLinkGaps(p, (c) => byCode.get(c) ?? null, ets) : []),
+    [p, ets, byCode],
+  );
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -178,6 +184,25 @@ export function KnxEtsImport(props: { memberText: (ref: BusMemberRef) => string 
                   </>
                 )}
 
+                {gaps.length > 0 && (
+                  <>
+                    <h4>{t('knx.ets.links')}</h4>
+                    <ul className="knx-ets-list" data-testid="knx-ets-links">
+                      {gaps.map((g) => (
+                        <li key={g.physical}>
+                          <code>{g.physical}</code> {props.memberText(g.ref)}:{' '}
+                          {g.missing.length
+                            ? t('knx.ets.linksMissing', {
+                                linked: g.linked,
+                                total: g.linked + g.missing.length,
+                                missing: g.missing.join(', '),
+                              })
+                            : t('knx.ets.linksOk', { total: g.linked })}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
                 {plan.devices.length > 0 && (
                   <>
                     <h4>{t('knx.ets.devices')}</h4>

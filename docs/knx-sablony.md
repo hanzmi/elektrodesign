@@ -25,6 +25,23 @@ Hlavní skupina je oblast, střední skupina role a podskupina číslo funkce. J
 
 Export pro ETS je v CSV a v XML (`http://knx.org/xml/ga-export/01`), obojí v UTF-8 s datovými typy.
 
+## Co přenese export a co zůstává na ETS
+
+| Údaj                                             | Z aplikace                                      | V ETS                                                 |
+| ------------------------------------------------ | ----------------------------------------------- | ----------------------------------------------------- |
+| Skupinové adresy, názvy, datové typy             | CSV nebo XML, **Skupinové adresy → Importovat** | nic, jen zkontrolovat                                 |
+| Struktura hlavních a středních skupin            | názvy skupin v exportu                          | zvolit tříúrovňový styl adres                         |
+| Linie, fyzické adresy, místnosti                 | seznam **Co nastavit v ETS**                    | založit topologii, budovu a přístroje                 |
+| Výrobky a aplikační programy                     | nejsou                                          | vybrat z katalogu výrobce                             |
+| Vazby adres na komunikační objekty               | seznam po přístrojích a kanálech                | přiřadit ručně, první adresa je vysílací              |
+| Klávesy, hodnoty scén, zpoždění, časové programy | seznam                                          | zadat jako parametry aplikace, hodin nebo logiky      |
+| Příznaky objektů, stmívací křivky, doby přejezdu | nejsou                                          | nastavit podle dokumentace výrobku a měření na stavbě |
+| KNX Secure, filtry spojek, nahrání, zkoušky      | nejsou                                          | celé v ETS                                            |
+
+**Načíst z ETS (.knxproj)** porovná hotový projekt zpět: adresy a názvy, datové typy, přístroje podle fyzické adresy a u každého přístroje, které navržené adresy na jeho objektech chybí. Na kterém objektu adresa je, neposuzuje.
+
+Porovnání je ověřené na zkušebních projektech složených podle struktury ETS5 a ETS6. Na exportu skutečného domu ověřené není.
+
 ## Ověření výrobku (.knxprod)
 
 **KNX → Ověřit výrobek** přečte databázi výrobků ETS a porovná komunikační objekty s rolemi, které návrh od vybraného přístroje chce. Do projektu nic neuloží.

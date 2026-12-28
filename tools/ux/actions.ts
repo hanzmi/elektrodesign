@@ -1139,6 +1139,16 @@ export const actions: Action[] = [
     FULL,
   ),
   a(
+    'knx.handover',
+    'Zobrazit, co zbývá nastavit v ETS',
+    'KNX → Co nastavit v ETS',
+    'Zapojení → KNX',
+    { 'editor/KnxHandover.tsx': ['*'] },
+    'knxproj',
+    'Seznam ručního nastavení v ETS',
+    FULL,
+  ),
+  a(
     'knx.ets',
     'Porovnat s projektem ETS',
     'KNX → Načíst z ETS (.knxproj)',
