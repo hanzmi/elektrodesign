@@ -15,6 +15,8 @@ function house() {
 
 test('ochrany: údaje o síti, měření, doklad a vrácení', async ({ page }) => {
   await page.goto('/');
+  // soubor vybraný před dokončením startu by aplikace zahodila
+  await expect(page.getByLabel('Název projektu')).toBeEnabled();
   await page
     .getByTestId('open-input')
     .setInputFiles({ name: 'dum.edc', mimeType: 'application/zip', buffer: house() });
