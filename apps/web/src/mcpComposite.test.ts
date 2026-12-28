@@ -990,6 +990,64 @@ describe('propojení přístrojů ve dvou racích', () => {
   };
   const link = (args: object) => call('preview_rack_link', args) as Promise<{ proposalId: string }>;
 
+  it('VLAN a adresy: konflikt, schválení, .edc, vrácení, zastarání a zámek', async () => {
+    const m = setup();
+    const start = project();
+    const vlan = command(
+      'vlan.set',
+      { vid: 10, name: 'Domácí', subnet: '192.168.10.0/24', gateway: '192.168.10.1' },
+      '$v',
+    );
+    const next = await edit([
+      vlan,
+      command('netAddress.set', { vlanId: '$v', deviceId: m.ap, ip: '192.168.10.1' }, '$a'),
+      command('netAddress.set', { vlanId: '$v', rackDeviceId: m.router }, '$r'),
+    ]);
+    expect(project()).toBe(start);
+    session.approve(pending!);
+    const plan = (await call('network_plan', { offset: 0, limit: 10 })) as {
+      vlans: { id: Id; issues: string[] }[];
+      items: { id: Id; deviceId: Id; issues: string[] }[];
+      total: number;
+    };
+    expect(plan).toMatchObject({ total: 2, vlans: [{ issues: [] }] });
+    expect(plan.items[0]).toMatchObject({ deviceId: m.ap, issues: ['gateway'] });
+    const net = (await call('validate_network', { offset: 0, limit: 100 })) as {
+      summary: Record<string, number>;
+    };
+    expect(net.summary).toMatchObject({ 'address.gateway': 1 });
+    await expect(call('network_plan', { offset: 0, limit: 10, vlanId: 'x' })).rejects.toThrow(
+      'Neznámá VLAN',
+    );
+    const made = project();
+    expect(loadEdc(saveEdc(made)).project).toEqual(made);
+    await call('undo_proposal', { proposalId: next.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(start);
+
+    await edit([vlan]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().vlans).toEqual({});
+
+    const router = next.impact.ids['$r']!;
+    const change = [command('netAddress.set', { id: router, ip: '192.168.10.2' })];
+    store().replace({
+      ...made,
+      racks: { ...made.racks, [m.r1]: { ...made.racks[m.r1]!, locked: true } },
+    });
+    await expect(edit(change)).rejects.toThrow('Zamčený rack');
+    store().replace({
+      ...made,
+      netAddresses: {
+        ...made.netAddresses,
+        [router]: { ...made.netAddresses[router]!, locked: true },
+      },
+    });
+    await expect(edit(change)).rejects.toThrow(/zamčen/i);
+  });
+
   it('kontrola racku, patch list a výstupy bez DOM', async () => {
     const m = setup();
     const start = project();

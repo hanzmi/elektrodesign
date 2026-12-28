@@ -9,7 +9,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -781,6 +781,27 @@ export interface RackLink extends EntityBase {
   lengthM: number | null;
 }
 
+/** Virtuální síť s podsítí IPv4. */
+export interface Vlan extends EntityBase {
+  /** Číslo VLAN 1–4094. */
+  vid: number;
+  name: string;
+  /** CIDR, např. 192.168.10.0/24; null = nezadáno. */
+  subnet: string | null;
+  gateway: string | null;
+  /** Rozsah, který přiděluje DHCP; null = nezadáno. */
+  dhcp: { from: string; to: string } | null;
+}
+
+/** Zařazení prvku nebo přístroje racku do VLAN. Právě jedno z `deviceId` a `rackDeviceId`. */
+export interface NetAddress extends EntityBase {
+  vlanId: Id;
+  deviceId: Id | null;
+  rackDeviceId: Id | null;
+  /** Pevná adresa IPv4; null = přiděluje DHCP. */
+  ip: string | null;
+}
+
 /** Nastavení slaboproudu v projektu (v2 S2 Q67, Q69). */
 export interface LowVoltageSettings {
   /** Přiřazení prvků k rackům: vše do hlavního (prvního) racku, nebo podle podlaží a vzdálenosti. */
@@ -1064,6 +1085,8 @@ export interface Project {
   rackDevices: Record<Id, RackDevice>;
   portLinks: Record<Id, PortLink>;
   rackLinks: Record<Id, RackLink>;
+  vlans: Record<Id, Vlan>;
+  netAddresses: Record<Id, NetAddress>;
   lowVoltage: LowVoltageSettings;
   cableReserves: CableReserves;
   /** Nastavení návrhu tras; chybí = výchozí (`DEFAULT_AUTO_ROUTE`). */
@@ -1161,6 +1184,8 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     rackDevices: {},
     portLinks: {},
     rackLinks: {},
+    vlans: {},
+    netAddresses: {},
     offers: {},
     lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
     circuitLabels: {},

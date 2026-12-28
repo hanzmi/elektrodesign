@@ -221,3 +221,42 @@ test('UniFi brána a záznamník s disky', async ({ page }) => {
     expect((await download).suggestedFilename()).toBe(file);
   }
 });
+
+test('VLAN a adresy s konfliktem', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [5000, 0],
+      [5000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-KAM');
+  await clickMm(page, 400, 300);
+  await pickItem(page, 'GEN-KAM');
+  await clickMm(page, 3000, 300);
+  await page.getByTestId('view-rack').click();
+  await page.getByTestId('vlan-add').click();
+  const type = async (id: string, value: string, n = 0) => {
+    await page.getByTestId(id).nth(n).fill(value);
+    await page.getByTestId(id).nth(n).press('Enter');
+  };
+  await type('vlan-name', 'Kamery');
+  await type('vlan-subnet', '192.168.10.0/24');
+  await type('vlan-gateway', '192.168.11.1');
+  await expect(page.getByTestId('vlan-state')).toHaveText('brána není v podsíti');
+  await type('vlan-gateway', '192.168.10.1');
+  await type('vlan-dhcp', '192.168.10.100 - 192.168.10.199');
+  await expect(page.getByTestId('vlan-state')).toHaveText('v pořádku');
+  await page.getByTestId('address-add').click();
+  await page.getByTestId('address-add').click();
+  await expect(page.getByTestId('address-add')).toBeDisabled();
+  await type('address-ip', '192.168.10.20');
+  await type('address-ip', '192.168.10.20', 1);
+  await expect(page.getByTestId('address-state').first()).toHaveText('adresu má i jiný prvek');
+  await type('address-ip', '192.168.10.21', 1);
+  await expect(page.getByTestId('address-state')).toHaveText(['v pořádku', 'v pořádku']);
+});

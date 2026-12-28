@@ -3057,6 +3057,35 @@
       "budgetW": "PoE rozpočet (W)"
     }
   },
+  "vlan": {
+    "title": "VLAN a adresy",
+    "hint": "Podsíť zapište jako 192.168.10.0/24, rozsah DHCP jako dvě adresy s pomlčkou. Prázdná adresa prvku znamená DHCP.",
+    "add": "Přidat VLAN",
+    "vid": "Číslo",
+    "name": "Název",
+    "subnet": "Podsíť",
+    "gateway": "Brána",
+    "dhcp": "Rozsah DHCP",
+    "state": "Stav",
+    "owner": "Prvek",
+    "ip": "Adresa",
+    "addAddress": "Přidat adresu",
+    "issue": {
+      "duplicateVid": "číslo má i jiná VLAN",
+      "subnetMissing": "chybí podsíť",
+      "subnetOverlap": "podsíť se překrývá s jinou",
+      "gatewayOutside": "brána není v podsíti",
+      "dhcpOutside": "DHCP není celé v podsíti",
+      "gatewayInDhcp": "brána je v rozsahu DHCP",
+      "address": {
+        "subnetMissing": "VLAN nemá podsíť",
+        "outside": "adresa není použitelná v podsíti",
+        "duplicate": "adresu má i jiný prvek",
+        "gateway": "adresa patří bráně",
+        "inDhcp": "adresa je v rozsahu DHCP"
+      }
+    }
+  },
   "rackCheck": {
     "title": "Kontrola racku",
     "note": "Hloubky a příkony přístrojů jsou z technických listů. Chybějící údaj se nedopočítá.",

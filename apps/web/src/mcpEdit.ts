@@ -712,6 +712,8 @@ const collections = [
   'rackDevices',
   'portLinks',
   'rackLinks',
+  'vlans',
+  'netAddresses',
   'offers',
 ] as const;
 // A new project field must be classified for the MCP diff, including new entity tables.
@@ -810,6 +812,11 @@ function checkLocks(a: Project, b: Project) {
           const rd = a.rackDevices[e.rackDeviceId];
           if (rd && a.racks[rd.rackId]?.locked) throw Error('Zamčený rack ' + rd.label);
         }
+    if (d.entity === 'netAddresses')
+      for (const x of [d.before, d.after] as (C.NetAddress | null)[]) {
+        const rd = x?.rackDeviceId ? a.rackDevices[x.rackDeviceId] : null;
+        if (rd && a.racks[rd.rackId]?.locked) throw Error('Zamčený rack ' + rd.label);
+      }
     const entity = (d.after ?? d.before ?? {}) as Record<string, unknown>;
     const owner = entity['deviceId'] as Id,
       board = entity['panelId'] as Id,

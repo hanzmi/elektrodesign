@@ -146,6 +146,8 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
     rackDevices: lowVoltage,
     portLinks: lowVoltage,
     rackLinks: lowVoltage,
+    vlans: lowVoltage,
+    netAddresses: lowVoltage,
     // nabídka obvykle míchá profese, proto je společná
     offers: () => [],
   };
