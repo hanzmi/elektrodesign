@@ -5,11 +5,10 @@ import {
   type RoutedCable,
   type RoutingOptions,
   cableTable,
-  collectFindings,
+  projectFindings,
   routeAll,
 } from '@ed/electrical';
 import { type Finding, loadBuiltinProfile } from '@ed/rules';
-import { cableIssues } from '../findingText';
 import { lastResult } from '../lastResult';
 
 /** Výpočty editoru společné pro hlavní vlákno a Web Worker. Bez DOM a bez stavu aplikace. */
@@ -29,19 +28,8 @@ export const indexCables = (list: RoutedCable[]): Cables => ({
 });
 
 /** Nálezy projektu včetně nálezů jednotlivých kabelů. */
-export function findingsOf(p: Project, opts: RoutingOptions, rows: CableTable['rows']): Finding[] {
-  const all = collectFindings(p, { ...opts, cables: rows });
-  for (const c of rows)
-    for (const { code, severity } of cableIssues(c))
-      all.push({
-        ruleId: 'CABLE',
-        code,
-        params: { label: c.id },
-        entity: { kind: 'device', id: c.deviceId },
-        severity,
-      });
-  return all;
-}
+export const findingsOf = (p: Project, opts: RoutingOptions, rows: CableTable['rows']): Finding[] =>
+  projectFindings(p, opts, rows);
 
 export interface Limits {
   ledReservePct: number;

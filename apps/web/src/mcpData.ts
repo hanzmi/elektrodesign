@@ -1,4 +1,4 @@
-import { findingText, cableIssues, remedy } from './findingText';
+import { findingText, remedy } from './findingText';
 import type { BomTrade } from '@ed/electrical';
 import type { Comparison } from './mcpCompare';
 import { withRooms } from './mcpRouting';
@@ -27,7 +27,9 @@ import {
   cableOf,
   circuitTable,
   cableTable,
-  collectFindings,
+  cableIssues,
+  findingTarget,
+  projectFindings,
   isPowered,
   type RoutingOptions,
 } from '@ed/electrical';
@@ -372,7 +374,6 @@ export function detail(
     };
   }
   if (name !== 'validate_project') throw Error('Neznámý nástroj');
-  const connected = new Set(circuits.flatMap((c) => c.deviceIds));
   const results: { severity: string; code: string; [key: string]: unknown }[] = [];
   for (const c of cables.rows) {
     if (cableId && c.id !== cableId) continue;
@@ -386,17 +387,18 @@ export function detail(
         circuit: c.circuit,
         status: c.status,
         severity,
+        area: 'cables',
       });
   }
   const report = () => {
     const filtered = results.filter(
       (f) => (!severity || severity === f.severity) && (!filterCode || filterCode === f.code),
     );
-    const counts = (key: 'severity' | 'code') =>
+    const counts = (key: 'severity' | 'code' | 'area') =>
       Object.fromEntries(
-        [...new Set(filtered.map((f) => f[key]))].map((k) => [
+        [...new Set(filtered.map((f) => String(f[key])))].map((k) => [
           k,
-          filtered.filter((f) => f[key] === k).length,
+          filtered.filter((f) => String(f[key]) === k).length,
         ]),
       );
     return {
@@ -404,6 +406,7 @@ export function detail(
       total: filtered.length,
       byCode: counts('code'),
       bySeverity: counts('severity'),
+      byArea: counts('area'),
       findings: filtered.slice(offset, full ? undefined : offset + 50).map((f) => {
         const id = f['deviceId'] as Id | undefined;
         return {
@@ -421,34 +424,29 @@ export function detail(
   };
   if (cableId) return { ...report(), matched: cables.rows.some((c) => c.id === cableId) };
   results.push(
-    // přetížené obvody hlásí tabulka obvodů níže i s proudy
-    ...collectFindings(p, { ...opts, cables: cables.rows })
-      .filter((f) => f.code !== 'overloaded')
-      .map((f) => ({
-        ...f,
-        ...(f.entity.kind === 'device'
-          ? { deviceId: f.entity.id }
-          : f.entity.kind === 'panelDevice'
-            ? { panelDeviceId: f.entity.id }
-            : {}),
-      })),
+    // nálezy kabelů jsou výše i s obvodem a stavem trasy
+    ...projectFindings(p, opts, cables.rows)
+      .filter((f) => f.ruleId !== 'CABLE')
+      .map((f) => {
+        const e = f.entity;
+        const over =
+          f.code === 'overloaded' && e.kind === 'circuit'
+            ? circuits.find((c) => c.panelDeviceId === e.panelDeviceId && c.channel === e.channel)
+            : null;
+        return {
+          ...f,
+          area: findingTarget(p, f)?.area ?? null,
+          ...(e.kind === 'device' ? { deviceId: e.id } : {}),
+          ...(e.kind === 'panelDevice' ? { panelDeviceId: e.id } : {}),
+          ...(over && {
+            circuit: over.circuit,
+            panelDeviceId: over.panelDeviceId,
+            ibA: over.ibA,
+            ratedCurrentA: over.ratedCurrentA,
+          }),
+        };
+      }),
   );
-  for (const d of Object.values(p.devices)) {
-    if (routingHeight(p, d, resolveDevice(p, d)?.heightMm ?? null, opts).heightUnknown)
-      results.push({ code: 'missingHeight', deviceId: d.id, severity: 'warning' });
-    if (isPowered(opts.itemOf(d.catalogCode)) && !connected.has(d.id))
-      results.push({ code: 'missingCircuit', deviceId: d.id, severity: 'warning' });
-  }
-  for (const c of circuits)
-    if (c.overloaded)
-      results.push({
-        code: 'overloaded',
-        circuit: c.circuit,
-        panelDeviceId: c.panelDeviceId,
-        ibA: c.ibA,
-        ratedCurrentA: c.ratedCurrentA,
-        severity: 'error',
-      });
   results.sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));
   return {
     ...report(),

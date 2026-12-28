@@ -1,6 +1,7 @@
 import { normsOverview, rulesForNorm, searchNorms } from '@ed/rules';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useFindingNav } from '../findingNav';
 import { useProjectStore } from '../store';
 import { ComplianceView } from './ComplianceView';
 import { useRoutingOptions } from './routing';
@@ -31,6 +32,11 @@ export function HelpPanel() {
   const { profile } = useRoutingOptions();
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<'norms' | 'compliance'>('norms');
+  // nález bez objektu vede na své pravidlo
+  const rule = useFindingNav((s) => s.rule);
+  useEffect(() => {
+    if (rule) setTab('compliance');
+  }, [rule]);
   const groups = useMemo(() => searchNorms(normsOverview, q), [q]);
   if (!open) return null;
   const o = normsOverview;

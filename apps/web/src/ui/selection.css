@@ -103,6 +103,34 @@
   border-bottom: 1px solid var(--ui-line-soft);
   background: var(--ui-surface-soft);
 }
+.nav-bars {
+  display: flex;
+  flex-shrink: 0;
+}
+.nav-bars > .back-bar {
+  flex: 0 1 auto;
+}
+.nav-bars > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.findings-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.findings-bar-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.findings-bar-text strong svg {
+  vertical-align: -2px;
+  color: var(--ui-ok);
+}
 [data-shown] {
   outline: 2px solid var(--ui-accent-strong);
   outline-offset: -2px;

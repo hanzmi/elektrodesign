@@ -82,7 +82,7 @@ test('bez workeru se kontroly spočítají v hlavním vlákně', async ({ page }
   await page.route(/analysis\.worker-/, (route) => route.abort());
   await openHouse(page);
   await settled(page);
-  await expect(page.locator('.findings-count')).toHaveText(/^[1-9]\d*$/);
+  await expect(page.locator('.findings-count.warning')).toHaveText(/^[1-9]\d*$/);
 });
 
 test('nedostupný soubor rozpočtu ukáže chybu a editor běží dál', async ({ page }) => {

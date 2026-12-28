@@ -29,7 +29,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { FindingsToggle } from './editor/FindingsPanel';
+import { FindingsBar, FindingsToggle } from './editor/FindingsPanel';
 import { HelpToggle } from './editor/HelpPanel';
 import { LeaveProposal } from './editor/LeaveProposal';
 import { useTranslation } from 'react-i18next';
@@ -702,7 +702,12 @@ export function App() {
                 }
               />
             )}
-            {!home && mainView !== 'plan' && <BackBar />}
+            {!home && (
+              <div className="nav-bars">
+                {mainView !== 'plan' && <BackBar />}
+                <FindingsBar />
+              </div>
+            )}
             {!home && mainView === 'topology' && <Topology />}
             {!home && mainView === 'knx' && <KnxView />}
             {!home && mainView === 'cables' && <CablesView />}

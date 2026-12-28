@@ -1712,12 +1712,15 @@ export const actions: Action[] = [
       'editor/FindingsPanel.tsx': [
         'findings-toggle',
         'findings.close',
-        'findings.severity_',
+        'data-testid="finding-group"',
+        'same[0]!.f.severity',
+        'findings.severityFilter',
+        'findings.areaFilter',
         '<summary>',
       ],
       'editor/SelectionCard.tsx': ['selection.allFindings'],
     },
-    'guide panel-view selection-card',
+    'findings guide panel-view selection-card',
     CHECKS,
   ),
   a(
@@ -1725,11 +1728,19 @@ export const actions: Action[] = [
     'Skočit z nálezu na objekt',
     'Kontroly → nález',
     'Kontroly → nález a zpět na seznam',
-    { 'editor/FindingsPanel.tsx': ['data-testid="finding"'] },
-    'labels-import',
+    {
+      'editor/FindingsPanel.tsx': [
+        'data-testid="finding"',
+        'findings-back',
+        'findings-prev',
+        'findings-next',
+        'findings-leave',
+      ],
+    },
+    'findings labels-import',
     CHECKS,
     {
-      when: 'Nález místnosti, trasy a zóny seznam zavře. Do původního pohledu nic nevrací. Některé nálezy odkaz nemají.',
+      when: 'Přechod seznam zavře. Lišta nahoře vede na předchozí a další nález a zpět do seznamu se stejným filtrem.',
     },
   ),
   a(
