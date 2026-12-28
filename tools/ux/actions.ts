@@ -854,6 +854,15 @@ export const actions: Action[] = [
     'heat',
     'Tepelné ztráty a podlahové vytápění',
   ),
+  a(
+    'energy.check',
+    'Ověřit bilanci FVE, baterie, wallboxu a zálohy',
+    'Elektro → Energie a FVE',
+    'Výkres → Elektro → Energie a FVE',
+    { 'Ribbon.tsx': ['energy.open'], 'editor/EnergyDialog.tsx': ['*'] },
+    'energy',
+    'Fotovoltaika, baterie a řízení spotřeby',
+  ),
 
   // Vybavení a zóny
   a(

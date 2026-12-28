@@ -275,6 +275,79 @@ export const roomHeatSchema = z.strictObject({
     .optional(),
 });
 
+const energyHour = z.number().min(0).max(24);
+const energyKw = z.number().nonnegative().max(1000);
+const energyKey = z.string().min(1);
+const energyControlled = {
+  id: energyKey,
+  name: z.string(),
+  backup: z.boolean(),
+  kwh: z.number().nonnegative().max(1000),
+  minKw: energyKw,
+  maxKw: energyKw.positive(),
+  from: energyHour,
+  to: energyHour,
+  control: z.enum(['direct', 'surplus']),
+};
+export const energySettingsSchema = z.strictObject({
+  latitude: z.number().min(-66).max(66).optional(),
+  source: z.string().optional(),
+  pv: z
+    .array(
+      z.strictObject({
+        id: energyKey,
+        name: z.string(),
+        kwp: z.number().positive().max(1000),
+        tiltDeg: z.number().min(0).max(90),
+        azimuthDeg: z.number().min(-180).max(180),
+        lossPct: z.number().min(0).max(100),
+      }),
+    )
+    .optional(),
+  inverter: z.strictObject({ acKw: energyKw.positive(), backupKw: energyKw.optional() }).optional(),
+  battery: z
+    .strictObject({
+      usableKwh: z.number().positive().max(10000),
+      chargeKw: energyKw,
+      dischargeKw: energyKw,
+      roundTripPct: z.number().positive().max(100),
+      reservePct: z.number().min(0).max(100),
+    })
+    .optional(),
+  importKw: energyKw.positive().optional(),
+  exportKw: energyKw.optional(),
+  loads: z
+    .array(
+      z.discriminatedUnion('kind', [
+        z.strictObject({
+          kind: z.literal('profile'),
+          id: energyKey,
+          name: z.string(),
+          backup: z.boolean(),
+          hourlyKw: z.array(energyKw).length(24),
+        }),
+        z.strictObject({ kind: z.literal('appliance'), ...energyControlled }),
+        z.strictObject({ kind: z.literal('ev'), ...energyControlled }),
+      ]),
+    )
+    .optional(),
+  days: z
+    .array(
+      z.strictObject({
+        id: energyKey,
+        name: z.string(),
+        month: z.int().min(1).max(12),
+        day: z.int().min(1).max(31),
+        skyPct: z.number().min(0).max(100),
+        pvKw: z.array(energyKw).length(24).optional(),
+        startSocPct: z.number().min(0).max(100).optional(),
+        outage: z.strictObject({ from: energyHour, to: energyHour }).optional(),
+      }),
+    )
+    .max(12)
+    .optional(),
+});
+
 export const roomSchema = z.strictObject({
   heat: roomHeatSchema.optional(),
   lighting: z
@@ -943,6 +1016,7 @@ export const projectSchema = z
     ),
     units: z.record(z.string(), serviceUnitSchema),
     heat: heatSettingsSchema.optional(),
+    energy: energySettingsSchema.optional(),
     serviceSettings: z
       .strictObject({ minSlopePct: z.number().positive().max(100).optional() })
       .optional(),

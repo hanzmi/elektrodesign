@@ -111,6 +111,7 @@ const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, DiffGroup
   units: 'building',
   serviceSettings: 'settings',
   heat: 'settings',
+  energy: 'settings',
   devices: 'devices',
   assemblies: 'devices',
   panels: 'panels',

@@ -762,6 +762,7 @@ const projectFields = {
   lowVoltage: true,
   serviceSettings: true,
   heat: true,
+  energy: true,
   cableReserves: false,
   autoRoute: true,
   ledMaxDropPct: true,

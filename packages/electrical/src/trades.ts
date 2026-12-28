@@ -76,6 +76,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   lowVoltage: 'lowVoltage',
   serviceSettings: 'services',
   heat: 'services',
+  energy: 'electrical',
 };
 
 export function changedTrades(before: Project, after: Project, itemOf: ItemOf): TradeChange[] {

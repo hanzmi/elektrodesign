@@ -58,6 +58,7 @@ import {
   TableRegular,
   DropRegular,
   TemperatureRegular,
+  WeatherSunnyRegular,
   ClipboardTaskListLtrRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
@@ -89,6 +90,9 @@ import { LazyPart } from './editor/LazyPart';
 const LiveMcp = lazy(() => import('./LiveMcp').then((m) => ({ default: m.LiveMcp })));
 const FloorDrawingDialog = lazy(() =>
   import('./export/FloorDrawingDialog').then((m) => ({ default: m.FloorDrawingDialog })),
+);
+const EnergyDialog = lazy(() =>
+  import('./editor/EnergyDialog').then((m) => ({ default: m.EnergyDialog })),
 );
 const HeatDialog = lazy(() =>
   import('./editor/HeatDialog').then((m) => ({ default: m.HeatDialog })),
@@ -652,6 +656,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
   const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [heatOpen, setHeatOpen] = useState(false);
+  const [energyOpen, setEnergyOpen] = useState(false);
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
   useEffect(() => {
@@ -953,6 +958,11 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
             <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
           </Suspense>
         )}
+        {energyOpen && (
+          <Suspense fallback={null}>
+            <EnergyDialog onClose={() => setEnergyOpen(false)} />
+          </Suspense>
+        )}
         {heatOpen && (
           <Suspense fallback={null}>
             <HeatDialog onClose={() => setHeatOpen(false)} />
@@ -973,6 +983,15 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
             <Group label={t('ribbon.design')}>
               <ProposalButton />
               <AutoRouteButton />
+            </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('energy.group')}>
+              <Big
+                icon={<WeatherSunnyRegular />}
+                label={t('energy.open')}
+                onClick={() => setEnergyOpen(true)}
+                testId="open-energy"
+              />
             </Group>
             <DcRibbon />
             <RouteGallery />

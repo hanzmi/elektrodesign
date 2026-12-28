@@ -4083,5 +4083,94 @@
       "lowOutput": "Podlaha ztrátu nepokryje.",
       "leadTooLong": "Přívod je delší než celý okruh."
     }
+  },
+  "energy": {
+    "group": "Energie",
+    "open": "Energie a FVE",
+    "title": "Fotovoltaika, baterie a řízení spotřeby",
+    "site": "Připojení a střídač",
+    "latitude": "Zeměpisná šířka (°)",
+    "importKw": "Nejvyšší odběr ze sítě (kW)",
+    "exportKw": "Povolený přetok (kW)",
+    "acKw": "Výkon střídače (kW)",
+    "backupKw": "Záložní výkon (kW)",
+    "pv": "Panely",
+    "kwp": "Výkon (kWp)",
+    "tiltDeg": "Sklon (°)",
+    "azimuthDeg": "Azimut (0 jih, 90 západ)",
+    "lossPct": "Ztráty soustavy (%)",
+    "addPv": "Přidat pole panelů",
+    "pvHint": "Výroba vychází z polohy Slunce a jasné oblohy, bez zastínění. Hodinovou výrobu z PVGIS nebo ze střídače jde zadat u dne.",
+    "battery": "Baterie",
+    "addBattery": "Přidat baterii",
+    "usableKwh": "Využitelná kapacita (kWh)",
+    "chargeKw": "Nabíjení (kW)",
+    "dischargeKw": "Vybíjení (kW)",
+    "roundTripPct": "Účinnost cyklu (%)",
+    "reservePct": "Rezerva pro výpadek (%)",
+    "loads": "Spotřeba",
+    "kind": {
+      "profile": "Hodinový průběh",
+      "appliance": "Řízený spotřebič",
+      "ev": "Wallbox"
+    },
+    "add": {
+      "profile": "Přidat hodinový průběh",
+      "appliance": "Přidat řízený spotřebič",
+      "ev": "Přidat wallbox"
+    },
+    "hourly": "24 hodinových hodnot (kW)",
+    "hourlyError": "Zadejte 24 nezáporných čísel, teď jich je {{n}}.",
+    "kwh": "Energie za den (kWh)",
+    "minKw": "Nejmenší výkon (kW)",
+    "maxKw": "Největší výkon (kW)",
+    "from": "Od (h)",
+    "to": "Do (h)",
+    "control": "Řízení",
+    "mode": {
+      "surplus": "Podle přebytku",
+      "direct": "Hned od začátku"
+    },
+    "backup": "Zálohovat při výpadku",
+    "days": "Dny",
+    "summer": "Letní den",
+    "winter": "Zimní den",
+    "addSummer": "Přidat letní den",
+    "addWinter": "Přidat zimní den",
+    "month": "Měsíc",
+    "day": "Den",
+    "skyPct": "Podíl jasné oblohy (%)",
+    "startSoc": "Baterie na začátku (%)",
+    "pvOwn": "Vlastní výroba, 24 hodnot (kW)",
+    "outage": "Výpadek sítě",
+    "chart": "Průběh výkonů, {{name}}",
+    "series": {
+      "pv": "Výroba (kW)",
+      "load": "Spotřeba (kW)",
+      "grid": "Síť, záporně přetok (kW)"
+    },
+    "result": {
+      "pvKwh": "Výroba",
+      "loadKwh": "Spotřeba",
+      "importKwh": "Odběr ze sítě",
+      "exportKwh": "Přetok do sítě",
+      "curtailedKwh": "Nevyužitá výroba",
+      "lossKwh": "Ztráty baterie",
+      "socChange": "Změna stavu baterie",
+      "peakImportKw": "Nejvyšší odběr",
+      "selfUsePct": "Výroba spotřebovaná doma",
+      "selfSufficiencyPct": "Spotřeba krytá bez sítě",
+      "unservedKwh": "Neobsloužená záloha"
+    },
+    "delivered": "dodáno {{kwh}} kWh, chybí {{missing}} kWh",
+    "scope": "Kroky po 15 minutách ve slunečním čase. Fáze, zastínění, teplotu panelů, stárnutí baterie ani ceny energie výpočet neřeší.",
+    "issue": {
+      "noLatitude": "Chybí zeměpisná šířka",
+      "noPv": "Nejsou zadané panely",
+      "noInverter": "Chybí výkon střídače",
+      "gridOver": "Odběr ze sítě překračuje dovolený výkon",
+      "notDelivered": "Řízený spotřebič nedostal celou energii",
+      "backupShort": "Záloha nestačí po celý výpadek"
+    }
   }
 }

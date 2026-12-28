@@ -66,3 +66,40 @@ dialog.services td .field :is(.fui-Input, .fui-Select, input, select) {
   min-width: 0;
   width: 100%;
 }
+
+.energy-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, #d8e0ea);
+}
+.energy-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.energy-buttons .active {
+  border-color: var(--accent, #0b5cab);
+  color: var(--accent, #0b5cab);
+}
+.energy-hourly {
+  display: grid;
+  grid-column: span 2;
+  gap: 4px;
+  font-size: 12px;
+}
+.energy-chart {
+  width: 100%;
+  margin-top: 12px;
+}
+.energy-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+}
+.energy-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
