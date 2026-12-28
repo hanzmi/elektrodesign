@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
-import { Panel } from './Panel';
+import { placeAt } from '@ed/geometry';
+import { placeText, Section, SelectionCard } from './SelectionCard';
 import { Action } from '../ui/controls';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
@@ -33,73 +34,89 @@ export function UnitProperties({ id }: { id: Id }) {
   const setPort = (medium: string, change: Partial<ServicePort>) =>
     save({ ports: u.ports.map((q) => (q.medium === medium ? { ...q, ...change } : q)) });
   return (
-    <Panel title={t(`services.kind.${u.kind}`)} testId="unit-properties">
-      <TextField
-        label={t('services.name')}
-        value={u.name}
-        testId="unit-name"
-        onCommit={(name) => save({ name })}
-      />
-      {u.ports.map((q) => {
-        const spec = portSpec(u.kind, q.medium)!;
-        const found = report.ports.find((x) => x.unitId === id && x.medium === q.medium);
-        const unit = isAir(q.medium) ? 'm³/h' : 'l/min';
-        return (
-          <fieldset key={q.medium} className="unit-port">
-            <legend>{t(`services.medium.${q.medium}`)}</legend>
-            {!spec.auto && q.medium !== 'circulation' && (
-              <OptionalNumberField
-                label={t(spec.role === 'root' ? 'services.available' : 'services.flow', { unit })}
-                value={q.flow}
-                testId={`unit-flow-${q.medium}`}
-                onCommit={(flow) => setPort(q.medium, { flow })}
-              />
-            )}
-            <OptionalNumberField
-              label={t('services.portHeight')}
-              value={q.zMm}
-              testId={`unit-height-${q.medium}`}
-              onCommit={(zMm) => setPort(q.medium, { zMm })}
-            />
-            <p className="meta" data-testid={`unit-state-${q.medium}`}>
-              {t(found?.nodeId ? 'services.connected' : 'services.notConnected')}
-              {(spec.role === 'root' || spec.auto) &&
-                found?.flow != null &&
-                ` · ${t('services.demand', { flow: fmt(found.flow), unit })}`}
-            </p>
-          </fieldset>
-        );
-      })}
-      {u.kind === 'irrigationValve' && (
-        <SelectField
-          label={t('services.control')}
-          value={u.controlDeviceId ?? ''}
-          testId="unit-control"
-          options={[
-            ['', t('services.noControl')],
-            ...Object.values(p.devices).map(
-              (d) =>
-                [d.id, d.label || (byCode.get(d.catalogCode)?.name ?? d.catalogCode)] as [
-                  string,
-                  string,
-                ],
-            ),
-          ]}
-          onChange={(v) => save({ controlDeviceId: (v || null) as Id | null })}
-        />
+    <SelectionCard
+      of={{ kind: 'unit', id }}
+      testId="unit-properties"
+      kind={t(`services.kind.${u.kind}`)}
+      title={u.name || t(`services.kind.${u.kind}`)}
+      place={placeText(
+        placeAt(p, u.floorId, u).roomId && p.rooms[placeAt(p, u.floorId, u).roomId!]?.name,
+        p.floors[u.floorId]?.name,
       )}
-      <label className="check">
-        <input
-          type="checkbox"
-          data-testid="unit-lock"
-          checked={u.locked}
-          onChange={(e) => save({ locked: e.target.checked })}
+      locked={u.locked}
+    >
+      <Section id="params">
+        <TextField
+          label={t('services.name')}
+          value={u.name}
+          testId="unit-name"
+          onCommit={(name) => save({ name })}
         />
-        {t('services.locked')}
-      </label>
+      </Section>
+      <Section id="wiring">
+        {u.ports.map((q) => {
+          const spec = portSpec(u.kind, q.medium)!;
+          const found = report.ports.find((x) => x.unitId === id && x.medium === q.medium);
+          const unit = isAir(q.medium) ? 'm³/h' : 'l/min';
+          return (
+            <fieldset key={q.medium} className="unit-port">
+              <legend>{t(`services.medium.${q.medium}`)}</legend>
+              {!spec.auto && q.medium !== 'circulation' && (
+                <OptionalNumberField
+                  label={t(spec.role === 'root' ? 'services.available' : 'services.flow', { unit })}
+                  value={q.flow}
+                  testId={`unit-flow-${q.medium}`}
+                  onCommit={(flow) => setPort(q.medium, { flow })}
+                />
+              )}
+              <OptionalNumberField
+                label={t('services.portHeight')}
+                value={q.zMm}
+                testId={`unit-height-${q.medium}`}
+                onCommit={(zMm) => setPort(q.medium, { zMm })}
+              />
+              <p className="meta" data-testid={`unit-state-${q.medium}`}>
+                {t(found?.nodeId ? 'services.connected' : 'services.notConnected')}
+                {(spec.role === 'root' || spec.auto) &&
+                  found?.flow != null &&
+                  ` · ${t('services.demand', { flow: fmt(found.flow), unit })}`}
+              </p>
+            </fieldset>
+          );
+        })}
+        {u.kind === 'irrigationValve' && (
+          <SelectField
+            label={t('services.control')}
+            value={u.controlDeviceId ?? ''}
+            testId="unit-control"
+            options={[
+              ['', t('services.noControl')],
+              ...Object.values(p.devices).map(
+                (d) =>
+                  [d.id, d.label || (byCode.get(d.catalogCode)?.name ?? d.catalogCode)] as [
+                    string,
+                    string,
+                  ],
+              ),
+            ]}
+            onChange={(v) => save({ controlDeviceId: (v || null) as Id | null })}
+          />
+        )}
+      </Section>
+      <Section id="advanced">
+        <label className="check">
+          <input
+            type="checkbox"
+            data-testid="unit-lock"
+            checked={u.locked}
+            onChange={(e) => save({ locked: e.target.checked })}
+          />
+          {t('services.locked')}
+        </label>
+      </Section>
       <Action kind="danger" disabled={u.locked} onClick={() => dispatch(removeUnit({ id }))}>
         {t('action.delete')}
       </Action>
-    </Panel>
+    </SelectionCard>
   );
 }

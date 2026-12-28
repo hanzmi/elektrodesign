@@ -10,7 +10,7 @@ import {
   type RackDeviceKind,
   execute,
 } from '@ed/core';
-import { pointInPolygon, resolveDevice, resolveFloorRooms } from '@ed/geometry';
+import { deviceRoomIds, resolveDevice } from '@ed/geometry';
 import {
   rackLinkAt,
   switchPortAt,
@@ -71,33 +71,14 @@ interface Spot {
 
 /** Poloha, podlaží a místnost prvků slaboproudu (pro přiřazení k racku a pořadí portů). */
 function spots(p: Project, ids: Iterable<Id>): Map<Id, Spot> {
-  const rooms = new Map<
-    Id,
-    { number: string; name: string; polygon: { x: number; y: number }[] }[]
-  >();
+  const all = [...ids];
+  const rooms = deviceRoomIds(p, all);
   const out = new Map<Id, Spot>();
-  for (const id of ids) {
+  for (const id of all) {
     const d = p.devices[id];
     if (!d) continue;
-    if (!rooms.has(d.floorId))
-      rooms.set(
-        d.floorId,
-        resolveFloorRooms(p, d.floorId).rooms.flatMap((r) =>
-          r.polygon
-            ? [
-                {
-                  number: p.rooms[r.id]?.number ?? '',
-                  name: p.rooms[r.id]?.name ?? '',
-                  polygon: r.polygon,
-                },
-              ]
-            : [],
-        ),
-      );
-    const pose = resolveDevice(p, d)?.pose ?? { x: 0, y: 0, rotationDeg: 0 };
-    const rad = (pose.rotationDeg * Math.PI) / 180;
-    const probe = { x: pose.x + 50 * Math.cos(rad), y: pose.y + 50 * Math.sin(rad) };
-    const room = rooms.get(d.floorId)!.find((r) => pointInPolygon(probe, r.polygon));
+    const pose = resolveDevice(p, d)?.pose ?? { x: 0, y: 0 };
+    const room = p.rooms[rooms.get(id) ?? ('' as Id)];
     out.set(id, {
       floorId: d.floorId,
       floorIndex: p.floorOrder.indexOf(d.floorId),

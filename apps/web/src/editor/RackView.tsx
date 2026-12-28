@@ -1,3 +1,4 @@
+import { SelectionHead } from './SelectionCard';
 import { type Id, RACK_DEVICE_KINDS, type RackDeviceKind } from '@ed/core';
 import {
   type CablingChange,
@@ -661,10 +662,15 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
   const model = rackModels(p).find((m) => m.code === d.modelCode);
   return (
     <fieldset className="rack-device-props" data-testid="rack-device-props">
-      <legend>
-        {d.label} · {d.modelCode ?? t(`rack.kind.${d.kind}`)}
-        {d.origin === 'auto' && <span className="meta"> · {t('rack.auto')}</span>}
-      </legend>
+      <SelectionHead
+        of={null}
+        kind={t(`rack.kind.${d.kind}`)}
+        title={d.label}
+        detail={d.modelCode && <p className="meta">{d.modelCode}</p>}
+        place={p.racks[d.rackId]?.label ?? ''}
+        locked={d.locked}
+        origin={d.origin}
+      />
       <TextField
         label={t('rack.label')}
         value={d.label}

@@ -27,7 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { edgeOccupancy, metres, useLiveCables } from './routing';
-import { Panel } from './Panel';
+import { Section, SelectionCard } from './SelectionCard';
 import { Action } from '../ui/controls';
 
 const EDITABLE = ROUTE_LAYINGS.filter((l) => l !== 'riser') as Exclude<RouteLaying, 'riser'>[];
@@ -42,7 +42,12 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
     const n = nodes[props.id];
     if (!n) return null;
     return (
-      <Panel title={t('route.node')} testId="route-properties">
+      <SelectionCard
+        of={{ kind: 'routeNode', id: n.id }}
+        testId="route-properties"
+        title={t('route.node')}
+        place={p.floors[n.floorId]?.name ?? ''}
+      >
         <p className="meta" data-testid="route-position">
           x {Math.round(n.x)} mm, y {Math.round(n.y)} mm
         </p>
@@ -72,7 +77,7 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
         <Action kind="danger" onClick={() => dispatch(removeRouteNode({ id: n.id }))}>
           {t('route.delete')}
         </Action>
-      </Panel>
+      </SelectionCard>
     );
   }
   const e = p.routeEdges[props.id];
@@ -109,177 +114,187 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
     )
     .sort((x, y) => x.label.localeCompare(y.label, 'cs', { numeric: true }));
   return (
-    <Panel
-      title={
-        <>
-          {riser
-            ? t('route.riserEdge', {
-                from: p.floors[a.floorId]?.name ?? '',
-                to: p.floors[b.floorId]?.name ?? '',
-              })
-            : t('route.edge')}
-        </>
-      }
+    <SelectionCard
+      of={{ kind: 'routeEdge', id: e.id }}
       testId="route-properties"
+      kind={
+        riser
+          ? t('route.riserEdge', {
+              from: p.floors[a.floorId]?.name ?? '',
+              to: p.floors[b.floorId]?.name ?? '',
+            })
+          : t('route.edge')
+      }
+      title={route?.label || t('route.edge')}
+      place={p.floors[a.floorId]?.name ?? ''}
+      locked={e.locked}
     >
-      {route && (
-        <>
-          <TextField
-            label={t('route.label')}
-            value={route.label}
-            testId="route-label"
-            onCommit={(v) => dispatch(renameRoute({ id: route.id, label: v }))}
-          />
-          <SelectField
-            label={t('route.routeOf')}
-            value={e.routeId}
-            testId="route-of"
-            options={[
-              ...sameKind.map((r) => [r.id, r.label] as [string, string]),
-              ['__new', t('route.newRoute')],
-            ]}
-            onChange={(v) =>
-              dispatch(setEdgeRoute({ edgeId: e.id, routeId: v === '__new' ? null : (v as Id) }))
-            }
-          />
-          <SelectField
-            label={t('route.discipline.title')}
-            value={route.discipline}
-            testId="route-discipline"
-            options={ROUTE_DISCIPLINES.map((d) => [d, t(`route.discipline.${d}`)])}
-            onChange={(v) =>
-              dispatch(setRouteDiscipline({ id: route.id, discipline: v as RouteDiscipline }))
-            }
-          />
-          {pipe && (
-            <OptionalNumberField
-              label={t('route.diameter')}
-              value={route.diameterMm ?? null}
-              testId="route-diameter"
-              onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, diameterMm: v }))}
+      <Section id="params">
+        {route && (
+          <>
+            <TextField
+              label={t('route.label')}
+              value={route.label}
+              testId="route-label"
+              onCommit={(v) => dispatch(renameRoute({ id: route.id, label: v }))}
             />
-          )}
-          {pipe && (
-            <OptionalNumberField
-              label={t('services.bore')}
-              value={route.boreMm ?? null}
-              testId="route-bore"
-              onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, boreMm: v }))}
-            />
-          )}
-          {(route.discipline === 'water' || route.discipline === 'ventilation') && (
             <SelectField
-              label={t('services.mediumTitle')}
-              value={route.medium ?? ''}
-              testId="route-medium"
+              label={t('route.routeOf')}
+              value={e.routeId}
+              testId="route-of"
               options={[
-                ['', '—'],
-                ...MEDIA_OF[route.discipline].map(
-                  (m) => [m, t(`services.medium.${m}`)] as [string, string],
-                ),
+                ...sameKind.map((r) => [r.id, r.label] as [string, string]),
+                ['__new', t('route.newRoute')],
               ]}
               onChange={(v) =>
-                dispatch(
-                  setRouteDiscipline({ id: route.id, medium: (v || null) as PipeMedium | null }),
-                )
+                dispatch(setEdgeRoute({ edgeId: e.id, routeId: v === '__new' ? null : (v as Id) }))
               }
             />
-          )}
-          {route.discipline === 'all' && (
             <SelectField
-              label={t('route.separation.title')}
-              value={route.lvSeparation ?? ''}
-              testId="route-separation"
-              options={[
-                ['', t('route.separation.none')],
-                ...LV_SEPARATIONS.map((x) => [x, t(`route.separation.${x}`)] as [string, string]),
-              ]}
+              label={t('route.discipline.title')}
+              value={route.discipline}
+              testId="route-discipline"
+              options={ROUTE_DISCIPLINES.map((d) => [d, t(`route.discipline.${d}`)])}
               onChange={(v) =>
-                dispatch(
-                  setRouteDiscipline({
-                    id: route.id,
-                    lvSeparation: v === '' ? null : (v as LvSeparation),
-                  }),
-                )
+                dispatch(setRouteDiscipline({ id: route.id, discipline: v as RouteDiscipline }))
               }
             />
-          )}
-          <p className="meta" data-testid="route-summary">
-            {t('route.routeSummary', {
-              label: route.label,
-              edges: routeEdges.length,
-              m: metres(routeLen),
-            })}
-          </p>
-        </>
-      )}
-      {!riser && (
-        <>
-          <SelectField
-            label={t('route.laying')}
-            value={e.laying}
-            testId="route-laying"
-            options={EDITABLE.map((l) => [l, t(`laying.${l}`)])}
-            onChange={(v) =>
-              dispatch(updateRouteEdge({ id: e.id, laying: v as Exclude<RouteLaying, 'riser'> }))
-            }
+            {pipe && (
+              <OptionalNumberField
+                label={t('route.diameter')}
+                value={route.diameterMm ?? null}
+                testId="route-diameter"
+                onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, diameterMm: v }))}
+              />
+            )}
+            {pipe && (
+              <OptionalNumberField
+                label={t('services.bore')}
+                value={route.boreMm ?? null}
+                testId="route-bore"
+                onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, boreMm: v }))}
+              />
+            )}
+            {(route.discipline === 'water' || route.discipline === 'ventilation') && (
+              <SelectField
+                label={t('services.mediumTitle')}
+                value={route.medium ?? ''}
+                testId="route-medium"
+                options={[
+                  ['', '—'],
+                  ...MEDIA_OF[route.discipline].map(
+                    (m) => [m, t(`services.medium.${m}`)] as [string, string],
+                  ),
+                ]}
+                onChange={(v) =>
+                  dispatch(
+                    setRouteDiscipline({ id: route.id, medium: (v || null) as PipeMedium | null }),
+                  )
+                }
+              />
+            )}
+            {route.discipline === 'all' && (
+              <SelectField
+                label={t('route.separation.title')}
+                value={route.lvSeparation ?? ''}
+                testId="route-separation"
+                options={[
+                  ['', t('route.separation.none')],
+                  ...LV_SEPARATIONS.map((x) => [x, t(`route.separation.${x}`)] as [string, string]),
+                ]}
+                onChange={(v) =>
+                  dispatch(
+                    setRouteDiscipline({
+                      id: route.id,
+                      lvSeparation: v === '' ? null : (v as LvSeparation),
+                    }),
+                  )
+                }
+              />
+            )}
+            <p className="meta" data-testid="route-summary">
+              {t('route.routeSummary', {
+                label: route.label,
+                edges: routeEdges.length,
+                m: metres(routeLen),
+              })}
+            </p>
+          </>
+        )}
+      </Section>
+      <Section id="place">
+        {!riser && (
+          <>
+            <SelectField
+              label={t('route.laying')}
+              value={e.laying}
+              testId="route-laying"
+              options={EDITABLE.map((l) => [l, t(`laying.${l}`)])}
+              onChange={(v) =>
+                dispatch(updateRouteEdge({ id: e.id, laying: v as Exclude<RouteLaying, 'riser'> }))
+              }
+            />
+            <NumberField
+              label={t('route.height')}
+              value={a.zMm}
+              onCommit={(v) => dispatch(setRouteEdgeHeight({ id: e.id, zMm: v }))}
+            />
+            <p className="meta">
+              {t('route.length', { m: metres(len) })}
+              {e.wallId ? ` · ${t('route.wall')}` : ''}
+            </p>
+          </>
+        )}
+      </Section>
+      <Section id="results">
+        {!pipe && (
+          <>
+            <OptionalNumberField
+              label={t('route.capacity')}
+              value={e.maxCables}
+              testId="route-capacity"
+              onCommit={(v) => dispatch(updateRouteEdge({ id: e.id, maxCables: v }))}
+            />
+            <p
+              className={e.maxCables !== null && used > e.maxCables ? 'error' : 'meta'}
+              data-testid="route-used"
+            >
+              {e.maxCables !== null
+                ? t('route.occupancy', { used, max: e.maxCables })
+                : t('route.occupancyNoMax', { used })}
+            </p>
+          </>
+        )}
+        {through.length > 0 && (
+          <>
+            <h4>{t('route.cables')}</h4>
+            <ul className="route-cables">
+              {through.map((c) => (
+                <li key={`${c.deviceId}#${c.kind}#${c.port}`}>
+                  <button
+                    className="linklike"
+                    onClick={() => select({ kind: 'device', id: c.deviceId })}
+                  >
+                    {p.devices[c.deviceId]?.label || c.cableType || '?'}
+                  </button>{' '}
+                  <span className="meta">{c.cableType ?? ''}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Section>
+      <Section id="advanced">
+        <label className="check">
+          <input
+            type="checkbox"
+            data-testid="route-lock"
+            checked={e.locked}
+            onChange={(ev) => dispatch(setRouteEdgeLocked({ id: e.id, locked: ev.target.checked }))}
           />
-          <NumberField
-            label={t('route.height')}
-            value={a.zMm}
-            onCommit={(v) => dispatch(setRouteEdgeHeight({ id: e.id, zMm: v }))}
-          />
-          <p className="meta">
-            {t('route.length', { m: metres(len) })}
-            {e.wallId ? ` · ${t('route.wall')}` : ''}
-          </p>
-        </>
-      )}
-      {!pipe && (
-        <>
-          <OptionalNumberField
-            label={t('route.capacity')}
-            value={e.maxCables}
-            testId="route-capacity"
-            onCommit={(v) => dispatch(updateRouteEdge({ id: e.id, maxCables: v }))}
-          />
-          <p
-            className={e.maxCables !== null && used > e.maxCables ? 'error' : 'meta'}
-            data-testid="route-used"
-          >
-            {e.maxCables !== null
-              ? t('route.occupancy', { used, max: e.maxCables })
-              : t('route.occupancyNoMax', { used })}
-          </p>
-        </>
-      )}
-      <label className="check">
-        <input
-          type="checkbox"
-          data-testid="route-lock"
-          checked={e.locked}
-          onChange={(ev) => dispatch(setRouteEdgeLocked({ id: e.id, locked: ev.target.checked }))}
-        />
-        {t('route.locked')}
-      </label>
-      {through.length > 0 && (
-        <>
-          <h4>{t('route.cables')}</h4>
-          <ul className="route-cables">
-            {through.map((c) => (
-              <li key={`${c.deviceId}#${c.kind}#${c.port}`}>
-                <button
-                  className="linklike"
-                  onClick={() => select({ kind: 'device', id: c.deviceId })}
-                >
-                  {p.devices[c.deviceId]?.label || c.cableType || '?'}
-                </button>{' '}
-                <span className="meta">{c.cableType ?? ''}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+          {t('route.locked')}
+        </label>
+      </Section>
       <div className="row">
         <Action kind="danger" onClick={() => dispatch(removeRouteEdge({ id: e.id }))}>
           {t('route.delete')}
@@ -290,6 +305,6 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
           </button>
         )}
       </div>
-    </Panel>
+    </SelectionCard>
   );
 }

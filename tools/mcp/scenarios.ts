@@ -717,6 +717,7 @@ export const support: Record<string, string> = {
   'editor/SecondaryView.tsx': 'přepínání pohledů',
   'editor/LeaveProposal.tsx': 'dotaz při odchodu od nepoužitého návrhu',
   'editor/LazyPart.tsx': 'načítání dialogů až při otevření',
+  'editor/SelectionCard.tsx': 'společné záhlaví a oddíly vlastností výběru',
   'editor/Panel.tsx': 'rám postranního panelu',
   'editor/fields.tsx': 'vstupní pole',
   'ui/number-field.tsx': 'číselná pole',

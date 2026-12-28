@@ -54,6 +54,7 @@ import {
 } from './backups';
 import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
+import { SimpleMode } from './editor/SelectionCard';
 import { SidePanel } from './SidePanel';
 import { NARROW, showPanel } from './layout';
 import { HomePage } from './HomePage';
@@ -732,24 +733,20 @@ export function App() {
                 clearPicks={() => setPicks([])}
               />
             )}
-            {!simple && mainView === 'plan' && <div ref={setLegendHost} />}
-            {mainView === 'plan' &&
-              (proposalOpen ? (
-                <ProposalPanel />
-              ) : autoRouteOpen ? (
-                // vlastnosti dole: uzel trasy jde upravit a čísla v panelu se hned změní
-                <>
-                  <AutoRoutePanel />
-                  <PropertiesPanel />
-                </>
-              ) : (
+            {/* běžící nástroj, pak výběr; průvodce a legendy je nesmějí vytlačit */}
+            <SimpleMode.Provider value={simple}>
+              {mainView === 'plan' && proposalOpen && <ProposalPanel />}
+              {mainView === 'plan' && !proposalOpen && autoRouteOpen && <AutoRoutePanel />}
+              {mainView === 'plan' && !proposalOpen && !autoRouteOpen && <ToolOptions />}
+              {mainView === 'plan' && <PropertiesPanel />}
+              {mainView === 'plan' && !proposalOpen && !autoRouteOpen && (
                 <>
                   {ready && <ProjectGuide simple={simple} />}
                   <ReviewPanel />
-                  <ToolOptions />
-                  <PropertiesPanel />
                 </>
-              ))}
+              )}
+            </SimpleMode.Provider>
+            {!simple && mainView === 'plan' && <div ref={setLegendHost} />}
             {message && <Notice kind={message.kind}>{message.text}</Notice>}
             <p className="meta">
               {t('project.schemaVersion', { version: project.schemaVersion })} ·{' '}

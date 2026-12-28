@@ -15,7 +15,7 @@ import { useProjectStore } from '../store';
 import { TextField } from './fields';
 import { cableKey, metres, useLiveCables } from './routing';
 import { CableEntrySelect } from './CableEntry';
-import { Panel } from './Panel';
+import { Section, SelectionCard, useDevicePlace } from './SelectionCard';
 
 /** Kabel prvku (M4 C4, C7): typ, délka, stav, zamknutí a volné vedení. */
 export function CableSection(props: { deviceId: Id }) {
@@ -217,36 +217,52 @@ function CableRoutes(props: { deviceId: Id; kind: CableKind }) {
  */
 export function CableProperties(props: { deviceId: Id; kind: CableKind; title: string }) {
   const { t } = useTranslation();
-  const { project: p, dispatch } = useProjectStore();
+  const { project: p, dispatch, select } = useProjectStore();
+  const place = useDevicePlace(props.deviceId);
   const cables = useLiveCables();
   const c = cables.byKey.get(cableKey(props.deviceId, props.kind));
   const entity = cableOf(p, props.deviceId, props.kind);
   const ref = { deviceId: props.deviceId, kind: props.kind };
   return (
-    <Panel title={props.title} testId="cable-properties">
-      {c ? <CableBox deviceId={props.deviceId} kind={props.kind} /> : <p className="hint">—</p>}
-      <p className="hint">{t('cable.bendHint')}</p>
-      {entity && entity.bends.length > 0 && (
-        <p className="meta" data-testid="cable-bends">
-          {t('cable.bends', { count: entity.bends.length })}{' '}
-          <button
-            data-testid="cable-bends-clear"
-            disabled={entity.locked}
-            onClick={() => dispatch(setCableBends({ ...ref, bends: [] }))}
-          >
-            {t('cable.bendsClear')}
-          </button>
-        </p>
-      )}
-      {entity?.free && (
-        <button
-          data-testid="cable-to-routes"
-          disabled={entity.locked}
-          onClick={() => dispatch(setCableFree({ ...ref, free: false }))}
-        >
-          {t('cable.toRoutes')}
+    <SelectionCard
+      of={{ kind: 'cable', id: props.deviceId, cable: props.kind }}
+      testId="cable-properties"
+      title={props.title}
+      place={place}
+      locked={entity?.locked}
+      actions={
+        <button onClick={() => select({ kind: 'device', id: props.deviceId })}>
+          {t('selection.selectDevice')}
         </button>
-      )}
-    </Panel>
+      }
+    >
+      <Section id="wiring">
+        {c ? <CableBox deviceId={props.deviceId} kind={props.kind} /> : <p className="hint">—</p>}
+      </Section>
+      <Section id="place">
+        <p className="hint">{t('cable.bendHint')}</p>
+        {entity && entity.bends.length > 0 && (
+          <p className="meta" data-testid="cable-bends">
+            {t('cable.bends', { count: entity.bends.length })}{' '}
+            <button
+              data-testid="cable-bends-clear"
+              disabled={entity.locked}
+              onClick={() => dispatch(setCableBends({ ...ref, bends: [] }))}
+            >
+              {t('cable.bendsClear')}
+            </button>
+          </p>
+        )}
+        {entity?.free && (
+          <button
+            data-testid="cable-to-routes"
+            disabled={entity.locked}
+            onClick={() => dispatch(setCableFree({ ...ref, free: false }))}
+          >
+            {t('cable.toRoutes')}
+          </button>
+        )}
+      </Section>
+    </SelectionCard>
   );
 }

@@ -27,7 +27,7 @@ import { PanelProperties } from './PanelProperties';
 import { CableSection } from './CableSection';
 import { LedSection } from './LedSection';
 import { useAssemblyBridge } from './bridges';
-import { Panel } from './Panel';
+import { Section, SelectionCard, useDevicePlace } from './SelectionCard';
 import { LinkStatus } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
 import { Action } from '../ui/controls';
@@ -41,6 +41,7 @@ export function DeviceProperties(props: { id: Id }) {
   const { project, dispatch, select, setConnectFor } = useProjectStore();
   const { byCode } = useCatalog();
   const labels = useCircuitLabels();
+  const place = useDevicePlace(props.id);
   const d = project.devices[props.id];
   if (!d) return null;
   const item = byCode.get(d.catalogCode);
@@ -61,7 +62,7 @@ export function DeviceProperties(props: { id: Id }) {
       }),
     );
   };
-  const place =
+  const record =
     pose && recordPlace(project, d.floorId, pose, pl.kind === 'wall' ? pl.wallId : undefined);
   const unbind = () => {
     if (pl.kind !== 'opening') return;
@@ -80,139 +81,204 @@ export function DeviceProperties(props: { id: Id }) {
     );
   };
 
+  const asm = pl.kind === 'assembly' ? project.assemblies[pl.assemblyId] : undefined;
+  const connectable =
+    isPowered(item ?? null) || isContact(item ?? null) || isExtraLowVoltage(item ?? null);
   return (
-    <Panel title={t('panel.selected.device')} testId="properties">
-      <p className="meta" data-testid="device-item">
-        {item
-          ? [item.name, item.series ?? item.manufacturer].filter(Boolean).join(' · ')
-          : t('device.unknownItem', { code: d.catalogCode })}
-      </p>
-      {(isPowered(item ?? null) || isContact(item ?? null) || isExtraLowVoltage(item ?? null)) && (
-        <LinkStatus deviceId={d.id} labels={labels} testId="link-status" />
-      )}
-      <RoomBudget key={'budget' + d.id} entityId={d.id} />
-      {place && <SiteDiary key={'site' + d.id} place={place} />}
-      {item?.category !== 'panel' && (
-        <button data-testid="device-connect" onClick={() => setConnectFor(d.id)}>
-          {t('link.open')}
-        </button>
-      )}
-      <SocketLoad ids={[d.id]} />
-      {item?.category === 'socket' && d.mounting === 'wall' && pl.kind === 'wall' && (
-        <SocketRow key={d.id} source={d} />
-      )}
-      {d.mounting === 'wall' && pl.kind !== 'assembly' && (
+    <SelectionCard
+      of={{ kind: 'device', id: d.id }}
+      kind={t('panel.selected.device')}
+      title={d.label || item?.name || d.catalogCode}
+      detail={
+        <p className="meta" data-testid="device-item">
+          {item
+            ? [item.name, item.series ?? item.manufacturer].filter(Boolean).join(' · ')
+            : t('device.unknownItem', { code: d.catalogCode })}
+        </p>
+      }
+      place={place}
+      locked={d.locked}
+      origin={d.origin}
+      pending={d.review === 'pending'}
+      state={
         <>
-          <NumberField
-            label={t('device.height')}
-            value={d.heightMm}
-            testId="device-height"
-            onCommit={(v) => dispatch(updateDevice({ id: d.id, heightMm: v }))}
-          />
-          {d.heightMm === null && <p className="hint">{t('device.heightMissing')}</p>}
+          {connectable && <LinkStatus deviceId={d.id} labels={labels} testId="link-status" />}
+          {asm && (
+            <p className="ui-hint" data-testid="frame-position">
+              {t('selection.position', {
+                n: asm.members.indexOf(d.id) + 1,
+                count: asm.members.length,
+              })}
+            </p>
+          )}
         </>
-      )}
-      <label className="entry-field">
-        {t('entry.title')} <CableEntry device={d} />
-      </label>
-      {d.cableEntry && <p className="hint">{t('entry.info')}</p>}
-      <TextField
-        label={t('device.label')}
-        value={d.label}
-        onCommit={(v) => dispatch(updateDevice({ id: d.id, label: v }))}
-      />
-      <p className="meta" data-testid="device-bound">
-        {t(`device.bound.${pl.kind}`)}
-      </p>
-      {pl.kind === 'wall' && (
-        <button data-testid="device-bind-opening" onClick={bind}>
-          {t('device.bindOpening')}
-        </button>
-      )}
-      {pl.kind === 'opening' && <button onClick={unbind}>{t('device.unbindOpening')}</button>}
-      {pl.kind === 'assembly' && (
-        <button onClick={() => select({ kind: 'assembly', id: pl.assemblyId })}>
-          {t('device.selectAssembly')}
-        </button>
-      )}
-      {item?.category === 'panel' && <PanelProperties deviceId={d.id} />}
-      {isPowered(item ?? null) && (
-        <SelectField
-          label={t('installMode.label')}
-          value={d.installMode ?? ''}
-          testId="device-install-mode"
-          options={[
-            ['', t('installMode.inherit', { mode: t(`installMode.${project.installMode}`) })],
-            ...INSTALL_MODES.map((m) => [m, t(`installMode.${m}`)] as [string, string]),
-          ]}
-          onChange={(v) =>
-            dispatch(
-              setDeviceInstallMode({ deviceId: d.id, mode: (v || null) as InstallMode | null }),
-            )
-          }
+      }
+      actions={
+        <>
+          {item?.category !== 'panel' && (
+            <button data-testid="device-connect" onClick={() => setConnectFor(d.id)}>
+              {t('link.open')}
+            </button>
+          )}
+          {pl.kind === 'assembly' && (
+            <button onClick={() => select({ kind: 'assembly', id: pl.assemblyId })}>
+              {t('device.selectAssembly')}
+            </button>
+          )}
+        </>
+      }
+    >
+      <Section id="place">
+        {d.mounting === 'wall' && pl.kind !== 'assembly' && (
+          <>
+            <NumberField
+              label={t('device.height')}
+              value={d.heightMm}
+              testId="device-height"
+              onCommit={(v) => dispatch(updateDevice({ id: d.id, heightMm: v }))}
+            />
+            {d.heightMm === null && <p className="hint">{t('device.heightMissing')}</p>}
+          </>
+        )}
+        <p className="meta" data-testid="device-bound">
+          {t(`device.bound.${pl.kind}`)}
+        </p>
+        {pl.kind === 'wall' && (
+          <button data-testid="device-bind-opening" onClick={bind}>
+            {t('device.bindOpening')}
+          </button>
+        )}
+        {pl.kind === 'opening' && <button onClick={unbind}>{t('device.unbindOpening')}</button>}
+        {item?.category === 'socket' && d.mounting === 'wall' && pl.kind === 'wall' && (
+          <SocketRow key={d.id} source={d} />
+        )}
+      </Section>
+      <Section id="wiring">
+        {item?.category === 'panel' && <PanelProperties deviceId={d.id} />}
+        <LedSection key={`led-${d.id}`} device={d} />
+        <CableSection deviceId={d.id} />
+      </Section>
+      <Section id="params">
+        <TextField
+          label={t('device.label')}
+          value={d.label}
+          onCommit={(v) => dispatch(updateDevice({ id: d.id, label: v }))}
         />
-      )}
-      <LedSection key={`led-${d.id}`} device={d} />
-      <CableSection deviceId={d.id} />
-      {d.reason && <p className="meta">{d.reason}</p>}
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={d.locked}
-          onChange={(e) => dispatch(setDeviceFlags({ id: d.id, locked: e.target.checked }))}
-        />
-        {t('entity.locked')}
-      </label>
-      <p className="meta">{t(`entity.origin.${d.origin}`)}</p>
+        <SocketLoad ids={[d.id]} />
+      </Section>
+      <Section id="results">
+        <RoomBudget key={'budget' + d.id} entityId={d.id} />
+        {record && <SiteDiary key={'site' + d.id} place={record} />}
+      </Section>
+      <Section id="advanced">
+        <label className="entry-field">
+          {t('entry.title')} <CableEntry device={d} />
+        </label>
+        {d.cableEntry && <p className="hint">{t('entry.info')}</p>}
+        {isPowered(item ?? null) && (
+          <SelectField
+            label={t('installMode.label')}
+            value={d.installMode ?? ''}
+            testId="device-install-mode"
+            options={[
+              ['', t('installMode.inherit', { mode: t(`installMode.${project.installMode}`) })],
+              ...INSTALL_MODES.map((m) => [m, t(`installMode.${m}`)] as [string, string]),
+            ]}
+            onChange={(v) =>
+              dispatch(
+                setDeviceInstallMode({ deviceId: d.id, mode: (v || null) as InstallMode | null }),
+              )
+            }
+          />
+        )}
+        {d.reason && <p className="meta">{d.reason}</p>}
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={d.locked}
+            onChange={(e) => dispatch(setDeviceFlags({ id: d.id, locked: e.target.checked }))}
+          />
+          {t('entity.locked')}
+        </label>
+      </Section>
       <Action kind="danger" onClick={() => dispatch(removeDevice({ id: d.id }))}>
         {t('action.delete')}
       </Action>
-    </Panel>
+    </SelectionCard>
   );
 }
 
 /** Vlastnosti rámečku: orientace, výška, rozteč, rozložení. */
 export function AssemblyProperties(props: { id: Id }) {
   const { t } = useTranslation();
-  const { project, dispatch } = useProjectStore();
+  const { project, dispatch, select } = useProjectStore();
+  const { byCode } = useCatalog();
+  const place = useDevicePlace(project.assemblies[props.id]?.members[0]);
   const a = project.assemblies[props.id];
   if (!a) return null;
   return (
-    <Panel title={t('panel.selected.assembly')} testId="properties">
-      <p className="meta">{t('assembly.members', { count: a.members.length })}</p>
-      <SelectField
-        label={t('assembly.orientation')}
-        value={a.orientation}
-        options={[
-          ['horizontal', t('assembly.horizontal')],
-          ['vertical', t('assembly.vertical')],
-        ]}
-        onChange={(v) =>
-          dispatch(updateAssembly({ id: a.id, orientation: v as 'horizontal' | 'vertical' }))
-        }
-      />
-      <NumberField
-        label={t('assembly.height')}
-        value={a.heightMm ?? 0}
-        testId="assembly-height"
-        onCommit={(v) => dispatch(updateAssembly({ id: a.id, heightMm: v }))}
-      />
-      <NumberField
-        label={t('assembly.pitch')}
-        value={a.pitchMm}
-        onCommit={(v) => dispatch(updateAssembly({ id: a.id, pitchMm: v }))}
-      />
-      <TextField
-        label={t('assembly.box')}
-        value={a.boxType ?? ''}
-        onCommit={(v) => dispatch(updateAssembly({ id: a.id, boxType: v || null }))}
-      />
-      <SocketLoad ids={a.members} />
-      <RoomBudget key={'budget' + a.id} entityId={a.id} />
+    <SelectionCard
+      of={{ kind: 'assembly', id: a.id }}
+      title={t('panel.selected.assembly')}
+      detail={<p className="meta">{t('assembly.members', { count: a.members.length })}</p>}
+      place={place}
+      locked={a.members.some((id) => project.devices[id]?.locked)}
+      state={<p className="ui-hint">{t('selection.frame')}</p>}
+    >
+      <Section id="place">
+        <SelectField
+          label={t('assembly.orientation')}
+          value={a.orientation}
+          options={[
+            ['horizontal', t('assembly.horizontal')],
+            ['vertical', t('assembly.vertical')],
+          ]}
+          onChange={(v) =>
+            dispatch(updateAssembly({ id: a.id, orientation: v as 'horizontal' | 'vertical' }))
+          }
+        />
+        <NumberField
+          label={t('assembly.height')}
+          value={a.heightMm ?? 0}
+          testId="assembly-height"
+          onCommit={(v) => dispatch(updateAssembly({ id: a.id, heightMm: v }))}
+        />
+        <NumberField
+          label={t('assembly.pitch')}
+          value={a.pitchMm}
+          onCommit={(v) => dispatch(updateAssembly({ id: a.id, pitchMm: v }))}
+        />
+      </Section>
+      <Section id="params">
+        <div className="selection-positions" role="group" aria-label={t('selection.positions')}>
+          {a.members.map((id, i) => {
+            const d = project.devices[id];
+            const name = d && (byCode.get(d.catalogCode)?.name ?? d.catalogCode);
+            return (
+              <button
+                key={id}
+                data-testid="frame-member"
+                onClick={() => select({ kind: 'device', id })}
+              >
+                {i + 1}. {[d?.label, name].filter(Boolean).join(' · ')}
+              </button>
+            );
+          })}
+        </div>
+        <TextField
+          label={t('assembly.box')}
+          value={a.boxType ?? ''}
+          onCommit={(v) => dispatch(updateAssembly({ id: a.id, boxType: v || null }))}
+        />
+        <SocketLoad ids={a.members} />
+      </Section>
+      <Section id="results">
+        <RoomBudget key={'budget' + a.id} entityId={a.id} />
+      </Section>
       <button data-testid="assembly-split" onClick={() => dispatch(splitAssembly({ id: a.id }))}>
         {t('assembly.split')}
       </button>
-    </Panel>
+    </SelectionCard>
   );
 }
 
@@ -222,6 +288,7 @@ export function MultiDeviceProperties() {
   const { project, batch, multi, select } = useProjectStore();
   const bridgeOf = useAssemblyBridge();
   const { catalog, byCode } = useCatalog();
+  const locked = multi.filter((id) => project.devices[id]?.locked).length;
   const first = project.devices[multi[0]!];
   const item = first ? byCode.get(first.catalogCode) : undefined;
   const series =
@@ -247,7 +314,18 @@ export function MultiDeviceProperties() {
     if (asm) select({ kind: 'assembly', id: asm.id });
   };
   return (
-    <Panel title={t('device.multi', { count: multi.length })} testId="multi">
+    <SelectionCard
+      of={null}
+      testId="multi"
+      title={t('device.multi', { count: multi.length })}
+      state={
+        locked > 0 && (
+          <p className="ui-hint" data-testid="multi-locked">
+            {t('selection.multiLocked', { count: locked })}
+          </p>
+        )
+      }
+    >
       <SocketLoad ids={multi} />
       <DeviceGroup key={multi.join(',')} />
       <button
@@ -260,6 +338,6 @@ export function MultiDeviceProperties() {
       <button disabled={multi.length < 2} onClick={() => frame('vertical')}>
         {t('device.toFrameV')}
       </button>
-    </Panel>
+    </SelectionCard>
   );
 }

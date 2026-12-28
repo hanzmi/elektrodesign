@@ -65,6 +65,14 @@ import { useCircuitLabels } from './circuit-labels';
 import { useCatalog } from '../catalog';
 import { worldToLocal } from './view';
 import { Panel } from './Panel';
+import {
+  EmptySelection,
+  type HeadProps,
+  placeText,
+  roomName,
+  Section,
+  SelectionCard,
+} from './SelectionCard';
 import { Action } from '../ui/controls';
 
 /** Kreslicí nástroje; bez aktivního nástroje se vybírá (V nebo Esc, opětovný klik nástroj vypne). */
@@ -86,11 +94,23 @@ const TOOLS: Tool[] = [
  */
 export function ToolOptions() {
   const { t } = useTranslation();
-  const { tool, settings, updateSettings, floorId, dispatch, project, placementTool, wallDrawing } =
-    useProjectStore();
+  const {
+    tool,
+    settings,
+    updateSettings,
+    floorId,
+    dispatch,
+    project,
+    placementTool,
+    wallDrawing,
+    setTool,
+  } = useProjectStore();
   if (!TOOLS.includes(tool)) return null;
   return (
     <Panel title={t('panel.toolOptions', { tool: t(`tool.${tool}`) })} testId="tool-options">
+      <Action small kind="quiet" data-testid="tool-exit" onClick={() => setTool('select')}>
+        {t('selection.exitTool')}
+      </Action>
       {tool === 'equipment' && <EquipmentPanel />}
       {tool === 'protect' && <ProtectionPanel />}
       {TOOLS.includes(tool) && tool !== 'equipment' && tool !== 'protect' && tool !== 'wall' && (
@@ -534,7 +554,7 @@ function SelectedCable(props: { id: Id; kind: CableKind }) {
 
 export function PropertiesPanel() {
   const { t } = useTranslation();
-  const { project, selection, dispatch, floorId, multi, tool, mainView } = useProjectStore();
+  const { project, selection, dispatch, floorId, multi, tool } = useProjectStore();
   if (multi.length > 0) return <MultiDeviceProperties />;
   if (selection?.kind === 'zone') return null;
   if (selection?.kind === 'device') return <DeviceProperties id={selection.id} />;
@@ -544,14 +564,7 @@ export function PropertiesPanel() {
   if (selection?.kind === 'unit') return <UnitProperties id={selection.id} />;
   if (selection?.kind === 'routeNode' || selection?.kind === 'routeEdge')
     return <RouteProperties kind={selection.kind} id={selection.id} />;
-  if (!selection && (tool !== 'select' || mainView === 'plan')) return null;
-  if (!selection) {
-    return (
-      <Panel title={t('panel.properties')}>
-        <p className="hint">{t('hint.select')}</p>
-      </Panel>
-    );
-  }
+  if (!selection) return tool === 'select' ? <EmptySelection /> : null;
   const id = selection.id as Id;
   const remove = () => {
     if (selection.kind === 'wall') dispatch(removeWall({ id }));
@@ -559,6 +572,8 @@ export function PropertiesPanel() {
     if (selection.kind === 'room') dispatch(removeRoom({ id }));
   };
   let body: ReactNode;
+  let head: HeadProps = { title: t(`panel.selected.${selection.kind}`) };
+  let advanced: ReactNode = null;
   let lock: {
     collection: 'walls' | 'openings' | 'rooms' | 'wallNodes';
     locked: boolean;
@@ -568,33 +583,51 @@ export function PropertiesPanel() {
   if (selection.kind === 'wall') {
     const w = project.walls[id]!;
     lock = { collection: 'walls', locked: w.locked, origin: w.origin };
-    body = (
+    head = {
+      ...head,
+      detail: (
+        <p className="meta">
+          {t(`wallType.${w.type}`)} · {w.thicknessMm} mm
+        </p>
+      ),
+      place: project.floors[w.floorId]?.name ?? '',
+      pending: w.review === 'pending',
+      actions: <WallDialog key={`blocks-${id}`} wall={w} />,
+    };
+    advanced = (
       <>
-        <WallDialog key={`blocks-${id}`} wall={w} />
-        <RoomBudget key={'budget' + id} entityId={id} />
-        <SiteDiary key={'site' + id} place={{ wallId: id }} />
-        <NumberField
-          label={t('wall.thickness')}
-          value={w.thicknessMm}
-          onCommit={(v) => dispatch(updateWall({ id, thicknessMm: v, layers: [] }))}
-        />
-        <NumberField
-          label={t('wall.height')}
-          value={w.heightMm}
-          onCommit={(v) => dispatch(updateWall({ id, heightMm: v }))}
-        />
-        <SelectField
-          label={t('wall.type')}
-          value={w.type}
-          options={WALL_TYPES.map((v) => [v, t(`wallType.${v}`)])}
-          onChange={(v) => dispatch(updateWall({ id, type: v as WallType }))}
-        />
         {w.layers.length > 0 && (
           <p className="meta">
             {w.layers.map((l) => `${l.material} ${l.thicknessMm}`).join(' + ')} mm
           </p>
         )}
         {w.reason && <p className="meta">{w.reason}</p>}
+      </>
+    );
+    body = (
+      <>
+        <Section id="params">
+          <NumberField
+            label={t('wall.thickness')}
+            value={w.thicknessMm}
+            onCommit={(v) => dispatch(updateWall({ id, thicknessMm: v, layers: [] }))}
+          />
+          <NumberField
+            label={t('wall.height')}
+            value={w.heightMm}
+            onCommit={(v) => dispatch(updateWall({ id, heightMm: v }))}
+          />
+          <SelectField
+            label={t('wall.type')}
+            value={w.type}
+            options={WALL_TYPES.map((v) => [v, t(`wallType.${v}`)])}
+            onChange={(v) => dispatch(updateWall({ id, type: v as WallType }))}
+          />
+        </Section>
+        <Section id="results">
+          <RoomBudget key={'budget' + id} entityId={id} />
+          <SiteDiary key={'site' + id} place={{ wallId: id }} />
+        </Section>
       </>
     );
   } else if (selection.kind === 'opening') {
@@ -614,95 +647,26 @@ export function PropertiesPanel() {
       );
     };
     lock = { collection: 'openings', locked: o.locked, origin: o.origin };
-    body = (
+    head = {
+      ...head,
+      detail: (
+        <p className="meta">
+          {[t(`openingKind.${o.kind}`), o.code, `${o.widthMm} × ${o.heightMm} mm`]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      ),
+      place: placeText(
+        adjacent
+          .map((r) => r.name)
+          .filter(Boolean)
+          .join(' / '),
+        project.floors[host.floorId]?.name,
+      ),
+      pending: o.review === 'pending',
+    };
+    advanced = (
       <>
-        <SelectField
-          label={t('opening.kind')}
-          value={o.kind}
-          options={OPENING_KINDS.map((v) => [v, t(`openingKind.${v}`)])}
-          onChange={(v) => dispatch(updateOpening({ id, kind: v as OpeningKind }))}
-        />
-        {o.kind === 'door' && (
-          <>
-            <button
-              type="button"
-              onClick={() =>
-                dispatch(
-                  updateOpening({
-                    id,
-                    widthMm: 1050,
-                    heightMm: 2300,
-                    sillMm: 0,
-                    doorSize: { widthMm: 900, heightMm: 2200 },
-                  }),
-                )
-              }
-            >
-              Dveře 900 × 2200 → otvor 1050 × 2300 mm
-            </button>
-            <label>
-              <input
-                type="checkbox"
-                checked={!!o.doorSize}
-                onChange={(e) =>
-                  dispatch(
-                    updateOpening({
-                      id,
-                      doorSize: e.target.checked
-                        ? { widthMm: o.widthMm, heightMm: o.heightMm }
-                        : null,
-                    }),
-                  )
-                }
-              />{' '}
-              Odlišné rozměry dveří
-            </label>
-            {o.doorSize && (
-              <>
-                <NumberField
-                  label="Šířka dveří (mm)"
-                  value={o.doorSize.widthMm}
-                  onCommit={(v) =>
-                    dispatch(
-                      updateOpening({
-                        id,
-                        doorSize: { widthMm: v, heightMm: o.doorSize!.heightMm },
-                      }),
-                    )
-                  }
-                />
-                <NumberField
-                  label="Výška dveří (mm)"
-                  value={o.doorSize.heightMm}
-                  onCommit={(v) =>
-                    dispatch(
-                      updateOpening({
-                        id,
-                        doorSize: { heightMm: v, widthMm: o.doorSize!.widthMm },
-                      }),
-                    )
-                  }
-                />
-              </>
-            )}
-            <strong>Stavební otvor</strong>
-          </>
-        )}
-        <NumberField
-          label={t('opening.width')}
-          value={o.widthMm}
-          onCommit={(v) => dispatch(updateOpening({ id, widthMm: v }))}
-        />
-        <NumberField
-          label={t('opening.height')}
-          value={o.heightMm}
-          onCommit={(v) => dispatch(updateOpening({ id, heightMm: v }))}
-        />
-        <NumberField
-          label={t('opening.sill')}
-          value={o.sillMm}
-          onCommit={(v) => dispatch(updateOpening({ id, sillMm: v }))}
-        />
         {adjacent.length > 1 && (
           <label>
             Podlaha pro výšku otvoru
@@ -721,30 +685,6 @@ export function PropertiesPanel() {
             </select>
           </label>
         )}
-        {o.kind === 'window' && (
-          <p className="meta">Parapet se měří od čisté podlahy. Od desky {o.sillMm + local} mm.</p>
-        )}
-        <PortalHeight opening={o} />
-        <RoomBudget key={'budget' + id} entityId={id} />
-        <NumberField
-          label={t('opening.offset')}
-          value={o.offsetMm}
-          onCommit={(v) => dispatch(updateOpening({ id, offsetMm: v }))}
-        />
-        {clearance && (
-          <>
-            <NumberField
-              label={t('opening.clearanceBefore')}
-              value={Math.round(clearance.beforeMm)}
-              onCommit={(v) => setClearance('before', v)}
-            />
-            <NumberField
-              label={t('opening.clearanceAfter')}
-              value={Math.round(clearance.afterMm)}
-              onCommit={(v) => setClearance('after', v)}
-            />
-          </>
-        )}
         <TextField
           label={t('opening.code')}
           value={o.code ?? ''}
@@ -755,54 +695,177 @@ export function PropertiesPanel() {
           value={o.blindCode ?? ''}
           onCommit={(v) => dispatch(updateOpening({ id, blindCode: v || null }))}
         />
-        {o.swing && !isSlidingKind(o.kind) && (
-          <div className="row">
-            <button
-              onClick={() =>
-                dispatch(
-                  updateOpening({
-                    id,
-                    swing: { ...o.swing!, hinge: o.swing!.hinge === 'start' ? 'end' : 'start' },
-                  }),
-                )
-              }
-            >
-              {t(o.kind === 'pocketDoor' ? 'opening.flipPocket' : 'opening.flipHinge')}
-            </button>
-            {o.kind !== 'pocketDoor' && (
+      </>
+    );
+    body = (
+      <>
+        <Section id="params">
+          <SelectField
+            label={t('opening.kind')}
+            value={o.kind}
+            options={OPENING_KINDS.map((v) => [v, t(`openingKind.${v}`)])}
+            onChange={(v) => dispatch(updateOpening({ id, kind: v as OpeningKind }))}
+          />
+          {o.kind === 'door' && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  dispatch(
+                    updateOpening({
+                      id,
+                      widthMm: 1050,
+                      heightMm: 2300,
+                      sillMm: 0,
+                      doorSize: { widthMm: 900, heightMm: 2200 },
+                    }),
+                  )
+                }
+              >
+                Dveře 900 × 2200 → otvor 1050 × 2300 mm
+              </button>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!o.doorSize}
+                  onChange={(e) =>
+                    dispatch(
+                      updateOpening({
+                        id,
+                        doorSize: e.target.checked
+                          ? { widthMm: o.widthMm, heightMm: o.heightMm }
+                          : null,
+                      }),
+                    )
+                  }
+                />{' '}
+                Odlišné rozměry dveří
+              </label>
+              {o.doorSize && (
+                <>
+                  <NumberField
+                    label="Šířka dveří (mm)"
+                    value={o.doorSize.widthMm}
+                    onCommit={(v) =>
+                      dispatch(
+                        updateOpening({
+                          id,
+                          doorSize: { widthMm: v, heightMm: o.doorSize!.heightMm },
+                        }),
+                      )
+                    }
+                  />
+                  <NumberField
+                    label="Výška dveří (mm)"
+                    value={o.doorSize.heightMm}
+                    onCommit={(v) =>
+                      dispatch(
+                        updateOpening({
+                          id,
+                          doorSize: { heightMm: v, widthMm: o.doorSize!.widthMm },
+                        }),
+                      )
+                    }
+                  />
+                </>
+              )}
+              <strong>Stavební otvor</strong>
+            </>
+          )}
+          <NumberField
+            label={t('opening.width')}
+            value={o.widthMm}
+            onCommit={(v) => dispatch(updateOpening({ id, widthMm: v }))}
+          />
+          <NumberField
+            label={t('opening.height')}
+            value={o.heightMm}
+            onCommit={(v) => dispatch(updateOpening({ id, heightMm: v }))}
+          />
+          <NumberField
+            label={t('opening.sill')}
+            value={o.sillMm}
+            onCommit={(v) => dispatch(updateOpening({ id, sillMm: v }))}
+          />
+          {o.kind === 'window' && (
+            <p className="meta">
+              Parapet se měří od čisté podlahy. Od desky {o.sillMm + local} mm.
+            </p>
+          )}
+          <PortalHeight opening={o} />
+          {o.swing && !isSlidingKind(o.kind) && (
+            <div className="row">
               <button
                 onClick={() =>
                   dispatch(
                     updateOpening({
                       id,
-                      swing: { ...o.swing!, side: o.swing!.side === 'left' ? 'right' : 'left' },
+                      swing: { ...o.swing!, hinge: o.swing!.hinge === 'start' ? 'end' : 'start' },
                     }),
                   )
                 }
               >
-                {t('opening.flipSide')}
+                {t(o.kind === 'pocketDoor' ? 'opening.flipPocket' : 'opening.flipHinge')}
               </button>
-            )}
-          </div>
-        )}
-        {o.panels && (
-          <SlidingPanelsEditor
-            widthMm={o.widthMm}
-            panels={o.panels}
-            onChange={(panels) => dispatch(updateOpening({ id, panels }))}
-            onFlipSide={() =>
-              dispatch(
-                updateOpening({
-                  id,
-                  swing: {
-                    hinge: o.swing?.hinge ?? 'start',
-                    side: (o.swing?.side ?? 'left') === 'left' ? 'right' : 'left',
-                  },
-                }),
-              )
-            }
+              {o.kind !== 'pocketDoor' && (
+                <button
+                  onClick={() =>
+                    dispatch(
+                      updateOpening({
+                        id,
+                        swing: { ...o.swing!, side: o.swing!.side === 'left' ? 'right' : 'left' },
+                      }),
+                    )
+                  }
+                >
+                  {t('opening.flipSide')}
+                </button>
+              )}
+            </div>
+          )}
+          {o.panels && (
+            <SlidingPanelsEditor
+              widthMm={o.widthMm}
+              panels={o.panels}
+              onChange={(panels) => dispatch(updateOpening({ id, panels }))}
+              onFlipSide={() =>
+                dispatch(
+                  updateOpening({
+                    id,
+                    swing: {
+                      hinge: o.swing?.hinge ?? 'start',
+                      side: (o.swing?.side ?? 'left') === 'left' ? 'right' : 'left',
+                    },
+                  }),
+                )
+              }
+            />
+          )}
+        </Section>
+        <Section id="place">
+          <NumberField
+            label={t('opening.offset')}
+            value={o.offsetMm}
+            onCommit={(v) => dispatch(updateOpening({ id, offsetMm: v }))}
           />
-        )}
+          {clearance && (
+            <>
+              <NumberField
+                label={t('opening.clearanceBefore')}
+                value={Math.round(clearance.beforeMm)}
+                onCommit={(v) => setClearance('before', v)}
+              />
+              <NumberField
+                label={t('opening.clearanceAfter')}
+                value={Math.round(clearance.afterMm)}
+                onCommit={(v) => setClearance('after', v)}
+              />
+            </>
+          )}
+        </Section>
+        <Section id="results">
+          <RoomBudget key={'budget' + id} entityId={id} />
+        </Section>
       </>
     );
   } else if (selection.kind === 'room') {
@@ -812,30 +875,29 @@ export function PropertiesPanel() {
       ? resolveFloorRooms(project, floorId).rooms.find((x) => x.id === id)?.areaM2
       : null;
     const diff = area && r.areaTableM2 ? ((area - r.areaTableM2) / r.areaTableM2) * 100 : null;
-    body = (
+    head = {
+      ...head,
+      kind: head.title,
+      title: roomName(t, r),
+      detail: (
+        <p className="meta" data-testid="room-area">
+          {area == null
+            ? t('room.noArea')
+            : t('room.area', {
+                area: area.toLocaleString('cs-CZ', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }),
+              })}
+          {diff !== null && ` · ${t('room.tableDiff', { pct: diff.toFixed(1) })}`}
+        </p>
+      ),
+      place: placeText(t(`roomType.${r.type}`), project.floors[r.floorId]?.name),
+      pending: r.review === 'pending',
+      actions: <RoomAssistant key={id + r.type} id={id} />,
+    };
+    advanced = (
       <>
-        <SiteDiary key={'site' + id} place={{ roomId: id }} />
-        <TextField
-          label={t('room.number')}
-          value={r.number}
-          onCommit={(v) => dispatch(updateRoom({ id, number: v }))}
-        />
-        <TextField
-          label={t('room.name')}
-          value={r.name}
-          onCommit={(v) => dispatch(updateRoom({ id, name: v }))}
-        />
-        <SelectField
-          label={t('room.type')}
-          value={r.type}
-          options={ROOM_TYPES.map((v) => [v, t(`roomType.${v}`)])}
-          onChange={(v) => dispatch(updateRoom({ id, type: v as RoomType }))}
-        />
-        <NumberField
-          label={t('room.clearHeight')}
-          value={r.clearHeightMm}
-          onCommit={(v) => dispatch(updateRoom({ id, clearHeightMm: v }))}
-        />
         {(['floor', 'ceiling'] as const).map((layer) => {
           const key = layer === 'floor' ? 'floorBuildUpMm' : 'ceilingBuildUpMm';
           const name = layer === 'floor' ? 'podlahy' : 'stropu';
@@ -864,58 +926,79 @@ export function PropertiesPanel() {
             </div>
           );
         })}
-        <RoomBudget key={'budget' + id} id={id} />
-        <RoomPdf key={id} room={r} />
-        <RoomAssistant key={id + r.type} id={id} />
-        <p className="meta" data-testid="room-area">
-          {area == null
-            ? t('room.noArea')
-            : t('room.area', {
-                area: area.toLocaleString('cs-CZ', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                }),
-              })}
-          {diff !== null && ` · ${t('room.tableDiff', { pct: diff.toFixed(1) })}`}
-        </p>
         <p className="meta">{t(`room.boundary.${r.boundary.kind}`)}</p>
+      </>
+    );
+    body = (
+      <>
+        <Section id="params">
+          <TextField
+            label={t('room.number')}
+            value={r.number}
+            onCommit={(v) => dispatch(updateRoom({ id, number: v }))}
+          />
+          <TextField
+            label={t('room.name')}
+            value={r.name}
+            onCommit={(v) => dispatch(updateRoom({ id, name: v }))}
+          />
+          <SelectField
+            label={t('room.type')}
+            value={r.type}
+            options={ROOM_TYPES.map((v) => [v, t(`roomType.${v}`)])}
+            onChange={(v) => dispatch(updateRoom({ id, type: v as RoomType }))}
+          />
+          <NumberField
+            label={t('room.clearHeight')}
+            value={r.clearHeightMm}
+            onCommit={(v) => dispatch(updateRoom({ id, clearHeightMm: v }))}
+          />
+        </Section>
+        <Section id="results">
+          <RoomBudget key={'budget' + id} id={id} />
+          <SiteDiary key={'site' + id} place={{ roomId: id }} />
+          <RoomPdf key={id} room={r} />
+        </Section>
       </>
     );
   } else {
     const n = project.wallNodes[id]!;
     lock = { collection: 'wallNodes', locked: n.locked, origin: n.origin };
-    body = (
-      <p className="meta">
-        x {Math.round(n.x)} mm, y {Math.round(n.y)} mm
-      </p>
-    );
+    head = {
+      ...head,
+      detail: (
+        <p className="meta">
+          x {Math.round(n.x)} mm, y {Math.round(n.y)} mm
+        </p>
+      ),
+      place: project.floors[n.floorId]?.name ?? '',
+    };
+    body = null;
   }
 
   return (
-    <Panel title={t(`panel.selected.${selection.kind}`)} testId="properties">
+    <SelectionCard of={selection} {...head} locked={lock.locked} origin={lock.origin}>
       {body}
-      {
-        <>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={lock.locked}
-              onChange={(e) =>
-                dispatch(
-                  setPlanEntityFlags({ collection: lock.collection, id, locked: e.target.checked }),
-                )
-              }
-            />
-            {t('entity.locked')}
-          </label>
-          <p className="meta">{t(`entity.origin.${lock.origin}`)}</p>
-        </>
-      }
+      <Section id="advanced">
+        {advanced}
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={lock.locked}
+            onChange={(e) =>
+              dispatch(
+                setPlanEntityFlags({ collection: lock.collection, id, locked: e.target.checked }),
+              )
+            }
+          />
+          {t('entity.locked')}
+        </label>
+      </Section>
       {selection.kind !== 'wallNode' && (
         <Action kind="danger" onClick={remove}>
           {t('action.delete')}
         </Action>
       )}
-    </Panel>
+    </SelectionCard>
   );
 }

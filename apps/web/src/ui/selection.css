@@ -1,0 +1,94 @@
+.selection-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.app .selection-head h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.selection-kind {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.selection-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  font-size: 12px;
+}
+.ui-chip.strong {
+  font-weight: 600;
+}
+.selection-findings ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.selection-findings li {
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--ui-warning);
+  background: var(--ui-warning-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.selection-findings li.error {
+  border-color: var(--ui-danger);
+  background: var(--ui-danger-soft);
+}
+.selection-findings small {
+  display: block;
+}
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.app .selection-actions > button {
+  flex: 1 1 auto;
+}
+.selection-section {
+  border-top: 1px solid var(--ui-line);
+}
+/* oddíl, ve kterém objekt nic nemá */
+.selection-section:not(:has(> .panel-body > *)) {
+  display: none;
+}
+.app .selection-section h4 {
+  margin: 0;
+}
+.app .selection-section h4 > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+.selection-positions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.app .selection-positions button {
+  text-align: left;
+}
+.selection-empty {
+  margin: 0 0 12px;
+}

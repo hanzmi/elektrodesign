@@ -64,6 +64,7 @@ import {
   panelWiring,
 } from '@ed/electrical';
 import type { TFunction } from 'i18next';
+import { SelectionHead } from './SelectionCard';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react-components';
 import { useTranslation } from 'react-i18next';
@@ -1892,7 +1893,15 @@ function DeviceDetail(props: { pd: PanelDevice }) {
   const rcds = siblings.filter((x) => x.kind === 'rcd');
   return (
     <fieldset data-testid="panel-view-device">
-      <legend>{t('panelView.device', { label: pd.label || '?' })}</legend>
+      <SelectionHead
+        of={{ kind: 'panelDevice', id: pd.id }}
+        kind={t(`panelDevice.kind.${pd.kind}`)}
+        title={t('panelView.device', { label: pd.label || '?' })}
+        detail={meta(t, pd) && <p className="meta">{meta(t, pd)}</p>}
+        place={p.panels[pd.panelId]?.label ?? ''}
+        locked={pd.locked}
+        pending={pd.review === 'pending'}
+      />
       <button
         data-testid="pd-duplicate"
         onClick={() => {
