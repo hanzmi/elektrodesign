@@ -1,4 +1,10 @@
-import { DIN_PRODUCTS, PANEL_ACCESSORIES, extraProducts, type CatalogItem } from '@ed/catalog';
+import {
+  DIN_PRODUCTS,
+  PANEL_ACCESSORIES,
+  extraProducts,
+  textMatcher,
+  type CatalogItem,
+} from '@ed/catalog';
 import type { Project } from '@ed/core';
 import { unifiModels } from '@ed/lowvoltage';
 import { products } from './editor/masonryProducts';
@@ -26,9 +32,8 @@ export const builtins = [
   ...DIN_PRODUCTS,
   ...PANEL_ACCESSORIES,
 ];
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 export function productRows(p: Project, items: CatalogItem[], search = '', catalog?: string) {
-  const q = norm(search);
+  const match = textMatcher(search);
   const rows = [
     ...builtins,
     ...items.map((i) => ({ ...i, catalog: i.led ? 'led' : 'electrical' })),
@@ -55,7 +60,6 @@ export function productRows(p: Project, items: CatalogItem[], search = '', catal
     })
     .filter(
       (r) =>
-        (!catalog || r.catalog === catalog) &&
-        norm([r.name, r.code, r.manufacturer, r.orderCode].join(' ')).includes(q),
+        (!catalog || r.catalog === catalog) && match([r.name, r.code, r.manufacturer, r.orderCode]),
     );
 }

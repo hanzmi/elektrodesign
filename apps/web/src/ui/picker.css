@@ -1,0 +1,186 @@
+/* výběr výrobku: filtry a omezení stojí, posouvá se seznam a údaje */
+.product-picker.product-picker {
+  width: min(1080px, 96vw);
+  height: min(86dvh, 820px);
+}
+.product-picker .ui-window-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap);
+  overflow: hidden;
+  padding: 12px 20px;
+  font: var(--ui-text) / 1.4 var(--ui-font);
+  color: var(--ui-ink);
+}
+.picker-filters,
+.picker-limits {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-gap);
+}
+.picker-filters > input {
+  flex: 2 1 220px;
+}
+.picker-filters > select {
+  flex: 1 1 150px;
+  width: auto;
+}
+.picker-filters > :is(input, select) {
+  min-width: 0;
+  min-height: var(--ui-control);
+  padding: 4px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: inherit;
+}
+.picker-limits {
+  min-height: 32px;
+  color: var(--ui-muted);
+}
+.app .picker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-s);
+}
+.app .picker-chip.fixed {
+  background: var(--ui-surface-soft);
+}
+.picker-panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  min-height: 0;
+}
+.picker-panes > ul {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.picker-panes > ul:empty {
+  display: none;
+}
+.picker-panes li[role='option'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  padding: 8px 10px;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid var(--ui-line-soft);
+  cursor: pointer;
+}
+.picker-panes li[role='option']:hover {
+  background: var(--ui-surface-soft);
+}
+.picker-panes li[aria-selected='true'] {
+  border-left-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
+}
+.picker-panes li:focus-visible {
+  outline: 2px solid var(--ui-accent-strong);
+  outline-offset: -2px;
+}
+.picker-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.picker-price {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  white-space: nowrap;
+}
+.picker-meta,
+.picker-nature {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-s);
+  overflow-wrap: anywhere;
+}
+.picker-detail {
+  overflow: auto;
+  padding: 4px 4px 4px 16px;
+  border-left: 1px solid var(--ui-line-soft);
+}
+.product-picker .picker-detail .picker-back {
+  display: none;
+}
+.picker-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ui-gap);
+}
+.picker-heading h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.picker-detail dl {
+  margin: 0;
+}
+.picker-detail dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+.picker-detail dt {
+  color: var(--ui-muted);
+}
+.picker-detail dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.picker-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.picker-effect {
+  margin: 0 0 var(--ui-gap);
+  padding-left: 18px;
+}
+/* tlačítko zůstane vidět i u výrobku s mnoha údaji */
+.picker-use {
+  position: sticky;
+  bottom: -1px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ui-line-soft);
+  background: var(--ui-surface);
+}
+.picker-use > .hint {
+  margin: 0 0 var(--ui-gap);
+}
+.product-field > .product-label {
+  display: block;
+}
+@media (max-width: 760px) {
+  .picker-panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .picker-panes[data-detail='true'] > ul,
+  .picker-panes[data-detail='false'] > .picker-detail {
+    display: none;
+  }
+  .picker-detail {
+    padding: 0;
+    border: 0;
+  }
+  .product-picker .picker-detail .picker-back {
+    display: inline-flex;
+  }
+}

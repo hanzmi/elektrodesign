@@ -10,6 +10,7 @@ import './ui/bars.css';
 import './ui/home.css';
 import './ui/workspace.css';
 import './ui/selection.css';
+import './ui/picker.css';
 
 // uložené soubory pro práci bez signálu; při vývoji by držely starý kód
 if (import.meta.env.PROD && 'serviceWorker' in navigator)

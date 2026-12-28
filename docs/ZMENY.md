@@ -13,3 +13,5 @@
 Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](ux/UX-B4.md).
 
 **Kontroly vedou k nápravě a zpět.** Klik na nález otevře místo, kde se opraví, a lišta nahoře vede na další nález i zpět do seznamu. Horní lišta počítá zvlášť chyby a upozornění.
+
+**Jeden výběr výrobku.** Katalog prvků, rozvaděč i přístroj otevírají stejné okno s hledáním, filtry, údaji a cenou. U přístroje předem ukáže, které hodnoty výrobek změní.
