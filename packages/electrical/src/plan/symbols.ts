@@ -42,6 +42,7 @@ const TAGS = {
   ledController: { text: 'OVL', knx: false },
   boardSurface: { text: 'R', knx: false },
   boardMeter: { text: 'RE', knx: false },
+  meterPillar: { text: 'EP', knx: false },
   knxThermostat: { text: 'RT', knx: true },
   knxDisplay: { text: 'DP', knx: true },
   knxKeypad: { text: 'KL', knx: true },

@@ -113,6 +113,24 @@ describe('vložení prvku z katalogu (C3, C4, C6)', () => {
     ).toMatchObject({ ok: true, mounting: 'ceiling', placement: { kind: 'free', x: 2000 } });
   });
 
+  it('elektroměrový pilíř stojí volně i mimo stěny a u stěny se k ní nepřichytí', () => {
+    const s = setup();
+    for (const at of [
+      { x: -8000, y: 12000 },
+      { x: 1000, y: 250 },
+    ])
+      expect(proposeDevicePlacement(s.p, s.floorId, item('GEN-RE-PILIR'), at, 300)).toEqual({
+        ok: true,
+        placement: { kind: 'free', ...at, rotationDeg: 0 },
+        mounting: 'floor',
+        heightMm: null,
+      });
+    // nástěnný RE se chová jako dřív
+    expect(
+      proposeDevicePlacement(s.p, s.floorId, item('GEN-RE'), { x: -8000, y: 12000 }, 300),
+    ).toEqual({ ok: false, reason: 'noWall' });
+  });
+
   it('žaluzie a kontakt u okna se navážou na okno; motor nad oknem', () => {
     const s = setup();
     const blind = proposeDevicePlacement(
