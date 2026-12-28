@@ -397,6 +397,49 @@ describe('bilance příkonů a fází', () => {
   });
 });
 
+describe('konkrétní výrobek v rozvaděči', () => {
+  const breaker = () => Object.values(project().panelDevices).find((d) => d.kind === 'breaker')!;
+  const assign = (id: Id) => command('panelDevice.setModel', { id, modelCode: 'OEZ-41640' });
+
+  it('najde se v katalogu, přiřadí po schválení, je ve výkazu, přežije .edc a jde vrátit', async () => {
+    const found = await call('list_products', { search: 'OEZ:41640' });
+    expect(found).toMatchObject({
+      total: 1,
+      items: [{ code: 'OEZ-41640', manufacturer: 'OEZ', catalog: 'din', priceCzk: null }],
+    });
+    const { id } = breaker();
+    const { proposalId } = await edit([assign(id)]);
+    expect(project()).toBe(reference);
+    session.approve(pending!);
+    expect(project().panelDevices[id]).toMatchObject({
+      modelCode: 'OEZ-41640',
+      ratedCurrentA: 16,
+      breakingKa: 10,
+    });
+    const bom = await call('bill_of_materials', { group: 'panel', limit: 100 });
+    expect(JSON.stringify(bom)).toContain('LTN-16B-1');
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await call('undo_proposal', { proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(reference);
+  });
+
+  it('zámek a zastaralý návrh neprojdou', async () => {
+    const { id } = breaker();
+    await edit([assign(id)]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    const state = project();
+    session.approve(old);
+    expect(project()).toBe(state);
+    store().replace({
+      ...state,
+      panelDevices: { ...state.panelDevices, [id]: { ...state.panelDevices[id]!, locked: true } },
+    });
+    await expect(edit([assign(id)])).rejects.toThrow(/zamčený/);
+  });
+});
+
 describe('ochrany a podmínky odpojení', () => {
   type Row = {
     panelDeviceId: Id;

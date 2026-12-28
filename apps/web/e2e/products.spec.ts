@@ -36,5 +36,17 @@ test('Ceník a přidání katalogového jističe na DIN', async ({ page }) => {
     .filter({ hasText: /B16/ })
     .locator('.pd-head')
     .click({ timeout: 3000 });
-  await expect(page.getByTestId('panel-board')).toContainText('Model · DIN-TEST');
+  await expect(page.getByTestId('panel-board')).toContainText('Model · ORDER-123');
+
+  // osazený přístroj → konkrétní výrobek s technickým listem, zpět jedním krokem
+  await page.getByTestId('pd-product').selectOption('OEZ-41640');
+  await expect(page.getByTestId('pd-product-info')).toContainText('OEZ:41640 · ztráty 1,8 W');
+  await expect(page.getByRole('link', { name: 'Technický list' })).toHaveAttribute(
+    'href',
+    /oez\.cz/,
+  );
+  if (process.env['ZZ_SHOT'])
+    await page.getByTestId('panel-board').screenshot({ path: process.env['ZZ_SHOT'] });
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('pd-product-info')).toContainText('ORDER-123');
 });

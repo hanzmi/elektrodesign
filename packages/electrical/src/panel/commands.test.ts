@@ -14,6 +14,7 @@ import {
   addPanelDevice,
   createPanel,
   removePanelDevice,
+  setPanelDeviceModel,
   updatePanel,
   updatePanelDevice,
 } from '../connection-commands';
@@ -285,5 +286,44 @@ describe('přidání přístroje rovnou na lištu (place)', () => {
     const id = s.device(rg, 'breaker', 'FA01', { place: true });
     expect(s.p.panelDevices[id]!.slot).toEqual({ row: 0, index: 0, manual: false });
     expect(s.p.panels[rg]!.enclosure.rows).toBeNull();
+  });
+});
+
+describe('konkrétní výrobek přístroje', () => {
+  const placed = () => {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    const id = s.device(rp, 'breaker', 'FA1', { ratedCurrentA: 10, characteristic: 'B' });
+    return { ...s, id, pd: () => s.p.panelDevices[id]! };
+  };
+
+  it('převezme parametry a nechá označení, null zruší jen výrobek', () => {
+    const s = placed();
+    s.run(setPanelDeviceModel({ id: s.id, modelCode: 'OEZ-41640' }));
+    const expected = { label: 'FA1', ratedCurrentA: 16, characteristic: 'B', poles: 1, modules: 1 };
+    expect(s.pd()).toMatchObject({ ...expected, modelCode: 'OEZ-41640', breakingKa: 10 });
+    s.run(setPanelDeviceModel({ id: s.id, modelCode: null }));
+    expect(s.pd()).toMatchObject(expected);
+    expect(s.pd().modelCode).toBeUndefined();
+  });
+
+  it('změna parametru výrobek zruší, změna popisu ne', () => {
+    const s = placed();
+    s.run(setPanelDeviceModel({ id: s.id, modelCode: 'OEZ-41640' }));
+    s.run(updatePanelDevice({ id: s.id, description: 'Kuchyň', ratedCurrentA: 16 }));
+    expect(s.pd().modelCode).toBe('OEZ-41640');
+    s.run(updatePanelDevice({ id: s.id, ratedCurrentA: 20 }));
+    expect(s.pd()).toMatchObject({ ratedCurrentA: 20, characteristic: 'B' });
+    expect(s.pd().modelCode).toBeUndefined();
+  });
+
+  it('odmítne jiný druh, neznámý kód, zamčený přístroj a automatiku u ručního', () => {
+    const s = placed();
+    const set = (modelCode: string) => setPanelDeviceModel({ id: s.id, modelCode });
+    expect(() => s.run(set('MW-HDR-100-24'))).toThrow(/neodpovídající/);
+    expect(() => s.run(set('NENI'))).toThrow(/Neznámý/);
+    expect(() => s.run(set('OEZ-41640'), s.auto)).toThrow(AutomationGuardError);
+    s.run(updatePanelDevice({ id: s.id, locked: true } as never));
+    expect(() => s.run(set('OEZ-41640'))).toThrow(/zamčený/);
   });
 });

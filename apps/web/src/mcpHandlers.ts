@@ -14,7 +14,13 @@ import * as net from './mcpNetwork';
 import * as auto from './mcpAutomation';
 import { products } from './editor/masonryProducts';
 import { cableOptions } from './networkCables';
-import { CATALOG_CATEGORIES, DEFAULT_CATALOG_CZ, extraProducts } from '@ed/catalog';
+import {
+  CATALOG_CATEGORIES,
+  DEFAULT_CATALOG_CZ,
+  dinProduct,
+  dinProducts,
+  extraProducts,
+} from '@ed/catalog';
 import { rackModels } from '@ed/lowvoltage';
 import { type Proposal, proposal, wiringProposal } from './mcpData';
 import { comparator } from './mcpCompare';
@@ -255,8 +261,8 @@ const handlers: Handlers = {
     return { total: rows.length, offset, items: rows.slice(offset, offset + limit) };
   },
   preview_add_din(p, _item, { panelId, modelCode, label }) {
-    const model = extraProducts(p).find((v) => v.catalog === 'din' && v.code === modelCode);
-    if (!model || model.catalog !== 'din') throw Error('Neznámý model DIN ' + modelCode);
+    const model = dinProduct(p, modelCode);
+    if (!model) throw Error('Neznámý model DIN ' + modelCode);
     return {
       operations: [
         {
@@ -283,7 +289,7 @@ const handlers: Handlers = {
       series: [...DEFAULT_CATALOG_CZ.series, ...extras.filter((v) => v.catalog === 'series')],
       blocks: [...products, ...extras.filter((v) => v.catalog === 'block')],
       cables: { data: cableOptions(p, 'data'), coax: cableOptions(p, 'coax') },
-      din: extras.filter((v) => v.catalog === 'din'),
+      din: dinProducts(p),
       rack: rackModels(p).map((v) => ({ code: v.code, kind: v.kind })),
       custom: extras.map((v) => ({ code: v.code, catalog: v.catalog })),
     };

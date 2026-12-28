@@ -208,6 +208,20 @@ const common = {
   unit: z.literal('ks').optional(),
 };
 const positiveValue = z.number().positive().nullable().optional();
+/** Údaje z technického listu, které se do přístroje v projektu nekopírují. Chybí = list je neuvádí. */
+export const dinTechnical = z.strictObject({
+  widthMm: positiveValue,
+  heightMm: positiveValue,
+  depthMm: positiveValue,
+  /** Ztrátový výkon celého přístroje při jmenovitém proudu, W. */
+  powerLossW: z.number().nonnegative().nullable().optional(),
+  /** Zdroj: účinnost při plném zatížení, %. */
+  efficiencyPct: z.number().positive().max(100).nullable().optional(),
+  /** Svorka: jmenovitý průřez, mm². */
+  crossSectionMm2: positiveValue,
+  /** Svorka: počet pater. */
+  levels: z.int().positive().nullable().optional(),
+});
 export const extraProduct = z
   .discriminatedUnion('catalog', [
     seriesSchema.extend({ ...common, manufacturer: title, catalog: z.literal('series') }).strict(),
@@ -232,6 +246,7 @@ export const extraProduct = z
         channelMaxA: positiveValue,
         inputMaxA: positiveValue,
       }),
+      technical: dinTechnical.optional(),
     }),
     z.strictObject({
       ...common,

@@ -1912,6 +1912,16 @@
     "ib": "Ib (A)",
     "lengthM": "Délka (m)"
   },
+  "dinProduct": {
+    "label": "Výrobek",
+    "none": "— bez konkrétního výrobku —",
+    "match": "Odpovídá nastavení",
+    "other": "Změní nastavení přístroje",
+    "model": "Model · {{code}}",
+    "loss": "ztráty {{w}} W",
+    "lossUnknown": "ztráty list neuvádí",
+    "datasheet": "Technický list"
+  },
   "panelDevice": {
     "kind": {
       "rcd": "Chránič",
