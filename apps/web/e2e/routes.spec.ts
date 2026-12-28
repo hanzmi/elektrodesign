@@ -279,7 +279,7 @@ test('3D skladba stropu přijímá numerickou klávesnici a desetinnou čárku',
   await thickness.pressSequentially('310,5');
   await thickness.press('NumpadEnter');
   await summary.click();
-  await expect(thickness).toHaveValue('310.5');
+  await expect(thickness).toHaveValue('310,5');
   await expect(depth).toHaveValue('290');
 });
 

@@ -6,6 +6,7 @@ import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
 import { Action } from '../ui/controls';
+import { toNumber } from '../ui/number';
 
 const fmt = (n: number | null, digits = 0) =>
   n === null ? '—' : n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
@@ -416,8 +417,8 @@ function NewOutput(props: { onAdd: (row: { spacingMm: number; wPerM2: number }) 
   const [spacing, setSpacing] = useState('');
   const [watts, setWatts] = useState('');
   const row = {
-    spacingMm: Number(spacing.replace(',', '.')),
-    wPerM2: Number(watts.replace(',', '.')),
+    spacingMm: toNumber(spacing),
+    wPerM2: toNumber(watts),
   };
   return (
     <form

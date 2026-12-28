@@ -913,9 +913,9 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
         <NumberField
           label="Výška měření nad podlahou (mm)"
           value={plane}
-          onCommit={(n) => {
-            if (n >= 0 && n < room.clearHeightMm) setPlane(n);
-          }}
+          min={0}
+          below={room.clearHeightMm}
+          onCommit={setPlane}
         />
         {current && (
           <div key={current.d.id}>
@@ -1039,12 +1039,13 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                 <div className="lux-fields">
                   <NumberField
                     label={current.strip ? 'Příkon (W/m)' : 'Příkon (W)'}
-                    value={Number(current.light.watts.toFixed(3))}
+                    value={current.light.watts}
                     onCommit={power}
                   />
                   {current.strip && (
                     <NumberField
                       label="Celkem (W)"
+                      origin="derived"
                       value={Number((current.length * current.light.watts).toFixed(2))}
                       onCommit={(w) => power(w / current.length)}
                     />
@@ -1052,7 +1053,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   {current.strip && (
                     <NumberField
                       label="Délka (m)"
-                      value={Number(current.length.toFixed(3))}
+                      value={current.length}
                       onCommit={(n) => update({}, n)}
                     />
                   )}
@@ -1075,12 +1076,13 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   )}
                   <NumberField
                     label={current.strip ? 'Tok (lm/m)' : 'Tok (lm)'}
-                    value={Number(current.light.lumens.toFixed(3))}
+                    value={current.light.lumens}
                     onCommit={(lumens) => update({ lumens })}
                   />
                   {current.strip && (
                     <NumberField
                       label="Celkový tok (lm)"
+                      origin="derived"
                       value={Number((current.length * current.light.lumens).toFixed(2))}
                       onCommit={(n) => update({ lumens: n / current.length })}
                     />
@@ -1094,10 +1096,11 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                     <NumberField
                       label="Výška (mm)"
                       value={current.z}
-                      onCommit={(heightMm) => {
-                        if (heightMm > 0 && heightMm <= room.clearHeightMm)
-                          dispatch(updateDevice({ id: current.d.id, heightMm }));
-                      }}
+                      above={0}
+                      max={room.clearHeightMm}
+                      onCommit={(heightMm) =>
+                        dispatch(updateDevice({ id: current.d.id, heightMm }))
+                      }
                     />
                   )}
                   {current.d.placement.kind === 'free' && (
@@ -1207,15 +1210,13 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
         {quality && (
           <div data-testid="lux-quality">
             <div className="lux-fields">
-              <NumberField
-                label={t('lux.border')}
-                value={border}
-                onCommit={(v) => setBorder(Math.max(0, v))}
-              />
+              <NumberField label={t('lux.border')} value={border} min={0} onCommit={setBorder} />
               <NumberField
                 label={t('lux.eye')}
                 value={eye}
-                onCommit={(v) => v > 0 && v < room.clearHeightMm && setEye(v)}
+                above={0}
+                below={room.clearHeightMm}
+                onCommit={setEye}
               />
             </div>
             <p>

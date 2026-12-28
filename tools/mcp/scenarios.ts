@@ -712,6 +712,7 @@ export const support: Record<string, string> = {
   'editor/LazyPart.tsx': 'načítání dialogů až při otevření',
   'editor/Panel.tsx': 'rám postranního panelu',
   'editor/fields.tsx': 'vstupní pole',
+  'ui/number-field.tsx': 'číselná pole',
   'ui/controls.tsx': 'společná tlačítka, záložky a zprávy',
   'editor/symbols.tsx': 'značky prvků',
   'editor/planShapes.tsx': 'tvary půdorysu bez zbytečného překreslení',

@@ -34,8 +34,8 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   // pohled Rack: založit rack nad prvkem DR, zvolit typy kabelů
   await page.getByTestId('view-rack').click();
   await page.getByTestId('rack-new-height').fill('18');
-  await page.locator('.rack-new input[name=width]').fill('600');
-  await page.locator('.rack-new input[name=depth]').fill('800');
+  await page.locator('.rack-new').getByLabel('Šířka (mm)').fill('600');
+  await page.locator('.rack-new').getByLabel('Hloubka (mm)').fill('800');
   await page.getByTestId('rack-create').click();
   await expect(page.getByTestId('rack-depth')).toHaveValue('800');
   await expect(page.getByTestId('rack-width')).toHaveValue('600');
@@ -184,7 +184,7 @@ test('UniFi brána a záznamník s disky', async ({ page }) => {
     await page.locator(`[data-testid="rack-device"][data-kind="${kind}"]`).click();
   };
   await add('router', 'UDM-Pro');
-  await expect(page.getByTestId('rack-device-depth')).toHaveValue('285.6');
+  await expect(page.getByTestId('rack-device-depth')).toHaveValue('285,6');
   await add('nvr', 'UNVR');
   await page.getByTestId('rack-device-drives').fill('4');
   await page.getByTestId('rack-device-drives').press('Enter');

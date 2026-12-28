@@ -128,7 +128,7 @@ test('editace parametrů kliknutím, numerickou klávesnicí a čárkou', async 
   await length.click();
   await page.keyboard.type('2,5');
   await page.keyboard.press('Enter');
-  await expect(length).toHaveValue('2.5', { timeout: 1500 });
+  await expect(length).toHaveValue('2,5', { timeout: 1500 });
   await power.click();
   for (const k of ['Numpad1', 'Numpad4', 'NumpadDecimal', 'Numpad4', 'NumpadEnter'])
     await page.keyboard.press(k);
@@ -142,7 +142,7 @@ test('editace parametrů kliknutím, numerickou klávesnicí a čárkou', async 
   await page.keyboard.type('50');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toContainText('místnosti');
-  await expect(length).toHaveValue('2.5');
+  await expect(length).toHaveValue('2,5');
 });
 test('přichycení pásku, celkové lumeny a měřitelné kóty vývodu', async ({ page }) => {
   const { map } = await setup(page);
@@ -165,7 +165,7 @@ test('přichycení pásku, celkové lumeny a měřitelné kóty vývodu', async 
   await change('Od rohu (mm)', '1300');
   await expect(field('Y shora (mm)')).toHaveValue('500');
   await expect(field('Od rohu (mm)')).toHaveValue('1300');
-  await expect(field('Délka (m)')).toHaveValue('1.5');
+  await expect(field('Délka (m)')).toHaveValue('1,5');
   await page.getByText('Rovnoběžně', { exact: true }).click();
   await expect(field('Směr (°)')).toHaveValue(/^(0|180)$/);
   await page.getByText('Kolmo', { exact: true }).click();

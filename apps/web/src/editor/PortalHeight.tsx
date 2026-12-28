@@ -2,6 +2,7 @@ import type { Opening } from '@ed/core';
 import { updateOpening } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { FormNumber } from '../ui/number-field';
 export function PortalHeight({ opening: o }: { opening: Opening }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
@@ -19,17 +20,14 @@ export function PortalHeight({ opening: o }: { opening: Opening }) {
       }}
     >
       <span>{t('opening.raised', { code: o.code ?? '', width: o.widthMm, sill: o.sillMm })}</span>
-      <label>
-        {t('opening.portalHeight')}{' '}
-        <input
-          type="number"
-          name="height"
-          min="1"
-          max={wall.heightMm}
-          required
-          defaultValue={Math.min(wall.heightMm, o.heightMm + o.sillMm)}
-        />
-      </label>
+      <FormNumber
+        name="height"
+        label={t('opening.portalHeight')}
+        required
+        above={0}
+        max={wall.heightMm}
+        defaultValue={Math.min(wall.heightMm, o.heightMm + o.sillMm)}
+      />
       <button type="submit">{t('opening.lower')}</button>
     </form>
   );

@@ -25,6 +25,7 @@ import { useProjectStore } from '../store';
 import { useCableTable } from './routing';
 import './wall-elevation.css';
 import { Switcher } from '../ui/controls';
+import { NumberInput } from '../ui/number-field';
 
 const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
@@ -601,7 +602,6 @@ export function Budget({
                             code={r.key}
                             name={r.name}
                             value={r.price}
-                            own={r.own}
                             source={r.source}
                           />
                         </td>
@@ -625,48 +625,28 @@ function Price({
   code,
   name,
   value,
-  own,
   source,
 }: {
   code: string;
   name: string;
   value: number | null;
-  own: boolean;
   source: 'own' | 'offer' | 'catalog' | null;
 }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
-  const initial = value === null ? '' : String(value).replace('.', ',');
-  const [text, set] = useState(initial);
-  const valid = text === '' || /^\d{1,9}([,.]\d{1,2})?$/.test(text);
   return (
     <>
-      <input
-        aria-label={name}
-        inputMode="decimal"
+      <NumberInput
+        label=""
+        ariaLabel={name}
+        unit="Kč"
         placeholder="—"
-        value={text}
-        aria-invalid={!valid}
-        onChange={(e) => set(e.target.value.trim())}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-        }}
-        onBlur={() => {
-          if (!valid || text === initial) return;
-          dispatch(
-            setMaterialPrice({
-              key: code,
-              price: text === '' ? null : Number(text.replace(',', '.')),
-            }),
-          );
-          if (!own && text === '') set(initial);
-        }}
+        min={0}
+        max={999_999_999}
+        value={value}
+        onCommit={(price) => dispatch(setMaterialPrice({ key: code, price }))}
       />
-      {!valid ? (
-        <div role="alert">{t('budget.bad')}</div>
-      ) : (
-        source && <small>{t('budget.' + source)}</small>
-      )}
+      {source && <small>{t('budget.' + source)}</small>}
     </>
   );
 }

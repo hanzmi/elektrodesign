@@ -3,6 +3,7 @@ import { knxSchemeOf, setKnxScheme } from '@ed/electrical';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { NumberInput } from '../ui/number-field';
 
 /** Struktura skupinových adres projektu: hlavní skupiny oblastí, střední skupiny a typy rolí. */
 export function KnxSchemeEditor() {
@@ -18,13 +19,16 @@ export function KnxSchemeEditor() {
   };
   const issue = knxSchemeIssue(draft);
   const number = (label: string, value: number, max: number, set: (n: number) => void) => (
-    <input
-      type="number"
-      aria-label={label}
+    <NumberInput
+      live
+      required
+      integer
+      label=""
+      ariaLabel={label}
       min={0}
       max={max}
       value={value}
-      onChange={(e) => set(Math.trunc(Number(e.target.value)))}
+      onCommit={(v) => set(v ?? NaN)}
     />
   );
   const text = (label: string, value: string, set: (v: string) => void) => (

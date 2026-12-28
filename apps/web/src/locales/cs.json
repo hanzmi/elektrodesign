@@ -210,8 +210,7 @@
     "buyQty": "K nákupu",
     "salePrice": "Prodejní cena za jednotku",
     "ownSale": "Ruční cena",
-    "byMarkup": "Přirážka {{pct}} %",
-    "bad": "Zadejte nezáporné číslo do {{max}}, nejvýše tři desetinná místa."
+    "byMarkup": "Přirážka {{pct}} %"
   },
   "offer": {
     "note": "Nabídky se porovnávají nad stejným množstvím k nákupu. Vybraná nabídka určí nákupní cenu, ruční cena má vždy přednost. Přijatou nabídku zamkněte, další cenu uložte jako novou verzi.",
@@ -4644,5 +4643,17 @@
     },
     "source": "Podklad: ČÚZK – on-line. Prohlížený výřez a hledaná adresa se posílají ČÚZK.",
     "terms": "Podmínky služby"
+  },
+  "field": {
+    "bad": "Zadejte číslo, například 12,5.",
+    "required": "Vyplňte hodnotu.",
+    "min": "Nejméně {{limit}}.",
+    "max": "Nejvýše {{limit}}.",
+    "above": "Musí být větší než {{limit}}.",
+    "below": "Musí být menší než {{limit}}.",
+    "derived": "dopočítá se",
+    "estimate": "odhad",
+    "panelLocked": "Rozvaděč je zamčený. Odemkněte ho v jeho vlastnostech.",
+    "integer": "Zadejte celé číslo."
   }
 }

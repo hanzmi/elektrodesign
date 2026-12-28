@@ -11,6 +11,7 @@ import {
 import { ids, useProjectStore } from '../store';
 import { wiringProposal } from '../mcpData';
 import { useLiveCableTable, useRoutingOptions } from './routing';
+import { DraftNumber } from '../ui/number-field';
 
 export function QuickChecks() {
   const { project: p, batch, setProposalOpen, setProposal, setFindingsOpen } = useProjectStore();
@@ -140,10 +141,7 @@ export function QuickChecks() {
             {d.ratedCurrentA ?? '?'} A
           </label>
         ))}
-        <label>
-          Jmenovitý proud (A)
-          <input type="number" min="1" value={amp} onChange={(e) => setAmp(e.target.value)} />
-        </label>
+        <DraftNumber label="Jmenovitý proud (A)" above={0} value={amp} onChange={setAmp} />
         <label>
           Charakteristika
           <select value={curve} onChange={(e) => setCurve(e.target.value)}>
@@ -153,23 +151,19 @@ export function QuickChecks() {
             ))}
           </select>
         </label>
-        <label>
-          Reziduální proud (mA)
-          <input type="number" min="1" value={ma} onChange={(e) => setMa(e.target.value)} />
-        </label>
+        <DraftNumber label="Reziduální proud (mA)" above={0} value={ma} onChange={setMa} />
         <small>
           Prázdná pole zůstanou beze změny. Pro každý průřez zadejte nejnižší ověřený dovolený proud
           po zohlednění uložení a souběhů. Kontrola nenahrazuje dimenzování.
         </small>
         {[...sections].map((k) => (
-          <label key={k}>
-            {k} mm² · Iz (A)
-            <input
-              type="number"
-              value={limits[k] ?? ''}
-              onChange={(e) => setLimits({ ...limits, [k]: e.target.value })}
-            />
-          </label>
+          <DraftNumber
+            key={k}
+            label={`${k} mm² · Iz (A)`}
+            above={0}
+            value={limits[k] ?? ''}
+            onChange={(v) => setLimits({ ...limits, [k]: v })}
+          />
         ))}
         <button onClick={() => run('protect')}>Zkontrolovat jištění</button>
       </details>

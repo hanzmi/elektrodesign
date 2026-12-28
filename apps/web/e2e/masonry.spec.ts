@@ -71,7 +71,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await d.getByLabel('Název', { exact: true }).fill('Moje tvárnice');
   await d.getByLabel('Délka', { exact: true }).fill('625');
   await d.getByText('Poloviční vazba').click();
-  await expect(d.getByLabel('Zkrácení v sudé řadě')).toHaveValue('312.5');
+  await expect(d.getByLabel('Zkrácení v sudé řadě')).toHaveValue('312,5');
   await expect(d.locator('tbody tr').first()).toBeVisible();
   if (process.env['ED_SHOT']) await page.screenshot({ path: process.env['ED_SHOT'] });
   await d.getByLabel('Zakládací spára (mm)').fill('20');

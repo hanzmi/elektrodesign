@@ -27,6 +27,7 @@ import { FullScreenMaximizeRegular, FullScreenMinimizeRegular } from '@fluentui/
 import { useTranslation } from 'react-i18next';
 import { extraProducts } from '@ed/catalog';
 import { products as builtin } from './masonryProducts';
+import { NumberInput } from '../ui/number-field';
 const mm = (v: number) => v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 const size = (p: { w: number; h: number }) => mm(p.w) + ' × ' + mm(p.h);
 const fields = {
@@ -240,15 +241,15 @@ export function Layout({
   }
   function input(key: Field) {
     return (
-      <label key={key}>
-        {fields[key]}
-        <input
-          type="number"
-          step="any"
-          value={Number.isFinite(draft[key]) ? draft[key] : ''}
-          onChange={(e) => change({ [key]: e.target.valueAsNumber })}
-        />
-      </label>
+      <NumberInput
+        key={key}
+        live
+        required
+        label={fields[key]}
+        unit="mm"
+        value={draft[key] ?? null}
+        onCommit={(v) => change({ [key]: v ?? NaN })}
+      />
     );
   }
   const [beamIndex, setBeamIndex] = useState(-1);
@@ -555,18 +556,14 @@ export function Layout({
             {input('baseJoint')}
             {input('joint')}
             {auto ? (
-              <label>
-                Min. posun spár (mm)
-                <input
-                  type="number"
-                  min="0.01"
-                  step="any"
-                  value={Number.isFinite(draft.minBond) ? draft.minBond : ''}
-                  onChange={(e) =>
-                    change({ minBond: e.target.valueAsNumber > 0 ? e.target.valueAsNumber : NaN })
-                  }
-                />
-              </label>
+              <NumberInput
+                live
+                required
+                above={0}
+                label="Min. posun spár (mm)"
+                value={draft.minBond ?? null}
+                onCommit={(v) => change({ minBond: v ?? NaN })}
+              />
             ) : (
               input('shift')
             )}
@@ -703,17 +700,18 @@ export function Layout({
               </div>
               <div className="brick-inputs">
                 {(['length', 'height'] as const).map((key) => (
-                  <label key={key}>
-                    {key === 'length'
-                      ? 'Celková délka (mm)'
-                      : 'Výška P' + (beamIndex + 1) + ' (mm)'}
-                    <input
-                      type="number"
-                      step="any"
-                      value={Number.isFinite(dimensions[key]) ? dimensions[key] : ''}
-                      onChange={(e) => resizeBeam({ [key]: e.target.valueAsNumber })}
-                    />
-                  </label>
+                  <NumberInput
+                    key={key}
+                    live
+                    required
+                    label={
+                      key === 'length'
+                        ? 'Celková délka (mm)'
+                        : 'Výška P' + (beamIndex + 1) + ' (mm)'
+                    }
+                    value={dimensions[key]}
+                    onCommit={(v) => resizeBeam({ [key]: v ?? NaN })}
+                  />
                 ))}
               </div>
               {dimensions.length > clearWidth && (

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { planDeviceGroup, type GroupAction } from '@ed/electrical';
 import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
+import { DraftNumber } from '../ui/number-field';
 
 export function DeviceGroup() {
   const { t } = useTranslation();
@@ -52,21 +53,17 @@ export function DeviceGroup() {
       <small>{t('bulk.shortcuts')}</small>
       {devices.every((d) => d?.placement.kind === 'wall' && d.mounting === 'wall') && (
         <>
-          <label>
-            {t('bulk.heightLabel')}
-            <input
-              type="number"
-              min="1"
+          <div onKeyDown={(e) => e.key === 'Enter' && height && apply('height')}>
+            <DraftNumber
+              label={t('bulk.heightLabel')}
+              above={0}
               value={height}
-              onChange={(e) => {
-                setHeight(e.target.value);
+              onChange={(v) => {
+                setHeight(v);
                 setMessage('');
               }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') apply('height');
-              }}
             />
-          </label>
+          </div>
           <button disabled={!height} onClick={() => apply('height')}>
             {t('bulk.height')}
           </button>

@@ -105,7 +105,7 @@ export function DeviceProperties(props: { id: Id }) {
         <>
           <NumberField
             label={t('device.height')}
-            value={d.heightMm ?? 0}
+            value={d.heightMm}
             testId="device-height"
             onCommit={(v) => dispatch(updateDevice({ id: d.id, heightMm: v }))}
           />

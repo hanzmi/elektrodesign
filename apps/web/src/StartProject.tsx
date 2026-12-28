@@ -9,6 +9,7 @@ import {
 import type { Project } from '@ed/core';
 import { starterLayout } from '@ed/geometry';
 import { newProject, userCtx } from './store';
+import { DraftNumber } from './ui/number-field';
 
 const starts = {
   room: RectangleLandscapeRegular,
@@ -124,28 +125,22 @@ export function StartProject({
         </fieldset>
         {mode === 'room' && (
           <div className="setup-size">
-            <label>
-              {t('setup.width')}
-              <input
-                type="number"
-                min={500}
-                max={100000}
-                required
-                value={width}
-                onChange={(e) => setWidth(e.target.value)}
-              />
-            </label>
-            <label>
-              {t('setup.height')}
-              <input
-                type="number"
-                min={500}
-                max={100000}
-                required
-                value={height}
-                onChange={(e) => setHeight(e.target.value)}
-              />
-            </label>
+            <DraftNumber
+              label={t('setup.width')}
+              required
+              min={500}
+              max={100000}
+              value={width}
+              onChange={setWidth}
+            />
+            <DraftNumber
+              label={t('setup.height')}
+              required
+              min={500}
+              max={100000}
+              value={height}
+              onChange={setHeight}
+            />
             <strong>
               {((Number(width) * Number(height)) / 1e6).toLocaleString('cs-CZ', {
                 maximumFractionDigits: 2,

@@ -28,7 +28,6 @@ import { useRoutingOptions } from './routing';
 
 const num = (v: number | null, digits = 0) =>
   v === null ? '—' : v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
-const factorOk = (v: number | null) => v === null || (v >= 0 && v <= 1);
 
 /** Bilance příkonů celé stavby, hlavní jistič a návrh vyvážení fází. */
 export function LoadBalance(props: {
@@ -72,9 +71,10 @@ export function LoadBalance(props: {
             label={t('loads.factor')}
             value={n.demandFactor}
             testId={`load-panel-factor-${n.label}`}
+            min={0}
+            max={1}
             onCommit={(demandFactor) => {
-              if (factorOk(demandFactor))
-                dispatch(setPanelDemandFactor({ panelId: n.panelId!, demandFactor }));
+              dispatch(setPanelDemandFactor({ panelId: n.panelId!, demandFactor }));
             }}
           />
         )}
@@ -106,9 +106,9 @@ export function LoadBalance(props: {
             }
             value={own?.installedW ?? null}
             testId={`load-w-${c.circuit}`}
+            min={0}
             onCommit={(installedW) => {
-              if (installedW === null || installedW >= 0)
-                dispatch(setCircuitLoad({ panelDeviceId: c.panelDeviceId, installedW }));
+              dispatch(setCircuitLoad({ panelDeviceId: c.panelDeviceId, installedW }));
             }}
           />
         </td>
@@ -117,9 +117,10 @@ export function LoadBalance(props: {
             label={t('loads.factorUsed', { k: num(c.demandFactor, 2) })}
             value={own?.demandFactor ?? null}
             testId={`load-factor-${c.circuit}`}
+            min={0}
+            max={1}
             onCommit={(demandFactor) => {
-              if (factorOk(demandFactor))
-                dispatch(setCircuitLoad({ panelDeviceId: c.panelDeviceId, demandFactor }));
+              dispatch(setCircuitLoad({ panelDeviceId: c.panelDeviceId, demandFactor }));
             }}
           />
         </td>
@@ -158,27 +159,29 @@ export function LoadBalance(props: {
             label={t('loads.mainBreaker')}
             value={p.mainBreakerA}
             testId="load-main-breaker"
+            above={0}
             onCommit={(mainBreakerA) => {
-              if (mainBreakerA === null || mainBreakerA > 0)
-                dispatch(updateProjectSettings({ mainBreakerA }));
+              dispatch(updateProjectSettings({ mainBreakerA }));
             }}
           />
           <OptionalNumberField
             label={t('loads.powerFactor')}
             value={cos}
             testId="load-cos"
+            above={0}
+            max={1}
             onCommit={(powerFactor) => {
-              if (powerFactor === null || (powerFactor > 0 && powerFactor <= 1))
-                dispatch(setCableSizing({ powerFactor }));
+              dispatch(setCableSizing({ powerFactor }));
             }}
           />
           <OptionalNumberField
             label={t('loads.reserve')}
             value={settings.reservePct}
             testId="load-reserve"
+            min={0}
+            max={100}
             onCommit={(reservePct) => {
-              if (reservePct === null || (reservePct >= 0 && reservePct <= 100))
-                dispatch(setLoadSettings({ reservePct }));
+              dispatch(setLoadSettings({ reservePct }));
             }}
           />
         </fieldset>
@@ -190,8 +193,9 @@ export function LoadBalance(props: {
               label={t(`loads.group.${g}`)}
               value={settings.demand[g] ?? null}
               testId={`load-demand-${g}`}
+              min={0}
+              max={1}
               onCommit={(v) => {
-                if (!factorOk(v)) return;
                 const demand = { ...settings.demand };
                 if (v === null) delete demand[g];
                 else demand[g] = v;

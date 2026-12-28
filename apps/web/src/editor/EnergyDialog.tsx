@@ -6,10 +6,11 @@ import { ids, useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
 import { Action } from '../ui/controls';
+import { toNumber } from '../ui/number';
 
 const fmt = (n: number | null, digits = 1) =>
   n === null ? '—' : n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
-const num = (s: string) => Number(s.trim().replace(',', '.'));
+const num = toNumber;
 
 /** Fotovoltaika, baterie, řízená spotřeba a záloha v průběhu dne. */
 export function EnergyDialog({ onClose }: { onClose: () => void }) {

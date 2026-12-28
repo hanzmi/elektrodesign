@@ -322,7 +322,7 @@ test('kóta posune vybavení i propojenou zónu jako jeden krok', async ({ page 
   await edit.fill('125,5');
   await edit.press('Enter');
   const y = page.getByTestId('equipment-item').getByLabel('Y (mm)', { exact: true });
-  await expect(y).toHaveValue('225.5');
+  await expect(y).toHaveValue('225,5');
   await page.keyboard.press('Control+z');
   await expect(y).toHaveValue('500');
   const left = await screen(page, 650, 1500);
