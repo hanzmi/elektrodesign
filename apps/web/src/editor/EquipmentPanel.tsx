@@ -47,11 +47,7 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
       <Action kind="danger" onClick={() => dispatch(removeEquipment({ id: e.id }))}>
         {t('action.delete')}
       </Action>
-      <NumberField
-        label={t('equipment.gap')}
-        value={gap}
-        onCommit={(v) => setGap(Math.max(0, v))}
-      />
+      <NumberField label={t('equipment.gap')} value={gap} min={0} onCommit={setGap} />
       <label>
         <input type="checkbox" checked={linked} onChange={(ev) => setLinked(ev.target.checked)} />
         {t('equipment.link')}

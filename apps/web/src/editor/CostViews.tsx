@@ -15,6 +15,7 @@ import { bomRow, statusName } from '../bomView';
 import { useProjectStore } from '../store';
 import { money } from './InvoiceBudget';
 import { StatusEditor, StatusSelect } from './StatusViews';
+import { NumberInput } from '../ui/number-field';
 
 const text = (value: number | null | undefined) =>
   value == null ? '' : String(value).replace('.', ',');
@@ -41,37 +42,17 @@ export function Decimal({
   disabled?: boolean;
   commit: (value: number | null) => void;
 }) {
-  const { t } = useTranslation();
-  const initial = text(value);
-  const [draft, setDraft] = useState(initial);
-  const [shown, setShown] = useState(initial);
-  // hodnotu mohl změnit krok Zpět nebo MCP
-  if (shown !== initial) {
-    setShown(initial);
-    setDraft(initial);
-  }
-  const parsed = Number(draft.replace(',', '.'));
-  const valid = draft === '' || (/^\d+([,.]\d{1,3})?$/.test(draft) && parsed <= max);
   return (
-    <>
-      <input
-        aria-label={label}
-        aria-invalid={!valid}
-        inputMode="decimal"
-        placeholder={placeholder}
-        disabled={disabled}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value.trim())}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-        }}
-        onBlur={() => {
-          if (!valid || draft === initial) return;
-          commit(draft === '' ? (required ? 0 : null) : parsed);
-        }}
-      />
-      {!valid && <div role="alert">{t('cost.bad', { max: max.toLocaleString('cs-CZ') })}</div>}
-    </>
+    <NumberInput
+      label=""
+      ariaLabel={label}
+      min={0}
+      max={max}
+      placeholder={placeholder}
+      disabled={disabled}
+      value={value ?? null}
+      onCommit={(v) => commit(v ?? (required ? 0 : null))}
+    />
   );
 }
 

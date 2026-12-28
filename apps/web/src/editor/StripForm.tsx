@@ -3,6 +3,7 @@ import { readStrip, stripItem } from '../stripTypes';
 import { useTranslation } from 'react-i18next';
 import { ids } from '../store';
 import type { CatalogItem } from '@ed/catalog';
+import { toNumber } from '../ui/number';
 
 export function StripForm({
   save,
@@ -65,7 +66,7 @@ export function StripForm({
       </label>
     );
   }
-  const n = (key: string) => Number(data[key]?.trim().replace(',', '.'));
+  const n = (key: string) => toNumber(data[key]);
   return (
     <form
       className="strip-form"

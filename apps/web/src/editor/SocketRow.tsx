@@ -4,6 +4,7 @@ import { placeDevice } from '@ed/geometry';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { DraftNumber } from '../ui/number-field';
 
 export function SocketRow({ source }: { source: Device }) {
   const { t } = useTranslation();
@@ -82,35 +83,23 @@ export function SocketRow({ source }: { source: Device }) {
   return (
     <fieldset className="socket-row" onChange={() => setManual(undefined)}>
       <legend>{t('row.title')}</legend>
-      <label>
-        {t('row.count')}
-        <input
-          type="number"
-          min="1"
-          max="50"
-          value={count}
-          onChange={(ev) => setCount(ev.target.value)}
-        />
-      </label>
+      <DraftNumber
+        label={t('row.count')}
+        integer
+        required
+        min={1}
+        max={50}
+        value={count}
+        onChange={setCount}
+      />
       <label>
         <input type="checkbox" checked={even} onChange={(ev) => setEven(ev.target.checked)} />
         {t('row.even')}
       </label>
       {even ? (
         <>
-          <label>
-            {t('row.start')}
-            <input
-              type="number"
-              min="0"
-              value={start}
-              onChange={(ev) => setStart(ev.target.value)}
-            />
-          </label>
-          <label>
-            {t('row.end')}
-            <input type="number" min="0" value={end} onChange={(ev) => setEnd(ev.target.value)} />
-          </label>
+          <DraftNumber label={t('row.start')} required min={0} value={start} onChange={setStart} />
+          <DraftNumber label={t('row.end')} required min={0} value={end} onChange={setEnd} />
           <small>{t('row.axis')}</small>
           <label>
             <input type="checkbox" checked={avoid} onChange={(ev) => setAvoid(ev.target.checked)} />
@@ -118,20 +107,15 @@ export function SocketRow({ source }: { source: Device }) {
           </label>
         </>
       ) : (
-        <label>
-          {t('row.spacing')}
-          <input
-            type="number"
-            min="200"
-            value={spacing}
-            onChange={(ev) => setSpacing(ev.target.value)}
-          />
-        </label>
+        <DraftNumber
+          label={t('row.spacing')}
+          required
+          min={200}
+          value={spacing}
+          onChange={setSpacing}
+        />
       )}{' '}
-      <label>
-        {t('row.height')}
-        <input type="number" min="1" value={height} onChange={(ev) => setHeight(ev.target.value)} />
-      </label>
+      <DraftNumber label={t('row.height')} required above={0} value={height} onChange={setHeight} />
       {!even && (
         <label>
           <input

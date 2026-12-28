@@ -40,6 +40,7 @@ import { cableKey, metres, useCables } from './routing';
 /** Nabídka typů kabelů (obecné názvy, ne normové hodnoty; Q69 – vybírá uživatel, lze psát vlastní). */
 import { cableOptions } from '../networkCables';
 import { Action } from '../ui/controls';
+import { FormNumber } from '../ui/number-field';
 /** Výchozí výška nového racku, U (běžná nástěnná skříň; upraví uživatel). */
 const NEW_RACK_U = 12;
 /** Výška 1 U v čelním pohledu, px. */
@@ -238,26 +239,18 @@ function NewRack({ deviceId, name, label }: { deviceId: Id; name: string; label:
       }}
     >
       <strong>{name}</strong>
-      <label>
-        Výška (U)
-        <input
-          required
-          type="number"
-          min="1"
-          name="height"
-          data-testid="rack-new-height"
-          defaultValue={NEW_RACK_U}
-          list="rack-sizes"
-        />
-      </label>
-      <label>
-        Šířka (mm)
-        <input type="number" min="1" name="width" placeholder="např. 600" />
-      </label>
-      <label>
-        Hloubka (mm)
-        <input type="number" min="1" name="depth" placeholder="např. 800" />
-      </label>
+      <FormNumber
+        name="height"
+        label="Výška (U)"
+        required
+        integer
+        min={1}
+        testId="rack-new-height"
+        defaultValue={NEW_RACK_U}
+        list="rack-sizes"
+      />
+      <FormNumber name="width" label="Šířka (mm)" above={0} placeholder="např. 600" />
+      <FormNumber name="depth" label="Hloubka (mm)" above={0} placeholder="např. 800" />
       <button data-testid="rack-create">{t('rack.create')}</button>
     </form>
   );

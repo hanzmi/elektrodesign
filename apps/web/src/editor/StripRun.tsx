@@ -10,6 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { OptionalNumberField, TextField } from './fields';
+import { toNumber } from '../ui/number';
 
 const num = (v: number, digits = 1) => v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 const NUMBERS = [
@@ -118,7 +119,7 @@ export function StripRun(props: {
           onCommit={(text) => {
             const values = text
               .split(';')
-              .map((x) => Math.round(Number(x.trim().replace(',', '.')) * 1000))
+              .map((x) => Math.round(toNumber(x) * 1000))
               .filter((x) => x > 0);
             setSpec('offcutsMm', values.length ? values : null);
           }}

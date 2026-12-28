@@ -46,6 +46,7 @@ import { useProjectStore, userCtx } from '../store';
 import { type RenderedPage, openPdfRegionRenderer, renderPdfPage } from './pdf';
 import { isPdf } from './pdf-lazy';
 import { type RasterInfo, analyzeRaster, isLatestRaster } from './raster';
+import { NumberInput } from '../ui/number-field';
 
 /** Šířka náhledu listu v px (výška podle poměru stran; na obrazovce se přizpůsobí sloupci). */
 const PREVIEW_W = 900;
@@ -712,16 +713,14 @@ export function ImportDialog(props: { onClose: () => void }) {
                     {t('import.scale')}{' '}
                     <span className="scale-input">
                       1 :{' '}
-                      <input
-                        type="number"
-                        min={1}
-                        step="any"
-                        data-testid="import-scale"
-                        value={mmPerPt ? scaleDenominator(mmPerPt) : ''}
-                        onChange={(e) => {
-                          const n = Number(e.target.value);
-                          applyScale(n > 0 ? mmPerPtForScale(n) : null);
-                        }}
+                      <NumberInput
+                        live
+                        label=""
+                        ariaLabel={t('import.scale')}
+                        above={0}
+                        testId="import-scale"
+                        value={mmPerPt ? scaleDenominator(mmPerPt) : null}
+                        onCommit={(n) => applyScale(n ? mmPerPtForScale(n) : null)}
                       />
                     </span>
                   </label>
@@ -744,12 +743,15 @@ export function ImportDialog(props: { onClose: () => void }) {
                   <div className="row">
                     <label>
                       {t('import.measure.real')}{' '}
-                      <input
-                        type="number"
-                        min={1}
-                        data-testid="import-measure-mm"
+                      <NumberInput
+                        live
+                        required
+                        label=""
+                        ariaLabel={t('import.measure.real')}
+                        above={0}
+                        testId="import-measure-mm"
                         value={realMm}
-                        onChange={(e) => setRealMm(Number(e.target.value))}
+                        onCommit={(v) => setRealMm(v ?? NaN)}
                       />
                     </label>
                     <button
@@ -787,16 +789,15 @@ export function ImportDialog(props: { onClose: () => void }) {
                   <div className="row">
                     <label title={t('import.raster.kernelHint')}>
                       {t('import.raster.kernel')}{' '}
-                      <input
-                        type="number"
+                      <NumberInput
+                        label=""
+                        ariaLabel={t('import.raster.kernel')}
+                        integer
                         min={3}
                         max={60}
-                        data-testid="import-raster-kernel"
-                        value={kernelPx ?? raster?.info.kernelPx ?? ''}
-                        onChange={(e) => {
-                          const n = Math.round(Number(e.target.value));
-                          setKernelPx(n >= 3 ? n : null);
-                        }}
+                        testId="import-raster-kernel"
+                        value={kernelPx ?? raster?.info.kernelPx ?? null}
+                        onCommit={setKernelPx}
                       />
                     </label>
                     <button

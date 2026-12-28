@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { QuickChecks } from './QuickChecks';
 import { useFindingsState, useRoutingOptions } from './routing';
+import { NumberInput } from '../ui/number-field';
 
 /** Tlačítko „Kontroly (n)“ v hlavičce ribbonu. */
 export function FindingsToggle() {
@@ -124,33 +125,23 @@ export function FindingsPanel() {
       </header>
       <details style={{ padding: 8 }}>
         <summary>Meze kontrol pro tuto relaci</summary>
-        <label>
-          Rezerva LED (%){' '}
-          <input
-            type="number"
-            min={0}
-            max={99}
-            value={store.settings.ledReservePct ?? 10}
-            onChange={(e) =>
-              e.target.validity.valid &&
-              store.updateSettings({ ledReservePct: Number(e.target.value) })
-            }
-          />
-        </label>
-        <label>
-          Obvodů na chránič{' '}
-          <input
-            type="number"
-            min={1}
-            max={100}
-            value={store.settings.maxRcdCircuits ?? 6}
-            onChange={(e) =>
-              e.target.validity.valid &&
-              e.target.value &&
-              store.updateSettings({ maxRcdCircuits: Number(e.target.value) })
-            }
-          />
-        </label>
+        <NumberInput
+          label="Rezerva LED (%)"
+          required
+          min={0}
+          max={99}
+          value={store.settings.ledReservePct ?? 10}
+          onCommit={(v) => v !== null && store.updateSettings({ ledReservePct: v })}
+        />
+        <NumberInput
+          label="Obvodů na chránič"
+          required
+          integer
+          min={1}
+          max={100}
+          value={store.settings.maxRcdCircuits ?? 6}
+          onCommit={(v) => v !== null && store.updateSettings({ maxRcdCircuits: v })}
+        />
         <small>Orientační upozornění. Nejde o normové limity.</small>
       </details>
       <QuickChecks />

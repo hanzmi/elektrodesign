@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { useProjectStore } from '../store';
+import { formatNumber, toNumber } from '../ui/number';
 
 export function SocketDimensions({
   source,
@@ -256,7 +257,7 @@ export function SocketDimensions({
                     }
                     if (e.key === 'Escape') setEdit(null);
                     if (e.key !== 'Enter') return;
-                    const mm = Number(edit.value.replace(',', '.'));
+                    const mm = toNumber(edit.value);
                     const offset = anchor.x + direction * mm;
                     if (
                       !edit.value.trim() ||
@@ -279,7 +280,7 @@ export function SocketDimensions({
                 title={label}
                 style={style}
                 onClick={() =>
-                  setEdit({ key, moving: target.i, value: String(value), invalid: false })
+                  setEdit({ key, moving: target.i, value: formatNumber(value), invalid: false })
                 }
               >
                 {value} mm

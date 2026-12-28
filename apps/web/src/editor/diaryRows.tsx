@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ids } from '../store';
 import { Action } from '../ui/controls';
+import { NumberInput } from '../ui/number-field';
 
 /** Seznam řádků s přidáním a odebráním; v deníku a na kartě stavby. */
 export function Rows<T extends { id: string }>({
@@ -84,22 +85,7 @@ export function Num({
   onChange: (v: number | null) => void;
   max?: number;
 }) {
-  return (
-    <label>
-      {label}
-      <input
-        key={value ?? ''}
-        inputMode="decimal"
-        defaultValue={value === null ? '' : String(value).replace('.', ',')}
-        onBlur={(e) => {
-          const raw = e.target.value.replace(/\s/g, '').replace(',', '.');
-          const n = raw === '' ? null : Number(raw);
-          if (n === null || (Number.isFinite(n) && n >= 0 && n <= max)) onChange(n);
-          else e.target.value = value === null ? '' : String(value).replace('.', ',');
-        }}
-      />
-    </label>
-  );
+  return <NumberInput label={label} value={value} min={0} max={max} onCommit={onChange} />;
 }
 
 export function Choice<T extends string>({

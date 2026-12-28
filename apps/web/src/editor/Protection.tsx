@@ -173,6 +173,7 @@ export function Protection(props: {
         <OptionalNumberField
           label={t(`protection.${key}Value`)}
           value={v?.value ?? null}
+          origin={v?.basis === 'estimate' ? 'estimate' : undefined}
           testId={`protection-${key}`}
           onCommit={(value) =>
             save(value === null ? null : { basis: 'estimate', source: null, ...v, value })

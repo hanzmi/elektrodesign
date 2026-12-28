@@ -191,3 +191,57 @@
 .ui-table.ui-table tbody tr:hover {
   background: var(--ui-surface-soft);
 }
+
+/* číselná pole: jednotka vždy vpravo uvnitř pole */
+.ui-origin {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-s);
+  font-weight: 400;
+}
+.ui-field .fui-Input__contentAfter,
+.ui-number-box > span {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-s);
+  white-space: nowrap;
+}
+/* dialogy v portálu nemají proměnné Fluent, barva chyby proto jde odsud */
+.ui-field .fui-Field__validationMessage {
+  color: var(--ui-muted);
+}
+.ui-field:has([aria-invalid='true']) .fui-Field__validationMessage {
+  color: var(--ui-danger);
+}
+/* okna mají vlastní vnitřní okraj textu, jednotka ho potřebuje také */
+dialog .ui-field .fui-Input__contentAfter {
+  padding-right: 9px;
+}
+.ui-number {
+  align-content: start;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ui-number-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.ui-number-box input {
+  flex: 1;
+  min-width: 0;
+}
+.ui-number-box > span {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+}
+.ui-number-box:has(> span) input.ui-number-unit {
+  padding-right: 34px;
+}
+.ui-number input[aria-invalid='true'] {
+  border-color: var(--ui-danger);
+}
+.ui-number [role='alert'] {
+  color: var(--ui-danger);
+  font-size: var(--ui-text-s);
+}

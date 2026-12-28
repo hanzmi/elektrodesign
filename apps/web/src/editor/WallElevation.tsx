@@ -20,6 +20,8 @@ import {
 import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
 import './wall-elevation.css';
+import { NumberInput } from '../ui/number-field';
+import { formatNumber } from '../ui/number';
 
 export function WallElevation({ wall }: { wall: Wall }) {
   const { t } = useTranslation();
@@ -91,6 +93,7 @@ export function WallElevation({ wall }: { wall: Wall }) {
   const [dimensions, setDimensions] = useState(true);
   type Axis = 'x' | 'heightMm';
   const [edit, setEdit] = useState<{ axis: Axis; mm: number; id: string } | null>(null);
+  const [mm, setMm] = useState<number | null>(null);
   const [invalid, setInvalid] = useState(false);
   const candidates = (axis: Axis, mm: number) =>
     devices
@@ -105,6 +108,7 @@ export function WallElevation({ wall }: { wall: Wall }) {
     if (!choices.length) return {};
     const open = () => {
       setInvalid(false);
+      setMm(mm);
       setEdit({ axis, mm, id: choices.length === 1 ? choices[0]!.id : '' });
       editor.current?.showModal();
       requestAnimationFrame(() => field.current?.select());
@@ -179,8 +183,8 @@ export function WallElevation({ wall }: { wall: Wall }) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!selected) return;
-              const value = field.current!.valueAsNumber;
+              if (!selected || mm === null) return;
+              const value = mm;
               const cmd = elevationMove(project, wall, side, selected.id, edit.axis, value);
               if (!cmd) {
                 setInvalid(true);
@@ -223,19 +227,19 @@ export function WallElevation({ wall }: { wall: Wall }) {
             {selected && project.devices[selected.id]?.placement.kind === 'assembly' && (
               <small>{t('wallDims.frame')}</small>
             )}
-            <label>
-              {t(`wallDims.${edit.axis}`)}
-              <input
-                type="number"
-                ref={field}
-                min={0}
-                max={edit.axis === 'x' ? length : h}
-                step="any"
-                required
-                defaultValue={edit.mm}
-                onChange={() => setInvalid(false)}
-              />
-            </label>
+            <NumberInput
+              live
+              required
+              label={t(`wallDims.${edit.axis}`)}
+              inputRef={field}
+              min={0}
+              max={edit.axis === 'x' ? length : h}
+              value={mm}
+              onCommit={(v) => {
+                setMm(v);
+                setInvalid(false);
+              }}
+            />
             {invalid && <div role="alert">{t('wallDims.error')}</div>}
             <div>
               <button type="submit" disabled={!selected}>
@@ -623,33 +627,17 @@ export function WallElevation({ wall }: { wall: Wall }) {
         />
       </label>
       <div className="horizontal-depth">
-        <label>
-          {t('horizontal.depth')}{' '}
-          <input
-            type="number"
-            step="any"
-            min="0.1"
-            max={d}
-            className="recess"
-            key={side + horizontal}
-            defaultValue={horizontal ?? ''}
-            placeholder={String(schematicWireDepth(d))}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur();
-            }}
-            onBlur={(e) => {
-              const el = e.currentTarget;
-              if (!el.validity.valid) {
-                el.reportValidity();
-                el.value = String(horizontal ?? '');
-                return;
-              }
-              const depth = el.value === '' ? null : el.valueAsNumber;
-              if (depth !== (horizontal ?? null))
-                dispatch(setHorizontalDepth({ id: wall.id, side, depth }));
-            }}
-          />
-        </label>
+        <NumberInput
+          key={side + horizontal}
+          className="recess"
+          label={t('horizontal.depth')}
+          above={0}
+          max={d}
+          placeholder={formatNumber(schematicWireDepth(d))}
+          value={horizontal ?? null}
+          onCommit={(depth) => dispatch(setHorizontalDepth({ id: wall.id, side, depth }))}
+        />
+
         {horizontal == null && <small>{t('recess.estimate')}</small>}
         {horizontal != null && horizontal > d && (
           <strong>{t('horizontal.invalid', { max: d })}</strong>
@@ -737,31 +725,18 @@ export function WallElevation({ wall }: { wall: Wall }) {
                       const fallback = wire ? schematicWireDepth(d) : 45;
                       return (
                         <td key={field}>
-                          <input
+                          <NumberInput
                             className="recess"
-                            type="number"
-                            min="0.1"
+                            label=""
+                            ariaLabel={t(wire ? 'recess.wire' : 'recess.title')}
+                            above={0}
                             max={wire ? d : undefined}
-                            step="any"
-                            aria-label={t(wire ? 'recess.wire' : 'recess.title')}
-                            key={value ?? 'default'}
-                            defaultValue={value ?? ''}
-                            placeholder={String(fallback)}
+                            placeholder={formatNumber(fallback)}
+                            value={value ?? null}
                             onFocus={() => focus(row.id, row.x)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') e.currentTarget.blur();
-                            }}
-                            onBlur={(e) => {
-                              const el = e.currentTarget;
-                              if (!el.validity.valid) {
-                                el.reportValidity();
-                                el.value = value == null ? '' : String(value);
-                                return;
-                              }
-                              const next = el.value === '' ? null : el.valueAsNumber;
-                              if (next !== (value ?? null))
-                                dispatch(updateDevice({ id: row.id, [field]: next }));
-                            }}
+                            onCommit={(next) =>
+                              dispatch(updateDevice({ id: row.id, [field]: next }))
+                            }
                           />
                           {value == null && <small>{t('recess.estimate')}</small>}
                           {(value ?? fallback) > d ? (

@@ -143,6 +143,7 @@ import { usePdfPage } from '../import/pdf-lazy';
 import { useImageFromBytes } from './useImage';
 import { WallDimensions } from './WallDimensions';
 import { type View, mmPerPx, fitView, localToWorld, toWorld, worldToLocal, zoomAt } from './view';
+import { formatNumber, parseNumber } from '../ui/number';
 
 const SNAP_PX = 10;
 const NO_OCCUPANCY: Map<Id, number> = new Map();
@@ -329,6 +330,7 @@ export function Editor(props: {
   } | null>(null);
   /** Rozpracovaný zápis do kóty: pole nad plátnem a co se s hodnotou stane. */
   const [editDim, setEditDim] = useState<{
+    invalid?: boolean;
     screen: Point;
     value: string;
     /** U kót stěn: kterou stranu posunout a jak se strany jmenují na obrazovce. */
@@ -1038,10 +1040,12 @@ export function Editor(props: {
   /** Zapíše hodnotu kóty: posune otvor tak, aby měl zadaný odstup od líce stěny. */
   const commitDimension = (side?: SpanSide) => {
     if (!editDim) return;
+    const r = parseNumber(editDim.value, 'mm');
+    // nečitelný zápis zůstane v poli k opravě, zavře ho Escape
+    if (!r.ok) return setEditDim({ ...editDim, invalid: true });
     setEditDim(null);
-    if (!editDim.value.trim()) return;
-    const value = Number(editDim.value.replace(',', '.'));
-    if (Number.isFinite(value)) editDim.apply(value, side ?? editDim.sides?.value ?? 'end');
+    const value = r.value;
+    if (value !== null) editDim.apply(value, side ?? editDim.sides?.value ?? 'end');
   };
 
   /** Otevře pole pro zápis kóty na místě `at` (souřadnice podlaží). */
@@ -1055,7 +1059,7 @@ export function Editor(props: {
     const w = localToWorld(at, placement);
     setEditDim({
       screen: { x: view.x + w.x * view.scale, y: view.y + w.y * view.scale },
-      value: String(precise ? valueMm : Math.round(valueMm)),
+      value: formatNumber(precise ? valueMm : Math.round(valueMm)),
       apply,
       ...(sides && { sides }),
     });
@@ -3393,7 +3397,9 @@ export function Editor(props: {
           inputMode="decimal"
           style={{ left: editDim.screen.x, top: editDim.screen.y }}
           value={editDim.value}
-          onChange={(e) => setEditDim({ ...editDim, value: e.target.value })}
+          aria-invalid={!!editDim.invalid}
+          title={editDim.invalid ? t('field.bad') : undefined}
+          onChange={(e) => setEditDim({ ...editDim, value: e.target.value, invalid: false })}
           onFocus={(e) => e.target.select()}
           onKeyDown={(e) => {
             if (e.key === 'Enter') commitDimension();

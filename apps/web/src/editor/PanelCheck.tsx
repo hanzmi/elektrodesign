@@ -50,16 +50,20 @@ export function PanelCheck({ panelId, wiring }: { panelId: Id; wiring: PanelWiri
           label={t('panelCheck.maxLoss')}
           value={e.maxLossW ?? null}
           testId="check-max-loss"
+          above={0}
+          locked={p.panels[panelId]!.locked ? t('field.panelLocked') : undefined}
           onCommit={(v) => {
-            if (v === null || v > 0) dispatch(updateEnclosure({ panelId, maxLossW: v }));
+            dispatch(updateEnclosure({ panelId, maxLossW: v }));
           }}
         />
         <OptionalNumberField
           label={t('panelCheck.maxRise')}
           value={e.maxRiseK ?? null}
           testId="check-max-rise"
+          above={0}
+          locked={p.panels[panelId]!.locked ? t('field.panelLocked') : undefined}
           onCommit={(v) => {
-            if (v === null || v > 0) dispatch(updateEnclosure({ panelId, maxRiseK: v }));
+            dispatch(updateEnclosure({ panelId, maxRiseK: v }));
           }}
         />
       </fieldset>

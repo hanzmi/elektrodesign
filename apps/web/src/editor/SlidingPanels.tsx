@@ -57,6 +57,7 @@ export function SlidingPanelsEditor(props: {
               const mm = parsePanelWidth(text, widthMm);
               const next = mm === null ? null : setPanelWidth(panels, i, mm, widthMm);
               if (next) onChange(next);
+              return !!next;
             }}
           />
           {panels.length > 1 && (
@@ -104,15 +105,22 @@ function PanelWidthInput(props: {
   label: string;
   valueMm: number;
   disabled: boolean;
-  onCommit: (text: string) => void;
+  /** false = hodnota neprošla a zůstane v poli k opravě. */
+  onCommit: (text: string) => boolean;
 }) {
   const shown = String(Math.round(props.valueMm));
   const [v, setV] = useState(shown);
-  useEffect(() => setV(shown), [shown]);
-  const commit = () => {
-    if (v !== shown) props.onCommit(v);
-    // odmítnutou hodnotu vrátíme; přijatou přepíše efekt podle nového dělení
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
     setV(shown);
+    setBad(false);
+  }, [shown]);
+  const commit = () => {
+    if (v === shown) return setBad(false);
+    const ok = props.onCommit(v);
+    setBad(!ok);
+    // přijatou hodnotu přepíše efekt podle nového dělení
+    if (ok) setV(shown);
   };
   return (
     <input
@@ -122,7 +130,16 @@ function PanelWidthInput(props: {
       disabled={props.disabled}
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && commit()}
+      aria-invalid={bad}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape' && v !== shown) {
+          e.preventDefault();
+          e.stopPropagation();
+          setV(shown);
+          setBad(false);
+        }
+      }}
     />
   );
 }

@@ -35,9 +35,10 @@ export function AlarmCheck() {
       label={t(`alarmCheck.${key}`)}
       value={param(key)}
       testId={`alarm-${key}`}
+      above={0}
+      max={key === 'backup_h' ? undefined : 100}
       onCommit={(value) => {
-        if (value === null || (value > 0 && (key === 'backup_h' || value <= 100)))
-          dispatch(setRuleOverride({ ruleId: 'EZS.BACKUP', key, value }));
+        dispatch(setRuleOverride({ ruleId: 'EZS.BACKUP', key, value }));
       }}
     />
   );
@@ -46,8 +47,9 @@ export function AlarmCheck() {
       label={t(`alarmCheck.${key}`)}
       value={p.alarmUnits[id]![key]}
       testId={`alarm-${key}`}
+      min={0}
       onCommit={(value) => {
-        if (value === null || value >= 0) dispatch(setAlarmUnit({ id, [key]: value }));
+        dispatch(setAlarmUnit({ id, [key]: value }));
       }}
     />
   );

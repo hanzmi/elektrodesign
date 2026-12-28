@@ -23,12 +23,13 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { useCableTable, useRoutingOptions } from './routing';
+import { toNumber } from '../ui/number';
 
 const num = (v: number | null, digits = 1) =>
   v === null
     ? '—'
     : v.toLocaleString('cs-CZ', { minimumFractionDigits: 0, maximumFractionDigits: digits });
-const parse = (v: string | undefined) => Number((v ?? '').trim().replace(',', '.') || NaN);
+const parse = toNumber;
 
 /** Řádky tabulky jako text: jde vložit celý sloupec z tabulkového procesoru. */
 function TableText(props: {
@@ -250,9 +251,10 @@ export function CableSizing() {
                 label={t(label)}
                 value={limit(key)}
                 testId={testId}
+                above={0}
+                below={100}
                 onCommit={(value) => {
-                  if (value === null || (value > 0 && value < 100))
-                    dispatch(setRuleOverride({ ruleId: 'CABLE.VOLTAGE_DROP', key, value }));
+                  dispatch(setRuleOverride({ ruleId: 'CABLE.VOLTAGE_DROP', key, value }));
                 }}
               />
             ))}

@@ -384,6 +384,9 @@ test.describe('editor půdorysu', () => {
     await width.fill('2000');
     await width.press('Enter');
     await expect(page.getByRole('alert')).toContainText('překrývá');
+    // odmítnutá hodnota zůstane k opravě, Escape vrátí původní
+    await expect(width).toHaveValue('2000');
+    await width.press('Escape');
     await expect(width).toHaveValue('900');
   });
 
@@ -412,6 +415,9 @@ test.describe('editor půdorysu', () => {
     await offset.fill('3500');
     await offset.press('Enter');
     await expect(page.getByRole('alert')).toContainText('pouzdrem přesahuje');
+    // odmítnutá hodnota zůstane k opravě, Escape vrátí původní
+    await expect(offset).toHaveValue('3500');
+    await offset.press('Escape');
     await expect(offset).toHaveValue('1200');
   });
 
@@ -668,11 +674,13 @@ test.describe('editor půdorysu', () => {
     await page.getByRole('button', { name: 'Posuvné dílce na druhou stranu stěny' }).click();
     await expect(page.getByRole('alert')).toHaveCount(0);
 
-    // směr posunu otočit; nesmyslná šířka se vrátí
+    // směr posunu otočit; nesmyslná šířka se neuloží
     await page.getByRole('button', { name: 'Otočit směr posunu' }).click();
     await expect(page.getByLabel('Typ dílce 1')).toHaveValue('start');
     await first.fill('5000');
     await first.press('Enter');
+    await expect(first).toHaveAttribute('aria-invalid', 'true');
+    await first.press('Escape');
     await expect(first).toHaveValue('1467');
 
     // tři dílce: prostřední posuvný, krajní fix

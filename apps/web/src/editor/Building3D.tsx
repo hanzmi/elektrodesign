@@ -28,6 +28,7 @@ import { type SpaceItem, type SpaceReport, isCollision } from '@ed/electrical';
 import { BuildingSection, SOLID_COLORS, SpaceIssues } from './BuildingSection';
 import { SpaceCheck, useSpaceCheck } from './SpaceCheck';
 import './building3d.css';
+import { FormNumber } from '../ui/number-field';
 
 type XYZ = [number, number, number];
 const xyz = (p: PathPoint): XYZ => [p.x, p.zMm, p.y];
@@ -660,10 +661,7 @@ function PanelHeight({ id, value }: { id: Id; value: number | null }) {
         if (Number.isFinite(n) && n >= 0) dispatch(updateDevice({ id, heightMm: n }));
       }}
     >
-      <label>
-        {t('model3.center')}{' '}
-        <input type="number" defaultValue={value ?? ''} min={0} required name="height" />
-      </label>
+      <FormNumber name="height" label={t('model3.center')} required min={0} defaultValue={value} />
       <button type="submit">{t('model3.apply')}</button>
     </form>
   );

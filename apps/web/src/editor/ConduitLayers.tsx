@@ -3,6 +3,7 @@ import { keyPadInput } from './keyPadInput';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { formatNumber, toNumber } from '../ui/number';
 
 const millimeters = {
   inputMode: 'decimal',
@@ -38,8 +39,8 @@ export function ConduitLayers({ floor }: { floor: Floor }) {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
             const read = (k: string) => ({
-              thicknessMm: Number(String(data.get(k + '-thickness')).replace(',', '.')),
-              depthMm: Number(String(data.get(k + '-depth')).replace(',', '.')),
+              thicknessMm: toNumber(String(data.get(k + '-thickness'))),
+              depthMm: toNumber(String(data.get(k + '-depth'))),
             });
             const lower = read('floor'),
               upper = read('ceiling');
@@ -68,7 +69,7 @@ export function ConduitLayers({ floor }: { floor: Floor }) {
                 <input
                   name={k + '-thickness'}
                   {...millimeters}
-                  defaultValue={saved?.[k].thicknessMm ?? 0}
+                  defaultValue={formatNumber(saved?.[k].thicknessMm ?? 0)}
                 />
               </label>
               <label>
@@ -76,7 +77,7 @@ export function ConduitLayers({ floor }: { floor: Floor }) {
                 <input
                   name={k + '-depth'}
                   {...millimeters}
-                  defaultValue={saved?.[k].depthMm ?? 0}
+                  defaultValue={formatNumber(saved?.[k].depthMm ?? 0)}
                 />
               </label>
             </fieldset>

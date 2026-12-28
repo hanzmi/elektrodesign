@@ -94,7 +94,7 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
   expect(pdf.suggestedFilename()).toContain('Stěna 1');
   const before = await box.getAttribute('width');
-  const depth = dialog.getByRole('spinbutton', { name: /Hloubka krabice/ });
+  const depth = dialog.getByRole('textbox', { name: /Hloubka krabice/ });
   await depth.fill('66');
   await depth.press('Enter');
   await expect(box).not.toHaveAttribute('width', before!);
@@ -112,7 +112,7 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   const bounds = await box.boundingBox();
   expect(bounds!.width / bounds!.height).toBeCloseTo(66 / 73, 2);
   await expect(dialog.getByTestId('cut-wire')).toHaveAttribute('y2', '0');
-  const wire = dialog.getByRole('spinbutton', { name: /Hloubka přívodu/ });
+  const wire = dialog.getByRole('textbox', { name: /Hloubka přívodu/ });
   const cut = dialog.getByTestId('cut-wire');
   const start = Number(await cut.getAttribute('x1'));
   await wire.fill('35');
@@ -153,7 +153,7 @@ test('překryv protilehlých krabic po změně hloubky zmizí', async ({ page })
   await page.getByTestId('wall-detail-open').click();
   await page.getByTestId('section-open').click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
-  const depth = dialog.getByRole('spinbutton', { name: /Hloubka krabice/ });
+  const depth = dialog.getByRole('textbox', { name: /Hloubka krabice/ });
   await depth.fill('170');
   await depth.press('Enter');
   const alert = dialog.getByRole('button', { name: /Překryv protilehlých krabic/ });
@@ -197,15 +197,15 @@ test('sdílená výška změní jen vybranou zásuvku a posun přenese přívod'
   await dialog.getByTestId('dim-height').filter({ hasText: '300' }).click();
   await expect(edit.getByText('Přesunout', { exact: true })).toBeDisabled();
   await edit.getByRole('combobox').selectOption({ index: 1 });
-  await edit.getByRole('spinbutton').fill('450');
-  await edit.getByRole('spinbutton').press('Enter');
+  await edit.getByRole('textbox').fill('450');
+  await edit.getByRole('textbox').press('Enter');
   await expect(dialog.getByTestId('dim-height')).toHaveText(['0', '300', '450']);
   const line = dialog.getByTestId('planned-entry');
   const marker = dialog.locator('.elev-main circle').first();
   const beforeX = (await marker.boundingBox())!.x;
   const before = Number(await line.getAttribute('x1'));
   await dialog.getByTestId('dim-left').first().click();
-  await edit.getByRole('spinbutton').fill('1250');
+  await edit.getByRole('textbox').fill('1250');
   await edit.getByText('Přesunout', { exact: true }).click();
   await expect(dialog.getByTestId('dim-left')).toHaveText(['1250', '2000']);
   expect(Number(await line.getAttribute('x1')) / before).toBeCloseTo(1.25);
