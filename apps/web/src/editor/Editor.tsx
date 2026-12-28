@@ -142,7 +142,17 @@ import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
 import { usePdfPage } from '../import/pdf-lazy';
 import { useImageFromBytes } from './useImage';
 import { WallDimensions } from './WallDimensions';
-import { type View, mmPerPx, fitView, localToWorld, toWorld, worldToLocal, zoomAt } from './view';
+import {
+  type View,
+  keepVisible,
+  screenScale,
+  mmPerPx,
+  fitView,
+  localToWorld,
+  toWorld,
+  worldToLocal,
+  zoomAt,
+} from './view';
 import { formatNumber, parseNumber } from '../ui/number';
 
 const SNAP_PX = 10;
@@ -181,6 +191,8 @@ const ZOOM_STEP = 1.25;
 
 export function Editor(props: {
   legendHost: HTMLDivElement | null;
+  /** Spodní lišta: měřítko a krok posunu. */
+  toolsHost: HTMLDivElement | null;
   picks: Point[];
   onPick: (p: Point) => void;
   width: number;
@@ -267,15 +279,23 @@ export function Editor(props: {
   const { view, drawn, setView, moveView, settle } = usePlanView(stageRef, props);
   // levý panel se u některých nástrojů skryje a plátno se posune: výkres zůstane na obrazovce na místě
   const rootRef = useRef<HTMLDivElement>(null);
+  const lastSize = useRef({ width: props.width, height: props.height });
+  /** Vybraný prvek nebo stěna: po změně panelu nesmí zmizet z plátna. */
+  const anchor = useRef<Point | null>(null);
   const lastPos = useRef<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     const r = rootRef.current?.getBoundingClientRect();
     if (!r) return;
     const prev = lastPos.current;
     lastPos.current = { left: r.left, top: r.top };
-    if (prev && (prev.left !== r.left || prev.top !== r.top)) {
-      setView((v) => ({ ...v, x: v.x + prev.left - r.left, y: v.y + prev.top - r.top }));
-    }
+    const before = lastSize.current;
+    const size = { width: props.width, height: props.height };
+    lastSize.current = size;
+    if (!prev) return;
+    setView((v) => {
+      const moved = { ...v, x: v.x + prev.left - r.left, y: v.y + prev.top - r.top };
+      return anchor.current ? keepVisible(v, moved, anchor.current, before, size) : moved;
+    });
   }, [props.width, props.height]);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [snap, setSnap] = useState<SnapResult | null>(null);
@@ -1914,6 +1934,13 @@ export function Editor(props: {
             : selection?.kind === 'device' && selection.id === v.device.id,
         )
       : [];
+  useLayoutEffect(() => {
+    const wall = selection?.kind === 'wall' ? project.walls[selection.id] : undefined;
+    const [a, b] = wall ? [project.wallNodes[wall.startNode], project.wallNodes[wall.endNode]] : [];
+    const at =
+      selectedViews[0]?.pose ?? (a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null);
+    anchor.current = at && localToWorld(at, placement);
+  });
   const single = selectedViews.length === 1 ? selectedViews[0] : undefined;
   const dimensionSource =
     selection?.kind === 'assembly' ? project.assemblies[selection.id] : single?.device;
@@ -3494,87 +3521,101 @@ export function Editor(props: {
               })}
         </div>
       )}
-      <div
-        className="zoom-tools"
-        role="group"
-        aria-label={t('zoom.title')}
-        data-testid="zoom-tools"
-      >
-        {(
-          [
-            ['in', '+', <ZoomInRegular key="i" />, () => zoomBy(ZOOM_STEP)],
-            ['out', '-', <ZoomOutRegular key="i" />, () => zoomBy(1 / ZOOM_STEP)],
-            ['fit', 'F', <ZoomFitRegular key="i" />, () => useProjectStore.getState().requestFit()],
-          ] as const
-        ).map(([key, shortcut, icon, run]) => (
-          <button
-            key={key}
-            type="button"
-            title={`${t(`zoom.${key}`)} (${shortcut})`}
-            aria-label={t(`zoom.${key}`)}
-            aria-keyshortcuts={shortcut === '+' ? 'Plus' : shortcut}
-            data-testid={`zoom-${key}`}
-            onClick={() => {
-              run();
-              rootRef.current?.focus({ preventScroll: true });
-            }}
-          >
-            {icon}
-          </button>
-        ))}
-      </div>
-      <div className="editor-bottom">
-        {canNudge && (
-          <div
-            className="nudge-step"
-            role="group"
-            data-testid="nudge-step"
-            aria-label={t('nudge.step')}
-            title={t('nudge.hint')}
-          >
-            {travel > 0 && (
-              <output className="nudge-distance" data-testid="nudge-distance">
-                {t('nudge.distance')} <b>{travel} mm</b>
-              </output>
-            )}
-            <strong>{t('nudge.step')}</strong>
-            {[1, 10, 100].map((n) => (
-              <button
-                type="button"
-                key={n}
-                aria-pressed={step === n}
-                onClick={() => {
-                  setStep(n);
-                  rootRef.current?.focus({ preventScroll: true });
-                }}
+      {props.toolsHost &&
+        createPortal(
+          <>
+            {canNudge && (
+              <div
+                className="nudge-step"
+                role="group"
+                data-testid="nudge-step"
+                aria-label={t('nudge.step')}
+                title={t('nudge.hint')}
               >
-                {n} mm
-              </button>
-            ))}
-            <input
-              ref={exactInput}
-              className="nudge-exact"
-              type="text"
-              inputMode="numeric"
-              aria-label={t('nudge.exact')}
-              placeholder={t('nudge.placeholder')}
-              title={t('nudge.instructions')}
-              required
-              pattern="0*[1-9][0-9]{0,5}"
-              onBlur={(event) => {
-                event.currentTarget.value = '';
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  rootRef.current?.focus({ preventScroll: true });
-                }
-              }}
-            />
-            <span className="nudge-help">{t('nudge.instructions')}</span>
-          </div>
+                {travel > 0 && (
+                  <output className="nudge-distance" data-testid="nudge-distance">
+                    {t('nudge.distance')} <b>{travel} mm</b>
+                  </output>
+                )}
+                <strong>{t('nudge.step')}</strong>
+                {[1, 10, 100].map((n) => (
+                  <button
+                    type="button"
+                    key={n}
+                    aria-pressed={step === n}
+                    onClick={() => {
+                      setStep(n);
+                      rootRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {n} mm
+                  </button>
+                ))}
+                <input
+                  ref={exactInput}
+                  className="nudge-exact"
+                  type="text"
+                  inputMode="numeric"
+                  aria-label={t('nudge.exact')}
+                  placeholder={t('nudge.placeholder')}
+                  title={t('nudge.instructions')}
+                  required
+                  pattern="0*[1-9][0-9]{0,5}"
+                  onBlur={(event) => {
+                    event.currentTarget.value = '';
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      rootRef.current?.focus({ preventScroll: true });
+                    }
+                  }}
+                />
+                <span className="nudge-help">{t('nudge.instructions')}</span>
+              </div>
+            )}
+            <div
+              className="zoom-tools"
+              role="group"
+              aria-label={t('zoom.title')}
+              data-testid="zoom-tools"
+            >
+              {(
+                [
+                  ['in', '+', <ZoomInRegular key="i" />, () => zoomBy(ZOOM_STEP)],
+                  ['out', '-', <ZoomOutRegular key="i" />, () => zoomBy(1 / ZOOM_STEP)],
+                  [
+                    'fit',
+                    'F',
+                    <ZoomFitRegular key="i" />,
+                    () => useProjectStore.getState().requestFit(),
+                  ],
+                ] as const
+              ).map(([key, shortcut, icon, run]) => (
+                <button
+                  key={key}
+                  type="button"
+                  title={`${t(`zoom.${key}`)} (${shortcut})`}
+                  aria-label={t(`zoom.${key}`)}
+                  aria-keyshortcuts={shortcut === '+' ? 'Plus' : shortcut}
+                  data-testid={`zoom-${key}`}
+                  onClick={() => {
+                    run();
+                    rootRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  {icon}
+                </button>
+              ))}
+              <span title={t('zoom.scaleHint')} data-testid="zoom-scale">
+                1 : {screenScale(view.scale)}
+              </span>
+            </div>
+          </>,
+          props.toolsHost,
         )}
+      <div className="editor-bottom">
         <div className="editor-status" data-testid="plan-stats">
           {status}
           {hiddenIds.size > 0 && (

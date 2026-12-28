@@ -234,49 +234,72 @@ function PipeOptions() {
  * Podlaží jako záložky pod plátnem (jako listy v Excelu): přepnutí klikem, „+“ přidá podlaží.
  * Nastavení podlaží (název, výška, podklad, zarovnání) otevřete u záložek podlaží.
  */
-export function FloorTabs({ expanded, toggle }: { expanded: boolean; toggle: () => void }) {
+export function FloorTabs({
+  expanded,
+  toggle,
+  toolsHost,
+  busy,
+}: {
+  expanded: boolean;
+  toggle: () => void;
+  /** Místo pro měřítko a krok posunu, které kreslí editor. */
+  toolsHost: (el: HTMLDivElement | null) => void;
+  busy: boolean;
+}) {
   const { t } = useTranslation();
-  const { project, floorId, setFloor, dispatch } = useProjectStore();
+  const { project, floorId, setFloor, dispatch, settings, updateSettings } = useProjectStore();
   return (
-    <nav className="floor-tabs" aria-label={t('floor.list')}>
-      <ul className="floors" data-testid="floors">
-        {project.floorOrder.map((id) => (
-          <li key={id}>
-            <button aria-pressed={id === floorId} onClick={() => setFloor(id)}>
-              {project.floors[id]!.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <Button
-        appearance="subtle"
-        size="small"
-        icon={<AddRegular />}
-        aria-label={t('action.addFloor')}
-        title={t('action.addFloor')}
-        onClick={() =>
-          dispatch(
-            addFloor({
-              name: t('floor.defaultName', { n: project.floorOrder.length + 1 }),
-              clearHeightMm: 2600,
-              elevationMm: project.floorOrder.length * 3000,
-            }),
-          )
-        }
-      />
-      <Button
-        data-testid="floor-settings-toggle"
-        className="floor-settings-toggle"
-        size="small"
-        appearance="subtle"
-        aria-expanded={expanded}
-        aria-controls={expanded ? 'floor-options' : undefined}
-        icon={<SettingsRegular />}
-        onClick={toggle}
-      >
-        {t('floor.settings')}
-      </Button>
-    </nav>
+    <div className="floor-tabs" inert={busy}>
+      <nav className="floor-nav" aria-label={t('floor.list')}>
+        <ul className="floors" data-testid="floors">
+          {project.floorOrder.map((id) => (
+            <li key={id}>
+              <button aria-pressed={id === floorId} onClick={() => setFloor(id)}>
+                {project.floors[id]!.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <Button
+          appearance="subtle"
+          size="small"
+          icon={<AddRegular />}
+          aria-label={t('action.addFloor')}
+          title={t('action.addFloor')}
+          onClick={() =>
+            dispatch(
+              addFloor({
+                name: t('floor.defaultName', { n: project.floorOrder.length + 1 }),
+                clearHeightMm: 2600,
+                elevationMm: project.floorOrder.length * 3000,
+              }),
+            )
+          }
+        />
+        <Button
+          data-testid="floor-settings-toggle"
+          className="floor-settings-toggle"
+          size="small"
+          appearance="subtle"
+          aria-expanded={expanded}
+          aria-controls={expanded ? 'floor-options' : undefined}
+          icon={<SettingsRegular />}
+          onClick={toggle}
+        >
+          {t('floor.settings')}
+        </Button>
+      </nav>
+      <div className="plan-tools">
+        <div className="plan-tools-host" ref={toolsHost} />
+        <div className="grid-step">
+          <NumberField
+            label={t('snap.grid')}
+            value={settings.gridMm}
+            onCommit={(v) => updateSettings({ gridMm: v })}
+          />
+        </div>
+      </div>
+    </div>
   );
 }
 

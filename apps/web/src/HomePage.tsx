@@ -13,6 +13,7 @@ import { RackDocs } from './editor/RackCheck';
 import { useCableTable, useRoutingOptions } from './editor/routing';
 import { allPanelDocs, exportSheetsPdf } from './export/panel-docs';
 import { allPanelDrawings, exportSchemaPdf } from './export/panel-drawing';
+import { useLayoutStore } from './layout';
 import { type HomeView, useProjectStore } from './store';
 import { Action, Notice, Switcher } from './ui/controls';
 
@@ -88,6 +89,9 @@ export function HomePage(props: {
               options={(['basic', 'full'] as const).map((v) => [v, t(`setup.${v}`)] as const)}
               onChange={(v) => props.onMode(v === 'basic')}
             />
+          </Item>
+          <Item id="layout">
+            <Action onClick={useLayoutStore.getState().reset}>{t('layout.reset')}</Action>
           </Item>
           <Item id="mcp">
             <McpStatus />

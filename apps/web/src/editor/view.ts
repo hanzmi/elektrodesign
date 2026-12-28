@@ -72,3 +72,32 @@ export function fitView(
     y: height / 2 - ((y0 + y1) / 2) * scale,
   };
 }
+
+/**
+ * Pohled po změně plátna: bod, který byl vidět, vidět zůstane. Měřítko se nemění a bod,
+ * který byl mimo plátno už předtím, výkresem nepohne.
+ */
+export function keepVisible(
+  before: View,
+  after: View,
+  point: Point,
+  from: { width: number; height: number },
+  to: { width: number; height: number },
+  marginPx = 48,
+): View {
+  const px = (v: View) => ({ x: point.x * v.scale + v.x, y: point.y * v.scale + v.y });
+  const old = px(before);
+  if (old.x < 0 || old.y < 0 || old.x > from.width || old.y > from.height) return after;
+  const now = px(after);
+  const shift = (v: number, size: number) => {
+    const m = Math.min(marginPx, size / 2);
+    return v > size - m ? size - m - v : v < 0 ? m - v : 0;
+  };
+  return { ...after, x: after.x + shift(now.x, to.width), y: after.y + shift(now.y, to.height) };
+}
+
+/** Měřítko na obrazovce 1 : N; prohlížeč počítá 96 px na palec. */
+export const screenScale = (pxPerMm: number): number => {
+  const n = 96 / 25.4 / pxPerMm;
+  return n >= 20 ? Math.round(n) : Math.round(n * 10) / 10;
+};

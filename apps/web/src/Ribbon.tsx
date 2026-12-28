@@ -61,7 +61,8 @@ import { Lighting } from './editor/LightingButton';
 import { RoomBudget } from './editor/RoomBudgetButton';
 import { SiteDiary } from './editor/SiteDiary';
 import { LazyPart } from './editor/LazyPart';
-import { Switcher } from './ui/controls';
+import { useLayoutStore } from './layout';
+import { Action, Switcher } from './ui/controls';
 
 /** Výkres podlaží (M8b) se načítá líně. */
 // Připojený hned po startu: trvalý odkaz se musí obnovit i bez otevření dialogu.
@@ -872,6 +873,7 @@ export function Ribbon(props: {
 function ViewMenu() {
   const { t } = useTranslation();
   const settings = useProjectStore((s) => s.settings);
+  const reset = useLayoutStore((s) => s.reset);
   const updateSettings = useProjectStore((s) => s.updateSettings);
   return (
     <Popover positioning="below-end">
@@ -960,13 +962,9 @@ function ViewMenu() {
               checked={settings.snapping}
               onChange={(_, d) => updateSettings({ snapping: d.checked })}
             />
-            <NumberField
-              label={t('snap.grid')}
-              value={settings.gridMm}
-              onCommit={(v) => updateSettings({ gridMm: v })}
-            />
           </div>
         </Group>
+        <Action onClick={reset}>{t('layout.reset')}</Action>
       </PopoverSurface>
     </Popover>
   );

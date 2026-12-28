@@ -709,6 +709,7 @@ export const reserved = [
 export const support: Record<string, string> = {
   'main.tsx': 'start aplikace',
   'App.tsx': 'rozložení a klávesové zkratky',
+  'SidePanel.tsx': 'šířka a sbalení panelů, platí jen v tomto prohlížeči',
   'HomePage.tsx': 'rozcestník importů, exportů a nastavení, akce patří k jednotlivým scénářům',
   'Ribbon.tsx': 'nabídka, tlačítka hlídá pole ribbon',
   'editor/Editor.tsx': 'plátno, spouští příkazy ostatních scénářů',
