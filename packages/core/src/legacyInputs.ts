@@ -256,10 +256,7 @@ const shape45 = z.strictObject({
       z.literal('hotDrinks'),
       z.literal('foodProcessor'),
       z.literal('cooking'),
-      z.literal('fridge'),
-      z.literal('laundry'),
       z.literal('hairIron'),
-      z.literal('heater'),
       z.literal('workshop'),
     ])
     .optional(),
