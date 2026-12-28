@@ -88,6 +88,9 @@ const PREFIX: Record<RackDeviceKind, string> = {
   shelf: 'POL',
   pdu: 'PDU',
   tvSplitter: 'TV',
+  nvr: 'NVR',
+  ups: 'UPS',
+  rps: 'RPS',
 };
 export function nextRackDeviceLabel(p: D | Project, rackId: Id, kind: RackDeviceKind): string {
   const used = new Set(
@@ -105,8 +108,11 @@ function checkDimensions(p: { widthMm?: number | null; depthMm?: number | null }
     if (n != null && (!Number.isFinite(n) || n <= 0))
       throw new CommandError('Rozměr racku musí být kladný.');
 }
-/** Aktivní síťový prvek: má vlastní porty a jde propojit s dalším. */
+/** Přístroj s vlastními síťovými porty, jde ho propojit s dalším. */
 export const isActive = (rd: { kind: RackDeviceKind }) =>
+  ['switch', 'router', 'nvr', 'rps', 'ups'].includes(rd.kind);
+/** Přístroj, který může napájet přes PoE. */
+export const canPoe = (rd: { kind: RackDeviceKind }) =>
   rd.kind === 'switch' || rd.kind === 'router';
 
 /** Propojení přístrojů na daném portu (od 0). */
@@ -211,7 +217,10 @@ export const removeRack = defineCommand<{ id: Id }>('rack.remove', (d, p) => {
 });
 
 export type RackDeviceFields = Partial<
-  Pick<RackDevice, 'label' | 'positionU' | 'heightU' | 'ports' | 'poe' | 'poeBudgetW'>
+  Pick<
+    RackDevice,
+    'label' | 'positionU' | 'heightU' | 'ports' | 'poe' | 'poeBudgetW' | 'depthMm' | 'powerW'
+  >
 >;
 
 export const addRackDevice = defineCommand<
@@ -246,6 +255,8 @@ export const addRackDevice = defineCommand<
     label: f.label?.trim() || nextRackDeviceLabel(d, rackId, kind),
     positionU,
     heightU,
+    ...(f.depthMm != null ? { depthMm: f.depthMm } : {}),
+    ...(f.powerW != null ? { powerW: f.powerW } : {}),
     ports: model?.ports ?? f.ports ?? 0,
     poe: f.poe ?? false,
     poeBudgetW: model ? model.poeBudgetW : (f.poeBudgetW ?? null),
@@ -267,6 +278,7 @@ export const updateRackDevice = defineCommand<
   RackDeviceFields & {
     id: Id;
     locked?: boolean;
+    drives?: { count: number; capacityTb: number | null } | null;
     switchPort?: {
       port: number;
       poe?: boolean;
@@ -275,7 +287,7 @@ export const updateRackDevice = defineCommand<
       poeW?: number | null | undefined;
     };
   }
->('rackDevice.update', (d, { id, locked, switchPort, ...f }, ctx) => {
+>('rackDevice.update', (d, { id, locked, switchPort, drives, ...f }, ctx) => {
   const rd = rackDeviceOf(d, id);
   guard(ctx, rd, `Přístroj ${rd.label}`);
   const heightU = f.heightU ?? rd.heightU;
@@ -295,6 +307,18 @@ export const updateRackDevice = defineCommand<
   }
   if (f.ports !== undefined && rd.portSettings)
     rd.portSettings = rd.portSettings.filter((x) => x.port <= f.ports!);
+  if (f.depthMm != null && !(f.depthMm > 0)) throw new CommandError('Hloubka musí být kladná.');
+  if (f.powerW != null && !(f.powerW >= 0)) throw new CommandError('Příkon nesmí být záporný.');
+  if (drives) {
+    const bays = rackModels(d).find((m) => m.code === rd.modelCode)?.driveBays;
+    if (rd.kind !== 'nvr') throw new CommandError('Disky patří do záznamníku.');
+    if (!Number.isInteger(drives.count) || drives.count < 1)
+      throw new CommandError('Počet disků je celé kladné číslo.');
+    if (bays && drives.count > bays) throw new CommandError(`${rd.label} má ${bays} pozic disků.`);
+    if (drives.capacityTb != null && !(drives.capacityTb > 0))
+      throw new CommandError('Kapacita disku musí být kladná.');
+    rd.drives = { ...drives };
+  } else if (drives === null) delete rd.drives;
   Object.assign(rd, { ...f, heightU, positionU });
   if (f.poe !== undefined && rd.portSettings)
     for (const x of rd.portSettings) {

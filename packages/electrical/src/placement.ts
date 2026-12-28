@@ -13,12 +13,13 @@ export const WINDOW_BOUND_CATEGORIES: readonly CatalogItem['category'][] = [
 
 /**
  * Kategorie bez vlastní výchozí výšky v nastavení projektu převezmou výšku příbuzné kategorie
- * (v2 S1 Q64): datová a TV zásuvka jako zásuvka, klávesnice EZS jako spínač.
+ * (v2 S1 Q64): datová a TV zásuvka jako zásuvka, klávesnice EZS a čtečka jako spínač.
  */
 const HEIGHT_FALLBACK: Partial<Record<CatalogItem['category'], CatalogItem['category']>> = {
   dataOutlet: 'socket',
   tvOutlet: 'socket',
   ezsKeypad: 'switch',
+  access: 'switch',
 };
 
 /** Výchozí výška kategorie z nastavení projektu (s příbuznou kategorií); chybí-li, null. */

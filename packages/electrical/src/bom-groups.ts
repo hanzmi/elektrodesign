@@ -11,6 +11,7 @@ export const BOM_GROUPS = [
   'patchCord',
   'rackLink',
   'transceiver',
+  'drive',
   'masonry',
   'lintel',
   'ring',

@@ -4,6 +4,7 @@ import {
   switchPortAt,
   rackModels,
   hasPoe,
+  canPoe,
   isActive,
   portConnector,
   portIssues,
@@ -615,7 +616,7 @@ function RackCard(props: { rackId: Id }) {
                   <option value="">Vlastní parametry</option>
                   {models.map((m) => (
                     <option key={m.code} value={m.code}>
-                      {m.manufacturer} {m.code} · {m.heightU} U{' '}
+                      {m.manufacturer} {m.code} · {m.desktop ? t('rack.desktop') : m.heightU + ' U'}{' '}
                       {m.poeBudgetW !== null ? m.poeBudgetW + ' W' : ''}
                     </option>
                   ))}
@@ -656,6 +657,7 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
   const { project: p, dispatch } = useProjectStore();
   const d = p.rackDevices[props.id];
   if (!d) return null;
+  const model = rackModels(p).find((m) => m.code === d.modelCode);
   return (
     <fieldset className="rack-device-props" data-testid="rack-device-props">
       <legend>
@@ -684,7 +686,48 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
         testId="rack-device-ports"
         onCommit={(v) => dispatch(updateRackDevice({ id: d.id, ports: v }))}
       />
-      {isActive(d) && (
+      <OptionalNumberField
+        label={t('rack.deviceDepth')}
+        value={d.depthMm ?? model?.depthMm ?? null}
+        testId="rack-device-depth"
+        onCommit={(v) => dispatch(updateRackDevice({ id: d.id, depthMm: v }))}
+      />
+      <OptionalNumberField
+        label={t('rack.devicePower')}
+        value={d.powerW ?? model?.powerW ?? null}
+        testId="rack-device-power"
+        onCommit={(v) => dispatch(updateRackDevice({ id: d.id, powerW: v }))}
+      />
+      {d.kind === 'nvr' && (
+        <>
+          <OptionalNumberField
+            label={t('rack.drives') + (model?.driveBays ? ` (max. ${model.driveBays})` : '')}
+            value={d.drives?.count ?? null}
+            testId="rack-device-drives"
+            onCommit={(count) =>
+              dispatch(
+                updateRackDevice({
+                  id: d.id,
+                  drives: count ? { count, capacityTb: d.drives?.capacityTb ?? null } : null,
+                }),
+              )
+            }
+          />
+          {d.drives && (
+            <OptionalNumberField
+              label={t('rack.driveSize')}
+              value={d.drives.capacityTb}
+              testId="rack-device-drive-size"
+              onCommit={(capacityTb) =>
+                dispatch(
+                  updateRackDevice({ id: d.id, drives: { count: d.drives!.count, capacityTb } }),
+                )
+              }
+            />
+          )}
+        </>
+      )}
+      {canPoe(d) && (
         <>
           <label className="check">
             <input

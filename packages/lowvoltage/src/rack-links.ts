@@ -62,7 +62,7 @@ export const setRackLink = defineCommand<RackLinkInput>(
     }
     for (const e of [p.a, p.b]) {
       const rd = d.rackDevices[e.rackDeviceId]!;
-      if (!isActive(rd)) throw new CommandError(`${rd.label} není switch ani router.`);
+      if (!isActive(rd)) throw new CommandError(`${rd.label} nemá síťové porty.`);
       if (!Number.isInteger(e.port) || e.port < 0 || e.port >= rd.ports)
         throw new CommandError(`Port ${e.port + 1} přístroj ${rd.label} nemá.`);
       const other = rackLinkAt(d, rd.id, e.port);
@@ -126,9 +126,9 @@ export const POE_CLASSES = [
   { name: 'PoE++', portW: 90, deviceW: 71.3 },
 ] as const;
 
-/** Výkon jistý na konci kabelu; mimo třídy normy platí údaj portu. */
+/** Výkon jistý na konci kabelu: nejvyšší třída, kterou port splní; pod nejnižší údaj portu. */
 export const poeAtDevice = (portW: number): number =>
-  POE_CLASSES.find((c) => c.portW === portW)?.deviceW ?? portW;
+  [...POE_CLASSES].reverse().find((c) => c.portW <= portW)?.deviceW ?? portW;
 
 type Port = ReturnType<typeof switchPortAt>;
 export type PortIssue =
@@ -211,7 +211,9 @@ export function rackLinkReport(p: Project) {
  */
 export function networkDiagram(p: Project, itemOf: (code: string) => CatalogItem | null) {
   const links = rackLinkReport(p);
-  const active = Object.values(p.rackDevices).filter(isActive).sort(byLabel);
+  const active = Object.values(p.rackDevices)
+    .filter((x) => isActive(x) && x.ports > 0)
+    .sort(byLabel);
   const level = new Map<Id, number>();
   const visit = (start: Id) => {
     const queue = [start];

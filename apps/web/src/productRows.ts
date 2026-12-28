@@ -1,6 +1,6 @@
 import { DIN_PRODUCTS, PANEL_ACCESSORIES, extraProducts, type CatalogItem } from '@ed/catalog';
 import type { Project } from '@ed/core';
-import { switchModels } from '@ed/lowvoltage';
+import { unifiModels } from '@ed/lowvoltage';
 import { products } from './editor/masonryProducts';
 import { DATA_CABLE_TYPES, COAX_CABLE_TYPES } from './networkCables';
 const slug = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
@@ -17,10 +17,9 @@ export const builtins = [
     catalog: 'cable',
     type: DATA_CABLE_TYPES.includes(name) ? 'data' : 'coax',
   })),
-  ...switchModels.map((m) => ({
+  ...unifiModels.map((m) => ({
     ...m,
     catalog: 'rack',
-    kind: 'switch',
     name: m.code,
     orderCode: m.code,
   })),
