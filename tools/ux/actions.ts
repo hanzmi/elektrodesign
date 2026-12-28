@@ -1456,6 +1456,16 @@ export const actions: Action[] = [
     { ...FULL, when: 'V racích jsou aspoň dva switche nebo routery.' },
   ),
   a(
+    'rack.wifi',
+    'Odhadnout pokrytí Wi-Fi',
+    'Rack → Pokrytí Wi-Fi',
+    'Síť → Pokrytí Wi-Fi',
+    { 'editor/WifiCoverage.tsx': ['*'] },
+    'rack',
+    RACK,
+    { ...FULL, when: 'V projektu je Wi-Fi AP.' },
+  ),
+  a(
     'rack.vlan',
     'Evidovat VLAN, podsítě a adresy',
     'Rack → VLAN a adresy',

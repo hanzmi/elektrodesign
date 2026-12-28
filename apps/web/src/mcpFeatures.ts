@@ -1,4 +1,4 @@
-import { newProduct, rackKind } from '../../../packages/catalog/src/schema';
+import { WIFI_BAND_NAMES, newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
 import { BOM_GROUPS } from '../../../packages/electrical/src/bom-groups';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
@@ -14,6 +14,7 @@ export const stripInput = z.strictObject({
   profile: channel.extend({ cool: channel.optional() }),
 });
 const pct = z.number().min(0).max(100);
+const radioMaterial = z.enum(['brick', 'concrete', 'plasterboard', 'wood', 'glass']);
 const id = z.string().min(1);
 const paging = {
   offset: z.int().nonnegative().default(0),
@@ -457,6 +458,22 @@ export const features = {
       medium: z.enum(['copper', 'fiber', 'dac']),
       lengthM: z.number().positive().nullable().optional(),
       locked: z.boolean().optional(),
+    }),
+  },
+  wifi_coverage: {
+    mode: 'read',
+    description:
+      'Orientační odhad pokrytí Wi-Fi na podlaží ze vzdálenosti a útlumu stěn, otvorů a stropů (ITU-R P.2040-4), bez odrazů a rušení. rooms: pokrytá plocha v procentech, nejslabší místo v dBm a hlavní AP. aps.state noPower znamená, že katalog nezná výkon a AP se nepočítá, dokud nezadáš fallbackEirpDbm. Materiály stěn projekt nezná: zeptej se uživatele a předej je ve walls, jinak se počítá plná cihla a sádrokarton. Nic neukládá.',
+    schema: z.strictObject({
+      floorId: id,
+      band: z.enum(WIFI_BAND_NAMES).optional(),
+      limitDbm: z.number().min(-100).max(-20).optional(),
+      receiverMm: z.number().min(0).max(3000).optional(),
+      fallbackEirpDbm: z.number().min(0).max(30).optional(),
+      walls: z
+        .partialRecord(z.enum(['exterior', 'loadBearing', 'partition', 'drywall']), radioMaterial)
+        .optional(),
+      slab: radioMaterial.optional(),
     }),
   },
   network_plan: {

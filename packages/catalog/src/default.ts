@@ -2,6 +2,30 @@ import cz from '../data/cz.json';
 import { type Catalog, type CatalogItem, catalogSchema } from './schema';
 
 const base = catalogSchema.parse(cz);
+/**
+ * Výkon vysílače (dBm) a zisk antény (dBi) po pásmech z technických listů. Venkovní AP U7 mají
+ * směrové antény, všesměrový odhad by pro ně neplatil, a proto tu chybí.
+ */
+const RADIO: Record<string, NonNullable<NonNullable<CatalogItem['lowVoltage']>['wifi']>> = {
+  'U6+': { '2.4': { txDbm: 26, gainDbi: 3 }, '5': { txDbm: 26, gainDbi: 5.4 } },
+  'U6-Pro': { '2.4': { txDbm: 22, gainDbi: 4 }, '5': { txDbm: 26, gainDbi: 6 } },
+  'U6-Mesh': { '2.4': { txDbm: 22, gainDbi: 3 }, '5': { txDbm: 26, gainDbi: 5 } },
+  'U7-Pro': {
+    '2.4': { txDbm: 23, gainDbi: 4 },
+    '5': { txDbm: 26, gainDbi: 6 },
+    '6': { txDbm: 23, gainDbi: 5.8 },
+  },
+  'U7-Pro-Max': {
+    '2.4': { txDbm: 23, gainDbi: 4 },
+    '5': { txDbm: 29, gainDbi: 6 },
+    '6': { txDbm: 23, gainDbi: 5.9 },
+  },
+  'U7-Pro-Wall': {
+    '2.4': { txDbm: 22, gainDbi: 4 },
+    '5': { txDbm: 26, gainDbi: 5 },
+    '6': { txDbm: 23, gainDbi: 6 },
+  },
+};
 function unifi(
   code: string,
   slug: string,
@@ -29,7 +53,12 @@ function unifi(
     series: 'UniFi',
     mounting,
     name: 'Ubiquiti UniFi ' + code + ' · ' + interfaceName + ' · ' + w + ' W',
-    lowVoltage: { ...generic.lowVoltage!, poeW: w, speedMbps },
+    lowVoltage: {
+      ...generic.lowVoltage!,
+      poeW: w,
+      speedMbps,
+      ...(RADIO[code] && { wifi: RADIO[code] }),
+    },
     datasheetUrl: 'https://techspecs.ui.com/unifi/' + section + '/' + slug,
   };
 }

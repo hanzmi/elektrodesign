@@ -3086,6 +3086,39 @@
       }
     }
   },
+  "wifi": {
+    "title": "Pokrytí Wi-Fi",
+    "hint": "Orientační odhad ze vzdálenosti a útlumu stěn, dveří, oken a stropů. Bez odrazů, rušení a nábytku. Měření nenahrazuje.",
+    "open": "Zobrazit odhad",
+    "close": "Skrýt odhad",
+    "floor": "Podlaží",
+    "band": "Pásmo",
+    "limit": "Nejslabší dobrý signál (dBm)",
+    "fallback": "Vyzářený výkon AP bez údajů (dBm)",
+    "assumptions": "Materiály ve výpočtu",
+    "assumptionsHint": "Počítá se plný materiál v celé tloušťce stěny. Dutinové cihly tlumí méně, železobeton a pokovená skla více. Nastavení se do projektu neukládá.",
+    "slab": "Strop",
+    "door": "Dveře",
+    "slabMissing": "Výšky podlaží nedávají tloušťku stropu, jeho útlum ve výpočtu chybí.",
+    "noRooms": "Na podlaží nejsou místnosti, pokrytí nelze spočítat.",
+    "room": "Místnost",
+    "covered": "Pokrytá plocha",
+    "weakest": "Nejslabší místo",
+    "mainAp": "Hlavní AP",
+    "unnamed": "bez názvu",
+    "material": {
+      "brick": "plná cihla",
+      "concrete": "beton",
+      "plasterboard": "sádrokarton",
+      "wood": "dřevo",
+      "glass": "sklo"
+    },
+    "state": {
+      "noPower": "katalog nezná výkon vysílače, AP se nepočítá",
+      "noBand": "v tomto pásmu nevysílá",
+      "noHeight": "chybí výška, AP se nepočítá"
+    }
+  },
   "rackCheck": {
     "title": "Kontrola racku",
     "note": "Hloubky a příkony přístrojů jsou z technických listů. Chybějící údaj se nedopočítá.",

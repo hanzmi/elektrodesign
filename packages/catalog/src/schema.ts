@@ -1,6 +1,10 @@
 import { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES } from '../../core/src/product-kinds';
 import { z } from 'zod';
 
+/** Pásma Wi-Fi v GHz. */
+export const WIFI_BAND_NAMES = ['2.4', '5', '6'] as const;
+export type WifiBand = (typeof WIFI_BAND_NAMES)[number];
+
 /**
  * Kategorie prvků (SPEC Modul 2, tabulka kategorií). Kategorie řídí výchozí výšku z nastavení
  * projektu, značku a později přiřazení do obvodu (M3).
@@ -124,6 +128,13 @@ export const catalogItemSchema = z.object({
       poeW: nullableNumber,
       /** Rychlost síťového portu prvku, Mb/s. */
       speedMbps: z.int().positive().nullable().optional(),
+      /** Rádio AP po pásmech: výkon vysílače a zisk antény všesměrového AP podle listu výrobce. */
+      wifi: z
+        .partialRecord(
+          z.enum(WIFI_BAND_NAMES),
+          z.object({ txDbm: z.number(), gainDbi: z.number() }),
+        )
+        .optional(),
       /** Prvek EZS na sběrnici ústředny (true) nebo na smyčce / vstupu (false). */
       ezsBus: z.boolean().nullable(),
     })

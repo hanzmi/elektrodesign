@@ -1048,6 +1048,30 @@ describe('propojení přístrojů ve dvou racích', () => {
     await expect(edit(change)).rejects.toThrow(/zamčen/i);
   });
 
+  it('odhad pokrytí Wi-Fi nic neukládá a materiál stěn mění výsledek', async () => {
+    setup();
+    const start = project();
+    const floorId = reference.floorOrder[0]!;
+    type Cover = {
+      aps: { state: string }[];
+      rooms: { coveredPct: number | null; weakestDbm: number | null }[];
+      assumptions: { walls: Record<string, { material: string }> };
+    };
+    const cover = async (args: object = {}) =>
+      (await call('wifi_coverage', { floorId, ...args })) as Cover;
+    const brick = await cover();
+    expect(brick.aps.some((a) => a.state === 'ok')).toBe(true);
+    expect(brick.rooms.length).toBeGreaterThan(0);
+    const concrete = await cover({
+      walls: { exterior: 'concrete', loadBearing: 'concrete', partition: 'concrete' },
+    });
+    expect(concrete.assumptions.walls['partition']!.material).toBe('concrete');
+    const sum = (c: Cover) => c.rooms.reduce((n, r) => n + (r.weakestDbm ?? 0), 0);
+    expect(sum(concrete)).toBeLessThan(sum(brick));
+    await expect(cover({ floorId: 'x' })).rejects.toThrow('Neznámé podlaží');
+    expect(project()).toBe(start);
+  });
+
   it('kontrola racku, patch list a výstupy bez DOM', async () => {
     const m = setup();
     const start = project();

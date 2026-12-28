@@ -260,3 +260,29 @@ test('VLAN a adresy s konfliktem', async ({ page }) => {
   await type('address-ip', '192.168.10.21', 1);
   await expect(page.getByTestId('address-state')).toHaveText(['v pořádku', 'v pořádku']);
 });
+
+test('odhad pokrytí Wi-Fi podle materiálu a pásma', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [5000, 0],
+      [5000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await useTool(page, 'Místnost');
+  await page.getByRole('button', { name: 'Najít všechny místnosti' }).click();
+  await selectMode(page);
+  await pickItem(page, 'U6-Pro');
+  await clickMm(page, 2500, 1500);
+  await page.getByTestId('view-rack').click();
+  await page.getByTestId('wifi-open').click();
+  await expect(page.getByTestId('wifi-room')).toContainText('100 %');
+  await expect(page.getByTestId('wifi-map')).toBeVisible();
+  await page.getByTestId('wifi-band').selectOption('6');
+  await expect(page.getByTestId('wifi-ap-issue')).toContainText('nevysílá');
+  await expect(page.getByTestId('wifi-room')).toContainText('—');
+});
