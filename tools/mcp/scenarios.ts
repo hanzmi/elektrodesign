@@ -587,6 +587,10 @@ export const scenarios: Scenario[] = [
     name: 'Stavební deník a faktury',
     files: [
       'editor/SiteDiary.tsx',
+      'editor/DiaryForm.tsx',
+      'editor/DiaryPhoto.tsx',
+      'editor/diaryRows.tsx',
+      'editor/SiteCard.tsx',
       'editor/Invoices.tsx',
       'editor/InvoicePicker.tsx',
       'editor/InvoiceBudget.tsx',
@@ -594,6 +598,7 @@ export const scenarios: Scenario[] = [
     tools: ['read_private_section'],
     commands: [
       'project.saveDiaryEntry',
+      'site.save',
       'project.deleteDiaryEntry',
       'project.saveInvoice',
       'project.deleteInvoice',
@@ -607,7 +612,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     inputs: {
-      'editor/SiteDiary.tsx': [{ what: 'fotografie', way: { except: LOCAL_FILE } }],
+      'editor/DiaryForm.tsx': [{ what: 'fotografie', way: { except: LOCAL_FILE } }],
       'editor/Invoices.tsx': [{ what: 'faktura PDF', way: { except: LOCAL_FILE } }],
     },
   },

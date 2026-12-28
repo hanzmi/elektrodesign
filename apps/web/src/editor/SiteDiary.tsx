@@ -1,26 +1,20 @@
 import { NotebookRegular } from '@fluentui/react-icons';
-import { useEffect, useRef, useState } from 'react';
-import { type DiaryEntry, type Invoice, saveDiaryEntry, deleteDiaryEntry } from '@ed/core';
+import { useRef, useState } from 'react';
+import {
+  type DiaryEntry,
+  type Invoice,
+  deleteDiaryEntry,
+  diaryHours,
+  diaryMissing,
+} from '@ed/core';
+import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { downloadBytes } from '../file';
+import { DiaryForm } from './DiaryForm';
+import { DiaryPhoto } from './DiaryPhoto';
+import { SiteCard } from './SiteCard';
 import './diary.css';
 
-function Photo({ bytes }: { bytes: Uint8Array | undefined }) {
-  const [url, set] = useState('');
-  useEffect(() => {
-    if (!bytes) return;
-    const src = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }));
-    set(src);
-    return () => URL.revokeObjectURL(src);
-  }, [bytes]);
-  return bytes && url ? (
-    <a href={url} target="_blank" rel="noopener noreferrer">
-      <img src={url} alt="Fotografie ze stavby" />
-    </a>
-  ) : (
-    <span>Fotografie není dostupná</span>
-  );
-}
 const billLabel = (i: Invoice) =>
   i.supplier +
   ' · ' +
@@ -30,7 +24,7 @@ const billLabel = (i: Invoice) =>
 export function SiteDiary({ disabled }: { disabled: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [editing, edit] = useState<DiaryEntry | 'new' | null>(null);
+  const [editing, edit] = useState<Draft>(null);
   const [busy, setBusy] = useState(false);
   function cancel() {
     if (busy) return;
@@ -69,7 +63,7 @@ export function SiteDiary({ disabled }: { disabled: boolean }) {
     </>
   );
 }
-type Draft = DiaryEntry | 'new' | null;
+type Draft = DiaryEntry | 'new' | 'site' | null;
 function Diary({
   editing,
   edit,
@@ -83,23 +77,17 @@ function Diary({
   setBusy: (b: boolean) => void;
   cancel: () => void;
 }) {
-  const project = useProjectStore((s) => s.project);
-  const dispatch = useProjectStore((s) => s.dispatch);
-  const assets = useProjectStore((s) => s.assets);
-  const add = useProjectStore((s) => s.addAsset);
+  const { t } = useTranslation();
+  const { project, dispatch, assets } = useProjectStore();
   const entries = project.diary ?? [],
     bills = project.invoices ?? [];
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [pending, setPending] = useState<Record<string, Uint8Array>>({});
-  const [error, setError] = useState('');
   const [query, search] = useState('');
-  const current = editing === 'new' ? null : editing;
-  function start(item: DiaryEntry | 'new') {
-    setPhotos(item === 'new' ? [] : item.photos);
-    setPending({});
-    setError('');
-    edit(item);
-  }
+  const current = typeof editing === 'string' ? null : editing;
+  const hours = diaryHours(entries);
+  const done = () => {
+    edit(null);
+    search('');
+  };
   const list = entries
     .filter((e) =>
       [
@@ -108,6 +96,12 @@ function Diary({
         e.work,
         e.weather,
         e.crew,
+        e.author,
+        e.siteState,
+        ...(e.people ?? []).flatMap((p) => [`${p.name} ${p.surname}`, p.firm]),
+        ...(e.jobs ?? []).map((j) => `${j.text} ${j.progress}`),
+        ...(e.goods ?? []).map((g) => `${g.name} ${g.note}`),
+        ...(e.events ?? []).map((x) => x.text),
         ...bills.filter((i) => e.invoiceIds.includes(i.id)).map(billLabel),
       ]
         .join(' ')
@@ -120,145 +114,32 @@ function Diary({
       <div className="diary-bar">
         <div>
           <small>{project.name}</small>
-          <h2>{current ? 'Upravit zápis' : editing ? 'Nový zápis' : 'Stavební deník'}</h2>
+          <h2>
+            {t(
+              editing === 'site'
+                ? 'site.title'
+                : current
+                  ? 'diary.edit'
+                  : editing
+                    ? 'diary.new'
+                    : 'diary.title',
+            )}
+          </h2>
         </div>
         <button disabled={busy} onClick={cancel}>
           {editing ? 'Zrušit' : 'Zavřít'}
         </button>
       </div>
-      {editing ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (busy) return;
-            const data = new FormData(e.currentTarget);
-            const read = (key: string) => String(data.get(key) ?? '').trim();
-            if (!read('work')) {
-              setError('Popište provedené práce.');
-              return;
-            }
-            for (const key of photos) if (pending[key]) add(key, pending[key]!);
-            dispatch(
-              saveDiaryEntry({
-                ...(current ? { id: current.id } : {}),
-                date: read('day'),
-                crew: read('crew'),
-                weather: read('weather'),
-                work: read('work'),
-                photos,
-                invoiceIds: bills
-                  .filter((i) => data.getAll('bill').includes(i.id))
-                  .map((i) => i.id),
-              }),
-            );
-            edit(null);
-            search('');
-            setPending({});
-          }}
-        >
-          <div className="diary-row">
-            <label>
-              Datum
-              <input
-                name="day"
-                type="date"
-                required
-                max="9999-12-31"
-                defaultValue={current?.date ?? new Date().toLocaleDateString('sv-SE')}
-              />
-            </label>
-            <label>
-              Počasí
-              <input
-                name="weather"
-                maxLength={120}
-                placeholder="Např. jasno, 18 °C"
-                defaultValue={current?.weather}
-              />
-            </label>
-          </div>
-          <label>
-            Pracovníci a firmy
-            <input name="crew" maxLength={300} defaultValue={current?.crew} />
-          </label>
-          <label>
-            Provedené práce a poznámky
-            <textarea
-              name="work"
-              required
-              maxLength={10000}
-              rows={5}
-              defaultValue={current?.work}
-              placeholder="Co se dnes udělalo, kde a co zbývá dokončit?"
-            />
-          </label>
-          <label>
-            Přidat fotografie
-            <input
-              type="file"
-              multiple
-              accept="image/jpeg,image/png"
-              disabled={busy}
-              onChange={async (e) => {
-                const files = Array.from(e.target.files ?? []);
-                e.target.value = '';
-                setBusy(true);
-                setError('');
-                try {
-                  const { photoJpeg } = await import('../import/photo');
-                  const next: Record<string, Uint8Array> = {};
-                  for (const file of files)
-                    next['diary/' + crypto.randomUUID() + '.jpg'] = await photoJpeg(
-                      file,
-                      1800,
-                      0.84,
-                    );
-                  setPending((p) => ({ ...p, ...next }));
-                  setPhotos((p) => [...p, ...Object.keys(next)]);
-                } catch {
-                  setError('Výběr se nepodařilo přidat. Použijte JPG nebo PNG.');
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            />
-          </label>
-          <small>
-            {busy
-              ? 'Připravuji fotografie…'
-              : 'Do projektu se uloží kopie ve formátu JPG s delší stranou nejvýše 1 800 px.'}
-          </small>
-          <div className="diary-images">
-            {photos.map((key) => (
-              <div key={key}>
-                <Photo bytes={pending[key] ?? assets[key]} />
-                <button type="button" onClick={() => setPhotos(photos.filter((k) => k !== key))}>
-                  Odebrat
-                </button>
-              </div>
-            ))}
-          </div>
-          <fieldset>
-            <legend>Související faktury</legend>
-            {bills.length
-              ? bills.map((i) => (
-                  <label key={i.id}>
-                    <input
-                      type="checkbox"
-                      name="bill"
-                      value={i.id}
-                      defaultChecked={current?.invoiceIds.includes(i.id)}
-                    />
-                    {billLabel(i)}
-                  </label>
-                ))
-              : 'Faktury můžete přidat v Celkovém soupisu a propojit je později.'}
-          </fieldset>
-          {error && <p role="alert">{error}</p>}
-          <button type="submit" className="primary" disabled={busy}>
-            Uložit zápis
-          </button>
-        </form>
+      {editing === 'site' ? (
+        <SiteCard done={done} />
+      ) : editing ? (
+        <DiaryForm
+          current={current}
+          busy={busy}
+          setBusy={setBusy}
+          billLabel={billLabel}
+          done={done}
+        />
       ) : (
         <>
           <div className="diary-bar">
@@ -269,10 +150,19 @@ function Diary({
               value={query}
               onChange={(e) => search(e.target.value)}
             />
-            <button className="primary" onClick={() => start('new')}>
+            <button onClick={() => edit('site')}>{t('site.title')}</button>
+            <button className="primary" onClick={() => edit('new')}>
               + Přidat zápis
             </button>
           </div>
+          {hours.own + hours.paid > 0 && (
+            <p>
+              {t('diary.sum', {
+                own: hours.own.toLocaleString('cs-CZ'),
+                paid: hours.paid.toLocaleString('cs-CZ'),
+              })}
+            </p>
+          )}
           {!list.length && (
             <p>
               {entries.length
@@ -287,7 +177,7 @@ function Diary({
                   {new Date(e.date + 'T12:00').toLocaleDateString('cs-CZ', { dateStyle: 'full' })}
                 </strong>
                 <div>
-                  <button onClick={() => start(e)}>Upravit</button>{' '}
+                  <button onClick={() => edit(e)}>Upravit</button>{' '}
                   <button
                     onClick={() => {
                       if (
@@ -302,11 +192,15 @@ function Diary({
                   </button>
                 </div>
               </div>
-              <small>{[e.crew, e.weather].filter(Boolean).join(' · ')}</small>
+              {e.draft && <strong className="diary-draft">{t('diary.draft')}</strong>}
+              <small>
+                {[e.author, e.crew, e.weather, e.siteState].filter(Boolean).join(' · ')}
+              </small>
               <p style={{ whiteSpace: 'pre-wrap' }}>{e.work}</p>
+              <EntryDetails entry={e} />
               <div className="diary-images">
                 {e.photos.map((key) => (
-                  <Photo key={key} bytes={assets[key]} />
+                  <DiaryPhoto key={key} bytes={assets[key]} />
                 ))}
               </div>
               {bills
@@ -333,6 +227,58 @@ function Diary({
           ))}
           <small>Pracovní evidence stavby. Zápisy lze zpětně upravovat.</small>
         </>
+      )}
+    </>
+  );
+}
+
+const amount = (qty: number | null, unit: string) =>
+  qty === null ? '' : `, ${qty.toLocaleString('cs-CZ')} ${unit}`.trimEnd();
+function EntryDetails({ entry: e }: { entry: DiaryEntry }) {
+  const { t } = useTranslation();
+  const rooms = useProjectStore((s) => s.project.rooms);
+  const rows = [
+    ...(e.people ?? []).map((p) => [
+      t(`diary.kinds.${p.kind}`),
+      [`${p.name} ${p.surname}`.trim(), p.firm, p.from && p.to && `${p.from}–${p.to}`]
+        .filter(Boolean)
+        .join(', ') + `, ${p.hours.toLocaleString('cs-CZ')} h`,
+    ]),
+    ...(e.jobs ?? []).map((j) => [
+      t('diary.job'),
+      j.text +
+        amount(j.qty, j.unit) +
+        (j.roomId ? `, ${rooms[j.roomId]?.name ?? t('diary.roomGone')}` : '') +
+        (j.progress && ` (${j.progress})`),
+    ]),
+    ...(e.goods ?? []).map((g) => [
+      t(`diary.goodsKind.${g.kind}`),
+      g.name + amount(g.qty, g.unit) + (g.note && ` (${g.note})`),
+    ]),
+    ...(e.noGoods ? [[t('diary.goods'), t('diary.none')]] : []),
+    ...(e.noMachinery ? [[t('diary.machinery'), t('diary.none')]] : []),
+    ...(['machinery', 'dust', 'access'] as const).flatMap((k) =>
+      e[k] ? [[t(`diary.${k}`), e[k]]] : [],
+    ),
+    ...(e.events ?? []).map((x) => [t(`diary.event.${x.kind}`), x.text]),
+  ];
+  const missing = diaryMissing(e);
+  return (
+    <>
+      {rows.length > 0 && (
+        <ul>
+          {rows.map(([name, value], i) => (
+            <li key={i}>
+              {name}: {value}
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* starší zápisy podrobnosti neměly, upozornění by u nich jen rušilo */}
+      {(e.draft || e.author !== undefined) && missing.length > 0 && (
+        <small className="diary-missing">
+          {t('diary.missing', { list: missing.map((m) => t(`diary.check.${m}`)).join(', ') })}
+        </small>
       )}
     </>
   );

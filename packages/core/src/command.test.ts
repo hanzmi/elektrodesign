@@ -11,8 +11,6 @@ import {
   addFloor,
   setMaterialPrice,
   saveInvoice,
-  saveDiaryEntry,
-  deleteDiaryEntry,
   deleteInvoice,
   setConduitLayers,
   removeFloor,
@@ -21,6 +19,7 @@ import {
   updateFloor,
   updateProjectSettings,
 } from './commands';
+import { deleteDiaryEntry, saveDiaryEntry } from './site';
 import { canAutomationModify } from './entity';
 import type { Id } from './ids';
 import { SCHEMA_VERSION } from './model';

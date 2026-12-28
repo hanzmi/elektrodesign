@@ -95,6 +95,7 @@ import {
   type Invoice,
   type WallType,
   createUlidGenerator,
+  isPrivateField,
 } from '@ed/core';
 import { diffBuilding, pickBuilding, resolveFloorRooms } from '@ed/geometry';
 import { type ItemOf, knxFunctionReport, lightGaps, roomLight } from '@ed/electrical';
@@ -1072,7 +1073,7 @@ export function readSection(
   },
   sensitive = false,
 ) {
-  const keys = Object.keys(p).filter((k) => sensitive === ['diary', 'invoices'].includes(k));
+  const keys = Object.keys(p).filter((k) => sensitive === isPrivateField(k));
   if (!section) return keys;
   if (!keys.includes(section)) throw Error('Nedostupná sekce ' + section);
   const value = p[section as keyof Project];

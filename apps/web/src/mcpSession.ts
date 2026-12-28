@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Catalog } from '@ed/catalog';
-import type { Id, Project } from '@ed/core';
+import { type Id, PRIVATE_FIELDS, type Project, privateChanged } from '@ed/core';
 import {
   type BomTrade,
   type RoutingOptions,
@@ -153,7 +153,7 @@ export function createMcpSession(host: McpHost) {
         trades: [...new Set(changes.flatMap((c) => c.trades))],
         comparison: { before: compared.base, after: { findings, cables, cost } },
       };
-      hidden = before.diary !== after.diary || before.invoices !== after.invoices;
+      hidden = privateChanged(before, after);
     }
     setQueue(ready);
     host.openDialog();
@@ -257,7 +257,7 @@ export function createMcpSession(host: McpHost) {
     read_private_section: ({ p, args, records }) => {
       if (!records) throw Error('Povol přístup k deníku a fakturám pro tuto relaci v okně MCP.');
       const query = features.read_project_section.schema
-        .extend({ section: z.enum(['diary', 'invoices', 'invoicePlan']) })
+        .extend({ section: z.enum([...PRIVATE_FIELDS, 'invoicePlan']) })
         .parse(args);
       if (query.section === 'invoicePlan')
         return invoicePlan(
@@ -283,11 +283,7 @@ export function createMcpSession(host: McpHost) {
     preview_changes: ({ p, args }) => proposal(p, args),
     preview_gui: ({ args }) => editor().preview(args),
     undo_proposal: ({ p, args, records }) => {
-      if (
-        !records &&
-        last &&
-        (last.before.diary !== last.after.diary || last.before.invoices !== last.after.invoices)
-      )
+      if (!records && last && privateChanged(last.before, last.after))
         throw Error('Vrácení vyžaduje souhlas pro deník a faktury.');
       return undoProposal(p, args, last, host.routing());
     },

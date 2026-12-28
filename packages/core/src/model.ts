@@ -1,3 +1,4 @@
+import type { DiaryEntry, Site } from './site';
 import { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES } from './product-kinds';
 export { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES };
 import type { CableSizingOverrides } from './cable-sizing';
@@ -10,7 +11,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 40;
+export const SCHEMA_VERSION = 41;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1387,15 +1388,6 @@ export interface Invoice {
   amount: number;
   paid: number;
 }
-export interface DiaryEntry {
-  id: Id;
-  date: string;
-  work: string;
-  crew: string;
-  weather: string;
-  photos: string[];
-  invoiceIds: Id[];
-}
 /** Koeficienty rozpočtu v %. Chybějící hodnota = nezadáno, nic se nedoplňuje. */
 export interface CostSettings {
   /**
@@ -1469,6 +1461,7 @@ export interface Project {
   /** Klíč řádku výkazu → místnost → množství v jednotce řádku. */
   procurement?: Record<string, Record<string, ProcurementState>>;
   diary?: DiaryEntry[];
+  site?: Site;
   invoices?: Invoice[];
   materialPricesCzk?: Record<string, number>;
   equipment: Record<Id, Equipment>;

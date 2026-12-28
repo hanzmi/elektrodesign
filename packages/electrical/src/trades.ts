@@ -46,6 +46,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   schemaVersion: false,
   // deník a faktury mají samostatný souhlas
   diary: false,
+  site: false,
   invoices: false,
   name: null,
   materialPricesCzk: null,
