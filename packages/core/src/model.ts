@@ -1,3 +1,4 @@
+import type { Inspection } from './inspections';
 import type { DiaryEntry, Site } from './site';
 import { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES } from './product-kinds';
 export { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES };
@@ -11,7 +12,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 41;
+export const SCHEMA_VERSION = 42;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1462,6 +1463,7 @@ export interface Project {
   procurement?: Record<string, Record<string, ProcurementState>>;
   diary?: DiaryEntry[];
   site?: Site;
+  inspections?: Inspection[];
   invoices?: Invoice[];
   materialPricesCzk?: Record<string, number>;
   equipment: Record<Id, Equipment>;

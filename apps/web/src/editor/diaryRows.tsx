@@ -111,7 +111,7 @@ export function Choice<T extends string>({
   return (
     <label>
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value as T)}>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
         {options.map(([v, name]) => (
           <option key={v} value={v}>
             {name}

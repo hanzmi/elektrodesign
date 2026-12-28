@@ -9,13 +9,14 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { attempt } from './attempt';
 import { today } from './DiaryForm';
 import { Rows, Text } from './diaryRows';
 
 /** Karta stavby: údaje zadané jednou a historie jejich změn. */
 export function SiteCard({ done }: { done: () => void }) {
   const { t } = useTranslation();
-  const { project, dispatch } = useProjectStore();
+  const { project } = useProjectStore();
   const { log, ...saved } = project.site ?? { ...emptySite(), name: project.name, log: [] };
   const [card, setCard] = useState<Card>(saved);
   const [author, setAuthor] = useState(
@@ -27,12 +28,9 @@ export function SiteCard({ done }: { done: () => void }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        try {
-          dispatch(saveSite({ card, author, at: new Date().toISOString() }));
-          done();
-        } catch {
+        if (attempt(saveSite({ card, author, at: new Date().toISOString() })))
           setError(t('site.invalid'));
-        }
+        else done();
       }}
     >
       <div className="diary-line">

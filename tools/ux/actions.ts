@@ -1830,6 +1830,28 @@ export const actions: Action[] = [
     'diary',
     DIARY,
   ),
+  a(
+    'diary.photos',
+    'Najít fotky ze stavby podle místa',
+    'Titulek → Stavební deník → Fotografie. Vlastnosti stěny a místnosti',
+    'Realizace → Deník → Fotografie, zkratka u stěny a místnosti',
+    {
+      'editor/DiaryPhotos.tsx': ['*'],
+      'editor/MiniPlan.tsx': ['*'],
+      'editor/PlaceFields.tsx': ['*'],
+    },
+    'diary',
+    DIARY,
+  ),
+  a(
+    'diary.inspection',
+    'Zkontrolovat rozvody a dát souhlas se zakrytím',
+    'Titulek → Stavební deník → Kontroly',
+    'Realizace → Deník → Kontroly',
+    { 'editor/Inspections.tsx': ['*'] },
+    'diary',
+    DIARY,
+  ),
 
   // Výkresy a MCP
   a(

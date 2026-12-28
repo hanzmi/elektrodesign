@@ -151,6 +151,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   costStatuses: 'settings',
   diary: 'records',
   site: 'records',
+  inspections: 'records',
   invoices: 'records',
   name: 'settings',
   rulesProfile: 'settings',

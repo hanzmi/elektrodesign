@@ -38,3 +38,4 @@ export * from './wall-riser';
 export * from './light-layout';
 export * from './room-openings';
 export * from './exchange';
+export * from './site-place';

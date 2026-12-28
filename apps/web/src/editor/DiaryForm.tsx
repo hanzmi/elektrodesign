@@ -7,6 +7,9 @@ import {
   type DiaryJob,
   type DiaryPerson,
   GOODS_KINDS,
+  PHOTO_PHASES,
+  PHOTO_TRADES,
+  type PhotoInfo,
   type Id,
   type Invoice,
   carryOver,
@@ -18,7 +21,9 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { attempt } from './attempt';
 import { DiaryPhoto } from './DiaryPhoto';
+import { PlaceFields, noPlace } from './PlaceFields';
 import { Check, Choice, Num, Rows, Text } from './diaryRows';
 
 export const today = () => new Date().toLocaleDateString('sv-SE');
@@ -41,7 +46,7 @@ export function DiaryForm({
   done: () => void;
 }) {
   const { t } = useTranslation();
-  const { project, dispatch, assets, addAsset } = useProjectStore();
+  const { project, assets, addAsset } = useProjectStore();
   const bills = project.invoices ?? [];
   const [v, setV] = useState<DiaryInput>(
     () =>
@@ -72,11 +77,8 @@ export function DiaryForm({
     if (!draft && !v.work.trim() && !v.jobs?.length) return setError(t('diary.needWork'));
     if (!draft && carried && !carried.checked) return setError(t('diary.needCheck'));
     const entry = { ...v, draft: draft || undefined };
-    try {
-      dispatch(saveDiaryEntry(entry));
-    } catch {
-      return setError(t('diary.invalid'));
-    }
+    const problem = attempt(saveDiaryEntry(entry));
+    if (problem) return setError(/kontrol/.test(problem) ? problem : t('diary.invalid'));
     for (const key of v.photos) if (pending[key]) addAsset(key, pending[key]);
     done();
   }
@@ -281,13 +283,25 @@ export function DiaryForm({
         />
       </label>
       <small>{t(busy ? 'diary.photoBusy' : 'diary.photoCopy')}</small>
-      <div className="diary-images">
+      <div>
         {v.photos.map((key) => (
-          <div key={key}>
+          <div key={key} className="diary-photo">
             <DiaryPhoto bytes={pending[key] ?? assets[key]} />
+            <PhotoFields
+              value={v.photoInfo?.find((i) => i.key === key)}
+              photo={key}
+              onChange={(next) =>
+                set({ photoInfo: [...(v.photoInfo ?? []).filter((i) => i.key !== key), next] })
+              }
+            />
             <button
               type="button"
-              onClick={() => set({ photos: v.photos.filter((k) => k !== key) })}
+              onClick={() =>
+                set({
+                  photos: v.photos.filter((k) => k !== key),
+                  photoInfo: v.photoInfo?.filter((i) => i.key !== key),
+                })
+              }
             >
               {t('diary.removePhoto')}
             </button>
@@ -427,5 +441,61 @@ export function DiaryForm({
         </button>
       </div>
     </form>
+  );
+}
+
+function PhotoFields({
+  value,
+  photo,
+  onChange,
+}: {
+  value: PhotoInfo | undefined;
+  photo: string;
+  onChange: (v: PhotoInfo) => void;
+}) {
+  const { t } = useTranslation();
+  const v: PhotoInfo = value ?? {
+    key: photo,
+    takenOn: '',
+    ...noPlace,
+    trade: 'electrical',
+    phase: 'before',
+    note: '',
+    dims: '',
+    drawing: '',
+  };
+  const set = (c: Partial<PhotoInfo>) => onChange({ ...v, ...c });
+  return (
+    <details>
+      <summary>{t(value ? 'photo.info' : 'photo.addInfo')}</summary>
+      <div className="diary-line">
+        <Choice
+          label={t('photo.trade')}
+          value={v.trade}
+          options={PHOTO_TRADES.map((k) => [k, t(`photo.trades.${k}`)])}
+          onChange={(trade) => set({ trade })}
+        />
+        <Choice
+          label={t('photo.phase')}
+          value={v.phase}
+          options={PHOTO_PHASES.map((k) => [k, t(`photo.phases.${k}`)])}
+          onChange={(phase) => set({ phase })}
+        />
+        <PlaceFields value={v} onChange={set} />
+        <Text
+          label={t('photo.takenOn')}
+          type="date"
+          value={v.takenOn}
+          onChange={(takenOn) => set({ takenOn })}
+        />
+        <Text label={t('photo.dims')} value={v.dims} onChange={(dims) => set({ dims })} />
+        <Text
+          label={t('photo.drawing')}
+          value={v.drawing}
+          onChange={(drawing) => set({ drawing })}
+        />
+        <Text label={t('diary.note')} value={v.note} onChange={(note) => set({ note })} />
+      </div>
+    </details>
   );
 }
