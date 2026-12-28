@@ -92,7 +92,7 @@ function ruleStatus(
   if (own.some((f) => f.code === 'missingValue')) return 'missingValue';
   if (
     !Object.keys(p.panels).length ||
-    own.some((f) => f.code === 'rcdResidualUnknown' || f.code === 'sizingUnknown')
+    own.some((f) => ['rcdResidualUnknown', 'sizingUnknown', 'protectionUnknown'].includes(f.code))
   )
     return 'noData';
   return 'unverified';

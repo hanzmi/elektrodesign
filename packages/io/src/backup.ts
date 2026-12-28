@@ -150,6 +150,7 @@ const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, DiffGroup
   ledMaxDropPct: 'settings',
   cableSizing: 'settings',
   loads: 'settings',
+  protection: 'settings',
   routingWeights: 'settings',
   placementDefaults: 'settings',
 };

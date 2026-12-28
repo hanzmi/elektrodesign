@@ -1,5 +1,6 @@
 import { cableSizing, sizingFindings } from './cable-sizing';
 import { loadReport } from './load-balance';
+import { protectionFindings, protectionReport } from './protection';
 import type { CableRow } from './routing/table';
 import { FUSE_TERMINAL, dcFuse, dcFuseIssues, ledActuatorAmps } from './dc-fuse';
 import { resolveDevice, zoneConflicts } from '@ed/geometry';
@@ -54,6 +55,10 @@ export const PROFILE_RULES: Record<string, string[]> = {
   'PANEL.PHASE_BALANCE': ['maxImbalancePct'],
   'CABLE.VOLTAGE_DROP': ['maxDropPct', 'maxDropPctLighting'],
   'CABLE.COORDINATION': [],
+  'PROTECTION.DISCONNECT': ['voltageFactorMin', 'measuredMargin'],
+  'PROTECTION.BREAKING': ['voltageFactorMax'],
+  'PROTECTION.SELECTIVITY': [],
+  'PROTECTION.SPD': [],
 };
 
 export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
@@ -228,6 +233,16 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
       if (f.ruleId === 'CABLE.COORDINATION' && !coordination) continue;
       out.push({ ...f, severity: f.severity ?? severityOf(f.ruleId, 'warning') });
     }
+
+  if (opts.cables) {
+    const active = new Set(
+      Object.keys(PROFILE_RULES).filter((id) => id.startsWith('PROTECTION.') && params(id)),
+    );
+    if (active.size)
+      for (const f of protectionFindings(protectionReport(p, { ...opts, cables: opts.cables })))
+        if (active.has(f.ruleId))
+          out.push({ ...f, severity: f.severity ?? severityOf(f.ruleId, 'warning') });
+  }
 
   for (const panel of panels) {
     const devices = Object.values(p.panelDevices).filter((d) => d.panelId === panel.id);

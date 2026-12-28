@@ -30,6 +30,8 @@ import {
   AUTO_ROUTE_MODES,
   SOCKET_TOPOLOGIES,
   cableSizingPatch,
+  deviceProtectionSchema,
+  protectionSettingsSchema,
   demandFactorSchema,
   loadSettingsSchema,
   isId,
@@ -355,6 +357,7 @@ export const panelDeviceSchema = z.strictObject({
   breakingKa: positive,
   feederCable: z.string().nullable(),
   note: z.string().nullable(),
+  protection: deviceProtectionSchema.optional(),
 });
 
 export const circuitLabelSchema = z.strictObject({
@@ -815,6 +818,7 @@ export const projectSchema = z
     ledMaxDropPct: z.number().positive().lt(100).nullable().optional(),
     cableSizing: cableSizingPatch.optional(),
     loads: loadSettingsSchema.optional(),
+    protection: protectionSettingsSchema.optional(),
     routingWeights: z.record(z.string(), z.number()),
     catalogItems: z.array(catalogItemSnapshotSchema),
     placementDefaults: placementDefaultsSchema,
