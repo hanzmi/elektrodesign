@@ -39,6 +39,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Vzduchotechnika, voda, kanalizace a závlaha | `service_check`, `bill_of_materials`                                                                                                                                                                                | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Tepelné ztráty a podlahové vytápění         | `heat_check`, `bill_of_materials`                                                                                                                                                                                   | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Fotovoltaika, baterie a řízení spotřeby     | `energy_check`                                                                                                                                                                                                      | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
+| Výměna stavby přes IFC                      | `ifc_check`, `export_document`                                                                                                                                                                                      | příkazy (1)                                                                                                                                                            | stavba IFC4: `export_document`                                                                                                                                                                                                         |
 | Zabezpečení (EZS)                           | `alarm_system`, `alarm_check`                                                                                                                                                                                       | `preview_alarm`, příkazy (8)                                                                                                                                           | –                                                                                                                                                                                                                                      |
 | Kontroly a normy                            | `validate_project`, `validate_network`                                                                                                                                                                              | –                                                                                                                                                                      | –                                                                                                                                                                                                                                      |
 | Materiál a rozpočet                         | `bill_of_materials`, `cost_report`, `compare_offers`, `procurement_report`                                                                                                                                          | `preview_item_status`, příkazy (11)                                                                                                                                    | rozpočet XLSX: `bill_of_materials`, `cost_report`; tisk rozpočtu: `bill_of_materials`                                                                                                                                                  |
@@ -296,10 +297,10 @@ Historie návrhů projektu v tomto prohlížeči od nejnovějšího: nástroj, �
 
 Odkaz: čtení.
 
-Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; podlaží, rozvaděče a racky v jednom souboru). scale, paper a trade platí pro podlaží, trade lowVoltage nechá jen slaboproud. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.
+Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; podlaží, rozvaděče a racky v jednom souboru). scale, paper a trade platí pro podlaží, trade lowVoltage nechá jen slaboproud. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.
 
-- `document`: floor / panelSchema / panelDocs / panelModel / rackDocs / walls / complete
-- `format`: pdf / svg / dxf / glb
+- `document`: floor / building / panelSchema / panelDocs / panelModel / rackDocs / walls / complete
+- `format`: pdf / svg / dxf / glb / ifc
 - `floorId`: string
 - `panelId`: string
 - `roomId`: string
@@ -803,6 +804,16 @@ Potrubní rozvody: vzduchotechnika, voda, kanalizace a závlaha. view: issues = 
 - `offset`: integer
 - `limit`: integer
 
+### ifc_check
+
+Odkaz: čtení.
+
+Rozdíl stavby v souboru IFC (IFC4, IFC2x3) proti projektu. content = text souboru. Vrátí nové, změněné a zamčené prvky, co v souboru chybí a co se nepřenese s důvodem. S ids (nebo all) přidá příkaz building.merge s vybranými prvky a tím, co potřebují, k předložení přes edit_project. Převzetí nic nemaže a zamčené prvky nemění. Export dá export_document building.
+
+- `content` (povinné): string
+- `ids`: pole: string
+- `all`: boolean
+
 ### energy_check
 
 Odkaz: čtení.
@@ -999,6 +1010,7 @@ Schémata vrací `list_editor_commands`.
 - Vzduchotechnika, voda, kanalizace a závlaha: `project.setServices`, `unit.remove`, `unit.save`
 - Tepelné ztráty a podlahové vytápění: `heat.setRoom`, `project.setHeat`
 - Fotovoltaika, baterie a řízení spotřeby: `project.setEnergy`
+- Výměna stavby přes IFC: `building.merge`
 - Zabezpečení (EZS): `alarmLink.remove`, `alarmLink.set`, `alarmPartition.remove`, `alarmPartition.set`, `alarmUnit.remove`, `alarmUnit.set`, `alarmZone.remove`, `alarmZone.set`
 - Materiál a rozpočet: `cost.removeStatus`, `cost.saveStatus`, `cost.setGroupWaste`, `cost.updateItem`, `cost.updateSettings`, `offer.remove`, `offer.save`, `offer.setLocked`, `offer.use`, `procurement.set`, `project.materialPrice`
 - Stavební deník a faktury: `project.deleteDiaryEntry`, `project.deleteInvoice`, `project.saveDiaryEntry`, `project.saveInvoice`

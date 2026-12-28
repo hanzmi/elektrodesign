@@ -10,3 +10,4 @@ export * from './dxf';
 export * from './knxproj';
 export * from './knxprod';
 export * from './photometric-file';
+export * from './ifc';

@@ -511,6 +511,24 @@ export const scenarios: Scenario[] = [
     ribbon: ['energy.open'],
   },
   {
+    name: 'Výměna stavby přes IFC',
+    files: ['editor/IfcDialog.tsx'],
+    tools: ['ifc_check', 'export_document'],
+    commands: ['building.merge'],
+    automation: { diffBuilding: { mcp: ['ifc_check'] } },
+    ribbon: ['ifc.open'],
+    inputs: {
+      'editor/IfcDialog.tsx': [
+        { what: '.ifc', way: { mcp: ['ifc_check'], note: 'Klient pošle text souboru.' } },
+      ],
+    },
+    outputs: {
+      'editor/IfcDialog.tsx': [
+        { what: 'stavba IFC4', way: { mcp: ['export_document'], note: 'Stejný soubor.' } },
+      ],
+    },
+  },
+  {
     name: 'Zabezpečení (EZS)',
     files: ['editor/AlarmView.tsx', 'editor/AlarmCheck.tsx'],
     tools: ['alarm_system', 'alarm_check', 'preview_alarm'],

@@ -25,6 +25,7 @@ const MIME = {
   pdf: 'application/pdf',
   svg: 'image/svg+xml',
   dxf: 'application/dxf',
+  ifc: 'application/x-step',
   glb: 'model/gltf-binary',
 } as const;
 type Format = keyof typeof MIME;
@@ -58,6 +59,7 @@ const RULES: Record<
   { formats: readonly Format[]; allows: readonly (keyof Input)[] }
 > = {
   floor: { formats: ['pdf', 'svg', 'dxf'], allows: ['floorId', 'scale', 'paper', 'trade'] },
+  building: { formats: ['ifc'], allows: [] },
   panelSchema: { formats: ['pdf', 'svg'], allows: ['panelId'] },
   panelDocs: { formats: ['pdf', 'svg'], allows: ['panelId'] },
   panelModel: { formats: ['glb'], allows: ['panelId'] },
@@ -108,6 +110,12 @@ async function content(p: Project, input: Input, opts: RoutingOptions): Promise<
         return { title, bytes: new TextEncoder().encode(writeDxf(floorDrawingDxf(drawings[0]!))) };
       }
       return { title, sheets: drawings.map((d) => d.sheet) };
+    }
+    case 'building': {
+      if (!p.floorOrder.length) throw Error('Projekt nemá podlaží.');
+      const { writeIfc } = await import('@ed/io');
+      const { text } = writeIfc(p, new Date().toISOString().slice(0, 19));
+      return { title: p.name, bytes: new TextEncoder().encode(text) };
     }
     case 'panelSchema': {
       requirePanels();
@@ -240,7 +248,9 @@ export async function exportDocument(
   const chunk = doc.bytes.subarray((part - 1) * partBytes, part * partBytes);
   // text se uvozovkami v JSON prodlouží, větší proto jde také jako base64
   const plain =
-    (doc.format === 'svg' || doc.format === 'dxf') && parts === 1 && doc.bytes.length < 500_000;
+    (doc.format === 'svg' || doc.format === 'dxf' || doc.format === 'ifc') &&
+    parts === 1 &&
+    doc.bytes.length < 500_000;
   return [
     {
       type: 'text',

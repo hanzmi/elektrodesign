@@ -88,12 +88,21 @@ export const features = {
   export_document: {
     mode: 'read',
     description:
-      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; podlaží, rozvaděče a racky v jednom souboru). scale, paper a trade platí pro podlaží, trade lowVoltage nechá jen slaboproud. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
+      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; podlaží, rozvaděče a racky v jednom souboru). scale, paper a trade platí pro podlaží, trade lowVoltage nechá jen slaboproud. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
     schema: z.strictObject({
       document: z
-        .enum(['floor', 'panelSchema', 'panelDocs', 'panelModel', 'rackDocs', 'walls', 'complete'])
+        .enum([
+          'floor',
+          'building',
+          'panelSchema',
+          'panelDocs',
+          'panelModel',
+          'rackDocs',
+          'walls',
+          'complete',
+        ])
         .optional(),
-      format: z.enum(['pdf', 'svg', 'dxf', 'glb']).optional(),
+      format: z.enum(['pdf', 'svg', 'dxf', 'glb', 'ifc']).optional(),
       floorId: id.optional(),
       panelId: id.optional(),
       roomId: id.optional(),
@@ -568,6 +577,16 @@ export const features = {
         .default('issues'),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),
+    }),
+  },
+  ifc_check: {
+    mode: 'read',
+    description:
+      'Rozdíl stavby v souboru IFC (IFC4, IFC2x3) proti projektu. content = text souboru. Vrátí nové, změněné a zamčené prvky, co v souboru chybí a co se nepřenese s důvodem. S ids (nebo all) přidá příkaz building.merge s vybranými prvky a tím, co potřebují, k předložení přes edit_project. Převzetí nic nemaže a zamčené prvky nemění. Export dá export_document building.',
+    schema: z.strictObject({
+      content: z.string().min(1).max(5_000_000),
+      ids: z.array(z.string()).optional(),
+      all: z.boolean().default(false),
     }),
   },
   energy_check: {

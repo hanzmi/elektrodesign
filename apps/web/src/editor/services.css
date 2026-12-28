@@ -103,3 +103,11 @@ dialog.services td .field :is(.fui-Input, .fui-Select, input, select) {
   margin-right: 6px;
   vertical-align: middle;
 }
+
+.ifc-rows {
+  max-height: 220px;
+  overflow: auto;
+  margin: 4px 0 8px;
+  padding-left: 24px;
+  list-style: none;
+}
