@@ -4344,7 +4344,8 @@
       "entries": "Zápisy",
       "photos": "Fotografie",
       "inspections": "Kontroly",
-      "costs": "Náklady"
+      "costs": "Náklady",
+      "stages": "Etapy"
     },
     "pdf": "Stáhnout deník PDF",
     "pdfError": "PDF se nepodařilo vytvořit. Zkuste to znovu.",
@@ -4354,7 +4355,12 @@
     "page": "Strana {{n}} z {{of}}",
     "item": "Položka rozpočtu",
     "noItem": "mimo rozpočet",
-    "fromBill": "Převzít materiál z faktury {{n}} ({{count}})"
+    "fromBill": "Převzít materiál z faktury {{n}} ({{count}})",
+    "unsaved": "Zůstal tu rozepsaný zápis z {{at}}.",
+    "resume": "Pokračovat v zápisu",
+    "drop": "Zahodit",
+    "dropAsk": "Zahodit rozepsaný zápis i jeho neuložené fotky?",
+    "draftReplace": "Máte rozepsaný zápis, který ještě není uložený. Zahodit ho a začít jiný?"
   },
   "site": {
     "title": "Karta stavby",
@@ -4389,7 +4395,8 @@
     "wall": "stěna",
     "records": "Fotky a kontroly ({{n}})",
     "only": "Jen záznamy k místu: {{place}}.",
-    "showAll": "Zobrazit vše"
+    "showAll": "Zobrazit vše",
+    "docUntil": "Platnost nebo záruka do"
   },
   "photo": {
     "info": "Místo a popis fotky",
@@ -4513,5 +4520,65 @@
     "incomplete": "část řádků nemá množství",
     "repeated": "stejná dodávka z téže faktury je ve více zápisech, zkontrolujte ji",
     "negative": "spotřeba převyšuje dodávky"
+  },
+  "overview": {
+    "addEntry": "+ Přidat zápis",
+    "addPhoto": "+ Fotka",
+    "addBill": "+ Faktura",
+    "addTask": "+ Úkol",
+    "stage": "Aktuální etapa",
+    "next": "Co se blíží",
+    "nothing": "Žádný úkol, kontrola ani končící záruka s termínem.",
+    "kind": {
+      "task": "Úkol",
+      "inspection": "Kontrola",
+      "document": "Končí platnost"
+    },
+    "late": "po termínu",
+    "open": "Otevřít",
+    "more": "A další: {{n}}"
+  },
+  "stage": {
+    "one": "Etapa",
+    "add": "+ Etapa",
+    "fill": "Vyplnit obvyklé etapy",
+    "none": "Zatím žádné etapy. Obvyklé pořadí si můžete vyplnit a upravit.",
+    "name": "Název etapy",
+    "stateLabel": "Stav",
+    "state": {
+      "todo": "čeká",
+      "active": "probíhá",
+      "done": "hotovo"
+    },
+    "from": "Začátek",
+    "to": "Konec",
+    "budget": "Rozpočet etapy (Kč)",
+    "taskList": "Úkoly",
+    "addTask": "+ Úkol etapy",
+    "task": "Úkol",
+    "due": "Termín",
+    "taskDone": "Splněno",
+    "note": "Poznámka k etapě",
+    "save": "Uložit etapu",
+    "tasks": "úkoly {{done}} z {{total}}",
+    "records": "zápisy {{entries}}, fotky {{photos}}",
+    "spent": "faktury",
+    "up": "Posunout výš: {{name}}",
+    "down": "Posunout níž: {{name}}",
+    "removeAsk": "Odebrat etapu {{name}} i s jejími úkoly a odkazy na dokumenty?",
+    "shared": "Faktury u zápisů více etap: {{n}}. Do žádné etapy se nepočítají, aby se nesečetly dvakrát.",
+    "preset": {
+      "preparation": "Příprava a povolení",
+      "earthworks": "Zemní práce",
+      "foundations": "Základy",
+      "structure": "Hrubá stavba",
+      "roof": "Střecha",
+      "windows": "Okna a dveře",
+      "services": "Rozvody a instalace",
+      "plaster": "Omítky a podlahy",
+      "finishing": "Dokončovací práce",
+      "facade": "Fasáda a okolí",
+      "approval": "Revize a kolaudace"
+    }
   }
 }

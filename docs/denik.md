@@ -29,3 +29,17 @@ Model je v `packages/core/src/inspections.ts`, určení místa v `packages/geome
 - **Odhad celkem** = výdaje + dosud nevyfakturovaný plán. Vypíše položky bez ceny, překročené položky a faktury bez položky rozpočtu, protože všechny tři odhad zkreslují.
 
 Výpočet je v `packages/electrical/src/site-cost.ts`, příkazy v `packages/core/src/site-costs.ts`.
+
+## Přehled a etapy
+
+- Úvod deníku ukáže aktuální etapu, výdaje, vlastní hodiny a **co se blíží**: úkoly s termínem, kontroly, které ještě neproběhly, a dokumenty nebo záruky končící do 60 dnů. Zápis, fotka, faktura a úkol jdou přidat odtud.
+- **Etapy** od přípravy po kolaudaci jsou jen návrh, jde je přejmenovat, přeřadit i odebrat. Etapu, ke které patří zápis, odebrat nejde.
+- U etapy jsou úkoly, rozpočet, dokumenty s platností, počet zápisů a fotek, vlastní hodiny a faktury. Faktura u zápisů více etap se nepočítá do žádné a vypíše se zvlášť.
+
+Model je v `packages/core/src/site-stages.ts`.
+
+## Bez signálu
+
+- Po prvním načtení a dokončeném stažení (asi 6 MB) jde aplikace otevřít i bez připojení. Funguje deník, fotky, náklady i PDF deníku. Ostatní části fungují offline, jen když se už dřív otevřely. Soubory vybírá `apps/web/offline.ts`, pravidla jsou v `apps/web/sw.js`. Data projektu tudy nejdou.
+- **Rozepsaný zápis** se průběžně ukládá v prohlížeči i s fotkami. Po zavření stránky ho deník nabídne k dokončení.
+- **Fotky** jsou součástí projektu, automatických záloh i souboru `.edc`. Všechno je ale jen v tomto prohlížeči, na jiné zařízení je dostane jen uložený `.edc`. Po uložení zápisu s fotkou aplikace požádá prohlížeč o trvalé úložiště; vyhovět nemusí.

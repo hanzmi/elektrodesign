@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { attempt } from './attempt';
 import { today } from './DiaryForm';
+import { SiteDocs } from './SiteDocs';
 import { Rows, Text } from './diaryRows';
 
 /** Karta stavby: údaje zadané jednou a historie jejich změn. */
@@ -62,35 +63,7 @@ export function SiteCard({ done }: { done: () => void }) {
           ))
         }
       </Rows>
-      <Rows<Card['docs'][number]>
-        label={t('site.field.docs')}
-        add={t('site.addDoc')}
-        items={card.docs}
-        blank={() => ({ name: '', where: '' })}
-        onChange={(docs) => set({ docs })}
-      >
-        {(d, change) => (
-          <>
-            <Text
-              label={t('site.docName')}
-              required
-              value={d.name}
-              onChange={(name) => change({ name })}
-            />
-            <Text
-              label={t('site.docWhere')}
-              maxLength={1000}
-              value={d.where}
-              onChange={(where) => change({ where })}
-            />
-            {/^https:\/\//.test(d.where) && (
-              <a href={d.where} target="_blank" rel="noopener noreferrer">
-                {t('site.openDoc')}
-              </a>
-            )}
-          </>
-        )}
-      </Rows>
+      <SiteDocs docs={card.docs} onChange={(docs) => set({ docs })} />
       <Text wide label={t('site.author')} value={author} onChange={setAuthor} />
       {error && <p role="alert">{error}</p>}
       <div className="diary-save">

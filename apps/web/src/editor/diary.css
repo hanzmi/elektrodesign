@@ -271,3 +271,25 @@
   padding: 8px 0;
   border-bottom: 1px solid #ccdce6;
 }
+
+.diary-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0;
+}
+.diary-facts dt {
+  font-size: 12px;
+}
+.diary-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.diary-next {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+
+.site-diary [role='tablist'] {
+  margin-bottom: 14px;
+}

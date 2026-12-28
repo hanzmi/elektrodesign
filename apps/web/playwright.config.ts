@@ -5,7 +5,8 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,
   // okno jako běžný notebook s Full HD (ribbon zabírá horní část jako v Office)
-  use: { baseURL: 'http://localhost:4173' },
+  // práci bez signálu zkouší offline.spec.ts, jinde by stahování do mezipaměti jen zdržovalo
+  use: { baseURL: 'http://localhost:4173', serviceWorkers: 'block' },
   projects: [
     {
       name: 'chromium',

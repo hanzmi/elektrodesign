@@ -12,6 +12,7 @@ import {
   type PhotoInfo,
   type Id,
   type Invoice,
+  type Project,
   carryOver,
   diaryMissing,
   hoursBetween,
@@ -19,13 +20,14 @@ import {
   saveDiaryEntry,
 } from '@ed/core';
 import { invoiceDeliveries } from '@ed/electrical';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bomFor, bomRow } from '../bomView';
 import { useCatalog } from '../catalog';
 import { ids, useProjectStore } from '../store';
 import { attempt } from './attempt';
 import { DiaryPhoto } from './DiaryPhoto';
+import { type DiaryDraft, clearDraft, storeDraft } from './diaryDraft';
 import { useCableTable } from './routing';
 import { PlaceFields, noPlace } from './PlaceFields';
 import { Check, Choice, Num, Rows, Text } from './diaryRows';
@@ -35,15 +37,41 @@ export const dayText = (date: string) =>
   new Date(date + 'T12:00').toLocaleDateString('cs-CZ', { dateStyle: 'medium' });
 const WEATHER = ['clear', 'cloudy', 'rain', 'snow', 'wind', 'frost'] as const;
 
+/** Rozepsaný zápis bez odkazů na to, co mezitím z projektu zmizelo; jinak by nešel uložit. */
+function usable(e: DiaryInput, p: Project): DiaryInput {
+  const bill = (id: Id | undefined) => !!id && !!p.invoices?.some((i) => i.id === id);
+  const at = <T extends { floorId: Id | null; roomId: Id | null; wallId: Id | null }>(x: T): T => ({
+    ...x,
+    floorId: x.floorId && p.floors[x.floorId] ? x.floorId : null,
+    roomId: x.roomId && p.rooms[x.roomId] ? x.roomId : null,
+    wallId: x.wallId && p.walls[x.wallId] ? x.wallId : null,
+  });
+  return {
+    ...e,
+    id: p.diary?.some((d) => d.id === e.id) ? e.id : undefined,
+    stageId: p.siteStages?.some((s) => s.id === e.stageId) ? e.stageId : undefined,
+    invoiceIds: e.invoiceIds.filter(bill),
+    goods: e.goods?.map((g) => ({ ...g, invoiceId: bill(g.invoiceId) ? g.invoiceId : undefined })),
+    jobs: e.jobs?.map((j) => ({ ...j, roomId: j.roomId && p.rooms[j.roomId] ? j.roomId : null })),
+    photoInfo: e.photoInfo?.map(at),
+  };
+}
+
 /** Denní zápis: nahoře to, co se vyplňuje každý den, zbytek po rozbalení. */
 export function DiaryForm({
   current,
+  resumed,
+  pickPhoto,
   busy,
   setBusy,
   billLabel,
   done,
 }: {
   current: DiaryEntry | null;
+  /** Rozepsaný zápis obnovený z prohlížeče. */
+  resumed: DiaryDraft | null;
+  /** Rovnou nabídnout výběr fotky. */
+  pickPhoto: boolean;
   busy: boolean;
   setBusy: (b: boolean) => void;
   billLabel: (i: Invoice) => string;
@@ -82,8 +110,10 @@ export function DiaryForm({
   );
   const [v, setV] = useState<DiaryInput>(
     () =>
+      (resumed && usable(resumed.entry, project)) ??
       current ?? {
         date: today(),
+        stageId: project.siteStages?.find((s) => s.state === 'active')?.id,
         author: previousEntry(project.diary ?? [], today())?.author ?? '',
         work: '',
         crew: '',
@@ -92,11 +122,39 @@ export function DiaryForm({
         invoiceIds: [],
       },
   );
-  const [pending, setPending] = useState<Record<string, Uint8Array>>({});
+  const [pending, setPending] = useState<Record<string, Uint8Array>>(resumed?.photos ?? {});
   const [error, setError] = useState('');
   const [more, setMore] = useState(false);
   /** Den, ze kterého se převzaly údaje; před uložením je musí uživatel zkontrolovat. */
   const [carried, setCarried] = useState<{ date: string; checked: boolean } | null>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const picked = useRef(false);
+  useEffect(() => {
+    if (!pickPhoto || picked.current) return;
+    picked.current = true;
+    files.current?.click();
+  }, [pickPhoto]);
+  // rozepsaný text se průběžně ukládá v prohlížeči; při schování stránky hned, telefon ji může zahodit
+  const first = useRef(v);
+  useEffect(() => {
+    if (v === first.current) return;
+    const keep = () =>
+      void storeDraft({
+        projectId: project.id,
+        entry: v,
+        photos: Object.fromEntries(
+          v.photos.flatMap((k) => (pending[k] ? [[k, pending[k]] as const] : [])),
+        ),
+        savedAt: new Date().toISOString(),
+      });
+    const timer = setTimeout(keep, 400);
+    const hidden = () => document.visibilityState === 'hidden' && keep();
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, [v, pending, project.id]);
   const set = (c: Partial<DiaryInput>) => setV((old) => ({ ...old, ...c }));
   const last = previousEntry(
     (project.diary ?? []).filter((e) => e.id !== current?.id),
@@ -113,6 +171,9 @@ export function DiaryForm({
     const problem = attempt(saveDiaryEntry(entry));
     if (problem) return setError(/kontrol/.test(problem) ? problem : t('diary.invalid'));
     for (const key of v.photos) if (pending[key]) addAsset(key, pending[key]);
+    void clearDraft(project.id);
+    // bez trvalého úložiště smí prohlížeč při nedostatku místa projekt i fotky smazat
+    if (v.photos.length) void navigator.storage?.persist?.().catch(() => false);
     done();
   }
   async function addPhotos(files: File[]) {
@@ -153,6 +214,14 @@ export function DiaryForm({
           onChange={(author) => set({ author })}
         />
       </div>
+      {!!project.siteStages?.length && (
+        <Choice<string>
+          label={t('stage.one')}
+          value={v.stageId ?? ''}
+          options={[['', '—'], ...project.siteStages.map((s) => [s.id, s.name] as const)]}
+          onChange={(id) => set({ stageId: id || undefined })}
+        />
+      )}
       {last && !carried && (
         <button
           type="button"
@@ -310,6 +379,7 @@ export function DiaryForm({
       <label>
         {t('diary.photos')}
         <input
+          ref={files}
           type="file"
           multiple
           accept="image/jpeg,image/png"

@@ -6,7 +6,14 @@ import type { Project } from './model';
 /** Stavební deník: karta stavby a denní zápisy. Pracovní evidence, ne zákonný elektronický deník. */
 
 /** Osobní a finanční údaje stavby. MCP je vydá a změní jen se zvláštním souhlasem. */
-export const PRIVATE_FIELDS = ['diary', 'invoices', 'site', 'inspections', 'siteCosts'] as const;
+export const PRIVATE_FIELDS = [
+  'diary',
+  'invoices',
+  'site',
+  'inspections',
+  'siteCosts',
+  'siteStages',
+] as const;
 export const isPrivateField = (key: string) => (PRIVATE_FIELDS as readonly string[]).includes(key);
 export const privateChanged = (a: Project, b: Project) =>
   PRIVATE_FIELDS.some((key) => a[key] !== b[key]);
@@ -40,7 +47,13 @@ const party = z.strictObject({
   licence: line,
   contact: line,
 });
-const siteDoc = z.strictObject({ id: key, name: line.min(1), where: z.string().trim().max(1000) });
+export const siteDocSchema = z.strictObject({
+  id: key,
+  name: line.min(1),
+  where: z.string().trim().max(1000),
+  /** Konec platnosti nebo záruky. */
+  until: day.optional(),
+});
 const cardSchema = z.strictObject({
   name: line,
   address: line,
@@ -50,7 +63,7 @@ const cardSchema = z.strictObject({
   permitDate: day.or(z.literal('')),
   permitBy: line,
   parties: z.array(party).max(100),
-  docs: z.array(siteDoc).max(200),
+  docs: z.array(siteDocSchema).max(200),
 });
 export type SiteCard = z.infer<typeof cardSchema>;
 export type SiteParty = SiteCard['parties'][number];
@@ -83,7 +96,7 @@ const describe = (card: SiteCard, field: SiteChange['field']): string =>
         .map((p) => [p.role, p.name, p.duty, p.licence, p.contact].filter(Boolean).join(', '))
         .join('; ')
     : field === 'docs'
-      ? card.docs.map((d) => [d.name, d.where].filter(Boolean).join(': ')).join('; ')
+      ? card.docs.map((d) => [d.name, d.where, d.until].filter(Boolean).join(': ')).join('; ')
       : card[field];
 
 /** Uloží kartu stavby a sám zapíše, co se změnilo. */
@@ -191,6 +204,8 @@ export type PhotoInfo = z.infer<typeof photoInfo>;
 /** Podrobnosti zápisu. Starší zápisy je nemají. */
 const details = {
   draft: z.boolean().optional(),
+  /** Etapa stavby. */
+  stageId: key.optional(),
   author: line.optional(),
   siteState: line.optional(),
   people: z.array(person).max(200).optional(),
@@ -251,6 +266,7 @@ export const saveDiaryEntry = defineCommand<DiaryInput>(
       ) ||
       new Set(v.photoInfo?.map((i) => i.key)).size !== (v.photoInfo?.length ?? 0) ||
       lists.some((l) => l && new Set(l.map((x) => x.id)).size !== l.length) ||
+      (v.stageId && !draft.siteStages?.some((s) => s.id === v.stageId)) ||
       (v.noGoods && v.goods?.length) ||
       (v.noMachinery && v.machinery)
     )

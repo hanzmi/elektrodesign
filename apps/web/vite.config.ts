@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { type Plugin, defineConfig } from 'vite';
+import { offline } from './offline';
 import { type Env, handleBugReport } from '../../worker/index';
 
 /**
@@ -88,5 +89,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react(), fullReloadOnDomainChange(), bugReportApi()],
+  plugins: [react(), fullReloadOnDomainChange(), bugReportApi(), offline()],
 });

@@ -1,0 +1,136 @@
+import { z } from 'zod';
+import { CommandError, defineCommand } from './command';
+import type { Id } from './ids';
+import type { Project } from './model';
+import { type DiaryEntry, diaryHours, siteDocSchema } from './site';
+
+/** Etapy stavby s úkoly. Výchozí názvy jsou jen návrh, stavebník si je upraví. */
+export const STAGE_PRESET = [
+  'preparation',
+  'earthworks',
+  'foundations',
+  'structure',
+  'roof',
+  'windows',
+  'services',
+  'plaster',
+  'finishing',
+  'facade',
+  'approval',
+] as const;
+const key = z.string().min(1).max(64);
+const line = z.string().trim().max(300);
+const day = z.iso.date().or(z.literal(''));
+export const stageSchema = z.strictObject({
+  id: key,
+  name: line.min(1),
+  state: z.enum(['todo', 'active', 'done']),
+  from: day,
+  to: day,
+  /** Rozpočet etapy v haléřích; null = nezadaný. */
+  budgetCents: z.int().nonnegative().max(1e12).nullable(),
+  note: z.string().trim().max(4000),
+  tasks: z
+    .array(z.strictObject({ id: key, text: line.min(1), due: day, done: z.boolean() }))
+    .max(500),
+  docs: z.array(siteDocSchema).max(200),
+});
+export type SiteStage = z.infer<typeof stageSchema>;
+const listSchema = z.array(stageSchema).max(100);
+
+/** Uloží celý seznam etap v pořadí. Etapu, ke které patří zápis, odebrat nejde. */
+export const saveStages = defineCommand<{ stages: SiteStage[] }>(
+  'site.saveStages',
+  (draft, { stages }) => {
+    const parsed = listSchema.safeParse(stages);
+    if (!parsed.success) throw new CommandError('Neplatná etapa');
+    const next = parsed.data;
+    const ids = new Set(next.map((s) => s.id));
+    if (
+      ids.size !== next.length ||
+      next.some(
+        (s) =>
+          (s.from && s.to && s.from > s.to) ||
+          new Set(s.tasks.map((x) => x.id)).size !== s.tasks.length,
+      )
+    )
+      throw new CommandError('Neplatná etapa');
+    if (
+      draft.siteStages?.some((s) => !ids.has(s.id) && draft.diary?.some((e) => e.stageId === s.id))
+    )
+      throw new CommandError('Etapa má denní zápisy, nejdřív je převeďte jinam');
+    draft.siteStages = next;
+  },
+  z.strictObject({ stages: listSchema }),
+);
+
+export interface StageSummary {
+  stage: SiteStage;
+  done: number;
+  total: number;
+  entries: number;
+  photos: number;
+  ownHours: number;
+  /** Faktury, které mají zápisy jen v této etapě. */
+  billIds: Id[];
+}
+/** Postup etap. Faktura ve více etapách se nepřičte žádné z nich, vrátí se zvlášť. */
+export function stageSummaries(p: Project): { stages: StageSummary[]; sharedBillIds: Id[] } {
+  const entries = (p.diary ?? []).filter((e) => !e.draft);
+  const homes = new Map<Id, Set<string>>();
+  for (const e of entries)
+    for (const bill of e.invoiceIds)
+      homes.set(bill, (homes.get(bill) ?? new Set()).add(e.stageId ?? ''));
+  const only = (stage: string) => (bill: Id) =>
+    homes.get(bill)!.size === 1 && homes.get(bill)!.has(stage);
+  return {
+    stages: (p.siteStages ?? []).map((stage) => {
+      const own: DiaryEntry[] = entries.filter((e) => e.stageId === stage.id);
+      return {
+        stage,
+        done: stage.tasks.filter((x) => x.done).length,
+        total: stage.tasks.length,
+        entries: own.length,
+        photos: own.reduce((n, e) => n + e.photos.length, 0),
+        ownHours: diaryHours(own).own,
+        billIds: [...homes.keys()].filter(only(stage.id)),
+      };
+    }),
+    sharedBillIds: [...homes].flatMap(([bill, set]) => (set.size > 1 ? [bill] : [])),
+  };
+}
+
+export interface Upcoming {
+  kind: 'task' | 'inspection' | 'document';
+  id: string;
+  name: string;
+  date: string;
+  late: boolean;
+}
+/** Kolik dní předem se připomene konec platnosti dokumentu nebo záruky. */
+export const DOC_NOTICE_DAYS = 60;
+/** Nesplněné úkoly s termínem, kontroly, které neproběhly, a končící záruky; od nejbližších. */
+export function upcoming(p: Project, today: string): Upcoming[] {
+  const limit = new Date(Date.parse(today) + DOC_NOTICE_DAYS * 864e5).toISOString().slice(0, 10);
+  const docs = [...(p.site?.docs ?? []), ...(p.siteStages ?? []).flatMap((s) => s.docs)];
+  return [
+    ...(p.siteStages ?? []).flatMap((s) =>
+      s.tasks
+        .filter((x) => x.due && !x.done)
+        .map((x) => ({ kind: 'task' as const, id: x.id, name: x.text, date: x.due })),
+    ),
+    ...(p.inspections ?? [])
+      .filter((i) => i.result === 'pending')
+      .map((i) => ({ kind: 'inspection' as const, id: i.id, name: i.name, date: i.date })),
+    ...docs
+      .filter((d) => d.until && d.until <= limit)
+      .map((d) => ({ kind: 'document' as const, id: d.id, name: d.name, date: d.until! })),
+  ]
+    .map((x) => ({ ...x, late: x.date < today }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+/** Probíhající etapa, jinak první nezačatá. */
+export const currentStage = (p: Project): SiteStage | null =>
+  p.siteStages?.find((s) => s.state === 'active') ??
+  p.siteStages?.find((s) => s.state === 'todo') ??
+  null;

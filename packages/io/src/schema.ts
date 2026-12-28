@@ -50,6 +50,7 @@ import {
   diaryEntrySchema,
   inspectionSchema,
   siteCostsSchema,
+  stageSchema,
   siteSchema,
 } from '@ed/core';
 import { z } from 'zod';
@@ -1097,6 +1098,7 @@ export const projectSchema = z
     site: siteSchema.optional(),
     inspections: z.array(inspectionSchema).optional(),
     siteCosts: siteCostsSchema.optional(),
+    siteStages: z.array(stageSchema).optional(),
     diary: z
       .array(diaryEntrySchema)
       .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
