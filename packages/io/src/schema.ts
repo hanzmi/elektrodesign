@@ -47,6 +47,8 @@ import {
   ALARM_CONNECTIONS,
   ALARM_TAMPERS,
   ALARM_ZONE_TYPES,
+  diaryEntrySchema,
+  siteSchema,
 } from '@ed/core';
 import { z } from 'zod';
 
@@ -1090,18 +1092,9 @@ export const projectSchema = z
     alarmLinks: z.record(z.string(), alarmLinkSchema),
     knxFunctions: z.record(z.string(), knxFunctionSchema),
     photometries: z.record(z.string(), photometrySchema),
+    site: siteSchema.optional(),
     diary: z
-      .array(
-        z.object({
-          id,
-          date: z.iso.date(),
-          work: z.string().trim().min(1).max(10000),
-          crew: z.string().max(300),
-          weather: z.string().max(120),
-          photos: z.array(z.string().regex(/^diary\/[a-f0-9-]{36}\.jpg$/)),
-          invoiceIds: z.array(id),
-        }),
-      )
+      .array(diaryEntrySchema)
       .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
       .optional(),
     invoices: z

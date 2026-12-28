@@ -150,6 +150,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   procurement: 'catalog',
   costStatuses: 'settings',
   diary: 'records',
+  site: 'records',
   invoices: 'records',
   name: 'settings',
   rulesProfile: 'settings',

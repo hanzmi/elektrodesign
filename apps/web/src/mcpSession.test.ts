@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
-import { type Id, type Project, renameProject } from '@ed/core';
+import { type Id, type Project, emptySite, renameProject } from '@ed/core';
 import { setDeviceFlags } from '@ed/geometry';
 import { loadEdc } from '@ed/io';
 import { loadBuiltinProfile } from '@ed/rules';
@@ -338,6 +338,11 @@ describe('soukromá data a konec relace', () => {
     session.approve(pending!);
     expect((await read(true)).total).toBe(1);
     await expect(call('undo_proposal', { proposalId })).rejects.toThrow('souhlas pro deník');
+    // karta stavby má stejnou ochranu jako deník
+    const card = { ...emptySite(), name: 'Dům' };
+    const site = command('site.save', { card, author: '', at: '2026-12-28T08:00:00.000Z' });
+    await expect(edit([site])).rejects.toThrow('souhlas');
+    await expect(call('read_private_section', { section: 'site' }, false)).rejects.toThrow();
     session.allowRecords(false);
     await expect(read(true)).rejects.toThrow('Povol přístup');
     await expect(call('undo_proposal', { proposalId }, true)).rejects.toThrow('souhlas pro deník');
