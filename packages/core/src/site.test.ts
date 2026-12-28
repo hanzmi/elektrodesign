@@ -37,6 +37,19 @@ const person = (c = {}) => ({
 });
 
 describe('karta stavby', () => {
+  it('uloží místo na mapě, změnu zapíše a neplatné odmítne', () => {
+    const save = (place?: { lat: number; lon: number }) =>
+      saveSite({ card: { ...emptySite(), ...(place && { place }) }, at, author: 'Jan' });
+    const { project, user } = fixture();
+    const a = execute(project, save({ lat: 49.19522, lon: 16.60796 }), user).state;
+    expect(a.site?.place).toEqual({ lat: 49.19522, lon: 16.60796 });
+    expect(a.site?.log).toMatchObject([
+      { field: 'place', before: '', after: '49.19522, 16.60796' },
+    ]);
+    expect(execute(a, save(), user).state.site?.place).toBeUndefined();
+    expect(() => execute(a, save({ lat: 95, lon: 16 }), user)).toThrow('Neplatná');
+  });
+
   it('zapíše jen skutečné změny a stejná karta nic nezmění', () => {
     const { project, user } = fixture();
     const card = { ...emptySite(), name: 'Dům', permitNo: '12/2026' };

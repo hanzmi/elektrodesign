@@ -12,6 +12,7 @@ import { useProjectStore } from '../store';
 import { attempt } from './attempt';
 import { today } from './DiaryForm';
 import { SiteDocs } from './SiteDocs';
+import { SiteMap } from './SiteMap';
 import { Rows, Text } from './diaryRows';
 
 /** Karta stavby: údaje zadané jednou a historie jejich změn. */
@@ -24,6 +25,7 @@ export function SiteCard({ done }: { done: () => void }) {
     log.at(-1)?.author ?? previousEntry(project.diary ?? [], today())?.author ?? '',
   );
   const [error, setError] = useState('');
+  const [map, setMap] = useState(false);
   const set = (c: Partial<Card>) => setCard((old) => ({ ...old, ...c }));
   return (
     <form
@@ -44,6 +46,36 @@ export function SiteCard({ done }: { done: () => void }) {
             onChange={(value) => set({ [field]: value })}
           />
         ))}
+      </div>
+      <div className="site-place">
+        <div className="diary-quick">
+          <button type="button" aria-expanded={map} onClick={() => setMap(!map)}>
+            {t(map ? 'siteMap.close' : card.place ? 'siteMap.change' : 'siteMap.open')}
+          </button>
+          {card.place && (
+            <button type="button" onClick={() => setCard(({ place: _, ...rest }) => rest)}>
+              {t('siteMap.remove')}
+            </button>
+          )}
+        </div>
+        {card.place && (
+          <span>
+            {t('siteMap.chosen', {
+              lat: card.place.lat.toLocaleString('cs-CZ', { minimumFractionDigits: 5 }),
+              lon: card.place.lon.toLocaleString('cs-CZ', { minimumFractionDigits: 5 }),
+            })}
+          </span>
+        )}
+        {map && (
+          <SiteMap
+            place={card.place}
+            address={card.address}
+            onChange={(place, address) =>
+              // vyplněnou adresu výběr nepřepíše
+              setCard((old) => ({ ...old, place, address: old.address || address || '' }))
+            }
+          />
+        )}
       </div>
       <Rows<SiteParty>
         label={t('site.field.parties')}

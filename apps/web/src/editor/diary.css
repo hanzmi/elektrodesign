@@ -293,3 +293,43 @@
 .site-diary [role='tablist'] {
   margin-bottom: 14px;
 }
+.site-place,
+.site-map {
+  display: grid;
+  gap: 8px;
+}
+.site-diary .site-map input[type='search'] {
+  flex: none;
+  width: 100%;
+}
+.site-map-view {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #c9d3da;
+  border-radius: 6px;
+  background: #e9eef1;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.site-map-view > * {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.site-map-pin path {
+  fill: #c62828;
+  stroke: #fff;
+}
+.site-map-pin circle {
+  fill: #fff;
+}
+.site-map-found {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-map-found button {
+  width: 100%;
+  text-align: left;
+}

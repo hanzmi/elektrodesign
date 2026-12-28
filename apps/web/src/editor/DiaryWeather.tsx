@@ -1,4 +1,4 @@
-import { type WeatherStation, distanceKm, setWeatherStation } from '@ed/core';
+import { type WeatherStation, nearestStations, setWeatherStation } from '@ed/core';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
@@ -19,7 +19,10 @@ export function DiaryWeather({
   onChange: (change: (old: string) => string) => void;
 }) {
   const { t } = useTranslation();
-  const station = useProjectStore((s) => s.project.site?.weatherStation);
+  const chosen = useProjectStore((s) => s.project.site?.weatherStation);
+  const place = useProjectStore((s) => s.project.site?.place);
+  const [near, setNear] = useState<WeatherStation | null>(null);
+  const station = chosen ?? (place ? near : null);
   const [state, setState] = useState<'idle' | 'busy' | 'none' | 'error' | 'noPlace'>('idle');
   const [list, setList] = useState<(WeatherStation & { km?: number })[] | null>(null);
   const run = useRef(0);
@@ -44,9 +47,23 @@ export function DiaryWeather({
       setState('error');
     }
   });
+  // bez vybrané stanice se bere nejbližší k místu stavby, do projektu se neukládá
+  const waiting = !chosen && !!place && !near;
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    loadStations().then(
+      (all) => live && setNear(nearestStations(all, place)[0] ?? null),
+      () => live && setState('error'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [waiting, place]);
   const id = station?.id;
   const name = station?.name;
   useEffect(() => {
+    if (waiting) return;
     const opened = first.current;
     first.current = false;
     if (!id || !name || !/^\d{4}-\d\d-\d\d$/.test(date) || date > today()) return;
@@ -56,12 +73,13 @@ export function DiaryWeather({
       run.current++;
       first.current = opened;
     };
-  }, [id, name, date, auto]);
+  }, [waiting, id, name, date, auto]);
 
   async function choose() {
     setState('busy');
     try {
-      setList(await loadStations());
+      const all = await loadStations();
+      setList(place ? nearestStations(all, place) : all);
       setState('idle');
     } catch {
       setState('error');
@@ -72,10 +90,7 @@ export function DiaryWeather({
       ({ coords }) => {
         const here = { lat: coords.latitude, lon: coords.longitude };
         setState('idle');
-        setList(
-          (old) =>
-            old && old.map((s) => ({ ...s, km: distanceKm(here, s) })).sort((a, b) => a.km - b.km),
-        );
+        setList((old) => old && nearestStations(old, here));
       },
       () => setState('noPlace'),
       { timeout: 10_000, maximumAge: 600_000 },

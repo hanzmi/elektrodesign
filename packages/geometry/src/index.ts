@@ -28,6 +28,7 @@ export * from './starter-layout';
 export * from './wall-elevation';
 export * from './building-model';
 export * from './masonry';
+export * from './web-map';
 export * from './passage-commands';
 export * from './masonry-order';
 export * from './masonry-run';

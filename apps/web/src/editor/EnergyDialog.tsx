@@ -20,6 +20,8 @@ export function EnergyDialog({ onClose }: { onClose: () => void }) {
     if (!ref.current?.open) ref.current?.showModal();
   }, []);
   const e: EnergySettings = p.energy ?? {};
+  // jen na desetinu stupně: výpočtu slunce stačí a přesné místo zůstane v soukromé kartě stavby
+  const siteLatitude = p.site?.place ? Math.round(p.site.place.lat * 10) / 10 : null;
   const results = useMemo(
     () => (p.energy?.days ?? []).map((d) => simulateDay(p.energy!, d)),
     [p.energy],
@@ -88,6 +90,11 @@ export function EnergyDialog({ onClose }: { onClose: () => void }) {
           testId="energy-latitude"
           onCommit={(latitude) => save({ latitude })}
         />
+        {siteLatitude !== null && siteLatitude !== e.latitude && (
+          <button type="button" onClick={() => save({ latitude: siteLatitude })}>
+            {t('energy.fromSite', { lat: siteLatitude.toLocaleString('cs-CZ') })}
+          </button>
+        )}
         <OptionalNumberField
           label={t('energy.importKw')}
           value={e.importKw ?? null}

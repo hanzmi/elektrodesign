@@ -4171,7 +4171,8 @@
       "gridOver": "Odběr ze sítě překračuje dovolený výkon",
       "notDelivered": "Řízený spotřebič nedostal celou energii",
       "backupShort": "Záloha nestačí po celý výpadek"
-    }
+    },
+    "fromSite": "Převzít z místa stavby: {{lat}}°"
   },
   "ifc": {
     "open": "IFC",
@@ -4374,7 +4375,8 @@
       "permitDate": "Datum povolení",
       "permitBy": "Povolil",
       "parties": "Účastníci stavby",
-      "docs": "Dokumentace"
+      "docs": "Dokumentace",
+      "place": "Místo na mapě"
     },
     "addParty": "+ Účastník",
     "party": {
@@ -4613,5 +4615,32 @@
       "error": "Data ČHMÚ teď nejdou načíst. Zapište počasí ručně.",
       "noPlace": "Polohu se nepodařilo zjistit. Vyberte stanici ze seznamu."
     }
+  },
+  "siteMap": {
+    "open": "Vybrat místo na mapě",
+    "change": "Změnit místo na mapě",
+    "close": "Zavřít mapu",
+    "remove": "Odebrat místo",
+    "chosen": "Místo stavby: {{lat}}° s. š., {{lon}}° v. d.",
+    "search": "Hledat adresu",
+    "find": "Najít",
+    "here": "Moje poloha",
+    "layer": {
+      "map": "Mapa",
+      "photo": "Letecký snímek"
+    },
+    "zoomIn": "Přiblížit",
+    "zoomOut": "Oddálit",
+    "label": "Mapa pro výběr místa stavby. Šipky posouvají, plus a minus mění přiblížení, Enter vybere střed.",
+    "hint": {
+      "idle": "Klepnutím do mapy označíte stavbu. Potom kartu uložte.",
+      "busy": "Hledám…",
+      "none": "Adresa se nenašla. Zkuste ji zkrátit nebo klepněte do mapy.",
+      "error": "Hledání teď nefunguje. Zkuste to znovu nebo klepněte do mapy.",
+      "noPlace": "Polohu se nepodařilo zjistit. Najděte adresu nebo klepněte do mapy.",
+      "outside": "Vaše poloha je mimo území, které mapa pokrývá."
+    },
+    "source": "Podklad: ČÚZK – on-line. Prohlížený výřez a hledaná adresa se posílají ČÚZK.",
+    "terms": "Podmínky služby"
   }
 }
