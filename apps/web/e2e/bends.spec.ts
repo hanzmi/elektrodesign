@@ -292,3 +292,65 @@ test('smazaná trasa nenechá v půdorysu koncové body', async ({ page }) => {
   await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 0');
   await expect.poll(() => routeNodes(page)).toBe(0);
 });
+
+/** Poloměr kuliček na plátně v px obrazovky. */
+async function radii(page: Page, name: string) {
+  return page.evaluate((n) => {
+    type Circle = { radius(): number; getAbsoluteScale(): { x: number } };
+    const K = (
+      window as unknown as {
+        Konva: { stages: Array<{ container(): HTMLElement; find(sel: string): Circle[] }> };
+      }
+    ).Konva;
+    const stage = K.stages.find((st) => st.container().closest('[data-testid="editor"]'))!;
+    return stage.find(`.${n}`).map((c) => c.radius() * c.getAbsoluteScale().x);
+  }, name);
+}
+
+test('kuličky vodiče mají při každém přiblížení velikost podle px, ne podle hrubší meze', async ({
+  page,
+}) => {
+  await setup(page);
+  const line = (await centers(page, { testid: 'link-line' }))[0]!;
+  await expect.poll(() => hitName(page, line)).not.toBeNull();
+  await page.mouse.click(line.x, line.y);
+  await expect(page.getByTestId('cable-properties')).toBeVisible();
+  const editor = page.getByTestId('editor');
+  const scale = async () => Number(await editor.getAttribute('data-scale'));
+  await page.mouse.move(line.x, line.y);
+  for (let step = 0; step < 12 && (await scale()) < 0.5; step++) {
+    const before = await scale();
+    await page.mouse.wheel(0, -200);
+    await expect.poll(scale).toBeGreaterThan(before);
+  }
+  const k = await scale();
+  expect(k).toBeGreaterThanOrEqual(0.5);
+  // kulička uprostřed = 0,75 × max(6 px, 21,6 mm)
+  await expect
+    .poll(async () => (await radii(page, 'cable-bend-mid'))[0])
+    .toBeCloseTo(0.75 * Math.max(6, 21.6 * k), 1);
+});
+
+test('uzel trasy: tažení ho posune, zpět ho vrátí', async ({ page }) => {
+  await newProject(page);
+  await useTool(page, 'Trasa');
+  await clickMm(page, 500, 1000);
+  await clickMm(page, 3000, 1000);
+  await page.keyboard.press('Enter');
+  await selectMode(page);
+  await expect.poll(() => routeNodes(page)).toBe(2);
+
+  const from = await screen(page, 500, 1000);
+  const to = await screen(page, 500, 2000);
+  await expect.poll(() => hitName(page, from)).not.toBeNull();
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + 5, { steps: 2 });
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+  await clickMm(page, 500, 2000);
+  await expect(page.getByTestId('route-position')).toHaveText('x 500 mm, y 2000 mm');
+  await expect.poll(() => routeNodes(page)).toBe(2);
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('route-position')).toHaveText('x 500 mm, y 1000 mm');
+});

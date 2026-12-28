@@ -54,8 +54,11 @@ export const LinkLayer = memo(function LinkLayer(props: {
   labels: Map<Id, string>;
   showLabels: boolean;
   px: (n: number) => number;
-  /** Dosah magnetu kuliček zalomení v mm (10 px). */
-  magnetMm: number;
+  /**
+   * Přesný přepočet px → mm pro kuličky zalomení (`px` má nejmenší hodnotu a při velkém
+   * přiblížení by je zvětšil); null = není vybraný vodič, takže se vrstva nepřekresluje.
+   */
+  handlePx: ((n: number) => number) | null;
   /** Náhled návrhu: prvky s novým připojením a nové vazby (ovladač|cíl). */
   preview?: { devices: Set<Id>; links: Set<string> } | undefined;
   /** Kabely po trasách (M4) podle klíče `prvek#druh`; bez trasy zůstane přímá čára. */
@@ -319,7 +322,8 @@ export const LinkLayer = memo(function LinkLayer(props: {
     Object.values(p.cables).some(
       (x) => x.deviceId === sc.deviceId && x.kind === sc.kind && x.locked,
     );
-  if (sc && pickable && !scLocked && props.onBend) {
+  const { handlePx } = props;
+  if (sc && pickable && !scLocked && props.onBend && handlePx) {
     let pts: Point[] = sc.planPoints ?? (sc.points.length >= 2 ? sc.points : []);
     if (pts.length < 2) {
       const a = centerOf(sc.deviceId);
@@ -335,14 +339,14 @@ export const LinkLayer = memo(function LinkLayer(props: {
         <BendHandles
           points={xy}
           editable={() => sc.status === 'free'}
-          radius={Math.max(px(6), w * 1.2)}
+          radius={Math.max(handlePx(6), w * 1.2)}
           color={HIGHLIGHT}
           snap={props.snap ?? (() => null)}
           name="cable-bend"
           activeIndex={props.bendIndex}
           onPointClick={props.onPointClick}
           onClick={() => props.onSelectCable?.(sc.deviceId, sc.kind)}
-          magnet={props.magnetMm}
+          magnet={handlePx(10)}
           onSplit={(i, at) => onBend(sc, [...inner.slice(0, i), at, ...inner.slice(i)])}
           onShift={(i, by) => onBend(sc, shiftSegment(xy, i, by).slice(1, -1))}
           onMove={(i, at) =>
