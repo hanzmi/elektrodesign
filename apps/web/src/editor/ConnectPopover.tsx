@@ -53,6 +53,7 @@ import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { TextField } from './fields';
 import { deviceCaption, functionName } from '../proposalText';
 import { useProjectStore } from '../store';
+import { Switcher } from '../ui/controls';
 
 /** Kategorie, které ovládají jiné prvky (spínač, KNX tlačítko a čidla, PIR). */
 export const CONTROLLER_CATEGORIES: readonly CatalogItem['category'][] = [
@@ -393,22 +394,16 @@ export function ConnectPopover(props: {
       {connectable && (
         <>
           <LinkStatus deviceId={d.id} labels={props.labels} testId="connect-status" />
-          <div className="segmented" role="tablist">
-            <button
-              className={form.mode === 'panel' ? 'active' : ''}
-              onClick={() => setForm({ ...form, mode: 'panel' })}
-              data-testid="connect-mode-panel"
-            >
-              {t('link.toPanel')}
-            </button>
-            <button
-              className={form.mode === 'device' ? 'active' : ''}
-              onClick={() => setForm({ ...form, mode: 'device' })}
-              data-testid="connect-mode-device"
-            >
-              {t('link.toDevice')}
-            </button>
-          </div>
+          <Switcher
+            label={t('link.target')}
+            testId="connect-mode-"
+            value={form.mode}
+            options={[
+              ['panel', t('link.toPanel')],
+              ['device', t('link.toDevice')],
+            ]}
+            onChange={(mode) => setForm({ ...form, mode })}
+          />
 
           {form.mode === 'panel' && panels.length === 0 && (
             <p className="hint">{t('link.noPanel')}</p>

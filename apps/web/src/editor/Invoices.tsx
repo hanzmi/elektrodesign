@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { keyPadInput } from './keyPadInput';
 import './invoices.css';
+import { Action } from '../ui/controls';
 
 export function Invoices({
   rows,
@@ -509,7 +510,8 @@ export function Invoices({
                       <button disabled={!!editing} onClick={() => open(i)}>
                         {t('invoice.edit')}
                       </button>
-                      <button
+                      <Action
+                        kind="danger"
                         disabled={!!editing}
                         onClick={() => {
                           if (window.confirm(t('invoice.confirm', { number: i.number })))
@@ -517,7 +519,7 @@ export function Invoices({
                         }}
                       >
                         {t('invoice.delete')}
-                      </button>
+                      </Action>
                     </td>
                   </tr>
                 ))}

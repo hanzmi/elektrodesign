@@ -51,7 +51,7 @@
 }
 .site-diary button {
   background: #fff;
-  color: #165374;
+  color: var(--ui-accent-strong);
   border: 1px solid #96b1c2;
   border-radius: 6px;
   padding: 8px 13px;
@@ -59,7 +59,7 @@
   cursor: pointer;
 }
 .site-diary button.primary {
-  background: #075784;
+  background: var(--ui-accent);
   color: white;
   border: 0;
 }

@@ -15,6 +15,7 @@ import { deviceCaption } from '../proposalText';
 import { useProjectStore } from '../store';
 import { useCircuitLabels } from './circuit-labels';
 import { NumberField, TextField } from './fields';
+import { Action } from '../ui/controls';
 
 /** „192.168.10.100 – 192.168.10.199“ → rozsah; prázdné = bez DHCP, undefined = nečitelné. */
 export function parseRange(text: string): { from: string; to: string } | null | undefined {
@@ -85,7 +86,7 @@ export function VlanPlan() {
         {t('vlan.add')}
       </button>
       {vlans.length > 0 && (
-        <table className="knx-ga">
+        <table className="ui-table">
           <thead>
             <tr>
               {['vid', 'name', 'subnet', 'gateway', 'dhcp', 'state'].map((k) => (
@@ -154,13 +155,14 @@ export function VlanPlan() {
                       />
                       {t('network.locked')}
                     </label>
-                    <button
-                      className="linklike"
+                    <Action
+                      kind="danger"
+                      small
                       disabled={v.locked || v.addresses > 0}
                       onClick={() => dispatch(removeVlan({ id: v.id }))}
                     >
                       {t('network.remove')}
-                    </button>
+                    </Action>
                   </td>
                 </tr>
               );
@@ -216,7 +218,7 @@ export function VlanPlan() {
         </div>
       )}
       {addresses.length > 0 && (
-        <table className="knx-ga">
+        <table className="ui-table">
           <thead>
             <tr>
               <th>{t('vlan.owner')}</th>
@@ -261,13 +263,14 @@ export function VlanPlan() {
                       />
                       {t('network.locked')}
                     </label>
-                    <button
-                      className="linklike"
+                    <Action
+                      kind="danger"
+                      small
                       disabled={a.locked || fixed}
                       onClick={() => dispatch(removeNetAddress({ id: a.id }))}
                     >
                       {t('network.remove')}
-                    </button>
+                    </Action>
                   </td>
                 </tr>
               );

@@ -90,6 +90,7 @@ import { ignoresProjectShortcuts, isPlanShortcutTarget } from './shortcuts';
 import { newProject, useProjectStore } from './store';
 
 import { ProjectLibrary } from './ProjectLibrary';
+import { Action, Notice } from './ui/controls';
 
 const ImportDialog = lazy(() =>
   import('./import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
@@ -521,17 +522,17 @@ export function App() {
           <span className="brand">
             <FlashRegular aria-hidden /> <span>{t('app.title')}</span>
           </span>
-          <button
-            className="buildings-link"
+          <Action
+            kind="quiet"
+            icon={<FolderRegular aria-hidden />}
             disabled={!ready || busy}
             onClick={() => {
               setMessage(null);
               setShowLibrary('projects');
             }}
           >
-            <FolderRegular aria-hidden />
             {t('buildings.title')}
-          </button>
+          </Action>
           <input
             className="project-name"
             disabled={busy || !ready}
@@ -574,10 +575,14 @@ export function App() {
           {mainView === 'plan' && <Lighting disabled={!ready || busy} />}
           <RoomBudget disabled={!ready || busy} />
           <SiteDiary disabled={!ready || busy} />
-          <button className="buildings-link" data-mcp-open="" onClick={() => changeMode(!simple)}>
-            <OptionsRegular aria-hidden />
+          <Action
+            kind="quiet"
+            icon={<OptionsRegular aria-hidden />}
+            data-mcp-open=""
+            onClick={() => changeMode(!simple)}
+          >
             {t(simple ? 'setup.full' : 'setup.basic')}
-          </button>
+          </Action>
           <BugReport />
         </header>
         <input
@@ -757,11 +762,7 @@ export function App() {
                   <PropertiesPanel />
                 </>
               ))}
-            {message && (
-              <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind}>
-                {message.text}
-              </p>
-            )}
+            {message && <Notice kind={message.kind}>{message.text}</Notice>}
             <p className="meta">
               {t('project.schemaVersion', { version: project.schemaVersion })} ·{' '}
               {t('project.rulesProfile', { profile: project.rulesProfile })}

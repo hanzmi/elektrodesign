@@ -24,6 +24,7 @@ import { SiteOverview } from './SiteOverview';
 import { SiteStages } from './SiteStages';
 import { type DiaryDraft, clearDraft, loadDraft } from './diaryDraft';
 import './diary.css';
+import { Switcher } from '../ui/controls';
 
 const billLabel = (i: Invoice) =>
   i.supplier +
@@ -212,21 +213,17 @@ function Diary({
         />
       ) : (
         <>
-          <div className="diary-quick" role="tablist">
-            {TABS.map((k) => (
-              <button
-                key={k}
-                role="tab"
-                aria-selected={tab === k}
-                className={tab === k ? 'primary' : undefined}
-                onClick={() => {
-                  setNewTask(false);
-                  setTab(k);
-                }}
-              >
-                {t(`diary.tab.${k}`)}
-              </button>
-            ))}
+          <Switcher
+            kind="tabs"
+            label={t('diary.title')}
+            value={tab}
+            options={TABS.map((k) => [k, t(`diary.tab.${k}`)] as const)}
+            onChange={(k) => {
+              setNewTask(false);
+              setTab(k);
+            }}
+          />
+          <div className="diary-quick">
             <button onClick={() => edit('site')}>{t('site.title')}</button>
             <button
               disabled={busy}

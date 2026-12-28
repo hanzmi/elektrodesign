@@ -79,6 +79,7 @@ import { KIND_COLOR } from './panel-colors';
 import { PANEL_DRAG_TYPE, panelDrag } from './panel-drag';
 import { Protection } from './Protection';
 import { ZoomBox } from './ZoomBox';
+import { Switcher } from '../ui/controls';
 
 const SUB_VIEWS: PanelSub[] = ['front', 'schema', 'circuits', 'loads', 'protection', 'check', '3d'];
 
@@ -285,20 +286,14 @@ export function PanelView() {
       </aside>
       <section className={`panel-view-main${sub === 'front' ? ' front' : ''}`}>
         <div className="panel-subtabs">
-          <div role="tablist">
-            {SUB_VIEWS.map((v) => (
-              <button
-                key={v}
-                role="tab"
-                aria-selected={sub === v}
-                data-testid={`panel-sub-${v}`}
-                className={sub === v ? 'active' : ''}
-                onClick={() => setSub(v)}
-              >
-                {t(`panelView.sub_${v}`)}
-              </button>
-            ))}
-          </div>
+          <Switcher
+            kind="tabs"
+            label={t('panelView.views')}
+            testId="panel-sub-"
+            value={sub}
+            options={SUB_VIEWS.map((v) => [v, t(`panelView.sub_${v}`)] as const)}
+            onChange={setSub}
+          />
           {sub === 'front' && (
             <div className="panel-front-tools">
               {enclosed && (

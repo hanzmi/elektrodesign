@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { DamagedBackup, deleteBackup, exportBackup, listBackups, readBackup } from './backups';
 import type { BackupMeta } from './db';
 import { downloadBytes, projectFileName } from './file';
+import { Action } from './ui/controls';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' });
@@ -130,8 +131,8 @@ export function BackupList({
                   >
                     {t('backup.export')}
                   </button>
-                  <button
-                    type="button"
+                  <Action
+                    kind="danger"
                     disabled={disabled}
                     onClick={() => {
                       if (!window.confirm(t('backup.deleteConfirm', { date: when(b.savedAt) })))
@@ -144,7 +145,7 @@ export function BackupList({
                     }}
                   >
                     {t('backup.delete')}
-                  </button>
+                  </Action>
                 </div>
                 {check?.key === b.key && (
                   <div

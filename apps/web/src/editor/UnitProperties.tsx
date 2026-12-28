@@ -6,6 +6,7 @@ import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { Panel } from './Panel';
+import { Action } from '../ui/controls';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 
@@ -96,9 +97,9 @@ export function UnitProperties({ id }: { id: Id }) {
         />
         {t('services.locked')}
       </label>
-      <button disabled={u.locked} onClick={() => dispatch(removeUnit({ id }))}>
+      <Action kind="danger" disabled={u.locked} onClick={() => dispatch(removeUnit({ id }))}>
         {t('action.delete')}
-      </button>
+      </Action>
     </Panel>
   );
 }

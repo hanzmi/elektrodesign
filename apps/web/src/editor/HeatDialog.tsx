@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
+import { Action } from '../ui/controls';
 
 const fmt = (n: number | null, digits = 0) =>
   n === null ? '—' : n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
@@ -105,7 +106,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
         />
       </div>
       <h4>{t('heat.surfaces')}</h4>
-      <table data-testid="heat-surfaces">
+      <table className="ui-table" data-testid="heat-surfaces">
         <thead>
           <tr>
             <th>{t('heat.surface')}</th>
@@ -169,7 +170,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       )}
-      <table data-testid="heat-rooms">
+      <table className="ui-table" data-testid="heat-rooms">
         <thead>
           <tr>
             <th>{t('heat.room')}</th>
@@ -258,7 +259,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
           onCommit={(source) => saveFloor({ source: source || null })}
         />
       </div>
-      <table data-testid="heat-output">
+      <table className="ui-table" data-testid="heat-output">
         <thead>
           <tr>
             <th>{t('heat.spacing')}</th>
@@ -289,9 +290,13 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
                   />
                 </td>
                 <td>
-                  <button onClick={() => saveFloor({ output: all.filter((_, k) => k !== i) })}>
+                  <Action
+                    kind="danger"
+                    small
+                    onClick={() => saveFloor({ output: all.filter((_, k) => k !== i) })}
+                  >
                     {t('action.delete')}
-                  </button>
+                  </Action>
                 </td>
               </tr>
             );
@@ -314,7 +319,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
       </button>
       {!manifolds.length && <p className="hint">{t('heat.noManifold')}</p>}
       {manifolds.length > 0 && (
-        <table data-testid="heat-floor">
+        <table className="ui-table" data-testid="heat-floor">
           <thead>
             <tr>
               <th>{t('heat.room')}</th>

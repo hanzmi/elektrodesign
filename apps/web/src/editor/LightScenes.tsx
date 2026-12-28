@@ -11,6 +11,7 @@ import {
 } from '../roomLighting';
 import { ids, useProjectStore } from '../store';
 import { OptionalNumberField, TextField } from './fields';
+import { Action } from '../ui/controls';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
 
@@ -89,9 +90,9 @@ export function LightScenes(props: {
             >
               {t('lux.sceneUpdate')}
             </button>
-            <button onClick={() => save(scenes.filter((x) => x.id !== s.id))}>
+            <Action kind="danger" onClick={() => save(scenes.filter((x) => x.id !== s.id))}>
               {t('action.delete')}
-            </button>
+            </Action>
           </div>
         </div>
       ))}

@@ -33,6 +33,7 @@ import { autoCtx, ids, useProjectStore } from '../store';
 import { AlarmCheck } from './AlarmCheck';
 import { useCircuitLabels } from './circuit-labels';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
+import { Action } from '../ui/controls';
 
 const nextNumber = (list: { number: number }[]) => Math.max(0, ...list.map((x) => x.number)) + 1;
 
@@ -156,13 +157,14 @@ function RowActions(props: {
         />
         {t('network.locked')}
       </label>
-      <button
-        className="linklike"
+      <Action
+        kind="danger"
+        small
         disabled={props.locked || props.used === true}
         onClick={props.onRemove}
       >
         {t('alarm.remove')}
-      </button>
+      </Action>
     </td>
   );
 }

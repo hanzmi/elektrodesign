@@ -5,6 +5,7 @@ import { removeProtection, saveProtection, zoneConflicts } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { NumberField, TextField } from './fields';
+import { Action } from '../ui/controls';
 
 export function ProtectionPanel() {
   const { t } = useTranslation();
@@ -143,9 +144,9 @@ export function ProtectionPanel() {
             >
               {t('protect.show')}
             </button>
-            <button type="button" onClick={() => dispatch(removeProtection({ id: z.id }))}>
+            <Action kind="danger" onClick={() => dispatch(removeProtection({ id: z.id }))}>
               {t('action.delete')}
-            </button>
+            </Action>
           </fieldset>
         );
       })}

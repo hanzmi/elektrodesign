@@ -17,6 +17,7 @@ import { attempt } from './attempt';
 import { money } from './InvoiceBudget';
 import { Choice, Num, Text } from './diaryRows';
 import { useCableTable } from './routing';
+import { Action } from '../ui/controls';
 
 const qty = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 3 });
 
@@ -97,9 +98,9 @@ export function SiteCosts() {
             </span>
             <span>
               <button onClick={() => edit(c)}>{t('inspection.edit')}</button>{' '}
-              <button onClick={() => attempt(removeSiteCost({ id: c.id }))}>
+              <Action kind="danger" onClick={() => attempt(removeSiteCost({ id: c.id }))}>
                 {t('action.delete')}
-              </button>
+              </Action>
             </span>
           </div>
         );

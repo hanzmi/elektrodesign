@@ -13,6 +13,7 @@ import { bomRow } from '../bomView';
 import { useProjectStore } from '../store';
 import { Decimal } from './CostViews';
 import { money } from './InvoiceBudget';
+import { Action } from '../ui/controls';
 
 const day = (date: string) => date.split('-').reverse().join('.');
 type Prices = Record<string, { priceCzk: number | null; packQty: number | null }>;
@@ -109,7 +110,8 @@ export function Offers({ lines }: { lines: readonly BomLine[] }) {
                         >
                           {t('invoice.edit')}
                         </button>
-                        <button
+                        <Action
+                          kind="danger"
                           disabled={o.locked}
                           onClick={() => {
                             if (window.confirm(t('offer.confirm', { name: title(o) })))
@@ -117,7 +119,7 @@ export function Offers({ lines }: { lines: readonly BomLine[] }) {
                           }}
                         >
                           {t('invoice.delete')}
-                        </button>
+                        </Action>
                       </td>
                     </tr>
                   );

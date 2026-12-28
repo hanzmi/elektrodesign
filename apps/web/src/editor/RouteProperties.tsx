@@ -28,6 +28,7 @@ import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { edgeOccupancy, metres, useLiveCables } from './routing';
 import { Panel } from './Panel';
+import { Action } from '../ui/controls';
 
 const EDITABLE = ROUTE_LAYINGS.filter((l) => l !== 'riser') as Exclude<RouteLaying, 'riser'>[];
 
@@ -68,7 +69,9 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
               </button>
             );
           })}
-        <button onClick={() => dispatch(removeRouteNode({ id: n.id }))}>{t('route.delete')}</button>
+        <Action kind="danger" onClick={() => dispatch(removeRouteNode({ id: n.id }))}>
+          {t('route.delete')}
+        </Action>
       </Panel>
     );
   }
@@ -278,7 +281,9 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
         </>
       )}
       <div className="row">
-        <button onClick={() => dispatch(removeRouteEdge({ id: e.id }))}>{t('route.delete')}</button>
+        <Action kind="danger" onClick={() => dispatch(removeRouteEdge({ id: e.id }))}>
+          {t('route.delete')}
+        </Action>
         {route && routeEdges.length > 1 && (
           <button onClick={() => dispatch(removeRoute({ id: route.id }))}>
             {t('route.deleteRoute')}

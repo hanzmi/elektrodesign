@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { ComplianceView } from './ComplianceView';
 import { useRoutingOptions } from './routing';
+import { Switcher } from '../ui/controls';
 
 /** Tlačítko „Nápověda“ v hlavičce ribbonu. */
 export function HelpToggle() {
@@ -41,19 +42,14 @@ export function HelpPanel() {
           ×
         </button>
       </header>
-      <div className="help-tabs" role="tablist">
-        {(['norms', 'compliance'] as const).map((k) => (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={tab === k}
-            data-testid={`help-tab-${k}`}
-            onClick={() => setTab(k)}
-          >
-            {t(`help.tab.${k}`)}
-          </button>
-        ))}
-      </div>
+      <Switcher
+        kind="tabs"
+        label={t('help.normsTitle')}
+        testId="help-tab-"
+        value={tab}
+        options={(['norms', 'compliance'] as const).map((k) => [k, t(`help.tab.${k}`)] as const)}
+        onChange={setTab}
+      />
       {tab === 'compliance' && (
         <div className="help-body">
           <ComplianceView />

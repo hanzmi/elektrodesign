@@ -49,6 +49,7 @@ import { deviceCaption } from '../proposalText';
 import { LedChannels } from './LedChannels';
 import { LedFuse } from './LedFuse';
 import { OptionalNumberField, SelectField, TextField } from './fields';
+import { Action } from '../ui/controls';
 
 export { nextPanelDeviceLabel, nextPanelLabel };
 
@@ -360,9 +361,9 @@ function PanelDeviceRow(props: {
           >
             {t('panelDevice.duplicate')}
           </button>
-          <button onClick={() => dispatch(removePanelDevice({ id: pd.id }))}>
+          <Action kind="danger" onClick={() => dispatch(removePanelDevice({ id: pd.id }))}>
             {t('action.delete')}
-          </button>
+          </Action>
         </div>
       )}
     </div>

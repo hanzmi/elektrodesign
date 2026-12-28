@@ -183,7 +183,7 @@ dialog.elevation.model3.full {
 }
 .model3 .model-floor button[aria-pressed='true'] {
   background: #dcecff;
-  color: #06599b;
+  color: var(--ui-accent-strong);
 }
 .space-check {
   margin-top: 12px;
