@@ -979,6 +979,7 @@ const shape120 = z.strictObject({
   poe: z.union([z.literal(false), z.literal(true)]).optional(),
   sfp: z.union([z.literal(false), z.literal(true)]).optional(),
   speedMbps: z.union([z.null(), z.number()]).optional(),
+  poeW: z.union([z.null(), z.number()]).optional(),
 });
 const shape121 = z.strictObject({
   label: z.string().optional(),

@@ -13,6 +13,7 @@
     "@ed/catalog": "workspace:^",
     "@ed/core": "workspace:^",
     "@ed/geometry": "workspace:^",
-    "immer": "^11.2.14"
+    "immer": "^11.2.14",
+    "zod": "^4.6.7"
   }
 }

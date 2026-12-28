@@ -7,14 +7,20 @@ import {
   type CatalogItem,
   type PanelAccessoryKind,
 } from '@ed/catalog';
-import { isCompany, type Id, type Project, type RackDeviceKind } from '@ed/core';
+import {
+  isCompany,
+  type Id,
+  type Project,
+  type RackDeviceKind,
+  type RackLinkMedium,
+} from '@ed/core';
 import {
   masonryQuantities,
   resolveDevice,
   type MasonryIssue,
   type MasonryMaterial,
 } from '@ed/geometry';
-import { disciplineOf, rackModels } from '@ed/lowvoltage';
+import { disciplineOf, rackLinkReport, rackModels } from '@ed/lowvoltage';
 import {
   billOfMaterials,
   projectCatalogItems,
@@ -56,6 +62,13 @@ export type BomSpec =
       poe: boolean;
     }
   | { group: 'patchCord' }
+  | {
+      group: 'rackLink';
+      medium: RackLinkMedium;
+      speedMbps: number | null;
+      lengthM: number | null;
+    }
+  | { group: 'transceiver'; medium: RackLinkMedium; connector: string }
   | (Extract<MasonryMaterial, { group: 'masonry' }> & { cuts: number })
   | Exclude<MasonryMaterial, { group: 'masonry' }>
   | {
@@ -118,7 +131,11 @@ export function rackQuantities(p: Project) {
     const key = [l.rackDeviceId, l.rackPort, l.switchDeviceId, l.switchPort].join(':');
     if (!cords.has(key)) cords.set(key, { id: l.id, rackDeviceId: l.rackDeviceId });
   }
-  return { devices: Object.values(p.rackDevices), patchCords: [...cords.values()] };
+  return {
+    devices: Object.values(p.rackDevices),
+    patchCords: [...cords.values()],
+    links: rackLinkReport(p),
+  };
 }
 
 const BOX_CATEGORIES: readonly CatalogCategory[] = [
@@ -324,6 +341,34 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
         qty: 1,
       }),
     );
+
+  for (const l of network.links) {
+    const { medium, speedMbps, lengthM } = l;
+    const source = (rackId: Id) =>
+      atDevice({
+        id: l.id,
+        deviceId: rackDeviceId(rackId),
+        qty: 1,
+        label: [l.a, l.b].map((e) => `${e.rack}/${e.label}`).join(' – '),
+      });
+    add(
+      line(
+        'network:link:' + JSON.stringify([medium, speedMbps, lengthM]),
+        { group: 'rackLink', medium, speedMbps, lengthM },
+        'lowVoltage',
+      ),
+      source(l.a.rackId),
+    );
+    for (const end of l.modules)
+      add(
+        line(
+          'network:module:' + JSON.stringify([medium, end.connector]),
+          { group: 'transceiver', medium, connector: end.connector },
+          'lowVoltage',
+        ),
+        source(end.rackId),
+      );
+  }
 
   // ------------------------------------------------------------------ zdivo
   const { quantities, issues } = masonryQuantities(p);

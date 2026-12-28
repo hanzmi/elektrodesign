@@ -8,6 +8,7 @@ import {
   CABLE_KINDS,
   LV_SEPARATIONS,
   RACK_DEVICE_KINDS,
+  RACK_LINK_MEDIA,
   ROUTE_DISCIPLINES,
   KEY_ACTIONS,
   CONTROL_FUNCTIONS,
@@ -548,6 +549,7 @@ export const rackDeviceSchema = z
           poe: z.boolean(),
           sfp: z.boolean(),
           speedMbps: z.int().positive().nullable(),
+          poeW: z.number().positive().nullable().optional(),
         }),
       )
       .optional(),
@@ -555,10 +557,10 @@ export const rackDeviceSchema = z
   .refine(
     (rd) =>
       !rd.portSettings ||
-      (rd.kind === 'switch' &&
+      ((rd.kind === 'switch' || rd.kind === 'router') &&
         rd.portSettings.every((x) => x.port <= rd.ports && !(x.poe && x.sfp)) &&
         new Set(rd.portSettings.map((x) => x.port)).size === rd.portSettings.length),
-    'Neplatné nastavení portů switche.',
+    'Neplatné nastavení portů přístroje.',
   );
 
 export const portLinkSchema = z.strictObject({
@@ -570,6 +572,15 @@ export const portLinkSchema = z.strictObject({
   rackPort: z.number().int().nonnegative(),
   switchDeviceId: id.nullable(),
   switchPort: z.number().int().nonnegative().nullable(),
+});
+
+const rackLinkEnd = z.strictObject({ rackDeviceId: id, port: z.int().nonnegative() });
+export const rackLinkSchema = z.strictObject({
+  ...entity,
+  a: rackLinkEnd,
+  b: rackLinkEnd,
+  medium: z.enum(RACK_LINK_MEDIA),
+  lengthM: z.number().positive().nullable(),
 });
 
 /** Kopie katalogové položky: jádro zná jen kód, strukturu ověřuje @ed/catalog. */
@@ -701,6 +712,7 @@ export const projectSchema = z
     racks: z.record(z.string(), rackSchema),
     rackDevices: z.record(z.string(), rackDeviceSchema),
     portLinks: z.record(z.string(), portLinkSchema),
+    rackLinks: z.record(z.string(), rackLinkSchema),
     diary: z
       .array(
         z.object({
@@ -857,6 +869,7 @@ export const projectSchema = z
       'racks',
       'rackDevices',
       'portLinks',
+      'rackLinks',
       'offers',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
@@ -1014,6 +1027,24 @@ export const projectSchema = z
       const key = `${l.deviceId}#${l.kind}#${l.port}`;
       ref(!linkSeen.has(key), path, 'Port prvku je propojený dvakrát.');
       linkSeen.add(key);
+    }
+    // porty aktivních přístrojů: každý nejvýš jednou, dohromady s patch kabely
+    const busy = new Set(
+      Object.values(p.portLinks).flatMap((l) =>
+        l.switchDeviceId === null ? [] : [`${l.switchDeviceId}#${l.switchPort}`],
+      ),
+    );
+    for (const l of Object.values(p.rackLinks)) {
+      const path = ['rackLinks', l.id];
+      ref(l.a.rackDeviceId !== l.b.rackDeviceId, path, 'Propojení vede do téhož přístroje.');
+      for (const e of [l.a, l.b]) {
+        const rd = p.rackDevices[e.rackDeviceId];
+        ref(!!rd, path, 'Propojení vede na neexistující přístroj racku.');
+        ref(!rd || e.port < rd.ports, path, 'Propojení vede na neexistující port.');
+        const key = `${e.rackDeviceId}#${e.port}`;
+        ref(!busy.has(key), path, 'Port přístroje je propojený dvakrát.');
+        busy.add(key);
+      }
     }
     for (const pd of Object.values(p.panelDevices)) {
       ref(pd.panelId in p.panels, ['panelDevices', pd.id, 'panelId'], 'Přístroj nemá rozvaděč.');

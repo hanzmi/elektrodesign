@@ -1422,7 +1422,15 @@ export const actions: Action[] = [
     'Nastavit konektor, rychlost a PoE portu',
     'Rack → switch → tabulka portů',
     'Síť → Porty',
-    { 'editor/RackView.tsx': ['Konektor', 'PoE portu', 'Rychlost portu', 'Přepojit z portu'] },
+    {
+      'editor/RackView.tsx': [
+        'Konektor',
+        'PoE portu',
+        'Výkon PoE',
+        'Rychlost portu',
+        'Přepojit z portu',
+      ],
+    },
     'rack',
     RACK,
     { ...FULL, when: 'Vybraný odemčený switch.' },
@@ -1436,6 +1444,16 @@ export const actions: Action[] = [
     'rack',
     RACK,
     FULL,
+  ),
+  a(
+    'rack.uplink',
+    'Propojit router a switche, zobrazit schéma sítě',
+    'Rack → Propojení přístrojů → porty, druh kabelu',
+    'Síť → Propojení',
+    { 'editor/NetworkLinks.tsx': ['*'] },
+    'rack',
+    RACK,
+    { ...FULL, when: 'V racích jsou aspoň dva switche nebo routery.' },
   ),
   a(
     'rack.cabling',

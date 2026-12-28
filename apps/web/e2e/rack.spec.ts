@@ -84,3 +84,79 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await expect(page.getByTestId('cables-table')).toContainText('DR1/P1.');
   await expect(page.getByTestId('cables-table')).toContainText('U/UTP Cat6');
 });
+
+test('dva racky: konflikt 2,5Gb AP, propojení switchů, ruční přepojení a schéma', async ({
+  page,
+}) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [5000, 0],
+      [5000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-DR');
+  await clickMm(page, 400, 300);
+  await clickMm(page, 4300, 300);
+  await pickItem(page, 'U7-Pro');
+  await clickMm(page, 2500, 1500);
+  await selectMode(page);
+  await page.getByTestId('view-rack').click();
+  await page.getByTestId('rack-create').first().click();
+  await page.getByTestId('rack-create').first().click();
+  const cards = page.getByTestId('rack-card');
+  await expect(cards).toHaveCount(2);
+  await expect(page.getByTestId('network')).toHaveCount(0);
+  for (const i of [0, 1]) {
+    const card = cards.nth(i);
+    await card.getByTestId('rack-add-kind').selectOption('switch');
+    await card.getByTestId('rack-switch-model').selectOption('USW-Pro-24-PoE');
+    await card.getByTestId('rack-add-device').click();
+  }
+  // AP s portem 2,5 Gb/s na switchi s porty 1 Gb/s
+  await page.getByTestId('cabling-propose').click();
+  await page.getByTestId('cabling-apply').click();
+  const switches = page.locator('[data-testid="rack-device"][data-kind="switch"]');
+  const nodes = page.getByTestId('network-node');
+  await expect(nodes).toHaveCount(2);
+  await expect(page.getByTestId('network-diagram')).toContainText('bez spojení se zbytkem sítě');
+  await expect(page.getByTestId('network-diagram')).toContainText('⚠');
+
+  await page.getByTestId('network-medium').selectOption('fiber');
+  await page.getByTestId('network-add').click();
+  await expect(page.getByTestId('network-link')).toHaveCount(1);
+  await expect(page.getByTestId('network-link')).toContainText('10 Gb/s');
+  await expect(page.getByTestId('network-state')).toHaveText('v pořádku');
+  await expect(page.getByTestId('network-edge')).toHaveCount(1);
+  await expect(page.getByTestId('network-diagram')).not.toContainText('bez spojení');
+
+  // ruční přepojení na druhý SFP+ port a délka
+  const port = page
+    .getByTestId('network-link')
+    .getByLabel(/Port přístroje/)
+    .first();
+  await port.selectOption({ label: '26 · SFP+' });
+  await expect(port).toHaveValue('25');
+  await page.getByTestId('network-length').fill('15');
+  await page.getByTestId('network-length').press('Enter');
+  await expect(page.getByTestId('network-length')).toHaveValue('15');
+
+  // AP je blíž druhému racku
+  await switches.last().click();
+  await expect(page.getByTestId('switch-ports')).toContainText('DR1/SW1 · port 26');
+  await expect(page.getByTestId('switch-ports')).toContainText(
+    'Prvek umí 2,5 Gb/s, port jen 1 Gb/s',
+  );
+  await expect(page.getByLabel('Konektor portu 25', { exact: true })).toBeDisabled();
+  if (process.env['ZZ_NET'])
+    await page.getByTestId('network').screenshot({ path: process.env['ZZ_NET'] });
+
+  await page.getByTestId('network-remove').click();
+  await expect(page.getByTestId('network-edge')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('network-edge')).toHaveCount(1);
+});

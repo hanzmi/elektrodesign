@@ -120,6 +120,8 @@ export const catalogItemSchema = z.object({
       coaxPorts: z.number().int().nonnegative().nullable(),
       /** Odběr z PoE, W (kamera, AP). */
       poeW: nullableNumber,
+      /** Rychlost síťového portu prvku, Mb/s. */
+      speedMbps: z.int().positive().nullable().optional(),
       /** Prvek EZS na sběrnici ústředny (true) nebo na smyčce / vstupu (false). */
       ezsBus: z.boolean().nullable(),
     })
@@ -311,6 +313,7 @@ export const extraProduct = z
             poe: z.boolean(),
             sfp: z.boolean(),
             speedMbps: z.int().positive().nullable(),
+            poeW: z.number().positive().nullable().optional(),
           }),
         )
         .max(512)
@@ -321,8 +324,17 @@ export const extraProduct = z
     if (item.catalog !== 'rack') return;
     const bad = (message: string) =>
       ctx.addIssue({ code: 'custom', message: item.code + ' · ' + message });
-    if (item.kind !== 'switch' && (item.portSettings.length || item.poeBudgetW !== null))
-      bad('PoE a nastavení portů patří switchi.');
+    if (
+      !['switch', 'router'].includes(item.kind) &&
+      (item.portSettings.length || item.poeBudgetW !== null)
+    )
+      bad('PoE a nastavení portů patří switchi nebo routeru.');
+    if (
+      item.kind === 'router' &&
+      item.portSettings.length &&
+      item.portSettings.length !== item.ports
+    )
+      bad('Definujte každý port routeru jednou v pořadí od 1, nebo žádný.');
     if (item.kind === 'switch' && (!item.ports || item.portSettings.length !== item.ports))
       bad('Definujte každý port switche jednou v pořadí od 1.');
     item.portSettings.forEach((v, i) => {

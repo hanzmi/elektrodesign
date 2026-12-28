@@ -3041,6 +3041,41 @@
       "budgetW": "PoE rozpočet (W)"
     }
   },
+  "network": {
+    "title": "Propojení přístrojů",
+    "hint": "Router a switche mezi sebou, i mezi racky. Optika a DAC potřebují SFP na obou koncích.",
+    "from": "Z přístroje",
+    "to": "Do přístroje",
+    "port": "port {{n}}",
+    "portOf": "Port přístroje {{label}}",
+    "kind": "Kabel",
+    "speed": "Rychlost",
+    "speedUnknown": "neuvedena",
+    "length": "Délka (m)",
+    "lengthMissing": "délku doplnit",
+    "locked": "Zamknout",
+    "add": "Propojit",
+    "remove": "Odpojit",
+    "noPort": "žádný volný port",
+    "state": "Kontrola",
+    "ok": "v pořádku",
+    "diagram": "Schéma sítě",
+    "split": "bez spojení se zbytkem sítě",
+    "medium": { "copper": "Patch kabel RJ45", "fiber": "Optický kabel", "dac": "Přímý kabel DAC" },
+    "module": {
+      "copper": "Modul {{connector}} s RJ45",
+      "fiber": "Optický modul {{connector}}",
+      "dac": "DAC"
+    },
+    "issue": {
+      "linkSpeedMismatch": "Porty mají různou rychlost. Ověř, že modul nebo port nižší rychlost podporuje.",
+      "dacBetweenRacks": "DAC vede mezi racky. Ověř, že jeho délka stačí.",
+      "mediumConnectorConflict": "Kabel neodpovídá konektoru portu.",
+      "networkLoop": "Spoj uzavírá smyčku. Ověř nastavení STP nebo agregace linek.",
+      "slowSwitchPort": "Prvek umí {{device}}, port jen {{port}}.",
+      "portPoeTooLow": "Prvek potřebuje {{need}} W, port zaručí {{available}} W."
+    }
+  },
   "cabling": {
     "title": "Návrh kabeláže do hvězdy",
     "propose": "Navrhnout kabeláž",

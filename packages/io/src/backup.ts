@@ -116,6 +116,7 @@ const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, DiffGroup
   connections: 'links',
   controlLinks: 'links',
   portLinks: 'links',
+  rackLinks: 'network',
   busLines: 'knx',
   busMembers: 'knx',
   groupAddresses: 'knx',

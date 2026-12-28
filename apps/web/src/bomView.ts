@@ -83,6 +83,21 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
       );
     case 'patchCord':
       return t('budget.patchCord');
+    case 'rackLink':
+      return join(
+        [
+          t(`network.medium.${spec.medium}`),
+          spec.speedMbps && speedText(spec.speedMbps),
+          spec.lengthM ? spec.lengthM.toLocaleString('cs-CZ') + ' m' : t('network.lengthMissing'),
+          labels(sources),
+        ],
+        ' · ',
+      );
+    case 'transceiver':
+      return join(
+        [t(`network.module.${spec.medium}`, { connector: spec.connector }), labels(sources)],
+        ' · ',
+      );
     case 'masonry':
       return join(
         [
@@ -106,6 +121,9 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
         : t(`budget.${spec.job}`);
   }
 }
+/** Rychlost portu: 2500 → „2,5 Gb/s“. */
+export const speedText = (mbps: number) =>
+  mbps >= 1000 ? (mbps / 1000).toLocaleString('cs-CZ') + ' Gb/s' : mbps + ' Mb/s';
 const mm = (...sizes: number[]) =>
   sizes.map((n) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })).join(' × ') + ' mm';
 const labels = (sources: BomLine['sources']) =>

@@ -30,6 +30,7 @@ export const derivedProduct = z.strictObject({
   priceCzk: z.number().nonnegative().optional(),
   datasheetUrl: stripInput.shape.url,
   poeW: z.number().nonnegative().optional(),
+  speedMbps: z.int().positive().optional(),
 });
 const backupId = z.strictObject({ backupId: id });
 /** Návrhy, jejichž výsledek jde spočítat předem. Zálohy výkres nemění. */
@@ -52,6 +53,7 @@ export const COMPARABLE = [
   'preview_strip_swap',
   'preview_cabling',
   'preview_port_link',
+  'preview_rack_link',
   'preview_item_status',
   'preview_strip_type',
   'preview_light_group',
@@ -230,13 +232,14 @@ export const features = {
   preview_switch_port: {
     mode: 'proposal',
     description:
-      'Nastaví port switche od 1. Rychlost v Mb/s, null ji smaže. SFP vypíná PoE. Vyžaduje potvrzení.',
+      'Nastaví port switche nebo routeru od 1. Rychlost v Mb/s a nejvyšší výkon PoE ve W, null je smaže. SFP vypíná PoE. Vyžaduje potvrzení.',
     schema: z.strictObject({
       switchDeviceId: id,
       port,
       poe: z.boolean().optional(),
       sfp: z.boolean().optional(),
       speedMbps: z.int().positive().nullable().optional(),
+      poeW: z.number().positive().nullable().optional(),
     }),
   },
   preview_rack_size: {
@@ -284,7 +287,8 @@ export const features = {
   },
   validate_network: {
     mode: 'read',
-    description: 'Nezapojené porty, PoE a nálezy na datových a koaxiálních kabelech.',
+    description:
+      'Nezapojené porty, rychlost a PoE portů, propojení přístrojů a nálezy na datových a koaxiálních kabelech.',
     schema: z.strictObject(paging),
   },
   bill_of_materials: {
@@ -427,6 +431,25 @@ export const features = {
       switchDeviceId: id.optional(),
       switchPort: port.optional(),
     }),
+  },
+  preview_rack_link: {
+    mode: 'proposal',
+    description:
+      'Propojí router a switch nebo dva switche, i mezi racky. Porty od 1. S id přepojí stávající spoj. Optika a DAC potřebují SFP na obou koncích. Délka v metrech. Odpojení: rackLink.remove. Potvrzuje uživatel.',
+    schema: z.strictObject({
+      id: id.optional(),
+      a: z.strictObject({ rackDeviceId: id, port }),
+      b: z.strictObject({ rackDeviceId: id, port }),
+      medium: z.enum(['copper', 'fiber', 'dac']),
+      lengthM: z.number().positive().nullable().optional(),
+      locked: z.boolean().optional(),
+    }),
+  },
+  network_topology: {
+    mode: 'read',
+    description:
+      'Schéma sítě: routery a switche po úrovních, jejich propojení, rychlosti, moduly, připojené prvky a nálezy. Porty od 1.',
+    schema: z.strictObject({}),
   },
   read_strip_product: {
     mode: 'read',

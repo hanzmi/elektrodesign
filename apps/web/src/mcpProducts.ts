@@ -68,11 +68,22 @@ export function deriveProducts(
 ): CatalogItem[] {
   const seen = takenCodes(p);
   return items.map(
-    ({ baseCode, code, name, manufacturer, series, orderCode, priceCzk, datasheetUrl, poeW }) => {
+    ({
+      baseCode,
+      code,
+      name,
+      manufacturer,
+      series,
+      orderCode,
+      priceCzk,
+      datasheetUrl,
+      poeW,
+      speedMbps,
+    }) => {
       claim(seen, itemOf, code);
       const base = itemOf(baseCode);
       if (!base) throw Error('Neznámý vzor ' + baseCode);
-      if (poeW !== undefined && !base.lowVoltage)
+      if ((poeW !== undefined || speedMbps !== undefined) && !base.lowVoltage)
         throw Error('Vzor ' + baseCode + ' nemá parametry slaboproudu.');
       return catalogItemSchema.parse({
         ...base,
@@ -83,7 +94,15 @@ export function deriveProducts(
         orderCode: orderCode ?? null,
         priceCzk: priceCzk ?? null,
         datasheetUrl: datasheetUrl ?? null,
-        ...(poeW !== undefined ? { lowVoltage: { ...base.lowVoltage, poeW } } : {}),
+        ...(poeW !== undefined || speedMbps !== undefined
+          ? {
+              lowVoltage: {
+                ...base.lowVoltage,
+                ...(poeW !== undefined ? { poeW } : {}),
+                ...(speedMbps !== undefined ? { speedMbps } : {}),
+              },
+            }
+          : {}),
       });
     },
   );

@@ -12,6 +12,7 @@ import {
 } from '@ed/core';
 import { pointInPolygon, resolveDevice, resolveFloorRooms } from '@ed/geometry';
 import {
+  rackLinkAt,
   switchPortAt,
   hasPoe,
   addRackDevice,
@@ -19,7 +20,9 @@ import {
   linkPort,
   unlinkPort,
   updateRackDevice,
+  type PortSetting,
 } from './rack-commands';
+import { portIssues } from './rack-links';
 
 /**
  * Návrh kabeláže slaboproudu do hvězdy (v2 S2): každý datový port prvku dostane port patch
@@ -322,12 +325,13 @@ export function proposeCabling(
       const port = switchPortAt(sw, l.switchPort);
       return port.sfp || (n.poe && !port.poe);
     });
-    const available: { id: Id; port: number; poe: boolean }[] = [];
+    const available: { id: Id; port: number; poe: boolean; info: PortSetting }[] = [];
     const collect = (sw: RackDevice) => {
       const taken = used(sw.id, 'switch');
       for (let i = 0; i < sw.ports; i++) {
         const info = switchPortAt(sw, i);
-        if (!taken.has(i) && !info.sfp) available.push({ id: sw.id, port: i, poe: info.poe });
+        if (!taken.has(i) && !info.sfp && !rackLinkAt(p, sw.id, i))
+          available.push({ id: sw.id, port: i, poe: info.poe, info });
       }
     };
     for (const sw of devs(rackId, 'switch')) collect(sw);
@@ -355,7 +359,18 @@ export function proposeCabling(
     let remaining = required;
     const assignments = new Map<PortNeed, { id: Id; port: number }>();
     for (const n of needSwitch) {
-      let index = available.findIndex((x) => x.poe === n.poe);
+      // známá rychlost prvku: nejpomalejší port, který mu stačí; jinak první volný
+      const item = opts.itemOf(p.devices[n.deviceId]?.catalogCode ?? '');
+      const rank = (x: (typeof available)[number]): number =>
+        !item?.lowVoltage?.speedMbps
+          ? 0
+          : portIssues(item, x.info).length
+            ? Infinity
+            : (x.info.speedMbps ?? 0);
+      let index = -1;
+      available.forEach((x, i) => {
+        if (x.poe === n.poe && (index < 0 || rank(x) < rank(available[index]!))) index = i;
+      });
       if (n.poe) remaining--;
       else if (index < 0 && available.length > remaining) index = 0;
       if (index >= 0) assignments.set(n, available.splice(index, 1)[0]!);

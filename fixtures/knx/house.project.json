@@ -1238,6 +1238,7 @@
   "portLinks": {},
   "protectionZones": {},
   "rackDevices": {},
+  "rackLinks": {},
   "racks": {},
   "rooms": {
     "01KBS35CG3A5AQDMHW38R9C7D7": {
@@ -1562,7 +1563,7 @@
   "routingWeights": {},
   "rulesOverrides": {},
   "rulesProfile": "CZ-2026-12",
-  "schemaVersion": 27,
+  "schemaVersion": 28,
   "voltageV": 230,
   "wallNodes": {},
   "walls": {}

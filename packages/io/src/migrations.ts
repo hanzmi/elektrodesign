@@ -251,6 +251,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v28: propojení aktivních přístrojů racků; stávající projekty žádné nemají. */
+  27: (raw) => ({ ...raw, schemaVersion: 28, rackLinks: {} }),
   /** v27: nabídky dodavatelů; ostatní údaje rozpočtu jsou nepovinné. */
   26: (raw) => ({ ...raw, schemaVersion: 27, offers: {} }),
   // v26: volitelný odkaz na katalogový model DIN. Starší ruční přístroje zůstanou bez odkazu.

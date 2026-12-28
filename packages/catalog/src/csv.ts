@@ -96,6 +96,7 @@ type Field =
   | 'dataPorts'
   | 'coaxPorts'
   | 'poeW'
+  | 'speedMbps'
   | 'ezsBus'
   | 'defaultCable'
   | 'datasheetUrl';
@@ -123,6 +124,7 @@ const HEADERS: Record<Field, string[]> = {
   tp1: ['tp1', 'typ tp1', 'tp1 typ'],
   dataPorts: ['dataports', 'datové porty', 'datove porty', 'rj45'],
   coaxPorts: ['coaxports', 'koaxiální porty', 'koaxialni porty', 'koax'],
+  speedMbps: ['speedmbps', 'rychlost mb/s', 'rychlost portu'],
   poeW: ['poew', 'poe', 'odběr poe', 'odber poe', 'poe w'],
   ezsBus: ['ezsbus', 'sběrnice ezs', 'sbernice ezs'],
   defaultCable: ['defaultcable', 'kabel', 'výchozí kabel'],
@@ -249,10 +251,11 @@ export function importCatalogCsv(text: string): CsvImportResult {
       const defaultCable = text('defaultCable');
       const hasElectrical = electricalFields.some((f) => get(f) !== '');
       const hasKnx = knxFields.some((f) => get(f) !== '');
-      const lvFields: Field[] = ['dataPorts', 'coaxPorts', 'poeW', 'ezsBus'];
+      const lvFields: Field[] = ['dataPorts', 'coaxPorts', 'poeW', 'speedMbps', 'ezsBus'];
       const hasLv = lvFields.some((f) => get(f) !== '');
       const dataPorts = read('dataPorts', num);
       const coaxPorts = read('coaxPorts', num);
+      const speedMbps = read('speedMbps', num);
       const ezsBus = read('ezsBus', bool);
       const input: CatalogItemInput = {
         code: get('code'),
@@ -287,7 +290,15 @@ export function importCatalogCsv(text: string): CsvImportResult {
               }),
             }
           : null,
-        lowVoltage: hasLv ? { dataPorts, coaxPorts, poeW: read('poeW', num), ezsBus } : null,
+        lowVoltage: hasLv
+          ? {
+              dataPorts,
+              coaxPorts,
+              poeW: read('poeW', num),
+              ...(speedMbps === null ? {} : { speedMbps }),
+              ezsBus,
+            }
+          : null,
         ports: [
           ...(hasElectrical
             ? [

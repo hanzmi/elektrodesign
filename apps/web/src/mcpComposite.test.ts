@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import { type Id, renameProject } from '@ed/core';
 import { type BomTrade, projectCatalogItems } from '@ed/electrical';
-import { setDeviceFlags } from '@ed/geometry';
+import { placeDevice, setDeviceFlags } from '@ed/geometry';
 import { loadEdc, saveEdc } from '@ed/io';
+import { addRackDevice, createRack, linkPort, updateRackDevice } from '@ed/lowvoltage';
 import { loadBuiltinProfile } from '@ed/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Proposal } from './mcpData';
@@ -13,7 +14,7 @@ import { PART_BYTES, exportDocument } from './mcpDocuments';
 import { COMPARABLE, features } from './mcpFeatures';
 import { listProposals } from './mcpHistory';
 import { type McpSession, createMcpSession } from './mcpSession';
-import { useProjectStore } from './store';
+import { ids, useProjectStore } from './store';
 
 const reference = loadEdc(
   readFileSync(new URL('../../../fixtures/m4/reference.edc', import.meta.url)),
@@ -925,5 +926,116 @@ describe('kontrola skříně', () => {
       panels: { ...reference.panels, [panel.id]: { ...panel, locked: true } },
     });
     await expect(edit(ops)).rejects.toThrow('zamčený');
+  });
+});
+
+describe('propojení přístrojů ve dvou racích', () => {
+  type Net = {
+    nodes: { id: Id; connected: boolean; ends: { issues: { code: string }[] }[] }[];
+    links: { id: Id; speedMbps: number | null; issues: string[] }[];
+  };
+  const topology = async () => (await call('network_topology')) as Net;
+
+  /** DR1: router a switch s AP, DR2: switch. Router a switche zatím nejsou propojené. */
+  const setup = () => {
+    const floorId = reference.floorOrder[0]!;
+    const id = () => ids.next();
+    const made = {
+      d1: id(),
+      d2: id(),
+      ap: id(),
+      r1: id(),
+      r2: id(),
+      router: id(),
+      s1: id(),
+      s2: id(),
+      pp: id(),
+    };
+    const place = (deviceId: Id, catalogCode: string, x: number) =>
+      store().dispatch(
+        placeDevice({
+          id: deviceId,
+          floorId,
+          catalogCode,
+          placement: { kind: 'free', x, y: 500, rotationDeg: 0 },
+          mounting: 'wall',
+          heightMm: 300,
+        }),
+      );
+    place(made.d1, 'GEN-DR', 500);
+    place(made.d2, 'GEN-DR', 5000);
+    place(made.ap, 'U7-Pro', 2000);
+    const s = store();
+    s.dispatch(createRack({ id: made.r1, deviceId: made.d1, label: 'DX1', heightU: 12 }));
+    s.dispatch(createRack({ id: made.r2, deviceId: made.d2, label: 'DX2', heightU: 12 }));
+    s.dispatch(addRackDevice({ id: made.router, rackId: made.r1, kind: 'router', ports: 4 }));
+    s.dispatch(addRackDevice({ id: made.pp, rackId: made.r1, kind: 'patchPanel', ports: 24 }));
+    for (const [sw, rackId] of [
+      [made.s1, made.r1],
+      [made.s2, made.r2],
+    ] as const)
+      s.dispatch(addRackDevice({ id: sw, rackId, kind: 'switch', modelCode: 'USW-Pro-24-PoE' }));
+    s.dispatch(
+      linkPort({
+        deviceId: made.ap,
+        kind: 'data',
+        port: 0,
+        rackDeviceId: made.pp,
+        rackPort: 0,
+        switchDeviceId: made.s1,
+        switchPort: 0,
+      }),
+    );
+    return made;
+  };
+  const link = (args: object) => call('preview_rack_link', args) as Promise<{ proposalId: string }>;
+
+  it('konflikt 2,5Gb AP, schválení, výkaz, .edc, vrácení, zastarání a zámek', async () => {
+    const m = setup();
+    const start = project();
+    const issues = (await call('validate_network', { offset: 0, limit: 100 })) as {
+      summary: Record<string, number>;
+    };
+    expect(issues.summary).toMatchObject({ slowSwitchPort: 1, networkSplit: 3 });
+
+    const fiber = {
+      a: { rackDeviceId: m.s1, port: 25 },
+      b: { rackDeviceId: m.s2, port: 25 },
+      medium: 'fiber',
+      lengthM: 15,
+    };
+    const next = await link(fiber);
+    expect(project()).toBe(start);
+    session.approve(pending!);
+    const net = await topology();
+    expect(net.links).toMatchObject([{ speedMbps: 10000, issues: [] }]);
+    expect(net.nodes.filter((n) => !n.connected)).toHaveLength(3);
+    expect(net.nodes.flatMap((n) => n.ends)[0]!.issues[0]).toMatchObject({
+      code: 'slowSwitchPort',
+    });
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    expect(await call('network_bom')).toMatchObject({
+      rackLinks: [{ medium: 'fiber', lengthM: 15, modules: ['SFP+', 'SFP+'] }],
+    });
+
+    await call('undo_proposal', { proposalId: next.proposalId });
+    session.approve(pending!);
+    expect(project().rackLinks).toEqual({});
+
+    await link(fiber);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().rackLinks).toEqual({});
+
+    await expect(
+      link({
+        a: { rackDeviceId: m.s1, port: 24 },
+        b: { rackDeviceId: m.s2, port: 25 },
+        medium: 'dac',
+      }),
+    ).rejects.toThrow('RJ45');
+    store().dispatch(updateRackDevice({ id: m.s2, locked: true }));
+    await expect(link(fiber)).rejects.toThrow('zamčený');
   });
 });
