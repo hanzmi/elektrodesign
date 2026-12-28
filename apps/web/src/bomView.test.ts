@@ -159,7 +159,13 @@ it('od řádku ke zdroji a od prvku výkresu k jeho řádkům', () => {
   for (const l of lines)
     for (const { at } of l.sources)
       expect(
-        { device: p.devices, wall: p.walls, opening: p.openings }[at.kind][at.id],
+        {
+          device: p.devices,
+          wall: p.walls,
+          opening: p.openings,
+          routeEdge: p.routeEdges,
+          unit: p.units,
+        }[at.kind][at.id],
         l.key,
       ).toBeTruthy();
   const groups = (id: Id) => entityBom(p, lines, id).map((l) => l.spec.group);

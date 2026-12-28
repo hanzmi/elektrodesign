@@ -77,6 +77,9 @@ importers:
       '@ed/rules':
         specifier: workspace:^
         version: link:../../packages/rules
+      '@ed/services':
+        specifier: workspace:^
+        version: link:../../packages/services
       '@expo-google-fonts/noto-sans':
         specifier: 0.4.2
         version: 0.4.2
@@ -195,6 +198,9 @@ importers:
       '@ed/rules':
         specifier: workspace:^
         version: link:../rules
+      '@ed/services':
+        specifier: workspace:^
+        version: link:../services
       immer:
         specifier: ^11.2.14
         version: 11.2.14
@@ -268,6 +274,18 @@ importers:
       '@ed/core':
         specifier: workspace:^
         version: link:../core
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/services:
+    dependencies:
+      '@ed/core':
+        specifier: workspace:^
+        version: link:../core
+      '@ed/geometry':
+        specifier: workspace:^
+        version: link:../geometry
       zod:
         specifier: ^4.6.7
         version: 4.6.7

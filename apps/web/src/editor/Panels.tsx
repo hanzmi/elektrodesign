@@ -1,3 +1,12 @@
+import { UnitProperties } from './UnitProperties';
+import {
+  MEDIA_OF,
+  PIPE_DISCIPLINES,
+  type PipeMedium,
+  type RouteDiscipline,
+  UNIT_KINDS,
+  type UnitKind,
+} from '@ed/core';
 import { WallDialog } from './WallDialog';
 import { panelFeeder } from '@ed/electrical';
 import { PortalHeight } from './PortalHeight';
@@ -66,6 +75,7 @@ const TOOLS: Tool[] = [
   'device',
   'route',
   'riser',
+  'service',
 ];
 
 /**
@@ -130,6 +140,19 @@ export function ToolOptions() {
           </p>
         </>
       )}
+      {tool === 'service' && (
+        <>
+          <SelectField
+            label={t('services.unit')}
+            value={settings.unitKind}
+            testId="unit-kind"
+            options={UNIT_KINDS.map((k) => [k, t(`services.kind.${k}`)] as [string, string])}
+            onChange={(v) => updateSettings({ unitKind: v as UnitKind })}
+          />
+          <p className="hint">{t('services.toolHint')}</p>
+        </>
+      )}
+      {tool === 'route' && <PipeOptions />}
       {tool === 'riser' && (
         <>
           <SelectField
@@ -158,6 +181,50 @@ export function ToolOptions() {
         </>
       )}
     </Panel>
+  );
+}
+
+/** Co nová trasa povede: kabely, nebo potrubí s médiem a průměry. */
+function PipeOptions() {
+  const { t } = useTranslation();
+  const { settings, updateSettings } = useProjectStore();
+  const pipe = settings.routePipe;
+  const options = PIPE_DISCIPLINES.flatMap((d): [string, string][] =>
+    MEDIA_OF[d].length && d !== 'waste'
+      ? MEDIA_OF[d].map((m) => [`${d}/${m}`, t(`services.medium.${m}`)])
+      : [[d, t(`route.discipline.${d}`)]],
+  );
+  return (
+    <>
+      <SelectField
+        label={t('services.carries')}
+        value={pipe ? [pipe.discipline, pipe.medium].filter(Boolean).join('/') : ''}
+        testId="route-tool-carries"
+        options={[['', t('services.cables')], ...options]}
+        onChange={(v) => {
+          const [discipline, medium] = v.split('/') as [RouteDiscipline, PipeMedium?];
+          updateSettings({
+            routePipe: v ? { ...pipe, discipline, medium: medium ?? null } : null,
+          });
+        }}
+      />
+      {pipe && (
+        <>
+          <OptionalNumberField
+            label={t('route.diameter')}
+            value={pipe.diameterMm ?? null}
+            testId="route-tool-diameter"
+            onCommit={(diameterMm) => updateSettings({ routePipe: { ...pipe, diameterMm } })}
+          />
+          <OptionalNumberField
+            label={t('services.bore')}
+            value={pipe.boreMm ?? null}
+            testId="route-tool-bore"
+            onCommit={(boreMm) => updateSettings({ routePipe: { ...pipe, boreMm } })}
+          />
+        </>
+      )}
+    </>
   );
 }
 
@@ -448,6 +515,7 @@ export function PropertiesPanel() {
   if (selection?.kind === 'assembly') return <AssemblyProperties id={selection.id} />;
   if (selection?.kind === 'cable')
     return <SelectedCable id={selection.id} kind={selection.cable} />;
+  if (selection?.kind === 'unit') return <UnitProperties id={selection.id} />;
   if (selection?.kind === 'routeNode' || selection?.kind === 'routeEdge')
     return <RouteProperties kind={selection.kind} id={selection.id} />;
   if (!selection && (tool !== 'select' || mainView === 'plan')) return null;

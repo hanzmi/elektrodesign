@@ -86,6 +86,7 @@ const TOOL_TABS: Record<string, string> = {
   Stěna: 'Půdorys',
   Otvor: 'Půdorys',
   Místnost: 'Půdorys',
+  'Zařízení TZB': 'Půdorys',
   Prvek: 'Elektro',
   Trasa: 'Elektro',
   Stoupačka: 'Elektro',

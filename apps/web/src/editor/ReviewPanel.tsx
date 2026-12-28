@@ -99,6 +99,7 @@ function pendingItems(project: Project, floorId: Id, t: TFunction): ReviewItem[]
     assembly: 5,
     routeNode: 6,
     routeEdge: 7,
+    unit: 8,
   };
   return items.sort(
     (p, q) => (p.confidence ?? 0) - (q.confidence ?? 0) || order[p.kind] - order[q.kind],

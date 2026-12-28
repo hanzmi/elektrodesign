@@ -1,0 +1,17 @@
+{
+  "name": "@ed/services",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ed/core": "workspace:^",
+    "@ed/geometry": "workspace:^",
+    "zod": "^4.6.7"
+  }
+}

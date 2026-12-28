@@ -1,17 +1,19 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
-import { type Id, addFloor, renameProject } from '@ed/core';
-import { type BomTrade, cableTable, projectCatalogItems } from '@ed/electrical';
+import { type Id, type Project, addFloor, isBomKey, renameProject } from '@ed/core';
+import { type BomTrade, cableTable, projectBom, projectCatalogItems } from '@ed/electrical';
 import {
   addOpening,
   addRoom,
   addRoutePath,
   addWalls,
+  interiorPoint,
   placeDevice,
+  resolveFloorRooms,
   setDeviceFlags,
 } from '@ed/geometry';
-import { loadEdc, saveEdc } from '@ed/io';
+import { loadEdc, projectSchema, saveEdc } from '@ed/io';
 import {
   addRackDevice,
   alarmOpenings,
@@ -1437,6 +1439,118 @@ describe('propojení přístrojů ve dvou racích', () => {
       passages: { [id]: { ...state.passages[id]!, locked: true } },
     });
     await expect(edit([command('passage.remove', { id })])).rejects.toThrow();
+  });
+
+  type Place = { id: Id; x: number; y: number };
+  it('rozvody TZB na referenčním domě: bilance, prostupy, soupis, .edc, vrácení a zámek', async () => {
+    // ukázkový dům s devíti místnostmi; ID projektu drží sezení MCP
+    const house = JSON.parse(
+      readFileSync(new URL('../../../fixtures/knx/house.project.json', import.meta.url), 'utf8'),
+    ) as Project;
+    store().replace(projectSchema.parse({ ...house, id: project().id }) as Project);
+    const floorId = project().floorOrder[0]!;
+    const [one, two] = ['104', '102'].map((number) => {
+      const r = resolveFloorRooms(project(), floorId).rooms.find(
+        (x) => project().rooms[x.id]!.number === number,
+      )!;
+      const point = interiorPoint(r.polygon!)!;
+      return { id: r.id, x: Math.round(point.x), y: Math.round(point.y) };
+    }) as [Place, Place];
+    // dům stěny nemá, jedna stojí mezi místnostmi
+    store().dispatch(
+      addWalls({
+        floorId,
+        points: [
+          { x: 9500, y: 0 },
+          { x: 9500, y: 4000 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+        heightMm: 2600,
+      }),
+    );
+    const pipe = (medium: string, dy: number) =>
+      command('route.addPath', {
+        floorId,
+        points: [one, two].map(({ x, y }) => ({ x, y: y + dy })),
+        laying: 'trunking',
+        zMm: 2300 + dy,
+        pipe: { discipline: 'ventilation', medium, diameterMm: 100, boreMm: 100 },
+      });
+    const unit = (kind: string, room: Place, dy: number, medium: string, flow: number) =>
+      command('unit.save', {
+        floorId,
+        x: room.x,
+        y: room.y + dy,
+        kind,
+        name: '',
+        ports: [{ medium, flow, zMm: 2300 + dy }],
+      });
+    const before = project();
+    await edit([
+      pipe('supplyAir', 0),
+      pipe('extractAir', 150),
+      unit('supplyVent', two, 0, 'supplyAir', 60),
+      unit('extractVent', two, 150, 'extractAir', 40),
+      command('unit.save', { floorId, x: one.x, y: one.y, kind: 'ahu', name: 'Rekuperace' }),
+    ]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+
+    const check = (view: string) => call('service_check', { view, limit: 200 });
+    expect(await check('balance')).toEqual({
+      supply: 60,
+      extract: 40,
+      difference: 20,
+      missing: 0,
+      rooms: [{ roomId: two.id, supply: 60, extract: 40 }],
+    });
+    type Row = { flow: number; velocity: number; lengthMm: number; code: string };
+    const edges = ((await check('edges')) as { items: Row[] }).items;
+    const length = Math.hypot(one.x - two.x, one.y - two.y);
+    expect(edges.map((e) => e.flow).sort()).toEqual([40, 60]);
+    for (const e of edges) expect(e.lengthMm).toBeCloseTo(length, 6);
+    // 60 m³/h v průměru 100 mm
+    expect(edges.find((e) => e.flow === 60)!.velocity).toBeCloseTo(2.1221, 3);
+    // jednotka zatím nemá venkovní a odpadní vzduch
+    expect(((await check('issues')) as { items: Row[] }).items.map((x) => x.code)).toEqual([
+      'portOpen',
+      'portOpen',
+    ]);
+
+    const routes = Object.values(project().routes).filter((r) => r.medium);
+    const space = (await call('space_check', { limit: 200 })) as {
+      items: { kind: string; state: string; routeIds: Id[] }[];
+    };
+    for (const r of routes)
+      expect(
+        space.items.some(
+          (x) => x.kind === 'wall' && x.state === 'open' && x.routeIds.includes(r.id),
+        ),
+      ).toBe(true);
+
+    const bom = projectBom(project(), DEFAULT_CATALOG_CZ, cableTable(project(), routing()));
+    expect(bom.lines.filter((l) => !isBomKey(l.key))).toEqual([]);
+    const own = bom.lines.filter((l) => l.trade === 'services');
+    const metres = own.filter((l) => l.spec.group === 'pipe').reduce((sum, l) => sum + l.qty, 0);
+    // odvod je od jednotky 150 mm stranou, přípojka se do soupisu počítá
+    expect(metres).toBeCloseTo((2 * length + 150) / 1000, 2);
+    expect(own.filter((l) => l.spec.group === 'unit').map((l) => l.qty)).toEqual([1, 1, 1]);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+
+    store().undo();
+    expect(project().units).toEqual(before.units);
+    store().redo();
+    const vent = Object.values(project().units).find((u) => u.kind === 'supplyVent')!;
+    const state = project();
+    store().replace({ ...state, units: { ...state.units, [vent.id]: { ...vent, locked: true } } });
+    await expect(edit([command('unit.remove', { id: vent.id })])).rejects.toThrow(/[Zz]amčen/);
+    store().replace(state);
+    await edit([command('unit.remove', { id: vent.id })]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().units[vent.id]).toBeTruthy();
   });
 
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {

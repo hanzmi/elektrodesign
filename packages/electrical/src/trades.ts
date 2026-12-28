@@ -15,6 +15,7 @@ export const TRADES = [
   'lighting',
   'knx',
   'lowVoltage',
+  'services',
 ] as const satisfies readonly BomTrade[];
 
 export interface TradeChange {
@@ -73,6 +74,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   groupAddressScheme: 'knx',
   knxScheme: 'knx',
   lowVoltage: 'lowVoltage',
+  serviceSettings: 'services',
 };
 
 export function changedTrades(before: Project, after: Project, itemOf: ItemOf): TradeChange[] {
@@ -90,7 +92,7 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
         : panelDevice(p.panelDevices[t.panelDeviceId]);
   const route = (p: Project, id: Id): Trades => {
     const discipline = p.routes[id]?.discipline;
-    if (discipline && isPipe(discipline)) return ['construction'];
+    if (discipline && isPipe(discipline)) return ['services'];
     return discipline === 'lowVoltage'
       ? ['lowVoltage']
       : discipline === 'electrical'
@@ -141,6 +143,7 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
             ? ['lowVoltage']
             : ['electrical'],
     passages: building,
+    units: () => ['services'],
     routes: (r, p) => route(p, r.id),
     routeEdges: (e, p) => route(p, e.routeId),
     routeNodes: (n, p) => {

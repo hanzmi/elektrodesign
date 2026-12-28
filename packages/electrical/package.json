@@ -15,6 +15,7 @@
     "@ed/geometry": "workspace:^",
     "@ed/lowvoltage": "workspace:^",
     "@ed/rules": "workspace:^",
+    "@ed/services": "workspace:^",
     "immer": "^11.2.14"
   }
 }

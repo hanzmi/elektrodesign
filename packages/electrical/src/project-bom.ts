@@ -22,6 +22,7 @@ import {
   type MasonryMaterial,
 } from '@ed/geometry';
 import { disciplineOf, rackLinkReport, rackModels } from '@ed/lowvoltage';
+import { type ServiceQuantity, serviceQuantities } from '@ed/services';
 import {
   billOfMaterials,
   projectCatalogItems,
@@ -34,7 +35,8 @@ import { deviceInfos } from './proposal';
 import { isLowVoltageCable } from './routing/route';
 import type { CableTable } from './routing/table';
 
-export type BomTrade = 'electrical' | 'knx' | 'lighting' | 'lowVoltage' | 'construction';
+export type BomTrade =
+  'electrical' | 'knx' | 'lighting' | 'lowVoltage' | 'services' | 'construction';
 
 /** Montážní díly LED pásku. */
 export type LedPart = 'profile' | 'diffuser' | 'cap' | 'joint' | 'connector';
@@ -68,6 +70,7 @@ export type BomSpec =
       ports: number;
       poe: boolean;
     }
+  | ({ group: 'pipe' | 'fitting' | 'unit' } & Omit<ServiceQuantity, 'key' | 'qty' | 'sources'>)
   | { group: 'patchCord' }
   | {
       group: 'rackLink';
@@ -89,7 +92,7 @@ export type BomSpec =
 export interface BomLineSource {
   id: Id;
   /** Místo ve výkresu, kde lze zdroj ukázat. */
-  at: { kind: 'device' | 'wall' | 'opening'; id: Id };
+  at: { kind: 'device' | 'wall' | 'opening' | 'routeEdge' | 'unit'; id: Id };
   /** Stěna, ve které je otvor s překladem. */
   wallId?: Id;
   /** null = společná položka (stěna mezi místnostmi) nebo prvek mimo místnost. */
@@ -414,6 +417,17 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
         ),
         source(end.rackId),
       );
+  }
+
+  // ------------------------------------------------------------------ potrubí a zařízení TZB
+  for (const { key, sources, ...q } of serviceQuantities(p)) {
+    const row = line(
+      `${q.item}:${key}`,
+      { group: q.item, ...omit(q, 'qty') },
+      'services',
+      q.item === 'pipe' ? 'm' : 'ks',
+    );
+    for (const s of sources) add(row, { ...s, roomId: null, missing: 0 });
   }
 
   // ------------------------------------------------------------------ zdivo

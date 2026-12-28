@@ -813,6 +813,39 @@ export const actions: Action[] = [
     'Náhled stavby ve 3D',
   ),
 
+  // Vzduchotechnika, voda, kanalizace a závlaha
+  a(
+    'services.unit',
+    'Vložit zařízení TZB a zadat přípojky',
+    'Půdorys → Zařízení TZB → druh',
+    'Výkres → Půdorys → Zařízení TZB',
+    {
+      'editor/UnitProperties.tsx': ['*'],
+      'editor/UnitLayer.tsx': ['*'],
+      'editor/Panels.tsx': ['services.unit'],
+    },
+    'services',
+    'Vzduchotechnika, voda, kanalizace a závlaha',
+  ),
+  a(
+    'services.pipe',
+    'Nakreslit potrubí s médiem a průměry',
+    'Elektro → Trasa → Trasa vede',
+    'Výkres → Elektro → Trasa',
+    { 'editor/Panels.tsx': ['route-tool-carries', 'route-tool-diameter', 'route-tool-bore'] },
+    'services',
+    'Vzduchotechnika, voda, kanalizace a závlaha',
+  ),
+  a(
+    'services.check',
+    'Zkontrolovat potrubní rozvody',
+    'Půdorys → Kontrola rozvodů',
+    'Výkres → Půdorys → Kontrola rozvodů',
+    { 'Ribbon.tsx': ['services.open'], 'editor/ServicesDialog.tsx': ['*'] },
+    'services',
+    'Vzduchotechnika, voda, kanalizace a závlaha',
+  ),
+
   // Vybavení a zóny
   a(
     'equipment.add',

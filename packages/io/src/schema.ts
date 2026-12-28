@@ -7,6 +7,8 @@ import {
   ACTUATOR_CHANNEL_TYPES,
   CABLE_KINDS,
   LV_SEPARATIONS,
+  PIPE_MEDIA,
+  UNIT_KINDS,
   RACK_DEVICE_KINDS,
   RACK_LINK_MEDIA,
   ROUTE_DISCIPLINES,
@@ -630,6 +632,24 @@ export const routeSchema = z.strictObject({
   discipline: z.enum(ROUTE_DISCIPLINES),
   lvSeparation: z.enum(LV_SEPARATIONS).nullable(),
   diameterMm: z.number().positive().optional(),
+  boreMm: z.number().positive().optional(),
+  medium: z.enum(PIPE_MEDIA).optional(),
+});
+export const serviceUnitSchema = z.strictObject({
+  ...entity,
+  floorId: id,
+  x: z.number(),
+  y: z.number(),
+  kind: z.enum(UNIT_KINDS),
+  name: z.string(),
+  ports: z.array(
+    z.strictObject({
+      medium: z.enum(PIPE_MEDIA),
+      flow: z.number().positive().nullable(),
+      zMm: z.number().nullable(),
+    }),
+  ),
+  controlDeviceId: id.optional(),
 });
 
 export const routeEdgeSchema = z.strictObject({
@@ -879,6 +899,10 @@ export const projectSchema = z
         heightMm: z.number().positive(),
       }),
     ),
+    units: z.record(z.string(), serviceUnitSchema),
+    serviceSettings: z
+      .strictObject({ minSlopePct: z.number().positive().max(100).optional() })
+      .optional(),
     passages: z.record(
       z.string(),
       z.strictObject({
@@ -1168,6 +1192,15 @@ export const projectSchema = z
         ['protectionZones', zone.id, 'link'],
         'Neplatné propojení s vybavením.',
       );
+    }
+    for (const u of Object.values(p.units)) {
+      ref(u.floorId in p.floors, ['units', u.id, 'floorId'], 'Podlaží neexistuje.');
+      if (u.controlDeviceId)
+        ref(
+          u.controlDeviceId in p.devices,
+          ['units', u.id, 'controlDeviceId'],
+          'Prvek neexistuje.',
+        );
     }
     for (const x of Object.values(p.passages))
       ref(x.floorId in p.floors, ['passages', x.id, 'floorId'], 'Podlaží neexistuje.');

@@ -10,7 +10,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 37;
+export const SCHEMA_VERSION = 38;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -774,6 +774,67 @@ export type RouteDiscipline = (typeof ROUTE_DISCIPLINES)[number];
  * Oddělení slaboproudu od silnoproudu ve společné trase (v2 S2 Q70): vlastní trubka / chránička,
  * přepážka ve žlabu, odstup (prohlášení projektanta; velikost podle normy v profilu).
  */
+/** Co potrubí vede. Kanalizace médium nevolí, trasa `waste` je vždy odpad. */
+export const MEDIA_OF = {
+  water: ['cold', 'hot', 'circulation', 'irrigation'],
+  waste: ['sewage'],
+  heating: [],
+  ventilation: ['supplyAir', 'extractAir', 'outdoorAir', 'exhaustAir'],
+  gas: [],
+} as const satisfies Record<(typeof PIPE_DISCIPLINES)[number], readonly string[]>;
+export type PipeMedium = (typeof MEDIA_OF)[keyof typeof MEDIA_OF][number];
+export const PIPE_MEDIA = [
+  ...MEDIA_OF.ventilation,
+  ...MEDIA_OF.water,
+  ...MEDIA_OF.waste,
+] as const satisfies readonly PipeMedium[];
+
+export const UNIT_KINDS = [
+  'ahu',
+  'supplyVent',
+  'extractVent',
+  'outdoorGrille',
+  'exhaustGrille',
+  'waterInlet',
+  'waterHeater',
+  'washbasin',
+  'kitchenSink',
+  'shower',
+  'bath',
+  'wc',
+  'dishwasher',
+  'washer',
+  'tap',
+  'floorDrain',
+  'sewerOutlet',
+  'irrigationValve',
+  'sprinkler',
+  'dripLine',
+] as const;
+export type UnitKind = (typeof UNIT_KINDS)[number];
+/** Přípojka zařízení. Průtok je návrhový: vzduch m³/h, kapaliny l/min; null = nezadaný. */
+export interface ServicePort {
+  medium: PipeMedium;
+  flow: number | null;
+  /** Výška napojení nad čistou podlahou, mm; null = ve výšce potrubí. */
+  zMm: number | null;
+}
+/** Zařízení nebo koncový prvek vzduchotechniky, vody, kanalizace a závlahy. */
+export interface ServiceUnit extends EntityBase {
+  floorId: Id;
+  x: number;
+  y: number;
+  kind: UnitKind;
+  name: string;
+  ports: ServicePort[];
+  /** Prvek, který ovládá ventil závlahy (výstup aktoru, relé). */
+  controlDeviceId?: Id;
+}
+export interface ServiceSettings {
+  /** Nejmenší spád kanalizace podle projektanta, %; bez hodnoty se hlídá jen protispád. */
+  minSlopePct?: number;
+}
+
 export const LV_SEPARATIONS = ['conduit', 'partition', 'distance'] as const;
 export type LvSeparation = (typeof LV_SEPARATIONS)[number];
 
@@ -785,6 +846,10 @@ export interface Route extends EntityBase {
   lvSeparation: LvSeparation | null;
   /** Vnější průměr potrubí včetně izolace, mm; jen u ostatních profesí. */
   diameterMm?: number;
+  /** Vnitřní průměr, mm; bez něj se nepočítá rychlost. */
+  boreMm?: number;
+  /** Médium; jen u vody a větrání. */
+  medium?: PipeMedium;
 }
 
 /**
@@ -1298,6 +1363,8 @@ export interface Project {
   equipment: Record<Id, Equipment>;
   protectionZones: Record<Id, ProtectionZone>;
   passages: Record<Id, Passage>;
+  units: Record<Id, ServiceUnit>;
+  serviceSettings?: ServiceSettings;
   readonly id: Id;
   schemaVersion: number;
   name: string;
@@ -1470,6 +1537,7 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     equipment: {},
     protectionZones: {},
     passages: {},
+    units: {},
     cableReserves: { boxMm: null, panelMm: null },
     routingWeights: {},
     catalogItems: [],

@@ -598,9 +598,20 @@ function commands(
       return [G.addRoutePath(payload(schema.parse(data)))];
     }
     const { label, ...discipline } = S.routeSchema
-      .pick({ label: true, discipline: true, lvSeparation: true, diameterMm: true })
+      .pick({
+        label: true,
+        discipline: true,
+        lvSeparation: true,
+        diameterMm: true,
+        boreMm: true,
+        medium: true,
+      })
       .partial()
-      .extend({ diameterMm: S.routeSchema.shape.diameterMm.unwrap().nullable().optional() })
+      .extend({
+        diameterMm: S.routeSchema.shape.diameterMm.unwrap().nullable().optional(),
+        boreMm: S.routeSchema.shape.boreMm.unwrap().nullable().optional(),
+        medium: S.routeSchema.shape.medium.unwrap().nullable().optional(),
+      })
       .parse(data);
     return [
       ...(label !== undefined ? [G.renameRoute(payload({ id, label }))] : []),
@@ -711,6 +722,7 @@ const collections = [
   'equipment',
   'protectionZones',
   'passages',
+  'units',
   'circuitLabels',
   'racks',
   'rackDevices',
@@ -748,6 +760,7 @@ const projectFields = {
   groupAddressScheme: true,
   knxScheme: true,
   lowVoltage: true,
+  serviceSettings: true,
   cableReserves: false,
   autoRoute: true,
   ledMaxDropPct: true,

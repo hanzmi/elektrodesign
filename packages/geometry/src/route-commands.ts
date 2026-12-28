@@ -1,5 +1,8 @@
 import {
   isPipe,
+  MEDIA_OF,
+  type PipeMedium,
+  type Route,
   type CommandContext,
   type Id,
   type Origin,
@@ -93,6 +96,39 @@ export interface AddRoutePathPayload {
   origin?: Origin;
   /** Prodloužit existující trasu; jinak vznikne nová s dalším označením T1, T2… */
   routeId?: Id;
+  /** Nová trasa je potrubí s profesí, médiem a průměry. */
+  pipe?: PipeSpec;
+}
+
+export interface PipeSpec {
+  discipline?: RouteDiscipline;
+  /** Médium vody nebo větrání; null ho smaže. */
+  medium?: PipeMedium | null;
+  /** Vnější průměr potrubí; null ho smaže. */
+  diameterMm?: number | null;
+  /** Vnitřní průměr; null ho smaže. */
+  boreMm?: number | null;
+}
+
+function applyPipe(r: Draft<Route>, p: PipeSpec) {
+  if (p.discipline !== undefined) r.discipline = p.discipline;
+  const media: readonly PipeMedium[] = isPipe(r.discipline)
+    ? MEDIA_OF[r.discipline as keyof typeof MEDIA_OF]
+    : [];
+  if (p.medium != null) {
+    if (!media.includes(p.medium)) throw new CommandError('Médium nepatří k profesi trasy.');
+    r.medium = p.medium;
+  }
+  if (p.medium === null || (r.medium && !media.includes(r.medium))) delete r.medium;
+  for (const key of ['diameterMm', 'boreMm'] as const) {
+    const v = p[key];
+    if (v != null && !(Number.isFinite(v) && v > 0))
+      throw new CommandError('Průměr potrubí je kladné číslo.');
+    if (v != null) r[key] = v;
+    if (v === null || !isPipe(r.discipline)) delete r[key];
+  }
+  if (r.boreMm && r.diameterMm && r.boreMm > r.diameterMm)
+    throw new CommandError('Vnitřní průměr nemůže být větší než vnější.');
 }
 
 /** Nová trasa s dalším volným označením. */
@@ -165,7 +201,10 @@ export const addRoutePath = defineCommand<AddRoutePathPayload>('route.addPath', 
       (e) => (e.a === a && e.b === b) || (e.a === b && e.b === a),
     );
     if (dup) continue;
-    routeId ??= addRoute(d, ctx, 'T', p.origin);
+    if (!routeId) {
+      routeId = addRoute(d, ctx, 'T', p.origin);
+      if (p.pipe) applyPipe(d.routes[routeId]!, p.pipe);
+    }
     const id = ctx.ids.next();
     d.routeEdges[id] = {
       id,
@@ -207,8 +246,13 @@ export const addRiser = defineCommand<{
     .find((x) => isPipe(x.discipline));
   if (pipe) {
     const riser = d.routes[routeId]!;
-    riser.discipline = pipe.discipline;
-    if (pipe.diameterMm !== undefined) riser.diameterMm = pipe.diameterMm;
+    const { discipline, medium, diameterMm, boreMm } = pipe;
+    applyPipe(riser, {
+      discipline,
+      ...(medium && { medium }),
+      ...(diameterMm && { diameterMm }),
+      ...(boreMm && { boreMm }),
+    });
   }
   const id = ctx.ids.next();
   d.routeEdges[id] = {
@@ -339,21 +383,13 @@ export const renameRoute = defineCommand<{ id: Id; label: string }>('route.renam
  * Pro které kabely trasa je a jak je ve společné trase oddělený slaboproud od silnoproudu
  * (v2 S2 Q70). Trasa jen pro jednu profesi oddělení nepotřebuje, volba se smaže.
  */
-export const setRouteDiscipline = defineCommand<{
-  id: Id;
-  discipline?: RouteDiscipline;
-  lvSeparation?: LvSeparation | null;
-  /** Průměr potrubí; null ho smaže. */
-  diameterMm?: number | null;
-}>('route.setDiscipline', (d, p, ctx) => {
+export const setRouteDiscipline = defineCommand<
+  PipeSpec & { id: Id; lvSeparation?: LvSeparation | null }
+>('route.setDiscipline', (d, p, ctx) => {
   const r = routeOf(d, p.id);
-  if (p.discipline !== undefined) r.discipline = p.discipline;
+  applyPipe(r, p);
   if (p.lvSeparation !== undefined) r.lvSeparation = p.lvSeparation;
   if (r.discipline !== 'all') r.lvSeparation = null;
-  if (p.diameterMm != null && !(Number.isFinite(p.diameterMm) && p.diameterMm > 0))
-    throw new CommandError('Průměr potrubí je kladné číslo.');
-  if (p.diameterMm != null) r.diameterMm = p.diameterMm;
-  if (p.diameterMm === null || !isPipe(r.discipline)) delete r.diameterMm;
   touch(r, ctx);
 });
 

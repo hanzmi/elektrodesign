@@ -139,6 +139,8 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
   stripBusOrder(d, deviceId);
   for (const g of Object.values(d.groupAddresses))
     if (g.target.kind === 'device' && g.target.deviceId === deviceId) delete d.groupAddresses[g.id];
+  for (const u of Object.values(d.units))
+    if (u.controlDeviceId === deviceId) delete u.controlDeviceId;
   for (const c of Object.values(d.cables)) if (c.deviceId === deviceId) delete d.cables[c.id];
   for (const p of Object.values(d.panels)) if (p.deviceId === deviceId) removePanelCascade(d, p.id);
   for (const l of Object.values(d.portLinks)) if (l.deviceId === deviceId) delete d.portLinks[l.id];
