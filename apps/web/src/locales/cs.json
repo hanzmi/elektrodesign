@@ -539,13 +539,10 @@
   },
   "buildings": {
     "title": "Moje stavby",
-    "back": "Zpět do výkresu",
-    "local": "Stavby i jejich zálohy jsou uložené v tomto prohlížeči. Pro kopii mimo něj nebo přenos na jiný počítač použijte Uložit .edc.",
     "unreadable": "Stavbu nejde načíst, její data zůstala zachovaná. Starší verzi zkuste obnovit v Zálohách.",
     "new": "Název nové stavby",
     "example": "Např. Rodinný dům Brno",
     "create": "Vytvořit stavbu",
-    "import": "Otevřít soubor .edc",
     "failed": "Stavbu se nepodařilo načíst nebo uložit. Před dalším pokusem stáhněte zálohu přes Uložit .edc.",
     "conflict": "Jiná karta uložila změny. Uložte tuto verzi jako soubor .edc a obnovte stránku.",
     "list": "Přehled staveb",
@@ -750,7 +747,6 @@
     "clearHeight": "Světlá výška (mm)"
   },
   "action": {
-    "new": "Nový projekt",
     "open": "Otevřít .edc",
     "save": "Uložit .edc",
     "undo": "Zpět",
@@ -758,8 +754,7 @@
     "addFloor": "Přidat podlaží",
     "removeFloor": "Odebrat podlaží",
     "detectRooms": "Najít všechny místnosti",
-    "delete": "Smazat",
-    "exportBom": "Soupis prvků (XLSX)"
+    "delete": "Smazat"
   },
   "io": {
     "error": {
@@ -1118,7 +1113,6 @@
   },
   "import": {
     "section": "Import výkresu",
-    "open": "Importovat půdorys (PDF, obrázek)…",
     "title": "Import půdorysu (PDF nebo obrázek)",
     "close": "Zavřít",
     "chooseFile": "Vybrat výkres (PDF nebo obrázek)",
@@ -1527,7 +1521,6 @@
       "floor": "do podlahy",
       "din": "na DIN lištu"
     },
-    "csv": "Katalog CSV",
     "importCsv": "Přidat z CSV",
     "imported": "Přidáno {{count}} položek z CSV.",
     "importErrors": "{{count}} řádků se nepodařilo načíst:",
@@ -1865,8 +1858,6 @@
     "palette": "Přidat přístroj"
   },
   "labelsImport": {
-    "open": "Popisky obvodů",
-    "hint": "Import popisků obvodů (RP/FA20.1) z výkresu elektroinstalace podlaží",
     "title": "Popisky obvodů z výkresu",
     "close": "Zavřít",
     "intro": "Vyberte PDF výkresu elektroinstalace podlaží {{floor}}. Popisky ve tvaru RP/FA20.1 se spárují s přístroji rozvaděčů; popisek bez přístroje se ukáže v Kontrolách. Opakovaný import nahradí dříve importované popisky podlaží.",
@@ -2092,9 +2083,7 @@
     "legalNote": "Návrh – ověřit projektantem a revizním technikem.",
     "exportSvg": "Export SVG",
     "exportPdf": "Export PDF",
-    "exportAll": "Schémata rozvaděčů (PDF)",
     "allFileName": "Schémata rozvaděčů",
-    "noPanels": "Projekt nemá žádný rozvaděč.",
     "sheets_one": "{{count}} list A3",
     "sheets_few": "{{count}} listy A3",
     "sheets_other": "{{count}} listů A3"
@@ -3278,8 +3267,6 @@
   },
   "floorDrawing": {
     "open": "Výkres podlaží",
-    "openAll": "Výkresy podlaží",
-    "openHint": "Výkres podlaží v měřítku jako PDF nebo SVG: stěny, otvory, prvky se značkami, štítky obvodů, trasy, legenda a razítko.",
     "dialogTitle": "Výkres podlaží",
     "close": "Zavřít",
     "scaleLabel": "Měřítko",
@@ -3426,8 +3413,6 @@
     "exportPdf": "Export PDF"
   },
   "panelDocs": {
-    "exportAll": "Dokumentace rozvaděčů",
-    "hint": "Jedno PDF: pro každý rozvaděč schéma, čelní pohled, tabulka obvodů a štítky.",
     "fileName": "Dokumentace rozvaděčů"
   },
   "discipline": {
@@ -4175,7 +4160,6 @@
     "fromSite": "Převzít z místa stavby: {{lat}}°"
   },
   "ifc": {
-    "open": "IFC",
     "title": "Výměna stavby přes IFC",
     "export": "Uložit pro jiný program",
     "carried": "Přenáší se podlaží, stěny s vrstvami, otvory, místnosti, prostupy a nosné desky (IFC4, mm).",
@@ -4683,13 +4667,127 @@
     "site": "Realizace"
   },
   "home": {
-    "files": "Soubory",
+    "files": "Moje stavby",
     "import": "Importy",
-    "export": "Exporty"
-  },
-  "more": {
-    "title": "Více",
-    "mcp": "Připojení MCP"
+    "export": "Exporty",
+    "settings": "Nastavení",
+    "choose": "Vybrat…",
+    "download": "Stáhnout {{format}}",
+    "preview": "Náhled a stažení",
+    "manage": "Spravovat připojení",
+    "goKnx": "Otevřít KNX",
+    "goSite": "Otevřít Realizaci",
+    "panelExport": "Exporty rozvaděče",
+    "floorScope": "Podlaží",
+    "panelScope": "Rozvaděč",
+    "allPanels": "Všechny rozvaděče",
+    "schemaPdf": "Schéma PDF",
+    "docsPdf": "Celá dokumentace PDF",
+    "need": {
+      "floor": "Nejdřív přidejte podlaží.",
+      "panel": "Nejdřív umístěte rozvaděč do výkresu.",
+      "rack": "Nejdřív zapojte porty v racku."
+    },
+    "mcp": {
+      "off": "Vypnuto",
+      "waiting": "Připojuji…",
+      "on": "Zapnuto"
+    },
+    "item": {
+      "local": {
+        "title": "V tomto prohlížeči",
+        "text": "Každá změna se ukládá sama. Před otevřením jiné stavby se uloží i ta poslední."
+      },
+      "backup": {
+        "title": "Zálohy",
+        "text": "Starší stavy v tomto prohlížeči. Obnova založí samostatnou stavbu."
+      },
+      "disk": {
+        "title": "Soubor na disku",
+        "text": "Kopie .edc mimo prohlížeč, i s podklady a deníkem. Slouží k přenosu na jiný počítač."
+      },
+      "planImport": {
+        "title": "Půdorys",
+        "text": "PDF nebo obrázek jako podklad nebo rovnou stěny."
+      },
+      "labelsImport": {
+        "title": "Popisky obvodů",
+        "text": "Čísla obvodů z výkresu PDF k prvkům v projektu."
+      },
+      "panelImport": {
+        "title": "Rozvaděč",
+        "text": "Přístroje a obvody ze schématu v PDF."
+      },
+      "catalogImport": {
+        "title": "Katalog",
+        "text": "Vlastní výrobky ze souboru CSV."
+      },
+      "ifcImport": {
+        "title": "Stavba z jiného programu",
+        "text": "Soubor IFC. Změny vyberete před převzetím."
+      },
+      "etsImport": {
+        "title": "Projekt ETS",
+        "text": "Porovnání se souborem .knxproj je u skupinových adres."
+      },
+      "edc": {
+        "title": "Celý projekt",
+        "text": "Soubor .edc jde znovu otevřít a upravovat. Obsahuje i deník a faktury."
+      },
+      "bom": {
+        "title": "Soupis prvků",
+        "text": "Prvky, krabice, přístroje a délky kabelů bez práce."
+      },
+      "floor": {
+        "title": "Výkres podlaží",
+        "text": "PDF, SVG a DXF v měřítku. V náhledu jde stáhnout i všechna podlaží."
+      },
+      "panel": {
+        "title": "Rozvaděče",
+        "text": "Celá dokumentace obsahuje schéma, čelní pohled, tabulku obvodů a štítky."
+      },
+      "cables": {
+        "title": "Kabelová tabulka",
+        "text": "Délky, typy a trasy všech kabelů."
+      },
+      "knx": {
+        "title": "KNX pro ETS",
+        "text": "Skupinové adresy a seznam toho, co se nastaví ručně."
+      },
+      "rack": {
+        "title": "Rack",
+        "text": "Propojení portů a štítky."
+      },
+      "ifc": {
+        "title": "Stavba pro jiný program",
+        "text": "Podlaží, stěny, otvory a místnosti v IFC."
+      },
+      "budget": {
+        "title": "Rozpočet",
+        "text": "Excel a tisk s cenami a prací."
+      },
+      "site": {
+        "title": "Realizace",
+        "text": "Deník v PDF, štítky s QR kódem a přílohy."
+      },
+      "walls": {
+        "title": "Stěny a zdivo",
+        "text": "Pohledy na stěny v PDF a kladečský plán se stahují u vybrané stěny nebo místnosti ve Výkresu."
+      },
+      "mode": {
+        "title": "Rozsah aplikace",
+        "text": "Jednoduchý režim ukazuje jen výkres, rozpočet a realizaci. Projekt se nemění."
+      },
+      "mcp": {
+        "title": "Připojení MCP",
+        "text": "Asistent čte projekt a posílá návrhy, které schvalujete. Oprávnění nastavíte ve správě."
+      }
+    },
+    "part": {
+      "schema": "Schéma",
+      "circuits": "Obvody",
+      "front": "Čelo a štítky"
+    }
   },
   "leave": {
     "title": "Návrh není použitý",

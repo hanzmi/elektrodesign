@@ -2,9 +2,9 @@
 
 Přehled všech nástrojů, pokrytých scénářů a výjimek je v [mcp-nastroje.md](mcp-nastroje.md).
 
-Odkaz pro aktuální kartu nemá časový limit. Volba **Trvalý odkaz do ručního zrušení** uloží tajný klíč a zvolená oprávnění v prohlížeči pro tento projekt a adresu webu. Po otevření projektu se připojení obnoví. Při zavřené kartě není projekt dostupný. Trvalý odkaz odvolejte v Domů → MCP → Zrušit trvalý odkaz.
+Odkaz pro aktuální kartu nemá časový limit. Volba **Trvalý odkaz do ručního zrušení** uloží tajný klíč a zvolená oprávnění v prohlížeči pro tento projekt a adresu webu. Po otevření projektu se připojení obnoví. Při zavřené kartě není projekt dostupný. Trvalý odkaz odvolejte v Domů → Nastavení → Připojení MCP → Zrušit trvalý odkaz.
 
-V Domů → MCP vytvořte odkaz pro návrhy. Sdílení obrazovky není nutné. Projekt zůstává v otevřené kartě. Klient vidí náhled, změny provede až člověk v aplikaci. Nástroj pro vzdálené potvrzení neexistuje.
+V Domů → Nastavení → Připojení MCP vytvořte odkaz pro návrhy. Sdílení obrazovky není nutné. Projekt zůstává v otevřené kartě. Klient vidí náhled, změny provede až člověk v aplikaci. Nástroj pro vzdálené potvrzení neexistuje.
 
 ## Čtení
 
@@ -166,7 +166,7 @@ Při vytvoření odkazu uživatel vybere, které profese smí návrhy měnit: st
 
 ## Historie návrhů
 
-`list_proposals` vrací posledních 200 návrhů stavby od nejnovějšího: nástroj, čas, stav, profese, popis a dopad. Stejný seznam je v Domů → MCP → Historie návrhů. U deníku, faktur a ovládání editoru se popis neukládá (`private: true`).
+`list_proposals` vrací posledních 200 návrhů stavby od nejnovějšího: nástroj, čas, stav, profese, popis a dopad. Stejný seznam je v Domů → Nastavení → Připojení MCP → Historie návrhů. U deníku, faktur a ovládání editoru se popis neukládá (`private: true`).
 
 Při ovládání editoru klient nevidí faktury ani deník, a to ani na snímku obrazovky: záložka Faktury a částky z faktur v Plnění jsou skryté a otevřený Stavební deník ovládání zastaví. Data vrací `read_private_section` po zvláštním souhlasu.
 

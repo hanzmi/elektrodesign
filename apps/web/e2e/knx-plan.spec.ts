@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { type Page, expect, test } from '@playwright/test';
 import { saveEdc } from '@ed/io';
-import { newProject, openView, openMore, ribbonTab } from './helpers';
+import { newProject, openMcp, openView, ribbonTab } from './helpers';
 
 /** Anonymní zkušební dům (fixtures/knx/house.ts) otevřený jako soubor .edc. */
 async function openHouse(page: Page) {
@@ -113,7 +113,7 @@ test('Online MCP – šablony místností: výběr, vyřazení položky, potvrze
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje wrangler dev s Durable Objects');
   await openHouse(page);
   await ribbonTab(page, 'Domů');
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   await page.getByText('Vytvořit soukromý odkaz').click();
   const input = page.getByLabel('Adresa serveru MCP');
   await expect(input).toBeVisible({ timeout: 6000 });

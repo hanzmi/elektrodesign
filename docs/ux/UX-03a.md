@@ -4,12 +4,12 @@
 
 | Řádek    | Výška | Obsah                                                                         |
 | -------- | ----- | ----------------------------------------------------------------------------- |
-| Stavba   | 44 px | název, stav uložení, Zpět, Vpřed, Kontroly, Nápověda, Více, hlášení chyby     |
+| Stavba   | 44 px | název, stav uložení, Zpět, Vpřed, Kontroly, Nápověda, hlášení chyby           |
 | Oblast   | 38 px | Domů, Výkres, Zapojení, Rozvaděče, Síť, Rozpočet, Realizace a pohledy oblasti |
 | Nástroje | 38 px | jen nástroje otevřeného pohledu; v Síti řádek není, protože žádné nemá        |
 
 - Oblast má plné pozadí, pohled podtržení, zapnutý nástroj rámeček.
-- **Více:** Moje stavby, jednoduchý režim, Připojení MCP. **Zobrazení** ve Výkresu: vedení, barvy, vrstvy, profese, mřížka.
+- Nabídku Více nahradilo Domů → Nastavení, viz [UX-03b.md](UX-03b.md). **Zobrazení** ve Výkresu: vedení, barvy, vrstvy, profese, mřížka.
 - Oblast si pamatuje poslední pohled. Domů nechá pracovní plochu pod sebou a ukončí zapnutý nástroj.
 - Odchod z Výkresu od nepoužitého návrhu zapojení nebo tras se zeptá, zda návrh zahodit.
 - Vedle druhů stěn, otvorů a tras mají ostatní nástroje na šířce do 1700 px jen ikonu s nápovědou.

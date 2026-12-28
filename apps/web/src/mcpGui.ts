@@ -4,7 +4,7 @@ import { useProjectStore } from './store';
 import type { Proposal } from './mcpData';
 
 const privateUi =
-  '[data-mcp-private], [data-testid="export-mcp"], [data-testid^="bug-"], dialog[aria-labelledby="buildings-title"],input[type=password],input[type=file],.set-aside';
+  '[data-mcp-private], [data-testid="home-mcp"], [data-testid^="bug-"],input[type=password],input[type=file],.set-aside';
 const selector =
   'button,input,textarea,select,summary,[role=tab],[role=button],[role=option],[role^=menuitem],[role=checkbox],[role=switch],[role=combobox],[draggable=true],.konvajs-content,canvas,svg[tabindex],[data-testid=editor]';
 const actions = z.strictObject({
@@ -43,7 +43,7 @@ function blocked(el: HTMLElement) {
   return (
     !!el.closest(privateUi + ',a,[disabled],[aria-disabled=true],.history-tools,.building-grid') ||
     /zamkn|odemkn|unlock|lock(ed)?\b/i.test(label(el)) ||
-    // horní lišta je zavřená, dokud ji tlačítko nepovolí: Moje stavby, deník a rozpočet s fakturami jsou soukromé
+    // horní lišta je zavřená, dokud ji tlačítko nepovolí: deník a rozpočet s fakturami jsou soukromé
     el.matches('input[type=hidden],[data-mcp-skip]') ||
     el.closest('label')?.querySelector('input[type=password],input[type=file]') != null
   );
@@ -88,19 +88,13 @@ function describe(el: HTMLElement) {
   };
 }
 function checkScreen() {
-  const dialog = document.querySelector(
-    'dialog[open][data-mcp-private],dialog[open][aria-labelledby="buildings-title"],[data-testid=bug-dialog]',
-  );
+  const dialog = document.querySelector('dialog[open][data-mcp-private],[data-testid=bug-dialog]');
   if (dialog)
     throw Error(
       'Zavři soukromé okno „' +
         (dialog.getAttribute('aria-label') ||
           dialog.querySelector('h1,h2,h3')?.textContent ||
-          (dialog.hasAttribute('data-mcp-private')
-            ? 'ElektroDesign MCP'
-            : dialog.hasAttribute('data-testid')
-              ? 'Nahlásit chybu'
-              : 'Moje stavby')) +
+          (dialog.hasAttribute('data-mcp-private') ? 'ElektroDesign MCP' : 'Nahlásit chybu')) +
         '“.',
     );
 }

@@ -3,17 +3,17 @@ import { type Page, expect, test } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { loadEdc } from '@ed/io';
-import { drawTwoRooms, newProject, openMore, ribbonTab } from './helpers';
+import { drawTwoRooms, leaveHome, newProject, openMcp, ribbonTab } from './helpers';
 
 const saved = (page: Page) =>
   expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
 const stats = (page: Page) => page.getByTestId('plan-stats');
 async function openBackups(page: Page) {
-  await openMore(page, 'Moje stavby');
-  await page.getByRole('dialog').getByRole('button', { name: 'Zálohy' }).click();
+  await ribbonTab(page, 'Domů');
+  await page.getByTestId('home-item-backup').getByRole('button').click();
   return page.getByTestId('backups');
 }
-const closeLibrary = (page: Page) => page.getByRole('button', { name: 'Zpět do výkresu' }).click();
+const closeLibrary = (page: Page) => leaveHome(page);
 
 /** Dům se 7 stěnami v ruční záloze, pak přibyde podlaží. */
 async function backedUpHouse(page: Page) {
@@ -65,7 +65,7 @@ test('záloha ukáže rozdíl, obnoví se vedle dosavadní stavby a jde stáhnou
   await expect(stats(page)).toContainText('Stěny: 7');
   await expect(page.getByTestId('floors')).not.toContainText('2. podlaží');
 
-  await openMore(page, 'Moje stavby');
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: /Podlaží 2/ }).click();
   await expect(page.getByTestId('floors')).toContainText('2. podlaží');
 });
@@ -108,7 +108,7 @@ test('Online MCP – obnova zálohy až po schválení, zastarání a návrat', 
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje wrangler dev s Durable Objects');
   await backedUpHouse(page);
   await ribbonTab(page, 'Domů');
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   await page.getByText('Vytvořit soukromý odkaz').click();
   const input = page.getByLabel('Adresa serveru MCP');
   await expect(input).toBeVisible({ timeout: 6000 });
@@ -132,6 +132,7 @@ test('Online MCP – obnova zálohy až po schválení, zastarání a návrat', 
 
     const stale = await call('preview_restore_backup', { backupId });
     await page.keyboard.press('Escape');
+    await leaveHome(page);
     await page.getByRole('button', { name: 'Zpět', exact: true }).click();
     await page.getByRole('button', { name: 'Vpřed', exact: true }).click();
     expect(await status(stale.proposalId)).toBe('stale');

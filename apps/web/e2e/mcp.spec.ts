@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { newProject, openMore, ribbonTab } from './helpers';
+import { leaveHome, newProject, openMcp, ribbonTab } from './helpers';
 
 test('Domů – stažený server MCP načte exportovaný projekt', async ({ page }, info) => {
   await newProject(page);
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   const dialog = page.getByRole('dialog', { name: 'ElektroDesign MCP' });
   const input = info.outputPath('projekt.edc'),
     script = info.outputPath('server.cjs');
@@ -62,7 +62,7 @@ test('Online MCP – změna až po schválení a zrušení odkazu', async ({ pag
   await page.getByTestId('proposal-apply').click();
 
   await ribbonTab(page, 'Domů');
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   await page.getByText('Vytvořit soukromý odkaz').click();
   const input = page.getByLabel('Adresa serveru MCP');
   await expect(input).toBeVisible({ timeout: 6000 });
@@ -220,7 +220,7 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
   );
   await useTool(page, 'Prvek');
   await ribbonTab(page, 'Domů');
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   await page.getByLabel(/Povolit také ovládání/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
   const client = new Client({ name: 'gui', version: '1' });
@@ -247,6 +247,7 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
       .getByRole('dialog', { name: 'ElektroDesign MCP' })
       .getByRole('button', { name: 'Zavřít' })
       .click();
+    await leaveHome(page);
     const img = await client.callTool({ name: 'gui_screenshot', arguments: {} });
     expect((img.content as { type: string }[])[0]!.type).toBe('image');
     const get = async (search: string) => (await ask('gui_state', { search })).controls[0];
@@ -258,13 +259,13 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
     const bar = Object.fromEntries(
       (await ask('gui_state')).controls.map((c: { label: string }) => [c.label, c]),
     );
-    for (const name of ['Moje stavby', 'Celkový soupis', 'Stavební deník']) {
+    for (const name of ['Rozpočet', 'Realizace']) {
       expect(bar[name], name).toMatchObject({ disabled: true });
       await expect(ask('preview_gui', { ref: bar[name].ref, action: 'click' })).rejects.toThrow(
         'chráněný',
       );
     }
-    for (const name of ['3D', 'Osvětlení', 'Jednoduchý režim'])
+    for (const name of ['3D', 'Osvětlení', 'Domů'])
       expect(bar[name], name).toMatchObject({ disabled: false });
     await ask('preview_gui', { ref: bar['Osvětlení'].ref, action: 'click' });
     await approve();
@@ -302,7 +303,7 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
 test('Online MCP – garáž přes data, atomická dávka a schválené vrácení', async ({ page }) => {
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje živý Worker');
   await newProject(page);
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   await page.getByText('Vytvořit soukromý odkaz').click();
   const input = page.getByLabel('Adresa serveru MCP');
   await expect(input).toBeVisible();
@@ -473,7 +474,7 @@ test('Online MCP – trvalý odkaz přežije obnovení karty až do odvolání',
   );
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await ribbonTab(page, 'Domů');
-  const open = () => openMore(page, 'Připojení MCP');
+  const open = () => openMcp(page);
   await open();
   await page.getByLabel(/Trvalý odkaz do ručního/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
@@ -518,7 +519,7 @@ test('Online MCP – registr příkazů bez otevírání modulů', async ({ page
     socket.send(JSON.stringify({ key: 'commands', name: 'list_editor_commands', args: {} }));
   });
   await newProject(page);
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   await page.getByText('Vytvořit soukromý odkaz').click();
   await expect.poll(() => types.length).toBeGreaterThanOrEqual(128);
   expect(types).toContain('rack.create');
@@ -555,7 +556,7 @@ async function fakeWorker(page: Page) {
 test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', async ({ page }) => {
   const ask = await fakeWorker(page);
   await newProject(page);
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   await page.getByLabel(/Povolit také ovládání/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
   await expect(page.getByLabel(/Webový editor · obrazovka/)).toBeVisible();
@@ -585,6 +586,7 @@ test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', asyn
   await expect(page.getByText('MCP · Zkontrolovat návrh')).toBeVisible();
   for (const search of ['MCP', 'Použít změny', 'Zkontrolovat návrh'])
     expect((await ask('gui_state', { search })).controls).toEqual([]);
+  await leaveHome(page);
   const target = (await ask('gui_state', { search: 'drawing' })).controls[0];
   await expect(ask('preview_gui', { ref: target.ref, action: 'click' })).rejects.toThrow(
     'Čeká návrh',
@@ -610,7 +612,7 @@ test('Online MCP – omezené profese, porovnání alternativ, historie a dokume
 }) => {
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje živý Worker');
   await newProject(page);
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   const dialog = page.getByRole('dialog', { name: 'ElektroDesign MCP' });
   const connect = async () => {
     const client = new Client({ name: 'composite', version: '1' });
@@ -694,7 +696,7 @@ test('Online MCP – omezené profese, porovnání alternativ, historie a dokume
   await dialog.getByText('Ukončit sdílení').click();
 
   // jen osvětlení, trvalý odkaz si omezení pamatuje i po obnovení stránky
-  for (const name of ['Stavba', 'Elektro', 'KNX', 'Slaboproud'])
+  for (const name of ['Stavba', 'Elektro', 'KNX', 'Slaboproud', 'TZB'])
     await dialog.getByRole('checkbox', { name, exact: true }).uncheck();
   await dialog.getByLabel(/Trvalý odkaz do ručního zrušení/).check();
   await dialog.getByText('Vytvořit soukromý odkaz').click();
@@ -741,7 +743,7 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   await budget.getByText('Uložit fakturu').click();
   await expect(budget.locator('.invoice-summary')).toContainText('4 321,00');
   await tab('Zavřít').click();
-  await openMore(page, 'Připojení MCP');
+  await openMcp(page);
   await page.getByLabel(/Povolit také ovládání/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
   await expect(page.getByLabel(/Webový editor · obrazovka/)).toBeVisible();

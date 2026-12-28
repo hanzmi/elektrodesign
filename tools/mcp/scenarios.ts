@@ -38,20 +38,15 @@ export const scenarios: Scenario[] = [
     files: ['StartProject.tsx', 'editor/ProjectGuide.tsx'],
     tools: ['project_summary', 'read_project_section', 'list_editor_commands'],
     commands: ['project.rename', 'project.updateSettings', 'project.setRuleOverride'],
-    ribbon: [
-      'setup.title',
-      'buildings.title',
-      'action.new',
-      'action.open',
-      'action.save',
-      'setup.save',
-    ],
+    ribbon: ['setup.title', 'setup.save'],
     outputs: {
       'App.tsx': [
         {
           what: 'projekt .edc',
           way: { except: 'Celý soubor obsahuje i deník, faktury a přílohy. Ukládá ho uživatel.' },
         },
+      ],
+      'bom-export.ts': [
         {
           what: 'soupis prvků XLSX',
           way: { mcp: ['bill_of_materials'], note: 'Stejné řádky a ceny jako data.' },
@@ -90,7 +85,6 @@ export const scenarios: Scenario[] = [
     ],
     tools: ['list_geometry'],
     commands: ['plan.', 'importProfile.', 'floor.setUnderlay', 'floor.updateUnderlay'],
-    ribbon: ['ribbon.import'],
     automation: {
       proposeImport: { except: LOCAL_FILE },
       proposeRasterImport: { except: LOCAL_FILE },
@@ -214,7 +208,6 @@ export const scenarios: Scenario[] = [
       'preview_catalog_items',
     ],
     commands: ['catalog.'],
-    ribbon: ['catalog.csv'],
     inputs: {
       'editor/CatalogPanel.tsx': [
         {
@@ -254,6 +247,7 @@ export const scenarios: Scenario[] = [
     name: 'Kabely a kabelová tabulka',
     files: [
       'editor/CablesView.tsx',
+      'editor/CableExport.tsx',
       'editor/CableSizing.tsx',
       'editor/CableSection.tsx',
       'editor/CableEntry.tsx',
@@ -262,7 +256,7 @@ export const scenarios: Scenario[] = [
     tools: ['list_cables', 'cable_sizing', 'preview_routing'],
     commands: ['cable.', 'project.setCableReserves', 'project.setCableSizing'],
     outputs: {
-      'editor/CablesView.tsx': [{ what: 'kabelová tabulka XLSX', way: { mcp: ['list_cables'] } }],
+      'editor/CableExport.tsx': [{ what: 'kabelová tabulka XLSX', way: { mcp: ['list_cables'] } }],
     },
   },
   {
@@ -325,7 +319,7 @@ export const scenarios: Scenario[] = [
       'panel.update',
       'panelDevice.',
     ],
-    ribbon: ['panelDrawing.exportAll', 'panelDocs.exportAll'],
+    ribbon: ['home.panelExport'],
     automation: {
       planTree: { mcp: ['preview_edit'], note: 'Příkaz panel.layout.' },
     },
@@ -347,7 +341,6 @@ export const scenarios: Scenario[] = [
     files: ['import/PanelImportDialog.tsx', 'import/LabelsImportDialog.tsx'],
     tools: ['list_circuits', 'read_project_section'],
     commands: ['panel.import', 'circuitLabels.'],
-    ribbon: ['labelsImport.open'],
     automation: {
       planPanelImport: { except: LOCAL_FILE },
       planCircuitLabels: { except: LOCAL_FILE },
@@ -361,7 +354,12 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'KNX, adresy a šablony místností',
-    files: ['editor/KnxView.tsx', 'editor/KnxPlanDialog.tsx', 'editor/KnxSchemeEditor.tsx'],
+    files: [
+      'editor/KnxView.tsx',
+      'editor/KnxExports.tsx',
+      'editor/KnxPlanDialog.tsx',
+      'editor/KnxSchemeEditor.tsx',
+    ],
     tools: ['list_knx', 'list_room_templates', 'preview_room_templates', 'ets_csv', 'export_ets'],
     commands: [
       'busLine.',
@@ -372,7 +370,7 @@ export const scenarios: Scenario[] = [
     ],
     automation: { planKnx: { mcp: ['preview_room_templates'] } },
     outputs: {
-      'editor/KnxView.tsx': [{ what: 'adresy pro ETS CSV a XML', way: { mcp: ['ets_csv'] } }],
+      'editor/KnxExports.tsx': [{ what: 'adresy pro ETS CSV a XML', way: { mcp: ['ets_csv'] } }],
     },
   },
   {
@@ -520,18 +518,17 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Výměna stavby přes IFC',
-    files: ['editor/IfcDialog.tsx'],
+    files: ['editor/IfcDialog.tsx', 'editor/IfcExport.tsx'],
     tools: ['ifc_check', 'export_document'],
     commands: ['building.merge'],
     automation: { diffBuilding: { mcp: ['ifc_check'] } },
-    ribbon: ['ifc.open'],
     inputs: {
       'editor/IfcDialog.tsx': [
         { what: '.ifc', way: { mcp: ['ifc_check'], note: 'Klient pošle text souboru.' } },
       ],
     },
     outputs: {
-      'editor/IfcDialog.tsx': [
+      'editor/IfcExport.tsx': [
         { what: 'stavba IFC4', way: { mcp: ['export_document'], note: 'Stejný soubor.' } },
       ],
     },
@@ -570,7 +567,7 @@ export const scenarios: Scenario[] = [
       'preview_item_status',
     ],
     commands: ['project.materialPrice', 'cost.', 'offer.', 'procurement.set'],
-    ribbon: ['action.exportBom', 'setup.backup'],
+    ribbon: ['setup.backup'],
     outputs: {
       'editor/RoomBudget.tsx': [
         { what: 'rozpočet XLSX', way: { mcp: ['bill_of_materials', 'cost_report'] } },
@@ -582,7 +579,7 @@ export const scenarios: Scenario[] = [
     name: 'Výkres podlaží',
     files: ['export/FloorDrawingDialog.tsx', 'export/floor-drawing.ts'],
     tools: ['render_plan', 'export_document'],
-    ribbon: ['floorDrawing.openAll', 'setup.drawing'],
+    ribbon: ['setup.drawing'],
     outputs: {
       'export/floor-drawing.ts': [
         { what: 'výkres SVG', way: DOCUMENT },
@@ -712,6 +709,7 @@ export const reserved = [
 export const support: Record<string, string> = {
   'main.tsx': 'start aplikace',
   'App.tsx': 'rozložení a klávesové zkratky',
+  'HomePage.tsx': 'rozcestník importů, exportů a nastavení, akce patří k jednotlivým scénářům',
   'Ribbon.tsx': 'nabídka, tlačítka hlídá pole ribbon',
   'editor/Editor.tsx': 'plátno, spouští příkazy ostatních scénářů',
   'editor/Panels.tsx': 'vlastnosti výběru, spouští příkazy ostatních scénářů',

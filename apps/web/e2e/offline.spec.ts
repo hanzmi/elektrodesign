@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newProject, openMore } from './helpers';
+import { leaveHome, newProject, ribbonTab } from './helpers';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -63,19 +63,19 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await d.getByText('Zavřít', { exact: true }).click();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
 
-  await openMore(page, 'Moje stavby');
-  await page.getByRole('dialog').getByRole('button', { name: 'Zálohy' }).click();
+  await ribbonTab(page, 'Domů');
+  await page.getByTestId('home-item-backup').getByRole('button').click();
   const backups = page.getByTestId('backups');
   await backups.getByRole('button', { name: 'Zálohovat teď' }).click();
   await expect(backups.getByRole('status')).toHaveText('Aktuální stav je v zálohách.');
-  await page.getByRole('button', { name: 'Zpět do výkresu' }).click();
+  await leaveHome(page);
   await open.click();
   page.once('dialog', (x) => x.accept());
   await d.locator('article').getByRole('button', { name: 'Smazat' }).click();
   await expect(d.locator('article')).toHaveCount(0);
   await d.getByText('Zavřít', { exact: true }).click();
-  await openMore(page, 'Moje stavby');
-  await page.getByRole('dialog').getByRole('button', { name: 'Zálohy' }).click();
+  await ribbonTab(page, 'Domů');
+  await page.getByTestId('home-item-backup').getByRole('button').click();
   await backups
     .locator('[data-reason="manual"]')
     .getByRole('button', { name: 'Obnovit', exact: true })

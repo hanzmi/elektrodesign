@@ -68,7 +68,7 @@ test('telefon: druhý den stačí převzít údaje, zkontrolovat je a napsat pr�
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const buffer = await readFile((await (await saved).path())!);
   await ribbonTab(page, 'Domů');
-  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await page.getByRole('button', { name: 'Vytvořit stavbu' }).click();
   await expect(page.getByTestId('save-state')).not.toHaveText('Ukládám…');
   await page
     .getByTestId('open-input')

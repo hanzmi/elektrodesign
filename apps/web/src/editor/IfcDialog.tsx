@@ -1,10 +1,10 @@
 import type { Id } from '@ed/core';
 import { BUILDING_TABLES, diffBuilding, mergeBuilding, pickBuilding } from '@ed/geometry';
-import { IfcError, type IfcImport, lostInIfc, readIfc, writeIfc } from '@ed/io';
+import { IfcError, type IfcImport, lostInIfc, readIfc } from '@ed/io';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { downloadBytes, projectFileName } from '../file';
 import { useProjectStore } from '../store';
+import { IfcExport } from './IfcExport';
 import './services.css';
 import { Window } from '../ui/window';
 
@@ -50,20 +50,7 @@ export function IfcDialog({ onClose }: { onClose: () => void }) {
           })}
         </p>
       )}
-      <button
-        data-testid="ifc-export"
-        disabled={!p.floorOrder.length}
-        onClick={() => {
-          const { text } = writeIfc(p, new Date().toISOString().slice(0, 19));
-          downloadBytes(
-            new TextEncoder().encode(text),
-            projectFileName(p.name).replace(/\.edc$/, '.ifc'),
-            'application/x-step',
-          );
-        }}
-      >
-        {t('ifc.save')}
-      </button>
+      <IfcExport />
 
       <h4>{t('ifc.import')}</h4>
       <button data-testid="ifc-open" onClick={() => input.current?.click()}>

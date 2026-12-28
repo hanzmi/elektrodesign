@@ -1,3 +1,4 @@
+import type { Id } from '@ed/core';
 import { Button, Radio, RadioGroup } from '@fluentui/react-components';
 import { ArrowDownloadRegular } from '@fluentui/react-icons';
 import type { FloorFormat, FloorScale } from '@ed/electrical';
@@ -24,10 +25,11 @@ import { Window } from '../ui/window';
  * Výkres podlaží v měřítku (M8b): volba měřítka a formátu, náhled listu a export PDF/SVG
  * aktuálního podlaží nebo PDF všech podlaží (list na podlaží).
  */
-export function FloorDrawingDialog(props: { onClose: () => void }) {
+export function FloorDrawingDialog(props: { floorId?: Id; onClose: () => void }) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
-  const floorId = useProjectStore((s) => s.floorId);
+  const current = useProjectStore((s) => s.floorId);
+  const floorId = props.floorId ?? current;
   const { byCode } = useCatalog();
   const circuits = useCircuitLabels();
   const { rows } = useCableTable();

@@ -13,6 +13,7 @@ import {
 import { loadBuiltinProfile } from '@ed/rules';
 import { type XlsxSheet, writeXlsx } from '@ed/io';
 import type { TFunction } from 'i18next';
+import { XLSX_MIME, downloadBytes } from './file';
 import { bomRow, budgetSheet, roomComparison, roomSheet, vatNote } from './bomView';
 
 /**
@@ -214,4 +215,11 @@ export function bomWorkbook(project: Project, catalog: Catalog, t: TFunction): U
     roomSheet(project, lines, t),
   );
   return writeXlsx(sheets);
+}
+
+/** Stáhne soupis prvků; bez prvků nevznikne nic a vrátí false. */
+export function downloadBom(project: Project, catalog: Catalog, t: TFunction): boolean {
+  const bytes = bomWorkbook(project, catalog, t);
+  if (bytes) downloadBytes(bytes, `${t('bom.fileName')}.xlsx`, XLSX_MIME);
+  return !!bytes;
 }

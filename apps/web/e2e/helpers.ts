@@ -83,6 +83,7 @@ export async function ribbonTab(page: Page, name: string): Promise<void> {
       Domů: ['home', 'home-files'],
       Importy: ['home', 'home-import'],
       Exporty: ['home', 'home-export'],
+      Nastavení: ['home', 'home-settings'],
       Půdorys: ['plan', 'plan-plan'],
       Elektro: ['plan', 'plan-electro'],
       Zobrazení: ['plan', 'ribbon-view'],
@@ -104,11 +105,14 @@ export async function openView(page: Page, view: string): Promise<void> {
   if (area !== 'plan' && area !== 'panels') await target.click();
 }
 
-/** Volba z nabídky Více. */
-export async function openMore(page: Page, name: string): Promise<void> {
-  await page.getByTestId('more-menu').click();
-  await page.getByRole('menuitem', { name, exact: true }).click();
+/** Otevře okno Připojení MCP z Domů → Nastavení. */
+export async function openMcp(page: Page): Promise<void> {
+  await ribbonTab(page, 'Nastavení');
+  await page.getByTestId('home-mcp').click();
 }
+
+/** Zavře Domů návratem na Výkres. */
+export const leaveHome = (page: Page) => page.getByTestId('area-plan').click();
 
 const TOOL_TABS: Record<string, string> = {
   Stěna: 'Půdorys',

@@ -1,15 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import {
-  ribbonTab,
-  newProject,
-  selectMode,
   clickMm,
   drawPolyline,
   drawTwoRooms,
+  newProject,
   pickItem,
-  useTool,
+  ribbonTab,
+  selectMode,
   setOpeningKind,
+  useTool,
 } from './helpers';
 test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ page }) => {
   await newProject(page);
@@ -116,7 +116,7 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const buffer = await readFile((await (await saved).path())!);
   await ribbonTab(page, 'Domů');
-  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await page.getByRole('button', { name: 'Vytvořit stavbu' }).click();
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
   await page
     .getByTestId('open-input')
@@ -287,7 +287,7 @@ test('garáž má vlastní skladbu a společná stěna nabízí obě strany', as
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const buffer = await readFile((await (await saved).path())!);
   await ribbonTab(page, 'Domů');
-  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await page.getByRole('button', { name: 'Vytvořit stavbu' }).click();
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
   await page
     .getByTestId('open-input')

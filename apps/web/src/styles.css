@@ -3672,9 +3672,9 @@ button.linklike.ctl {
   font-weight: 600;
 }
 .app
-  dialog.buildings
+  .buildings
   input:not([type='file']):not([type='checkbox']):not([type='radio']):not([type='range']),
-.app dialog.buildings button {
+.app .buildings button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3691,20 +3691,20 @@ button.linklike.ctl {
   margin-top: 5px;
   font-weight: 400;
 }
-.app dialog.buildings button {
+.app .buildings button {
   cursor: pointer;
   font-weight: 600;
 }
-.app dialog.buildings .create:not(:disabled) {
+.app .buildings .create:not(:disabled) {
   background: var(--ui-accent);
   color: white;
   border-color: var(--ui-accent);
 }
-.app dialog.buildings button:hover:not(:disabled) {
+.app .buildings button:hover:not(:disabled) {
   box-shadow: 0 3px 12px #164c8124;
   border-color: var(--ui-accent);
 }
-.app dialog.buildings button:disabled {
+.app .buildings button:disabled {
   opacity: 0.55;
   cursor: default;
 }
@@ -3716,7 +3716,7 @@ button.linklike.ctl {
   grid-template-columns: repeat(auto-fill, minmax(min(255px, 100%), 1fr));
   gap: 16px;
 }
-.app dialog.buildings button.building {
+.app .buildings button.building {
   padding: 0 16px 16px;
   flex-direction: column;
   align-items: stretch;

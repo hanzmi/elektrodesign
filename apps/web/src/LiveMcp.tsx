@@ -71,6 +71,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
     return () => window.removeEventListener('storage', changed);
   }, [storageKey]);
   const [url, setUrl] = useState('');
+  const setStatus = useProjectStore((s) => s.setMcpStatus);
+  useEffect(() => setStatus(!active ? 'off' : url ? 'on' : 'waiting'), [active, url, setStatus]);
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<Proposal | null>(null);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());

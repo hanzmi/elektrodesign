@@ -33,7 +33,16 @@ const billLabel = (i: Invoice) =>
   ' · ' +
   (i.amount / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
 /** Deník stavby; s `place` jen záznamy ke stěně nebo místnosti. */
-export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: SitePlace }) {
+export function SiteDiary({
+  disabled,
+  place,
+  label,
+}: {
+  disabled?: boolean;
+  place?: SitePlace;
+  /** Vlastní popisek; bez něj je to volba oblasti Realizace. */
+  label?: string;
+}) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const found = place && siteRecords(project, place);
@@ -55,13 +64,13 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
       <button
         data-mcp-skip={place ? undefined : ''}
         data-mcp-private={place ? '' : undefined}
-        data-testid={place ? 'site-records' : 'area-site'}
+        data-testid={place ? 'site-records' : label ? undefined : 'area-site'}
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
         {found
           ? t('site.records', { n: found.photos.length + found.inspections.length })
-          : t('area.site')}
+          : (label ?? t('area.site'))}
       </button>
       {open && (
         <Window
