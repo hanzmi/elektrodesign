@@ -2782,6 +2782,25 @@
       "datasheetUrl": null
     },
     {
+      "code": "GEN-RE-PILIR",
+      "category": "panel",
+      "manufacturer": null,
+      "series": null,
+      "name": "Elektroměrový pilíř (volně stojící)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "meterPillar",
+      "mounting": "floor",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "ports": [],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
       "code": "GEN-MET",
       "category": "other",
       "manufacturer": null,

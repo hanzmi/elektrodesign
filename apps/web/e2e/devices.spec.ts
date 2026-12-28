@@ -57,6 +57,25 @@ test.describe('prvky z katalogu (M2)', () => {
     await expect(editor).toHaveAttribute('data-ghost', '0');
   });
 
+  test('elektroměrový pilíř se vloží mimo dům a ve 3D stojí na zemi', async ({ page }) => {
+    await pickItem(page, 'GEN-RE');
+    await clickMm(page, 5200, 1500);
+    await expect(page.getByRole('alert')).toContainText('Nástěnný prvek umístěte k líci stěny');
+    await pickItem(page, 'GEN-RE-PILIR');
+    await clickMm(page, 5200, 1500);
+    await expect(stats(page)).toContainText('Prvky: 1');
+    await selectMode(page);
+    await clickMm(page, 5200, 1500);
+    await expect(page.getByTestId('device-item')).toHaveText('Elektroměrový pilíř (volně stojící)');
+    await expect(page.getByTestId('device-bound')).toHaveText('Volně');
+    await expect(page.getByTestId('device-height')).toHaveCount(0);
+    await expect(page.getByTestId('panel-open-view')).toBeVisible();
+    await page.getByRole('button', { name: '3D', exact: true }).click();
+    const pin = page.getByTestId('cabinet-pin');
+    await expect(pin).toHaveCount(1);
+    await expect(pin).not.toContainText('?');
+  });
+
   test('C3/C4/C5/C9: zásuvky na líc, světlo na strop, rámeček a zpět', async ({ page }) => {
     await showCatalog(page);
     await page.getByTestId('catalog-search').fill('jednonásobná');

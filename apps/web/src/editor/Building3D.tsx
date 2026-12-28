@@ -205,7 +205,9 @@ function Floor({ id }: { id: Id }) {
       if (!v) return [];
       const panel = panels.get(d.id);
       const cabinet = panel ? panelScene(p, panel.id).enclosure : null;
-      const panelHeight = panel ? (v.heightMm ?? categoryHeightMm(p, 'panel')) : null;
+      // Pilíř stojí na zemi: výchozí výška rozvaděčů platí jen pro nástěnné.
+      const standing = d.mounting === 'floor';
+      const panelHeight = panel && !standing ? (v.heightMm ?? categoryHeightMm(p, 'panel')) : null;
       // With no height the cabinet rests on the floor in this preview only.
       const z = cabinet
         ? (panelHeight ?? cabinet.h / 2)
@@ -216,7 +218,7 @@ function Floor({ id }: { id: Id }) {
           id: d.id,
           cabinet,
           panel,
-          unknownHeight: !!panel && panelHeight === null,
+          unknownHeight: !!panel && !standing && panelHeight === null,
           angle: Math.PI / 2 - (v.pose.rotationDeg * Math.PI) / 180,
           name: [panel?.label || d.label, byCode.get(d.catalogCode)?.name ?? d.catalogCode]
             .filter(Boolean)
@@ -552,13 +554,14 @@ function Floor({ id }: { id: Id }) {
                 {[active.cabinet.w, active.cabinet.h, active.cabinet.d].join(' × ')} mm
               </span>
               {active.unknownHeight && <strong>{t('model3.unset')}</strong>}
-              {p.devices[active.id]?.placement.kind !== 'assembly' && (
-                <PanelHeight
-                  key={active.id + ':' + active.pos[1]}
-                  id={active.id}
-                  value={active.unknownHeight ? null : active.pos[1]}
-                />
-              )}
+              {p.devices[active.id]?.placement.kind !== 'assembly' &&
+                p.devices[active.id]?.mounting !== 'floor' && (
+                  <PanelHeight
+                    key={active.id + ':' + active.pos[1]}
+                    id={active.id}
+                    value={active.unknownHeight ? null : active.pos[1]}
+                  />
+                )}
             </>
           )}
           {p.devices[active.id]?.mounting === 'wall' && (

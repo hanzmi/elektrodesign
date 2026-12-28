@@ -98,6 +98,7 @@ describe('C1: výchozí katalog CZ', () => {
       'GEN-PP-FVE',
       'GEN-VENT',
       'GEN-RE',
+      'GEN-RE-PILIR',
       'GEN-KNX-RTR',
       'GEN-KNX-PIR-ST',
       'GEN-KNX-VODA',

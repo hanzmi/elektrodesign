@@ -120,6 +120,33 @@ describe('přívod podružného rozvaděče', () => {
     expect(s.feeder()).toBeNull();
   });
 
+  it('z volně stojícího pilíře jde chráničkou k rozvaděči, pilíř má výšku 0', () => {
+    const s = setup();
+    const pillar = 'pilir' as Id;
+    s.run(
+      placeDevice({
+        id: pillar,
+        floorId: s.p.floorOrder[0]!,
+        catalogCode: 'GEN-RE-PILIR',
+        placement: { kind: 'free', x: 0, y: 0, rotationDeg: 0 },
+        mounting: 'floor',
+        heightMm: null,
+      }),
+    );
+    const re = 'panel-re' as Id;
+    s.run(createPanel({ id: re, deviceId: pillar, label: 'RE' }));
+    const fa = 'jistic-re' as Id;
+    s.run(addPanelDevice({ id: fa, panelId: re, kind: 'breaker', label: 'FA0' }));
+    s.run(setPanelFeed({ panelId: s.r2.id, feedDeviceId: fa }));
+    s.run(setCableReserves({ boxMm: 0, panelMm: 0 }));
+    s.conduit();
+    const c = s.feeder()!;
+    expect(c).toMatchObject({ toDeviceId: pillar, status: 'route' });
+    // 9 000 mm chráničkou, 600 mm z pilíře dolů a 2 100 mm nahoru do rozvaděče ve výšce 1 500
+    expect(c.points.at(-1)).toMatchObject({ x: 0, y: 0, zMm: 0 });
+    expect(c.lengthMm).toBeCloseTo(11700, 0);
+  });
+
   it('jde chráničkou v desce, délka má svislice a rezervu v obou rozvaděčích', () => {
     const s = setup();
     s.run(setPanelFeed({ panelId: s.r2.id, feedDeviceId: s.fa2 }));
