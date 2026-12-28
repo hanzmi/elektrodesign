@@ -1477,6 +1477,16 @@ export const actions: Action[] = [
     { ...FULL, when: 'Ve výkresu je prvek EZS.' },
   ),
   a(
+    'alarm.check',
+    'Zkontrolovat odběr, výdrž baterie a otvory bez čidla',
+    'EZS → Kontrola EZS',
+    'Zabezpečení → Kontrola',
+    { 'editor/AlarmCheck.tsx': ['*'] },
+    'alarm',
+    ALARM,
+    { ...FULL, when: 'V projektu je ústředna EZS.' },
+  ),
+  a(
     'rack.vlan',
     'Evidovat VLAN, podsítě a adresy',
     'Rack → VLAN a adresy',

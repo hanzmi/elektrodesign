@@ -3096,6 +3096,8 @@
     "tamperInput": "Vstup tamperu",
     "zone": "Zóna",
     "noZone": "bez zóny",
+    "standbyMa": "Klid mA",
+    "alarmMa": "Poplach mA",
     "addZone": "Přidat zónu",
     "addPartition": "Přidat podsystém",
     "newZone": "Zóna {{n}}",
@@ -3143,6 +3145,42 @@
     "warning": {
       "noUnit": "Chybí ústředna.",
       "inputsFull": "Bez volného vstupu zůstalo prvků: {{count}}. Přidej expandér nebo vstupy."
+    }
+  },
+  "alarmCheck": {
+    "title": "Kontrola EZS",
+    "note": "Odběry a kapacity zadejte z listů výrobce. Doba zálohy a využitelný podíl baterie platí pro celý projekt, ústředna může mít vlastní dobu.",
+    "backup_h": "Doba zálohy, h",
+    "usablePct": "Využití baterie, %",
+    "standbyMa": "Vlastní odběr, mA",
+    "supplyMa": "Proud zdroje, mA",
+    "batteryAh": "Baterie, Ah",
+    "backupHours": "Vlastní doba, h",
+    "fromPanel": "Bez vlastního zdroje, počítá se u ústředny.",
+    "supply": "Zdroj při poplachu",
+    "battery": "Baterie v klidu",
+    "supplyValue": "Odběr {{need}} mA, zdroj {{have}} mA.",
+    "batteryValue": "Odběr {{standby}} mA po dobu {{hours}} h potřebuje {{need}} Ah, baterie má {{have}} Ah.",
+    "lasts": "Vydrží asi {{hours}} h.",
+    "lastsUnknown": "Výdrž nejde určit bez všech odběrů a využití baterie.",
+    "openings": "Okna a dveře ven",
+    "openingsNote": "Počítají se otvory v obvodových stěnách a ty, které nemají místnost z obou stran. Vnitřní dveře vypadnou, až budou založené místnosti. Přehled jen ukazuje, co je u otvoru zapojené. Dosah čidel a stupeň zabezpečení neposuzuje.",
+    "noOpenings": "Projekt nemá okno ani dveře ven.",
+    "openingsSummary": "Zapojený kontakt má {{covered}} z {{total}} otvorů.",
+    "show": "Ukázat",
+    "cover": {
+      "contactUnlinked": "kontakt není zapojený",
+      "knx": "jen okenní kontakt KNX",
+      "room": "hlídá čidlo v místnosti",
+      "none": "bez čidla"
+    },
+    "kind": {
+      "window": "okno",
+      "door": "dveře",
+      "frenchDoor": "dvoukřídlé dveře",
+      "pocketDoor": "dveře do pouzdra",
+      "liftSlide": "zdvižně posuvná stěna",
+      "tiltSlide": "posuvně sklopná stěna"
     }
   },
   "vlan": {

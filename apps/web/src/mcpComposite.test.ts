@@ -5,7 +5,13 @@ import { type Id, renameProject } from '@ed/core';
 import { type BomTrade, cableTable, projectCatalogItems } from '@ed/electrical';
 import { placeDevice, setDeviceFlags } from '@ed/geometry';
 import { loadEdc, saveEdc } from '@ed/io';
-import { addRackDevice, createRack, linkPort, updateRackDevice } from '@ed/lowvoltage';
+import {
+  addRackDevice,
+  alarmOpenings,
+  createRack,
+  linkPort,
+  updateRackDevice,
+} from '@ed/lowvoltage';
 import { loadBuiltinProfile } from '@ed/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Proposal } from './mcpData';
@@ -1098,6 +1104,13 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect(loadEdc(saveEdc(wired)).project).toEqual(wired);
     const cables = cableTable(wired, routing()).rows.filter((c) => c.kind === 'alarm');
     expect(cables.map((c) => c.id).sort()).toEqual(['EZS1.01', 'EZS Klávesnice EZS'].sort());
+    const check = (await call('alarm_check', {})) as {
+      supplies: { battery: { status: string; missing: string[] } }[];
+      openings: { cover: string }[];
+    };
+    expect(check.supplies[0]!.battery).toMatchObject({ status: 'unknown' });
+    expect(check.supplies[0]!.battery.missing).toHaveLength(3);
+    expect(check.openings).toEqual(alarmOpenings(wired, routing().itemOf));
     await call('undo_proposal', { proposalId: plan.proposalId });
     session.approve(pending!);
     expect(project()).toEqual(before);

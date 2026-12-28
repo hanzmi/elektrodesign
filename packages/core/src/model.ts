@@ -873,6 +873,9 @@ export interface AlarmLink extends EntityBase {
   /** Sběrnice: předchozí prvek; null = přímo z jednotky. */
   afterDeviceId: Id | null;
   zoneId: Id | null;
+  /** Odběr z ústředny v klidu a při poplachu, mA; chybí nebo null = podle katalogu. */
+  standbyMa?: number | null;
+  alarmMa?: number | null;
 }
 
 /** Nastavení slaboproudu v projektu (v2 S2 Q67, Q69). */

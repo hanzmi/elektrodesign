@@ -489,6 +489,12 @@ export const features = {
       'Zabezpečení (EZS): ústředny a expandéry s obsazením vstupů, podsystémy, zóny a zapojení čidel (items). Vstupy od 0. connection: input = hvězda na vstup, bus = sběrnice (afterDeviceId je předchozí prvek), output, wireless. issues: noZone, noTamper, zoneType (kouř, CO a voda potřebují svůj typ nebo 24h), alsoKnx (čidlo je i na vstupu KNX), duplicateNumber, emptyZone, noPartition, knxMissing. unlinked jsou nezapojené prvky, withoutUnit ústředny bez záznamu. Zapisuje preview_edit příkazy alarmUnit.set, alarmPartition.set, alarmZone.set, alarmLink.set a jejich remove.',
     schema: z.strictObject({ ...paging, panelId: id.optional() }),
   },
+  alarm_check: {
+    mode: 'read',
+    description:
+      'Kontrola EZS. supplies: odběr při poplachu proti proudu zdroje v mA a kapacita baterie v Ah pro dobu zálohy. Stav je ok, over nebo unknown, missing říká, u kterého prvku chybí odběr. Baterie je ok jen se známým využitelným podílem kapacity. Odběry zadává alarmUnit.set (standbyMa, supplyMa, batteryAh, backupHours) a alarmLink.set (standbyMa, alarmMa), obecnou dobu zálohy a využití pravidlo EZS.BACKUP (backup_h, usablePct). Nevymýšlej je, zadej jen hodnoty od uživatele nebo z listu výrobce. openings: okna a dveře v obvodových stěnách a ty bez místnosti z obou stran, cover contact, contactUnlinked, knx, room (čidlo v místnosti) nebo none. Dosah čidel se neposuzuje.',
+    schema: z.strictObject({}),
+  },
   preview_alarm: {
     mode: 'proposal',
     description:

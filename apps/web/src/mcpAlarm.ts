@@ -1,6 +1,8 @@
 import type { CatalogItem } from '@ed/catalog';
 import { type Id, type Project, createUlidGenerator } from '@ed/core';
-import { alarmReport, proposeAlarm } from '@ed/lowvoltage';
+import type { RoutingOptions } from '@ed/electrical';
+import { alarmOpenings, alarmReport, proposeAlarm } from '@ed/lowvoltage';
+import { alarmPowerFor } from './alarmPower';
 import type { Proposal } from './mcpData';
 import { page } from './mcpNetwork';
 
@@ -29,6 +31,14 @@ export function system(
       links.filter((l) => mine.some((u) => u.id === l.unitId)),
       args,
     ),
+  };
+}
+
+/** Bilance zdrojů, výdrž baterií a otvory obvodových stěn. */
+export function check(p: Project, itemOf: ItemOf, opts: RoutingOptions) {
+  return {
+    supplies: alarmPowerFor(p, opts.profile, itemOf).supplies,
+    openings: alarmOpenings(p, itemOf),
   };
 }
 
