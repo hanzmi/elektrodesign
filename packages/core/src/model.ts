@@ -10,7 +10,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 35;
+export const SCHEMA_VERSION = 36;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -224,6 +224,42 @@ export interface StripSpec {
   reserveMm?: number | undefined;
   /** Použitelné zbytky na skladě, mm. */
   offcutsMm?: number[] | undefined;
+}
+
+/** Údaje k tvárnici pro výkaz a objednávku; co chybí, se nepočítá. */
+export interface MasonrySpec {
+  /** Dořezy využít napříč stěnami. */
+  shareCuts?: boolean | undefined;
+  /** Čela na pero a drážku: dva díly jedné tvárnice potřebují opačná čela. */
+  profiled?: boolean | undefined;
+  /** Prořez pilou, mm. */
+  kerfMm?: number | undefined;
+  reservePct?: number | undefined;
+  palletPcs?: number | undefined;
+  glueKgPerM3?: number | undefined;
+  glueBagKg?: number | undefined;
+  /** Zakládací malta na m³ lože. */
+  mortarKgPerM3?: number | undefined;
+  mortarBagKg?: number | undefined;
+  /** Věncovka: počet líců, délka a tloušťka. */
+  ringFaces?: 1 | 2 | undefined;
+  ringBlockMm?: number | undefined;
+  ringBlockDepthMm?: number | undefined;
+  ringInsulationMm?: number | undefined;
+  /** Věnec v U profilech: délka kusu a průřez jádra. */
+  uProfileMm?: number | undefined;
+  uCoreCm2?: number | undefined;
+  ringBars?: number | undefined;
+  ringBarMm?: number | undefined;
+  barStockM?: number | undefined;
+  barLapMm?: number | undefined;
+  stirrupStepMm?: number | undefined;
+  stirrupLengthMm?: number | undefined;
+  stirrupMm?: number | undefined;
+  /** Kotva spoje na tupo v každé kolikáté spáře a vruty na kotvu. */
+  tieRows?: number | undefined;
+  tieScrews?: number | undefined;
+  insulationAnchorsPerM2?: number | undefined;
 }
 
 /** Uložené nastavení světel místnosti. */
@@ -1301,6 +1337,8 @@ export interface Project {
   ledMaxDropPct?: number | null;
   /** Údaje výrobce k LED páskům podle kódu z katalogu. */
   stripSpecs?: Record<string, StripSpec>;
+  /** Údaje výrobce a projektu k tvárnicím podle názvu a rozměru. */
+  masonrySpecs?: Record<string, MasonrySpec>;
   /** Změněné podklady pro dimenzování kabelů; ostatní jsou z `DEFAULT_CABLE_SIZING`. */
   cableSizing?: CableSizingOverrides;
   /** Soudobost a rezerva pro bilanci příkonů; chybí = nezadáno. */

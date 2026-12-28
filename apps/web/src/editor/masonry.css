@@ -278,3 +278,21 @@ dialog.wall-detail .wall-switch button[aria-pressed='false']:hover {
   gap: 4px 12px;
   padding: 3px 0;
 }
+
+dialog.masonry .order-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  align-items: end;
+  gap: 8px 14px;
+  margin: 10px 0;
+  border: 1px solid #c5d6e4;
+  border-radius: 8px;
+}
+dialog.masonry section .order-group .fui-Input {
+  border-radius: 7px;
+}
+dialog.masonry section .order-group input {
+  border: 0;
+  background: transparent;
+  min-height: 0;
+}

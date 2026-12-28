@@ -1,6 +1,15 @@
 import type { Id, Project } from '@ed/core';
 import { masonryCorners, masonryPlan } from './masonry';
 import { masonryView } from './masonry-view';
+import {
+  type BlockUse,
+  type MasonryAuxItem,
+  type MasonryOrder,
+  blockKey,
+  cutEnds,
+  masonryAux,
+  masonryOrder,
+} from './masonry-order';
 import { roomFloors } from './resolve';
 
 /** Jeden druh stavebního materiálu. Rozměry v mm. */
@@ -9,6 +18,7 @@ export type MasonryMaterial =
   | { group: 'lintel'; length: number; height: number; depth: number }
   | { group: 'ring'; height: number; depth: number }
   | { group: 'insulation'; thickness: number }
+  | { group: 'masonryAux'; item: MasonryAuxItem; size: number | null }
   | { group: 'layer'; material: string; thickness: number };
 
 export interface MasonryQuantity {
@@ -30,16 +40,19 @@ export interface MasonryIssue {
 
 export interface MasonryQuantities {
   quantities: MasonryQuantity[];
+  /** Objednávka po druzích tvárnic. */
+  orders: MasonryOrder[];
   /** Stěny, u kterých je výkaz neúplný nebo se má zkontrolovat. */
   issues: MasonryIssue[];
 }
 
-const INPUTS = ['floors', 'walls', 'wallNodes', 'openings', 'rooms'] as const;
+const INPUTS = ['floors', 'walls', 'wallNodes', 'openings', 'rooms', 'masonrySpecs'] as const;
 let last: { project: Project; result: MasonryQuantities } | undefined;
 
 /**
  * Výměry zdiva celé stavby z kladečských plánů. Průběžná stěna rozdělená na úseky se počítá jednou
- * a každý díl patří právě jednomu úseku. Dořez se počítá jako celá tvárnice (zbytky se nevyužívají).
+ * a každý díl patří právě jednomu úseku. Dořez se počítá jako celá tvárnice, pokud
+ * u ní není zapnuté sdílení dořezů.
  * Změna mimo geometrii (cena, zapojení) výsledek nepřepočítává.
  */
 export function masonryQuantities(p: Project): MasonryQuantities {
@@ -52,6 +65,7 @@ export function masonryQuantities(p: Project): MasonryQuantities {
 function calculate(p: Project): MasonryQuantities {
   const quantities: MasonryQuantity[] = [];
   const issues: MasonryIssue[] = [];
+  const uses = new Map<string, BlockUse>();
   const seen = new Set<Id>();
   const floors = new Map<Id, ReturnType<typeof roomFloors>>();
   for (const wall of Object.values(p.walls)) {
@@ -83,12 +97,40 @@ function calculate(p: Project): MasonryQuantities {
           view.parts.filter((part) => part.offset <= x - plan.left).at(-1) ?? view.parts[0]!;
         const { name, length, height, depth } = draft;
         const blocks = new Map<Id, { qty: number; cuts: number }>();
+        const key = blockKey(draft);
+        const spec = p.masonrySpecs?.[key] ?? {};
+        const use = uses.get(key) ?? {
+          block: { name, length, height, depth },
+          full: 0,
+          cuts: [],
+          netM3: 0,
+          aux: [],
+        };
+        uses.set(key, use);
+        const endOf = cutEnds(plan.pieces, draft.joint);
+        const aux = (item: MasonryAuxItem, size: number | null, qty: number) => {
+          use.aux.push({ item, size, qty });
+          add({ material: { group: 'masonryAux', item, size }, wallId: wall.id, qty });
+        };
+        for (const a of masonryAux(plan, draft, spec)) aux(a.item, a.size, a.qty);
         for (const piece of plan.pieces) {
           const { id } = partAt(piece.x + piece.w / 2).wall;
           const sum = blocks.get(id) ?? { qty: 0, cuts: 0 };
           sum.qty += 1;
           if (!piece.full) sum.cuts += 1;
           blocks.set(id, sum);
+          if (!own.has(id)) continue;
+          const notched = piece.notches.reduce((s, n) => s + n.w * n.h, 0);
+          use.netM3 += (piece.w * piece.h - notched) * depth * 1e-9;
+          if (piece.full) use.full += 1;
+          else
+            use.cuts.push({
+              wallId: id,
+              row: piece.row,
+              w: piece.w,
+              from: piece.cutLeft ?? null,
+              end: endOf(piece),
+            });
         }
         const block = { group: 'masonry', name, length, height, depth } as const;
         for (const [wallId, sum] of blocks) add({ material: block, wallId, ...sum });
@@ -144,13 +186,35 @@ function calculate(p: Project): MasonryQuantities {
             wallId: w.id,
             qty,
           });
-      } else if (planned && w.type === 'exterior' && w.thicknessMm > draft.depth)
+      } else if (planned && w.type === 'exterior' && w.thicknessMm > draft.depth) {
         add({
           material: { group: 'insulation', thickness: w.thicknessMm - draft.depth },
           wallId: w.id,
           qty,
         });
+        const perM2 = p.masonrySpecs?.[blockKey(draft)]?.insulationAnchorsPerM2;
+        const use = uses.get(blockKey(draft));
+        if (perM2 && use) {
+          const need = { item: 'insulationAnchor', size: null } as const;
+          const anchors = Math.ceil(qty * perM2 - 1e-9);
+          use.aux.push({ ...need, qty: anchors });
+          add({ material: { group: 'masonryAux', ...need }, wallId: w.id, qty: anchors });
+        }
+      }
     }
   }
-  return { quantities, issues };
+  const orders = [...uses].map(([key, use]) => masonryOrder(use, p.masonrySpecs?.[key] ?? {}));
+  for (const order of orders) {
+    if (!order.spec.shareCuts) continue;
+    // Společnou tvárnici nese stěna většího dílu.
+    const opened = new Map<Id, number>();
+    for (const { pieces } of order.shared) {
+      const id = pieces[0]!.wallId;
+      opened.set(id, (opened.get(id) ?? 0) + 1);
+    }
+    for (const q of quantities)
+      if (q.material.group === 'masonry' && blockKey(q.material) === order.key)
+        q.qty += (opened.get(q.wallId) ?? 0) - (q.cuts ?? 0);
+  }
+  return { quantities, orders, issues };
 }

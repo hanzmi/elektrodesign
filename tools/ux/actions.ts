@@ -664,6 +664,15 @@ export const actions: Action[] = [
     WALLS,
   ),
   a(
+    'wall.masonryOrder',
+    'Objednat zdivo, využít dořezy a zkontrolovat řady',
+    `${SELECTED} stěny → Zdivo a elektroinstalace → Objednávka`,
+    'Výkres → stěna → Zdivo a elektroinstalace',
+    { 'editor/MasonryOrder.tsx': ['*'] },
+    'masonry',
+    'Zdivo a kladečský plán',
+  ),
+  a(
     'wall.masonry',
     'Navrhnout a uložit zdivo stěny',
     `${SELECTED} stěny → Zdivo a elektroinstalace → Uložit ke stěně`,

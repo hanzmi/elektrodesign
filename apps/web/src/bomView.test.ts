@@ -163,7 +163,7 @@ it('od řádku ke zdroji a od prvku výkresu k jeho řádkům', () => {
         l.key,
       ).toBeTruthy();
   const groups = (id: Id) => entityBom(p, lines, id).map((l) => l.spec.group);
-  expect(groups(wall.id)).toEqual(['masonry', 'lintel', 'ring', 'insulation']);
+  expect(groups(wall.id)).toEqual(['masonry', 'lintel', 'ring', 'masonryAux', 'insulation']);
   expect(groups(Object.keys(p.openings)[0] as Id)).toEqual(['lintel']);
   expect(groups(cabinet)).toEqual(expect.arrayContaining(['device', 'rack', 'patchCord']));
   const socket = entityBom(p, lines, outlet);

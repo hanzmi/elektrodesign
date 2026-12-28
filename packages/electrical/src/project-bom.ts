@@ -15,6 +15,7 @@ import {
   type RackLinkMedium,
 } from '@ed/core';
 import {
+  MASONRY_AUX_UNIT,
   masonryQuantities,
   resolveDevice,
   type MasonryIssue,
@@ -103,7 +104,7 @@ export interface BomLine {
   /** Stálý klíč řádku: drží vlastní cenu projektu a přiřazení faktur. */
   key: string;
   trade: BomTrade;
-  unit: 'ks' | 'm' | 'm²';
+  unit: 'ks' | 'm' | 'm²' | 'm³' | 'kg';
   qty: number;
   /** Zdroje bez určené délky; v množství chybí. */
   missing: number;
@@ -417,7 +418,7 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
 
   // ------------------------------------------------------------------ zdivo
   const { quantities, issues } = masonryQuantities(p);
-  const order = ['masonry', 'lintel', 'ring', 'insulation', 'layer'] as const;
+  const order = ['masonry', 'lintel', 'ring', 'masonryAux', 'insulation', 'layer'] as const;
   for (const q of [...quantities].sort(
     (a, b) => order.indexOf(a.material.group) - order.indexOf(b.material.group),
   )) {
@@ -438,7 +439,13 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
       group + ':' + JSON.stringify(Object.values(size)),
       m.group === 'masonry' ? { ...m, cuts: 0 } : m,
       'construction',
-      group === 'masonry' || group === 'lintel' ? 'ks' : group === 'ring' ? 'm' : 'm²',
+      m.group === 'masonryAux'
+        ? MASONRY_AUX_UNIT[m.item]
+        : group === 'masonry' || group === 'lintel'
+          ? 'ks'
+          : group === 'ring'
+            ? 'm'
+            : 'm²',
       block?.priceCzk ?? null,
     );
     add(row, {

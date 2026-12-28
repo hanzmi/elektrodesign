@@ -16,6 +16,7 @@ export const BOM_GROUPS = [
   'masonry',
   'lintel',
   'ring',
+  'masonryAux',
   'insulation',
   'layer',
   'work',

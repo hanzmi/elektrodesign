@@ -750,6 +750,7 @@ const projectFields = {
   autoRoute: true,
   ledMaxDropPct: true,
   stripSpecs: true,
+  masonrySpecs: true,
   cableSizing: true,
   loads: true,
   protection: true,
