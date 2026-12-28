@@ -1,5 +1,12 @@
 import type { Id, PipeMedium, Project, ServicePort, ServiceUnit, UnitKind } from '@ed/core';
-import { CommandError, PIPE_MEDIA, UNIT_KINDS, defineCommand, isId } from '@ed/core';
+import {
+  CommandError,
+  PIPE_MEDIA,
+  UNIT_KINDS,
+  removeUnitCascade,
+  defineCommand,
+  isId,
+} from '@ed/core';
 import { z } from 'zod';
 
 /**
@@ -36,6 +43,8 @@ export const UNIT_PORTS: Record<UnitKind, readonly PortSpec[]> = {
   irrigationValve: [auto('cold'), root('irrigation')],
   sprinkler: [leaf('irrigation')],
   dripLine: [leaf('irrigation')],
+  // okruhy podlahového vytápění počítá floorHeating
+  manifold: [],
 };
 
 export const portSpec = (kind: UnitKind, medium: PipeMedium) =>
@@ -120,7 +129,7 @@ export const removeUnit = defineCommand<{ id: Id }>(
     const u = d.units[p.id];
     if (!u) throw new CommandError(`Zařízení ${p.id} neexistuje.`);
     if (u.locked) throw new CommandError('Zařízení je zamčené.');
-    delete d.units[p.id];
+    removeUnitCascade(d, p.id);
   },
   z.strictObject({ id }),
 );

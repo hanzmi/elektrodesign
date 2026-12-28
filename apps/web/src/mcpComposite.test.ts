@@ -1553,6 +1553,97 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect(project().units[vent.id]).toBeTruthy();
   });
 
+  it('teplo: doložené vstupy, ztráta, návrh okruhů jako příkazy, .edc, vrácení a zámek', async () => {
+    const house = JSON.parse(
+      readFileSync(new URL('../../../fixtures/knx/house.project.json', import.meta.url), 'utf8'),
+    ) as Project;
+    store().replace(projectSchema.parse({ ...house, id: project().id }) as Project);
+    const floorId = project().floorOrder[0]!;
+    const room = Object.values(project().rooms).find((r) => r.number === '102')!;
+    store().dispatch(
+      addWalls({
+        floorId,
+        points: [
+          { x: 4900, y: -100 },
+          { x: 9100, y: -100 },
+          { x: 9100, y: 4100 },
+          { x: 4900, y: 4100 },
+        ],
+        closed: true,
+        thicknessMm: 200,
+        type: 'exterior',
+      }),
+    );
+    const read = async <T>(view: string) => (await call('heat_check', { view, limit: 200 })) as T;
+    const missing = (await read<{ missing: string[] }>('inputs')).missing;
+    expect(missing).toContain('wall:exterior:200');
+    const surfaces = Object.fromEntries(missing.map((key) => [key, { u: 0.2, source: 'projekt' }]));
+    const before = project();
+    await edit([
+      command('project.setHeat', {
+        heat: {
+          outdoorC: -12,
+          surfaces,
+          floor: {
+            supplyC: 35,
+            returnC: 30,
+            boreMm: 12,
+            outerMm: 16,
+            maxLoopM: 80,
+            output: [{ spacingMm: 100, wPerM2: 80 }],
+          },
+        },
+      }),
+      command('heat.setRoom', { id: room.id, heat: { tempC: 20, airM3h: 30 } }),
+      command('unit.save', { floorId, x: 5000, y: 100, kind: 'manifold', name: 'R1' }),
+    ]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    type Loss = { roomId: Id; totalW: number | null };
+    const loss = (await read<{ items: Loss[] }>('rooms')).items.find((r) => r.roomId === room.id)!;
+    // stěny 4 × 4 m, nad přízemím je další podlaží, strop se proto nepočítá
+    const walls = 16 * (room.clearHeightMm / 1000);
+    expect(loss.totalW).toBeCloseTo((walls + 16) * 0.2 * 32 + 0.335 * 30 * 32, 3);
+
+    const { commands } = await read<{ commands: { type: string; payload: { id: Id } }[] }>(
+      'proposal',
+    );
+    expect(commands.map((x) => x.payload.id)).toEqual([room.id]);
+    await edit(commands.map((x) => command(x.type, x.payload)));
+    session.approve(pending!);
+    const { loops } = await read<{ loops: { lengthM: number }[] }>('floor');
+    expect(loops).toHaveLength(3);
+    expect(loops.every((l) => l.lengthM <= 80)).toBe(true);
+    const bom = projectBom(project(), DEFAULT_CATALOG_CZ, cableTable(project(), routing()));
+    const pipe = bom.lines.find((l) => l.spec.group === 'pipe')!;
+    expect(pipe.qty).toBeCloseTo(
+      loops.reduce((s, l) => s + l.lengthM, 0),
+      2,
+    );
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+
+    store().undo();
+    expect(project().rooms[room.id]!.heat!.floor).toBeUndefined();
+    store().redo();
+    // odebraný rozdělovač nezanechá vazbu
+    const [unitId] = Object.keys(project().units) as [Id];
+    store().dispatch({ type: 'unit.remove', payload: { id: unitId } });
+    expect(project().rooms[room.id]!.heat).toEqual({ tempC: 20, airM3h: 30 });
+    store().undo();
+    const change = command('heat.setRoom', { id: room.id, heat: { tempC: 21 } });
+    await edit([change]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().rooms[room.id]!.heat!.tempC).toBe(20);
+    const state = project();
+    store().replace({
+      ...state,
+      rooms: { ...state.rooms, [room.id]: { ...state.rooms[room.id]!, locked: true } },
+    });
+    await expect(edit([change])).rejects.toThrow(/[Zz]amčen/);
+  });
+
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {
     const floorId = reference.floorOrder[0]!;
     const place = (catalogCode: string, x: number) => {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import type { Origin } from './entity';
-import { removeDeviceLinks, removeRouteNodeCascade } from './links';
+import { removeUnitCascade, removeDeviceLinks, removeRouteNodeCascade } from './links';
 import type { Id } from './ids';
 import type { DiaryEntry, Invoice, ConduitLayer, NetworkType } from './model';
 
@@ -76,7 +76,7 @@ export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { i
   for (const z of Object.values(draft.protectionZones))
     if (z.floorId === id) delete draft.protectionZones[z.id];
   for (const x of Object.values(draft.passages)) if (x.floorId === id) delete draft.passages[x.id];
-  for (const x of Object.values(draft.units)) if (x.floorId === id) delete draft.units[x.id];
+  for (const x of Object.values(draft.units)) if (x.floorId === id) removeUnitCascade(draft, x.id);
   draft.floorOrder = draft.floorOrder.filter((f) => f !== id);
   // kaskáda: entity půdorysu na podlaží
   const wallIds = new Set<string>();

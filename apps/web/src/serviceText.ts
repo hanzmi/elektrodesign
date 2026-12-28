@@ -9,7 +9,7 @@ export function quantityName(
   if (q.item === 'unit') return t(`services.kind.${q.kind}`);
   const sizes = q.sizes.map((s) => s?.toLocaleString('cs-CZ') ?? '?').join('/');
   return [
-    t(q.item === 'pipe' ? 'services.pipe' : `services.fitting.${q.kind}`),
+    t(q.item === 'pipe' ? `services.${q.kind}` : `services.fitting.${q.kind}`),
     q.angle !== null && `${q.angle}°`,
     `⌀ ${sizes}`,
     q.medium && t(`services.medium.${q.medium}`),

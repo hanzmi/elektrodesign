@@ -43,3 +43,26 @@ dialog.services td:first-child {
 dialog.services label {
   max-width: 300px;
 }
+
+.heat-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.heat-fields .field {
+  margin: 0;
+}
+dialog.services td .field {
+  display: inline-block;
+  width: 110px;
+  margin: 0;
+}
+dialog.services .heat-detail td {
+  color: var(--muted, #667085);
+  font-size: 12px;
+}
+dialog.services td .field :is(.fui-Input, .fui-Select, input, select) {
+  min-width: 0;
+  width: 100%;
+}

@@ -35,6 +35,8 @@ const testId = (id: string | undefined) => (id ? { 'data-testid': id } : {});
 
 export function NumberField(props: {
   label: string;
+  /** Popisek pro čtečku, když pole stojí v tabulce bez vlastního popisku. */
+  ariaLabel?: string;
   value: number;
   onCommit: (v: number) => void;
   testId?: string;
@@ -49,8 +51,9 @@ export function NumberField(props: {
     draft.reset();
   };
   return (
-    <Field label={props.label} size="small" className="field">
+    <Field {...(props.label ? { label: props.label } : {})} size="small" className="field">
       <Input
+        {...(props.ariaLabel ? { 'aria-label': props.ariaLabel } : {})}
         size="small"
         inputMode="decimal"
         value={draft.v}
@@ -73,6 +76,8 @@ export function NumberField(props: {
 
 export function TextField(props: {
   label: string;
+  /** Popisek pro čtečku, když pole stojí v tabulce bez vlastního popisku. */
+  ariaLabel?: string;
   value: string;
   onCommit: (v: string) => void;
   testId?: string;
@@ -83,8 +88,9 @@ export function TextField(props: {
     if (v !== null && v !== props.value) props.onCommit(v);
   };
   return (
-    <Field label={props.label} size="small" className="field">
+    <Field {...(props.label ? { label: props.label } : {})} size="small" className="field">
       <Input
+        {...(props.ariaLabel ? { 'aria-label': props.ariaLabel } : {})}
         size="small"
         value={draft.v}
         {...testId(props.testId)}
@@ -98,14 +104,17 @@ export function TextField(props: {
 
 export function SelectField(props: {
   label: string;
+  /** Popisek pro čtečku, když pole stojí v tabulce bez vlastního popisku. */
+  ariaLabel?: string;
   value: string;
   options: [string, string][];
   onChange: (v: string) => void;
   testId?: string;
 }) {
   return (
-    <Field label={props.label} size="small" className="field">
+    <Field {...(props.label ? { label: props.label } : {})} size="small" className="field">
       <Select
+        {...(props.ariaLabel ? { 'aria-label': props.ariaLabel } : {})}
         size="small"
         value={props.value}
         {...testId(props.testId)}
@@ -124,6 +133,8 @@ export function SelectField(props: {
 /** Číslo, které smí chybět: prázdné pole = null (hodnota zatím nezadaná, nic se nevymýšlí). */
 export function OptionalNumberField(props: {
   label: string;
+  /** Popisek pro čtečku, když pole stojí v tabulce bez vlastního popisku. */
+  ariaLabel?: string;
   value: number | null;
   onCommit: (v: number | null) => void;
   testId?: string;
@@ -139,8 +150,9 @@ export function OptionalNumberField(props: {
     draft.reset();
   };
   return (
-    <Field label={props.label} size="small" className="field">
+    <Field {...(props.label ? { label: props.label } : {})} size="small" className="field">
       <Input
+        {...(props.ariaLabel ? { 'aria-label': props.ariaLabel } : {})}
         size="small"
         inputMode="decimal"
         value={draft.v}

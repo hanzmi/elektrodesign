@@ -22,7 +22,7 @@ import {
   type MasonryMaterial,
 } from '@ed/geometry';
 import { disciplineOf, rackLinkReport, rackModels } from '@ed/lowvoltage';
-import { type ServiceQuantity, serviceQuantities } from '@ed/services';
+import { type ServiceQuantity, floorPipe, serviceQuantities } from '@ed/services';
 import {
   billOfMaterials,
   projectCatalogItems,
@@ -420,7 +420,7 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
   }
 
   // ------------------------------------------------------------------ potrubí a zařízení TZB
-  for (const { key, sources, ...q } of serviceQuantities(p)) {
+  for (const { key, sources, ...q } of [...serviceQuantities(p), ...floorPipe(p)]) {
     const row = line(
       `${q.item}:${key}`,
       { group: q.item, ...omit(q, 'qty') },

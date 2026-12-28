@@ -3982,7 +3982,8 @@
       "sewerOutlet": "Napojení kanalizace",
       "irrigationValve": "Závlahový ventil",
       "sprinkler": "Postřikovač",
-      "dripLine": "Kapková závlaha"
+      "dripLine": "Kapková závlaha",
+      "manifold": "Rozdělovač podlahového vytápění"
     },
     "short": {
       "ahu": "VZT",
@@ -4004,7 +4005,8 @@
       "sewerOutlet": "KAN",
       "irrigationValve": "ZV",
       "sprinkler": "PS",
-      "dripLine": "KZ"
+      "dripLine": "KZ",
+      "manifold": "R"
     },
     "issue": {
       "noMedium": "Potrubí bez média",
@@ -4020,6 +4022,66 @@
       "portBelow": "Odpad zařízení je pod potrubím",
       "zoneFlow": "Zóna potřebuje víc vody, než je k dispozici",
       "unitFlow": "Vyústky potřebují víc, než jednotka dodá"
+    },
+    "floorPipe": "Trubka podlahového vytápění"
+  },
+  "heat": {
+    "open": "Tepelné ztráty",
+    "title": "Tepelné ztráty a podlahové vytápění",
+    "inputs": "Společné vstupy",
+    "outdoor": "Venkovní návrhová teplota (°C)",
+    "bridge": "Přirážka na tepelné mosty (W/m²K)",
+    "recovery": "Účinnost rekuperace (%)",
+    "surfaces": "Konstrukce",
+    "surface": "Konstrukce",
+    "u": "U (W/m²K)",
+    "other": "Teplota za konstrukcí (°C)",
+    "source": "Zdroj hodnoty",
+    "floorOf": "Podlaha, {{floor}}",
+    "ceilingOf": "Strop, {{floor}}",
+    "inputHint": "Hodnoty zadejte z projektu, energetického štítku nebo od výrobce a uveďte zdroj. Bez teploty za konstrukcí se počítá s venkovní. Strop mezi podlažími se počítá, jen když ho zadáte.",
+    "rooms": "Ztráty místností",
+    "room": "Místnost",
+    "temp": "Teplota (°C)",
+    "air": "Venkovní vzduch (m³/h)",
+    "transmission": "Prostup (W)",
+    "ventilation": "Větrání (W)",
+    "total": "Celkem (W)",
+    "sum": "Celkem",
+    "floorHeating": "Podlahové vytápění",
+    "supplyC": "Přívod (°C)",
+    "returnC": "Zpátečka (°C)",
+    "outerMm": "Vnější průměr trubky (mm)",
+    "boreMm": "Vnitřní průměr trubky (mm)",
+    "maxLoopM": "Největší délka okruhu (m)",
+    "outputSource": "Zdroj výkonů",
+    "spacing": "Rozteč (mm)",
+    "output": "Výkon (W/m²)",
+    "addOutput": "Přidat rozteč",
+    "outputHint": "Výkon rozteče opište z tabulky výrobce pro zvolené teploty vody, teplotu místnosti a nášlapnou vrstvu.",
+    "propose": "Navrhnout rozteče a rozdělovače ({{n}})",
+    "proposeStep": "Návrh podlahového vytápění",
+    "noManifold": "Do výkresu vložte rozdělovač nástrojem Zařízení TZB.",
+    "need": "Potřeba / výkon (W/m²)",
+    "loops": "Okruhy",
+    "flow": "Průtok okruhu (l/min)",
+    "drop": "Ztráta okruhu (kPa)",
+    "throttle": "Přiškrtit (kPa)",
+    "manifold": "{{name}}: okruhů {{loops}}, trubka {{pipe}} m, průtok {{flow}} l/min, nejvyšší ztráta okruhu {{drop}} kPa.",
+    "scope": "Ustálený výpočet z vnitřních rozměrů bez zátopu a vnitřních zisků. Nenahrazuje výpočet podle ČSN EN 12831 ani návrh výrobce systému.",
+    "issue": {
+      "noTemp": "Chybí teplota místnosti",
+      "noU": "Chybí součinitel prostupu tepla",
+      "noOutdoor": "Chybí venkovní návrhová teplota",
+      "noWall": "Část obrysu je bez stěny a nepočítá se",
+      "noAir": "Chybí množství venkovního vzduchu",
+      "noOutline": "Místnost nemá uzavřený obrys"
+    },
+    "floorIssue": {
+      "noInput": "Chybí ztráta místnosti nebo údaje o vodě a trubce.",
+      "noOutput": "Pro tuto rozteč není zadaný výkon.",
+      "lowOutput": "Podlaha ztrátu nepokryje.",
+      "leadTooLong": "Přívod je delší než celý okruh."
     }
   }
 }

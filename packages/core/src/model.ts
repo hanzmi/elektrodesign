@@ -10,7 +10,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 38;
+export const SCHEMA_VERSION = 39;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -273,6 +273,7 @@ export interface LightScene {
 }
 
 export interface Room extends EntityBase, Provenance {
+  heat?: RoomHeat;
   lighting?: RoomLight;
   lightScenes?: LightScene[];
   floorBuildUpMm?: number | null;
@@ -810,6 +811,7 @@ export const UNIT_KINDS = [
   'irrigationValve',
   'sprinkler',
   'dripLine',
+  'manifold',
 ] as const;
 export type UnitKind = (typeof UNIT_KINDS)[number];
 /** Přípojka zařízení. Průtok je návrhový: vzduch m³/h, kapaliny l/min; null = nezadaný. */
@@ -830,6 +832,50 @@ export interface ServiceUnit extends EntityBase {
   /** Prvek, který ovládá ventil závlahy (výstup aktoru, relé). */
   controlDeviceId?: Id;
 }
+/** Součinitel prostupu tepla konstrukce s doloženým zdrojem. */
+export interface HeatSurfaceInput {
+  u: number;
+  /** Teplota za podlahou nebo stropem, °C; bez ní venkovní. */
+  otherC?: number | undefined;
+  source: string;
+}
+/** Vstupy tepelného výpočtu. Klíč konstrukce: `wall:typ:tloušťka`, `opening:druh`, `floor:ID`. */
+export interface HeatSettings {
+  outdoorC?: number | undefined;
+  /** Přirážka k U obálky na tepelné mosty, W/m²K. */
+  bridgeU?: number | undefined;
+  /** Účinnost zpětného získávání tepla u přívodních vyústek, %. */
+  recoveryPct?: number | undefined;
+  surfaces?: Record<string, HeatSurfaceInput> | undefined;
+  floor?:
+    | {
+        supplyC?: number | undefined;
+        returnC?: number | undefined;
+        outerMm?: number | undefined;
+        boreMm?: number | undefined;
+        maxLoopM?: number | undefined;
+        /** Výkon podlahy podle rozteče z podkladů výrobce. */
+        output?: { spacingMm: number; wPerM2: number }[] | undefined;
+        source?: string | undefined;
+      }
+    | undefined;
+}
+export interface RoomHeat {
+  tempC?: number | undefined;
+  /** Venkovní vzduch infiltrací a okny; vyústky jednotky se přičtou samy. */
+  airM3h?: number | undefined;
+  floor?:
+    | {
+        manifoldId: Id;
+        spacingMm: number;
+        /** Vytápěná plocha; bez ní celá místnost. */
+        areaM2?: number | undefined;
+        /** Přívod k rozdělovači tam i zpět, m; bez něj se odhadne z výkresu. */
+        leadM?: number | undefined;
+      }
+    | undefined;
+}
+
 export interface ServiceSettings {
   /** Nejmenší spád kanalizace podle projektanta, %; bez hodnoty se hlídá jen protispád. */
   minSlopePct?: number;
@@ -1365,6 +1411,7 @@ export interface Project {
   passages: Record<Id, Passage>;
   units: Record<Id, ServiceUnit>;
   serviceSettings?: ServiceSettings;
+  heat?: HeatSettings;
   readonly id: Id;
   schemaVersion: number;
   name: string;

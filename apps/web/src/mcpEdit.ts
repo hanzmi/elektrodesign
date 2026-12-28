@@ -761,6 +761,7 @@ const projectFields = {
   knxScheme: true,
   lowVoltage: true,
   serviceSettings: true,
+  heat: true,
   cableReserves: false,
   autoRoute: true,
   ledMaxDropPct: true,

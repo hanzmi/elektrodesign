@@ -57,7 +57,15 @@ import { routedFor, tableFor } from './editor/routing';
 import i18n from './i18n';
 import { circuitTable, panelCheck, panelWiring } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
-import { airBalance, irrigationZones, serviceQuantities, serviceReport } from '@ed/services';
+import {
+  floorHeating,
+  heatLoss,
+  proposeFloorHeating,
+  airBalance,
+  irrigationZones,
+  serviceQuantities,
+  serviceReport,
+} from '@ed/services';
 import {
   masonryCorners,
   buildingModel,
@@ -832,6 +840,20 @@ const handlers: Handlers = {
           ? serviceQuantities(p, report).map(({ sources: _sources, ...q }) => q)
           : report[view];
     return { ...page(rows, { offset, limit }), issues: report.issues.length };
+  },
+  heat_check(p, _item, { view, offset, limit }) {
+    const loss = heatLoss(p);
+    if (view === 'inputs')
+      return {
+        heat: p.heat ?? {},
+        missing: loss.issues.flatMap((x) => (x.code === 'noU' ? [x.key] : [])),
+      };
+    if (view === 'floor') return floorHeating(p, loss.rooms);
+    if (view === 'proposal')
+      return {
+        commands: proposeFloorHeating(p).map((payload) => ({ type: 'heat.setRoom', payload })),
+      };
+    return { ...page(loss.rooms, { offset, limit }), issues: loss.issues };
   },
   masonry_order(p, _item, { cuts }) {
     const { orders, issues } = masonryQuantities(p);

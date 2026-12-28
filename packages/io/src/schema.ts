@@ -234,7 +234,49 @@ const masonrySpecSchema = z.strictObject({
   insulationAnchorsPerM2: pos,
 });
 const lightPct = z.number().min(0).max(100).optional();
+export const heatSettingsSchema = z.strictObject({
+  outdoorC: z.number().min(-60).max(40).optional(),
+  bridgeU: z.number().min(0).max(2).optional(),
+  recoveryPct: z.number().min(0).max(100).optional(),
+  surfaces: z
+    .record(
+      z.string().regex(/^(wall|opening|floor|ceiling):/),
+      z.strictObject({
+        u: z.number().positive().max(20),
+        otherC: z.number().min(-60).max(60).optional(),
+        source: z.string(),
+      }),
+    )
+    .optional(),
+  floor: z
+    .strictObject({
+      supplyC: z.number().positive().max(90).optional(),
+      returnC: z.number().positive().max(90).optional(),
+      outerMm: z.number().positive().optional(),
+      boreMm: z.number().positive().optional(),
+      maxLoopM: z.number().positive().optional(),
+      output: z
+        .array(z.strictObject({ spacingMm: z.number().positive(), wPerM2: z.number().positive() }))
+        .optional(),
+      source: z.string().optional(),
+    })
+    .optional(),
+});
+export const roomHeatSchema = z.strictObject({
+  tempC: z.number().min(-30).max(60).optional(),
+  airM3h: z.number().nonnegative().optional(),
+  floor: z
+    .strictObject({
+      manifoldId: id,
+      spacingMm: z.number().positive(),
+      areaM2: z.number().positive().optional(),
+      leadM: z.number().nonnegative().optional(),
+    })
+    .optional(),
+});
+
 export const roomSchema = z.strictObject({
+  heat: roomHeatSchema.optional(),
   lighting: z
     .strictObject({
       ceilingPct: lightPct,
@@ -900,6 +942,7 @@ export const projectSchema = z
       }),
     ),
     units: z.record(z.string(), serviceUnitSchema),
+    heat: heatSettingsSchema.optional(),
     serviceSettings: z
       .strictObject({ minSlopePct: z.number().positive().max(100).optional() })
       .optional(),
@@ -1193,6 +1236,9 @@ export const projectSchema = z
         'Neplatné propojení s vybavením.',
       );
     }
+    for (const r of Object.values(p.rooms))
+      if (r.heat?.floor)
+        ref(r.heat.floor.manifoldId in p.units, ['rooms', r.id, 'heat'], 'Rozdělovač neexistuje.');
     for (const u of Object.values(p.units)) {
       ref(u.floorId in p.floors, ['units', u.id, 'floorId'], 'Podlaží neexistuje.');
       if (u.controlDeviceId)
