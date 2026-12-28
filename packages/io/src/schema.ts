@@ -203,6 +203,34 @@ export const importProfileSchema = z.strictObject({
     .optional(),
 });
 
+const pos = z.number().positive().optional();
+const masonrySpecSchema = z.strictObject({
+  shareCuts: z.boolean().optional(),
+  profiled: z.boolean().optional(),
+  kerfMm: z.number().nonnegative().optional(),
+  reservePct: z.number().nonnegative().optional(),
+  ringFaces: z.union([z.literal(1), z.literal(2)]).optional(),
+  palletPcs: pos,
+  glueKgPerM3: pos,
+  glueBagKg: pos,
+  mortarKgPerM3: pos,
+  mortarBagKg: pos,
+  ringBlockMm: pos,
+  ringBlockDepthMm: pos,
+  ringInsulationMm: pos,
+  uProfileMm: pos,
+  uCoreCm2: pos,
+  ringBars: pos,
+  ringBarMm: pos,
+  barStockM: pos,
+  barLapMm: pos,
+  stirrupStepMm: pos,
+  stirrupLengthMm: pos,
+  stirrupMm: pos,
+  tieRows: pos,
+  tieScrews: pos,
+  insulationAnchorsPerM2: pos,
+});
 const lightPct = z.number().min(0).max(100).optional();
 export const roomSchema = z.strictObject({
   lighting: z
@@ -1024,6 +1052,7 @@ export const projectSchema = z
     }),
     autoRoute: autoRouteSchema.optional(),
     ledMaxDropPct: z.number().positive().lt(100).nullable().optional(),
+    masonrySpecs: z.record(z.string().min(1), masonrySpecSchema).optional(),
     stripSpecs: z
       .record(
         z.string().min(1),

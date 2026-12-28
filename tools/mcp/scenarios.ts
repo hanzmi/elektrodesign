@@ -137,8 +137,9 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Zdivo a kladečský plán',
-    files: ['editor/MasonryDialog.tsx', 'editor/WallDialog.tsx'],
-    tools: ['masonry_plan', 'list_product_catalogs'],
+    files: ['editor/MasonryDialog.tsx', 'editor/MasonryOrder.tsx', 'editor/WallDialog.tsx'],
+    commands: ['project.setMasonrySpec'],
+    tools: ['masonry_plan', 'masonry_order', 'list_product_catalogs'],
     outputs: {
       'editor/MasonryDialog.tsx': [
         {

@@ -130,6 +130,11 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
       return t('budget.lintel') + ' · ' + mm(spec.length, spec.height, spec.depth);
     case 'ring':
       return t('budget.ring') + ' · ' + mm(spec.height, spec.depth);
+    case 'masonryAux':
+      return join(
+        [t(`masonryOrder.item.${spec.item}`), spec.size !== null && mm(spec.size)],
+        ' · ',
+      );
     case 'insulation':
       return t('budget.insulation') + ' · ' + mm(spec.thickness);
     case 'layer':

@@ -539,8 +539,14 @@ export const features = {
   masonry_plan: {
     mode: 'read',
     description:
-      'Kladečský plán průběžné stěny v mm včetně otvorů, vazby rohů, překladů a dořezů. Volitelně pouze jedna řada.',
+      'Kladečský plán průběžné stěny v mm včetně otvorů, vazby rohů, překladů a dořezů. balance dává po řadách celé kusy, dořezy, objem zdiva a odpad. Volitelně pouze jedna řada.',
     schema: z.strictObject({ wallId: id, row: z.int().positive().optional() }),
+  },
+  masonry_order: {
+    mode: 'read',
+    description:
+      'Objednávka zdiva po druzích tvárnic pro celou stavbu: celé kusy, dořezy, tvárnice na dořezy, úspora sdílením dořezů mezi stěnami, rezerva, palety, odpad a pomocný materiál (lepidlo, malta, beton, U profily, věncovky, výztuž, třmínky, kotvy, vruty). Údaje výrobce a projektu mění příkaz project.setMasonrySpec s key z odpovědi jako block. Co není zadané, se nepočítá. cuts vypíše rozdělení dořezů.',
+    schema: z.strictObject({ cuts: z.boolean().optional() }),
   },
   ets_handover: {
     mode: 'read',

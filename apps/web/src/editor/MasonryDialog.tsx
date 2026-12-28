@@ -16,6 +16,7 @@ import {
   type BlockPiece,
 } from '@ed/geometry';
 import { useProjectStore } from '../store';
+import { MasonryOrder } from './MasonryOrder';
 import './masonry.css';
 
 import { routeAll } from '@ed/electrical';
@@ -1203,13 +1204,14 @@ export function Layout({
                 </table>
                 {!list.length && <p>Žádné dořezy v tomto výběru.</p>}
               </div>
+              <MasonryOrder draft={draft} plan={plan} />
             </>
           )}
           <p>
-            Orientační geometrický plán jedné stěny. Dořezy jsou výsledné díly před využitím zbytků.
-            Překlady, věnce, vazby rohů, minimální převazbu a přípustné řezy ověřte podle projektu a
-            výrobce. Výkres rezervuje prostor pro překlady. Únosnost, typ ani počet nosníků v
-            tloušťce stěny neurčuje.
+            Orientační geometrický plán jedné stěny. Dořezy jsou výsledné díly ve stěně. Překlady,
+            věnce, vazby rohů, minimální převazbu a přípustné řezy ověřte podle projektu a výrobce.
+            Výkres rezervuje prostor pro překlady. Únosnost, typ ani počet nosníků v tloušťce stěny
+            neurčuje.
           </p>
           <details>
             <summary>Příklad pravidel pro Ytong podle DEK</summary>

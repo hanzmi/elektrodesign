@@ -27,6 +27,7 @@ export * from './symbol-shape';
 export * from './starter-layout';
 export * from './wall-elevation';
 export * from './masonry';
+export * from './masonry-order';
 export * from './masonry-run';
 export * from './masonry-view';
 export * from './masonry-quantities';

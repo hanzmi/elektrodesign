@@ -1253,6 +1253,75 @@ describe('propojení přístrojů ve dvou racích', () => {
     await expect(edit([command('device.update', { id, led })])).rejects.toThrow(/[Zz]amčen/);
   });
 
+  it('zdivo: údaje k tvárnici přes návrh, objednávka, bilance řad, zámek a zastarání', async () => {
+    const wall = Object.values(project().walls).find(
+      (w) => w.type !== 'drywall' && !w.locked && w.thicknessMm >= 100,
+    )!;
+    const masonry = {
+      name: 'Zkouška',
+      length: 500,
+      height: 250,
+      depth: wall.thicknessMm,
+      bed: 0,
+      joint: 0,
+      shift: 250,
+      minBond: 0,
+      left: 0,
+      right: 0,
+      base: 0,
+      top: 0,
+      reverse: false,
+    };
+    await edit([command('wall.update', { id: wall.id, masonry })]);
+    session.approve(pending!);
+    type Order = {
+      key: string;
+      total: number;
+      saved: number;
+      cutBlocks: number;
+      pallets: { count: number } | null;
+      packs: { item: string; packs: number }[];
+    };
+    const orders = async () =>
+      ((await call('masonry_order', {})) as { orders: Order[] }).orders.find((o) =>
+        o.key.startsWith('Zkouška|'),
+      )!;
+    const first = await orders();
+    expect(first.pallets).toBeNull();
+    const spec = command('project.setMasonrySpec', {
+      block: first.key,
+      spec: { shareCuts: true, palletPcs: 60, glueKgPerM3: 20, glueBagKg: 25 },
+    });
+    const before = project();
+    await edit([spec]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    const after = await orders();
+    expect(after.total).toBe(first.total - first.saved);
+    expect(after.pallets!.count).toBe(Math.ceil(after.total / 60));
+    expect(after.packs[0]).toMatchObject({ item: 'glue' });
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    const plan = (await call('masonry_plan', { wallId: wall.id })) as {
+      pieces: unknown[];
+      balance: { full: number; cuts: number }[];
+    };
+    expect(plan.balance.reduce((s, r) => s + r.full + r.cuts, 0)).toBe(plan.pieces.length);
+
+    await edit([command('project.setMasonrySpec', { block: first.key, spec: null })]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect((await orders()).pallets).not.toBeNull();
+    const state = project();
+    store().replace({
+      ...state,
+      walls: { ...state.walls, [wall.id]: { ...state.walls[wall.id]!, locked: true } },
+    });
+    await expect(edit([command('wall.update', { id: wall.id, masonry })])).rejects.toThrow(
+      /[Zz]amčen/,
+    );
+  });
+
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {
     const floorId = reference.floorOrder[0]!;
     const place = (catalogCode: string, x: number) => {

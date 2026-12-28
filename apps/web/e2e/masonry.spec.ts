@@ -397,3 +397,39 @@ test('kabel vede kanálem ve tvárnicích a krabici jde posunout na jeho osu', a
   expect(await xs()).not.toBe(before);
   if (process.env['ZZ_CH']) await page.screenshot({ path: process.env['ZZ_CH'] + '.png' });
 });
+
+test('objednávka zdiva: sdílení dořezů, palety a kusy po řadách', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4300, 0],
+    ],
+    false,
+  );
+  await page.keyboard.press('Escape');
+  await clickMm(page, 500, 0);
+  await page.getByTestId('wall-detail-open').click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await expect(d.getByTestId('masonry-order')).toContainText('po uložení plánu');
+  await d.getByRole('button', { name: 'Uložit ke stěně' }).click();
+  await page.getByTestId('wall-detail-open').click();
+  const count = async () =>
+    Number((await d.getByTestId('masonry-total').innerText()).match(/Objednat (\d+)/)![1]);
+  const before = await count();
+  await expect(d.getByTestId('masonry-saved')).toContainText('ušetřilo');
+  await d.getByTestId('masonry-shareCuts').check();
+  await expect(d.getByTestId('masonry-saved')).toContainText('šetří');
+  expect(await count()).toBeLessThan(before);
+  await d.getByTestId('masonry-spec').click();
+  await d.getByTestId('masonry-palletPcs').fill('20');
+  await d.getByTestId('masonry-palletPcs').press('Enter');
+  await expect(d.getByTestId('masonry-total')).toContainText('palet:');
+  await d.getByTestId('masonry-rows').click();
+  await expect(d.getByRole('columnheader', { name: 'Odpad (m³)' })).toBeVisible();
+  if (process.env['SHOT']) {
+    await d.getByTestId('masonry-total').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env['SHOT']}-masonry.png` });
+  }
+});

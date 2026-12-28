@@ -14,7 +14,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Podlaží a skladby                      | `list_geometry`, `project_summary`                                                                                                                                                                                  | příkazy (6)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Stěny a otvory                         | `list_geometry`, `render_plan`, `export_document`                                                                                                                                                                   | příkazy (11)                                                                                                                                                           | pohledy na stěny PDF: `export_document`                                                                                                                                                                                                |
 | Místnosti                              | `list_geometry`, `render_plan`                                                                                                                                                                                      | příkazy (4)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
-| Zdivo a kladečský plán                 | `masonry_plan`, `list_product_catalogs`                                                                                                                                                                             | –                                                                                                                                                                      | kladečský plán CSV: `masonry_plan`                                                                                                                                                                                                     |
+| Zdivo a kladečský plán                 | `masonry_plan`, `masonry_order`, `list_product_catalogs`                                                                                                                                                            | příkazy (1)                                                                                                                                                            | kladečský plán CSV: `masonry_plan`                                                                                                                                                                                                     |
 | Náhled stavby ve 3D                    | `list_geometry`, `gui_screenshot`                                                                                                                                                                                   | –                                                                                                                                                                      | –                                                                                                                                                                                                                                      |
 | Vybavení a nábytek                     | `read_project_section`                                                                                                                                                                                              | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Hromosvod a ochranná pásma             | `read_project_section`                                                                                                                                                                                              | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
@@ -504,7 +504,7 @@ Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osv
 - `limit`: integer
 - `roomId`: string
 - `entityId`: string
-- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / insulation / layer / work
+- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / masonryAux / insulation / layer / work
 - `sources`: boolean
 
 ### cost_report
@@ -774,10 +774,18 @@ Položky projektu včetně racků, vybavení, nastavení, vazeb a importů. Bez 
 
 Odkaz: čtení.
 
-Kladečský plán průběžné stěny v mm včetně otvorů, vazby rohů, překladů a dořezů. Volitelně pouze jedna řada.
+Kladečský plán průběžné stěny v mm včetně otvorů, vazby rohů, překladů a dořezů. balance dává po řadách celé kusy, dořezy, objem zdiva a odpad. Volitelně pouze jedna řada.
 
 - `wallId` (povinné): string
 - `row`: integer
+
+### masonry_order
+
+Odkaz: čtení.
+
+Objednávka zdiva po druzích tvárnic pro celou stavbu: celé kusy, dořezy, tvárnice na dořezy, úspora sdílením dořezů mezi stěnami, rezerva, palety, odpad a pomocný materiál (lepidlo, malta, beton, U profily, věncovky, výztuž, třmínky, kotvy, vruty). Údaje výrobce a projektu mění příkaz project.setMasonrySpec s key z odpovědi jako block. Co není zadané, se nepočítá. cuts vypíše rozdělení dořezů.
+
+- `cuts`: boolean
 
 ### ets_handover
 
@@ -927,6 +935,7 @@ Schémata vrací `list_editor_commands`.
 - Podlaží a skladby: `floor.add`, `floor.conduitLayers`, `floor.remove`, `floor.setFlags`, `floor.setPlacement`, `floor.update`
 - Stěny a otvory: `opening.add`, `opening.remove`, `opening.update`, `wall.addPolyline`, `wall.horizontalDepth`, `wall.join`, `wall.move`, `wall.remove`, `wall.split`, `wall.update`, `wallNode.move`
 - Místnosti: `room.add`, `room.detectAll`, `room.remove`, `room.update`
+- Zdivo a kladečský plán: `project.setMasonrySpec`
 - Vybavení a nábytek: `equipment.paste`, `equipment.remove`, `equipment.save`
 - Hromosvod a ochranná pásma: `protection.remove`, `protection.save`
 - Prvky a rámečky: `assembly.create`, `assembly.join`, `assembly.move`, `assembly.split`, `assembly.update`, `device.move`, `device.place`, `device.proposeBlinds`, `device.remove`, `device.setFlags`, `device.setInstallMode`, `device.update`, `project.updatePlacementDefaults`

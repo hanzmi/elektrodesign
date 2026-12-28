@@ -9,6 +9,7 @@ import {
 } from '@ed/core';
 import { expect, it } from 'vitest';
 import { addOpening, addWalls, updateWall } from './commands';
+import { blockKey, setMasonrySpec } from './masonry-order';
 import { masonryQuantities } from './masonry-quantities';
 
 const block: Masonry = {
@@ -66,6 +67,7 @@ it('přímá stěna 5 × 2,5 m: ruční výpočet tvárnic, dořezů a věnce', 
   ]);
   expect(masonryQuantities(s.p)).toEqual({
     quantities: [],
+    orders: [],
     issues: [{ code: 'noPlan', wallId: s.walls[0]!.id }],
   });
   s.run(updateWall({ id: s.walls[0]!.id, masonry: block }));
@@ -165,6 +167,46 @@ it('změna ceny výměry nepřepočítává, SDK příčka zdivo nemá', () => {
     'drywall',
   );
   const first = masonryQuantities(s.p);
-  expect(first).toEqual({ quantities: [], issues: [] });
+  expect(first).toEqual({ quantities: [], orders: [], issues: [] });
   expect(masonryQuantities({ ...s.p, materialPricesCzk: { 'work:hole': 1 } })).toBe(first);
 });
+
+it('sdílení dořezů mezi stěnami sníží nákup, plán i počet dořezů zůstanou', () => {
+  const s = setup([
+    [0, 0],
+    [2150, 0],
+  ]);
+  s.run(
+    addWalls({
+      floorId: s.p.floorOrder[0]!,
+      points: [
+        { x: 0, y: 5000 },
+        { x: 2150, y: 5000 },
+      ],
+      closed: false,
+      thicknessMm: 200,
+      heightMm: 2500,
+      type: 'loadBearing',
+    }),
+  );
+  for (const w of s.walls) s.run(updateWall({ id: w.id, masonry: block }));
+  const before = masonryQuantities(s.p);
+  const [order] = before.orders;
+  expect(order!.saved).toBeGreaterThan(0);
+  expect(order!.total).toBe(total(s.p, 'masonry'));
+
+  s.run(setMasonrySpec({ block: blockKey(block), spec: { shareCuts: true, reservePct: 10 } }));
+  const after = masonryQuantities(s.p);
+  expect(total(s.p, 'masonry')).toBe(total2(before) - order!.saved);
+  expect(after.orders[0]!.full + after.orders[0]!.cutBlocks).toBe(total(s.p, 'masonry'));
+  expect(after.orders[0]!.reserve).toBe(Math.ceil(total(s.p, 'masonry') / 10));
+  expect(after.orders[0]!.cuts).toBe(order!.cuts);
+  // některá tvárnice opravdu slouží dvěma stěnám nebo řadám
+  expect(after.orders[0]!.shared.some((b) => b.pieces.length === 2)).toBe(true);
+  // objem spotřebovaných tvárnic = zdivo + odpad
+  const o = after.orders[0]!;
+  expect(o.netM3 + o.wasteM3).toBeCloseTo((o.full + o.cutBlocks) * 0.5 * 0.25 * 0.2, 6);
+  expect(() => s.run(setMasonrySpec({ block: 'x', spec: { palletPcs: 0 } }))).toThrow('Neplatné');
+});
+const total2 = (x: ReturnType<typeof masonryQuantities>) =>
+  x.quantities.reduce((sum, q) => sum + (q.material.group === 'masonry' ? q.qty : 0), 0);

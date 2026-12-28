@@ -57,7 +57,13 @@ import { tableFor } from './editor/routing';
 import i18n from './i18n';
 import { circuitTable, panelCheck, panelWiring } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
-import { masonryCorners, masonryPlan, masonryView } from '@ed/geometry';
+import {
+  masonryCorners,
+  masonryPlan,
+  masonryQuantities,
+  masonryView,
+  rowBalance,
+} from '@ed/geometry';
 import {
   groupAddressCsv,
   groupAddressXml,
@@ -428,7 +434,7 @@ const handlers: Handlers = {
           priceSource: source,
           totalCzk: cost === null ? null : czk(cost),
           parameters:
-            'item' in parameters
+            'code' in parameters && 'item' in parameters
               ? {
                   code: parameters.code,
                   category: parameters.item?.category ?? null,
@@ -782,6 +788,14 @@ const handlers: Handlers = {
       openings: view.openings,
       wallIds: view.parts.map((part) => part.wall.id),
       pieces: plan.pieces.filter((piece) => !row || piece.row === row),
+      balance: rowBalance(plan, draft).filter((x) => !row || x.row === row),
+    };
+  },
+  masonry_order(p, _item, { cuts }) {
+    const { orders, issues } = masonryQuantities(p);
+    return {
+      orders: orders.map(({ shared, ...order }) => ({ ...order, ...(cuts ? { shared } : {}) })),
+      issues,
     };
   },
 
