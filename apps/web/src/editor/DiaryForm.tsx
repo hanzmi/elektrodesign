@@ -25,8 +25,10 @@ import { useTranslation } from 'react-i18next';
 import { bomFor, bomRow } from '../bomView';
 import { useCatalog } from '../catalog';
 import { ids, useProjectStore } from '../store';
+import { manualWeather } from '../weather';
 import { attempt } from './attempt';
 import { DiaryPhoto } from './DiaryPhoto';
+import { DiaryWeather } from './DiaryWeather';
 import { type DiaryDraft, clearDraft, storeDraft } from './diaryDraft';
 import { useCableTable } from './routing';
 import { PlaceFields, noPlace } from './PlaceFields';
@@ -244,7 +246,7 @@ export function DiaryForm({
         <Text
           label={t('diary.weather')}
           value={v.weather}
-          maxLength={120}
+          maxLength={300}
           placeholder={t('diary.weatherHint')}
           onChange={(weather) => set({ weather })}
         />
@@ -257,11 +259,27 @@ export function DiaryForm({
       </div>
       <div className="diary-quick" role="group" aria-label={t('diary.weatherQuick')}>
         {WEATHER.map((w) => (
-          <button key={w} type="button" onClick={() => set({ weather: t(`diary.sky.${w}`) })}>
+          <button
+            key={w}
+            type="button"
+            onClick={() =>
+              setV((old) => ({
+                ...old,
+                weather:
+                  t(`diary.sky.${w}`) +
+                  old.weather.slice(manualWeather(old.weather).length).replace(/^(?=ČHMÚ )/, ' · '),
+              }))
+            }
+          >
             {t(`diary.sky.${w}`)}
           </button>
         ))}
       </div>
+      <DiaryWeather
+        date={v.date}
+        auto={!current && !resumed}
+        onChange={(change) => setV((old) => ({ ...old, weather: change(old.weather) }))}
+      />
       <Rows<DiaryPerson>
         label={t('diary.people')}
         add={t('diary.addPerson')}

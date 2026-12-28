@@ -6,7 +6,8 @@ Pracovní evidence stavby v projektu. **Není to zákonný elektronický stavebn
 - **Denní zápis** předvyplní datum a autora. Tlačítko převezme z posledního hotového zápisu osoby, mechanizaci a opatření. Uložit pak jde až po potvrzení, že údaje platí i dnes. Práce, počasí, dodávky a události se nepřebírají.
 - **Hodiny** se spočítají z času od–do a jdou přepsat (přestávka). Vlastní práce a placení řemeslníci se sčítají zvlášť, koncepty se nepočítají.
 - **Chybějící údaje** se jen vypíšou, uložení nebrání.
-- **Počasí** se zapisuje ručně nebo rychlou volbou. Automatické načtení čeká na výběr služby: bezplatné Open-Meteo dovoluje jen nekomerční použití, MET Norway má jen předpověď a jeho podmínky musí přijmout provozovatel.
+- **Počasí** doplní naměřené hodnoty z vybrané stanice ČHMÚ: teplotu, srážky, sluneční svit a nárazy větru mezi 6. a 18. hodinou. Dnešek se obnovuje po 10 minutách, u starších měsíců je jen souhrn celého dne (srážky ČHMÚ měří od 7 do 7 h). Oblohu a vlastní poznámku zapíše uživatel, jeho text zůstane. Bez signálu nebo dat jde pokračovat ručně.
+- **Stanice** se vybírá jednou, i jako nejbližší podle polohy telefonu. Poloha zařízení neopustí, ČHMÚ dostane od Workeru jen číslo stanice a den. Hodnoty platí pro stanici, na stavbě mohou být jiné.
 
 Model a pravidla jsou v `packages/core/src/site.ts`. MCP kartu, deník i faktury čte a mění jen se zvláštním souhlasem (`read_private_section`, příkazy `site.save` a `project.saveDiaryEntry`).
 

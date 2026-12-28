@@ -1871,6 +1871,15 @@ export const actions: Action[] = [
     DIARY,
   ),
   a(
+    'diary.weather',
+    'Doplnit do zápisu naměřené počasí ze stanice ČHMÚ',
+    'Titulek → Stavební deník → zápis',
+    'Deník → zápis',
+    { 'editor/DiaryWeather.tsx': ['*'] },
+    'diary',
+    DIARY,
+  ),
+  a(
     'diary.labels',
     'Vytisknout štítky s QR kódem, které otevřou prvek a jeho záznamy',
     'Titulek → Stavební deník → Štítky',
