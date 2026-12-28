@@ -1,6 +1,13 @@
 import { compareProjects } from '@ed/io';
 import { backupActions, listBackups, readBackup } from './backups';
-import { cableSizing, loadReport, nextPanelDeviceLabel } from '@ed/electrical';
+import {
+  RESISTIVITY_SOURCE,
+  TRIP_SOURCE,
+  cableSizing,
+  loadReport,
+  nextPanelDeviceLabel,
+  protectionReport,
+} from '@ed/electrical';
 import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as net from './mcpNetwork';
@@ -577,6 +584,30 @@ const handlers: Handlers = {
   },
   network_bom: (p, _, _a, o) => net.network(p, options(o), { offset: 0, limit: 50 }, 'bom'),
   poe_report: net.poe,
+  protection_report(p, itemOf, { panelId, status, offset, limit }, opts) {
+    if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);
+    const routing = options(opts);
+    const { settings, breakers, spds } = protectionReport(p, {
+      itemOf,
+      profile: routing.profile,
+      cables: tableFor(p, routing).rows,
+    });
+    const here = (x: { panelId: string }) => !panelId || x.panelId === panelId;
+    return {
+      settings,
+      resistivitySource: RESISTIVITY_SOURCE,
+      tripSource: TRIP_SOURCE,
+      spds: spds.filter((s) => here(s) && (!status || s.status === status)),
+      ...page(
+        breakers.filter(
+          (b) =>
+            here(b) &&
+            (!status || [b.loop?.status, b.breaking.status, b.selectivity.status].includes(status)),
+        ),
+        { offset, limit },
+      ),
+    };
+  },
   load_balance(p, itemOf, { panelId, offset, limit }) {
     if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);
     const { circuits, ...report } = loadReport(p, { itemOf });

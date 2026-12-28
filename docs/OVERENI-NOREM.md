@@ -8,7 +8,7 @@ Ověřeno v katalogu ČAS 12. 12. 2026. Katalog dokládá označení, edici a ex
 | Vnitřní rozvody, obvody a instalační zóny | [ČSN 33 2130 ed. 4, Opr. 1](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=520530)                                                                                              | Profil eviduje nevyplněné parametry. Projektové hodnoty a orientační předvolby nejsou ověřené normové hodnoty. Úbytek napětí se počítá podle vzorců a konduktivity z přílohy E opravy 1, výchozí mez 3 % pro osvětlení a 5 % pro ostatní jde změnit. |
 | Prostory s vanou nebo sprchou             | [ČSN 33 2000-7-701 ed. 3, Z1 a Opr. 1](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=521575)                                                                                   | Nastavení samostatných obvodů ovlivňuje automatický návrh, neověřuje zóny, přípustnost osazení ani shodu výsledného projektu.                                                                                                                        |
 | Vedení tras a výběr kabelu                | [ČSN 33 2000-5-52 ed. 2, Z1 až Z4](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=89336)                                                                                        | Koordinace Ib ≤ In ≤ Iz s výchozími tabulkami z veřejného přetisku IEC 60364-5-52, které jde nahradit. Původ hodnot je níže.                                                                                                                         |
-| Ochrana před přepětím                     | [ČSN 33 2000-4-443 ed. 3](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=501145)                                                                                                | Předběžné upozornění na chybějící SPD v modelu. Pouhá přítomnost SPD nedokládá splnění normy.                                                                                                                                                        |
+| Ochrana před přepětím                     | [ČSN 33 2000-4-443 ed. 3](https://seznamcsn.agentura-cas.cz/Detailnormy.aspx?k=501145)                                                                                                | Předběžné upozornění na chybějící SPD v modelu. Pouhá přítomnost SPD nedokládá splnění normy. Předjištění, zkratová odolnost a koordinace se porovnávají jen s údaji výrobce.                                                                        |
 | Revize                                    | [Nařízení vlády č. 190/2022 Sb.](https://e-sbirka.gov.cz/sb/2022/190), [ČSN 33 2000-6 ed. 2, oprava ČAS](https://seznamcsn.agentura-cas.cz/soubory/opravy/33/501748/Zmeny/504829.pdf) | Matice není revizní zpráva. Aplikace neprovádí měření, zkoušky ani revizi zařízení.                                                                                                                                                                  |
 
 ## Původ výchozích hodnot pro dimenzování
@@ -28,6 +28,19 @@ Text ČSN 33 2000-5-52 ed. 2 ani ČSN 33 2130 ed. 4 jsme neměli. Hodnoty dohled
 - **Řada 6 až 125 A, charakteristika B:** [Připojovací podmínky NN ČEZ Distribuce, 23_28-0013r03](https://www.cez.cz/webpublic/file/edee/2024/03/23_28-0013r03_pripojovaci-podminky_nn_komplet.pdf), kap. 9.1 s odkazem na ČSN EN 60898-1. Tamtéž je kontrolní bod testu: jistič 1×25 A pro soudobý příkon do 5,5 kW. Podmínky jiných distributorů jsme neověřovali.
 - **Mezní nesymetrie fází** zůstává v profilu nevyplněná.
 - Příklad domu s garáží v testu je náš ruční výpočet, ne převzatý projekt.
+
+## Ochrany a podmínky odpojení
+
+Texty ČSN 33 2000-4-41, 4-43, 5-534, 33 2000-6 ani ČSN EN 60909-0 jsme neměli. Hodnoty dohledané 28. 12. 2026 jsou z veřejných druhotných zdrojů.
+
+- **Podmínka Zs · Ia ≤ U0** a nejdelší časy 0,4 s (koncové obvody, 230 V) a 5 s (ostatní): [Electrical Installation Guide, TN system](https://www.electrical-installation.org/enwiki/TN_system_-_Principle).
+- **Mžiková spoušť 5, 10 a 20 × In** pro B, C, D jako horní mez: [Electrical Installation Guide](https://www.electrical-installation.org/enwiki/Fundamental_characteristics_of_a_circuit-breaker).
+- **Rezistivita při 20, 70 a 90 °C:** [Electrical Installation Guide, obr. G38](https://www.electrical-installation.org/enwiki/3-phase_short-circuit_current_%28Isc%29_at_any_point_within_a_LV_installation). Hodnota za tepla je pro dovolenou provozní teplotu, ne pro konec zkratu.
+- **Součinitel napětí 0,95 a 1,1:** druhotné výklady IEC 60909 z vyhledávání, znění normy jsme neviděli. Ve výpočtu smyčky je 0,95 naše zpřísnění, samotná podmínka ho neobsahuje.
+- **Mez pro měření 2/3 · U0 / Ia:** výklad přílohy C ČSN 33 2000-6 z vyhledávání. Stejný poměr 1,5 používáme i pro měření v hlavním rozvaděči, to je naše volba.
+- **Chránič 5 × IΔn:** tabulka vypínacích časů ve vyhledaném výkladu uvádí nejvýš 0,04 s. Použití pro podmínku odpojení je třeba ověřit v textu ČSN 33 2000-4-41.
+- **Porovnání s referencí:** odpor smyčky souhlasí do 1 % s šesti hodnotami [tabulky F26](https://www.electrical-installation.org/enwiki/TN_system_-_Earth-fault_current_calculation) pro jističe B.
+- **Selektivita a SPD:** žádné výchozí hodnoty, jen údaje zadané z podkladů výrobce.
 
 ## Jak číst matici
 

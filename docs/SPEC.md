@@ -19,7 +19,7 @@ Cílem je webová aplikace (pracovní název **ElektroDesign**) pro návrh domov
 
 **Co přidáváme** (UniFi nic z toho neumí): logiku silnoproudých obvodů, KNX sběrnici a ovládací vazby, kabelové trasy s instalačními zónami, více rozvaděčů a jejich editor (schéma i 3D) a kontroly podle českých norem.
 
-**Mimo rozsah v1:** výpočet zkratových poměrů a selektivity v plném rozsahu, hromosvod, detailní návrh FVE, konfigurace KNX zařízení (jen export skupinových adres pro ETS), účty a souběžná práce více uživatelů.
+**Mimo rozsah v1:** výpočet zkratových poměrů a selektivity v plném rozsahu (dílčí kontrola je v části Ochrany a podmínky odpojení), hromosvod, detailní návrh FVE, konfigurace KNX zařízení (jen export skupinových adres pro ETS), účty a souběžná práce více uživatelů.
 
 **Další verze:** v2 slaboproud (data, TV, EZS, kamery), v3 rozvody rekuperace, v4 rozvody pitné a dešťové vody a TUV; Loxone jako druhý automatizační systém vedle KNX. Jádro proto od začátku modeluje obecné sítě (prvky, přípojná místa, vedení, trasy, rozdělovače) a elektro je jejich první profese.
 
@@ -514,6 +514,16 @@ Akceptační kritéria:
 - Pod jednofázovým přívodem patří všechny obvody na jeho fázi.
 - Hlavní jistič se navrhuje podle nejzatíženější fáze s volitelnou rezervou. Předpokládá se třífázová přípojka.
 - Vyvážení přesouvá jen jednofázové obvody, které smí měnit automatika. Ruční, zamčené a vícefázové obvody a obvody s fází danou přístrojem, chráničem nebo přívodem zůstanou. Výsledek ukáže stav před a po a zapíše se až po potvrzení.
+
+## Ochrany a podmínky odpojení
+
+- Posuzuje se síť TN: impedance smyčky, zkratové proudy, vypínací schopnost, selektivita a přepěťové ochrany. Sítě TT a IT výsledek „nelze posoudit“.
+- Impedanci smyčky a největší zkratový proud v hlavním rozvaděči zadává uživatel s původem (měření, výpočet, doklad, odhad) a zdrojem. Aplikace je neodhaduje.
+- Výpočet jde po skutečných úsecích kabelů včetně přívodů podružných rozvaděčů a rozhoduje nejhorší místo obvodu. Neúplný výpočet smí prokázat jen nesplnění.
+- Měření na konci obvodu se eviduje zvlášť a porovnává s přísnější mezí. Rozpor s nevyhovujícím výpočtem se neskrývá.
+- Selektivita, záložní ochrana a koordinace SPD se nepočítají, platí jen doklad výrobce pro danou dvojici přístrojů. Po změně přístroje doklad neplatí.
+- Stavy: vyhovuje zadání, nevyhovuje, vyhovuje bez doložení, nelze posoudit. Odhad nebo údaj bez zdroje kladný výsledek nedoloží.
+- Mimo rozsah zůstávají tepelné účinky zkratu, reaktance kabelů, vypínací křivky a volba SPD podle rizika. Hraniční případy pro odborníka jsou v `docs/OVERENI-OCHRAN.md`.
 
 ## Pokyny pro Claude Code
 

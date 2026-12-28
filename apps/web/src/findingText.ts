@@ -38,6 +38,20 @@ export function remedy(code: string) {
       return 'V záložce Kabely, Dimenzování doplňte údaje uvedené u kabelů.';
     case 'mainBreakerOver':
       return 'Vyvažte fáze, snižte soudobý příkon nebo zvolte větší hlavní jistič. Podklady jsou v rozvaděči, Bilance.';
+    case 'loopOver':
+    case 'measuredLoopOver':
+      return 'Zvětšete průřez, zkraťte obvod, zvolte jistič s nižším vypínacím proudem nebo přidejte chránič. Vstupy jsou v rozvaděči, Ochrany.';
+    case 'breakingOver':
+      return 'Zvolte jistič s větší vypínací schopností, nebo doložte záložní ochranu podle výrobce v rozvaděči, Ochrany.';
+    case 'selectivityRating':
+    case 'selectivityPartial':
+      return 'Zvolte jinou dvojici jističů podle tabulek selektivity výrobce.';
+    case 'spdFuse':
+    case 'spdIsccr':
+    case 'spdUncoordinated':
+      return 'Upravte předjištění nebo zvolte jiný SPD podle údajů výrobce.';
+    case 'protectionUnknown':
+      return 'V rozvaděči, Ochrany doplňte údaje o síti, měření a doklady výrobce.';
     case 'noPhase':
       return 'Vyberte fázi vývodu v tabulce obvodů.';
     case 'socketNoRcd':

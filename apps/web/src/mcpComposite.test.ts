@@ -397,6 +397,100 @@ describe('bilance příkonů a fází', () => {
   });
 });
 
+describe('ochrany a podmínky odpojení', () => {
+  type Row = {
+    panelDeviceId: Id;
+    loop: { status: string; missing: string[] } | null;
+    breaking: { status: string; missing: string[] };
+    selectivity: { status: string };
+  };
+  const report = (args: object = {}) =>
+    call('protection_report', { limit: 100, ...args }) as Promise<{
+      total: number;
+      items: Row[];
+      settings: { loopOhm: unknown };
+      spds: { panelDeviceId: Id; status: string }[];
+    }>;
+  const main = Object.values(reference.panels).find((x) => x.fedFrom === null)!;
+  const din = (tempId: string, label: string, data: object) =>
+    create('panelDevice', tempId, { panelId: main.id, label, ...data });
+  const setup = [
+    command('project.setProtection', {
+      loopOhm: { value: 0.4, basis: 'measured', source: 'Test' },
+      shortCircuitKa: { value: 6, basis: 'documented', source: 'Test' },
+    }),
+    command('project.updateSettings', { mainBreakerA: 25 }),
+    din('$x', 'FX1', { kind: 'breaker', ratedCurrentA: 16, characteristic: 'B', breakingKa: 6 }),
+    din('$v', 'FVX', { kind: 'spd' }),
+    command('panelDevice.setProtection', {
+      panelDeviceId: '$x',
+      changes: {
+        breaking: { ka: 6, source: 'Test' },
+        upstream: { id: 'main', selectiveToKa: 1, backupKa: null, source: 'Test' },
+      },
+    }),
+    command('panelDevice.setProtection', {
+      panelDeviceId: '$v',
+      changes: {
+        spd: { type: 'T1+T2', maxFuseA: 125, isccrKa: 25, fuseA: null, source: 'Test' },
+      },
+    }),
+  ];
+
+  it('čtení nic nemění a bez podkladů nic nepotvrdí', async () => {
+    const r = await report();
+    expect(r.items.length).toBeGreaterThan(0);
+    for (const b of r.items)
+      for (const c of [b.loop, b.breaking, b.selectivity])
+        if (c) expect(['unknown', 'over']).toContain(c.status);
+    expect((await report({ status: 'ok' })).total).toBe(0);
+    await expect(report({ panelId: 'x' })).rejects.toThrow(/Neznámý rozvaděč/);
+    expect(project()).toBe(reference);
+  });
+
+  it('podklady platí až po schválení, přežijí .edc a jdou vrátit', async () => {
+    const { proposalId, impact } = await edit(setup);
+    expect(project()).toBe(reference);
+    session.approve(pending!);
+    const r = await report();
+    const row = r.items.find((b) => b.panelDeviceId === impact.ids['$x'])!;
+    expect(row).toMatchObject({
+      loop: null,
+      breaking: { status: 'ok' },
+      selectivity: { status: 'over' },
+    });
+    expect(r.spds.find((s) => s.panelDeviceId === impact.ids['$v'])!.status).toBe('ok');
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await call('undo_proposal', { proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(reference);
+  });
+
+  it('zámek, zastaralý návrh a doklad bez zdroje neprojdou', async () => {
+    const { impact } = await edit(setup);
+    session.approve(pending!);
+    const panelDeviceId = impact.ids['$x']!;
+    const measure = (source: string) =>
+      command('panelDevice.setProtection', {
+        panelDeviceId,
+        changes: { measuredLoop: { ohm: 1, source } },
+      });
+    await expect(edit([measure('')])).rejects.toThrow();
+    await edit([measure('Revize')]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    const state = project();
+    session.approve(old);
+    expect(project()).toBe(state);
+    const pd = state.panelDevices[panelDeviceId]!;
+    store().replace({
+      ...state,
+      panelDevices: { ...state.panelDevices, [pd.id]: { ...pd, locked: true } },
+    });
+    await expect(edit([measure('Revize')])).rejects.toThrow(/zamčený/);
+  });
+});
+
 /** Další relace v témže projektu, např. po obnovení stránky nebo s jiným oprávněním. */
 function reopen(trades: BomTrade[] | null = null, gui = false) {
   session.dispose();
