@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode } from './helpers';
+import { clickMm, drawPolyline, newProject, pickItem, selectMode, openView } from './helpers';
 
 // Playwright posuvníky v bezhlavém režimu skrývá
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
@@ -21,7 +21,7 @@ test('čelní pohled: tažení posuvníku posouvá plynule a pohled má jediný 
   await pickItem(page, 'GEN-RZV');
   await clickMm(page, 3200, 300);
   await selectMode(page);
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await page.getByRole('button', { name: 'Jistič', exact: true }).click();
   for (let i = 0; i < 5; i++) await page.getByTestId('panel-zoom-in').click();
 

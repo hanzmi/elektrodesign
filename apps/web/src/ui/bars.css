@@ -1,0 +1,403 @@
+/*
+ * Horní lišty (#136): titulek 44 + oblasti 38 + nástroje 38 = nejvýš 120 px.
+ * Na počítači se žádná nezalomí, ustoupí název stavby a delší řada se posouvá.
+ */
+.app .titlebar,
+.ribbon-head,
+.app .ribbon-body {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 6px;
+  padding: 0 12px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.app .titlebar {
+  height: 44px;
+  color: var(--ink);
+}
+.ribbon-head,
+.app .ribbon-body {
+  height: 38px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.app .ribbon-body {
+  background: var(--soft);
+  gap: 4px;
+}
+.app .titlebar > * {
+  flex-shrink: 0;
+}
+.app .titlebar .sep {
+  flex: 1 0 0;
+}
+.ribbon {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+}
+.titlebar .brand,
+.history-tools {
+  display: inline-flex;
+  align-items: center;
+}
+.titlebar .brand {
+  gap: 7px;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.4px;
+}
+.titlebar .brand svg {
+  font-size: 18px;
+  padding: 4px;
+  border-radius: 7px;
+  color: white;
+  background: var(--accent);
+}
+.app .titlebar .project-name {
+  flex: 0 1 260px;
+  min-width: 60px;
+  box-sizing: border-box;
+  height: 30px;
+  min-height: 0;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.app .titlebar .project-name:is(:hover, :focus) {
+  background: white;
+  border-color: #94bce0;
+}
+/* stálá šířka, jinak by se tlačítka při uložení posunula */
+.app .titlebar .save-label {
+  width: 118px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+}
+.app .titlebar .save-label[data-state='unsaved'] {
+  color: #a82b16;
+  font-weight: 600;
+}
+.app .titlebar .titlebar-btn {
+  min-width: 30px;
+  height: 30px;
+  color: var(--muted);
+}
+.app .titlebar .titlebar-btn:disabled {
+  color: #93a5b7;
+}
+.app .titlebar .findings-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  margin: 0;
+  background: white;
+  border-color: var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+}
+.app .titlebar .findings-toggle:is(:hover, [aria-pressed='true']) {
+  background: var(--tint);
+}
+.app .titlebar .findings-toggle[aria-pressed='true'],
+.app .titlebar .findings-toggle[aria-pressed='true']:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+/* od jednoho do čtyř znaků stejně široké */
+.app .titlebar .findings-count {
+  min-width: 30px;
+  box-sizing: border-box;
+}
+
+/* oblast, její pohled a nástroj se liší i tvarem */
+.areas,
+.ribbon-views {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.app .ribbon-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  height: 30px;
+  min-height: 0;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.app .ribbon-head button:disabled {
+  color: #7e8fa0;
+  cursor: default;
+}
+.app .ribbon-head button:hover:where(:not(:disabled, [aria-current], [aria-pressed='true'])) {
+  background: var(--tint);
+}
+.app .areas button[aria-current],
+.app .areas button[aria-current]:hover {
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+}
+.ribbon-views {
+  margin-left: 4px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+.app .ribbon-views button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.app .ribbon-views button[aria-pressed='true'],
+.app .ribbon-views button[aria-pressed='true']:hover {
+  background: white;
+  border-bottom-color: var(--accent);
+  color: var(--ui-accent-strong);
+  font-weight: 600;
+}
+.app .ribbon-head .view-menu {
+  margin-left: auto;
+  border-color: var(--line);
+  font-weight: 500;
+}
+.app :is(.titlebar, .ribbon) :is(button, input, select):focus-visible {
+  outline: 2px solid var(--app-focus-stroke);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .app .areas button[aria-current],
+  .app .ribbon-views button[aria-pressed='true'] {
+    border-color: Highlight;
+  }
+}
+
+/* nástroje pohledu */
+.ribbon-group,
+.ribbon-items,
+.ribbon-fields {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.ribbon .ribbon-sep {
+  flex: 0 0 auto;
+  height: 22px;
+  margin: 0 2px;
+}
+.app .ribbon .ribbon-btn {
+  min-width: 0;
+  max-width: none;
+  height: 30px;
+  min-height: 0;
+  padding: 0 8px;
+  gap: 5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.app .ribbon .ribbon-btn .fui-Button__icon {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  font-size: 18px;
+  color: #2c668f;
+}
+.app .ribbon .ribbon-btn[aria-pressed='true'] {
+  background: #cfe6ff;
+  border-color: var(--accent);
+  color: var(--ui-accent-strong);
+}
+.app .ribbon .ribbon-btn:disabled {
+  opacity: 0.55;
+}
+.app .ribbon .ribbon-gallery-item .fui-Button__icon {
+  width: 26px;
+  height: 26px;
+}
+.ribbon .ribbon-gallery-item svg {
+  width: 26px;
+  height: 26px;
+}
+/* vedle nabídky druhů stačí u ostatních nástrojů ikona, název zůstává v nápovědě */
+@media (max-width: 1700px) {
+  .app .ribbon-body.has-gallery .tool:not([aria-pressed='true']) {
+    font-size: 0;
+    gap: 0;
+  }
+}
+.ribbon-fields label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.app .ribbon-fields input {
+  width: 70px;
+  min-height: 28px;
+  height: 28px;
+}
+
+/* nabídka Zobrazení */
+.view-options {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  max-width: min(420px, calc(100vw - 32px));
+  max-height: 75vh;
+  overflow: auto;
+}
+.view-options .ribbon-caption {
+  font-size: 12px;
+  font-weight: 600;
+}
+.view-options .ribbon-group {
+  display: block;
+}
+.view-options .cable-controls {
+  display: grid;
+  gap: 8px;
+}
+.view-options .ribbon-items,
+.ribbon-checks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* co osadit do rozvaděče */
+.panel-palette h4 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+}
+.panel-palette-items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 4px;
+}
+.app .panel-palette-items button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 5px;
+  border-color: var(--line);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: grab;
+}
+.panel-palette-items svg {
+  flex-shrink: 0;
+  font-size: 16px;
+  color: #2c668f;
+}
+.panel-palette-items span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel-view-side.right {
+  border: 0;
+  border-left: 1px solid var(--colorNeutralStroke2);
+}
+
+@media (max-width: 1150px) {
+  .titlebar .brand span {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .panel-view {
+    flex-wrap: wrap;
+    overflow: auto;
+  }
+  .panel-view-side {
+    width: 230px;
+  }
+  .panel-view-main {
+    min-width: calc(100% - 232px);
+    box-sizing: border-box;
+    flex: 1;
+  }
+  .panel-view-side.right {
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--colorNeutralStroke2);
+  }
+}
+/* úzká obrazovka: řádky se smějí zalomit, nic nesmí zmizet */
+@media (max-width: 760px) {
+  .app .titlebar,
+  .ribbon-head {
+    height: auto;
+    min-height: 40px;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 3px 6px;
+  }
+  .app .titlebar .sep,
+  .titlebar .brand {
+    display: none;
+  }
+  .app .titlebar .project-name {
+    flex: 1 1 120px;
+  }
+  .app .titlebar .save-label {
+    width: auto;
+  }
+  .areas,
+  .ribbon-views {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+  .ribbon-views {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .app .ribbon-head button {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .panel-view {
+    flex-flow: column;
+  }
+  .panel-view > * {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: visible;
+  }
+  .panel-view-main {
+    order: -1;
+    overflow-x: auto;
+  }
+}

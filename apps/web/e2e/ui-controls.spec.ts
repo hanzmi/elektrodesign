@@ -5,7 +5,7 @@ test('společné prvky: záložky klávesnicí, viditelný fokus a stejné mazá
   page,
 }) => {
   await newProject(page);
-  await page.getByRole('button', { name: 'Stavební deník' }).click();
+  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
   const diary = page.getByRole('dialog', { name: 'Stavební deník' });
   const tabs = diary.getByRole('tab');
   await tabs.first().focus();
@@ -56,7 +56,7 @@ test('ovládání nad výkresem a dlouhý český popisek', async ({ page }) => 
   await newProject(page);
   await page.getByTestId('open-input').setInputFiles('../../fixtures/m4/reference.edc');
   await expect(page.getByTestId('plan-stats')).toContainText(/Prvky: [1-9]/);
-  await page.getByTestId('ribbon-view').click();
+  await ribbonTab(page, 'Zobrazení');
   const pick = page.getByRole('group', { name: 'Vrstva propojení' });
   const off = pick.getByRole('button', { name: 'Vypnuto' });
   await off.focus();

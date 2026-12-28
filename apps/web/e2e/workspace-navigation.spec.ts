@@ -10,27 +10,30 @@ test('klávesnicí lze přeskočit lišty a přepínat pojmenované pohledy', as
   await expect(page.getByRole('main')).toBeFocused();
   await expect(page.getByRole('complementary', { name: 'Nástroje a podlaží' })).toBeVisible();
 
-  const views = page.getByRole('group', { name: 'Pohled', exact: true });
-  const plan = views.getByTestId('view-plan');
-  const topology = views.getByTestId('view-topology');
-  await expect(plan).toHaveAttribute('aria-pressed', 'true');
+  const areas = page.getByRole('navigation', { name: 'Oblasti' });
+  const plan = areas.getByTestId('area-plan');
+  const wiring = areas.getByTestId('area-wiring');
+  await expect(plan).toHaveAttribute('aria-current', 'page');
   await plan.focus();
   await page.keyboard.press('Tab');
-  await expect(topology).toBeFocused();
-  await expect(topology).toHaveCSS('outline-style', 'solid');
-  await expect(topology).toHaveCSS('outline-width', '2px');
+  await expect(wiring).toBeFocused();
+  await expect(wiring).toHaveCSS('outline-style', 'solid');
+  await expect(wiring).toHaveCSS('outline-width', '2px');
   await page.keyboard.press('Space');
-  await expect(topology).toHaveAttribute('aria-pressed', 'true');
-  await expect(plan).toHaveAttribute('aria-pressed', 'false');
+  await expect(wiring).toHaveAttribute('aria-current', 'page');
+  await expect(plan).not.toHaveAttribute('aria-current');
+  const views = page.getByRole('group', { name: 'Pohled', exact: true });
+  await expect(views.getByTestId('view-topology')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('complementary', { name: 'Nástroje a podlaží' })).toHaveCount(0);
 });
 
 test('přepínače pohledů zůstanou dostupné na úzkém okně', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
+  for (const id of ['home', 'plan', 'wiring', 'panels', 'network', 'budget', 'site'])
+    await expect(page.getByTestId(`area-${id}`)).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('area-wiring').press('Enter');
   const cableView = page.getByTestId('view-cables');
-  await expect(page.getByTestId('view-plan')).toBeInViewport({ ratio: 1 });
-  await expect(page.getByTestId('view-panel')).toBeInViewport({ ratio: 1 });
   await expect(cableView).toBeInViewport({ ratio: 1 });
   await cableView.focus();
   await expect(cableView).toHaveCSS('outline-width', '2px');
@@ -47,8 +50,8 @@ test('přepínače pohledů zůstanou dostupné na úzkém okně', async ({ page
 test('aktivní pohled je odlišitelný i v režimu vysokého kontrastu', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/');
-  const plan = page.getByTestId('view-plan');
-  const topology = page.getByTestId('view-topology');
+  const plan = page.getByTestId('area-plan');
+  const topology = page.getByTestId('area-wiring');
   const normalBorder = await topology.evaluate((element) => getComputedStyle(element).borderColor);
   await expect(plan).not.toHaveCSS('border-color', normalBorder);
   await topology.click();

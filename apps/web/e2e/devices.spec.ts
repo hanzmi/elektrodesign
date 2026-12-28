@@ -12,6 +12,7 @@ import {
   setOpeningKind,
   showCatalog,
   useTool,
+  openView,
 } from './helpers';
 
 const room = (page: Page) =>
@@ -230,7 +231,7 @@ test.describe('prvky z katalogu (M2)', () => {
     await expect(stats(page)).toContainText('Prvky: 2');
 
     const download = page.waitForEvent('download');
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Exporty');
     await page.getByTestId('export-bom').click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('soupis-prvku.xlsx');
@@ -733,10 +734,13 @@ test('katalog: filtr KNX, rozbalení skupiny, hledání napříč skupinami', as
   await expect(tile('GEN-SV-NOUZ')).toBeVisible();
 });
 
-test('ribbon Rozvaděč: všechny přístroje se vejdou na šířku obrazovky', async ({ page }) => {
+test('Rozvaděč: přístroje jsou v levém panelu na dosah', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await newProject(page);
-  await page.getByTestId('view-panel').click();
+  await room(page);
+  await pickItem(page, 'GEN-RZV');
+  await clickMm(page, 1000, 300);
+  await openView(page, 'panel');
   for (const kind of [
     'mainSwitch',
     'afdd',
@@ -744,8 +748,12 @@ test('ribbon Rozvaděč: všechny přístroje se vejdou na šířku obrazovky', 
     'knxCoupler',
     'knxGateway',
     'terminalBlock',
-  ])
-    await expect(page.getByTestId(`ribbon-panel-add-${kind}`)).toBeInViewport({ ratio: 1 });
+  ]) {
+    const item = page.getByTestId(`panel-palette-${kind}`);
+    await item.scrollIntoViewIfNeeded();
+    // posun na zlomek pixelu
+    await expect(item).toBeInViewport({ ratio: 0.95 });
+  }
 });
 
 test('typ zatížení zásuvky, výběru i hnízda jde nastavit najednou a vrátit', async ({ page }) => {

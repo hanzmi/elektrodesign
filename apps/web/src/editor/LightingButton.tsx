@@ -13,12 +13,7 @@ export function Lighting({ disabled }: { disabled: boolean }) {
   const floor = useProjectStore((s) => s.floorId);
   return (
     <>
-      <button
-        className="buildings-link"
-        data-mcp-open=""
-        disabled={disabled || !floor}
-        onClick={() => set(true)}
-      >
+      <button type="button" disabled={disabled || !floor} onClick={() => set(true)}>
         <LightbulbRegular />
         Osvětlení
       </button>

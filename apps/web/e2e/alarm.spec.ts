@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, setOpeningKind, useTool } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  setOpeningKind,
+  useTool,
+  openView,
+} from './helpers';
 
 test('EZS: ústředna, návrh zapojení, zóny a tamper', async ({ page }) => {
   await newProject(page);
@@ -22,7 +30,7 @@ test('EZS: ústředna, návrh zapojení, zóny a tamper', async ({ page }) => {
     await pickItem(page, code);
     await clickMm(page, x, 300);
   }
-  await page.getByTestId('view-alarm').click();
+  await openView(page, 'alarm');
   await page.getByTestId('alarm-create').click();
   const inputs = page.getByTestId('alarm-inputs');
   await inputs.fill('1');
@@ -74,7 +82,7 @@ test('EZS: ústředna, návrh zapojení, zóny a tamper', async ({ page }) => {
   await fill('alarm-backupHours', '24');
   await expect(battery).toHaveAttribute('data-status', 'over');
 
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   await expect(page.getByTestId('cables-view')).toContainText('EZS1.01');
 });
 
@@ -95,13 +103,13 @@ test('EZS: okno bez čidla', async ({ page }) => {
   await clickMm(page, 2500, 0);
   await pickItem(page, 'GEN-EZS-UST');
   await clickMm(page, 400, 300);
-  await page.getByTestId('view-alarm').click();
+  await openView(page, 'alarm');
   await page.getByTestId('alarm-create').click();
   await expect(page.getByTestId('alarm-opening')).toContainText('bez čidla');
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
   await pickItem(page, 'GEN-EZS-MK');
   await clickMm(page, 2500, 0);
-  await page.getByTestId('view-alarm').click();
+  await openView(page, 'alarm');
   await expect(page.getByTestId('alarm-opening')).toContainText('kontakt není zapojený');
   await page.getByTestId('alarm-inputs').fill('8');
   await page.getByTestId('alarm-inputs').press('Enter');

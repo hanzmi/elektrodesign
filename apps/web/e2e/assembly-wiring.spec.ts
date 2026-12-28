@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode, toggleProposal } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  selectMode,
+  toggleProposal,
+  openView,
+} from './helpers';
 
 test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi sebou', async ({
   page,
@@ -28,7 +36,7 @@ test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi
   await page.getByTestId('frame-horizontal').click();
   await expect(page.getByTestId('properties')).toContainText('Prvků v rámečku: 2');
 
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const budget = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   for (const name of [
     'Montáž – Zásuvka 230 V',
@@ -42,9 +50,9 @@ test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi
   // návrh zapojení připojí rámeček jednou
   await toggleProposal(page);
   await page.getByTestId('proposal-apply').click();
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   await expect(page.getByTestId('cable-row')).toHaveCount(1);
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
 
   // jedna ze zásuvek je propojená v rámečku s druhou a připojení platí pro celý rámeček
   const bridged = page.getByTestId('link-status-bridged');

@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { type Page, expect, test } from '@playwright/test';
 import { saveEdc } from '@ed/io';
-import { newProject } from './helpers';
+import { newProject, openView, openMore, ribbonTab } from './helpers';
 
 /** Anonymní zkušební dům (fixtures/knx/house.ts) otevřený jako soubor .edc. */
 async function openHouse(page: Page) {
@@ -17,7 +17,7 @@ async function openHouse(page: Page) {
     mimeType: 'application/zip',
     buffer: Buffer.from(saveEdc(JSON.parse(json))),
   });
-  await page.getByTestId('view-knx').click();
+  await openView(page, 'knx');
   await expect(page.getByTestId('knx-view')).toBeVisible();
 }
 
@@ -112,8 +112,8 @@ test('Online MCP – šablony místností: výběr, vyřazení položky, potvrze
 }) => {
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje wrangler dev s Durable Objects');
   await openHouse(page);
-  await page.getByRole('tab', { name: 'Domů' }).click();
-  await page.getByTestId('export-mcp').click();
+  await ribbonTab(page, 'Domů');
+  await openMore(page, 'Připojení MCP');
   await page.getByText('Vytvořit soukromý odkaz').click();
   const input = page.getByLabel('Adresa serveru MCP');
   await expect(input).toBeVisible({ timeout: 6000 });

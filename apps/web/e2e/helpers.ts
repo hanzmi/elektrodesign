@@ -76,10 +76,38 @@ export async function selectMode(page: Page): Promise<void> {
 }
 
 /** Zapne kreslicí nástroj; je-li už zapnutý, nechá ho (opětovný klik by ho vypnul). */
-/** Přepne záložku ribbonu (Domů, Půdorys, Elektro, Zobrazení). */
+/** Přepne oblast a pohled v horní liště; Zobrazení jen otevře nabídku. */
 export async function ribbonTab(page: Page, name: string): Promise<void> {
-  const tab = page.locator('.ribbon-tabs').getByRole('tab', { name, exact: true });
-  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  const [area, view] = (
+    {
+      Domů: ['home', 'home-files'],
+      Importy: ['home', 'home-import'],
+      Exporty: ['home', 'home-export'],
+      Půdorys: ['plan', 'plan-plan'],
+      Elektro: ['plan', 'plan-electro'],
+      Zobrazení: ['plan', 'ribbon-view'],
+    } as Record<string, [string, string]>
+  )[name]!;
+  const button = page.getByTestId(`area-${area}`);
+  if ((await button.getAttribute('aria-current')) === null) await button.click();
+  const target = page.getByTestId(view);
+  const on = view === 'ribbon-view' ? 'aria-expanded' : 'aria-pressed';
+  if ((await target.getAttribute(on)) !== 'true') await target.click();
+}
+
+/** Přejde do pracovního pohledu přes jeho oblast. */
+export async function openView(page: Page, view: string): Promise<void> {
+  const area =
+    { plan: 'plan', panel: 'panels', rack: 'network', alarm: 'network' }[view] ?? 'wiring';
+  await page.getByTestId(`area-${area}`).click();
+  const target = page.getByTestId(`view-${view}`);
+  if (area !== 'plan' && area !== 'panels') await target.click();
+}
+
+/** Volba z nabídky Více. */
+export async function openMore(page: Page, name: string): Promise<void> {
+  await page.getByTestId('more-menu').click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
 const TOOL_TABS: Record<string, string> = {
@@ -125,7 +153,7 @@ export async function ctrlClickMm(page: Page, xMm: number, yMm: number): Promise
  * a zvolí „jen podklad“.
  */
 export async function importUnderlay(page: Page, file: string): Promise<void> {
-  await ribbonTab(page, 'Domů');
+  await ribbonTab(page, 'Importy');
   await page.getByTestId('import-open').click();
   const dialog = page.getByTestId('import-dialog');
   await dialog.getByTestId('import-file').setInputFiles(file);

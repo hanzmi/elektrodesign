@@ -1,10 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { newProject } from './helpers';
+import { newProject, ribbonTab } from './helpers';
 test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', async ({ page }) => {
   test.setTimeout(120000);
   await newProject(page);
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const b = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   await b.getByText('Faktury', { exact: true }).click();
   await b.getByText('Přidat fakturu').click();
@@ -13,7 +13,7 @@ test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', asyn
   await b.getByLabel('Částka (Kč)').fill('250');
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
-  const open = () => page.getByRole('button', { name: 'Stavební deník' }).click();
+  const open = () => page.getByRole('button', { name: 'Realizace', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   await open();
   await d.getByText('Přidat zápis').click();
@@ -39,8 +39,10 @@ test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', asyn
   await expect(d.locator('article')).toContainText('Montáž zásuvek');
   await d.getByText('Zavřít').click();
   const saved = page.waitForEvent('download');
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const buffer = await readFile((await (await saved).path())!);
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Nový projekt' }).click();
   await expect(page.getByTestId('save-state')).not.toHaveText('Ukládám…');
   await page

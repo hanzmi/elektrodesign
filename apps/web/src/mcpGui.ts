@@ -44,7 +44,7 @@ function blocked(el: HTMLElement) {
     !!el.closest(privateUi + ',a,[disabled],[aria-disabled=true],.history-tools,.building-grid') ||
     /zamkn|odemkn|unlock|lock(ed)?\b/i.test(label(el)) ||
     // horní lišta je zavřená, dokud ji tlačítko nepovolí: Moje stavby, deník a rozpočet s fakturami jsou soukromé
-    el.matches('input[type=hidden],.buildings-link:not([data-mcp-open])') ||
+    el.matches('input[type=hidden],[data-mcp-skip]') ||
     el.closest('label')?.querySelector('input[type=password],input[type=file]') != null
   );
 }

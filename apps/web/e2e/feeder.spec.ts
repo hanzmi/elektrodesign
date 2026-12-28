@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode, useTool } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  selectMode,
+  useTool,
+  openView,
+} from './helpers';
 
 test('přívod mezi rozvaděči: napájení, chránička v desce a kabel v ní', async ({ page }) => {
   await newProject(page);
@@ -25,7 +33,7 @@ test('přívod mezi rozvaděči: napájení, chránička v desce a kabel v ní',
   await expect(page.getByTestId('cable-power')).toHaveCount(0);
   await page.getByTestId('panel-open-view').click();
   await page.getByTestId('panel-feed').selectOption({ index: 1 });
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
   await expect(page.getByTestId('cable-power')).toContainText('Přívod rozvaděče');
   await expect(page.getByTestId('cable-length-power')).toContainText('bez trasy');
 
@@ -57,7 +65,7 @@ test('přívod mezi rozvaděči: napájení, chránička v desce a kabel v ní',
   await page.getByTestId('cable-type-power').press('Enter');
   if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
 
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   await expect(page.getByTestId('cable-row')).toHaveCount(1);
   await expect(page.getByTestId('cables-table')).toContainText('trubka v podlaze');
   await expect(page.getByTestId('cables-totals')).toContainText('CYKY-J 5×10');

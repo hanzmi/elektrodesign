@@ -4,7 +4,7 @@ import { newProject } from './helpers';
 test('materiál z faktury, výdaj, vlastní práce a zůstatek bez zdvojení', async ({ page }) => {
   test.setTimeout(90_000);
   await newProject(page);
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const b = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   await b.getByText('Faktury', { exact: true }).click();
   await b.getByText('Přidat fakturu').click();
@@ -13,7 +13,7 @@ test('materiál z faktury, výdaj, vlastní práce a zůstatek bez zdvojení', a
   await b.getByLabel('Částka (Kč)').fill('1000');
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
-  await page.getByRole('button', { name: 'Stavební deník' }).click();
+  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   // dva zápisy se stejnou fakturou
   for (const [day, kind, qty] of [
@@ -64,7 +64,7 @@ test('položku faktury převezme do dodávek jednou a práci vybere z rozpočtu'
   await newProject(page);
   await page.getByTestId('open-input').setInputFiles('../../fixtures/m4/reference.edc');
   await expect(page.getByText(/Stěny: [1-9]/)).toBeVisible();
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const b = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   await b.getByText('Faktury', { exact: true }).click();
   await b.getByText('Přidat fakturu').click();
@@ -76,7 +76,7 @@ test('položku faktury převezme do dodávek jednou a práci vybere z rozpočtu'
   await pick.selectOption(cable);
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
-  await page.getByRole('button', { name: 'Stavební deník' }).click();
+  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Provedené práce').fill('Kabely');

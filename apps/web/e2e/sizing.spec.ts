@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openView } from './helpers';
 import { readFileSync } from 'node:fs';
 import { loadEdc, saveEdc } from '@ed/io';
 
@@ -23,7 +24,7 @@ test('dimenzování: výchozí tabulky, chybějící údaje projektu, vlastní p
     .setInputFiles({ name: 'dum.edc', mimeType: 'application/zip', buffer: house() });
   // otevření projektu přepne pohled na výkres, proto počkat
   await expect(page.getByLabel('Název projektu')).not.toHaveValue('Nový projekt');
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   const rows = page.getByTestId('sizing-row');
   await expect(rows.first()).toBeVisible();
   await expect(page.locator('[data-testid=sizing-row][data-load=ok]')).toHaveCount(0);

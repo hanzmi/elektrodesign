@@ -8,6 +8,7 @@ import {
   ribbonTab,
   selectMode,
   useTool,
+  openView,
 } from './helpers';
 
 test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délky kabelu', async ({
@@ -120,7 +121,7 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   }
 
   // soupis: pásek v metrech, ne v kusech
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const strip = page.getByRole('dialog').getByRole('row').filter({ hasText: 'GEN-LED24-RGB' });
   await expect(strip.first()).toContainText('5 m');
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-bom.png` });
@@ -167,16 +168,16 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await page.getByTestId('pd-dc-power').press('Enter');
   await expect(project).toContainText('72 / 150 W');
   await expect(page.getByTestId('dc-bars')).toContainText('volných 78 W');
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await expect(page.getByTestId('dc-bars')).toContainText('72 / 150 W');
 
   // jistič zdroje, zdroj sběrnice a zapojení v čelním pohledu
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
   await selectMode(page);
   await clickMm(page, 3200, 50);
   await page.getByTestId('panel-add-breaker').click();
   await page.getByTestId('panel-add-knxPsu').click();
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await page.getByRole('button', { name: 'Rozložit automaticky' }).click();
   const device = (label: string) =>
     page.locator(`[data-testid="panel-front-device"][data-label="${label}"]`);

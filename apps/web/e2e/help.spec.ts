@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newProject } from './helpers';
+import { newProject, openView } from './helpers';
 
 test('nápověda: přehled norem, hledání, vazba na kontroly, střídání s panelem Kontroly', async ({
   page,
@@ -57,7 +57,7 @@ test('nápověda: přehled norem, hledání, vazba na kontroly, střídání s p
 
 test('orientační zóny jsou volitelné a vracejí se jedním krokem', async ({ page }) => {
   await newProject(page);
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   const preset = page.getByRole('button', { name: /starší edice 3/ });
   await preset.click();
   await expect(preset).toHaveCount(0);

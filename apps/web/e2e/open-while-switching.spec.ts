@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { newProject } from './helpers';
+import { newProject, ribbonTab } from './helpers';
 
 test('soubor otevřený během zakládání nového projektu se neztratí', async ({ page }) => {
   await newProject(page);
@@ -8,6 +8,7 @@ test('soubor otevřený během zakládání nového projektu se neztratí', asyn
   await name.fill('Chata');
   await name.press('Enter');
   const saved = page.waitForEvent('download');
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const file = await readFile((await (await saved).path())!);
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
@@ -31,13 +32,14 @@ test('soubor otevřený během zakládání nového projektu se neztratí', asyn
         };
       }),
   );
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Nový projekt' }).click();
   await page
     .getByTestId('open-input')
     .setInputFiles({ name: 'chata.edc', mimeType: 'application/zip', buffer: file });
   // přepnutí na nový projekt ještě běží
-  await expect(page.getByRole('button', { name: 'Stavební deník' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Stavební deník' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Realizace', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Realizace', exact: true })).toBeEnabled();
   await expect(name).toHaveValue('Chata');
   // a zůstane i po obnovení stránky
   await page.reload();

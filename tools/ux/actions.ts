@@ -76,9 +76,13 @@ export const actions: Action[] = [
   a(
     'project.library',
     'Otevřít přehled staveb',
-    'Titulek → Moje stavby',
+    'Více nebo Domů → Moje stavby',
     'Domů → Moje stavby',
-    { 'App.tsx': ['buildings.title'], 'ProjectLibrary.tsx': ['backup.title'] },
+    {
+      'App.tsx': ['buildings.title'],
+      'Ribbon.tsx': ['buildings.title'],
+      'ProjectLibrary.tsx': ['backup.title'],
+    },
     'start-project backups',
     'Moje stavby',
   ),
@@ -147,7 +151,6 @@ export const actions: Action[] = [
     { 'Ribbon.tsx': ['action.save', 'setup.save', 'Uložit projekt .edc'] },
     'project-file',
     PROJECT,
-    { when: 'V Rozvaděči tlačítko chybí.' },
   ),
   a(
     'project.rename',
@@ -185,7 +188,7 @@ export const actions: Action[] = [
   a(
     'project.mode',
     'Přepnout jednoduchý a úplný režim',
-    'Titulek → Jednoduchý režim / Všechny nástroje',
+    'Více → Jednoduchý režim / Všechny nástroje',
     'Domů → Nastavení',
     { 'App.tsx': ['setup.full'] },
     'start-project tool-select',
@@ -443,9 +446,13 @@ export const actions: Action[] = [
   a(
     'view.switch',
     'Přepnout hlavní pohled',
-    'Lišta → Výkres, Topologie, KNX, Kabely, Rozvaděč, Rack',
+    'Lišta → oblast → její pohled',
     'Navigace oblastí',
-    { 'Ribbon.tsx': ['view-${v}'], 'editor/SecondaryView.tsx': ['*'] },
+    {
+      'Ribbon.tsx': ['area-home', 'area.plan', 'area-${a}', 'view-${v}'],
+      'editor/SecondaryView.tsx': ['*'],
+      'editor/LeaveProposal.tsx': ['*'],
+    },
     'workspace-navigation view-workflow',
     MCP,
     FULL,
@@ -453,12 +460,12 @@ export const actions: Action[] = [
   a(
     'view.tab',
     'Přepnout záložku nástrojů',
-    'Lišta → Domů, Půdorys, Elektro, Zobrazení',
+    'Domů → Soubory, Importy, Exporty. Výkres → Půdorys, Elektro',
     'Krátká lišta podle oblasti',
-    { 'Ribbon.tsx': ['ribbon.commands'] },
+    { 'Ribbon.tsx': ['home-${v}', 'plan-${v}'] },
     'navigation view-workflow',
     MCP,
-    { ...FULL, when: 'V Rozvaděči zůstane jen záložka Rozvaděč.' },
+    FULL,
   ),
   a(
     'view.zoom',
@@ -483,9 +490,9 @@ export const actions: Action[] = [
   a(
     'view.links',
     'Zvolit kreslená vedení a jejich barvy',
-    'Zobrazení → Vedení, Barvy',
+    'Výkres → Zobrazení → Vedení, Barvy',
     'Výkres → Zobrazení',
-    { 'Ribbon.tsx': ['link.layer.title', 'link.colors.title'] },
+    { 'Ribbon.tsx': ['ribbon-view', 'link.layer.title', 'link.colors.title'] },
     'navigation links proposal',
     MCP,
     { ...FULL, when: 'Barvy jen se zapnutým vedením.' },
@@ -493,7 +500,7 @@ export const actions: Action[] = [
   a(
     'view.show',
     'Zapnout popisky, trasy a instalační zóny',
-    'Zobrazení → Zobrazit',
+    'Výkres → Zobrazení → Zobrazit',
     'Výkres → Zobrazení',
     { 'Ribbon.tsx': ['device.showLabels', 'route.showRoutes', 'route.showZones'] },
     'view-switches',
@@ -503,7 +510,7 @@ export const actions: Action[] = [
   a(
     'view.groups',
     'Skrýt skupiny prvků',
-    'Zobrazení → Prvky',
+    'Výkres → Zobrazení → Prvky',
     'Výkres → Zobrazení',
     { 'Ribbon.tsx': ['ribbon.groupsAll', 'ribbon.groupsShowAll', 'ribbon.groupsHideAll'] },
     'hidden-groups',
@@ -513,7 +520,7 @@ export const actions: Action[] = [
   a(
     'view.discipline',
     'Filtrovat profese',
-    'Zobrazení → Profese',
+    'Výkres → Zobrazení → Profese',
     'Výkres → Zobrazení',
     { 'Ribbon.tsx': ['discipline-filter'] },
     'lowvoltage',
@@ -523,7 +530,7 @@ export const actions: Action[] = [
   a(
     'view.snap',
     'Nastavit přichytávání a mřížku',
-    'Zobrazení → Kreslení',
+    'Výkres → Zobrazení → Kreslení',
     'Výkres → Zobrazení',
     { 'Ribbon.tsx': ['snap.enabled', 'snap.grid'] },
     'view-switches',
@@ -786,7 +793,7 @@ export const actions: Action[] = [
   a(
     'model.open',
     'Otevřít 3D stavby',
-    'Titulek → 3D',
+    'Výkres → 3D',
     'Výkres → 3D',
     { 'editor/BuildingPreview.tsx': ['*'], 'editor/Building3D.tsx': ['*'] },
     'building3d',
@@ -797,7 +804,7 @@ export const actions: Action[] = [
   a(
     'model.section',
     'Prohlédnout řez stavbou',
-    'Titulek → 3D → Řez',
+    'Výkres → 3D → Řez',
     'Výkres → 3D → Řez',
     { 'editor/BuildingSection.tsx': ['*'] },
     'building3d',
@@ -806,7 +813,7 @@ export const actions: Action[] = [
   a(
     'model.space',
     'Zkontrolovat a schválit prostupy a kolize',
-    'Titulek → 3D → Prostupy a kolize',
+    'Výkres → 3D → Prostupy a kolize',
     'Výkres → 3D → Prostupy a kolize',
     { 'editor/SpaceCheck.tsx': ['*'] },
     'building3d',
@@ -1271,7 +1278,7 @@ export const actions: Action[] = [
   a(
     'light.open',
     'Otevřít model osvětlení',
-    'Titulek → Osvětlení',
+    'Výkres → Osvětlení',
     'Výkres → Osvětlení',
     {
       'editor/LightingButton.tsx': ['*'],
@@ -1422,10 +1429,10 @@ export const actions: Action[] = [
   a(
     'panel.add',
     'Osadit přístroj',
-    'Rozvaděč → lišta → přístroj, vybraný rozvaděč → Přidat přístroj, volba z katalogu',
+    'Rozvaděče → levý panel → přístroj, vybraný rozvaděč → Přidat přístroj, volba z katalogu',
     'Rozvaděče → Osazení',
     {
-      'Ribbon.tsx': ['panelDevice.kind.${kind}'],
+      'editor/PanelPalette.tsx': ['*'],
       'editor/PanelProperties.tsx': ['panel-add-', 'Přidat přístroj DIN z katalogu', 'pd-add-dc'],
     },
     'panel-view devices',
@@ -1733,7 +1740,7 @@ export const actions: Action[] = [
   a(
     'budget.open',
     'Otevřít soupis a rozpočet',
-    'Titulek → Celkový soupis, vybraný objekt → Položky ve výkazu, místnost → Materiál a rozpočet',
+    'Rozpočet, vybraný objekt → Položky ve výkazu, místnost → Materiál a rozpočet',
     'Rozpočet, zkratka u výběru',
     { 'editor/RoomBudgetButton.tsx': ['*'], 'editor/RoomBudget.tsx': ['*'] },
     'budget costs',
@@ -1774,7 +1781,6 @@ export const actions: Action[] = [
     { 'Ribbon.tsx': ['action.exportBom', 'setup.backup'] },
     'devices',
     BUDGET,
-    { when: 'V Rozvaděči tlačítko chybí.' },
   ),
   a(
     'budget.offer',
@@ -1810,7 +1816,7 @@ export const actions: Action[] = [
   a(
     'diary.entry',
     'Vést stavební deník',
-    'Titulek → Stavební deník',
+    'Realizace',
     'Realizace → Deník',
     {
       'editor/SiteDiary.tsx': ['*'],
@@ -1824,7 +1830,7 @@ export const actions: Action[] = [
   a(
     'diary.site',
     'Vyplnit kartu stavby',
-    'Titulek → Stavební deník → Karta stavby',
+    'Realizace → Karta stavby',
     'Realizace → Deník → Karta stavby',
     { 'editor/SiteCard.tsx': ['*'] },
     'diary',
@@ -1833,7 +1839,7 @@ export const actions: Action[] = [
   a(
     'diary.map',
     'Vybrat místo stavby na mapě',
-    'Titulek → Stavební deník → Karta stavby → Vybrat místo na mapě',
+    'Realizace → Karta stavby → Vybrat místo na mapě',
     'Deník → Karta stavby',
     { 'editor/SiteMap.tsx': ['*'] },
     'diary',
@@ -1842,7 +1848,7 @@ export const actions: Action[] = [
   a(
     'diary.photos',
     'Najít fotky ze stavby podle místa',
-    'Titulek → Stavební deník → Fotografie. Vlastnosti stěny a místnosti',
+    'Realizace → Fotografie. Vlastnosti stěny a místnosti',
     'Realizace → Deník → Fotografie, zkratka u stěny a místnosti',
     {
       'editor/DiaryPhotos.tsx': ['*'],
@@ -1855,7 +1861,7 @@ export const actions: Action[] = [
   a(
     'diary.inspection',
     'Zkontrolovat rozvody a dát souhlas se zakrytím',
-    'Titulek → Stavební deník → Kontroly',
+    'Realizace → Kontroly',
     'Realizace → Deník → Kontroly',
     { 'editor/Inspections.tsx': ['*'] },
     'diary',
@@ -1864,7 +1870,7 @@ export const actions: Action[] = [
   a(
     'diary.costs',
     'Sledovat skutečné výdaje, vlastní práci a zůstatek materiálu',
-    'Titulek → Stavební deník → Náklady',
+    'Realizace → Náklady',
     'Rozpočet → Skutečné náklady, zkratka v Deníku',
     { 'editor/SiteCosts.tsx': ['*'] },
     'diary',
@@ -1873,7 +1879,7 @@ export const actions: Action[] = [
   a(
     'diary.overview',
     'Zjistit, kde stavba je a co se blíží, a rychle něco přidat',
-    'Titulek → Stavební deník',
+    'Realizace',
     'Úvodní obrazovka stavby',
     { 'editor/SiteOverview.tsx': ['*'] },
     'diary',
@@ -1882,7 +1888,7 @@ export const actions: Action[] = [
   a(
     'diary.weather',
     'Doplnit do zápisu naměřené počasí ze stanice ČHMÚ',
-    'Titulek → Stavební deník → zápis',
+    'Realizace → zápis',
     'Deník → zápis',
     { 'editor/DiaryWeather.tsx': ['*'] },
     'diary',
@@ -1891,7 +1897,7 @@ export const actions: Action[] = [
   a(
     'diary.labels',
     'Vytisknout štítky s QR kódem, které otevřou prvek a jeho záznamy',
-    'Titulek → Stavební deník → Štítky',
+    'Realizace → Štítky',
     'Deník → Štítky',
     { 'editor/SiteLabels.tsx': ['*'] },
     'diary',
@@ -1900,7 +1906,7 @@ export const actions: Action[] = [
   a(
     'diary.stages',
     'Vést etapy stavby, jejich úkoly, rozpočet a dokumenty',
-    'Titulek → Stavební deník → Etapy',
+    'Realizace → Etapy',
     'Deník → Etapy',
     { 'editor/SiteStages.tsx': ['*'], 'editor/SiteDocs.tsx': ['*'] },
     'diary',
@@ -1919,26 +1925,20 @@ export const actions: Action[] = [
     },
     'floor-drawing',
     'Výkres podlaží',
-    { when: 'V Rozvaděči tlačítko chybí.' },
   ),
   a(
     'mcp.open',
     'Připojit a řídit MCP',
-    'Domů → MCP. Jednoduchý režim lišta → MCP',
+    'Více → Připojení MCP',
     'Domů → Připojení MCP',
     {
-      'Ribbon.tsx': [
-        'export-mcp',
-        'Lokální server',
-        'elektrodesign-mcp.cjs',
-        'mcpDialog.current?.close()',
-      ],
+      'Ribbon.tsx': ['Lokální server', 'elektrodesign-mcp.cjs', 'mcpDialog.current?.close()'],
+      'App.tsx': ['more.mcp'],
       'LiveMcp.tsx': ['*'],
       'McpParts.tsx': ['*'],
     },
     'mcp',
     MCP,
-    { when: 'V Rozvaděči tlačítko chybí.' },
   ),
   a(
     'mcp.approve',
@@ -2139,7 +2139,7 @@ export const duplicates: Duplicate[] = [
     name: '3D',
     kind: 'operace',
     ids: ['model.open', 'panel.model'],
-    entries: ['Titulek → 3D ukáže stavbu', 'Rozvaděč → 3D ukáže vnitřek rozvaděče'],
+    entries: ['Výkres → 3D ukáže stavbu', 'Rozvaděč → 3D ukáže vnitřek rozvaděče'],
     main: 'Výkres → 3D a Rozvaděče → Osazení',
     keep: 'Vybraný rozvaděč v 3D stavby',
   },

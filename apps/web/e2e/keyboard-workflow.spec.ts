@@ -23,8 +23,7 @@ test('Enter dokončí stěnu jen z půdorysu, ne z ovládacích prvků', async (
   await clickMm(page, 2000, 0);
   const plan = page.getByTestId('editor');
   await expect(plan).toBeFocused();
-  const ribbon = page.locator('.ribbon-tabs');
-  await ribbon.getByRole('tab', { name: 'Půdorys', exact: true }).press('Enter');
+  await page.getByTestId('plan-plan').press('Enter');
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
   const projectName = page.locator('.project-name');
   await projectName.fill('Nový název');
@@ -47,7 +46,7 @@ test('otevřený import nedovolí vrátit změnu v půdorysu pod ním', async ({
   );
   const stats = page.getByTestId('plan-stats');
   await expect(stats).toContainText('Stěny: 1');
-  await ribbonTab(page, 'Domů');
+  await ribbonTab(page, 'Importy');
   await page.getByTestId('import-open').click();
   const dialog = page.getByTestId('import-dialog');
   await expect(dialog).toBeVisible();

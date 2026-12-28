@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { newProject } from './helpers';
+import { newProject, openMore } from './helpers';
 
 test('průvodce vytvoří pokoj podle světlých rozměrů a uchová režim', async ({ page }) => {
   await newProject(page);
@@ -25,13 +25,13 @@ test('průvodce vytvoří pokoj podle světlých rozměrů a uchová režim', as
   await expect(page.getByTestId('catalog-panel')).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('basic-tools')).toBeVisible();
-  await page.getByRole('button', { name: 'Všechny nástroje' }).click();
-  await expect(page.getByTestId('view-topology')).toBeVisible();
+  await openMore(page, 'Všechny nástroje');
+  await expect(page.getByTestId('area-wiring')).toBeVisible();
   await expect(page.getByLabel('Název projektu')).toHaveValue('Pokoj pro hosty');
 });
 test('ukázkový byt se vytvoří samostatně, zrušení průvodce ho nezmění', async ({ page }) => {
   await newProject(page);
-  await page.getByText('Moje stavby').click();
+  await openMore(page, 'Moje stavby');
   await page.getByLabel('Název nové stavby').fill('Byt v Brně');
   await page.getByRole('dialog').getByText('Začít s průvodcem').click();
   await expect(page.getByLabel('Název nové stavby')).toHaveValue('Byt v Brně');
@@ -57,5 +57,5 @@ test('v plném režimu začne kreslení první stěny', async ({ page }) => {
   await page.getByRole('checkbox', { name: /Jednoduchý režim/ }).uncheck();
   await page.getByText('Vytvořit a pokračovat').click();
   await expect(page.getByTestId('wall-draw-exit')).toBeVisible();
-  await expect(page.getByTestId('view-topology')).toBeVisible();
+  await expect(page.getByTestId('area-wiring')).toBeVisible();
 });

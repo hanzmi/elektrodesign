@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { importUnderlay, openFloorSettings } from './helpers';
+import { importUnderlay, openFloorSettings, openMore, ribbonTab } from './helpers';
 
 test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ page }) => {
   await page.goto('/');
@@ -24,11 +24,13 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
   await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('Rodinny-dum.edc');
   const bytes = await readFile((await download.path())!);
 
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Nový projekt' }).click();
   await expect(name).toHaveValue('Nový projekt');
   await expect(page.getByTestId('floors')).not.toContainText('2. podlaží');
@@ -46,13 +48,13 @@ test('nový projekt → uložit .edc → otevřít → stejný obsah', async ({ 
   // Import stejného souboru má vlastní lokální záznam, včetně původního podkladu.
   await name.fill('Kopie domu');
   await name.press('Enter');
-  await page.getByRole('button', { name: 'Moje stavby' }).click();
+  await openMore(page, 'Moje stavby');
   await page.getByRole('button', { name: /Rodinný dům/ }).click();
   await expect(name).toHaveValue('Rodinný dům');
   await openFloorSettings(page);
   await expect(page.getByText(/Měřítko: [\d.]+ mm\/px/)).toBeVisible();
   await expect(page.getByText('chybí soubor podkladu')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Moje stavby' }).click();
+  await openMore(page, 'Moje stavby');
   await expect(page.getByRole('button', { name: /Kopie domu/ })).toBeVisible();
 });
 
@@ -70,13 +72,13 @@ test('Moje stavby uloží i poslední změnu, najdou název bez diakritiky a odd
   page,
 }) => {
   await page.goto('/');
-  const library = page.getByRole('button', { name: 'Moje stavby' });
   const name = page.getByLabel('Název projektu');
-  await library.click();
+  await openMore(page, 'Moje stavby');
   await page.getByLabel('Název nové stavby').fill('Přízemí domu');
   await page.getByRole('button', { name: 'Vytvořit stavbu' }).click();
   await expect(name).toHaveValue('Přízemí domu');
   await page.getByRole('button', { name: 'Přidat podlaží' }).click();
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Nový projekt' }).click();
   await expect(name).toHaveValue('Nový projekt');
   await name.fill('Chata');
@@ -84,7 +86,7 @@ test('Moje stavby uloží i poslední změnu, najdou název bez diakritiky a odd
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await expect(name).toHaveValue('Chata');
-  await library.click();
+  await openMore(page, 'Moje stavby');
   await page.getByLabel('Hledat stavbu').fill('prizemi');
   const previous = page.getByRole('button', { name: /Přízemí domu/ });
   await expect(previous).toContainText('Podlaží 2');
@@ -93,7 +95,7 @@ test('Moje stavby uloží i poslední změnu, najdou název bez diakritiky a odd
   await expect(page.getByTestId('floors')).toContainText('2. podlaží');
   await page.keyboard.press('Control+z');
   await expect(name).toHaveValue('Přízemí domu');
-  await library.click();
+  await openMore(page, 'Moje stavby');
   await page.getByRole('button', { name: /Chata/ }).click();
   await expect(name).toHaveValue('Chata');
   await expect(page.getByTestId('floors')).not.toContainText('2. podlaží');
@@ -109,6 +111,7 @@ test('zastaralá karta nesmí přepsat práci uloženou v jiné kartě', async (
   await name.fill('První karta');
   await name.press('Enter');
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await ribbonTab(other, 'Domů');
   await other.getByRole('button', { name: 'Nový projekt' }).click();
   await expect(other.getByText(/Jiná karta uložila/)).toBeVisible();
   await page.reload();
@@ -117,16 +120,15 @@ test('zastaralá karta nesmí přepsat práci uloženou v jiné kartě', async (
 
 test('chyba zápisu při přepnutí zachová výkres i dřívější stavbu', async ({ page }) => {
   await page.goto('/');
-  const library = page.getByRole('button', { name: 'Moje stavby' });
   const title = page.getByLabel('Název projektu');
   await expect(page.getByTestId('plan-stats')).toBeVisible();
   await title.fill('První dům');
   await title.press('Enter');
-  await library.click();
+  await openMore(page, 'Moje stavby');
   await page.getByLabel('Název nové stavby').fill('Druhý dům');
   await page.getByRole('button', { name: 'Vytvořit stavbu' }).click();
   await expect(title).toHaveValue('Druhý dům');
-  await library.click();
+  await openMore(page, 'Moje stavby');
   await page.evaluate(() => {
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
@@ -141,7 +143,7 @@ test('chyba zápisu při přepnutí zachová výkres i dřívější stavbu', as
   await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(title).toHaveValue('Druhý dům');
-  await library.click();
+  await openMore(page, 'Moje stavby');
   await page.getByRole('button', { name: /První dům/ }).click();
   await expect(title).toHaveValue('První dům');
 });

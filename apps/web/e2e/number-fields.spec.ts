@@ -104,7 +104,7 @@ test('cena s haléři a příliš velká hodnota v rozpočtu', async ({ page }) 
   await room(page);
   await pickItem(page, 'GEN-ZAS-1');
   await clickMm(page, 2000, 200);
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const d = page.getByRole('dialog').filter({ hasText: 'Materiál' }).first();
   const price = d.locator('td .ui-number input').first();
   await price.fill('1 249,90 Kč');

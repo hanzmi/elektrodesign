@@ -67,6 +67,7 @@ import type { TFunction } from 'i18next';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react-components';
 import { useTranslation } from 'react-i18next';
+import { PanelPalette } from './PanelPalette';
 import { type PanelSub, ids, useProjectStore } from '../store';
 import { DcBars } from './DcBars';
 import { PanelCheck } from './PanelCheck';
@@ -192,97 +193,7 @@ export function PanelView() {
             </button>
           </div>
         )}
-        {sel && sel.panelId === panel.id && <DeviceDetail pd={sel} />}
-        {selected === INCOMING && (
-          <fieldset data-testid="incoming-detail">
-            <legend>{t('panelView.incoming')}</legend>
-            {panel.feedDeviceId === null ? (
-              <SelectField
-                label={t('panelView.network')}
-                value={p.network}
-                testId="incoming-network"
-                options={INCOMING_NETWORKS.map(
-                  (n) => [n, t(`panelView.network_${n}`)] as [string, string],
-                )}
-                onChange={(v) => dispatch(updateProjectSettings({ network: v as NetworkType }))}
-              />
-            ) : (
-              <p className="hint">
-                {t('panelView.incomingSub', {
-                  from: (() => {
-                    const f = p.panelDevices[panel.feedDeviceId];
-                    return f ? `${p.panels[f.panelId]?.label ?? '?'}/${f.label}` : '?';
-                  })(),
-                })}
-              </p>
-            )}
-          </fieldset>
-        )}
-        <fieldset disabled={panel.locked}>
-          <legend>{t('panelView.enclosure')}</legend>
-          <OptionalNumberField
-            label={t('panelView.rows')}
-            value={e.rows}
-            testId="enc-rows"
-            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, rows: v }))}
-          />
-          <OptionalNumberField
-            label={t('panelView.modulesPerRow')}
-            value={e.modulesPerRow}
-            testId="enc-per-row"
-            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, modulesPerRow: v }))}
-          />
-          <OptionalNumberField
-            label={t('panelView.reservePct')}
-            value={e.reservePct}
-            testId="enc-reserve"
-            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, reservePct: v }))}
-          />
-          <SelectField
-            label={t('panelView.mounting')}
-            value={e.mounting ?? ''}
-            options={[
-              ['', t('panelView.mountingNone')],
-              ...ENCLOSURE_MOUNTINGS.map(
-                (m) => [m, t(`panelView.mounting_${m}`)] as [string, string],
-              ),
-            ]}
-            onChange={(v) =>
-              dispatch(
-                updateEnclosure({
-                  panelId: panel.id,
-                  mounting: (v || null) as (typeof ENCLOSURE_MOUNTINGS)[number] | null,
-                }),
-              )
-            }
-          />
-          <TextField
-            label={t('panelView.manufacturer')}
-            value={e.manufacturer ?? ''}
-            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, manufacturer: v }))}
-          />
-          <TextField
-            label={t('panelView.type')}
-            value={e.type ?? ''}
-            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, type: v }))}
-          />
-        </fieldset>
-        <PanelAccessories panelId={panel.id} />
-        <SelectField
-          label={t('panelView.feed')}
-          value={panel.feedDeviceId ?? ''}
-          testId="panel-feed"
-          options={[
-            ['', t('panelView.feedNone')],
-            ...parentBreakers.map(
-              (d) =>
-                [d.id, `${p.panels[d.panelId]?.label ?? '?'} · ${d.label}`] as [string, string],
-            ),
-          ]}
-          onChange={(v) =>
-            dispatch(setPanelFeed({ panelId: panel.id, feedDeviceId: (v || null) as Id | null }))
-          }
-        />
+        <PanelPalette panel={panel} />
       </aside>
       <section className={`panel-view-main${sub === 'front' ? ' front' : ''}`}>
         <div className="panel-subtabs">
@@ -407,6 +318,99 @@ export function PanelView() {
           </>
         )}
       </section>
+      <aside className="panel-view-side right" aria-label={t('panel.properties')}>
+        {sel && sel.panelId === panel.id && <DeviceDetail pd={sel} />}
+        {selected === INCOMING && (
+          <fieldset data-testid="incoming-detail">
+            <legend>{t('panelView.incoming')}</legend>
+            {panel.feedDeviceId === null ? (
+              <SelectField
+                label={t('panelView.network')}
+                value={p.network}
+                testId="incoming-network"
+                options={INCOMING_NETWORKS.map(
+                  (n) => [n, t(`panelView.network_${n}`)] as [string, string],
+                )}
+                onChange={(v) => dispatch(updateProjectSettings({ network: v as NetworkType }))}
+              />
+            ) : (
+              <p className="hint">
+                {t('panelView.incomingSub', {
+                  from: (() => {
+                    const f = p.panelDevices[panel.feedDeviceId];
+                    return f ? `${p.panels[f.panelId]?.label ?? '?'}/${f.label}` : '?';
+                  })(),
+                })}
+              </p>
+            )}
+          </fieldset>
+        )}
+        <fieldset disabled={panel.locked}>
+          <legend>{t('panelView.enclosure')}</legend>
+          <OptionalNumberField
+            label={t('panelView.rows')}
+            value={e.rows}
+            testId="enc-rows"
+            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, rows: v }))}
+          />
+          <OptionalNumberField
+            label={t('panelView.modulesPerRow')}
+            value={e.modulesPerRow}
+            testId="enc-per-row"
+            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, modulesPerRow: v }))}
+          />
+          <OptionalNumberField
+            label={t('panelView.reservePct')}
+            value={e.reservePct}
+            testId="enc-reserve"
+            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, reservePct: v }))}
+          />
+          <SelectField
+            label={t('panelView.mounting')}
+            value={e.mounting ?? ''}
+            options={[
+              ['', t('panelView.mountingNone')],
+              ...ENCLOSURE_MOUNTINGS.map(
+                (m) => [m, t(`panelView.mounting_${m}`)] as [string, string],
+              ),
+            ]}
+            onChange={(v) =>
+              dispatch(
+                updateEnclosure({
+                  panelId: panel.id,
+                  mounting: (v || null) as (typeof ENCLOSURE_MOUNTINGS)[number] | null,
+                }),
+              )
+            }
+          />
+          <TextField
+            label={t('panelView.manufacturer')}
+            value={e.manufacturer ?? ''}
+            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, manufacturer: v }))}
+          />
+          <TextField
+            label={t('panelView.type')}
+            value={e.type ?? ''}
+            onCommit={(v) => dispatch(updateEnclosure({ panelId: panel.id, type: v }))}
+          />
+        </fieldset>
+        <PanelAccessories panelId={panel.id} />
+        <SelectField
+          label={t('panelView.feed')}
+          value={panel.feedDeviceId ?? ''}
+          testId="panel-feed"
+          options={[
+            ['', t('panelView.feedNone')],
+            ...parentBreakers.map(
+              (d) =>
+                [d.id, `${p.panels[d.panelId]?.label ?? '?'} · ${d.label}`] as [string, string],
+            ),
+          ]}
+          onChange={(v) =>
+            dispatch(setPanelFeed({ panelId: panel.id, feedDeviceId: (v || null) as Id | null }))
+          }
+        />
+      </aside>
     </div>
   );
 }

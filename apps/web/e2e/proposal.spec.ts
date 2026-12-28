@@ -8,6 +8,8 @@ import {
   toggleProposal,
   useTool,
   openConnect,
+  openView,
+  ribbonTab,
 } from './helpers';
 
 const linkStatus = (page: Page) => page.getByTestId('link-status');
@@ -74,13 +76,13 @@ test.describe('návrh zapojení (M3b)', () => {
       /Zvýrazněn obvod RP\/FA0\d \(\d prvk/,
     );
     await expect(page.getByTestId('cable-legend-item')).toHaveCount(0);
-    await page.getByTestId('ribbon-view').click();
+    await ribbonTab(page, 'Zobrazení');
     await page.getByTestId('cable-color-circuit').click();
     await expect(page.getByTestId('cable-legend-item').first()).toHaveText(/^RP\/FA0\d$/);
     await page.getByTestId('cable-color-type').click();
     await expect(page.getByTestId('cable-legend')).toContainText('CYKY');
     await page.getByTestId('cable-color-kind').click();
-    await page.getByRole('tab', { name: 'Elektro', exact: true }).click();
+    await ribbonTab(page, 'Elektro');
     await clickMm(page, 1500, 1500);
     await expect(linkStatus(page)).toHaveText(/RP\/FA0\d\.1\.A/);
     await openConnect(page);
@@ -119,7 +121,7 @@ test.describe('návrh zapojení (M3b)', () => {
     await clickMm(page, 1500, 1500);
     await expect(linkStatus(page)).toHaveText('Připojeno: RP/AK1.A · RP/AK1.A.1');
 
-    await page.getByTestId('view-knx').click();
+    await openView(page, 'knx');
     await expect(page.getByTestId('knx-line')).toContainText('Linie 1.1');
     await expect(page.getByTestId('knx-line')).toContainText('1.1.1');
     await expect(page.getByTestId('knx-lengths')).toContainText('(max. 1000)');
@@ -169,7 +171,7 @@ test.describe('návrh zapojení (M3b)', () => {
     await toggleProposal(page);
     await expect(page.getByTestId('proposal-none')).toBeVisible();
     await toggleProposal(page);
-    await page.getByRole('button', { name: 'Rozvaděč', exact: true }).first().click();
+    await openView(page, 'panel');
     await expect(page.getByText('Načítám pohled')).toHaveCount(0);
     if (process.env['ZZ_SHOT4'])
       await page.screenshot({ path: process.env['ZZ_SHOT4'].replace('.png', '-rp.png') });
@@ -186,7 +188,7 @@ test.describe('návrh zapojení (M3b)', () => {
     await page.getByTestId('proposal-mode').selectOption('hybrid');
     await page.getByTestId('proposal-apply').click();
 
-    await page.getByTestId('view-knx').click();
+    await openView(page, 'knx');
     const items = page.getByTestId('knx-chain-item');
     await expect(items).toHaveCount(2);
     await expect(page.getByTestId('knx-chain-mode')).toHaveText('automaticky');

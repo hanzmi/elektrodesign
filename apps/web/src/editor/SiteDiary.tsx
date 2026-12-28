@@ -1,4 +1,3 @@
-import { NotebookRegular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import {
   type DiaryEntry,
@@ -54,19 +53,15 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
   return (
     <>
       <button
-        className={place ? undefined : 'buildings-link'}
+        data-mcp-skip={place ? undefined : ''}
         data-mcp-private={place ? '' : undefined}
-        data-testid={place ? 'site-records' : undefined}
+        data-testid={place ? 'site-records' : 'area-site'}
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
-        {found ? (
-          t('site.records', { n: found.photos.length + found.inspections.length })
-        ) : (
-          <>
-            <NotebookRegular aria-hidden /> {t('diary.title')}
-          </>
-        )}
+        {found
+          ? t('site.records', { n: found.photos.length + found.inspections.length })
+          : t('area.site')}
       </button>
       {open && (
         <Window

@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, ribbonTab, selectMode } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  ribbonTab,
+  selectMode,
+  openView,
+} from './helpers';
 
 test.describe('schéma rozvaděče jako výkres – export (M8a)', () => {
   test('export SVG a PDF z pohledu Schéma a všech schémat z Domů', async ({ page }) => {
@@ -47,8 +55,8 @@ test.describe('schéma rozvaděče jako výkres – export (M8a)', () => {
     ).toBe('%PDF-');
 
     // pohled Rozvaděč má vlastní ribbon; export všech schémat je na Domů u výkresu
-    await page.getByTestId('view-plan').click();
-    await ribbonTab(page, 'Domů');
+    await openView(page, 'plan');
+    await ribbonTab(page, 'Exporty');
     const [all] = await Promise.all([
       page.waitForEvent('download'),
       page.getByTestId('export-schemas').click(),

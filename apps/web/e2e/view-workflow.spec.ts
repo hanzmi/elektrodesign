@@ -9,6 +9,7 @@ import {
   screen,
   selectMode,
   useTool,
+  openView,
 } from './helpers';
 
 async function setup(page: Page) {
@@ -59,34 +60,35 @@ test('ribbon a pravý panel odpovídají pohledu', async ({ page }) => {
   await expect(page.getByTestId('properties')).toBeVisible();
   const draw = page.locator('[role="toolbar"]').getByRole('button', { name: 'Stěna' });
   for (const view of ['topology', 'knx', 'cables', 'panel', 'rack']) {
-    await page.getByTestId(`view-${view}`).click();
+    await openView(page, view);
     await expect(page.getByTestId('properties')).toHaveCount(0);
     await expect(page.locator('.sidebar.right')).toBeHidden();
     await expect(draw).toHaveCount(0);
   }
   // po návratu je záložka výkresu i výběr zpátky
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
   await expect(draw).toBeVisible();
   await expect(page.getByTestId('properties')).toBeVisible();
 
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   await page.getByTestId('view-draw-route').click();
-  await expect(page.getByTestId('view-plan')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('area-plan')).toHaveAttribute('aria-current', 'page');
   await expect(
     page.locator('[role="toolbar"]').getByRole('button', { name: 'Trasa', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 
   // návrh zapojení z Topologie otevře výkres s návrhem
-  await page.getByTestId('view-topology').click();
+  await openView(page, 'topology');
   await page.getByTestId('proposal-open').click();
   await expect(page.getByTestId('proposal-panel')).toBeVisible();
 });
 
 test('hlášení nezůstane v jiném pohledu', async ({ page }) => {
   await newProject(page);
+  await ribbonTab(page, 'Exporty');
   await page.getByTestId('export-schemas').click();
   await expect(page.locator('.sidebar.right [role="status"]')).toBeVisible();
-  await page.getByTestId('view-topology').click();
+  await openView(page, 'topology');
   await expect(page.locator('.sidebar.right')).toBeHidden();
 });
 

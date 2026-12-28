@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newProject } from './helpers';
+import { newProject, openMore } from './helpers';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -12,7 +12,7 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await context.setOffline(true);
   await page.reload();
-  const open = page.getByRole('button', { name: 'Stavební deník' });
+  const open = page.getByRole('button', { name: 'Realizace', exact: true });
   await open.click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
@@ -63,7 +63,7 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await d.getByText('Zavřít', { exact: true }).click();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
 
-  await page.getByRole('button', { name: 'Moje stavby' }).click();
+  await openMore(page, 'Moje stavby');
   await page.getByRole('dialog').getByRole('button', { name: 'Zálohy' }).click();
   const backups = page.getByTestId('backups');
   await backups.getByRole('button', { name: 'Zálohovat teď' }).click();
@@ -74,7 +74,7 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await d.locator('article').getByRole('button', { name: 'Smazat' }).click();
   await expect(d.locator('article')).toHaveCount(0);
   await d.getByText('Zavřít', { exact: true }).click();
-  await page.getByRole('button', { name: 'Moje stavby' }).click();
+  await openMore(page, 'Moje stavby');
   await page.getByRole('dialog').getByRole('button', { name: 'Zálohy' }).click();
   await backups
     .locator('[data-reason="manual"]')

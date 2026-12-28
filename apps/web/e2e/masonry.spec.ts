@@ -112,8 +112,10 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await d.getByText('Zavřít', { exact: true }).click();
   await ribbonTab(page, 'Domů');
   const saved = page.waitForEvent('download');
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const buffer = await readFile((await (await saved).path())!);
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Nový projekt' }).click();
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
   await page
@@ -281,8 +283,10 @@ test('garáž má vlastní skladbu a společná stěna nabízí obě strany', as
   await expect(page.getByTestId('properties')).toContainText('Od desky 1020 mm');
   await ribbonTab(page, 'Domů');
   const saved = page.waitForEvent('download');
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const buffer = await readFile((await (await saved).path())!);
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Nový projekt' }).click();
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 0');
   await page

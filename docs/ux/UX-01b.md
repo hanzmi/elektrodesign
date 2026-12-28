@@ -61,4 +61,4 @@ Zkouška bez navádění neproběhla. Vlastník projektu ji 28. 12. 2026 vynecha
 
 ## Schválená mapa a názvy
 
-Čeká na rozhodnutí. Do té doby se navigace v aplikaci nemění.
+Mapa platí, zavedl ji #136, viz [UX-03a.md](UX-03a.md).
