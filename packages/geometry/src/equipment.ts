@@ -28,7 +28,12 @@ export function footprint(kind: EquipmentType, center: Point) {
   return { kind, x: center.x - widthMm / 2, y: center.y - heightMm / 2, widthMm, heightMm };
 }
 export const saveEquipment = defineCommand<
-  ReturnType<typeof footprint> & { floorId: Id; id?: Id; turns?: number }
+  ReturnType<typeof footprint> & {
+    floorId: Id;
+    id?: Id;
+    turns?: number;
+    elevationMm?: number | undefined;
+  }
 >('equipment.save', (p, d, ctx) => {
   const old = d.id ? p.equipment[d.id] : null;
   if (
@@ -36,7 +41,8 @@ export const saveEquipment = defineCommand<
     (d.id && (!old || old.floorId !== d.floorId || old.locked)) ||
     ![d.x, d.y, d.widthMm, d.heightMm].every(Number.isFinite) ||
     d.widthMm <= 0 ||
-    d.heightMm <= 0
+    d.heightMm <= 0 ||
+    (d.elevationMm !== undefined && !(d.elevationMm > 0))
   )
     throw new CommandError('Zkontrolujte polohu a kladné rozměry vybavení.');
   const id = d.id ?? ctx.ids.next();
@@ -45,7 +51,14 @@ export const saveEquipment = defineCommand<
     if (z.locked) throw new CommandError('Propojená zóna je zamčená.');
     Object.assign(z, expandedBounds(d, z.link.gapMm));
   }
-  p.equipment[id] = { ...d, id, origin: 'manual', locked: false };
+  const { elevationMm, ...box } = d;
+  p.equipment[id] = {
+    ...box,
+    ...(elevationMm ? { elevationMm } : {}),
+    id,
+    origin: 'manual',
+    locked: false,
+  };
 });
 export const removeEquipment = defineCommand<{ id: Id }>('equipment.remove', (p, { id }) => {
   if (!p.equipment[id] || p.equipment[id].locked) throw new CommandError('Vybavení nelze odebrat.');

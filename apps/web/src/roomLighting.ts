@@ -3,18 +3,26 @@ import { resolveDevice, pointInPolygon, dirOf, type Vec2 } from '@ed/geometry';
 import {
   deviceQuantities,
   grid,
-  photometry,
+  lightModel,
+  lightSource,
+  roomLightModel,
+  type LightPoint,
   visible,
   ledPreviewGroups,
   ledColorWattsPerM,
   ledWattsPerM,
   projectPrice,
   type ItemOf,
+  roomLight,
 } from '@ed/electrical';
 export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, itemOf: ItemOf) {
   const room = p.rooms[id]!,
     floorId = room.floorId,
     g = grid(poly);
+  const room3d = roomLightModel(p, id, poly);
+  const model = lightModel(room3d);
+  const level = (pt: Vec2): LightPoint => ({ ...pt, z: plane, n: [0, 0, 1] });
+  const points = g.points.map((pt) => level(pt ?? { x: 0, y: 0 }));
   const lights = Object.values(p.devices).flatMap((d) => {
     const item = itemOf(d.catalogCode);
     if (d.floorId !== floorId || item?.category !== 'luminaire') return [];
@@ -35,6 +43,7 @@ export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, it
     const warmW = channels?.[0] ?? watts / 2;
     const warmShare = d.light?.warmShare ?? warmW / watts;
     const light = {
+      ...d.light,
       ...(cct ? { warmShare } : {}),
       watts,
       lumens: d.light?.lumens ?? watts * 100,
@@ -42,9 +51,22 @@ export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, it
     };
     const z = res.heightMm ?? (d.mounting === 'floor' ? 0 : room.clearHeightMm);
     const outside = strip && (!pointInPolygon(b, poly) || !visible(a, b, poly));
-    const e = { a, b, z, flux: light.lumens * length, beam: light.beamDeg };
-    const lux = photometry(e, plane, poly);
+    const source = lightSource(
+      p,
+      d,
+      { a, b, z, flux: light.lumens * length, beam: light.beamDeg, rotationDeg: a.rotationDeg },
+      poly,
+    );
+    const inside = g.points.flatMap((pt, i) => (pt ? [i] : []));
     const valid = !outside && z > plane && z <= room.clearHeightMm;
+    const values = g.points.map(() => 0);
+    if (valid)
+      model
+        .direct(
+          source,
+          inside.map((i) => points[i]!),
+        )
+        .forEach((v, k) => (values[inside[k]!] = v));
     return [
       {
         d,
@@ -56,14 +78,15 @@ export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, it
         z,
         valid,
         outside,
-        lux,
+        source,
+        lux: (pt: Vec2) => model.direct(source, [level(pt)])[0]!,
         cct,
         estimated: cct && !channels,
         warmShare,
         channelW: [warmW, watts - warmW],
         channelLm: [light.lumens * warmShare, light.lumens * (1 - warmShare)],
         colors: strip && !!ledColorWattsPerM(p, itemOf, d.id) && !!d.led?.colorWattsPerM?.length,
-        values: valid ? g.points.map((pt) => (pt ? lux(pt) : 0)) : [],
+        values: valid ? values : [],
       },
     ];
   });
@@ -90,7 +113,81 @@ export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, it
           : Math.round(lengthM * Math.round(priceCzk * 100)) / 100,
     };
   });
-  return { g, lights, groups, outputs, stripCosts };
+  return { g, lights, groups, outputs, stripCosts, model, room3d, plane };
+}
+
+/** Řídká síť pro odrazy: mění se pozvolna, mezi body se dopočítá. */
+function spread(
+  { g, plane }: Pick<ReturnType<typeof roomLighting>, 'g' | 'plane'>,
+  poly: Vec2[],
+): { points: LightPoint[]; fill: (v: ArrayLike<number>) => number[] } {
+  const nx = Math.min(20, g.cols),
+    ny = Math.min(20, g.rows);
+  const at = new Map<number, number>();
+  const points: LightPoint[] = [];
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const pt = { x: g.x + ((i + 0.5) * g.w) / nx, y: g.y + ((j + 0.5) * g.h) / ny };
+      if (!pointInPolygon(pt, poly)) continue;
+      at.set(j * nx + i, points.length);
+      points.push({ ...pt, z: plane, n: [0, 0, 1] });
+    }
+  const near = (v: number, n: number) => {
+    const f = Math.min(n - 1, Math.max(0, v));
+    const lo = Math.floor(f);
+    return [
+      [lo, 1 - f + lo],
+      [Math.min(n - 1, lo + 1), f - lo],
+    ] as const;
+  };
+  return {
+    points,
+    fill: (v) =>
+      g.points.map((pt) => {
+        if (!pt) return 0;
+        let sum = 0,
+          weight = 0;
+        for (const [i, wx] of near(((pt.x - g.x) / g.w) * nx - 0.5, nx))
+          for (const [j, wy] of near(((pt.y - g.y) / g.h) * ny - 0.5, ny)) {
+            const k = at.get(j * nx + i);
+            if (k === undefined) continue;
+            sum += v[k]! * wx * wy;
+            weight += wx * wy;
+          }
+        return weight > 1e-9 ? sum / weight : 0;
+      }),
+  };
+}
+
+/** Odražené světlo každého zdroje při plném výkonu v bodech mapy. */
+export function roomReflections(
+  scene: ReturnType<typeof roomLighting>,
+  poly: Vec2[],
+): Map<Id, number[]> {
+  const { points, fill } = spread(scene, poly);
+  return new Map(
+    scene.lights.flatMap((l): [Id, number[]][] =>
+      l.valid ? [[l.d.id, fill(scene.model.indirect(l.source, points))]] : [],
+    ),
+  );
+}
+
+/** Činitel denní osvětlenosti v bodech mapy, %; mimo místnost null. */
+export function roomDaylight(
+  p: Project,
+  scene: ReturnType<typeof roomLighting>,
+  id: Id,
+  poly: Vec2[],
+): (number | null)[] {
+  const { points, fill } = spread(scene, poly);
+  const set = roomLight(p, id);
+  const values = fill(
+    scene.model.daylight(points, {
+      transmission: set.glassPct / 100,
+      ground: set.groundPct / 100,
+    }),
+  );
+  return scene.g.points.map((pt, i) => (pt ? values[i]! : null));
 }
 /** Nastavení kanálů CCT po skupinách rozepíše na výstupy, se kterými počítá `lightingResult`. */
 export function groupMix(
@@ -108,6 +205,7 @@ export function lightingResult(
   { g, lights, groups, outputs }: ReturnType<typeof roomLighting>,
   levels: Record<string, number>,
   mix: Record<string, number[]>,
+  reflected?: ReadonlyMap<Id, number[]>,
 ) {
   const output = new Map(
     lights.map((l) => {
@@ -120,7 +218,14 @@ export function lightingResult(
     }),
   );
   const values = g.points.map((pt, i) =>
-    pt ? lights.reduce((sum, l) => sum + (l.values[i] ?? 0) * output.get(l.d.id)!.ratio, 0) : null,
+    pt
+      ? lights.reduce(
+          (sum, l) =>
+            sum +
+            ((l.values[i] ?? 0) + (reflected?.get(l.d.id)?.[i] ?? 0)) * output.get(l.d.id)!.ratio,
+          0,
+        )
+      : null,
   );
   const samples = values.filter((x): x is number => x !== null);
   const avg = samples.reduce((a, b) => a + b, 0) / (samples.length || 1);

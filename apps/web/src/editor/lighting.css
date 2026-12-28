@@ -105,6 +105,24 @@ dialog.lux {
 .lux > p {
   padding: 24px;
 }
+dialog.lux aside .lux-model > label,
+dialog.lux aside .lux-curve > label {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+dialog.lux aside .lux-model > label > input,
+dialog.lux aside .lux-curve > label > input[type='checkbox'] {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.lux section.lux-model {
+  padding: 0;
+}
 .lux h3 {
   margin: 18px 0 8px;
   font-size: 15px;

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import { type Id, renameProject } from '@ed/core';
 import { type BomTrade, cableTable, projectCatalogItems } from '@ed/electrical';
-import { placeDevice, setDeviceFlags } from '@ed/geometry';
+import { addRoom, placeDevice, setDeviceFlags } from '@ed/geometry';
 import { loadEdc, saveEdc } from '@ed/io';
 import {
   addRackDevice,
@@ -1100,6 +1100,85 @@ describe('propojení přístrojů ve dvou racích', () => {
     })) as { steps: { issues: { code: string }[] }[] };
     expect(r.steps.map((s) => s.issues.map((i) => i.code))).toEqual([['unknown'], []]);
     expect(project()).toBe(before);
+  });
+
+  it('osvětlení: odrazy a denní světlo jen čtou, křivku ukládá schválený návrh', async () => {
+    const polygon = [
+      { x: 50000, y: 0 },
+      { x: 54000, y: 0 },
+      { x: 54000, y: 3000 },
+      { x: 50000, y: 3000 },
+    ];
+    const floorId = reference.floorOrder[0]!;
+    store().dispatch(
+      addRoom({
+        floorId,
+        number: '900',
+        name: 'Zkušební',
+        type: 'room',
+        boundary: { kind: 'manual', polygon },
+      }),
+    );
+    const roomId = Object.values(project().rooms).find((r) => r.number === '900')!.id;
+    const lampId = ids.next();
+    store().dispatch(
+      placeDevice({
+        id: lampId,
+        floorId,
+        catalogCode: 'GEN-SV-STROP',
+        placement: { kind: 'free', x: 52000, y: 1500, rotationDeg: 0 },
+        mounting: 'ceiling',
+        heightMm: null,
+      }),
+    );
+    const before = project();
+    type Lux = {
+      averageLux: number;
+      assumptions: { ceilingPct: number };
+      daylightFactorPct?: { average: number; min: number };
+    };
+    const lux = async (args: object) => (await call('simulate_lighting', args)) as Lux;
+    const direct = await lux({ roomId });
+    const full = await lux({ roomId, reflections: true, daylight: true });
+    expect(full.averageLux).toBeGreaterThan(direct.averageLux);
+    expect(full.daylightFactorPct!.min).toBeGreaterThanOrEqual(0);
+    expect(direct.daylightFactorPct).toBeUndefined();
+    expect(project()).toBe(before);
+
+    const data = {
+      name: 'Kužel',
+      manufacturer: '',
+      format: 'ies',
+      fileName: 'kuzel.ies',
+      lumens: 900,
+      watts: 9,
+      cAngles: [0],
+      gammaAngles: [0, 60, 90],
+      candelas: [[600, 200, 0]],
+      luminous: null,
+    };
+    const save = command('photometry.save', { data, deviceIds: [lampId] }, '$c');
+    const made = await edit([save]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    const id = made.impact.ids['$c']!;
+    expect(project().devices[lampId]!.light).toMatchObject({ photometryId: id, lumens: 900 });
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await edit([command('room.update', { id: roomId, lighting: { ceilingPct: 80 } })]);
+    session.approve(pending!);
+    expect((await lux({ roomId })).assumptions.ceilingPct).toBe(80);
+
+    await edit([save]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(Object.keys(project().photometries)).toEqual([id]);
+    const state = project();
+    store().replace({
+      ...state,
+      devices: { ...state.devices, [lampId]: { ...state.devices[lampId]!, locked: true } },
+    });
+    await expect(edit([save])).rejects.toThrow(/[Zz]amčen/);
   });
 
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {

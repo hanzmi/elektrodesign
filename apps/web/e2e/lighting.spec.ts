@@ -444,3 +444,64 @@ test('mapa osvětlení pod kurzorem neposkočí, když se objeví hodnota v bod�
     expect(await map.boundingBox()).toEqual(before);
   }
 });
+
+test('odrazy, nepřímé světlo, křivka IES a předpoklady místnosti', async ({ page }) => {
+  const { map } = await setup(page);
+  const avg = page.locator('.lux-stats b').first();
+  const read = async () => parseFloat((await avg.innerText()).replace(/\s/g, '').replace(',', '.'));
+  await page.getByText('+ Svítidlo', { exact: true }).click();
+  await map.click({ position: { x: 180, y: 160 } });
+  const direct = await read();
+  await page.getByTestId('lux-reflections').check();
+  await expect.poll(read).toBeGreaterThan(direct);
+  await page.getByTestId('lux-model').getByText('Odrazivost a propustnost').click();
+  await page.getByLabel('Strop (%)').fill('0');
+  await page.getByLabel('Strop (%)').press('Enter');
+  const dark = await read();
+  await page.getByTestId('lux-up').check();
+  await expect.poll(read).toBeLessThan(dark);
+  await page.getByTestId('lux-up').uncheck();
+
+  const gamma = [0, 20, 40, 60, 90];
+  const ies = [
+    'IESNA:LM-63-2002',
+    '[LUMINAIRE] Zkušební kužel',
+    'TILT=NONE',
+    `1 -1 1 ${gamma.length} 1 1 2 0 0 0`,
+    '1 1 9',
+    gamma.join(' '),
+    '0',
+    '900 800 400 50 0',
+  ].join('\r\n');
+  await page.getByTestId('lux-curve-input').setInputFiles({
+    name: 'kuzel.ies',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(ies),
+  });
+  await expect(page.getByTestId('lux-curve-info')).toContainText('Zkušební kužel');
+  await page.getByTestId('lux-curve-input').setInputFiles({
+    name: 'vadny.ldt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('nesmysl'),
+  });
+  await expect(page.getByTestId('lux-curve').getByRole('alert')).toContainText('není IES');
+  await expect(page.getByTestId('lux-daylight')).toBeDisabled();
+});
+
+test('denní světlo oknem je v procentech a u okna je ho víc', async ({ page }) => {
+  const { open } = await setup(page);
+  await page.locator('.lux header button').click();
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 2000, 0);
+  await selectMode(page);
+  await open();
+  await page.getByTestId('lux-daylight').check();
+  const stats = page.locator('.lux-stats b');
+  await expect(stats.first()).toContainText('%');
+  const read = async (i: number) =>
+    parseFloat((await stats.nth(i).innerText()).replace(/\s/g, '').replace(',', '.'));
+  expect(await read(2)).toBeGreaterThan((await read(1)) * 3);
+  expect(await read(2)).toBeLessThan(50);
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-day.png` });
+});

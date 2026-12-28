@@ -1233,6 +1233,7 @@
       "origin": "manual"
     }
   },
+  "photometries": {},
   "placementDefaults": {
     "boxType": "KU 68-190",
     "drywallBoxType": "KUL 68-45/LD",
@@ -1569,7 +1570,7 @@
   "routingWeights": {},
   "rulesOverrides": {},
   "rulesProfile": "CZ-2026-12",
-  "schemaVersion": 32,
+  "schemaVersion": 33,
   "vlans": {},
   "voltageV": 230,
   "wallNodes": {},

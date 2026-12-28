@@ -8,9 +8,18 @@ import {
   ledChannelCount,
   planStripLinks,
   projectPrice,
+  GLAZED_KINDS,
+  lightGaps,
 } from '@ed/electrical';
 import { type Id, type Device } from '@ed/core';
-import { roomLighting, lightingResult, groupMix } from '../roomLighting';
+import {
+  roomLighting,
+  lightingResult,
+  groupMix,
+  roomReflections,
+  roomDaylight,
+} from '../roomLighting';
+import { LightCurvePanel, RoomLightPanel } from './LightModelPanel';
 import {
   type Vec2,
   resolveFloorRooms,
@@ -37,7 +46,6 @@ import './lighting.css';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
 const palette = ['#142344', '#285a95', '#139bad', '#60c597', '#e7df75', '#ffac4e', '#ffebda'];
-const glazedKinds = ['window', 'frenchDoor', 'liftSlide', 'tiltSlide'];
 const scale = [0, 50, 100, 200, 300, 500, 750];
 function color(lx: number) {
   const i = scale.findIndex((n) => n > lx);
@@ -140,7 +148,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const walls = useMemo(() => poly.map((_, i) => lightWall(poly, i)), [poly]);
   const openings = useMemo(
     () =>
-      roomOpenings(p, floorId, poly).map((o) => ({ ...o, glazed: glazedKinds.includes(o.kind) })),
+      roomOpenings(p, floorId, poly).map((o) => ({ ...o, glazed: GLAZED_KINDS.includes(o.kind) })),
     [p, floorId, poly],
   );
   const wall = side === null ? undefined : walls[side];
@@ -283,21 +291,37 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
       }),
     );
   }
-  const { values, output, samples, avg, watts } = useMemo(
-    () => lightingResult(scene, levels, groupMix(scene, mix)),
-    [scene, levels, mix],
+  const [reflections, setReflections] = useState(room.lighting !== undefined);
+  const [daylight, setDaylight] = useState(false);
+  const reflected = useMemo(
+    () => (reflections ? roomReflections(scene, poly) : undefined),
+    [reflections, scene, poly],
   );
+  const result = useMemo(
+    () => lightingResult(scene, levels, groupMix(scene, mix), reflected),
+    [scene, levels, mix, reflected],
+  );
+  const { output, watts } = result;
+  const day = useMemo(
+    () => (daylight ? roomDaylight(p, scene, id, poly) : null),
+    [daylight, p, scene, id, poly],
+  );
+  const values = day ?? result.values;
+  const samples = values.filter((v): v is number => v !== null);
+  const avg = samples.reduce((a, b) => a + b, 0) / (samples.length || 1);
+  const unit = day ? ' %' : ' lx';
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, g.cols, g.rows);
     values.forEach((v, i) => {
       if (v !== null) {
-        ctx.fillStyle = color(v);
+        // mapa denního světla má stejnou stupnici, 1 % odpovídá 100
+        ctx.fillStyle = color(day ? v * 100 : v);
         ctx.fillRect(i % g.cols, Math.floor(i / g.cols), 1, 1);
       }
     });
-  }, [values, g]);
+  }, [values, day, g]);
   function mode(next: typeof tool) {
     if (next) setAdding(false);
     setTool(next);
@@ -454,7 +478,12 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const size = Math.max(g.w, g.h) / 54;
   const pointLux =
     cursor && pointInPolygon(cursor, poly)
-      ? lights.reduce((s, l) => s + (l.valid ? l.lux(cursor) * output.get(l.d.id)!.ratio : 0), 0)
+      ? reflections || day
+        ? (values[
+            Math.min(g.rows - 1, Math.floor(((cursor.y - g.y) / g.h) * g.rows)) * g.cols +
+              Math.min(g.cols - 1, Math.floor(((cursor.x - g.x) / g.w) * g.cols))
+          ] ?? null)
+        : lights.reduce((s, l) => s + (l.valid ? l.lux(cursor) * output.get(l.d.id)!.ratio : 0), 0)
       : null;
   return (
     <div
@@ -561,13 +590,13 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                   ? 'Klikni na nové umístění v půdorysu.'
                   : 'Klikni na stěnu pro kóty vývodu. Tažením přesuň světlo. Delete smaže vybraný prvek.'}
           </p>
-          <span>{pointLux === null ? '' : fmt(pointLux) + ' lx v bodě'}</span>
+          <span>{pointLux === null ? '' : fmt(pointLux) + unit + ' v bodě'}</span>
         </div>
         <div className="lux-stats">
           {[
-            ['Průměr', fmt(avg) + ' lx'],
-            ['Minimum', fmt(samples.length ? Math.min(...samples) : 0) + ' lx'],
-            ['Maximum', fmt(samples.length ? Math.max(...samples) : 0) + ' lx'],
+            ['Průměr', fmt(avg) + unit],
+            ['Minimum', fmt(samples.length ? Math.min(...samples) : 0) + unit],
+            ['Maximum', fmt(samples.length ? Math.max(...samples) : 0) + unit],
             ['Příkon ≈', fmt(watts) + ' W'],
           ].map(([label, v]) => (
             <div key={label}>
@@ -815,7 +844,10 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
         />
         <div className="lux-ticks">
           {scale.map((v) => (
-            <span key={v}>{v === 750 ? '750+ lx' : v}</span>
+            <span key={v}>
+              {fmt(day ? v / 100 : v)}
+              {v === 750 ? '+' + unit : ''}
+            </span>
           ))}
         </div>
         {openings.length > 0 && (
@@ -829,10 +861,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
               ))}
           </div>
         )}
-        <p>
-          Orientační výpočet přímého světla směrem dolů, bez odrazů, nábytku a denního světla.
-          Výchozí odhad 100 lm/W a 120° uprav podle výrobce.
-        </p>
+        <p>{t(daylight ? 'lux.noteDaylight' : reflections ? 'lux.noteFull' : 'lux.noteDirect')}</p>
         {scene.stripCosts.length > 0 && (
           <details className="strip-costs">
             <summary>LED pásky v místnosti · délky a ceny</summary>
@@ -1141,12 +1170,28 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
                     </p>
                   </>
                 )}
+                <LightCurvePanel light={current} members={parts} />
                 <p>Změna příkonu úměrně změní tok. Jas se po zavření náhledu vrátí na 100 %.</p>
               </>
             )}
           </div>
         )}
         {error && (!current || current.d.locked) && <p role="alert">{error}</p>}
+        <RoomLightPanel
+          roomId={id}
+          model={scene.room3d}
+          gaps={lightGaps(
+            p,
+            id,
+            poly,
+            lights.map((l) => l.d),
+            scene.room3d,
+          )}
+          reflections={reflections}
+          daylight={daylight}
+          onReflections={setReflections}
+          onDaylight={setDaylight}
+        />
         <h3>Jas v náhledu</h3>
         <div className="lux-tools">
           {[0, 25, 50, 75, 100].map((n) => (

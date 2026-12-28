@@ -12,7 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useState, useEffect } from 'react';
 import { useProjectStore } from '../store';
-import { NumberField } from './fields';
+import { NumberField, OptionalNumberField } from './fields';
 
 function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
   const { t } = useTranslation();
@@ -33,6 +33,12 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
           onCommit={(v) => dispatch(saveEquipment({ ...e, [k]: v }))}
         />
       ))}
+      <OptionalNumberField
+        label={t('equipment.elevation')}
+        testId="equipment-elevation"
+        value={e.elevationMm ?? null}
+        onCommit={(v) => dispatch(saveEquipment({ ...e, elevationMm: v ?? undefined }))}
+      />
       <button onClick={() => requestFocus([e, { x: e.x + e.widthMm, y: e.y + e.heightMm }])}>
         {t('protect.show')}
       </button>

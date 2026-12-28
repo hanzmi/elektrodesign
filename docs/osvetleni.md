@@ -1,0 +1,34 @@
+# Výpočet osvětlení
+
+Model je orientační pomůcka pro návrh domácnosti. Projekt osvětlení podle normy nenahrazuje.
+
+## Co počítá
+
+| Složka         | Jak                                                                                                        |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Přímé světlo   | Křivka svítivosti ze souboru IES (LM-63, typ C) nebo EULUMDAT. Bez ní kosinové rozložení podle úhlu a toku |
+| Rozptylný kryt | Tok krát propustnost, rozložení kosinové (120°). Křivka se s krytem nepoužije                              |
+| Nepřímé světlo | Světlo označené **Svítí ke stropu**                                                                        |
+| Odrazy         | Radiozita: plochy odrážejí rozptýleně, tok zdroje se přesně zachová                                        |
+| Vybavení       | Kvádr s výškou zadanou u vybavení. Bez výšky nestíní a výpočet to uvede                                    |
+| Denní světlo   | Činitel denní osvětlenosti pod zataženou oblohou CIE. Okna do sousední místnosti se nepočítají             |
+
+## Předpoklady
+
+Výchozí odrazivost je strop 70 %, stěny 50 %, podlaha 20 %, vybavení 50 %. Propustnost oken 70 %, odrazivost terénu 20 %. Jsou to pracovní předpoklady, ne hodnoty z normy. Upraví se u místnosti (**Osvětlení → Model místnosti**, MCP `lighting` u místnosti).
+
+Model nezná lesklé povrchy, barvu odraženého světla, okolní zástavbu, římsy, závěsy ani stárnutí svítidel.
+
+## Křivky svítivosti
+
+Soubor vybere uživatel u svítidla. Tok a příkon se převezmou ze souboru, u absolutní fotometrie IES se tok integruje z křivky. Rovina 0° je v IES podél svítidla, v EULUMDAT napříč. Aplikace ukládá tvar EULUMDAT, C90 leží ve směru natočení svítidla.
+
+Podporovaná není fotometrie IES typu A a B a odkaz na samostatný soubor náklonu.
+
+## Ověření
+
+- Přímá složka se shoduje se vzorcem pro bodový Lambertův zdroj a s křivkou téhož rozložení.
+- Při odrazivosti 20, 50 a 80 % pohltí plochy celý tok zdroje, i s nábytkem.
+- V krychli s odrazivostí 90 % odpovídá odražené světlo vztahu Φ / (A(1 − ρ)) do 5 %.
+- Denní světlo se shoduje s nezávislou integrací přes směry oblohy do 2 %.
+- Soubory IES a LDT jsou ověřené na složených vzorcích všech druhů souměrnosti, ne na souborech konkrétních výrobců.

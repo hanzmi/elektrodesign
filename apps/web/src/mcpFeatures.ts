@@ -586,9 +586,11 @@ export const features = {
   simulate_lighting: {
     mode: 'read',
     description:
-      'Orientační přímé osvětlení místnosti bez odrazů a denního světla. ID z list_geometry. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá.',
+      'Orientační osvětlení místnosti. ID z list_geometry. reflections přičte odrazy od ploch a vybavení, daylight vrátí činitel denní osvětlenosti v % (zatažená obloha CIE, bez zástavby). Předpoklady ploch jsou v assumptions, mění je room lighting. Křivku IES nebo LDT vybírá uživatel v aplikaci, u světla ji určuje light.photometryId, up svítí ke stropu, diffuserPct je propustnost krytu. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá.',
     schema: z.strictObject({
       roomId: id,
+      reflections: z.boolean().optional(),
+      daylight: z.boolean().optional(),
       planeMm: z.number().nonnegative().optional(),
       settings: z
         .array(

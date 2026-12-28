@@ -100,6 +100,7 @@ const roomFields = S.roomSchema
     areaTableM2: true,
     ceilingBuildUpMm: true,
     floorBuildUpMm: true,
+    lighting: true,
   })
   .partial();
 const openingFields = S.openingSchema
@@ -719,6 +720,7 @@ const collections = [
   'alarmZones',
   'alarmLinks',
   'knxFunctions',
+  'photometries',
   'offers',
 ] as const;
 // A new project field must be classified for the MCP diff, including new entity tables.

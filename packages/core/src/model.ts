@@ -10,7 +10,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 32;
+export const SCHEMA_VERSION = 33;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -180,7 +180,37 @@ export type RoomBoundary =
   /** Polygon se dopočítá ze stěn: oblast, která obsahuje bod seed. */
   { kind: 'auto'; seed: Point } | { kind: 'manual'; polygon: Point[] };
 
+/** Předpoklady výpočtu osvětlení místnosti, %. Chybějící se berou z výchozích. */
+export interface RoomLight {
+  ceilingPct?: number;
+  wallsPct?: number;
+  floorPct?: number;
+  furniturePct?: number;
+  /** Propustnost oken včetně rámu a znečištění. */
+  glassPct?: number;
+  /** Odrazivost terénu před okny. */
+  groundPct?: number;
+}
+
+/** Křivka svítivosti svítidla ze souboru IES nebo EULUMDAT. */
+export interface Photometry extends EntityBase {
+  name: string;
+  manufacturer: string;
+  format: 'ies' | 'ldt';
+  fileName: string;
+  /** Tok svítidla, lm. */
+  lumens: number;
+  watts: number | null;
+  /** Roviny C podle EULUMDAT: C90 leží v podélné ose svítidla. */
+  cAngles: number[];
+  gammaAngles: number[];
+  /** cd na 1000 lm toku svítidla: [rovina C][gama]. */
+  candelas: number[][];
+  luminous: { lengthMm: number; widthMm: number } | null;
+}
+
 export interface Room extends EntityBase, Provenance {
+  lighting?: RoomLight;
   floorBuildUpMm?: number | null;
   ceilingBuildUpMm?: number | null;
   floorId: Id;
@@ -228,7 +258,18 @@ export interface Device extends EntityBase, Provenance {
   /** Společné stmívání oddělených úseků v modelu osvětlení. */
   lightGroupId?: Id | null;
   /** Přímé osvětlení při plném výkonu. U pásku je tok na metr, výkon je v led. */
-  light?: { watts: number; lumens: number; beamDeg: number; warmShare?: number };
+  light?: {
+    watts: number;
+    lumens: number;
+    beamDeg: number;
+    warmShare?: number;
+    /** Křivka svítivosti výrobce; úhel se pak nepoužije. */
+    photometryId?: Id;
+    /** Svítí ke stropu (nepřímé světlo). */
+    up?: boolean;
+    /** Propustnost rozptylného krytu, %; chybí = bez krytu. */
+    diffuserPct?: number;
+  };
   /** LED pásek: spotřeba na metr a délka; nezadané null. */
   led?: {
     /** Spotřeba celého pásku; u barevného platí, dokud nejsou zadané všechny barvy. */
@@ -1049,6 +1090,8 @@ export const EQUIPMENT_TYPES = [
 ] as const;
 export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
 export interface Equipment extends EntityBase {
+  /** Výška nad podlahou, mm; bez ní vybavení ve výpočtu světla nestíní. */
+  elevationMm?: number;
   turns?: number;
   floorId: Id;
   kind: EquipmentType;
@@ -1214,6 +1257,8 @@ export interface Project {
   alarmLinks: Record<Id, AlarmLink>;
   /** Centrální povely, scény a časování KNX. */
   knxFunctions: Record<Id, KnxFunction>;
+  /** Křivky svítivosti svítidel. */
+  photometries: Record<Id, Photometry>;
   lowVoltage: LowVoltageSettings;
   cableReserves: CableReserves;
   /** Nastavení návrhu tras; chybí = výchozí (`DEFAULT_AUTO_ROUTE`). */
@@ -1318,6 +1363,7 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     alarmZones: {},
     alarmLinks: {},
     knxFunctions: {},
+    photometries: {},
     offers: {},
     lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
     circuitLabels: {},

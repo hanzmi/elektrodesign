@@ -124,6 +124,7 @@ const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, DiffGroup
   alarmZones: 'network',
   alarmLinks: 'network',
   knxFunctions: 'knx',
+  photometries: 'devices',
   busLines: 'knx',
   busMembers: 'knx',
   groupAddresses: 'knx',

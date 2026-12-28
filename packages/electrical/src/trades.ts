@@ -158,6 +158,7 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
     alarmZones: lowVoltage,
     alarmLinks: lowVoltage,
     knxFunctions: knx,
+    photometries: () => ['lighting'],
     // nabídka obvykle míchá profese, proto je společná
     offers: () => [],
   };
