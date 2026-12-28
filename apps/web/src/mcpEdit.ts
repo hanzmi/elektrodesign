@@ -101,6 +101,7 @@ const roomFields = S.roomSchema
     ceilingBuildUpMm: true,
     floorBuildUpMm: true,
     lighting: true,
+    lightScenes: true,
   })
   .partial();
 const openingFields = S.openingSchema

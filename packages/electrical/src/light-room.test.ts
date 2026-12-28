@@ -4,9 +4,11 @@ import {
   type LightRoom,
   type LightSource,
   lightModel,
+  roomGlare,
   sourceIntensity,
   ugr,
   uniformity,
+  wallDistance,
 } from './light-room';
 import { photometry } from './lighting-model';
 
@@ -188,5 +190,41 @@ describe('ukazatele', () => {
     expect(ugr(eye, [source], 0)).toBeNull();
     // zdroj stranou od pohledu oslňuje méně
     expect(ugr({ ...eye, directionDeg: 50 }, [source], 60)!).toBeLessThan(expected);
+  });
+});
+
+describe('oslnění v místnosti', () => {
+  const luminous = { lengthMm: 600, widthMm: 600 };
+  const m = lightModel(room(0.5));
+  const poly = rect(5000, 4000);
+  it('bez svítící plochy výsledek nedá a řekne kolik svítidel chybí', () => {
+    expect(roomGlare(m, poly, [{ source: lamp, ratio: 1, luminous: null }], 1200)).toEqual({
+      max: null,
+      at: null,
+      missing: 1,
+    });
+    // zhasnuté svítidlo nevadí
+    expect(roomGlare(m, poly, [{ source: lamp, ratio: 0, luminous: null }], 1200).missing).toBe(0);
+  });
+  it('větší plocha se stejným tokem oslňuje méně, plný výkon víc než poloviční', () => {
+    const of = (ratio: number, k: number) =>
+      roomGlare(
+        m,
+        poly,
+        [{ source: lamp, ratio, luminous: { lengthMm: 600 * k, widthMm: 600 * k } }],
+        1200,
+      ).max!;
+    expect(of(1, 1)).toBeGreaterThan(5);
+    expect(of(1, 1)).toBeLessThan(35);
+    // čtyřnásobná plocha: Σ L²ω klesne čtyřikrát, tedy o 8·log10(4)
+    expect(of(1, 1) - of(1, 2)).toBeCloseTo(8 * Math.log10(4), 6);
+    expect(of(1, 1) - of(0.5, 1)).toBeCloseTo(8 * Math.log10(2), 6);
+    expect(
+      roomGlare(m, poly, [{ source: { ...lamp, up: true }, ratio: 1, luminous }], 1200).max,
+    ).toBe(null);
+  });
+  it('okrajové pásmo měří vzdálenost ke stěně', () => {
+    expect(wallDistance({ x: 300, y: 2000 }, poly)).toBe(300);
+    expect(wallDistance({ x: 2500, y: 3600 }, poly)).toBe(400);
   });
 });

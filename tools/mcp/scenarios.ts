@@ -401,6 +401,7 @@ export const scenarios: Scenario[] = [
       'editor/Lighting.tsx',
       'editor/LightingButton.tsx',
       'editor/LightModelPanel.tsx',
+      'editor/LightScenes.tsx',
       'editor/StripForm.tsx',
       'editor/StripSwap.tsx',
       'editor/LedSection.tsx',

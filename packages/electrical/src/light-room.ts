@@ -500,3 +500,81 @@ export function ugr(
   }
   return sum > 0 ? 8 * Math.log10(((0.25 * Math.PI) / background) * sum) : null;
 }
+
+/** Vzdálenost bodu od nejbližší stěny, mm. */
+export function wallDistance(p: Vec2, poly: readonly Vec2[]): number {
+  return Math.min(
+    ...poly.map((a, i) => {
+      const b = poly[(i + 1) % poly.length]!;
+      const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+      const t = l2 ? ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2 : 0;
+      const k = Math.min(1, Math.max(0, t));
+      return Math.hypot(p.x - a.x - k * (b.x - a.x), p.y - a.y - k * (b.y - a.y));
+    }),
+  );
+}
+
+export interface GlareLight {
+  source: LightSource;
+  /** Podíl plného výkonu 0–1. */
+  ratio: number;
+  /** Svítící plocha ze souboru svítidla; bez ní UGR spočítat nejde. */
+  luminous: { lengthMm: number; widthMm: number } | null;
+}
+export interface GlareResult {
+  /** Nejvyšší UGR ze všech míst a směrů pohledu; null = nikde žádný zdroj nesvítí do očí. */
+  max: number | null;
+  at: { x: number; y: number; directionDeg: number } | null;
+  /** Svítidla bez svítící plochy. Je-li jich víc než 0, UGR se nepočítá. */
+  missing: number;
+}
+/** Nejhorší UGR v síti míst ve výšce očí a ve čtyřech směrech podél místnosti. */
+export function roomGlare(
+  model: LightModel,
+  poly: readonly Vec2[],
+  lights: readonly GlareLight[],
+  eyeMm: number,
+): GlareResult {
+  const on = lights.filter((l) => l.ratio > 0);
+  const missing = on.filter((l) => !l.luminous).length;
+  if (missing || on.length === 0) return { max: null, at: null, missing };
+  const xs = poly.map((v) => v.x);
+  const ys = poly.map((v) => v.y);
+  const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const axis = Math.atan2(poly[1]!.y - poly[0]!.y, poly[1]!.x - poly[0]!.x) / RAD;
+  const eyes: LightPoint[] = [];
+  const directions: number[] = [];
+  const N = 6;
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < N; j++) {
+      const p = { x: x0 + ((i + 0.5) * (x1 - x0)) / N, y: y0 + ((j + 0.5) * (y1 - y0)) / N };
+      if (!pointInPolygon(p, poly as Vec2[])) continue;
+      for (const turn of [0, 90, 180, 270]) {
+        const a = (axis + turn) * RAD;
+        eyes.push({ ...p, z: eyeMm, n: [Math.cos(a), Math.sin(a), 0] });
+        directions.push(axis + turn);
+      }
+    }
+  const background = new Float64Array(eyes.length);
+  const parts = on.map((l) => {
+    model.indirect(l.source, eyes).forEach((v, i) => (background[i]! += v * l.ratio));
+    return { l, intensity: sourceIntensity(l.source) };
+  });
+  let best: GlareResult = { max: null, at: null, missing: 0 };
+  eyes.forEach((e, i) => {
+    const sources = parts.flatMap(({ l, intensity }): GlareSource[] => {
+      const x = (l.source.a.x + l.source.b.x) / 2;
+      const y = (l.source.a.y + l.source.b.y) / 2;
+      const d = [e.x - x, e.y - y, e.z - l.source.z] as const;
+      const r = Math.hypot(...d);
+      if (r < 1 || !model.free([x, y, l.source.z], [e.x, e.y, e.z])) return [];
+      const candela = intensity([d[0] / r, d[1] / r, d[2] / r]) * l.source.flux * l.ratio;
+      const flat = (l.luminous!.lengthMm * l.luminous!.widthMm) / 1e6;
+      return [{ x, y, z: l.source.z, candela, area: (flat * Math.abs(d[2])) / r }];
+    });
+    const v = ugr({ ...e, directionDeg: directions[i]! }, sources, background[i]!);
+    if (v !== null && (best.max === null || v > best.max))
+      best = { max: v, at: { x: e.x, y: e.y, directionDeg: directions[i]! }, missing: 0 };
+  });
+  return best;
+}

@@ -10,6 +10,7 @@ import {
 import {
   addRoom,
   placeDevice,
+  removeDevice,
   resolveFloorRooms,
   saveEquipment,
   updateDevice,
@@ -18,7 +19,15 @@ import {
 import { addFloor } from '@ed/core';
 import { loadEdc, saveEdc } from '@ed/io';
 import { expect, it } from 'vitest';
-import { lightingResult, roomLighting, roomReflections } from './roomLighting';
+import {
+  captureScene,
+  lightQuality,
+  lightingResult,
+  roomLighting,
+  roomReflections,
+  sceneSettings,
+  yearlyKwh,
+} from './roomLighting';
 
 const byCode = new Map(DEFAULT_CATALOG_CZ.items.map((i) => [i.code, i]));
 const itemOf = (code: string) => byCode.get(code) ?? null;
@@ -138,4 +147,51 @@ it('křivka svítivosti: přiřazení, výpočet, .edc a mazání', () => {
     'neexistuje',
   );
   expect(Object.values(LIGHT_DEFAULTS).every((v) => v > 0 && v <= 100)).toBe(true);
+});
+
+it('scéna: uložení, vyhodnocení, spotřeba, .edc a smazané světlo', () => {
+  const { s, run, ids, roomId, lamp, scene } = setup();
+  const id = ids.next();
+  const lightScenes = [
+    { id, name: 'Večer', hoursPerYear: 500, levels: captureScene(scene(), { [lamp]: 40 }, {}) },
+  ];
+  run(updateRoom({ id: roomId, lightScenes }));
+  const x = scene();
+  const { levels } = sceneSettings(x, s.p.rooms[roomId]!.lightScenes![0]!);
+  const r = lightingResult(x, levels, {});
+  expect(r.watts).toBeCloseTo(4);
+  expect(r.avg).toBeCloseTo(lightingResult(x, {}, {}).avg * 0.4, 6);
+  expect(
+    yearlyKwh([
+      { watts: r.watts, hours: 500 },
+      { watts: 9, hours: null },
+    ]),
+  ).toEqual({
+    kwh: 2,
+    unknown: 1,
+  });
+  expect(loadEdc(saveEdc(s.p)).project).toEqual(s.p);
+  const bad = (change: object) => () =>
+    run(updateRoom({ id: roomId, lightScenes: [{ ...lightScenes[0]!, ...change }] }));
+  expect(bad({ hoursPerYear: 9000 })).toThrow('8784');
+  expect(bad({ levels: { [lamp]: { levelPct: 130 } } })).toThrow('0 až 100');
+  expect(bad({ levels: { [roomId]: { levelPct: 10 } } })).toThrow('neexistuje');
+  run(removeDevice({ id: lamp }));
+  expect(s.p.rooms[roomId]!.lightScenes![0]!.levels).toEqual({});
+});
+
+it('U₀ bez okraje je vyšší a UGR čeká na svítící plochu', () => {
+  const { s, run, lamp, scene, poly } = setup();
+  const quality = (borderMm: number) => {
+    const x = scene();
+    const r = lightingResult(x, {}, {}, roomReflections(x, poly()));
+    return lightQuality(s.p, x, poly(), r, { borderMm, eyeMm: 1200 });
+  };
+  expect(quality(500).u0!).toBeGreaterThan(quality(0).u0!);
+  expect(quality(0).glare).toEqual({ max: null, at: null, missing: 1 });
+  const luminous = { lengthMm: 600, widthMm: 600 };
+  const wide = { ...curve, gammaAngles: [0, 90], candelas: [[318, 100]], luminous };
+  run(savePhotometry({ data: wide, deviceIds: [lamp] }));
+  expect(quality(0).glare.missing).toBe(0);
+  expect(quality(0).glare.max).toBeGreaterThan(0);
 });

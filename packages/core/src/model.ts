@@ -10,7 +10,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 33;
+export const SCHEMA_VERSION = 34;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -209,8 +209,19 @@ export interface Photometry extends EntityBase {
   luminous: { lengthMm: number; widthMm: number } | null;
 }
 
+/** Uložené nastavení světel místnosti. */
+export interface LightScene {
+  id: Id;
+  name: string;
+  /** Kolik hodin ročně scéna svítí; null = nezadané. */
+  hoursPerYear: number | null;
+  /** Jas světel v %, u CCT i obou bílých. Světlo, které chybí, nesvítí. */
+  levels: Record<Id, { levelPct: number; warmPct?: number; coolPct?: number }>;
+}
+
 export interface Room extends EntityBase, Provenance {
   lighting?: RoomLight;
+  lightScenes?: LightScene[];
   floorBuildUpMm?: number | null;
   ceilingBuildUpMm?: number | null;
   floorId: Id;

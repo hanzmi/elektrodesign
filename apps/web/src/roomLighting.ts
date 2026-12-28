@@ -1,4 +1,4 @@
-import type { Project, Id } from '@ed/core';
+import type { Project, Id, LightScene } from '@ed/core';
 import { resolveDevice, pointInPolygon, dirOf, type Vec2 } from '@ed/geometry';
 import {
   deviceQuantities,
@@ -14,6 +14,9 @@ import {
   projectPrice,
   type ItemOf,
   roomLight,
+  roomGlare,
+  uniformity,
+  wallDistance,
 } from '@ed/electrical';
 export function roomLighting(p: Project, id: Id, poly: Vec2[], plane: number, itemOf: ItemOf) {
   const room = p.rooms[id]!,
@@ -231,4 +234,75 @@ export function lightingResult(
   const avg = samples.reduce((a, b) => a + b, 0) / (samples.length || 1);
   const watts = lights.reduce((sum, l) => sum + output.get(l.d.id)!.watts, 0);
   return { values, output, samples, avg, watts };
+}
+
+/** Nastavení scény po skupinách, jak ho čeká `lightingResult` (přes `groupMix`). */
+export function sceneSettings(
+  { lights, groups }: Pick<ReturnType<typeof roomLighting>, 'lights' | 'groups'>,
+  s: Pick<LightScene, 'levels'>,
+): { levels: Record<string, number>; mix: Record<string, number[]> } {
+  const levels: Record<string, number> = {},
+    mix: Record<string, number[]> = {};
+  for (const { d, cct } of lights) {
+    const key = groups.get(d.id) ?? d.id;
+    const v = s.levels[d.id];
+    // úseky jednoho světla svítí stejně, rozhoduje první uložený
+    levels[key] ??= v?.levelPct ?? 0;
+    if (cct && v) mix[key] ??= [v.warmPct ?? 100, v.coolPct ?? 100];
+  }
+  return { levels, mix };
+}
+
+/** Současné nastavení náhledu jako obsah scény. */
+export function captureScene(
+  { lights, groups }: Pick<ReturnType<typeof roomLighting>, 'lights' | 'groups'>,
+  levels: Record<string, number>,
+  mix: Record<string, number[]>,
+): LightScene['levels'] {
+  return Object.fromEntries(
+    lights.map(({ d, cct }) => {
+      const key = groups.get(d.id) ?? d.id;
+      const [warmPct = 100, coolPct = 100] = mix[key] ?? [];
+      return [d.id, { levelPct: levels[key] ?? 100, ...(cct ? { warmPct, coolPct } : {}) }];
+    }),
+  );
+}
+
+/** Roční spotřeba scén, kWh; scéna bez doby svícení se nepočítá a je v `unknown`. */
+export function yearlyKwh(scenes: { watts: number; hours: number | null }[]) {
+  return {
+    kwh: scenes.reduce((sum, s) => sum + (s.watts * (s.hours ?? 0)) / 1000, 0),
+    unknown: scenes.filter((s) => s.hours === null).length,
+  };
+}
+
+/** Rovnoměrnost bez okrajového pásma u stěn a nejhorší UGR ve výšce očí. */
+export function lightQuality(
+  p: Project,
+  scene: ReturnType<typeof roomLighting>,
+  poly: Vec2[],
+  result: ReturnType<typeof lightingResult>,
+  { borderMm, eyeMm }: { borderMm: number; eyeMm: number },
+) {
+  const inner = result.values.filter(
+    (v, i): v is number => v !== null && wallDistance(scene.g.points[i]!, poly) >= borderMm,
+  );
+  return {
+    u0: uniformity(inner),
+    glare: roomGlare(
+      scene.model,
+      poly,
+      scene.lights
+        .filter((l) => l.valid)
+        .map((l) => {
+          const file = l.d.light?.photometryId && p.photometries[l.d.light.photometryId];
+          return {
+            source: l.source,
+            ratio: result.output.get(l.d.id)!.ratio,
+            luminous: file ? file.luminous : null,
+          };
+        }),
+      eyeMm,
+    ),
+  };
 }

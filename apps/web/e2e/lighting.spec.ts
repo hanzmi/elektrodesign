@@ -505,3 +505,28 @@ test('denní světlo oknem je v procentech a u okna je ho víc', async ({ page }
   expect(await read(2)).toBeLessThan(50);
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-day.png` });
 });
+
+test('světelná scéna: uložení jasu, doba svícení a použití po otevření', async ({ page }) => {
+  const { open, map } = await setup(page);
+  await page.getByText('+ Svítidlo', { exact: true }).click();
+  await map.click({ position: { x: 180, y: 160 } });
+  const level = page.getByLabel('Jas 1');
+  await level.fill('40');
+  await page.getByTestId('lux-scene-add').click();
+  const hours = page.getByTestId('lux-scene-hours');
+  await hours.fill('1000');
+  await hours.press('Enter');
+  await expect(page.getByTestId('lux-year')).toContainText('4 kWh');
+  await page.getByTestId('lux-reflections').check();
+  await expect(page.getByTestId('lux-quality')).toContainText('Rovnoměrnost U₀: 0,');
+  await expect(page.getByTestId('lux-quality')).toContainText('Chybí u 1 světel');
+  if (process.env['SHOT']) {
+    await page.getByTestId('lux-year').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env['SHOT']}-scene.png` });
+  }
+  await page.locator('.lux header button').click();
+  await open();
+  await expect(level).toHaveValue('100');
+  await page.getByTestId('lux-scene-apply').click();
+  await expect(level).toHaveValue('40');
+});
