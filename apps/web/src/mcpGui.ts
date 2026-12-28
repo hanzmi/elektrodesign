@@ -94,7 +94,7 @@ function checkScreen() {
       'Zavři soukromé okno „' +
         (dialog.getAttribute('aria-label') ||
           dialog.querySelector('h1,h2,h3')?.textContent ||
-          (dialog.hasAttribute('data-mcp-private') ? 'ElektroDesign MCP' : 'Nahlásit chybu')) +
+          (dialog.hasAttribute('data-mcp-private') ? 'Stavonaut MCP' : 'Nahlásit chybu')) +
         '“.',
     );
 }

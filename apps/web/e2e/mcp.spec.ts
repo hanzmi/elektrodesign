@@ -6,7 +6,7 @@ import { leaveHome, newProject, openMcp, ribbonTab } from './helpers';
 test('Domů – stažený server MCP načte exportovaný projekt', async ({ page }, info) => {
   await newProject(page);
   await openMcp(page);
-  const dialog = page.getByRole('dialog', { name: 'ElektroDesign MCP' });
+  const dialog = page.getByRole('dialog', { name: 'Stavonaut MCP' });
   const input = info.outputPath('projekt.edc'),
     script = info.outputPath('server.cjs');
   for (const [button, path] of [
@@ -244,7 +244,7 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
     };
     await expect(ask('gui_state')).rejects.toThrow('soukromé');
     await page
-      .getByRole('dialog', { name: 'ElektroDesign MCP' })
+      .getByRole('dialog', { name: 'Stavonaut MCP' })
       .getByRole('button', { name: 'Zavřít' })
       .click();
     await leaveHome(page);
@@ -560,7 +560,7 @@ test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', asyn
   await page.getByLabel(/Povolit také ovládání/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
   await expect(page.getByLabel(/Webový editor · obrazovka/)).toBeVisible();
-  const dialog = page.getByRole('dialog', { name: 'ElektroDesign MCP' });
+  const dialog = page.getByRole('dialog', { name: 'Stavonaut MCP' });
   const close = () => dialog.getByRole('button', { name: 'Zavřít', exact: true }).click();
   const rename = (name: string) =>
     ask('preview_edit', {
@@ -613,7 +613,7 @@ test('Online MCP – omezené profese, porovnání alternativ, historie a dokume
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje živý Worker');
   await newProject(page);
   await openMcp(page);
-  const dialog = page.getByRole('dialog', { name: 'ElektroDesign MCP' });
+  const dialog = page.getByRole('dialog', { name: 'Stavonaut MCP' });
   const connect = async () => {
     const client = new Client({ name: 'composite', version: '1' });
     const input = page.getByLabel('Adresa serveru MCP');
@@ -748,7 +748,7 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   await page.getByText('Vytvořit soukromý odkaz').click();
   await expect(page.getByLabel(/Webový editor · obrazovka/)).toBeVisible();
   await page
-    .getByRole('dialog', { name: 'ElektroDesign MCP' })
+    .getByRole('dialog', { name: 'Stavonaut MCP' })
     .getByRole('button', { name: 'Zavřít', exact: true })
     .click();
   const labels = async (search = '') =>

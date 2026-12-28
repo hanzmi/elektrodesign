@@ -3,10 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ElektroDesign</title>
+    <title>Stavonaut</title>
+    <meta name="theme-color" content="#082D3B" />
+    <link rel="icon" type="image/svg+xml" href="../../brand/favicon.svg" />
+    <style>
+      /* úvod, než se načte aplikace; obsah #root pak nahradí React */
+      .splash {
+        display: grid;
+        place-items: center;
+        height: 100vh;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash"><img src="../../brand/logo.svg" alt="Stavonaut" height="72" /></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -234,6 +234,31 @@ describe('stěny', () => {
     expect(roomCandidates(s.p, s.floorId)).toEqual([]);
   });
 
+  it('stejně velké nalezené místnosti jdou shora a zleva bez ohledu na pořadí stěn', () => {
+    const s = setup();
+    s.run(rect(s.floorId, 6000, 6000));
+    for (const points of [
+      [
+        { x: 3000, y: 0 },
+        { x: 3000, y: 6000 },
+      ],
+      [
+        { x: 0, y: 3000 },
+        { x: 6000, y: 3000 },
+      ],
+    ])
+      s.run(addWalls({ floorId: s.floorId, points, thicknessMm: 125 }));
+    const reverse = <T>(x: Record<string, T>) => Object.fromEntries(Object.entries(x).reverse());
+    const other = { ...s.p, walls: reverse(s.p.walls), wallNodes: reverse(s.p.wallNodes) };
+    for (const p of [s.p, other])
+      expect(
+        roomCandidates(p as typeof s.p, s.floorId).map(
+          ({ seed }) =>
+            (seed.y > 3000 ? 'dole ' : 'nahoře ') + (seed.x > 3000 ? 'vpravo' : 'vlevo'),
+        ),
+      ).toEqual(['nahoře vlevo', 'nahoře vpravo', 'dole vlevo', 'dole vpravo']);
+  });
+
   it('existující uzel, krajní parametry a chyby lomené čáry', () => {
     const s = setup();
     s.run(rect(s.floorId));

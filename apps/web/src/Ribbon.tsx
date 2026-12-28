@@ -605,7 +605,7 @@ export function Ribbon(props: {
     <dialog
       ref={mcpDialog}
       data-mcp-private=""
-      aria-label="ElektroDesign MCP"
+      aria-label="Stavonaut MCP"
       style={{
         maxWidth: 540,
         border: '1px solid #ccdbea',
