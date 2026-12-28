@@ -145,6 +145,8 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
   for (const a of Object.values(d.netAddresses))
     if (a.deviceId === deviceId) delete d.netAddresses[a.id];
   for (const r of Object.values(d.racks)) if (r.deviceId === deviceId) removeRackCascade(d, r.id);
+  for (const room of Object.values(d.rooms))
+    for (const s of room.lightScenes ?? []) if (s.levels[deviceId]) delete s.levels[deviceId];
   for (const f of Object.values(d.knxFunctions))
     if (f.kind === 'offDelay') {
       if (f.deviceId === deviceId) delete d.knxFunctions[f.id];

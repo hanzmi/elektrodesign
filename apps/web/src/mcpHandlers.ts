@@ -73,7 +73,16 @@ import {
 import { resolveFloorRooms } from '@ed/geometry';
 import { type ItemOf, knxFunctionReport, lightGaps, roomLight } from '@ed/electrical';
 import { type Comparable, type Feature, features } from './mcpFeatures';
-import { lightingResult, roomDaylight, roomLighting, roomReflections } from './roomLighting';
+import {
+  groupMix,
+  lightQuality,
+  lightingResult,
+  roomDaylight,
+  roomLighting,
+  roomReflections,
+  sceneSettings,
+  yearlyKwh,
+} from './roomLighting';
 
 type Handlers = {
   [K in Feature]: (
@@ -791,7 +800,11 @@ const handlers: Handlers = {
       ],
     };
   },
-  simulate_lighting(p, itemOf, { roomId, planeMm, settings, reflections, daylight }) {
+  simulate_lighting(
+    p,
+    itemOf,
+    { roomId, planeMm, settings, reflections, daylight, sceneId, borderMm = 0, eyeMm = 1200 },
+  ) {
     const room = p.rooms[roomId as Id];
     if (!room) throw Error('Neznámá místnost ' + roomId);
     const poly = resolveFloorRooms(p, room.floorId).rooms.find((r) => r.id === roomId)?.polygon;
@@ -822,12 +835,36 @@ const handlers: Handlers = {
       set(cool, k, s.coolPct);
       mix[k] = [warm[k] ?? 100, cool[k] ?? 100];
     }
-    const { avg, samples, watts, output } = lightingResult(
-      scene,
-      levels,
-      mix,
-      reflections ? roomReflections(scene, poly) : undefined,
-    );
+    const saved = room.lightScenes ?? [];
+    const evaluate = (s: (typeof saved)[number]) => {
+      const set = sceneSettings(scene, s);
+      return { levels: set.levels, mix: groupMix(scene, set.mix) };
+    };
+    if (sceneId) {
+      const chosen = saved.find((s) => s.id === sceneId);
+      if (!chosen) throw Error('Scéna v místnosti není ' + sceneId);
+      if (settings?.length) throw Error('Zadejte sceneId, nebo settings.');
+      const own = evaluate(chosen);
+      Object.assign(levels, own.levels);
+      for (const [k, v] of Object.entries(own.mix)) {
+        mix[k] = v;
+        warm[k] = v[0]!;
+        cool[k] = v[1]!;
+      }
+    }
+    const reflected = reflections ? roomReflections(scene, poly) : undefined;
+    const result = lightingResult(scene, levels, mix, reflected);
+    const { avg, samples, watts, output } = result;
+    const quality = lightQuality(p, scene, poly, result, { borderMm, eyeMm });
+    const scenes = saved.map((s) => {
+      const own = evaluate(s);
+      return {
+        id: s.id,
+        name: s.name,
+        hoursPerYear: s.hoursPerYear,
+        watts: lightingResult(scene, own.levels, own.mix).watts,
+      };
+    });
     if (!samples.length) throw Error('V místnosti nejsou měřicí body.');
     const day = daylight
       ? roomDaylight(p, scene, room.id, poly).filter((v): v is number => v !== null)
@@ -837,6 +874,10 @@ const handlers: Handlers = {
       planeMm: plane,
       averageLux: avg,
       reflections: reflections === true,
+      uniformity: quality.u0,
+      ...(reflections ? { ugr: quality.glare } : {}),
+      scenes,
+      yearly: yearlyKwh(scenes.map((s) => ({ watts: s.watts, hours: s.hoursPerYear }))),
       assumptions: roomLight(p, room.id),
       gaps: lightGaps(
         p,

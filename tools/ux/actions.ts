@@ -1232,6 +1232,15 @@ export const actions: Action[] = [
     LIGHT,
   ),
   a(
+    'light.scenes',
+    'Uložit světelnou scénu a dobu svícení',
+    'Osvětlení → Světelné scény',
+    'Výkres → Osvětlení',
+    { 'editor/LightScenes.tsx': ['*'] },
+    'lighting',
+    LIGHT,
+  ),
+  a(
     'light.type',
     'Přidat typ LED pásku',
     'Osvětlení → + Typ pásku',

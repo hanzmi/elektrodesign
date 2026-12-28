@@ -215,6 +215,25 @@ export const roomSchema = z.strictObject({
       groundPct: lightPct,
     })
     .optional(),
+  lightScenes: z
+    .array(
+      z.strictObject({
+        id,
+        name: z.string().trim().min(1).max(80),
+        hoursPerYear: z.number().min(0).max(8784).nullable(),
+        levels: z.record(
+          z.string(),
+          z.strictObject({
+            levelPct: z.number().min(0).max(100),
+            warmPct: lightPct,
+            coolPct: lightPct,
+          }),
+        ),
+      }),
+    )
+    .max(50)
+    .refine((v) => new Set(v.map((s) => s.id)).size === v.length, 'Scéna se opakuje.')
+    .optional(),
   floorBuildUpMm: z.number().nonnegative().nullable().optional(),
   ceilingBuildUpMm: z.number().nonnegative().nullable().optional(),
   ...entity,

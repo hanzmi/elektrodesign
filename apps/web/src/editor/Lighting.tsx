@@ -18,8 +18,10 @@ import {
   groupMix,
   roomReflections,
   roomDaylight,
+  lightQuality,
 } from '../roomLighting';
 import { LightCurvePanel, RoomLightPanel } from './LightModelPanel';
+import { LightScenes } from './LightScenes';
 import {
   type Vec2,
   resolveFloorRooms,
@@ -305,6 +307,16 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const day = useMemo(
     () => (daylight ? roomDaylight(p, scene, id, poly) : null),
     [daylight, p, scene, id, poly],
+  );
+  const [border, setBorder] = useState(0);
+  const [eye, setEye] = useState(1200);
+  // UGR potřebuje odražené světlo, bez něj se nepočítá
+  const quality = useMemo(
+    () =>
+      reflections && lights.length
+        ? lightQuality(p, scene, poly, result, { borderMm: border, eyeMm: eye })
+        : null,
+    [reflections, lights.length, p, scene, poly, result, border, eye],
   );
   const values = day ?? result.values;
   const samples = values.filter((v): v is number => v !== null);
@@ -1191,6 +1203,42 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
           daylight={daylight}
           onReflections={setReflections}
           onDaylight={setDaylight}
+        />
+        {quality && (
+          <div data-testid="lux-quality">
+            <div className="lux-fields">
+              <NumberField
+                label={t('lux.border')}
+                value={border}
+                onCommit={(v) => setBorder(Math.max(0, v))}
+              />
+              <NumberField
+                label={t('lux.eye')}
+                value={eye}
+                onCommit={(v) => v > 0 && v < room.clearHeightMm && setEye(v)}
+              />
+            </div>
+            <p>
+              {t('lux.u0')}:{' '}
+              <b>{quality.u0 === null ? '–' : quality.u0.toFixed(2).replace('.', ',')}</b>
+              {' · '}
+              {t('lux.ugr')}: <b>{quality.glare.max === null ? '–' : fmt(quality.glare.max)}</b>
+            </p>
+            {quality.glare.missing > 0 && (
+              <p>{t('lux.ugrMissing', { count: quality.glare.missing })}</p>
+            )}
+          </div>
+        )}
+        <LightScenes
+          roomId={id}
+          scene={scene}
+          levels={levels}
+          mix={mix}
+          reflected={reflected}
+          onApply={(s) => {
+            setLevels(s.levels);
+            setMix(s.mix);
+          }}
         />
         <h3>Jas v náhledu</h3>
         <div className="lux-tools">

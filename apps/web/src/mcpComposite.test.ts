@@ -1167,6 +1167,20 @@ describe('propojení přístrojů ve dvou racích', () => {
     await edit([command('room.update', { id: roomId, lighting: { ceilingPct: 80 } })]);
     session.approve(pending!);
     expect((await lux({ roomId })).assumptions.ceilingPct).toBe(80);
+    const sceneId = ids.next();
+    const lightScenes = [
+      { id: sceneId, name: 'Noc', hoursPerYear: 100, levels: { [lampId]: { levelPct: 10 } } },
+    ];
+    await edit([command('room.update', { id: roomId, lightScenes })]);
+    session.approve(pending!);
+    const night = (await call('simulate_lighting', { roomId, sceneId })) as {
+      watts: number;
+      uniformity: number;
+      yearly: { kwh: number };
+    };
+    expect(night.watts).toBeCloseTo(0.9);
+    expect(night.yearly.kwh).toBeCloseTo(0.09);
+    expect(night.uniformity).toBeGreaterThan(0);
 
     await edit([save]);
     const old = pending!;

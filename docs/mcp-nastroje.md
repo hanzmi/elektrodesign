@@ -823,11 +823,14 @@ Bilance LED zdrojů a PoE, volitelně zatížení kanálů aktoru.
 
 Odkaz: čtení.
 
-Orientační osvětlení místnosti. ID z list_geometry. reflections přičte odrazy od ploch a vybavení, daylight vrátí činitel denní osvětlenosti v % (zatažená obloha CIE, bez zástavby). Předpoklady ploch jsou v assumptions, mění je room lighting. Křivku IES nebo LDT vybírá uživatel v aplikaci, u světla ji určuje light.photometryId, up svítí ke stropu, diffuserPct je propustnost krytu. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá.
+Orientační osvětlení místnosti. ID z list_geometry. reflections přičte odrazy od ploch a vybavení, daylight vrátí činitel denní osvětlenosti v % (zatažená obloha CIE, bez zástavby). Předpoklady ploch jsou v assumptions, mění je room lighting. Křivku IES nebo LDT vybírá uživatel v aplikaci, u světla ji určuje light.photometryId, up svítí ke stropu, diffuserPct je propustnost krytu. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá. sceneId použije uloženou scénu místnosti místo settings (zapisuje se jako room lightScenes). uniformity je U₀ bez okrajového pásma borderMm. S reflections vrátí i ugr ve výšce očí eyeMm; bez svítící plochy ze souboru IES nebo LDT je null. yearly je roční spotřeba všech scén místnosti.
 
 - `roomId` (povinné): string
 - `reflections`: boolean
 - `daylight`: boolean
+- `sceneId`: string
+- `borderMm`: number
+- `eyeMm`: number
 - `planeMm`: number
 - `settings`: pole: { deviceId, levelPct, warmPct, coolPct }
 

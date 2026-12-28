@@ -756,6 +756,7 @@ export const updateRoom = defineCommand<
       | 'ceilingBuildUpMm'
       | 'floorBuildUpMm'
       | 'lighting'
+      | 'lightScenes'
       | 'number'
       | 'name'
       | 'type'
@@ -776,6 +777,19 @@ export const updateRoom = defineCommand<
     throw new CommandError('Tloušťka stropu musí být nezáporná.');
   if (Object.values(c.lighting ?? {}).some((v) => v !== undefined && !(v >= 0 && v <= 100)))
     throw new CommandError('Odrazivost a propustnost jsou 0 až 100 %.');
+  const seen = new Set<string>();
+  for (const s of c.lightScenes ?? []) {
+    if (seen.has(s.id) || !s.name.trim())
+      throw new CommandError('Scéna potřebuje vlastní název a ID.');
+    seen.add(s.id);
+    if (s.hoursPerYear !== null && !(s.hoursPerYear >= 0 && s.hoursPerYear <= 8784))
+      throw new CommandError('Doba svícení je 0 až 8784 hodin ročně.');
+    for (const [deviceId, v] of Object.entries(s.levels)) {
+      if (!d.devices[deviceId as Id]) throw new CommandError('Světlo scény neexistuje.');
+      if (Object.values(v).some((x) => x !== undefined && !(x >= 0 && x <= 100)))
+        throw new CommandError('Jas scény je 0 až 100 %.');
+    }
+  }
   Object.assign(r, structuredClone(c));
   touch(r, ctx);
 });

@@ -46,7 +46,8 @@ function schema(t) {
   if (ck.isArrayType(t)) return 'z.array(' + schema(ck.getTypeArguments(t)[0]) + ')';
   if (ck.isTupleType(t)) return 'z.tuple([' + ck.getTypeArguments(t).map(schema).join(',') + '])';
   if (t.flags & (F.Object | F.Intersection)) {
-    const index = t.getStringIndexType();
+    // i klíč typu Id (označený řetězec) je záznam podle textu
+    const index = t.getStringIndexType() ?? ck.getIndexInfosOfType(t)[0]?.type;
     if (index) return 'z.record(safeKey,' + schema(index) + ')';
     const props = ck.getPropertiesOfType(t);
     if (!props.length) throw Error(ck.typeToString(t));

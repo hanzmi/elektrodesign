@@ -19,6 +19,13 @@ Výchozí odrazivost je strop 70 %, stěny 50 %, podlaha 20 %, vybavení 50 %. P
 
 Model nezná lesklé povrchy, barvu odraženého světla, okolní zástavbu, římsy, závěsy ani stárnutí svítidel.
 
+## Rovnoměrnost, oslnění a spotřeba
+
+- **U₀** je podíl nejmenší a průměrné osvětlenosti v ploše místnosti. Okrajové pásmo u stěn se vynechá podle zadání, výchozí je 0.
+- **UGR** podle vzorce CIE 117 se počítá v síti 6 × 6 míst a ve čtyřech směrech pohledu. Výsledek je nejhorší z nich. Potřebuje zapnuté odrazy a svítící plochu ze souboru IES nebo LDT u všech rozsvícených světel. Jinak zůstane prázdný.
+- **Scéna** ukládá jas světel místnosti a dobu svícení za rok. Roční spotřeba je součet příkon × hodiny. Scéna bez zadané doby se nepočítá a výpis ji uvede.
+- Mezní hodnoty U₀, UGR a osvětlenosti z normy aplikace nemá, výsledek proto neoznačuje za vyhovující.
+
 ## Křivky svítivosti
 
 Soubor vybere uživatel u svítidla. Tok a příkon se převezmou ze souboru, u absolutní fotometrie IES se tok integruje z křivky. Rovina 0° je v IES podél svítidla, v EULUMDAT napříč. Aplikace ukládá tvar EULUMDAT, C90 leží ve směru natočení svítidla.
