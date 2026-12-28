@@ -140,6 +140,7 @@ import {
 } from './DeviceLayer';
 import { type ClearanceSide, OpeningDimensions } from './OpeningDimensions';
 import { usePdfPage } from '../import/pdf-lazy';
+import { planCamera, useNavStore } from '../navigate';
 import { useImageFromBytes } from './useImage';
 import { WallDimensions } from './WallDimensions';
 import {
@@ -411,6 +412,14 @@ export function Editor(props: {
     // jen na novou žádost, ne při každé změně plátna
   }, [fitRequest]);
 
+  // návrat ze souvisejícího modulu na stejné místo výkresu
+  useEffect(() => {
+    planCamera.current = view;
+  }, [view]);
+  const camera = useNavStore((s) => s.camera);
+  useEffect(() => {
+    if (camera) setView(camera.view);
+  }, [camera, setView]);
   // přiblížení na místo (kontrola návrhu): okolí bodů s rezervou, aby byl vidět i kontext
   const focusRequest = useProjectStore((s) => s.focusRequest);
   useEffect(() => {

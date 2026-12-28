@@ -210,6 +210,7 @@ export function CircuitTableView(props: {
             <tr
               key={r.circuit}
               data-testid="circuit-row"
+              data-entity={r.panelDeviceId}
               className={props.selected === r.panelDeviceId ? 'selected' : ''}
               onClick={() => props.onSelect(r.panelDeviceId)}
             >

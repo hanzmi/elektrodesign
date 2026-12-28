@@ -1,3 +1,4 @@
+import { roomChoices } from '@ed/geometry';
 import {
   Dialog,
   DialogActions,
@@ -67,6 +68,11 @@ function PlanBody(props: { close: () => void }) {
         `${a.number} ${a.name}`.localeCompare(`${b.number} ${b.name}`, 'cs', { numeric: true }),
       ),
     [p.rooms],
+  );
+  // pořadí na obrazovce; návrh dál prochází místnosti podle čísla
+  const shown = useMemo(
+    () => roomChoices(p, t('room.unnamed')).map(({ id, label }) => ({ ...p.rooms[id]!, label })),
+    [p, t],
   );
   const templateOf = (r: Room) =>
     perRoom[r.id]?.templateId ?? templatesForRoom(r, ROOM_TEMPLATES).templateId ?? '';
@@ -165,7 +171,7 @@ function PlanBody(props: { close: () => void }) {
               </tr>
             </thead>
             <tbody>
-              {rooms.map((r) => {
+              {shown.map((r) => {
                 const match = plan?.rooms.find((x) => x.roomId === r.id);
                 const choices = perRoom[r.id]?.choices ?? {};
                 const ask = match?.slots.filter(

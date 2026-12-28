@@ -10,7 +10,7 @@ import {
   fitText,
   tableSheets,
 } from './panel/documents';
-import { roomFinder } from './panel/circuits';
+import { roomFinder } from '@ed/geometry';
 import type { CableRow } from './routing/table';
 
 /** Dokumentace racků (v2 S4): patch list a štítky kabelů. Čisté funkce nad modelem. */

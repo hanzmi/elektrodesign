@@ -12,9 +12,8 @@ import {
   type Project,
   type Command,
 } from '@ed/core';
-import { resolveDevice, updateAssembly, updateDevice } from '@ed/geometry';
+import { resolveDevice, roomFinder, updateAssembly, updateDevice } from '@ed/geometry';
 import {
-  roomFinder,
   traceToPanel,
   terminalLabel,
   channelBreaker,

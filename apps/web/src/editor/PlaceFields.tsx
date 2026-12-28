@@ -1,3 +1,4 @@
+import { roomChoices } from '@ed/geometry';
 import type { Id } from '@ed/core';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
@@ -23,7 +24,7 @@ export function PlaceFields({
 }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
-  const rooms = Object.values(p.rooms).filter((r) => r.floorId === value.floorId);
+  const rooms = value.floorId ? roomChoices(p, t('room.unnamed'), value.floorId) : [];
   return (
     <>
       <Choice<string>
@@ -35,7 +36,7 @@ export function PlaceFields({
       <Choice<string>
         label={t('diary.room')}
         value={value.roomId ?? ''}
-        options={[['', '—'], ...rooms.map((r) => [r.id, r.name] as const)]}
+        options={[['', '—'], ...rooms.map((r) => [r.id, r.label] as const)]}
         onChange={(id) =>
           onChange({ ...noPlace, floorId: value.floorId, roomId: (id || null) as Id | null })
         }

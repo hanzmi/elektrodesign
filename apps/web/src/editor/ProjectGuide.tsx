@@ -1,5 +1,5 @@
 import { EditRegular, DocumentArrowUpRegular, FolderOpenRegular } from '@fluentui/react-icons';
-import { addRoom, roomCandidates, resolveFloorRooms } from '@ed/geometry';
+import { addRoom, roomCandidates, floorRooms } from '@ed/geometry';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore, type Tool } from '../store';
@@ -162,14 +162,14 @@ export function RoomList() {
   const { t } = useTranslation();
   const { project, floorId, selection, select, requestFocus, requestFit } = useProjectStore();
   const rooms = useMemo(
-    () => (floorId ? resolveFloorRooms(project, floorId).rooms : []),
-    [project, floorId],
+    () => (floorId ? floorRooms(project, floorId, t('room.unnamed')) : []),
+    [project, floorId, t],
   );
   if (!rooms.length) return null;
   return (
     <section className="guide-room-list">
       <h3>{t('guide.rooms')}</h3>
-      {rooms.map(({ id, polygon, areaM2 }, index) => (
+      {rooms.map(({ id, label, polygon, areaM2 }) => (
         <button
           key={id}
           aria-pressed={selection?.kind === 'room' && selection.id === id}
@@ -178,7 +178,7 @@ export function RoomList() {
             if (polygon) requestFocus(polygon);
           }}
         >
-          <span>{project.rooms[id]?.name || t('setup.roomName') + ' ' + (index + 1)}</span>
+          <span>{label}</span>
           <strong>
             {areaM2 === null
               ? '—'

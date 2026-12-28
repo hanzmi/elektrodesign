@@ -1,5 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { type Id, addFloor, createProject, createSeededIdGenerator, execute } from '@ed/core';
+import {
+  type Id,
+  type Project,
+  type Room,
+  addFloor,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+} from '@ed/core';
 import { expect, it } from 'vitest';
 import { loadEdc } from '../../io/src/edc';
 import { addRoom, addWalls } from './commands';
@@ -7,7 +15,7 @@ import { placeDevice } from './device-commands';
 import { resolveDevice } from './devices';
 import { interiorPoint } from './interior';
 import { resolveFloorRooms } from './resolve';
-import { deviceRoomIds, placeAt } from './site-place';
+import { placeAt, roomChoices, roomFinder, wallRoomIds } from './site-place';
 import type { Vec2 } from './vec2';
 
 const p = loadEdc(
@@ -65,12 +73,55 @@ it('prvek na společné stěně patří do místnosti na své straně', () => {
       }),
     );
   const devices = Object.keys(q.devices) as Id[];
-  const rooms = deviceRoomIds(q, devices);
+  const roomOf = roomFinder(q);
+  const rooms = new Map(devices.map((id) => [id, roomOf(id)]));
   for (const id of devices) {
     const { x } = resolveDevice(q, q.devices[id]!)!.pose;
     const room = q.rooms[rooms.get(id)!]!;
     expect(room.boundary).toMatchObject({ seed: { x: x < 2000 ? 1000 : 4000 } });
   }
   expect(new Set(rooms.values()).size).toBe(2);
-  expect(deviceRoomIds(q, ['x' as Id]).size).toBe(0);
+  expect(roomOf('x' as Id)).toBeNull();
+  // společná stěna sousedí s oběma, obvodová přes obě místnosti také
+  expect(new Set(wallRoomIds(q, middle.id))).toEqual(new Set(rooms.values()));
+  expect(wallRoomIds(q, middle.id, 1500)).toHaveLength(2);
+  expect(wallRoomIds(q, 'x' as Id)).toEqual([]);
+});
+
+it('výběr místností: české pořadí, čísla přirozeně, stejná jména rozliší podlaží nebo pořadí', () => {
+  const room = (id: string, name: string, floorId = 'a', number = '') =>
+    ({ id, name, number, floorId }) as Room;
+  const rooms = [
+    room('1', 'Pokoj 10'),
+    room('2', 'Pokoj 2'),
+    room('3', 'Zádveří'),
+    room('4', 'Čajovna'),
+    room('5', 'Chodba'),
+    room('6', 'Chodba', 'b'),
+    room('7', ''),
+    room('8', 'Sklad', 'b'),
+    room('9', 'Sklad', 'b'),
+  ];
+  const q = {
+    ...p,
+    floorOrder: ['a', 'b'],
+    floors: { a: { name: 'Přízemí' }, b: { name: 'Patro' } },
+    rooms: Object.fromEntries(rooms.map((r) => [r.id, r])),
+  } as unknown as Project;
+  expect(roomChoices(q, 'Místnost').map((r) => r.label)).toEqual([
+    'Čajovna',
+    'Chodba · Přízemí',
+    'Chodba · Patro',
+    'Místnost 6',
+    'Pokoj 2',
+    'Pokoj 10',
+    'Sklad · 1',
+    'Sklad · 2',
+    'Zádveří',
+  ]);
+  expect(roomChoices(q, 'Místnost', 'b' as Id).map((r) => r.label)).toEqual([
+    'Chodba',
+    'Sklad · 1',
+    'Sklad · 2',
+  ]);
 });

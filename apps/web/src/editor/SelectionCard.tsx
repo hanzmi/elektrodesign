@@ -1,5 +1,5 @@
-import type { Id, Room } from '@ed/core';
-import { deviceRoomIds } from '@ed/geometry';
+import type { Id, Project, Room } from '@ed/core';
+import { roomChoices, roomFinder } from '@ed/geometry';
 import { ChevronDownRegular, ChevronRightRegular, LockClosedRegular } from '@fluentui/react-icons';
 import { type ReactNode, createContext, useContext, useId, useState } from 'react';
 import type { TFunction } from 'i18next';
@@ -8,6 +8,7 @@ import { remedy } from '../findingText';
 import { type Subject, customOf, findingsOf } from '../selectionInfo';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
+import { RelatedLinks } from './Related';
 import { findingMessage } from './findingMessage';
 import { useFindings, useRoutingOptions } from './routing';
 
@@ -53,16 +54,17 @@ export function Section({ id, children }: { id: SectionId; children: ReactNode }
 export function placeText(...parts: (string | null | undefined)[]) {
   return parts.filter(Boolean).join(' · ');
 }
-/** Číslo a název místnosti, nepojmenovaná podle druhu. */
-export const roomName = (t: TFunction, r: Room): string =>
-  [r.number, r.name].filter(Boolean).join(' ') || t('selection.unnamed');
+/** Název místnosti stejný jako v seznamech. */
+export const roomName = (t: TFunction, p: Project, r: Room): string =>
+  roomChoices(p, t('room.unnamed'), r.floorId).find((x) => x.id === r.id)?.label ?? '';
 export function useDevicePlace(id: Id | undefined): string {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const d = id ? p.devices[id] : undefined;
   if (!d) return '';
-  const room = p.rooms[deviceRoomIds(p, [d.id]).get(d.id) ?? ('' as Id)];
-  return placeText(room ? roomName(t, room) : t('selection.noRoom'), p.floors[d.floorId]?.name);
+  const at = roomFinder(p)(d.id);
+  const room = at && p.rooms[at];
+  return placeText(room ? roomName(t, p, room) : t('selection.noRoom'), p.floors[d.floorId]?.name);
 }
 
 export interface HeadProps {
@@ -138,6 +140,7 @@ export function SelectionHead(props: HeadProps & { of: Subject }) {
         </div>
       )}
       {props.actions && <div className="selection-actions">{props.actions}</div>}
+      {props.of && props.of.kind !== 'panelDevice' && <RelatedLinks />}
     </header>
   );
 }

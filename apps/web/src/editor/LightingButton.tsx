@@ -1,32 +1,36 @@
 import { LightbulbRegular } from '@fluentui/react-icons';
-import { lazy, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { roomFinder, wallRoomIds } from '@ed/geometry';
+import { useTranslation } from 'react-i18next';
+import { useNavStore } from '../navigate';
 import { useProjectStore } from '../store';
-import { LazyPart } from './LazyPart';
-import './lighting.css';
-import { Window } from '../ui/window';
 
-const Rooms = lazy(() => import('./Lighting').then((m) => ({ default: m.Rooms })));
-
+/** Model osvětlení z lišty: místnost podle výběru, bez výběru první na podlaží. */
 export function Lighting({ disabled }: { disabled: boolean }) {
-  const [open, set] = useState(false);
-  const floor = useProjectStore((s) => s.floorId);
+  const { t } = useTranslation();
+  const floorId = useProjectStore((s) => s.floorId);
+  const open = () => {
+    const { project: p, selection: s } = useProjectStore.getState();
+    if (!floorId) return;
+    const find = roomFinder(p);
+    const device = s?.kind === 'device' || s?.kind === 'cable' ? s.id : null;
+    const roomId =
+      s?.kind === 'room'
+        ? s.id
+        : device
+          ? find(device)
+          : s?.kind === 'assembly'
+            ? ((p.assemblies[s.id]?.members ?? []).map(find).find((id) => id) ?? null)
+            : s?.kind === 'opening'
+              ? (wallRoomIds(p, p.openings[s.id]!.wallId, p.openings[s.id]!.offsetMm)[0] ?? null)
+              : s?.kind === 'wall'
+                ? (wallRoomIds(p, s.id)[0] ?? null)
+                : null;
+    useNavStore.getState().setLighting({ kind: 'lighting', floorId, roomId, deviceId: device });
+  };
   return (
-    <>
-      <button type="button" disabled={disabled || !floor} onClick={() => set(true)}>
-        <LightbulbRegular />
-        Osvětlení
-      </button>
-      {open &&
-        floor &&
-        createPortal(
-          <Window className="lux" label="Model osvětlení" kind="live" onClose={() => set(false)}>
-            <LazyPart>
-              <Rooms floor={floor} />
-            </LazyPart>
-          </Window>,
-          document.body,
-        )}
-    </>
+    <button type="button" disabled={disabled || !floorId} onClick={open}>
+      <LightbulbRegular />
+      {t('related.lightingButton')}
+    </button>
   );
 }

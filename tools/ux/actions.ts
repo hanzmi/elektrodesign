@@ -553,6 +553,15 @@ export const actions: Action[] = [
     MCP,
   ),
   a(
+    'view.related',
+    'Přejít z objektu do jeho modulu a zpět',
+    'Výkres → vybraný objekt → Související, zpět Zpět do výkresu',
+    'Výkres → vybraný objekt → Související, zpět Zpět do výkresu',
+    { 'editor/Related.tsx': ['related-', 'back-to-plan'] },
+    'related',
+    MCP,
+  ),
+  a(
     'plan.select',
     'Vybrat objekt ve výkresu',
     'Výkres → klik na objekt. Jednoduchý režim lišta → Výběr',
@@ -765,7 +774,7 @@ export const actions: Action[] = [
     'Najít místnost v seznamu',
     'Půdorys → Místnost → seznam vlevo. Jednoduchý režim seznam vlevo',
     'Výkres → výběr místnosti',
-    { 'editor/ToolCatalog.tsx': ['room-list-item'], 'editor/ProjectGuide.tsx': ['setup.roomName'] },
+    { 'editor/ToolCatalog.tsx': ['room-list-item'], 'editor/ProjectGuide.tsx': ['{label}'] },
     'tool-select',
     'Místnosti',
   ),
@@ -1293,7 +1302,7 @@ export const actions: Action[] = [
     'Výkres → Osvětlení',
     {
       'editor/LightingButton.tsx': ['*'],
-      'editor/Lighting.tsx': ['aria-label="Místnost"'],
+      'editor/Lighting.tsx': ["t('related.room')"],
     },
     'lighting',
     LIGHT,

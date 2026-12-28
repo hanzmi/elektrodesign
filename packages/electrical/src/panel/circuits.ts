@@ -1,6 +1,6 @@
 import type { CatalogItem } from '@ed/catalog';
 import { connectionOfDevice, type Id, type PanelDevice, type Phase, type Project } from '@ed/core';
-import { pointInPolygon, resolveDevice, resolveFloorRooms } from '@ed/geometry';
+import { roomFinder } from '@ed/geometry';
 import { circuitAt } from '../wiring-commands';
 import { ledChannelCount, ledSpan, outputUsage, terminalLabel } from '../connections';
 import { devicePowerW } from '../led';
@@ -58,38 +58,6 @@ const cmp = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true }
 function rating(pd: PanelDevice): string | null {
   if (!pd.characteristic && pd.ratedCurrentA === null) return null;
   return `${pd.characteristic ?? ''}${pd.ratedCurrentA ?? '?'}`;
-}
-
-/** Místnost prvku podle polohy na podlaží (nejmenší polygon, který bod obsahuje). */
-export function roomFinder(p: Project): (deviceId: Id) => Id | null {
-  const byFloor = new Map<Id, { id: Id; polygon: { x: number; y: number }[]; area: number }[]>();
-  const roomsOf = (floorId: Id) => {
-    let list = byFloor.get(floorId);
-    if (!list) {
-      list = resolveFloorRooms(p, floorId)
-        .rooms.filter((r) => r.polygon)
-        .map((r) => {
-          const room = p.rooms[r.id]!;
-          return {
-            id: room.id,
-            polygon: r.polygon!,
-            area: r.areaM2 ?? Infinity,
-          };
-        })
-        .sort((a, b) => a.area - b.area);
-      byFloor.set(floorId, list);
-    }
-    return list;
-  };
-  return (deviceId) => {
-    const d = p.devices[deviceId];
-    if (!d) return null;
-    const pose = resolveDevice(p, d)?.pose;
-    if (!pose) return null;
-    const angle = (pose.rotationDeg * Math.PI) / 180;
-    const point = pose.wallId ? { x: pose.x + Math.cos(angle), y: pose.y + Math.sin(angle) } : pose;
-    return roomsOf(d.floorId).find((r) => pointInPolygon(point, r.polygon))?.id ?? null;
-  };
 }
 
 /** Tabulka obvodů rozvaděče, seřazená podle označení obvodu. */

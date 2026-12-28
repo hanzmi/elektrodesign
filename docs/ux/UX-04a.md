@@ -28,7 +28,7 @@ Přístroj a switch mají stejné záhlaví, pole zatím zůstávají v původn�
 - Zamčený objekt je možné číst i ručně upravit. Zámek platí pro automatiku a hlásí se v záhlaví.
 - U více prvků se hromadné úpravy nabídnou, jen když žádný není zamčený. Jinak je napsáno proč.
 - Pořadí panelu: běžící nástroj, výběr, postup projektu, Ke kontrole, legenda. Vlastnosti zůstávají i pod otevřeným návrhem.
-- Místnost prvku se určuje podle strany stěny (`deviceRoomIds`), stejně jako v kabeláži slaboproudu.
+- Místnost prvku se určuje podle strany stěny (`roomFinder`), stejně jako v kabeláži slaboproudu.
 
 ![Zásuvka v rámečku](UX-04a/zasuvka.png)
 
