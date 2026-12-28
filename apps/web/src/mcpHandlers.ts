@@ -12,6 +12,7 @@ import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as alarm from './mcpAlarm';
 import { handoverRows } from './knxHandover';
+import { simulation } from './mcpKnxSim';
 import * as net from './mcpNetwork';
 import * as auto from './mcpAutomation';
 import { products } from './editor/masonryProducts';
@@ -723,6 +724,7 @@ const handlers: Handlers = {
     };
   },
   ets_handover: (p, itemOf, args) => net.page(handoverRows(p, itemOf), args),
+  simulate_knx: (p, itemOf, args) => simulation(p, itemOf, args),
   knx_functions: (p, itemOf) => ({
     functions: knxFunctionReport(p, itemOf).map((r) => ({
       ...r.function,

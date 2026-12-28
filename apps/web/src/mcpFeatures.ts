@@ -548,6 +548,25 @@ export const features = {
       'Co po importu skupinových adres zbývá nastavit v ETS ručně: u každého přístroje adresy komunikačních objektů (první je vysílací), klávesy, hodnoty scén, zpoždění a časové programy. Výrobky, aplikační programy a jejich parametry návrh neurčuje.',
     schema: z.strictObject(paging),
   },
+  simulate_knx: {
+    mode: 'read',
+    description:
+      'Simulace ovládání KNX nad návrhem, bez zásahu do zařízení a bez uložení. Bez events vrátí ovladače (links s ID vazeb) a programy. events se přehrají od začátku: press {linkId}, sensor {deviceId, on}, schedule {functionId}, elapse (doběhnou žaluzie a zpožděná vypnutí). Každý krok ukáže telegramy tlačítko → adresa → aktor → spotřebič, stavy zpět a potíže. withoutStatus jsou prvky, jejichž aktor stav neposílá.',
+    schema: z.strictObject({
+      events: z
+        .array(
+          z.discriminatedUnion('kind', [
+            z.strictObject({ kind: z.literal('press'), linkId: id }),
+            z.strictObject({ kind: z.literal('sensor'), deviceId: id, on: z.boolean() }),
+            z.strictObject({ kind: z.literal('schedule'), functionId: id }),
+            z.strictObject({ kind: z.literal('elapse') }),
+          ]),
+        )
+        .max(50)
+        .default([]),
+      withoutStatus: z.array(id).max(200).default([]),
+    }),
+  },
   knx_functions: {
     mode: 'read',
     description:

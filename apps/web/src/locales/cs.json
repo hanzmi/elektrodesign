@@ -2159,6 +2159,51 @@
     "clock": "spínací hodiny nebo logický modul",
     "noTasks": "přidat výrobek a nahrát fyzickou adresu"
   },
+  "knxSim": {
+    "title": "Simulace ovládání",
+    "hint": "Zkouší jen návrh, k instalaci se nepřipojuje a projekt nemění.",
+    "open": "Spustit simulaci",
+    "close": "Zavřít simulaci",
+    "noControls": "Návrh zatím nemá klávesy ani čidla s vazbou.",
+    "elapse": "Uplynul čas",
+    "reset": "Začít znovu",
+    "motion": "Pohyb",
+    "calm": "Klid",
+    "output": "Výstup aktoru",
+    "load": "Spotřebič",
+    "state": "Stav",
+    "feedback": "Aktor posílá stav",
+    "on": "svítí",
+    "off": "nesvítí",
+    "offIn": "vypne za {{s}} s",
+    "moving": {
+      "up": "jede nahoru",
+      "down": "jede dolů"
+    },
+    "position": "poloha",
+    "positionUnknown": "poloha neznámá",
+    "slat": "lamely",
+    "brighter": "zesílit",
+    "darker": "ztlumit",
+    "step": "krok nebo zastavení",
+    "assumptions": "Z čeho simulace vychází",
+    "assumption": {
+      "start": "Na začátku světla nesvítí a poloha žaluzií je neznámá.",
+      "dimStep": "Jeden stisk stmívání změní jas o 25 %. Zesílení světlo rozsvítí, ztlumení ho nezhasne.",
+      "switchFull": "Zapnutí rozsvítí stmívané světlo na 100 %. Skutečný jas určí parametr aktoru.",
+      "travel": "Dobu přejezdu návrh nezná. Žaluzie dojede na doraz po stisku Uplynul čas.",
+      "status": "Aktor pošle stav hned po změně, pokud má stavovou adresu a stav posílat umí."
+    },
+    "issue": {
+      "noAddress": "Povel nemá skupinovou adresu, nikam nedojde.",
+      "noReceiver": "Na adrese nikdo neposlouchá.",
+      "noStatus": "Klávesa přepíná bez zpětné vazby. O změně odjinud se nedozví.",
+      "stale": "Klávesa měla jiný stav než světlo, stisk proto nic nezměnil.",
+      "sceneUndefined": "Hodnoty této scény v návrhu nejsou.",
+      "noLink": "Čidlo nic neovládá.",
+      "unknown": "Tuto událost simulace nezná."
+    }
+  },
   "knxFn": {
     "title": "Centrální funkce, scény a časování",
     "hint": "Adresu doplní Navrhnout adresy a vazby. Parametry přístrojů a logiky nastavíte v ETS.",

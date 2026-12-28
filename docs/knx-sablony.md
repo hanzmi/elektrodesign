@@ -25,6 +25,16 @@ Hlavní skupina je oblast, střední skupina role a podskupina číslo funkce. J
 
 Export pro ETS je v CSV a v XML (`http://knx.org/xml/ga-export/01`), obojí v UTF-8 s datovými typy.
 
+## Simulace ovládání
+
+Záložka **KNX → Simulace ovládání** nebo MCP `simulate_knx` přehraje stisk klávesy, pohyb před čidlem nebo časový program nad návrhem. Vypíše cestu tlačítko → skupinová adresa → kanál aktoru → spotřebič a stav, který aktor pošle zpět. K instalaci se nepřipojuje a nic neukládá.
+
+- Klávesa s povelem přepnout vysílá opak stavu, který zná. Se stavovou adresou zná skutečný stav světla.
+- Bez zpětné vazby se o centrálním vypnutí nedozví a první stisk propadne. Vyzkouší se vypnutím **Aktor posílá stav**.
+- Žaluzie po povelu jede, krok ji zastaví. Doba přejezdu v návrhu není, na doraz dojede po **Uplynul čas**.
+- Scéna nastaví hodnoty ze sady scén. Scéna bez uložených hodnot se ohlásí.
+- Krok stmívání 25 % a zapnutí na 100 % jsou zjednodušení simulace, ne vlastnost výrobku.
+
 ## Co přenese export a co zůstává na ETS
 
 | Údaj                                             | Z aplikace                                      | V ETS                                                 |

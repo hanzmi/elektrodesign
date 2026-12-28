@@ -58,5 +58,5 @@ export function knxTexts(p: Project, itemOf: ItemOf) {
   };
   const conflictText = (c: KnxPlan['conflicts'][number]) =>
     `${roomName(c.roomId)} · ${deviceName(c.controllerId)} · ${press(c)} · ${action(c.action)} (${slotName(c.slotId)}): ${cs.knxTemplate.conflict[c.code]}`;
-  return { deviceName, optionName, roomName, itemText, conflictText };
+  return { deviceName, optionName, roomName, press, itemText, conflictText };
 }

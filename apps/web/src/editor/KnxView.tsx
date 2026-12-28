@@ -37,6 +37,7 @@ import { KnxHandover } from './KnxHandover';
 import { KnxPlanDialog } from './KnxPlanDialog';
 import { KnxProductCheck } from './KnxProductCheck';
 import { KnxSchemeEditor } from './KnxSchemeEditor';
+import { KnxSimulation } from './KnxSimulation';
 
 /**
  * Záložka KNX (M3b): linie s kontrolou počtu zařízení a odběru, účastníci s fyzickými adresami,
@@ -251,6 +252,7 @@ export function KnxView() {
       {(knx.elements.length > 0 || Object.keys(p.knxFunctions).length > 0) && (
         <KnxFunctions index={knx} />
       )}
+      {knx.elements.length > 0 && <KnxSimulation />}
     </div>
   );
 }

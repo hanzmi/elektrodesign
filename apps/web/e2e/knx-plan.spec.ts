@@ -203,3 +203,26 @@ test('centrální povel, scéna a časový program: adresa, nálezy a zpět', as
   await page.keyboard.press('Control+z');
   await expect(central.getByTestId('knx-fn-address')).toHaveText('0/0/1');
 });
+
+test('simulace: přepnutí s vypnutou zpětnou vazbou a bez ní, projekt se nemění', async ({
+  page,
+}) => {
+  await openHouse(page);
+  await page.getByTestId('knx-plan-open').click();
+  await page.getByTestId('knx-plan-apply').click();
+  await page.getByTestId('knx-sim-open').click();
+  const key = page.getByTestId('knx-sim-key').filter({ hasText: 'klávesa 2 krátce' }).first();
+  const log = page.getByTestId('knx-sim-log');
+  const row = page.getByTestId('knx-sim-state').getByRole('row').filter({ hasText: 'RD/AK4.A' });
+  await expect(row).toContainText('nesvítí');
+  await key.click();
+  await expect(row).toContainText('svítí 100 %');
+  await expect(log).toContainText('→ RD/AK4.A');
+  await expect(log.getByRole('alert')).toHaveCount(0);
+  await row.getByRole('checkbox').uncheck();
+  await key.click();
+  await expect(row).toContainText('nesvítí');
+  await expect(log.getByRole('alert').first()).toContainText('bez zpětné vazby');
+  await page.getByTestId('knx-sim-reset').click();
+  await expect(log.getByRole('listitem')).toHaveCount(0);
+});

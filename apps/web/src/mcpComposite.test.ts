@@ -1090,6 +1090,18 @@ describe('propojení přístrojů ve dvou racích', () => {
     await expect(edit([command('knxFunction.remove', { id })])).rejects.toThrow(/[Zz]amčen/);
   });
 
+  it('simulace KNX jen čte: nic nečeká na schválení a neznámou událost ohlásí', async () => {
+    const before = project();
+    const info = (await call('simulate_knx', {})) as { links: unknown[]; assumptions: string[] };
+    expect(info.links).toEqual([]);
+    expect(info.assumptions.length).toBeGreaterThan(3);
+    const r = (await call('simulate_knx', {
+      events: [{ kind: 'press', linkId: ids.next() }, { kind: 'elapse' }],
+    })) as { steps: { issues: { code: string }[] }[] };
+    expect(r.steps.map((s) => s.issues.map((i) => i.code))).toEqual([['unknown'], []]);
+    expect(project()).toBe(before);
+  });
+
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {
     const floorId = reference.floorOrder[0]!;
     const place = (catalogCode: string, x: number) => {

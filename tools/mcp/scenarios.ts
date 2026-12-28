@@ -367,6 +367,11 @@ export const scenarios: Scenario[] = [
     commands: ['knxFunction.set', 'knxFunction.remove'],
   },
   {
+    name: 'Simulace ovládání KNX',
+    files: ['editor/KnxSimulation.tsx'],
+    tools: ['simulate_knx'],
+  },
+  {
     name: 'Seznam ručního nastavení v ETS',
     files: ['editor/KnxHandover.tsx'],
     tools: ['ets_handover'],
