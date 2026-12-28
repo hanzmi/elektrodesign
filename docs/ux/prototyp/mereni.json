@@ -1,0 +1,128 @@
+{
+  "listy": {
+    "desktop/vychozi": {
+      "listyPx": 120,
+      "plochaPct": 85
+    },
+    "desktop/vybrany": {
+      "listyPx": 120,
+      "plochaPct": 62
+    },
+    "desktop/chyba": {
+      "listyPx": 120,
+      "plochaPct": 62
+    },
+    "desktop/navrh": {
+      "listyPx": 120,
+      "plochaPct": 73
+    },
+    "desktop/rozvadec": {
+      "listyPx": 120,
+      "plochaPct": 73
+    },
+    "desktop/osvetleni": {
+      "listyPx": 120,
+      "plochaPct": 62
+    },
+    "notebook/vychozi": {
+      "listyPx": 120,
+      "plochaPct": 78
+    },
+    "notebook/vybrany": {
+      "listyPx": 120,
+      "plochaPct": 46
+    },
+    "notebook/chyba": {
+      "listyPx": 120,
+      "plochaPct": 46
+    },
+    "notebook/navrh": {
+      "listyPx": 120,
+      "plochaPct": 61
+    },
+    "notebook/rozvadec": {
+      "listyPx": 120,
+      "plochaPct": 61
+    },
+    "notebook/osvetleni": {
+      "listyPx": 120,
+      "plochaPct": 46
+    },
+    "uzka/vychozi": {
+      "listyPx": 120,
+      "plochaPct": 80
+    },
+    "uzka/vybrany": {
+      "listyPx": 120,
+      "plochaPct": 80
+    },
+    "uzka/chyba": {
+      "listyPx": 120,
+      "plochaPct": 80
+    },
+    "uzka/navrh": {
+      "listyPx": 120,
+      "plochaPct": 80
+    },
+    "uzka/rozvadec": {
+      "listyPx": 120,
+      "plochaPct": 80
+    },
+    "uzka/osvetleni": {
+      "listyPx": 120,
+      "plochaPct": 80
+    }
+  },
+  "ulohy": [
+    {
+      "uloha": "Vložte do ložnice dvojzásuvku.",
+      "prototyp": 3,
+      "dnes": 2
+    },
+    {
+      "uloha": "Jedna zásuvka nemá obvod. Připojte ji k obvodu FA2.",
+      "prototyp": 3,
+      "dnes": 4
+    },
+    {
+      "uloha": "Zjistěte v rozvaděči, jaký jistič jistí zásuvku Z1. Pak se vraťte k zásuvce ve výkresu.",
+      "prototyp": 4,
+      "dnes": null
+    },
+    {
+      "uloha": "Nechte navrhnout trasy kabelů a návrh přijměte.",
+      "prototyp": 4,
+      "dnes": 4
+    },
+    {
+      "uloha": "Ztlumte LED pásek v obývacím pokoji na 50 %.",
+      "prototyp": 3,
+      "dnes": null
+    },
+    {
+      "uloha": "Zjistěte, co je v projektu špatně, a přejděte přímo na dotčený prvek.",
+      "prototyp": 2,
+      "dnes": 2
+    },
+    {
+      "uloha": "Vypněte PoE na portu 2.",
+      "prototyp": 2,
+      "dnes": 3
+    },
+    {
+      "uloha": "Stáhněte schéma rozvaděče v PDF.",
+      "prototyp": 3,
+      "dnes": null
+    },
+    {
+      "uloha": "Stáhněte si celý projekt do souboru.",
+      "prototyp": 2,
+      "dnes": null
+    },
+    {
+      "uloha": "Zapište do stavebního deníku, že jste dnes sekali drážky.",
+      "prototyp": 2,
+      "dnes": null
+    }
+  ]
+}

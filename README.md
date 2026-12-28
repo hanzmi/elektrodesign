@@ -13,17 +13,18 @@ pnpm install
 pnpm --filter @ed/web dev
 ```
 
-| Příkaz                                             | Co dělá                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------- |
-| `pnpm --filter @ed/web dev`                        | vývojový server                                               |
-| `pnpm build`                                       | sestavení aplikace a staženého serveru MCP do `apps/web/dist` |
-| `pnpm test`                                        | testy balíčků, editoru a MCP bez prohlížeče                   |
-| `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | statické kontroly                                             |
-| `pnpm coverage`                                    | testy s pokrytím                                              |
-| `pnpm e2e`                                         | testy v prohlížeči (Playwright)                               |
-| `pnpm perf`, `pnpm perf:web`                       | měření výkonu                                                 |
-| `pnpm mcp:docs`                                    | přegeneruje `docs/mcp-nastroje.md`                            |
-| `pnpm ux:docs`, `pnpm perf:ux`                     | inventura ovládání a měření kroků, viz `docs/ux/UX-01a.md`    |
+| Příkaz                                             | Co dělá                                                                     |
+| -------------------------------------------------- | --------------------------------------------------------------------------- |
+| `pnpm --filter @ed/web dev`                        | vývojový server                                                             |
+| `pnpm build`                                       | sestavení aplikace a staženého serveru MCP do `apps/web/dist`               |
+| `pnpm test`                                        | testy balíčků, editoru a MCP bez prohlížeče                                 |
+| `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | statické kontroly                                                           |
+| `pnpm coverage`                                    | testy s pokrytím                                                            |
+| `pnpm e2e`                                         | testy v prohlížeči (Playwright)                                             |
+| `pnpm perf`, `pnpm perf:web`                       | měření výkonu                                                               |
+| `pnpm mcp:docs`                                    | přegeneruje `docs/mcp-nastroje.md`                                          |
+| `pnpm ux:docs`, `pnpm perf:ux`                     | inventura ovládání a měření kroků, viz `docs/ux/UX-01a.md`                  |
+| `node prototypes/ux-01b/overeni.mjs`               | prototyp nabídek, viz `docs/ux/UX-01b.md`; vyžaduje Playwright z `apps/web` |
 
 ## Struktura
 
