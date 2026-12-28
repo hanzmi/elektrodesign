@@ -217,7 +217,7 @@ export function PanelView() {
             )}
           </fieldset>
         )}
-        <fieldset>
+        <fieldset disabled={panel.locked}>
           <legend>{t('panelView.enclosure')}</legend>
           <OptionalNumberField
             label={t('panelView.rows')}

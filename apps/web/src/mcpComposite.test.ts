@@ -919,5 +919,11 @@ describe('kontrola skříně', () => {
     store().dispatch(renameProject({ name: 'Ručně' }));
     session.approve(old);
     expect(project().panels[panel.id]!.enclosure).toEqual(panel.enclosure);
+
+    store().replace({
+      ...reference,
+      panels: { ...reference.panels, [panel.id]: { ...panel, locked: true } },
+    });
+    await expect(edit(ops)).rejects.toThrow('zamčený');
   });
 });

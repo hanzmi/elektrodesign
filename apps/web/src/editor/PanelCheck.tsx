@@ -36,7 +36,7 @@ export function PanelCheck({ panelId, wiring }: { panelId: Id; wiring: PanelWiri
   return (
     <section className="loads" data-testid="panel-check">
       <p className="hint">{t('panelCheck.note')}</p>
-      <div className="row">
+      <fieldset className="row" disabled={p.panels[panelId]!.locked}>
         <TextField
           label={t('panelCheck.dimensions')}
           value={e.dimensionsMm?.join(' × ') ?? ''}
@@ -62,7 +62,7 @@ export function PanelCheck({ panelId, wiring }: { panelId: Id; wiring: PanelWiri
             if (v === null || v > 0) dispatch(updateEnclosure({ panelId, maxRiseK: v }));
           }}
         />
-      </div>
+      </fieldset>
       <table>
         <tbody>
           {r.dimensions.map((d) => (

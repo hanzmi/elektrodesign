@@ -359,5 +359,8 @@ describe('příslušenství rozvaděče', () => {
     expect(() =>
       execute(locked, setPanelAccessory({ panelId, code: comb, qty: 1 }), f.user),
     ).toThrow('zamčený');
+    expect(() => execute(locked, updateEnclosure({ panelId, maxLossW: 40 }), f.user)).toThrow(
+      'zamčený',
+    );
   });
 });
