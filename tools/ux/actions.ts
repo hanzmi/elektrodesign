@@ -1861,6 +1861,24 @@ export const actions: Action[] = [
     'diary',
     DIARY,
   ),
+  a(
+    'diary.overview',
+    'Zjistit, kde stavba je a co se blíží, a rychle něco přidat',
+    'Titulek → Stavební deník',
+    'Úvodní obrazovka stavby',
+    { 'editor/SiteOverview.tsx': ['*'] },
+    'diary',
+    DIARY,
+  ),
+  a(
+    'diary.stages',
+    'Vést etapy stavby, jejich úkoly, rozpočet a dokumenty',
+    'Titulek → Stavební deník → Etapy',
+    'Deník → Etapy',
+    { 'editor/SiteStages.tsx': ['*'], 'editor/SiteDocs.tsx': ['*'] },
+    'diary',
+    DIARY,
+  ),
 
   // Výkresy a MCP
   a(

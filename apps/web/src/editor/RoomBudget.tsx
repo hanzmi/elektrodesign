@@ -36,17 +36,20 @@ const TABS = [
   'procurement',
   'invoices',
 ] as const;
+export type BudgetTab = (typeof TABS)[number];
 export function Budget({
   id,
+  tab: startTab,
   entityId,
   close,
 }: {
   id: Id | 'all' | 'entity';
   entityId: Id | undefined;
   close: () => void;
+  tab?: BudgetTab | undefined;
 }) {
   const { t } = useTranslation();
-  const [selectedTab, setTab] = useState<(typeof TABS)[number]>('summary');
+  const [selectedTab, setTab] = useState<BudgetTab>(startTab ?? 'summary');
   const project = useProjectStore((s) => s.project);
   const dispatch = useProjectStore((s) => s.dispatch);
   const company = isCompany(project);
@@ -127,6 +130,8 @@ export function Budget({
     const place = placeOf(source);
     if (!place) return;
     close();
+    // soupis jde otevřít i z deníku, ten by výkres zakryl
+    for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close();
     const store = useProjectStore.getState();
     store.setMainView('plan');
     store.setFloor(place.floorId);

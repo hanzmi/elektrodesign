@@ -1,11 +1,10 @@
 import { NotebookRegular } from '@fluentui/react-icons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   type DiaryEntry,
   type Invoice,
   type SitePlace,
   deleteDiaryEntry,
-  diaryHours,
   diaryMissing,
   siteRecords,
 } from '@ed/core';
@@ -20,6 +19,9 @@ import { Inspections } from './Inspections';
 import { entryRows, placeText } from './siteText';
 import { SiteCard } from './SiteCard';
 import { SiteCosts } from './SiteCosts';
+import { SiteOverview } from './SiteOverview';
+import { SiteStages } from './SiteStages';
+import { type DiaryDraft, clearDraft, loadDraft } from './diaryDraft';
 import './diary.css';
 
 const billLabel = (i: Invoice) =>
@@ -37,10 +39,14 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
   const [open, setOpen] = useState(false);
   const [editing, edit] = useState<Draft>(null);
   const [busy, setBusy] = useState(false);
+  const projectId = project.id;
   function cancel() {
     if (busy) return;
     if (editing) {
-      if (window.confirm('Zahodit rozepsaný zápis?')) edit(null);
+      if (window.confirm('Zahodit rozepsaný zápis?')) {
+        if (editing !== 'site') void clearDraft(projectId);
+        edit(null);
+      }
     } else ref.current?.close();
   }
   return (
@@ -70,10 +76,14 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
         ref={ref}
         onKeyDown={(e) => e.stopPropagation()}
         onCancel={(e) => {
+          // React předá i událost ze soupisu otevřeného uvnitř deníku
+          if (e.target !== e.currentTarget) return;
           e.preventDefault();
           cancel();
         }}
-        onClose={() => setOpen(false)}
+        onClose={(e) => {
+          if (e.target === e.currentTarget) setOpen(false);
+        }}
       >
         {open && (
           <Diary
@@ -89,10 +99,10 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
     </>
   );
 }
-type Draft = DiaryEntry | 'new' | 'site' | null;
-const TABS = ['entries', 'photos', 'inspections', 'costs'] as const;
+type Draft = DiaryEntry | 'new' | 'photo' | 'site' | 'draft' | null;
+const TABS = ['entries', 'photos', 'inspections', 'stages', 'costs'] as const;
 function Diary({
-  place: start,
+  place: from,
   editing,
   edit,
   busy,
@@ -111,13 +121,35 @@ function Diary({
   const entries = project.diary ?? [],
     bills = project.invoices ?? [];
   const [query, search] = useState('');
-  const [tab, setTab] = useState<(typeof TABS)[number]>(start ? 'photos' : 'entries');
-  const [place, setPlace] = useState<SitePlace>(start ?? {});
+  const [tab, setTab] = useState<(typeof TABS)[number]>(from ? 'photos' : 'entries');
+  const [place, setPlace] = useState<SitePlace>(from ?? {});
   const [problem, setProblem] = useState('');
+  const [newTask, setNewTask] = useState(false);
+  /** Zápis, který zůstal rozepsaný, když se stránka zavřela. */
+  const [saved, setSaved] = useState<DiaryDraft | null>(null);
+  const projectId = project.id;
+  const blank = !project.diary && !Object.keys(project.walls).length;
+  useEffect(() => {
+    if (editing) return;
+    let on = true;
+    void loadDraft(projectId, blank).then((d) => on && setSaved(d ?? null));
+    return () => {
+      on = false;
+    };
+  }, [editing, projectId, blank]);
+  /** Nový text by přepsal rozepsaný zápis, proto se na něj napřed zeptá. */
+  const start = (d: Draft) => {
+    if (saved && !window.confirm(t('diary.draftReplace'))) return;
+    setSaved(null);
+    edit(d);
+  };
   const filtered = Object.keys(place).length > 0;
   const here = filtered ? new Set(siteRecords(project, place).entries.map((e) => e.id)) : null;
-  const current = typeof editing === 'string' ? null : editing;
-  const hours = diaryHours(entries);
+  const resumed = editing === 'draft' ? saved : null;
+  const current =
+    typeof editing === 'string'
+      ? (entries.find((e) => e.id === resumed?.entry.id) ?? null)
+      : editing;
   const done = () => {
     edit(null);
     search('');
@@ -170,6 +202,8 @@ function Diary({
       ) : editing ? (
         <DiaryForm
           current={current}
+          resumed={resumed}
+          pickPhoto={editing === 'photo'}
           busy={busy}
           setBusy={setBusy}
           billLabel={billLabel}
@@ -184,7 +218,10 @@ function Diary({
                 role="tab"
                 aria-selected={tab === k}
                 className={tab === k ? 'primary' : undefined}
-                onClick={() => setTab(k)}
+                onClick={() => {
+                  setNewTask(false);
+                  setTab(k);
+                }}
               >
                 {t(`diary.tab.${k}`)}
               </button>
@@ -211,16 +248,49 @@ function Diary({
             </p>
           )}
           {problem && <p role="alert">{problem}</p>}
+          {saved && (
+            <div className="diary-bar diary-missing" data-testid="diary-unsaved">
+              <span>
+                {t('diary.unsaved', { at: new Date(saved.savedAt).toLocaleString('cs-CZ') })}
+              </span>
+              <span>
+                <button className="primary" onClick={() => edit('draft')}>
+                  {t('diary.resume')}
+                </button>{' '}
+                <button
+                  onClick={() => {
+                    if (!window.confirm(t('diary.dropAsk'))) return;
+                    void clearDraft(projectId);
+                    setSaved(null);
+                  }}
+                >
+                  {t('diary.drop')}
+                </button>
+              </span>
+            </div>
+          )}
           {tab === 'photos' && (
             <DiaryPhotos
               place={place}
-              onEntry={(id) => edit(entries.find((e) => e.id === id) ?? null)}
+              onEntry={(id) => start(entries.find((e) => e.id === id) ?? null)}
             />
           )}
           {tab === 'costs' && <SiteCosts />}
+          {tab === 'stages' && <SiteStages newTask={newTask} />}
           {tab === 'inspections' && <Inspections place={place} />}
           {tab === 'entries' && (
             <>
+              {!filtered && (
+                <SiteOverview
+                  onEntry={(photo) => start(photo ? 'photo' : 'new')}
+                  onTask={() => {
+                    setNewTask(true);
+                    setTab('stages');
+                  }}
+                  onStages={() => setTab('stages')}
+                  onInspections={() => setTab('inspections')}
+                />
+              )}
               <div className="diary-bar">
                 <input
                   type="search"
@@ -229,18 +299,12 @@ function Diary({
                   value={query}
                   onChange={(e) => search(e.target.value)}
                 />
-                <button className="primary" onClick={() => edit('new')}>
-                  + Přidat zápis
-                </button>
+                {filtered && (
+                  <button className="primary" onClick={() => start('new')}>
+                    {t('overview.addEntry')}
+                  </button>
+                )}
               </div>
-              {hours.own + hours.paid > 0 && (
-                <p>
-                  {t('diary.sum', {
-                    own: hours.own.toLocaleString('cs-CZ'),
-                    paid: hours.paid.toLocaleString('cs-CZ'),
-                  })}
-                </p>
-              )}
               {!list.length && (
                 <p>
                   {entries.length
@@ -257,7 +321,7 @@ function Diary({
                       })}
                     </strong>
                     <div>
-                      <button onClick={() => edit(e)}>Upravit</button>{' '}
+                      <button onClick={() => start(e)}>Upravit</button>{' '}
                       <button
                         onClick={() => {
                           if (

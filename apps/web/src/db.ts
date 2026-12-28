@@ -5,6 +5,7 @@ import Dexie, { type Table } from 'dexie';
 import type { BomTrade } from '@ed/electrical';
 import type { ProjectCard } from './autosave';
 import type { Comparison } from './mcpCompare';
+import type { DiaryDraft } from './editor/diaryDraft';
 
 /** Automatické ukládání do IndexedDB (SPEC: obnovení po pádu prohlížeče). Nic neodchází mimo prohlížeč. */
 export interface AutosaveRow {
@@ -47,6 +48,7 @@ export interface ProposalRecord {
 
 class EdDb extends Dexie {
   proposals!: Table<ProposalRecord, string>;
+  diaryDrafts!: Table<DiaryDraft, string>;
   documents!: Table<DocumentData, string>;
   cards!: Table<ProjectCard, string>;
   revisions!: Table<string, string>;
@@ -67,6 +69,7 @@ class EdDb extends Dexie {
     this.version(4).stores({ documents: '', cards: 'key,savedAt', revisions: '' });
     this.version(5).stores({ backups: 'key', backupData: '', backupAssets: '' });
     this.version(6).stores({ proposals: 'proposalId,projectId' });
+    this.version(7).stores({ diaryDrafts: 'projectId' });
   }
 }
 

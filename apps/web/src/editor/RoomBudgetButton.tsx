@@ -3,6 +3,7 @@ import { CalculatorRegular } from '@fluentui/react-icons';
 import { lazy, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LazyPart } from './LazyPart';
+import type { BudgetTab } from './RoomBudget';
 import './wall-elevation.css';
 
 const Budget = lazy(() => import('./RoomBudget').then((m) => ({ default: m.Budget })));
@@ -12,10 +13,14 @@ export function RoomBudget({
   id,
   entityId,
   disabled,
+  tab,
+  label,
 }: {
   id?: Id;
   entityId?: Id;
   disabled?: boolean;
+  tab?: BudgetTab;
+  label?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -24,15 +29,15 @@ export function RoomBudget({
     <>
       <button
         disabled={disabled}
-        className={id || entityId ? undefined : 'buildings-link'}
+        className={id || entityId || label ? undefined : 'buildings-link'}
         data-testid={entityId ? 'entity-budget' : undefined}
         onClick={() => {
           setOpen(true);
           ref.current?.showModal();
         }}
       >
-        {!id && !entityId && <CalculatorRegular aria-hidden />}
-        {t(entityId ? 'budget.entity' : id ? 'budget.title' : 'budget.project')}
+        {!id && !entityId && !label && <CalculatorRegular aria-hidden />}
+        {label ?? t(entityId ? 'budget.entity' : id ? 'budget.title' : 'budget.project')}
       </button>
       <dialog
         className="elevation budget"
@@ -46,6 +51,7 @@ export function RoomBudget({
             <Budget
               id={entityId ? 'entity' : (id ?? 'all')}
               entityId={entityId}
+              tab={tab}
               close={() => ref.current?.close()}
             />
           </LazyPart>

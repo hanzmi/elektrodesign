@@ -8,7 +8,9 @@ export const longDay = (date: string) =>
 
 /** Podrobnosti zápisu jako dvojice název a hodnota; stejné na obrazovce i v PDF. */
 export function entryRows(e: DiaryEntry, p: Project, t: TFunction): [string, string][] {
+  const stage = p.siteStages?.find((s) => s.id === e.stageId);
   return [
+    ...(stage ? [[t('stage.one'), stage.name] as [string, string]] : []),
     ...(e.people ?? []).map((x): [string, string] => [
       t(`diary.kinds.${x.kind}`),
       [`${x.name} ${x.surname}`.trim(), x.firm, x.from && x.to && `${x.from}–${x.to}`]
