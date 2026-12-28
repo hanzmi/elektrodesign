@@ -136,7 +136,12 @@ export const updateDevice = defineCommand<{
   if (c.catalogCode !== undefined && c.catalogCode.trim() === '') {
     throw new CommandError('Prvek potřebuje kód katalogu.');
   }
-  for (const x of [c.led?.wattsPerM, c.led?.lengthM, ...(c.led?.colorWattsPerM ?? [])])
+  for (const x of [
+    c.led?.profile?.stickM,
+    c.led?.wattsPerM,
+    c.led?.lengthM,
+    ...(c.led?.colorWattsPerM ?? []),
+  ])
     if (x != null && !(x > 0))
       throw new CommandError('Spotřeba na metr i délka pásku musí být kladné číslo.');
   if (

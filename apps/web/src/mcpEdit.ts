@@ -749,6 +749,7 @@ const projectFields = {
   cableReserves: false,
   autoRoute: true,
   ledMaxDropPct: true,
+  stripSpecs: true,
   cableSizing: true,
   loads: true,
   protection: true,

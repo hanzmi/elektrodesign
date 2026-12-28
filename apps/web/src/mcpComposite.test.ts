@@ -1195,6 +1195,64 @@ describe('propojení přístrojů ve dvou racích', () => {
     await expect(edit([save])).rejects.toThrow(/[Zz]amčen/);
   });
 
+  it('LED pásek: údaje výrobce a profil přes návrh, délka, výkaz, zámek a zastarání', async () => {
+    const id = ids.next();
+    store().dispatch(
+      placeDevice({
+        id,
+        floorId: reference.floorOrder[0]!,
+        catalogCode: 'GEN-LED24-1',
+        placement: { kind: 'free', x: 52000, y: 1500, rotationDeg: 0 },
+        mounting: 'ceiling',
+        heightMm: 2600,
+      }),
+    );
+    const before = project();
+    const led = {
+      lengthM: 8,
+      wattsPerM: 12,
+      connectors: true,
+      profile: { stickM: 2, diffuser: true },
+    };
+    const spec = command('project.setStripSpec', {
+      code: 'GEN-LED24-1',
+      spec: { maxRunM: 5, rollM: 5, loopOhmPerM: 0.05 },
+    });
+    await edit([spec, command('device.update', { id, led })]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    const { strips } = (await call('power_report', { strips: true })) as {
+      strips: {
+        strips: { id: Id; length: string; bothHelps: boolean; gaps: string[] }[];
+        rolls: {
+          code: string;
+          plan: { units: number; bins: { pieces: { id: Id; mm: number }[] }[] } | null;
+        }[];
+        profiles: { plan: { units: number } }[];
+      };
+    };
+    expect(strips.strips.find((x) => x.id === id)).toMatchObject({
+      length: 'over',
+      bothHelps: true,
+      gaps: ['forward'],
+    });
+    const { units, bins } = strips.rolls.find((x) => x.code === 'GEN-LED24-1')!.plan!;
+    // referenční dům už má jeden pásek 2,5 m: 5 + 3 + 2,5 m se do dvou rolí nevejde
+    expect(units).toBe(3);
+    const own = bins.flatMap((b) => b.pieces).filter((x) => x.id === id);
+    expect(own.map((x) => x.mm)).toEqual([5000, 3000]);
+    expect(strips.profiles[0]!.plan.units).toBe(4);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+
+    await edit([command('device.update', { id, led: { ...led, feed: 'both' } })]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().devices[id]!.led).toEqual(led);
+    store().dispatch(setDeviceFlags({ id, locked: true }));
+    await expect(edit([command('device.update', { id, led })])).rejects.toThrow(/[Zz]amčen/);
+  });
+
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {
     const floorId = reference.floorOrder[0]!;
     const place = (catalogCode: string, x: number) => {

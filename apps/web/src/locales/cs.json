@@ -1194,6 +1194,50 @@
     "loose_other": "{{count}} LED pásků není připojených a nepočítá se",
     "noVoltage": "Zdroj {{label}} nemá zadané výstupní napětí"
   },
+  "strip": {
+    "title": "Napájení a nákup",
+    "both": "Napájet z obou konců",
+    "over": "Od napájení je to {{m}} m, výrobce dovoluje {{max}} m.",
+    "ok": "Od napájení je to {{m}} m z dovolených {{max}} m.",
+    "bothHelps": "Pomůže napájení z obou konců.",
+    "split": "Rozděl pásek na víc napájených úseků.",
+    "drop": "Úbytek na pásku {{pct}} % ({{v}} V)",
+    "brightness": "nejnižší jas {{pct}} %",
+    "missing": "Pro úplný výsledek doplň: {{list}}.",
+    "gap": {
+      "maxRun": "nejvyšší délku",
+      "track": "odpor dráhy",
+      "forward": "úbytek diod"
+    },
+    "spec": "Údaje výrobce",
+    "maxRunM": "Nejvyšší délka z jednoho konce (m)",
+    "rollM": "Délka role (m)",
+    "cutMm": "Střih po (mm)",
+    "reserveMm": "Rezerva na kus (mm)",
+    "loopOhmPerM": "Odpor dráhy tam a zpět (Ω/m)",
+    "forwardV": "Úbytek diod v dílku (V)",
+    "offcuts": "Zbytky na skladě (m, oddělené středníkem)",
+    "mounting": "Profil a konektory",
+    "stickM": "Tyč profilu (m)",
+    "diffuser": "S difuzorem",
+    "connectors": "Připojit konektory",
+    "rolls": "Koupit rolí po {{m}} m: {{n}}",
+    "spliced": "Se spojováním zbytků by stačilo rolí: {{n}}.",
+    "unlit": "Kvůli střihu zůstane bez pásku {{mm}} mm.",
+    "noLength": "Bez délky, v nákupu chybí: {{n}}.",
+    "sticks": "Koupit tyčí po {{m}} m: {{n}}",
+    "offcut": "Zbytek {{m}} m",
+    "left": "zbude {{m}} m",
+    "estimate": "Kusů je mnoho, počet je odhad a nemusí být nejmenší.",
+    "stick": "tyče {{m}} m",
+    "part": {
+      "profile": "Profil pro LED pásek",
+      "diffuser": "Difuzor profilu",
+      "cap": "Koncovka profilu",
+      "joint": "Spojka profilu",
+      "connector": "Konektor LED pásku"
+    }
+  },
   "led": {
     "title": "LED pásek",
     "colors": {

@@ -32,11 +32,18 @@ function settingsAfter(
   item: CatalogItem,
 ): Pick<Device, 'led' | 'light'> {
   const lengthM = d.led?.lengthM ?? null;
+  // montáž a napájení typem pásku nejsou dané
+  const { feed, profile, connectors } = d.led ?? {};
+  const kept = {
+    ...(feed ? { feed } : {}),
+    ...(profile ? { profile } : {}),
+    ...(connectors ? { connectors } : {}),
+  };
   if (item.stripProfile) {
     const { led, light } = stripSettings(item, lengthM ?? 1);
     const { up, diffuserPct } = d.light ?? {};
     return {
-      led: { ...led, lengthM },
+      led: { ...led, lengthM, ...kept },
       light: { ...light, ...(up ? { up } : {}), ...(diffuserPct ? { diffuserPct } : {}) },
     };
   }
@@ -54,7 +61,7 @@ function settingsAfter(
           : Array.from({ length: n }, () => wattsPerM / n);
   const { warmShare, ...light } = d.light ?? {};
   return {
-    led: { lengthM, wattsPerM, ...(colorWattsPerM ? { colorWattsPerM } : {}) },
+    led: { lengthM, wattsPerM, ...(colorWattsPerM ? { colorWattsPerM } : {}), ...kept },
     ...(d.light
       ? {
           light: {

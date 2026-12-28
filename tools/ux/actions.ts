@@ -1268,6 +1268,15 @@ export const actions: Action[] = [
     LIGHT,
   ),
   a(
+    'light.stripRun',
+    'Zkontrolovat délku pásku, jas a nákup rolí a profilů',
+    `${SELECTED} LED prvku`,
+    'Výkres → výběr → Vlastnosti',
+    { 'editor/StripRun.tsx': ['*'] },
+    'led',
+    LIGHT,
+  ),
+  a(
     'light.dc',
     'Prohlédnout zatížení zdrojů 12/24 V',
     'Elektro → bilance zdrojů → Rozvaděč',

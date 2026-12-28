@@ -305,6 +305,9 @@ export const deviceSchema = z.strictObject({
       wattsPerM: z.number().positive().nullable(),
       lengthM: z.number().positive().nullable(),
       colorWattsPerM: z.array(z.number().positive().nullable()).optional(),
+      feed: z.literal('both').optional(),
+      profile: z.strictObject({ stickM: z.number().positive(), diffuser: z.boolean() }).optional(),
+      connectors: z.literal(true).optional(),
     })
     .nullable()
     .optional(),
@@ -1021,6 +1024,20 @@ export const projectSchema = z
     }),
     autoRoute: autoRouteSchema.optional(),
     ledMaxDropPct: z.number().positive().lt(100).nullable().optional(),
+    stripSpecs: z
+      .record(
+        z.string().min(1),
+        z.strictObject({
+          maxRunM: z.number().positive().optional(),
+          rollM: z.number().positive().optional(),
+          cutMm: z.number().positive().optional(),
+          loopOhmPerM: z.number().positive().optional(),
+          forwardV: z.number().positive().optional(),
+          reserveMm: z.number().nonnegative().optional(),
+          offcutsMm: z.array(z.number().positive()).max(200).optional(),
+        }),
+      )
+      .optional(),
     cableSizing: cableSizingPatch.optional(),
     loads: loadSettingsSchema.optional(),
     protection: protectionSettingsSchema.optional(),

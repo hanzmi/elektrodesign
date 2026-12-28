@@ -58,7 +58,13 @@ import i18n from './i18n';
 import { circuitTable, panelCheck, panelWiring } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import { masonryCorners, masonryPlan, masonryView } from '@ed/geometry';
-import { groupAddressCsv, groupAddressXml, dcBalance, ledChannelLoads } from '@ed/electrical';
+import {
+  groupAddressCsv,
+  groupAddressXml,
+  dcBalance,
+  ledChannelLoads,
+  stripReport,
+} from '@ed/electrical';
 import type { z } from 'zod';
 import {
   costStatuses,
@@ -746,13 +752,14 @@ const handlers: Handlers = {
     format,
     content: format === 'csv' ? groupAddressCsv(p) : groupAddressXml(p),
   }),
-  power_report(p, itemOf, { panelDeviceId }) {
+  power_report(p, itemOf, { panelDeviceId, strips }) {
     if (panelDeviceId && !p.panelDevices[panelDeviceId as Id])
       throw Error('Neznámý přístroj ' + panelDeviceId);
     return {
       dc: dcBalance(p, itemOf),
       poe: poeReport(p, itemOf),
       channels: panelDeviceId ? ledChannelLoads(p, itemOf, panelDeviceId as Id) : undefined,
+      ...(strips ? { strips: stripReport(p, itemOf) } : {}),
     };
   },
   masonry_plan(p, _item, { wallId, row }) {
