@@ -401,6 +401,7 @@ export const scenarios: Scenario[] = [
       'editor/NetworkLinks.tsx',
       'editor/RackCheck.tsx',
       'editor/VlanPlan.tsx',
+      'editor/WifiCoverage.tsx',
       'export/rack-docs.ts',
     ],
     outputs: {
@@ -423,6 +424,7 @@ export const scenarios: Scenario[] = [
       'preview_rack_link',
       'network_topology',
       'network_plan',
+      'wifi_coverage',
       'rack_check',
       'patch_list',
       'export_document',

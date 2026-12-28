@@ -21,7 +21,7 @@ import {
   dinProducts,
   extraProducts,
 } from '@ed/catalog';
-import { rackCheck, rackModels } from '@ed/lowvoltage';
+import { WIFI_DEFAULTS, rackCheck, rackModels, wifiCoverage } from '@ed/lowvoltage';
 import { patchListOf } from './export/rack-docs';
 import { type Proposal, proposal, wiringProposal } from './mcpData';
 import { comparator } from './mcpCompare';
@@ -64,6 +64,7 @@ import {
   type Project,
   type Id,
   type Invoice,
+  type WallType,
   createUlidGenerator,
 } from '@ed/core';
 import { resolveFloorRooms } from '@ed/geometry';
@@ -664,6 +665,38 @@ const handlers: Handlers = {
   preview_cabling: net.cabling,
   preview_port_link: net.portLink,
   preview_rack_link: net.rackLink,
+  wifi_coverage(p, itemOf, { floorId, walls, slab, ...rest }) {
+    if (!Object.hasOwn(p.floors, floorId)) throw Error('Neznámé podlaží ' + floorId);
+    const given = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+    const options = { ...WIFI_DEFAULTS, ...given, ...(slab && { slab }) };
+    options.walls = { ...options.walls };
+    for (const [type, material] of Object.entries(walls ?? {}))
+      options.walls[type as WallType] = { material, thicknessMm: null };
+    const { rooms, aps, band, limitDbm, slabMissing } = wifiCoverage(
+      p,
+      floorId as Id,
+      itemOf,
+      options,
+    );
+    return {
+      band,
+      limitDbm,
+      slabMissing,
+      assumptions: options,
+      aps: aps.map(({ deviceId, floorId: on, state, eirpDbm }) => ({
+        deviceId,
+        floorId: on,
+        state,
+        eirpDbm,
+      })),
+      rooms: rooms.map(({ roomId, coveredPct, weakestDbm, mainApId }) => ({
+        roomId,
+        coveredPct,
+        weakestDbm,
+        mainApId,
+      })),
+    };
+  },
   network_plan: net.plan,
   network_topology: net.topology,
   read_strip_product(_p, _item, { url }) {

@@ -34,6 +34,7 @@ import { NumberField, OptionalNumberField, SelectField, TextField } from './fiel
 import { NetworkLinks, issueText } from './NetworkLinks';
 import { RackCheck, RackDocs } from './RackCheck';
 import { VlanPlan } from './VlanPlan';
+import { WifiCoverage } from './WifiCoverage';
 import { cableKey, metres, useCables } from './routing';
 
 /** Nabídka typů kabelů (obecné názvy, ne normové hodnoty; Q69 – vybírá uživatel, lze psát vlastní). */
@@ -127,6 +128,7 @@ export function RackView() {
 
       <NetworkLinks />
       {(racks.length > 0 || lvCount > 0) && <VlanPlan />}
+      <WifiCoverage />
       <RackDocs />
 
       {lvCount > 0 && <CablingProposal />}
