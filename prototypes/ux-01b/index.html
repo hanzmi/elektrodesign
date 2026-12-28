@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ElektroDesign – prototyp nabídek</title>
+<meta name="claude:search" content="Klikací prototyp nabídek aplikace pro návrh elektroinstalace domu s ukázkovými daty. Uživatel prochází sedm oblastí, plní deset krátkých úloh bez nápovědy a na konci zkopíruje záznam první volby, kroků a čekání.">
+<style>
+:root {
+  --bg: #f4f6f8; --panel: #fff; --text: #16212e; --muted: #5a6877; --line: #d8e0ea;
+  --accent: #0b5cab; --soft: #e3eefb; --bad: #a4161a; --bad-soft: #fdecec; --draft: #7a4b00; --draft-soft: #fff3d6;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; font: 14px/1.4 'Segoe UI', system-ui, sans-serif; color: var(--text); background: var(--bg); overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed='true'], button[aria-current] { background: var(--soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+button.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.link { border: 0; background: none; color: var(--accent); padding: 2px 0; text-align: left; white-space: normal; }
+button.link:hover { text-decoration: underline; }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 3px solid #f2a900; outline-offset: 1px; }
+input, select, textarea { border: 1px solid #9aa8b6; border-radius: 5px; padding: 4px 7px; background: #fff; width: 100%; }
+h2 { font-size: 16px; margin: 0 0 8px; } h3 { font-size: 13px; margin: 16px 0 6px; }
+p { margin: 0 0 8px; } .muted { color: var(--muted); } .bad { color: var(--bad); }
+#bars { flex: none; background: var(--panel); border-bottom: 1px solid var(--line); }
+#bars > div { display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+#title { height: 42px; } #areas { height: 40px; border-top: 1px solid var(--line); } #tools { height: 37px; border-top: 1px solid var(--line); background: #fafbfc; }
+#title b { white-space: nowrap; } #project { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 260px; }
+.grow { flex: 1; min-width: 0; } .sep { width: 1px; height: 22px; background: var(--line); flex: none; }
+#areas nav { display: flex; gap: 2px; } #areas nav button { border-color: transparent; background: none; }
+#areas nav button[aria-current] { background: var(--accent); color: #fff; }
+#areaSelect { display: none; width: auto; font-weight: 600; }
+.views { display: flex; gap: 4px; overflow-x: auto; }
+#tools { overflow-x: auto; } #tools button { padding: 3px 9px; }
+.badge { background: var(--bad-soft); color: var(--bad); border-radius: 9px; padding: 0 7px; font-weight: 700; margin-left: 4px; }
+#work { flex: 1; display: flex; min-height: 0; position: relative; }
+aside { width: 250px; flex: none; background: var(--panel); overflow: auto; padding: 12px; }
+#left { border-right: 1px solid var(--line); } #right { border-left: 1px solid var(--line); width: 280px; }
+#center { flex: 1; min-width: 0; overflow: auto; display: flex; flex-direction: column; }
+#center.pad { padding: 16px; } #center svg.plan { flex: 1; width: 100%; min-height: 0; background: #fff; }
+.toggle { display: none; }
+.item { display: block; width: 100%; text-align: left; margin-bottom: 4px; }
+.field { display: block; margin-bottom: 8px; } .field span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+table { border-collapse: collapse; width: 100%; background: #fff; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); } td.n, th.n { text-align: right; }
+tr.sel td { background: var(--soft); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; } .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px; } .card button { margin: 0 4px 4px 0; }
+.banner { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: var(--draft-soft); color: var(--draft); border-bottom: 1px solid #e8cf97; }
+.din { display: flex; gap: 4px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; } .din button { height: 110px; min-width: 62px; white-space: normal; }
+.ports { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 8px; }
+.obj { cursor: pointer; } .obj:focus { outline: none; } .obj:focus .hit, .obj:hover .hit { stroke: #f2a900; stroke-width: 3; } .obj.on .hit { stroke: var(--accent); stroke-width: 3; fill: var(--soft); }
+.obj.err .hit { stroke: var(--bad); }
+footer { flex: none; font-size: 12px; color: var(--muted); padding: 4px 12px; border-top: 1px solid var(--line); background: var(--panel); display: flex; gap: 12px; align-items: center; }
+footer select { width: auto; padding: 1px 4px; }
+#trial { position: fixed; left: 50%; transform: translateX(-50%); bottom: 34px; width: min(520px, calc(100vw - 24px)); background: #fff; border: 2px solid #16212e; border-radius: 10px; padding: 10px 14px; box-shadow: 0 8px 30px #0003; z-index: 5; }
+#trial.small { width: auto; } #trial .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+dialog { border: 1px solid var(--line); border-radius: 10px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); } dialog::backdrop { background: #16212e66; }
+dialog header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; } dialog .body { padding: 14px; } dialog header h2 { margin: 0; flex: 1; }
+@media (max-width: 1100px) { #areas nav { display: none; } #areaSelect { display: block; } }
+@media (max-width: 760px) {
+  #logo, #title button[data-act$='do'] span, .hint, #title .sep { display: none; } #title { gap: 4px; } #project { flex: 1 1 40px; } #title .grow { display: none; } #title, #areas, #tools { padding: 0 8px !important; }
+  aside { position: absolute; inset: 0 auto 0 0; z-index: 3; box-shadow: 4px 0 20px #0003; display: none; max-width: 88vw; } #right { inset: 0 0 0 auto; } aside.open { display: block; } .toggle { display: inline-block; }
+  .ports { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<div id="bars">
+  <div id="title"></div>
+  <div id="areas"></div>
+  <div id="tools" role="toolbar" aria-label="Nástroje"></div>
+</div>
+<div id="work"></div>
+<footer>
+  <span class="grow hint">Prototyp s ukázkovými daty. Nic neukládá a s aplikací není propojený.</span>
+  <label>Ukázat stav <select id="states">
+    <option value="">vyberte</option><option value="vychozi">výchozí</option><option value="vybrany">vybraný prvek</option>
+    <option value="chyba">chyba</option><option value="navrh">rozpracovaný návrh</option><option value="rozvadec">rozvaděč</option><option value="osvetleni">osvětlení</option>
+  </select></label>
+  <button id="startTrial">Spustit zkoušku</button>
+</footer>
+<div id="trial" hidden></div>
+<dialog id="dlg"></dialog>
+<script>
+'use strict';
+const AREAS = {
+  domu: ['Domů', { prehled: 'Moje stavby', import: 'Importy', export: 'Exporty', nastaveni: 'Nastavení' }],
+  vykres: ['Výkres', { pudorys: 'Půdorys', elektro: 'Elektro', osvetleni: 'Osvětlení', zdivo: 'Zdivo a instalace', '3d': '3D' }],
+  zapojeni: ['Zapojení', { topologie: 'Topologie', obvody: 'Obvody', kabely: 'Kabely a trasy', knx: 'KNX' }],
+  rozvadece: ['Rozvaděče', { celni: 'Čelní pohled', privody: 'Přívody a jištění', schema: 'Schéma' }],
+  sit: ['Síť', { rack: 'Rack a porty', ethernet: 'Ethernet', slaboproud: 'Slaboproud' }],
+  rozpocet: ['Rozpočet', { soupis: 'Soupis', ceny: 'Výrobky a ceny', nabidky: 'Nabídky', naklady: 'Skutečné náklady' }],
+  realizace: ['Realizace', { denik: 'Deník', prubeh: 'Průběh stavby', dokumentace: 'Dokumentace' }],
+};
+const CATALOG = ['Zásuvka jednonásobná', 'Zásuvka dvojnásobná', 'Vypínač', 'Svítidlo stropní', 'Datová zásuvka'];
+const fresh = () => ({
+  objects: {
+    Z1: { kind: 'Zásuvka', name: 'Zásuvka Z1', room: 'Obývací pokoj', x: 120, y: 62, circuit: 'FA1', height: 300 },
+    Z2: { kind: 'Zásuvka', name: 'Zásuvka Z2', room: 'Obývací pokoj', x: 330, y: 62, circuit: 'FA1', height: 300 },
+    Z3: { kind: 'Zásuvka', name: 'Zásuvka Z3', room: 'Ložnice', x: 620, y: 62, circuit: null, height: 300 },
+    S1: { kind: 'Vypínač', name: 'Vypínač S1', room: 'Obývací pokoj', x: 78, y: 210, circuit: 'FA3', height: 1200 },
+    L1: { kind: 'LED pásek', name: 'LED pásek L1', room: 'Obývací pokoj', x: 240, y: 190, circuit: 'FA3', length: 2.5, wpm: 8, lpm: 800, level: 100, cct: 3000 },
+    RP: { kind: 'Rozvaděč', name: 'Rozvaděč RP', room: 'Chodba', x: 480, y: 330 },
+    SW1: { kind: 'Switch', name: 'Switch SW1', room: 'Chodba', x: 560, y: 330 },
+  },
+  circuits: {
+    FA1: { name: 'FA1 Zásuvky obývák', breaker: 'B16', cable: 'CYKY-J 3×2,5' },
+    FA2: { name: 'FA2 Zásuvky ložnice', breaker: 'B16', cable: 'CYKY-J 3×2,5' },
+    FA3: { name: 'FA3 Osvětlení', breaker: 'B10', cable: 'CYKY-J 3×1,5' },
+  },
+  ports: [1, 2, 3, 4].map((n) => ({ n, to: ['Wi-Fi AP', 'Kamera', 'Televize', 'volný'][n - 1], poe: n < 3 })),
+  routes: 0, diary: [],
+});
+let data = fresh();
+let ui = { area: 'domu', view: 'prehled', sel: null, pick: null, room: null, back: [], checks: false, draft: false, status: 'Uloženo', exported: null, left: false, right: false };
+let history = [], future = [];
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const cz = (n) => n.toLocaleString('cs-CZ');
+const btn = (act, label, { cls = '', pressed, dis, extra = '' } = {}) =>
+  `<button data-act="${esc(act)}" class="${cls}" ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${dis ? 'disabled' : ''} ${extra}>${label}</button>`;
+const findings = () => [
+  ...Object.entries(data.objects).filter(([, o]) => 'circuit' in o && !o.circuit).map(([id, o]) => ({ id, text: `${o.name} nemá obvod`, bad: true })),
+  ...(data.routes ? [] : [{ id: 'Z1', text: 'Obvod FA1 nemá trasu kabelu', bad: false }]),
+];
+const change = (fn) => { history.push(structuredClone(data)); future = []; fn(data); ui.status = 'Uloženo'; };
+const place = () => ({ area: ui.area, view: ui.view, sel: ui.sel, room: ui.room });
+const placeName = (b) => (b.sel ? (data.objects[b.sel]?.name ?? data.circuits[b.sel]?.name) : `${AREAS[b.area][0]}: ${AREAS[b.area][1][b.view]}`);
+/** Přechod do souvisejícího místa: vlevo na liště zůstane návrat. */
+const jump = (to) => { ui.back.push(place()); Object.assign(ui, { room: null }, to, { pick: null }); };
+const go = (area, view) => Object.assign(ui, { area, view: view ?? Object.keys(AREAS[area][1])[0], pick: null, back: [], left: false, right: false });
+
+const ACTIONS = {
+  area: (a) => leave(() => go(a)),
+  view: (v) => leave(() => Object.assign(ui, { view: v, pick: null })),
+  sel: (id) => Object.assign(ui, { sel: id, right: true, pick: null }),
+  room: (r) => Object.assign(ui, { room: r, sel: null, right: true }),
+  back: () => Object.assign(ui, ui.back.pop(), { right: true }),
+  undo: () => { future.push(data); data = history.pop(); }, redo: () => { history.push(data); data = future.pop(); },
+  checks: () => (ui.checks = !ui.checks), left: () => (ui.left = !ui.left), right: () => (ui.right = !ui.right),
+  finding: (id) => { jump({ area: 'vykres', view: 'elektro', sel: id, right: true }); ui.viaFinding = true; },
+  pick: (name) => Object.assign(ui, { pick: ui.pick === name ? null : name, left: false }),
+  delete: () => { const id = ui.sel; change((d) => delete d.objects[id]); ui.sel = null; },
+  circuit: (id) => { if (data.circuits[id]) jump({ area: 'zapojeni', view: 'obvody', sel: id }); },
+  breaker: (id) => jump({ area: 'rozvadece', view: 'celni', sel: id }),
+  light: (id) => jump({ area: 'vykres', view: 'osvetleni', sel: id, room: data.objects[id].room }),
+  toroom: (r) => jump({ area: 'vykres', view: 'osvetleni', sel: null, room: r }),
+  toobj: (id) => jump({ area: 'vykres', view: 'elektro', sel: id }),
+  topanel: () => jump({ area: 'rozvadece', view: 'celni', sel: null }), torack: () => jump({ area: 'sit', view: 'rack', sel: 'SW1' }),
+  propose: () => (ui.draft = true), discard: () => (ui.draft = false),
+  accept: () => { change((d) => (d.routes = 3)); ui.draft = false; },
+  poe: (n) => change((d) => (d.ports[n - 1].poe = !d.ports[n - 1].poe)),
+  addbreaker: () => change((d) => { const n = `FA${Object.keys(d.circuits).length + 1}`; d.circuits[n] = { name: `${n} Rezerva`, breaker: 'B16', cable: '–' }; ui.sel = n; }),
+  export: (what) => exportDialog(what), help: () => dialog('Nápověda', '<p>Vlevo vyberte, co vložit. Uprostřed pracujte. Vpravo upravte výběr. Modré odkazy u výběru vedou na související místa, návrat je vlevo na liště nástrojů.</p>'),
+  info: (what) => dialog(what, '<p>V prototypu není tato část rozpracovaná.</p>'),
+  save: () => dialog('Uložení projektu', `<p>Každá změna se hned ukládá v tomto prohlížeči. Na jiný počítač nebo do zálohy si stáhněte soubor.</p>`, [['Stáhnout .edc', () => { ui.exported = 'edc'; ui.status = 'Staženo'; }, true]]),
+  diary: () => { const v = $('#diary').value.trim(); if (v) change((d) => d.diary.unshift(v)); },
+};
+function leave(then) {
+  if (!ui.draft) return then();
+  dialog('Návrh tras není použitý', '<p>Při odchodu se návrh zahodí. Projekt zůstane beze změny.</p>', [['Zahodit návrh a odejít', () => { ui.draft = false; then(); }], ['Zůstat u návrhu', () => {}, true]]);
+}
+function dialog(title, body, buttons = []) {
+  const d = $('#dlg'); const from = document.activeElement?.dataset?.act;
+  d.innerHTML = `<header><h2>${esc(title)}</h2>${buttons.map(([l, , m], i) => `<button class="${m ? 'main' : ''}" data-dlg="${i}">${esc(l)}</button>`).join('')}<button data-dlg="x">${buttons.length ? 'Zrušit' : 'Zavřít'}</button></header><div class="body">${body}</div>`;
+  d.setAttribute('aria-label', title);
+  d.onclick = (e) => { const b = e.target.closest('[data-dlg]'); if (!b) return; log(b.textContent); if (b.dataset.dlg !== 'x') buttons[b.dataset.dlg][1](d); d.close(); render(); };
+  d.onclose = () => { const el = [...document.querySelectorAll('[data-act]')].find((x) => x.dataset.act === from); el?.focus(); };
+  d.showModal();
+}
+const EXPORTS = { edc: 'Projekt .edc', schema: 'Schéma rozvaděče', vykres: 'Výkres podlaží', soupis: 'Soupis prvků', knx: 'Skupinové adresy KNX' };
+function exportDialog(what) {
+  const scope = { edc: 'celý projekt', schema: 'rozvaděč RP', vykres: '1. podlaží', soupis: 'celý projekt', knx: 'celý projekt' };
+  dialog('Stáhnout soubor', `<label class="field"><span>Dokument</span><select id="exWhat">${Object.entries(EXPORTS).map(([k, l]) => `<option value="${k}" ${k === what ? 'selected' : ''}>${l} (${scope[k]})</option>`).join('')}</select></label><label class="field"><span>Formát</span><select><option>${what === 'edc' ? '.edc' : what === 'soupis' ? 'XLSX' : 'PDF'}</option></select></label>`,
+    [['Stáhnout', (d) => { ui.exported = d.querySelector('#exWhat').value; ui.status = 'Staženo'; }, true]]);
+}
+
+function toolbar() {
+  const t = [];
+  if (ui.back.length) t.push(btn('back', `← Zpět: ${esc(placeName(ui.back.at(-1)))}`, { cls: 'main' }));
+  if (left()) t.push(btn('left', '☰ Seznam', { cls: 'toggle', pressed: ui.left }));
+  if (right()) t.push(btn('right', 'Vlastnosti', { cls: 'toggle', pressed: ui.right }));
+  const before = t.length;
+  const more = {
+    'vykres.pudorys': [['info:Stěna', 'Stěna'], ['info:Dveře a okna', 'Dveře a okna'], ['info:Místnost', 'Místnost'], ['export:vykres', 'Výkres PDF']],
+    'vykres.elektro': [['info:Navrhnout zapojení', 'Navrhnout zapojení'], ['export:vykres', 'Výkres PDF']],
+    'vykres.osvetleni': [['pick:Svítidlo stropní', '+ Svítidlo'], ['info:Kontrola osvětlení', 'Kontrola osvětlení']],
+    'zapojeni.kabely': [['info:Nakreslit trasu', 'Nakreslit trasu'], ['propose', 'Navrhnout trasy']],
+    'zapojeni.topologie': [['propose', 'Navrhnout trasy']], 'zapojeni.knx': [['export:knx', 'Stáhnout adresy']],
+    'rozvadece.celni': [['addbreaker', '+ Jistič'], ['info:Chránič', '+ Chránič'], ['export:schema', 'Schéma PDF']],
+    'rozvadece.schema': [['export:schema', 'Schéma PDF']], 'rozvadece.privody': [['export:schema', 'Schéma PDF']],
+    'rozpocet.soupis': [['export:soupis', 'Stáhnout XLSX']],
+  }[`${ui.area}.${ui.view}`] ?? [];
+  for (const [a, l] of more) t.push(btn(a, l, { pressed: a.startsWith('pick') ? ui.pick === a.slice(5) : undefined }));
+  if (t.length === before && !ui.back.length) t.push('<span class="muted" style="white-space:nowrap">V tomto pohledu nejsou zvláštní nástroje.</span>');
+  return t.join('');
+}
+
+function plan() {
+  const light = ui.view === 'osvetleni';
+  const obj = ([id, o]) => {
+    const on = ui.sel === id, dim = light && !['LED pásek', 'Svítidlo', 'Vypínač'].includes(o.kind);
+    const hit = o.kind === 'LED pásek' ? `<rect class="hit" x="${o.x - 70}" y="${o.y - 9}" width="140" height="18" rx="4" fill="#fff" stroke="#7a8794"/><line x1="${o.x - 62}" x2="${o.x + 62}" y1="${o.y}" y2="${o.y}" stroke="#d18b00" stroke-width="5" stroke-dasharray="8 5"/>`
+      : `<rect class="hit" x="${o.x - 17}" y="${o.y - 17}" width="34" height="34" rx="6" fill="#fff" stroke="#7a8794"/><text x="${o.x}" y="${o.y + 5}" text-anchor="middle" font-size="13" font-weight="700">${esc({ Zásuvka: 'Z', Vypínač: 'V', Rozvaděč: 'RP', Switch: 'SW', Svítidlo: '✳', 'Datová zásuvka': 'D' }[o.kind] ?? '?')}</text>`;
+    const err = 'circuit' in o && !o.circuit;
+    return `<g class="obj ${on ? 'on' : ''} ${err ? 'err' : ''}" opacity="${dim ? 0.35 : 1}" tabindex="0" role="button" aria-label="${esc(o.name)}" data-act="sel:${id}"><rect x="${o.x - (o.kind === 'LED pásek' ? 70 : 30)}" y="${o.y - 18}" width="${o.kind === 'LED pásek' ? 140 : 60}" height="54" fill="transparent"/>${hit}<text x="${o.x}" y="${o.y + 32}" text-anchor="middle" font-size="11" fill="${err ? '#a4161a' : '#5a6877'}">${esc(id)}${err ? ' ! bez obvodu' : o.circuit ? ' · ' + o.circuit : ''}</text></g>`;
+  };
+  const rooms = [['Obývací pokoj', 40, 40, 390, 330], ['Ložnice', 440, 40, 320, 200], ['Chodba', 440, 250, 320, 120]];
+  return `<svg class="plan" viewBox="0 0 800 410" role="group" aria-label="Půdorys 1. podlaží">${rooms.map(([n, x, y, w, h]) => `<g data-room="${n}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${ui.room === n ? '#e3eefb' : '#fbfcfd'}" stroke="#48566a" stroke-width="10"/><text x="${x + w / 2}" y="${y + h - 14}" text-anchor="middle" font-size="13" fill="#5a6877">${n}</text></g>`).join('')}${data.routes ? '<path d="M120 62H620M480 330V62" fill="none" stroke="#d35400" stroke-width="2"/>' : ''}${Object.entries(data.objects).map(obj).join('')}</svg>`;
+}
+const table = (head, rows) => `<div style="overflow-x:auto"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+const byCircuit = (id) => Object.entries(data.objects).filter(([, o]) => o.circuit === id);
+
+function center() {
+  const key = `${ui.area}.${ui.view}`;
+  if (ui.area === 'vykres') return ui.view === 'zdivo' || ui.view === '3d' ? `<p class="muted" style="padding:16px">Pohled ${AREAS.vykres[1][ui.view]} v prototypu není rozpracovaný.</p>` : `${ui.pick ? `<div class="banner" style="background:var(--soft);color:var(--accent);border-color:#b9d3f2">Vkládáte: <b>${esc(ui.pick)}</b>. Klikněte do místnosti. ${btn('pick:' + ui.pick, 'Zrušit')}</div>` : ''}${plan()}`;
+  switch (key) {
+    case 'domu.prehled': return `<h2>Moje stavby</h2><div class="cards"><div class="card"><h3>Ukázkový dům</h3><p class="muted">Otevřený projekt, uloženo v prohlížeči</p>${btn('area:vykres', 'Otevřít výkres', { cls: 'main' })}${btn('export:edc', 'Stáhnout .edc')}${btn('info:Zálohy', 'Zálohy')}</div><div class="card"><h3>Jiná stavba</h3>${btn('info:Nová stavba', 'Nová stavba')}${btn('info:Otevřít soubor .edc', 'Otevřít .edc')}</div></div>`;
+    case 'domu.import': return `<h2>Importy</h2><div class="cards"><div class="card"><h3>Stavba</h3>${btn('info:Půdorys PDF nebo obrázek', 'Půdorys PDF nebo obrázek')}${btn('info:IFC', 'IFC')}</div><div class="card"><h3>Elektro</h3>${btn('info:Popisky obvodů', 'Popisky obvodů')}${btn('info:Rozvaděč z výkresu', 'Rozvaděč z výkresu')}${btn('info:Projekt ETS', 'Projekt ETS')}</div><div class="card"><h3>Katalog</h3>${btn('info:Katalog CSV', 'Katalog CSV')}</div></div>`;
+    case 'domu.export': return `<h2>Exporty</h2><div class="cards">${Object.entries(EXPORTS).map(([k, l]) => `<div class="card"><h3>${l}</h3>${btn('export:' + k, 'Stáhnout')}</div>`).join('')}</div>`;
+    case 'domu.nastaveni': return `<h2>Nastavení</h2><div class="cards"><div class="card"><h3>Zobrazení</h3>${btn('info:Jednoduchý režim', 'Jednoduchý režim')}</div><div class="card"><h3>Připojení</h3>${btn('info:Připojení MCP', 'Připojení MCP')}</div></div>`;
+    case 'zapojeni.obvody': return `<h2>Obvody</h2>${table(['Obvod', 'Jistič', 'Kabel', 'Prvky'], Object.entries(data.circuits).map(([id, c]) => `<tr class="${ui.sel === id ? 'sel' : ''}"><td>${btn('sel:' + id, esc(c.name), { cls: 'link' })}</td><td>${c.breaker}</td><td>${c.cable}</td><td>${byCircuit(id).map(([i]) => i).join(', ') || '–'}</td></tr>`))}`;
+    case 'zapojeni.kabely': return `${ui.draft ? `<div class="banner" role="status"><b>Návrh, zatím neuloženo:</b> 3 trasy, 41 m kabelu. ${btn('accept', 'Použít návrh', { cls: 'main' })}${btn('discard', 'Zahodit')}</div>` : ''}<div style="padding:16px"><h2>Kabely a trasy</h2>${table(['Kabel', 'Typ', 'Trasa'], Object.entries(data.circuits).slice(0, 3).map(([id, c]) => `<tr><td>${id}</td><td>${c.cable}</td><td>${data.routes ? 'T' + id.slice(2) : ui.draft ? '<i>navržená</i>' : '<span class="bad">chybí</span>'}</td></tr>`))}</div>`;
+    case 'zapojeni.topologie': return `<h2>Topologie</h2><div class="card">${btn('topanel', 'Rozvaděč RP')}<ul>${Object.entries(data.circuits).map(([id, c]) => `<li>${btn('circuit:' + id, esc(c.name), { cls: 'link' })}: ${byCircuit(id).map(([i]) => btn('toobj:' + i, i, { cls: 'link' })).join(', ') || 'bez prvků'}</li>`).join('')}</ul></div>`;
+    case 'rozvadece.celni': return `<h2>Rozvaděč RP</h2><div class="din" role="group" aria-label="Lišta DIN 1">${btn('info:Hlavní vypínač', 'QS1<br>40 A')}${btn('info:Chránič FI1', 'FI1<br>40/0,03')}${Object.entries(data.circuits).map(([id, c]) => btn('sel:' + id, `${id}<br>${c.breaker}`, { pressed: ui.sel === id })).join('')}</div>`;
+    case 'rozvadece.privody': return `<h2>Přívody a jištění</h2>${table(['Přístroj', 'Jištění', 'Napájí'], Object.entries(data.circuits).map(([id, c]) => `<tr><td>${id}</td><td>${c.breaker}</td><td>${byCircuit(id).map(([i]) => i).join(', ') || '–'}</td></tr>`))}`;
+    case 'rozvadece.schema': return `<h2>Schéma RP</h2><div class="card"><p>Přívod → QS1 → FI1 → ${Object.keys(data.circuits).join(', ')}</p>${btn('export:schema', 'Stáhnout PDF')}</div>`;
+    case 'sit.rack': return `<h2>Switch SW1</h2><div class="ports">${data.ports.map((p) => `<div class="card"><b>Port ${p.n}</b><p class="muted">${p.to}</p>${btn('poe:' + p.n, `PoE ${p.poe ? 'zapnuté' : 'vypnuté'}`, { pressed: p.poe, extra: `aria-label="PoE portu ${p.n}"` })}</div>`).join('')}</div>`;
+    case 'sit.ethernet': case 'sit.slaboproud': return `<h2>${AREAS.sit[1][ui.view]}</h2>${table(['Zařízení', 'Port'], data.ports.map((p) => `<tr><td>${p.to}</td><td>${btn('torack', 'SW1 port ' + p.n, { cls: 'link' })}</td></tr>`))}`;
+    case 'rozpocet.soupis': return `<h2>Soupis</h2>${table(['Položka', 'Počet'], Object.entries(Object.values(data.objects).reduce((m, o) => ((m[o.kind] = (m[o.kind] ?? 0) + 1), m), {})).map(([k, n]) => `<tr><td>${k}</td><td class="n">${n} ks</td></tr>`))}`;
+    case 'realizace.denik': return `<h2>Stavební deník</h2><div class="card"><label class="field"><span>Dnešní zápis</span><textarea id="diary" rows="3"></textarea></label>${btn('diary', 'Zapsat', { cls: 'main' })}</div>${data.diary.map((d) => `<div class="card" style="margin-top:8px">${esc(d)}</div>`).join('')}`;
+    default: return `<h2>${AREAS[ui.area][1][ui.view]}</h2><p class="muted">Tento pohled v prototypu není rozpracovaný.</p>`;
+  }
+}
+function left() {
+  if (ui.area !== 'vykres') return null;
+  if (ui.view === 'osvetleni') return `<h2>Místnosti</h2>${['Obývací pokoj', 'Ložnice', 'Chodba'].map((r) => btn('room:' + r, r, { cls: 'item', pressed: ui.room === r })).join('')}<h3>Světla</h3>${Object.entries(data.objects).filter(([, o]) => ['LED pásek', 'Svítidlo'].includes(o.kind) && (!ui.room || o.room === ui.room)).map(([id, o]) => btn('sel:' + id, o.name, { cls: 'item', pressed: ui.sel === id })).join('') || '<p class="muted">Žádná.</p>'}`;
+  return `<h2>Katalog</h2><label class="field"><span>Hledat</span><input id="search" type="search" autocomplete="off"></label><div id="catalog">${CATALOG.map((c) => btn('pick:' + c, c, { cls: 'item', pressed: ui.pick === c })).join('')}</div>`;
+}
+function right() {
+  if (ui.checks) return `<h2>Kontroly</h2>${findings().map((f) => `<p>${f.bad ? '<b class="bad">Chyba</b>' : '<b>Upozornění</b>'}<br>${btn('finding:' + f.id, esc(f.text), { cls: 'link' })}</p>`).join('') || '<p>Bez nálezů.</p>'}${btn('checks', 'Zavřít kontroly')}`;
+  const c = data.circuits[ui.sel], o = data.objects[ui.sel];
+  if (c) return `<h2>${esc(c.name)}</h2><p>Jistič <b>${c.breaker}</b>, kabel ${c.cable}</p><h3>Související</h3>${ui.area === 'rozvadece' ? btn('circuit:' + ui.sel, 'Obvod a jeho prvky', { cls: 'link' }) : btn('breaker:' + ui.sel, 'Jistič v rozvaděči RP', { cls: 'link' })}<h3>Prvky obvodu</h3>${byCircuit(ui.sel).map(([id, x]) => `<div>${btn('toobj:' + id, x.name, { cls: 'link' })}</div>`).join('') || '<p class="muted">Žádné.</p>'}`;
+  if (!o) return ['vykres', 'rozvadece', 'zapojeni'].includes(ui.area) ? (ui.room ? `<h2>${ui.room}</h2><p class="muted">Vyberte světlo v místnosti.</p>` : '<h2>Vlastnosti</h2><p class="muted">Vyberte objekt.</p>') : null;
+  if (ui.area !== 'vykres') return null;
+  const field = (k, l, unit) => `<label class="field"><span>${l} (${unit})</span><input data-field="${k}" inputmode="decimal" value="${cz(o[k])}"></label>`;
+  let h = `<h2>${esc(o.name)}</h2><p class="muted">${o.room}</p>`;
+  if ('circuit' in o) h += `<label class="field"><span>Obvod</span><select data-field="circuit"><option value="">bez obvodu</option>${Object.entries(data.circuits).map(([id, x]) => `<option value="${id}" ${o.circuit === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>${o.circuit ? '' : '<p class="bad"><b>Chyba:</b> prvek nemá obvod.</p>'}`;
+  if (o.height) h += field('height', 'Výška', 'mm');
+  if (o.kind === 'LED pásek') h += field('length', 'Délka', 'm') + field('wpm', 'Příkon', 'W/m') + field('lpm', 'Světelný tok', 'lm/m') + `<p>Celkem <b>${cz(o.length * o.wpm)} W</b>, <b>${cz(o.length * o.lpm)} lm</b></p><label class="field"><span>Jas: <b>${o.level} %</b></span><input type="range" min="0" max="100" step="5" value="${o.level}" data-field="level" aria-label="Jas"></label><label class="field"><span>Bílá: <b>${o.cct} K</b></span><input type="range" min="2700" max="6500" step="100" value="${o.cct}" data-field="cct" aria-label="Teplota bílé"></label>`;
+  h += '<h3>Související</h3>';
+  if (o.circuit) h += `<div>${btn('circuit:' + o.circuit, `Obvod ${o.circuit}`, { cls: 'link' })}</div><div>${btn('breaker:' + o.circuit, `Jistič ${o.circuit} v rozvaděči`, { cls: 'link' })}</div>`;
+  if (o.kind === 'LED pásek' && ui.view !== 'osvetleni') h += `<div>${btn('light:' + ui.sel, 'Upravit v Osvětlení', { cls: 'link' })}</div>`;
+  h += `<div>${btn('toroom:' + o.room, `Osvětlení místnosti ${o.room}`, { cls: 'link' })}</div>`;
+  if (o.kind === 'Rozvaděč') h += `<div>${btn('topanel', 'Otevřít rozvaděč', { cls: 'link' })}</div><div>${btn('export:schema', 'Schéma PDF', { cls: 'link' })}</div>`;
+  if (o.kind === 'Switch') h += `<div>${btn('torack', 'Otevřít porty', { cls: 'link' })}</div>`;
+  return h + `<h3>Úpravy</h3>${btn('delete', 'Smazat')}`;
+}
+
+function render() {
+  const n = findings().length, focus = document.activeElement?.closest?.('[data-act]')?.dataset.act;
+  $('#title').innerHTML = `<b id="logo">ElektroDesign</b><span id="project">Ukázkový dům</span>${btn('save', ui.status, { cls: 'link', extra: 'id="status"' })}<span class="grow"></span>${btn('undo', '↶ <span>Zpět</span>', { dis: !history.length, extra: 'aria-label="Vrátit změnu"' })}${btn('redo', '↷ <span>Znovu</span>', { dis: !future.length, extra: 'aria-label="Znovu provést změnu"' })}<span class="sep"></span>${btn('checks', `Kontroly${n ? `<span class="badge">${n}</span>` : ''}`, { pressed: ui.checks })}${btn('help', 'Nápověda')}`;
+  $('#areas').innerHTML = `<nav aria-label="Oblasti">${Object.entries(AREAS).map(([k, [l]]) => `<button data-act="area:${k}" ${k === ui.area ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav><select id="areaSelect" aria-label="Oblast">${Object.entries(AREAS).map(([k, [l]]) => `<option value="${k}" ${k === ui.area ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="sep"></span><div class="views" role="group" aria-label="Pohledy">${Object.entries(AREAS[ui.area][1]).map(([k, l]) => btn('view:' + k, l, { pressed: k === ui.view })).join('')}</div>`;
+  $('#tools').innerHTML = toolbar();
+  const [l, r] = [left(), right()];
+  const pad = ui.area !== 'vykres' && `${ui.area}.${ui.view}` !== 'zapojeni.kabely';
+  $('#work').innerHTML = `${l ? `<aside id="left" class="${ui.left ? 'open' : ''}" aria-label="Seznam">${l}</aside>` : ''}<main id="center" class="${pad ? 'pad' : ''}">${center()}</main>${r ? `<aside id="right" class="${ui.right || ui.checks ? 'open' : ''}" aria-label="Vlastnosti">${r}</aside>` : ''}`;
+  if (focus) [...document.querySelectorAll('[data-act]')].find((x) => x.dataset.act === focus)?.focus();
+  checkGoal();
+}
+function act(name, label) {
+  const i = name.indexOf(':'), [key, arg] = i < 0 ? [name] : [name.slice(0, i), name.slice(i + 1)];
+  if (key === 'propose' && ui.view !== 'kabely') ui.view = 'kabely';
+  log(label); ACTIONS[key](arg); render();
+}
+const labelOf = (el) => el.getAttribute('aria-label') ?? el.textContent.trim().replace(/\s+/g, ' ');
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#trial, footer, dialog')) return;
+  const el = e.target.closest('[data-act]');
+  if (el && !ui.pick) return el.disabled ? null : act(el.dataset.act, labelOf(el));
+  const room = e.target.closest('[data-room]')?.dataset.room;
+  if (ui.pick && e.target.closest('svg.plan')) {
+    const svg = $('svg.plan'), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const at = room ?? (p.x < 435 ? 'Obývací pokoj' : p.y < 245 ? 'Ložnice' : 'Chodba'), name = ui.pick;
+    const kind = name.startsWith('Zásuvka') ? 'Zásuvka' : name.startsWith('Svítidlo') ? 'Svítidlo' : name;
+    const id = `N${Object.keys(data.objects).length + 1}`;
+    log(`Výkres: ${at}`);
+    change((d) => (d.objects[id] = { kind, type: name, name: `${name} ${id}`, room: at, x: Math.round(p.x), y: Math.round(p.y), circuit: null, height: 300 }));
+    Object.assign(ui, { sel: id, pick: null, right: true });
+    return render();
+  }
+  if (el) return el.disabled ? null : act(el.dataset.act, labelOf(el));
+  if (room) act('room:' + room, `Místnost ${room}`);
+  else if (e.target.closest('button, select, input, textarea, a') === null) log(`(klik mimo: ${e.target.closest('aside') ? 'panel' : 'plocha'})`);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('g.obj') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act(e.target.closest('g.obj').dataset.act, labelOf(e.target.closest('g.obj'))); }
+  if (e.key === 'Escape' && ui.pick) { ui.pick = null; render(); }
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'search') { const q = e.target.value.toLowerCase(); for (const b of document.querySelectorAll('#catalog button')) b.hidden = !b.textContent.toLowerCase().includes(q); }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'areaSelect') return act('area:' + t.value, `Oblast ${AREAS[t.value][0]}`);
+  if (t.id === 'states') { showState(t.value); t.value = ''; return; }
+  const k = t.dataset.field; if (!k) return;
+  const id = ui.sel, v = k === 'circuit' ? t.value || null : Number(t.value.replace(/\s/g, '').replace(',', '.'));
+  log(`Změna: ${k}`);
+  if (k !== 'circuit' && !(v >= 0 && Number.isFinite(v))) { t.setAttribute('aria-invalid', 'true'); t.insertAdjacentHTML('afterend', '<span class="bad">Zadejte nezáporné číslo. Hodnota se nezměnila.</span>'); return; }
+  change((d) => (d.objects[id][k] = v)); render();
+});
+function showState(s) {
+  data = fresh(); history = []; future = [];
+  Object.assign(ui, { sel: null, room: null, pick: null, back: [], checks: false, draft: false, right: false, left: false, exported: null, viaFinding: false });
+  const to = { vychozi: ['domu', 'prehled'], vybrany: ['vykres', 'elektro', 'Z1'], chyba: ['vykres', 'elektro', 'Z3'], navrh: ['zapojeni', 'kabely'], rozvadec: ['rozvadece', 'celni', 'FA1'], osvetleni: ['vykres', 'osvetleni', 'L1'] }[s] ?? ['domu', 'prehled'];
+  Object.assign(ui, { area: to[0], view: to[1], sel: to[2] ?? null, right: !!to[2] });
+  if (s === 'navrh') ui.draft = true; if (s === 'osvetleni') ui.room = 'Obývací pokoj';
+  render();
+}
+
+// ---- zkouška bez navádění
+const onPlan = (id) => ui.area === 'vykres' && ui.sel === id;
+const TASKS = [
+  ['Vložte do ložnice dvojzásuvku.', () => Object.values(data.objects).some((o) => o.type === 'Zásuvka dvojnásobná' && o.room === 'Ložnice')],
+  ['Jedna zásuvka nemá obvod. Připojte ji k obvodu FA2.', () => data.objects.Z3?.circuit === 'FA2'],
+  ['Zjistěte v rozvaděči, jaký jistič jistí zásuvku Z1. Pak se vraťte k zásuvce ve výkresu.', () => trial.seen.has('rozvadece:FA1') && onPlan('Z1')],
+  ['Nechte navrhnout trasy kabelů a návrh přijměte.', () => data.routes > 0],
+  ['Ztlumte LED pásek v obývacím pokoji na 50 %.', () => data.objects.L1?.level === 50],
+  ['Zjistěte, co je v projektu špatně, a přejděte přímo na dotčený prvek.', () => ui.viaFinding],
+  ['Vypněte PoE na portu 2.', () => !data.ports[1].poe],
+  ['Stáhněte schéma rozvaděče v PDF.', () => ui.exported === 'schema'],
+  ['Stáhněte si celý projekt do souboru.', () => ui.exported === 'edc'],
+  ['Zapište do stavebního deníku, že jste dnes sekali drážky.', () => data.diary.length > 0],
+];
+let trial = null;
+const PAUSE_S = 5;
+function log(label) {
+  if (!trial?.running) return;
+  const now = performance.now(), wait = (now - trial.last) / 1000; trial.last = now;
+  trial.steps.push({ co: label, kde: `${AREAS[ui.area][0]} / ${AREAS[ui.area][1][ui.view]}`, cekaniS: Math.round(wait * 10) / 10 });
+}
+function checkGoal() {
+  if (!trial?.running) return;
+  if (ui.sel) trial.seen.add(`${ui.area}:${ui.sel}`);
+  if (TASKS[trial.i][1]()) finishTask(true);
+}
+function startTask() {
+  showState('vychozi');
+  Object.assign(trial, { running: true, steps: [], seen: new Set(), last: performance.now(), start: performance.now() });
+  trialView();
+}
+function finishTask(ok) {
+  trial.done = trial.i;
+  trial.running = false;
+  trial.results.push({ uloha: TASKS[trial.i][0], splneno: ok, prvniVolba: trial.steps[0]?.co ?? null, kroku: trial.steps.length, casS: Math.round((performance.now() - trial.start) / 1000), vahani: trial.steps.filter((s) => s.cekaniS >= PAUSE_S), kroky: trial.steps, poznamka: '' });
+  trialView();
+}
+function trialView() {
+  const el = $('#trial'); el.hidden = !trial; $('#startTrial').hidden = !!trial;
+  if (!trial) return;
+  const r = trial.results.at(-1);
+  if (trial.i >= TASKS.length) {
+    el.innerHTML = `<b>Hotovo, děkuji.</b> Splněno ${trial.results.filter((x) => x.splneno).length} z ${TASKS.length}.<p class="muted">Záznam obsahuje první volby, kroky, čekání a poznámky. Zůstává jen v tomto okně, dokud ho nezkopírujete nebo nestáhnete. V náhledu na claude.ai stažení nefunguje.</p><div class="row"><button class="main" data-t="copy">Kopírovat záznam</button><button data-t="save">Stáhnout záznam</button><button data-t="end">Zavřít</button></div>`;
+  } else if (trial.running) {
+    el.innerHTML = `<span class="muted">Úloha ${trial.i + 1} z ${TASKS.length}</span><br><b>${TASKS[trial.i][0]}</b><div class="row"><button data-t="skip">Nevím, přeskočit</button><button data-t="end">Ukončit</button></div>`;
+  } else if (r && trial.done === trial.i) {
+    el.innerHTML = `<b>${r.splneno ? 'Splněno.' : 'Přeskočeno.'}</b><label class="field"><span>Co bylo nejasné nebo co jste čekali jinde? (nepovinné)</span><textarea id="note" rows="2"></textarea></label><div class="row"><button class="main" data-t="next">Další</button></div>`;
+  } else el.innerHTML = `<b>Zkouška nabídek</b><p>${TASKS.length} krátkých úloh. Zkuste je po svém, nejde o správnou cestu. Každá začíná v Domů.</p><div class="row"><button class="main" data-t="begin">Začít</button><button data-t="end">Zavřít</button></div>`;
+}
+const report = () => JSON.stringify({ prototyp: 'ux-01b/1', okno: `${innerWidth}×${innerHeight}`, vysledky: trial.results }, null, 2);
+$('#trial').addEventListener('click', async (e) => {
+  const t = e.target.dataset.t; if (!t) return;
+  if (t === 'begin') startTask();
+  if (t === 'skip') { trial.done = trial.i; finishTask(false); }
+  if (t === 'next') { trial.results.at(-1).poznamka = $('#note').value.trim(); trial.i++; trial.done = -1; if (trial.i < TASKS.length) startTask(); else trialView(); }
+  if (t === 'end') { trial = null; trialView(); }
+  if (t === 'copy') { try { await navigator.clipboard.writeText(report()); e.target.textContent = 'Zkopírováno'; } catch { e.target.textContent = 'Kopírování není povolené'; } }
+  if (t === 'save') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([report()], { type: 'application/json' })); a.download = 'zkouska-nabidek.json'; a.click(); }
+});
+$('#startTrial').addEventListener('click', () => { trial = { i: 0, results: [], done: -1, running: false }; trialView(); });
+showState(new URLSearchParams(location.search).get('stav') ?? 'vychozi');
+</script>
+</body>
+</html>
