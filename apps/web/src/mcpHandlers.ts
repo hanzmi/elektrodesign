@@ -57,6 +57,7 @@ import { routedFor, tableFor } from './editor/routing';
 import i18n from './i18n';
 import { circuitTable, panelCheck, panelWiring } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
+import { airBalance, irrigationZones, serviceQuantities, serviceReport } from '@ed/services';
 import {
   masonryCorners,
   buildingModel,
@@ -820,6 +821,17 @@ const handlers: Handlers = {
           }
         : {}),
     };
+  },
+  service_check(p, _item, { view, offset, limit }) {
+    const report = serviceReport(p);
+    if (view === 'balance') return airBalance(p);
+    const rows: object[] =
+      view === 'zones'
+        ? irrigationZones(p, report)
+        : view === 'quantities'
+          ? serviceQuantities(p, report).map(({ sources: _sources, ...q }) => q)
+          : report[view];
+    return { ...page(rows, { offset, limit }), issues: report.issues.length };
   },
   masonry_order(p, _item, { cuts }) {
     const { orders, issues } = masonryQuantities(p);

@@ -76,6 +76,7 @@ export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { i
   for (const z of Object.values(draft.protectionZones))
     if (z.floorId === id) delete draft.protectionZones[z.id];
   for (const x of Object.values(draft.passages)) if (x.floorId === id) delete draft.passages[x.id];
+  for (const x of Object.values(draft.units)) if (x.floorId === id) delete draft.units[x.id];
   draft.floorOrder = draft.floorOrder.filter((f) => f !== id);
   // kaskáda: entity půdorysu na podlaží
   const wallIds = new Set<string>();
@@ -115,7 +116,7 @@ export const setFloorFlags = defineCommand<{ id: Id; locked?: boolean; origin?: 
 
 /** Klíč řádku společného výkazu. */
 export const isBomKey = (key: string) =>
-  /^(device|frame|box|cable|panel|work|rack|network|masonry|lintel|ring|insulation|layer|ledPart|masonryAux):/.test(
+  /^(device|frame|box|accessory|pipe|fitting|unit|cable|panel|work|rack|network|masonry|lintel|ring|insulation|layer|ledPart|masonryAux):/.test(
     key,
   );
 

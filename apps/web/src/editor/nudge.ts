@@ -1,3 +1,4 @@
+import { saveUnit } from '@ed/services';
 import type { Command, Id, Point, Project } from '@ed/core';
 import {
   applies,
@@ -189,6 +190,11 @@ export function nudge(
           boundary: { kind: 'manual', polygon: room.boundary.polygon.map(translate) },
         }),
       ];
+    }
+    case 'unit': {
+      const u = p.units[id]!;
+      if (u.locked || u.floorId !== floorId) return 'nudge.locked';
+      return [saveUnit({ id, floorId, ...translate(u), kind: u.kind, name: u.name })];
     }
     case 'routeNode':
     case 'routeEdge': {

@@ -1,3 +1,5 @@
+import type { PipeSpec } from '@ed/geometry';
+import type { UnitKind } from '@ed/core';
 import type { DisciplineId } from '@ed/lowvoltage';
 import type { EquipmentClipboard } from '@ed/geometry';
 import {
@@ -35,6 +37,7 @@ export type Tool =
   | 'device'
   | 'route'
   | 'riser'
+  | 'service'
   | 'calibrate'
   | 'align';
 
@@ -49,7 +52,8 @@ export type Selection =
         | 'device'
         | 'assembly'
         | 'routeNode'
-        | 'routeEdge';
+        | 'routeEdge'
+        | 'unit';
       id: Id;
     }
   /** Vodič prvku (M4b): `id` je prvek, `cable` druh kabelu. */
@@ -75,6 +79,10 @@ export interface ToolSettings {
   /** Nástroj Trasa (M4): typ uložení a výška nových uzlů (null = pod stropem). */
   routeLaying: Exclude<RouteLaying, 'riser'>;
   routeZMm: number | null;
+  /** Co nová trasa povede: null = kabely, jinak potrubí. */
+  routePipe: PipeSpec | null;
+  /** Druh zařízení, který vkládá nástroj TZB. */
+  unitKind: UnitKind;
   /** Vrstvy tras a instalačních zón. */
   showRoutes: boolean;
   showZones: boolean;
@@ -235,6 +243,7 @@ function selectionCollection(kind: NonNullable<Selection>['kind']) {
       assembly: 'assemblies',
       routeNode: 'routeNodes',
       routeEdge: 'routeEdges',
+      unit: 'units',
       // vodič se pozná podle svého prvku
       cable: 'devices',
     } as const satisfies Record<NonNullable<Selection>['kind'], string>
@@ -301,6 +310,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       cableColors: 'kind',
       routeLaying: 'wallChase',
       routeZMm: null,
+      routePipe: null,
+      unitKind: 'supplyVent',
       showRoutes: true,
       showZones: false,
       discipline: 'all',

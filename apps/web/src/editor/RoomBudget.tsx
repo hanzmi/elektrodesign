@@ -77,6 +77,16 @@ export function Budget({
       const pos = device && resolveDevice(project, device);
       return pos ? { floorId: device.floorId, points: [pos.pose], heightMm: pos.heightMm } : null;
     }
+    if (at.kind === 'unit') {
+      const u = project.units[at.id];
+      return u ? { floorId: u.floorId, points: [u], heightMm: null } : null;
+    }
+    if (at.kind === 'routeEdge') {
+      const e = project.routeEdges[at.id];
+      const a = e && project.routeNodes[e.a];
+      const b = e && project.routeNodes[e.b];
+      return a && b ? { floorId: a.floorId, points: [a, b], heightMm: null } : null;
+    }
     const opening = at.kind === 'opening' ? project.openings[at.id] : undefined;
     const wall = project.walls[opening?.wallId ?? at.id];
     const a = wall && project.wallNodes[wall.startNode],
@@ -94,6 +104,12 @@ export function Budget({
         .filter(Boolean)
         .join(' · ');
     }
+    if (at.kind === 'unit') {
+      const u = project.units[at.id]!;
+      return [t(`services.kind.${u.kind}`), u.name].filter(Boolean).join(' · ');
+    }
+    if (at.kind === 'routeEdge')
+      return project.routes[project.routeEdges[at.id]!.routeId]?.label ?? '';
     if (at.kind === 'opening') {
       const o = project.openings[at.id]!;
       return [t(`openingKind.${o.kind}`), o.code, `${o.widthMm} × ${o.heightMm} mm`]

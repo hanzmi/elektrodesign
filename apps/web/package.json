@@ -19,6 +19,7 @@
     "@ed/io": "workspace:^",
     "@ed/lowvoltage": "workspace:^",
     "@ed/rules": "workspace:^",
+    "@ed/services": "workspace:^",
     "@expo-google-fonts/noto-sans": "0.4.2",
     "@fluentui/react-components": "^9.75.3",
     "@fluentui/react-icons": "^2.0.347",

@@ -1,0 +1,45 @@
+dialog.services {
+  width: min(900px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+}
+dialog.services header,
+dialog.services li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+}
+dialog.services ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+dialog.services li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line, #e4e7ec);
+}
+dialog.services table {
+  width: 100%;
+  border-collapse: collapse;
+}
+dialog.services th,
+dialog.services td {
+  text-align: right;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line, #e4e7ec);
+  font-variant-numeric: tabular-nums;
+}
+dialog.services th:first-child,
+dialog.services td:first-child {
+  text-align: left;
+}
+.unit-port {
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 6px;
+  margin: 8px 0;
+}
+
+dialog.services label {
+  max-width: 300px;
+}

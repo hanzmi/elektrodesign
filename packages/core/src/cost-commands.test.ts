@@ -12,7 +12,7 @@ import {
   updateCostSettings,
   useOffer as chooseOffer,
 } from './cost-commands';
-import { saveInvoice, setMaterialPrice } from './commands';
+import { isBomKey, saveInvoice, setMaterialPrice } from './commands';
 import type { Id } from './ids';
 import type { Project } from './model';
 import { fixture } from './testing';
@@ -160,4 +160,10 @@ it('štítky jde přejmenovat, přidat a smazat i s použitím, množství zůst
     'cable:b': { none: { ordered: 3, delivered: 0, installed: 0 } },
   });
   expect(() => run(removeCostStatus({ id: 'approved' }))).toThrow('Neznámý štítek');
+});
+
+it('vlastní cenu přijme každá skupina celkového soupisu', () => {
+  for (const key of ['accessory:LISTA', 'pipe:["cold"]', 'fitting:[]', 'unit:[]', 'device:X'])
+    expect(isBomKey(key), key).toBe(true);
+  expect(isBomKey('neznámé:1')).toBe(false);
 });

@@ -56,6 +56,8 @@ import {
   SaveRegular,
   SparkleRegular,
   TableRegular,
+  DropRegular,
+  ClipboardTaskListLtrRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
 import { DcBars, useDcBalance } from './editor/DcBars';
@@ -86,6 +88,9 @@ import { LazyPart } from './editor/LazyPart';
 const LiveMcp = lazy(() => import('./LiveMcp').then((m) => ({ default: m.LiveMcp })));
 const FloorDrawingDialog = lazy(() =>
   import('./export/FloorDrawingDialog').then((m) => ({ default: m.FloorDrawingDialog })),
+);
+const ServicesDialog = lazy(() =>
+  import('./editor/ServicesDialog').then((m) => ({ default: m.ServicesDialog })),
 );
 
 const LabelsImportDialog = lazy(() =>
@@ -175,6 +180,7 @@ const TOOL_ICONS: Partial<Record<Tool, ReactElement>> = {
   device: <PlugConnectedRegular />,
   route: <ArrowRoutingRegular />,
   riser: <ArrowUploadRegular />,
+  service: <DropRegular />,
 };
 const TOOL_KEYS: Partial<Record<Tool, string>> = {
   wall: 'W',
@@ -627,6 +633,7 @@ const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
   opening: 'plan',
   equipment: 'plan',
   protect: 'plan',
+  service: 'plan',
   room: 'plan',
   device: 'electro',
   route: 'electro',
@@ -639,6 +646,7 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
   const [chosenTab, setTab] = useState<RibbonTab>('home');
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
   useEffect(() => {
@@ -916,12 +924,27 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
               <ToolButton id="equipment" />
               <ToolButton id="protect" />
             </Group>
+            <Divider vertical className="ribbon-sep" />
+            <Group label={t('services.group')} toolbar>
+              <ToolButton id="service" />
+              <Big
+                icon={<ClipboardTaskListLtrRegular />}
+                label={t('services.open')}
+                onClick={() => setServicesOpen(true)}
+                testId="open-services"
+              />
+            </Group>
             <PlanGallery />
           </>
         )}
         {floorDrawingOpen && (
           <Suspense fallback={null}>
             <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
+          </Suspense>
+        )}
+        {servicesOpen && (
+          <Suspense fallback={null}>
+            <ServicesDialog onClose={() => setServicesOpen(false)} />
           </Suspense>
         )}
         {!panelMode && tab === 'electro' && (

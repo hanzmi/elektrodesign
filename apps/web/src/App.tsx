@@ -1,3 +1,4 @@
+import { removeUnit } from '@ed/services';
 import { SiteDiary } from './editor/SiteDiary';
 import { Lighting } from './editor/LightingButton';
 import { BuildingPreview } from './editor/BuildingPreview';
@@ -442,6 +443,7 @@ export function App() {
           if (selection.kind === 'room') dispatch(removeRoom({ id }));
           if (selection.kind === 'routeNode') dispatch(removeRouteNode({ id }));
           if (selection.kind === 'routeEdge') dispatch(removeRouteEdge({ id }));
+          if (selection.kind === 'unit') dispatch(removeUnit({ id }));
         });
         return;
       }

@@ -13,6 +13,8 @@
 
 Potrubí je trasa s profesí voda, kanalizace, vytápění, větrání nebo plyn a s vnějším průměrem včetně izolace. Kreslí se nástrojem Trasa, má výšky i stoupačky. Kabely ani automatický návrh jí nevedou.
 
+Médium, zařízení, průtoky a spády popisuje [Vzduchotechnika, voda, kanalizace a závlaha](rozvody-tzb.md).
+
 ## Prostupy a kolize
 
 | Místo          | Co se hlásí                                                               |

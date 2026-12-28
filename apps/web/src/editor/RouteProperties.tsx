@@ -3,6 +3,8 @@ import {
   effectiveRouteNodes,
   isPipe,
   LV_SEPARATIONS,
+  MEDIA_OF,
+  type PipeMedium,
   type LvSeparation,
   ROUTE_DISCIPLINES,
   ROUTE_LAYINGS,
@@ -152,6 +154,32 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
               value={route.diameterMm ?? null}
               testId="route-diameter"
               onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, diameterMm: v }))}
+            />
+          )}
+          {pipe && (
+            <OptionalNumberField
+              label={t('services.bore')}
+              value={route.boreMm ?? null}
+              testId="route-bore"
+              onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, boreMm: v }))}
+            />
+          )}
+          {(route.discipline === 'water' || route.discipline === 'ventilation') && (
+            <SelectField
+              label={t('services.mediumTitle')}
+              value={route.medium ?? ''}
+              testId="route-medium"
+              options={[
+                ['', '—'],
+                ...MEDIA_OF[route.discipline].map(
+                  (m) => [m, t(`services.medium.${m}`)] as [string, string],
+                ),
+              ]}
+              onChange={(v) =>
+                dispatch(
+                  setRouteDiscipline({ id: route.id, medium: (v || null) as PipeMedium | null }),
+                )
+              }
             />
           )}
           {route.discipline === 'all' && (

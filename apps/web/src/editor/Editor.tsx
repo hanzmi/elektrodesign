@@ -1,3 +1,5 @@
+import { saveUnit } from '@ed/services';
+import { UnitLayer } from './UnitLayer';
 import { stripSettings } from '../stripTypes';
 import { updateDevice } from '@ed/geometry';
 import { ZoomFitRegular, ZoomInRegular, ZoomOutRegular } from '@fluentui/react-icons';
@@ -1117,7 +1119,9 @@ export function Editor(props: {
             (settings.routeLaying === 'floorConduit' ? 0 : floor.clearHeightMm),
           ...(settings.routeTargetId && project.routes[settings.routeTargetId]
             ? { routeId: settings.routeTargetId }
-            : {}),
+            : settings.routePipe
+              ? { pipe: settings.routePipe }
+              : {}),
         }),
       );
     }
@@ -1243,6 +1247,7 @@ export function Editor(props: {
                 (tool === 'device' && ['device', 'assembly', 'cable'].includes(selection.kind)) ||
                 (tool === 'route' && ['routeNode', 'routeEdge'].includes(selection.kind)) ||
                 (tool === 'riser' && selection.kind === 'routeEdge') ||
+                (tool === 'service' && selection.kind === 'unit') ||
                 selection.kind === tool));
   // klávesy: Enter dokončí, Esc zruší
   useEffect(() => {
@@ -1699,6 +1704,21 @@ export function Editor(props: {
         setRouteDraft([...routeDraft, r]);
         return;
       }
+      case 'service': {
+        // klik mimo vybrané zařízení jen zruší výběr
+        if (selection?.kind === 'unit') return;
+        const s = snapAt(ptr.local, [], undefined, e.evt.shiftKey).point;
+        dispatch(
+          saveUnit({
+            floorId,
+            x: Math.round(s.x),
+            y: Math.round(s.y),
+            kind: settings.unitKind,
+            name: '',
+          }),
+        );
+        return;
+      }
       case 'riser':
         riserFrom(ptr.local);
         return;
@@ -1798,6 +1818,10 @@ export function Editor(props: {
   const endRouteNodeDrag = useStable((id: Id, pos: Point) =>
     dispatch(moveRouteNode({ id, x: Math.round(pos.x), y: Math.round(pos.y) })),
   );
+  const moveUnit = useStable((id: Id, pos: Point) => {
+    const u = project.units[id]!;
+    dispatch(saveUnit({ id, floorId: u.floorId, ...pos, kind: u.kind, name: u.name }));
+  });
   const selectCable = useStable((id: Id, kind: RoutedCable['kind']) => {
     // druhý klik na vybraný vodič vybere trasu pod ním (vodič leží na trase)
     if (selection?.kind === 'cable' && selection.id === id && selection.cable === kind) {
@@ -2460,6 +2484,18 @@ export function Editor(props: {
                   onNodeDragEnd={endRouteNodeDrag}
                 />
               )}
+
+            {floorId && (settings.showRoutes || tool === 'service') && (
+              <UnitLayer
+                project={project}
+                floorId={floorId}
+                px={routePx}
+                selection={selection}
+                pick={selectable || tool === 'service'}
+                onPick={pickRoute}
+                onMove={moveUnit}
+              />
+            )}
 
             {/* propojení (M3): čáry k rozvaděči, ovládací vazby, stav a štítky obvodů */}
             {floorId && (

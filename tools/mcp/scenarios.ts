@@ -484,6 +484,18 @@ export const scenarios: Scenario[] = [
     automation: { proposeCabling: { mcp: ['preview_cabling'] } },
   },
   {
+    name: 'Vzduchotechnika, voda, kanalizace a závlaha',
+    files: [
+      'editor/ServicesDialog.tsx',
+      'editor/UnitLayer.tsx',
+      'editor/UnitProperties.tsx',
+      'serviceText.ts',
+    ],
+    tools: ['service_check', 'bill_of_materials'],
+    commands: ['unit.', 'project.setServices'],
+    ribbon: ['services.open'],
+  },
+  {
     name: 'Zabezpečení (EZS)',
     files: ['editor/AlarmView.tsx', 'editor/AlarmCheck.tsx'],
     tools: ['alarm_system', 'alarm_check', 'preview_alarm'],

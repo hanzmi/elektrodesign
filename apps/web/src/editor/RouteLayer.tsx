@@ -1,4 +1,4 @@
-import type { RouteDiscipline, Id, Point, Project, RouteLaying } from '@ed/core';
+import type { PipeMedium, RouteDiscipline, Id, Point, Project, RouteLaying } from '@ed/core';
 import { floorWalls, normalize } from '@ed/geometry';
 import { wallZoneBands } from '@ed/electrical';
 import type { RulesProfile } from '@ed/rules';
@@ -7,8 +7,10 @@ import { memo } from 'react';
 import { Circle, Group, Label, Line, RegularPolygon, Tag, Text } from 'react-konva';
 import type { Selection } from '../store';
 import { BendHandles } from './BendHandles';
+import { MEDIUM_COLOR } from './UnitLayer';
 import { RouteLines, RouteNodes, type StyledRouteLine } from './RouteShapes';
 
+const mediumColor = (m: PipeMedium | undefined) => m && MEDIUM_COLOR[m];
 const PIPE_COLOR: Partial<Record<RouteDiscipline, string>> = {
   water: '#0b78d0',
   waste: '#7a4b1f',
@@ -62,7 +64,9 @@ export const RouteLayer = memo(function RouteLayer(props: {
   });
   const w = Math.max(px(3), 25);
   const colorOf = (e: (typeof edges)[number]) =>
-    PIPE_COLOR[p.routes[e.routeId]?.discipline ?? 'all'] ?? LAYING_COLOR[e.laying];
+    mediumColor(p.routes[e.routeId]?.medium) ??
+    PIPE_COLOR[p.routes[e.routeId]?.discipline ?? 'all'] ??
+    LAYING_COLOR[e.laying];
   const zones: React.ReactNode[] = [];
   if (props.showZones)
     for (const wall of floorWalls(p, floorId)) {

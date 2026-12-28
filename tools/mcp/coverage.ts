@@ -7,6 +7,7 @@ import { editorCommands } from '../../packages/core/src/index';
 import '../../packages/geometry/src/index';
 import '../../packages/electrical/src/index';
 import '../../packages/lowvoltage/src/index';
+import '../../packages/services/src/index';
 import { type Scenario, type Way, reserved, scenarios, support } from './scenarios';
 import { projectServer } from './server';
 

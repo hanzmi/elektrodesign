@@ -1,3 +1,4 @@
+import { quantityName } from './serviceText';
 import type { Catalog } from '@ed/catalog';
 import { isCompany, type CostStatus, type Id, type Project } from '@ed/core';
 import {
@@ -89,6 +90,10 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
         ],
         ' · ',
       );
+    case 'pipe':
+    case 'fitting':
+    case 'unit':
+      return quantityName(spec, t);
     case 'patchCord':
       return t('budget.patchCord');
     case 'rackLink':
