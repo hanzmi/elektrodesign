@@ -6,6 +6,7 @@ function unifi(
   code: string,
   slug: string,
   w: number,
+  speedMbps: number,
   interfaceName: string,
   mounting: 'wall' | 'ceiling',
 ) {
@@ -19,7 +20,7 @@ function unifi(
     series: 'UniFi',
     mounting,
     name: 'Ubiquiti UniFi ' + code + ' · ' + interfaceName + ' · ' + w + ' W',
-    lowVoltage: { ...generic.lowVoltage!, poeW: w },
+    lowVoltage: { ...generic.lowVoltage!, poeW: w, speedMbps },
     datasheetUrl:
       'https://techspecs.ui.com/unifi/' + (camera ? 'cameras-nvrs' : 'wifi') + '/' + slug,
   };
@@ -28,14 +29,14 @@ export const DEFAULT_CATALOG_CZ: Catalog = catalogSchema.parse({
   ...base,
   items: [
     ...base.items,
-    unifi('U6+', 'u6-plus', 9, '1 GbE PoE', 'ceiling'),
-    unifi('U6-Pro', 'u6-pro', 13, '1 GbE PoE', 'ceiling'),
-    unifi('U6-Mesh', 'u6-mesh', 13, '1 GbE PoE', 'wall'),
-    unifi('U7-Pro', 'u7-pro', 21, '2,5 GbE PoE+', 'ceiling'),
-    unifi('U7-Pro-Max', 'u7-pro-max', 25, '2,5 GbE PoE+', 'ceiling'),
-    unifi('UVC-G5-Bullet', 'uvc-g5-bullet', 4, '100 Mb/s PoE', 'wall'),
-    unifi('UVC-G5-Dome', 'uvc-g5-dome', 5, '100 Mb/s PoE', 'ceiling'),
-    unifi('UVC-G5-Turret-Ultra', 'uvc-g5-turret-ultra', 4, '100 Mb/s PoE', 'ceiling'),
+    unifi('U6+', 'u6-plus', 9, 1000, '1 GbE PoE', 'ceiling'),
+    unifi('U6-Pro', 'u6-pro', 13, 1000, '1 GbE PoE', 'ceiling'),
+    unifi('U6-Mesh', 'u6-mesh', 13, 1000, '1 GbE PoE', 'wall'),
+    unifi('U7-Pro', 'u7-pro', 21, 2500, '2,5 GbE PoE+', 'ceiling'),
+    unifi('U7-Pro-Max', 'u7-pro-max', 25, 2500, '2,5 GbE PoE+', 'ceiling'),
+    unifi('UVC-G5-Bullet', 'uvc-g5-bullet', 4, 100, '100 Mb/s PoE', 'wall'),
+    unifi('UVC-G5-Dome', 'uvc-g5-dome', 5, 100, '100 Mb/s PoE', 'ceiling'),
+    unifi('UVC-G5-Turret-Ultra', 'uvc-g5-turret-ultra', 4, 100, '100 Mb/s PoE', 'ceiling'),
   ],
 });
 

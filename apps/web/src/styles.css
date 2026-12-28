@@ -4743,3 +4743,41 @@ dialog.buildings.setup {
 .switch-ports strong {
   color: #ae4500;
 }
+.network-diagram {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-top: 0.75rem;
+}
+.network-diagram text {
+  font-size: 12px;
+  fill: var(--colorNeutralForeground1, #242424);
+}
+.network-diagram .net-title {
+  font-weight: 600;
+}
+.network-diagram .net-node rect {
+  fill: var(--colorNeutralBackground1, #fff);
+  stroke: var(--colorNeutralStroke1, #98a2b3);
+}
+.network-diagram .net-link path {
+  fill: none;
+  stroke: #475467;
+  stroke-width: 2;
+}
+.network-diagram .net-fiber path {
+  stroke: #087560;
+}
+.network-diagram .net-dac path {
+  stroke-dasharray: 6 3;
+}
+.network-diagram .net-link.warn path {
+  stroke: #b54708;
+}
+.network-diagram text.net-warn {
+  fill: #93370d;
+}
+.app fieldset.plain {
+  border: none;
+  padding: 0;
+  margin: 0;
+}

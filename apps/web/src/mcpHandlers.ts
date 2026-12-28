@@ -650,6 +650,8 @@ const handlers: Handlers = {
   preview_strip_swap: auto.stripSwap,
   preview_cabling: net.cabling,
   preview_port_link: net.portLink,
+  preview_rack_link: net.rackLink,
+  network_topology: net.topology,
   read_strip_product(_p, _item, { url }) {
     return readStrip(url);
   },

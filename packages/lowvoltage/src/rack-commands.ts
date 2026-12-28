@@ -7,6 +7,7 @@ import {
   type Project,
   type RackDevice,
   type RackDeviceKind,
+  type RackLink,
   CommandError,
   defineCommand,
   removeRackCascade,
@@ -22,7 +23,7 @@ import type { Draft } from 'immer';
 
 type D = Draft<Project>;
 
-const originFor = (ctx: CommandContext, origin?: Origin): Origin =>
+export const originFor = (ctx: CommandContext, origin?: Origin): Origin =>
   origin ?? (ctx.actor === 'automation' ? 'auto' : 'manual');
 
 function rackOf(d: D, id: Id) {
@@ -38,7 +39,7 @@ function rackDeviceOf(d: D, id: Id) {
 }
 
 /** Automatika smí měnit jen automatické a nezamčené entity. */
-function guard(ctx: CommandContext, e: { origin: Origin; locked: boolean }, what: string) {
+export function guard(ctx: CommandContext, e: { origin: Origin; locked: boolean }, what: string) {
   if (ctx.actor === 'automation' && (e.locked || e.origin === 'manual'))
     throw new CommandError(`${what} je ruční nebo zamčený – automatika ho nemění.`);
 }
@@ -104,7 +105,29 @@ function checkDimensions(p: { widthMm?: number | null; depthMm?: number | null }
     if (n != null && (!Number.isFinite(n) || n <= 0))
       throw new CommandError('Rozměr racku musí být kladný.');
 }
-export function switchPortAt(rd: RackDevice, index: number) {
+/** Aktivní síťový prvek: má vlastní porty a jde propojit s dalším. */
+export const isActive = (rd: { kind: RackDeviceKind }) =>
+  rd.kind === 'switch' || rd.kind === 'router';
+
+/** Propojení přístrojů na daném portu (od 0). */
+export const rackLinkAt = (d: D | Project, rackDeviceId: Id, port: number): RackLink | undefined =>
+  Object.values(d.rackLinks).find((l) =>
+    [l.a, l.b].some((e) => e.rackDeviceId === rackDeviceId && e.port === port),
+  );
+
+/** Název konektoru podle rychlosti: 1 Gb/s SFP, 10 Gb/s SFP+, 25 Gb/s SFP28… */
+export function portConnector(port: { sfp: boolean; speedMbps: number | null }): string {
+  if (!port.sfp) return 'RJ45';
+  const mbps = port.speedMbps ?? 0;
+  if (mbps <= 2500) return 'SFP';
+  if (mbps <= 10000) return 'SFP+';
+  if (mbps <= 25000) return 'SFP28';
+  if (mbps <= 40000) return 'QSFP+';
+  return mbps <= 50000 ? 'SFP56' : 'QSFP28';
+}
+
+export type PortSetting = NonNullable<RackDevice['portSettings']>[number];
+export function switchPortAt(rd: RackDevice, index: number): PortSetting {
   return (
     rd.portSettings?.find((x) => x.port === index + 1) ?? {
       port: index + 1,
@@ -229,7 +252,7 @@ export const addRackDevice = defineCommand<
     ...(model
       ? {
           modelCode: model.code,
-          ...(kind === 'switch'
+          ...(isActive(model) && model.portSettings.length
             ? {
                 poe: model.portSettings.some((s) => s.poe),
                 portSettings: structuredClone(model.portSettings),
@@ -244,7 +267,13 @@ export const updateRackDevice = defineCommand<
   RackDeviceFields & {
     id: Id;
     locked?: boolean;
-    switchPort?: { port: number; poe?: boolean; sfp?: boolean; speedMbps?: number | null };
+    switchPort?: {
+      port: number;
+      poe?: boolean;
+      sfp?: boolean;
+      speedMbps?: number | null;
+      poeW?: number | null | undefined;
+    };
   }
 >('rackDevice.update', (d, { id, locked, switchPort, ...f }, ctx) => {
   const rd = rackDeviceOf(d, id);
@@ -259,20 +288,29 @@ export const updateRackDevice = defineCommand<
         (l.rackDeviceId === id && l.rackPort >= f.ports!) ||
         (l.switchDeviceId === id && (l.switchPort ?? 0) >= f.ports!),
     );
-    if (used) throw new CommandError('Porty nad novým počtem jsou zapojené.');
+    const linked = Object.values(d.rackLinks).some((l) =>
+      [l.a, l.b].some((e) => e.rackDeviceId === id && e.port >= f.ports!),
+    );
+    if (used || linked) throw new CommandError('Porty nad novým počtem jsou zapojené.');
   }
   if (f.ports !== undefined && rd.portSettings)
     rd.portSettings = rd.portSettings.filter((x) => x.port <= f.ports!);
   Object.assign(rd, { ...f, heightU, positionU });
   if (f.poe !== undefined && rd.portSettings)
-    for (const x of rd.portSettings) x.poe = !x.sfp && f.poe;
+    for (const x of rd.portSettings) {
+      x.poe = !x.sfp && f.poe;
+      if (!x.poe) delete x.poeW;
+    }
   if (switchPort) {
     const { port } = switchPort;
-    if (rd.locked || rd.kind !== 'switch' || !Number.isInteger(port) || port < 1 || port > rd.ports)
-      throw new CommandError('Neplatný port nebo zamčený switch.');
+    if (rd.locked || !isActive(rd) || !Number.isInteger(port) || port < 1 || port > rd.ports)
+      throw new CommandError('Neplatný port nebo zamčený přístroj.');
     const next = { ...switchPortAt(rd, port - 1), ...switchPort };
     if (next.speedMbps != null && (!Number.isSafeInteger(next.speedMbps) || next.speedMbps <= 0))
       throw new CommandError('Rychlost musí být kladný počet Mb/s.');
+    if (switchPort.sfp !== undefined && switchPort.sfp !== switchPortAt(rd, port - 1).sfp)
+      if (rackLinkAt(d, id, port - 1))
+        throw new CommandError('Port je propojený s jiným přístrojem. Nejprve ho odpoj.');
     if (next.sfp) {
       if (switchPort.poe) throw new CommandError('SFP neposkytuje PoE.');
       if (
@@ -281,6 +319,12 @@ export const updateRackDevice = defineCommand<
         throw new CommandError('Port je připojen k patch panelu. Nejprve přepoj kabel.');
       next.poe = false;
     }
+    if (switchPort.poeW != null) {
+      if (!Number.isFinite(switchPort.poeW) || switchPort.poeW <= 0)
+        throw new CommandError('Výkon PoE portu musí být kladný.');
+      if (!next.poe) throw new CommandError('Port nemá zapnuté PoE.');
+    }
+    if (!next.poe) delete next.poeW;
     rd.portSettings = [...(rd.portSettings ?? []).filter((x) => x.port !== port), next].sort(
       (a, b) => a.port - b.port,
     );
@@ -338,6 +382,8 @@ export const linkPort = defineCommand<
   }
   if (sw && p.switchPort != null && switchPortAt(sw, p.switchPort).sfp)
     throw new CommandError('Pro patch panel vyber port RJ45, nikoli SFP.');
+  if (sw && p.switchPort != null && rackLinkAt(d, sw.id, p.switchPort))
+    throw new CommandError(`Port ${p.switchPort + 1} na ${sw.label} je obsazený.`);
   const existing = Object.values(d.portLinks).find(
     (l) => l.deviceId === p.deviceId && l.kind === p.kind && l.port === p.port,
   );

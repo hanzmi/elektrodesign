@@ -9,7 +9,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -729,7 +729,14 @@ export interface RackDevice extends EntityBase, Provenance {
   /** PoE rozpočet switche, W; null = neznámý (katalog). */
   poeBudgetW: number | null;
   /** Výjimky z výchozího RJ45 a PoE switche. Čísla portů od 1. */
-  portSettings?: { port: number; poe: boolean; sfp: boolean; speedMbps: number | null }[];
+  portSettings?: {
+    port: number;
+    poe: boolean;
+    sfp: boolean;
+    speedMbps: number | null;
+    /** Nejvyšší výkon PoE portu podle výrobce, W; chybí nebo null = neznámý. */
+    poeW?: number | null | undefined;
+  }[];
 }
 
 /**
@@ -748,6 +755,20 @@ export interface PortLink extends EntityBase {
   switchPort: number | null;
   origin: 'auto' | 'manual';
   locked: boolean;
+}
+
+/** Kabel s RJ45 (na SFP s modulem), optika s moduly, nebo přímý kabel SFP (DAC). */
+export const RACK_LINK_MEDIA = ['copper', 'fiber', 'dac'] as const;
+export type RackLinkMedium = (typeof RACK_LINK_MEDIA)[number];
+
+/** Propojení dvou aktivních přístrojů (router–switch, switch–switch), i mezi racky. */
+export interface RackLink extends EntityBase {
+  /** Porty od 0. */
+  a: { rackDeviceId: Id; port: number };
+  b: { rackDeviceId: Id; port: number };
+  medium: RackLinkMedium;
+  /** Délka kabelu, m; null = nezadaná. */
+  lengthM: number | null;
 }
 
 /** Nastavení slaboproudu v projektu (v2 S2 Q67, Q69). */
@@ -1032,6 +1053,7 @@ export interface Project {
   racks: Record<Id, Rack>;
   rackDevices: Record<Id, RackDevice>;
   portLinks: Record<Id, PortLink>;
+  rackLinks: Record<Id, RackLink>;
   lowVoltage: LowVoltageSettings;
   cableReserves: CableReserves;
   /** Nastavení návrhu tras; chybí = výchozí (`DEFAULT_AUTO_ROUTE`). */
@@ -1128,6 +1150,7 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     racks: {},
     rackDevices: {},
     portLinks: {},
+    rackLinks: {},
     offers: {},
     lowVoltage: { rackAssignment: 'perFloor', dataCableType: null, coaxCableType: null },
     circuitLabels: {},

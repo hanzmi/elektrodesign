@@ -396,7 +396,7 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Racky a datová síť',
-    files: ['editor/RackView.tsx'],
+    files: ['editor/RackView.tsx', 'editor/NetworkLinks.tsx'],
     tools: [
       'list_racks',
       'list_rack_models',
@@ -411,8 +411,10 @@ export const scenarios: Scenario[] = [
       'preview_rack_size',
       'preview_cabling',
       'preview_port_link',
+      'preview_rack_link',
+      'network_topology',
     ],
-    commands: ['rack.', 'rackDevice.', 'portLink.', 'lowVoltage.'],
+    commands: ['rack.', 'rackDevice.', 'portLink.', 'rackLink.', 'lowVoltage.'],
     automation: { proposeCabling: { mcp: ['preview_cabling'] } },
   },
   {

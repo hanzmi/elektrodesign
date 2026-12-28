@@ -7,7 +7,19 @@ import {
   type ItemOf,
   type RoutingOptions,
 } from '@ed/electrical';
-import { hasPoe, switchPortAt, lvPorts, needsPoe, poeReport, proposeCabling } from '@ed/lowvoltage';
+import {
+  hasPoe,
+  isActive,
+  lvPorts,
+  needsPoe,
+  networkDiagram,
+  poeReport,
+  portConnector,
+  portIssues,
+  proposeCabling,
+  rackLinkAt,
+  switchPortAt,
+} from '@ed/lowvoltage';
 import type { Proposal } from './mcpData';
 import { cableIssues } from './findingText';
 
@@ -50,19 +62,22 @@ export function ports(
       continue;
     for (let i = 0; i < d.ports; i++) {
       const link = used.get(d.id + ':' + i);
-      if (args.freeOnly && link) continue;
+      const rackLink = rackLinkAt(p, d.id, i);
+      if (args.freeOnly && (link || rackLink)) continue;
+      const info = isActive(d) ? switchPortAt(d, i) : null;
       if (total++ < args.offset || rows.length >= args.limit) continue;
       rows.push({
         rackId: d.rackId,
         rackDeviceId: d.id,
         label: d.label,
         kind: d.kind,
-        ...(d.kind === 'switch' ? switchPortAt(d, i) : { port: i + 1 }),
-        free: !link,
+        ...(info ? { ...info, connector: portConnector(info) } : { port: i + 1 }),
+        free: !link && !rackLink,
+        rackLinkId: rackLink?.id ?? null,
         linkId: link?.id ?? null,
         deviceId: link?.deviceId ?? null,
         devicePort: link ? link.port + 1 : null,
-        locked: d.locked || !!link?.locked,
+        locked: d.locked || !!link?.locked || !!rackLink?.locked,
       });
     }
   }
@@ -149,6 +164,14 @@ export function network(
         else if (kind === 'data' && !sw) warn('missingSwitchLink');
         else if (switchSettings?.sfp) warn('sfpCopperConflict');
         else if (poeRequired && !switchSettings?.poe) warn('missingPoE');
+        if (switchSettings)
+          for (const issue of portIssues(item, switchSettings))
+            issues.push({
+              ...source,
+              ...issue,
+              switchDeviceId: sw!.id,
+              switchPort: switchSettings.port,
+            });
         if (l && !c) warn('missingCable');
         if (c)
           for (const issue of cableIssues(c))
@@ -196,6 +219,12 @@ export function network(
       },
       note: 'Počty zakončení, nikoli kusy samostatných keystonů. Integrované konektory ani délky patchcordů nejsou v modelu rozlišené.',
       patchCords: network.patchCords.length,
+      rackLinks: network.links.map(({ medium, speedMbps, lengthM, modules }) => ({
+        medium,
+        speedMbps,
+        lengthM,
+        modules: modules.map((m) => m.connector),
+      })),
       cables: summarizeCables(cables).totals,
       devices: Array.from(counts, ([code, count]) => ({
         code,
@@ -242,6 +271,11 @@ export function network(
       occupied.set(key, l.id);
     }
   }
+  const diagram = networkDiagram(p, opts.itemOf);
+  for (const l of diagram.links)
+    for (const code of l.issues) issues.push({ code, rackLinkId: l.id, a: l.a, b: l.b });
+  for (const n of diagram.nodes)
+    if (!n.connected) issues.push({ code: 'networkSplit', rackDeviceId: n.id, label: n.label });
   for (const r of poe(p, opts.itemOf))
     if (r.devices && r.over !== false)
       issues.push({ ...r, code: r.over ? 'poeOverBudget' : 'poeUnknown' });
@@ -249,6 +283,30 @@ export function network(
   for (const issue of issues) summary[issue.code] = (summary[issue.code] ?? 0) + 1;
   return { ...page(issues, args), summary };
 }
+export const topology = networkDiagram;
+
+type RackLinkArgs = {
+  id?: string | undefined;
+  a: { rackDeviceId: string; port: number };
+  b: { rackDeviceId: string; port: number };
+};
+/** Porty zvenku od 1, v modelu od 0. */
+export function rackLink(_p: Project, _itemOf: ItemOf, args: RackLinkArgs) {
+  const end = (e: RackLinkArgs['a']) => ({ ...e, port: e.port - 1 });
+  return {
+    operations: [
+      {
+        action: 'update',
+        entity: 'command',
+        data: {
+          type: 'rackLink.set',
+          payload: { ...args, a: end(args.a), b: end(args.b) },
+        },
+      },
+    ],
+  };
+}
+
 export function cabling(p: Project, itemOf: ItemOf): Proposal {
   const plan = proposeCabling(p, { itemOf, ids: createUlidGenerator() });
   const messages = {

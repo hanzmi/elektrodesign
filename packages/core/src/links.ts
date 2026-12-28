@@ -154,6 +154,9 @@ export function removeRackDeviceCascade(d: D, rackDeviceId: Id): void {
       l.switchPort = null;
     }
   }
+  for (const l of Object.values(d.rackLinks))
+    if (l.a.rackDeviceId === rackDeviceId || l.b.rackDeviceId === rackDeviceId)
+      delete d.rackLinks[l.id];
   delete d.rackDevices[rackDeviceId];
 }
 

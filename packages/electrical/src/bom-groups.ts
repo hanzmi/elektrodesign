@@ -9,6 +9,8 @@ export const BOM_GROUPS = [
   'cable',
   'rack',
   'patchCord',
+  'rackLink',
+  'transceiver',
   'masonry',
   'lintel',
   'ring',

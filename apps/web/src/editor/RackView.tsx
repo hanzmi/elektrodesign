@@ -4,6 +4,11 @@ import {
   switchPortAt,
   rackModels,
   hasPoe,
+  isActive,
+  portConnector,
+  portIssues,
+  POE_CLASSES,
+  rackLinkAt,
   needsPoe,
   addRackDevice,
   createRack,
@@ -22,8 +27,10 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { autoCtx, ids, useProjectStore } from '../store';
 import { deviceCaption } from '../proposalText';
+import { speedText } from '../bomView';
 import { useCircuitLabels } from './circuit-labels';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
+import { NetworkLinks, issueText } from './NetworkLinks';
 import { cableKey, metres, useCables } from './routing';
 
 /** Nabídka typů kabelů (obecné názvy, ne normové hodnoty; Q69 – vybírá uživatel, lze psát vlastní). */
@@ -114,6 +121,8 @@ export function RackView() {
       {racks.map((r) => (
         <RackCard key={r.id} rackId={r.id} />
       ))}
+
+      <NetworkLinks />
 
       {lvCount > 0 && <CablingProposal />}
 
@@ -248,7 +257,11 @@ function NewRack({ deviceId, name, label }: { deviceId: Id; name: string; label:
 function SwitchPorts({ id }: { id: Id }) {
   const { project: p, dispatch } = useProjectStore();
   const { byCode } = useCatalog();
+  const { t } = useTranslation();
   const sw = p.rackDevices[id]!;
+  const uplinks = Object.values(p.rackLinks).filter((l) =>
+    [l.a, l.b].some((e) => e.rackDeviceId === id),
+  ).length;
   const links = new Map(
     Object.values(p.portLinks)
       .filter((l) => l.switchDeviceId === id)
@@ -259,8 +272,8 @@ function SwitchPorts({ id }: { id: Id }) {
     <div className="switch-ports">
       <table className="knx-ga" data-testid="switch-ports">
         <caption>
-          {sw.label} · {sw.modelCode ?? 'Porty switche'} · {sw.ports - links.size} volných z{' '}
-          {sw.ports}
+          {sw.label} · {sw.modelCode ?? 'Porty switche'} · {sw.ports - links.size - uplinks} volných
+          z {sw.ports}
         </caption>
         <thead>
           <tr>
@@ -278,7 +291,10 @@ function SwitchPorts({ id }: { id: Id }) {
               info = switchPortAt(sw, i),
               link = links.get(i),
               d = link && p.devices[link.deviceId],
-              item = d ? (byCode.get(d.catalogCode) ?? null) : null;
+              item = d ? (byCode.get(d.catalogCode) ?? null) : null,
+              uplink = rackLinkAt(p, id, i),
+              peer = uplink && (uplink.a.rackDeviceId === id ? uplink.b : uplink.a),
+              speedIssues = d ? portIssues(item, info) : [];
             const change = (v: Partial<typeof info>) =>
               dispatch(updateRackDevice({ id, switchPort: { port, ...v } }));
             return (
@@ -286,14 +302,14 @@ function SwitchPorts({ id }: { id: Id }) {
                 <td>{port}</td>
                 <td>
                   <select
-                    disabled={sw.locked || !!link}
-                    title={link ? 'Nejprve přepoj kabel.' : undefined}
+                    disabled={sw.locked || !!link || !!uplink}
+                    title={link || uplink ? 'Nejprve přepoj kabel.' : undefined}
                     aria-label={'Konektor portu ' + port}
                     value={info.sfp ? 'SFP' : 'RJ45'}
                     onChange={(e) => change({ sfp: e.target.value === 'SFP' })}
                   >
                     <option>RJ45</option>
-                    <option>SFP</option>
+                    <option value="SFP">{info.sfp ? portConnector(info) : 'SFP'}</option>
                   </select>
                 </td>
                 <td>
@@ -304,6 +320,24 @@ function SwitchPorts({ id }: { id: Id }) {
                     checked={info.poe}
                     onChange={(e) => change({ poe: e.target.checked })}
                   />
+                  {info.poe && (
+                    <select
+                      disabled={sw.locked}
+                      aria-label={'Výkon PoE portu ' + port}
+                      value={info.poeW ?? ''}
+                      onChange={(e) => change({ poeW: Number(e.target.value) || null })}
+                    >
+                      <option value="">? W</option>
+                      {info.poeW && !POE_CLASSES.some((c) => c.portW === info.poeW) && (
+                        <option value={info.poeW}>{info.poeW.toLocaleString('cs-CZ')} W</option>
+                      )}
+                      {POE_CLASSES.map((c) => (
+                        <option key={c.portW} value={c.portW}>
+                          {c.name} · {c.portW.toLocaleString('cs-CZ')} W
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </td>
                 <td>
                   <select
@@ -316,14 +350,23 @@ function SwitchPorts({ id }: { id: Id }) {
                     {Array.from(new Set(info.speedMbps ? [...speeds, info.speedMbps] : speeds)).map(
                       (n) => (
                         <option key={n} value={n}>
-                          {n >= 1000 ? (n / 1000).toLocaleString('cs-CZ') + ' Gb/s' : n + ' Mb/s'}
+                          {speedText(n)}
                         </option>
                       ),
                     )}
                   </select>
                 </td>
                 <td>
-                  {d ? d.label || item?.name || d.catalogCode : 'Volný'}
+                  {d
+                    ? d.label || item?.name || d.catalogCode
+                    : peer
+                      ? `${p.racks[p.rackDevices[peer.rackDeviceId]!.rackId]?.label}/${p.rackDevices[peer.rackDeviceId]!.label} · ${t('network.port', { n: peer.port + 1 })}`
+                      : 'Volný'}
+                  {speedIssues.map((x) => (
+                    <strong key={x.code} className="rack-findings">
+                      {' · ' + issueText(t, x)}
+                    </strong>
+                  ))}
                   {needsPoe(item) && !info.poe && (
                     <strong className="rack-findings"> · Chybí PoE</strong>
                   )}
@@ -351,7 +394,10 @@ function SwitchPorts({ id }: { id: Id }) {
                       {Array.from({ length: sw.ports }, (_, k) => {
                         const target = switchPortAt(sw, k);
                         return k !== i &&
-                          (target.sfp || links.has(k) || (needsPoe(item) && !target.poe)) ? null : (
+                          (target.sfp ||
+                            links.has(k) ||
+                            rackLinkAt(p, id, k) ||
+                            (needsPoe(item) && !target.poe)) ? null : (
                           <option key={k} value={k}>
                             {k + 1}
                             {target.poe ? ' · PoE' : ''}
@@ -384,15 +430,18 @@ function RackCard(props: { rackId: Id }) {
     .sort((a, b) => a.positionU - b.positionU);
   const sel = selected ? p.rackDevices[selected] : undefined;
   const linkedPorts = (id: Id) =>
-    new Set(
-      Object.values(p.portLinks).flatMap((l) =>
+    new Set([
+      ...Object.values(p.rackLinks).flatMap((l) =>
+        [l.a, l.b].flatMap((e) => (e.rackDeviceId === id ? [e.port] : [])),
+      ),
+      ...Object.values(p.portLinks).flatMap((l) =>
         l.rackDeviceId === id
           ? [l.rackPort]
           : l.switchDeviceId === id && l.switchPort !== null
             ? [l.switchPort]
             : [],
       ),
-    );
+    ]);
   const floorsAll = rack.floorIds === null;
   return (
     <section className="knx-line rack-card" data-testid="rack-card">
@@ -528,7 +577,7 @@ function RackCard(props: { rackId: Id }) {
                       className={
                         'rack-port' +
                         (used.has(i) ? ' used' : '') +
-                        (d.kind === 'switch'
+                        (isActive(d)
                           ? switchPortAt(d, i).sfp
                             ? ' sfp'
                             : switchPortAt(d, i).poe
@@ -592,7 +641,7 @@ function RackCard(props: { rackId: Id }) {
           {sel && <RackDeviceProps id={sel.id} onRemoved={() => setSelected(null)} />}
         </div>
       </div>
-      {sel?.kind === 'switch' && <SwitchPorts id={sel.id} />}
+      {sel && isActive(sel) && <SwitchPorts id={sel.id} />}
       {devs
         .filter((d) => d.kind === 'patchPanel' || d.kind === 'tvSplitter')
         .map((d) => (
@@ -635,7 +684,7 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
         testId="rack-device-ports"
         onCommit={(v) => dispatch(updateRackDevice({ id: d.id, ports: v }))}
       />
-      {d.kind === 'switch' && (
+      {isActive(d) && (
         <>
           <label className="check">
             <input
