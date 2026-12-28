@@ -6,7 +6,7 @@ import type { SymbolShape } from '@ed/geometry';
  * zveřejněný ČAS). Stejný lokální rámec a jednotka U jako značky elektro (`size` mm = 2,6 U):
  *
  * - S00465 „Zásuvka pro sdělovací zařízení“ (přívod a příčka se dvěma nožkami) s kvalifikátorem
- *   podle A00109: TD přenos dat, TV televize, CC kamerový systém; AP není v IEC (místní zvyklost).
+ *   podle A00109: TD přenos dat, TV televize, CC kamerový systém; AP a ACS (přístupový systém) nejsou v IEC (místní zvyklost).
  * - S01870 „Detektor (hlásič)“ – obdélník s pruhem; S01872 detektor pohybu infračervený (`))`, IR).
  * - S00972 „Siréna“ – trojúhelník na příčce se dvěma přívody.
  * - Datový rozvaděč: skříň na líci s kódem DR (IEC nemá; místní zvyklost, vysvětlí legenda).
@@ -21,7 +21,8 @@ export type LvSymbolId =
   | 'ezsContact'
   | 'ezsKeypad'
   | 'ezsSiren'
-  | 'rack';
+  | 'rack'
+  | 'access';
 
 export const LV_SYMBOL_IDS: readonly LvSymbolId[] = [
   'dataOutlet',
@@ -34,6 +35,7 @@ export const LV_SYMBOL_IDS: readonly LvSymbolId[] = [
   'ezsKeypad',
   'ezsSiren',
   'rack',
+  'access',
 ];
 
 const KNOWN = new Set<string>(LV_SYMBOL_IDS);
@@ -51,6 +53,7 @@ export const LV_CATEGORY_SYMBOL: Partial<Record<CatalogCategory, LvSymbolId>> = 
   ezsKeypad: 'ezsKeypad',
   ezsSiren: 'ezsSiren',
   rack: 'rack',
+  access: 'access',
 };
 
 /** Kvalifikátor sdělovací zásuvky (A00109) podle značky. */
@@ -60,6 +63,7 @@ const OUTLET_CODE: Partial<Record<LvSymbolId, string>> = {
   tvOutlet: 'TV',
   wifiAp: 'AP',
   camera: 'CC',
+  access: 'ACS',
 };
 
 /** Šířka nápisu v U (odhad: 0,6 výšky na znak). */

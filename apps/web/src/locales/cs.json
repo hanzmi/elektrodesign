@@ -293,6 +293,8 @@
     "entityScope": "Vybráno ve výkresu",
     "rack": "Rack – {{name}}",
     "ports": "{{n}} portů",
+    "drive": "Disk 3,5″ do záznamníku",
+    "driveSizeMissing": "kapacitu doplnit",
     "patchCord": "Patch kabel panel–switch (délku doplnit)",
     "block": "Tvárnice {{name}}",
     "cuts": "z toho dořezy {{n}}",
@@ -1307,7 +1309,8 @@
       "ezsContact": "Magnetický kontakt EZS",
       "ezsKeypad": "Klávesnice EZS",
       "ezsSiren": "Siréna EZS",
-      "rack": "Datový rozvaděč"
+      "rack": "Datový rozvaděč",
+      "access": "Přístupový systém"
     },
     "searchHint": "Hledat prvek nebo kód",
     "ownCircuit": "vlastní obvod",
@@ -2949,7 +2952,8 @@
       "ezsContact": "Magnetický kontakt EZS (MK)",
       "ezsKeypad": "Klávesnice EZS (KL)",
       "ezsSiren": "Siréna EZS",
-      "rack": "Datový rozvaděč (DR)"
+      "rack": "Datový rozvaděč (DR)",
+      "access": "Přístupový systém (ACS)"
     },
     "exportDxf": "Export DXF"
   },
@@ -3013,12 +3017,20 @@
       "router": "router",
       "shelf": "police",
       "pdu": "napájecí lišta (PDU)",
-      "tvSplitter": "rozbočovač TV"
+      "tvSplitter": "rozbočovač TV",
+      "nvr": "záznamník (NVR)",
+      "ups": "záložní zdroj (UPS)",
+      "rps": "záložní napájení (RPS)"
     },
     "auto": "navrženo",
     "position": "Pozice (U shora)",
     "deviceHeight": "Výška (U)",
     "ports": "Počet portů",
+    "deviceDepth": "Hloubka (mm)",
+    "devicePower": "Vlastní příkon (W)",
+    "drives": "Počet disků",
+    "driveSize": "Kapacita disku (TB)",
+    "desktop": "stolní, potřebuje polici",
     "locked": "Zamknout (návrh nemění)",
     "remove": "Odebrat z racku",
     "port": "Port",

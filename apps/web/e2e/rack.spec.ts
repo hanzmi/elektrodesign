@@ -160,3 +160,39 @@ test('dva racky: konflikt 2,5Gb AP, propojení switchů, ruční přepojení a s
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('network-edge')).toHaveCount(1);
 });
+
+test('UniFi brána a záznamník s disky', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [5000, 0],
+      [5000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-DR');
+  await clickMm(page, 400, 300);
+  await page.getByTestId('view-rack').click();
+  await page.getByTestId('rack-create').click();
+  const add = async (kind: string, model: string) => {
+    await page.getByTestId('rack-add-kind').selectOption(kind);
+    await page.getByTestId('rack-switch-model').selectOption(model);
+    await page.getByTestId('rack-add-device').click();
+    await page.locator(`[data-testid="rack-device"][data-kind="${kind}"]`).click();
+  };
+  await add('router', 'UDM-Pro');
+  await expect(page.getByTestId('rack-device-depth')).toHaveValue('285.6');
+  await add('nvr', 'UNVR');
+  await page.getByTestId('rack-device-drives').fill('4');
+  await page.getByTestId('rack-device-drives').press('Enter');
+  await page.getByTestId('rack-device-drive-size').fill('8');
+  await page.getByTestId('rack-device-drive-size').press('Enter');
+  await expect(page.getByTestId('rack-device-drive-size')).toHaveValue('8');
+  await page.getByTestId('network-medium').selectOption('dac');
+  await page.getByTestId('network-add').click();
+  await expect(page.getByTestId('network-diagram')).toContainText('NVR1');
+  await expect(page.getByTestId('network-state')).toHaveText('v pořádku');
+});

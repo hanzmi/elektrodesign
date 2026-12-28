@@ -553,11 +553,19 @@ export const rackDeviceSchema = z
         }),
       )
       .optional(),
+    depthMm: z.number().positive().nullable().optional(),
+    powerW: z.number().nonnegative().nullable().optional(),
+    drives: z
+      .strictObject({
+        count: z.int().positive().max(100),
+        capacityTb: z.number().positive().nullable(),
+      })
+      .optional(),
   })
   .refine(
     (rd) =>
       !rd.portSettings ||
-      ((rd.kind === 'switch' || rd.kind === 'router') &&
+      (['switch', 'router', 'nvr', 'rps'].includes(rd.kind) &&
         rd.portSettings.every((x) => x.port <= rd.ports && !(x.poe && x.sfp)) &&
         new Set(rd.portSettings.map((x) => x.port)).size === rd.portSettings.length),
     'Neplatné nastavení portů přístroje.',

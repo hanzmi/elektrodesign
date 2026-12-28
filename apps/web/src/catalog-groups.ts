@@ -23,7 +23,7 @@ export const CATALOG_GROUPS: {
   {
     id: 'data',
     system: 'lowVoltage',
-    categories: ['dataOutlet', 'tvOutlet', 'wifiAp', 'camera', 'rack'],
+    categories: ['dataOutlet', 'tvOutlet', 'wifiAp', 'camera', 'access', 'rack'],
   },
   {
     id: 'security',

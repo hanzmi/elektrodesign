@@ -68,6 +68,7 @@ export type BomSpec =
       speedMbps: number | null;
       lengthM: number | null;
     }
+  | { group: 'drive'; capacityTb: number | null }
   | { group: 'transceiver'; medium: RackLinkMedium; connector: string }
   | (Extract<MasonryMaterial, { group: 'masonry' }> & { cuts: number })
   | Exclude<MasonryMaterial, { group: 'masonry' }>
@@ -332,6 +333,21 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
       }),
     );
   }
+  for (const d of network.devices)
+    if (d.drives)
+      add(
+        line(
+          'network:drive:' + d.drives.capacityTb,
+          { group: 'drive', capacityTb: d.drives.capacityTb },
+          'lowVoltage',
+        ),
+        atDevice({
+          id: d.id,
+          deviceId: rackDeviceId(d.rackId),
+          qty: d.drives.count,
+          label: [p.racks[d.rackId]?.label, d.label].filter(Boolean).join('/'),
+        }),
+      );
   for (const cord of network.patchCords)
     add(
       line('network:patchCord', { group: 'patchCord' }, 'lowVoltage'),

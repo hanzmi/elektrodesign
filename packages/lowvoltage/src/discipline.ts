@@ -18,6 +18,7 @@ export const LOW_VOLTAGE_CATEGORIES = [
   'ezsKeypad',
   'ezsSiren',
   'rack',
+  'access',
 ] as const satisfies readonly CatalogCategory[];
 
 const LV = new Set<string>(LOW_VOLTAGE_CATEGORIES);

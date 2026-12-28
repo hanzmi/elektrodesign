@@ -93,6 +93,17 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
         ],
         ' · ',
       );
+    case 'drive':
+      return join(
+        [
+          t('budget.drive'),
+          spec.capacityTb
+            ? spec.capacityTb.toLocaleString('cs-CZ') + ' TB'
+            : t('budget.driveSizeMissing'),
+          labels(sources),
+        ],
+        ' · ',
+      );
     case 'transceiver':
       return join(
         [t(`network.module.${spec.medium}`, { connector: spec.connector }), labels(sources)],

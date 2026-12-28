@@ -698,6 +698,9 @@ export const RACK_DEVICE_KINDS = [
   'shelf',
   'pdu',
   'tvSplitter',
+  'nvr',
+  'ups',
+  'rps',
 ] as const;
 export type RackDeviceKind = (typeof RACK_DEVICE_KINDS)[number];
 
@@ -737,6 +740,11 @@ export interface RackDevice extends EntityBase, Provenance {
     /** Nejvyšší výkon PoE portu podle výrobce, W; chybí nebo null = neznámý. */
     poeW?: number | null | undefined;
   }[];
+  /** Hloubka a vlastní příkon, když je neuvádí model nebo platí jiné; chybí = podle modelu. */
+  depthMm?: number | null;
+  powerW?: number | null;
+  /** Disky v záznamníku. */
+  drives?: { count: number; capacityTb: number | null };
 }
 
 /**

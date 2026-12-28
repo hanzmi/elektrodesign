@@ -29,6 +29,8 @@ export const CATALOG_CATEGORIES = [
   'ezsKeypad',
   'ezsSiren',
   'rack',
+  // přístupový systém: řídicí jednotka, čtečka, interkom, zvonek
+  'access',
 ] as const;
 export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
 
@@ -199,7 +201,17 @@ const link = z
   .string()
   .regex(/^https:\/\/[^\s]+$/i)
   .max(2048);
-export const rackKind = z.enum(['patchPanel', 'switch', 'router', 'shelf', 'pdu', 'tvSplitter']);
+export const rackKind = z.enum([
+  'patchPanel',
+  'switch',
+  'router',
+  'shelf',
+  'pdu',
+  'tvSplitter',
+  'nvr',
+  'ups',
+  'rps',
+]);
 const common = {
   code: productCode,
   manufacturer: title.nullable().optional(),
@@ -306,6 +318,20 @@ export const extraProduct = z
       heightU: z.int().positive().max(100),
       ports: z.int().min(0).max(512),
       poeBudgetW: z.number().nonnegative().nullable().default(null),
+      depthMm: z.number().positive().nullable().optional(),
+      /** Nejvyšší vlastní příkon bez výkonu odevzdaného přes PoE, W. */
+      powerW: z.number().nonnegative().nullable().optional(),
+      desktop: z.boolean().optional(),
+      driveBays: z.int().positive().max(100).optional(),
+      /** UPS: výkon a doby zálohy podle výrobce. */
+      ups: z
+        .strictObject({
+          maxW: z.number().positive(),
+          runtimes: z
+            .array(z.strictObject({ loadW: z.number().positive(), minutes: z.number().positive() }))
+            .max(50),
+        })
+        .optional(),
       portSettings: z
         .array(
           z.strictObject({
@@ -325,16 +351,18 @@ export const extraProduct = z
     const bad = (message: string) =>
       ctx.addIssue({ code: 'custom', message: item.code + ' · ' + message });
     if (
-      !['switch', 'router'].includes(item.kind) &&
+      !['switch', 'router', 'nvr'].includes(item.kind) &&
       (item.portSettings.length || item.poeBudgetW !== null)
     )
-      bad('PoE a nastavení portů patří switchi nebo routeru.');
+      bad('PoE a nastavení portů patří switchi, routeru nebo záznamníku.');
     if (
-      item.kind === 'router' &&
+      item.kind !== 'switch' &&
       item.portSettings.length &&
       item.portSettings.length !== item.ports
     )
-      bad('Definujte každý port routeru jednou v pořadí od 1, nebo žádný.');
+      bad('Definujte každý port jednou v pořadí od 1, nebo žádný.');
+    if ((item.kind === 'ups') !== !!item.ups) bad('Výkon a dobu zálohy zadejte právě u UPS.');
+    if (item.driveBays && item.kind !== 'nvr') bad('Pozice disků patří záznamníku.');
     if (item.kind === 'switch' && (!item.ports || item.portSettings.length !== item.ports))
       bad('Definujte každý port switche jednou v pořadí od 1.');
     item.portSettings.forEach((v, i) => {

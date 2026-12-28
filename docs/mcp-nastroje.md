@@ -373,7 +373,7 @@ Odkaz: návrhy.
 Přidat uložený model přístroje do racku z list_rack_models.
 
 - `rackId` (povinné): string
-- `kind` (povinné): patchPanel / switch / router / shelf / pdu / tvSplitter
+- `kind` (povinné): patchPanel / switch / router / shelf / pdu / tvSplitter / nvr / ups / rps
 - `modelCode` (povinné): string
 - `label`: string
 - `positionU`: integer
@@ -495,7 +495,7 @@ Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osv
 - `limit`: integer
 - `roomId`: string
 - `entityId`: string
-- `group`: device / frame / box / panel / accessory / sleeve / cable / rack / patchCord / rackLink / transceiver / masonry / lintel / ring / insulation / layer / work
+- `group`: device / frame / box / panel / accessory / sleeve / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / insulation / layer / work
 - `sources`: boolean
 
 ### cost_report

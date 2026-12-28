@@ -10,10 +10,19 @@ function unifi(
   interfaceName: string,
   mounting: 'wall' | 'ceiling',
 ) {
-  const camera = code.startsWith('UVC');
-  const generic = base.items.find((i) => i.code === (camera ? 'GEN-KAM' : 'GEN-AP'))!;
+  const camera = code.startsWith('UVC') && !code.includes('Doorbell');
+  const access = code.startsWith('UA-') || code.includes('Doorbell');
+  const generic = base.items.find((i) => i.code === (camera || access ? 'GEN-KAM' : 'GEN-AP'))!;
+  const section = code.startsWith('UA-')
+    ? 'door-access'
+    : /G5-(Bullet|Dome|Turret)/.test(code)
+      ? 'cameras-nvrs'
+      : camera || access
+        ? 'physical-security'
+        : 'wifi';
   return {
     ...generic,
+    ...(access ? { category: 'access' as const, symbol: 'access' } : {}),
     code,
     orderCode: code,
     manufacturer: 'Ubiquiti',
@@ -21,8 +30,7 @@ function unifi(
     mounting,
     name: 'Ubiquiti UniFi ' + code + ' · ' + interfaceName + ' · ' + w + ' W',
     lowVoltage: { ...generic.lowVoltage!, poeW: w, speedMbps },
-    datasheetUrl:
-      'https://techspecs.ui.com/unifi/' + (camera ? 'cameras-nvrs' : 'wifi') + '/' + slug,
+    datasheetUrl: 'https://techspecs.ui.com/unifi/' + section + '/' + slug,
   };
 }
 export const DEFAULT_CATALOG_CZ: Catalog = catalogSchema.parse({
@@ -34,6 +42,37 @@ export const DEFAULT_CATALOG_CZ: Catalog = catalogSchema.parse({
     unifi('U6-Mesh', 'u6-mesh', 13, 1000, '1 GbE PoE', 'wall'),
     unifi('U7-Pro', 'u7-pro', 21, 2500, '2,5 GbE PoE+', 'ceiling'),
     unifi('U7-Pro-Max', 'u7-pro-max', 25, 2500, '2,5 GbE PoE+', 'ceiling'),
+    unifi('U7-Pro-Wall', 'u7-pro-wall', 22, 2500, '2,5 GbE PoE+', 'wall'),
+    unifi('U7-Outdoor', 'u7-outdoor', 19, 2500, '2,5 GbE PoE+ · venkovní', 'wall'),
+    unifi('U7-Pro-Outdoor', 'u7-pro-outdoor-us', 21, 2500, '2,5 GbE PoE+ · venkovní', 'wall'),
+    unifi('UVC-G6-Bullet', 'uvc-g6-bullet', 9.9, 100, '100 Mb/s PoE', 'wall'),
+    unifi('UVC-G6-Turret', 'uvc-g6-turret', 12.5, 100, '100 Mb/s PoE', 'ceiling'),
+    // 12,95 W platí s přísvitem Enhancer
+    unifi('UVC-G5-Pro', 'uvc-g5-pro', 10, 100, '100 Mb/s PoE', 'wall'),
+    // příkon s výstupy PoE; bez nich 30 W a 19 W
+    unifi('UA-Hub-Door', 'ua-hub-door', 50, 1000, 'řídicí jednotka dveří · PoE++', 'wall'),
+    unifi(
+      'UA-Hub-Door-Mini',
+      'ua-hub-door-mini',
+      50,
+      1000,
+      'řídicí jednotka dveří · PoE++',
+      'wall',
+    ),
+    unifi('UA-Reader-Lite', 'ua-reader-lite', 6, 100, 'čtečka · PoE', 'wall'),
+    unifi('UA-G2', 'ua-g2', 5, 100, 'čtečka · PoE', 'wall'),
+    unifi('UA-G2-Pro', 'ua-g2-pro', 6, 1000, 'čtečka · PoE', 'wall'),
+    unifi('UA-G3-Pro', 'ua-g3-pro', 6, 1000, 'čtečka · PoE', 'wall'),
+    unifi('UA-Intercom', 'ua-intercom', 13, 1000, 'interkom · PoE', 'wall'),
+    // gong ze sady má vlastní přívod PoE a 3 W
+    unifi(
+      'UVC-G4-Doorbell-Pro-PoE-Kit',
+      'uvc-g4-doorbell-pro-poe-kit',
+      7,
+      1000,
+      'zvonek s kamerou · PoE',
+      'wall',
+    ),
     unifi('UVC-G5-Bullet', 'uvc-g5-bullet', 4, 100, '100 Mb/s PoE', 'wall'),
     unifi('UVC-G5-Dome', 'uvc-g5-dome', 5, 100, '100 Mb/s PoE', 'ceiling'),
     unifi('UVC-G5-Turret-Ultra', 'uvc-g5-turret-ultra', 4, 100, '100 Mb/s PoE', 'ceiling'),
