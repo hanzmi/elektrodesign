@@ -19,6 +19,7 @@ export function BuildingPreview({ disabled }: { disabled: boolean }) {
     <>
       <button
         className="buildings-link"
+        data-mcp-open=""
         disabled={disabled || !floorId}
         onClick={() => {
           ref.current?.showModal();

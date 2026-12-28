@@ -547,7 +547,7 @@ export function App() {
           {mainView === 'plan' && <Lighting disabled={!ready || busy} />}
           <RoomBudget disabled={!ready || busy} />
           <SiteDiary disabled={!ready || busy} />
-          <button className="buildings-link" onClick={() => changeMode(!simple)}>
+          <button className="buildings-link" data-mcp-open="" onClick={() => changeMode(!simple)}>
             <OptionsRegular aria-hidden />
             {t(simple ? 'setup.full' : 'setup.basic')}
           </button>

@@ -34,6 +34,16 @@ describe('pokrytí aplikace přes MCP', () => {
       'editor/CablesView.tsx: výstupů v kódu 2, v mapě 1.',
     ],
     [
+      'stažení vlastním odkazem',
+      withGui('editor/Panels.tsx', "a.download = 'x.csv'"),
+      'editor/Panels.tsx: výstupů v kódu 1, v mapě 0.',
+    ],
+    [
+      'odkaz ke stažení',
+      withGui('editor/Panels.tsx', '<a href="/x" download>x</a><a download={x} href="/x" />'),
+      'editor/Panels.tsx: výstupů v kódu 2, v mapě 0.',
+    ],
+    [
       'výběr souboru',
       withGui('editor/Panels.tsx', '<input type="file" />'),
       'editor/Panels.tsx: výběrů souboru v kódu 1, v mapě 0.',

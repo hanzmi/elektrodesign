@@ -99,10 +99,9 @@ K tomu patří bod 5 výše: klik na kabel při vkládání zásuvky.
 
 Každý scénář z `tools/mcp/scenarios.ts` má v inventuře aspoň jednu akci a všechna tlačítka lišty z mapy se našla. Sporné položky:
 
-- `editor/SlidingPanels.tsx` je v mapě u scénáře Rozvaděč, upravuje ale dílce posuvných dveří a oken. Patří ke scénáři Stěny a otvory.
-- Stažení kladečského plánu CSV (`wall.masonryCsv`) v mapě mezi výstupy chybí. Kontrola pokrytí hledá jen `downloadBytes` a tisk, tady se soubor stahuje vlastním odkazem.
-- Stejně kontrola nevidí stažení serveru MCP v dialogu MCP a snímku v hlášení chyby.
-- `preview_gui` neumí kliknout na 3D, Osvětlení, Celkový soupis, Stavební deník ani přepnutí režimu. Tlačítka mají třídu `buildings-link`, kterou `mcpGui.ts` blokuje kvůli Moje stavby. Data mají vlastní nástroje, chybí jen otevření obrazovky.
+- Opraveno: `editor/SlidingPanels.tsx` byl v mapě u scénáře Rozvaděč, upravuje ale dílce posuvných dveří a oken. Teď patří ke scénáři Stěny a otvory.
+- Opraveno: mezi výstupy chybělo stažení kladečského plánu CSV, serveru MCP a snímku v hlášení chyby. Kontrola pokrytí hledala jen `downloadBytes` a tisk, teď počítá i vlastní odkazy ke stažení.
+- Opraveno: `preview_gui` neuměl kliknout na 3D, Osvětlení ani přepnutí režimu. Moje stavby, Stavební deník a Celkový soupis zůstávají zavřené, protože vedou k ostatním stavbám, deníku a fakturám. Deník a faktury mají v MCP zvláštní souhlas, soupis a ceny vrací `bill_of_materials` a `cost_report`.
 - Přepnutí režimu, vyhledávání v katalogu a sbalení panelů nemají v MCP vlastní scénář. Jde o stav obrazovky, v inventuře odkazují na nejbližší scénář.
 
 Testy navigace (`navigation`, `workspace-navigation`, `view-switches`, `view-workflow`, `keyboard-workflow`) hlídají přepínání pohledů, záložky a zkratky. Počty kliknutí, návrat z nálezu ani zmizení Domů v Rozvaděči nehlídá žádný. Akce, které v e2e nemají test, vypisuje konec [inventury](inventura.md#akce-bez-testu-v-gui). Test u akce znamená, že její obrazovkou prochází, ne že ověřuje každé pole.
