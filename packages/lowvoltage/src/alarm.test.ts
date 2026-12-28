@@ -1,4 +1,4 @@
-import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
+import { ALARM_SENSORS, DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import {
   type CommandContext,
   type Id,
@@ -26,6 +26,7 @@ import {
   setAlarmUnit,
   setAlarmZone,
 } from './alarm';
+import { isLvSymbol } from './symbols';
 
 const itemOf = (code: string) => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code) ?? null;
 
@@ -164,5 +165,40 @@ describe('EZS: ústředna, zóny a zapojení', () => {
       commands: [],
       warnings: [{ code: 'noUnit', count: 1 }],
     });
+  });
+});
+
+describe('druhy čidel EZS', () => {
+  it('katalog má čidla všech druhů se značkou a návrh jim dá správný typ zóny', () => {
+    const sensors = DEFAULT_CATALOG_CZ.items.flatMap((i) => i.lowVoltage?.alarm?.sensor ?? []);
+    expect(new Set(sensors)).toEqual(new Set(ALARM_SENSORS));
+    const s = setup();
+    s.unit({ id: s.panel, inputs: 16 });
+    const codes = ['MK', 'PIR', 'DUAL', 'SKLO', 'KOUR', 'CO', 'VODA', 'SIR-V'];
+    const devices = codes.map((c, i) => s.place('GEN-EZS-' + c, 1000 * (i + 1)));
+    const { links, preview } = proposeAlarm(s.project(), { itemOf, ids: s.ids });
+    const type = (id: Id) => {
+      const zone = links.find((l) => l.deviceId === id)!.zoneId;
+      return zone && preview.alarmZones[zone]!.type;
+    };
+    expect(devices.map(type)).toEqual([
+      'instant',
+      'instant',
+      'instant',
+      'instant',
+      'fire',
+      'gas',
+      'flood',
+      null,
+    ]);
+    const smoke = links.find((l) => l.deviceId === devices[4])!;
+    s.link({
+      deviceId: smoke.deviceId,
+      unitId: s.panel,
+      input: 0,
+      zoneId: s.zone({ panelId: s.panel, number: 1, name: 'Kouř' }),
+    });
+    expect(s.report().links[0]!.issues).toContain('zoneType');
+    for (const c of codes) expect(isLvSymbol(itemOf('GEN-EZS-' + c)!.symbol)).toBe(true);
   });
 });

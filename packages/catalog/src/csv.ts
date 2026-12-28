@@ -1,4 +1,6 @@
 import {
+  ALARM_SENSORS,
+  type AlarmSensor,
   CATALOG_CATEGORIES,
   CIRCUIT_KINDS,
   type CatalogItem,
@@ -98,6 +100,11 @@ type Field =
   | 'poeW'
   | 'speedMbps'
   | 'ezsBus'
+  | 'alarmSensor'
+  | 'alarmWireless'
+  | 'alarmInputs'
+  | 'alarmStandbyMa'
+  | 'alarmMa'
   | 'defaultCable'
   | 'datasheetUrl';
 
@@ -127,6 +134,11 @@ const HEADERS: Record<Field, string[]> = {
   speedMbps: ['speedmbps', 'rychlost mb/s', 'rychlost portu'],
   poeW: ['poew', 'poe', 'odběr poe', 'odber poe', 'poe w'],
   ezsBus: ['ezsbus', 'sběrnice ezs', 'sbernice ezs'],
+  alarmSensor: ['alarmsensor', 'čidlo ezs', 'cidlo ezs'],
+  alarmWireless: ['alarmwireless', 'bezdrátové ezs', 'bezdratove ezs'],
+  alarmInputs: ['alarminputs', 'vstupy ezs'],
+  alarmStandbyMa: ['alarmstandbyma', 'klidový odběr ma', 'klidovy odber ma'],
+  alarmMa: ['alarmma', 'odběr při poplachu ma', 'odber pri poplachu ma'],
   defaultCable: ['defaultcable', 'kabel', 'výchozí kabel'],
   datasheetUrl: ['datasheeturl', 'datasheet', 'katalogový list'],
 };
@@ -157,7 +169,17 @@ const CATEGORY_ALIASES: Record<string, (typeof CATALOG_CATEGORIES)[number]> = {
   'klávesnice ezs': 'ezsKeypad',
   siréna: 'ezsSiren',
   'ústředna ezs': 'alarmPanel',
+  'expandér ezs': 'alarmPanel',
   'datový rozvaděč': 'rack',
+};
+const SENSOR_ALIASES: Record<string, AlarmSensor> = {
+  kontakt: 'contact',
+  pohyb: 'motion',
+  kombinované: 'combined',
+  sklo: 'glass',
+  kouř: 'smoke',
+  co: 'co',
+  zaplavení: 'flood',
 };
 const MOUNTING_ALIASES: Record<string, (typeof MOUNTINGS)[number]> = {
   stěna: 'wall',
@@ -252,12 +274,35 @@ export function importCatalogCsv(text: string): CsvImportResult {
       const defaultCable = text('defaultCable');
       const hasElectrical = electricalFields.some((f) => get(f) !== '');
       const hasKnx = knxFields.some((f) => get(f) !== '');
-      const lvFields: Field[] = ['dataPorts', 'coaxPorts', 'poeW', 'speedMbps', 'ezsBus'];
-      const hasLv = lvFields.some((f) => get(f) !== '');
+      const alarmFields: Field[] = [
+        'alarmSensor',
+        'alarmWireless',
+        'alarmInputs',
+        'alarmStandbyMa',
+        'alarmMa',
+      ];
+      const lvFields: Field[] = [
+        'dataPorts',
+        'coaxPorts',
+        'poeW',
+        'speedMbps',
+        'ezsBus',
+        ...alarmFields,
+      ];
+      const isUnit = /^(ústředna|expandér) ezs$/i.test(get('category'));
+      const hasLv = isUnit || lvFields.some((f) => get(f) !== '');
       const dataPorts = read('dataPorts', num);
       const coaxPorts = read('coaxPorts', num);
       const speedMbps = read('speedMbps', num);
       const ezsBus = read('ezsBus', bool);
+      const sensor = read('alarmSensor', (v) =>
+        v === '' ? null : oneOf(v, ALARM_SENSORS, SENSOR_ALIASES),
+      );
+      const wireless = read('alarmWireless', bool);
+      const inputs = read('alarmInputs', num);
+      const standbyMa = read('alarmStandbyMa', num);
+      const alarmMa = read('alarmMa', num);
+      const isAlarm = isUnit || alarmFields.some((f) => get(f) !== '');
       const input: CatalogItemInput = {
         code: get('code'),
         category: read('category', (v) => oneOf(v, CATALOG_CATEGORIES, CATEGORY_ALIASES)),
@@ -298,6 +343,18 @@ export function importCatalogCsv(text: string): CsvImportResult {
               poeW: read('poeW', num),
               ...(speedMbps === null ? {} : { speedMbps }),
               ezsBus,
+              ...(isAlarm && {
+                alarm: {
+                  ...(sensor && { sensor }),
+                  ...(wireless !== null && { wireless }),
+                  ...(isUnit && {
+                    unit: /^e/i.test(get('category')) ? ('expander' as const) : ('panel' as const),
+                  }),
+                  ...(inputs !== null && { inputs }),
+                  ...(standbyMa !== null && { standbyMa }),
+                  ...(alarmMa !== null && { alarmMa }),
+                },
+              }),
             }
           : null,
         ports: [
@@ -321,7 +378,9 @@ export function importCatalogCsv(text: string): CsvImportResult {
             cores: null,
             cableTypes: [],
           })),
-          ...(ezsBus !== null ? [{ type: 'alarm' as const, cores: null, cableTypes: [] }] : []),
+          ...(ezsBus !== null || (isAlarm && !wireless)
+            ? [{ type: 'alarm' as const, cores: null, cableTypes: [] }]
+            : []),
         ],
         defaultCable,
         datasheetUrl: text('datasheetUrl'),

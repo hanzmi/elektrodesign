@@ -18,6 +18,11 @@ export type LvSymbolId =
   | 'wifiAp'
   | 'camera'
   | 'ezsPir'
+  | 'ezsDual'
+  | 'ezsGlass'
+  | 'ezsSmoke'
+  | 'ezsCo'
+  | 'ezsFlood'
   | 'ezsContact'
   | 'ezsKeypad'
   | 'ezsSiren'
@@ -33,6 +38,11 @@ export const LV_SYMBOL_IDS: readonly LvSymbolId[] = [
   'wifiAp',
   'camera',
   'ezsPir',
+  'ezsDual',
+  'ezsGlass',
+  'ezsSmoke',
+  'ezsCo',
+  'ezsFlood',
   'ezsContact',
   'ezsKeypad',
   'ezsSiren',
@@ -69,6 +79,17 @@ const OUTLET_CODE: Partial<Record<LvSymbolId, string>> = {
   wifiAp: 'AP',
   camera: 'CC',
   access: 'ACS',
+};
+
+/** Kód v obdélníku detektoru S01870; mimo IR jsou kódy místní zvyklost, vysvětlí je legenda. */
+const DETECTOR_CODE: Partial<Record<LvSymbolId, string>> = {
+  ezsContact: 'MK',
+  ezsKeypad: 'KL',
+  ezsDual: 'DT',
+  ezsGlass: 'SK',
+  ezsSmoke: 'KO',
+  ezsCo: 'CO',
+  ezsFlood: 'VO',
 };
 
 /** Skříň na líci s kódem (IEC ji nemá; místní zvyklost, vysvětlí legenda). */
@@ -146,7 +167,7 @@ function shapesU(id: LvSymbolId): SymbolShape[] {
   ];
   const mid = (band + DETECTOR) / 2;
   if (id === 'ezsPir') out.push(text(mid, 0, '))', 1), text((0.3 + band) / 2, 0, 'IR', 0.45));
-  else out.push(text(mid, 0, id === 'ezsContact' ? 'MK' : 'KL', 0.8));
+  else out.push(text(mid, 0, DETECTOR_CODE[id]!, 0.8));
   return out;
 }
 

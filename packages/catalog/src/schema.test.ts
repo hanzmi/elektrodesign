@@ -266,3 +266,20 @@ describe('slaboproud v katalogu (v2 S1)', () => {
     expect(r.items[3]!.lowVoltage?.ezsBus).toBe(true);
   });
 });
+
+it('import CSV: čidla, bezdrátové prvky a ústředna EZS', () => {
+  const r = importCatalogCsv(
+    'kód;kategorie;název;montáž;čidlo EZS;bezdrátové EZS;vstupy EZS;klidový odběr mA;odběr při poplachu mA\n' +
+      'K1;EZS detektor;Kouř;strop;kouř;ne;;"0,1";20\n' +
+      'K2;magnetický kontakt;MK;stěna;kontakt;ano;;;\n' +
+      'U1;expandér EZS;EX;stěna;;;8;24;\n' +
+      'X;EZS detektor;X;stěna;teplo;;;;',
+  );
+  expect(r.items.map((i) => i.lowVoltage!.alarm)).toEqual([
+    { sensor: 'smoke', wireless: false, standbyMa: 0.1, alarmMa: 20 },
+    { sensor: 'contact', wireless: true },
+    { unit: 'expander', inputs: 8, standbyMa: 24 },
+  ]);
+  expect(r.items.map((i) => i.ports.length)).toEqual([1, 0, 1]);
+  expect(r.errors).toMatchObject([{ line: 5, column: 'alarmSensor' }]);
+});

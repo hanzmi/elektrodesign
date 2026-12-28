@@ -4137,7 +4137,168 @@
         "dataPorts": null,
         "coaxPorts": null,
         "poeW": null,
-        "ezsBus": null
+        "ezsBus": null,
+        "alarm": { "sensor": "motion" }
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-DUAL",
+      "category": "ezsDetector",
+      "manufacturer": null,
+      "series": null,
+      "name": "Kombinované čidlo EZS (PIR + mikrovlny)",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsDual",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null,
+        "alarm": { "sensor": "combined" }
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-SKLO",
+      "category": "ezsDetector",
+      "manufacturer": null,
+      "series": null,
+      "name": "Čidlo rozbití skla",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsGlass",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null,
+        "alarm": { "sensor": "glass" }
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-KOUR",
+      "category": "ezsDetector",
+      "manufacturer": null,
+      "series": null,
+      "name": "Čidlo kouře EZS",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsSmoke",
+      "mounting": "ceiling",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null,
+        "alarm": { "sensor": "smoke" }
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-CO",
+      "category": "ezsDetector",
+      "manufacturer": null,
+      "series": null,
+      "name": "Čidlo CO",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsCo",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null,
+        "alarm": { "sensor": "co" }
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-VODA",
+      "category": "ezsDetector",
+      "manufacturer": null,
+      "series": null,
+      "name": "Čidlo zaplavení",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsFlood",
+      "mounting": "floor",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null,
+        "alarm": { "sensor": "flood" }
       },
       "ports": [
         {
@@ -4168,7 +4329,8 @@
         "dataPorts": null,
         "coaxPorts": null,
         "poeW": null,
-        "ezsBus": null
+        "ezsBus": null,
+        "alarm": { "sensor": "contact" }
       },
       "ports": [
         {
@@ -4217,6 +4379,37 @@
       "manufacturer": null,
       "series": null,
       "name": "Siréna EZS",
+      "orderCode": null,
+      "priceCzk": null,
+      "symbol": "ezsSiren",
+      "mounting": "wall",
+      "defaultHeightMm": null,
+      "frameSlots": 1,
+      "boxType": null,
+      "electrical": null,
+      "knx": null,
+      "lowVoltage": {
+        "dataPorts": null,
+        "coaxPorts": null,
+        "poeW": null,
+        "ezsBus": null
+      },
+      "ports": [
+        {
+          "type": "alarm",
+          "cores": null,
+          "cableTypes": []
+        }
+      ],
+      "defaultCable": null,
+      "datasheetUrl": null
+    },
+    {
+      "code": "GEN-EZS-SIR-V",
+      "category": "ezsSiren",
+      "manufacturer": null,
+      "series": null,
+      "name": "Venkovní siréna EZS",
       "orderCode": null,
       "priceCzk": null,
       "symbol": "ezsSiren",
