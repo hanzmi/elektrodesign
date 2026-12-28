@@ -317,6 +317,8 @@ export function Budget({
           {TABS.filter((key) => company || key !== 'offers').map((key) => (
             <button
               key={key}
+              // faktury mají v MCP zvláštní souhlas, klient ovládání editoru je nevidí
+              data-mcp-private={key === 'invoices' ? '' : undefined}
               aria-pressed={tab === key}
               onClick={() => {
                 setTab(key);
