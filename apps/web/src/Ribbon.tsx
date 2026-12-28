@@ -611,7 +611,7 @@ export function Ribbon(props: {
         border: '1px solid #ccdbea',
         borderRadius: 14,
         padding: 24,
-        color: '#203d57',
+        color: 'var(--ui-ink)',
         whiteSpace: 'normal',
         lineHeight: 1.55,
       }}
@@ -644,7 +644,7 @@ export function Ribbon(props: {
           style={{
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',
-            background: '#eef5fb',
+            background: 'var(--ui-surface-soft)',
             padding: 12,
           }}
         >

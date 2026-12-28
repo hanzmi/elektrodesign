@@ -37,7 +37,10 @@
   color: var(--ui-on-accent);
 }
 .ui-btn.ui-btn.ui-btn.primary:hover {
-  background: var(--ui-accent-strong);
+  background: var(--ui-accent-hover);
+}
+.ui-btn.ui-btn.ui-btn.primary:active {
+  background: var(--ui-accent-down);
 }
 .ui-btn.ui-btn.ui-btn.danger {
   color: var(--ui-danger);
@@ -67,7 +70,7 @@
 }
 .ui-btn.ui-btn.ui-btn:is([aria-pressed='true'], [aria-selected='true']) {
   background: var(--ui-accent-soft);
-  border-color: var(--ui-accent);
+  border-color: var(--ui-accent-strong);
   color: var(--ui-accent-strong);
 }
 .ui-btn.ui-btn.ui-btn:is(:disabled, [aria-disabled='true']) {
@@ -129,7 +132,7 @@
 }
 /* vybranou záložku poznat i bez barvy: silná linka */
 .ui-switch.tabs .ui-btn.ui-btn.ui-btn[aria-selected='true'] {
-  box-shadow: inset 0 -3px var(--ui-accent);
+  box-shadow: inset 0 -3px var(--ui-accent-strong);
   color: var(--ui-accent-strong);
 }
 

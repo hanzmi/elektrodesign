@@ -7,7 +7,7 @@
 }
 .invoice-summary > div,
 .invoices form {
-  background: #edf5fb;
+  background: var(--ui-surface-soft);
   padding: 14px;
   border-radius: 8px;
 }
@@ -41,7 +41,7 @@ dialog.budget .invoices button {
   padding: 7px 10px;
 }
 dialog.budget .invoices .add-invoice {
-  color: white;
+  color: var(--ui-on-accent);
   background: var(--ui-accent);
 }
 .invoices td {
@@ -76,7 +76,7 @@ dialog.invoice-picker {
   padding: 16px;
   border: 0;
   border-radius: 12px;
-  color: #183d54;
+  color: var(--ui-ink);
 }
 .invoice-picker section {
   display: grid;
@@ -121,12 +121,12 @@ dialog.invoice-picker {
   border-radius: 6px;
 }
 .pick-side label.target {
-  background: #e2f2ff;
-  border-color: #096cb9;
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-strong);
 }
 .pick-side [role='status'] {
   min-height: 52px;
-  color: #305874;
+  color: var(--ui-ink);
 }
 @media (max-width: 750px) {
   .invoice-picker section {
@@ -149,7 +149,7 @@ dialog.invoice-picker {
   }
 }
 .bill-split {
-  border: 1px solid #c5dbea;
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: white;
   padding: 12px;
@@ -237,7 +237,7 @@ dialog.budget .costing td button {
 }
 dialog.budget .costing button[aria-pressed='true'],
 dialog.budget .costing .add-invoice {
-  color: white;
+  color: var(--ui-on-accent);
   background: var(--ui-accent);
 }
 .budget-mode,
@@ -252,7 +252,7 @@ dialog.budget .costing .add-invoice {
   margin-top: 14px;
 }
 dialog.budget .budget-mode button[aria-pressed='true'] {
-  color: white;
+  color: var(--ui-on-accent);
   background: var(--ui-accent);
   border-color: var(--ui-accent);
 }
@@ -274,7 +274,7 @@ dialog.budget .budget-mode button[aria-pressed='true'] {
 }
 .cost-status option {
   background: white;
-  color: #19354a;
+  color: var(--ui-ink);
 }
 .status-row {
   display: flex;

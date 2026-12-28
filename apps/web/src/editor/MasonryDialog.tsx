@@ -657,7 +657,7 @@ export function Layout({
         </section>
         <article>
           {opening && (
-            <section style={{ background: '#eef3fc', padding: 12, borderRadius: 8 }}>
+            <section style={{ background: 'var(--ui-surface-soft)', padding: 12, borderRadius: 8 }}>
               <div className="brick-summary">
                 <b>
                   Překlad P{beamIndex + 1} · otvor {mm(clearWidth)} × {mm(opening.heightMm)} mm

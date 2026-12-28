@@ -4,7 +4,7 @@ dialog.masonry {
   padding: 0;
   border: none;
   border-radius: 16px;
-  color: #183852;
+  color: var(--ui-ink);
   background: white;
   font: 14px/1.45 system-ui;
 }
@@ -18,7 +18,7 @@ dialog.masonry {
 .brick-head {
   background: white;
   padding: 16px 22px;
-  border-bottom: 1px solid #dfe7ef;
+  border-bottom: 1px solid var(--ui-line);
 }
 .brick-head div {
   margin-right: auto;
@@ -40,7 +40,7 @@ dialog.masonry {
   min-width: 0;
 }
 .brick-body section {
-  background: #f2f6fb;
+  background: var(--ui-surface-soft);
 }
 .brick-inputs {
   display: grid;
@@ -55,8 +55,8 @@ dialog.masonry label {
   margin: 6px 0;
 }
 dialog.masonry :is(input:not([type='checkbox']), select, button) {
-  border: 1px solid #afc5d6;
-  color: #163750;
+  border: 1px solid var(--ui-line);
+  color: var(--ui-ink);
   border-radius: 7px;
   background: white;
   padding: 7px;
@@ -74,11 +74,11 @@ dialog.masonry button {
   padding: 7px 12px;
 }
 dialog.masonry button:hover {
-  background: #e2eefb;
+  background: var(--ui-accent-soft);
 }
 dialog.masonry button.save-block {
-  background: #1068ad;
-  color: white;
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
 }
 dialog.masonry button:disabled {
   opacity: 0.5;
@@ -95,7 +95,7 @@ dialog.masonry button:disabled {
 .brick-summary strong,
 .brick-info {
   padding: 6px 10px;
-  background: #dcedfb;
+  background: var(--ui-surface-soft);
   border-radius: 6px;
 }
 .brick-summary strong:last-child {
@@ -109,7 +109,7 @@ dialog.masonry button:disabled {
 .brick-stage .zoom-box-view {
   /* „celá stěna“ se počítá z rozměru rámu (cqw, cqh) */
   container-type: size;
-  background: #f5f7f9;
+  background: var(--ui-surface-soft);
   border: 1px solid #cedae5;
 }
 .brick-plan {
@@ -161,12 +161,12 @@ dialog.masonry .brick-bar button {
 .brick-table :is(td, th) {
   padding: 6px;
   text-align: left;
-  border-bottom: 1px solid #e1e9ee;
+  border-bottom: 1px solid var(--ui-line);
 }
 .brick-table th {
   position: sticky;
   top: 0;
-  background: #f2f6fb;
+  background: var(--ui-surface-soft);
 }
 .brick-table tbody tr:is(:hover, .current) {
   background: #d6f5eb;
@@ -234,7 +234,7 @@ dialog.masonry .order-group {
   align-items: end;
   gap: 8px 14px;
   margin: 10px 0;
-  border: 1px solid #c5d6e4;
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
 }
 dialog.masonry section .order-group .fui-Input {

@@ -171,7 +171,7 @@
   }
   .app .workspace > .side-rail[aria-expanded='true'] {
     background: var(--tint);
-    border-top: 2px solid var(--accent);
+    border-top: 2px solid var(--ui-accent-strong);
   }
   /* jediný panel pohledu přes celou šířku */
   .app .workspace > .side-rail:not(.left ~ .side-rail, :has(~ .side-rail)) {

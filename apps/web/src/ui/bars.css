@@ -55,7 +55,7 @@
   font-size: 18px;
   padding: 4px;
   border-radius: 7px;
-  color: white;
+  color: var(--ui-on-accent);
   background: var(--accent);
 }
 .app .titlebar .project-name {
@@ -74,7 +74,7 @@
 }
 .app .titlebar .project-name:is(:hover, :focus) {
   background: white;
-  border-color: #94bce0;
+  border-color: var(--ui-line);
 }
 /* stálá šířka, jinak by se tlačítka při uložení posunula */
 .app .titlebar .save-label {
@@ -113,7 +113,7 @@
 .app .titlebar .findings-toggle[aria-pressed='true'],
 .app .titlebar .findings-toggle[aria-pressed='true']:hover {
   color: var(--ink);
-  border-color: var(--accent);
+  border-color: var(--ui-accent-strong);
 }
 /* od jednoho do čtyř znaků stejně široké */
 .app .titlebar .findings-count {
@@ -155,7 +155,7 @@
 .app .areas button[aria-current],
 .app .areas button[aria-current]:hover {
   background: var(--accent);
-  color: white;
+  color: var(--ui-on-accent);
   font-weight: 600;
 }
 .ribbon-views {
@@ -170,7 +170,7 @@
 .app .ribbon-views button[aria-pressed='true'],
 .app .ribbon-views button[aria-pressed='true']:hover {
   background: white;
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--ui-accent-strong);
   color: var(--ui-accent-strong);
   font-weight: 600;
 }
@@ -223,11 +223,11 @@
   height: 18px;
   margin: 0;
   font-size: 18px;
-  color: #2c668f;
+  color: var(--ui-accent-strong);
 }
 .app .ribbon .ribbon-btn[aria-pressed='true'] {
-  background: #cfe6ff;
-  border-color: var(--accent);
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-strong);
   color: var(--ui-accent-strong);
 }
 .app .ribbon .ribbon-btn:disabled {
@@ -315,7 +315,7 @@
 .panel-palette-items svg {
   flex-shrink: 0;
   font-size: 16px;
-  color: #2c668f;
+  color: var(--ui-accent-strong);
 }
 .panel-palette-items span {
   overflow: hidden;

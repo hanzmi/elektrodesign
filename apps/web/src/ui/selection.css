@@ -104,6 +104,6 @@
   background: var(--ui-surface-soft);
 }
 [data-shown] {
-  outline: 2px solid var(--ui-accent);
+  outline: 2px solid var(--ui-accent-strong);
   outline-offset: -2px;
 }

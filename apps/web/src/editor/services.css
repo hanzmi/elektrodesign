@@ -77,8 +77,8 @@ dialog.services td .field :is(.fui-Input, .fui-Select, input, select) {
   margin: 8px 0;
 }
 .energy-buttons .active {
-  border-color: var(--accent, #0b5cab);
-  color: var(--accent, #0b5cab);
+  border-color: var(--ui-accent-strong);
+  color: var(--ui-accent-strong);
 }
 .energy-hourly {
   display: grid;

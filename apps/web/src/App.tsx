@@ -15,7 +15,8 @@ import {
 } from '@ed/geometry';
 import { removePanelDevice } from '@ed/electrical';
 import { EdcError, loadEdc, saveEdc, usedAssets } from '@ed/io';
-import { Button, FluentProvider, Tooltip, webLightTheme } from '@fluentui/react-components';
+import { theme } from './ui/theme';
+import { Button, FluentProvider, Tooltip } from '@fluentui/react-components';
 import { ArrowRedoRegular, ArrowUndoRegular, FlashRegular } from '@fluentui/react-icons';
 import {
   type ChangeEvent,
@@ -545,7 +546,7 @@ export function App() {
   };
 
   return (
-    <FluentProvider theme={webLightTheme}>
+    <FluentProvider theme={theme}>
       {/* třída rozvržení jen na vlastním obalu – FluentProvider ji předává i vrstvám tooltipů */}
       <div className="app" data-simple={simple && mainView === 'plan'}>
         <a className="skip-workspace" href="#project-workspace">
