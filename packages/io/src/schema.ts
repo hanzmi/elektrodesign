@@ -29,6 +29,8 @@ import {
   AUTO_ROUTE_MODES,
   SOCKET_TOPOLOGIES,
   cableSizingPatch,
+  demandFactorSchema,
+  loadSettingsSchema,
   isId,
 } from '@ed/core';
 import { z } from 'zod';
@@ -286,6 +288,7 @@ export const panelSchema = z.strictObject({
   fedFrom: id.nullable(),
   feedDeviceId: id.nullable(),
   floorIds: z.array(id).nullable(),
+  demandFactor: demandFactorSchema.optional(),
   enclosure: z.strictObject({
     rows: count,
     modulesPerRow: count,
@@ -407,6 +410,8 @@ export const circuitSchema = z.strictObject({
   panelDeviceId: id,
   channel,
   phase: z.enum(PHASES).nullable(),
+  installedW: z.number().nonnegative().optional(),
+  demandFactor: demandFactorSchema.optional(),
 });
 
 export const busLineSchema = z.strictObject({
@@ -807,6 +812,7 @@ export const projectSchema = z
     autoRoute: autoRouteSchema.optional(),
     ledMaxDropPct: z.number().positive().lt(100).nullable().optional(),
     cableSizing: cableSizingPatch.optional(),
+    loads: loadSettingsSchema.optional(),
     routingWeights: z.record(z.string(), z.number()),
     catalogItems: z.array(catalogItemSnapshotSchema),
     placementDefaults: placementDefaultsSchema,

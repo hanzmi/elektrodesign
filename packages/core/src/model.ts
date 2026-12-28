@@ -4,6 +4,7 @@ import type { CableSizingOverrides } from './cable-sizing';
 import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 import type { GaRole, KnxScheme } from './knx';
+import type { LoadSettings } from './load-settings';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
 export const SCHEMA_VERSION = 27;
@@ -304,6 +305,8 @@ export interface Panel extends EntityBase {
   /** Podlaží, která rozvaděč napájí (návrh zapojení, M3b Q12); null = všechna. */
   floorIds: Id[] | null;
   enclosure: PanelEnclosure;
+  /** Soudobost mezi obvody rozvaděče (0–1); chybí = nezadáno, sčítá se plně. */
+  demandFactor?: number;
 }
 
 export type PanelDeviceKind = (typeof PANEL_DEVICE_KINDS)[number];
@@ -517,6 +520,10 @@ export interface Circuit extends EntityBase {
   panelDeviceId: Id;
   channel: number;
   phase: Phase | null;
+  /** Instalovaný příkon zadaný uživatelem, W; nahrazuje součet z katalogu. */
+  installedW?: number;
+  /** Soudobost obvodu (0–1); má přednost před součinitelem druhu spotřeby. */
+  demandFactor?: number;
 }
 
 /** KNX linie (SPEC: BusLine): fyzická adresa oblast.linie, zdroj, rozvaděč. */
@@ -1021,6 +1028,8 @@ export interface Project {
   ledMaxDropPct?: number | null;
   /** Změněné podklady pro dimenzování kabelů; ostatní jsou z `DEFAULT_CABLE_SIZING`. */
   cableSizing?: CableSizingOverrides;
+  /** Soudobost a rezerva pro bilanci příkonů; chybí = nezadáno. */
+  loads?: LoadSettings;
   /** Přepisy vah vedení (heuristika, M4 Q23); chybějící = výchozí hodnota v kódu. */
   routingWeights: Record<string, number>;
   /** Vlastní katalogové položky použité v projektu. */

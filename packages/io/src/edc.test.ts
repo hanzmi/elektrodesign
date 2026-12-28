@@ -415,3 +415,11 @@ it('podklady dimenzování přežijí uložení, starý projekt je nemá a nepla
   expect(loadEdc(saveEdc(part, { savedAt })).project).toEqual(part);
   expect(() => parseProject({ ...p, cableSizing: { ...cableSizing, powerFactor: 2 } })).toThrow();
 });
+
+it('soudobost a příkony obvodů přežijí uložení a neplatné neprojdou', () => {
+  const { withFloor } = newProject();
+  const loads = { demand: { socket: 0.5 }, reservePct: 10, source: 'test' };
+  const p = { ...withFloor, loads };
+  expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  expect(() => parseProject({ ...p, loads: { ...loads, demand: { socket: 1.2 } } })).toThrow();
+});
