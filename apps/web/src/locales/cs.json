@@ -4655,5 +4655,22 @@
     "estimate": "odhad",
     "panelLocked": "Rozvaděč je zamčený. Odemkněte ho v jeho vlastnostech.",
     "integer": "Zadejte celé číslo."
+  },
+  "window": {
+    "close": "Zavřít",
+    "cancel": "Zrušit",
+    "live": "Změny se ukládají průběžně",
+    "liveHint": "Každá změna se hned uloží do projektu v tomto prohlížeči. Soubor .edc stáhnete zvlášť v Domů.",
+    "draft": "Neuložené změny",
+    "draftHint": "Úpravy zatím nejsou v projektu. Zapíše je až uložení.",
+    "saveHint": "Zapíše do projektu v tomto prohlížeči. Soubor .edc nestahuje.",
+    "undo": "Zpět",
+    "undoHint": "Vrátit poslední změnu z tohoto okna",
+    "ask": "Uložit změny?",
+    "saveClose": "Uložit a zavřít",
+    "resume": "Pokračovat v úpravách",
+    "discard": "Zahodit změny",
+    "discardImport": "Zahodit rozpracovaný import?",
+    "nothing": "Zatím není co převzít."
   }
 }

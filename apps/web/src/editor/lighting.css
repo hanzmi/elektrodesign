@@ -9,10 +9,6 @@ dialog.lux {
   font: 14px/1.45 system-ui;
   box-shadow: 0 12px 70px #11294140;
 }
-.lux::backdrop {
-  background: #10294180;
-}
-.lux header,
 .lux-tools,
 .lux-row label,
 .lux-ticks {
@@ -20,21 +16,6 @@ dialog.lux {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-.lux header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding: 16px 22px;
-  background: white;
-  border-bottom: 1px solid #dae6ee;
-}
-.lux header strong {
-  font-size: 19px;
-  margin-right: 10px;
-}
-.lux header button {
-  margin-left: auto;
 }
 .lux button,
 .lux select {

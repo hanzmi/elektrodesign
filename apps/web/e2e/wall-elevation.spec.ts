@@ -18,7 +18,7 @@ test('řez oknem zůstane při otočení na stejném místě', async ({ page }) 
   await page.getByRole('button', { name: 'Výběr', exact: true }).click();
   await clickMm(page, 850, 50);
   await page.getByTestId('wall-detail-open').click();
-  await page.getByTestId('section-open').click();
+  await page.getByTestId('wall-view-section').click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
   const bands = dialog.getByLabel('Instalační zóny');
   await bands.check();
@@ -76,7 +76,7 @@ test('směr vedení zásuvky se uloží a lze jej změnit přímo v pohledu', as
   await bricks.getByLabel(/Přední strana/).uncheck();
   await expect(bricks.getByTestId('brick-device')).toHaveCount(0);
   await bricks.getByLabel(/Přední strana/).check();
-  await page.getByTestId('section-open').click();
+  await page.getByTestId('wall-view-section').click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
   await expect(dialog.getByTestId('dim-left')).toHaveText('1000');
   await expect(dialog.getByTestId('dim-height')).toHaveText(['300', '2600']);
@@ -151,7 +151,7 @@ test('překryv protilehlých krabic po změně hloubky zmizí', async ({ page })
   await useTool(page, 'Stěna');
   await clickMm(page, 2500, 0);
   await page.getByTestId('wall-detail-open').click();
-  await page.getByTestId('section-open').click();
+  await page.getByTestId('wall-view-section').click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
   const depth = dialog.getByRole('textbox', { name: /Hloubka krabice/ });
   await depth.fill('170');
@@ -190,7 +190,7 @@ test('sdílená výška změní jen vybranou zásuvku a posun přenese přívod'
   await useTool(page, 'Stěna');
   await clickMm(page, 3000, 0);
   await page.getByTestId('wall-detail-open').click();
-  await page.getByTestId('section-open').click();
+  await page.getByTestId('wall-view-section').click();
   const dialog = page.getByRole('dialog', { name: 'Pohled na stěnu' });
   const edit = page.getByRole('dialog', { name: 'Upravit kótu' });
   await dialog.getByLabel('Vedení kabelu', { exact: true }).first().selectOption('floorConduit');

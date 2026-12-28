@@ -45,6 +45,7 @@ import { useCatalog } from '../catalog';
 import { NumberField } from './fields';
 import { visible } from '@ed/electrical';
 import './lighting.css';
+import { WindowHead } from '../ui/window';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
 const palette = ['#142344', '#285a95', '#139bad', '#60c597', '#e7df75', '#ffac4e', '#ffebda'];
@@ -61,7 +62,7 @@ function color(lx: number) {
   );
 }
 const roomOrder = new Intl.Collator('cs', { numeric: true, sensitivity: 'accent' });
-export function Rooms({ floor, close }: { floor: Id; close: () => void }) {
+export function Rooms({ floor }: { floor: Id }) {
   const { project: p, selection } = useProjectStore();
   const rooms = useMemo(
     () =>
@@ -95,8 +96,7 @@ export function Rooms({ floor, close }: { floor: Id; close: () => void }) {
   const room = rooms.find((r) => r.id === id) ?? rooms[0];
   return (
     <>
-      <header>
-        <strong>Model osvětlení</strong>
+      <WindowHead>
         {room && (
           <select aria-label="Místnost" value={room.id} onChange={(e) => set(e.target.value as Id)}>
             {rooms.map((r) => (
@@ -106,8 +106,7 @@ export function Rooms({ floor, close }: { floor: Id; close: () => void }) {
             ))}
           </select>
         )}
-        <button onClick={close}>Zavřít</button>
-      </header>
+      </WindowHead>
       {room?.polygon ? (
         <Scene key={room.id} id={room.id} poly={room.polygon} />
       ) : (
@@ -118,7 +117,7 @@ export function Rooms({ floor, close }: { floor: Id; close: () => void }) {
 }
 function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
   const { t } = useTranslation();
-  const { project: p, batch, dispatch, undo, canUndo } = useProjectStore();
+  const { project: p, batch, dispatch } = useProjectStore();
   const room = p.rooms[id]!;
   const floorId = room.floorId;
   const { byCode } = useCatalog();
@@ -533,13 +532,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
           >
             + LED pásek
           </button>
-          {tool ? (
-            <button onClick={() => mode(null)}>Zrušit</button>
-          ) : (
-            <button disabled={!canUndo} onClick={() => undo()}>
-              Zpět
-            </button>
-          )}
+          {tool && <button onClick={() => mode(null)}>Zrušit</button>}
           <button
             aria-pressed={tool === 'strip' && !chosen && cctTool}
             onClick={() => {

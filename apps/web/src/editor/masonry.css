@@ -8,22 +8,19 @@ dialog.masonry {
   background: white;
   font: 14px/1.45 system-ui;
 }
-dialog.masonry::backdrop {
-  background: #10283d88;
-}
-.masonry header,
+.brick-head,
 .brick-summary {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
 }
-.masonry header {
+.brick-head {
   background: white;
   padding: 16px 22px;
   border-bottom: 1px solid #dfe7ef;
 }
-.masonry header div {
+.brick-head div {
   margin-right: auto;
 }
 .masonry h2,
@@ -188,56 +185,8 @@ dialog.masonry .brick-bar button {
   margin: 8px 0;
   font-size: 13px;
 }
-dialog.wall-detail {
-  width: min(1180px, 94vw);
-  max-height: 92vh;
-  padding: 0;
-}
 .wall-detail .wall-drawing {
   padding: 16px 22px;
-}
-.wall-detail .wall-switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 20px;
-  background: white;
-  border-bottom: 1px solid #dfe7ef;
-  position: sticky;
-  top: 0;
-  z-index: 3;
-}
-.wall-switch [role='group'] {
-  display: flex;
-  background: #edf3f9;
-  padding: 4px;
-  border-radius: 11px;
-}
-dialog.wall-detail .wall-switch button[aria-pressed] {
-  border: 0;
-  border-radius: 8px;
-  font-weight: 600;
-  color: #32516a;
-  background: transparent;
-  padding: 8px 14px;
-  min-height: 38px;
-}
-dialog.wall-detail .wall-switch button[aria-pressed='true'] {
-  color: white;
-  background: var(--ui-accent);
-}
-dialog.wall-detail .wall-switch button[aria-pressed='false']:hover {
-  background: #dce9f7;
-}
-.wall-actions:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  margin-left: auto;
-  gap: 8px;
 }
 .masonry .wire-key {
   display: flex;

@@ -1,24 +1,21 @@
 import type { Id } from '@ed/core';
 import { BUILDING_TABLES, diffBuilding, mergeBuilding, pickBuilding } from '@ed/geometry';
 import { IfcError, type IfcImport, lostInIfc, readIfc, writeIfc } from '@ed/io';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadBytes, projectFileName } from '../file';
 import { useProjectStore } from '../store';
 import './services.css';
+import { Window } from '../ui/window';
 
 /** Výměna stavby s jinými programy přes IFC: export, náhled rozdílů a převzetí vybraných. */
 export function IfcDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const { project: p, dispatch } = useProjectStore();
   const [file, setFile] = useState<(IfcImport & { name: string }) | null>(null);
   const [skipped, setSkipped] = useState<ReadonlySet<Id>>(new Set());
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
   const diff = useMemo(() => file && diffBuilding(p, file.data), [p, file]);
   const lost = useMemo(() => lostInIfc(p), [p]);
   const chosen =
@@ -43,17 +40,7 @@ export function IfcDialog({ onClose }: { onClose: () => void }) {
     setSkipped(next);
   };
   return (
-    <dialog
-      ref={ref}
-      className="services"
-      aria-label={t('ifc.title')}
-      onClose={onClose}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <header>
-        <strong>{t('ifc.title')}</strong>
-        <button onClick={() => ref.current?.close()}>{t('link.close')}</button>
-      </header>
+    <Window className="services" label={t('ifc.title')} kind="live" onClose={onClose}>
       <h4>{t('ifc.export')}</h4>
       <p>{t('ifc.carried')}</p>
       {lost.length > 0 && (
@@ -173,6 +160,6 @@ export function IfcDialog({ onClose }: { onClose: () => void }) {
         </>
       )}
       <p className="hint">{t('ifc.scope')}</p>
-    </dialog>
+    </Window>
   );
 }

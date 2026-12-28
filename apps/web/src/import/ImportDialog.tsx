@@ -1,5 +1,5 @@
 import { Button } from '@fluentui/react-components';
-import { DismissRegular, FolderOpenRegular } from '@fluentui/react-icons';
+import { FolderOpenRegular } from '@fluentui/react-icons';
 import {
   type Id,
   type ImportProfile,
@@ -47,6 +47,7 @@ import { type RenderedPage, openPdfRegionRenderer, renderPdfPage } from './pdf';
 import { isPdf } from './pdf-lazy';
 import { type RasterInfo, analyzeRaster, isLatestRaster } from './raster';
 import { NumberInput } from '../ui/number-field';
+import { Window } from '../ui/window';
 
 /** Šířka náhledu listu v px (výška podle poměru stran; na obrazovce se přizpůsobí sloupci). */
 const PREVIEW_W = 900;
@@ -608,461 +609,454 @@ export function ImportDialog(props: { onClose: () => void }) {
   };
 
   return (
-    <div className="modal-backdrop" role="presentation">
-      <div
-        className="modal import-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="import-title"
-        data-testid="import-dialog"
-      >
-        <header>
-          <h3 id="import-title">{t('import.title')}</h3>
+    <Window
+      className="modal import-dialog"
+      data-testid="import-dialog"
+      label={t('import.title')}
+      onClose={props.onClose}
+      kind="draft"
+      dirty={!!loaded}
+      ask={t('window.discardImport')}
+      closeLabel={t('window.cancel')}
+      save={
+        loaded
+          ? {
+              label: t(
+                loaded.kind === 'image' && rasterWalls === 0
+                  ? 'import.applyUnderlay'
+                  : 'import.apply',
+              ),
+              run: doImport,
+              closesItself: true,
+              testId: 'import-apply',
+              reason: (loaded.kind === 'image' ? mmPerPt : proposal?.walls.walls.length)
+                ? undefined
+                : t('import.needScaleAndWalls'),
+            }
+          : undefined
+      }
+    >
+      <section className="import-step">
+        <div className="file">
           <Button
-            appearance="subtle"
-            icon={<DismissRegular />}
-            aria-label={t('import.close')}
-            onClick={props.onClose}
+            appearance="primary"
+            icon={<FolderOpenRegular />}
+            onClick={() => fileInput.current?.click()}
+          >
+            {t('import.chooseFile')}
+          </Button>
+          <span className="meta">{loaded?.fileName ?? t('import.noFile')}</span>
+          <input
+            ref={fileInput}
+            type="file"
+            hidden
+            accept="application/pdf,image/png,image/jpeg"
+            data-testid="import-file"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (f) await open(new Uint8Array(await f.arrayBuffer()), f.name, 0);
+            }}
           />
-        </header>
-
-        <section className="import-step">
-          <div className="file">
-            <Button
-              appearance="primary"
-              icon={<FolderOpenRegular />}
-              onClick={() => fileInput.current?.click()}
+        </div>
+        {loaded && loaded.pages > 1 && (
+          <label>
+            {t('import.page')}{' '}
+            <select
+              value={loaded.pageIndex}
+              onChange={(e) => void open(loaded.bytes, loaded.fileName, Number(e.target.value))}
             >
-              {t('import.chooseFile')}
-            </Button>
-            <span className="meta">{loaded?.fileName ?? t('import.noFile')}</span>
-            <input
-              ref={fileInput}
-              type="file"
-              hidden
-              accept="application/pdf,image/png,image/jpeg"
-              data-testid="import-file"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (f) await open(new Uint8Array(await f.arrayBuffer()), f.name, 0);
+              {Array.from({ length: loaded.pages }, (_, i) => (
+                <option key={i} value={i}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {busy && <p className="meta">{t('import.reading')}</p>}
+        {error && <p className="error">{error}</p>}
+      </section>
+
+      {loaded && profile && (
+        <div className="import-body">
+          <div className="import-preview">
+            <Preview
+              loaded={loaded}
+              crop={crop}
+              onCrop={setCrop}
+              highlightKey={hoverKey}
+              proposal={summary}
+              mask={raster}
+              mmPerPt={mmPerPt}
+              mode={mode}
+              onSample={sampleWall}
+              measure={measure}
+              onMeasure={(m) => {
+                setMeasure(m);
+                // předvyplní délku podle dosavadního měřítka, ať stačí opravit číslo
+                if (mmPerPt) {
+                  setRealMm(Math.round(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y) * mmPerPt));
+                }
               }}
             />
+            <p className="meta">
+              {mode === 'measure'
+                ? t('import.measure.hint')
+                : mode === 'sample'
+                  ? t('import.raster.sampleHint')
+                  : t('import.cropHint')}
+            </p>
+            {loaded.kind === 'pdf' && (
+              <div className="row">
+                <button onClick={() => setCrop(suggestCrop(loaded.page, profile))}>
+                  {t('import.cropSuggest')}
+                </button>
+                <button onClick={() => setCrop(null)}>{t('import.cropWhole')}</button>
+              </div>
+            )}
           </div>
-          {loaded && loaded.pages > 1 && (
-            <label>
-              {t('import.page')}{' '}
-              <select
-                value={loaded.pageIndex}
-                onChange={(e) => void open(loaded.bytes, loaded.fileName, Number(e.target.value))}
-              >
-                {Array.from({ length: loaded.pages }, (_, i) => (
-                  <option key={i} value={i}>
-                    {i + 1}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {busy && <p className="meta">{t('import.reading')}</p>}
-          {error && <p className="error">{error}</p>}
-        </section>
 
-        {loaded && profile && (
-          <div className="import-body">
-            <div className="import-preview">
-              <Preview
-                loaded={loaded}
-                crop={crop}
-                onCrop={setCrop}
-                highlightKey={hoverKey}
-                proposal={summary}
-                mask={raster}
-                mmPerPt={mmPerPt}
-                mode={mode}
-                onSample={sampleWall}
-                measure={measure}
-                onMeasure={(m) => {
-                  setMeasure(m);
-                  // předvyplní délku podle dosavadního měřítka, ať stačí opravit číslo
-                  if (mmPerPt) {
-                    setRealMm(Math.round(Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y) * mmPerPt));
-                  }
-                }}
-              />
-              <p className="meta">
-                {mode === 'measure'
-                  ? t('import.measure.hint')
-                  : mode === 'sample'
-                    ? t('import.raster.sampleHint')
-                    : t('import.cropHint')}
-              </p>
-              {loaded.kind === 'pdf' && (
+          <div className="import-side">
+            <div className="import-measure">
+              {loaded.underlay === 'pdf' && (
+                <label>
+                  {t('import.scale')}{' '}
+                  <span className="scale-input">
+                    1 :{' '}
+                    <NumberInput
+                      live
+                      label=""
+                      ariaLabel={t('import.scale')}
+                      above={0}
+                      testId="import-scale"
+                      value={mmPerPt ? scaleDenominator(mmPerPt) : null}
+                      onCommit={(n) => applyScale(n ? mmPerPtForScale(n) : null)}
+                    />
+                  </span>
+                </label>
+              )}
+              {loaded.underlay === 'image' && (
+                <p data-testid="import-image-scale">
+                  {mmPerPt
+                    ? t('import.measure.imageScale', { mm: mmPerPt.toFixed(2) })
+                    : t('import.measure.imageNeeds')}
+                </p>
+              )}
+              <button
+                data-testid="import-measure"
+                aria-pressed={mode === 'measure'}
+                onClick={() => setMode(mode === 'measure' ? 'crop' : 'measure')}
+              >
+                {t('import.measure.start')}
+              </button>
+              {measure && (
                 <div className="row">
-                  <button onClick={() => setCrop(suggestCrop(loaded.page, profile))}>
-                    {t('import.cropSuggest')}
+                  <label>
+                    {t('import.measure.real')}{' '}
+                    <NumberInput
+                      live
+                      required
+                      label=""
+                      ariaLabel={t('import.measure.real')}
+                      above={0}
+                      testId="import-measure-mm"
+                      value={realMm}
+                      onCommit={(v) => setRealMm(v ?? NaN)}
+                    />
+                  </label>
+                  <button
+                    className="primary"
+                    data-testid="import-measure-apply"
+                    onClick={() => {
+                      const m = calibrateFromLine(measure.a, measure.b, realMm);
+                      if (!m) return;
+                      applyScale(m);
+                      setMode('crop');
+                    }}
+                  >
+                    {t('import.measure.apply')}
                   </button>
-                  <button onClick={() => setCrop(null)}>{t('import.cropWhole')}</button>
                 </div>
               )}
+              {!mmPerPt && <p className="error">{t('import.scaleMissing')}</p>}
             </div>
 
-            <div className="import-side">
-              <div className="import-measure">
-                {loaded.underlay === 'pdf' && (
-                  <label>
-                    {t('import.scale')}{' '}
-                    <span className="scale-input">
-                      1 :{' '}
-                      <NumberInput
-                        live
-                        label=""
-                        ariaLabel={t('import.scale')}
-                        above={0}
-                        testId="import-scale"
-                        value={mmPerPt ? scaleDenominator(mmPerPt) : null}
-                        onCommit={(n) => applyScale(n ? mmPerPtForScale(n) : null)}
-                      />
-                    </span>
+            {loaded.kind === 'image' && (
+              <>
+                <p className="meta" data-testid="import-raster-note">
+                  {loaded.underlay === 'pdf' ? t('import.rasterPdf') : t('import.imageNote')}
+                </p>
+                <h4>{t('import.raster.title')}</h4>
+                {rasterBusy && (
+                  <p className="meta" data-testid="import-raster-busy">
+                    {t('import.raster.busy')}
+                  </p>
+                )}
+                {rasterError && <p className="error">{t('import.raster.error')}</p>}
+                {raster && !rasterProposal && (
+                  <p className="meta">{t('import.raster.needScale')}</p>
+                )}
+                <div className="row">
+                  <label title={t('import.raster.kernelHint')}>
+                    {t('import.raster.kernel')}{' '}
+                    <NumberInput
+                      label=""
+                      ariaLabel={t('import.raster.kernel')}
+                      integer
+                      min={3}
+                      max={60}
+                      testId="import-raster-kernel"
+                      value={kernelPx ?? raster?.info.kernelPx ?? null}
+                      onCommit={setKernelPx}
+                    />
                   </label>
-                )}
-                {loaded.underlay === 'image' && (
-                  <p data-testid="import-image-scale">
-                    {mmPerPt
-                      ? t('import.measure.imageScale', { mm: mmPerPt.toFixed(2) })
-                      : t('import.measure.imageNeeds')}
-                  </p>
-                )}
-                <button
-                  data-testid="import-measure"
-                  aria-pressed={mode === 'measure'}
-                  onClick={() => setMode(mode === 'measure' ? 'crop' : 'measure')}
-                >
-                  {t('import.measure.start')}
-                </button>
-                {measure && (
-                  <div className="row">
-                    <label>
-                      {t('import.measure.real')}{' '}
-                      <NumberInput
-                        live
-                        required
-                        label=""
-                        ariaLabel={t('import.measure.real')}
-                        above={0}
-                        testId="import-measure-mm"
-                        value={realMm}
-                        onCommit={(v) => setRealMm(v ?? NaN)}
-                      />
-                    </label>
-                    <button
-                      className="primary"
-                      data-testid="import-measure-apply"
-                      onClick={() => {
-                        const m = calibrateFromLine(measure.a, measure.b, realMm);
-                        if (!m) return;
-                        applyScale(m);
-                        setMode('crop');
-                      }}
-                    >
-                      {t('import.measure.apply')}
-                    </button>
-                  </div>
-                )}
-                {!mmPerPt && <p className="error">{t('import.scaleMissing')}</p>}
-              </div>
-
-              {loaded.kind === 'image' && (
-                <>
-                  <p className="meta" data-testid="import-raster-note">
-                    {loaded.underlay === 'pdf' ? t('import.rasterPdf') : t('import.imageNote')}
-                  </p>
-                  <h4>{t('import.raster.title')}</h4>
-                  {rasterBusy && (
-                    <p className="meta" data-testid="import-raster-busy">
-                      {t('import.raster.busy')}
-                    </p>
-                  )}
-                  {rasterError && <p className="error">{t('import.raster.error')}</p>}
-                  {raster && !rasterProposal && (
-                    <p className="meta">{t('import.raster.needScale')}</p>
-                  )}
-                  <div className="row">
-                    <label title={t('import.raster.kernelHint')}>
-                      {t('import.raster.kernel')}{' '}
-                      <NumberInput
-                        label=""
-                        ariaLabel={t('import.raster.kernel')}
-                        integer
-                        min={3}
-                        max={60}
-                        testId="import-raster-kernel"
-                        value={kernelPx ?? raster?.info.kernelPx ?? null}
-                        onCommit={setKernelPx}
-                      />
-                    </label>
-                    <button
-                      data-testid="import-raster-sample"
-                      aria-pressed={mode === 'sample'}
-                      onClick={() => setMode(mode === 'sample' ? 'crop' : 'sample')}
-                    >
-                      {t('import.raster.sample')}
-                    </button>
-                  </div>
-                  {mode === 'sample' && <p className="meta">{t('import.raster.sampleHint')}</p>}
-                  {sampleMiss && <p className="error">{t('import.raster.sampleMiss')}</p>}
-                  {rasterProposal && (
-                    <label>
-                      {t('import.thicknesses')}{' '}
-                      <input
-                        data-testid="import-thicknesses"
-                        key={raster?.info.thicknessesMm.join(',')}
-                        defaultValue={raster?.info.thicknessesMm.join(', ')}
-                        onBlur={(e) => {
-                          const next = e.target.value
-                            .split(/[,;\s]+/)
-                            .map(Number)
-                            .filter((n) => n > 0);
-                          if (next.join(',') === raster?.info.thicknessesMm.join(',')) return;
-                          setRasterThicknesses(next.length ? next : null);
-                        }}
-                      />
-                    </label>
-                  )}
-                </>
-              )}
-              {loaded.kind === 'pdf' && (
-                <>
-                  <p className="meta" data-testid="import-profile-source">
-                    {source === 'suggested' && !forkedFrom
-                      ? t('import.sourceSuggested')
-                      : t('import.sourceKnown', { name: profile.name })}
-                  </p>
-                  {(['wall', 'opening'] as const).map((cls) => {
-                    const current = profile.styleRules.find((r) => r.class === cls)?.key ?? '';
-                    return (
-                      <div
-                        key={cls}
-                        className="import-pick"
-                        onMouseEnter={() => setHoverKey(current || null)}
-                        onMouseLeave={() => setHoverKey(null)}
-                      >
-                        <StyleThumb paths={pathsByKey.get(current) ?? []} crop={crop} />
-                        <label>
-                          {t(`import.pick.${cls}`)}
-                          <select
-                            data-testid={`import-pick-${cls}`}
-                            value={current}
-                            onChange={(e) => pickClass(cls, e.target.value)}
-                          >
-                            <option value="">{t('import.class.none')}</option>
-                            {groups
-                              .filter((g) => g.style.stroke)
-                              .slice(0, MAX_STYLES)
-                              .map((g) => (
-                                <option key={g.key} value={g.key}>
-                                  {t('import.styleOption', {
-                                    width: g.style.widthPt.toFixed(2),
-                                    layer: g.style.layer ?? t('import.noLayer'),
-                                    count: g.count,
-                                  })}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
-                      </div>
-                    );
-                  })}
+                  <button
+                    data-testid="import-raster-sample"
+                    aria-pressed={mode === 'sample'}
+                    onClick={() => setMode(mode === 'sample' ? 'crop' : 'sample')}
+                  >
+                    {t('import.raster.sample')}
+                  </button>
+                </div>
+                {mode === 'sample' && <p className="meta">{t('import.raster.sampleHint')}</p>}
+                {sampleMiss && <p className="error">{t('import.raster.sampleMiss')}</p>}
+                {rasterProposal && (
                   <label>
                     {t('import.thicknesses')}{' '}
                     <input
                       data-testid="import-thicknesses"
-                      defaultValue={profile.wallThicknessesMm.join(', ')}
-                      key={profile.id}
+                      key={raster?.info.thicknessesMm.join(',')}
+                      defaultValue={raster?.info.thicknessesMm.join(', ')}
                       onBlur={(e) => {
                         const next = e.target.value
                           .split(/[,;\s]+/)
                           .map(Number)
                           .filter((n) => n > 0);
-                        if (next.join(',') === profile.wallThicknessesMm.join(',')) return;
-                        edit((p) => ({ ...p, wallThicknessesMm: next }));
+                        if (next.join(',') === raster?.info.thicknessesMm.join(',')) return;
+                        setRasterThicknesses(next.length ? next : null);
                       }}
                     />
                   </label>
-
-                  {forkedFrom && (
-                    <p className="meta" data-testid="import-forked">
-                      {t('import.forkedNote')}{' '}
-                      <button
-                        data-testid="import-profile-reset"
-                        onClick={() => {
-                          const original = DEFAULT_PROFILES.find((p) => p.id === forkedFrom);
-                          if (original) choose(original);
-                        }}
-                      >
-                        {t('import.profileReset')}
-                      </button>
-                    </p>
-                  )}
-                  <details className="import-advanced" data-testid="import-advanced">
-                    <summary>{t('import.advanced')}</summary>
-                    <label>
-                      {t('import.profile')}{' '}
-                      <select
-                        value={known.some((p) => p.id === profile.id) ? profile.id : ''}
-                        onChange={(e) => {
-                          const p = known.find((x) => x.id === e.target.value);
-                          if (p) choose(p);
-                        }}
-                      >
-                        {!known.some((p) => p.id === profile.id) && (
-                          <option value="">{profile.name}</option>
-                        )}
-                        {known.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {t('import.profileName')}{' '}
-                      <input
-                        value={profile.name}
-                        data-testid="import-profile-name"
-                        onChange={(e) => {
-                          const name = e.target.value;
-                          edit((p) => ({ ...p, name }));
-                        }}
-                      />
-                    </label>
-                    <h4>{t('import.styles')}</h4>
-                    <table className="import-styles" data-testid="import-styles">
-                      <tbody>
-                        {shown.map((g) => {
-                          const cls = profile.styleRules.find((r) => r.key === g.key)?.class ?? '';
-                          return (
-                            <tr
-                              key={g.key}
-                              onMouseEnter={() => setHoverKey(g.key)}
-                              onMouseLeave={() => setHoverKey(null)}
-                              data-key={g.key}
-                            >
-                              <td>
-                                <StyleThumb paths={pathsByKey.get(g.key) ?? []} crop={crop} />
-                              </td>
-                              <td className="style-name">
-                                {t('import.styleName', {
+                )}
+              </>
+            )}
+            {loaded.kind === 'pdf' && (
+              <>
+                <p className="meta" data-testid="import-profile-source">
+                  {source === 'suggested' && !forkedFrom
+                    ? t('import.sourceSuggested')
+                    : t('import.sourceKnown', { name: profile.name })}
+                </p>
+                {(['wall', 'opening'] as const).map((cls) => {
+                  const current = profile.styleRules.find((r) => r.class === cls)?.key ?? '';
+                  return (
+                    <div
+                      key={cls}
+                      className="import-pick"
+                      onMouseEnter={() => setHoverKey(current || null)}
+                      onMouseLeave={() => setHoverKey(null)}
+                    >
+                      <StyleThumb paths={pathsByKey.get(current) ?? []} crop={crop} />
+                      <label>
+                        {t(`import.pick.${cls}`)}
+                        <select
+                          data-testid={`import-pick-${cls}`}
+                          value={current}
+                          onChange={(e) => pickClass(cls, e.target.value)}
+                        >
+                          <option value="">{t('import.class.none')}</option>
+                          {groups
+                            .filter((g) => g.style.stroke)
+                            .slice(0, MAX_STYLES)
+                            .map((g) => (
+                              <option key={g.key} value={g.key}>
+                                {t('import.styleOption', {
                                   width: g.style.widthPt.toFixed(2),
                                   layer: g.style.layer ?? t('import.noLayer'),
+                                  count: g.count,
                                 })}
-                              </td>
-                              <td className="num">{g.count}</td>
-                              <td>
-                                <select
-                                  aria-label={t('import.classOf', { key: g.key })}
-                                  value={cls}
-                                  onChange={(e) => {
-                                    const c = (e.target.value || null) as ImportStyleClass | null;
-                                    markBefore();
-                                    edit((p) => setStyleClass(p, g.key, c));
-                                  }}
-                                >
-                                  <option value="">{t('import.class.none')}</option>
-                                  {IMPORT_STYLE_CLASSES.map((c) => (
-                                    <option key={c} value={c}>
-                                      {t(`import.class.${c}`)}
-                                    </option>
-                                  ))}
-                                </select>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </details>
-                </>
-              )}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    </div>
+                  );
+                })}
+                <label>
+                  {t('import.thicknesses')}{' '}
+                  <input
+                    data-testid="import-thicknesses"
+                    defaultValue={profile.wallThicknessesMm.join(', ')}
+                    key={profile.id}
+                    onBlur={(e) => {
+                      const next = e.target.value
+                        .split(/[,;\s]+/)
+                        .map(Number)
+                        .filter((n) => n > 0);
+                      if (next.join(',') === profile.wallThicknessesMm.join(',')) return;
+                      edit((p) => ({ ...p, wallThicknessesMm: next }));
+                    }}
+                  />
+                </label>
 
-              {loaded.kind === 'pdf' && <h4>{t('import.result')}</h4>}
-              {loaded.kind === 'image' && rasterProposal && rasterWalls === 0 && (
-                <p className="meta" data-testid="import-raster-nowalls">
-                  {t('import.raster.noWalls')}
+                {forkedFrom && (
+                  <p className="meta" data-testid="import-forked">
+                    {t('import.forkedNote')}{' '}
+                    <button
+                      data-testid="import-profile-reset"
+                      onClick={() => {
+                        const original = DEFAULT_PROFILES.find((p) => p.id === forkedFrom);
+                        if (original) choose(original);
+                      }}
+                    >
+                      {t('import.profileReset')}
+                    </button>
+                  </p>
+                )}
+                <details className="import-advanced" data-testid="import-advanced">
+                  <summary>{t('import.advanced')}</summary>
+                  <label>
+                    {t('import.profile')}{' '}
+                    <select
+                      value={known.some((p) => p.id === profile.id) ? profile.id : ''}
+                      onChange={(e) => {
+                        const p = known.find((x) => x.id === e.target.value);
+                        if (p) choose(p);
+                      }}
+                    >
+                      {!known.some((p) => p.id === profile.id) && (
+                        <option value="">{profile.name}</option>
+                      )}
+                      {known.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {t('import.profileName')}{' '}
+                    <input
+                      value={profile.name}
+                      data-testid="import-profile-name"
+                      onChange={(e) => {
+                        const name = e.target.value;
+                        edit((p) => ({ ...p, name }));
+                      }}
+                    />
+                  </label>
+                  <h4>{t('import.styles')}</h4>
+                  <table className="import-styles" data-testid="import-styles">
+                    <tbody>
+                      {shown.map((g) => {
+                        const cls = profile.styleRules.find((r) => r.key === g.key)?.class ?? '';
+                        return (
+                          <tr
+                            key={g.key}
+                            onMouseEnter={() => setHoverKey(g.key)}
+                            onMouseLeave={() => setHoverKey(null)}
+                            data-key={g.key}
+                          >
+                            <td>
+                              <StyleThumb paths={pathsByKey.get(g.key) ?? []} crop={crop} />
+                            </td>
+                            <td className="style-name">
+                              {t('import.styleName', {
+                                width: g.style.widthPt.toFixed(2),
+                                layer: g.style.layer ?? t('import.noLayer'),
+                              })}
+                            </td>
+                            <td className="num">{g.count}</td>
+                            <td>
+                              <select
+                                aria-label={t('import.classOf', { key: g.key })}
+                                value={cls}
+                                onChange={(e) => {
+                                  const c = (e.target.value || null) as ImportStyleClass | null;
+                                  markBefore();
+                                  edit((p) => setStyleClass(p, g.key, c));
+                                }}
+                              >
+                                <option value="">{t('import.class.none')}</option>
+                                {IMPORT_STYLE_CLASSES.map((c) => (
+                                  <option key={c} value={c}>
+                                    {t(`import.class.${c}`)}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </details>
+              </>
+            )}
+
+            {loaded.kind === 'pdf' && <h4>{t('import.result')}</h4>}
+            {loaded.kind === 'image' && rasterProposal && rasterWalls === 0 && (
+              <p className="meta" data-testid="import-raster-nowalls">
+                {t('import.raster.noWalls')}
+              </p>
+            )}
+            {loaded.kind === 'image' && rasterWalls === 0 ? null : summary ? (
+              <div data-testid="import-summary">
+                <p>
+                  {t('import.summary', {
+                    walls: summary.walls.walls.length,
+                    openings: summary.openings.length,
+                    rooms: summary.rooms.length,
+                  })}
                 </p>
-              )}
-              {loaded.kind === 'image' && rasterWalls === 0 ? null : summary ? (
-                <div data-testid="import-summary">
-                  <p>
-                    {t('import.summary', {
-                      walls: summary.walls.walls.length,
-                      openings: summary.openings.length,
-                      rooms: summary.rooms.length,
+                {before && (
+                  <p className="meta" data-testid="import-delta">
+                    {t('import.delta', {
+                      walls: `${before.walls} → ${summary.walls.walls.length}`,
+                      openings: `${before.openings} → ${summary.openings.length}`,
                     })}
                   </p>
-                  {before && (
-                    <p className="meta" data-testid="import-delta">
-                      {t('import.delta', {
-                        walls: `${before.walls} → ${summary.walls.walls.length}`,
-                        openings: `${before.openings} → ${summary.openings.length}`,
-                      })}
-                    </p>
-                  )}
-                  <ul className="import-warnings">
-                    {summary.warnings.map((w, i) => (
-                      <li key={i} data-testid={`import-warning-${w.kind}`}>
-                        {warningText(t, w)}
-                        {w.kind === 'scaleMismatch' && (
-                          <>
-                            {' '}
-                            <button
-                              data-testid="import-scale-from-dims"
-                              onClick={() => applyScale(mmPerPtForScale(w.suggestedDenominator))}
-                            >
-                              {t('import.useDimScale', {
-                                n: w.suggestedDenominator.toLocaleString('cs-CZ'),
-                              })}
-                            </button>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className="meta">{t('import.needScaleAndWalls')}</p>
-              )}
-              {!floorEmpty && <p className="meta">{t('import.newFloorNote')}</p>}
-              <div className="row">
-                <button
-                  className="primary"
-                  data-testid="import-apply"
-                  disabled={
-                    loaded.kind === 'image'
-                      ? !mmPerPt
-                      : !proposal || proposal.walls.walls.length === 0
-                  }
-                  onClick={doImport}
-                >
-                  {loaded.kind === 'image' && rasterWalls === 0
-                    ? t('import.applyUnderlay')
-                    : t('import.apply')}
-                </button>
-                {loaded.kind === 'image' && (
-                  <button
-                    data-testid="import-apply-underlay"
-                    disabled={!mmPerPt}
-                    onClick={importImage}
-                  >
-                    {t('import.applyUnderlayOnly')}
-                  </button>
                 )}
-                <button onClick={props.onClose}>{t('import.cancel')}</button>
+                <ul className="import-warnings">
+                  {summary.warnings.map((w, i) => (
+                    <li key={i} data-testid={`import-warning-${w.kind}`}>
+                      {warningText(t, w)}
+                      {w.kind === 'scaleMismatch' && (
+                        <>
+                          {' '}
+                          <button
+                            data-testid="import-scale-from-dims"
+                            onClick={() => applyScale(mmPerPtForScale(w.suggestedDenominator))}
+                          >
+                            {t('import.useDimScale', {
+                              n: w.suggestedDenominator.toLocaleString('cs-CZ'),
+                            })}
+                          </button>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </div>
+            ) : (
+              <p className="meta">{t('import.needScaleAndWalls')}</p>
+            )}
+            {!floorEmpty && <p className="meta">{t('import.newFloorNote')}</p>}
+            <div className="row">
+              {loaded.kind === 'image' && (
+                <button
+                  data-testid="import-apply-underlay"
+                  disabled={!mmPerPt}
+                  onClick={importImage}
+                >
+                  {t('import.applyUnderlayOnly')}
+                </button>
+              )}
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </Window>
   );
 }
 

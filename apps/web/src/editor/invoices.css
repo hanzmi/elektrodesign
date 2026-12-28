@@ -63,6 +63,11 @@ dialog.budget .invoice-hints button {
   white-space: normal;
   max-width: 100%;
 }
+.invoice-picker .ui-window-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 dialog.invoice-picker {
   width: min(1150px, 94vw);
   height: 90vh;
@@ -72,20 +77,6 @@ dialog.invoice-picker {
   border: 0;
   border-radius: 12px;
   color: #183d54;
-}
-.invoice-picker[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.invoice-picker::backdrop {
-  background: #122b40a6;
-}
-.invoice-picker header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 18px;
 }
 .invoice-picker section {
   display: grid;

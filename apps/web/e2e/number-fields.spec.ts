@@ -38,7 +38,7 @@ test('LED pásek: součiny sedí a Zpět vrátí původní přesnost', async ({ 
   const watts = field('Příkon (W/m)');
   await change('Příkon (W/m)', '8,3337');
   await change('Příkon (W/m)', '9');
-  await page.locator('.lux-tools').getByText('Zpět').click();
+  await page.locator('.lux').getByRole('button', { name: 'Zpět', exact: true }).click();
   await expect(watts).toHaveValue('8,3337');
   // mez pole: důvod u pole, hodnota se nezapíše, první Escape okno nezavře
   await change('Výška (mm)', '99999');
@@ -83,7 +83,7 @@ test('kladečský plán: nulová spára a prázdný rozměr', async ({ page }) =
   await selectMode(page);
   await clickMm(page, 500, 0);
   await page.getByTestId('wall-detail-open').click();
-  await page.getByTestId('masonry-open').click();
+  await page.getByTestId('wall-view-masonry').click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
   const joint = d.getByLabel('Svislá spára');
   await joint.fill('0');

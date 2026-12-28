@@ -53,7 +53,7 @@ test('otevřený import nedovolí vrátit změnu v půdorysu pod ním', async ({
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Control+z');
   await expect(stats).toContainText('Stěny: 1');
-  await dialog.locator('header').getByRole('button').click();
+  await dialog.getByRole('button', { name: 'Zrušit' }).click();
   await expect(dialog).toBeHidden();
   await page.keyboard.press('Control+z');
   await expect(stats).toContainText('Stěny: 0');

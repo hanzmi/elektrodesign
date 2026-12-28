@@ -292,7 +292,7 @@ test('chráničky v pohledu na stěnu sledují vypočtený kabel a přesouvají 
   await clickMm(page, 2500, 0);
   await page.getByTestId('wall-detail-open').click();
   await expect(page.getByTestId('brick-cable').first()).toBeAttached();
-  await page.getByTestId('section-open').click();
+  await page.getByTestId('wall-view-section').click();
   const d = page.getByRole('dialog', { name: 'Pohled na stěnu' });
   const parts = d.getByTestId('wall-sleeve');
   await expect(parts).toHaveCount(2);

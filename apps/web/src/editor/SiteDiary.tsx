@@ -1,5 +1,5 @@
 import { NotebookRegular } from '@fluentui/react-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   type DiaryEntry,
   type Invoice,
@@ -25,6 +25,7 @@ import { SiteStages } from './SiteStages';
 import { type DiaryDraft, clearDraft, loadDraft } from './diaryDraft';
 import './diary.css';
 import { Switcher } from '../ui/controls';
+import { Window } from '../ui/window';
 
 const billLabel = (i: Invoice) =>
   i.supplier +
@@ -37,7 +38,6 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const found = place && siteRecords(project, place);
-  const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [editing, edit] = useState<Draft>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +49,7 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
         if (editing !== 'site') void clearDraft(projectId);
         edit(null);
       }
-    } else ref.current?.close();
+    } else setOpen(false);
   }
   return (
     <>
@@ -58,10 +58,7 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
         data-mcp-private={place ? '' : undefined}
         data-testid={place ? 'site-records' : undefined}
         disabled={disabled}
-        onClick={() => {
-          setOpen(true);
-          ref.current?.showModal();
-        }}
+        onClick={() => setOpen(true)}
       >
         {found ? (
           t('site.records', { n: found.photos.length + found.inspections.length })
@@ -71,33 +68,36 @@ export function SiteDiary({ disabled, place }: { disabled?: boolean; place?: Sit
           </>
         )}
       </button>
-      <dialog
-        className="site-diary"
-        data-mcp-private=""
-        aria-label="Stavební deník"
-        ref={ref}
-        onKeyDown={(e) => e.stopPropagation()}
-        onCancel={(e) => {
-          // React předá i událost ze soupisu otevřeného uvnitř deníku
-          if (e.target !== e.currentTarget) return;
-          e.preventDefault();
-          cancel();
-        }}
-        onClose={(e) => {
-          if (e.target === e.currentTarget) setOpen(false);
-        }}
-      >
-        {open && (
-          <Diary
-            place={place}
-            editing={editing}
-            edit={edit}
-            busy={busy}
-            setBusy={setBusy}
-            cancel={cancel}
-          />
-        )}
-      </dialog>
+      {open && (
+        <Window
+          className="site-diary"
+          data-mcp-private=""
+          label="Stavební deník"
+          heading={
+            <div>
+              <small>{project.name}</small>
+              <h2>
+                {t(
+                  editing === 'site'
+                    ? 'site.title'
+                    : editing && typeof editing === 'object'
+                      ? 'diary.edit'
+                      : editing
+                        ? 'diary.new'
+                        : 'diary.title',
+                )}
+              </h2>
+            </div>
+          }
+          kind={editing ? 'draft' : 'live'}
+          busy={busy}
+          closeLabel={editing ? 'Zrušit' : undefined}
+          onRequest={cancel}
+          onClose={() => setOpen(false)}
+        >
+          <Diary place={place} editing={editing} edit={edit} busy={busy} setBusy={setBusy} />
+        </Window>
+      )}
     </>
   );
 }
@@ -109,14 +109,12 @@ function Diary({
   edit,
   busy,
   setBusy,
-  cancel,
 }: {
   place: SitePlace | undefined;
   editing: Draft;
   edit: (d: Draft) => void;
   busy: boolean;
   setBusy: (b: boolean) => void;
-  cancel: () => void;
 }) {
   const { t } = useTranslation();
   const { project, assets } = useProjectStore();
@@ -180,25 +178,6 @@ function Diary({
     .sort((a, b) => b.date.localeCompare(a.date));
   return (
     <>
-      <div className="diary-bar">
-        <div>
-          <small>{project.name}</small>
-          <h2>
-            {t(
-              editing === 'site'
-                ? 'site.title'
-                : current
-                  ? 'diary.edit'
-                  : editing
-                    ? 'diary.new'
-                    : 'diary.title',
-            )}
-          </h2>
-        </div>
-        <button disabled={busy} onClick={cancel}>
-          {editing ? 'Zrušit' : 'Zavřít'}
-        </button>
-      </div>
       {editing === 'site' ? (
         <SiteCard done={done} />
       ) : editing ? (

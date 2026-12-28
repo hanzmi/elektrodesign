@@ -52,7 +52,7 @@ test('osvětlení – jas pásku mění luxy, jmenovitý výkon přežije obnove
   await page.getByText('+ Svítidlo', { exact: true }).click();
   await map.click({ position: { x: 180, y: 200 } });
   expect(await read()).toBeGreaterThan(0);
-  await page.locator('.lux header button').click();
+  await page.locator('.lux').getByRole('button', { name: 'Zavřít', exact: true }).click();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await open();
@@ -86,7 +86,7 @@ test('dva oddělené pásky – společný jas, délka, směr, tažení a Delete
   await expect(page.locator('.lux-row')).toContainText('30 W');
   await page.getByText('50%', { exact: true }).click();
   await expect(page.locator('.lux-row')).toContainText('15 W');
-  await page.locator('.lux header button').click();
+  await page.locator('.lux').getByRole('button', { name: 'Zavřít', exact: true }).click();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await open();
@@ -105,7 +105,7 @@ test('dva oddělené pásky – společný jas, délka, směr, tažení a Delete
   await sources.first().locator('text').click();
   await page.keyboard.press('Delete');
   await expect(sources).toHaveCount(1);
-  await page.locator('.lux-tools').getByText('Zpět').click();
+  await page.locator('.lux').getByRole('button', { name: 'Zpět', exact: true }).click();
   await expect(sources).toHaveCount(2);
   await page.getByText('Rozdělit světlo').click();
   await expect(page.locator('.lux-row')).toHaveCount(2);
@@ -200,7 +200,7 @@ test('CCT – samostatný tok, příkon a jas obou bílých kanálů', async ({ 
   await expect(output).toContainText('8 W');
   await page.getByText('50%', { exact: true }).click();
   await expect(output).toContainText('4 W · 600 lm');
-  await page.locator('.lux header button').click();
+  await page.locator('.lux').getByRole('button', { name: 'Zavřít', exact: true }).click();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await open();
@@ -251,7 +251,7 @@ test('mapa osvětlení ukáže otvory ve stěnách místnosti a stěna pod nimi 
   page,
 }) => {
   const { open, map } = await setup(page);
-  await page.locator('.lux header button').click();
+  await page.locator('.lux').getByRole('button', { name: 'Zavřít', exact: true }).click();
   await useTool(page, 'Otvor');
   await setOpeningKind(page, 'window');
   await clickMm(page, 2000, 0);
@@ -342,7 +342,7 @@ test('vlastní CCT z e-shopu lze opakovaně umístit a uložit', async ({ page }
     await expect(page.locator('.lux aside h3').first()).toContainText('COB Dual');
     await expect(page.getByText(/150 Kč\/m · tento úsek/)).toBeVisible();
   }
-  await page.locator('.lux header button').click();
+  await page.locator('.lux').getByRole('button', { name: 'Zavřít', exact: true }).click();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await open();
@@ -490,7 +490,7 @@ test('odrazy, nepřímé světlo, křivka IES a předpoklady místnosti', async 
 
 test('denní světlo oknem je v procentech a u okna je ho víc', async ({ page }) => {
   const { open } = await setup(page);
-  await page.locator('.lux header button').click();
+  await page.locator('.lux').getByRole('button', { name: 'Zavřít', exact: true }).click();
   await useTool(page, 'Otvor');
   await setOpeningKind(page, 'window');
   await clickMm(page, 2000, 0);
@@ -524,7 +524,7 @@ test('světelná scéna: uložení jasu, doba svícení a použití po otevřen�
     await page.getByTestId('lux-year').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${process.env['SHOT']}-scene.png` });
   }
-  await page.locator('.lux header button').click();
+  await page.locator('.lux').getByRole('button', { name: 'Zavřít', exact: true }).click();
   await open();
   await expect(level).toHaveValue('100');
   await page.getByTestId('lux-scene-apply').click();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BuildingHomeRegular,
@@ -9,6 +9,8 @@ import {
 import { BackupList } from './BackupList';
 import { listProjects, projectCard, type ProjectCard } from './autosave';
 import type { Project } from '@ed/core';
+import { Action } from './ui/controls';
+import { Window, WindowHead } from './ui/window';
 
 function Preview({ lines }: { lines: ProjectCard['lines'] }) {
   if (!lines.length) return <BuildingHomeRegular aria-hidden />;
@@ -67,45 +69,39 @@ export function ProjectLibrary({
   error: string | null;
 }) {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDialogElement>(null);
   const [cards, setCards] = useState<ProjectCard[]>();
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [name, setName] = useState('');
   useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
     void listProjects()
       .then(setCards)
       .catch(() => setFailed(true));
-    return () => dialog.close();
   }, []);
   const shown = [projectCard(current, '', ''), ...(cards ?? [])].filter((c) =>
     normalize(c.name).includes(normalize(query)),
   );
   return (
-    <dialog
+    <Window
       className="buildings"
-      ref={ref}
+      label={t(view === 'backups' ? 'backup.title' : 'buildings.title')}
       aria-labelledby="buildings-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
-    >
-      <header>
+      heading={
         <h2 id="buildings-title">{t(view === 'backups' ? 'backup.title' : 'buildings.title')}</h2>
-        <button
-          className="view-switch"
+      }
+      kind="view"
+      busy={busy}
+      closeLabel={t('buildings.back')}
+      onClose={close}
+    >
+      <WindowHead>
+        <Action
           disabled={busy}
           onClick={() => setView(view === 'backups' ? 'projects' : 'backups')}
         >
           {t(view === 'backups' ? 'buildings.title' : 'backup.title')}
-        </button>
-        <button disabled={busy} onClick={close}>
-          {t('buildings.back')}
-        </button>
-      </header>
+        </Action>
+      </WindowHead>
       {view === 'backups' ? (
         <BackupList current={current} busy={busy} create={backupNow} restore={restoreBackup} />
       ) : (
@@ -182,6 +178,6 @@ export function ProjectLibrary({
           </div>
         </>
       )}
-    </dialog>
+    </Window>
   );
 }

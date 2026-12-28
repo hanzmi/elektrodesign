@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DocumentArrowUpRegular,
@@ -10,6 +10,7 @@ import type { Project } from '@ed/core';
 import { starterLayout } from '@ed/geometry';
 import { newProject, userCtx } from './store';
 import { DraftNumber } from './ui/number-field';
+import { Window } from './ui/window';
 
 const starts = {
   room: RectangleLandscapeRegular,
@@ -33,18 +34,12 @@ export function StartProject({
   start: (project: Project, mode: Start, simple: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<Start>('room');
   const [name, setName] = useState(initialName);
   const [simple, setSimple] = useState(true);
   const [failed, setFailed] = useState(false);
   const [width, setWidth] = useState('4000'),
     [height, setHeight] = useState('3000');
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
   const submit = () => {
     if (!name.trim() || busy) return;
     try {
@@ -67,21 +62,14 @@ export function StartProject({
     }
   };
   return (
-    <dialog
+    <Window
       className="buildings setup"
-      ref={ref}
-      aria-labelledby="setup-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
+      label={t('setup.title')}
+      kind="draft"
+      busy={busy}
+      closeLabel={t('setup.cancel')}
+      onClose={close}
     >
-      <header>
-        <h2 id="setup-title">{t('setup.title')}</h2>
-        <button disabled={busy} onClick={close}>
-          {t('setup.cancel')}
-        </button>
-      </header>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -161,6 +149,6 @@ export function StartProject({
           </button>
         </div>
       </form>
-    </dialog>
+    </Window>
   );
 }

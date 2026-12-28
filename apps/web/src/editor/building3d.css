@@ -160,14 +160,9 @@ dialog.elevation.model3.full {
   border-radius: 0;
   box-sizing: border-box;
 }
-.model3.full .model-stage {
+.model3.full .ui-window-body {
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
-  height: 100%;
-  padding: 12px 16px;
-  overflow: auto;
-  background: white;
 }
 .model3.full .model-viewport {
   flex: 1 0 280px;

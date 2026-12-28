@@ -1,12 +1,13 @@
 import type { EnergyDay, EnergyLoad, EnergySettings } from '@ed/core';
 import { type EnergyDayResult, simulateDay, setEnergy } from '@ed/services';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ids, useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
+import { Window } from '../ui/window';
 
 const fmt = (n: number | null, digits = 1) =>
   n === null ? '—' : n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
@@ -15,12 +16,8 @@ const num = toNumber;
 /** Fotovoltaika, baterie, řízená spotřeba a záloha v průběhu dne. */
 export function EnergyDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDialogElement>(null);
   const { project: p, dispatch } = useProjectStore();
   const [dayId, setDayId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
   const e: EnergySettings = p.energy ?? {};
   // jen na desetinu stupně: výpočtu slunce stačí a přesné místo zůstane v soukromé kartě stavby
   const siteLatitude = p.site?.place ? Math.round(p.site.place.lat * 10) / 10 : null;
@@ -75,17 +72,7 @@ export function EnergyDialog({ onClose }: { onClose: () => void }) {
   const day = e.days?.find((d) => d.id === dayId) ?? e.days?.[0];
   const result = results.find((r) => r.id === day?.id);
   return (
-    <dialog
-      ref={ref}
-      className="services"
-      aria-label={t('energy.title')}
-      onClose={onClose}
-      onKeyDown={(ev) => ev.stopPropagation()}
-    >
-      <header>
-        <strong>{t('energy.title')}</strong>
-        <button onClick={() => ref.current?.close()}>{t('link.close')}</button>
-      </header>
+    <Window className="services" label={t('energy.title')} kind="live" onClose={onClose}>
       <h4>{t('energy.site')}</h4>
       <div className="heat-fields">
         <OptionalNumberField
@@ -345,7 +332,7 @@ export function EnergyDialog({ onClose }: { onClose: () => void }) {
       )}
       {result && <DayResult result={result} settings={e} />}
       <p className="hint">{t('energy.scope')}</p>
-    </dialog>
+    </Window>
   );
 }
 
