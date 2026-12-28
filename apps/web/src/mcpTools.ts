@@ -257,10 +257,13 @@ export const editorTools = {
   read_private_section: {
     mode: 'read',
     description:
-      'Deník, faktury a karta stavby (site) bez souborů příloh. invoicePlan porovná faktury s plánem v Kč (vatIncluded = s DPH), id je místnost (none = společné položky), bez id celá stavba. sharedCzk je poměrný podíl faktur bez určené místnosti. Vyžaduje zvláštní souhlas pro tuto relaci.',
+      'Deník, faktury karta stavby (site) a kontroly před zakrytím (inspections) bez souborů příloh. invoicePlan porovná faktury s plánem v Kč (vatIncluded = s DPH), id je místnost (none = společné položky), bez id celá stavba. sharedCzk je poměrný podíl faktur bez určené místnosti. Vyžaduje zvláštní souhlas pro tuto relaci.',
     inputSchema: obj(
       {
-        section: { type: 'string', enum: ['diary', 'invoices', 'site', 'invoicePlan'] },
+        section: {
+          type: 'string',
+          enum: ['diary', 'invoices', 'site', 'inspections', 'invoicePlan'],
+        },
         id: str,
         offset,
         limit: { type: 'integer', minimum: 1, maximum: 100 },

@@ -587,10 +587,16 @@ export const scenarios: Scenario[] = [
     name: 'Stavební deník a faktury',
     files: [
       'editor/SiteDiary.tsx',
+      'export/diary-pdf.ts',
       'editor/DiaryForm.tsx',
       'editor/DiaryPhoto.tsx',
       'editor/diaryRows.tsx',
       'editor/SiteCard.tsx',
+      'editor/attempt.ts',
+      'editor/DiaryPhotos.tsx',
+      'editor/Inspections.tsx',
+      'editor/MiniPlan.tsx',
+      'editor/PlaceFields.tsx',
       'editor/Invoices.tsx',
       'editor/InvoicePicker.tsx',
       'editor/InvoiceBudget.tsx',
@@ -599,11 +605,20 @@ export const scenarios: Scenario[] = [
     commands: [
       'project.saveDiaryEntry',
       'site.save',
+      'site.saveInspection',
+      'site.setCoverConsent',
+      'site.removeInspection',
       'project.deleteDiaryEntry',
       'project.saveInvoice',
       'project.deleteInvoice',
     ],
     outputs: {
+      'export/diary-pdf.ts': [
+        {
+          what: 'deník PDF',
+          way: { except: 'Obsahuje osobní údaje a fotografie. Stahuje ho uživatel.' },
+        },
+      ],
       'editor/SiteDiary.tsx': [
         { what: 'příloha faktury', way: { except: 'Přílohy MCP nikdy nevydá.' } },
       ],

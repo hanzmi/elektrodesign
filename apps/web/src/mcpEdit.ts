@@ -744,6 +744,7 @@ const projectFields = {
   schemaVersion: false,
   diary: false,
   site: false,
+  inspections: false,
   invoices: false,
   materialPricesCzk: true,
   costSettings: true,
@@ -810,7 +811,7 @@ function changes(before: Project, after: Project, undoing = false) {
       before: before.site?.log.length ?? 0,
       after: after.site?.log.length ?? 0,
     });
-  for (const key of ['diary', 'invoices'] as const)
+  for (const key of ['diary', 'invoices', 'inspections'] as const)
     if (before[key] !== after[key])
       diff.push({
         entity: key,

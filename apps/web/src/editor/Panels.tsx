@@ -7,6 +7,7 @@ import {
   UNIT_KINDS,
   type UnitKind,
 } from '@ed/core';
+import { SiteDiary } from './SiteDiary';
 import { WallDialog } from './WallDialog';
 import { panelFeeder } from '@ed/electrical';
 import { PortalHeight } from './PortalHeight';
@@ -546,6 +547,7 @@ export function PropertiesPanel() {
       <>
         <WallDialog key={`blocks-${id}`} wall={w} />
         <RoomBudget key={'budget' + id} entityId={id} />
+        <SiteDiary key={'site' + id} place={{ wallId: id }} />
         <NumberField
           label={t('wall.thickness')}
           value={w.thicknessMm}
@@ -787,6 +789,7 @@ export function PropertiesPanel() {
     const diff = area && r.areaTableM2 ? ((area - r.areaTableM2) / r.areaTableM2) * 100 : null;
     body = (
       <>
+        <SiteDiary key={'site' + id} place={{ roomId: id }} />
         <TextField
           label={t('room.number')}
           value={r.number}

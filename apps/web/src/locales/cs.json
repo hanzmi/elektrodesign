@@ -4339,7 +4339,18 @@
     },
     "save": "Uložit zápis",
     "saveDraft": "Uložit jako koncept",
-    "sum": "Odpracováno: vlastní práce {{own}} h, placení řemeslníci {{paid}} h."
+    "sum": "Odpracováno: vlastní práce {{own}} h, placení řemeslníci {{paid}} h.",
+    "tab": {
+      "entries": "Zápisy",
+      "photos": "Fotografie",
+      "inspections": "Kontroly"
+    },
+    "pdf": "Stáhnout deník PDF",
+    "pdfError": "PDF se nepodařilo vytvořit. Zkuste to znovu.",
+    "notLegal": "Pracovní evidence stavby, zápisy lze zpětně upravovat. Nenahrazuje zákonný stavební deník.",
+    "draftsOut": "Vynechané koncepty: {{n}}.",
+    "bill": "Faktura",
+    "page": "Strana {{n}} z {{of}}"
   },
   "site": {
     "title": "Karta stavby",
@@ -4369,6 +4380,97 @@
     "author": "Změnu zapsal",
     "save": "Uložit kartu",
     "invalid": "Kartu nejde uložit. Zkontrolujte vyplněné údaje.",
-    "log": "Historie změn ({{n}})"
+    "log": "Historie změn ({{n}})",
+    "gone": "smazané",
+    "wall": "stěna",
+    "records": "Fotky a kontroly ({{n}})",
+    "only": "Jen záznamy k místu: {{place}}.",
+    "showAll": "Zobrazit vše"
+  },
+  "photo": {
+    "info": "Místo a popis fotky",
+    "addInfo": "Doplnit místo a popis",
+    "all": "Vše",
+    "trade": "Druh instalace",
+    "trades": {
+      "electrical": "Elektro",
+      "lowVoltage": "Slaboproud",
+      "water": "Voda",
+      "drainage": "Kanalizace",
+      "heating": "Topení",
+      "ventilation": "Rekuperace",
+      "structure": "Stavba",
+      "other": "Jiné"
+    },
+    "phase": "Stav",
+    "phases": {
+      "before": "Před zakrytím",
+      "after": "Po zakrytí",
+      "other": "Jiný"
+    },
+    "floor": "Podlaží",
+    "pick": "Klepněte do půdorysu, kde fotka vznikla. Stěna a místnost se doplní.",
+    "plan": "Půdorys pro výběr místa",
+    "noPlan": "Podlaží nemá nakreslené stěny.",
+    "takenOn": "Pořízeno (jinak den zápisu)",
+    "dims": "Rozměry",
+    "drawing": "Verze výkresu",
+    "none": "Žádná fotka neodpovídá výběru.",
+    "entry": "Otevřít zápis"
+  },
+  "inspection": {
+    "one": "Kontrola",
+    "add": "+ Kontrola",
+    "edit": "Upravit",
+    "none": "Zatím žádná kontrola.",
+    "removeAsk": "Smazat kontrolu včetně souhlasu? Fotky a zápisy zůstanou.",
+    "kind": "Co se kontroluje",
+    "kinds": {
+      "foundation": "Základová spára",
+      "rebar": "Výztuž",
+      "earthing": "Zemnič",
+      "drainage": "Kanalizace",
+      "insulation": "Izolace",
+      "electrical": "Elektro",
+      "water": "Voda",
+      "floorHeating": "Podlahové topení",
+      "ventilation": "Rekuperace",
+      "vapour": "Parozábrana",
+      "other": "Jiná"
+    },
+    "name": "Upřesnění",
+    "responsible": "Kontrolu provedl",
+    "result": "Výsledek",
+    "results": {
+      "pending": "Ještě neproběhla",
+      "ok": "V pořádku",
+      "defects": "S vadami"
+    },
+    "openN": "neodstraněné vady: {{n}}",
+    "allFixed": "všechny odstraněné",
+    "defects": "Vady",
+    "addDefect": "+ Vada",
+    "defect": "Vada",
+    "fixer": "Odstraní",
+    "fixedOn": "Odstraněno dne",
+    "fixed": "odstraněno {{date}}",
+    "open": "neodstraněno",
+    "note": "Poznámka ke kontrole",
+    "photos": "Fotky z místa kontroly",
+    "noPhotos": "K tomuto místu není žádná fotka. Přidejte ji v denním zápisu a vyplňte místo.",
+    "save": "Uložit kontrolu",
+    "back": "Zpět bez uložení",
+    "invalid": "Kontrolu nejde uložit. Výsledek „V pořádku“ nesmí mít neodstraněnou vadu.",
+    "noConsent": "Bez souhlasu se zakrytím",
+    "consented": "Souhlas se zakrytím: {{by}}, {{at}}",
+    "consent": "Souhlasím se zakrytím",
+    "revoke": "Odvolat souhlas",
+    "by": "Souhlas dává",
+    "blocked": "Souhlas zatím nejde dát: {{list}}.",
+    "block": {
+      "pending": "kontrola neproběhla",
+      "defects": "vady nejsou odstraněné",
+      "responsible": "chybí, kdo kontrolu provedl"
+    }
   }
 }

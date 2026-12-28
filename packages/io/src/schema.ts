@@ -48,6 +48,7 @@ import {
   ALARM_TAMPERS,
   ALARM_ZONE_TYPES,
   diaryEntrySchema,
+  inspectionSchema,
   siteSchema,
 } from '@ed/core';
 import { z } from 'zod';
@@ -1093,6 +1094,7 @@ export const projectSchema = z
     knxFunctions: z.record(z.string(), knxFunctionSchema),
     photometries: z.record(z.string(), photometrySchema),
     site: siteSchema.optional(),
+    inspections: z.array(inspectionSchema).optional(),
     diary: z
       .array(diaryEntrySchema)
       .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)

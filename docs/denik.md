@@ -9,3 +9,13 @@ Pracovní evidence stavby v projektu. **Není to zákonný elektronický stavebn
 - **Počasí** se zapisuje ručně nebo rychlou volbou. Automatické načtení čeká na výběr služby: bezplatné Open-Meteo dovoluje jen nekomerční použití, MET Norway má jen předpověď a jeho podmínky musí přijmout provozovatel.
 
 Model a pravidla jsou v `packages/core/src/site.ts`. MCP kartu, deník i faktury čte a mění jen se zvláštním souhlasem (`read_private_section`, příkazy `site.save` a `project.saveDiaryEntry`).
+
+## Fotky a kontroly před zakrytím
+
+- U fotky jde vyplnit druh instalace, stav před zakrytím nebo po něm, rozměry a verzi výkresu. **Klepnutí do půdorysu** doplní bod, místnost i nejbližší stěnu.
+- Vybraná stěna nebo místnost ve výkresu má tlačítko **Fotky a kontroly**. Ukáže její fotky, dvojice před a po, kontroly a zápisy.
+- **Souhlas se zakrytím** je samostatný krok. Nejde dát, dokud kontrola neproběhla, má neodstraněnou vadu nebo chybí, kdo ji provedl. Přidání fotky souhlas neznamená a změna kontroly ho zruší.
+- Zápis ani fotku, na kterou odkazuje kontrola, nejde smazat.
+- **Stáhnout deník PDF** vytvoří zápisy od nejstaršího s fotkami, kontrolami a číslovanými stranami. Koncepty vynechá. MCP tento soubor nevydá.
+
+Model je v `packages/core/src/inspections.ts`, určení místa v `packages/geometry/src/site-place.ts`.

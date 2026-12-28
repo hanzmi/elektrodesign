@@ -6,7 +6,7 @@ import type { Project } from './model';
 /** Stavební deník: karta stavby a denní zápisy. Pracovní evidence, ne zákonný elektronický deník. */
 
 /** Osobní a finanční údaje stavby. MCP je vydá a změní jen se zvláštním souhlasem. */
-export const PRIVATE_FIELDS = ['diary', 'invoices', 'site'] as const;
+export const PRIVATE_FIELDS = ['diary', 'invoices', 'site', 'inspections'] as const;
 export const isPrivateField = (key: string) => (PRIVATE_FIELDS as readonly string[]).includes(key);
 export const privateChanged = (a: Project, b: Project) =>
   PRIVATE_FIELDS.some((key) => a[key] !== b[key]);
@@ -153,6 +153,36 @@ const event = z.strictObject({
   text: text.min(1),
 });
 const photo = z.string().regex(/^diary\/[a-f0-9-]{36}\.jpg$/);
+export const PHOTO_TRADES = [
+  'electrical',
+  'lowVoltage',
+  'water',
+  'drainage',
+  'heating',
+  'ventilation',
+  'structure',
+  'other',
+] as const;
+export const PHOTO_PHASES = ['before', 'after', 'other'] as const;
+/** Kde a co fotka ukazuje. */
+const photoInfo = z.strictObject({
+  key: photo,
+  /** Den pořízení; prázdné = den zápisu. */
+  takenOn: day.or(z.literal('')),
+  floorId: id.nullable(),
+  roomId: id.nullable(),
+  wallId: id.nullable(),
+  /** Bod v půdorysu podlaží, mm. */
+  point: z.strictObject({ x: z.number(), y: z.number() }).nullable(),
+  trade: z.enum(PHOTO_TRADES),
+  /** Před zakrytím, po něm, nebo jiná. */
+  phase: z.enum(PHOTO_PHASES),
+  note: text,
+  dims: line,
+  /** Verze výkresu, podle které se rozvod dělal. */
+  drawing: line,
+});
+export type PhotoInfo = z.infer<typeof photoInfo>;
 /** Podrobnosti zápisu. Starší zápisy je nemají. */
 const details = {
   draft: z.boolean().optional(),
@@ -168,6 +198,7 @@ const details = {
   dust: line.optional(),
   access: line.optional(),
   events: z.array(event).max(100).optional(),
+  photoInfo: z.array(photoInfo).optional(),
 };
 export const diaryEntrySchema = z.object({
   id,
@@ -197,11 +228,22 @@ export const saveDiaryEntry = defineCommand<DiaryInput>(
     const old = draft.diary?.find((e) => e.id === v.id);
     // místnost smazaná po zápisu zůstane v zápisu, nový odkaz na ni ale nevznikne
     const kept = new Set(old?.jobs?.map((j) => j.roomId));
+    const places = new Map(old?.photoInfo?.map((i) => [i.key, i]));
+    const gone = (map: Record<Id, unknown>, next: Id | null, before: Id | null | undefined) =>
+      !!next && !map[next] && next !== before;
     const lists = [v.people, v.jobs, v.goods, v.events];
     if (
       (!v.draft && !v.work && !v.jobs?.length) ||
       v.invoiceIds.some((bill) => !draft.invoices?.some((i) => i.id === bill)) ||
       v.jobs?.some((j) => j.roomId && !draft.rooms[j.roomId] && !kept.has(j.roomId)) ||
+      v.photoInfo?.some(
+        (i) =>
+          !v.photos.includes(i.key) ||
+          gone(draft.floors, i.floorId, places.get(i.key)?.floorId) ||
+          gone(draft.rooms, i.roomId, places.get(i.key)?.roomId) ||
+          gone(draft.walls, i.wallId, places.get(i.key)?.wallId),
+      ) ||
+      new Set(v.photoInfo?.map((i) => i.key)).size !== (v.photoInfo?.length ?? 0) ||
       lists.some((l) => l && new Set(l.map((x) => x.id)).size !== l.length) ||
       (v.noGoods && v.goods?.length) ||
       (v.noMachinery && v.machinery)
@@ -213,6 +255,9 @@ export const saveDiaryEntry = defineCommand<DiaryInput>(
       invoiceIds: [...new Set(v.invoiceIds)],
       photos: [...new Set(v.photos)],
     };
+    const used = new Set(draft.inspections?.flatMap((i) => i.photos));
+    if (old?.photos.some((k) => used.has(k) && !entry.photos.includes(k)))
+      throw new CommandError('Fotka patří ke kontrole, nejdřív ji odeberte tam');
     const items = (draft.diary ??= []);
     if (!v.id) items.push(entry);
     else {
@@ -226,6 +271,13 @@ export const saveDiaryEntry = defineCommand<DiaryInput>(
 export const deleteDiaryEntry = defineCommand<{ id: Id }>(
   'project.deleteDiaryEntry',
   (draft, { id }) => {
+    const entry = draft.diary?.find((e) => e.id === id);
+    if (
+      draft.inspections?.some(
+        (i) => i.entryId === id || i.photos.some((k) => entry?.photos.includes(k)),
+      )
+    )
+      throw new CommandError('Zápis patří ke kontrole, nejdřív ho odeberte tam');
     if (draft.diary) draft.diary = draft.diary.filter((i) => i.id !== id);
   },
   z.strictObject({ id }),
