@@ -15,9 +15,10 @@ import {
 } from '@ed/geometry';
 import { removePanelDevice } from '@ed/electrical';
 import { EdcError, loadEdc, saveEdc, usedAssets } from '@ed/io';
+import { Logo } from './ui/Logo';
 import { theme } from './ui/theme';
 import { Button, FluentProvider, Tooltip } from '@fluentui/react-components';
-import { ArrowRedoRegular, ArrowUndoRegular, FlashRegular } from '@fluentui/react-icons';
+import { ArrowRedoRegular, ArrowUndoRegular } from '@fluentui/react-icons';
 import {
   type ChangeEvent,
   Suspense,
@@ -254,6 +255,10 @@ export function App() {
     if (found.point) store.requestFocus([found.point]);
   }, [ready, t]);
 
+  // karta prohlížeče: nejdřív stavba, pak aplikace
+  useEffect(() => {
+    document.title = [project.name.trim(), t('app.title')].filter(Boolean).join(' · ');
+  }, [project.name, t]);
   useTargetRow();
   // co teď panel vpravo vyžaduje, se ukáže i po jeho sbalení
   const attention =
@@ -553,9 +558,7 @@ export function App() {
           {t('app.skipWorkspace')}
         </a>
         <header className="titlebar">
-          <span className="brand">
-            <FlashRegular aria-hidden /> <span>{t('app.title')}</span>
-          </span>
+          <Logo height={30} narrow />
           <input
             className="project-name"
             disabled={busy || !ready}

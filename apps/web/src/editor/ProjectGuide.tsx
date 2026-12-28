@@ -1,3 +1,4 @@
+import { Logo } from '../ui/Logo';
 import { EditRegular, DocumentArrowUpRegular, FolderOpenRegular } from '@fluentui/react-icons';
 import { addRoom, roomCandidates, floorRooms } from '@ed/geometry';
 import { useMemo } from 'react';
@@ -131,6 +132,7 @@ export function Welcome({ onOpen, wizard }: { onOpen: () => void; wizard: () => 
     return null;
   return (
     <section className="start-guide welcome" data-testid="start-guide">
+      <Logo height={40} />
       <span>{t('guide.start')}</span>
       <h2>{t('guide.how')}</h2>
       <button className="primary" onClick={wizard}>

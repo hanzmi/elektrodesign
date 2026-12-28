@@ -725,6 +725,7 @@ export const support: Record<string, string> = {
   'ui/number-field.tsx': 'číselná pole',
   'ui/window.tsx': 'společné okno',
   'ui/controls.tsx': 'společná tlačítka, záložky a zprávy',
+  'ui/Logo.tsx': 'značka aplikace',
   'editor/symbols.tsx': 'značky prvků',
   'editor/planShapes.tsx': 'tvary půdorysu bez zbytečného překreslení',
   'editor/VectorSvg.tsx': 'zobrazení vektorového listu',

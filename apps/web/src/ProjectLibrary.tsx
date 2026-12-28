@@ -1,3 +1,4 @@
+import { Logo } from './ui/Logo';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BuildingHomeRegular, AddRegular, ArrowRightRegular } from '@fluentui/react-icons';
@@ -83,10 +84,12 @@ export function ProjectLibrary({
     >
       <header>
         <h2 id="buildings-title">{t(view === 'backups' ? 'backup.title' : 'buildings.title')}</h2>
-        {view === 'backups' && (
+        {view === 'backups' ? (
           <Action disabled={busy} onClick={() => setView('projects')}>
             {t('buildings.title')}
           </Action>
+        ) : (
+          <Logo height={36} />
         )}
       </header>
       {view === 'backups' ? (
