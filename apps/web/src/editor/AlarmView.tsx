@@ -30,8 +30,9 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { deviceCaption } from '../proposalText';
 import { autoCtx, ids, useProjectStore } from '../store';
+import { AlarmCheck } from './AlarmCheck';
 import { useCircuitLabels } from './circuit-labels';
-import { NumberField, SelectField, TextField } from './fields';
+import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 
 const nextNumber = (list: { number: number }[]) => Math.max(0, ...list.map((x) => x.number)) + 1;
 
@@ -95,6 +96,7 @@ export function AlarmView() {
       ))}
       {report.links.length > 0 && <Links />}
       {report.unlinked.length > 0 && <Unlinked />}
+      {panels.length > 0 && <AlarmCheck />}
     </div>
   );
 }
@@ -374,8 +376,9 @@ function PanelCard({ panelId }: { panelId: Id }) {
 
 function Links() {
   const { t } = useTranslation();
-  const { p, report, nameOf } = useAlarm();
+  const { p, byCode, report, nameOf } = useAlarm();
   const dispatch = useProjectStore((s) => s.dispatch);
+  const alarmOf = (id: Id) => byCode.get(p.devices[id]!.catalogCode)?.lowVoltage?.alarm;
   const inputOptions = (list: number[]) =>
     list.map((i): [string, string] => [String(i), String(i + 1)]);
   return (
@@ -391,6 +394,8 @@ function Links() {
           'tamperInput',
           'after',
           'zone',
+          'standbyMa',
+          'alarmMa',
           'state',
         ]}
       >
@@ -507,6 +512,16 @@ function Links() {
                   onChange={(v) => save({ zoneId: (v || null) as Id | null })}
                 />
               </Cell>
+              {(['standbyMa', 'alarmMa'] as const).map((k) => (
+                <Cell key={k} locked={l.locked || l.connection === 'wireless'}>
+                  <OptionalNumberField
+                    label=""
+                    value={l[k] ?? alarmOf(l.deviceId)?.[k] ?? null}
+                    testId={`alarm-link-${k}`}
+                    onCommit={(v) => save({ [k]: v })}
+                  />
+                </Cell>
+              ))}
               <State issues={l.issues} testId="alarm-link-state" />
               <RowActions
                 locked={l.locked}

@@ -650,6 +650,8 @@ export const alarmLinkSchema = z.strictObject({
   tamperInput: z.int().nonnegative().nullable(),
   afterDeviceId: id.nullable(),
   zoneId: id.nullable(),
+  standbyMa: amount.optional(),
+  alarmMa: amount.optional(),
 });
 
 /** Kopie katalogové položky: jádro zná jen kód, strukturu ověřuje @ed/catalog. */

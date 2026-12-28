@@ -444,6 +444,22 @@
       "todo": [
         "Příkony PoE prvků a rozpočet switche doplnit z katalogu výrobce; rezervu rozpočtu (reservePct) zadat v projektu."
       ]
+    },
+    {
+      "id": "EZS.BACKUP",
+      "title": {
+        "cs": "Doba zálohy zabezpečení a využití baterie",
+        "en": "Alarm system standby time and usable battery capacity"
+      },
+      "source": { "standard": "ČSN EN 50131-1, ČSN EN 50131-6", "clause": null },
+      "appliesTo": { "entity": "AlarmUnit" },
+      "params": { "backup_h": null, "usablePct": null },
+      "severity": "warning",
+      "enabled": true,
+      "todo": [
+        "Doplnit dobu zálohy (backup_h) a článek podle stupně zabezpečení a typu zdroje.",
+        "Využitelný podíl jmenovité kapacity baterie (usablePct) zadat podle výrobce ústředny."
+      ]
     }
   ]
 }

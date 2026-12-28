@@ -442,8 +442,8 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Zabezpečení (EZS)',
-    files: ['editor/AlarmView.tsx'],
-    tools: ['alarm_system', 'preview_alarm'],
+    files: ['editor/AlarmView.tsx', 'editor/AlarmCheck.tsx'],
+    tools: ['alarm_system', 'alarm_check', 'preview_alarm'],
     commands: ['alarmUnit.', 'alarmPartition.', 'alarmZone.', 'alarmLink.'],
     automation: { proposeAlarm: { mcp: ['preview_alarm'] } },
   },

@@ -666,6 +666,7 @@ const handlers: Handlers = {
   preview_strip_swap: auto.stripSwap,
   preview_cabling: net.cabling,
   alarm_system: alarm.system,
+  alarm_check: (p, itemOf, _, o) => alarm.check(p, itemOf, options(o)),
   preview_alarm: alarm.propose,
   preview_port_link: net.portLink,
   preview_rack_link: net.rackLink,

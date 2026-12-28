@@ -8,3 +8,4 @@ export * from './rack-check';
 export * from './ip-plan';
 export * from './wifi';
 export * from './alarm';
+export * from './alarm-check';

@@ -52,6 +52,9 @@ describe('profil pravidel CZ-2026-12', () => {
       { ruleId: 'LV.SEPARATION_POWER', field: 'params.minSeparation_mm' },
       { ruleId: 'LV.POE_BUDGET', field: 'source.clause' },
       { ruleId: 'LV.POE_BUDGET', field: 'params.reservePct' },
+      { ruleId: 'EZS.BACKUP', field: 'source.clause' },
+      { ruleId: 'EZS.BACKUP', field: 'params.backup_h' },
+      { ruleId: 'EZS.BACKUP', field: 'params.usablePct' },
     ]);
   });
 

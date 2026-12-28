@@ -335,6 +335,9 @@ export type AlarmLinkInput = {
   /** Předchozí prvek na sběrnici; null = přímo z jednotky. */
   afterDeviceId?: Id | null | undefined;
   zoneId?: Id | null | undefined;
+  /** Odběr v klidu a při poplachu, mA; null = podle katalogu. */
+  standbyMa?: number | null | undefined;
+  alarmMa?: number | null | undefined;
   locked?: boolean | undefined;
 };
 
@@ -389,6 +392,10 @@ export const setAlarmLink = defineCommand<AlarmLinkInput>(
     if (connection === 'bus') checkBus(d, panelOf(unit), deviceId, afterDeviceId);
     // prvky za odpojeným zůstanou na sběrnici za jeho předchůdcem
     if (old?.connection === 'bus' && !same) detachFromBus(ctx, d, old);
+    positive(p.standbyMa, 'Odběr');
+    positive(p.alarmMa, 'Odběr');
+    const standbyMa = keep(p.standbyMa, old?.standbyMa, null);
+    const alarmMa = keep(p.alarmMa, old?.alarmMa, null);
     d.alarmLinks[linkId] = {
       id: linkId,
       origin: originFor(ctx),
@@ -401,6 +408,8 @@ export const setAlarmLink = defineCommand<AlarmLinkInput>(
       tamperInput,
       afterDeviceId,
       zoneId,
+      ...(standbyMa !== null && { standbyMa }),
+      ...(alarmMa !== null && { alarmMa }),
     };
   },
   z.strictObject({
@@ -413,6 +422,8 @@ export const setAlarmLink = defineCommand<AlarmLinkInput>(
     tamperInput: z.int().nonnegative().nullable().optional(),
     afterDeviceId: id.nullable().optional(),
     zoneId: id.nullable().optional(),
+    standbyMa: amount.optional(),
+    alarmMa: amount.optional(),
     locked: z.boolean().optional(),
   }),
 );
