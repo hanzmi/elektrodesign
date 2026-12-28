@@ -1,3 +1,4 @@
+import { roomChoices } from '@ed/geometry';
 import {
   CENTRAL_ROLES,
   type CentralRole,
@@ -71,12 +72,7 @@ function useFunctions() {
     scopes: [
       ['', t('knxFn.scope.project')],
       ...p.floorOrder.map((id): [string, string] => [`floor:${id}`, p.floors[id]!.name]),
-      ...Object.values(p.rooms)
-        .map((r): [string, string] => [
-          `room:${r.id}`,
-          [r.number, r.name].filter(Boolean).join(' '),
-        ])
-        .sort((a, b) => a[1].localeCompare(b[1], 'cs', { numeric: true })),
+      ...roomChoices(p, t('room.unnamed')).map((r): [string, string] => [`room:${r.id}`, r.label]),
     ] as [string, string][],
   };
 }

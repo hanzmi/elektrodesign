@@ -2,11 +2,11 @@ import { createUlidGenerator, type Id, type Project } from '@ed/core';
 import {
   cableTable,
   rackQuantities,
-  roomFinder,
   summarizeCables,
   type ItemOf,
   type RoutingOptions,
 } from '@ed/electrical';
+import { roomFinder } from '@ed/geometry';
 import {
   hasPoe,
   ipPlan,

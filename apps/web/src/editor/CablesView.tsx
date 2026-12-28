@@ -96,6 +96,7 @@ export function CablesView() {
                 <tr
                   key={`${r.deviceId}#${r.kind}#${r.port}`}
                   data-testid="cable-row"
+                  data-entity={`${r.deviceId} ${r.deviceId}#${r.kind}`}
                   className={
                     r.findings.some(
                       (f) =>

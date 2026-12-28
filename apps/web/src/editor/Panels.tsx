@@ -878,7 +878,7 @@ export function PropertiesPanel() {
     head = {
       ...head,
       kind: head.title,
-      title: roomName(t, r),
+      title: roomName(t, project, r),
       detail: (
         <p className="meta" data-testid="room-area">
           {area == null

@@ -190,7 +190,11 @@ export function KnxView() {
             </thead>
             <tbody>
               {gas.map(({ g }) => (
-                <tr key={g.id} className={g.origin === 'manual' ? 'manual' : ''}>
+                <tr
+                  key={g.id}
+                  className={g.origin === 'manual' ? 'manual' : ''}
+                  data-entity={g.target.kind === 'device' ? g.target.deviceId : undefined}
+                >
                   <td>
                     <TextField
                       label=""
@@ -265,7 +269,7 @@ function BusChain(props: { lineId: Id }) {
       </h5>
       <ol>
         {chain.map((id, i) => (
-          <li key={id} data-testid="knx-chain-item">
+          <li key={id} data-testid="knx-chain-item" data-entity={id}>
             <span>
               <code>{physical.get(id) ?? '?'}</code> {deviceCaption(p, id, byCode, labels)}
             </span>

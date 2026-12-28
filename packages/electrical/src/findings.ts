@@ -3,7 +3,7 @@ import { loadReport } from './load-balance';
 import { protectionFindings, protectionReport } from './protection';
 import type { CableRow } from './routing/table';
 import { FUSE_TERMINAL, dcFuse, dcFuseIssues, ledActuatorAmps } from './dc-fuse';
-import { resolveDevice, zoneConflicts } from '@ed/geometry';
+import { resolveDevice, roomFinder, zoneConflicts } from '@ed/geometry';
 import type { CatalogItem } from '@ed/catalog';
 import { KNX_BUS_KINDS, type Id, type PanelDevice, type Project } from '@ed/core';
 import {
@@ -14,7 +14,7 @@ import {
   sortFindings,
 } from '@ed/rules';
 import { labelTarget } from './circuit-labels';
-import { type CircuitRow, circuitTable, roomFinder } from './panel/circuits';
+import { type CircuitRow, circuitTable } from './panel/circuits';
 import { panelCheck } from './panel/check';
 import { previewPanelLayout } from './panel/commands';
 import { terminalLabel, traceToPanel } from './connections';

@@ -1,3 +1,4 @@
+import { roomChoices } from '@ed/geometry';
 import {
   DIARY_EVENTS,
   type DiaryEntry,
@@ -163,7 +164,7 @@ export function DiaryForm({
     v.date,
   );
   const missing = diaryMissing(v);
-  const rooms = Object.values(project.rooms).map((r) => [r.id, r.name] as const);
+  const rooms = roomChoices(project, t('room.unnamed')).map((r) => [r.id, r.label] as const);
 
   function store(draft: boolean) {
     if (busy) return;

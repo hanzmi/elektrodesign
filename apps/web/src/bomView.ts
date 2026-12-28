@@ -1,3 +1,4 @@
+import { roomChoices } from '@ed/geometry';
 import { quantityName } from './serviceText';
 import type { Catalog } from '@ed/catalog';
 import { isCompany, type CostStatus, type Id, type Project } from '@ed/core';
@@ -184,13 +185,17 @@ export function bomRow(p: Project, line: BomLine, t: TFunction) {
 }
 
 export function roomLabels(p: Project, t: TFunction): Map<Id, string> {
+  const nth = new Map(Object.keys(p.rooms).map((id, i) => [id, i]));
   return new Map(
-    Object.values(p.rooms).map((r, i) => [
-      r.id,
-      [p.floors[r.floorId]?.name, join([r.number, r.name]) || t('budget.room', { n: i + 1 })].join(
-        ' · ',
-      ),
-    ]),
+    roomChoices(p, '')
+      .map(({ id }) => [id, p.rooms[id]!, nth.get(id)!] as const)
+      .map(([id, r, i]) => [
+        id,
+        [
+          p.floors[r.floorId]?.name,
+          join([r.number, r.name]) || t('budget.room', { n: i + 1 }),
+        ].join(' · '),
+      ]),
   );
 }
 

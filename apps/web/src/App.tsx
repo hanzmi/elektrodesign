@@ -54,6 +54,8 @@ import {
 } from './backups';
 import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
+import { useNavStore } from './navigate';
+import { BackBar, LightingWindow, useTargetRow } from './editor/Related';
 import { SimpleMode } from './editor/SelectionCard';
 import { SidePanel } from './SidePanel';
 import { NARROW, showPanel } from './layout';
@@ -251,6 +253,7 @@ export function App() {
     if (found.point) store.requestFocus([found.point]);
   }, [ready, t]);
 
+  useTargetRow();
   // co teď panel vpravo vyžaduje, se ukáže i po jeho sbalení
   const attention =
     !home && ((!!message && !message.quiet) || proposalOpen || autoRouteOpen || floorSettings);
@@ -264,7 +267,11 @@ export function App() {
   }, [tool]);
 
   // hlášení se týká pohledu, ve kterém vzniklo
-  useEffect(() => setMessage(null), [mainView]);
+  useEffect(() => {
+    const { gone } = useNavStore.getState();
+    setMessage(gone ? { kind: 'info', text: t('related.gone') } : null);
+    if (gone) useNavStore.setState({ gone: false });
+  }, [mainView, t]);
 
   const storageError = useCallback(
     (error: unknown) => {
@@ -691,12 +698,14 @@ export function App() {
                 }
               />
             )}
+            {!home && mainView !== 'plan' && <BackBar />}
             {!home && mainView === 'topology' && <Topology />}
             {!home && mainView === 'knx' && <KnxView />}
             {!home && mainView === 'cables' && <CablesView />}
             {!home && mainView === 'panel' && <PanelView />}
             {!home && mainView === 'rack' && <RackView />}
             {!home && mainView === 'alarm' && <AlarmView />}
+            <LightingWindow />
             <FindingsPanel />
             <HelpPanel />
 

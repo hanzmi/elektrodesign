@@ -1,0 +1,84 @@
+import { readFileSync } from 'node:fs';
+import type { Id, Project } from '@ed/core';
+import { roomFinder } from '@ed/geometry';
+import { loadEdc } from '@ed/io';
+import { beforeEach, expect, it } from 'vitest';
+import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
+import { openRelated, planCamera, relatedOf, returnToPlan, useNavStore } from './navigate';
+import { useProjectStore } from './store';
+
+const p: Project = loadEdc(
+  new Uint8Array(readFileSync(new URL('../../../fixtures/m4/reference.edc', import.meta.url))),
+).project;
+const itemOf = (code: string) => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code) ?? null;
+const store = () => useProjectStore.getState();
+
+beforeEach(() => {
+  store().replace(p);
+  useNavStore.setState({ origin: null, target: null, lighting: null, camera: null });
+});
+
+it('každý odkaz vede na existující objekt a světlo do své místnosti', () => {
+  const find = roomFinder(p);
+  const seen = new Set<string>();
+  for (const id of Object.keys(p.devices) as Id[])
+    for (const r of relatedOf(p, { kind: 'device', id }, itemOf)) {
+      seen.add(r.kind);
+      if (r.kind === 'lighting') expect(r).toMatchObject({ roomId: find(id), deviceId: id });
+      if (r.kind === 'circuit') expect(p.panelDevices[r.panelDeviceId]!.panelId).toBe(r.panelId);
+      if (r.kind === 'panel') expect(p.panels[r.panelId]!.deviceId).toBe(id);
+      if (r.kind === 'port') expect(p.rackDevices[r.rackDeviceId]).toBeTruthy();
+    }
+  expect([...seen]).toEqual(expect.arrayContaining(['lighting', 'circuit', 'panel', 'cables']));
+  expect(relatedOf(p, null, itemOf)).toEqual([]);
+  expect(relatedOf(p, { kind: 'device', id: 'x' as Id }, itemOf)).toEqual([]);
+});
+
+it('návrat vrátí podlaží, výběr, filtr i výřez a projekt ani historii nezmění', () => {
+  const id = Object.keys(p.devices).find((d) =>
+    relatedOf(p, { kind: 'device', id: d as Id }, itemOf).some((r) => r.kind === 'circuit'),
+  ) as Id;
+  const cables = relatedOf(p, { kind: 'device', id }, itemOf).find((r) => r.kind === 'cables')!;
+  const circuit = relatedOf(p, { kind: 'device', id }, itemOf).find((r) => r.kind === 'circuit')!;
+  store().setFloor(p.devices[id]!.floorId);
+  store().select({ kind: 'device', id });
+  store().updateSettings({ discipline: 'lowVoltage' });
+  planCamera.current = { scale: 0.2, x: 11, y: 22 };
+  const before = store();
+
+  openRelated(cables);
+  expect(store()).toMatchObject({ mainView: 'cables', settings: { discipline: 'all' } });
+  // dál do rozvaděče: návrat pořád vede na začátek cesty
+  openRelated(circuit);
+  expect(store()).toMatchObject({ mainView: 'panel', panelSub: 'circuits' });
+  store().setFloor(p.floorOrder.at(-1)!);
+  returnToPlan();
+  expect(useNavStore.getState().gone).toBe(false);
+  expect(store()).toMatchObject({
+    mainView: 'plan',
+    floorId: before.floorId,
+    selection: { kind: 'device', id },
+    settings: { discipline: 'lowVoltage' },
+  });
+  expect(useNavStore.getState()).toMatchObject({
+    origin: null,
+    target: null,
+    camera: { view: { scale: 0.2, x: 11, y: 22 } },
+  });
+  expect(store().project).toBe(before.project);
+});
+
+it('smazaný objekt se po návratu nevybere, nový projekt cestu zahodí', () => {
+  const id = Object.keys(p.devices)[0] as Id;
+  store().select({ kind: 'device', id });
+  openRelated({ kind: 'cables', deviceId: id, cable: null });
+  const devices = Object.fromEntries(Object.entries(p.devices).filter(([k]) => k !== id));
+  useProjectStore.setState({ project: { ...p, devices } });
+  returnToPlan();
+  expect(useNavStore.getState().gone).toBe(true);
+  expect(store().selection).toBeNull();
+
+  openRelated({ kind: 'cables', deviceId: id, cable: null });
+  store().replace({ ...p, id: 'jiny' as Id });
+  expect(useNavStore.getState().origin).toBeNull();
+});

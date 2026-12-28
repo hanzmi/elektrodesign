@@ -1,0 +1,213 @@
+import type { CableKind, Id, Project } from '@ed/core';
+import { traceToPanel } from '@ed/electrical';
+import { roomFinder, wallRoomIds } from '@ed/geometry';
+import { disciplineOf } from '@ed/lowvoltage';
+import type { CatalogItem } from '@ed/catalog';
+import { create } from 'zustand';
+import type { View } from './editor/view';
+import {
+  type MainView,
+  type PanelSub,
+  type Selection,
+  type ToolSettings,
+  selectionExists,
+  useProjectStore,
+} from './store';
+
+/** Související místo vybraného objektu (#140). */
+export type Related =
+  /** Bez místnosti se na ni aplikace zeptá. */
+  | { kind: 'lighting'; floorId: Id; roomId: Id | null; deviceId: Id | null }
+  | { kind: 'circuit'; panelId: Id; panelDeviceId: Id }
+  | { kind: 'panel'; panelId: Id }
+  | { kind: 'cables'; deviceId: Id; cable: CableKind | null }
+  | { kind: 'knx'; deviceId: Id }
+  | { kind: 'port'; deviceId: Id; rackDeviceId: Id };
+
+type ItemOf = (code: string) => CatalogItem | null | undefined;
+
+/** Svítí: světlo nebo LED pásek, ne jeho zdroj. */
+const shines = (i: CatalogItem | null | undefined) =>
+  i?.category === 'luminaire' || i?.led?.role === 'strip';
+
+/** Kam z výběru vede jeden klik. Jen čte projekt. */
+export function relatedOf(p: Project, s: Selection, itemOf: ItemOf): Related[] {
+  if (!s) return [];
+  if (s.kind === 'room') {
+    const r = p.rooms[s.id];
+    return r ? [{ kind: 'lighting', floorId: r.floorId, roomId: r.id, deviceId: null }] : [];
+  }
+  if (s.kind === 'wall' || s.kind === 'opening') {
+    const o = s.kind === 'opening' ? p.openings[s.id] : undefined;
+    const w = p.walls[o?.wallId ?? s.id];
+    // stěna mezi dvěma místnostmi nabídne obě
+    return w
+      ? wallRoomIds(p, w.id, o?.offsetMm).map((roomId) => ({
+          kind: 'lighting',
+          floorId: w.floorId,
+          roomId,
+          deviceId: null,
+        }))
+      : [];
+  }
+  if (s.kind !== 'device' && s.kind !== 'cable') return [];
+  const cable = s.kind === 'cable' ? s.cable : null;
+  const d = p.devices[s.id];
+  if (!d) return [];
+  const item = itemOf(d.catalogCode);
+  const out: Related[] = [];
+  if (!cable && shines(item))
+    out.push({
+      kind: 'lighting',
+      floorId: d.floorId,
+      roomId: roomFinder(p)(d.id),
+      deviceId: d.id,
+    });
+  const board = Object.values(p.panels).find((x) => x.deviceId === d.id);
+  if (board && !cable) out.push({ kind: 'panel', panelId: board.id });
+  const { terminal } = traceToPanel(p, d.id);
+  const pd = terminal && p.panelDevices[terminal.panelDeviceId];
+  if (pd && (!cable || cable === 'power'))
+    out.push({ kind: 'circuit', panelId: pd.panelId, panelDeviceId: pd.id });
+  if (cable) out.push({ kind: 'cables', deviceId: d.id, cable });
+  else if (
+    item &&
+    item.category !== 'panel' &&
+    (pd || disciplineOf(item.category) === 'lowVoltage')
+  )
+    out.push({ kind: 'cables', deviceId: d.id, cable: null });
+  const onBus =
+    Object.values(p.busMembers).some(
+      (m) => m.member.kind === 'device' && m.member.deviceId === d.id,
+    ) ||
+    Object.values(p.groupAddresses).some(
+      (g) => g.target.kind === 'device' && g.target.deviceId === d.id,
+    );
+  if (onBus && (!cable || cable === 'bus')) out.push({ kind: 'knx', deviceId: d.id });
+  for (const l of Object.values(p.portLinks)) {
+    if (l.deviceId !== d.id || out.some((x) => x.kind === 'port')) continue;
+    out.push({ kind: 'port', deviceId: d.id, rackDeviceId: l.switchDeviceId ?? l.rackDeviceId });
+  }
+  return out;
+}
+
+/** Stav výkresu, do kterého se uživatel vrátí. */
+interface Origin {
+  project: Id;
+  floorId: Id | null;
+  selection: Selection;
+  multi: Id[];
+  /** Vrstvy a filtry výkresu. */
+  settings: ToolSettings;
+  camera: View | null;
+}
+
+interface NavStore {
+  origin: Origin | null;
+  /** Řádek, který má cílový pohled ukázat: hodnota `data-entity`. */
+  target: string | null;
+  /** Objekt, ze kterého cesta začala, už po návratu v projektu není. */
+  gone: boolean;
+  lighting: Extract<Related, { kind: 'lighting' }> | null;
+  setLighting: (lighting: NavStore['lighting']) => void;
+  camera: { n: number; view: View } | null;
+}
+
+export const useNavStore = create<NavStore>((set) => ({
+  origin: null,
+  target: null,
+  gone: false,
+  lighting: null,
+  setLighting: (lighting) => set({ lighting }),
+  camera: null,
+}));
+
+/** Posun a měřítko výkresu; zapisuje je editor. */
+export const planCamera: { current: View | null } = { current: null };
+
+function go(
+  view: MainView,
+  target: string | null,
+  panel?: { id: Id; device: Id | null; sub: PanelSub },
+) {
+  const s = useProjectStore.getState();
+  // z navazujícího modulu dál se vrací pořád do výkresu, ze kterého cesta začala
+  const keep = s.mainView !== 'plan' && useNavStore.getState().origin;
+  useNavStore.setState({
+    target,
+    origin: keep || {
+      project: s.project.id,
+      floorId: s.floorId,
+      selection: s.selection,
+      multi: s.multi,
+      settings: s.settings,
+      camera: planCamera.current,
+    },
+  });
+  if (panel) {
+    s.setPanelViewId(panel.id);
+    s.setPanelSelection(panel.device);
+    s.setPanelSub(panel.sub);
+  }
+  s.setMainView(view);
+}
+
+export function openRelated(r: Related) {
+  switch (r.kind) {
+    case 'lighting':
+      return useNavStore.setState({ lighting: r });
+    case 'panel':
+      return go('panel', null, { id: r.panelId, device: null, sub: 'front' });
+    case 'circuit':
+      return go('panel', r.panelDeviceId, {
+        id: r.panelId,
+        device: r.panelDeviceId,
+        sub: 'circuits',
+      });
+    case 'cables': {
+      // filtr profese by hledaný kabel mohl skrýt; návrat ho obnoví
+      go('cables', r.cable ? `${r.deviceId}#${r.cable}` : r.deviceId);
+      const s = useProjectStore.getState();
+      if (s.mainView === 'cables') s.updateSettings({ discipline: 'all' });
+      return;
+    }
+    case 'knx':
+      return go('knx', r.deviceId);
+    case 'port':
+      return go('rack', r.deviceId);
+  }
+}
+
+/** Vrátí výkres, jak byl před přechodem. Projekt ani historii nemění. */
+export function returnToPlan() {
+  const { origin } = useNavStore.getState();
+  const s = useProjectStore.getState();
+  let gone = false;
+  if (origin && origin.project === s.project.id) {
+    const { floorId, selection } = origin;
+    if (floorId && s.project.floors[floorId]) s.setFloor(floorId);
+    const exists = selection && selectionExists(s.project, selection);
+    gone = !!selection && !exists;
+    useProjectStore.setState({
+      selection: exists ? selection : null,
+      multi: origin.multi.filter((id) => s.project.devices[id]),
+    });
+    if (origin.camera && floorId === useProjectStore.getState().floorId)
+      useNavStore.setState((n) => ({
+        camera: { n: (n.camera?.n ?? 0) + 1, view: origin.camera! },
+      }));
+  }
+  useNavStore.setState({ gone });
+  s.setMainView('plan');
+}
+
+// Návrat jinou cestou (lišta, nález) místo opustí; jen vrátí filtr, který přechod změnil.
+useProjectStore.subscribe((s, before) => {
+  const { origin } = useNavStore.getState();
+  if (!origin) return;
+  const back = s.mainView === 'plan' && before.mainView !== 'plan';
+  if (!back && s.project.id === origin.project) return;
+  useNavStore.setState({ origin: null, target: null });
+  if (back && s.settings.discipline !== origin.settings.discipline)
+    s.updateSettings({ discipline: origin.settings.discipline });
+});

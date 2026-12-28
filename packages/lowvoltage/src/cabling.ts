@@ -10,7 +10,7 @@ import {
   type RackDeviceKind,
   execute,
 } from '@ed/core';
-import { deviceRoomIds, resolveDevice } from '@ed/geometry';
+import { resolveDevice, roomFinder } from '@ed/geometry';
 import {
   rackLinkAt,
   switchPortAt,
@@ -71,14 +71,13 @@ interface Spot {
 
 /** Poloha, podlaží a místnost prvků slaboproudu (pro přiřazení k racku a pořadí portů). */
 function spots(p: Project, ids: Iterable<Id>): Map<Id, Spot> {
-  const all = [...ids];
-  const rooms = deviceRoomIds(p, all);
+  const roomOf = roomFinder(p);
   const out = new Map<Id, Spot>();
-  for (const id of all) {
+  for (const id of ids) {
     const d = p.devices[id];
     if (!d) continue;
     const pose = resolveDevice(p, d)?.pose ?? { x: 0, y: 0 };
-    const room = p.rooms[rooms.get(id) ?? ('' as Id)];
+    const room = p.rooms[roomOf(id) ?? ('' as Id)];
     out.set(id, {
       floorId: d.floorId,
       floorIndex: p.floorOrder.indexOf(d.floorId),

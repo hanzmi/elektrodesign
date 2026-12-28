@@ -49,7 +49,7 @@ test('zásuvka v rámečku: úprava jedné pozice, přepnutí režimu nic neztra
   await card(page).getByTestId('frame-member').nth(1).click();
   await expect(page.getByTestId('frame-position')).toContainText('Pozice 2 z 2');
   await expect(page.getByTestId('selection-place')).toContainText('1. podlaží');
-  await expect(page.getByTestId('selection-place')).toContainText('Místnost bez názvu');
+  await expect(page.getByTestId('selection-place')).toContainText(/Místnost \d/);
 
   await section(page, 'params').getByLabel('Označení').fill('Z7');
   await page.keyboard.press('Enter');

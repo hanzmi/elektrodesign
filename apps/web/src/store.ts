@@ -264,6 +264,10 @@ function selectionCollection(kind: NonNullable<Selection>['kind']) {
   )[kind];
 }
 
+/** Vybraný objekt v projektu pořád je. */
+export const selectionExists = (p: Project, s: NonNullable<Selection>): boolean =>
+  !!p[selectionCollection(s.kind)][s.id];
+
 /** Nový projekt vždy s jedním podlažím, aby šlo hned kreslit. */
 export function newProject(name: string, floorName: string): Project {
   const p = createProject({ name }, ids);

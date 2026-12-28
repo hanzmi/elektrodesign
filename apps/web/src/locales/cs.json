@@ -4845,7 +4845,24 @@
     "multiLocked_other": "{{count}} prvků je zamčených. Hromadné úpravy proto nejdou.",
     "selectDevice": "Vybrat prvek",
     "exitTool": "Ukončit nástroj",
-    "empty": "Nic není vybráno. Klepněte ve výkresu na stěnu, otvor, místnost, prvek nebo vedení a tady uvidíte jeho vlastnosti.",
-    "unnamed": "Místnost bez názvu"
+    "empty": "Nic není vybráno. Klepněte ve výkresu na stěnu, otvor, místnost, prvek nebo vedení a tady uvidíte jeho vlastnosti."
+  },
+  "related": {
+    "title": "Související",
+    "lighting": "Osvětlení místnosti",
+    "lightingOf": "Osvětlení: {{room}}",
+    "circuit": "Obvod {{label}}",
+    "panel": "Rozvaděč {{label}}",
+    "cables": "V seznamu kabelů",
+    "knx": "KNX adresy a linie",
+    "port": "Port v racku {{label}}",
+    "back": "Zpět do výkresu",
+    "gone": "Objekt, ze kterého jste přešli, mezitím v projektu není.",
+    "lightingButton": "Osvětlení",
+    "lightingWindow": "Model osvětlení",
+    "room": "Místnost",
+    "pickRoom": "Vyberte místnost",
+    "outside": "Vybrané světlo je mimo místnosti. Vyberte místnost, kterou má osvětlovat.",
+    "noRooms": "Na tomto podlaží nejdřív vytvořte místnost v půdorysu."
   }
 }

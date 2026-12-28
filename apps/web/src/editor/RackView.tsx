@@ -1,3 +1,4 @@
+import { useNavStore } from '../navigate';
 import { SelectionHead } from './SelectionCard';
 import { type Id, RACK_DEVICE_KINDS, type RackDeviceKind } from '@ed/core';
 import {
@@ -300,7 +301,7 @@ function SwitchPorts({ id }: { id: Id }) {
             const change = (v: Partial<typeof info>) =>
               dispatch(updateRackDevice({ id, switchPort: { port, ...v } }));
             return (
-              <tr key={port}>
+              <tr key={port} data-entity={link?.deviceId}>
                 <td>{port}</td>
                 <td>
                   <select
@@ -421,7 +422,13 @@ function SwitchPorts({ id }: { id: Id }) {
 function RackCard(props: { rackId: Id }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
-  const [selected, setSelected] = useState<Id | null>(null);
+  const [selected, setSelected] = useState<Id | null>(() => {
+    // příchod z výkresu: rovnou switch, do kterého prvek vede
+    const target = useNavStore.getState().target;
+    const link = Object.values(p.portLinks).find((l) => l.deviceId === target);
+    const id = link?.switchDeviceId ?? null;
+    return id && p.rackDevices[id]?.rackId === props.rackId ? id : null;
+  });
   const [modelCode, setModelCode] = useState('');
   const [kind, setKind] = useState<RackDeviceKind>('patchPanel');
   const models = rackModels(p).filter((m) => m.kind === kind);
@@ -824,6 +831,7 @@ function PortTable(props: { rackDeviceId: Id }) {
             <tr
               key={i}
               data-testid="rack-port-row"
+              data-entity={l.deviceId}
               className={l.origin === 'manual' ? 'manual' : ''}
             >
               <td>

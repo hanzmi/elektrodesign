@@ -92,3 +92,18 @@
 .selection-empty {
   margin: 0 0 12px;
 }
+
+.related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.back-bar {
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--ui-line-soft);
+  background: var(--ui-surface-soft);
+}
+[data-shown] {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}

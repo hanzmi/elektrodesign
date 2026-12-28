@@ -1,7 +1,7 @@
 import type { Id, Project, Wall } from '@ed/core';
 import { pointInPolygon } from './polygon';
 import { resolveDevice } from './devices';
-import { resolveFloorRooms } from './resolve';
+import { resolveFloorRooms, roomFloors } from './resolve';
 import { projectOnSegment } from './segment';
 import { type Vec2, distance } from './vec2';
 
@@ -31,24 +31,102 @@ export function placeAt(p: Project, floorId: Id, point: Vec2, reachMm = 300): Pl
   };
 }
 
-/** Kolik mm od líce stěny směrem do místnosti se zjišťuje, kam prvek patří. */
-const PROBE_MM = 50;
-/** Místnost prvků podle polohy a strany stěny; mimo místnost null. */
-export function deviceRoomIds(p: Project, ids: Iterable<Id>): Map<Id, Id | null> {
-  const floors = new Map<Id, ReturnType<typeof resolveFloorRooms>['rooms']>();
-  const out = new Map<Id, Id | null>();
-  for (const id of ids) {
-    const d = p.devices[id];
-    if (!d) continue;
-    let rooms = floors.get(d.floorId);
-    if (!rooms) floors.set(d.floorId, (rooms = resolveFloorRooms(p, d.floorId).rooms));
-    const pose = resolveDevice(p, d)?.pose ?? { x: 0, y: 0, rotationDeg: 0 };
-    const rad = (pose.rotationDeg * Math.PI) / 180;
-    const probe = {
-      x: pose.x + PROBE_MM * Math.cos(rad),
-      y: pose.y + PROBE_MM * Math.sin(rad),
-    };
-    out.set(id, rooms.find((r) => r.polygon && pointInPolygon(probe, r.polygon))?.id ?? null);
-  }
-  return out;
+/** Místnost prvku podle polohy na podlaží (nejmenší polygon, který bod obsahuje). */
+export function roomFinder(p: Project): (deviceId: Id) => Id | null {
+  const byFloor = new Map<Id, { id: Id; polygon: { x: number; y: number }[]; area: number }[]>();
+  const roomsOf = (floorId: Id) => {
+    let list = byFloor.get(floorId);
+    if (!list) {
+      list = resolveFloorRooms(p, floorId)
+        .rooms.filter((r) => r.polygon)
+        .map((r) => {
+          const room = p.rooms[r.id]!;
+          return {
+            id: room.id,
+            polygon: r.polygon!,
+            area: r.areaM2 ?? Infinity,
+          };
+        })
+        .sort((a, b) => a.area - b.area);
+      byFloor.set(floorId, list);
+    }
+    return list;
+  };
+  return (deviceId) => {
+    const d = p.devices[deviceId];
+    if (!d) return null;
+    const pose = resolveDevice(p, d)?.pose;
+    if (!pose) return null;
+    const angle = (pose.rotationDeg * Math.PI) / 180;
+    const point = pose.wallId ? { x: pose.x + Math.cos(angle), y: pose.y + Math.sin(angle) } : pose;
+    return roomsOf(d.floorId).find((r) => pointInPolygon(point, r.polygon))?.id ?? null;
+  };
+}
+
+/** Místnosti po obou stranách stěny (u průběžné stěny jich může být víc) nebo v místě otvoru. */
+export function wallRoomIds(p: Project, wallId: Id, offsetMm?: number): Id[] {
+  const w = p.walls[wallId];
+  if (!w) return [];
+  const { adjacent } = roomFloors(p, w.floorId);
+  const a = p.wallNodes[w.startNode]!;
+  const b = p.wallNodes[w.endNode]!;
+  const length = distance(a, b);
+  const at =
+    offsetMm === undefined ? [0.05, 0.25, 0.5, 0.75, 0.95].map((k) => k * length) : [offsetMm];
+  return [...new Set(at.flatMap((o) => adjacent(w, o).map((r) => r.id)))];
+}
+
+export interface RoomChoice {
+  id: Id;
+  floorId: Id;
+  /** Číslo a název. Stejnojmenné místnosti mají navíc podlaží nebo pořadí. */
+  label: string;
+}
+/**
+ * Místnosti pro výběr: podle českého názvu s přirozeným řazením čísel. Nepojmenované dostanou
+ * `unnamed` s pořadím na podlaží.
+ */
+export function roomChoices(p: Project, unnamed: string, floorId?: Id | null): RoomChoice[] {
+  const { compare } = new Intl.Collator('cs', { numeric: true, sensitivity: 'accent' });
+  const nth = new Map<Id, number>();
+  const all = Object.values(p.rooms).map((r) => {
+    const n = (nth.get(r.floorId) ?? 0) + 1;
+    nth.set(r.floorId, n);
+    const name = r.name.trim() || `${unnamed} ${n}`;
+    return { r, name, label: [r.number.trim(), name].filter(Boolean).join(' ') };
+  });
+  const same = (label: string, floor?: Id) =>
+    all.filter((x) => x.label === label && (!floor || x.r.floorId === floor));
+  return all
+    .sort(
+      (a, b) =>
+        compare(a.name, b.name) ||
+        compare(a.r.number, b.r.number) ||
+        p.floorOrder.indexOf(a.r.floorId) - p.floorOrder.indexOf(b.r.floorId),
+    )
+    .filter((x) => !floorId || x.r.floorId === floorId)
+    .map(({ r, label }) => {
+      const here = same(label, r.floorId);
+      return {
+        id: r.id,
+        floorId: r.floorId,
+        label: [
+          label,
+          !floorId && same(label).length > here.length && p.floors[r.floorId]?.name,
+          here.length > 1 && String(here.findIndex((x) => x.r.id === r.id) + 1),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    });
+}
+
+/** Místnosti podlaží pro seznam s plochou a obrysem, ve stejném pořadí jako výběr. */
+export function floorRooms(p: Project, floorId: Id, unnamed: string) {
+  const shape = new Map(resolveFloorRooms(p, floorId).rooms.map((r) => [r.id, r]));
+  return roomChoices(p, unnamed, floorId).map((c) => ({
+    ...c,
+    areaM2: shape.get(c.id)?.areaM2 ?? null,
+    polygon: shape.get(c.id)?.polygon ?? null,
+  }));
 }

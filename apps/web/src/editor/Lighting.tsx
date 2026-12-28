@@ -1,9 +1,9 @@
+import { roomChoices } from '@ed/geometry';
 import { StripForm } from './StripForm';
 import { StripSwap } from './StripSwap';
 import { stripSettings } from '../stripTypes';
 import { saveCatalogItems } from '@ed/geometry';
 import {
-  roomFinder,
   connectDevice,
   ledChannelCount,
   planStripLinks,
@@ -61,61 +61,58 @@ function color(lx: number) {
     ')'
   );
 }
-const roomOrder = new Intl.Collator('cs', { numeric: true, sensitivity: 'accent' });
-export function Rooms({ floor }: { floor: Id }) {
-  const { project: p, selection } = useProjectStore();
-  const rooms = useMemo(
-    () =>
-      resolveFloorRooms(p, floor)
-        .rooms.filter((r) => r.polygon?.length)
-        .map((r, i) => {
-          const { name, number } = p.rooms[r.id]!;
-          return { ...r, displayName: name.trim() || 'Místnost ' + (i + 1), number };
-        })
-        .sort(
-          (a, b) =>
-            roomOrder.compare(a.displayName, b.displayName) ||
-            roomOrder.compare(a.number, b.number),
-        ),
-    [p, floor],
-  );
-  const [id, set] = useState<Id | null>(() => {
-    if (!selection) return null;
-    if (selection.kind === 'room') return selection.id;
-    if (selection.kind === 'device' || selection.kind === 'cable')
-      return roomFinder(p)(selection.id);
-    if (selection.kind === 'assembly') {
-      const find = roomFinder(p);
-      for (const member of p.assemblies[selection.id]?.members ?? []) {
-        const roomId = find(member);
-        if (roomId) return roomId;
-      }
-    }
-    return null;
-  });
-  const room = rooms.find((r) => r.id === id) ?? rooms[0];
+/** `roomId` = místnost předaná z výkresu, `deviceId` = světlo, které má být vybrané. */
+export function Rooms({
+  floor,
+  roomId,
+  deviceId,
+}: {
+  floor: Id;
+  roomId: Id | null;
+  deviceId: Id | null;
+}) {
+  const { t } = useTranslation();
+  const p = useProjectStore((s) => s.project);
+  const rooms = useMemo(() => {
+    const shape = new Map(resolveFloorRooms(p, floor).rooms.map((r) => [r.id, r]));
+    return roomChoices(p, t('room.unnamed'), floor).flatMap((c) => {
+      const r = shape.get(c.id);
+      return r?.polygon?.length ? [{ ...c, polygon: r.polygon, areaM2: r.areaM2 }] : [];
+    });
+  }, [p, floor, t]);
+  const [id, set] = useState(roomId);
+  // prvek mimo místnost: nevybírat za uživatele cizí místnost
+  const ask = !!deviceId && !roomId && !id;
+  const room = rooms.find((r) => r.id === id) ?? (ask ? undefined : rooms[0]);
   return (
     <>
       <WindowHead>
-        {room && (
-          <select aria-label="Místnost" value={room.id} onChange={(e) => set(e.target.value as Id)}>
+        {rooms.length > 0 && (
+          <select
+            aria-label={t('related.room')}
+            value={room?.id ?? ''}
+            onChange={(e) => set(e.target.value as Id)}
+          >
+            {!room && <option value="">{t('related.pickRoom')}</option>}
             {rooms.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.number} {r.displayName} · {fmt(r.areaM2 ?? 0)} m²
+                {r.label} · {fmt(r.areaM2 ?? 0)} m²
               </option>
             ))}
           </select>
         )}
       </WindowHead>
-      {room?.polygon ? (
-        <Scene key={room.id} id={room.id} poly={room.polygon} />
+      {room ? (
+        <Scene key={room.id} id={room.id} poly={room.polygon} initial={deviceId} />
       ) : (
-        <p>Na tomto podlaží nejdřív vytvoř místnost v půdorysu.</p>
+        <p data-testid="lighting-no-room">
+          {t(rooms.length ? 'related.outside' : 'related.noRooms')}
+        </p>
       )}
     </>
   );
 }
-function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
+function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null }) {
   const { t } = useTranslation();
   const { project: p, batch, dispatch } = useProjectStore();
   const room = p.rooms[id]!;
@@ -135,7 +132,7 @@ function Scene({ id, poly }: { id: Id; poly: Vec2[] }) {
     mode(value ? 'strip' : null);
   }
   const [cctTool, setCctTool] = useState(false);
-  const [selected, select] = useState<Id | null>(null);
+  const [selected, select] = useState(initial);
   const drag = useRef<{ id: Id; x: number; y: number } | null>(null);
   const [delta, shift] = useState<Vec2 | null>(null);
   const [tool, setTool] = useState<'lamp' | 'strip' | 'move' | 'end' | null>(null);
