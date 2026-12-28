@@ -19,6 +19,7 @@ import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { DcBars } from './DcBars';
 import { LedChannels } from './LedChannels';
+import { StripRun } from './StripRun';
 import { StripSwap } from './StripSwap';
 import { OptionalNumberField } from './fields';
 import { cableKey, metres, useLiveCables } from './routing';
@@ -143,6 +144,12 @@ export function LedSection(props: { device: Device }) {
             ` · ${t(n > 1 ? 'led.currentCommon' : 'led.current', { a: num(size.currentA, 2) })}`}
         </p>
       )}
+      <StripRun
+        device={d}
+        itemOf={itemOf}
+        led={led}
+        setLed={(next) => dispatch(updateDevice({ id: d.id, led: next }))}
+      />
       {to && actuator && isLedActuator(actuator) && (
         <LedChannels panelDeviceId={actuator.id} only={ledSpan(to, n)} />
       )}

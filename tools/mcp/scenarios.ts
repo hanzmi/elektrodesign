@@ -405,6 +405,7 @@ export const scenarios: Scenario[] = [
       'editor/StripForm.tsx',
       'editor/StripSwap.tsx',
       'editor/LedSection.tsx',
+      'editor/StripRun.tsx',
       'editor/LedChannels.tsx',
       'editor/LedFuse.tsx',
       'editor/DcBars.tsx',
@@ -417,7 +418,12 @@ export const scenarios: Scenario[] = [
       'preview_strip_type',
       'preview_strip_swap',
     ],
-    commands: ['project.setLedMaxDrop', 'photometry.save', 'photometry.remove'],
+    commands: [
+      'project.setLedMaxDrop',
+      'project.setStripSpec',
+      'photometry.save',
+      'photometry.remove',
+    ],
     inputs: { 'editor/LightModelPanel.tsx': [{ what: '.ies,.ldt', way: { except: LOCAL_FILE } }] },
     automation: {
       planStripLinks: { mcp: ['preview_light_group'] },

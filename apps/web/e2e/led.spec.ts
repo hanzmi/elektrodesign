@@ -334,3 +334,34 @@ test('zapojená dvojice jednobarevných pásků vyměněná v Osvětlení za CCT
   await expect(page.getByTestId('connect-color-1')).toHaveValue('1');
   await expect(page.getByTestId('connect-color-2')).toHaveValue('2');
 });
+
+test('délka pásku proti výrobci, napájení z obou konců a nákup rolí a profilů', async ({
+  page,
+}) => {
+  await newProject(page);
+  await pickItem(page, 'GEN-LED24-1');
+  await clickMm(page, 1000, 1500);
+  await selectMode(page);
+  await clickMm(page, 1000, 1500);
+  const set = async (id: string, value: string) => {
+    await page.getByTestId(id).fill(value);
+    await page.getByTestId(id).press('Enter');
+  };
+  await set('led-watts', '12');
+  await set('led-length', '8');
+  await page.getByTestId('strip-spec').click();
+  await set('strip-maxRunM', '5');
+  await set('strip-rollM', '5');
+  await set('strip-loopOhmPerM', '0,05');
+  await set('strip-forwardV', '18');
+  await expect(page.getByTestId('strip-length')).toContainText('Pomůže napájení z obou konců');
+  await page.getByTestId('strip-both').check();
+  await expect(page.getByTestId('strip-length')).toContainText('4 m z dovolených 5 m');
+  await expect(page.getByTestId('strip-drop')).toContainText('nejnižší jas');
+  await expect(page.getByTestId('strip-buy')).toContainText('5 m: 2');
+  await page.getByTestId('strip-mounting').click();
+  await set('strip-stick', '2');
+  await expect(page.getByTestId('strip-sticks')).toContainText('2 m: 4');
+  if (process.env['SHOT'])
+    await page.getByTestId('led-section').screenshot({ path: `${process.env['SHOT']}-strip.png` });
+});

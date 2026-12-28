@@ -10,7 +10,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 34;
+export const SCHEMA_VERSION = 35;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -209,6 +209,23 @@ export interface Photometry extends EntityBase {
   luminous: { lengthMm: number; widthMm: number } | null;
 }
 
+/** Údaje výrobce k typu LED pásku; co chybí, se neodhaduje. */
+export interface StripSpec {
+  /** Nejvyšší délka napájená z jednoho konce, m. */
+  maxRunM?: number | undefined;
+  rollM?: number | undefined;
+  /** Rozteč míst střihu, mm. */
+  cutMm?: number | undefined;
+  /** Odpor dráhy tam a zpět, Ω/m. */
+  loopOhmPerM?: number | undefined;
+  /** Úbytek diod v jednom dílku pásku, V. */
+  forwardV?: number | undefined;
+  /** Rezerva na každý kus, mm. */
+  reserveMm?: number | undefined;
+  /** Použitelné zbytky na skladě, mm. */
+  offcutsMm?: number[] | undefined;
+}
+
 /** Uložené nastavení světel místnosti. */
 export interface LightScene {
   id: Id;
@@ -288,6 +305,12 @@ export interface Device extends EntityBase, Provenance {
     lengthM: number | null;
     /** Spotřeba na metr zvlášť pro každou barvu v pořadí žil (CCT 2, RGB 3, RGBW 4…). */
     colorWattsPerM?: (number | null)[];
+    /** Napájený z obou konců; chybí = jen ze začátku. */
+    feed?: 'both';
+    /** Hliníkový profil s délkou tyče, volitelně s difuzorem. */
+    profile?: { stickM: number; diffuser: boolean };
+    /** Přívody a napojení konektorem; chybí = pájení, do výkazu se nepočítá. */
+    connectors?: true;
   } | null;
   /** LED zdroj v místnosti: jmenovitý výkon, W. */
   supplyW?: number | null;
@@ -1276,6 +1299,8 @@ export interface Project {
   autoRoute?: AutoRouteSettings;
   /** Povolený úbytek napětí na kabelech k LED páskům, %; zadává uživatel. */
   ledMaxDropPct?: number | null;
+  /** Údaje výrobce k LED páskům podle kódu z katalogu. */
+  stripSpecs?: Record<string, StripSpec>;
   /** Změněné podklady pro dimenzování kabelů; ostatní jsou z `DEFAULT_CABLE_SIZING`. */
   cableSizing?: CableSizingOverrides;
   /** Soudobost a rezerva pro bilanci příkonů; chybí = nezadáno. */

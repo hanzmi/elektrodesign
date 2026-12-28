@@ -67,6 +67,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   loads: 'electrical',
   protection: 'electrical',
   ledMaxDropPct: 'lighting',
+  stripSpecs: 'lighting',
   groupAddressScheme: 'knx',
   knxScheme: 'knx',
   lowVoltage: 'lowVoltage',

@@ -8,6 +8,8 @@ export * from './trades';
 export * from './connection-commands';
 export * from './connections';
 export * from './led';
+export * from './led-run';
+export * from './cut-stock';
 export * from './strip-swap';
 export * from './dc-fuse';
 export * from './switch-wiring';

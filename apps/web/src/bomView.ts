@@ -66,6 +66,14 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
         ],
         ' · ',
       );
+    case 'ledPart':
+      return join(
+        [
+          t(`strip.part.${spec.part}`),
+          spec.stickM && t('strip.stick', { m: spec.stickM.toLocaleString('cs-CZ') }),
+        ],
+        ' · ',
+      );
     case 'sleeve':
       return t('budget.sleeve');
     case 'cable':

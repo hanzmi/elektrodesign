@@ -28,11 +28,15 @@ import {
   type BomPanelDeviceRow,
   type BomSource,
 } from './bom';
+import { stripParts } from './led-run';
 import { deviceInfos } from './proposal';
 import { isLowVoltageCable } from './routing/route';
 import type { CableTable } from './routing/table';
 
 export type BomTrade = 'electrical' | 'knx' | 'lighting' | 'lowVoltage' | 'construction';
+
+/** Montážní díly LED pásku. */
+export type LedPart = 'profile' | 'diffuser' | 'cap' | 'joint' | 'connector';
 
 /** Co řádek výkazu popisuje. Název skládá uživatelské rozhraní. */
 export type BomSpec =
@@ -53,6 +57,7 @@ export type BomSpec =
       packQty: number | null;
     }
   | { group: 'sleeve' }
+  | { group: 'ledPart'; part: LedPart; stickM: number | null }
   | { group: 'cable'; cableType: string | null }
   | {
       group: 'rack';
@@ -280,6 +285,29 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
         atDevice({ id: panel.id, deviceId: panel.deviceId, qty, label: panel.label }),
       );
     }
+  for (const x of stripParts(p, itemOf)) {
+    const stickM = p.devices[x.deviceId]!.led?.profile?.stickM ?? null;
+    const parts: [LedPart, number, BomLine['unit']][] = [
+      ['profile', x.profileM, 'm'],
+      ['diffuser', x.diffuserM, 'm'],
+      ['cap', x.caps, 'ks'],
+      ['joint', x.joints, 'ks'],
+      ['connector', x.connectors, 'ks'],
+    ];
+    for (const [part, qty, unit] of parts) {
+      if (!qty) continue;
+      const stick = unit === 'm' ? stickM : null;
+      add(
+        line(
+          'ledPart:' + part + (stick ? ':' + stick : ''),
+          { group: 'ledPart', part, stickM: stick },
+          'lighting',
+          unit,
+        ),
+        atDevice({ id: x.deviceId, deviceId: x.deviceId, qty }),
+      );
+    }
+  }
   if (bom.sleeveMm > 0) fill(line('cable:sleeve', { group: 'sleeve' }, 'electrical', 'm'));
   for (const { cableType } of bom.cables) {
     const kinds = new Set(

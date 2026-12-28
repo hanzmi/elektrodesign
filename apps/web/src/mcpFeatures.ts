@@ -580,8 +580,9 @@ export const features = {
   },
   power_report: {
     mode: 'read',
-    description: 'Bilance LED zdrojů a PoE, volitelně zatížení kanálů aktoru.',
-    schema: z.strictObject({ panelDeviceId: id.optional() }),
+    description:
+      'Bilance LED zdrojů a PoE, volitelně zatížení kanálů aktoru. strips přidá pásky: délku proti nejvyšší délce od napájení, úbytek na dráze, jas po délce, montážní díly a dělení rolí a profilů. Údaje výrobce mění příkaz project.setStripSpec, chybějící jsou v gaps a neodhadují se. led.feed both je napájení z obou konců, led.profile {stickM, diffuser} a led.connectors přidají díly do výkazu.',
+    schema: z.strictObject({ panelDeviceId: id.optional(), strips: z.boolean().optional() }),
   },
   simulate_lighting: {
     mode: 'read',
