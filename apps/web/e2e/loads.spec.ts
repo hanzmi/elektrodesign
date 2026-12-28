@@ -29,6 +29,8 @@ function house() {
 
 test('bilance: soudobost, hlavní jistič, vyvážení fází a vrácení', async ({ page }) => {
   await page.goto('/');
+  // soubor vybraný před dokončením startu by aplikace zahodila
+  await expect(page.getByLabel('Název projektu')).toBeEnabled();
   await page
     .getByTestId('open-input')
     .setInputFiles({ name: 'dum.edc', mimeType: 'application/zip', buffer: house() });

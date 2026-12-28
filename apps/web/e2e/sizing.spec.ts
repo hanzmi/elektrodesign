@@ -16,9 +16,13 @@ test('dimenzování: výchozí tabulky, chybějící údaje projektu, vlastní p
   page,
 }) => {
   await page.goto('/');
+  // soubor vybraný před dokončením startu by aplikace zahodila
+  await expect(page.getByLabel('Název projektu')).toBeEnabled();
   await page
     .getByTestId('open-input')
     .setInputFiles({ name: 'dum.edc', mimeType: 'application/zip', buffer: house() });
+  // otevření projektu přepne pohled na výkres, proto počkat
+  await expect(page.getByLabel('Název projektu')).not.toHaveValue('Nový projekt');
   await page.getByTestId('view-cables').click();
   const rows = page.getByTestId('sizing-row');
   await expect(rows.first()).toBeVisible();
