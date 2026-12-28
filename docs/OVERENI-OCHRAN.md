@@ -1,6 +1,6 @@
 # Hraniční případy ochran k ověření odborníkem
 
-**Stav: čeká na posouzení.** Případy spočítala aplikace a souhlasí s ručním výpočtem v testu `packages/electrical/src/protection.test.ts`. Odborník je zatím neposoudil. Společné zadání: síť TN-C-S, 230 V, kabely Cu s izolací PVC, ochranný vodič stejného průřezu.
+**Stav: odborně neposouzeno.** Vlastník projektu 28. 12. 2026 rozhodl, že k uzavření #96 stačí výpočet v testech. Návrh proto musí vždy ověřit projektant a revizní technik. Případy spočítala aplikace a souhlasí s ručním výpočtem v testu `packages/electrical/src/protection.test.ts`. Odborník je zatím neposoudil. Společné zadání: síť TN-C-S, 230 V, kabely Cu s izolací PVC, ochranný vodič stejného průřezu.
 
 | Č.  | Zadání                                                               | Výpočet                                | Výsledek aplikace                              | Co ověřit                                   | Posudek |
 | --- | -------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------- | ------------------------------------------- | ------- |

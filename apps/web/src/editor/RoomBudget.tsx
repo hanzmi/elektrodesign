@@ -24,6 +24,7 @@ import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { useCableTable } from './routing';
 import './wall-elevation.css';
+import { Switcher } from '../ui/controls';
 
 const money = (cents: number) =>
   (cents / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
@@ -334,22 +335,20 @@ export function Budget({
         <span>{vatNote(project, t)}</span>
       </div>
       <div className="budget-tabs">
-        <div role="group" aria-label={t('budget.view')}>
-          {TABS.filter((key) => company || key !== 'offers').map((key) => (
-            <button
-              key={key}
-              // faktury mají v MCP zvláštní souhlas, klient ovládání editoru je nevidí
-              data-mcp-private={key === 'invoices' ? '' : undefined}
-              aria-pressed={tab === key}
-              onClick={() => {
-                setTab(key);
-                expand('');
-              }}
-            >
-              {t('budget.' + (key === 'costing' && !company ? 'costingSelf' : key))}
-            </button>
-          ))}
-        </div>
+        <Switcher
+          label={t('budget.view')}
+          value={tab}
+          options={TABS.filter((key) => company || key !== 'offers').map(
+            (key) =>
+              [key, t('budget.' + (key === 'costing' && !company ? 'costingSelf' : key))] as const,
+          )}
+          // faktury mají v MCP zvláštní souhlas, klient ovládání editoru je nevidí
+          secret={['invoices']}
+          onChange={(key) => {
+            setTab(key);
+            expand('');
+          }}
+        />
         {report && (
           <label>
             <input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />

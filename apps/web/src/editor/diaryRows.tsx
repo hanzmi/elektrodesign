@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ids } from '../store';
+import { Action } from '../ui/controls';
 
 /** Seznam řádků s přidáním a odebráním; v deníku a na kartě stavby. */
 export function Rows<T extends { id: string }>({
@@ -27,9 +28,13 @@ export function Rows<T extends { id: string }>({
           {children(item, (c) =>
             onChange(items.map((x) => (x.id === item.id ? { ...x, ...c } : x))),
           )}
-          <button type="button" onClick={() => onChange(items.filter((x) => x.id !== item.id))}>
+          <Action
+            kind="danger"
+            small
+            onClick={() => onChange(items.filter((x) => x.id !== item.id))}
+          >
             {t('action.delete')}
-          </button>
+          </Action>
         </div>
       ))}
       <button

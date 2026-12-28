@@ -30,6 +30,7 @@ import { useAssemblyBridge } from './bridges';
 import { Panel } from './Panel';
 import { LinkStatus } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
+import { Action } from '../ui/controls';
 
 /** Dosah hledání okna pro navázání prvku (mm). */
 const BIND_REACH_MM = 600;
@@ -163,7 +164,9 @@ export function DeviceProperties(props: { id: Id }) {
         {t('entity.locked')}
       </label>
       <p className="meta">{t(`entity.origin.${d.origin}`)}</p>
-      <button onClick={() => dispatch(removeDevice({ id: d.id }))}>{t('action.delete')}</button>
+      <Action kind="danger" onClick={() => dispatch(removeDevice({ id: d.id }))}>
+        {t('action.delete')}
+      </Action>
     </Panel>
   );
 }

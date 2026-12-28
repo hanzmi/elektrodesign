@@ -485,7 +485,7 @@ export const actions: Action[] = [
     'Zvolit kreslená vedení a jejich barvy',
     'Zobrazení → Vedení, Barvy',
     'Výkres → Zobrazení',
-    { 'Ribbon.tsx': ['link.layer.${l}', 'link.colors.${m}'] },
+    { 'Ribbon.tsx': ['link.layer.title', 'link.colors.title'] },
     'navigation links proposal',
     MCP,
     { ...FULL, when: 'Barvy jen se zapnutým vedením.' },

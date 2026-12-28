@@ -226,7 +226,7 @@ dialog.wall-detail .wall-switch button[aria-pressed] {
 }
 dialog.wall-detail .wall-switch button[aria-pressed='true'] {
   color: white;
-  background: #0967b5;
+  background: var(--ui-accent);
 }
 dialog.wall-detail .wall-switch button[aria-pressed='false']:hover {
   background: #dce9f7;

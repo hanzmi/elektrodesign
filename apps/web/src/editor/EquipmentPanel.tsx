@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useState, useEffect } from 'react';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField } from './fields';
+import { Action } from '../ui/controls';
 
 function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
   const { t } = useTranslation();
@@ -43,7 +44,9 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
         {t('protect.show')}
       </button>
       <button onClick={() => rotateItem(e)}>{t('equipment.rotate')}</button>
-      <button onClick={() => dispatch(removeEquipment({ id: e.id }))}>{t('action.delete')}</button>
+      <Action kind="danger" onClick={() => dispatch(removeEquipment({ id: e.id }))}>
+        {t('action.delete')}
+      </Action>
       <NumberField
         label={t('equipment.gap')}
         value={gap}

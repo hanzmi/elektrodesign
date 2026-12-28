@@ -12,6 +12,7 @@ import {
 import { statusChanges, type ActualRow } from '@ed/electrical';
 import { statusName } from '../bomView';
 import { ids, useProjectStore } from '../store';
+import { Action } from '../ui/controls';
 
 /** Bílý, nebo tmavý text podle světlosti štítku. */
 function ink(color: string) {
@@ -121,15 +122,15 @@ export function StatusEditor() {
                 </option>
               ))}
             </select>
-            <button
-              type="button"
+            <Action
+              kind="danger"
               onClick={() => {
                 if (!used.has(s.id) || window.confirm(t('status.confirm', { name })))
                   dispatch(removeCostStatus({ id: s.id }));
               }}
             >
               {t('invoice.delete')}
-            </button>
+            </Action>
           </div>
         );
       })}

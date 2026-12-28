@@ -20,6 +20,7 @@ import { DiaryPhoto } from './DiaryPhoto';
 import { PlaceFields } from './PlaceFields';
 import { Check, Choice, Rows, Text } from './diaryRows';
 import { consentText, inspectionName, longDay, photoText, placeText } from './siteText';
+import { Action } from '../ui/controls';
 
 /** Kontroly před zakrytím a výslovný souhlas s ním. */
 export function Inspections({ place }: { place: SitePlace }) {
@@ -68,14 +69,15 @@ export function Inspections({ place }: { place: SitePlace }) {
               >
                 {t('inspection.edit')}
               </button>{' '}
-              <button
+              <Action
+                kind="danger"
                 onClick={() => {
                   if (window.confirm(t('inspection.removeAsk')))
                     dispatch(removeInspection({ id: i.id }));
                 }}
               >
                 {t('action.delete')}
-              </button>
+              </Action>
             </div>
           </div>
           <small>

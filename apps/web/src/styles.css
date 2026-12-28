@@ -52,7 +52,7 @@ body {
   --muted: #526980;
   --line: #dce5ed;
   --soft: #f3f7fb;
-  --accent: #0868bd;
+  --accent: var(--ui-accent);
   --tint: #e4f1ff;
 }
 .app .titlebar {
@@ -140,7 +140,7 @@ body {
 }
 .app .titlebar button.buildings-link:first-of-type {
   background: var(--tint);
-  color: #075b9c;
+  color: var(--ui-accent-strong);
 }
 .app .titlebar button.buildings-link:hover {
   background: #e8f2fd;
@@ -540,10 +540,10 @@ label.check {
   font-size: 0.85rem;
 }
 .error {
-  color: #b42318;
+  color: var(--ui-danger);
 }
 .info {
-  color: #175cd3;
+  color: var(--ui-accent-strong);
 }
 footer {
   padding: 0.35rem 1rem;
@@ -559,14 +559,14 @@ footer {
   font: inherit;
   font-weight: 600;
   text-align: center;
-  color: #d92d20;
-  border: 1px solid #d92d20;
+  color: var(--ui-danger);
+  border: 1px solid var(--ui-danger);
   border-radius: 3px;
   background: #fff;
   z-index: 2;
 }
 .editor-error {
-  color: #d92d20;
+  color: var(--ui-danger);
   font-weight: 600;
 }
 .dimension-sides {
@@ -583,8 +583,8 @@ footer {
   cursor: pointer;
 }
 .dimension-sides button[aria-checked='true'] {
-  background: #175cd3;
-  border-color: #175cd3;
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
   color: #fff;
 }
 
@@ -740,7 +740,7 @@ footer {
   width: 7em;
 }
 .import-canvas[data-mode='measure'] {
-  outline: 2px solid #dc2626;
+  outline: 2px solid var(--ui-danger);
 }
 
 /* kontrola návrhu z importu */
@@ -773,7 +773,7 @@ footer {
   padding-left: 0.25rem;
 }
 .review-list li[aria-current='true'] {
-  border-left-color: #175cd3;
+  border-left-color: var(--ui-accent);
   background: #eff4ff;
 }
 .review-pick {
@@ -858,7 +858,7 @@ footer {
 }
 
 .segmented button.active {
-  background: #175cd3;
+  background: var(--ui-accent);
   color: #fff;
 }
 .connect-popover {
@@ -911,9 +911,9 @@ footer {
   flex: 1;
 }
 .connect-popover button.primary {
-  background: #175cd3;
+  background: var(--ui-accent);
   color: #fff;
-  border-color: #175cd3;
+  border-color: var(--ui-accent);
 }
 .connect-popover button.primary:disabled {
   opacity: 0.5;
@@ -928,7 +928,7 @@ button.icon {
 button.linklike {
   border: 0;
   background: transparent;
-  color: #175cd3;
+  color: var(--ui-accent-strong);
   padding: 0;
   text-align: left;
   cursor: pointer;
@@ -970,7 +970,7 @@ button.linklike.ctl {
   align-items: center;
   gap: 0.5rem;
   padding: 0.3rem 0.6rem;
-  background: #175cd3;
+  background: var(--ui-accent);
   color: #fff;
   border-radius: 6px;
 }
@@ -1126,7 +1126,7 @@ button.linklike.ctl {
   padding: 0 0.35rem;
   border-radius: 4px;
   background: #eff8ff;
-  color: #175cd3;
+  color: var(--ui-accent-strong);
 }
 .phase-bars {
   display: flex;
@@ -1149,7 +1149,7 @@ button.linklike.ctl {
 .phase-bar .bar > span {
   display: block;
   height: 100%;
-  background: #175cd3;
+  background: var(--ui-accent);
 }
 .panel-floors {
   border: 1px solid #eaecf0;
@@ -1259,7 +1259,7 @@ button.linklike.ctl {
   flex: 0 1 14rem;
 }
 .knx-days button[aria-pressed='true'] {
-  background: #0967b5;
+  background: var(--ui-accent);
   color: white;
 }
 .knx-scheme {
@@ -1269,7 +1269,7 @@ button.linklike.ctl {
   width: 14rem;
 }
 .knx-ga tr.manual td:first-child input {
-  border-color: #175cd3;
+  border-color: var(--ui-accent);
 }
 
 /* ---------------------------------------------------------------- M4 trasy a kabely */
@@ -1335,7 +1335,7 @@ button.linklike.ctl {
   color: #067647;
 }
 .sizing-over {
-  color: #b42318;
+  color: var(--ui-danger);
 }
 .sizing-unverified {
   color: #93370d;
@@ -1518,7 +1518,7 @@ button.linklike.ctl {
 }
 .app .sidebar .catalog-tool[aria-pressed='true'] {
   background: #dcecff;
-  color: #06599b;
+  color: var(--ui-accent-strong);
 }
 .catalog-systems {
   display: flex;
@@ -1540,7 +1540,7 @@ button.linklike.ctl {
 }
 .app .sidebar .catalog-systems button[aria-pressed='true'] {
   background: #fff;
-  color: #06599b;
+  color: var(--ui-accent-strong);
   box-shadow: 0 1px 3px #164c8030;
 }
 .catalog-group {
@@ -2477,7 +2477,7 @@ button.linklike.ctl {
   border-left-color: #94a3b8;
 }
 .app .findings-panel button.finding.error {
-  border-left-color: #dc2626;
+  border-left-color: var(--ui-danger);
 }
 .app .findings-panel button.finding.warning {
   border-left-color: #f59e0b;
@@ -2747,13 +2747,13 @@ button.linklike.ctl {
   background: #16a34a;
 }
 .dc-bar.short .bar > span {
-  background: #d92d20;
+  background: var(--ui-danger);
 }
 .dc-bar.unrated:not(.short) .bar > span {
   background: #f79009;
 }
 .dc-bar.short .dc-watts {
-  color: #b42318;
+  color: var(--ui-danger);
   font-weight: 600;
 }
 .dc-source {
@@ -2762,7 +2762,7 @@ button.linklike.ctl {
 .dc-source > button.linklike {
   min-height: 0;
   padding: 0;
-  color: #175cd3;
+  color: var(--ui-accent-strong);
   font-size: 12px;
   background: none;
   border: 0;
@@ -2783,7 +2783,7 @@ button.linklike.ctl {
 }
 .led-drops .over td {
   background: #fdecec;
-  color: #b42318;
+  color: var(--ui-danger);
   font-weight: 600;
 }
 .led-colors {
@@ -3052,7 +3052,7 @@ button.linklike.ctl {
 }
 .compliance-badge.s-violated {
   background: #fde7e9;
-  color: #a4262c;
+  color: var(--ui-danger);
 }
 .compliance-badge.s-incomplete {
   background: #fff4ce;
@@ -3168,7 +3168,7 @@ button.linklike.ctl {
   background: linear-gradient(145deg, #edf6ff, white);
 }
 .start-guide > span {
-  color: #075b9c;
+  color: var(--ui-accent-strong);
   font-weight: 600;
   font-size: 12px;
   text-transform: uppercase;
@@ -3206,9 +3206,9 @@ button.linklike.ctl {
   padding: 4px 8px;
 }
 .app .start-guide .primary {
-  background: #0967ae;
+  background: var(--ui-accent);
   color: white;
-  border-color: #0967ae;
+  border-color: var(--ui-accent);
 }
 .app .steps button {
   border-color: transparent;
@@ -3218,7 +3218,7 @@ button.linklike.ctl {
   display: grid;
   place-items: center;
   background: #e6f2fe;
-  color: #075b9c;
+  color: var(--ui-accent-strong);
   border-radius: 50%;
   width: 24px;
   height: 24px;
@@ -3230,7 +3230,7 @@ button.linklike.ctl {
 }
 .app :is(.steps, .start-guide) button:hover,
 .app .guide-route:hover {
-  border-color: #0967ae;
+  border-color: var(--ui-accent);
   box-shadow: var(--shadow4);
 }
 .app .start-guide .primary:hover {
@@ -3476,9 +3476,9 @@ button.linklike.ctl {
   cursor: pointer;
 }
 .app .furnish button[aria-pressed='true'] {
-  border-color: #0967ae;
+  border-color: var(--ui-accent);
   background: #e6f2fe;
-  color: #075b9c;
+  color: var(--ui-accent-strong);
 }
 .furnish small {
   display: block;
@@ -3580,7 +3580,7 @@ button.linklike.ctl {
 }
 .app .equipment-layout button:hover:not(:disabled) {
   background: #e6f2fe;
-  border-color: #0967ae;
+  border-color: var(--ui-accent);
 }
 .app .equipment-layout button:disabled {
   opacity: 0.55;
@@ -3628,7 +3628,7 @@ button.linklike.ctl {
   padding: 0 9px;
 }
 .app .equipment-tools button:last-child {
-  color: #b42318;
+  color: var(--ui-danger);
 }
 .app .equipment-tools button:disabled {
   opacity: 0.45;
@@ -3664,7 +3664,7 @@ button.linklike.ctl {
   color: #087560;
 }
 .socket-row p[role='alert'] {
-  color: #a4262c;
+  color: var(--ui-danger);
 }
 .socket-row button:disabled {
   opacity: 0.5;
@@ -3704,8 +3704,8 @@ button.linklike.ctl {
 }
 .socket-dims input[aria-invalid='true'],
 .socket-dims span {
-  color: #a4262c;
-  border-color: #a4262c;
+  color: var(--ui-danger);
+  border-color: var(--ui-danger);
   z-index: 4;
 }
 .socket-dims .dimension-choice {
@@ -3816,7 +3816,7 @@ button.linklike.ctl {
   text-align: left;
 }
 .panel-3d-list button.active {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--ui-accent);
 }
 
 /* pohled Rack (v2 S2): čelní pohled 19″ */
@@ -3914,7 +3914,7 @@ button.linklike.ctl {
   box-shadow: 0 2px 8px #16355a30;
 }
 .group-feedback[data-blocked='true'] {
-  background: #a4262c;
+  background: var(--ui-danger);
 }
 .nudge-step {
   position: relative;
@@ -3942,7 +3942,7 @@ button.linklike.ctl {
   cursor: pointer;
 }
 .nudge-step button[aria-pressed='true'] {
-  background: #175cd3;
+  background: var(--ui-accent);
   color: white;
 }
 
@@ -4029,7 +4029,7 @@ button.linklike.ctl {
   margin: 10px 0 22px;
 }
 .buildings p[role='alert'] {
-  color: #a12716;
+  color: var(--ui-danger);
   margin: 12px 0;
 }
 .buildings form {
@@ -4068,13 +4068,13 @@ button.linklike.ctl {
   font-weight: 600;
 }
 .app dialog.buildings .create:not(:disabled) {
-  background: #075cae;
+  background: var(--ui-accent);
   color: white;
-  border-color: #075cae;
+  border-color: var(--ui-accent);
 }
 .app dialog.buildings button:hover:not(:disabled) {
   box-shadow: 0 3px 12px #164c8124;
-  border-color: #1068bc;
+  border-color: var(--ui-accent);
 }
 .app dialog.buildings button:disabled {
   opacity: 0.55;
@@ -4109,7 +4109,7 @@ button.linklike.ctl {
 .building b {
   margin-top: auto;
   padding-top: 10px;
-  color: #075cae;
+  color: var(--ui-accent-strong);
   display: flex;
   gap: 8px;
   align-items: center;
@@ -4471,7 +4471,7 @@ dialog.buildings.setup {
 }
 .app .ribbon .ribbon-btn[aria-pressed='true'] {
   background: var(--tint);
-  color: #075b9c;
+  color: var(--ui-accent-strong);
 }
 .app .ribbon .ribbon-btn:disabled {
   opacity: 0.55;
@@ -4551,7 +4551,7 @@ dialog.buildings.setup {
 }
 .app .cable-controls .segmented button.active {
   background: #dcecff;
-  color: #06599b;
+  color: var(--ui-accent-strong);
 }
 .app .cable-controls .segmented button:disabled {
   color: #8593a1;
@@ -4703,7 +4703,7 @@ dialog.buildings.setup {
   min-height: 32px;
 }
 .knx-keys button[aria-pressed='true'] {
-  background: #0967b5;
+  background: var(--ui-accent);
   color: white;
 }
 .knx-key-row select {

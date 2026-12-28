@@ -14,6 +14,7 @@ import { attempt } from './attempt';
 import { SiteDocs } from './SiteDocs';
 import { Check, Choice, Num, Rows, Text } from './diaryRows';
 import { money } from './InvoiceBudget';
+import { Action } from '../ui/controls';
 
 const blank = (name: string): SiteStage => ({
   id: ids.next(),
@@ -107,14 +108,15 @@ export function SiteStages({ newTask }: { newTask: boolean }) {
                 ↓
               </button>{' '}
               <button onClick={() => edit(s.stage)}>{t('inspection.edit')}</button>{' '}
-              <button
+              <Action
+                kind="danger"
                 onClick={() => {
                   if (window.confirm(t('stage.removeAsk', { name: s.stage.name })))
                     save(list.filter((x) => x.id !== s.stage.id));
                 }}
               >
                 {t('action.delete')}
-              </button>
+              </Action>
             </div>
           </div>
           <small>

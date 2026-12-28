@@ -14,6 +14,7 @@ import { today } from './DiaryForm';
 import { SiteDocs } from './SiteDocs';
 import { SiteMap } from './SiteMap';
 import { Rows, Text } from './diaryRows';
+import { Action, Notice } from '../ui/controls';
 
 /** Karta stavby: údaje zadané jednou a historie jejich změn. */
 export function SiteCard({ done }: { done: () => void }) {
@@ -53,9 +54,9 @@ export function SiteCard({ done }: { done: () => void }) {
             {t(map ? 'siteMap.close' : card.place ? 'siteMap.change' : 'siteMap.open')}
           </button>
           {card.place && (
-            <button type="button" onClick={() => setCard(({ place: _, ...rest }) => rest)}>
+            <Action kind="danger" onClick={() => setCard(({ place: _, ...rest }) => rest)}>
               {t('siteMap.remove')}
-            </button>
+            </Action>
           )}
         </div>
         {card.place && (
@@ -97,7 +98,7 @@ export function SiteCard({ done }: { done: () => void }) {
       </Rows>
       <SiteDocs docs={card.docs} onChange={(docs) => set({ docs })} />
       <Text wide label={t('site.author')} value={author} onChange={setAuthor} />
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice kind="error">{error}</Notice>}
       <div className="diary-save">
         <button type="submit" className="primary">
           {t('site.save')}

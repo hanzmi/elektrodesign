@@ -4,7 +4,7 @@ Prototyp k #132. Navazuje na výchozí stav v [UX-01a.md](UX-01a.md). Je to jede
 
 ## Navržená mapa
 
-Tuto mapu zatím nikdo neschválil. Rozhodnutí se zapíše níže po zkoušce.
+Mapu i názvy oblastí schválil vlastník projektu 28. 12. 2026 beze změny proti #130.
 
 | Oblast    | Pohledy                                            |
 | --------- | -------------------------------------------------- |
@@ -57,7 +57,7 @@ Dnešní úlohy začínají ve Výkresu, prototyp v Domů, proto má vložení o
 
 ## Výsledek zkoušky
 
-Čeká na zkoušku s uživatelem.
+Zkouška bez navádění neproběhla. Vlastník projektu ji 28. 12. 2026 vynechal a členění rovnou schválil: Domů, Výkres, Zapojení, Rozvaděče, Síť, Rozpočet, Realizace. Zda uživatel cesty najde sám, proto zatím nevíme; prověří to #156.
 
 ## Schválená mapa a názvy
 

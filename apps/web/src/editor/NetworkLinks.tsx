@@ -17,6 +17,7 @@ import { deviceCaption } from '../proposalText';
 import { useProjectStore } from '../store';
 import { useCircuitLabels } from './circuit-labels';
 import { OptionalNumberField } from './fields';
+import { Action } from '../ui/controls';
 
 export const issueText = (t: TFunction, x: PortIssue) =>
   x.code === 'slowSwitchPort'
@@ -116,7 +117,7 @@ export function NetworkLinks() {
         </button>
       </div>
       {links.length > 0 && (
-        <table className="knx-ga">
+        <table className="ui-table">
           <thead>
             <tr>
               <th>{t('network.from')}</th>
@@ -201,14 +202,15 @@ export function NetworkLinks() {
                       />
                       {t('network.locked')}
                     </label>
-                    <button
-                      className="linklike"
+                    <Action
+                      kind="danger"
+                      small
                       data-testid="network-remove"
                       disabled={l.locked || fixed}
                       onClick={() => dispatch(removeRackLink({ id: l.id }))}
                     >
                       {t('network.remove')}
-                    </button>
+                    </Action>
                   </td>
                 </tr>
               );

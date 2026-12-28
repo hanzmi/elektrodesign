@@ -1,0 +1,53 @@
+/*
+ * Společné proměnné ovládání (#133). Význam a použití popisuje docs/ux/UX-02a.md.
+ * Barvy tady znamenají stav ovládání. Barvy vodičů, profesí a médií na výkresu jsou v kódu
+ * jednotlivých vrstev a nesmí se odsud brát ani sem přidávat.
+ * Hodnoty se shodují s motivem Fluent (hlídá ui/tokens.test.ts).
+ */
+:root {
+  --ui-font:
+    'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto,
+    'Helvetica Neue', sans-serif;
+  --ui-text-s: 12px;
+  --ui-text: 14px;
+  --ui-text-l: 16px;
+  --ui-title: 20px;
+
+  --ui-gap-s: 4px;
+  --ui-gap: 8px;
+  --ui-gap-l: 16px;
+
+  --ui-control: 32px;
+  --ui-control-s: 28px;
+  --ui-control-touch: 44px;
+  --ui-radius: 4px;
+  --ui-radius-l: 8px;
+
+  --ui-surface: #ffffff;
+  --ui-surface-soft: #f5f5f5;
+  --ui-ink: #242424;
+  --ui-muted: #595959;
+  --ui-line: #d1d1d1;
+  --ui-line-soft: #e0e0e0;
+  --ui-off-ink: #6b6b6b;
+  --ui-off: #f0f0f0;
+
+  --ui-accent: #0f6cbd;
+  --ui-accent-strong: #115ea3;
+  --ui-accent-soft: #ebf3fc;
+  --ui-on-accent: #ffffff;
+  --ui-focus: #0f6cbd;
+
+  --ui-danger: #b10e1c;
+  --ui-danger-soft: #fdf3f4;
+  --ui-warning: #8a3707;
+  --ui-warning-soft: #fff9f5;
+  --ui-ok: #0e700e;
+  --ui-ok-soft: #f1faf1;
+
+  /* vrstvy nad plochou, od nejnižší */
+  --ui-layer-tools: 2;
+  --ui-layer-panel: 5;
+  --ui-layer-popover: 20;
+  --ui-layer-message: 50;
+}

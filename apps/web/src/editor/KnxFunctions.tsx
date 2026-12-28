@@ -26,6 +26,7 @@ import { deviceCaption } from '../proposalText';
 import { useProjectStore } from '../store';
 import { useCircuitLabels } from './circuit-labels';
 import { NumberField, SelectField, TextField } from './fields';
+import { Action } from '../ui/controls';
 
 type Of<K extends KnxFunction['kind']> = Extract<KnxFunction, { kind: K }>;
 
@@ -230,12 +231,13 @@ function Card({ row, index }: { row: KnxFunctionRow; index: KnxIndex }) {
             />
           )}
           {f.kind === 'schedule' && <Schedule f={f} />}
-          <button
+          <Action
+            kind="danger"
             data-testid="knx-fn-remove"
             onClick={() => dispatch(removeKnxFunction({ id: f.id }))}
           >
             {t('knxFn.remove')}
-          </button>
+          </Action>
         </div>
         {f.kind === 'scenes' && <Scenes f={f} index={index} />}
       </fieldset>

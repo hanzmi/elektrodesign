@@ -84,6 +84,7 @@ import type { PanelDeviceKind } from '@ed/core';
 import { FindingsToggle } from './editor/FindingsPanel';
 import { HelpToggle } from './editor/HelpPanel';
 import { LazyPart } from './editor/LazyPart';
+import { Switcher } from './ui/controls';
 
 /** Import popisků obvodů z PDF se načítá líně (pdf.js až při otevření). */
 /** Výkres podlaží (M8b) se načítá líně. */
@@ -1017,36 +1018,28 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
             <div className="cable-controls">
               <div>
                 <span>Vedení</span>{' '}
-                <div className="segmented" role="group" aria-label={t('link.layer.title')}>
-                  {(['power', 'knx', 'all', 'off'] as const).map((l) => (
-                    <button
-                      key={l}
-                      aria-pressed={settings.linkLayer === l}
-                      className={settings.linkLayer === l ? 'active' : ''}
-                      data-testid={`layer-${l}`}
-                      onClick={() => updateSettings({ linkLayer: l })}
-                    >
-                      {t(`link.layer.${l}`)}
-                    </button>
-                  ))}
-                </div>
+                <Switcher
+                  label={t('link.layer.title')}
+                  value={settings.linkLayer}
+                  testId="layer-"
+                  options={(['power', 'knx', 'all', 'off'] as const).map(
+                    (v) => [v, t(`link.layer.${v}`)] as const,
+                  )}
+                  onChange={(linkLayer) => updateSettings({ linkLayer })}
+                />
               </div>
               <div>
                 <span>Barvy</span>{' '}
-                <div className="segmented" role="group" aria-label={t('link.colors.title')}>
-                  {(['kind', 'type', 'circuit'] as const).map((m) => (
-                    <button
-                      key={m}
-                      disabled={settings.linkLayer === 'off'}
-                      aria-pressed={settings.cableColors === m}
-                      className={settings.cableColors === m ? 'active' : ''}
-                      data-testid={`cable-color-${m}`}
-                      onClick={() => updateSettings({ cableColors: m })}
-                    >
-                      {t(`link.colors.${m}`)}
-                    </button>
-                  ))}
-                </div>
+                <Switcher
+                  label={t('link.colors.title')}
+                  value={settings.cableColors}
+                  disabled={settings.linkLayer === 'off'}
+                  testId="cable-color-"
+                  options={(['kind', 'type', 'circuit'] as const).map(
+                    (v) => [v, t(`link.colors.${v}`)] as const,
+                  )}
+                  onChange={(cableColors) => updateSettings({ cableColors })}
+                />
               </div>
             </div>
             <Divider vertical className="ribbon-sep" />

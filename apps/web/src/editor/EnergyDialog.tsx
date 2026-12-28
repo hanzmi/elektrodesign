@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ids, useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
+import { Action } from '../ui/controls';
 
 const fmt = (n: number | null, digits = 1) =>
   n === null ? '—' : n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
@@ -48,7 +49,9 @@ export function EnergyDialog({ onClose }: { onClose: () => void }) {
     });
   };
   const remove = (key: keyof Listed, id: string) => (
-    <button onClick={() => change(key, id, null)}>{t('action.delete')}</button>
+    <Action kind="danger" onClick={() => change(key, id, null)}>
+      {t('action.delete')}
+    </Action>
   );
   const addDay = (name: string, month: number) =>
     save({
@@ -177,7 +180,9 @@ export function EnergyDialog({ onClose }: { onClose: () => void }) {
               />
             ),
           )}
-          <button onClick={() => save({ battery: null })}>{t('action.delete')}</button>
+          <Action kind="danger" onClick={() => save({ battery: null })}>
+            {t('action.delete')}
+          </Action>
         </div>
       ) : (
         <button

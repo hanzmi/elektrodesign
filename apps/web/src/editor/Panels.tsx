@@ -65,6 +65,7 @@ import { useCircuitLabels } from './circuit-labels';
 import { useCatalog } from '../catalog';
 import { worldToLocal } from './view';
 import { Panel } from './Panel';
+import { Action } from '../ui/controls';
 
 /** Kreslicí nástroje; bez aktivního nástroje se vybírá (V nebo Esc, opětovný klik nástroj vypne). */
 const TOOLS: Tool[] = [
@@ -401,11 +402,12 @@ export function FloorPanel(props: { close: () => void; picks: Point[]; clearPick
                   >
                     {t('tool.calibrate')}
                   </button>
-                  <button
+                  <Action
+                    kind="danger"
                     onClick={() => dispatch(setUnderlay({ floorId: floor.id, underlay: null }))}
                   >
                     {t('underlay.remove')}
-                  </button>
+                  </Action>
                 </div>
               </>
             )}
@@ -886,7 +888,11 @@ export function PropertiesPanel() {
           <p className="meta">{t(`entity.origin.${lock.origin}`)}</p>
         </>
       }
-      {selection.kind !== 'wallNode' && <button onClick={remove}>{t('action.delete')}</button>}
+      {selection.kind !== 'wallNode' && (
+        <Action kind="danger" onClick={remove}>
+          {t('action.delete')}
+        </Action>
+      )}
     </Panel>
   );
 }

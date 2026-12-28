@@ -5,6 +5,7 @@ import { type BuildingModel, approvePassage, removePassage, savePassage } from '
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { Action } from '../ui/controls';
 
 const today = () => {
   const d = new Date();
@@ -119,9 +120,9 @@ export function SpaceCheck(props: {
             </button>
           )}
           {passage && !passage.approval && (
-            <button onClick={() => store.dispatch(removePassage({ id: passage.id }))}>
+            <Action kind="danger" onClick={() => store.dispatch(removePassage({ id: passage.id }))}>
               {t('space.remove')}
-            </button>
+            </Action>
           )}
         </span>
       </li>
@@ -161,9 +162,9 @@ export function SpaceCheck(props: {
                 </span>
                 <span className="space-actions">
                   <button onClick={() => jump(passages[id]!)}>{t('space.jump')}</button>
-                  <button onClick={() => store.dispatch(removePassage({ id }))}>
+                  <Action kind="danger" onClick={() => store.dispatch(removePassage({ id }))}>
                     {t('space.remove')}
-                  </button>
+                  </Action>
                 </span>
               </li>
             ))}

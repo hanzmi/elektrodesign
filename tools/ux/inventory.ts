@@ -41,11 +41,14 @@ export function controlsIn(file: string, code: string): Control[] {
 
 export function readControls(): Control[] {
   const base = new URL('apps/web/src/', root);
-  return readdirSync(base, { recursive: true, encoding: 'utf8' })
-    .map((f) => f.replaceAll('\\', '/'))
-    .filter((f) => f.endsWith('.tsx'))
-    .sort()
-    .flatMap((f) => controlsIn(f, readFileSync(new URL(f, base), 'utf8')));
+  return (
+    readdirSync(base, { recursive: true, encoding: 'utf8' })
+      .map((f) => f.replaceAll('\\', '/'))
+      // ui/ jsou obecné prvky bez vlastní akce; akci má až jejich použití v modulu
+      .filter((f) => f.endsWith('.tsx') && !f.startsWith('ui/'))
+      .sort()
+      .flatMap((f) => controlsIn(f, readFileSync(new URL(f, base), 'utf8')))
+  );
 }
 export const readTests = () =>
   readdirSync(new URL('apps/web/e2e/', root))

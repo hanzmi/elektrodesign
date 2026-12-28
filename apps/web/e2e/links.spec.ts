@@ -106,7 +106,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     // přepínač vrstev a zavření okna
     await page.getByTestId('ribbon-view').click();
     await page.getByTestId('layer-off').click();
-    await expect(page.getByTestId('layer-off')).toHaveClass(/active/);
+    await expect(page.getByTestId('layer-off')).toHaveAttribute('aria-pressed', 'true');
     await popover(page).getByRole('button', { name: 'Zrušit' }).click();
     await expect(popover(page)).toHaveCount(0);
     if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });

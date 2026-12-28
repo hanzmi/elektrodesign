@@ -42,7 +42,7 @@ dialog.budget .invoices button {
 }
 dialog.budget .invoices .add-invoice {
   color: white;
-  background: #075784;
+  background: var(--ui-accent);
 }
 .invoices td {
   overflow-wrap: anywhere;
@@ -247,7 +247,7 @@ dialog.budget .costing td button {
 dialog.budget .costing button[aria-pressed='true'],
 dialog.budget .costing .add-invoice {
   color: white;
-  background: #075784;
+  background: var(--ui-accent);
 }
 .budget-mode,
 .budget-mode [role='group'] {
@@ -262,8 +262,8 @@ dialog.budget .costing .add-invoice {
 }
 dialog.budget .budget-mode button[aria-pressed='true'] {
   color: white;
-  background: #075784;
-  border-color: #075784;
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
 }
 
 .cost-status {

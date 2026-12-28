@@ -25,7 +25,7 @@ dialog.elevation button {
   width: auto;
   min-height: 38px;
   padding: 7px 12px;
-  color: #075784;
+  color: var(--ui-accent-strong);
   background: #edf6fb;
   border: 1px solid #b6d6e8;
   border-radius: 7px;
@@ -205,10 +205,10 @@ dialog.elevation .dimension-edit input {
   cursor: auto;
 }
 .dimension-edit [role='alert'] {
-  color: #a12716;
+  color: var(--ui-danger);
 }
 dialog.elevation .dimension-edit button[type='submit'] {
-  background: #075784;
+  background: var(--ui-accent);
   color: white;
 }
 dialog.elevation .dimension-edit button:disabled {
@@ -332,9 +332,9 @@ dialog.budget .budget-tabs button {
   padding: 9px 16px;
 }
 dialog.budget .budget-tabs button[aria-pressed='true'] {
-  background: #075784;
+  background: var(--ui-accent);
   color: white;
-  border-color: #075784;
+  border-color: var(--ui-accent);
 }
 .budget-paper {
   display: none;
@@ -360,7 +360,7 @@ dialog.budget .budget-tabs button[aria-pressed='true'] {
     overflow-wrap: anywhere;
   }
   .budget-paper header {
-    border-bottom: 2pt solid #075784;
+    border-bottom: 2pt solid var(--ui-accent);
   }
   .budget-paper h1 {
     font-size: 18pt;
@@ -402,7 +402,7 @@ dialog.budget .budget-tabs button[aria-pressed='true'] {
     text-align: right;
   }
   .budget-paper footer {
-    border-top: 2px solid #075784;
+    border-top: 2px solid var(--ui-accent);
     margin-top: 12pt;
     padding-top: 8pt;
     font-size: 12pt;

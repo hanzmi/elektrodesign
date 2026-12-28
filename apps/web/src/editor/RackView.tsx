@@ -39,6 +39,7 @@ import { cableKey, metres, useCables } from './routing';
 
 /** Nabídka typů kabelů (obecné názvy, ne normové hodnoty; Q69 – vybírá uživatel, lze psát vlastní). */
 import { cableOptions } from '../networkCables';
+import { Action } from '../ui/controls';
 /** Výchozí výška nového racku, U (běžná nástěnná skříň; upraví uživatel). */
 const NEW_RACK_U = 12;
 /** Výška 1 U v čelním pohledu, px. */
@@ -770,7 +771,8 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
         />
         {t('rack.locked')}
       </label>
-      <button
+      <Action
+        kind="danger"
         data-testid="rack-device-remove"
         onClick={() => {
           dispatch(removeRackDevice({ id: d.id }));
@@ -778,7 +780,7 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
         }}
       >
         {t('rack.remove')}
-      </button>
+      </Action>
     </fieldset>
   );
 }

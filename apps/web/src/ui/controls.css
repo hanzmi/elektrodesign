@@ -1,0 +1,193 @@
+/*
+ * Vzhled společných prvků z ui/controls.tsx. Třída je zdvojená schválně: převáží původní
+ * pravidla modulů pro `button`, dokud se neodstraní (plán v docs/ux/UX-02a.md).
+ */
+.ui-btn.ui-btn.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  gap: 6px;
+  width: auto;
+  min-height: var(--ui-control);
+  padding: 4px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: 600 var(--ui-text) / 1.3 var(--ui-font);
+  text-align: center;
+  cursor: pointer;
+  filter: none;
+  box-shadow: none;
+  opacity: 1;
+}
+.ui-btn.ui-btn.ui-btn svg {
+  flex: none;
+  font-size: 18px;
+}
+.ui-btn.ui-btn.ui-btn:hover {
+  background: var(--ui-surface-soft);
+  border-color: var(--ui-muted);
+}
+.ui-btn.ui-btn.ui-btn.primary {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-on-accent);
+}
+.ui-btn.ui-btn.ui-btn.primary:hover {
+  background: var(--ui-accent-strong);
+}
+.ui-btn.ui-btn.ui-btn.danger {
+  color: var(--ui-danger);
+}
+.ui-btn.ui-btn.ui-btn.danger:hover {
+  background: var(--ui-danger-soft);
+  border-color: var(--ui-danger);
+}
+.ui-btn.ui-btn.ui-btn.quiet {
+  border-color: transparent;
+  background: transparent;
+}
+.ui-btn.ui-btn.ui-btn.quiet:hover {
+  background: var(--ui-accent-soft);
+}
+.ui-btn.ui-btn.ui-btn.small {
+  min-height: var(--ui-control-s);
+  padding: 2px 8px;
+  font-size: var(--ui-text-s);
+}
+.ui-btn.ui-btn.ui-btn.small svg {
+  font-size: 16px;
+}
+.ui-btn.ui-btn.ui-btn.only-icon {
+  min-width: var(--ui-control);
+  padding: 4px;
+}
+.ui-btn.ui-btn.ui-btn:is([aria-pressed='true'], [aria-selected='true']) {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent-strong);
+}
+.ui-btn.ui-btn.ui-btn:is(:disabled, [aria-disabled='true']) {
+  background: var(--ui-off);
+  border-color: var(--ui-line-soft);
+  color: var(--ui-off-ink);
+  cursor: not-allowed;
+}
+.ui-btn.ui-btn.ui-btn[aria-busy='true'] {
+  cursor: progress;
+}
+.ui-spinner {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ui-spin 0.9s linear infinite;
+}
+@keyframes ui-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-spinner {
+    animation-duration: 4s;
+  }
+}
+@media (pointer: coarse) {
+  .ui-btn.ui-btn.ui-btn:not(.small) {
+    min-height: var(--ui-control-touch);
+  }
+}
+
+/* jeden viditelný fokus pro všechna nativní tlačítka, i ta zatím nepřevedená */
+:is(button, summary, a):not([class*='fui-']):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.ui-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.ui-switch.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+.ui-switch.tabs .ui-btn.ui-btn.ui-btn {
+  border-color: transparent;
+  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+  background: transparent;
+}
+.ui-switch.tabs .ui-btn.ui-btn.ui-btn:hover {
+  background: var(--ui-accent-soft);
+}
+/* vybranou záložku poznat i bez barvy: silná linka */
+.ui-switch.tabs .ui-btn.ui-btn.ui-btn[aria-selected='true'] {
+  box-shadow: inset 0 -3px var(--ui-accent);
+  color: var(--ui-accent-strong);
+}
+
+.ui-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-gap);
+  margin: var(--ui-gap) 0;
+  padding: 8px 12px;
+  border: 1px solid;
+  border-radius: var(--ui-radius);
+  font: var(--ui-text) / 1.4 var(--ui-font);
+}
+.ui-notice > svg {
+  flex: none;
+  margin-top: 1px;
+  font-size: 18px;
+}
+.ui-notice.info {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-strong);
+}
+.ui-notice.ok {
+  background: var(--ui-ok-soft);
+  color: var(--ui-ok);
+}
+.ui-notice.warning {
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning);
+}
+.ui-notice.error {
+  background: var(--ui-danger-soft);
+  color: var(--ui-danger);
+}
+.ui-hint.ui-hint {
+  margin: 0;
+  color: var(--ui-muted);
+  font: var(--ui-text-s) / 1.4 var(--ui-font);
+}
+
+.ui-table.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--ui-text) / 1.35 var(--ui-font);
+}
+.ui-table.ui-table :is(th, td) {
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--ui-line-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+.ui-table.ui-table th {
+  background: var(--ui-surface-soft);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-s);
+  font-weight: 600;
+}
+.ui-table.ui-table tbody tr:hover {
+  background: var(--ui-surface-soft);
+}
