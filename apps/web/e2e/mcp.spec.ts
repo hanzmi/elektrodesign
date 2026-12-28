@@ -254,6 +254,24 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
       await page.getByRole('button', { name: 'Použít změny', exact: true }).click();
       await expect.poll(async () => (await ask('proposal_status')).status).toBe('dispatched');
     };
+    // z horní lišty jde otevřít jen to, co neukazuje soukromá data
+    const bar = Object.fromEntries(
+      (await ask('gui_state')).controls.map((c: { label: string }) => [c.label, c]),
+    );
+    for (const name of ['Moje stavby', 'Celkový soupis', 'Stavební deník']) {
+      expect(bar[name], name).toMatchObject({ disabled: true });
+      await expect(ask('preview_gui', { ref: bar[name].ref, action: 'click' })).rejects.toThrow(
+        'chráněný',
+      );
+    }
+    for (const name of ['3D', 'Osvětlení', 'Jednoduchý režim'])
+      expect(bar[name], name).toMatchObject({ disabled: false });
+    await ask('preview_gui', { ref: bar['Osvětlení'].ref, action: 'click' });
+    await approve();
+    const lighting = page.getByRole('dialog', { name: 'Model osvětlení' });
+    await expect(lighting).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(lighting).toBeHidden();
     const stale = await get('drawing');
     const search = await get('catalog-search');
     await ask('preview_gui', { ref: search.ref, action: 'set', value: 'GEN-ZAS-1' });

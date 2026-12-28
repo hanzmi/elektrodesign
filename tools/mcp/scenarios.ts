@@ -20,7 +20,7 @@ export interface Scenario {
   ribbon?: string[];
   /** Funkce propose*, plan* a diff* volané z GUI. */
   automation?: Record<string, Way>;
-  /** Stažení a tisk: soubor → jedna položka za každé volání. */
+  /** Stažení a tisk: soubor → jedna položka za každé volání nebo odkaz ke stažení. */
   outputs?: Record<string, { what: string; way: Way }[]>;
   /** Pole pro výběr souboru: soubor → jedna položka za každé pole. */
   inputs?: Record<string, { what: string; way: Way }[]>;
@@ -119,6 +119,7 @@ export const scenarios: Scenario[] = [
       'editor/RoomPdf.tsx',
       'editor/OpeningDimensions.tsx',
       'editor/PortalHeight.tsx',
+      'editor/SlidingPanels.tsx',
       'export/wall-pdf.ts',
     ],
     tools: ['list_geometry', 'render_plan', 'export_document'],
@@ -138,6 +139,14 @@ export const scenarios: Scenario[] = [
     name: 'Zdivo a kladečský plán',
     files: ['editor/MasonryDialog.tsx', 'editor/WallDialog.tsx'],
     tools: ['masonry_plan', 'list_product_catalogs'],
+    outputs: {
+      'editor/MasonryDialog.tsx': [
+        {
+          what: 'kladečský plán CSV',
+          way: { mcp: ['masonry_plan'], note: 'Stejné díly jako data.' },
+        },
+      ],
+    },
   },
   {
     name: 'Náhled stavby ve 3D',
@@ -281,7 +290,6 @@ export const scenarios: Scenario[] = [
       'editor/PanelDiagram.tsx',
       'editor/PanelProperties.tsx',
       'editor/Panel3D.tsx',
-      'editor/SlidingPanels.tsx',
       'editor/BlindGroups.tsx',
       'export/panel-docs.ts',
       'export/panel-drawing.ts',
@@ -493,12 +501,28 @@ export const scenarios: Scenario[] = [
       'gui_state',
       'preview_gui',
     ],
+    outputs: {
+      'Ribbon.tsx': [
+        {
+          what: 'místní server MCP',
+          way: { except: 'Program pro počítač uživatele. Stahuje a spouští ho uživatel.' },
+        },
+      ],
+    },
   },
   {
     name: 'Hlášení chyby',
     files: ['BugReport.tsx'],
     tools: [],
     except: 'Hlášení odesílá data mimo aplikaci, proto ho posílá jen uživatel.',
+    outputs: {
+      'BugReport.tsx': [
+        {
+          what: 'snímek obrazovky PNG',
+          way: { except: 'Patří k hlášení, které posílá jen uživatel.' },
+        },
+      ],
+    },
   },
 ];
 

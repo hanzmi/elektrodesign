@@ -15,6 +15,7 @@ export function Lighting({ disabled }: { disabled: boolean }) {
     <>
       <button
         className="buildings-link"
+        data-mcp-open=""
         disabled={disabled || !floor}
         onClick={() => {
           set(true);

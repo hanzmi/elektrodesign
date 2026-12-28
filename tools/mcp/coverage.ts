@@ -61,6 +61,12 @@ const ways = (s: Scenario): Way[] => [
   ),
 ];
 
+/** Stažení přes downloadBytes, tisk, vlastní odkaz (`a.download = …`) a atribut download v JSX. */
+const OUTPUTS =
+  /(?<!function )\b(?:downloadBytes|window\.print)\(|\.download\s*=(?!=)|\sdownload(?=\s*(?:=["{]|\/?>|\s[\w-]+=))/g;
+/** Samotná funkce downloadBytes, počítají se až její volání. */
+const DOWNLOAD_HELPER = 'file.ts';
+
 /** Rozdíly mezi mapou a skutečností. Prázdný seznam znamená úplné pokrytí. */
 export function problems(map: Scenario[], src: Sources, offer = offered()): string[] {
   const out: string[] = [];
@@ -132,11 +138,12 @@ export function problems(map: Scenario[], src: Sources, offer = offered()): stri
 
   // výstupy a vstupy: počet volání v souboru musí sedět s počtem položek mapy
   for (const [kind, pattern] of [
-    ['outputs', /(?<!function )\b(?:downloadBytes|window\.print)\(/g],
+    ['outputs', OUTPUTS],
     ['inputs', /type="file"/g],
   ] as const) {
     const files = new Set([...guiFiles, ...map.flatMap((s) => Object.keys(s[kind] ?? {}))]);
     for (const f of files) {
+      if (kind === 'outputs' && f === DOWNLOAD_HELPER) continue;
       const real = count(src.gui[f] ?? '', pattern);
       const listed = map.reduce((n, s) => n + (s[kind]?.[f]?.length ?? 0), 0);
       if (real !== listed)
