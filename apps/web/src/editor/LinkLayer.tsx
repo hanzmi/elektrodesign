@@ -292,7 +292,9 @@ export const LinkLayer = memo(function LinkLayer(props: {
       const b =
         l.target.kind === 'device'
           ? centerOf(l.target.deviceId)
-          : panelDevicePoint(l.target.panelDeviceId);
+          : l.target.kind === 'channel'
+            ? panelDevicePoint(l.target.panelDeviceId)
+            : null;
       if (!a || !b) continue;
       const isHot =
         selectedId === l.controllerId ||

@@ -15,6 +15,8 @@ import {
   type KnxScheme,
   type Project,
   CommandError,
+  SCENE_DPT,
+  centralMiddle,
   gaAreaOf,
   gaFunctionOf,
 } from '@ed/core';
@@ -53,8 +55,9 @@ export type KnxPlanItem = {
 } & (
   | {
       kind: 'groupAddress';
-      deviceId: Id;
-      role: GaRole;
+      /** Zástupný prvek; null = centrální povel nebo sada scén. */
+      deviceId: Id | null;
+      role: GaRole | 'scene';
       address: string;
       name: string;
       dpt: string;
@@ -247,6 +250,61 @@ export function planGroupAddresses(
         ],
       });
     }
+  }
+  if (!only) out.push(...centralAddresses(p, scheme, used, opts.ids));
+  return out;
+}
+
+/** Adresy centrálních povelů a scén, které je nemají, ve vyhrazené hlavní skupině. */
+function centralAddresses(
+  p: Project,
+  scheme: KnxScheme,
+  used: Set<string>,
+  ids: IdGenerator,
+): KnxPlanItem[] {
+  const have = new Set(
+    Object.values(p.groupAddresses).flatMap((g) =>
+      g.target.kind === 'function' ? [g.target.functionId] : [],
+    ),
+  );
+  const out: KnxPlanItem[] = [];
+  const main = scheme.central.main;
+  const missing = Object.values(p.knxFunctions)
+    .flatMap((f) => (f.kind === 'central' || f.kind === 'scenes' ? [f] : []))
+    .filter((f) => !have.has(f.id))
+    .sort((a, b) => compareText(a.name, b.name) || (a.id < b.id ? -1 : 1));
+  for (const f of missing) {
+    const role = f.kind === 'central' ? f.role : 'scene';
+    const group = `${main}/${centralMiddle(role)}`;
+    const sub = subOrder(main).find((n) => !used.has(`${group}/${n}`));
+    if (sub === undefined)
+      throw new KnxRangeError(`Střední skupina ${group} centrálních funkcí je plná.`);
+    const address = `${group}/${sub}`;
+    used.add(address);
+    const dpt = role === 'scene' ? SCENE_DPT : scheme.roles[role].dpt;
+    out.push({
+      kind: 'groupAddress',
+      key: `ga:f:${f.id}`,
+      roomId: f.scope.kind === 'room' ? f.scope.roomId : null,
+      deviceId: null,
+      role,
+      address,
+      name: f.name,
+      dpt,
+      verify: false,
+      commands: [
+        setGroupAddress({
+          id: ids.next(),
+          origin: 'auto',
+          target: { kind: 'function', functionId: f.id },
+          function: role === 'scene' ? 'scene' : gaFunctionOf(role),
+          ...(role === 'scene' ? {} : { role }),
+          address,
+          name: f.name,
+          dpt,
+        }),
+      ],
+    });
   }
   return out;
 }

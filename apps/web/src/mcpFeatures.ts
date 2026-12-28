@@ -542,6 +542,12 @@ export const features = {
       'Kladečský plán průběžné stěny v mm včetně otvorů, vazby rohů, překladů a dořezů. Volitelně pouze jedna řada.',
     schema: z.strictObject({ wallId: id, row: z.int().positive().optional() }),
   },
+  knx_functions: {
+    mode: 'read',
+    description:
+      'Centrální povely, sady scén, zpožděné vypnutí a časové programy KNX s adresou, ovládanými prvky (members) a nálezy (issues). Zapisuje preview_edit příkazy knxFunction.set {id?, data, locked?} a knxFunction.remove. data podle kind: central {name, scope, role, except}, scenes {name, scope, scenes: [{number 1–64, name, states: [{deviceId, role, value}]}]}, offDelay {deviceId, seconds}, schedule {name, days 1 = pondělí, at, functionId, value; u scén číslo scény}. Hodnoty: spínání a žaluzie nahoru/dolů 0/1, jas, poloha a lamely 0–100 %, teplota bílé v K, barva #rrggbb nebo #rrggbbww. Adresy doplní preview_room_templates. Klávesa volá funkci příkazem controlLink.add s target {kind: function, functionId}.',
+    schema: z.strictObject({}),
+  },
   export_ets: {
     mode: 'read',
     description: 'Skupinové adresy KNX pro ETS jako CSV nebo XML.',

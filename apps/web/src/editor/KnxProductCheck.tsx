@@ -6,8 +6,8 @@ import {
   DialogSurface,
   DialogTitle,
 } from '@fluentui/react-components';
-import type { BusMemberRef, ControlTarget } from '@ed/core';
-import { coverRoles, knxRoleTargets, knxSchemeOf } from '@ed/electrical';
+import type { BusMemberRef } from '@ed/core';
+import { type KnxElement, coverRoles, knxRoleTargets, knxSchemeOf } from '@ed/electrical';
 import {
   type KnxObject,
   type KnxProductFile,
@@ -21,7 +21,7 @@ import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { SelectField } from './fields';
 
-const memberOf = (t: ControlTarget): BusMemberRef =>
+const memberOf = (t: KnxElement['target']): BusMemberRef =>
   t.kind === 'device'
     ? { kind: 'device', deviceId: t.deviceId }
     : { kind: 'panelDevice', panelDeviceId: t.panelDeviceId };

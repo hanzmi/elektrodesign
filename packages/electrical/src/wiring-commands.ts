@@ -18,6 +18,8 @@ import {
   defineCommand,
   gaFunctionOf,
   gaRoleOf,
+  type KnxFunction,
+  knxFunctionRole,
   knxSchemeIssue,
   stripBusOrder,
 } from '@ed/core';
@@ -302,7 +304,9 @@ export function parseGroupAddress(s: string): [number, number, number] | null {
 export const sameControlTarget = (a: ControlTarget, b: ControlTarget): boolean =>
   a.kind === 'device'
     ? b.kind === 'device' && a.deviceId === b.deviceId
-    : b.kind === 'channel' && a.panelDeviceId === b.panelDeviceId && a.channel === b.channel;
+    : a.kind === 'function'
+      ? b.kind === 'function' && a.functionId === b.functionId
+      : b.kind === 'channel' && a.panelDeviceId === b.panelDeviceId && a.channel === b.channel;
 
 /** Adresa cíle v dané roli; bez role základní povel funkce (spínání, stmívání, nahoru/dolů). */
 export function groupAddressOf(
@@ -341,6 +345,11 @@ export const setGroupAddress = defineCommand<{
     throw new CommandError('Cíl adresy neexistuje.');
   if (p.target.kind === 'channel' && d.panelDevices[p.target.panelDeviceId]?.kind !== 'knxActuator')
     throw new CommandError('Cíl adresy neexistuje.');
+  if (p.target.kind === 'function') {
+    const f = d.knxFunctions[p.target.functionId];
+    if (!f || knxFunctionRole(f as KnxFunction) !== gaRoleOf(p))
+      throw new CommandError('Adresa neodpovídá funkci KNX.');
+  }
   const existing = groupAddressOf(d, p.target, p.function, p.role);
   const clash = Object.values(d.groupAddresses).find(
     (g) => g.address === address && g !== existing,

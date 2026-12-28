@@ -27,11 +27,12 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { downloadBytes } from '../file';
 import { useProjectStore } from '../store';
-import { deviceCaption } from '../proposalText';
+import { deviceCaption, functionName } from '../proposalText';
 import { useCircuitLabels } from './circuit-labels';
 import { metres, useCables, useRoutingOptions } from './routing';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { KnxEtsImport } from './KnxEtsImport';
+import { KnxFunctions } from './KnxFunctions';
 import { KnxPlanDialog } from './KnxPlanDialog';
 import { KnxProductCheck } from './KnxProductCheck';
 import { KnxSchemeEditor } from './KnxSchemeEditor';
@@ -65,7 +66,9 @@ export function KnxView() {
   const targetText = (tg: ControlTarget) =>
     tg.kind === 'device'
       ? deviceCaption(p, tg.deviceId, byCode, labels)
-      : terminalLabel(p, { panelDeviceId: tg.panelDeviceId, channel: tg.channel });
+      : tg.kind === 'function'
+        ? functionName(p, tg.functionId)
+        : terminalLabel(p, { panelDeviceId: tg.panelDeviceId, channel: tg.channel });
   const knx = useMemo(() => knxIndex(p, (c) => byCode.get(c) ?? null), [p, byCode]);
   const keys = Object.values(p.controlLinks).filter((l) => l.binding);
   const missing = keys.filter((l) => !knx.addressFor(l));
@@ -248,6 +251,9 @@ export function KnxView() {
           </table>
         )}
       </section>
+      {(knx.elements.length > 0 || Object.keys(p.knxFunctions).length > 0) && (
+        <KnxFunctions index={knx} />
+      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { type Finding, type FindingEntity, type RulesProfile } from '@ed/rules';
 import { channelName, terminalLabel } from './connections';
 import { knxIndex } from './knx-elements';
 import { gaDpt, roleDpt } from './knx-export';
+import { knxFunctionReport } from './knx-functions';
 import { knxSchemeOf } from './knx-plan';
 import { busLineReport } from './proposal';
 import { parseGroupAddress } from './wiring-commands';
@@ -45,13 +46,20 @@ export function knxFindings(
   const entityOf = (t: ControlTarget): FindingEntity =>
     t.kind === 'device'
       ? { kind: 'device', id: t.deviceId }
-      : { kind: 'panelDevice', id: t.panelDeviceId };
+      : t.kind === 'function'
+        ? { kind: 'rule', ruleId: 'KNX' }
+        : { kind: 'panelDevice', id: t.panelDeviceId };
   const labelOf = (id: Id) => {
     const d = p.devices[id];
     return d ? d.label.trim() || opts.itemOf(d.catalogCode)?.name || d.catalogCode : '?';
   };
+  const functionName = (id: Id) => {
+    const f = p.knxFunctions[id];
+    return f && 'name' in f ? f.name : '?';
+  };
   const exists = (t: ControlTarget) => {
     if (t.kind === 'device') return !!p.devices[t.deviceId];
+    if (t.kind === 'function') return !!p.knxFunctions[t.functionId];
     const pd = p.panelDevices[t.panelDeviceId];
     return (
       pd?.kind === 'knxActuator' &&
@@ -62,10 +70,16 @@ export function knxFindings(
   const targetText = (t: ControlTarget) =>
     t.kind === 'device'
       ? labelOf(t.deviceId)
-      : terminalLabel(p, { panelDeviceId: t.panelDeviceId, channel: t.channel });
+      : t.kind === 'function'
+        ? functionName(t.functionId)
+        : terminalLabel(p, { panelDeviceId: t.panelDeviceId, channel: t.channel });
   const keyOf = (t: ControlTarget) =>
     index.elementOf(t)?.key ??
-    (t.kind === 'device' ? `d:${t.deviceId}` : `ch:${t.panelDeviceId}:${t.channel}`);
+    (t.kind === 'device'
+      ? `d:${t.deviceId}`
+      : t.kind === 'function'
+        ? `f:${t.functionId}`
+        : `ch:${t.panelDeviceId}:${t.channel}`);
 
   // skupinové adresy: tvar, duplicity, datový typ
   const groups = Object.values(p.groupAddresses).sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -96,6 +110,8 @@ export function knxFindings(
   for (const g of groups)
     byTarget.set(keyOf(g.target), [...(byTarget.get(keyOf(g.target)) ?? []), g]);
   for (const [key, list] of byTarget) {
+    // centrální povel ani scéna vlastní stav nemá a bez tlačítka ji spouští program nebo vizualizace
+    if (list[0]!.target.kind === 'function') continue;
     const have = new Set(list.map(gaRoleOf));
     for (const status of GA_ROLES) {
       if (have.has(status)) continue;
@@ -160,6 +176,20 @@ export function knxFindings(
       { kind: 'device', id: links[0]!.controllerId },
     );
   }
+
+  // centrální povely, scény a časování
+  for (const row of knxFunctionReport(p, opts.itemOf, index))
+    for (const issue of row.issues) {
+      const f = row.function;
+      add(
+        `fn${issue[0]!.toUpperCase()}${issue.slice(1)}`,
+        issue === 'noAddress' ? 'info' : 'warning',
+        { name: f.kind === 'offDelay' ? labelOf(f.deviceId) : f.name },
+        f.kind === 'offDelay'
+          ? { kind: 'device', id: f.deviceId }
+          : { kind: 'rule', ruleId: 'KNX' },
+      );
+    }
 
   // fyzické adresy a kapacita linií
   const physical = new Set<string>();

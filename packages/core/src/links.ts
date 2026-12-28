@@ -145,6 +145,12 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
   for (const a of Object.values(d.netAddresses))
     if (a.deviceId === deviceId) delete d.netAddresses[a.id];
   for (const r of Object.values(d.racks)) if (r.deviceId === deviceId) removeRackCascade(d, r.id);
+  for (const f of Object.values(d.knxFunctions))
+    if (f.kind === 'offDelay') {
+      if (f.deviceId === deviceId) delete d.knxFunctions[f.id];
+    } else if (f.kind === 'central') f.except = f.except.filter((x) => x !== deviceId);
+    else if (f.kind === 'scenes')
+      for (const s of f.scenes) s.states = s.states.filter((x) => x.deviceId !== deviceId);
   for (const l of Object.values(d.alarmLinks))
     if (l.deviceId === deviceId) {
       bridgeAlarmBus(d, deviceId, l.afterDeviceId);

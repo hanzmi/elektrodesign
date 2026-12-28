@@ -2,6 +2,7 @@ import type { CatalogItem } from '@ed/catalog';
 import {
   type ControlFunction,
   KEY_ACTIONS,
+  knxFunctionActions,
   type KeyAction,
   type Id,
   type PanelDevice,
@@ -44,12 +45,13 @@ import {
   switchWiring,
   terminalLabel,
   traceToPanel,
+  keyFunctions,
 } from '@ed/electrical';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { TextField } from './fields';
-import { deviceCaption } from '../proposalText';
+import { deviceCaption, functionName } from '../proposalText';
 import { useProjectStore } from '../store';
 
 /** Kategorie, které ovládají jiné prvky (spínač, KNX tlačítko a čidla, PIR). */
@@ -281,7 +283,39 @@ export function ConnectPopover(props: {
   const describeTarget = (l: (typeof controls)[number]) =>
     l.target.kind === 'device'
       ? deviceCaption(p, l.target.deviceId, byCode, props.labels)
-      : terminalLabel(p, { panelDeviceId: l.target.panelDeviceId, channel: l.target.channel });
+      : l.target.kind === 'function'
+        ? functionName(p, l.target.functionId)
+        : terminalLabel(p, { panelDeviceId: l.target.panelDeviceId, channel: l.target.channel });
+  const functionOf = (l: (typeof controls)[number]) =>
+    l.target.kind === 'function' ? p.knxFunctions[l.target.functionId] : undefined;
+  const actionsOf = (l: (typeof controls)[number]): readonly KeyAction[] => {
+    const f = functionOf(l);
+    return f ? knxFunctionActions(f) : KEY_ACTIONS;
+  };
+  const scenesOf = (l: (typeof controls)[number]): { number: number; name: string }[] => {
+    const f = functionOf(l);
+    return f?.kind === 'scenes'
+      ? f.scenes
+      : Array.from({ length: 64 }, (_, i) => ({ number: i + 1, name: '' }));
+  };
+  /** Povely centrálních funkcí a scény, které může klávesa volat. */
+  const functionKeys = Object.values(p.knxFunctions).flatMap(
+    (f): { id: Id; action: KeyAction; scene?: number; text: string }[] =>
+      f.kind === 'scenes'
+        ? f.scenes.map((s) => ({
+            id: f.id,
+            action: 'scene',
+            scene: s.number,
+            text: `${f.name} · ${s.number} ${s.name}`,
+          }))
+        : f.kind === 'central'
+          ? knxFunctionActions(f).map((action) => ({
+              id: f.id,
+              action,
+              text: `${f.name} · ${keyNames[action]}`,
+            }))
+          : [],
+  );
   const actuators = sortByLabel(
     Object.values(p.panelDevices).filter((x) => x.kind === 'knxActuator'),
   );
@@ -638,6 +672,38 @@ export function ConnectPopover(props: {
                   </button>
                 ))}
               </div>
+              {functionKeys.length > 0 && (
+                <select
+                  aria-label={t('knxFn.key')}
+                  data-testid="key-function"
+                  value=""
+                  disabled={used}
+                  onChange={(e) => {
+                    const o = functionKeys[Number(e.target.value)];
+                    if (o)
+                      dispatch(
+                        addControlLink({
+                          controllerId: d.id,
+                          target: { kind: 'function', functionId: o.id },
+                          function: keyFunctions[o.action],
+                          binding: {
+                            key,
+                            long,
+                            action: o.action,
+                            ...(o.scene ? { scene: o.scene } : {}),
+                          },
+                        }),
+                      );
+                  }}
+                >
+                  <option value="">{t('knxFn.key')}</option>
+                  {functionKeys.map((o, i) => (
+                    <option key={i} value={i}>
+                      {o.text}
+                    </option>
+                  ))}
+                </select>
+              )}
               {used && (
                 <small>Stisk je obsazený. Povel upravte níže nebo vyberte jiný stisk.</small>
               )}
@@ -707,7 +773,7 @@ export function ConnectPopover(props: {
                             );
                           }}
                         >
-                          {KEY_ACTIONS.map((a) => (
+                          {actionsOf(l).map((a) => (
                             <option key={a} value={a}>
                               {keyNames[a]}
                             </option>
@@ -727,9 +793,9 @@ export function ConnectPopover(props: {
                             )
                           }
                         >
-                          {Array.from({ length: 64 }, (_, i) => (
-                            <option value={i + 1} key={i}>
-                              Scéna {i + 1}
+                          {scenesOf(l).map((s) => (
+                            <option value={s.number} key={s.number}>
+                              Scéna {s.number} {s.name}
                             </option>
                           ))}
                         </select>

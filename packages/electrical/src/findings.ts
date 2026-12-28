@@ -171,7 +171,8 @@ export function collectFindings(p: Project, opts: FindingsOptions): Finding[] {
         !links.some(({ target: t }) =>
           t.kind === 'device'
             ? t.deviceId === d.id
-            : terminal &&
+            : t.kind === 'channel' &&
+              terminal &&
               terminal.panelDeviceId === t.panelDeviceId &&
               terminal.channel === t.channel,
         )

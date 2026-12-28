@@ -433,6 +433,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       },
     };
   },
+  /** v32: centrální povely, scény a časování KNX. */
+  31: (raw) => ({ ...raw, schemaVersion: 32, knxFunctions: {} }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

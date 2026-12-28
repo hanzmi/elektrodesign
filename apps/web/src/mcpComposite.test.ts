@@ -1054,6 +1054,42 @@ describe('propojení přístrojů ve dvou racích', () => {
     await expect(edit(change)).rejects.toThrow(/zamčen/i);
   });
 
+  it('centrální funkce KNX: zápis, .edc, vrácení, zastarání a zámek', async () => {
+    const before = project();
+    const data = {
+      kind: 'central',
+      name: 'Vše vypnout',
+      scope: { kind: 'project' },
+      role: 'light.switch',
+      except: [],
+    };
+    type List = { functions: { id: Id; address: string | null; issues: string[] }[] };
+    const list = async () => ((await call('knx_functions', {})) as List).functions;
+    expect(await list()).toEqual([]);
+    const made = await edit([command('knxFunction.set', { data }, '$f')]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    const id = made.impact.ids['$f']!;
+    expect(await list()).toMatchObject([{ id, address: null }]);
+    const saved = project();
+    expect(loadEdc(saveEdc(saved)).project).toEqual(saved);
+    await expect(
+      edit([command('knxFunction.set', { data: { ...data, role: 'light.dim' } })]),
+    ).rejects.toThrow();
+
+    await edit([command('knxFunction.remove', { id })]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().knxFunctions[id]).toBeDefined();
+
+    store().replace({
+      ...saved,
+      knxFunctions: { [id]: { ...saved.knxFunctions[id]!, locked: true } },
+    });
+    await expect(edit([command('knxFunction.remove', { id })])).rejects.toThrow(/[Zz]amčen/);
+  });
+
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {
     const floorId = reference.floorOrder[0]!;
     const place = (catalogCode: string, x: number) => {

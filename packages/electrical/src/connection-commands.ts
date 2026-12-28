@@ -9,6 +9,7 @@ import {
   type KeyBinding,
   type KeyAction,
   type ControlTarget,
+  knxFunctionActions,
   type Id,
   type Origin,
   type LinePhase,
@@ -96,6 +97,10 @@ function checkTarget(d: D, deviceId: Id, to: ConnectionTarget | ControlTarget): 
   if (to.kind === 'device') {
     if (!d.devices[to.deviceId]) throw new CommandError(`Prvek ${to.deviceId} neexistuje.`);
     if (to.deviceId === deviceId) throw new CommandError('Prvek nelze připojit sám na sebe.');
+    return;
+  }
+  if (to.kind === 'function') {
+    if (!d.knxFunctions[to.functionId]) throw new CommandError('Funkce KNX neexistuje.');
     return;
   }
   const pd = panelDeviceOf(d, to.panelDeviceId);
@@ -735,12 +740,22 @@ function checkKey(p: Project, controller: Id, b: KeyBinding, id?: Id) {
   )
     throw new CommandError('Tento stisk už má přiřazený povel.');
 }
+/** Klávesa musí umět povel centrální funkce nebo číslo scény ze sady. */
+function checkFunctionKey(p: Project, target: ControlTarget, b: KeyBinding | undefined) {
+  if (target.kind !== 'function') return;
+  const f = p.knxFunctions[target.functionId];
+  if (!f || !b || !knxFunctionActions(f).includes(b.action))
+    throw new CommandError('Centrální funkci nebo scénu volá klávesa s odpovídajícím povelem.');
+  if (f.kind === 'scenes' && !f.scenes.some((s) => s.number === b.scene))
+    throw new CommandError(`Sada ${f.name} nemá scénu ${b.scene}.`);
+}
 export const setKeyBinding = defineCommand<{ id: Id; binding: KeyBinding }>(
   'controlLink.key',
   (d, { id, binding }, ctx) => {
     const l = d.controlLinks[id];
     if (!l) throw new CommandError('Vazba neexistuje.');
     checkKey(d as Project, l.controllerId, binding, id);
+    checkFunctionKey(d as Project, l.target, binding);
     l.binding = { ...binding };
     l.function = keyFunctions[binding.action];
     l.origin = originFor(ctx);
@@ -761,6 +776,7 @@ export const addControlLink = defineCommand<{
     throw new CommandError('Ovladač nemůže ovládat sám sebe.');
   checkTarget(d, p.controllerId, p.target);
   if (p.binding) checkKey(d as Project, p.controllerId, p.binding);
+  checkFunctionKey(d as Project, p.target, p.binding);
   const same =
     !p.binding &&
     Object.values(d.controlLinks).some(

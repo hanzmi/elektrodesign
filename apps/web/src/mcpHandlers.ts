@@ -69,7 +69,7 @@ import {
   createUlidGenerator,
 } from '@ed/core';
 import { resolveFloorRooms } from '@ed/geometry';
-import type { ItemOf } from '@ed/electrical';
+import { type ItemOf, knxFunctionReport } from '@ed/electrical';
 import { type Comparable, type Feature, features } from './mcpFeatures';
 import { roomLighting, lightingResult } from './roomLighting';
 
@@ -721,6 +721,14 @@ const handlers: Handlers = {
       ],
     };
   },
+  knx_functions: (p, itemOf) => ({
+    functions: knxFunctionReport(p, itemOf).map((r) => ({
+      ...r.function,
+      address: r.address,
+      members: r.members.map((e) => e.deviceId),
+      issues: r.issues,
+    })),
+  }),
   export_ets: (p, _item, { format }) => ({
     format,
     content: format === 'csv' ? groupAddressCsv(p) : groupAddressXml(p),

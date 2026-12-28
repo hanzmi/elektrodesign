@@ -43,7 +43,7 @@ export interface KnxElement {
   /** Barva světla je jen role navíc, samostatný druh funkce to není. */
   kind: Exclude<GaArea, 'colour'>;
   /** Cíl, na který se ukládají adresy a vazby (u pásku kanál jeho první barvy). */
-  target: ControlTarget;
+  target: Exclude<ControlTarget, { kind: 'function' }>;
   /** Všechny kanály aktoru, které funkce zabírá. */
   span: number[];
   /** Zástupný prvek (název, místnost). */
@@ -263,15 +263,17 @@ export function knxIndex(p: Project, itemOf: ItemOf): KnxIndex {
   const byDevice = new Map<Id, KnxElement>();
   for (const e of elements.values()) for (const id of e.deviceIds) byDevice.set(id, e);
   const elementOf = (t: ControlTarget) =>
-    t.kind === 'device'
-      ? byDevice.get(t.deviceId)
-      : elements.get(
-          `ch:${t.panelDeviceId}:${heads.get(`${t.panelDeviceId}:${t.channel}`) ?? t.channel}`,
-        );
+    t.kind === 'function'
+      ? undefined
+      : t.kind === 'device'
+        ? byDevice.get(t.deviceId)
+        : elements.get(
+            `ch:${t.panelDeviceId}:${heads.get(`${t.panelDeviceId}:${t.channel}`) ?? t.channel}`,
+          );
   const grouped = new Map<string, Map<GaRole | 'scene', GroupAddress>>();
   const loose = new Map<string, GroupAddress>();
   const looseKey = (t: ControlTarget, role: string) =>
-    `${t.kind === 'device' ? t.deviceId : `${t.panelDeviceId}:${t.channel}`}#${role}`;
+    `${t.kind === 'device' ? t.deviceId : t.kind === 'function' ? t.functionId : `${t.panelDeviceId}:${t.channel}`}#${role}`;
   for (const g of Object.values(p.groupAddresses)) {
     const role = gaRoleOf(g);
     const e = elementOf(g.target);

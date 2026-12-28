@@ -51,4 +51,5 @@ export * from './knx-plan';
 export * from './knx-templates';
 export * from './knx-findings';
 export * from './knx-objects';
+export * from './knx-functions';
 export { grid, photometry, visible } from './lighting-model';

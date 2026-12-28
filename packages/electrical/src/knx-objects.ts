@@ -1,6 +1,6 @@
 import type { CatalogItem } from '@ed/catalog';
-import type { ControlTarget, GaRole, Project } from '@ed/core';
-import { knxIndex } from './knx-elements';
+import type { GaRole, Project } from '@ed/core';
+import { type KnxElement, knxIndex } from './knx-elements';
 import { roleDpt } from './knx-export';
 import { knxSchemeOf } from './knx-plan';
 
@@ -87,8 +87,11 @@ export interface RoleCoverage {
 export function knxRoleTargets(
   p: Project,
   itemOf: (code: string) => CatalogItem | null,
-): { key: string; target: ControlTarget; roles: Map<GaRole, number> }[] {
-  const out = new Map<string, { key: string; target: ControlTarget; roles: Map<GaRole, number> }>();
+): { key: string; target: KnxElement['target']; roles: Map<GaRole, number> }[] {
+  const out = new Map<
+    string,
+    { key: string; target: KnxElement['target']; roles: Map<GaRole, number> }
+  >();
   for (const e of knxIndex(p, itemOf).elements) {
     const key = e.target.kind === 'device' ? e.target.deviceId : e.target.panelDeviceId;
     const entry = out.get(key) ?? { key, target: e.target, roles: new Map<GaRole, number>() };

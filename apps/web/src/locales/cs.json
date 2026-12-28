@@ -1867,6 +1867,12 @@
     "gaUnlinked": "Funkci s adresou {{address}} ({{name}}) neovládá žádná klávesa ani čidlo.",
     "linkNoTarget": "{{label}}, klávesa {{key}}: ovládaný cíl {{target}} neexistuje nebo na něm nic není.",
     "cctSplitKeys": "{{strip}} ({{label}}) má teplou a studenou bílou na samostatných klávesách ({{keys}}).",
+    "fnScopeMissing": "{{name}}: místnost nebo podlaží funkce už neexistuje.",
+    "fnNoMembers": "{{name}}: povel nemá na co působit.",
+    "fnNoAddress": "{{name}}: funkce zatím nemá skupinovou adresu.",
+    "fnStateUnsupported": "{{name}}: scéna nastavuje přístroj, který tuto hodnotu neumí.",
+    "fnSceneUnknown": "{{name}}: tlačítko nebo program volá scénu, která v sadě není.",
+    "fnDelayTarget": "{{name}}: zpožděné vypnutí patří světlu nebo čidlu pohybu na KNX.",
     "paInvalid": "{{label}}: fyzická adresa {{address}} je mimo rozsah 0–15.0–15.0–255.",
     "paDuplicate": "{{label}}: fyzickou adresu {{address}} už má jiný přístroj.",
     "busSegmentFull": "Linie {{label}}: {{count}} zařízení zabírá {{units}} z {{max}} jednotek segmentu. TP1-64 se počítá za 4, stejně jako zařízení s neuvedeným typem.",
@@ -2127,6 +2133,89 @@
       "stepUp": "krok nahoru / stop",
       "stepDown": "krok dolů / stop",
       "scene": "scéna"
+    }
+  },
+  "knxFn": {
+    "title": "Centrální funkce, scény a časování",
+    "hint": "Adresu doplní Navrhnout adresy a vazby. Parametry přístrojů a logiky nastavíte v ETS.",
+    "command": "Povel",
+    "scopeLabel": "Kde platí",
+    "scope": {
+      "project": "Celý dům"
+    },
+    "addCentral": "Přidat povel",
+    "addScenes": "Přidat scény",
+    "addDelay": "Přidat zpožděné vypnutí",
+    "addSchedule": "Přidat časový program",
+    "scenes": "scény",
+    "schedule": "Časový program",
+    "sceneName": "Scéna {{n}}",
+    "newScene": "Nová scéna",
+    "removeScene": "Smazat scénu",
+    "addState": "Přidat přístroj do scény",
+    "removeState": "Odebrat ze scény",
+    "members": "Ovládá: {{count}}",
+    "seconds": "Vypnout po (s)",
+    "days": "Dny",
+    "at": "Kdy",
+    "offset": "Posun (min)",
+    "runs": "Spustí",
+    "scene": "Scéna",
+    "value": "Hodnota",
+    "colour": "Barva",
+    "white": "Bílá (%)",
+    "remove": "Smazat",
+    "key": "Centrální funkce nebo scéna…",
+    "kind": {
+      "central": "Centrální povel",
+      "scenes": "Sada scén",
+      "offDelay": "Zpožděné vypnutí",
+      "schedule": "Časový program"
+    },
+    "role": {
+      "light_switch": "světla zapnout/vypnout",
+      "light_value": "jas světel",
+      "blind_move": "žaluzie nahoru/dolů",
+      "blind_position": "poloha žaluzií"
+    },
+    "sceneRole": {
+      "light_switch": "spínání",
+      "light_value": "jas",
+      "light_cct": "teplota bílé",
+      "colour_rgb": "barva RGB",
+      "colour_rgbw": "barva RGBW",
+      "blind_position": "poloha",
+      "blind_slat": "lamely"
+    },
+    "switch": {
+      "0": "vypnout",
+      "1": "zapnout"
+    },
+    "move": {
+      "0": "nahoru",
+      "1": "dolů"
+    },
+    "moment": {
+      "time": "Čas",
+      "sunrise": "Východ slunce",
+      "sunset": "Západ slunce"
+    },
+    "day": {
+      "1": "Po",
+      "2": "Út",
+      "3": "St",
+      "4": "Čt",
+      "5": "Pá",
+      "6": "So",
+      "7": "Ne"
+    },
+    "issue": {
+      "scopeMissing": "Místnost nebo podlaží už neexistuje.",
+      "noMembers": "Povel nemá na co působit.",
+      "noAddress": "Funkce zatím nemá skupinovou adresu.",
+      "stateUnsupported": "Scéna nastavuje přístroj, který tuto hodnotu neumí.",
+      "sceneUnknown": "Tlačítko nebo program volá scénu, která v sadě není.",
+      "delayTarget": "Zpožděné vypnutí patří světlu nebo čidlu pohybu na KNX."
     }
   },
   "knxScheme": {
