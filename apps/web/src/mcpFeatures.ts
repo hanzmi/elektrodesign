@@ -86,10 +86,10 @@ export const features = {
   export_document: {
     mode: 'read',
     description:
-      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; podlaží a rozvaděče v jednom souboru). scale a paper platí pro podlaží. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
+      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; podlaží, rozvaděče a racky v jednom souboru). scale, paper a trade platí pro podlaží, trade lowVoltage nechá jen slaboproud. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
     schema: z.strictObject({
       document: z
-        .enum(['floor', 'panelSchema', 'panelDocs', 'panelModel', 'walls', 'complete'])
+        .enum(['floor', 'panelSchema', 'panelDocs', 'panelModel', 'rackDocs', 'walls', 'complete'])
         .optional(),
       format: z.enum(['pdf', 'svg', 'dxf', 'glb']).optional(),
       floorId: id.optional(),
@@ -99,6 +99,8 @@ export const features = {
       side: z.enum(['left', 'right']).optional(),
       scale: z.union([z.literal(50), z.literal(100)]).optional(),
       paper: z.enum(['A3', 'A2']).optional(),
+      rackId: id.optional(),
+      trade: z.enum(['lowVoltage']).optional(),
       documentId: id.optional(),
       part: z.int().positive().optional(),
     }),
@@ -371,6 +373,18 @@ export const features = {
       panelId: id.optional(),
       status: z.enum(['ok', 'over', 'unverified', 'unknown']).optional(),
     }),
+  },
+  rack_check: {
+    mode: 'read',
+    description:
+      'Kontrola racku: hloubka v mm, teplo přístrojů ve W proti limitu skříně, výkon odevzdaný přes PoE, zátěž UPS a doba zálohy v minutách. Stav je ok, over nebo unknown, missing říká, u čeho chybí údaj. runtime je nejmenší doba podle výrobce pro uvedenou zátěž, z kapacity baterie se nepočítá. Limit skříně mění rack.update (maxHeatW, depthMm), údaje přístroje rackDevice.update (depthMm, powerW). Nevymýšlej je, zadej jen hodnoty od uživatele nebo z listu výrobce.',
+    schema: z.strictObject({ rackId: id.optional() }),
+  },
+  patch_list: {
+    mode: 'read',
+    description:
+      'Patch list: port panelu, prvek, místnost, kabel, délka v mm a port switche. links jsou propojení přístrojů.',
+    schema: z.strictObject({ ...paging, rackId: id.optional() }),
   },
   panel_check: {
     mode: 'read',

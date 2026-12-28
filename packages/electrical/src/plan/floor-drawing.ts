@@ -19,6 +19,7 @@ import {
   wallJoints,
   wallOutlines,
 } from '@ed/geometry';
+import { disciplineOf } from '@ed/lowvoltage';
 import type {
   DrawingItem,
   DrawingMeta,
@@ -40,6 +41,8 @@ export type FloorFormat = 'A3' | 'A2';
 export interface FloorDrawingOptions {
   scale: FloorScale;
   format: FloorFormat;
+  /** Jen slaboproud: jeho prvky a trasy, stavba zůstává celá. */
+  trade?: 'lowVoltage' | undefined;
 }
 
 /** Formáty na šířku, mm. */
@@ -162,6 +165,7 @@ export function floorDrawing(
     r2(oy + (q.y - cy) / o.scale),
   ];
 
+  const title = o.trade ? 'floorDrawing.titleLowVoltage' : 'floorDrawing.title';
   const items: DrawingItem[] = [];
   /** Položkám od indexu `from` bez vrstvy přiřadí vrstvu. */
   let mark = 0;
@@ -259,7 +263,9 @@ export function floorDrawing(
   // ---- trasy a stoupačky
   let hasRoute = false;
   let hasRiser = false;
+  const lvOnly = o.trade === 'lowVoltage';
   for (const e of Object.values(p.routeEdges)) {
+    if (lvOnly && p.routes[e.routeId]?.discipline === 'electrical') continue;
     const a = p.routeNodes[e.a];
     const b = p.routeNodes[e.b];
     if (!a || !b) continue;
@@ -289,6 +295,7 @@ export function floorDrawing(
     const r = resolveDevice(p, d);
     if (!r) continue;
     const item = itemOf(d.catalogCode);
+    if (lvOnly && (!item || disciplineOf(item.category) !== 'lowVoltage')) continue;
     const sym = item ? symbolOf({ symbol: item.symbol ?? null, category: item.category }) : null;
     const key = sym
       ? `floorDrawing.symbol.${sym}`
@@ -355,7 +362,7 @@ export function floorDrawing(
     [colX, MARGIN],
     [colX, height - MARGIN],
   ]);
-  text(MARGIN + 5, MARGIN + 9, tr('floorDrawing.title', { floor: floor.name }), 4.5, {
+  text(MARGIN + 5, MARGIN + 9, tr(title, { floor: floor.name }), 4.5, {
     bold: true,
   });
   text(MARGIN + 5, MARGIN + 14, tr('floorDrawing.scale', { scale: o.scale }), 2.6);
@@ -419,7 +426,7 @@ export function floorDrawing(
       [width - MARGIN, yy],
     ]);
   text(stx + 3, sty + 7, p.name, 3.6, { bold: true });
-  text(stx + 3, sty + 15, tr('floorDrawing.title', { floor: floor.name }), 2.6);
+  text(stx + 3, sty + 15, tr(title, { floor: floor.name }), 2.6);
   text(stx + 3, sty + 22.5, tr('floorDrawing.scale', { scale: o.scale }), 2.2);
   text(stx + 48, sty + 22.5, tr('panelDrawing.date', { date: meta.date }), 2.2);
   text(stx + 3, sty + 29.5, tr('panelDrawing.profile', { profile: p.rulesProfile }), 2.2);

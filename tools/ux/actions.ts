@@ -1456,6 +1456,16 @@ export const actions: Action[] = [
     { ...FULL, when: 'V racích jsou aspoň dva switche nebo routery.' },
   ),
   a(
+    'rack.check',
+    'Zkontrolovat rack a stáhnout patch list a štítky',
+    'Rack → Kontrola racku, Dokumentace racků',
+    'Síť → Kontrola a výstupy',
+    { 'editor/RackCheck.tsx': ['*'] },
+    'rack',
+    RACK,
+    { ...FULL, when: 'V racku je aspoň jeden přístroj.' },
+  ),
+  a(
     'rack.cabling',
     'Navrhnout kabeláž',
     'Rack → Navrhnout kabeláž',

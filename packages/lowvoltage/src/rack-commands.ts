@@ -185,6 +185,7 @@ export const updateRack = defineCommand<{
   heightU?: number;
   depthMm?: number | null;
   widthMm?: number | null;
+  maxHeatW?: number | null;
   floorIds?: Id[] | null;
 }>('rack.update', (d, p) => {
   const r = rackOf(d, p.id);
@@ -202,6 +203,9 @@ export const updateRack = defineCommand<{
     r.heightU = p.heightU;
   }
   checkDimensions(p);
+  if (p.maxHeatW != null && !(Number.isFinite(p.maxHeatW) && p.maxHeatW > 0))
+    throw new CommandError('Odvedené teplo musí být kladné.');
+  if (p.maxHeatW !== undefined) r.maxHeatW = p.maxHeatW;
   if (p.widthMm !== undefined) r.widthMm = p.widthMm;
   if (p.depthMm !== undefined) r.depthMm = p.depthMm;
   if (p.floorIds !== undefined) {

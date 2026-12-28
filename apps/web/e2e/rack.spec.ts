@@ -195,4 +195,29 @@ test('UniFi brána a záznamník s disky', async ({ page }) => {
   await page.getByTestId('network-add').click();
   await expect(page.getByTestId('network-diagram')).toContainText('NVR1');
   await expect(page.getByTestId('network-state')).toHaveText('v pořádku');
+
+  // kontrola racku: hloubka, teplo a UPS s dobou zálohy od výrobce
+  const row = (key: string) => page.getByTestId(`rack-check-${key}`);
+  await page.getByTestId('rack-depth').fill('300');
+  await page.getByTestId('rack-depth').press('Enter');
+  await expect(row('depth')).toHaveAttribute('data-status', 'over');
+  await page.getByTestId('rack-depth').fill('600');
+  await page.getByTestId('rack-depth').press('Enter');
+  await expect(row('depth')).toHaveAttribute('data-status', 'ok');
+  await page.getByTestId('rack-max-heat').fill('100');
+  await page.getByTestId('rack-max-heat').press('Enter');
+  await expect(row('heat')).toHaveAttribute('data-status', 'over');
+  await add('ups', 'UPS-2U');
+  await expect(row('ups')).toHaveAttribute('data-status', 'ok');
+  await expect(row('ups')).toContainText('Záloha aspoň 8 min');
+
+  // dokumentace racků a výkres slaboproudu
+  for (const [button, file] of [
+    ['rack-docs-xlsx', 'Patch list.xlsx'],
+    ['rack-docs-pdf', 'Dokumentace racků.pdf'],
+  ] as const) {
+    const download = page.waitForEvent('download');
+    await page.getByTestId(button).click();
+    expect((await download).suggestedFilename()).toBe(file);
+  }
 });

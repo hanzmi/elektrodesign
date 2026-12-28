@@ -526,6 +526,7 @@ export const rackSchema = z.strictObject({
   heightU: z.number().int().positive(),
   depthMm: z.number().positive().nullable(),
   widthMm: z.number().positive().nullable().optional(),
+  maxHeatW: z.number().positive().nullable().optional(),
   floorIds: z.array(id).nullable(),
 });
 

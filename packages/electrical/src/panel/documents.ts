@@ -20,17 +20,17 @@ export interface DocSheet {
   items: DrawingItem[];
 }
 
-const MARGIN = 10;
+export const MARGIN = 10;
 const STAMP_W = 170;
-const STAMP_H = 40;
+export const STAMP_H = 40;
 const r2 = (v: number) => Math.round(v * 1000) / 1000;
 /** Odhad šířky textu Noto Sans (průměrný znak ≈ 0,55 výšky písma). */
-const fitText = (s: string, widthMm: number, size: number) => {
+export const fitText = (s: string, widthMm: number, size: number) => {
   const max = Math.max(1, Math.floor(widthMm / (size * 0.55)));
   return s.length > max ? `${s.slice(0, Math.max(1, max - 1))}…` : s;
 };
 
-class Sheet implements DocSheet {
+export class Sheet implements DocSheet {
   items: DrawingItem[] = [];
   constructor(
     public width: number,
@@ -408,24 +408,52 @@ export function circuitTableSheets(
 ): DocSheet[] {
   const panel = p.panels[panelId];
   if (!panel) throw new CommandError(`Rozvaděč ${panelId} neexistuje.`);
-  const [head, ...body] = circuitTableCells(rows, tr) as [CircuitCell[], ...CircuitCell[][]];
+  return tableSheets(p, {
+    title: tr('circuitTable.title', { label: panel.label }),
+    cells: circuitTableCells(rows, tr),
+    cols: COLS,
+    empty: tr('circuits.none'),
+    tr,
+    meta,
+  });
+}
+
+/** Tabulka na listech A4 na šířku; první řádek buněk je hlavička. */
+export function tableSheets(
+  p: Project,
+  {
+    title,
+    cells,
+    cols,
+    empty,
+    tr,
+    meta,
+  }: {
+    title: string;
+    cells: CircuitCell[][];
+    cols: readonly number[];
+    empty: string;
+    tr: DrawingTranslate;
+    meta: DrawingMeta;
+  },
+): DocSheet[] {
+  const [head, ...body] = cells as [CircuitCell[], ...CircuitCell[][]];
   const top = MARGIN + 18;
   const perPage = Math.max(1, Math.floor((210 - MARGIN - STAMP_H - 5 - top - ROW_H) / ROW_H));
   const pages: CircuitCell[][][] = [];
   for (let i = 0; i < Math.max(1, body.length); i += perPage)
     pages.push(body.slice(i, i + perPage));
-  const title = tr('circuitTable.title', { label: panel.label });
-  const width = COLS.reduce((a, b) => a + b, 0);
+  const width = cols.reduce((a, b) => a + b, 0);
   return pages.map((page, pi) => {
     const s = new Sheet(297, 210);
     s.frame();
     s.text(MARGIN + 5, MARGIN + 9, title, 4.5, { bold: true });
-    if (!body.length) s.text(MARGIN + 5, top + 4, tr('circuits.none'), 2.6);
+    if (!body.length) s.text(MARGIN + 5, top + 4, empty, 2.6);
     const x0 = MARGIN + 5;
     const drawRow = (cells: CircuitCell[], y: number, bold: boolean) => {
       let x = x0;
       cells.forEach((c, i) => {
-        const w = COLS[i]!;
+        const w = cols[i]!;
         s.text(x + 1, y + 4.2, fitText(cellText(c), w - 2, 2.4), 2.4, bold ? { bold: true } : {});
         x += w;
       });
@@ -445,7 +473,7 @@ export function circuitTableSheets(
           [x0 + width, top + i * ROW_H],
         ]);
       let x = x0;
-      for (const w of COLS.slice(0, -1)) {
+      for (const w of cols.slice(0, -1)) {
         x += w;
         s.line('thin', [
           [x, top],

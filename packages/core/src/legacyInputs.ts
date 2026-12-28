@@ -958,6 +958,7 @@ const shape118 = z.strictObject({
   heightU: z.number().optional(),
   depthMm: z.union([z.null(), z.number()]).optional(),
   widthMm: z.union([z.null(), z.number()]).optional(),
+  maxHeatW: z.union([z.null(), z.number()]).optional(),
   floorIds: z.union([z.null(), z.array(id)]).optional(),
 });
 const shape119 = z.strictObject({

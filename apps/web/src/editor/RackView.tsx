@@ -32,6 +32,7 @@ import { speedText } from '../bomView';
 import { useCircuitLabels } from './circuit-labels';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { NetworkLinks, issueText } from './NetworkLinks';
+import { RackCheck, RackDocs } from './RackCheck';
 import { cableKey, metres, useCables } from './routing';
 
 /** Nabídka typů kabelů (obecné názvy, ne normové hodnoty; Q69 – vybírá uživatel, lze psát vlastní). */
@@ -124,6 +125,7 @@ export function RackView() {
       ))}
 
       <NetworkLinks />
+      <RackDocs />
 
       {lvCount > 0 && <CablingProposal />}
 
@@ -642,6 +644,7 @@ function RackCard(props: { rackId: Id }) {
           {sel && <RackDeviceProps id={sel.id} onRemoved={() => setSelected(null)} />}
         </div>
       </div>
+      {devs.length > 0 && <RackCheck rackId={rack.id} />}
       {sel && isActive(sel) && <SwitchPorts id={sel.id} />}
       {devs
         .filter((d) => d.kind === 'patchPanel' || d.kind === 'tvSplitter')

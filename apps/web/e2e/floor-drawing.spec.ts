@@ -52,6 +52,13 @@ test.describe('výkres podlaží v měřítku (M8b)', () => {
     await expect(sheet).toContainText('Zásuvka jednonásobná');
     await expect(page.getByTestId('floor-drawing-overflow')).toHaveCount(0);
 
+    // jen slaboproud: silnoproudé prvky zmizí, stavba zůstane
+    await page.getByTestId('floor-trade-lv').click();
+    await expect(sheet).toContainText('slaboproud');
+    await expect(sheet).not.toContainText('RP/FA01.1');
+    await page.getByTestId('floor-trade-all').click();
+    await expect(sheet).toContainText('RP/FA01.1');
+
     await page.getByTestId('floor-scale-100').click();
     await expect(sheet).toContainText('Měřítko 1:100');
     await page.getByTestId('floor-format-A2').click();

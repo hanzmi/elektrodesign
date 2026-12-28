@@ -714,6 +714,8 @@ export interface Rack extends EntityBase {
   widthMm?: number | null;
   /** Podlaží, která rack obsluhuje (přiřazení podle podlaží, Q67); null = všechna. */
   floorIds: Id[] | null;
+  /** Teplo, které skříň podle výrobce odvede, W; chybí nebo null = nezadáno. */
+  maxHeatW?: number | null;
 }
 
 /** Přístroj v racku na pozici U (1 = nahoře). */

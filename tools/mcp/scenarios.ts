@@ -396,7 +396,15 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Racky a datová síť',
-    files: ['editor/RackView.tsx', 'editor/NetworkLinks.tsx'],
+    files: [
+      'editor/RackView.tsx',
+      'editor/NetworkLinks.tsx',
+      'editor/RackCheck.tsx',
+      'export/rack-docs.ts',
+    ],
+    outputs: {
+      'export/rack-docs.ts': [{ what: 'patch list XLSX', way: { mcp: ['patch_list'] } }],
+    },
     tools: [
       'list_racks',
       'list_rack_models',
@@ -413,6 +421,9 @@ export const scenarios: Scenario[] = [
       'preview_port_link',
       'preview_rack_link',
       'network_topology',
+      'rack_check',
+      'patch_list',
+      'export_document',
     ],
     commands: ['rack.', 'rackDevice.', 'portLink.', 'rackLink.', 'lowVoltage.'],
     automation: { proposeCabling: { mcp: ['preview_cabling'] } },

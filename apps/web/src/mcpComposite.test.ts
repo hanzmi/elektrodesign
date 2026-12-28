@@ -990,6 +990,64 @@ describe('propojení přístrojů ve dvou racích', () => {
   };
   const link = (args: object) => call('preview_rack_link', args) as Promise<{ proposalId: string }>;
 
+  it('kontrola racku, patch list a výstupy bez DOM', async () => {
+    const m = setup();
+    const start = project();
+    const check = async () =>
+      (await call('rack_check', { rackId: m.r1 })) as {
+        depth: { status: string };
+        heat: { status: string; missing: string[] };
+      }[];
+    expect((await check())[0]!.depth.status).toBe('unknown');
+    const list = (await call('patch_list', { offset: 0, limit: 10, rackId: m.r1 })) as {
+      items: { port: string; deviceId: Id; switchPort: string }[];
+    };
+    expect(list.items).toMatchObject([{ deviceId: m.ap }]);
+    expect(list.items[0]!.port).toMatch(/^DX1\/.*\.01$/);
+    await expect(call('rack_check', { rackId: 'x' })).rejects.toThrow('Neznámý rack');
+    await expect(call('patch_list', { offset: 0, limit: 5, rackId: 'x' })).rejects.toThrow(
+      'Neznámý rack',
+    );
+    const svg = async (args: object) =>
+      (await content('export_document', { format: 'svg', ...args })).resource!.text!;
+    expect(await svg({ document: 'rackDocs', rackId: m.r1 })).toContain(list.items[0]!.port);
+    const floorId = reference.floorOrder[0]!;
+    const plan = await svg({ document: 'floor', floorId, trade: 'lowVoltage' });
+    expect(plan).toContain('slaboproud');
+    expect(plan).toContain(list.items[0]!.port);
+    await expect(svg({ document: 'rackDocs', rackId: 'x' })).rejects.toThrow('Neznámý rack');
+    await expect(svg({ document: 'panelDocs', trade: 'lowVoltage' })).rejects.toThrow('nepatří');
+    expect(project()).toBe(start);
+
+    const ops = [command('rack.update', { id: m.r1, depthMm: 100, maxHeatW: 10 })];
+    const next = await edit(ops);
+    expect(project()).toBe(start);
+    session.approve(pending!);
+    expect((await check())[0]).toMatchObject({
+      depth: { status: 'over' },
+      heat: { status: 'over' },
+    });
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    const net = (await call('validate_network', { offset: 0, limit: 100 })) as {
+      summary: Record<string, number>;
+    };
+    expect(net.summary).toMatchObject({ rackDepth: 1, rackHeat: 1 });
+    await call('undo_proposal', { proposalId: next.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(start);
+
+    await edit(ops);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().racks[m.r1]!.maxHeatW).toBeUndefined();
+    store().replace({
+      ...start,
+      racks: { ...start.racks, [m.r1]: { ...start.racks[m.r1]!, locked: true } },
+    });
+    await expect(edit(ops)).rejects.toThrow('Zamčená');
+  });
+
   it('konflikt 2,5Gb AP, schválení, výkaz, .edc, vrácení, zastarání a zámek', async () => {
     const m = setup();
     const start = project();

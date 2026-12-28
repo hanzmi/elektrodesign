@@ -17,6 +17,7 @@ import {
   portConnector,
   portIssues,
   proposeCabling,
+  rackCheck,
   rackLinkAt,
   switchPortAt,
 } from '@ed/lowvoltage';
@@ -270,6 +271,15 @@ export function network(
         });
       occupied.set(key, l.id);
     }
+  }
+  for (const id of Object.keys(p.racks) as Id[]) {
+    const { depth, heat, ups, label } = rackCheck(p, id, opts.itemOf);
+    for (const [code, x] of [
+      ['rackDepth', depth],
+      ['rackHeat', heat],
+      ['upsOverload', ups],
+    ] as const)
+      if (x?.status === 'over') issues.push({ ...x, code, rackId: id, rack: label });
   }
   const diagram = networkDiagram(p, opts.itemOf);
   for (const l of diagram.links)
