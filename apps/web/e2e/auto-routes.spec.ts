@@ -7,6 +7,7 @@ import {
   ribbonTab,
   selectMode,
   toggleProposal,
+  openView,
 } from './helpers';
 
 /** Místnost 4 × 3 m: rozvaděč a tři zásuvky zapojené návrhem. */
@@ -132,7 +133,7 @@ test.describe('automatický návrh kabelových tras', () => {
     if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-c.png` });
     await page.getByTestId('auto-route-apply').click();
     await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
-    await page.getByTestId('view-cables').click();
+    await openView(page, 'cables');
     await expect(page.getByTestId('cable-row')).toHaveCount(3);
     await expect(page.getByTestId('cables-table')).not.toContainText('Kabel nemá trasu');
 
@@ -168,7 +169,7 @@ test.describe('automatický návrh kabelových tras', () => {
     await expect(page.getByTestId('auto-route-circuit')).toHaveCount(2);
     if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-e.png` });
     await page.getByTestId('auto-route-apply').click();
-    await page.getByTestId('view-cables').click();
+    await openView(page, 'cables');
     await expect(page.getByTestId('cable-row')).toHaveCount(5);
     await expect(page.getByTestId('cables-table')).not.toContainText('Kabel nemá trasu');
   });
@@ -187,7 +188,7 @@ test.describe('automatický návrh kabelových tras', () => {
     await expect(warning).toHaveCount(0);
     await expect(page.getByTestId('auto-route-take-drawn')).toHaveCount(0);
     await page.getByTestId('auto-route-apply').click();
-    await page.getByTestId('view-cables').click();
+    await openView(page, 'cables');
     await expect(page.getByTestId('cables-table')).not.toContainText('volně');
   });
 
@@ -225,7 +226,7 @@ test('samostatná linie KNX propojí tlačítko a PIR z návrhu tras', async ({ 
   await expect(page.getByTestId('auto-route-circuit')).toContainText('KNX 1.1');
   await expect(page.getByTestId('auto-route-types')).toContainText('EIB-YStY');
   await page.getByTestId('auto-route-apply').click();
-  await page.getByTestId('view-knx').click();
+  await openView(page, 'knx');
   await expect(page.getByTestId('knx-line')).toContainText('Linie 1.1');
   await expect(page.getByTestId('knx-line')).toContainText('KNX tlačítko');
   await expect(page.getByTestId('knx-line')).toContainText('KNX detektor');

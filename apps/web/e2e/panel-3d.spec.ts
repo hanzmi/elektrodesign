@@ -80,7 +80,7 @@ test('3D pohled rozvaděče: přístroje, dvířka, řez a společný výběr s 
   await expect(page.getByTestId('panel-view-device')).toContainText('FI01');
 
   // změna v 2D se projeví v 3D: další jistič
-  await page.getByTestId('ribbon-panel-add-breaker').click();
+  await page.getByTestId('panel-palette-breaker').click();
   await page.getByTestId('panel-layout').click();
   await page.getByTestId('panel-sub-3d').click();
   await expect(canvas).toHaveAttribute('data-devices', '4');

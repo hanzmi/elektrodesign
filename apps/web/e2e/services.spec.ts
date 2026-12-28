@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, selectMode, useTool } from './helpers';
+import { clickMm, drawPolyline, newProject, selectMode, useTool, ribbonTab } from './helpers';
 
 test('větrání: potrubí, zařízení, průtoky, kontrola se skokem a soupis', async ({ page }) => {
   await newProject(page);
@@ -51,7 +51,7 @@ test('větrání: potrubí, zařízení, průtoky, kontrola se skokem a soupis',
     page.getByTestId('unit-properties').getByRole('button', { name: 'Smazat' }),
   ).toBeDisabled();
 
-  await page.getByRole('tab', { name: 'Půdorys' }).click();
+  await ribbonTab(page, 'Půdorys');
   await page.getByTestId('open-services').click();
   await expect(dialog.getByTestId('service-noFlow')).toHaveCount(0);
   await expect(dialog.getByTestId('services-difference')).toContainText('90 m³/h');

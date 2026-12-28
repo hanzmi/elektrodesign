@@ -3,13 +3,13 @@ import { type Page, expect, test } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { loadEdc } from '@ed/io';
-import { drawTwoRooms, newProject } from './helpers';
+import { drawTwoRooms, newProject, openMore, ribbonTab } from './helpers';
 
 const saved = (page: Page) =>
   expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
 const stats = (page: Page) => page.getByTestId('plan-stats');
 async function openBackups(page: Page) {
-  await page.getByRole('button', { name: 'Moje stavby' }).click();
+  await openMore(page, 'Moje stavby');
   await page.getByRole('dialog').getByRole('button', { name: 'Zálohy' }).click();
   return page.getByTestId('backups');
 }
@@ -65,7 +65,7 @@ test('záloha ukáže rozdíl, obnoví se vedle dosavadní stavby a jde stáhnou
   await expect(stats(page)).toContainText('Stěny: 7');
   await expect(page.getByTestId('floors')).not.toContainText('2. podlaží');
 
-  await page.getByRole('button', { name: 'Moje stavby' }).click();
+  await openMore(page, 'Moje stavby');
   await page.getByRole('button', { name: /Podlaží 2/ }).click();
   await expect(page.getByTestId('floors')).toContainText('2. podlaží');
 });
@@ -107,8 +107,8 @@ test('chyba zálohy upozorní, ale výkres se uloží', async ({ page }) => {
 test('Online MCP – obnova zálohy až po schválení, zastarání a návrat', async ({ page }) => {
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje wrangler dev s Durable Objects');
   await backedUpHouse(page);
-  await page.getByRole('tab', { name: 'Domů' }).click();
-  await page.getByTestId('export-mcp').click();
+  await ribbonTab(page, 'Domů');
+  await openMore(page, 'Připojení MCP');
   await page.getByText('Vytvořit soukromý odkaz').click();
   const input = page.getByLabel('Adresa serveru MCP');
   await expect(input).toBeVisible({ timeout: 6000 });

@@ -22,12 +22,7 @@ export function BuildingPreview({ disabled }: { disabled: boolean }) {
   };
   return (
     <>
-      <button
-        className="buildings-link"
-        data-mcp-open=""
-        disabled={disabled || !floorId}
-        onClick={() => set(true)}
-      >
+      <button type="button" disabled={disabled || !floorId} onClick={() => set(true)}>
         <CubeRegular aria-hidden />
         {t('model3.open')}
       </button>

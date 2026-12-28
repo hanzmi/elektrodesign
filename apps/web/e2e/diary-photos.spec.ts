@@ -21,7 +21,7 @@ test('ze stěny k fotce před zakrytím, kontrole, souhlasu a zápisu, i po pře
     ],
     true,
   );
-  await page.getByRole('button', { name: 'Stavební deník' }).click();
+  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
   const d = dialog(page);
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Provedené práce').fill('Kabely v drážkách');
@@ -112,8 +112,10 @@ test('ze stěny k fotce před zakrytím, kontrole, souhlasu a zápisu, i po pře
 
   await ribbonTab(page, 'Domů');
   const saved = page.waitForEvent('download');
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const buffer = await readFile((await (await saved).path())!);
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Nový projekt' }).click();
   await expect(page.getByTestId('save-state')).not.toHaveText('Ukládám…');
   await page

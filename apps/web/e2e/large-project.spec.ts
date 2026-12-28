@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, newProject, ribbonTab, screen } from './helpers';
+import { clickMm, newProject, ribbonTab, screen, openView } from './helpers';
 
 /** Velký projekt se přepočítává ve Web Workeru (#92): 2 podlaží po 101 prvcích, 200 kabelů. */
 let house: Buffer;
@@ -37,11 +37,11 @@ test('kontroly velkého projektu z workeru odpovídají tabulce, změně i vrác
   await page.getByTestId('findings-toggle').click();
   const reserves = page.getByTestId('findings-panel').getByText('Kabely bez zadaných rezerv');
   await expect(reserves).toContainText('(200)');
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   await expect(page.locator('[data-testid="cables-table"] tbody tr')).toHaveCount(200);
 
   // smazání prvku přepočítá kontroly a krok zpět je vrátí
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
   await page.keyboard.press('Escape');
   await page.getByTestId('findings-toggle').click();
   const at = await screen(page, 4697, 631);
@@ -88,7 +88,7 @@ test('bez workeru se kontroly spočítají v hlavním vlákně', async ({ page }
 test('nedostupný soubor rozpočtu ukáže chybu a editor běží dál', async ({ page }) => {
   await page.route(/\/assets\/RoomBudget-[^/]+\.js$/, (route) => route.abort());
   await newProject(page);
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('nepodařilo načíst');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('plan-stats')).toBeVisible();

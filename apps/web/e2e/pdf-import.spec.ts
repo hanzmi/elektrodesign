@@ -52,7 +52,7 @@ test.describe('import půdorysu z PDF', () => {
   test('styly navržené z výkresu, náhled, import jedním krokem a profil příště sám', async ({
     page,
   }) => {
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('import-open').click();
     const dialog = page.getByTestId('import-dialog');
     await dialog.getByTestId('import-file').setInputFiles({
@@ -91,7 +91,7 @@ test.describe('import půdorysu z PDF', () => {
     await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 4 · Otvory: 1');
 
     // druhý import: uložený profil se nabídne sám (A4), podlaží už není prázdné → nové podlaží
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('import-open').click();
     await dialog.getByTestId('import-file').setInputFiles({
       name: 'dum-test.pdf',
@@ -107,7 +107,7 @@ test.describe('import půdorysu z PDF', () => {
   });
 
   test('úprava výchozího profilu vytvoří nový profil; šrafa stěnu nevytvoří', async ({ page }) => {
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('import-open').click();
     const dialog = page.getByTestId('import-dialog');
     await dialog.getByTestId('import-file').setInputFiles({
@@ -143,7 +143,7 @@ test.describe('import půdorysu z PDF', () => {
   test('kontrola návrhu po importu: seznam, přijetí a oprava do dvou akcí (A5)', async ({
     page,
   }) => {
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('import-open').click();
     const dialog = page.getByTestId('import-dialog');
     await dialog.getByTestId('import-file').setInputFiles({
@@ -200,7 +200,7 @@ test.describe('import půdorysu z PDF', () => {
   test('kóty nesedí na měřítko z razítka: varování a použití měřítka podle kót', async ({
     page,
   }) => {
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('import-open').click();
     const dialog = page.getByTestId('import-dialog');
     await dialog.getByTestId('import-file').setInputFiles({
@@ -220,7 +220,7 @@ test.describe('import půdorysu z PDF', () => {
   });
 
   test('měřítko čarou: PDF bez měřítka v razítku', async ({ page }) => {
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('import-open').click();
     const dialog = page.getByTestId('import-dialog');
     await dialog.getByTestId('import-file').setInputFiles({
@@ -256,7 +256,7 @@ test.describe('import půdorysu z PDF', () => {
   test('obrázek: změřit čarou a vložit jako podklad', async ({ page }) => {
     // libovolný PNG 400 × 300 px (snímek stránky)
     const png = await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: 300 } });
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('import-open').click();
     const dialog = page.getByTestId('import-dialog');
     await dialog.getByTestId('import-file').setInputFiles({
@@ -298,7 +298,7 @@ test.describe('import půdorysu z PDF', () => {
   test('PDF jen s obrázkem (sken): řekne to a vloží ho jako podklad s měřítkem', async ({
     page,
   }) => {
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('import-open').click();
     const dialog = page.getByTestId('import-dialog');
     await dialog.getByTestId('import-file').setInputFiles({
@@ -336,7 +336,7 @@ test.describe('import půdorysu z PDF', () => {
   });
 
   test('přiblížený náhled PDF se znovu vykreslí ostře', async ({ page }) => {
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('import-open').click();
     const dialog = page.getByTestId('import-dialog');
     await dialog.getByTestId('import-file').setInputFiles({

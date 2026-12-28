@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { newProject } from './helpers';
+import { newProject, openMore, ribbonTab } from './helpers';
 
 test('Domů – stažený server MCP načte exportovaný projekt', async ({ page }, info) => {
   await newProject(page);
-  await page.getByTestId('export-mcp').click();
+  await openMore(page, 'Připojení MCP');
   const dialog = page.getByRole('dialog', { name: 'ElektroDesign MCP' });
   const input = info.outputPath('projekt.edc'),
     script = info.outputPath('server.cjs');
@@ -61,8 +61,8 @@ test('Online MCP – změna až po schválení a zrušení odkazu', async ({ pag
   await toggleProposal(page);
   await page.getByTestId('proposal-apply').click();
 
-  await page.getByRole('tab', { name: 'Domů' }).click();
-  await page.getByTestId('export-mcp').click();
+  await ribbonTab(page, 'Domů');
+  await openMore(page, 'Připojení MCP');
   await page.getByText('Vytvořit soukromý odkaz').click();
   const input = page.getByLabel('Adresa serveru MCP');
   await expect(input).toBeVisible({ timeout: 6000 });
@@ -219,8 +219,8 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
     true,
   );
   await useTool(page, 'Prvek');
-  await page.getByRole('tab', { name: 'Domů' }).click();
-  await page.getByTestId('export-mcp').click();
+  await ribbonTab(page, 'Domů');
+  await openMore(page, 'Připojení MCP');
   await page.getByLabel(/Povolit také ovládání/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
   const client = new Client({ name: 'gui', version: '1' });
@@ -302,7 +302,7 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
 test('Online MCP – garáž přes data, atomická dávka a schválené vrácení', async ({ page }) => {
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje živý Worker');
   await newProject(page);
-  await page.getByTestId('export-mcp').click();
+  await openMore(page, 'Připojení MCP');
   await page.getByText('Vytvořit soukromý odkaz').click();
   const input = page.getByLabel('Adresa serveru MCP');
   await expect(input).toBeVisible();
@@ -472,8 +472,8 @@ test('Online MCP – trvalý odkaz přežije obnovení karty až do odvolání',
     true,
   );
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
-  await page.getByRole('tab', { name: 'Domů' }).click();
-  const open = () => page.getByTestId('export-mcp').click();
+  await ribbonTab(page, 'Domů');
+  const open = () => openMore(page, 'Připojení MCP');
   await open();
   await page.getByLabel(/Trvalý odkaz do ručního/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
@@ -518,7 +518,7 @@ test('Online MCP – registr příkazů bez otevírání modulů', async ({ page
     socket.send(JSON.stringify({ key: 'commands', name: 'list_editor_commands', args: {} }));
   });
   await newProject(page);
-  await page.getByTestId('export-mcp').click();
+  await openMore(page, 'Připojení MCP');
   await page.getByText('Vytvořit soukromý odkaz').click();
   await expect.poll(() => types.length).toBeGreaterThanOrEqual(128);
   expect(types).toContain('rack.create');
@@ -555,7 +555,7 @@ async function fakeWorker(page: Page) {
 test('Online MCP – soukromé okno a schválení jsou mimo dosah klienta', async ({ page }) => {
   const ask = await fakeWorker(page);
   await newProject(page);
-  await page.getByTestId('export-mcp').click();
+  await openMore(page, 'Připojení MCP');
   await page.getByLabel(/Povolit také ovládání/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
   await expect(page.getByLabel(/Webový editor · obrazovka/)).toBeVisible();
@@ -610,7 +610,7 @@ test('Online MCP – omezené profese, porovnání alternativ, historie a dokume
 }) => {
   test.skip(!process.env.LIVE_MCP, 'Vyžaduje živý Worker');
   await newProject(page);
-  await page.getByTestId('export-mcp').click();
+  await openMore(page, 'Připojení MCP');
   const dialog = page.getByRole('dialog', { name: 'ElektroDesign MCP' });
   const connect = async () => {
     const client = new Client({ name: 'composite', version: '1' });
@@ -730,7 +730,7 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   const ask = await fakeWorker(page);
   await newProject(page);
   // fakturu zapíše uživatel v aplikaci
-  await page.getByRole('button', { name: 'Celkový soupis', exact: true }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const budget = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   const tab = (name: string) => budget.getByRole('button', { name, exact: true });
   await tab('Faktury').click();
@@ -741,7 +741,7 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   await budget.getByText('Uložit fakturu').click();
   await expect(budget.locator('.invoice-summary')).toContainText('4 321,00');
   await tab('Zavřít').click();
-  await page.getByTestId('export-mcp').click();
+  await openMore(page, 'Připojení MCP');
   await page.getByLabel(/Povolit také ovládání/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
   await expect(page.getByLabel(/Webový editor · obrazovka/)).toBeVisible();
@@ -760,7 +760,7 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
     }, text);
 
   // rozpočet zůstává přístupný, záložka Faktury ne
-  await page.getByRole('button', { name: 'Celkový soupis', exact: true }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   expect(await labels('Materiál')).toContain('Materiál');
   expect(await labels('Faktury')).toEqual([]);
 
@@ -780,7 +780,7 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   await tab('Zavřít').click();
 
   // deník s doklady je soukromé okno
-  await page.getByRole('button', { name: 'Stavební deník', exact: true }).click();
+  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
   await expect(ask('gui_state')).rejects.toThrow('Stavební deník');
   await expect(ask('gui_screenshot')).rejects.toThrow('Stavební deník');
 });

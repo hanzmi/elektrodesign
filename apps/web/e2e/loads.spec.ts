@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openView } from './helpers';
 import { readFileSync } from 'node:fs';
 import { createUlidGenerator } from '@ed/core';
 import { loadEdc, saveEdc } from '@ed/io';
@@ -36,7 +37,7 @@ test('bilance: soudobost, hlavní jistič, vyvážení fází a vrácení', asyn
     .setInputFiles({ name: 'dum.edc', mimeType: 'application/zip', buffer: house() });
   // otevření projektu přepne pohled na výkres, proto počkat
   await expect(page.getByLabel('Název projektu')).not.toHaveValue('Nový projekt');
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await page.getByTestId('panel-sub-loads').click();
   await expect(page.getByTestId('load-gaps')).toContainText('soudobost');
   const fill = async (id: string, value: string) => {

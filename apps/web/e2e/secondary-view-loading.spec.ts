@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newProject } from './helpers';
+import { newProject, openView } from './helpers';
 
 // Playwright běží proti produkčnímu sestavení (Vite preview).
 const panelChunk = /\/assets\/PanelView-[^/]+\.js$/;
@@ -20,7 +20,7 @@ test('vedlejší pohledy se načtou až po otevření a půdorys zůstane dostup
   });
   const request = page.waitForRequest(panelChunk);
   try {
-    await page.getByTestId('view-panel').click();
+    await openView(page, 'panel');
     await request;
     await expect(page.getByText('Načítám pohled…', { exact: true })).toBeVisible();
   } finally {
@@ -34,7 +34,7 @@ test('vedlejší pohledy se načtou až po otevření a půdorys zůstane dostup
     ['plan', 'plan-stats'],
   ] as const;
   for (const [view, content] of views) {
-    await page.getByTestId(`view-${view}`).click();
+    await openView(page, view);
     await expect(page.getByTestId(content)).toBeVisible();
   }
 });
@@ -45,11 +45,11 @@ test('chyba načtení jednoho pohledu neodpojí editor ani nesmaže změny', asy
   const projectName = page.getByRole('textbox', { name: 'Název projektu' });
   await projectName.fill('Neuložený projekt');
   await projectName.press('Tab');
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await expect(page.getByRole('alert')).toContainText('Pohled se nepodařilo zobrazit.');
   await page.getByRole('button', { name: 'Zpět na půdorys' }).click();
   await expect(page.getByTestId('plan-stats')).toBeVisible();
   await expect(projectName).toHaveValue('Neuložený projekt');
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   await expect(page.getByTestId('cables-view')).toBeVisible();
 });

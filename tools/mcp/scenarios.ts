@@ -38,7 +38,14 @@ export const scenarios: Scenario[] = [
     files: ['StartProject.tsx', 'editor/ProjectGuide.tsx'],
     tools: ['project_summary', 'read_project_section', 'list_editor_commands'],
     commands: ['project.rename', 'project.updateSettings', 'project.setRuleOverride'],
-    ribbon: ['setup.title', 'action.new', 'action.open', 'action.save', 'setup.save'],
+    ribbon: [
+      'setup.title',
+      'buildings.title',
+      'action.new',
+      'action.open',
+      'action.save',
+      'setup.save',
+    ],
     outputs: {
       'App.tsx': [
         {
@@ -294,6 +301,7 @@ export const scenarios: Scenario[] = [
     name: 'Rozvaděč',
     files: [
       'editor/PanelView.tsx',
+      'editor/PanelPalette.tsx',
       'editor/PanelDiagram.tsx',
       'editor/PanelProperties.tsx',
       'editor/ProductField.tsx',
@@ -317,7 +325,7 @@ export const scenarios: Scenario[] = [
       'panel.update',
       'panelDevice.',
     ],
-    ribbon: ['panelDrawing.exportAll', 'panelDocs.exportAll', 'panelDevice.kind.'],
+    ribbon: ['panelDrawing.exportAll', 'panelDocs.exportAll'],
     automation: {
       planTree: { mcp: ['preview_edit'], note: 'Příkaz panel.layout.' },
     },
@@ -656,7 +664,6 @@ export const scenarios: Scenario[] = [
   {
     name: 'Odkazy MCP a schvalování',
     files: ['LiveMcp.tsx', 'McpParts.tsx'],
-    ribbon: ['MCP'],
     tools: [
       'preview_edit',
       'compare_alternatives',
@@ -709,6 +716,7 @@ export const support: Record<string, string> = {
   'editor/Editor.tsx': 'plátno, spouští příkazy ostatních scénářů',
   'editor/Panels.tsx': 'vlastnosti výběru, spouští příkazy ostatních scénářů',
   'editor/SecondaryView.tsx': 'přepínání pohledů',
+  'editor/LeaveProposal.tsx': 'dotaz při odchodu od nepoužitého návrhu',
   'editor/LazyPart.tsx': 'načítání dialogů až při otevření',
   'editor/Panel.tsx': 'rám postranního panelu',
   'editor/fields.tsx': 'vstupní pole',

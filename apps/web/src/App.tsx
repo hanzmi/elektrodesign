@@ -1,8 +1,4 @@
 import { removeUnit } from '@ed/services';
-import { SiteDiary } from './editor/SiteDiary';
-import { Lighting } from './editor/LightingButton';
-import { BuildingPreview } from './editor/BuildingPreview';
-import { RoomBudget } from './editor/RoomBudgetButton';
 import { StartProject } from './StartProject';
 import { EquipmentCatalog } from './editor/EquipmentPanel';
 import { type Id, type Point, renameProject } from '@ed/core';
@@ -19,13 +15,24 @@ import {
 } from '@ed/geometry';
 import { removePanelDevice } from '@ed/electrical';
 import { EdcError, loadEdc, saveEdc, usedAssets } from '@ed/io';
-import { Button, FluentProvider, Tooltip, webLightTheme } from '@fluentui/react-components';
+import {
+  Button,
+  FluentProvider,
+  Tooltip,
+  webLightTheme,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+} from '@fluentui/react-components';
 import {
   ArrowRedoRegular,
   ArrowUndoRegular,
   FlashRegular,
   FolderRegular,
   OptionsRegular,
+  UsbPlugRegular,
 } from '@fluentui/react-icons';
 import {
   type ChangeEvent,
@@ -37,6 +44,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import { FindingsToggle } from './editor/FindingsPanel';
+import { HelpToggle } from './editor/HelpPanel';
+import { LeaveProposal } from './editor/LeaveProposal';
 import { useTranslation } from 'react-i18next';
 import {
   type SetAsideProject,
@@ -90,7 +100,7 @@ import { ignoresProjectShortcuts, isPlanShortcutTarget } from './shortcuts';
 import { newProject, useProjectStore } from './store';
 
 import { ProjectLibrary } from './ProjectLibrary';
-import { Action, Notice } from './ui/controls';
+import { Notice } from './ui/controls';
 
 const ImportDialog = lazy(() =>
   import('./import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
@@ -167,6 +177,11 @@ export function App() {
     setFloorSettings(!floorSettings);
   };
   const fileInput = useRef<HTMLInputElement>(null);
+  const mcpDialog = useRef<HTMLDialogElement>(null);
+  const openLibrary = () => {
+    setMessage(null);
+    setShowLibrary('projects');
+  };
   const [legendHost, setLegendHost] = useState<HTMLDivElement | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
   const size = useSize(canvasBox);
@@ -522,22 +537,12 @@ export function App() {
           <span className="brand">
             <FlashRegular aria-hidden /> <span>{t('app.title')}</span>
           </span>
-          <Action
-            kind="quiet"
-            icon={<FolderRegular aria-hidden />}
-            disabled={!ready || busy}
-            onClick={() => {
-              setMessage(null);
-              setShowLibrary('projects');
-            }}
-          >
-            {t('buildings.title')}
-          </Action>
           <input
             className="project-name"
             disabled={busy || !ready}
             aria-label={t('project.name')}
             value={nameDraft}
+            title={nameDraft}
             onChange={(e) => setNameDraft(e.target.value)}
             onBlur={commitName}
             onKeyDown={(e) => e.key === 'Enter' && commitName()}
@@ -571,18 +576,37 @@ export function App() {
             </Tooltip>
           </div>
           <span className="sep" />
-          <BuildingPreview disabled={!ready || busy} />
-          {mainView === 'plan' && <Lighting disabled={!ready || busy} />}
-          <RoomBudget disabled={!ready || busy} />
-          <SiteDiary disabled={!ready || busy} />
-          <Action
-            kind="quiet"
-            icon={<OptionsRegular aria-hidden />}
-            data-mcp-open=""
-            onClick={() => changeMode(!simple)}
-          >
-            {t(simple ? 'setup.full' : 'setup.basic')}
-          </Action>
+          <FindingsToggle />
+          <HelpToggle />
+          <Menu>
+            <MenuTrigger disableButtonEnhancement>
+              <Button className="titlebar-btn" appearance="transparent" data-testid="more-menu">
+                {t('more.title')}
+              </Button>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItem
+                  icon={<FolderRegular />}
+                  data-mcp-skip=""
+                  disabled={!ready || busy}
+                  onClick={openLibrary}
+                >
+                  {t('buildings.title')}
+                </MenuItem>
+                <MenuItem icon={<OptionsRegular />} onClick={() => changeMode(!simple)}>
+                  {t(simple ? 'setup.full' : 'setup.basic')}
+                </MenuItem>
+                <MenuItem
+                  icon={<UsbPlugRegular />}
+                  data-testid="export-mcp"
+                  onClick={() => mcpDialog.current?.showModal()}
+                >
+                  {t('more.mcp')}
+                </MenuItem>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
           <BugReport />
         </header>
         <input
@@ -636,8 +660,11 @@ export function App() {
         )}
         <Ribbon
           simple={simple && mainView === 'plan'}
+          disabled={!ready || busy}
+          mcpDialog={mcpDialog}
           wizard={() => launch()}
           file={{
+            onLibrary: openLibrary,
             onCatalog: openCatalog,
             onNew: () => void switchTo({ project: fresh(), assets: {} }),
             onOpen: () => fileInput.current?.click(),
@@ -680,6 +707,7 @@ export function App() {
             },
           }}
         />
+        <LeaveProposal />
         {importOpen && (
           <Suspense fallback={null}>
             <ImportDialog onClose={() => setImportOpen(false)} />

@@ -8,6 +8,7 @@ import {
   selectMode,
   toggleProposal,
   useTool,
+  openView,
 } from './helpers';
 
 const fixture = (name: string) =>
@@ -38,7 +39,7 @@ test('projekt z ETS: přehled rozdílů, převzetí přejmenované adresy a zpě
   await toggleProposal(page);
   await page.getByTestId('proposal-mode').selectOption('hybrid');
   await page.getByTestId('proposal-apply').click();
-  await page.getByTestId('view-knx').click();
+  await openView(page, 'knx');
   await expect(page.getByTestId('knx-ga-address')).toHaveValue('1/0/1');
   const ga = page.getByTestId('knx-ga');
   await expect(ga).not.toContainText('Pokoj – strop');

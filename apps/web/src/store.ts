@@ -195,6 +195,9 @@ interface ProjectStore {
   setHelpOpen: (open: boolean) => void;
   setPanelViewId: (id: Id | null) => void;
   setMainView: (v: MainView) => void;
+  /** Pohled, na který se čeká, dokud uživatel nerozhodne o nepoužitém návrhu. */
+  leavingTo: MainView | null;
+  answerLeaving: (leave: boolean) => void;
   /** Otevřený návrh zapojení s náhledem (M3b); změna projektu ho zahodí. */
   proposal: Proposal | null;
   setProposal: (p: Proposal | null) => void;
@@ -255,6 +258,14 @@ export function newProject(name: string, floorName: string): Project {
   const p = createProject({ name }, ids);
   return execute(p, addFloor({ name: floorName, clearHeightMm: 2600 }), userCtx).state;
 }
+
+/** Zavřený návrh zapojení i tras. */
+const NO_PROPOSAL = {
+  proposalOpen: false,
+  proposal: null,
+  autoRouteOpen: false,
+  routePlan: null,
+} as const;
 
 export const useProjectStore = create<ProjectStore>((set, get) => {
   const history = new History(createProject({ name: '' }, ids));
@@ -335,14 +346,17 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     helpOpen: false,
     setHelpOpen: (helpOpen) => set(helpOpen ? { helpOpen, findingsOpen: false } : { helpOpen }),
     setPanelViewId: (panelViewId) => set({ panelViewId }),
-    setMainView: (mainView) =>
-      set({
-        mainView,
-        pick: null,
-        ...(mainView !== 'plan'
-          ? { proposalOpen: false, proposal: null, autoRouteOpen: false, routePlan: null }
-          : {}),
-      }),
+    setMainView: (mainView) => {
+      const { proposal, routePlan } = get();
+      if (mainView !== 'plan' && (proposal || routePlan)) set({ leavingTo: mainView });
+      else set({ mainView, pick: null, ...(mainView !== 'plan' && NO_PROPOSAL) });
+    },
+    leavingTo: null,
+    answerLeaving: (leave) =>
+      set(({ leavingTo }) => ({
+        leavingTo: null,
+        ...(leave && leavingTo && { mainView: leavingTo, pick: null, ...NO_PROPOSAL }),
+      })),
     proposal: null,
     setProposal: (proposal) => set({ proposal }),
     autoRouteOpen: false,
@@ -400,6 +414,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         focusRequest: null,
         settings: { ...get().settings, riserFloorId: null, routeTargetId: null, deviceCode: null },
         mainView: 'plan',
+        leavingTo: null,
         findingsOpen: false,
         helpOpen: false,
         commandError: null,

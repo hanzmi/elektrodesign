@@ -8,6 +8,7 @@ import {
   selectMode,
   toggleProposal,
   useTool,
+  openView,
 } from './helpers';
 
 /** Místnost 4 × 3 m: rozvaděč a dvě zásuvky na horní stěně, zapojené návrhem. */
@@ -40,13 +41,13 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await setup(page);
 
     // bez tras: tabulka kabelů hlásí chybějící trasu
-    await page.getByTestId('view-cables').click();
+    await openView(page, 'cables');
     await expect(page.getByTestId('cable-row')).toHaveCount(2);
     await expect(page.getByTestId('cable-length').first()).toHaveText('—');
     await expect(page.getByTestId('cables-table')).toContainText('Kabel nemá trasu');
 
     // trasa pod stropem po horní stěně
-    await page.getByTestId('view-plan').click();
+    await openView(page, 'plan');
     await useTool(page, 'Trasa');
     await page.getByTestId('route-tool-height').fill('2300');
     await page.getByTestId('route-tool-height').press('Enter');
@@ -57,7 +58,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await selectMode(page);
 
     // rezervy a tabulka s délkami
-    await page.getByTestId('view-cables').click();
+    await openView(page, 'cables');
     await page.getByTestId('reserve-box').fill('300');
     await page.getByTestId('reserve-box').press('Enter');
     await page.getByTestId('reserve-panel').fill('1000');
@@ -75,7 +76,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
 
     // v půdorysu kabel po trase, u prvku délka a zámek
-    await page.getByTestId('view-plan').click();
+    await openView(page, 'plan');
     await clickMm(page, 600, 150);
     const length = page.getByTestId('cable-length-power');
     await expect(length).toContainText('m');
@@ -92,9 +93,9 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await page.getByTestId('route-capacity').fill('1');
     await page.getByTestId('route-capacity').press('Enter');
     await expect(page.getByTestId('route-used')).toHaveClass(/error/);
-    await page.getByTestId('view-cables').click();
+    await openView(page, 'cables');
     await expect(page.getByTestId('cables-table')).toContainText('Trasa je přeplněná');
-    await page.getByTestId('view-plan').click();
+    await openView(page, 'plan');
 
     // zamčený kabel: posun trasy jeho délku nezmění; zpět vrátí kapacitu
     await page.keyboard.press('Control+z');
@@ -196,9 +197,9 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     if (process.env['ZZ_SHOT3']) await page.screenshot({ path: process.env['ZZ_SHOT3'] });
 
     // tabulka kabelů ukazuje trasy po cestě
-    await page.getByTestId('view-cables').click();
+    await openView(page, 'cables');
     await expect(page.getByTestId('cables-table')).toContainText('T2');
-    await page.getByTestId('view-plan').click();
+    await openView(page, 'plan');
 
     // zpět na automatické vedení
     await clickMm(page, 600, 150);
@@ -210,7 +211,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
 
 test('chybějící trasu lze začít kreslit přímo z kabelové tabulky', async ({ page }) => {
   await setup(page);
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   await expect(page.getByTestId('catalog-panel')).not.toBeVisible();
   await page.getByRole('button', { name: 'Nakreslit trasu' }).first().click();
   await expect(page.getByTestId('route-tool-height')).toBeVisible();
@@ -310,7 +311,7 @@ test('rozpočet ocení dvě svislé drážky bez vedení v podlaze', async ({ pa
   await clickMm(page, 600, 150);
   await page.getByTestId('cable-free-power').check();
   await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('floorConduit');
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const rate = page.getByRole('textbox', { name: 'Drážkování zdiva – svislé' });
   await expect(page.getByRole('row').filter({ has: rate })).toContainText('0,6 m');
   await expect(page.getByText('Drážkování zdiva – vodorovné')).toHaveCount(0);
@@ -318,7 +319,7 @@ test('rozpočet ocení dvě svislé drážky bez vedení v podlaze', async ({ pa
   await rate.press('Enter');
   await expect(page.getByTestId('work-summary')).toContainText('120,00');
   await page.getByRole('dialog').getByText('Zavřít').click();
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   await expect(rate).toHaveValue('200');
 });
 

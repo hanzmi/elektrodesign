@@ -15,7 +15,7 @@ test('IFC: uložit stavbu, načíst změnu z jiného programu a převzít ji', a
     true,
   );
   await page.getByTestId('guide-rooms').click();
-  await ribbonTab(page, 'Domů');
+  await ribbonTab(page, 'Importy');
   await page.getByTestId('open-ifc').click();
   const dialog = page.getByRole('dialog', { name: 'Výměna stavby přes IFC' });
   const [saved] = await Promise.all([

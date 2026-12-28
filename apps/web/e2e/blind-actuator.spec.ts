@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode } from './helpers';
+import { clickMm, drawPolyline, newProject, pickItem, selectMode, openView } from './helpers';
 
 test('žaluziový aktor: napájení elektroniky dole a jistič u každého kanálu', async ({ page }) => {
   await newProject(page);
@@ -16,7 +16,7 @@ test('žaluziový aktor: napájení elektroniky dole a jistič u každého kaná
   await pickItem(page, 'GEN-RZV');
   await clickMm(page, 3200, 300);
   await selectMode(page);
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   for (let i = 0; i < 2; i++)
     await page.getByRole('button', { name: 'Jistič s chráničem', exact: true }).click();
   await page.getByRole('button', { name: 'KNX aktor', exact: true }).click();

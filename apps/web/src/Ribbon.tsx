@@ -7,71 +7,52 @@ import {
   MenuList,
   MenuPopover,
   MenuTrigger,
+  Popover,
+  PopoverSurface,
+  PopoverTrigger,
   Radio,
   RadioGroup,
   Switch,
-  Tab,
-  TabList,
   ToggleButton,
   Button,
   Tooltip,
 } from '@fluentui/react-components';
 import {
-  FlashOffRegular,
-  FireRegular,
-  ClockRegular,
-  PulseRegular,
-  PlugDisconnectedRegular,
-  AlertRegular,
-  BranchRegular,
-  UsbPlugRegular,
-  BrainCircuitRegular,
-  ArrowSwapRegular,
-  CursorRegular,
-  ArrowRepeatAllRegular,
   ArrowRoutingRegular,
-  BranchForkRegular,
-  BatteryChargeRegular,
-  DeveloperBoardRegular,
-  DividerTallRegular,
-  FlashRegular,
-  GaugeRegular,
-  GridRegular,
-  LineHorizontal3Regular,
-  PowerRegular,
-  RouterRegular,
-  ShieldCheckmarkRegular,
-  ShieldRegular,
-  ToggleLeftRegular,
-  WeatherThunderstormRegular,
   ArrowUploadRegular,
+  BranchForkRegular,
+  BuildingRegular,
+  ClipboardTaskListLtrRegular,
+  CursorRegular,
   DocumentAddRegular,
   DocumentArrowUpRegular,
   DocumentPdfRegular,
   DoorRegular,
   DrawShapeRegular,
+  DropRegular,
+  EyeRegular,
   FolderOpenRegular,
+  FolderRegular,
+  GridRegular,
   PlugConnectedRegular,
   RectangleLandscapeRegular,
   SaveRegular,
+  ShieldRegular,
   SparkleRegular,
   TableRegular,
-  DropRegular,
   TemperatureRegular,
-  BuildingRegular,
   WeatherSunnyRegular,
-  ClipboardTaskListLtrRegular,
 } from '@fluentui/react-icons';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { DcBars, useDcBalance } from './editor/DcBars';
-import { PANEL_DRAG_TYPE, panelDrag } from './editor/panel-drag';
-import { type DragEvent, Fragment, Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from './editor/fields';
 import {
   OPENING_KINDS,
   TOOL_LAYINGS,
   WALL_TYPES,
+  hasRibbonGallery,
   layingThumb,
   openingThumb,
   wallThumb,
@@ -79,10 +60,10 @@ import {
 import { useCatalog } from './catalog';
 import { CATALOG_GROUPS, catalogGroupOf } from './catalog-groups';
 import { type MainView, type Tool, useProjectStore } from './store';
-import { addPanelDevice, nextPanelDeviceLabel } from '@ed/electrical';
-import type { PanelDeviceKind } from '@ed/core';
-import { FindingsToggle } from './editor/FindingsPanel';
-import { HelpToggle } from './editor/HelpPanel';
+import { BuildingPreview } from './editor/BuildingPreview';
+import { Lighting } from './editor/LightingButton';
+import { RoomBudget } from './editor/RoomBudgetButton';
+import { SiteDiary } from './editor/SiteDiary';
 import { LazyPart } from './editor/LazyPart';
 import { Switcher } from './ui/controls';
 
@@ -124,19 +105,24 @@ function DcRibbon() {
   );
 }
 
-/** Skupina ribbonu: tlačítka a popisek dole (jako v Office). */
-function Group(props: { label: string; children: ReactNode; toolbar?: boolean }) {
+/** Skupina nástrojů; název čte čtečka, viditelný je jen v nabídce Zobrazení. */
+function Group(props: {
+  label: string;
+  children: ReactNode;
+  toolbar?: boolean;
+  caption?: boolean;
+}) {
   return (
     <div className="ribbon-group" role="group" aria-label={props.label}>
+      {props.caption && <div className="ribbon-caption">{props.label}</div>}
       <div className="ribbon-items" role={props.toolbar ? 'toolbar' : undefined}>
         {props.children}
       </div>
-      <div className="ribbon-caption">{props.label}</div>
     </div>
   );
 }
 
-/** Velké tlačítko ribbonu: ikona nad popiskem. */
+/** Tlačítko nástrojů: ikona a popisek vedle sebe. */
 function Big(props: {
   icon: ReactElement;
   label: string;
@@ -144,31 +130,15 @@ function Big(props: {
   hint?: string;
   disabled?: boolean;
   testId?: string;
-  /** Druh přístroje rozvaděče, který jde z tlačítka přetáhnout na DIN lištu. */
-  dragKind?: PanelDeviceKind;
 }) {
-  const { dragKind } = props;
   const b = (
     <Button
       appearance="subtle"
-      className={dragKind ? 'ribbon-btn ribbon-btn-small' : 'ribbon-btn'}
+      className="ribbon-btn"
       icon={props.icon}
       onClick={props.onClick}
       disabled={props.disabled ?? false}
       {...(props.testId ? { 'data-testid': props.testId } : {})}
-      {...(dragKind && !props.disabled
-        ? {
-            draggable: true,
-            onDragStart: (e: DragEvent<HTMLElement>) => {
-              e.dataTransfer.setData(PANEL_DRAG_TYPE, dragKind);
-              e.dataTransfer.effectAllowed = 'copy';
-              panelDrag.kind = dragKind;
-            },
-            onDragEnd: () => {
-              panelDrag.kind = null;
-            },
-          }
-        : {})}
     >
       {props.label}
     </Button>
@@ -218,7 +188,7 @@ function ToolButton(props: { id: Tool; alsoOn?: Tool[] }) {
     >
       <ToggleButton
         appearance="subtle"
-        className="ribbon-btn"
+        className="ribbon-btn tool"
         icon={TOOL_ICONS[props.id] ?? null}
         checked={on}
         {...(key ? { 'aria-keyshortcuts': key } : {})}
@@ -435,134 +405,26 @@ function ViewActions(props: { view: MainView }) {
           />
         )}
       </Group>
-      <Divider vertical className="ribbon-sep" />
     </>
   );
 }
 
-/** Přístroje rozvaděče po skupinách pro ribbon pohledu Rozvaděč (dříve výběr „Přidat další přístroj“). */
-const PANEL_TOOLS: { group: string; items: [PanelDeviceKind, ReactElement][] }[] = [
-  {
-    group: 'panelProtection',
-    items: [
-      ['mainSwitch', <PowerRegular key="i" />],
-      ['rcd', <ShieldRegular key="i" />],
-      ['breaker', <FlashRegular key="i" />],
-      ['rcbo', <ShieldCheckmarkRegular key="i" />],
-      ['spd', <WeatherThunderstormRegular key="i" />],
-      ['fuseSwitch', <FlashOffRegular key="i" />],
-      ['afdd', <FireRegular key="i" />],
-    ],
-  },
-  {
-    group: 'panelSwitching',
-    items: [
-      ['contactor', <ToggleLeftRegular key="i" />],
-      ['relay', <ArrowRepeatAllRegular key="i" />],
-      ['timer', <ClockRegular key="i" />],
-      ['voltageRelay', <PulseRegular key="i" />],
-      ['socketDin', <PlugDisconnectedRegular key="i" />],
-      ['transformer', <AlertRegular key="i" />],
-      ['dcSupply', <BatteryChargeRegular key="i" />],
-      ['meter', <GaugeRegular key="i" />],
-    ],
-  },
-  {
-    group: 'panelKnx',
-    items: [
-      ['knxActuator', <DeveloperBoardRegular key="i" />],
-      ['knxPsu', <BatteryChargeRegular key="i" />],
-      ['knxBinaryInput', <PlugConnectedRegular key="i" />],
-      ['knxCoupler', <BranchRegular key="i" />],
-      ['knxIp', <RouterRegular key="i" />],
-      ['knxUsb', <UsbPlugRegular key="i" />],
-      ['knxLogic', <BrainCircuitRegular key="i" />],
-      ['knxGateway', <ArrowSwapRegular key="i" />],
-    ],
-  },
-  {
-    group: 'panelTerminals',
-    items: [
-      ['terminalN', <LineHorizontal3Regular key="i" />],
-      ['terminalPe', <GridRegular key="i" />],
-      ['terminalBlock', <DividerTallRegular key="i" />],
-    ],
-  },
-];
+type Area = 'plan' | 'wiring' | 'panels' | 'network';
+/** Pohledy oblastí podle schválené mapy (docs/ux/UX-01b.md). */
+const AREA_VIEWS: Record<Area, MainView[]> = {
+  plan: ['plan'],
+  wiring: ['topology', 'cables', 'knx'],
+  panels: ['panel'],
+  network: ['rack', 'alarm'],
+};
+const AREAS = Object.keys(AREA_VIEWS) as Area[];
+const areaOf = (v: MainView) => AREAS.find((a) => AREA_VIEWS[a].includes(v))!;
 
-/** Ribbon pohledu Rozvaděč: jen přístroje, které jde přidat do zobrazeného rozvaděče. */
-function PanelRibbon() {
-  const { t } = useTranslation();
-  const p = useProjectStore((s) => s.project);
-  const dispatch = useProjectStore((s) => s.dispatch);
-  const panelViewId = useProjectStore((s) => s.panelViewId);
-  // stejný rozvaděč jako v pohledu (bez výběru první podle označení)
-  const panel =
-    (panelViewId && p.panels[panelViewId]) ||
-    Object.values(p.panels).sort((a, b) =>
-      a.label.localeCompare(b.label, 'cs', { numeric: true }),
-    )[0] ||
-    null;
-  return (
-    <>
-      {PANEL_TOOLS.map((g, gi) => (
-        <Fragment key={g.group}>
-          {gi > 0 && <Divider vertical className="ribbon-sep" />}
-          <Group label={t(`ribbon.${g.group}`)}>
-            {g.items.map(([kind, icon]) => (
-              <Big
-                key={kind}
-                icon={icon}
-                label={t(`panelDevice.kind.${kind}`)}
-                disabled={!panel}
-                hint={t('ribbon.panelAddHint')}
-                dragKind={kind}
-                testId={`ribbon-panel-add-${kind}`}
-                onClick={() =>
-                  panel &&
-                  dispatch(
-                    addPanelDevice({
-                      panelId: panel.id,
-                      kind,
-                      label: nextPanelDeviceLabel(p, panel.id, kind),
-                      place: true,
-                    }),
-                  )
-                }
-              />
-            ))}
-          </Group>
-        </Fragment>
-      ))}
-    </>
-  );
-}
-
-const MAIN_VIEWS: MainView[] = ['plan', 'topology', 'knx', 'cables', 'panel', 'rack', 'alarm'];
-
-/** Přepínač pohledu (výkres, topologie, KNX, kabely) před nástroji v řádku záložek ribbonu. */
-function ViewSwitch() {
-  const { t } = useTranslation();
-  const mainView = useProjectStore((s) => s.mainView);
-  const setMainView = useProjectStore((s) => s.setMainView);
-  return (
-    <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
-      {MAIN_VIEWS.map((v) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={mainView === v}
-          data-testid={`view-${v}`}
-          onClick={() => setMainView(v)}
-        >
-          {t(`view.${v}`)}
-        </button>
-      ))}
-    </div>
-  );
-}
+type HomeView = 'files' | 'import' | 'export';
+const HOME_VIEWS: HomeView[] = ['files', 'import', 'export'];
 
 export interface FileActions {
+  onLibrary: () => void;
   onNew: () => void;
   onOpen: () => void;
   onSave: () => void;
@@ -637,9 +499,10 @@ function HiddenGroupsMenu() {
   );
 }
 
-type RibbonTab = 'home' | 'plan' | 'electro' | 'view';
-/** Záložka, na které je tlačítko nástroje (po zapnutí nástroje se ribbon přepne na ni). */
-const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
+type PlanView = 'plan' | 'electro';
+const PLAN_VIEWS: PlanView[] = ['plan', 'electro'];
+/** Pohled Výkresu, do kterého nástroj patří; zapnutý odjinud ho ukáže. */
+const TOOL_VIEW: Partial<Record<Tool, PlanView>> = {
   wall: 'plan',
   opening: 'plan',
   equipment: 'plan',
@@ -651,10 +514,19 @@ const TOOL_TAB: Partial<Record<Tool, RibbonTab>> = {
   riser: 'electro',
 };
 
-export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () => void }) {
+export function Ribbon(props: {
+  file: FileActions;
+  simple: boolean;
+  disabled: boolean;
+  wizard: () => void;
+  mcpDialog: RefObject<HTMLDialogElement | null>;
+}) {
   const { t } = useTranslation();
-  const mcpDialog = useRef<HTMLDialogElement>(null);
-  const [chosenTab, setTab] = useState<RibbonTab>('home');
+  const { mcpDialog } = props;
+  const mainView = useProjectStore((s) => s.mainView);
+  /** Otevřené Domů. Pracovní plocha pod ním zůstává. */
+  const [home, setHome] = useState<HomeView | null>(null);
+  const [planView, setPlanView] = useState<PlanView>('plan');
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
@@ -664,24 +536,69 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
   useEffect(() => {
-    const target = TOOL_TAB[tool];
-    if (target) setTab(target);
+    const target = TOOL_VIEW[tool];
+    if (!target) return;
+    setHome(null);
+    setPlanView(target);
   }, [tool]);
-  const settings = useProjectStore((s) => s.settings);
-  const updateSettings = useProjectStore((s) => s.updateSettings);
   const setImportOpen = useProjectStore((s) => s.setImportOpen);
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
-  // pohled Rozvaděč má vlastní ribbon jen s přístroji rozvaděče
-
-  const mainView = useProjectStore((s) => s.mainView);
-  const panelMode = mainView === 'panel';
-  // kreslicí nástroje jen nad výkresem; jeho záložka se po návratu obnoví
-  const tab: RibbonTab =
-    mainView !== 'plan' && (chosenTab === 'plan' || chosenTab === 'electro') ? 'home' : chosenTab;
+  const area = areaOf(mainView);
+  /** Poslední pohled oblasti, aby se do ní šlo vrátit. */
+  const last = useRef<Partial<Record<Area, MainView>>>({});
+  useEffect(() => {
+    last.current[areaOf(mainView)] = mainView;
+    // přechod odjinud (kontrola, vlastnosti) Domů zavře
+    setHome(null);
+  }, [mainView]);
   const setTool = useProjectStore((s) => s.setTool);
 
   const select = useProjectStore((s) => s.select);
+  const openHome = () => {
+    // rozkreslený tvar by pod Domů zůstal bez viditelného nástroje
+    if (tool !== 'select') setTool('select');
+    setHome('files');
+  };
+  const openArea = (a: Area) => {
+    setHome(null);
+    if (a !== area) setMainView(last.current[a] ?? AREA_VIEWS[a][0]!);
+  };
+  const openPlanView = (v: PlanView) => {
+    if (TOOL_VIEW[tool] && TOOL_VIEW[tool] !== v) setTool('select');
+    setPlanView(v);
+  };
+  const windows = (
+    <>
+      <RoomBudget area disabled={props.disabled} />
+      <SiteDiary disabled={props.disabled} />
+    </>
+  );
+  const models = (
+    <>
+      <Lighting disabled={props.disabled} />
+      <BuildingPreview disabled={props.disabled} />
+    </>
+  );
+  const gallery = hasRibbonGallery(tool);
+  /** Dokumenty všech rozvaděčů: v Exportech i u rozvaděčů. */
+  const panelDocs = (
+    <>
+      <Big
+        icon={<DocumentPdfRegular />}
+        label={t('panelDrawing.exportAll')}
+        onClick={props.file.onSchemas}
+        testId="export-schemas"
+      />
+      <Big
+        icon={<DocumentPdfRegular />}
+        label={t('panelDocs.exportAll')}
+        hint={t('panelDocs.hint')}
+        onClick={props.file.onPanelDocs}
+        testId="export-panel-docs"
+      />
+    </>
+  );
   const mcp = (
     <dialog
       ref={mcpDialog}
@@ -746,14 +663,25 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
     return (
       <div className="ribbon basic-tools" data-testid="basic-tools">
         {mcp}
-        <div className="ribbon-body">
+        <div className="ribbon-head">
+          <nav className="areas" aria-label={t('area.title')}>
+            <button type="button" aria-current="page">
+              {t('area.plan')}
+            </button>
+            {windows}
+          </nav>
+          <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
+            {models}
+          </div>
+        </div>
+        <div className={gallery ? 'ribbon-body has-gallery' : 'ribbon-body'}>
           <Big icon={<DocumentAddRegular />} label={t('setup.title')} onClick={props.wizard} />
           {(['select', 'wall', 'opening', 'room', 'equipment', 'device'] as const).map((id) => (
             <ToggleButton
               key={id}
               appearance="subtle"
               checked={tool === id}
-              className="ribbon-btn"
+              className="ribbon-btn tool"
               icon={TOOL_ICONS[id] ?? <CursorRegular />}
               onClick={() => {
                 select(null);
@@ -769,28 +697,21 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
                     : t('tool.' + id)}
             </ToggleButton>
           ))}
-          <Big
-            icon={<DocumentPdfRegular />}
-            label={t('setup.drawing')}
-            onClick={() => setFloorDrawingOpen(true)}
-            disabled={!floorId}
-          />
-          <Big icon={<TableRegular />} label={t('setup.backup')} onClick={props.file.onBom} />
-          <Big icon={<SaveRegular />} label={t('setup.save')} onClick={props.file.onSave} />
-          <Big
-            icon={<UsbPlugRegular />}
-            label="MCP"
-            onClick={() => mcpDialog.current?.showModal()}
-            testId="export-mcp"
-          />
-          <FindingsToggle />
-          <HelpToggle />
-        </div>
-        {(tool === 'wall' || tool === 'opening') && (
-          <div className="ribbon-body">
+          {gallery ? (
             <PlanGallery />
-          </div>
-        )}
+          ) : (
+            <>
+              <Big
+                icon={<DocumentPdfRegular />}
+                label={t('setup.drawing')}
+                onClick={() => setFloorDrawingOpen(true)}
+                disabled={!floorId}
+              />
+              <Big icon={<TableRegular />} label={t('setup.backup')} onClick={props.file.onBom} />
+              <Big icon={<SaveRegular />} label={t('setup.save')} onClick={props.file.onSave} />
+            </>
+          )}
+        </div>
         {floorDrawingOpen && (
           <Suspense fallback={null}>
             <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
@@ -799,314 +720,358 @@ export function Ribbon(props: { file: FileActions; simple: boolean; wizard: () =
       </div>
     );
   return (
-    <div className="ribbon" data-tab={panelMode ? 'panel' : tab}>
+    <div className="ribbon">
       {mcp}
       <div className="ribbon-head">
-        <ViewSwitch />
-        <TabList
-          size="small"
-          aria-label={t('ribbon.commands')}
-          selectedValue={panelMode ? 'panel' : tab}
-          onTabSelect={(_, d) => {
-            const v = d.value as RibbonTab;
-            setTab(v);
-            // kreslicí záložky patří k výkresu
-            if (v === 'plan' || v === 'electro') setMainView('plan');
-          }}
-          className="ribbon-tabs"
+        <nav className="areas" aria-label={t('area.title')}>
+          <button
+            type="button"
+            data-testid="area-home"
+            {...(home && { 'aria-current': 'page' as const })}
+            onClick={openHome}
+          >
+            {t('area.home')}
+          </button>
+          {AREAS.map((a) => (
+            <button
+              key={a}
+              type="button"
+              data-testid={`area-${a}`}
+              {...(!home && a === area && { 'aria-current': 'page' as const })}
+              onClick={() => openArea(a)}
+            >
+              {t(`area.${a}`)}
+            </button>
+          ))}
+          {windows}
+        </nav>
+        {(home || area !== 'panels') && (
+          <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
+            {home ? (
+              HOME_VIEWS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={home === v}
+                  data-testid={`home-${v}`}
+                  onClick={() => setHome(v)}
+                >
+                  {t(`home.${v}`)}
+                </button>
+              ))
+            ) : area === 'plan' ? (
+              <>
+                {PLAN_VIEWS.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={planView === v}
+                    data-testid={`plan-${v}`}
+                    onClick={() => openPlanView(v)}
+                  >
+                    {t(v === 'plan' ? 'ribbon.draw' : 'ribbon.electro')}
+                  </button>
+                ))}
+                {models}
+              </>
+            ) : (
+              AREA_VIEWS[area].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={mainView === v}
+                  data-testid={`view-${v}`}
+                  onClick={() => setMainView(v)}
+                >
+                  {t(`view.${v}`)}
+                </button>
+              ))
+            )}
+          </div>
+        )}
+        {!home && area === 'plan' && <ViewMenu />}
+      </div>
+      {(home || area !== 'network') && (
+        <div
+          className={
+            !home && area === 'plan' && gallery ? 'ribbon-body has-gallery' : 'ribbon-body'
+          }
         >
-          {panelMode ? (
-            <Tab value="panel" data-testid="ribbon-panel">
-              {t('ribbon.panel')}
-            </Tab>
-          ) : (
-            [
-              <Tab key="home" value="home">
-                {t('ribbon.home')}
-              </Tab>,
-              <Tab key="plan" value="plan">
-                {t('ribbon.draw')}
-              </Tab>,
-              <Tab key="electro" value="electro">
-                {t('ribbon.electro')}
-              </Tab>,
-              <Tab key="view" value="view" data-testid="ribbon-view">
-                {t('ribbon.view')}
-              </Tab>,
-            ]
+          {!home && <ViewActions view={mainView} />}
+          {!home && area === 'panels' && panelDocs}
+          {home === 'files' && (
+            <>
+              <Group label={t('ribbon.file')}>
+                <Big
+                  icon={<FolderRegular />}
+                  label={t('buildings.title')}
+                  onClick={props.file.onLibrary}
+                />
+                <Big
+                  icon={<DocumentAddRegular />}
+                  label={t('action.new')}
+                  onClick={props.file.onNew}
+                />
+                <Big
+                  icon={<FolderOpenRegular />}
+                  label={t('action.open')}
+                  onClick={props.file.onOpen}
+                />
+                <Big icon={<SaveRegular />} label={t('action.save')} onClick={props.file.onSave} />
+              </Group>
+            </>
           )}
-        </TabList>
-        <div className="ribbon-nav">
-          <div className="ribbon-utility">
-            <FindingsToggle />
-            <HelpToggle />
+          {home === 'import' && (
+            <>
+              <Group label={t('ribbon.importGroup')}>
+                <Big
+                  icon={<DocumentArrowUpRegular />}
+                  label={t('ribbon.import')}
+                  hint={t('import.open')}
+                  onClick={() => setImportOpen(true)}
+                  disabled={!floorId}
+                  testId="import-open"
+                />
+                <Big
+                  icon={<DocumentArrowUpRegular />}
+                  label={t('labelsImport.open')}
+                  hint={t('labelsImport.hint')}
+                  onClick={() => setLabelsOpen(true)}
+                  disabled={!floorId}
+                  testId="labels-import-open"
+                />
+                <Big
+                  icon={<TableRegular />}
+                  label={t('catalog.csv')}
+                  onClick={props.file.onCatalog}
+                  testId="import-catalog"
+                />
+                <Big
+                  icon={<BuildingRegular />}
+                  label={t('ifc.open')}
+                  hint={t('ifc.title')}
+                  onClick={() => setIfcOpen(true)}
+                  testId="open-ifc"
+                />
+              </Group>
+            </>
+          )}
+          {home === 'export' && (
+            <>
+              <Group label={t('ribbon.output')}>
+                <Big
+                  icon={<TableRegular />}
+                  label={t('action.exportBom')}
+                  onClick={props.file.onBom}
+                  testId="export-bom"
+                />
+                {panelDocs}
+                <Big
+                  icon={<DocumentPdfRegular />}
+                  label={t('floorDrawing.openAll')}
+                  hint={t('floorDrawing.openHint')}
+                  onClick={() => setFloorDrawingOpen(true)}
+                  testId="export-floors"
+                />
+              </Group>
+            </>
+          )}
+          {!home && area === 'plan' && planView === 'plan' && (
+            <>
+              <Group label={t('ribbon.draw')} toolbar>
+                <ToolButton id="wall" />
+                <ToolButton id="opening" />
+                <ToolButton id="room" />
+                <ToolButton id="equipment" />
+                <ToolButton id="protect" />
+              </Group>
+              {!gallery && (
+                <>
+                  <Divider vertical className="ribbon-sep" />
+                  <Group label={t('services.group')} toolbar>
+                    <ToolButton id="service" />
+                    <Big
+                      icon={<ClipboardTaskListLtrRegular />}
+                      label={t('services.open')}
+                      onClick={() => setServicesOpen(true)}
+                      testId="open-services"
+                    />
+                    <Big
+                      icon={<TemperatureRegular />}
+                      label={t('heat.open')}
+                      onClick={() => setHeatOpen(true)}
+                      testId="open-heat"
+                    />
+                  </Group>
+                </>
+              )}
+              <PlanGallery />
+            </>
+          )}
+          {!home && area === 'plan' && planView === 'electro' && (
+            <>
+              <Group label={t('ribbon.tools')} toolbar>
+                <ToolButton id="device" />
+                <ToolButton id="route" alsoOn={['riser']} />
+              </Group>
+              {!gallery && (
+                <>
+                  <Divider vertical className="ribbon-sep" />
+                  <Group label={t('ribbon.design')}>
+                    <ProposalButton />
+                    <AutoRouteButton />
+                  </Group>
+                  <Divider vertical className="ribbon-sep" />
+                  <Group label={t('energy.group')}>
+                    <Big
+                      icon={<WeatherSunnyRegular />}
+                      label={t('energy.open')}
+                      onClick={() => setEnergyOpen(true)}
+                      testId="open-energy"
+                    />
+                  </Group>
+                </>
+              )}
+              <DcRibbon />
+              <RouteGallery />
+            </>
+          )}
+        </div>
+      )}
+      {floorDrawingOpen && (
+        <Suspense fallback={null}>
+          <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
+        </Suspense>
+      )}
+      {energyOpen && (
+        <Suspense fallback={null}>
+          <EnergyDialog onClose={() => setEnergyOpen(false)} />
+        </Suspense>
+      )}
+      {ifcOpen && (
+        <Suspense fallback={null}>
+          <IfcDialog onClose={() => setIfcOpen(false)} />
+        </Suspense>
+      )}
+      {heatOpen && (
+        <Suspense fallback={null}>
+          <HeatDialog onClose={() => setHeatOpen(false)} />
+        </Suspense>
+      )}
+      {servicesOpen && (
+        <Suspense fallback={null}>
+          <ServicesDialog onClose={() => setServicesOpen(false)} />
+        </Suspense>
+      )}
+      {labelsOpen && (
+        <Suspense fallback={null}>
+          <LabelsImportDialog onClose={() => setLabelsOpen(false)} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+/** Co výkres kreslí a jak přichytává. */
+function ViewMenu() {
+  const { t } = useTranslation();
+  const settings = useProjectStore((s) => s.settings);
+  const updateSettings = useProjectStore((s) => s.updateSettings);
+  return (
+    <Popover positioning="below-end">
+      <PopoverTrigger disableButtonEnhancement>
+        <button type="button" className="view-menu" data-testid="ribbon-view">
+          <EyeRegular aria-hidden />
+          {t('ribbon.view')}
+        </button>
+      </PopoverTrigger>
+      <PopoverSurface className="view-options" aria-label={t('ribbon.view')}>
+        <div className="cable-controls">
+          <div>
+            <span>Vedení</span>{' '}
+            <Switcher
+              label={t('link.layer.title')}
+              value={settings.linkLayer}
+              testId="layer-"
+              options={(['power', 'knx', 'all', 'off'] as const).map(
+                (v) => [v, t(`link.layer.${v}`)] as const,
+              )}
+              onChange={(linkLayer) => updateSettings({ linkLayer })}
+            />
+          </div>
+          <div>
+            <span>Barvy</span>{' '}
+            <Switcher
+              label={t('link.colors.title')}
+              value={settings.cableColors}
+              disabled={settings.linkLayer === 'off'}
+              testId="cable-color-"
+              options={(['kind', 'type', 'circuit'] as const).map(
+                (v) => [v, t(`link.colors.${v}`)] as const,
+              )}
+              onChange={(cableColors) => updateSettings({ cableColors })}
+            />
           </div>
         </div>
-      </div>
-      <div className="ribbon-body">
-        {panelMode && <PanelRibbon />}
-        {!panelMode && tab === 'home' && (
-          <>
-            <ViewActions view={mainView} />
-            <Group label={t('ribbon.file')}>
-              <Big
-                icon={<DocumentAddRegular />}
-                label={t('action.new')}
-                onClick={props.file.onNew}
+        <Group caption label={t('ribbon.show')}>
+          <div className="ribbon-checks">
+            <Switch
+              label={t('device.showLabels')}
+              checked={settings.showDeviceLabels}
+              onChange={(_, d) => updateSettings({ showDeviceLabels: d.checked })}
+            />
+            <Switch
+              label={t('route.showRoutes')}
+              data-testid="show-routes"
+              checked={settings.showRoutes}
+              onChange={(_, d) => updateSettings({ showRoutes: d.checked })}
+            />
+            <Switch
+              label={t('route.showZones')}
+              data-testid="show-zones"
+              checked={settings.showZones}
+              onChange={(_, d) => updateSettings({ showZones: d.checked })}
+            />
+          </div>
+        </Group>
+        <Group caption label={t('ribbon.groups')}>
+          <HiddenGroupsMenu />
+        </Group>
+        <Group caption label={t('discipline.title')}>
+          <RadioGroup
+            className="ribbon-radios"
+            value={settings.discipline}
+            aria-label={t('discipline.title')}
+            data-testid="discipline-filter"
+            onChange={(_, d) =>
+              updateSettings({ discipline: d.value as typeof settings.discipline })
+            }
+          >
+            {(['all', 'electrical', 'lowVoltage'] as const).map((v) => (
+              <Radio
+                key={v}
+                value={v}
+                label={t(`discipline.${v}`)}
+                data-testid={`discipline-${v}`}
               />
-              <Big
-                icon={<FolderOpenRegular />}
-                label={t('action.open')}
-                onClick={props.file.onOpen}
-              />
-              <Big icon={<SaveRegular />} label={t('action.save')} onClick={props.file.onSave} />
-            </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.importGroup')}>
-              <Big
-                icon={<DocumentArrowUpRegular />}
-                label={t('ribbon.import')}
-                hint={t('import.open')}
-                onClick={() => setImportOpen(true)}
-                disabled={!floorId}
-                testId="import-open"
-              />
-              <Big
-                icon={<DocumentArrowUpRegular />}
-                label={t('labelsImport.open')}
-                hint={t('labelsImport.hint')}
-                onClick={() => setLabelsOpen(true)}
-                disabled={!floorId}
-                testId="labels-import-open"
-              />
-              <Big
-                icon={<TableRegular />}
-                label={t('catalog.csv')}
-                onClick={props.file.onCatalog}
-                testId="import-catalog"
-              />
-              <Big
-                icon={<BuildingRegular />}
-                label={t('ifc.open')}
-                hint={t('ifc.title')}
-                onClick={() => setIfcOpen(true)}
-                testId="open-ifc"
-              />
-            </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.output')}>
-              <Big
-                icon={<TableRegular />}
-                label={t('action.exportBom')}
-                onClick={props.file.onBom}
-                testId="export-bom"
-              />
-              <Big
-                icon={<DocumentPdfRegular />}
-                label={t('panelDrawing.exportAll')}
-                onClick={props.file.onSchemas}
-                testId="export-schemas"
-              />
-              <Big
-                icon={<DocumentPdfRegular />}
-                label={t('panelDocs.exportAll')}
-                hint={t('panelDocs.hint')}
-                onClick={props.file.onPanelDocs}
-                testId="export-panel-docs"
-              />
-              <Big
-                icon={<DocumentPdfRegular />}
-                label={t('floorDrawing.openAll')}
-                hint={t('floorDrawing.openHint')}
-                onClick={() => setFloorDrawingOpen(true)}
-                testId="export-floors"
-              />
-              <Big
-                icon={<UsbPlugRegular />}
-                label="MCP"
-                hint="Propojit projekt s Codexem"
-                onClick={() => mcpDialog.current?.showModal()}
-                testId="export-mcp"
-              />
-            </Group>
-            {labelsOpen && (
-              <Suspense fallback={null}>
-                <LabelsImportDialog onClose={() => setLabelsOpen(false)} />
-              </Suspense>
-            )}
-          </>
-        )}
-        {!panelMode && tab === 'plan' && (
-          <>
-            <Group label={t('ribbon.draw')} toolbar>
-              <ToolButton id="wall" />
-              <ToolButton id="opening" />
-              <ToolButton id="room" />
-              <ToolButton id="equipment" />
-              <ToolButton id="protect" />
-            </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('services.group')} toolbar>
-              <ToolButton id="service" />
-              <Big
-                icon={<ClipboardTaskListLtrRegular />}
-                label={t('services.open')}
-                onClick={() => setServicesOpen(true)}
-                testId="open-services"
-              />
-              <Big
-                icon={<TemperatureRegular />}
-                label={t('heat.open')}
-                onClick={() => setHeatOpen(true)}
-                testId="open-heat"
-              />
-            </Group>
-            <PlanGallery />
-          </>
-        )}
-        {floorDrawingOpen && (
-          <Suspense fallback={null}>
-            <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
-          </Suspense>
-        )}
-        {energyOpen && (
-          <Suspense fallback={null}>
-            <EnergyDialog onClose={() => setEnergyOpen(false)} />
-          </Suspense>
-        )}
-        {ifcOpen && (
-          <Suspense fallback={null}>
-            <IfcDialog onClose={() => setIfcOpen(false)} />
-          </Suspense>
-        )}
-        {heatOpen && (
-          <Suspense fallback={null}>
-            <HeatDialog onClose={() => setHeatOpen(false)} />
-          </Suspense>
-        )}
-        {servicesOpen && (
-          <Suspense fallback={null}>
-            <ServicesDialog onClose={() => setServicesOpen(false)} />
-          </Suspense>
-        )}
-        {!panelMode && tab === 'electro' && (
-          <>
-            <Group label={t('ribbon.tools')} toolbar>
-              <ToolButton id="device" />
-              <ToolButton id="route" alsoOn={['riser']} />
-            </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.design')}>
-              <ProposalButton />
-              <AutoRouteButton />
-            </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('energy.group')}>
-              <Big
-                icon={<WeatherSunnyRegular />}
-                label={t('energy.open')}
-                onClick={() => setEnergyOpen(true)}
-                testId="open-energy"
-              />
-            </Group>
-            <DcRibbon />
-            <RouteGallery />
-          </>
-        )}
-        {!panelMode && tab === 'view' && (
-          <>
-            <div className="cable-controls">
-              <div>
-                <span>Vedení</span>{' '}
-                <Switcher
-                  label={t('link.layer.title')}
-                  value={settings.linkLayer}
-                  testId="layer-"
-                  options={(['power', 'knx', 'all', 'off'] as const).map(
-                    (v) => [v, t(`link.layer.${v}`)] as const,
-                  )}
-                  onChange={(linkLayer) => updateSettings({ linkLayer })}
-                />
-              </div>
-              <div>
-                <span>Barvy</span>{' '}
-                <Switcher
-                  label={t('link.colors.title')}
-                  value={settings.cableColors}
-                  disabled={settings.linkLayer === 'off'}
-                  testId="cable-color-"
-                  options={(['kind', 'type', 'circuit'] as const).map(
-                    (v) => [v, t(`link.colors.${v}`)] as const,
-                  )}
-                  onChange={(cableColors) => updateSettings({ cableColors })}
-                />
-              </div>
-            </div>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.show')}>
-              <div className="ribbon-checks">
-                <Switch
-                  label={t('device.showLabels')}
-                  checked={settings.showDeviceLabels}
-                  onChange={(_, d) => updateSettings({ showDeviceLabels: d.checked })}
-                />
-                <Switch
-                  label={t('route.showRoutes')}
-                  data-testid="show-routes"
-                  checked={settings.showRoutes}
-                  onChange={(_, d) => updateSettings({ showRoutes: d.checked })}
-                />
-                <Switch
-                  label={t('route.showZones')}
-                  data-testid="show-zones"
-                  checked={settings.showZones}
-                  onChange={(_, d) => updateSettings({ showZones: d.checked })}
-                />
-              </div>
-            </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.groups')}>
-              <HiddenGroupsMenu />
-            </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('discipline.title')}>
-              <RadioGroup
-                className="ribbon-radios"
-                value={settings.discipline}
-                aria-label={t('discipline.title')}
-                data-testid="discipline-filter"
-                onChange={(_, d) =>
-                  updateSettings({ discipline: d.value as typeof settings.discipline })
-                }
-              >
-                {(['all', 'electrical', 'lowVoltage'] as const).map((v) => (
-                  <Radio
-                    key={v}
-                    value={v}
-                    label={t(`discipline.${v}`)}
-                    data-testid={`discipline-${v}`}
-                  />
-                ))}
-              </RadioGroup>
-            </Group>
-            <Divider vertical className="ribbon-sep" />
-            <Group label={t('ribbon.drawing')}>
-              <div className="ribbon-checks">
-                <Switch
-                  label={t('snap.enabled')}
-                  checked={settings.snapping}
-                  onChange={(_, d) => updateSettings({ snapping: d.checked })}
-                />
-                <NumberField
-                  label={t('snap.grid')}
-                  value={settings.gridMm}
-                  onCommit={(v) => updateSettings({ gridMm: v })}
-                />
-              </div>
-            </Group>
-          </>
-        )}
-      </div>
-    </div>
+            ))}
+          </RadioGroup>
+        </Group>
+        <Group caption label={t('ribbon.drawing')}>
+          <div className="ribbon-checks">
+            <Switch
+              label={t('snap.enabled')}
+              checked={settings.snapping}
+              onChange={(_, d) => updateSettings({ snapping: d.checked })}
+            />
+            <NumberField
+              label={t('snap.grid')}
+              value={settings.gridMm}
+              onCommit={(v) => updateSettings({ gridMm: v })}
+            />
+          </div>
+        </Group>
+      </PopoverSurface>
+    </Popover>
   );
 }

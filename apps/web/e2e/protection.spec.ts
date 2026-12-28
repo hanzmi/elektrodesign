@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openView } from './helpers';
 import { readFileSync } from 'node:fs';
 import { loadEdc, saveEdc } from '@ed/io';
 
@@ -21,7 +22,7 @@ test('ochrany: údaje o síti, měření, doklad a vrácení', async ({ page }) 
     .getByTestId('open-input')
     .setInputFiles({ name: 'dum.edc', mimeType: 'application/zip', buffer: house() });
   await expect(page.getByLabel('Název projektu')).not.toHaveValue('Nový projekt');
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await page.getByTestId('panel-sub-protection').click();
   const fill = async (id: string, value: string) => {
     await page.getByTestId(id).fill(value);

@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode, openConnect } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  selectMode,
+  openConnect,
+  openView,
+} from './helpers';
 
 test.describe('pohled Rozvaděč (M5a)', () => {
   test('rozložení, přesun přístroje, zpět a návrh skříně', async ({ page }) => {
@@ -183,14 +191,12 @@ test.describe('kontroly a nálezy (M5c)', () => {
     await expect(page.getByTestId('circuit-row').first()).toHaveClass(/selected/);
 
     // náprava: přepěťová ochrana do rozvaděče → nález zmizí
-    // pohled Rozvaděč má vlastní ribbon jen s přístroji
-    await expect(page.getByTestId('ribbon-panel')).toBeVisible();
-    await expect(page.locator('.ribbon-tabs').getByRole('tab')).toHaveCount(1);
-    await page.getByTestId('ribbon-panel-add-spd').click();
+    await expect(page.getByTestId('area-panels')).toHaveAttribute('aria-current', 'page');
+    await page.getByTestId('panel-palette-spd').click();
     await expect(panel.locator('[data-code="noSpd"]')).toHaveCount(0);
 
     // přidaný přístroj se umístí rovnou na první volné místo lišty
-    await page.getByTestId('ribbon-panel-add-breaker').click();
+    await page.getByTestId('panel-palette-breaker').click();
     await page.getByTestId('panel-sub-front').click();
     await expect(
       page.locator('[data-testid="panel-front-device"][data-label="FA02"]'),
@@ -395,7 +401,7 @@ test('KNX aktor: druh a počet kanálů i změna na binární vstup přímo v po
   await pickItem(page, 'GEN-ZAL-MOTOR');
   await clickMm(page, 1200, 300);
   await selectMode(page);
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await page.getByRole('button', { name: 'KNX aktor', exact: true }).click();
   const ak = page.locator('[data-testid="panel-front-device"][data-label="AK1"]');
   await ak.click();
@@ -410,12 +416,12 @@ test('KNX aktor: druh a počet kanálů i změna na binární vstup přímo v po
   await detail.getByTestId('pd-channel-type').selectOption({ label: 'žaluziový' });
 
   // obsazený aktor na binární vstup změnit nejde a důvod je vidět
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
   await clickMm(page, 1200, 130);
   await openConnect(page);
   await page.getByTestId('connect-device').selectOption({ index: 1 });
   await page.getByTestId('connect-save').click();
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await ak.click();
   await expect(detail.getByTestId('pd-unsuitable')).toHaveCount(0);
   // kabel k žaluzii: svorka pro každou žílu – černá, hnědá, modrá (N), zelenožlutá (PE)
@@ -442,11 +448,11 @@ test('KNX aktor: druh a počet kanálů i změna na binární vstup přímo v po
   await expect(ak).toContainText('žaluziový');
 
   // bez připojených prvků ano
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
   await clickMm(page, 1200, 130);
   await openConnect(page);
   await page.getByTestId('connect-disconnect').click();
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await ak.click();
   await detail.getByTestId('pd-channel-type').selectOption({ label: 'binární vstup' });
   await expect(ak).toContainText('8× vstup');
@@ -481,12 +487,12 @@ test('3F kabel s 5 žilami: svorka L1/N/PE doplněná svorkou pro L2 a L3', asyn
   await page.getByTestId('panel-layout').click();
   await page.locator('[data-testid="panel-front-device"][data-label="FA01"]').click();
   await page.getByTestId('pd-phase-count').selectOption('3');
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
   await clickMm(page, 1200, 130);
   await openConnect(page);
   await page.getByTestId('connect-device').selectOption({ label: 'FA01 · Jistič' });
   await page.getByTestId('connect-save').click();
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   const group = page.locator('[data-testid="panel-terminal-group"][data-label="FA01"]');
   await expect(group).toHaveAttribute('data-conductors', 'L1,L2,L3,N,PE');
   const cores = (id: string) =>
@@ -583,14 +589,14 @@ test('přístroj přetažený z horní lišty na DIN lištu', async ({ page }) =
   await pickItem(page, 'GEN-RZV');
   await clickMm(page, 3200, 300);
   await selectMode(page);
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   const slot = (index: number) =>
     page.locator(`[data-testid="panel-slot"][data-row="0"][data-index="${index}"]`);
   const dev = (label: string) =>
     page.locator(`[data-testid="panel-front-device"][data-label="${label}"]`);
 
   // skutečné tažení myší; chránič má 4 moduly, střed pod kurzorem
-  const from = (await page.getByTestId('ribbon-panel-add-rcd').boundingBox())!;
+  const from = (await page.getByTestId('panel-palette-rcd').boundingBox())!;
   const to = (await slot(5).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
@@ -605,13 +611,13 @@ test('přístroj přetažený z horní lišty na DIN lištu', async ({ page }) =
   await expect(page.getByTestId('panel-view-device')).toContainText('FI01');
 
   // na obsazeném místě soused uhne; zpět vrátí obojí jedním krokem
-  await page.getByTestId('ribbon-panel-add-breaker').dragTo(slot(3), { force: true });
+  await page.getByTestId('panel-palette-breaker').dragTo(slot(3), { force: true });
   await expect(dev('FA01')).toHaveAttribute('data-index', '3');
   await expect(dev('FI01')).toHaveAttribute('data-index', '4');
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('panel-front-device')).toHaveCount(1);
   await expect(dev('FI01')).toHaveAttribute('data-index', '3');
-  await page.getByTestId('ribbon-panel-add-breaker').dragTo(slot(8));
+  await page.getByTestId('panel-palette-breaker').dragTo(slot(8));
   await expect(dev('FA01')).toHaveAttribute('data-index', '8');
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('panel-front-device')).toHaveCount(1);
@@ -649,14 +655,14 @@ test('žaluzie na univerzálním aktoru zabere dvojici výstupů', async ({ page
   await pickItem(page, 'GEN-ZAS-1');
   await clickMm(page, 2200, 300);
   await selectMode(page);
-  await page.getByTestId('view-panel').click();
-  await page.getByTestId('ribbon-panel-add-knxActuator').click();
+  await openView(page, 'panel');
+  await page.getByTestId('panel-palette-knxActuator').click();
   await page.locator('[data-testid="panel-front-device"][data-label="AK1"]').click();
   await page.getByTestId('pd-channel-type').selectOption('universal');
   await page.getByTestId('pd-channels').fill('4');
   await page.getByTestId('pd-channels').press('Enter');
 
-  await page.getByTestId('view-plan').click();
+  await openView(page, 'plan');
   const connectTo = async (x: number, y: number) => {
     await clickMm(page, x, y);
     await openConnect(page);
@@ -677,7 +683,7 @@ test('žaluzie na univerzálním aktoru zabere dvojici výstupů', async ({ page
   await expect(page.getByTestId('connect-pair-refusal')).toHaveCount(0);
   await page.getByTestId('connect-save').click();
 
-  await page.getByTestId('view-topology').click();
+  await openView(page, 'topology');
   await expect(page.locator('.pd-occ')).toHaveText('3/4');
   await expect(page.getByText('druhý směr žaluzie z výstupu A')).toBeVisible();
 });
@@ -721,7 +727,7 @@ test('přístroj tažený mezi ostatní je rozestoupí už při tažení', async
   await expect.poll(order).toEqual(['0', '1', '2', '3']);
 
   // hlavní vypínač bez zadaných pólů je připojený na všechny tři fáze přívodu
-  await page.getByTestId('ribbon-panel-add-mainSwitch').click();
+  await page.getByTestId('panel-palette-mainSwitch').click();
   await expect(
     page.locator(
       '[data-testid="panel-wire"][data-to="QM01"], [data-testid="panel-wire"][data-to="Q01"]',
@@ -744,7 +750,7 @@ test('jistič s chráničem: volba, odkud je napájen', async ({ page }) => {
   await pickItem(page, 'GEN-RZV');
   await clickMm(page, 3200, 300);
   await selectMode(page);
-  await page.getByTestId('view-panel').click();
+  await openView(page, 'panel');
   await page.getByRole('button', { name: 'Chránič', exact: true }).click();
   await page.getByRole('button', { name: 'Jistič s chráničem', exact: true }).click();
   await page.locator('[data-testid="panel-front-device"][data-label="FA01"]').click();

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { newProject, drawTwoRooms, drawPolyline, selectMode, clickMm } from './helpers';
+import { newProject, drawTwoRooms, drawPolyline, selectMode, clickMm, ribbonTab } from './helpers';
 test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', async ({ page }) => {
   await newProject(page);
   await drawPolyline(
@@ -63,7 +63,7 @@ test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', 
 
 test('celkový soupis otevře celou stavbu a sečte obě místnosti', async ({ page }) => {
   await newProject(page);
-  const show = page.getByRole('button', { name: 'Celkový soupis' });
+  const show = page.getByRole('button', { name: 'Rozpočet', exact: true });
   await show.click();
   const dialog = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   await expect(dialog.getByRole('combobox')).toHaveValue('all');
@@ -102,7 +102,7 @@ test('celkový soupis otevře celou stavbu a sečte obě místnosti', async ({ p
 test('faktura s částečnou úhradou zůstane v projektu a lze ji doplatit', async ({ page }) => {
   await newProject(page);
   const show = async () => {
-    await page.getByRole('button', { name: 'Celkový soupis' }).click();
+    await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
     await page.getByRole('button', { name: 'Faktury', exact: true }).click();
   };
   await show();
@@ -130,7 +130,7 @@ test('faktura s částečnou úhradou zůstane v projektu a lze ji doplatit', as
 test('PDF faktury přežije obnovení i přenos .edc a lze jej odebrat', async ({ page }) => {
   await newProject(page);
   const show = async () => {
-    await page.getByRole('button', { name: 'Celkový soupis' }).click();
+    await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
     await page.getByRole('button', { name: 'Faktury', exact: true }).click();
   };
   const pdf = await page.pdf();
@@ -155,8 +155,10 @@ test('PDF faktury přežije obnovení i přenos .edc a lze jej odebrat', async (
   await d.getByText('Označit za uhrazenou').click();
   await d.getByText('Zavřít').click();
   const saved = page.waitForEvent('download');
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const buffer = await readFile((await (await saved).path())!);
+  await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Nový projekt' }).click();
   await expect(page.getByTestId('save-state')).not.toHaveText('Ukládám…');
   await page
@@ -181,7 +183,7 @@ test('PDF nabídne údaje, zachová ruční hodnotu a nevyplní úhradu', async 
   );
   const buffer = await page.pdf();
   await newProject(page);
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   await page.getByRole('button', { name: 'Faktury', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   await d.getByText('Přidat fakturu').click();
@@ -231,7 +233,7 @@ test('fotografie prodejky oddělí dodavatele a načte zaokrouhlenou úhradu', a
     return canvas.toDataURL('image/jpeg', 0.95).split(',')[1]!;
   });
   await newProject(page);
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   await page.getByRole('button', { name: 'Faktury', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   await d.getByText('Přidat fakturu').click();
@@ -292,10 +294,10 @@ test('rozdělení faktury na materiál a práci přežije obnovení', async ({ p
   await page.getByTestId('room-apply').click();
   const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   const show = async () => {
-    await page.getByRole('button', { name: 'Celkový soupis' }).click();
+    await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
     await d.getByRole('button', { name: 'Faktury', exact: true }).click();
   };
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const price = d.getByRole('textbox').first();
   await price.fill('100');
   await price.press('Enter');

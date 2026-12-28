@@ -40,7 +40,7 @@ async function scaleByOuterWall(page: Page, mm: number) {
 }
 
 async function openImage(page: Page, name: string, buffer: Buffer, mimeType = 'image/png') {
-  await ribbonTab(page, 'Domů');
+  await ribbonTab(page, 'Importy');
   await page.getByTestId('import-open').click();
   const dialog = page.getByTestId('import-dialog');
   await dialog.getByTestId('import-file').setInputFiles({ name, mimeType, buffer });

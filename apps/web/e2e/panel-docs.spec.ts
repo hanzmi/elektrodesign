@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { type Download, type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, ribbonTab, selectMode } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  ribbonTab,
+  selectMode,
+  openView,
+} from './helpers';
 
 const download = async (page: Page, testId: string): Promise<Download> => {
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByTestId(testId).click()]);
@@ -56,8 +64,8 @@ test.describe('dokumentace rozvaděče (M8c)', () => {
     const table = await download(page, 'circuits-export-pdf');
     expect(await head(table, 5)).toBe('%PDF-');
 
-    await page.getByTestId('view-plan').click();
-    await ribbonTab(page, 'Domů');
+    await openView(page, 'plan');
+    await ribbonTab(page, 'Exporty');
     const all = await download(page, 'export-panel-docs');
     expect(all.suggestedFilename()).toBe('Dokumentace rozvaděčů.pdf');
     expect(await head(all, 5)).toBe('%PDF-');

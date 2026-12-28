@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode, useTool } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  selectMode,
+  useTool,
+  openView,
+} from './helpers';
 
 test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await newProject(page);
@@ -32,7 +40,7 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await selectMode(page);
 
   // pohled Rack: založit rack nad prvkem DR, zvolit typy kabelů
-  await page.getByTestId('view-rack').click();
+  await openView(page, 'rack');
   await page.getByTestId('rack-new-height').fill('18');
   await page.locator('.rack-new').getByLabel('Šířka (mm)').fill('600');
   await page.locator('.rack-new').getByLabel('Hloubka (mm)').fill('800');
@@ -79,7 +87,7 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await page.locator('[data-testid="rack-device"][data-kind="switch"]').last().click();
   await expect(page.getByLabel('Rychlost portu 25', { exact: true })).toHaveValue('10000');
   // tabulka kabelů: slaboproud s ID podle portu, společná trasa bez oddělení = nález
-  await page.getByTestId('view-cables').click();
+  await openView(page, 'cables');
   await expect(page.getByTestId('cable-row')).toHaveCount(4);
   await expect(page.getByTestId('cables-table')).toContainText('DR1/P1.');
   await expect(page.getByTestId('cables-table')).toContainText('U/UTP Cat6');
@@ -105,7 +113,7 @@ test('dva racky: konflikt 2,5Gb AP, propojení switchů, ruční přepojení a s
   await pickItem(page, 'U7-Pro');
   await clickMm(page, 2500, 1500);
   await selectMode(page);
-  await page.getByTestId('view-rack').click();
+  await openView(page, 'rack');
   await page.getByTestId('rack-create').first().click();
   await page.getByTestId('rack-create').first().click();
   const cards = page.getByTestId('rack-card');
@@ -175,7 +183,7 @@ test('UniFi brána a záznamník s disky', async ({ page }) => {
   );
   await pickItem(page, 'GEN-DR');
   await clickMm(page, 400, 300);
-  await page.getByTestId('view-rack').click();
+  await openView(page, 'rack');
   await page.getByTestId('rack-create').click();
   const add = async (kind: string, model: string) => {
     await page.getByTestId('rack-add-kind').selectOption(kind);
@@ -238,7 +246,7 @@ test('VLAN a adresy s konfliktem', async ({ page }) => {
   await clickMm(page, 400, 300);
   await pickItem(page, 'GEN-KAM');
   await clickMm(page, 3000, 300);
-  await page.getByTestId('view-rack').click();
+  await openView(page, 'rack');
   await page.getByTestId('vlan-add').click();
   const type = async (id: string, value: string, n = 0) => {
     await page.getByTestId(id).nth(n).fill(value);
@@ -278,7 +286,7 @@ test('odhad pokrytí Wi-Fi podle materiálu a pásma', async ({ page }) => {
   await selectMode(page);
   await pickItem(page, 'U6-Pro');
   await clickMm(page, 2500, 1500);
-  await page.getByTestId('view-rack').click();
+  await openView(page, 'rack');
   await page.getByTestId('wifi-open').click();
   await expect(page.getByTestId('wifi-room')).toContainText('100 %');
   await expect(page.getByTestId('wifi-map')).toBeVisible();

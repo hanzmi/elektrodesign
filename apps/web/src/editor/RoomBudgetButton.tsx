@@ -1,5 +1,4 @@
 import type { Id } from '@ed/core';
-import { CalculatorRegular } from '@fluentui/react-icons';
 import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LazyPart } from './LazyPart';
@@ -16,12 +15,15 @@ export function RoomBudget({
   disabled,
   tab,
   label,
+  area,
 }: {
   id?: Id;
   entityId?: Id;
   disabled?: boolean;
   tab?: BudgetTab;
   label?: string;
+  /** Volba oblasti Rozpočet v horní liště. */
+  area?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
@@ -29,12 +31,11 @@ export function RoomBudget({
     <>
       <button
         disabled={disabled}
-        className={id || entityId || label ? undefined : 'buildings-link'}
-        data-testid={entityId ? 'entity-budget' : undefined}
+        data-mcp-skip={area ? '' : undefined}
+        data-testid={area ? 'area-budget' : entityId ? 'entity-budget' : undefined}
         onClick={() => setOpen(true)}
       >
-        {!id && !entityId && !label && <CalculatorRegular aria-hidden />}
-        {label ?? t(entityId ? 'budget.entity' : id ? 'budget.title' : 'budget.project')}
+        {label ?? t(area ? 'area.budget' : entityId ? 'budget.entity' : 'budget.title')}
       </button>
       {open && (
         <Window

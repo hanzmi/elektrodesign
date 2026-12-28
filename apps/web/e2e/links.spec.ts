@@ -1,6 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode, openConnect } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  selectMode,
+  openConnect,
+  openView,
+  ribbonTab,
+} from './helpers';
 
 const popover = (page: Page) => page.getByTestId('connect-popover');
 const linkStatus = (page: Page) => page.getByTestId('link-status');
@@ -89,7 +98,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await expect(page.getByTestId('pd-outputs').locator('.linklike')).toHaveCount(4);
 
     // topologie: rozvaděč → chránič → jistič → řetěz; klik vrátí do půdorysu s výběrem
-    await page.getByTestId('view-topology').click();
+    await openView(page, 'topology');
     await expect(page.getByTestId('topology')).toContainText('Rozvaděč RP');
     await expect(page.getByTestId('topology-device')).toHaveCount(4);
     await page.getByTestId('topology-device').filter({ hasText: 'RP/FA01.3.A' }).click();
@@ -104,7 +113,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await expect(page.getByTestId('controlled-by')).toHaveCount(0);
 
     // přepínač vrstev a zavření okna
-    await page.getByTestId('ribbon-view').click();
+    await ribbonTab(page, 'Zobrazení');
     await page.getByTestId('layer-off').click();
     await expect(page.getByTestId('layer-off')).toHaveAttribute('aria-pressed', 'true');
     await popover(page).getByRole('button', { name: 'Zrušit' }).click();
@@ -155,7 +164,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
     await expect(page.getByTestId('control-list')).toContainText('stmívání → RP/AK1.B');
     await clickMm(page, 2500, 1500);
     await expect(page.getByTestId('controlled-by')).toBeVisible();
-    await page.getByTestId('view-knx').click();
+    await openView(page, 'knx');
     const download = page.waitForEvent('download');
     await page.getByTestId('knx-export').click();
     const csv = await readFile(await (await download).path(), 'utf8');
@@ -166,7 +175,7 @@ test.describe('propojení prvků jako v UniFi (M3a)', () => {
 
     // volná klávesa zavolá centrální povel
     await page.getByTestId('knx-fn-add-central').click();
-    await page.getByTestId('view-plan').click();
+    await openView(page, 'plan');
     await clickMm(page, 150, 1500);
     if ((await popover(page).count()) === 0) await openConnect(page);
     await popover(page).getByRole('button', { name: '5', exact: true }).click();

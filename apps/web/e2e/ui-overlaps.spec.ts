@@ -8,6 +8,7 @@ import {
   selectMode,
   toggleProposal,
   useTool,
+  openView,
 } from './helpers';
 
 /** Místnost 5 × 3 m se zásuvkami u horní stěny, svítidlem uprostřed, spínačem dole a kamerou. */
@@ -88,6 +89,7 @@ const contrast = (button: Locator) =>
 
 test('zapnuté tlačítko zůstane pod myší čitelné', async ({ page }) => {
   await newProject(page);
+  await openView(page, 'topology');
   for (const id of ['view-topology', 'findings-toggle', 'help-toggle']) {
     const button = page.getByTestId(id);
     await button.click();
@@ -143,7 +145,7 @@ test('popisky výkresu, spodní lišta ani pole panelu se nepřekrývají', asyn
 
 test('rack: upozornění kabelu jsou jedna položka s vypsanými důvody', async ({ page }) => {
   await setup(page);
-  await page.getByTestId('view-rack').click();
+  await openView(page, 'rack');
   await page.getByTestId('rack-create').click();
   await page.getByTestId('cabling-propose').click();
   await page.getByTestId('cabling-apply').click();

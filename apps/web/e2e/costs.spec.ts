@@ -16,7 +16,7 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   await page.getByTestId('guide-rooms').click();
   await page.getByTestId('room-design').click();
   await page.getByTestId('room-apply').click();
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   const tab = (name: string) => d.getByRole('button', { name, exact: true }).click();
   const shot = async (name: string) => {
@@ -131,7 +131,7 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   await d.getByText('Zavřít').click();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
-  await page.getByRole('button', { name: 'Celkový soupis' }).click();
+  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   await tab('Plnění');
   await expect(socket.locator('td').nth(3)).toHaveText('2');
   await expect(

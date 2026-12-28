@@ -40,7 +40,7 @@ test.describe('výkres podlaží v měřítku (M8b)', () => {
     await page.getByTestId('connect-save').click();
     await expect(page.getByTestId('link-status')).toContainText('RP/FA01.1');
 
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Exporty');
     await page.getByTestId('export-floors').click();
     const dialog = page.getByTestId('floor-drawing-dialog');
     await expect(dialog).toBeVisible();
@@ -101,7 +101,7 @@ test.describe('výkres podlaží v měřítku (M8b)', () => {
     await dialog.getByRole('button', { name: 'Zavřít' }).click();
     await expect(dialog).toHaveCount(0);
 
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Exporty');
     await page.getByTestId('export-floors').click();
     const [all] = await Promise.all([
       page.waitForEvent('download'),

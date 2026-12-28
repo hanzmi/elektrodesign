@@ -55,253 +55,12 @@ body {
   --accent: var(--ui-accent);
   --tint: #e4f1ff;
 }
-.app .titlebar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 56px;
-  padding: 6px 16px;
-  box-sizing: border-box;
-  background: white;
-  color: var(--ink);
-  border-bottom: 1px solid var(--line);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-.titlebar .brand,
-.history-tools,
-.app .titlebar button.buildings-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.titlebar .brand {
-  font-weight: 700;
-  font-size: 17px;
-  margin-right: 10px;
-  letter-spacing: -0.4px;
-}
-.titlebar .brand svg {
-  font-size: 21px;
-  padding: 5px;
-  border-radius: 9px;
-  color: white;
-  background: var(--accent);
-}
-.titlebar .sep {
-  flex: 1;
-}
-.app .titlebar .project-name {
-  width: clamp(145px, 14vw, 270px);
-  min-width: 100px;
-  box-sizing: border-box;
-  height: 35px;
-  background: var(--soft);
-  border: 1px solid transparent;
-  border-radius: 7px;
-  color: var(--ink);
-  padding: 4px 10px;
-  font-weight: 600;
-}
-.app .titlebar .project-name:is(:hover, :focus) {
-  background: white;
-  border-color: #94bce0;
-}
-.app .titlebar .save-label {
-  color: var(--muted);
-  font-size: 12px;
-}
-.history-tools {
-  gap: 0;
-  border-left: 1px solid var(--line);
-  padding-left: 6px;
-}
-.app .titlebar .titlebar-btn {
-  color: var(--muted);
-}
-.app .titlebar .titlebar-btn:disabled {
-  color: #93a5b7;
-}
-.app .titlebar button.buildings-link {
-  background: transparent;
-  color: var(--ink);
-  border: 1px solid transparent;
-  font-size: 14px;
-  min-height: 36px;
-  border-radius: 8px;
-  padding: 5px 10px;
-  white-space: nowrap;
-  cursor: pointer;
-  font-weight: 600;
-}
-.app .titlebar button.buildings-link svg {
-  font-size: 19px;
-  color: var(--accent);
-}
-.app .titlebar button.buildings-link:first-of-type {
-  background: var(--tint);
-  color: var(--ui-accent-strong);
-}
-.app .titlebar button.buildings-link:hover {
-  background: #e8f2fd;
-  color: #085ba4;
-}
-.app .titlebar :is(input, button):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
 /*
  * Lišta zůstane na jednom řádku i s širším písmem než Segoe UI: ustoupí název projektu, pak název
  * aplikace. Popisek uložení drží stálou šířku, jinak by lišta při uložení poskočila.
  */
-@media (min-width: 1271px) {
-  .app .titlebar {
-    flex-wrap: nowrap;
-  }
-  .app .titlebar > * {
-    flex-shrink: 0;
-  }
-  .app .titlebar .project-name {
-    flex-shrink: 1000;
-  }
-  .app .titlebar .brand {
-    flex-shrink: 1;
-    min-width: 0;
-  }
-  .titlebar .brand span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .titlebar .brand svg {
-    flex-shrink: 0;
-  }
-  .app .titlebar .save-label {
-    flex: 0 0 112px;
-  }
-}
-@media (max-width: 1500px) {
-  .app .titlebar {
-    gap: 4px;
-    padding-inline: 10px;
-  }
-  .titlebar .brand {
-    margin-right: 0;
-  }
-  .app .titlebar button.buildings-link {
-    padding-inline: 5px;
-  }
-  .app .titlebar .project-name {
-    width: 145px;
-  }
-}
-@media (max-width: 1270px) {
-  .app .titlebar .save-label {
-    display: none;
-  }
-  .app .titlebar .brand {
-    margin: 0;
-    font-size: 0;
-    gap: 0;
-  }
-}
-@media (max-width: 1040px) {
-  .app .titlebar button.buildings-link {
-    font-size: 13px;
-    padding: 4px 6px;
-    gap: 4px;
-  }
-  .app .titlebar .sep {
-    display: none;
-  }
-  .app .titlebar .project-name {
-    flex: 1;
-  }
-  .app .titlebar button.buildings-link svg {
-    display: none;
-  }
-}
 
 /* ribbon: záložky a skupiny velkých tlačítek s ikonami */
-.ribbon {
-  background: var(--colorNeutralBackground1);
-  border-bottom: 1px solid var(--colorNeutralStroke2);
-  box-shadow: var(--shadow2);
-  padding: 0 8px;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 2;
-}
-.ribbon-body {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  padding: 4px 0 0;
-  min-height: 92px;
-  overflow-x: auto;
-}
-.ribbon-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0 4px;
-}
-.ribbon-items {
-  display: flex;
-  flex: 1;
-  gap: 2px;
-  align-items: flex-start;
-}
-.ribbon-caption {
-  font-size: 12px;
-  color: var(--colorNeutralForeground3);
-  padding: 2px 0 4px;
-}
-.ribbon .ribbon-btn {
-  flex-direction: column;
-  justify-content: flex-start;
-  min-width: 64px;
-  max-width: 96px;
-  min-height: 66px;
-  height: auto;
-  padding: 6px 6px 4px;
-  gap: 4px;
-  font-weight: 400;
-  line-height: 1.15;
-  white-space: normal;
-}
-.ribbon .ribbon-btn .fui-Button__icon {
-  width: 24px;
-  height: 24px;
-  font-size: 24px;
-  margin: 0;
-}
-.app .ribbon :is(button, input, select):focus-visible {
-  outline: 2px solid var(--app-focus-stroke);
-  outline-offset: -3px;
-}
-.ribbon .ribbon-btn[aria-pressed='true'] {
-  background: var(--colorBrandBackground2);
-  color: var(--colorBrandForeground2);
-}
-.ribbon .ribbon-sep {
-  margin: 6px 4px 8px;
-  flex: 0 0 auto;
-}
-.ribbon-checks {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  align-self: center;
-}
-.ribbon-checks label:not([class*='fui-']) {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-.ribbon-checks label input {
-  width: 6em;
-}
 
 .workspace {
   flex: 1;
@@ -1996,78 +1755,8 @@ button.linklike.ctl {
 }
 
 /* kontextová galerie v ribbonu (typy stěn, druhy otvorů) */
-.ribbon .ribbon-gallery-item {
-  min-width: 60px;
-  max-width: 76px;
-}
-.ribbon .ribbon-gallery-item .fui-Button__icon {
-  width: 36px;
-  height: 36px;
-  font-size: 36px;
-  margin: -4px 0 0;
-}
-.ribbon-fields {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  width: 120px;
-  padding-top: 4px;
-}
 
 /* Pohledy, nástroje a nápověda */
-.ribbon-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  overflow-x: auto;
-  white-space: nowrap;
-}
-.ribbon-head .ribbon-tabs,
-.ribbon-views {
-  flex-shrink: 0;
-}
-.ribbon-nav,
-.ribbon-utility {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ribbon-nav {
-  flex: 1;
-}
-.ribbon-utility {
-  margin-inline-start: auto;
-}
-.ribbon-views {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--borderRadiusMedium);
-  background: var(--colorNeutralBackground3);
-}
-.app .ribbon-views button {
-  border: 1px solid transparent;
-  background: transparent;
-  min-height: 28px;
-  padding: 4px 12px;
-  border-radius: var(--borderRadiusSmall);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--colorNeutralForeground2);
-}
-.app .ribbon-views button:hover:where(:not([aria-pressed='true'])) {
-  background: var(--colorSubtleBackgroundHover);
-}
-.app .ribbon-views button[aria-pressed='true'] {
-  background: var(--colorBrandBackground2);
-  color: var(--colorBrandForeground2);
-  box-shadow: inset 0 0 0 1px var(--colorBrandStroke1);
-}
-@media (forced-colors: active) {
-  .app .ribbon-views button[aria-pressed='true'] {
-    border-color: Highlight;
-  }
-}
 
 /* hlášení chyby: zmražený snímek okna s výběrem oblasti */
 .bug-select {
@@ -2889,9 +2578,6 @@ button.linklike.ctl {
 }
 
 /* Nápověda – přehled norem */
-.app .help-toggle {
-  margin-left: 6px;
-}
 .help-panel {
   width: 560px;
 }
@@ -3265,30 +2951,6 @@ button.linklike.ctl {
 @media (max-width: 720px) {
   .app {
     height: 100dvh;
-  }
-  .ribbon-head {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .ribbon-head .ribbon-tabs,
-  .ribbon-nav {
-    overflow-x: auto;
-  }
-  .app .ribbon-views button {
-    padding-inline: 8px;
-  }
-  .titlebar {
-    gap: 4px;
-    padding: 0 6px;
-  }
-  .titlebar .brand {
-    font-size: 0;
-    gap: 0;
-  }
-  .app .titlebar .project-name {
-    min-width: 0;
-    flex: 1;
   }
   .workspace {
     display: grid;
@@ -3961,11 +3623,6 @@ button.linklike.ctl {
 .nudge-step:has(.nudge-exact:focus) .nudge-distance {
   display: none;
 }
-
-.save-label {
-  font-size: 13px;
-  white-space: nowrap;
-}
 .buildings {
   width: min(990px, 94vw);
   max-height: 90vh;
@@ -4104,14 +3761,6 @@ button.linklike.ctl {
   height: 55px;
   width: 55px;
 }
-@media (max-width: 900px) {
-  .titlebar .save-label {
-    display: none;
-  }
-  .app .titlebar .project-name {
-    min-width: 80px;
-  }
-}
 .buildings header .view-switch {
   margin-left: auto;
 }
@@ -4243,45 +3892,12 @@ dialog.buildings.setup {
 .setup-end button {
   white-space: nowrap;
 }
-.basic-tools .ribbon-body {
-  align-items: center;
-  min-height: 76px;
-  padding: 4px 10px;
-  gap: 6px;
-}
-.basic-tools .ribbon-btn {
-  font-size: 15px;
-  min-width: 76px;
-  justify-content: center;
-}
 @media (max-width: 620px) {
   .setup-options {
     grid-template-columns: 1fr;
   }
   .setup-end {
     flex-wrap: wrap;
-  }
-  .app .titlebar button.buildings-link {
-    font-size: 12px;
-    padding: 3px 6px;
-  }
-  .app .titlebar {
-    flex-wrap: wrap;
-    height: auto;
-    padding-block: 4px;
-  }
-  .app .titlebar .project-name {
-    order: 1;
-    flex: 1 1 45%;
-    min-width: 0;
-  }
-  .app .titlebar .save-label {
-    display: inline;
-    order: 2;
-    font-size: 12px;
-  }
-  .app .titlebar .brand {
-    display: none;
   }
 }
 .app .setup label.setup-mode {
@@ -4381,96 +3997,6 @@ dialog.buildings.setup {
 }
 
 /* Společná navigace editoru */
-.app .ribbon {
-  padding-inline: 14px;
-  box-shadow: none;
-  border-color: var(--line);
-}
-.ribbon-head {
-  min-height: 48px;
-  gap: 16px;
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: thin;
-}
-.ribbon-head .ribbon-tabs {
-  border-left: 1px solid var(--line);
-  padding-left: 12px;
-  gap: 3px;
-}
-.app .ribbon-views {
-  background: var(--soft);
-  border-radius: 10px;
-  padding: 3px;
-}
-.app .ribbon-views button {
-  min-height: 31px;
-  border-radius: 7px;
-  color: var(--muted);
-  font-size: 14px;
-  cursor: pointer;
-}
-.app .ribbon-views button[aria-pressed='true'] {
-  background: var(--accent);
-  color: white;
-  box-shadow: none;
-}
-.app .ribbon-head .findings-toggle {
-  border-radius: 8px;
-  min-height: 34px;
-  background: white;
-  border-color: var(--line);
-  color: var(--ink);
-  font-weight: 500;
-}
-.app .ribbon-head .findings-toggle:is(:hover, [aria-pressed='true']) {
-  background: var(--tint);
-  color: var(--ink);
-}
-.app .ribbon-head .findings-toggle[aria-pressed='true'] {
-  border-color: var(--accent);
-}
-.app .ribbon-body {
-  scrollbar-width: thin;
-  min-height: 92px;
-  padding: 6px 0;
-  gap: 6px;
-}
-.app .ribbon .ribbon-btn {
-  border-radius: 9px;
-  color: var(--ink);
-  font-weight: 500;
-}
-.app .ribbon .ribbon-btn[aria-pressed='true'] {
-  background: var(--tint);
-  color: var(--ui-accent-strong);
-}
-.app .ribbon .ribbon-btn:disabled {
-  opacity: 0.55;
-}
-.app .ribbon .ribbon-btn .fui-Button__icon {
-  color: #2c668f;
-}
-.app .ribbon .ribbon-caption {
-  color: var(--muted);
-  font-size: 12px;
-  padding: 0;
-}
-.app .ribbon[data-tab='home'] .ribbon-btn .fui-Button__icon {
-  flex-shrink: 0;
-}
-.app .ribbon[data-tab='home'] .ribbon-caption {
-  font-weight: 600;
-  color: var(--muted);
-}
-.app .ribbon[data-tab='home'] .ribbon-btn {
-  flex-direction: column;
-  text-align: center;
-  gap: 3px;
-  padding: 3px 6px;
-  min-width: 85px;
-  max-width: 121px;
-  font-size: 13px;
-}
 .app .floor-tabs .floors {
   min-width: 0;
   overflow-x: auto;
@@ -4504,10 +4030,6 @@ dialog.buildings.setup {
 .sidebar .catalog-report p {
   margin: 3px 0;
 }
-
-.app .ribbon-items {
-  align-items: center;
-}
 .app .sidebar {
   border-color: var(--line);
   color: var(--ink);
@@ -4528,68 +4050,6 @@ dialog.buildings.setup {
   color: #8593a1;
   cursor: default;
 }
-@media (max-width: 1150px) {
-  .ribbon-head {
-    gap: 6px;
-  }
-  .app .ribbon-views button {
-    padding-inline: 7px;
-    font-size: 13px;
-  }
-  .ribbon-head .ribbon-tabs {
-    padding-left: 4px;
-  }
-  .app .ribbon {
-    padding-inline: 6px;
-  }
-}
-@media (max-width: 980px) {
-  .app .ribbon-head {
-    flex-wrap: wrap;
-    flex-direction: row;
-    padding: 4px 0;
-    gap: 5px;
-  }
-  .app .ribbon-views {
-    max-width: 100%;
-    overflow: auto;
-    box-sizing: border-box;
-  }
-  .ribbon-head .ribbon-tabs {
-    order: 3;
-    flex: 1 0 100%;
-    border: 0;
-    box-sizing: border-box;
-    max-width: 100%;
-  }
-}
-@media (max-width: 720px) {
-  .app .ribbon-nav {
-    flex: 0 0 auto;
-    margin-left: auto;
-  }
-  .app .ribbon-head .ribbon-tabs {
-    flex: 1 1 auto;
-    min-width: 0;
-    width: 200px;
-    order: 0;
-  }
-  .app .ribbon-views {
-    width: 100%;
-  }
-  .app .ribbon-views button {
-    flex: auto;
-  }
-}
-.app .titlebar .save-label[data-state='unsaved'] {
-  display: inline;
-  color: #a82b16;
-  font-weight: 600;
-}
-.app .ribbon input[type='number'] {
-  max-width: 100%;
-  box-sizing: border-box;
-}
 
 .link-controls li > button {
   flex: none;
@@ -4597,33 +4057,6 @@ dialog.buildings.setup {
 }
 
 /* přístroje rozvaděče: malá tlačítka ve třech řádcích, aby se vešly všechny druhy */
-.app .ribbon-items:has(> .ribbon-btn-small) {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(3, auto);
-  gap: 1px 4px;
-  align-content: center;
-}
-.app .ribbon-btn.ribbon-btn-small {
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: 6px;
-  width: auto;
-  min-width: 0;
-  max-width: none;
-  height: 25px;
-  min-height: 0;
-  padding: 2px 6px;
-  font-size: 12px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.app .ribbon-btn.ribbon-btn-small .fui-Button__icon {
-  margin: 0;
-  font-size: 17px;
-  width: 17px;
-  height: 17px;
-}
 
 /* Kabelové trasy: materiál po obvodech */
 .auto-route-table {

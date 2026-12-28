@@ -37,7 +37,7 @@ test.describe('popisky obvodů z výkresu (M7b)', () => {
     await page.getByTestId('panel-add-breaker').click();
     await page.getByTestId('panel-add-breaker').click();
 
-    await ribbonTab(page, 'Domů');
+    await ribbonTab(page, 'Importy');
     await page.getByTestId('labels-import-open').click();
     const dialog = page.getByTestId('labels-import-dialog');
     await dialog.getByTestId('labels-import-file').setInputFiles({

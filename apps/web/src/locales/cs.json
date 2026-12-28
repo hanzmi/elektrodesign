@@ -339,7 +339,6 @@
     "source": "Ukázat výchozí prvek",
     "panel": "Ukázat rozvaděč",
     "show": "Ukázat v půdorysu",
-    "project": "Celkový soupis",
     "room": "Místnost {{n}}",
     "excel": "Stáhnout Excel",
     "measure": "Jednotka",
@@ -879,7 +878,6 @@
     "groupsShowAll": "Zobrazit všechny",
     "groupsHideAll": "Skrýt všechny",
     "panelAddHint": "Kliknutím přidáte na první volné místo, přetažením na zvolené místo DIN lišty.",
-    "commands": "Příkazy projektu",
     "home": "Domů",
     "view": "Zobrazení",
     "file": "Soubor",
@@ -930,7 +928,7 @@
   },
   "hint": {
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší. Pravé tlačítko bez rozkreslené stěny, Esc nebo „Zpět na výběr“ kreslení vypne.",
-    "wallEdit": "Úpravy stěn: stěny a jejich rohy přetáhnete myší, klik stěnu vybere; u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty). Novou stěnu nakreslíte po volbě typu stěny v ribbonu (Obvodová, Nosná, Příčka, SDK).",
+    "wallEdit": "Úpravy stěn: stěny a jejich rohy přetáhnete myší, klik stěnu vybere; u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty). Novou stěnu nakreslíte po volbě typu stěny v horní liště (Obvodová, Nosná, Příčka, SDK).",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
     "select": "Není zapnutý žádný nástroj – klikem vyberete cokoli: stěnu, otvor, místnost, uzel, prvek, trasu nebo vodič. Po výběru stěny ji můžete posunout, upravit rohy a přepsat kóty. Otvory lze přetahovat a jejich šířku změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
     "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Položíte-li zásuvku či vypínač těsně vedle jiného (nebo na něj Ctrl+klikem), přidá se do jeho rámečku (Alt = bez slučování); obyčejný klik na existující prvek ho vybere; tažením ven z rámečku vypadne, celý rámeček posunete za obrys.",
@@ -1863,7 +1861,8 @@
     "breakingKa": "Vypínací schopnost (kA)",
     "feederCable": "Kabel vývodu (podle výkresu)",
     "note": "Poznámka",
-    "views": "Pohledy na rozvaděč"
+    "views": "Pohledy na rozvaděč",
+    "palette": "Přidat přístroj"
   },
   "labelsImport": {
     "open": "Popisky obvodů",
@@ -2269,9 +2268,9 @@
     "plan": "Výkres",
     "topology": "Topologie",
     "knx": "KNX",
-    "cables": "Kabely",
+    "cables": "Kabely a trasy",
     "panel": "Rozvaděč",
-    "rack": "Rack",
+    "rack": "Rack a porty",
     "alarm": "EZS"
   },
   "topology": {
@@ -3845,7 +3844,7 @@
       "drawnCables": "Ručně nakreslené kabely vedou dál svou cestou, mimo koridory: {{count}}."
     },
     "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
-    "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (záložka Kabely), délka je bez nich.",
+    "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (Zapojení → Kabely a trasy), délka je bez nich.",
     "noSockets": "V projektu zatím není žádný napájený prvek ani účastník KNX.",
     "connected": "Nově připojené prvky: {{count}}.",
     "addedDevices": "Do rozvaděče přibude: {{list}}.",
@@ -4497,7 +4496,7 @@
     "forecast": "Odhad celkem po dokončení",
     "basis": "Každá faktura se počítá jednou, i když je u více zápisů. Odhad = výdaje + dosud nevyfakturovaný plán.",
     "unpriced": "Položky rozpočtu bez úplné ceny: {{n}}. Odhad je o ně nižší.",
-    "overrun": "Překročené položky rozpočtu: {{n}}. Podrobnosti jsou v Celkovém soupisu na záložce Faktury.",
+    "overrun": "Překročené položky rozpočtu: {{n}}. Podrobnosti jsou v Rozpočtu na záložce Faktury.",
     "unassigned": "Faktury bez položky rozpočtu: {{sum}}. Pokud do rozpočtu patří, odhad je počítá dvakrát. Přiřaďte je v Celkovém soupisu.",
     "own": "Vlastní práce",
     "rate": "Sazba za hodinu (Kč)",
@@ -4672,5 +4671,30 @@
     "discard": "Zahodit změny",
     "discardImport": "Zahodit rozpracovaný import?",
     "nothing": "Zatím není co převzít."
+  },
+  "area": {
+    "title": "Oblasti",
+    "home": "Domů",
+    "plan": "Výkres",
+    "wiring": "Zapojení",
+    "panels": "Rozvaděče",
+    "network": "Síť",
+    "budget": "Rozpočet",
+    "site": "Realizace"
+  },
+  "home": {
+    "files": "Soubory",
+    "import": "Importy",
+    "export": "Exporty"
+  },
+  "more": {
+    "title": "Více",
+    "mcp": "Připojení MCP"
+  },
+  "leave": {
+    "title": "Návrh není použitý",
+    "text": "Při odchodu z výkresu se návrh zahodí. Projekt zůstane beze změny.",
+    "stay": "Zůstat u návrhu",
+    "go": "Zahodit návrh a odejít"
   }
 }
