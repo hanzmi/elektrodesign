@@ -75,6 +75,7 @@ export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { i
     if (e.floorId === id) delete draft.equipment[e.id];
   for (const z of Object.values(draft.protectionZones))
     if (z.floorId === id) delete draft.protectionZones[z.id];
+  for (const x of Object.values(draft.passages)) if (x.floorId === id) delete draft.passages[x.id];
   draft.floorOrder = draft.floorOrder.filter((f) => f !== id);
   // kaskáda: entity půdorysu na podlaží
   const wallIds = new Set<string>();

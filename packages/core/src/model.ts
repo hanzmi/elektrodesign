@@ -10,7 +10,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 36;
+export const SCHEMA_VERSION = 37;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -764,7 +764,10 @@ export interface RouteNode extends EntityBase {
 }
 
 /** Pro které kabely trasa je (v2 S2 Q70): obojí, jen silnoproud (silové a sběrnice), jen slaboproud. */
-export const ROUTE_DISCIPLINES = ['all', 'electrical', 'lowVoltage'] as const;
+export const PIPE_DISCIPLINES = ['water', 'waste', 'heating', 'ventilation', 'gas'] as const;
+/** Trasa jiné profese: kabely jí nevedou, jen s ní nesmí kolidovat. */
+export const isPipe = (d: RouteDiscipline) => (PIPE_DISCIPLINES as readonly string[]).includes(d);
+export const ROUTE_DISCIPLINES = ['all', 'electrical', 'lowVoltage', ...PIPE_DISCIPLINES] as const;
 export type RouteDiscipline = (typeof ROUTE_DISCIPLINES)[number];
 
 /**
@@ -780,6 +783,28 @@ export interface Route extends EntityBase {
   discipline: RouteDiscipline;
   /** Oddělení slaboproudu ve společné trase; null = nezadáno (nález, vedou-li tudy oba druhy). */
   lvSeparation: LvSeparation | null;
+  /** Vnější průměr potrubí včetně izolace, mm; jen u ostatních profesí. */
+  diameterMm?: number;
+}
+
+/**
+ * Prostup stavbou v daném místě. Patří k místu, ne ke stěně: když se stěna posune, prostup v ní
+ * přestane být a vedení čeká na nové schválení.
+ */
+export interface Passage extends EntityBase {
+  name: string;
+  floorId: Id;
+  x: number;
+  y: number;
+  /** Střed nad čistou podlahou; null = prostup stropem nad podlažím. */
+  zMm: number | null;
+  shape: 'round' | 'rect';
+  /** U stěny podél osy, u stropu ve směru x. */
+  widthMm: number;
+  /** U stěny svisle, u stropu ve směru y. */
+  heightMm: number;
+  /** Kdo a kdy prostup schválil; null = jen návrh. */
+  approval: { by: string; on: string } | null;
 }
 
 /** Hrana trasy mezi dvěma uzly; stoupačka spojuje uzly dvou podlaží (M4 Q20). */
@@ -1272,6 +1297,7 @@ export interface Project {
   materialPricesCzk?: Record<string, number>;
   equipment: Record<Id, Equipment>;
   protectionZones: Record<Id, ProtectionZone>;
+  passages: Record<Id, Passage>;
   readonly id: Id;
   schemaVersion: number;
   name: string;
@@ -1443,6 +1469,7 @@ export function createProject(options: NewProjectOptions, ids: IdGenerator): Pro
     circuitLabels: {},
     equipment: {},
     protectionZones: {},
+    passages: {},
     cableReserves: { boxMm: null, panelMm: null },
     routingWeights: {},
     catalogItems: [],

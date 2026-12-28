@@ -1,6 +1,7 @@
 import {
   type Id,
   effectiveRouteNodes,
+  isPipe,
   LV_SEPARATIONS,
   type LvSeparation,
   ROUTE_DISCIPLINES,
@@ -78,6 +79,7 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
   const riser = e.laying === 'riser';
   const len = Math.hypot(a.x - b.x, a.y - b.y) + Math.abs(a.zMm - b.zMm);
   const route = p.routes[e.routeId];
+  const pipe = !!route && isPipe(route.discipline);
   const routeEdges = Object.values(p.routeEdges).filter((x) => x.routeId === e.routeId);
   const routeLen = routeEdges.reduce((sum, x) => {
     const na = nodes[x.a];
@@ -144,6 +146,14 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
               dispatch(setRouteDiscipline({ id: route.id, discipline: v as RouteDiscipline }))
             }
           />
+          {pipe && (
+            <OptionalNumberField
+              label={t('route.diameter')}
+              value={route.diameterMm ?? null}
+              testId="route-diameter"
+              onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, diameterMm: v }))}
+            />
+          )}
           {route.discipline === 'all' && (
             <SelectField
               label={t('route.separation.title')}
@@ -194,20 +204,24 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
           </p>
         </>
       )}
-      <OptionalNumberField
-        label={t('route.capacity')}
-        value={e.maxCables}
-        testId="route-capacity"
-        onCommit={(v) => dispatch(updateRouteEdge({ id: e.id, maxCables: v }))}
-      />
-      <p
-        className={e.maxCables !== null && used > e.maxCables ? 'error' : 'meta'}
-        data-testid="route-used"
-      >
-        {e.maxCables !== null
-          ? t('route.occupancy', { used, max: e.maxCables })
-          : t('route.occupancyNoMax', { used })}
-      </p>
+      {!pipe && (
+        <>
+          <OptionalNumberField
+            label={t('route.capacity')}
+            value={e.maxCables}
+            testId="route-capacity"
+            onCommit={(v) => dispatch(updateRouteEdge({ id: e.id, maxCables: v }))}
+          />
+          <p
+            className={e.maxCables !== null && used > e.maxCables ? 'error' : 'meta'}
+            data-testid="route-used"
+          >
+            {e.maxCables !== null
+              ? t('route.occupancy', { used, max: e.maxCables })
+              : t('route.occupancyNoMax', { used })}
+          </p>
+        </>
+      )}
       <label className="check">
         <input
           type="checkbox"

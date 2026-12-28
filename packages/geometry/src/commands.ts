@@ -172,7 +172,8 @@ export const addWalls = defineCommand<AddWallsPayload>('wall.addPolyline', (d, p
       startNode: s,
       endNode: e,
       thicknessMm: p.thicknessMm,
-      heightMm: p.heightMm ?? floor.clearHeightMm,
+      // výška se měří od hrubé desky, stěna má dosáhnout ke stropu
+      heightMm: p.heightMm ?? floor.clearHeightMm + (floor.conduitLayers?.floor.thicknessMm ?? 0),
       type: p.type ?? 'partition',
       layers: structuredClone(layers),
       confidence: p.confidence ?? null,

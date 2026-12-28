@@ -173,3 +173,40 @@ dialog.elevation.model3.full {
   flex: 1 0 280px;
   height: auto;
 }
+
+.section-view svg {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  background: #f4f7fa;
+  border-radius: 10px;
+}
+.model3 .model-floor button[aria-pressed='true'] {
+  background: #dcecff;
+  color: #06599b;
+}
+.space-check {
+  margin-top: 12px;
+}
+.space-check h4 {
+  margin: 12px 0 4px;
+}
+.space-check ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.space-check li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid #dae6ee;
+}
+.space-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}

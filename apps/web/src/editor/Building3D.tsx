@@ -10,10 +10,12 @@ import { Line, OrbitControls, Edges } from '@react-three/drei';
 import { Vector3, Shape, DoubleSide } from 'three';
 import type { Id, PathPoint, Opening } from '@ed/core';
 import {
+  type BuildingModel,
+  buildingModel,
+  wallTopMm,
   updateDevice,
   floorWalls,
   roomFloors,
-  pointInPolygon,
   resolveDevice,
   wallElevation,
   elevationWiring,
@@ -22,6 +24,9 @@ import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
 import { BandLegend, installationBands } from './InstallationBands';
 import { useCables, useRoutingOptions } from './routing';
+import { type SpaceItem, type SpaceReport, isCollision } from '@ed/electrical';
+import { BuildingSection, SOLID_COLORS, SpaceIssues } from './BuildingSection';
+import { SpaceCheck, useSpaceCheck } from './SpaceCheck';
 import './building3d.css';
 
 type XYZ = [number, number, number];
@@ -86,11 +91,16 @@ function supported() {
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
   return !!gl;
 }
-export default function Model({ initial }: { initial: Id }) {
+export default function Model({ initial, onLeave }: { initial: Id; onLeave: () => void }) {
   const { t } = useTranslation();
   const [ok] = useState(supported);
   const p = useProjectStore((s) => s.project);
   const [id, choose] = useState(initial);
+  const { list } = useCables();
+  const building = useMemo(() => buildingModel(p), [p]);
+  const report = useSpaceCheck(p, list);
+  const [view, setView] = useState<'3d' | 'section'>('3d');
+  const [focus, setFocus] = useState<SpaceItem | null>(null);
   return (
     <>
       <div className="model-floor">
@@ -105,13 +115,54 @@ export default function Model({ initial }: { initial: Id }) {
             </option>
           ))}
         </select>
+        {(['3d', 'section'] as const).map((v) => (
+          <button
+            key={v}
+            aria-pressed={view === v}
+            data-testid={`space-view-${v}`}
+            onClick={() => {
+              setView(v);
+              setFocus(null);
+            }}
+          >
+            {t(`space.view.${v}`)}
+          </button>
+        ))}
         <ConduitLayers key={id} floor={p.floors[id]!} />
       </div>
-      {ok ? <Floor key={id} id={id} /> : <p role="alert">{t('model3.error')}</p>}
+      <SpaceIssues project={p} model={building} />
+      {view === 'section' ? (
+        building.solids.length ? (
+          <BuildingSection
+            key={focus?.key ?? ''}
+            project={p}
+            model={building}
+            cables={list}
+            items={report.items}
+            focus={focus}
+          />
+        ) : (
+          <p>{t('model3.empty')}</p>
+        )
+      ) : ok ? (
+        <Floor key={id} id={id} building={building} report={report} />
+      ) : (
+        <p role="alert">{t('model3.error')}</p>
+      )}
+      <SpaceCheck
+        project={p}
+        report={report}
+        model={building}
+        onLeave={onLeave}
+        onSection={(item) => {
+          setFocus(item);
+          setView('section');
+        }}
+      />
     </>
   );
 }
-function Floor({ id }: { id: Id }) {
+function Floor({ id, building, report }: { id: Id; building: BuildingModel; report: SpaceReport }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const { list } = useCables();
@@ -133,6 +184,7 @@ function Floor({ id }: { id: Id }) {
     routes: true,
     sleeves: true,
     bands: false,
+    building: false,
   });
   const [pins] = useState(() => new Map<Id, HTMLButtonElement>());
   const model = useMemo(() => {
@@ -150,22 +202,24 @@ function Floor({ id }: { id: Id }) {
       ...z,
       ceiling: p.rooms[z.id]!.ceilingBuildUpMm ?? top,
     }));
-    function layerShapes(layer: 'mm' | 'ceiling', fallback: number) {
-      return levels.outlines.flatMap((poly) => {
-        const shape = makeShape(poly);
-        const local = zones.filter(
-          (z) =>
-            z[layer] !== fallback && z.polygon.length >= 3 && pointInPolygon(z.polygon[0]!, poly),
-        );
-        shape.holes = local.map((z) => makeShape(z.polygon));
-        return [
-          { shape, mm: fallback },
-          ...local.map((z) => ({ shape: makeShape(z.polygon), mm: z[layer] })),
-        ];
+    // bez skladby je podlaha jen plocha, tělesa dodá společný model
+    const surfaces = levels.base ? [] : levels.outlines.map(makeShape);
+    const el = p.floors[id]!.elevationMm;
+    const whole = flags.building;
+    const solids = building.solids
+      .filter((s) => whole || s.floorId === id)
+      .map((s) => {
+        const shape = makeShape(s.polygon);
+        shape.holes = s.holes.map(makeShape);
+        return {
+          ...s,
+          shape,
+          low: s.z0 - el,
+          depth: s.z1 - s.z0,
+          wallId: s.kind === 'lintel' ? p.openings[s.sourceId]!.wallId : s.sourceId,
+        };
       });
-    }
-    const surfaces = layerShapes('mm', levels.base);
-    const slabs = layerShapes('ceiling', top);
+    const marks = report.items.filter((x) => (whole || x.floorId === id) && isCollision(x));
     const customCeilings = zones.filter((z) => p.rooms[z.id]!.ceilingBuildUpMm != null);
     const walls = axes.map(({ id: key, a, b, thicknessMm }) => {
       const w = p.walls[key]!;
@@ -194,8 +248,8 @@ function Floor({ id }: { id: Id }) {
         thicknessMm,
         planned,
         angle: -Math.atan2(b.y - a.y, b.x - a.x),
-        blocks: blocks(length, w.heightMm, openings, levels.base),
-        bands: installationBands(p, key, profile, length, w.heightMm),
+        blocks: blocks(length, wallTopMm(p, w), openings, levels.base),
+        bands: installationBands(p, key, profile, length, wallTopMm(p, w)),
       };
     });
     const all = Object.values(p.devices).filter((d) => d.floorId === id);
@@ -255,15 +309,12 @@ function Floor({ id }: { id: Id }) {
       y = Math.min(...ys),
       dx = Math.max(...xs) - x,
       dy = Math.max(...ys) - y;
-    const bottom = levels.base;
-    const h = Math.max(
-      height + top,
-      ...slabs.map((s) => height + s.mm),
-      ...axes.map((w) => p.walls[w.id]!.heightMm),
-    );
+    const bottom = Math.max(levels.base, ...solids.map((s) => -s.low));
+    const h = Math.max(height + top, ...solids.map((s) => s.low + s.depth));
     return {
       walls,
-      slabs,
+      solids,
+      marks,
       surfaces,
       bottom,
       customCeilings,
@@ -274,7 +325,7 @@ function Floor({ id }: { id: Id }) {
       center: [-x - dx / 2, (bottom - h) / 2, -y - dy / 2] as XYZ,
       radius: Math.hypot(dx, dy, h + bottom) / 2,
     };
-  }, [p, id, list, byCode, profile]);
+  }, [p, id, list, byCode, profile, building, report, flags.building]);
   if (!model) return <p>{t('model3.empty')}</p>;
   const { radius: r } = model;
   const active = model.devices.find((d) => d.id === selected);
@@ -315,6 +366,7 @@ function Floor({ id }: { id: Id }) {
               routes: true,
               sleeves: true,
               bands: false,
+              building: false,
             });
           }}
         >
@@ -339,100 +391,90 @@ function Floor({ id }: { id: Id }) {
           <hemisphereLight args={['#ffffff', '#c2ceda', 1.8]} />
           <directionalLight position={[4, 9, 5]} intensity={1.9} />
           <group position={model.center}>
-            {model.surfaces.map(({ shape, mm }, i) => (
-              <mesh
-                key={'floor' + i}
-                rotation-x={-Math.PI / 2}
-                position-y={-model.bottom - (mm ? 0 : 2)}
-              >
-                {mm ? (
-                  <extrudeGeometry args={[shape, { depth: mm, bevelEnabled: false }]} />
-                ) : (
-                  <shapeGeometry args={[shape]} />
-                )}
-                <meshStandardMaterial
-                  color="#e5d7c1"
-                  side={DoubleSide}
-                  transparent={mm > 0}
-                  opacity={mm ? 0.46 : 1}
-                  depthWrite={!mm}
-                />
+            {model.surfaces.map((shape, i) => (
+              <mesh key={'floor' + i} rotation-x={-Math.PI / 2} position-y={-2}>
+                <shapeGeometry args={[shape]} />
+                <meshStandardMaterial color={SOLID_COLORS.floorLayer} side={DoubleSide} />
               </mesh>
             ))}
-            {model.slabs.map(({ shape: s, mm }, i) => (
-              <group key={i}>
-                {flags.roof && (
-                  <mesh rotation-x={-Math.PI / 2} position-y={model.height + (mm ? 0 : 2)}>
-                    {mm ? (
-                      <extrudeGeometry args={[s, { depth: mm, bevelEnabled: false }]} />
-                    ) : (
-                      <shapeGeometry args={[s]} />
-                    )}
-                    <meshStandardMaterial
-                      color="#edf1f5"
-                      side={DoubleSide}
-                      transparent={mm > 0}
-                      opacity={mm ? 0.4 : 1}
-                      depthWrite={!mm}
-                    />
-                  </mesh>
-                )}
-              </group>
+            {model.solids.map((s) => {
+              const flat = s.kind === 'ceilingLayer' || s.kind === 'slab';
+              const wall = !flat && s.kind !== 'floorLayer';
+              if ((flat && !flags.roof) || (wall && hidden.includes(s.wallId))) return null;
+              const clear = !wall || flags.ghost;
+              return (
+                <mesh
+                  key={s.id}
+                  rotation-x={-Math.PI / 2}
+                  position-y={s.low}
+                  onClick={(e) => {
+                    if (!wall) return;
+                    if (flags.ghost && e.intersections.some((hit) => hit.object.name === 'device'))
+                      return;
+                    e.stopPropagation();
+                    if (e.delta < 4) hide([...hidden, s.wallId]);
+                  }}
+                >
+                  <extrudeGeometry args={[s.shape, { depth: s.depth, bevelEnabled: false }]} />
+                  <meshStandardMaterial
+                    color={SOLID_COLORS[s.kind]}
+                    side={DoubleSide}
+                    transparent={clear}
+                    depthWrite={!clear}
+                    opacity={!clear ? 1 : wall ? (s.kind === 'wall' ? 0.32 : 0.5) : 0.44}
+                  />
+                  {wall && <Edges color="#607992" transparent opacity={0.55} />}
+                </mesh>
+              );
+            })}
+            {model.marks.map((x) => (
+              <mesh
+                key={x.key}
+                position={[
+                  x.x,
+                  (x.zMm ?? 0) + p.floors[x.floorId]!.elevationMm - p.floors[id]!.elevationMm,
+                  x.y,
+                ]}
+                raycast={() => {}}
+              >
+                <sphereGeometry args={[90, 16, 12]} />
+                <meshBasicMaterial color="#c01818" transparent opacity={0.75} depthTest={false} />
+              </mesh>
             ))}
             {model.walls.map((w) => (
               <group key={w.key} position={[w.a.x, 0, w.a.y]} rotation-y={w.angle}>
-                {!hidden.includes(w.key) &&
+                {flags.bands &&
+                  !hidden.includes(w.key) &&
                   w.blocks.map((b, i) => (
-                    <mesh
-                      key={i}
-                      position={[b.x, b.y, 0]}
-                      onClick={(e) => {
-                        if (
-                          flags.ghost &&
-                          e.intersections.some((hit) => hit.object.name === 'device')
-                        )
-                          return;
-                        e.stopPropagation();
-                        if (e.delta < 4) hide([...hidden, w.key]);
-                      }}
-                    >
-                      <boxGeometry args={[b.w, b.h, w.thicknessMm]} />
-                      <meshStandardMaterial
-                        color="#b4c6d4"
-                        transparent={flags.ghost}
-                        depthWrite={!flags.ghost}
-                        opacity={flags.ghost ? 0.32 : 1}
-                      />
-                      {flags.bands &&
-                        w.bands.map((band, j) => {
-                          const left = Math.max(band.left - b.x, -b.w / 2),
-                            right = Math.min(band.right - b.x, b.w / 2);
-                          const bottom = Math.max(band.bottom - b.y, -b.h / 2),
-                            top = Math.min(band.top - b.y, b.h / 2);
-                          if (right <= left || top <= bottom) return null;
-                          return [-1, 1].map((side) => (
-                            <mesh
-                              key={j + '-' + side}
-                              position={[
-                                (left + right) / 2,
-                                (top + bottom) / 2,
-                                side * (w.thicknessMm / 2 + 0.5),
-                              ]}
-                              rotation-y={side < 0 ? Math.PI : 0}
-                              raycast={() => {}}
-                            >
-                              <planeGeometry args={[right - left, top - bottom]} />
-                              <meshBasicMaterial
-                                color={band.color}
-                                transparent
-                                opacity={flags.ghost ? 0.35 : 0.55}
-                                depthWrite={false}
-                              />
-                            </mesh>
-                          ));
-                        })}
-                      <Edges color="#607992" transparent opacity={0.55} />
-                    </mesh>
+                    <group key={i} position={[b.x, b.y, 0]}>
+                      {w.bands.map((band, j) => {
+                        const left = Math.max(band.left - b.x, -b.w / 2),
+                          right = Math.min(band.right - b.x, b.w / 2);
+                        const bottom = Math.max(band.bottom - b.y, -b.h / 2),
+                          top = Math.min(band.top - b.y, b.h / 2);
+                        if (right <= left || top <= bottom) return null;
+                        return [-1, 1].map((side) => (
+                          <mesh
+                            key={j + '-' + side}
+                            position={[
+                              (left + right) / 2,
+                              (top + bottom) / 2,
+                              side * (w.thicknessMm / 2 + 0.5),
+                            ]}
+                            rotation-y={side < 0 ? Math.PI : 0}
+                            raycast={() => {}}
+                          >
+                            <planeGeometry args={[right - left, top - bottom]} />
+                            <meshBasicMaterial
+                              color={band.color}
+                              transparent
+                              opacity={flags.ghost ? 0.35 : 0.55}
+                              depthWrite={false}
+                            />
+                          </mesh>
+                        ));
+                      })}
+                    </group>
                   ))}
                 {flags.wires &&
                   w.planned.map((points, i) => (

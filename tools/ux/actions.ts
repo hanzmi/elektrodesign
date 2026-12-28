@@ -794,6 +794,25 @@ export const actions: Action[] = [
     { key: 'Esc zmenší, potom zavře' },
   ),
 
+  a(
+    'model.section',
+    'Prohlédnout řez stavbou',
+    'Titulek → 3D → Řez',
+    'Výkres → 3D → Řez',
+    { 'editor/BuildingSection.tsx': ['*'] },
+    'building3d',
+    'Náhled stavby ve 3D',
+  ),
+  a(
+    'model.space',
+    'Zkontrolovat a schválit prostupy a kolize',
+    'Titulek → 3D → Prostupy a kolize',
+    'Výkres → 3D → Prostupy a kolize',
+    { 'editor/SpaceCheck.tsx': ['*'] },
+    'building3d',
+    'Náhled stavby ve 3D',
+  ),
+
   // Vybavení a zóny
   a(
     'equipment.add',

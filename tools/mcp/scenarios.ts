@@ -151,8 +151,14 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Náhled stavby ve 3D',
-    files: ['editor/BuildingPreview.tsx', 'editor/Building3D.tsx'],
-    tools: ['list_geometry', 'gui_screenshot'],
+    files: [
+      'editor/BuildingPreview.tsx',
+      'editor/Building3D.tsx',
+      'editor/BuildingSection.tsx',
+      'editor/SpaceCheck.tsx',
+    ],
+    commands: ['passage.'],
+    tools: ['space_check', 'list_geometry', 'gui_screenshot'],
   },
   {
     name: 'Vybavení a nábytek',

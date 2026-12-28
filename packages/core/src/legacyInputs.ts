@@ -1153,10 +1153,13 @@ const shape140 = z.strictObject({
 const shape141 = z.strictObject({ id: id, label: z.string() });
 const shape142 = z.strictObject({
   id: id,
-  discipline: z.enum(['all', 'electrical', 'lowVoltage']).optional(),
+  discipline: z
+    .enum(['heating', 'all', 'electrical', 'lowVoltage', 'water', 'waste', 'ventilation', 'gas'])
+    .optional(),
   lvSeparation: z
     .union([z.null(), z.literal('partition'), z.literal('conduit'), z.literal('distance')])
     .optional(),
+  diameterMm: z.union([z.null(), z.number()]).optional(),
 });
 const shape143 = z.strictObject({ id: id, zMm: z.number() });
 const shape144 = z.strictObject({ id: id, locked: z.boolean() });

@@ -629,6 +629,7 @@ export const routeSchema = z.strictObject({
   label: z.string().trim().min(1),
   discipline: z.enum(ROUTE_DISCIPLINES),
   lvSeparation: z.enum(LV_SEPARATIONS).nullable(),
+  diameterMm: z.number().positive().optional(),
 });
 
 export const routeEdgeSchema = z.strictObject({
@@ -876,6 +877,21 @@ export const projectSchema = z
         y: z.number(),
         widthMm: z.number().positive(),
         heightMm: z.number().positive(),
+      }),
+    ),
+    passages: z.record(
+      z.string(),
+      z.strictObject({
+        ...entity,
+        name: z.string(),
+        floorId: id,
+        x: z.number(),
+        y: z.number(),
+        zMm: z.number().nullable(),
+        shape: z.enum(['round', 'rect']),
+        widthMm: z.number().positive(),
+        heightMm: z.number().positive(),
+        approval: z.strictObject({ by: z.string().min(1), on: z.iso.date() }).nullable(),
       }),
     ),
     protectionZones: z.record(
@@ -1153,6 +1169,8 @@ export const projectSchema = z
         'Neplatné propojení s vybavením.',
       );
     }
+    for (const x of Object.values(p.passages))
+      ref(x.floorId in p.floors, ['passages', x.id, 'floorId'], 'Podlaží neexistuje.');
     for (const z of Object.values(p.protectionZones))
       ref(z.floorId in p.floors, ['protectionZones', z.id, 'floorId'], 'Podlaží neexistuje.');
     for (const l of Object.values(p.circuitLabels))

@@ -1,4 +1,5 @@
 import {
+  isPipe,
   type CommandContext,
   type Id,
   type Origin,
@@ -199,6 +200,16 @@ export const addRiser = defineCommand<{
     to = p.toNodeId;
   } else to = addNode(d, ctx, p.toFloorId, from, p.zMm);
   const routeId = addRoute(d, ctx, 'S');
+  // stoupačka z potrubí je zase potrubí, kabely jí nepovedou
+  const pipe = Object.values(d.routeEdges)
+    .filter((e) => e.a === p.nodeId || e.b === p.nodeId)
+    .map((e) => d.routes[e.routeId]!)
+    .find((x) => isPipe(x.discipline));
+  if (pipe) {
+    const riser = d.routes[routeId]!;
+    riser.discipline = pipe.discipline;
+    if (pipe.diameterMm !== undefined) riser.diameterMm = pipe.diameterMm;
+  }
   const id = ctx.ids.next();
   d.routeEdges[id] = {
     id,
@@ -332,11 +343,17 @@ export const setRouteDiscipline = defineCommand<{
   id: Id;
   discipline?: RouteDiscipline;
   lvSeparation?: LvSeparation | null;
+  /** Průměr potrubí; null ho smaže. */
+  diameterMm?: number | null;
 }>('route.setDiscipline', (d, p, ctx) => {
   const r = routeOf(d, p.id);
   if (p.discipline !== undefined) r.discipline = p.discipline;
   if (p.lvSeparation !== undefined) r.lvSeparation = p.lvSeparation;
   if (r.discipline !== 'all') r.lvSeparation = null;
+  if (p.diameterMm != null && !(Number.isFinite(p.diameterMm) && p.diameterMm > 0))
+    throw new CommandError('Průměr potrubí je kladné číslo.');
+  if (p.diameterMm != null) r.diameterMm = p.diameterMm;
+  if (p.diameterMm === null || !isPipe(r.discipline)) delete r.diameterMm;
   touch(r, ctx);
 });
 

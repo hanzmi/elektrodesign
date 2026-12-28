@@ -1,14 +1,21 @@
-import type { Id, Point, Project, RouteLaying } from '@ed/core';
+import type { RouteDiscipline, Id, Point, Project, RouteLaying } from '@ed/core';
 import { floorWalls, normalize } from '@ed/geometry';
 import { wallZoneBands } from '@ed/electrical';
 import type { RulesProfile } from '@ed/rules';
 import type Konva from 'konva';
 import { memo } from 'react';
-import { Group, Label, Line, RegularPolygon, Tag, Text } from 'react-konva';
+import { Circle, Group, Label, Line, RegularPolygon, Tag, Text } from 'react-konva';
 import type { Selection } from '../store';
 import { BendHandles } from './BendHandles';
 import { RouteLines, RouteNodes, type StyledRouteLine } from './RouteShapes';
 
+const PIPE_COLOR: Partial<Record<RouteDiscipline, string>> = {
+  water: '#0b78d0',
+  waste: '#7a4b1f',
+  heating: '#c4320a',
+  ventilation: '#4a6b7c',
+  gas: '#a88400',
+};
 /** Barvy uložení tras (M4): drážka, trubky, lišta, žlab, SDK, stoupačka. */
 export const LAYING_COLOR: Record<RouteLaying, string> = {
   wallChase: '#667085',
@@ -54,6 +61,8 @@ export const RouteLayer = memo(function RouteLayer(props: {
     return a && b && (a.floorId === floorId || b.floorId === floorId);
   });
   const w = Math.max(px(3), 25);
+  const colorOf = (e: (typeof edges)[number]) =>
+    PIPE_COLOR[p.routes[e.routeId]?.discipline ?? 'all'] ?? LAYING_COLOR[e.laying];
   const zones: React.ReactNode[] = [];
   if (props.showZones)
     for (const wall of floorWalls(p, floorId)) {
@@ -137,7 +146,7 @@ export const RouteLayer = memo(function RouteLayer(props: {
             sides={3}
             radius={w * 3}
             rotation={up ? 0 : 180}
-            fill={isSel ? SELECTED : LAYING_COLOR.riser}
+            fill={isSel ? SELECTED : colorOf(e)}
             opacity={0.85}
           />
           <Text
@@ -156,7 +165,7 @@ export const RouteLayer = memo(function RouteLayer(props: {
       id: e.id,
       a,
       b,
-      color: isSel || inSelRoute ? SELECTED : LAYING_COLOR[e.laying],
+      color: isSel || inSelRoute ? SELECTED : colorOf(e),
       width: isSel ? w * 1.6 : inSelRoute ? w * 1.3 : w,
       opacity: inSelRoute ? 0.4 : 0.55,
       label:
@@ -173,6 +182,23 @@ export const RouteLayer = memo(function RouteLayer(props: {
     <Group>
       {zones}
       {parts}
+      {Object.values(p.passages)
+        .filter((x) => x.floorId === floorId)
+        .map((x) => {
+          // prostup stěnou je v půdorysu vidět shora: jen šířka, u stropu celý otvor
+          const r = Math.max(px(6), x.widthMm / 2);
+          const color = x.approval ? '#197a3e' : '#b86a00';
+          return (
+            <Group key={x.id} x={x.x} y={x.y} listening={false} name="passage">
+              <Circle radius={r} stroke={color} strokeWidth={Math.max(px(2), 12)} fill="#fff" />
+              <Line
+                points={[-r * 0.7, r * 0.7, r * 0.7, -r * 0.7]}
+                stroke={color}
+                strokeWidth={Math.max(px(1.5), 10)}
+              />
+            </Group>
+          );
+        })}
       {(props.showLabels ? [...longest.entries()] : []).map(([routeId, { e }]) => {
         const a = p.routeNodes[e.a]!;
         const b = p.routeNodes[e.b]!;
@@ -190,7 +216,7 @@ export const RouteLayer = memo(function RouteLayer(props: {
           >
             <Tag
               fill="#fff"
-              stroke={selRoute === routeId ? SELECTED : LAYING_COLOR[e.laying]}
+              stroke={selRoute === routeId ? SELECTED : colorOf(e)}
               strokeWidth={Math.max(px(1), 15)}
               cornerRadius={labelSize * 0.25}
             />

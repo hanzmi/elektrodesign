@@ -1,3 +1,4 @@
+import { isPipe } from '@ed/core';
 import { catalogItemSchema, extraProducts } from '@ed/catalog';
 import type { ControlTarget, Id, PanelDevice, Project } from '@ed/core';
 import { type BomTrade, deviceTrade } from './project-bom';
@@ -89,6 +90,7 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
         : panelDevice(p.panelDevices[t.panelDeviceId]);
   const route = (p: Project, id: Id): Trades => {
     const discipline = p.routes[id]?.discipline;
+    if (discipline && isPipe(discipline)) return ['construction'];
     return discipline === 'lowVoltage'
       ? ['lowVoltage']
       : discipline === 'electrical'
@@ -138,6 +140,7 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
           : isLowVoltageCable(c.kind)
             ? ['lowVoltage']
             : ['electrical'],
+    passages: building,
     routes: (r, p) => route(p, r.id),
     routeEdges: (e, p) => route(p, e.routeId),
     routeNodes: (n, p) => {

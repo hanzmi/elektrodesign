@@ -1,5 +1,5 @@
 import type { CatalogItem } from '@ed/catalog';
-import { CommandError, type Id, type Opening, type Project } from '@ed/core';
+import { isPipe, CommandError, type Id, type Opening, type Project } from '@ed/core';
 import {
   type Vec2,
   add,
@@ -265,7 +265,8 @@ export function floorDrawing(
   let hasRiser = false;
   const lvOnly = o.trade === 'lowVoltage';
   for (const e of Object.values(p.routeEdges)) {
-    if (lvOnly && p.routes[e.routeId]?.discipline === 'electrical') continue;
+    const discipline = p.routes[e.routeId]?.discipline ?? 'all';
+    if (isPipe(discipline) || (lvOnly && discipline === 'electrical')) continue;
     const a = p.routeNodes[e.a];
     const b = p.routeNodes[e.b];
     if (!a || !b) continue;

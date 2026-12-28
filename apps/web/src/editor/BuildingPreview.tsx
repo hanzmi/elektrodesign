@@ -66,7 +66,7 @@ export function BuildingPreview({ disabled }: { disabled: boolean }) {
           </div>
           {open && floorId && (
             <Suspense fallback={<p>{t('model3.loading')}</p>}>
-              <Model initial={floorId} />
+              <Model initial={floorId} onLeave={() => ref.current?.close()} />
             </Suspense>
           )}
         </div>
