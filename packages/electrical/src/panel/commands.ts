@@ -103,6 +103,7 @@ export const updateEnclosure = defineCommand<EnclosureFields & { panelId: Id }>(
   'panel.enclosure',
   (d, { panelId, ...f }) => {
     const p = panelOf(d, panelId);
+    if (p.locked) throw new CommandError(`Rozvaděč ${p.label} je zamčený.`);
     const count = (v: number | null | undefined, name: string) => {
       if (v !== undefined && v !== null && !(Number.isInteger(v) && v > 0))
         throw new CommandError(`${name} musí být kladné celé číslo.`);
