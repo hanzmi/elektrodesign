@@ -1,4 +1,10 @@
-import { extraProducts, type Catalog, type CatalogCategory, type CatalogItem } from '@ed/catalog';
+import {
+  dinProduct,
+  extraProducts,
+  type Catalog,
+  type CatalogCategory,
+  type CatalogItem,
+} from '@ed/catalog';
 import { isCompany, type Id, type Project, type RackDeviceKind } from '@ed/core';
 import {
   masonryQuantities,
@@ -203,7 +209,7 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     fill(line('box:' + JSON.stringify(boxType), { group: 'box', boxType }, 'electrical'));
   for (const row of bom.panelDevices) {
     const device = omit(row, 'labels', 'count');
-    const model = extras.find((v) => v.catalog === 'din' && v.code === device.modelCode);
+    const model = dinProduct(p, device.modelCode);
     fill(
       line(
         'panel:' + JSON.stringify(device),

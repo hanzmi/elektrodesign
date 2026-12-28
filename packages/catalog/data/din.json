@@ -1,0 +1,1856 @@
+[
+  {
+    "catalog": "din",
+    "code": "ABB-2CDS251103R0164",
+    "manufacturer": "ABB",
+    "orderCode": "2CDS251103R0164",
+    "name": "S201-C16NA, 1P+N, C16, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://docs.rs-online.com/fead/A700000016196407.pdf",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "C",
+      "poles": 2,
+      "modules": 2,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 35,
+      "heightMm": 88,
+      "depthMm": 69,
+      "powerLossW": 5
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "ABB-2CDS253103R0165",
+    "manufacturer": "ABB",
+    "orderCode": "2CDS253103R0165",
+    "name": "S203-B16NA, 3P+N, B16, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://docs.rs-online.com/52c9/A700000016194873.pdf",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "B",
+      "poles": 4,
+      "modules": 4,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 70,
+      "heightMm": 88,
+      "depthMm": 69,
+      "powerLossW": 10
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "EATON-242468",
+    "manufacturer": "Eaton",
+    "orderCode": "242468",
+    "name": "PLSM-C6/3-MW, 3P, C6, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://docs.rs-online.com/26ea/A700000014359805.pdf",
+    "parameters": {
+      "ratedCurrentA": 6,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "widthMm": 52.5,
+      "heightMm": 75,
+      "depthMm": 80,
+      "powerLossW": 4.4
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "SE-A9F04116",
+    "manufacturer": "Schneider Electric",
+    "orderCode": "A9F04116",
+    "name": "Acti9 iC60N, 1P, C16, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://docs.rs-online.com/4e48/A700000015874945.pdf",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 91,
+      "depthMm": 78.5
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "HAGER-MBN116",
+    "manufacturer": "Hager",
+    "orderCode": "MBN116",
+    "name": "MBN116, 1P, B16, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://hager.com/cz/katalog/produkt/mbn116",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 17.5,
+      "heightMm": 83,
+      "depthMm": 70,
+      "powerLossW": 2.44
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "SIEMENS-5SL6116-6",
+    "manufacturer": "Siemens",
+    "orderCode": "5SL6116-6",
+    "name": "5SL6116-6, 1P, B16, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://piekarz.pl/pdf/44746",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 90,
+      "depthMm": 76,
+      "powerLossW": 1.9
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41636",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41636",
+    "name": "LTN-6B-1, 1P, B6, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 6,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 2.1
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41638",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41638",
+    "name": "LTN-10B-1, 1P, B10, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 10,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 1.3
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41639",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41639",
+    "name": "LTN-13B-1, 1P, B13, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 13,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 1.7
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41640",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41640",
+    "name": "LTN-16B-1, 1P, B16, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 1.8
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41641",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41641",
+    "name": "LTN-20B-1, 1P, B20, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 20,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 2.2
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41642",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41642",
+    "name": "LTN-25B-1, 1P, B25, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 25,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 2.4
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41643",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41643",
+    "name": "LTN-32B-1, 1P, B32, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 32,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 2.6
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41644",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41644",
+    "name": "LTN-40B-1, 1P, B40, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 40,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 3.6
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41645",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41645",
+    "name": "LTN-50B-1, 1P, B50, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 50,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 4.3
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41646",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41646",
+    "name": "LTN-63B-1, 1P, B63, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 63,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 6
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41653",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41653",
+    "name": "LTN-6C-1, 1P, C6, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 6,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 1.6
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41655",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41655",
+    "name": "LTN-10C-1, 1P, C10, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 10,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 1
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41656",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41656",
+    "name": "LTN-13C-1, 1P, C13, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 13,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 1.4
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41657",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41657",
+    "name": "LTN-16C-1, 1P, C16, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 1.6
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41658",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41658",
+    "name": "LTN-20C-1, 1P, C20, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 20,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 1.7
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41659",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41659",
+    "name": "LTN-25C-1, 1P, C25, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 25,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 2.2
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41660",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41660",
+    "name": "LTN-32C-1, 1P, C32, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 32,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 2.6
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41661",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41661",
+    "name": "LTN-40C-1, 1P, C40, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 40,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 3.5
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41662",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41662",
+    "name": "LTN-50C-1, 1P, C50, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 50,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 3.8
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41663",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41663",
+    "name": "LTN-63C-1, 1P, C63, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 63,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 4.9
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41768",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41768",
+    "name": "LTN-6B-3, 3P, B6, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 6,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 6.3
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41770",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41770",
+    "name": "LTN-10B-3, 3P, B10, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 10,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 3.9
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41771",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41771",
+    "name": "LTN-13B-3, 3P, B13, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 13,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 5.1
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41772",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41772",
+    "name": "LTN-16B-3, 3P, B16, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 5.4
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41773",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41773",
+    "name": "LTN-20B-3, 3P, B20, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 20,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 6.6
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41774",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41774",
+    "name": "LTN-25B-3, 3P, B25, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 25,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 7.2
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41775",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41775",
+    "name": "LTN-32B-3, 3P, B32, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 32,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 7.8
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41776",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41776",
+    "name": "LTN-40B-3, 3P, B40, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 40,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 10.8
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41777",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41777",
+    "name": "LTN-50B-3, 3P, B50, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 50,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 12.9
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41778",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41778",
+    "name": "LTN-63B-3, 3P, B63, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 63,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 18
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41785",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41785",
+    "name": "LTN-6C-3, 3P, C6, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 6,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 4.8
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41787",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41787",
+    "name": "LTN-10C-3, 3P, C10, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 10,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 3
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41788",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41788",
+    "name": "LTN-13C-3, 3P, C13, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 13,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 4.2
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41789",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41789",
+    "name": "LTN-16C-3, 3P, C16, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 4.8
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41790",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41790",
+    "name": "LTN-20C-3, 3P, C20, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 20,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 5.1
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41791",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41791",
+    "name": "LTN-25C-3, 3P, C25, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 25,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 6.6
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41792",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41792",
+    "name": "LTN-32C-3, 3P, C32, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 32,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 7.8
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41793",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41793",
+    "name": "LTN-40C-3, 3P, C40, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 40,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 10.5
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41794",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41794",
+    "name": "LTN-50C-3, 3P, C50, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 50,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 11.4
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "OEZ-41795",
+    "manufacturer": "OEZ",
+    "orderCode": "OEZ:41795",
+    "name": "LTN-63C-3, 3P, C63, 10 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://www.oez.cz/zbozi-prilohy/151349_LTN-MI01-2024-CZ.pdf",
+    "parameters": {
+      "ratedCurrentA": 63,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 10
+    },
+    "technical": {
+      "powerLossW": 14.7
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100004",
+    "manufacturer": "Noark",
+    "orderCode": "100004",
+    "name": "Ex9BN 1P B6, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 6,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100006",
+    "manufacturer": "Noark",
+    "orderCode": "100006",
+    "name": "Ex9BN 1P B10, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 10,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100007",
+    "manufacturer": "Noark",
+    "orderCode": "100007",
+    "name": "Ex9BN 1P B13, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 13,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100008",
+    "manufacturer": "Noark",
+    "orderCode": "100008",
+    "name": "Ex9BN 1P B16, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100009",
+    "manufacturer": "Noark",
+    "orderCode": "100009",
+    "name": "Ex9BN 1P B20, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 20,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100010",
+    "manufacturer": "Noark",
+    "orderCode": "100010",
+    "name": "Ex9BN 1P B25, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 25,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100011",
+    "manufacturer": "Noark",
+    "orderCode": "100011",
+    "name": "Ex9BN 1P B32, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 32,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100012",
+    "manufacturer": "Noark",
+    "orderCode": "100012",
+    "name": "Ex9BN 1P B40, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 40,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100013",
+    "manufacturer": "Noark",
+    "orderCode": "100013",
+    "name": "Ex9BN 1P B50, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 50,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100014",
+    "manufacturer": "Noark",
+    "orderCode": "100014",
+    "name": "Ex9BN 1P B63, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 63,
+      "characteristic": "B",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100094",
+    "manufacturer": "Noark",
+    "orderCode": "100094",
+    "name": "Ex9BN 1P C6, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 6,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100096",
+    "manufacturer": "Noark",
+    "orderCode": "100096",
+    "name": "Ex9BN 1P C10, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 10,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100097",
+    "manufacturer": "Noark",
+    "orderCode": "100097",
+    "name": "Ex9BN 1P C13, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 13,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100098",
+    "manufacturer": "Noark",
+    "orderCode": "100098",
+    "name": "Ex9BN 1P C16, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100099",
+    "manufacturer": "Noark",
+    "orderCode": "100099",
+    "name": "Ex9BN 1P C20, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 20,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100100",
+    "manufacturer": "Noark",
+    "orderCode": "100100",
+    "name": "Ex9BN 1P C25, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 25,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100101",
+    "manufacturer": "Noark",
+    "orderCode": "100101",
+    "name": "Ex9BN 1P C32, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 32,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100102",
+    "manufacturer": "Noark",
+    "orderCode": "100102",
+    "name": "Ex9BN 1P C40, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 40,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100103",
+    "manufacturer": "Noark",
+    "orderCode": "100103",
+    "name": "Ex9BN 1P C50, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 50,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100104",
+    "manufacturer": "Noark",
+    "orderCode": "100104",
+    "name": "Ex9BN 1P C63, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 63,
+      "characteristic": "C",
+      "poles": 1,
+      "modules": 1,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 18,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100049",
+    "manufacturer": "Noark",
+    "orderCode": "100049",
+    "name": "Ex9BN 3P B6, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 6,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100051",
+    "manufacturer": "Noark",
+    "orderCode": "100051",
+    "name": "Ex9BN 3P B10, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 10,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100052",
+    "manufacturer": "Noark",
+    "orderCode": "100052",
+    "name": "Ex9BN 3P B13, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 13,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100053",
+    "manufacturer": "Noark",
+    "orderCode": "100053",
+    "name": "Ex9BN 3P B16, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100054",
+    "manufacturer": "Noark",
+    "orderCode": "100054",
+    "name": "Ex9BN 3P B20, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 20,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100055",
+    "manufacturer": "Noark",
+    "orderCode": "100055",
+    "name": "Ex9BN 3P B25, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 25,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100056",
+    "manufacturer": "Noark",
+    "orderCode": "100056",
+    "name": "Ex9BN 3P B32, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 32,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100057",
+    "manufacturer": "Noark",
+    "orderCode": "100057",
+    "name": "Ex9BN 3P B40, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 40,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100058",
+    "manufacturer": "Noark",
+    "orderCode": "100058",
+    "name": "Ex9BN 3P B50, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 50,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100059",
+    "manufacturer": "Noark",
+    "orderCode": "100059",
+    "name": "Ex9BN 3P B63, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 63,
+      "characteristic": "B",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100139",
+    "manufacturer": "Noark",
+    "orderCode": "100139",
+    "name": "Ex9BN 3P C6, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 6,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100141",
+    "manufacturer": "Noark",
+    "orderCode": "100141",
+    "name": "Ex9BN 3P C10, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 10,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100142",
+    "manufacturer": "Noark",
+    "orderCode": "100142",
+    "name": "Ex9BN 3P C13, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 13,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100143",
+    "manufacturer": "Noark",
+    "orderCode": "100143",
+    "name": "Ex9BN 3P C16, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 16,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100144",
+    "manufacturer": "Noark",
+    "orderCode": "100144",
+    "name": "Ex9BN 3P C20, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 20,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100145",
+    "manufacturer": "Noark",
+    "orderCode": "100145",
+    "name": "Ex9BN 3P C25, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 25,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100146",
+    "manufacturer": "Noark",
+    "orderCode": "100146",
+    "name": "Ex9BN 3P C32, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 32,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100147",
+    "manufacturer": "Noark",
+    "orderCode": "100147",
+    "name": "Ex9BN 3P C40, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 40,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100148",
+    "manufacturer": "Noark",
+    "orderCode": "100148",
+    "name": "Ex9BN 3P C50, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 50,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "NOARK-100149",
+    "manufacturer": "Noark",
+    "orderCode": "100149",
+    "name": "Ex9BN 3P C63, 6 kA",
+    "kind": "breaker",
+    "datasheetUrl": "https://pood.esvika.ee/ProductSpecifications/Download?id=24948",
+    "parameters": {
+      "ratedCurrentA": 63,
+      "characteristic": "C",
+      "poles": 3,
+      "modules": 3,
+      "breakingKa": 6
+    },
+    "technical": {
+      "widthMm": 54,
+      "heightMm": 83
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "MDT-AKS-0216.03",
+    "manufacturer": "MDT",
+    "orderCode": "AKS-0216.03",
+    "name": "AKS-0216.03, spínací aktor 2× 16 A",
+    "kind": "knxActuator",
+    "datasheetUrl": "https://www.mdt-group.com/fileadmin/user_upload/user_upload/download/MDT_DS_Switch_Actuator_AKS_03.pdf",
+    "parameters": {
+      "channels": 2,
+      "channelType": "switch",
+      "modules": 2
+    },
+    "technical": {}
+  },
+  {
+    "catalog": "din",
+    "code": "MDT-AKS-0416.03",
+    "manufacturer": "MDT",
+    "orderCode": "AKS-0416.03",
+    "name": "AKS-0416.03, spínací aktor 4× 16 A",
+    "kind": "knxActuator",
+    "datasheetUrl": "https://www.mdt-group.com/fileadmin/user_upload/user_upload/download/MDT_DS_Switch_Actuator_AKS_03.pdf",
+    "parameters": {
+      "channels": 4,
+      "channelType": "switch",
+      "modules": 4
+    },
+    "technical": {}
+  },
+  {
+    "catalog": "din",
+    "code": "MDT-AKS-0816.03",
+    "manufacturer": "MDT",
+    "orderCode": "AKS-0816.03",
+    "name": "AKS-0816.03, spínací aktor 8× 16 A",
+    "kind": "knxActuator",
+    "datasheetUrl": "https://www.mdt-group.com/fileadmin/user_upload/user_upload/download/MDT_DS_Switch_Actuator_AKS_03.pdf",
+    "parameters": {
+      "channels": 8,
+      "channelType": "switch",
+      "modules": 6
+    },
+    "technical": {}
+  },
+  {
+    "catalog": "din",
+    "code": "MDT-AKS-1216.03",
+    "manufacturer": "MDT",
+    "orderCode": "AKS-1216.03",
+    "name": "AKS-1216.03, spínací aktor 12× 16 A",
+    "kind": "knxActuator",
+    "datasheetUrl": "https://www.mdt-group.com/fileadmin/user_upload/user_upload/download/MDT_DS_Switch_Actuator_AKS_03.pdf",
+    "parameters": {
+      "channels": 12,
+      "channelType": "switch",
+      "modules": 8
+    },
+    "technical": {}
+  },
+  {
+    "catalog": "din",
+    "code": "MDT-AKS-1616.03",
+    "manufacturer": "MDT",
+    "orderCode": "AKS-1616.03",
+    "name": "AKS-1616.03, spínací aktor 16× 16 A",
+    "kind": "knxActuator",
+    "datasheetUrl": "https://www.mdt-group.com/fileadmin/user_upload/user_upload/download/MDT_DS_Switch_Actuator_AKS_03.pdf",
+    "parameters": {
+      "channels": 16,
+      "channelType": "switch",
+      "modules": 8
+    },
+    "technical": {}
+  },
+  {
+    "catalog": "din",
+    "code": "MDT-AKS-2016.03",
+    "manufacturer": "MDT",
+    "orderCode": "AKS-2016.03",
+    "name": "AKS-2016.03, spínací aktor 20× 16 A",
+    "kind": "knxActuator",
+    "datasheetUrl": "https://www.mdt-group.com/fileadmin/user_upload/user_upload/download/MDT_DS_Switch_Actuator_AKS_03.pdf",
+    "parameters": {
+      "channels": 20,
+      "channelType": "switch",
+      "modules": 12
+    },
+    "technical": {}
+  },
+  {
+    "catalog": "din",
+    "code": "MDT-AKS-2416.03",
+    "manufacturer": "MDT",
+    "orderCode": "AKS-2416.03",
+    "name": "AKS-2416.03, spínací aktor 24× 16 A",
+    "kind": "knxActuator",
+    "datasheetUrl": "https://www.mdt-group.com/fileadmin/user_upload/user_upload/download/MDT_DS_Switch_Actuator_AKS_03.pdf",
+    "parameters": {
+      "channels": 24,
+      "channelType": "switch",
+      "modules": 12
+    },
+    "technical": {}
+  },
+  {
+    "catalog": "din",
+    "code": "MW-HDR-100-24",
+    "manufacturer": "Mean Well",
+    "orderCode": "HDR-100-24",
+    "name": "HDR-100-24, 24 V DC, 92 W",
+    "kind": "dcSupply",
+    "datasheetUrl": "https://www.meanwell.com/Upload/PDF/HDR-100/HDR-100-SPEC.PDF",
+    "parameters": {
+      "dcVoltageV": 24,
+      "dcPowerW": 92,
+      "modules": 4
+    },
+    "technical": {
+      "widthMm": 70,
+      "heightMm": 90,
+      "depthMm": 54.5,
+      "efficiencyPct": 90
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "PHOENIX-3209510",
+    "manufacturer": "Phoenix Contact",
+    "orderCode": "3209510",
+    "name": "PT 2,5, řadová svorka 2,5 mm²",
+    "kind": "terminalBlock",
+    "datasheetUrl": "https://media.distrelec.com/Web/Downloads/_t/ds/PhoenixContact_PT25_eng_tds.pdf",
+    "parameters": {
+      "ratedCurrentA": 24
+    },
+    "technical": {
+      "widthMm": 5.2,
+      "heightMm": 48.5,
+      "powerLossW": 0.77,
+      "crossSectionMm2": 2.5,
+      "levels": 1
+    }
+  },
+  {
+    "catalog": "din",
+    "code": "WAGO-2002-1201",
+    "manufacturer": "WAGO",
+    "orderCode": "2002-1201",
+    "name": "2002-1201, řadová svorka 2,5 mm²",
+    "kind": "terminalBlock",
+    "datasheetUrl": "https://www.wago.com/2002-1201",
+    "parameters": {
+      "ratedCurrentA": 24
+    },
+    "technical": {
+      "widthMm": 5.2,
+      "heightMm": 48.5,
+      "depthMm": 39.5,
+      "crossSectionMm2": 2.5,
+      "levels": 1
+    }
+  }
+]

@@ -1,4 +1,4 @@
-import { extraProducts } from '@ed/catalog';
+import { type DinProduct, dinProduct } from '@ed/catalog';
 import {
   dropDrawnCables,
   NO_OUTPUT_KINDS,
@@ -22,11 +22,13 @@ import {
   connectionOfDevice,
   dropCableShape,
   defineCommand,
+  isId,
   sameAssembly,
   removePanelCascade,
   removePanelDeviceCascade,
 } from '@ed/core';
 import type { Draft } from 'immer';
+import { z } from 'zod';
 import { railDevices } from './dc-fuse';
 import { placeAtSlot, previewPanelLayout } from './panel/commands';
 import { firstFreeSlot, railWidth } from './panel/layout';
@@ -389,8 +391,8 @@ export const addPanelDevice = defineCommand<
       review: null,
     };
     if (modelCode !== undefined) {
-      const model = extraProducts(d).find((v) => v.catalog === 'din' && v.code === modelCode);
-      if (!model || model.catalog !== 'din' || model.kind !== kind)
+      const model = dinProduct(d, modelCode);
+      if (!model || model.kind !== kind)
         throw new CommandError('Neznámý nebo neodpovídající model DIN ' + modelCode);
       d.panelDevices[id]!.modelCode = modelCode;
       Object.assign(fields, model.parameters);
@@ -423,9 +425,48 @@ export const updatePanelDevice = defineCommand<PanelDeviceFields & { id: Id }>(
   (d, { id, ...fields }, ctx) => {
     const pd = panelDeviceOf(d, id);
     applyFields(d, pd, fields);
+    // jiné parametry než v technickém listu = už to není tento výrobek
+    const model = dinProduct(d, pd.modelCode);
+    if (model && !matchesDinProduct(pd, model)) delete pd.modelCode;
     // ruční úprava navrženého přístroje ho převezme (opakovaný návrh ho už nesmaže)
     if (ctx.actor === 'user') pd.origin = 'manual';
   },
+);
+
+/** Má přístroj všechny parametry, které výrobek udává? */
+export const matchesDinProduct = (
+  pd: Pick<PanelDevice, 'kind'> & Partial<PanelDevice>,
+  model: DinProduct,
+): boolean =>
+  pd.kind === model.kind &&
+  Object.entries(model.parameters).every(
+    ([k, v]) => v == null || pd[k as keyof typeof model.parameters] === v,
+  );
+
+/**
+ * Přiřadí osazenému přístroji konkrétní výrobek a převezme jeho parametry; připojené prvky, poloha
+ * a chránič zůstanou. null = zrušit výrobek, parametry zůstanou.
+ */
+export const setPanelDeviceModel = defineCommand<{ id: Id; modelCode: string | null }>(
+  'panelDevice.setModel',
+  (d, { id, modelCode }, ctx) => {
+    const pd = panelDeviceOf(d, id);
+    if (pd.locked) throw new CommandError(`${pd.label} je zamčený.`);
+    if (modelCode === null) delete pd.modelCode;
+    else {
+      const model = dinProduct(d, modelCode);
+      if (!model || model.kind !== pd.kind)
+        throw new CommandError('Neznámý nebo neodpovídající model DIN ' + modelCode);
+      const known = Object.entries(model.parameters).filter(([, v]) => v != null);
+      applyFields(d, pd, Object.fromEntries(known) as PanelDeviceFields);
+      pd.modelCode = modelCode;
+    }
+    if (ctx.actor === 'user') pd.origin = 'manual';
+  },
+  z.strictObject({
+    id: z.string().refine((v): v is Id => isId(v), 'Neplatné ID'),
+    modelCode: z.string().min(1).nullable(),
+  }),
 );
 
 /**

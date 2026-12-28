@@ -1300,6 +1300,7 @@ export const actions: Action[] = [
     'Rozvaděče → Přístroje',
     {
       'editor/PanelProperties.tsx': ['*'],
+      'editor/ProductField.tsx': ['*'],
       'editor/PanelView.tsx': ['*'],
       'editor/BlindGroups.tsx': ['*'],
       'editor/LedFuse.tsx': ['*'],

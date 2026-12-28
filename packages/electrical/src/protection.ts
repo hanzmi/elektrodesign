@@ -1,4 +1,4 @@
-import { extraProducts } from '@ed/catalog';
+import { dinProduct } from '@ed/catalog';
 import {
   type ConductorMaterial,
   type CableInsulation,
@@ -465,11 +465,9 @@ export function protectionReport(p: Project, opts: ProtectionOptions): Protectio
   const documentedKa = (pd: PanelDevice) => {
     if (pd.breakingKa === null) return false;
     if (pd.protection?.breaking?.ka === pd.breakingKa) return true;
-    const model = pd.modelCode
-      ? extraProducts(p).find((m) => m.catalog === 'din' && m.code === pd.modelCode)
-      : undefined;
+    const model = dinProduct(p, pd.modelCode);
     return (
-      model?.catalog === 'din' &&
+      !!model &&
       model.parameters.breakingKa === pd.breakingKa &&
       !!(model.datasheetUrl || model.sourceUrl)
     );

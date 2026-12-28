@@ -1,4 +1,4 @@
-import { extraProducts } from '@ed/catalog';
+import { dinProducts } from '@ed/catalog';
 import {
   ACTUATOR_CHANNEL_TYPES,
   type ActuatorChannelType,
@@ -39,6 +39,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ProductField } from './ProductField';
 import { BlindGroups } from './BlindGroups';
 import { DcBars } from './DcBars';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
@@ -73,7 +74,7 @@ export function PanelProperties(props: { deviceId: Id }) {
       </div>
     );
 
-  const models = extraProducts(p).filter((v) => v.catalog === 'din');
+  const models = dinProducts(p);
   const occ = panelOccupancy(p, panel.id, categoryIn(p, byCode), ledChannelsIn(p, byCode));
   const others = Object.values(p.panels).filter((x) => x.id !== panel.id);
   const add = (kind: PanelDeviceKind) =>
@@ -173,10 +174,16 @@ export function PanelProperties(props: { deviceId: Id }) {
             <option value="" disabled>
               + Přístroj DIN z katalogu…
             </option>
-            {models.map((m) => (
-              <option key={m.code} value={m.code}>
-                {m.manufacturer} {m.name} · {m.code}
-              </option>
+            {PANEL_DEVICE_KINDS.filter((k) => models.some((m) => m.kind === k)).map((k) => (
+              <optgroup key={k} label={t(`panelDevice.kind.${k}`)}>
+                {models
+                  .filter((m) => m.kind === k)
+                  .map((m) => (
+                    <option key={m.code} value={m.code}>
+                      {m.manufacturer} {m.name} · {m.code}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
         )}
@@ -286,7 +293,6 @@ function PanelDeviceRow(props: {
       )}
       {props.open && (
         <div className="pd-body">
-          {pd.modelCode && <p>Model · {pd.modelCode}</p>}
           <PanelDeviceParameters pd={pd} />
           {(pd.kind === 'breaker' || pd.kind === 'rcbo') && (
             <SelectField
@@ -470,6 +476,7 @@ export function PanelDeviceParameters({ pd }: { pd: PanelDevice }) {
   ).length;
   return (
     <>
+      <ProductField pd={pd} />
       <TextField
         label={t('panelDevice.label')}
         value={pd.label}
