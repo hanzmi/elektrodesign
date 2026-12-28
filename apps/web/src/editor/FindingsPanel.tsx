@@ -5,6 +5,7 @@ import type { Finding } from '@ed/rules';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { findingMessage } from './findingMessage';
 import { QuickChecks } from './QuickChecks';
 import { useFindingsState, useRoutingOptions } from './routing';
 import { NumberInput } from '../ui/number-field';
@@ -173,16 +174,7 @@ export function FindingsPanel() {
                 onClick={() => go(f)}
               >
                 <span className="finding-sev">{t(`findings.severity_${f.severity}`)}</span>
-                <span className="finding-text">
-                  {f.ruleId === 'CABLE'
-                    ? f.params['label'] + ' · ' + t('cable.finding.' + f.code)
-                    : f.code === 'missingValue'
-                      ? t('findings.missingValue', {
-                          rule: ruleTitle(f.ruleId),
-                          param: f.params['param'],
-                        })
-                      : t(`findings.${f.code}`, f.params)}
-                </span>
+                <span className="finding-text">{findingMessage(t, f, ruleTitle)}</span>
                 <span className="finding-rule">{remedy(f.code) || f.ruleId}</span>
               </button>
             </div>

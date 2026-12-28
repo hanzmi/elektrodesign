@@ -1,5 +1,6 @@
 import type { Id, Project, Wall } from '@ed/core';
 import { pointInPolygon } from './polygon';
+import { resolveDevice } from './devices';
 import { resolveFloorRooms } from './resolve';
 import { projectOnSegment } from './segment';
 import { type Vec2, distance } from './vec2';
@@ -28,4 +29,26 @@ export function placeAt(p: Project, floorId: Id, point: Vec2, reachMm = 300): Pl
     wallId: wall?.id ?? null,
     point: { x: Math.round(point.x), y: Math.round(point.y) },
   };
+}
+
+/** Kolik mm od líce stěny směrem do místnosti se zjišťuje, kam prvek patří. */
+const PROBE_MM = 50;
+/** Místnost prvků podle polohy a strany stěny; mimo místnost null. */
+export function deviceRoomIds(p: Project, ids: Iterable<Id>): Map<Id, Id | null> {
+  const floors = new Map<Id, ReturnType<typeof resolveFloorRooms>['rooms']>();
+  const out = new Map<Id, Id | null>();
+  for (const id of ids) {
+    const d = p.devices[id];
+    if (!d) continue;
+    let rooms = floors.get(d.floorId);
+    if (!rooms) floors.set(d.floorId, (rooms = resolveFloorRooms(p, d.floorId).rooms));
+    const pose = resolveDevice(p, d)?.pose ?? { x: 0, y: 0, rotationDeg: 0 };
+    const rad = (pose.rotationDeg * Math.PI) / 180;
+    const probe = {
+      x: pose.x + PROBE_MM * Math.cos(rad),
+      y: pose.y + PROBE_MM * Math.sin(rad),
+    };
+    out.set(id, rooms.find((r) => r.polygon && pointInPolygon(probe, r.polygon))?.id ?? null);
+  }
+  return out;
 }

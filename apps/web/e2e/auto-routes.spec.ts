@@ -145,7 +145,7 @@ test.describe('automatický návrh kabelových tras', () => {
   test('vedení stropem se bere z nastavení prvku, panel se na něj neptá', async ({ page }) => {
     await setup(page, false);
     await clickMm(page, 600, 200);
-    const entry = page.locator('.entry-field select').first();
+    const entry = page.getByTestId('section-advanced').locator('.entry-field select');
     await entry.selectOption('ceilingConduit');
     await openPanel(page);
     await expect(page.getByTestId('auto-route-laying')).toHaveCount(0);

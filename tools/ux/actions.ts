@@ -548,8 +548,8 @@ export const actions: Action[] = [
     'Sbalit část bočního panelu',
     'Výkres → nadpis části panelu',
     'Společné boční panely',
-    { 'editor/Panel.tsx': ['*'] },
-    '',
+    { 'editor/Panel.tsx': ['*'], 'editor/SelectionCard.tsx': ['selection.section.'] },
+    'selection-card',
     MCP,
   ),
   a(
@@ -564,8 +564,9 @@ export const actions: Action[] = [
       'editor/LinkLayer.tsx': ['*'],
       'editor/RouteLayer.tsx': ['*'],
       'editor/RouteShapes.tsx': ['*'],
+      'editor/Panels.tsx': ['tool-exit'],
     },
-    'tool-select plan-editor',
+    'tool-select plan-editor selection-card',
     MCP,
     {
       key: 'V, Esc. Shift+klik přidá prvek, tažení vybere oblast',
@@ -1696,7 +1697,7 @@ export const actions: Action[] = [
   a(
     'check.open',
     'Otevřít kontroly',
-    'Lišta → Kontroly, Postup projektu → Zkontrolovat projekt',
+    'Lišta → Kontroly, Postup projektu → Zkontrolovat projekt, vybraný objekt → Zobrazit v kontrolách',
     'Společná lišta → Kontroly',
     {
       'editor/FindingsPanel.tsx': [
@@ -1705,8 +1706,9 @@ export const actions: Action[] = [
         'findings.severity_',
         '<summary>',
       ],
+      'editor/SelectionCard.tsx': ['selection.allFindings'],
     },
-    'guide panel-view',
+    'guide panel-view selection-card',
     CHECKS,
   ),
   a(

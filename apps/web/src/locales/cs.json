@@ -4807,5 +4807,45 @@
     "resize": "Šířka panelu {{name}}",
     "resizeHint": "Tažením změníte šířku. Šipky ji mění po krocích, dvojklik nebo Enter ji vrátí.",
     "reset": "Výchozí rozložení panelů"
+  },
+  "selection": {
+    "section": {
+      "place": "Umístění",
+      "wiring": "Zapojení",
+      "params": "Parametry",
+      "results": "Výsledky",
+      "advanced": "Pokročilé"
+    },
+    "noRoom": "Mimo místnost",
+    "locked": "Zamčeno",
+    "lockedHint": "Automatika objekt nezmění. Ručně upravit jde.",
+    "pending": "Ke kontrole",
+    "customTitle": "Ručně nastaveno:",
+    "custom": {
+      "installMode": "instalační režim",
+      "cableEntry": "vedení kabelu",
+      "cableType": "typ kabelu",
+      "cableRoutes": "trasa kabelu",
+      "cableFree": "kabel mimo trasy",
+      "cableLocked": "zamčený kabel",
+      "floorBuildUp": "skladba podlahy",
+      "ceilingBuildUp": "skladba stropu",
+      "openingFloor": "podlaha pro výšku otvoru",
+      "doorSize": "rozměry dveří"
+    },
+    "allFindings": "Zobrazit v kontrolách",
+    "moreFindings_one": "Všechny nálezy ({{count}})",
+    "moreFindings_few": "Všechny nálezy ({{count}})",
+    "moreFindings_other": "Všechny nálezy ({{count}})",
+    "position": "Pozice {{n}} z {{count}} v rámečku. Výška a posun platí pro celý rámeček.",
+    "frame": "Úpravy tady platí pro celý rámeček. Jednu pozici vyberte v Parametrech.",
+    "positions": "Pozice v rámečku",
+    "multiLocked_one": "{{count}} prvek je zamčený. Hromadné úpravy proto nejdou.",
+    "multiLocked_few": "{{count}} prvky jsou zamčené. Hromadné úpravy proto nejdou.",
+    "multiLocked_other": "{{count}} prvků je zamčených. Hromadné úpravy proto nejdou.",
+    "selectDevice": "Vybrat prvek",
+    "exitTool": "Ukončit nástroj",
+    "empty": "Nic není vybráno. Klepněte ve výkresu na stěnu, otvor, místnost, prvek nebo vedení a tady uvidíte jeho vlastnosti.",
+    "unnamed": "Místnost bez názvu"
   }
 }
