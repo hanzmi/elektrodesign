@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<KNX xmlns="http://knx.org/xml/project/20">
+  <ManufacturerData>
+    <Manufacturer RefId="M-00FA">
+      <ApplicationPrograms>
+        <ApplicationProgram Id="M-00FA_A-0001-10-0000" ApplicationNumber="1" ApplicationVersion="16" MaskVersion="MV-07B0" Name="Stmívání 2×">
+          <Static>
+            <ComObjectTable>
+              <ComObject Id="M-00FA_A-0001-10-0000_O-0" Name="" Text="Kanál A" Number="0" FunctionText="Spínání" ObjectSize="1 Bit" ReadFlag="Disabled" WriteFlag="Enabled" CommunicationFlag="Enabled" TransmitFlag="Disabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" DatapointType="DPST-1-1" />
+              <ComObject Id="M-00FA_A-0001-10-0000_O-1" Name="" Text="Kanál A" Number="1" FunctionText="Stmívání" ObjectSize="4 Bit" ReadFlag="Disabled" WriteFlag="Enabled" CommunicationFlag="Enabled" TransmitFlag="Disabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" DatapointType="DPT-3" />
+              <ComObject Id="M-00FA_A-0001-10-0000_O-2" Name="" Text="Kanál A" Number="2" FunctionText="Hodnota" ObjectSize="1 Byte" ReadFlag="Disabled" WriteFlag="Enabled" CommunicationFlag="Enabled" TransmitFlag="Disabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" />
+              <ComObject Id="M-00FA_A-0001-10-0000_O-3" Name="" Text="Kanál A" Number="3" FunctionText="Stav" ObjectSize="1 Bit" ReadFlag="Enabled" WriteFlag="Disabled" CommunicationFlag="Enabled" TransmitFlag="Enabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" DatapointType="DPST-1-1" />
+              <ComObject Id="M-00FA_A-0001-10-0000_O-4" Name="" Text="Kanál B" Number="4" FunctionText="Spínání" ObjectSize="1 Bit" ReadFlag="Disabled" WriteFlag="Enabled" CommunicationFlag="Enabled" TransmitFlag="Disabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" DatapointType="DPST-1-1" />
+            </ComObjectTable>
+            <ComObjectRefs>
+              <ComObjectRef Id="M-00FA_A-0001-10-0000_O-0_R-0" RefId="M-00FA_A-0001-10-0000_O-0" DatapointType="" />
+              <ComObjectRef Id="M-00FA_A-0001-10-0000_O-1_R-1" RefId="M-00FA_A-0001-10-0000_O-1" />
+              <ComObjectRef Id="M-00FA_A-0001-10-0000_O-2_R-2" RefId="M-00FA_A-0001-10-0000_O-2" />
+              <ComObjectRef Id="M-00FA_A-0001-10-0000_O-3_R-3" RefId="M-00FA_A-0001-10-0000_O-3" />
+              <ComObjectRef Id="M-00FA_A-0001-10-0000_O-3_R-3" RefId="M-00FA_A-0001-10-0000_O-3" FunctionText="Stav hodnoty" ObjectSize="1 Byte" DatapointType="DPST-5-1 DPST-5-4" />
+              <ComObjectRef Id="M-00FA_A-0001-10-0000_O-4_R-4" RefId="M-00FA_A-0001-10-0000_O-4" />
+            </ComObjectRefs>
+          </Static>
+        </ApplicationProgram>
+      </ApplicationPrograms>
+    </Manufacturer>
+  </ManufacturerData>
+</KNX>

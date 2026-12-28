@@ -2328,6 +2328,37 @@
         "invalid-xml": "Data projektu ETS jsou poškozená.",
         "unknown": "Projekt ETS se nepodařilo načíst."
       }
+    },
+    "product": {
+      "open": "Ověřit výrobek (.knxprod)",
+      "title": "Výrobek KNX proti návrhu",
+      "hint": "Porovnává datový typ, velikost a směr komunikačních objektů. Které objekty aplikace ukáže, záleží na parametrech v ETS. Do projektu se nic neuloží.",
+      "product": "Výrobek",
+      "program": "Aplikační program",
+      "target": "Přístroj v návrhu",
+      "current": "Odběr ze sběrnice {{ma}} mA",
+      "app": "aplikace {{name}}, verze {{version}}, {{mask}}",
+      "noProgram": "Výrobek nemá v souboru aplikační program.",
+      "noTarget": "Návrh zatím nemá zapojený žádný aktor, vstup ani čidlo KNX.",
+      "role": "Role v návrhu",
+      "needed": "Potřeba",
+      "result": "Shoda",
+      "objects": "Objekty výrobku",
+      "all": "Všechny objekty ({{count}})",
+      "tooFew": "Objektů je méně, než návrh potřebuje.",
+      "match": {
+        "exact": "Stejný datový typ.",
+        "main": "Stejný hlavní typ, význam ověřte.",
+        "size": "Typ neuveden, sedí jen velikost.",
+        "no": "Vhodný objekt chybí."
+      },
+      "error": {
+        "not-zip": "Soubor není archiv databáze výrobků.",
+        "not-knxprod": "V souboru není žádný výrobek KNX (.knxprod).",
+        "invalid-xml": "Data výrobku jsou poškozená.",
+        "missing-program": "Aplikační program v souboru chybí.",
+        "unknown": "Výrobek se nepodařilo načíst."
+      }
     }
   },
   "route": {

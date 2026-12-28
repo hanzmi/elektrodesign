@@ -1138,6 +1138,16 @@ export const actions: Action[] = [
     'Porovnání s projektem ETS',
     FULL,
   ),
+  a(
+    'knx.product',
+    'Ověřit výrobek KNX proti návrhu',
+    'KNX → Ověřit výrobek (.knxprod)',
+    'Zapojení → KNX',
+    { 'editor/KnxProductCheck.tsx': ['*'] },
+    'knxproj',
+    'Ověření výrobku KNX z databáze ETS',
+    FULL,
+  ),
 
   // Osvětlení
   a(
