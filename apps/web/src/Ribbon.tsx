@@ -21,18 +21,14 @@ import {
   ArrowRoutingRegular,
   ArrowUploadRegular,
   BranchForkRegular,
-  BuildingRegular,
   ClipboardTaskListLtrRegular,
   CursorRegular,
   DocumentAddRegular,
-  DocumentArrowUpRegular,
   DocumentPdfRegular,
   DoorRegular,
   DrawShapeRegular,
   DropRegular,
   EyeRegular,
-  FolderOpenRegular,
-  FolderRegular,
   GridRegular,
   PlugConnectedRegular,
   RectangleLandscapeRegular,
@@ -59,7 +55,7 @@ import {
 } from './editor/ToolCatalog';
 import { useCatalog } from './catalog';
 import { CATALOG_GROUPS, catalogGroupOf } from './catalog-groups';
-import { type MainView, type Tool, useProjectStore } from './store';
+import { HOME_VIEWS, type MainView, type Tool, useProjectStore } from './store';
 import { BuildingPreview } from './editor/BuildingPreview';
 import { Lighting } from './editor/LightingButton';
 import { RoomBudget } from './editor/RoomBudgetButton';
@@ -67,7 +63,6 @@ import { SiteDiary } from './editor/SiteDiary';
 import { LazyPart } from './editor/LazyPart';
 import { Switcher } from './ui/controls';
 
-/** Import popisků obvodů z PDF se načítá líně (pdf.js až při otevření). */
 /** Výkres podlaží (M8b) se načítá líně. */
 // Připojený hned po startu: trvalý odkaz se musí obnovit i bez otevření dialogu.
 const LiveMcp = lazy(() => import('./LiveMcp').then((m) => ({ default: m.LiveMcp })));
@@ -77,16 +72,11 @@ const FloorDrawingDialog = lazy(() =>
 const EnergyDialog = lazy(() =>
   import('./editor/EnergyDialog').then((m) => ({ default: m.EnergyDialog })),
 );
-const IfcDialog = lazy(() => import('./editor/IfcDialog').then((m) => ({ default: m.IfcDialog })));
 const HeatDialog = lazy(() =>
   import('./editor/HeatDialog').then((m) => ({ default: m.HeatDialog })),
 );
 const ServicesDialog = lazy(() =>
   import('./editor/ServicesDialog').then((m) => ({ default: m.ServicesDialog })),
-);
-
-const LabelsImportDialog = lazy(() =>
-  import('./import/LabelsImportDialog').then((m) => ({ default: m.LabelsImportDialog })),
 );
 
 /** Zdroje malého napětí na záložce Elektro; při kreslení tras místo potřebuje jejich galerie. */
@@ -420,18 +410,9 @@ const AREA_VIEWS: Record<Area, MainView[]> = {
 const AREAS = Object.keys(AREA_VIEWS) as Area[];
 const areaOf = (v: MainView) => AREAS.find((a) => AREA_VIEWS[a].includes(v))!;
 
-type HomeView = 'files' | 'import' | 'export';
-const HOME_VIEWS: HomeView[] = ['files', 'import', 'export'];
-
 export interface FileActions {
-  onLibrary: () => void;
-  onNew: () => void;
-  onOpen: () => void;
   onSave: () => void;
-  onCatalog: () => void;
   onBom: () => void;
-  onSchemas: () => void;
-  onPanelDocs: () => void;
 }
 
 /**
@@ -524,14 +505,20 @@ export function Ribbon(props: {
   const { t } = useTranslation();
   const { mcpDialog } = props;
   const mainView = useProjectStore((s) => s.mainView);
-  /** Otevřené Domů. Pracovní plocha pod ním zůstává. */
-  const [home, setHome] = useState<HomeView | null>(null);
+  const home = useProjectStore((s) => s.home);
+  const setHome = useProjectStore((s) => s.setHome);
+  const setExportPanel = useProjectStore((s) => s.setExportPanel);
+  const panelId = useProjectStore((s) => s.panelViewId);
+  const firstPanel = useProjectStore(
+    (s) =>
+      Object.values(s.project.panels).sort((a, b) =>
+        a.label.localeCompare(b.label, 'cs', { numeric: true }),
+      )[0]?.id ?? null,
+  );
   const [planView, setPlanView] = useState<PlanView>('plan');
-  const [labelsOpen, setLabelsOpen] = useState(false);
   const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [heatOpen, setHeatOpen] = useState(false);
-  const [ifcOpen, setIfcOpen] = useState(false);
   const [energyOpen, setEnergyOpen] = useState(false);
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
@@ -540,8 +527,7 @@ export function Ribbon(props: {
     if (!target) return;
     setHome(null);
     setPlanView(target);
-  }, [tool]);
-  const setImportOpen = useProjectStore((s) => s.setImportOpen);
+  }, [tool, setHome]);
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
   const area = areaOf(mainView);
@@ -549,8 +535,6 @@ export function Ribbon(props: {
   const last = useRef<Partial<Record<Area, MainView>>>({});
   useEffect(() => {
     last.current[areaOf(mainView)] = mainView;
-    // přechod odjinud (kontrola, vlastnosti) Domů zavře
-    setHome(null);
   }, [mainView]);
   const setTool = useProjectStore((s) => s.setTool);
 
@@ -558,6 +542,7 @@ export function Ribbon(props: {
   const openHome = () => {
     // rozkreslený tvar by pod Domů zůstal bez viditelného nástroje
     if (tool !== 'select') setTool('select');
+    setExportPanel(null);
     setHome('files');
   };
   const openArea = (a: Area) => {
@@ -581,24 +566,40 @@ export function Ribbon(props: {
     </>
   );
   const gallery = hasRibbonGallery(tool);
-  /** Dokumenty všech rozvaděčů: v Exportech i u rozvaděčů. */
-  const panelDocs = (
-    <>
-      <Big
-        icon={<DocumentPdfRegular />}
-        label={t('panelDrawing.exportAll')}
-        onClick={props.file.onSchemas}
-        testId="export-schemas"
-      />
-      <Big
-        icon={<DocumentPdfRegular />}
-        label={t('panelDocs.exportAll')}
-        hint={t('panelDocs.hint')}
-        onClick={props.file.onPanelDocs}
-        testId="export-panel-docs"
-      />
-    </>
+  /** Exporty jsou jen v Domů; odsud s předvybraným rozvaděčem. */
+  const panelExport = (
+    <Big
+      icon={<DocumentPdfRegular />}
+      label={t('home.panelExport')}
+      onClick={() => {
+        setExportPanel(panelId ?? firstPanel);
+        setHome('export');
+      }}
+      testId="panel-export-open"
+    />
   );
+  const homeArea = (
+    <button
+      type="button"
+      data-testid="area-home"
+      disabled={props.disabled}
+      {...(home && { 'aria-current': 'page' as const })}
+      onClick={openHome}
+    >
+      {t('area.home')}
+    </button>
+  );
+  const homeViews = HOME_VIEWS.map((v) => (
+    <button
+      key={v}
+      type="button"
+      aria-pressed={home === v}
+      data-testid={`home-${v}`}
+      onClick={() => setHome(v)}
+    >
+      {t(`home.${v}`)}
+    </button>
+  ));
   const mcp = (
     <dialog
       ref={mcpDialog}
@@ -665,53 +666,61 @@ export function Ribbon(props: {
         {mcp}
         <div className="ribbon-head">
           <nav className="areas" aria-label={t('area.title')}>
-            <button type="button" aria-current="page">
+            {homeArea}
+            <button
+              type="button"
+              data-testid="area-plan"
+              {...(!home && { 'aria-current': 'page' as const })}
+              onClick={() => setHome(null)}
+            >
               {t('area.plan')}
             </button>
             {windows}
           </nav>
           <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
-            {models}
+            {home ? homeViews : models}
           </div>
         </div>
-        <div className={gallery ? 'ribbon-body has-gallery' : 'ribbon-body'}>
-          <Big icon={<DocumentAddRegular />} label={t('setup.title')} onClick={props.wizard} />
-          {(['select', 'wall', 'opening', 'room', 'equipment', 'device'] as const).map((id) => (
-            <ToggleButton
-              key={id}
-              appearance="subtle"
-              checked={tool === id}
-              className="ribbon-btn tool"
-              icon={TOOL_ICONS[id] ?? <CursorRegular />}
-              onClick={() => {
-                select(null);
-                setTool(id);
-              }}
-            >
-              {id === 'device'
-                ? t('setup.electro')
-                : id === 'opening'
-                  ? t('setup.openings')
-                  : id === 'select'
-                    ? t('setup.select')
-                    : t('tool.' + id)}
-            </ToggleButton>
-          ))}
-          {gallery ? (
-            <PlanGallery />
-          ) : (
-            <>
-              <Big
-                icon={<DocumentPdfRegular />}
-                label={t('setup.drawing')}
-                onClick={() => setFloorDrawingOpen(true)}
-                disabled={!floorId}
-              />
-              <Big icon={<TableRegular />} label={t('setup.backup')} onClick={props.file.onBom} />
-              <Big icon={<SaveRegular />} label={t('setup.save')} onClick={props.file.onSave} />
-            </>
-          )}
-        </div>
+        {!home && (
+          <div className={gallery ? 'ribbon-body has-gallery' : 'ribbon-body'}>
+            <Big icon={<DocumentAddRegular />} label={t('setup.title')} onClick={props.wizard} />
+            {(['select', 'wall', 'opening', 'room', 'equipment', 'device'] as const).map((id) => (
+              <ToggleButton
+                key={id}
+                appearance="subtle"
+                checked={tool === id}
+                className="ribbon-btn tool"
+                icon={TOOL_ICONS[id] ?? <CursorRegular />}
+                onClick={() => {
+                  select(null);
+                  setTool(id);
+                }}
+              >
+                {id === 'device'
+                  ? t('setup.electro')
+                  : id === 'opening'
+                    ? t('setup.openings')
+                    : id === 'select'
+                      ? t('setup.select')
+                      : t('tool.' + id)}
+              </ToggleButton>
+            ))}
+            {gallery ? (
+              <PlanGallery />
+            ) : (
+              <>
+                <Big
+                  icon={<DocumentPdfRegular />}
+                  label={t('setup.drawing')}
+                  onClick={() => setFloorDrawingOpen(true)}
+                  disabled={!floorId}
+                />
+                <Big icon={<TableRegular />} label={t('setup.backup')} onClick={props.file.onBom} />
+                <Big icon={<SaveRegular />} label={t('setup.save')} onClick={props.file.onSave} />
+              </>
+            )}
+          </div>
+        )}
         {floorDrawingOpen && (
           <Suspense fallback={null}>
             <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
@@ -724,14 +733,7 @@ export function Ribbon(props: {
       {mcp}
       <div className="ribbon-head">
         <nav className="areas" aria-label={t('area.title')}>
-          <button
-            type="button"
-            data-testid="area-home"
-            {...(home && { 'aria-current': 'page' as const })}
-            onClick={openHome}
-          >
-            {t('area.home')}
-          </button>
+          {homeArea}
           {AREAS.map((a) => (
             <button
               key={a}
@@ -748,17 +750,7 @@ export function Ribbon(props: {
         {(home || area !== 'panels') && (
           <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
             {home ? (
-              HOME_VIEWS.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={home === v}
-                  data-testid={`home-${v}`}
-                  onClick={() => setHome(v)}
-                >
-                  {t(`home.${v}`)}
-                </button>
-              ))
+              homeViews
             ) : area === 'plan' ? (
               <>
                 {PLAN_VIEWS.map((v) => (
@@ -791,92 +783,11 @@ export function Ribbon(props: {
         )}
         {!home && area === 'plan' && <ViewMenu />}
       </div>
-      {(home || area !== 'network') && (
-        <div
-          className={
-            !home && area === 'plan' && gallery ? 'ribbon-body has-gallery' : 'ribbon-body'
-          }
-        >
-          {!home && <ViewActions view={mainView} />}
-          {!home && area === 'panels' && panelDocs}
-          {home === 'files' && (
-            <>
-              <Group label={t('ribbon.file')}>
-                <Big
-                  icon={<FolderRegular />}
-                  label={t('buildings.title')}
-                  onClick={props.file.onLibrary}
-                />
-                <Big
-                  icon={<DocumentAddRegular />}
-                  label={t('action.new')}
-                  onClick={props.file.onNew}
-                />
-                <Big
-                  icon={<FolderOpenRegular />}
-                  label={t('action.open')}
-                  onClick={props.file.onOpen}
-                />
-                <Big icon={<SaveRegular />} label={t('action.save')} onClick={props.file.onSave} />
-              </Group>
-            </>
-          )}
-          {home === 'import' && (
-            <>
-              <Group label={t('ribbon.importGroup')}>
-                <Big
-                  icon={<DocumentArrowUpRegular />}
-                  label={t('ribbon.import')}
-                  hint={t('import.open')}
-                  onClick={() => setImportOpen(true)}
-                  disabled={!floorId}
-                  testId="import-open"
-                />
-                <Big
-                  icon={<DocumentArrowUpRegular />}
-                  label={t('labelsImport.open')}
-                  hint={t('labelsImport.hint')}
-                  onClick={() => setLabelsOpen(true)}
-                  disabled={!floorId}
-                  testId="labels-import-open"
-                />
-                <Big
-                  icon={<TableRegular />}
-                  label={t('catalog.csv')}
-                  onClick={props.file.onCatalog}
-                  testId="import-catalog"
-                />
-                <Big
-                  icon={<BuildingRegular />}
-                  label={t('ifc.open')}
-                  hint={t('ifc.title')}
-                  onClick={() => setIfcOpen(true)}
-                  testId="open-ifc"
-                />
-              </Group>
-            </>
-          )}
-          {home === 'export' && (
-            <>
-              <Group label={t('ribbon.output')}>
-                <Big
-                  icon={<TableRegular />}
-                  label={t('action.exportBom')}
-                  onClick={props.file.onBom}
-                  testId="export-bom"
-                />
-                {panelDocs}
-                <Big
-                  icon={<DocumentPdfRegular />}
-                  label={t('floorDrawing.openAll')}
-                  hint={t('floorDrawing.openHint')}
-                  onClick={() => setFloorDrawingOpen(true)}
-                  testId="export-floors"
-                />
-              </Group>
-            </>
-          )}
-          {!home && area === 'plan' && planView === 'plan' && (
+      {!home && area !== 'network' && (
+        <div className={area === 'plan' && gallery ? 'ribbon-body has-gallery' : 'ribbon-body'}>
+          <ViewActions view={mainView} />
+          {area === 'panels' && panelExport}
+          {area === 'plan' && planView === 'plan' && (
             <>
               <Group label={t('ribbon.draw')} toolbar>
                 <ToolButton id="wall" />
@@ -908,7 +819,7 @@ export function Ribbon(props: {
               <PlanGallery />
             </>
           )}
-          {!home && area === 'plan' && planView === 'electro' && (
+          {area === 'plan' && planView === 'electro' && (
             <>
               <Group label={t('ribbon.tools')} toolbar>
                 <ToolButton id="device" />
@@ -938,19 +849,9 @@ export function Ribbon(props: {
           )}
         </div>
       )}
-      {floorDrawingOpen && (
-        <Suspense fallback={null}>
-          <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
-        </Suspense>
-      )}
       {energyOpen && (
         <Suspense fallback={null}>
           <EnergyDialog onClose={() => setEnergyOpen(false)} />
-        </Suspense>
-      )}
-      {ifcOpen && (
-        <Suspense fallback={null}>
-          <IfcDialog onClose={() => setIfcOpen(false)} />
         </Suspense>
       )}
       {heatOpen && (
@@ -961,11 +862,6 @@ export function Ribbon(props: {
       {servicesOpen && (
         <Suspense fallback={null}>
           <ServicesDialog onClose={() => setServicesOpen(false)} />
-        </Suspense>
-      )}
-      {labelsOpen && (
-        <Suspense fallback={null}>
-          <LabelsImportDialog onClose={() => setLabelsOpen(false)} />
         </Suspense>
       )}
     </div>

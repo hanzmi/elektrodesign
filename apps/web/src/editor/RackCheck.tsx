@@ -93,17 +93,17 @@ export function RackCheck({ rackId }: { rackId: Id }) {
 }
 
 /** Patch list a štítky všech racků. */
-export function RackDocs() {
+export function RackDocs({ empty }: { empty?: string }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const { byCode } = useCatalog();
   const { rows } = useCableTable();
   const [error, setError] = useState<string | null>(null);
   const list = useMemo(() => patchListOf(p, rows, byCode), [p, rows, byCode]);
-  if (!list.rows.length && !list.links.length) return null;
+  if (!list.rows.length && !list.links.length) return empty ? <em>{empty}</em> : null;
   return (
     <section className="knx-line">
-      <h3>{t('rackDocs.title')}</h3>
+      {!empty && <h3>{t('rackDocs.title')}</h3>}
       <div className="knx-line-fields">
         <button data-testid="rack-docs-xlsx" onClick={() => exportPatchXlsx(list, t)}>
           {t('rackDocs.xlsx')}

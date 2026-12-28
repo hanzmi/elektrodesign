@@ -86,8 +86,8 @@ test('ribbon a pravý panel odpovídají pohledu', async ({ page }) => {
 test('hlášení nezůstane v jiném pohledu', async ({ page }) => {
   await newProject(page);
   await ribbonTab(page, 'Exporty');
-  await page.getByTestId('export-schemas').click();
-  await expect(page.locator('.sidebar.right [role="status"]')).toBeVisible();
+  await page.getByTestId('export-bom').click();
+  await expect(page.getByTestId('home-page').getByRole('status')).toBeVisible();
   await openView(page, 'topology');
   await expect(page.locator('.sidebar.right')).toBeHidden();
 });

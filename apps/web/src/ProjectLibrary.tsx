@@ -1,16 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  BuildingHomeRegular,
-  FolderOpenRegular,
-  AddRegular,
-  ArrowRightRegular,
-} from '@fluentui/react-icons';
+import { BuildingHomeRegular, AddRegular, ArrowRightRegular } from '@fluentui/react-icons';
 import { BackupList } from './BackupList';
 import { listProjects, projectCard, type ProjectCard } from './autosave';
 import type { Project } from '@ed/core';
 import { Action } from './ui/controls';
-import { Window, WindowHead } from './ui/window';
 
 function Preview({ lines }: { lines: ProjectCard['lines'] }) {
   if (!lines.length) return <BuildingHomeRegular aria-hidden />;
@@ -51,7 +45,6 @@ export function ProjectLibrary({
   close,
   create,
   open,
-  importFile,
   busy,
   error,
 }: {
@@ -64,7 +57,6 @@ export function ProjectLibrary({
   close: () => void;
   create: (name: string) => void;
   open: (key: string) => void;
-  importFile: () => void;
   busy: boolean;
   error: string | null;
 }) {
@@ -82,35 +74,29 @@ export function ProjectLibrary({
     normalize(c.name).includes(normalize(query)),
   );
   return (
-    <Window
+    // jména ostatních staveb a zálohy klient MCP nevidí
+    <section
       className="buildings"
-      label={t(view === 'backups' ? 'backup.title' : 'buildings.title')}
+      data-testid="project-library"
+      data-mcp-private=""
       aria-labelledby="buildings-title"
-      heading={
-        <h2 id="buildings-title">{t(view === 'backups' ? 'backup.title' : 'buildings.title')}</h2>
-      }
-      kind="view"
-      busy={busy}
-      closeLabel={t('buildings.back')}
-      onClose={close}
     >
-      <WindowHead>
-        <Action
-          disabled={busy}
-          onClick={() => setView(view === 'backups' ? 'projects' : 'backups')}
-        >
-          {t(view === 'backups' ? 'buildings.title' : 'backup.title')}
-        </Action>
-      </WindowHead>
+      <header>
+        <h2 id="buildings-title">{t(view === 'backups' ? 'backup.title' : 'buildings.title')}</h2>
+        {view === 'backups' && (
+          <Action disabled={busy} onClick={() => setView('projects')}>
+            {t('buildings.title')}
+          </Action>
+        )}
+      </header>
       {view === 'backups' ? (
         <BackupList current={current} busy={busy} create={backupNow} restore={restoreBackup} />
       ) : (
         <>
-          <p>{t('buildings.local')}</p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (name.trim() && !busy) create(name.trim());
+              if (!busy) create(name.trim());
             }}
           >
             <label>
@@ -121,16 +107,12 @@ export function ProjectLibrary({
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
-            <button className="create primary" disabled={busy || !name.trim()}>
+            <button className="create primary" disabled={busy}>
               <AddRegular />
               {t('buildings.create')}
             </button>
             <button type="button" disabled={busy} onClick={() => wizard(name.trim())}>
               {t('setup.wizard')}
-            </button>
-            <button type="button" disabled={busy} onClick={importFile}>
-              <FolderOpenRegular />
-              {t('buildings.import')}
             </button>
           </form>
           {(error || failed) && <p role="alert">{error || t('buildings.failed')}</p>}
@@ -178,6 +160,6 @@ export function ProjectLibrary({
           </div>
         </>
       )}
-    </Window>
+    </section>
   );
 }

@@ -33,7 +33,7 @@ test('soubor otevřený během zakládání nového projektu se neztratí', asyn
       }),
   );
   await ribbonTab(page, 'Domů');
-  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await page.getByRole('button', { name: 'Vytvořit stavbu' }).click();
   await page
     .getByTestId('open-input')
     .setInputFiles({ name: 'chata.edc', mimeType: 'application/zip', buffer: file });

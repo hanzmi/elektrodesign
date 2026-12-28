@@ -30,8 +30,8 @@ describe('pokrytí aplikace přes MCP', () => {
     ['modul exportu', withGui('export/ifc.ts', ''), 'Soubor export/ifc.ts nemá scénář.'],
     [
       'stažení souboru',
-      withGui('editor/CablesView.tsx', 'downloadBytes(x)'),
-      'editor/CablesView.tsx: výstupů v kódu 2, v mapě 1.',
+      withGui('editor/CableExport.tsx', 'downloadBytes(x)'),
+      'editor/CableExport.tsx: výstupů v kódu 2, v mapě 1.',
     ],
     [
       'stažení vlastním odkazem',

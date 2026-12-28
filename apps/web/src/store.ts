@@ -197,6 +197,15 @@ interface ProjectStore {
   setMainView: (v: MainView) => void;
   /** Pohled, na který se čeká, dokud uživatel nerozhodne o nepoužitém návrhu. */
   leavingTo: MainView | null;
+  /** Otevřené Domů. Pracovní pohled pod ním zůstává a přechod do pohledu ho zavře. */
+  home: HomeView | null;
+  setHome: (home: HomeView | null) => void;
+  /** Rozvaděč předvybraný v exportech; null = všechny. */
+  exportPanel: Id | null;
+  setExportPanel: (id: Id | null) => void;
+  /** Stav odkazů MCP pro Nastavení. */
+  mcpStatus: 'off' | 'waiting' | 'on';
+  setMcpStatus: (mcpStatus: 'off' | 'waiting' | 'on') => void;
   answerLeaving: (leave: boolean) => void;
   /** Otevřený návrh zapojení s náhledem (M3b); změna projektu ho zahodí. */
   proposal: Proposal | null;
@@ -217,6 +226,8 @@ interface ProjectStore {
   setImportOpen: (open: boolean) => void;
 }
 
+export const HOME_VIEWS = ['files', 'import', 'export', 'settings'] as const;
+export type HomeView = (typeof HOME_VIEWS)[number];
 export type MainView = 'plan' | 'topology' | 'knx' | 'cables' | 'panel' | 'rack' | 'alarm';
 export type PanelSub = 'front' | 'schema' | 'circuits' | 'loads' | 'protection' | 'check' | '3d';
 
@@ -349,13 +360,19 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     setMainView: (mainView) => {
       const { proposal, routePlan } = get();
       if (mainView !== 'plan' && (proposal || routePlan)) set({ leavingTo: mainView });
-      else set({ mainView, pick: null, ...(mainView !== 'plan' && NO_PROPOSAL) });
+      else set({ mainView, home: null, pick: null, ...(mainView !== 'plan' && NO_PROPOSAL) });
     },
     leavingTo: null,
+    home: null,
+    setHome: (home) => set({ home }),
+    exportPanel: null,
+    setExportPanel: (exportPanel) => set({ exportPanel }),
+    mcpStatus: 'off',
+    setMcpStatus: (mcpStatus) => set({ mcpStatus }),
     answerLeaving: (leave) =>
       set(({ leavingTo }) => ({
         leavingTo: null,
-        ...(leave && leavingTo && { mainView: leavingTo, pick: null, ...NO_PROPOSAL }),
+        ...(leave && leavingTo && { mainView: leavingTo, home: null, pick: null, ...NO_PROPOSAL }),
       })),
     proposal: null,
     setProposal: (proposal) => set({ proposal }),
@@ -414,6 +431,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         focusRequest: null,
         settings: { ...get().settings, riserFloorId: null, routeTargetId: null, deviceCode: null },
         mainView: 'plan',
+        home: null,
+        exportPanel: null,
         leavingTo: null,
         findingsOpen: false,
         helpOpen: false,

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { newProject, openMore } from './helpers';
+import { newProject, ribbonTab } from './helpers';
 
 test('průvodce vytvoří pokoj podle světlých rozměrů a uchová režim', async ({ page }) => {
   await newProject(page);
@@ -25,16 +25,17 @@ test('průvodce vytvoří pokoj podle světlých rozměrů a uchová režim', as
   await expect(page.getByTestId('catalog-panel')).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('basic-tools')).toBeVisible();
-  await openMore(page, 'Všechny nástroje');
+  await ribbonTab(page, 'Nastavení');
+  await page.getByRole('button', { name: 'Všechny nástroje' }).click();
   await expect(page.getByTestId('area-wiring')).toBeVisible();
   await expect(page.getByLabel('Název projektu')).toHaveValue('Pokoj pro hosty');
 });
 test('ukázkový byt se vytvoří samostatně, zrušení průvodce ho nezmění', async ({ page }) => {
   await newProject(page);
-  await openMore(page, 'Moje stavby');
+  await ribbonTab(page, 'Domů');
   await page.getByLabel('Název nové stavby').fill('Byt v Brně');
-  await page.getByRole('dialog').getByText('Začít s průvodcem').click();
-  await expect(page.getByLabel('Název nové stavby')).toHaveValue('Byt v Brně');
+  await page.getByTestId('project-library').getByText('Začít s průvodcem').click();
+  await expect(page.getByRole('dialog').getByLabel('Název nové stavby')).toHaveValue('Byt v Brně');
   await page.getByText('Vyzkoušet ukázkový byt').click();
   await page.getByText('Vytvořit a pokračovat').click();
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 7 · Otvory: 4 · Místnosti: 2');

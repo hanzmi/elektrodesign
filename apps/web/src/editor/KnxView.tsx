@@ -1,7 +1,6 @@
 import {
   type BusMemberRef,
   type Id,
-  type ControlFunction,
   type ControlTarget,
   GROUP_ADDRESS_SCHEMES,
   type GroupAddressScheme,
@@ -11,8 +10,6 @@ import {
   busLineLengths,
   busLineReport,
   knxIndex,
-  groupAddressCsv,
-  groupAddressXml,
   gaDpt,
   parseGroupAddress,
   setBusLineOrder,
@@ -25,7 +22,6 @@ import { loadBuiltinProfile } from '@ed/rules';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
-import { downloadBytes } from '../file';
 import { useProjectStore } from '../store';
 import { deviceCaption, functionName } from '../proposalText';
 import { useCircuitLabels } from './circuit-labels';
@@ -33,7 +29,7 @@ import { metres, useCables, useRoutingOptions } from './routing';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { KnxEtsImport } from './KnxEtsImport';
 import { KnxFunctions } from './KnxFunctions';
-import { KnxHandover } from './KnxHandover';
+import { KnxExports } from './KnxExports';
 import { KnxPlanDialog } from './KnxPlanDialog';
 import { KnxProductCheck } from './KnxProductCheck';
 import { KnxSchemeEditor } from './KnxSchemeEditor';
@@ -170,30 +166,7 @@ export function KnxView() {
             onChange={(v) => dispatch(setGroupAddressScheme({ scheme: v as GroupAddressScheme }))}
           />
           <KnxPlanDialog />
-          {(['csv', 'xml'] as const).map((format) => (
-            <button
-              key={format}
-              data-testid={format === 'csv' ? 'knx-export' : 'knx-export-xml'}
-              disabled={gas.length === 0}
-              onClick={() => {
-                const options = {
-                  functionName: (f: ControlFunction) => t(`link.function.${f}`),
-                  itemOf: (c: string) => byCode.get(c) ?? null,
-                  verifyText: t('knx.verify'),
-                };
-                const text =
-                  format === 'csv' ? groupAddressCsv(p, options) : groupAddressXml(p, options);
-                downloadBytes(
-                  new TextEncoder().encode(text),
-                  `${t('knx.fileName')}.${format}`,
-                  format === 'csv' ? 'text/csv' : 'application/xml',
-                );
-              }}
-            >
-              {t(format === 'csv' ? 'knx.export' : 'knx.exportXml')}
-            </button>
-          ))}
-          <KnxHandover />
+          <KnxExports />
           <KnxEtsImport memberText={memberText} />
           <KnxProductCheck memberText={memberText} />
         </div>

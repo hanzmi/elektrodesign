@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { newProject, drawTwoRooms, drawPolyline, selectMode, clickMm, ribbonTab } from './helpers';
+import { clickMm, drawPolyline, drawTwoRooms, newProject, ribbonTab, selectMode } from './helpers';
 test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', async ({ page }) => {
   await newProject(page);
   await drawPolyline(
@@ -159,7 +159,7 @@ test('PDF faktury přežije obnovení i přenos .edc a lze jej odebrat', async (
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
   const buffer = await readFile((await (await saved).path())!);
   await ribbonTab(page, 'Domů');
-  await page.getByRole('button', { name: 'Nový projekt' }).click();
+  await page.getByRole('button', { name: 'Vytvořit stavbu' }).click();
   await expect(page.getByTestId('save-state')).not.toHaveText('Ukládám…');
   await page
     .getByTestId('open-input')

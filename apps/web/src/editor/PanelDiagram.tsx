@@ -44,44 +44,52 @@ export function useDrawing(panelId: Id): PanelDrawing {
   return useMemo(() => drawingOf(p, panelId, rows, t), [p, panelId, rows, t]);
 }
 
+/** Schéma jednoho rozvaděče do PDF a SVG. */
+export function PanelSchemaExports(props: { panelId: Id }) {
+  const { t } = useTranslation();
+  const d = useDrawing(props.panelId);
+  const label = useProjectStore((s) => s.project.panels[props.panelId]?.label ?? '');
+  const title = t('panelDrawing.drawingTitle', { label });
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="row panel-sld-actions">
+      <Button
+        size="small"
+        icon={<ArrowDownloadRegular />}
+        data-testid="panel-export-svg"
+        onClick={() => exportSchemaSvg(d, title, title)}
+      >
+        {t('panelDrawing.exportSvg')}
+      </Button>
+      <Button
+        size="small"
+        icon={<ArrowDownloadRegular />}
+        data-testid="panel-export-pdf"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void exportSchemaPdf([d], title, title).finally(() => setBusy(false));
+        }}
+      >
+        {t('panelDrawing.exportPdf')}
+      </Button>
+      <span className="meta">{t('panelDrawing.sheets', { count: d.sheets.length })}</span>
+    </div>
+  );
+}
+
 export function PanelSchema(props: {
   panelId: Id;
   selected: Id | null;
   onSelect: (id: Id | null) => void;
 }) {
-  const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const d = useDrawing(props.panelId);
-  const label = p.panels[props.panelId]?.label ?? '';
-  const title = t('panelDrawing.drawingTitle', { label });
-  const [busy, setBusy] = useState(false);
   const labelOf = (id: Id) => p.panelDevices[id]?.label ?? '';
   const kindOf = (id: Id) => p.panelDevices[id]?.kind ?? '';
   return (
     <div className="panel-sld-wrap">
-      <div className="row panel-sld-actions">
-        <Button
-          size="small"
-          icon={<ArrowDownloadRegular />}
-          data-testid="panel-export-svg"
-          onClick={() => exportSchemaSvg(d, title, title)}
-        >
-          {t('panelDrawing.exportSvg')}
-        </Button>
-        <Button
-          size="small"
-          icon={<ArrowDownloadRegular />}
-          data-testid="panel-export-pdf"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void exportSchemaPdf([d], title, title).finally(() => setBusy(false));
-          }}
-        >
-          {t('panelDrawing.exportPdf')}
-        </Button>
-        <span className="meta">{t('panelDrawing.sheets', { count: d.sheets.length })}</span>
-      </div>
+      <PanelSchemaExports panelId={props.panelId} />
       <div className="panel-sld" data-testid="panel-sld">
         {d.sheets.map((sheet, si) => (
           <svg
@@ -133,6 +141,42 @@ export function PanelSchema(props: {
   );
 }
 
+/** Tabulka obvodů jednoho rozvaděče do XLSX a PDF; bez obvodů není co stáhnout. */
+export function PanelCircuitExports(props: { panelId: Id }) {
+  const { t } = useTranslation();
+  const rows = useCircuitRows(props.panelId);
+  const p = useProjectStore((s) => s.project);
+  const [busy, setBusy] = useState(false);
+  if (!rows.length) return null;
+  const title = t('circuitTable.title', { label: p.panels[props.panelId]?.label ?? '' });
+  return (
+    <div className="row panel-sld-actions">
+      <Button
+        size="small"
+        icon={<ArrowDownloadRegular />}
+        data-testid="circuits-export-xlsx"
+        onClick={() => exportCircuitXlsx(rows, t, title)}
+      >
+        {t('circuitTable.exportXlsx')}
+      </Button>
+      <Button
+        size="small"
+        icon={<ArrowDownloadRegular />}
+        data-testid="circuits-export-pdf"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void exportSheetsPdf(circuitSheetsOf(p, props.panelId, rows, t), title, title).finally(
+            () => setBusy(false),
+          );
+        }}
+      >
+        {t('circuitTable.exportPdf')}
+      </Button>
+    </div>
+  );
+}
+
 export function CircuitTableView(props: {
   panelId: Id;
   selected: Id | null;
@@ -140,38 +184,12 @@ export function CircuitTableView(props: {
 }) {
   const { t } = useTranslation();
   const rows = useCircuitRows(props.panelId);
-  const p = useProjectStore((s) => s.project);
-  const [busy, setBusy] = useState(false);
   if (!rows.length) return <p className="hint">{t('circuits.none')}</p>;
-  const title = t('circuitTable.title', { label: p.panels[props.panelId]?.label ?? '' });
   const num = (v: number | null, digits = 0) =>
     v === null ? '—' : v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
   return (
     <>
-      <div className="row panel-sld-actions">
-        <Button
-          size="small"
-          icon={<ArrowDownloadRegular />}
-          data-testid="circuits-export-xlsx"
-          onClick={() => exportCircuitXlsx(rows, t, title)}
-        >
-          {t('circuitTable.exportXlsx')}
-        </Button>
-        <Button
-          size="small"
-          icon={<ArrowDownloadRegular />}
-          data-testid="circuits-export-pdf"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void exportSheetsPdf(circuitSheetsOf(p, props.panelId, rows, t), title, title).finally(
-              () => setBusy(false),
-            );
-          }}
-        >
-          {t('circuitTable.exportPdf')}
-        </Button>
-      </div>
+      <PanelCircuitExports panelId={props.panelId} />
       <table className="circuit-table" data-testid="circuit-table">
         <thead>
           <tr>

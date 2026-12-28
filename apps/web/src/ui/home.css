@@ -1,0 +1,99 @@
+/* Domů: stavby, importy, exporty a nastavení (#137) */
+.home-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px clamp(12px, 4vw, 48px) 32px;
+  background: var(--colorNeutralBackground1);
+}
+.home-page > * {
+  max-width: 1040px;
+}
+.home-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.home-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.home-list > li > div:first-child {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 320px;
+  gap: 2px;
+}
+.home-list span {
+  color: var(--muted);
+}
+.home-list em {
+  color: #8a4b00;
+  font-style: normal;
+}
+.home-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.home-actions:empty {
+  display: none;
+}
+.home-actions select {
+  width: auto;
+  max-width: 220px;
+}
+.home-parts {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.home-parts > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.home-actions .knx-line {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.mcp-status::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #8593a1;
+}
+.mcp-status[data-state='on']::before {
+  background: #178a4c;
+}
+.mcp-status[data-state='waiting']::before {
+  background: #c27400;
+}
+.home-page .buildings {
+  width: auto;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.home-page .buildings > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.home-page .buildings > header > :first-child {
+  margin-right: auto;
+}

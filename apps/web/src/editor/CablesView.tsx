@@ -8,15 +8,11 @@ import {
 import { resolveDevice } from '@ed/geometry';
 import { ruleParam } from '@ed/rules';
 import { useTranslation } from 'react-i18next';
-import { cableWorkbook } from '../bom-export';
-import { useCatalog } from '../catalog';
-import { downloadBytes } from '../file';
 import { useProjectStore } from '../store';
+import { CableExport } from './CableExport';
 import { CableSizing } from './CableSizing';
 import { OptionalNumberField } from './fields';
 import { metres, useCableTable, useRoutingOptions } from './routing';
-
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const ZONE_KEYS = [
   ['topFromCeilingMm', 'zoneTop'],
@@ -42,7 +38,6 @@ export function CablesView() {
     updateSettings,
     settings,
   } = useProjectStore();
-  const { catalog } = useCatalog();
   const { profile } = useRoutingOptions();
   const full = useCableTable();
   // filtr profese z ribbonu (Elektro / Slaboproud, v2 S2)
@@ -62,16 +57,7 @@ export function CablesView() {
       <section>
         <div className="cables-head">
           <h3>{t('cables.title')}</h3>
-          <button
-            data-testid="cables-export"
-            disabled={table.rows.length === 0}
-            onClick={() => {
-              const bytes = cableWorkbook(p, catalog, t);
-              if (bytes) downloadBytes(bytes, 'kabelova-tabulka.xlsx', XLSX_MIME);
-            }}
-          >
-            {t('cables.export')}
-          </button>
+          <CableExport />
         </div>
         {table.rows.some(
           (r) =>

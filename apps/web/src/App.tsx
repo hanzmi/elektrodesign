@@ -15,25 +15,8 @@ import {
 } from '@ed/geometry';
 import { removePanelDevice } from '@ed/electrical';
 import { EdcError, loadEdc, saveEdc, usedAssets } from '@ed/io';
-import {
-  Button,
-  FluentProvider,
-  Tooltip,
-  webLightTheme,
-  Menu,
-  MenuItem,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
-} from '@fluentui/react-components';
-import {
-  ArrowRedoRegular,
-  ArrowUndoRegular,
-  FlashRegular,
-  FolderRegular,
-  OptionsRegular,
-  UsbPlugRegular,
-} from '@fluentui/react-icons';
+import { Button, FluentProvider, Tooltip, webLightTheme } from '@fluentui/react-components';
+import { ArrowRedoRegular, ArrowUndoRegular, FlashRegular } from '@fluentui/react-icons';
 import {
   type ChangeEvent,
   Suspense,
@@ -70,7 +53,8 @@ import {
   readBackup,
 } from './backups';
 import type { BackupMeta } from './db';
-import { bomWorkbook } from './bom-export';
+import { downloadBom } from './bom-export';
+import { HomePage } from './HomePage';
 import { useCatalog } from './catalog';
 import { CatalogCsv, CatalogPanel } from './editor/CatalogPanel';
 import { ProjectGuide, Welcome, RoomList } from './editor/ProjectGuide';
@@ -92,10 +76,7 @@ import {
 } from './editor/SecondaryView';
 import { FindingsPanel } from './editor/FindingsPanel';
 import { HelpPanel } from './editor/HelpPanel';
-import { XLSX_MIME, downloadBytes, projectFileName } from './file';
-import { allPanelDocs, exportSheetsPdf } from './export/panel-docs';
-import { allPanelDrawings, exportSchemaPdf } from './export/panel-drawing';
-import { useRoutingOptions } from './editor/routing';
+import { downloadBytes, projectFileName } from './file';
 import { ignoresProjectShortcuts, isPlanShortcutTarget } from './shortcuts';
 import { newProject, useProjectStore } from './store';
 
@@ -144,10 +125,15 @@ export function App() {
   const [wizardName, setWizardName] = useState('');
   const launch = (name = '') => {
     setWizardName(name);
-    setShowLibrary(false);
     setWizard(true);
   };
-  const [library, setShowLibrary] = useState<false | 'projects' | 'backups'>(false);
+  const home = useProjectStore((s) => s.home);
+  const setHome = useProjectStore((s) => s.setHome);
+  const [backupsShown, setBackupsShown] = useState(false);
+  // příští otevření Domů začne přehledem staveb
+  useEffect(() => {
+    if (home !== 'files') setBackupsShown(false);
+  }, [home]);
   const [busy, setBusy] = useState(false);
   const switching = useRef(false);
   /** Běžící přepnutí projektu; otevření souboru na jeho konec počká. */
@@ -178,10 +164,13 @@ export function App() {
   };
   const fileInput = useRef<HTMLInputElement>(null);
   const mcpDialog = useRef<HTMLDialogElement>(null);
-  const openLibrary = () => {
-    setMessage(null);
-    setShowLibrary('projects');
-  };
+  const save = () =>
+    run(() =>
+      downloadBytes(
+        saveEdc(project, { assets: usedAssets(project, assets) }),
+        projectFileName(project.name),
+      ),
+    );
   const [legendHost, setLegendHost] = useState<HTMLDivElement | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
   const size = useSize(canvasBox);
@@ -342,7 +331,7 @@ export function App() {
       setSaveState('saved');
       afterSave(doc);
       setMessage(null);
-      setShowLibrary(false);
+      setHome(null);
       return true;
     } catch (error) {
       storageError(error);
@@ -396,7 +385,6 @@ export function App() {
   });
   useEffect(() => setPicks([]), [tool, store.floorId]);
 
-  const routingOpts = useRoutingOptions();
   const run = (fn: () => void) => {
     try {
       setMessage(null);
@@ -423,6 +411,8 @@ export function App() {
         redo();
         return;
       }
+      // Domů výkres zakrývá, mazat a měnit nástroj pod ním nejde
+      if (home) return;
       // rozvaděč: Delete smaže vybraný přístroj
       if (
         mainView === 'panel' &&
@@ -578,35 +568,6 @@ export function App() {
           <span className="sep" />
           <FindingsToggle />
           <HelpToggle />
-          <Menu>
-            <MenuTrigger disableButtonEnhancement>
-              <Button className="titlebar-btn" appearance="transparent" data-testid="more-menu">
-                {t('more.title')}
-              </Button>
-            </MenuTrigger>
-            <MenuPopover>
-              <MenuList>
-                <MenuItem
-                  icon={<FolderRegular />}
-                  data-mcp-skip=""
-                  disabled={!ready || busy}
-                  onClick={openLibrary}
-                >
-                  {t('buildings.title')}
-                </MenuItem>
-                <MenuItem icon={<OptionsRegular />} onClick={() => changeMode(!simple)}>
-                  {t(simple ? 'setup.full' : 'setup.basic')}
-                </MenuItem>
-                <MenuItem
-                  icon={<UsbPlugRegular />}
-                  data-testid="export-mcp"
-                  onClick={() => mcpDialog.current?.showModal()}
-                >
-                  {t('more.mcp')}
-                </MenuItem>
-              </MenuList>
-            </MenuPopover>
-          </Menu>
           <BugReport />
         </header>
         <input
@@ -637,74 +598,18 @@ export function App() {
             }}
           />
         )}
-        {library && (
-          <ProjectLibrary
-            wizard={launch}
-            current={project}
-            busy={busy}
-            error={saveError ?? (message?.kind === 'error' ? message.text : null)}
-            view={library}
-            setView={setShowLibrary}
-            backupNow={backupNow}
-            restoreBackup={restoreBackup}
-            close={() => setShowLibrary(false)}
-            open={(key) => void switchTo(key)}
-            create={(name) =>
-              void switchTo({
-                project: newProject(name, t('floor.defaultName', { n: 1 })),
-                assets: {},
-              })
-            }
-            importFile={() => fileInput.current?.click()}
-          />
-        )}
         <Ribbon
           simple={simple && mainView === 'plan'}
           disabled={!ready || busy}
           mcpDialog={mcpDialog}
           wizard={() => launch()}
           file={{
-            onLibrary: openLibrary,
-            onCatalog: openCatalog,
-            onNew: () => void switchTo({ project: fresh(), assets: {} }),
-            onOpen: () => fileInput.current?.click(),
-            onSave: () =>
-              run(() =>
-                downloadBytes(
-                  saveEdc(project, { assets: usedAssets(project, assets) }),
-                  projectFileName(project.name),
-                ),
-              ),
+            onSave: save,
             onBom: () =>
               run(() => {
-                const bytes = bomWorkbook(project, catalog, t);
-                if (!bytes) setMessage({ kind: 'info', text: t('bom.empty') });
-                else downloadBytes(bytes, `${t('bom.fileName')}.xlsx`, XLSX_MIME);
+                if (!downloadBom(project, catalog, t))
+                  setMessage({ kind: 'info', text: t('bom.empty') });
               }),
-            onSchemas: () => {
-              setMessage(null);
-              if (!Object.keys(project.panels).length) {
-                setMessage({ kind: 'info', text: t('panelDrawing.noPanels') });
-                return;
-              }
-              const name = t('panelDrawing.allFileName');
-              void exportSchemaPdf(allPanelDrawings(project, routingOpts, t), name, name).catch(
-                (e: Error) =>
-                  setMessage({ kind: 'error', text: t('error.command', { message: e.message }) }),
-              );
-            },
-            onPanelDocs: () => {
-              setMessage(null);
-              if (!Object.keys(project.panels).length) {
-                setMessage({ kind: 'info', text: t('panelDrawing.noPanels') });
-                return;
-              }
-              const name = t('panelDocs.fileName');
-              void exportSheetsPdf(allPanelDocs(project, routingOpts, t), name, name).catch(
-                (e: Error) =>
-                  setMessage({ kind: 'error', text: t('error.command', { message: e.message }) }),
-              );
-            },
           }}
         />
         <LeaveProposal />
@@ -715,7 +620,7 @@ export function App() {
         )}
 
         <div className="workspace" inert={busy}>
-          {!hasRibbonGallery(tool) && mainView === 'plan' && (
+          {!home && !hasRibbonGallery(tool) && mainView === 'plan' && (
             <aside className="sidebar" aria-label={t('app.toolsSidebar')}>
               {tool === 'equipment' ? (
                 <EquipmentCatalog />
@@ -729,16 +634,52 @@ export function App() {
             </aside>
           )}
           <main className="main-area" id="project-workspace" tabIndex={-1}>
-            {mainView === 'topology' && <Topology />}
-            {mainView === 'knx' && <KnxView />}
-            {mainView === 'cables' && <CablesView />}
-            {mainView === 'panel' && <PanelView />}
-            {mainView === 'rack' && <RackView />}
-            {mainView === 'alarm' && <AlarmView />}
+            {home && (
+              <HomePage
+                view={home}
+                message={message && <Notice kind={message.kind}>{message.text}</Notice>}
+                onSave={save}
+                onOpenFile={() => fileInput.current?.click()}
+                onBackups={() => setBackupsShown(true)}
+                onCatalog={openCatalog}
+                onDone={() => setHome(null)}
+                simple={simple}
+                onMode={changeMode}
+                onMcp={() => mcpDialog.current?.showModal()}
+                files={
+                  <ProjectLibrary
+                    wizard={launch}
+                    current={project}
+                    busy={busy}
+                    error={saveError}
+                    view={backupsShown ? 'backups' : 'projects'}
+                    setView={(v) => setBackupsShown(v === 'backups')}
+                    backupNow={backupNow}
+                    restoreBackup={restoreBackup}
+                    close={() => setHome(null)}
+                    open={(key) => void switchTo(key)}
+                    create={(name) =>
+                      void switchTo({
+                        project: name
+                          ? newProject(name, t('floor.defaultName', { n: 1 }))
+                          : fresh(),
+                        assets: {},
+                      })
+                    }
+                  />
+                }
+              />
+            )}
+            {!home && mainView === 'topology' && <Topology />}
+            {!home && mainView === 'knx' && <KnxView />}
+            {!home && mainView === 'cables' && <CablesView />}
+            {!home && mainView === 'panel' && <PanelView />}
+            {!home && mainView === 'rack' && <RackView />}
+            {!home && mainView === 'alarm' && <AlarmView />}
             <FindingsPanel />
             <HelpPanel />
 
-            <div className="canvas" ref={canvasBox} hidden={mainView !== 'plan'}>
+            <div className="canvas" ref={canvasBox} hidden={!!home || mainView !== 'plan'}>
               {ready && size && (
                 <Editor
                   legendHost={legendHost}
@@ -753,7 +694,7 @@ export function App() {
                 <Welcome wizard={() => launch()} onOpen={() => fileInput.current?.click()} />
               )}
             </div>
-            {mainView === 'plan' && (
+            {!home && mainView === 'plan' && (
               <FloorTabs expanded={floorSettings} toggle={toggleFloorSettings} />
             )}
           </main>
@@ -761,7 +702,7 @@ export function App() {
             className="sidebar right"
             aria-label={t('app.propertiesSidebar')}
             // vlastnosti patří k výběru na výkresu; jinde jen hlášení
-            hidden={mainView !== 'plan' && !message}
+            hidden={!!home || (mainView !== 'plan' && !message)}
           >
             <CatalogCsv key={session} inputRef={catalogInput} />
             {floorSettings && mainView === 'plan' && (
@@ -798,7 +739,7 @@ export function App() {
           </aside>
         </div>
 
-        {broken && !library && (
+        {broken && home !== 'files' && (
           <div className="set-aside" role="alert" data-testid="broken-project">
             {t('backup.broken', { name: broken.name || t('backup.unnamed') })}{' '}
             {broken.backup && (
@@ -818,7 +759,14 @@ export function App() {
                 })}
               </button>
             )}{' '}
-            <button onClick={() => setShowLibrary('backups')}>{t('backup.title')}</button>{' '}
+            <button
+              onClick={() => {
+                setBackupsShown(true);
+                setHome('files');
+              }}
+            >
+              {t('backup.title')}
+            </button>{' '}
             <button onClick={() => setBroken(null)}>{t('backup.dismiss')}</button>
           </div>
         )}
@@ -841,7 +789,7 @@ export function App() {
             </button>
           </div>
         )}
-        {(saveError || backupFailed) && !library && (
+        {(saveError || backupFailed) && home !== 'files' && (
           <div role="alert" className="storage-warning">
             {saveError ?? t('backup.autoFailed')}
           </div>
