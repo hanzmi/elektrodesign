@@ -2474,7 +2474,7 @@ export function Editor(props: {
                 onSelectCable={selectCable}
                 onBend={bendCable}
                 snap={stableSnapPointer}
-                magnetMm={selectedCable ? px(10) : 0}
+                handlePx={selectedCable ? px : null}
                 project={proposal?.preview ?? routePlan?.preview ?? project}
                 preview={proposalPreview}
                 views={allViews}
