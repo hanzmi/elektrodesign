@@ -64,7 +64,11 @@ const cardSchema = z.strictObject({
   permitBy: line,
   parties: z.array(party).max(100),
   docs: z.array(siteDocSchema).max(200),
-  /** Stanice ČHMÚ, ze které se doplňuje počasí. */
+  /** Místo stavby vybrané na mapě, WGS 84. */
+  place: z
+    .strictObject({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })
+    .optional(),
+  /** Stanice ČHMÚ, ze které se doplňuje počasí; bez ní se bere nejbližší k místu stavby. */
   weatherStation: z.strictObject({ id: key, name: line.min(1) }).optional(),
 });
 export type SiteCard = z.infer<typeof cardSchema>;
@@ -72,7 +76,7 @@ export type SiteParty = SiteCard['parties'][number];
 const logSchema = z.strictObject({
   at: z.iso.datetime(),
   author: line,
-  field: z.enum([...SITE_FIELDS, 'parties', 'docs']),
+  field: z.enum([...SITE_FIELDS, 'place', 'parties', 'docs']),
   before: z.string(),
   after: z.string(),
 });
@@ -99,7 +103,11 @@ const describe = (card: SiteCard, field: SiteChange['field']): string =>
         .join('; ')
     : field === 'docs'
       ? card.docs.map((d) => [d.name, d.where, d.until].filter(Boolean).join(': ')).join('; ')
-      : card[field];
+      : field === 'place'
+        ? card.place
+          ? `${card.place.lat}, ${card.place.lon}`
+          : ''
+        : card[field];
 
 /** Uloží kartu stavby a sám zapíše, co se změnilo. */
 export const saveSite = defineCommand<{ card: SiteCard; at: string; author: string }>(
@@ -114,7 +122,7 @@ export const saveSite = defineCommand<{ card: SiteCard; at: string; author: stri
         throw new CommandError('Neplatná karta stavby');
     const before = draft.site ?? emptySite();
     const log = draft.site?.log ?? [];
-    const changes = ([...SITE_FIELDS, 'parties', 'docs'] as const).flatMap((field) => {
+    const changes = ([...SITE_FIELDS, 'place', 'parties', 'docs'] as const).flatMap((field) => {
       const pair = { before: describe(before, field), after: describe(next, field) };
       return pair.before === pair.after ? [] : [{ at, author: author.trim(), field, ...pair }];
     });

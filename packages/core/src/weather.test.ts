@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dayWeather, distanceKm, monthWeather, weatherStations } from './weather';
+import { dayWeather, distanceKm, monthWeather, nearestStations, weatherStations } from './weather';
 
 const table = (header: string, values: unknown[][]) => ({ data: { data: { header, values } } });
 const H = 'STATION,ELEMENT,DT,VAL,FLAG,QUALITY';
@@ -76,4 +76,5 @@ it('nabídne jen stanice s teplotou a změří vzdálenost', () => {
   );
   expect(list.map((s) => s.name)).toEqual(['Brno', 'Praha']);
   expect(distanceKm(list[0]!, list[1]!)).toBeCloseTo(186, -1);
+  expect(nearestStations(list, { lat: 50, lon: 14.5 })[0]?.name).toBe('Praha');
 });

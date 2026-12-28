@@ -1831,6 +1831,15 @@ export const actions: Action[] = [
     DIARY,
   ),
   a(
+    'diary.map',
+    'Vybrat místo stavby na mapě',
+    'Titulek → Stavební deník → Karta stavby → Vybrat místo na mapě',
+    'Deník → Karta stavby',
+    { 'editor/SiteMap.tsx': ['*'] },
+    'diary',
+    DIARY,
+  ),
+  a(
     'diary.photos',
     'Najít fotky ze stavby podle místa',
     'Titulek → Stavební deník → Fotografie. Vlastnosti stěny a místnosti',

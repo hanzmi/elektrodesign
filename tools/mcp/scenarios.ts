@@ -600,6 +600,8 @@ export const scenarios: Scenario[] = [
       'editor/SiteLabels.tsx',
       'editor/DiaryWeather.tsx',
       'weather.ts',
+      'editor/SiteMap.tsx',
+      'cuzk.ts',
       'siteLabels.ts',
       'editor/SiteStages.tsx',
       'editor/SiteDocs.tsx',

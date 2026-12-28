@@ -42,6 +42,10 @@ export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lo
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
+/** Stanice od nejbližší. */
+export const nearestStations = (list: WeatherStation[], here: { lat: number; lon: number }) =>
+  list.map((s) => ({ ...s, km: distanceKm(here, s) })).sort((a, b) => a.km - b.km);
+
 /** Hodnoty null = stanice je neměří nebo jich je málo. */
 export interface DayWeather {
   /** Místní hodiny, ze kterých souhrn je; null = celý den. */
