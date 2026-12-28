@@ -284,6 +284,24 @@ it('migrace v20 → v21: kabely dostanou port 0, trasy pro obojí, prázdné rac
   });
 });
 
+it('migrace v30 → v31: schéma adres dostane barvy na volné hlavní skupině', () => {
+  const scheme = {
+    central: { main: 0, name: 'Centrální' },
+    areas: { light: { main: 5, name: 'Světla' } },
+    roles: {},
+  };
+  const out = migrateProject({
+    schemaVersion: 30,
+    knxScheme: scheme,
+    groupAddresses: { g1: { address: '1/0/1' } },
+  });
+  expect(out['knxScheme']).toMatchObject({
+    areas: { light: { main: 5 }, colour: { main: 2 } },
+    roles: { 'colour.rgbw': { middle: 2, dpt: '251.600' } },
+  });
+  expect(migrateProject({ schemaVersion: 30 })).not.toHaveProperty('knxScheme');
+});
+
 it('přenese částečné rozdělení faktury i po odstranění položky z výkresu', () => {
   const { empty } = newProject();
   const invoices = [

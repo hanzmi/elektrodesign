@@ -6,7 +6,7 @@ import type { ControlFunction, KeyAction } from './model';
  */
 
 /** Oblast = hlavní skupina. */
-export const GA_AREAS = ['light', 'blind', 'contact', 'motion'] as const;
+export const GA_AREAS = ['light', 'blind', 'contact', 'motion', 'colour'] as const;
 export type GaArea = (typeof GA_AREAS)[number];
 
 /** Role adresy ve funkci (co komunikační objekt dělá). */
@@ -26,6 +26,10 @@ export const GA_ROLES = [
   'blind.slatStatus',
   'contact.state',
   'motion.state',
+  'colour.rgb',
+  'colour.rgbStatus',
+  'colour.rgbw',
+  'colour.rgbwStatus',
 ] as const;
 export type GaRole = (typeof GA_ROLES)[number];
 
@@ -45,6 +49,8 @@ export const DEFAULT_KNX_SCHEME: KnxScheme = {
     blind: { main: 2, name: 'Žaluzie' },
     contact: { main: 3, name: 'Okna a dveře' },
     motion: { main: 4, name: 'Pohyb' },
+    // oblast osvětlení už pro barvy nemá dost středních skupin
+    colour: { main: 5, name: 'Barvy světel' },
   },
   roles: {
     'light.switch': { middle: 0, dpt: '1.001', name: 'spínání' },
@@ -62,6 +68,10 @@ export const DEFAULT_KNX_SCHEME: KnxScheme = {
     'blind.slatStatus': { middle: 5, dpt: '5.001', name: 'stav lamel' },
     'contact.state': { middle: 0, dpt: '1.019', name: 'stav kontaktu' },
     'motion.state': { middle: 0, dpt: '1.002', name: 'detekce' },
+    'colour.rgb': { middle: 0, dpt: '232.600', name: 'barva RGB' },
+    'colour.rgbStatus': { middle: 1, dpt: '232.600', name: 'stav barvy RGB' },
+    'colour.rgbw': { middle: 2, dpt: '251.600', name: 'barva RGBW' },
+    'colour.rgbwStatus': { middle: 3, dpt: '251.600', name: 'stav barvy RGBW' },
   },
 };
 
@@ -97,6 +107,10 @@ export function gaFunctionOf(role: GaRole): ControlFunction {
     case 'light.valueStatus':
     case 'light.cct':
     case 'light.cctStatus':
+    case 'colour.rgb':
+    case 'colour.rgbStatus':
+    case 'colour.rgbw':
+    case 'colour.rgbwStatus':
       return 'dim';
     case 'light.switch':
     case 'light.switchStatus':

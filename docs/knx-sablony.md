@@ -13,13 +13,14 @@ Hlavní skupina je oblast, střední skupina role a podskupina číslo funkce. J
 | 2      | Žaluzie      | 0 nahoru/dolů (1.008), 1 krok/stop (1.007), 2 poloha (5.001), 3 lamely (5.001), 4 stav polohy (5.001), 5 stav lamel (5.001)                                                  |
 | 3      | Okna a dveře | 0 stav kontaktu (1.019)                                                                                                                                                      |
 | 4      | Pohyb        | 0 detekce (1.002)                                                                                                                                                            |
+| 5      | Barvy světel | 0 barva RGB (232.600), 1 stav RGB (232.600), 2 barva RGBW (251.600), 3 stav RGBW (251.600)                                                                                   |
 
 - Struktura je uložená v projektu (`knxScheme`) a upravuje se v záložce KNX při volbě **oblast / role / funkce**. Změna platí pro nové adresy, založené se nepřečíslují. Projekty se staršími strukturami se otevřou beze změny a přepne je až první uložený návrh nebo uživatel.
 - Podskupiny se obsazují od 1 do 255 a nula až jako poslední. Adresa 0/0/0 se nepoužije nikdy. Plná hlavní skupina skončí chybou s názvem funkce, která se nevešla.
 - Pořadí funkcí je podlaží, číslo místnosti a poloha. Stejný projekt dá vždy stejný výsledek.
 - Název má tvar `101 Zádveří – Stropní svítidlo – spínání`. Víc stejných prvků v místnosti dostane pořadové číslo.
 - LED pásek CCT na dvou kanálech aktoru je jedno světlo s jednou sadou adres.
-- Stmívání dostanou jen světla na stmívacím nebo LED kanálu, teplotu bílé jen pásky CCT. Objekty, které nemusí mít každý přístroj (hodnota, stavy, poloha, lamely, teplota bílé), nesou poznámku **ověřit podle přístroje**. Katalog o nich u obecných položek nic neví.
+- Stmívání dostanou jen světla na stmívacím nebo LED kanálu, teplotu bílé jen pásky CCT a barvu jen pásky RGB, RGBW a RGB+CCT na stmívacích nebo LED kanálech. Barva má stejnou podskupinu jako zbytek světla, jen v jiné hlavní skupině. Objekty, které nemusí mít každý přístroj (hodnota, stavy, poloha, lamely, teplota bílé), nesou poznámku **ověřit podle přístroje**. Katalog o nich u obecných položek nic neví.
 - Prvky mimo KNX aktor a kontakty mimo binární vstup adresu nedostanou, návrh je vypíše.
 
 Export pro ETS je v CSV a v XML (`http://knx.org/xml/ga-export/01`), obojí v UTF-8 s datovými typy.
