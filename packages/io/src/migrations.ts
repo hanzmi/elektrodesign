@@ -251,6 +251,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v29: VLAN a adresy; stávající projekty žádné nemají. */
+  28: (raw) => ({ ...raw, schemaVersion: 29, vlans: {}, netAddresses: {} }),
   /** v28: propojení aktivních přístrojů racků; stávající projekty žádné nemají. */
   27: (raw) => ({ ...raw, schemaVersion: 28, rackLinks: {} }),
   /** v27: nabídky dodavatelů; ostatní údaje rozpočtu jsou nepovinné. */

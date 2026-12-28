@@ -1456,6 +1456,16 @@ export const actions: Action[] = [
     { ...FULL, when: 'V racích jsou aspoň dva switche nebo routery.' },
   ),
   a(
+    'rack.vlan',
+    'Evidovat VLAN, podsítě a adresy',
+    'Rack → VLAN a adresy',
+    'Síť → VLAN a adresy',
+    { 'editor/VlanPlan.tsx': ['*'] },
+    'rack',
+    RACK,
+    { ...FULL, when: 'Projekt má rack nebo prvek slaboproudu.' },
+  ),
+  a(
     'rack.check',
     'Zkontrolovat rack a stáhnout patch list a štítky',
     'Rack → Kontrola racku, Dokumentace racků',

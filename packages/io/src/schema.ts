@@ -592,6 +592,23 @@ export const rackLinkSchema = z.strictObject({
   lengthM: z.number().positive().nullable(),
 });
 
+const ipv4 = z.ipv4();
+export const vlanSchema = z.strictObject({
+  ...entity,
+  vid: z.int().min(1).max(4094),
+  name: z.string().min(1),
+  subnet: z.cidrv4().nullable(),
+  gateway: ipv4.nullable(),
+  dhcp: z.strictObject({ from: ipv4, to: ipv4 }).nullable(),
+});
+export const netAddressSchema = z.strictObject({
+  ...entity,
+  vlanId: id,
+  deviceId: id.nullable(),
+  rackDeviceId: id.nullable(),
+  ip: ipv4.nullable(),
+});
+
 /** Kopie katalogové položky: jádro zná jen kód, strukturu ověřuje @ed/catalog. */
 const catalogItemSnapshotSchema = z.looseObject({ code: z.string().min(1) });
 
@@ -722,6 +739,8 @@ export const projectSchema = z
     rackDevices: z.record(z.string(), rackDeviceSchema),
     portLinks: z.record(z.string(), portLinkSchema),
     rackLinks: z.record(z.string(), rackLinkSchema),
+    vlans: z.record(z.string(), vlanSchema),
+    netAddresses: z.record(z.string(), netAddressSchema),
     diary: z
       .array(
         z.object({
@@ -879,6 +898,8 @@ export const projectSchema = z
       'rackDevices',
       'portLinks',
       'rackLinks',
+      'vlans',
+      'netAddresses',
       'offers',
     ] as const) {
       for (const [key, value] of Object.entries(p[coll])) {
@@ -1054,6 +1075,17 @@ export const projectSchema = z
         ref(!busy.has(key), path, 'Port přístroje je propojený dvakrát.');
         busy.add(key);
       }
+    }
+    for (const a of Object.values(p.netAddresses)) {
+      const path = ['netAddresses', a.id];
+      ref(a.vlanId in p.vlans, path, 'Adresa odkazuje na neexistující VLAN.');
+      ref(
+        a.deviceId
+          ? a.rackDeviceId === null && a.deviceId in p.devices
+          : !!a.rackDeviceId && a.rackDeviceId in p.rackDevices,
+        path,
+        'Adresa nepatří právě jednomu prvku.',
+      );
     }
     for (const pd of Object.values(p.panelDevices)) {
       ref(pd.panelId in p.panels, ['panelDevices', pd.id, 'panelId'], 'Přístroj nemá rozvaděč.');

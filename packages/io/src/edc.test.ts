@@ -307,6 +307,8 @@ it('migrace v21 → v22: vazby bez svorek zůstanou, svorky spínačů se ulož�
     schemaVersion: SCHEMA_VERSION,
     offers: {},
     rackLinks: {},
+    vlans: {},
+    netAddresses: {},
   });
 });
 
@@ -317,6 +319,8 @@ it('migrace v22 → v23: dosavadní druhy kanálů aktoru zůstanou', () => {
     schemaVersion: SCHEMA_VERSION,
     offers: {},
     rackLinks: {},
+    vlans: {},
+    netAddresses: {},
   });
 });
 
@@ -327,6 +331,8 @@ it('migrace v23 → v24: dosavadní přístroje rozvaděče zůstanou', () => {
     schemaVersion: SCHEMA_VERSION,
     offers: {},
     rackLinks: {},
+    vlans: {},
+    netAddresses: {},
   });
 });
 
@@ -352,6 +358,8 @@ it('migrace v24 → v25: skupiny kanálů žaluziového aktoru se rozepíšou na
     schemaVersion: SCHEMA_VERSION,
     offers: {},
     rackLinks: {},
+    vlans: {},
+    netAddresses: {},
     panelDevices: {
       a: { ...plain, channelSupplies: [null, null, 'f2', 'f2', 'f2', 'f2'] },
       b: { ...plain, id: 'b' },

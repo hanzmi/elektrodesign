@@ -142,6 +142,8 @@ export function removeDeviceLinks(d: D, deviceId: Id): void {
   for (const c of Object.values(d.cables)) if (c.deviceId === deviceId) delete d.cables[c.id];
   for (const p of Object.values(d.panels)) if (p.deviceId === deviceId) removePanelCascade(d, p.id);
   for (const l of Object.values(d.portLinks)) if (l.deviceId === deviceId) delete d.portLinks[l.id];
+  for (const a of Object.values(d.netAddresses))
+    if (a.deviceId === deviceId) delete d.netAddresses[a.id];
   for (const r of Object.values(d.racks)) if (r.deviceId === deviceId) removeRackCascade(d, r.id);
 }
 
@@ -157,6 +159,8 @@ export function removeRackDeviceCascade(d: D, rackDeviceId: Id): void {
   for (const l of Object.values(d.rackLinks))
     if (l.a.rackDeviceId === rackDeviceId || l.b.rackDeviceId === rackDeviceId)
       delete d.rackLinks[l.id];
+  for (const a of Object.values(d.netAddresses))
+    if (a.rackDeviceId === rackDeviceId) delete d.netAddresses[a.id];
   delete d.rackDevices[rackDeviceId];
 }
 

@@ -459,6 +459,12 @@ export const features = {
       locked: z.boolean().optional(),
     }),
   },
+  network_plan: {
+    mode: 'read',
+    description:
+      'VLAN s podsítěmi IPv4, bránou a rozsahem DHCP a adresy prvků a přístrojů racku. issues hlásí konflikty: duplicateVid, subnetOverlap, gatewayOutside, dhcpOutside, gatewayInDhcp, u adres outside, duplicate, gateway, inDhcp a subnetMissing. ip null = DHCP. Zapisuje preview_edit příkazy vlan.set, vlan.remove, netAddress.set a netAddress.remove. Slouží jen jako evidence, nastavení zařízení nemění.',
+    schema: z.strictObject({ ...paging, vlanId: id.optional() }),
+  },
   network_topology: {
     mode: 'read',
     description:

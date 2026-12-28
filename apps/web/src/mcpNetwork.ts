@@ -9,6 +9,7 @@ import {
 } from '@ed/electrical';
 import {
   hasPoe,
+  ipPlan,
   isActive,
   lvPorts,
   needsPoe,
@@ -83,6 +84,18 @@ export function ports(
     }
   }
   return { total, offset: args.offset, items: rows };
+}
+export function plan(p: Project, _itemOf: ItemOf, args: Page & { vlanId?: string | undefined }) {
+  if (args.vlanId && !Object.hasOwn(p.vlans, args.vlanId))
+    throw Error('Neznámá VLAN ' + args.vlanId);
+  const { vlans, addresses } = ipPlan(p);
+  return {
+    vlans: vlans.filter((v) => !args.vlanId || v.id === args.vlanId),
+    ...page(
+      addresses.filter((a) => !args.vlanId || a.vlanId === args.vlanId),
+      args,
+    ),
+  };
 }
 export function poe(p: Project, itemOf: ItemOf) {
   const reports = poeReport(p, itemOf);
@@ -281,6 +294,12 @@ export function network(
     ] as const)
       if (x?.status === 'over') issues.push({ ...x, code, rackId: id, rack: label });
   }
+  const { vlans, addresses } = ipPlan(p);
+  for (const { id, vid, issues: found } of vlans)
+    for (const code of found) issues.push({ code: 'vlan.' + code, vlanId: id, vid });
+  for (const { id, ip, vid, deviceId, rackDeviceId, issues: found } of addresses)
+    for (const code of found)
+      issues.push({ code: 'address.' + code, addressId: id, ip, vid, deviceId, rackDeviceId });
   const diagram = networkDiagram(p, opts.itemOf);
   for (const l of diagram.links)
     for (const code of l.issues) issues.push({ code, rackLinkId: l.id, a: l.a, b: l.b });
