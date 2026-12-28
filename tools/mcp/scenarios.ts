@@ -169,6 +169,7 @@ export const scenarios: Scenario[] = [
       'editor/DeviceLayer.tsx',
       'editor/SocketDimensions.tsx',
       'editor/SocketRow.tsx',
+      'editor/SocketLoad.tsx',
       'editor/RoomAssistant.tsx',
     ],
     tools: ['list_devices', 'preview_add_devices', 'preview_changes', 'list_geometry'],

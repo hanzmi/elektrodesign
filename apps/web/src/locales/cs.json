@@ -2407,6 +2407,33 @@
     },
     "kindCol": "Druh"
   },
+  "socketLoad": {
+    "label": "Typ zatížení",
+    "none": "nezadáno",
+    "mixed": "různé typy",
+    "option": "{{name}} · {{w}} W · soudobost {{k}}",
+    "values": "{{w}} W, soudobost {{k}}.",
+    "hint": "Orientační odhad pro bilanci příkonů. Kabely se dál dimenzují podle jističe.",
+    "frameHint": "Stejný typ se v hnízdě počítá jednou. Různé typy se sčítají.",
+    "undo": "Typ zatížení zásuvek",
+    "type": {
+      "unused": "Téměř nevyužívaná",
+      "light": "Lampička, nabíječka",
+      "cleaning": "Úklid, vysavač",
+      "media": "TV, mediální centrum, konzole",
+      "pc": "PC a monitory",
+      "network": "Router, server, trvalý provoz",
+      "robotVacuum": "Robotický vysavač",
+      "hotDrinks": "Kávovar a rychlovarná konvice",
+      "foodProcessor": "Kuchyňský robot, mixér",
+      "cooking": "Mikrovlnka, toustovač, fritéza",
+      "fridge": "Lednice, mraznička",
+      "laundry": "Pračka, sušička, myčka",
+      "hairIron": "Fén, žehlička",
+      "heater": "Přímotop",
+      "workshop": "Dílna, zahrada"
+    }
+  },
   "loads": {
     "intro": "Bilance celé stavby včetně podružných rozvaděčů. Je to pomůcka pro návrh, hlavní jistič musí potvrdit projektant a distributor.",
     "main": "Hlavní jistič",
@@ -2462,12 +2489,13 @@
     },
     "circuits": "Obvody rozvaděče {{label}}",
     "declared": "zadáno",
-    "fromCatalog": "z katalogu {{w}} W, neznámých {{n}}",
+    "fromCatalog": "součet prvků {{w}} W, neznámých {{n}}",
     "factorUsed": "počítá se {{k}}",
     "gap": {
       "power": "příkon prvků",
       "unconnected": "nepřipojené prvky",
       "demandFactor": "soudobost (počítá se plný příkon)",
+      "estimate": "zásuvky jen odhadem podle typu zatížení",
       "phase": "fáze obvodu",
       "phaseSplit": "rozdělení na fáze",
       "feed": "přívod rozvaděče nebo jeho fáze",
@@ -2475,6 +2503,7 @@
     },
     "methodology": {
       "demand": "Soudobý příkon obvodu je instalovaný příkon krát soudobost obvodu, jinak soudobost druhu spotřeby. Bez součinitele se počítá plný příkon.",
+      "socket": "Zásuvka s typem zatížení má příkon i soudobost odhadem podle typu, ne z normy. Její soudobost má přednost před soudobostí druhu spotřeby. Stejný typ v jednom hnízdě se počítá jednou.",
       "panel": "Součet obvodů a podružných rozvaděčů se násobí soudobostí rozvaděče a přechází do nadřazeného.",
       "current": "Proud fáze je P / (Uf · cos φ). Třífázový obvod zatěžuje fáze rovnoměrně.",
       "breaker": "Hlavní jistič je nejbližší vyšší jmenovitý proud k nejzatíženější fázi s rezervou. Předpokládá třífázovou přípojku.",

@@ -34,6 +34,7 @@ import {
 import { type ItemOf, devicePowerW } from './led';
 import { devicePhase } from './panel/circuits';
 import { channelBreaker } from './panel/supply';
+import { socketLoad } from './socket-load';
 import { circuitAt, setCircuitPhase } from './wiring-commands';
 
 /**
@@ -43,6 +44,7 @@ import { circuitAt, setCircuitPhase } from './wiring-commands';
  * Soudobý příkon obvodu = instalovaný × soudobost obvodu (jinak druhu spotřeby). Každý rozvaděč
  * součet svých obvodů a podružných rozvaděčů násobí svou soudobostí. Nezadaný součinitel se
  * nenahrazuje odhadem: počítá se plný příkon, tedy horní mez, a výsledek nese `demandFactor`.
+ * Zásuvka s typem zatížení má příkon i soudobost odhadem podle typu a výsledek nese `estimate`.
  * Proud fáze I = P / (Uf · cosφ), u souměrné zátěže totéž co P / (√3 · Us · cosφ).
  */
 
@@ -64,6 +66,8 @@ export type LoadGap =
   | 'unconnected'
   /** soudobost nezadaná, počítá se plný příkon */
   | 'demandFactor'
+  /** příkon nebo soudobost zásuvek odhadem podle typu zatížení */
+  | 'estimate'
   /** obvod bez fáze */
   | 'phase'
   /** rozdělení jednofázových prvků nebo dvoufázového vývodu na fáze není známé */
@@ -239,7 +243,8 @@ export function loadReport(p: Project, { itemOf }: LoadOptions): LoadReport {
     if (!devices.length && declaredW === undefined) continue;
 
     const loads = devices.map((id) => ({
-      watts: devicePowerW(p, itemOf, id),
+      typed: socketLoad(p, itemOf, id),
+      watts: socketLoad(p, itemOf, id)?.watts ?? devicePowerW(p, itemOf, id),
       group: (item(id)?.electrical?.circuitKind ??
         (item(id)?.led || item(id)?.category === 'luminaire' ? 'lighting' : 'fixed')) as LoadGroup,
       three: item(id)?.electrical?.phases === 3,
@@ -250,11 +255,16 @@ export function loadReport(p: Project, { itemOf }: LoadOptions): LoadReport {
     const unknown = declaredW === undefined ? loads.filter((l) => l.watts === null).length : 0;
     const gaps = new Set<LoadGap>();
     if (unknown) gaps.add('power');
+    if (
+      loads.some((l) => l.typed) &&
+      (declaredW === undefined || stored?.demandFactor === undefined)
+    )
+      gaps.add('estimate');
 
     const parents = chain(pd.panelId);
     const overall = parents.some((id) => p.panels[id]!.demandFactor !== undefined);
-    const factor = (g: LoadGroup) => {
-      const k = stored?.demandFactor ?? settings.demand[g];
+    const factor = (g: LoadGroup, typed?: number) => {
+      const k = stored?.demandFactor ?? typed ?? settings.demand[g];
       if (k === undefined && !overall && installedW > 0) gaps.add('demandFactor');
       return k ?? 1;
     };
@@ -262,8 +272,11 @@ export function loadReport(p: Project, { itemOf }: LoadOptions): LoadReport {
     const groups = [...new Set(loads.map((l) => l.group))];
     const demandFactor =
       known > 0
-        ? loads.reduce((s, l) => s + (l.watts ? l.watts * factor(l.group) : 0), 0) / known
-        : Math.max(...(groups.length ? groups : (['fixed'] as const)).map(factor));
+        ? loads.reduce(
+            (s, l) => s + (l.watts ? l.watts * factor(l.group, l.typed?.demandFactor) : 0),
+            0,
+          ) / known
+        : Math.max(...(groups.length ? groups : (['fixed'] as const)).map((g) => factor(g)));
 
     const local = ownPhase(pd) ?? (three ? ('3f' as const) : null);
     const supply = supplyOf(pd.panelId);
@@ -384,12 +397,12 @@ export function loadReport(p: Project, { itemOf }: LoadOptions): LoadReport {
   const over =
     current !== null &&
     amps(peakW, powerFactor ?? 1) > current + EPS &&
-    !blocks(['demandFactor', 'phaseSplit', 'feed']);
+    !blocks(['demandFactor', 'estimate', 'phaseSplit', 'feed']);
   const ok =
     current !== null &&
     loadA !== null &&
     loadA <= current + EPS &&
-    !blocks(['power', 'unconnected', 'phase', 'phaseSplit', 'feed']);
+    !blocks(['power', 'estimate', 'unconnected', 'phase', 'phaseSplit', 'feed']);
   return {
     settings,
     building,

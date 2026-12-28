@@ -510,6 +510,7 @@ Akceptační kritéria:
 
 - Instalovaný příkon obvodu je součet prvků z katalogu, nebo hodnota zadaná uživatelem. Soudobý příkon je instalovaný krát soudobost obvodu, jinak druhu spotřeby. Rozvaděč součet svých obvodů a podružných rozvaděčů násobí svou soudobostí.
 - Nezadaná soudobost se neodhaduje. Počítá se plný příkon, tedy horní mez, a výsledek to uvede.
+- Zásuvka, výběr zásuvek nebo hnízdo může mít typ zatížení (např. TV a konzole, PC, kávovar a konvice, téměř nevyužívaná). Dává příkon i soudobost orientačním odhadem. Stejný typ v jednom hnízdě se počítá jednou, různé se sčítají. Hodnoty zadané u obvodu mají přednost. Výsledek uvede, že jde o odhad, a hlavní jistič podle něj nepotvrdí ani nevyvrátí. Kabely se dál dimenzují podle jističe.
 - Pod jednofázovým přívodem patří všechny obvody na jeho fázi.
 - Hlavní jistič se navrhuje podle nejzatíženější fáze s volitelnou rezervou. Předpokládá se třífázová přípojka.
 - Vyvážení přesouvá jen jednofázové obvody, které smí měnit automatika. Ruční, zamčené a vícefázové obvody a obvody s fází danou přístrojem, chráničem nebo přívodem zůstanou. Výsledek ukáže stav před a po a zapíše se až po potvrzení.

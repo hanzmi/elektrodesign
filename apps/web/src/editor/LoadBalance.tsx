@@ -325,9 +325,11 @@ export function LoadBalance(props: {
       <details className="sizing-method">
         <summary>{t('sizing.method')}</summary>
         <ul className="sizing-inputs">
-          {(['demand', 'panel', 'current', 'breaker', 'led', 'scope'] as const).map((k) => (
-            <li key={k}>{t(`loads.methodology.${k}`)}</li>
-          ))}
+          {(['demand', 'socket', 'panel', 'current', 'breaker', 'led', 'scope'] as const).map(
+            (k) => (
+              <li key={k}>{t(`loads.methodology.${k}`)}</li>
+            ),
+          )}
         </ul>
         <p className="hint">
           {t('loads.sources', {

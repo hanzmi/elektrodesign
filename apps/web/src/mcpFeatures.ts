@@ -359,7 +359,7 @@ export const features = {
   load_balance: {
     mode: 'read',
     description:
-      'Bilance příkonů celé stavby ve W: instalovaný a soudobý příkon po obvodech, rozvaděčích včetně podružných a fázích L1 až L3, proud a návrh hlavního jističe v A. main.status je ok, over nebo unknown, gaps říká, co chybí. Bez součinitele se počítá plný příkon (demandFactor). Podklady mění preview_edit příkazy project.setLoads, circuit.setLoad, panel.setDemandFactor, účiník project.setCableSizing a hlavní jistič project.updateSettings (mainBreakerA). Soudobost nevymýšlej, zadej jen hodnoty od uživatele.',
+      'Bilance příkonů celé stavby ve W: instalovaný a soudobý příkon po obvodech, rozvaděčích včetně podružných a fázích L1 až L3, proud a návrh hlavního jističe v A. main.status je ok, over nebo unknown, gaps říká, co chybí. Bez součinitele se počítá plný příkon (demandFactor). estimate = zásuvky odhadem podle typu zatížení (device.update socketLoad). Podklady mění preview_edit příkazy project.setLoads, circuit.setLoad, panel.setDemandFactor, účiník project.setCableSizing a hlavní jistič project.updateSettings (mainBreakerA). Soudobost nevymýšlej, zadej jen hodnoty od uživatele.',
     schema: z.strictObject({ ...paging, panelId: id.optional() }),
   },
   preview_phase_balance: {

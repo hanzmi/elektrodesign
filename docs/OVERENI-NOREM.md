@@ -23,6 +23,7 @@ Text ČSN 33 2000-5-52 ed. 2 ani ČSN 33 2130 ed. 4 jsme neměli. Hodnoty dohled
 ## Soudobost, fáze a hlavní jistič
 
 - **Součinitele soudobosti nemají výchozí hodnotu.** Text ČSN 33 2130 ed. 4 jsme neměli. Zadává je uživatel se zdrojem, bez nich se počítá plný příkon.
+- **Typy zatížení zásuvek** (`SOCKET_LOADS`) jsou naše orientační odhady běžných spotřebičů, ne hodnoty z normy ani od výrobců.
 - **Proud hlavního jističe:** P / 230 jednofázově a P / (400 · √3) třífázově podle [cenového rozhodnutí ERÚ účinného od 1. 1. 2025, příloha č. 1](https://eru.gov.cz/sites/default/files/obsah/prilohy/creru2025nnuz250611.docx). ERÚ počítá s účiníkem 1, aplikace dělí i zadaným účiníkem. Z fázového napětí 230 V vychází proud o 0,4 % vyšší než ze sdruženého 400 V.
 - **Řada 6 až 125 A, charakteristika B:** [Připojovací podmínky NN ČEZ Distribuce, 23_28-0013r03](https://www.cez.cz/webpublic/file/edee/2024/03/23_28-0013r03_pripojovaci-podminky_nn_komplet.pdf), kap. 9.1 s odkazem na ČSN EN 60898-1. Tamtéž je kontrolní bod testu: jistič 1×25 A pro soudobý příkon do 5,5 kW. Podmínky jiných distributorů jsme neověřovali.
 - **Mezní nesymetrie fází** zůstává v profilu nevyplněná.

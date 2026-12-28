@@ -5,6 +5,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 import type { GaRole, KnxScheme } from './knx';
 import type { LoadSettings } from './load-settings';
+import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
 export const SCHEMA_VERSION = 27;
@@ -236,6 +237,8 @@ export interface Device extends EntityBase, Provenance {
   } | null;
   /** LED zdroj v místnosti: jmenovitý výkon, W. */
   supplyW?: number | null;
+  /** Typ zatížení zásuvky pro bilanci příkonů; nezadaný = příkon není znám. */
+  socketLoad?: SocketLoadType | null;
   /** Výška osy nad podlahou, mm; null = zatím nezadaná (výchozí výška kategorie chybí). */
   heightMm: number | null;
   /** Označení / číslo prvku (číslování M2b). */

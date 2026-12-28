@@ -46,6 +46,7 @@ import {
   traceToPanel,
 } from './connections';
 import { actuatorLedVoltage, devicePowerW, ledStripPowerW } from './led';
+import { socketLoad } from './socket-load';
 import { directSupply, isLedActuator, channelBreaker } from './panel/supply';
 import { assemblyGroups } from './assembly-bridges';
 import { nextPanelDeviceLabel } from './labels';
@@ -1156,7 +1157,7 @@ const usedOutputs = (p: Project, a: PanelDevice): number[] => [
   ),
 ];
 
-/** Odhad zatížení obvodu jističe (součet příkonů; neznámý příkon = 0 W). */
+/** Odhad zatížení obvodu jističe (součet příkonů, u zásuvek s typem soudobý; neznámý = 0 W). */
 export function breakerLoad(
   p: Project,
   pd: PanelDevice,
@@ -1175,7 +1176,8 @@ export function breakerLoad(
   for (const id of devices) {
     const d = p.devices[id];
     const item = d ? itemOf(d.catalogCode) : null;
-    const w = devicePowerW(p, itemOf, id);
+    const typed = socketLoad(p, itemOf, id);
+    const w = typed ? typed.watts * typed.demandFactor : devicePowerW(p, itemOf, id);
     if (w !== null) watts += w;
     else unknown += 1;
     if (item?.electrical?.phases === 3) threePhase = true;

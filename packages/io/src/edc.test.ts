@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { EdcError } from './errors';
 import { loadEdc, saveEdc } from './edc';
 import { migrateProject, schemaVersionOf } from './migrations';
-import { parseProject } from './schema';
+import { deviceSchema, parseProject } from './schema';
 import { stableStringify } from './stable-json';
 
 const fixturePath = (name: string) =>
@@ -422,4 +422,6 @@ it('soudobost a příkony obvodů přežijí uložení a neplatné neprojdou', (
   const p = { ...withFloor, loads };
   expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
   expect(() => parseProject({ ...p, loads: { ...loads, demand: { socket: 1.2 } } })).toThrow();
+  expect(deviceSchema.shape.socketLoad.parse('media')).toBe('media');
+  expect(() => deviceSchema.shape.socketLoad.parse('nesmysl')).toThrow();
 });

@@ -1,6 +1,7 @@
 import { RoomBudget } from './RoomBudgetButton';
 import { CableEntry } from './CableEntry';
 import { DeviceGroup } from './DeviceGroup';
+import { SocketLoad } from './SocketLoad';
 import { SocketRow } from './SocketRow';
 import { framePitchMm } from '@ed/catalog';
 import { INSTALL_MODES, type Id, type InstallMode } from '@ed/core';
@@ -90,6 +91,7 @@ export function DeviceProperties(props: { id: Id }) {
           {t('link.open')}
         </button>
       )}
+      <SocketLoad ids={[d.id]} />
       {item?.category === 'socket' && d.mounting === 'wall' && pl.kind === 'wall' && (
         <SocketRow key={d.id} source={d} />
       )}
@@ -197,6 +199,7 @@ export function AssemblyProperties(props: { id: Id }) {
         value={a.boxType ?? ''}
         onCommit={(v) => dispatch(updateAssembly({ id: a.id, boxType: v || null }))}
       />
+      <SocketLoad ids={a.members} />
       <RoomBudget key={'budget' + a.id} entityId={a.id} />
       <button data-testid="assembly-split" onClick={() => dispatch(splitAssembly({ id: a.id }))}>
         {t('assembly.split')}
@@ -237,6 +240,7 @@ export function MultiDeviceProperties() {
   };
   return (
     <Panel title={t('device.multi', { count: multi.length })} testId="multi">
+      <SocketLoad ids={multi} />
       <DeviceGroup key={multi.join(',')} />
       <button
         data-testid="frame-horizontal"

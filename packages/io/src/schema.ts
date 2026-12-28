@@ -20,6 +20,7 @@ import {
   knxSchemeIssue,
   IMPORT_STYLE_CLASSES,
   INSTALL_MODES,
+  SOCKET_LOAD_TYPES,
   LINE_PHASES,
   PANEL_DEVICE_KINDS,
   PHASES,
@@ -263,6 +264,7 @@ export const deviceSchema = z.strictObject({
     .nullable()
     .optional(),
   supplyW: z.number().positive().nullable().optional(),
+  socketLoad: z.enum(SOCKET_LOAD_TYPES).nullable().optional(),
   heightMm: z.number().nullable(),
   label: z.string(),
   installMode: z.enum(INSTALL_MODES).nullable(),

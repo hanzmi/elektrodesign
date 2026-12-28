@@ -4,6 +4,7 @@ import {
   type Id,
   type LinePhase,
   type Project,
+  type SocketLoadType,
   LINE_PHASES,
   addFloor,
   createProject,
@@ -11,7 +12,7 @@ import {
   execute,
   updateProjectSettings,
 } from '@ed/core';
-import { placeDevice } from '@ed/geometry';
+import { createAssembly, placeDevice, updateDevice } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import { setCableSizing } from './cable-sizing';
@@ -31,6 +32,7 @@ import {
   setPanelDemandFactor,
 } from './load-balance';
 import { setPanelFeed } from './panel/commands';
+import { breakerLoad } from './proposal';
 import { setCircuitPhase } from './wiring-commands';
 
 const base = new Map(DEFAULT_CATALOG_CZ.items.map((i) => [i.code, i]));
@@ -132,6 +134,42 @@ describe('instalovaný a soudobý příkon', () => {
     expect(s.circuit(sockets)).toMatchObject({ installedW: 3000, demandW: 750, declared: true });
     s.run(setCircuitLoad({ panelDeviceId: sockets, installedW: null, demandFactor: null }));
     expect(s.circuit(sockets).demandW).toBe(2000);
+  });
+
+  it('typ zatížení zásuvky: příkon i soudobost podle typu, hnízdo se stejným typem jednou', () => {
+    const s = setup();
+    s.run(setLoadSettings({ demand: { socket: 0.9 } }));
+    const fa = s.pd(s.panel('RH'), 'FA01');
+    const [a, b, c] = [1, 2, 3].map(() => s.connect('GEN-ZAS-2', fa));
+    s.run(createAssembly({ deviceIds: [a!, b!], orientation: 'horizontal', pitchMm: 71 }));
+    const type = (id: Id, socketLoad: SocketLoadType | null) =>
+      s.run(updateDevice({ id, socketLoad }));
+    type(a!, 'hotDrinks');
+    type(b!, 'hotDrinks');
+    expect(s.circuit(fa)).toMatchObject({ installedW: 3600, unknown: 1 });
+    expect(s.circuit(fa).demandW).toBeCloseTo(1080, 9);
+    expect(s.circuit(fa).gaps).toEqual(expect.arrayContaining(['power', 'estimate']));
+
+    // různé typy v hnízdě a samostatná zásuvka se sčítají: 3600 × 0,3 + 500 × 0,6 + 100 × 0,1
+    type(b!, 'media');
+    type(c!, 'unused');
+    expect(s.circuit(fa)).toMatchObject({ installedW: 4200, unknown: 0 });
+    expect(s.circuit(fa).demandW).toBeCloseTo(1390, 9);
+    expect(breakerLoad(s.p, s.p.panelDevices[fa]!, itemOf).watts).toBeCloseTo(1390, 9);
+
+    // odhad hlavní jistič nepotvrdí ani nevyvrátí
+    s.run(setCableSizing({ powerFactor: 1 }));
+    s.run(setCircuitPhase({ panelDeviceId: fa, phase: 'L1' }));
+    for (const mainBreakerA of [2, 25]) {
+      s.run(updateProjectSettings({ mainBreakerA }));
+      expect(s.report().main.status).toBe('unknown');
+    }
+    // hodnoty zadané u obvodu mají přednost před odhadem
+    s.run(setCircuitLoad({ panelDeviceId: fa, installedW: 2000, demandFactor: 0.5 }));
+    expect(s.circuit(fa)).toMatchObject({ demandW: 1000, gaps: [] });
+    s.run(setCircuitLoad({ panelDeviceId: fa, installedW: null, demandFactor: null }));
+    type(a!, null);
+    expect(s.circuit(fa)).toMatchObject({ installedW: 600, unknown: 1 });
   });
 
   it('chybějící příkon se nedosazuje a nepřipojený prvek se přizná', () => {
