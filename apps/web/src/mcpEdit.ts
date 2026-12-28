@@ -83,6 +83,8 @@ const pdFields = S.panelDeviceSchema
     fuseSlot: true,
     kind: true,
     panelId: true,
+    // mění ji jen panelDevice.setProtection
+    protection: true,
   })
   .partial();
 const wallFields = S.wallSchema
@@ -738,6 +740,7 @@ const projectFields = {
   ledMaxDropPct: true,
   cableSizing: true,
   loads: true,
+  protection: true,
   routingWeights: true,
   catalogItems: true,
   placementDefaults: true,

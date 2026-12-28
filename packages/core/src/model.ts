@@ -5,6 +5,7 @@ import type { EntityBase } from './entity';
 import type { Id, IdGenerator } from './ids';
 import type { GaRole, KnxScheme } from './knx';
 import type { LoadSettings } from './load-settings';
+import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
@@ -419,6 +420,8 @@ export interface PanelDevice extends EntityBase, Provenance {
   feederCable: string | null;
   /** v15: poznámka k přístroji. */
   note: string | null;
+  /** Měření a doklady výrobce pro kontrolu ochran. */
+  protection?: DeviceProtection;
 }
 
 /** Poloha přístroje v rozvaděči: řada (shora, od 0) a první modul zleva (od 0). */
@@ -1033,6 +1036,8 @@ export interface Project {
   cableSizing?: CableSizingOverrides;
   /** Soudobost a rezerva pro bilanci příkonů; chybí = nezadáno. */
   loads?: LoadSettings;
+  /** Údaje o síti v hlavním rozvaděči pro kontrolu ochran; chybí = nezadáno. */
+  protection?: ProtectionSettings;
   /** Přepisy vah vedení (heuristika, M4 Q23); chybějící = výchozí hodnota v kódu. */
   routingWeights: Record<string, number>;
   /** Vlastní katalogové položky použité v projektu. */

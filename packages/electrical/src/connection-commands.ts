@@ -444,7 +444,10 @@ export const replacePanelDevice = defineCommand<
   const n = kind === 'knxActuator' && next.channels === null ? Infinity : terminalCount(next);
   if (used.some((c) => swapsRole || c > n))
     throw new CommandError('Nový přístroj nemá dost vývodů pro připojené prvky.');
-  if (pd.kind !== kind) delete pd.modelCode;
+  if (pd.kind !== kind) {
+    delete pd.modelCode;
+    delete pd.protection;
+  }
   pd.kind = kind;
   if (kind !== 'knxActuator') {
     pd.channelType = null;
@@ -501,6 +504,14 @@ export const duplicatePanelDevice = defineCommand<{ id: Id; newId?: Id }>(
       review: null,
     };
     delete d.panelDevices[copyId]!.fuseSlot;
+    // měření a doklady k předřazeným přístrojům patří původnímu místu
+    const copied = d.panelDevices[copyId]!;
+    delete copied.protection;
+    if (source.protection?.breaking || source.protection?.spd)
+      copied.protection = {
+        ...(source.protection.breaking && { breaking: { ...source.protection.breaking } }),
+        ...(source.protection.spd && { spd: { ...source.protection.spd } }),
+      };
     if (source.slot) placeOnFreeSlot(d, copyId);
     const circuit = Object.values(d.circuits).find((c) => c.panelDeviceId === id && c.phase);
     if (circuit) {

@@ -416,6 +416,19 @@ it('podklady dimenzování přežijí uložení, starý projekt je nemá a nepla
   expect(() => parseProject({ ...p, cableSizing: { ...cableSizing, powerFactor: 2 } })).toThrow();
 });
 
+it('údaje o síti pro kontrolu ochran přežijí uložení a neplatné neprojdou', () => {
+  const { withFloor } = newProject();
+  const protection = {
+    loopOhm: { value: 0.4, basis: 'measured' as const, source: 'Revize' },
+    shortCircuitKa: null,
+  };
+  const p = { ...withFloor, protection };
+  expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  expect(() =>
+    parseProject({ ...p, protection: { ...protection, loopOhm: { value: 0 } } }),
+  ).toThrow();
+});
+
 it('soudobost a příkony obvodů přežijí uložení a neplatné neprojdou', () => {
   const { withFloor } = newProject();
   const loads = { demand: { socket: 0.5 }, reservePct: 10, source: 'test' };

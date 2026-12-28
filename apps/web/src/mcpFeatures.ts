@@ -356,6 +356,16 @@ export const features = {
       tables: z.boolean().default(false),
     }),
   },
+  protection_report: {
+    mode: 'read',
+    description:
+      'Ochrany v síti TN: impedance smyčky v Ω a odpojení (loop), vypínací schopnost proti zkratovému proudu v kA (breaking), selektivita s předřazeným jističem (selectivity) a přepěťové ochrany (spds, na každé stránce všechny). Stav je ok, over, unverified (vyhovuje, ale údaj nemá zdroj nebo je odhad) nebo unknown, missing říká, co chybí. loop.basis odlišuje výpočet (calculated) a měření (measured). Údaje o síti v hlavním rozvaděči mění preview_edit příkazem project.setProtection, měření a doklady výrobce panelDevice.setProtection, vypínací schopnost panelDevice.breakingKa. Měření, zdroje ani údaje výrobce nevymýšlej, zadej jen hodnoty od uživatele nebo z doloženého listu výrobce. Neověřený údaj označ basis estimate.',
+    schema: z.strictObject({
+      ...paging,
+      panelId: id.optional(),
+      status: z.enum(['ok', 'over', 'unverified', 'unknown']).optional(),
+    }),
+  },
   load_balance: {
     mode: 'read',
     description:

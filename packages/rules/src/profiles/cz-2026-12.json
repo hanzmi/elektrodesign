@@ -298,6 +298,85 @@
       ]
     },
     {
+      "id": "PROTECTION.DISCONNECT",
+      "title": {
+        "cs": "Samočinné odpojení od zdroje",
+        "en": "Automatic disconnection of supply"
+      },
+      "source": {
+        "standard": "ČSN 33 2000-4-41 ed. 3",
+        "clause": "411.4.4; měření: ČSN 33 2000-6 ed. 2"
+      },
+      "appliesTo": {
+        "entity": "Circuit"
+      },
+      "params": {
+        "voltageFactorMin": 0.95,
+        "measuredMargin": 1.5
+      },
+      "severity": "error",
+      "enabled": true,
+      "todo": [
+        "Podmínka Zs · Ia ≤ U0, součinitel napětí 0,95 a poměr 2/3 pro měření jsou z veřejných druhotných zdrojů (docs/OVERENI-NOREM.md). Ověřit v textu norem."
+      ]
+    },
+    {
+      "id": "PROTECTION.BREAKING",
+      "title": {
+        "cs": "Vypínací schopnost jističe",
+        "en": "Breaking capacity"
+      },
+      "source": {
+        "standard": "ČSN 33 2000-4-43",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "PanelDevice"
+      },
+      "params": {
+        "voltageFactorMax": 1.1
+      },
+      "severity": "error",
+      "enabled": true,
+      "todo": ["Doplnit článek a ověřit součinitel napětí 1,1 v ČSN EN 60909-0."]
+    },
+    {
+      "id": "PROTECTION.SELECTIVITY",
+      "title": {
+        "cs": "Selektivita jištění",
+        "en": "Selectivity of overcurrent protection"
+      },
+      "source": {
+        "standard": "katalog výrobce (selektivita jističů)",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "PanelDevice"
+      },
+      "params": {},
+      "severity": "warning",
+      "enabled": true,
+      "todo": ["Článek normy není zadaný, vyhodnocují se jen údaje výrobce."]
+    },
+    {
+      "id": "PROTECTION.SPD",
+      "title": {
+        "cs": "Předjištění, zkratová odolnost a koordinace SPD",
+        "en": "SPD backup fuse, short-circuit rating and coordination"
+      },
+      "source": {
+        "standard": "ČSN 33 2000-5-534",
+        "clause": null
+      },
+      "appliesTo": {
+        "entity": "PanelDevice"
+      },
+      "params": {},
+      "severity": "warning",
+      "enabled": true,
+      "todo": ["Doplnit článek a ověřit platnou edici normy."]
+    },
+    {
       "id": "LV.PERMANENT_LINK_MAX",
       "title": {
         "cs": "Délka trvalého spojení datové zásuvky",

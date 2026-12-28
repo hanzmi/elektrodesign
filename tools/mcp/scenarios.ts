@@ -269,6 +269,12 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    name: 'Ochrany a podmínky odpojení',
+    files: ['editor/Protection.tsx'],
+    tools: ['protection_report'],
+    commands: ['project.setProtection'],
+  },
+  {
     name: 'Rozvaděč',
     files: [
       'editor/PanelView.tsx',

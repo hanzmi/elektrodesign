@@ -1303,6 +1303,9 @@ button.linklike.ctl {
 .sizing-over {
   color: #b42318;
 }
+.sizing-unverified {
+  color: #93370d;
+}
 .sizing-unknown {
   color: #475467;
 }
