@@ -63,3 +63,17 @@ it('nabízí simulaci pro čtení a skupiny jen pro návrhy', async () => {
   expect(read).not.toContain('preview_light_group');
   expect(await list('propose')).toContain('preview_light_group');
 });
+
+it('server má zobrazovaný název Stavonaut, jméno pro uložená připojení se nemění', async () => {
+  const room = new LiveProject();
+  room.socket = { accept() {}, close() {}, addEventListener() {}, send() {} };
+  const response = await room.fetch(
+    new Request('https://app.example/api/mcp/test', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+    }),
+  );
+  const { result } = (await response.json()) as { result: { serverInfo: object } };
+  expect(result.serverInfo).toMatchObject({ name: 'ElektroDesign', title: 'Stavonaut' });
+});

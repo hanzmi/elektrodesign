@@ -5,6 +5,6 @@ async function start() {
   await server.connect(new StdioServerTransport());
 }
 start().catch(() => {
-  console.error('ElektroDesign MCP — zkontrolujte cestu k projektu a platnost souboru .edc.');
+  console.error('Stavonaut MCP — zkontrolujte cestu k projektu a platnost souboru .edc.');
   process.exitCode = 1;
 });

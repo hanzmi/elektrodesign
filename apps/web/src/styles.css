@@ -2585,6 +2585,12 @@ button.linklike.ctl {
   padding: 8px 12px 16px;
   font-size: 13px;
 }
+.help-renamed {
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
 .help-disclaimer {
   margin: 0 0 8px;
   padding: 8px 10px;

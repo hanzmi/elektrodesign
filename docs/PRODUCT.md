@@ -1,4 +1,4 @@
-# ElektroDesign · od půdorysu k nabídce
+# Stavonaut · od půdorysu k nabídce
 
 První stavbou je vlastní rodinný dům. Stavebník připraví rozmístění, elektrikář zkontroluje proveditelnost a rozpočtářka ocení množství bez přepisování výkresu. Změnu jednoho pokoje musí všichni dohledat v témže projektu. Technické detaily popisuje [specifikace](SPEC.md).
 

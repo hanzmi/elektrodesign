@@ -187,8 +187,8 @@ export async function sheetsToPdf(
   const r = await doc.embedFont(fonts.regular, { subset: false });
   const b = await doc.embedFont(fonts.bold, { subset: false });
   doc.setTitle(info.title);
-  doc.setCreator('ElektroDesign');
-  doc.setProducer('ElektroDesign');
+  doc.setCreator('Stavonaut');
+  doc.setProducer('Stavonaut');
   if (info.date) {
     doc.setCreationDate(info.date);
     doc.setModificationDate(info.date);

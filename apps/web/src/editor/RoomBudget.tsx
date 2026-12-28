@@ -375,7 +375,7 @@ export function Budget({
             createPortal(
               <article className="budget-paper">
                 <header>
-                  <span>ElektroDesign · {new Date().toLocaleDateString('cs-CZ')}</span>
+                  <span>Stavonaut · {new Date().toLocaleDateString('cs-CZ')}</span>
                   <h1>
                     {t('budget.report')} · {title}
                   </h1>
