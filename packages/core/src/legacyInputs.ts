@@ -374,6 +374,10 @@ const shape61 = z.strictObject({
       'blind.slatStatus',
       'contact.state',
       'motion.state',
+      'colour.rgb',
+      'colour.rgbStatus',
+      'colour.rgbw',
+      'colour.rgbwStatus',
     ])
     .optional(),
   dpt: z.union([z.null(), z.string()]).optional(),
@@ -889,6 +893,7 @@ const shape106 = z.strictObject({
   light: shape105,
   contact: shape105,
   motion: shape105,
+  colour: shape105,
 });
 const shape107 = z.strictObject({ middle: z.number(), dpt: z.string(), name: z.string() });
 const shape108 = z.strictObject({
@@ -907,6 +912,10 @@ const shape108 = z.strictObject({
   'blind.slatStatus': shape107,
   'contact.state': shape107,
   'motion.state': shape107,
+  'colour.rgb': shape107,
+  'colour.rgbStatus': shape107,
+  'colour.rgbw': shape107,
+  'colour.rgbwStatus': shape107,
 });
 const shape109 = z.strictObject({ central: shape105, areas: shape106, roles: shape108 });
 const shape110 = z.strictObject({ scheme: shape109 });

@@ -400,6 +400,39 @@ export const migrations: Readonly<Record<number, Migration>> = {
       ]),
     ),
   }),
+  /** v31: uložené schéma adres dostane oblast barev světel na první volné hlavní skupině. */
+  30: (raw) => {
+    const scheme = raw['knxScheme'] as
+      | { central: { main: number }; areas: Record<string, { main: number }>; roles: Raw }
+      | undefined;
+    if (!scheme) return { ...raw, schemaVersion: 31 };
+    const used = new Set([
+      scheme.central.main,
+      ...Object.values(scheme.areas).map((a) => a.main),
+      ...Object.values((raw['groupAddresses'] ?? {}) as Record<string, { address: string }>).map(
+        (g) => Number(g.address.split('/')[0]),
+      ),
+    ]);
+    const order = [5, ...Array.from({ length: 32 }, (_, i) => i)];
+    const taken = new Set([scheme.central, ...Object.values(scheme.areas)].map((a) => a.main));
+    const main = order.find((n) => !used.has(n)) ?? order.find((n) => !taken.has(n))!;
+    const role = (middle: number, dpt: string, name: string) => ({ middle, dpt, name });
+    return {
+      ...raw,
+      schemaVersion: 31,
+      knxScheme: {
+        ...scheme,
+        areas: { ...scheme.areas, colour: { main, name: 'Barvy světel' } },
+        roles: {
+          ...scheme.roles,
+          'colour.rgb': role(0, '232.600', 'barva RGB'),
+          'colour.rgbStatus': role(1, '232.600', 'stav barvy RGB'),
+          'colour.rgbw': role(2, '251.600', 'barva RGBW'),
+          'colour.rgbwStatus': role(3, '251.600', 'stav barvy RGBW'),
+        },
+      },
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

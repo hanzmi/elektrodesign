@@ -99,6 +99,36 @@ describe('skupinové adresy podle rolí', () => {
     );
   });
 
+  it.each([
+    ['GEN-LED24-RGB', 3, ['colour.rgb', 'colour.rgbStatus']],
+    ['GEN-LED24-RGBW', 4, ['colour.rgbw', 'colour.rgbwStatus']],
+    ['GEN-LED24-RGBCCT', 5, ['light.cct', 'light.cctStatus', 'colour.rgb', 'colour.rgbStatus']],
+  ] as const)('barevný pásek %s má barvu a její stav se stejnou podskupinou', (code, n, roles) => {
+    const s = buildKnxHouse();
+    const id = s.devices['cctA']!;
+    const ak = s.panel['AK3']!;
+    s.p = {
+      ...s.p,
+      devices: { ...s.p.devices, [id]: { ...s.p.devices[id]!, catalogCode: code } },
+      panelDevices: { ...s.p.panelDevices, [ak]: { ...s.p.panelDevices[ak]!, channels: 8 } },
+      connections: Object.fromEntries(
+        Object.entries(s.p.connections).flatMap(([key, c]) => {
+          if (c.to.kind !== 'panelDevice' || c.to.panelDeviceId !== ak) return [[key, c]];
+          const more = Array.from({ length: n - 1 }, (_, i) => i + 2);
+          return c.deviceId === id ? [[key, { ...c, to: { ...c.to, channel: 1, more } }]] : [];
+        }),
+      ),
+    };
+    const own = knxIndex(s.p, itemOf).elementOf({ kind: 'device', deviceId: id })!;
+    expect(own.span).toHaveLength(n);
+    apply(s);
+    const found = of(s, 'cctA');
+    expect(Object.keys(found).slice(5)).toEqual(roles);
+    expect(new Set(Object.values(found).map((a) => a.split('/')[2])).size).toBe(1);
+    expect(knxIndex(s.p, itemOf).skipped).not.toContainEqual({ deviceId: id, reason: 'colour' });
+    expect(projectSchema.safeParse(s.p).error).toBeUndefined();
+  });
+
   it('název nese místnost, prvek a roli; víc stejných prvků dostane pořadí', () => {
     const s = buildKnxHouse();
     apply(s);

@@ -2181,7 +2181,7 @@
       "notOnActuator": "není připojeno na KNX aktor",
       "notOnInput": "není připojeno na binární vstup",
       "noArea": "schéma adres pro tento druh prvku nemá oblast",
-      "colour": "barva se neřeší, založí se jen spínání a stmívání"
+      "colour": "barva potřebuje stmívací nebo LED kanály, založí se jen spínání"
     }
   },
   "proposal": {

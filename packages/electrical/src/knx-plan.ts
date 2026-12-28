@@ -8,7 +8,6 @@ import {
   type Command,
   type ControlFunction,
   type ControlTarget,
-  type GaArea,
   type GaRole,
   type Id,
   type IdGenerator,
@@ -150,8 +149,11 @@ export function planGroupAddresses(
   const columns = new Map(
     GA_AREAS.map((area) => [area, GA_ROLES.filter((r) => gaAreaOf(r) === area).map(roleAt)]),
   );
-  const free = (area: GaArea, sub: number) =>
-    columns.get(area)!.every((group) => !used.has(`${group}/${sub}`));
+  // barva světla je v jiné hlavní skupině, číslo má mít stejné
+  const free = (e: KnxElement, sub: number) =>
+    [...columns.get(e.kind)!, ...e.roles.map((r) => roleAt(r.role))].every(
+      (group) => !used.has(`${group}/${sub}`),
+    );
 
   // pojmenování: „101 Zádveří – LED pásek 2 – spínání“; pořadí jen u víc stejných prvků
   const roomText = (e: KnxElement) => {
@@ -210,7 +212,7 @@ export function planGroupAddresses(
         break;
       }
     }
-    sub ??= subOrder(area.main).find((n) => free(e.kind, n));
+    sub ??= subOrder(area.main).find((n) => free(e, n));
     if (sub === undefined)
       throw new KnxRangeError(
         `Hlavní skupina ${area.main} (${area.name}) je plná: pro „${stem}“ už není volná podskupina 0–255. Uvolněte adresy nebo upravte schéma.`,

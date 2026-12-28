@@ -10,6 +10,7 @@ import {
   type GroupAddress,
   type Id,
   type Project,
+  gaAreaOf,
   gaFunctionOf,
   gaRoleOf,
 } from '@ed/core';
@@ -39,7 +40,8 @@ export interface KnxRoleUse {
 export interface KnxElement {
   /** Stálý klíč: `ch:<aktor>:<kanál>` nebo `d:<prvek>`. */
   key: string;
-  kind: GaArea;
+  /** Barva světla je jen role navíc, samostatný druh funkce to není. */
+  kind: Exclude<GaArea, 'colour'>;
   /** Cíl, na který se ukládají adresy a vazby (u pásku kanál jeho první barvy). */
   target: ControlTarget;
   /** Všechny kanály aktoru, které funkce zabírá. */
@@ -60,7 +62,7 @@ export type KnxSkipReason =
   | 'notOnInput'
   /** Na kanálu aktoru je prvek, pro který schéma nemá oblast (zásuvka, vývod). */
   | 'noArea'
-  /** Barvu RGB pásku schéma neřeší; založí se jen spínání a stmívání. */
+  /** Barevný pásek není na stmívacích kanálech; založí se jen spínání. */
   | 'colour';
 
 export interface KnxSkipped {
@@ -93,14 +95,23 @@ export const linkRole = (l: Pick<ControlLink, 'function' | 'binding'>): GaRole |
 export const isMotionSensor = (item: CatalogItem | null): boolean =>
   item?.category === 'knxSensor' && ['knxMotion', 'knxPresence'].includes(item.symbol ?? '');
 
-function lightRoles(type: ActuatorChannelType | null, cct: boolean): KnxRoleUse[] {
+const isColour = (role: GaRole): boolean => gaAreaOf(role) === 'colour';
+
+/** Role světla podle druhu kanálu a počtu barev, které pásek na aktoru opravdu zabírá. */
+function lightRoles(type: ActuatorChannelType | null, colours: number): KnxRoleUse[] {
   // bez druhu kanálu se neví, co aktor umí: jen spínání, a i to ověřit
   const out: KnxRoleUse[] = [{ role: 'light.switch', verify: type === null }];
   const dims = channelFunction(type) === 'dim';
   if (dims) out.push({ role: 'light.dim', verify: false }, { role: 'light.value', verify: true });
   out.push({ role: 'light.switchStatus', verify: true });
   if (dims) out.push({ role: 'light.valueStatus', verify: true });
-  if (cct) out.push({ role: 'light.cct', verify: true }, { role: 'light.cctStatus', verify: true });
+  // 2 = teplá a studená bílá, 3 = RGB, 4 = RGBW, 5 = RGB a obě bílé
+  if (colours === 2 || (dims && colours === 5))
+    out.push({ role: 'light.cct', verify: true }, { role: 'light.cctStatus', verify: true });
+  if (dims && (colours === 3 || colours === 5))
+    out.push({ role: 'colour.rgb', verify: true }, { role: 'colour.rgbStatus', verify: true });
+  if (dims && colours === 4)
+    out.push({ role: 'colour.rgbw', verify: true }, { role: 'colour.rgbwStatus', verify: true });
   return out;
 }
 
@@ -206,20 +217,22 @@ export function knxIndex(p: Project, itemOf: ItemOf): KnxIndex {
       continue;
     }
     const channels = ledChannelCount(item);
-    const common = (type: ActuatorChannelType | null, cct: boolean) => ({
-      kind: (blind ? 'blind' : 'light') as GaArea,
-      roles: blind ? blindRoles(type !== null) : lightRoles(type, cct),
-      cct,
+    let headKey = '';
+    const common = (type: ActuatorChannelType | null, colours: number) => ({
+      kind: blind ? ('blind' as const) : ('light' as const),
+      roles: blind ? blindRoles(type !== null) : lightRoles(type, colours),
+      cct: colours === 2,
     });
     if (terminal && pd?.kind === 'knxActuator') {
       const span = spans.get(`${pd.id}:${terminal.channel}`) ?? [terminal.channel];
+      headKey = `ch:${pd.id}:${terminal.channel}`;
       add(
         d.id,
         {
-          key: `ch:${pd.id}:${terminal.channel}`,
+          key: headKey,
           target: { kind: 'channel', panelDeviceId: pd.id, channel: terminal.channel },
           span,
-          ...common(pd.channelType, light && channels === 2 && span.length === 2),
+          ...common(pd.channelType, light && span.length === channels ? channels : 1),
         },
         item.led?.role === 'strip',
       );
@@ -238,12 +251,13 @@ export function knxIndex(p: Project, itemOf: ItemOf): KnxIndex {
           key: `d:${head}`,
           target: { kind: 'device', deviceId: head },
           span: [],
-          ...common(null, false),
+          ...common(null, 1),
         },
         item.led?.role === 'strip',
       );
     }
-    if (light && channels > 2) skipped.push({ deviceId: d.id, reason: 'colour' });
+    if (light && channels > 2 && !elements.get(headKey)?.roles.some((r) => isColour(r.role)))
+      skipped.push({ deviceId: d.id, reason: 'colour' });
   }
 
   const byDevice = new Map<Id, KnxElement>();

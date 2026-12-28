@@ -22,6 +22,8 @@ const STATUS_OF: Partial<Record<GaRole, GaRole>> = {
   'light.dim': 'light.valueStatus',
   'light.value': 'light.valueStatus',
   'light.cct': 'light.cctStatus',
+  'colour.rgb': 'colour.rgbStatus',
+  'colour.rgbw': 'colour.rgbwStatus',
   'blind.position': 'blind.positionStatus',
   'blind.slat': 'blind.slatStatus',
 };
