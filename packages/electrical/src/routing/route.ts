@@ -1,4 +1,4 @@
-import { canAutomationModify, conduitZ, effectiveRouteNodes } from '@ed/core';
+import { isPipe, canAutomationModify, conduitZ, effectiveRouteNodes } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
@@ -168,6 +168,7 @@ export const isLowVoltageCable = (kind: CableKind) =>
 /** Smí kabel daného druhu vést trasou (v2 S2 Q70)? */
 export function routeAllows(p: Pick<Project, 'routes'>, routeId: Id, kind: CableKind): boolean {
   const d = p.routes[routeId]?.discipline ?? 'all';
+  if (isPipe(d)) return false;
   return d === 'all' || (d === 'lowVoltage') === isLowVoltageCable(kind);
 }
 

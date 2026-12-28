@@ -1,3 +1,4 @@
+import { isPipe } from '@ed/core';
 import type { Id, Project, Point, RoomType, ProtectionZone } from '@ed/core';
 import {
   applies,
@@ -115,6 +116,7 @@ export function roomPlan(p: Project, id: Id, opts: RoutingOptions) {
     categories.push(opts.itemOf(d.catalogCode)?.category ?? '');
   }
   const hasRoute = Object.values(p.routeEdges).some((e) => {
+    if (isPipe(p.routes[e.routeId]!.discipline)) return false;
     const a = p.routeNodes[e.a],
       b = p.routeNodes[e.b];
     if (!a || !b || a.floorId !== floorId || b.floorId !== floorId) return false;

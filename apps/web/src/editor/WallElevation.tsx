@@ -5,6 +5,7 @@ import { CableEntry } from './CableEntry';
 import { BandLegend, installationBands } from './InstallationBands';
 import { useCables, useRoutingOptions } from './routing';
 import {
+  wallTopMm,
   elevationMove,
   elevationDimensions,
   setHorizontalDepth,
@@ -39,7 +40,8 @@ export function WallElevation({ wall }: { wall: Wall }) {
     list,
   );
   const { length, openings, devices } = view;
-  const { heightMm: h, thicknessMm: d } = wall;
+  const d = wall.thicknessMm;
+  const h = wallTopMm(project, wall);
   const [position, setPosition] = useState(length / 2);
   const x = reverse ? length - position : position;
   const move = (v: number) => setPosition(Math.max(0, Math.min(length, reverse ? length - v : v)));

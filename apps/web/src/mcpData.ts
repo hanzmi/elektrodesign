@@ -282,10 +282,11 @@ export function detail(
     return {
       total: routes.length,
       offset,
-      routes: routes.slice(offset, offset + 50).map(({ id, label, discipline }) => ({
+      routes: routes.slice(offset, offset + 50).map(({ id, label, discipline, diameterMm }) => ({
         id,
         label,
         discipline,
+        diameterMm,
         edges: Object.values(p.routeEdges)
           .filter((e) => e.routeId === id)
           .map(({ id, laying, a, b }) => ({

@@ -598,8 +598,9 @@ function commands(
       return [G.addRoutePath(payload(schema.parse(data)))];
     }
     const { label, ...discipline } = S.routeSchema
-      .pick({ label: true, discipline: true, lvSeparation: true })
+      .pick({ label: true, discipline: true, lvSeparation: true, diameterMm: true })
       .partial()
+      .extend({ diameterMm: S.routeSchema.shape.diameterMm.unwrap().nullable().optional() })
       .parse(data);
     return [
       ...(label !== undefined ? [G.renameRoute(payload({ id, label }))] : []),
@@ -709,6 +710,7 @@ const collections = [
   ...Object.values(tables),
   'equipment',
   'protectionZones',
+  'passages',
   'circuitLabels',
   'racks',
   'rackDevices',

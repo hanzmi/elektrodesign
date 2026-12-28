@@ -1233,6 +1233,7 @@
       "origin": "manual"
     }
   },
+  "passages": {},
   "photometries": {},
   "placementDefaults": {
     "boxType": "KU 68-190",
@@ -1570,7 +1571,7 @@
   "routingWeights": {},
   "rulesOverrides": {},
   "rulesProfile": "CZ-2026-12",
-  "schemaVersion": 36,
+  "schemaVersion": 37,
   "vlans": {},
   "voltageV": 230,
   "wallNodes": {},

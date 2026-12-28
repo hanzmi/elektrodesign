@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { newProject, drawPolyline } from './helpers';
+import { newProject, drawPolyline, clickMm, selectMode, useTool } from './helpers';
 test('3D náhled zobrazí podlaží a umožní skrýt stěnu', async ({ page }) => {
   await newProject(page);
   await drawPolyline(
@@ -79,4 +79,57 @@ test('3D náhled jde otevřít na celou obrazovku a Esc ho jen zmenší', async 
   await page.keyboard.press('Escape');
   await expect(toggle).toHaveText('Celá obrazovka');
   await expect(dialog).toBeVisible();
+});
+
+test('řez, celá stavba, prostup potrubí se schválením a skok na místo', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  // potrubí = trasa s profesí a průměrem
+  await useTool(page, 'Trasa');
+  await page.getByTestId('route-tool-height').fill('1500');
+  await page.getByTestId('route-tool-height').press('Enter');
+  await clickMm(page, 1000, 1500);
+  await clickMm(page, 1000, 4000);
+  await page.keyboard.press('Enter');
+  await selectMode(page);
+  await clickMm(page, 1000, 2000);
+  await page.getByTestId('route-discipline').selectOption('water');
+  await page.getByTestId('route-diameter').fill('32');
+  await page.getByTestId('route-diameter').press('Enter');
+  await expect(page.getByTestId('route-capacity')).toHaveCount(0);
+
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  await dialog.getByLabel('Celá stavba').check();
+  await dialog.getByTestId('space-summary').click();
+  const row = dialog.getByTestId('space-wall').first();
+  await expect(row).toHaveAttribute('data-state', 'open');
+  await row.getByTestId('space-propose').click();
+  await expect(row).toHaveAttribute('data-state', 'planned');
+  await expect(row.getByTestId('space-approve')).toBeDisabled();
+  await dialog.getByTestId('space-by').fill('Statik');
+  await row.getByTestId('space-approve').click();
+  await expect(row).toContainText('Statik');
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-space.png` });
+
+  await row.getByTestId('space-section').click();
+  await expect(dialog.getByTestId('section-wall').first()).toBeVisible();
+  await expect(dialog.getByTestId('section-mark')).toHaveCount(1);
+  await dialog.getByTestId('section-wall').first().click();
+  await expect(dialog.getByTestId('section-picked')).toContainText('Zdivo');
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-section.png` });
+
+  await row.getByTestId('space-jump').click();
+  await expect(dialog).toBeHidden();
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-jump.png` });
 });

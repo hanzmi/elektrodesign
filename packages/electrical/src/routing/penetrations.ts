@@ -1,13 +1,38 @@
-import type { PathPoint, Project } from '@ed/core';
+import type { Id, PathPoint, Project } from '@ed/core';
 import { floorWalls } from '@ed/geometry';
 import type { RoutedCable } from './route';
 
-/** Průchod oběma líci, i když je uvnitř stěny uzel trasy. Shodné dvojice míst sdílí jeden prostup. */
-export function penetrationCounts(
-  p: Project,
-  cables: readonly Pick<RoutedCable, 'status' | 'points'>[],
-) {
+type Line = Pick<RoutedCable, 'status' | 'points'>;
+/** Místo na líci stěny: poloha podél osy a výška nad podlahou. */
+interface FacePoint {
+  s: number;
+  z: number;
+}
+export interface WallCrossing {
+  wallId: Id;
+  floorId: Id;
+  from: FacePoint;
+  to: FacePoint;
+  /** Místa na pravém a levém líci; stejné dvojice sdílí jeden prostup. */
+  key: string;
+}
+
+/** Počet prostupů každého kabelu. Shodné dvojice míst sdílí jeden prostup. */
+export function penetrationCounts(p: Project, cables: readonly Line[]) {
   const seen = new Set<string>();
+  return wallCrossings(p, cables).map((list) => {
+    let count = 0;
+    for (const { key } of list) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      count++;
+    }
+    return count;
+  });
+}
+
+/** Průchod oběma líci stěny, i když je uvnitř stěny uzel trasy. */
+export function wallCrossings(p: Project, cables: readonly Line[]): WallCrossing[][] {
   const walls = p.floorOrder.flatMap((f) =>
     floorWalls(p, f).map((w) => {
       const dx = w.b.x - w.a.x,
@@ -30,12 +55,12 @@ export function penetrationCounts(
     }),
   );
   return cables.map((c) => {
-    let count = 0;
-    if (c.status === 'noRoute') return count;
+    const found: WallCrossing[] = [];
+    if (c.status === 'noRoute') return found;
     const floors = new Set(c.points.map((q) => q.floorId));
     for (const { id, f, len, project, r, h, holes } of walls) {
       if (!len || !floors.has(f)) continue;
-      let entry: { side: number; key: string } | undefined;
+      let entry: { side: number; key: string; at: FacePoint } | undefined;
       for (let i = 1; i < c.points.length; i++) {
         const a = c.points[i - 1]!,
           b = c.points[i]!;
@@ -69,20 +94,22 @@ export function penetrationCounts(
           }
           const key = Math.round(s) + ',' + Math.round(z);
           if (side === -dir) {
-            entry = { side, key };
+            entry = { side, key, at: { s, z } };
             continue;
           }
           if (entry && entry.side !== side) {
-            const pair = id + '/' + (side > 0 ? entry.key + '/' + key : key + '/' + entry.key);
-            if (!seen.has(pair)) {
-              seen.add(pair);
-              count++;
-            }
+            found.push({
+              wallId: id,
+              floorId: f,
+              from: entry.at,
+              to: { s, z },
+              key: id + '/' + (side > 0 ? entry.key + '/' + key : key + '/' + entry.key),
+            });
           }
           entry = undefined;
         }
       }
     }
-    return count;
+    return found;
   });
 }

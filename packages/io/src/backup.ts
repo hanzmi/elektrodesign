@@ -107,6 +107,7 @@ const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, DiffGroup
   rooms: 'building',
   equipment: 'building',
   protectionZones: 'building',
+  passages: 'building',
   devices: 'devices',
   assemblies: 'devices',
   panels: 'panels',

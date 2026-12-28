@@ -53,12 +53,14 @@ import {
   statusChanges,
 } from '@ed/electrical';
 import { bomFor, bomRow, roomComparison, statusName } from './bomView';
-import { tableFor } from './editor/routing';
+import { routedFor, tableFor } from './editor/routing';
 import i18n from './i18n';
 import { circuitTable, panelCheck, panelWiring } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import {
   masonryCorners,
+  buildingModel,
+  buildingSection,
   masonryPlan,
   masonryQuantities,
   masonryView,
@@ -69,6 +71,8 @@ import {
   groupAddressXml,
   dcBalance,
   ledChannelLoads,
+  isCollision,
+  spaceCheck,
   stripReport,
 } from '@ed/electrical';
 import type { z } from 'zod';
@@ -789,6 +793,32 @@ const handlers: Handlers = {
       wallIds: view.parts.map((part) => part.wall.id),
       pieces: plan.pieces.filter((piece) => !row || piece.row === row),
       balance: rowBalance(plan, draft).filter((x) => !row || x.row === row),
+    };
+  },
+  space_check(p, _item, { collisionsOnly, section, offset, limit }, opts) {
+    const report = spaceCheck(p, routedFor(p, options(opts)).list);
+    const model = buildingModel(p);
+    const collisions = report.items.filter(isCollision);
+    return {
+      ...page(collisionsOnly ? collisions : report.items, { offset, limit }),
+      collisions: collisions.length,
+      unused: report.unused,
+      noDiameter: report.noDiameter,
+      issues: model.issues,
+      ...(section
+        ? {
+            section: buildingSection(model, section.from, section.to).map((x) => ({
+              kind: x.solid.kind,
+              floorId: x.solid.floorId,
+              sourceId: x.solid.sourceId,
+              name: x.solid.name,
+              from: x.from,
+              to: x.to,
+              z0: x.solid.z0,
+              z1: x.solid.z1,
+            })),
+          }
+        : {}),
     };
   },
   masonry_order(p, _item, { cuts }) {

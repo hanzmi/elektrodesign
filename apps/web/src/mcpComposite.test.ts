@@ -1,9 +1,16 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
-import { type Id, renameProject } from '@ed/core';
+import { type Id, addFloor, renameProject } from '@ed/core';
 import { type BomTrade, cableTable, projectCatalogItems } from '@ed/electrical';
-import { addRoom, placeDevice, setDeviceFlags } from '@ed/geometry';
+import {
+  addOpening,
+  addRoom,
+  addRoutePath,
+  addWalls,
+  placeDevice,
+  setDeviceFlags,
+} from '@ed/geometry';
 import { loadEdc, saveEdc } from '@ed/io';
 import {
   addRackDevice,
@@ -1320,6 +1327,116 @@ describe('propojení přístrojů ve dvou racích', () => {
     await expect(edit([command('wall.update', { id: wall.id, masonry })])).rejects.toThrow(
       /[Zz]amčen/,
     );
+  });
+
+  it('prostupy: kolize s překladem, návrh, schválení, řez, zámek a zastarání', async () => {
+    const floorId = ids.next();
+    const wallsBefore = new Set(Object.keys(project().walls));
+    store().dispatch(
+      addFloor({ id: floorId, name: 'Zkouška', elevationMm: 90000, clearHeightMm: 2600 }),
+    );
+    store().dispatch(
+      addWalls({
+        floorId,
+        points: [
+          { x: 0, y: 0 },
+          { x: 6000, y: 0 },
+        ],
+        closed: false,
+        thicknessMm: 200,
+        heightMm: 2600,
+        type: 'loadBearing',
+      }),
+    );
+    const wallId = Object.keys(project().walls).find((x) => !wallsBefore.has(x)) as Id;
+    store().dispatch(
+      addOpening({
+        wallId,
+        kind: 'window',
+        offsetMm: 3000,
+        widthMm: 1000,
+        heightMm: 1200,
+        sillMm: 900,
+      }),
+    );
+    const known = new Set(Object.keys(project().routes));
+    store().dispatch(
+      addRoutePath({
+        floorId,
+        points: [
+          { x: 2300, y: -500 },
+          { x: 2300, y: 500 },
+        ],
+        laying: 'trunking',
+        zMm: 2200,
+      }),
+    );
+    const routeId = Object.keys(project().routes).find((x) => !known.has(x)) as Id;
+    await edit([
+      {
+        action: 'update',
+        entity: 'route',
+        id: routeId,
+        data: { discipline: 'water', diameterMm: 32 },
+      },
+    ]);
+    session.approve(pending!);
+    type Item = { kind: string; state: string; floorId: Id; passageId: Id | null };
+    const check = async (args = {}) =>
+      (await call('space_check', { limit: 200, ...args })) as {
+        items: Item[];
+        collisions: number;
+        section?: { kind: string; from: number; to: number; z0: number }[];
+      };
+    const mine = async () =>
+      (await check()).items.filter((x) => x.floorId === floorId).map((x) => x.kind + ':' + x.state);
+    expect((await mine()).sort()).toEqual(['lintel:open', 'wall:open']);
+    const { collisions } = await check();
+
+    const passage = {
+      name: 'Voda',
+      floorId,
+      x: 2300,
+      y: 0,
+      zMm: 2200,
+      shape: 'round',
+      widthMm: 60,
+      heightMm: 60,
+    };
+    const before = project();
+    await edit([command('passage.save', passage)]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    const [id] = Object.keys(project().passages) as [Id];
+    expect((await mine()).sort()).toEqual(['lintel:planned', 'wall:planned']);
+    const approve = command('passage.approve', {
+      id,
+      approval: { by: 'Statik', on: '2026-12-28' },
+    });
+    await edit([approve]);
+    session.approve(pending!);
+    expect((await mine()).sort()).toEqual(['lintel:approved', 'wall:approved']);
+    expect((await check()).collisions).toBe(collisions - 1);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+
+    const { section } = await check({
+      section: { from: { x: 1000, y: -1000 }, to: { x: 1000, y: 1000 } },
+    });
+    expect(section!.filter((x) => x.z0 >= 90000)).toMatchObject([
+      { kind: 'wall', from: 900, to: 1100, z0: 90000, z1: 92600 },
+    ]);
+
+    await edit([command('passage.remove', { id })]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().passages[id]).toBeTruthy();
+    const state = project();
+    store().replace({
+      ...state,
+      passages: { [id]: { ...state.passages[id]!, locked: true } },
+    });
+    await expect(edit([command('passage.remove', { id })])).rejects.toThrow();
   });
 
   it('zabezpečení: návrh, schválení, .edc, vrácení, zastarání a zámek', async () => {

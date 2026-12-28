@@ -542,6 +542,22 @@ export const features = {
       'Kladečský plán průběžné stěny v mm včetně otvorů, vazby rohů, překladů a dořezů. balance dává po řadách celé kusy, dořezy, objem zdiva a odpad. Volitelně pouze jedna řada.',
     schema: z.strictObject({ wallId: id, row: z.int().positive().optional() }),
   },
+  space_check: {
+    mode: 'read',
+    description:
+      'Prostupy a kolize kabelů a potrubí se stavbou. items: wall a slab = prostup stěnou a stropem, lintel a ring = zásah do překladu a věnce, crossing = křížení potrubí s vedením. state: open = bez návrhu, planned = navržený, approved = schválený prostup. collisions jsou zásahy bez schválení a křížení. needMm je nejmenší rozměr bez izolace a dilatace. Prostup zapisují příkazy passage.save, passage.approve a passage.remove, potrubí je trasa s discipline water, waste, heating, ventilation nebo gas a diameterMm. issues hlásí rozdíly výšek stěn a podlaží. section vrátí svislý řez stavbou od from k to: tělesa s rozsahem podél řezu a výškami nad ±0.',
+    schema: z.strictObject({
+      collisionsOnly: z.boolean().optional(),
+      section: z
+        .strictObject({
+          from: z.strictObject({ x: z.number(), y: z.number() }),
+          to: z.strictObject({ x: z.number(), y: z.number() }),
+        })
+        .optional(),
+      offset: z.int().nonnegative().default(0),
+      limit: z.int().min(1).max(200).default(50),
+    }),
+  },
   masonry_order: {
     mode: 'read',
     description:

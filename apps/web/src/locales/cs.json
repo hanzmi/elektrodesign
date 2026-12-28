@@ -45,6 +45,7 @@
     "wires": "Kabely",
     "sleeves": "Chráničky",
     "bands": "Instalační zóny",
+    "building": "Celá stavba",
     "routes": "Trasy",
     "reset": "Výchozí pohled",
     "restore": "Vrátit stěny ({{n}})",
@@ -52,6 +53,63 @@
     "plan": "Fialově jsou navržené chráničky mimo instalační zóny. Způsob ochrany a krytí ověřte. Čárkovaně jsou plánované přívody. Značky prvků jsou zvětšené. Bez zadané výšky se stropní a podlahové prvky zobrazí na stropě a podlaze. Zobrazeny jsou úseky uvnitř podlaží.",
     "missing": "Prvky bez polohy nebo výšky se nezobrazují ({{n}}).",
     "error": "3D náhled vyžaduje WebGL 2. Zkuste v prohlížeči zapnout hardwarovou akceleraci."
+  },
+  "space": {
+    "view": {
+      "3d": "3D",
+      "section": "Řez"
+    },
+    "section": "Svislý řez stavbou",
+    "direction": "Směr řezu",
+    "alongX": "Řez zleva doprava",
+    "alongY": "Řez shora dolů",
+    "position": "Poloha",
+    "pick": "Kliknutím na část řezu zobrazíte vrstvu, tloušťku a výšky nad ±0.",
+    "kind": {
+      "wall": "Zdivo",
+      "layer": "Vrstva stěny",
+      "lintel": "Překlad",
+      "ring": "Věnec",
+      "floorLayer": "Skladba podlahy",
+      "ceilingLayer": "Skladba stropu",
+      "slab": "Stropní deska"
+    },
+    "issue": {
+      "wallShort": "{{floor}}: stěn {{n}}, nahoře chybí {{mm}} mm ke stropu. Výška stěny se měří od hrubé desky.",
+      "wallHigh": "{{floor}}: stěn {{n}}, přesahují skladbu stropu o {{mm}} mm.",
+      "floorOverlap": "{{floor}} a {{above}} se výškově překrývají o {{mm}} mm."
+    },
+    "levelWalls": "Dorovnat ke stropu",
+    "summary": "Prostupy a kolize · kolizí {{collisions}}, prostupů {{passages}}",
+    "collisions": "Kolize",
+    "none": "Žádná kolize.",
+    "passages": "Prostupy · bez návrhu {{open}}, navržené {{planned}}, schválené {{approved}}",
+    "unused": "Prostupy bez vedení",
+    "item": {
+      "wall": "Prostup stěnou",
+      "slab": "Prostup stropem",
+      "lintel": "Zásah do překladu",
+      "ring": "Zásah do věnce",
+      "crossing": "Křížení rozvodů"
+    },
+    "state": {
+      "open": "bez návrhu",
+      "planned": "navržený",
+      "approved": "schválený"
+    },
+    "height": "{{mm}} mm nad podlahou",
+    "cables": "kabelů {{n}}",
+    "jump": "Ukázat",
+    "toSection": "V řezu",
+    "propose": "Navrhnout prostup",
+    "approve": "Schválit",
+    "revoke": "Zrušit schválení",
+    "remove": "Odebrat",
+    "by": "Schvaluje (jméno)",
+    "byHint": "Vyplňte, kdo prostup schvaluje.",
+    "more": "Zobrazit další",
+    "noDiameter": "Bez průměru, počítá se jen osa: {{list}}.",
+    "scope": "U kabelů se počítá jejich osa, u potrubí zadaný průměr. Zásah do nosné konstrukce posuzuje statik, aplikace schválení jen eviduje."
   },
   "sleeveWall": {
     "total": "Navržené chráničky na tomto líci · {{mm}} mm",
@@ -2736,11 +2794,17 @@
     "extend": "Navázat na trasu",
     "labels": "Označení tras",
     "discipline": {
-      "title": "Pro kabely",
+      "title": "Pro kabely nebo potrubí",
       "all": "silnoproud i slaboproud",
       "electrical": "jen silnoproud",
-      "lowVoltage": "jen slaboproud"
+      "lowVoltage": "jen slaboproud",
+      "water": "voda",
+      "waste": "kanalizace",
+      "heating": "vytápění",
+      "ventilation": "větrání",
+      "gas": "plyn"
     },
+    "diameter": "Vnější průměr s izolací (mm)",
     "separation": {
       "title": "Oddělení slaboproudu",
       "none": "nezadáno",
