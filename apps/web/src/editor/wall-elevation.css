@@ -4,7 +4,7 @@ dialog.elevation {
   padding: 20px;
   border: 0;
   border-radius: 14px;
-  color: #203f54;
+  color: var(--ui-ink);
   font: 15px/1.45 system-ui;
   background: white;
 }
@@ -23,13 +23,13 @@ dialog.elevation button {
   min-height: 38px;
   padding: 7px 12px;
   color: var(--ui-accent-strong);
-  background: #edf6fb;
-  border: 1px solid #b6d6e8;
+  background: var(--ui-surface-soft);
+  border: 1px solid var(--ui-line);
   border-radius: 7px;
   cursor: pointer;
 }
 dialog.elevation button:hover {
-  background: #d7edfa;
+  background: var(--ui-accent-soft);
 }
 dialog.elevation label {
   display: block;
@@ -66,7 +66,7 @@ dialog.elevation input {
   border: 1px solid #aebfca;
   border-radius: 6px;
   background: white;
-  color: #203f54;
+  color: var(--ui-ink);
   font: inherit;
 }
 .elevation td small {
@@ -83,7 +83,7 @@ dialog.elevation input.recess {
   cursor: text;
   border: 1px solid #9aafbf;
   border-radius: 6px;
-  color: #203f54;
+  color: var(--ui-ink);
   background: white;
   font: inherit;
 }
@@ -101,7 +101,7 @@ dialog.elevation input.recess {
 }
 .cut-detail {
   flex: 0 0 25%;
-  background: #eef5f8;
+  background: var(--ui-surface-soft);
   border: 1px solid #d5e4ec;
   border-radius: 10px;
   padding: 12px;
@@ -152,7 +152,7 @@ dialog.elevation .cut-alerts button {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  background: #eef5f8;
+  background: var(--ui-surface-soft);
   border-radius: 8px;
   padding: 8px;
 }
@@ -206,7 +206,7 @@ dialog.elevation .dimension-edit input {
 }
 dialog.elevation .dimension-edit button[type='submit'] {
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
 }
 dialog.elevation .dimension-edit button:disabled {
   opacity: 0.5;
@@ -249,7 +249,7 @@ dialog.elevation .dimension-edit button:disabled {
   max-width: 100%;
 }
 .budget .budget-locations {
-  color: #203f54;
+  color: var(--ui-ink);
   margin-top: 4px;
 }
 .budget-locations ol {
@@ -265,18 +265,18 @@ dialog.elevation .dimension-edit button:disabled {
   text-align: left;
   width: 100%;
   margin-bottom: 5px;
-  background: #f3f8fd;
-  border: 1px solid #cbdeed;
+  background: var(--ui-surface-soft);
+  border: 1px solid var(--ui-line);
   border-radius: 6px;
   padding: 10px;
   white-space: normal;
   height: auto;
 }
 .budget-locations li button:hover {
-  background: #e2f1ff;
+  background: var(--ui-accent-soft);
 }
 .budget-locations b {
-  color: #095b9c;
+  color: var(--ui-accent-strong);
 }
 .wall-sleeves {
   background: #f6f0fc;
@@ -330,7 +330,7 @@ dialog.budget .budget-tabs button {
 }
 dialog.budget .budget-tabs button[aria-pressed='true'] {
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
   border-color: var(--ui-accent);
 }
 .budget-paper {
@@ -352,12 +352,12 @@ dialog.budget .budget-tabs button[aria-pressed='true'] {
   }
   .budget-paper {
     display: block;
-    color: #19354a;
+    color: var(--ui-ink);
     font: 10pt/1.4 system-ui;
     overflow-wrap: anywhere;
   }
   .budget-paper header {
-    border-bottom: 2pt solid var(--ui-accent);
+    border-bottom: 2pt solid var(--ui-accent-strong);
   }
   .budget-paper h1 {
     font-size: 18pt;
@@ -399,7 +399,7 @@ dialog.budget .budget-tabs button[aria-pressed='true'] {
     text-align: right;
   }
   .budget-paper footer {
-    border-top: 2px solid var(--ui-accent);
+    border-top: 2px solid var(--ui-accent-strong);
     margin-top: 12pt;
     padding-top: 8pt;
     font-size: 12pt;

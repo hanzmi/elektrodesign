@@ -5,7 +5,7 @@
   padding: 24px;
   border: 0;
   border-radius: 14px;
-  color: #183d54;
+  color: var(--ui-ink);
   font: 16px/1.45 system-ui;
   overflow-wrap: anywhere;
 }
@@ -38,7 +38,7 @@
 }
 .site-diary article {
   padding: 16px;
-  background: #eef5fa;
+  background: var(--ui-surface-soft);
   border-left: 4px solid #097672;
   border-radius: 6px;
   margin-bottom: 16px;
@@ -54,7 +54,7 @@
 }
 .site-diary button.primary {
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
   border: 0;
 }
 .site-diary button:hover {
@@ -82,7 +82,7 @@
 }
 .site-diary fieldset {
   margin: 16px 0;
-  border: 1px solid #b2c7d6;
+  border: 1px solid var(--ui-line);
   border-radius: 6px;
   max-height: 180px;
   overflow: auto;
@@ -187,7 +187,7 @@
   display: block;
   width: 100%;
   max-height: 300px;
-  border: 1px solid #b2c7d6;
+  border: 1px solid var(--ui-line);
   border-radius: 6px;
   cursor: crosshair;
 }
@@ -221,7 +221,7 @@
 .diary-pair {
   grid-template-columns: 1fr 1fr;
   padding: 12px;
-  background: #eef5fa;
+  background: var(--ui-surface-soft);
   border-radius: 6px;
 }
 .diary-pair img {
@@ -301,7 +301,7 @@
   overflow: hidden;
   border: 1px solid #c9d3da;
   border-radius: 6px;
-  background: #e9eef1;
+  background: var(--ui-surface-soft);
   cursor: crosshair;
   touch-action: none;
   user-select: none;

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { webLightTheme as fluent } from '@fluentui/react-components';
 import { expect, it } from 'vitest';
+import { theme as fluent } from './theme';
 
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 const token = (name: string) => {
@@ -22,21 +22,25 @@ const contrast = (a: string, b: string) => {
 };
 
 it('proměnné se shodují s motivem Fluent', () => {
-  expect({
-    accent: token('accent'),
-    strong: token('accent-strong'),
-    soft: token('accent-soft'),
-    ink: token('ink'),
-    line: token('line'),
-    danger: token('danger'),
-  }).toEqual({
-    accent: fluent.colorBrandBackground,
-    strong: fluent.colorBrandBackgroundHover,
-    soft: fluent.colorBrandBackground2,
-    ink: fluent.colorNeutralForeground1,
-    line: fluent.colorNeutralStroke1,
-    danger: fluent.colorStatusDangerForeground1,
-  });
+  const pairs: [string, keyof typeof fluent][] = [
+    ['accent', 'colorBrandBackground'],
+    ['accent-hover', 'colorBrandBackgroundHover'],
+    ['accent-down', 'colorBrandBackgroundPressed'],
+    ['on-accent', 'colorNeutralForegroundOnBrand'],
+    ['accent-soft', 'colorBrandBackground2'],
+    ['accent-strong', 'colorBrandForeground1'],
+    ['accent-strong', 'colorCompoundBrandStroke'],
+    ['accent-strong', 'colorCompoundBrandBackground'],
+    ['focus', 'colorBrandStroke1'],
+    ['ink', 'colorNeutralForeground1'],
+    ['muted', 'colorNeutralForeground3'],
+    ['surface', 'colorNeutralBackground1'],
+    ['surface-soft', 'colorNeutralBackground3'],
+    ['line', 'colorNeutralStroke1'],
+    ['line-soft', 'colorNeutralStroke2'],
+    ['danger', 'colorStatusDangerForeground1'],
+  ];
+  for (const [name, key] of pairs) expect(fluent[key], `${name} – ${key}`).toBe(token(name));
 });
 
 it('text má na svém podkladu kontrast aspoň 4,5 : 1 a fokus 3 : 1', () => {
@@ -47,8 +51,14 @@ it('text má na svém podkladu kontrast aspoň 4,5 : 1 a fokus 3 : 1', () => {
     ['muted', 'surface-soft'],
     ['off-ink', 'off'],
     ['on-accent', 'accent'],
-    ['on-accent', 'accent-strong'],
+    ['on-accent', 'accent-hover'],
+    ['on-accent', 'accent-down'],
+    ['surface', 'accent-strong'],
+    ['accent-strong', 'surface'],
+    ['accent-strong', 'surface-soft'],
     ['accent-strong', 'accent-soft'],
+    ['ink', 'accent-soft'],
+    ['muted', 'accent-soft'],
     ['danger', 'surface'],
     ['danger', 'danger-soft'],
     ['warning', 'warning-soft'],
@@ -56,5 +66,10 @@ it('text má na svém podkladu kontrast aspoň 4,5 : 1 a fokus 3 : 1', () => {
   ];
   const low = pairs.filter(([a, b]) => contrast(token(a), token(b)) < 4.5);
   expect(low).toEqual([]);
-  expect(contrast(token('focus'), token('surface-soft'))).toBeGreaterThan(3);
+  // obrys fokusu kolem tyrkysového tlačítka leží s odstupem na podkladu
+  for (const bg of ['surface', 'surface-soft', 'accent-soft'])
+    expect(contrast(token('focus'), token(bg)), bg).toBeGreaterThan(3);
+  // schválená paleta: bílý text na tyrkysovou nepatří
+  expect(contrast(token('on-accent'), token('accent'))).toBeCloseTo(5.8, 1);
+  expect(contrast(token('surface'), token('accent'))).toBeLessThan(3);
 });

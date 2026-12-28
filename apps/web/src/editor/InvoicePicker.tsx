@@ -275,7 +275,7 @@ export function InvoicePicker({
                     position: 'absolute',
                     pointerEvents: 'none',
                     background: '#0a85ec35',
-                    outline: '2px solid #0672c9',
+                    outline: '2px solid var(--ui-focus)',
                     left: (100 * rect.x) / page.canvas.width + '%',
                     top: (100 * rect.y) / page.canvas.height + '%',
                     width: (100 * rect.w) / page.canvas.width + '%',

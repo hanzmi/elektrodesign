@@ -24,19 +24,22 @@
   --ui-radius-l: 8px;
 
   --ui-surface: #ffffff;
-  --ui-surface-soft: #f5f5f5;
-  --ui-ink: #242424;
-  --ui-muted: #595959;
-  --ui-line: #d1d1d1;
-  --ui-line-soft: #e0e0e0;
+  --ui-surface-soft: #f4f7f9;
+  --ui-ink: #082d3b;
+  --ui-muted: #4d636f;
+  --ui-line: #c5d1d8;
+  --ui-line-soft: #dbe3e8;
   --ui-off-ink: #6b6b6b;
   --ui-off: #f0f0f0;
 
-  --ui-accent: #0f6cbd;
-  --ui-accent-strong: #115ea3;
-  --ui-accent-soft: #ebf3fc;
-  --ui-on-accent: #ffffff;
-  --ui-focus: #0f6cbd;
+  /* tyrkysová je výplň a na ní --ui-on-accent; text, obrys a fokus na bílé je --ui-accent-strong */
+  --ui-accent: #00b8a6;
+  --ui-accent-hover: #2cc9b9;
+  --ui-accent-down: #00a898;
+  --ui-accent-strong: #00786d;
+  --ui-accent-soft: #e3f7f5;
+  --ui-on-accent: #082d3b;
+  --ui-focus: #00786d;
 
   --ui-danger: #b10e1c;
   --ui-danger-soft: #fdf3f4;

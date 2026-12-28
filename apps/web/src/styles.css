@@ -1,5 +1,5 @@
 :root {
-  /* vzhled Microsoft 365 (Fluent 2): Segoe UI, neutrální šedé plochy, modrý akcent */
+  /* vzhled Microsoft 365 (Fluent 2): Segoe UI, neutrální šedé plochy, tyrkysový akcent (ui/tokens.css) */
   font-family:
     'Segoe UI',
     'Segoe UI Web (West European)',
@@ -9,8 +9,8 @@
     'Helvetica Neue',
     sans-serif;
   font-size: 14px;
-  color: #242424;
-  background: #f5f5f5;
+  color: var(--ui-ink);
+  background: var(--ui-surface-soft);
 }
 body {
   margin: 0;
@@ -48,12 +48,12 @@ body {
 /* záhlaví aplikace (jako lišta Microsoft 365) */
 
 .app {
-  --ink: #1d344b;
-  --muted: #526980;
-  --line: #dce5ed;
-  --soft: #f3f7fb;
+  --ink: var(--ui-ink);
+  --muted: var(--ui-muted);
+  --line: var(--ui-line-soft);
+  --soft: var(--ui-surface-soft);
   --accent: var(--ui-accent);
-  --tint: #e4f1ff;
+  --tint: var(--ui-accent-soft);
 }
 /*
  * Lišta zůstane na jednom řádku i s širším písmem než Segoe UI: ustoupí název projektu, pak název
@@ -291,8 +291,8 @@ label.check {
   margin: 0;
 }
 .callout {
-  background: #eff8ff;
-  border: 1px solid #b2ddff;
+  background: var(--ui-surface-soft);
+  border: 1px solid var(--ui-line);
   padding: 0.5rem;
   border-radius: 4px;
   font-size: 0.85rem;
@@ -343,7 +343,7 @@ footer {
 .dimension-sides button[aria-checked='true'] {
   background: var(--ui-accent);
   border-color: var(--ui-accent);
-  color: #fff;
+  color: var(--ui-on-accent);
 }
 
 .sliding-panels {
@@ -518,8 +518,8 @@ footer {
   padding-left: 0.25rem;
 }
 .review-list li[aria-current='true'] {
-  border-left-color: var(--ui-accent);
-  background: #eff4ff;
+  border-left-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
 }
 .review-pick {
   flex: 1;
@@ -604,7 +604,7 @@ footer {
 
 .segmented button.active {
   background: var(--ui-accent);
-  color: #fff;
+  color: var(--ui-on-accent);
 }
 .connect-popover {
   position: absolute;
@@ -657,7 +657,7 @@ footer {
 }
 .connect-popover button.primary {
   background: var(--ui-accent);
-  color: #fff;
+  color: var(--ui-on-accent);
   border-color: var(--ui-accent);
 }
 .connect-popover button.primary:disabled {
@@ -703,7 +703,7 @@ button.linklike.ctl {
   color: #b54708;
 }
 .link-status.none {
-  background: #f2f4f7;
+  background: var(--ui-surface-soft);
   color: #475467;
 }
 .pick-banner {
@@ -716,7 +716,7 @@ button.linklike.ctl {
   gap: 0.5rem;
   padding: 0.3rem 0.6rem;
   background: var(--ui-accent);
-  color: #fff;
+  color: var(--ui-on-accent);
   border-radius: 6px;
 }
 .panel-devices {
@@ -1005,7 +1005,7 @@ button.linklike.ctl {
 }
 .knx-days button[aria-pressed='true'] {
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
 }
 .knx-scheme {
   margin: 0.5rem 0;
@@ -1014,7 +1014,7 @@ button.linklike.ctl {
   width: 14rem;
 }
 .knx-ga tr.manual td:first-child input {
-  border-color: var(--ui-accent);
+  border-color: var(--ui-accent-strong);
 }
 
 /* ---------------------------------------------------------------- M4 trasy a kabely */
@@ -1149,8 +1149,8 @@ button.linklike.ctl {
   align-items: center;
   gap: 0.15rem;
   padding: 0 0.15rem 0 0.45rem;
-  border: 1px solid #b2ccff;
-  background: #eff4ff;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface-soft);
   border-radius: 999px;
   font-weight: 600;
   font-size: 0.85rem;
@@ -1262,7 +1262,7 @@ button.linklike.ctl {
   background: var(--soft);
 }
 .app .sidebar .catalog-tool[aria-pressed='true'] {
-  background: #dcecff;
+  background: var(--ui-accent-soft);
   color: var(--ui-accent-strong);
 }
 .catalog-systems {
@@ -1346,8 +1346,8 @@ button.linklike.ctl {
   background: var(--soft);
 }
 .app .sidebar .catalog-list button[data-code][aria-pressed='true'] {
-  border-color: var(--accent);
-  background: #eaf4ff;
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
 }
 .catalog-icon {
   display: grid;
@@ -1447,10 +1447,10 @@ button.linklike.ctl {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--colorBrandBackground);
+  accent-color: var(--ui-accent-strong);
 }
 .app input[type='range'] {
-  accent-color: var(--colorBrandBackground);
+  accent-color: var(--ui-accent-strong);
 }
 .app label.check {
   gap: 8px;
@@ -1981,7 +1981,7 @@ button.linklike.ctl {
   cursor: pointer;
 }
 .app .panel-subtabs [role='tab'].active {
-  border-bottom-color: var(--colorBrandForeground1, #0f6cbd);
+  border-bottom-color: var(--ui-accent-strong);
   font-weight: 600;
 }
 .panel-sld-actions {
@@ -2026,7 +2026,7 @@ button.linklike.ctl {
 }
 .circuit-table th,
 .circuit-table td {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ui-line);
   padding: 4px 8px;
   text-align: left;
   white-space: nowrap;
@@ -2035,10 +2035,10 @@ button.linklike.ctl {
   cursor: pointer;
 }
 .circuit-table tbody tr:hover {
-  background: #f8fafc;
+  background: var(--ui-accent-soft);
 }
 .circuit-table tr.selected {
-  background: #dbeafe;
+  background: var(--ui-accent-soft);
 }
 
 /* Kontroly (M5c) */
@@ -2053,7 +2053,7 @@ button.linklike.ctl {
   cursor: pointer;
 }
 .app .findings-toggle[aria-pressed='true'] {
-  background: var(--colorNeutralBackground3, #f1f5f9);
+  background: var(--colorNeutralBackground3, var(--ui-accent-soft));
 }
 .findings-count {
   display: inline-block;
@@ -2061,7 +2061,7 @@ button.linklike.ctl {
   padding: 0 5px;
   margin-left: 4px;
   border-radius: 9px;
-  background: #e2e8f0;
+  background: var(--ui-surface-soft);
   font-weight: 600;
   text-align: center;
 }
@@ -2130,7 +2130,7 @@ button.linklike.ctl {
   min-height: 0;
 }
 .app .findings-panel button.finding:hover:not(:disabled) {
-  background: #f8fafc;
+  background: var(--ui-accent-soft);
 }
 .app .findings-panel button.finding:disabled {
   cursor: default;
@@ -2631,12 +2631,12 @@ button.linklike.ctl {
 .help-table td {
   vertical-align: top;
   padding: 3px 6px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--ui-line);
 }
 .help-code {
   white-space: nowrap;
   font-weight: 600;
-  color: #1e3a8a;
+  color: var(--ui-accent-strong);
 }
 .help-prio {
   width: 18px;
@@ -2645,10 +2645,10 @@ button.linklike.ctl {
   border-radius: 4px;
 }
 .help-prio.p1 {
-  background: #dbeafe;
+  background: var(--ui-accent-soft);
 }
 .help-prio.p2 {
-  background: #f1f5f9;
+  background: var(--ui-accent-soft);
 }
 .help-scope {
   color: #475569;
@@ -2723,8 +2723,8 @@ button.linklike.ctl {
   color: #107c10;
 }
 .compliance-badge.s-applied {
-  background: #deecf9;
-  color: #005a9e;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-strong);
 }
 .compliance-all {
   display: flex;
@@ -2794,7 +2794,7 @@ button.linklike.ctl {
 }
 .panel-import-table th,
 .panel-import-table td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--ui-line);
   padding: 3px 6px;
   text-align: left;
 }
@@ -2823,9 +2823,9 @@ button.linklike.ctl {
 }
 .start-guide {
   padding: 16px;
-  border: 1px solid #c8dff3;
+  border: 1px solid var(--ui-line);
   border-radius: 12px;
-  background: linear-gradient(145deg, #edf6ff, white);
+  background: linear-gradient(145deg, var(--ui-surface-soft), white);
 }
 .start-guide > span {
   color: var(--ui-accent-strong);
@@ -2856,7 +2856,7 @@ button.linklike.ctl {
   font-size: 13px;
   padding: 9px 10px;
   background: white;
-  color: #15476e;
+  color: var(--ui-accent-strong);
   border: 1px solid #cedcea;
   border-radius: 7px;
   cursor: pointer;
@@ -2867,7 +2867,7 @@ button.linklike.ctl {
 }
 .app .start-guide .primary {
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
   border-color: var(--ui-accent);
 }
 .app .steps button {
@@ -2877,7 +2877,7 @@ button.linklike.ctl {
 .steps button span {
   display: grid;
   place-items: center;
-  background: #e6f2fe;
+  background: var(--ui-accent-soft);
   color: var(--ui-accent-strong);
   border-radius: 50%;
   width: 24px;
@@ -2890,11 +2890,11 @@ button.linklike.ctl {
 }
 .app :is(.steps, .start-guide) button:hover,
 .app .guide-route:hover {
-  border-color: var(--ui-accent);
+  border-color: var(--ui-accent-strong);
   box-shadow: var(--shadow4);
 }
 .app .start-guide .primary:hover {
-  background: #07518e;
+  background: var(--ui-accent-hover);
 }
 .app .sidebar.right .proposal-panel {
   position: static;
@@ -2915,7 +2915,7 @@ button.linklike.ctl {
 .canvas:has(.welcome) {
   background:
     radial-gradient(#dbe4ed 1px, transparent 1px) 0 0/18px 18px,
-    #f8fbfe;
+    var(--ui-surface-soft);
 }
 .welcome {
   position: absolute;
@@ -2983,15 +2983,15 @@ button.linklike.ctl {
   width: 100%;
   margin: 10px 0;
   padding: 9px 5px;
-  background: #075fa5;
-  color: white;
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
   border: 0;
   border-radius: 6px;
   cursor: pointer;
   font-weight: 600;
 }
 .app .room-trigger:hover {
-  background: #064c84;
+  background: var(--ui-accent-hover);
 }
 .app .room-trigger:disabled {
   background: #dce4ec;
@@ -2999,9 +2999,9 @@ button.linklike.ctl {
   cursor: default;
 }
 .room-assist {
-  background: #f1f7fc;
+  background: var(--ui-surface-soft);
   padding: 10px;
-  border: 1px solid #c8dff3;
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   font-size: 13px;
   margin: 10px 0;
@@ -3029,7 +3029,7 @@ button.linklike.ctl {
 .room-assist p {
   font-size: 12px;
   line-height: 1.45;
-  color: #354963;
+  color: var(--ui-ink);
 }
 .protection-panel fieldset {
   min-width: 0;
@@ -3062,8 +3062,8 @@ button.linklike.ctl {
   cursor: pointer;
 }
 .app .furnish button[aria-pressed='true'] {
-  border-color: var(--ui-accent);
-  background: #e6f2fe;
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
   color: var(--ui-accent-strong);
 }
 .furnish small {
@@ -3112,7 +3112,7 @@ button.linklike.ctl {
   height: auto;
 }
 .app .furnish > div button:hover {
-  border-color: #087fc2;
+  border-color: var(--ui-accent-strong);
   box-shadow: 0 2px 6px #16355a22;
 }
 .furnish small {
@@ -3165,8 +3165,8 @@ button.linklike.ctl {
   grid-column: 1/-1;
 }
 .app .equipment-layout button:hover:not(:disabled) {
-  background: #e6f2fe;
-  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-strong);
 }
 .app .equipment-layout button:disabled {
   opacity: 0.55;
@@ -3179,7 +3179,7 @@ button.linklike.ctl {
   gap: 1px;
   padding: 4px;
   background: white;
-  border: 1px solid #cbd9e4;
+  border: 1px solid var(--ui-line);
   border-radius: 10px;
   box-shadow: 0 4px 16px #16355a26;
   max-width: calc(100% - 10px);
@@ -3198,7 +3198,7 @@ button.linklike.ctl {
   justify-content: center;
   height: 34px;
   min-width: 34px;
-  color: #23455f;
+  color: var(--ui-accent-strong);
   cursor: pointer;
   border-radius: 6px;
   gap: 8px;
@@ -3221,7 +3221,7 @@ button.linklike.ctl {
   cursor: default;
 }
 .app .equipment-tools button:hover:not(:disabled) {
-  background: #e5f3ff;
+  background: var(--ui-accent-soft);
 }
 .socket-row {
   display: grid;
@@ -3229,7 +3229,7 @@ button.linklike.ctl {
   min-width: 0;
   margin: 10px 0;
   padding: 10px;
-  border: 1px solid #bdd1e3;
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   font-size: 13px;
 }
@@ -3387,7 +3387,7 @@ button.linklike.ctl {
   min-width: 0;
   border: 1px solid var(--border, #d1d5db);
   border-radius: 4px;
-  background: #f8fafc;
+  background: var(--ui-surface-soft);
 }
 .panel-3d-list {
   list-style: none;
@@ -3402,7 +3402,7 @@ button.linklike.ctl {
   text-align: left;
 }
 .panel-3d-list button.active {
-  outline: 2px solid var(--ui-accent);
+  outline: 2px solid var(--ui-accent-strong);
 }
 
 /* pohled Rack (v2 S2): čelní pohled 19″ */
@@ -3440,7 +3440,7 @@ button.linklike.ctl {
   fill: #fedf89;
 }
 .rack-front .rack-dev.selected rect:first-child {
-  stroke: var(--colorBrandStroke1, #0f6cbd);
+  stroke: var(--ui-accent-strong);
   stroke-width: 2;
 }
 .rack-front .rack-dev-label {
@@ -3523,13 +3523,13 @@ button.linklike.ctl {
   padding: 5px 8px;
   border-radius: 5px;
   border: none;
-  background: #f2f4f7;
+  background: var(--ui-accent-soft);
   color: #344054;
   cursor: pointer;
 }
 .nudge-step button[aria-pressed='true'] {
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
 }
 
 .nudge-distance {
@@ -3541,7 +3541,7 @@ button.linklike.ctl {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: white;
-  background: #16355a;
+  background: var(--ui-ink);
   border-radius: 7px;
   padding: 6px 10px;
   pointer-events: none;
@@ -3565,7 +3565,7 @@ button.linklike.ctl {
   display: block;
   width: 100%;
   color: white;
-  background: #16355a;
+  background: var(--ui-ink);
   border-radius: 7px;
   padding: 6px 10px;
 }
@@ -3578,7 +3578,7 @@ button.linklike.ctl {
   padding: clamp(16px, 3vw, 34px);
   border: 0;
   border-radius: 18px;
-  color: #152e47;
+  color: var(--ui-ink);
   background: #fff;
   box-shadow: 0 16px 70px #112a4850;
   font:
@@ -3610,7 +3610,7 @@ button.linklike.ctl {
   margin: 12px 0;
 }
 .buildings form {
-  background: #edf5ff;
+  background: var(--ui-surface-soft);
   border-radius: 12px;
   padding: 20px;
   align-items: end;
@@ -3631,7 +3631,7 @@ button.linklike.ctl {
   background: white;
   border: 1px solid #adbfd2;
   border-radius: 8px;
-  color: #143b60;
+  color: var(--ui-ink);
   padding: 8px 14px;
   font: inherit;
 }
@@ -3646,12 +3646,12 @@ button.linklike.ctl {
 }
 .app .buildings .create:not(:disabled) {
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
   border-color: var(--ui-accent);
 }
 .app .buildings button:hover:not(:disabled) {
   box-shadow: 0 3px 12px #164c8124;
-  border-color: var(--ui-accent);
+  border-color: var(--ui-accent-strong);
 }
 .app .buildings button:disabled {
   opacity: 0.55;
@@ -3696,10 +3696,10 @@ button.linklike.ctl {
   margin: 0 -16px;
   display: grid;
   place-items: center;
-  color: #24527e;
+  color: var(--ui-accent-strong);
   background:
     radial-gradient(#c9daea 1px, transparent 1px) 0 0/14px 14px,
-    #f2f7fc;
+    var(--ui-surface-soft);
 }
 .building-preview svg {
   width: 100%;
@@ -3744,7 +3744,7 @@ button.linklike.ctl {
   display: block;
 }
 .backup-check {
-  background: #edf5ff;
+  background: var(--ui-surface-soft);
   border-radius: 12px;
   margin-top: 10px;
   padding: 14px;
@@ -3792,10 +3792,10 @@ dialog.buildings.setup {
   gap: 12px;
 }
 .app dialog.setup .setup-options button[aria-pressed='true'] {
-  color: #074e9e;
-  border-color: #096dcc;
-  background: #ebf5ff;
-  box-shadow: inset 0 0 0 1px #096dcc;
+  color: var(--ui-accent-strong);
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--ui-accent-strong);
 }
 .setup-options svg {
   font-size: 28px;
@@ -3816,7 +3816,7 @@ dialog.buildings.setup {
   gap: 14px;
 }
 .setup-size {
-  background: #edf5ff;
+  background: var(--ui-surface-soft);
   border-radius: 10px;
   padding: 12px 16px;
   flex-wrap: wrap;
@@ -3825,13 +3825,13 @@ dialog.buildings.setup {
   min-width: 135px;
 }
 .setup-size strong {
-  color: #095699;
+  color: var(--ui-accent-strong);
 }
 .setup .setup-mode input {
   width: 21px;
   height: 21px;
   margin: 0;
-  accent-color: #095cae;
+  accent-color: var(--ui-accent-strong);
 }
 .setup-end {
   border-top: 1px solid #d6e0ea;
@@ -3875,7 +3875,7 @@ dialog.buildings.setup {
   min-height: 44px;
   font-size: 15px;
   text-align: left;
-  color: #164e80;
+  color: var(--ui-accent-strong);
   border-radius: 8px;
 }
 .guide-room-list span {
@@ -3937,8 +3937,8 @@ dialog.buildings.setup {
   padding: 4px;
 }
 .app .portal-height button {
-  background: #125489;
-  color: white;
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
   padding: 7px 10px;
   border: none;
   border-radius: 5px;
@@ -3958,7 +3958,7 @@ dialog.buildings.setup {
 }
 .app .floor-settings-toggle[aria-expanded='true'] {
   background: var(--tint);
-  color: var(--accent);
+  color: var(--ui-accent-strong);
 }
 .floor-options h3 {
   display: flex;
@@ -3992,7 +3992,7 @@ dialog.buildings.setup {
   border-radius: 7px;
 }
 .app .cable-controls .segmented button.active {
-  background: #dcecff;
+  background: var(--ui-accent-soft);
   color: var(--ui-accent-strong);
 }
 .app .cable-controls .segmented button:disabled {
@@ -4057,7 +4057,7 @@ dialog.buildings.setup {
 }
 .knx-keys button[aria-pressed='true'] {
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
 }
 .knx-key-row select {
   flex: 1;
@@ -4072,7 +4072,7 @@ dialog.buildings.setup {
   max-height: 60%;
   overflow: auto;
   flex: 0 0 auto;
-  border-bottom: 1px solid #dfe7ef;
+  border-bottom: 1px solid var(--ui-line);
 }
 .findings-panel summary {
   padding: 4px;
@@ -4119,7 +4119,7 @@ dialog.buildings.setup {
 .switch-ports th {
   position: sticky;
   top: 0;
-  background: #eaf3fb;
+  background: var(--ui-surface-soft);
 }
 .switch-ports select {
   border: 1px solid #aebecf;

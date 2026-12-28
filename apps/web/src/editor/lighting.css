@@ -4,7 +4,7 @@ dialog.lux {
   padding: 0;
   border: none;
   border-radius: 16px;
-  color: #183950;
+  color: var(--ui-ink);
   background: white;
   font: 14px/1.45 system-ui;
   box-shadow: 0 12px 70px #11294140;
@@ -19,10 +19,10 @@ dialog.lux {
 }
 .lux button,
 .lux select {
-  border: 1px solid #ccdae5;
+  border: 1px solid var(--ui-line);
   border-radius: 7px;
   background: white;
-  color: #174266;
+  color: var(--ui-accent-strong);
   padding: 7px 10px;
   cursor: pointer;
   font: inherit;
@@ -30,11 +30,11 @@ dialog.lux {
   max-width: 100%;
 }
 .lux button:hover {
-  background: #e8f4ff;
+  background: var(--ui-accent-soft);
 }
 .lux button[aria-pressed='true'] {
-  color: white;
-  background: #096cbb;
+  color: var(--ui-on-accent);
+  background: var(--ui-accent);
 }
 .lux button:disabled {
   opacity: 0.5;
@@ -50,7 +50,7 @@ dialog.lux {
   min-width: 0;
 }
 .lux aside {
-  background: #f4f8fc;
+  background: var(--ui-surface-soft);
   max-height: calc(94vh - 118px);
   overflow: auto;
 }
@@ -119,14 +119,14 @@ dialog.lux aside .lux-curve > label > input[type='checkbox'] {
 }
 .lux-stats div {
   padding: 10px 12px;
-  background: #eff6fc;
+  background: var(--ui-surface-soft);
   border-radius: 8px;
-  color: #476785;
+  color: var(--ui-ink);
   font-size: 12px;
 }
 .lux-stats b {
   display: block;
-  color: #123652;
+  color: var(--ui-ink);
   font-size: 18px;
   font-variant-numeric: tabular-nums;
 }
@@ -164,7 +164,7 @@ dialog.lux aside .lux-curve > label > input[type='checkbox'] {
   border-radius: 9px;
 }
 .lux-row.chosen {
-  border-color: #1681ce;
+  border-color: var(--ui-accent-strong);
 }
 .lux-row button {
   border: none;
@@ -187,7 +187,7 @@ dialog.lux aside .lux-curve > label > input[type='checkbox'] {
 .lux-row input[type='range'] {
   width: auto;
   flex: 1;
-  accent-color: #0573ba;
+  accent-color: var(--ui-accent-strong);
   cursor: pointer;
 }
 .lux-row .warm input[type='range'] {
@@ -232,7 +232,7 @@ dialog.lux aside .lux-curve > label > input[type='checkbox'] {
   outline: none;
 }
 .lux-stage svg:focus-visible {
-  outline: 2px solid #0272ae;
+  outline: 2px solid var(--ui-focus);
   outline-offset: 9px;
 }
 /* Dialog je v portálu mimo .app a mimo proměnné motivu Fluent. */
@@ -244,7 +244,7 @@ dialog.lux .field {
 dialog.lux .field label {
   font-size: 12px;
   font-weight: 600;
-  color: #274b69;
+  color: var(--ui-accent-strong);
 }
 dialog.lux .field .fui-Input {
   width: 100%;
@@ -256,8 +256,8 @@ dialog.lux .field .fui-Input {
   padding: 0;
 }
 dialog.lux .field .fui-Input:focus-within {
-  border-color: #0870bc;
-  box-shadow: 0 0 0 2px #cce7ff;
+  border-color: var(--ui-accent-strong);
+  box-shadow: 0 0 0 2px var(--ui-line);
 }
 dialog.lux .field .fui-Input input {
   box-sizing: border-box;
@@ -266,8 +266,8 @@ dialog.lux .field .fui-Input input {
   padding: 6px 9px;
   height: 34px;
   font: 14px system-ui;
-  color: #112f48;
-  caret-color: #036fc1;
+  color: var(--ui-ink);
+  caret-color: var(--ui-accent-strong);
 }
 dialog.lux .lux-hint {
   grid-column: 1/-1;
@@ -344,11 +344,11 @@ dialog.lux .lux-hint[role='alert'] {
   font-size: 12px;
   font-weight: 650;
   padding: 3px 6px;
-  border-color: #457da5;
+  border-color: var(--ui-accent-strong);
   box-shadow: 0 2px 6px #1235;
 }
 .lux-measures {
-  background: #e2effa;
+  background: var(--ui-surface-soft);
   padding: 10px;
   border-radius: 8px;
   margin-bottom: 8px;
@@ -400,7 +400,7 @@ dialog.lux .lux-hint[role='alert'] {
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #9dbbdd;
+  border: 1px solid var(--ui-line);
   border-radius: 6px;
   padding: 8px;
   background: white;
@@ -422,7 +422,7 @@ dialog.lux .lux-hint[role='alert'] {
 }
 .strip-costs summary {
   cursor: pointer;
-  color: #096cbb;
+  color: var(--ui-accent-strong);
   font-weight: 600;
 }
 .strip-costs > div {
