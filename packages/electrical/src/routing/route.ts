@@ -701,7 +701,7 @@ function findPath(
   if (g.paths.has(key)) return g.paths.get(key)!;
   const r = search(g, from, to, via, circuit, all);
   const out = r
-    ? {
+    ? withoutTouch(g, {
         points: [
           { floorId: from.floorId, x: from.x, y: from.y, zMm: from.z },
           { ...r.points[0]!, x: from.x, y: from.y },
@@ -712,13 +712,55 @@ function findPath(
         edgeIds: r.edgeIds,
         pathMm: r.pathMm,
         stubMm: r.stubMm,
-      }
+      })
     : null;
   g.paths.set(key, out);
   return out;
 }
 
 // ---------------------------------------------------------------- kabely
+
+const gap = (a: PathPoint, b: PathPoint) => Math.hypot(a.x - b.x, a.y - b.y, a.zMm - b.zMm);
+
+/** Vrací se vodorovný kabel a → b → c v bodě b po vlastní stopě? */
+function returnsAt(a: PathPoint, b: PathPoint, c: PathPoint): boolean {
+  if (a.floorId !== b.floorId || b.floorId !== c.floorId) return false;
+  if (a.zMm !== b.zMm || b.zMm !== c.zMm) return false;
+  const u = { x: b.x - a.x, y: b.y - a.y };
+  const v = { x: c.x - b.x, y: c.y - b.y };
+  const size = Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y);
+  return size > 1e-6 && (u.x * v.x + u.y * v.y) / size < -0.99999;
+}
+
+/**
+ * Oba konce se napojily v témže bodě, po trase tedy kabel nevede ani kousek. Nemá smysl, aby si
+ * pro ten bod zajížděl: v rovině trasy vede mezi konci přímo, pokud tím neprojde víc stěnami.
+ */
+function withoutTouch(g: Graph, path: PathResult): PathResult {
+  const [from, down, ...rest] = path.points;
+  const up = rest.at(-2);
+  const to = rest.at(-1);
+  if (path.edgeIds.length || !from || !down || !up || !to) return path;
+  const inPlane = path.points.slice(1, -1);
+  if (inPlane.some((q) => q.floorId !== down.floorId || Math.abs(q.zMm - down.zMm) > 0.01))
+    return path;
+  const walls = g.walls.get(down.floorId) ?? [];
+  let through = 0;
+  let along = 0;
+  for (const [i, q] of inPlane.slice(1).entries()) {
+    through += crossings(walls, inPlane[i]!, q, null);
+    along += distance(inPlane[i]!, q);
+  }
+  const saved = along - distance(down, up);
+  if (saved < 1 || crossings(walls, down, up, null) > through) return path;
+  if (
+    Object.values(g.protectedAreas).some(
+      (z) => z.floorId === down.floorId && hitsZone(z, down, up, down.zMm, up.zMm),
+    )
+  )
+    return path;
+  return { ...path, points: [from, down, up, to], stubMm: path.stubMm - saved };
+}
 
 /** Prvek na okně: přívod vede po ostění nebo před lícem překladu. */
 function isWindowDevice(p: Project, id: Id, opts: RoutingOptions) {
@@ -770,7 +812,13 @@ function routeSpec(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions):
         if (!end || !anchor) continue;
         const point = { floorId: end.floorId, x: end.x, y: end.y, zMm: end.z };
         if (!avoidLintels(p, [point, anchor], false)) return blocked();
-        const extra = Math.hypot(end.x - anchor.x, end.y - anchor.y, end.z - anchor.zMm);
+        let extra = Math.hypot(end.x - anchor.x, end.y - anchor.y, end.z - anchor.zMm);
+        // kanál mezi krabicemi: kabel k němu odbočí rovnou, ne přes hlavní krabici a zpátky
+        const after = cable.points.at(atStart ? 1 : -2);
+        if (after && returnsAt(point, anchor, after) && avoidLintels(p, [point, after], false)) {
+          extra = gap(point, after) - gap(anchor, after);
+          cable.points = atStart ? cable.points.slice(1) : cable.points.slice(0, -1);
+        }
         cable.points = atStart ? [point, ...cable.points] : [...cable.points, point];
         if (cable.status === 'free') cable.pathMm += extra;
         else cable.stubMm += extra;
@@ -863,20 +911,55 @@ export function routePlanes(
   return own ? [own] : ['floorConduit', 'ceilingConduit'];
 }
 
-function riserOf(
+/**
+ * Kudy může po stěně vést svislý přívod prvku: kanálem ve zdivu, nebo vedle překladu na jedné či
+ * druhé straně (bližší první). Prázdné = svisle přímo od prvku.
+ */
+function risersOf(
   p: Project,
   deviceId: Id,
   end: End,
   planeZ: number | null,
   opts: RoutingOptions,
-): WallRiser | null {
+  channels = true,
+): WallRiser[] {
   const device = p.devices[deviceId];
-  if (planeZ === null || !device || device.mounting !== 'wall' || end.heightUnknown) return null;
-  if (isWindowDevice(p, deviceId, opts)) return null;
+  if (planeZ === null || !device || device.mounting !== 'wall' || end.heightUnknown) return [];
   const wallId = resolveDevice(p, device)?.pose.wallId;
-  return wallId
-    ? wallRiser(p, wallId, { floorId: end.floorId, x: end.x, y: end.y, zMm: end.z }, planeZ)
-    : null;
+  if (!wallId) return [];
+  const box = { floorId: end.floorId, x: end.x, y: end.y, zMm: end.z };
+  // prvek na okně kanál ve zdivu nehledá, jeho přívod vede po ostění
+  const own = channels && !isWindowDevice(p, deviceId, opts);
+  const near = wallRiser(p, wallId, box, planeZ, { channels: own });
+  if (!near || near.channel) return near ? [near] : [];
+  const foot = near.points.at(-1)!;
+  const both = ([1, -1] as const).flatMap(
+    (side) => wallRiser(p, wallId, box, planeZ, { channels: false, side }) ?? [],
+  );
+  return [near, ...both.filter((r) => distance(r.points.at(-1)!, foot) > 1)];
+}
+
+/** Konec kabelu přesunutý na patu svislého přívodu. */
+function movedTo(e: End, r: WallRiser | null): End {
+  const foot = r?.points.at(-1);
+  return foot ? { ...e, x: foot.x, y: foot.y, z: foot.zMm, absZ: e.absZ + foot.zMm - e.z } : e;
+}
+
+/** Nejkratší spojení přes nabídnuté svislé přívody obou konců; při shodě platí bližší přívod. */
+function shortest<T>(
+  starts: readonly WallRiser[],
+  ends: readonly WallRiser[],
+  connect: (a: WallRiser | null, b: WallRiser | null) => { value: T; mm: number } | null,
+): { value: T; risers: [WallRiser | null, WallRiser | null] } | null {
+  let best: { value: T; mm: number; risers: [WallRiser | null, WallRiser | null] } | null = null;
+  for (const a of starts.length ? starts : [null])
+    for (const b of ends.length ? ends : [null]) {
+      const hit = connect(a, b);
+      if (!hit) continue;
+      const mm = hit.mm + (a?.lengthMm ?? 0) + (b?.lengthMm ?? 0);
+      if (!best || mm < best.mm - 1) best = { value: hit.value, mm, risers: [a, b] };
+    }
+  return best;
 }
 
 function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOptions): RoutedCable {
@@ -957,6 +1040,19 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     };
   }
   if (!from.zoneOk || !to.zoneOk) findings.push('outsideZone');
+  const detour = (
+    a: WallRiser | null,
+    b: WallRiser | null,
+  ): Pick<RoutedCable, 'risers' | 'lintelDetour'> =>
+    a || b
+      ? {
+          risers: [
+            ...(a ? [{ ...a, deviceId: start.id }] : []),
+            ...(b ? [{ ...b, deviceId: finish.id }] : []),
+          ],
+          lintelDetour: true,
+        }
+      : {};
   /** Kabel mimo trasy: přes body zalomení, stropem / podlahou s přívody po stěně. */
   const direct = (
     entry: RouteLaying | null,
@@ -970,23 +1066,36 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
         : from.z;
     const bends = ends.map((b) => ({ floorId: from.floorId, x: b.x, y: b.y, zMm: plane }));
     const planPoints = [straight[0]!, ...bends, straight[1]!];
-    const points = entry
+    // překlad se obchází hned od krabice a ve stropě se pokračuje odtud, ne zpátky nad prvkem
+    const inPlane = (e: End): PathPoint => ({ floorId: e.floorId, x: e.x, y: e.y, zMm: plane });
+    const found = entry
+      ? shortest(
+          risersOf(p, start.id, from, plane, opts, false),
+          spec.toPanel ? [] : risersOf(p, finish.id, to, plane, opts, false),
+          (a, b) => {
+            const value = [inPlane(movedTo(from, a)), ...bends, inPlane(movedTo(to, b))];
+            const mm = value.slice(1).reduce((sum, q, i) => sum + gap(value[i]!, q), 0);
+            return { value, mm };
+          },
+        )
+      : null;
+    const [first, last] = found?.risers ?? [null, null];
+    const points = found
       ? [
-          straight[0]!,
-          { ...straight[0]!, zMm: plane },
-          ...bends,
-          { ...straight[1]!, zMm: plane },
-          straight[1]!,
+          ...(first?.points ?? [straight[0]!]),
+          ...found.value,
+          ...[...(last?.points ?? [straight[1]!])].reverse(),
         ]
       : planPoints;
-    let pathMm = entry
-      ? Math.abs(from.z - plane) + Math.abs(to.z - plane)
-      : Math.abs(from.absZ - to.absZ);
-    for (let i = 1; i < points.length; i++)
-      pathMm += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
+    let pathMm = found ? 0 : Math.abs(from.absZ - to.absZ);
+    for (let i = 1; i < points.length; i++) {
+      const [a, b] = [points[i - 1]!, points[i]!];
+      pathMm += found ? gap(a, b) : distance(a, b);
+    }
     return {
       ...base,
       status: 'free',
+      ...detour(first, last),
       planPoints,
       points,
       edgeIds: [],
@@ -1039,39 +1148,37 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     return path;
   };
   let path = pick(from, to);
-  let risers: RoutedCable['risers'];
+  let aside: ReturnType<typeof detour> = {};
   if (path) {
     // Svislý přívod po stěně vede kanálem ve zdivu nebo vedle překladu. Napojení na trasu se
     // hledá až odtud, aby se kabel nevracel nad krabici.
     const planes = [path.points[1]!.zMm, path.points.at(-2)!.zMm] as const;
     // rozvaděč není krabice, kabely do něj vstupují společně
-    const found = [
-      riserOf(p, start.id, from, spec.feeder ? null : planes[0], opts),
-      riserOf(p, finish.id, to, spec.toPanel ? null : planes[1], opts),
-    ] as const;
-    if (found[0] || found[1]) {
-      const moved = (e: End, r: WallRiser | null): End => {
-        const foot = r?.points.at(-1);
-        return foot
-          ? { ...e, x: foot.x, y: foot.y, z: foot.zMm, absZ: e.absZ + foot.zMm - e.z }
-          : e;
+    const starts = risersOf(p, start.id, from, spec.feeder ? null : planes[0], opts);
+    const ends = risersOf(p, finish.id, to, spec.toPanel ? null : planes[1], opts);
+    const found =
+      starts.length || ends.length
+        ? shortest(starts, ends, (a, b) => {
+            const next = pick(movedTo(from, a), movedTo(to, b));
+            return next &&
+              next.points[1]!.zMm === planes[0] &&
+              next.points.at(-2)!.zMm === planes[1]
+              ? { value: next, mm: next.pathMm + next.stubMm }
+              : null;
+          })
+        : null;
+    if (found) {
+      const [first, last] = found.risers;
+      path = {
+        ...found.value,
+        points: [
+          ...(first?.points.slice(0, -1) ?? []),
+          ...found.value.points,
+          ...(last?.points.slice(0, -1).reverse() ?? []),
+        ],
+        stubMm: found.value.stubMm + (first?.lengthMm ?? 0) + (last?.lengthMm ?? 0),
       };
-      const next = pick(moved(from, found[0]), moved(to, found[1]));
-      if (next && next.points[1]!.zMm === planes[0] && next.points.at(-2)!.zMm === planes[1]) {
-        path = {
-          ...next,
-          points: [
-            ...(found[0]?.points.slice(0, -1) ?? []),
-            ...next.points,
-            ...(found[1]?.points.slice(0, -1).reverse() ?? []),
-          ],
-          stubMm: next.stubMm + (found[0]?.lengthMm ?? 0) + (found[1]?.lengthMm ?? 0),
-        };
-        risers = [
-          ...(found[0] ? [{ ...found[0], deviceId: start.id }] : []),
-          ...(found[1] ? [{ ...found[1], deviceId: finish.id }] : []),
-        ];
-      }
+      aside = detour(first, last);
     }
   }
   if (!path && sameFloor && !entity?.viaRoutes.length) {
@@ -1102,7 +1209,7 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
     ...base,
     status: 'route',
     points: path.points,
-    ...(risers ? { risers, lintelDetour: true } : {}),
+    ...aside,
     planPoints: path.points.filter((_, i) => i !== 1 && i !== path.points.length - 2),
     edgeIds: path.edgeIds,
     pathMm: path.pathMm,
