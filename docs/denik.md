@@ -43,3 +43,12 @@ Model je v `packages/core/src/site-stages.ts`.
 - Po prvním načtení a dokončeném stažení (asi 6 MB) jde aplikace otevřít i bez připojení. Funguje deník, fotky, náklady i PDF deníku. Ostatní části fungují offline, jen když se už dřív otevřely. Soubory vybírá `apps/web/offline.ts`, pravidla jsou v `apps/web/sw.js`. Data projektu tudy nejdou.
 - **Rozepsaný zápis** se průběžně ukládá v prohlížeči i s fotkami. Po zavření stránky ho deník nabídne k dokončení.
 - **Fotky** jsou součástí projektu, automatických záloh i souboru `.edc`. Všechno je ale jen v tomto prohlížeči, na jiné zařízení je dostane jen uložený `.edc`. Po uložení zápisu s fotkou aplikace požádá prohlížeč o trvalé úložiště; vyhovět nemusí.
+
+## Štítky s QR kódem
+
+- Záložka **Štítky** vytvoří PDF se štítky rozvaděčů, přístrojů a zařízení TZB. Po načtení telefonem se otevře aplikace, vybere prvek a tlačítko **Fotky a kontroly** ukáže záznamy jeho stěny nebo místnosti.
+- Štítek obsahuje jen adresu aplikace a číslo prvku. Stavba musí být uložená v prohlížeči toho telefonu, jinak aplikace napíše, že prvek nenašla.
+- Štítky tiskněte z adresy, kterou budete používat. Z náhledu nebo vývojového serveru by vedly tam.
+- **Skutečné provedení** se zapisuje u fotky: rozměry, poznámka a verze výkresu. Výkres sám se podle ní nemění.
+
+Kód vytváří `packages/io/src/qr.ts` bez další knihovny.

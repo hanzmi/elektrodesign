@@ -4345,7 +4345,8 @@
       "photos": "Fotografie",
       "inspections": "Kontroly",
       "costs": "Náklady",
-      "stages": "Etapy"
+      "stages": "Etapy",
+      "labels": "Štítky"
     },
     "pdf": "Stáhnout deník PDF",
     "pdfError": "PDF se nepodařilo vytvořit. Zkuste to znovu.",
@@ -4580,5 +4581,18 @@
       "facade": "Fasáda a okolí",
       "approval": "Revize a kolaudace"
     }
+  },
+  "labels": {
+    "title": "Štítky s QR kódem",
+    "help": "Po načtení štítku telefonem se otevře {{origin}} a vybere prvek. Stavba musí být uložená v prohlížeči toho telefonu. Štítek obsahuje jen číslo prvku, ne údaje o stavbě.",
+    "kind": "Druh prvku",
+    "all": "všechny",
+    "units": "Zařízení TZB",
+    "other": "ostatní",
+    "floor": "Podlaží",
+    "allFloors": "všechna",
+    "download": "Stáhnout štítky PDF ({{n}})",
+    "error": "Štítky se nepodařilo vytvořit.",
+    "missing": "Prvek ze štítku v této stavbě není. Otevřete správnou stavbu a štítek načtěte znovu."
   }
 }
