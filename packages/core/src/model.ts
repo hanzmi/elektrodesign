@@ -1,5 +1,6 @@
 import type { Inspection } from './inspections';
 import type { DiaryEntry, Site } from './site';
+import type { SiteCosts } from './site-costs';
 import { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES } from './product-kinds';
 export { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES };
 import type { CableSizingOverrides } from './cable-sizing';
@@ -12,7 +13,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 42;
+export const SCHEMA_VERSION = 43;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1464,6 +1465,7 @@ export interface Project {
   diary?: DiaryEntry[];
   site?: Site;
   inspections?: Inspection[];
+  siteCosts?: SiteCosts;
   invoices?: Invoice[];
   materialPricesCzk?: Record<string, number>;
   equipment: Record<Id, Equipment>;

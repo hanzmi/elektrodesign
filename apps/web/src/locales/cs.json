@@ -4343,14 +4343,18 @@
     "tab": {
       "entries": "Zápisy",
       "photos": "Fotografie",
-      "inspections": "Kontroly"
+      "inspections": "Kontroly",
+      "costs": "Náklady"
     },
     "pdf": "Stáhnout deník PDF",
     "pdfError": "PDF se nepodařilo vytvořit. Zkuste to znovu.",
     "notLegal": "Pracovní evidence stavby, zápisy lze zpětně upravovat. Nenahrazuje zákonný stavební deník.",
     "draftsOut": "Vynechané koncepty: {{n}}.",
     "bill": "Faktura",
-    "page": "Strana {{n}} z {{of}}"
+    "page": "Strana {{n}} z {{of}}",
+    "item": "Položka rozpočtu",
+    "noItem": "mimo rozpočet",
+    "fromBill": "Převzít materiál z faktury {{n}} ({{count}})"
   },
   "site": {
     "title": "Karta stavby",
@@ -4472,5 +4476,42 @@
       "defects": "vady nejsou odstraněné",
       "responsible": "chybí, kdo kontrolu provedl"
     }
+  },
+  "siteCost": {
+    "invoices": "Faktury",
+    "cash": "Výdaje mimo faktury",
+    "total": "Výdaje celkem",
+    "paid": "Z toho zaplaceno",
+    "left": "Zbývá z rozpočtu",
+    "forecast": "Odhad celkem po dokončení",
+    "basis": "Každá faktura se počítá jednou, i když je u více zápisů. Odhad = výdaje + dosud nevyfakturovaný plán.",
+    "unpriced": "Položky rozpočtu bez úplné ceny: {{n}}. Odhad je o ně nižší.",
+    "overrun": "Překročené položky rozpočtu: {{n}}. Podrobnosti jsou v Celkovém soupisu na záložce Faktury.",
+    "unassigned": "Faktury bez položky rozpočtu: {{sum}}. Pokud do rozpočtu patří, odhad je počítá dvakrát. Přiřaďte je v Celkovém soupisu.",
+    "own": "Vlastní práce",
+    "rate": "Sazba za hodinu (Kč)",
+    "ownNote": "Ocenění svépomoci není výdaj, do součtů výše nevstupuje.",
+    "items": "Řemeslníci, půjčovné, doprava a další výdaje",
+    "kindLabel": "Druh výdaje",
+    "kind": {
+      "labour": "Řemeslníci",
+      "rental": "Půjčovné",
+      "transport": "Doprava",
+      "material": "Materiál",
+      "other": "Jiné"
+    },
+    "fromBill": "součást faktury {{n}}",
+    "name": "Popis výdaje",
+    "amount": "Částka (Kč)",
+    "bill": "Doklad",
+    "noBill": "bez faktury",
+    "save": "Uložit výdaj",
+    "add": "+ Výdaj",
+    "material": "Materiál na stavbě",
+    "noMaterial": "Dodávky a spotřebu zapište v denních zápisech.",
+    "stock": "Zůstatek",
+    "incomplete": "část řádků nemá množství",
+    "repeated": "stejná dodávka z téže faktury je ve více zápisech, zkontrolujte ji",
+    "negative": "spotřeba převyšuje dodávky"
   }
 }

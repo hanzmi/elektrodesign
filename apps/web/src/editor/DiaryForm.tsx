@@ -18,11 +18,15 @@ import {
   previousEntry,
   saveDiaryEntry,
 } from '@ed/core';
-import { useState } from 'react';
+import { invoiceDeliveries } from '@ed/electrical';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useProjectStore } from '../store';
+import { bomFor, bomRow } from '../bomView';
+import { useCatalog } from '../catalog';
+import { ids, useProjectStore } from '../store';
 import { attempt } from './attempt';
 import { DiaryPhoto } from './DiaryPhoto';
+import { useCableTable } from './routing';
 import { PlaceFields, noPlace } from './PlaceFields';
 import { Check, Choice, Num, Rows, Text } from './diaryRows';
 
@@ -48,6 +52,34 @@ export function DiaryForm({
   const { t } = useTranslation();
   const { project, assets, addAsset } = useProjectStore();
   const bills = project.invoices ?? [];
+  const { catalog } = useCatalog();
+  const { lines } = bomFor(project, catalog, useCableTable());
+  const items = useMemo(
+    () => new Map(lines.map((l) => [l.key, bomRow(project, l, t)])),
+    [lines, project, t],
+  );
+  /** Řádek výkazu; položka, která v něm už není, zůstane vybraná. */
+  const itemChoice = (
+    key: string | undefined,
+    name: string,
+    work: boolean,
+    pick: (key: string | undefined, row: { name: string; unit: string } | undefined) => void,
+  ) => (
+    <Choice<string>
+      label={t('diary.item')}
+      value={key ?? ''}
+      options={[
+        ['', t('diary.noItem')],
+        ...[...items]
+          .filter(([k]) => k.startsWith('work:') === work)
+          .map(([k, row]) => [k, row.name] as const),
+        ...(key && !(items.has(key) && key.startsWith('work:') === work)
+          ? ([[key, name]] as const)
+          : []),
+      ]}
+      onChange={(k) => pick(k || undefined, items.get(k))}
+    />
+  );
   const [v, setV] = useState<DiaryInput>(
     () =>
       current ?? {
@@ -62,6 +94,7 @@ export function DiaryForm({
   );
   const [pending, setPending] = useState<Record<string, Uint8Array>>({});
   const [error, setError] = useState('');
+  const [more, setMore] = useState(false);
   /** Den, ze kterého se převzaly údaje; před uložením je musí uživatel zkontrolovat. */
   const [carried, setCarried] = useState<{ date: string; checked: boolean } | null>(null);
   const set = (c: Partial<DiaryInput>) => setV((old) => ({ ...old, ...c }));
@@ -240,6 +273,12 @@ export function DiaryForm({
       >
         {(j, change) => (
           <>
+            {itemChoice(j.itemKey, j.text, true, (itemKey, row) =>
+              change({
+                itemKey,
+                ...(row ? { text: row.name, unit: j.unit || row.unit } : {}),
+              }),
+            )}
             <Text
               label={t('diary.job')}
               required
@@ -320,7 +359,7 @@ export function DiaryForm({
           set(noMachinery ? { noMachinery, machinery: '' } : { noMachinery })
         }
       />
-      <details>
+      <details open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
         <summary>{t('diary.more')}</summary>
         {!v.noGoods && (
           <Rows<DiaryGoods>
@@ -338,6 +377,12 @@ export function DiaryForm({
                   options={GOODS_KINDS.map((k) => [k, t(`diary.goodsKind.${k}`)])}
                   onChange={(kind) => change({ kind })}
                 />
+                {itemChoice(g.itemKey, g.name, false, (itemKey, row) =>
+                  change({
+                    itemKey,
+                    ...(row ? { name: row.name, unit: g.unit || row.unit } : {}),
+                  }),
+                )}
                 <Text
                   label={t('diary.goodsName')}
                   required
@@ -424,6 +469,35 @@ export function DiaryForm({
               />
             ))
           : t('diary.noBills')}
+        {v.invoiceIds.map((id) => {
+          const bill = bills.find((i) => i.id === id);
+          const known = new Set(
+            (v.goods ?? []).filter((g) => g.invoiceId === id).map((g) => g.itemKey),
+          );
+          const next = invoiceDeliveries(project, id, lines).filter((g) => !known.has(g.itemKey));
+          return bill && next.length ? (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                set({
+                  noGoods: false,
+                  goods: [
+                    ...(v.goods ?? []),
+                    ...next.map((g) => ({
+                      ...g,
+                      unit: items.get(g.itemKey)?.unit ?? g.unit,
+                      id: ids.next(),
+                    })),
+                  ],
+                });
+                setMore(true);
+              }}
+            >
+              {t('diary.fromBill', { n: bill.number, count: next.length })}
+            </button>
+          ) : null;
+        })}
       </fieldset>
       {missing.length > 0 && (
         <p className="diary-missing" data-testid="diary-missing">

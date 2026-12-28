@@ -6,7 +6,7 @@ import type { Project } from './model';
 /** Stavební deník: karta stavby a denní zápisy. Pracovní evidence, ne zákonný elektronický deník. */
 
 /** Osobní a finanční údaje stavby. MCP je vydá a změní jen se zvláštním souhlasem. */
-export const PRIVATE_FIELDS = ['diary', 'invoices', 'site', 'inspections'] as const;
+export const PRIVATE_FIELDS = ['diary', 'invoices', 'site', 'inspections', 'siteCosts'] as const;
 export const isPrivateField = (key: string) => (PRIVATE_FIELDS as readonly string[]).includes(key);
 export const privateChanged = (a: Project, b: Project) =>
   PRIVATE_FIELDS.some((key) => a[key] !== b[key]);
@@ -138,6 +138,8 @@ const job = z.strictObject({
   /** Časový postup, např. „10–12 h, příčka 2. NP“. */
   progress: line,
   roomId: id.nullable(),
+  /** Klíč řádku výkazu, když je práce z rozpočtu. */
+  itemKey: z.string().min(1).max(500).optional(),
 });
 const goods = z.strictObject({
   id: key,
@@ -146,6 +148,9 @@ const goods = z.strictObject({
   qty: amount.nullable(),
   unit: line,
   note: line,
+  /** Klíč řádku výkazu a faktura, ze které dodávka je. */
+  itemKey: z.string().min(1).max(500).optional(),
+  invoiceId: id.optional(),
 });
 const event = z.strictObject({
   id: key,
@@ -234,6 +239,7 @@ export const saveDiaryEntry = defineCommand<DiaryInput>(
     const lists = [v.people, v.jobs, v.goods, v.events];
     if (
       (!v.draft && !v.work && !v.jobs?.length) ||
+      v.goods?.some((g) => g.invoiceId && !draft.invoices?.some((i) => i.id === g.invoiceId)) ||
       v.invoiceIds.some((bill) => !draft.invoices?.some((i) => i.id === bill)) ||
       v.jobs?.some((j) => j.roomId && !draft.rooms[j.roomId] && !kept.has(j.roomId)) ||
       v.photoInfo?.some(

@@ -22,7 +22,7 @@ import {
   undoProposal,
 } from './mcpEdit';
 import { type Feature, features, isFeature } from './mcpFeatures';
-import { invoicePlan, readSection, runFeature } from './mcpHandlers';
+import { invoicePlan, readSection, runFeature, siteSpendingPlan } from './mcpHandlers';
 import { closeOpenProposals, recordProposal, recordStatus } from './mcpHistory';
 import { type KnxDetail, listRoomTemplates, page, previewRoomTemplates } from './mcpKnx';
 import { listCatalog, listGeometry, renderPlan } from './mcpRead';
@@ -257,8 +257,10 @@ export function createMcpSession(host: McpHost) {
     read_private_section: ({ p, args, records }) => {
       if (!records) throw Error('Povol přístup k deníku a fakturám pro tuto relaci v okně MCP.');
       const query = features.read_project_section.schema
-        .extend({ section: z.enum([...PRIVATE_FIELDS, 'invoicePlan']) })
+        .extend({ section: z.enum([...PRIVATE_FIELDS, 'siteSpending', 'invoicePlan']) })
         .parse(args);
+      if (query.section === 'siteSpending')
+        return siteSpendingPlan(p, host.routing(), host.catalog().items);
       if (query.section === 'invoicePlan')
         return invoicePlan(
           p,

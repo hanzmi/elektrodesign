@@ -7,6 +7,9 @@ import {
   loadReport,
   nextPanelDeviceLabel,
   protectionReport,
+  costToFinish,
+  materialBalance,
+  siteSpending,
 } from '@ed/electrical';
 import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
@@ -225,6 +228,29 @@ export function invoicePlan(
       })),
       { offset, limit },
     ),
+  };
+}
+export function siteSpendingPlan(
+  p: Project,
+  opts: RoutingOptions,
+  library: typeof DEFAULT_CATALOG_CZ.items,
+) {
+  const s = siteSpending(p);
+  const f = costToFinish(p, linesOf(p, opts, library));
+  return {
+    vatIncluded: !isCompany(p),
+    invoicesCzk: czk(s.invoiceCents),
+    otherCzk: czk(s.cashCents),
+    totalCzk: czk(s.totalCents),
+    paidCzk: czk(s.paidCents),
+    ownHours: s.ownHours,
+    ownWorkCzk: czk(s.ownWorkCents),
+    leftCzk: czk(f.leftCents),
+    forecastCzk: czk(f.forecastCents),
+    unassignedCzk: czk(f.unassignedCents),
+    unpriced: f.unpriced.map((r) => r.key),
+    overrun: f.overrun.map((r) => ({ key: r.key, overCzk: czk(-r.leftCents) })),
+    material: materialBalance(p),
   };
 }
 const handlers: Handlers = {

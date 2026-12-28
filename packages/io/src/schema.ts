@@ -49,6 +49,7 @@ import {
   ALARM_ZONE_TYPES,
   diaryEntrySchema,
   inspectionSchema,
+  siteCostsSchema,
   siteSchema,
 } from '@ed/core';
 import { z } from 'zod';
@@ -1095,6 +1096,7 @@ export const projectSchema = z
     photometries: z.record(z.string(), photometrySchema),
     site: siteSchema.optional(),
     inspections: z.array(inspectionSchema).optional(),
+    siteCosts: siteCostsSchema.optional(),
     diary: z
       .array(diaryEntrySchema)
       .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)

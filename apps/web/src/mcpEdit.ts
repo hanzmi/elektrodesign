@@ -745,6 +745,7 @@ const projectFields = {
   diary: false,
   site: false,
   inspections: false,
+  siteCosts: false,
   invoices: false,
   materialPricesCzk: true,
   costSettings: true,
@@ -804,6 +805,13 @@ function changes(before: Project, after: Project, undoing = false) {
         after: after[field] ?? null,
       });
   }
+  if (before.siteCosts !== after.siteCosts)
+    diff.push({
+      entity: 'siteCosts',
+      id: before.id,
+      before: before.siteCosts?.items.length ?? 0,
+      after: after.siteCosts?.items.length ?? 0,
+    });
   if (before.site !== after.site)
     diff.push({
       entity: 'site',

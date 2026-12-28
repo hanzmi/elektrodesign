@@ -4,6 +4,7 @@ export * from './bom';
 export * from './bom-groups';
 export * from './project-bom';
 export * from './cost';
+export * from './site-cost';
 export * from './trades';
 export * from './connection-commands';
 export * from './connections';
