@@ -64,6 +64,8 @@ const cardSchema = z.strictObject({
   permitBy: line,
   parties: z.array(party).max(100),
   docs: z.array(siteDocSchema).max(200),
+  /** Stanice ČHMÚ, ze které se doplňuje počasí. */
+  weatherStation: z.strictObject({ id: key, name: line.min(1) }).optional(),
 });
 export type SiteCard = z.infer<typeof cardSchema>;
 export type SiteParty = SiteCard['parties'][number];
@@ -116,9 +118,26 @@ export const saveSite = defineCommand<{ card: SiteCard; at: string; author: stri
       const pair = { before: describe(before, field), after: describe(next, field) };
       return pair.before === pair.after ? [] : [{ at, author: author.trim(), field, ...pair }];
     });
-    if (changes.length) draft.site = { ...next, log: [...log, ...changes] };
+    // stanice má vlastní příkaz; karta bez ní ji nesmaže
+    const station = next.weatherStation ?? before.weatherStation;
+    if (changes.length)
+      draft.site = {
+        ...next,
+        ...(station && { weatherStation: station }),
+        log: [...log, ...changes],
+      };
   },
   z.strictObject({ card: cardSchema, at: z.iso.datetime(), author: line }),
+);
+
+export const setWeatherStation = defineCommand<{ station: { id: string; name: string } }>(
+  'site.setWeatherStation',
+  (draft, { station }) => {
+    const parsed = cardSchema.shape.weatherStation.safeParse(station);
+    if (!parsed.success || !parsed.data) throw new CommandError('Neplatná stanice');
+    (draft.site ??= { ...emptySite(), name: draft.name, log: [] }).weatherStation = parsed.data;
+  },
+  z.strictObject({ station: z.strictObject({ id: key, name: line.min(1) }) }),
 );
 
 export const DIARY_EVENTS = [
@@ -225,7 +244,7 @@ export const diaryEntrySchema = z.object({
   date: day,
   work: z.string().trim().max(10000),
   crew: z.string().trim().max(300),
-  weather: z.string().trim().max(120),
+  weather: z.string().trim().max(300),
   photos: z.array(photo),
   invoiceIds: z.array(id),
   ...details,

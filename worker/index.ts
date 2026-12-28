@@ -1,4 +1,5 @@
 import { importStrip } from './strip';
+import { weather } from './weather';
 import { liveRequest, type Rooms } from './live';
 export { LiveProject } from './live';
 /**
@@ -153,6 +154,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/mcp/')) return liveRequest(req, env.LIVE_PROJECTS);
+    if (url.pathname.startsWith('/api/weather/')) return weather(req);
     if (url.pathname === '/api/strip') return importStrip(req);
     if (url.pathname === '/api/bug-report') return handleBugReport(req, env);
     return env.ASSETS.fetch(req);

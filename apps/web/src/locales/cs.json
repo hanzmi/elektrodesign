@@ -4594,5 +4594,24 @@
     "download": "Stáhnout štítky PDF ({{n}})",
     "error": "Štítky se nepodařilo vytvořit.",
     "missing": "Prvek ze štítku v této stavbě není. Otevřete správnou stavbu a štítek načtěte znovu."
+  },
+  "weather": {
+    "set": "Doplňovat počasí ze stanice ČHMÚ",
+    "load": "Načíst počasí: {{name}}",
+    "other": "Jiná stanice",
+    "station": "Stanice ČHMÚ",
+    "pick": "Vyberte stanici",
+    "nearest": "Seřadit podle mé polohy",
+    "source": "Zdroj měření: ČHMÚ, licence CC BY 4.0. Hodnoty platí pro stanici, ne přímo pro stavbu.",
+    "rain": "srážky {{n}} mm",
+    "sun": "slunce {{n}} h",
+    "gust": "nárazy větru {{n}} m/s",
+    "wholeDay": "celý den",
+    "state": {
+      "busy": "Načítám data ČHMÚ…",
+      "none": "Pro tento den stanice nemá data. Zapište počasí ručně.",
+      "error": "Data ČHMÚ teď nejdou načíst. Zapište počasí ručně.",
+      "noPlace": "Polohu se nepodařilo zjistit. Vyberte stanici ze seznamu."
+    }
   }
 }
