@@ -977,9 +977,9 @@ function restoreSpurs(
     const missing = job.path.filter((i) => !used.has(i) && net.arcs[i]!.kind === 'net');
     if (!missing.length) continue;
     if (cable.status !== 'noRoute') {
-      // Srovnávat pouze stejná místa v jedné rovině. Přívody rámečků,
-      // prostupy z fasády a přechody mezi patry mají další úseky mimo síť.
-      const points = cable.points;
+      // Srovnávat stejné konce v jedné rovině. Půdorys vede k přívodu
+      // rámečku, zatímco points zahrnují i propojku ke konkrétní zásuvce.
+      const points = cable.planPoints ?? cable.points;
       const start = net.nodes[job.from]!,
         end = net.nodes[job.to]!;
       if (
@@ -1213,9 +1213,11 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     );
     if (hit && set.sharedCorridors && set.mode !== 'minCrossings') {
       const length = pathLength(net, hit.path);
-      // Sdílení nesmí vést krátký kabel kolem celé místnosti. Ve vyváženém
-      // režimu připustíme nejvýš 15 % navíc, maximálně metr (heuristika).
-      j.maxLengthMm = length + (set.mode === 'shortest' ? 0 : Math.min(1000, length * 0.15)) + 1e-6;
+      // Při slučování neobjíždět místnost. V režimu kratších kabelů necháme
+      // malou toleranci pro souběhy, aby kvůli centimetrům nevznikal další koridor.
+      const extra =
+        set.mode === 'shortest' ? Math.min(50, length * 0.05) : Math.min(1000, length * 0.15);
+      j.maxLengthMm = length + extra;
     }
     if (hit) alone.set(j, hit);
   }

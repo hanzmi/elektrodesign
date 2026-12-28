@@ -23,6 +23,7 @@ import {
   applyRouteNet,
   distance,
   floorWallCrossings,
+  joinFrame,
   moveDevice,
   moveRouteNode,
   placeDevice,
@@ -1135,6 +1136,23 @@ describe('více obvodů', () => {
     expect(c.status).toBe('route');
     expect(c.points.every((q) => q.y >= 2450)).toBe(true);
     expect(c.lengthMm).toBeCloseTo(1150 + 500 + 2 * 300);
+  });
+
+  it('při výběru odbočky porovná přívod rámečku i u vedlejší zásuvky', () => {
+    const s = twoRooms();
+    door(s);
+    s.run(detectFloorRooms({ floorId: s.floorId }));
+    s.set({ mode: 'shortest' });
+    s.breaker('F1');
+    s.socket('Z1', [5200, 2950], 'F1');
+    s.socket('Z2', [4050, 2450], 'Z1');
+    s.device('head', 'GEN-SP-6', [5200, 2950], 300);
+    s.run(joinFrame({ deviceId: s.id('Z1'), targetId: s.id('head'), index: 1, pitchMm: 71 }));
+    s.run(setCableReserves({ boxMm: 0, panelMm: 0 }));
+    const c = cable(s.propose().preview, s.id('Z2'));
+    expect(c.status).toBe('route');
+    expect(c.points.every((q) => q.y >= 2450)).toBe(true);
+    expect(c.lengthMm).toBeCloseTo(1150 + 500 + 2 * 300 + 71);
   });
 
   it('společné koridory: povolené se sdílí, zakázané se obejdou', () => {
