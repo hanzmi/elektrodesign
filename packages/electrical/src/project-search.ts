@@ -101,7 +101,17 @@ export function searchIndex(
     const name = item?.name ?? d.catalogCode;
     const label = labels.get(d.id) ?? '';
     const place = at(d.id);
-    add({ kind: 'device', id: d.id, label: name, detail: label, ...place }, d.catalogCode);
+    // vlastní označení prvku je to, co člověk zná; výrobek zůstane v podrobnostech
+    add(
+      {
+        kind: 'device',
+        id: d.id,
+        label: d.label || name,
+        detail: [d.label && name, label].filter(Boolean).join(' · '),
+        ...place,
+      },
+      d.catalogCode,
+    );
     if (label)
       add({ kind: 'cable', id: d.id, label, detail: `${names.cable} · ${name}`, ...place });
   }

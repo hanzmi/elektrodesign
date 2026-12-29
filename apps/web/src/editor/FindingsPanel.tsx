@@ -11,6 +11,7 @@ import type { Finding } from '@ed/rules';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
+import { SideSheet } from '../ui/side-sheet';
 import {
   type AreaFilter,
   type FindingNav,
@@ -172,17 +173,13 @@ function FindingsList() {
     t([`findings.group.${f.code}`, `cable.finding.${f.code}`]);
 
   return (
-    <aside className="findings-panel" data-testid="findings-panel" aria-label={t('findings.title')}>
-      <header>
-        <h3>{t('findings.title')}</h3>
-        <button
-          aria-label={t('findings.close')}
-          data-testid="findings-close"
-          onClick={() => setOpen(false)}
-        >
-          ×
-        </button>
-      </header>
+    <SideSheet
+      title={t('findings.title')}
+      closeLabel={t('findings.close')}
+      testId="findings-panel"
+      closeTestId="findings-close"
+      onClose={() => setOpen(false)}
+    >
       <p className="findings-how" data-testid="findings-how">
         {t('findings.how', {
           errors: count((r) => r.f.severity === 'error'),
@@ -276,7 +273,7 @@ function FindingsList() {
           </li>
         ))}
       </ul>
-    </aside>
+    </SideSheet>
   );
 }
 
@@ -284,7 +281,7 @@ function FindingsList() {
 export function FindingsBar() {
   const current = useFindingNav((s) => s.current);
   const listed = useProjectStore((s) => s.findingsOpen);
-  return current && !listed ? <CurrentFinding key={current.key} current={current} /> : null;
+  return current && !listed ? <CurrentFinding current={current} /> : null;
 }
 
 function CurrentFinding({ current }: { current: NonNullable<FindingNav['current']> }) {

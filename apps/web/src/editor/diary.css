@@ -138,7 +138,8 @@
 }
 .diary-save {
   position: sticky;
-  bottom: -24px;
+  /* spodní okraj okna, jinak pod tlačítky prosvítá posouvaný formulář */
+  bottom: -20px;
   padding: 12px 0;
   background: #fff;
 }
@@ -173,9 +174,6 @@
   }
   .diary-line {
     grid-template-columns: 1fr 1fr;
-  }
-  .diary-save {
-    bottom: -14px;
   }
 }
 

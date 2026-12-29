@@ -782,6 +782,7 @@ export const support: Record<string, string> = {
   'editor/fields.tsx': 'vstupní pole',
   'ui/number-field.tsx': 'číselná pole',
   'ui/window.tsx': 'společné okno',
+  'ui/side-sheet.tsx': 'společný rám Kontrol a Nápovědy',
   'ui/filter.tsx': 'hledání a filtr seznamů, projekt nemění',
   'ui/controls.tsx': 'společná tlačítka, záložky a zprávy',
   'ui/Logo.tsx': 'značka aplikace',

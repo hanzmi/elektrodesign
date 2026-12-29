@@ -7,6 +7,7 @@ import { useProjectStore } from '../store';
 import { ComplianceView } from './ComplianceView';
 import { useRoutingOptions } from './routing';
 import { Switcher } from '../ui/controls';
+import { SideSheet } from '../ui/side-sheet';
 
 /** Tlačítko „Nápověda“ v hlavičce ribbonu. */
 export function HelpToggle() {
@@ -42,13 +43,14 @@ export function HelpPanel() {
   if (!open) return null;
   const o = normsOverview;
   return (
-    <aside className="findings-panel help-panel" data-testid="help-panel">
-      <header>
-        <h3>{t(tab === 'keys' ? 'help.tab.keys' : 'help.normsTitle')}</h3>
-        <button aria-label={t('help.close')} onClick={() => setOpen(false)}>
-          ×
-        </button>
-      </header>
+    <SideSheet
+      title={t(tab === 'keys' ? 'help.tab.keys' : 'help.normsTitle')}
+      label={t('help.title')}
+      closeLabel={t('help.close')}
+      className="help-panel"
+      testId="help-panel"
+      onClose={() => setOpen(false)}
+    >
       <p className="help-renamed" data-testid="help-renamed">
         {t('help.renamed')}
       </p>
@@ -96,6 +98,7 @@ export function HelpPanel() {
             type="search"
             className="help-search"
             data-testid="help-search"
+            aria-label={t('help.search')}
             placeholder={t('help.search')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -185,6 +188,6 @@ export function HelpPanel() {
           </section>
         </div>
       )}
-    </aside>
+    </SideSheet>
   );
 }

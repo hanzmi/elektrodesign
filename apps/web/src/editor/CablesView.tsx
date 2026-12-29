@@ -120,109 +120,111 @@ export function CablesView() {
         {table.rows.length === 0 ? (
           <p className="hint">{t('cables.none')}</p>
         ) : (
-          <table className="cables-table" data-testid="cables-table">
-            <thead>
-              <tr>
-                <th>{t('cables.id')}</th>
-                <th>{t('cables.type')}</th>
-                <th>{t('cables.from')}</th>
-                <th>{t('cables.to')}</th>
-                <th>{t('cables.circuit')}</th>
-                <th className="num">{t('cables.length')}</th>
-                <th>{t('cables.route')}</th>
-                <th>{t('cables.findings')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.map((r) => {
-                const key = cableKey(r.deviceId, r.kind, r.port);
-                const open = filter.open === key;
-                return (
-                  <Fragment key={key}>
-                    <tr
-                      data-testid="cable-row"
-                      data-entity={`${r.deviceId} ${r.deviceId}#${r.kind}`}
-                      className={
-                        r.findings.some(
-                          (f) =>
-                            f === 'noRoute' ||
-                            f === 'overfull' ||
-                            f === 'protectionRequired' ||
-                            f === 'legacyProtectionRequired',
-                        )
-                          ? 'warn'
-                          : ''
-                      }
-                    >
-                      <td>
-                        <strong>{r.id}</strong>
-                        {r.locked && <span className="meta"> · {t('cables.locked')}</span>}
-                        <div className="cable-actions">
-                          <Action
-                            small
-                            kind="quiet"
-                            aria-expanded={open}
-                            data-testid="cable-detail"
-                            onClick={() => filterCables({ open: open ? null : key })}
-                          >
-                            {t('cables.detail')}
-                          </Action>
-                          <Action
-                            small
-                            kind="quiet"
-                            data-testid="cable-show"
-                            onClick={() => show(r)}
-                          >
-                            {t('cables.showPlan')}
-                          </Action>
-                        </div>
-                      </td>
-                      <td>{r.cableType ?? <em>{t('cables.unknownType')}</em>}</td>
-                      <td>{r.from}</td>
-                      <td>{r.to}</td>
-                      <td>{r.circuit}</td>
-                      <td className="num" data-testid="cable-length">
-                        {r.lengthMm === null ? '—' : metres(r.lengthMm)}
-                      </td>
-                      <td>
-                        <span className={`cable-path ${cablePath(r)}`}>
-                          {t(`cablePath.${cablePath(r)}`)}
-                        </span>{' '}
-                        {[r.routes.join(' → '), r.layings.map((l) => t(`laying.${l}`)).join(', ')]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </td>
-                      <td className="findings">
-                        {!!r.sleeveMm && (
-                          <div>
-                            <strong>
-                              {t('model3.sleeves')} · {Math.round(r.sleeveMm)} mm
-                            </strong>
+          <div className="table-scroll">
+            <table className="cables-table" data-testid="cables-table">
+              <thead>
+                <tr>
+                  <th>{t('cables.id')}</th>
+                  <th>{t('cables.type')}</th>
+                  <th>{t('cables.from')}</th>
+                  <th>{t('cables.to')}</th>
+                  <th>{t('cables.circuit')}</th>
+                  <th className="num">{t('cables.length')}</th>
+                  <th>{t('cables.route')}</th>
+                  <th>{t('cables.findings')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {table.rows.map((r) => {
+                  const key = cableKey(r.deviceId, r.kind, r.port);
+                  const open = filter.open === key;
+                  return (
+                    <Fragment key={key}>
+                      <tr
+                        data-testid="cable-row"
+                        data-entity={`${r.deviceId} ${r.deviceId}#${r.kind}`}
+                        className={
+                          r.findings.some(
+                            (f) =>
+                              f === 'noRoute' ||
+                              f === 'overfull' ||
+                              f === 'protectionRequired' ||
+                              f === 'legacyProtectionRequired',
+                          )
+                            ? 'warn'
+                            : ''
+                        }
+                      >
+                        <td>
+                          <strong>{r.id}</strong>
+                          {r.locked && <span className="meta"> · {t('cables.locked')}</span>}
+                          <div className="cable-actions">
+                            <Action
+                              small
+                              kind="quiet"
+                              aria-expanded={open}
+                              data-testid="cable-detail"
+                              onClick={() => filterCables({ open: open ? null : key })}
+                            >
+                              {t('cables.detail')}
+                            </Action>
+                            <Action
+                              small
+                              kind="quiet"
+                              data-testid="cable-show"
+                              onClick={() => show(r)}
+                            >
+                              {t('cables.showPlan')}
+                            </Action>
                           </div>
-                        )}
-                        {r.findings
-                          .filter((f) => f !== 'reservesMissing')
-                          .map((f) => t(`cable.finding.${f}`))
-                          .join(' ')}
-                        {r.findings.includes('noRoute') && (
-                          <button className="guide-route" onClick={() => drawRoute(r.deviceId)}>
-                            {t('guide.route')}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                    {open && (
-                      <tr>
-                        <td colSpan={8}>
-                          <CableFacts row={r} rows={full.rows} />
+                        </td>
+                        <td>{r.cableType ?? <em>{t('cables.unknownType')}</em>}</td>
+                        <td>{r.from}</td>
+                        <td>{r.to}</td>
+                        <td>{r.circuit}</td>
+                        <td className="num" data-testid="cable-length">
+                          {r.lengthMm === null ? '—' : metres(r.lengthMm)}
+                        </td>
+                        <td>
+                          <span className={`cable-path ${cablePath(r)}`}>
+                            {t(`cablePath.${cablePath(r)}`)}
+                          </span>{' '}
+                          {[r.routes.join(' → '), r.layings.map((l) => t(`laying.${l}`)).join(', ')]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </td>
+                        <td className="findings">
+                          {!!r.sleeveMm && (
+                            <div>
+                              <strong>
+                                {t('model3.sleeves')} · {Math.round(r.sleeveMm)} mm
+                              </strong>
+                            </div>
+                          )}
+                          {r.findings
+                            .filter((f) => f !== 'reservesMissing')
+                            .map((f) => t(`cable.finding.${f}`))
+                            .join(' ')}
+                          {r.findings.includes('noRoute') && (
+                            <button className="guide-route" onClick={() => drawRoute(r.deviceId)}>
+                              {t('guide.route')}
+                            </button>
+                          )}
                         </td>
                       </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+                      {open && (
+                        <tr>
+                          <td colSpan={8}>
+                            <CableFacts row={r} rows={full.rows} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
         {table.rows.some((r) => r.findings.includes('reservesMissing')) && (
           <p className="hint">{t('cable.finding.reservesMissing')}</p>
@@ -232,29 +234,31 @@ export function CablesView() {
       {table.totals.length > 0 && (
         <section>
           <h3>{t('cables.totals')}</h3>
-          <table className="cables-table" data-testid="cables-totals">
-            <thead>
-              <tr>
-                <th>{t('cables.type')}</th>
-                <th className="num">{t('cables.count')}</th>
-                <th className="num">{t('cables.sum')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {table.totals.map((r) => (
-                <tr key={r.cableType ?? ''}>
-                  <td>{r.cableType ?? <em>{t('cables.unknownType')}</em>}</td>
-                  <td className="num">{r.count}</td>
-                  <td className="num">
-                    {metres(r.lengthMm)}
-                    {r.missing > 0 && (
-                      <span className="meta"> ({t('cables.missing', { n: r.missing })})</span>
-                    )}
-                  </td>
+          <div className="table-scroll">
+            <table className="cables-table" data-testid="cables-totals">
+              <thead>
+                <tr>
+                  <th>{t('cables.type')}</th>
+                  <th className="num">{t('cables.count')}</th>
+                  <th className="num">{t('cables.sum')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {table.totals.map((r) => (
+                  <tr key={r.cableType ?? ''}>
+                    <td>{r.cableType ?? <em>{t('cables.unknownType')}</em>}</td>
+                    <td className="num">{r.count}</td>
+                    <td className="num">
+                      {metres(r.lengthMm)}
+                      {r.missing > 0 && (
+                        <span className="meta"> ({t('cables.missing', { n: r.missing })})</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
       {settings.discipline !== 'lowVoltage' && <CableSizing />}

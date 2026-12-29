@@ -15,6 +15,12 @@ dialog.model3 .model-tools label {
   font-weight: 600;
   cursor: pointer;
 }
+/* barva vrstvy je u popisku zvlášť, text zůstává čitelný */
+.model-tools label > i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
 .model3 .model-tools input[type='checkbox'] {
   width: 17px;
   height: 17px;

@@ -149,41 +149,43 @@ export function RackView() {
       {poe.length > 0 && (
         <section className="knx-line" data-testid="rack-poe">
           <h3>{t('rack.poe.title')}</h3>
-          <table className="knx-ga">
-            <thead>
-              <tr>
-                <th>{t('rack.poe.switch')}</th>
-                <th>{t('rack.poe.devices')}</th>
-                <th>{t('rack.poe.demand')}</th>
-                <th>{t('rack.poe.budget')}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {poe.map((row) => (
-                <tr key={row.switchId} data-testid="rack-poe-row">
-                  <td>{row.label}</td>
-                  <td>{row.devices}</td>
-                  <td>{row.demandW === null ? '?' : `${row.demandW} W`}</td>
-                  <td>{row.budgetW === null ? '?' : `${row.budgetW} W`}</td>
-                  <td className={row.over ? 'warn' : ''} data-testid="rack-poe-state">
-                    {row.missingPorts && (
-                      <strong>
-                        {t('rack.poe.missingPorts', { list: row.missingPorts.join(', ') })} ·{' '}
-                      </strong>
-                    )}
-                    {t(
-                      row.over === null
-                        ? 'rack.poe.unknown'
-                        : row.over
-                          ? 'rack.poe.over'
-                          : 'rack.poe.ok',
-                    )}
-                  </td>
+          <div className="table-scroll">
+            <table className="knx-ga">
+              <thead>
+                <tr>
+                  <th>{t('rack.poe.switch')}</th>
+                  <th>{t('rack.poe.devices')}</th>
+                  <th>{t('rack.poe.demand')}</th>
+                  <th>{t('rack.poe.budget')}</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {poe.map((row) => (
+                  <tr key={row.switchId} data-testid="rack-poe-row">
+                    <td>{row.label}</td>
+                    <td>{row.devices}</td>
+                    <td>{row.demandW === null ? '?' : `${row.demandW} W`}</td>
+                    <td>{row.budgetW === null ? '?' : `${row.budgetW} W`}</td>
+                    <td className={row.over ? 'warn' : ''} data-testid="rack-poe-state">
+                      {row.missingPorts && (
+                        <strong>
+                          {t('rack.poe.missingPorts', { list: row.missingPorts.join(', ') })} ·{' '}
+                        </strong>
+                      )}
+                      {t(
+                        row.over === null
+                          ? 'rack.poe.unknown'
+                          : row.over
+                            ? 'rack.poe.over'
+                            : 'rack.poe.ok',
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </div>

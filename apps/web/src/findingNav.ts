@@ -40,6 +40,8 @@ export function findingRows(p: Project, findings: readonly Finding[]): FindingRo
 export type SeverityFilter = 'all' | FindingSeverity;
 export type AreaFilter = 'all' | FindingArea;
 
+const groupOf = (f: Finding) => `${f.severity}/${f.ruleId}/${f.code}`;
+
 /** Stejné nálezy různých objektů jsou jedna rozbalovací skupina. */
 export function groupFindings(
   rows: readonly FindingRow[],
@@ -51,7 +53,7 @@ export function groupFindings(
     const { f, target } = row;
     if (severity !== 'all' && f.severity !== severity) continue;
     if (area !== 'all' && target?.area !== area) continue;
-    const key = `${f.severity}/${f.ruleId}/${f.code}`;
+    const key = groupOf(f);
     const group = groups.get(key) ?? { key, rows: [] };
     group.rows.push(row);
     groups.set(key, group);
@@ -90,7 +92,14 @@ export function openFinding({ key, f }: FindingRow, index: number): boolean {
   // seznam může být o přepočet pozadu, rozhoduje současný projekt
   const target = findingTarget(s.project, f);
   if (!target) return false;
-  useFindingNav.setState({ current: { key, index, f }, section: null, rule: null });
+  // skupina nálezu se rozbalí, aby na něm návrat do seznamu skončil i po „Další“
+  const group = groupOf(f);
+  useFindingNav.setState((n) => ({
+    current: { key, index, f },
+    section: null,
+    rule: null,
+    open: n.open.includes(group) ? n.open : [...n.open, group],
+  }));
   s.setFindingsOpen(false);
   s.setHelpOpen(false);
   switch (target.area) {

@@ -18,35 +18,37 @@ export function LedChannels(props: { panelDeviceId: Id; only?: number[] }) {
   if (loads.length === 0) return null;
   return (
     <div data-testid="led-channels">
-      <table className="led-drops">
-        <thead>
-          <tr>
-            <th>{t('led.channel')}</th>
-            <th>{t('led.channelLoad')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {loads.map((l) => (
-            <tr key={l.channel} className={l.over ? 'over' : undefined}>
-              <td>
-                {channelName(l.channel)}
-                {l.colors > 1 && ` · ${t(`led.colors.${l.colors}.${l.color}`)}`}
-              </td>
-              <td>
-                {l.watts > 0 && (
-                  <>
-                    {num(l.watts)} W ·{' '}
-                    {max === null
-                      ? `${num(l.amps)} A`
-                      : t('led.channelOf', { a: num(l.amps), max: num(max) })}{' '}
-                  </>
-                )}
-                {l.unknown > 0 && t('led.channelUnknown')}
-              </td>
+      <div className="table-scroll">
+        <table className="led-drops">
+          <thead>
+            <tr>
+              <th>{t('led.channel')}</th>
+              <th>{t('led.channelLoad')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {loads.map((l) => (
+              <tr key={l.channel} className={l.over ? 'over' : undefined}>
+                <td>
+                  {channelName(l.channel)}
+                  {l.colors > 1 && ` · ${t(`led.colors.${l.colors}.${l.color}`)}`}
+                </td>
+                <td>
+                  {l.watts > 0 && (
+                    <>
+                      {num(l.watts)} W ·{' '}
+                      {max === null
+                        ? `${num(l.amps)} A`
+                        : t('led.channelOf', { a: num(l.amps), max: num(max) })}{' '}
+                    </>
+                  )}
+                  {l.unknown > 0 && t('led.channelUnknown')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {loads
         .filter((l) => l.over)
         .map((l) => (

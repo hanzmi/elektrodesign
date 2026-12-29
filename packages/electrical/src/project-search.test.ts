@@ -124,4 +124,13 @@ describe('hledání objektů (#151)', () => {
     expect(findObjects(index, 'zasuvka loznice')).toHaveLength(5000);
     expect(performance.now() - from).toBeLessThan(100);
   });
+
+  it('najde prvek podle vlastního označení a výrobek nechá v podrobnostech', () => {
+    const p = project(1);
+    const [d] = Object.values(p.devices);
+    const own = { ...p, devices: { [d!.id]: { ...d!, label: 'Zásuvka za televizí' } } };
+    const [found] = findObjects(searchIndex(own, itemOf, names), 'za televizi');
+    expect(found).toMatchObject({ kind: 'device', id: d!.id, label: 'Zásuvka za televizí' });
+    expect(found!.detail).toContain('Zásuvka 230 V');
+  });
 });

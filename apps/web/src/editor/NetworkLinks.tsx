@@ -117,106 +117,108 @@ export function NetworkLinks() {
         </button>
       </div>
       {links.length > 0 && (
-        <table className="ui-table">
-          <thead>
-            <tr>
-              <th>{t('network.from')}</th>
-              <th>{t('network.to')}</th>
-              <th>{t('network.kind')}</th>
-              <th>{t('network.speed')}</th>
-              <th>{t('network.length')}</th>
-              <th>{t('network.state')}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {links.map((l) => {
-              const link = p.rackLinks[l.id]!;
-              const fixed = [l.a, l.b].some((e) => p.rackDevices[e.rackDeviceId]!.locked);
-              const save = (change: Partial<Parameters<typeof setRackLink>[0]>) =>
-                dispatch(
-                  setRackLink({ id: l.id, a: link.a, b: link.b, medium: l.medium, ...change }),
+        <div className="table-scroll">
+          <table className="ui-table">
+            <thead>
+              <tr>
+                <th>{t('network.from')}</th>
+                <th>{t('network.to')}</th>
+                <th>{t('network.kind')}</th>
+                <th>{t('network.speed')}</th>
+                <th>{t('network.length')}</th>
+                <th>{t('network.state')}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {links.map((l) => {
+                const link = p.rackLinks[l.id]!;
+                const fixed = [l.a, l.b].some((e) => p.rackDevices[e.rackDeviceId]!.locked);
+                const save = (change: Partial<Parameters<typeof setRackLink>[0]>) =>
+                  dispatch(
+                    setRackLink({ id: l.id, a: link.a, b: link.b, medium: l.medium, ...change }),
+                  );
+                return (
+                  <tr key={l.id} data-testid="network-link">
+                    {(['a', 'b'] as const).map((side) => {
+                      const rd = p.rackDevices[l[side].rackDeviceId]!;
+                      return (
+                        <td key={side}>
+                          {name(rd)}{' '}
+                          <select
+                            aria-label={t('network.portOf', { label: rd.label })}
+                            disabled={l.locked || fixed}
+                            value={link[side].port}
+                            onChange={(e) =>
+                              save({
+                                [side]: { rackDeviceId: rd.id, port: Number(e.target.value) },
+                              })
+                            }
+                          >
+                            {free(rd, l.medium, l.id).map((i) => (
+                              <option key={i} value={i}>
+                                {i + 1} · {portConnector(switchPortAt(rd, i))}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                      );
+                    })}
+                    <td>
+                      <select
+                        aria-label={t('network.kind')}
+                        disabled={l.locked || fixed}
+                        value={l.medium}
+                        onChange={(e) => save({ medium: e.target.value as RackLinkMedium })}
+                      >
+                        {l.a.sfp && l.b.sfp ? (
+                          mediumOptions
+                        ) : (
+                          <option value={l.medium}>{t(`network.medium.${l.medium}`)}</option>
+                        )}
+                      </select>
+                    </td>
+                    <td>{l.speedMbps ? speedText(l.speedMbps) : t('network.speedUnknown')}</td>
+                    <td>
+                      <fieldset className="plain" disabled={l.locked}>
+                        <OptionalNumberField
+                          label=""
+                          value={l.lengthM}
+                          testId="network-length"
+                          onCommit={(lengthM) => save({ lengthM })}
+                        />
+                      </fieldset>
+                    </td>
+                    <td data-testid="network-state" className={l.issues.length ? 'warn' : ''}>
+                      {l.issues.length
+                        ? l.issues.map((x) => <div key={x}>{t(`network.issue.${x}`)}</div>)
+                        : t('network.ok')}
+                    </td>
+                    <td>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={l.locked}
+                          onChange={(e) => save({ locked: e.target.checked })}
+                        />
+                        {t('network.locked')}
+                      </label>
+                      <Action
+                        kind="danger"
+                        small
+                        data-testid="network-remove"
+                        disabled={l.locked || fixed}
+                        onClick={() => dispatch(removeRackLink({ id: l.id }))}
+                      >
+                        {t('network.remove')}
+                      </Action>
+                    </td>
+                  </tr>
                 );
-              return (
-                <tr key={l.id} data-testid="network-link">
-                  {(['a', 'b'] as const).map((side) => {
-                    const rd = p.rackDevices[l[side].rackDeviceId]!;
-                    return (
-                      <td key={side}>
-                        {name(rd)}{' '}
-                        <select
-                          aria-label={t('network.portOf', { label: rd.label })}
-                          disabled={l.locked || fixed}
-                          value={link[side].port}
-                          onChange={(e) =>
-                            save({
-                              [side]: { rackDeviceId: rd.id, port: Number(e.target.value) },
-                            })
-                          }
-                        >
-                          {free(rd, l.medium, l.id).map((i) => (
-                            <option key={i} value={i}>
-                              {i + 1} · {portConnector(switchPortAt(rd, i))}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                    );
-                  })}
-                  <td>
-                    <select
-                      aria-label={t('network.kind')}
-                      disabled={l.locked || fixed}
-                      value={l.medium}
-                      onChange={(e) => save({ medium: e.target.value as RackLinkMedium })}
-                    >
-                      {l.a.sfp && l.b.sfp ? (
-                        mediumOptions
-                      ) : (
-                        <option value={l.medium}>{t(`network.medium.${l.medium}`)}</option>
-                      )}
-                    </select>
-                  </td>
-                  <td>{l.speedMbps ? speedText(l.speedMbps) : t('network.speedUnknown')}</td>
-                  <td>
-                    <fieldset className="plain" disabled={l.locked}>
-                      <OptionalNumberField
-                        label=""
-                        value={l.lengthM}
-                        testId="network-length"
-                        onCommit={(lengthM) => save({ lengthM })}
-                      />
-                    </fieldset>
-                  </td>
-                  <td data-testid="network-state" className={l.issues.length ? 'warn' : ''}>
-                    {l.issues.length
-                      ? l.issues.map((x) => <div key={x}>{t(`network.issue.${x}`)}</div>)
-                      : t('network.ok')}
-                  </td>
-                  <td>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={l.locked}
-                        onChange={(e) => save({ locked: e.target.checked })}
-                      />
-                      {t('network.locked')}
-                    </label>
-                    <Action
-                      kind="danger"
-                      small
-                      data-testid="network-remove"
-                      disabled={l.locked || fixed}
-                      onClick={() => dispatch(removeRackLink({ id: l.id }))}
-                    >
-                      {t('network.remove')}
-                    </Action>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       <NetworkDiagram nodes={nodes} links={links} />
     </section>

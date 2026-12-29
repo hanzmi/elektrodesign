@@ -1,4 +1,5 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
+import { AREAS, SIZES, openHouse } from './areas';
 import {
   clickMm,
   drawPolyline,
@@ -154,4 +155,48 @@ test('rack: upozornění kabelu jsou jedna položka s vypsanými důvody', async
   await expect(findings.locator('li').first()).toBeHidden();
   await findings.locator('summary').click();
   await expect(findings).toContainText('Kabel nemá trasu');
+});
+
+test('tablet: čelní pohled rozvaděče stojí vedle palety a filtry katalogu se nikde neuříznou', async ({
+  page,
+}) => {
+  await openHouse(page);
+  await page.setViewportSize(SIZES.tablet);
+  await AREAS['vykres-elektro']!(page);
+  const filters = page.locator('.catalog-systems');
+  expect(await filters.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const [bar, box] = [
+    await filters.boundingBox(),
+    await page.locator('.catalog-tools').boundingBox(),
+  ];
+  expect(bar!.width).toBeLessThanOrEqual(box!.width);
+  await AREAS['rozvadece']!(page);
+  await expect(page.locator('.panel-view-main')).toBeInViewport({ ratio: 0.3 });
+  const side = await page.locator('.panel-view-side').first().boundingBox();
+  const main = await page.locator('.panel-view-main').boundingBox();
+  expect(Math.abs(main!.y - side!.y)).toBeLessThan(2);
+  expect(main!.x).toBeGreaterThanOrEqual(side!.x + side!.width - 1);
+});
+
+test('telefon a zvětšení 200 %: panel nápovědy se vejde na šířku a záhlaví rozpočtu se nerozpadne', async ({
+  page,
+}) => {
+  await openHouse(page);
+  for (const size of [SIZES.telefon, SIZES.zvetseni]) {
+    await page.setViewportSize(size);
+    await AREAS['vykres-elektro']!(page);
+    await page.getByTestId('help-toggle').click();
+    const help = (await page.getByTestId('help-panel').boundingBox())!;
+    expect(help.x).toBeGreaterThanOrEqual(0);
+    expect(help.x + help.width).toBeLessThanOrEqual(size.width);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('help-panel')).toHaveCount(0);
+    await AREAS['rozpocet']!(page);
+    const print = page.locator('dialog[open] .ui-window-slot button').first();
+    await expect(print).toBeVisible();
+    // text tlačítka zůstává na jednom řádku
+    expect((await print.boundingBox())!.height).toBeLessThan(40);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  }
 });

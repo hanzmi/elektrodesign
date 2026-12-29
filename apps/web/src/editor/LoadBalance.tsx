@@ -215,24 +215,26 @@ export function LoadBalance(props: {
       </div>
 
       <h3>{t('loads.phases')}</h3>
-      <table className="circuit-table" data-testid="load-panels">
-        <thead>
-          <tr>
-            <th>{t('loads.panel')}</th>
-            <th className="num">{t('loads.installed')}</th>
-            <th>{t('loads.factor')}</th>
-            <th className="num">{t('loads.demand')}</th>
-            {LINE_PHASES.map((k) => (
-              <th key={k} className="num">
-                {k} (W)
-              </th>
-            ))}
-            <th className="num">{t('loads.unassigned')}</th>
-            <th className="num">{t('loads.imbalance')}</th>
-          </tr>
-        </thead>
-        <tbody>{[building, ...report.panels].map(panelRow)}</tbody>
-      </table>
+      <div className="table-scroll">
+        <table className="circuit-table" data-testid="load-panels">
+          <thead>
+            <tr>
+              <th>{t('loads.panel')}</th>
+              <th className="num">{t('loads.installed')}</th>
+              <th>{t('loads.factor')}</th>
+              <th className="num">{t('loads.demand')}</th>
+              {LINE_PHASES.map((k) => (
+                <th key={k} className="num">
+                  {k} (W)
+                </th>
+              ))}
+              <th className="num">{t('loads.unassigned')}</th>
+              <th className="num">{t('loads.imbalance')}</th>
+            </tr>
+          </thead>
+          <tbody>{[building, ...report.panels].map(panelRow)}</tbody>
+        </table>
+      </div>
 
       <h3>{t('loads.balance')}</h3>
       <p className="hint">{t('loads.balanceHint')}</p>
@@ -245,30 +247,32 @@ export function LoadBalance(props: {
             <p data-testid="load-plan-none">{t('loads.nothing')}</p>
           ) : (
             <>
-              <table className="circuit-table">
-                <thead>
-                  <tr>
-                    <th />
-                    {LINE_PHASES.map((k) => (
-                      <th key={k} className="num">
-                        {k} (W)
-                      </th>
-                    ))}
-                    <th className="num">{t('loads.imbalance')}</th>
-                    <th className="num">{t('loads.breaker')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(['before', 'after'] as const).map((k) => (
-                    <tr key={k} data-testid={`load-${k}`}>
-                      <td>{t(`loads.${k}`)}</td>
-                      {phases(plan[k].building.demand)}
-                      <td className="num">{num(plan[k].building.imbalancePct)}</td>
-                      <td className="num">{num(plan[k].main.recommendedA)}</td>
+              <div className="table-scroll">
+                <table className="circuit-table">
+                  <thead>
+                    <tr>
+                      <th />
+                      {LINE_PHASES.map((k) => (
+                        <th key={k} className="num">
+                          {k} (W)
+                        </th>
+                      ))}
+                      <th className="num">{t('loads.imbalance')}</th>
+                      <th className="num">{t('loads.breaker')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(['before', 'after'] as const).map((k) => (
+                      <tr key={k} data-testid={`load-${k}`}>
+                        <td>{t(`loads.${k}`)}</td>
+                        {phases(plan[k].building.demand)}
+                        <td className="num">{num(plan[k].building.imbalancePct)}</td>
+                        <td className="num">{num(plan[k].main.recommendedA)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               <ul data-testid="load-changes">
                 {plan.changes.map((c) => (
                   <li key={c.panelDeviceId}>
@@ -312,19 +316,21 @@ export function LoadBalance(props: {
       {rows.length === 0 ? (
         <p className="hint">{t('circuits.none')}</p>
       ) : (
-        <table className="circuit-table" data-testid="load-circuits">
-          <thead>
-            <tr>
-              <th>{t('circuits.circuit')}</th>
-              <th>{t('circuits.phase')}</th>
-              <th>{t('loads.installed')}</th>
-              <th>{t('loads.factor')}</th>
-              <th className="num">{t('loads.demand')}</th>
-              <th>{t('sizing.missing')}</th>
-            </tr>
-          </thead>
-          <tbody>{rows.map(circuitRow)}</tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="circuit-table" data-testid="load-circuits">
+            <thead>
+              <tr>
+                <th>{t('circuits.circuit')}</th>
+                <th>{t('circuits.phase')}</th>
+                <th>{t('loads.installed')}</th>
+                <th>{t('loads.factor')}</th>
+                <th className="num">{t('loads.demand')}</th>
+                <th>{t('sizing.missing')}</th>
+              </tr>
+            </thead>
+            <tbody>{rows.map(circuitRow)}</tbody>
+          </table>
+        </div>
       )}
       <details className="sizing-method">
         <summary>{t('sizing.method')}</summary>

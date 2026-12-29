@@ -122,7 +122,7 @@ import {
   objectPoints,
 } from '@ed/electrical';
 import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
-import { useCircuitLabels } from './circuit-labels';
+import { shortLabels, useCircuitLabels } from './circuit-labels';
 import { LinkLayer } from './LinkLayer';
 import { SwitchTerminals } from './SwitchTerminals';
 import { cableColorKey, cableColors, highlightedCircuit } from './cable-colors';
@@ -242,6 +242,7 @@ export function Editor(props: {
     setWallDrawing,
   } = useProjectStore();
   const circuitLabelMap = useCircuitLabels();
+  const planLabels = useMemo(() => shortLabels(circuitLabelMap), [circuitLabelMap]);
   const proposal = useProjectStore((s) => s.proposal);
   const proposalPreview = useMemo(() => {
     if (!proposal) return undefined;
@@ -1843,8 +1844,8 @@ export function Editor(props: {
   const devicePx = usePx(mmPerPx(drawn, 8));
   // značky a popisky prvků, kterým se vyhnou názvy místností a hodnoty kót
   const takenBoxes = useMemo(
-    () => deviceBoxes(deviceViews, circuitLabelMap, devicePx, settings.showDeviceLabels),
-    [deviceViews, circuitLabelMap, devicePx, settings.showDeviceLabels],
+    () => deviceBoxes(deviceViews, planLabels, devicePx, settings.showDeviceLabels),
+    [deviceViews, planLabels, devicePx, settings.showDeviceLabels],
   );
   const roomLabels = useMemo(
     () =>
@@ -2619,7 +2620,7 @@ export function Editor(props: {
                 hidden={hiddenIds}
                 layer={settings.linkLayer}
                 selectedId={selection?.kind === 'device' ? selection.id : null}
-                labels={circuitLabelMap}
+                labels={planLabels}
                 showLabels={settings.showDeviceLabels}
                 px={linkPx}
               />
@@ -3691,7 +3692,9 @@ export function Editor(props: {
             </span>
           )}
           {cursor && ` · x ${Math.round(cursor.x)} mm, y ${Math.round(cursor.y)} mm`}
-          {snap && snap.kind !== 'none' && ` · ${t(`snap.${snap.kind}`)}`}
+          {snap &&
+            snap.kind !== 'none' &&
+            ` · ${t(`snap.${snap.kind === 'grid' ? 'grid_' : snap.kind}`)}`}
           {commandError && !groupPreview && (
             <span className="editor-error" role="alert">
               {' · '}

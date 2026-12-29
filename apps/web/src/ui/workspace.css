@@ -213,7 +213,9 @@
 }
 
 .catalog-systems {
+  box-sizing: border-box;
   flex-wrap: wrap;
+  max-width: 100%;
 }
 
 /* telefon nemá klávesy se šipkami, místo dostane výkres */

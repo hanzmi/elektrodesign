@@ -214,63 +214,67 @@ export function CircuitTable(props: {
   const num = (v: number | null, digits = 0) =>
     v === null ? '—' : v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
   return (
-    <table
-      className={onSelect ? 'circuit-table' : 'circuit-table plain'}
-      data-testid="circuit-table"
-    >
-      <thead>
-        <tr>
-          <th>{t('circuits.circuit')}</th>
-          <th>{t('circuits.protection')}</th>
-          <th>{t('circuits.rcd')}</th>
-          <th>{t('circuits.phase')}</th>
-          <th>{t('circuits.cable')}</th>
-          <th>{t('circuits.length')}</th>
-          <th>{t('circuits.rooms')}</th>
-          <th>{t('circuits.devices')}</th>
-          <th>{t('circuits.power')}</th>
-          <th>{t('circuits.ib')}</th>
-          {actions && <th>{t('circuitsView.open')}</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr
-            key={r.circuit}
-            data-testid="circuit-row"
-            data-entity={r.panelDeviceId}
-            className={
-              props.selected === r.panelDeviceId
-                ? 'selected'
-                : props.related?.has(r.panelDeviceId)
-                  ? 'related'
-                  : ''
-            }
-            onClick={onSelect && (() => onSelect(r.panelDeviceId))}
-          >
-            <td>{r.circuit}</td>
-            <td>
-              {r.protection ?? '—'}
-              {r.poles ? ` · ${r.poles}P` : ''}
-            </td>
-            <td>{r.rcd ?? '—'}</td>
-            <td>{r.phase ?? '—'}</td>
-            <td>{r.cableTypes.join(', ') || '—'}</td>
-            <td>{r.lengthMm === null ? '—' : `${metres(r.lengthMm)} m`}</td>
-            <td>{r.rooms.join(', ') || '—'}</td>
-            <td>{r.deviceIds.length || t('circuits.reserve')}</td>
-            <td
-              title={r.powerMissing ? t('circuits.powerMissing', { n: r.powerMissing }) : undefined}
-            >
-              {num(r.powerW)}
-              {r.powerMissing > 0 && r.powerW !== null ? ' +?' : ''}
-            </td>
-            <td>{num(r.ibA, 1)}</td>
-            {actions && <td>{actions(r)}</td>}
+    <div className="table-scroll">
+      <table
+        className={onSelect ? 'circuit-table' : 'circuit-table plain'}
+        data-testid="circuit-table"
+      >
+        <thead>
+          <tr>
+            <th>{t('circuits.circuit')}</th>
+            <th>{t('circuits.protection')}</th>
+            <th>{t('circuits.rcd')}</th>
+            <th>{t('circuits.phase')}</th>
+            <th>{t('circuits.cable')}</th>
+            <th>{t('circuits.length')}</th>
+            <th>{t('circuits.rooms')}</th>
+            <th>{t('circuits.devices')}</th>
+            <th>{t('circuits.power')}</th>
+            <th>{t('circuits.ib')}</th>
+            {actions && <th>{t('circuitsView.open')}</th>}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr
+              key={r.circuit}
+              data-testid="circuit-row"
+              data-entity={r.panelDeviceId}
+              className={
+                props.selected === r.panelDeviceId
+                  ? 'selected'
+                  : props.related?.has(r.panelDeviceId)
+                    ? 'related'
+                    : ''
+              }
+              onClick={onSelect && (() => onSelect(r.panelDeviceId))}
+            >
+              <td>{r.circuit}</td>
+              <td>
+                {r.protection ?? '—'}
+                {r.poles ? ` · ${r.poles}P` : ''}
+              </td>
+              <td>{r.rcd ?? '—'}</td>
+              <td>{r.phase ?? '—'}</td>
+              <td>{r.cableTypes.join(', ') || '—'}</td>
+              <td>{r.lengthMm === null ? '—' : `${metres(r.lengthMm)} m`}</td>
+              <td>{r.rooms.join(', ') || '—'}</td>
+              <td>{r.deviceIds.length || t('circuits.reserve')}</td>
+              <td
+                title={
+                  r.powerMissing ? t('circuits.powerMissing', { n: r.powerMissing }) : undefined
+                }
+              >
+                {num(r.powerW)}
+                {r.powerMissing > 0 && r.powerW !== null ? ' +?' : ''}
+              </td>
+              <td>{num(r.ibA, 1)}</td>
+              {actions && <td>{actions(r)}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

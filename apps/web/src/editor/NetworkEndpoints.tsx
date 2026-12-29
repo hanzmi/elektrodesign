@@ -215,66 +215,70 @@ export function NetworkEndpoints() {
         <p className="hint">{t('network.ends.none')}</p>
       ) : (
         <div className="net-ends">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>{t('rack.portDevice')}</th>
-                <th>{t('network.ends.room')}</th>
-                <th>{t('rack.cable')}</th>
-                <th>{t('network.ends.panel')}</th>
-                <th>{t('rack.switchPort')}</th>
-                <th>{t('network.ends.link')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => {
-                const here = [r.panel, r.sw].some((x) => x && x.id === device && x.port === port);
-                const row = `${r.deviceId}@${r.kind}${r.port}`;
-                const c = cables.byKey.get(cableKey(r.deviceId, r.kind, r.port));
-                return (
-                  <tr
-                    key={row}
-                    data-testid="endpoint"
-                    data-entity={row}
-                    data-port-on={here || undefined}
-                  >
-                    <td>
-                      <button
-                        className="linklike"
-                        title={t('network.showInPlan')}
-                        data-testid="endpoint-plan"
-                        onClick={() => showDeviceInPlan(r.deviceId, row)}
-                      >
-                        {r.name}
-                      </button>
-                    </td>
-                    <td>{r.room || '–'}</td>
-                    <td>
-                      {c ? (
+          <div className="table-scroll">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>{t('rack.portDevice')}</th>
+                  <th>{t('network.ends.room')}</th>
+                  <th>{t('rack.cable')}</th>
+                  <th>{t('network.ends.panel')}</th>
+                  <th>{t('rack.switchPort')}</th>
+                  <th>{t('network.ends.link')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const here = [r.panel, r.sw].some((x) => x && x.id === device && x.port === port);
+                  const row = `${r.deviceId}@${r.kind}${r.port}`;
+                  const c = cables.byKey.get(cableKey(r.deviceId, r.kind, r.port));
+                  return (
+                    <tr
+                      key={row}
+                      data-testid="endpoint"
+                      data-entity={row}
+                      data-port-on={here || undefined}
+                    >
+                      <td>
                         <button
                           className="linklike"
-                          data-testid="endpoint-cable"
-                          title={t('related.cables')}
-                          onClick={() => goTo('cables', `${r.deviceId}#${r.kind}`, { every: true })}
+                          title={t('network.showInPlan')}
+                          data-testid="endpoint-plan"
+                          onClick={() => showDeviceInPlan(r.deviceId, row)}
                         >
-                          {c.lengthMm != null ? metres(c.lengthMm) : t('cable.status.noRoute')}
+                          {r.name}
                         </button>
-                      ) : (
-                        '–'
-                      )}
-                    </td>
-                    <td>{link(r.panel, 'endpoint-panel')}</td>
-                    <td>{r.kind === 'coax' ? '–' : link(r.sw, 'endpoint-switch')}</td>
-                    <td className={r.issues.length ? 'warn' : ''}>
-                      {r.issues.length
-                        ? r.issues.map((x) => <div key={x.code}>{endpointText(t, x)}</div>)
-                        : t('network.ends.linked')}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </td>
+                      <td>{r.room || '–'}</td>
+                      <td>
+                        {c ? (
+                          <button
+                            className="linklike"
+                            data-testid="endpoint-cable"
+                            title={t('related.cables')}
+                            onClick={() =>
+                              goTo('cables', `${r.deviceId}#${r.kind}`, { every: true })
+                            }
+                          >
+                            {c.lengthMm != null ? metres(c.lengthMm) : t('cable.status.noRoute')}
+                          </button>
+                        ) : (
+                          '–'
+                        )}
+                      </td>
+                      <td>{link(r.panel, 'endpoint-panel')}</td>
+                      <td>{r.kind === 'coax' ? '–' : link(r.sw, 'endpoint-switch')}</td>
+                      <td className={r.issues.length ? 'warn' : ''}>
+                        {r.issues.length
+                          ? r.issues.map((x) => <div key={x.code}>{endpointText(t, x)}</div>)
+                          : t('network.ends.linked')}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </section>

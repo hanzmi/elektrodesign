@@ -180,6 +180,9 @@ function Results(props: { simple: boolean; onClose: () => void; edit: () => void
     if (o.fn) o.fn.run();
     else openFound(o.object, (code) => byCode.get(code));
     requestAnimationFrame(() => {
+      // nalezený objekt je vybraný ve výkresu, Enter tam otevře jeho detail
+      const plan = o.object && document.querySelector<HTMLElement>('[data-testid="editor"]');
+      if (plan) return plan.focus({ preventScroll: true });
       if (!document.activeElement || document.activeElement === document.body)
         document.getElementById('project-workspace')?.focus();
     });

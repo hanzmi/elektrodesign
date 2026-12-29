@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { SIZES, openHouse } from './areas';
 import { newProject, useWideFont } from './helpers';
 
 // „Uloženo v prohlížeči“ je delší než „Ukládám…“: lišta se nesmí při uložení zalomit,
@@ -30,3 +31,14 @@ for (const wide of [false, true])
         width,
       );
     });
+
+test('značka: název loga, ikona karty a čitelnost na úzkém displeji', async ({ page }) => {
+  await openHouse(page);
+  await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute('href', /.+/);
+  for (const size of [SIZES.telefon, SIZES.notebook]) {
+    await page.setViewportSize(size);
+    const logo = page.getByRole('img', { name: 'Stavonaut' });
+    await expect(logo).toBeVisible();
+    expect((await logo.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+  }
+});
