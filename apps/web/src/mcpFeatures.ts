@@ -649,9 +649,16 @@ export const features = {
       'Centrální povely, sady scén, zpožděné vypnutí a časové programy KNX s adresou, ovládanými prvky (members) a nálezy (issues). Zapisuje preview_edit příkazy knxFunction.set {id?, data, locked?} a knxFunction.remove. data podle kind: central {name, scope, role, except}, scenes {name, scope, scenes: [{number 1–64, name, states: [{deviceId, role, value}]}]}, offDelay {deviceId, seconds}, schedule {name, days 1 = pondělí, at, functionId, value; u scén číslo scény}. Hodnoty: spínání a žaluzie nahoru/dolů 0/1, jas, poloha a lamely 0–100 %, teplota bílé v K, barva #rrggbb nebo #rrggbbww. Adresy doplní preview_room_templates. Klávesa volá funkci příkazem controlLink.add s target {kind: function, functionId}.',
     schema: z.strictObject({}),
   },
+  knx_participants: {
+    mode: 'read',
+    description:
+      'Účastníci KNX: poloha ve sběrnici (physical, position na kabelu od rozvaděče; null = mimo linii), povely kláves a čidel (key, long, action, output = kanál aktoru, controls = ovládané prvky, address, status = adresa zpětné vazby, reaction = co se stane podle stavu) a obsluhované výstupy. issues: noKey, noTarget (prvek není na výstupu KNX), unsupported (cíl povel neumí), noAddress, noStatus (přepíná bez zpětné vazby). S id jeden přístroj. Fyzickou adresu mění preview_edit příkaz busMember.set {member, lineId, index}, pořadí busLine.setOrder, povel controlLink.key a adresu groupAddress.set.',
+    schema: z.strictObject({ id: id.optional(), ...paging }),
+  },
   export_ets: {
     mode: 'read',
-    description: 'Skupinové adresy KNX pro ETS jako CSV nebo XML.',
+    description:
+      'Skupinové adresy KNX pro ETS jako CSV nebo XML, stejný soubor jako v aplikaci. Přenáší adresy, názvy, skupiny, datové typy a popis stisků. Přístroje, fyzické adresy, vazby na objekty a parametry nepřenáší, vypíše je ets_handover.',
     schema: z.strictObject({ format: z.enum(['csv', 'xml']) }),
   },
   power_report: {

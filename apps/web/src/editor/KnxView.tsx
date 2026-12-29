@@ -6,22 +6,22 @@ import {
   type GroupAddressScheme,
 } from '@ed/core';
 import {
-  busLineChain,
   busLineLengths,
   busLineReport,
   knxIndex,
+  knxParticipants,
   gaDpt,
   parseGroupAddress,
-  setBusLineOrder,
   setGroupAddress,
   setGroupAddressScheme,
   terminalLabel,
   updateBusLine,
 } from '@ed/electrical';
 import { loadBuiltinProfile } from '@ed/rules';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
+import { useNavStore } from '../navigate';
 import { useProjectStore } from '../store';
 import { deviceCaption, functionName } from '../proposalText';
 import { useCircuitLabels } from './circuit-labels';
@@ -30,6 +30,7 @@ import { NumberField, OptionalNumberField, SelectField, TextField } from './fiel
 import { KnxEtsImport } from './KnxEtsImport';
 import { KnxFunctions } from './KnxFunctions';
 import { KnxExports } from './KnxExports';
+import { LineMembers, OffLineMembers } from './KnxMembers';
 import { KnxPlanDialog } from './KnxPlanDialog';
 import { KnxProductCheck } from './KnxProductCheck';
 import { KnxSchemeEditor } from './KnxSchemeEditor';
@@ -37,7 +38,7 @@ import { KnxSimulation } from './KnxSimulation';
 
 /**
  * Záložka KNX (M3b): linie s kontrolou počtu zařízení a odběru, účastníci s fyzickými adresami,
- * skupinové adresy (úprava adresu zamkne jako ruční), export pro ETS a načtení zpět (M8e).
+ * povely tlačítek a výstupy aktorů, skupinové adresy (úprava adresu zamkne jako ruční), export pro ETS a načtení zpět (M8e).
  */
 export function KnxView() {
   const { t } = useTranslation();
@@ -68,14 +69,32 @@ export function KnxView() {
         ? functionName(p, tg.functionId)
         : terminalLabel(p, { panelDeviceId: tg.panelDeviceId, channel: tg.channel });
   const knx = useMemo(() => knxIndex(p, (c) => byCode.get(c) ?? null), [p, byCode]);
-  const keys = Object.values(p.controlLinks).filter((l) => l.binding);
-  const missing = keys.filter((l) => !knx.addressFor(l));
+  const members = useMemo(
+    () => knxParticipants(p, (c) => byCode.get(c) ?? null, knx),
+    [p, byCode, knx],
+  );
+  const missing = Object.values(p.controlLinks).filter((l) => l.binding && !knx.addressFor(l));
+  // účastník, na kterého vede odkaz, se rovnou rozbalí
+  const target = useNavStore((s) => s.target) as Id | null;
+  const [open, setOpen] = useState<Id | null>(target);
+  useEffect(() => {
+    if (target && !target.startsWith('ga:')) setOpen(target);
+  }, [target]);
+  const shared = { index: knx, open, setOpen };
+  const commandError = useProjectStore((s) => s.commandError);
+  const [refused, setRefused] = useState(0);
+  useEffect(() => useProjectStore.setState({ commandError: null }), []);
   const gas = Object.values(p.groupAddresses)
     .map((g) => ({ g, a: parseGroupAddress(g.address) ?? [0, 0, 0] }))
     .sort((x, y) => x.a[0] - y.a[0] || x.a[1] - y.a[1] || x.a[2] - y.a[2]);
 
   return (
     <div className="knx-view" data-testid="knx-view">
+      {commandError && (
+        <p className="knx-rejected" role="alert" data-testid="knx-rejected">
+          {t('knxMember.rejected', { message: commandError })}
+        </p>
+      )}
       <section>
         <h3>{t('knx.title')}</h3>
         {report.length === 0 && <p className="hint">{t('knx.empty')}</p>}
@@ -144,17 +163,15 @@ export function KnxView() {
                   ))}
                 </ul>
               )}
-              <ul className="knx-members">
-                {r.members.map((m) => (
-                  <li key={m.physical}>
-                    <code>{m.physical}</code> {memberText(m.ref)}
-                  </li>
-                ))}
-              </ul>
-              <BusChain lineId={r.lineId} />
+              <LineMembers
+                {...shared}
+                lineId={r.lineId}
+                members={members.filter((x) => x.lineId === r.lineId)}
+              />
             </div>
           );
         })}
+        <OffLineMembers {...shared} members={members.filter((x) => x.lineId === null)} />
       </section>
       <section>
         <h3>{t('knx.ga')}</h3>
@@ -171,12 +188,7 @@ export function KnxView() {
           <KnxProductCheck memberText={memberText} />
         </div>
         {p.groupAddressScheme === 'roles' && <KnxSchemeEditor />}
-        {keys.length > 0 && <p className="hint">{t('knx.exportHint')}</p>}
-        {missing.length > 0 && (
-          <p role="alert">
-            Povely bez adresy se neexportují ({missing.length}). Použijte Navrhnout adresy a vazby.
-          </p>
-        )}
+        {missing.length > 0 && <p role="alert">{t('knx.missing', { count: missing.length })}</p>}
         {gas.length === 0 ? (
           <p className="hint">{t('knx.gaEmpty')}</p>
         ) : (
@@ -193,20 +205,16 @@ export function KnxView() {
                 <tr
                   key={g.id}
                   className={g.origin === 'manual' ? 'manual' : ''}
-                  data-entity={
-                    g.target.kind === 'device'
-                      ? g.target.deviceId
-                      : g.target.kind === 'channel'
-                        ? g.target.panelDeviceId
-                        : undefined
-                  }
+                  data-entity={`ga:${g.id}`}
                 >
                   <td>
                     <TextField
+                      key={refused}
                       label=""
+                      ariaLabel={t('knx.address')}
                       value={g.address}
                       testId="knx-ga-address"
-                      onCommit={(v) =>
+                      onCommit={(v) => {
                         dispatch(
                           setGroupAddress({
                             target: g.target,
@@ -214,8 +222,9 @@ export function KnxView() {
                             ...(g.role ? { role: g.role } : {}),
                             address: v,
                           }),
-                        )
-                      }
+                        );
+                        if (useProjectStore.getState().commandError) setRefused((n) => n + 1);
+                      }}
                     />
                   </td>
                   <td>
@@ -236,78 +245,6 @@ export function KnxView() {
         <KnxFunctions index={knx} />
       )}
       {knx.elements.length > 0 && <KnxSimulation />}
-    </div>
-  );
-}
-
-/**
- * Pořadí řetězu kabelu linie od rozvaděče (M4b, Q27): šipkami se pořadí zamkne jako ruční,
- * „Automaticky“ vrátí výpočet (nejbližší soused + 2-opt). Návrh zapojení ruční pořadí nemění.
- */
-function BusChain(props: { lineId: Id }) {
-  const { t } = useTranslation();
-  const { project: p, dispatch } = useProjectStore();
-  const { byCode } = useCatalog();
-  const labels = useCircuitLabels();
-  const line = p.busLines[props.lineId];
-  const { chain } = busLineChain(p, props.lineId);
-  if (!line || chain.length < 2) return null;
-  const physical = new Map(
-    Object.values(p.busMembers)
-      .filter((m) => m.lineId === line.id && m.member.kind === 'device')
-      .map((m) => [
-        m.member.kind === 'device' ? m.member.deviceId : '',
-        `${line.area}.${line.line}.${m.index}`,
-      ]),
-  );
-  const move = (i: number, dir: -1 | 1) => {
-    const next = [...chain];
-    [next[i], next[i + dir]] = [next[i + dir]!, next[i]!];
-    dispatch(setBusLineOrder({ lineId: line.id, order: next }));
-  };
-  return (
-    <div className="knx-chain" data-testid="knx-chain">
-      <h5>
-        {t('knx.chain.title')} ·{' '}
-        <span data-testid="knx-chain-mode">
-          {t(line.order ? 'knx.chain.manual' : 'knx.chain.auto')}
-        </span>
-      </h5>
-      <ol>
-        {chain.map((id, i) => (
-          <li key={id} data-testid="knx-chain-item" data-entity={id}>
-            <span>
-              <code>{physical.get(id) ?? '?'}</code> {deviceCaption(p, id, byCode, labels)}
-            </span>
-            <button
-              aria-label={t('knx.chain.up')}
-              title={t('knx.chain.up')}
-              data-testid="knx-chain-up"
-              disabled={i === 0}
-              onClick={() => move(i, -1)}
-            >
-              ↑
-            </button>
-            <button
-              aria-label={t('knx.chain.down')}
-              title={t('knx.chain.down')}
-              data-testid="knx-chain-down"
-              disabled={i === chain.length - 1}
-              onClick={() => move(i, 1)}
-            >
-              ↓
-            </button>
-          </li>
-        ))}
-      </ol>
-      {line.order && (
-        <button
-          data-testid="knx-chain-auto"
-          onClick={() => dispatch(setBusLineOrder({ lineId: line.id, order: null }))}
-        >
-          {t('knx.chain.reset')}
-        </button>
-      )}
     </div>
   );
 }

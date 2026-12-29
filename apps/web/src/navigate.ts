@@ -218,6 +218,25 @@ export function showInPlan(selection: NonNullable<Selection>, target: string, po
   useNavStore.setState({ fromView });
 }
 
+/** Jeden prvek ve výkresu; `connect` u něj rovnou otevře okno Připojit k. */
+export function showDeviceInPlan(id: Id, target: string, connect = false) {
+  const p = useProjectStore.getState().project;
+  const d = p.devices[id];
+  const pose = d && resolveDevice(p, d)?.pose;
+  showInPlan(
+    { kind: 'device', id },
+    target,
+    pose ? [{ floorId: d.floorId, x: pose.x, y: pose.y, zMm: 0 }] : [],
+  );
+  if (connect && d) useProjectStore.getState().setConnectFor(id);
+}
+
+/** Ukáže řádek v otevřeném pohledu, i když se na něj ukazovalo naposledy. */
+export function showRow(target: string) {
+  useNavStore.setState({ target: null });
+  requestAnimationFrame(() => useNavStore.setState({ target }));
+}
+
 /** Všechny prvky obvodu na podlaží prvního z nich, najednou vybrané. */
 export function showCircuitInPlan(panelDeviceId: Id, deviceIds: readonly Id[]) {
   const p = useProjectStore.getState().project;
@@ -303,8 +322,12 @@ useProjectStore.subscribe((s, before) => {
     useNavStore.setState({ fromView: null, cables: ALL_CABLES });
   else if (s.mainView !== 'plan' && before.mainView === 'plan')
     useNavStore.setState({ fromView: null });
-  const { origin } = useNavStore.getState();
-  if (!origin) return;
+  const { origin, target } = useNavStore.getState();
+  if (!origin) {
+    // řádek patří pohledu, který se opouští
+    if (target && s.mainView !== before.mainView) useNavStore.setState({ target: null });
+    return;
+  }
   const back = s.mainView === 'plan' && before.mainView !== 'plan';
   if (!back && s.project.id === origin.project) return;
   useNavStore.setState({ origin: null, target: null });

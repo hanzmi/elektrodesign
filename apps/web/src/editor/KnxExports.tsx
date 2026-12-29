@@ -1,17 +1,28 @@
-import type { ControlFunction } from '@ed/core';
-import { groupAddressCsv, groupAddressXml } from '@ed/electrical';
+import { etsExportSummary } from '@ed/electrical';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { downloadBytes } from '../file';
+import { etsFile } from '../knxParticipants';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { KnxHandover } from './KnxHandover';
+import './knx.css';
 
-/** Skupinové adresy pro ETS a seznam ručních kroků. */
+/** Skupinové adresy pro ETS, seznam ručních kroků a co soubor přenese; stejné v Domů i v KNX. */
 export function KnxExports() {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const { byCode } = useCatalog();
+  const itemOf = (c: string) => byCode.get(c) ?? null;
+  const sum = useMemo(() => etsExportSummary(p, (c) => byCode.get(c) ?? null), [p, byCode]);
+  const missing = (
+    [
+      ['invalid', sum.invalid],
+      ['withoutDpt', sum.withoutDpt],
+      ['commands', sum.commandsWithoutAddress],
+    ] as const
+  ).filter(([, count]) => count > 0);
   const empty = Object.keys(p.groupAddresses).length ? undefined : t('knx.gaEmpty');
   return (
     <>
@@ -21,15 +32,8 @@ export function KnxExports() {
           data-testid={format === 'csv' ? 'knx-export' : 'knx-export-xml'}
           reason={empty}
           onClick={() => {
-            const options = {
-              functionName: (f: ControlFunction) => t(`link.function.${f}`),
-              itemOf: (c: string) => byCode.get(c) ?? null,
-              verifyText: t('knx.verify'),
-            };
-            const text =
-              format === 'csv' ? groupAddressCsv(p, options) : groupAddressXml(p, options);
             downloadBytes(
-              new TextEncoder().encode(text),
+              new TextEncoder().encode(etsFile(p, format, itemOf)),
               `${t('knx.fileName')}.${format}`,
               format === 'csv' ? 'text/csv' : 'application/xml',
             );
@@ -39,6 +43,17 @@ export function KnxExports() {
         </Action>
       ))}
       <KnxHandover />
+      <details className="ets-transfer" data-testid="ets-transfer">
+        <summary>{t('knx.transfer.title')}</summary>
+        <p>{t('knx.transfer.yes', { count: sum.addresses })}</p>
+        <p>{t('knx.transfer.no')}</p>
+        <p>{t('knx.transfer.formats')}</p>
+        {missing.map(([k, count]) => (
+          <p key={k} className="knx-issue" data-code={k}>
+            {t(`knx.transfer.${k}`, { count })}
+          </p>
+        ))}
+      </details>
     </>
   );
 }

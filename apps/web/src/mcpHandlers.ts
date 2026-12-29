@@ -15,6 +15,7 @@ import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as alarm from './mcpAlarm';
 import { handoverRows } from './knxHandover';
+import { etsFile, participantRows } from './knxParticipants';
 import { simulation } from './mcpKnxSim';
 import * as net from './mcpNetwork';
 import * as auto from './mcpAutomation';
@@ -80,15 +81,7 @@ import {
   masonryView,
   rowBalance,
 } from '@ed/geometry';
-import {
-  groupAddressCsv,
-  groupAddressXml,
-  dcBalance,
-  ledChannelLoads,
-  isCollision,
-  spaceCheck,
-  stripReport,
-} from '@ed/electrical';
+import { dcBalance, ledChannelLoads, isCollision, spaceCheck, stripReport } from '@ed/electrical';
 import type { z } from 'zod';
 import {
   costStatuses,
@@ -798,10 +791,12 @@ const handlers: Handlers = {
       issues: r.issues,
     })),
   }),
-  export_ets: (p, _item, { format }) => ({
-    format,
-    content: format === 'csv' ? groupAddressCsv(p) : groupAddressXml(p),
-  }),
+  knx_participants: (p, itemOf, args) =>
+    net.page(
+      participantRows(p, itemOf).filter((x) => !args.id || x.id === args.id),
+      args,
+    ),
+  export_ets: (p, itemOf, { format }) => ({ format, content: etsFile(p, format, itemOf) }),
   power_report(p, itemOf, { panelDeviceId, strips }) {
     if (panelDeviceId && !p.panelDevices[panelDeviceId as Id])
       throw Error('Neznámý přístroj ' + panelDeviceId);
