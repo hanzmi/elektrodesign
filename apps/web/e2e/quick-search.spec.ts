@@ -205,7 +205,7 @@ test('oblíbené: připnout, seřadit, vydrží obnovení, nezvětší lištu a 
 test('jednoduchý režim řekne, co je jen v úplném', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ed.simple', '1'));
   await newProject(page);
-  await search(page, 'navrhnout trasy');
+  await search(page, 'kabely');
   await expect(active(page)).toContainText('Jen v úplném režimu');
   await page.keyboard.press('Enter');
   await expect(input(page)).toBeVisible();

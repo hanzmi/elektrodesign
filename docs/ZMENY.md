@@ -45,3 +45,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Nápověda ukáže, kam se co přesunulo.** Záložka Kde to je teď má dřívější cesty a dnešní místo rovnou otevře. Výkres PDF je znovu na dvě kliknutí přímo z Výkresu. Ctrl + klik vloží zásuvku i tam, kudy u stěny vede kabel.
 
 **Uzemnění, hromosvod a pospojování.** Výkres → Elektro → Uzemnění nakreslí zemnič, jímací vedení, svody a pospojování. Ukáže, co není spojené, porovná svody a odpor se zadanými mezemi a přidá vodiče do výkazu. Podrobnosti jsou v [uzemneni.md](uzemneni.md).
+
+**Návrh zapojení a tras i v jednoduchém režimu.** Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu, úplný režim kvůli nim není potřeba.
