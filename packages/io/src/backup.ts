@@ -112,6 +112,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   serviceSettings: 'settings',
   heat: 'settings',
   energy: 'settings',
+  earthing: 'settings',
   devices: 'devices',
   assemblies: 'devices',
   panels: 'panels',

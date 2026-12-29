@@ -14,7 +14,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 46;
+export const SCHEMA_VERSION = 47;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -769,7 +769,14 @@ export interface RouteNode extends EntityBase {
 }
 
 /** Pro které kabely trasa je (v2 S2 Q70): obojí, jen silnoproud (silové a sběrnice), jen slaboproud. */
-export const PIPE_DISCIPLINES = ['water', 'waste', 'heating', 'ventilation', 'gas'] as const;
+export const PIPE_DISCIPLINES = [
+  'water',
+  'waste',
+  'heating',
+  'ventilation',
+  'gas',
+  'earthing',
+] as const;
 /** Trasa jiné profese: kabely jí nevedou, jen s ní nesmí kolidovat. */
 export const isPipe = (d: RouteDiscipline) => (PIPE_DISCIPLINES as readonly string[]).includes(d);
 export const ROUTE_DISCIPLINES = ['all', 'electrical', 'lowVoltage', ...PIPE_DISCIPLINES] as const;
@@ -786,12 +793,15 @@ export const MEDIA_OF = {
   heating: [],
   ventilation: ['supplyAir', 'extractAir', 'outdoorAir', 'exhaustAir'],
   gas: [],
+  /** Účel vodiče: zemnič, jímací vedení, svod a ochranné pospojování. */
+  earthing: ['electrode', 'airTermination', 'downConductor', 'bonding'],
 } as const satisfies Record<(typeof PIPE_DISCIPLINES)[number], readonly string[]>;
 export type PipeMedium = (typeof MEDIA_OF)[keyof typeof MEDIA_OF][number];
 export const PIPE_MEDIA = [
   ...MEDIA_OF.ventilation,
   ...MEDIA_OF.water,
   ...MEDIA_OF.waste,
+  ...MEDIA_OF.earthing,
 ] as const satisfies readonly PipeMedium[];
 
 export const UNIT_KINDS = [
@@ -816,6 +826,9 @@ export const UNIT_KINDS = [
   'sprinkler',
   'dripLine',
   'manifold',
+  'airRod',
+  'earthRod',
+  'testJoint',
 ] as const;
 export type UnitKind = (typeof UNIT_KINDS)[number];
 /** Přípojka zařízení. Průtok je návrhový: vzduch m³/h, kapaliny l/min; null = nezadaný. */
@@ -945,6 +958,25 @@ export interface EnergySettings {
   days?: EnergyDay[] | undefined;
 }
 
+/**
+ * Podklady uzemnění a hromosvodu. Meze určuje projektant, aplikace žádnou nenavrhuje; chybějící
+ * údaj se ohlásí.
+ */
+export interface EarthingSettings {
+  /** Má stavba mít hromosvod? Bez hodnoty není rozhodnuto. */
+  lps?: boolean | undefined;
+  /** Podklad rozhodnutí, např. analýza rizika a její autor. */
+  lpsSource?: string | undefined;
+  minDowns?: number | undefined;
+  maxSpacingM?: number | undefined;
+  /** Největší dovolený odpor uzemnění, Ω. */
+  maxOhm?: number | undefined;
+  limitsSource?: string | undefined;
+  measuredOhm?: number | undefined;
+  /** Kdo a kdy měřil. */
+  measuredBy?: string | undefined;
+}
+
 export interface ServiceSettings {
   /** Nejmenší spád kanalizace podle projektanta, %; bez hodnoty se hlídá jen protispád. */
   minSlopePct?: number;
@@ -963,8 +995,10 @@ export interface Route extends EntityBase {
   diameterMm?: number;
   /** Vnitřní průměr, mm; bez něj se nepočítá rychlost. */
   boreMm?: number;
-  /** Médium; jen u vody a větrání. */
+  /** Médium vody a větrání, účel vodiče u uzemnění. */
   medium?: PipeMedium;
+  /** Vodič uzemnění, hromosvodu nebo pospojování, např. FeZn 30 × 4 mm. */
+  material?: string;
 }
 
 /**
@@ -1477,6 +1511,7 @@ export interface Project {
   serviceSettings?: ServiceSettings;
   heat?: HeatSettings;
   energy?: EnergySettings;
+  earthing?: EarthingSettings;
   readonly id: Id;
   schemaVersion: number;
   name: string;

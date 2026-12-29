@@ -71,3 +71,4 @@ export * from './search-kinds';
 export * from './deletion';
 export * from './bulk';
 export * from './bulk-fields';
+export * from './earthing';

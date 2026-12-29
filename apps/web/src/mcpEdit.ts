@@ -605,12 +605,14 @@ function commands(
         diameterMm: true,
         boreMm: true,
         medium: true,
+        material: true,
       })
       .partial()
       .extend({
         diameterMm: S.routeSchema.shape.diameterMm.unwrap().nullable().optional(),
         boreMm: S.routeSchema.shape.boreMm.unwrap().nullable().optional(),
         medium: S.routeSchema.shape.medium.unwrap().nullable().optional(),
+        material: S.routeSchema.shape.material.unwrap().nullable().optional(),
       })
       .parse(data);
     return [
@@ -767,6 +769,7 @@ const projectFields = {
   serviceSettings: true,
   heat: true,
   energy: true,
+  earthing: true,
   cableReserves: false,
   autoRoute: true,
   ledMaxDropPct: true,

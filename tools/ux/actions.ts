@@ -934,6 +934,19 @@ export const actions: Action[] = [
     'Tepelné ztráty a podlahové vytápění',
   ),
   a(
+    'earthing.check',
+    'Zakreslit a zkontrolovat uzemnění, hromosvod a pospojování',
+    'Výkres → Elektro → Uzemnění',
+    '',
+    {
+      'Ribbon.tsx': ['earthing.open'],
+      'editor/EarthingDialog.tsx': ['*'],
+      'editor/Panels.tsx': ['route-tool-material'],
+    },
+    'earthing',
+    'Uzemnění, hromosvod a pospojování',
+  ),
+  a(
     'energy.check',
     'Ověřit bilanci FVE, baterie, wallboxu a zálohy',
     'Výkres → Elektro → Energie a FVE',

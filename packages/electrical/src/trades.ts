@@ -1,4 +1,5 @@
 import { isPipe } from '@ed/core';
+import { isEarthingUnit } from '@ed/services';
 import { catalogItemSchema, extraProducts } from '@ed/catalog';
 import type { ControlTarget, Id, PanelDevice, Project } from '@ed/core';
 import { type BomTrade, deviceTrade } from './project-bom';
@@ -81,6 +82,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   serviceSettings: 'services',
   heat: 'services',
   energy: 'electrical',
+  earthing: 'electrical',
 };
 
 export function changedTrades(before: Project, after: Project, itemOf: ItemOf): TradeChange[] {
@@ -98,7 +100,8 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
         : panelDevice(p.panelDevices[t.panelDeviceId]);
   const route = (p: Project, id: Id): Trades => {
     const discipline = p.routes[id]?.discipline;
-    if (discipline && isPipe(discipline)) return ['services'];
+    if (discipline && isPipe(discipline))
+      return [discipline === 'earthing' ? 'electrical' : 'services'];
     return discipline === 'lowVoltage'
       ? ['lowVoltage']
       : discipline === 'electrical'
@@ -149,7 +152,7 @@ export function changedTrades(before: Project, after: Project, itemOf: ItemOf): 
             ? ['lowVoltage']
             : ['electrical'],
     passages: building,
-    units: () => ['services'],
+    units: (u) => [isEarthingUnit(u.kind) ? 'electrical' : 'services'],
     routes: (r, p) => route(p, r.id),
     routeEdges: (e, p) => route(p, e.routeId),
     routeNodes: (n, p) => {

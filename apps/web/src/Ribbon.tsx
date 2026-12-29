@@ -28,6 +28,7 @@ import {
   DoorRegular,
   DrawShapeRegular,
   DropRegular,
+  FlashRegular,
   EyeRegular,
   GridRegular,
   PlugConnectedRegular,
@@ -74,6 +75,9 @@ const FloorDrawingDialog = lazy(() =>
 );
 const EnergyDialog = lazy(() =>
   import('./editor/EnergyDialog').then((m) => ({ default: m.EnergyDialog })),
+);
+const EarthingDialog = lazy(() =>
+  import('./editor/EarthingDialog').then((m) => ({ default: m.EarthingDialog })),
 );
 const HeatDialog = lazy(() =>
   import('./editor/HeatDialog').then((m) => ({ default: m.HeatDialog })),
@@ -857,6 +861,12 @@ export function Ribbon(props: {
                       onClick={() => runFunction('plan.energy')}
                       testId="open-energy"
                     />
+                    <Big
+                      icon={<FlashRegular />}
+                      label={t('earthing.open')}
+                      onClick={() => runFunction('plan.earthing')}
+                      testId="open-earthing"
+                    />
                   </Group>
                   {drawing}
                 </>
@@ -875,6 +885,11 @@ export function Ribbon(props: {
       {dialog === 'energy' && (
         <Suspense fallback={null}>
           <EnergyDialog onClose={closeDialog} />
+        </Suspense>
+      )}
+      {dialog === 'earthing' && (
+        <Suspense fallback={null}>
+          <EarthingDialog onClose={closeDialog} />
         </Suspense>
       )}
       {dialog === 'heat' && (

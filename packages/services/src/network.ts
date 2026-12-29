@@ -9,6 +9,7 @@ import {
   isPipe,
 } from '@ed/core';
 import { pointInPolygon, resolveFloorRooms } from '@ed/geometry';
+import { isEarthingUnit } from './earthing';
 import { flowM3s, isAir, portSpec, unitsOf } from './units';
 
 /** Přípojka se napojí na nejbližší uzel stejného média do této půdorysné vzdálenosti, mm. */
@@ -112,7 +113,8 @@ export function serviceReport(p: Project): ServiceReport {
   const byMedium = new Map<PipeMedium, RouteEdge[]>();
   for (const e of Object.values(p.routeEdges)) {
     const route = p.routes[e.routeId];
-    if (!route || !isPipe(route.discipline) || !nodes[e.a] || !nodes[e.b]) continue;
+    if (!route || !isPipe(route.discipline) || route.discipline === 'earthing') continue;
+    if (!nodes[e.a] || !nodes[e.b]) continue;
     const medium = route.discipline === 'waste' ? 'sewage' : route.medium;
     if (medium) byMedium.set(medium, [...(byMedium.get(medium) ?? []), e]);
     else if (
@@ -388,6 +390,8 @@ export interface ServiceQuantity {
   kind: string;
   sizes: (number | null)[];
   angle: number | null;
+  /** Vodič uzemnění; null = nezadaný. */
+  material?: string | null;
   /** Metry potrubí, jinak kusy. */
   qty: number;
   sources: { id: Id; at: { kind: 'routeEdge' | 'unit'; id: Id }; qty: number }[];
@@ -432,7 +436,7 @@ export function serviceQuantities(p: Project, report = serviceReport(p)): Servic
       { item: 'fitting', medium: f.medium, kind: f.kind, sizes: f.sizes, angle: f.angle },
       { id: f.nodeId, at: { kind: 'routeEdge', id: f.edgeId }, qty: 1 },
     );
-  for (const u of unitsOf(p))
+  for (const u of unitsOf(p).filter((x) => !isEarthingUnit(x.kind)))
     add(
       { item: 'unit', medium: null, kind: u.kind, sizes: [], angle: null },
       { id: u.id, at: { kind: 'unit', id: u.id }, qty: 1 },

@@ -72,6 +72,7 @@ import {
 } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import {
+  earthingQuantities,
   energyReport,
   floorHeating,
   heatLoss,
@@ -90,7 +91,14 @@ import {
   masonryView,
   rowBalance,
 } from '@ed/geometry';
-import { dcBalance, ledChannelLoads, isCollision, spaceCheck, stripReport } from '@ed/electrical';
+import {
+  earthingReport,
+  dcBalance,
+  ledChannelLoads,
+  isCollision,
+  spaceCheck,
+  stripReport,
+} from '@ed/electrical';
 import type { z } from 'zod';
 import {
   costStatuses,
@@ -949,6 +957,15 @@ const handlers: Handlers = {
         },
       }),
     };
+  },
+  earthing_check(p, item, { view, offset, limit }) {
+    if (view === 'inputs') return { earthing: p.earthing ?? {} };
+    const report = earthingReport(p, item);
+    const rows: object[] =
+      view === 'quantities'
+        ? earthingQuantities(p).map(({ sources: _sources, ...q }) => q)
+        : report[view];
+    return { ...page(rows, { offset, limit }), gaps: report.gaps, lengthsM: report.lengthsM };
   },
   energy_check(p, _item, { dayId }) {
     const days = energyReport(p);

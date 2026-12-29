@@ -1101,7 +1101,17 @@ const shape132 = z.strictObject({
 const shape133 = z.strictObject({ nodeId: id });
 const shape134 = z.strictObject({
   discipline: z
-    .enum(['heating', 'all', 'electrical', 'lowVoltage', 'water', 'waste', 'ventilation', 'gas'])
+    .enum([
+      'heating',
+      'all',
+      'electrical',
+      'lowVoltage',
+      'water',
+      'waste',
+      'ventilation',
+      'gas',
+      'earthing',
+    ])
     .optional(),
   medium: z
     .union([
@@ -1115,10 +1125,15 @@ const shape134 = z.strictObject({
       z.literal('extractAir'),
       z.literal('outdoorAir'),
       z.literal('exhaustAir'),
+      z.literal('electrode'),
+      z.literal('airTermination'),
+      z.literal('downConductor'),
+      z.literal('bonding'),
     ])
     .optional(),
   diameterMm: z.union([z.null(), z.number()]).optional(),
   boreMm: z.union([z.null(), z.number()]).optional(),
+  material: z.union([z.null(), z.string()]).optional(),
 });
 const shape135 = z.strictObject({
   floorId: id,
@@ -1166,7 +1181,17 @@ const shape140 = z.strictObject({
 const shape141 = z.strictObject({ id: id, label: z.string() });
 const shape142 = z.strictObject({
   discipline: z
-    .enum(['heating', 'all', 'electrical', 'lowVoltage', 'water', 'waste', 'ventilation', 'gas'])
+    .enum([
+      'heating',
+      'all',
+      'electrical',
+      'lowVoltage',
+      'water',
+      'waste',
+      'ventilation',
+      'gas',
+      'earthing',
+    ])
     .optional(),
   medium: z
     .union([
@@ -1180,10 +1205,15 @@ const shape142 = z.strictObject({
       z.literal('extractAir'),
       z.literal('outdoorAir'),
       z.literal('exhaustAir'),
+      z.literal('electrode'),
+      z.literal('airTermination'),
+      z.literal('downConductor'),
+      z.literal('bonding'),
     ])
     .optional(),
   diameterMm: z.union([z.null(), z.number()]).optional(),
   boreMm: z.union([z.null(), z.number()]).optional(),
+  material: z.union([z.null(), z.string()]).optional(),
   id: id,
   lvSeparation: z
     .union([z.null(), z.literal('partition'), z.literal('conduit'), z.literal('distance')])
