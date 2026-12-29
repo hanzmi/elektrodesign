@@ -2896,7 +2896,11 @@
   },
   "knx": {
     "topology": "Zapojení sběrnice",
-    "topologyMode": { "chain": "Průběžné", "star": "Hvězda", "tree": "Strom podle pořadí" },
+    "topologyMode": {
+      "chain": "Průběžné",
+      "star": "Hvězda",
+      "tree": "Strom podle pořadí"
+    },
     "title": "Linie a účastníci",
     "empty": "Zatím žádná KNX linie – založí ji návrh zapojení.",
     "line": "Linie {{address}}",
@@ -4166,7 +4170,6 @@
     "fixed": "Zapojení, pořadí zásuvek i KNX zůstanou beze změny.",
     "safe": "Doplní chybějící připojení. Ruční pořadí se změní jen na vyžádání. Zamčené úseky zůstanou zachované.",
     "sized": "Dimenzování · kabelů {{total}}, překročení {{over}}, neúplné údaje {{unknown}}.",
-
     "phase": {
       "graph": "Geometrie",
       "paths": "Cesty kabelů",
@@ -4873,14 +4876,6 @@
     "save": "Uložit zápis",
     "saveDraft": "Uložit jako koncept",
     "sum": "Odpracováno: vlastní práce {{own}} h, placení řemeslníci {{paid}} h.",
-    "tab": {
-      "entries": "Zápisy",
-      "photos": "Fotografie",
-      "inspections": "Kontroly",
-      "costs": "Náklady",
-      "stages": "Etapy",
-      "labels": "Štítky"
-    },
     "pdf": "Stáhnout deník PDF",
     "pdfError": "PDF se nepodařilo vytvořit. Zkuste to znovu.",
     "notLegal": "Pracovní evidence stavby, zápisy lze zpětně upravovat. Nenahrazuje zákonný stavební deník.",
@@ -5072,11 +5067,13 @@
     "addTask": "+ Úkol",
     "stage": "Aktuální etapa",
     "next": "Co se blíží",
-    "nothing": "Žádný úkol, kontrola ani končící záruka s termínem.",
+    "nothing": "Žádný úkol, kontrola, nabídka ani končící záruka s termínem.",
     "kind": {
       "task": "Úkol",
       "inspection": "Kontrola",
-      "document": "Končí platnost"
+      "document": "Končí platnost",
+      "tender": "Nabídky mají dorazit",
+      "bid": "Končí platnost nabídky"
     },
     "late": "po termínu",
     "open": "Otevřít",
@@ -5861,7 +5858,9 @@
         "actual": "výdaje vlastní práce zůstatek materiálu"
       },
       "site": {
-        "diary": "realizace zápis fotografie kontroly etapy úkoly štítky"
+        "diary": "realizace zápis fotografie kontroly etapy úkoly štítky",
+        "manage": "realizace řízení projektu přehled stavby",
+        "tenders": "poptávky dodavatelé cenové nabídky výběr"
       },
       "help": {
         "findings": "nálezy chyby upozornění",
@@ -6171,6 +6170,13 @@
       },
       "wallNode": {
         "move": "Posunout roh stěny"
+      },
+      "tender": {
+        "save": "Uložit poptávku",
+        "remove": "Smazat poptávku",
+        "saveBid": "Uložit nabídku dodavatele",
+        "removeBid": "Smazat nabídku dodavatele",
+        "decide": "Rozhodnout o nabídce"
       }
     }
   },
@@ -6282,5 +6288,104 @@
       "zone": "Prvek by zasáhl do ochranné zóny."
     },
     "addSkipped": "Přidat zamčené a vázané prvky z obdélníku ({{count}})"
+  },
+  "manage": {
+    "title": "Řízení stavby",
+    "tab": {
+      "overview": "Přehled",
+      "tenders": "Nabídky",
+      "stages": "Etapy",
+      "entries": "Deník",
+      "photos": "Fotografie",
+      "inspections": "Kontroly",
+      "costs": "Náklady",
+      "labels": "Štítky"
+    }
+  },
+  "tender": {
+    "title": "Poptávky a nabídky",
+    "note": "Poptávka je to, co sháníte, třeba střecha nebo okna. K ní zapište oslovené dodavatele a nabídky, které přišly.",
+    "none": "Zatím žádná poptávka.",
+    "noMatch": "Hledání nic nenašlo.",
+    "add": "+ Poptávka",
+    "edit": "Upravit poptávku",
+    "save": "Uložit poptávku",
+    "name": "Co poptáváte",
+    "scope": "Rozsah a požadavky",
+    "due": "Nabídky do",
+    "noteLabel": "Poznámka",
+    "stage": "Etapa",
+    "noStage": "Bez etapy",
+    "search": "Hledat poptávku nebo dodavatele",
+    "searchHint": "Název, dodavatel nebo poznámka",
+    "filter": "Ukázat",
+    "filters": {
+      "all": "Vše",
+      "open": "K rozhodnutí a čekající",
+      "decided": "Rozhodnuté"
+    },
+    "state": {
+      "empty": "nikdo neosloven",
+      "waiting": "čeká na nabídky",
+      "toDecide": "k rozhodnutí",
+      "decided": "vybráno: {{supplier}}",
+      "none": "bez použitelné nabídky"
+    },
+    "counts": "k rozhodnutí {{toDecide}}, čeká {{waiting}}, vybráno {{decided}}",
+    "accepted": "přijaté za {{amount}}",
+    "unknown": "přijaté bez sazby DPH, v součtu chybí: {{n}}",
+    "remove": "Smazat poptávku",
+    "removeAsk": "Smazat poptávku {{name}} i se všemi nabídkami?",
+    "leave": "Zahodit rozepsané změny?"
+  },
+  "bid": {
+    "add": "+ Dodavatel nebo nabídka",
+    "new": "Nová nabídka: {{name}}",
+    "edit": "Upravit nabídku: {{name}}",
+    "save": "Uložit nabídku",
+    "supplier": "Dodavatel",
+    "contact": "Kontakt (osoba, telefon, e-mail)",
+    "number": "Číslo nabídky",
+    "stateLabel": "Stav",
+    "state": {
+      "asked": "poptáno",
+      "received": "došla",
+      "negotiating": "jedná se",
+      "accepted": "přijatá",
+      "rejected": "nevybraná",
+      "declined": "dodavatel odmítl"
+    },
+    "askedOn": "Poptáno dne",
+    "receivedOn": "Došla dne",
+    "validUntil": "Platí do",
+    "price": "Celková cena (Kč)",
+    "vat": "Cena je",
+    "vats": {
+      "incl": "s DPH",
+      "excl": "bez DPH"
+    },
+    "vatPct": "Sazba DPH (%)",
+    "delivery": "Termín dodání nebo provedení",
+    "warranty": "Záruka",
+    "excluded": "Co v ceně není",
+    "note": "Poznámka",
+    "total": {
+      "gross": "Cena s DPH",
+      "net": "Cena bez DPH"
+    },
+    "actions": "Akce",
+    "lowest": "nejnižší",
+    "expired": "platnost skončila",
+    "noRate": "Bez sazby DPH nejde porovnat",
+    "accept": "Přijmout",
+    "acceptAsk": "Přijmout nabídku {{name}}? Ostatní otevřené nabídky se označí jako nevybrané.",
+    "noPrice": "Nejdřív doplňte cenu.",
+    "revoke": "Zrušit přijetí",
+    "revokeAsk": "Zrušit přijetí nabídky {{name}}? Nabídky se vrátí do předchozího stavu.",
+    "lockedReason": "Přijatou nabídku nejde měnit. Nejdřív zrušte přijetí.",
+    "removeAsk": "Smazat nabídku {{name}}?",
+    "history": "Historie",
+    "file": "Nabídka v PDF, JPG nebo PNG (do 10 MB)",
+    "reading": "Čtu soubor…"
   }
 }

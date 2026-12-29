@@ -19,5 +19,6 @@ export * from './site';
 export * from './inspections';
 export * from './site-costs';
 export * from './site-stages';
+export * from './tenders';
 export * from './weather';
 export * from './item-records';

@@ -233,9 +233,22 @@ export interface BudgetAt {
   item?: string | undefined;
   invoiceId?: Id | undefined;
 }
-/** Místo v okně Realizace. */
+/** Část okna Řízení stavby. */
+export const SITE_TABS = [
+  'overview',
+  'tenders',
+  'stages',
+  'entries',
+  'photos',
+  'inspections',
+  'costs',
+  'labels',
+] as const;
+export type SiteTab = (typeof SITE_TABS)[number];
+/** Místo v okně Řízení stavby. */
 export interface SiteAt {
   kind: 'site';
+  tab?: SiteTab | undefined;
   entryId?: Id | undefined;
 }
 export type AreaAt = BudgetAt | SiteAt;
@@ -243,7 +256,7 @@ export const filterBudget = (patch: Partial<BudgetNav>) =>
   useNavStore.setState((s) => ({ budget: { ...s.budget, ...patch } }));
 
 let opened = 0;
-/** Otevře Rozpočet nebo Realizaci na daném místě, i nad už otevřeným oknem. */
+/** Otevře Rozpočet nebo Řízení stavby na daném místě, i nad už otevřeným oknem. */
 export function openArea(at: AreaAt) {
   opened += 1;
   const window = { n: opened, at };

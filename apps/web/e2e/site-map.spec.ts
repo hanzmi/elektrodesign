@@ -53,7 +53,7 @@ test('místo stavby z adresy i klepnutím, počasí pak bere nejbližší stanic
   });
   await newProject(page);
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
   await d.getByRole('button', { name: 'Karta stavby' }).click();
   expect(tiles).toBe(0);
   await d.getByRole('button', { name: 'Vybrat místo na mapě' }).click();

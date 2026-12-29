@@ -14,7 +14,7 @@ test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', asyn
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
   const open = () => page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
   await open();
   await d.getByText('Přidat zápis').click();
   await d.getByLabel('Provedené práce').fill('Montáž zásuvek');
@@ -36,6 +36,7 @@ test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', asyn
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await open();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article')).toContainText('Montáž zásuvek');
   await d.getByText('Zavřít').click();
   const saved = page.waitForEvent('download');
@@ -50,6 +51,7 @@ test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', asyn
     .setInputFiles({ name: 'denik.edc', mimeType: 'application/zip', buffer });
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await open();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article')).toContainText('F-01');
   await expect
     .poll(() => d.locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth))

@@ -89,7 +89,7 @@ test('průběžné ukládání nabízí Zpět jen pro změny z okna, vnořené o
     false,
   );
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const diary = page.getByRole('dialog', { name: 'Stavební deník' });
+  const diary = page.getByRole('dialog', { name: 'Řízení stavby' });
   await expect(diary.getByText('Změny se ukládají průběžně')).toBeVisible();
   // předchozí kroky výkresu odsud vrátit nejdou
   await expect(diary.getByRole('button', { name: 'Zpět', exact: true })).toBeDisabled();

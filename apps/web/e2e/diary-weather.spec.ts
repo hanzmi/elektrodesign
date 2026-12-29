@@ -42,7 +42,7 @@ test('počasí ze stanice se doplní samo, změna dne ho přepíše a výpadek n
   });
   await newProject(page);
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Datum').fill('2026-12-01');
   await d.getByRole('button', { name: 'Doplňovat počasí ze stanice ČHMÚ' }).click();

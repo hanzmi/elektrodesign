@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { clickMm, newProject, pickItem, ribbonTab, selectMode } from './helpers';
 
 const budget = (page: Page) => page.getByRole('dialog', { name: 'Materiál a rozpočet' });
-const diary = (page: Page) => page.getByRole('dialog', { name: 'Stavební deník' });
+const diary = (page: Page) => page.getByRole('dialog', { name: 'Řízení stavby' });
 const shot = async (page: Page, name: string) => {
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-${name}.png` });
 };
@@ -151,6 +151,7 @@ test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async (
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article')).toHaveCount(1);
   await d.getByTestId('entry-item').click();
   await expect(item.getByTestId('item-invoice')).toHaveCount(1);

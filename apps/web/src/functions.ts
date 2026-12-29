@@ -177,7 +177,9 @@ export const FUNCTIONS: readonly AppFunction[] = [
       BOTH,
     ),
   ),
-  f('site.diary', 'diary.window', () => openArea({ kind: 'site' }), BOTH),
+  f('site.manage', 'manage.title', () => openArea({ kind: 'site' }), BOTH),
+  f('site.tenders', 'tender.title', () => openArea({ kind: 'site', tab: 'tenders' }), BOTH),
+  f('site.diary', 'diary.window', () => openArea({ kind: 'site', tab: 'entries' }), BOTH),
   f('help.findings', 'findings.title', () => store().setFindingsOpen(true), BOTH),
   f('help.help', 'help.title', () => store().setHelpOpen(true), BOTH),
 ];

@@ -14,7 +14,7 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await page.reload();
   const open = page.getByRole('button', { name: 'Řízení', exact: true });
   await open.click();
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Provedené práce').fill('Kabely v kuchyni');
   const png = await page.evaluate(() => {
@@ -70,6 +70,7 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await expect(backups.getByRole('status')).toHaveText('Aktuální stav je v zálohách.');
   await leaveHome(page);
   await open.click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   page.once('dialog', (x) => x.accept());
   await d.locator('article').getByRole('button', { name: 'Smazat' }).click();
   await expect(d.locator('article')).toHaveCount(0);
@@ -83,6 +84,7 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await backups.getByRole('button', { name: 'Obnovit jako samostatnou stavbu' }).click();
   await expect(page.getByRole('status')).toContainText('Obnovena záloha');
   await open.click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article img')).toHaveCount(1);
 
   await context.setOffline(false);
@@ -90,5 +92,6 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await open.click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article img')).toHaveCount(1);
 });

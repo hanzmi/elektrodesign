@@ -5,6 +5,7 @@ import {
   type Invoice,
   type SitePlace,
   deleteDiaryEntry,
+  diaryHours,
   diaryMissing,
   siteRecords,
 } from '@ed/core';
@@ -28,7 +29,8 @@ import { Switcher } from '../ui/controls';
 import { useEnabled } from '../professions';
 import { Window } from '../ui/window';
 import { FilterBar, matches } from '../ui/filter';
-import { openArea } from '../navigate';
+import { SITE_TABS, type SiteTab, openArea } from '../navigate';
+import { Tenders } from './Tenders';
 import { EntryLinks } from './EntryLinks';
 
 const billLabel = (i: Invoice) =>
@@ -45,7 +47,7 @@ export function SiteDiary({
 }: {
   disabled?: boolean;
   place?: SitePlace;
-  /** Vlastní popisek; bez něj je to volba oblasti Realizace. */
+  /** Vlastní popisek; bez něj je to volba oblasti Řízení. */
   label?: string;
 }) {
   const { t } = useTranslation();
@@ -71,13 +73,15 @@ export function SiteDiary({
   );
 }
 
-/** Okno deníku; `entryId` ukáže zápis, ke kterému vedl odkaz z dokladu nebo z výkresu. */
+/** Okno Řízení stavby; `entryId` ukáže zápis, ke kterému vedl odkaz z dokladu nebo z výkresu. */
 export function DiaryWindow({
   place,
+  tab,
   entryId,
   onClose,
 }: {
   place?: SitePlace | undefined;
+  tab?: SiteTab | undefined;
   entryId?: Id | undefined;
   onClose: () => void;
 }) {
@@ -85,9 +89,11 @@ export function DiaryWindow({
   const project = useProjectStore((s) => s.project);
   const [editing, edit] = useState<Draft>(null);
   const [busy, setBusy] = useState(false);
+  /** Rozepsaná poptávka nebo nabídka. */
+  const [dirty, setDirty] = useState(false);
   const projectId = project.id;
   function cancel() {
-    if (busy) return;
+    if (busy || (dirty && !window.confirm(t('tender.leave')))) return;
     if (editing) {
       if (window.confirm(t('diary.leaveForm'))) {
         if (editing !== 'site') void clearDraft(projectId);
@@ -97,9 +103,9 @@ export function DiaryWindow({
   }
   return (
     <Window
-      className="site-diary"
+      className="site-diary manage"
       data-mcp-private=""
-      label={t('diary.window')}
+      label={t('manage.title')}
       heading={
         <div>
           <small>{project.name}</small>
@@ -111,7 +117,7 @@ export function DiaryWindow({
                   ? 'diary.edit'
                   : editing
                     ? 'diary.new'
-                    : 'diary.title',
+                    : 'manage.title',
             )}
           </h2>
         </div>
@@ -124,7 +130,10 @@ export function DiaryWindow({
     >
       <Diary
         place={place}
+        startTab={tab}
         entryId={entryId}
+        dirty={dirty}
+        setDirty={setDirty}
         editing={editing}
         edit={edit}
         busy={busy}
@@ -134,17 +143,22 @@ export function DiaryWindow({
   );
 }
 type Draft = DiaryEntry | 'new' | 'photo' | 'site' | 'draft' | null;
-const TABS = ['entries', 'photos', 'inspections', 'stages', 'costs', 'labels'] as const;
 function Diary({
   place: from,
+  startTab,
   entryId,
+  dirty,
+  setDirty,
   editing,
   edit,
   busy,
   setBusy,
 }: {
   place: SitePlace | undefined;
+  startTab: SiteTab | undefined;
   entryId: Id | undefined;
+  dirty: boolean;
+  setDirty: (dirty: boolean) => void;
   editing: Draft;
   edit: (d: Draft) => void;
   busy: boolean;
@@ -155,13 +169,16 @@ function Diary({
   const entries = project.diary ?? [],
     bills = project.invoices ?? [];
   const [query, search] = useState('');
-  const [tab, setTab] = useState<(typeof TABS)[number]>(from ? 'photos' : 'entries');
+  const [tab, setTab] = useState<SiteTab>(
+    from ? 'photos' : (startTab ?? (entryId ? 'entries' : 'overview')),
+  );
   const [place, setPlace] = useState<SitePlace>(from ?? {});
   const [problem, setProblem] = useState('');
   const [newTask, setNewTask] = useState(false);
   /** Zápis, který zůstal rozepsaný, když se stránka zavřela. */
   const [saved, setSaved] = useState<DiaryDraft | null>(null);
   const projectId = project.id;
+  const hours = diaryHours(entries);
   const blank = !project.diary && !Object.keys(project.walls).length;
   useEffect(() => {
     if (editing) return;
@@ -185,6 +202,8 @@ function Diary({
       ? (entries.find((e) => e.id === resumed?.entry.id) ?? null)
       : editing;
   const done = () => {
+    // uložený zápis se hned ukáže v deníku
+    if (editing !== 'site' && tab === 'overview') setTab('entries');
     edit(null);
     search('');
   };
@@ -229,30 +248,35 @@ function Diary({
         <>
           <Switcher
             kind="tabs"
-            label={t('diary.title')}
+            label={t('manage.title')}
             value={tab}
-            options={TABS.map((k) => [k, t(`diary.tab.${k}`)] as const)}
+            options={SITE_TABS.map((k) => [k, t(`manage.tab.${k}`)] as const)}
             onChange={(k) => {
+              if (dirty && !window.confirm(t('tender.leave'))) return;
+              setDirty(false);
               setNewTask(false);
               setTab(k);
             }}
           />
-          <div className="diary-quick">
-            <button onClick={() => edit('site')}>{t('site.title')}</button>
-            <button
-              disabled={busy}
-              onClick={() => {
-                setBusy(true);
-                setProblem('');
-                import('../export/diary-pdf')
-                  .then((m) => m.diaryPdf(project, assets, t))
-                  .catch(() => setProblem(t('diary.pdfError')))
-                  .finally(() => setBusy(false));
-              }}
-            >
-              {t('diary.pdf')}
-            </button>
-          </div>
+          {/* rozepsaná nabídka by se odchodem na kartu nebo zápis ztratila */}
+          {tab !== 'tenders' && (
+            <div className="diary-quick">
+              <button onClick={() => edit('site')}>{t('site.title')}</button>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true);
+                  setProblem('');
+                  import('../export/diary-pdf')
+                    .then((m) => m.diaryPdf(project, assets, t))
+                    .catch(() => setProblem(t('diary.pdfError')))
+                    .finally(() => setBusy(false));
+                }}
+              >
+                {t('diary.pdf')}
+              </button>
+            </div>
+          )}
           {filtered && (
             <p>
               {t('site.only', { place: placeText(project, place, t) })}{' '}
@@ -260,7 +284,7 @@ function Diary({
             </p>
           )}
           {problem && <p role="alert">{problem}</p>}
-          {saved && (
+          {saved && tab !== 'tenders' && (
             <div className="diary-bar diary-missing" data-testid="diary-unsaved">
               <span>
                 {t('diary.unsaved', { at: new Date(saved.savedAt).toLocaleString('cs-CZ') })}
@@ -281,6 +305,17 @@ function Diary({
               </span>
             </div>
           )}
+          {tab === 'overview' && (
+            <SiteOverview
+              onEntry={(photo) => start(photo ? 'photo' : 'new')}
+              onTask={() => {
+                setNewTask(true);
+                setTab('stages');
+              }}
+              onOpen={setTab}
+            />
+          )}
+          {tab === 'tenders' && <Tenders onDirty={setDirty} />}
           {tab === 'photos' && (
             <DiaryPhotos
               place={place}
@@ -293,17 +328,6 @@ function Diary({
           {tab === 'inspections' && <Inspections place={place} />}
           {tab === 'entries' && (
             <>
-              {!filtered && (
-                <SiteOverview
-                  onEntry={(photo) => start(photo ? 'photo' : 'new')}
-                  onTask={() => {
-                    setNewTask(true);
-                    setTab('stages');
-                  }}
-                  onStages={() => setTab('stages')}
-                  onInspections={() => setTab('inspections')}
-                />
-              )}
               <div className="diary-bar">
                 <FilterBar
                   label={t('diary.search')}
@@ -313,12 +337,18 @@ function Diary({
                   shown={list.length}
                   total={entries.length}
                 />
-                {filtered && (
-                  <button className="primary" onClick={() => start('new')}>
-                    {t('overview.addEntry')}
-                  </button>
-                )}
+                <button className="primary" onClick={() => start('new')}>
+                  {t('overview.addEntry')}
+                </button>
               </div>
+              {hours.own + hours.paid > 0 && (
+                <p>
+                  {t('diary.sum', {
+                    own: hours.own.toLocaleString('cs-CZ'),
+                    paid: hours.paid.toLocaleString('cs-CZ'),
+                  })}
+                </p>
+              )}
               {!list.length && <p>{t(entries.length ? 'diary.noMatch' : 'diary.first')}</p>}
               {list.map((e) => (
                 <article

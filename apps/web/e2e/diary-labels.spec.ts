@@ -13,7 +13,7 @@ test('štítek s QR kódem se stáhne a jeho adresa otevře prvek i záznamy jeh
   await expect(page.getByText(/Stěny: [1-9]/)).toBeVisible();
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
   await d.getByRole('tab', { name: 'Štítky' }).click();
   await d.getByRole('combobox', { name: 'Druh prvku' }).selectOption('');
   const pdf = page.waitForEvent('download');

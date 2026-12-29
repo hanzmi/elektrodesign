@@ -2008,7 +2008,7 @@ export const actions: Action[] = [
   a(
     'diary.entry',
     'Vést stavební deník',
-    'Řízení',
+    'Řízení → Deník',
     'Titulek → Stavební deník',
     {
       'editor/SiteDiary.tsx': ['*'],
@@ -2095,6 +2095,15 @@ export const actions: Action[] = [
     '',
     { 'editor/SiteLabels.tsx': ['*'] },
     'diary',
+    DIARY,
+  ),
+  a(
+    'site.tenders',
+    'Vést poptávky, stav došlých nabídek a vybrat dodavatele',
+    'Řízení → Nabídky',
+    '',
+    { 'editor/Tenders.tsx': ['*'] },
+    'tenders',
     DIARY,
   ),
   a(

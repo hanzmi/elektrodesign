@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import type { Id } from './ids';
 import type { Project } from './model';
+import { tenderDates } from './tenders';
 import { type DiaryEntry, diaryHours, siteDocSchema } from './site';
 
 /** Etapy stavby s úkoly. Výchozí názvy jsou jen návrh, stavebník si je upraví. */
@@ -59,6 +60,8 @@ export const saveStages = defineCommand<{ stages: SiteStage[] }>(
       draft.siteStages?.some((s) => !ids.has(s.id) && draft.diary?.some((e) => e.stageId === s.id))
     )
       throw new CommandError('Etapa má denní zápisy, nejdřív je převeďte jinam');
+    if (draft.tenders?.some((x) => x.stageId && !ids.has(x.stageId)))
+      throw new CommandError('Etapa má poptávky, nejdřív je převeďte jinam');
     draft.siteStages = next;
   },
   z.strictObject({ stages: listSchema }),
@@ -101,7 +104,7 @@ export function stageSummaries(p: Project): { stages: StageSummary[]; sharedBill
 }
 
 export interface Upcoming {
-  kind: 'task' | 'inspection' | 'document';
+  kind: 'task' | 'inspection' | 'document' | 'tender' | 'bid';
   id: string;
   name: string;
   date: string;
@@ -109,7 +112,7 @@ export interface Upcoming {
 }
 /** Kolik dní předem se připomene konec platnosti dokumentu nebo záruky. */
 export const DOC_NOTICE_DAYS = 60;
-/** Nesplněné úkoly s termínem, kontroly, které neproběhly, a končící záruky; od nejbližších. */
+/** Nesplněné úkoly, neprovedené kontroly, končící záruky a termíny nabídek; od nejbližších. */
 export function upcoming(p: Project, today: string): Upcoming[] {
   const limit = new Date(Date.parse(today) + DOC_NOTICE_DAYS * 864e5).toISOString().slice(0, 10);
   const docs = [...(p.site?.docs ?? []), ...(p.siteStages ?? []).flatMap((s) => s.docs)];
@@ -125,6 +128,7 @@ export function upcoming(p: Project, today: string): Upcoming[] {
     ...docs
       .filter((d) => d.until && d.until <= limit)
       .map((d) => ({ kind: 'document' as const, id: d.id, name: d.name, date: d.until! })),
+    ...tenderDates(p, today),
   ]
     .map((x) => ({ ...x, late: x.date < today }))
     .sort((a, b) => a.date.localeCompare(b.date));

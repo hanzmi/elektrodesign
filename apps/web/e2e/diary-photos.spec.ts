@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { type Page, expect, test } from '@playwright/test';
 import { clickMm, drawPolyline, newProject, ribbonTab } from './helpers';
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Stavební deník' });
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Řízení stavby' });
 const shot = (page: Page, name: string) =>
   process.env['SHOT'] ? page.screenshot({ path: `${process.env['SHOT']}-${name}.png` }) : null;
 
@@ -89,7 +89,7 @@ test('ze stěny k fotce před zakrytím, kontrole, souhlasu a zápisu, i po pře
   await shot(page, 'inspection');
 
   // zápis s fotkou z kontroly nejde smazat
-  await d.getByRole('tab', { name: 'Zápisy' }).click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   page.once('dialog', (x) => x.accept());
   await d.getByRole('button', { name: 'Smazat' }).click();
   await expect(d.getByRole('alert')).toContainText('patří ke kontrole');
@@ -129,6 +129,6 @@ test('ze stěny k fotce před zakrytím, kontrole, souhlasu a zápisu, i po pře
   await expect(d.locator('.diary-pair img')).toHaveCount(2);
   await d.getByRole('tab', { name: 'Kontroly' }).click();
   await expect(d.locator('article')).toContainText('Souhlas se zakrytím: Eva Vzorová');
-  await d.getByRole('tab', { name: 'Zápisy' }).click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article')).toContainText('Kabely v drážkách');
 });

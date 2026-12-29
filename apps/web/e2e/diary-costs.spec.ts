@@ -14,7 +14,7 @@ test('materiál z faktury, výdaj, vlastní práce a zůstatek bez zdvojení', a
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
   // dva zápisy se stejnou fakturou
   for (const [day, kind, qty] of [
     ['2026-12-01', 'delivered', '20'],
@@ -86,7 +86,7 @@ test('položku faktury převezme do dodávek jednou a práci vybere z rozpočtu'
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Provedené práce').fill('Kabely');
   await d.getByRole('checkbox', { name: /F-02/ }).check();

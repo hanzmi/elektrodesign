@@ -10,6 +10,8 @@
 - Nově vytvořené PDF a tisk rozpočtu nesou název Stavonaut. Dříve uložené dokumenty platí dál.
 - Barvy vodičů, sítí a médií ve výkresech se nezměnily.
 
+**Řízení stavby nahradilo okno deníku.** Tlačítko Řízení nově otevře přehled stavby. Přibyla část Nabídky: poptávky, oslovení dodavatelé, stav a cena došlých nabídek, jejich porovnání a výběr dodavatele. Deník, fotky, kontroly, etapy i náklady zůstávají ve vlastních částech a data se nemění. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](ux/UX-B4.md).
 
 **Kontroly vedou k nápravě a zpět.** Klik na nález otevře místo, kde se opraví, a lišta nahoře vede na další nález i zpět do seznamu. Horní lišta počítá zvlášť chyby a upozornění.

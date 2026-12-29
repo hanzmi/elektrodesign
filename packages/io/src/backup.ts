@@ -69,6 +69,7 @@ export function projectAssetIds(project: Project): string[] {
     ...Object.values(project.floors).map((f) => f.underlay?.assetId),
     ...(project.invoices ?? []).map((i) => i.attachment?.assetId),
     ...(project.diary ?? []).flatMap((e) => e.photos),
+    ...(project.tenders ?? []).flatMap((x) => x.bids.map((b) => b.attachment?.assetId)),
   ];
   return [...new Set(ids.filter((id): id is string => !!id))];
 }
@@ -155,6 +156,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   inspections: 'records',
   siteCosts: 'records',
   siteStages: 'records',
+  tenders: 'records',
   invoices: 'records',
   name: 'settings',
   rulesProfile: 'settings',

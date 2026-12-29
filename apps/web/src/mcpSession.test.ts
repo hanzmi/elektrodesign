@@ -365,6 +365,12 @@ describe('soukromá data a konec relace', () => {
     const site = command('site.save', { card, author: '', at: '2026-12-28T08:00:00.000Z' });
     await expect(edit([site])).rejects.toThrow('souhlas');
     await expect(call('read_private_section', { section: 'site' }, false)).rejects.toThrow();
+    // nabídky obsahují ceny a kontakty dodavatelů
+    const tender = { name: 'Okna', scope: '', stageId: null, due: '', note: '' };
+    await expect(edit([command('tender.save', tender)])).rejects.toThrow('souhlas');
+    await expect(call('read_project_section', { section: 'tenders' }, true)).rejects.toThrow(
+      'Nedostupná',
+    );
     session.allowRecords(false);
     await expect(read(true)).rejects.toThrow('Povol přístup');
     await expect(call('undo_proposal', { proposalId }, true)).rejects.toThrow('souhlas pro deník');

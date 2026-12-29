@@ -1,5 +1,5 @@
 import type { ImportProfile, Project } from '@ed/core';
-import { importProfileSchema, migrateProject, parseProject } from '@ed/io';
+import { importProfileSchema, migrateProject, parseProject, projectAssetIds } from '@ed/io';
 import { type CatalogItem, catalogItemSchema } from '@ed/catalog';
 import {
   type PreparedBackup,
@@ -170,13 +170,12 @@ export async function listProjects() {
   return db.cards.orderBy('savedAt').reverse().toArray();
 }
 
-// Historie změn drží původní PDF v paměti pro krok zpět. Na disk ukládáme pouze používané faktury.
+// Historie změn drží původní PDF v paměti pro krok zpět. Na disk ukládáme pouze používané přílohy.
 function storedAssets({ project, assets }: DocumentData) {
-  const used = new Set(project.invoices?.map((i) => i.attachment?.assetId));
-  for (const entry of project.diary ?? []) for (const photo of entry.photos) used.add(photo);
+  const used = new Set(projectAssetIds(project));
   return Object.fromEntries(
     Object.entries(assets).filter(
-      ([key]) => (!key.startsWith('invoices/') && !key.startsWith('diary/')) || used.has(key),
+      ([key]) => !/^(invoices|diary|offers)\//.test(key) || used.has(key),
     ),
   );
 }

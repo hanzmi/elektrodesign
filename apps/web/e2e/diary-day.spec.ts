@@ -8,7 +8,7 @@ test('telefon: druhý den stačí převzít údaje, zkontrolovat je a napsat pr�
   const open = page.getByRole('button', { name: 'Řízení', exact: true });
   await open.click();
   await page.setViewportSize({ width: 390, height: 800 });
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
 
   await d.getByRole('button', { name: 'Karta stavby' }).click();
   await d.getByLabel('Číslo povolení').fill('12/2026');
@@ -75,5 +75,6 @@ test('telefon: druhý den stačí převzít údaje, zkontrolovat je a napsat pr�
     .setInputFiles({ name: 'a.edc', mimeType: 'application/zip', buffer });
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await open.click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article')).toHaveCount(3);
 });

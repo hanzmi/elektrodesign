@@ -687,6 +687,8 @@ export const scenarios: Scenario[] = [
       'cuzk.ts',
       'siteLabels.ts',
       'editor/SiteStages.tsx',
+      'editor/Tenders.tsx',
+      'pdfFile.ts',
       'editor/SiteDocs.tsx',
       'editor/diaryDraft.ts',
       'editor/MiniPlan.tsx',
@@ -707,6 +709,11 @@ export const scenarios: Scenario[] = [
       'site.removeCost',
       'site.setOwnRate',
       'site.saveStages',
+      'tender.save',
+      'tender.remove',
+      'tender.saveBid',
+      'tender.removeBid',
+      'tender.decide',
       'site.setWeatherStation',
       'project.deleteDiaryEntry',
       'project.saveInvoice',
@@ -728,6 +735,9 @@ export const scenarios: Scenario[] = [
       'editor/SiteDiary.tsx': [
         { what: 'příloha faktury', way: { except: 'Přílohy MCP nikdy nevydá.' } },
       ],
+      'editor/Tenders.tsx': [
+        { what: 'příloha nabídky', way: { except: 'Přílohy MCP nikdy nevydá.' } },
+      ],
       'editor/Invoices.tsx': [
         { what: 'příloha faktury', way: { except: 'Přílohy MCP nikdy nevydá.' } },
       ],
@@ -735,6 +745,7 @@ export const scenarios: Scenario[] = [
     inputs: {
       'editor/DiaryForm.tsx': [{ what: 'fotografie', way: { except: LOCAL_FILE } }],
       'editor/Invoices.tsx': [{ what: 'faktura PDF', way: { except: LOCAL_FILE } }],
+      'editor/Tenders.tsx': [{ what: 'nabídka PDF', way: { except: LOCAL_FILE } }],
     },
   },
   {

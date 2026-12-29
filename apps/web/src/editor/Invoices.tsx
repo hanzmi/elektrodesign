@@ -21,6 +21,7 @@ import {
   deleteInvoice,
 } from '@ed/core';
 import { downloadBytes } from '../file';
+import { readPdfFile } from '../pdfFile';
 import { useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
@@ -264,43 +265,21 @@ export function Invoices({
                   if (!file) return;
                   e.currentTarget.value = '';
                   setError('');
-                  if (file.size > 10 * 1024 * 1024) {
-                    setError('large');
-                    return;
-                  }
-                  if (
-                    !/^[^/\\\p{Cc}]+\.(pdf|jpe?g|png)$/iu.test(file.name) ||
-                    file.name.length > 255
-                  ) {
-                    setError('badPdf');
-                    return;
-                  }
                   setReading(true);
                   try {
-                    const photo = !/\.pdf$/i.test(file.name);
-                    const bytes = photo
-                      ? await (await import('../import/photo')).photoPdf(file)
-                      : new Uint8Array(await file.arrayBuffer());
-                    if (bytes.length > 10 * 1024 * 1024) {
-                      setError('large');
-                      return;
-                    }
-                    const decoder = new TextDecoder();
-                    if (
-                      !decoder.decode(bytes.subarray(0, 5)).startsWith('%PDF-') ||
-                      !decoder.decode(bytes.slice(-2048)).includes('%%EOF')
-                    ) {
-                      setError('badPdf');
+                    const read = await readPdfFile(file);
+                    if (typeof read === 'string') {
+                      setError(read);
                       return;
                     }
                     clearHints();
                     onDirty(true);
-                    pending.current = bytes;
+                    pending.current = read.bytes;
                     setAttachment({
-                      name: photo ? file.name.replace(/\.[^.]+$/, '.pdf') : file.name,
+                      name: read.name,
                       assetId: 'invoices/' + crypto.randomUUID() + '.pdf',
                     });
-                    await suggest(bytes);
+                    await suggest(read.bytes);
                   } catch {
                     setError('badPdf');
                   } finally {
