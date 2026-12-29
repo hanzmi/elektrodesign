@@ -111,6 +111,10 @@ interface NavStore {
   lighting: Extract<Related, { kind: 'lighting' }> | null;
   setLighting: (lighting: NavStore['lighting']) => void;
   camera: { n: number; view: View } | null;
+  /** Otevřené Nastavení podlaží vedle výkresu. */
+  floorSettings: boolean;
+  /** Otevřený 3D náhled a objekt, který v něm má být vidět. */
+  model3: { floorId: Id; focus: Id | null } | null;
 }
 
 export const useNavStore = create<NavStore>((set) => ({
@@ -120,7 +124,17 @@ export const useNavStore = create<NavStore>((set) => ({
   lighting: null,
   setLighting: (lighting) => set({ lighting }),
   camera: null,
+  floorSettings: false,
+  model3: null,
 }));
+
+/** 3D náhled podlaží; vybranou stěnu zvýrazní, u prvku ukáže podrobnosti. */
+export function openModel3() {
+  const { floorId, selection: s, project: p } = useProjectStore.getState();
+  if (!floorId) return;
+  const focus = s?.kind === 'opening' ? (p.openings[s.id]?.wallId ?? null) : (s?.id ?? null);
+  useNavStore.setState({ model3: { floorId, focus } });
+}
 
 /** Posun a měřítko výkresu; zapisuje je editor. */
 export const planCamera: { current: View | null } = { current: null };

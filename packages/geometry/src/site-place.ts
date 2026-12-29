@@ -76,6 +76,35 @@ export function wallRoomIds(p: Project, wallId: Id, offsetMm?: number): Id[] {
   return [...new Set(at.flatMap((o) => adjacent(w, o).map((r) => r.id)))];
 }
 
+export interface LayerLevels {
+  floorMm: number;
+  ceilingMm: number;
+}
+/** Výšky a skladby, které platí u objektu: podlaží a odchylky přilehlých místností. */
+export function levelsAt(p: Project, floorId: Id, roomIds: readonly Id[]) {
+  const layers = p.floors[floorId]?.conduitLayers;
+  const floor: LayerLevels = {
+    floorMm: layers?.floor.thicknessMm ?? 0,
+    ceilingMm: layers?.ceiling.thicknessMm ?? 0,
+  };
+  return {
+    floor: { ...floor, clearHeightMm: p.floors[floorId]?.clearHeightMm ?? null },
+    rooms: roomIds.flatMap((id) => {
+      const r = p.rooms[id];
+      if (!r) return [];
+      return [
+        {
+          id,
+          floorMm: r.floorBuildUpMm ?? floor.floorMm,
+          ceilingMm: r.ceilingBuildUpMm ?? floor.ceilingMm,
+          ownFloor: r.floorBuildUpMm != null,
+          ownCeiling: r.ceilingBuildUpMm != null,
+        },
+      ];
+    }),
+  };
+}
+
 export interface RoomChoice {
   id: Id;
   floorId: Id;

@@ -35,6 +35,8 @@ function WallWindow({ wall, close }: { wall: Wall; close: () => void }) {
   const body = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const fullView = useFullView(stage);
+  const drawing = useRef<HTMLDivElement>(null);
+  const section = useFullView(drawing);
   return (
     <Window
       className={planning ? 'masonry wall-detail' : 'elevation wall-detail'}
@@ -66,11 +68,13 @@ function WallWindow({ wall, close }: { wall: Wall; close: () => void }) {
       onAsk={() => setPlanning(true)}
       onEscape={() => {
         // první Esc jen zmenší plán
-        if (fullView.full) fullView.leaveFull();
-        return fullView.full;
+        const open = [fullView, section].find((v) => v.full);
+        open?.leaveFull();
+        return !!open;
       }}
       onClose={() => {
         fullView.leaveFull();
+        section.leaveFull();
         close();
       }}
     >
@@ -87,9 +91,14 @@ function WallWindow({ wall, close }: { wall: Wall; close: () => void }) {
           />
         </LazyPart>
       </div>
-      <div className="wall-drawing" hidden={planning}>
+      <div ref={drawing} className={`wall-drawing${section.full ? ' full' : ''}`} hidden={planning}>
         <LazyPart>
-          <WallElevation wall={wall} />
+          <WallElevation
+            wall={wall}
+            shown={!planning}
+            full={section.full}
+            toggleFull={section.full ? section.leaveFull : section.enterFull}
+          />
         </LazyPart>
       </div>
     </Window>

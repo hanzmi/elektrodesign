@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { Masonry, Wall } from '@ed/core';
 import {
   masonryView,
@@ -69,6 +69,19 @@ function description(p: BlockPiece) {
       .join('')
   );
 }
+/** Skupina nastavení. Sbalená ukáže hodnoty v záhlaví a zůstává v DOM. */
+function Group({ id, info, children }: { id: string; info: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <details open className="brick-group" data-testid={`masonry-group-${id}`}>
+      <summary>
+        <strong>{t(`masonry.group.${id}`)}</strong> <span>{info}</span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 export function Layout({
   stage,
   fullView: { full, enterFull, leaveFull },
@@ -133,7 +146,7 @@ export function Layout({
           blocked,
           risers,
           color: back ? '#7928ac' : '#c5340a',
-          label: back ? 'Druhá strana' : 'Přední strana',
+          label: t(back ? 'wall.back' : 'wall.front'),
           devices: devices.flatMap((d) =>
             d.heightMm === null ? [] : [{ ...d, x: axisX(d.x), z: floor(d.x) + d.heightMm }],
           ),
@@ -146,7 +159,7 @@ export function Layout({
           })),
         };
       }),
-    [project, view, levels, cables, preview],
+    [project, view, levels, cables, preview, t],
   );
   // Krabice, ke kterým vede kabel kanálem: které kanálu nedosáhnou a kam je posunout.
   const boxes = useMemo(() => {
@@ -382,20 +395,41 @@ export function Layout({
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  const collisions = wiring.reduce((n, w) => n + w.blocked.size, 0);
+  const join = (key: 'leftJoin' | 'rightJoin') => t(`masonry.join.${draft[key] ?? 'auto'}`);
+  const ends = `${join('leftJoin')} / ${join('rightJoin')}`;
+  const bonding = t('masonry.info.bond', { bed: mm(draft.bed), joint: mm(draft.joint) });
+  const lintels = t('masonry.info.lintels', {
+    n: view.openings.length,
+    ring: draft.ringRow ?? t('masonry.info.noRing'),
+  });
+  const extent = t('masonry.info.extent', { base: mm(draft.base), top: mm(draft.top) });
   return (
     <>
       <div className="brick-head">
         <div>
           Stěna v ose {mm(view.length)} × {mm(wall.heightMm)} mm · tloušťka {mm(wall.thicknessMm)}{' '}
           mm
-          {view.parts.length > 1 && (
-            <div data-testid="masonry-run">
-              Průběžná stěna · počet úseků {view.parts.length}. Uložením sjednotíte nastavení všech
-              úseků.
-            </div>
-          )}
         </div>
       </div>
+      {view.parts.length > 1 && (
+        <div className="brick-run" data-testid="masonry-run">
+          <strong>{t('masonry.run.title', { count: view.parts.length })}</strong>{' '}
+          {t('masonry.run.hint')}
+          <ol>
+            {view.parts.map((part, i) => (
+              <li key={part.wall.id} aria-current={part.wall.id === wall.id || undefined}>
+                {t(part.wall.id === wall.id ? 'masonry.run.current' : 'masonry.run.part', {
+                  n: i + 1,
+                  from: mm(part.offset),
+                  to: mm(part.offset + part.length),
+                })}
+                {part.wall.locked && ` · ${t('selection.locked')}`}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {shown && (
         <WindowHead>
           <Action onClick={download} disabled={!pieces.length}>
@@ -405,256 +439,266 @@ export function Layout({
       )}
       <div className="brick-body">
         <section>
-          <h3>Napojení stěny</h3>
-          <div className="brick-inputs">
-            {(['left', 'right'] as const).map((side) => {
-              const key = side === 'left' ? 'leftJoin' : 'rightJoin';
-              return (
-                <label key={side}>
-                  {side === 'left' ? 'Začátek stěny' : 'Konec stěny'}
-                  <select
-                    value={draft[key] ?? 'auto'}
-                    onChange={(e) =>
-                      change({
-                        [key]: e.target.value === 'auto' ? undefined : e.target.value,
-                        [side]: 0,
-                      })
-                    }
-                  >
-                    <option value="auto">Automaticky</option>
-                    <option value="butt">Na tupo</option>
-                    <option value="bond">Převazba</option>
-                  </select>
-                  {corners.fixed[side] !== undefined && (
-                    <>
-                      {corners.fixed[side]! > 0 ? 'Přesah' : 'Na tupo'} ·{' '}
-                      {mm(Math.abs(corners.fixed[side]!))} mm od osy
-                    </>
-                  )}
-                </label>
-              );
-            })}
-          </div>
-          <h3>Tvárnice · mm</h3>
-          <ProductPickerButton
-            place="block"
-            testId="masonry-product"
-            title={t('picker.titleBlock')}
-            limit={t('picker.limitBlock')}
-            accept={(r) => r.catalog === 'block'}
-            current={product ? blockCode(product) : null}
-            action={(r) => {
-              const next = r.parameters as unknown as Block;
-              const paired = akuProfile(next)?.paired;
-              return {
-                label: t('picker.pickBlock'),
-                reason:
-                  r.code === (product && blockCode(product)) ? t('picker.already') : undefined,
-                effect: (
-                  <ProductChange
-                    code={product && blockCode(product)}
-                    next={r}
-                    kept={[t(paired ? 'picker.blockAku' : 'picker.blockKept')]}
-                  />
-                ),
-                run: () => applyBlock(next),
-              };
-            }}
+          <Group id="ends" info={ends}>
+            <div className="brick-inputs">
+              {(['left', 'right'] as const).map((side) => {
+                const key = side === 'left' ? 'leftJoin' : 'rightJoin';
+                return (
+                  <label key={side}>
+                    {side === 'left' ? 'Začátek stěny' : 'Konec stěny'}
+                    <select
+                      value={draft[key] ?? 'auto'}
+                      onChange={(e) =>
+                        change({
+                          [key]: e.target.value === 'auto' ? undefined : e.target.value,
+                          [side]: 0,
+                        })
+                      }
+                    >
+                      <option value="auto">{t('masonry.join.auto')}</option>
+                      <option value="butt">{t('masonry.join.butt')}</option>
+                      <option value="bond">{t('masonry.join.bond')}</option>
+                    </select>
+                    {corners.fixed[side] !== undefined && (
+                      <>
+                        {corners.fixed[side]! > 0 ? 'Přesah' : 'Na tupo'} ·{' '}
+                        {mm(Math.abs(corners.fixed[side]!))} mm od osy
+                      </>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </Group>
+          <Group
+            id="block"
+            info={`${draft.name} · ${mm(draft.length)} × ${mm(draft.height)} × ${mm(draft.depth)}`}
           >
-            {t('picker.openBlock')}
-          </ProductPickerButton>
-          {product?.url && (
-            <p>
-              <a href={product.url} target="_blank" rel="noreferrer">
-                Karta výrobku{' '}
-                {'catalog' in product
-                  ? ''
-                  : product.name.startsWith('PORFIX AKU')
-                    ? 'PORFIX'
-                    : 'DEK'}{' '}
-                ↗
-              </a>{' '}
-              ·{' '}
-              {profile?.paired
-                ? 'Zkontrolujte ložnou spáru a založení.'
-                : 'Spáry a založení nastavte zvlášť.'}
-            </p>
-          )}
-          {profile &&
-            (!profile.paired ? (
-              <p>Jeden středový otvor. Při poloviční vazbě na sebe otvory nenavazují.</p>
-            ) : plan?.aligned ? (
-              <div className="aku-info">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={showChannels}
-                    onChange={(e) => show(e.target.checked)}
-                  />{' '}
-                  Zobrazit elektrokanálky
-                </label>
-                Ø {profile.diameter} mm · rozteč a posun řad 125 mm. Modul 250 mm počítá s rozdílem
-                2 mm ve svislé spáře. Osy jsou orientační, průchodnost ověřte při zdění.
-              </div>
-            ) : (
-              <div className="aku-info">
-                Kanálky nejsou zarovnané.{' '}
-                <button onClick={() => change({ joint: 2, shift: 125 })}>
-                  Nastavit modul 250 mm a posun 125 mm
-                </button>
-              </div>
-            ))}
-          {!!options.length && (
-            <select
-              aria-label="Převzít tvárnici"
-              value=""
-              onChange={(e) => {
-                const m = options[Number(e.target.value)]!;
-                const { name, length, height, depth, bed, joint, shift } = m;
-                change({ name, length, height, depth, bed, joint, shift });
+            <ProductPickerButton
+              place="block"
+              testId="masonry-product"
+              title={t('picker.titleBlock')}
+              limit={t('picker.limitBlock')}
+              accept={(r) => r.catalog === 'block'}
+              current={product ? blockCode(product) : null}
+              action={(r) => {
+                const next = r.parameters as unknown as Block;
+                const paired = akuProfile(next)?.paired;
+                return {
+                  label: t('picker.pickBlock'),
+                  reason:
+                    r.code === (product && blockCode(product)) ? t('picker.already') : undefined,
+                  effect: (
+                    <ProductChange
+                      code={product && blockCode(product)}
+                      next={r}
+                      kept={[t(paired ? 'picker.blockAku' : 'picker.blockKept')]}
+                    />
+                  ),
+                  run: () => applyBlock(next),
+                };
               }}
             >
-              <option value="" disabled>
-                Převzít z projektu…
-              </option>
-              {options.map((m, i) => (
-                <option key={i} value={i}>
-                  {m.name} · {m.length} × {m.height} × {m.depth}
-                </option>
-              ))}
-            </select>
-          )}
-          <label>
-            Název
-            <input
-              value={draft.name}
-              maxLength={80}
-              onChange={(e) => change({ name: e.target.value })}
-            />
-          </label>
-          <div className="brick-inputs">
-            {input('length')}
-            {input('height')}
-            {input('depth')}
-            {input('bed')}
-            {input('baseJoint')}
-            {input('joint')}
-            {auto ? (
-              <NumberInput
-                live
-                required
-                above={0}
-                label="Min. posun spár (mm)"
-                value={draft.minBond ?? null}
-                onCommit={(v) => change({ minBond: v ?? NaN })}
-              />
-            ) : (
-              input('shift')
-            )}
-          </div>
-          <label>
-            <input
-              type="checkbox"
-              checked={auto}
-              onChange={(e) =>
-                change({ minBond: e.target.checked ? Math.min(100, draft.length / 2) : 0 })
-              }
-            />{' '}
-            Minimalizovat dořezy
-          </label>
-          <p>
-            Zakládací spára se počítá jednou pod první řadou, nad hodnotou „Vynechat dole“.{' '}
-            {plan && <>První řada začíná {mm(plan.courses[0]!.y + draft.base)} mm nad deskou.</>}
-          </p>
-          {auto && !plan?.aligned && (
-            <p>
-              Dořezy se pokusí přesunout od rohů a ostění o jednu spáru dovnitř řady. Minimální
-              posun ověřte podle výrobce.
-            </p>
-          )}
-          {auto &&
-            !plan?.aligned &&
-            ((corners.fixed.left ?? 0) < 0 || (corners.fixed.right ?? 0) < 0) && (
-              <>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={draft.balanceEnds ?? false}
-                    onChange={(e) => change({ balanceEnds: e.target.checked })}
-                  />{' '}
-                  Vyrovnat krátké dořezy na tupo
-                </label>
-                <p>
-                  Díl kratší než čtvrtina tvárnice se podle možností rozdělí se sousedním kusem.
-                  Může přibýt řezů.
-                </p>
-              </>
-            )}
-          <button
-            onClick={() => change({ minBond: 0, shift: profile?.paired ? 125 : draft.length / 2 })}
-          >
-            Poloviční vazba
-          </button>
-          <label>
-            <input
-              type="checkbox"
-              checked={draft.reverse}
-              onChange={(e) => change({ reverse: e.target.checked })}
-            />{' '}
-            Začít zprava
-          </label>
-          {plan && plan.rows > 1 && <p>Posun spár v pravidelné části {mm(plan.bond)} mm.</p>}
-          {!!view.openings.length && (
-            <>
-              <h3>Překlady · mm</h3>
-              <div className="brick-inputs">
-                {input('lintelHeight')}
-                {input('bearing')}
-              </div>
+              {t('picker.openBlock')}
+            </ProductPickerButton>
+            {product?.url && (
               <p>
-                Výchozí pro otvory bez vlastních rozměrů. Výšku a uložení na každé straně upravte
-                podle projektu.
+                <a href={product.url} target="_blank" rel="noreferrer">
+                  Karta výrobku{' '}
+                  {'catalog' in product
+                    ? ''
+                    : product.name.startsWith('PORFIX AKU')
+                      ? 'PORFIX'
+                      : 'DEK'}{' '}
+                  ↗
+                </a>{' '}
+                ·{' '}
+                {profile?.paired
+                  ? 'Zkontrolujte ložnou spáru a založení.'
+                  : 'Spáry a založení nastavte zvlášť.'}
               </p>
-            </>
-          )}
-          {plan && (
-            <label>
-              Řada věnce
+            )}
+            {profile &&
+              (!profile.paired ? (
+                <p>Jeden středový otvor. Při poloviční vazbě na sebe otvory nenavazují.</p>
+              ) : plan?.aligned ? (
+                <div className="aku-info">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={showChannels}
+                      onChange={(e) => show(e.target.checked)}
+                    />{' '}
+                    Zobrazit elektrokanálky
+                  </label>
+                  Ø {profile.diameter} mm · rozteč a posun řad 125 mm. Modul 250 mm počítá s
+                  rozdílem 2 mm ve svislé spáře. Osy jsou orientační, průchodnost ověřte při zdění.
+                </div>
+              ) : (
+                <div className="aku-info">
+                  Kanálky nejsou zarovnané.{' '}
+                  <button onClick={() => change({ joint: 2, shift: 125 })}>
+                    Nastavit modul 250 mm a posun 125 mm
+                  </button>
+                </div>
+              ))}
+            {!!options.length && (
               <select
-                aria-label="Řada věnce"
-                value={draft.ringRow ?? ''}
-                onChange={(e) => change({ ringRow: Number(e.target.value) || undefined })}
+                aria-label="Převzít tvárnici"
+                value=""
+                onChange={(e) => {
+                  const m = options[Number(e.target.value)]!;
+                  const { name, length, height, depth, bed, joint, shift } = m;
+                  change({ name, length, height, depth, bed, joint, shift });
+                }}
               >
-                <option value="">Bez věnce</option>
-                {draft.ringRow && !plan.ring && (
-                  <option disabled value={draft.ringRow}>
-                    Neplatná řada {draft.ringRow}
-                  </option>
-                )}
-                {plan.courses.map((c, i) => (
-                  <option key={i} value={i + 1}>
-                    {i + 1}. řada · {mm(c.y + draft.base)}–{mm(c.y + draft.base + c.h)} mm
+                <option value="" disabled>
+                  Převzít z projektu…
+                </option>
+                {options.map((m, i) => (
+                  <option key={i} value={i}>
+                    {m.name} · {m.length} × {m.height} × {m.depth}
                   </option>
                 ))}
               </select>
+            )}
+            <label>
+              Název
+              <input
+                value={draft.name}
+                maxLength={80}
+                onChange={(e) => change({ name: e.target.value })}
+              />
             </label>
-          )}
-          <p>
-            Výchozí podlaha je {mm(buildup)} mm nad deskou. Vlastní skladbu nastavíte ve
-            vlastnostech místnosti. Tloušťku nastavíte ve 3D v části Skladba podlahy a stropu.
-          </p>
-          <h3>Rozsah zdiva · mm</h3>
-          <div className="brick-inputs">
-            {!draft.leftJoin && input('left')}
-            {!draft.rightJoin && input('right')}
-            {input('base')}
-            {input('top')}
-          </div>
-          <p>
-            Při nulovém přesahu se automaticky vážou rohy a T-spoje končí na tupo. Kladná hodnota na
-            konci nebo začátku prodlouží zdivo za osu. Výška stěny se měří od desky a už zahrnuje
-            skladbu podlahy. Parapety se měří od čisté podlahy.
-          </p>
+            <div className="brick-inputs">
+              {input('length')}
+              {input('height')}
+              {input('depth')}
+            </div>
+          </Group>
+          <Group id="bond" info={bonding}>
+            <div className="brick-inputs">
+              {input('bed')}
+              {input('baseJoint')}
+              {input('joint')}
+              {auto ? (
+                <NumberInput
+                  live
+                  required
+                  above={0}
+                  label="Min. posun spár (mm)"
+                  value={draft.minBond ?? null}
+                  onCommit={(v) => change({ minBond: v ?? NaN })}
+                />
+              ) : (
+                input('shift')
+              )}
+            </div>
+            <label>
+              <input
+                type="checkbox"
+                checked={auto}
+                onChange={(e) =>
+                  change({ minBond: e.target.checked ? Math.min(100, draft.length / 2) : 0 })
+                }
+              />{' '}
+              Minimalizovat dořezy
+            </label>
+            <p>
+              Zakládací spára se počítá jednou pod první řadou, nad hodnotou „Vynechat dole“.{' '}
+              {plan && <>První řada začíná {mm(plan.courses[0]!.y + draft.base)} mm nad deskou.</>}
+            </p>
+            {auto && !plan?.aligned && (
+              <p>
+                Dořezy se pokusí přesunout od rohů a ostění o jednu spáru dovnitř řady. Minimální
+                posun ověřte podle výrobce.
+              </p>
+            )}
+            {auto &&
+              !plan?.aligned &&
+              ((corners.fixed.left ?? 0) < 0 || (corners.fixed.right ?? 0) < 0) && (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.balanceEnds ?? false}
+                      onChange={(e) => change({ balanceEnds: e.target.checked })}
+                    />{' '}
+                    Vyrovnat krátké dořezy na tupo
+                  </label>
+                  <p>
+                    Díl kratší než čtvrtina tvárnice se podle možností rozdělí se sousedním kusem.
+                    Může přibýt řezů.
+                  </p>
+                </>
+              )}
+            <button
+              onClick={() =>
+                change({ minBond: 0, shift: profile?.paired ? 125 : draft.length / 2 })
+              }
+            >
+              Poloviční vazba
+            </button>
+            <label>
+              <input
+                type="checkbox"
+                checked={draft.reverse}
+                onChange={(e) => change({ reverse: e.target.checked })}
+              />{' '}
+              Začít zprava
+            </label>
+            {plan && plan.rows > 1 && <p>Posun spár v pravidelné části {mm(plan.bond)} mm.</p>}
+          </Group>
+          <Group id="lintels" info={lintels}>
+            {!!view.openings.length && (
+              <>
+                <div className="brick-inputs">
+                  {input('lintelHeight')}
+                  {input('bearing')}
+                </div>
+                <p>
+                  Výchozí pro otvory bez vlastních rozměrů. Výšku a uložení na každé straně upravte
+                  podle projektu.
+                </p>
+              </>
+            )}
+            {plan && (
+              <label>
+                Řada věnce
+                <select
+                  aria-label="Řada věnce"
+                  value={draft.ringRow ?? ''}
+                  onChange={(e) => change({ ringRow: Number(e.target.value) || undefined })}
+                >
+                  <option value="">Bez věnce</option>
+                  {draft.ringRow && !plan.ring && (
+                    <option disabled value={draft.ringRow}>
+                      Neplatná řada {draft.ringRow}
+                    </option>
+                  )}
+                  {plan.courses.map((c, i) => (
+                    <option key={i} value={i + 1}>
+                      {i + 1}. řada · {mm(c.y + draft.base)}–{mm(c.y + draft.base + c.h)} mm
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </Group>
+          <Group id="extent" info={extent}>
+            <p>{t('masonry.floorNote', { mm: mm(buildup) })}</p>
+            <div className="brick-inputs">
+              {!draft.leftJoin && input('left')}
+              {!draft.rightJoin && input('right')}
+              {input('base')}
+              {input('top')}
+            </div>
+            <p>
+              Při nulovém přesahu se automaticky vážou rohy a T-spoje končí na tupo. Kladná hodnota
+              na konci nebo začátku prodlouží zdivo za osu. Výška stěny se měří od desky a už
+              zahrnuje skladbu podlahy. Parapety se měří od čisté podlahy.
+            </p>
+          </Group>
         </section>
         <article>
           {opening && (
@@ -763,6 +807,11 @@ export function Layout({
                 <span>{plan.rows} řad</span>
                 <strong>Celé kusy {pieces.length - cuts.length}</strong>
                 <strong>Dořezy {cuts.length}</strong>
+                {collisions > 0 && (
+                  <strong className="collision" data-testid="masonry-collisions">
+                    {t('masonry.collisions', { count: collisions })}
+                  </strong>
+                )}
               </div>
               {!!plan.lintels.length && (
                 <p>
@@ -1096,9 +1145,24 @@ export function Layout({
                             ),
                         )}
                         {wiring.map(
-                          ({ side, color, devices, label }) =>
+                          ({ side, color, devices, label, blocked }) =>
                             faces[side] && (
                               <g key={side} fill={color} stroke="white" strokeWidth={1.5}>
+                                {devices
+                                  .filter((d) => blocked.has(d.id))
+                                  .map((d) => (
+                                    <circle
+                                      key={'x' + d.id}
+                                      data-testid="brick-collision"
+                                      vectorEffect="non-scaling-stroke"
+                                      cx={plan.left + d.x}
+                                      cy={plan.rise + draft.base - d.z}
+                                      r={d.diameter}
+                                      fill="none"
+                                      stroke="#c01818"
+                                      strokeWidth={3}
+                                    />
+                                  ))}
                                 {devices.map((d) => (
                                   <circle
                                     key={d.id}

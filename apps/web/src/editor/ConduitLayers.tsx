@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { formatNumber, toNumber } from '../ui/number';
+import './conduit-layers.css';
 
 const millimeters = {
   inputMode: 'decimal',

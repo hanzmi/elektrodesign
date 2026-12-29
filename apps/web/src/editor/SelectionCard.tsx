@@ -24,7 +24,7 @@ import { useFindings, useRoutingOptions } from './routing';
 /** Jednoduchý režim jen sbalí podrobnosti, pole i hodnoty jsou stejné. */
 export const SimpleMode = createContext(false);
 
-export type SectionId = 'place' | 'wiring' | 'params' | 'results' | 'advanced';
+export type SectionId = 'place' | 'levels' | 'wiring' | 'params' | 'results' | 'advanced';
 /** Ruční sbalení oddílu platí pro všechny objekty, zvlášť pro každý režim. */
 const chosen = new Map<string, boolean>();
 
