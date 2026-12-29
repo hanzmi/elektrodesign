@@ -14,6 +14,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { remedy } from '../findingText';
 import { type Subject, customOf, findingsOf } from '../selectionInfo';
+import { inSideSheet } from '../objectActions';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { useFindingNav } from '../findingNav';
@@ -50,7 +51,7 @@ export function Section({ id, children }: { id: SectionId; children: ReactNode }
       el.dataset.shown = '';
       el.scrollIntoView({ block: 'nearest' });
       const field = el.querySelector<HTMLElement>('.panel-body :is(input, select, button)');
-      (field ?? el).focus({ preventScroll: true });
+      if (!inSideSheet()) (field ?? el).focus({ preventScroll: true });
       el.addEventListener('focusout', () => delete el.dataset.shown, { once: true });
     });
     return () => cancelAnimationFrame(frame);

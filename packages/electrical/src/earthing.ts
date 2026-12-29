@@ -1,5 +1,6 @@
 import {
   type Id,
+  type Panel,
   type PipeMedium,
   type Point,
   type Project,
@@ -7,7 +8,8 @@ import {
   effectiveRouteNodes,
 } from '@ed/core';
 import { CONNECT_MM } from '@ed/services';
-import { resolveDevice } from '@ed/geometry';
+import { resolveDevice, resolveFloorRooms } from '@ed/geometry';
+import { downSpacing } from './earthing-spacing';
 import type { ItemOf } from './led';
 
 /**
@@ -202,8 +204,19 @@ export function earthingReport(p: Project, itemOf: ItemOf): EarthingReport {
     .filter((d) => d.symbol === 'bonding')
     .map((d) => ({ deviceId: d.id, label: d.label, connected: onMet(d.node), at: d.at }));
   const spds = Object.values(p.panelDevices).filter((x) => x.kind === 'spd');
-  const panels = Object.values(p.panels)
-    .filter((x) => x.fedFrom === null)
+  // elektroměrový rozvaděč bez obvodů a SPD jen napájí další: ochrana i přípojnice patří až k nim
+  const fromPanel = new Set(
+    Object.values(p.circuits).map((c) => p.panelDevices[c.panelDeviceId]?.panelId),
+  );
+  const mainPanels = (from: Id | null, path: readonly Id[] = []): Panel[] =>
+    Object.values(p.panels)
+      .filter((x) => x.fedFrom === from && !path.includes(x.id))
+      .flatMap((x) => {
+        const idle = !fromPanel.has(x.id) && !spds.some((y) => y.panelId === x.id);
+        const next = idle ? mainPanels(x.id, [...path, x.id]) : [];
+        return next.length ? next : [x];
+      });
+  const panels = mainPanels(null)
     .sort(
       (a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }) || (a.id < b.id ? -1 : 1),
     )
@@ -282,7 +295,24 @@ export function earthingReport(p: Project, itemOf: ItemOf): EarthingReport {
     issues.push({ code: 'airNoDown', at: place(e.a), edgeId: e.id });
   }
 
-  const order = spacing(downs, [of('electrode'), of('airTermination')], key, lengthM);
+  // po zemniči, bez uzavřeného zemniče po jímacím vedení
+  let order = false;
+  if (downs.length) {
+    const rooms = p.floorOrder.flatMap((f) =>
+      resolveFloorRooms(p, f).rooms.flatMap((x) => (x.polygon ? [x.polygon] : [])),
+    );
+    for (const m of ['electrode', 'airTermination'] as const) {
+      const found = downSpacing(
+        of(m).map((e) => ({ a: nodes[e.a]!, b: nodes[e.b]!, lengthM: lengthM(e) })),
+        downs.map((d) => [...d.nodes].map((n) => nodes[n]!)),
+        rooms,
+      );
+      if (!found) continue;
+      downs.forEach((d, i) => (d.nextM = found[i]!));
+      order = true;
+      break;
+    }
+  }
   if (set.minDowns !== undefined && wanted && downs.length < set.minDowns)
     issues.push({ code: 'downsFew', value: downs.length, limit: set.minDowns });
   if (set.maxSpacingM !== undefined && downs.length) {
@@ -328,53 +358,4 @@ export function earthingReport(p: Project, itemOf: ItemOf): EarthingReport {
     issues,
     gaps,
   };
-}
-
-/**
- * Rozestupy svodů po uzavřeném vedení, ke kterému jsou všechny připojené: po obvodovém zemniči,
- * jinak po jímacím vedení. Odbočky (k přípojnici, k tyči) se nepočítají. Vrací, zda šly určit.
- */
-function spacing(
-  downs: { nodes: Set<Id>; nextM: number | null }[],
-  candidates: (readonly RouteEdge[])[],
-  key: (id: Id) => Id,
-  lengthM: (e: RouteEdge) => number,
-): boolean {
-  if (!downs.length) return false;
-  for (const all of candidates) {
-    let edges = all.filter((e) => key(e.a) !== key(e.b));
-    const degree = (n: Id) => edges.filter((e) => key(e.a) === n || key(e.b) === n).length;
-    for (let before = -1; before !== edges.length;) {
-      before = edges.length;
-      edges = edges.filter((e) => degree(key(e.a)) > 1 && degree(key(e.b)) > 1);
-    }
-    const ring = new Set(edges.flatMap((e) => [key(e.a), key(e.b)]));
-    if (!edges.length || [...ring].some((n) => degree(n) !== 2)) continue;
-    const pos = new Map<Id, number>();
-    let at = key(edges[0]!.a);
-    let run = 0;
-    const left = [...edges];
-    while (left.length) {
-      pos.set(at, run);
-      const i = left.findIndex((e) => key(e.a) === at || key(e.b) === at);
-      if (i < 0) break;
-      const [e] = left.splice(i, 1);
-      run += lengthM(e!);
-      at = key(e!.a) === at ? key(e!.b) : key(e!.a);
-    }
-    // dva oddělené okruhy: rozestup mezi nimi nedává smysl
-    if (left.length) continue;
-    const hits = downs.map((d) => {
-      const n = [...d.nodes].find((x) => pos.has(x));
-      return n === undefined ? null : { d, s: pos.get(n)! };
-    });
-    if (hits.includes(null)) continue;
-    const sorted = (hits as { d: (typeof downs)[number]; s: number }[]).sort((a, b) => a.s - b.s);
-    sorted.forEach((h, i) => {
-      const next = sorted[i + 1];
-      h.d.nextM = next ? next.s - h.s : run - h.s + sorted[0]!.s;
-    });
-    return true;
-  }
-  return false;
 }

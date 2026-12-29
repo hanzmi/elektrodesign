@@ -13,6 +13,7 @@ import {
   execute,
 } from '@ed/core';
 import {
+  addRoom,
   addRoutePath,
   addWalls,
   approvePassage,
@@ -23,7 +24,7 @@ import {
 import { loadBuiltinProfile } from '@ed/rules';
 import { earthingQuantities, saveUnit, serviceReport, setEarthing } from '@ed/services';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addPanelDevice, createPanel } from './connection-commands';
+import { addPanelDevice, createPanel, updatePanel } from './connection-commands';
 import { earthingReport } from './earthing';
 import { projectBom } from './project-bom';
 import { setDeviceProtection } from './protection';
@@ -32,6 +33,7 @@ import { spaceCheck } from './routing/space-check';
 
 const base = new Map(DEFAULT_CATALOG_CZ.items.map((i) => [i.code, i]));
 const itemOf = (code: string) => base.get(code) ?? null;
+type P2 = [number, number];
 type P3 = [number, number, number];
 
 let p: Project;
@@ -226,6 +228,104 @@ describe('uzemnění a hromosvod', () => {
     settings({ lps: true, maxSpacingM: 10 });
     expect(codes()).toContain('spacingUnknown');
     expect(report().downs[0]!.nextM).toBeNull();
+  });
+
+  /** Dům 18 × 9 m s příčnými spoji a garáž 6 × 8 m, propojené dvěma pásky ve výkopu. */
+  function twoBuildings({ rooms = [] as P2[] } = {}) {
+    const z = -1400;
+    const path = (...points: P2[]) =>
+      wire(
+        'electrode',
+        points.map(([x, y]): P3 => [x, y, z]),
+      );
+    // body, kde se vedení větví, musí být uzly obvodu
+    path([0, 0], [3000, 0], [6000, 0], [9000, 0], [15000, 0], [18000, 0], [18000, 9000]);
+    path([18000, 9000], [15000, 9000], [9000, 9000], [3000, 9000], [0, 9000], [0, 0]);
+    path([3000, 0], [3000, 9000]);
+    path([9000, 0], [9000, 9000]);
+    path([-3000, -2000], [3000, -2000], [3000, -10000], [-3000, -10000], [-3000, -2000]);
+    path([0, 0], [-3000, -2000]);
+    path([6000, 0], [3000, -2000]);
+    const ends: P2[] = [
+      [0, 0],
+      [15000, 0],
+      [15000, 9000],
+      [0, 9000],
+      [-3000, -2000],
+      [3000, -10000],
+    ];
+    for (const [x, y] of ends) {
+      // svod vede k zemniči odbočkou
+      wire('electrode', [
+        [x, y, z],
+        [x + 100, y + 50, z],
+      ]);
+      wire('downConductor', [
+        [x + 100, y + 50, z],
+        [x + 100, y + 50, TOP],
+      ]);
+    }
+    for (const [x, y] of rooms)
+      run(
+        addRoom({
+          floorId,
+          number: `${x}`,
+          name: 'místnost',
+          type: 'room',
+          boundary: {
+            kind: 'manual',
+            polygon: [
+              { x, y },
+              { x: x + 2000, y },
+              { x: x + 2000, y: y + 2000 },
+              { x, y: y + 2000 },
+            ],
+          },
+        }),
+      );
+    settings({ lps: true, maxSpacingM: 15 });
+    return report().downs.map((d) => d.nextM);
+  }
+  const sorted = (x: (number | null)[]) =>
+    x.map((v) => v && Math.round(v * 10) / 10).sort((a, b) => a! - b!);
+
+  it('dům a garáž se společným zemničem: rozestup po obvodu každé budovy', () => {
+    // dům: 15 + 15 (kolem rohů 3 + 9 + 3) + 15 + 9, garáž: polovina a polovina obvodu 28 m
+    const next = twoBuildings({
+      rooms: [
+        [500, 500],
+        [4000, 500],
+        [10000, 500],
+        [-1000, -8000],
+      ],
+    });
+    expect(sorted(next)).toEqual([9, 14, 14, 15, 15, 15]);
+    expect(codes()).not.toContain('spacingUnknown');
+    expect(codes()).not.toContain('spacingOver');
+  });
+
+  it('oko domu bez zakreslené místnosti obvod nezkrátí', () => {
+    const next = twoBuildings({
+      rooms: [
+        [4000, 500],
+        [-1000, -8000],
+      ],
+    });
+    expect(sorted(next)).toEqual([9, 14, 14, 15, 15, 15]);
+  });
+
+  it('elektroměrový rozvaděč jen napájí: SPD a přípojnice se hledají až za ním', () => {
+    const inner = house();
+    spd(inner, 'T1+T2');
+    const meter = ids.next();
+    run(createPanel({ id: meter, deviceId: device('GEN-RZV', 20000, 1000), label: 'RE' }));
+    run(updatePanel({ id: inner, fedFrom: meter }));
+    settings({ lps: true });
+    expect(report().panels.map((x) => x.label)).toEqual(['RH']);
+    expect(codes()).toEqual([]);
+    // s vlastní přepěťovou ochranou už hlavní je
+    spd(meter, 'T2');
+    expect(codes()).toEqual(['panelOpen', 'spdNotT1']);
   });
 
   it('rozpojené části soustavy ohlásí s místem', () => {

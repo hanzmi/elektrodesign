@@ -60,6 +60,9 @@ export function removeObjects(targets: readonly DeleteTarget[]): boolean {
 }
 export const removeObject = (kind: DeleteTarget['kind'], id: Id) => removeObjects([{ kind, id }]);
 
+/** Uživatel mezitím přešel do panelu Kontroly nebo Nápověda; opožděný cíl mu fokus nesmí vzít. */
+export const inSideSheet = () => !!document.activeElement?.closest('.findings-panel');
+
 /** Jak dlouho čekat, než se detail vykreslí. */
 const WAIT_MS = 3000;
 /** Přenese fokus na záhlaví detailu vybraného objektu. */
