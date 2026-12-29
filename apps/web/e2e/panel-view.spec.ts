@@ -457,13 +457,19 @@ test('KNX aktor: druh a počet kanálů i změna na binární vstup přímo v po
   await expect(page.getByTestId('panel-command-error')).toContainText('nemá dost vývodů');
   await expect(ak).toContainText('žaluziový');
 
-  // bez připojených prvků ano
-  await openView(page, 'plan');
-  await clickMm(page, 1200, 130);
-  await openConnect(page);
-  await page.getByTestId('connect-disconnect').click();
-  await openView(page, 'panel');
-  await ak.click();
+  // bez připojených prvků ano: odpojí je tlačítko v detailu i místní nabídka aktoru
+  const off = detail.getByTestId('pd-disconnect-all');
+  await expect(off).toHaveText('Odpojit všechny prvky (1)');
+  if (process.env['OFF_SHOT']) await page.screenshot({ path: process.env['OFF_SHOT'] });
+  await off.click();
+  await expect(off).toHaveCount(0);
+  await expect(blind).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(blind).toHaveCount(1);
+  await ak.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Odpojit všechny prvky (1)' }).click();
+  await expect(blind).toHaveCount(0);
+  await expect(off).toHaveCount(0);
   await detail.getByTestId('pd-channel-type').selectOption({ label: 'binární vstup' });
   await expect(ak).toContainText('8× vstup');
   await detail.getByTestId('pd-channel-type').selectOption({ label: 'spínací' });

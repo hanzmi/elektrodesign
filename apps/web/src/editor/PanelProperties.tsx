@@ -38,6 +38,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DisconnectButton } from './DisconnectButton';
 import { RemoveButton } from './RemoveButton';
 import { ProductPickerButton } from './ProductPickerButton';
 import { ProductField } from './ProductField';
@@ -355,6 +356,7 @@ function PanelDeviceRow(props: {
           >
             {t('panelDevice.duplicate')}
           </button>
+          <DisconnectButton id={pd.id} />
           <RemoveButton of={{ kind: 'panelDevice', id: pd.id }} />
         </div>
       )}

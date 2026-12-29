@@ -246,6 +246,7 @@ export const scenarios: Scenario[] = [
     name: 'Připojení, spínače a obvody',
     files: [
       'editor/ConnectPopover.tsx',
+      'editor/DisconnectButton.tsx',
       'editor/LinkLayer.tsx',
       'editor/SwitchTerminals.tsx',
       'editor/Topology.tsx',
@@ -256,7 +257,7 @@ export const scenarios: Scenario[] = [
       planBusLink: { mcp: ['preview_edit'], note: 'Entita busMember.' },
       planConnectBehind: {
         mcp: ['preview_edit'],
-        note: 'Entita connection. Hromadné odpojení přes příkaz connection.removeAll s prázdným objektem parametrů zachová chráněné větve.',
+        note: 'Entita connection. Hromadné odpojení přes příkaz connection.removeAll s prázdným objektem parametrů zachová chráněné větve; connection.removeFromPanelDevice odpojí prvky jen z jednoho přístroje.',
       },
       planControl: { mcp: ['preview_edit'], note: 'Entita controlLink.' },
       planTraveller: { mcp: ['preview_edit'], note: 'Entita controlLink.' },

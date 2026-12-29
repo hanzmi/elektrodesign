@@ -1601,6 +1601,16 @@ export const actions: Action[] = [
     { ...FULL, key: 'Šipky posunou vybraný přístroj' },
   ),
   a(
+    'panel.disconnect',
+    'Odpojit všechny prvky z KNX aktoru',
+    'Rozvaděče → KNX aktor → levý panel, místní nabídka, Výkres → vybraný rozvaděč → KNX aktor',
+    '',
+    { 'editor/DisconnectButton.tsx': ['*'] },
+    'panel-view',
+    WIRING,
+    { when: 'Na aktoru je připojený aspoň jeden prvek. Zamčené větve zůstanou.' },
+  ),
+  a(
     'panel.device',
     'Upravit přístroj a jištění',
     'Rozvaděče → přístroj → levý panel, Výkres → vybraný rozvaděč → přístroj',
