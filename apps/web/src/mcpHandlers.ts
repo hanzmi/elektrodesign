@@ -5,6 +5,7 @@ import {
   TRIP_SOURCE,
   cableSizing,
   loadReport,
+  findObjects,
   nextPanelDeviceLabel,
   protectionReport,
   costToFinish,
@@ -18,6 +19,7 @@ import { handoverRows } from './knxHandover';
 import { etsFile, participantRows } from './knxParticipants';
 import { simulation } from './mcpKnxSim';
 import * as net from './mcpNetwork';
+import { objectIndex } from './objectSearch';
 import * as auto from './mcpAutomation';
 import { products } from './editor/masonryProducts';
 import { cableOptions } from './networkCables';
@@ -353,6 +355,19 @@ const handlers: Handlers = {
     };
   },
   list_rack_models: (p) => rackModels(p),
+  find_objects(p, itemOf, { query, kinds, offset, limit }) {
+    const found = findObjects(objectIndex(p, itemOf, i18n.t), query).filter(
+      (o) => !kinds || kinds.includes(o.kind),
+    );
+    return {
+      total: found.length,
+      offset,
+      items: found.slice(offset, offset + limit).map(({ tail: _, ...o }) => ({
+        ...o,
+        floor: o.floorId && (p.floors[o.floorId]?.name ?? null),
+      })),
+    };
+  },
   list_product_catalogs(p) {
     const extras = extraProducts(p);
     return {

@@ -1,6 +1,7 @@
 import { WIFI_BAND_NAMES, newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
 import { BOM_GROUPS } from '../../../packages/electrical/src/bom-groups';
+import { SEARCH_KINDS } from '../../../packages/electrical/src/search-kinds';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
 export const stripInput = z.strictObject({
   name: z.string().trim().min(1).max(180),
@@ -156,6 +157,16 @@ export const features = {
     mode: 'proposal',
     description: 'Přidá model DIN z list_products do rozvaděče včetně parametrů.',
     schema: z.strictObject({ panelId: id, modelCode: id, label: id.optional() }),
+  },
+  find_objects: {
+    mode: 'read',
+    description:
+      'Najde místnosti, rozvaděče, jejich přístroje, racky, prvky, kabely, zařízení TZB a skupinové adresy podle názvu, označení, místnosti, podlaží nebo ID. Stejné hledání jako Ctrl+K. U kabelu je id prvek, ke kterému vede.',
+    schema: z.strictObject({
+      ...paging,
+      query: z.string().trim().min(1).max(200),
+      kinds: z.array(z.enum(SEARCH_KINDS)).min(1).optional(),
+    }),
   },
   list_product_catalogs: {
     mode: 'read',

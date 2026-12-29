@@ -1,17 +1,10 @@
+import { textMatcher } from '@ed/catalog';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import './filter.css';
 
-/** Malými písmeny a bez diakritiky, aby šlo hledat i „zasuvka“. */
-const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
-/** Všechna slova dotazu jsou v textu. */
-export const matches = (query: string, ...parts: unknown[]) => {
-  const text = plain(parts.filter(Boolean).join(' '));
-  return plain(query)
-    .split(/\s+/)
-    .every((w) => text.includes(w));
-};
+/** Všechna slova dotazu jsou v textu; bez diakritiky a velikosti písmen. */
+export const matches = (query: string, ...parts: unknown[]) => textMatcher(query)(parts);
 
 /** Hledání, další filtry a počet zobrazených; stejné v Síti, Rozpočtu i Realizaci. */
 export function FilterBar({

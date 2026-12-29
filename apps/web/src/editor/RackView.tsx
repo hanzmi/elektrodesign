@@ -314,7 +314,7 @@ function RackCard(props: { rackId: Id }) {
   const full = firstFreeU(p, rack.id, 1) === null;
   const floorsAll = rack.floorIds === null;
   return (
-    <section className="knx-line rack-card" data-testid="rack-card">
+    <section className="knx-line rack-card" data-testid="rack-card" data-entity={rack.id}>
       <h3>
         {rack.label} · {t('rack.heightU', { u: rack.heightU })} ·{' '}
         {t('rack.freeU', { u: space.freeU })}

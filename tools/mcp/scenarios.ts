@@ -63,6 +63,11 @@ export const scenarios: Scenario[] = [
       'Odkaz platí jen pro otevřený projekt. Ostatní stavby, jejich přepínání a mazání zůstávají uživateli.',
   },
   {
+    name: 'Rychlé hledání a oblíbené',
+    files: ['QuickSearch.tsx', 'objectSearch.ts', 'functions.ts'],
+    tools: ['find_objects'],
+  },
+  {
     name: 'Zálohy a obnova',
     files: ['BackupList.tsx'],
     tools: ['list_backups', 'compare_backup', 'preview_create_backup', 'preview_restore_backup'],

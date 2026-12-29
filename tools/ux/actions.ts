@@ -52,6 +52,7 @@ const a = (
 
 const FULL: Extra = { mode: 'úplný' };
 const PROJECT = 'Projekt a nastavení';
+const SEARCH = 'Rychlé hledání a oblíbené';
 const PLAN = 'Import půdorysu a podklad';
 const WALLS = 'Stěny a otvory';
 const DEVICES = 'Prvky a rámečky';
@@ -251,6 +252,31 @@ export const actions: Action[] = [
     'plan-editor',
     'Zálohy a obnova',
     { when: 'Jen když start našel odložený projekt.' },
+  ),
+  a(
+    'app.search',
+    'Najít funkci nebo objekt',
+    'Titulek → Hledat',
+    'Společná lišta → Hledat',
+    {
+      'QuickSearch.tsx': [
+        'className="findings-toggle quick-search"',
+        'quick-search-input',
+        'role="option"',
+      ],
+    },
+    'quick-search',
+    SEARCH,
+    { key: 'Ctrl+K, na macOS ⌘K', when: 'Není otevřené jiné okno.' },
+  ),
+  a(
+    'app.favorites',
+    'Připnout, seřadit a spustit oblíbené funkce',
+    'Titulek → Hledat → Připnout nebo Upravit oblíbené, pak titulek',
+    'Společná lišta → Oblíbené',
+    { 'QuickSearch.tsx': ['*'] },
+    'quick-search',
+    SEARCH,
   ),
   a(
     'app.bug',

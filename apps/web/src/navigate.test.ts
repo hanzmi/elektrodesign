@@ -4,7 +4,15 @@ import { roomFinder } from '@ed/geometry';
 import { loadEdc } from '@ed/io';
 import { beforeEach, expect, it } from 'vitest';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
-import { openRelated, planCamera, relatedOf, returnToPlan, useNavStore } from './navigate';
+import {
+  openFound,
+  openRelated,
+  planCamera,
+  returnToArea,
+  relatedOf,
+  returnToPlan,
+  useNavStore,
+} from './navigate';
 import { useProjectStore } from './store';
 
 const p: Project = loadEdc(
@@ -81,4 +89,48 @@ it('smazaný objekt se po návratu nevybere, nový projekt cestu zahodí', () =>
   openRelated({ kind: 'cables', deviceId: id, cable: null });
   store().replace({ ...p, id: 'jiny' as Id });
   expect(useNavStore.getState().origin).toBeNull();
+});
+
+it('hledání ukáže i skrytý a zamčený prvek a návrat obnoví výchozí stav', () => {
+  const id = Object.keys(p.devices)[0] as Id;
+  store().replace({
+    ...p,
+    devices: { ...p.devices, [id]: { ...p.devices[id]!, locked: true } },
+  });
+  const group = 'sockets';
+  store().updateSettings({ hiddenGroups: [group, 'lights', 'panels', 'led', 'switches'] });
+  store().setMainView('cables');
+  store().setHome('export');
+  const before = store();
+
+  expect(openFound({ kind: 'device', id }, itemOf)).toBe(true);
+  expect(store()).toMatchObject({
+    mainView: 'plan',
+    home: null,
+    floorId: p.devices[id]!.floorId,
+    selection: { kind: 'device', id },
+  });
+  expect(store().settings.hiddenGroups).toHaveLength(4);
+  expect(store().project).toBe(before.project);
+
+  returnToArea();
+  expect(store()).toMatchObject({ mainView: 'cables', home: 'export', selection: null });
+  expect(store().settings.hiddenGroups).toHaveLength(5);
+  expect(useNavStore.getState().backTo).toBeNull();
+  store().updateSettings({ hiddenGroups: [] });
+});
+
+it('hledání otevře obvod v jeho rozvaděči; odchod jinam cestu zpět zruší', () => {
+  const pd = Object.values(p.panelDevices)[0]!;
+  expect(openFound({ kind: 'circuit', id: pd.id }, itemOf)).toBe(true);
+  expect(store()).toMatchObject({
+    mainView: 'panel',
+    panelViewId: pd.panelId,
+    panelSelection: pd.id,
+  });
+  expect(useNavStore.getState().backTo?.kind).toBe('search');
+  store().setMainView('cables');
+  expect(useNavStore.getState().backTo).toBeNull();
+  expect(openFound({ kind: 'circuit', id: 'x' as Id }, itemOf)).toBe(false);
+  expect(store().mainView).toBe('cables');
 });

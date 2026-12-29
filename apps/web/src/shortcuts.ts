@@ -11,8 +11,12 @@ export function ignoresProjectShortcuts(event: KeyboardEvent): boolean {
     (target.isContentEditable || target.closest(editableControl))
   )
     return true;
-  return Array.from(document.querySelectorAll(modal)).some((el) => el.getClientRects().length > 0);
+  return modalOpen();
 }
+
+/** Je otevřené okno, které zakrývá aplikaci? */
+export const modalOpen = () =>
+  Array.from(document.querySelectorAll(modal)).some((el) => el.getClientRects().length > 0);
 
 /** Jednopísmenné a kreslicí zkratky jsou aktivní jen při fokusu samotného půdorysu. */
 export function isPlanShortcutTarget(event: KeyboardEvent): boolean {

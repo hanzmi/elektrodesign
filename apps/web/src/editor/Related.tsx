@@ -62,10 +62,29 @@ export function RelatedLinks() {
   );
 }
 
+function BackToArea({ kind }: { kind: 'budget' | 'site' | 'search' }) {
+  const { t } = useTranslation();
+  return (
+    <div className="back-bar">
+      <Action
+        small
+        kind="quiet"
+        icon={<ArrowLeftRegular aria-hidden />}
+        data-testid="back-to-area"
+        onClick={returnToArea}
+      >
+        {t(`related.backArea.${kind}`)}
+      </Action>
+    </div>
+  );
+}
+
 /** Návrat do výkresu. Zpět a Vpřed v záhlaví dál vracejí jen změny projektu. */
 export function BackBar() {
   const { t } = useTranslation();
   const origin = useNavStore((s) => s.origin);
+  const area = useNavStore((s) => s.backTo);
+  if (area) return <BackToArea kind={area.kind} />;
   if (!origin) return null;
   return (
     <div className="back-bar">
@@ -87,20 +106,7 @@ export function BackToView() {
   const { t } = useTranslation();
   const from = useNavStore((s) => s.fromView);
   const area = useNavStore((s) => s.backTo);
-  if (area)
-    return (
-      <div className="back-bar">
-        <Action
-          small
-          kind="quiet"
-          icon={<ArrowLeftRegular aria-hidden />}
-          data-testid="back-to-area"
-          onClick={returnToArea}
-        >
-          {t(`related.backArea.${area.kind}`)}
-        </Action>
-      </div>
-    );
+  if (area) return <BackToArea kind={area.kind} />;
   if (!from) return null;
   return (
     <div className="back-bar">

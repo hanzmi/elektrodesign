@@ -1,0 +1,117 @@
+.app .titlebar .quick-search {
+  gap: 6px;
+}
+.quick-search kbd {
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 12px;
+}
+/* zbytek šířky záhlaví; dlouhé oblíbené ho neroztáhnou */
+.app .titlebar .favorites {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.favorites > div {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 4px;
+}
+/* co se nevejde, je v nabídce za nimi */
+.app .titlebar .favorites [data-overflowing] {
+  display: none;
+}
+.favorites .ui-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.ui-window.quick-search-window {
+  width: min(680px, 96vw);
+}
+.ui-window .quick-search-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+.quick-search-window [role='listbox'] {
+  max-height: 52vh;
+  overflow: auto;
+}
+.quick-search-group {
+  margin: 8px 0 4px;
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.quick-search-window [role='option'] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.quick-search-window [role='option'] > span,
+.quick-search-window [role='option'] strong > span {
+  color: var(--ui-muted);
+  font-weight: 400;
+}
+.quick-search-window [role='option'][aria-selected='true'] {
+  background: var(--ui-accent-soft);
+  outline: 2px solid var(--ui-accent-strong);
+  outline-offset: -2px;
+}
+.quick-search-window [role='option'][aria-disabled='true'] {
+  cursor: default;
+  font-style: italic;
+}
+.quick-search-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.quick-search-foot .hint {
+  flex: 1 1 200px;
+}
+.pin-editor :is(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pin-editor li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+.pin-editor li > span {
+  flex: 1;
+}
+.pin-editor small {
+  color: var(--ui-muted);
+}
+@media (max-width: 900px) {
+  .app .titlebar .favorites.sep {
+    display: block;
+    flex: 0 0 auto;
+    width: 36px;
+  }
+  .favorites > div {
+    padding: 0;
+  }
+  .app .titlebar .favorites.sep:empty {
+    display: none;
+  }
+  .quick-search kbd,
+  .quick-search span {
+    display: none;
+  }
+}

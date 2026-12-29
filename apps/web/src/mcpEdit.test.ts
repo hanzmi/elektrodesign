@@ -755,3 +755,24 @@ it('cenu řádku společného výkazu lze přes MCP navrhnout, schválit a vrát
   );
   expect(() => run([price('neznámé:1')])).toThrow('Neplatná cena');
 });
+
+it('find_objects najde obvod i místnost bez diakritiky a deník neprozradí', () => {
+  const { history, run } = setup();
+  const { ids } = run([
+    floor,
+    wall,
+    create('device', '$box', { floorId: '$f', placement: at(300), catalogCode: 'GEN-RZV' }),
+    create('panel', '$p', { label: 'RP', deviceId: '$box' }),
+  ]);
+  const p = {
+    ...history.state,
+    diary: [{ work: 'Tajné' }],
+  } as unknown as typeof history.state;
+  const find = (args: object) => runFeature('find_objects', p, opts.itemOf, args);
+  expect(find({ query: 'rp', kinds: ['panel'] })).toMatchObject({
+    total: 1,
+    items: [{ kind: 'panel', id: ids.$p, label: 'RP' }],
+  });
+  expect(find({ query: 'tajne' })).toMatchObject({ total: 0, items: [] });
+  expect(() => find({ query: ' ' })).toThrow();
+});
