@@ -142,6 +142,8 @@ export function App() {
   const [broken, setBroken] = useState<{ name: string; backup: BackupMeta | null } | null>(null);
   const [session, setSession] = useState(0);
   const [ready, setReady] = useState(false);
+  /** Soubor vybraný dřív, než se aplikace načetla. */
+  const early = useRef<File | null>(null);
   const [setAside, setSetAside] = useState<SetAsideProject | null>(null);
   const [picks, setPicks] = useState<Point[]>([]);
   const catalogInput = useRef<HTMLInputElement>(null);
@@ -480,6 +482,11 @@ export function App() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    // obnova uloženého projektu ještě běží a soubor by přepsala; otevře se hned po ní
+    if (ready) await openFile(file);
+    else early.current = file;
+  };
+  const openFile = async (file: File) => {
     try {
       const loaded = loadEdc(new Uint8Array(await file.arrayBuffer()));
       // soubor vybraný během přepínání by se jinak tiše zahodil
@@ -495,6 +502,12 @@ export function App() {
       setMessage({ kind: 'error', text: t(`io.error.${code}`) });
     }
   };
+  useEffect(() => {
+    const file = early.current;
+    if (!ready || !file) return;
+    early.current = null;
+    void openFile(file);
+  });
 
   return (
     <FluentProvider theme={theme}>
@@ -586,6 +599,7 @@ export function App() {
         )}
         <Ribbon
           simple={simple && mainView === 'plan'}
+          onFull={() => changeMode(false)}
           disabled={!ready || busy}
           mcpDialog={mcpDialog}
           wizard={() => launch()}

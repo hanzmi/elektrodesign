@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { importUnderlay, leaveHome, openFloorSettings, ribbonTab } from './helpers';
@@ -146,4 +147,22 @@ test('chyba zápisu při přepnutí zachová výkres i dřívější stavbu', as
   await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: /První dům/ }).click();
   await expect(title).toHaveValue('První dům');
+});
+
+test('soubor vybraný ještě před načtením aplikace se otevře', async ({ page }) => {
+  await page.addInitScript((data) => {
+    // změna přijde hned, jak se pole objeví: obnova uloženého projektu ještě neskončila
+    const seen = new MutationObserver(() => {
+      const input = document.querySelector<HTMLInputElement>('[data-testid="open-input"]');
+      if (!input) return;
+      seen.disconnect();
+      const files = new DataTransfer();
+      files.items.add(new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], 'm4.edc'));
+      input.files = files.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    seen.observe(document, { childList: true, subtree: true });
+  }, readFileSync('../../fixtures/m4/reference.edc').toString('base64'));
+  await page.goto('/');
+  await expect(page.getByLabel('Název projektu')).toHaveValue('M4');
 });

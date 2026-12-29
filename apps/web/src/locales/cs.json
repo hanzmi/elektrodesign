@@ -569,6 +569,7 @@
     "error": "Půdorys se nepodařilo vytvořit. Zkontrolujte rozměry.",
     "wizard": "Začít s průvodcem",
     "full": "Všechny nástroje",
+    "fullHint": "Přidá Zapojení, Rozvaděče a Síť. Projekt se nemění, zpět přepnete v Domů → Nastavení.",
     "basic": "Jednoduchý režim",
     "select": "Výběr",
     "next": "Co dál?",
