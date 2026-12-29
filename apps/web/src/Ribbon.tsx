@@ -53,6 +53,7 @@ import {
   openingThumb,
   wallThumb,
 } from './editor/ToolCatalog';
+import { drawRoute } from './navigate';
 import { useCatalog } from './catalog';
 import { CATALOG_GROUPS, catalogGroupOf } from './catalog-groups';
 import { HOME_VIEWS, type MainView, type Tool, useProjectStore } from './store';
@@ -348,6 +349,7 @@ function ProposalButton() {
       icon={<SparkleRegular />}
       checked={open}
       data-testid="proposal-open"
+      title={t('proposal.hint')}
       onClick={() => setOpen(!open)}
     >
       {t('proposal.open')}
@@ -367,6 +369,7 @@ function AutoRouteButton() {
       icon={<BranchForkRegular />}
       checked={open}
       data-testid="auto-route-open"
+      title={t('autoRoute.hint')}
       onClick={() => setOpen(!open)}
     >
       {t('autoRoute.open')}
@@ -374,27 +377,22 @@ function AutoRouteButton() {
   );
 }
 
-/** Kroky, které navazují na Topologii, KNX a Kabely: obojí pokračuje na výkresu. */
+/** Tři kroky zapojení, stejné ve všech pohledech oblasti: pokračují na výkresu. */
 function ViewActions(props: { view: MainView }) {
   const { t } = useTranslation();
-  const setMainView = useProjectStore((s) => s.setMainView);
-  const setTool = useProjectStore((s) => s.setTool);
-  if (!['topology', 'knx', 'cables'].includes(props.view)) return null;
+  if (!AREA_VIEWS.wiring.includes(props.view)) return null;
   return (
     <>
       <Group label={t(`view.${props.view}`)}>
         <ProposalButton />
-        {props.view !== 'topology' && (
-          <Big
-            icon={<ArrowRoutingRegular />}
-            label={t('guide.route')}
-            testId="view-draw-route"
-            onClick={() => {
-              setMainView('plan');
-              setTool('route');
-            }}
-          />
-        )}
+        <AutoRouteButton />
+        <Big
+          icon={<ArrowRoutingRegular />}
+          label={t('guide.route')}
+          hint={t('guide.routeHint')}
+          testId="view-draw-route"
+          onClick={() => drawRoute()}
+        />
       </Group>
     </>
   );
@@ -404,7 +402,7 @@ type Area = 'plan' | 'wiring' | 'panels' | 'network';
 /** Pohledy oblastí podle schválené mapy (docs/ux/UX-01b.md). */
 const AREA_VIEWS: Record<Area, MainView[]> = {
   plan: ['plan'],
-  wiring: ['topology', 'cables', 'knx'],
+  wiring: ['topology', 'circuits', 'cables', 'knx'],
   panels: ['panel'],
   network: ['rack', 'alarm'],
 };

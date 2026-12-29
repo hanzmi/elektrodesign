@@ -1,0 +1,73 @@
+.cable-facts {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.cable-facts dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+  gap: 6px 16px;
+  margin: 0;
+}
+.cable-facts dt {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.cable-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cable-facts p,
+.cable-facts ol {
+  margin: 0;
+}
+.cable-path {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.cable-path.direct {
+  border-style: dashed;
+}
+.cable-path.missing {
+  border-color: var(--ui-danger);
+  color: var(--ui-danger);
+  font-weight: 600;
+}
+.cables-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+  margin: 8px 0;
+}
+.app .cables-filter > :not(.meta) {
+  flex: 0 1 240px;
+  margin: 0;
+}
+.cable-actions {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 0 -8px;
+}
+.circuits-view {
+  overflow-x: auto;
+}
+.circuits-view .circuit-table td:last-child {
+  white-space: nowrap;
+}
+.route-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: -8px;
+}
+.circuit-table.plain tbody tr {
+  cursor: default;
+}
+.cable-actions > * {
+  white-space: nowrap;
+}

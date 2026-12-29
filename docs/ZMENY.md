@@ -21,3 +21,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Stěna, zdivo a 3D navazují.** Vybraná stěna ukáže platnou skladbu podlahy a stropu a vede do Nastavení podlaží, k odchylce místnosti i do 3D. Kladečský plán zůstává vidět i při posunu formuláře, vypíše úseky, které uložení změní, a kolize kabelů označí přímo v obrázku. Řez drží stejný směr jako plán.
 
 **Osvětlení odděluje vlastnosti, zapojení a náhled.** Regulace jasu a bílé je pod mapou a projekt nemění. U LED pásku je vidět skutečný napájecí kanál každého úseku a spojení nebo rozdělení předem ukáže, co udělá s kabely.
+
+**Zapojení má Obvody a kabel na jednom místě.** Nový pohled Obvody ukáže obvody všech rozvaděčů. Kabel má konce, obvod, jištění, průřez, délku, úbytek a úseky pohromadě a jde ukázat ve výkresu a vrátit se na stejný filtr. Návrh tras předem řekne, o kolik se změní délky a kterých kabelů se to týká, a u překážky vysvětlí důvod a odkáže na místo.

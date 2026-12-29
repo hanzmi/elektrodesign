@@ -247,13 +247,15 @@ export const scenarios: Scenario[] = [
     name: 'Kabely a kabelová tabulka',
     files: [
       'editor/CablesView.tsx',
+      'editor/CircuitsView.tsx',
+      'editor/CableFacts.tsx',
       'editor/CableExport.tsx',
       'editor/CableSizing.tsx',
       'editor/CableSection.tsx',
       'editor/CableEntry.tsx',
       'editor/BendHandles.tsx',
     ],
-    tools: ['list_cables', 'cable_sizing', 'preview_routing'],
+    tools: ['list_cables', 'list_circuits', 'cable_sizing', 'preview_routing'],
     commands: ['cable.', 'project.setCableReserves', 'project.setCableSizing'],
     outputs: {
       'editor/CableExport.tsx': [{ what: 'kabelová tabulka XLSX', way: { mcp: ['list_cables'] } }],

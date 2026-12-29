@@ -239,6 +239,7 @@ describe('přívod podružného rozvaděče', () => {
     expect(s.propose().warnings).toContainEqual({
       code: 'feederNoBreaker',
       params: { panels: 'R2' },
+      deviceIds: [expect.any(String)],
     });
   });
 

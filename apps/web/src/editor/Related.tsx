@@ -4,7 +4,14 @@ import { lazy, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
-import { type Related, openRelated, relatedOf, returnToPlan, useNavStore } from '../navigate';
+import {
+  type Related,
+  openRelated,
+  relatedOf,
+  returnToPlan,
+  returnToView,
+  useNavStore,
+} from '../navigate';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { Window } from '../ui/window';
@@ -69,6 +76,26 @@ export function BackBar() {
         onClick={returnToPlan}
       >
         {t('related.back')}
+      </Action>
+    </div>
+  );
+}
+
+/** Z výkresu zpět do pohledu, který na vybraný objekt ukázal. */
+export function BackToView() {
+  const { t } = useTranslation();
+  const from = useNavStore((s) => s.fromView);
+  if (!from) return null;
+  return (
+    <div className="back-bar">
+      <Action
+        small
+        kind="quiet"
+        icon={<ArrowLeftRegular aria-hidden />}
+        data-testid="back-to-view"
+        onClick={returnToView}
+      >
+        {t('related.backTo', { view: t(`view.${from.view}`) })}
       </Action>
     </div>
   );

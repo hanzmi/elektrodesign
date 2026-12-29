@@ -57,7 +57,7 @@ import {
 import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
 import { useNavStore } from './navigate';
-import { BackBar, LightingWindow, useTargetRow } from './editor/Related';
+import { BackBar, BackToView, LightingWindow, useTargetRow } from './editor/Related';
 import { SimpleMode } from './editor/SelectionCard';
 import { SidePanel } from './SidePanel';
 import { NARROW, showPanel } from './layout';
@@ -76,6 +76,7 @@ import { ProposalPanel } from './editor/ProposalPanel';
 import {
   AlarmView,
   CablesView,
+  CircuitsView,
   KnxView,
   PanelView,
   RackView,
@@ -704,11 +705,12 @@ export function App() {
             )}
             {!home && (
               <div className="nav-bars">
-                {mainView !== 'plan' && <BackBar />}
+                {mainView === 'plan' ? <BackToView /> : <BackBar />}
                 <FindingsBar />
               </div>
             )}
             {!home && mainView === 'topology' && <Topology />}
+            {!home && mainView === 'circuits' && <CircuitsView />}
             {!home && mainView === 'knx' && <KnxView />}
             {!home && mainView === 'cables' && <CablesView />}
             {!home && mainView === 'panel' && <PanelView />}
