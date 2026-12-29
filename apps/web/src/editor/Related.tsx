@@ -12,6 +12,7 @@ import {
   returnToView,
   useNavStore,
 } from '../navigate';
+import { inSideSheet } from '../objectActions';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { Window } from '../ui/window';
@@ -128,7 +129,7 @@ export function useTargetRow() {
         row.dataset.shown = '';
         row.tabIndex = -1;
         row.scrollIntoView({ block: 'center' });
-        row.focus({ preventScroll: true });
+        if (!inSideSheet()) row.focus({ preventScroll: true });
       } else if (performance.now() < until) frame = requestAnimationFrame(look);
     };
     frame = requestAnimationFrame(look);
