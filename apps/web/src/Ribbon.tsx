@@ -729,6 +729,8 @@ export function Ribbon(props: {
               <PlanGallery />
             ) : (
               <>
+                <ProposalButton />
+                <AutoRouteButton />
                 <Big
                   icon={<DocumentPdfRegular />}
                   label={t('setup.drawing')}

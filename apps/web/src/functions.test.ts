@@ -49,6 +49,8 @@ it('jednoduchý režim a chybějící podlaží mají stejná omezení jako liš
   const floor = 'f' as Id;
   expect(at('wiring.cables', true, floor)).toBe('search.fullOnly');
   expect(at('wiring.cables', false, floor)).toBeNull();
+  expect(at('wiring.propose', true, floor)).toBeNull();
+  expect(at('wiring.routes', true, floor)).toBeNull();
   expect(at('plan.lighting', false, null)).toBe('search.noFloor');
   expect(at('plan.wall', true, floor)).toBeNull();
 });

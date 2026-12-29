@@ -260,8 +260,7 @@ const TASKS = [
   {
     name: 'Navrhnout automatické trasy',
     run: async (page, r, mode) => {
-      await leaveBasic(page, r, mode);
-      await r.click('Zapojení', page.getByTestId('area-wiring'));
+      if (mode === 'full') await r.click('Zapojení', page.getByTestId('area-wiring'));
       await r.click('Navrhnout trasy', page.getByTestId('auto-route-open'));
       await r.click('Automaticky navrhnout', page.getByTestId('auto-route-propose'));
       await r.click('Použít návrh', page.getByTestId('auto-route-apply'));

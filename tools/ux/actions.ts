@@ -1139,9 +1139,9 @@ export const actions: Action[] = [
     'Výkres → Elektro nebo Zapojení → Navrhnout zapojení, Postup projektu',
     'Elektro → Navrhnout zapojení, Topologie, KNX a Kabely → Domů → Navrhnout zapojení, Postup projektu',
     { 'Ribbon.tsx': ['proposal.open'], 'editor/ProposalPanel.tsx': ['*'] },
-    'proposal view-workflow',
+    'proposal view-workflow simple-proposals',
     'Automatický návrh zapojení',
-    { ...FULL, when: 'Vždy přejde na Výkres.' },
+    { when: 'Vždy přejde na Výkres. V jednoduchém režimu přímo na liště Výkresu.' },
   ),
   a(
     'circuit.topology',
@@ -1288,9 +1288,9 @@ export const actions: Action[] = [
     'Výkres → Elektro nebo Zapojení → Navrhnout trasy → Automaticky navrhnout → Použít návrh',
     'Elektro → Navrhnout trasy → Automaticky navrhnout → Použít návrh',
     { 'Ribbon.tsx': ['autoRoute.open'], 'editor/AutoRoutePanel.tsx': ['*'] },
-    'auto-routes wiring',
+    'auto-routes wiring simple-proposals',
     ROUTES,
-    FULL,
+    { when: 'V jednoduchém režimu přímo na liště Výkresu.' },
   ),
 
   // KNX

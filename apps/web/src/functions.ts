@@ -102,14 +102,24 @@ export const FUNCTIONS: readonly AppFunction[] = [
   f('wiring.circuits', 'view.circuits', view('circuits')),
   f('wiring.cables', 'view.cables', view('cables')),
   f('wiring.knx', 'view.knx', view('knx')),
-  f('wiring.propose', 'proposal.open', () => {
-    store().setHome(null);
-    store().setProposalOpen(true);
-  }),
-  f('wiring.routes', 'autoRoute.open', () => {
-    store().setHome(null);
-    store().setAutoRouteOpen(true);
-  }),
+  f(
+    'wiring.propose',
+    'proposal.open',
+    () => {
+      store().setHome(null);
+      store().setProposalOpen(true);
+    },
+    BOTH,
+  ),
+  f(
+    'wiring.routes',
+    'autoRoute.open',
+    () => {
+      store().setHome(null);
+      store().setAutoRouteOpen(true);
+    },
+    BOTH,
+  ),
   f('panels.panel', 'view.panel', view('panel')),
   f('panels.export', 'home.panelExport', () => {
     store().setExportPanel(store().panelViewId);
