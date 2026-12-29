@@ -57,6 +57,7 @@ import {
 import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
 import { useNavStore } from './navigate';
+import { AreaWindows } from './editor/AreaWindows';
 import { BackBar, BackToView, LightingWindow, useTargetRow } from './editor/Related';
 import { SimpleMode } from './editor/SelectionCard';
 import { SidePanel } from './SidePanel';
@@ -717,6 +718,7 @@ export function App() {
             {!home && mainView === 'rack' && <RackView />}
             {!home && mainView === 'alarm' && <AlarmView />}
             <LightingWindow />
+            <AreaWindows />
             <FindingsPanel />
             <HelpPanel />
 

@@ -8,6 +8,7 @@ import {
   type Related,
   openRelated,
   relatedOf,
+  returnToArea,
   returnToPlan,
   returnToView,
   useNavStore,
@@ -85,6 +86,21 @@ export function BackBar() {
 export function BackToView() {
   const { t } = useTranslation();
   const from = useNavStore((s) => s.fromView);
+  const area = useNavStore((s) => s.backTo);
+  if (area)
+    return (
+      <div className="back-bar">
+        <Action
+          small
+          kind="quiet"
+          icon={<ArrowLeftRegular aria-hidden />}
+          data-testid="back-to-area"
+          onClick={returnToArea}
+        >
+          {t(`related.backArea.${area.kind}`)}
+        </Action>
+      </div>
+    );
   if (!from) return null;
   return (
     <div className="back-bar">

@@ -72,8 +72,7 @@
   font: inherit;
   color: inherit;
 }
-.diary-row label,
-.site-diary input[type='search'] {
+.diary-row label {
   flex: 1 1 220px;
 }
 .site-diary label {

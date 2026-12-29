@@ -4,6 +4,7 @@ import { resolveDevice, roomFinder, wallRoomIds } from '@ed/geometry';
 import { disciplineOf } from '@ed/lowvoltage';
 import type { CatalogItem } from '@ed/catalog';
 import { create } from 'zustand';
+import type { BudgetTab } from './budgetView';
 import type { View } from './editor/view';
 import {
   type MainView,
@@ -135,11 +136,29 @@ interface NavStore {
   fromView: { view: MainView; target: string; discipline: ToolSettings['discipline'] } | null;
   cables: CableFilter;
   rack: RackNav;
+  budget: BudgetNav;
+  areas: {
+    budget: { n: number; at: BudgetAt } | null;
+    site: { n: number; at: SiteAt } | null;
+  };
+  /** Okno, ze kterého se přešlo do výkresu. */
+  backTo: AreaAt | null;
   /** Otevřené Nastavení podlaží vedle výkresu. */
   floorSettings: boolean;
   /** Otevřený 3D náhled a objekt, který v něm má být vidět. */
   model3: { floorId: Id; focus: Id | null } | null;
 }
+
+/** Ceny, které má soupis ukázat. */
+export const PRICE_FILTERS = ['all', 'missing', 'own'] as const;
+export type PriceFilter = (typeof PRICE_FILTERS)[number];
+interface BudgetNav {
+  query: string;
+  price: PriceFilter;
+  /** Naposledy zvolený rozsah; nabídnou ho i exporty v Domů. */
+  scope: string;
+}
+const ALL_ITEMS: BudgetNav = { query: '', price: 'all', scope: 'all' };
 
 export const useNavStore = create<NavStore>((set) => ({
   origin: null,
@@ -151,6 +170,9 @@ export const useNavStore = create<NavStore>((set) => ({
   fromView: null,
   cables: ALL_CABLES,
   rack: NO_RACK,
+  budget: ALL_ITEMS,
+  areas: { budget: null, site: null },
+  backTo: null,
   floorSettings: false,
   model3: null,
 }));
@@ -164,6 +186,60 @@ export const filterEndpoints = (patch: Partial<Pick<RackNav, 'query' | 'state'>>
 /** Vybere přístroj v racku, případně i jeho port (od 0). */
 export const selectRack = (device: Id | null, port: number | null = null) =>
   useNavStore.setState((s) => ({ rack: { ...s.rack, device, port } }));
+
+/** Místo v okně Rozpočet: část, rozsah, položka nebo doklad. */
+export interface BudgetAt {
+  kind: 'budget';
+  tab: BudgetTab;
+  scope: string;
+  entityId?: Id | undefined;
+  /** Klíč řádku výkazu, který má být vidět. */
+  item?: string | undefined;
+  invoiceId?: Id | undefined;
+}
+/** Místo v okně Realizace. */
+export interface SiteAt {
+  kind: 'site';
+  entryId?: Id | undefined;
+}
+export type AreaAt = BudgetAt | SiteAt;
+export const filterBudget = (patch: Partial<BudgetNav>) =>
+  useNavStore.setState((s) => ({ budget: { ...s.budget, ...patch } }));
+
+let opened = 0;
+/** Otevře Rozpočet nebo Realizaci na daném místě, i nad už otevřeným oknem. */
+export function openArea(at: AreaAt) {
+  opened += 1;
+  const window = { n: opened, at };
+  useNavStore.setState((s) => ({
+    areas: { ...s.areas, [at.kind]: window },
+  }));
+}
+export const closeArea = (kind: AreaAt['kind']) =>
+  useNavStore.setState((s) => ({ areas: { ...s.areas, [kind]: null } }));
+
+/** Z okna do výkresu; lišta nad výkresem pak vede zpět na `back`. */
+export function showFromArea(
+  selection: Selection,
+  floorId: Id,
+  points: readonly { x: number; y: number }[],
+  back: AreaAt,
+) {
+  for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close();
+  const s = useProjectStore.getState();
+  s.setMainView('plan');
+  s.setHome(null);
+  s.setFloor(floorId);
+  s.setTool('select');
+  s.select(selection);
+  if (points.length) s.requestFocus([...points]);
+  useNavStore.setState({ fromView: null, backTo: back });
+}
+export function returnToArea() {
+  const { backTo } = useNavStore.getState();
+  useNavStore.setState({ backTo: null });
+  if (backTo) openArea(backTo);
+}
 
 /** 3D náhled podlaží; vybranou stěnu zvýrazní, u prvku ukáže podrobnosti. */
 export function openModel3() {
@@ -242,7 +318,7 @@ export function showInPlan(selection: NonNullable<Selection>, target: string, po
   s.select(selection);
   const here = points.filter((q) => q.floorId === floorId);
   if (here.length) s.requestFocus(here);
-  useNavStore.setState({ fromView });
+  useNavStore.setState({ fromView, backTo: null });
 }
 
 /** Jeden prvek ve výkresu; `connect` u něj rovnou otevře okno Připojit k. */
@@ -346,9 +422,15 @@ export function returnToPlan() {
 // Návrat jinou cestou (lišta, nález) místo opustí; jen vrátí filtr, který přechod změnil.
 useProjectStore.subscribe((s, before) => {
   if (s.project.id !== before.project.id)
-    useNavStore.setState({ fromView: null, cables: ALL_CABLES, rack: NO_RACK });
+    useNavStore.setState({
+      fromView: null,
+      backTo: null,
+      cables: ALL_CABLES,
+      rack: NO_RACK,
+      budget: ALL_ITEMS,
+    });
   else if (s.mainView !== 'plan' && before.mainView === 'plan')
-    useNavStore.setState({ fromView: null });
+    useNavStore.setState({ fromView: null, backTo: null });
   const { origin, target } = useNavStore.getState();
   if (!origin) {
     // řádek patří pohledu, který se opouští

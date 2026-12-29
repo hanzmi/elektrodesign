@@ -1,0 +1,44 @@
+.ui-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: end;
+  margin: 8px 0;
+}
+.ui-filter label {
+  display: grid;
+  flex: 0 1 260px;
+  gap: 4px;
+}
+.app .ui-filter input,
+.ui-window .ui-filter input {
+  width: 100%;
+  margin: 0;
+}
+.ui-filter-count {
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+/* odkazy mezi položkou, dokladem a zápisem */
+.budget-records,
+.entry-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.entry-links {
+  margin: 6px 0;
+}
+.ui-window .invoices td button.linklike,
+dialog.ui-window.site-diary button.linklike {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-accent-strong);
+  text-align: left;
+}
+/* na telefonu se tabulka dokladů posouvá do strany, sloupce se nemačkají */
+.invoices div > table {
+  min-width: 720px;
+}

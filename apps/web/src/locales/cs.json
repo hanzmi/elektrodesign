@@ -193,7 +193,10 @@
     "confirm": "Smazat fakturu {{number}}?",
     "edit": "Upravit",
     "invalid": "Zkontrolujte údaje. Částka musí být kladná a zaplaceno nesmí být více, než je fakturováno.",
-    "duplicate": "Fakturu s tímto číslem už u dodavatele evidujete."
+    "duplicate": "Fakturu s tímto číslem už u dodavatele evidujete.",
+    "search": "Hledat doklad",
+    "searchHint": "Dodavatel, číslo nebo položka",
+    "pick": "Vybrat údaje z dokladu"
   },
   "cost": {
     "note": "Ceny a náklady jsou bez DPH. Sazby přirážky, DPH, rezervy a prořezu zadejte sami, prázdné pole znamená nezadáno. Nákupní cenu měníte v Souhrnu nebo výběrem nabídky. Ceny pásků načtené z e-shopu bývají s DPH, pro firmu je přepište.",
@@ -422,7 +425,21 @@
     "empty": "V tomto výběru zatím nejsou žádné prvky.",
     "bad": "Zadejte nezápornou cenu s nejvýše dvěma desetinnými místy.",
     "catalog": "Katalog",
-    "own": "Vlastní cena"
+    "own": "Vlastní cena",
+    "actual": "Skutečné náklady",
+    "unsaved": "Rozepsaný formulář není uložený.",
+    "leaveForm": "Rozepsaný formulář není uložený. Zahodit ho?",
+    "search": "Hledat položku",
+    "searchHint": "Název, kód nebo výrobce",
+    "priceFilter": "Ceny",
+    "prices": {
+      "all": "Všechny",
+      "missing": "Bez ceny",
+      "own": "Ručně zadané"
+    },
+    "filtered": "Zobrazené položky {{amount}}. Součet nahoře, tisk a Excel obsahují vždy celý rozsah.",
+    "bill": "Doklad {{number}}",
+    "entry": "Zápis {{date}}"
   },
   "wallPdf": {
     "room": "Stáhnout stěny místnosti v PDF",
@@ -4064,7 +4081,6 @@
         "unlinked": "Nezapojené",
         "issue": "S nálezem"
       },
-      "shown": "{{n}} z {{total}}",
       "none": "Filtru nic neodpovídá.",
       "room": "Místnost",
       "panel": "Patch panel",
@@ -4692,7 +4708,16 @@
     "resume": "Pokračovat v zápisu",
     "drop": "Zahodit",
     "dropAsk": "Zahodit rozepsaný zápis i jeho neuložené fotky?",
-    "draftReplace": "Máte rozepsaný zápis, který ještě není uložený. Zahodit ho a začít jiný?"
+    "draftReplace": "Máte rozepsaný zápis, který ještě není uložený. Zahodit ho a začít jiný?",
+    "window": "Stavební deník",
+    "leaveForm": "Zahodit rozepsaný zápis?",
+    "search": "Hledat v deníku",
+    "searchHint": "Práce, firma nebo faktura",
+    "noMatch": "Žádný zápis neodpovídá hledání.",
+    "first": "Zaznamenejte první práce na stavbě. K zápisu můžete připojit fotky i faktury.",
+    "deleteAsk": "Smazat zápis včetně fotografií? Faktury zůstanou v projektu.",
+    "inBudget": "V rozpočtu: {{name}}",
+    "inPlan": "Ve výkresu: {{place}}"
   },
   "site": {
     "title": "Karta stavby",
@@ -4852,7 +4877,8 @@
     "stock": "Zůstatek",
     "incomplete": "část řádků nemá množství",
     "repeated": "stejná dodávka z téže faktury je ve více zápisech, zkontrolujte ji",
-    "negative": "spotřeba převyšuje dodávky"
+    "negative": "spotřeba převyšuje dodávky",
+    "edit": "Upravit v Rozpočtu"
   },
   "overview": {
     "addEntry": "+ Přidat zápis",
@@ -5110,7 +5136,7 @@
       },
       "budget": {
         "title": "Rozpočet",
-        "text": "Excel a tisk s cenami a prací."
+        "text": "Excel a tisk s cenami a prací za celou stavbu nebo místnost. Rozsah je stejný jako v Rozpočtu."
       },
       "site": {
         "title": "Realizace",
@@ -5137,7 +5163,8 @@
       "schema": "Schéma",
       "circuits": "Obvody",
       "front": "Čelo a štítky"
-    }
+    },
+    "budgetOpen": "Otevřít a tisknout"
   },
   "leave": {
     "title": "Návrh není použitý",
@@ -5210,7 +5237,11 @@
     "room": "Místnost",
     "pickRoom": "Vyberte místnost",
     "outside": "Vybrané světlo je mimo místnosti. Vyberte místnost, kterou má osvětlovat.",
-    "noRooms": "Na tomto podlaží nejdřív vytvořte místnost v půdorysu."
+    "noRooms": "Na tomto podlaží nejdřív vytvořte místnost v půdorysu.",
+    "backArea": {
+      "budget": "Zpět do Rozpočtu",
+      "site": "Zpět do Realizace"
+    }
   },
   "picker": {
     "titlePlan": "Výrobky a ceny",
@@ -5512,5 +5543,8 @@
       "noAddress": "Chybí skupinová adresa, povel nikam nedojde a neexportuje se. Zadejte ji, nebo použijte Navrhnout adresy a vazby.",
       "noStatus": "Chybí adresa stavu. Doplní ji Navrhnout adresy a vazby, pokud aktor stav posílá."
     }
+  },
+  "filter": {
+    "shown": "{{n}} z {{total}}"
   }
 }

@@ -20,7 +20,13 @@ type Prices = Record<string, { priceCzk: number | null; packQty: number | null }
 type Editing = { offer: Offer | null; newVersion: boolean };
 
 /** Nabídky dodavatelů, jejich verze a porovnání nad stejným výkazem. */
-export function Offers({ lines }: { lines: readonly BomLine[] }) {
+export function Offers({
+  lines,
+  onDirty,
+}: {
+  lines: readonly BomLine[];
+  onDirty: (dirty: boolean) => void;
+}) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const dispatch = useProjectStore((s) => s.dispatch);
@@ -37,7 +43,11 @@ export function Offers({ lines }: { lines: readonly BomLine[] }) {
         key={editing.offer?.id ?? 'new'}
         {...editing}
         lines={lines}
-        close={() => edit(null)}
+        close={() => {
+          onDirty(false);
+          edit(null);
+        }}
+        onDirty={onDirty}
       />
     );
   return (
@@ -202,7 +212,12 @@ function OfferForm({
   newVersion,
   lines,
   close,
-}: Editing & { lines: readonly BomLine[]; close: () => void }) {
+  onDirty,
+}: Editing & {
+  lines: readonly BomLine[];
+  close: () => void;
+  onDirty: (dirty: boolean) => void;
+}) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const dispatch = useProjectStore((s) => s.dispatch);
@@ -226,6 +241,7 @@ function OfferForm({
   return (
     <form
       className="costing"
+      onInput={() => onDirty(true)}
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);

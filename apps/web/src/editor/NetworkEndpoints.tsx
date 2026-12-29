@@ -22,6 +22,7 @@ import {
 import { deviceCaption } from '../proposalText';
 import { useProjectStore } from '../store';
 import { Action, Switcher } from '../ui/controls';
+import { FilterBar, matches } from '../ui/filter';
 import { useCircuitLabels } from './circuit-labels';
 import { issueText } from './NetworkLinks';
 import { linkedPorts } from './RackFront';
@@ -172,13 +173,10 @@ export function NetworkEndpoints() {
     });
   }, [p, ends, byCode, labels, t]);
   if (!rows.length) return null;
-  const words = query.trim().toLocaleLowerCase('cs').split(/\s+/);
   const shown = rows.filter(
     (r) =>
       (state === 'all' || (state === 'unlinked' ? !r.link : r.issues.length > 0)) &&
-      words.every((w) =>
-        [r.name, r.room, r.panel?.text, r.sw?.text].join(' ').toLocaleLowerCase('cs').includes(w),
-      ),
+      matches(query, r.name, r.room, r.panel?.text, r.sw?.text),
   );
   const link = (to: { id: Id; port: number; text: string } | null, testId: string) =>
     to ? (
@@ -196,17 +194,15 @@ export function NetworkEndpoints() {
   return (
     <section className="knx-line" id="net-endpoints" data-testid="net-endpoints">
       <h3>{t('network.ends.title')}</h3>
-      <div className="net-filter">
-        <label>
-          {t('network.ends.search')}
-          <input
-            type="search"
-            data-testid="endpoint-search"
-            value={query}
-            placeholder={t('network.ends.searchHint')}
-            onChange={(e) => filterEndpoints({ query: e.target.value })}
-          />
-        </label>
+      <FilterBar
+        label={t('network.ends.search')}
+        hint={t('network.ends.searchHint')}
+        testId="endpoint-search"
+        query={query}
+        onQuery={(q) => filterEndpoints({ query: q })}
+        shown={shown.length}
+        total={rows.length}
+      >
         <Switcher
           label={t('network.ends.state')}
           testId="endpoint-state-"
@@ -214,10 +210,7 @@ export function NetworkEndpoints() {
           options={ENDPOINT_STATES.map((x) => [x, t(`network.ends.states.${x}`)])}
           onChange={(x) => filterEndpoints({ state: x })}
         />
-        <span className="meta" role="status">
-          {t('network.ends.shown', { n: shown.length, total: rows.length })}
-        </span>
-      </div>
+      </FilterBar>
       {shown.length === 0 ? (
         <p className="hint">{t('network.ends.none')}</p>
       ) : (

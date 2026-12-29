@@ -1,12 +1,43 @@
 import type { Id } from '@ed/core';
 import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LazyPart } from './LazyPart';
-import type { BudgetTab } from './RoomBudget';
-import './wall-elevation.css';
+import type { BudgetTab } from '../budgetView';
 import { Window } from '../ui/window';
+import { LazyPart } from './LazyPart';
+import './wall-elevation.css';
 
 const Budget = lazy(() => import('./RoomBudget').then((m) => ({ default: m.Budget })));
+
+/** Okno rozpočtu. Rozepsaný doklad, nabídku ani výdaj zavření bez dotazu nezahodí. */
+export function BudgetWindow({
+  scope,
+  onClose,
+  ...at
+}: {
+  scope: string;
+  entityId?: Id | undefined;
+  tab?: BudgetTab | undefined;
+  item?: string | undefined;
+  invoiceId?: Id | undefined;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [dirty, setDirty] = useState(false);
+  return (
+    <Window
+      className="elevation budget"
+      label={t('budget.title')}
+      kind="live"
+      dirty={dirty}
+      ask={t('budget.unsaved')}
+      onClose={onClose}
+    >
+      <LazyPart>
+        <Budget id={scope} entityId={at.entityId} {...at} dirty={dirty} onDirty={setDirty} />
+      </LazyPart>
+    </Window>
+  );
+}
 
 /** Rozpočet celé stavby, místnosti (`id`), nebo položky jednoho prvku výkresu (`entityId`). */
 export function RoomBudget({
@@ -17,7 +48,8 @@ export function RoomBudget({
   label,
   area,
 }: {
-  id?: Id;
+  /** Místnost, `none` = společné položky; bez ní celá stavba. */
+  id?: string | undefined;
   entityId?: Id;
   disabled?: boolean;
   tab?: BudgetTab;
@@ -38,21 +70,12 @@ export function RoomBudget({
         {label ?? t(area ? 'area.budget' : entityId ? 'budget.entity' : 'budget.title')}
       </button>
       {open && (
-        <Window
-          className="elevation budget"
-          label={t('budget.title')}
-          kind="live"
+        <BudgetWindow
+          scope={entityId ? 'entity' : (id ?? 'all')}
+          entityId={entityId}
+          tab={tab}
           onClose={() => setOpen(false)}
-        >
-          <LazyPart>
-            <Budget
-              id={entityId ? 'entity' : (id ?? 'all')}
-              entityId={entityId}
-              tab={tab}
-              close={() => setOpen(false)}
-            />
-          </LazyPart>
-        </Window>
+        />
       )}
     </>
   );
