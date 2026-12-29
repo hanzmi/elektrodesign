@@ -32,4 +32,21 @@ Dimenze výztuže, kotvení ani překlady aplikace nenavrhuje.
 
 ## Bilance
 
-Tabulka po řadách ukazuje celé kusy, dořezy, objem zdiva a odpad bez sdílení. Součet zdiva a odpadu se rovná objemu tvárnic. Porovnání s montážním plánem výrobce čeká na jeho PDF.
+Tabulka po řadách ukazuje celé kusy, dořezy, objem zdiva a odpad bez sdílení. Součet zdiva a odpadu se rovná objemu tvárnic.
+
+## Porovnání s nabídkou výrobce
+
+Prosinec 2026, skutečný rodinný dům s garáží. Nabídku zpracoval výrobce PORFIX z téže projektové dokumentace. V kopii projektu byly nastavené stejné tvárnice, výšky a počty řad jako v nabídce. Uvádí se odchylka aplikace od nabídky.
+
+| Zdivo                          | Čistá plocha | Kusy bez sdílení dořezů | Kusy se sdílením |
+| ------------------------------ | ------------ | ----------------------- | ---------------- |
+| Dům, obvod 300 mm, 12 řad      | +0,2 %       | +11,1 %                 | +5,3 %           |
+| Dům, ztužující 200 mm, 12 řad  | −1,4 %       | +38,6 %                 | +14,0 %          |
+| Dům, příčky 125 mm, 13 řad     | −0,2 %       | +14,4 %                 | +4,1 %           |
+| Dům, nosné AKU 248 mm, 12 řad  | −0,2 %       | +6,7 %                  | +2,6 %           |
+| Dům, příčky AKU 125 mm, 13 řad | −0,4 %       | +8,3 %                  | +1,5 %           |
+| Garáž, obvod 300 mm, 8 řad     | −19,1 %      | −13,3 %                 | −17,9 %          |
+
+- **Kusy v nabídce odpovídají čisté ploše** bez prořezu (u tvárnice 500 × 250 mm přesně 8 ks/m²). Rozdíl v kusech je proto dořez, který aplikace počítá navíc.
+- **Garáž nesedí** a příčina není ověřená. Rozdíl se blíží ploše vrat, nabídka je možná neodečítá.
+- **Neověřeno:** rozložení po řadách a množství odpadu, nabídka je neuvádí. Štíty, nadezdívky a sokl v projektu nejsou, proto se neporovnávaly.
