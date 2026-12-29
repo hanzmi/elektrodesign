@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { Fragment, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
+import { pasteProperties, useBulkStore } from '../bulkEdit';
 import { useCatalog } from '../catalog';
 import {
   type ItemOf,
@@ -92,6 +93,20 @@ function removal(t: TFunction, targets = selectedTargets()): Item[] {
   ];
 }
 
+/** Vložení vlastností jen otevře náhled. */
+function paste(t: TFunction, itemOf: ItemOf, ids: Id[]): Item {
+  const { source } = useBulkStore.getState();
+  return {
+    key: 'pasteProperties',
+    label: t('bulkEdit.paste'),
+    refusal: !source || ids.every((id) => id === source) ? t('bulkEdit.nothingCopied') : null,
+    run: () => {
+      pasteProperties((code) => itemOf(code) ?? null, ids);
+      openPlanDetail();
+    },
+  };
+}
+
 function selectionMenu(t: TFunction, itemOf: ItemOf, caption: (id: Id) => string): Content | null {
   const s = useProjectStore.getState();
   const { project: p, selection, multi, tool } = s;
@@ -134,6 +149,7 @@ function selectionMenu(t: TFunction, itemOf: ItemOf, caption: (id: Id) => string
           keys: 'Ctrl+D',
           run: planActions.duplicate,
         },
+        paste(t, itemOf, multi),
         ...removal(t),
       ],
     };
@@ -161,6 +177,12 @@ function selectionMenu(t: TFunction, itemOf: ItemOf, caption: (id: Id) => string
             ...(itemOf(device.catalogCode)
               ? [{ key: 'repeat', label: t('menu.repeat'), run: planActions.repeat }]
               : []),
+            {
+              key: 'copyProperties',
+              label: t('bulkEdit.copy'),
+              run: () => useBulkStore.setState({ source: id }),
+            },
+            paste(t, itemOf, [id]),
           ]
         : []),
       ...relatedOf(p, selection, itemOf)

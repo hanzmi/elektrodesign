@@ -2,6 +2,8 @@ import { RoomBudget } from './RoomBudgetButton';
 import { SiteDiary } from './SiteDiary';
 import { recordPlace } from '../siteLabels';
 import { CableEntry } from './CableEntry';
+import { BulkEdit, SelectionScope } from './BulkEdit';
+import { useBulkStore } from '../bulkEdit';
 import { DeviceGroup } from './DeviceGroup';
 import { SocketLoad } from './SocketLoad';
 import { SocketRow } from './SocketRow';
@@ -42,6 +44,7 @@ export function DeviceProperties(props: { id: Id }) {
   const { byCode } = useCatalog();
   const labels = useCircuitLabels();
   const place = useDevicePlace(props.id);
+  const copied = useBulkStore((s) => s.source === props.id);
   const d = project.devices[props.id];
   if (!d) return null;
   const item = byCode.get(d.catalogCode);
@@ -120,6 +123,9 @@ export function DeviceProperties(props: { id: Id }) {
               {t('link.open')}
             </button>
           )}
+          <button onClick={() => useBulkStore.setState({ source: d.id })}>
+            {t(copied ? 'bulkEdit.copied' : 'bulkEdit.copy')}
+          </button>
           {pl.kind === 'assembly' && (
             <button onClick={() => select({ kind: 'assembly', id: pl.assemblyId })}>
               {t('device.selectAssembly')}
@@ -325,7 +331,8 @@ export function MultiDeviceProperties() {
         )
       }
     >
-      <SocketLoad ids={multi} />
+      <SelectionScope ids={multi} />
+      <BulkEdit ids={multi} />
       <DeviceGroup key={multi.join(',')} />
       <button
         data-testid="frame-horizontal"

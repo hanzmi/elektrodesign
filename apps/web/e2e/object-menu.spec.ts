@@ -23,7 +23,7 @@ const RP_BOX = Object.values(
 )[0]!.deviceId;
 const stats = (page: Page) => page.getByTestId('plan-stats');
 const menu = (page: Page) => page.getByTestId('object-menu');
-const item = (page: Page, name: string) => menu(page).getByRole('menuitem', { name });
+const item = (page: Page, name: string | RegExp) => menu(page).getByRole('menuitem', { name });
 const plan = (page: Page) => page.getByTestId('editor');
 const history = async (page: Page) => {
   await page.getByTestId('history-open').click();
@@ -120,7 +120,7 @@ test('bez myši: nabídka z klávesnice, detail a návrat fokusu', async ({ page
   await clickMm(page, 500, 150);
   await plan(page).focus();
   await page.keyboard.press('Shift+F10');
-  await expect(item(page, 'Vlastnosti')).toBeFocused();
+  await expect(item(page, /^Vlastnosti/)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
   await expect(plan(page)).toBeFocused();
@@ -183,11 +183,12 @@ test('rozvaděč: nabídka řádku i přístroje, vybavená skříň se před sm
 }) => {
   await page.goto('/');
   await page.getByTestId('open-input').setInputFiles(REFERENCE);
+  await expect(page.getByLabel('Název projektu')).toHaveValue('M4');
   await openView(page, 'circuits');
   const row = page.locator('tr[data-entity]').first();
   await row.click({ button: 'right' });
   await expect(menu(page)).toContainText('RP/FA1');
-  await item(page, 'Vlastnosti').click();
+  await item(page, /^Vlastnosti/).click();
   await expect(page.getByTestId('panel-view-device')).toBeVisible();
   await expect(page.getByTestId('selection-head')).toBeFocused();
   await page.getByTestId('back-to-area').click();
@@ -237,7 +238,7 @@ test('dotyk: podržení otevře nabídku; přehled zkratek je v nápovědě', as
   await touch('touchStart');
   await expect(menu(page)).toBeVisible();
   await touch('touchEnd');
-  await expect(item(page, 'Vlastnosti')).toBeVisible();
+  await expect(item(page, /^Vlastnosti/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
 

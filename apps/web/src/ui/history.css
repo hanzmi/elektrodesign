@@ -50,3 +50,47 @@
   padding: 4px 12px 4px 0;
   vertical-align: top;
 }
+.bulk-scope ul,
+.bulk-edit ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bulk-scope,
+.bulk-preview {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.bulk-scope p {
+  margin: 0;
+}
+.bulk-preview {
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-line);
+}
+/* potvrzení zůstane vidět i pod dlouhým náhledem */
+.bulk-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 8px 0;
+  background: white;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bulk-edit fieldset {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--ui-line);
+}
+.bulk-edit fieldset legend {
+  float: left;
+  padding: 0;
+  font-weight: 600;
+}

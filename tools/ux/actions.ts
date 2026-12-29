@@ -642,6 +642,16 @@ export const actions: Action[] = [
     },
   ),
   a(
+    'plan.bulk',
+    'Změnit společné vlastnosti více prvků, kopírovat vlastnosti',
+    'Výkres → výběr více prvků → Společné vlastnosti',
+    'Beze změny',
+    { 'editor/BulkEdit.tsx': ['*'] },
+    'bulk-edit devices',
+    DEVICES,
+    { key: '–', when: 'Vložení vlastností je i v místní nabídce výběru.' },
+  ),
+  a(
     'plan.delete',
     'Smazat výběr',
     'Pravý panel → Smazat, lišta u výběru, místní nabídka',
@@ -1054,7 +1064,7 @@ export const actions: Action[] = [
   a(
     'device.bulk',
     'Zarovnat a rozložit víc prvků',
-    'Výkres → víc prvků → pravý panel → Hromadné úpravy',
+    'Výkres → víc prvků → pravý panel → Zarovnat a rozložit',
     'Výkres → výběr → Vlastnosti',
     { 'editor/DeviceGroup.tsx': ['*'] },
     'devices',

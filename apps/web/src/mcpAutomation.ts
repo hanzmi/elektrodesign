@@ -1,12 +1,16 @@
 import { type Command, type Id, type Project, createUlidGenerator } from '@ed/core';
 import {
+  type BulkField,
+  type BulkValues,
   type ItemOf,
   type RoutingOptions,
   type StripSwapScope,
+  bulkSource,
   cableChanges,
   circuitLabels,
   isExtraLowVoltage,
   isSwappable,
+  planBulk,
   planDeviceSwap,
   planStripSwap,
   proposePhaseBalance,
@@ -21,7 +25,13 @@ import i18n from './i18n';
 import type { Proposal } from './mcpData';
 import { metres } from './editor/routing';
 import { refusalOf } from './refusal';
-import { deviceCaption, warningText, wiringChangeText } from './proposalText';
+import {
+  bulkReason,
+  bulkValueText,
+  deviceCaption,
+  warningText,
+  wiringChangeText,
+} from './proposalText';
 
 /** Automatické návrhy z panelů editoru. Výpočet je společný, tady vzniká jen návrh ke schválení. */
 const { t } = i18n;
@@ -178,6 +188,64 @@ export function replaceProduct(
       ...(kept.length
         ? [t('picker.ownKept', { list: kept.map((k) => t(`picker.own.${k}`)).join(', ') })]
         : []),
+    ],
+    false,
+  );
+}
+
+/** Společné vlastnosti více prvků: stejný výpočet a důvody odmítnutí jako v editoru. */
+export function bulkEdit(
+  p: Project,
+  itemOf: ItemOf,
+  a: {
+    deviceIds: string[];
+    set?: object | undefined;
+    copyFrom?: { deviceId: string; fields: BulkField[] } | undefined;
+  },
+): Proposal {
+  for (const id of [...a.deviceIds, ...(a.copyFrom ? [a.copyFrom.deviceId] : [])])
+    if (!Object.hasOwn(p.devices, id)) throw Error('Neznámý prvek ' + id);
+  if (!a.set === !a.copyFrom) throw Error('Zadejte set, nebo copyFrom.');
+  let values = (a.set ?? {}) as BulkValues;
+  if (a.copyFrom) {
+    const own = bulkSource(p, itemOf, a.copyFrom.deviceId as Id);
+    const missing = a.copyFrom.fields.filter((f) => own[f] === undefined);
+    if (missing.length)
+      throw Error(
+        'Zdrojový prvek nemá: ' + missing.map((f) => t(`bulkEdit.field.${f}`)).join(', '),
+      );
+    values = Object.fromEntries(a.copyFrom.fields.map((f) => [f, own[f]])) as BulkValues;
+  }
+  const plan = planBulk(p, itemOf, a.deviceIds as Id[], values);
+  const { byCode, labels } = texts(p, itemOf);
+  const name = (id: Id) => `${deviceCaption(p, id, byCode, labels)} (${id})`;
+  if (plan.refused.length)
+    throw Error(
+      [
+        t('bulkEdit.blocked'),
+        ...plan.rows.flatMap((r) =>
+          r.refusal ? [`${name(r.id)}: ${bulkReason(t, r.refusal)}`] : [],
+        ),
+      ].join('\n'),
+    );
+  if (!plan.commands.length) throw Error(t('bulk.unchanged'));
+  const show = (f: BulkField, v: unknown) => bulkValueText(t, itemOf, f, v);
+  return draft(
+    p,
+    plan.commands,
+    [
+      t('bulkEdit.changes', { count: plan.changed.length }),
+      ...plan.rows
+        .filter((r) => r.changes.length)
+        .map(
+          (r) =>
+            `${name(r.id)}: ${r.changes
+              .map(
+                (c) =>
+                  `${t(`bulkEdit.field.${c.field}`)} ${show(c.field, c.from)} → ${show(c.field, c.to)}`,
+              )
+              .join('; ')}`,
+        ),
     ],
     false,
   );

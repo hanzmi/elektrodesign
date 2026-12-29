@@ -547,7 +547,7 @@ test('hromadné rozložení a společná výška zásuvek zachovají krajní prv
   const panel = page.getByTestId('multi');
   await panel.getByRole('button', { name: 'Rozložit rovnoměrně po stěně' }).click();
   await panel.getByLabel('Společná montážní výška').fill('650');
-  await panel.getByRole('button', { name: 'Nastavit výšku všem' }).click();
+  await panel.getByTestId('bulk-apply').click();
   for (const x of [2000, 600, 3400]) {
     await clickMm(page, x, 200);
     await expect(page.getByTestId('device-height')).toHaveValue('650');

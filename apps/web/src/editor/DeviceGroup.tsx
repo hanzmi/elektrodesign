@@ -3,14 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { planDeviceGroup, type GroupAction } from '@ed/electrical';
 import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
-import { DraftNumber } from '../ui/number-field';
 
 export function DeviceGroup() {
   const { t } = useTranslation();
   const { project, multi, batch } = useProjectStore();
   const { byCode } = useCatalog();
   const devices = multi.map((id) => project.devices[id]);
-  const [height, setHeight] = useState('');
   const [message, setMessage] = useState('');
   if (multi.length < 2) return null;
   if (
@@ -33,7 +31,6 @@ export function DeviceGroup() {
       project,
       multi,
       action,
-      Number(height),
       (code) => byCode.get(code)?.category ?? 'other',
     );
     if (typeof result === 'string') {
@@ -51,24 +48,6 @@ export function DeviceGroup() {
     <fieldset className="socket-row">
       <legend>{t('bulk.title')}</legend>
       <small>{t('bulk.shortcuts')}</small>
-      {devices.every((d) => d?.placement.kind === 'wall' && d.mounting === 'wall') && (
-        <>
-          <div onKeyDown={(e) => e.key === 'Enter' && height && apply('height')}>
-            <DraftNumber
-              label={t('bulk.heightLabel')}
-              above={0}
-              value={height}
-              onChange={(v) => {
-                setHeight(v);
-                setMessage('');
-              }}
-            />
-          </div>
-          <button disabled={!height} onClick={() => apply('height')}>
-            {t('bulk.height')}
-          </button>
-        </>
-      )}
       {!same && (
         <>
           <small>{t('bulk.hint')}</small>
