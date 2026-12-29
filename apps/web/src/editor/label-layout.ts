@@ -1,6 +1,7 @@
 import type { Id, Point } from '@ed/core';
 import { pointInPolygon } from '@ed/geometry';
-import { type DeviceView, SYMBOL_MM, labelAnchor, symbolCenter } from './DeviceLayer';
+import { type DeviceView, labelAnchor, symbolCenter } from './DeviceLayer';
+import { LABEL_MM, SYMBOL_MM } from './symbol-size';
 
 /** Obdélník v mm podlaží (střed a rozměry), kterému se mají popisky vyhnout. */
 export interface LabelBox {
@@ -29,10 +30,10 @@ const overlapArea = (a: LabelBox, b: LabelBox) =>
  */
 export function labelRows(view: DeviceView, px: (n: number) => number) {
   const at = labelAnchor(view);
-  const height = Math.max(px(11), 90);
-  const circuit = Math.max(px(10), 80);
-  const up = at.y < -SYMBOL_MM * 0.5;
-  const heightY = up ? at.y + SYMBOL_MM * 0.2 - height : at.y - SYMBOL_MM * 0.2;
+  const height = Math.max(px(11), LABEL_MM);
+  const circuit = Math.max(px(10), LABEL_MM * 0.9);
+  const up = at.y < -view.size * 0.5;
+  const heightY = up ? at.y + view.size * 0.2 - height : at.y - view.size * 0.2;
   return {
     x: at.x,
     height: { y: heightY, fontSize: height },
@@ -49,7 +50,7 @@ export function deviceBoxes(
 ): LabelBox[] {
   return views.flatMap((v) => {
     const c = symbolCenter(v);
-    const boxes: LabelBox[] = [{ ...c, width: SYMBOL_MM, height: SYMBOL_MM }];
+    const boxes: LabelBox[] = [{ ...c, width: v.size, height: v.size }];
     if (!showLabels) return boxes;
     const rows = labelRows(v, px);
     const row = (text: string, r: { y: number; fontSize: number }) =>

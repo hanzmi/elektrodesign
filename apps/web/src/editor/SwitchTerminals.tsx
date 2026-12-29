@@ -8,13 +8,13 @@ import {
   travellerNeighbours,
 } from '@ed/electrical';
 import { Circle, Group } from 'react-konva';
-import { type DeviceView, SYMBOL_MM, symbolCenter } from './DeviceLayer';
+import { type DeviceView, symbolCenter } from './DeviceLayer';
 
 /** Svorky spínače v souřadnicích podlaží, v pořadí ramen značky. */
 export function terminalPoints(v: DeviceView): Point[] {
   const rad = (v.pose.rotationDeg * Math.PI) / 180;
   const [cos, sin] = [Math.cos(rad), Math.sin(rad)];
-  return switchArmEnds(symbolOf(v.item), SYMBOL_MM, v.pose.wallId === null).map(([x, y]) => ({
+  return switchArmEnds(symbolOf(v.item), v.size, v.pose.wallId === null).map(([x, y]) => ({
     x: v.pose.x + x * cos - y * sin,
     y: v.pose.y + x * sin + y * cos,
   }));
@@ -29,12 +29,12 @@ export function statusPoint(v: DeviceView): Point {
   if (ends.length && (wiring === 'staircase' || wiring === 'cross')) {
     const rad = (v.pose.rotationDeg * Math.PI) / 180;
     const side = { x: -Math.sin(rad), y: Math.cos(rad) };
-    const k = SYMBOL_MM * 0.6 * (side.x - side.y >= 0 ? 1 : -1);
+    const k = v.size * 0.6 * (side.x - side.y >= 0 ? 1 : -1);
     const mean = (f: (q: Point) => number) => ends.reduce((s, q) => s + f(q), 0) / ends.length;
     return { x: mean((q) => q.x) + side.x * k, y: mean((q) => q.y) + side.y * k };
   }
   const c = symbolCenter(v);
-  return { x: c.x + SYMBOL_MM * 0.42, y: c.y - SYMBOL_MM * 0.42 };
+  return { x: c.x + v.size * 0.42, y: c.y - v.size * 0.42 };
 }
 
 /** Výstup spínače řazení 5, na kterém světlo je; jinak null. */
@@ -86,7 +86,7 @@ export function SwitchTerminals(props: {
         if (!terminals.length) return [];
         const points = terminalPoints(v);
         const active = props.activeId === v.device.id;
-        const r = active ? Math.max(px(4), SYMBOL_MM * 0.075) : Math.max(px(2.5), SYMBOL_MM * 0.06);
+        const r = active ? Math.max(px(4), v.size * 0.075) : Math.max(px(2.5), v.size * 0.06);
         return terminals.flatMap((term) =>
           term.arms.map((arm) => {
             const at = points[arm];

@@ -19,7 +19,7 @@ import { shiftSegment } from '@ed/geometry';
 import { BendHandles } from './BendHandles';
 import type { LinkLayer as Layer } from '../store';
 import { outputPoint, statusPoint, travellerWires } from './SwitchTerminals';
-import { type DeviceView, SYMBOL_MM, symbolCenter } from './DeviceLayer';
+import { type DeviceView, symbolCenter } from './DeviceLayer';
 
 const POWER = '#e8710a';
 const CONTROL = '#0e9384';
@@ -317,8 +317,6 @@ export const LinkLayer = memo(function LinkLayer(props: {
       );
     }
 
-  const S = SYMBOL_MM;
-  const r = Math.max(px(4), S * 0.12);
   // kuličky vybraného vodiče: jen když celá jeho čára leží v tomto podlaží
   let handles: React.ReactNode = null;
   const sc = selCable ? props.cables?.get(`${selCable.deviceId}#${selCable.kind}#0`) : undefined;
@@ -388,6 +386,8 @@ export const LinkLayer = memo(function LinkLayer(props: {
           const c = statusPoint(v);
           const label = props.labels.get(v.device.id);
           const rows = labelRows(v, px);
+          const S = v.size;
+          const r = Math.max(px(4), S * 0.12);
           return (
             <Fragment key={v.device.id}>
               <Circle
