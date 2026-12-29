@@ -60,7 +60,7 @@ function useRefusal(simple: boolean) {
 }
 
 /** Tlačítko a zkratka rychlého hledání (#151). */
-export function QuickSearch({ simple, disabled }: { simple: boolean; disabled: boolean }) {
+export function useQuickSearch({ simple, disabled }: { simple: boolean; disabled: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -73,8 +73,8 @@ export function QuickSearch({ simple, disabled }: { simple: boolean; disabled: b
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [disabled]);
-  return (
-    <>
+  return {
+    trigger: (
       <button
         type="button"
         className="findings-toggle quick-search"
@@ -88,9 +88,9 @@ export function QuickSearch({ simple, disabled }: { simple: boolean; disabled: b
         <span>{t('search.open')}</span>
         <kbd aria-hidden>{SHORTCUT}</kbd>
       </button>
-      {open && <SearchWindow simple={simple} onClose={() => setOpen(false)} />}
-    </>
-  );
+    ),
+    dialog: open && <SearchWindow simple={simple} onClose={() => setOpen(false)} />,
+  };
 }
 
 function SearchWindow({ simple, onClose }: { simple: boolean; onClose: () => void }) {
@@ -188,7 +188,11 @@ function Results(props: { simple: boolean; onClose: () => void; edit: () => void
     if (o.fn && refusal(o.fn)) return;
     if (o.object && !stillThere(o.object)) return setGone(true);
     // hledání se zavře dřív, než akce otevře další okno
-    flushSync(props.onClose);
+    flushSync(() => {
+      props.onClose();
+      const state = useProjectStore.getState();
+      if (state.helpOpen) state.setHelpOpen(false);
+    });
     if (o.fn) o.fn.run();
     else openFound(o.object, (code) => byCode.get(code));
     requestAnimationFrame(() => {

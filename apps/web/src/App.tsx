@@ -61,7 +61,7 @@ import { HistoryButton } from './HistoryPanel';
 import { historyName } from './historyText';
 import { ObjectMenu } from './editor/ObjectMenu';
 import { removeObjects, selectedTargets } from './objectActions';
-import { Favorites, QuickSearch } from './QuickSearch';
+import { Favorites } from './QuickSearch';
 import { useModules, useEnabled } from './professions';
 import { Ribbon } from './Ribbon';
 import {
@@ -527,59 +527,7 @@ export function App() {
         <a className="skip-workspace" href="#project-workspace">
           {t('app.skipWorkspace')}
         </a>
-        <header className="titlebar">
-          <Logo height={30} narrow />
-          <input
-            className="project-name"
-            disabled={busy || !ready}
-            aria-label={t('project.name')}
-            value={nameDraft}
-            title={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            onBlur={commitName}
-            onKeyDown={(e) => e.key === 'Enter' && commitName()}
-          />
-          <span className="save-label" data-state={saveState} data-testid="save-state">
-            {t('buildings.' + saveState)}
-          </span>
-          <div className="history-tools">
-            {' '}
-            <Tooltip
-              content={`${undoName ? t('history.undo', { name: undoName }) : t('action.undo')} (Ctrl+Z)`}
-              relationship="description"
-            >
-              <Button
-                appearance="transparent"
-                className="titlebar-btn"
-                icon={<ArrowUndoRegular />}
-                onClick={undo}
-                disabled={!canUndo}
-                aria-keyshortcuts="Control+Z"
-                aria-label={t('action.undo')}
-              />
-            </Tooltip>
-            <Tooltip
-              content={`${redoName ? t('history.redo', { name: redoName }) : t('action.redo')} (Ctrl+Y)`}
-              relationship="description"
-            >
-              <Button
-                appearance="transparent"
-                className="titlebar-btn"
-                icon={<ArrowRedoRegular />}
-                onClick={redo}
-                disabled={!canRedo}
-                aria-keyshortcuts="Control+Y"
-                aria-label={t('action.redo')}
-              />
-            </Tooltip>
-            <HistoryButton disabled={!ready || busy} />
-          </div>
-          <Favorites simple={simple} disabled={!ready || busy} />
-          <QuickSearch key={project.id} simple={simple} disabled={!ready || busy} />
-          <FindingsToggle />
-          <HelpToggle />
-          <BugReport />
-        </header>
+
         <input
           ref={fileInput}
           type="file"
@@ -609,6 +557,68 @@ export function App() {
           />
         )}
         <Ribbon
+          titlebar={(areas) => (
+            <header className="titlebar">
+              <Logo height={30} narrow />
+              <div className="project-summary">
+                <input
+                  className="project-name"
+                  disabled={busy || !ready}
+                  aria-label={t('project.name')}
+                  value={nameDraft}
+                  title={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  onBlur={commitName}
+                  onKeyDown={(e) => e.key === 'Enter' && commitName()}
+                />
+                <span
+                  className="save-label"
+                  title={t('buildings.' + saveState)}
+                  data-state={saveState}
+                  data-testid="save-state"
+                >
+                  {t('buildings.' + saveState)}
+                </span>
+              </div>
+              <div className="history-tools">
+                {' '}
+                <Tooltip
+                  content={`${undoName ? t('history.undo', { name: undoName }) : t('action.undo')} (Ctrl+Z)`}
+                  relationship="description"
+                >
+                  <Button
+                    appearance="transparent"
+                    className="titlebar-btn"
+                    icon={<ArrowUndoRegular />}
+                    onClick={undo}
+                    disabled={!canUndo}
+                    aria-keyshortcuts="Control+Z"
+                    aria-label={t('action.undo')}
+                  />
+                </Tooltip>
+                <Tooltip
+                  content={`${redoName ? t('history.redo', { name: redoName }) : t('action.redo')} (Ctrl+Y)`}
+                  relationship="description"
+                >
+                  <Button
+                    appearance="transparent"
+                    className="titlebar-btn"
+                    icon={<ArrowRedoRegular />}
+                    onClick={redo}
+                    disabled={!canRedo}
+                    aria-keyshortcuts="Control+Y"
+                    aria-label={t('action.redo')}
+                  />
+                </Tooltip>
+                <HistoryButton disabled={!ready || busy} />
+              </div>
+              {areas}
+              <FindingsToggle />
+              <HelpToggle />
+              <BugReport />
+            </header>
+          )}
+          favorites={<Favorites simple={simple} disabled={!ready || busy} />}
           simple={simple && mainView === 'plan'}
           onFull={() => changeMode(false)}
           disabled={!ready || busy}
@@ -707,7 +717,7 @@ export function App() {
             <LightingWindow />
             <AreaWindows />
             <FindingsPanel />
-            <HelpPanel simple={simple} />
+            <HelpPanel key={project.id} simple={simple} disabled={!ready || busy} />
             <ObjectMenu />
 
             <div className="canvas" ref={canvasBox} hidden={!!home || mainView !== 'plan'}>

@@ -375,10 +375,9 @@ function AutoRouteButton() {
   );
 }
 
-/** Dvě akce zapojení, stejné ve všech pohledech oblasti: pokračují na výkresu. */
+/** Akce z pohledů zapojení pokračují na výkresu. */
 function ViewActions(props: { view: MainView }) {
   const { t } = useTranslation();
-  if (!WIRING_VIEWS.includes(props.view)) return null;
   return (
     <>
       <Group label={t(`view.${props.view}`)}>
@@ -396,8 +395,16 @@ function ViewActions(props: { view: MainView }) {
 }
 
 const setProfession = (active: Profession) => useModules.setState({ active });
-const WIRING_VIEWS: MainView[] = ['topology', 'circuits', 'cables', 'knx'];
-const ELECTRO_VIEWS: MainView[] = [...WIRING_VIEWS, 'panel', 'rack', 'alarm'];
+const ROUTING_VIEWS: MainView[] = ['topology', 'circuits', 'knx'];
+const ELECTRO_VIEWS: MainView[] = [
+  'topology',
+  'circuits',
+  'cables',
+  'knx',
+  'panel',
+  'rack',
+  'alarm',
+];
 
 export interface FileActions {
   onSave: () => void;
@@ -470,6 +477,8 @@ function HiddenGroupsMenu() {
 }
 
 export function Ribbon(props: {
+  titlebar: (areas: ReactNode) => ReactNode;
+  favorites: ReactNode;
   file: FileActions;
   simple: boolean;
   /** Přepne z jednoduchého režimu do úplného. */
@@ -670,16 +679,13 @@ export function Ribbon(props: {
   const building = area === 'plan';
   const electro = area === 'wiring';
   const plan = mainView === 'plan';
+  const routingActions = ROUTING_VIEWS.includes(mainView);
   const simpleTools: Tool[] = building
     ? ['select', 'wall', 'opening', 'room', 'equipment']
     : ['select', 'device'];
   return (
-    <div
-      className={props.simple ? 'ribbon basic-tools' : 'ribbon'}
-      data-testid={props.simple ? 'basic-tools' : undefined}
-    >
-      {mcp}
-      <div className="ribbon-head">
+    <>
+      {props.titlebar(
         <nav className="areas" aria-label={t('area.title')}>
           {homeArea}
           {available.map((a) => (
@@ -696,228 +702,243 @@ export function Ribbon(props: {
           ))}
           {!disabled.includes('budget') && <RoomBudget area disabled={props.disabled} />}
           {!disabled.includes('site') && <SiteDiary disabled={props.disabled} />}
-        </nav>
-        <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
-          {home ? (
-            homeViews
-          ) : (
-            <>
-              {building && !props.simple && (
-                <button
-                  type="button"
-                  data-testid="plan-plan"
-                  aria-pressed="true"
-                  onClick={() => openArea('plan')}
-                >
-                  {t('ribbon.draw')}
-                </button>
-              )}
-              {electro && !props.simple && (
-                <>
+        </nav>,
+      )}
+      <div
+        className={props.simple ? 'ribbon basic-tools' : 'ribbon'}
+        data-testid={props.simple ? 'basic-tools' : undefined}
+      >
+        {mcp}
+        <div className="ribbon-head">
+          <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
+            {home ? (
+              homeViews
+            ) : (
+              <>
+                {building && !props.simple && (
                   <button
                     type="button"
-                    data-testid="plan-electro"
-                    aria-pressed={plan}
-                    onClick={() => openArea('wiring', true)}
+                    data-testid="plan-plan"
+                    aria-pressed="true"
+                    onClick={() => openArea('plan')}
                   >
                     {t('ribbon.draw')}
                   </button>
-                  {ELECTRO_VIEWS.map((v) => (
+                )}
+                {electro && !props.simple && (
+                  <>
                     <button
-                      key={v}
                       type="button"
-                      aria-pressed={mainView === v}
-                      title={t(`view.${v}`)}
-                      data-testid={v === 'panel' ? 'area-panels' : `view-${v}`}
-                      onClick={() => setMainView(v)}
+                      data-testid="plan-electro"
+                      aria-pressed={plan}
+                      onClick={() => openArea('wiring', true)}
                     >
-                      {t(
-                        v === 'panel'
-                          ? 'area.panels'
-                          : v === 'rack' || v === 'cables'
-                            ? `area.${v}`
-                            : `view.${v}`,
-                      )}
+                      {t('ribbon.draw')}
                     </button>
-                  ))}
-                </>
-              )}
-              {plan && electro && <Lighting disabled={props.disabled} />}
-              {plan && !disabled.includes('plan') && <BuildingPreview disabled={props.disabled} />}
-            </>
-          )}
+                    {ELECTRO_VIEWS.map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={mainView === v}
+                        title={t(`view.${v}`)}
+                        data-testid={v === 'panel' ? 'area-panels' : `view-${v}`}
+                        onClick={() => setMainView(v)}
+                      >
+                        {t(
+                          v === 'panel'
+                            ? 'area.panels'
+                            : v === 'rack' || v === 'cables'
+                              ? `area.${v}`
+                              : `view.${v}`,
+                        )}
+                      </button>
+                    ))}
+                  </>
+                )}
+                {plan && electro && <Lighting disabled={props.disabled} />}
+                {plan && !disabled.includes('plan') && (
+                  <BuildingPreview disabled={props.disabled} />
+                )}
+              </>
+            )}
+          </div>
+          {props.favorites}
+          {!home &&
+            plan &&
+            (props.simple ? (
+              <button
+                type="button"
+                className="view-menu"
+                data-testid="mode-full"
+                title={t('setup.fullHint')}
+                onClick={props.onFull}
+              >
+                {t('setup.full')}
+              </button>
+            ) : (
+              <ViewMenu />
+            ))}
         </div>
-        {!home &&
-          plan &&
-          (props.simple ? (
-            <button
-              type="button"
-              className="view-menu"
-              data-testid="mode-full"
-              title={t('setup.fullHint')}
-              onClick={props.onFull}
-            >
-              {t('setup.full')}
-            </button>
-          ) : (
-            <ViewMenu />
-          ))}
-      </div>
-      {!home && mainView !== 'rack' && mainView !== 'alarm' && (
-        <div className={plan && gallery ? 'ribbon-body has-gallery' : 'ribbon-body'}>
-          {props.simple && (building || electro) && (
-            <>
-              {building && (
-                <Big
-                  icon={<DocumentAddRegular />}
-                  label={t('setup.title')}
-                  onClick={props.wizard}
-                />
-              )}
-              {simpleTools.map((id) => (
-                <ToggleButton
-                  key={id}
-                  appearance="subtle"
-                  checked={tool === id}
-                  className="ribbon-btn tool"
-                  icon={TOOL_ICONS[id] ?? <CursorRegular />}
-                  onClick={() => {
-                    select(null);
-                    setTool(id);
-                  }}
-                >
-                  {id === 'opening'
-                    ? t('setup.openings')
-                    : id === 'select'
-                      ? t('setup.select')
-                      : t('tool.' + id)}
-                </ToggleButton>
-              ))}
-              {gallery ? (
-                <PlanGallery />
-              ) : (
-                <>
-                  {electro && <AutoRouteButton />}
-                  {drawing}
+        {!home && (plan || routingActions || mainView === 'panel') && (
+          <div className={plan && gallery ? 'ribbon-body has-gallery' : 'ribbon-body'}>
+            {props.simple && (building || electro) && (
+              <>
+                {building && (
                   <Big
-                    icon={<TableRegular />}
-                    label={t('setup.backup')}
-                    onClick={props.file.onBom}
+                    icon={<DocumentAddRegular />}
+                    label={t('setup.title')}
+                    onClick={props.wizard}
                   />
-                  <Big icon={<SaveRegular />} label={t('setup.save')} onClick={props.file.onSave} />
-                </>
-              )}
-            </>
-          )}
-          <ViewActions view={mainView} />
-          {mainView === 'panel' && panelExport}
-          {building && !props.simple && (
-            <>
-              <Group label={t('ribbon.draw')} toolbar>
-                <ToolButton id="wall" />
-                <ToolButton id="opening" />
-                <ToolButton id="room" />
-                <ToolButton id="equipment" />
-                <ToolButton id="protect" />
-              </Group>
-              {!gallery && drawing}
-              <PlanGallery />
-            </>
-          )}
-          {!building && !electro && (
-            <>
-              <Group label={t(`area.${area}`)} toolbar>
-                <ToolButton id="service" />
-                <ToolButton id="route" />
-              </Group>
-              {gallery ? (
-                <RouteGallery />
-              ) : (
-                <>
-                  <Divider vertical className="ribbon-sep" />
-                  <Group label={t('services.group')}>
-                    {area === 'heating' && (
+                )}
+                {simpleTools.map((id) => (
+                  <ToggleButton
+                    key={id}
+                    appearance="subtle"
+                    checked={tool === id}
+                    className="ribbon-btn tool"
+                    icon={TOOL_ICONS[id] ?? <CursorRegular />}
+                    onClick={() => {
+                      select(null);
+                      setTool(id);
+                    }}
+                  >
+                    {id === 'opening'
+                      ? t('setup.openings')
+                      : id === 'select'
+                        ? t('setup.select')
+                        : t('tool.' + id)}
+                  </ToggleButton>
+                ))}
+                {gallery ? (
+                  <PlanGallery />
+                ) : (
+                  <>
+                    {electro && <AutoRouteButton />}
+                    {drawing}
+                    <Big
+                      icon={<TableRegular />}
+                      label={t('setup.backup')}
+                      onClick={props.file.onBom}
+                    />
+                    <Big
+                      icon={<SaveRegular />}
+                      label={t('setup.save')}
+                      onClick={props.file.onSave}
+                    />
+                  </>
+                )}
+              </>
+            )}
+            {routingActions && <ViewActions view={mainView} />}
+            {mainView === 'panel' && panelExport}
+            {building && !props.simple && (
+              <>
+                <Group label={t('ribbon.draw')} toolbar>
+                  <ToolButton id="wall" />
+                  <ToolButton id="opening" />
+                  <ToolButton id="room" />
+                  <ToolButton id="equipment" />
+                  <ToolButton id="protect" />
+                </Group>
+                {!gallery && drawing}
+                <PlanGallery />
+              </>
+            )}
+            {!building && !electro && (
+              <>
+                <Group label={t(`area.${area}`)} toolbar>
+                  <ToolButton id="service" />
+                  <ToolButton id="route" />
+                </Group>
+                {gallery ? (
+                  <RouteGallery />
+                ) : (
+                  <>
+                    <Divider vertical className="ribbon-sep" />
+                    <Group label={t('services.group')}>
+                      {area === 'heating' && (
+                        <Big
+                          icon={<TemperatureRegular />}
+                          label={t('heat.title')}
+                          onClick={() => runFunction('plan.heat')}
+                          testId="open-heat"
+                        />
+                      )}
                       <Big
-                        icon={<TemperatureRegular />}
-                        label={t('heat.title')}
-                        onClick={() => runFunction('plan.heat')}
-                        testId="open-heat"
+                        icon={<ClipboardTaskListLtrRegular />}
+                        label={t('services.open')}
+                        onClick={() => runFunction('plan.services')}
+                        testId="open-services"
                       />
-                    )}
-                    <Big
-                      icon={<ClipboardTaskListLtrRegular />}
-                      label={t('services.open')}
-                      onClick={() => runFunction('plan.services')}
-                      testId="open-services"
-                    />
-                  </Group>
-                  {drawing}
-                </>
-              )}
-            </>
-          )}
-          {electro && plan && !props.simple && (
-            <>
-              <Group label={t('ribbon.tools')} toolbar>
-                <ToolButton id="device" />
-                <ToolButton id="route" alsoOn={['riser']} />
-              </Group>
-              {!gallery && (
-                <>
-                  <Divider vertical className="ribbon-sep" />
-                  <Group label={t('ribbon.design')}>
-                    <AutoRouteButton />
-                  </Group>
-                  <Divider vertical className="ribbon-sep" />
-                  <Group label={t('energy.group')}>
-                    <Big
-                      icon={<WeatherSunnyRegular />}
-                      label={t('energy.open')}
-                      onClick={() => runFunction('plan.energy')}
-                      testId="open-energy"
-                    />
-                    <Big
-                      icon={<FlashRegular />}
-                      label={t('earthing.open')}
-                      onClick={() => runFunction('plan.earthing')}
-                      testId="open-earthing"
-                    />
-                  </Group>
-                  {drawing}
-                </>
-              )}
-              <DcRibbon />
-              <RouteGallery />
-            </>
-          )}
-        </div>
-      )}
-      {dialog === 'drawing' && (
-        <Suspense fallback={null}>
-          <FloorDrawingDialog onClose={closeDialog} />
-        </Suspense>
-      )}
-      {dialog === 'energy' && (
-        <Suspense fallback={null}>
-          <EnergyDialog onClose={closeDialog} />
-        </Suspense>
-      )}
-      {dialog === 'earthing' && (
-        <Suspense fallback={null}>
-          <EarthingDialog onClose={closeDialog} />
-        </Suspense>
-      )}
-      {dialog === 'heat' && (
-        <Suspense fallback={null}>
-          <HeatDialog onClose={closeDialog} />
-        </Suspense>
-      )}
-      {dialog === 'services' && (
-        <Suspense fallback={null}>
-          <ServicesDialog onClose={closeDialog} />
-        </Suspense>
-      )}
-    </div>
+                    </Group>
+                    {drawing}
+                  </>
+                )}
+              </>
+            )}
+            {electro && plan && !props.simple && (
+              <>
+                <Group label={t('ribbon.tools')} toolbar>
+                  <ToolButton id="device" />
+                  <ToolButton id="route" alsoOn={['riser']} />
+                </Group>
+                {!gallery && (
+                  <>
+                    <Divider vertical className="ribbon-sep" />
+                    <Group label={t('ribbon.design')}>
+                      <AutoRouteButton />
+                    </Group>
+                    <Divider vertical className="ribbon-sep" />
+                    <Group label={t('energy.group')}>
+                      <Big
+                        icon={<WeatherSunnyRegular />}
+                        label={t('energy.open')}
+                        onClick={() => runFunction('plan.energy')}
+                        testId="open-energy"
+                      />
+                      <Big
+                        icon={<FlashRegular />}
+                        label={t('earthing.open')}
+                        onClick={() => runFunction('plan.earthing')}
+                        testId="open-earthing"
+                      />
+                    </Group>
+                    {drawing}
+                  </>
+                )}
+                <DcRibbon />
+                <RouteGallery />
+              </>
+            )}
+          </div>
+        )}
+        {dialog === 'drawing' && (
+          <Suspense fallback={null}>
+            <FloorDrawingDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+        {dialog === 'energy' && (
+          <Suspense fallback={null}>
+            <EnergyDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+        {dialog === 'earthing' && (
+          <Suspense fallback={null}>
+            <EarthingDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+        {dialog === 'heat' && (
+          <Suspense fallback={null}>
+            <HeatDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+        {dialog === 'services' && (
+          <Suspense fallback={null}>
+            <ServicesDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+      </div>
+    </>
   );
 }
 

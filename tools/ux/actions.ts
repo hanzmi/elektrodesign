@@ -284,7 +284,7 @@ export const actions: Action[] = [
   a(
     'app.search',
     'Najít funkci nebo objekt',
-    'Horní lišta → Hledat',
+    'Horní lišta → Nápověda → Hledat',
     '',
     {
       'QuickSearch.tsx': [
@@ -300,7 +300,7 @@ export const actions: Action[] = [
   a(
     'app.favorites',
     'Připnout, seřadit a spustit oblíbené funkce',
-    'Horní lišta → Hledat → Připnout nebo Upravit oblíbené, pak horní lišta',
+    'Horní lišta → Nápověda → Hledat → Připnout nebo Upravit oblíbené, pak horní lišta',
     '',
     { 'QuickSearch.tsx': ['*'] },
     'quick-search',
@@ -1229,7 +1229,7 @@ export const actions: Action[] = [
   a(
     'cable.export',
     'Stáhnout kabelovou tabulku XLSX',
-    'Domů → Exporty nebo Elektro → Nastavení elektro → Export kabelové tabulky',
+    'Domů → Exporty nebo Elektro → Nastavení → Export kabelové tabulky',
     'Kabely → Export kabelové tabulky',
     { 'editor/CableExport.tsx': ['*'] },
     'routes',
@@ -1260,7 +1260,7 @@ export const actions: Action[] = [
     'route.draw',
     'Nakreslit kabelovou trasu',
     'Elektro → Trasa → uložení, Elektro → Nakreslit trasu, Postup projektu',
-    'Elektro → Trasa → uložení, KNX a Kabely → Nakreslit trasu, Postup projektu',
+    'Elektro → Trasa → uložení, Topologie, Obvody a KNX → Nakreslit trasu, Postup projektu',
     {
       'Ribbon.tsx': ['laying.${v}', 'view-draw-route'],
       'editor/Panels.tsx': ['route-tool-target', 'route-tool-height'],
@@ -1723,7 +1723,6 @@ export const actions: Action[] = [
       'editor/RackSettings.tsx': ['*'],
       'editor/RackView.tsx': [
         'rack.create',
-
         'rack-label',
         'rack-height',
         'rack-width',

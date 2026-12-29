@@ -121,7 +121,9 @@ test('funkce, obvod a stejnojmenné místnosti z klávesnice a zpět', async ({ 
 test('bez výsledku, Escape vrátí fokus, cizí projekt a zamčený prvek', async ({ page }) => {
   await open(page, house());
   await selectMode(page);
-  const button = page.getByTestId('quick-search');
+  await expect(page.locator('.titlebar').getByTestId('quick-search')).toHaveCount(0);
+  await page.getByTestId('help-toggle').click();
+  const button = page.getByTestId('help-panel').getByTestId('quick-search');
   await button.click();
   await input(page).fill('xyzxyz');
   await expect(page.getByTestId('quick-search-window')).toContainText('Nic neodpovídá');
@@ -182,7 +184,7 @@ test('oblíbené: připnout, seřadit, vydrží obnovení, nezvětší lištu a 
   );
 
   // užší okno: zbytek je v nabídce
-  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.setViewportSize({ width: 880, height: 800 });
   await expect(page.getByTestId('favorites-more')).toBeVisible();
   await shot(page, 'uzsi');
   await page.getByTestId('favorites-more').click();
@@ -193,6 +195,7 @@ test('oblíbené: připnout, seřadit, vydrží obnovení, nezvětší lištu a 
   await expect(page.getByTestId('favorites-more')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await shot(page, 'telefon');
+  await page.getByTestId('help-toggle').click();
   await page.getByTestId('quick-search').click();
   await page.getByTestId('search-edit-pins').click();
   await page.getByRole('button', { name: 'Odepnout Navrhnout trasy', exact: true }).click();

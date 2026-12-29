@@ -7,6 +7,9 @@ test('Nastavení elektro funguje i bez připojených prvků a sdílí hodnoty s 
   await newProject(page);
   await openView(page, 'cables');
   await expect(page.getByTestId('view-cables')).toHaveText('Nastavení');
+  await expect(page.getByTestId('auto-route-open')).toHaveCount(0);
+  await expect(page.getByTestId('view-draw-route')).toHaveCount(0);
+  await expect(page.locator('.ribbon-body')).toHaveCount(0);
   const led = page.getByTestId('project-led-max-drop');
   await expect(led).toBeVisible();
   await expect(led).toHaveValue('');

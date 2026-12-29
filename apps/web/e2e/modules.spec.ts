@@ -57,7 +57,7 @@ for (const simple of [false, true])
       'catalog-panel',
     ])
       await expect(id(key)).toHaveCount(0);
-    await id('quick-search').click();
+    await page.keyboard.press('Control+k');
     await id('quick-search-input').fill('osvětlení');
     await expect(id('found-plan.lighting')).toHaveCount(0);
     await page.keyboard.press('Escape');
