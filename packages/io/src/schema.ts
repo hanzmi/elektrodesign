@@ -307,6 +307,17 @@ const energyControlled = {
   to: energyHour,
   control: z.enum(['direct', 'surplus']),
 };
+const sourceText = z.string().trim().min(1).max(500);
+export const earthingSettingsSchema = z.strictObject({
+  lps: z.boolean().optional(),
+  lpsSource: sourceText.optional(),
+  minDowns: z.int().positive().max(1000).optional(),
+  maxSpacingM: z.number().positive().max(1000).optional(),
+  maxOhm: z.number().positive().max(100_000).optional(),
+  limitsSource: sourceText.optional(),
+  measuredOhm: z.number().nonnegative().max(100_000).optional(),
+  measuredBy: sourceText.optional(),
+});
 export const energySettingsSchema = z.strictObject({
   latitude: z.number().min(-66).max(66).optional(),
   source: z.string().optional(),
@@ -767,6 +778,7 @@ export const routeSchema = z.strictObject({
   diameterMm: z.number().positive().optional(),
   boreMm: z.number().positive().optional(),
   medium: z.enum(PIPE_MEDIA).optional(),
+  material: z.string().trim().min(1).optional(),
 });
 export const serviceUnitSchema = z.strictObject({
   ...entity,
@@ -1035,6 +1047,7 @@ export const projectSchema = z
     units: z.record(z.string(), serviceUnitSchema),
     heat: heatSettingsSchema.optional(),
     energy: energySettingsSchema.optional(),
+    earthing: earthingSettingsSchema.optional(),
     serviceSettings: z
       .strictObject({ minSlopePct: z.number().positive().max(100).optional() })
       .optional(),

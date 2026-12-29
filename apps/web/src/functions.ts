@@ -36,7 +36,7 @@ const tool = (id: Tool) => () => {
   store().setTool(id);
 };
 /** Okno nad výkresem, které drží lišta. */
-const dialog = (id: 'services' | 'heat' | 'energy' | 'drawing') => () => {
+const dialog = (id: 'services' | 'heat' | 'energy' | 'earthing' | 'drawing') => () => {
   view('plan')();
   useNavStore.setState({ dialog: id });
 };
@@ -96,6 +96,7 @@ export const FUNCTIONS: readonly AppFunction[] = [
   f('plan.services', 'services.open', dialog('services')),
   f('plan.heat', 'heat.open', dialog('heat')),
   f('plan.energy', 'energy.open', dialog('energy')),
+  f('plan.earthing', 'earthing.open', dialog('earthing')),
   f('plan.drawing', 'setup.drawing', dialog('drawing'), { simple: true, floor: true }),
   f('wiring.topology', 'view.topology', view('topology')),
   f('wiring.circuits', 'view.circuits', view('circuits')),

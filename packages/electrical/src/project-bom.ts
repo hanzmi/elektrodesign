@@ -22,7 +22,12 @@ import {
   type MasonryMaterial,
 } from '@ed/geometry';
 import { disciplineOf, rackLinkReport, rackModels } from '@ed/lowvoltage';
-import { type ServiceQuantity, floorPipe, serviceQuantities } from '@ed/services';
+import {
+  type ServiceQuantity,
+  earthingQuantities,
+  floorPipe,
+  serviceQuantities,
+} from '@ed/services';
 import {
   billOfMaterials,
   projectCatalogItems,
@@ -419,12 +424,14 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
       );
   }
 
-  // ------------------------------------------------------------------ potrubí a zařízení TZB
-  for (const { key, sources, ...q } of [...serviceQuantities(p), ...floorPipe(p)]) {
+  // ------------------------------------------------------------------ potrubí, zařízení TZB a uzemnění
+  const earthing = earthingQuantities(p);
+  for (const x of [...serviceQuantities(p), ...floorPipe(p), ...earthing]) {
+    const { key, sources, ...q } = x;
     const row = line(
       `${q.item}:${key}`,
       { group: q.item, ...omit(q, 'qty') },
-      'services',
+      earthing.includes(x) ? 'electrical' : 'services',
       q.item === 'pipe' ? 'm' : 'ks',
     );
     for (const s of sources) add(row, { ...s, roomId: null, missing: 0 });

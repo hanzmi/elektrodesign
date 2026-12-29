@@ -646,6 +646,18 @@ export const features = {
       'Fotovoltaika, baterie a řízení spotřeby. Bez dayId vrátí zadání a souhrn každého dne: výroba, spotřeba, odběr, přetok, nevyužitá výroba, ztráty baterie, nejvyšší odběr, podíl vlastní spotřeby, energie wallboxu a neobsloužená záloha při výpadku. S dayId přidá průběh po 15 minutách. Zadání zapisuje příkaz project.setEnergy přes edit_project; nahradí celé předchozí zadání, proto vyjděte z pole energy. Čas je sluneční, výroba z polohy Slunce a jasné oblohy, nebo 24 vlastních hodnot pvKw u dne.',
     schema: z.strictObject({ dayId: z.string().optional() }),
   },
+  earthing_check: {
+    mode: 'read',
+    description:
+      'Uzemnění, hromosvod a ochranné pospojování. view: issues = nálezy s místem a gaps = chybějící podklady, downs = svody se spojením, zkušební svorkou a rozestupem po uzavřeném vedení, panels = hlavní rozvaděče a jejich SPD, bonds = vývody pospojování, quantities = vodiče v metrech a kusy, inputs = zadané podklady. Vodiče kreslí route.addPath s pipe {discipline: earthing, medium: electrode | airTermination | downConductor | bonding, material}, jímač, zemnicí tyč a zkušební svorku unit.save (airRod, earthRod, testJoint), hlavní přípojnici a vývody prvky GEN-MET a GEN-POSP. Připojí se k nejbližšímu uzlu vodiče do 300 mm. Podklady zapisuje project.setEarthing a nahradí celé předchozí zadání. Meze, třídu ochrany ani průřezy aplikace nenavrhuje, hodnoty zadejte jen s doloženým zdrojem. Prostupy vodičů vrátí space_check.',
+    schema: z.strictObject({
+      view: z
+        .enum(['issues', 'downs', 'panels', 'bonds', 'quantities', 'inputs'])
+        .default('issues'),
+      offset: z.int().nonnegative().default(0),
+      limit: z.int().min(1).max(200).default(50),
+    }),
+  },
   heat_check: {
     mode: 'read',
     description:

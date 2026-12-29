@@ -228,7 +228,16 @@ function PipeOptions() {
         onChange={(v) => {
           const [discipline, medium] = v.split('/') as [RouteDiscipline, PipeMedium?];
           updateSettings({
-            routePipe: v ? { ...pipe, discipline, medium: medium ?? null } : null,
+            routePipe: v
+              ? {
+                  ...pipe,
+                  discipline,
+                  medium: medium ?? null,
+                  // materiál patří k účelu vodiče, na jiný se nepřenáší
+                  material: null,
+                  ...(discipline === 'earthing' && { boreMm: null }),
+                }
+              : null,
           });
         }}
       />
@@ -240,12 +249,23 @@ function PipeOptions() {
             testId="route-tool-diameter"
             onCommit={(diameterMm) => updateSettings({ routePipe: { ...pipe, diameterMm } })}
           />
-          <OptionalNumberField
-            label={t('services.bore')}
-            value={pipe.boreMm ?? null}
-            testId="route-tool-bore"
-            onCommit={(boreMm) => updateSettings({ routePipe: { ...pipe, boreMm } })}
-          />
+          {pipe.discipline === 'earthing' ? (
+            <TextField
+              label={t('earthing.material')}
+              value={pipe.material ?? ''}
+              testId="route-tool-material"
+              onCommit={(v) =>
+                updateSettings({ routePipe: { ...pipe, material: v.trim() || null } })
+              }
+            />
+          ) : (
+            <OptionalNumberField
+              label={t('services.bore')}
+              value={pipe.boreMm ?? null}
+              testId="route-tool-bore"
+              onCommit={(boreMm) => updateSettings({ routePipe: { ...pipe, boreMm } })}
+            />
+          )}
         </>
       )}
     </>

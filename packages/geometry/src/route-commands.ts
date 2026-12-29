@@ -108,6 +108,8 @@ export interface PipeSpec {
   diameterMm?: number | null;
   /** Vnitřní průměr; null ho smaže. */
   boreMm?: number | null;
+  /** Vodič uzemnění; null ho smaže. */
+  material?: string | null;
 }
 
 function applyPipe(r: Draft<Route>, p: PipeSpec) {
@@ -127,6 +129,9 @@ function applyPipe(r: Draft<Route>, p: PipeSpec) {
     if (v != null) r[key] = v;
     if (v === null || !isPipe(r.discipline)) delete r[key];
   }
+  if (p.material?.trim()) r.material = p.material.trim();
+  if ((p.material !== undefined && !p.material?.trim()) || r.discipline !== 'earthing')
+    delete r.material;
   if (r.boreMm && r.diameterMm && r.boreMm > r.diameterMm)
     throw new CommandError('Vnitřní průměr nemůže být větší než vnější.');
 }
@@ -246,12 +251,13 @@ export const addRiser = defineCommand<{
     .find((x) => isPipe(x.discipline));
   if (pipe) {
     const riser = d.routes[routeId]!;
-    const { discipline, medium, diameterMm, boreMm } = pipe;
+    const { discipline, medium, diameterMm, boreMm, material } = pipe;
     applyPipe(riser, {
       discipline,
       ...(medium && { medium }),
       ...(diameterMm && { diameterMm }),
       ...(boreMm && { boreMm }),
+      ...(material && { material }),
     });
   }
   const id = ctx.ids.next();

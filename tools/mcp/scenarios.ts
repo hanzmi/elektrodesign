@@ -572,6 +572,13 @@ export const scenarios: Scenario[] = [
     ribbon: ['energy.open'],
   },
   {
+    name: 'Uzemnění, hromosvod a pospojování',
+    files: ['editor/EarthingDialog.tsx'],
+    tools: ['earthing_check', 'space_check', 'bill_of_materials'],
+    commands: ['project.setEarthing'],
+    ribbon: ['earthing.open'],
+  },
+  {
     name: 'Výměna stavby přes IFC',
     files: ['editor/IfcDialog.tsx', 'editor/IfcExport.tsx'],
     tools: ['ifc_check', 'export_document'],

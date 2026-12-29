@@ -3062,7 +3062,8 @@
       "waste": "kanalizace",
       "heating": "vytápění",
       "ventilation": "větrání",
-      "gas": "plyn"
+      "gas": "plyn",
+      "earthing": "uzemnění a hromosvod"
     },
     "diameter": "Vnější průměr s izolací (mm)",
     "separation": {
@@ -4312,7 +4313,11 @@
       "hot": "Teplá voda",
       "circulation": "Cirkulace",
       "irrigation": "Závlaha",
-      "sewage": "Kanalizace"
+      "sewage": "Kanalizace",
+      "electrode": "Zemnič",
+      "airTermination": "Jímací vedení",
+      "downConductor": "Svod",
+      "bonding": "Ochranné pospojování"
     },
     "kind": {
       "ahu": "Větrací jednotka",
@@ -4335,7 +4340,10 @@
       "irrigationValve": "Závlahový ventil",
       "sprinkler": "Postřikovač",
       "dripLine": "Kapková závlaha",
-      "manifold": "Rozdělovač podlahového vytápění"
+      "manifold": "Rozdělovač podlahového vytápění",
+      "airRod": "Jímač",
+      "earthRod": "Zemnicí tyč",
+      "testJoint": "Zkušební svorka svodu"
     },
     "short": {
       "ahu": "VZT",
@@ -4358,7 +4366,10 @@
       "irrigationValve": "ZV",
       "sprinkler": "PS",
       "dripLine": "KZ",
-      "manifold": "R"
+      "manifold": "R",
+      "airRod": "J",
+      "earthRod": "ZT",
+      "testJoint": "ZS"
     },
     "issue": {
       "noMedium": "Potrubí bez média",
@@ -4525,6 +4536,86 @@
       "backupShort": "Záloha nestačí po celý výpadek"
     },
     "fromSite": "Převzít z místa stavby: {{lat}}°"
+  },
+  "earthing": {
+    "open": "Uzemnění",
+    "title": "Uzemnění, hromosvod a pospojování",
+    "scope": "Kontroluje, co je ve výkresu spojené, a porovnává to s mezemi, které zadáte. Potřebu hromosvodu, třídu ochrany, průřezy ani dostatečnou vzdálenost nepočítá, určí je projektant. Hotový návrh ověřuje projektant a revizní technik.",
+    "draw": "Zakreslit",
+    "device": {
+      "GEN-MET": "Hlavní přípojnice MET",
+      "GEN-POSP": "Vývod pospojování"
+    },
+    "inputs": "Podklady projektanta",
+    "undecided": "Nerozhodnuto",
+    "yes": "ano",
+    "no": "ne",
+    "limit": "mez",
+    "material": "Materiál a rozměr vodiče",
+    "noMaterial": "materiál nezadaný",
+    "purpose": "Účel vodiče",
+    "field": {
+      "lps": "Hromosvod na stavbě",
+      "lpsSource": "Podklad rozhodnutí",
+      "minDowns": "Nejméně svodů",
+      "maxSpacingM": "Největší rozestup svodů (m)",
+      "maxOhm": "Největší odpor uzemnění (Ω)",
+      "limitsSource": "Zdroj mezí",
+      "measuredOhm": "Naměřený odpor (Ω)",
+      "measuredBy": "Kdo a kdy měřil"
+    },
+    "gaps": "Chybějící údaje",
+    "gap": {
+      "lps": "Není rozhodnuto, zda má stavba mít hromosvod.",
+      "lpsSource": "Rozhodnutí o hromosvodu nemá podklad, například analýzu rizika.",
+      "minDowns": "Nejmenší počet svodů od projektanta.",
+      "maxSpacingM": "Největší rozestup svodů od projektanta.",
+      "maxOhm": "Největší dovolený odpor uzemnění od projektanta.",
+      "limitsSource": "Zadané meze nemají zdroj.",
+      "measuredOhm": "Naměřený odpor uzemnění.",
+      "measuredBy": "Kdo a kdy odpor měřil."
+    },
+    "noIssues": "Bez nálezů ve výkresu.",
+    "issue": {
+      "noMedium": "Vedení nemá účel",
+      "noMaterial": "Vedení nemá materiál",
+      "airMissing": "Hromosvod je požadovaný, jímací vedení ani jímač nejsou zakreslené",
+      "airUnwanted": "Podle podkladů hromosvod nemá být, ve výkresu ale je",
+      "electrodeMissing": "Není zakreslený zemnič",
+      "metMissing": "Není zakreslená hlavní přípojnice MET",
+      "metOpen": "Hlavní přípojnice není spojená se zemničem",
+      "bondOpen": "Vývod pospojování není spojený s hlavní přípojnicí",
+      "panelOpen": "Hlavní rozvaděč není spojený s hlavní přípojnicí",
+      "rodOpen": "Tyč není připojená k vodiči",
+      "airNoDown": "Jímací vedení nemá svod",
+      "downNoAir": "Svod není spojený s jímací soustavou",
+      "downNoEarth": "Svod není spojený se zemničem",
+      "downNoJoint": "Svod nemá zakreslenou zkušební svorku",
+      "jointOpen": "Zkušební svorka neleží na svodu",
+      "downsFew": "Svodů je méně, než požaduje projektant",
+      "spacingOver": "Rozestup svodů je větší než zadaná mez",
+      "spacingUnknown": "Rozestup nejde určit, svody nespojuje uzavřené vedení",
+      "ohmOver": "Naměřený odpor je větší než zadaná mez",
+      "spdMissing": "Stavba má hromosvod, hlavní rozvaděč je bez přepěťové ochrany",
+      "spdNoType": "Přepěťová ochrana hlavního rozvaděče nemá zadaný typ",
+      "spdNotT1": "Stavba má hromosvod, v hlavním rozvaděči není přepěťová ochrana T1. Posoudí projektant"
+    },
+    "downs": "Svody",
+    "column": {
+      "down": "Svod",
+      "length": "Délka (m)",
+      "air": "Jímač",
+      "earth": "Zemnič",
+      "joint": "Svorka",
+      "next": "K dalšímu (m)"
+    },
+    "panels": "Hlavní rozvaděče a přepěťové ochrany",
+    "panel": "{{name}}: k přípojnici MET {{state}}, přepěťová ochrana {{spd}}",
+    "connected": "připojený",
+    "notConnected": "nepřipojený",
+    "spdUnknown": "bez typu",
+    "spdNone": "žádná",
+    "passages": "Prostupy vodičů stavbou"
   },
   "ifc": {
     "title": "Výměna stavby přes IFC",
@@ -5630,7 +5721,8 @@
         "services": "TZB potrubí voda kanalizace vzduch",
         "heat": "podlahové topení teplo výkon",
         "energy": "fotovoltaika baterie spotřeba",
-        "drawing": "výkresy podlaží export půdorys tisk"
+        "drawing": "výkresy podlaží export půdorys tisk",
+        "earthing": "hromosvod LPS zemnič svod jímač pospojování MET zemnění"
       },
       "wiring": {
         "topology": "schéma strom napájení",
@@ -5884,7 +5976,8 @@
         "setServices": "Změnit nastavení rozvodů TZB",
         "setStripSpec": "Změnit údaje LED pásku",
         "updatePlacementDefaults": "Změnit výchozí výšky prvků",
-        "updateSettings": "Změnit nastavení projektu"
+        "updateSettings": "Změnit nastavení projektu",
+        "setEarthing": "Upravit podklady uzemnění"
       },
       "protection": {
         "remove": "Smazat ochrannou zónu",

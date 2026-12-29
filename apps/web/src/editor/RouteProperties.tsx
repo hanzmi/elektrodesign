@@ -164,7 +164,17 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
                 onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, diameterMm: v }))}
               />
             )}
-            {pipe && (
+            {route.discipline === 'earthing' && (
+              <TextField
+                label={t('earthing.material')}
+                value={route.material ?? ''}
+                testId="route-material"
+                onCommit={(v) =>
+                  dispatch(setRouteDiscipline({ id: route.id, material: v.trim() || null }))
+                }
+              />
+            )}
+            {pipe && route.discipline !== 'earthing' && (
               <OptionalNumberField
                 label={t('services.bore')}
                 value={route.boreMm ?? null}
@@ -172,9 +182,13 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
                 onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, boreMm: v }))}
               />
             )}
-            {(route.discipline === 'water' || route.discipline === 'ventilation') && (
+            {(route.discipline === 'water' ||
+              route.discipline === 'ventilation' ||
+              route.discipline === 'earthing') && (
               <SelectField
-                label={t('services.mediumTitle')}
+                label={t(
+                  route.discipline === 'earthing' ? 'earthing.purpose' : 'services.mediumTitle',
+                )}
                 value={route.medium ?? ''}
                 testId="route-medium"
                 options={[

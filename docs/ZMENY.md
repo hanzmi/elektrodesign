@@ -43,3 +43,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Topologie velkého domu se otevře hned.** U stavby se stovkami prvků trvala přes deset sekund. Posun výkresu pravým tlačítkem už nevybere prvek, na kterém tah skončil.
 
 **Nápověda ukáže, kam se co přesunulo.** Záložka Kde to je teď má dřívější cesty a dnešní místo rovnou otevře. Výkres PDF je znovu na dvě kliknutí přímo z Výkresu. Ctrl + klik vloží zásuvku i tam, kudy u stěny vede kabel.
+
+**Uzemnění, hromosvod a pospojování.** Výkres → Elektro → Uzemnění nakreslí zemnič, jímací vedení, svody a pospojování. Ukáže, co není spojené, porovná svody a odpor se zadanými mezemi a přidá vodiče do výkazu. Podrobnosti jsou v [uzemneni.md](uzemneni.md).
