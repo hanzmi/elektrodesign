@@ -118,15 +118,6 @@ dialog.model3 .conduit-layers input {
   color: #972f14;
 }
 
-.model-head-actions {
-  display: flex;
-  gap: 8px;
-}
-.model-head-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 dialog.elevation.model3.full {
   position: fixed;
   inset: 0;

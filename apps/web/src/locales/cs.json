@@ -942,7 +942,6 @@
     "output": "Export"
   },
   "panel": {
-    "tools": "Nástroje",
     "toolOptions": "Nástroj: {{tool}}",
     "properties": "Vlastnosti",
     "selected": {
@@ -972,7 +971,6 @@
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší. Pravé tlačítko bez rozkreslené stěny, Esc nebo „Zpět na výběr“ kreslení vypne.",
     "wallEdit": "Úpravy stěn: stěny a jejich rohy přetáhnete myší, klik stěnu vybere; u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty). Novou stěnu nakreslíte po volbě typu stěny v horní liště (Obvodová, Nosná, Příčka, SDK).",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
-    "select": "Není zapnutý žádný nástroj – klikem vyberete cokoli: stěnu, otvor, místnost, uzel, prvek, trasu nebo vodič. Po výběru stěny ji můžete posunout, upravit rohy a přepsat kóty. Otvory lze přetahovat a jejich šířku změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
     "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Položíte-li zásuvku či vypínač těsně vedle jiného (nebo na něj Ctrl+klikem), přidá se do jeho rámečku (Alt = bez slučování); obyčejný klik na existující prvek ho vybere; tažením ven z rámečku vypadne, celý rámeček posunete za obrys.",
     "route": "Klikáním zadávejte body trasy (přichytí se k uzlům tras, stěnám a mřížce). Úsek podél stěny se pozná sám. Enter nebo dvojklik ukončí, Esc zruší.",
     "riser": "Klikněte na uzel trasy – vznikne stoupačka do zvoleného podlaží (nový uzel ve stejném místě).",
@@ -986,7 +984,6 @@
     "toolPick": "Klik na existující věc tohoto typu ji vybere, klik jinam kreslí novou (Ctrl+klik kreslí vždy). Nástroj vypnete opětovným klikem na něj nebo Esc – pak jde vybrat cokoli."
   },
   "wall": {
-    "moveLabel": "posun {{offset}} mm",
     "moveBlocked": "posun {{offset}} mm nelze (otvor by se nevešel)",
     "thickness": "Tloušťka (mm)",
     "defaultThickness": "Výchozí tloušťka (mm)",
@@ -1161,9 +1158,7 @@
     "flipSide": "Posuvné dílce na druhou stranu stěny"
   },
   "import": {
-    "section": "Import výkresu",
     "title": "Import půdorysu (PDF nebo obrázek)",
-    "close": "Zavřít",
     "chooseFile": "Vybrat výkres (PDF nebo obrázek)",
     "noFile": "Žádný soubor nevybrán",
     "page": "Stránka",
@@ -1239,7 +1234,6 @@
     "newFloorNote": "Aktuální podlaží není prázdné – import založí nové podlaží.",
     "floorName": "{{n}}. podlaží (import)",
     "apply": "Importovat",
-    "cancel": "Zrušit",
     "undoLabel": "Import půdorysu z PDF",
     "noCode": "bez kódu",
     "reason": {
@@ -1511,7 +1505,6 @@
     "roomTotal": "{{count}} místností · celkem {{area}} m²",
     "title": "Katalog",
     "search": "Hledat",
-    "allCategories": "Všechny kategorie",
     "category": {
       "socket": "Zásuvka 230 V",
       "socket400": "Zásuvka 400 V",
@@ -1949,13 +1942,11 @@
     "unmatched": "Bez přístroje v rozvaděči: {{labels}}",
     "connect": "Připojit prvky u popisků (nejbližší do 1 m, jen dosud nepřipojené): {{count}} připojení",
     "noPosition": "Výkres není zkalibrovaným podkladem tohoto podlaží – popisky se uloží bez polohy a prvky se nepřipojí. Pro připojení naimportujte výkres jako podklad podlaží.",
-    "confirm": "Importovat {{count}} popisků",
-    "cancel": "Zrušit"
+    "confirm": "Importovat {{count}} popisků"
   },
   "panelImport": {
     "open": "Importovat z výkresu (PDF)…",
     "title": "Import rozvaděče z výkresu",
-    "close": "Zavřít",
     "intro": "Vyberte PDF se schématem rozvaděče. Přístroje se rozpoznají z textů výkresu a vloží se jako návrh ke kontrole; ručně upravené a zamčené přístroje se nezmění. Import jde vrátit jedním krokem zpět.",
     "chooseFile": "Vybrat PDF…",
     "noFile": "Soubor nevybrán",
@@ -1989,7 +1980,6 @@
     },
     "differs": "liší se: {{fields}}",
     "confirm": "Importovat ({{create}} nových, {{update}} aktualizovaných)",
-    "cancel": "Zrušit",
     "pending": "Ke kontrole z importu: {{count}}",
     "acceptAll": "Přijmout vše",
     "accept": "Přijmout",
@@ -2009,7 +1999,8 @@
     "tab": {
       "norms": "Přehled norem",
       "compliance": "Soulad s normami",
-      "keys": "Klávesové zkratky"
+      "keys": "Klávesové zkratky",
+      "moved": "Kde to je teď"
     },
     "compliance": {
       "intro": "Matice ukazuje jen rozsah kontrol aplikace. Ani nepřítomnost nálezu nepotvrzuje shodu s ČSN. Veřejné údaje katalogu nejsou zněním normy; návrh musí ověřit projektant. Aplikace nenahrazuje revizi.",
@@ -2047,7 +2038,32 @@
       "checkedAt": "dohledáno {{date}}",
       "noPublic": "Veřejné údaje zatím nedohledány."
     },
-    "renamed": "ElektroDesign se mění na Stavonaut. Vaše stavby, soubory .edc, zálohy i připojení AI fungují dál beze změny."
+    "renamed": "ElektroDesign se mění na Stavonaut. Vaše stavby, soubory .edc, zálohy i připojení AI fungují dál beze změny.",
+    "moved": {
+      "intro": "Ovládání se přeskupilo do oblastí v horní liště. Klik na dnešní místo ho rovnou otevře. Cokoli dalšího najde Hledat (Ctrl+K), i podle původního názvu.",
+      "before": "Dříve",
+      "now": "Teď",
+      "library": "Titulek → Moje stavby, Zálohy",
+      "edc": "Domů → Uložit .edc, Otevřít .edc, Nový projekt",
+      "imports": "Domů → Importovat půdorys, Popisky obvodů, Katalog CSV",
+      "exports": "Domů → Soupis prvků (XLSX)",
+      "mode": "Titulek → Jednoduchý režim, Všechny nástroje",
+      "mcp": "Domů → MCP",
+      "floors": "Domů → Výkresy podlaží",
+      "lighting": "Titulek → Osvětlení",
+      "model3": "Titulek → 3D",
+      "topology": "Lišta → Topologie",
+      "panelCircuits": "Rozvaděč → Obvody, seznam obvodů všech rozvaděčů",
+      "cables": "Lišta → Kabely",
+      "knx": "Lišta → KNX",
+      "propose": "Elektro → Navrhnout zapojení",
+      "routes": "Elektro → Navrhnout trasy",
+      "panel": "Lišta → Rozvaděč",
+      "schemas": "Domů → Schémata rozvaděčů, Dokumentace rozvaděčů",
+      "rack": "Lišta → Rack",
+      "bom": "Titulek → Celkový soupis",
+      "diary": "Titulek → Stavební deník"
+    }
   },
   "findings": {
     "pending": "Přepočítávám kontroly…",
@@ -2830,7 +2846,6 @@
     "phaseLoad": "Obvody na fázích L1 / L2 / L3: {{l1}} / {{l2}} / {{l3}}",
     "changes": "Změny ({{count}})",
     "preview": "Navržené čáry jsou v půdorysu fialově.",
-    "other": "Rozvaděč a sběrnice",
     "change": {
       "connect": "{{device}} → {{to}}",
       "reconnect": "{{device}}: {{from}} → {{to}}",
@@ -2872,11 +2887,7 @@
   },
   "phase": {
     "label": "Fáze",
-    "none": "–",
-    "L1": "L1",
-    "L2": "L2",
-    "L3": "L3",
-    "3f": "3f"
+    "none": "–"
   },
   "knx": {
     "title": "Linie a účastníci",
@@ -3526,9 +3537,7 @@
     "hint": "Vyberte typ v katalogu a kliknutím vložte jeden kus. Další kus stejného typu vložíte jen přes Ctrl + klik na volné místo."
   },
   "floorDrawing": {
-    "open": "Výkres podlaží",
     "dialogTitle": "Výkres podlaží",
-    "close": "Zavřít",
     "scaleLabel": "Měřítko",
     "formatLabel": "Formát (na šířku)",
     "overflow": "Podlaží se na list nevejde ani v jiném měřítku či formátu – část výkresu přesahuje okraj.",
@@ -3715,7 +3724,6 @@
       "ups": "záložní zdroj (UPS)",
       "rps": "záložní napájení (RPS)"
     },
-    "auto": "navrženo",
     "position": "Pozice (U shora)",
     "deviceHeight": "Výška (U)",
     "ports": "Počet portů",
@@ -3723,7 +3731,6 @@
     "devicePower": "Vlastní příkon (W)",
     "drives": "Počet disků",
     "driveSize": "Kapacita disku (TB)",
-    "desktop": "stolní, potřebuje polici",
     "locked": "Zamknout (návrh nemění)",
     "remove": "Odebrat z racku",
     "port": "Port",
@@ -3742,7 +3749,6 @@
       "unknown": "nelze ověřit – doplňte příkon prvků a rozpočet switche",
       "over": "rozpočet překročen",
       "ok": "v rozpočtu",
-      "has": "PoE",
       "budgetW": "PoE rozpočet (W)",
       "missingPorts": "Chybí PoE na portech {{list}}"
     },
@@ -4815,7 +4821,6 @@
       "defects": "S vadami"
     },
     "openN": "neodstraněné vady: {{n}}",
-    "allFixed": "všechny odstraněné",
     "defects": "Vady",
     "addDefect": "+ Vada",
     "defect": "Vada",
@@ -5624,7 +5629,8 @@
         "fit": "přiblížit celý půdorys",
         "services": "TZB potrubí voda kanalizace vzduch",
         "heat": "podlahové topení teplo výkon",
-        "energy": "fotovoltaika baterie spotřeba"
+        "energy": "fotovoltaika baterie spotřeba",
+        "drawing": "výkresy podlaží export půdorys tisk"
       },
       "wiring": {
         "topology": "schéma strom napájení",
@@ -5672,8 +5678,6 @@
     "times": "{{count}}×",
     "more": "a další {{count}}",
     "mcp": "Schválený návrh MCP",
-    "done": "Vráceno: {{name}}",
-    "redone": "Provedeno znovu: {{name}}",
     "command": {
       "alarmLink": {
         "remove": "Smazat připojení zabezpečovačky",

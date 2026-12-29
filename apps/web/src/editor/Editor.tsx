@@ -2618,6 +2618,7 @@ export function Editor(props: {
                 floorId={floorId}
                 colorOf={proposal ? undefined : colorOf}
                 selectable={picks('cable') && !proposal && !routePlan}
+                ctrlDraws={!selectable}
                 bendIndex={bendIndex}
                 onPointClick={setBendIndex}
                 selectedCable={selectedCable}

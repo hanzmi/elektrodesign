@@ -2,6 +2,7 @@ import { normsOverview, rulesForNorm, searchNorms } from '@ed/rules';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFindingNav } from '../findingNav';
+import { MOVED, functionById, functionRefusal, runFunction } from '../functions';
 import { SHORTCUTS } from '../shortcuts';
 import { useProjectStore } from '../store';
 import { ComplianceView } from './ComplianceView';
@@ -27,13 +28,13 @@ export function HelpToggle() {
 }
 
 /** Nápověda: přehled norem pro elektro rozvody s hledáním a vazbou na pravidla kontrol. */
-export function HelpPanel() {
+export function HelpPanel({ simple }: { simple: boolean }) {
   const { t } = useTranslation();
   const open = useProjectStore((s) => s.helpOpen);
   const setOpen = useProjectStore((s) => s.setHelpOpen);
   const { profile } = useRoutingOptions();
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState<'keys' | 'norms' | 'compliance'>('norms');
+  const [tab, setTab] = useState<'keys' | 'norms' | 'compliance' | 'moved'>('norms');
   // nález bez objektu vede na své pravidlo
   const rule = useFindingNav((s) => s.rule);
   useEffect(() => {
@@ -44,7 +45,7 @@ export function HelpPanel() {
   const o = normsOverview;
   return (
     <SideSheet
-      title={t(tab === 'keys' ? 'help.tab.keys' : 'help.normsTitle')}
+      title={t(tab === 'keys' || tab === 'moved' ? `help.tab.${tab}` : 'help.normsTitle')}
       label={t('help.title')}
       closeLabel={t('help.close')}
       className="help-panel"
@@ -59,11 +60,12 @@ export function HelpPanel() {
         label={t('help.title')}
         testId="help-tab-"
         value={tab}
-        options={(['norms', 'compliance', 'keys'] as const).map(
+        options={(['norms', 'compliance', 'keys', 'moved'] as const).map(
           (k) => [k, t(`help.tab.${k}`)] as const,
         )}
         onChange={setTab}
       />
+      {tab === 'moved' && <Moved simple={simple} />}
       {tab === 'keys' && (
         <div className="help-body" data-testid="help-keys">
           <p className="hint">{t('shortcut.intro')}</p>
@@ -189,5 +191,48 @@ export function HelpPanel() {
         </div>
       )}
     </SideSheet>
+  );
+}
+
+/** Kde najdu původní funkci: dřívější cesta, dnešní oblast a tlačítko, které ji otevře. */
+function Moved({ simple }: { simple: boolean }) {
+  const { t } = useTranslation();
+  const floorId = useProjectStore((s) => s.floorId);
+  return (
+    <div className="help-body" data-testid="help-moved">
+      <p className="hint">{t('help.moved.intro')}</p>
+      <table className="help-table">
+        <thead>
+          <tr>
+            <th>{t('help.moved.before')}</th>
+            <th>{t('help.moved.now')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {MOVED.map(([key, id]) => {
+            const x = functionById.get(id)!;
+            const refusal = functionRefusal(x, { simple, floorId });
+            const now = `${t(`search.area.${x.area}`)} → ${t(x.name)}`;
+            return (
+              <tr key={key}>
+                <td>{t(`help.moved.${key}`)}</td>
+                <td>
+                  {refusal ? (
+                    <>
+                      {now}
+                      <div className="help-scope">{t(refusal)}</div>
+                    </>
+                  ) : (
+                    <button className="linklike" onClick={() => runFunction(id)}>
+                      {now}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

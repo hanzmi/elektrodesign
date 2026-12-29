@@ -571,12 +571,6 @@ footer {
   color: var(--muted);
   font-size: 13px;
 }
-.cable-controls .segmented {
-  background: var(--soft);
-  border-radius: 8px;
-  padding: 3px;
-  display: flex;
-}
 .cable-controls button {
   flex: auto;
   white-space: nowrap;
@@ -602,10 +596,6 @@ footer {
   margin: 0.4rem 0 0;
 }
 
-.segmented button.active {
-  background: var(--ui-accent);
-  color: var(--ui-on-accent);
-}
 .connect-popover {
   position: absolute;
   top: 0.5rem;
@@ -680,13 +670,6 @@ button.linklike {
 }
 button.linklike.ctl {
   color: #0e9384;
-}
-.segmented {
-  display: flex;
-  gap: 2px;
-}
-.segmented button {
-  flex: 1;
 }
 .link-status {
   margin: 0;
@@ -1419,31 +1402,10 @@ button.linklike.ctl {
   }
 }
 
-.app .segmented button {
-  min-height: 28px;
-  padding: 2px 10px;
-  border: 0;
-  border-radius: var(--borderRadiusMedium);
-  background: transparent;
-  font-weight: 400;
-}
-
-.app .segmented button:hover:not(:disabled) {
-  background: var(--colorNeutralBackground1Hover);
-}
-
-.app .segmented button.active {
-  background: var(--colorBrandBackground2);
-  color: var(--colorBrandForeground2);
-  font-weight: 600;
-}
 .app .floors button[aria-pressed='true'] {
   background: var(--colorBrandBackground2);
   color: var(--colorBrandForeground2);
   border-color: var(--colorBrandStroke2);
-}
-.app .segmented button {
-  white-space: nowrap;
 }
 
 /* ---- M365 krok 3: dialogy, plovoucí panel návrhu, pohledy, zaškrtávátka, tabulky ---- */
@@ -2761,24 +2723,6 @@ button.linklike.ctl {
   background: #fffbeb;
   font-size: 12px;
 }
-.help-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 6px 12px 0;
-  border-bottom: 1px solid #ddd;
-}
-.help-tabs button {
-  border: 1px solid #ccc;
-  border-bottom: none;
-  background: #f4f4f4;
-  padding: 4px 10px;
-  cursor: pointer;
-  border-radius: 4px 4px 0 0;
-}
-.help-tabs button[aria-selected='true'] {
-  background: #fff;
-  font-weight: 600;
-}
 .compliance-summary {
   display: flex;
   flex-wrap: wrap;
@@ -4065,14 +4009,6 @@ dialog.buildings.setup {
 }
 .app .sidebar :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, button) {
   border-radius: 7px;
-}
-.app .cable-controls .segmented button.active {
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent-strong);
-}
-.app .cable-controls .segmented button:disabled {
-  color: #8593a1;
-  cursor: default;
 }
 
 .link-controls li > button {

@@ -1,0 +1,845 @@
+{
+  "rozměry": [
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Prázdný projekt",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [704, 712],
+      "podíl": 44
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Výkres po otevření",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [704, 712],
+      "podíl": 44
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Výkres, záložka Půdorys",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [704, 712],
+      "podíl": 44
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Výkres, záložka Elektro",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [704, 712],
+      "podíl": 44
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Výkres, záložka Zobrazení",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [704, 712],
+      "podíl": 44
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Domů",
+      "lišty": 82,
+      "titulek": 44,
+      "nabídka": 38,
+      "plocha": [1280, 787],
+      "podíl": 87
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Topologie",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1280, 749],
+      "podíl": 83
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "KNX",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1280, 749],
+      "podíl": 83
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Kabely",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1280, 749],
+      "podíl": 83
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Rozvaděč",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1280, 749],
+      "podíl": 83
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "úplný",
+      "obrazovka": "Rack",
+      "lišty": 82,
+      "titulek": 44,
+      "nabídka": 38,
+      "plocha": [1280, 787],
+      "podíl": 87
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "jednoduchý",
+      "obrazovka": "Prázdný projekt",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [704, 712],
+      "podíl": 44
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "jednoduchý",
+      "obrazovka": "Výkres po otevření",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [704, 712],
+      "podíl": 44
+    },
+    {
+      "okno": "1280 × 900",
+      "režim": "jednoduchý",
+      "obrazovka": "Výkres, nástroj Stěna",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [992, 712],
+      "podíl": 61
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Prázdný projekt",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1344, 892],
+      "podíl": 58
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Výkres po otevření",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1344, 892],
+      "podíl": 58
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Výkres, záložka Půdorys",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1344, 892],
+      "podíl": 58
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Výkres, záložka Elektro",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1344, 892],
+      "podíl": 58
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Výkres, záložka Zobrazení",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1344, 892],
+      "podíl": 58
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Domů",
+      "lišty": 82,
+      "titulek": 44,
+      "nabídka": 38,
+      "plocha": [1920, 967],
+      "podíl": 90
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Topologie",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1920, 929],
+      "podíl": 86
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "KNX",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1920, 929],
+      "podíl": 86
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Kabely",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1920, 929],
+      "podíl": 86
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Rozvaděč",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1920, 929],
+      "podíl": 86
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "úplný",
+      "obrazovka": "Rack",
+      "lišty": 82,
+      "titulek": 44,
+      "nabídka": 38,
+      "plocha": [1920, 967],
+      "podíl": 90
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "jednoduchý",
+      "obrazovka": "Prázdný projekt",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1344, 892],
+      "podíl": 58
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "jednoduchý",
+      "obrazovka": "Výkres po otevření",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1344, 892],
+      "podíl": 58
+    },
+    {
+      "okno": "1920 × 1080",
+      "režim": "jednoduchý",
+      "obrazovka": "Výkres, nástroj Stěna",
+      "lišty": 120,
+      "titulek": 44,
+      "nabídka": 76,
+      "plocha": [1632, 892],
+      "podíl": 70
+    }
+  ],
+  "úlohy": [
+    {
+      "úloha": "Vložit zásuvku",
+      "režim": "úplný",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Zásuvka v katalogu",
+          "druh": "klik"
+        },
+        {
+          "co": "Místo u stěny",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 2,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Vložit zásuvku",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Elektro",
+          "druh": "klik"
+        },
+        {
+          "co": "Zásuvka v katalogu",
+          "druh": "klik"
+        },
+        {
+          "co": "Místo u stěny",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Přiřadit obvod zásuvce",
+      "režim": "úplný",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Zásuvka ve výkresu",
+          "druh": "klik"
+        },
+        {
+          "co": "Připojit k…",
+          "druh": "klik"
+        },
+        {
+          "co": "Přístroj FA1",
+          "druh": "volba"
+        },
+        {
+          "co": "Uložit",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 1,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Přiřadit obvod zásuvce",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Zásuvka ve výkresu",
+          "druh": "klik"
+        },
+        {
+          "co": "Připojit k…",
+          "druh": "klik"
+        },
+        {
+          "co": "Přístroj FA1",
+          "druh": "volba"
+        },
+        {
+          "co": "Uložit",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 1,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Navrhnout automatické trasy",
+      "režim": "úplný",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Zapojení",
+          "druh": "klik",
+          "pohled": "Zapojení"
+        },
+        {
+          "co": "Navrhnout trasy",
+          "druh": "klik",
+          "pohled": "Výkres"
+        },
+        {
+          "co": "Automaticky navrhnout",
+          "druh": "klik"
+        },
+        {
+          "co": "Použít návrh",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 4,
+      "volby": 0,
+      "přepnutí": 2,
+      "rolování": 0
+    },
+    {
+      "úloha": "Navrhnout automatické trasy",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Domů",
+          "druh": "klik",
+          "pohled": "Domů"
+        },
+        {
+          "co": "Nastavení",
+          "druh": "klik"
+        },
+        {
+          "co": "Všechny nástroje",
+          "druh": "klik"
+        },
+        {
+          "co": "Zapojení",
+          "druh": "klik",
+          "pohled": "Zapojení"
+        },
+        {
+          "co": "Navrhnout trasy",
+          "druh": "klik",
+          "pohled": "Výkres"
+        },
+        {
+          "co": "Automaticky navrhnout",
+          "druh": "klik"
+        },
+        {
+          "co": "Použít návrh",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 7,
+      "volby": 0,
+      "přepnutí": 3,
+      "rolování": 0
+    },
+    {
+      "úloha": "Osvětlit místnost",
+      "režim": "úplný",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Osvětlení",
+          "druh": "klik"
+        },
+        {
+          "co": "+ Svítidlo",
+          "druh": "klik"
+        },
+        {
+          "co": "Místo v mapě",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Osvětlit místnost",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Osvětlení",
+          "druh": "klik"
+        },
+        {
+          "co": "+ Svítidlo",
+          "druh": "klik"
+        },
+        {
+          "co": "Místo v mapě",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Uložit zdivo stěny",
+      "režim": "úplný",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Stěna ve výkresu",
+          "druh": "klik"
+        },
+        {
+          "co": "Zdivo a elektroinstalace",
+          "druh": "klik"
+        },
+        {
+          "co": "Uložit ke stěně",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Uložit zdivo stěny",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Stěna ve výkresu",
+          "druh": "klik"
+        },
+        {
+          "co": "Zdivo a elektroinstalace",
+          "druh": "klik"
+        },
+        {
+          "co": "Uložit ke stěně",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Osadit jistič na DIN lištu",
+      "režim": "úplný",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Rozvaděče",
+          "druh": "klik",
+          "pohled": "Rozvaděče"
+        },
+        {
+          "co": "Jistič",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 2,
+      "volby": 0,
+      "přepnutí": 1,
+      "rolování": 0
+    },
+    {
+      "úloha": "Osadit jistič na DIN lištu",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Domů",
+          "druh": "klik",
+          "pohled": "Domů"
+        },
+        {
+          "co": "Nastavení",
+          "druh": "klik"
+        },
+        {
+          "co": "Všechny nástroje",
+          "druh": "klik"
+        },
+        {
+          "co": "Rozvaděče",
+          "druh": "klik",
+          "pohled": "Rozvaděče"
+        },
+        {
+          "co": "Jistič",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 5,
+      "volby": 0,
+      "přepnutí": 2,
+      "rolování": 0
+    },
+    {
+      "úloha": "Vypnout PoE na portu",
+      "režim": "úplný",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Síť",
+          "druh": "klik",
+          "pohled": "Síť"
+        },
+        {
+          "co": "Switch SW1",
+          "druh": "klik",
+          "rolování": true
+        },
+        {
+          "co": "PoE portu 1",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 0,
+      "přepnutí": 1,
+      "rolování": 1
+    },
+    {
+      "úloha": "Vypnout PoE na portu",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Domů",
+          "druh": "klik",
+          "pohled": "Domů"
+        },
+        {
+          "co": "Nastavení",
+          "druh": "klik"
+        },
+        {
+          "co": "Všechny nástroje",
+          "druh": "klik"
+        },
+        {
+          "co": "Síť",
+          "druh": "klik",
+          "pohled": "Síť"
+        },
+        {
+          "co": "Switch SW1",
+          "druh": "klik",
+          "rolování": true
+        },
+        {
+          "co": "PoE portu 1",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 6,
+      "volby": 0,
+      "přepnutí": 2,
+      "rolování": 1
+    },
+    {
+      "úloha": "Exportovat výkres PDF",
+      "režim": "úplný",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Výkres PDF",
+          "druh": "klik"
+        },
+        {
+          "co": "Export PDF",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 2,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Exportovat výkres PDF",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Výkres PDF",
+          "druh": "klik"
+        },
+        {
+          "co": "Export PDF",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 2,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Spustit kontrolu",
+      "režim": "úplný",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Kontroly",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 1,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Spustit kontrolu",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Kontroly",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 1,
+      "volby": 0,
+      "přepnutí": 0,
+      "rolování": 0
+    },
+    {
+      "úloha": "Projít nález a vrátit se",
+      "režim": "úplný",
+      "začátek": "Zapojení",
+      "kroky": [
+        {
+          "co": "Skupina nálezů",
+          "druh": "klik"
+        },
+        {
+          "co": "Nález FA1 bez proudu",
+          "druh": "klik",
+          "pohled": "Rozvaděče"
+        },
+        {
+          "co": "Zpět na seznam",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 0,
+      "přepnutí": 1,
+      "rolování": 0
+    },
+    {
+      "úloha": "Projít nález a vrátit se",
+      "režim": "jednoduchý",
+      "začátek": "Výkres",
+      "kroky": [
+        {
+          "co": "Skupina nálezů",
+          "druh": "klik"
+        },
+        {
+          "co": "Nález FA1 bez proudu",
+          "druh": "klik",
+          "pohled": "Rozvaděče"
+        },
+        {
+          "co": "Zpět na seznam",
+          "druh": "klik"
+        }
+      ],
+      "kliknutí": 3,
+      "volby": 0,
+      "přepnutí": 1,
+      "rolování": 0
+    }
+  ],
+  "chybná první volba": [
+    {
+      "úloha": "Vložit zásuvku",
+      "místo": "Rozvaděč",
+      "akce tam je": false
+    },
+    {
+      "úloha": "Přiřadit obvod zásuvce",
+      "místo": "Rozvaděč → Obvody",
+      "akce tam je": false
+    },
+    {
+      "úloha": "Přiřadit obvod zásuvce",
+      "místo": "Topologie",
+      "akce tam je": false
+    },
+    {
+      "úloha": "Navrhnout automatické trasy",
+      "místo": "Kabely",
+      "akce tam je": true
+    },
+    {
+      "úloha": "Navrhnout automatické trasy",
+      "místo": "Topologie",
+      "akce tam je": true
+    },
+    {
+      "úloha": "Navrhnout automatické trasy",
+      "místo": "Postup projektu → Trasy",
+      "akce tam je": false
+    },
+    {
+      "úloha": "Osvětlit místnost",
+      "místo": "Záložka Elektro",
+      "akce tam je": true
+    },
+    {
+      "úloha": "Osvětlit místnost",
+      "místo": "Rozvaděč",
+      "akce tam je": false
+    },
+    {
+      "úloha": "Uložit zdivo stěny",
+      "místo": "Záložka Půdorys → Stěna",
+      "akce tam je": false
+    },
+    {
+      "úloha": "Osadit jistič na DIN lištu",
+      "místo": "Katalog",
+      "akce tam je": false
+    },
+    {
+      "úloha": "Vypnout PoE na portu",
+      "místo": "Datový rozvaděč ve výkresu",
+      "akce tam je": false
+    },
+    {
+      "úloha": "Exportovat výkres PDF",
+      "místo": "Rozvaděč",
+      "akce tam je": false
+    },
+    {
+      "úloha": "Exportovat výkres PDF",
+      "místo": "Záložka Půdorys",
+      "akce tam je": true
+    }
+  ],
+  "klik na kabel zásuvku nevloží": true
+}

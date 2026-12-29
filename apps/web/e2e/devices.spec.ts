@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { type Page, expect, test } from '@playwright/test';
 import {
   clickMm,
+  ctrlClickMm,
   drawPolyline,
   newProject,
   pickItem,
@@ -792,4 +793,15 @@ test('typ zatížení zásuvky, výběru i hnízda jde nastavit najednou a vrát
   await type.blur();
   await page.keyboard.press('Control+z');
   await expect(type).toHaveValue('mixed');
+});
+
+test('Ctrl+klik vloží vybranou zásuvku i tam, kudy u stěny vede kabel', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('open-input').setInputFiles('../../fixtures/m4/reference.edc');
+  await expect(page.getByLabel('Název projektu')).toHaveValue('M4');
+  await pickItem(page, 'GEN-ZAS-1');
+  const stats = page.getByTestId('plan-stats');
+  await expect(stats).toContainText('Prvky: 10');
+  await ctrlClickMm(page, 2200, 110);
+  await expect(stats).toContainText('Prvky: 11');
 });

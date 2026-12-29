@@ -24,6 +24,8 @@ const count = async (page: Page, severity: string) =>
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('open-input').setInputFiles('../../fixtures/m4/reference.edc');
+  // kontroly prázdného projektu jsou hotové dřív, než se soubor otevře
+  await expect(page.getByLabel('Název projektu')).toHaveValue('M4');
   await expect(page.getByTestId('findings-toggle')).toHaveAttribute('aria-busy', 'false');
 });
 
