@@ -108,39 +108,41 @@ export function KnxSimulation() {
               </li>
             ))}
           </ol>
-          <table className="knx-ga" data-testid="knx-sim-state">
-            <thead>
-              <tr>
-                <th>{t('knxSim.output')}</th>
-                <th>{t('knxSim.load')}</th>
-                <th>{t('knxSim.state')}</th>
-                <th>{t('knxSim.feedback')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {elements.map((e) => (
-                <tr key={e.key}>
-                  <td>{text.place(e.target)}</td>
-                  <td>{text.deviceName(e.deviceId)}</td>
-                  <td>{text.state(live.state.elements[e.key]!, e)}</td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`${t('knxSim.feedback')}: ${text.place(e.target)}`}
-                      checked={!mute.includes(e.deviceId)}
-                      onChange={(x) => {
-                        setMute(
-                          x.target.checked
-                            ? mute.filter((id) => id !== e.deviceId)
-                            : [...mute, e.deviceId],
-                        );
-                      }}
-                    />
-                  </td>
+          <div className="table-scroll">
+            <table className="knx-ga" data-testid="knx-sim-state">
+              <thead>
+                <tr>
+                  <th>{t('knxSim.output')}</th>
+                  <th>{t('knxSim.load')}</th>
+                  <th>{t('knxSim.state')}</th>
+                  <th>{t('knxSim.feedback')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {elements.map((e) => (
+                  <tr key={e.key}>
+                    <td>{text.place(e.target)}</td>
+                    <td>{text.deviceName(e.deviceId)}</td>
+                    <td>{text.state(live.state.elements[e.key]!, e)}</td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`${t('knxSim.feedback')}: ${text.place(e.target)}`}
+                        checked={!mute.includes(e.deviceId)}
+                        onChange={(x) => {
+                          setMute(
+                            x.target.checked
+                              ? mute.filter((id) => id !== e.deviceId)
+                              : [...mute, e.deviceId],
+                          );
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <details>
             <summary>{t('knxSim.assumptions')}</summary>
             <ul>

@@ -271,57 +271,59 @@ function Commands({ of: x, index }: { of: KnxParticipant; index: KnxIndex }) {
         <p className="hint">{t('knxMember.noCommands')}</p>
       ) : (
         <div className="knx-wide">
-          <table className="knx-ga knx-commands" data-testid="knx-commands">
-            <thead>
-              <tr>
-                {x.keys > 0 && <th>{t('knxMember.place')}</th>}
-                {x.keys > 0 && <th>{t('knxMember.command')}</th>}
-                <th>{t('knxMember.target')}</th>
-                <th>{t('knxMember.address')}</th>
-                <th>{t('knxMember.status')}</th>
-                <th>{t('knxMember.what')}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {x.commands.map((c) => (
-                <tr key={c.link.id} data-testid="knx-command">
-                  {x.keys > 0 && (
-                    <td>
-                      <KeyPress link={c.link} siblings={links} count={x.keys} />
-                    </td>
-                  )}
-                  {x.keys > 0 && (
-                    <td>
-                      <KeyCommand link={c.link} index={index} />
-                    </td>
-                  )}
-                  <td>{controls(c)}</td>
-                  <td>
-                    <KeyAddress bare link={c.link} index={index} name={target(c.link.target)} />
-                  </td>
-                  <td>{c.status ? <code>{c.status.address}</code> : t('knxMember.noStatus')}</td>
-                  <td className="knx-what">
-                    {!c.issues.includes('unsupported') && reactionText(c)}
-                    {c.issues.map((i) => (
-                      <small key={i} className="knx-issue" data-code={i}>
-                        {commandIssue(i)}
-                      </small>
-                    ))}
-                  </td>
-                  <td>
-                    <IconAction
-                      kind="danger"
-                      icon={undefined}
-                      label={t('knxMember.remove')}
-                      data-testid="knx-command-remove"
-                      onClick={() => dispatch(removeControlLink({ id: c.link.id }))}
-                    />
-                  </td>
+          <div className="table-scroll">
+            <table className="knx-ga knx-commands" data-testid="knx-commands">
+              <thead>
+                <tr>
+                  {x.keys > 0 && <th>{t('knxMember.place')}</th>}
+                  {x.keys > 0 && <th>{t('knxMember.command')}</th>}
+                  <th>{t('knxMember.target')}</th>
+                  <th>{t('knxMember.address')}</th>
+                  <th>{t('knxMember.status')}</th>
+                  <th>{t('knxMember.what')}</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {x.commands.map((c) => (
+                  <tr key={c.link.id} data-testid="knx-command">
+                    {x.keys > 0 && (
+                      <td>
+                        <KeyPress link={c.link} siblings={links} count={x.keys} />
+                      </td>
+                    )}
+                    {x.keys > 0 && (
+                      <td>
+                        <KeyCommand link={c.link} index={index} />
+                      </td>
+                    )}
+                    <td>{controls(c)}</td>
+                    <td>
+                      <KeyAddress bare link={c.link} index={index} name={target(c.link.target)} />
+                    </td>
+                    <td>{c.status ? <code>{c.status.address}</code> : t('knxMember.noStatus')}</td>
+                    <td className="knx-what">
+                      {!c.issues.includes('unsupported') && reactionText(c)}
+                      {c.issues.map((i) => (
+                        <small key={i} className="knx-issue" data-code={i}>
+                          {commandIssue(i)}
+                        </small>
+                      ))}
+                    </td>
+                    <td>
+                      <IconAction
+                        kind="danger"
+                        icon={undefined}
+                        label={t('knxMember.remove')}
+                        data-testid="knx-command-remove"
+                        onClick={() => dispatch(removeControlLink({ id: c.link.id }))}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       {x.keys > 0 && free.length > 0 && (
@@ -465,62 +467,64 @@ function Outputs({ of: x }: { of: KnxParticipant }) {
     <section>
       <h5>{t('knxMember.outputsTitle')}</h5>
       <div className="knx-wide">
-        <table className="knx-ga" data-testid="knx-outputs">
-          <thead>
-            <tr>
-              <th>{t('knxMember.output')}</th>
-              <th>{t('knxMember.device')}</th>
-              <th>{t('knxMember.controls')}</th>
-              <th>{t('knxMember.addresses')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {x.outputs.map((o) => (
-              <tr key={o.element.key} data-testid="knx-output">
-                <td>{where(o)}</td>
-                <td>
-                  {o.element.deviceIds.map((id) => (
-                    <Action
-                      key={id}
-                      small
-                      kind="quiet"
-                      data-testid="knx-output-device"
-                      hint={t('knxMember.showPlan')}
-                      onClick={() => showDeviceInPlan(id, x.id)}
-                    >
-                      {load(id)}
-                    </Action>
-                  ))}
-                </td>
-                <td>
-                  {o.controls.map((l) => (
-                    <Action
-                      key={l.id}
-                      small
-                      kind="quiet"
-                      data-testid="knx-output-control"
-                      onClick={() => showRow(l.controllerId)}
-                    >
-                      {control(l)}
-                    </Action>
-                  ))}
-                  {o.functionIds.map((id) => (
-                    <small key={id}>{functionName(p, id)}</small>
-                  ))}
-                  {o.controls.length + o.functionIds.length === 0 &&
-                    (['motion', 'contact'].includes(o.element.kind) ? (
-                      t('knxMember.selfSends')
-                    ) : (
-                      <small className="knx-issue">{t('knxMember.noControls')}</small>
-                    ))}
-                </td>
-                <td>
-                  {o.addresses.length ? o.addresses.map(address) : t('knxMember.noAddresses')}
-                </td>
+        <div className="table-scroll">
+          <table className="knx-ga" data-testid="knx-outputs">
+            <thead>
+              <tr>
+                <th>{t('knxMember.output')}</th>
+                <th>{t('knxMember.device')}</th>
+                <th>{t('knxMember.controls')}</th>
+                <th>{t('knxMember.addresses')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {x.outputs.map((o) => (
+                <tr key={o.element.key} data-testid="knx-output">
+                  <td>{where(o)}</td>
+                  <td>
+                    {o.element.deviceIds.map((id) => (
+                      <Action
+                        key={id}
+                        small
+                        kind="quiet"
+                        data-testid="knx-output-device"
+                        hint={t('knxMember.showPlan')}
+                        onClick={() => showDeviceInPlan(id, x.id)}
+                      >
+                        {load(id)}
+                      </Action>
+                    ))}
+                  </td>
+                  <td>
+                    {o.controls.map((l) => (
+                      <Action
+                        key={l.id}
+                        small
+                        kind="quiet"
+                        data-testid="knx-output-control"
+                        onClick={() => showRow(l.controllerId)}
+                      >
+                        {control(l)}
+                      </Action>
+                    ))}
+                    {o.functionIds.map((id) => (
+                      <small key={id}>{functionName(p, id)}</small>
+                    ))}
+                    {o.controls.length + o.functionIds.length === 0 &&
+                      (['motion', 'contact'].includes(o.element.kind) ? (
+                        t('knxMember.selfSends')
+                      ) : (
+                        <small className="knx-issue">{t('knxMember.noControls')}</small>
+                      ))}
+                  </td>
+                  <td>
+                    {o.addresses.length ? o.addresses.map(address) : t('knxMember.noAddresses')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   );

@@ -37,3 +37,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Pravé tlačítko, dvojklik a klávesy dělají všude totéž.** Místní nabídka funguje ve výkresu, v rozvaděči, racku a tabulkách, i z klávesnice (Shift+F10) a podržením prstu. Dvojklik nebo Enter otevře detail. Delete, tlačítko a nabídka mažou stejně: zamčený objekt nesmažou, dokud zámek nezrušíte, a na rozvaděč nebo rack s přístroji se zeptají. Historie změn v záhlaví ukáže názvy kroků a vrátí projekt k vybranému stavu. Přehled zkratek je v Nápovědě.
 
 **Více prvků upravíte najednou.** Vyberte třeba patnáct zásuvek a nastavte společnou výšku, vedení kabelu, instalační režim nebo typ zatížení. Vlastnosti jde také zkopírovat z jiného prvku. Náhled předem ukáže, co se změní a který prvek to nedovolí a proč. Změna se provede celá, nebo vůbec, a vrátí ji jedno Zpět.
+
+**Práce bez myši a na malé obrazovce.** Hledání najde prvek i podle vlastního označení a Enter otevře jeho detail. Kontroly a Nápověda jdou zavřít klávesou Esc a vrátí vás tam, kde jste byli. Na tabletu je zase vidět čelní pohled rozvaděče a široké tabulky se posouvají samostatně.

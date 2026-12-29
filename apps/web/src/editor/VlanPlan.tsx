@@ -86,89 +86,91 @@ export function VlanPlan() {
         {t('vlan.add')}
       </button>
       {vlans.length > 0 && (
-        <table className="ui-table">
-          <thead>
-            <tr>
-              {['vid', 'name', 'subnet', 'gateway', 'dhcp', 'state'].map((k) => (
-                <th key={k}>{t(`vlan.${k}`)}</th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {vlans.map((v) => {
-              const save = (change: Parameters<typeof setVlan>[0]) =>
-                dispatch(setVlan({ id: v.id, ...change }));
-              const field = (key: 'subnet' | 'gateway') => (
-                <td>
-                  <fieldset className="plain" disabled={v.locked}>
-                    <TextField
-                      label=""
-                      value={v[key] ?? ''}
-                      testId={`vlan-${key}`}
-                      onCommit={(x) => save({ [key]: x.trim() || null })}
-                    />
-                  </fieldset>
-                </td>
-              );
-              return (
-                <tr key={v.id} data-testid="vlan-row">
-                  <td>
-                    <fieldset className="plain" disabled={v.locked}>
-                      <NumberField label="" value={v.vid} onCommit={(vid) => save({ vid })} />
-                    </fieldset>
-                  </td>
+        <div className="table-scroll">
+          <table className="ui-table">
+            <thead>
+              <tr>
+                {['vid', 'name', 'subnet', 'gateway', 'dhcp', 'state'].map((k) => (
+                  <th key={k}>{t(`vlan.${k}`)}</th>
+                ))}
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {vlans.map((v) => {
+                const save = (change: Parameters<typeof setVlan>[0]) =>
+                  dispatch(setVlan({ id: v.id, ...change }));
+                const field = (key: 'subnet' | 'gateway') => (
                   <td>
                     <fieldset className="plain" disabled={v.locked}>
                       <TextField
                         label=""
-                        value={v.name}
-                        testId="vlan-name"
-                        onCommit={(name) => save({ name })}
+                        value={v[key] ?? ''}
+                        testId={`vlan-${key}`}
+                        onCommit={(x) => save({ [key]: x.trim() || null })}
                       />
                     </fieldset>
                   </td>
-                  {field('subnet')}
-                  {field('gateway')}
-                  <td>
-                    <fieldset className="plain" disabled={v.locked}>
-                      <TextField
-                        label=""
-                        value={v.dhcp ? `${v.dhcp.from} – ${v.dhcp.to}` : ''}
-                        testId="vlan-dhcp"
-                        onCommit={(x) => {
-                          const dhcp = parseRange(x);
-                          if (dhcp !== undefined) save({ dhcp });
-                        }}
-                      />
-                    </fieldset>
-                  </td>
-                  <td data-testid="vlan-state" className={v.issues.length ? 'warn' : ''}>
-                    {issues(v.issues)}
-                  </td>
-                  <td>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={v.locked}
-                        onChange={(e) => save({ locked: e.target.checked })}
-                      />
-                      {t('network.locked')}
-                    </label>
-                    <Action
-                      kind="danger"
-                      small
-                      disabled={v.locked || v.addresses > 0}
-                      onClick={() => dispatch(removeVlan({ id: v.id }))}
-                    >
-                      {t('network.remove')}
-                    </Action>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                );
+                return (
+                  <tr key={v.id} data-testid="vlan-row">
+                    <td>
+                      <fieldset className="plain" disabled={v.locked}>
+                        <NumberField label="" value={v.vid} onCommit={(vid) => save({ vid })} />
+                      </fieldset>
+                    </td>
+                    <td>
+                      <fieldset className="plain" disabled={v.locked}>
+                        <TextField
+                          label=""
+                          value={v.name}
+                          testId="vlan-name"
+                          onCommit={(name) => save({ name })}
+                        />
+                      </fieldset>
+                    </td>
+                    {field('subnet')}
+                    {field('gateway')}
+                    <td>
+                      <fieldset className="plain" disabled={v.locked}>
+                        <TextField
+                          label=""
+                          value={v.dhcp ? `${v.dhcp.from} – ${v.dhcp.to}` : ''}
+                          testId="vlan-dhcp"
+                          onCommit={(x) => {
+                            const dhcp = parseRange(x);
+                            if (dhcp !== undefined) save({ dhcp });
+                          }}
+                        />
+                      </fieldset>
+                    </td>
+                    <td data-testid="vlan-state" className={v.issues.length ? 'warn' : ''}>
+                      {issues(v.issues)}
+                    </td>
+                    <td>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={v.locked}
+                          onChange={(e) => save({ locked: e.target.checked })}
+                        />
+                        {t('network.locked')}
+                      </label>
+                      <Action
+                        kind="danger"
+                        small
+                        disabled={v.locked || v.addresses > 0}
+                        onClick={() => dispatch(removeVlan({ id: v.id }))}
+                      >
+                        {t('network.remove')}
+                      </Action>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {vlan && (
         <div className="knx-line-fields">
@@ -218,65 +220,68 @@ export function VlanPlan() {
         </div>
       )}
       {addresses.length > 0 && (
-        <table className="ui-table">
-          <thead>
-            <tr>
-              <th>{t('vlan.owner')}</th>
-              <th>VLAN</th>
-              <th>{t('vlan.ip')}</th>
-              <th>{t('vlan.state')}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {addresses.map((a) => {
-              const fixed = !!(a.deviceId ? p.devices[a.deviceId] : p.rackDevices[a.rackDeviceId!])
-                ?.locked;
-              return (
-                <tr key={a.id} data-testid="address-row">
-                  <td>{nameOf(a)}</td>
-                  <td>{a.vid}</td>
-                  <td>
-                    <fieldset className="plain" disabled={a.locked || fixed}>
-                      <TextField
-                        label=""
-                        value={a.ip ?? ''}
-                        testId="address-ip"
-                        onCommit={(x) =>
-                          dispatch(setNetAddress({ id: a.id, ip: x.trim() || null }))
-                        }
-                      />
-                    </fieldset>
-                  </td>
-                  <td data-testid="address-state" className={a.issues.length ? 'warn' : ''}>
-                    {issues(a.issues.map((x) => `address.${x}`))}
-                  </td>
-                  <td>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={a.locked}
-                        disabled={fixed}
-                        onChange={(e) =>
-                          dispatch(setNetAddress({ id: a.id, locked: e.target.checked }))
-                        }
-                      />
-                      {t('network.locked')}
-                    </label>
-                    <Action
-                      kind="danger"
-                      small
-                      disabled={a.locked || fixed}
-                      onClick={() => dispatch(removeNetAddress({ id: a.id }))}
-                    >
-                      {t('network.remove')}
-                    </Action>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="ui-table">
+            <thead>
+              <tr>
+                <th>{t('vlan.owner')}</th>
+                <th>VLAN</th>
+                <th>{t('vlan.ip')}</th>
+                <th>{t('vlan.state')}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {addresses.map((a) => {
+                const fixed = !!(
+                  a.deviceId ? p.devices[a.deviceId] : p.rackDevices[a.rackDeviceId!]
+                )?.locked;
+                return (
+                  <tr key={a.id} data-testid="address-row">
+                    <td>{nameOf(a)}</td>
+                    <td>{a.vid}</td>
+                    <td>
+                      <fieldset className="plain" disabled={a.locked || fixed}>
+                        <TextField
+                          label=""
+                          value={a.ip ?? ''}
+                          testId="address-ip"
+                          onCommit={(x) =>
+                            dispatch(setNetAddress({ id: a.id, ip: x.trim() || null }))
+                          }
+                        />
+                      </fieldset>
+                    </td>
+                    <td data-testid="address-state" className={a.issues.length ? 'warn' : ''}>
+                      {issues(a.issues.map((x) => `address.${x}`))}
+                    </td>
+                    <td>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={a.locked}
+                          disabled={fixed}
+                          onChange={(e) =>
+                            dispatch(setNetAddress({ id: a.id, locked: e.target.checked }))
+                          }
+                        />
+                        {t('network.locked')}
+                      </label>
+                      <Action
+                        kind="danger"
+                        small
+                        disabled={a.locked || fixed}
+                        onClick={() => dispatch(removeNetAddress({ id: a.id }))}
+                      >
+                        {t('network.remove')}
+                      </Action>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

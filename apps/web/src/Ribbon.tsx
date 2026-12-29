@@ -878,7 +878,7 @@ function ViewMenu() {
   const reset = useLayoutStore((s) => s.reset);
   const updateSettings = useProjectStore((s) => s.updateSettings);
   return (
-    <Popover positioning="below-end">
+    <Popover positioning={{ position: 'below', align: 'end', autoSize: 'height' }}>
       <PopoverTrigger disableButtonEnhancement>
         <button type="button" className="view-menu" data-testid="ribbon-view">
           <EyeRegular aria-hidden />

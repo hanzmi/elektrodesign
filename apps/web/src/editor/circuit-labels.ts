@@ -17,3 +17,18 @@ export function useCircuitLabels(): Map<Id, string> {
     [project, byCode],
   );
 }
+
+/** Nejdelší označení rozvaděče ve výkresu; celé je ve vlastnostech prvku a v tabulkách. */
+const PANEL_CHARS = 12;
+/** Štítky do výkresu: dlouhý název rozvaděče by se lámal přes sousední prvky. */
+export function shortLabels(labels: ReadonlyMap<Id, string>): Map<Id, string> {
+  return new Map(
+    [...labels].map(([id, text]) => {
+      const cut = text.indexOf('/');
+      return [
+        id,
+        cut > PANEL_CHARS ? `${text.slice(0, PANEL_CHARS - 1).trimEnd()}…${text.slice(cut)}` : text,
+      ];
+    }),
+  );
+}

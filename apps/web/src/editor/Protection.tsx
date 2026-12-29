@@ -217,36 +217,40 @@ export function Protection(props: {
       {breakers.length === 0 ? (
         <p className="hint">{t('protection.noBreakers')}</p>
       ) : (
-        <table className="circuit-table" data-testid="protection-breakers">
-          <thead>
-            <tr>
-              <th>{t('circuits.circuit')}</th>
-              <th>{t('protection.rating')}</th>
-              <th>{t('protection.loop')}</th>
-              <th>{t('protection.breakingTitle')}</th>
-              <th>{t('protection.selectivity')}</th>
-            </tr>
-          </thead>
-          <tbody>{breakers.map(breakerRow)}</tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="circuit-table" data-testid="protection-breakers">
+            <thead>
+              <tr>
+                <th>{t('circuits.circuit')}</th>
+                <th>{t('protection.rating')}</th>
+                <th>{t('protection.loop')}</th>
+                <th>{t('protection.breakingTitle')}</th>
+                <th>{t('protection.selectivity')}</th>
+              </tr>
+            </thead>
+            <tbody>{breakers.map(breakerRow)}</tbody>
+          </table>
+        </div>
       )}
       <h3>{t('protection.spds')}</h3>
       {spds.length === 0 ? (
         <p className="hint">{t('protection.noSpds')}</p>
       ) : (
-        <table className="circuit-table" data-testid="protection-spds">
-          <thead>
-            <tr>
-              <th>{t('protection.device')}</th>
-              <th>{t('protection.spdType')}</th>
-              <th>{t('protection.result')}</th>
-              <th>{t('protection.fuse')}</th>
-              <th>{t('protection.isccr')}</th>
-              <th>{t('protection.spdAbove')}</th>
-            </tr>
-          </thead>
-          <tbody>{spds.map(spdRow)}</tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="circuit-table" data-testid="protection-spds">
+            <thead>
+              <tr>
+                <th>{t('protection.device')}</th>
+                <th>{t('protection.spdType')}</th>
+                <th>{t('protection.result')}</th>
+                <th>{t('protection.fuse')}</th>
+                <th>{t('protection.isccr')}</th>
+                <th>{t('protection.spdAbove')}</th>
+              </tr>
+            </thead>
+            <tbody>{spds.map(spdRow)}</tbody>
+          </table>
+        </div>
       )}
       {pd && breaker && <BreakerForm key={form.key} pd={pd} label={breaker.label} row={breaker} />}
       {pd && spd && <SpdForm key={form.key} pd={pd} row={spd} />}

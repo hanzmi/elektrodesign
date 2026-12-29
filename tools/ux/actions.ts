@@ -1837,7 +1837,6 @@ export const actions: Action[] = [
     {
       'editor/FindingsPanel.tsx': [
         'findings-toggle',
-        'findings.close',
         'data-testid="finding-group"',
         'same[0]!.f.severity',
         'findings.severityFilter',
@@ -1846,7 +1845,7 @@ export const actions: Action[] = [
       ],
       'editor/SelectionCard.tsx': ['selection.allFindings'],
     },
-    'findings guide panel-view selection-card',
+    'findings guide panel-view selection-card keyboard-workflow',
     CHECKS,
   ),
   a(

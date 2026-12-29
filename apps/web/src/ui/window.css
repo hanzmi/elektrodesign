@@ -50,6 +50,13 @@
   gap: var(--ui-gap);
   min-width: 0;
 }
+.ui-window-slot:not(:empty) {
+  min-width: min(100%, 260px);
+}
+.ui-window-slot button {
+  flex: none;
+  white-space: nowrap;
+}
 .ui-window-slot select {
   flex: 0 1 220px;
   width: auto;

@@ -100,10 +100,15 @@ it('přechod otevře místo nápravy a filtr zůstane', () => {
   expect(useFindingNav.getState()).toMatchObject({
     severity: 'warning',
     area: 'panel',
-    open: ['x'],
     scroll: 40,
     current: { index: 5 },
   });
+  // dřív rozbalené skupiny zůstanou a přibude skupina otevřeného nálezu, kam vede cesta zpět
+  const { f } = by('project');
+  const { open } = useFindingNav.getState();
+  expect(open).toContain('x');
+  expect(open).toContain(`${f.severity}/${f.ruleId}/${f.code}`);
+  expect(new Set(open).size).toBe(open.length);
 });
 
 it('nález smazaného objektu nevybere jiný', () => {

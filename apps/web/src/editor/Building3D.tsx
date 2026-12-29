@@ -370,15 +370,15 @@ function Floor({
         ))}
       <div className="model-tools">
         {(Object.keys(flags) as (keyof typeof flags)[]).map((k) => (
-          <label
-            key={k}
-            style={{ color: k in colors ? colors[k as keyof typeof colors] : undefined }}
-          >
+          <label key={k}>
             <input
               type="checkbox"
               checked={flags[k]}
               onChange={() => toggle({ ...flags, [k]: !flags[k] })}
             />
+            {k in colors && (
+              <i aria-hidden style={{ background: colors[k as keyof typeof colors] }} />
+            )}
             {t('model3.' + k)}
           </label>
         ))}

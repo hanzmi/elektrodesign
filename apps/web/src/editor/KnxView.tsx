@@ -192,53 +192,55 @@ export function KnxView() {
         {gas.length === 0 ? (
           <p className="hint">{t('knx.gaEmpty')}</p>
         ) : (
-          <table className="knx-ga" data-testid="knx-ga">
-            <thead>
-              <tr>
-                <th>{t('knx.address')}</th>
-                <th>{t('knx.name')}</th>
-                <th>{t('knx.function')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {gas.map(({ g }) => (
-                <tr
-                  key={g.id}
-                  className={g.origin === 'manual' ? 'manual' : ''}
-                  data-entity={`ga:${g.id}`}
-                >
-                  <td>
-                    <TextField
-                      key={refused}
-                      label=""
-                      ariaLabel={t('knx.address')}
-                      value={g.address}
-                      testId="knx-ga-address"
-                      onCommit={(v) => {
-                        dispatch(
-                          setGroupAddress({
-                            target: g.target,
-                            function: g.function,
-                            ...(g.role ? { role: g.role } : {}),
-                            address: v,
-                          }),
-                        );
-                        if (useProjectStore.getState().commandError) setRefused((n) => n + 1);
-                      }}
-                    />
-                  </td>
-                  <td>
-                    {g.name || targetText(g.target)}
-                    {g.origin === 'manual' && <span className="meta"> · {t('knx.manual')}</span>}
-                    {g.verify && <span className="meta"> · {t('knx.verify')}</span>}
-                  </td>
-                  <td>
-                    {t(`link.function.${g.function}`)} <code>{gaDpt(p, g) ?? '?'}</code>
-                  </td>
+          <div className="table-scroll">
+            <table className="knx-ga" data-testid="knx-ga">
+              <thead>
+                <tr>
+                  <th>{t('knx.address')}</th>
+                  <th>{t('knx.name')}</th>
+                  <th>{t('knx.function')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {gas.map(({ g }) => (
+                  <tr
+                    key={g.id}
+                    className={g.origin === 'manual' ? 'manual' : ''}
+                    data-entity={`ga:${g.id}`}
+                  >
+                    <td>
+                      <TextField
+                        key={refused}
+                        label=""
+                        ariaLabel={t('knx.address')}
+                        value={g.address}
+                        testId="knx-ga-address"
+                        onCommit={(v) => {
+                          dispatch(
+                            setGroupAddress({
+                              target: g.target,
+                              function: g.function,
+                              ...(g.role ? { role: g.role } : {}),
+                              address: v,
+                            }),
+                          );
+                          if (useProjectStore.getState().commandError) setRefused((n) => n + 1);
+                        }}
+                      />
+                    </td>
+                    <td>
+                      {g.name || targetText(g.target)}
+                      {g.origin === 'manual' && <span className="meta"> · {t('knx.manual')}</span>}
+                      {g.verify && <span className="meta"> · {t('knx.verify')}</span>}
+                    </td>
+                    <td>
+                      {t(`link.function.${g.function}`)} <code>{gaDpt(p, g) ?? '?'}</code>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
       {(knx.elements.length > 0 || Object.keys(p.knxFunctions).length > 0) && (
