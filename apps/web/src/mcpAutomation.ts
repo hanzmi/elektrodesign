@@ -5,14 +5,19 @@ import {
   type StripSwapScope,
   circuitLabels,
   isExtraLowVoltage,
+  isSwappable,
+  planDeviceSwap,
   planStripSwap,
   proposePhaseBalance,
   proposeRoutes,
   proposeWiring,
+  setPanelDeviceModel,
   stripSwapScopes,
 } from '@ed/electrical';
+import { setRackDeviceModel } from '@ed/lowvoltage';
 import i18n from './i18n';
 import type { Proposal } from './mcpData';
+import { refusalOf } from './refusal';
 import { deviceCaption, warningText, wiringChangeText } from './proposalText';
 
 /** Automatické návrhy z panelů editoru. Výpočet je společný, tady vzniká jen návrh ke schválení. */
@@ -120,4 +125,48 @@ export function stripSwap(
     lines.push(t('led.swap.moved', { names: plan.moved.map(name).join(', ') }));
   lines.push(...targets.map((x) => `${name(x)} → ${to.name}`));
   return draft(p, plan.commands, lines, false);
+}
+
+/** Výměna výrobku na místě: prvek výkresu, přístroj rozvaděče, nebo přístroj racku. */
+export function replaceProduct(
+  p: Project,
+  itemOf: ItemOf,
+  { id, code }: { id: string; code: string | null },
+): Proposal {
+  const own = <T>(map: Record<string, T>) => (Object.hasOwn(map, id) ? map[id] : undefined);
+  const pd = own(p.panelDevices);
+  const rd = own(p.rackDevices);
+  if (pd ?? rd) {
+    const { label, modelCode } = (pd ?? rd)!;
+    if ((modelCode ?? null) === code) throw Error(t('picker.refusal.same'));
+    const command = (pd ? setPanelDeviceModel : setRackDeviceModel)({
+      id: id as Id,
+      modelCode: code,
+    });
+    const refusal = refusalOf(p, command);
+    if (refusal) throw Error(refusal);
+    const line = `${label} (${id}): ${modelCode ?? t('dinProduct.none')} → ${code ?? t('dinProduct.none')}`;
+    return draft(p, [command], [line], false);
+  }
+  const d = own(p.devices);
+  if (!d) throw Error('Neznámý prvek nebo přístroj ' + id);
+  if (code === null) throw Error('Prvek výkresu potřebuje kód z list_catalog.');
+  const from = itemOf(d.catalogCode);
+  if (from?.led?.role === 'strip' && !isSwappable(from))
+    throw Error('LED pásek vymění preview_strip_swap.');
+  const { command, refusal, kept } = planDeviceSwap(p, itemOf, d.id, code);
+  if (!command) throw Error(t(`picker.refusal.${refusal!}`));
+  const { byCode, labels } = texts(p, itemOf);
+  return draft(
+    p,
+    [command],
+    [
+      `${deviceCaption(p, d.id, byCode, labels)} (${id}): ${from!.name} → ${itemOf(code)!.name}`,
+      t('picker.deviceKept'),
+      ...(kept.length
+        ? [t('picker.ownKept', { list: kept.map((k) => t(`picker.own.${k}`)).join(', ') })]
+        : []),
+    ],
+    false,
+  );
 }

@@ -154,6 +154,22 @@ export function productFacts(row: PickerRow): { key: string; value: number | str
   return out;
 }
 
+type Fact = string | number | boolean;
+/** Údaje, ve kterých se dva výrobky liší; null = výrobek údaj neuvádí. */
+export function productChanges(a: PickerRow, b: PickerRow) {
+  const of = (r: PickerRow) =>
+    new Map<string, Fact | null>([
+      ['manufacturer', r.manufacturer],
+      ['price', r.priceCzk],
+      ...productFacts(r).map(({ key, value }) => [key, value] as const),
+    ]);
+  const [from, to] = [of(a), of(b)];
+  return [...new Set([...from.keys(), ...to.keys()])].flatMap((key) => {
+    const [x, y] = [from.get(key) ?? null, to.get(key) ?? null];
+    return x === y ? [] : [{ key, from: x, to: y }];
+  });
+}
+
 interface Kept extends PickerQuery {
   selected: string | null;
   scroll: number;

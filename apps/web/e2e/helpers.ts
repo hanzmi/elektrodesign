@@ -1,4 +1,4 @@
-import { type Page, expect } from '@playwright/test';
+import { type Locator, type Page, expect } from '@playwright/test';
 
 /** Převod mm podlaží na souřadnice stránky podle aktuálního pohledu editoru. */
 export async function screen(
@@ -218,4 +218,14 @@ export async function useWideFont(page: Page) {
       document.head.append(style);
     }),
   );
+}
+
+/** Vybere výrobek ve společném okně, které otevře tlačítko `button`. */
+export async function pickProduct(button: Locator, code: string): Promise<void> {
+  const page = button.page();
+  await button.click();
+  await page.getByTestId('picker-search').fill(code);
+  await page.locator(`[data-testid="picker-item"][data-code="${code}"]`).click();
+  await page.getByTestId('picker-apply').click();
+  await expect(page.getByTestId('product-picker')).toHaveCount(0);
 }

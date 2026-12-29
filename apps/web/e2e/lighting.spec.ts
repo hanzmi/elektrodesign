@@ -380,9 +380,7 @@ test('použitý pásek jde vyměnit za typ z e-shopu, délka zůstane a zpět vr
   await page.getByText('Načíst z e-shopu').click();
   await expect(page.getByLabel('Název pásku')).toHaveValue('COB Dual');
   await page.getByText('Uložit pro výměnu vybraného').click();
-  await expect(page.getByTestId('strip-swap-to').locator('option:checked')).toContainText(
-    'COB Dual',
-  );
+  await expect(page.getByTestId('strip-swap-next')).toContainText('COB Dual');
   if (process.env['ZZ_SWAP']) await page.screenshot({ path: process.env['ZZ_SWAP'] });
   await page.getByTestId('strip-swap-apply').click();
   const title = page.locator('.lux aside h3').first();

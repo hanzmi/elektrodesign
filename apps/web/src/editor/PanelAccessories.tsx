@@ -1,11 +1,12 @@
-import { PANEL_ACCESSORY_KINDS, panelAccessories } from '@ed/catalog';
+import { panelAccessories } from '@ed/catalog';
 import type { Id } from '@ed/core';
 import { setPanelAccessory } from '@ed/electrical';
-import { Button, Field, Select } from '@fluentui/react-components';
+import { Button } from '@fluentui/react-components';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { OptionalNumberField } from './fields';
+import { ProductPickerButton } from './ProductPickerButton';
 
 /** Příslušenství rozvaděče s počty kusů: hřebeny, bloky, svorky, záslepky, kanály a dutinky. */
 export function PanelAccessories({ panelId }: { panelId: Id }) {
@@ -51,27 +52,22 @@ export function PanelAccessories({ panelId }: { panelId: Id }) {
           </div>
         );
       })}
-      <Field label={t('accessory.add')} size="small" className="field">
-        <Select
-          size="small"
-          value=""
-          data-testid="accessory-add"
-          onChange={(_, d) => d.value && set(d.value, 1)}
-        >
-          <option value="">{t('accessory.choose')}</option>
-          {PANEL_ACCESSORY_KINDS.map((kind) => (
-            <optgroup key={kind} label={t(`accessory.kind.${kind}`)}>
-              {[...products.values()]
-                .filter((v) => v.kind === kind && !Object.hasOwn(used, v.code))
-                .map((v) => (
-                  <option key={v.code} value={v.code}>
-                    {[v.manufacturer, v.name].filter(Boolean).join(' ')}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </Select>
-      </Field>
+      <ProductPickerButton
+        place="accessory"
+        testId="accessory-add"
+        title={t('accessory.add')}
+        limit={t('picker.limitAccessory')}
+        disabled={panel.locked}
+        accept={(r) => r.catalog === 'accessory'}
+        action={(r) => ({
+          label: t('picker.insertDin', { panel: panel.label || '?' }),
+          reason: Object.hasOwn(used, r.code) ? t('picker.accessoryUsed') : undefined,
+          effect: <p className="hint">{t('picker.accessoryEffect')}</p>,
+          run: () => set(r.code, 1),
+        })}
+      >
+        {t('accessory.open')}
+      </ProductPickerButton>
     </fieldset>
   );
 }

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect } from '@playwright/test';
+import { type Locator, test, expect } from '@playwright/test';
 import {
   clickMm,
   drawPolyline,
@@ -10,7 +10,11 @@ import {
   selectMode,
   setOpeningKind,
   useTool,
+  pickProduct,
 } from './helpers';
+const pickBlock = (button: Locator, name: string) =>
+  pickProduct(button, 'BLOCK-' + name.toUpperCase().replace(/[^A-Z0-9]+/g, '-'));
+
 test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ page }) => {
   await newProject(page);
   await drawPolyline(
@@ -35,19 +39,24 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await expect(d.getByLabel('Minimalizovat dořezy')).toBeChecked();
   await expect(d.getByText('Překlady · 1', { exact: true })).toBeVisible();
   await d.getByLabel('Uložení na straně').fill('200');
-  const catalog = d.getByLabel('Rozměry z katalogu');
-  await expect(catalog.locator('optgroup[label="PORFIX AKU"] option')).toHaveCount(10);
+  const catalog = d.getByTestId('masonry-product');
+  await catalog.click();
+  await page.getByTestId('picker-search').fill('PORFIX AKU');
+  await expect(page.getByTestId('picker-item')).toHaveCount(10);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('product-picker')).toHaveCount(0);
+  await expect(d).toBeVisible();
   for (const [label, depth] of [
     ['P15/1,4 PD-L 150', '150'],
     ['P20/1,8 PDK 199', '199'],
   ] as const) {
-    await catalog.selectOption({ label: 'PORFIX AKU ' + label });
+    await pickBlock(catalog, 'PORFIX AKU ' + label);
     await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('248');
     await expect(d.getByLabel('Výška', { exact: true })).toHaveValue('249');
     await expect(d.getByLabel('Tloušťka', { exact: true })).toHaveValue(depth);
     await expect(d.getByRole('link', { name: /Karta výrobku PORFIX/ })).toBeVisible();
   }
-  await catalog.selectOption({ label: 'PORFIX AKU P20/1,8 PD 125' });
+  await pickBlock(catalog, 'PORFIX AKU P20/1,8 PD 125');
   await expect(d.getByLabel('Svislá spára')).toHaveValue('2');
   await expect(d.getByTestId('aku-axis').first()).toHaveAttribute('stroke', '#036c64');
   const fileAKU = page.waitForEvent('download');
@@ -59,13 +68,13 @@ test('kladečský plán pracuje s oknem a uchová vlastní tvárnici', async ({ 
   await d.getByLabel('Svislá spára').fill('0');
   await d.getByRole('button', { name: /Nastavit modul/ }).click();
   await expect(d.getByTestId('aku-axis').first()).toHaveAttribute('stroke', '#036c64');
-  await catalog.selectOption({ label: 'PORFIX AKU P20/1,8 PDK 248' });
+  await pickBlock(catalog, 'PORFIX AKU P20/1,8 PDK 248');
   await expect(d.getByTestId('aku-axis')).toHaveCount(0);
-  await catalog.selectOption({ label: 'Porfix P2-440 PDK 300' });
+  await pickBlock(catalog, 'Porfix P2-440 PDK 300');
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('500');
-  await catalog.selectOption({ label: 'Porotherm 24 Profi P10' });
+  await pickBlock(catalog, 'Porotherm 24 Profi P10');
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('372');
-  await d.getByLabel('Rozměry z katalogu').selectOption({ label: 'Ytong Klasik 200 P3' });
+  await pickBlock(d.getByTestId('masonry-product'), 'Ytong Klasik 200 P3');
   await expect(d.getByLabel('Délka', { exact: true })).toHaveValue('599');
   await expect(d.getByLabel('Výška', { exact: true })).toHaveValue('249');
   await d.getByLabel('Název', { exact: true }).fill('Moje tvárnice');
@@ -229,7 +238,7 @@ test('parapet je nad čistou podlahou, nezávisle na hloubce kabelu', async ({ p
   await page.getByTestId('wall-detail-open').click();
   await page.getByTestId('wall-view-masonry').click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
-  await d.getByLabel('Rozměry z katalogu').selectOption({ label: 'Porfix P2-400 PDK 300' });
+  await pickBlock(d.getByTestId('masonry-product'), 'Porfix P2-400 PDK 300');
   await expect(d.getByTestId('finished-floor')).toHaveAttribute('y1', '3020');
   await expect(d.getByText('13 řad', { exact: true })).toBeVisible();
   await d.getByLabel('Řada věnce').selectOption('13');
@@ -387,7 +396,7 @@ test('kabel vede kanálem ve tvárnicích a krabici jde posunout na jeho osu', a
   await page.getByTestId('wall-detail-open').click();
   const d = page.getByRole('dialog', { name: 'Kladečský plán' });
   await expect(d.getByTestId('channel-boxes')).toHaveCount(0);
-  await d.getByLabel('Rozměry z katalogu').selectOption({ label: 'PORFIX AKU P20/1,8 PD 125' });
+  await pickBlock(d.getByTestId('masonry-product'), 'PORFIX AKU P20/1,8 PD 125');
   await expect(d.getByTestId('channel-boxes')).toBeVisible();
   await d.getByTestId('masonry-full').click();
   const boxes = d.getByTestId('channel-box');

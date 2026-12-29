@@ -128,6 +128,7 @@ type Handlers = {
     | 'preview_phase_balance'
     | 'preview_route_network'
     | 'preview_strip_swap'
+    | 'preview_replace_product'
     | 'preview_create_backup'
     ? Proposal
     : K extends 'preview_restore_backup'
@@ -728,6 +729,7 @@ const handlers: Handlers = {
   preview_circuits: (p, _, a, o) => auto.circuits(p, options(o), a),
   preview_route_network: (p, _, _a, o) => auto.routeNetwork(p, options(o)),
   preview_strip_swap: auto.stripSwap,
+  preview_replace_product: auto.replaceProduct,
   preview_cabling: net.cabling,
   alarm_system: alarm.system,
   alarm_check: (p, itemOf, _, o) => alarm.check(p, itemOf, options(o)),

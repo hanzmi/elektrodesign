@@ -52,6 +52,7 @@ export const COMPARABLE = [
   'preview_phase_balance',
   'preview_route_network',
   'preview_strip_swap',
+  'preview_replace_product',
   'preview_cabling',
   'preview_alarm',
   'preview_port_link',
@@ -436,6 +437,12 @@ export const features = {
       catalogCode: id,
       scope: z.enum(['one', 'light', 'type']).default('light'),
     }),
+  },
+  preview_replace_product: {
+    mode: 'proposal',
+    description:
+      'Vymění výrobek na místě. id je prvek výkresu (code z list_catalog), přístroj rozvaděče nebo racku (code z list_products). Poloha, zapojení a vlastní hodnoty zůstanou, nevhodný výrobek odmítne s důvodem. code null u přístroje zruší výrobek. LED pásek mění preview_strip_swap.',
+    schema: z.strictObject({ id, code: id.nullable() }),
   },
   preview_cabling: {
     mode: 'proposal',

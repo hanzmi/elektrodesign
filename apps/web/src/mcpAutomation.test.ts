@@ -20,6 +20,7 @@ import {
   proposeWiring,
 } from '@ed/electrical';
 import { addRoutePath, addWalls, placeDevice, setDeviceFlags, updateDevice } from '@ed/geometry';
+import { addRackDevice, createRack } from '@ed/lowvoltage';
 import { loadBuiltinProfile } from '@ed/rules';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Proposal } from './mcpData';
@@ -122,6 +123,14 @@ beforeEach(() => {
 });
 afterEach(() => session?.dispose());
 
+function rackSwitch() {
+  const rackId = ids.next();
+  run(createRack({ id: rackId, deviceId: place('GEN-DR', 4000, 500), label: 'DR', heightU: 12 }));
+  const id = ids.next();
+  run(addRackDevice({ id, rackId, kind: 'switch', ports: 24 }));
+  return id;
+}
+
 /** Ruční a zamčené zapojení a trasa, které automatika nesmí změnit. */
 function manualWork() {
   const fa = breaker(panelId, 'FA1');
@@ -166,6 +175,9 @@ describe('společné chování automatických návrhů', () => {
       'preview_strip_swap',
       () => ({ deviceId: strips().a, catalogCode: 'GEN-LED24-1', scope: 'light' }),
     ],
+    ['preview_replace_product', () => ({ id: sockets[1], code: 'GEN-ZAS-2' })],
+    ['preview_replace_product', () => ({ id: breaker(panelId, 'FA9'), code: 'OEZ-41640' })],
+    ['preview_replace_product', () => ({ id: rackSwitch(), code: 'USW-Pro-Max-24-PoE' })],
   ];
   it.each(cases)('%s čeká na schválení a vrátí se jedním krokem', async (name, args) => {
     const input = args();
@@ -300,5 +312,25 @@ describe('preview_strip_swap', () => {
     await expect(swap(a, 'GEN-ZAS-1')).rejects.toThrow('Neznámý typ LED pásku');
     await expect(swap(a, 'GEN-LED24-CCT')).rejects.toThrow('už tento typ má');
     expect(pending).toBeNull();
+  });
+});
+
+describe('preview_replace_product', () => {
+  it('řekne, proč výrobek použít nejde, a projekt nezmění', async () => {
+    const { a, act } = strips();
+    const sw = rackSwitch();
+    start();
+    const before = project();
+    for (const [id, code, why] of [
+      [sockets[0]!, 'GEN-SP-1', 'jiné použití'],
+      [sockets[0]!, null, 'list_catalog'],
+      [a, 'GEN-LED24-1', 'preview_strip_swap'],
+      [act, 'OEZ-41640', 'neodpovídající'],
+      [sw, 'NENI', 'Neznámý'],
+      ['x', 'GEN-ZAS-2', 'Neznámý'],
+    ] as const) {
+      await expect(call('preview_replace_product', { id, code })).rejects.toThrow(why);
+    }
+    expect(project()).toBe(before);
   });
 });

@@ -7,6 +7,7 @@ import {
   selectMode,
   useTool,
   openView,
+  pickProduct,
 } from './helpers';
 
 test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
@@ -82,8 +83,7 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await expect(page.getByLabel('PoE portu 6', { exact: true })).toBeChecked();
   await expect(page.getByLabel('Rychlost portu 8', { exact: true })).toHaveValue('10000');
   await page.getByTestId('rack-add-kind').selectOption('switch');
-  await page.getByTestId('rack-switch-model').selectOption('USW-Pro-Max-24-PoE');
-  await page.getByTestId('rack-add-device').click();
+  await pickProduct(page.getByTestId('rack-model'), 'USW-Pro-Max-24-PoE');
   await page.locator('[data-testid="rack-device"][data-kind="switch"]').last().click();
   await expect(page.getByLabel('Rychlost portu 25', { exact: true })).toHaveValue('10000');
   // tabulka kabelů: slaboproud s ID podle portu, společná trasa bez oddělení = nález
@@ -122,8 +122,7 @@ test('dva racky: konflikt 2,5Gb AP, propojení switchů, ruční přepojení a s
   for (const i of [0, 1]) {
     const card = cards.nth(i);
     await card.getByTestId('rack-add-kind').selectOption('switch');
-    await card.getByTestId('rack-switch-model').selectOption('USW-Pro-24-PoE');
-    await card.getByTestId('rack-add-device').click();
+    await pickProduct(card.getByTestId('rack-model'), 'USW-Pro-24-PoE');
   }
   // AP s portem 2,5 Gb/s na switchi s porty 1 Gb/s
   await page.getByTestId('cabling-propose').click();
@@ -187,8 +186,7 @@ test('UniFi brána a záznamník s disky', async ({ page }) => {
   await page.getByTestId('rack-create').click();
   const add = async (kind: string, model: string) => {
     await page.getByTestId('rack-add-kind').selectOption(kind);
-    await page.getByTestId('rack-switch-model').selectOption(model);
-    await page.getByTestId('rack-add-device').click();
+    await pickProduct(page.getByTestId('rack-model'), model);
     await page.locator(`[data-testid="rack-device"][data-kind="${kind}"]`).click();
   };
   await add('router', 'UDM-Pro');
