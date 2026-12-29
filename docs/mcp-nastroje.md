@@ -454,7 +454,7 @@ Rozměry racku v U a mm. Šířku nebo hloubku lze vymazat pomocí null.
 
 Odkaz: čtení.
 
-Racky, obsazení v U, přístroje a nastavení kabeláže.
+Racky, volná místa v U (free od shora, longestFreeU), přístroje a nastavení kabeláže.
 
 - `offset`: integer
 - `limit`: integer
@@ -464,7 +464,7 @@ Racky, obsazení v U, přístroje a nastavení kabeláže.
 
 Odkaz: čtení.
 
-Porty přístrojů racku od 1. Volné znamená bez evidované vazby.
+Porty přístrojů racku od 1. Volné znamená bez evidované vazby. capability je schopnost portu podle modelu (null = model ji neuvádí), overCapability čím ji nastavení překračuje.
 
 - `offset`: integer
 - `limit`: integer

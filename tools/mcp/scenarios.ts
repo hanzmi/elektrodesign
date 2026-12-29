@@ -474,6 +474,9 @@ export const scenarios: Scenario[] = [
     name: 'Racky a datová síť',
     files: [
       'editor/RackView.tsx',
+      'editor/RackFront.tsx',
+      'editor/RackPorts.tsx',
+      'editor/NetworkEndpoints.tsx',
       'editor/NetworkLinks.tsx',
       'editor/RackCheck.tsx',
       'editor/VlanPlan.tsx',

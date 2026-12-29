@@ -571,6 +571,21 @@ it('MCP přidá model UniFi s porty, vlastní kameru a prvky do výkresu', async
   expect(sw.poeBudgetW).toBe(400);
   expect(sw.portSettings?.[16]).toMatchObject({ speedMbps: 2500, poe: true });
   expect(sw.portSettings?.[24]).toMatchObject({ speedMbps: 10000, poe: false, sfp: true });
+  const over = run(
+    runFeature('preview_switch_port', history.state, opts.itemOf, {
+      switchDeviceId: sw.id,
+      port: 1,
+      speedMbps: 2500,
+    }).operations,
+  ).after;
+  expect(runFeature('list_ports', over, opts.itemOf, { limit: 1 })).toMatchObject({
+    items: [
+      { speedMbps: 2500, capability: { speedMbps: 1000, poe: true }, overCapability: ['speed'] },
+    ],
+  });
+  expect(runFeature('list_racks', over, opts.itemOf, {})).toMatchObject({
+    items: [{ freeU: 11, longestFreeU: 11, free: [{ from: 2, to: 12 }] }],
+  });
   const add = () =>
     runFeature('preview_catalog_items', history.state, opts.itemOf, {
       items: [{ baseCode: 'GEN-KAM', code: 'TEST-CAM', name: 'Kamera', poeW: 7 }],
