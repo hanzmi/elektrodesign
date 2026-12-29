@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 import {
   clickMm,
   drawPolyline,
+  useTool,
   newProject,
   pickItem,
   ribbonTab,
@@ -68,7 +69,7 @@ test.describe('automatický návrh kabelových tras', () => {
     const planned = await total(page).textContent();
     // Tři ramena T místo objížďky kolem tří stěn (dříve 7,8 m vedení a 9,7 m kabelu).
     await expect(total(page).locator('th').nth(1)).toHaveText('5,8');
-    await expect(total(page).locator('th').nth(2)).toHaveText('9,1');
+    await expect(total(page).locator('th').nth(2)).toHaveText('12,1');
     await page.getByTestId('auto-route-apply').click();
     await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
     await expect(total(page)).toHaveText(planned!);
@@ -233,4 +234,30 @@ test('samostatná linie KNX propojí tlačítko a PIR z návrhu tras', async ({ 
   await expect(page.getByTestId('knx-line')).toContainText('Linie 1.1');
   await expect(page.getByTestId('knx-line')).toContainText('KNX tlačítko');
   await expect(page.getByTestId('knx-line')).toContainText('KNX detektor');
+});
+
+test('hromadné smazání přeskočí zamčenou trasu a Zpět vrátí ostatní', async ({ page }) => {
+  await setup(page);
+  for (const y of [700, 1800]) {
+    await useTool(page, 'Trasa');
+    await clickMm(page, 300, y);
+    await clickMm(page, 3700, y);
+    await page.keyboard.press('Enter');
+    await selectMode(page);
+  }
+  await expect(page.getByTestId('plan-stats')).toContainText('Trasy: 2');
+  await ribbonTab(page, 'Zobrazení');
+  await page.getByTestId('layer-off').click();
+  await clickMm(page, 2400, 700);
+  await page.getByLabel(/Zamknout celou trasu/).check();
+  await openPanel(page);
+  const reset = page.getByRole('button', { name: /Smazat všechny odemčené trasy/ });
+  const before = await total(page).textContent();
+  page.once('dialog', (d) => d.accept());
+  await reset.click();
+  await expect(reset).toBeDisabled();
+  await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
+  await page.getByRole('button', { name: 'Zpět', exact: true }).click();
+  await expect(reset).toBeEnabled();
+  await expect(total(page)).toHaveText(before!);
 });

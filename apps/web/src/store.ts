@@ -272,7 +272,10 @@ export const selectionExists = (p: Project, s: NonNullable<Selection>): boolean 
 
 /** Nový projekt vždy s jedním podlažím, aby šlo hned kreslit. */
 export function newProject(name: string, floorName: string): Project {
-  const p = createProject({ name }, ids);
+  const p = {
+    ...createProject({ name }, ids),
+    cableReserves: { boxMm: 300, panelMm: 1500, ethernetMm: 500, ceilingMm: 500, purchasePct: 10 },
+  };
   return execute(p, addFloor({ name: floorName, clearHeightMm: 2600 }), userCtx).state;
 }
 

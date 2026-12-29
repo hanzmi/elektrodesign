@@ -1,3 +1,4 @@
+import { reviewRoute } from './review';
 import {
   AUTO_ROUTE_LAYINGS,
   type AutoRouteLaying,
@@ -83,12 +84,14 @@ import { cableSpecs, endpointKey, cablesByEndpoint } from './specs';
  */
 
 export interface AutoRouteOptions extends RoutingOptions {
+  progress?: (phase: 'graph' | 'paths' | 'optimize' | 'verify' | 'compare') => void;
   ids: IdGenerator;
   /** Jednorázová volba konkrétního ručně zapojeného obvodu. */
   manualSocketCircuit?: string | undefined;
 }
 
 export type AutoRouteWarningCode =
+  | 'bendRadius'
   /** Upozornění návrhu zapojení, když prvky teprve připojuje. */
   | ProposalWarningCode
   /** Zásuvky bez dokončeného připojení k rozvaděči (obvod není znám). */
@@ -148,7 +151,7 @@ export interface AutoRoutePlan {
 }
 
 /** Váhy režimů (heuristika v mm ekvivalentní délky, ne hodnoty z norem). */
-interface ModeWeights {
+export interface ModeWeights {
   /** Násobek délky mimo odstup od stěny: volně místností / blíž ke stěně. */
   open: number;
   close: number;
@@ -167,7 +170,47 @@ interface ModeWeights {
   /** Kolik mm koridoru se vyplatí ušetřit za mm delšího kabelu (pročištění koridorů). */
   cable: number;
 }
-const MODE_WEIGHTS: Record<AutoRouteMode, ModeWeights> = {
+export const MODE_WEIGHTS: Record<AutoRouteMode, ModeWeights> = {
+  minPenetrations: {
+    open: 1.2,
+    close: 1.1,
+    bend: 200,
+    cross: 500,
+    penetration: 50000,
+    behind: 10000,
+    reuse: 0.8,
+    cable: 0.8,
+  },
+  reuse: {
+    open: 1.4,
+    close: 1.3,
+    bend: 200,
+    cross: 500,
+    penetration: 2500,
+    behind: 500,
+    reuse: 0.08,
+    cable: 0.05,
+  },
+  maintenance: {
+    open: 3,
+    close: 1.5,
+    bend: 1500,
+    cross: 1800,
+    penetration: 3000,
+    behind: 500,
+    reuse: 0.45,
+    cable: 0.3,
+  },
+  installation: {
+    open: 1.2,
+    close: 1.1,
+    bend: 700,
+    cross: 1000,
+    penetration: 5000,
+    behind: 1000,
+    reuse: 0.25,
+    cable: 0.35,
+  },
   shortest: {
     open: 1,
     close: 1.2,
@@ -336,6 +379,7 @@ interface Arc {
   leaves?: true;
 }
 interface Net {
+  weights: ModeWeights;
   nodes: GNode[];
   arcs: Arc[];
   adj: number[][];
@@ -390,7 +434,11 @@ function buildNet(
   devices: ReadonlySet<Id>,
   replaced: ReadonlySet<Id>,
 ): Net {
-  const w = MODE_WEIGHTS[set.mode];
+  const w = { ...MODE_WEIGHTS[set.mode] };
+  for (const key of Object.keys(w) as (keyof ModeWeights)[]) {
+    const v = p.routingWeights['auto.' + set.mode + '.' + key];
+    if (v !== undefined && v >= 0 && Number.isFinite(v)) w[key] = v;
+  }
   const eff = effectiveRouteNodes(p);
   const panels = new Set(Object.values(p.panels).map((x) => x.deviceId));
   const inZone = (e: RouteEdge) => {
@@ -572,7 +620,7 @@ function buildNet(
   const ends = new Set(
     [...device].flatMap(([id, n]) => (p.devices[id]!.mounting === 'wall' ? [n] : [])),
   );
-  return { nodes, arcs, adj, dirs: classes.length + 1, device, ends };
+  return { weights: w, nodes, arcs, adj, dirs: classes.length + 1, device, ends };
 }
 
 type Counts = Map<string, number>;
@@ -627,7 +675,7 @@ function shortest(
   circuit: string,
   ban?: ReadonlySet<number>,
 ): Map<number, { cost: number; path: number[] }> {
-  const w = MODE_WEIGHTS[set.mode];
+  const w = net.weights;
   const size = net.nodes.length * net.dirs;
   const dist = new Float64Array(size).fill(Infinity);
   const via = new Int32Array(size).fill(-1);
@@ -895,7 +943,7 @@ function pathLength(net: Net, path: readonly number[]) {
  * když ubude koridorů nebo jejich délky víc, než kolik přibude kabelu.
  */
 function prune(net: Net, jobs: readonly Job[], set: AutoRouteSettings, usage: Usage): void {
-  const w = MODE_WEIGHTS[set.mode];
+  const w = net.weights;
   const max = set.wallOffsetMm + SPUR_EXTRA_MM;
   /** Koridory jako skupiny úseků bez ohybu a rozvětvení. */
   const runs = (): number[][] => {
@@ -1174,7 +1222,12 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
 
   // Odhad 2-opt nezná výsledné koridory, drážky ani svislice. Srovnáme proto
   // skutečné kabely s týmž návrhem bez změny pořadí.
-  const baseline = planNetwork(source, { ...opts, manualSocketCircuit: undefined });
+  opts.progress?.('compare');
+  const baseline = planNetwork(source, {
+    ...opts,
+    progress: () => {},
+    manualSocketCircuit: undefined,
+  });
   const lengths = (p: Project) =>
     new Map(
       routeAll(p, opts)
@@ -1192,6 +1245,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
 }
 
 function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
+  opts.progress?.('graph');
   const wired = wireSockets(source, opts);
   const bus = Object.values(wired.state.devices).some((d) =>
     isKnxDevice(opts.itemOf(d.catalogCode)),
@@ -1351,6 +1405,7 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
     });
   // páteř dají nejdelší kabely, kratší se do ní stáhnou
   // I samostatný návrh má respektovat již nakreslené chráničky.
+  opts.progress?.('paths');
   const emptyUsage = new Usage();
   const alone = new Map<Job, { cost: number; path: number[] }>();
   for (const j of jobs) {
@@ -1358,7 +1413,13 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
     const hit = shortest(net, j.from, new Set([j.to]), set, emptyUsage, j.circuit, j.outside).get(
       j.to,
     );
-    if (hit && set.sharedCorridors && set.mode !== 'minCrossings') {
+    if (
+      hit &&
+      set.sharedCorridors &&
+      !['minCrossings', 'reuse', 'minPenetrations', 'maintenance', 'installation'].includes(
+        set.mode,
+      )
+    ) {
       const length = pathLength(net, hit.path);
       // Při slučování neobjíždět místnost. V režimu kratších kabelů necháme
       // malou toleranci pro souběhy, aby kvůli centimetrům nevznikal další koridor.
@@ -1380,6 +1441,7 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
 
   // postupné vedení s ohledem na už vedené kabely; další průchody první kabely přehodnotí
   const usages = new Map(AUTO_ROUTE_LAYINGS.map((l) => [l, new Usage()]));
+  opts.progress?.('optimize');
   for (let round = 0; round < ROUNDS; round++)
     for (const j of jobs) {
       const net = netOf(j.laying);
@@ -1477,6 +1539,7 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
   // uložená výška je čistá podlaha nebo strop: skutečnou hloubku dá skladba (`conduitZ`)
   const zOf = (laying: AutoRouteLaying) => (floorId: Id) =>
     laying === 'floorConduit' ? 0 : project.floors[floorId]!.clearHeightMm;
+  opts.progress?.('verify');
   let preview = base;
   let added = 0;
   let holes = 0;
@@ -1513,6 +1576,38 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
     });
   }
 
+  // Ověřit až skutečnou cestu včetně svislic a změn po slučování koridorů.
+  if (Object.keys(set.bendRadiiMm ?? {}).length) {
+    const planned = new Set(jobs.map((j) => j.key));
+    const failed = routeAll(preview, opts).filter(
+      (c) =>
+        planned.has(endpointKey(c)) &&
+        reviewRoute(preview, c).checks.some(
+          (check) => check.rule === 'PLAN.BEND' && check.status === 'FAIL',
+        ),
+    );
+    if (failed.length) {
+      warnings.push({
+        code: 'bendRadius',
+        deviceIds: failed.map((c) => c.deviceId),
+        params: { count: failed.length },
+      });
+      return {
+        commands: [],
+        preview: source,
+        warnings,
+        drawnCables: [],
+        added: 0,
+        removed: 0,
+        kept: Object.keys(source.routeEdges).length,
+        connected: 0,
+        addedDevices: [],
+        rewired: 0,
+        manualCommands: [],
+        manualOrder: [],
+      };
+    }
+  }
   if (holes) warnings.push({ code: 'wallPenetrations', params: { count: holes } });
   const unknown = new Set(
     jobs

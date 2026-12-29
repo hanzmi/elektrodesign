@@ -224,7 +224,7 @@ test('3D zobrazí rozvaděč bez výšky a po jejím nastavení přepočítá p�
   await page.getByTestId('cable-free-power').check();
   await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('floorConduit');
   const length = page.getByTestId('cable-length-power');
-  await expect(length).toContainText('1,9 m');
+  await expect(length).toContainText('3,7 m');
   await page.getByRole('button', { name: '3D', exact: true }).click();
   const pin = page.getByTestId('cabinet-pin');
   await expect(pin).toContainText('?');
@@ -233,7 +233,7 @@ test('3D zobrazí rozvaděč bez výšky a po jejím nastavení přepočítá p�
   await page.getByText('Uložit výšku').click();
   await expect(pin).not.toContainText('?');
   await page.getByRole('dialog', { name: '3D náhled stavby' }).getByText('Zavřít').click();
-  await expect(length).toContainText('3,3 m');
+  await expect(length).toContainText('5,1 m');
 });
 
 test('3D skladba kontroluje hloubku a přepočítá délku kabelu', async ({ page }) => {
@@ -242,7 +242,7 @@ test('3D skladba kontroluje hloubku a přepočítá délku kabelu', async ({ pag
   await page.getByTestId('cable-free-power').check();
   await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('floorConduit');
   const length = page.getByTestId('cable-length-power');
-  await expect(length).toContainText('1,6 m');
+  await expect(length).toContainText('2,2 m');
   await page.getByRole('button', { name: '3D', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
   await dialog.getByText(/Skladba podlahy a stropu/).click();
@@ -254,7 +254,7 @@ test('3D skladba kontroluje hloubku a přepočítá délku kabelu', async ({ pag
   await save.click();
   await expect(dialog.getByText(/Kabel pod podlahou 80 mm/)).toBeVisible();
   await dialog.getByText('Zavřít').click();
-  await expect(length).toContainText('1,8 m');
+  await expect(length).toContainText('2,4 m');
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await expect(page.getByTestId('plan-stats')).toContainText('Prvky: 3');

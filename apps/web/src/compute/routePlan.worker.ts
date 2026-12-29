@@ -15,6 +15,7 @@ self.onmessage = (e: MessageEvent<Delta & { manualSocketCircuit?: string }>) => 
       ...opts,
       ids,
       manualSocketCircuit: e.data.manualSocketCircuit,
+      progress: (phase) => self.postMessage({ phase }),
     });
     response = { plan, cables: routeAll(plan.preview, opts) };
   } catch (error) {

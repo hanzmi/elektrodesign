@@ -1,3 +1,4 @@
+import { setBusTopology } from '../wiring-commands';
 import { build, fixture } from '../../../../fixtures/m4/house';
 import { penetrationCounts } from './penetrations';
 import { chaseLengths } from './chases';
@@ -1411,4 +1412,22 @@ describe('vedení ke stropnímu světlu a volba u kabelu', () => {
     expect(heights(c)).toEqual([2600, 2600, 2600, 2600, 1200]);
     expect(c.findings).toContain('free');
   });
+});
+
+it('hvězda KNX měří cestu přes zdroj a uzavřená smyčka je chyba', () => {
+  const s = build();
+  const lineId = Object.values(s.p.busLines)[0]!.id;
+  s.run(setBusTopology({ lineId, topology: 'star' }));
+  const a = bus(s, 'B1'),
+    b = bus(s, 'B2');
+  expect(a.toPanel && b.toPanel).toBe(true);
+  const report = busLineLengths(s.p, opts, [a, b])[0]!;
+  expect(report.deviceMaxMm).toBeCloseTo(a.lengthMm! + b.lengthMm!, 3);
+  const loop = busLineLengths(s.p, opts, [
+    { ...a, toPanel: false, toDeviceId: b.deviceId },
+    { ...b, toPanel: false, toDeviceId: a.deviceId },
+  ])[0]!;
+  expect(loop.issues).toContain('loop');
+  s.run(setBusTopology({ lineId, topology: 'tree' }));
+  expect(busLineLengths(s.p, opts)[0]!.issues).not.toContain('loop');
 });

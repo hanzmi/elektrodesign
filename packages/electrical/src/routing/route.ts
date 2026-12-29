@@ -1015,9 +1015,12 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
   };
   const { boxMm, panelMm } = p.cableReserves;
   const panels = spec.feeder ? 2 : spec.toPanel ? 1 : 0;
-  const reserveMm = (boxMm ?? 0) * (2 - panels) + (panelMm ?? 0) * panels;
-  if ((boxMm === null && panels < 2) || (panelMm === null && panels > 0))
-    findings.push('reservesMissing');
+  const ends = [spec.deviceId, spec.toDeviceId].slice(0, 2 - panels).map((id) => {
+    if (spec.kind === 'data') return p.cableReserves.ethernetMm ?? boxMm;
+    return p.devices[id]?.mounting === 'ceiling' ? (p.cableReserves.ceilingMm ?? boxMm) : boxMm;
+  });
+  const reserveMm = ends.reduce<number>((s, n) => s + (n ?? 0), 0) + (panelMm ?? 0) * panels;
+  if (ends.includes(null) || (panelMm === null && panels > 0)) findings.push('reservesMissing');
   if (cableType === null) findings.push('typeUnknown');
   if (entity?.frozen) {
     if (entity.frozen.edgeIds.some((e) => !p.routeEdges[e])) findings.push('frozenEdgeMissing');

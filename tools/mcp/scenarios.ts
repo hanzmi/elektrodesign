@@ -305,7 +305,7 @@ export const scenarios: Scenario[] = [
     automation: {
       proposeRoutes: {
         mcp: ['preview_route_network'],
-        note: 'Zásuvky podle místností, podlahou přednostně otvory. Volitelně manualSocketCircuit pro pořadí v ruční větvi.',
+        note: 'Geometrie, ohyby a meze Ethernetu přes list_cables, průřez přes cable_sizing. Strategie přes project.setAutoRoute, váhy přes project.setRoutingWeight (auto.reuse.bend apod.), nákupní délka v list_cables. Reset přes preview_edit příkaz route.removeUnlocked (automaticOnly), celou trasu zamkne dávka route.setEdgeLocked. Zásuvky podle místností, podlahou přednostně otvory. Volitelně manualSocketCircuit pro pořadí v ruční větvi.',
       },
     },
   },

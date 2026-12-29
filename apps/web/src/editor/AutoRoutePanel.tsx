@@ -9,12 +9,16 @@ import {
 import { resolveDevice } from '@ed/geometry';
 import {
   disconnectAll,
+  routeResetPlan,
+  resetCableRoutes,
   removableConnections,
   isAutoRouted,
   isKnxDevice,
   panelFeeder,
   autoRouteSettings,
   manualSocketCircuits,
+  MODE_WEIGHTS,
+  setRoutingWeight,
   setAutoRoute,
   setCableFree,
   setCableReserves,
@@ -28,7 +32,7 @@ import { Action } from '../ui/controls';
 import { useCircuitLabels } from './circuit-labels';
 import './cables.css';
 import { NumberField, OptionalNumberField, SelectField } from './fields';
-import { startRoutePlan } from '../compute/routePlan';
+import { startRoutePlan, type Phase } from '../compute/routePlan';
 import {
   metres,
   primePreview,
@@ -82,6 +86,14 @@ export function AutoRoutePanel() {
   );
   const manualSocketCircuit = choices.includes(selectedCircuit) ? selectedCircuit : '';
   const input = useAnalysisInput();
+  const [phase, setPhase] = useState<Phase>('graph');
+  const [comparison, pin] = useState<{
+    mode: AutoRouteMode;
+    cable: number;
+    corridor: number;
+    walls: number;
+    missing: number;
+  } | null>(null);
   const computing = wanted && !plan;
   useEffect(() => {
     if (!computing) return;
@@ -94,6 +106,7 @@ export function AutoRoutePanel() {
       },
       undefined,
       manualSocketCircuit || undefined,
+      setPhase,
     );
   }, [computing, p, opts, setRoutePlan, manualSocketCircuit]);
   const discard = () => {
@@ -191,7 +204,7 @@ export function AutoRoutePanel() {
       )}
       {computing && (
         <p className="hint" role="status" data-testid="auto-route-computing">
-          {t('autoRoute.computing')}{' '}
+          {t('autoRoute.computing')} {t('autoRoute.phase.' + phase)}{' '}
           <button data-testid="auto-route-cancel" onClick={discard}>
             {t('autoRoute.cancel')}
           </button>
@@ -227,6 +240,32 @@ export function AutoRoutePanel() {
           {t('autoRoute.clearAll')}
         </button>
       )}
+      {!plan && !computing && Object.keys(p.routes).length > 0 && (
+        <div className="row">
+          {[true, false].map((automaticOnly) => {
+            const { ids, kept } = routeResetPlan(p, automaticOnly);
+            const label = t(automaticOnly ? 'autoRoute.resetAuto' : 'autoRoute.resetUnlocked');
+            return (
+              <button
+                key={String(automaticOnly)}
+                disabled={!ids.length}
+                className="danger"
+                title={t('autoRoute.resetHint')}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      label + '\n' + t('autoRoute.resetAsk', { amount: ids.length, kept }),
+                    )
+                  )
+                    dispatch(resetCableRoutes({ automaticOnly }));
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {!hasOutlets && <p className="hint">{t('autoRoute.noSockets')}</p>}
 
       <details>
@@ -245,6 +284,20 @@ export function AutoRoutePanel() {
           options={AUTO_ROUTE_MODES.map((m) => [m, t(`autoRoute.mode.${m}`)])}
           onChange={(v) => dispatch(setAutoRoute({ mode: v as AutoRouteMode }))}
         />
+        <details>
+          <summary>{t('autoRoute.weights')}</summary>
+          {Object.entries(MODE_WEIGHTS[set.mode]).map(([key, defaultValue]) => {
+            const name = 'auto.' + set.mode + '.' + key;
+            return (
+              <OptionalNumberField
+                key={name}
+                label={t('autoRoute.weight.' + key) + ' (' + defaultValue + ')'}
+                value={p.routingWeights[name] ?? null}
+                onCommit={(value) => dispatch(setRoutingWeight({ key: name, value }))}
+              />
+            );
+          })}
+        </details>
         <SelectField
           label={t('autoRoute.topology.title')}
           value={set.topology}
@@ -317,6 +370,39 @@ export function AutoRoutePanel() {
             {t('autoRoute.summary', { added: plan.added, removed: plan.removed, kept: plan.kept })}
             {plan.rewired > 0 && ` · ${t('autoRoute.rewired', { count: plan.rewired })}`}
           </p>
+          <button
+            onClick={() =>
+              pin({
+                mode: set.mode,
+                cable: routes.totals.cableMm,
+                corridor: routes.totals.corridorMm,
+                walls: routes.totals.penetrations,
+                missing: routes.circuits.reduce((n, c) => n + c.missing, 0),
+              })
+            }
+          >
+            {t('autoRoute.pin')}
+          </button>
+          {comparison && (
+            <div className="hint">
+              {t('autoRoute.pinned', {
+                mode: t('autoRoute.mode.' + comparison.mode),
+                cable: metres(comparison.cable),
+                corridor: metres(comparison.corridor),
+                walls: comparison.walls,
+                missing: comparison.missing,
+              })}
+              <br />
+              {t('autoRoute.pinned', {
+                mode: t('autoRoute.mode.' + set.mode),
+                cable: metres(routes.totals.cableMm),
+                corridor: metres(routes.totals.corridorMm),
+                walls: routes.totals.penetrations,
+                missing: routes.circuits.reduce((n, c) => n + c.missing, 0),
+              })}
+              <button onClick={() => pin(null)}>{t('autoRoute.unpin')}</button>
+            </div>
+          )}
           {manualSocketCircuit && !plan.manualOrder.length && (
             <p className="hint">
               {t('autoRoute.unchangedOrder', { circuit: manualSocketCircuit })}

@@ -1,3 +1,4 @@
+import { reviewRoute } from './review';
 import { endpointKey, cablesByEndpoint } from './specs';
 import { segmentResolver } from './segments';
 import { penetrationCounts } from './penetrations';
@@ -9,6 +10,8 @@ import { type CableFinding, type RoutedCable, type RoutingOptions, routeAll } fr
 
 /** Řádek kabelové tabulky (SPEC Výstupy: ID kabelu, typ, od–do, obvod, délka, trasa). */
 export interface CableRow {
+  review?: ReturnType<typeof reviewRoute>;
+  purchaseMm?: number | null;
   /**
    * ID kabelu: označení prvku v obvodu (RP/FA1.2), u sběrnice fyzická adresa (KNX 1.1.2), u
    * slaboproudu port v racku (DR1/P1.07, DR1/TV1.02).
@@ -40,6 +43,7 @@ export interface CableRow {
 }
 
 export interface CableTotal {
+  purchaseMm?: number;
   cableType: string | null;
   count: number;
   lengthMm: number;
@@ -135,6 +139,7 @@ export function cableTable(
     const entity = entities.get(endpointKey(c));
     return {
       id,
+      review: reviewRoute(p, c),
       deviceId: c.deviceId,
       kind: c.kind,
       port: c.port,
@@ -145,6 +150,10 @@ export function cableTable(
       penetrations: penetrations[index]!,
       chases: chases[index]!,
       sleeveMm: c.sleeves?.reduce((sum, v) => sum + v.lengthMm, 0) ?? 0,
+      purchaseMm:
+        c.lengthMm === null
+          ? null
+          : Math.ceil((c.lengthMm * (100 + (p.cableReserves.purchasePct ?? 10))) / 100),
       lengthMm: c.lengthMm === null ? null : Math.round(c.lengthMm),
       layings,
       routes,
@@ -164,10 +173,18 @@ export function summarizeCables(rows: CableRow[]): CableTable {
   const totals = new Map<string, CableTotal>();
   for (const r of rows) {
     const key = r.cableType ?? '';
-    const t = totals.get(key) ?? { cableType: r.cableType, count: 0, lengthMm: 0, missing: 0 };
+    const t: CableTotal = totals.get(key) ?? {
+      cableType: r.cableType,
+      count: 0,
+      lengthMm: 0,
+      missing: 0,
+    };
     t.count += 1;
     if (r.lengthMm === null) t.missing += 1;
-    else t.lengthMm += r.lengthMm;
+    else {
+      t.lengthMm += r.lengthMm;
+      t.purchaseMm = (t.purchaseMm ?? 0) + (r.purchaseMm ?? r.lengthMm);
+    }
     totals.set(key, t);
   }
   return {

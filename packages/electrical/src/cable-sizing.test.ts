@@ -350,6 +350,38 @@ describe('koordinace Ib ≤ In ≤ Iz', () => {
     expect(r.load.missing).toEqual(['powerFactor', 'temperature', 'method', 'grouping']);
   });
 
+  it('navrhne větší průřez až s úplnými podklady a nezmění kabel', () => {
+    const t = one();
+    t.limit(10);
+    t.run(
+      setCableSizing({
+        ...TABLES,
+        ampacity: [
+          {
+            method: 'X',
+            material: 'Cu',
+            insulation: 'PVC',
+            loadedCores: 2,
+            sectionMm2: 2.5,
+            izA: 14,
+          },
+          {
+            method: 'X',
+            material: 'Cu',
+            insulation: 'PVC',
+            loadedCores: 2,
+            sectionMm2: 4,
+            izA: 21,
+          },
+        ],
+      }),
+    );
+    const row = t.sized(t.lengths, laid('floorConduit')).of(t.a);
+    expect(row.candidate).toMatchObject({ sectionMm2: 4, izA: 21 });
+    expect(row.sectionMm2).toBe(2.5);
+    t.run(setCableSizing({ offRouteCircuits: null }));
+    expect(t.sized(t.lengths, laid('floorConduit')).of(t.a).candidate).toBeUndefined();
+  });
   it('uložení, teplota a seskupení zmenší Iz z tabulky', () => {
     const t = one();
     t.run(setCableSizing(TABLES));

@@ -190,7 +190,18 @@ export function CableSizing() {
                     </button>
                     <div className="meta">{t(`sizing.kind.${r.kind}`)}</div>
                   </td>
-                  <td>{r.cableType ?? <em>{t('cables.unknownType')}</em>}</td>
+                  <td>
+                    {r.cableType ?? <em>{t('cables.unknownType')}</em>}
+                    {r.candidate && (
+                      <div className="meta">
+                        {t('sizing.candidate', {
+                          section: num(r.candidate.sectionMm2, 3),
+                          iz: num(r.candidate.izA, 2),
+                          drop: num(r.candidate.totalDropPct, 2),
+                        })}
+                      </div>
+                    )}
+                  </td>
                   <td className="num">{num(r.drop.segmentPct, 2)}</td>
                   <td className="num">{num(r.drop.totalPct, 2)}</td>
                   <td>{badge(r.drop.status, r.drop.missing)}</td>

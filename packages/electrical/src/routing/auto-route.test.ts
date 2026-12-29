@@ -33,6 +33,7 @@ import {
   updateDevice,
   updateRoom,
 } from '@ed/geometry';
+import { resetCableRoutes } from './reset';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import {
@@ -354,6 +355,45 @@ describe('automatický návrh kabelových tras', () => {
     });
   });
 
+  it('nepovolí použít návrh s nedodrženým poloměrem', () => {
+    const s = room();
+    s.breaker('F1');
+    s.socket('Z1', [5000, 50], 'F1');
+    const type = cable(s.propose().preview, s.id('Z1')).cableType!;
+    s.set({ bendRadiiMm: { [type]: 10000 } });
+    const plan = s.propose();
+    expect(codes(plan)).toContain('bendRadius');
+    expect(plan.commands).toHaveLength(0);
+    expect(plan.preview).toBe(s.p);
+  });
+  it('reset zachová celou částečně zamčenou chráničku a zapojení', () => {
+    const s = room();
+    for (const y of [500, 900])
+      s.run(
+        addRoutePath({
+          floorId: s.floorId,
+          laying: 'floorConduit',
+          zMm: -500,
+          points: [
+            { x: 500, y },
+            { x: 900, y },
+            { x: 900, y: y + 100 },
+          ],
+        }),
+      );
+    const first = Object.values(s.p.routeEdges)[0]!;
+    s.run(setRouteEdgeLocked({ id: first.id, locked: true }));
+    s.run(resetCableRoutes({ automaticOnly: true }));
+    expect(Object.keys(s.p.routes)).toHaveLength(2);
+    const before = s.p;
+    s.run(resetCableRoutes({ automaticOnly: false }));
+    expect(Object.keys(s.p.routes)).toEqual([first.routeId]);
+    expect(Object.values(s.p.routeEdges)).toEqual(
+      Object.values(before.routeEdges).filter((e) => e.routeId === first.routeId),
+    );
+    expect(s.p.connections).toEqual(before.connections);
+    expect(Object.keys(s.p.routeNodes)).toHaveLength(3);
+  });
   it('ruční, posunuté a zamčené úseky zůstanou beze změny', () => {
     const s = room();
     s.breaker('F1');
@@ -652,7 +692,15 @@ describe('svítidla a vypínače', () => {
 
 describe('prostup stěnou', () => {
   it('zásuvky zády k sobě spojí přímý průvrt, ne obchůzka dveřmi', () => {
-    for (const mode of ['balanced', 'shortest', 'minCrossings'] as const) {
+    for (const mode of [
+      'balanced',
+      'shortest',
+      'minCrossings',
+      'installation',
+      'maintenance',
+      'minPenetrations',
+      'reuse',
+    ] as const) {
       const s = twoRooms();
       door(s);
       s.set({ mode });
@@ -1331,6 +1379,11 @@ describe('materiál', () => {
     expect(r.circuits[0]!.cableMm).toBeCloseTo(6820, 0);
     expect(r.circuits[0]!.routeMm).toBeCloseTo(4400, 0);
     expect(r.totals.byType.reduce((n, t) => n + t.lengthMm, 0)).toBeCloseTo(r.totals.cableMm, 3);
+    s.run(setCableReserves({ purchasePct: 20 }));
+    const table = cableTable(s.p, opts);
+    expect(table.rows[0]!.lengthMm).toBe(6820);
+    expect(table.rows[0]!.purchaseMm).toBeCloseTo(8184, -1);
+    expect(table.totals[0]!.purchaseMm).toBe(table.rows[0]!.purchaseMm);
     expect(() => s.run(setCableReserves({ pct: 120 }))).toThrow();
   });
 });

@@ -2890,6 +2890,8 @@
     "none": "–"
   },
   "knx": {
+    "topology": "Zapojení sběrnice",
+    "topologyMode": { "chain": "Průběžné", "star": "Hvězda", "tree": "Strom podle pořadí" },
     "title": "Linie a účastníci",
     "empty": "Zatím žádná KNX linie – založí ji návrh zapojení.",
     "line": "Linie {{address}}",
@@ -2907,6 +2909,7 @@
       "tp1Unknown": "U některých zařízení chybí typ TP1 – počítají se jako TP1-64.",
       "segmentTooLong": "Kabel linie je delší než {{max}} m.",
       "supplyTooFar": "Zařízení je od zdroje dál než {{max}} m kabelu.",
+      "loop": "Uzavřená smyčka KNX. Odpojte zpětnou větev.",
       "devicesTooFar": "Dvě zařízení jsou od sebe dál než {{max}} m kabelu.",
       "lengthUnknown": "{{count}} kabelů linie nemá trasu – délky jsou neúplné."
     },
@@ -3073,6 +3076,8 @@
       "partition": "přepážka ve žlabu",
       "distance": "odstup podle normy"
     },
+    "lockAll": "Zamknout celou trasu",
+    "unlockAll": "Odemknout celou trasu",
     "locked": "Zamknout úsek (automatický návrh ho nezmění)"
   },
   "laying": {
@@ -3153,6 +3158,17 @@
     "detail": "Podrobnosti",
     "showPlan": "Ukázat ve výkresu",
     "reserves": "Rezervy (parametry projektu)",
+    "purchase": "K nákupu",
+    "purchasePct": "Nákupní přirážka (%, výchozí 10)",
+    "ceilingMm": "Konec na stropě (mm, jinak jako krabice)",
+    "ethernetMm": "Konec Ethernetu (mm, jinak jako krabice)",
+    "preset": "Nastavit 300 mm v krabici, 500 mm na stropě a pro Ethernet, 1 500 mm v rozvaděči a 10 % pro nákup",
+    "radius": "Min. poloměr ohybu (mm)",
+    "checks": "Kontrola vedení · projektové hodnoty",
+    "linkLimitM": "Pevný spoj Ethernet (m, výchozí 90)",
+    "channelLimitM": "Kanál Ethernet (m, výchozí 100)",
+    "patchLengthM": "Propojky celkem na kanál (m)",
+    "projection": "Vodorovná projekce {{h}} mm · svisle {{v}} mm",
     "reserveBox": "V krabici u prvku (mm)",
     "reservePanel": "V rozvaděči (mm)",
     "id": "ID kabelu",
@@ -3397,6 +3413,7 @@
     "sources": "Rezistivita: {{resistivity}}. Mžiková spoušť: {{trip}}. Součinitele a jejich původ jsou v profilu pravidel, před použitím je ověřte v textu norem."
   },
   "sizing": {
+    "candidate": "K prověření {{section}} mm² (Iz {{iz}} A, úbytek {{drop}} %). Ověřte také zkrat a odpojení. Kabel zůstává beze změny.",
     "title": "Dimenzování",
     "intro": "Úbytek napětí od hlavního rozvaděče a kontrola Ib ≤ In ≤ Iz. Výsledek je pomůcka pro návrh, ne posudek podle normy.",
     "segment": "Úbytek kabelu (%)",
@@ -4116,6 +4133,31 @@
     }
   },
   "autoRoute": {
+    "phase": {
+      "graph": "Geometrie",
+      "paths": "Cesty kabelů",
+      "optimize": "Optimalizace",
+      "verify": "Kontrola vedení",
+      "compare": "Porovnání pořadí"
+    },
+    "pin": "Připnout pro porovnání",
+    "unpin": "Zrušit porovnání",
+    "pinned": "{{mode}} · kabely {{cable}} m · koridory {{corridor}} m · prostupy {{walls}} · bez trasy {{missing}}",
+    "weights": "Váhy strategie (v závorce výchozí hodnota)",
+    "weight": {
+      "open": "Volný prostor",
+      "close": "Blízko zdi",
+      "bend": "Ohyb (mm)",
+      "cross": "Křížení (mm)",
+      "penetration": "Prostup (mm)",
+      "behind": "Přívod zezadu (mm)",
+      "reuse": "Násobek sdíleného úseku",
+      "cable": "Váha délky kabelu"
+    },
+    "resetAuto": "Smazat automatické trasy…",
+    "resetUnlocked": "Smazat všechny odemčené trasy…",
+    "resetHint": "Zámek jediného úseku chrání při mazání celou trasu.",
+    "resetAsk": "Počet tras ke smazání na všech podlažích: {{amount}}. Zůstane: {{kept}}. Zamčené trasy a trasy fixovaných kabelů zůstanou. Kabely ztratí odkazy na smazané trasy. Zapojení prvků se nezmění. Změnu lze vrátit jedním krokem Zpět.",
     "clearAll": "Smazat všechna připojení…",
     "keepLocked": "Zamčené větve a jejich přívody zůstanou zachované.",
     "clearAsk": "Odpojit prvky od obvodů a od sebe na všech podlažích? Zmizí i propojky rámečků a ručně kreslené tvary odpojených kabelů.\n\nSmazat připojení: {{amount}}. Chráněných připojení zůstane: {{kept}}.\n\nPrvky, rozvaděče, trasy a sběrnice KNX zůstanou. Celou změnu lze vrátit jedním krokem Zpět.",
@@ -4132,6 +4174,10 @@
       "title": "Optimalizace",
       "shortest": "kratší kabely",
       "minCrossings": "minimum křížení",
+      "minPenetrations": "Minimum prostupů",
+      "reuse": "Maximální sdílení koridorů",
+      "maintenance": "Snadná údržba (méně ohybů)",
+      "installation": "Úsporná montáž (odhad podle pracnosti)",
       "balanced": "málo koridorů (vyvážený)"
     },
     "topology": {
@@ -4197,6 +4243,7 @@
       "floorBuildUpUnknown": "Skladba podlahy není zadaná ({{floors}}). Nejde ověřit, že se kabely vejdou pod systémovou desku a projdou ve dveřích.",
       "userCables": "Zamčené kabely a kabely se zvolenou trasou návrh nezměnil: {{count}}.",
       "topologyLocked": "Ručně připojené nebo zamčené zásuvky návrh nepřepojil: {{count}}.",
+      "bendRadius": "Návrh nelze použít. U {{count}} kabelů není místo na zadaný poloměr ohybu. Změňte odstup nebo vedení.",
       "sharedUnavoidable": "Společný úsek se nedal obejít u obvodů {{circuits}}.",
       "noPanel": "V projektu není rozvaděč. Vlož ho do výkresu, prvky pak návrh připojí sám.",
       "noPanelForFloor": "Podlaží {{floor}} nenapájí žádný rozvaděč.",
@@ -5809,6 +5856,7 @@
       "busLine": {
         "add": "Přidat linii KNX",
         "remove": "Smazat linii KNX",
+        "topology": "Změnit topologii linie KNX",
         "setOrder": "Změnit pořadí na linii KNX",
         "update": "Upravit linii KNX"
       },
@@ -6022,6 +6070,7 @@
         "addRiser": "Přidat stoupačku",
         "applyNet": "Použít navrženou síť tras",
         "moveNode": "Posunout bod trasy",
+        "removeUnlocked": "Smazat odemčené kabelové trasy",
         "remove": "Smazat trasu",
         "removeEdge": "Smazat úsek trasy",
         "removeNode": "Smazat bod trasy",

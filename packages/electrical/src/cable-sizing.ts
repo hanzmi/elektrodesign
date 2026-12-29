@@ -75,6 +75,8 @@ export type SizingGap =
 export type SizingStatus = 'ok' | 'over' | 'unknown';
 
 export interface CableSizingRow {
+  /** Orientační kandidát pro daný úsek, pouze podle zatížitelnosti a úbytku. */
+  candidate?: { sectionMm2: number; izA: number; totalDropPct: number };
   id: string;
   deviceId: Id;
   circuit: string;
@@ -585,6 +587,43 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
       },
     };
   });
+  // Při stejném materiálu, příkonu a délce je odpor podle použitého
+  // modelu nepřímo úměrný průřezu. Předřazené úseky se nemění.
+  const sections = [...new Set(set.ampacity.map((v) => v.sectionMm2))].sort((a, b) => a - b);
+  for (const r of result) {
+    if (
+      r.kind === 'led' ||
+      (r.drop.status !== 'over' && r.load.status !== 'over') ||
+      r.load.missing.length ||
+      r.drop.missing.length
+    )
+      continue;
+    const { sectionMm2, phases, ibA, inA } = r;
+    const { segmentPct, totalPct, maxPct } = r.drop;
+    const row = byDevice.get(r.deviceId);
+    if (
+      !row ||
+      sectionMm2 === null ||
+      phases === null ||
+      ibA === null ||
+      inA === null ||
+      ibA > inA ||
+      segmentPct === null ||
+      totalPct === null ||
+      maxPct === null
+    )
+      continue;
+    for (const section of sections) {
+      if (section <= sectionMm2) continue;
+      const totalDropPct = totalPct - segmentPct + (segmentPct * sectionMm2) / section;
+      if (totalDropPct > maxPct + EPS) continue;
+      const resultIz = ampacity(row, cableMake(row.cableType), section, phases === 3 ? 3 : 2);
+      const izA = resultIz.hit.izA;
+      if (resultIz.missing.length || izA === null || izA < inA) continue;
+      r.candidate = { sectionMm2: section, izA, totalDropPct };
+      break;
+    }
+  }
   return { source: DROP_SOURCE, settings: set, rows: result };
 }
 

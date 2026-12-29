@@ -1,5 +1,6 @@
 import {
   KNX_BUS_KINDS,
+  isId,
   type BusMemberRef,
   type CommandContext,
   type ControlFunction,
@@ -23,6 +24,7 @@ import {
   knxSchemeIssue,
   stripBusOrder,
 } from '@ed/core';
+import { z } from 'zod';
 import type { Draft } from 'immer';
 
 /**
@@ -185,6 +187,38 @@ export const addBusLine = defineCommand<{
     order: null,
   };
 });
+
+export const setBusTopology = defineCommand<{ lineId: Id; topology: 'chain' | 'star' | 'tree' }>(
+  'busLine.topology',
+  (d, { lineId, topology }, ctx) => {
+    userOnly(ctx, 'Topologii');
+    const line = d.busLines[lineId];
+    if (!line || line.locked) throw new CommandError('Linie chybí nebo je zamčená.');
+    if (topology !== 'chain' && !line.panelId)
+      throw new CommandError('Nejprve vyberte rozvaděč linie.');
+    const members = Object.values(d.busMembers).filter((m) => m.lineId === lineId);
+    const ids = new Set(
+      members.flatMap((m) => (m.member.kind === 'device' ? [m.member.deviceId] : [])),
+    );
+    if (
+      members.some((m) => m.locked) ||
+      [...ids].some((id) => d.devices[id]?.locked) ||
+      Object.values(d.cables).some(
+        (c) =>
+          c.kind === 'bus' &&
+          ids.has(c.deviceId) &&
+          (c.locked || c.frozen || c.free || c.viaRoutes.length || c.bends.length),
+      )
+    )
+      throw new CommandError('Linie obsahuje zamčený prvek nebo ručně vedený kabel.');
+    line.topology = topology;
+    line.origin = 'manual';
+  },
+  z.strictObject({
+    lineId: z.string().refine((v): v is Id => isId(v), 'Neplatné ID linie'),
+    topology: z.enum(['chain', 'star', 'tree']),
+  }),
+);
 
 export const updateBusLine = defineCommand<{
   id: Id;

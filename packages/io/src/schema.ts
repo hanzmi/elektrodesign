@@ -714,6 +714,7 @@ export const circuitSchema = z.strictObject({
 });
 
 export const busLineSchema = z.strictObject({
+  topology: z.enum(['chain', 'star', 'tree']).optional(),
   ...entity,
   area: z.number().int().min(0).max(15),
   line: z.number().int().min(0).max(15),
@@ -979,6 +980,10 @@ const autoRouteSchema = z.preprocess(
   z.strictObject({
     wallOffsetMm: z.number().positive(),
     mode: z.enum(AUTO_ROUTE_MODES),
+    bendRadiiMm: z.record(z.string().min(1), z.number().positive()).optional(),
+    linkLimitM: z.number().positive().optional(),
+    channelLimitM: z.number().positive().optional(),
+    patchLengthM: z.number().nonnegative().optional(),
     sharedCorridors: z.boolean(),
     allowDoors: z.boolean(),
     // starší projekty volbu nemají
@@ -1215,6 +1220,9 @@ export const projectSchema = z
     }),
     cableReserves: z.strictObject({
       boxMm: z.number().nonnegative().nullable(),
+      ceilingMm: z.number().nonnegative().optional(),
+      ethernetMm: z.number().nonnegative().optional(),
+      purchasePct: z.number().nonnegative().max(100).optional(),
       panelMm: z.number().nonnegative().nullable(),
       pct: z.number().nonnegative().max(100).nullable().optional(),
     }),

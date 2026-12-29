@@ -5,6 +5,7 @@ import {
   zoneParams,
   legacyWallZones,
   setCableReserves,
+  setAutoRoute,
   setRuleOverride,
   summarizeCables,
 } from '@ed/electrical';
@@ -184,6 +185,11 @@ export function CablesView() {
                         <td>{r.circuit}</td>
                         <td className="num" data-testid="cable-length">
                           {r.lengthMm === null ? '—' : metres(r.lengthMm)}
+                          {r.purchaseMm != null && (
+                            <div className="meta">
+                              {t('cables.purchase')} {metres(r.purchaseMm)}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <span className={`cable-path ${cablePath(r)}`}>
@@ -215,6 +221,30 @@ export function CablesView() {
                       {open && (
                         <tr>
                           <td colSpan={8}>
+                            {r.review && (
+                              <>
+                                <p>
+                                  {t('cables.projection', {
+                                    h: r.review.horizontalMm ?? '—',
+                                    v: r.review.verticalMm ?? '—',
+                                  })}
+                                </p>
+                                {r.review.checks.map((check) => (
+                                  <p
+                                    key={check.rule}
+                                    className={check.status === 'FAIL' ? 'warn' : 'hint'}
+                                  >
+                                    <strong>{check.status}</strong> · {check.reason}{' '}
+                                    {check.value !== null ? Number(check.value.toFixed(2)) : '—'}{' '}
+                                    {check.unit}{' '}
+                                    {check.limit !== null
+                                      ? ' / ' + check.limit + ' ' + check.unit
+                                      : ''}{' '}
+                                    · {check.source}. {check.action}
+                                  </p>
+                                ))}
+                              </>
+                            )}
                             <CableFacts row={r} rows={full.rows} />
                           </td>
                         </tr>
@@ -250,6 +280,11 @@ export function CablesView() {
                     <td className="num">{r.count}</td>
                     <td className="num">
                       {metres(r.lengthMm)}
+                      {r.purchaseMm != null && (
+                        <div className="meta">
+                          {t('cables.purchase')} {metres(r.purchaseMm)}
+                        </div>
+                      )}
                       {r.missing > 0 && (
                         <span className="meta"> ({t('cables.missing', { n: r.missing })})</span>
                       )}
@@ -265,6 +300,29 @@ export function CablesView() {
       <section className="cables-settings">
         <fieldset>
           <legend>{t('cables.reserves')}</legend>
+          <button
+            onClick={() =>
+              dispatch(
+                setCableReserves({
+                  boxMm: 300,
+                  panelMm: 1500,
+                  ethernetMm: 500,
+                  ceilingMm: 500,
+                  purchasePct: 10,
+                }),
+              )
+            }
+          >
+            {t('cables.preset')}
+          </button>
+          {(['ceilingMm', 'ethernetMm', 'purchasePct'] as const).map((key) => (
+            <OptionalNumberField
+              key={key}
+              label={t('cables.' + key)}
+              value={p.cableReserves[key] ?? null}
+              onCommit={(value) => dispatch(setCableReserves({ [key]: value }))}
+            />
+          ))}
           <OptionalNumberField
             label={t('cables.reserveBox')}
             value={p.cableReserves.boxMm}
@@ -277,6 +335,35 @@ export function CablesView() {
             testId="reserve-panel"
             onCommit={(v) => dispatch(setCableReserves({ panelMm: v }))}
           />
+        </fieldset>
+        <fieldset>
+          <legend>{t('cables.checks')}</legend>
+          {(['linkLimitM', 'channelLimitM', 'patchLengthM'] as const).map((key) => (
+            <OptionalNumberField
+              key={key}
+              label={t('cables.' + key)}
+              value={p.autoRoute?.[key] ?? null}
+              onCommit={(value) => {
+                if (value !== null) dispatch(setAutoRoute({ [key]: value }));
+              }}
+            />
+          ))}
+          {full.totals.map(
+            ({ cableType }) =>
+              cableType && (
+                <OptionalNumberField
+                  key={cableType}
+                  label={t('cables.radius') + ' · ' + cableType}
+                  value={p.autoRoute?.bendRadiiMm?.[cableType] ?? null}
+                  onCommit={(value) => {
+                    const bendRadiiMm = { ...p.autoRoute?.bendRadiiMm };
+                    if (value === null) delete bendRadiiMm[cableType];
+                    else bendRadiiMm[cableType] = value;
+                    dispatch(setAutoRoute({ bendRadiiMm }));
+                  }}
+                />
+              ),
+          )}
         </fieldset>
         <fieldset>
           <legend>{t('route.zoneParams')}</legend>

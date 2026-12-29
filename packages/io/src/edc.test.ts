@@ -512,3 +512,18 @@ it('soudobost a příkony obvodů přežijí uložení a neplatné neprojdou', (
   expect(deviceSchema.shape.socketLoad.parse('media')).toBe('media');
   expect(() => deviceSchema.shape.socketLoad.parse('nesmysl')).toThrow();
 });
+
+it('zachová strategii tras, její váhy i samostatnou nákupní rezervu a načte starší rezervy', () => {
+  const { withFloor } = newProject();
+  const project = {
+    ...withFloor,
+    autoRoute: { ...DEFAULT_AUTO_ROUTE, mode: 'maintenance' as const },
+    routingWeights: { 'auto.maintenance.bend': 1700 },
+    cableReserves: { boxMm: 300, panelMm: 1500, ethernetMm: 500, ceilingMm: 500, purchasePct: 12 },
+  };
+  const saved = loadEdc(saveEdc(project)).project;
+  expect(saved.autoRoute).toEqual(project.autoRoute);
+  expect(saved.routingWeights).toEqual(project.routingWeights);
+  expect(saved.cableReserves).toEqual(project.cableReserves);
+  expect(loadEdc(saveEdc(withFloor)).project.cableReserves).toEqual(withFloor.cableReserves);
+});

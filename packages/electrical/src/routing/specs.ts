@@ -102,6 +102,26 @@ export function busLineChain(p: Project, lineId: Id): { start: Id | null; chain:
   return { start, chain: busChain(p, start, members, line.order) };
 }
 
+/** Každá větev směřuje jen k dřívějšímu účastníku nebo ke zdroji. */
+export function busParents(p: Project, lineId: Id) {
+  const { start, chain } = busLineChain(p, lineId);
+  const mode = p.busLines[lineId]?.topology ?? 'chain';
+  const parents = new Map<Id, Id>();
+  const seen = start ? [start] : [];
+  const pos = new Map([...seen, ...chain].map((id) => [id, planPos(p, id)]));
+  for (const id of chain) {
+    let prev = seen.at(-1);
+    if (mode === 'star') prev = start ?? undefined;
+    if (mode === 'tree')
+      for (const v of seen) {
+        if (!prev || gap(pos.get(v)!, pos.get(id)!) < gap(pos.get(prev)!, pos.get(id)!)) prev = v;
+      }
+    if (prev && prev !== id) parents.set(id, prev);
+    seen.push(id);
+  }
+  return parents;
+}
+
 export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
   const out: CableSpec[] = [];
   const item = (id: Id) => {
@@ -152,16 +172,14 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
     });
   }
   for (const line of Object.values(p.busLines)) {
-    const { start, chain } = busLineChain(p, line.id);
-    chain.forEach((id, i) => {
-      const prev = i === 0 ? start : chain[i - 1]!;
-      if (!prev) return;
+    const start = line.panelId ? p.panels[line.panelId]?.deviceId : null;
+    busParents(p, line.id).forEach((prev, id) => {
       out.push({
         deviceId: id,
         kind: 'bus',
         port: 0,
         toDeviceId: prev,
-        toPanel: i === 0,
+        toPanel: prev === start,
         defaultType: defaultCableType(item(id), 'bus'),
         lineId: line.id,
       });

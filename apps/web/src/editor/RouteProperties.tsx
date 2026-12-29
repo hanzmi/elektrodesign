@@ -34,7 +34,7 @@ const EDITABLE = ROUTE_LAYINGS.filter((l) => l !== 'riser') as Exclude<RouteLayi
 /** Vlastnosti hrany nebo uzlu trasy (M4 C1): uložení, výška, kapacita, obsazenost a kabely. */
 export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id }) {
   const { t } = useTranslation();
-  const { project: p, dispatch, select } = useProjectStore();
+  const { project: p, dispatch, batch, select } = useProjectStore();
   const cables = useLiveCables();
   const nodes = effectiveRouteNodes(p);
   if (props.kind === 'routeNode') {
@@ -299,12 +299,33 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
         <label className="check">
           <input
             type="checkbox"
-            data-testid="route-lock"
-            checked={e.locked}
-            onChange={(ev) => dispatch(setRouteEdgeLocked({ id: e.id, locked: ev.target.checked }))}
+            data-testid={routeEdges.length === 1 ? 'route-lock' : 'route-lock-all'}
+            checked={routeEdges.every((x) => x.locked)}
+            onChange={(ev) => {
+              const locked = ev.target.checked;
+              batch(
+                routeEdges
+                  .filter((x) => x.locked !== locked)
+                  .map((x) => setRouteEdgeLocked({ id: x.id, locked })),
+                t(locked ? 'route.lockAll' : 'route.unlockAll'),
+              );
+            }}
           />
-          {t('route.locked')}
+          {t('route.lockAll')} ({route?.label})
         </label>
+        {routeEdges.length > 1 && (
+          <label className="check">
+            <input
+              type="checkbox"
+              data-testid="route-lock"
+              checked={e.locked}
+              onChange={(ev) =>
+                dispatch(setRouteEdgeLocked({ id: e.id, locked: ev.target.checked }))
+              }
+            />
+            {t('route.locked')}
+          </label>
+        )}
       </Section>
       <div className="row">
         <RemoveButton of={{ kind: 'routeEdge', id: e.id }} label={t('route.delete')} />
