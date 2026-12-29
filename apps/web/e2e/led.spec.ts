@@ -121,6 +121,15 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
     await page.screenshot({ path: `${process.env['SHOT']}-cat.png` });
   }
 
+  await openView(page, 'cables');
+  const limit = page.getByTestId('project-led-max-drop');
+  await expect(limit).toHaveValue('1');
+  await limit.fill('6');
+  await limit.press('Enter');
+  await openView(page, 'plan');
+  await clickMm(page, 1000, 1500);
+  await expect(page.getByTestId('led-max-drop')).toHaveValue('6');
+
   // soupis: pásek v metrech, ne v kusech
   await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   const strip = page.getByRole('dialog').getByRole('row').filter({ hasText: 'GEN-LED24-RGB' });
@@ -317,6 +326,7 @@ test('zapojená dvojice jednobarevných pásků vyměněná v Osvětlení za CCT
   await page.getByTestId('connect-save').click();
   await page.getByTestId('connect-popover').getByRole('button', { name: 'Zrušit' }).click();
 
+  await page.getByTestId('area-wiring').click();
   await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
   await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Spojit světlo' }).click();

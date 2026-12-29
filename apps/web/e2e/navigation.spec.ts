@@ -13,8 +13,15 @@ import {
 
 test('Ovládání kabelů patří do Zobrazení a nezakrývá výkres', async ({ page }) => {
   await newProject(page);
+  await expect(page.locator('header.titlebar').getByTestId('area-wiring')).toBeVisible();
+  await expect(page.locator('.ribbon-head .areas')).toHaveCount(0);
   for (const width of [390, 1024, 1280]) {
     await page.setViewportSize({ width, height: 820 });
+    await expect
+      .poll(() =>
+        page.locator('.titlebar .areas').evaluate((el) => el.scrollWidth - el.clientWidth),
+      )
+      .toBeLessThanOrEqual(1);
     await expect
       .poll(() => page.locator('.titlebar').evaluate((el) => el.scrollWidth - el.clientWidth))
       .toBeLessThanOrEqual(1);

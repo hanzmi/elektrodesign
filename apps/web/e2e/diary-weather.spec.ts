@@ -41,7 +41,7 @@ test('počasí ze stanice se doplní samo, změna dne ho přepíše a výpadek n
     });
   });
   await newProject(page);
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Datum').fill('2026-12-01');

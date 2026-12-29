@@ -22,6 +22,7 @@ import {
   placeDevice,
   saveCatalogItems,
   updateWall,
+  updatePlacementDefaults,
 } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import { billOfMaterials, projectCatalogItems } from './bom';
@@ -457,13 +458,10 @@ describe('slaboproud: rozmístění (v2 S1)', () => {
     expect(defaultHeightMm(s.p, item('GEN-EZS-KL'))).toBe(1200);
     expect(defaultHeightMm(s.p, item('GEN-EZS-PIR'))).toBeNull();
     expect(defaultHeightMm(s.p, item('GEN-AP'))).toBeNull();
-    const p = {
-      placementDefaults: {
-        ...s.p.placementDefaults,
-        heightsMm: { ...s.p.placementDefaults.heightsMm, dataOutlet: 450 },
-      },
-    };
-    expect(defaultHeightMm(p, item('GEN-DZ-1'))).toBe(450);
+    s.run(updatePlacementDefaults({ heightsMm: { dataOutlet: 450 } }));
+    expect(defaultHeightMm(s.p, item('GEN-DZ-1'))).toBe(450);
+    s.run(updatePlacementDefaults({ heightsMm: { dataOutlet: null, socket: 350 } }));
+    expect(defaultHeightMm(s.p, item('GEN-DZ-1'))).toBe(350);
   });
 
   it('datová a TV zásuvka jdou do rámečku se zásuvkou, kamera ani EZS ne', () => {

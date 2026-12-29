@@ -71,9 +71,9 @@ test('ribbon a pravý panel odpovídají pohledu', async ({ page }) => {
   await expect(draw).toBeVisible();
   await expect(page.getByTestId('properties')).toBeVisible();
 
-  await openView(page, 'cables');
+  await openView(page, 'circuits');
   await page.getByTestId('view-draw-route').click();
-  await expect(page.getByTestId('area-plan')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('area-wiring')).toHaveAttribute('aria-current', 'page');
   await expect(
     page.locator('[role="toolbar"]').getByRole('button', { name: 'Trasa', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');

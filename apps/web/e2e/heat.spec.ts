@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, ribbonTab, useTool } from './helpers';
+import { clickMm, drawPolyline, newProject, useTool } from './helpers';
 
 test('ztráta místnosti z doložených vstupů a návrh podlahového vytápění', async ({ page }) => {
   await newProject(page);
@@ -14,11 +14,12 @@ test('ztráta místnosti z doložených vstupů a návrh podlahového vytápěn�
     true,
   );
   await page.getByTestId('guide-rooms').click();
+  await page.getByTestId('area-heating').click();
   await useTool(page, 'Zařízení TZB');
   await page.getByTestId('unit-kind').selectOption('manifold');
   await clickMm(page, 1000, 1000);
 
-  await ribbonTab(page, 'Půdorys');
+  await page.getByTestId('area-heating').click();
   await page.getByTestId('open-heat').click();
   const dialog = page.getByRole('dialog', { name: 'Tepelné ztráty a podlahové vytápění' });
   await expect(dialog.getByTestId('heat-issues')).toContainText('Chybí venkovní návrhová teplota');

@@ -59,6 +59,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
 
     // rezervy a tabulka s délkami
     await openView(page, 'cables');
+    await page.getByTestId('settings-reserves').click();
     await page.getByTestId('reserve-box').fill('300');
     await page.getByTestId('reserve-box').press('Enter');
     await page.getByTestId('reserve-panel').fill('1000');

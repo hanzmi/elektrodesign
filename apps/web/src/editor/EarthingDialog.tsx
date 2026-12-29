@@ -61,6 +61,7 @@ export function EarthingDialog({ onClose }: { onClose: () => void }) {
     plan();
     const old = store.settings.routePipe;
     store.updateSettings({
+      routeTargetId: null,
       routePipe: {
         discipline: 'earthing',
         medium,

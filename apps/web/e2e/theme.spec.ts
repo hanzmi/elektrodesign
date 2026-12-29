@@ -32,11 +32,12 @@ test('text ovládání je v pracovních pohledech a oknech čitelný', async ({ 
   await press('panel-sub-circuits');
   await page.getByTestId('circuit-row').first().click();
   await check('obvody');
-  await press('area-network');
+  await press('view-rack');
   await check('síť');
   await press('area-home');
   await check('domů');
   await press('area-plan');
+  await page.getByTestId('area-wiring').click();
   await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
   await expect(page.getByTestId('lux-map')).toBeVisible();
   await check('osvětlení');

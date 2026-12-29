@@ -114,6 +114,7 @@ test('výpadek při načítání ukáže chybu a načtení jde zopakovat', async
 test('výrobek jističe: přehled změn, nahrazení a krok zpět', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('open-input').setInputFiles('../../fixtures/m4/reference.edc');
+  await page.getByTestId('area-wiring').click();
   await page.getByTestId('area-panels').click();
   await page.getByRole('button', { name: 'FA1', exact: true }).click();
   await page.getByTestId('pd-product').click();

@@ -68,3 +68,75 @@
 .cable-actions > * {
   white-space: nowrap;
 }
+
+.electro-settings {
+  display: grid;
+  gap: 14px;
+  max-width: 1120px;
+}
+.electro-settings header,
+.electro-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.electro-settings header > div {
+  margin-right: auto;
+}
+.electro-settings h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.electro-settings header .hint {
+  margin: 3px 0 0;
+}
+.electro-settings .cables-settings fieldset {
+  min-width: 0;
+  flex: 1 1 25rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0;
+}
+.electro-settings .cables-settings .voltage-limits {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.electro-groups {
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  box-shadow: var(--shadow2);
+  min-width: 0;
+}
+.electro-groups > details + details {
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+.electro-groups > details {
+  padding: 0 16px;
+  margin: 0;
+}
+.electro-groups > details[open] {
+  padding-bottom: 16px;
+}
+.electro-groups > details > summary {
+  padding: 11px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.electro-groups > details > summary:hover,
+.electro-groups > details[open] > summary {
+  color: var(--colorBrandForeground1);
+}
+.electro-groups .cables-settings {
+  margin-top: 10px;
+}
+.electro-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: center;
+  gap: 8px 16px;
+}
+.electro-fields > .hint,
+.electro-fields > details {
+  grid-column: 1/-1;
+  margin: 0;
+}

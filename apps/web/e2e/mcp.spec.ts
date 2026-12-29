@@ -255,11 +255,12 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
       await page.getByRole('button', { name: 'Použít změny', exact: true }).click();
       await expect.poll(async () => (await ask('proposal_status')).status).toBe('dispatched');
     };
+    await page.getByTestId('area-wiring').click();
     // z horní lišty jde otevřít jen to, co neukazuje soukromá data
     const bar = Object.fromEntries(
       (await ask('gui_state')).controls.map((c: { label: string }) => [c.label, c]),
     );
-    for (const name of ['Rozpočet', 'Realizace']) {
+    for (const name of ['Rozpočet', 'Řízení']) {
       expect(bar[name], name).toMatchObject({ disabled: true });
       await expect(ask('preview_gui', { ref: bar[name].ref, action: 'click' })).rejects.toThrow(
         'chráněný',
@@ -782,7 +783,7 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   await tab('Zavřít').click();
 
   // deník s doklady je soukromé okno
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   await expect(ask('gui_state')).rejects.toThrow('Stavební deník');
   await expect(ask('gui_screenshot')).rejects.toThrow('Stavební deník');
 });

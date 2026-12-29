@@ -9,16 +9,25 @@ import {
   setRuleOverride,
   summarizeCables,
 } from '@ed/electrical';
+import { updatePlacementDefaults } from '@ed/geometry';
+import { useCatalog } from '../catalog';
 import { ruleParam } from '@ed/rules';
-import { Fragment } from 'react';
+import { Fragment, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { drawRoute, filterCables, showInPlan, useNavStore } from '../navigate';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { CableExport } from './CableExport';
 import { CableFacts } from './CableFacts';
-import { CableSizing } from './CableSizing';
-import { OptionalNumberField, SelectField } from './fields';
+import { AlarmSettings } from './AlarmCheck';
+import { RoutingSettings, TopologyField } from './AutoRoutePanel';
+import { KnxSchemeEditor, KnxSchemeSelect } from './KnxSchemeEditor';
+import { LoadSettingsFields } from './LoadBalance';
+import { SupplyFields } from './Protection';
+import { WiringSettings } from './ProposalPanel';
+import { RackSettings } from './RackSettings';
+import { CableSizing, SizingSettings, VoltageSettings } from './CableSizing';
+import { OptionalNumberField, SelectField, TextField } from './fields';
 import './cables.css';
 import { cableKey, metres, useCableTable, useRoutingOptions } from './routing';
 
@@ -33,7 +42,6 @@ const ZONE_KEYS = [
 
 const CABLE_PATHS = ['named', 'direct', 'manual', 'locked', 'missing'] as const;
 
-/** Záložka Kabely (M4 C10): rezervy, instalační zóny, kabelová tabulka, součty a export. */
 export function CablesView() {
   const { t } = useTranslation();
   const { project: p, batch, dispatch, settings } = useProjectStore();
@@ -71,9 +79,186 @@ export function CablesView() {
     return typeof v === 'number' ? v : null;
   };
   const zonesMissing = !zoneParams(profile, p.rulesOverrides);
+
+  const tableSection = useRef<HTMLElement>(null);
+  const sizingSection = useRef<HTMLDivElement>(null);
+  // Při příchodu z Obvodů zůstane v popředí filtrovaná tabulka.
+  const fromCircuit = useRef(circuit);
+  useEffect(() => {
+    if (fromCircuit.current) tableSection.current?.scrollIntoView();
+  }, []);
   return (
     <div className="cables-view" data-testid="cables-view">
-      <section>
+      <section className="electro-settings">
+        <header>
+          <div>
+            <h2>{t('view.cables')}</h2>
+            <p className="hint">{t('electroSettings.scope')}</p>
+          </div>
+          <button onClick={() => tableSection.current?.scrollIntoView()}>
+            {t('cables.title')}
+          </button>
+          {settings.discipline !== 'lowVoltage' && (
+            <button onClick={() => sizingSection.current?.scrollIntoView()}>
+              {t('sizing.title')}
+            </button>
+          )}
+        </header>
+        <VoltageSettings />
+        <div className="electro-groups">
+          <details>
+            <summary data-testid="settings-supply">{t('electroSettings.supply')}</summary>
+            <LoadSettingsFields central />
+            <SupplyFields />
+          </details>
+          <details>
+            <summary data-testid="settings-placement">{t('electroSettings.placement')}</summary>
+            <PlacementFields />
+          </details>
+          <details>
+            <summary data-testid="settings-circuits">{t('electroSettings.circuits')}</summary>
+            <div className="electro-fields">
+              <TopologyField />
+              <WiringSettings />
+            </div>
+          </details>
+          <details>
+            <summary data-testid="settings-routing">{t('electroSettings.routing')}</summary>
+            <div className="electro-fields">
+              <RoutingSettings />
+            </div>
+            <div className="cables-settings">
+              <fieldset>
+                <legend>{t('route.zoneParams')}</legend>
+                {ZONE_KEYS.map(([k, label]) => (
+                  <OptionalNumberField
+                    key={k}
+                    label={t(`route.${label}`)}
+                    value={zone(k)}
+                    onCommit={(v) =>
+                      dispatch(setRuleOverride({ ruleId: 'ZONE.WALL', key: k, value: v }))
+                    }
+                  />
+                ))}
+                <p className="hint">{t('route.zoneScope')}</p>
+                {ZONE_KEYS.every(([k]) => zone(k) === null) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      batch(
+                        ZONE_KEYS.map(([key]) =>
+                          setRuleOverride({
+                            ruleId: 'ZONE.WALL',
+                            key,
+                            value: legacyWallZones[key],
+                          }),
+                        ),
+                        t('route.legacyZones'),
+                      )
+                    }
+                  >
+                    {t('route.legacyZones')}
+                  </button>
+                )}
+                {zonesMissing && <p className="hint">{t('route.zonesMissing')}</p>}
+              </fieldset>
+            </div>
+          </details>
+          <details>
+            <summary data-testid="settings-reserves">{t('electroSettings.reserves')}</summary>
+            <div className="cables-settings">
+              <fieldset>
+                <legend>{t('cables.reserves')}</legend>
+                <button
+                  onClick={() =>
+                    dispatch(
+                      setCableReserves({
+                        boxMm: 300,
+                        panelMm: 1500,
+                        ethernetMm: 500,
+                        ceilingMm: 500,
+                        purchasePct: 10,
+                      }),
+                    )
+                  }
+                >
+                  {t('cables.preset')}
+                </button>
+                {(['ceilingMm', 'ethernetMm', 'purchasePct'] as const).map((key) => (
+                  <OptionalNumberField
+                    key={key}
+                    label={t('cables.' + key)}
+                    value={p.cableReserves[key] ?? null}
+                    onCommit={(value) => dispatch(setCableReserves({ [key]: value }))}
+                  />
+                ))}
+                <OptionalNumberField
+                  label={t('cables.reserveBox')}
+                  value={p.cableReserves.boxMm}
+                  testId="reserve-box"
+                  onCommit={(v) => dispatch(setCableReserves({ boxMm: v }))}
+                />
+                <OptionalNumberField
+                  label={t('cables.reservePanel')}
+                  value={p.cableReserves.panelMm}
+                  testId="reserve-panel"
+                  onCommit={(v) => dispatch(setCableReserves({ panelMm: v }))}
+                />
+              </fieldset>
+              <fieldset>
+                <legend>{t('cables.checks')}</legend>
+                {(['linkLimitM', 'channelLimitM', 'patchLengthM'] as const).map((key) => (
+                  <OptionalNumberField
+                    key={key}
+                    label={t('cables.' + key)}
+                    value={p.autoRoute?.[key] ?? null}
+                    onCommit={(value) => {
+                      if (value !== null) dispatch(setAutoRoute({ [key]: value }));
+                    }}
+                  />
+                ))}
+                {full.totals.map(
+                  ({ cableType }) =>
+                    cableType && (
+                      <OptionalNumberField
+                        key={cableType}
+                        label={t('cables.radius') + ' · ' + cableType}
+                        value={p.autoRoute?.bendRadiiMm?.[cableType] ?? null}
+                        onCommit={(value) => {
+                          const bendRadiiMm = { ...p.autoRoute?.bendRadiiMm };
+                          if (value === null) delete bendRadiiMm[cableType];
+                          else bendRadiiMm[cableType] = value;
+                          dispatch(setAutoRoute({ bendRadiiMm }));
+                        }}
+                      />
+                    ),
+                )}
+              </fieldset>
+            </div>
+          </details>
+          <SizingSettings />
+          <details>
+            <summary data-testid="settings-knx">{t('electroSettings.knx')}</summary>
+            <KnxSchemeSelect />
+            {p.groupAddressScheme === 'roles' && <KnxSchemeEditor />}
+          </details>
+          <details>
+            <summary data-testid="settings-data">{t('electroSettings.data')}</summary>
+            <RackSettings />
+            <h3>{t('electroSettings.alarm')}</h3>
+            <AlarmSettings />
+          </details>
+        </div>
+        <div className="electro-links">
+          <button onClick={() => useNavStore.setState({ dialog: 'earthing' })}>
+            {t('earthing.title')}
+          </button>
+          <button onClick={() => useNavStore.setState({ dialog: 'energy' })}>
+            {t('energy.title')}
+          </button>
+        </div>
+      </section>
+      <section ref={tableSection}>
         <div className="cables-head">
           <h3>{t('cables.title')}</h3>
           <CableExport />
@@ -260,7 +445,6 @@ export function CablesView() {
           <p className="hint">{t('cable.finding.reservesMissing')}</p>
         )}
       </section>
-
       {table.totals.length > 0 && (
         <section>
           <h3>{t('cables.totals')}</h3>
@@ -296,104 +480,56 @@ export function CablesView() {
           </div>
         </section>
       )}
-      {settings.discipline !== 'lowVoltage' && <CableSizing />}
-      <section className="cables-settings">
-        <fieldset>
-          <legend>{t('cables.reserves')}</legend>
-          <button
-            onClick={() =>
-              dispatch(
-                setCableReserves({
-                  boxMm: 300,
-                  panelMm: 1500,
-                  ethernetMm: 500,
-                  ceilingMm: 500,
-                  purchasePct: 10,
-                }),
-              )
+      {settings.discipline !== 'lowVoltage' && (
+        <div ref={sizingSection}>
+          <CableSizing />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlacementFields() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const { catalog } = useCatalog();
+  const defaults = p.placementDefaults;
+  const categories = [
+    ...new Set(
+      catalog.items
+        .filter((i) => i.mounting === 'wall' && i.defaultHeightMm == null)
+        .map((i) => i.category),
+    ),
+  ];
+  return (
+    <div className="cables-settings">
+      <fieldset>
+        <legend>{t('electroSettings.heights')}</legend>
+        <p className="hint">{t('electroSettings.inherit')}</p>
+        {categories.map((category) => (
+          <OptionalNumberField
+            key={category}
+            testId={'placement-height-' + category}
+            label={t('catalog.category.' + category) + ' (mm)'}
+            min={0}
+            value={defaults.heightsMm[category] ?? null}
+            onCommit={(value) =>
+              dispatch(updatePlacementDefaults({ heightsMm: { [category]: value } }))
             }
-          >
-            {t('cables.preset')}
-          </button>
-          {(['ceilingMm', 'ethernetMm', 'purchasePct'] as const).map((key) => (
-            <OptionalNumberField
-              key={key}
-              label={t('cables.' + key)}
-              value={p.cableReserves[key] ?? null}
-              onCommit={(value) => dispatch(setCableReserves({ [key]: value }))}
-            />
-          ))}
-          <OptionalNumberField
-            label={t('cables.reserveBox')}
-            value={p.cableReserves.boxMm}
-            testId="reserve-box"
-            onCommit={(v) => dispatch(setCableReserves({ boxMm: v }))}
           />
-          <OptionalNumberField
-            label={t('cables.reservePanel')}
-            value={p.cableReserves.panelMm}
-            testId="reserve-panel"
-            onCommit={(v) => dispatch(setCableReserves({ panelMm: v }))}
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>{t('electroSettings.boxes')}</legend>
+        {(['boxType', 'drywallBoxType'] as const).map((key) => (
+          <TextField
+            key={key}
+            label={t('electroSettings.' + key)}
+            value={defaults[key] ?? ''}
+            onCommit={(value) => dispatch(updatePlacementDefaults({ [key]: value.trim() || null }))}
           />
-        </fieldset>
-        <fieldset>
-          <legend>{t('cables.checks')}</legend>
-          {(['linkLimitM', 'channelLimitM', 'patchLengthM'] as const).map((key) => (
-            <OptionalNumberField
-              key={key}
-              label={t('cables.' + key)}
-              value={p.autoRoute?.[key] ?? null}
-              onCommit={(value) => {
-                if (value !== null) dispatch(setAutoRoute({ [key]: value }));
-              }}
-            />
-          ))}
-          {full.totals.map(
-            ({ cableType }) =>
-              cableType && (
-                <OptionalNumberField
-                  key={cableType}
-                  label={t('cables.radius') + ' · ' + cableType}
-                  value={p.autoRoute?.bendRadiiMm?.[cableType] ?? null}
-                  onCommit={(value) => {
-                    const bendRadiiMm = { ...p.autoRoute?.bendRadiiMm };
-                    if (value === null) delete bendRadiiMm[cableType];
-                    else bendRadiiMm[cableType] = value;
-                    dispatch(setAutoRoute({ bendRadiiMm }));
-                  }}
-                />
-              ),
-          )}
-        </fieldset>
-        <fieldset>
-          <legend>{t('route.zoneParams')}</legend>
-          {ZONE_KEYS.map(([k, label]) => (
-            <OptionalNumberField
-              key={k}
-              label={t(`route.${label}`)}
-              value={zone(k)}
-              onCommit={(v) => dispatch(setRuleOverride({ ruleId: 'ZONE.WALL', key: k, value: v }))}
-            />
-          ))}
-          <p className="hint">{t('route.zoneScope')}</p>
-          {ZONE_KEYS.every(([k]) => zone(k) === null) && (
-            <button
-              type="button"
-              onClick={() =>
-                batch(
-                  ZONE_KEYS.map(([key]) =>
-                    setRuleOverride({ ruleId: 'ZONE.WALL', key, value: legacyWallZones[key] }),
-                  ),
-                  t('route.legacyZones'),
-                )
-              }
-            >
-              {t('route.legacyZones')}
-            </button>
-          )}
-          {zonesMissing && <p className="hint">{t('route.zonesMissing')}</p>}
-        </fieldset>
-      </section>
+        ))}
+      </fieldset>
     </div>
   );
 }

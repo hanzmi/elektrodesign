@@ -9,10 +9,7 @@ export function alarmPowerFor(
   profile: RulesProfile,
   itemOf: (code: string) => CatalogItem | null,
 ) {
-  const param = (key: 'backup_h' | 'usablePct') => {
-    const v = ruleParam(profile, p.rulesOverrides, 'EZS.BACKUP', key);
-    return typeof v === 'number' ? v : null;
-  };
+  const param = alarmParameters(p, profile);
   return {
     param,
     supplies: alarmPower(p, {
@@ -20,5 +17,12 @@ export function alarmPowerFor(
       backupHours: param('backup_h'),
       usablePct: param('usablePct'),
     }),
+  };
+}
+
+export function alarmParameters(p: Project, profile: RulesProfile) {
+  return (key: 'backup_h' | 'usablePct') => {
+    const v = ruleParam(profile, p.rulesOverrides, 'EZS.BACKUP', key);
+    return typeof v === 'number' ? v : null;
   };
 }

@@ -230,7 +230,8 @@ label.check {
 /* nativní ovládací prvky ve stylu Fluent 2 (komponenty Fluent mají vlastní) */
 .app
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
-    [class*='fui-']
+    [class*='fui-'],
+    .project-name
   ),
 .app select:not([class*='fui-']) {
   font: inherit;

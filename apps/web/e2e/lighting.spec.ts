@@ -29,7 +29,10 @@ async function setup(page: Page) {
   );
   await page.getByTestId('guide-rooms').click();
   await page.keyboard.press('Escape');
-  const open = () => page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
+  const open = async () => {
+    await page.getByTestId('area-wiring').click();
+    await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
+  };
   await open();
   const map = page.getByTestId('lux-map');
   return { open, map };
@@ -304,6 +307,7 @@ test('osvětlení řadí podle českého názvu a zachová vybranou místnost', 
     await field.press('Enter');
   }
   await clickMm(page, 1000, 1500);
+  await page.getByTestId('area-wiring').click();
   await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
   const rooms = page.getByRole('combobox', { name: 'Místnost', exact: true });
   await expect(rooms.locator('option')).toHaveText([/Hala/, /Chodba/]);
@@ -315,6 +319,7 @@ test('osvětlení řadí podle českého názvu a zachová vybranou místnost', 
   await selectMode(page);
   await clickMm(page, 1800, 1500);
   await expect(page.getByLabel('Vedení kabelu', { exact: true })).toBeVisible();
+  await page.getByTestId('area-wiring').click();
   await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
   await expect(rooms.locator('option:checked')).toHaveText(/Chodba/);
   await rooms.selectOption({ index: 0 });

@@ -1,5 +1,12 @@
 import { floorRooms } from '@ed/geometry';
-import { ROUTE_LAYINGS, type OpeningKind, type RouteLaying, type WallType } from '@ed/core';
+import { type Profession, unitProfession } from '../professions';
+import {
+  ROUTE_LAYINGS,
+  UNIT_KINDS,
+  type OpeningKind,
+  type RouteLaying,
+  type WallType,
+} from '@ed/core';
 import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
@@ -254,6 +261,30 @@ export function ToolCatalog() {
         {t(placing ? 'hint.finishRoom' : 'hint.addRoom')}
       </button>
       <RoomList />
+    </Panel>
+  );
+}
+
+export function ServiceCatalog({ area }: { area: Profession }) {
+  const { t } = useTranslation();
+  const { settings, tool, updateSettings, setTool, select } = useProjectStore();
+  return (
+    <Panel title={t(`area.${area}`)} className="catalog-panel" testId="service-catalog">
+      {UNIT_KINDS.filter((k) => unitProfession(k) === area).map((k) => (
+        <button
+          type="button"
+          key={k}
+          className="service-choice"
+          aria-pressed={tool === 'service' && settings.unitKind === k}
+          onClick={() => {
+            select(null);
+            updateSettings({ unitKind: k });
+            setTool('service');
+          }}
+        >
+          {t(`services.kind.${k}`)}
+        </button>
+      ))}
     </Panel>
   );
 }

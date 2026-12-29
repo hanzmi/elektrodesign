@@ -21,7 +21,7 @@ test('ze stěny k fotce před zakrytím, kontrole, souhlasu a zápisu, i po pře
     ],
     true,
   );
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = dialog(page);
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Provedené práce').fill('Kabely v drážkách');

@@ -19,6 +19,7 @@ test('LED pásek: součiny sedí a Zpět vrátí původní přesnost', async ({ 
   await room(page);
   await page.getByTestId('guide-rooms').click();
   await page.keyboard.press('Escape');
+  await page.getByTestId('area-wiring').click();
   await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
   await page.getByText('+ LED pásek', { exact: true }).click();
   const map = page.getByTestId('lux-map');

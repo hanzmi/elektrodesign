@@ -58,7 +58,7 @@ const PLAN = 'Import půdorysu a podklad';
 const WALLS = 'Stěny a otvory';
 const DEVICES = 'Prvky a rámečky';
 const WIRING = 'Připojení, spínače a obvody';
-const CABLES = 'Kabely a kabelová tabulka';
+const CABLES = 'Nastavení elektro a kabelová tabulka';
 const ROUTES = 'Kabelové trasy';
 const PANEL = 'Rozvaděč';
 const KNX = 'KNX, adresy a šablony místností';
@@ -175,9 +175,18 @@ export const actions: Action[] = [
     { key: 'Ctrl+Y, Ctrl+Shift+Z', when: 'Existuje krok vpřed.' },
   ),
   a(
+    'project.modules',
+    'Zapnout nebo vypnout moduly v prohlížeči',
+    'Domů → Nastavení → Aktivní moduly',
+    '',
+    { 'HomePage.tsx': ['module-${id}', 'modules.reset'] },
+    'modules',
+    'Viditelnost modulů',
+  ),
+  a(
     'project.mode',
     'Přepnout jednoduchý a úplný režim',
-    'Domů → Nastavení → Rozsah aplikace, v jednoduchém režimu i Výkres → Všechny nástroje',
+    'Domů → Nastavení → Rozsah aplikace, v jednoduchém režimu i Stavba → Všechny nástroje',
     'Titulek → Jednoduchý režim / Všechny nástroje',
     { 'HomePage.tsx': ['home.item.mode.title'], 'Ribbon.tsx': ['mode-full'] },
     'start-project tool-select simple-proposals',
@@ -275,7 +284,7 @@ export const actions: Action[] = [
   a(
     'app.search',
     'Najít funkci nebo objekt',
-    'Horní lišta → Hledat',
+    'Horní lišta → Nápověda → Hledat',
     '',
     {
       'QuickSearch.tsx': [
@@ -291,7 +300,7 @@ export const actions: Action[] = [
   a(
     'app.favorites',
     'Připnout, seřadit a spustit oblíbené funkce',
-    'Horní lišta → Hledat → Připnout nebo Upravit oblíbené, pak horní lišta',
+    'Horní lišta → Nápověda → Hledat → Připnout nebo Upravit oblíbené, pak horní lišta',
     '',
     { 'QuickSearch.tsx': ['*'] },
     'quick-search',
@@ -329,7 +338,7 @@ export const actions: Action[] = [
   a(
     'import.review',
     'Zkontrolovat návrhy z importu',
-    'Výkres → pravý panel → Ke kontrole',
+    'Stavba → pravý panel → Ke kontrole',
     'Výkres → pravý panel → Ke kontrole',
     { 'editor/ReviewPanel.tsx': ['*'] },
     'pdf-import',
@@ -349,7 +358,7 @@ export const actions: Action[] = [
   a(
     'import.panel',
     'Importovat rozvaděč z výkresu',
-    'Domů → Importy → Rozvaděč, Rozvaděče → Importovat z výkresu (PDF)',
+    'Domů → Importy → Rozvaděč, Elektro → Rozvaděče → Importovat z výkresu (PDF)',
     'Rozvaděč → Importovat z výkresu (PDF)',
     {
       'HomePage.tsx': ['home-panel-import'],
@@ -363,7 +372,7 @@ export const actions: Action[] = [
   a(
     'import.panelReview',
     'Přijmout importované přístroje',
-    'Rozvaděče → Přijmout vše, vybraný přístroj → Přijmout',
+    'Elektro → Rozvaděče → Přijmout vše, vybraný přístroj → Přijmout',
     'Rozvaděč → Přijmout vše, vybraný přístroj → Přijmout',
     { 'editor/PanelView.tsx': ['panelImport.acceptAll', 'panelImport.accept'] },
     'panel-import',
@@ -385,7 +394,7 @@ export const actions: Action[] = [
   a(
     'underlay.edit',
     'Upravit podklad',
-    'Výkres → Nastavení podlaží → Podklad',
+    'Stavba → Nastavení podlaží → Podklad',
     'Výkres → Nastavení podlaží → Podklad',
     {
       'editor/Panels.tsx': [
@@ -402,7 +411,7 @@ export const actions: Action[] = [
   a(
     'underlay.calibrate',
     'Kalibrovat měřítko podkladu',
-    'Výkres → Nastavení podlaží → Kalibrovat měřítko',
+    'Stavba → Nastavení podlaží → Kalibrovat měřítko',
     'Výkres → Nastavení podlaží → Kalibrovat měřítko',
     { 'editor/Panels.tsx': ['tool.calibrate', 'calibrate.length', 'calibrate.apply'] },
     'plan-editor',
@@ -414,7 +423,7 @@ export const actions: Action[] = [
   a(
     'floor.switch',
     'Přepnout podlaží',
-    'Výkres → záložky pod výkresem, Výkres → 3D → Podlaží',
+    'Stavba → záložky pod výkresem, Stavba → 3D → Podlaží',
     'Výkres → záložky pod výkresem, 3D → Podlaží',
     {
       'editor/Panels.tsx': ['aria-pressed={id === floorId}'],
@@ -427,7 +436,7 @@ export const actions: Action[] = [
   a(
     'floor.add',
     'Přidat podlaží',
-    'Výkres → + pod výkresem',
+    'Stavba → + pod výkresem',
     'Výkres → + pod výkresem',
     { 'editor/Panels.tsx': ['action.addFloor'] },
     'plan-editor',
@@ -436,7 +445,7 @@ export const actions: Action[] = [
   a(
     'floor.settings',
     'Nastavit název a výšku podlaží',
-    'Výkres → Nastavení podlaží',
+    'Stavba → Nastavení podlaží',
     'Výkres → Nastavení podlaží',
     {
       'editor/Panels.tsx': [
@@ -452,7 +461,7 @@ export const actions: Action[] = [
   a(
     'floor.remove',
     'Odebrat podlaží',
-    'Výkres → Nastavení podlaží → Odebrat podlaží',
+    'Stavba → Nastavení podlaží → Odebrat podlaží',
     'Výkres → Nastavení podlaží → Odebrat podlaží',
     { 'editor/Panels.tsx': ['action.removeFloor'] },
     'kept-actions',
@@ -462,7 +471,7 @@ export const actions: Action[] = [
   a(
     'floor.align',
     'Zarovnat podlaží nad sebe',
-    'Výkres → Nastavení podlaží → Zarovnat podlaží',
+    'Stavba → Nastavení podlaží → Zarovnat podlaží',
     'Výkres → Nastavení podlaží → Zarovnat podlaží',
     { 'editor/Panels.tsx': ['tool.align'] },
     'plan-editor',
@@ -472,7 +481,7 @@ export const actions: Action[] = [
   a(
     'floor.layers',
     'Zadat skladbu podlahy a stropu',
-    'Výkres → 3D → Skladba podlahy a stropu',
+    'Stavba → 3D → Skladba podlahy a stropu',
     '3D → Skladba podlahy a stropu',
     { 'editor/ConduitLayers.tsx': ['*'] },
     'routes masonry',
@@ -486,7 +495,7 @@ export const actions: Action[] = [
     'Horní lišta → oblast → její pohled',
     'Lišta → Výkres, Topologie, KNX, Kabely, Rozvaděč, Rack',
     {
-      'Ribbon.tsx': ['area-home', 'area.plan', 'area-${a}', 'view-${v}'],
+      'Ribbon.tsx': ['area-home', 'area-${a}', 'view-${v}'],
       'editor/SecondaryView.tsx': ['*'],
       'editor/LeaveProposal.tsx': ['*'],
     },
@@ -497,9 +506,9 @@ export const actions: Action[] = [
   a(
     'view.tab',
     'Přepnout záložku nástrojů',
-    'Domů → Moje stavby, Importy, Exporty, Nastavení. Výkres → Půdorys, Elektro',
+    'Domů → Moje stavby, Importy, Exporty, Nastavení. Stavba a Elektro → Půdorys',
     'Lišta → Domů, Půdorys, Elektro, Zobrazení',
-    { 'Ribbon.tsx': ['home-${v}', 'plan-${v}'] },
+    { 'Ribbon.tsx': ['home-${v}', 'plan-plan', 'plan-electro'] },
     'navigation view-workflow',
     MCP,
     FULL,
@@ -507,7 +516,7 @@ export const actions: Action[] = [
   a(
     'view.zoom',
     'Přiblížit, oddálit, zobrazit vše',
-    'Výkres → spodní lišta. Jednoduchý režim i Zobrazit celé podlaží',
+    'Stavba → spodní lišta. Jednoduchý režim i Zobrazit celé podlaží',
     'Výkres → tlačítka v rohu. Jednoduchý režim i Zobrazit celé podlaží',
     { 'editor/Editor.tsx': ['zoom-${key}'], 'editor/ProjectGuide.tsx': ['setup.fit'] },
     'view-workflow',
@@ -517,7 +526,7 @@ export const actions: Action[] = [
   a(
     'view.zoomSheet',
     'Přiblížit schéma a čelní pohled',
-    'Rozvaděče → Čelní pohled, Schéma → − + na šířku',
+    'Elektro → Rozvaděče → Čelní pohled, Schéma → − + na šířku',
     'Rozvaděč → Čelní pohled, Schéma → − + na šířku',
     { 'editor/ZoomBox.tsx': ['*'] },
     'panel-scroll panel-view',
@@ -527,7 +536,7 @@ export const actions: Action[] = [
   a(
     'view.links',
     'Zvolit kreslená vedení a jejich barvy',
-    'Výkres → Zobrazení → Vedení, Barvy',
+    'Stavba → Zobrazení → Vedení, Barvy',
     'Zobrazení → Vedení, Barvy',
     { 'Ribbon.tsx': ['ribbon-view', 'link.layer.title', 'link.colors.title'] },
     'navigation links proposal',
@@ -537,7 +546,7 @@ export const actions: Action[] = [
   a(
     'view.show',
     'Zapnout popisky, trasy a instalační zóny',
-    'Výkres → Zobrazení → Zobrazit',
+    'Stavba → Zobrazení → Zobrazit',
     'Zobrazení → Zobrazit',
     { 'Ribbon.tsx': ['device.showLabels', 'route.showRoutes', 'route.showZones'] },
     'view-switches',
@@ -547,7 +556,7 @@ export const actions: Action[] = [
   a(
     'view.groups',
     'Skrýt skupiny prvků',
-    'Výkres → Zobrazení → Prvky',
+    'Stavba → Zobrazení → Prvky',
     'Zobrazení → Prvky',
     { 'Ribbon.tsx': ['ribbon.groupsAll', 'ribbon.groupsShowAll', 'ribbon.groupsHideAll'] },
     'hidden-groups',
@@ -557,7 +566,7 @@ export const actions: Action[] = [
   a(
     'view.discipline',
     'Filtrovat profese',
-    'Výkres → Zobrazení → Profese',
+    'Stavba → Zobrazení → Profese',
     'Zobrazení → Profese',
     { 'Ribbon.tsx': ['discipline-filter'] },
     'lowvoltage',
@@ -567,7 +576,7 @@ export const actions: Action[] = [
   a(
     'view.snap',
     'Nastavit přichytávání a mřížku',
-    'Výkres → Zobrazení → Kreslení, mřížka ve spodní liště',
+    'Stavba → Zobrazení → Kreslení, mřížka ve spodní liště',
     'Zobrazení → Kreslení',
     { 'Ribbon.tsx': ['snap.enabled'], 'editor/Panels.tsx': ['snap.grid'] },
     'view-switches',
@@ -577,7 +586,7 @@ export const actions: Action[] = [
   a(
     'view.layout',
     'Sbalit a roztáhnout panely výkresu',
-    'Výkres → hlavička nebo okraj panelu, Zobrazení a Domů → Nastavení → Výchozí rozložení panelů',
+    'Stavba → hlavička nebo okraj panelu, Zobrazení a Domů → Nastavení → Výchozí rozložení panelů',
     '',
     {
       'SidePanel.tsx': ['*'],
@@ -591,7 +600,7 @@ export const actions: Action[] = [
   a(
     'view.panel',
     'Sbalit část bočního panelu',
-    'Výkres → nadpis části panelu',
+    'Stavba → nadpis části panelu',
     'Výkres → nadpis části panelu',
     { 'editor/Panel.tsx': ['*'], 'editor/SelectionCard.tsx': ['selection.section.'] },
     'selection-card',
@@ -600,7 +609,7 @@ export const actions: Action[] = [
   a(
     'view.related',
     'Přejít z objektu do jeho modulu a zpět',
-    'Výkres → vybraný objekt → Související, zpět Zpět do výkresu',
+    'Stavba → vybraný objekt → Související, zpět Zpět do výkresu',
     '',
     { 'editor/Related.tsx': ['related-', 'back-to-plan', 'back-to-area'] },
     'related',
@@ -609,7 +618,7 @@ export const actions: Action[] = [
   a(
     'plan.select',
     'Vybrat objekt ve výkresu',
-    'Výkres → klik na objekt. Jednoduchý režim lišta → Výběr',
+    'Stavba → klik na objekt. Jednoduchý režim lišta → Výběr',
     'Výkres → klik na objekt. Jednoduchý režim lišta → Výběr',
     {
       'Ribbon.tsx': ['setup.select'],
@@ -630,7 +639,7 @@ export const actions: Action[] = [
   a(
     'plan.nudge',
     'Posunout výběr šipkami',
-    'Výkres → výběr → šipky, pole Posun (mm)',
+    'Stavba → výběr → šipky, pole Posun (mm)',
     'Výkres → výběr → šipky, pole Posun (mm)',
     { 'editor/Editor.tsx': ['setStep(n)', 'nudge.exact'] },
     'nudge',
@@ -643,7 +652,7 @@ export const actions: Action[] = [
   a(
     'plan.bulk',
     'Změnit společné vlastnosti více prvků, kopírovat vlastnosti',
-    'Výkres → výběr více prvků → Společné vlastnosti',
+    'Stavba → výběr více prvků → Společné vlastnosti',
     '',
     { 'editor/BulkEdit.tsx': ['*'] },
     'bulk-edit devices',
@@ -653,7 +662,7 @@ export const actions: Action[] = [
   a(
     'plan.delete',
     'Smazat výběr',
-    'Výkres → výběr → pravý panel → Smazat, lišta u výběru, místní nabídka',
+    'Stavba → výběr → pravý panel → Smazat, lišta u výběru, místní nabídka',
     'Pravý panel → Smazat, lišta u výběru, místní nabídka',
     {
       'editor/RemoveButton.tsx': ['action.delete'],
@@ -670,7 +679,7 @@ export const actions: Action[] = [
   a(
     'plan.lock',
     'Zamknout výběr před automatikou',
-    'Výkres → výběr → pravý panel → Zamknout',
+    'Stavba → výběr → pravý panel → Zamknout',
     'Výkres → výběr → pravý panel → Zamknout',
     {
       'editor/Panels.tsx': ['setPlanEntityFlags'],
@@ -683,7 +692,7 @@ export const actions: Action[] = [
   a(
     'plan.dimension',
     'Upravit kótu ve výkresu',
-    'Výkres → výběr → klik na kótu',
+    'Stavba → výběr → klik na kótu',
     'Výkres → výběr → klik na kótu',
     {
       'editor/Editor.tsx': ['dimension.side.both', 'dimension-input'],
@@ -701,7 +710,7 @@ export const actions: Action[] = [
   a(
     'wall.draw',
     'Kreslit stěny',
-    'Výkres → Půdorys → Stěna → typ stěny. Prázdný výkres → Nakreslit půdorys',
+    'Stavba → Stěna → typ stěny. Prázdný výkres → Nakreslit půdorys',
     'Půdorys → Stěna → typ stěny. Prázdný výkres → Nakreslit půdorys',
     {
       'Ribbon.tsx': [
@@ -720,7 +729,7 @@ export const actions: Action[] = [
   a(
     'wall.edit',
     'Upravit rozměry a typ stěny',
-    'Výkres → výběr → pravý panel stěny',
+    'Stavba → výběr → pravý panel stěny',
     'Výkres → výběr → pravý panel stěny',
     { 'editor/Panels.tsx': ['wall.thickness', 'wall.height', 'wall.type'] },
     'plan-editor',
@@ -729,7 +738,7 @@ export const actions: Action[] = [
   a(
     'wall.elevation',
     'Prohlédnout řez stěny a upravit kóty',
-    'Výkres → výběr → pravý panel stěny → Zdivo a elektroinstalace → Řez a kóty',
+    'Stavba → výběr → pravý panel stěny → Zdivo a elektroinstalace → Řez a kóty',
     'Výkres → výběr → pravý panel stěny → Zdivo a elektroinstalace → Řez a kóty',
     {
       'editor/WallDialog.tsx': ['wall-detail-open', 'wall-view-'],
@@ -741,7 +750,7 @@ export const actions: Action[] = [
   a(
     'wall.masonryOrder',
     'Objednat zdivo, využít dořezy a zkontrolovat řady',
-    'Výkres → výběr → pravý panel stěny → Zdivo a elektroinstalace → Objednávka',
+    'Stavba → výběr → pravý panel stěny → Zdivo a elektroinstalace → Objednávka',
     '',
     { 'editor/MasonryOrder.tsx': ['*'] },
     'masonry',
@@ -750,7 +759,7 @@ export const actions: Action[] = [
   a(
     'wall.masonry',
     'Navrhnout a uložit zdivo stěny',
-    'Výkres → výběr → pravý panel stěny → Zdivo a elektroinstalace → Uložit ke stěně',
+    'Stavba → výběr → pravý panel stěny → Zdivo a elektroinstalace → Uložit ke stěně',
     'Výkres → výběr → pravý panel stěny → Zdivo a elektroinstalace → Uložit ke stěně',
     { 'editor/WallDialog.tsx': ['wall-view-'], 'editor/MasonryDialog.tsx': ['*'] },
     'masonry',
@@ -760,7 +769,7 @@ export const actions: Action[] = [
   a(
     'wall.masonryCsv',
     'Stáhnout kladečský plán CSV',
-    'Výkres → výběr stěny → Zdivo a elektroinstalace → Stáhnout CSV',
+    'Stavba → výběr stěny → Zdivo a elektroinstalace → Stáhnout CSV',
     'Zdivo a elektroinstalace → Stáhnout CSV',
     { 'editor/MasonryDialog.tsx': ['Stáhnout CSV'] },
     'masonry',
@@ -769,7 +778,7 @@ export const actions: Action[] = [
   a(
     'wall.pdf',
     'Stáhnout pohledy na stěny PDF',
-    'Výkres → výběr stěny → Řez a kóty → PDF, vybraná místnost → PDF pohledů',
+    'Stavba → výběr stěny → Řez a kóty → PDF, vybraná místnost → PDF pohledů',
     'Řez a kóty → PDF, vybraná místnost → PDF pohledů',
     { 'editor/WallElevation.tsx': ['wallPdf.save'], 'editor/RoomPdf.tsx': ['*'] },
     'wall-elevation',
@@ -778,7 +787,7 @@ export const actions: Action[] = [
   a(
     'opening.add',
     'Vložit dveře, okno nebo jiný otvor',
-    'Výkres → Půdorys → Otvor → druh. Jednoduchý režim lišta → Dveře a okna',
+    'Stavba → Otvor → druh. Jednoduchý režim lišta → Dveře a okna',
     'Půdorys → Otvor → druh. Jednoduchý režim lišta → Dveře a okna',
     { 'Ribbon.tsx': ['openingKind.${v}', 'setup.openings'] },
     'tool-select devices',
@@ -788,7 +797,7 @@ export const actions: Action[] = [
   a(
     'opening.edit',
     'Upravit otvor',
-    'Výkres → výběr → pravý panel otvoru',
+    'Stavba → výběr → pravý panel otvoru',
     'Výkres → výběr → pravý panel otvoru',
     {
       'editor/Panels.tsx': ['opening.', 'updateOpening', 'o.floorRoomId'],
@@ -800,7 +809,7 @@ export const actions: Action[] = [
   a(
     'opening.portal',
     'Protáhnout HST portál k podlaze',
-    'Výkres → výběr → pravý panel otvoru, Výkres → 3D → seznam portálů',
+    'Stavba → výběr → pravý panel otvoru, Stavba → 3D → seznam portálů',
     'Výkres → výběr → pravý panel otvoru, 3D → seznam portálů',
     { 'editor/PortalHeight.tsx': ['*'] },
     'plan-editor',
@@ -810,7 +819,7 @@ export const actions: Action[] = [
   a(
     'room.create',
     'Vytvořit místnosti',
-    'Výkres → Půdorys → Místnost → Najít všechny nebo Přidat místnost, pravý panel → Vytvořit místnost',
+    'Stavba → Místnost → Najít všechny nebo Přidat místnost, pravý panel → Vytvořit místnost',
     'Půdorys → Místnost → Najít všechny / Přidat místnost, pravý panel → Vytvořit místnost',
     {
       'editor/Panels.tsx': ['action.detectRooms'],
@@ -824,7 +833,7 @@ export const actions: Action[] = [
   a(
     'room.select',
     'Najít místnost v seznamu',
-    'Výkres → Půdorys → Místnost → seznam vlevo. Jednoduchý režim seznam vlevo',
+    'Stavba → Místnost → seznam vlevo. Jednoduchý režim seznam vlevo',
     'Půdorys → Místnost → seznam vlevo. Jednoduchý režim seznam vlevo',
     { 'editor/ToolCatalog.tsx': ['room-list-item'], 'editor/ProjectGuide.tsx': ['{label}'] },
     'tool-select',
@@ -833,7 +842,7 @@ export const actions: Action[] = [
   a(
     'room.edit',
     'Upravit místnost',
-    'Výkres → výběr → pravý panel místnosti',
+    'Stavba → výběr → pravý panel místnosti',
     'Výkres → výběr → pravý panel místnosti',
     { 'editor/Panels.tsx': ['room.'], 'editor/Levels.tsx': ['*'] },
     'plan-editor masonry',
@@ -842,7 +851,7 @@ export const actions: Action[] = [
   a(
     'room.design',
     'Navrhnout prvky a trasu v místnosti',
-    'Výkres → výběr → pravý panel místnosti → Navrhnout prvky a trasu',
+    'Stavba → výběr → pravý panel místnosti → Navrhnout prvky a trasu',
     'Výkres → výběr → pravý panel místnosti → Navrhnout prvky a trasu',
     { 'editor/RoomAssistant.tsx': ['*'] },
     'guide',
@@ -851,7 +860,7 @@ export const actions: Action[] = [
   a(
     'guide.steps',
     'Pokračovat podle postupu projektu',
-    'Výkres → pravý panel → Postup projektu. Jednoduchý režim → Rozmístit zásuvky a světla',
+    'Stavba → pravý panel → Postup projektu. Jednoduchý režim → Rozmístit zásuvky a světla',
     'Výkres → pravý panel → Postup projektu. Jednoduchý režim → Rozmístit zásuvky a světla',
     { 'editor/ProjectGuide.tsx': ['onClick={go}', 'setup.place'] },
     'kept-actions',
@@ -861,7 +870,7 @@ export const actions: Action[] = [
   a(
     'model.open',
     'Otevřít 3D stavby',
-    'Výkres → 3D',
+    'Stavba → 3D',
     'Titulek → 3D',
     {
       'editor/BuildingPreview.tsx': ['*'],
@@ -876,7 +885,7 @@ export const actions: Action[] = [
   a(
     'model.section',
     'Prohlédnout řez stavbou',
-    'Výkres → 3D → Řez',
+    'Stavba → 3D → Řez',
     '',
     { 'editor/BuildingSection.tsx': ['*'] },
     'building3d',
@@ -885,7 +894,7 @@ export const actions: Action[] = [
   a(
     'model.space',
     'Zkontrolovat a schválit prostupy a kolize',
-    'Výkres → 3D → Prostupy a kolize',
+    'Stavba → 3D → Prostupy a kolize',
     '',
     { 'editor/SpaceCheck.tsx': ['*'] },
     'building3d',
@@ -896,9 +905,10 @@ export const actions: Action[] = [
   a(
     'services.unit',
     'Vložit zařízení TZB a zadat přípojky',
-    'Výkres → Půdorys → Zařízení TZB → druh',
+    'Voda a odpady, Vytápění nebo Větrání → Zařízení TZB → druh',
     '',
     {
+      'editor/ToolCatalog.tsx': ['service-choice'],
       'editor/UnitProperties.tsx': ['*'],
       'editor/UnitLayer.tsx': ['*'],
       'editor/Panels.tsx': ['services.unit'],
@@ -909,7 +919,7 @@ export const actions: Action[] = [
   a(
     'services.pipe',
     'Nakreslit potrubí s médiem a průměry',
-    'Výkres → Elektro → Trasa → Trasa vede',
+    'Voda a odpady, Vytápění nebo Větrání → Trasa → Trasa vede',
     '',
     { 'editor/Panels.tsx': ['route-tool-carries', 'route-tool-diameter', 'route-tool-bore'] },
     'services',
@@ -918,7 +928,7 @@ export const actions: Action[] = [
   a(
     'services.check',
     'Zkontrolovat potrubní rozvody',
-    'Výkres → Půdorys → Kontrola rozvodů',
+    'Voda a odpady, Vytápění nebo Větrání → Kontrola rozvodů',
     '',
     { 'Ribbon.tsx': ['services.open'], 'editor/ServicesDialog.tsx': ['*'] },
     'services',
@@ -927,16 +937,16 @@ export const actions: Action[] = [
   a(
     'heat.check',
     'Spočítat tepelné ztráty a navrhnout podlahové vytápění',
-    'Výkres → Půdorys → Tepelné ztráty',
+    'Vytápění → Tepelné ztráty a podlahové vytápění',
     '',
-    { 'Ribbon.tsx': ['heat.open'], 'editor/HeatDialog.tsx': ['*'] },
+    { 'Ribbon.tsx': ['heat.title'], 'editor/HeatDialog.tsx': ['*'] },
     'heat',
     'Tepelné ztráty a podlahové vytápění',
   ),
   a(
     'earthing.check',
     'Zakreslit a zkontrolovat uzemnění, hromosvod a pospojování',
-    'Výkres → Elektro → Uzemnění',
+    'Elektro → Uzemnění',
     '',
     {
       'Ribbon.tsx': ['earthing.open'],
@@ -949,7 +959,7 @@ export const actions: Action[] = [
   a(
     'energy.check',
     'Ověřit bilanci FVE, baterie, wallboxu a zálohy',
-    'Výkres → Elektro → Energie a FVE',
+    'Elektro → Energie a FVE',
     '',
     { 'Ribbon.tsx': ['energy.open'], 'editor/EnergyDialog.tsx': ['*'] },
     'energy',
@@ -973,7 +983,7 @@ export const actions: Action[] = [
   a(
     'equipment.add',
     'Vložit vybavení a nábytek',
-    'Výkres → Půdorys → Vybavení → druh',
+    'Stavba → Vybavení → druh',
     'Půdorys → Vybavení → druh',
     { 'editor/EquipmentPanel.tsx': ["'equip-' + k", 'equipment.catalog', "t('equipment.' +"] },
     'guide',
@@ -982,7 +992,7 @@ export const actions: Action[] = [
   a(
     'equipment.edit',
     'Upravit vybavení',
-    'Výkres → Půdorys → Vybavení → výběr → pravý panel, úchyty ve výkresu',
+    'Stavba → Vybavení → výběr → pravý panel, úchyty ve výkresu',
     'Půdorys → Vybavení → výběr → pravý panel, úchyty ve výkresu',
     { 'editor/EquipmentPanel.tsx': ['*'], 'editor/EquipmentHandles.tsx': ['*'] },
     'guide',
@@ -991,7 +1001,7 @@ export const actions: Action[] = [
   a(
     'equipment.copy',
     'Kopírovat, vložit, duplikovat vybavení',
-    'Výkres → výběr → pravý panel, lišta u výběru, místní nabídka',
+    'Stavba → výběr → pravý panel, lišta u výběru, místní nabídka',
     'Pravý panel, lišta u výběru, místní nabídka',
     { 'editor/EquipmentPanel.tsx': ['equipment.copy', 'equipment.paste', 'equipment.duplicate'] },
     'guide',
@@ -1001,7 +1011,7 @@ export const actions: Action[] = [
   a(
     'zone.edit',
     'Vytvořit a upravit ochrannou zónu',
-    'Výkres → Půdorys → Ochranná zóna, vybrané vybavení → Vytvořit ochrannou zónu',
+    'Stavba → Ochranná zóna, vybrané vybavení → Vytvořit ochrannou zónu',
     'Půdorys → Ochranná zóna, vybrané vybavení → Vytvořit ochrannou zónu',
     { 'editor/ProtectionPanel.tsx': ['*'], 'editor/EquipmentPanel.tsx': ['equipment-zone'] },
     'guide nudge',
@@ -1013,9 +1023,9 @@ export const actions: Action[] = [
   a(
     'device.add',
     'Vložit prvek z katalogu',
+    'Elektro → katalog → položka → klik do výkresu. Jednoduchý režim nejdřív Elektro',
     'Výkres → katalog → položka → klik do výkresu. Jednoduchý režim nejdřív Elektro',
-    'Výkres → katalog → položka → klik do výkresu. Jednoduchý režim nejdřív Elektro',
-    { 'Ribbon.tsx': ['setup.electro'], 'editor/CatalogPanel.tsx': ['catalog-item'] },
+    { 'editor/CatalogPanel.tsx': ['catalog-item'] },
     'devices guide',
     DEVICES,
     {
@@ -1026,7 +1036,7 @@ export const actions: Action[] = [
   a(
     'device.search',
     'Hledat a filtrovat v katalogu',
-    'Výkres → katalog → hledání, oblíbené, naposledy, 230/400 V, KNX, Slaboproud',
+    'Elektro → katalog → hledání, oblíbené, naposledy, 230/400 V, KNX, Slaboproud',
     'Výkres → katalog → hledání, oblíbené, naposledy, 230/400 V, KNX, Slaboproud',
     {
       'editor/CatalogPanel.tsx': [
@@ -1045,7 +1055,7 @@ export const actions: Action[] = [
   a(
     'device.products',
     'Procházet výrobky a ceny',
-    'Výkres → katalog → Všechny výrobky a ceny, přístroj v rozvaděči → Vybrat výrobek',
+    'Elektro → katalog → Všechny výrobky a ceny, přístroj v rozvaděči → Vybrat výrobek',
     'Výkres → katalog → Všechny výrobky a ceny',
     {
       'editor/CatalogPanel.tsx': ['*'],
@@ -1058,7 +1068,7 @@ export const actions: Action[] = [
   a(
     'device.blinds',
     'Navrhnout žaluzie z oken',
-    'Výkres → katalog → Navrhnout žaluzie z oken',
+    'Elektro → katalog → Navrhnout žaluzie z oken',
     'Výkres → katalog → Navrhnout žaluzie z oken',
     { 'editor/CatalogPanel.tsx': ['propose-blinds'] },
     'devices',
@@ -1067,7 +1077,7 @@ export const actions: Action[] = [
   a(
     'device.edit',
     'Upravit prvek nebo rámeček',
-    'Výkres → výběr → pravý panel prvku',
+    'Stavba → výběr → pravý panel prvku',
     'Výkres → výběr → pravý panel prvku',
     { 'editor/DeviceProperties.tsx': ['*'], 'editor/SocketLoad.tsx': ['*'] },
     'devices',
@@ -1076,7 +1086,7 @@ export const actions: Action[] = [
   a(
     'device.bulk',
     'Zarovnat a rozložit víc prvků',
-    'Výkres → víc prvků → pravý panel → Zarovnat a rozložit',
+    'Stavba → víc prvků → pravý panel → Zarovnat a rozložit',
     'Výkres → víc prvků → pravý panel → Hromadné úpravy',
     { 'editor/DeviceGroup.tsx': ['*'] },
     'devices',
@@ -1086,7 +1096,7 @@ export const actions: Action[] = [
   a(
     'device.row',
     'Vložit řadu zásuvek',
-    'Výkres → výběr → pravý panel zásuvky → Řada zásuvek',
+    'Stavba → výběr → pravý panel zásuvky → Řada zásuvek',
     'Výkres → výběr → pravý panel zásuvky → Řada zásuvek',
     { 'editor/SocketRow.tsx': ['*'] },
     'devices',
@@ -1095,7 +1105,7 @@ export const actions: Action[] = [
   a(
     'device.repeat',
     'Vložit stejný typ nebo duplikovat výběr',
-    'Výkres → výběr → lišta u prvku, místní nabídka',
+    'Stavba → výběr → lišta u prvku, místní nabídka',
     'Lišta u vybraného prvku, místní nabídka',
     { 'editor/EquipmentTools.tsx': ['onClick'] },
     'devices',
@@ -1107,7 +1117,7 @@ export const actions: Action[] = [
   a(
     'circuit.connect',
     'Připojit prvek k obvodu',
-    'Výkres → výběr → pravý panel prvku → Připojit k…, lišta u výběru',
+    'Stavba → výběr → pravý panel prvku → Připojit k…, lišta u výběru',
     'Výkres → výběr → pravý panel prvku → Připojit k…, lišta u výběru',
     { 'editor/DeviceProperties.tsx': ['device-connect'], 'editor/ConnectPopover.tsx': ['*'] },
     'links devices switch-wiring',
@@ -1117,7 +1127,7 @@ export const actions: Action[] = [
   a(
     'circuit.control',
     'Přiřadit ovládání tlačítka nebo vypínače',
-    'Výkres → výběr → Připojit k… → + ovládaný prvek, svorky vypínače ve výkresu',
+    'Stavba → výběr → Připojit k… → + ovládaný prvek, svorky vypínače ve výkresu',
     'Připojit k… → + ovládaný prvek, svorky vypínače ve výkresu',
     {
       'editor/ConnectPopover.tsx': [
@@ -1136,7 +1146,7 @@ export const actions: Action[] = [
   a(
     'circuit.propose',
     'Navrhnout zapojení',
-    'Výkres → Elektro nebo Zapojení → Automatický návrh → pouze zapojení, Postup projektu',
+    'Elektro → Automatický návrh → pouze zapojení, Postup projektu',
     'Elektro → Automatický návrh → pouze zapojení, Topologie, KNX a Kabely → Domů → Automatický návrh → pouze zapojení, Postup projektu',
     { 'editor/ProposalPanel.tsx': ['*'] },
     'proposal view-workflow simple-proposals',
@@ -1146,7 +1156,7 @@ export const actions: Action[] = [
   a(
     'circuit.topology',
     'Prohlédnout topologii a skočit na prvek',
-    'Zapojení → Topologie → prvek',
+    'Elektro → Topologie → prvek',
     'Topologie → prvek',
     { 'editor/Topology.tsx': ['*'] },
     'links',
@@ -1156,7 +1166,7 @@ export const actions: Action[] = [
   a(
     'circuit.table',
     'Prohlédnout tabulku obvodů',
-    'Rozvaděče → Obvody',
+    'Elektro → Rozvaděče → Obvody',
     'Rozvaděč → Obvody',
     { 'editor/PanelDiagram.tsx': ['circuit-row'] },
     'panel-view',
@@ -1164,11 +1174,11 @@ export const actions: Action[] = [
     FULL,
   ),
 
-  // Kabely a trasy
+  // Nastavení elektro
   a(
     'cable.edit',
     'Upravit typ, uložení a zámek kabelu',
-    'Výkres → výběr → pravý panel kabelu nebo prvku → Kabel',
+    'Stavba → výběr → pravý panel kabelu nebo prvku → Kabel',
     'Výkres → výběr → pravý panel kabelu nebo prvku → Kabel',
     { 'editor/CableSection.tsx': ['*'], 'editor/CableEntry.tsx': ['*'] },
     'cable-entry bends routes',
@@ -1177,7 +1187,7 @@ export const actions: Action[] = [
   a(
     'cable.bend',
     'Zalomit vedení',
-    'Výkres → vybraný kabel → tažení kuličky',
+    'Stavba → vybraný kabel → tažení kuličky',
     'Výkres → vybraný kabel → tažení kuličky',
     { 'editor/BendHandles.tsx': ['*'] },
     'bends',
@@ -1187,7 +1197,7 @@ export const actions: Action[] = [
   a(
     'cable.table',
     'Prohlédnout kabelovou tabulku',
-    'Zapojení → Kabely a trasy',
+    'Elektro → Nastavení',
     'Kabely',
     { 'editor/CablesView.tsx': ['*'] },
     'routes',
@@ -1197,7 +1207,7 @@ export const actions: Action[] = [
   a(
     'cable.inspect',
     'Zjistit vše o kabelu a ukázat jeho průběh',
-    'Zapojení → Kabely a trasy → Podrobnosti, Ukázat ve výkresu, Zpět na Kabely a trasy',
+    'Elektro → Nastavení → Podrobnosti, Ukázat ve výkresu, Zpět na Nastavení elektro',
     '',
     {
       'editor/CablesView.tsx': ['cable-detail', 'cable-show'],
@@ -1209,7 +1219,7 @@ export const actions: Action[] = [
   a(
     'circuit.overview',
     'Prohlédnout obvody všech rozvaděčů',
-    'Zapojení → Obvody → Kabely, Ukázat ve výkresu, V rozvaděči',
+    'Elektro → Obvody → Kabely, Ukázat ve výkresu, V rozvaděči',
     '',
     { 'editor/CircuitsView.tsx': ['*'] },
     'wiring',
@@ -1219,7 +1229,7 @@ export const actions: Action[] = [
   a(
     'cable.export',
     'Stáhnout kabelovou tabulku XLSX',
-    'Domů → Exporty nebo Zapojení → Kabely a trasy → Export kabelové tabulky',
+    'Domů → Exporty nebo Elektro → Nastavení → Export kabelové tabulky',
     'Kabely → Export kabelové tabulky',
     { 'editor/CableExport.tsx': ['*'] },
     'routes',
@@ -1229,7 +1239,7 @@ export const actions: Action[] = [
   a(
     'cable.reserve',
     'Nastavit rezervy kabelů',
-    'Zapojení → Kabely a trasy → rezervy',
+    'Elektro → Nastavení → rezervy',
     'Kabely → rezervy',
     { 'editor/CablesView.tsx': ['cables.reserveBox', 'cables.reservePanel'] },
     'routes',
@@ -1239,7 +1249,7 @@ export const actions: Action[] = [
   a(
     'cable.sizing',
     'Dimenzovat kabely',
-    'Zapojení → Kabely a trasy → Dimenzování',
+    'Elektro → Nastavení → Dimenzování',
     'Kabely → Dimenzování',
     { 'editor/CableSizing.tsx': ['*'] },
     'sizing',
@@ -1249,8 +1259,8 @@ export const actions: Action[] = [
   a(
     'route.draw',
     'Nakreslit kabelovou trasu',
-    'Výkres → Elektro → Trasa → uložení, Zapojení → Nakreslit trasu, Postup projektu',
-    'Elektro → Trasa → uložení, KNX a Kabely → Nakreslit trasu, Postup projektu',
+    'Elektro → Trasa → uložení, Elektro → Nakreslit trasu, Postup projektu',
+    'Elektro → Trasa → uložení, Topologie, Obvody a KNX → Nakreslit trasu, Postup projektu',
     {
       'Ribbon.tsx': ['laying.${v}', 'view-draw-route'],
       'editor/Panels.tsx': ['route-tool-target', 'route-tool-height'],
@@ -1266,7 +1276,7 @@ export const actions: Action[] = [
   a(
     'route.riser',
     'Nakreslit stoupačku',
-    'Výkres → Elektro → Trasa → Stoupačka',
+    'Elektro → Trasa → Stoupačka',
     'Elektro → Trasa → Stoupačka',
     { 'Ribbon.tsx': ['tool.${props.id}'], 'editor/Panels.tsx': ['route.riserTo'] },
     'routes',
@@ -1276,7 +1286,7 @@ export const actions: Action[] = [
   a(
     'route.edit',
     'Upravit úsek nebo celou trasu',
-    'Výkres → výběr → pravý panel trasy',
+    'Stavba → výběr → pravý panel trasy',
     'Výkres → výběr → pravý panel trasy',
     { 'editor/RouteProperties.tsx': ['*'] },
     'routes auto-routes',
@@ -1285,7 +1295,7 @@ export const actions: Action[] = [
   a(
     'route.auto',
     'Navrhnout automatické trasy',
-    'Výkres → Elektro nebo Zapojení → Automatický návrh → Navrhnout zapojení a trasy → Použít návrh',
+    'Elektro → Automatický návrh → Navrhnout zapojení a trasy → Použít návrh',
     'Elektro → Automatický návrh → Navrhnout zapojení a trasy → Použít návrh',
     { 'Ribbon.tsx': ['autoRoute.unified'], 'editor/AutoRoutePanel.tsx': ['*'] },
     'auto-routes wiring simple-proposals',
@@ -1297,7 +1307,7 @@ export const actions: Action[] = [
   a(
     'knx.lines',
     'Nastavit linie a pořadí účastníků',
-    'Zapojení → KNX → linie',
+    'Elektro → KNX → linie',
     'KNX → linie',
     { 'editor/KnxView.tsx': ['*'], 'editor/KnxMembers.tsx': ['*'] },
     'proposal knx',
@@ -1307,7 +1317,7 @@ export const actions: Action[] = [
   a(
     'knx.commands',
     'Nastavit povely tlačítka nebo čidla',
-    'Zapojení → KNX → účastník → Povely tlačítka',
+    'Elektro → KNX → účastník → Povely tlačítka',
     '',
     {
       'editor/KnxMembers.tsx': [
@@ -1326,7 +1336,7 @@ export const actions: Action[] = [
   a(
     'knx.plan',
     'Navrhnout adresy a vazby',
-    'Zapojení → KNX → Navrhnout adresy a vazby',
+    'Elektro → KNX → Navrhnout adresy a vazby',
     'KNX → Navrhnout adresy a vazby',
     { 'editor/KnxPlanDialog.tsx': ['*'] },
     'knx-plan',
@@ -1336,9 +1346,9 @@ export const actions: Action[] = [
   a(
     'knx.address',
     'Upravit skupinové adresy a jejich strukturu',
-    'Zapojení → KNX → Skupinové adresy',
+    'Elektro → KNX → Skupinové adresy',
     'KNX → Skupinové adresy',
-    { 'editor/KnxView.tsx': ['knx.scheme', 'knx-ga-address'], 'editor/KnxSchemeEditor.tsx': ['*'] },
+    { 'editor/KnxView.tsx': ['knx-ga-address'], 'editor/KnxSchemeEditor.tsx': ['*'] },
     'knx-plan proposal',
     KNX,
     FULL,
@@ -1346,7 +1356,7 @@ export const actions: Action[] = [
   a(
     'knx.functions',
     'Zadat centrální povely, scény a časování',
-    'Zapojení → KNX → Centrální funkce, scény a časování',
+    'Elektro → KNX → Centrální funkce, scény a časování',
     '',
     { 'editor/KnxFunctions.tsx': ['*'] },
     'knx-plan',
@@ -1356,7 +1366,7 @@ export const actions: Action[] = [
   a(
     'knx.export',
     'Exportovat adresy pro ETS',
-    'Domů → Exporty nebo Zapojení → KNX → Export pro ETS (CSV, XML)',
+    'Domů → Exporty nebo Elektro → KNX → Export pro ETS (CSV, XML)',
     'KNX → Export pro ETS (CSV, XML)',
     { 'editor/KnxExports.tsx': ['*'] },
     'knx-plan',
@@ -1366,7 +1376,7 @@ export const actions: Action[] = [
   a(
     'knx.simulate',
     'Vyzkoušet ovládání v simulaci',
-    'Zapojení → KNX → Simulace ovládání',
+    'Elektro → KNX → Simulace ovládání',
     '',
     { 'editor/KnxSimulation.tsx': ['*'] },
     'knx-plan',
@@ -1376,7 +1386,7 @@ export const actions: Action[] = [
   a(
     'knx.handover',
     'Zobrazit, co zbývá nastavit v ETS',
-    'Zapojení → KNX → Co nastavit v ETS',
+    'Elektro → KNX → Co nastavit v ETS',
     '',
     { 'editor/KnxHandover.tsx': ['*'] },
     'knxproj',
@@ -1386,7 +1396,7 @@ export const actions: Action[] = [
   a(
     'knx.ets',
     'Porovnat s projektem ETS',
-    'Zapojení → KNX → Načíst z ETS (.knxproj), Domů → Importy → Projekt ETS',
+    'Elektro → KNX → Načíst z ETS (.knxproj), Domů → Importy → Projekt ETS',
     'KNX → Načíst z ETS (.knxproj)',
     { 'HomePage.tsx': ['ets-import'], 'editor/KnxEtsImport.tsx': ['*'] },
     'knxproj',
@@ -1396,7 +1406,7 @@ export const actions: Action[] = [
   a(
     'knx.product',
     'Ověřit výrobek KNX proti návrhu',
-    'Zapojení → KNX → Ověřit výrobek (.knxprod)',
+    'Elektro → KNX → Ověřit výrobek (.knxprod)',
     '',
     { 'editor/KnxProductCheck.tsx': ['*'] },
     'knxproj',
@@ -1408,7 +1418,7 @@ export const actions: Action[] = [
   a(
     'light.open',
     'Otevřít model osvětlení',
-    'Výkres → Osvětlení',
+    'Elektro → Osvětlení',
     'Titulek → Osvětlení',
     {
       'editor/LightingButton.tsx': ['*'],
@@ -1421,7 +1431,7 @@ export const actions: Action[] = [
   a(
     'light.add',
     'Vložit svítidlo nebo LED pásek',
-    'Výkres → Osvětlení → + Svítidlo, + LED pásek, + CCT',
+    'Elektro → Osvětlení → + Svítidlo, + LED pásek, + CCT',
     'Osvětlení → + Svítidlo, + LED pásek, + CCT',
     {
       'editor/Lighting.tsx': [
@@ -1440,7 +1450,7 @@ export const actions: Action[] = [
   a(
     'light.edit',
     'Upravit svítidlo, pásek a jas',
-    'Výkres → Osvětlení → výběr → pravý panel',
+    'Elektro → Osvětlení → výběr → pravý panel',
     'Osvětlení → výběr → pravý panel',
     { 'editor/Lighting.tsx': ['*'] },
     'lighting led',
@@ -1450,7 +1460,7 @@ export const actions: Action[] = [
   a(
     'light.group',
     'Spojit nebo rozdělit LED pásky a zkontrolovat jejich kanál',
-    'Výkres → Osvětlení → výběr pásku → Společné světlo a zapojení',
+    'Elektro → Osvětlení → výběr pásku → Společné světlo a zapojení',
     '',
     { 'editor/LightGroup.tsx': ['*'] },
     'lighting led',
@@ -1460,7 +1470,7 @@ export const actions: Action[] = [
   a(
     'light.model',
     'Počítat odrazy a denní světlo, načíst křivku IES nebo LDT',
-    'Výkres → Osvětlení → Model místnosti a výběr světla',
+    'Elektro → Osvětlení → Model místnosti a výběr světla',
     '',
     { 'editor/LightModelPanel.tsx': ['*'] },
     'lighting',
@@ -1469,7 +1479,7 @@ export const actions: Action[] = [
   a(
     'light.scenes',
     'Uložit světelnou scénu a dobu svícení',
-    'Výkres → Osvětlení → Světelné scény',
+    'Elektro → Osvětlení → Světelné scény',
     '',
     { 'editor/LightScenes.tsx': ['*'] },
     'lighting',
@@ -1478,7 +1488,7 @@ export const actions: Action[] = [
   a(
     'light.type',
     'Přidat typ LED pásku',
-    'Výkres → Osvětlení → + Typ pásku',
+    'Elektro → Osvětlení → + Typ pásku',
     'Osvětlení → + Typ pásku',
     { 'editor/StripForm.tsx': ['*'] },
     'lighting',
@@ -1487,7 +1497,7 @@ export const actions: Action[] = [
   a(
     'light.swap',
     'Vyměnit LED pásek',
-    'Výkres → vybraný pásek → Výměna, Výkres → Osvětlení → výběr → Výměna',
+    'Stavba → vybraný pásek → Výměna, Elektro → Osvětlení → výběr → Výměna',
     'Vybraný pásek → Výměna, Osvětlení → výběr → Výměna',
     { 'editor/StripSwap.tsx': ['*'] },
     'led lighting',
@@ -1496,7 +1506,7 @@ export const actions: Action[] = [
   a(
     'light.strip',
     'Zadat spotřebu a délku pásku',
-    'Výkres → výběr → pravý panel LED prvku',
+    'Stavba → výběr → pravý panel LED prvku',
     'Výkres → výběr → pravý panel LED prvku',
     { 'editor/LedSection.tsx': ['*'] },
     'led',
@@ -1505,7 +1515,7 @@ export const actions: Action[] = [
   a(
     'light.stripRun',
     'Zkontrolovat délku pásku, jas a nákup rolí a profilů',
-    'Výkres → výběr → pravý panel LED prvku',
+    'Stavba → výběr → pravý panel LED prvku',
     '',
     { 'editor/StripRun.tsx': ['*'] },
     'led',
@@ -1514,7 +1524,7 @@ export const actions: Action[] = [
   a(
     'light.dc',
     'Prohlédnout zatížení zdrojů 12/24 V',
-    'Výkres → Elektro → bilance zdrojů, Rozvaděče → pod čelním pohledem, Výkres → vybraný zdroj nebo rozvaděč → pravý panel',
+    'Elektro → bilance zdrojů, Elektro → Rozvaděče → pod čelním pohledem, Stavba → vybraný zdroj nebo rozvaděč → pravý panel',
     'Elektro → bilance zdrojů → Rozvaděč',
     { 'editor/DcBars.tsx': ['*'] },
     'led',
@@ -1526,7 +1536,7 @@ export const actions: Action[] = [
   a(
     'panel.create',
     'Založit rozvaděč',
-    'Výkres → vložit prvek Rozvaděč, vybraný prvek → Vytvořit rozvaděč',
+    'Stavba → vložit prvek Rozvaděč, vybraný prvek → Vytvořit rozvaděč',
     'Výkres → vložit prvek Rozvaděč, vybraný prvek → Vytvořit rozvaděč',
     { 'editor/PanelProperties.tsx': ['panelBoard.create'] },
     'panel-view',
@@ -1536,7 +1546,7 @@ export const actions: Action[] = [
   a(
     'panel.open',
     'Otevřít rozvaděč',
-    'Horní lišta → Rozvaděče, Výkres → vybraný rozvaděč → Otevřít v pohledu Rozvaděč',
+    'Horní lišta → Rozvaděče, Stavba → vybraný rozvaděč → Otevřít v pohledu Rozvaděč',
     'Lišta → Rozvaděč, vybraný rozvaděč → Otevřít v pohledu Rozvaděč',
     {
       'editor/PanelProperties.tsx': ['panelView.open'],
@@ -1549,11 +1559,12 @@ export const actions: Action[] = [
   a(
     'panel.settings',
     'Nastavit skříň, síť a napájení',
-    'Rozvaděče → levý panel, Výkres → vybraný rozvaděč → pravý panel',
+    'Elektro → Rozvaděče → levý panel, Stavba → vybraný rozvaděč → pravý panel',
     'Rozvaděč → levý panel, vybraný rozvaděč → pravý panel',
     {
       'editor/PanelProperties.tsx': ['panelBoard.label', 'panelBoard.fedFrom', 'updatePanel'],
-      'editor/PanelView.tsx': ['incoming-network', 'panelView.useSuggested'],
+      'editor/PanelView.tsx': ['panelView.useSuggested'],
+      'editor/LoadBalance.tsx': ['incoming-network'],
       'editor/PanelCard.tsx': ['*'],
     },
     'panel-view feeder',
@@ -1562,7 +1573,7 @@ export const actions: Action[] = [
   a(
     'panel.add',
     'Osadit přístroj',
-    'Rozvaděče → levý panel → přístroj, Výkres → vybraný rozvaděč → Přidat přístroj, volba z katalogu',
+    'Elektro → Rozvaděče → levý panel → přístroj, Stavba → vybraný rozvaděč → Přidat přístroj, volba z katalogu',
     'Rozvaděč → lišta → přístroj, vybraný rozvaděč → Přidat přístroj, volba z katalogu',
     {
       'editor/PanelPalette.tsx': ['*'],
@@ -1575,7 +1586,7 @@ export const actions: Action[] = [
   a(
     'panel.links',
     'Přejít na související přístroj, obvod, kabel nebo rozvaděč',
-    'Rozvaděče → vybraný přístroj → Souvislosti',
+    'Elektro → Rozvaděče → vybraný přístroj → Souvislosti',
     '',
     { 'editor/PanelPlace.tsx': ['*'] },
     'panel-place',
@@ -1585,7 +1596,7 @@ export const actions: Action[] = [
   a(
     'panel.layout',
     'Rozložit přístroje',
-    'Rozvaděče → Rozložit automaticky nebo Rozložit znovu i ručně umístěné, klik na volné místo',
+    'Elektro → Rozvaděče → Rozložit automaticky nebo Rozložit znovu i ručně umístěné, klik na volné místo',
     'Rozvaděč → Rozložit automaticky / Rozložit znovu, klik na volné místo',
     {
       'editor/PanelView.tsx': [
@@ -1603,7 +1614,7 @@ export const actions: Action[] = [
   a(
     'panel.disconnect',
     'Odpojit všechny prvky z KNX aktoru',
-    'Rozvaděče → KNX aktor → levý panel, místní nabídka, Výkres → vybraný rozvaděč → KNX aktor',
+    'Elektro → Rozvaděče → KNX aktor → levý panel, místní nabídka, Elektro → vybraný rozvaděč → KNX aktor',
     '',
     { 'editor/DisconnectButton.tsx': ['*'] },
     'panel-view',
@@ -1613,7 +1624,7 @@ export const actions: Action[] = [
   a(
     'panel.device',
     'Upravit přístroj a jištění',
-    'Rozvaděče → přístroj → levý panel, Výkres → vybraný rozvaděč → přístroj',
+    'Elektro → Rozvaděče → přístroj → levý panel, Stavba → vybraný rozvaděč → přístroj',
     'Rozvaděč → přístroj → levý panel, vybraný rozvaděč → přístroj',
     {
       'editor/PanelProperties.tsx': ['*'],
@@ -1631,7 +1642,7 @@ export const actions: Action[] = [
   a(
     'panel.subview',
     'Přepnout část rozvaděče',
-    'Rozvaděče → Čelní pohled, Schéma, Obvody, Bilance, Ochrany, Skříň, 3D',
+    'Elektro → Rozvaděče → Čelní pohled, Schéma, Obvody, Bilance, Ochrany, Skříň, 3D',
     'Rozvaděč → Čelní pohled, Schéma, Obvody, Bilance, Ochrany, 3D',
     { 'editor/PanelView.tsx': ['panel-sub-'] },
     'panel-view',
@@ -1641,7 +1652,7 @@ export const actions: Action[] = [
   a(
     'panel.wiring',
     'Zobrazit vnitřní zapojení',
-    'Rozvaděče → Zobrazení a export → Zobrazit zapojení',
+    'Elektro → Rozvaděče → Zobrazení a export → Zobrazit zapojení',
     'Rozvaděč → Zobrazení a export → Zobrazit zapojení',
     { 'editor/PanelView.tsx': ['panel-wiring-toggle'] },
     'panel-view',
@@ -1651,7 +1662,7 @@ export const actions: Action[] = [
   a(
     'panel.loads',
     'Vyrovnat fáze a zadat bilanci',
-    'Rozvaděče → Bilance',
+    'Elektro → Rozvaděče → Bilance',
     'Rozvaděč → Bilance',
     { 'editor/LoadBalance.tsx': ['*'] },
     'loads',
@@ -1661,7 +1672,7 @@ export const actions: Action[] = [
   a(
     'panel.protection',
     'Zadat ochrany a měření',
-    'Rozvaděče → Ochrany',
+    'Elektro → Rozvaděče → Ochrany',
     'Rozvaděč → Ochrany',
     { 'editor/Protection.tsx': ['*'] },
     'protection',
@@ -1671,7 +1682,7 @@ export const actions: Action[] = [
   a(
     'panel.model',
     'Prohlédnout rozvaděč ve 3D',
-    'Rozvaděče → 3D',
+    'Elektro → Rozvaděče → 3D',
     'Rozvaděč → 3D',
     { 'editor/Panel3D.tsx': ['*'] },
     'panel-3d',
@@ -1681,7 +1692,7 @@ export const actions: Action[] = [
   a(
     'panel.exportOne',
     'Exportovat schéma, obvody, čelní pohled a štítky',
-    'Rozvaděče → Schéma, Obvody nebo Zobrazení a export',
+    'Elektro → Rozvaděče → Schéma, Obvody nebo Zobrazení a export',
     'Rozvaděč → Schéma, Obvody nebo Zobrazení a export',
     { 'editor/PanelDiagram.tsx': ['*'], 'editor/Panel3D.tsx': ['panel3d.exportGlb'] },
     'panel-docs panel-schema-export panel-3d',
@@ -1691,7 +1702,7 @@ export const actions: Action[] = [
   a(
     'panel.exportAll',
     'Exportovat schémata nebo dokumentaci všech rozvaděčů',
-    'Domů → Exporty → Rozvaděče. Rozvaděče → Exporty rozvaděče předvybere otevřený',
+    'Domů → Exporty → Rozvaděče. Elektro → Rozvaděče → Exporty rozvaděče předvybere otevřený',
     'Domů → Schémata rozvaděčů, Dokumentace rozvaděčů',
     {
       'HomePage.tsx': ['export-schemas', 'export-panel-docs', 'export-panel-scope'],
@@ -1706,16 +1717,12 @@ export const actions: Action[] = [
   a(
     'rack.setup',
     'Založit rack a nastavit kabely',
-    'Síť → Rack a porty → Založit rack, Slaboproud – nastavení',
+    'Elektro → Rack a porty → Založit rack, Slaboproud – nastavení',
     'Rack → Založit rack, Slaboproud – nastavení',
     {
+      'editor/RackSettings.tsx': ['*'],
       'editor/RackView.tsx': [
         'rack.create',
-        'rack-assignment',
-        'rack.dataCable',
-        'rack.coaxCable',
-        'props.testId',
-        'rack.notChosen',
         'rack-label',
         'rack-height',
         'rack-width',
@@ -1730,7 +1737,7 @@ export const actions: Action[] = [
   a(
     'rack.device',
     'Osadit a upravit přístroj v racku',
-    'Síť → Rack a porty → Přidat do racku, přístroj → vlastnosti',
+    'Elektro → Rack a porty → Přidat do racku, přístroj → vlastnosti',
     'Rack → Přidat do racku, přístroj → vlastnosti',
     { 'editor/RackView.tsx': ['*'] },
     'rack',
@@ -1740,7 +1747,7 @@ export const actions: Action[] = [
   a(
     'rack.port',
     'Nastavit konektor, rychlost a PoE portu',
-    'Síť → Rack a porty → switch → tabulka portů',
+    'Elektro → Rack a porty → switch → tabulka portů',
     'Rack → switch → tabulka portů',
     {
       'editor/RackPorts.tsx': [
@@ -1758,7 +1765,7 @@ export const actions: Action[] = [
   a(
     'rack.link',
     'Přepojit nebo odpojit port',
-    'Síť → Rack a porty → tabulka portů → port, Odpojit',
+    'Elektro → Rack a porty → tabulka portů → port, Odpojit',
     'Rack → tabulka portů → port, Odpojit',
     { 'editor/RackPorts.tsx': ['rack-port-select', 'rack-port-unlink'] },
     'rack',
@@ -1768,7 +1775,7 @@ export const actions: Action[] = [
   a(
     'rack.path',
     'Dohledat cestu od zásuvky k portu a zpět',
-    'Síť → Rack a porty → Zásuvky a prvky, tabulka portů, čelní pohled',
+    'Elektro → Rack a porty → Zásuvky a prvky, tabulka portů, čelní pohled',
     '',
     {
       'editor/NetworkEndpoints.tsx': ['*'],
@@ -1782,7 +1789,7 @@ export const actions: Action[] = [
   a(
     'rack.uplink',
     'Propojit router a switche, zobrazit schéma sítě',
-    'Síť → Rack a porty → Propojení přístrojů → porty, druh kabelu',
+    'Elektro → Rack a porty → Propojení přístrojů → porty, druh kabelu',
     '',
     { 'editor/NetworkLinks.tsx': ['*'] },
     'rack',
@@ -1792,7 +1799,7 @@ export const actions: Action[] = [
   a(
     'rack.wifi',
     'Odhadnout pokrytí Wi-Fi',
-    'Síť → Rack a porty → Pokrytí Wi-Fi',
+    'Elektro → Rack a porty → Pokrytí Wi-Fi',
     '',
     { 'editor/WifiCoverage.tsx': ['*'] },
     'rack',
@@ -1802,7 +1809,7 @@ export const actions: Action[] = [
   a(
     'alarm.system',
     'Nastavit ústřednu, zóny, podsystémy a zapojení čidel',
-    'Síť → EZS → Ústředna, Zóny, Zapojení',
+    'Elektro → EZS → Ústředna, Zóny, Zapojení',
     '',
     { 'editor/AlarmView.tsx': ['*'] },
     'alarm',
@@ -1812,7 +1819,7 @@ export const actions: Action[] = [
   a(
     'alarm.check',
     'Zkontrolovat odběr, výdrž baterie a otvory bez čidla',
-    'Síť → EZS → Kontrola EZS',
+    'Elektro → EZS → Kontrola EZS',
     '',
     { 'editor/AlarmCheck.tsx': ['*'] },
     'alarm',
@@ -1822,7 +1829,7 @@ export const actions: Action[] = [
   a(
     'rack.vlan',
     'Evidovat VLAN, podsítě a adresy',
-    'Síť → Rack a porty → VLAN a adresy',
+    'Elektro → Rack a porty → VLAN a adresy',
     '',
     { 'editor/VlanPlan.tsx': ['*'] },
     'rack',
@@ -1832,7 +1839,7 @@ export const actions: Action[] = [
   a(
     'rack.check',
     'Zkontrolovat rack a stáhnout patch list a štítky',
-    'Síť → Rack a porty → Kontrola racku, Dokumentace racků',
+    'Elektro → Rack a porty → Kontrola racku, Dokumentace racků',
     '',
     { 'editor/RackCheck.tsx': ['*'] },
     'rack',
@@ -1842,7 +1849,7 @@ export const actions: Action[] = [
   a(
     'rack.cabling',
     'Navrhnout kabeláž',
-    'Síť → Rack a porty → Navrhnout kabeláž',
+    'Elektro → Rack a porty → Navrhnout kabeláž',
     'Rack → Navrhnout kabeláž',
     { 'editor/RackView.tsx': ['cabling-propose', 'cabling-apply', 'cabling.cancel'] },
     'rack',
@@ -2001,7 +2008,7 @@ export const actions: Action[] = [
   a(
     'diary.entry',
     'Vést stavební deník',
-    'Realizace',
+    'Řízení',
     'Titulek → Stavební deník',
     {
       'editor/SiteDiary.tsx': ['*'],
@@ -2017,7 +2024,7 @@ export const actions: Action[] = [
   a(
     'diary.site',
     'Vyplnit kartu stavby',
-    'Realizace → Karta stavby',
+    'Řízení → Karta stavby',
     '',
     { 'editor/SiteCard.tsx': ['*'] },
     'diary',
@@ -2026,7 +2033,7 @@ export const actions: Action[] = [
   a(
     'diary.map',
     'Vybrat místo stavby na mapě',
-    'Realizace → Karta stavby → Vybrat místo na mapě',
+    'Řízení → Karta stavby → Vybrat místo na mapě',
     '',
     { 'editor/SiteMap.tsx': ['*'] },
     'diary',
@@ -2035,7 +2042,7 @@ export const actions: Action[] = [
   a(
     'diary.photos',
     'Najít fotky ze stavby podle místa',
-    'Realizace → Fotografie. Vlastnosti stěny a místnosti',
+    'Řízení → Fotografie. Vlastnosti stěny a místnosti',
     '',
     {
       'editor/DiaryPhotos.tsx': ['*'],
@@ -2048,7 +2055,7 @@ export const actions: Action[] = [
   a(
     'diary.inspection',
     'Zkontrolovat rozvody a dát souhlas se zakrytím',
-    'Realizace → Kontroly',
+    'Řízení → Kontroly',
     '',
     { 'editor/Inspections.tsx': ['*'] },
     'diary',
@@ -2057,7 +2064,7 @@ export const actions: Action[] = [
   a(
     'diary.costs',
     'Sledovat skutečné výdaje, vlastní práci a zůstatek materiálu',
-    'Realizace → Náklady, Rozpočet → Skutečné náklady',
+    'Řízení → Náklady, Rozpočet → Skutečné náklady',
     '',
     { 'editor/SiteCosts.tsx': ['*'] },
     'diary',
@@ -2066,7 +2073,7 @@ export const actions: Action[] = [
   a(
     'diary.overview',
     'Zjistit, kde stavba je a co se blíží, a rychle něco přidat',
-    'Realizace',
+    'Řízení',
     '',
     { 'editor/SiteOverview.tsx': ['*'] },
     'diary',
@@ -2075,7 +2082,7 @@ export const actions: Action[] = [
   a(
     'diary.weather',
     'Doplnit do zápisu naměřené počasí ze stanice ČHMÚ',
-    'Realizace → zápis',
+    'Řízení → zápis',
     '',
     { 'editor/DiaryWeather.tsx': ['*'] },
     'diary',
@@ -2084,7 +2091,7 @@ export const actions: Action[] = [
   a(
     'diary.labels',
     'Vytisknout štítky s QR kódem, které otevřou prvek a jeho záznamy',
-    'Realizace → Štítky',
+    'Řízení → Štítky',
     '',
     { 'editor/SiteLabels.tsx': ['*'] },
     'diary',
@@ -2093,7 +2100,7 @@ export const actions: Action[] = [
   a(
     'diary.stages',
     'Vést etapy stavby, jejich úkoly, rozpočet a dokumenty',
-    'Realizace → Etapy',
+    'Řízení → Etapy',
     '',
     { 'editor/SiteStages.tsx': ['*'], 'editor/SiteDocs.tsx': ['*'] },
     'diary',
@@ -2104,7 +2111,7 @@ export const actions: Action[] = [
   a(
     'drawing.floor',
     'Exportovat výkres podlaží PDF, SVG, DXF',
-    'Výkres → Výkres PDF, Domů → Exporty → Výkres podlaží',
+    'Stavba → Výkres PDF, Domů → Exporty → Výkres podlaží',
     'Domů → Výkresy podlaží. Jednoduchý režim lišta → Výkres PDF',
     {
       'HomePage.tsx': ['export-floors', 'home.floorScope'],

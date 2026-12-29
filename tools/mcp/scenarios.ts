@@ -34,6 +34,12 @@ const POINTER = 'Pomůcka pro kreslení ukazatelem. Klient zadá výsledné hodn
 
 export const scenarios: Scenario[] = [
   {
+    name: 'Viditelnost modulů',
+    tools: [],
+    files: ['professions.ts'],
+    except: 'Místní preference nabídky v prohlížeči. Nemění projekt ani oprávnění MCP.',
+  },
+  {
     name: 'Projekt a nastavení',
     files: ['StartProject.tsx', 'editor/ProjectGuide.tsx'],
     tools: ['project_summary', 'read_project_section', 'list_editor_commands'],
@@ -273,7 +279,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    name: 'Kabely a kabelová tabulka',
+    name: 'Nastavení elektro a kabelová tabulka',
     files: [
       'editor/CablesView.tsx',
       'editor/CircuitsView.tsx',
@@ -506,6 +512,7 @@ export const scenarios: Scenario[] = [
     name: 'Racky a datová síť',
     files: [
       'editor/RackView.tsx',
+      'editor/RackSettings.tsx',
       'editor/RackFront.tsx',
       'editor/RackPorts.tsx',
       'editor/NetworkEndpoints.tsx',
@@ -568,7 +575,7 @@ export const scenarios: Scenario[] = [
     files: ['editor/HeatDialog.tsx'],
     tools: ['heat_check', 'bill_of_materials'],
     commands: ['project.setHeat', 'heat.setRoom'],
-    ribbon: ['heat.open'],
+    ribbon: ['heat.title'],
     automation: { proposeFloorHeating: { mcp: ['heat_check'] } },
   },
   {
