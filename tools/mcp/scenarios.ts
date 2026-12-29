@@ -585,6 +585,8 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/RoomBudget.tsx',
       'editor/RoomBudgetButton.tsx',
+      'editor/AreaWindows.tsx',
+      'budgetView.ts',
       'editor/CostViews.tsx',
       'editor/OfferViews.tsx',
       'editor/StatusViews.tsx',
@@ -599,10 +601,10 @@ export const scenarios: Scenario[] = [
     commands: ['project.materialPrice', 'cost.', 'offer.', 'procurement.set'],
     ribbon: ['setup.backup'],
     outputs: {
-      'editor/RoomBudget.tsx': [
+      'budgetView.ts': [
         { what: 'rozpočet XLSX', way: { mcp: ['bill_of_materials', 'cost_report'] } },
-        { what: 'tisk rozpočtu', way: { mcp: ['bill_of_materials'] } },
       ],
+      'editor/RoomBudget.tsx': [{ what: 'tisk rozpočtu', way: { mcp: ['bill_of_materials'] } }],
     },
   },
   {
@@ -646,6 +648,7 @@ export const scenarios: Scenario[] = [
       'editor/Invoices.tsx',
       'editor/InvoicePicker.tsx',
       'editor/InvoiceBudget.tsx',
+      'editor/EntryLinks.tsx',
     ],
     tools: ['read_private_section'],
     commands: [
@@ -754,6 +757,7 @@ export const support: Record<string, string> = {
   'editor/fields.tsx': 'vstupní pole',
   'ui/number-field.tsx': 'číselná pole',
   'ui/window.tsx': 'společné okno',
+  'ui/filter.tsx': 'hledání a filtr seznamů, projekt nemění',
   'ui/controls.tsx': 'společná tlačítka, záložky a zprávy',
   'ui/Logo.tsx': 'značka aplikace',
   'editor/symbols.tsx': 'značky prvků',

@@ -557,7 +557,7 @@ export const actions: Action[] = [
     'Přejít z objektu do jeho modulu a zpět',
     'Výkres → vybraný objekt → Související, zpět Zpět do výkresu',
     'Výkres → vybraný objekt → Související, zpět Zpět do výkresu',
-    { 'editor/Related.tsx': ['related-', 'back-to-plan'] },
+    { 'editor/Related.tsx': ['related-', 'back-to-plan', 'back-to-area'] },
     'related',
     MCP,
   ),
@@ -1851,7 +1851,7 @@ export const actions: Action[] = [
     'Rozpočet, vybraný objekt → Položky ve výkazu, místnost → Materiál a rozpočet',
     'Rozpočet, zkratka u výběru',
     { 'editor/RoomBudgetButton.tsx': ['*'], 'editor/RoomBudget.tsx': ['*'] },
-    'budget costs',
+    'budget costs budget-site',
     BUDGET,
   ),
   a(
@@ -1868,8 +1868,11 @@ export const actions: Action[] = [
     'Stáhnout rozpočet XLSX',
     'Celkový soupis → Stáhnout Excel',
     'Domů → Export, zkratka v Rozpočtu',
-    { 'editor/RoomBudget.tsx': ['budget.excel'] },
-    'budget',
+    {
+      'editor/RoomBudget.tsx': ['budget.excel'],
+      'HomePage.tsx': ['export-budget-scope', 'export-budget'],
+    },
+    'budget budget-site',
     BUDGET,
   ),
   a(
@@ -1928,11 +1931,13 @@ export const actions: Action[] = [
     'Realizace → Deník',
     {
       'editor/SiteDiary.tsx': ['*'],
+      'editor/EntryLinks.tsx': ['*'],
+      'HomePage.tsx': ['export-diary'],
       'editor/DiaryForm.tsx': ['*'],
       'editor/DiaryPhoto.tsx': ['*'],
       'editor/diaryRows.tsx': ['*'],
     },
-    'diary',
+    'diary budget-site',
     DIARY,
   ),
   a(

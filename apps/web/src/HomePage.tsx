@@ -9,6 +9,9 @@ import { KnxExports } from './editor/KnxExports';
 import { PanelCircuitExports, PanelFrontExports, PanelSchemaExports } from './editor/PanelDiagram';
 import { RoomBudget } from './editor/RoomBudgetButton';
 import { SiteDiary } from './editor/SiteDiary';
+import { bomFor, roomLabels } from './bomView';
+import { budgetView, downloadBudget } from './budgetView';
+import { filterBudget, useNavStore } from './navigate';
 import { RackDocs } from './editor/RackCheck';
 import { useCableTable, useRoutingOptions } from './editor/routing';
 import { allPanelDocs, exportSheetsPdf } from './export/panel-docs';
@@ -227,7 +230,17 @@ function Exports({ onSave }: { onSave: () => void }) {
   const routing = useRoutingOptions();
   const panels = useSortedPanels();
   const one = panels.find((p) => p.id === scope);
-  const cables = useCableTable().rows.length;
+  const table = useCableTable();
+  const cables = table.rows.length;
+  const assets = useProjectStore((s) => s.assets);
+  const wanted = useNavStore((s) => s.budget.scope);
+  const rooms = roomLabels(project, t);
+  // smazaná místnost se vrátí na celou stavbu
+  const known = wanted === 'none' || rooms.has(wanted as Id) ? wanted : 'all';
+  const budget = {
+    ...budgetView(project, bomFor(project, catalog, table), { tab: 'summary', scope: known }, t),
+    scope: known,
+  };
   const addresses = Object.keys(project.groupAddresses).length;
   const noPanel = panels.length ? undefined : t('home.need.panel');
   const run = (make: () => Promise<void> | void) => {
@@ -355,9 +368,47 @@ function Exports({ onSave }: { onSave: () => void }) {
           <IfcExport />
         </Item>
         <Item id="budget">
-          <RoomBudget />
+          <select
+            aria-label={t('budget.scope')}
+            data-testid="export-budget-scope"
+            value={budget.scope}
+            onChange={(e) => filterBudget({ scope: e.target.value })}
+          >
+            <option value="all">{t('budget.all')}</option>
+            {[...rooms].map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+            <option value="none">{t('budget.none')}</option>
+          </select>
+          <Action
+            data-testid="export-budget"
+            reason={budget.rows.length ? undefined : t('budget.empty')}
+            busy={busy}
+            onClick={() =>
+              run(() => {
+                downloadBudget(project, budget, t);
+              })
+            }
+          >
+            {t('home.download', { format: 'XLSX' })}
+          </Action>
+          <RoomBudget
+            id={budget.scope === 'all' ? undefined : budget.scope}
+            label={t('home.budgetOpen')}
+          />
         </Item>
         <Item id="site">
+          <Action
+            data-testid="export-diary"
+            busy={busy}
+            onClick={() =>
+              run(() => import('./export/diary-pdf').then((m) => m.diaryPdf(project, assets, t)))
+            }
+          >
+            {t('diary.pdf')}
+          </Action>
           <SiteDiary label={t('home.goSite')} />
         </Item>
         <Item id="walls">{null}</Item>

@@ -115,6 +115,9 @@ test('od zásuvky ke switchi a zpět; filtr a výběr zůstanou', async ({ page 
   await expect(on.getByTestId('switch-port-panel')).toHaveText(/^P1\.0\d$/);
   await expect(page.locator('.rack-port.on')).toHaveCount(1);
   await shot(page, 'cesta');
+  // hlavička tabulky zůstává vidět i u posledního portu
+  await page.getByTestId('switch-port-row').last().scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('switch-ports').locator('thead')).toBeInViewport();
 
   // filtr v seznamu a výběr portu přežijí cestu do výkresu
   await page.getByTestId('endpoint-search').fill('kamera');
