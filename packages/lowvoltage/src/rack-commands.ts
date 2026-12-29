@@ -46,12 +46,12 @@ export function guard(ctx: CommandContext, e: { origin: Origin; locked: boolean 
     throw new CommandError(`${what} je ruční nebo zamčený – automatika ho nemění.`);
 }
 
-/** Obsazené pozice U racku (bez přístroje `except`). */
-function occupied(d: D | Project, rackId: Id, except?: Id): Set<number> {
-  const out = new Set<number>();
+/** Obsazené pozice U racku a označení přístroje na nich (bez přístroje `except`). */
+export function occupiedU(d: D | Project, rackId: Id, except?: Id): Map<number, string> {
+  const out = new Map<number, string>();
   for (const rd of Object.values(d.rackDevices))
     if (rd.rackId === rackId && rd.id !== except)
-      for (let u = rd.positionU; u < rd.positionU + rd.heightU; u++) out.add(u);
+      for (let u = rd.positionU; u < rd.positionU + rd.heightU; u++) out.set(u, rd.label);
   return out;
 }
 
@@ -64,7 +64,7 @@ export function firstFreeU(
 ): number | null {
   const rack = p.racks[rackId];
   if (!rack) return null;
-  const taken = occupied(p, rackId, except);
+  const taken = occupiedU(p, rackId, except);
   for (let u = 1; u + heightU - 1 <= rack.heightU; u++) {
     let free = true;
     for (let k = u; k < u + heightU; k++) if (taken.has(k)) free = false;
@@ -73,13 +73,27 @@ export function firstFreeU(
   return null;
 }
 
-function checkFits(d: D, rackId: Id, positionU: number, heightU: number, except?: Id) {
-  const rack = rackOf(d, rackId);
+/** Proč přístroj na pozici nejde; null = jde. */
+export function rackRefusal(
+  p: D | Project,
+  rackId: Id,
+  positionU: number,
+  heightU: number,
+  except?: Id,
+): string | null {
+  const rack = p.racks[rackId];
+  if (!rack) return `Rack ${rackId} neexistuje.`;
   if (positionU < 1 || positionU + heightU - 1 > rack.heightU)
-    throw new CommandError(`Přístroj se nevejde do racku (${rack.heightU} U).`);
-  const taken = occupied(d, rackId, except);
+    return `Přístroj se nevejde do racku (${rack.heightU} U).`;
+  const taken = occupiedU(p, rackId, except);
   for (let u = positionU; u < positionU + heightU; u++)
-    if (taken.has(u)) throw new CommandError(`Pozice ${u} U je obsazená.`);
+    if (taken.has(u)) return `Pozice ${u} U je obsazená (${taken.get(u)}).`;
+  return null;
+}
+
+function checkFits(d: D, rackId: Id, positionU: number, heightU: number, except?: Id) {
+  const refusal = rackRefusal(d, rackId, positionU, heightU, except);
+  if (refusal) throw new CommandError(refusal);
 }
 
 /** Další volné označení přístroje racku podle druhu (P1, SW1, R1, TV1…). */
@@ -195,13 +209,14 @@ export const updateRack = defineCommand<{
   if (p.heightU !== undefined) {
     if (!Number.isInteger(p.heightU) || p.heightU < 1)
       throw new CommandError('Výška racku je celý počet U.');
-    const top = Math.max(
-      0,
-      ...Object.values(d.rackDevices)
-        .filter((x) => x.rackId === r.id)
-        .map((x) => x.positionU + x.heightU - 1),
-    );
-    if (top > p.heightU) throw new CommandError(`Přístroje zabírají ${top} U.`);
+    const taken = occupiedU(d, r.id);
+    const top = Math.max(0, ...taken.keys());
+    if (top > p.heightU) {
+      const over = [...taken].filter(([u]) => u > p.heightU!).map(([, label]) => label);
+      throw new CommandError(
+        `Přístroje zabírají ${top} U. Do ${p.heightU} U se nevejde ${[...new Set(over)].join(', ')}.`,
+      );
+    }
     r.heightU = p.heightU;
   }
   checkDimensions(p);
@@ -245,7 +260,8 @@ export const addRackDevice = defineCommand<
     throw new CommandError('Neznámý model přístroje ' + f.modelCode);
   const heightU = model?.heightU ?? f.heightU ?? 1;
   const positionU = f.positionU ?? firstFreeU(d, rackId, heightU);
-  if (positionU === null) throw new CommandError('V racku není volné místo.');
+  if (positionU === null)
+    throw new CommandError(`V racku není volné místo pro přístroj vysoký ${heightU} U.`);
   checkFits(d, rackId, positionU, heightU);
   const id = given ?? ctx.ids.next();
   if (d.rackDevices[id]) throw new CommandError(`Přístroj ${id} už existuje.`);

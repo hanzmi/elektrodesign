@@ -3727,9 +3727,59 @@
       "over": "rozpočet překročen",
       "ok": "v rozpočtu",
       "has": "PoE",
-      "budgetW": "PoE rozpočet (W)"
+      "budgetW": "PoE rozpočet (W)",
+      "missingPorts": "Chybí PoE na portech {{list}}"
     },
-    "addPlain": "Přidat bez modelu"
+    "addPlain": "Přidat bez modelu",
+    "width": "Šířka (mm)",
+    "example": "např. {{n}}",
+    "freeU": "volno {{u}} U",
+    "freeAt": "Volné pozice shora: {{list}}",
+    "full": "Rack je plný. Uvolněte pozici nebo zvětšete výšku racku.",
+    "occupiedBy": "obsazeno: {{label}}",
+    "outside": "nevejde se na výšku",
+    "poeAll": "PoE na všech RJ45",
+    "portUsed": "zapojený",
+    "portFree": "volný",
+    "freePorts": "volných {{free}} z {{total}} portů",
+    "selectPort": "Vybrat port {{n}}",
+    "set": "Nastaveno",
+    "connector": "Konektor",
+    "speed": "Rychlost",
+    "target": "Kam vede",
+    "via": "Přes patch panel",
+    "moveTo": "Přepojit na port",
+    "connectorOf": "Konektor portu {{n}}",
+    "poeOf": "PoE portu {{n}}",
+    "poeWOf": "Výkon PoE portu {{n}}",
+    "speedOf": "Rychlost portu {{n}}",
+    "moveFrom": "Přepojit z portu {{n}}",
+    "unplugFirst": "Nejdřív přepojte kabel.",
+    "sfpNoPoe": "Port SFP nenapájí přes PoE.",
+    "can": {
+      "title": "Umí podle výrobce",
+      "unknown": "neuvedeno",
+      "noPoe": "bez PoE",
+      "poeSomewhere": "PoE má jen některý port",
+      "pickModel": "Bez vybraného modelu není známé, co porty umí."
+    },
+    "free": {
+      "sfp": "Volný. Pro optiku nebo DAC, na patch panel nejde.",
+      "noPoe": "Volný, bez napájení. Kameru ani přístupový bod nenapájí.",
+      "poe": "Volný, s PoE.",
+      "poeW": "Volný, s PoE do {{w}}."
+    },
+    "block": {
+      "sfp": "SFP, na patch panel nejde",
+      "noPoe": "bez PoE, prvek ho potřebuje",
+      "device": "obsazeno: {{label}}"
+    },
+    "over": {
+      "connector": "Port má podle výrobce jiný konektor: {{can}}.",
+      "speed": "Nastavená rychlost je vyšší, než port umí: {{can}}.",
+      "poe": "Port podle výrobce nemá PoE: {{can}}.",
+      "poeW": "Nastavený výkon PoE je vyšší, než port umí: {{can}}."
+    }
   },
   "alarm": {
     "title": "Zabezpečení (EZS)",
@@ -3981,7 +4031,45 @@
       "mediumConnectorConflict": "Kabel neodpovídá konektoru portu.",
       "networkLoop": "Spoj uzavírá smyčku. Ověř nastavení STP nebo agregace linek.",
       "slowSwitchPort": "Prvek umí {{device}}, port jen {{port}}.",
-      "portPoeTooLow": "Prvek potřebuje {{need}} W, port zaručí {{available}} W."
+      "portPoeTooLow": "Prvek potřebuje {{need}} W, port zaručí {{available}} W.",
+      "missingRackLink": "Není zapojený do racku. Zapojí ho Navrhnout kabeláž.",
+      "missingSwitchLink": "Končí na patch panelu, do switche nevede.",
+      "sfpCopperConflict": "Port switche je SFP, kabel má RJ45.",
+      "missingPoE": "Prvek potřebuje PoE a port ho nemá zapnuté."
+    },
+    "showInPlan": "Ukázat ve výkresu",
+    "overview": {
+      "devices": "Slaboproudé prvky",
+      "racks": "Racky",
+      "rack": "{{label}} {{used}} z {{total}} U",
+      "ends": "Zapojení",
+      "linked": "{{n}} z {{total}} portů prvků",
+      "ports": "Porty přístrojů",
+      "jump": "Části pohledu Síť"
+    },
+    "jump": {
+      "net-racks": "Racky",
+      "net-endpoints": "Zásuvky a prvky",
+      "net-links": "Propojení",
+      "net-vlan": "VLAN a adresy",
+      "net-wifi": "Pokrytí Wi-Fi"
+    },
+    "ends": {
+      "title": "Zásuvky a prvky",
+      "search": "Hledat",
+      "searchHint": "Prvek, místnost nebo port",
+      "state": "Stav zapojení",
+      "states": {
+        "all": "Všechny",
+        "unlinked": "Nezapojené",
+        "issue": "S nálezem"
+      },
+      "shown": "{{n}} z {{total}}",
+      "none": "Filtru nic neodpovídá.",
+      "room": "Místnost",
+      "panel": "Patch panel",
+      "link": "Zapojení",
+      "linked": "zapojeno"
     }
   },
   "cabling": {

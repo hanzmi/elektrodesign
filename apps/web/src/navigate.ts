@@ -109,6 +109,17 @@ interface CableFilter {
   /** Rozbalený kabel (`cableKey`). */
   open: string | null;
 }
+/** Výběr v racku a filtr slaboproudých prvků; vydrží přechod jinam a zpět. */
+interface RackNav {
+  device: Id | null;
+  /** Port přístroje `device`, od 0. */
+  port: number | null;
+  query: string;
+  state: EndpointState;
+}
+export const ENDPOINT_STATES = ['all', 'unlinked', 'issue'] as const;
+export type EndpointState = (typeof ENDPOINT_STATES)[number];
+const NO_RACK: RackNav = { device: null, port: null, query: '', state: 'all' };
 const ALL_CABLES: CableFilter = { circuit: null, path: null, open: null };
 
 interface NavStore {
@@ -123,6 +134,7 @@ interface NavStore {
   /** Pohled, ze kterého se přešlo do výkresu, aby se dal vrátit i s filtrem. */
   fromView: { view: MainView; target: string; discipline: ToolSettings['discipline'] } | null;
   cables: CableFilter;
+  rack: RackNav;
   /** Otevřené Nastavení podlaží vedle výkresu. */
   floorSettings: boolean;
   /** Otevřený 3D náhled a objekt, který v něm má být vidět. */
@@ -138,12 +150,20 @@ export const useNavStore = create<NavStore>((set) => ({
   camera: null,
   fromView: null,
   cables: ALL_CABLES,
+  rack: NO_RACK,
   floorSettings: false,
   model3: null,
 }));
 
 export const filterCables = (patch: Partial<CableFilter>) =>
   useNavStore.setState((s) => ({ cables: { ...s.cables, ...patch } }));
+
+export const filterEndpoints = (patch: Partial<Pick<RackNav, 'query' | 'state'>>) =>
+  useNavStore.setState((s) => ({ rack: { ...s.rack, ...patch } }));
+
+/** Vybere přístroj v racku, případně i jeho port (od 0). */
+export const selectRack = (device: Id | null, port: number | null = null) =>
+  useNavStore.setState((s) => ({ rack: { ...s.rack, device, port } }));
 
 /** 3D náhled podlaží; vybranou stěnu zvýrazní, u prvku ukáže podrobnosti. */
 export function openModel3() {
@@ -187,6 +207,13 @@ export function goTo(
     s.setPanelViewId(panel.id);
     s.setPanelSelection(panel.device);
     s.setPanelSub(panel.sub);
+  }
+  if (view === 'rack' && target) {
+    // rovnou port switche (jinak patch panelu), do kterého prvek vede
+    const l = Object.values(s.project.portLinks).find((x) => x.deviceId === target);
+    if (l?.switchDeviceId) selectRack(l.switchDeviceId, l.switchPort);
+    else if (l) selectRack(l.rackDeviceId, l.rackPort);
+    else if (s.project.rackDevices[target as Id]) selectRack(target as Id);
   }
   s.setMainView(view);
   if (every && useProjectStore.getState().mainView === view) {
@@ -319,7 +346,7 @@ export function returnToPlan() {
 // Návrat jinou cestou (lišta, nález) místo opustí; jen vrátí filtr, který přechod změnil.
 useProjectStore.subscribe((s, before) => {
   if (s.project.id !== before.project.id)
-    useNavStore.setState({ fromView: null, cables: ALL_CABLES });
+    useNavStore.setState({ fromView: null, cables: ALL_CABLES, rack: NO_RACK });
   else if (s.mainView !== 'plan' && before.mainView === 'plan')
     useNavStore.setState({ fromView: null });
   const { origin, target } = useNavStore.getState();

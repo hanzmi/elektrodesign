@@ -3495,7 +3495,6 @@ button.linklike.ctl {
 .rack-front .rack-port {
   fill: #fff;
   stroke: #667085;
-  pointer-events: none;
 }
 .rack-front .rack-port.used {
   fill: #12b76a;

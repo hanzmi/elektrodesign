@@ -268,12 +268,14 @@ export const features = {
   },
   list_racks: {
     mode: 'read',
-    description: 'Racky, obsazení v U, přístroje a nastavení kabeláže.',
+    description:
+      'Racky, volná místa v U (free od shora, longestFreeU), přístroje a nastavení kabeláže.',
     schema: z.strictObject({ ...paging, rackId: id.optional() }),
   },
   list_ports: {
     mode: 'read',
-    description: 'Porty přístrojů racku od 1. Volné znamená bez evidované vazby.',
+    description:
+      'Porty přístrojů racku od 1. Volné znamená bez evidované vazby. capability je schopnost portu podle modelu (null = model ji neuvádí), overCapability čím ji nastavení překračuje.',
     schema: z.strictObject({
       ...paging,
       rackId: id.optional(),
