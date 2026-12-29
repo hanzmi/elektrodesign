@@ -8,6 +8,8 @@ import {
 } from '@ed/core';
 import { resolveDevice } from '@ed/geometry';
 import {
+  disconnectAll,
+  removableConnections,
   isAutoRouted,
   isKnxDevice,
   panelFeeder,
@@ -64,6 +66,7 @@ export function AutoRoutePanel() {
     select,
     floorId,
   } = useProjectStore();
+  const removable = useMemo(() => removableConnections(p).length, [p]);
   const opts = useRoutingOptions();
   const set = autoRouteSettings(p);
   const shown = useCircuitRoutes();
@@ -202,6 +205,26 @@ export function AutoRoutePanel() {
           onClick={() => setWanted(true)}
         >
           {t('autoRoute.propose')}
+        </button>
+      )}
+      {!plan && !computing && Object.keys(p.connections).length > 0 && (
+        <button
+          className="danger"
+          disabled={!removable}
+          title={t('autoRoute.keepLocked')}
+          onClick={() => {
+            if (
+              window.confirm(
+                t('autoRoute.clearAsk', {
+                  amount: removable,
+                  kept: Object.keys(p.connections).length - removable,
+                }),
+              )
+            )
+              dispatch(disconnectAll({}));
+          }}
+        >
+          {t('autoRoute.clearAll')}
         </button>
       )}
       {!hasOutlets && <p className="hint">{t('autoRoute.noSockets')}</p>}

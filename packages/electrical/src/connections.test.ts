@@ -26,6 +26,7 @@ import {
   connectDevice,
   createPanel,
   disconnectDevice,
+  disconnectAll,
   removePanel,
   removePanelDevice,
   replacePanelDevice,
@@ -213,6 +214,28 @@ describe('připojení prvků (Připojit k)', () => {
     expect(() =>
       s.run(connectDevice({ deviceId: a, to: { kind: 'device', deviceId: a } })),
     ).toThrow(/sám na sebe/);
+  });
+
+  it('hromadné odpojení zachová zamčenou větev včetně přívodu', () => {
+    const s = setup();
+    const fa = s.pd('FA20', 'breaker');
+    const [a, b, c] = [s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1'), s.place('GEN-ZAS-1')] as const;
+    s.run(
+      connectDevice({ deviceId: a, to: { kind: 'panelDevice', panelDeviceId: fa, channel: 1 } }),
+    );
+    for (const deviceId of [b, c])
+      s.run(connectDevice({ deviceId, to: { kind: 'device', deviceId: a } }));
+    s.run(setConnectionLocked({ deviceId: b, locked: true }));
+    s.run(disconnectAll({}));
+    expect(
+      Object.values(s.p.connections)
+        .map((x) => x.deviceId)
+        .sort(),
+    ).toEqual([a, b].sort());
+    s.run(setConnectionLocked({ deviceId: b, locked: false }));
+    s.run(disconnectAll({}));
+    expect(s.p.connections).toEqual({});
+    expect(s.p.devices[c]).toBeDefined();
   });
 
   it('přepojení nahradí jediné připojení prvku; odpojení ho smaže', () => {

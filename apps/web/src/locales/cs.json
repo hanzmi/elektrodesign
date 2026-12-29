@@ -4116,6 +4116,9 @@
     }
   },
   "autoRoute": {
+    "clearAll": "Smazat všechna připojení…",
+    "keepLocked": "Zamčené větve a jejich přívody zůstanou zachované.",
+    "clearAsk": "Odpojit prvky od obvodů a od sebe na všech podlažích? Zmizí i propojky rámečků a ručně kreslené tvary odpojených kabelů.\n\nSmazat připojení: {{amount}}. Chráněných připojení zůstane: {{kept}}.\n\nPrvky, rozvaděče, trasy a sběrnice KNX zůstanou. Celou změnu lze vrátit jedním krokem Zpět.",
     "computing": "Počítám návrh tras. U velké stavby to může trvat i několik minut, mezitím jde výkres prohlížet.",
     "cancel": "Zrušit",
     "open": "Navrhnout trasy",
@@ -5836,6 +5839,7 @@
       "connection": {
         "bridgeAssembly": "Propojit přístroje v rámečku",
         "remove": "Odpojit prvek",
+        "removeAll": "Odpojit všechny prvky",
         "set": "Připojit prvek",
         "setLocked": "Zamknout nebo odemknout připojení",
         "syncAssemblyBridges": "Srovnat propojení v rámečcích"

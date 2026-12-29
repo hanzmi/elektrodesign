@@ -254,7 +254,10 @@ export const scenarios: Scenario[] = [
     commands: ['connection.', 'controlLink.', 'circuit.'],
     automation: {
       planBusLink: { mcp: ['preview_edit'], note: 'Entita busMember.' },
-      planConnectBehind: { mcp: ['preview_edit'], note: 'Entita connection.' },
+      planConnectBehind: {
+        mcp: ['preview_edit'],
+        note: 'Entita connection. Hromadné odpojení přes příkaz connection.removeAll s prázdným objektem parametrů zachová chráněné větve.',
+      },
       planControl: { mcp: ['preview_edit'], note: 'Entita controlLink.' },
       planTraveller: { mcp: ['preview_edit'], note: 'Entita controlLink.' },
     },
