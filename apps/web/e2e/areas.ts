@@ -66,19 +66,19 @@ export const AREAS: Record<string, (page: Page) => Promise<unknown>> = {
   'domu-export': (p) => tap(p, 'area-home', 'home-export'),
   'domu-nastaveni': (p) => tap(p, 'area-home', 'home-settings'),
   'vykres-pudorys': (p) => tap(p, 'area-plan', 'plan-plan'),
-  'vykres-elektro': (p) => tap(p, 'area-plan', 'plan-electro'),
+  'vykres-elektro': (p) => tap(p, 'area-wiring', 'plan-electro'),
   topologie: (p) => tap(p, 'area-wiring', 'view-topology'),
   obvody: (p) => tap(p, 'area-wiring', 'view-circuits'),
   kabely: (p) => tap(p, 'area-wiring', 'view-cables'),
   knx: (p) => tap(p, 'area-wiring', 'view-knx'),
-  rozvadece: (p) => tap(p, 'area-panels'),
+  rozvadece: (p) => tap(p, 'area-wiring', 'area-panels'),
   'rozvadec-schema': (p) => sub(p, 'Schéma'),
   'rozvadec-obvody': (p) => sub(p, 'Obvody'),
   'rozvadec-bilance': (p) => sub(p, 'Bilance'),
   'rozvadec-ochrany': (p) => sub(p, 'Ochrany'),
   'rozvadec-skrin': (p) => sub(p, 'Skříň'),
-  sit: (p) => tap(p, 'area-network', 'view-rack'),
-  alarm: (p) => tap(p, 'area-network', 'view-alarm'),
+  sit: (p) => tap(p, 'area-wiring', 'view-rack'),
+  alarm: (p) => tap(p, 'area-wiring', 'view-alarm'),
   rozpocet: (p) => tap(p, 'area-budget'),
   realizace: (p) => tap(p, 'area-site'),
   kontroly: (p) => tap(p, 'area-plan', 'findings-toggle'),
@@ -86,6 +86,7 @@ export const AREAS: Record<string, (page: Page) => Promise<unknown>> = {
   zkratky: (p) => tap(p, 'help-tab-keys'),
   zobrazeni: (p) => tap(p, 'help-toggle', 'ribbon-view'),
   osvetleni: async (p) => {
+    await p.getByTestId('area-wiring').click();
     await p.getByRole('button', { name: 'Osvětlení', exact: true }).click();
   },
   '3d': async (p) => {

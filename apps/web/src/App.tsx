@@ -62,8 +62,14 @@ import { historyName } from './historyText';
 import { ObjectMenu } from './editor/ObjectMenu';
 import { removeObjects, selectedTargets } from './objectActions';
 import { Favorites, QuickSearch } from './QuickSearch';
+import { useModules, useEnabled } from './professions';
 import { Ribbon } from './Ribbon';
-import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
+import {
+  ServiceCatalog,
+  ToolCatalog,
+  hasRibbonGallery,
+  hasToolCatalog,
+} from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
 import { AutoRoutePanel } from './editor/AutoRoutePanel';
 import { ProposalPanel } from './editor/ProposalPanel';
@@ -122,6 +128,9 @@ export function App() {
     setWizardName(name);
     setWizard(true);
   };
+  const wiringEnabled = useEnabled('wiring');
+  const buildingEnabled = useEnabled('plan');
+  const profession = useModules((s) => s.active);
   const home = useProjectStore((s) => s.home);
   const setHome = useProjectStore((s) => s.setHome);
   const [backupsShown, setBackupsShown] = useState(false);
@@ -465,6 +474,8 @@ export function App() {
       };
       const next = Object.hasOwn(map, k) ? map[k] : undefined;
       if (next) {
+        if (['wall', 'room', 'opening'].includes(next) && !buildingEnabled) return;
+        if (['device', 'riser'].includes(next) && !wiringEnabled) return;
         e.preventDefault();
         setTool(next);
       }
@@ -626,7 +637,11 @@ export function App() {
                 <EquipmentCatalog />
               ) : hasToolCatalog(tool) ? (
                 <ToolCatalog />
-              ) : simple && tool !== 'device' ? (
+              ) : profession === 'water' ||
+                profession === 'ventilation' ||
+                profession === 'heating' ? (
+                <ServiceCatalog area={profession} />
+              ) : !wiringEnabled || (simple && tool !== 'device') ? (
                 <RoomList />
               ) : (
                 <CatalogPanel {...(simple ? { onImport: openCatalog } : {})} />

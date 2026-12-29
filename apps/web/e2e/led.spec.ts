@@ -317,6 +317,7 @@ test('zapojená dvojice jednobarevných pásků vyměněná v Osvětlení za CCT
   await page.getByTestId('connect-save').click();
   await page.getByTestId('connect-popover').getByRole('button', { name: 'Zrušit' }).click();
 
+  await page.getByTestId('area-wiring').click();
   await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
   await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Spojit světlo' }).click();

@@ -151,6 +151,6 @@ test('obvody: z tabulky na kabely, do výkresu a do rozvaděče', async ({ page 
   await page.getByTestId('back-to-view').click();
   await expect(page.locator('[data-testid="circuit-row"][data-shown]')).toHaveCount(1);
   await row.getByTestId('circuit-panel').click();
-  await expect(page.getByTestId('area-panels')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('area-panels')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('circuit-row').first()).toHaveClass(/selected/);
 });

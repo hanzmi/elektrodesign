@@ -13,7 +13,7 @@ test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', asyn
   await b.getByLabel('Částka (Kč)').fill('250');
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
-  const open = () => page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  const open = () => page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   await open();
   await d.getByText('Přidat zápis').click();

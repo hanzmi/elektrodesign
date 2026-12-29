@@ -1,3 +1,5 @@
+import { drawRoute } from '../navigate';
+import { useEnabled } from '../professions';
 import { Logo } from '../ui/Logo';
 import { EditRegular, DocumentArrowUpRegular, FolderOpenRegular } from '@fluentui/react-icons';
 import { addRoom, roomCandidates, floorRooms } from '@ed/geometry';
@@ -20,6 +22,8 @@ export function ProjectGuide({ simple }: { simple: boolean }) {
     batch,
     select,
   } = useProjectStore();
+  const building = useEnabled('plan');
+  const wiring = useEnabled('wiring');
   const visible = !selection && !multi.length && ['select', 'wall', 'room'].includes(tool);
   const candidates = useMemo(() => {
     if (!floorId || !visible) return [];
@@ -32,7 +36,7 @@ export function ProjectGuide({ simple }: { simple: boolean }) {
   };
   return (
     <>
-      {candidates.length > 0 && (
+      {building && candidates.length > 0 && (
         <section className="start-guide" data-testid="room-offer">
           <span>{t('guide.detected')}</span>
           <h3>
@@ -73,6 +77,7 @@ export function ProjectGuide({ simple }: { simple: boolean }) {
         </section>
       )}
       {simple &&
+        wiring &&
         tool === 'select' &&
         !candidates.length &&
         Object.values(p.rooms).some((r) => r.floorId === floorId) && (
@@ -93,17 +98,21 @@ export function ProjectGuide({ simple }: { simple: boolean }) {
               ['rooms', Object.keys(p.rooms).length, () => draw('room')],
               ['devices', Object.keys(p.devices).length, () => draw('device')],
               ['wire', Object.keys(p.connections).length, () => setProposalOpen(true)],
-              ['routes', Object.keys(p.routes).length, () => draw('route')],
+              ['routes', Object.keys(p.routes).length, () => drawRoute()],
               ['panel', Object.keys(p.panels).length, () => setMainView('panel')],
               ['check', null, () => setFindingsOpen(true)],
             ] as const
-          ).map(([key, n, go], i) => (
-            <button key={key} onClick={go}>
-              <span>{i + 1}</span>
-              {t('guide.' + key)}
-              <b>{n ?? '→'}</b>
-            </button>
-          ))}
+          )
+            .filter(
+              ([key]) => key === 'check' || (['walls', 'rooms'].includes(key) ? building : wiring),
+            )
+            .map(([key, n, go], i) => (
+              <button key={key} onClick={go}>
+                <span>{i + 1}</span>
+                {t('guide.' + key)}
+                <b>{n ?? '→'}</b>
+              </button>
+            ))}
         </section>
       )}
     </>
@@ -112,8 +121,10 @@ export function ProjectGuide({ simple }: { simple: boolean }) {
 
 export function Welcome({ onOpen, wizard }: { onOpen: () => void; wizard: () => void }) {
   const { t } = useTranslation();
+  const building = useEnabled('plan');
   const { project: p, tool, selection, setImportOpen, setTool, setWallDrawing } = useProjectStore();
   if (
+    !building ||
     tool !== 'select' ||
     selection ||
     p.floorOrder.length !== 1 ||

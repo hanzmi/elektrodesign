@@ -434,7 +434,7 @@ export function drawRoute(at?: Id) {
   const d = at && s.project.devices[at];
   s.setMainView('plan');
   if (d) s.setFloor(d.floorId);
-  s.updateSettings({ routeTargetId: null });
+  s.updateSettings({ routeTargetId: null, routePipe: null });
   s.setTool('route');
   const pos = d && resolveDevice(s.project, d)?.pose;
   if (pos) s.requestFocus([{ x: pos.x, y: pos.y }]);

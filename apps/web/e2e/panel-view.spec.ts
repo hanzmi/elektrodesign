@@ -191,7 +191,7 @@ test.describe('kontroly a nálezy (M5c)', () => {
     await expect(page.getByTestId('circuit-row').first()).toHaveClass(/selected/);
 
     // náprava: přepěťová ochrana do rozvaděče → nález zmizí
-    await expect(page.getByTestId('area-panels')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('area-panels')).toHaveAttribute('aria-pressed', 'true');
     await page.getByTestId('panel-palette-spd').click();
     await page.getByTestId('findings-back').click();
     await expect(panel).toBeVisible();

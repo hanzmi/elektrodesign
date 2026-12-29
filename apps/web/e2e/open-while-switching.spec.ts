@@ -38,8 +38,8 @@ test('soubor otevřený během zakládání nového projektu se neztratí', asyn
     .getByTestId('open-input')
     .setInputFiles({ name: 'chata.edc', mimeType: 'application/zip', buffer: file });
   // přepnutí na nový projekt ještě běží
-  await expect(page.getByRole('button', { name: 'Realizace', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Realizace', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Řízení', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Řízení', exact: true })).toBeEnabled();
   await expect(name).toHaveValue('Chata');
   // a zůstane i po obnovení stránky
   await page.reload();

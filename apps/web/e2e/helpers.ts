@@ -85,7 +85,7 @@ export async function ribbonTab(page: Page, name: string): Promise<void> {
       Exporty: ['home', 'home-export'],
       Nastavení: ['home', 'home-settings'],
       Půdorys: ['plan', 'plan-plan'],
-      Elektro: ['plan', 'plan-electro'],
+      Elektro: ['wiring', 'plan-electro'],
       Zobrazení: ['plan', 'ribbon-view'],
     } as Record<string, [string, string]>
   )[name]!;
@@ -98,11 +98,10 @@ export async function ribbonTab(page: Page, name: string): Promise<void> {
 
 /** Přejde do pracovního pohledu přes jeho oblast. */
 export async function openView(page: Page, view: string): Promise<void> {
-  const area =
-    { plan: 'plan', panel: 'panels', rack: 'network', alarm: 'network' }[view] ?? 'wiring';
+  const area = view === 'plan' ? 'plan' : 'wiring';
   await page.getByTestId(`area-${area}`).click();
-  const target = page.getByTestId(`view-${view}`);
-  if (area !== 'plan' && area !== 'panels') await target.click();
+  const target = page.getByTestId(view === 'panel' ? 'area-panels' : `view-${view}`);
+  if (area !== 'plan') await target.click();
 }
 
 /** Otevře okno Připojení MCP z Domů → Nastavení. */
@@ -118,7 +117,7 @@ const TOOL_TABS: Record<string, string> = {
   Stěna: 'Půdorys',
   Otvor: 'Půdorys',
   Místnost: 'Půdorys',
-  'Zařízení TZB': 'Půdorys',
+
   Prvek: 'Elektro',
   Trasa: 'Elektro',
   Stoupačka: 'Elektro',

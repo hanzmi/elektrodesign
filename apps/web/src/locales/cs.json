@@ -569,7 +569,7 @@
     "error": "Půdorys se nepodařilo vytvořit. Zkontrolujte rozměry.",
     "wizard": "Začít s průvodcem",
     "full": "Všechny nástroje",
-    "fullHint": "Přidá Zapojení, Rozvaděče a Síť. Projekt se nemění, zpět přepnete v Domů → Nastavení.",
+    "fullHint": "V části Elektro zpřístupní obvody, rozvaděče, KNX, rack a EZS. Projekt se nemění, zpět přepnete v Domů → Nastavení.",
     "basic": "Jednoduchý režim",
     "select": "Výběr",
     "next": "Co dál?",
@@ -4264,7 +4264,7 @@
       "drawnCables": "Ručně nakreslené kabely vedou dál svou cestou, mimo koridory: {{count}}."
     },
     "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
-    "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (Zapojení → Kabely a trasy), délka je bez nich.",
+    "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (Elektro → Kabely a trasy), délka je bez nich.",
     "noSockets": "V projektu zatím není žádný napájený prvek ani účastník KNX.",
     "connected": "Nově připojené prvky: {{count}}.",
     "addedDevices": "Do rozvaděče přibude: {{list}}.",
@@ -5190,15 +5190,36 @@
     "discardImport": "Zahodit rozpracovaný import?",
     "nothing": "Zatím není co převzít."
   },
+  "modules": {
+    "title": "Aktivní moduly",
+    "hint": "Vyberte, co se zobrazí v nabídce, hledání a oblíbených v tomto prohlížeči. Data projektů i výpočty zůstanou zachované.",
+    "reset": "Zapnout vše",
+    "storage": "Volbu se nepodařilo uložit. Platí jen do obnovení stránky.",
+    "off": "Modul je vypnutý. Zapněte ho v Domů → Nastavení."
+  },
+  "professionHint": {
+    "budget": "Soupis, nákup, faktury a výdaje",
+    "site": "Stavební deník, etapy, fotky a kontroly",
+    "plan": "ASŘ · Půdorys, stěny, otvory, místnosti a vybavení",
+    "wiring": "ZSE · Silnoproud, slaboproud, osvětlení, KNX, síť a zabezpečení",
+    "water": "ZTI · Vodovod, kanalizace a závlaha",
+    "heating": "ZVS · Tepelné ztráty, podlahové vytápění a potrubí",
+    "ventilation": "VZT · Vzduchotechnika a bilance vzduchu"
+  },
   "area": {
     "title": "Oblasti",
     "home": "Domů",
-    "plan": "Výkres",
-    "wiring": "Zapojení",
+    "plan": "Stavba",
+    "wiring": "Elektro",
+    "rack": "Rack",
+    "cables": "Kabely",
+    "water": "Voda a odpady",
+    "heating": "Vytápění",
+    "ventilation": "Větrání",
     "panels": "Rozvaděče",
     "network": "Síť",
     "budget": "Rozpočet",
-    "site": "Realizace"
+    "site": "Řízení"
   },
   "home": {
     "files": "Moje stavby",
@@ -5210,7 +5231,7 @@
     "preview": "Náhled a stažení",
     "manage": "Spravovat připojení",
     "goKnx": "Otevřít KNX",
-    "goSite": "Otevřít Realizaci",
+    "goSite": "Otevřít Řízení",
     "panelExport": "Exporty rozvaděče",
     "floorScope": "Podlaží",
     "panelScope": "Rozvaděč",
@@ -5301,7 +5322,7 @@
         "text": "Excel a tisk s cenami a prací za celou stavbu nebo místnost. Rozsah je stejný jako v Rozpočtu."
       },
       "site": {
-        "title": "Realizace",
+        "title": "Řízení stavby",
         "text": "Deník v PDF, štítky s QR kódem a přílohy."
       },
       "walls": {
@@ -5310,7 +5331,7 @@
       },
       "mode": {
         "title": "Rozsah aplikace",
-        "text": "Jednoduchý režim ukazuje jen výkres, rozpočet a realizaci. Projekt se nemění."
+        "text": "Jednoduchý režim zobrazí základní nástroje zapnutých modulů. Projekt se nemění."
       },
       "mcp": {
         "title": "Připojení MCP",
@@ -5402,7 +5423,7 @@
     "noRooms": "Na tomto podlaží nejdřív vytvořte místnost v půdorysu.",
     "backArea": {
       "budget": "Zpět do Rozpočtu",
-      "site": "Zpět do Realizace",
+      "site": "Zpět do Řízení",
       "search": "Zpět na předchozí místo"
     }
   },
@@ -5739,12 +5760,15 @@
     "id": "ID …{{tail}}",
     "area": {
       "home": "Domů",
-      "plan": "Výkres",
-      "wiring": "Zapojení",
-      "panels": "Rozvaděče",
-      "network": "Síť",
+      "plan": "Stavba · ASŘ",
+      "wiring": "Elektro · ZSE",
+      "water": "Voda a odpady · ZTI",
+      "heating": "Vytápění · ZVS",
+      "ventilation": "Větrání · VZT",
+      "panels": "Elektro · Rozvaděče",
+      "network": "Elektro · Slaboproud",
       "budget": "Rozpočet",
-      "site": "Realizace",
+      "site": "Řízení",
       "help": "Kontroly a nápověda"
     },
     "kind": {

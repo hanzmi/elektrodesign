@@ -1,3 +1,4 @@
+import { professionDefaults, unitProfession, useModules, type ModuleId } from './professions';
 import { create } from 'zustand';
 import type { Id } from '@ed/core';
 import { openArea, openLighting, openModel3, useNavStore } from './navigate';
@@ -10,7 +11,18 @@ export const appActions = {
   wizard: () => {},
 };
 
-type FunctionArea = 'home' | 'plan' | 'wiring' | 'panels' | 'network' | 'budget' | 'site' | 'help';
+type FunctionArea =
+  | 'water'
+  | 'ventilation'
+  | 'heating'
+  | 'home'
+  | 'plan'
+  | 'wiring'
+  | 'panels'
+  | 'network'
+  | 'budget'
+  | 'site'
+  | 'help';
 export interface AppFunction {
   /** Stálé označení; ukládá se u oblíbených. */
   id: string;
@@ -33,6 +45,21 @@ const view = (v: MainView) => () => {
 };
 const tool = (id: Tool) => () => {
   view('plan')();
+  if (id === 'route') store().updateSettings({ routePipe: null, routeTargetId: null });
+  if (id === 'service') {
+    const { active, disabled } = useModules.getState();
+    const area = (
+      [
+        active,
+        unitProfession(store().settings.unitKind),
+        'water',
+        'ventilation',
+        'heating',
+      ] as const
+    ).find((a) => a !== 'plan' && a !== 'wiring' && !disabled.includes(a));
+    if (!area) return;
+    store().updateSettings(professionDefaults(area, store().settings));
+  }
   store().setTool(id);
 };
 /** Okno nad výkresem, které drží lišta. */
@@ -40,12 +67,27 @@ const dialog = (id: 'services' | 'heat' | 'energy' | 'earthing' | 'drawing') => 
   view('plan')();
   useNavStore.setState({ dialog: id });
 };
+const functionAreas: Record<string, FunctionArea> = {
+  'plan.device': 'wiring',
+  'plan.route': 'wiring',
+  'plan.riser': 'wiring',
+  'plan.lighting': 'wiring',
+  'plan.earthing': 'wiring',
+  'plan.energy': 'wiring',
+  'plan.heat': 'heating',
+};
 const f = (
   id: string,
   name: string,
   run: () => void,
   extra: Pick<AppFunction, 'simple' | 'floor'> = {},
-): AppFunction => ({ id, area: id.split('.')[0] as FunctionArea, name, run, ...extra });
+): AppFunction => ({
+  id,
+  area: functionAreas[id] ?? (id.split('.')[0] as FunctionArea),
+  name,
+  run,
+  ...extra,
+});
 const BOTH = { simple: true } as const;
 
 /**
@@ -93,8 +135,8 @@ export const FUNCTIONS: readonly AppFunction[] = [
     },
     BOTH,
   ),
-  f('plan.services', 'services.open', dialog('services')),
-  f('plan.heat', 'heat.open', dialog('heat')),
+  f('plan.services', 'services.open', dialog('services'), BOTH),
+  f('plan.heat', 'heat.title', dialog('heat'), BOTH),
   f('plan.energy', 'energy.open', dialog('energy')),
   f('plan.earthing', 'earthing.open', dialog('earthing')),
   f('plan.drawing', 'setup.drawing', dialog('drawing'), { simple: true, floor: true }),
@@ -165,11 +207,23 @@ export const MOVED = [
 export const functionById = new Map(FUNCTIONS.map((x) => [x.id, x]));
 export const runFunction = (id: string) => functionById.get(id)!.run();
 
+export function availableFunction(x: AppFunction, disabled: ModuleId[]) {
+  if (x.area === 'home' || x.area === 'help') return true;
+  if (x.id === 'plan.services' || x.id === 'plan.service')
+    return (
+      !disabled.includes('water') ||
+      !disabled.includes('ventilation') ||
+      !disabled.includes('heating')
+    );
+  return !disabled.includes(x.area === 'network' || x.area === 'panels' ? 'wiring' : x.area);
+}
+
 /** Proč funkci teď nejde spustit (klíč překladu); null = jde. */
 export function functionRefusal(
   x: AppFunction,
   at: { simple: boolean; floorId: Id | null },
 ): string | null {
+  if (!availableFunction(x, useModules.getState().disabled)) return 'modules.off';
   if (at.simple && !x.simple) return 'search.fullOnly';
   return x.floor && !at.floorId ? 'search.noFloor' : null;
 }
@@ -210,7 +264,13 @@ export function togglePin(id: string) {
 export function movePin(id: string, by: -1 | 1) {
   const pins = [...usePins.getState().pins];
   const from = pins.indexOf(id);
-  const to = from + by;
+  let to = from + by;
+  while (
+    to >= 0 &&
+    to < pins.length &&
+    !availableFunction(functionById.get(pins[to]!)!, useModules.getState().disabled)
+  )
+    to += by;
   if (from < 0 || to < 0 || to >= pins.length) return;
   pins.splice(to, 0, ...pins.splice(from, 1));
   setPins(pins);

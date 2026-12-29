@@ -407,3 +407,37 @@
     overflow-x: auto;
   }
 }
+
+/* Hlavní nabídka a pohledy aktivní profese. */
+@media (min-width: 761px) and (max-width: 1590px) {
+  .app .ribbon-head button {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1260px) {
+  .app .ribbon-head {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 38px;
+    padding-block: 3px;
+    row-gap: 2px;
+  }
+  .app .ribbon-views {
+    flex-wrap: wrap;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+}
+.app .catalog-panel .service-choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-color: transparent;
+}
+.app .catalog-panel .service-choice[aria-pressed='true'] {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-strong);
+}

@@ -38,6 +38,7 @@ test('z Výkresu v jednoduchém režimu jde jedním klikem do úplného', async 
   await openHouse(page, true);
   await page.getByTestId('mode-full').click();
   await expect(page.getByTestId('basic-tools')).toHaveCount(0);
+  await page.getByTestId('area-wiring').click();
   await expect(page.getByTestId('area-panels')).toBeVisible();
   await expect(page.getByTestId('plan-stats')).toBeVisible();
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-full.png` });

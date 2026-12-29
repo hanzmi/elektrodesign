@@ -2,6 +2,7 @@ import type { Id } from '@ed/core';
 import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BudgetTab } from '../budgetView';
+import { useEnabled } from '../professions';
 import { Window } from '../ui/window';
 import { LazyPart } from './LazyPart';
 import './wall-elevation.css';
@@ -59,6 +60,7 @@ export function RoomBudget({
 }) {
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
+  if (!useEnabled('budget')) return null;
   return (
     <>
       <button

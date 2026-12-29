@@ -97,3 +97,35 @@
 .home-page .buildings > header > :first-child {
   margin-right: auto;
 }
+.module-settings .module-grid {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 8px;
+}
+.module-grid label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  gap: 3px 8px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 8px;
+}
+.module-grid label:hover {
+  background: var(--tint);
+}
+.module-grid label:has(:checked) {
+  background: var(--soft);
+}
+.module-grid input {
+  margin: 2px 0;
+  accent-color: var(--accent);
+}
+.module-grid span {
+  grid-column: 2;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+}

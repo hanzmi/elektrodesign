@@ -12,7 +12,7 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await context.setOffline(true);
   await page.reload();
-  const open = page.getByRole('button', { name: 'Realizace', exact: true });
+  const open = page.getByRole('button', { name: 'Řízení', exact: true });
   await open.click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();

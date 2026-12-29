@@ -25,6 +25,7 @@ import { SiteStages } from './SiteStages';
 import { type DiaryDraft, clearDraft, loadDraft } from './diaryDraft';
 import './diary.css';
 import { Switcher } from '../ui/controls';
+import { useEnabled } from '../professions';
 import { Window } from '../ui/window';
 import { FilterBar, matches } from '../ui/filter';
 import { openArea } from '../navigate';
@@ -51,6 +52,7 @@ export function SiteDiary({
   const project = useProjectStore((s) => s.project);
   const found = place && siteRecords(project, place);
   const [open, setOpen] = useState(false);
+  if (!useEnabled('site')) return null;
   return (
     <>
       <button

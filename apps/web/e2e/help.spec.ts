@@ -80,8 +80,8 @@ test('Kde to je teď: každá dřívější cesta otevře dnešní místo, v jed
   await expect(rows.getByRole('button')).toHaveCount(20);
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-moved.png` });
   for (const [before, now] of [
-    ['Domů → Výkresy podlaží', 'Výkres → Výkres PDF'],
-    ['Lišta → Kabely', 'Zapojení → Kabely a trasy'],
+    ['Domů → Výkresy podlaží', 'Stavba · ASŘ → Výkres PDF'],
+    ['Lišta → Kabely', 'Elektro · ZSE → Kabely a trasy'],
     ['Titulek → Celkový soupis', 'Rozpočet → Materiál a rozpočet'],
   ] as const) {
     const row = rows.filter({ hasText: before });

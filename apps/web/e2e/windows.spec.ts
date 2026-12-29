@@ -88,7 +88,7 @@ test('průběžné ukládání nabízí Zpět jen pro změny z okna, vnořené o
     ],
     false,
   );
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const diary = page.getByRole('dialog', { name: 'Stavební deník' });
   await expect(diary.getByText('Změny se ukládají průběžně')).toBeVisible();
   // předchozí kroky výkresu odsud vrátit nejdou
@@ -101,5 +101,5 @@ test('průběžné ukládání nabízí Zpět jen pro změny z okna, vnořené o
   await expect(diary).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(diary).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Realizace', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Řízení', exact: true })).toBeFocused();
 });

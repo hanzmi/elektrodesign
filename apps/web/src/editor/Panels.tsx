@@ -1,3 +1,4 @@
+import { unitProfession, routeProfession, useModules } from '../professions';
 import { UnitProperties } from './UnitProperties';
 import {
   MEDIA_OF,
@@ -95,6 +96,7 @@ const TOOLS: Tool[] = [
  * jsou v ribbonu, přepínače zobrazení v jeho záložce Zobrazení.
  */
 export function ToolOptions() {
+  const disabledModules = useModules((s) => s.disabled);
   const { t } = useTranslation();
   const {
     tool,
@@ -143,6 +145,7 @@ export function ToolOptions() {
             options={[
               ['', t('route.newRoute')],
               ...Object.values(project.routes)
+                .filter((r) => !disabledModules.includes(routeProfession(r.discipline)))
                 .filter((r) =>
                   Object.values(project.routeEdges).some(
                     (e) => e.routeId === r.id && e.laying !== 'riser',
@@ -170,7 +173,9 @@ export function ToolOptions() {
             label={t('services.unit')}
             value={settings.unitKind}
             testId="unit-kind"
-            options={UNIT_KINDS.map((k) => [k, t(`services.kind.${k}`)] as [string, string])}
+            options={UNIT_KINDS.filter((k) => !disabledModules.includes(unitProfession(k))).map(
+              (k) => [k, t(`services.kind.${k}`)] as [string, string],
+            )}
             onChange={(v) => updateSettings({ unitKind: v as UnitKind })}
           />
           <p className="hint">{t('services.toolHint')}</p>
@@ -213,7 +218,10 @@ function PipeOptions() {
   const { t } = useTranslation();
   const { settings, updateSettings } = useProjectStore();
   const pipe = settings.routePipe;
-  const options = PIPE_DISCIPLINES.flatMap((d): [string, string][] =>
+  const disabledModules = useModules((s) => s.disabled);
+  const options = PIPE_DISCIPLINES.filter(
+    (d) => !disabledModules.includes(routeProfession(d)),
+  ).flatMap((d): [string, string][] =>
     MEDIA_OF[d].length && d !== 'waste'
       ? MEDIA_OF[d].map((m) => [`${d}/${m}`, t(`services.medium.${m}`)])
       : [[d, t(`route.discipline.${d}`)]],
@@ -224,10 +232,13 @@ function PipeOptions() {
         label={t('services.carries')}
         value={pipe ? [pipe.discipline, pipe.medium].filter(Boolean).join('/') : ''}
         testId="route-tool-carries"
-        options={[['', t('services.cables')], ...options]}
+        options={
+          disabledModules.includes('wiring') ? options : [['', t('services.cables')], ...options]
+        }
         onChange={(v) => {
           const [discipline, medium] = v.split('/') as [RouteDiscipline, PipeMedium?];
           updateSettings({
+            routeTargetId: null,
             routePipe: v
               ? {
                   ...pipe,

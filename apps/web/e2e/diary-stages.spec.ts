@@ -4,7 +4,7 @@ import { newProject } from './helpers';
 test('etapy, úkol a záruka se ukážou v přehledu, zápis patří k etapě', async ({ page }) => {
   test.setTimeout(45_000);
   await newProject(page);
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   await d.getByRole('tab', { name: 'Etapy' }).click();
   await d.getByRole('button', { name: 'Vyplnit obvyklé etapy' }).click();
