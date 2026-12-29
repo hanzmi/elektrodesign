@@ -1,10 +1,4 @@
-import {
-  type Id,
-  type LinePhase,
-  type PanelDevice,
-  type NetworkType,
-  updateProjectSettings,
-} from '@ed/core';
+import { type Id, type LinePhase, type PanelDevice } from '@ed/core';
 import {
   type LayoutIssue,
   acceptPanelReview,
@@ -82,7 +76,7 @@ import { PanelCheck } from './PanelCheck';
 import { PanelCard } from './PanelCard';
 import { PanelLinks, PlaceForm, placementText } from './PanelPlace';
 import { OptionalNumberField, SelectField, TextField } from './fields';
-import { LoadBalance } from './LoadBalance';
+import { LoadBalance, NetworkField } from './LoadBalance';
 import { CircuitTableView, PanelFrontExports, PanelSchema, useCircuitRows } from './PanelDiagram';
 import { PanelDeviceParameters, SupplyField } from './PanelProperties';
 import { KIND_COLOR } from './panel-colors';
@@ -389,15 +383,7 @@ export function PanelView() {
           <fieldset data-testid="incoming-detail">
             <legend>{t('panelView.incoming')}</legend>
             {panel.feedDeviceId === null ? (
-              <SelectField
-                label={t('panelView.network')}
-                value={p.network}
-                testId="incoming-network"
-                options={INCOMING_NETWORKS.map(
-                  (n) => [n, t(`panelView.network_${n}`)] as [string, string],
-                )}
-                onChange={(v) => dispatch(updateProjectSettings({ network: v as NetworkType }))}
-              />
+              <NetworkField />
             ) : (
               <p className="hint">
                 {t('panelView.incomingSub', {
@@ -504,8 +490,6 @@ const NET_STEP = 3;
 const LABEL_CH = 5.4;
 /** Zástupné id přívodních svorek ve svorkovnici. */
 const INCOMING = '__incoming__' as Id;
-/** Sítě, které umí kreslení přívodu hlavního rozvaděče (panelWiring). */
-const INCOMING_NETWORKS: NetworkType[] = ['TN-C-S', 'TN-S', 'TT'];
 /** Zástupná id přípojnic PE, N (hlavní a za chrániči) a MET ve svorkovnici. */
 const BRIDGE_PREFIX = '__bridge_';
 const BRIDGE_PE = `${BRIDGE_PREFIX}${PE_BAR_KEY}` as Id;

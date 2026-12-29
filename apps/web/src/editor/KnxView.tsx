@@ -1,10 +1,4 @@
-import {
-  type BusMemberRef,
-  type Id,
-  type ControlTarget,
-  GROUP_ADDRESS_SCHEMES,
-  type GroupAddressScheme,
-} from '@ed/core';
+import { type BusMemberRef, type Id, type ControlTarget } from '@ed/core';
 import {
   busLineLengths,
   busLineReport,
@@ -13,7 +7,6 @@ import {
   gaDpt,
   parseGroupAddress,
   setGroupAddress,
-  setGroupAddressScheme,
   terminalLabel,
   updateBusLine,
   setBusTopology,
@@ -34,7 +27,7 @@ import { KnxExports } from './KnxExports';
 import { LineMembers, OffLineMembers } from './KnxMembers';
 import { KnxPlanDialog } from './KnxPlanDialog';
 import { KnxProductCheck } from './KnxProductCheck';
-import { KnxSchemeEditor } from './KnxSchemeEditor';
+import { KnxSchemeEditor, KnxSchemeSelect } from './KnxSchemeEditor';
 import { KnxSimulation } from './KnxSimulation';
 
 /**
@@ -190,13 +183,7 @@ export function KnxView() {
       <section>
         <h3>{t('knx.ga')}</h3>
         <div className="knx-ga-tools">
-          <SelectField
-            label={t('knx.scheme')}
-            value={p.groupAddressScheme}
-            options={GROUP_ADDRESS_SCHEMES.map((s) => [s, t(`knx.schemeOpt.${s}`)])}
-            onChange={(v) => dispatch(setGroupAddressScheme({ scheme: v as GroupAddressScheme }))}
-          />
-          <KnxPlanDialog />
+          <KnxSchemeSelect /> <KnxPlanDialog />
           <KnxExports />
           <KnxEtsImport memberText={memberText} />
           <KnxProductCheck memberText={memberText} />

@@ -244,16 +244,7 @@ export function AutoRoutePanel() {
       </label>
       {!routesOnly && (
         <>
-          <SelectField
-            label={t('autoRoute.topology.title')}
-            value={set.topology}
-            testId="auto-route-topology"
-            options={SOCKET_TOPOLOGIES.map((m) => [m, t(`autoRoute.topology.${m}`)])}
-            onChange={(v) => {
-              selectCircuit('');
-              dispatch(setAutoRoute({ topology: v as SocketTopology }));
-            }}
-          />
+          <TopologyField onChange={() => selectCircuit('')} />
           {choices.length > 0 && (
             <SelectField
               label={t('autoRoute.manualLabel')}
@@ -350,69 +341,7 @@ export function AutoRoutePanel() {
 
       <details>
         <summary data-testid="auto-route-settings">{t('autoRoute.settings')}</summary>
-        <p className="hint">{t('autoRoute.layingHint')}</p>
-        <NumberField
-          label={t('autoRoute.wallOffset')}
-          value={set.wallOffsetMm}
-          testId="auto-route-offset"
-          onCommit={(v) => dispatch(setAutoRoute({ wallOffsetMm: v }))}
-        />
-        <p className="hint">{t('autoRoute.wallOffsetHint')}</p>
-        <SelectField
-          label={t('autoRoute.mode.title')}
-          value={set.mode}
-          testId="auto-route-mode"
-          options={AUTO_ROUTE_MODES.map((m) => [m, t(`autoRoute.mode.${m}`)])}
-          onChange={(v) => dispatch(setAutoRoute({ mode: v as AutoRouteMode }))}
-        />
-        <details>
-          <summary>{t('autoRoute.weights')}</summary>
-          {Object.entries(MODE_WEIGHTS[set.mode]).map(([key, defaultValue]) => {
-            const name = 'auto.' + set.mode + '.' + key;
-            return (
-              <OptionalNumberField
-                key={name}
-                label={t('autoRoute.weight.' + key) + ' (' + defaultValue + ')'}
-                value={p.routingWeights[name] ?? null}
-                onCommit={(value) => dispatch(setRoutingWeight({ key: name, value }))}
-              />
-            );
-          })}
-        </details>
-        <label className="check">
-          <input
-            type="checkbox"
-            data-testid="auto-route-shared"
-            checked={set.sharedCorridors}
-            onChange={(e) => dispatch(setAutoRoute({ sharedCorridors: e.target.checked }))}
-          />
-          {t('autoRoute.shared')}
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            data-testid="auto-route-doors"
-            checked={set.allowDoors}
-            onChange={(e) => dispatch(setAutoRoute({ allowDoors: e.target.checked }))}
-          />
-          {t('autoRoute.doors')}
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            data-testid="auto-route-walls"
-            checked={set.allowWalls}
-            onChange={(e) => dispatch(setAutoRoute({ allowWalls: e.target.checked }))}
-          />
-          {t('autoRoute.walls')}
-        </label>
-        <OptionalNumberField
-          label={t('autoRoute.reserve')}
-          value={p.cableReserves.pct ?? null}
-          testId="auto-route-reserve"
-          onCommit={(v) => dispatch(setCableReserves({ pct: v }))}
-        />
-        <p className="hint">{t('autoRoute.lockedHint')}</p>
+        <RoutingSettings />
       </details>
 
       {plan && (
@@ -695,5 +624,96 @@ export function AutoRoutePanel() {
         {t('autoRoute.heating')} {t('autoRoute.disclaimer')}
       </p>
     </aside>
+  );
+}
+
+export function TopologyField({ onChange }: { onChange?: () => void }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const set = autoRouteSettings(p);
+  return (
+    <SelectField
+      label={t('autoRoute.topology.title')}
+      value={set.topology}
+      testId="auto-route-topology"
+      options={SOCKET_TOPOLOGIES.map((m) => [m, t(`autoRoute.topology.${m}`)])}
+      onChange={(v) => {
+        onChange?.();
+        dispatch(setAutoRoute({ topology: v as SocketTopology }));
+      }}
+    />
+  );
+}
+
+export function RoutingSettings() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const set = autoRouteSettings(p);
+  return (
+    <>
+      <p className="hint">{t('autoRoute.layingHint')}</p>
+      <NumberField
+        label={t('autoRoute.wallOffset')}
+        value={set.wallOffsetMm}
+        testId="auto-route-offset"
+        onCommit={(v) => dispatch(setAutoRoute({ wallOffsetMm: v }))}
+      />
+      <p className="hint">{t('autoRoute.wallOffsetHint')}</p>
+      <SelectField
+        label={t('autoRoute.mode.title')}
+        value={set.mode}
+        testId="auto-route-mode"
+        options={AUTO_ROUTE_MODES.map((m) => [m, t(`autoRoute.mode.${m}`)])}
+        onChange={(v) => dispatch(setAutoRoute({ mode: v as AutoRouteMode }))}
+      />
+      <details>
+        <summary>{t('autoRoute.weights')}</summary>
+        {Object.entries(MODE_WEIGHTS[set.mode]).map(([key, defaultValue]) => {
+          const name = 'auto.' + set.mode + '.' + key;
+          return (
+            <OptionalNumberField
+              key={name}
+              label={t('autoRoute.weight.' + key) + ' (' + defaultValue + ')'}
+              value={p.routingWeights[name] ?? null}
+              onCommit={(value) => dispatch(setRoutingWeight({ key: name, value }))}
+            />
+          );
+        })}
+      </details>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="auto-route-shared"
+          checked={set.sharedCorridors}
+          onChange={(e) => dispatch(setAutoRoute({ sharedCorridors: e.target.checked }))}
+        />
+        {t('autoRoute.shared')}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="auto-route-doors"
+          checked={set.allowDoors}
+          onChange={(e) => dispatch(setAutoRoute({ allowDoors: e.target.checked }))}
+        />
+        {t('autoRoute.doors')}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="auto-route-walls"
+          checked={set.allowWalls}
+          onChange={(e) => dispatch(setAutoRoute({ allowWalls: e.target.checked }))}
+        />
+        {t('autoRoute.walls')}
+      </label>
+      <OptionalNumberField
+        label={t('autoRoute.reserve')}
+        value={p.cableReserves.pct ?? null}
+        testId="auto-route-reserve"
+        onCommit={(v) => dispatch(setCableReserves({ pct: v }))}
+      />
+      <p className="hint">{t('autoRoute.lockedHint')}</p>
+    </>
   );
 }

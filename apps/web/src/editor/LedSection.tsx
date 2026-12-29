@@ -155,12 +155,7 @@ export function LedSection(props: { device: Device }) {
       )}
       {size && (
         <>
-          <OptionalNumberField
-            label={t('led.maxDrop')}
-            value={limit}
-            testId="led-max-drop"
-            onCommit={(v) => dispatch(setLedMaxDrop({ pct: v }))}
-          />
+          <LedDropField />
           {size.cableMm !== null && (
             <p className="meta" data-testid="led-distance">
               {terminal && size.cableMm !== null
@@ -242,5 +237,20 @@ export function LedSection(props: { device: Device }) {
         </>
       )}
     </fieldset>
+  );
+}
+
+export function LedDropField({ project = false }: { project?: boolean }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  return (
+    <OptionalNumberField
+      label={t(project ? 'electroSettings.ledDrop' : 'led.maxDrop')}
+      value={p.ledMaxDropPct ?? null}
+      above={0}
+      below={100}
+      testId={project ? 'project-led-max-drop' : 'led-max-drop'}
+      onCommit={(v) => dispatch(setLedMaxDrop({ pct: v }))}
+    />
   );
 }

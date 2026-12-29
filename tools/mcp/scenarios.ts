@@ -279,7 +279,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    name: 'Kabely a kabelová tabulka',
+    name: 'Nastavení elektro a kabelová tabulka',
     files: [
       'editor/CablesView.tsx',
       'editor/CircuitsView.tsx',
@@ -512,6 +512,7 @@ export const scenarios: Scenario[] = [
     name: 'Racky a datová síť',
     files: [
       'editor/RackView.tsx',
+      'editor/RackSettings.tsx',
       'editor/RackFront.tsx',
       'editor/RackPorts.tsx',
       'editor/NetworkEndpoints.tsx',

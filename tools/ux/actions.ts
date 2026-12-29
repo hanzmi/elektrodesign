@@ -58,7 +58,7 @@ const PLAN = 'Import půdorysu a podklad';
 const WALLS = 'Stěny a otvory';
 const DEVICES = 'Prvky a rámečky';
 const WIRING = 'Připojení, spínače a obvody';
-const CABLES = 'Kabely a kabelová tabulka';
+const CABLES = 'Nastavení elektro a kabelová tabulka';
 const ROUTES = 'Kabelové trasy';
 const PANEL = 'Rozvaděč';
 const KNX = 'KNX, adresy a šablony místností';
@@ -1174,7 +1174,7 @@ export const actions: Action[] = [
     FULL,
   ),
 
-  // Kabely a trasy
+  // Nastavení elektro
   a(
     'cable.edit',
     'Upravit typ, uložení a zámek kabelu',
@@ -1197,7 +1197,7 @@ export const actions: Action[] = [
   a(
     'cable.table',
     'Prohlédnout kabelovou tabulku',
-    'Elektro → Kabely a trasy',
+    'Elektro → Nastavení',
     'Kabely',
     { 'editor/CablesView.tsx': ['*'] },
     'routes',
@@ -1207,7 +1207,7 @@ export const actions: Action[] = [
   a(
     'cable.inspect',
     'Zjistit vše o kabelu a ukázat jeho průběh',
-    'Elektro → Kabely a trasy → Podrobnosti, Ukázat ve výkresu, Zpět na Kabely a trasy',
+    'Elektro → Nastavení → Podrobnosti, Ukázat ve výkresu, Zpět na Nastavení elektro',
     '',
     {
       'editor/CablesView.tsx': ['cable-detail', 'cable-show'],
@@ -1229,7 +1229,7 @@ export const actions: Action[] = [
   a(
     'cable.export',
     'Stáhnout kabelovou tabulku XLSX',
-    'Domů → Exporty nebo Elektro → Kabely a trasy → Export kabelové tabulky',
+    'Domů → Exporty nebo Elektro → Nastavení elektro → Export kabelové tabulky',
     'Kabely → Export kabelové tabulky',
     { 'editor/CableExport.tsx': ['*'] },
     'routes',
@@ -1239,7 +1239,7 @@ export const actions: Action[] = [
   a(
     'cable.reserve',
     'Nastavit rezervy kabelů',
-    'Elektro → Kabely a trasy → rezervy',
+    'Elektro → Nastavení → rezervy',
     'Kabely → rezervy',
     { 'editor/CablesView.tsx': ['cables.reserveBox', 'cables.reservePanel'] },
     'routes',
@@ -1249,7 +1249,7 @@ export const actions: Action[] = [
   a(
     'cable.sizing',
     'Dimenzovat kabely',
-    'Elektro → Kabely a trasy → Dimenzování',
+    'Elektro → Nastavení → Dimenzování',
     'Kabely → Dimenzování',
     { 'editor/CableSizing.tsx': ['*'] },
     'sizing',
@@ -1348,7 +1348,7 @@ export const actions: Action[] = [
     'Upravit skupinové adresy a jejich strukturu',
     'Elektro → KNX → Skupinové adresy',
     'KNX → Skupinové adresy',
-    { 'editor/KnxView.tsx': ['knx.scheme', 'knx-ga-address'], 'editor/KnxSchemeEditor.tsx': ['*'] },
+    { 'editor/KnxView.tsx': ['knx-ga-address'], 'editor/KnxSchemeEditor.tsx': ['*'] },
     'knx-plan proposal',
     KNX,
     FULL,
@@ -1563,7 +1563,8 @@ export const actions: Action[] = [
     'Rozvaděč → levý panel, vybraný rozvaděč → pravý panel',
     {
       'editor/PanelProperties.tsx': ['panelBoard.label', 'panelBoard.fedFrom', 'updatePanel'],
-      'editor/PanelView.tsx': ['incoming-network', 'panelView.useSuggested'],
+      'editor/PanelView.tsx': ['panelView.useSuggested'],
+      'editor/LoadBalance.tsx': ['incoming-network'],
       'editor/PanelCard.tsx': ['*'],
     },
     'panel-view feeder',
@@ -1719,13 +1720,10 @@ export const actions: Action[] = [
     'Elektro → Rack a porty → Založit rack, Slaboproud – nastavení',
     'Rack → Založit rack, Slaboproud – nastavení',
     {
+      'editor/RackSettings.tsx': ['*'],
       'editor/RackView.tsx': [
         'rack.create',
-        'rack-assignment',
-        'rack.dataCable',
-        'rack.coaxCable',
-        'props.testId',
-        'rack.notChosen',
+
         'rack-label',
         'rack-height',
         'rack-width',

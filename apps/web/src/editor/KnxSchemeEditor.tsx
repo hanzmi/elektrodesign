@@ -1,5 +1,14 @@
-import { GA_AREAS, GA_ROLES, type KnxScheme, gaAreaOf, knxSchemeIssue } from '@ed/core';
-import { knxSchemeOf, setKnxScheme } from '@ed/electrical';
+import { SelectField } from './fields';
+import {
+  GROUP_ADDRESS_SCHEMES,
+  type GroupAddressScheme,
+  GA_AREAS,
+  GA_ROLES,
+  type KnxScheme,
+  gaAreaOf,
+  knxSchemeIssue,
+} from '@ed/core';
+import { knxSchemeOf, setGroupAddressScheme, setKnxScheme } from '@ed/electrical';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
@@ -130,5 +139,18 @@ export function KnxSchemeEditor() {
         {t('knxScheme.save')}
       </button>
     </details>
+  );
+}
+
+export function KnxSchemeSelect() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  return (
+    <SelectField
+      label={t('knx.scheme')}
+      value={p.groupAddressScheme}
+      options={GROUP_ADDRESS_SCHEMES.map((s) => [s, t(`knx.schemeOpt.${s}`)])}
+      onChange={(v) => dispatch(setGroupAddressScheme({ scheme: v as GroupAddressScheme }))}
+    />
   );
 }

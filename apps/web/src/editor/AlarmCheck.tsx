@@ -3,7 +3,7 @@ import { setRuleOverride } from '@ed/electrical';
 import { type AlarmOpening, alarmOpenings, setAlarmUnit } from '@ed/lowvoltage';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { alarmPowerFor } from '../alarmPower';
+import { alarmPowerFor, alarmParameters } from '../alarmPower';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { OptionalNumberField } from './fields';
@@ -18,7 +18,7 @@ export function AlarmCheck() {
   const { project: p, dispatch, select, setFloor, setMainView, setTool } = useProjectStore();
   const { byCode } = useCatalog();
   const { profile } = useRoutingOptions();
-  const { supplies, param } = useMemo(
+  const { supplies } = useMemo(
     () => alarmPowerFor(p, profile, (c) => byCode.get(c) ?? null),
     [p, profile, byCode],
   );
@@ -30,18 +30,6 @@ export function AlarmCheck() {
     setTool('select');
     select({ kind: 'opening', id: o.openingId });
   };
-  const rule = (key: 'backup_h' | 'usablePct') => (
-    <OptionalNumberField
-      label={t(`alarmCheck.${key}`)}
-      value={param(key)}
-      testId={`alarm-${key}`}
-      above={0}
-      max={key === 'backup_h' ? undefined : 100}
-      onCommit={(value) => {
-        dispatch(setRuleOverride({ ruleId: 'EZS.BACKUP', key, value }));
-      }}
-    />
-  );
   const unitField = (id: Id, key: 'standbyMa' | 'supplyMa' | 'batteryAh' | 'backupHours') => (
     <OptionalNumberField
       label={t(`alarmCheck.${key}`)}
@@ -60,10 +48,7 @@ export function AlarmCheck() {
     <section className="knx-line" data-testid="alarm-check">
       <h3>{t('alarmCheck.title')}</h3>
       <p className="hint">{t('alarmCheck.note')}</p>
-      <div className="knx-line-fields">
-        {rule('backup_h')}
-        {rule('usablePct')}
-      </div>
+      <AlarmSettings />
       {units.map((u) => {
         const row = supplies.find((x) => x.unitId === u.id);
         return (
@@ -158,5 +143,30 @@ export function AlarmCheck() {
         </div>
       )}
     </section>
+  );
+}
+
+export function AlarmSettings() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const { profile } = useRoutingOptions();
+  const param = alarmParameters(p, profile);
+  const rule = (key: 'backup_h' | 'usablePct') => (
+    <OptionalNumberField
+      label={t(`alarmCheck.${key}`)}
+      value={param(key)}
+      testId={`alarm-${key}`}
+      above={0}
+      max={key === 'backup_h' ? undefined : 100}
+      onCommit={(value) => {
+        dispatch(setRuleOverride({ ruleId: 'EZS.BACKUP', key, value }));
+      }}
+    />
+  );
+  return (
+    <div className="knx-line-fields">
+      {rule('backup_h')}
+      {rule('usablePct')}
+    </div>
   );
 }

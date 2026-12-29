@@ -2477,7 +2477,7 @@
     "topology": "Topologie",
     "circuits": "Obvody",
     "knx": "KNX",
-    "cables": "Kabely a trasy",
+    "cables": "Nastavení elektro",
     "panel": "Rozvaděč",
     "rack": "Rack a porty",
     "alarm": "EZS"
@@ -3155,6 +3155,25 @@
     "viaNone": "V projektu zatím nejsou trasy.",
     "viaLocked": "Zamčený kabel – vedení odemkněte."
   },
+  "electroSettings": {
+    "scope": "Hodnoty platí pro celý projekt a všechna podlaží.",
+    "drop": "Povolený úbytek napětí",
+    "ledDrop": "Kabely k LED páskům (%)",
+    "supply": "Napájení, hlavní jistič, bilance a ochrany",
+    "voltage": "Napětí fáze proti zemi (V)",
+    "placement": "Výchozí výšky prvků a instalační krabice",
+    "heights": "Výška osy nových prvků nad podlahou",
+    "inherit": "U nových prvků na stěně má přednost výška z katalogu. Prázdné pole převezme výšku příbuzné kategorie, pokud ji má. Už umístěné prvky se neposunou.",
+    "boxes": "Krabice ve výkazu, pokud typ neurčuje katalog",
+    "boxType": "Do zdiva",
+    "drywallBoxType": "Do sádrokartonu",
+    "circuits": "Zapojení a pravidla pro obvody",
+    "routing": "Automatické trasy a instalační zóny",
+    "reserves": "Rezervy kabelů, meze Ethernetu a poloměry ohybu",
+    "knx": "KNX a skupinové adresy",
+    "data": "Rack, slaboproudé kabely a EZS",
+    "alarm": "Zálohování EZS"
+  },
   "cables": {
     "title": "Kabelová tabulka",
     "all": "Všechny",
@@ -3491,8 +3510,8 @@
     "settingsHint": "Výchozí meze a tabulky jsou z veřejných přetisků IEC 60364-5-52, ze které vychází ČSN 33 2000-5-52. Před použitím v projektu je ověřte v textu normy. Každou hodnotu můžete změnit, u vlastních tabulek uveďte zdroj.",
     "reset": "Obnovit výchozí tabulky a uložení",
     "calc": "Výpočet",
-    "maxDrop": "Povolený úbytek, ostatní obvody (%)",
-    "maxDropLighting": "Povolený úbytek, osvětlení (%)",
+    "maxDrop": "Ostatní obvody (%)",
+    "maxDropLighting": "Osvětlení (%)",
     "powerFactor": "Účiník cosφ",
     "unknownLoad": "Neznámý příkon",
     "unknown": {
@@ -4268,7 +4287,7 @@
       "drawnCables": "Ručně nakreslené kabely vedou dál svou cestou, mimo koridory: {{count}}."
     },
     "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
-    "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (Elektro → Kabely a trasy), délka je bez nich.",
+    "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (Elektro → Nastavení), délka je bez nich.",
     "noSockets": "V projektu zatím není žádný napájený prvek ani účastník KNX.",
     "connected": "Nově připojené prvky: {{count}}.",
     "addedDevices": "Do rozvaděče přibude: {{list}}.",
@@ -5216,7 +5235,7 @@
     "plan": "Stavba",
     "wiring": "Elektro",
     "rack": "Rack",
-    "cables": "Kabely",
+    "cables": "Nastavení",
     "water": "Voda a odpady",
     "heating": "Vytápění",
     "ventilation": "Větrání",
@@ -5822,7 +5841,7 @@
       "wiring": {
         "topology": "schéma strom napájení",
         "circuits": "okruhy jističe seznam obvodů",
-        "cables": "kabelová tabulka průřez úbytek dimenzování délky",
+        "cables": "kabely a trasy kabelová tabulka průřez úbytek napětí LED dimenzování délky rezervy jistič účiník instalační zóny výchozí výšky krabice",
         "knx": "sběrnice skupinové adresy ETS",
         "propose": "automaticky obvody zapojit návrh",
         "routes": "automaticky kabelové trasy návrh tras"
