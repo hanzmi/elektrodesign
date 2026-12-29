@@ -94,6 +94,7 @@ Logo, hlavička a výkres jsou na snímcích níže. Podobu PDF a tisku, přecho
 
 ### Nálezy ze zkoušky
 
-| Datum        | Nález                                                                   | Výsledek                                                                                                                                                 |
-| ------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 29. 12. 2026 | V jednoduchém režimu chybí automatický návrh zapojení a kabelových tras | Opraveno: Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu. Automatické trasy jsou na tři kliknutí místo sedmi, která uvádí tabulka výše |
+| Datum        | Nález                                                                      | Výsledek                                                                                                                                                 |
+| ------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 29. 12. 2026 | V jednoduchém režimu chybí automatický návrh zapojení a kabelových tras    | Opraveno: Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu. Automatické trasy jsou na tři kliknutí místo sedmi, která uvádí tabulka výše |
+| 29. 12. 2026 | Z jednoduchého režimu nejde přepnout, volba je schovaná v Domů → Nastavení | Opraveno: tlačítko Všechny nástroje je vpravo na liště Výkresu                                                                                           |

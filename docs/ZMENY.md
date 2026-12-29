@@ -46,4 +46,4 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 
 **Uzemnění, hromosvod a pospojování.** Výkres → Elektro → Uzemnění nakreslí zemnič, jímací vedení, svody a pospojování. Ukáže, co není spojené, porovná svody a odpor se zadanými mezemi a přidá vodiče do výkazu. Podrobnosti jsou v [uzemneni.md](uzemneni.md).
 
-**Návrh zapojení a tras i v jednoduchém režimu.** Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu, úplný režim kvůli nim není potřeba.
+**Návrh zapojení a tras i v jednoduchém režimu.** Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu, úplný režim kvůli nim není potřeba. Do něj teď vede tlačítko Všechny nástroje vpravo na liště.
