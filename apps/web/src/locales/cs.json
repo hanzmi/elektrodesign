@@ -747,6 +747,7 @@
     "panel": "Rozvaděče",
     "check": "Zkontrolovat projekt",
     "route": "Nakreslit trasu",
+    "routeHint": "Nakreslíte vlastní trasu. Automatický návrh ji nikdy nezmění.",
     "star": "Oblíbené",
     "recent": "Naposledy vybrané",
     "favorite": "Oblíbená položka – {{name}}",
@@ -2406,6 +2407,7 @@
   "view": {
     "plan": "Výkres",
     "topology": "Topologie",
+    "circuits": "Obvody",
     "knx": "KNX",
     "cables": "Kabely a trasy",
     "panel": "Rozvaděč",
@@ -2764,6 +2766,7 @@
   },
   "proposal": {
     "open": "Navrhnout zapojení",
+    "hint": "Určí, který prvek patří na který obvod, jistič a linii KNX. Kudy kabely povedou, neřeší.",
     "title": "Návrh zapojení",
     "intro": "Nepřipojené prvky a dřívější návrh se přepočítají. Ruční a zamčené připojení, fáze a adresy zůstanou.",
     "settings": "Nastavení návrhu",
@@ -3076,6 +3079,11 @@
   },
   "cables": {
     "title": "Kabelová tabulka",
+    "all": "Všechny",
+    "path": "Vedení",
+    "shown": "Kabelů {{n}} z {{of}}",
+    "detail": "Podrobnosti",
+    "showPlan": "Ukázat ve výkresu",
     "reserves": "Rezervy (parametry projektu)",
     "reserveBox": "V krabici u prvku (mm)",
     "reservePanel": "V rozvaděči (mm)",
@@ -3961,6 +3969,7 @@
     "computing": "Počítám návrh tras. U velké stavby to může trvat i několik minut, mezitím jde výkres prohlížet.",
     "cancel": "Zrušit",
     "open": "Navrhnout trasy",
+    "hint": "Program sám najde, kudy kabely povedou. Nejdřív ukáže náhled a změnu délek.",
     "title": "Kabelové trasy",
     "intro": "Návrh připojí nezapojené prvky (zásuvky, svítidla, vypínače, žaluzie, pevné vývody), doplní chybějící přístroje do rozvaděče a povede kabely, i od zapojených okenních kontaktů, co nejméně společnými koridory.",
     "settings": "Nastavení",
@@ -3983,6 +3992,19 @@
     "walls": "Povolit prostup stěnou, když je kratší",
     "reserve": "Rezerva délky kabelu (%)",
     "lockedHint": "Ruční a zamčené úseky, posunuté uzly a ruční připojení návrh nikdy nemění. Rezerva v % platí pro všechny kabely projektu.",
+    "scope": "Rozsah: celá stavba, prvků {{count}}. Datové kabely, koaxiální kabely a EZS návrh nevede.",
+    "lengthChange": "Kabely celkem: {{before}} → {{after}} m ({{diff}} m)",
+    "affected": "Dotčené kabely: {{count}}",
+    "morePlaces": "Další místa ({{count}})",
+    "issues": "Místa ke kontrole",
+    "surfaceFeed": "Ověřit přívod po povrchu",
+    "lintelConflict": "Kolize s překladem",
+    "reason": {
+      "zone": "Cestu uzavírá zakázaná oblast. Zmenšete ji, nebo kabel veďte ručně.",
+      "wall": "Prostup stěnou je v nastavení zakázaný a z místnosti nevedou nakreslené dveře. Povolte prostup, doplňte dveře, nebo prostup nakreslete jako trasu ve stejné rovině (podlaha, strop).",
+      "zoneOrWall": "Cestu uzavírá zakázaná oblast nebo zakázaný prostup stěnou. Zmenšete oblast, povolte prostup, nebo doplňte dveře.",
+      "other": "Zkontrolujte polohu prvku a překlady kolem něj, nebo kabel veďte ručně."
+    },
     "propose": "Automaticky navrhnout kabelové trasy",
     "nothing": "Návrh tras nic nemění.",
     "summary": "nové rovné úseky {{added}} · nahrazené {{removed}} · ponechané {{kept}}",
@@ -4009,7 +4031,7 @@
     "disclaimer": "Automatický návrh nenahrazuje odborný elektrotechnický projekt. Soulad s ČSN 33 2130 ed. 4 a ČSN 33 2000-5-52 ed. 2 musí ověřit projektant.",
     "warning": {
       "unconnected": "Prvky, které se nepodařilo připojit (vynechané): {{count}}.",
-      "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). Cestu uzavírá zakázaná oblast, nebo je v nastavení zakázaný prostup stěnou a z místnosti nevedou nakreslené dveře. Povol prostup, doplň dveře, nebo prostup nakresli jako trasu ve stejné rovině (podlaha, strop).",
+      "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). {{reason}}",
       "feederNoBreaker": "Přívod rozvaděče {{panels}} nemá zadaný jistič, návrh ho nevede. Vyber ho v pohledu Rozvaděč v poli Napájen z.",
       "wallPenetrations": "Prostupy stěnou mimo dveře: {{count}}. Ověř, zda se v těch místech smí vrtat (nosné stěny, jiné rozvody).",
       "noRiser": "Jiné podlaží bez stoupačky: {{count}} ({{circuits}}). Nakresli stoupačku.",
@@ -5053,6 +5075,7 @@
     "knx": "KNX adresy a linie",
     "port": "Port v racku {{label}}",
     "back": "Zpět do výkresu",
+    "backTo": "Zpět na {{view}}",
     "gone": "Objekt, ze kterého jste přešli, mezitím v projektu není.",
     "lightingButton": "Osvětlení",
     "lightingWindow": "Model osvětlení",
@@ -5249,5 +5272,41 @@
       "floor": "Tloušťka podlahy místnosti (mm)",
       "ceiling": "Tloušťka stropu místnosti (mm)"
     }
+  },
+  "cablePath": {
+    "named": "po trase",
+    "direct": "přímo",
+    "manual": "ručně",
+    "locked": "zamčený",
+    "missing": "chybí trasa",
+    "about": {
+      "named": "Vede po nakreslených nebo navržených trasách.",
+      "direct": "Vede přímo mezi konci, bez pojmenované trasy. Přesnou cestu určíte zalomením nebo trasou.",
+      "manual": "Průběh jste určili ručně, trasy ani návrh ho nemění.",
+      "locked": "Uložená cesta zůstává, i když se trasy změní.",
+      "missing": "Kabel nemá kudy vést, délka není známá. Nakreslete trasu nebo stoupačku."
+    }
+  },
+  "cableFacts": {
+    "ends": "Konce",
+    "circuit": "Obvod / linie",
+    "protection": "Jištění",
+    "type": "Typ",
+    "section": "Průřez",
+    "length": "Délka",
+    "drop": "Úbytek napětí",
+    "unknown": "nezadané",
+    "rcd": "chránič {{rcd}}",
+    "lengthOf": "{{m}} m, z toho rezervy {{reserve}} m",
+    "dropOf": "{{own}} %, celkem {{total}} %"
+  },
+  "circuitsView": {
+    "intro": "Obvody všech rozvaděčů. Jištění a fáze upravíte v rozvaděči, průběh kabelů ve výkresu.",
+    "open": "Otevřít",
+    "cables": "Kabely",
+    "plan": "Ukázat ve výkresu",
+    "panel": "V rozvaděči",
+    "noCables": "Obvod zatím nemá kabel.",
+    "noDevices": "Obvod zatím nemá prvek."
   }
 }

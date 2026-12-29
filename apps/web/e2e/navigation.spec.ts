@@ -83,7 +83,7 @@ for (const [width, height] of [
       await useTool(page, tool);
       await check(tool);
     }
-    for (const view of ['topology', 'cables', 'knx', 'panel', 'rack', 'alarm']) {
+    for (const view of ['topology', 'circuits', 'cables', 'knx', 'panel', 'rack', 'alarm']) {
       await openView(page, view);
       await check(view);
     }
@@ -105,7 +105,7 @@ test('v každé oblasti jsou Domů, Kontroly, Nápověda a stejná historie', as
   );
   const undo = page.getByRole('button', { name: 'Zpět', exact: true });
   const redo = page.getByRole('button', { name: 'Vpřed', exact: true });
-  for (const view of ['topology', 'cables', 'knx', 'panel', 'rack', 'alarm', 'plan']) {
+  for (const view of ['topology', 'circuits', 'cables', 'knx', 'panel', 'rack', 'alarm', 'plan']) {
     await openView(page, view);
     for (const panel of ['findings', 'help']) {
       await page.getByTestId(`${panel}-toggle`).click();

@@ -3,6 +3,7 @@ import {
   type ItemOf,
   type RoutingOptions,
   type StripSwapScope,
+  cableChanges,
   circuitLabels,
   isExtraLowVoltage,
   isSwappable,
@@ -11,12 +12,14 @@ import {
   proposePhaseBalance,
   proposeRoutes,
   proposeWiring,
+  routeAll,
   setPanelDeviceModel,
   stripSwapScopes,
 } from '@ed/electrical';
 import { setRackDeviceModel } from '@ed/lowvoltage';
 import i18n from './i18n';
 import type { Proposal } from './mcpData';
+import { metres } from './editor/routing';
 import { refusalOf } from './refusal';
 import { deviceCaption, warningText, wiringChangeText } from './proposalText';
 
@@ -88,6 +91,15 @@ export function routeNetwork(p: Project, opts: RoutingOptions): Proposal {
   if (!plan.commands.length) throw Error([t('autoRoute.nothing'), ...lines].join(' '));
   const { added, removed, kept, rewired, connected, addedDevices } = plan;
   lines.push(t('autoRoute.summary', { added, removed, kept }));
+  const change = cableChanges(routeAll(p, opts), routeAll(plan.preview, opts));
+  lines.push(
+    t('autoRoute.lengthChange', {
+      before: metres(change.beforeMm),
+      after: metres(change.afterMm),
+      diff: metres(change.afterMm - change.beforeMm),
+    }),
+    t('autoRoute.affected', { count: change.list.length }),
+  );
   if (rewired) lines.push(t('autoRoute.rewired', { count: rewired }));
   if (connected) lines.push(t('autoRoute.connected', { count: connected }));
   if (addedDevices.length)

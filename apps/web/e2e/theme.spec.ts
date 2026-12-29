@@ -79,7 +79,7 @@ test('text ovládání je v pracovních pohledech a oknech čitelný', async ({ 
   await press('help-toggle');
   await ribbonTab(page, 'Zobrazení');
   await check('zobrazení');
-  for (const view of ['topology', 'cables', 'knx']) {
+  for (const view of ['topology', 'circuits', 'cables', 'knx']) {
     await press('area-wiring');
     await press(`view-${view}`);
     await check(view);

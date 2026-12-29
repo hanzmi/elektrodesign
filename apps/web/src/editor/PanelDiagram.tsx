@@ -3,7 +3,7 @@ import { Button } from '@fluentui/react-components';
 import { ArrowDownloadRegular } from '@fluentui/react-icons';
 import { type CircuitRow, type PanelDrawing, circuitTable } from '@ed/electrical';
 import { VECTOR_FONT } from '@ed/io';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { drawingOf, exportSchemaPdf, exportSchemaSvg } from '../export/panel-drawing';
 import {
@@ -185,60 +185,77 @@ export function CircuitTableView(props: {
   const { t } = useTranslation();
   const rows = useCircuitRows(props.panelId);
   if (!rows.length) return <p className="hint">{t('circuits.none')}</p>;
-  const num = (v: number | null, digits = 0) =>
-    v === null ? '—' : v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
   return (
     <>
       <PanelCircuitExports panelId={props.panelId} />
-      <table className="circuit-table" data-testid="circuit-table">
-        <thead>
-          <tr>
-            <th>{t('circuits.circuit')}</th>
-            <th>{t('circuits.protection')}</th>
-            <th>{t('circuits.rcd')}</th>
-            <th>{t('circuits.phase')}</th>
-            <th>{t('circuits.cable')}</th>
-            <th>{t('circuits.length')}</th>
-            <th>{t('circuits.rooms')}</th>
-            <th>{t('circuits.devices')}</th>
-            <th>{t('circuits.power')}</th>
-            <th>{t('circuits.ib')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr
-              key={r.circuit}
-              data-testid="circuit-row"
-              data-entity={r.panelDeviceId}
-              className={props.selected === r.panelDeviceId ? 'selected' : ''}
-              onClick={() => props.onSelect(r.panelDeviceId)}
-            >
-              <td>{r.circuit}</td>
-              <td>
-                {r.protection ?? '—'}
-                {r.poles ? ` · ${r.poles}P` : ''}
-              </td>
-              <td>{r.rcd ?? '—'}</td>
-              <td>{r.phase ?? '—'}</td>
-              <td>{r.cableTypes.join(', ') || '—'}</td>
-              <td>{r.lengthMm === null ? '—' : `${metres(r.lengthMm)} m`}</td>
-              <td>{r.rooms.join(', ') || '—'}</td>
-              <td>{r.deviceIds.length || t('circuits.reserve')}</td>
-              <td
-                title={
-                  r.powerMissing ? t('circuits.powerMissing', { n: r.powerMissing }) : undefined
-                }
-              >
-                {num(r.powerW)}
-                {r.powerMissing > 0 && r.powerW !== null ? ' +?' : ''}
-              </td>
-              <td>{num(r.ibA, 1)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <CircuitTable rows={rows} selected={props.selected} onSelect={props.onSelect} />
     </>
+  );
+}
+
+/** Řádky obvodů; bez `onSelect` jen ke čtení, `actions` přidá sloupec odkazů. */
+export function CircuitTable(props: {
+  rows: readonly CircuitRow[];
+  selected: Id | null;
+  onSelect?: (id: Id) => void;
+  actions?: (row: CircuitRow) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { rows, onSelect, actions } = props;
+  const num = (v: number | null, digits = 0) =>
+    v === null ? '—' : v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
+  return (
+    <table
+      className={onSelect ? 'circuit-table' : 'circuit-table plain'}
+      data-testid="circuit-table"
+    >
+      <thead>
+        <tr>
+          <th>{t('circuits.circuit')}</th>
+          <th>{t('circuits.protection')}</th>
+          <th>{t('circuits.rcd')}</th>
+          <th>{t('circuits.phase')}</th>
+          <th>{t('circuits.cable')}</th>
+          <th>{t('circuits.length')}</th>
+          <th>{t('circuits.rooms')}</th>
+          <th>{t('circuits.devices')}</th>
+          <th>{t('circuits.power')}</th>
+          <th>{t('circuits.ib')}</th>
+          {actions && <th>{t('circuitsView.open')}</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr
+            key={r.circuit}
+            data-testid="circuit-row"
+            data-entity={r.panelDeviceId}
+            className={props.selected === r.panelDeviceId ? 'selected' : ''}
+            onClick={onSelect && (() => onSelect(r.panelDeviceId))}
+          >
+            <td>{r.circuit}</td>
+            <td>
+              {r.protection ?? '—'}
+              {r.poles ? ` · ${r.poles}P` : ''}
+            </td>
+            <td>{r.rcd ?? '—'}</td>
+            <td>{r.phase ?? '—'}</td>
+            <td>{r.cableTypes.join(', ') || '—'}</td>
+            <td>{r.lengthMm === null ? '—' : `${metres(r.lengthMm)} m`}</td>
+            <td>{r.rooms.join(', ') || '—'}</td>
+            <td>{r.deviceIds.length || t('circuits.reserve')}</td>
+            <td
+              title={r.powerMissing ? t('circuits.powerMissing', { n: r.powerMissing }) : undefined}
+            >
+              {num(r.powerW)}
+              {r.powerMissing > 0 && r.powerW !== null ? ' +?' : ''}
+            </td>
+            <td>{num(r.ibA, 1)}</td>
+            {actions && <td>{actions(r)}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

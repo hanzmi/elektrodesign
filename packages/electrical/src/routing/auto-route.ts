@@ -109,7 +109,12 @@ export type AutoRouteWarningCode =
 export interface AutoRouteWarning {
   code: AutoRouteWarningCode;
   params: Record<string, string | number>;
+  /** Prvky, kterých se upozornění týká; ve výkresu ukážou místo konfliktu. */
+  deviceIds?: Id[];
 }
+
+/** Co uzavírá cestu na jednom podlaží. */
+export type NoPathReason = 'zone' | 'wall' | 'zoneOrWall' | 'other';
 
 export interface AutoRoutePlan {
   commands: Command[];
@@ -1045,13 +1050,21 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   ).length;
   const first = routedCircuits(project, opts);
   if (first.unconnected.length)
-    warnings.push({ code: 'unconnected', params: { count: first.unconnected.length } });
+    warnings.push({
+      code: 'unconnected',
+      params: { count: first.unconnected.length },
+      deviceIds: first.unconnected,
+    });
 
   const open = Object.values(project.panels)
     .filter((x) => panelFeeder(project, x.deviceId)?.terminal === null)
-    .map((x) => x.label);
+    .sort((a, b) => byLabel(a.label, b.label));
   if (open.length)
-    warnings.push({ code: 'feederNoBreaker', params: { panels: open.sort(byLabel).join(', ') } });
+    warnings.push({
+      code: 'feederNoBreaker',
+      params: { panels: open.map((x) => x.label).join(', ') },
+      deviceIds: open.map((x) => x.deviceId).filter((id) => project.devices[id]),
+    });
 
   // místa, která síť potřebuje: prvky obvodů a jejich rozvaděče
   const places = new Set<Id>();
@@ -1094,7 +1107,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     exits.set(net, set);
     return set;
   };
-  let userCables = 0;
+  const userCables: Id[] = [];
   const drawnCables: Id[] = [];
   let ceilingPanel = false;
   const unreachable: { label: string; sameFloor: boolean; deviceId: Id }[] = [];
@@ -1118,7 +1131,7 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     if (own?.free || own?.frozen || own?.viaRoutes.length || !laying) {
       if (s.kind === 'power' && own?.free && !own.locked && !own.frozen)
         drawnCables.push(s.deviceId);
-      else userCables += 1;
+      else userCables.push(s.deviceId);
       continue;
     }
     if (s.toPanel && b.entry === 'ceilingConduit' && laying !== b.entry) ceilingPanel = true;
@@ -1141,8 +1154,17 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   }
   if (ceilingPanel) warnings.push({ code: 'panelCeilingEntry', params: {} });
   if (drawnCables.length)
-    warnings.push({ code: 'drawnCables', params: { count: drawnCables.length } });
-  if (userCables) warnings.push({ code: 'userCables', params: { count: userCables } });
+    warnings.push({
+      code: 'drawnCables',
+      params: { count: drawnCables.length },
+      deviceIds: drawnCables,
+    });
+  if (userCables.length)
+    warnings.push({
+      code: 'userCables',
+      params: { count: userCables.length },
+      deviceIds: [...new Set(userCables)],
+    });
   // páteř dají nejdelší kabely, kratší se do ní stáhnou
   const alone = new Map(
     jobs.map((j) => [
@@ -1193,6 +1215,15 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
       .join(' ');
     return name ? `${u.label} – ${name}` : u.label;
   };
+  /** Důvod se neodhaduje: když může jít o zónu i o zakázaný prostup, řekne se obojí. */
+  const reason = (list: typeof unreachable): NoPathReason => {
+    const floors = new Set(list.map((u) => project.devices[u.deviceId]?.floorId));
+    const zone = Object.values(project.protectionZones).some(
+      (z) => applies(z, 'power') && floors.has(z.floorId),
+    );
+    const wall = !set.allowWalls;
+    return zone && wall ? 'zoneOrWall' : zone ? 'zone' : wall ? 'wall' : 'other';
+  };
   for (const sameFloor of [true, false]) {
     const list = unreachable.filter((u) => u.sameFloor === sameFloor);
     if (!list.length) continue;
@@ -1201,7 +1232,9 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
       params: {
         count: list.length,
         circuits: [...new Set(list.map(where))].sort(byLabel).join(', '),
+        ...(sameFloor ? { reason: reason(list) } : {}),
       },
+      deviceIds: [...new Set(list.map((u) => u.deviceId))],
     });
   }
   if (!set.sharedCorridors) {

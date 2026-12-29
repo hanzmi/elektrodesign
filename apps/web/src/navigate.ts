@@ -1,6 +1,6 @@
-import type { CableKind, Id, Project } from '@ed/core';
-import { traceToPanel } from '@ed/electrical';
-import { roomFinder, wallRoomIds } from '@ed/geometry';
+import type { CableKind, Id, PathPoint, Project } from '@ed/core';
+import { type CablePath, traceToPanel } from '@ed/electrical';
+import { resolveDevice, roomFinder, wallRoomIds } from '@ed/geometry';
 import { disciplineOf } from '@ed/lowvoltage';
 import type { CatalogItem } from '@ed/catalog';
 import { create } from 'zustand';
@@ -102,6 +102,15 @@ interface Origin {
   camera: View | null;
 }
 
+/** Filtr kabelové tabulky a rozbalený kabel; vydrží přechod do výkresu a zpět. */
+interface CableFilter {
+  circuit: string | null;
+  path: CablePath | null;
+  /** Rozbalený kabel (`cableKey`). */
+  open: string | null;
+}
+const ALL_CABLES: CableFilter = { circuit: null, path: null, open: null };
+
 interface NavStore {
   origin: Origin | null;
   /** Řádek, který má cílový pohled ukázat: hodnota `data-entity`. */
@@ -111,6 +120,9 @@ interface NavStore {
   lighting: Extract<Related, { kind: 'lighting' }> | null;
   setLighting: (lighting: NavStore['lighting']) => void;
   camera: { n: number; view: View } | null;
+  /** Pohled, ze kterého se přešlo do výkresu, aby se dal vrátit i s filtrem. */
+  fromView: { view: MainView; target: string; discipline: ToolSettings['discipline'] } | null;
+  cables: CableFilter;
   /** Otevřené Nastavení podlaží vedle výkresu. */
   floorSettings: boolean;
   /** Otevřený 3D náhled a objekt, který v něm má být vidět. */
@@ -124,9 +136,14 @@ export const useNavStore = create<NavStore>((set) => ({
   lighting: null,
   setLighting: (lighting) => set({ lighting }),
   camera: null,
+  fromView: null,
+  cables: ALL_CABLES,
   floorSettings: false,
   model3: null,
 }));
+
+export const filterCables = (patch: Partial<CableFilter>) =>
+  useNavStore.setState((s) => ({ cables: { ...s.cables, ...patch } }));
 
 /** 3D náhled podlaží; vybranou stěnu zvýrazní, u prvku ukáže podrobnosti. */
 export function openModel3() {
@@ -172,8 +189,70 @@ export function goTo(
     s.setPanelSub(panel.sub);
   }
   s.setMainView(view);
-  if (every && useProjectStore.getState().mainView === view)
+  if (every && useProjectStore.getState().mainView === view) {
     s.updateSettings({ discipline: 'all' });
+    if (view === 'cables') useNavStore.setState({ cables: ALL_CABLES });
+  }
+}
+
+/** Ukáže objekt ve výkresu; lišta nad výkresem pak vede zpět do pohledu na `target`. */
+export function showInPlan(selection: NonNullable<Selection>, target: string, points: PathPoint[]) {
+  const s = useProjectStore.getState();
+  const d = s.project.devices[selection.id];
+  const floorId = points[0]?.floorId ?? d?.floorId;
+  if (!floorId || !selectionExists(s.project, selection)) return;
+  const fromView = { view: s.mainView, target, discipline: s.settings.discipline };
+  s.setMainView('plan');
+  s.setTool('select');
+  s.setFloor(floorId);
+  if (selection.kind === 'cable') {
+    const { linkLayer } = s.settings;
+    const power = selection.cable === 'power' || selection.cable === 'signal';
+    // vypnutá vrstva by vybraný kabel skryla
+    if (linkLayer !== 'all' && (linkLayer !== 'power' || !power))
+      s.updateSettings({ linkLayer: 'all' });
+  }
+  s.select(selection);
+  const here = points.filter((q) => q.floorId === floorId);
+  if (here.length) s.requestFocus(here);
+  useNavStore.setState({ fromView });
+}
+
+/** Všechny prvky obvodu na podlaží prvního z nich, najednou vybrané. */
+export function showCircuitInPlan(panelDeviceId: Id, deviceIds: readonly Id[]) {
+  const p = useProjectStore.getState().project;
+  const first = deviceIds.map((id) => p.devices[id]).find((d) => d);
+  if (!first) return;
+  const here = deviceIds.filter((id) => p.devices[id]?.floorId === first.floorId);
+  const points = here.flatMap((id) => {
+    const pose = resolveDevice(p, p.devices[id]!)?.pose;
+    return pose ? [{ floorId: first.floorId, x: pose.x, y: pose.y, zMm: 0 }] : [];
+  });
+  showInPlan({ kind: 'device', id: first.id }, panelDeviceId, points);
+  if (here.length > 1) useProjectStore.setState({ multi: here, selection: null });
+}
+
+/** Zpět do pohledu, ze kterého `showInPlan` přešlo, se stejným filtrem a řádkem. */
+export function returnToView() {
+  const { fromView } = useNavStore.getState();
+  if (!fromView) return;
+  const s = useProjectStore.getState();
+  s.setMainView(fromView.view);
+  if (useProjectStore.getState().mainView !== fromView.view) return;
+  s.updateSettings({ discipline: fromView.discipline });
+  useNavStore.setState({ target: fromView.target });
+}
+
+/** Nakreslit trasu: stejný postup z každého pohledu; `at` přiblíží prvek bez trasy. */
+export function drawRoute(at?: Id) {
+  const s = useProjectStore.getState();
+  const d = at && s.project.devices[at];
+  s.setMainView('plan');
+  if (d) s.setFloor(d.floorId);
+  s.updateSettings({ routeTargetId: null });
+  s.setTool('route');
+  const pos = d && resolveDevice(s.project, d)?.pose;
+  if (pos) s.requestFocus([{ x: pos.x, y: pos.y }]);
 }
 
 export function openRelated(r: Related) {
@@ -220,6 +299,10 @@ export function returnToPlan() {
 
 // Návrat jinou cestou (lišta, nález) místo opustí; jen vrátí filtr, který přechod změnil.
 useProjectStore.subscribe((s, before) => {
+  if (s.project.id !== before.project.id)
+    useNavStore.setState({ fromView: null, cables: ALL_CABLES });
+  else if (s.mainView !== 'plan' && before.mainView === 'plan')
+    useNavStore.setState({ fromView: null });
   const { origin } = useNavStore.getState();
   if (!origin) return;
   const back = s.mainView === 'plan' && before.mainView !== 'plan';

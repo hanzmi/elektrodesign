@@ -245,6 +245,7 @@ describe('preview_route_network', () => {
     await call('preview_route_network');
     expect(pending!.commands.map((c) => c.type)).toEqual(plan.commands.map((c) => c.type));
     expect(pending!.lines.join('\n')).not.toMatch(/autoRoute\.|\{\{|undefined/);
+    expect(pending!.lines.join('\n')).toMatch(/Kabely celkem: .* → .* m[^]*Dotčené kabely: [1-9]/);
     session!.approve(pending!);
     const after = project();
     expect(Object.keys(after.routeEdges).length).toBeGreaterThan(

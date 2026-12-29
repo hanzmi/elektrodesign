@@ -10,6 +10,7 @@ import {
 } from '@ed/core';
 import { pointInPolygon, resolveFloorRooms, segmentIntersection } from '@ed/geometry';
 import {
+  cablePath,
   cableTable,
   cableOf,
   routeAllows,
@@ -25,6 +26,8 @@ export function withRooms(p: Project) {
   const floors = new Map<Id, ReturnType<typeof resolveFloorRooms>['rooms']>();
   return (row: CableRow) => ({
     ...row,
+    /** Jak kabel vede, stejně jako štítek v tabulce. */
+    path: cablePath(row),
     settingsId: cableOf(p, row.deviceId, row.kind, row.port)?.id ?? null,
     segments: row.segments?.flatMap((seg) => {
       const { from: a, to: b } = seg;

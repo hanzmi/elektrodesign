@@ -38,6 +38,7 @@ import {
   setCableType,
   setAutoRoute,
   setCableBends,
+  setCableEntry,
   setCableFree,
   setCableReserves,
 } from '../cable-commands';
@@ -49,7 +50,16 @@ import {
 } from '../connection-commands';
 import { traceToPanel } from '../connections';
 import { setCircuitPhase, setRuleOverride } from '../wiring-commands';
-import { type AutoRoutePlan, circuitRoutes, proposeRoutes, routeAll } from './index';
+import { cableSizing } from '../cable-sizing';
+import {
+  type AutoRoutePlan,
+  cableChanges,
+  cableDetail,
+  cableTable,
+  circuitRoutes,
+  proposeRoutes,
+  routeAll,
+} from './index';
 
 const byCode = new Map(DEFAULT_CATALOG_CZ.items.map((i) => [i.code, i]));
 const itemOf = (code: string): CatalogItem | null => byCode.get(code) ?? null;
@@ -255,7 +265,11 @@ describe('automatický návrh kabelových tras', () => {
     s.breaker('F1');
     s.socket('Z1', [7000, 50], 'F1');
     const none = s.propose();
-    expect(codes(none)).toContain('noPath');
+    // důvod a místo konfliktu
+    expect(none.warnings.find((w) => w.code === 'noPath')).toMatchObject({
+      params: { reason: 'wall' },
+      deviceIds: [s.id('Z1')],
+    });
     expect(none.added).toBe(0);
 
     door(s);
@@ -333,7 +347,10 @@ describe('automatický návrh kabelových tras', () => {
     expect(circuitRoutes(around.preview, opts).totals.routeMm).toBeGreaterThan(direct + 2000);
     expect(cable(around.preview, s.id('Z1')).findings).not.toContain('protectedArea');
     zone(3000);
-    expect(codes(s.propose())).toContain('noPath');
+    expect(s.propose().warnings.find((w) => w.code === 'noPath')).toMatchObject({
+      params: { reason: 'zone' },
+      deviceIds: [s.id('Z1')],
+    });
   });
 
   it('ruční, posunuté a zamčené úseky zůstanou beze změny', () => {
@@ -1425,4 +1442,63 @@ it('ruční KNX vloží prvek mezi tlačítko a PIR a přežije automatický ná
   expect(cables.every((c) => c.status === 'free' && c.lengthMm! > 0)).toBe(true);
   expect(cables.find((c) => c.deviceId === pir)?.toDeviceId).toBe(b);
   expect(planBusLink(next, b, b, itemOf, s.ids)).toHaveProperty('error');
+});
+
+it('dopad návrhu: délka před a po, jen dotčené kabely, projekt beze změny', () => {
+  const s = room();
+  s.breaker('F1');
+  s.socket('Z1', [5000, 50], 'F1');
+  s.socket('Z2', [6000, 50], 'F1');
+  s.run(setCableFree({ deviceId: s.id('Z2'), kind: 'power', free: true }));
+  const now = s.p;
+  const before = routeAll(now, opts);
+  const plan = s.propose();
+  const after = routeAll(plan.preview, opts);
+  const { list, beforeMm, afterMm } = cableChanges(before, after);
+  const length = (cables: typeof before) =>
+    cables.find((c) => c.deviceId === s.id('Z1'))?.lengthMm ?? null;
+  // ručně vedený kabel návrh nemění, proto v seznamu není
+  expect(list).toEqual([
+    {
+      deviceId: s.id('Z1'),
+      kind: 'power',
+      port: 0,
+      beforeMm: length(before),
+      afterMm: length(after),
+    },
+  ]);
+  expect(afterMm - beforeMm).toBeCloseTo((length(after) ?? 0) - (length(before) ?? 0), 6);
+  expect(s.p).toBe(now);
+  // po přijetí už tentýž návrh nic nemění
+  expect(cableChanges(after, routeAll(s.apply(plan), opts)).list).toEqual([]);
+});
+
+it('podrobnosti kabelu: konce, jištění, druh vedení a úseky dají délku bez rezervy', () => {
+  const s = room();
+  s.breaker('F1');
+  s.socket('Z1', [5000, 50], 'F1');
+  s.run(setCableReserves({ boxMm: 200, panelMm: 1000 }));
+  const detail = (p: Project) => {
+    const cables = cableTable(p, opts).rows;
+    const row = cables.find((c) => c.deviceId === s.id('Z1'))!;
+    const sizing = cableSizing(p, { ...opts, cables });
+    return { row, ...cableDetail(p, row, { ...opts, voltageV: 230, cables }, sizing) };
+  };
+  expect(detail(s.p)).toMatchObject({ path: 'missing', parts: [], row: { lengthMm: null } });
+  const straight = execute(
+    s.p,
+    setCableEntry({ deviceId: s.id('Z1'), kind: 'power', entry: 'floorConduit' }),
+    { ids: s.ids, actor: 'user' },
+  ).state;
+  expect(detail(straight).path).toBe('direct');
+  s.apply(s.propose());
+  const d = detail(s.p);
+  expect(d.path).toBe('named');
+  expect(d.row).toMatchObject({ circuit: 'R/F1', to: 'R', reserveMm: 1200 });
+  expect(d.sizing?.sectionMm2).toBe(2.5);
+  expect(d.parts.some((x) => x.route !== null)).toBe(true);
+  const sum = d.parts.reduce((n, x) => n + x.lengthMm, 0);
+  expect(sum + d.row.reserveMm!).toBeCloseTo(d.row.lengthMm!, -1);
+  s.run(setCableFree({ deviceId: s.id('Z1'), kind: 'power', free: true }));
+  expect(detail(s.p).path).toBe('manual');
 });

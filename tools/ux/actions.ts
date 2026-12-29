@@ -1134,6 +1134,28 @@ export const actions: Action[] = [
     FULL,
   ),
   a(
+    'cable.inspect',
+    'Zjistit vše o kabelu a ukázat jeho průběh',
+    'Kabely → Podrobnosti, Ukázat ve výkresu, Zpět na Kabely a trasy',
+    'Zapojení → Kabely a trasy',
+    {
+      'editor/CablesView.tsx': ['cable-detail', 'cable-show'],
+      'editor/Related.tsx': ['back-to-view'],
+    },
+    'wiring',
+    CABLES,
+  ),
+  a(
+    'circuit.overview',
+    'Prohlédnout obvody všech rozvaděčů',
+    'Zapojení → Obvody → Kabely, Ukázat ve výkresu, V rozvaděči',
+    'Zapojení → Obvody',
+    { 'editor/CircuitsView.tsx': ['*'] },
+    'wiring',
+    CABLES,
+    FULL,
+  ),
+  a(
     'cable.export',
     'Stáhnout kabelovou tabulku XLSX',
     'Kabely nebo Domů → Exporty → Export kabelové tabulky',
@@ -1166,7 +1188,7 @@ export const actions: Action[] = [
   a(
     'route.draw',
     'Nakreslit kabelovou trasu',
-    'Elektro → Trasa → uložení, KNX a Kabely → Nakreslit trasu, Postup projektu',
+    'Elektro → Trasa → uložení, Zapojení → Nakreslit trasu, Postup projektu',
     'Zapojení → Trasy',
     {
       'Ribbon.tsx': ['laying.${v}', 'view-draw-route'],
@@ -1202,10 +1224,10 @@ export const actions: Action[] = [
   a(
     'route.auto',
     'Navrhnout automatické trasy',
-    'Elektro → Navrhnout trasy → Automaticky navrhnout → Použít návrh',
+    'Elektro nebo Zapojení → Navrhnout trasy → Automaticky navrhnout → Použít návrh',
     'Zapojení → Trasy → Automatický návrh',
     { 'Ribbon.tsx': ['autoRoute.open'], 'editor/AutoRoutePanel.tsx': ['*'] },
-    'auto-routes',
+    'auto-routes wiring',
     ROUTES,
     FULL,
   ),

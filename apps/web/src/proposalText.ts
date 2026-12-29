@@ -36,6 +36,7 @@ export const warningText = (
   t([own + w.code, 'proposal.warning.' + w.code], {
     ...w.params,
     kind: w.params['kind'] ? t(`proposal.kind.${w.params['kind']}`) : undefined,
+    reason: w.params['reason'] ? t(`autoRoute.reason.${w.params['reason']}`) : undefined,
   });
 
 /** Popis změn návrhu zapojení. `preview` je stav po přijetí návrhu. */
