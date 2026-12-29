@@ -24,3 +24,26 @@ Okno **Tepelné ztráty** je na záložce Půdorys. Hodnoty zadává uživatel a
 - Rozdělení teploty zeminy podle ČSN EN ISO 13370 a teplotu povrchu podlahy.
 
 Výsledek slouží pro návrh a porovnání variant. Nenahrazuje výpočet podle ČSN EN 12831 ani návrh výrobce systému.
+
+## Porovnání s projektem vytápění
+
+Prosinec 2026, skutečný přízemní dům (152 m² počítaných místností) s projektem od projektanta podle ČSN EN 12831. Součinitele U, teploty, plochy okruhů, rozteče a spád 36/29 °C jsou z projektu. **Projekt neuvádí výměnu vzduchu, teplotu pod podlahou, tepelné mosty ani U příček.** Pro porovnání se vzala výměna 0,5 za hodinu bez rekuperace, pod podlahou venkovní teplota, mosty 0 a příčky 2 W/m²K. Nejde o hodnoty z normy a aplikace je nenabízí.
+
+| Veličina                         | Odchylka aplikace od projektu                  |
+| -------------------------------- | ---------------------------------------------- |
+| Ztráta celého domu               | +3,9 %, při 5 °C pod podlahou −7,0 %           |
+| Zádveří, technická místnost      | +1 a +4 %                                      |
+| Pokoje, ložnice, pracovna        | −14 až +9 %                                    |
+| Obývací pokoj s kuchyní          | +20 %                                          |
+| Koupelny                         | −32 a −31 %                                    |
+| Průtok všech okruhů              | +5 % proti součtu okruhů                       |
+| Průtok do jednotlivých místností | −21 až +63 %                                   |
+| Délka trubky včetně přívodů      | +6 až +11 % podle zadané největší délky okruhu |
+| Počet okruhů                     | 11 až 13, projekt 12                           |
+
+- **Tepelné mosty** 0,05 W/m²K by ztrátu při stejném zadání zvedly na +17 %. Výsledek na nezadaných vstupech závisí víc než na metodě.
+- **Obývací pokoj:** projekt uvádí u posuvného portálu dvě různá U, použilo se horší.
+- **Koupelny** mají v projektu vyšší ztrátu, důvod v něm není. Může to být větší větrání.
+- **Průtoky místností** se liší, protože aplikace počítá stejný spád pro všechny okruhy. Rozdělení mezi okruhy proto nastavte podle projektu.
+- **Trubka** vychází delší, protože přívod vede ke středu místnosti a jeho část už je v ploše okruhu.
+- **Tlakové ztráty okruhů** projekt neuvádí, jen ztrátu celé soustavy. Ověřené proto nejsou.
