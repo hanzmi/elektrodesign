@@ -2,7 +2,7 @@
 
 Podklad pro prototyp #132 a porovnání po redesignu #156. Zachycuje master `572fd95` z 28. 12. 2026.
 
-- [inventura.md](inventura.md) – tabulka akcí, duplicity, navržené cesty, odkazy na testy a scénáře MCP
+- [inventura.md](inventura.md) – tabulka akcí, duplicity, dnešní a původní cesty, odkazy na testy a scénáře MCP
 - [vychozi-stav/mereni.json](vychozi-stav/mereni.json) – naměřené hodnoty včetně jednotlivých kroků
 - snímky výchozího stavu níže, všechny nad anonymním `fixtures/m4/reference.edc` nebo prázdným projektem
 

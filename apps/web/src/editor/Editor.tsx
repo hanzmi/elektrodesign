@@ -1515,14 +1515,14 @@ export function Editor(props: {
     } else if (ghost) setGhost(null);
   };
 
-  /** Kde bylo stisknuté pravé tlačítko a zda už něco udělalo. */
-  const rightDown = useRef<(Point & { used: boolean }) | null>(null);
+  /** Posun výkresu pravým tlačítkem; počítá se i tah, který skončí na stejném místě. */
+  const rightDrag = useRef<(Point & { moved: boolean }) | null>(null);
+  /** Zda stisk pravého tlačítka už něco udělal. */
+  const rightDown = useRef<{ used: boolean } | null>(null);
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     skipBoxClick.current = false;
     if (e.evt.button === 2)
       rightDown.current = {
-        x: e.evt.clientX,
-        y: e.evt.clientY,
         used: draft.length > 0 || routeDraft.length > 0 || (tool === 'wall' && wallDrawing),
       };
     if (
@@ -2066,11 +2066,8 @@ export function Editor(props: {
   const calm = idle && !pick && !placementTool && !(tool === 'wall' && wallDrawing);
   /** Pravé tlačítko nad stěnou, místností, trasou…: nejdřív ji vybere jako klik. */
   const contextMenu = (e: ReactMouseEvent) => {
-    const from = rightDown.current;
-    rightDown.current = null;
-    // tažení pravým tlačítkem posouvá výkres, při kreslení jím čára končí
-    const moved = from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5;
-    if (!calm || moved || from?.used || !(e.target instanceof HTMLCanvasElement)) return;
+    // při kreslení pravým tlačítkem čára končí
+    if (!calm || rightDown.current?.used || !(e.target instanceof HTMLCanvasElement)) return;
     const at = stageRef.current?.getPointerPosition();
     const shape = at && (selectable || tool === 'wall') && stageRef.current!.getIntersection(at);
     if (!shape) return;
@@ -2118,10 +2115,24 @@ export function Editor(props: {
       role="region"
       aria-label={t('ribbon.draw')}
       onPointerDownCapture={(e) => {
+        rightDrag.current = e.button === 2 ? { x: e.clientX, y: e.clientY, moved: false } : null;
         settleBeforeHit();
         if (e.target instanceof HTMLCanvasElement) e.currentTarget.focus({ preventScroll: true });
       }}
+      onPointerMoveCapture={(e) => {
+        const from = rightDrag.current;
+        if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5) from.moved = true;
+      }}
       onPointerUpCapture={settleBeforeHit}
+      onContextMenuCapture={(e) => {
+        // po posunu výkresu nabídku neotevře ani prvek, na kterém tah skončil
+        if (rightDrag.current?.moved) {
+          e.preventDefault();
+          e.stopPropagation();
+          rightDown.current = null;
+        }
+        rightDrag.current = null;
+      }}
       data-scale={view.scale}
       data-ox={view.x}
       data-oy={view.y}
