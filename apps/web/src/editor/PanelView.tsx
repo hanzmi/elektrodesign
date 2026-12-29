@@ -357,6 +357,7 @@ export function PanelView() {
                   {unplaced.map((d) => (
                     <button
                       key={d.id}
+                      data-entity={d.id}
                       className={selected === d.id ? 'active' : ''}
                       onClick={() => setSelected(d.id)}
                     >

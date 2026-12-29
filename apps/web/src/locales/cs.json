@@ -5240,7 +5240,8 @@
     "noRooms": "Na tomto podlaží nejdřív vytvořte místnost v půdorysu.",
     "backArea": {
       "budget": "Zpět do Rozpočtu",
-      "site": "Zpět do Realizace"
+      "site": "Zpět do Realizace",
+      "search": "Zpět na předchozí místo"
     }
   },
   "picker": {
@@ -5546,5 +5547,115 @@
   },
   "filter": {
     "shown": "{{n}} z {{total}}"
+  },
+  "search": {
+    "open": "Hledat",
+    "hint": "Hledat funkci nebo objekt ({{key}})",
+    "title": "Hledat funkci nebo objekt",
+    "placeholder": "Funkce, místnost, obvod, prvek nebo ID",
+    "results": "Výsledky",
+    "functions": "Funkce",
+    "objects": "Objekty v projektu",
+    "none": "Nic neodpovídá. Zkuste jiné slovo nebo kratší označení.",
+    "count": "Funkcí {{f}}, objektů {{o}}",
+    "more": "Zobrazeno prvních {{n}} z {{total}}. Upřesněte hledání.",
+    "keys": "Šipky vybírají, Enter otevře, Escape zavře.",
+    "fullOnly": "Jen v úplném režimu",
+    "noFloor": "Nejdřív přidejte podlaží",
+    "gone": "Objekt už v projektu není.",
+    "pin": "Připnout {{name}}",
+    "unpin": "Odepnout {{name}}",
+    "pinned": "Oblíbené",
+    "pinnedNone": "Zatím nic připnutého.",
+    "edit": "Upravit oblíbené",
+    "back": "Zpět na hledání",
+    "others": "Ostatní funkce",
+    "up": "{{name}} dopředu",
+    "down": "{{name}} dozadu",
+    "local": "Oblíbené platí jen v tomto prohlížeči.",
+    "moreFavorites": "Další oblíbené ({{n}})",
+    "id": "ID …{{tail}}",
+    "area": {
+      "home": "Domů",
+      "plan": "Výkres",
+      "wiring": "Zapojení",
+      "panels": "Rozvaděče",
+      "network": "Síť",
+      "budget": "Rozpočet",
+      "site": "Realizace",
+      "help": "Kontroly a nápověda"
+    },
+    "kind": {
+      "room": "Místnost",
+      "panel": "Rozvaděč",
+      "circuit": "Přístroj rozvaděče",
+      "rack": "Rack",
+      "rackDevice": "Přístroj racku",
+      "device": "Prvek",
+      "unit": "Zařízení TZB",
+      "address": "Skupinová adresa",
+      "cable": "Kabel",
+      "wall": "Stěna",
+      "opening": "Otvor"
+    },
+    "words": {
+      "home": {
+        "files": "soubor projekt stavby zálohy obnovit",
+        "new": "průvodce nový projekt založit",
+        "open": "načíst soubor projekt",
+        "save": "uložit projekt soubor záloha",
+        "import": "nahrát podklad PDF DXF IFC katalog štítky",
+        "export": "soupis prvků Excel XLSX výkres PDF DXF IFC dokumentace tisk stáhnout",
+        "settings": "režim jednoduchý úplný MCP AI klient rozložení"
+      },
+      "plan": {
+        "select": "kurzor vybrat",
+        "wall": "zeď příčka zdivo",
+        "opening": "dveře okno průchod",
+        "room": "pokoj plocha",
+        "equipment": "nábytek kuchyň sanita",
+        "device": "zásuvka vypínač svítidlo katalog prvků čidlo",
+        "route": "kabelová trasa nakreslit trasu drážka žlab",
+        "riser": "stoupací vedení svislá trasa",
+        "protect": "koupelna zóna zakázaná oblast",
+        "service": "voda odpad vzduchotechnika topení",
+        "lighting": "světla lux model místnosti LED pásek scéna",
+        "model3": "náhled domu model vizualizace",
+        "floor": "podlaží výška strop podklad měřítko skladba",
+        "fit": "přiblížit celý půdorys",
+        "services": "TZB potrubí voda kanalizace vzduch",
+        "heat": "podlahové topení teplo výkon",
+        "energy": "fotovoltaika baterie spotřeba"
+      },
+      "wiring": {
+        "topology": "schéma strom napájení",
+        "circuits": "okruhy jističe seznam obvodů",
+        "cables": "kabelová tabulka průřez úbytek dimenzování délky",
+        "knx": "sběrnice skupinové adresy ETS",
+        "propose": "automaticky obvody zapojit návrh",
+        "routes": "automaticky kabelové trasy návrh tras"
+      },
+      "panels": {
+        "panel": "jistič chránič svorky osazení DIN",
+        "export": "schéma dokumentace rozvaděče štítky"
+      },
+      "network": {
+        "rack": "slaboproud datový rozvaděč switch patch panel PoE VLAN Wi-Fi zásuvky",
+        "alarm": "zabezpečení alarm zóny čidla"
+      },
+      "budget": {
+        "summary": "celkový soupis výkaz ceny položky práce nabídky",
+        "procurement": "objednáno dodáno stav nákup",
+        "invoices": "doklady účtenka platba",
+        "actual": "výdaje vlastní práce zůstatek materiálu"
+      },
+      "site": {
+        "diary": "realizace zápis fotografie kontroly etapy úkoly štítky"
+      },
+      "help": {
+        "findings": "nálezy chyby upozornění",
+        "help": "normy pravidla"
+      }
+    }
   }
 }

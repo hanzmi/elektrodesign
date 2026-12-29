@@ -69,6 +69,8 @@ import { ProjectGuide, Welcome, RoomList } from './editor/ProjectGuide';
 import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
 import { BugReport } from './BugReport';
+import { appActions } from './functions';
+import { Favorites, QuickSearch } from './QuickSearch';
 import { Ribbon } from './Ribbon';
 import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
@@ -185,6 +187,11 @@ export function App() {
         projectFileName(project.name),
       ),
     );
+  useEffect(() => {
+    appActions.save = save;
+    appActions.openFile = () => fileInput.current?.click();
+    appActions.wizard = () => launch();
+  });
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const [legendHost, setLegendHost] = useState<HTMLDivElement | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
@@ -599,7 +606,8 @@ export function App() {
               />
             </Tooltip>
           </div>
-          <span className="sep" />
+          <Favorites simple={simple} disabled={!ready || busy} />
+          <QuickSearch key={project.id} simple={simple} disabled={!ready || busy} />
           <FindingsToggle />
           <HelpToggle />
           <BugReport />

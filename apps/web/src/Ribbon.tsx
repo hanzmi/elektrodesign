@@ -53,7 +53,8 @@ import {
   openingThumb,
   wallThumb,
 } from './editor/ToolCatalog';
-import { drawRoute } from './navigate';
+import { runFunction } from './functions';
+import { drawRoute, useNavStore } from './navigate';
 import { useCatalog } from './catalog';
 import { CATALOG_GROUPS, catalogGroupOf } from './catalog-groups';
 import { HOME_VIEWS, type MainView, type Tool, useProjectStore } from './store';
@@ -516,9 +517,8 @@ export function Ribbon(props: {
   );
   const [planView, setPlanView] = useState<PlanView>('plan');
   const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
-  const [servicesOpen, setServicesOpen] = useState(false);
-  const [heatOpen, setHeatOpen] = useState(false);
-  const [energyOpen, setEnergyOpen] = useState(false);
+  const dialog = useNavStore((s) => s.dialog);
+  const closeDialog = () => useNavStore.setState({ dialog: null });
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
   useEffect(() => {
@@ -527,6 +527,10 @@ export function Ribbon(props: {
     setHome(null);
     setPlanView(target);
   }, [tool, setHome]);
+  const proposing = useProjectStore((s) => s.proposalOpen || s.autoRouteOpen);
+  useEffect(() => {
+    if (proposing) setPlanView('electro');
+  }, [proposing]);
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
   const area = areaOf(mainView);
@@ -803,13 +807,13 @@ export function Ribbon(props: {
                     <Big
                       icon={<ClipboardTaskListLtrRegular />}
                       label={t('services.open')}
-                      onClick={() => setServicesOpen(true)}
+                      onClick={() => runFunction('plan.services')}
                       testId="open-services"
                     />
                     <Big
                       icon={<TemperatureRegular />}
                       label={t('heat.open')}
-                      onClick={() => setHeatOpen(true)}
+                      onClick={() => runFunction('plan.heat')}
                       testId="open-heat"
                     />
                   </Group>
@@ -836,7 +840,7 @@ export function Ribbon(props: {
                     <Big
                       icon={<WeatherSunnyRegular />}
                       label={t('energy.open')}
-                      onClick={() => setEnergyOpen(true)}
+                      onClick={() => runFunction('plan.energy')}
                       testId="open-energy"
                     />
                   </Group>
@@ -848,19 +852,19 @@ export function Ribbon(props: {
           )}
         </div>
       )}
-      {energyOpen && (
+      {dialog === 'energy' && (
         <Suspense fallback={null}>
-          <EnergyDialog onClose={() => setEnergyOpen(false)} />
+          <EnergyDialog onClose={closeDialog} />
         </Suspense>
       )}
-      {heatOpen && (
+      {dialog === 'heat' && (
         <Suspense fallback={null}>
-          <HeatDialog onClose={() => setHeatOpen(false)} />
+          <HeatDialog onClose={closeDialog} />
         </Suspense>
       )}
-      {servicesOpen && (
+      {dialog === 'services' && (
         <Suspense fallback={null}>
-          <ServicesDialog onClose={() => setServicesOpen(false)} />
+          <ServicesDialog onClose={closeDialog} />
         </Suspense>
       )}
     </div>

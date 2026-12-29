@@ -1,5 +1,12 @@
 import type { CableKind, Id, PathPoint, Project } from '@ed/core';
-import { type CablePath, traceToPanel } from '@ed/electrical';
+import {
+  type CablePath,
+  type SearchObject,
+  objectPoints,
+  outputUsage,
+  traceToPanel,
+} from '@ed/electrical';
+import { catalogGroupOf } from './catalog-groups';
 import { resolveDevice, roomFinder, wallRoomIds } from '@ed/geometry';
 import { disciplineOf } from '@ed/lowvoltage';
 import type { CatalogItem } from '@ed/catalog';
@@ -7,6 +14,7 @@ import { create } from 'zustand';
 import type { BudgetTab } from './budgetView';
 import type { View } from './editor/view';
 import {
+  type HomeView,
   type MainView,
   type PanelSub,
   type Selection,
@@ -103,6 +111,16 @@ interface Origin {
   camera: View | null;
 }
 
+/** Místo před skokem na objekt z hledání. */
+interface FoundFrom {
+  kind: 'search';
+  origin: Origin;
+  view: MainView;
+  home: HomeView | null;
+  /** Cesta do výkresu, kterou modul nabízel. */
+  before: Origin | null;
+}
+
 /** Filtr kabelové tabulky a rozbalený kabel; vydrží přechod do výkresu a zpět. */
 interface CableFilter {
   circuit: string | null;
@@ -141,8 +159,10 @@ interface NavStore {
     budget: { n: number; at: BudgetAt } | null;
     site: { n: number; at: SiteAt } | null;
   };
-  /** Okno, ze kterého se přešlo do výkresu. */
-  backTo: AreaAt | null;
+  /** Okno nebo místo, ze kterého se přešlo do výkresu či k nalezenému objektu. */
+  backTo: AreaAt | FoundFrom | null;
+  /** Okno otevřené z lišty nad výkresem. */
+  dialog: 'services' | 'heat' | 'energy' | null;
   /** Otevřené Nastavení podlaží vedle výkresu. */
   floorSettings: boolean;
   /** Otevřený 3D náhled a objekt, který v něm má být vidět. */
@@ -173,6 +193,7 @@ export const useNavStore = create<NavStore>((set) => ({
   budget: ALL_ITEMS,
   areas: { budget: null, site: null },
   backTo: null,
+  dialog: null,
   floorSettings: false,
   model3: null,
 }));
@@ -238,7 +259,29 @@ export function showFromArea(
 export function returnToArea() {
   const { backTo } = useNavStore.getState();
   useNavStore.setState({ backTo: null });
-  if (backTo) openArea(backTo);
+  if (backTo?.kind === 'search') returnFromFound(backTo);
+  else if (backTo) openArea(backTo);
+}
+
+/** Model osvětlení z lišty: místnost podle výběru, bez výběru první na podlaží. */
+export function openLighting() {
+  const { project: p, selection: s, floorId } = useProjectStore.getState();
+  if (!floorId) return;
+  const find = roomFinder(p);
+  const device = s?.kind === 'device' || s?.kind === 'cable' ? s.id : null;
+  const opening = s?.kind === 'opening' ? p.openings[s.id] : undefined;
+  const wallId = s?.kind === 'wall' ? s.id : opening?.wallId;
+  const roomId =
+    s?.kind === 'room'
+      ? s.id
+      : device
+        ? find(device)
+        : s?.kind === 'assembly'
+          ? ((p.assemblies[s.id]?.members ?? []).map(find).find((id) => id) ?? null)
+          : wallId
+            ? (wallRoomIds(p, wallId, opening?.offsetMm)[0] ?? null)
+            : null;
+  useNavStore.getState().setLighting({ kind: 'lighting', floorId, roomId, deviceId: device });
 }
 
 /** 3D náhled podlaží; vybranou stěnu zvýrazní, u prvku ukáže podrobnosti. */
@@ -251,6 +294,18 @@ export function openModel3() {
 
 /** Posun a měřítko výkresu; zapisuje je editor. */
 export const planCamera: { current: View | null } = { current: null };
+
+const here = (): Origin => {
+  const s = useProjectStore.getState();
+  return {
+    project: s.project.id,
+    floorId: s.floorId,
+    selection: s.selection,
+    multi: s.multi,
+    settings: s.settings,
+    camera: planCamera.current,
+  };
+};
 
 /** Přechod do modulu s cestou zpět do výkresu; používají ho odkazy výběru i Kontroly. */
 export function goTo(
@@ -270,14 +325,7 @@ export function goTo(
   const keep = s.mainView !== 'plan' && useNavStore.getState().origin;
   useNavStore.setState({
     target,
-    origin: keep || {
-      project: s.project.id,
-      floorId: s.floorId,
-      selection: s.selection,
-      multi: s.multi,
-      settings: s.settings,
-      camera: planCamera.current,
-    },
+    origin: keep || here(),
   });
   if (panel) {
     s.setPanelViewId(panel.id);
@@ -396,25 +444,118 @@ export function openRelated(r: Related) {
   }
 }
 
+/** Obnoví podlaží, výběr a výřez výkresu. true = vybraný objekt už v projektu není. */
+function restore({ floorId, selection, multi, camera }: Origin): boolean {
+  const s = useProjectStore.getState();
+  if (floorId && s.project.floors[floorId]) s.setFloor(floorId);
+  const exists = selection && selectionExists(s.project, selection);
+  useProjectStore.setState({
+    selection: exists ? selection : null,
+    multi: multi.filter((id) => s.project.devices[id]),
+  });
+  if (camera && floorId === useProjectStore.getState().floorId)
+    useNavStore.setState((n) => ({ camera: { n: (n.camera?.n ?? 0) + 1, view: camera } }));
+  return !!selection && !exists;
+}
+
+/**
+ * Přejde na objekt z hledání a zapamatuje si, odkud. false = objekt už v projektu není nebo
+ * přechod čeká na rozhodnutí o návrhu.
+ */
+export function openFound({ kind, id }: Pick<SearchObject, 'kind' | 'id'>, itemOf: ItemOf) {
+  const s = useProjectStore.getState();
+  const p = s.project;
+  const from: FoundFrom = {
+    kind: 'search',
+    origin: here(),
+    view: s.mainView,
+    home: s.home,
+    before: useNavStore.getState().origin,
+  };
+  const inPanel = p.panelDevices[id];
+  const go = (view: MainView, target: string | null, more?: Parameters<typeof goTo>[2]) => {
+    // na stejný řádek podruhé: goTo by v otevřeném pohledu nic nezměnilo
+    const again = s.mainView === view && useNavStore.getState().target === target;
+    goTo(view, target, more);
+    if (again && target) showRow(target);
+    return useProjectStore.getState().mainView === view;
+  };
+  const jump = () => {
+    switch (kind) {
+      case 'panel':
+        return !!p.panels[id] && go('panel', null, { panel: { id, device: null, sub: 'front' } });
+      case 'circuit': {
+        if (!inPanel) return false;
+        // obvod má řádek v tabulce, ostatní přístroje jen místo v čele
+        const row =
+          ['breaker', 'rcbo', 'knxActuator'].includes(inPanel.kind) && outputUsage(p, id).length;
+        const sub = row ? 'circuits' : 'front';
+        return go('panel', id, { panel: { id: inPanel.panelId, device: id, sub } });
+      }
+      case 'rack':
+        return !!p.racks[id] && go('rack', id);
+      case 'rackDevice':
+        return !!p.rackDevices[id] && go('rack', id);
+      case 'address':
+        return !!p.groupAddresses[id] && go('knx', `ga:${id}`);
+      case 'cable':
+        return !!p.devices[id] && go('cables', id, { every: true });
+      default:
+        return foundInPlan({ kind, id }, itemOf);
+    }
+  };
+  const done = jump();
+  if (done) useNavStore.setState({ backTo: from });
+  return done;
+}
+
+function foundInPlan(
+  selection: { kind: 'room' | 'wall' | 'opening' | 'device' | 'unit'; id: Id },
+  itemOf: ItemOf,
+) {
+  const { kind, id } = selection;
+  const s = useProjectStore.getState();
+  const p = s.project;
+  if (!selectionExists(p, selection)) return false;
+  const floorId =
+    kind === 'opening' ? p.walls[p.openings[id]!.wallId]?.floorId : p[`${kind}s`][id]?.floorId;
+  if (!floorId) return false;
+  s.setMainView('plan');
+  s.setFloor(floorId);
+  s.setTool('select');
+  const item = kind === 'device' ? itemOf(p.devices[id]!.catalogCode) : null;
+  if (item) {
+    // skrytá skupina nebo jiná profese by nalezený prvek neukázala
+    const group = catalogGroupOf(item);
+    const { hiddenGroups, discipline } = s.settings;
+    s.updateSettings({
+      hiddenGroups: hiddenGroups.filter((g) => g !== group),
+      discipline:
+        discipline === 'all' || disciplineOf(item.category) === discipline ? discipline : 'all',
+    });
+  }
+  s.select(selection);
+  const points = objectPoints(p, kind, id);
+  if (points.length) s.requestFocus(points);
+  return true;
+}
+
+function returnFromFound({ origin, view, home, before }: FoundFrom) {
+  const s = useProjectStore.getState();
+  if (origin.project !== s.project.id) return;
+  s.setMainView(view);
+  const gone = restore(origin);
+  const { hiddenGroups, discipline } = origin.settings;
+  s.updateSettings({ hiddenGroups, discipline });
+  s.setHome(home);
+  useNavStore.setState({ gone, origin: before });
+}
+
 /** Vrátí výkres, jak byl před přechodem. Projekt ani historii nemění. */
 export function returnToPlan() {
   const { origin } = useNavStore.getState();
   const s = useProjectStore.getState();
-  let gone = false;
-  if (origin && origin.project === s.project.id) {
-    const { floorId, selection } = origin;
-    if (floorId && s.project.floors[floorId]) s.setFloor(floorId);
-    const exists = selection && selectionExists(s.project, selection);
-    gone = !!selection && !exists;
-    useProjectStore.setState({
-      selection: exists ? selection : null,
-      multi: origin.multi.filter((id) => s.project.devices[id]),
-    });
-    if (origin.camera && floorId === useProjectStore.getState().floorId)
-      useNavStore.setState((n) => ({
-        camera: { n: (n.camera?.n ?? 0) + 1, view: origin.camera! },
-      }));
-  }
+  const gone = !!origin && origin.project === s.project.id && restore(origin);
   useNavStore.setState({ gone });
   s.setMainView('plan');
 }
@@ -429,8 +570,8 @@ useProjectStore.subscribe((s, before) => {
       rack: NO_RACK,
       budget: ALL_ITEMS,
     });
-  else if (s.mainView !== 'plan' && before.mainView === 'plan')
-    useNavStore.setState({ fromView: null, backTo: null });
+  // cesta zpět platí, dokud uživatel neodejde jinam
+  else if (s.mainView !== before.mainView) useNavStore.setState({ fromView: null, backTo: null });
   const { origin, target } = useNavStore.getState();
   if (!origin) {
     // řádek patří pohledu, který se opouští

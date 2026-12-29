@@ -1,5 +1,5 @@
 import type { DiaryEntry, Id, Project } from '@ed/core';
-import { resolveFloorRooms } from '@ed/geometry';
+import { objectPoints } from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
 import { openArea, showFromArea } from '../navigate';
 import { type Selection, useProjectStore } from '../store';
@@ -8,20 +8,14 @@ import { placeText } from './siteText';
 /** Stěna nebo místnost ve výkresu; null = místo už v projektu není. */
 function placeOf(p: Project, x: { roomId?: Id | null; wallId?: Id | null }) {
   const wall = x.wallId ? p.walls[x.wallId] : undefined;
-  if (wall) {
-    const ends = [p.wallNodes[wall.startNode], p.wallNodes[wall.endNode]];
-    return {
-      selection: { kind: 'wall', id: wall.id } satisfies Selection,
-      floorId: wall.floorId,
-      points: ends.flatMap((n) => (n ? [n] : [])),
-    };
-  }
   const room = x.roomId ? p.rooms[x.roomId] : undefined;
-  if (!room) return null;
+  const at = wall ?? room;
+  if (!at) return null;
+  const kind = wall ? 'wall' : 'room';
   return {
-    selection: { kind: 'room', id: room.id } satisfies Selection,
-    floorId: room.floorId,
-    points: resolveFloorRooms(p, room.floorId).rooms.find((r) => r.id === room.id)?.polygon ?? [],
+    selection: { kind, id: at.id } satisfies Selection,
+    floorId: at.floorId,
+    points: objectPoints(p, kind, at.id),
   };
 }
 
