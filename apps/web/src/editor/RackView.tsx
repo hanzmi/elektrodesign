@@ -1,10 +1,11 @@
 import { useNavStore } from '../navigate';
 import { SelectionHead } from './SelectionCard';
-import { type Id, RACK_DEVICE_KINDS, type RackDeviceKind } from '@ed/core';
+import { type Id, RACK_DEVICE_KINDS, type RackDevice, type RackDeviceKind } from '@ed/core';
 import {
   type CablingChange,
   switchPortAt,
   rackModels,
+  setRackDeviceModel,
   hasPoe,
   canPoe,
   isActive,
@@ -41,6 +42,9 @@ import { cableKey, metres, useCables } from './routing';
 
 /** Nabídka typů kabelů (obecné názvy, ne normové hodnoty; Q69 – vybírá uživatel, lze psát vlastní). */
 import { cableOptions } from '../networkCables';
+import { refusalOf } from '../refusal';
+import { ProductChange } from './ProductChange';
+import { ProductPickerButton } from './ProductPickerButton';
 import { Action } from '../ui/controls';
 import { FormNumber } from '../ui/number-field';
 /** Výchozí výška nového racku, U (běžná nástěnná skříň; upraví uživatel). */
@@ -95,6 +99,7 @@ export function RackView() {
             value={p.lowVoltage.dataCableType}
             options={cableOptions(p, 'data')}
             testId="rack-data-cable"
+            type="data"
             onCommit={(v) => dispatch(setLowVoltageSettings({ dataCableType: v }))}
           />
           <CableTypeField
@@ -102,6 +107,7 @@ export function RackView() {
             value={p.lowVoltage.coaxCableType}
             options={cableOptions(p, 'coax')}
             testId="rack-coax-cable"
+            type="coax"
             onCommit={(v) => dispatch(setLowVoltageSettings({ coaxCableType: v }))}
           />
         </div>
@@ -185,6 +191,7 @@ function CableTypeField(props: {
   value: string | null;
   options: string[];
   testId: string;
+  type: 'data' | 'coax';
   onCommit: (v: string | null) => void;
 }) {
   const { t } = useTranslation();
@@ -198,25 +205,43 @@ function CableTypeField(props: {
     if (v !== props.value) props.onCommit(v);
   };
   return (
-    <label className="field rack-cable-type">
-      <span>{props.label}</span>
-      <input
-        list={listId}
-        data-testid={props.testId}
-        value={shown}
-        placeholder={t('rack.notChosen')}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit();
-        }}
-      />
-      <datalist id={listId}>
-        {props.options.map((o) => (
-          <option key={o} value={o} />
-        ))}
-      </datalist>
-    </label>
+    <div className="field rack-cable-type">
+      <label>
+        <span>{props.label}</span>
+        <input
+          list={listId}
+          data-testid={props.testId}
+          value={shown}
+          placeholder={t('rack.notChosen')}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit();
+          }}
+        />
+        <datalist id={listId}>
+          {props.options.map((o) => (
+            <option key={o} value={o} />
+          ))}
+        </datalist>
+      </label>
+      <ProductPickerButton
+        place={`cable/${props.type}`}
+        testId={`${props.testId}-pick`}
+        title={props.label}
+        limit={t('picker.limitKind', { kind: t(`picker.cable.${props.type}`) })}
+        accept={(r) => r.group === `picker.cable.${props.type}`}
+        current={null}
+        action={(r) => ({
+          label: t('picker.pickCable'),
+          reason: r.name === props.value ? t('picker.already') : undefined,
+          effect: <p className="hint">{t('picker.pickCableEffect')}</p>,
+          run: () => props.onCommit(r.name),
+        })}
+      >
+        {t('picker.openCable')}
+      </ProductPickerButton>
+    </div>
   );
 }
 
@@ -429,7 +454,6 @@ function RackCard(props: { rackId: Id }) {
     const id = link?.switchDeviceId ?? null;
     return id && p.rackDevices[id]?.rackId === props.rackId ? id : null;
   });
-  const [modelCode, setModelCode] = useState('');
   const [kind, setKind] = useState<RackDeviceKind>('patchPanel');
   const models = rackModels(p).filter((m) => m.kind === kind);
   const rack = p.racks[props.rackId];
@@ -608,29 +632,23 @@ function RackCard(props: { rackId: Id }) {
               value={kind}
               testId="rack-add-kind"
               options={RACK_DEVICE_KINDS.map((k) => [k, t(`rack.kind.${k}`)])}
-              onChange={(v) => {
-                setModelCode('');
-                setKind(v as RackDeviceKind);
-              }}
+              onChange={(v) => setKind(v as RackDeviceKind)}
             />
-            {models.length > 0 && (
-              <label>
-                Model přístroje
-                <select
-                  data-testid="rack-switch-model"
-                  value={modelCode}
-                  onChange={(e) => setModelCode(e.target.value)}
-                >
-                  <option value="">Vlastní parametry</option>
-                  {models.map((m) => (
-                    <option key={m.code} value={m.code}>
-                      {m.manufacturer} {m.code} · {m.desktop ? t('rack.desktop') : m.heightU + ' U'}{' '}
-                      {m.poeBudgetW !== null ? m.poeBudgetW + ' W' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <ProductPickerButton
+              key={kind}
+              place={`rack/${kind}`}
+              testId="rack-model"
+              title={t('picker.titleRack', { rack: rack.label })}
+              limit={t('picker.limitKind', { kind: t(`rack.kind.${kind}`) })}
+              accept={(r) => models.some((m) => m.code === r.code)}
+              action={(r) => ({
+                label: t('picker.insertRack', { rack: rack.label }),
+                effect: <p className="hint">{t('picker.insertRackEffect')}</p>,
+                run: () => dispatch(addRackDevice({ rackId: rack.id, kind, modelCode: r.code })),
+              })}
+            >
+              {t('picker.openRack')}
+            </ProductPickerButton>
             <button
               data-testid="rack-add-device"
               onClick={() =>
@@ -638,13 +656,12 @@ function RackCard(props: { rackId: Id }) {
                   addRackDevice({
                     rackId: rack.id,
                     kind,
-                    ...(modelCode ? { modelCode } : {}),
                     ports: kind === 'patchPanel' || kind === 'switch' ? 24 : 0,
                   }),
                 )
               }
             >
-              {t('rack.add')}
+              {t('rack.addPlain')}
             </button>
           </div>
           {sel && <RackDeviceProps id={sel.id} onRemoved={() => setSelected(null)} />}
@@ -658,6 +675,53 @@ function RackCard(props: { rackId: Id }) {
           <PortTable key={d.id} rackDeviceId={d.id} />
         ))}
     </section>
+  );
+}
+
+/** Výměna modelu přístroje v racku; co by zapojení porušilo, vysvětlí předem. */
+function RackModel({ d }: { d: RackDevice }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const models = rackModels(p).filter((m) => m.kind === d.kind);
+  if (!models.length && !d.modelCode) return null;
+  return (
+    <div className="row">
+      <ProductPickerButton
+        key={d.id}
+        place={`rack/${d.kind}`}
+        testId="rack-device-model"
+        title={t('picker.titleReplace', { label: d.label })}
+        limit={t('picker.limitKind', { kind: t(`rack.kind.${d.kind}`) })}
+        disabled={d.locked}
+        current={d.modelCode ?? null}
+        accept={(r) => models.some((m) => m.code === r.code)}
+        action={(r) => {
+          const command = setRackDeviceModel({ id: d.id, modelCode: r.code });
+          const reason = r.code === d.modelCode ? t('picker.already') : refusalOf(p, command);
+          return {
+            label: t(d.modelCode ? 'picker.replace' : 'picker.assign', { label: d.label }),
+            reason,
+            effect: !reason && (
+              <ProductChange code={d.modelCode} next={r} kept={[t('picker.rackKept')]} />
+            ),
+            run: () => dispatch(command),
+          };
+        }}
+      >
+        {t(d.modelCode ? 'dinProduct.replace' : 'dinProduct.choose')}
+      </ProductPickerButton>
+      {d.modelCode && (
+        <Action
+          small
+          kind="quiet"
+          disabled={d.locked}
+          data-testid="rack-model-clear"
+          onClick={() => dispatch(setRackDeviceModel({ id: d.id, modelCode: null }))}
+        >
+          {t('dinProduct.clear')}
+        </Action>
+      )}
+    </div>
   );
 }
 
@@ -678,6 +742,7 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
         locked={d.locked}
         origin={d.origin}
       />
+      <RackModel d={d} />
       <TextField
         label={t('rack.label')}
         value={d.label}

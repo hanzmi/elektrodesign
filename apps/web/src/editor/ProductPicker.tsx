@@ -8,7 +8,6 @@ import {
 import {
   type KeyboardEvent,
   type ReactNode,
-  useDeferredValue,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -85,11 +84,10 @@ export function ProductPicker(props: ProductPickerProps) {
     [project.catalogItems, catalog.items, library],
   );
   const { search, group, manufacturer, nature, only } = kept;
-  const typed = useDeferredValue(search);
   const rows = useMemo(
-    () =>
-      pickRows(all, { search: typed, group, manufacturer, nature, only }, { favorites, recent }),
-    [all, typed, group, manufacturer, nature, only, favorites, recent],
+    () => pickRows(all, { search, group, manufacturer, nature, only }, { favorites, recent }),
+    // hned při psaní: šipka by jinak vybrala řádek ze seznamu, který vzápětí zmizí
+    [all, search, group, manufacturer, nature, only, favorites, recent],
   );
   const selectedAt = rows.findIndex((r) => r.code === (kept.selected ?? props.current));
   const selected = rows[selectedAt];

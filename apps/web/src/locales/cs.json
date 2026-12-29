@@ -1396,10 +1396,7 @@
     "swap": {
       "now": "Teď použitý: {{kind}}",
       "pending": "Zatím nevyměněno. Potvrď tlačítkem níže.",
-      "to": "Vyměnit pásek za",
-      "choose": "Vyber jiný pásek…",
-      "own": "Vlastní pásky",
-      "generic": "Obecné pásky",
+      "choose": "Vybrat jiný pásek…",
       "scope": "Co vyměnit",
       "scopes": {
         "one": "Jen tento úsek",
@@ -2268,7 +2265,6 @@
   "accessory": {
     "title": "Příslušenství",
     "add": "Přidat příslušenství",
-    "choose": "— vyberte výrobek —",
     "info": "Obj. č. {{code}}",
     "pack": "balení {{n}} ks",
     "remove": "Odebrat {{name}}",
@@ -2282,7 +2278,8 @@
       "cover": "Kryt hřebene",
       "duct": "Propojovací kanál",
       "ferrule": "Dutinka"
-    }
+    },
+    "open": "Přidat příslušenství…"
   },
   "panelDevice": {
     "kind": {
@@ -3565,7 +3562,6 @@
     "floorsAll": "všechna podlaží",
     "front": "Čelní pohled racku",
     "addKind": "Přístroj",
-    "add": "Přidat do racku",
     "kind": {
       "patchPanel": "patch panel",
       "switch": "switch",
@@ -3606,7 +3602,8 @@
       "ok": "v rozpočtu",
       "has": "PoE",
       "budgetW": "PoE rozpočet (W)"
-    }
+    },
+    "addPlain": "Přidat bez modelu"
   },
   "alarm": {
     "title": "Zabezpečení (EZS)",
@@ -5112,7 +5109,50 @@
       "length": "Délka (mm)",
       "height": "Výška (mm)",
       "depth": "Tloušťka (mm)",
-      "packQty": "Balení (ks)"
-    }
+      "packQty": "Balení (ks)",
+      "manufacturer": "Výrobce",
+      "price": "Cena (Kč)"
+    },
+    "titleRack": "Přístroj do racku {{rack}}",
+    "titleBlock": "Tvárnice",
+    "openRack": "Model z katalogu…",
+    "openCable": "Z katalogu…",
+    "openDevice": "Změnit výrobek…",
+    "openBlock": "Tvárnice z katalogu…",
+    "limitStrip": "Jen LED pásky na malé napětí",
+    "limitAccessory": "Jen příslušenství rozvaděče",
+    "limitBlock": "Jen zdivo",
+    "pickStrip": "Vybrat pásek",
+    "pickStripEffect": "Rozsah výměny a dopad na zapojení ukáže další krok. Projekt se zatím nezmění.",
+    "insertRack": "Vložit do racku {{rack}}",
+    "insertRackEffect": "Přidá přístroj na první volnou pozici s porty a PoE podle výrobce.",
+    "pickCable": "Použít tento kabel",
+    "pickCableEffect": "Platí pro všechny kabely tohoto druhu, které nemají vlastní typ.",
+    "pickBlock": "Použít tvárnici",
+    "blockKept": "Řady se posunou o půl tvárnice. Napojení, výšky a založení zůstanou.",
+    "blockAku": "Svislá spára se nastaví na 2 mm a řady se posunou o 125 mm. Napojení a výšky zůstanou.",
+    "accessoryUsed": "Tohle příslušenství už v rozvaděči je. Počet změníte v seznamu.",
+    "accessoryEffect": "Přidá 1 kus. Počet upravíte v seznamu.",
+    "replaceDevice": "Nahradit výrobek",
+    "deviceKept": "Poloha, zapojení a kabely zůstanou.",
+    "ownKept": "Vlastní hodnoty zůstanou: {{list}}.",
+    "rackKept": "Výšku, porty a PoE převezme od výrobce. Označení, pozice a zapojení zůstanou.",
+    "own": {
+      "label": "označení",
+      "heightMm": "výška",
+      "light": "příkon a tok světla",
+      "socketLoad": "zatížení zásuvky",
+      "supplyW": "výkon zdroje"
+    },
+    "refusal": {
+      "locked": "Prvek je zamčený.",
+      "same": "Tento výrobek už je použitý.",
+      "category": "Výrobek má jiné použití než tento prvek.",
+      "mounting": "Výrobek se montuje jinam než tento prvek (na stěnu, na strop, do podlahy).",
+      "frame": "Výrobek zabere v rámečku jiný počet míst. Nejdřív prvek z rámečku vyjměte.",
+      "keys": "Výrobek má méně kláves, než kolik jich ovládání používá.",
+      "links": "Výrobek nevyhoví dosavadnímu zapojení. Nejdřív prvek odpojte."
+    },
+    "unknown": "neuvedeno"
   }
 }

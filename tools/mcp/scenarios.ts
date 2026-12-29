@@ -301,6 +301,8 @@ export const scenarios: Scenario[] = [
       'editor/ProductField.tsx',
       'editor/ProductPicker.tsx',
       'editor/ProductPickerButton.tsx',
+      'editor/ProductChange.tsx',
+      'editor/DeviceProduct.tsx',
       'editor/PanelAccessories.tsx',
       'editor/PanelCheck.tsx',
       'editor/Panel3D.tsx',
@@ -432,6 +434,7 @@ export const scenarios: Scenario[] = [
       'read_strip_product',
       'preview_strip_type',
       'preview_strip_swap',
+      'preview_replace_product',
     ],
     commands: [
       'project.setLedMaxDrop',
@@ -443,6 +446,7 @@ export const scenarios: Scenario[] = [
     automation: {
       planStripLinks: { mcp: ['preview_light_group'] },
       planStripSwap: { mcp: ['preview_strip_swap'] },
+      planDeviceSwap: { mcp: ['preview_replace_product'] },
     },
   },
   {

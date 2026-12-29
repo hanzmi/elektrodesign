@@ -983,7 +983,7 @@ export const actions: Action[] = [
       'editor/ProductPicker.tsx': ['*'],
       'editor/ProductPickerButton.tsx': ['*'],
     },
-    'product-picker products',
+    'product-picker product-swap products',
     'Katalog výrobků',
   ),
   a(

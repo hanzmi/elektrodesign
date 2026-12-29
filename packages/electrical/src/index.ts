@@ -62,3 +62,4 @@ export * from './light-room';
 export * from './light-scene';
 export { grid, photometry, visible } from './lighting-model';
 export * from './routing/space-check';
+export * from './device-swap';

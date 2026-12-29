@@ -10,10 +10,12 @@ import {
   type RackLink,
   CommandError,
   defineCommand,
+  isId,
   removeRackCascade,
   removeRackDeviceCascade,
 } from '@ed/core';
 import type { Draft } from 'immer';
+import { z } from 'zod';
 
 /**
  * Příkazy datového rozvaděče (v2 S2): rack nad prvkem v půdorysu, přístroje na pozicích U,
@@ -361,6 +363,66 @@ export const updateRackDevice = defineCommand<
   if (locked !== undefined) rd.locked = locked;
   if (ctx.actor === 'user') rd.origin = 'manual';
 });
+
+/**
+ * Výměna modelu přístroje v racku. Označení, pozice, hloubka, příkon i zapojení zůstávají; model,
+ * na který se zapojení nebo místo v racku nevejde, příkaz odmítne. Null = bez konkrétního modelu.
+ */
+export const setRackDeviceModel = defineCommand<{ id: Id; modelCode: string | null }>(
+  'rackDevice.setModel',
+  (d, { id, modelCode }, ctx) => {
+    const rd = rackDeviceOf(d, id);
+    if (rd.locked) throw new CommandError(`Přístroj ${rd.label} je zamčený.`);
+    guard(ctx, rd, `Přístroj ${rd.label}`);
+    if (ctx.actor === 'user') rd.origin = 'manual';
+    if (modelCode === null) {
+      delete rd.modelCode;
+      return;
+    }
+    const model = rackModels(d).find((m) => m.code === modelCode);
+    if (!model || model.kind !== rd.kind)
+      throw new CommandError('Neznámý nebo neodpovídající model přístroje ' + modelCode);
+    if (model.heightU !== rd.heightU) checkFits(d, rd.rackId, rd.positionU, model.heightU, id);
+    const used = new Set([
+      ...Object.values(d.portLinks).flatMap((l) => [
+        ...(l.rackDeviceId === id ? [l.rackPort] : []),
+        ...(l.switchDeviceId === id && l.switchPort !== null ? [l.switchPort] : []),
+      ]),
+      ...Object.values(d.rackLinks).flatMap((l) =>
+        [l.a, l.b].flatMap((e) => (e.rackDeviceId === id ? [e.port] : [])),
+      ),
+    ]);
+    const over = [...used].filter((port) => port >= model.ports);
+    if (over.length)
+      throw new CommandError(
+        `Zapojené porty ${over.map((x) => x + 1).join(', ')} model ${modelCode} nemá.`,
+      );
+    const settings = isActive(model) ? model.portSettings : [];
+    const sfp = [...used].filter(
+      (port) => settings.length > 0 && !!settings[port]?.sfp !== switchPortAt(rd, port).sfp,
+    );
+    if (sfp.length)
+      throw new CommandError(
+        `Porty ${sfp.map((x) => x + 1).join(', ')} mají u modelu ${modelCode} jinou zásuvku (RJ45 a SFP).`,
+      );
+    if (rd.drives && model.driveBays && rd.drives.count > model.driveBays)
+      throw new CommandError(`${modelCode} má ${model.driveBays} pozic disků.`);
+    Object.assign(rd, {
+      modelCode,
+      heightU: model.heightU,
+      ports: model.ports,
+      ...(model.poeBudgetW !== null ? { poeBudgetW: model.poeBudgetW } : {}),
+    });
+    if (settings.length) {
+      rd.poe = settings.some((x) => x.poe);
+      rd.portSettings = structuredClone(settings) as NonNullable<RackDevice['portSettings']>;
+    }
+  },
+  z.strictObject({
+    id: z.string().refine((v): v is Id => isId(v), 'Neplatné ID'),
+    modelCode: z.string().min(1).nullable(),
+  }),
+);
 
 export const removeRackDevice = defineCommand<{ id: Id }>('rackDevice.remove', (d, p, ctx) => {
   const rd = rackDeviceOf(d, p.id);

@@ -7,6 +7,7 @@ import {
   selectMode,
   openConnect,
   openView,
+  pickProduct,
 } from './helpers';
 
 test.describe('pohled Rozvaděč (M5a)', () => {
@@ -45,7 +46,7 @@ test.describe('pohled Rozvaděč (M5a)', () => {
     await expect(fa02).toHaveAttribute('data-index', '5');
 
     // příslušenství: přidat, změnit počet, vrátit
-    await page.getByTestId('accessory-add').selectOption('OEZ-37379');
+    await pickProduct(page.getByTestId('accessory-add'), 'OEZ-37379');
     const qty = page.getByTestId('accessory-qty-OEZ-37379');
     await qty.fill('4');
     await qty.press('Enter');

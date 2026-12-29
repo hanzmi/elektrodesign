@@ -10,11 +10,13 @@ import { unifiModels } from '@ed/lowvoltage';
 import { products } from './editor/masonryProducts';
 import { DATA_CABLE_TYPES, COAX_CABLE_TYPES } from './networkCables';
 const slug = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
+/** Kód tvárnice: vlastní položka má svůj, vestavěná podle názvu. */
+export const blockCode = (v: { name: string; code?: string }) => v.code ?? 'BLOCK-' + slug(v.name);
 export const builtins = [
   ...products.map((p) => ({
     ...p,
     catalog: 'block',
-    code: 'BLOCK-' + slug(p.name),
+    code: blockCode(p),
     datasheetUrl: p.url,
   })),
   ...[...DATA_CABLE_TYPES, ...COAX_CABLE_TYPES].map((name) => ({

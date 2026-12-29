@@ -25,7 +25,10 @@ import type { useFullView } from './useFullView';
 import { FullScreenMaximizeRegular, FullScreenMinimizeRegular } from '@fluentui/react-icons';
 import { useTranslation } from 'react-i18next';
 import { extraProducts } from '@ed/catalog';
+import { blockCode } from '../productRows';
 import { products as builtin } from './masonryProducts';
+import { ProductChange } from './ProductChange';
+import { ProductPickerButton } from './ProductPickerButton';
 import { NumberInput } from '../ui/number-field';
 import { Action } from '../ui/controls';
 import { WindowHead } from '../ui/window';
@@ -206,6 +209,23 @@ export function Layout({
       m.height === draft.height &&
       m.depth === draft.depth,
   );
+  type Block = { name: string; length: number; height: number; depth: number };
+  const applyBlock = ({ name, length, height, depth }: Block) => {
+    if (!profile?.paired) previousJoint.current = draft.joint;
+    const paired = akuProfile({ name, length, height, depth })?.paired;
+    change({
+      name,
+      length,
+      height,
+      depth,
+      shift: paired ? 125 : length / 2,
+      joint: paired
+        ? 2
+        : profile?.paired && draft.joint === 2
+          ? previousJoint.current
+          : draft.joint,
+    });
+  };
   const [selected, select] = useState(0);
   const [selectedPiece, choose] = useState<BlockPiece | null>(null);
   const options = Array.from(
@@ -416,52 +436,33 @@ export function Layout({
             })}
           </div>
           <h3>Tvárnice · mm</h3>
-          <select
-            aria-label="Rozměry z katalogu"
-            value=""
-            onChange={(e) => {
-              const { name, length, height, depth } = products[Number(e.target.value)]!;
-              if (!profile?.paired) previousJoint.current = draft.joint;
-              const paired = akuProfile({ name, length, height, depth })?.paired;
-              change({
-                name,
-                length,
-                height,
-                depth,
-                shift: paired ? 125 : length / 2,
-                joint: paired
-                  ? 2
-                  : profile?.paired && draft.joint === 2
-                    ? previousJoint.current
-                    : draft.joint,
-              });
+          <ProductPickerButton
+            place="block"
+            testId="masonry-product"
+            title={t('picker.titleBlock')}
+            limit={t('picker.limitBlock')}
+            accept={(r) => r.catalog === 'block'}
+            current={product ? blockCode(product) : null}
+            action={(r) => {
+              const next = r.parameters as unknown as Block;
+              const paired = akuProfile(next)?.paired;
+              return {
+                label: t('picker.pickBlock'),
+                reason:
+                  r.code === (product && blockCode(product)) ? t('picker.already') : undefined,
+                effect: (
+                  <ProductChange
+                    code={product && blockCode(product)}
+                    next={r}
+                    kept={[t(paired ? 'picker.blockAku' : 'picker.blockKept')]}
+                  />
+                ),
+                run: () => applyBlock(next),
+              };
             }}
           >
-            <option disabled value="">
-              Rozměry z katalogu…
-            </option>
-            {['Porfix', 'PORFIX AKU', 'Ytong', 'Porotherm'].map((brand) => (
-              <optgroup key={brand} label={brand}>
-                {builtin
-                  .filter((p) => p.name.startsWith(brand))
-                  .sort((a, b) => a.depth - b.depth)
-                  .map((p) => (
-                    <option key={p.name} value={products.indexOf(p)}>
-                      {p.name}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-            {customBlocks.length > 0 && (
-              <optgroup label="Vlastní">
-                {customBlocks.map((p) => (
-                  <option key={p.code} value={products.indexOf(p)}>
-                    {p.name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
+            {t('picker.openBlock')}
+          </ProductPickerButton>
           {product?.url && (
             <p>
               <a href={product.url} target="_blank" rel="noreferrer">

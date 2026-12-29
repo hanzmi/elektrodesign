@@ -9,6 +9,7 @@ import {
   selectMode,
   useTool,
   openView,
+  pickProduct,
 } from './helpers';
 
 test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délky kabelu', async ({
@@ -79,7 +80,7 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(page.getByTestId('led-channel-no-limit')).toBeVisible();
 
   // výměna za pásek 12 V CCT: méně kanálů, délka zůstane; zpět vrátí RGB
-  await page.getByTestId('strip-swap-to').selectOption('GEN-LED12-CCT');
+  await pickProduct(page.getByTestId('strip-swap-to'), 'GEN-LED12-CCT');
   await expect(page.getByTestId('strip-swap')).toContainText('z 24 V na 12 V');
   await expect(page.getByTestId('strip-swap-moved')).toBeVisible();
   await expect(page.getByTestId('strip-swap-dropped')).toHaveCount(0);
@@ -321,8 +322,10 @@ test('zapojená dvojice jednobarevných pásků vyměněná v Osvětlení za CCT
   const lux = page.locator('dialog.lux');
   await expect(lux.getByTestId('strip-kind')).toHaveText('Teď použitý: 1 barva');
   await expect(lux.getByTestId('strip-swap-pending')).toHaveCount(0);
-  await lux.getByTestId('strip-swap-to').selectOption('GEN-LED24-CCT');
-  await expect(lux.getByTestId('strip-swap-to').locator('option:checked')).toHaveText(/^CCT · /);
+  await pickProduct(lux.getByTestId('strip-swap-to'), 'GEN-LED24-CCT');
+  // okno výběru zavře jen sebe
+  await expect(lux).toBeVisible();
+  await expect(lux.getByTestId('strip-swap-next')).toHaveText(/^CCT · /);
   await expect(lux.getByTestId('strip-swap-pending')).toBeVisible();
   if (process.env['ZZ_KIND'])
     await lux.locator('aside').last().screenshot({ path: process.env['ZZ_KIND'] });

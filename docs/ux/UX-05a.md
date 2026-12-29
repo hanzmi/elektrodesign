@@ -20,7 +20,7 @@ Výrobky se hledají a vybírají ve stejném okně, ať se otevře z katalogu p
 - Dlouhý seznam se vykresluje postupně. Okno se stahuje až při prvním otevření, po výpadku nabídne Zkusit znovu.
 - Ceny a údaje bere ze stejného seznamu jako nástroj MCP `list_products` a výkaz.
 
-Další katalogy na stejné okno převádí #143.
+Další katalogy na stejném okně popisuje [UX-05b](UX-05b.md).
 
 ![Výrobek pro jistič](UX-05a/jistic.png)
 

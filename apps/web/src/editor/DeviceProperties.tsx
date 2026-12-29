@@ -25,6 +25,7 @@ import { useProjectStore } from '../store';
 import { NumberField, SelectField, TextField } from './fields';
 import { PanelProperties } from './PanelProperties';
 import { CableSection } from './CableSection';
+import { DeviceProduct } from './DeviceProduct';
 import { LedSection } from './LedSection';
 import { useAssemblyBridge } from './bridges';
 import { Section, SelectionCard, useDevicePlace } from './SelectionCard';
@@ -164,6 +165,7 @@ export function DeviceProperties(props: { id: Id }) {
           value={d.label}
           onCommit={(v) => dispatch(updateDevice({ id: d.id, label: v }))}
         />
+        <DeviceProduct deviceId={d.id} />
         <SocketLoad ids={[d.id]} />
       </Section>
       <Section id="results">
