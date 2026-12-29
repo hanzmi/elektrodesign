@@ -13,7 +13,7 @@ import {
 
 /**
  * Odhad pokrytí Wi-Fi: šíření volným prostorem a útlum stěn, otvorů a stropů na přímé dráze.
- * Bez odrazů, ohybu, rušení a nábytku. Slouží k porovnání poloh AP, ne místo měření.
+ * Bez odrazů, ohybu, rušení, nábytku a směrovosti antény. Slouží k porovnání poloh AP, ne místo měření.
  */
 
 /**

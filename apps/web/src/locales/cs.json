@@ -3969,7 +3969,7 @@
   },
   "wifi": {
     "title": "Pokrytí Wi-Fi",
-    "hint": "Orientační odhad ze vzdálenosti a útlumu stěn, dveří, oken a stropů. Bez odrazů, rušení a nábytku. Měření nenahrazuje.",
+    "hint": "Orientační odhad ze vzdálenosti a útlumu stěn, dveří, oken a stropů. Bez odrazů, rušení a nábytku. AP se počítá, jako by vysílal do všech stran stejně: za směrovou nebo venkovní anténou bude signál slabší, než odhad ukazuje. Měření nenahrazuje.",
     "open": "Zobrazit odhad",
     "close": "Skrýt odhad",
     "floor": "Podlaží",
