@@ -668,7 +668,9 @@ Automatický návrh zapojení podle editoru: rozdělení do obvodů, jističe a 
 
 Odkaz: návrhy.
 
-Automatický návrh celé sítě kabelových tras podle editoru, včetně připojení dosud nezapojených prvků. Nahradí jen dřívější automatické úseky, ruční a zamčené zůstanou. Režim, topologii a odstupy nastav předem příkazem project.setAutoRoute. Upozornění jsou na začátku changes. Jednotlivé kabely mění preview_routing.
+Automatický návrh celé sítě kabelových tras podle editoru, včetně připojení dosud nezapojených prvků. Nahradí jen dřívější automatické úseky, ruční a zamčené zůstanou. Režim, topologii a odstupy nastav předem příkazem project.setAutoRoute. Upozornění jsou na začátku changes. Podlahou preferuje průchody. Pro jednorázovou změnu ručního pořadí při průběžném zapojení (chain) zadej manualSocketCircuit, přesné označení jednoho obvodu, např. RP/FA03. Jistič a větve zůstanou stejné. Jednotlivé kabely mění preview_routing.
+
+- `manualSocketCircuit`: string
 
 ### preview_strip_swap
 

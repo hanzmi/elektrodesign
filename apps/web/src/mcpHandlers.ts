@@ -785,7 +785,7 @@ const handlers: Handlers = {
   },
   preview_phase_balance: (p, itemOf) => auto.phaseBalance(p, itemOf),
   preview_circuits: (p, _, a, o) => auto.circuits(p, options(o), a),
-  preview_route_network: (p, _, _a, o) => auto.routeNetwork(p, options(o)),
+  preview_route_network: (p, _, a, o) => auto.routeNetwork(p, options(o), a.manualSocketCircuit),
   preview_strip_swap: auto.stripSwap,
   preview_replace_product: auto.replaceProduct,
   preview_bulk_edit: auto.bulkEdit,

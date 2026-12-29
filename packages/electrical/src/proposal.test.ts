@@ -156,7 +156,15 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
     }
   });
 
-  it('zásuvky: jeden obvod na místnost, osamocená jde k nejbližšímu, řetěz od rozvaděče', () => {
+  it('dva rozvaděče nerozdělí zásuvky jednoho pokoje mezi dva jističe', () => {
+    const s = build();
+    s.run(createPanel({ deviceId: s.place('GEN-RZV', [5700, 2400]), label: 'R2' }));
+    s.apply();
+    expect(terminalOf(s, 'Z1')).not.toBeNull();
+    for (const z of ['Z2', 'Z3', 'Z4']) expect(terminalOf(s, z)).toEqual(terminalOf(s, 'Z1'));
+  });
+
+  it('zásuvky: jeden obvod na místnost, i pro jedinou zásuvku, řetěz od rozvaděče', () => {
     const s = build();
     s.apply();
     expect(upstreamOf(s, 'Z1')).toMatch(/^pd:/);
@@ -166,9 +174,8 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
     for (const z of ['Z1', 'Z2', 'Z3', 'Z4']) expect(first).toContain(s.k(z));
     for (const z of ['Z6', 'Z7']) expect(second).toContain(s.k(z));
     expect(second).not.toContain(s.k('Z1'));
-    // Z5 a Z8 jsou ve své místnosti samy, vlastní obvod nedostanou
-    expect([...first, ...second]).toEqual(expect.arrayContaining([s.k('Z5'), s.k('Z8')]));
-    expect(first.length + second.length).toBe(8);
+    for (const z of ['Z5', 'Z8']) expect(circuitOf(s, z)).toEqual([s.k(z)]);
+    expect(first.length + second.length).toBe(6);
   });
 
   it('řetěz zkrátí 2-opt: nejbližší soused by se v ložnici křížil (M4b)', () => {
@@ -216,8 +223,8 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
     s.run(addPanelDevice({ panelId: s.panelId, kind: 'breaker', label: fa, ratedCurrentA: 16 }));
     const r = s.apply();
     const list = breakers(s);
-    // zásuvky 2 místností (osamocené jsou u nich) + světla 4 místností + žaluzie + sporák
-    expect(list).toHaveLength(8);
+    // zásuvky 4 místností + světla 4 místností + žaluzie + sporák
+    expect(list).toHaveLength(10);
     expect(list.map((b) => b.label)).toEqual([
       'FA01',
       'FA02',
@@ -227,10 +234,12 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
       'FA06',
       'FA07',
       'FA08',
+      'FA09',
+      'FA10',
     ]);
     expect(list[0]).toMatchObject({ origin: 'manual', ratedCurrentA: 16 });
     expect(list.slice(1).every((b) => b.origin === 'auto' && b.ratedCurrentA === null)).toBe(true);
-    expect(r.changes.filter((c) => c.kind === 'addPanelDevice')).toHaveLength(7);
+    expect(r.changes.filter((c) => c.kind === 'addPanelDevice')).toHaveLength(9);
     // první obvod (nejblíž rozvaděči) jde na existující FA01
     expect(
       Object.values(s.p.connections).some(
@@ -249,7 +258,7 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
     });
   });
 
-  it('max. počet zásuvek z projektu rozdělí a sloučí místnosti; koupelna a venek zvlášť', () => {
+  it('limit rozdělí zásuvky uvnitř místnosti, zbytek nepřipojí k jiné', () => {
     const s = build();
     s.run(setRuleOverride({ ruleId: 'CIRCUIT.MAX_OUTLETS_SOCKET', key: 'maxOutlets', value: 3 }));
     s.run(setRuleOverride({ ruleId: 'CIRCUIT.OWN_BATHROOM', key: 'required', value: true }));
@@ -265,8 +274,8 @@ describe('návrh zapojení – klasika (M3b B2–B4)', () => {
     for (const list of circuits.values()) expect(list.length).toBeLessThanOrEqual(3);
     expect([...circuits.values()]).toContainEqual(['Z5']);
     expect([...circuits.values()]).toContainEqual(['Z8']);
-    // obývák 4 zásuvky → 3 + 1, zbytek se sloučí s ložnicí (1 + 2)
-    expect(circuits.size).toBe(4);
+    expect([...circuits.values()]).toContainEqual(['Z6', 'Z7']);
+    expect(circuits.size).toBe(5);
   });
 });
 
@@ -340,7 +349,7 @@ describe('fáze (M3b B5)', () => {
       const ph = phaseOf(b.id);
       if (ph && ph !== '3f') counts[ph] += 1;
     }
-    expect(counts.L1 + counts.L2 + counts.L3).toBe(7);
+    expect(counts.L1 + counts.L2 + counts.L3).toBe(9);
     expect(
       Math.max(...Object.values(counts)) - Math.min(...Object.values(counts)),
     ).toBeLessThanOrEqual(1);

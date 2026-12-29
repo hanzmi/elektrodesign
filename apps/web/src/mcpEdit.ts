@@ -1124,8 +1124,9 @@ export function outcome(
     : { actor: next.automation ? 'automation' : 'user', ids: C.createUlidGenerator() },
 ): Project {
   let state = next.project;
+  const batch = C.batchContext(ctx, next.manualCommands);
   for (const cmd of next.commands) {
-    const after = C.execute(state, cmd, ctx).state;
+    const after = C.execute(state, cmd, typeof batch === 'function' ? batch(cmd) : batch).state;
     checkLocks(state, after);
     state = after;
   }

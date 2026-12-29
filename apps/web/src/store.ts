@@ -5,6 +5,7 @@ import type { EquipmentClipboard } from '@ed/geometry';
 import {
   type CableKind,
   type Command,
+  type BatchContext,
   type CommandContext,
   CommandError,
   type EquipmentType,
@@ -158,7 +159,7 @@ interface ProjectStore {
   openReview: (floorId: Id, notes: string[]) => void;
   setReviewOpen: (open: boolean) => void;
   dispatch: (command: Command, ctx?: CommandContext) => void;
-  batch: (commands: Command[], label: string, ctx?: CommandContext, group?: symbol) => void;
+  batch: (commands: Command[], label: string, ctx?: BatchContext, group?: symbol) => void;
   undo: () => void;
   redo: () => void;
   replace: (project: Project, assets?: Record<string, Uint8Array>) => void;

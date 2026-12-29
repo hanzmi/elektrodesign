@@ -17,6 +17,7 @@ import {
   createPanel,
   planStripSwap,
   proposeRoutes,
+  setAutoRoute,
   planBulk,
   proposeWiring,
 } from '@ed/electrical';
@@ -242,6 +243,40 @@ describe('preview_circuits', () => {
 });
 
 describe('preview_route_network', () => {
+  it('ruční pořadí mění jen ve vybraném obvodu po schválení a vrací jedním krokem', async () => {
+    const fa = breaker(panelId, 'FA1');
+    const [far, middle, near] = sockets as [Id, Id, Id];
+    link(middle, fa);
+    run(connectDevice({ deviceId: far, to: { kind: 'device', deviceId: middle } }));
+    run(connectDevice({ deviceId: near, to: { kind: 'device', deviceId: far } }));
+    run(setAutoRoute({ topology: 'chain' }));
+    start();
+    const before = project();
+    await expect(call('preview_route_network', { manualSocketCircuit: 'RP/FA2' })).rejects.toThrow(
+      /RP\/FA2/,
+    );
+    await call('preview_route_network', { manualSocketCircuit: 'RP/FA1' });
+    expect(project()).toBe(before);
+    expect(pending!.manualCommands?.length).toBeGreaterThan(0);
+    session!.approve(pending!);
+    expect(store().commandError).toBeFalsy();
+    expect(connectionOf(middle)?.to.kind).toBe('device');
+    for (const id of sockets) expect(connectionOf(id)?.origin).toBe('manual');
+    store().undo();
+    expect(project()).toEqual(before);
+  });
+  it('zamčená zásuvka zablokuje změnu pořadí celé ruční větve', async () => {
+    link(sockets[0]!, breaker(panelId, 'FA1'));
+    run(connectDevice({ deviceId: sockets[1]!, to: { kind: 'device', deviceId: sockets[0]! } }));
+    run(setDeviceFlags({ id: sockets[1]!, locked: true }));
+    run(setAutoRoute({ topology: 'chain' }));
+    start();
+    await expect(call('preview_route_network', { manualSocketCircuit: 'RP/FA1' })).rejects.toThrow(
+      /RP\/FA1/,
+    );
+    expect(pending).toBeNull();
+  });
+
   it('nakreslí stejnou síť jako panel tras a nechá ruční úseky i zapojení', async () => {
     manualWork();
     start();

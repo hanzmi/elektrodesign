@@ -15,6 +15,8 @@ import {
   planStripSwap,
   proposePhaseBalance,
   proposeRoutes,
+  manualSocketCircuits,
+  autoRouteSettings,
   proposeWiring,
   routeAll,
   setPanelDeviceModel,
@@ -95,8 +97,22 @@ export function phaseBalance(p: Project, itemOf: ItemOf): Proposal {
   return draft(p, plan.commands, lines, true);
 }
 
-export function routeNetwork(p: Project, opts: RoutingOptions): Proposal {
-  const plan = proposeRoutes(p, { ...opts, ids: createUlidGenerator() });
+export function routeNetwork(
+  p: Project,
+  opts: RoutingOptions,
+  manualSocketCircuit?: string,
+): Proposal {
+  if (manualSocketCircuit) {
+    if (autoRouteSettings(p).topology !== 'chain')
+      throw Error('Pro změnu pořadí zásuvek nastav průběžné zapojení (chain).');
+    if (!manualSocketCircuits(p, opts).includes(manualSocketCircuit))
+      throw Error(
+        'Obvod ' +
+          manualSocketCircuit +
+          ' není jednoznačný nebo nemá vhodnou odemčenou ruční větev zásuvek.',
+      );
+  }
+  const plan = proposeRoutes(p, { ...opts, ids: createUlidGenerator(), manualSocketCircuit });
   const lines = plan.warnings.map((w) => warningText(w, t, 'autoRoute.warning.'));
   if (!plan.commands.length) throw Error([t('autoRoute.nothing'), ...lines].join(' '));
   const { added, removed, kept, rewired, connected, addedDevices } = plan;
@@ -110,11 +126,20 @@ export function routeNetwork(p: Project, opts: RoutingOptions): Proposal {
     }),
     t('autoRoute.affected', { count: change.list.length }),
   );
+  if (manualSocketCircuit && !plan.manualOrder.length)
+    lines.unshift(t('autoRoute.unchangedOrder', { circuit: manualSocketCircuit }));
+  for (const order of plan.manualOrder) {
+    lines.unshift(
+      t('autoRoute.manualReview', order),
+      order.before.join(' → '),
+      order.after.join(' → '),
+    );
+  }
   if (rewired) lines.push(t('autoRoute.rewired', { count: rewired }));
   if (connected) lines.push(t('autoRoute.connected', { count: connected }));
   if (addedDevices.length)
     lines.push(t('autoRoute.addedDevices', { list: addedDevices.join(', ') }));
-  return draft(p, plan.commands, lines, true);
+  return { ...draft(p, plan.commands, lines, true), manualCommands: plan.manualCommands };
 }
 
 export function stripSwap(

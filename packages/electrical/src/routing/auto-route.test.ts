@@ -532,7 +532,7 @@ describe('nezapojené zásuvky', () => {
     expect(plan.addedDevices).toHaveLength(1);
   });
 
-  it('osamocená zásuvka v místnosti nedostane vlastní okruh, jde na nejbližší existující', () => {
+  it('i jediná zásuvka v místnosti dostane samostatný obvod', () => {
     const s = twoRooms();
     door(s);
     s.run(detectFloorRooms({ floorId: s.floorId }));
@@ -543,7 +543,7 @@ describe('nezapojené zásuvky', () => {
     const to = (p: Project) =>
       Object.values(p.connections).find((c) => c.deviceId === s.id('Z3'))!.to;
     const plan = s.propose();
-    expect(to(plan.preview)).toEqual({ kind: 'device', deviceId: s.id('Z2') });
+    expect(to(plan.preview)).toMatchObject({ panelDeviceId: s.id('F3') });
     expect(plan.addedDevices).toEqual([]);
     // do plného obvodu se nevejde
     s.run(setRuleOverride({ ruleId: 'CIRCUIT.MAX_OUTLETS_SOCKET', key: 'maxOutlets', value: 1 }));
@@ -772,6 +772,18 @@ describe('prostup stěnou', () => {
     // použitý návrh dá totéž
     s.apply(plan);
     expect(cable(s.p, s.id('Z1')).status).toBe('route');
+  });
+
+  it('podlahou využije i vzdálenější otvor, při zákazu dveří zůstává prostup', () => {
+    const s = twoRooms();
+    door(s);
+    s.set({ mode: 'shortest' });
+    s.breaker('F1');
+    s.socket('Z1', [5900, 50], 'F1');
+    const result = () => circuitRoutes(s.propose().preview, opts).circuits[0]!;
+    expect(result()).toMatchObject({ penetrations: 0, missing: 0 });
+    s.set({ allowDoors: false });
+    expect(result()).toMatchObject({ penetrations: 1, missing: 0 });
   });
 
   it('dveřmi vede, když prostup nic podstatného neušetří', () => {

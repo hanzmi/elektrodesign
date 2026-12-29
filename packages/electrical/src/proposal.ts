@@ -754,10 +754,18 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       });
       continue;
     }
-    const key = `${panelId}|${kind}|${i.device.floorId}|${i.roomId ?? '-'}`;
+    // Běžné zásuvky jedné místnosti patří k sobě i na hranici dosahu dvou rozvaděčů.
+    const scope = kind === 'socket' && i.roomId ? '' : panelId;
+    const key = `${scope}|${kind}|${i.device.floorId}|${i.roomId ?? '-'}`;
     const b = roomBuckets.get(key) ?? { panelId, kind, infos: [] };
     b.infos.push(i);
     roomBuckets.set(key, b);
+  }
+
+  for (const b of roomBuckets.values()) {
+    if (b.kind !== 'socket' || b.infos.every((i) => panelOf.get(i.id) === b.panelId)) continue;
+    const mean = (axis: 'x' | 'y') => b.infos.reduce((n, i) => n + i[axis], 0) / b.infos.length;
+    b.panelId = panelFor({ ...b.infos[0]!, x: mean('x'), y: mean('y') }) ?? b.panelId;
   }
 
   /** Hlavy místnosti: spínače se svítidly / motory, samostatné prvky. */
@@ -834,7 +842,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       continue;
     }
     const weight = heads.reduce((s, h) => s + Math.max(1, h.weight), 0);
-    if (ownRoom(first.roomType)) {
+    if (b.kind === 'socket' || ownRoom(first.roomType)) {
       let cur: Head[] = [];
       let w = 0;
       for (const h of heads) {
@@ -870,23 +878,6 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
     open = newGroup(cur);
     openKey = mergeKey;
     groups.push(open);
-  }
-  // osamocená zásuvka místnosti nemá vlastní obvod, přidá se k nejbližší jiné skupině
-  if (maxOf('socket') === null) {
-    const joinable = (g: Group) =>
-      g.kind === 'socket' && g.heads.every((h) => !ownRoom(infos.get(h.id)!.roomType));
-    for (const g of groups.filter((x) => x.heads.length === 1 && joinable(x))) {
-      const me = infos.get(g.heads[0]!.id)!;
-      if (g.heads.length !== 1 || me.roomId === null) continue;
-      const near = groups
-        .filter((x) => x !== g && x.panelId === g.panelId && joinable(x))
-        .flatMap((x) => x.heads.map((h) => ({ group: x, at: infos.get(h.id)! })))
-        .filter((x) => x.at.device.floorId === me.device.floorId)
-        .sort((a, b) => dist(a.at, me) - dist(b.at, me) || deviceOrder(a.at, b.at))[0];
-      if (!near) continue;
-      near.group.heads.push(...g.heads);
-      groups.splice(groups.indexOf(g), 1);
-    }
   }
   for (const kind of ['socket', 'lighting'] as const)
     if (missingMax.has(kind))

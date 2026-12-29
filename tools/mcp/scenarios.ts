@@ -300,7 +300,10 @@ export const scenarios: Scenario[] = [
     ribbon: ['guide.route'],
     commands: ['route.', 'project.setAutoRoute', 'project.setRoutingWeight'],
     automation: {
-      proposeRoutes: { mcp: ['preview_route_network'] },
+      proposeRoutes: {
+        mcp: ['preview_route_network'],
+        note: 'Zásuvky podle místností, podlahou přednostně otvory. Volitelně manualSocketCircuit pro pořadí v ruční větvi.',
+      },
     },
   },
   {

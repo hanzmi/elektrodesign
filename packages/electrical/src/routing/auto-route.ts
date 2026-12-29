@@ -55,7 +55,6 @@ import {
   type ProposalWarningCode,
   circuitKindOf,
   deviceInfos,
-  needsOwnCircuit,
   proposeWiring,
   isKnxDevice,
 } from '../proposal';
@@ -85,6 +84,8 @@ import { cableSpecs, endpointKey, cablesByEndpoint } from './specs';
 
 export interface AutoRouteOptions extends RoutingOptions {
   ids: IdGenerator;
+  /** Jednorázová volba konkrétního ručně zapojeného obvodu. */
+  manualSocketCircuit?: string | undefined;
 }
 
 export type AutoRouteWarningCode =
@@ -142,6 +143,8 @@ export interface AutoRoutePlan {
   addedDevices: string[];
   /** Kolik zásuvek návrh přepojil podle zvolené topologie. */
   rewired: number;
+  manualCommands: Command[];
+  manualOrder: { circuit: string; before: Id[]; after: Id[] }[];
 }
 
 /** Váhy režimů (heuristika v mm ekvivalentní délky, ne hodnoty z norem). */
@@ -674,35 +677,130 @@ function shortest(
 
 // ---------------------------------------------------------------- topologie
 
+/** Ruční větve se mění jen na výslovnou žádost a vždy uvnitř jedné větve vývodu. */
+function manualBranches(p: Project, opts: Pick<RoutingOptions, 'itemOf'>, c: RoutedCircuit) {
+  const members = circuitDevices(p, c.terminal);
+  const roots: Id[] = [];
+  const children = new Map<Id, Id[]>();
+  for (const id of members) {
+    const x = connectionOfDevice(p, id);
+    if (!x || isAssemblyBridge(p, x)) continue;
+    if (x.to.kind === 'panelDevice') roots.push(id);
+    else children.set(x.to.deviceId, [...(children.get(x.to.deviceId) ?? []), id]);
+  }
+  const fixed = new Set(
+    Object.values(p.cables)
+      .filter(
+        (k) =>
+          (k.kind === 'power' || k.kind === 'signal') &&
+          (k.locked || k.frozen || k.free || k.bends.length || k.viaRoutes.length),
+      )
+      .map((k) => k.deviceId),
+  );
+  const chains: Id[][] = [];
+  for (const root of roots) {
+    const chain: Id[] = [];
+    let id: Id | undefined = root;
+    while (id) {
+      const d = p.devices[id]!;
+      const frame =
+        d.placement.kind === 'assembly' ? p.assemblies[d.placement.assemblyId] : undefined;
+      const x = connectionOfDevice(p, id)!;
+      const item = opts.itemOf(d.catalogCode);
+      const next: Id[] = children.get(id) ?? [];
+      if (
+        next.length > 1 ||
+        x.origin !== 'manual' ||
+        x.locked ||
+        x.traveller ||
+        (x.to.kind === 'panelDevice' && x.to.more?.length) ||
+        item?.category !== 'socket' ||
+        circuitKindOf(item) !== 'socket' ||
+        d.locked ||
+        frame?.locked ||
+        frame?.members.some((m) => p.devices[m]?.locked) ||
+        fixed.has(id)
+      )
+        break;
+      chain.push(id);
+      id = next[0];
+    }
+    if (!id && chain.length > 1) chains.push(chain);
+  }
+  return chains;
+}
+
+export function manualSocketCircuits(p: Project, opts: Pick<RoutingOptions, 'itemOf'>) {
+  const { circuits } = routedCircuits(p, opts);
+  return circuits
+    .filter(
+      (c) =>
+        circuits.filter((other) => other.label === c.label).length === 1 &&
+        manualBranches(p, opts, c).length > 0,
+    )
+    .map((c) => c.label);
+}
+
 /** Přepojení zásuvek obvodů podle zvolené topologie; ruční a zamčená připojení zůstávají. */
 function topologyCommands(
   p: Project,
-  opts: RoutingOptions,
+  opts: AutoRouteOptions,
   set: AutoRouteSettings,
   net: Net,
   circuits: readonly RoutedCircuit[],
-): { commands: Command[]; locked: number } {
+) {
   const commands: Command[] = [];
+  const manualCommands: Command[] = [];
+  const manualOrder: AutoRoutePlan['manualOrder'] = [];
   let locked = 0;
-  if (set.topology === 'keep') return { commands, locked };
+  if (set.topology === 'keep') return { commands, locked, manualCommands, manualOrder };
   for (const c of circuits) {
     const panel = panelDeviceOf(p, c.terminal);
     const start = panel ? net.device.get(panel) : undefined;
     if (start === undefined) continue;
+    const chains =
+      set.topology === 'chain' &&
+      opts.manualSocketCircuit === c.label &&
+      circuits.filter((other) => other.label === c.label).length === 1
+        ? manualBranches(p, opts, c)
+        : [];
+    const manual = new Set(chains.flat());
     const list = circuitDevices(p, c.terminal).filter((id) => {
       const x = connectionOfDevice(p, id);
       if (!x || !isSocket230(p, opts, id) || isAssemblyBridge(p, x)) return false;
       // zásuvka napájená přes jiný prvek (spínač, vývod) na něm zůstává
       if (x.to.kind === 'device' && !isSocket230(p, opts, x.to.deviceId)) return false;
-      if (canAutomationModify(x)) return true;
+      if (manual.has(id)) return false;
+      if (canAutomationModify(x) && !p.devices[id]?.locked) return true;
       locked += 1;
       return false;
     });
     const at = (id: Id) => net.device.get(frameFeed(p, id).id);
-    const all = new Set([start, ...list.map(at).filter((n): n is number => n !== undefined)]);
+    const all = new Set([
+      start,
+      ...[...list, ...manual].map(at).filter((n): n is number => n !== undefined),
+    ]);
     const table = new Map([...all].map((n) => [n, shortest(net, n, all, set, null, c.key)]));
     const gap = (a: Id | null, b: Id) =>
       table.get(a === null ? start : at(a)!)?.get(at(b)!)?.cost ?? Infinity;
+    for (const before of chains) {
+      if (!before.every((id) => at(id) !== undefined && Number.isFinite(gap(null, id)))) continue;
+      const after = twoOptOpenPath([...before], gap);
+      if (after.every((id, i) => id === before[i])) continue;
+      const root = connectionOfDevice(p, before[0]!)!.to;
+      manualOrder.push({ circuit: c.label, before, after });
+      // Od rozvaděče k poslední zásuvce, aby nevznikla ani dočasná smyčka.
+      after.forEach((id, i) => {
+        if (after[i - 1] === before[before.indexOf(id) - 1]) return;
+        manualCommands.push(
+          connectDevice({
+            deviceId: id,
+            origin: 'manual',
+            to: i === 0 ? root : { kind: 'device', deviceId: after[i - 1]! },
+          }),
+        );
+      });
+    }
     const open = list.filter((id) => at(id) !== undefined && Number.isFinite(gap(null, id))).sort();
     const order: Id[] = [];
     if (set.topology === 'star') order.push(...open);
@@ -738,7 +836,7 @@ function topologyCommands(
         );
     });
   }
-  return { commands, locked };
+  return { commands, locked, manualCommands, manualOrder };
 }
 
 // ---------------------------------------------------------------- návrh
@@ -1001,12 +1099,7 @@ function restoreSpurs(
   return used.size > size;
 }
 
-/**
- * Připojí zásuvky, které ještě nevedou k rozvaděči: v místnosti s rozjetým zásuvkovým obvodem
- * k nejbližší zásuvce (dokud se vejde do zadaného počtu vývodů), osamocenou zásuvku místnosti
- * k nejbližšímu obvodu odjinud, aby neměla vlastní, ostatní jako návrh zapojení na
- * volný nebo nový jistič. Hotová zapojení nemění.
- */
+/** Nové zásuvky přidá k volnému obvodu téže místnosti. Zbytek rozdělí návrh zapojení. */
 function wireSockets(project: Project, opts: AutoRouteOptions) {
   const ctx = { ids: opts.ids, actor: 'automation' as const };
   const commands: Command[] = [];
@@ -1041,26 +1134,19 @@ function wireSockets(project: Project, opts: AutoRouteOptions) {
   for (const id of [...roots()].sort()) {
     const me = infos.get(id)!;
     if (!plain(id) || followers.has(id) || me.roomId === null) continue;
-    const alone =
-      !needsOwnCircuit(project, opts.profile, me.roomType) &&
-      ![...infos.values()].some(
-        (i) => i.id !== id && i.roomId === me.roomId && plain(i.id) && !followers.has(i.id),
-      );
     const near = routedCircuits(state, opts)
       .circuits.filter((c) => {
         const all = circuitDevices(state, c.terminal);
         // vývod s podružným rozvaděčem zásuvky nedostane
-        return c.outlets.every(plain) && all.every(plain) && all.length < max;
+        return (
+          c.outlets.every(plain) &&
+          all.every((id) => plain(id) && infos.get(id)?.roomId === me.roomId) &&
+          all.length < max
+        );
       })
       .flatMap((c) => c.outlets)
       .map((s) => infos.get(s)!)
-      .filter(
-        (s) =>
-          s.roomId === me.roomId ||
-          (alone &&
-            s.device.floorId === me.device.floorId &&
-            !needsOwnCircuit(project, opts.profile, s.roomType)),
-      )
+      .filter((s) => s.roomId === me.roomId)
       .sort((a, b) => distance(a, me) - distance(b, me) || a.id.localeCompare(b.id))[0];
     if (!near) continue;
     const c = connectDevice({ deviceId: id, to: { kind: 'device', deviceId: near.id } });
@@ -1083,6 +1169,29 @@ function wireSockets(project: Project, opts: AutoRouteOptions) {
 }
 
 export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
+  const plan = planNetwork(source, opts);
+  if (!plan.manualOrder.length) return plan;
+
+  // Odhad 2-opt nezná výsledné koridory, drážky ani svislice. Srovnáme proto
+  // skutečné kabely s týmž návrhem bez změny pořadí.
+  const baseline = planNetwork(source, { ...opts, manualSocketCircuit: undefined });
+  const lengths = (p: Project) =>
+    new Map(
+      routeAll(p, opts)
+        .filter((c) => c.kind === 'power')
+        .map((c) => [c.deviceId, c.lengthMm]),
+    );
+  const prev = lengths(baseline.preview);
+  const next = lengths(plan.preview);
+  const sum = (ids: Id[], lookup: Map<Id, number | null>) =>
+    ids.reduce((n, id) => n + (lookup.get(id) ?? Infinity), 0);
+  for (const order of plan.manualOrder) {
+    if (!(sum(order.after, next) + 1 < sum(order.before, prev))) return baseline;
+  }
+  return plan;
+}
+
+function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
   const wired = wireSockets(source, opts);
   const bus = Object.values(wired.state.devices).some((d) =>
     isKnxDevice(opts.itemOf(d.catalogCode)),
@@ -1137,6 +1246,10 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
   let base = project;
   const commands: Command[] = [...wired.commands, ...(bus?.commands ?? [])];
   const topology = topologyCommands(project, opts, set, netOf('floorConduit'), first.circuits);
+  for (const c of topology.manualCommands) {
+    commands.push(c);
+    base = execute(base, c, { ...ctx, actor: 'user' }).state;
+  }
   for (const c of topology.commands) {
     commands.push(c);
     base = execute(base, c, ctx).state;
@@ -1156,6 +1269,10 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     exits.set(net, set);
     return set;
   };
+  // V podlaze zkusíme nejdřív průchody bez vrtání. Přímé propojky krabic
+  // skrz stěnu neleží v podlaze.
+  const floor = netOf('floorConduit');
+  const drill = new Set(floor.arcs.flatMap((x, i) => (x.wall && !x.direct ? [i] : [])));
   const userCables: Id[] = [];
   const drawnCables: Id[] = [];
   let ceilingPanel = false;
@@ -1209,6 +1326,14 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
       if (shortest(net, from, new Set([to]), set, null, circuit, outside).has(to))
         job.outside = outside;
     }
+    if (
+      !job.outside &&
+      net === floor &&
+      set.allowDoors &&
+      drill.size &&
+      shortest(net, from, new Set([to]), set, null, circuit, drill).has(to)
+    )
+      job.outside = drill;
     jobs.push(job);
   }
   if (ceilingPanel) warnings.push({ code: 'panelCeilingEntry', params: {} });
@@ -1416,6 +1541,8 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
     kept,
     connected: wired.connected,
     addedDevices: wired.addedDevices,
-    rewired: topology.commands.length,
+    rewired: topology.commands.length + topology.manualCommands.length,
+    manualCommands: topology.manualCommands,
+    manualOrder: topology.manualOrder,
   };
 }
