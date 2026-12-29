@@ -888,6 +888,46 @@ describe('příslušenství rozvaděče', () => {
   });
 });
 
+describe('přehled a osazení rozvaděče', () => {
+  const panel = Object.values(reference.panels)[0]!;
+  type Row = {
+    id: string;
+    label: string;
+    slot: { row: number; index: number } | null;
+    modules: number;
+    above: string[];
+    circuits: string[];
+  };
+  type View = { panelId: string; total: number | null; used: number; devices: Row[] };
+  const view = async () => ((await call('panel_overview', { panelId: panel.id })) as View[])[0]!;
+
+  it('řekne obsazení a souvislosti, odmítnutý přesun má stejný důvod jako v aplikaci', async () => {
+    const fi = ids.next();
+    const breaker = Object.values(reference.panelDevices).find(
+      (d) => d.panelId === panel.id && d.kind === 'breaker',
+    )!;
+    await edit([
+      command('panel.enclosure', { panelId: panel.id, rows: 1, modulesPerRow: 60 }),
+      command('panelDevice.add', { id: fi, panelId: panel.id, kind: 'rcd', label: 'FI9' }),
+      command('panelDevice.update', { id: breaker.id, rcdId: fi }),
+      command('panel.layout', { panelId: panel.id, resetManual: true }),
+    ]);
+    session.approve(pending!);
+    const before = await view();
+    expect(before.total).toBe(60);
+    expect(before.used).toBe(
+      before.devices.filter((d) => d.slot).reduce((n, d) => n + d.modules, 0),
+    );
+    expect(before.devices.find((d) => d.id === breaker.id)!.above).toEqual([fi]);
+    expect(before.devices.find((d) => d.id === fi)!.circuits).toEqual([breaker.id]);
+    const wide = before.devices.find((d) => d.modules > 1)!;
+    await expect(
+      edit([command('panelDevice.move', { id: wide.id, row: 0, index: 59 })]),
+    ).rejects.toThrow(/od modulu 60 zbývá do konce řady 1 TE/);
+    await expect(call('panel_overview', { panelId: 'NENI' })).rejects.toThrow('Neznámý rozvaděč');
+  });
+});
+
 describe('kontrola skříně', () => {
   const panel = Object.values(reference.panels)[0]!;
   type Check = {

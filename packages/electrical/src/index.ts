@@ -23,6 +23,8 @@ export * from './cable-commands';
 export * from './routing';
 export * from './panel/layout';
 export * from './panel/supply';
+export * from './panel/placement';
+export * from './panel/links';
 export * from './panel/commands';
 export * from './panel/check';
 export * from './panel/import';

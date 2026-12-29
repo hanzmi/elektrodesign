@@ -81,6 +81,8 @@ export function PanelSchemaExports(props: { panelId: Id }) {
 export function PanelSchema(props: {
   panelId: Id;
   selected: Id | null;
+  /** Přístroje před vybraným a za ním. */
+  related: ReadonlySet<Id>;
   onSelect: (id: Id | null) => void;
 }) {
   const p = useProjectStore((s) => s.project);
@@ -130,7 +132,7 @@ export function PanelSchema(props: {
                 width={h.w}
                 height={h.h}
                 rx={1}
-                className={`sld-hit ${h.panelDeviceId === props.selected ? 'selected' : ''}`}
+                className={`sld-hit ${h.panelDeviceId === props.selected ? 'selected' : props.related.has(h.panelDeviceId) ? 'related' : ''}`}
                 onClick={() => props.onSelect(h.panelDeviceId)}
               />
             ))}
@@ -180,6 +182,7 @@ export function PanelCircuitExports(props: { panelId: Id }) {
 export function CircuitTableView(props: {
   panelId: Id;
   selected: Id | null;
+  related: ReadonlySet<Id>;
   onSelect: (id: Id) => void;
 }) {
   const { t } = useTranslation();
@@ -188,7 +191,12 @@ export function CircuitTableView(props: {
   return (
     <>
       <PanelCircuitExports panelId={props.panelId} />
-      <CircuitTable rows={rows} selected={props.selected} onSelect={props.onSelect} />
+      <CircuitTable
+        rows={rows}
+        selected={props.selected}
+        related={props.related}
+        onSelect={props.onSelect}
+      />
     </>
   );
 }
@@ -197,6 +205,7 @@ export function CircuitTableView(props: {
 export function CircuitTable(props: {
   rows: readonly CircuitRow[];
   selected: Id | null;
+  related?: ReadonlySet<Id>;
   onSelect?: (id: Id) => void;
   actions?: (row: CircuitRow) => ReactNode;
 }) {
@@ -230,7 +239,13 @@ export function CircuitTable(props: {
             key={r.circuit}
             data-testid="circuit-row"
             data-entity={r.panelDeviceId}
-            className={props.selected === r.panelDeviceId ? 'selected' : ''}
+            className={
+              props.selected === r.panelDeviceId
+                ? 'selected'
+                : props.related?.has(r.panelDeviceId)
+                  ? 'related'
+                  : ''
+            }
             onClick={onSelect && (() => onSelect(r.panelDeviceId))}
           >
             <td>{r.circuit}</td>

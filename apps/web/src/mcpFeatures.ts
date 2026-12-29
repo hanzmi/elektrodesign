@@ -398,6 +398,12 @@ export const features = {
       'Patch list: port panelu, prvek, místnost, kabel, délka v mm a port switche. links jsou propojení přístrojů.',
     schema: z.strictObject({ ...paging, rackId: id.optional() }),
   },
+  panel_overview: {
+    mode: 'read',
+    description:
+      'Rozvaděče a jejich osazení: označení, přívod (feed) a napájené rozvaděče (feeds), počet řad a modulů, obsazení a nejdelší volné místo v TE. U přístroje poloha (row a index od 0), šířka v TE, výrobek, řadové svorky a souvislosti: above = za čím je (chránič, jistič, zdroj), below = co je za ním, circuits = vývody, které jistí nebo chrání, panels = rozvaděče z nich napájené. Mění preview_edit: panel.update (label), panel.feed, panel.enclosure, panelDevice.add (modelCode, slot nebo place) a panelDevice.move. Nepřípustné místo příkaz odmítne s důvodem; sousedé se jinak rozestoupí.',
+    schema: z.strictObject({ panelId: id.optional() }),
+  },
   panel_check: {
     mode: 'read',
     description:
