@@ -1,6 +1,9 @@
 import { WIFI_BAND_NAMES, newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
 import { BOM_GROUPS } from '../../../packages/electrical/src/bom-groups';
+import { INSTALL_MODES } from '../../../packages/core/src/model';
+import { SOCKET_LOAD_TYPES } from '../../../packages/core/src/socket-load';
+import { BULK_FIELDS } from '../../../packages/electrical/src/bulk-fields';
 import { SEARCH_KINDS } from '../../../packages/electrical/src/search-kinds';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
 export const stripInput = z.strictObject({
@@ -54,6 +57,7 @@ export const COMPARABLE = [
   'preview_route_network',
   'preview_strip_swap',
   'preview_replace_product',
+  'preview_bulk_edit',
   'preview_cabling',
   'preview_alarm',
   'preview_port_link',
@@ -462,6 +466,27 @@ export const features = {
     description:
       'Vymění výrobek na místě. id je prvek výkresu (code z list_catalog), přístroj rozvaděče nebo racku (code z list_products). Poloha, zapojení a vlastní hodnoty zůstanou, nevhodný výrobek odmítne s důvodem. code null u přístroje zruší výrobek. LED pásek mění preview_strip_swap.',
     schema: z.strictObject({ id, code: id.nullable() }),
+  },
+  preview_bulk_edit: {
+    mode: 'proposal',
+    description:
+      'Nastaví společné vlastnosti více prvkům jedním krokem. Zadejte set, nebo copyFrom s výčtem fields z jiného prvku. ID, označení, poloha a vazby se nepřenášejí. Výška a přívod v rámečku platí pro celý rámeček, proto musí být v deviceIds všechny jeho pozice. Zamčený nebo nevhodný prvek celou dávku odmítne s důvodem. Potvrzuje uživatel.',
+    schema: z.strictObject({
+      deviceIds: z.array(id).min(1).max(500),
+      set: z
+        .strictObject({
+          heightMm: z.number().positive(),
+          cableEntry: z.enum(['floorConduit', 'ceilingConduit']).nullable(),
+          installMode: z.enum(INSTALL_MODES).nullable(),
+          socketLoad: z.enum(SOCKET_LOAD_TYPES).nullable(),
+          catalogCode: id,
+        })
+        .partial()
+        .optional(),
+      copyFrom: z
+        .strictObject({ deviceId: id, fields: z.array(z.enum(BULK_FIELDS)).min(1) })
+        .optional(),
+    }),
   },
   preview_cabling: {
     mode: 'proposal',

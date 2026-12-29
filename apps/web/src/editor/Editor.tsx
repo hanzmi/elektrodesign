@@ -11,6 +11,7 @@ import { transferDevices } from './deviceTransfer';
 import { SocketDimensions } from './SocketDimensions';
 import { EquipmentTools } from './EquipmentTools';
 import { openPlanMenu } from './ObjectMenu';
+import { useBulkStore } from '../bulkEdit';
 import { openPlanDetail, planActions, removeObjects, selectedTargets } from '../objectActions';
 import { Clearances, EquipmentHandles, alignEdges, clearanceAreas } from './EquipmentHandles';
 import type { Equipment } from '@ed/core';
@@ -1564,25 +1565,25 @@ export function Editor(props: {
     cancelBox();
     if (box && tool === 'select') {
       skipBoxClick.current = true;
-      const ids = deviceViews
-        .filter((v) => {
-          const { x, y } = symbolCenter(v);
-          return (
-            !v.device.locked &&
-            !mutedIds.has(v.device.id) &&
-            !v.frame &&
-            v.device.placement.kind !== 'opening' &&
-            x >= box.x &&
-            x <= box.x + box.width &&
-            y >= box.y &&
-            y <= box.y + box.height
-          );
-        })
-        .map((v) => v.device.id);
+      const inside = deviceViews.filter((v) => {
+        const { x, y } = symbolCenter(v);
+        return (
+          !mutedIds.has(v.device.id) &&
+          x >= box.x &&
+          x <= box.x + box.width &&
+          y >= box.y &&
+          y <= box.y + box.height
+        );
+      });
+      // přesun skupiny zamčené a vázané prvky neunese, do výběru jdou přidat dodatečně
+      const free = (v: (typeof inside)[number]) =>
+        !v.device.locked && !v.frame && v.device.placement.kind !== 'opening';
+      const ids = inside.filter(free).map((v) => v.device.id);
       const old = multi.length ? multi : selection?.kind === 'device' ? [selection.id] : [];
       const next = e.evt.shiftKey ? [...new Set([...old, ...ids])] : ids;
       if (next.length <= 1) select(next.length ? { kind: 'device', id: next[0]! } : null);
       else useProjectStore.setState({ multi: next, selection: null, connectFor: null });
+      useBulkStore.setState({ skipped: inside.filter((v) => !free(v)).map((v) => v.device.id) });
       return;
     }
     if (!box || tool !== 'equipment') return;

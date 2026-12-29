@@ -17,6 +17,7 @@ import {
   createPanel,
   planStripSwap,
   proposeRoutes,
+  planBulk,
   proposeWiring,
 } from '@ed/electrical';
 import { addRoutePath, addWalls, placeDevice, setDeviceFlags, updateDevice } from '@ed/geometry';
@@ -176,6 +177,10 @@ describe('společné chování automatických návrhů', () => {
       () => ({ deviceId: strips().a, catalogCode: 'GEN-LED24-1', scope: 'light' }),
     ],
     ['preview_replace_product', () => ({ id: sockets[1], code: 'GEN-ZAS-2' })],
+    [
+      'preview_bulk_edit',
+      () => ({ deviceIds: sockets, set: { heightMm: 450, cableEntry: 'ceilingConduit' } }),
+    ],
     ['preview_replace_product', () => ({ id: breaker(panelId, 'FA9'), code: 'OEZ-41640' })],
     ['preview_replace_product', () => ({ id: rackSwitch(), code: 'USW-Pro-Max-24-PoE' })],
   ];
@@ -333,5 +338,36 @@ describe('preview_replace_product', () => {
       await expect(call('preview_replace_product', { id, code })).rejects.toThrow(why);
     }
     expect(project()).toBe(before);
+  });
+});
+
+describe('preview_bulk_edit', () => {
+  it('dá stejnou dávku jako editor a odmítne ji celou i se všemi důvody', async () => {
+    run(updateDevice({ id: sockets[0]!, socketLoad: 'pc', heightMm: 700 }));
+    run(setDeviceFlags({ id: sockets[2]!, locked: true }));
+    start();
+    const copyFrom = { deviceId: sockets[0], fields: ['heightMm', 'socketLoad'] };
+    await expect(call('preview_bulk_edit', { deviceIds: sockets, copyFrom })).rejects.toThrow(
+      'Prvek je zamčený.',
+    );
+    expect(pending).toBeNull();
+    const deviceIds = [sockets[1]!];
+    await call('preview_bulk_edit', { deviceIds, copyFrom });
+    expect(pending!.commands).toEqual(
+      planBulk(project(), routing.itemOf, deviceIds, { heightMm: 700, socketLoad: 'pc' }).commands,
+    );
+    expect(pending!.lines.join()).toContain('300 mm → 700 mm');
+  });
+  it('chybné zadání', async () => {
+    start();
+    const deviceIds = sockets;
+    for (const [args, why] of [
+      [{ deviceIds: ['neni'], set: { heightMm: 1 } }, 'Neznámý prvek'],
+      [{ deviceIds }, 'Zadejte set'],
+      [{ deviceIds, set: { heightMm: 300 } }, 'už odpovídá'],
+      [{ deviceIds, set: { label: 'X' } }, 'label'],
+      [{ deviceIds, copyFrom: { deviceId: sockets[0], fields: ['light'] } }, 'Vlastní svícení'],
+    ] as const)
+      await expect(call('preview_bulk_edit', args)).rejects.toThrow(why);
   });
 });

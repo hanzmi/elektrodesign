@@ -69,3 +69,5 @@ export * from './device-swap';
 export * from './project-search';
 export * from './search-kinds';
 export * from './deletion';
+export * from './bulk';
+export * from './bulk-fields';
