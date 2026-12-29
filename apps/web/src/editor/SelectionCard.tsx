@@ -122,7 +122,7 @@ export function SelectionHead(props: HeadProps & { of: Subject }) {
   const custom = customOf(p, props.of);
   const ruleTitle = (id: string) => profile.rules.find((r) => r.id === id)?.title.cs ?? id;
   return (
-    <header className="selection-head" data-testid="selection-head">
+    <header className="selection-head" data-testid="selection-head" data-detail tabIndex={-1}>
       {props.kind && <p className="selection-kind">{props.kind}</p>}
       <h3>{props.title}</h3>
       {props.detail}

@@ -114,6 +114,28 @@ describe('obsluha nástrojů', () => {
     for (const name of ['list_neco', 'approve_proposal', 'toString', 'constructor', '__proto__'])
       await expect(call(name)).rejects.toThrow('Neznámý nástroj');
   });
+  it('list_history vrací názvy kroků od nejnovějšího bez hodnot', async () => {
+    const { proposalId } = await edit([rename('Tajný název')]);
+    session.approve(pending!);
+    expect(await status(proposalId)).toBe('applied');
+    const list = () =>
+      call('list_history') as Promise<{ total: number; items: Record<string, unknown>[] }>;
+    const first = await list();
+    expect(first).toMatchObject({
+      total: 1,
+      items: [
+        {
+          name: 'Schválený návrh MCP',
+          undone: false,
+          commands: [{ type: 'project.rename', count: 1 }],
+        },
+      ],
+    });
+    expect(JSON.stringify(first)).not.toContain('Tajný');
+    store().undo();
+    expect((await list()).items[0]).toMatchObject({ undone: true });
+    await expect(call('list_history', { limit: 1000 })).rejects.toThrow();
+  });
   it('čtení nezaloží návrh a nezmění projekt', async () => {
     for (const { name } of toolsFor('read')) await call(name).catch(() => {});
     expect(pending).toBeNull();

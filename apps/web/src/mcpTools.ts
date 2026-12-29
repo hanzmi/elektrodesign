@@ -198,6 +198,12 @@ export const baseTools = {
       code: str,
     }),
   },
+  list_history: {
+    mode: 'read',
+    description:
+      'Historie změn otevřeného projektu od nejnovější: název kroku, čas, příkazy a zda je krok vrácený. Jen názvy, bez hodnot. Vrátit jde přes undo_proposal jen poslední schválený návrh, ostatní vrací uživatel.',
+    inputSchema: obj({ offset, limit: { type: 'integer', minimum: 1, maximum: 100 } }),
+  },
   proposal_status: {
     mode: 'read',
     description:

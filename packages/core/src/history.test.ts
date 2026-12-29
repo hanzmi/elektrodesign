@@ -100,3 +100,28 @@ it('spojí opakované změny jednoho gesta a zachová pořadí při zpět a vpř
   expect(h.canRedo).toBe(false);
   expect(h.undo().name).toBe('B');
 });
+
+it('krok zná své příkazy a čas; Zpět a Znovu ho přesune beze změny', () => {
+  const { project, user } = fixture();
+  const h = new History(project);
+  const from = Date.now();
+  h.executeBatch(
+    [addFloor({ name: 'A' }), addFloor({ name: 'B' }), renameProject({ name: 'X' })],
+    user,
+    'Návrh',
+  );
+  const [entry] = h.past;
+  expect(entry).toMatchObject({
+    label: 'Návrh',
+    commands: [
+      { type: 'floor.add', count: 2 },
+      { type: 'project.rename', count: 1 },
+    ],
+  });
+  expect(entry!.at).toBeGreaterThanOrEqual(from);
+  h.undo();
+  expect(h.past).toEqual([]);
+  expect(h.future).toEqual([entry]);
+  h.redo();
+  expect(h.past[0]).toBe(entry);
+});

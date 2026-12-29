@@ -2010,7 +2010,8 @@
     "checklist": "Při ověřování sledujte:",
     "tab": {
       "norms": "Přehled norem",
-      "compliance": "Soulad s normami"
+      "compliance": "Soulad s normami",
+      "keys": "Klávesové zkratky"
     },
     "compliance": {
       "intro": "Matice ukazuje jen rozsah kontrol aplikace. Ani nepřítomnost nálezu nepotvrzuje shodu s ČSN. Veřejné údaje katalogu nejsou zněním normy; návrh musí ověřit projektant. Aplikace nenahrazuje revizi.",
@@ -5654,8 +5655,375 @@
       },
       "help": {
         "findings": "nálezy chyby upozornění",
-        "help": "normy pravidla"
+        "help": "normy pravidla klávesové zkratky"
       }
     }
+  },
+  "history": {
+    "title": "Historie změn",
+    "open": "Historie změn",
+    "undo": "Vrátit: {{name}}",
+    "redo": "Znovu: {{name}}",
+    "none": "V tomto otevření projektu ještě není žádná změna.",
+    "hint": "Historie platí, dokud projekt nezavřete nebo nepřepnete. Posun, přiblížení, vrstvy a výběr do ní nepatří.",
+    "current": "Současný stav",
+    "start": "Stav při otevření",
+    "backTo": "Vrátit k tomuto stavu",
+    "forwardTo": "Obnovit až sem",
+    "undone": "vráceno",
+    "times": "{{count}}×",
+    "more": "a další {{count}}",
+    "mcp": "Schválený návrh MCP",
+    "done": "Vráceno: {{name}}",
+    "redone": "Provedeno znovu: {{name}}",
+    "command": {
+      "alarmLink": {
+        "remove": "Smazat připojení zabezpečovačky",
+        "set": "Upravit připojení zabezpečovačky"
+      },
+      "alarmPartition": {
+        "remove": "Smazat oblast zabezpečení",
+        "set": "Upravit oblast zabezpečení"
+      },
+      "alarmUnit": {
+        "remove": "Smazat jednotku zabezpečovačky",
+        "set": "Upravit jednotku zabezpečovačky"
+      },
+      "alarmZone": {
+        "remove": "Smazat zónu zabezpečení",
+        "set": "Upravit zónu zabezpečení"
+      },
+      "assembly": {
+        "create": "Spojit přístroje do rámečku",
+        "join": "Přidat přístroj do rámečku",
+        "move": "Přesunout rámeček",
+        "split": "Rozpojit rámeček",
+        "update": "Upravit rámeček"
+      },
+      "building": {
+        "merge": "Sloučit stavbu"
+      },
+      "busLine": {
+        "add": "Přidat linii KNX",
+        "remove": "Smazat linii KNX",
+        "setOrder": "Změnit pořadí na linii KNX",
+        "update": "Upravit linii KNX"
+      },
+      "busMember": {
+        "remove": "Odebrat účastníka KNX",
+        "set": "Upravit účastníka KNX"
+      },
+      "cable": {
+        "setBends": "Upravit lomy kabelu",
+        "setEntry": "Změnit místo vstupu kabelu",
+        "setFree": "Změnit vedení kabelu mimo trasu",
+        "setLocked": "Zamknout nebo odemknout kabel",
+        "setRoutes": "Změnit trasu kabelu",
+        "setType": "Změnit typ kabelu"
+      },
+      "catalog": {
+        "saveItems": "Uložit položky katalogu"
+      },
+      "circuit": {
+        "remove": "Smazat obvod",
+        "setLoad": "Upravit zatížení obvodu",
+        "setPhase": "Změnit fázi obvodu"
+      },
+      "circuitLabels": {
+        "accept": "Přijmout štítky obvodů",
+        "import": "Načíst štítky obvodů"
+      },
+      "connection": {
+        "bridgeAssembly": "Propojit přístroje v rámečku",
+        "remove": "Odpojit prvek",
+        "set": "Připojit prvek",
+        "setLocked": "Zamknout nebo odemknout připojení",
+        "syncAssemblyBridges": "Srovnat propojení v rámečcích"
+      },
+      "controlLink": {
+        "add": "Přidat ovládání",
+        "key": "Upravit tlačítko ovládání",
+        "remove": "Smazat ovládání",
+        "setOutput": "Změnit výstup ovládání"
+      },
+      "cost": {
+        "removeStatus": "Smazat stav položek",
+        "saveStatus": "Uložit stav položek",
+        "setGroupWaste": "Změnit prořez skupiny",
+        "updateItem": "Upravit položku rozpočtu",
+        "updateSettings": "Upravit nastavení rozpočtu"
+      },
+      "device": {
+        "move": "Přesunout prvek",
+        "place": "Vložit prvek",
+        "proposeBlinds": "Navrhnout pohony žaluzií",
+        "remove": "Smazat prvek",
+        "setFlags": "Zamknout nebo potvrdit prvek",
+        "setInstallMode": "Změnit způsob instalace prvku",
+        "update": "Upravit prvek"
+      },
+      "equipment": {
+        "paste": "Vložit kopii vybavení",
+        "remove": "Smazat vybavení",
+        "save": "Uložit vybavení"
+      },
+      "floor": {
+        "add": "Přidat podlaží",
+        "conduitLayers": "Upravit vrstvy pro vedení",
+        "remove": "Smazat podlaží",
+        "setFlags": "Změnit příznaky podlaží",
+        "setPlacement": "Umístit podlaží",
+        "setUnderlay": "Vložit nebo odebrat podklad",
+        "update": "Upravit podlaží",
+        "updateUnderlay": "Upravit podklad"
+      },
+      "groupAddress": {
+        "remove": "Smazat skupinovou adresu",
+        "set": "Upravit skupinovou adresu"
+      },
+      "heat": {
+        "setRoom": "Upravit vytápění místnosti"
+      },
+      "importProfile": {
+        "save": "Uložit nastavení importu"
+      },
+      "knx": {
+        "sync": {
+          "apply": "Převzít změny z ETS"
+        }
+      },
+      "knxFunction": {
+        "remove": "Smazat funkci KNX",
+        "set": "Upravit funkci KNX"
+      },
+      "lowVoltage": {
+        "settings": "Upravit nastavení slaboproudu"
+      },
+      "netAddress": {
+        "remove": "Smazat síťovou adresu",
+        "set": "Upravit síťovou adresu"
+      },
+      "offer": {
+        "remove": "Smazat nabídku",
+        "save": "Uložit nabídku",
+        "setLocked": "Zamknout nebo odemknout nabídku",
+        "use": "Použít cenu z nabídky"
+      },
+      "opening": {
+        "add": "Přidat otvor",
+        "remove": "Smazat otvor",
+        "update": "Upravit otvor"
+      },
+      "panel": {
+        "acceptReview": "Přijmout návrh rozvaděče",
+        "create": "Vytvořit rozvaděč",
+        "enclosure": "Změnit skříň rozvaděče",
+        "feed": "Změnit přívod rozvaděče",
+        "import": "Načíst přístroje rozvaděče",
+        "layout": "Rozmístit přístroje v rozvaděči",
+        "remove": "Smazat rozvaděč",
+        "setAccessory": "Upravit příslušenství rozvaděče",
+        "setDemandFactor": "Změnit soudobost rozvaděče",
+        "update": "Upravit rozvaděč"
+      },
+      "panelDevice": {
+        "add": "Přidat přístroj do rozvaděče",
+        "duplicate": "Zkopírovat přístroj rozvaděče",
+        "move": "Přesunout přístroj v rozvaděči",
+        "parkFuse": "Změnit umístění pojistky",
+        "remove": "Smazat přístroj rozvaděče",
+        "replace": "Vyměnit přístroj rozvaděče",
+        "setModel": "Změnit výrobek přístroje rozvaděče",
+        "setProtection": "Upravit parametry jištění",
+        "unpin": "Uvolnit polohu přístroje v rozvaděči",
+        "update": "Upravit přístroj rozvaděče"
+      },
+      "passage": {
+        "approve": "Schválit prostup",
+        "remove": "Smazat prostup",
+        "save": "Uložit prostup"
+      },
+      "photometry": {
+        "remove": "Smazat křivku svítivosti",
+        "save": "Uložit křivku svítivosti"
+      },
+      "plan": {
+        "import": "Načíst půdorys",
+        "setFlags": "Zamknout nebo potvrdit část půdorysu"
+      },
+      "portLink": {
+        "remove": "Odpojit port",
+        "set": "Připojit port"
+      },
+      "procurement": {
+        "set": "Upravit nákup"
+      },
+      "project": {
+        "deleteDiaryEntry": "Smazat zápis v deníku",
+        "deleteInvoice": "Smazat doklad",
+        "materialPrice": "Změnit cenu materiálu",
+        "rename": "Přejmenovat projekt",
+        "saveDiaryEntry": "Uložit zápis v deníku",
+        "saveInvoice": "Uložit doklad",
+        "setAutoRoute": "Změnit nastavení návrhu tras",
+        "setCableReserves": "Změnit rezervy kabelů",
+        "setCableSizing": "Změnit nastavení dimenzování kabelů",
+        "setEnergy": "Upravit energie a FVE",
+        "setGroupAddressScheme": "Změnit schéma skupinových adres",
+        "setHeat": "Změnit nastavení tepelných ztrát",
+        "setInstallMode": "Změnit výchozí způsob instalace",
+        "setKnxScheme": "Změnit schéma KNX",
+        "setLedMaxDrop": "Změnit povolený úbytek LED pásků",
+        "setLoads": "Změnit nastavení zatížení",
+        "setMasonrySpec": "Změnit nastavení zdiva",
+        "setProtection": "Změnit nastavení ochran",
+        "setRoutingWeight": "Změnit váhy tras",
+        "setRuleOverride": "Změnit hodnotu pravidla",
+        "setServices": "Změnit nastavení rozvodů TZB",
+        "setStripSpec": "Změnit údaje LED pásku",
+        "updatePlacementDefaults": "Změnit výchozí výšky prvků",
+        "updateSettings": "Změnit nastavení projektu"
+      },
+      "protection": {
+        "remove": "Smazat ochrannou zónu",
+        "save": "Uložit ochrannou zónu"
+      },
+      "rack": {
+        "create": "Vytvořit rack",
+        "remove": "Smazat rack",
+        "update": "Upravit rack"
+      },
+      "rackDevice": {
+        "add": "Přidat zařízení do racku",
+        "remove": "Smazat zařízení racku",
+        "setModel": "Změnit výrobek zařízení racku",
+        "update": "Upravit zařízení racku"
+      },
+      "rackLink": {
+        "remove": "Smazat propojení v racku",
+        "set": "Upravit propojení v racku"
+      },
+      "review": {
+        "accept": "Potvrdit rozpoznané objekty"
+      },
+      "room": {
+        "add": "Přidat místnost",
+        "detectAll": "Rozpoznat místnosti",
+        "remove": "Smazat místnost",
+        "update": "Upravit místnost"
+      },
+      "route": {
+        "addPath": "Přidat trasu",
+        "addRiser": "Přidat stoupačku",
+        "applyNet": "Použít navrženou síť tras",
+        "moveNode": "Posunout bod trasy",
+        "remove": "Smazat trasu",
+        "removeEdge": "Smazat úsek trasy",
+        "removeNode": "Smazat bod trasy",
+        "rename": "Přejmenovat trasu",
+        "setDiscipline": "Změnit určení trasy",
+        "setEdgeHeight": "Změnit výšku úseku trasy",
+        "setEdgeLocked": "Zamknout nebo odemknout úsek trasy",
+        "setEdgeRoute": "Zařadit úsek k trase",
+        "splitEdge": "Rozdělit úsek trasy",
+        "updateEdge": "Upravit úsek trasy"
+      },
+      "site": {
+        "removeCost": "Smazat výdaj",
+        "removeInspection": "Smazat kontrolu",
+        "save": "Uložit údaje o stavbě",
+        "saveCost": "Uložit výdaj",
+        "saveInspection": "Uložit kontrolu",
+        "saveStages": "Upravit etapy",
+        "setCoverConsent": "Změnit souhlas se zakrytím",
+        "setOwnRate": "Změnit sazbu vlastní práce",
+        "setWeatherStation": "Změnit zdroj počasí"
+      },
+      "unit": {
+        "remove": "Smazat zařízení TZB",
+        "save": "Uložit zařízení TZB"
+      },
+      "vlan": {
+        "remove": "Smazat VLAN",
+        "set": "Upravit VLAN"
+      },
+      "wall": {
+        "addPolyline": "Nakreslit stěny",
+        "horizontalDepth": "Změnit hloubku vodorovné drážky",
+        "join": "Spojit stěny",
+        "move": "Posunout stěnu",
+        "remove": "Smazat stěnu",
+        "split": "Rozdělit stěnu",
+        "update": "Upravit stěnu"
+      },
+      "wallNode": {
+        "move": "Posunout roh stěny"
+      }
+    }
+  },
+  "menu": {
+    "title": "Nabídka: {{name}}",
+    "many": "Vybráno {{count}}",
+    "detail": "Vlastnosti",
+    "show": "Ukázat ve výkresu",
+    "openPanel": "Otevřít rozvaděč",
+    "openRack": "Otevřít rack",
+    "duplicate": "Duplikovat",
+    "repeat": "Vložit stejný typ",
+    "disconnect": "Skrýt připojení",
+    "remove": "Smazat",
+    "split": "Rozpojit rámeček",
+    "locked": "Objekt nebo jeho obsah je zamčený. Nejdřív zrušte zámek.",
+    "contents": "Smaže se i vybavení skříně, přístrojů: {{count}}. Pokračovat? Krok jde vzít zpět.",
+    "nothingCopied": "Nejdřív něco zkopírujte.",
+    "kind": {
+      "wall": "Stěna",
+      "opening": "Otvor",
+      "room": "Místnost",
+      "zone": "Ochranná zóna",
+      "wallNode": "Roh stěny",
+      "assembly": "Rámeček",
+      "routeNode": "Bod trasy",
+      "routeEdge": "Úsek trasy",
+      "unit": "Zařízení TZB"
+    }
+  },
+  "shortcut": {
+    "intro": "Zkratky neplatí, když píšete do pole. Tam Delete, Enter i Ctrl+Z upravují jen text.",
+    "group": {
+      "everywhere": "Kdekoli",
+      "plan": "Výkres",
+      "draw": "Kreslení",
+      "list": "Rozvaděč, rack a tabulky",
+      "field": "Pole a okna"
+    },
+    "search": "Najít funkci nebo objekt",
+    "undo": "Vrátit poslední změnu projektu",
+    "redo": "Znovu provést vrácenou změnu",
+    "menu": "Místní nabídka vybraného objektu. Stejně funguje pravé tlačítko a na dotykové obrazovce podržení prstu.",
+    "detail": "Otevřít detail vybraného objektu. Stejně funguje dvojklik.",
+    "delete": "Smazat výběr. Zamčené objekty nesmaže, rozvaděč nebo rack s přístroji se zeptá.",
+    "select": "Výběr",
+    "wall": "Stěna",
+    "opening": "Otvor",
+    "room": "Místnost",
+    "device": "Prvek",
+    "route": "Trasa",
+    "riser": "Stoupačka",
+    "arrows": "Posunout výběr o krok mřížky. Shift posouvá po 100 mm, Alt po 1 mm.",
+    "exact": "Zadat přesný posun, potvrdí ho šipka",
+    "copy": "Kopírovat, vložit a duplikovat výběr",
+    "fit": "Zobrazit celé podlaží",
+    "zoom": "Přiblížit a oddálit",
+    "finish": "Dokončit stěny, místnost nebo trasu",
+    "cancel": "Zrušit rozkreslené. Další stisk vypne nástroj.",
+    "right": "Dokončit stěny nebo trasu",
+    "listDetail": "Vybrat přístroj, u vybraného přejít na detail",
+    "listMove": "Přesunout přístroj v rozvaděči",
+    "fieldEnter": "Potvrdit hodnotu",
+    "fieldEscape": "Vrátit původní hodnotu",
+    "fieldUndo": "Vrátit psaní v poli, projekt se nezmění",
+    "windowEscape": "Zavřít nejvyšší okno. Rozepsané změny se nejdřív zeptají.",
+    "windowUndo": "V okně s průběžným ukládáním vrátit změny provedené v tomto okně"
   }
 }

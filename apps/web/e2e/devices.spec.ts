@@ -250,8 +250,8 @@ test('nabídka elektroprvku vloží stejný typ jednou a smaže cílový prvek',
   await selectMode(page);
   const at = await screen(page, 1000, 200);
   await page.mouse.click(at.x, at.y, { button: 'right' });
-  const menu = page.getByTestId('device-menu');
-  await menu.getByRole('button', { name: 'Vložit stejný typ' }).click();
+  const menu = page.getByTestId('object-menu');
+  await menu.getByRole('menuitem', { name: 'Vložit stejný typ' }).click();
   await expect(page.getByTestId('device-repeat')).toBeVisible();
   await clickMm(page, 2400, 300);
   await expect(stats(page)).toContainText('Prvky: 2');

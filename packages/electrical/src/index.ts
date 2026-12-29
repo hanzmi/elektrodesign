@@ -68,3 +68,4 @@ export * from './routing/space-check';
 export * from './device-swap';
 export * from './project-search';
 export * from './search-kinds';
+export * from './deletion';

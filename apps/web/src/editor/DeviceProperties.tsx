@@ -10,7 +10,6 @@ import { INSTALL_MODES, type Id, type InstallMode } from '@ed/core';
 import { isContact, isExtraLowVoltage, isPowered, setDeviceInstallMode } from '@ed/electrical';
 import {
   createAssembly,
-  removeDevice,
   resolveDevice,
   setDeviceFlags,
   snapToOpening,
@@ -20,6 +19,7 @@ import {
   moveDevice,
 } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { NumberField, SelectField, TextField } from './fields';
@@ -31,7 +31,6 @@ import { useAssemblyBridge } from './bridges';
 import { Section, SelectionCard, useDevicePlace } from './SelectionCard';
 import { LinkStatus } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
-import { Action } from '../ui/controls';
 
 /** Dosah hledání okna pro navázání prvku (mm). */
 const BIND_REACH_MM = 600;
@@ -203,9 +202,7 @@ export function DeviceProperties(props: { id: Id }) {
           {t('entity.locked')}
         </label>
       </Section>
-      <Action kind="danger" onClick={() => dispatch(removeDevice({ id: d.id }))}>
-        {t('action.delete')}
-      </Action>
+      <RemoveButton of={{ kind: 'device', id: d.id }} />
     </SelectionCard>
   );
 }

@@ -88,6 +88,7 @@ export function WallDimensions(props: {
                   fill={color}
                   // bílý obrys: čitelné i přes čáru vodiče
                   stroke="#fff"
+                  name="handle"
                   strokeWidth={px(3)}
                   fillAfterStrokeEnabled
                   onMouseEnter={(e) => {

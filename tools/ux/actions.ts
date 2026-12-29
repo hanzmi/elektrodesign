@@ -53,6 +53,7 @@ const a = (
 const FULL: Extra = { mode: 'úplný' };
 const PROJECT = 'Projekt a nastavení';
 const SEARCH = 'Rychlé hledání a oblíbené';
+const LOCAL = 'Místní nabídka, mazání a historie';
 const PLAN = 'Import půdorysu a podklad';
 const WALLS = 'Stěny a otvory';
 const DEVICES = 'Prvky a rámečky';
@@ -252,6 +253,25 @@ export const actions: Action[] = [
     'plan-editor',
     'Zálohy a obnova',
     { when: 'Jen když start našel odložený projekt.' },
+  ),
+  a(
+    'object.menu',
+    'Místní nabídka objektu nebo výběru',
+    'Pravé tlačítko nebo podržení prstu na objektu ve výkresu, v rozvaděči, racku a tabulkách',
+    'Beze změny',
+    { 'editor/ObjectMenu.tsx': ['*'] },
+    'object-menu devices guide',
+    LOCAL,
+    { key: 'Shift+F10, klávesa nabídky. Enter otevře detail', when: 'Je vybraný objekt.' },
+  ),
+  a(
+    'app.history',
+    'Zobrazit historii a vrátit se k vybranému stavu',
+    'Titulek → Historie změn',
+    'Společná lišta → Historie změn',
+    { 'HistoryPanel.tsx': ['*'] },
+    'object-menu',
+    LOCAL,
   ),
   a(
     'app.search',
@@ -627,18 +647,15 @@ export const actions: Action[] = [
     'Pravý panel → Smazat, lišta u výběru, místní nabídka',
     'Výkres → výběr',
     {
-      'editor/Panels.tsx': ['action.delete'],
-      'editor/DeviceProperties.tsx': ['action.delete'],
+      'editor/RemoveButton.tsx': ['action.delete'],
       'editor/RouteProperties.tsx': ['route.delete'],
-      'editor/ProtectionPanel.tsx': ['action.delete'],
-      'editor/EquipmentPanel.tsx': ['action.delete'],
       'editor/EquipmentTools.tsx': ['onClick'],
     },
-    'devices panel-view',
+    'devices panel-view object-menu',
     'Prvky a rámečky',
     {
       key: 'Delete, Backspace',
-      when: 'Smaže i zamčený výběr bez upozornění. U rámečku klávesa jen rozloží rámeček.',
+      when: 'Zamčený výběr odmítne, na rozvaděč nebo rack s přístroji se zeptá. Rámeček jen rozpojí.',
     },
   ),
   a(

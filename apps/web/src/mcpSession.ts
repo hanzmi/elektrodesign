@@ -22,6 +22,7 @@ import { listCatalog, listGeometry, renderPlan } from './mcpRead';
 import { scopedOptions } from './mcpProducts';
 import { routingProposal } from './mcpRouting';
 import { type baseTools, editorTools } from './mcpTools';
+import { MCP_STEP, historyName } from './historyText';
 import { useProjectStore } from './store';
 
 /** Co relace potřebuje od aplikace. Testy dodají náhradu bez DOM. */
@@ -241,6 +242,29 @@ export function createMcpSession(host: McpHost) {
       return format === 'xml' ? { xml: content } : { csv: content };
     },
     list_room_templates: ({ p, args }) => listRoomTemplates(p, args),
+    list_history: ({ args }) => {
+      const { offset, limit } = z
+        .strictObject({
+          offset: z.int().nonnegative().default(0),
+          limit: z.int().min(1).max(100).default(25),
+        })
+        .parse(args);
+      const { past, future } = useProjectStore.getState().history;
+      const steps = [
+        ...future.map((e) => ({ e, undone: true })),
+        ...past.map((e) => ({ e, undone: false })).reverse(),
+      ];
+      return {
+        total: steps.length,
+        offset,
+        items: steps.slice(offset, offset + limit).map(({ e, undone }) => ({
+          name: historyName(e),
+          at: new Date(e.at).toISOString(),
+          undone,
+          commands: e.commands,
+        })),
+      };
+    },
     proposal_status: ({ args }) => {
       const { proposalId, offset } = statusInput(args);
       return status(known(proposalId ?? [...statuses.keys()].at(-1)), offset);
@@ -425,7 +449,7 @@ export function createMcpSession(host: McpHost) {
     const chosen = pending.select?.(excluded);
     s.batch(
       chosen?.commands ?? pending.commands,
-      'Návrh MCP',
+      MCP_STEP,
       replay(pending.generated ?? [], pending.automation),
     );
     const { commandError: error, project: after } = useProjectStore.getState();

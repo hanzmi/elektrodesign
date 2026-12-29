@@ -74,6 +74,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react-components';
 import { useTranslation } from 'react-i18next';
 import { PanelPalette } from './PanelPalette';
+import { focusDetail } from '../objectActions';
 import { type PanelSub, ids, useProjectStore } from '../store';
 import { DcBars } from './DcBars';
 import { PanelCheck } from './PanelCheck';
@@ -1117,7 +1118,9 @@ function Front(props: {
                   onKeyDown={(ev) => {
                     if (ev.key === 'Enter' || ev.key === ' ') {
                       ev.preventDefault();
-                      pick(fuseOwner(pd.id) ?? pd.id);
+                      // vybraný přístroj Enter otevře
+                      if (props.selected === pd.id && ev.key === 'Enter') focusDetail();
+                      else pick(fuseOwner(pd.id) ?? pd.id);
                     }
                     const dir = ARROWS[ev.key];
                     if (!dir || ev.ctrlKey || ev.metaKey || ev.altKey) return;

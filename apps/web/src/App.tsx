@@ -1,19 +1,6 @@
-import { removeUnit } from '@ed/services';
 import { StartProject } from './StartProject';
 import { EquipmentCatalog } from './editor/EquipmentPanel';
-import { type Id, type Point, renameProject } from '@ed/core';
-import {
-  removeDevice,
-  removeEquipment,
-  removeProtection,
-  removeOpening,
-  removeRoom,
-  removeRouteEdge,
-  removeRouteNode,
-  removeWall,
-  splitAssembly,
-} from '@ed/geometry';
-import { removePanelDevice } from '@ed/electrical';
+import { type Point, renameProject } from '@ed/core';
 import { EdcError, loadEdc, saveEdc, usedAssets } from '@ed/io';
 import { Logo } from './ui/Logo';
 import { theme } from './ui/theme';
@@ -70,6 +57,10 @@ import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
 import { BugReport } from './BugReport';
 import { appActions } from './functions';
+import { HistoryButton } from './HistoryPanel';
+import { historyName } from './historyText';
+import { ObjectMenu } from './editor/ObjectMenu';
+import { removeObjects, selectedTargets } from './objectActions';
 import { Favorites, QuickSearch } from './QuickSearch';
 import { Ribbon } from './Ribbon';
 import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
@@ -101,19 +92,7 @@ const ImportDialog = lazy(() =>
 export function App() {
   const { t } = useTranslation();
   const store = useProjectStore();
-  const {
-    project,
-    canUndo,
-    canRedo,
-    dispatch,
-    undo,
-    redo,
-    replace,
-    assets,
-    tool,
-    setTool,
-    selection,
-  } = store;
+  const { project, canUndo, canRedo, dispatch, undo, redo, replace, assets, tool, setTool } = store;
   const [nameDraft, setNameDraft] = useState(project.name);
   const [message, setMessage] = useState<{
     kind: 'error' | 'info';
@@ -192,14 +171,18 @@ export function App() {
     appActions.openFile = () => fileInput.current?.click();
     appActions.wizard = () => launch();
   });
+  const lastDone = store.history.past.at(-1);
+  const lastUndone = store.history.future.at(-1);
+  const undoName = lastDone && historyName(lastDone);
+  const redoName = lastUndone && historyName(lastUndone);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const [legendHost, setLegendHost] = useState<HTMLDivElement | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
   const size = useSize(canvasBox);
   const { catalog } = useCatalog();
   const setLibrary = useProjectStore((s) => s.setLibrary);
-  const multi = useProjectStore((s) => s.multi);
   const mainView = useProjectStore((s) => s.mainView);
+  const commandError = useProjectStore((s) => s.commandError);
   const proposalOpen = useProjectStore((s) => s.proposalOpen);
   const autoRouteOpen = useProjectStore((s) => s.autoRouteOpen);
   const importOpen = useProjectStore((s) => s.importOpen);
@@ -456,64 +439,18 @@ export function App() {
       }
       // Domů výkres zakrývá, mazat a měnit nástroj pod ním nejde
       if (home) return;
-      // rozvaděč: Delete smaže vybraný přístroj
-      if (
-        mainView === 'panel' &&
-        (k === 'delete' || k === 'backspace') &&
-        !e.ctrlKey &&
-        !e.metaKey
-      ) {
-        const { panelSelection, setPanelSelection } = useProjectStore.getState();
-        if (e.repeat || !panelSelection || !project.panelDevices[panelSelection]) return;
+      const planTarget = isPlanShortcutTarget(e);
+      // mazání výběru i bez fokusu (např. po opuštění pole), písmenné zkratky jen z půdorysu
+      if ((k === 'delete' || k === 'backspace') && !e.ctrlKey && !e.metaKey) {
+        if (e.repeat || (mainView === 'plan' && !(planTarget || e.target === document.body)))
+          return;
+        const targets = selectedTargets();
+        if (!targets.length) return;
         e.preventDefault();
-        run(() => {
-          dispatch(removePanelDevice({ id: panelSelection }));
-          setPanelSelection(null);
-        });
+        run(() => removeObjects(targets));
         return;
       }
       if (e.ctrlKey || e.metaKey || mainView !== 'plan') return;
-      // mazání výběru i bez fokusu (např. po opuštění pole), písmenné zkratky jen z půdorysu
-      const planTarget = isPlanShortcutTarget(e);
-      if (k === 'delete' || k === 'backspace') {
-        if (e.repeat || !(planTarget || e.target === document.body)) return;
-        if (tool === 'equipment') {
-          if (!store.equipmentIds.length) return;
-          e.preventDefault();
-          run(() =>
-            store.batch(
-              store.equipmentIds.map((id) => removeEquipment({ id })),
-              'equipment.remove',
-            ),
-          );
-          return;
-        }
-        if (multi.length === 0 && !selection) return;
-        e.preventDefault();
-        if (multi.length > 0) {
-          run(() =>
-            store.batch(
-              multi.map((id) => removeDevice({ id })),
-              'device.remove',
-            ),
-          );
-          return;
-        }
-        if (!selection) return;
-        const id = selection.id as Id;
-        run(() => {
-          if (selection.kind === 'device') dispatch(removeDevice({ id }));
-          if (selection.kind === 'assembly') dispatch(splitAssembly({ id }));
-          if (selection.kind === 'zone') dispatch(removeProtection({ id }));
-          if (selection.kind === 'wall') dispatch(removeWall({ id }));
-          if (selection.kind === 'opening') dispatch(removeOpening({ id }));
-          if (selection.kind === 'room') dispatch(removeRoom({ id }));
-          if (selection.kind === 'routeNode') dispatch(removeRouteNode({ id }));
-          if (selection.kind === 'routeEdge') dispatch(removeRouteEdge({ id }));
-          if (selection.kind === 'unit') dispatch(removeUnit({ id }));
-        });
-        return;
-      }
       if (!planTarget) return;
       const map: Record<string, typeof tool> = {
         v: 'select',
@@ -583,7 +520,10 @@ export function App() {
           </span>
           <div className="history-tools">
             {' '}
-            <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
+            <Tooltip
+              content={`${undoName ? t('history.undo', { name: undoName }) : t('action.undo')} (Ctrl+Z)`}
+              relationship="description"
+            >
               <Button
                 appearance="transparent"
                 className="titlebar-btn"
@@ -594,7 +534,10 @@ export function App() {
                 aria-label={t('action.undo')}
               />
             </Tooltip>
-            <Tooltip content={`${t('action.redo')} (Ctrl+Y)`} relationship="description">
+            <Tooltip
+              content={`${redoName ? t('history.redo', { name: redoName }) : t('action.redo')} (Ctrl+Y)`}
+              relationship="description"
+            >
               <Button
                 appearance="transparent"
                 className="titlebar-btn"
@@ -605,6 +548,7 @@ export function App() {
                 aria-label={t('action.redo')}
               />
             </Tooltip>
+            <HistoryButton disabled={!ready || busy} />
           </div>
           <Favorites simple={simple} disabled={!ready || busy} />
           <QuickSearch key={project.id} simple={simple} disabled={!ready || busy} />
@@ -716,6 +660,12 @@ export function App() {
               <div className="nav-bars">
                 {mainView === 'plan' ? <BackToView /> : <BackBar />}
                 <FindingsBar />
+                {/* výkres a rozvaděč ukazují odmítnutou změnu samy */}
+                {mainView === 'rack' && commandError && (
+                  <Notice kind="error">
+                    {t('editor.commandRejected', { message: commandError })}
+                  </Notice>
+                )}
               </div>
             )}
             {!home && mainView === 'topology' && <Topology />}
@@ -729,6 +679,7 @@ export function App() {
             <AreaWindows />
             <FindingsPanel />
             <HelpPanel />
+            <ObjectMenu />
 
             <div className="canvas" ref={canvasBox} hidden={!!home || mainView !== 'plan'}>
               {ready && size && (

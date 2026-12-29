@@ -108,6 +108,7 @@ export function EquipmentHandles({
           stroke={color}
           strokeWidth={px(2)}
           draggable
+          name="handle"
           onClick={(ev) => {
             ev.cancelBubble = true;
             if (i === 4) save(rotate(1));
@@ -236,6 +237,7 @@ export function Clearances({
               />
             ))}
             <Text
+              name="handle"
               onClick={(ev) => {
                 ev.cancelBubble = true;
                 edit(at, length, reposition);

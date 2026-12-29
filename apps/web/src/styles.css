@@ -3230,10 +3230,6 @@ button.linklike.ctl {
   max-height: calc(100% - 10px);
   overflow: auto;
 }
-.equipment-tools.context {
-  flex-direction: column;
-  width: 215px;
-}
 .app .equipment-tools button {
   border: 0;
   background: white;
@@ -3249,13 +3245,9 @@ button.linklike.ctl {
   font-size: 13px;
 }
 /* Šířku lišty počítá EquipmentTools z tlačítek 34 px. */
-.app .equipment-tools:not(.context) button {
+.app .equipment-tools button {
   width: 34px;
   padding: 0;
-}
-.app .equipment-tools.context button {
-  justify-content: flex-start;
-  padding: 0 9px;
 }
 .app .equipment-tools button:last-child {
   color: var(--ui-danger);

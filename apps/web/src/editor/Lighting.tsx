@@ -1,4 +1,5 @@
 import { roomChoices } from '@ed/geometry';
+import { removeObject } from '../objectActions';
 import { StripForm } from './StripForm';
 import { StripSwap } from './StripSwap';
 import { stripSettings } from '../stripTypes';
@@ -34,7 +35,6 @@ import {
   lerp,
   segmentIntersection,
   moveDevice,
-  removeDevice,
   placeDevice,
   updateDevice,
   distance,
@@ -209,7 +209,7 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
   }
   function erase() {
     if (!current || current.d.locked) return;
-    dispatch(removeDevice({ id: current.d.id }));
+    if (!removeObject('device', current.d.id)) return;
     select(null);
     mode(null);
   }
