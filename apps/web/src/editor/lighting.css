@@ -43,6 +43,7 @@ dialog.lux {
 .lux-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 336px;
+  align-items: start;
 }
 .lux section,
 .lux aside {
@@ -51,8 +52,21 @@ dialog.lux {
 }
 .lux aside {
   background: var(--ui-surface-soft);
+}
+.lux-body > section,
+.lux aside {
   max-height: calc(94vh - 118px);
   overflow: auto;
+}
+/* Výsledky a mapa zůstávají vidět i při regulaci pod nimi. */
+@media (min-width: 821px) and (min-height: 760px) {
+  .lux-live {
+    position: sticky;
+    top: -20px;
+    z-index: 1;
+    padding-bottom: 6px;
+    background: white;
+  }
 }
 .lux aside .lux-tools button {
   padding: 5px 8px;
@@ -172,7 +186,7 @@ dialog.lux aside .lux-curve > label > input[type='checkbox'] {
   text-align: left;
   width: 100%;
 }
-.lux aside .lux-row label {
+.lux .lux-row label {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -181,7 +195,7 @@ dialog.lux aside .lux-curve > label > input[type='checkbox'] {
   font-size: 13px;
   font-weight: 600;
 }
-.lux aside .lux-row label span {
+.lux .lux-row label span {
   width: 84px;
 }
 .lux-row input[type='range'] {
@@ -207,6 +221,7 @@ dialog.lux aside .lux-curve > label > input[type='checkbox'] {
   .lux-body {
     display: block;
   }
+  .lux-body > section,
   .lux aside {
     max-height: none;
   }
@@ -354,29 +369,49 @@ dialog.lux .lux-hint[role='alert'] {
   margin-bottom: 8px;
   font-size: 13px;
 }
-.lux-cct {
+/* skupina a regulace: jiný druh změny než vlastnosti světla nad nimi */
+.lux .lux-part,
+.lux .lux-preview {
+  margin: 14px 0;
+  padding: 10px 12px;
   background: white;
-  border: 1px solid #d5e0ec;
-  padding: 12px;
+  border: 1px solid var(--ui-line);
   border-radius: 10px;
-  margin-bottom: 12px;
 }
-.lux-cct label {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  margin-top: 8px;
+.lux .lux-preview {
+  background: var(--ui-surface-soft);
 }
-.lux-cct input[type='range'] {
-  width: 100%;
+.lux-preview h3,
+.lux-part h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.lux-part ul {
   margin: 6px 0;
-  accent-color: #d67a1a;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
 }
-.lux-cct > div:nth-of-type(2) input[type='range'] {
-  accent-color: #217fc1;
+.lux-part li + li {
+  margin-top: 6px;
 }
-.lux-cct .lux-fields {
-  margin: 0 0 8px;
+.lux-part li small {
+  display: block;
+}
+.lux-impact {
+  margin-top: 8px;
+  padding: 10px;
+  border-left: 3px solid var(--ui-accent-strong);
+  background: var(--ui-surface-soft);
+  font-size: 13px;
+}
+.lux-rows {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+.lux-rows .lux-row {
+  margin: 0;
 }
 .lux .strip-form fieldset {
   margin: 0;

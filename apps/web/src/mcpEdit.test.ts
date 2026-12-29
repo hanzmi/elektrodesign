@@ -275,6 +275,20 @@ it('počítá CCT bez DOM, sdílí jas a respektuje schválení skupiny', () => 
   const calc = (settings: object[]) =>
     runFeature('simulate_lighting', history.state, opts.itemOf, { roomId: ids['$r'], settings });
   expect(calc([])).toMatchObject({ watts: 40, averageLux: expect.any(Number) });
+  // společné světlo zapojené za sebou, přívod ke zdroji zatím chybí
+  expect(calc([])).toMatchObject({
+    stripGroups: [
+      {
+        state: 'none',
+        others: [],
+        overlaps: [],
+        feeds: [
+          { id: a, behind: null, to: null },
+          { id: b, behind: a, to: null },
+        ],
+      },
+    ],
+  });
   expect(calc([{ deviceId: a, levelPct: 50, coolPct: 0 }])).toMatchObject({ watts: 14 });
   expect(() => calc([{ deviceId: a, levelPct: 101 }])).toThrow();
   expect(() =>

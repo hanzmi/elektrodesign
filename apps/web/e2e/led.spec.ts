@@ -319,6 +319,7 @@ test('zapojená dvojice jednobarevných pásků vyměněná v Osvětlení za CCT
 
   await page.getByRole('button', { name: 'Osvětlení', exact: true }).click();
   await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Spojit světlo' }).click();
   const lux = page.locator('dialog.lux');
   await expect(lux.getByTestId('strip-kind')).toHaveText('Teď použitý: 1 barva');
   await expect(lux.getByTestId('strip-swap-pending')).toHaveCount(0);

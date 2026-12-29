@@ -21,6 +21,8 @@ import {
   isExtraLowVoltage,
   isInputModule,
   isPowered,
+  ledChannelCount,
+  ledSpan,
   traceToPanel,
 } from './connections';
 
@@ -335,4 +337,66 @@ export function planStripLinks(p: Project, itemOf: ItemOf, ids: readonly Id[]) {
       links.push({ deviceId, to: { kind: 'device', deviceId: anchor } });
     }
   return { links, error: '', powered: !!powered && !!traceToPanel(p, powered).terminal };
+}
+
+export interface StripFeed {
+  id: Id;
+  /** Prvek, za který je úsek zapojený. */
+  behind: Id | null;
+  /** Skutečný kanál, který úsek řídí nebo napájí; null = přívod chybí. */
+  to:
+    | { kind: 'panel'; panelDeviceId: Id; channels: number[] }
+    | { kind: 'controller' | 'supply'; deviceId: Id }
+    | null;
+}
+
+const feedKey = (f: StripFeed) =>
+  f.to && (f.to.kind === 'panel' ? `${f.to.panelDeviceId}/${f.to.channels}` : f.to.deviceId);
+
+function stripFeed(p: Project, itemOf: ItemOf, id: Id): StripFeed {
+  const { path, terminal } = traceToPanel(p, id);
+  const own = connectionOfDevice(p, id)?.to;
+  const behind = own?.kind === 'device' ? own.deviceId : null;
+  const role = (x: Id) => itemOf(p.devices[x]?.catalogCode ?? '')?.led?.role;
+  for (const kind of ['controller', 'supply'] as const) {
+    const deviceId = path.find((x) => role(x) === kind);
+    if (deviceId) return { id, behind, to: { kind, deviceId } };
+  }
+  const to = terminal && connectionOfDevice(p, path.at(-1)!)?.to;
+  if (to?.kind !== 'panelDevice') return { id, behind, to: null };
+  const channels = ledSpan(to, ledChannelCount(itemOf(p.devices[id]!.catalogCode)));
+  return { id, behind, to: { kind: 'panel', panelDeviceId: to.panelDeviceId, channels } };
+}
+
+/** Skutečné přívody úseků jednoho světla: společný kanál, chybějící přívod a střet kanálů. */
+export function stripFeeds(p: Project, itemOf: ItemOf, ids: readonly Id[]) {
+  const isStrip = (id: Id) => itemOf(p.devices[id]?.catalogCode ?? '')?.led?.role === 'strip';
+  const feeds = ids.filter(isStrip).map((id) => stripFeed(p, itemOf, id));
+  const keys = new Set(feeds.map(feedKey));
+  const missing = keys.delete(null);
+  const state: 'none' | 'missing' | 'conflict' | 'shared' =
+    keys.size > 1 ? 'conflict' : keys.size === 0 ? 'none' : missing ? 'missing' : 'shared';
+  const rest = Object.keys(p.devices)
+    .filter((id) => !ids.includes(id as Id) && isStrip(id as Id))
+    .map((id) => stripFeed(p, itemOf, id as Id));
+  return {
+    feeds,
+    state,
+    /** Pásky mimo skupinu na stejném kanálu; svítí s ní. */
+    others: rest.filter((f) => keys.has(feedKey(f))).map((f) => f.id),
+    /** Pásky mimo skupinu, které zabírají jen část jejích kanálů. */
+    overlaps: rest
+      .filter(
+        (f) =>
+          !keys.has(feedKey(f)) &&
+          feeds.some(
+            (g) =>
+              g.to?.kind === 'panel' &&
+              f.to?.kind === 'panel' &&
+              g.to.panelDeviceId === f.to.panelDeviceId &&
+              g.to.channels.some((c) => f.to?.kind === 'panel' && f.to.channels.includes(c)),
+          ),
+      )
+      .map((f) => f.id),
+  };
 }
