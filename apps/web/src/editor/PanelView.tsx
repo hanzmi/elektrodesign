@@ -69,6 +69,7 @@ import {
   panelWiring,
 } from '@ed/electrical';
 import type { TFunction } from 'i18next';
+import { DisconnectButton } from './DisconnectButton';
 import { SelectionHead } from './SelectionCard';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react-components';
@@ -1987,6 +1988,7 @@ function DeviceDetail(props: {
       >
         {t('panelDevice.duplicate')}
       </button>
+      <DisconnectButton id={pd.id} />
       <h4>{t('panelView.place')}</h4>
       <p className="meta" data-testid="pd-position">
         {pd.slot

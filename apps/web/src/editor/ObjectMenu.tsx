@@ -20,6 +20,7 @@ import {
   useNavStore,
 } from '../navigate';
 import {
+  actuatorDisconnect,
   focusDetail,
   openPlanDetail,
   planActions,
@@ -210,6 +211,7 @@ function rowMenu(
   switch (rowObject(id)) {
     case 'panelDevices': {
       const pd = p.panelDevices[id]!;
+      const off = actuatorDisconnect(p, id);
       const used = [...new Set(outputUsage(p, id).flatMap((u) => u.devices))];
       return {
         name: `${p.panels[pd.panelId]?.label ?? ''}/${pd.label}`,
@@ -229,6 +231,9 @@ function rowMenu(
           },
           ...(used.length
             ? [{ key: 'show', label: t('menu.show'), run: () => showCircuitInPlan(id, used) }]
+            : []),
+          ...(off
+            ? [{ key: 'disconnectAll', label: off.label, refusal: off.refusal, run: off.run }]
             : []),
           ...removal(t, [{ kind: 'panelDevice', id }]),
         ],

@@ -27,6 +27,8 @@ import {
   createPanel,
   disconnectDevice,
   disconnectAll,
+  disconnectPanelDevice,
+  panelDeviceConnections,
   removePanel,
   removePanelDevice,
   replacePanelDevice,
@@ -236,6 +238,52 @@ describe('připojení prvků (Připojit k)', () => {
     s.run(disconnectAll({}));
     expect(s.p.connections).toEqual({});
     expect(s.p.devices[c]).toBeDefined();
+  });
+
+  it('odpojení všech prvků z aktoru nechá ostatní přístroje, řetězy, tlačítka i zamčené větve', () => {
+    const s = setup();
+    const ak = s.pd('AK1', 'knxActuator', { channelType: 'switch', channels: 4 });
+    const other = s.pd('AK2', 'knxActuator', { channelType: 'switch', channels: 4 });
+    const [a, b, c, x, key] = [1, 2, 3, 4, 5].map(() => s.place('GEN-ZAS-1')) as [
+      Id,
+      Id,
+      Id,
+      Id,
+      Id,
+    ];
+    const to = (deviceId: Id, panelDeviceId: Id, channel: number) =>
+      s.run(connectDevice({ deviceId, to: { kind: 'panelDevice', panelDeviceId, channel } }));
+    to(a, ak, 1);
+    s.run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a } }));
+    to(c, ak, 2);
+    to(x, other, 1);
+    s.run(
+      addControlLink({
+        controllerId: key,
+        target: { kind: 'channel', panelDeviceId: ak, channel: 1 },
+        function: 'switch',
+      }),
+    );
+    const off = disconnectPanelDevice({ panelDeviceId: ak });
+    const connected = () => Object.values(s.p.connections).map((k) => k.deviceId);
+    expect(() => execute(s.p, off, s.auto)).toThrow(/potvrzení uživatele/);
+
+    // zámek na konci řetězu chrání i jeho přívod z aktoru
+    s.run(setConnectionLocked({ deviceId: b, locked: true }));
+    expect(panelDeviceConnections(s.p, ak).removable.map((k) => k.deviceId)).toEqual([c]);
+    const before = s.p;
+    const step = execute(s.p, off, s.user);
+    s.run(off);
+    expect(connected().sort()).toEqual([a, b, x].sort());
+    expect(() => s.run(off)).toThrow(/chrání zámek/);
+    expect(applyPatches(step.state, step.inversePatches)).toEqual(before);
+
+    s.run(setConnectionLocked({ deviceId: b, locked: false }));
+    s.run(off);
+    expect(connected().sort()).toEqual([b, x].sort());
+    expect(Object.values(s.p.controlLinks)).toHaveLength(1);
+    expect(s.p.panelDevices[ak]).toBeDefined();
+    expect(() => s.run(off)).toThrow(/není nic připojené/);
   });
 
   it('přepojení nahradí jediné připojení prvku; odpojení ho smaže', () => {

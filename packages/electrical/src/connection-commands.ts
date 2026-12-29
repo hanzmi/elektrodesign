@@ -4,6 +4,7 @@ import {
   NO_OUTPUT_KINDS,
   type ActuatorChannelType,
   type CommandContext,
+  type Connection,
   type ConnectionTarget,
   type ControlFunction,
   type KeyBinding,
@@ -715,6 +716,38 @@ export const disconnectAll = defineCommand<Record<string, never>>(
     }
   },
   z.strictObject({}),
+);
+
+/** Prvky připojené přímo na přístroj: všechna připojení a ta, která nechrání zámek. */
+export function panelDeviceConnections(p: Project, panelDeviceId: Id) {
+  const own = (c: Connection) =>
+    c.to.kind === 'panelDevice' && c.to.panelDeviceId === panelDeviceId;
+  return {
+    all: Object.values(p.connections).filter(own),
+    removable: removableConnections(p).filter(own),
+  };
+}
+
+/**
+ * Odpojí od přístroje všechny prvky kromě zamčených větví. Prvky zapojené za sebou zůstanou
+ * propojené mezi sebou; tlačítka si nechají vazby na kanály stejně jako při odpojení jednoho prvku.
+ */
+export const disconnectPanelDevice = defineCommand<{ panelDeviceId: Id }>(
+  'connection.removeFromPanelDevice',
+  (d, { panelDeviceId }, ctx) => {
+    if (ctx.actor !== 'user')
+      throw new CommandError('Hromadné odpojení vyžaduje potvrzení uživatele.');
+    const pd = panelDeviceOf(d, panelDeviceId);
+    const { all, removable } = panelDeviceConnections(d as Project, panelDeviceId);
+    if (!all.length) throw new CommandError(`Na přístroj ${pd.label} není nic připojené.`);
+    if (!removable.length)
+      throw new CommandError(`Všechna připojení přístroje ${pd.label} chrání zámek.`);
+    for (const c of removable) {
+      dropCableShape(d, c, null);
+      delete d.connections[c.id];
+    }
+  },
+  z.strictObject({ panelDeviceId: z.string().refine((v): v is Id => isId(v), 'Neplatné ID') }),
 );
 
 /** Zámek připojení mění jen uživatel. */
