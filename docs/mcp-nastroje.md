@@ -739,7 +739,7 @@ Propojí router a switch nebo dva switche, i mezi racky. Porty od 1. S id přepo
 
 Odkaz: čtení.
 
-Orientační odhad pokrytí Wi-Fi na podlaží ze vzdálenosti a útlumu stěn, otvorů a stropů (ITU-R P.2040-4), bez odrazů a rušení. rooms: pokrytá plocha v procentech, nejslabší místo v dBm a hlavní AP. aps.state noPower znamená, že katalog nezná výkon a AP se nepočítá, dokud nezadáš fallbackEirpDbm. Materiály stěn projekt nezná: zeptej se uživatele a předej je ve walls, jinak se počítá plná cihla a sádrokarton. Nic neukládá.
+Orientační odhad pokrytí Wi-Fi na podlaží ze vzdálenosti a útlumu stěn, otvorů a stropů (ITU-R P.2040-4), bez odrazů, rušení a směrovosti antény (za směrovým AP je odhad příliš příznivý). rooms: pokrytá plocha v procentech, nejslabší místo v dBm a hlavní AP. aps.state noPower znamená, že katalog nezná výkon a AP se nepočítá, dokud nezadáš fallbackEirpDbm. Materiály stěn projekt nezná: zeptej se uživatele a předej je ve walls, jinak se počítá plná cihla a sádrokarton. Nic neukládá.
 
 - `floorId` (povinné): string
 - `band`: 5 / 6 / 2.4

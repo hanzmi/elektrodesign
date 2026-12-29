@@ -527,7 +527,7 @@ export const features = {
   wifi_coverage: {
     mode: 'read',
     description:
-      'Orientační odhad pokrytí Wi-Fi na podlaží ze vzdálenosti a útlumu stěn, otvorů a stropů (ITU-R P.2040-4), bez odrazů a rušení. rooms: pokrytá plocha v procentech, nejslabší místo v dBm a hlavní AP. aps.state noPower znamená, že katalog nezná výkon a AP se nepočítá, dokud nezadáš fallbackEirpDbm. Materiály stěn projekt nezná: zeptej se uživatele a předej je ve walls, jinak se počítá plná cihla a sádrokarton. Nic neukládá.',
+      'Orientační odhad pokrytí Wi-Fi na podlaží ze vzdálenosti a útlumu stěn, otvorů a stropů (ITU-R P.2040-4), bez odrazů, rušení a směrovosti antény (za směrovým AP je odhad příliš příznivý). rooms: pokrytá plocha v procentech, nejslabší místo v dBm a hlavní AP. aps.state noPower znamená, že katalog nezná výkon a AP se nepočítá, dokud nezadáš fallbackEirpDbm. Materiály stěn projekt nezná: zeptej se uživatele a předej je ve walls, jinak se počítá plná cihla a sádrokarton. Nic neukládá.',
     schema: z.strictObject({
       floorId: id,
       band: z.enum(WIFI_BAND_NAMES).optional(),
