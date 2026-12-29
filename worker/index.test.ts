@@ -9,6 +9,7 @@ const env: Env = {
 const report = {
   description: 'Stěna se nedá posunout\nvíc textu',
   image: 'iVBORw0KGgo=',
+  publicImage: true,
   context: { tool: 'wall' },
 };
 const post = (body: unknown, origin = 'https://app.example') =>
@@ -62,6 +63,25 @@ describe('hlášení chyby → GitHub issue', () => {
     expect(gh.calls.every((c) => c.auth === 'Bearer test-token')).toBe(true);
     // větev existuje → nezakládá se
     expect(gh.calls.some((c) => c.url.endsWith('/git/refs'))).toBe(false);
+  });
+
+  it.each([
+    ['nesouhlasil', { ...report, publicImage: false }],
+    ['souhlas chybí (starší verze aplikace)', { ...report, publicImage: undefined }],
+    ['souhlas není true', { ...report, publicImage: 'true' }],
+    ['snímek se neposlal', { description: report.description, context: report.context }],
+  ])('bez souhlasu snímek nenahraje, issue založí: %s', async (_, body) => {
+    const gh = fakeGitHub(false);
+    const res = await handleBugReport(post(body), env, gh.fetchFn, fixedNow);
+    expect(res.status).toBe(201);
+    // jediné volání GitHubu je založení issue: žádná větev ani soubor
+    expect(gh.calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      'POST https://api.github.com/repos/owner/repo/issues',
+    ]);
+    const issue = gh.calls[0]!.body as { body: string };
+    expect(issue.body).not.toContain('![');
+    expect(issue.body).not.toContain(report.image);
+    expect(issue.body).toContain('Bez snímku okna');
   });
 
   it('chybějící větev založí z výchozí větve', async () => {
