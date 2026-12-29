@@ -593,7 +593,7 @@ export function Ribbon(props: {
           label={t('setup.drawing')}
           onClick={() => runFunction('plan.drawing')}
           disabled={!floorId}
-          testId="open-drawing"
+          testId="open-floor-pdf"
         />
       </Group>
     </>
