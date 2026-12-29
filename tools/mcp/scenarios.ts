@@ -298,6 +298,8 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/PanelView.tsx',
       'editor/PanelPalette.tsx',
+      'editor/PanelCard.tsx',
+      'editor/PanelPlace.tsx',
       'editor/PanelDiagram.tsx',
       'editor/PanelProperties.tsx',
       'editor/ProductField.tsx',
@@ -313,7 +315,14 @@ export const scenarios: Scenario[] = [
       'export/panel-drawing.ts',
       'export/panel-glb.ts',
     ],
-    tools: ['list_circuits', 'export_document', 'preview_add_din', 'preview_wiring', 'panel_check'],
+    tools: [
+      'list_circuits',
+      'export_document',
+      'preview_add_din',
+      'preview_wiring',
+      'panel_overview',
+      'panel_check',
+    ],
     commands: [
       'panel.acceptReview',
       'panel.create',

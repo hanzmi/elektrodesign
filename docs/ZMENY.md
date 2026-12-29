@@ -25,3 +25,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Zapojení má Obvody a kabel na jednom místě.** Nový pohled Obvody ukáže obvody všech rozvaděčů. Kabel má konce, obvod, jištění, průřez, délku, úbytek a úseky pohromadě a jde ukázat ve výkresu a vrátit se na stejný filtr. Návrh tras předem řekne, o kolik se změní délky a kterých kabelů se to týká, a u překážky vysvětlí důvod a odkáže na místo.
 
 **KNX má každý přístroj pohromadě.** Účastník linie ukáže fyzickou adresu, pořadí na kabelu, povely a výstupy. U tlačítka je vidět pozice, kanál, ovládaný prvek, zpětná vazba a co stisk udělá podle stavu světla. Chybějící vazbu nebo obsazenou adresu řekne přímo u přístroje i s cestou k opravě. Export pro ETS dá stejný soubor z Domů, z KNX i přes MCP a vypíše, co se přenese a co zadáte v ETS ručně.
+
+**Rozvaděč ukáže, co kam patří.** Nabídka obsahuje i konkrétní výrobky a hledání. Při osazování je vidět, které moduly přístroj zabere, koho posune, nebo proč se na místo nevejde; přesouvat jde i šipkami. Přístroj vypíše, za čím je, co je za ním, svorky, obvody a napájené rozvaděče. Rozvaděč jde přejmenovat a připojit k jinému přímo v pohledu Rozvaděče.

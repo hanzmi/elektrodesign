@@ -60,7 +60,14 @@ import {
 import { bomFor, bomRow, roomComparison, statusName } from './bomView';
 import { routedFor, tableFor } from './editor/routing';
 import i18n from './i18n';
-import { circuitTable, panelCheck, panelWiring } from '@ed/electrical';
+import {
+  circuitTable,
+  panelCheck,
+  panelDeviceLinks,
+  panelOverview,
+  panelWiring,
+  railWidth,
+} from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import {
   energyReport,
@@ -689,6 +696,39 @@ const handlers: Handlers = {
     const byCode = { get: (code: string) => itemOf(code) ?? undefined };
     const list = patchListOf(p, tableFor(p, options(opts)).rows, byCode, rackId as Id | undefined);
     return { ...page(list.rows, { offset, limit }), links: list.links };
+  },
+  panel_overview(p, itemOf, { panelId }, opts) {
+    if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);
+    const routing = options(opts);
+    const cables = tableFor(p, routing).rows;
+    return Object.values(p.panels)
+      .filter((x) => !panelId || x.id === panelId)
+      .map(({ id }) => {
+        const { terminals } = panelWiring(
+          p,
+          id,
+          circuitTable(p, id, { itemOf, voltageV: routing.profile.defaults.voltageV, cables }),
+        );
+        return {
+          ...panelOverview(p, id),
+          devices: Object.values(p.panelDevices)
+            .filter((d) => d.panelId === id)
+            .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }))
+            .map((d) => ({
+              id: d.id,
+              label: d.label,
+              kind: d.kind,
+              modelCode: d.modelCode ?? null,
+              locked: d.locked,
+              slot: d.slot,
+              modules: railWidth(d),
+              ...panelDeviceLinks(p, d.id),
+              terminals: terminals
+                .filter((g) => g.panelDeviceId === d.id)
+                .map((g) => ({ label: g.label, conductors: g.conductors, cable: g.cable })),
+            })),
+        };
+      });
   },
   panel_check(p, itemOf, { panelId }, opts) {
     if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);
