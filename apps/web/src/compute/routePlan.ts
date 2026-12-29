@@ -31,6 +31,7 @@ export function startRoutePlan(
   startWorker: () => PlanWorker = start,
   manualSocketCircuit?: string,
   progress?: (phase: Phase) => void,
+  routesOnly = false,
 ): () => void {
   let worker: PlanWorker | null = null;
   let open = true;
@@ -41,7 +42,12 @@ export function startRoutePlan(
   const here = () => {
     if (!open) return;
     close();
-    const plan = proposeRoutes(input.project, { ...input.opts, ids, manualSocketCircuit });
+    const plan = proposeRoutes(input.project, {
+      ...input.opts,
+      ids,
+      manualSocketCircuit,
+      routesOnly,
+    });
     done({ plan, cables: routeAll(plan.preview, input.opts) });
   };
   try {
@@ -58,7 +64,7 @@ export function startRoutePlan(
       done(e.data);
     };
     worker.onerror = here;
-    worker.postMessage({ ...deltaOf(null, input), manualSocketCircuit });
+    worker.postMessage({ ...deltaOf(null, input), manualSocketCircuit, routesOnly });
   } catch {
     here();
   }

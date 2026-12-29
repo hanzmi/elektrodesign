@@ -84,6 +84,7 @@ import { cableSpecs, endpointKey, cablesByEndpoint } from './specs';
  */
 
 export interface AutoRouteOptions extends RoutingOptions {
+  routesOnly?: boolean | undefined;
   progress?: (phase: 'graph' | 'paths' | 'optimize' | 'verify' | 'compare') => void;
   ids: IdGenerator;
   /** Jednorázová volba konkrétního ručně zapojeného obvodu. */
@@ -1246,14 +1247,17 @@ export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRout
 
 function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
   opts.progress?.('graph');
-  const wired = wireSockets(source, opts);
-  const bus = Object.values(wired.state.devices).some((d) =>
-    isKnxDevice(opts.itemOf(d.catalogCode)),
-  )
-    ? proposeWiring(wired.state, { ...opts, busOnly: true })
-    : null;
+  const wired = opts.routesOnly
+    ? { state: source, commands: [], warnings: [], connected: 0, addedDevices: [] }
+    : wireSockets(source, opts);
+  const bus =
+    !opts.routesOnly &&
+    Object.values(wired.state.devices).some((d) => isKnxDevice(opts.itemOf(d.catalogCode)))
+      ? proposeWiring(wired.state, { ...opts, busOnly: true })
+      : null;
   const project = bus?.preview ?? wired.state;
   const set = autoRouteSettings(project);
+  if (opts.routesOnly) set.topology = 'keep';
   const ctx = { ids: opts.ids, actor: 'automation' as const };
   const warnings: AutoRouteWarning[] = [...wired.warnings, ...(bus?.warnings ?? [])];
   const replaced = replaceableEdges(project);

@@ -46,10 +46,10 @@ test('návrh tras: rozsah, změna délek, zahození nic nezmění, přijetí je 
   page,
 }) => {
   await setup(page);
-  // tři kroky jsou ve všech pohledech Zapojení
+  // dvě akce jsou ve všech pohledech Zapojení
   for (const view of ['topology', 'circuits', 'cables', 'knx']) {
     await openView(page, view);
-    for (const step of ['proposal-open', 'auto-route-open', 'view-draw-route'])
+    for (const step of ['auto-route-open', 'view-draw-route'])
       await expect(page.getByTestId(step)).toBeVisible();
   }
   const before = await save(page);

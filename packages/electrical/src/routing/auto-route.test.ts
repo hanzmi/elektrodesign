@@ -366,6 +366,23 @@ describe('automatický návrh kabelových tras', () => {
     expect(plan.commands).toHaveLength(0);
     expect(plan.preview).toBe(s.p);
   });
+  it('samotné trasy zachovají zapojení i při zvolené hvězdě a volné zásuvce', () => {
+    const s = room();
+    s.breaker('F1');
+    s.socket('Z1', [5000, 50], 'F1');
+    s.socket('Z2', [4000, 50], 'Z1');
+    s.socket('Z3', [3000, 50], null);
+    s.set({ topology: 'star' });
+    const plan = proposeRoutes(s.p, {
+      ...opts,
+      ids: createSeededIdGenerator(231),
+      routesOnly: true,
+    });
+    expect(plan.preview.connections).toEqual(s.p.connections);
+    expect(plan.preview.busMembers).toEqual(s.p.busMembers);
+    expect(plan.connected).toBe(0);
+    expect(plan.added).toBeGreaterThan(0);
+  });
   it('reset zachová celou částečně zamčenou chráničku a zapojení', () => {
     const s = room();
     for (const y of [500, 900])

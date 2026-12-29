@@ -24,9 +24,8 @@ test('jednoduchý režim navrhne zapojení i trasy bez přepnutí do úplného',
   await clickMm(page, 600, 300);
   await clickMm(page, 1600, 300);
 
-  await tool('Navrhnout zapojení').click();
-  await page.getByTestId('proposal-apply').click();
-  await tool('Navrhnout trasy').click();
+  await expect(tool('Automatický návrh')).toHaveCount(1);
+  await tool('Automatický návrh').click();
   await page.getByTestId('auto-route-propose').click();
   await expect(page.getByTestId('auto-route-summary')).toBeVisible();
   await page.getByTestId('auto-route-apply').click();

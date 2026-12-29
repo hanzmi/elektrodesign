@@ -2056,8 +2056,8 @@
       "panelCircuits": "Rozvaděč → Obvody, seznam obvodů všech rozvaděčů",
       "cables": "Lišta → Kabely",
       "knx": "Lišta → KNX",
-      "propose": "Elektro → Navrhnout zapojení",
-      "routes": "Elektro → Navrhnout trasy",
+      "propose": "Elektro → Automatický návrh → jen zapojení",
+      "routes": "Elektro → Automatický návrh",
       "panel": "Lišta → Rozvaděč",
       "schemas": "Domů → Schémata rozvaděčů, Dokumentace rozvaděčů",
       "rack": "Lišta → Rack",
@@ -4133,6 +4133,16 @@
     }
   },
   "autoRoute": {
+    "unified": "Automatický návrh",
+    "unifiedHint": "Zapojení, trasy a kontrola průřezů kabelů",
+    "wire": "Navrhnout zapojení",
+    "route": "Navrhnout kabelové trasy",
+    "size": "Zkontrolovat dimenzování kabelů",
+    "generate": "Navrhnout zapojení a trasy",
+    "fixed": "Zapojení, pořadí zásuvek i KNX zůstanou beze změny.",
+    "safe": "Doplní chybějící připojení. Ruční pořadí se změní jen na vyžádání. Zamčené úseky zůstanou zachované.",
+    "sized": "Dimenzování · kabelů {{total}}, překročení {{over}}, neúplné údaje {{unknown}}.",
+
     "phase": {
       "graph": "Geometrie",
       "paths": "Cesty kabelů",
@@ -4248,7 +4258,7 @@
       "noPanel": "V projektu není rozvaděč. Vlož ho do výkresu, prvky pak návrh připojí sám.",
       "noPanelForFloor": "Podlaží {{floor}} nenapájí žádný rozvaděč.",
       "noRoom": "Nově připojené prvky mimo místnost: {{count}}. Do obvodů se dělí jen podle podlaží, pro rozdělení po místnostech doplň místnosti.",
-      "maxOutletsMissing": "Největší počet vývodů na obvod ({{kind}}) není zadaný, nové obvody ho neomezují. Zadáš ho v Navrhnout zapojení.",
+      "maxOutletsMissing": "Největší počet vývodů na obvod ({{kind}}) není zadaný, nové obvody ho neomezují. Nastavíte ho po vypnutí návrhu tras.",
       "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Kabely vedené podlahou k němu návrh přivede podlahou.",
       "drawnCables": "Ručně nakreslené kabely vedou dál svou cestou, mimo koridory: {{count}}."
     },

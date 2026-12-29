@@ -392,7 +392,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         routePlan: null,
         hiddenCircuits: [],
         ...(autoRouteOpen
-          ? { mainView: 'plan' as const, proposalOpen: false, proposal: null, pick: null }
+          ? {
+              mainView: 'plan' as const,
+              proposalOpen: false,
+              proposal: null,
+              pick: null,
+              connectFor: null,
+            }
           : {}),
       }),
     routePlan: null,

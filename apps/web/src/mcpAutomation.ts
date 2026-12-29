@@ -101,7 +101,10 @@ export function routeNetwork(
   p: Project,
   opts: RoutingOptions,
   manualSocketCircuit?: string,
+  routesOnly = false,
 ): Proposal {
+  if (routesOnly && manualSocketCircuit)
+    throw Error('Samotné trasy nemohou změnit pořadí zásuvek.');
   if (manualSocketCircuit) {
     if (autoRouteSettings(p).topology !== 'chain')
       throw Error('Pro změnu pořadí zásuvek nastav průběžné zapojení (chain).');
@@ -112,7 +115,12 @@ export function routeNetwork(
           ' není jednoznačný nebo nemá vhodnou odemčenou ruční větev zásuvek.',
       );
   }
-  const plan = proposeRoutes(p, { ...opts, ids: createUlidGenerator(), manualSocketCircuit });
+  const plan = proposeRoutes(p, {
+    ...opts,
+    ids: createUlidGenerator(),
+    manualSocketCircuit,
+    routesOnly,
+  });
   const lines = plan.warnings.map((w) => warningText(w, t, 'autoRoute.warning.'));
   if (!plan.commands.length) throw Error([t('autoRoute.nothing'), ...lines].join(' '));
   const { added, removed, kept, rewired, connected, addedDevices } = plan;

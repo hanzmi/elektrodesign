@@ -20,7 +20,15 @@ import { OptionalNumberField, SelectField } from './fields';
  */
 export function ProposalPanel() {
   const { t } = useTranslation();
-  const { project: p, proposal, setProposal, setProposalOpen, dispatch, batch } = useProjectStore();
+  const {
+    project: p,
+    proposal,
+    setProposal,
+    setProposalOpen,
+    setAutoRouteOpen,
+    dispatch,
+    batch,
+  } = useProjectStore();
   const { byCode } = useCatalog();
   const labels = useCircuitLabels();
   const profile = useMemo(() => loadBuiltinProfile(p.rulesProfile), [p.rulesProfile]);
@@ -69,11 +77,24 @@ export function ProposalPanel() {
   return (
     <aside className="proposal-panel" data-testid="proposal-panel">
       <header>
-        <h3>{t('proposal.title')}</h3>
+        <h3>{t('autoRoute.unified')}</h3>
         <button className="linklike" onClick={() => setProposalOpen(false)}>
           {t('proposal.close')}
         </button>
       </header>
+      <label className="check">
+        <input type="checkbox" checked disabled />
+        {t('autoRoute.wire')}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="include-routes"
+          checked={false}
+          onChange={() => setAutoRouteOpen(true)}
+        />
+        {t('autoRoute.route')}
+      </label>
       <p className="hint">{t('proposal.intro')}</p>
       <details open>
         <summary>{t('proposal.settings')}</summary>
