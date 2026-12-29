@@ -271,3 +271,29 @@ test('smazání skříně s přístroji se zeptá a jde vrátit', async ({ page 
   await page.keyboard.press('Control+z');
   await expect(stats(page)).toHaveText(before!);
 });
+
+test('posun výkresu pravým tlačítkem nic nevybere, ani když tah skončí, kde začal', async ({
+  page,
+}) => {
+  await sockets(page);
+  const { x, y } = await screen(page, 1300, 150);
+  const properties = page.getByTestId('selection-head');
+  const drag = async (to: { x: number; y: number }) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(x + 80, y + 40, { steps: 4 });
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await page.mouse.up({ button: 'right' });
+  };
+  await drag({ x, y });
+  await expect(menu(page)).toHaveCount(0);
+  await expect(properties).toHaveCount(0);
+  // tah z prázdného místa na zásuvku
+  const socket = await screen(page, 500, 150);
+  await drag({ x: socket.x, y: socket.y });
+  await expect(menu(page)).toHaveCount(0);
+  await expect(properties).toHaveCount(0);
+  // klik bez tahu nabídku otevře dál
+  await rightClickMm(page, 1300, 150);
+  await expect(menu(page)).toBeVisible();
+});
