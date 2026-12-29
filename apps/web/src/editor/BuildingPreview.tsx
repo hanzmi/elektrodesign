@@ -3,8 +3,9 @@ import {
   FullScreenMaximizeRegular,
   FullScreenMinimizeRegular,
 } from '@fluentui/react-icons';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { openModel3, useNavStore } from '../navigate';
 import { useProjectStore } from '../store';
 import { useFullView } from './useFullView';
 import { Action } from '../ui/controls';
@@ -12,21 +13,22 @@ import { Window, WindowHead } from '../ui/window';
 const Model = lazy(() => import('./Building3D'));
 export function BuildingPreview({ disabled }: { disabled: boolean }) {
   const stage = useRef<HTMLDivElement>(null);
-  const [open, set] = useState(false);
+  const model = useNavStore((s) => s.model3);
+  const known = useProjectStore((s) => !!model && !!s.project.floors[model.floorId]);
   const { full, enterFull, leaveFull } = useFullView(stage);
   const { t } = useTranslation();
   const floorId = useProjectStore((s) => s.floorId);
   const close = () => {
     leaveFull();
-    set(false);
+    useNavStore.setState({ model3: null });
   };
   return (
     <>
-      <button type="button" disabled={disabled || !floorId} onClick={() => set(true)}>
+      <button type="button" disabled={disabled || !floorId} onClick={openModel3}>
         <CubeRegular aria-hidden />
         {t('model3.open')}
       </button>
-      {open && floorId && (
+      {model && known && (
         <Window
           className={`elevation model3${full ? ' full' : ''}`}
           label={t('model3.title')}
@@ -57,7 +59,7 @@ export function BuildingPreview({ disabled }: { disabled: boolean }) {
             </Action>
           </WindowHead>
           <Suspense fallback={<p>{t('model3.loading')}</p>}>
-            <Model initial={floorId} onLeave={close} />
+            <Model initial={model.floorId} target={model.focus} onLeave={close} />
           </Suspense>
         </Window>
       )}

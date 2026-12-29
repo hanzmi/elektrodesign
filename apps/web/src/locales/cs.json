@@ -22,7 +22,33 @@
       "groove": "Vysekejte vodorovnou drážku {{mm}} mm k nejbližšímu průběžnému kanálu.",
       "move": "Posunout krabici",
       "locked": "Prvek je zamčený."
-    }
+    },
+    "group": {
+      "ends": "Napojení konců",
+      "block": "Tvárnice",
+      "bond": "Spáry, převazba a dořezy",
+      "lintels": "Překlady a věnec",
+      "extent": "Rozsah zdiva"
+    },
+    "join": {
+      "auto": "Automaticky",
+      "butt": "Na tupo",
+      "bond": "Převazba"
+    },
+    "info": {
+      "bond": "ložná {{bed}} mm, svislá {{joint}} mm",
+      "lintels": "otvorů {{n}}, věnec v řadě: {{ring}}",
+      "noRing": "bez věnce",
+      "extent": "vynechat dole {{base}} mm, nahoře {{top}} mm"
+    },
+    "run": {
+      "title": "Průběžná stěna · úseků {{count}}",
+      "hint": "Uložení změní zdivo všech úseků:",
+      "part": "{{n}}. {{from}}–{{to}} mm",
+      "current": "{{n}}. {{from}}–{{to}} mm (vybraný)"
+    },
+    "collisions": "Kolize kabelů {{count}}",
+    "floorNote": "Výchozí podlaha je {{mm}} mm nad deskou. Tloušťku nastavíte v Nastavení podlaží, odchylku ve vlastnostech místnosti."
   },
   "model3": {
     "full": "Celá obrazovka",
@@ -52,7 +78,10 @@
     "help": "Tažením otáčíte, kolečkem přibližujete. Kliknutím skryjete stěnu nebo zobrazíte detail prvku.",
     "plan": "Fialově jsou navržené chráničky mimo instalační zóny. Způsob ochrany a krytí ověřte. Čárkovaně jsou plánované přívody. Značky prvků jsou zvětšené. Bez zadané výšky se stropní a podlahové prvky zobrazí na stropě a podlaze. Zobrazeny jsou úseky uvnitř podlaží.",
     "missing": "Prvky bez polohy nebo výšky se nezobrazují ({{n}}).",
-    "error": "3D náhled vyžaduje WebGL 2. Zkuste v prohlížeči zapnout hardwarovou akceleraci."
+    "error": "3D náhled vyžaduje WebGL 2. Zkuste v prohlížeči zapnout hardwarovou akceleraci.",
+    "show": "Ukázat ve 3D",
+    "toPlan": "Ukázat ve výkresu",
+    "wall": "Oranžově je vybraná stěna: {{type}}, {{mm}} mm."
   },
   "space": {
     "view": {
@@ -498,7 +527,8 @@
     "empty": "Na této straně nejsou žádné elektroprvky.",
     "axis": "Délka v ose",
     "size": "Šířka × výška",
-    "item": "Otvor nebo prvek"
+    "item": "Otvor nebo prvek",
+    "part": "úsek {{n}} z {{of}}, v kladečském plánu {{from}}–{{to}} mm od začátku"
   },
   "setup": {
     "title": "Nová stavba",
@@ -946,7 +976,9 @@
     "defaultThickness": "Výchozí tloušťka (mm)",
     "backToEdit": "↖ Zpět na výběr",
     "height": "Výška (mm)",
-    "type": "Typ stěny"
+    "type": "Typ stěny",
+    "front": "Přední strana",
+    "back": "Druhá strana"
   },
   "wallType": {
     "exterior": "Obvodová",
@@ -4928,6 +4960,7 @@
   "selection": {
     "section": {
       "place": "Umístění",
+      "levels": "Výšky a skladby",
       "wiring": "Zapojení",
       "params": "Parametry",
       "results": "Výsledky",
@@ -5154,5 +5187,21 @@
       "links": "Výrobek nevyhoví dosavadnímu zapojení. Nejdřív prvek odpojte."
     },
     "unknown": "neuvedeno"
+  },
+  "levels": {
+    "floor": "{{floor}}: světlá výška {{height}} mm, skladba podlahy {{a}} mm, stropu {{b}} mm",
+    "openFloor": "Nastavení podlaží",
+    "roomSame": "{{room}}: skladby podle podlaží",
+    "roomOwn": "{{room}}: vlastní skladba, podlaha {{a}} mm, strop {{b}} mm",
+    "openRoom": "Upravit skladbu: {{room}}",
+    "byFloor": "Podle podlaží · {{mm}} mm",
+    "own": {
+      "floor": "Vlastní skladba podlahy",
+      "ceiling": "Vlastní skladba stropu"
+    },
+    "thickness": {
+      "floor": "Tloušťka podlahy místnosti (mm)",
+      "ceiling": "Tloušťka stropu místnosti (mm)"
+    }
   }
 }

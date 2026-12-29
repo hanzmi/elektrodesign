@@ -132,7 +132,7 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Místnosti',
-    files: ['editor/ToolCatalog.tsx'],
+    files: ['editor/ToolCatalog.tsx', 'editor/Levels.tsx'],
     tools: ['list_geometry', 'render_plan'],
     commands: ['room.'],
   },

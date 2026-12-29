@@ -1,10 +1,12 @@
-import { useId, useRef, useState } from 'react';
+import { FullScreenMaximizeRegular, FullScreenMinimizeRegular } from '@fluentui/react-icons';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Wall } from '@ed/core';
 import { CableEntry } from './CableEntry';
 import { BandLegend, installationBands } from './InstallationBands';
 import { useCables, useRoutingOptions } from './routing';
 import {
+  masonryRun,
   wallTopMm,
   elevationMove,
   elevationDimensions,
@@ -22,14 +24,31 @@ import { useCatalog } from '../catalog';
 import './wall-elevation.css';
 import { NumberInput } from '../ui/number-field';
 import { formatNumber } from '../ui/number';
+import { Action } from '../ui/controls';
+import { WindowHead } from '../ui/window';
 
-export function WallElevation({ wall }: { wall: Wall }) {
+export function WallElevation({
+  wall,
+  shown,
+  full,
+  toggleFull,
+}: {
+  wall: Wall;
+  /** Řez je vidět; jinak do záhlaví své akce nedává. */
+  shown: boolean;
+  full: boolean;
+  toggleFull: () => void;
+}) {
   const { t } = useTranslation();
   const { byCode } = useCatalog();
   const project = useProjectStore((s) => s.project);
   const [bands, showBands] = useState(false);
   const { profile } = useRoutingOptions();
-  const [reverse, flip] = useState(false);
+  // průběžná stěna může mít úseky nakreslené proti sobě; řez drží směr kladečského plánu
+  const run = useMemo(() => masonryRun(project, wall), [project, wall]);
+  const part = run.parts.find((v) => v.wall.id === wall.id)!;
+  const [reverse, flip] = useState(part.backwards);
+  const front = reverse === part.backwards;
   const side = reverse ? 'left' : 'right';
   const view = wallElevation(project, wall, side);
   const { list } = useCables();
@@ -252,6 +271,13 @@ export function WallElevation({ wall }: { wall: Wall }) {
           </form>
         )}
       </dialog>
+      {shown && (
+        <WindowHead>
+          <Action disabled={pdf === 'busy'} onClick={() => void savePdf()}>
+            {t(pdf === 'busy' ? 'wallPdf.working' : 'wallPdf.save')}
+          </Action>
+        </WindowHead>
+      )}
       <div className="elev-head">
         <label>
           <input type="checkbox" checked={bands} onChange={(e) => showBands(e.target.checked)} />{' '}
@@ -272,15 +298,39 @@ export function WallElevation({ wall }: { wall: Wall }) {
             {t(dimensions ? 'wallDims.hide' : 'wallDims.show')}
           </button>
         )}
-        <button disabled={pdf === 'busy'} onClick={() => void savePdf()}>
-          {t(pdf === 'busy' ? 'wallPdf.working' : 'wallPdf.save')}
-        </button>
         <button onClick={() => flip(!reverse)}>{t('elevation.flip')}</button>
+        <Action
+          data-testid="section-full"
+          aria-pressed={full}
+          icon={
+            full ? (
+              <FullScreenMinimizeRegular aria-hidden />
+            ) : (
+              <FullScreenMaximizeRegular aria-hidden />
+            )
+          }
+          onClick={toggleFull}
+        >
+          {t(full ? 'model3.fullExit' : 'model3.full')}
+        </Action>
       </div>
       {bands && <BandLegend project={project} profile={profile} />}
       {pdf === 'failed' && <p role="alert">{t('wallPdf.error')}</p>}
-      <p>
-        {t(`elevation.${side}`)} · {t('elevation.axis')} {Math.round(length)} mm
+      <p data-testid="elevation-side">
+        <strong>{t(front ? 'wall.front' : 'wall.back')}</strong> · {t(`elevation.${side}`)} ·{' '}
+        {t('elevation.axis')} {Math.round(length)} mm
+        {run.parts.length > 1 && (
+          <>
+            {' '}
+            ·{' '}
+            {t('elevation.part', {
+              n: run.parts.indexOf(part) + 1,
+              of: run.parts.length,
+              from: Math.round(part.offset),
+              to: Math.round(part.offset + part.length),
+            })}
+          </>
+        )}
       </p>
       {(back.devices.length > 0 || backLines.length > 0) && (
         <div className="opposite-note">{t('opposite.both')}</div>
@@ -316,7 +366,7 @@ export function WallElevation({ wall }: { wall: Wall }) {
           aria-label={t('elevation.title')}
           viewBox={`-${leftMargin} -${topMargin} ${leftMargin + width + Math.max(depth, 110) + 50} ${height + topMargin + 42}`}
           width="100%"
-          style={{ maxHeight: '46vh' }}
+          style={{ maxHeight: full ? '68vh' : '46vh' }}
         >
           <g stroke="#415970" fill="#e2ebf0">
             <rect width={width} height={height} />

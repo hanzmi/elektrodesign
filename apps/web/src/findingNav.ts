@@ -68,7 +68,8 @@ export interface FindingNav {
   /** Nález, ke kterému se přešlo, a jeho pořadí v seznamu. */
   current: { key: string; index: number; f: Finding } | null;
   /** Oddíl vlastností, který se má po výběru objektu ukázat. */
-  section: FindingSection | null;
+  /** Oddíl vlastností, který se má rozbalit a dostat fokus. */
+  section: FindingSection | 'levels' | null;
   /** Pravidlo, které má ukázat přehled norem. */
   rule: string | null;
 }

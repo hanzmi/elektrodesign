@@ -17,3 +17,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Jeden výběr výrobku.** Katalog prvků, rozvaděč i přístroj otevírají stejné okno s hledáním, filtry, údaji a cenou. U přístroje předem ukáže, které hodnoty výrobek změní.
 
 **Výrobek jde změnit na místě.** Zásuvka, spínač, KNX tlačítko, svítidlo i přístroj v racku mají Změnit nebo Nahradit výrobek. Zapojení a vlastní hodnoty zůstanou, nevhodný výrobek řekne proč. Stejné okno slouží i příslušenství, kabelům, LED páskům a zdivu.
+
+**Stěna, zdivo a 3D navazují.** Vybraná stěna ukáže platnou skladbu podlahy a stropu a vede do Nastavení podlaží, k odchylce místnosti i do 3D. Kladečský plán zůstává vidět i při posunu formuláře, vypíše úseky, které uložení změní, a kolize kabelů označí přímo v obrázku. Řez drží stejný směr jako plán.

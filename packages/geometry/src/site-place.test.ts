@@ -7,15 +7,16 @@ import {
   createProject,
   createSeededIdGenerator,
   execute,
+  setConduitLayers,
 } from '@ed/core';
 import { expect, it } from 'vitest';
 import { loadEdc } from '../../io/src/edc';
-import { addRoom, addWalls } from './commands';
+import { addRoom, addWalls, updateRoom } from './commands';
 import { placeDevice } from './device-commands';
 import { resolveDevice } from './devices';
 import { interiorPoint } from './interior';
 import { resolveFloorRooms } from './resolve';
-import { placeAt, roomChoices, roomFinder, wallRoomIds } from './site-place';
+import { levelsAt, placeAt, roomChoices, roomFinder, wallRoomIds } from './site-place';
 import type { Vec2 } from './vec2';
 
 const p = loadEdc(
@@ -124,4 +125,35 @@ it('výběr místností: české pořadí, čísla přirozeně, stejná jména r
     'Sklad · 1',
     'Sklad · 2',
   ]);
+});
+
+it('skladby u stěny: podlaží a vlastní odchylka místnosti', () => {
+  const ids = createSeededIdGenerator(6);
+  let q = createProject({ name: 'T' }, ids);
+  const run = (c: Parameters<typeof execute>[1]) =>
+    (q = execute(q, c, { ids, actor: 'user' }).state);
+  run(addFloor({ name: '1.NP', clearHeightMm: 2600 }));
+  const floorId = q.floorOrder[0]!;
+  const points = [
+    { x: 0, y: 0 },
+    { x: 4000, y: 0 },
+    { x: 4000, y: 3000 },
+    { x: 0, y: 3000 },
+  ];
+  run(addWalls({ floorId, points, closed: true, thicknessMm: 200, type: 'partition' }));
+  run(addRoom({ floorId, boundary: { kind: 'manual', polygon: points }, name: 'Garáž' }));
+  const roomId = Object.values(q.rooms)[0]!.id;
+  expect(levelsAt(q, floorId, [roomId]).rooms[0]).toMatchObject({ floorMm: 0, ownFloor: false });
+  run(
+    setConduitLayers({
+      id: floorId,
+      floor: { thicknessMm: 230, depthMm: 80 },
+      ceiling: { thicknessMm: 280, depthMm: 50 },
+    }),
+  );
+  run(updateRoom({ id: roomId, floorBuildUpMm: 120 }));
+  expect(levelsAt(q, floorId, [roomId, 'jinde' as Id])).toEqual({
+    floor: { floorMm: 230, ceilingMm: 280, clearHeightMm: 2600 },
+    rooms: [{ id: roomId, floorMm: 120, ceilingMm: 280, ownFloor: true, ownCeiling: false }],
+  });
 });

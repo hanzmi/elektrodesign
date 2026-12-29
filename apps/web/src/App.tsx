@@ -166,13 +166,13 @@ export function App() {
     if (mainView !== 'plan') store.setMainView('plan');
     catalogInput.current?.click();
   };
-  const [floorSettings, setFloorSettings] = useState(false);
+  const floorSettings = useNavStore((s) => s.floorSettings);
   const toggleFloorSettings = () => {
     if (floorSettings && (tool === 'align' || tool === 'calibrate')) {
       setPicks([]);
       setTool('select');
     }
-    setFloorSettings(!floorSettings);
+    useNavStore.setState({ floorSettings: !floorSettings });
   };
   const fileInput = useRef<HTMLInputElement>(null);
   const mcpDialog = useRef<HTMLDialogElement>(null);
@@ -360,7 +360,7 @@ export function App() {
       lastSaved.current = doc;
       replace(doc.project, doc.assets);
       setSession((n) => n + 1);
-      setFloorSettings(false);
+      useNavStore.setState({ floorSettings: false });
       setPicks([]);
       setSaveState('saved');
       afterSave(doc);

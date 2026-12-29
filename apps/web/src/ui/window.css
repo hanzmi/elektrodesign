@@ -1,5 +1,7 @@
 /* společné okno z ui/window.tsx: záhlaví a spodní lišta stojí, posouvá se jen obsah */
 .ui-window.ui-window {
+  /* okno otevřené z lišty by jinak převzalo její zákaz zalamování */
+  white-space: normal;
   max-width: none;
   max-height: min(94dvh, 1100px);
   box-sizing: border-box;
