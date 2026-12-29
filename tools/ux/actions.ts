@@ -1346,6 +1346,16 @@ export const actions: Action[] = [
     { key: 'Delete smaže vybrané světlo' },
   ),
   a(
+    'light.group',
+    'Spojit nebo rozdělit LED pásky a zkontrolovat jejich kanál',
+    'Osvětlení → výběr pásku → Společné světlo a zapojení',
+    'Výkres → Osvětlení → výběr',
+    { 'editor/LightGroup.tsx': ['*'] },
+    'lighting led',
+    LIGHT,
+    { when: 'Zamčený pásek jde jen prohlížet.' },
+  ),
+  a(
     'light.model',
     'Počítat odrazy a denní světlo, načíst křivku IES nebo LDT',
     'Osvětlení → Model místnosti a výběr světla',

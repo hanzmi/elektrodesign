@@ -52,6 +52,7 @@ import {
   entityBom,
   filterBom,
   planStripLinks,
+  stripFeeds,
   projectCost,
   statusChanges,
 } from '@ed/electrical';
@@ -1049,6 +1050,14 @@ const handlers: Handlers = {
       minLux: Math.min(...samples),
       maxLux: Math.max(...samples),
       watts,
+      stripGroups: [...new Set(groups.values())].map((group) => ({
+        group,
+        ...stripFeeds(
+          p,
+          itemOf,
+          [...groups.keys()].filter((id) => groups.get(id) === group),
+        ),
+      })),
       lights: lights.map((l) => {
         const id = l.d.id,
           channel = outputs.get(id) ?? id,

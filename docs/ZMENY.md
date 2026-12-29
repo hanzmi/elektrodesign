@@ -19,3 +19,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Výrobek jde změnit na místě.** Zásuvka, spínač, KNX tlačítko, svítidlo i přístroj v racku mají Změnit nebo Nahradit výrobek. Zapojení a vlastní hodnoty zůstanou, nevhodný výrobek řekne proč. Stejné okno slouží i příslušenství, kabelům, LED páskům a zdivu.
 
 **Stěna, zdivo a 3D navazují.** Vybraná stěna ukáže platnou skladbu podlahy a stropu a vede do Nastavení podlaží, k odchylce místnosti i do 3D. Kladečský plán zůstává vidět i při posunu formuláře, vypíše úseky, které uložení změní, a kolize kabelů označí přímo v obrázku. Řez drží stejný směr jako plán.
+
+**Osvětlení odděluje vlastnosti, zapojení a náhled.** Regulace jasu a bílé je pod mapou a projekt nemění. U LED pásku je vidět skutečný napájecí kanál každého úseku a spojení nebo rozdělení předem ukáže, co udělá s kabely.
