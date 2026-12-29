@@ -482,6 +482,8 @@ const TOOL_VIEW: Partial<Record<Tool, PlanView>> = {
 export function Ribbon(props: {
   file: FileActions;
   simple: boolean;
+  /** Přepne z jednoduchého režimu do úplného. */
+  onFull: () => void;
   disabled: boolean;
   wizard: () => void;
   mcpDialog: RefObject<HTMLDialogElement | null>;
@@ -680,6 +682,17 @@ export function Ribbon(props: {
           <div className="ribbon-views" role="group" aria-label={t('ribbon.views')}>
             {home ? homeViews : models}
           </div>
+          {!home && (
+            <button
+              type="button"
+              className="view-menu"
+              data-testid="mode-full"
+              title={t('setup.fullHint')}
+              onClick={props.onFull}
+            >
+              {t('setup.full')}
+            </button>
+          )}
         </div>
         {!home && (
           <div className={gallery ? 'ribbon-body has-gallery' : 'ribbon-body'}>

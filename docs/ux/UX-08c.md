@@ -4,7 +4,7 @@ Stejná měření a úlohy jako ve [výchozím stavu](UX-01a.md), nad stejnou re
 
 ## Rozhodnutí
 
-**Technicky připraveno, zbývá zkouška s uživatelem.** Lišty, počty kliknutí i dostupnost funkcí odpovídají cílům z #130. Zda lidé cesty najdou bez navádění, skript neukáže.
+**Schváleno vlastníkem 29. 12. 2026, přechod na nové ovládání je uzavřený.** Lišty, počty kliknutí i dostupnost funkcí odpovídají cílům z #130. Zkouška s uživatelem odhalila dva nedostatky, oba jsou opravené.
 
 ## Cíle z #130
 
@@ -83,7 +83,7 @@ Logo, hlavička a výkres jsou na snímcích níže. Podobu PDF a tisku, přecho
 
 ## Zkouška s uživatelem
 
-Čeká na vlastníka. Bez navádění, nejlépe s někým, kdo novou verzi nezná. U každého kroku stačí zapsat, kam klikl nejdřív a kde se zastavil.
+Provedl vlastník 29. 12. 2026 na vlastní stavbě a výsledek schválil. Průběh jednotlivých kroků se nezapisoval, jen nálezy níže. Zadání zkoušky:
 
 1. Otevřete svou stavbu.
 2. Přidejte zásuvku do vybrané místnosti a připojte ji na obvod.
@@ -94,6 +94,7 @@ Logo, hlavička a výkres jsou na snímcích níže. Podobu PDF a tisku, přecho
 
 ### Nálezy ze zkoušky
 
-| Datum        | Nález                                                                   | Výsledek                                                                                                                                                 |
-| ------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 29. 12. 2026 | V jednoduchém režimu chybí automatický návrh zapojení a kabelových tras | Opraveno: Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu. Automatické trasy jsou na tři kliknutí místo sedmi, která uvádí tabulka výše |
+| Datum        | Nález                                                                      | Výsledek                                                                                                                                                 |
+| ------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 29. 12. 2026 | V jednoduchém režimu chybí automatický návrh zapojení a kabelových tras    | Opraveno: Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu. Automatické trasy jsou na tři kliknutí místo sedmi, která uvádí tabulka výše |
+| 29. 12. 2026 | Z jednoduchého režimu nejde přepnout, volba je schovaná v Domů → Nastavení | Opraveno: tlačítko Všechny nástroje je vpravo na liště Výkresu                                                                                           |

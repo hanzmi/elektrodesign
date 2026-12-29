@@ -177,10 +177,10 @@ export const actions: Action[] = [
   a(
     'project.mode',
     'Přepnout jednoduchý a úplný režim',
-    'Domů → Nastavení → Rozsah aplikace',
+    'Domů → Nastavení → Rozsah aplikace, v jednoduchém režimu i Výkres → Všechny nástroje',
     'Titulek → Jednoduchý režim / Všechny nástroje',
-    { 'HomePage.tsx': ['home.item.mode.title'] },
-    'start-project tool-select',
+    { 'HomePage.tsx': ['home.item.mode.title'], 'Ribbon.tsx': ['mode-full'] },
+    'start-project tool-select simple-proposals',
     PROJECT,
     { when: 'Přepnutí do jednoduchého režimu vrátí Výkres.' },
   ),
