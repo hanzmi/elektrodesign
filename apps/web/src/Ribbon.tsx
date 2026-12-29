@@ -516,7 +516,6 @@ export function Ribbon(props: {
       )[0]?.id ?? null,
   );
   const [planView, setPlanView] = useState<PlanView>('plan');
-  const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
   const dialog = useNavStore((s) => s.dialog);
   const closeDialog = () => useNavStore.setState({ dialog: null });
   const tool = useProjectStore((s) => s.tool);
@@ -580,6 +579,20 @@ export function Ribbon(props: {
       }}
       testId="panel-export-open"
     />
+  );
+  const drawing = (
+    <>
+      <Divider vertical className="ribbon-sep" />
+      <Group label={t('ribbon.output')}>
+        <Big
+          icon={<DocumentPdfRegular />}
+          label={t('setup.drawing')}
+          onClick={() => runFunction('plan.drawing')}
+          disabled={!floorId}
+          testId="open-drawing"
+        />
+      </Group>
+    </>
   );
   const homeArea = (
     <button
@@ -715,7 +728,7 @@ export function Ribbon(props: {
                 <Big
                   icon={<DocumentPdfRegular />}
                   label={t('setup.drawing')}
-                  onClick={() => setFloorDrawingOpen(true)}
+                  onClick={() => runFunction('plan.drawing')}
                   disabled={!floorId}
                 />
                 <Big icon={<TableRegular />} label={t('setup.backup')} onClick={props.file.onBom} />
@@ -724,9 +737,9 @@ export function Ribbon(props: {
             )}
           </div>
         )}
-        {floorDrawingOpen && (
+        {dialog === 'drawing' && (
           <Suspense fallback={null}>
-            <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
+            <FloorDrawingDialog onClose={closeDialog} />
           </Suspense>
         )}
       </div>
@@ -817,6 +830,7 @@ export function Ribbon(props: {
                       testId="open-heat"
                     />
                   </Group>
+                  {drawing}
                 </>
               )}
               <PlanGallery />
@@ -844,6 +858,7 @@ export function Ribbon(props: {
                       testId="open-energy"
                     />
                   </Group>
+                  {drawing}
                 </>
               )}
               <DcRibbon />
@@ -851,6 +866,11 @@ export function Ribbon(props: {
             </>
           )}
         </div>
+      )}
+      {dialog === 'drawing' && (
+        <Suspense fallback={null}>
+          <FloorDrawingDialog onClose={closeDialog} />
+        </Suspense>
       )}
       {dialog === 'energy' && (
         <Suspense fallback={null}>

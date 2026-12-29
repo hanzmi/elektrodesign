@@ -41,3 +41,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Práce bez myši a na malé obrazovce.** Hledání najde prvek i podle vlastního označení a Enter otevře jeho detail. Kontroly a Nápověda jdou zavřít klávesou Esc a vrátí vás tam, kde jste byli. Na tabletu je zase vidět čelní pohled rozvaděče a široké tabulky se posouvají samostatně.
 
 **Topologie velkého domu se otevře hned.** U stavby se stovkami prvků trvala přes deset sekund. Posun výkresu pravým tlačítkem už nevybere prvek, na kterém tah skončil.
+
+**Nápověda ukáže, kam se co přesunulo.** Záložka Kde to je teď má dřívější cesty a dnešní místo rovnou otevře. Výkres PDF je znovu na dvě kliknutí přímo z Výkresu. Ctrl + klik vloží zásuvku i tam, kudy u stěny vede kabel.

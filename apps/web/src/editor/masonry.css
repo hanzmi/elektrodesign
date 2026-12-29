@@ -76,10 +76,6 @@ dialog.masonry button {
 dialog.masonry button:hover {
   background: var(--ui-accent-soft);
 }
-dialog.masonry button.save-block {
-  background: var(--ui-accent);
-  color: var(--ui-on-accent);
-}
 dialog.masonry button:disabled {
   opacity: 0.5;
 }

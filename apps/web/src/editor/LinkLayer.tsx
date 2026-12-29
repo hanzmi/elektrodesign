@@ -68,6 +68,8 @@ export const LinkLayer = memo(function LinkLayer(props: {
   colorOf?: ((c: RoutedCable) => string | null) | undefined;
   /** Nástroj Výběr (M4b): vodič jde vybrat kliknutím a zalomit kuličkami. */
   selectable?: boolean | undefined;
+  /** Se zapnutým nástrojem Ctrl+klik propustí klik ke kreslení. */
+  ctrlDraws?: boolean | undefined;
   selectedCable?: { deviceId: Id; kind: RoutedCable['kind'] } | null | undefined;
   bendIndex?: number | undefined;
   onPointClick?: ((index: number) => void) | undefined;
@@ -120,7 +122,8 @@ export const LinkLayer = memo(function LinkLayer(props: {
       ? {
           listening: true,
           hitStrokeWidth: Math.max(px(10), 60),
-          onClick: (ev: { cancelBubble: boolean }) => {
+          onClick: (ev: { cancelBubble: boolean; evt: { ctrlKey: boolean } }) => {
+            if (props.ctrlDraws && ev.evt.ctrlKey) return;
             ev.cancelBubble = true;
             props.onSelectCable!(deviceId, kind);
           },

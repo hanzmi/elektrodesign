@@ -678,7 +678,7 @@ export function App() {
             <LightingWindow />
             <AreaWindows />
             <FindingsPanel />
-            <HelpPanel />
+            <HelpPanel simple={simple} />
             <ObjectMenu />
 
             <div className="canvas" ref={canvasBox} hidden={!!home || mainView !== 'plan'}>

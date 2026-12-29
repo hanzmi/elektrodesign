@@ -2081,7 +2081,7 @@ export const actions: Action[] = [
   a(
     'drawing.floor',
     'Exportovat výkres podlaží PDF, SVG, DXF',
-    'Domů → Exporty → Výkres podlaží. Jednoduchý režim lišta → Výkres PDF',
+    'Výkres → Výkres PDF, Domů → Exporty → Výkres podlaží',
     'Domů → Výkresy podlaží. Jednoduchý režim lišta → Výkres PDF',
     {
       'HomePage.tsx': ['export-floors', 'home.floorScope'],

@@ -36,7 +36,7 @@ const tool = (id: Tool) => () => {
   store().setTool(id);
 };
 /** Okno nad výkresem, které drží lišta. */
-const dialog = (id: 'services' | 'heat' | 'energy') => () => {
+const dialog = (id: 'services' | 'heat' | 'energy' | 'drawing') => () => {
   view('plan')();
   useNavStore.setState({ dialog: id });
 };
@@ -96,6 +96,7 @@ export const FUNCTIONS: readonly AppFunction[] = [
   f('plan.services', 'services.open', dialog('services')),
   f('plan.heat', 'heat.open', dialog('heat')),
   f('plan.energy', 'energy.open', dialog('energy')),
+  f('plan.drawing', 'setup.drawing', dialog('drawing'), { simple: true, floor: true }),
   f('wiring.topology', 'view.topology', view('topology')),
   f('wiring.circuits', 'view.circuits', view('circuits')),
   f('wiring.cables', 'view.cables', view('cables')),
@@ -127,6 +128,29 @@ export const FUNCTIONS: readonly AppFunction[] = [
   f('help.findings', 'findings.title', () => store().setFindingsOpen(true), BOTH),
   f('help.help', 'help.title', () => store().setHelpOpen(true), BOTH),
 ];
+/** Kam se při redesignu přesunuly dřívější cesty (`help.moved.*`), pro záložku Nápověda → Kde to je teď. */
+export const MOVED = [
+  ['library', 'home.files'],
+  ['edc', 'home.files'],
+  ['imports', 'home.import'],
+  ['exports', 'home.export'],
+  ['mode', 'home.settings'],
+  ['mcp', 'home.settings'],
+  ['floors', 'plan.drawing'],
+  ['lighting', 'plan.lighting'],
+  ['model3', 'plan.model3'],
+  ['topology', 'wiring.topology'],
+  ['panelCircuits', 'wiring.circuits'],
+  ['cables', 'wiring.cables'],
+  ['knx', 'wiring.knx'],
+  ['propose', 'wiring.propose'],
+  ['routes', 'wiring.routes'],
+  ['panel', 'panels.panel'],
+  ['schemas', 'panels.export'],
+  ['rack', 'network.rack'],
+  ['bom', 'budget.summary'],
+  ['diary', 'site.diary'],
+] as const;
 export const functionById = new Map(FUNCTIONS.map((x) => [x.id, x]));
 export const runFunction = (id: string) => functionById.get(id)!.run();
 
