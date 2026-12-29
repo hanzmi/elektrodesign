@@ -2446,6 +2446,10 @@
     "addDcVolts": "Přidat zdroj {{v}} V",
     "supplyAuto": "automaticky: {{label}}",
     "duplicate": "Duplikovat",
+    "disconnectAll": "Odpojit všechny prvky ({{amount}})",
+    "disconnectHint": "Prvky zůstanou ve výkresu a tlačítka si nechají přiřazené kanály. Krok jde vzít zpět.",
+    "disconnectKept": "Zamčených připojení zůstane: {{amount}}.",
+    "disconnectLocked": "Všechna připojení chrání zámek. Nejdřív zrušte zámek.",
     "channelMaxA": "Nejvyšší proud kanálu (A)",
     "blind": {
       "channelMaxA": "Spínací proud kanálu podle výrobce (A)",
@@ -5923,6 +5927,7 @@
         "bridgeAssembly": "Propojit přístroje v rámečku",
         "remove": "Odpojit prvek",
         "removeAll": "Odpojit všechny prvky",
+        "removeFromPanelDevice": "Odpojit všechny prvky z přístroje",
         "set": "Připojit prvek",
         "setLocked": "Zamknout nebo odemknout připojení",
         "syncAssemblyBridges": "Srovnat propojení v rámečcích"

@@ -69,6 +69,7 @@ import {
   panelWiring,
 } from '@ed/electrical';
 import type { TFunction } from 'i18next';
+import { DisconnectButton } from './DisconnectButton';
 import { SelectionHead } from './SelectionCard';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react-components';
@@ -1141,6 +1142,8 @@ function Front(props: {
                   transform={`translate(${x} ${y})`}
                   onPointerDown={(ev) => {
                     pick(pd.id);
+                    // Pravé tlačítko musí otevřít nabídku přístroje, zachycení by ji poslalo na SVG.
+                    if (ev.button !== 0) return;
                     try {
                       svgRef.current?.setPointerCapture(ev.pointerId);
                     } catch {
@@ -1987,6 +1990,7 @@ function DeviceDetail(props: {
       >
         {t('panelDevice.duplicate')}
       </button>
+      <DisconnectButton id={pd.id} />
       <h4>{t('panelView.place')}</h4>
       <p className="meta" data-testid="pd-position">
         {pd.slot

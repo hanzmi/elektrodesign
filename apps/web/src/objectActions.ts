@@ -1,5 +1,11 @@
-import type { Id } from '@ed/core';
-import { type DeleteTarget, isDeletable, deletionOf } from '@ed/electrical';
+import type { Id, Project } from '@ed/core';
+import {
+  type DeleteTarget,
+  isDeletable,
+  deletionOf,
+  disconnectPanelDevice,
+  panelDeviceConnections,
+} from '@ed/electrical';
 import i18n from './i18n';
 import { NARROW, useLayoutStore } from './layout';
 import { goTo, selectRack, useNavStore } from './navigate';
@@ -59,6 +65,23 @@ export function removeObjects(targets: readonly DeleteTarget[]): boolean {
   return true;
 }
 export const removeObject = (kind: DeleteTarget['kind'], id: Id) => removeObjects([{ kind, id }]);
+
+/** Odpojení všech prvků z KNX aktoru pro detail i místní nabídku; null = není co odpojit. */
+export function actuatorDisconnect(p: Project, id: Id) {
+  if (p.panelDevices[id]?.kind !== 'knxActuator') return null;
+  const { all, removable } = panelDeviceConnections(p, id);
+  if (!all.length) return null;
+  const kept = all.length - removable.length;
+  return {
+    label: i18n.t('panelDevice.disconnectAll', { amount: removable.length || all.length }),
+    refusal: removable.length ? null : i18n.t('panelDevice.disconnectLocked'),
+    hint: [
+      i18n.t('panelDevice.disconnectHint'),
+      ...(kept ? [i18n.t('panelDevice.disconnectKept', { amount: kept })] : []),
+    ].join(' '),
+    run: () => useProjectStore.getState().dispatch(disconnectPanelDevice({ panelDeviceId: id })),
+  };
+}
 
 /** Uživatel mezitím přešel do panelu Kontroly nebo Nápověda; opožděný cíl mu fokus nesmí vzít. */
 export const inSideSheet = () => !!document.activeElement?.closest('.findings-panel');
