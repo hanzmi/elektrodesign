@@ -238,7 +238,10 @@ export const setBusMember = defineCommand<{
   const clash = Object.values(d.busMembers).find(
     (m) => m.lineId === lineId && m.index === index && m !== existing,
   );
-  if (clash) throw new CommandError(`Fyzická adresa už je obsazená.`);
+  if (clash) {
+    const l = d.busLines[lineId]!;
+    throw new CommandError(`Fyzická adresa ${l.area}.${l.line}.${index} už je obsazená.`);
+  }
   if (existing) {
     if (existing.lineId !== lineId && member.kind === 'device')
       stripBusOrder(d, member.deviceId, existing.lineId);

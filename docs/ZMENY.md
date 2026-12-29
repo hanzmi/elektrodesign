@@ -23,3 +23,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Osvětlení odděluje vlastnosti, zapojení a náhled.** Regulace jasu a bílé je pod mapou a projekt nemění. U LED pásku je vidět skutečný napájecí kanál každého úseku a spojení nebo rozdělení předem ukáže, co udělá s kabely.
 
 **Zapojení má Obvody a kabel na jednom místě.** Nový pohled Obvody ukáže obvody všech rozvaděčů. Kabel má konce, obvod, jištění, průřez, délku, úbytek a úseky pohromadě a jde ukázat ve výkresu a vrátit se na stejný filtr. Návrh tras předem řekne, o kolik se změní délky a kterých kabelů se to týká, a u překážky vysvětlí důvod a odkáže na místo.
+
+**KNX má každý přístroj pohromadě.** Účastník linie ukáže fyzickou adresu, pořadí na kabelu, povely a výstupy. U tlačítka je vidět pozice, kanál, ovládaný prvek, zpětná vazba a co stisk udělá podle stavu světla. Chybějící vazbu nebo obsazenou adresu řekne přímo u přístroje i s cestou k opravě. Export pro ETS dá stejný soubor z Domů, z KNX i přes MCP a vypíše, co se přenese a co zadáte v ETS ručně.

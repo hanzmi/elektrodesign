@@ -362,11 +362,20 @@ export const scenarios: Scenario[] = [
     name: 'KNX, adresy a šablony místností',
     files: [
       'editor/KnxView.tsx',
+      'editor/KnxMembers.tsx',
+      'editor/KnxKeys.tsx',
       'editor/KnxExports.tsx',
       'editor/KnxPlanDialog.tsx',
       'editor/KnxSchemeEditor.tsx',
     ],
-    tools: ['list_knx', 'list_room_templates', 'preview_room_templates', 'ets_csv', 'export_ets'],
+    tools: [
+      'list_knx',
+      'knx_participants',
+      'list_room_templates',
+      'preview_room_templates',
+      'ets_csv',
+      'export_ets',
+    ],
     commands: [
       'busLine.',
       'busMember.',

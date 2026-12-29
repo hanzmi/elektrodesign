@@ -1,16 +1,9 @@
 import { z } from 'zod';
 import type { Catalog } from '@ed/catalog';
 import { type Id, PRIVATE_FIELDS, type Project, privateChanged } from '@ed/core';
-import {
-  type BomTrade,
-  type RoutingOptions,
-  busLineChain,
-  changedTrades,
-  groupAddressCsv,
-  groupAddressXml,
-} from '@ed/electrical';
+import { type BomTrade, type RoutingOptions, busLineChain, changedTrades } from '@ed/electrical';
 import i18n from './i18n';
-import cs from './locales/cs.json';
+import { etsFile } from './knxParticipants';
 import { type Proposal, detail, proposal, wiringProposal } from './mcpData';
 import { comparator } from './mcpCompare';
 import {
@@ -244,10 +237,8 @@ export function createMcpSession(host: McpHost) {
       const { format } = z
         .strictObject({ format: z.enum(['csv', 'xml']).default('csv') })
         .parse(args);
-      const opts = { itemOf: host.routing().itemOf, verifyText: cs.knx.verify };
-      return format === 'xml'
-        ? { xml: groupAddressXml(p, opts) }
-        : { csv: groupAddressCsv(p, opts) };
+      const content = etsFile(p, format, host.routing().itemOf);
+      return format === 'xml' ? { xml: content } : { csv: content };
     },
     list_room_templates: ({ p, args }) => listRoomTemplates(p, args),
     proposal_status: ({ args }) => {

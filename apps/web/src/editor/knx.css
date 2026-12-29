@@ -1,0 +1,138 @@
+.app .knx-view h5 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 12px 0 4px;
+}
+.knx-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.knx-member {
+  border-top: 1px solid var(--ui-line);
+}
+.knx-member-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.app .knx-member button.knx-member-name {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  text-align: left;
+}
+.app .knx-member button.knx-member-name:hover {
+  background: var(--ui-surface-soft);
+}
+.app .knx-member-name[aria-expanded='true'] > span {
+  font-weight: 600;
+}
+.knx-member-name small {
+  color: var(--ui-muted);
+}
+.knx-member-bad,
+.knx-issue {
+  color: var(--ui-danger);
+  font-size: 12px;
+}
+.knx-member-detail {
+  display: grid;
+  gap: 4px;
+  padding: 4px 4px 16px;
+}
+.knx-member-detail > *,
+.knx-member-detail section > * {
+  min-width: 0;
+}
+.knx-member-place,
+.knx-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px 12px;
+}
+.app .knx-member-place > .field {
+  flex: 0 1 160px;
+  margin: 0;
+}
+.app .knx-add > .field {
+  flex: 1 1 160px;
+  max-width: 320px;
+  margin: 0;
+}
+.knx-add {
+  margin-top: 8px;
+}
+.knx-wide {
+  overflow-x: auto;
+}
+.knx-wide td {
+  vertical-align: top;
+}
+.app .knx-wide td > .ui-btn.quiet {
+  display: flex;
+  justify-content: flex-start;
+  margin-left: -8px;
+  padding-inline: 8px;
+  color: var(--ui-accent-strong);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.knx-what {
+  min-width: 220px;
+  max-width: 420px;
+}
+.knx-what small,
+.knx-wide td > small {
+  display: block;
+}
+.knx-commands select {
+  min-width: 110px;
+}
+.knx-rejected {
+  position: sticky;
+  z-index: 2;
+  top: -16px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-danger);
+  border-radius: 6px;
+  background: var(--ui-surface, #fff);
+  color: var(--ui-danger);
+}
+.app .knx-view .knx-ga-tools {
+  flex-wrap: wrap;
+}
+.app .knx-view .knx-ga-tools > button {
+  white-space: nowrap;
+}
+.ets-transfer {
+  flex-basis: 100%;
+  max-width: 720px;
+  font-size: 13px;
+}
+.ets-transfer p {
+  margin: 4px 0;
+}
+.knx-member-place > :not(.field),
+.knx-add > :not(.field) {
+  margin-top: 22px;
+}
+.app .knx-view > section:not([data-testid]) > .knx-ga-tools > .field {
+  flex: 0 1 340px;
+}
+.knx-view .ets-transfer {
+  order: 1;
+}
