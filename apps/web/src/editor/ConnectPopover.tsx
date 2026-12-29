@@ -10,7 +10,7 @@ import {
   isAssemblyBridge,
 } from '@ed/core';
 import {
-  busLineChain,
+  busParents,
   busMemberAt,
   isKnxDevice,
   addControlLink,
@@ -191,10 +191,13 @@ export function ConnectPopover(props: {
 
   const member = busMemberAt(p, d.id);
   const line = member ? p.busLines[member.lineId] : undefined;
-  const chain = line ? busLineChain(p, line.id) : null;
-  const pos = chain?.chain.indexOf(d.id) ?? -1;
-  const previous = pos > 0 ? chain?.chain[pos - 1] : chain?.start;
-  const next = chain?.chain[pos + 1];
+  const parents = line ? busParents(p, line.id) : null;
+  const previous = parents?.get(d.id);
+  const children = parents
+    ? [...parents]
+        .filter(([, target]) => target === d.id)
+        .map(([id]) => deviceCaption(p, id, byCode, props.labels))
+    : [];
   const contact = isContact(item);
   // kontakt se připojuje stejným oknem, jen na vstupy místo vývodů
   const connectable = isPowered(item) || contact || elv;
@@ -319,7 +322,7 @@ export function ConnectPopover(props: {
               {previous
                 ? 'Od ' + deviceCaption(p, previous, byCode, props.labels)
                 : 'Začátek bez rozvaděče'}
-              {next ? ' → dále ' + deviceCaption(p, next, byCode, props.labels) : ''}
+              {children.length ? ' → dále ' + children.join(', ') : ''}
             </p>
           )}
           <button

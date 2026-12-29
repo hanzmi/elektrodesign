@@ -1,4 +1,10 @@
-import { type AutoRoutePlan, type RoutedCable, proposeRoutes, routeAll } from '@ed/electrical';
+import {
+  type AutoRoutePlan,
+  type AutoRouteOptions,
+  type RoutedCable,
+  proposeRoutes,
+  routeAll,
+} from '@ed/electrical';
 import { freezeState } from '@ed/core';
 import type { AnalysisInput } from './analysis';
 import { deltaOf } from './engine';
@@ -8,7 +14,8 @@ export interface RoutePlanResult {
   plan: AutoRoutePlan;
   cables: RoutedCable[];
 }
-export type RoutePlanResponse = RoutePlanResult | { error: string };
+export type Phase = Parameters<NonNullable<AutoRouteOptions['progress']>>[0];
+export type RoutePlanResponse = { phase: Phase } | RoutePlanResult | { error: string };
 
 type PlanWorker = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror'>;
 const start = (): PlanWorker =>
@@ -22,6 +29,9 @@ export function startRoutePlan(
   input: AnalysisInput,
   done: (result: RoutePlanResult) => void,
   startWorker: () => PlanWorker = start,
+  manualSocketCircuit?: string,
+  progress?: (phase: Phase) => void,
+  routesOnly = false,
 ): () => void {
   let worker: PlanWorker | null = null;
   let open = true;
@@ -32,20 +42,29 @@ export function startRoutePlan(
   const here = () => {
     if (!open) return;
     close();
-    const plan = proposeRoutes(input.project, { ...input.opts, ids });
+    const plan = proposeRoutes(input.project, {
+      ...input.opts,
+      ids,
+      manualSocketCircuit,
+      routesOnly,
+    });
     done({ plan, cables: routeAll(plan.preview, input.opts) });
   };
   try {
     worker = startWorker();
     worker.onmessage = (e: MessageEvent<RoutePlanResponse>) => {
       if (!open) return;
+      if ('phase' in e.data) {
+        progress?.(e.data.phase);
+        return;
+      }
       if ('error' in e.data) return here();
       close();
       freezeState(e.data.plan.preview);
       done(e.data);
     };
     worker.onerror = here;
-    worker.postMessage(deltaOf(null, input));
+    worker.postMessage({ ...deltaOf(null, input), manualSocketCircuit, routesOnly });
   } catch {
     here();
   }

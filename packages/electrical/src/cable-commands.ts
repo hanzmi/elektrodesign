@@ -165,11 +165,22 @@ export const setCableLocked = defineCommand<
 });
 
 export const setCableReserves = defineCommand<{
+  ceilingMm?: number | null;
+  ethernetMm?: number | null;
+  purchasePct?: number | null;
   boxMm?: number | null;
   panelMm?: number | null;
   pct?: number | null;
 }>('project.setCableReserves', (d, p, ctx) => {
   if (ctx.actor !== 'user') throw new CommandError('Rezervy zadává uživatel.');
+  for (const key of ['ceilingMm', 'ethernetMm', 'purchasePct'] as const) {
+    const v = p[key];
+    if (v === undefined) continue;
+    if (v === null) delete d.cableReserves[key];
+    else if (!Number.isFinite(v) || v < 0 || (key === 'purchasePct' && v > 100))
+      throw new CommandError('Rezervy musí být nezáporné, nákupní přirážka nejvýše 100 %.');
+    else d.cableReserves[key] = v;
+  }
   for (const v of [p.boxMm, p.panelMm])
     if (v !== undefined && v !== null && !(v >= 0))
       throw new CommandError('Rezerva je nezáporná délka v mm.');
@@ -202,6 +213,14 @@ export const setAutoRoute = defineCommand<Partial<AutoRouteSettings>>(
     if (ctx.actor !== 'user') throw new CommandError('Nastavení návrhu tras mění uživatel.');
     if (p.wallOffsetMm !== undefined && !(p.wallOffsetMm > 0 && Number.isFinite(p.wallOffsetMm)))
       throw new CommandError('Vzdálenost od stěny je kladná délka v mm.');
+    for (const v of [p.linkLimitM, p.channelLimitM])
+      if (v !== undefined && (!Number.isFinite(v) || v <= 0))
+        throw new CommandError('Mez délky musí být kladná.');
+    if (p.patchLengthM !== undefined && (!Number.isFinite(p.patchLengthM) || p.patchLengthM < 0))
+      throw new CommandError('Délka propojek nesmí být záporná.');
+    for (const [key, v] of Object.entries(p.bendRadiiMm ?? {}))
+      if (!key.trim() || !Number.isFinite(v) || v <= 0)
+        throw new CommandError('Zadejte typ kabelu a kladný poloměr.');
     d.autoRoute = { ...DEFAULT_AUTO_ROUTE, ...d.autoRoute, ...p };
   },
 );

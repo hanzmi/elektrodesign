@@ -8,6 +8,16 @@ import {
 } from './command';
 import type { Project } from './model';
 
+/** Smíšený krok historie má pro výslovné úpravy uživatele vlastní kontext.
+ * Ostatní příkazy se dál provádějí pod ochranou automatiky. */
+export type BatchContext = CommandContext | ((command: Command) => CommandContext);
+
+export function batchContext(ctx: CommandContext, edits: readonly Command[] = []): BatchContext {
+  if (!edits.length) return ctx;
+  const manual = new Set(edits);
+  return (command) => (manual.has(command) ? { ids: ctx.ids, actor: 'user' } : ctx);
+}
+
 export interface HistoryEntry {
   readonly label: string;
   /** Čas poslední změny v kroku (ms). */
@@ -86,7 +96,7 @@ export class History {
    */
   executeBatch(
     commands: readonly Command[],
-    ctx: CommandContext,
+    ctx: BatchContext,
     label: string,
     group?: symbol,
   ): Project {
@@ -94,7 +104,7 @@ export class History {
     const patches: Patch[] = [];
     const inverse: Patch[][] = [];
     for (const command of commands) {
-      const result = execute(state, command, ctx);
+      const result = execute(state, command, typeof ctx === 'function' ? ctx(command) : ctx);
       state = result.state;
       patches.push(...result.patches);
       inverse.push(result.inversePatches);

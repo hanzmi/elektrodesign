@@ -225,10 +225,20 @@ function commands(
       E.setCableReserves(
         payload(
           del
-            ? { boxMm: null, panelMm: null, pct: null }
+            ? {
+                boxMm: null,
+                panelMm: null,
+                pct: null,
+                ceilingMm: null,
+                ethernetMm: null,
+                purchasePct: null,
+              }
             : z
                 .strictObject({
                   boxMm: z.number().nonnegative().nullable().optional(),
+                  ceilingMm: z.number().nonnegative().nullable().optional(),
+                  ethernetMm: z.number().nonnegative().nullable().optional(),
+                  purchasePct: z.number().nonnegative().max(100).nullable().optional(),
                   panelMm: z.number().nonnegative().nullable().optional(),
                   pct: z.number().min(0).max(100).nullable().optional(),
                 })
@@ -1124,8 +1134,9 @@ export function outcome(
     : { actor: next.automation ? 'automation' : 'user', ids: C.createUlidGenerator() },
 ): Project {
   let state = next.project;
+  const batch = C.batchContext(ctx, next.manualCommands);
   for (const cmd of next.commands) {
-    const after = C.execute(state, cmd, ctx).state;
+    const after = C.execute(state, cmd, typeof batch === 'function' ? batch(cmd) : batch).state;
     checkLocks(state, after);
     state = after;
   }

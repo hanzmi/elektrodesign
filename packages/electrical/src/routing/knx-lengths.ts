@@ -5,9 +5,10 @@ import { type RoutedCable, type RoutingOptions, routeAll } from './route';
 /**
  * Délky kabelu linie KNX TP1 (M4b, SPEC Modul 3, pravidlo `KNX.TP1_LENGTHS`): celková délka
  * segmentu, nejdelší cesta od zdroje (rozvaděč linie) k zařízení a nejdelší cesta mezi dvěma
- * zařízeními. Kabel linie vede řetězem účastníků, vzdálenosti se proto sčítají po řetězu.
+ * zařízeními. Větve měříme po kabelu přes společného předka.
  */
-export type BusLengthIssue = 'segmentTooLong' | 'supplyTooFar' | 'devicesTooFar' | 'lengthUnknown';
+export type BusLengthIssue =
+  'segmentTooLong' | 'supplyTooFar' | 'devicesTooFar' | 'lengthUnknown' | 'loop';
 
 export interface BusLengthLimits {
   segmentMaxM: number | null;
@@ -70,6 +71,27 @@ export function busLineLengths(
         return v;
       };
       const known: number[] = [];
+      const paths = new Map<Id, Map<Id, number>>();
+      let loop = false;
+      for (const c of own) {
+        const path = new Map<Id, number>();
+        let length = 0;
+        let edge = byDevice.get(c.deviceId);
+        while (edge) {
+          if (path.has(edge.deviceId)) {
+            loop = true;
+            break;
+          }
+          path.set(edge.deviceId, length);
+          length += edge.lengthMm ?? 0;
+          if (edge.toPanel) {
+            path.set(edge.toDeviceId, length);
+            break;
+          }
+          edge = byDevice.get(edge.toDeviceId);
+        }
+        if (distOf(c.deviceId) !== null) paths.set(c.deviceId, path);
+      }
       for (const c of own) {
         const d = distOf(c.deviceId);
         if (d !== null) known.push(d);
@@ -82,13 +104,24 @@ export function busLineLengths(
       const unrouted = own.filter((c) => c.lengthMm === null).length;
       const totalMm = own.reduce((s, c) => s + (c.lengthMm ?? 0), 0);
       const supplyMaxMm = hasPanel && known.length ? Math.max(...known) : null;
-      const deviceMaxMm = known.length >= 2 ? Math.max(...known) - Math.min(...known) : null;
+      let deviceMaxMm = inPanel ? supplyMaxMm : null;
+      for (const [a, pa] of paths)
+        for (const [b, pb] of paths) {
+          if (a >= b) continue;
+          for (const [node, mm] of pa) {
+            const other = pb.get(node);
+            if (other === undefined) continue;
+            deviceMaxMm = Math.max(deviceMaxMm ?? 0, mm + other);
+            break;
+          }
+        }
       const over = (mm: number | null, maxM: number | null) =>
         mm !== null && maxM !== null && mm > maxM * 1000;
       const issues: BusLengthIssue[] = [];
       if (over(totalMm, limits.segmentMaxM)) issues.push('segmentTooLong');
       if (over(supplyMaxMm, limits.supplyToDeviceMaxM)) issues.push('supplyTooFar');
       if (over(deviceMaxMm, limits.deviceToDeviceMaxM)) issues.push('devicesTooFar');
+      if (loop) issues.push('loop');
       if (unrouted > 0) issues.push('lengthUnknown');
       return { lineId: line.id, totalMm, supplyMaxMm, deviceMaxMm, unrouted, limits, issues };
     });

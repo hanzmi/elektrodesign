@@ -35,7 +35,9 @@ describe('inventura ovládání (#131)', () => {
       'editor/Nova.tsx:1 nemá akci: <button onClick={go}>Nové</button>',
     ]);
     const without = controls.filter((c) => !c.text.includes('auto-route-open'));
-    expect(problems(without, tests)).toEqual(['route.auto: v Ribbon.tsx chybí „autoRoute.open“.']);
+    expect(problems(without, tests)).toEqual([
+      'route.auto: v Ribbon.tsx chybí „autoRoute.unified“.',
+    ]);
     const [first] = actions;
     const broken = [
       ...actions,

@@ -344,6 +344,7 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
 // ---------------------------------------------------------------- konce kabelu
 
 interface End {
+  channelOffset?: number;
   entry: RouteLaying | null;
   /** Prvek na stropě: kabel k němu nevede podlahou (svislice by šla volným prostorem). */
   ceiling: boolean;
@@ -497,7 +498,23 @@ function attaches(
       })
       .sort((x, y) => distance(x.q, end) - distance(y.q, end) || byCost(x, y));
     const foot = square.filter((c) => distance(c.q, square[0]!.q) < 1);
-    if (foot.length) return foot;
+    // Kanál ve zdivu může posunout patu přívodu těsně za konec koridoru.
+    // Neodbočovat kvůli kolmosti až z protější strany pokoje.
+    if (foot.length) {
+      if (!end.channelOffset) return foot;
+      const near = pre.find(
+        (c) => c.edge.laying === end.entry && c.edge.auto && !crossings(walls, end, c.q, null),
+      );
+      if (
+        !near ||
+        distance(near.q, end) > 1200 ||
+        distance(foot[0]!.q, end) <= distance(near.q, end) + end.channelOffset
+      )
+        return foot;
+      return pre.filter(
+        (c) => c.edge.laying === end.entry && c.edge.auto && distance(c.q, near.q) < 1,
+      );
+    }
   }
   const near = best.sort(byCost).slice(0, all ? Infinity : ATTACH_CANDIDATES);
   const own = wanted === null ? undefined : pre.find((c) => c.edge.routeId === wanted);
@@ -595,7 +612,16 @@ const advance = (via: readonly Id[], k: number, route: Id | null): number =>
   k < via.length && route !== null && via[k] === route ? k + 1 : k;
 
 const endKey = (e: End) =>
-  [e.floorId, e.x.toFixed(2), e.y.toFixed(2), e.z, e.zoneOk, e.entry, e.ceiling].join(',');
+  [
+    e.floorId,
+    e.x.toFixed(2),
+    e.y.toFixed(2),
+    e.z,
+    e.zoneOk,
+    e.entry,
+    e.ceiling,
+    e.channelOffset,
+  ].join(',');
 
 function search(
   g: Graph,
@@ -945,7 +971,16 @@ function risersOf(
 /** Konec kabelu přesunutý na patu svislého přívodu. */
 function movedTo(e: End, r: WallRiser | null): End {
   const foot = r?.points.at(-1);
-  return foot ? { ...e, x: foot.x, y: foot.y, z: foot.zMm, absZ: e.absZ + foot.zMm - e.z } : e;
+  return foot
+    ? {
+        ...e,
+        ...(r?.channel ? { channelOffset: distance(foot, e) } : {}),
+        x: foot.x,
+        y: foot.y,
+        z: foot.zMm,
+        absZ: e.absZ + foot.zMm - e.z,
+      }
+    : e;
 }
 
 /** Nejkratší spojení přes nabídnuté svislé přívody obou konců; při shodě platí bližší přívod. */
@@ -980,9 +1015,12 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
   };
   const { boxMm, panelMm } = p.cableReserves;
   const panels = spec.feeder ? 2 : spec.toPanel ? 1 : 0;
-  const reserveMm = (boxMm ?? 0) * (2 - panels) + (panelMm ?? 0) * panels;
-  if ((boxMm === null && panels < 2) || (panelMm === null && panels > 0))
-    findings.push('reservesMissing');
+  const ends = [spec.deviceId, spec.toDeviceId].slice(0, 2 - panels).map((id) => {
+    if (spec.kind === 'data') return p.cableReserves.ethernetMm ?? boxMm;
+    return p.devices[id]?.mounting === 'ceiling' ? (p.cableReserves.ceilingMm ?? boxMm) : boxMm;
+  });
+  const reserveMm = ends.reduce<number>((s, n) => s + (n ?? 0), 0) + (panelMm ?? 0) * panels;
+  if (ends.includes(null) || (panelMm === null && panels > 0)) findings.push('reservesMissing');
   if (cableType === null) findings.push('typeUnknown');
   if (entity?.frozen) {
     if (entity.frozen.edgeIds.some((e) => !p.routeEdges[e])) findings.push('frozenEdgeMissing');

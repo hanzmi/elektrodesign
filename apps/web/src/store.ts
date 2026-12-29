@@ -5,6 +5,7 @@ import type { EquipmentClipboard } from '@ed/geometry';
 import {
   type CableKind,
   type Command,
+  type BatchContext,
   type CommandContext,
   CommandError,
   type EquipmentType,
@@ -158,7 +159,7 @@ interface ProjectStore {
   openReview: (floorId: Id, notes: string[]) => void;
   setReviewOpen: (open: boolean) => void;
   dispatch: (command: Command, ctx?: CommandContext) => void;
-  batch: (commands: Command[], label: string, ctx?: CommandContext, group?: symbol) => void;
+  batch: (commands: Command[], label: string, ctx?: BatchContext, group?: symbol) => void;
   undo: () => void;
   redo: () => void;
   replace: (project: Project, assets?: Record<string, Uint8Array>) => void;
@@ -271,7 +272,10 @@ export const selectionExists = (p: Project, s: NonNullable<Selection>): boolean 
 
 /** Nový projekt vždy s jedním podlažím, aby šlo hned kreslit. */
 export function newProject(name: string, floorName: string): Project {
-  const p = createProject({ name }, ids);
+  const p = {
+    ...createProject({ name }, ids),
+    cableReserves: { boxMm: 300, panelMm: 1500, ethernetMm: 500, ceilingMm: 500, purchasePct: 10 },
+  };
   return execute(p, addFloor({ name: floorName, clearHeightMm: 2600 }), userCtx).state;
 }
 
@@ -388,7 +392,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
         routePlan: null,
         hiddenCircuits: [],
         ...(autoRouteOpen
-          ? { mainView: 'plan' as const, proposalOpen: false, proposal: null, pick: null }
+          ? {
+              mainView: 'plan' as const,
+              proposalOpen: false,
+              proposal: null,
+              pick: null,
+              connectFor: null,
+            }
           : {}),
       }),
     routePlan: null,

@@ -127,7 +127,9 @@ const TOOL_TABS: Record<string, string> = {
 /** Otevře/zavře panel návrhu zapojení (tlačítko je na záložce Elektro). */
 export async function toggleProposal(page: Page): Promise<void> {
   await ribbonTab(page, 'Elektro');
-  await page.getByTestId('proposal-open').click();
+  const open = await page.getByTestId('proposal-panel').isVisible();
+  await page.getByTestId('auto-route-open').click();
+  if (!open) await page.getByTestId('include-routes').uncheck();
 }
 
 /** Otevře okno Připojit k vybraného prvku (výběr sám ho neotevírá). */

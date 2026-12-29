@@ -14,7 +14,7 @@ import type { DeviceProtection, ProtectionSettings } from './protection';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 47;
+export const SCHEMA_VERSION = 48;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -662,6 +662,7 @@ export interface Circuit extends EntityBase {
 
 /** KNX linie (SPEC: BusLine): fyzická adresa oblast.linie, zdroj, rozvaděč. */
 export interface BusLine extends EntityBase {
+  topology?: 'chain' | 'star' | 'tree';
   area: number;
   line: number;
   /** Proud zdroje linie, mA; null = nezadáno. */
@@ -1284,6 +1285,10 @@ export interface LowVoltageSettings {
 
 /** Rezervy délky kabelu (parametry projektu, M4 Q21); null = nezadáno. */
 export interface CableReserves {
+  /** Volitelné výjimky pro konce a přirážka pouze pro nákup. */
+  ceilingMm?: number;
+  ethernetMm?: number;
+  purchasePct?: number;
   /** Rezerva v krabici u každého konce na prvku, mm. */
   boxMm: number | null;
   /** Rezerva v rozvaděči, mm. */
@@ -1292,7 +1297,15 @@ export interface CableReserves {
   pct?: number | null;
 }
 
-export const AUTO_ROUTE_MODES = ['shortest', 'minCrossings', 'balanced'] as const;
+export const AUTO_ROUTE_MODES = [
+  'shortest',
+  'minCrossings',
+  'balanced',
+  'minPenetrations',
+  'reuse',
+  'maintenance',
+  'installation',
+] as const;
 export type AutoRouteMode = (typeof AUTO_ROUTE_MODES)[number];
 /**
  * Elektrické propojení zásuvek obvodu při návrhu tras: `keep` = jak jsou zapojené, `chain` =
@@ -1307,6 +1320,10 @@ export type AutoRouteLaying = (typeof AUTO_ROUTE_LAYINGS)[number];
 
 /** Nastavení automatického návrhu tras (preference uživatele, ne hodnoty z norem). */
 export interface AutoRouteSettings {
+  bendRadiiMm?: Record<string, number>;
+  linkLimitM?: number;
+  channelLimitM?: number;
+  patchLengthM?: number;
   /** Odstup trasy od líce hrubé stěny, mm. */
   wallOffsetMm: number;
   mode: AutoRouteMode;

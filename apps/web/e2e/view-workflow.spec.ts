@@ -48,7 +48,8 @@ test('Připojit k se otevře jen na vyžádání, pak sleduje výběr a návrh h
   await openConnect(page);
   await clickMm(page, 1800, 150);
   await expect(popover).toBeVisible();
-  await page.getByTestId('proposal-open').click();
+  await page.getByTestId('auto-route-open').click();
+  await page.getByTestId('include-routes').uncheck();
   await expect(page.getByTestId('proposal-panel')).toBeVisible();
   await expect(popover).toHaveCount(0);
 });
@@ -79,7 +80,8 @@ test('ribbon a pravý panel odpovídají pohledu', async ({ page }) => {
 
   // návrh zapojení z Topologie otevře výkres s návrhem
   await openView(page, 'topology');
-  await page.getByTestId('proposal-open').click();
+  await page.getByTestId('auto-route-open').click();
+  await page.getByTestId('include-routes').uncheck();
   await expect(page.getByTestId('proposal-panel')).toBeVisible();
 });
 
@@ -126,5 +128,5 @@ test('zoom tlačítky a klávesami, Zobrazit vše vrátí celý výkres', async 
 test('Navrhnout zapojení je na záložce Elektro bez zapnuté Trasy', async ({ page }) => {
   await newProject(page);
   await ribbonTab(page, 'Elektro');
-  await expect(page.getByTestId('proposal-open')).toBeVisible();
+  await expect(page.getByTestId('auto-route-open')).toBeVisible();
 });

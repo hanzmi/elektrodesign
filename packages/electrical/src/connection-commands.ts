@@ -669,6 +669,54 @@ export const disconnectDevice = defineCommand<{ deviceId: Id }>(
   },
 );
 
+/** Chráněným větvím ponecháme i přívod až do rozvaděče. */
+export function removableConnections(p: Project) {
+  const all = Object.values(p.connections);
+  const feeds = new Map(all.map((c) => [c.deviceId, c]));
+  const keep = new Set<Id>();
+  const locked = (id: Id) => {
+    const device = p.devices[id];
+    const placement = device?.placement;
+    return (
+      device?.locked ||
+      (placement?.kind === 'assembly' && p.assemblies[placement.assemblyId]?.locked)
+    );
+  };
+  const fixed = new Set(
+    Object.values(p.cables)
+      .filter((k) => (k.kind === 'power' || k.kind === 'signal') && (k.locked || k.frozen))
+      .map((k) => k.deviceId),
+  );
+  for (const c of all) {
+    if (
+      !c.locked &&
+      !locked(c.deviceId) &&
+      !fixed.has(c.deviceId) &&
+      !(c.to.kind === 'device' ? locked(c.to.deviceId) : p.panelDevices[c.to.panelDeviceId]?.locked)
+    )
+      continue;
+    let feed = feeds.get(c.deviceId);
+    while (feed && !keep.has(feed.id)) {
+      keep.add(feed.id);
+      feed = feed.to.kind === 'device' ? feeds.get(feed.to.deviceId) : undefined;
+    }
+  }
+  return all.filter((c) => !keep.has(c.id));
+}
+
+export const disconnectAll = defineCommand<Record<string, never>>(
+  'connection.removeAll',
+  (d, _payload, ctx) => {
+    if (ctx.actor !== 'user')
+      throw new CommandError('Hromadné odpojení vyžaduje potvrzení uživatele.');
+    for (const c of removableConnections(d)) {
+      dropCableShape(d, c, null);
+      delete d.connections[c.id];
+    }
+  },
+  z.strictObject({}),
+);
+
 /** Zámek připojení mění jen uživatel. */
 export const setConnectionLocked = defineCommand<{ deviceId: Id; locked: boolean }>(
   'connection.setLocked',

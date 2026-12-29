@@ -23,6 +23,7 @@ import {
   applyRouteNet,
   distance,
   floorWallCrossings,
+  joinFrame,
   moveDevice,
   moveRouteNode,
   placeDevice,
@@ -32,6 +33,7 @@ import {
   updateDevice,
   updateRoom,
 } from '@ed/geometry';
+import { resetCableRoutes } from './reset';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import {
@@ -353,6 +355,62 @@ describe('automatický návrh kabelových tras', () => {
     });
   });
 
+  it('nepovolí použít návrh s nedodrženým poloměrem', () => {
+    const s = room();
+    s.breaker('F1');
+    s.socket('Z1', [5000, 50], 'F1');
+    const type = cable(s.propose().preview, s.id('Z1')).cableType!;
+    s.set({ bendRadiiMm: { [type]: 10000 } });
+    const plan = s.propose();
+    expect(codes(plan)).toContain('bendRadius');
+    expect(plan.commands).toHaveLength(0);
+    expect(plan.preview).toBe(s.p);
+  });
+  it('samotné trasy zachovají zapojení i při zvolené hvězdě a volné zásuvce', () => {
+    const s = room();
+    s.breaker('F1');
+    s.socket('Z1', [5000, 50], 'F1');
+    s.socket('Z2', [4000, 50], 'Z1');
+    s.socket('Z3', [3000, 50], null);
+    s.set({ topology: 'star' });
+    const plan = proposeRoutes(s.p, {
+      ...opts,
+      ids: createSeededIdGenerator(231),
+      routesOnly: true,
+    });
+    expect(plan.preview.connections).toEqual(s.p.connections);
+    expect(plan.preview.busMembers).toEqual(s.p.busMembers);
+    expect(plan.connected).toBe(0);
+    expect(plan.added).toBeGreaterThan(0);
+  });
+  it('reset zachová celou částečně zamčenou chráničku a zapojení', () => {
+    const s = room();
+    for (const y of [500, 900])
+      s.run(
+        addRoutePath({
+          floorId: s.floorId,
+          laying: 'floorConduit',
+          zMm: -500,
+          points: [
+            { x: 500, y },
+            { x: 900, y },
+            { x: 900, y: y + 100 },
+          ],
+        }),
+      );
+    const first = Object.values(s.p.routeEdges)[0]!;
+    s.run(setRouteEdgeLocked({ id: first.id, locked: true }));
+    s.run(resetCableRoutes({ automaticOnly: true }));
+    expect(Object.keys(s.p.routes)).toHaveLength(2);
+    const before = s.p;
+    s.run(resetCableRoutes({ automaticOnly: false }));
+    expect(Object.keys(s.p.routes)).toEqual([first.routeId]);
+    expect(Object.values(s.p.routeEdges)).toEqual(
+      Object.values(before.routeEdges).filter((e) => e.routeId === first.routeId),
+    );
+    expect(s.p.connections).toEqual(before.connections);
+    expect(Object.keys(s.p.routeNodes)).toHaveLength(3);
+  });
   it('ruční, posunuté a zamčené úseky zůstanou beze změny', () => {
     const s = room();
     s.breaker('F1');
@@ -531,7 +589,7 @@ describe('nezapojené zásuvky', () => {
     expect(plan.addedDevices).toHaveLength(1);
   });
 
-  it('osamocená zásuvka v místnosti nedostane vlastní okruh, jde na nejbližší existující', () => {
+  it('i jediná zásuvka v místnosti dostane samostatný obvod', () => {
     const s = twoRooms();
     door(s);
     s.run(detectFloorRooms({ floorId: s.floorId }));
@@ -542,7 +600,7 @@ describe('nezapojené zásuvky', () => {
     const to = (p: Project) =>
       Object.values(p.connections).find((c) => c.deviceId === s.id('Z3'))!.to;
     const plan = s.propose();
-    expect(to(plan.preview)).toEqual({ kind: 'device', deviceId: s.id('Z2') });
+    expect(to(plan.preview)).toMatchObject({ panelDeviceId: s.id('F3') });
     expect(plan.addedDevices).toEqual([]);
     // do plného obvodu se nevejde
     s.run(setRuleOverride({ ruleId: 'CIRCUIT.MAX_OUTLETS_SOCKET', key: 'maxOutlets', value: 1 }));
@@ -651,7 +709,15 @@ describe('svítidla a vypínače', () => {
 
 describe('prostup stěnou', () => {
   it('zásuvky zády k sobě spojí přímý průvrt, ne obchůzka dveřmi', () => {
-    for (const mode of ['balanced', 'shortest', 'minCrossings'] as const) {
+    for (const mode of [
+      'balanced',
+      'shortest',
+      'minCrossings',
+      'installation',
+      'maintenance',
+      'minPenetrations',
+      'reuse',
+    ] as const) {
       const s = twoRooms();
       door(s);
       s.set({ mode });
@@ -771,6 +837,18 @@ describe('prostup stěnou', () => {
     // použitý návrh dá totéž
     s.apply(plan);
     expect(cable(s.p, s.id('Z1')).status).toBe('route');
+  });
+
+  it('podlahou využije i vzdálenější otvor, při zákazu dveří zůstává prostup', () => {
+    const s = twoRooms();
+    door(s);
+    s.set({ mode: 'shortest' });
+    s.breaker('F1');
+    s.socket('Z1', [5900, 50], 'F1');
+    const result = () => circuitRoutes(s.propose().preview, opts).circuits[0]!;
+    expect(result()).toMatchObject({ penetrations: 0, missing: 0 });
+    s.set({ allowDoors: false });
+    expect(result()).toMatchObject({ penetrations: 1, missing: 0 });
   });
 
   it('dveřmi vede, když prostup nic podstatného neušetří', () => {
@@ -1116,6 +1194,61 @@ describe('koridory', () => {
 });
 
 describe('více obvodů', () => {
+  it('společná trasa nesvede propojení zásuvek kolem tří stěn pokoje', () => {
+    const s = room();
+    for (const f of ['A', 'B', 'C']) s.breaker(f);
+    s.socket('A1', [3500, 50], 'A');
+    s.socket('A2', [2000, 50], 'A1');
+    s.socket('A3', [3100, 2950], 'A2');
+    s.socket('B1', [7950, 2250], 'B');
+    s.socket('B2', [7800, 50], 'B1');
+    s.socket('B3', [7950, 1400], 'B2');
+    s.socket('C1', [5200, 2950], 'C');
+    s.run(setCableReserves({ boxMm: 100, panelMm: 500, pct: 10 }));
+    const plan = s.propose();
+    const c = cable(plan.preview, s.id('A3'));
+    expect(c.status).toBe('route');
+    expect(c.toDeviceId).toBe(s.id('A2'));
+    // V půdorysu 1100 + 2900, dříve 13 300 přes protější konec pokoje.
+    expect(c.pathMm + c.stubMm).toBeCloseTo(4000 + 2 * 300);
+    expect(c.reserveMm).toBeCloseTo(2 * 100 + 460);
+    expect(c.lengthMm).toBeCloseTo(5260);
+    expect(cable(s.apply(plan), s.id('A3')).lengthMm).toBe(c.lengthMm);
+    expect(cable(s.propose().preview, s.id('A3')).lengthMm).toBe(c.lengthMm);
+  });
+
+  it('po odebrání odboček nesmí krátký kabel u rohu zajíždět ke dveřím', () => {
+    const s = twoRooms();
+    door(s);
+    s.run(detectFloorRooms({ floorId: s.floorId }));
+    s.set({ mode: 'shortest' });
+    s.breaker('F1');
+    s.socket('Z1', [5200, 2950], 'F1');
+    s.socket('Z2', [4050, 2450], 'Z1');
+    s.run(setCableReserves({ boxMm: 0, panelMm: 0 }));
+    const c = cable(s.propose().preview, s.id('Z2'));
+    expect(c.status).toBe('route');
+    expect(c.points.every((q) => q.y >= 2450)).toBe(true);
+    expect(c.lengthMm).toBeCloseTo(1150 + 500 + 2 * 300);
+  });
+
+  it('při výběru odbočky porovná přívod rámečku i u vedlejší zásuvky', () => {
+    const s = twoRooms();
+    door(s);
+    s.run(detectFloorRooms({ floorId: s.floorId }));
+    s.set({ mode: 'shortest' });
+    s.breaker('F1');
+    s.socket('Z1', [5200, 2950], 'F1');
+    s.socket('Z2', [4050, 2450], 'Z1');
+    s.device('head', 'GEN-SP-6', [5200, 2950], 300);
+    s.run(joinFrame({ deviceId: s.id('Z1'), targetId: s.id('head'), index: 1, pitchMm: 71 }));
+    s.run(setCableReserves({ boxMm: 0, panelMm: 0 }));
+    const c = cable(s.propose().preview, s.id('Z2'));
+    expect(c.status).toBe('route');
+    expect(c.points.every((q) => q.y >= 2450)).toBe(true);
+    expect(c.lengthMm).toBeCloseTo(1150 + 500 + 2 * 300 + 71);
+  });
+
   it('společné koridory: povolené se sdílí, zakázané se obejdou', () => {
     const s = room();
     for (const f of ['F1', 'F2']) s.breaker(f);
@@ -1263,6 +1396,11 @@ describe('materiál', () => {
     expect(r.circuits[0]!.cableMm).toBeCloseTo(6820, 0);
     expect(r.circuits[0]!.routeMm).toBeCloseTo(4400, 0);
     expect(r.totals.byType.reduce((n, t) => n + t.lengthMm, 0)).toBeCloseTo(r.totals.cableMm, 3);
+    s.run(setCableReserves({ purchasePct: 20 }));
+    const table = cableTable(s.p, opts);
+    expect(table.rows[0]!.lengthMm).toBe(6820);
+    expect(table.rows[0]!.purchaseMm).toBeCloseTo(8184, -1);
+    expect(table.totals[0]!.purchaseMm).toBe(table.rows[0]!.purchaseMm);
     expect(() => s.run(setCableReserves({ pct: 120 }))).toThrow();
   });
 });

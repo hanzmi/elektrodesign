@@ -16,6 +16,7 @@ import {
   setGroupAddressScheme,
   terminalLabel,
   updateBusLine,
+  setBusTopology,
 } from '@ed/electrical';
 import { loadBuiltinProfile } from '@ed/rules';
 import { useEffect, useMemo, useState } from 'react';
@@ -105,6 +106,19 @@ export function KnxView() {
             <div className="knx-line" key={r.lineId} data-testid="knx-line">
               <h4>{t('knx.line', { address: r.address })}</h4>
               <div className="knx-line-fields">
+                <SelectField
+                  label={t('knx.topology')}
+                  value={line.topology ?? 'chain'}
+                  options={(['chain', 'star', 'tree'] as const).map((v) => [
+                    v,
+                    t('knx.topologyMode.' + v),
+                  ])}
+                  onChange={(v) =>
+                    dispatch(
+                      setBusTopology({ lineId: line.id, topology: v as 'chain' | 'tree' | 'star' }),
+                    )
+                  }
+                />
                 <NumberField
                   label={t('knx.area')}
                   value={line.area}

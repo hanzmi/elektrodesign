@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import type { Catalog } from '@ed/catalog';
-import { type Id, PRIVATE_FIELDS, type Project, privateChanged } from '@ed/core';
-import { type BomTrade, type RoutingOptions, busLineChain, changedTrades } from '@ed/electrical';
+import { batchContext, type Id, PRIVATE_FIELDS, type Project, privateChanged } from '@ed/core';
+import {
+  type BomTrade,
+  type RoutingOptions,
+  busLineChain,
+  busParents,
+  changedTrades,
+} from '@ed/electrical';
 import i18n from './i18n';
 import { etsFile } from './knxParticipants';
 import { type Proposal, detail, proposal, wiringProposal } from './mcpData';
@@ -75,6 +81,8 @@ export function projectSummary(p: Project) {
     knx: Object.values(p.busLines).map((l) => ({
       line: l.area + '.' + l.line,
       ...busLineChain(p, l.id),
+      topology: l.topology ?? 'chain',
+      parents: Object.fromEntries(busParents(p, l.id)),
     })),
     deviceCount: Object.keys(p.devices).length,
   };
@@ -450,7 +458,7 @@ export function createMcpSession(host: McpHost) {
     s.batch(
       chosen?.commands ?? pending.commands,
       MCP_STEP,
-      replay(pending.generated ?? [], pending.automation),
+      batchContext(replay(pending.generated ?? [], pending.automation), pending.manualCommands),
     );
     const { commandError: error, project: after } = useProjectStore.getState();
     if (!error && after !== s.project) last = { before: s.project, after, proposalId };

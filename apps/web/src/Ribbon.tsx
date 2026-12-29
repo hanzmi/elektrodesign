@@ -20,7 +20,6 @@ import {
 import {
   ArrowRoutingRegular,
   ArrowUploadRegular,
-  BranchForkRegular,
   ClipboardTaskListLtrRegular,
   CursorRegular,
   DocumentAddRegular,
@@ -343,53 +342,34 @@ function RouteGallery() {
 }
 
 /** Otevře nebo zavře návrh zapojení (z jiného pohledu nejdřív přejde na výkres). */
-function ProposalButton() {
+function AutoRouteButton() {
   const { t } = useTranslation();
-  const open = useProjectStore((s) => s.proposalOpen);
-  const setOpen = useProjectStore((s) => s.setProposalOpen);
+  const open = useProjectStore((s) => s.autoRouteOpen || s.proposalOpen);
+  const wiring = useProjectStore((s) => s.proposalOpen);
+  const closeWiring = useProjectStore((s) => s.setProposalOpen);
+  const setOpen = useProjectStore((s) => s.setAutoRouteOpen);
   return (
     <ToggleButton
       appearance="subtle"
       className="ribbon-btn"
       icon={<SparkleRegular />}
       checked={open}
-      data-testid="proposal-open"
-      title={t('proposal.hint')}
-      onClick={() => setOpen(!open)}
-    >
-      {t('proposal.open')}
-    </ToggleButton>
-  );
-}
-
-/** Otevře nebo zavře návrh kabelových tras zásuvkových obvodů. */
-function AutoRouteButton() {
-  const { t } = useTranslation();
-  const open = useProjectStore((s) => s.autoRouteOpen);
-  const setOpen = useProjectStore((s) => s.setAutoRouteOpen);
-  return (
-    <ToggleButton
-      appearance="subtle"
-      className="ribbon-btn"
-      icon={<BranchForkRegular />}
-      checked={open}
       data-testid="auto-route-open"
-      title={t('autoRoute.hint')}
-      onClick={() => setOpen(!open)}
+      title={t('autoRoute.unifiedHint')}
+      onClick={() => (wiring ? closeWiring(false) : setOpen(!open))}
     >
-      {t('autoRoute.open')}
+      {t('autoRoute.unified')}
     </ToggleButton>
   );
 }
 
-/** Tři kroky zapojení, stejné ve všech pohledech oblasti: pokračují na výkresu. */
+/** Dvě akce zapojení, stejné ve všech pohledech oblasti: pokračují na výkresu. */
 function ViewActions(props: { view: MainView }) {
   const { t } = useTranslation();
   if (!AREA_VIEWS.wiring.includes(props.view)) return null;
   return (
     <>
       <Group label={t(`view.${props.view}`)}>
-        <ProposalButton />
         <AutoRouteButton />
         <Big
           icon={<ArrowRoutingRegular />}
@@ -742,7 +722,6 @@ export function Ribbon(props: {
               <PlanGallery />
             ) : (
               <>
-                <ProposalButton />
                 <AutoRouteButton />
                 <Big
                   icon={<DocumentPdfRegular />}
@@ -865,7 +844,6 @@ export function Ribbon(props: {
                 <>
                   <Divider vertical className="ribbon-sep" />
                   <Group label={t('ribbon.design')}>
-                    <ProposalButton />
                     <AutoRouteButton />
                   </Group>
                   <Divider vertical className="ribbon-sep" />

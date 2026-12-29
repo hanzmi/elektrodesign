@@ -874,14 +874,31 @@ const shape101 = z.strictObject({
   id: id.optional(),
 });
 const shape102 = z.strictObject({
+  bendRadiiMm: z.record(safeKey, z.number()).optional(),
+  linkLimitM: z.number().optional(),
+  channelLimitM: z.number().optional(),
+  patchLengthM: z.number().optional(),
   wallOffsetMm: z.number().optional(),
-  mode: z.enum(['shortest', 'minCrossings', 'balanced']).optional(),
+  mode: z
+    .enum([
+      'shortest',
+      'minCrossings',
+      'balanced',
+      'minPenetrations',
+      'reuse',
+      'maintenance',
+      'installation',
+    ])
+    .optional(),
   sharedCorridors: z.union([z.literal(false), z.literal(true)]).optional(),
   allowDoors: z.union([z.literal(false), z.literal(true)]).optional(),
   allowWalls: z.union([z.literal(false), z.literal(true)]).optional(),
   topology: z.enum(['keep', 'chain', 'star']).optional(),
 });
 const shape103 = z.strictObject({
+  ceilingMm: z.union([z.null(), z.number()]).optional(),
+  ethernetMm: z.union([z.null(), z.number()]).optional(),
+  purchasePct: z.union([z.null(), z.number()]).optional(),
   boxMm: z.union([z.null(), z.number()]).optional(),
   panelMm: z.union([z.null(), z.number()]).optional(),
   pct: z.union([z.null(), z.number()]).optional(),
