@@ -28,7 +28,6 @@ import {
   panelTree,
   duplicatePanelDevice,
   parallelSupplies,
-  removePanelDevice,
   circuitAt,
   connectToPanelDeviceRule,
   replacePanelDevice,
@@ -39,6 +38,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { ProductPickerButton } from './ProductPickerButton';
 import { ProductField } from './ProductField';
 import { BlindGroups } from './BlindGroups';
@@ -50,7 +50,6 @@ import { deviceCaption } from '../proposalText';
 import { LedChannels } from './LedChannels';
 import { LedFuse } from './LedFuse';
 import { OptionalNumberField, SelectField, TextField } from './fields';
-import { Action } from '../ui/controls';
 
 export { nextPanelDeviceLabel, nextPanelLabel };
 
@@ -356,9 +355,7 @@ function PanelDeviceRow(props: {
           >
             {t('panelDevice.duplicate')}
           </button>
-          <Action kind="danger" onClick={() => dispatch(removePanelDevice({ id: pd.id }))}>
-            {t('action.delete')}
-          </Action>
+          <RemoveButton of={{ kind: 'panelDevice', id: pd.id }} />
         </div>
       )}
     </div>

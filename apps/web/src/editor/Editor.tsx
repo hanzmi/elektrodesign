@@ -10,6 +10,8 @@ import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
 import { SocketDimensions } from './SocketDimensions';
 import { EquipmentTools } from './EquipmentTools';
+import { openPlanMenu } from './ObjectMenu';
+import { openPlanDetail, planActions, removeObjects, selectedTargets } from '../objectActions';
 import { Clearances, EquipmentHandles, alignEdges, clearanceAreas } from './EquipmentHandles';
 import type { Equipment } from '@ed/core';
 import { Furniture } from './Furniture';
@@ -50,7 +52,6 @@ import {
   joinFrame,
   lerp,
   moveAssembly,
-  removeDevice,
   moveDevice,
   moveWall,
   moveWallNode,
@@ -85,7 +86,15 @@ import {
   wallOutlines,
 } from '@ed/geometry';
 import type Konva from 'konva';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type MouseEvent as ReactMouseEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { usePlanView } from './planView';
 import { useStable } from './useStable';
@@ -108,6 +117,8 @@ import {
   proposeDevicePlacement,
   snapDevice,
   type DeviceSnap,
+  isSearchKind,
+  objectPoints,
 } from '@ed/electrical';
 import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
@@ -459,16 +470,9 @@ export function Editor(props: {
   const [guides, setGuides] = useState<number[][]>([]);
   const [movingItem, setMovingItem] = useState<Equipment | null>(null);
   const [dragFree, setDragFree] = useState<{ id: Id; point: Point } | null>(null);
-  const [deviceMenu, setDeviceMenu] = useState<Point | null>(null);
   useEffect(() => {
-    setDeviceMenu(null);
     showGhost(null);
   }, [tool, floorId, placementTool]);
-  const [equipmentMenu, setEquipmentMenu] = useState<Point | null>(null);
-  useEffect(() => {
-    if (tool !== 'equipment') setEquipmentMenu(null);
-  }, [tool]);
-  useEffect(() => setEquipmentMenu(null), [floorId]);
   const selectedEquipment = equipmentIds[0];
   const group = equipmentIds.length > 1;
   const movingGroup =
@@ -1426,6 +1430,16 @@ export function Editor(props: {
         if (tool === 'wall') finishWalls(false);
         if (tool === 'room') finishRoom();
         if (tool === 'route') finishRoute();
+        if (calm && !e.repeat) openPlanDetail();
+      }
+      if (
+        (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) &&
+        calm &&
+        isPlanShortcutTarget(e) &&
+        (selection || multi.length || (tool === 'equipment' && equipmentIds.length))
+      ) {
+        e.preventDefault();
+        keyMenu();
       }
       if (e.key === 'Escape') {
         if (groupPreview) {
@@ -1499,8 +1513,16 @@ export function Editor(props: {
     } else if (ghost) setGhost(null);
   };
 
+  /** Kde bylo stisknuté pravé tlačítko a zda už něco udělalo. */
+  const rightDown = useRef<(Point & { used: boolean }) | null>(null);
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     skipBoxClick.current = false;
+    if (e.evt.button === 2)
+      rightDown.current = {
+        x: e.evt.clientX,
+        y: e.evt.clientY,
+        used: draft.length > 0 || routeDraft.length > 0 || (tool === 'wall' && wallDrawing),
+      };
     if (
       ((tool === 'select' && !pick) || (tool === 'equipment' && !placingEquipment)) &&
       e.evt.button === 0 &&
@@ -1877,8 +1899,7 @@ export function Editor(props: {
     ev.evt.preventDefault();
     if (!multi.includes(v.device.id)) select({ kind: 'device', id: v.device.id });
     useProjectStore.getState().setConnectFor(null);
-    const rect = rootRef.current!.getBoundingClientRect();
-    setDeviceMenu({ x: ev.evt.clientX - rect.left, y: ev.evt.clientY - rect.top });
+    openPlanMenu({ x: ev.evt.clientX, y: ev.evt.clientY });
   });
   const clickDevice = useStable((e: Konva.KonvaEventObject<MouseEvent>, v: DeviceView) => {
     if (!picks('device') || e.evt.button !== 0) return;
@@ -2015,10 +2036,7 @@ export function Editor(props: {
       return;
     }
     if (key === 'delete') {
-      batch(
-        selectedViews.map((v) => removeDevice({ id: v.device.id })),
-        'device.remove',
-      );
+      removeObjects(selectedTargets());
       return;
     }
     if (key === 'zoom') {
@@ -2038,6 +2056,42 @@ export function Editor(props: {
       useProjectStore.setState({ repeatDevice: true, commandError: null });
     }
   }
+  useEffect(() => {
+    planActions.duplicate = () => deviceCommand('duplicate');
+    planActions.repeat = () => deviceCommand('repeat');
+  });
+  /** Nic se nekreslí ani nevkládá, takže Enter, dvojklik a nabídka patří vybranému objektu. */
+  const calm = idle && !pick && !placementTool && !(tool === 'wall' && wallDrawing);
+  /** Pravé tlačítko nad stěnou, místností, trasou…: nejdřív ji vybere jako klik. */
+  const contextMenu = (e: ReactMouseEvent) => {
+    const from = rightDown.current;
+    rightDown.current = null;
+    // tažení pravým tlačítkem posouvá výkres, při kreslení jím čára končí
+    const moved = from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5;
+    if (!calm || moved || from?.used || !(e.target instanceof HTMLCanvasElement)) return;
+    const at = stageRef.current?.getPointerPosition();
+    const shape = at && (selectable || tool === 'wall') && stageRef.current!.getIntersection(at);
+    if (!shape) return;
+    const { clientX, clientY } = e;
+    shape.fire('click', { evt: new MouseEvent('click', { clientX, clientY }) }, true);
+    if (useProjectStore.getState().selection) openPlanMenu({ x: clientX, y: clientY });
+  };
+  /** Nabídka z klávesnice se otevře u vybraného objektu. */
+  const keyMenu = () => {
+    const box = rootRef.current!.getBoundingClientRect();
+    const kind = multi.length ? 'device' : selection?.kind;
+    const id = multi[0] ?? selection?.id;
+    const point =
+      kind && id && kind !== 'cable' && isSearchKind(kind)
+        ? objectPoints(project, kind, id)[0]
+        : undefined;
+    const world = point && localToWorld(point, placement);
+    const inside = (v: number, max: number) => Math.min(max - 20, Math.max(20, v));
+    openPlanMenu({
+      x: box.left + inside(world ? view.x + world.x * view.scale : box.width / 2, box.width),
+      y: box.top + inside(world ? view.y + world.y * view.scale : box.height / 2, box.height),
+    });
+  };
   const status = `${t('plan.stats', {
     walls: plan.walls.length,
     openings: plan.openings.length,
@@ -2075,7 +2129,12 @@ export function Editor(props: {
       data-ghost-invalid={ghostInvalid}
       data-wall-drawing={tool === 'wall' && wallDrawing}
       style={tool === 'wall' && wallDrawing ? { cursor: 'crosshair' } : undefined}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={(e) => {
+        // prvek a vybavení otevřely svou nabídku samy
+        if (!e.isDefaultPrevented()) contextMenu(e);
+        rightDown.current = null;
+        e.preventDefault();
+      }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) return;
         e.preventDefault();
@@ -2110,6 +2169,11 @@ export function Editor(props: {
         onMouseUp={onUp}
         onMouseLeave={cancelBox}
         onClick={onClick}
+        onDblClick={(e) => {
+          // úchyt a kóta mají na klik vlastní úpravu
+          if (e.target === stageRef.current || e.target.hasName('handle')) return;
+          if (calm && e.evt.button === 0) openPlanDetail();
+        }}
         onWheel={onWheel}
       >
         {/* podklad */}
@@ -2201,11 +2265,7 @@ export function Editor(props: {
                       placingEquipment: false,
                       equipmentIds: equipmentIds.includes(e.id) ? equipmentIds : [e.id],
                     });
-                    const rect = rootRef.current!.getBoundingClientRect();
-                    setEquipmentMenu({
-                      x: ev.evt.clientX - rect.left,
-                      y: ev.evt.clientY - rect.top,
-                    });
+                    openPlanMenu({ x: ev.evt.clientX, y: ev.evt.clientY });
                   }}
                   onClick={(ev) => {
                     ev.cancelBubble = true;
@@ -3353,7 +3413,6 @@ export function Editor(props: {
             connected: !!connectFor,
             run: deviceCommand,
           }}
-          menu={deviceMenu}
           clearance={Math.max(
             22,
             ...selectedViews.map((v) => {
@@ -3362,7 +3421,6 @@ export function Editor(props: {
             }),
           )}
           avoid={dimensionBoxes(measuredFree)}
-          close={() => setDeviceMenu(null)}
           points={selectedViews.map((v) => {
             const world = localToWorld(v.pose, placement);
             return { x: view.x + world.x * view.scale, y: view.y + world.y * view.scale };
@@ -3378,13 +3436,11 @@ export function Editor(props: {
           <EquipmentTools
             width={props.width}
             height={props.height}
-            menu={equipmentMenu}
             avoid={
               tool === 'equipment' && measuredEquipment[0]?.floorId === floorId
                 ? dimensionBoxes(measuredEquipment)
                 : []
             }
-            close={() => setEquipmentMenu(null)}
             points={equipmentIds.flatMap((id) => {
               const item = project.equipment[id]!;
               return [item.x, item.x + item.widthMm].flatMap((x) =>

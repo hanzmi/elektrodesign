@@ -2,6 +2,7 @@ import { normsOverview, rulesForNorm, searchNorms } from '@ed/rules';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFindingNav } from '../findingNav';
+import { SHORTCUTS } from '../shortcuts';
 import { useProjectStore } from '../store';
 import { ComplianceView } from './ComplianceView';
 import { useRoutingOptions } from './routing';
@@ -31,7 +32,7 @@ export function HelpPanel() {
   const setOpen = useProjectStore((s) => s.setHelpOpen);
   const { profile } = useRoutingOptions();
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState<'norms' | 'compliance'>('norms');
+  const [tab, setTab] = useState<'keys' | 'norms' | 'compliance'>('norms');
   // nález bez objektu vede na své pravidlo
   const rule = useFindingNav((s) => s.rule);
   useEffect(() => {
@@ -43,7 +44,7 @@ export function HelpPanel() {
   return (
     <aside className="findings-panel help-panel" data-testid="help-panel">
       <header>
-        <h3>{t('help.normsTitle')}</h3>
+        <h3>{t(tab === 'keys' ? 'help.tab.keys' : 'help.normsTitle')}</h3>
         <button aria-label={t('help.close')} onClick={() => setOpen(false)}>
           ×
         </button>
@@ -53,12 +54,36 @@ export function HelpPanel() {
       </p>
       <Switcher
         kind="tabs"
-        label={t('help.normsTitle')}
+        label={t('help.title')}
         testId="help-tab-"
         value={tab}
-        options={(['norms', 'compliance'] as const).map((k) => [k, t(`help.tab.${k}`)] as const)}
+        options={(['norms', 'compliance', 'keys'] as const).map(
+          (k) => [k, t(`help.tab.${k}`)] as const,
+        )}
         onChange={setTab}
       />
+      {tab === 'keys' && (
+        <div className="help-body" data-testid="help-keys">
+          <p className="hint">{t('shortcut.intro')}</p>
+          {SHORTCUTS.map((g) => (
+            <section key={g.group}>
+              <h4>{t(`shortcut.group.${g.group}`)}</h4>
+              <table className="help-table shortcut-table">
+                <tbody>
+                  {g.rows.map(([keys, action]) => (
+                    <tr key={action}>
+                      <td>
+                        <kbd>{keys}</kbd>
+                      </td>
+                      <td>{t(`shortcut.${action}`)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))}
+        </div>
+      )}
       {tab === 'compliance' && (
         <div className="help-body">
           <ComplianceView />

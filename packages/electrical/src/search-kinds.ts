@@ -12,4 +12,6 @@ export const SEARCH_KINDS = [
   'wall',
   'opening',
 ] as const;
+export const isSearchKind = (kind: string): kind is SearchKind =>
+  (SEARCH_KINDS as readonly string[]).includes(kind);
 export type SearchKind = (typeof SEARCH_KINDS)[number];

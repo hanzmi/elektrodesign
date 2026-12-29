@@ -1,0 +1,52 @@
+.ui-window.history-window {
+  width: min(680px, 96vw);
+}
+.history-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history-steps li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+.history-steps li > div {
+  flex: 1 1 240px;
+}
+.history-steps strong + .ui-chip {
+  margin-left: 8px;
+}
+.history-steps small,
+.history-steps time {
+  color: var(--ui-muted);
+}
+.history-steps small {
+  display: block;
+}
+.history-steps [data-undone] strong {
+  font-weight: 400;
+  text-decoration: line-through;
+}
+.object-menu-name {
+  padding: 4px 8px;
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.object-menu .danger {
+  color: var(--ui-danger);
+}
+.shortcut-table kbd {
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.shortcut-table td {
+  padding: 4px 12px 4px 0;
+  vertical-align: top;
+}

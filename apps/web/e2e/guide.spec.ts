@@ -626,18 +626,18 @@ test('plovoucí panel a pravé tlačítko pracují s výběrem a zachovají posu
   await ctrlClickMm(page, 2400, 1500);
   await clickMm(page, 1000, 1500);
   const bar = page.getByTestId('equipment-toolbar'),
-    menu = page.getByTestId('equipment-menu');
+    menu = page.getByTestId('object-menu');
   await bar.getByRole('button', { name: 'Otočit o 90°' }).click();
   await expect(page.getByTestId('equipment-item').locator('summary')).toContainText('450 × 600');
   await ctrlClickMm(page, 2400, 1500);
   const at = await screen(page, 1000, 1500);
   await page.mouse.click(at.x, at.y, { button: 'right' });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('button', { name: 'Otočit o 90°' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Otočit o 90°' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(bar).toBeVisible();
   await page.mouse.click(at.x, at.y, { button: 'right' });
-  await menu.getByRole('button', { name: 'Smazat' }).click();
+  await menu.getByRole('menuitem', { name: 'Smazat' }).click();
   await expect(page.getByTestId('equipment-item')).toHaveCount(0);
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('equipment-item')).toHaveCount(2);

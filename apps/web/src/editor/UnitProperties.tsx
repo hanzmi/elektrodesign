@@ -1,13 +1,13 @@
 import type { Id, ServicePort } from '@ed/core';
-import { isAir, portSpec, removeUnit, saveUnit, serviceReport } from '@ed/services';
+import { isAir, portSpec, saveUnit, serviceReport } from '@ed/services';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { placeAt } from '@ed/geometry';
 import { placeText, Section, SelectionCard } from './SelectionCard';
-import { Action } from '../ui/controls';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
 
@@ -114,9 +114,7 @@ export function UnitProperties({ id }: { id: Id }) {
           {t('services.locked')}
         </label>
       </Section>
-      <Action kind="danger" disabled={u.locked} onClick={() => dispatch(removeUnit({ id }))}>
-        {t('action.delete')}
-      </Action>
+      <RemoveButton of={{ kind: 'unit', id }} />
     </SelectionCard>
   );
 }

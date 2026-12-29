@@ -1,4 +1,4 @@
-import { selectRack, useNavStore } from '../navigate';
+import { useNavStore } from '../navigate';
 import { SelectionHead } from './SelectionCard';
 import { type Id, RACK_DEVICE_KINDS, type RackDevice, type RackDeviceKind } from '@ed/core';
 import {
@@ -18,13 +18,13 @@ import {
   disciplineOf,
   poeReport,
   proposeCabling,
-  removeRackDevice,
   setLowVoltageSettings,
   updateRack,
   updateRackDevice,
 } from '@ed/lowvoltage';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { useCatalog } from '../catalog';
 import { autoCtx, ids, useProjectStore } from '../store';
 import { deviceCaption } from '../proposalText';
@@ -439,7 +439,7 @@ function RackCard(props: { rackId: Id }) {
               {t('rack.addPlain')}
             </Action>
           </div>
-          {sel && <RackDeviceProps id={sel.id} onRemoved={() => selectRack(null)} />}
+          {sel && <RackDeviceProps id={sel.id} />}
         </div>
       </div>
       {devs.length > 0 && <RackCheck rackId={rack.id} />}
@@ -535,7 +535,7 @@ function RackPosition({ d }: { d: RackDevice }) {
   );
 }
 
-function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
+function RackDeviceProps(props: { id: Id }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const d = p.rackDevices[props.id];
@@ -647,16 +647,11 @@ function RackDeviceProps(props: { id: Id; onRemoved: () => void }) {
         />
         {t('rack.locked')}
       </label>
-      <Action
-        kind="danger"
-        data-testid="rack-device-remove"
-        onClick={() => {
-          dispatch(removeRackDevice({ id: d.id }));
-          props.onRemoved();
-        }}
-      >
-        {t('rack.remove')}
-      </Action>
+      <RemoveButton
+        of={{ kind: 'rackDevice', id: d.id }}
+        label={t('rack.remove')}
+        testId="rack-device-remove"
+      />
     </fieldset>
   );
 }

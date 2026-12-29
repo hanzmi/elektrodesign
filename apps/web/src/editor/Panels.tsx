@@ -38,9 +38,6 @@ import {
   offsetForClearance,
   openingClearance,
   placementFromTwoPairs,
-  removeOpening,
-  removeRoom,
-  removeWall,
   resolveFloorRooms,
   roomFloors,
   setFloorPlacement,
@@ -56,6 +53,7 @@ import { Button } from '@fluentui/react-components';
 import { AddRegular, SettingsRegular, DismissRegular } from '@fluentui/react-icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { type Tool, autoCtx, useProjectStore } from '../store';
 import { DEFAULT_MM_PER_UNIT } from './Editor';
 
@@ -571,11 +569,6 @@ export function PropertiesPanel() {
     return <RouteProperties kind={selection.kind} id={selection.id} />;
   if (!selection) return tool === 'select' ? <EmptySelection /> : null;
   const id = selection.id as Id;
-  const remove = () => {
-    if (selection.kind === 'wall') dispatch(removeWall({ id }));
-    if (selection.kind === 'opening') dispatch(removeOpening({ id }));
-    if (selection.kind === 'room') dispatch(removeRoom({ id }));
-  };
   let body: ReactNode;
   let head: HeadProps = { title: t(`panel.selected.${selection.kind}`) };
   let advanced: ReactNode = null;
@@ -981,11 +974,7 @@ export function PropertiesPanel() {
           {t('entity.locked')}
         </label>
       </Section>
-      {selection.kind !== 'wallNode' && (
-        <Action kind="danger" onClick={remove}>
-          {t('action.delete')}
-        </Action>
-      )}
+      {selection.kind !== 'wallNode' && <RemoveButton of={{ kind: selection.kind, id }} />}
     </SelectionCard>
   );
 }

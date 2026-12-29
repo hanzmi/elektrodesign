@@ -7,9 +7,10 @@ import {
   traceToPanel,
 } from '@ed/electrical';
 import { catalogGroupOf } from './catalog-groups';
-import { resolveDevice, roomFinder, wallRoomIds } from '@ed/geometry';
+import { resolveDevice, roomChoices, roomFinder, wallRoomIds } from '@ed/geometry';
 import { disciplineOf } from '@ed/lowvoltage';
 import type { CatalogItem } from '@ed/catalog';
+import type { TFunction } from 'i18next';
 import { create } from 'zustand';
 import type { BudgetTab } from './budgetView';
 import type { View } from './editor/view';
@@ -33,7 +34,7 @@ export type Related =
   | { kind: 'knx'; deviceId: Id }
   | { kind: 'port'; deviceId: Id; rackDeviceId: Id };
 
-type ItemOf = (code: string) => CatalogItem | null | undefined;
+export type ItemOf = (code: string) => CatalogItem | null | undefined;
 
 /** Svítí: světlo nebo LED pásek, ne jeho zdroj. */
 const shines = (i: CatalogItem | null | undefined) =>
@@ -98,6 +99,20 @@ export function relatedOf(p: Project, s: Selection, itemOf: ItemOf): Related[] {
     out.push({ kind: 'port', deviceId: d.id, rackDeviceId: l.switchDeviceId ?? l.rackDeviceId });
   }
   return out;
+}
+
+/** Název odkazu; víc místností u jedné stěny rozliší jejich jménem. */
+export function relatedLabel(t: TFunction, p: Project, r: Related, all: readonly Related[]) {
+  if (r.kind === 'lighting' && all.filter((l) => l.kind === 'lighting').length > 1)
+    return t('related.lightingOf', {
+      room: roomChoices(p, t('room.unnamed'), r.floorId).find((x) => x.id === r.roomId)?.label,
+    });
+  if (r.kind === 'circuit')
+    return t('related.circuit', { label: p.panelDevices[r.panelDeviceId]?.label ?? '' });
+  if (r.kind === 'panel') return t('related.panel', { label: p.panels[r.panelId]?.label ?? '' });
+  if (r.kind === 'port')
+    return t('related.port', { label: p.rackDevices[r.rackDeviceId]?.label ?? '' });
+  return t(`related.${r.kind}`);
 }
 
 /** Stav výkresu, do kterého se uživatel vrátí. */

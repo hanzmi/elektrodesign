@@ -2,6 +2,7 @@ import type { Id, Project } from '@ed/core';
 import { isActive, portConnector, switchPortAt } from '@ed/lowvoltage';
 import { useTranslation } from 'react-i18next';
 import { selectRack, useNavStore } from '../navigate';
+import { focusDetail } from '../objectActions';
 import { useProjectStore } from '../store';
 
 /** Výška 1 U v čelním pohledu, px. */
@@ -76,6 +77,7 @@ export function RackFront({ rackId }: { rackId: Id }) {
             key={d.id}
             data-testid="rack-device"
             data-kind={d.kind}
+            data-entity={d.id}
             className={`rack-dev rack-dev-${d.kind}${selected === d.id ? ' selected' : ''}`}
             role="button"
             tabIndex={0}
@@ -85,7 +87,9 @@ export function RackFront({ rackId }: { rackId: Id }) {
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return;
               e.preventDefault();
-              selectRack(d.id);
+              // vybraný přístroj Enter otevře
+              if (selected === d.id && e.key === 'Enter') focusDetail();
+              else selectRack(d.id);
             }}
           >
             <rect x={34} y={y + 1} width={FRONT_W - 4} height={h - 2} rx={2} />

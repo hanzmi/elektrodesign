@@ -193,6 +193,7 @@ function DeviceButton(props: { id: Id; prefix?: string }) {
     <button
       className="linklike"
       data-testid="topology-device"
+      data-entity={d.id}
       onClick={() => {
         setFloor(d.floorId);
         setMainView('plan');

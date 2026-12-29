@@ -68,6 +68,17 @@ export const scenarios: Scenario[] = [
     tools: ['find_objects'],
   },
   {
+    name: 'Místní nabídka, mazání a historie',
+    files: [
+      'HistoryPanel.tsx',
+      'historyText.ts',
+      'objectActions.ts',
+      'editor/ObjectMenu.tsx',
+      'editor/RemoveButton.tsx',
+    ],
+    tools: ['list_history', 'undo_proposal', 'preview_edit'],
+  },
+  {
     name: 'Zálohy a obnova',
     files: ['BackupList.tsx'],
     tools: ['list_backups', 'compare_backup', 'preview_create_backup', 'preview_restore_backup'],
