@@ -39,3 +39,19 @@ Podporovaná není fotometrie IES typu A a B a odkaz na samostatný soubor nákl
 - V krychli s odrazivostí 90 % odpovídá odražené světlo vztahu Φ / (A(1 − ρ)) do 5 %.
 - Denní světlo se shoduje s nezávislou integrací přes směry oblohy do 2 %.
 - Soubory IES a LDT jsou ověřené na složených vzorcích všech druhů souměrnosti, ne na souborech konkrétních výrobců.
+
+### Porovnání s RELUX
+
+Prosinec 2026: pokoj 3,00 × 3,84 m se dvěma LED pásky po 2 m ve výšce 2,80 m, celkem 3520 lm a udržovací činitel 0,8. Srovnávací rovina 0,75 m, okraj 0,45 m. Hlídá to test `light-relux.test.ts`.
+
+| Veličina                      | RELUX | Aplikace | Odchylka |
+| ----------------------------- | ----- | -------- | -------- |
+| Průměrná osvětlenost          | 134   | 133      | −1 %     |
+| Nejmenší osvětlenost          | 115   | 106      | −8 %     |
+| Rovnoměrnost U₀               | 0,86  | 0,80     | −0,06    |
+| Průměrná válcová, výška 1,2 m | 63    | 59       | −6 %     |
+
+- Podklad neuvádí odrazivost ploch ani křivku svítivosti. Použité jsou výchozí předpoklady aplikace: 70/50/20 % a úhel 120°.
+- Výsledek na nich závisí. Se stěnami 30 % vyjde průměr 115 lx, se stropem 80 % a stěnami 70 % vyjde 163 lx.
+- Rozměry a polohy pásků jsou odečtené z obrázku, výška okna je odhad. UGR se neporovnávalo.
+- Udržovací činitel aplikace nemá. V testu je zahrnutý ve světelném toku, bez něj vyjdou hodnoty o čtvrtinu vyšší než v RELUX.
