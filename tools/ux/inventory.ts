@@ -11,7 +11,7 @@ const HANDLER =
   /^on(Click|Change|Commit|DoubleClick|ContextMenu|CheckedValueChange|TabSelect|Submit|Toggle|Input|Blur|Select)$/;
 /** Kde smí dnešní cesta začínat: oblast hlavní navigace, horní lišta, nebo místo mimo navigaci. */
 const START =
-  /^(Domů|Výkres|Zapojení|Rozvaděče|Síť|Rozpočet|Realizace|Horní lišta|První Tab|Hlášení po startu|Pravé tlačítko|Upozornění vpravo dole|Každé pole)( |$)/;
+  /^(Domů|Stavba|Elektro|Voda a odpady|Vytápění|Větrání|Rozpočet|Řízení|Horní lišta|První Tab|Hlášení po startu|Pravé tlačítko|Upozornění vpravo dole|Každé pole)( |,|$)/;
 const NATIVE = new Set(['button', 'a', 'summary', 'select']);
 
 export interface Control {

@@ -52,7 +52,7 @@ test('místo stavby z adresy i klepnutím, počasí pak bere nejbližší stanic
     });
   });
   await newProject(page);
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   await d.getByRole('button', { name: 'Karta stavby' }).click();
   expect(tiles).toBe(0);
@@ -115,7 +115,7 @@ test('místo stavby z adresy i klepnutím, počasí pak bere nejbližší stanic
   await expect(energy.getByTestId('energy-latitude')).toHaveValue(/^50[.,]1$/);
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Datum').fill('2026-12-01');
   await expect(d.getByLabel('Počasí', { exact: true })).toHaveValue(/^ČHMÚ Praha, .*4 až 4 °C$/);

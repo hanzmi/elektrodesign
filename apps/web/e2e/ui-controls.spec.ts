@@ -5,7 +5,7 @@ test('společné prvky: záložky klávesnicí, viditelný fokus a stejné mazá
   page,
 }) => {
   await newProject(page);
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const diary = page.getByRole('dialog', { name: 'Stavební deník' });
   const tabs = diary.getByRole('tab');
   await tabs.first().focus();

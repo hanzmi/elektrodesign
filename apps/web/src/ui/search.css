@@ -1,13 +1,26 @@
-.app .titlebar .quick-search {
-  gap: 6px;
+.app .help-panel .quick-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 12px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+  cursor: pointer;
+}
+.app .help-panel .quick-search:hover {
+  background: var(--tint);
 }
 .quick-search kbd {
+  margin-left: auto;
   color: var(--ui-muted);
   font: inherit;
   font-size: 12px;
 }
 /* zbytek šířky záhlaví; dlouhé oblíbené ho neroztáhnou */
-.app .titlebar .favorites {
+.app .ribbon-head .favorites {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
@@ -20,7 +33,7 @@
   padding: 0 4px;
 }
 /* co se nevejde, je v nabídce za nimi */
-.app .titlebar .favorites [data-overflowing] {
+.app .ribbon-head .favorites [data-overflowing] {
   display: none;
 }
 .favorites .ui-btn {
@@ -99,7 +112,7 @@
   color: var(--ui-muted);
 }
 @media (max-width: 900px) {
-  .app .titlebar .favorites.sep {
+  .app .ribbon-head .favorites.sep {
     display: block;
     flex: 0 0 auto;
     width: 36px;
@@ -107,11 +120,7 @@
   .favorites > div {
     padding: 0;
   }
-  .app .titlebar .favorites.sep:empty {
-    display: none;
-  }
-  .quick-search kbd,
-  .quick-search span {
+  .app .ribbon-head .favorites.sep:empty {
     display: none;
   }
 }

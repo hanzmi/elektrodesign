@@ -1,5 +1,6 @@
 import {
   type Id,
+  type NetworkType,
   LINE_PHASES,
   LOAD_GROUPS,
   createUlidGenerator,
@@ -14,6 +15,7 @@ import {
   MAIN_BREAKER_RATINGS_SOURCE,
   cableSizingSettings,
   loadReport,
+  loadSettings,
   proposePhaseBalance,
   setCableSizing,
   setCircuitLoad,
@@ -23,7 +25,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { autoCtx, useProjectStore } from '../store';
-import { OptionalNumberField, TextField } from './fields';
+import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { useRoutingOptions } from './routing';
 
 const num = (v: number | null, digits = 0) =>
@@ -45,8 +47,7 @@ export function LoadBalance(props: {
     () => (askedFor === p ? proposePhaseBalance(p, { itemOf, ids: createUlidGenerator() }) : null),
     [askedFor, p, itemOf],
   );
-  const { main, building, settings } = report;
-  const cos = cableSizingSettings(p).powerFactor;
+  const { main, building } = report;
   const gapText = (gaps: readonly string[]) => gaps.map((g) => t(`loads.gap.${g}`)).join(', ');
   const phases = (w: PhaseWatts, digits = 0) =>
     LINE_PHASES.map((k) => (
@@ -152,68 +153,7 @@ export function LoadBalance(props: {
           {t('loads.incomplete')} {gapText(main.gaps)}
         </p>
       )}
-      <div className="cables-settings">
-        <fieldset>
-          <legend>{t('loads.inputs')}</legend>
-          <OptionalNumberField
-            label={t('loads.mainBreaker')}
-            value={p.mainBreakerA}
-            testId="load-main-breaker"
-            above={0}
-            onCommit={(mainBreakerA) => {
-              dispatch(updateProjectSettings({ mainBreakerA }));
-            }}
-          />
-          <OptionalNumberField
-            label={t('loads.powerFactor')}
-            value={cos}
-            testId="load-cos"
-            above={0}
-            max={1}
-            onCommit={(powerFactor) => {
-              dispatch(setCableSizing({ powerFactor }));
-            }}
-          />
-          <OptionalNumberField
-            label={t('loads.reserve')}
-            value={settings.reservePct}
-            testId="load-reserve"
-            min={0}
-            max={100}
-            onCommit={(reservePct) => {
-              dispatch(setLoadSettings({ reservePct }));
-            }}
-          />
-        </fieldset>
-        <fieldset>
-          <legend>{t('loads.factors')}</legend>
-          {LOAD_GROUPS.map((g) => (
-            <OptionalNumberField
-              key={g}
-              label={t(`loads.group.${g}`)}
-              value={settings.demand[g] ?? null}
-              testId={`load-demand-${g}`}
-              min={0}
-              max={1}
-              onCommit={(v) => {
-                const demand = { ...settings.demand };
-                if (v === null) delete demand[g];
-                else demand[g] = v;
-                dispatch(setLoadSettings({ demand }));
-              }}
-            />
-          ))}
-          <TextField
-            label={t('loads.source')}
-            value={settings.source ?? ''}
-            testId="load-source"
-            onCommit={(v) => {
-              if (v.trim().length <= 300) dispatch(setLoadSettings({ source: v.trim() || null }));
-            }}
-          />
-        </fieldset>
-      </div>
-
+      <LoadSettingsFields />
       <h3>{t('loads.phases')}</h3>
       <div className="table-scroll">
         <table className="circuit-table" data-testid="load-panels">
@@ -349,5 +289,105 @@ export function LoadBalance(props: {
         </p>
       </details>
     </section>
+  );
+}
+/** Sítě, které umí kreslení přívodu hlavního rozvaděče (panelWiring). */
+const INCOMING_NETWORKS: NetworkType[] = ['TN-C-S', 'TN-S', 'TT'];
+
+export function NetworkField() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  return (
+    <SelectField
+      label={t('panelView.network')}
+      value={p.network}
+      testId="incoming-network"
+      options={INCOMING_NETWORKS.map((n) => [n, t(`panelView.network_${n}`)] as [string, string])}
+      onChange={(v) => dispatch(updateProjectSettings({ network: v as NetworkType }))}
+    />
+  );
+}
+
+export function LoadSettingsFields({ central = false }: { central?: boolean }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const settings = loadSettings(p);
+  const cos = cableSizingSettings(p).powerFactor;
+  return (
+    <div className="cables-settings">
+      <fieldset>
+        <legend>{t('loads.inputs')}</legend>
+        {central && (
+          <>
+            <NetworkField />
+            <NumberField
+              label={t('electroSettings.voltage')}
+              value={p.voltageV}
+              testId="supply-voltage"
+              above={0}
+              onCommit={(voltageV) => dispatch(updateProjectSettings({ voltageV }))}
+            />
+          </>
+        )}
+        <OptionalNumberField
+          label={t('loads.mainBreaker')}
+          value={p.mainBreakerA}
+          testId="load-main-breaker"
+          above={0}
+          onCommit={(mainBreakerA) => {
+            dispatch(updateProjectSettings({ mainBreakerA }));
+          }}
+        />
+        {!central && (
+          <OptionalNumberField
+            label={t('loads.powerFactor')}
+            value={cos}
+            testId="load-cos"
+            above={0}
+            max={1}
+            onCommit={(powerFactor) => {
+              dispatch(setCableSizing({ powerFactor }));
+            }}
+          />
+        )}
+        <OptionalNumberField
+          label={t('loads.reserve')}
+          value={settings.reservePct}
+          testId="load-reserve"
+          min={0}
+          max={100}
+          onCommit={(reservePct) => {
+            dispatch(setLoadSettings({ reservePct }));
+          }}
+        />
+      </fieldset>
+      <fieldset>
+        <legend>{t('loads.factors')}</legend>
+        {LOAD_GROUPS.map((g) => (
+          <OptionalNumberField
+            key={g}
+            label={t(`loads.group.${g}`)}
+            value={settings.demand[g] ?? null}
+            testId={`load-demand-${g}`}
+            min={0}
+            max={1}
+            onCommit={(v) => {
+              const demand = { ...settings.demand };
+              if (v === null) delete demand[g];
+              else demand[g] = v;
+              dispatch(setLoadSettings({ demand }));
+            }}
+          />
+        ))}
+        <TextField
+          label={t('loads.source')}
+          value={settings.source ?? ''}
+          testId="load-source"
+          onCommit={(v) => {
+            if (v.trim().length <= 300) dispatch(setLoadSettings({ source: v.trim() || null }));
+          }}
+        />
+      </fieldset>
+    </div>
   );
 }

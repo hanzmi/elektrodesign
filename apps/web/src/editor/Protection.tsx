@@ -18,6 +18,7 @@ import {
   RESISTIVITY_SOURCE,
   TRIP_SOURCE,
   protectionReport,
+  protectionSettings,
   setDeviceProtection,
   setProtection,
 } from '@ed/electrical';
@@ -37,7 +38,7 @@ export function Protection(props: {
   onSelect: (id: Id) => void;
 }) {
   const { t } = useTranslation();
-  const { project: p, dispatch } = useProjectStore();
+  const { project: p } = useProjectStore();
   const { itemOf, profile } = useRoutingOptions();
   const { rows: cables } = useCableTable();
   const report = useMemo(
@@ -160,45 +161,6 @@ export function Protection(props: {
         <td>{s.upstream ?? '—'}</td>
       </>,
     );
-  const supply = (key: 'loopOhm' | 'shortCircuitKa') => {
-    const v = report.settings[key];
-    // rozsahy hlídá schéma příkazu, neplatná hodnota se neuloží
-    const save = (next: SupplyValue | null) => {
-      const changes = { [key]: next };
-      if (protectionSettingsPatch.safeParse(changes).success) dispatch(setProtection(changes));
-    };
-    return (
-      <fieldset>
-        <legend>{t(`protection.${key}`)}</legend>
-        <OptionalNumberField
-          label={t(`protection.${key}Value`)}
-          value={v?.value ?? null}
-          origin={v?.basis === 'estimate' ? 'estimate' : undefined}
-          testId={`protection-${key}`}
-          onCommit={(value) =>
-            save(value === null ? null : { basis: 'estimate', source: null, ...v, value })
-          }
-        />
-        {v && (
-          <>
-            <SelectField
-              label={t('protection.origin')}
-              value={v.basis}
-              testId={`protection-${key}-basis`}
-              options={VALUE_BASES.map((b) => [b, t(`protection.valueBasis.${b}`)])}
-              onChange={(basis) => save({ ...v, basis: basis as ValueBasis })}
-            />
-            <TextField
-              label={t('protection.source')}
-              value={v.source ?? ''}
-              testId={`protection-${key}-source`}
-              onCommit={(s) => save({ ...v, source: s.trim() || null })}
-            />
-          </>
-        )}
-      </fieldset>
-    );
-  };
   const breakers = report.breakers.filter((b) => b.panelId === props.panelId);
   const spds = report.spds.filter((s) => s.panelId === props.panelId);
   const breaker = breakers.find((b) => b.panelDeviceId === props.selected);
@@ -209,11 +171,7 @@ export function Protection(props: {
   return (
     <section data-testid="protection" className="loads">
       <p className="hint">{t('protection.intro')}</p>
-      <div className="cables-settings">
-        {supply('loopOhm')}
-        {supply('shortCircuitKa')}
-      </div>
-      <h3>{t('protection.breakers')}</h3>
+      <SupplyFields /> <h3>{t('protection.breakers')}</h3>
       {breakers.length === 0 ? (
         <p className="hint">{t('protection.noBreakers')}</p>
       ) : (
@@ -522,6 +480,56 @@ function SpdForm({ pd, row }: { pd: PanelDevice; row: SpdProtection }) {
           </Part>
         )}
       </div>
+    </div>
+  );
+}
+
+export function SupplyFields() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const supply = (key: 'loopOhm' | 'shortCircuitKa') => {
+    const v = protectionSettings(p)[key];
+    // rozsahy hlídá schéma příkazu, neplatná hodnota se neuloží
+    const save = (next: SupplyValue | null) => {
+      const changes = { [key]: next };
+      if (protectionSettingsPatch.safeParse(changes).success) dispatch(setProtection(changes));
+    };
+    return (
+      <fieldset>
+        <legend>{t(`protection.${key}`)}</legend>
+        <OptionalNumberField
+          label={t(`protection.${key}Value`)}
+          value={v?.value ?? null}
+          origin={v?.basis === 'estimate' ? 'estimate' : undefined}
+          testId={`protection-${key}`}
+          onCommit={(value) =>
+            save(value === null ? null : { basis: 'estimate', source: null, ...v, value })
+          }
+        />
+        {v && (
+          <>
+            <SelectField
+              label={t('protection.origin')}
+              value={v.basis}
+              testId={`protection-${key}-basis`}
+              options={VALUE_BASES.map((b) => [b, t(`protection.valueBasis.${b}`)])}
+              onChange={(basis) => save({ ...v, basis: basis as ValueBasis })}
+            />
+            <TextField
+              label={t('protection.source')}
+              value={v.source ?? ''}
+              testId={`protection-${key}-source`}
+              onCommit={(s) => save({ ...v, source: s.trim() || null })}
+            />
+          </>
+        )}
+      </fieldset>
+    );
+  };
+  return (
+    <div className="cables-settings">
+      {supply('loopOhm')}
+      {supply('shortCircuitKa')}
     </div>
   );
 }

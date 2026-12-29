@@ -5,7 +5,7 @@ import { newProject, ribbonTab } from './helpers';
 test('telefon: druhý den stačí převzít údaje, zkontrolovat je a napsat práci', async ({ page }) => {
   test.setTimeout(90_000);
   await newProject(page);
-  const open = page.getByRole('button', { name: 'Realizace', exact: true });
+  const open = page.getByRole('button', { name: 'Řízení', exact: true });
   await open.click();
   await page.setViewportSize({ width: 390, height: 800 });
   const d = page.getByRole('dialog', { name: 'Stavební deník' });

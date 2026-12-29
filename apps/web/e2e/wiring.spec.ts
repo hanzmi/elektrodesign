@@ -46,15 +46,15 @@ test('návrh tras: rozsah, změna délek, zahození nic nezmění, přijetí je 
   page,
 }) => {
   await setup(page);
-  // dvě akce jsou ve všech pohledech Zapojení
-  for (const view of ['topology', 'circuits', 'cables', 'knx']) {
+  // akce pro kreslení a návrh tras v pohledech zapojení
+  for (const view of ['topology', 'circuits', 'knx']) {
     await openView(page, view);
     for (const step of ['auto-route-open', 'view-draw-route'])
       await expect(page.getByTestId(step)).toBeVisible();
   }
   const before = await save(page);
 
-  await openView(page, 'cables');
+  await openView(page, 'circuits');
   await page.getByTestId('auto-route-open').click();
   await expect(page.getByTestId('auto-route-scope')).toContainText('prvků 2');
   await page.getByTestId('auto-route-propose').click();
@@ -151,6 +151,6 @@ test('obvody: z tabulky na kabely, do výkresu a do rozvaděče', async ({ page 
   await page.getByTestId('back-to-view').click();
   await expect(page.locator('[data-testid="circuit-row"][data-shown]')).toHaveCount(1);
   await row.getByTestId('circuit-panel').click();
-  await expect(page.getByTestId('area-panels')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('area-panels')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('circuit-row').first()).toHaveClass(/selected/);
 });

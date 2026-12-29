@@ -22,10 +22,12 @@ import { type SearchObject, findObjects, searchRank } from '@ed/electrical';
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useModules, unitProfession } from './professions';
 import { useCatalog } from './catalog';
 import {
   type AppFunction,
   FUNCTIONS,
+  availableFunction,
   functionById,
   functionRefusal,
   movePin,
@@ -58,7 +60,7 @@ function useRefusal(simple: boolean) {
 }
 
 /** Tlačítko a zkratka rychlého hledání (#151). */
-export function QuickSearch({ simple, disabled }: { simple: boolean; disabled: boolean }) {
+export function useQuickSearch({ simple, disabled }: { simple: boolean; disabled: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -71,8 +73,8 @@ export function QuickSearch({ simple, disabled }: { simple: boolean; disabled: b
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [disabled]);
-  return (
-    <>
+  return {
+    trigger: (
       <button
         type="button"
         className="findings-toggle quick-search"
@@ -86,9 +88,9 @@ export function QuickSearch({ simple, disabled }: { simple: boolean; disabled: b
         <span>{t('search.open')}</span>
         <kbd aria-hidden>{SHORTCUT}</kbd>
       </button>
-      {open && <SearchWindow simple={simple} onClose={() => setOpen(false)} />}
-    </>
-  );
+    ),
+    dialog: open && <SearchWindow simple={simple} onClose={() => setOpen(false)} />,
+  };
 }
 
 function SearchWindow({ simple, onClose }: { simple: boolean; onClose: () => void }) {
@@ -132,6 +134,7 @@ function Results(props: { simple: boolean; onClose: () => void; edit: () => void
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
+  const hidden = useModules((s) => s.disabled);
   const index = useMemo(
     () => objectIndex(project, (code) => byCode.get(code), t),
     [project, byCode, t],
@@ -145,11 +148,20 @@ function Results(props: { simple: boolean; onClose: () => void; edit: () => void
       t(`search.words.${x.id}`),
     ];
     const rank = (x: AppFunction) => searchRank(searchText(t(x.name)), q);
-    const found = FUNCTIONS.filter((x) => match(text(x)));
+    const found = FUNCTIONS.filter((x) => availableFunction(x, hidden) && match(text(x)));
     // bez dotazu přehled funkcí v pořadí oblastí
     return q ? found.sort((a, b) => rank(a) - rank(b)) : found;
-  }, [query, t]);
-  const objects = useMemo(() => findObjects(index, query), [index, query]);
+  }, [query, t, hidden]);
+  const objects = useMemo(
+    () =>
+      findObjects(index, query).filter(({ kind, id }) => {
+        if (kind === 'unit') return !hidden.includes(unitProfession(project.units[id]!.kind));
+        return !hidden.includes(
+          kind === 'room' || kind === 'wall' || kind === 'opening' ? 'plan' : 'wiring',
+        );
+      }),
+    [index, query, hidden, project],
+  );
   const fns: Option[] = functions.map((fn) => ({ key: fn.id, fn }));
   const found: Option[] = objects.slice(0, SHOWN).map((object) => ({
     key: `${object.kind}:${object.id}`,
@@ -176,7 +188,11 @@ function Results(props: { simple: boolean; onClose: () => void; edit: () => void
     if (o.fn && refusal(o.fn)) return;
     if (o.object && !stillThere(o.object)) return setGone(true);
     // hledání se zavře dřív, než akce otevře další okno
-    flushSync(props.onClose);
+    flushSync(() => {
+      props.onClose();
+      const state = useProjectStore.getState();
+      if (state.helpOpen) state.setHelpOpen(false);
+    });
     if (o.fn) o.fn.run();
     else openFound(o.object, (code) => byCode.get(code));
     requestAnimationFrame(() => {
@@ -323,8 +339,9 @@ function stillThere({ kind, id }: SearchObject) {
 
 function PinEditor({ back }: { back: () => void }) {
   const { t } = useTranslation();
-  const { pins } = usePins();
-  const others = FUNCTIONS.filter((x) => !pins.includes(x.id));
+  const hidden = useModules((s) => s.disabled);
+  const pins = usePins().pins.filter((id) => availableFunction(functionById.get(id)!, hidden));
+  const others = FUNCTIONS.filter((x) => availableFunction(x, hidden) && !pins.includes(x.id));
   const row = (x: AppFunction, order?: number) => {
     const name = t(x.name);
     return (
@@ -382,7 +399,8 @@ export function Favorites({ simple, disabled }: { simple: boolean; disabled: boo
   const { t } = useTranslation();
   const { pins } = usePins();
   const refusal = useRefusal(simple);
-  const items = pins.map((id) => functionById.get(id)!);
+  const hidden = useModules((s) => s.disabled);
+  const items = pins.map((id) => functionById.get(id)!).filter((x) => availableFunction(x, hidden));
   return (
     <div className="favorites sep">
       {items.length > 0 && (

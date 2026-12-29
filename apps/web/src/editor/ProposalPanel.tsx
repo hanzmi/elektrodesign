@@ -26,7 +26,6 @@ export function ProposalPanel() {
     setProposal,
     setProposalOpen,
     setAutoRouteOpen,
-    dispatch,
     batch,
   } = useProjectStore();
   const { byCode } = useCatalog();
@@ -45,7 +44,6 @@ export function ProposalPanel() {
     );
   }, [p, proposal, byCode, profile, setProposal, t]);
 
-  const param = (ruleId: string, key: string) => ruleParam(profile, p.rulesOverrides, ruleId, key);
   const changeText = proposal ? wiringChangeText(p, proposal.preview, byCode, labels, t) : () => '';
 
   const counts = useMemo(() => {
@@ -71,9 +69,6 @@ export function ProposalPanel() {
     return out;
   }, [proposal]);
 
-  const setBool = (ruleId: string, on: boolean) =>
-    dispatch(setRuleOverride({ ruleId, key: 'required', value: on ? true : null }));
-
   return (
     <aside className="proposal-panel" data-testid="proposal-panel">
       <header>
@@ -98,57 +93,7 @@ export function ProposalPanel() {
       <p className="hint">{t('proposal.intro')}</p>
       <details open>
         <summary>{t('proposal.settings')}</summary>
-        <SelectField
-          label={t('installMode.label')}
-          value={p.installMode}
-          testId="proposal-mode"
-          options={INSTALL_MODES.map((m) => [m, t(`installMode.${m}`)])}
-          onChange={(v) => dispatch(setInstallMode({ mode: v as InstallMode }))}
-        />
-        <OptionalNumberField
-          label={t('proposal.maxSocket')}
-          value={(param('CIRCUIT.MAX_OUTLETS_SOCKET', 'maxOutlets') as number | null) ?? null}
-          testId="proposal-max-socket"
-          onCommit={(v) =>
-            dispatch(
-              setRuleOverride({
-                ruleId: 'CIRCUIT.MAX_OUTLETS_SOCKET',
-                key: 'maxOutlets',
-                value: v,
-              }),
-            )
-          }
-        />
-        <OptionalNumberField
-          label={t('proposal.maxLighting')}
-          value={(param('CIRCUIT.MAX_OUTLETS_LIGHTING', 'maxOutlets') as number | null) ?? null}
-          onCommit={(v) =>
-            dispatch(
-              setRuleOverride({
-                ruleId: 'CIRCUIT.MAX_OUTLETS_LIGHTING',
-                key: 'maxOutlets',
-                value: v,
-              }),
-            )
-          }
-        />
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={param('CIRCUIT.OWN_BATHROOM', 'required') === true}
-            onChange={(e) => setBool('CIRCUIT.OWN_BATHROOM', e.target.checked)}
-          />
-          {t('proposal.ownBathroom')}
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={param('CIRCUIT.OWN_OUTDOOR', 'required') === true}
-            onChange={(e) => setBool('CIRCUIT.OWN_OUTDOOR', e.target.checked)}
-          />
-          {t('proposal.ownOutdoor')}
-        </label>
-        <p className="hint">{t('proposal.ruleHint')}</p>
+        <WiringSettings />
       </details>
 
       {proposal && (
@@ -203,5 +148,69 @@ export function ProposalPanel() {
         </>
       )}
     </aside>
+  );
+}
+
+export function WiringSettings() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const profile = useMemo(() => loadBuiltinProfile(p.rulesProfile), [p.rulesProfile]);
+  const param = (ruleId: string, key: string) => ruleParam(profile, p.rulesOverrides, ruleId, key);
+  const setBool = (ruleId: string, on: boolean) =>
+    dispatch(setRuleOverride({ ruleId, key: 'required', value: on ? true : null }));
+  return (
+    <>
+      <SelectField
+        label={t('installMode.label')}
+        value={p.installMode}
+        testId="proposal-mode"
+        options={INSTALL_MODES.map((m) => [m, t(`installMode.${m}`)])}
+        onChange={(v) => dispatch(setInstallMode({ mode: v as InstallMode }))}
+      />
+      <OptionalNumberField
+        label={t('proposal.maxSocket')}
+        value={(param('CIRCUIT.MAX_OUTLETS_SOCKET', 'maxOutlets') as number | null) ?? null}
+        testId="proposal-max-socket"
+        onCommit={(v) =>
+          dispatch(
+            setRuleOverride({
+              ruleId: 'CIRCUIT.MAX_OUTLETS_SOCKET',
+              key: 'maxOutlets',
+              value: v,
+            }),
+          )
+        }
+      />
+      <OptionalNumberField
+        label={t('proposal.maxLighting')}
+        value={(param('CIRCUIT.MAX_OUTLETS_LIGHTING', 'maxOutlets') as number | null) ?? null}
+        onCommit={(v) =>
+          dispatch(
+            setRuleOverride({
+              ruleId: 'CIRCUIT.MAX_OUTLETS_LIGHTING',
+              key: 'maxOutlets',
+              value: v,
+            }),
+          )
+        }
+      />
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={param('CIRCUIT.OWN_BATHROOM', 'required') === true}
+          onChange={(e) => setBool('CIRCUIT.OWN_BATHROOM', e.target.checked)}
+        />
+        {t('proposal.ownBathroom')}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={param('CIRCUIT.OWN_OUTDOOR', 'required') === true}
+          onChange={(e) => setBool('CIRCUIT.OWN_OUTDOOR', e.target.checked)}
+        />
+        {t('proposal.ownOutdoor')}
+      </label>
+      <p className="hint">{t('proposal.ruleHint')}</p>
+    </>
   );
 }

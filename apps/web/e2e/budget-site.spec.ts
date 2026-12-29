@@ -94,7 +94,7 @@ test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async (
   await b.getByRole('button', { name: 'Zavřít', exact: true }).click();
   await expect(b).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = diary(page);
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Provedené práce').fill('Kabely');
@@ -140,7 +140,7 @@ test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async (
   await item.getByTestId('item-entry').click();
   await d.getByTestId('entry-place').click();
   await expect(d).toHaveCount(0);
-  await expect(page.getByTestId('back-to-area')).toHaveText('Zpět do Realizace');
+  await expect(page.getByTestId('back-to-area')).toHaveText('Zpět do Řízení');
   await page.getByTestId('back-to-area').click();
   await expect(d.locator('article[data-shown]')).toContainText('Tažení kabelů');
   await shot(page, 'zapis');
@@ -150,7 +150,7 @@ test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async (
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   await expect(d.locator('article')).toHaveCount(1);
   await d.getByTestId('entry-item').click();
   await expect(item.getByTestId('item-invoice')).toHaveCount(1);

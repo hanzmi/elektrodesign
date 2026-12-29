@@ -1,5 +1,6 @@
 import type { Id, Project } from '@ed/core';
 import { type ReactNode, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { MODULES, setDisabled, useModules } from './professions';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from './catalog';
 import { downloadBom } from './bom-export';
@@ -93,6 +94,7 @@ export function HomePage(props: {
               onChange={(v) => props.onMode(v === 'basic')}
             />
           </Item>
+          <ModuleSettings />
           <Item id="layout">
             <Action onClick={useLayoutStore.getState().reset}>{t('layout.reset')}</Action>
           </Item>
@@ -108,6 +110,38 @@ export function HomePage(props: {
   );
 }
 
+function ModuleSettings() {
+  const { t } = useTranslation();
+  const { disabled, saved } = useModules();
+  return (
+    <li className="module-settings" data-testid="module-settings">
+      <div>
+        <strong>{t('modules.title')}</strong>
+        <span>{t('modules.hint')}</span>
+      </div>
+      <div className="module-grid" role="group" aria-label={t('modules.title')}>
+        {MODULES.map((id) => (
+          <label key={id}>
+            <input
+              type="checkbox"
+              checked={!disabled.includes(id)}
+              data-testid={`module-${id}`}
+              onChange={(e) =>
+                setDisabled(e.target.checked ? disabled.filter((x) => x !== id) : [...disabled, id])
+              }
+            />
+            <strong>{t(`area.${id}`)}</strong>
+            <span>{t(`professionHint.${id}`)}</span>
+          </label>
+        ))}
+      </div>
+      <Action small disabled={!disabled.length} onClick={() => setDisabled([])}>
+        {t('modules.reset')}
+      </Action>
+      {!saved && <em role="status">{t('modules.storage')}</em>}
+    </li>
+  );
+}
 function McpStatus() {
   const { t } = useTranslation();
   const status = useProjectStore((s) => s.mcpStatus);

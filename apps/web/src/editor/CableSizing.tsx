@@ -1,3 +1,4 @@
+import { LedDropField } from './LedSection';
 import {
   type AmpacityRow,
   CABLE_INSULATIONS,
@@ -79,7 +80,7 @@ function TableText(props: {
 /** Dimenzování v záložce Kabely: výsledky po kabelech, vstupy výpočtu a podklady z norem. */
 export function CableSizing() {
   const { t } = useTranslation();
-  const { project: p, dispatch, setFloor, setMainView, select } = useProjectStore();
+  const { project: p, setFloor, setMainView, select } = useProjectStore();
   const { itemOf, profile } = useRoutingOptions();
   const { rows: cables } = useCableTable();
   const report = useMemo(
@@ -87,18 +88,6 @@ export function CableSizing() {
     [p, itemOf, profile, cables],
   );
   const set = cableSizingSettings(p);
-  const limit = (key: string) => {
-    const v = ruleParam(profile, p.rulesOverrides, 'CABLE.VOLTAGE_DROP', key);
-    return typeof v === 'number' ? v : null;
-  };
-  const tableFactor = (i: (typeof CABLE_INSULATIONS)[number]) =>
-    set.temperature.ambientC === null ? null : temperatureFactor(set.temperature.ambientC, i);
-  const save = (changes: Parameters<typeof setCableSizing>[0]) => {
-    // rozsahy hlídá schéma příkazu, neplatná hodnota se neuloží
-    if (!cableSizingPatch.safeParse(changes).success) return false;
-    dispatch(setCableSizing(changes));
-    return true;
-  };
   const badge = (status: SizingStatus | null, missing: SizingGap[]) =>
     status === null ? (
       t('sizing.atStrip')
@@ -237,152 +226,186 @@ export function CableSizing() {
           {t('sizing.izSource', { source: set.source ?? t('sizing.noSource') })}
         </p>
       </details>
-      <details className="cables-settings-wrap">
-        <summary data-testid="sizing-settings">{t('sizing.settings')}</summary>
-        <p className="hint">{t('sizing.settingsHint')}</p>
-        <button
-          data-testid="sizing-reset"
-          disabled={!p.cableSizing?.ampacity && !p.cableSizing?.grouping && !p.cableSizing?.methods}
-          onClick={() => {
-            const { ampacity, grouping, methods, source } = DEFAULT_CABLE_SIZING;
-            save({ ampacity, grouping, methods, source });
-          }}
-        >
-          {t('sizing.reset')}
-        </button>
-        <div className="cables-settings">
-          <fieldset>
-            <legend>{t('sizing.calc')}</legend>
-            {(
-              [
-                ['maxDropPctLighting', 'sizing.maxDropLighting', 'sizing-max-drop-lighting'],
-                ['maxDropPct', 'sizing.maxDrop', 'sizing-max-drop'],
-              ] as const
-            ).map(([key, label, testId]) => (
-              <OptionalNumberField
-                key={key}
-                label={t(label)}
-                value={limit(key)}
-                testId={testId}
-                above={0}
-                below={100}
-                onCommit={(value) => {
-                  dispatch(setRuleOverride({ ruleId: 'CABLE.VOLTAGE_DROP', key, value }));
-                }}
-              />
-            ))}
-            <OptionalNumberField
-              label={t('sizing.powerFactor')}
-              value={set.powerFactor}
-              testId="sizing-cos"
-              onCommit={(powerFactor) => save({ powerFactor })}
-            />
-            <SelectField
-              label={t('sizing.unknownLoad')}
-              value={set.unknownLoad}
-              testId="sizing-unknown-load"
-              options={(['none', 'breaker'] as const).map((k) => [k, t(`sizing.unknown.${k}`)])}
-              onChange={(v) => save({ unknownLoad: v === 'breaker' ? 'breaker' : 'none' })}
-            />
-            <OptionalNumberField
-              label={t('sizing.offRoute')}
-              value={set.offRouteCircuits}
-              testId="sizing-off-route"
-              onCommit={(offRouteCircuits) => save({ offRouteCircuits })}
-            />
-            {CONDUCTOR_MATERIALS.map((m) => (
-              <OptionalNumberField
-                key={m}
-                label={t('sizing.conductivity', { m, g: num(NORM_CONDUCTIVITY[m], 4) })}
-                value={set.conductivity[m]}
-                onCommit={(v) => save({ conductivity: { ...set.conductivity, [m]: v } })}
-              />
-            ))}
-            <OptionalNumberField
-              label={t('sizing.ambient')}
-              value={set.temperature.ambientC}
-              onCommit={(ambientC) => save({ temperature: { ...set.temperature, ambientC } })}
-            />
-            {CABLE_INSULATIONS.map((i) => (
-              <OptionalNumberField
-                key={i}
-                label={t('sizing.temperatureFactor', { i, k: num(tableFactor(i), 2) })}
-                value={set.temperature[i]}
-                testId={`sizing-kt-${i}`}
-                onCommit={(v) => save({ temperature: { ...set.temperature, [i]: v } })}
-              />
-            ))}
-            <TextField
-              label={t('sizing.source')}
-              value={set.source ?? ''}
-              testId="sizing-source"
-              onCommit={(v) => save({ source: v.trim() || null })}
-            />
-          </fieldset>
-          <fieldset>
-            <legend>{t('sizing.methods')}</legend>
-            {ROUTE_LAYINGS.map((l) => (
-              <TextField
-                key={l}
-                label={t(`laying.${l}`)}
-                value={set.methods[l] ?? ''}
-                testId={`sizing-method-${l}`}
-                onCommit={(v) => {
-                  const methods = { ...set.methods };
-                  if (v.trim()) methods[l] = v.trim();
-                  else delete methods[l];
-                  save({ methods });
-                }}
-              />
-            ))}
-          </fieldset>
-          <fieldset>
-            <legend>{t('sizing.tables')}</legend>
-            <TableText
-              label={t('sizing.ampacity')}
-              hint={t('sizing.ampacityHint')}
-              testId="sizing-ampacity"
-              value={set.ampacity
-                .map((r) =>
-                  [
-                    r.method,
-                    r.material,
-                    r.insulation,
-                    r.loadedCores,
-                    num(r.sectionMm2, 3),
-                    num(r.izA, 3),
-                  ].join('; '),
-                )
-                .join('\n')}
-              onSave={(lines) =>
-                lines.every((l) => l.length === 6) &&
-                save({
-                  ampacity: lines.map(([method, material, insulation, cores, section, iz]) => ({
-                    method: method!,
-                    material: material as AmpacityRow['material'],
-                    insulation: insulation as AmpacityRow['insulation'],
-                    loadedCores: parse(cores),
-                    sectionMm2: parse(section),
-                    izA: parse(iz),
-                  })),
-                })
-              }
-            />
-            <TableText
-              label={t('sizing.grouping')}
-              hint={t('sizing.groupingHint')}
-              testId="sizing-grouping"
-              value={set.grouping.map((g) => `${g.circuits}; ${num(g.factor, 3)}`).join('\n')}
-              onSave={(lines) =>
-                lines.every((l) => l.length === 2) &&
-                save({
-                  grouping: lines.map(([n, k]) => ({ circuits: parse(n), factor: parse(k) })),
-                })
-              }
-            />
-          </fieldset>
-        </div>
-      </details>
     </section>
+  );
+}
+
+export function VoltageSettings() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const { profile } = useRoutingOptions();
+  const limit = (key: string) => {
+    const v = ruleParam(profile, p.rulesOverrides, 'CABLE.VOLTAGE_DROP', key);
+    return typeof v === 'number' ? v : null;
+  };
+  return (
+    <div className="cables-settings">
+      <fieldset className="voltage-limits">
+        <legend>{t('electroSettings.drop')}</legend>
+        {(
+          [
+            ['maxDropPctLighting', 'sizing.maxDropLighting', 'sizing-max-drop-lighting'],
+            ['maxDropPct', 'sizing.maxDrop', 'sizing-max-drop'],
+          ] as const
+        ).map(([key, label, testId]) => (
+          <OptionalNumberField
+            key={key}
+            label={t(label)}
+            value={limit(key)}
+            testId={testId}
+            above={0}
+            below={100}
+            onCommit={(value) => {
+              dispatch(setRuleOverride({ ruleId: 'CABLE.VOLTAGE_DROP', key, value }));
+            }}
+          />
+        ))}
+        <LedDropField project />
+      </fieldset>
+    </div>
+  );
+}
+
+export function SizingSettings() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const set = cableSizingSettings(p);
+  const tableFactor = (i: (typeof CABLE_INSULATIONS)[number]) =>
+    set.temperature.ambientC === null ? null : temperatureFactor(set.temperature.ambientC, i);
+  const save = (changes: Parameters<typeof setCableSizing>[0]) => {
+    // rozsahy hlídá schéma příkazu, neplatná hodnota se neuloží
+    if (!cableSizingPatch.safeParse(changes).success) return false;
+    dispatch(setCableSizing(changes));
+    return true;
+  };
+  return (
+    <details className="cables-settings-wrap">
+      <summary data-testid="sizing-settings">{t('sizing.settings')}</summary>
+      <p className="hint">{t('sizing.settingsHint')}</p>
+      <button
+        data-testid="sizing-reset"
+        disabled={!p.cableSizing?.ampacity && !p.cableSizing?.grouping && !p.cableSizing?.methods}
+        onClick={() => {
+          const { ampacity, grouping, methods, source } = DEFAULT_CABLE_SIZING;
+          save({ ampacity, grouping, methods, source });
+        }}
+      >
+        {t('sizing.reset')}
+      </button>
+      <div className="cables-settings">
+        <fieldset>
+          <legend>{t('sizing.calc')}</legend>
+          <OptionalNumberField
+            label={t('sizing.powerFactor')}
+            value={set.powerFactor}
+            testId="sizing-cos"
+            onCommit={(powerFactor) => save({ powerFactor })}
+          />
+          <SelectField
+            label={t('sizing.unknownLoad')}
+            value={set.unknownLoad}
+            testId="sizing-unknown-load"
+            options={(['none', 'breaker'] as const).map((k) => [k, t(`sizing.unknown.${k}`)])}
+            onChange={(v) => save({ unknownLoad: v === 'breaker' ? 'breaker' : 'none' })}
+          />
+          <OptionalNumberField
+            label={t('sizing.offRoute')}
+            value={set.offRouteCircuits}
+            testId="sizing-off-route"
+            onCommit={(offRouteCircuits) => save({ offRouteCircuits })}
+          />
+          {CONDUCTOR_MATERIALS.map((m) => (
+            <OptionalNumberField
+              key={m}
+              label={t('sizing.conductivity', { m, g: num(NORM_CONDUCTIVITY[m], 4) })}
+              value={set.conductivity[m]}
+              onCommit={(v) => save({ conductivity: { ...set.conductivity, [m]: v } })}
+            />
+          ))}
+          <OptionalNumberField
+            label={t('sizing.ambient')}
+            value={set.temperature.ambientC}
+            onCommit={(ambientC) => save({ temperature: { ...set.temperature, ambientC } })}
+          />
+          {CABLE_INSULATIONS.map((i) => (
+            <OptionalNumberField
+              key={i}
+              label={t('sizing.temperatureFactor', { i, k: num(tableFactor(i), 2) })}
+              value={set.temperature[i]}
+              testId={`sizing-kt-${i}`}
+              onCommit={(v) => save({ temperature: { ...set.temperature, [i]: v } })}
+            />
+          ))}
+          <TextField
+            label={t('sizing.source')}
+            value={set.source ?? ''}
+            testId="sizing-source"
+            onCommit={(v) => save({ source: v.trim() || null })}
+          />
+        </fieldset>
+        <fieldset>
+          <legend>{t('sizing.methods')}</legend>
+          {ROUTE_LAYINGS.map((l) => (
+            <TextField
+              key={l}
+              label={t(`laying.${l}`)}
+              value={set.methods[l] ?? ''}
+              testId={`sizing-method-${l}`}
+              onCommit={(v) => {
+                const methods = { ...set.methods };
+                if (v.trim()) methods[l] = v.trim();
+                else delete methods[l];
+                save({ methods });
+              }}
+            />
+          ))}
+        </fieldset>
+        <fieldset>
+          <legend>{t('sizing.tables')}</legend>
+          <TableText
+            label={t('sizing.ampacity')}
+            hint={t('sizing.ampacityHint')}
+            testId="sizing-ampacity"
+            value={set.ampacity
+              .map((r) =>
+                [
+                  r.method,
+                  r.material,
+                  r.insulation,
+                  r.loadedCores,
+                  num(r.sectionMm2, 3),
+                  num(r.izA, 3),
+                ].join('; '),
+              )
+              .join('\n')}
+            onSave={(lines) =>
+              lines.every((l) => l.length === 6) &&
+              save({
+                ampacity: lines.map(([method, material, insulation, cores, section, iz]) => ({
+                  method: method!,
+                  material: material as AmpacityRow['material'],
+                  insulation: insulation as AmpacityRow['insulation'],
+                  loadedCores: parse(cores),
+                  sectionMm2: parse(section),
+                  izA: parse(iz),
+                })),
+              })
+            }
+          />
+          <TableText
+            label={t('sizing.grouping')}
+            hint={t('sizing.groupingHint')}
+            testId="sizing-grouping"
+            value={set.grouping.map((g) => `${g.circuits}; ${num(g.factor, 3)}`).join('\n')}
+            onSave={(lines) =>
+              lines.every((l) => l.length === 2) &&
+              save({
+                grouping: lines.map(([n, k]) => ({ circuits: parse(n), factor: parse(k) })),
+              })
+            }
+          />
+        </fieldset>
+      </div>
+    </details>
   );
 }

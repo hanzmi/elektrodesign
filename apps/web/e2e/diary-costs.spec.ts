@@ -13,7 +13,7 @@ test('materiál z faktury, výdaj, vlastní práce a zůstatek bez zdvojení', a
   await b.getByLabel('Částka (Kč)').fill('1000');
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   // dva zápisy se stejnou fakturou
   for (const [day, kind, qty] of [
@@ -85,7 +85,7 @@ test('položku faktury převezme do dodávek jednou a práci vybere z rozpočtu'
   await pick.selectOption(cable);
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
-  await page.getByRole('button', { name: 'Realizace', exact: true }).click();
+  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = page.getByRole('dialog', { name: 'Stavební deník' });
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Provedené práce').fill('Kabely');
